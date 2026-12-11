@@ -14,6 +14,7 @@ import items;
 import stats;
 import magic;
 import runics;
+import moves;
 import ui;
 
 def COLS = 80;
@@ -33,7 +34,7 @@ def STEP_TIME = 0.03; // Seconds between two steps of the autopilot.
 
 screen.open([cols = COLS, rows = ROWS, title = "Lucerna: delve"]);
 
-def moves = [
+def directions = [
   up = [0, -1], down = [0, 1], left = [-1, 0], right = [1, 0],
   k = [0, -1], j = [0, 1], h = [-1, 0], l = [1, 0],
   y = [-1, -1], u = [1, -1], b = [-1, 1], n = [1, 1],
@@ -59,6 +60,7 @@ class Hero is turn.Actor {
   var strength, stealth, regen, awareness, wisdom, sight;   // See stats.refresh.
   var backpack = [];
   var rings = [];
+  var breed;   // None: the hero is no kind of monster.
   var lore;
   var hitVerb = "hit";
   var missVerb = "miss";
@@ -313,6 +315,13 @@ class Game {
     if actor != self.hero or item.revealed or item.suffix == nil or magic.SUFFIXES[item.suffix].runic != nil { return; }
     item.revealed = true;
     self->say("It is %(item->name(self.lore))!");
+  }
+
+  // After a blow lands on a target still alive: what the attacker's
+  // weapon runics and its breed's moves do.
+  fun landed(self, attacker, target) {
+    runics.hit(self, attacker, target);
+    if attacker.breed != nil and target->alive() { moves.hit(self, attacker, target); }
   }
 
   // A runic that the hero sees work shows itself.
@@ -830,7 +839,7 @@ fun throwAt(x, y) {
 fun menuKey(name) {
   var hero = game.hero;
   if menu.mode == "target" {
-    var move = moves[name];
+    var move = directions[name];
     if move != nil {
       menu.x = math.max(0, math.min(game.level.width - 1, menu.x + move[0]));
       menu.y = math.max(0, math.min(game.level.height - 1, menu.y + move[1]));
@@ -927,14 +936,14 @@ fun key(name) {
   var hero = game.hero;
   if game.won or not hero->alive() { return; }
   game->disturb();
-  var move = moves[name];
+  var move = directions[name];
   if move != nil {
     hero.order = actions.Walk(move[0], move[1]);
     return;
   }
   // Shift and a direction runs that way.
   if name->find("shift+") == 0 {
-    var run = moves[name[6:]];
+    var run = directions[name[6:]];
     if run != nil and (run[0] != 0 or run[1] != 0) {
       game->autopilot(autopilot.Run(run[0], run[1]));
       return;

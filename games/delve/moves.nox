@@ -1,0 +1,129 @@
+// What a kind of monster can do besides walking and hitting, after
+// Hauberk's moves. A breed lists its moves (monsters.BREEDS); each is data
+// here: when it may be used, how likely, and how many of the monster's
+// turns it then waits. The moves are made of what everyone already has:
+// actions, conditions, and the bolts of scrolls (game.bolt).
+//
+// when: "sees", tried while the monster hunts the hero in sight, before it
+// walks; "hit", tried when the monster's blow lands.
+import math;
+import turn;
+import actions;
+import stats;
+import items;
+
+def MOVES = [
+  howl = [when = "sees", chance = 0.3, wait = 20, about = "It howls, and wakes up and calls every monster that hears it."],
+  poison = [when = "hit", chance = 0.3, about = "Its bite may poison."],
+  lunge = [when = "sees", chance = 0.5, wait = 5, about = "It lunges from two steps away, and that blow always hits."],
+  firebolt = [when = "sees", chance = 0.35, wait = 4, about = "It casts firebolts."],
+  slowness = [when = "sees", chance = 0.2, wait = 10, about = "It casts bolts of slowness."]
+];
+
+def HOWL = 14;   // How far a howl carries, in steps.
+
+class Howl {
+  fun perform(self, game, actor) {
+    game->report(actor, "", "%(actor.Name) howls!");
+    if not game->sees(actor) { game->say("You hear a howl."); }
+    var hero = game.hero;
+    for monster in game.monsters {
+      if monster != actor and monster->alive() and math.max(math.abs(monster.x - actor.x), math.abs(monster.y - actor.y)) <= HOWL {
+        if monster.asleep { monster->wake(game); }
+        monster->spot(hero.x, hero.y);
+      }
+    }
+    return turn.succeed();
+  }
+}
+
+// A leap to the cell next to the target, and a blow that cannot miss.
+class Lunge {
+  var target, x, y;
+  fun init(self, target, x, y) {
+    self.target = target;
+    self.x = x;
+    self.y = y;
+  }
+  fun perform(self, game, actor) {
+    actor.x = self.x;
+    actor.y = self.y;
+    game->report(actor, "", "%(actor.Name) lunges!");
+    var attack = actions.Attack(self.target);
+    attack.sure = true;
+    return turn.instead(attack);
+  }
+}
+
+// A bolt cast without a scroll, the same as one read from it.
+class Cast {
+  var key, x, y;
+  fun init(self, key, x, y) {
+    self.key = key;
+    self.x = x;
+    self.y = y;
+  }
+  fun perform(self, game, actor) {
+    var item = items.Item(self.key);
+    game->report(actor, "", "%(actor.Name) casts %(item.kind.name)!");
+    game->bolt(actor, item, [self.x, self.y]);
+    return turn.succeed();
+  }
+}
+
+fun ready(monster, key) {
+  var until = monster.cooldowns[key];
+  return until == nil or until <= monster.turns;
+}
+
+// A move to make now at the hero in sight, or nil.
+fun choose(game, monster) {
+  var hero = game.hero;
+  var dice = game.dice;
+  var far = math.max(math.abs(monster.x - hero.x), math.abs(monster.y - hero.y));
+  for key in monster.breed.moves {
+    var move = MOVES[key];
+    if move.when != "sees" or not ready(monster, key) or not dice->chance(move.chance) { continue; }
+    var action = nil;
+    match key {
+      "howl" { action = Howl(); }
+      "lunge" {
+        if far == 2 and game->clearShot(monster, hero.x, hero.y) {
+          // The cell between, on the straight line to the hero.
+          var x = monster.x + (hero.x - monster.x) \ 2;
+          var y = monster.y + (hero.y - monster.y) \ 2;
+          if math.abs(hero.x - monster.x) == 1 { x = monster.x; }
+          if math.abs(hero.y - monster.y) == 1 { y = monster.y; }
+          if game.level->passable(x, y) and game->actorAt(x, y) == nil { action = Lunge(hero, x, y); }
+        }
+      }
+      "firebolt", "slowness" {
+        if far >= 2 and game->clearShot(monster, hero.x, hero.y) { action = Cast(key, hero.x, hero.y); }
+      }
+    }
+    if action != nil {
+      if move.wait != nil { monster.cooldowns[key] = monster.turns + move.wait; }
+      return action;
+    }
+  }
+  return nil;
+}
+
+// After a monster's blow lands.
+fun hit(game, attacker, target) {
+  for key in attacker.breed.moves {
+    var move = MOVES[key];
+    if move.when != "hit" or not game.dice->chance(move.chance) { continue; }
+    match key {
+      "poison" {
+        stats.afflict(target, "poisoned", 5);
+        game->report(target, "You are poisoned!", "%(target.Name) is poisoned.");
+      }
+    }
+  }
+}
+
+// What a breed's moves are, in words, for its description.
+fun about(breed) { return (for key in breed.moves { MOVES[key].about })->join(" "); }
+
+return [MOVES = MOVES, choose = choose, hit = hit, about = about];
