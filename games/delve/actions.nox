@@ -61,6 +61,17 @@ class Use {
   fun perform(self, game, actor) { return game->use(actor, self.item, self.target); }
 }
 
+// Throws an item of the pack at a cell; game.throw knows how it flies.
+class Throw {
+  var item, x, y;
+  fun init(self, item, x, y) {
+    self.item = item;
+    self.x = x;
+    self.y = y;
+  }
+  fun perform(self, game, actor) { return game->throw(actor, self.item, self.x, self.y); }
+}
+
 class Drop {
   var item;
   fun init(self, item) { self.item = item; }
@@ -124,4 +135,4 @@ class Walk {
   }
 }
 
-return [Walk = Walk, Attack = Attack, Search = Search, Use = Use, Drop = Drop, OpenDoor = OpenDoor, Rest = Rest, Descend = Descend];
+return [Walk = Walk, Attack = Attack, Search = Search, Use = Use, Throw = Throw, Drop = Drop, OpenDoor = OpenDoor, Rest = Rest, Descend = Descend];
