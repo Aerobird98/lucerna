@@ -26,6 +26,7 @@ import math;
 import actions;
 import items;
 import stats;
+import moves;
 
 def BREEDS = [
   rat = [
@@ -34,6 +35,7 @@ def BREEDS = [
     verb = "bites", depth = 1, group = [2, 3], asleep = 0.7,
     flees = true, regen = 4,
     carries = false, throws = false, knows = [], learns = false, curiosity = 0,
+    moves = ["poison"],
     about = "Rats live in packs. A hurt rat runs away, and its pack with it, until it is well again."
   ],
   jackal = [
@@ -42,6 +44,7 @@ def BREEDS = [
     verb = "bites", depth = 1, group = [1, 2], asleep = 0.3,
     flees = false, regen = 10,
     carries = false, throws = false, knows = [], learns = false, curiosity = 0,
+    moves = ["howl"],
     about = "Jackals are fast: there is no running away from one."
   ],
   goblin = [
@@ -50,7 +53,17 @@ def BREEDS = [
     verb = "hits", depth = 2, group = [1, 1], asleep = 0.6,
     flees = false, regen = 10,
     carries = true, throws = true, knows = ["healing"], learns = true, curiosity = 0.3,
+    moves = ["lunge"],
     about = "Goblins are slow, but strong and hard to hit. They pick up what they find, use it, and throw it at you; they know a potion of healing when they see one."
+  ],
+  shaman = [
+    name = "goblin shaman", glyph = "g", color = "#b070e0",
+    hp = 10, strength = 10, accuracy = 60, defense = 5, damage = [1, 3], speed = turn.NORMAL,
+    verb = "hits", depth = 2, group = [1, 1], asleep = 0.6,
+    flees = false, regen = 10,
+    carries = true, throws = false, knows = ["healing", "firebolt", "slowness"], learns = true, curiosity = 0.3,
+    moves = ["firebolt", "slowness"],
+    about = "A goblin that knows a few spells, and reads scrolls of them too."
   ]
 ];
 
@@ -78,6 +91,8 @@ class Monster is turn.Actor {
   var strength, stealth, regen, awareness, wisdom, sight;   // See stats.refresh.
   var rings = [];
   var conditions = [];
+  var cooldowns = [=];  // Turn by turn of its own, when each move is ready again.
+  var turns = 0;
   var backpack = [];
 
   fun init(self, breed, x, y) {
@@ -130,6 +145,7 @@ class Monster is turn.Actor {
   fun nextAction(self, game) {
     var hero = game.hero;
     if not hero->alive() { return nil; }
+    self.turns += 1;
     self.healing += 1;
     if self.healing >= self.regen and self.hp < self.maxHp and stats.heals(self) {
       self.healing = 0;
@@ -174,6 +190,8 @@ class Monster is turn.Actor {
 
     if self.target == nil { return self->wander(game); }
     if sees {
+      var move = moves.choose(game, self);
+      if move != nil { return move; }
       var shot = self->aim(game);
       if shot != nil { return shot; }
       var step = self->downhill(game, game->toHero());
@@ -283,7 +301,8 @@ class Monster is turn.Actor {
     var state = if self.asleep { "It is asleep." } else if self.fleeing { "It is running away." } else if self.target != nil { "It is hunting you." } else { "It is wandering." };
     var carries = if #self.backpack == 1 { " It carries an item." } else if #self.backpack > 1 { " It carries %(#self.backpack) items." } else { "" };
     var feeling = for condition in self.conditions { " It is %(condition.kind.name)." };
-    return "A %(self.breed.name). %(state)%(feeling->join())%(carries) %(self.breed.about)";
+    var can = moves.about(self.breed);
+    return "A %(self.breed.name). %(state)%(feeling->join())%(carries) %(self.breed.about)" .. (if can != "" { " " .. can } else { "" });
   }
 }
 
