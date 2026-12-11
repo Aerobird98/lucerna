@@ -1,9 +1,9 @@
 // The tests: the core in C++, then the scripts in tests/scripts.
 //
 // A script test is name.nox, run as a game's main script. Then the engine
-// runs one frame (update, draw) and, for each line of name.keys if there
-// is one, gives the script that key ("click x y button" and "hover x y"
-// are the mouse) and runs another frame. Afterwards:
+// runs one frame (update with 1/60 of a second, draw) and, for each line
+// of name.keys if there is one, gives the script that key ("click x y
+// button" and "hover x y" are the mouse) and runs another frame. Afterwards:
 //   - name.grid, if present, must equal the glyphs of the grid;
 //   - name.error, if present, must be found in the script's error, and
 //     the script must have failed; without it, it must not have failed.
@@ -292,13 +292,15 @@ static bool readFile(const fs::path &path, std::string &out) {
     return true;
 }
 
+constexpr double kFrame = 1.0 / 60;
+
 static void runScript(const fs::path &path) {
     Grid grid;
     Script script(grid);
     script.setEcho(false);
     script.setStepLimit(10'000'000);
     script.load(path);
-    script.update(0);
+    script.update(kFrame);
     script.draw();
 
     std::string keys;
@@ -320,7 +322,7 @@ static void runScript(const fs::path &path) {
             } else {
                 script.key(key);
             }
-            script.update(0);
+            script.update(kFrame);
             script.draw();
         }
     }
