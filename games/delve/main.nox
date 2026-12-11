@@ -31,6 +31,10 @@ def FAMILIAR = 300;    // Turns of use until a weapon or armour is known.
 def THROW_RANGE = 10;  // How far, in steps, an item flies,
 def FLIGHT = 0.025;    // and how many seconds each step takes.
 def STEP_TIME = 0.03; // Seconds between two steps of the autopilot.
+def LIT = 0.3;         // How bright a cell must be to be seen from afar.
+def DARK = 0.3;        // How bright a cell in sight shows at the least.
+def AMBIENT = "#101418";   // The light that is everywhere, too dim to see by.
+def FAR = 20;          // No one sees farther than this.
 
 screen.open([cols = COLS, rows = ROWS, title = "Lucerna: delve"]);
 
@@ -54,10 +58,14 @@ class Hero is turn.Actor {
   var accuracy = 100;
   var defense = 0;
   var damage = [1, 3];
-  var base = [accuracy = 100, damage = [1, 3], defense = 0, speed = turn.NORMAL, curiosity = 0, strength = 12];
+  // The hero's lamp: the light it carries everywhere.
+  var base = [
+    accuracy = 100, damage = [1, 3], defense = 0, speed = turn.NORMAL, curiosity = 0, strength = 12,
+    light = 7, glow = "#ffe8c8"
+  ];
   var conditions = [];
   var curiosity = 0;
-  var strength, stealth, regen, awareness, wisdom, sight;   // See stats.refresh.
+  var strength, stealth, regen, awareness, wisdom, sight, darkvision, light, glow;   // See stats.refresh.
   var backpack = [];
   var rings = [];
   var breed;   // None: the hero is no kind of monster.
@@ -103,6 +111,8 @@ class Hero is turn.Actor {
 
 class Game {
   var dice, depths, level, hero, loop, log, seen;
+  var view;           // Where the hero's line of sight reaches, lit or not.
+  var light;          // The light on every cell (rl.light), as of the last look.
   var camera = [x = 0, y = 0];   // The level cell at the top left of the view.
   var monsters = [];
   var won = false;
@@ -405,6 +415,14 @@ class Game {
         stats.afflict(actor, "confused", 10);
         self->report(actor, "Your head spins.", "%(actor.Name) stumbles about.");
       }
+      "darkness" {
+        stats.afflict(actor, "darkened", 50);
+        self->report(actor, "Your light goes out, and your eyes get used to the dark.", "%(actor.Name) fades into the dark.");
+      }
+      "blindness" {
+        stats.afflict(actor, "blinded", 10);
+        self->report(actor, "You are blind!", "%(actor.Name) is blinded.");
+      }
       "identify" {
         if target != nil {
           var before = target->name(actor.lore);
@@ -597,8 +615,30 @@ class Game {
     return nil;
   }
 
-  // Whether the hero sees a monster (and so the monster the hero).
+  // Whether the hero sees a monster.
   fun sees(self, monster) { return self.seen->get(monster.x, monster.y) == 1; }
+
+  // Whether a monster sees the hero, by the same rule as the hero sees: in
+  // its line of sight (which is the hero's, both ways), and either in its
+  // darkvision or lit, as far as its sight.
+  fun spots(self, monster) {
+    var hero = self.hero;
+    if self.view->get(monster.x, monster.y) != 1 { return false; }
+    var dx = monster.x - hero.x;
+    var dy = monster.y - hero.y;
+    var far = dx * dx + dy * dy;
+    var dark = monster.darkvision;
+    if far <= dark * dark + dark { return true; }
+    return far <= monster.sight * monster.sight + monster.sight and self.light.brightness->get(hero.x, hero.y) >= LIT;
+  }
+
+  // The light on the level now: its own, and that of whoever carries one.
+  fun lighting(self) {
+    var sources = self.level.lights .. for actor in [self.hero] .. self.monsters {
+      if actor->alive() and actor.light > 0 { [actor.x, actor.y, actor.light, actor.glow] }
+    };
+    return rl.light(self.level.opaque, sources, AMBIENT);
+  }
 
   fun visible(self) {
     return for monster in self.monsters { if monster->alive() and self->sees(monster) { monster } };
@@ -633,9 +673,12 @@ class Game {
 
   // How far a sleeping monster hears the hero; a fight is louder.
   fun noise(self) {
-    var noise = if self.hero.turns - self.fought <= 1 { monsters.NOISE * 2 } else if self.quiet { monsters.NOISE / 2 } else { monsters.NOISE };
+    var noise = if self->fighting() { monsters.NOISE * 2 } else if self.quiet { monsters.NOISE / 2 } else { monsters.NOISE };
     return math.max(1, math.round(noise * self.hero.stealth));
   }
+
+  // Whether the hero fought this turn or the last.
+  fun fighting(self) { return self.hero.turns - self.fought <= 1; }
 
   // The hero's scent, for monsters to follow downhill.
   fun trail(self) { return self.level.scent; }
@@ -736,9 +779,12 @@ class Game {
   }
 
   fun look(self) {
-    var sight = math.max(1, self.hero.sight);
-    self.seen = rl.fov(self.level.opaque, self.hero.x, self.hero.y, sight);
-    self.level->see(self.seen, self.hero.x, self.hero.y, sight);
+    var hero = self.hero;
+    var sight = math.max(1, math.ceil(hero.sight));
+    self.light = self->lighting();
+    self.view = rl.fov(self.level.opaque, hero.x, hero.y, FAR);
+    self.seen = rl.fov(self.level.opaque, hero.x, hero.y, sight, self.light.brightness, LIT, math.max(1, hero.darkvision));
+    self.level->see(self.seen, hero.x, hero.y, sight);
     for item in self.items {
       if self.seen->get(item.x, item.y) == 1 { item.seen = true; }
     }
@@ -1007,6 +1053,7 @@ fun draw() {
   var map = game.level;
   var seen = game.seen;
   var camera = game.camera;
+  var hero = game.hero;
   for vy in range(math.min(VIEW_HEIGHT, map.height)) {
     for vx in range(math.min(VIEW_WIDTH, map.width)) {
       var x = camera.x + vx;
@@ -1025,26 +1072,6 @@ fun draw() {
     var at = game->onScreen(x, y);
     screen.put(at[0], at[1], glyph, color, background);
   }
-  // The way a click would take, Brogue style; when aiming, the way the
-  // throw would fly instead.
-  var hero = game.hero;
-  var aiming = menu != nil and menu.mode == "target";
-  if aiming {
-    var line = rl.line(hero.x, hero.y, menu.x, menu.y);
-    var blocked = false;
-    for i in range(1, #line) {
-      var cell = line[i];
-      if map.opaque->get(cell[0], cell[1]) == 1 { blocked = true; }
-      put(cell[0], cell[1], nil, nil, if blocked or i > THROW_RANGE { "#402020" } else { "#204030" });
-    }
-    put(menu.x, menu.y, nil, nil, "#407050");
-  } else if pointer != nil and hero.pilot == nil and map->known(pointer.x, pointer.y) {
-    var path = rl.path(map.knownCost, hero.x, hero.y, pointer.x, pointer.y);
-    if path != nil {
-      for step in path { put(step[0], step[1], nil, nil, "#203048"); }
-    }
-  }
-  if pointer != nil and not aiming { put(pointer.x, pointer.y, nil, nil, "#304060"); }
   for item in game.items {
     if item.seen and item.x >= camera.x and item.y >= camera.y and item.x < camera.x + VIEW_WIDTH and item.y < camera.y + VIEW_HEIGHT {
       put(item.x, item.y, item->glyph(), if seen->get(item.x, item.y) == 1 { item->color(game.lore) } else { "#505050" }, nil);
@@ -1062,6 +1089,27 @@ fun draw() {
     }
   }
   if hero->alive() { put(hero.x, hero.y, "@", "#ffd040", nil); }
+  // The light falls on what is in sight; memory stays grey.
+  screen.shade(SIDEBAR, LOG_ROWS, VIEW_WIDTH, VIEW_HEIGHT, game.light, camera.x, camera.y, seen, DARK);
+  // The way a click would take, Brogue style; when aiming, the way the
+  // throw would fly instead.
+  var aiming = menu != nil and menu.mode == "target";
+  if aiming {
+    var line = rl.line(hero.x, hero.y, menu.x, menu.y);
+    var blocked = false;
+    for i in range(1, #line) {
+      var cell = line[i];
+      if map.opaque->get(cell[0], cell[1]) == 1 { blocked = true; }
+      put(cell[0], cell[1], nil, nil, if blocked or i > THROW_RANGE { "#402020" } else { "#204030" });
+    }
+    put(menu.x, menu.y, nil, nil, "#407050");
+  } else if pointer != nil and hero.pilot == nil and map->known(pointer.x, pointer.y) {
+    var path = rl.path(map.knownCost, hero.x, hero.y, pointer.x, pointer.y);
+    if path != nil {
+      for step in path { put(step[0], step[1], nil, nil, "#203048"); }
+    }
+  }
+  if pointer != nil and not aiming { put(pointer.x, pointer.y, nil, nil, "#304060"); }
   game.loop->draw();
   game.log->draw(SIDEBAR + 1, 0);
   var description = if pointer != nil { describe(pointer.x, pointer.y) } else { "" };

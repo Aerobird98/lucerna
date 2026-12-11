@@ -4,8 +4,10 @@
 // - A monster sleeps until the hero comes within earshot (a fight is
 //   louder), and then wakes up by chance, with its pack.
 // - Awake, it wanders from room to room with its pack until it notices
-//   the hero: it sees the hero within earshot. Then it hunts the hero down
-//   a Dijkstra map while it sees the hero, and when it does not, follows
+//   the hero: it sees the hero (the hero is lit, or within its
+//   darkvision, and within its sight), or hears the hero fight. Then it
+//   hunts the hero down a Dijkstra map while it sees the hero, and when
+//   it does not, follows
 //   the hero's scent, or goes to where it saw the hero last; with neither,
 //   it gives up and wanders again.
 // - A monster that flees runs down a safety map: the map to the hero
@@ -32,7 +34,7 @@ def BREEDS = [
   rat = [
     name = "rat", glyph = "r", color = "#b09070",
     hp = 6, strength = 4, accuracy = 70, defense = 0, damage = [1, 3], speed = turn.NORMAL,
-    verb = "bites", depth = 1, group = [2, 3], asleep = 0.7,
+    verb = "bites", depth = 1, group = [2, 3], asleep = 0.7, sight = 7, darkvision = 3,
     flees = true, regen = 4,
     carries = false, throws = false, knows = [], learns = false, curiosity = 0,
     moves = ["poison"],
@@ -41,7 +43,7 @@ def BREEDS = [
   jackal = [
     name = "jackal", glyph = "j", color = "#c0a050",
     hp = 8, strength = 8, accuracy = 70, defense = 3, damage = [2, 4], speed = 20,
-    verb = "bites", depth = 1, group = [1, 2], asleep = 0.3,
+    verb = "bites", depth = 1, group = [1, 2], asleep = 0.3, sight = 10, darkvision = 2,
     flees = false, regen = 10,
     carries = false, throws = false, knows = [], learns = false, curiosity = 0,
     moves = ["howl"],
@@ -50,7 +52,7 @@ def BREEDS = [
   goblin = [
     name = "goblin", glyph = "g", color = "#60b040",
     hp = 15, strength = 14, accuracy = 70, defense = 10, damage = [2, 5], speed = 8,
-    verb = "hits", depth = 2, group = [1, 1], asleep = 0.6,
+    verb = "hits", depth = 2, group = [1, 1], asleep = 0.6, sight = 12,
     flees = false, regen = 10,
     carries = true, throws = true, knows = ["healing"], learns = true, curiosity = 0.3,
     moves = ["lunge"],
@@ -59,7 +61,7 @@ def BREEDS = [
   shaman = [
     name = "goblin shaman", glyph = "g", color = "#b070e0",
     hp = 10, strength = 10, accuracy = 60, defense = 5, damage = [1, 3], speed = turn.NORMAL,
-    verb = "hits", depth = 2, group = [1, 1], asleep = 0.6,
+    verb = "hits", depth = 2, group = [1, 1], asleep = 0.6, sight = 12, light = 2, glow = "#a060ff",
     flees = false, regen = 10,
     carries = true, throws = false, knows = ["healing", "firebolt", "slowness"], learns = true, curiosity = 0.3,
     moves = ["firebolt", "slowness"],
@@ -88,7 +90,7 @@ class Monster is turn.Actor {
   var noticed = false;  // In the hero's sight at the last look.
   var goal;             // Where it wanders to, if it leads its pack.
   var base, weapon, armour, lore, curiosity;
-  var strength, stealth, regen, awareness, wisdom, sight;   // See stats.refresh.
+  var strength, stealth, regen, awareness, wisdom, sight, darkvision, light, glow;   // See stats.refresh.
   var rings = [];
   var conditions = [];
   var cooldowns = [=];  // Turn by turn of its own, when each move is ready again.
@@ -106,7 +108,8 @@ class Monster is turn.Actor {
     self.base = [
       accuracy = breed.accuracy, damage = breed.damage, defense = breed.defense,
       speed = breed.speed, curiosity = breed.curiosity, regen = breed.regen,
-      strength = breed.strength
+      strength = breed.strength, sight = breed.sight, darkvision = breed.darkvision,
+      light = breed.light, glow = breed.glow
     ];
     stats.refresh(self);
     self.hitVerb = breed.verb;
@@ -157,11 +160,10 @@ class Monster is turn.Actor {
       if near <= game->noise() and game.dice->chance(0.25) { self->wake(game); }
       return actions.Rest();
     }
-    // It sees the hero when the hero sees it: the field of view is
-    // symmetric. A hunter keeps track; a wanderer notices the hero only
-    // within earshot.
-    var sees = game->sees(self);
-    if sees and (self.target != nil or near <= game->noise()) { self->spot(hero.x, hero.y); }
+    // What it sees depends on the light, as the hero's does; a fight it
+    // hears.
+    var sees = game->spots(self);
+    if sees or (game->fighting() and near <= game->noise()) { self->spot(hero.x, hero.y); }
     var close = near <= 1;
 
     var item = items.choose(self);

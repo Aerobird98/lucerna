@@ -1,10 +1,12 @@
 #include "script.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <fstream>
 #include <iostream>
 #include <sstream>
 
+#include "../core/rl.hpp"
 #include "../core/utf8.hpp"
 #include "library.hpp"
 #include "nox.h"
@@ -259,6 +261,7 @@ void Script::openScreen() {
         {"print", screenPrint, 3, 5},
         {"fill", screenFill, 5, 7},
         {"get", screenGet, 2, 2},
+        {"shade", screenShade, 7, 9},
         {nullptr, nullptr, 0, 0},
     };
     nox_new_library(vm_, "screen", functions);
@@ -423,6 +426,61 @@ int Script::screenGet(NoxVM *vm, int) {
     appendUtf8(glyph, grid.at(x, y).glyph);
     nox_push_lstring(vm, glyph.data(), glyph.size());
     return 1;
+}
+
+// screen.shade(x, y, width, height, light, lx, ly, mask?, least?): tints
+// the colours of a rectangle of cells by a light that rl.light gave, its
+// cell lx, ly falling on x, y: each of red, green and blue times the
+// light's, but never less than least times (0 if left out). With a mask,
+// only where the mask is not 0.
+int Script::screenShade(NoxVM *vm, int argc) {
+    int x = nox_check_integer(vm, 1);
+    int y = nox_check_integer(vm, 2);
+    int width = nox_check_integer(vm, 3);
+    int height = nox_check_integer(vm, 4);
+    int lx = nox_check_integer(vm, 6);
+    int ly = nox_check_integer(vm, 7);
+    double least = nox_opt_number(vm, 9, 0);
+    if (nox_has_error(vm)) return 0;
+    Field *channels[3] = {nullptr, nullptr, nullptr};
+    const char *names[3] = {"red", "green", "blue"};
+    if (nox_is_map(vm, 5)) {
+        for (int i = 0; i < 3; i++) {
+            nox_get_field(vm, 5, names[i]);
+            channels[i] = toField(vm, -1);
+            nox_pop(vm, 1);
+        }
+    }
+    if (channels[0] == nullptr || channels[1] == nullptr || channels[2] == nullptr) {
+        return nox_error_kind(vm, "argument", "argument 5 is not a light that rl.light gave");
+    }
+    Field *mask = nullptr;
+    if (argc >= 8 && !nox_is_nil(vm, 8)) {
+        mask = toField(vm, 8);
+        if (mask == nullptr) return nox_error_kind(vm, "argument", "argument 8 is not a field");
+    }
+    Grid &grid = of(vm).grid_;
+    auto tint = [](Color color, const double light[3]) {
+        auto channel = [](std::uint8_t value, double by) {
+            return static_cast<std::uint8_t>(std::clamp(std::lround(value * by), 0L, 255L));
+        };
+        return Color{channel(color.r, light[0]), channel(color.g, light[1]), channel(color.b, light[2])};
+    };
+    for (int row = 0; row < height; row++) {
+        for (int col = 0; col < width; col++) {
+            int cx = x + col;
+            int cy = y + row;
+            int fx = lx + col;
+            int fy = ly + row;
+            if (!grid.inside(cx, cy) || !channels[0]->inside(fx, fy)) continue;
+            if (mask != nullptr && (!mask->inside(fx, fy) || mask->at(fx, fy) == 0)) continue;
+            double light[3] = {std::max(least, channels[0]->at(fx, fy)), std::max(least, channels[1]->at(fx, fy)),
+                               std::max(least, channels[2]->at(fx, fy))};
+            const Cell &cell = grid.at(cx, cy);
+            grid.put(cx, cy, cell.glyph, tint(cell.fg, light), tint(cell.bg, light));
+        }
+    }
+    return 0;
 }
 
 }  // namespace lucerna

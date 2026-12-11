@@ -188,6 +188,55 @@ Field fieldOfView(const Field &opaque, Point from, int radius) {
     return seen;
 }
 
+Field fieldOfView(const Field &opaque, Point from, int radius, const Field &brightness, double least,
+                  double darkvision) {
+    Field seen = fieldOfView(opaque, from, radius);
+    for (int y = 0; y < seen.height(); y++) {
+        for (int x = 0; x < seen.width(); x++) {
+            if (seen.at(x, y) == 0) continue;
+            double dx = x - from.x;
+            double dy = y - from.y;
+            bool lit = brightness.inside(x, y) && brightness.at(x, y) >= least;
+            if (!lit && dx * dx + dy * dy > darkvision * darkvision + darkvision) seen.at(x, y) = 0;
+        }
+    }
+    return seen;
+}
+
+Lighting lighting(const Field &opaque, const std::vector<Light> &lights, Color ambient) {
+    int width = opaque.width();
+    int height = opaque.height();
+    Lighting out{Field(width, height, ambient.r / 255.0), Field(width, height, ambient.g / 255.0),
+                 Field(width, height, ambient.b / 255.0), Field(width, height)};
+    for (const Light &light : lights) {
+        if (light.radius <= 0) continue;
+        int reach = static_cast<int>(std::ceil(light.radius));
+        Field lit = fieldOfView(opaque, light.at, reach);
+        // Fades with the square of the distance, so that the middle of
+        // the circle is bright and its edge still lit a little.
+        double edge = light.radius + 1;
+        for (int y = std::max(0, light.at.y - reach); y <= std::min(height - 1, light.at.y + reach); y++) {
+            for (int x = std::max(0, light.at.x - reach); x <= std::min(width - 1, light.at.x + reach); x++) {
+                if (lit.at(x, y) == 0) continue;
+                double dx = x - light.at.x;
+                double dy = y - light.at.y;
+                double d = std::sqrt(dx * dx + dy * dy);
+                if (d > light.radius) continue;
+                double strength = 1 - (d / edge) * (d / edge);
+                out.red.at(x, y) += strength * light.color.r / 255.0;
+                out.green.at(x, y) += strength * light.color.g / 255.0;
+                out.blue.at(x, y) += strength * light.color.b / 255.0;
+            }
+        }
+    }
+    for (int y = 0; y < height; y++) {
+        for (int x = 0; x < width; x++) {
+            out.brightness.at(x, y) = std::max({out.red.at(x, y), out.green.at(x, y), out.blue.at(x, y)});
+        }
+    }
+    return out;
+}
+
 Field dijkstra(const Field &cost, const std::vector<Goal> &goals) {
     Field starts(cost.width(), cost.height(), std::numeric_limits<double>::infinity());
     for (const Goal &goal : goals) {
