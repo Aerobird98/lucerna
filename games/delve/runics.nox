@@ -6,9 +6,9 @@
 // - hurt(game, defender, attacker, damage): before a blow lands, for the
 //   runics of the defender's armour and rings; gives the damage left.
 //
-// and two questions: reflects(game, actor), whether something thrown or
-// cast at the actor turns away, and breathes(actor), whether splashed gas
-// leaves it alone. A runic shows itself the first time the hero sees it
+// and three questions: reflects(game, actor), whether something thrown or
+// cast at the actor turns away, breathes(game, actor), whether gas leaves
+// it alone, and dampens(game, actor), whether fire does. A runic shows itself the first time the hero sees it
 // work (game.reveal).
 import math;
 import turn;
@@ -133,6 +133,13 @@ fun hurt(game, defender, attacker, damage) {
         }
       }
       "vulnerability" { worked = true; }   // See exposed.
+      "immolation" {
+        if dice->chance(BAD_CHANCE) {
+          game->report(defender, "Your %(item.kind.name) bursts into flames!", "%(defender.Name)'s %(item.kind.name) bursts into flames!");
+          game->burst(defender.x, defender.y);
+          worked = true;
+        }
+      }
       "burden" {
         if dice->chance(0.1) {
           item.strength += 1;
@@ -175,4 +182,14 @@ fun breathes(game, actor) {
   return false;
 }
 
-return [hit = hit, hurt = hurt, exposed = exposed, reflects = reflects, breathes = breathes];
+fun dampens(game, actor) {
+  for item in runicsOf(actor, "hurt") {
+    if item.suffix == "dampening" {
+      game->reveal(actor, item);
+      return true;
+    }
+  }
+  return false;
+}
+
+return [hit = hit, hurt = hurt, exposed = exposed, reflects = reflects, breathes = breathes, dampens = dampens];
