@@ -75,6 +75,8 @@ class Monster is turn.Actor {
   var noticed = false;  // In the hero's sight at the last look.
   var goal;             // Where it wanders to, if it leads its pack.
   var base, weapon, armour, lore, curiosity;
+  var stealth, regen, awareness, wisdom, sight;   // See stats.refresh.
+  var rings = [];
   var conditions = [];
   var backpack = [];
 
@@ -88,7 +90,7 @@ class Monster is turn.Actor {
     self.Name = capital(self.name);
     self.base = [
       accuracy = breed.accuracy, damage = breed.damage, defense = breed.defense,
-      speed = breed.speed, curiosity = breed.curiosity
+      speed = breed.speed, curiosity = breed.curiosity, regen = breed.regen
     ];
     stats.refresh(self);
     self.hitVerb = breed.verb;
@@ -128,7 +130,7 @@ class Monster is turn.Actor {
     var hero = game.hero;
     if not hero->alive() { return nil; }
     self.healing += 1;
-    if self.healing >= self.breed.regen and self.hp < self.maxHp and stats.heals(self) {
+    if self.healing >= self.regen and self.hp < self.maxHp and stats.heals(self) {
       self.healing = 0;
       self.hp += 1;
     }
@@ -146,10 +148,7 @@ class Monster is turn.Actor {
 
     var item = items.choose(self);
     if item == nil { item = items.gamble(self, sees, not sees and self.target == nil, game.dice); }
-    if item != nil {
-      var target = if item.key == "enchanting" { if self.weapon != nil { self.weapon } else { self.armour } } else { nil };
-      return actions.Use(item, target);
-    }
+    if item != nil { return actions.Use(item, items.target(self, item)); }
 
     if self.breed.flees and self.hp * FLEE_AT <= self.maxHp { self.fleeing = true; }
     if self.fleeing and self.hp >= self.maxHp { self.fleeing = false; }

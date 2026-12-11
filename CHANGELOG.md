@@ -5,6 +5,17 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.15.0 (2026-12-11)
+
+Magic items in the example game, after Brogue and Hauberk (games/delve/magic.nox):
+
+- A weapon or armour may have a prefix, always plain to see (keen, brutal, padded, quiet), and armour a hidden suffix (stealth, regeneration, awareness, wisdom) that shows itself once worn; used for 300 turns, a weapon or armour has no secrets left
+- Rings: a suffix and an enchantment, cursed below zero, two at a time; unknown ones go by a gem until put on; rings of light and curiosity too
+- New stats for everyone, worked out by `stats.refresh` with the rest: stealth, regen, awareness, wisdom (good conditions last longer, bad ones less), sight
+- A scroll of identify tells all about an item; monsters read it too
+- Weapons and armour are generated as in Brogue: two in five enchanted, half of those for the worse, the weaker ones more often with a suffix
+- The autopilot and monsters put on good rings, take off cursed ones, and try unknown rings only when curious
+
 ## 0.14.0 (2026-12-11)
 
 Monsters that seek and throw items in the example game:

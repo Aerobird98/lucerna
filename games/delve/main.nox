@@ -24,7 +24,7 @@ def LEVEL_WIDTH = 200;              // A level can be any size; the view
 def LEVEL_HEIGHT = 120;             // follows the hero over it.
 def DEPTHS = 3;
 def LETTERS = "abcdefghijklmnopqrstuvwxyz";
-def SIGHT = 9;
+def FAMILIAR = 300;    // Turns of use until a weapon or armour is known.
 def THROW_RANGE = 10;  // How far, in steps, an item flies,
 def FLIGHT = 0.025;    // and how many seconds each step takes.
 def STEP_TIME = 0.03; // Seconds between two steps of the autopilot.
@@ -54,7 +54,9 @@ class Hero is turn.Actor {
   var base = [accuracy = 100, damage = [1, 3], defense = 0, speed = turn.NORMAL, curiosity = 0];
   var conditions = [];
   var curiosity = 0;
+  var stealth, regen, awareness, wisdom, sight;   // See stats.refresh.
   var backpack = [];
+  var rings = [];
   var lore;
   var hitVerb = "hit";
   var missVerb = "miss";
@@ -77,7 +79,7 @@ class Hero is turn.Actor {
     // it tries what it does not know, by the monsters' rules.
     var use = items.choose(self);
     if use == nil { use = items.gamble(self, false, true, game.dice); }
-    if use != nil { return actions.Use(use, nil); }
+    if use != nil { return actions.Use(use, items.target(self, use)); }
     var action = pilot->next(game);
     // Done, unless it handed over to another autopilot.
     if action == nil and self.pilot == pilot { self.pilot = nil; }
@@ -117,6 +119,8 @@ class Game {
     self.hero.lore = self.lore;
     self.hero.weapon = self->give(self.hero, items.Item("dagger"));
     self.hero.armour = self->give(self.hero, items.Item("leather"));
+    self.hero.weapon.revealed = true;   // The hero's own: plain, and known.
+    self.hero.armour.revealed = true;
     stats.refresh(self.hero);
     self->enter(1);
     self->say("Welcome! Find the stairs down, three times.");
@@ -201,6 +205,7 @@ class Game {
   // Looks for secret doors in sight within a radius, each found by chance.
   fun search(self, radius, chance) {
     var hero = self.hero;
+    chance = math.min(1, chance * hero.awareness);
     for y in range(hero.y - radius, hero.y + radius + 1) {
       for x in range(hero.x - radius, hero.x + radius + 1) {
         if self.level->tile(x, y) == level.SECRET_DOOR and self.seen->get(x, y) == 1 and self.dice->chance(chance) {
@@ -235,7 +240,7 @@ class Game {
   }
 
   fun drop(self, actor, item) {
-    if item == actor.weapon or item == actor.armour { return turn.fail("You cannot drop what you are using."); }
+    if items.inUse(actor, item) { return turn.fail("You cannot drop what you are using."); }
     if self->itemAt(actor.x, actor.y) != nil { return turn.fail("There is already something here."); }
     actor.backpack = for other in actor.backpack { if other != item { other } };
     item.x = actor.x;
@@ -256,12 +261,34 @@ class Game {
         actor.weapon = item;
         stats.refresh(actor);
         self->report(actor, "You are now wielding %(name).", "%(actor.Name) wields %(name).");
+        self->reveal(actor, item);
         return turn.succeed();
       }
       "armour" {
         actor.armour = item;
         stats.refresh(actor);
         self->report(actor, "You are now wearing %(name).", "%(actor.Name) puts on %(name).");
+        self->reveal(actor, item);
+        return turn.succeed();
+      }
+      "ring" {
+        if item in actor.rings {
+          actor.rings = for ring in actor.rings { if ring != item { ring } };
+          stats.refresh(actor);
+          self->report(actor, "You take off %(name).", "%(actor.Name) takes off %(name).");
+          return turn.succeed();
+        }
+        if #actor.rings >= 2 { return turn.fail("You already wear two rings."); }
+        actor.rings->push(item);
+        stats.refresh(actor);
+        // A ring shows what it is, and how strong, once on a finger.
+        var seen = actor == self.hero or self->sees(actor);
+        var news = seen and not self.lore->knows(item.key);
+        actor.lore->learn(item.key);
+        if seen { self.lore->learn(item.key); }
+        item.revealed = true;
+        var known = if news { " It is %(item->name(self.lore))!" } else { "" };
+        self->report(actor, "You put on %(name).%(known)", "%(actor.Name) puts on %(name).%(known)");
         return turn.succeed();
       }
     }
@@ -278,6 +305,13 @@ class Game {
     return turn.succeed();
   }
 
+  // A suffix that always works shows itself once the hero uses the item.
+  fun reveal(self, actor, item) {
+    if actor != self.hero or item.revealed or item.suffix == nil { return; }
+    item.revealed = true;
+    self->say("It is %(item->name(self.lore))!");
+  }
+
   // What a potion or a scroll does to whoever drinks or reads it, or to
   // whoever a thrown potion splashes. target is the item a scroll of
   // enchanting works on.
@@ -289,7 +323,7 @@ class Game {
       }
       "telepathy" {
         if actor == self.hero {
-          self.telepathy = 300;
+          self.telepathy = math.round(300 * actor.wisdom);
           self->say("You sense the minds of the monsters around you.");
         }
       }
@@ -325,6 +359,19 @@ class Game {
         stats.afflict(actor, "confused", 10);
         self->report(actor, "Your head spins.", "%(actor.Name) stumbles about.");
       }
+      "identify" {
+        if target != nil {
+          var before = target->name(actor.lore);
+          actor.lore->learn(target.key);
+          target.revealed = true;
+          if actor == self.hero {
+            self.lore->learn(target.key);
+            self->say("%(before[0]->upper() .. before[1:]) is %(target->name(self.lore)).");
+          } else {
+            self->report(actor, "", "%(actor.Name) studies %(target->name(self.lore)).");
+          }
+        }
+      }
       "mapping" {
         if actor == self.hero {
           self.level->reveal();
@@ -359,7 +406,7 @@ class Game {
   // where it stops and splashes everyone next to it as if they drank it;
   // anything else falls there.
   fun throw(self, actor, item, x, y) {
-    if item == actor.weapon or item == actor.armour { return turn.fail("You cannot throw what you are using."); }
+    if items.inUse(actor, item) { return turn.fail("You cannot throw what you are using."); }
     var line = rl.line(actor.x, actor.y, x, y);
     var path = [];
     var hit = nil;
@@ -472,8 +519,8 @@ class Game {
 
   // How far a sleeping monster hears the hero; a fight is louder.
   fun noise(self) {
-    if self.hero.turns - self.fought <= 1 { return monsters.NOISE * 2; }
-    return if self.quiet { monsters.NOISE \ 2 } else { monsters.NOISE };
+    var noise = if self.hero.turns - self.fought <= 1 { monsters.NOISE * 2 } else if self.quiet { monsters.NOISE / 2 } else { monsters.NOISE };
+    return math.max(1, math.round(noise * self.hero.stealth));
   }
 
   // The hero's scent, for monsters to follow downhill.
@@ -575,8 +622,9 @@ class Game {
   }
 
   fun look(self) {
-    self.seen = rl.fov(self.level.opaque, self.hero.x, self.hero.y, SIGHT);
-    self.level->see(self.seen, self.hero.x, self.hero.y, SIGHT);
+    var sight = math.max(1, self.hero.sight);
+    self.seen = rl.fov(self.level.opaque, self.hero.x, self.hero.y, sight);
+    self.level->see(self.seen, self.hero.x, self.hero.y, sight);
     for item in self.items {
       if self.seen->get(item.x, item.y) == 1 { item.seen = true; }
     }
@@ -607,7 +655,17 @@ class Game {
   fun heroActed(self) {
     var hero = self.hero;
     hero.turns += 1;
-    if hero.turns % 9 == 0 and hero.hp < hero.maxHp and stats.heals(hero) { hero.hp += 1; }
+    if hero.turns % math.max(1, math.round(hero.regen)) == 0 and hero.hp < hero.maxHp and stats.heals(hero) { hero.hp += 1; }
+    // Used long enough, a weapon or armour has no more secrets.
+    for item in [hero.weapon, hero.armour] {
+      if item != nil and not item.revealed {
+        item.uses += 1;
+        if item.uses >= FAMILIAR {
+          item.revealed = true;
+          self->say("You know your %(item.kind.name) well now: %(item->name(self.lore)).");
+        }
+      }
+    }
     self->smell();
     // Brogue's passive search: a secret door next to the hero may show.
     self->search(1, 0.1);
@@ -699,14 +757,16 @@ fun menuKey(name) {
     var item = menu.item;
     match name {
       "u", "enter" {
-        if item.key == "enchanting" {
-          menu = [mode = "enchant", scroll = item];
-          return;
+        if item.key == "enchanting" or item.key == "identify" {
+          if item.key == "enchanting" or game.lore->knows("identify") {
+            menu = [mode = item.key, scroll = item];
+            return;
+          }
         }
         if item == hero.weapon or item == hero.armour {
           game->say("You are already using it.");
         } else {
-          hero.order = actions.Use(item, nil);
+          hero.order = actions.Use(item, items.target(hero, item));
         }
         menu = nil;
       }
@@ -715,7 +775,7 @@ fun menuKey(name) {
         menu = nil;
       }
       "t" {
-        if item == hero.weapon or item == hero.armour {
+        if items.inUse(hero, item) {
           game->say("You cannot throw what you are using.");
         } else {
           menu = aim(item);
@@ -729,10 +789,15 @@ fun menuKey(name) {
     if menu.mode == "pack" {
       menu = [mode = "item", item = item];
     } else if menu.mode == "throw" {
-      if item == hero.weapon or item == hero.armour {
+      if items.inUse(hero, item) {
         game->say("You cannot throw what you are using.");
       } else {
         menu = aim(item);
+      }
+    } else if menu.mode == "identify" {
+      if item != menu.scroll and not item->known(game.lore) {
+        hero.order = actions.Use(menu.scroll, item);
+        menu = nil;
       }
     } else if item.kind.category == "weapon" or item.kind.category == "armour" {
       hero.order = actions.Use(menu.scroll, item);
