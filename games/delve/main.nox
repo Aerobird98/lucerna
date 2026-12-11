@@ -25,6 +25,8 @@ def LEVEL_HEIGHT = 120;             // follows the hero over it.
 def DEPTHS = 3;
 def LETTERS = "abcdefghijklmnopqrstuvwxyz";
 def SIGHT = 9;
+def THROW_RANGE = 10;  // How far, in steps, an item flies,
+def FLIGHT = 0.025;    // and how many seconds each step takes.
 def STEP_TIME = 0.03; // Seconds between two steps of the autopilot.
 
 screen.open([cols = COLS, rows = ROWS, title = "Lucerna: delve"]);
@@ -209,21 +211,26 @@ class Game {
     }
   }
 
-  // A dead monster's items fall around where it was.
-  fun scatter(self, actor) {
-    for item in actor.backpack {
-      for spot in [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]] {
-        var x = actor.x + spot[0];
-        var y = actor.y + spot[1];
-        if self.level->passable(x, y) and self.level->tile(x, y) != level.STAIRS and self->itemAt(x, y) == nil {
-          item.x = x;
-          item.y = y;
-          item.seen = self.seen->get(x, y) == 1;
-          self.items->push(item);
-          break;
-        }
+  // Puts an item down on a cell or next to it, wherever there is room;
+  // false when there is none.
+  fun place(self, item, x, y) {
+    for spot in [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]] {
+      var px = x + spot[0];
+      var py = y + spot[1];
+      if self.level->passable(px, py) and self.level->tile(px, py) != level.STAIRS and self->itemAt(px, py) == nil {
+        item.x = px;
+        item.y = py;
+        item.seen = self.seen->get(px, py) == 1;
+        self.items->push(item);
+        return true;
       }
     }
+    return false;
+  }
+
+  // A dead monster's items fall around where it was.
+  fun scatter(self, actor) {
+    for item in actor.backpack { self->place(item, actor.x, actor.y); }
     actor.backpack = [];
   }
 
@@ -267,6 +274,14 @@ class Game {
     if seen { self.lore->learn(item.key); }
     var known = if news { " It is %(item->name(self.lore))!" } else { "" };
     self->report(actor, "You %(verb) %(name).%(known)", "%(actor.Name) %(verb)s %(name).%(known)");
+    self->affect(actor, item, target);
+    return turn.succeed();
+  }
+
+  // What a potion or a scroll does to whoever drinks or reads it, or to
+  // whoever a thrown potion splashes. target is the item a scroll of
+  // enchanting works on.
+  fun affect(self, actor, item, target) {
     match item.key {
       "healing" {
         actor.hp = actor.maxHp;
@@ -317,7 +332,76 @@ class Game {
         }
       }
     }
+  }
+
+  // An item thrown at a cell flies straight there, no farther than
+  // THROW_RANGE: it stops at the first actor in the way, or before a wall
+  // or a closed door. A thrown weapon may hit that actor; a potion shatters
+  // where it stops and splashes everyone next to it as if they drank it;
+  // anything else falls there.
+  fun throw(self, actor, item, x, y) {
+    if item == actor.weapon or item == actor.armour { return turn.fail("You cannot throw what you are using."); }
+    var line = rl.line(actor.x, actor.y, x, y);
+    var path = [];
+    var hit = nil;
+    for cell in line[1:math.min(#line, THROW_RANGE + 1)] {
+      if self.level.opaque->get(cell[0], cell[1]) == 1 { break; }
+      path->push(cell);
+      hit = self->actorAt(cell[0], cell[1]);
+      if hit != nil { break; }
+    }
+    if #path == 0 { return turn.fail("There is no room to throw it there."); }
+    actor.backpack = for other in actor.backpack { if other != item { other } };
+    var name = item->name(self.lore);
+    self->report(actor, "You throw %(name).", "%(actor.Name) throws %(name).");
+    var flight = for cell in path { self->onScreen(cell[0], cell[1]) };
+    self.loop->show(turn.Missile(flight, item->glyph(), item->color(self.lore), FLIGHT));
+    var end = path[-1];
+    if item.kind.category == "potion" {
+      self->shatter(actor, item, end[0], end[1], FLIGHT * #path);
+      return turn.succeed();
+    }
+    if hit != nil and item.kind.category == "weapon" {
+      var chance = items.accuracyOf(item) * 0.986 ** hit.defense / 100;
+      if self.dice->chance(chance) {
+        var damage = items.damageOf(item);
+        hit->hurt(self, self.dice->int(damage[0], damage[1]), actor);
+        var verb = if hit->alive() { "hits" } else { "kills" };
+        self->tell(actor, hit, "The %(item.kind.name) %(verb) %(hit.name).");
+        self->flash(hit.x, hit.y, if hit == self.hero { "#a02020" } else { "#c06020" }).wait = FLIGHT * #path;
+      } else {
+        self->tell(actor, hit, "The %(item.kind.name) misses %(hit.name).");
+      }
+    } else if hit != nil {
+      hit->hurt(self, 0, actor);   // Harmless, but it gets noticed.
+    }
+    self->place(item, end[0], end[1]);
     return turn.succeed();
+  }
+
+  // A thrown potion breaks on a cell: whoever stands on it or next to it
+  // gets what is in it, and whoever sees it learns what it was.
+  fun shatter(self, actor, item, x, y, wait) {
+    var name = item->name(self.lore);
+    var seen = self.seen->get(x, y) == 1;
+    var news = seen and not self.lore->knows(item.key);
+    actor.lore->learn(item.key);
+    if seen { self.lore->learn(item.key); }
+    var known = if news { " It was %(item->name(self.lore))!" } else { "" };
+    if seen { self->say("%(name[0]->upper() .. name[1:]) shatters.%(known)"); }
+    for dy in range(-1, 2) {
+      for dx in range(-1, 2) {
+        if self.seen->get(x + dx, y + dy) == 1 { self->flash(x + dx, y + dy, item->color(self.lore)).wait = wait; }
+      }
+    }
+    var splashed = [self.hero];
+    for monster in self.monsters { splashed->push(monster); }
+    for other in splashed {
+      if other->alive() and math.abs(other.x - x) <= 1 and math.abs(other.y - y) <= 1 {
+        if other != self.hero and actor == self.hero { other->hurt(self, 0, actor); }
+        self->affect(other, item, nil);
+      }
+    }
   }
 
   fun add(self, monster) {
@@ -407,7 +491,9 @@ class Game {
 
   fun flash(self, x, y, color) {
     var at = self->onScreen(x, y);
-    self.loop->show(turn.Flash(at[0], at[1], color, 0.12));
+    var flash = turn.Flash(at[0], at[1], color, 0.12);
+    self.loop->show(flash);
+    return flash;
   }
 
   // After every turn: the dead are gone, monsters coming into sight are
@@ -536,8 +622,52 @@ fun describe(x, y) {
 // and the choice of what to enchant ("enchant"); nil when none is open.
 var menu = nil;
 
+// Aims at the nearest monster in sight, the awake ones first; at the hero
+// when there is none.
+fun aim(item) {
+  var hero = game.hero;
+  var targets = game->visible();
+  targets->sort(fun(a, b) {
+    if a.asleep != b.asleep { return b.asleep; }
+    return math.max(math.abs(a.x - hero.x), math.abs(a.y - hero.y)) < math.max(math.abs(b.x - hero.x), math.abs(b.y - hero.y));
+  });
+  var first = if #targets > 0 { [targets[0].x, targets[0].y] } else { [hero.x, hero.y] };
+  return [mode = "target", item = item, targets = targets, next = 1, x = first[0], y = first[1]];
+}
+
+fun throwAt(x, y) {
+  var hero = game.hero;
+  if x == hero.x and y == hero.y {
+    game->say("Throw it where? Pick a spot first.");
+    return;
+  }
+  hero.order = actions.Throw(menu.item, x, y);
+  menu = nil;
+}
+
 fun menuKey(name) {
   var hero = game.hero;
+  if menu.mode == "target" {
+    var move = moves[name];
+    if move != nil {
+      menu.x = math.max(0, math.min(game.level.width - 1, menu.x + move[0]));
+      menu.y = math.max(0, math.min(game.level.height - 1, menu.y + move[1]));
+      return;
+    }
+    match name {
+      "escape" { menu = nil; }
+      "tab" {
+        if #menu.targets > 0 {
+          var target = menu.targets[menu.next % #menu.targets];
+          menu.next += 1;
+          menu.x = target.x;
+          menu.y = target.y;
+        }
+      }
+      "enter", "t" { throwAt(menu.x, menu.y); }
+    }
+    return;
+  }
   if menu.mode == "log" {
     menu = nil;
     return;
@@ -565,6 +695,13 @@ fun menuKey(name) {
         hero.order = actions.Drop(item);
         menu = nil;
       }
+      "t" {
+        if item == hero.weapon or item == hero.armour {
+          game->say("You cannot throw what you are using.");
+        } else {
+          menu = aim(item);
+        }
+      }
     }
     return;
   }
@@ -572,6 +709,12 @@ fun menuKey(name) {
     if item.letter != name { continue; }
     if menu.mode == "pack" {
       menu = [mode = "item", item = item];
+    } else if menu.mode == "throw" {
+      if item == hero.weapon or item == hero.armour {
+        game->say("You cannot throw what you are using.");
+      } else {
+        menu = aim(item);
+      }
     } else if item.kind.category == "weapon" or item.kind.category == "armour" {
       hero.order = actions.Use(menu.scroll, item);
       menu = nil;
@@ -608,6 +751,7 @@ fun key(name) {
     "x" { game->autopilot(autopilot.Explore()); }
     "z" { game->autopilot(autopilot.Rest()); }
     "i" { menu = [mode = "pack"]; }
+    "t" { menu = [mode = "throw"]; }
     "m" { menu = [mode = "log"]; }
     "s" { game->autopilot(autopilot.Search()); }
     "d", ">", "shift+period" {
@@ -625,6 +769,11 @@ fun key(name) {
 fun click(x, y, button) {
   var at = game->onLevel(x, y);
   if at == nil { return; }
+  if menu != nil and menu.mode == "target" {
+    throwAt(at.x, at.y);
+    return;
+  }
+  if menu != nil { return; }
   var mx = at.x;
   var my = at.y;
   var hero = game.hero;
@@ -674,15 +823,26 @@ fun draw() {
     var at = game->onScreen(x, y);
     screen.put(at[0], at[1], glyph, color, background);
   }
-  // The way a click would take, Brogue style.
+  // The way a click would take, Brogue style; when aiming, the way the
+  // throw would fly instead.
   var hero = game.hero;
-  if pointer != nil and hero.pilot == nil and map->known(pointer.x, pointer.y) {
+  var aiming = menu != nil and menu.mode == "target";
+  if aiming {
+    var line = rl.line(hero.x, hero.y, menu.x, menu.y);
+    var blocked = false;
+    for i in range(1, #line) {
+      var cell = line[i];
+      if map.opaque->get(cell[0], cell[1]) == 1 { blocked = true; }
+      put(cell[0], cell[1], nil, nil, if blocked or i > THROW_RANGE { "#402020" } else { "#204030" });
+    }
+    put(menu.x, menu.y, nil, nil, "#407050");
+  } else if pointer != nil and hero.pilot == nil and map->known(pointer.x, pointer.y) {
     var path = rl.path(map.knownCost, hero.x, hero.y, pointer.x, pointer.y);
     if path != nil {
       for step in path { put(step[0], step[1], nil, nil, "#203048"); }
     }
   }
-  if pointer != nil { put(pointer.x, pointer.y, nil, nil, "#304060"); }
+  if pointer != nil and not aiming { put(pointer.x, pointer.y, nil, nil, "#304060"); }
   for item in game.items {
     if item.seen and item.x >= camera.x and item.y >= camera.y and item.x < camera.x + VIEW_WIDTH and item.y < camera.y + VIEW_HEIGHT {
       put(item.x, item.y, item->glyph(), if seen->get(item.x, item.y) == 1 { item->color(game.lore) } else { "#505050" }, nil);
@@ -706,6 +866,8 @@ fun draw() {
   ui.sidebar(game, SIDEBAR, ROWS, description);
   if menu != nil and menu.mode == "log" {
     ui.messages(game, SIDEBAR + 2, LOG_ROWS + 1, VIEW_WIDTH - 4, VIEW_HEIGHT - 3);
+  } else if aiming {
+    ui.aiming(game, menu, SIDEBAR + 1, LOG_ROWS);
   } else if menu != nil {
     ui.pack(game, menu, SIDEBAR + 2, LOG_ROWS + 1, VIEW_WIDTH - 4);
   }
@@ -718,6 +880,11 @@ screen.run([
   draw = draw,
   hover = fun(x, y) {
     mouse = [x, y];
+    var at = game->onLevel(x, y);
+    if at != nil and menu != nil and menu.mode == "target" {
+      menu.x = at.x;
+      menu.y = at.y;
+    }
   },
   click = click
 ]);
