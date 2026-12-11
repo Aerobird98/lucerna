@@ -118,7 +118,7 @@ class Hero is turn.Actor {
     // On autopilot, the hero takes care of its things first; and when brave,
     // it tries what it does not know, by the monsters' rules.
     var use = items.choose(self);
-    if use == nil { use = items.gamble(self, false, true, game.dice); }
+    if use == nil { use = items.gamble(self, false, true, game.whims); }
     if use != nil { return actions.Use(use, items.target(self, use)); }
     var action = pilot->next(game);
     // Done, unless it handed over to another autopilot.
@@ -161,11 +161,14 @@ class Game {
   var watching = false;   // Playing them again slowly, to watch.
   var clock = 0;
   var sparks;           // Chance for the looks only, which must not touch dice.
+  var whims;            // Chance for the hero's choices: they are recorded
+                        // as actions, so a replay never makes them again.
 
   fun init(self, seed) {
     if seed == nil { seed = rl.rng()->int(1, 2147483647); }
     self.seed = seed;
     self.sparks = rl.rng();
+    self.whims = rl.rng();
     self.dice = rl.rng(seed);
     self.depths = DEPTHS;
     self.log = ui.Log(LOG_ROWS);
