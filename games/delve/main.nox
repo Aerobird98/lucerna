@@ -29,13 +29,12 @@ def VIEW_HEIGHT = ROWS - LOG_ROWS;
 def LEVEL_WIDTH = 200;              // A level can be any size; the view
 def LEVEL_HEIGHT = 120;             // follows the hero over it.
 def DEPTHS = 3;
-def LETTERS = "abcdefghijklmnopqrstuvwxyz";
 def FAMILIAR = 300;    // Turns of use until a weapon or armour is known.
 def THROW_RANGE = 10;  // How far, in steps, an item flies,
 def FLIGHT = 0.025;    // and how many seconds each step takes.
 def STEP_TIME = 0.03; // Seconds between two steps of the autopilot.
 def SAVE = "delve.save";   // The saved game (see Game.save).
-def VERSION = "0.22";      // A game saved by another version is not
+def VERSION = "0.23";      // A game saved by another version is not
                            // played again: the same actions may not do the
                            // same there.
 def SAVE_EVERY = 25;       // Actions between two saves, besides on quitting.
@@ -81,7 +80,7 @@ class Hero is turn.Actor {
   ];
   var conditions = [];
   var curiosity = 0;
-  var strength, stealth, regen, awareness, wisdom, sight, darkvision, light, glow;   // See stats.refresh.
+  var strength, stealth, regen, awareness, wisdom, sight, darkvision, light, glow, load;   // See stats.refresh.
   var backpack = [];
   var rings = [];
   var breed;   // None: the hero is no kind of monster.
@@ -217,21 +216,17 @@ class Game {
     return nil;
   }
 
-  // Puts an item in an actor's backpack under the first free letter; nil
-  // if it is full.
+  // Puts an item in an actor's backpack, last. Whatever goes in or out,
+  // the actor's load changes (see stats.refresh).
   fun give(self, actor, item) {
-    for i in range(#LETTERS) {
-      var letter = LETTERS[i];
-      var taken = false;
-      for other in actor.backpack { if other.letter == letter { taken = true; } }
-      if not taken {
-        item.letter = letter;
-        actor.backpack->push(item);
-        actor.backpack->sort(fun(a, b) { a.letter < b.letter });
-        return item;
-      }
-    }
-    return nil;
+    actor.backpack->push(item);
+    stats.refresh(actor);
+    return item;
+  }
+
+  fun take(self, actor, item) {
+    actor.backpack = for other in actor.backpack { if other != item { other } };
+    stats.refresh(actor);
   }
 
   // Says what an actor did, if the hero is there to see it: "You drink",
@@ -242,17 +237,25 @@ class Game {
 
   // What an actor steps on goes into its backpack. For the hero it does
   // not stop the autopilot, which went there for it.
-  fun pickUp(self, actor) {
+  fun pickUp(self, actor, careful) {
     var item = self->itemAt(actor.x, actor.y);
     if item == nil { return; }
     var name = item->name(self.lore);
-    if self->give(actor, item) == nil {
-      if actor == self.hero { self.log->add("Your backpack is too full for %(name)."); }
+    if not items.canCarry(actor, item) {
+      if actor == self.hero { self.log->add("You cannot carry %(name) as well: it is too heavy."); }
       return;
     }
+    // A careful step leaves what would slow the actor down; the player may
+    // come back for it.
+    if careful and items.burdens(actor, item) {
+      if actor == self.hero { self.log->add("You leave %(name): it would slow you down."); }
+      return;
+    }
+    self->give(actor, item);
     self.items = for other in self.items { if other != item { other } };
     if actor == self.hero {
-      self.log->add("You now have %(name) (%(item.letter)).");
+      var burdened = if actor.load > actor.strength { " You are burdened." } else { "" };
+      self.log->add("You now have %(name) (%(ui.label(#actor.backpack - 1))).%(burdened)");
     } else if self->sees(actor) {
       self->say("%(actor.Name) picks up %(name).");
     }
@@ -293,12 +296,13 @@ class Game {
   fun scatter(self, actor) {
     for item in actor.backpack { self->place(item, actor.x, actor.y); }
     actor.backpack = [];
+    stats.refresh(actor);
   }
 
   fun drop(self, actor, item) {
     if items.inUse(actor, item) { return turn.fail("You cannot drop what you are using."); }
     if self->itemAt(actor.x, actor.y) != nil { return turn.fail("There is already something here."); }
-    actor.backpack = for other in actor.backpack { if other != item { other } };
+    self->take(actor, item);
     item.x = actor.x;
     item.y = actor.y;
     self.items->push(item);
@@ -348,7 +352,7 @@ class Game {
         return turn.succeed();
       }
     }
-    actor.backpack = for other in actor.backpack { if other != item { other } };
+    self->take(actor, item);
     var verb = if kind.category == "potion" { "drink" } else { "read" };
     var seen = actor == self.hero or self->sees(actor);
     // What the hero sees used, the hero learns too.
@@ -586,7 +590,7 @@ class Game {
     var path = flight.path;
     var hit = if #flight.hits > 0 { flight.hits[0] } else { nil };
     if #path == 0 { return turn.fail("There is no room to throw it there."); }
-    actor.backpack = for other in actor.backpack { if other != item { other } };
+    self->take(actor, item);
     var name = item->name(self.lore);
     self->report(actor, "You throw %(name).", "%(actor.Name) throws %(name).");
     self.loop->show(turn.Missile(for cell in path { self->onScreen(cell[0], cell[1]) }, item->glyph(), item->color(self.lore), FLIGHT));
@@ -1028,7 +1032,7 @@ fun menuKey(name) {
     return;
   }
   if name == "escape" {
-    menu = if menu.mode == "item" { [mode = "pack"] } else { nil };
+    menu = if menu.mode == "item" { [mode = "pack", page = menu.page] } else { nil };
     return;
   }
   if menu.mode == "item" {
@@ -1041,7 +1045,7 @@ fun menuKey(name) {
         }
         if item.key == "enchanting" or item.key == "identify" {
           if item.key == "enchanting" or game.lore->knows("identify") {
-            menu = [mode = item.key, scroll = item];
+            menu = [mode = item.key, scroll = item, page = 0];
             return;
           }
         }
@@ -1066,26 +1070,36 @@ fun menuKey(name) {
     }
     return;
   }
-  for item in game.hero.backpack {
-    if item.letter != name { continue; }
-    if menu.mode == "pack" {
-      menu = [mode = "item", item = item];
-    } else if menu.mode == "throw" {
-      if items.inUse(hero, item) {
-        game->say("You cannot throw what you are using.");
-      } else {
-        menu = aim(item);
-      }
-    } else if menu.mode == "identify" {
-      if item != menu.scroll and not item->known(game.lore) {
-        hero.order = actions.Use(menu.scroll, item);
-        menu = nil;
-      }
-    } else if item.kind.category == "weapon" or item.kind.category == "armour" {
+  // A page of the pack: other keys turn the page, a letter picks an item.
+  var pages = ui.pages(hero);
+  match name {
+    "pagedown", "right", "space" {
+      menu.page = (menu.page + 1) % pages;
+      return;
+    }
+    "pageup", "left" {
+      menu.page = (menu.page + pages - 1) % pages;
+      return;
+    }
+  }
+  var item = ui.pick(hero, menu.page, name);
+  if item == nil { return; }
+  if menu.mode == "pack" {
+    menu = [mode = "item", item = item, page = menu.page];
+  } else if menu.mode == "throw" {
+    if items.inUse(hero, item) {
+      game->say("You cannot throw what you are using.");
+    } else {
+      menu = aim(item);
+    }
+  } else if menu.mode == "identify" {
+    if item != menu.scroll and not item->known(game.lore) {
       hero.order = actions.Use(menu.scroll, item);
       menu = nil;
     }
-    return;
+  } else if item.kind.category == "weapon" or item.kind.category == "armour" {
+    hero.order = actions.Use(menu.scroll, item);
+    menu = nil;
   }
 }
 
@@ -1136,8 +1150,8 @@ fun key(name) {
   match name {
     "x" { game->autopilot(autopilot.Explore()); }
     "z" { game->autopilot(autopilot.Rest()); }
-    "i" { menu = [mode = "pack"]; }
-    "t" { menu = [mode = "throw"]; }
+    "i" { menu = [mode = "pack", page = 0]; }
+    "t" { menu = [mode = "throw", page = 0]; }
     "m" { menu = [mode = "log"]; }
     "s" { game->autopilot(autopilot.Search()); }
     "d", ">", "shift+period" {

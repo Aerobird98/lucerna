@@ -5,7 +5,7 @@
 //
 // The turn loop and the actions read plain fields (accuracy, defense,
 // damage, speed, curiosity, strength, stealth, regen, awareness, wisdom,
-// sight, darkvision, light, glow);
+// sight, darkvision, light, glow, load);
 // refresh() works them out again whenever something that changes them
 // comes or goes.
 import items;
@@ -99,8 +99,16 @@ fun refresh(actor) {
   for condition in actor.conditions {
     if condition.kind.glow != nil { actor.glow = condition.kind.glow; }
   }
-  // The weapon and armour, as strong as the actor is now.
+  // A load over the actor's strength slows it down and makes it louder,
+  // the more the heavier.
   var strength = actor.strength;
+  actor.load = items.load(actor);
+  var over = math.max(0, actor.load - strength);
+  if over > 0 {
+    actor.speed *= 0.9 ** over;
+    actor.stealth *= 1 + 0.1 * over;
+  }
+  // The weapon and armour, as strong as the actor is now.
   actor.accuracy = if actor.weapon != nil { items.accuracyOf(actor.weapon, strength) } else { base.accuracy };
   actor.damage = if actor.weapon != nil { items.damageOf(actor.weapon, strength) } else { base.damage };
   // A point of armour is 10 of defense, as in Brogue.
