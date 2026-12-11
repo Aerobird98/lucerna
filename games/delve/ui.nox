@@ -89,7 +89,7 @@ fun sidebar(game, width, rows, describe) {
     line = if #line == 0 { word } else { line .. " " .. word };
   }
   if #line > 0 { screen.print(1, y, line, "#a0a0a0"); }
-  var keys = ["x  explore", "d >  to the stairs", "z  rest", "i  pack", "click  travel"];
+  var keys = ["x  explore", "d >  to the stairs", "z  rest", "s  search", "shift  run", "i  pack", "m  messages", "click  travel"];
   for i, key in keys { screen.print(1, rows - #keys - 1 + i, key, "#505060"); }
 }
 
@@ -145,6 +145,18 @@ fun pack(game, menu, x, y, width) {
   box(x, y, width, lines);
 }
 
+// The whole message log, newest last, as far as it fits.
+fun messages(game, x, y, width, rows) {
+  var lines = [["Messages: any key to close.", "#ffffff"], ["", nil]];
+  var log = game.log.lines;
+  for line in log[math.max(0, #log - (rows - 2)):] {
+    var text = line.text;
+    if line.count > 1 { text ..= " (x%(line.count))"; }
+    lines->push([text[:width], "#b0b0b0"]);
+  }
+  box(x, y, width, lines);
+}
+
 // The end of a game, won or lost.
 fun ending(game, x, y) {
   var hero = game.hero;
@@ -159,4 +171,4 @@ fun ending(game, x, y) {
   box(x - width \ 2, y - 2, width, for line in lines { [line, "#ffffff"] });
 }
 
-return [Log = Log, sidebar = sidebar, pack = pack, ending = ending];
+return [Log = Log, sidebar = sidebar, pack = pack, messages = messages, ending = ending];
