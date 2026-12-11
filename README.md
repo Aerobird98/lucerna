@@ -68,7 +68,7 @@ screen.run([
 | `screen.quit()` | Closes the window after this frame. |
 | `screen.cols()`, `screen.rows()` | The size of the grid. |
 | `screen.clear(bg?)` | Every cell becomes a space on `bg` (black if left out). |
-| `screen.put(x, y, glyph, fg?, bg?)` | Writes one character. |
+| `screen.put(x, y, glyph, fg?, bg?)` | Writes one character; a `nil` glyph keeps the cell's own, to colour it. |
 | `screen.print(x, y, text, fg?, bg?)` | Writes text to the right, one character a cell; gives the number of cells written. |
 | `screen.fill(x, y, width, height, glyph, fg?, bg?)` | Writes the character into every cell of the rectangle. |
 | `screen.get(x, y)` | The character of a cell, `nil` outside the grid. |
@@ -86,6 +86,40 @@ Key names are SDL's in lower case, with spaces as underscores: `a`, `up`,
 A callback that runs for too long (about a hundred million loop turns and
 calls) is stopped with an error, so a script stuck in a loop cannot freeze
 the window.
+
+## The rl module
+
+The algorithms a roguelike needs, written in C++ and called from Nox.
+
+```
+import rl;
+
+var cost = rl.field(40, 18, 1);      // 1 to walk into a cell; 0 for a wall
+var opaque = rl.field(40, 18);       // not 0 where a cell blocks sight
+var seen = rl.fov(opaque, hero.x, hero.y, 9);
+if seen->get(x, y) == 1 { ... }
+
+var path = rl.path(cost, hero.x, hero.y, x, y);   // [[x, y], ...] or nil
+var toHero = rl.dijkstra(cost, [[hero.x, hero.y]]);
+var step = rl.downhill(toHero, monster.x, monster.y);  // [x, y] or nil
+
+var dice = rl.rng(1234);
+dice->int(1, 6);
+```
+
+Moves go to all eight neighbours, and a diagonal step costs as much as a
+straight one, but never cuts the corner of a blocked cell: both cells
+beside a diagonal step must be open.
+
+| Function | What it does |
+| --- | --- |
+| `rl.field(width, height, value?)` | A number for every cell (`value`, 0 if left out). `f->get(x, y)` (`nil` outside), `f->set(x, y, value)` (nothing outside), `f->fill(value)`, `f->copy()`, `f.width`, `f.height`. |
+| `rl.fov(opaque, x, y, radius)` | What can be seen from a cell within `radius`, a circle: a field of 1 (seen) and 0. A cell of `opaque` other than 0 blocks the view but is seen itself. It is symmetric: if A sees B, B sees A. |
+| `rl.dijkstra(cost, goals)` | A Dijkstra map: for every cell, the cheapest cost of walking to the nearest goal. A goal is `[x, y]` or `[x, y, value]`, the value it starts at (0 if left out). A cell's cost is what entering it costs; 0 or less (or `math.inf`) is a wall. Walls and cells no goal reaches are `math.inf`. |
+| `rl.downhill(distances, x, y)` | One step downhill on a Dijkstra map: the `[x, y]` of the lowest neighbour lower than the cell itself, or `nil`. |
+| `rl.path(cost, x1, y1, x2, y2)` | The cheapest path (A*): the cells after the start up to and including the goal, `[]` when they are the same, `nil` when there is none. |
+| `rl.line(x1, y1, x2, y2)` | The cells of a straight line, both ends included. |
+| `rl.rng(seed?)` | A random number generator (PCG32). The same seed, a number or a string, gives the same numbers; without one it is seeded by chance. `r->int(low, high)` (both included), `r->float()` (0 up to 1), `r->chance(p)`, `r->pick(list)`, `r->shuffle(list)`, and `r->save()` / `r->restore(state)` for a saved game. |
 
 ## Fonts
 

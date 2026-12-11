@@ -10,7 +10,7 @@
 # finds it (MSYS2 has mingw-w64-ucrt-x86_64-sdl3) and downloaded and built
 # otherwise.
 cmake_minimum_required(VERSION 3.24)
-project(lucerna VERSION 0.3.0 LANGUAGES C CXX)
+project(lucerna VERSION 0.4.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -36,12 +36,12 @@ endif()
 add_subdirectory(extern/nox EXCLUDE_FROM_ALL)
 
 # The core: the grid and what goes with it. Knows nothing of SDL or Nox.
-add_library(lucerna_core STATIC src/core/core.cpp)
+add_library(lucerna_core STATIC src/core/core.cpp src/core/rl.cpp)
 target_include_directories(lucerna_core PUBLIC src)
 target_compile_options(lucerna_core PRIVATE ${LUCERNA_WARNINGS})
 
 # The scripts: a Nox VM and the modules the engine gives it.
-add_library(lucerna_script STATIC src/script/script.cpp)
+add_library(lucerna_script STATIC src/script/script.cpp src/script/rl.cpp)
 target_link_libraries(lucerna_script PUBLIC lucerna_core PRIVATE nox::nox)
 target_compile_options(lucerna_script PRIVATE ${LUCERNA_WARNINGS})
 
