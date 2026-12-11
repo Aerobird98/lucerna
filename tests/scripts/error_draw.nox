@@ -1,0 +1,9 @@
+// An error in a callback stops the script; the frames after it do nothing.
+import screen;
+screen.open([cols = 4, rows = 1]);
+var drawn = 0;
+screen.run([draw = fun() {
+  drawn += 1;
+  screen.put(0, 0, str(drawn));
+  if drawn == 2 { screen.put(0, 0, "ab"); }
+}]);
