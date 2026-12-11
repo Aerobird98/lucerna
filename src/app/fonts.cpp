@@ -11,21 +11,30 @@ namespace lucerna {
 namespace {
 
 // The pixels of a surface as RGBA, row by row with no padding.
-std::optional<Font> fromSurface(SDL_Surface *surface, std::string &error) {
+bool pixelsOf(SDL_Surface *surface, std::vector<std::uint8_t> &pixels, int &width, int &height, std::string &error) {
     SDL_Surface *rgba = SDL_ConvertSurface(surface, SDL_PIXELFORMAT_RGBA32);
     if (rgba == nullptr) {
         error = SDL_GetError();
-        return std::nullopt;
+        return false;
     }
-    std::vector<std::uint8_t> pixels(static_cast<std::size_t>(rgba->w) * rgba->h * 4);
+    width = rgba->w;
+    height = rgba->h;
+    pixels.resize(static_cast<std::size_t>(rgba->w) * rgba->h * 4);
     for (int y = 0; y < rgba->h; y++) {
         std::memcpy(&pixels[static_cast<std::size_t>(y) * rgba->w * 4],
                     static_cast<const std::uint8_t *>(rgba->pixels) + static_cast<std::size_t>(y) * rgba->pitch,
                     static_cast<std::size_t>(rgba->w) * 4);
     }
-    std::optional<Font> font = Font::fromPixels(pixels.data(), rgba->w, rgba->h, error);
     SDL_DestroySurface(rgba);
-    return font;
+    return true;
+}
+
+std::optional<Font> fromSurface(SDL_Surface *surface, std::string &error) {
+    std::vector<std::uint8_t> pixels;
+    int width = 0;
+    int height = 0;
+    if (!pixelsOf(surface, pixels, width, height, error)) return std::nullopt;
+    return Font::fromPixels(pixels.data(), width, height, error);
 }
 
 }  // namespace
@@ -65,6 +74,24 @@ std::optional<Font> loadFont(const std::string &path, std::string &error) {
     if (!font) error = "Cannot use the font " + path + ": " + error;
     SDL_DestroySurface(surface);
     return font;
+}
+
+std::optional<Tileset> loadTiles(const std::string &path, int size, std::string &error) {
+    SDL_Surface *surface = SDL_LoadPNG(path.c_str());
+    if (surface == nullptr) {
+        error = "Cannot read the tiles " + path + ": " + SDL_GetError();
+        return std::nullopt;
+    }
+    std::vector<std::uint8_t> pixels;
+    int width = 0;
+    int height = 0;
+    std::optional<Tileset> tiles;
+    if (pixelsOf(surface, pixels, width, height, error)) {
+        tiles = Tileset::fromPixels(pixels.data(), width, height, size, error);
+    }
+    if (!tiles) error = "Cannot use the tiles " + path + ": " + error;
+    SDL_DestroySurface(surface);
+    return tiles;
 }
 
 }  // namespace lucerna

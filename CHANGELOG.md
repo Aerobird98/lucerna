@@ -5,6 +5,20 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.21.0 (2026-12-11)
+
+Tiles and animation:
+
+- `screen.open` takes `tiles`, a PNG picture of square tiles, and their side, `tile`; the tiles go into the same atlas as the font, so text and pictures are drawn from one texture
+- `screen.tile(n)`: the character of tile `n`, `0xE000 + n`; a tile keeps its own colours, which the cell's colour multiplies, so `screen.shade` lights tiles too
+- `screen.animate(glyph, frames, seconds, scatter?)`: a cell shows the frames, tiles side by side, in turn, in step or scattered
+- Cells are as big as the larger of a glyph and a tile; the font is drawn bigger to fit
+- The atlas is RGBA now: glyphs in white with their coverage as alpha, tiles as drawn
+
+In the example game:
+
+- F2 switches the level between characters and tiles (`tiles.png`, drawn by `art/tiles.py`): walls, floor, doors, stairs, vents, and flickering torches, fungus, grass and fire
+
 ## 0.20.0 (2026-12-11)
 
 Spreading terrain in the example game, after Brogue and Hauberk (games/delve/terrain.nox):

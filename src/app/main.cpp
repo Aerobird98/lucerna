@@ -153,19 +153,34 @@ int main(int argc, char **argv) {
         View view(renderer, *builtin);
         Script script(grid);
         script.setStepLimit(kStepLimit);
-        // Shows the font and the size of grid the script asked for; the
-        // built-in font if its own cannot be read.
+        // Shows the font, the tiles and the size of grid the script asked
+        // for; the built-in font if its own cannot be read, and no tiles if
+        // they cannot.
         bool fontFailed = false;
         auto apply = [&](const ScreenConfig &config) {
             std::optional<Font> font;
+            std::string failure;
             if (!config.font.empty()) {
-                std::string failure;
                 font = loadFont(config.font, failure);
                 if (!font) script.fail(failure);
             }
-            fontFailed = !config.font.empty() && !font;
+            std::optional<Tileset> tiles;
+            if (!config.tiles.empty()) {
+                const Font &shown = font ? *font : *builtin;
+                tiles = loadTiles(config.tiles, config.tileSize > 0 ? config.tileSize : shown.unit(), failure);
+                if (!tiles) {
+                    script.fail(failure);
+                } else if (!Atlas::fits(shown, *tiles)) {
+                    script.fail("Cannot use the tiles " + config.tiles + ": tiles of " +
+                                std::to_string(tiles->size()) + " pixels do not fit a font of " +
+                                std::to_string(shown.unit()) + " (one must be a whole multiple of the other)");
+                    tiles.reset();
+                }
+            }
+            fontFailed = (!config.font.empty() && !font) || (!config.tiles.empty() && !tiles);
             view.setFont(font ? std::move(*font) : *builtin);
-            applyConfig(window, config, view.font().unit());
+            view.setTiles(std::move(tiles));
+            applyConfig(window, config, view.unit());
         };
         script.load(options.main);
         ScreenConfig shown = script.config();
@@ -173,6 +188,7 @@ int main(int argc, char **argv) {
 
         std::optional<std::pair<int, int>> hovered;
         Uint64 last = SDL_GetTicksNS();
+        Uint64 start = last;
         bool running = true;
         for (long frame = 0; running && frame != options.frames; frame++) {
             SDL_Event event;
@@ -182,7 +198,7 @@ int main(int argc, char **argv) {
                 } else if (event.type == SDL_EVENT_KEY_DOWN) {
                     if (event.key.key == SDLK_F5) {
                         script.reload();
-                        // Try the font again, which may have been fixed too.
+                        // Try the font and tiles again, which may have been fixed too.
                         if (fontFailed) apply(script.config());
                     } else if (script.failed()) {
                         if (event.key.key == SDLK_ESCAPE) running = false;
@@ -216,7 +232,7 @@ int main(int argc, char **argv) {
                 apply(shown);
             }
             if (script.failed()) showError(grid, script.error());
-            if (!view.draw(grid)) {
+            if (!view.draw(grid, script.animations(), static_cast<double>(SDL_GetTicksNS() - start) / 1e9)) {
                 std::cerr << view.error() << "\n";
                 status = 1;
                 running = false;

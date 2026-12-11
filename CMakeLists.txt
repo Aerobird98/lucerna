@@ -10,7 +10,7 @@
 # finds it (MSYS2 has mingw-w64-ucrt-x86_64-sdl3) and downloaded and built
 # otherwise.
 cmake_minimum_required(VERSION 3.24)
-project(lucerna VERSION 0.20.0 LANGUAGES C CXX)
+project(lucerna VERSION 0.21.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -36,7 +36,7 @@ endif()
 add_subdirectory(extern/nox EXCLUDE_FROM_ALL)
 
 # The core: the grid and what goes with it. Knows nothing of SDL or Nox.
-add_library(lucerna_core STATIC src/core/core.cpp src/core/rl.cpp)
+add_library(lucerna_core STATIC src/core/core.cpp src/core/rl.cpp src/core/animation.cpp)
 target_include_directories(lucerna_core PUBLIC src)
 target_compile_options(lucerna_core PRIVATE ${LUCERNA_WARNINGS})
 
@@ -56,7 +56,7 @@ target_link_libraries(lucerna_script PUBLIC lucerna_core PRIVATE nox::nox)
 target_compile_options(lucerna_script PRIVATE ${LUCERNA_WARNINGS})
 
 # The font: pixel fonts and the glyph atlas. Knows nothing of SDL.
-add_library(lucerna_font STATIC src/font/font.cpp src/font/atlas.cpp)
+add_library(lucerna_font STATIC src/font/font.cpp src/font/atlas.cpp src/font/tiles.cpp)
 target_include_directories(lucerna_font PUBLIC src)
 target_compile_options(lucerna_font PRIVATE ${LUCERNA_WARNINGS})
 

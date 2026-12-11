@@ -8,6 +8,7 @@
 
 #include "../core/rl.hpp"
 #include "../core/utf8.hpp"
+#include "../font/tiles.hpp"
 #include "library.hpp"
 #include "nox.h"
 #include "rl.hpp"
@@ -164,6 +165,7 @@ bool Script::load(const std::filesystem::path &main) {
     error_.clear();
     quit_ = false;
     config_ = ScreenConfig{};
+    animations_.clear();
     grid_.resize(config_.cols, config_.rows);
 
     std::string source;
@@ -262,6 +264,8 @@ void Script::openScreen() {
         {"fill", screenFill, 5, 7},
         {"get", screenGet, 2, 2},
         {"shade", screenShade, 7, 9},
+        {"tile", screenTile, 1, 1},
+        {"animate", screenAnimate, 3, 4},
         {nullptr, nullptr, 0, 0},
     };
     nox_new_library(vm_, "screen", functions);
@@ -269,9 +273,11 @@ void Script::openScreen() {
 }
 
 // screen.open([cols = 60, rows = 34, scale = 2, font = "font.png",
-// title = "Lucerna"]): the size of the grid in cells, the points a pixel of
-// the font takes, a PNG pixel font beside the main script (SDL's built-in
-// one if left out) and the title of the window. Clears the grid.
+// tiles = "tiles.png", tile = 16, title = "Lucerna"]): the size of the
+// grid in cells, the points a pixel of the font takes, a PNG pixel font
+// beside the main script (SDL's built-in one if left out), a PNG picture
+// of tiles and their side in pixels (the font's if left out), and the
+// title of the window. Clears the grid.
 int Script::screenOpen(NoxVM *vm, int argc) {
     Script &script = of(vm);
     ScreenConfig config;
@@ -280,24 +286,33 @@ int Script::screenOpen(NoxVM *vm, int argc) {
         config.cols = intField(vm, 1, "cols", config.cols, 1, 1000);
         config.rows = intField(vm, 1, "rows", config.rows, 1, 1000);
         config.scale = intField(vm, 1, "scale", config.scale, 1, 16);
-        NoxType type = nox_get_field(vm, 1, "font");
-        if (type == NOX_TYPE_STRING) {
-            size_t length = 0;
-            const char *name = nox_to_string(vm, -1, &length);
-            std::filesystem::path path = script.main_.parent_path() / std::string(name, length);
-            std::error_code missing;
-            if (path.extension() != ".png") {
-                nox_error_kind(vm, "argument", "font must be a .png file");
-            } else if (!std::filesystem::is_regular_file(path, missing)) {
-                nox_error_kind(vm, "argument", "no font file %s", path.string().c_str());
-            } else {
-                config.font = path.string();
+        // A PNG file beside the main script.
+        auto picture = [&](const char *option, std::string &out) {
+            NoxType type = nox_get_field(vm, 1, option);
+            if (type == NOX_TYPE_STRING) {
+                size_t length = 0;
+                const char *name = nox_to_string(vm, -1, &length);
+                std::filesystem::path path = script.main_.parent_path() / std::string(name, length);
+                std::error_code missing;
+                if (path.extension() != ".png") {
+                    nox_error_kind(vm, "argument", "%s must be a .png file", option);
+                } else if (!std::filesystem::is_regular_file(path, missing)) {
+                    nox_error_kind(vm, "argument", "no %s file %s", option, path.string().c_str());
+                } else {
+                    out = path.string();
+                }
+            } else if (type != NOX_TYPE_NIL) {
+                nox_error_kind(vm, "argument", "%s must be a string", option);
             }
-        } else if (type != NOX_TYPE_NIL) {
-            nox_error_kind(vm, "argument", "font must be a string");
-        }
-        nox_pop(vm, 1);
+            nox_pop(vm, 1);
+        };
+        picture("font", config.font);
         if (nox_has_error(vm)) return 0;
+        picture("tiles", config.tiles);
+        if (nox_has_error(vm)) return 0;
+        config.tileSize = intField(vm, 1, "tile", 0, 1, 256);
+        if (nox_has_error(vm)) return 0;
+        NoxType type = NOX_TYPE_NIL;
         type = nox_get_field(vm, 1, "title");
         if (type == NOX_TYPE_STRING) {
             size_t length = 0;
@@ -480,6 +495,31 @@ int Script::screenShade(NoxVM *vm, int argc) {
             grid.put(cx, cy, cell.glyph, tint(cell.fg, light), tint(cell.bg, light));
         }
     }
+    return 0;
+}
+
+// screen.tile(n): the character that stands for tile n (from 0) of the
+// tiles that screen.open asked for.
+int Script::screenTile(NoxVM *vm, int) {
+    int index = nox_check_integer(vm, 1);
+    if (nox_has_error(vm)) return 0;
+    if (index < 0 || index >= kMaxTiles) return nox_error_kind(vm, "argument", "no tile %d", index);
+    nox_push_number(vm, static_cast<double>(kFirstTile + static_cast<char32_t>(index)));
+    return 1;
+}
+
+// screen.animate(glyph, frames, seconds, scatter?): a cell with [glyph]
+// shows it and the frames - 1 characters after it in turn, each for
+// [seconds]; with scatter, not all cells in step. frames 1 makes it still.
+int Script::screenAnimate(NoxVM *vm, int argc) {
+    char32_t glyph = glyphArg(vm, 1);
+    int frames = nox_check_integer(vm, 2);
+    double seconds = nox_check_number(vm, 3);
+    bool scatter = argc >= 4 && nox_to_bool(vm, 4);
+    if (nox_has_error(vm)) return 0;
+    if (frames < 1 || frames > 256) return nox_error_kind(vm, "argument", "an animation has 1 to 256 frames, not %d", frames);
+    if (!(seconds > 0)) return nox_error_kind(vm, "argument", "a frame lasts more than 0 seconds");
+    of(vm).animations_.set(glyph, {frames, seconds, scatter});
     return 0;
 }
 
