@@ -1,0 +1,22 @@
+// Callbacks, keys, and a module imported from a folder beside the script.
+import screen;
+import lib.greet;
+
+screen.open([cols = 10, rows = 3]);
+
+var x = 0;
+var frames = 0;
+
+screen.run([
+  key = fun(name) {
+    if name == "right" { x += 1; }
+    if name == "shift+left" { x -= 2; }
+  },
+  update = fun(seconds) { frames += 1; },
+  draw = fun() {
+    screen.clear();
+    screen.put(x, 0, "@");
+    screen.print(0, 1, greet.hello("you"));
+    screen.print(0, 2, str(frames));
+  }
+]);

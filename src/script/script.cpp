@@ -1,0 +1,363 @@
+#include "script.hpp"
+
+#include <cmath>
+#include <fstream>
+#include <iostream>
+#include <sstream>
+
+#include "../core/utf8.hpp"
+#include "nox.h"
+
+namespace lucerna {
+
+namespace {
+
+bool readFile(const std::filesystem::path &path, std::string &out) {
+    std::ifstream file(path, std::ios::binary);
+    if (!file) return false;
+    std::ostringstream text;
+    text << file.rdbuf();
+    out = text.str();
+    return true;
+}
+
+// A colour argument: nil or left out (nothing), "#rrggbb", "#rgb" or a
+// number 0xRRGGBB. Reports an error and gives nothing for anything else.
+std::optional<Color> colorArg(NoxVM *vm, int arg, int argc) {
+    if (arg > argc || nox_is_nil(vm, arg)) return std::nullopt;
+    if (nox_is_number(vm, arg)) {
+        double value = nox_to_number(vm, arg);
+        if (value >= 0 && value <= 0xffffff && value == std::floor(value)) {
+            return Color::fromHex(static_cast<std::uint32_t>(value));
+        }
+    } else if (nox_is_string(vm, arg)) {
+        size_t length = 0;
+        const char *text = nox_to_string(vm, arg, &length);
+        if (auto color = Color::parse(std::string_view(text, length))) return color;
+    }
+    nox_error_kind(vm, "argument", "argument %d is not a colour: give \"#rrggbb\", \"#rgb\" or a number 0xrrggbb",
+                   arg);
+    return std::nullopt;
+}
+
+// A glyph argument: a string of one character, or its code point.
+char32_t glyphArg(NoxVM *vm, int arg) {
+    if (nox_is_number(vm, arg)) {
+        double value = nox_to_number(vm, arg);
+        if (value >= 0 && value <= 0x10ffff && value == std::floor(value)) return static_cast<char32_t>(value);
+    } else if (nox_is_string(vm, arg)) {
+        size_t length = 0;
+        const char *text = nox_to_string(vm, arg, &length);
+        std::u32string glyphs = decodeUtf8(std::string_view(text, length));
+        if (glyphs.size() == 1) return glyphs[0];
+    }
+    nox_error_kind(vm, "argument", "argument %d is not one character", arg);
+    return U' ';
+}
+
+// An integer field of the options map at [index], or [fallback].
+int intField(NoxVM *vm, int index, const char *name, int fallback, int min, int max) {
+    NoxType type = nox_get_field(vm, index, name);
+    int value = fallback;
+    if (type == NOX_TYPE_NUMBER) {
+        double number = nox_to_number(vm, -1);
+        if (number >= min && number <= max && number == std::floor(number)) {
+            value = static_cast<int>(number);
+        } else {
+            nox_error_kind(vm, "argument", "%s must be a whole number from %d to %d", name, min, max);
+        }
+    } else if (type != NOX_TYPE_NIL) {
+        nox_error_kind(vm, "argument", "%s must be a number", name);
+    }
+    nox_pop(vm, 1);
+    return value;
+}
+
+}  // namespace
+
+// The VM's callbacks, which reach the Script through the config's userData.
+struct VMHooks {
+    static void reportError(NoxVM *vm, NoxErrorType type, const char *chunk, int line, const char *message) {
+        Script &script = Script::of(vm);
+        std::string &out = script.error_;
+        std::ostringstream text;
+        switch (type) {
+            case NOX_ERROR_SYNTAX:
+                text << chunk << ":" << line << ": " << message;
+                break;
+            case NOX_ERROR_RUNTIME:
+                text << "Error";
+                if (chunk != nullptr && std::string_view(chunk) != "error") text << " (" << chunk << ")";
+                text << ": " << message;
+                break;
+            case NOX_ERROR_TRACE:
+                if (line < 0) {
+                    text << "  " << message;
+                } else if (line == 0) {
+                    text << "  in " << chunk;
+                } else if (std::string_view(chunk) == message) {
+                    text << "  " << message << ":" << line;
+                } else {
+                    text << "  " << message << ":" << line << " in " << chunk;
+                }
+                break;
+        }
+        out += text.str();
+        out += '\n';
+        if (script.echo_) std::cerr << text.str() << '\n';
+    }
+
+    // `import a.b;` reads a/b.nox beside the main script.
+    static bool loadModule(NoxVM *vm, const char *name) {
+        Script &script = Script::of(vm);
+        std::string relative = name;
+        for (char &c : relative) {
+            if (c == '.') c = '/';
+        }
+        std::string source;
+        if (!readFile(script.main_.parent_path() / (relative + ".nox"), source)) return false;
+        nox_push_lstring(vm, source.data(), source.size());
+        return true;
+    }
+};
+
+Script::Script(Grid &grid) : grid_(grid) {}
+
+Script::~Script() { close(); }
+
+Script &Script::of(NoxVM *vm) { return *static_cast<Script *>(nox_get_userdata(vm)); }
+
+void Script::close() {
+    if (vm_ == nullptr) return;
+    for (NoxHandle *handle : {callbacks_.key, callbacks_.update, callbacks_.draw}) {
+        if (handle != nullptr) nox_unref(vm_, handle);
+    }
+    callbacks_ = {};
+    nox_free(vm_);
+    vm_ = nullptr;
+}
+
+void Script::setStepLimit(long steps) {
+    stepLimit_ = steps;
+    if (vm_ != nullptr) nox_set_step_limit(vm_, steps);
+}
+
+bool Script::load(const std::filesystem::path &main) {
+    close();
+    main_ = main;
+    error_.clear();
+    quit_ = false;
+    config_ = ScreenConfig{};
+    grid_.resize(config_.cols, config_.rows);
+
+    std::string source;
+    if (!readFile(main, source)) {
+        error_ = "Cannot read " + main.string() + "\n";
+        return false;
+    }
+
+    NoxConfig config;
+    nox_init_config(&config);
+    config.error = VMHooks::reportError;
+    config.load = VMHooks::loadModule;
+    config.userData = this;
+    vm_ = nox_new(&config);
+    if (vm_ == nullptr) {
+        error_ = "Out of memory\n";
+        return false;
+    }
+    nox_open_libs(vm_);
+    openScreen();
+    nox_set_step_limit(vm_, stepLimit_);
+
+    std::string chunk = main.filename().string();
+    if (nox_eval(vm_, chunk.c_str(), source.c_str()) != NOX_OK && error_.empty()) {
+        error_ = "The script failed\n";
+    }
+    return !failed();
+}
+
+bool Script::call(int argc) {
+    if (nox_call(vm_, argc) != NOX_OK) {
+        if (error_.empty()) error_ = "The script failed\n";
+        return false;
+    }
+    nox_pop(vm_, 1);
+    return true;
+}
+
+bool Script::key(std::string_view name) {
+    if (failed() || callbacks_.key == nullptr) return true;
+    nox_push_ref(vm_, callbacks_.key);
+    nox_push_lstring(vm_, name.data(), name.size());
+    return call(1);
+}
+
+bool Script::update(double seconds) {
+    if (failed() || callbacks_.update == nullptr) return true;
+    nox_push_ref(vm_, callbacks_.update);
+    nox_push_number(vm_, seconds);
+    return call(1);
+}
+
+bool Script::draw() {
+    if (failed() || callbacks_.draw == nullptr) return true;
+    nox_push_ref(vm_, callbacks_.draw);
+    return call(0);
+}
+
+// The screen module.
+
+void Script::openScreen() {
+    static const NoxFunction functions[] = {
+        {"open", screenOpen, 0, 1},
+        {"run", screenRun, 1, 1},
+        {"quit", screenQuit, 0, 0},
+        {"cols", screenCols, 0, 0},
+        {"rows", screenRows, 0, 0},
+        {"clear", screenClear, 0, 1},
+        {"put", screenPut, 3, 5},
+        {"print", screenPrint, 3, 5},
+        {"fill", screenFill, 5, 7},
+        {"get", screenGet, 2, 2},
+        {nullptr, nullptr, 0, 0},
+    };
+    nox_new_library(vm_, "screen", functions);
+    nox_register_module(vm_, "screen");
+}
+
+// screen.open([cols = 60, rows = 34, title = "Lucerna"]): the size of the
+// grid in cells and the title of the window. Clears the grid.
+int Script::screenOpen(NoxVM *vm, int argc) {
+    Script &script = of(vm);
+    ScreenConfig config;
+    if (argc >= 1 && !nox_is_nil(vm, 1)) {
+        if (!nox_is_map(vm, 1)) return nox_error_kind(vm, "argument", "screen.open takes a map of options");
+        config.cols = intField(vm, 1, "cols", config.cols, 1, 1000);
+        config.rows = intField(vm, 1, "rows", config.rows, 1, 1000);
+        NoxType type = nox_get_field(vm, 1, "title");
+        if (type == NOX_TYPE_STRING) {
+            size_t length = 0;
+            const char *title = nox_to_string(vm, -1, &length);
+            config.title.assign(title, length);
+        } else if (type != NOX_TYPE_NIL) {
+            nox_error_kind(vm, "argument", "title must be a string");
+        }
+        nox_pop(vm, 1);
+        if (nox_has_error(vm)) return 0;
+    }
+    script.config_ = config;
+    script.grid_.resize(config.cols, config.rows);
+    return 0;
+}
+
+// screen.run([key = fun(name) {...}, update = fun(seconds) {...}, draw = fun() {...}]):
+// the functions the engine calls every frame. Any of them may be left out.
+int Script::screenRun(NoxVM *vm, int) {
+    Script &script = of(vm);
+    if (!nox_is_map(vm, 1)) return nox_error_kind(vm, "argument", "screen.run takes a map of functions");
+
+    NoxHandle *handles[3] = {};
+    const char *names[3] = {"key", "update", "draw"};
+    for (int i = 0; i < 3; i++) {
+        NoxType type = nox_get_field(vm, 1, names[i]);
+        if (type == NOX_TYPE_FUNCTION) {
+            handles[i] = nox_ref(vm, -1);
+        } else if (type != NOX_TYPE_NIL) {
+            nox_error_kind(vm, "argument", "%s must be a function", names[i]);
+        }
+        nox_pop(vm, 1);
+    }
+    if (nox_has_error(vm)) {
+        for (NoxHandle *handle : handles) {
+            if (handle != nullptr) nox_unref(vm, handle);
+        }
+        return 0;
+    }
+
+    Callbacks &callbacks = script.callbacks_;
+    for (NoxHandle *handle : {callbacks.key, callbacks.update, callbacks.draw}) {
+        if (handle != nullptr) nox_unref(vm, handle);
+    }
+    callbacks = {handles[0], handles[1], handles[2]};
+    return 0;
+}
+
+// screen.quit(): close the window once this frame is over.
+int Script::screenQuit(NoxVM *vm, int) {
+    of(vm).quit_ = true;
+    return 0;
+}
+
+int Script::screenCols(NoxVM *vm, int) {
+    nox_push_number(vm, of(vm).grid_.cols());
+    return 1;
+}
+
+int Script::screenRows(NoxVM *vm, int) {
+    nox_push_number(vm, of(vm).grid_.rows());
+    return 1;
+}
+
+// screen.clear(bg?): every cell a space on [bg], black if left out.
+int Script::screenClear(NoxVM *vm, int argc) {
+    std::optional<Color> bg = colorArg(vm, 1, argc);
+    if (nox_has_error(vm)) return 0;
+    of(vm).grid_.clear(bg.value_or(kBlack));
+    return 0;
+}
+
+// screen.put(x, y, glyph, fg?, bg?): a colour left out keeps the cell's.
+int Script::screenPut(NoxVM *vm, int argc) {
+    int x = nox_check_integer(vm, 1);
+    int y = nox_check_integer(vm, 2);
+    char32_t glyph = glyphArg(vm, 3);
+    std::optional<Color> fg = colorArg(vm, 4, argc);
+    std::optional<Color> bg = colorArg(vm, 5, argc);
+    if (nox_has_error(vm)) return 0;
+    of(vm).grid_.put(x, y, glyph, fg, bg);
+    return 0;
+}
+
+// screen.print(x, y, text, fg?, bg?): gives the number of cells written.
+int Script::screenPrint(NoxVM *vm, int argc) {
+    int x = nox_check_integer(vm, 1);
+    int y = nox_check_integer(vm, 2);
+    size_t length = 0;
+    const char *text = nox_check_string(vm, 3, &length);
+    std::optional<Color> fg = colorArg(vm, 4, argc);
+    std::optional<Color> bg = colorArg(vm, 5, argc);
+    if (nox_has_error(vm)) return 0;
+    int written = of(vm).grid_.print(x, y, decodeUtf8(std::string_view(text, length)), fg, bg);
+    nox_push_number(vm, written);
+    return 1;
+}
+
+// screen.fill(x, y, width, height, glyph, fg?, bg?)
+int Script::screenFill(NoxVM *vm, int argc) {
+    int x = nox_check_integer(vm, 1);
+    int y = nox_check_integer(vm, 2);
+    int width = nox_check_integer(vm, 3);
+    int height = nox_check_integer(vm, 4);
+    char32_t glyph = glyphArg(vm, 5);
+    std::optional<Color> fg = colorArg(vm, 6, argc);
+    std::optional<Color> bg = colorArg(vm, 7, argc);
+    if (nox_has_error(vm)) return 0;
+    of(vm).grid_.fill(x, y, width, height, glyph, fg, bg);
+    return 0;
+}
+
+// screen.get(x, y): the glyph of a cell as a string, nil outside the grid.
+int Script::screenGet(NoxVM *vm, int) {
+    int x = nox_check_integer(vm, 1);
+    int y = nox_check_integer(vm, 2);
+    if (nox_has_error(vm)) return 0;
+    const Grid &grid = of(vm).grid_;
+    if (!grid.inside(x, y)) return 0;
+    std::string glyph;
+    appendUtf8(glyph, grid.at(x, y).glyph);
+    nox_push_lstring(vm, glyph.data(), glyph.size());
+    return 1;
+}
+
+}  // namespace lucerna
