@@ -2,11 +2,13 @@
 //
 // A script test is name.nox, run as a game's main script. Then the engine
 // runs one frame (update, draw) and, for each line of name.keys if there
-// is one, gives the script that key and runs another frame. Afterwards:
+// is one, gives the script that key ("click x y button" and "hover x y"
+// are the mouse) and runs another frame. Afterwards:
 //   - name.grid, if present, must equal the glyphs of the grid;
 //   - name.error, if present, must be found in the script's error, and
 //     the script must have failed; without it, it must not have failed.
 #include <algorithm>
+#include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
@@ -17,6 +19,7 @@
 #include "core/color.hpp"
 #include "core/grid.hpp"
 #include "core/utf8.hpp"
+#include "font/atlas.hpp"
 #include "script/script.hpp"
 
 using namespace lucerna;
@@ -82,6 +85,54 @@ static void testGrid() {
     CHECK(grid.at(4, 2).bg == Color::fromHex(0x102030));
 }
 
+static void testAtlas() {
+    std::string error;
+    std::optional<Atlas> built = Atlas::build(kFont, kFontSize, 20, error);
+    CHECK(built.has_value());
+    if (!built) return;
+    const Atlas &atlas = *built;
+    auto at = [&](char32_t glyph, int x, int y) {
+        int slot = atlas.slot(glyph);
+        return atlas.pixels()[static_cast<std::size_t>(atlas.slotY(slot) + y) * atlas.width() + atlas.slotX(slot) + x];
+    };
+
+    CHECK(atlas.glyphCount() == 1363);
+    CHECK(atlas.has(U'@') && atlas.has(U'\u2500') && atlas.has(U'\u00b7'));
+    // A glyph the font does not have is drawn as '?'.
+    CHECK(!atlas.has(U'\u2663'));
+    CHECK(atlas.slot(U'\u2663') == atlas.slot(U'?'));
+
+    // Slot 0 is solid; a space is empty.
+    CHECK(atlas.pixels()[0] == 255 && atlas.pixels()[19] == 255);
+    bool blank = true;
+    for (int y = 0; y < 20; y++) {
+        for (int x = 0; x < 20; x++) blank = blank && at(U' ', x, y) == 0;
+    }
+    CHECK(blank);
+
+    // An ordinary glyph sits in the middle, clear of the cell's sides.
+    bool sides = true;
+    bool ink = false;
+    for (int y = 0; y < 20; y++) {
+        sides = sides && at(U'@', 0, y) == 0 && at(U'@', 19, y) == 0;
+        for (int x = 0; x < 20; x++) ink = ink || at(U'@', x, y) > 0;
+    }
+    CHECK(sides && ink);
+
+    // Nothing is stretched: a horizontal line keeps the font's width,
+    // clear of the cell's sides, and is as thick as a vertical one.
+    int across = 0;
+    int down = 0;
+    bool clear = true;
+    for (int i = 0; i < 20; i++) {
+        clear = clear && at(U'\u2500', 0, i) == 0 && at(U'\u2500', 19, i) == 0;
+        across += at(U'\u2500', 10, i);
+        down += at(U'\u2502', i, 10);
+    }
+    CHECK(clear);
+    CHECK(across > 0 && std::abs(across - down) < 64);
+}
+
 static bool readFile(const fs::path &path, std::string &out) {
     std::ifstream file(path, std::ios::binary);
     if (!file) return false;
@@ -108,7 +159,19 @@ static void runScript(const fs::path &path) {
         std::string key;
         while (std::getline(lines, key)) {
             if (key.empty()) continue;
-            script.key(key);
+            std::istringstream words(key);
+            std::string word;
+            words >> word;
+            int x = 0;
+            int y = 0;
+            std::string button;
+            if (word == "click" && words >> x >> y >> button) {
+                script.click(x, y, button);
+            } else if (word == "hover" && words >> x >> y) {
+                script.hover(x, y);
+            } else {
+                script.key(key);
+            }
             script.update(0);
             script.draw();
         }
@@ -143,6 +206,7 @@ int main(int argc, char **argv) {
     testColor();
     testUtf8();
     testGrid();
+    testAtlas();
 
     int scripts = 0;
     if (argc > 1) {
