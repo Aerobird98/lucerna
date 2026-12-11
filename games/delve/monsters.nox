@@ -13,7 +13,9 @@
 //   into a corner. It heals as it goes and comes back once well.
 // - A pack sticks together: while one of them flees, the others go to it,
 //   and when it is well again they come back all at once.
-// - Some carry items and use them by the same rules as the autopilot
+// - Some carry items: they go for an item they see while they wander, and
+//   throw a spare weapon or a potion they know does harm at the hero.
+//   They use them by the same rules as the autopilot
 //   (items.choose), and by two of their own (items.gamble): they try an
 //   unknown item when all is calm, if curious, and drink an unknown potion
 //   when about to die. A breed knows some items from the start, and may
@@ -31,7 +33,7 @@ def BREEDS = [
     hp = 6, accuracy = 70, defense = 0, damage = [1, 3], speed = turn.NORMAL,
     verb = "bites", depth = 1, group = [2, 3], asleep = 0.7,
     flees = true, regen = 4,
-    carries = false, knows = [], learns = false, curiosity = 0,
+    carries = false, throws = false, knows = [], learns = false, curiosity = 0,
     about = "Rats live in packs. A hurt rat runs away, and its pack with it, until it is well again."
   ],
   jackal = [
@@ -39,7 +41,7 @@ def BREEDS = [
     hp = 8, accuracy = 70, defense = 3, damage = [2, 4], speed = 20,
     verb = "bites", depth = 1, group = [1, 2], asleep = 0.3,
     flees = false, regen = 10,
-    carries = false, knows = [], learns = false, curiosity = 0,
+    carries = false, throws = false, knows = [], learns = false, curiosity = 0,
     about = "Jackals are fast: there is no running away from one."
   ],
   goblin = [
@@ -47,14 +49,16 @@ def BREEDS = [
     hp = 15, accuracy = 70, defense = 10, damage = [2, 5], speed = 8,
     verb = "hits", depth = 2, group = [1, 1], asleep = 0.6,
     flees = false, regen = 10,
-    carries = true, knows = ["healing"], learns = true, curiosity = 0.3,
-    about = "Goblins are slow, but strong and hard to hit. They pick up what they find and use it; they know a potion of healing when they see one."
+    carries = true, throws = true, knows = ["healing"], learns = true, curiosity = 0.3,
+    about = "Goblins are slow, but strong and hard to hit. They pick up what they find, use it, and throw it at you; they know a potion of healing when they see one."
   ]
 ];
 
 def NOISE = 14;     // How far, in steps, a monster hears the hero (Brogue's
                     // stealth range): half that resting or searching,
                     // twice that fighting.
+def CARRY = 4;      // How many items a monster carries at most.
+def SIGHT = 7;      // How far a monster looks for items.
 def FLEE_AT = 2;    // A monster that flees does so at 1/FLEE_AT of its health.
 
 fun capital(text) { return text[0]->upper() .. text[1:]; }
@@ -169,6 +173,8 @@ class Monster is turn.Actor {
 
     if self.target == nil { return self->wander(game); }
     if sees {
+      var shot = self->aim(game);
+      if shot != nil { return shot; }
       var step = self->downhill(game, game->toHero());
       if step != nil { return step; }
       return actions.Rest();
@@ -189,9 +195,45 @@ class Monster is turn.Actor {
     return self->wander(game);
   }
 
+  // Now and then, a throw at the hero from afar, when nothing is in the way
+  // and no mate would be splashed.
+  fun aim(self, game) {
+    var hero = game.hero;
+    if not self.breed.throws or not game.dice->chance(0.5) { return nil; }
+    var item = items.missile(self);
+    if item == nil or not game->clearShot(self, hero.x, hero.y) { return nil; }
+    if math.max(math.abs(self.x - hero.x), math.abs(self.y - hero.y)) < 2 { return nil; }
+    if item.kind.category == "potion" {
+      for mate in self.pack {
+        if mate->alive() and math.abs(mate.x - hero.x) <= 1 and math.abs(mate.y - hero.y) <= 1 { return nil; }
+      }
+    }
+    return actions.Throw(item, hero.x, hero.y);
+  }
+
+  // An item in sight to go and pick up, for those that carry: the nearest.
+  fun seek(self, game) {
+    if not self.breed.carries or #self.backpack >= CARRY { return nil; }
+    var best = nil;
+    var far = SIGHT + 1;
+    for item in game.items {
+      var d = math.max(math.abs(item.x - self.x), math.abs(item.y - self.y));
+      if d < far and game->inSight(self.x, self.y, item.x, item.y) {
+        best = item;
+        far = d;
+      }
+    }
+    if best == nil { return nil; }
+    var path = rl.path(game.level.cost, self.x, self.y, best.x, best.y);
+    if path == nil or #path == 0 or game->actorAt(path[0][0], path[0][1]) != nil { return nil; }
+    return self->toward(path[0][0], path[0][1]);
+  }
+
   // Walks with its pack towards the middle of a room picked by the first of
-  // the pack; there, the first picks another.
+  // the pack; there, the first picks another. An item in sight comes first.
   fun wander(self, game) {
+    var fetch = self->seek(game);
+    if fetch != nil { return fetch; }
     var leader = self.pack[0];
     for mate in self.pack {
       if mate->alive() { leader = mate; break; }
