@@ -13,6 +13,10 @@ def KINDS = [
     category = "potion", name = "healing", frequency = 30,
     about = "It heals every wound."
   ],
+  strength = [
+    category = "potion", name = "strength", frequency = 15,
+    about = "It makes you stronger, for good."
+  ],
   telepathy = [
     category = "potion", name = "telepathy", frequency = 15,
     about = "For a while, it shows every monster of the level, wherever it is."
@@ -57,30 +61,30 @@ def KINDS = [
   light = [category = "ring", name = "light", frequency = 3, about = "You see farther."],
   curiosity = [category = "ring", name = "curiosity", frequency = 3, about = "You are curious enough to try what you do not know, even on autopilot."],
   dagger = [
-    category = "weapon", name = "dagger", article = "a ", frequency = 0,
+    category = "weapon", strength = 12, name = "dagger", article = "a ", frequency = 0,
     damage = [3, 4], accuracy = 100,
     about = "A short blade: weak, but it never misses much."
   ],
   sword = [
-    category = "weapon", name = "sword", article = "a ", frequency = 8,
+    category = "weapon", strength = 14, name = "sword", article = "a ", frequency = 8,
     damage = [6, 10], accuracy = 95,
     about = "A good sword hits hard and often."
   ],
   axe = [
-    category = "weapon", name = "war axe", article = "a ", frequency = 4,
+    category = "weapon", strength = 19, name = "war axe", article = "a ", frequency = 4,
     damage = [9, 15], accuracy = 80,
     about = "A heavy axe: it hits hardest, when it hits."
   ],
   leather = [
-    category = "armour", name = "leather armour", article = "", frequency = 0,
+    category = "armour", strength = 10, name = "leather armour", article = "", frequency = 0,
     armour = 3, about = "Light armour of boiled leather."
   ],
   scale = [
-    category = "armour", name = "scale mail", article = "", frequency = 6,
+    category = "armour", strength = 13, name = "scale mail", article = "", frequency = 6,
     armour = 4, about = "Overlapping scales of steel."
   ],
   banded = [
-    category = "armour", name = "banded mail", article = "", frequency = 3,
+    category = "armour", strength = 17, name = "banded mail", article = "", frequency = 3,
     armour = 7, about = "Heavy bands of steel: the best armour there is here."
   ]
 ];
@@ -148,14 +152,25 @@ class Lore {
   fun learn(self, key) { if self.learns { self.known[key] = true; } }
 }
 
-// Every enchantment is worth 6.5% more, as in Brogue.
-fun bonus(item) { return 1.065 ** item.enchant; }
-fun damageOf(item) {
-  var damage = item.kind.damage;
-  return [math.round(magic.damage(item, damage[0] * bonus(item))), math.round(magic.damage(item, damage[1] * bonus(item)))];
+// How enchanted an item is in the hands of an actor of some strength, as
+// in Brogue: every point of strength it lacks costs 2.5 enchantments, and
+// every point to spare adds a quarter of one.
+fun enchantOf(item, strength) {
+  var lack = strength - item.strength;
+  return item.enchant + (if lack < 0 { lack * 2.5 } else { lack * 0.25 });
 }
-fun accuracyOf(item) { return math.round(magic.accuracy(item, item.kind.accuracy * bonus(item))); }
-fun armourOf(item) { return magic.armour(item, item.kind.armour + item.enchant); }
+
+// Every enchantment is worth 6.5% more, as in Brogue.
+fun bonus(item, strength) { return 1.065 ** enchantOf(item, strength); }
+fun damageOf(item, strength) {
+  var damage = item.kind.damage;
+  return [
+    math.max(1, math.round(magic.damage(item, damage[0] * bonus(item, strength)))),
+    math.max(1, math.round(magic.damage(item, damage[1] * bonus(item, strength))))
+  ];
+}
+fun accuracyOf(item, strength) { return math.round(magic.accuracy(item, item.kind.accuracy * bonus(item, strength))); }
+fun armourOf(item, strength) { return math.max(0, math.round(magic.armour(item, item.kind.armour + enchantOf(item, strength)))); }
 
 // Whether an actor is using an item: holding, wearing or on a finger.
 fun inUse(actor, item) { return item == actor.weapon or item == actor.armour or item in actor.rings; }
@@ -168,6 +183,7 @@ class Item {
   var prefix, suffix;  // Keys of magic.PREFIXES and magic.SUFFIXES.
   var revealed = false; // Its suffix and a ring's enchantment, to the hero.
   var uses = 0;         // Turns the hero has used it.
+  var strength;         // What a weapon or armour asks of its user.
   var letter;          // In the pack.
   var seen = false;    // By the hero, on the floor.
 
@@ -175,6 +191,7 @@ class Item {
     self.key = key;
     self.kind = KINDS[key];
     if self.kind.category == "ring" { self.suffix = key; }
+    self.strength = self.kind.strength;
   }
 
   // Whether the hero has all there is to know about it.
@@ -227,7 +244,8 @@ class Item {
     return article .. name;
   }
 
-  fun describe(self, lore) {
+  // strength: the reader's, for how well a weapon or armour would serve.
+  fun describe(self, lore, strength) {
     var kind = self.kind;
     if kind.category == "potion" or kind.category == "scroll" {
       if not lore->knows(self.key) { return "You do not know what it does until you try it."; }
@@ -242,18 +260,20 @@ class Item {
     if self.prefix != nil { text ..= " " .. magic.PREFIXES[self.prefix].about; }
     if self.suffix != nil and self.revealed { text ..= " Of %(magic.SUFFIXES[self.suffix].name): %(magic.SUFFIXES[self.suffix].about)"; }
     if not self.revealed { text ..= " It may carry magic that shows only once it is used."; }
+    var needs = " It needs a strength of %(self.strength)" .. (if strength < self.strength { ", %(self.strength - strength) more than yours." } else { "." });
     if kind.category == "weapon" {
-      var damage = damageOf(self);
-      return "%(text) Damage %(damage[0])-%(damage[1]), accuracy %(accuracyOf(self))%.";
+      var damage = damageOf(self, strength);
+      return "%(text)%(needs) Damage %(damage[0])-%(damage[1]), accuracy %(accuracyOf(self, strength))%.";
     }
-    return "%(text) Armour %(armourOf(self)).";
+    return "%(text)%(needs) Armour %(armourOf(self, strength)).";
   }
 }
 
-// How good a weapon is: its average damage times its chance to hit.
-fun worth(item) {
-  var damage = damageOf(item);
-  return (damage[0] + damage[1]) * accuracyOf(item);
+// How good a weapon is in an actor's hands: its average damage times its
+// chance to hit.
+fun worth(item, strength) {
+  var damage = damageOf(item, strength);
+  return (damage[0] + damage[1]) * accuracyOf(item, strength);
 }
 
 // What a scroll read by an actor works on: the weapon or armour to
@@ -284,10 +304,10 @@ fun choose(actor) {
         if item.key == "healing" and actor.lore->knows("healing") and actor.hp * 3 <= actor.maxHp { return item; }
       }
       "weapon" {
-        if actor.weapon == nil or worth(item) > worth(actor.weapon) { return item; }
+        if actor.weapon == nil or worth(item, actor.strength) > worth(actor.weapon, actor.strength) { return item; }
       }
       "armour" {
-        if actor.armour == nil or armourOf(item) > armourOf(actor.armour) { return item; }
+        if actor.armour == nil or armourOf(item, actor.strength) > armourOf(actor.armour, actor.strength) { return item; }
       }
       "ring" {
         // A cursed ring comes off; a good one goes on while a finger is free.

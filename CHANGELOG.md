@@ -5,6 +5,14 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.16.0 (2026-12-11)
+
+Strength in the example game, after Brogue:
+
+- Everyone has a strength (the hero 12, a goblin 14); a potion of strength adds one for good
+- Weapons and armour ask for a strength (dagger 12, sword 14, war axe 19; leather 10, scale 13, banded 17): each point lacking counts as 2.5 enchantments less, each point to spare as a quarter more
+- The autopilot and monsters choose weapons and armour by what they would do in their own hands; an item's description says what strength it needs; the sidebar shows the hero's
+
 ## 0.15.0 (2026-12-11)
 
 Magic items in the example game, after Brogue and Hauberk (games/delve/magic.nox):
