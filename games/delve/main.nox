@@ -12,6 +12,8 @@ import autopilot;
 import monsters;
 import items;
 import stats;
+import magic;
+import runics;
 import ui;
 
 def COLS = 80;
@@ -67,6 +69,7 @@ class Hero is turn.Actor {
   var turns = 0;
 
   fun nextAction(self, game) {
+    if stats.has(self, "paralysed") { return actions.Rest(); }
     if self.order != nil {
       var action = self.order;
       self.order = nil;
@@ -146,7 +149,7 @@ class Game {
     self.items = [];
     for i in range(#self.level.rooms \ 5 + 2) {
       var room = self.dice->pick(self.level.rooms);
-      var item = items.random(self.dice, depth);
+      var item = items.random(self.dice, depth, monsters.BREEDS->keys());
       item.x = self.dice->int(room.x, room.x + room.width - 1);
       item.y = self.dice->int(room.y, room.y + room.height - 1);
       if self.level->tile(item.x, item.y) == level.FLOOR and self->itemAt(item.x, item.y) == nil { self.items->push(item); }
@@ -261,14 +264,14 @@ class Game {
         actor.weapon = item;
         stats.refresh(actor);
         self->report(actor, "You are now wielding %(name).", "%(actor.Name) wields %(name).");
-        self->reveal(actor, item);
+        self->wear(actor, item);
         return turn.succeed();
       }
       "armour" {
         actor.armour = item;
         stats.refresh(actor);
         self->report(actor, "You are now wearing %(name).", "%(actor.Name) puts on %(name).");
-        self->reveal(actor, item);
+        self->wear(actor, item);
         return turn.succeed();
       }
       "ring" {
@@ -301,15 +304,44 @@ class Game {
     if seen { self.lore->learn(item.key); }
     var known = if news { " It is %(item->name(self.lore))!" } else { "" };
     self->report(actor, "You %(verb) %(name).%(known)", "%(actor.Name) %(verb)s %(name).%(known)");
-    self->affect(actor, item, target);
+    if item.kind.bolt == true { self->bolt(actor, item, target); } else { self->affect(actor, item, target); }
     return turn.succeed();
   }
 
   // A suffix that always works shows itself once the hero uses the item.
-  fun reveal(self, actor, item) {
-    if actor != self.hero or item.revealed or item.suffix == nil { return; }
+  fun wear(self, actor, item) {
+    if actor != self.hero or item.revealed or item.suffix == nil or magic.SUFFIXES[item.suffix].runic != nil { return; }
     item.revealed = true;
     self->say("It is %(item->name(self.lore))!");
+  }
+
+  // A runic that the hero sees work shows itself.
+  fun reveal(self, owner, item) {
+    if item.revealed or (owner != self.hero and not self->sees(owner)) { return; }
+    var before = item->name(self.lore);
+    item.revealed = true;
+    var whose = if owner == self.hero { "Your " .. item.kind.name } else { "%(owner.Name)'s %(item.kind.name)" };
+    self->say("%(whose) must be %(item->name(self.lore))!");
+  }
+
+  // Another monster like this one, next to it and of its pack (a weapon of
+  // plenty does it); false if there is no room.
+  fun clone(self, monster) {
+    for spot in [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]] {
+      var x = monster.x + spot[0];
+      var y = monster.y + spot[1];
+      if self.level->passable(x, y) and self->actorAt(x, y) == nil {
+        var twin = monsters.Monster(monster.breed, x, y);
+        twin.lore = self.lore->mind(monster.breed.knows, monster.breed.learns);
+        twin.pack = monster.pack;
+        twin.pack->push(twin);
+        twin.target = monster.target;
+        self->add(twin);
+        self->report(monster, "", "Another %(monster.breed.name) appears!");
+        return true;
+      }
+    }
+    return false;
   }
 
   // What a potion or a scroll does to whoever drinks or reads it, or to
@@ -405,6 +437,76 @@ class Game {
     return true;
   }
 
+  // The way something thrown or cast from an actor at a cell goes: straight,
+  // no farther than THROW_RANGE, and not past a wall or a closed door. It
+  // stops at the first actor in the way, unless it goes through them.
+  // Gives the cells it passes and the actors it meets.
+  fun flight(self, actor, x, y, through) {
+    var line = rl.line(actor.x, actor.y, x, y);
+    var path = [];
+    var hits = [];
+    for cell in line[1:math.min(#line, THROW_RANGE + 1)] {
+      if self.level.opaque->get(cell[0], cell[1]) == 1 { break; }
+      path->push(cell);
+      var other = self->actorAt(cell[0], cell[1]);
+      if other != nil {
+        hits->push(other);
+        if not through { break; }
+      }
+    }
+    return [path = path, hits = hits];
+  }
+
+  // A scroll that casts a bolt (see items.KINDS) at a cell, or, with none,
+  // at the nearest enemy in sight, or anywhere. Whoever it meets may turn
+  // it back at the caster.
+  fun bolt(self, actor, item, target) {
+    if type(target) != "list" {
+      var enemies = if actor == self.hero { self->visible() } else { [self.hero] };
+      var step = self.dice->pick([[-1, -1], [0, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [0, 1], [1, 1]]);
+      target = if #enemies > 0 { [enemies[0].x, enemies[0].y] } else { [actor.x + step[0] * THROW_RANGE, actor.y + step[1] * THROW_RANGE] };
+    }
+    var kind = item.kind;
+    var flight = self->flight(actor, target[0], target[1], item.key == "lightning");
+    if #flight.path > 0 {
+      self.loop->show(turn.Missile(for cell in flight.path { self->onScreen(cell[0], cell[1]) }, "*", kind.color, FLIGHT));
+    }
+    var wait = FLIGHT * #flight.path;
+    for hit in flight.hits {
+      var victim = hit;
+      if runics.reflects(self, hit) {
+        self->report(hit, "You turn the %(kind.name) back!", "%(hit.Name) turns the %(kind.name) back!");
+        victim = actor;
+      }
+      self->strike(actor, victim, item, wait);
+    }
+  }
+
+  // What a bolt does to whoever it meets.
+  fun strike(self, caster, victim, item, wait) {
+    var name = item.kind.name;
+    if victim != self.hero { victim->hurt(self, 0, caster); }   // It notices.
+    match item.key {
+      "firebolt", "lightning" {
+        var damage = self.dice->int(item.kind.damage[0], item.kind.damage[1]);
+        victim->hurt(self, damage, caster);
+        var verb = if victim->alive() { "hits" } else { "kills" };
+        self->tell(caster, victim, "The %(name) %(verb) %(victim.name).");
+        if item.key == "firebolt" and victim->alive() { stats.afflict(victim, "burning", 3); }
+      }
+      "slowness" {
+        stats.afflict(victim, "slowed", 15);
+        self->report(victim, "You slow down.", "%(victim.Name) slows down.");
+      }
+      "negation" {
+        victim.conditions = [];
+        stats.refresh(victim);
+        self->report(victim, "Your conditions are gone.", "%(victim.Name)'s conditions are gone.");
+      }
+    }
+    self->flash(victim.x, victim.y, item.kind.color).wait = wait;
+  }
+
   // An item thrown at a cell flies straight there, no farther than
   // THROW_RANGE: it stops at the first actor in the way, or before a wall
   // or a closed door. A thrown weapon may hit that actor; a potion shatters
@@ -412,22 +514,20 @@ class Game {
   // anything else falls there.
   fun throw(self, actor, item, x, y) {
     if items.inUse(actor, item) { return turn.fail("You cannot throw what you are using."); }
-    var line = rl.line(actor.x, actor.y, x, y);
-    var path = [];
-    var hit = nil;
-    for cell in line[1:math.min(#line, THROW_RANGE + 1)] {
-      if self.level.opaque->get(cell[0], cell[1]) == 1 { break; }
-      path->push(cell);
-      hit = self->actorAt(cell[0], cell[1]);
-      if hit != nil { break; }
-    }
+    var flight = self->flight(actor, x, y, false);
+    var path = flight.path;
+    var hit = if #flight.hits > 0 { flight.hits[0] } else { nil };
     if #path == 0 { return turn.fail("There is no room to throw it there."); }
     actor.backpack = for other in actor.backpack { if other != item { other } };
     var name = item->name(self.lore);
     self->report(actor, "You throw %(name).", "%(actor.Name) throws %(name).");
-    var flight = for cell in path { self->onScreen(cell[0], cell[1]) };
-    self.loop->show(turn.Missile(flight, item->glyph(), item->color(self.lore), FLIGHT));
+    self.loop->show(turn.Missile(for cell in path { self->onScreen(cell[0], cell[1]) }, item->glyph(), item->color(self.lore), FLIGHT));
     var end = path[-1];
+    if hit != nil and runics.reflects(self, hit) {
+      self->report(hit, "You turn %(name) away.", "%(hit.Name) turns %(name) away.");
+      self->place(item, end[0], end[1]);
+      return turn.succeed();
+    }
     if item.kind.category == "potion" {
       self->shatter(actor, item, end[0], end[1], FLIGHT * #path);
       return turn.succeed();
@@ -436,7 +536,7 @@ class Game {
       var chance = items.accuracyOf(item, actor.strength) * 0.986 ** hit.defense / 100;
       if self.dice->chance(chance) {
         var damage = items.damageOf(item, actor.strength);
-        hit->hurt(self, self.dice->int(damage[0], damage[1]), actor);
+        hit->hurt(self, runics.hurt(self, hit, actor, self.dice->int(damage[0], damage[1])), actor);
         var verb = if hit->alive() { "hits" } else { "kills" };
         self->tell(actor, hit, "The %(item.kind.name) %(verb) %(hit.name).");
         self->flash(hit.x, hit.y, if hit == self.hero { "#a02020" } else { "#c06020" }).wait = FLIGHT * #path;
@@ -468,7 +568,7 @@ class Game {
     var splashed = [self.hero];
     for monster in self.monsters { splashed->push(monster); }
     for other in splashed {
-      if other->alive() and math.abs(other.x - x) <= 1 and math.abs(other.y - y) <= 1 {
+      if other->alive() and math.abs(other.x - x) <= 1 and math.abs(other.y - y) <= 1 and not (item.key == "caustic" and runics.breathes(self, other)) {
         if other != self.hero and actor == self.hero { other->hurt(self, 0, actor); }
         self->affect(other, item, nil);
       }
@@ -714,7 +814,7 @@ fun aim(item) {
     return math.max(math.abs(a.x - hero.x), math.abs(a.y - hero.y)) < math.max(math.abs(b.x - hero.x), math.abs(b.y - hero.y));
   });
   var first = if #targets > 0 { [targets[0].x, targets[0].y] } else { [hero.x, hero.y] };
-  return [mode = "target", item = item, targets = targets, next = 1, x = first[0], y = first[1]];
+  return [mode = "target", item = item, cast = item.kind.bolt == true, targets = targets, next = 1, x = first[0], y = first[1]];
 }
 
 fun throwAt(x, y) {
@@ -723,7 +823,7 @@ fun throwAt(x, y) {
     game->say("Throw it where? Pick a spot first.");
     return;
   }
-  hero.order = actions.Throw(menu.item, x, y);
+  hero.order = if menu.cast { actions.Use(menu.item, [x, y]) } else { actions.Throw(menu.item, x, y) };
   menu = nil;
 }
 
@@ -762,6 +862,10 @@ fun menuKey(name) {
     var item = menu.item;
     match name {
       "u", "enter" {
+        if item.kind.bolt == true and game.lore->knows(item.key) {
+          menu = aim(item);
+          return;
+        }
         if item.key == "enchanting" or item.key == "identify" {
           if item.key == "enchanting" or game.lore->knows("identify") {
             menu = [mode = item.key, scroll = item];

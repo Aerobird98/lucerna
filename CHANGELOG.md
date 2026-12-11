@@ -5,6 +5,17 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.17.0 (2026-12-11)
+
+Runics and bolt scrolls in the example game, after Brogue (games/delve/runics.nox):
+
+- Weapon runics, on a blow that lands: speed, quietus, paralysis, slowing, confusion, slaying (one kind of monster), and the cursed mercy and plenty
+- Armour runics, on a blow taken: mutuality, absorption, reprisal, immunity (one kind of monster), respiration (splashed gas), reflection (thrown items and bolts), and the cursed vulnerability, burden and clamour; rings of absorption, reprisal and reflection
+- Good runics come on items enchanted for the better and work more often the higher the enchantment and the lighter the weapon, with Brogue's formula; cursed ones on a third of those enchanted for the worse
+- A runic shows itself the first time the hero sees it work, in a monster's hands too
+- Scrolls of firebolt, lightning, slowness and negation cast a bolt with the same aiming as throwing; goblins cast those they know at the hero
+- New conditions: paralysed and burning
+
 ## 0.16.0 (2026-12-11)
 
 Strength in the example game, after Brogue:
