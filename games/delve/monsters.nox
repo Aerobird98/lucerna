@@ -20,6 +20,7 @@ import rl;
 import math;
 import actions;
 import items;
+import stats;
 
 def BREEDS = [
   rat = [
@@ -63,7 +64,8 @@ class Monster is turn.Actor {
   var pack = [];      // Its pack, itself included.
   var healing = 0;
   var noticed = false;  // In the hero's sight at the last look.
-  var base, weapon, armour, lore;
+  var base, weapon, armour, lore, curiosity;
+  var conditions = [];
   var backpack = [];
 
   fun init(self, breed, x, y) {
@@ -72,11 +74,13 @@ class Monster is turn.Actor {
     self.y = y;
     self.hp = breed.hp;
     self.maxHp = breed.hp;
-    self.speed = breed.speed;
     self.name = "the " .. breed.name;
     self.Name = capital(self.name);
-    self.base = [accuracy = breed.accuracy, damage = breed.damage, defense = breed.defense];
-    items.arm(self);
+    self.base = [
+      accuracy = breed.accuracy, damage = breed.damage, defense = breed.defense,
+      speed = breed.speed, curiosity = breed.curiosity
+    ];
+    stats.refresh(self);
     self.hitVerb = breed.verb;
     self.missVerb = "misses";
     self.killVerb = "kills";
@@ -91,7 +95,7 @@ class Monster is turn.Actor {
       return;
     }
     self->wake(game);
-    self->spot(by.x, by.y);
+    if by.x != nil { self->spot(by.x, by.y); }
   }
 
   fun wake(self, game) {
@@ -114,7 +118,7 @@ class Monster is turn.Actor {
     var hero = game.hero;
     if not hero->alive() { return nil; }
     self.healing += 1;
-    if self.healing >= self.breed.regen and self.hp < self.maxHp {
+    if self.healing >= self.breed.regen and self.hp < self.maxHp and stats.heals(self) {
       self.healing = 0;
       self.hp += 1;
     }
@@ -129,10 +133,7 @@ class Monster is turn.Actor {
     var close = near <= 1;
 
     var item = items.choose(self);
-    if item == nil {
-      var calm = not sees and self.target == nil and game.dice->chance(self.breed.curiosity / 10);
-      item = items.gamble(self, sees, calm);
-    }
+    if item == nil { item = items.gamble(self, sees, not sees and self.target == nil, game.dice); }
     if item != nil {
       var target = if item.key == "enchanting" { if self.weapon != nil { self.weapon } else { self.armour } } else { nil };
       return actions.Use(item, target);
@@ -199,7 +200,8 @@ class Monster is turn.Actor {
   fun describe(self) {
     var state = if self.asleep { "It is asleep." } else if self.fleeing { "It is running away." } else if self.target != nil { "It is hunting you." } else { "It is awake." };
     var carries = if #self.backpack == 1 { " It carries an item." } else if #self.backpack > 1 { " It carries %(#self.backpack) items." } else { "" };
-    return "A %(self.breed.name). %(state)%(carries) %(self.breed.about)";
+    var feeling = for condition in self.conditions { " It is %(condition.kind.name)." };
+    return "A %(self.breed.name). %(state)%(feeling->join())%(carries) %(self.breed.about)";
   }
 }
 
