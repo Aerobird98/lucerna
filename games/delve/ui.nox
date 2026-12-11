@@ -4,6 +4,32 @@ import screen;
 import math;
 import items;
 
+// The pack goes by pages of PAGE items, lettered a to t on every page.
+def LETTERS = "abcdefghijklmnopqrstuvwxyz";
+def PAGE = 20;
+
+// Where the i-th item of the pack is: its letter, and its page if not the
+// first.
+fun label(i) {
+  var letter = LETTERS[i % PAGE];
+  var page = i \ PAGE + 1;
+  return if page == 1 { letter } else { "%(letter) on page %(page)" };
+}
+
+fun pages(actor) { return math.max(1, (#actor.backpack + PAGE - 1) \ PAGE); }
+
+// The item of a page under a letter, or nil.
+fun pick(actor, page, letter) {
+  if #letter != 1 { return nil; }
+  var i = LETTERS->find(letter);
+  if i == nil or i >= PAGE { return nil; }
+  i += page * PAGE;
+  return if i < #actor.backpack { actor.backpack[i] } else { nil };
+}
+
+// What an actor carries, against what it can carry without slowing down.
+fun load(actor) { return "%(math.round(actor.load * 10) / 10)/%(actor.strength)"; }
+
 // The last few messages, the newest brightest. A message said again right
 // away counts up instead of taking another line.
 class Log {
@@ -56,7 +82,9 @@ fun sidebar(game, width, rows, describe) {
   screen.print(1, 5, "%(weapon) %(hero.damage[0])-%(hero.damage[1])"[:width - 2], "#a0a0a0");
   screen.print(1, 6, "Armour %(hero.defense \ 10)  Str %(hero.strength)", "#a0a0a0");
   screen.print(1, 7, "Stealth %(game->noise())", "#a0a0a0");
-  var y = 8;
+  var burdened = hero.load > hero.strength;
+  screen.print(1, 8, "Load %(load(hero))" .. (if burdened { " burdened" } else { "" }), if burdened { "#e0a040" } else { "#a0a0a0" });
+  var y = 9;
   for ring in hero.rings {
     screen.print(1, y, ring->name(game.lore)[:width - 2], "#a0a0a0");
     y += 1;
@@ -135,7 +163,8 @@ fun pack(game, menu, x, y, width) {
   var lines = [];
   if menu.mode == "item" {
     var item = menu.item;
-    lines->push([item.letter .. ") " .. item->name(game.lore) .. using(hero, item), "#ffffff"]);
+    var i = hero.backpack->find(item);
+    lines->push([LETTERS[i % PAGE] .. ") " .. item->name(game.lore) .. using(hero, item), "#ffffff"]);
     lines->push(["", nil]);
     for line in wrap(item->describe(game.lore, hero.strength), width) { lines->push([line, "#a0a0a0"]); }
     lines->push(["", nil]);
@@ -153,14 +182,18 @@ fun pack(game, menu, x, y, width) {
       "identify" { "Identify what? A letter, or escape." }
     } else { "Enchant what? A letter, or escape." };
     lines->push([title, "#ffffff"]);
+    var burdened = if hero.load > hero.strength { ", burdened" } else { "" };
+    var turn = if pages(hero) > 1 { "    page %(menu.page + 1)/%(pages(hero)): left and right turn it" } else { "" };
+    lines->push(["Load %(load(hero))%(burdened)%(turn)", if burdened == "" { "#8080c0" } else { "#e0a040" }]);
     lines->push(["", nil]);
-    for item in game.hero.backpack {
+    for item in hero.backpack[menu.page * PAGE:math.min(#hero.backpack, (menu.page + 1) * PAGE)] {
       var usable = match menu.mode {
         "pack" { true }
         "throw" { not items.inUse(hero, item) }
         "identify" { item != menu.scroll and not item->known(game.lore) }
       } else { item.kind.category == "weapon" or item.kind.category == "armour" };
-      lines->push([item.letter .. ") " .. item->name(game.lore) .. using(hero, item), if usable { "#d0d0d0" } else { "#505050" }]);
+      var letter = LETTERS[hero.backpack->find(item) % PAGE];
+      lines->push([letter .. ") " .. item->name(game.lore) .. using(hero, item), if usable { "#d0d0d0" } else { "#505050" }]);
     }
   }
   box(x, y, width, lines);
@@ -200,4 +233,6 @@ fun ending(game, x, y) {
   box(x - width \ 2, y - 2, width, for line in lines { [line, "#ffffff"] });
 }
 
-return [Log = Log, sidebar = sidebar, pack = pack, aiming = aiming, messages = messages, ending = ending];
+return [
+  PAGE = PAGE, label = label, pages = pages, pick = pick, load = load,
+  Log = Log, sidebar = sidebar, pack = pack, aiming = aiming, messages = messages, ending = ending];
