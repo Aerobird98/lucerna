@@ -158,7 +158,9 @@ class Item {
     var known = lore->knows(self.key);
     match kind.category {
       "potion" {
-        return if known { "a potion of %(kind.name)" } else { "a %(lore.looks[self.key][0]) potion" };
+        var colour = lore.looks[self.key][0];
+        var a = if "aeiou"->find(colour[0]) != nil { "an" } else { "a" };
+        return if known { "a potion of %(kind.name)" } else { "%(a) %(colour) potion" };
       }
       "scroll" {
         return if known { "a scroll of %(kind.name)" } else { "a scroll entitled \"%(lore.looks[self.key][0])\"" };

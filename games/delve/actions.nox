@@ -64,6 +64,17 @@ class Drop {
   fun perform(self, game, actor) { return game->drop(actor, self.item); }
 }
 
+// Looks hard for secret doors nearby: the longer one searches, the surer
+// (see game.search).
+class Search {
+  var strength;
+  fun init(self, strength) { self.strength = strength; }
+  fun perform(self, game, actor) {
+    game->search(7, self.strength);
+    return turn.succeed();
+  }
+}
+
 class Walk {
   var dx, dy;
   var stumbled = false;
@@ -82,6 +93,12 @@ class Walk {
     var map = game.level;
     match map->tile(x, y) {
       level.WALL, nil { return turn.fail("There is a wall in the way."); }
+      level.SECRET_DOOR {
+        // The hero takes it for a wall; monsters know better.
+        if actor == game.hero { return turn.fail("There is a wall in the way."); }
+        game->report(actor, "", "%(actor.Name) comes through a secret door!");
+        return turn.instead(OpenDoor(x, y));
+      }
       level.DOOR { return turn.instead(OpenDoor(x, y)); }
     }
     // No cutting corners, as the paths do not.
@@ -102,4 +119,4 @@ class Walk {
   }
 }
 
-return [Walk = Walk, Attack = Attack, Use = Use, Drop = Drop, OpenDoor = OpenDoor, Rest = Rest, Descend = Descend];
+return [Walk = Walk, Attack = Attack, Search = Search, Use = Use, Drop = Drop, OpenDoor = OpenDoor, Rest = Rest, Descend = Descend];

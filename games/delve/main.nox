@@ -193,6 +193,19 @@ class Game {
     }
   }
 
+  // Looks for secret doors in sight within a radius, each found by chance.
+  fun search(self, radius, chance) {
+    var hero = self.hero;
+    for y in range(hero.y - radius, hero.y + radius + 1) {
+      for x in range(hero.x - radius, hero.x + radius + 1) {
+        if self.level->tile(x, y) == level.SECRET_DOOR and self.seen->get(x, y) == 1 and self.dice->chance(chance) {
+          self.level->setTile(x, y, level.DOOR);
+          self->say("You find a secret door!");
+        }
+      }
+    }
+  }
+
   // A dead monster's items fall around where it was.
   fun scatter(self, actor) {
     for item in actor.backpack {
@@ -460,6 +473,8 @@ class Game {
     var hero = self.hero;
     hero.turns += 1;
     if hero.turns % 9 == 0 and hero.hp < hero.maxHp and stats.heals(hero) { hero.hp += 1; }
+    // Brogue's passive search: a secret door next to the hero may show.
+    self->search(1, 0.1);
     if self.telepathy > 0 {
       self.telepathy -= 1;
       if self.telepathy == 0 { self->say("Your telepathy fades."); }
@@ -492,6 +507,10 @@ var menu = nil;
 
 fun menuKey(name) {
   var hero = game.hero;
+  if menu.mode == "log" {
+    menu = nil;
+    return;
+  }
   if name == "escape" {
     menu = if menu.mode == "item" { [mode = "pack"] } else { nil };
     return;
@@ -546,10 +565,20 @@ fun key(name) {
     hero.order = actions.Walk(move[0], move[1]);
     return;
   }
+  // Shift and a direction runs that way.
+  if name->find("shift+") == 0 {
+    var run = moves[name[6:]];
+    if run != nil and (run[0] != 0 or run[1] != 0) {
+      game->autopilot(autopilot.Run(run[0], run[1]));
+      return;
+    }
+  }
   match name {
     "x" { game->autopilot(autopilot.Explore()); }
     "z" { game->autopilot(autopilot.Rest()); }
     "i" { menu = [mode = "pack"]; }
+    "m" { menu = [mode = "log"]; }
+    "s" { game->autopilot(autopilot.Search()); }
     "d", ">", "shift+period" {
       var map = game.level;
       if map->tile(hero.x, hero.y) == level.STAIRS {
@@ -644,7 +673,11 @@ fun draw() {
   game.log->draw(SIDEBAR + 1, 0);
   var description = if pointer != nil { describe(pointer.x, pointer.y) } else { "" };
   ui.sidebar(game, SIDEBAR, ROWS, description);
-  if menu != nil { ui.pack(game, menu, SIDEBAR + 2, LOG_ROWS + 1, VIEW_WIDTH - 4); }
+  if menu != nil and menu.mode == "log" {
+    ui.messages(game, SIDEBAR + 2, LOG_ROWS + 1, VIEW_WIDTH - 4, VIEW_HEIGHT - 3);
+  } else if menu != nil {
+    ui.pack(game, menu, SIDEBAR + 2, LOG_ROWS + 1, VIEW_WIDTH - 4);
+  }
   if game.over or game.won { ui.ending(game, SIDEBAR + VIEW_WIDTH \ 2, LOG_ROWS + VIEW_HEIGHT \ 2); }
 }
 
