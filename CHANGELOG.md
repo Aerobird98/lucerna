@@ -5,6 +5,22 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.19.0 (2026-12-11)
+
+Coloured light:
+
+- `rl.light`: coloured lights, fading with distance and stopped by walls, added up per cell into red, green, blue and brightness fields
+- `rl.fov` may take a field of brightness: past a darkvision radius, only lit cells are seen
+- `screen.shade`: tints a rectangle of cells by a light, only where a mask allows
+
+In the example game, the same rules of light and sight for the hero and monsters:
+
+- The hero carries a lamp; some rooms have a torch on the wall, fewer the deeper; glowing fungus grows in the corridors; the goblin shaman glows, and whatever burns lights up all around
+- What is in sight is tinted by the light on it; one sees a cell far away only if it is lit, and in the dark only as far as one's darkvision
+- Monsters see the hero by the same rule, with a sight and a darkvision of their own (rats are short-sighted but see in the dark), or hear the hero fight
+- A potion of darkness puts out the hero's lamp and gets the eyes used to the dark: hard to see; a potion of blindness and the blinding runic blind for a while
+- The ring of light makes one's own light shine farther; new ring and armour suffix of darkvision
+
 ## 0.18.0 (2026-12-11)
 
 Monster moves in the example game, after Hauberk (games/delve/moves.nox):

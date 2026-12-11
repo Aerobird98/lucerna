@@ -240,14 +240,87 @@ int rngRestore(NoxVM *vm, int) {
     return 0;
 }
 
-// rl.fov(opaque, x, y, radius)
-int fov(NoxVM *vm, int) {
+// rl.fov(opaque, x, y, radius, brightness?, least?, darkvision?): with a
+// field of brightness, a cell beyond darkvision (0 if left out) is seen
+// only if its brightness is at least least (0.5 if left out).
+int fov(NoxVM *vm, int argc) {
     Field *opaque = fieldArg(vm, 1);
     int x = nox_check_integer(vm, 2);
     int y = nox_check_integer(vm, 3);
     int radius = nox_check_integer(vm, 4);
+    Field *brightness = argc >= 5 && !nox_is_nil(vm, 5) ? fieldArg(vm, 5) : nullptr;
+    double least = nox_opt_number(vm, 6, 0.5);
+    double darkvision = nox_opt_number(vm, 7, 0);
     if (nox_has_error(vm)) return 0;
-    push(vm, new Field(fieldOfView(*opaque, {x, y}, radius)), kFieldTag);
+    if (brightness != nullptr) {
+        push(vm, new Field(fieldOfView(*opaque, {x, y}, radius, *brightness, least, darkvision)), kFieldTag);
+    } else {
+        push(vm, new Field(fieldOfView(*opaque, {x, y}, radius)), kFieldTag);
+    }
+    return 1;
+}
+
+// A colour at [index]: "#rrggbb", "#rgb" or a number 0xrrggbb.
+bool colorAt(NoxVM *vm, int index, Color &out) {
+    if (nox_is_number(vm, index)) {
+        double value = nox_to_number(vm, index);
+        if (value < 0 || value > 0xffffff || value != std::floor(value)) return false;
+        out = Color::fromHex(static_cast<std::uint32_t>(value));
+        return true;
+    }
+    if (!nox_is_string(vm, index)) return false;
+    size_t length = 0;
+    const char *text = nox_to_string(vm, index, &length);
+    std::optional<Color> color = Color::parse(std::string_view(text, length));
+    if (color) out = *color;
+    return color.has_value();
+}
+
+// rl.light(opaque, lights, ambient?): lights is a list of [x, y, radius,
+// colour]. Gives a map of fields: red, green, blue and brightness.
+int light(NoxVM *vm, int argc) {
+    Field *opaque = fieldArg(vm, 1);
+    if (nox_has_error(vm)) return 0;
+    if (!nox_is_list(vm, 2)) return nox_error_kind(vm, "argument", "rl.light takes a list of lights");
+    Color ambient = kBlack;
+    if (argc >= 3 && !nox_is_nil(vm, 3) && !colorAt(vm, 3, ambient)) {
+        return nox_error_kind(vm, "argument", "the ambient light is not a colour");
+    }
+    std::vector<Light> lights;
+    int count = nox_len(vm, 2);
+    for (int i = 0; i < count; i++) {
+        nox_push_number(vm, i);
+        nox_get_index(vm, 2);
+        int at = nox_get_top(vm);
+        Light light;
+        bool ok = nox_is_list(vm, at) && nox_len(vm, at) == 4 && intItem(vm, at, 0, light.at.x) &&
+                  intItem(vm, at, 1, light.at.y);
+        if (ok) {
+            nox_push_number(vm, 2);
+            nox_get_index(vm, at);
+            ok = nox_is_number(vm, -1);
+            light.radius = nox_to_number(vm, -1);
+            nox_push_number(vm, 3);
+            nox_get_index(vm, at);
+            ok = ok && colorAt(vm, -1, light.color);
+            nox_pop(vm, 2);
+        }
+        nox_pop(vm, 1);
+        if (!ok) return nox_error_kind(vm, "argument", "light %d is not [x, y, radius, colour]", i);
+        lights.push_back(light);
+    }
+    Lighting lit = lighting(*opaque, lights, ambient);
+    nox_new_map(vm);
+    std::pair<const char *, Field *> fields[] = {
+        {"red", new Field(std::move(lit.red))},
+        {"green", new Field(std::move(lit.green))},
+        {"blue", new Field(std::move(lit.blue))},
+        {"brightness", new Field(std::move(lit.brightness))},
+    };
+    for (auto [name, field] : fields) {
+        push(vm, field, kFieldTag);
+        nox_set_field(vm, -2, name);
+    }
     return 1;
 }
 
@@ -405,6 +478,11 @@ void setMethods(NoxVM *vm, const char *tag, const Method (&methods)[N]) {
 
 }  // namespace
 
+Field *toField(NoxVM *vm, int index) {
+    void *data = nox_test_userdata(vm, index, kFieldTag);
+    return data != nullptr ? *static_cast<Field **>(data) : nullptr;
+}
+
 void openRl(NoxVM *vm) {
     static const Method fieldMethods[] = {
         {"get", fieldGet, 3, 3},
@@ -429,7 +507,8 @@ void openRl(NoxVM *vm) {
     static const NoxFunction functions[] = {
         {"field", newField, 2, 3},
         {"rng", newRng, 0, 1},
-        {"fov", fov, 4, 4},
+        {"fov", fov, 4, 7},
+        {"light", light, 2, 3},
         {"dijkstra", dijkstraMap, 2, 2},
         {"downhill", downhillStep, 3, 3},
         {"path", findPath, 5, 5},

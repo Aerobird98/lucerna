@@ -65,9 +65,9 @@ fun hit(game, attacker, target) {
           worked = true;
         }
       }
-      "paralysis", "slowing", "confusion" {
+      "paralysis", "slowing", "confusion", "blinding" {
         if dice->chance(chance(item, attacker.strength)) {
-          var condition = match item.suffix { "paralysis" { "paralysed" } "slowing" { "slowed" } } else { "confused" };
+          var condition = match item.suffix { "paralysis" { "paralysed" } "slowing" { "slowed" } "blinding" { "blinded" } } else { "confused" };
           stats.afflict(target, condition, if condition == "paralysed" { 5 } else { 10 });
           game->report(target, "You are %(condition)!", "%(target.Name) is %(condition).");
           worked = true;
