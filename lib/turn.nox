@@ -66,9 +66,11 @@ class Loop {
   var actors = [];
   var player;         // Whose failed actions cost nothing (they asked again).
   var onFail;         // fun(actor, why), called when an action fails.
+  var onAct;          // fun(actor), called after an actor's turn is spent.
   var effects = [];   // Playing now, all at once.
   var _fiber;
   var _waiting = false;
+  var _stopped = false;
 
   fun init(self, game) {
     self.game = game;
@@ -76,6 +78,8 @@ class Loop {
   }
 
   fun add(self, actor) { self.actors->push(actor); }
+  // No more turns, from the end of the action going on: for a new level.
+  fun stop(self) { self._stopped = true; }
 
   // An effect has update(seconds), which gives false once it is over, and
   // draw(), called every frame after the game's own drawing until then.
@@ -100,7 +104,7 @@ class Loop {
 
   fun _run(self) {
     var current = 0;
-    for #self.actors > 0 {
+    for #self.actors > 0 and not self._stopped {
       if current >= #self.actors { current = 0; }
       var actor = self.actors[current];
       if not actor->alive() {
@@ -131,6 +135,7 @@ class Loop {
         if actor == self.player { continue; }
       }
       actor.energy -= COST;
+      if self.onAct != nil { self.onAct(actor); }
       if self->busy() { yield; }
     }
   }
