@@ -75,6 +75,7 @@ screen.run([
 | `screen.print(x, y, text, fg?, bg?)` | Writes text to the right, one character a cell; gives the number of cells written. |
 | `screen.fill(x, y, width, height, glyph, fg?, bg?)` | Writes the character into every cell of the rectangle. |
 | `screen.get(x, y)` | The character of a cell, `nil` outside the grid. |
+| `screen.shade(x, y, width, height, light, lx, ly, mask?, least?)` | Tints the colours of a rectangle of cells by a light from `rl.light`, whose cell `lx, ly` falls on `x, y`: red, green and blue each times the light's, but never less than `least` times (0 if left out). With a field `mask`, only cells where it is not 0. |
 
 Cells are counted from 0, from the top left. A glyph the font does not
 have is drawn as `?`. What falls outside the grid
@@ -102,6 +103,10 @@ var opaque = rl.field(40, 18);       // not 0 where a cell blocks sight
 var seen = rl.fov(opaque, hero.x, hero.y, 9);
 if seen->get(x, y) == 1 { ... }
 
+// Torches and the hero's lamp; seen far only where it is lit.
+var light = rl.light(opaque, [[3, 4, 7, "#ff9840"], [hero.x, hero.y, 5, "#ffe8c8"]]);
+var lit = rl.fov(opaque, hero.x, hero.y, 20, light.brightness, 0.3, 1);
+
 var path = rl.path(cost, hero.x, hero.y, x, y);   // [[x, y], ...] or nil
 var toHero = rl.dijkstra(cost, [[hero.x, hero.y]]);
 var step = rl.downhill(toHero, monster.x, monster.y);  // [x, y] or nil
@@ -117,7 +122,8 @@ beside a diagonal step must be open.
 | Function | What it does |
 | --- | --- |
 | `rl.field(width, height, value?)` | A number for every cell (`value`, 0 if left out). `f->get(x, y)` (`nil` outside), `f->set(x, y, value)` (nothing outside), `f->fill(value)`, `f->copy()`, `f.width`, `f.height`. |
-| `rl.fov(opaque, x, y, radius)` | What can be seen from a cell within `radius`, a circle: a field of 1 (seen) and 0. A cell of `opaque` other than 0 blocks the view but is seen itself. It is symmetric: if A sees B, B sees A. |
+| `rl.fov(opaque, x, y, radius, brightness?, least?, darkvision?)` | What can be seen from a cell within `radius`, a circle: a field of 1 (seen) and 0. A cell of `opaque` other than 0 blocks the view but is seen itself. It is symmetric: if A sees B, B sees A. With a field of `brightness` (from `rl.light`), a cell farther than `darkvision` (0 if left out, a circle too) is seen only if it is at least `least` bright (0.5 if left out). |
+| `rl.light(opaque, lights, ambient?)` | Coloured light: each light `[x, y, radius, colour]` shines from its cell as far as `radius`, full in the middle and fading towards the edge, and stops where the view does. Gives `[red = field, green = field, blue = field, brightness = field]`: how much of each colour falls on each cell, the lights added up on top of `ambient` (black if left out), 1 being a colour at full; `brightness` is the most of the three. |
 | `rl.dijkstra(cost, goals)` | A Dijkstra map: for every cell, the cheapest cost of walking to the nearest goal. A goal is `[x, y]` or `[x, y, value]`, the value it starts at (0 if left out). A cell's cost is what entering it costs; 0 or less (or `math.inf`) is a wall. Walls and cells no goal reaches are `math.inf`. `goals` may also be a field of start values: every cell below `math.inf` is a goal starting at its value (Brogue's safety maps rescan a scaled map this way). |
 | `rl.downhill(distances, x, y)` | One step downhill on a Dijkstra map: the `[x, y]` of the lowest neighbour lower than the cell itself, or `nil`. |
 | `rl.path(cost, x1, y1, x2, y2)` | The cheapest path (A*): the cells after the start up to and including the goal, `[]` when they are the same, `nil` when there is none. |
