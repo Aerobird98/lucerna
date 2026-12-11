@@ -87,3 +87,7 @@ the window.
 `name.nox` runs as a game, gets the keys in `name.keys` one frame at a
 time, and its grid must then match `name.grid` (and its error
 `name.error`, if there is one).
+
+## License
+
+MIT, see [LICENSE.txt](LICENSE.txt).
