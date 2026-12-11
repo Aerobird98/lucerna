@@ -10,10 +10,16 @@
 //   into a corner. It heals as it goes and comes back once well.
 // - A pack sticks together: while one of them flees, the others go to it,
 //   and when it is well again they come back all at once.
+// - Some carry items and use them by the same rules as the autopilot
+//   (items.choose), and by two of their own (items.gamble): they try an
+//   unknown item when all is calm, if curious, and drink an unknown potion
+//   when about to die. A breed knows some items from the start, and may
+//   or may not learn the rest by using them.
 import turn;
 import rl;
 import math;
 import actions;
+import items;
 
 def BREEDS = [
   rat = [
@@ -21,6 +27,7 @@ def BREEDS = [
     hp = 6, accuracy = 70, defense = 0, damage = [1, 3], speed = turn.NORMAL,
     verb = "bites", depth = 1, group = [2, 3], asleep = 0.7,
     flees = true, regen = 4,
+    carries = false, knows = [], learns = false, curiosity = 0,
     about = "Rats live in packs. A hurt rat runs away, and its pack with it, until it is well again."
   ],
   jackal = [
@@ -28,6 +35,7 @@ def BREEDS = [
     hp = 8, accuracy = 70, defense = 3, damage = [2, 4], speed = 20,
     verb = "bites", depth = 1, group = [1, 2], asleep = 0.3,
     flees = false, regen = 10,
+    carries = false, knows = [], learns = false, curiosity = 0,
     about = "Jackals are fast: there is no running away from one."
   ],
   goblin = [
@@ -35,7 +43,8 @@ def BREEDS = [
     hp = 15, accuracy = 70, defense = 10, damage = [2, 5], speed = 8,
     verb = "hits", depth = 2, group = [1, 1], asleep = 0.6,
     flees = false, regen = 10,
-    about = "Goblins are slow, but strong and hard to hit."
+    carries = true, knows = ["healing"], learns = true, curiosity = 0.3,
+    about = "Goblins are slow, but strong and hard to hit. They pick up what they find and use it; they know a potion of healing when they see one."
   ]
 ];
 
@@ -54,6 +63,8 @@ class Monster is turn.Actor {
   var pack = [];      // Its pack, itself included.
   var healing = 0;
   var noticed = false;  // In the hero's sight at the last look.
+  var base, weapon, armour, lore;
+  var backpack = [];
 
   fun init(self, breed, x, y) {
     self.breed = breed;
@@ -64,9 +75,8 @@ class Monster is turn.Actor {
     self.speed = breed.speed;
     self.name = "the " .. breed.name;
     self.Name = capital(self.name);
-    self.accuracy = breed.accuracy;
-    self.defense = breed.defense;
-    self.damage = breed.damage;
+    self.base = [accuracy = breed.accuracy, damage = breed.damage, defense = breed.defense];
+    items.arm(self);
     self.hitVerb = breed.verb;
     self.missVerb = "misses";
     self.killVerb = "kills";
@@ -76,6 +86,10 @@ class Monster is turn.Actor {
 
   fun hurt(self, game, damage, by) {
     self.hp -= damage;
+    if self.hp <= 0 {
+      game->scatter(self);
+      return;
+    }
     self->wake(game);
     self->spot(by.x, by.y);
   }
@@ -110,8 +124,19 @@ class Monster is turn.Actor {
       return actions.Rest();
     }
     // It sees the hero when the hero sees it: the field of view is symmetric.
-    if game->sees(self) { self->spot(hero.x, hero.y); }
+    var sees = game->sees(self);
+    if sees { self->spot(hero.x, hero.y); }
     var close = near <= 1;
+
+    var item = items.choose(self);
+    if item == nil {
+      var calm = not sees and self.target == nil and game.dice->chance(self.breed.curiosity / 10);
+      item = items.gamble(self, sees, calm);
+    }
+    if item != nil {
+      var target = if item.key == "enchanting" { if self.weapon != nil { self.weapon } else { self.armour } } else { nil };
+      return actions.Use(item, target);
+    }
 
     if self.breed.flees and self.hp * FLEE_AT <= self.maxHp { self.fleeing = true; }
     if self.fleeing and self.hp >= self.maxHp { self.fleeing = false; }
@@ -173,7 +198,8 @@ class Monster is turn.Actor {
 
   fun describe(self) {
     var state = if self.asleep { "It is asleep." } else if self.fleeing { "It is running away." } else if self.target != nil { "It is hunting you." } else { "It is awake." };
-    return "A %(self.breed.name). %(state) %(self.breed.about)";
+    var carries = if #self.backpack == 1 { " It carries an item." } else if #self.backpack > 1 { " It carries %(#self.backpack) items." } else { "" };
+    return "A %(self.breed.name). %(state)%(carries) %(self.breed.about)";
   }
 }
 
@@ -198,6 +224,9 @@ fun populate(game) {
         var y = dice->int(room.y, room.y + room.height - 1);
         if map->passable(x, y) and game->actorAt(x, y) == nil {
           var monster = Monster(breed, x, y);
+          monster.lore = game.lore->mind(breed.knows, breed.learns);
+          // Some start with an item of their own.
+          if breed.carries and dice->chance(0.5) { game->give(monster, items.random(dice, map.depth)); }
           monster.asleep = asleep;
           monster.pack = pack;
           pack->push(monster);

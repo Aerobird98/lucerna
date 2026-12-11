@@ -188,6 +188,24 @@ class Game {
     }
   }
 
+  // A dead monster's items fall around where it was.
+  fun scatter(self, actor) {
+    for item in actor.backpack {
+      for spot in [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]] {
+        var x = actor.x + spot[0];
+        var y = actor.y + spot[1];
+        if self.level->passable(x, y) and self.level->tile(x, y) != level.STAIRS and self->itemAt(x, y) == nil {
+          item.x = x;
+          item.y = y;
+          item.seen = self.seen->get(x, y) == 1;
+          self.items->push(item);
+          break;
+        }
+      }
+    }
+    actor.backpack = [];
+  }
+
   fun drop(self, actor, item) {
     if item == actor.weapon or item == actor.armour { return turn.fail("You cannot drop what you are using."); }
     if self->itemAt(actor.x, actor.y) != nil { return turn.fail("There is already something here."); }
