@@ -1,0 +1,107 @@
+# Contributing to Lucerna
+
+Lucerna is part of the Nox project and follows the rules of
+[Nox's CONTRIBUTING.md](https://github.com/Aerobird98/nox/blob/master/CONTRIBUTING.md)
+wherever they apply. This file repeats the ones that do and says what is
+different here.
+
+Everything in this repository is written in English: code, comments, commit
+messages, documentation, issues and pull requests.
+
+## Commits
+
+One commit holds one logical change that builds and passes the tests on its
+own. Unrelated changes go in separate commits.
+
+### Subject line
+
+- Imperative mood, as if completing "This commit will ...":
+  `Add the font renderer`, not `Added the font renderer`.
+- Starts with a capital letter and has no trailing period.
+- At most 72 characters.
+- Says what changed, specifically; `Fix` or `Changes` alone is not a
+  subject.
+- No type prefixes (`feat:`, `fix:`) and no tags in brackets.
+- Code in the subject is written as it appears in the source:
+  `screen.print`, `Grid::fill`.
+
+Documentation-only commits name the file: `Update README`. Moving the Nox
+submodule to a newer commit is `Update Nox to 0.70.0`.
+
+### Version numbers
+
+The version is the one in `project()` of `CMakeLists.txt`. A commit that
+changes it ends its subject with the new version in parentheses:
+
+    Add the font renderer with JetBrains Mono (v0.2.0)
+
+A commit that does nothing but change the version is `Bump version to 0.2.0`.
+
+- While the major number is 0, anything may still change. The **minor**
+  number goes up with every change a game or a player can see: a module or
+  function of the scripts added, changed or removed, a change to what the
+  program does or how it draws. The **patch** number goes up for fixes and
+  for work that changes nothing but speed or memory.
+- From 1.0.0 on, the **major** number goes up only when a game that worked
+  may stop working.
+- Changes to documentation, tests and tools alone leave the version as it
+  is.
+
+A commit that changes the version also adds a line to `CHANGELOG.md`, under
+a heading of the new version: what changed, said for someone who writes a
+game with Lucerna.
+
+### Body
+
+The body is optional for small, self-explanatory changes. When present, a
+blank line separates it from the subject, lines wrap at 72 characters, and
+it explains what changed and why. Trailers (`Co-Authored-By:` and the like)
+come last, after a blank line.
+
+### Pull requests and merges
+
+- Branch from `master`; one topic per pull request.
+- The pull request title follows the subject line rules above.
+- Pull requests are merged with a merge commit, keeping GitHub's default
+  message.
+- CI must be green before merging: Linux and Windows build and test,
+  macOS only has to build.
+
+## Code style
+
+- C++20. Nox itself stays C99 and is used through `include/nox.h` only.
+- Formatting is defined by `.clang-format`, the same as Nox's. Run
+  `clang-format` on the files you touch.
+- Types are `CamelCase`, functions and variables `camelCase`, private
+  members end in `_`, constants are `kCamelCase`. Everything is in the
+  namespace `lucerna`.
+- Comments say why, not what, and are full sentences.
+
+## Layers
+
+- `src/core` is the engine's core: the grid and what goes with it. It
+  knows nothing of SDL or Nox, so it can be tested and reused without
+  them.
+- `src/script` runs the scripts: the Nox VM and the modules the engine
+  gives them. It knows the core and Nox, not SDL.
+- `src/app` is the program: the window, the frame loop and the drawing,
+  with SDL3.
+
+A game sees only what the script modules give it, so a change to how the
+program draws never changes a game.
+
+## Tests
+
+- `ctest --test-dir build` must pass.
+- What the core does is tested in `tests/test_main.cpp`.
+- Every function of a script module, and every fixed bug a script can
+  reach, gets a script test in `tests/scripts`: `name.nox` with the grid
+  it must leave in `name.grid`, the keys it gets in `name.keys` and the
+  error it must fail with in `name.error`.
+- A function of a script module gives the number of arguments it takes in
+  its table entry, so a wrong count is an `arity` error and not a quiet nil.
+
+## Documentation
+
+A change to what scripts can use updates `README.md` in the same pull
+request, until the documentation grows into a `docs/` folder of its own.
