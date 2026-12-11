@@ -56,6 +56,49 @@ class Explore {
   }
 }
 
+// Searches five turns in a row, each surer than the one before (Brogue's
+// s); the fifth finds every secret door in sight nearby.
+class Search {
+  var name = "searching";
+  var turns = 0;
+  fun next(self, game) {
+    if self.turns == 5 { return nil; }
+    self.turns += 1;
+    return actions.Search(self.turns / 5);
+  }
+}
+
+// Runs one way (Hauberk's and Brogue's shift + direction) until something
+// is worth stopping for: a wall or a door ahead, something to pick up, or
+// a change in the walls around, such as a side passage or a room's edge.
+class Run {
+  var name = "running";
+  var dx, dy;
+  var around;   // Which neighbours were open at the step before.
+  var steps = 0;
+  fun init(self, dx, dy) {
+    self.dx = dx;
+    self.dy = dy;
+  }
+  fun next(self, game) {
+    var map = game.level;
+    var hero = game.hero;
+    var shape = "";
+    for step in [[-1, -1], [0, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [0, 1], [1, 1]] {
+      shape ..= if map->passable(hero.x + step[0], hero.y + step[1]) and map->tile(hero.x + step[0], hero.y + step[1]) != level.SECRET_DOOR { "." } else { "#" };
+    }
+    // Compared from the second step on, so leaving a wall is no stop.
+    if self.steps >= 2 and shape != self.around { return nil; }
+    self.around = shape;
+    // Stairs or an item underfoot are worth a stop, after the first step.
+    if self.steps > 0 and (map->tile(hero.x, hero.y) == level.STAIRS or game->itemAt(hero.x, hero.y) != nil) { return nil; }
+    var ahead = map->tile(hero.x + self.dx, hero.y + self.dy);
+    if ahead != level.FLOOR and ahead != level.OPEN_DOOR and ahead != level.STAIRS { return nil; }
+    self.steps += 1;
+    return actions.Walk(self.dx, self.dy);
+  }
+}
+
 // Rests until the hero is well again.
 class Rest {
   var name = "resting";
@@ -65,4 +108,4 @@ class Rest {
   }
 }
 
-return [Travel = Travel, Explore = Explore, Rest = Rest, toStairs = toStairs];
+return [Travel = Travel, Explore = Explore, Rest = Rest, Search = Search, Run = Run, toStairs = toStairs];
