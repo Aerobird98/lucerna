@@ -8,11 +8,15 @@ View::~View() {
     if (texture_ != nullptr) SDL_DestroyTexture(texture_);
 }
 
-bool View::prepare(int cellSize) {
-    if (atlas_ && atlas_->cellSize() == cellSize) return true;
+void View::setFont(Font font) {
+    font_ = std::move(font);
+    atlas_.reset();
+}
 
-    atlas_ = Atlas::build(kFont, kFontSize, cellSize, error_);
-    if (!atlas_) return false;
+bool View::prepare(int scale) {
+    if (atlas_ && atlas_->scale() == scale) return true;
+
+    atlas_.emplace(font_, scale);
 
     if (texture_ != nullptr) SDL_DestroyTexture(texture_);
     texture_ = SDL_CreateTexture(renderer_, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STATIC, atlas_->width(),
@@ -38,8 +42,9 @@ bool View::draw(const Grid &grid) {
     cols_ = grid.cols();
     rows_ = grid.rows();
     if (cols_ == 0 || rows_ == 0) return true;
-    int cellSize = std::max(1, std::min(width / cols_, height / rows_));
-    if (!prepare(cellSize)) return false;
+    int fit = std::min(width / cols_, height / rows_);
+    if (!prepare(std::max(1, fit / font_.unit()))) return false;
+    int cellSize = atlas_->cellSize();
     cellSize_ = cellSize;
     left_ = (width - cols_ * cellSize) / 2;
     top_ = (height - rows_ * cellSize) / 2;
