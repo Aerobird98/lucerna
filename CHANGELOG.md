@@ -5,6 +5,16 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.25.0 (2026-12-11)
+
+A review of the example game for rules that differed between the hero and monsters:
+
+- One rule of sight for everyone (`Game.seesCell`): monsters see items to go for, and each other, by their sight, darkvision and the light, as they see the hero
+- Everyone who sees a potion, scroll or ring used, or a potion shatter, learns what it is if it can, monsters as well as the hero (`Game.witnessItem`)
+- A blow between monsters out of the hero's sight is no longer told, and only a fight the hero is in makes the hero loud
+- Gas and fire spread at the pace of the world (`Game.time`), not of the hero, so haste or a heavy load does not change how fast they go
+- Saves of 0.24 do not load
+
 ## 0.24.0 (2026-12-11)
 
 In the example game, moves to learn:
