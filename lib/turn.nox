@@ -45,9 +45,11 @@ class Actor {
   fun alive(self) { return true; }
 }
 
-// An effect that colours the background of a cell for a moment.
+// An effect that colours the background of a cell for a moment, after
+// waiting `wait` seconds (to go with a missile, say).
 class Flash {
   var x, y, color, seconds;
+  var wait = 0;
   fun init(self, x, y, color, seconds) {
     self.x = x;
     self.y = y;
@@ -55,10 +57,38 @@ class Flash {
     self.seconds = seconds;
   }
   fun update(self, seconds) {
+    if self.wait > 0 {
+      self.wait -= seconds;
+      return true;
+    }
     self.seconds -= seconds;
     return self.seconds > 0;
   }
-  fun draw(self) { screen.put(self.x, self.y, nil, nil, self.color); }
+  fun draw(self) {
+    if self.wait <= 0 { screen.put(self.x, self.y, nil, nil, self.color); }
+  }
+}
+
+// An effect that flies a glyph along a list of [x, y] screen cells, one
+// cell every step seconds.
+class Missile {
+  var path, glyph, color, step;
+  var time = 0;
+  fun init(self, path, glyph, color, step) {
+    self.path = path;
+    self.glyph = glyph;
+    self.color = color;
+    self.step = step;
+  }
+  fun update(self, seconds) {
+    self.time += seconds;
+    return self.time < self.step * #self.path;
+  }
+  fun draw(self) {
+    var i = (self.time / self.step)->floor();
+    var at = self.path[if i < #self.path { i } else { -1 }];
+    screen.put(at[0], at[1], self.glyph, self.color);
+  }
 }
 
 class Loop {
@@ -144,5 +174,5 @@ class Loop {
 return [
   COST = COST, NORMAL = NORMAL,
   succeed = succeed, fail = fail, instead = instead,
-  Actor = Actor, Flash = Flash, Loop = Loop
+  Actor = Actor, Flash = Flash, Missile = Missile, Loop = Loop
 ];

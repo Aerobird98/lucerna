@@ -5,6 +5,14 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.13.0 (2026-12-11)
+
+Throwing in the example game:
+
+- `t`, or `t` on an item of the pack, throws it: the nearest monster in sight is aimed at first, tab goes to the next one, and the direction keys or the mouse move the aim; the path it would fly shows on the map
+- A thrown item flies at most 10 steps and stops at the first actor or before a wall; a weapon may hit for its own damage, a potion shatters and splashes everyone next to where it breaks, and whoever sees it learns what it was
+- The engine's `turn` module has a `Missile` effect, and a `Flash` can wait before it shows
+
 ## 0.12.0 (2026-12-11)
 
 Wandering, stealth and scent in the example game, after Brogue:
