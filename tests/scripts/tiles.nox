@@ -1,0 +1,15 @@
+// Tiles are characters of the private use area; animations check their
+// arguments.
+import screen;
+
+screen.open([cols = 4, rows = 1]);
+assert(screen.tile(0) == 0xE000 and screen.tile(3) == 0xE003);
+try { screen.tile(-1); assert(false); } else e { assert(e.kind == "argument"); }
+screen.animate(screen.tile(0), 3, 0.2, true);
+screen.animate("~", 1, 1);   // still again
+try { screen.animate(screen.tile(0), 0, 0.2); assert(false); } else e { assert(e.kind == "argument"); }
+try { screen.animate(screen.tile(0), 2, 0); assert(false); } else e { assert(e.kind == "argument"); }
+try { screen.open([tiles = "none.png"]); assert(false); } else e { assert(e.kind == "argument"); }
+try { screen.open([tile = 0]); assert(false); } else e { assert(e.kind == "argument"); }
+screen.open([cols = 4, rows = 1]);
+screen.print(0, 0, "ok");
