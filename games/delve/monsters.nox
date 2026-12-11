@@ -74,7 +74,7 @@ def BREEDS = [
 def NOISE = 14;     // How far, in steps, a monster hears the hero (Brogue's
                     // stealth range): half that resting or searching,
                     // twice that fighting.
-def SIGHT = 7;      // How far a monster looks for items.
+def SIGHT = 7;      // How far a monster goes for an item it sees.
 def FLEE_AT = 2;    // A monster that flees does so at 1/FLEE_AT of its health.
 
 fun capital(text) { return text[0]->upper() .. text[1:]; }
@@ -247,7 +247,7 @@ class Monster is turn.Actor {
     for item in game.items {
       if items.burdens(self, item) { continue; }
       var d = math.max(math.abs(item.x - self.x), math.abs(item.y - self.y));
-      if d < far and game->inSight(self.x, self.y, item.x, item.y) {
+      if d < far and game->seesCell(self, item.x, item.y) {
         best = item;
         far = d;
       }
