@@ -5,6 +5,14 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.3.0 (2026-12-11)
+
+Pixel fonts instead of JetBrains Mono:
+
+- The grid is drawn in SDL's built-in 8x8 ASCII font, or in a PNG font of 16 by 16 glyphs in code page 437 order that the game names with `screen.open([font = "font.png"])`
+- Cells are the font's size times a whole scale, so the font stays sharp; `screen.open` takes `scale` (points a font pixel, 2 if left out) instead of `size`
+- FreeType and the built-in JetBrains Mono are gone
+
 ## 0.2.0 (2026-12-11)
 
 The grid is drawn in JetBrains Mono, and the mouse reaches the scripts:

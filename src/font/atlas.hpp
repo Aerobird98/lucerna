@@ -1,40 +1,34 @@
-// The glyph atlas: every glyph of the font drawn once into a square slot
-// the size of a cell, so that a whole grid is drawn from one texture.
+// The glyph atlas: every glyph of a pixel font drawn once into a square
+// slot the size of a cell, so that a whole grid is drawn from one texture.
 //
-// A glyph sits in the middle of its cell, as the font draws it: nothing is
-// stretched, so box drawing lines meet between rows but not between columns.
-//
-// This knows FreeType, not SDL: what it makes is a plain buffer of coverage,
-// one byte a pixel, that the program uploads as a texture.
+// A cell is the font's unit (its larger side) times a whole scale, and each
+// pixel of the font becomes a square of scale by scale pixels, centred in
+// the cell. This knows nothing of SDL: what it makes is a plain buffer of
+// coverage, one byte a pixel, that the program uploads as a texture.
 #pragma once
 
-#include <cstddef>
 #include <cstdint>
-#include <optional>
-#include <string>
 #include <unordered_map>
 #include <vector>
 
-namespace lucerna {
+#include "font.hpp"
 
-// JetBrains Mono NL Regular, built into the program (src/font/font_data.cpp).
-extern const unsigned char kFont[];
-extern const std::size_t kFontSize;
+namespace lucerna {
 
 class Atlas {
    public:
-    // Draws every glyph of the font at [cellSize] pixels a cell. Nothing,
-    // with [error] set, if FreeType cannot read the font.
-    static std::optional<Atlas> build(const unsigned char *font, std::size_t size, int cellSize, std::string &error);
+    // Draws every glyph of [font] [scale] times its size (1 or more).
+    Atlas(const Font &font, int scale);
 
+    int scale() const { return scale_; }
     int cellSize() const { return cellSize_; }
     int width() const { return width_; }
     int height() const { return height_; }
     // width() * height() bytes of coverage, 0 to 255, row by row.
     const std::vector<std::uint8_t> &pixels() const { return pixels_; }
 
-    // The slot of a glyph: '?' for one the font does not have. Slot 0 is
-    // solid, for the backgrounds.
+    // The slot of a glyph: '?' for one the font does not have, or an empty
+    // slot without '?'. Slot 0 is solid, for the backgrounds.
     int slot(char32_t glyph) const;
     int slotX(int slot) const { return (slot % columns_) * cellSize_; }
     int slotY(int slot) const { return (slot / columns_) * cellSize_; }
@@ -42,13 +36,14 @@ class Atlas {
     int glyphCount() const { return static_cast<int>(slots_.size()); }
 
    private:
+    int scale_ = 1;
     int cellSize_ = 0;
     int columns_ = 1;
     int width_ = 0;
     int height_ = 0;
     std::vector<std::uint8_t> pixels_;
     std::unordered_map<char32_t, int> slots_;
-    int missing_ = 0;
+    int missing_ = 1;
 };
 
 }  // namespace lucerna
