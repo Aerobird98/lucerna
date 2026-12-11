@@ -1,0 +1,65 @@
+// The hero's autopilot, after Brogue: each is a source of actions that the
+// hero takes one a step until it runs out or something disturbs it.
+// next(game) gives the next action, or nil when it is done.
+import rl;
+import math;
+import actions;
+import level;
+
+fun stepTo(hero, x, y) { return actions.Walk(x - hero.x, y - hero.y); }
+
+// Walks a path of [x, y] cells, from a click or to the stairs.
+class Travel {
+  var name = "travelling";
+  var path;
+  fun init(self, path) { self.path = path; }
+  fun next(self, game) {
+    if #self.path == 0 { return nil; }
+    var step = self.path->remove(0);
+    return stepTo(game.hero, step[0], step[1]);
+  }
+}
+
+// To the stairs if they have been seen; nil if not.
+fun toStairs(game) {
+  var map = game.level;
+  var hero = game.hero;
+  var stairs = map.stairs;
+  if not map->known(stairs[0], stairs[1]) { return nil; }
+  if hero.x == stairs[0] and hero.y == stairs[1] { return nil; }
+  var path = rl.path(map->knownCost(), hero.x, hero.y, stairs[0], stairs[1]);
+  if path == nil { return nil; }
+  return Travel(path);
+}
+
+// Walks to the nearest cell not seen yet, again and again, by a Dijkstra
+// map; when none is left, to the stairs.
+class Explore {
+  var name = "exploring";
+  fun next(self, game) {
+    var map = game.level;
+    var hero = game.hero;
+    var unknown = rl.field(map.width, map.height, math.inf);
+    for y in range(map.height) {
+      for x in range(map.width) {
+        if not map->known(x, y) { unknown->set(x, y, 0); }
+      }
+    }
+    var step = rl.downhill(rl.dijkstra(map->knownCost(), unknown), hero.x, hero.y);
+    if step != nil { return stepTo(hero, step[0], step[1]); }
+    game->say("Explored. On to the stairs.");
+    game->autopilot(toStairs(game));
+    return nil;
+  }
+}
+
+// Rests until the hero is well again.
+class Rest {
+  var name = "resting";
+  fun next(self, game) {
+    if game.hero.hp >= game.hero.maxHp { return nil; }
+    return actions.Rest();
+  }
+}
+
+return [Travel = Travel, Explore = Explore, Rest = Rest, toStairs = toStairs];

@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <random>
 #include <string>
+#include <utility>
 
 #include "../core/rl.hpp"
 #include "nox.h"
@@ -250,11 +251,16 @@ int fov(NoxVM *vm, int) {
     return 1;
 }
 
-// rl.dijkstra(cost, goals): goals is a list of [x, y] or [x, y, value].
+// rl.dijkstra(cost, goals): goals is a list of [x, y] or [x, y, value], or
+// a field of start values (infinite where a cell is no goal).
 int dijkstraMap(NoxVM *vm, int) {
     Field *cost = fieldArg(vm, 1);
     if (nox_has_error(vm)) return 0;
-    if (!nox_is_list(vm, 2)) return nox_error_kind(vm, "argument", "rl.dijkstra takes a list of goals");
+    if (void *starts = nox_test_userdata(vm, 2, kFieldTag)) {
+        push(vm, new Field(dijkstra(*cost, **static_cast<Field **>(starts))), kFieldTag);
+        return 1;
+    }
+    if (!nox_is_list(vm, 2)) return nox_error_kind(vm, "argument", "rl.dijkstra takes a list of goals or a field");
     std::vector<Goal> goals;
     int count = nox_len(vm, 2);
     for (int i = 0; i < count; i++) {
@@ -325,6 +331,60 @@ int straightLine(NoxVM *vm, int) {
     return 1;
 }
 
+// A number field of the options map at [index], or [fallback].
+double numberOption(NoxVM *vm, int index, const char *name, double fallback, double min, double max) {
+    NoxType type = nox_get_field(vm, index, name);
+    double value = fallback;
+    if (type == NOX_TYPE_NUMBER) {
+        value = nox_to_number(vm, -1);
+        if (!(value >= min && value <= max)) {
+            nox_error_kind(vm, "argument", "%s must be from %g to %g", name, min, max);
+            value = fallback;
+        }
+    } else if (type != NOX_TYPE_NIL) {
+        nox_error_kind(vm, "argument", "%s must be a number", name);
+    }
+    nox_pop(vm, 1);
+    return value;
+}
+
+// rl.dungeon(width, height, rng, options?): [tiles = field, rooms = [...]].
+int newDungeon(NoxVM *vm, int argc) {
+    int width = nox_check_integer(vm, 1);
+    int height = nox_check_integer(vm, 2);
+    Rng *rng = rngArg(vm, 3);
+    if (nox_has_error(vm)) return 0;
+    if (width < 5 || height < 5 || static_cast<long long>(width) * height > kMaxCells) {
+        return nox_error_kind(vm, "argument", "a dungeon is at least 5 by 5 and at most %d cells", kMaxCells);
+    }
+    DungeonOptions options;
+    if (argc >= 4 && !nox_is_nil(vm, 4)) {
+        if (!nox_is_map(vm, 4)) return nox_error_kind(vm, "argument", "rl.dungeon takes a map of options");
+        options.roomTries = static_cast<int>(numberOption(vm, 4, "roomTries", options.roomTries, 0, 100000));
+        options.roomSize = static_cast<int>(numberOption(vm, 4, "roomSize", options.roomSize, 0, 100));
+        options.winding = numberOption(vm, 4, "winding", options.winding, 0, 1);
+        options.extraDoors = numberOption(vm, 4, "extraDoors", options.extraDoors, 0, 1);
+        if (nox_has_error(vm)) return 0;
+    }
+    Dungeon result = dungeon(width, height, *rng, options);
+    nox_new_map(vm);
+    push(vm, new Field(std::move(result.tiles)), kFieldTag);
+    nox_set_field(vm, -2, "tiles");
+    nox_new_list(vm);
+    for (const Dungeon::Room &room : result.rooms) {
+        nox_new_map(vm);
+        const std::pair<const char *, int> fields[] = {
+            {"x", room.x}, {"y", room.y}, {"width", room.width}, {"height", room.height}};
+        for (auto [name, value] : fields) {
+            nox_push_number(vm, value);
+            nox_set_field(vm, -2, name);
+        }
+        if (!nox_append(vm, -2)) return nox_error_kind(vm, "memory", "out of memory");
+    }
+    nox_set_field(vm, -2, "rooms");
+    return 1;
+}
+
 struct Method {
     const char *name;
     NoxCFunction function;
@@ -374,6 +434,7 @@ void openRl(NoxVM *vm) {
         {"downhill", downhillStep, 3, 3},
         {"path", findPath, 5, 5},
         {"line", straightLine, 4, 4},
+        {"dungeon", newDungeon, 3, 4},
         {nullptr, nullptr, 0, 0},
     };
     nox_new_library(vm, "rl", functions);

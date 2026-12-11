@@ -25,6 +25,7 @@ cmake -B build
 cmake --build build
 ctest --test-dir build --output-on-failure
 build/lucerna games/hello/main.nox
+build/lucerna games/delve/main.nox
 ```
 
 On Windows with MSYS2 (UCRT64), install `mingw-w64-ucrt-x86_64-gcc`,
@@ -117,17 +118,18 @@ beside a diagonal step must be open.
 | --- | --- |
 | `rl.field(width, height, value?)` | A number for every cell (`value`, 0 if left out). `f->get(x, y)` (`nil` outside), `f->set(x, y, value)` (nothing outside), `f->fill(value)`, `f->copy()`, `f.width`, `f.height`. |
 | `rl.fov(opaque, x, y, radius)` | What can be seen from a cell within `radius`, a circle: a field of 1 (seen) and 0. A cell of `opaque` other than 0 blocks the view but is seen itself. It is symmetric: if A sees B, B sees A. |
-| `rl.dijkstra(cost, goals)` | A Dijkstra map: for every cell, the cheapest cost of walking to the nearest goal. A goal is `[x, y]` or `[x, y, value]`, the value it starts at (0 if left out). A cell's cost is what entering it costs; 0 or less (or `math.inf`) is a wall. Walls and cells no goal reaches are `math.inf`. |
+| `rl.dijkstra(cost, goals)` | A Dijkstra map: for every cell, the cheapest cost of walking to the nearest goal. A goal is `[x, y]` or `[x, y, value]`, the value it starts at (0 if left out). A cell's cost is what entering it costs; 0 or less (or `math.inf`) is a wall. Walls and cells no goal reaches are `math.inf`. `goals` may also be a field of start values: every cell below `math.inf` is a goal starting at its value (Brogue's safety maps rescan a scaled map this way). |
 | `rl.downhill(distances, x, y)` | One step downhill on a Dijkstra map: the `[x, y]` of the lowest neighbour lower than the cell itself, or `nil`. |
 | `rl.path(cost, x1, y1, x2, y2)` | The cheapest path (A*): the cells after the start up to and including the goal, `[]` when they are the same, `nil` when there is none. |
 | `rl.line(x1, y1, x2, y2)` | The cells of a straight line, both ends included. |
+| `rl.dungeon(width, height, rng, options?)` | A level by Bob Nystrom's [Rooms and Mazes](https://journal.stuffwithstuff.com/2014/12/21/rooms-and-mazes/): `[tiles = field, rooms = [[x, y, width, height], ...]]`, tiles 0 wall, 1 floor, 2 door. Every floor cell is reachable and there are no dead ends. Options: `roomTries` (200), `roomSize` (3, larger gives bigger rooms), `winding` (0.4, how often corridors turn), `extraDoors` (0.05, chance of a second door that makes a loop). |
 | `rl.rng(seed?)` | A random number generator (PCG32). The same seed, a number or a string, gives the same numbers; without one it is seeded by chance. `r->int(low, high)` (both included), `r->float()` (0 up to 1), `r->chance(p)`, `r->pick(list)`, `r->shuffle(list)`, and `r->save()` / `r->restore(state)` for a saved game. |
 
 ## The turn module
 
 The turn-based game loop of Bob Nystrom's roguelike Hauberk ([A
 Turn-Based Game Loop](https://journal.stuffwithstuff.com/2014/07/15/a-turn-based-game-loop/)),
-written in Nox ([lib/turn.nox](lib/turn.nox)); `games/hello` uses it.
+written in Nox ([lib/turn.nox](lib/turn.nox)); `games/hello` and `games/delve` use it.
 
 ```
 import turn;
