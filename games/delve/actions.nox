@@ -1,5 +1,6 @@
 // What actors do: each action is a command with perform(game, actor), as
 // the turn loop wants (see lib/turn.nox in the engine).
+import items;
 import turn;
 import level;
 import stats;
@@ -96,15 +97,18 @@ class Search {
 class Walk {
   var dx, dy;
   var stumbled = false;
+  var careful = false;   // Leaves what would slow the walker down: the autopilot's steps.
   fun init(self, dx, dy) { self.dx = dx; self.dy = dy; }
   fun perform(self, game, actor) {
     if self.dx == 0 and self.dy == 0 { return turn.instead(Rest()); }
     if actor == game.hero { game.quiet = false; }
+    if items.immobile(actor) { return turn.fail("You carry too much to move."); }
     // Confused, half the steps go anywhere.
     if not self.stumbled and stats.has(actor, "confused") and game.dice->chance(0.5) {
       var step = game.dice->pick([[-1, -1], [0, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [0, 1], [1, 1]]);
       var stumble = Walk(step[0], step[1]);
       stumble.stumbled = true;
+      stumble.careful = self.careful;
       return turn.instead(stumble);
     }
     var x = actor.x + self.dx;
@@ -133,7 +137,8 @@ class Walk {
     }
     actor.x = x;
     actor.y = y;
-    if actor == game.hero or actor.breed.carries { game->pickUp(actor); }
+    // Monsters, as the autopilot, leave what would slow them down.
+    if actor == game.hero or actor.breed.carries { game->pickUp(actor, self.careful or actor != game.hero); }
     return turn.succeed();
   }
 }
@@ -143,7 +148,7 @@ class Walk {
 // the backpack, which is the same when the game plays again.
 fun save(action, actor) {
   var slot = fun(item) { return actor.backpack->find(item); };
-  if action is Walk { return ["walk", action.dx, action.dy]; }
+  if action is Walk { return ["walk", action.dx, action.dy, action.careful]; }
   if action is Rest { return ["rest"]; }
   if action is Search { return ["search", action.strength]; }
   if action is Descend { return ["descend"]; }
@@ -163,7 +168,11 @@ fun save(action, actor) {
 fun load(saved, actor) {
   var item = fun(i) { return if type(i) == "number" and i >= 0 and i < #actor.backpack { actor.backpack[i] } else { nil }; };
   match saved[0] {
-    "walk" { return Walk(saved[1], saved[2]); }
+    "walk" {
+      var walk = Walk(saved[1], saved[2]);
+      walk.careful = saved[3] == true;
+      return walk;
+    }
     "rest" { return Rest(); }
     "search" { return Search(saved[1]); }
     "descend" { return Descend(); }

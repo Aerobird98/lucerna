@@ -72,7 +72,6 @@ def BREEDS = [
 def NOISE = 14;     // How far, in steps, a monster hears the hero (Brogue's
                     // stealth range): half that resting or searching,
                     // twice that fighting.
-def CARRY = 4;      // How many items a monster carries at most.
 def SIGHT = 7;      // How far a monster looks for items.
 def FLEE_AT = 2;    // A monster that flees does so at 1/FLEE_AT of its health.
 
@@ -90,7 +89,7 @@ class Monster is turn.Actor {
   var noticed = false;  // In the hero's sight at the last look.
   var goal;             // Where it wanders to, if it leads its pack.
   var base, weapon, armour, lore, curiosity;
-  var strength, stealth, regen, awareness, wisdom, sight, darkvision, light, glow;   // See stats.refresh.
+  var strength, stealth, regen, awareness, wisdom, sight, darkvision, light, glow, load;   // See stats.refresh.
   var rings = [];
   var conditions = [];
   var cooldowns = [=];  // Turn by turn of its own, when each move is ready again.
@@ -233,12 +232,14 @@ class Monster is turn.Actor {
     return actions.Throw(item, hero.x, hero.y);
   }
 
-  // An item in sight to go and pick up, for those that carry: the nearest.
+  // An item in sight to go and pick up, for those that carry: the nearest
+  // that does not burden it.
   fun seek(self, game) {
-    if not self.breed.carries or #self.backpack >= CARRY { return nil; }
+    if not self.breed.carries { return nil; }
     var best = nil;
     var far = SIGHT + 1;
     for item in game.items {
+      if items.burdens(self, item) { continue; }
       var d = math.max(math.abs(item.x - self.x), math.abs(item.y - self.y));
       if d < far and game->inSight(self.x, self.y, item.x, item.y) {
         best = item;
