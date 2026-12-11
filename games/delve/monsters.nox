@@ -1,0 +1,212 @@
+// The monsters of delve. What a kind of monster is lives in data (BREEDS);
+// how every monster thinks is one class, after Brogue:
+//
+// - A monster sleeps until the hero comes within earshot (a fight is
+//   louder), and then wakes up by chance, with its pack.
+// - Awake, it hunts the hero down a Dijkstra map while it sees the hero,
+//   and goes to where it saw the hero last when it does not.
+// - A monster that flees runs down a safety map: the map to the hero
+//   turned upside down and scanned again, so it runs for open space, not
+//   into a corner. It heals as it goes and comes back once well.
+// - A pack sticks together: while one of them flees, the others go to it,
+//   and when it is well again they come back all at once.
+import turn;
+import rl;
+import math;
+import actions;
+
+def BREEDS = [
+  rat = [
+    name = "rat", glyph = "r", color = "#b09070",
+    hp = 6, accuracy = 70, defense = 0, damage = [1, 3], speed = turn.NORMAL,
+    verb = "bites", depth = 1, group = [2, 3], asleep = 0.7,
+    flees = true, regen = 4,
+    about = "Rats live in packs. A hurt rat runs away, and its pack with it, until it is well again."
+  ],
+  jackal = [
+    name = "jackal", glyph = "j", color = "#c0a050",
+    hp = 8, accuracy = 70, defense = 3, damage = [2, 4], speed = 20,
+    verb = "bites", depth = 1, group = [1, 2], asleep = 0.3,
+    flees = false, regen = 10,
+    about = "Jackals are fast: there is no running away from one."
+  ],
+  goblin = [
+    name = "goblin", glyph = "g", color = "#60b040",
+    hp = 15, accuracy = 70, defense = 10, damage = [2, 5], speed = 8,
+    verb = "hits", depth = 2, group = [1, 1], asleep = 0.6,
+    flees = false, regen = 10,
+    about = "Goblins are slow, but strong and hard to hit."
+  ]
+];
+
+def NOISE = 7;      // How far, in steps, a sleeping monster hears the hero.
+def FLEE_AT = 2;    // A monster that flees does so at 1/FLEE_AT of its health.
+
+fun capital(text) { return text[0]->upper() .. text[1:]; }
+
+class Monster is turn.Actor {
+  var breed, x, y, hp, maxHp;
+  var name, Name, accuracy, defense, damage;
+  var hitVerb, missVerb, killVerb;
+  var asleep = false;
+  var fleeing = false;
+  var target;         // Where it saw the hero last, [x, y], or nil.
+  var pack = [];      // Its pack, itself included.
+  var healing = 0;
+  var noticed = false;  // In the hero's sight at the last look.
+
+  fun init(self, breed, x, y) {
+    self.breed = breed;
+    self.x = x;
+    self.y = y;
+    self.hp = breed.hp;
+    self.maxHp = breed.hp;
+    self.speed = breed.speed;
+    self.name = "the " .. breed.name;
+    self.Name = capital(self.name);
+    self.accuracy = breed.accuracy;
+    self.defense = breed.defense;
+    self.damage = breed.damage;
+    self.hitVerb = breed.verb;
+    self.missVerb = "misses";
+    self.killVerb = "kills";
+  }
+
+  fun alive(self) { return self.hp > 0; }
+
+  fun hurt(self, game, damage, by) {
+    self.hp -= damage;
+    self->wake(game);
+    self->spot(by.x, by.y);
+  }
+
+  fun wake(self, game) {
+    for mate in self.pack {
+      if mate.asleep and mate->alive() {
+        mate.asleep = false;
+        if game->sees(mate) { game->say("%(mate.Name) wakes up."); }
+      }
+    }
+  }
+
+  // The whole pack learns where the hero is.
+  fun spot(self, x, y) {
+    for mate in self.pack {
+      if not mate.asleep { mate.target = [x, y]; }
+    }
+  }
+
+  fun nextAction(self, game) {
+    var hero = game.hero;
+    if not hero->alive() { return nil; }
+    self.healing += 1;
+    if self.healing >= self.breed.regen and self.hp < self.maxHp {
+      self.healing = 0;
+      self.hp += 1;
+    }
+    var near = game->toHero()->get(self.x, self.y);
+    if self.asleep {
+      if near <= game->noise() and game.dice->chance(0.25) { self->wake(game); }
+      return actions.Rest();
+    }
+    // It sees the hero when the hero sees it: the field of view is symmetric.
+    if game->sees(self) { self->spot(hero.x, hero.y); }
+    var close = near <= 1;
+
+    if self.breed.flees and self.hp * FLEE_AT <= self.maxHp { self.fleeing = true; }
+    if self.fleeing and self.hp >= self.maxHp { self.fleeing = false; }
+    if self.fleeing {
+      var away = self->downhill(game, game->safety());
+      if away != nil { return away; }
+      // Cornered: it fights.
+      if close { return self->toward(hero.x, hero.y); }
+      return actions.Rest();
+    }
+
+    var hurt = for mate in self.pack { if mate != self and mate->alive() and mate.fleeing { [mate.x, mate.y] } };
+    if #hurt > 0 and not close {
+      var toMates = rl.dijkstra(game.level.cost, hurt);
+      if toMates->get(self.x, self.y) > 2 {
+        var step = self->downhill(game, toMates);
+        if step != nil { return step; }
+      }
+      return actions.Rest();
+    }
+
+    if self.target == nil { return actions.Rest(); }
+    if self.target[0] == hero.x and self.target[1] == hero.y {
+      var step = self->downhill(game, game->toHero());
+      if step != nil { return step; }
+    } else {
+      var path = rl.path(game.level.cost, self.x, self.y, self.target[0], self.target[1]);
+      if path != nil and #path > 0 and game->actorAt(path[0][0], path[0][1]) == nil {
+        return self->toward(path[0][0], path[0][1]);
+      }
+      if path == nil or #path == 0 { self.target = nil; }
+    }
+    return actions.Rest();
+  }
+
+  fun toward(self, x, y) { return actions.Walk(x - self.x, y - self.y); }
+
+  // A step to the lowest free neighbour lower than here, or nil.
+  fun downhill(self, game, distances) {
+    var map = game.level;
+    var best = distances->get(self.x, self.y);
+    var step = nil;
+    for dy in range(-1, 2) {
+      for dx in range(-1, 2) {
+        var x = self.x + dx;
+        var y = self.y + dy;
+        var value = distances->get(x, y);
+        if value == nil or value >= best or not map->passable(x, y) { continue; }
+        if dx != 0 and dy != 0 and (not map->passable(self.x + dx, self.y) or not map->passable(self.x, self.y + dy)) { continue; }
+        var other = game->actorAt(x, y);
+        if other != nil and other != game.hero { continue; }
+        best = value;
+        step = [dx, dy];
+      }
+    }
+    if step == nil { return nil; }
+    return actions.Walk(step[0], step[1]);
+  }
+
+  fun describe(self) {
+    var state = if self.asleep { "It is asleep." } else if self.fleeing { "It is running away." } else if self.target != nil { "It is hunting you." } else { "It is awake." };
+    return "A %(self.breed.name). %(state) %(self.breed.about)";
+  }
+}
+
+// Monsters for a level: a group for every few rooms, more the deeper,
+// never in the room the hero starts in.
+fun populate(game) {
+  var map = game.level;
+  var dice = game.dice;
+  var kinds = for name, breed in BREEDS { if breed.depth <= map.depth { breed } };
+  var monsters = [];
+  for i in range(#map.rooms \ 4 + map.depth) {
+    var breed = dice->pick(kinds);
+    var room = dice->pick(map.rooms);
+    if map.start[0] >= room.x and map.start[0] < room.x + room.width and
+        map.start[1] >= room.y and map.start[1] < room.y + room.height { continue; }
+    var pack = [];
+    var asleep = dice->chance(breed.asleep);
+    for j in range(dice->int(breed.group[0], breed.group[1])) {
+      // A few tries at a free cell of the room.
+      for attempt in range(10) {
+        var x = dice->int(room.x, room.x + room.width - 1);
+        var y = dice->int(room.y, room.y + room.height - 1);
+        if map->passable(x, y) and game->actorAt(x, y) == nil {
+          var monster = Monster(breed, x, y);
+          monster.asleep = asleep;
+          monster.pack = pack;
+          pack->push(monster);
+          game->add(monster);
+          break;
+        }
+      }
+    }
+  }
+}
+
+return [BREEDS = BREEDS, NOISE = NOISE, Monster = Monster, populate = populate];

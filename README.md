@@ -163,7 +163,10 @@ screen.run([
   depend on the frame rate. `turn.Flash(x, y, colour, seconds)` colours a
   cell's background for a moment. `loop->busy()` tells whether effects are
   playing, `loop->waiting()` whether the loop waits for an action.
-- `loop.onFail`, a `fun(actor, why)`, hears about failed actions.
+- `loop.onFail`, a `fun(actor, why)`, hears about failed actions, and
+  `loop.onAct`, a `fun(actor)`, about every turn spent (for what happens
+  once a turn, such as healing).
+- `loop->stop()` ends the loop after the action going on, for a new level.
 
 ## Fonts
 
