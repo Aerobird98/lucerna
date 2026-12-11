@@ -8,6 +8,9 @@ def FLOOR = 1;
 def DOOR = 2;        // Closed: blocks sight, opens when walked into.
 def OPEN_DOOR = 3;
 def STAIRS = 4;
+def SECRET_DOOR = 5; // Looks like a wall to the hero until found; monsters
+                     // know it and walk through.
+def SECRET_CHANCE = 0.15;   // Of a door being secret, where it may be.
 
 class Level {
   var depth, width, height;
@@ -53,6 +56,21 @@ class Level {
       }
     }
     self->setTile(self.stairs[0], self.stairs[1], STAIRS);
+
+    // Some doors are secret, but never one the way to the stairs needs:
+    // searching finds more of the level, and the autopilot never has to.
+    var hidden = self.cost->copy();   // The cost for one who knows no secret.
+    for y in range(height) {
+      for x in range(width) {
+        if self->tile(x, y) != DOOR or not dice->chance(SECRET_CHANCE) { continue; }
+        hidden->set(x, y, 0);
+        if rl.dijkstra(hidden, [self.start])->get(self.stairs[0], self.stairs[1]) == math.inf {
+          hidden->set(x, y, 1);
+        } else {
+          self->setTile(x, y, SECRET_DOOR);
+        }
+      }
+    }
   }
 
   fun tile(self, x, y) { return self.tiles->get(x, y); }
@@ -61,7 +79,9 @@ class Level {
     self.tiles->set(x, y, tile);
     self.version += 1;
     self.cost->set(x, y, if tile == WALL { 0 } else { 1 });
-    self.opaque->set(x, y, if tile == WALL or tile == DOOR { 1 } else { 0 });
+    self.opaque->set(x, y, if tile == WALL or tile == DOOR or tile == SECRET_DOOR { 1 } else { 0 });
+    // A secret door found: the hero may walk there now.
+    if self->known(x, y) { self.knownCost->set(x, y, if tile == WALL or tile == SECRET_DOOR { 0 } else { 1 }); }
   }
 
   fun passable(self, x, y) {
@@ -90,7 +110,7 @@ class Level {
   fun remember(self, x, y) {
     self.remembered->set(x, y, 1);
     self.unknown->set(x, y, math.inf);
-    if self->tile(x, y) == WALL { self.knownCost->set(x, y, 0); }
+    if self->tile(x, y) == WALL or self->tile(x, y) == SECRET_DOOR { self.knownCost->set(x, y, 0); }
   }
 
   // Remembers what is in sight around x, y.
@@ -109,7 +129,8 @@ def LOOKS = [
   (FLOOR) = [".", "#606060", nil],
   (DOOR) = ["+", "#c09050", "#3c2c18"],
   (OPEN_DOOR) = ["'", "#c09050", nil],
-  (STAIRS) = [">", "#ffffff", "#303040"]
+  (STAIRS) = [">", "#ffffff", "#303040"],
+  (SECRET_DOOR) = ["#", "#a09880", "#2c2820"]
 ];
 
 def NAMES = [
@@ -117,10 +138,11 @@ def NAMES = [
   (FLOOR) = "the floor",
   (DOOR) = "a closed door",
   (OPEN_DOOR) = "an open door",
-  (STAIRS) = "stairs going down"
+  (STAIRS) = "stairs going down",
+  (SECRET_DOOR) = "a wall of rough stone"
 ];
 
 return [
-  WALL = WALL, FLOOR = FLOOR, DOOR = DOOR, OPEN_DOOR = OPEN_DOOR, STAIRS = STAIRS,
+  WALL = WALL, FLOOR = FLOOR, DOOR = DOOR, OPEN_DOOR = OPEN_DOOR, STAIRS = STAIRS, SECRET_DOOR = SECRET_DOOR,
   LOOKS = LOOKS, NAMES = NAMES, Level = Level
 ];

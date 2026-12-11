@@ -5,6 +5,16 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.11.0 (2026-12-11)
+
+Secrets, running and the message log in the example game:
+
+- Some doors of delve are secret: they look like walls to the hero, monsters walk through them, and the way to the stairs never needs one
+- Searching (`s`) looks five turns, each surer than the last; a secret door next to the hero may also show by itself
+- Shift and a direction runs until a wall, a door, stairs, an item or a side passage
+- `m` shows the whole message log
+- "an azure potion", not "a azure potion"
+
 ## 0.10.0 (2026-12-11)
 
 Stats and conditions in the example game:
