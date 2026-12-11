@@ -21,7 +21,8 @@ namespace lucerna {
 struct ScreenConfig {
     int cols = 60;
     int rows = 34;
-    int size = 20;  // The side of a cell in points, before HiDPI scaling.
+    int scale = 2;     // Points a pixel of the font, before HiDPI scaling.
+    std::string font;  // A PNG pixel font; empty for SDL's built-in one.
     std::string title = "Lucerna";
 
     friend bool operator==(const ScreenConfig &, const ScreenConfig &) = default;
@@ -58,6 +59,9 @@ class Script {
     // is loaded again.
     bool failed() const { return !error_.empty(); }
     const std::string &error() const { return error_; }
+    // Makes the script fail with [message], as an error of its own would,
+    // for what goes wrong outside it (a font that cannot be read).
+    void fail(const std::string &message);
 
     // Most loop turns and calls a callback may take before it is stopped,
     // so that a script stuck in a loop cannot freeze the window. 0: none.

@@ -19,6 +19,7 @@
 #include "../core/grid.hpp"
 #include "../core/utf8.hpp"
 #include "../script/script.hpp"
+#include "fonts.hpp"
 #include "view.hpp"
 
 namespace {
@@ -107,9 +108,10 @@ void showError(Grid &grid, const std::string &error) {
 }
 
 // Makes the window fit the grid the script asked for.
-void applyConfig(SDL_Window *window, const ScreenConfig &config) {
+void applyConfig(SDL_Window *window, const ScreenConfig &config, int unit) {
     SDL_SetWindowTitle(window, config.title.c_str());
-    SDL_SetWindowSize(window, config.cols * config.size, config.rows * config.size);
+    int cell = unit * config.scale;
+    SDL_SetWindowSize(window, config.cols * cell, config.rows * cell);
     SDL_SetWindowPosition(window, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED);
 }
 
@@ -139,12 +141,35 @@ int main(int argc, char **argv) {
     Grid grid;
     int status = 0;
     {
-        View view(renderer);
+        std::string error;
+        std::optional<Font> builtin = builtinFont(error);
+        if (!builtin) {
+            std::cerr << error << "\n";
+            SDL_DestroyRenderer(renderer);
+            SDL_DestroyWindow(window);
+            SDL_Quit();
+            return 1;
+        }
+        View view(renderer, *builtin);
         Script script(grid);
         script.setStepLimit(kStepLimit);
+        // Shows the font and the size of grid the script asked for; the
+        // built-in font if its own cannot be read.
+        bool fontFailed = false;
+        auto apply = [&](const ScreenConfig &config) {
+            std::optional<Font> font;
+            if (!config.font.empty()) {
+                std::string failure;
+                font = loadFont(config.font, failure);
+                if (!font) script.fail(failure);
+            }
+            fontFailed = !config.font.empty() && !font;
+            view.setFont(font ? std::move(*font) : *builtin);
+            applyConfig(window, config, view.font().unit());
+        };
         script.load(options.main);
         ScreenConfig shown = script.config();
-        applyConfig(window, shown);
+        apply(shown);
 
         std::optional<std::pair<int, int>> hovered;
         Uint64 last = SDL_GetTicksNS();
@@ -157,6 +182,8 @@ int main(int argc, char **argv) {
                 } else if (event.type == SDL_EVENT_KEY_DOWN) {
                     if (event.key.key == SDLK_F5) {
                         script.reload();
+                        // Try the font again, which may have been fixed too.
+                        if (fontFailed) apply(script.config());
                     } else if (script.failed()) {
                         if (event.key.key == SDLK_ESCAPE) running = false;
                     } else if (!isModifier(event.key.key)) {
@@ -186,7 +213,7 @@ int main(int argc, char **argv) {
 
             if (script.config() != shown) {
                 shown = script.config();
-                applyConfig(window, shown);
+                apply(shown);
             }
             if (script.failed()) showError(grid, script.error());
             if (!view.draw(grid)) {

@@ -139,6 +139,12 @@ void Script::setStepLimit(long steps) {
     if (vm_ != nullptr) nox_set_step_limit(vm_, steps);
 }
 
+void Script::fail(const std::string &message) {
+    if (failed()) return;
+    error_ = message + "\n";
+    if (echo_) std::cerr << message << '\n';
+}
+
 bool Script::load(const std::filesystem::path &main) {
     close();
     main_ = main;
@@ -247,9 +253,10 @@ void Script::openScreen() {
     nox_register_module(vm_, "screen");
 }
 
-// screen.open([cols = 60, rows = 34, size = 20, title = "Lucerna"]): the
-// size of the grid in cells, the side of a cell in points and the title of
-// the window. Clears the grid.
+// screen.open([cols = 60, rows = 34, scale = 2, font = "font.png",
+// title = "Lucerna"]): the size of the grid in cells, the points a pixel of
+// the font takes, a PNG pixel font beside the main script (SDL's built-in
+// one if left out) and the title of the window. Clears the grid.
 int Script::screenOpen(NoxVM *vm, int argc) {
     Script &script = of(vm);
     ScreenConfig config;
@@ -257,8 +264,26 @@ int Script::screenOpen(NoxVM *vm, int argc) {
         if (!nox_is_map(vm, 1)) return nox_error_kind(vm, "argument", "screen.open takes a map of options");
         config.cols = intField(vm, 1, "cols", config.cols, 1, 1000);
         config.rows = intField(vm, 1, "rows", config.rows, 1, 1000);
-        config.size = intField(vm, 1, "size", config.size, 8, 64);
-        NoxType type = nox_get_field(vm, 1, "title");
+        config.scale = intField(vm, 1, "scale", config.scale, 1, 16);
+        NoxType type = nox_get_field(vm, 1, "font");
+        if (type == NOX_TYPE_STRING) {
+            size_t length = 0;
+            const char *name = nox_to_string(vm, -1, &length);
+            std::filesystem::path path = script.main_.parent_path() / std::string(name, length);
+            std::error_code missing;
+            if (path.extension() != ".png") {
+                nox_error_kind(vm, "argument", "font must be a .png file");
+            } else if (!std::filesystem::is_regular_file(path, missing)) {
+                nox_error_kind(vm, "argument", "no font file %s", path.string().c_str());
+            } else {
+                config.font = path.string();
+            }
+        } else if (type != NOX_TYPE_NIL) {
+            nox_error_kind(vm, "argument", "font must be a string");
+        }
+        nox_pop(vm, 1);
+        if (nox_has_error(vm)) return 0;
+        type = nox_get_field(vm, 1, "title");
         if (type == NOX_TYPE_STRING) {
             size_t length = 0;
             const char *title = nox_to_string(vm, -1, &length);
