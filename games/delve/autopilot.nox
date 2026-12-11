@@ -31,14 +31,24 @@ fun toStairs(game) {
   return Travel(path);
 }
 
-// Walks to the nearest cell not seen yet, again and again, by a Dijkstra
-// map; when none is left, to the stairs.
+// Walks to the nearest cell not seen yet or item to pick up, again and
+// again, by a Dijkstra map; when none is left, to the stairs.
 class Explore {
   var name = "exploring";
   fun next(self, game) {
     var map = game.level;
     var hero = game.hero;
-    var step = rl.downhill(rl.dijkstra(map.knownCost, map.unknown), hero.x, hero.y);
+    // Goals: the cells not seen yet, and the items seen lying about.
+    var goals = map.unknown;
+    if #game.hero.backpack < 26 {
+      for item in game.items {
+        if item.seen {
+          if goals == map.unknown { goals = map.unknown->copy(); }
+          goals->set(item.x, item.y, 0);
+        }
+      }
+    }
+    var step = rl.downhill(rl.dijkstra(map.knownCost, goals), hero.x, hero.y);
     if step != nil { return stepTo(hero, step[0], step[1]); }
     game->say("Explored. On to the stairs.");
     game->autopilot(toStairs(game));

@@ -10,6 +10,7 @@ import level;
 import actions;
 import autopilot;
 import monsters;
+import items;
 import ui;
 
 def COLS = 80;
@@ -21,6 +22,7 @@ def VIEW_HEIGHT = ROWS - LOG_ROWS;
 def LEVEL_WIDTH = 200;              // A level can be any size; the view
 def LEVEL_HEIGHT = 120;             // follows the hero over it.
 def DEPTHS = 3;
+def LETTERS = "abcdefghijklmnopqrstuvwxyz";
 def SIGHT = 9;
 def STEP_TIME = 0.03; // Seconds between two steps of the autopilot.
 
@@ -45,7 +47,10 @@ class Hero is turn.Actor {
   var Name = "You";
   var accuracy = 100;
   var defense = 0;
-  var damage = [3, 4];   // A dagger, until there are weapons to find.
+  var damage = [1, 3];
+  var base = [accuracy = 100, damage = [1, 3], defense = 0];   // Bare hands.
+  var backpack = [];
+  var lore;
   var hitVerb = "hit";
   var missVerb = "miss";
   var killVerb = "kill";
@@ -63,13 +68,23 @@ class Hero is turn.Actor {
     if self.pilot == nil or self.clock < STEP_TIME { return nil; }
     self.clock = 0;
     var pilot = self.pilot;
+    // On autopilot, the hero takes care of its things first.
+    var use = items.choose(self);
+    if use != nil { return actions.Use(use, nil); }
     var action = pilot->next(game);
     // Done, unless it handed over to another autopilot.
     if action == nil and self.pilot == pilot { self.pilot = nil; }
     return action;
   }
   fun alive(self) { return self.hp > 0; }
-  fun hurt(self, game, damage, by) { self.hp = math.max(0, self.hp - damage); }
+  var weapon, armour;    // Items of the pack, or nil.
+  var killer;
+
+  fun hurt(self, game, damage, by) {
+    self.hp = math.max(0, self.hp - damage);
+    if self.hp == 0 { self.killer = by; }
+  }
+
 }
 
 class Game {
@@ -79,13 +94,21 @@ class Game {
   var won = false;
   var over = false;
   var fought = -9;      // The hero's turn of the last blow.
+  var lore;             // Which potions and scrolls are known, and their looks.
+  var items = [];       // The items on the floor of the level.
+  var telepathy = 0;    // Turns left of seeing every monster.
   var _toHero, _safety;
 
   fun init(self, seed) {
     self.dice = rl.rng(seed);
     self.depths = DEPTHS;
     self.log = ui.Log(LOG_ROWS);
+    self.lore = items.Lore(self.dice);
     self.hero = Hero();
+    self.hero.lore = self.lore;
+    self.hero.weapon = self->give(self.hero, items.Item("dagger"));
+    self.hero.armour = self->give(self.hero, items.Item("leather"));
+    items.arm(self.hero);
     self->enter(1);
     self->say("Welcome! Find the stairs down, three times.");
   }
@@ -106,7 +129,140 @@ class Game {
     self._toHero = nil;
     self._safety = nil;
     monsters.populate(self);
+    self.items = [];
+    for i in range(#self.level.rooms \ 5 + 2) {
+      var room = self.dice->pick(self.level.rooms);
+      var item = items.random(self.dice, depth);
+      item.x = self.dice->int(room.x, room.x + room.width - 1);
+      item.y = self.dice->int(room.y, room.y + room.height - 1);
+      if self.level->tile(item.x, item.y) == level.FLOOR and self->itemAt(item.x, item.y) == nil { self.items->push(item); }
+    }
     self->look();
+  }
+
+  fun itemAt(self, x, y) {
+    for item in self.items {
+      if item.x == x and item.y == y { return item; }
+    }
+    return nil;
+  }
+
+  // Puts an item in an actor's backpack under the first free letter; nil
+  // if it is full.
+  fun give(self, actor, item) {
+    for i in range(#LETTERS) {
+      var letter = LETTERS[i];
+      var taken = false;
+      for other in actor.backpack { if other.letter == letter { taken = true; } }
+      if not taken {
+        item.letter = letter;
+        actor.backpack->push(item);
+        actor.backpack->sort(fun(a, b) { a.letter < b.letter });
+        return item;
+      }
+    }
+    return nil;
+  }
+
+  // Says what an actor did, if the hero is there to see it: "You drink",
+  // "The goblin drinks".
+  fun report(self, actor, you, it) {
+    if actor == self.hero { self->say(you); } else if self->sees(actor) { self->say(it); }
+  }
+
+  // What an actor steps on goes into its backpack. For the hero it does
+  // not stop the autopilot, which went there for it.
+  fun pickUp(self, actor) {
+    var item = self->itemAt(actor.x, actor.y);
+    if item == nil { return; }
+    var name = item->name(self.lore);
+    if self->give(actor, item) == nil {
+      if actor == self.hero { self.log->add("Your backpack is too full for %(name)."); }
+      return;
+    }
+    self.items = for other in self.items { if other != item { other } };
+    if actor == self.hero {
+      self.log->add("You now have %(name) (%(item.letter)).");
+    } else if self->sees(actor) {
+      self->say("%(actor.Name) picks up %(name).");
+    }
+  }
+
+  fun drop(self, actor, item) {
+    if item == actor.weapon or item == actor.armour { return turn.fail("You cannot drop what you are using."); }
+    if self->itemAt(actor.x, actor.y) != nil { return turn.fail("There is already something here."); }
+    actor.backpack = for other in actor.backpack { if other != item { other } };
+    item.x = actor.x;
+    item.y = actor.y;
+    self.items->push(item);
+    self->report(actor, "You drop %(item->name(self.lore)).", "%(actor.Name) drops %(item->name(self.lore)).");
+    return turn.succeed();
+  }
+
+  // An item of an actor's backpack put to use: drunk, read, wielded or
+  // worn. The hero or a monster, it is the same action; the actor learns
+  // what it was, if it can (see items.Lore).
+  fun use(self, actor, item, target) {
+    var kind = item.kind;
+    var name = item->name(self.lore);
+    match kind.category {
+      "weapon" {
+        actor.weapon = item;
+        items.arm(actor);
+        self->report(actor, "You are now wielding %(name).", "%(actor.Name) wields %(name).");
+        return turn.succeed();
+      }
+      "armour" {
+        actor.armour = item;
+        items.arm(actor);
+        self->report(actor, "You are now wearing %(name).", "%(actor.Name) puts on %(name).");
+        return turn.succeed();
+      }
+    }
+    actor.backpack = for other in actor.backpack { if other != item { other } };
+    var verb = if kind.category == "potion" { "drink" } else { "read" };
+    var seen = actor == self.hero or self->sees(actor);
+    // What the hero sees used, the hero learns too.
+    var news = seen and not self.lore->knows(item.key);
+    actor.lore->learn(item.key);
+    if seen { self.lore->learn(item.key); }
+    var known = if news { " It is %(item->name(self.lore))!" } else { "" };
+    self->report(actor, "You %(verb) %(name).%(known)", "%(actor.Name) %(verb)s %(name).%(known)");
+    match item.key {
+      "healing" {
+        actor.hp = actor.maxHp;
+        self->report(actor, "Your wounds close.", "%(actor.Name) looks healthier.");
+      }
+      "telepathy" {
+        if actor == self.hero {
+          self.telepathy = 300;
+          self->say("You sense the minds of the monsters around you.");
+        }
+      }
+      "descent" {
+        if actor == self.hero {
+          self->say("You sink through the floor.");
+          self->descend();
+        } else {
+          self->report(actor, "", "%(actor.Name) sinks through the floor.");
+          actor.hp = 0;   // Gone from this level.
+        }
+      }
+      "enchanting" {
+        if target != nil {
+          target.enchant += 1;
+          items.arm(actor);
+          self->report(actor, "%(target->name(self.lore)) glows for a moment.", "%(actor.Name)'s %(target.kind.name) glows.");
+        }
+      }
+      "mapping" {
+        if actor == self.hero {
+          self.level->reveal();
+          self->say("An image of the level forms in your mind.");
+        }
+      }
+    }
+    return turn.succeed();
   }
 
   fun add(self, monster) {
@@ -234,6 +390,9 @@ class Game {
   fun look(self) {
     self.seen = rl.fov(self.level.opaque, self.hero.x, self.hero.y, SIGHT);
     self.level->see(self.seen, self.hero.x, self.hero.y, SIGHT);
+    for item in self.items {
+      if self.seen->get(item.x, item.y) == 1 { item.seen = true; }
+    }
     // The view keeps the hero in the middle, but not past the level's edge.
     var map = self.level;
     self.camera.x = math.max(0, math.min(map.width - VIEW_WIDTH, self.hero.x - VIEW_WIDTH \ 2));
@@ -254,6 +413,10 @@ class Game {
     var hero = self.hero;
     hero.turns += 1;
     if hero.turns % 9 == 0 and hero.hp < hero.maxHp { hero.hp += 1; }
+    if self.telepathy > 0 {
+      self.telepathy -= 1;
+      if self.telepathy == 0 { self->say("Your telepathy fades."); }
+    }
     self.log->age();
   }
 }
@@ -270,11 +433,58 @@ fun describe(x, y) {
   var monster = game->actorAt(x, y);
   if monster != nil and game->sees(monster) { return monster->describe(); }
   var name = level.NAMES[game.level->tile(x, y)];
+  var item = game->itemAt(x, y);
+  if item != nil and item.seen { name = item->name(game.lore) .. " on " .. name; }
   if game.seen->get(x, y) == 1 { return "You see %(name)."; }
   return "You remember %(name).";
 }
 
+// The pack's screens, over the map: the list ("pack"), one item ("item"),
+// and the choice of what to enchant ("enchant"); nil when none is open.
+var menu = nil;
+
+fun menuKey(name) {
+  var hero = game.hero;
+  if name == "escape" {
+    menu = if menu.mode == "item" { [mode = "pack"] } else { nil };
+    return;
+  }
+  if menu.mode == "item" {
+    var item = menu.item;
+    match name {
+      "u", "enter" {
+        if item.key == "enchanting" {
+          menu = [mode = "enchant", scroll = item];
+          return;
+        }
+        if item == hero.weapon or item == hero.armour {
+          game->say("You are already using it.");
+        } else {
+          hero.order = actions.Use(item, nil);
+        }
+        menu = nil;
+      }
+      "d" {
+        hero.order = actions.Drop(item);
+        menu = nil;
+      }
+    }
+    return;
+  }
+  for item in game.hero.backpack {
+    if item.letter != name { continue; }
+    if menu.mode == "pack" {
+      menu = [mode = "item", item = item];
+    } else if item.kind.category == "weapon" or item.kind.category == "armour" {
+      hero.order = actions.Use(menu.scroll, item);
+      menu = nil;
+    }
+    return;
+  }
+}
+
 fun key(name) {
+  if menu != nil { menuKey(name); return; }
   if name == "escape" { screen.quit(); return; }
   if (game.won or game.over) and name == "enter" {
     game = Game(nil);
@@ -292,6 +502,7 @@ fun key(name) {
   match name {
     "x" { game->autopilot(autopilot.Explore()); }
     "z" { game->autopilot(autopilot.Rest()); }
+    "i" { menu = [mode = "pack"]; }
     "d", ">", "shift+period" {
       var map = game.level;
       if map->tile(hero.x, hero.y) == level.STAIRS {
@@ -365,15 +576,29 @@ fun draw() {
     }
   }
   if pointer != nil { put(pointer.x, pointer.y, nil, nil, "#304060"); }
-  for monster in game->visible() {
+  for item in game.items {
+    if item.seen and item.x >= camera.x and item.y >= camera.y and item.x < camera.x + VIEW_WIDTH and item.y < camera.y + VIEW_HEIGHT {
+      put(item.x, item.y, item->glyph(), if seen->get(item.x, item.y) == 1 { item->color(game.lore) } else { "#505050" }, nil);
+    }
+  }
+  for monster in game.monsters {
     var breed = monster.breed;
-    put(monster.x, monster.y, breed.glyph, if monster.asleep { "#707070" } else { breed.color }, nil);
+    var x = monster.x - camera.x;
+    var y = monster.y - camera.y;
+    if x < 0 or y < 0 or x >= VIEW_WIDTH or y >= VIEW_HEIGHT { continue; }
+    if game->sees(monster) {
+      put(monster.x, monster.y, breed.glyph, if monster.asleep { "#707070" } else { breed.color }, nil);
+    } else if game.telepathy > 0 {
+      put(monster.x, monster.y, breed.glyph, "#c040c0", nil);
+    }
   }
   if hero->alive() { put(hero.x, hero.y, "@", "#ffd040", nil); }
   game.loop->draw();
   game.log->draw(SIDEBAR + 1, 0);
   var description = if pointer != nil { describe(pointer.x, pointer.y) } else { "" };
   ui.sidebar(game, SIDEBAR, ROWS, description);
+  if menu != nil { ui.pack(game, menu, SIDEBAR + 2, LOG_ROWS + 1, VIEW_WIDTH - 4); }
+  if game.over or game.won { ui.ending(game, SIDEBAR + VIEW_WIDTH \ 2, LOG_ROWS + VIEW_HEIGHT \ 2); }
 }
 
 screen.run([
