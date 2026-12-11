@@ -5,6 +5,16 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.6.0 (2026-12-11)
+
+The first part of the example game:
+
+- `rl.dungeon`: levels by Bob Nystrom's Rooms and Mazes, with rooms, winding corridors, doors and a few loops, and no dead ends
+- `rl.dijkstra` also takes a field of start values instead of a goal list
+- `games/delve`: three levels to walk down, with doors and stairs, a message log and a sidebar that describes what is under the mouse
+- The autopilot of delve: explore (`x`), travel where clicked, go to the stairs or down them (`>`), rest (`z`); a key or a new message stops it
+- The delve game runs in the tests for a few frames
+
 ## 0.5.0 (2026-12-11)
 
 The turn-based game loop:

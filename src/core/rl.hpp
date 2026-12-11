@@ -78,6 +78,10 @@ struct Goal {
 // goal (the goal's value plus the cost of every cell entered on the way).
 // Unreachable and blocked cells are infinite.
 Field dijkstra(const Field &cost, const std::vector<Goal> &goals);
+// The same with a start value for every cell: a finite one makes the cell
+// a goal that starts there. Rescanning a map multiplied by -1.2 this way
+// gives a map to flee by that does not end in corners.
+Field dijkstra(const Field &cost, const Field &starts);
 
 // The neighbour of [from] with the lowest value of [distances], if it is
 // lower than from's own: one step downhill on a Dijkstra map.
@@ -90,5 +94,31 @@ std::vector<Point> path(const Field &cost, Point from, Point to);
 
 // The cells of a straight line, both ends included (Bresenham).
 std::vector<Point> line(Point from, Point to);
+
+// A dungeon by Bob Nystrom's "Rooms and Mazes"
+// (journal.stuffwithstuff.com/2014/12/21/rooms-and-mazes): rooms placed at
+// random, winding corridors in the rock between them, every region joined
+// by doors along a spanning tree plus a few more for loops, and the dead
+// ends filled in.
+struct Dungeon {
+    // The tiles.
+    static constexpr double kWall = 0;
+    static constexpr double kFloor = 1;
+    static constexpr double kDoor = 2;
+    Field tiles;
+    struct Room {
+        int x, y, width, height;
+    };
+    std::vector<Room> rooms;
+};
+struct DungeonOptions {
+    int roomTries = 200;       // Rooms tried; most do not fit.
+    int roomSize = 3;          // Rooms are 3 to 3 + 2 * roomSize cells a side.
+    double winding = 0.4;      // How often a corridor turns, 0 to 1.
+    double extraDoors = 0.05;  // The chance of a door that makes a loop.
+};
+// The rooms and corridors sit on odd cells, so an even width or height
+// leaves one more row or column of wall.
+Dungeon dungeon(int width, int height, Rng &rng, const DungeonOptions &options);
 
 }  // namespace lucerna
