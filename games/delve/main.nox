@@ -334,6 +334,25 @@ class Game {
     }
   }
 
+  // Whether nothing blocks the sight from one cell to another.
+  fun inSight(self, x1, y1, x2, y2) {
+    for cell in rl.line(x1, y1, x2, y2) {
+      if self.level.opaque->get(cell[0], cell[1]) == 1 { return false; }
+    }
+    return true;
+  }
+
+  // Whether a throw from an actor would reach a cell: in range, with no
+  // wall and no other actor in the way.
+  fun clearShot(self, actor, x, y) {
+    var line = rl.line(actor.x, actor.y, x, y);
+    if #line - 1 > THROW_RANGE { return false; }
+    for cell in line[1:-1] {
+      if self.level.opaque->get(cell[0], cell[1]) == 1 or self->actorAt(cell[0], cell[1]) != nil { return false; }
+    }
+    return true;
+  }
+
   // An item thrown at a cell flies straight there, no farther than
   // THROW_RANGE: it stops at the first actor in the way, or before a wall
   // or a closed door. A thrown weapon may hit that actor; a potion shatters
