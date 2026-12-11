@@ -1,10 +1,12 @@
-// The items of delve, after Brogue: potions and scrolls that are not known
-// until used once, and weapons and armour that differ only in their
-// numbers, which a scroll of enchanting raises. What a kind of item is
-// lives in data (KINDS); an item is a kind and an enchantment.
+// The items of delve, after Brogue: potions, scrolls and rings that are
+// not known until used once, and weapons and armour that differ in their
+// numbers, which a scroll of enchanting raises, and in the magic they may
+// carry (see magic.nox). What a kind of item is lives in data (KINDS); an
+// item is a kind, an enchantment, and maybe a prefix and a suffix.
 import math;
+import magic;
 
-def GLYPHS = [potion = "!", scroll = "?", weapon = "(", armour = "["];
+def GLYPHS = [potion = "!", scroll = "?", weapon = "(", armour = "[", ring = "="];
 
 def KINDS = [
   healing = [
@@ -43,6 +45,17 @@ def KINDS = [
     category = "scroll", name = "magic mapping", frequency = 10,
     about = "It shows the whole level."
   ],
+  identify = [
+    category = "scroll", name = "identify", frequency = 20,
+    about = "It tells all about an item: what it is, and what magic it carries."
+  ],
+  // A ring is a suffix (see magic.nox) and an enchantment.
+  stealth = [category = "ring", name = "stealth", frequency = 3, about = "Monsters hear you from less far."],
+  regeneration = [category = "ring", name = "regeneration", frequency = 3, about = "You heal faster."],
+  awareness = [category = "ring", name = "awareness", frequency = 3, about = "You find secret doors more easily."],
+  wisdom = [category = "ring", name = "wisdom", frequency = 3, about = "Good conditions last longer on you, bad ones less long."],
+  light = [category = "ring", name = "light", frequency = 3, about = "You see farther."],
+  curiosity = [category = "ring", name = "curiosity", frequency = 3, about = "You are curious enough to try what you do not know, even on autopilot."],
   dagger = [
     category = "weapon", name = "dagger", article = "a ", frequency = 0,
     damage = [3, 4], accuracy = 100,
@@ -79,6 +92,10 @@ def COLOURS = [
   ["golden", "#ffd040"], ["violet", "#a070ff"], ["crimson", "#d02040"],
   ["milky", "#e0e0e0"], ["azure", "#4080ff"], ["smoky", "#606070"]
 ];
+def GEMS = [
+  ["jade", "#40b070"], ["ruby", "#e02040"], ["opal", "#d0e0f0"], ["garnet", "#a02030"],
+  ["amber", "#e0a020"], ["onyx", "#505050"], ["topaz", "#f0c060"], ["sapphire", "#3050e0"]
+];
 def SYLLABLES = ["xu", "ba", "zot", "mir", "eth", "ka", "lo", "vex", "rah", "uno"];
 
 // What an actor knows about kinds of items. The looks of potions and
@@ -95,7 +112,10 @@ class Lore {
     if dice == nil { return; }
     var colours = COLOURS[:];
     dice->shuffle(colours);
+    var gems = GEMS[:];
+    dice->shuffle(gems);
     var i = 0;
+    var j = 0;
     for key, kind in KINDS {
       match kind.category {
         "potion" {
@@ -105,6 +125,10 @@ class Lore {
         "scroll" {
           var title = dice->pick(SYLLABLES) .. " " .. dice->pick(SYLLABLES);
           self.looks[key] = [title, "#e0e0b0"];
+        }
+        "ring" {
+          self.looks[key] = gems[j];
+          j += 1;
         }
       }
     }
@@ -128,22 +152,38 @@ class Lore {
 fun bonus(item) { return 1.065 ** item.enchant; }
 fun damageOf(item) {
   var damage = item.kind.damage;
-  return [math.round(damage[0] * bonus(item)), math.round(damage[1] * bonus(item))];
+  return [math.round(magic.damage(item, damage[0] * bonus(item))), math.round(magic.damage(item, damage[1] * bonus(item)))];
 }
-fun accuracyOf(item) { return math.round(item.kind.accuracy * bonus(item)); }
-fun armourOf(item) { return item.kind.armour + item.enchant; }
+fun accuracyOf(item) { return math.round(magic.accuracy(item, item.kind.accuracy * bonus(item))); }
+fun armourOf(item) { return magic.armour(item, item.kind.armour + item.enchant); }
+
+// Whether an actor is using an item: holding, wearing or on a finger.
+fun inUse(actor, item) { return item == actor.weapon or item == actor.armour or item in actor.rings; }
 
 class Item {
   var key, kind;
   var x = 0;
   var y = 0;
   var enchant = 0;
+  var prefix, suffix;  // Keys of magic.PREFIXES and magic.SUFFIXES.
+  var revealed = false; // Its suffix and a ring's enchantment, to the hero.
+  var uses = 0;         // Turns the hero has used it.
   var letter;          // In the pack.
   var seen = false;    // By the hero, on the floor.
 
   fun init(self, key) {
     self.key = key;
     self.kind = KINDS[key];
+    if self.kind.category == "ring" { self.suffix = key; }
+  }
+
+  // Whether the hero has all there is to know about it.
+  fun known(self, lore) {
+    match self.kind.category {
+      "potion", "scroll" { return lore->knows(self.key); }
+      "ring" { return lore->knows(self.key) and self.revealed; }
+    }
+    return self.revealed;
   }
 
   fun glyph(self) { return GLYPHS[self.kind.category]; }
@@ -165,10 +205,26 @@ class Item {
       "scroll" {
         return if known { "a scroll of %(kind.name)" } else { "a scroll entitled \"%(lore.looks[self.key][0])\"" };
       }
+      "ring" {
+        if not known {
+          var gem = lore.looks[self.key][0];
+          var a = if "aeiou"->find(gem[0]) != nil { "an" } else { "a" };
+          return "%(a) %(gem) ring";
+        }
+        if not self.revealed { return "a ring of %(kind.name)"; }
+        var sign = if self.enchant >= 0 { "+" } else { "" };
+        return "a %(sign)%(self.enchant) ring of %(kind.name)";
+      }
     }
-    if self.enchant == 0 { return kind.article .. kind.name; }
-    var sign = if self.enchant > 0 { "+" } else { "" };
-    return "%(kind.article)%(sign)%(self.enchant) %(kind.name)";
+    var name = kind.name;
+    if self.prefix != nil { name = magic.PREFIXES[self.prefix].name .. " " .. name; }
+    if self.enchant != 0 {
+      var sign = if self.enchant > 0 { "+" } else { "" };
+      name = "%(sign)%(self.enchant) %(name)";
+    }
+    if self.suffix != nil and self.revealed { name ..= " of " .. magic.SUFFIXES[self.suffix].name; }
+    var article = if kind.article == "" { "" } else if self.enchant == 0 and "aeiou"->find(name[0]) != nil { "an " } else { "a " };
+    return article .. name;
   }
 
   fun describe(self, lore) {
@@ -177,11 +233,20 @@ class Item {
       if not lore->knows(self.key) { return "You do not know what it does until you try it."; }
       return kind.about;
     }
+    if kind.category == "ring" {
+      if not lore->knows(self.key) { return "You do not know what it does until you put it on."; }
+      if not self.revealed { return kind.about .. " How strong it is shows when you put it on."; }
+      return if self.enchant >= 0 { kind.about } else { kind.about .. " This one is cursed: it does the opposite." };
+    }
+    var text = kind.about;
+    if self.prefix != nil { text ..= " " .. magic.PREFIXES[self.prefix].about; }
+    if self.suffix != nil and self.revealed { text ..= " Of %(magic.SUFFIXES[self.suffix].name): %(magic.SUFFIXES[self.suffix].about)"; }
+    if not self.revealed { text ..= " It may carry magic that shows only once it is used."; }
     if kind.category == "weapon" {
       var damage = damageOf(self);
-      return "%(kind.about) Damage %(damage[0])-%(damage[1]), accuracy %(accuracyOf(self))%.";
+      return "%(text) Damage %(damage[0])-%(damage[1]), accuracy %(accuracyOf(self))%.";
     }
-    return "%(kind.about) Armour %(armourOf(self)).";
+    return "%(text) Armour %(armourOf(self)).";
   }
 }
 
@@ -191,10 +256,27 @@ fun worth(item) {
   return (damage[0] + damage[1]) * accuracyOf(item);
 }
 
+// What a scroll read by an actor works on: the weapon or armour to
+// enchant, or an item of the backpack to identify: a potion, scroll or
+// ring first, then a weapon or armour, those in use last. nil for others.
+fun target(actor, scroll) {
+  match scroll.key {
+    "enchanting" { return if actor.weapon != nil { actor.weapon } else { actor.armour }; }
+    "identify" {
+      var unknown = for item in actor.backpack { if item != scroll and not item->known(actor.lore) { item } };
+      for item in unknown { if item.kind.category in ["potion", "scroll", "ring"] { return item; } }
+      for item in unknown { if not inUse(actor, item) { return item; } }
+      if #unknown > 0 { return unknown[0]; }
+    }
+  }
+  return nil;
+}
+
 // What a sensible actor does with its backpack, if anything: it drinks a
-// potion it knows heals when badly hurt, and takes up a better weapon or
-// armour. The autopilot asks this for the hero, and so can a monster.
-// Gives [item, target] to use, or nil.
+// potion it knows heals when badly hurt, takes up a better weapon or
+// armour, puts on a good ring and takes off a cursed one, and reads a
+// scroll of identify when it has something to learn about. The autopilot asks this for the hero, and so can a monster.
+// Gives the item to use (see target for what on), or nil.
 fun choose(actor) {
   for item in actor.backpack {
     match item.kind.category {
@@ -207,10 +289,23 @@ fun choose(actor) {
       "armour" {
         if actor.armour == nil or armourOf(item) > armourOf(actor.armour) { return item; }
       }
+      "ring" {
+        // A cursed ring comes off; a good one goes on while a finger is free.
+        var known = actor.lore->knows(item.key) and item.revealed;
+        if item in actor.rings {
+          if known and item.enchant < 0 { return item; }
+        } else if known and item.enchant > 0 and #actor.rings < 2 {
+          return item;
+        }
+      }
+      "scroll" {
+        if item.key == "identify" and actor.lore->knows("identify") and target(actor, item) != nil { return item; }
+      }
     }
   }
   return nil;
 }
+
 
 // What an actor would throw at an enemy, if anything: a potion it knows
 // does harm, else a weapon it does not hold.
@@ -231,7 +326,7 @@ fun missile(actor) {
 fun gamble(actor, danger, calm, dice) {
   if actor.curiosity <= 0 { return nil; }
   var unknown = for item in actor.backpack {
-    if (item.kind.category == "potion" or item.kind.category == "scroll") and not actor.lore->knows(item.key) { item }
+    if item.kind.category in ["potion", "scroll", "ring"] and not actor.lore->knows(item.key) { item }
   };
   if #unknown == 0 { return nil; }
   if danger and actor.hp * 4 <= actor.maxHp {
@@ -241,8 +336,10 @@ fun gamble(actor, danger, calm, dice) {
   return nil;
 }
 
-// A random item for a level: weighted by frequency, and weapons and armour
-// a little enchanted, more so deeper down.
+// A random item for a level, weighted by frequency. As in Brogue, two in
+// five weapons and armours are enchanted, half of those for the worse; the
+// others may carry a suffix, more likely the weaker they are. A ring is
+// cursed (below zero) one time in three.
 fun random(dice, depth) {
   var total = 0;
   for key, kind in KINDS { total += kind.frequency; }
@@ -251,8 +348,21 @@ fun random(dice, depth) {
     roll -= kind.frequency;
     if roll <= 0 {
       var item = Item(key);
-      if kind.category == "weapon" or kind.category == "armour" {
-        item.enchant = dice->int(-1, depth);
+      match kind.category {
+        "weapon", "armour" {
+          if dice->chance(0.4) {
+            item.enchant = dice->int(1, 3) * (if dice->chance(0.5) { -1 } else { 1 });
+          }
+          var weak = if kind.category == "weapon" {
+            1 - math.min(0.9, (kind.damage[0] + kind.damage[1]) / 30)
+          } else {
+            1 - kind.armour / 9.5
+          };
+          magic.bless(item, dice, weak);
+        }
+        "ring" {
+          item.enchant = dice->int(1, 3) * (if dice->chance(0.33) { -1 } else { 1 });
+        }
       }
       return item;
     }
@@ -261,5 +371,5 @@ fun random(dice, depth) {
 
 return [
   KINDS = KINDS, Item = Item, Lore = Lore, random = random, choose = choose, gamble = gamble, missile = missile,
-  damageOf = damageOf, accuracyOf = accuracyOf, armourOf = armourOf
+  target = target, inUse = inUse, damageOf = damageOf, accuracyOf = accuracyOf, armourOf = armourOf
 ];

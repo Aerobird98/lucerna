@@ -2,6 +2,7 @@
 // the sidebar to its left, after Brogue.
 import screen;
 import math;
+import items;
 
 // The last few messages, the newest brightest. A message said again right
 // away counts up instead of taking another line.
@@ -56,6 +57,10 @@ fun sidebar(game, width, rows, describe) {
   screen.print(1, 6, "Armour %(hero.defense \ 10)", "#a0a0a0");
   screen.print(1, 7, "Stealth %(game->noise())", "#a0a0a0");
   var y = 8;
+  for ring in hero.rings {
+    screen.print(1, y, ring->name(game.lore)[:width - 2], "#a0a0a0");
+    y += 1;
+  }
   if game.telepathy > 0 {
     screen.print(1, y, "Telepathic %(game.telepathy)", "#c040c0");
     y += 1;
@@ -115,6 +120,14 @@ fun box(x, y, width, lines) {
   for i, line in lines { screen.print(x, y + i, line[0], line[1]); }
 }
 
+// How an item of the pack is in use, if it is.
+fun using(hero, item) {
+  if item == hero.weapon { return " (in hand)"; }
+  if item == hero.armour { return " (worn)"; }
+  if item in hero.rings { return " (on finger)"; }
+  return "";
+}
+
 // The pack's screens: its list, one item with what can be done with it,
 // or the list of what a scroll of enchanting can work on.
 fun pack(game, menu, x, y, width) {
@@ -122,8 +135,7 @@ fun pack(game, menu, x, y, width) {
   var lines = [];
   if menu.mode == "item" {
     var item = menu.item;
-    var using = if item == hero.weapon { " (in hand)" } else if item == hero.armour { " (worn)" } else { "" };
-    lines->push([item.letter .. ") " .. item->name(game.lore) .. using, "#ffffff"]);
+    lines->push([item.letter .. ") " .. item->name(game.lore) .. using(hero, item), "#ffffff"]);
     lines->push(["", nil]);
     for line in wrap(item->describe(game.lore), width) { lines->push([line, "#a0a0a0"]); }
     lines->push(["", nil]);
@@ -131,22 +143,24 @@ fun pack(game, menu, x, y, width) {
       "potion" { "drink" }
       "scroll" { "read" }
       "weapon" { "wield" }
+      "ring" { if item in hero.rings { "take off" } else { "put on" } }
     } else { "wear" };
     lines->push(["u  %(use)    t  throw    d  drop    escape  back", "#8080c0"]);
   } else {
     var title = match menu.mode {
       "pack" { "Your pack: a letter to look closer, escape to close." }
       "throw" { "Throw what? A letter, or escape." }
+      "identify" { "Identify what? A letter, or escape." }
     } else { "Enchant what? A letter, or escape." };
     lines->push([title, "#ffffff"]);
     lines->push(["", nil]);
     for item in game.hero.backpack {
-      var using = if item == hero.weapon { " (in hand)" } else if item == hero.armour { " (worn)" } else { "" };
       var usable = match menu.mode {
         "pack" { true }
-        "throw" { item != hero.weapon and item != hero.armour }
+        "throw" { not items.inUse(hero, item) }
+        "identify" { item != menu.scroll and not item->known(game.lore) }
       } else { item.kind.category == "weapon" or item.kind.category == "armour" };
-      lines->push([item.letter .. ") " .. item->name(game.lore) .. using, if usable { "#d0d0d0" } else { "#505050" }]);
+      lines->push([item.letter .. ") " .. item->name(game.lore) .. using(hero, item), if usable { "#d0d0d0" } else { "#505050" }]);
     }
   }
   box(x, y, width, lines);

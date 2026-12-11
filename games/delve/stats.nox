@@ -1,35 +1,42 @@
 // What every actor of delve is made of, the hero and monsters alike: a
-// base (the hero's own, or a monster's breed) and what changes it, the
-// weapon and armour in use and conditions that last some turns. Rings
-// and other lasting things will add to the same list.
+// base (the hero's own, or a monster's breed) and what changes it: the
+// weapon and armour in use, rings, the magic they carry (magic.nox), and
+// conditions that last some turns.
 //
 // The turn loop and the actions read plain fields (accuracy, defense,
-// damage, speed, curiosity); refresh() works them out again whenever
-// something that changes them comes or goes.
+// damage, speed, curiosity, stealth, regen, awareness, wisdom, sight);
+// refresh() works them out again whenever something that changes them
+// comes or goes.
 import items;
+import magic;
+import math;
+
+// What a base leaves out is the same for everyone.
+def DEFAULTS = [stealth = 1, regen = 9, awareness = 1, wisdom = 1, sight = 9];
 
 // Kinds of conditions. mods: what each adds to (or, as times, multiplies)
-// a stat (speed or curiosity) while it lasts; poison hurts every turn; confused walks at random
-// half the time (see actions.Walk).
+// a stat while it lasts; poison hurts every turn; confused walks at
+// random half the time (see actions.Walk). good: whether wisdom makes it
+// last longer, or less long.
 def CONDITIONS = [
   poisoned = [
-    name = "poisoned", color = "#60c040", mods = [=], poison = 1,
+    name = "poisoned", good = false, color = "#60c040", mods = [=], poison = 1,
     about = "Poison hurts every turn and stops all healing."
   ],
   hasted = [
-    name = "hasted", color = "#40c0ff", mods = [speed = ["times", 2]],
+    name = "hasted", good = true, color = "#40c0ff", mods = [speed = ["times", 2]],
     about = "Twice as fast."
   ],
   slowed = [
-    name = "slowed", color = "#8080a0", mods = [speed = ["times", 0.5]],
+    name = "slowed", good = false, color = "#8080a0", mods = [speed = ["times", 0.5]],
     about = "Half as fast."
   ],
   confused = [
-    name = "confused", color = "#c080ff", mods = [=],
+    name = "confused", good = false, color = "#c080ff", mods = [=],
     about = "Half the steps go the wrong way."
   ],
   brave = [
-    name = "brave", color = "#ffa040", mods = [curiosity = ["plus", 1]],
+    name = "brave", good = true, color = "#ffa040", mods = [curiosity = ["plus", 1]],
     about = "Curious enough to try what is not known."
   ]
 ];
@@ -48,7 +55,7 @@ fun has(actor, key) {
   return false;
 }
 
-// Works out an actor's stats from its base, its weapon and armour, and its
+// Works out an actor's stats from its base, the items it uses and its
 // conditions.
 fun refresh(actor) {
   var base = actor.base;
@@ -58,17 +65,24 @@ fun refresh(actor) {
   actor.defense = if actor.armour != nil { items.armourOf(actor.armour) * 10 } else { base.defense };
   actor.speed = base.speed;
   actor.curiosity = base.curiosity;
-  for condition in actor.conditions {
-    for stat, mod in condition.kind.mods {
-      var value = if stat == "speed" { actor.speed } else { actor.curiosity };
-      value = if mod[0] == "times" { value * mod[1] } else { value + mod[1] };
-      if stat == "speed" { actor.speed = value; } else { actor.curiosity = value; }
+  for stat, value in DEFAULTS {
+    actor[stat] = if base[stat] != nil { base[stat] } else { value };
+  }
+  var all = for condition in actor.conditions { condition.kind.mods };
+  for item in [actor.weapon, actor.armour] .. actor.rings {
+    if item != nil { all ..= magic.mods(item); }
+  }
+  for mods in all {
+    for stat, mod in mods {
+      actor[stat] = if mod[0] == "times" { actor[stat] * mod[1] } else { actor[stat] + mod[1] };
     }
   }
 }
 
 // Gives an actor a condition for some turns; the same again lasts longer.
 fun afflict(actor, key, turns) {
+  // Wisdom stretches the good and shortens the bad.
+  turns = math.max(1, math.round(if CONDITIONS[key].good { turns * actor.wisdom } else { turns / actor.wisdom }));
   for condition in actor.conditions {
     if condition.key == key {
       if turns > condition.turns { condition.turns = turns; }
