@@ -1,0 +1,106 @@
+// A level of the dungeon: its tiles, the fields the algorithms read, and
+// what the hero remembers of it.
+import rl;
+import math;
+
+def WALL = 0;
+def FLOOR = 1;
+def DOOR = 2;        // Closed: blocks sight, opens when walked into.
+def OPEN_DOOR = 3;
+def STAIRS = 4;
+
+class Level {
+  var depth, width, height;
+  var tiles, cost, opaque, remembered;
+  var rooms, start, stairs;
+
+  fun init(self, depth, width, height, dice) {
+    self.depth = depth;
+    self.width = width;
+    self.height = height;
+    var made = rl.dungeon(width, height, dice);
+    self.tiles = made.tiles;
+    self.rooms = made.rooms;
+    self.cost = rl.field(width, height);
+    self.opaque = rl.field(width, height);
+    self.remembered = rl.field(width, height);
+    for y in range(height) {
+      for x in range(width) { self->setTile(x, y, self.tiles->get(x, y)); }
+    }
+
+    // The hero starts in the middle of a room; the stairs are in the
+    // middle of the room farthest from it.
+    var first = dice->pick(self.rooms);
+    self.start = [first.x + first.width \ 2, first.y + first.height \ 2];
+    var away = rl.dijkstra(self.cost, [self.start]);
+    var farthest = -1;
+    for room in self.rooms {
+      var x = room.x + room.width \ 2;
+      var y = room.y + room.height \ 2;
+      var distance = away->get(x, y);
+      if distance != math.inf and distance > farthest {
+        farthest = distance;
+        self.stairs = [x, y];
+      }
+    }
+    self->setTile(self.stairs[0], self.stairs[1], STAIRS);
+  }
+
+  fun tile(self, x, y) { return self.tiles->get(x, y); }
+
+  fun setTile(self, x, y, tile) {
+    self.tiles->set(x, y, tile);
+    self.cost->set(x, y, if tile == WALL { 0 } else { 1 });
+    self.opaque->set(x, y, if tile == WALL or tile == DOOR { 1 } else { 0 });
+  }
+
+  fun passable(self, x, y) {
+    var tile = self->tile(x, y);
+    return tile != nil and tile != WALL;
+  }
+
+  fun known(self, x, y) { return self.remembered->get(x, y) == 1; }
+
+  // Remembers what is in sight.
+  fun see(self, seen) {
+    for y in range(self.height) {
+      for x in range(self.width) {
+        if seen->get(x, y) == 1 { self.remembered->set(x, y, 1); }
+      }
+    }
+  }
+
+  // The cost of walking as far as the hero knows: unknown cells are taken
+  // to be floor, so that the way to them can be planned.
+  fun knownCost(self) {
+    var cost = rl.field(self.width, self.height, 1);
+    for y in range(self.height) {
+      for x in range(self.width) {
+        if self->known(x, y) and self->tile(x, y) == WALL { cost->set(x, y, 0); }
+      }
+    }
+    return cost;
+  }
+}
+
+// How a tile looks: its glyph and colours, bright in sight, dim in memory.
+def LOOKS = [
+  (WALL) = ["#", "#a09880", "#2c2820"],
+  (FLOOR) = [".", "#606060", nil],
+  (DOOR) = ["+", "#c09050", "#3c2c18"],
+  (OPEN_DOOR) = ["'", "#c09050", nil],
+  (STAIRS) = [">", "#ffffff", "#303040"]
+];
+
+def NAMES = [
+  (WALL) = "a wall of rough stone",
+  (FLOOR) = "the floor",
+  (DOOR) = "a closed door",
+  (OPEN_DOOR) = "an open door",
+  (STAIRS) = "stairs going down"
+];
+
+return [
+  WALL = WALL, FLOOR = FLOOR, DOOR = DOOR, OPEN_DOOR = OPEN_DOOR, STAIRS = STAIRS,
+  LOOKS = LOOKS, NAMES = NAMES, Level = Level
+];

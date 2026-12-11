@@ -189,14 +189,27 @@ Field fieldOfView(const Field &opaque, Point from, int radius) {
 }
 
 Field dijkstra(const Field &cost, const std::vector<Goal> &goals) {
+    Field starts(cost.width(), cost.height(), std::numeric_limits<double>::infinity());
+    for (const Goal &goal : goals) {
+        if (starts.inside(goal.at.x, goal.at.y)) {
+            starts.at(goal.at.x, goal.at.y) = std::min(starts.at(goal.at.x, goal.at.y), goal.value);
+        }
+    }
+    return dijkstra(cost, starts);
+}
+
+Field dijkstra(const Field &cost, const Field &starts) {
     constexpr double kInf = std::numeric_limits<double>::infinity();
     int width = cost.width();
     Field distances(width, cost.height(), kInf);
     Queue queue;
-    for (const Goal &goal : goals) {
-        if (!open(cost, goal.at.x, goal.at.y) || !(goal.value < distances.at(goal.at.x, goal.at.y))) continue;
-        distances.at(goal.at.x, goal.at.y) = goal.value;
-        queue.push({goal.value, goal.at.y * width + goal.at.x});
+    for (int y = 0; y < cost.height(); y++) {
+        for (int x = 0; x < width; x++) {
+            double start = starts.inside(x, y) ? starts.at(x, y) : kInf;
+            if (!std::isfinite(start) || !open(cost, x, y)) continue;
+            distances.at(x, y) = start;
+            queue.push({start, y * width + x});
+        }
     }
     auto isOpen = [&](int x, int y) { return open(cost, x, y); };
     while (!queue.empty()) {
@@ -307,6 +320,170 @@ std::vector<Point> line(Point from, Point to) {
         }
     }
     return cells;
+}
+
+// Rooms and mazes
+
+Dungeon dungeon(int width, int height, Rng &rng, const DungeonOptions &options) {
+    Dungeon result{Field(width, height, Dungeon::kWall), {}};
+    Field &tiles = result.tiles;
+    // The region of every open cell, -1 for rock.
+    std::vector<int> regions(static_cast<std::size_t>(std::max(width, 0)) * std::max(height, 0), -1);
+    int regionCount = 0;
+    auto region = [&](Point p) -> int & { return regions[static_cast<std::size_t>(p.y) * width + p.x]; };
+    auto carve = [&](Point p, double tile = Dungeon::kFloor) {
+        tiles.at(p.x, p.y) = tile;
+        region(p) = regionCount - 1;
+    };
+    if (width < 5 || height < 5) return result;
+    // The last odd row and column that can be open.
+    int right = (width - 2) % 2 == 1 ? width - 2 : width - 3;
+    int bottom = (height - 2) % 2 == 1 ? height - 2 : height - 3;
+
+    // Rooms: odd sizes at odd places, never touching.
+    for (int i = 0; i < options.roomTries; i++) {
+        int size = static_cast<int>(rng.between(1, 1 + std::max(options.roomSize, 0))) * 2 + 1;
+        int stretch = static_cast<int>(rng.between(0, 1 + size / 2)) * 2;
+        int w = size;
+        int h = size;
+        if (rng.between(0, 1) == 0) {
+            w += stretch;
+        } else {
+            h += stretch;
+        }
+        if (w > right || h > bottom) continue;
+        int x = static_cast<int>(rng.between(0, (right - w) / 2)) * 2 + 1;
+        int y = static_cast<int>(rng.between(0, (bottom - h) / 2)) * 2 + 1;
+        bool overlaps = false;
+        for (const Dungeon::Room &room : result.rooms) {
+            overlaps = overlaps || (x <= room.x + room.width && room.x <= x + w && y <= room.y + room.height &&
+                                    room.y <= y + h);
+        }
+        if (overlaps) continue;
+        result.rooms.push_back({x, y, w, h});
+        regionCount++;
+        for (int cy = y; cy < y + h; cy++) {
+            for (int cx = x; cx < x + w; cx++) carve({cx, cy});
+        }
+    }
+
+    // Mazes: a winding corridor grown into every stretch of rock left.
+    constexpr Point kDirections[4] = {{0, -1}, {1, 0}, {0, 1}, {-1, 0}};
+    auto canCarve = [&](Point p, Point d) {
+        Point to{p.x + d.x * 2, p.y + d.y * 2};
+        return to.x >= 1 && to.y >= 1 && to.x <= right && to.y <= bottom && tiles.at(to.x, to.y) == Dungeon::kWall;
+    };
+    for (int y = 1; y <= bottom; y += 2) {
+        for (int x = 1; x <= right; x += 2) {
+            if (tiles.at(x, y) != Dungeon::kWall) continue;
+            regionCount++;
+            carve({x, y});
+            std::vector<Point> cells{{x, y}};
+            int last = -1;
+            while (!cells.empty()) {
+                Point cell = cells.back();
+                std::vector<int> ways;
+                for (int d = 0; d < 4; d++) {
+                    if (canCarve(cell, kDirections[d])) ways.push_back(d);
+                }
+                if (ways.empty()) {
+                    cells.pop_back();
+                    last = -1;
+                    continue;
+                }
+                int d = 0;
+                if (last >= 0 && std::find(ways.begin(), ways.end(), last) != ways.end() &&
+                    rng.unit() >= options.winding) {
+                    d = last;
+                } else {
+                    d = ways[static_cast<std::size_t>(rng.between(0, static_cast<std::int64_t>(ways.size()) - 1))];
+                }
+                Point dir = kDirections[d];
+                carve({cell.x + dir.x, cell.y + dir.y});
+                carve({cell.x + dir.x * 2, cell.y + dir.y * 2});
+                cells.push_back({cell.x + dir.x * 2, cell.y + dir.y * 2});
+                last = d;
+            }
+        }
+    }
+
+    // Connectors: rock between two different regions.
+    struct Connector {
+        Point at;
+        std::vector<int> regions;
+    };
+    std::vector<Connector> connectors;
+    for (int y = 1; y < height - 1; y++) {
+        for (int x = 1; x < width - 1; x++) {
+            if (tiles.at(x, y) != Dungeon::kWall) continue;
+            std::vector<int> touching;
+            for (Point d : kDirections) {
+                int r = region({x + d.x, y + d.y});
+                if (r >= 0 && std::find(touching.begin(), touching.end(), r) == touching.end()) touching.push_back(r);
+            }
+            if (touching.size() >= 2) connectors.push_back({{x, y}, touching});
+        }
+    }
+
+    // Join every region into one: open a connector at random, merge what it
+    // joins, drop the connectors that now join nothing new, but keep a few
+    // of them as extra doors.
+    std::vector<int> merged(static_cast<std::size_t>(regionCount));
+    for (int i = 0; i < regionCount; i++) merged[static_cast<std::size_t>(i)] = i;
+    auto doorNear = [&](Point p) {
+        for (Point d : kDirections) {
+            if (tiles.inside(p.x + d.x, p.y + d.y) && tiles.at(p.x + d.x, p.y + d.y) == Dungeon::kDoor) return true;
+        }
+        return false;
+    };
+    int open = regionCount;
+    while (open > 1 && !connectors.empty()) {
+        auto pick = static_cast<std::size_t>(rng.between(0, static_cast<std::int64_t>(connectors.size()) - 1));
+        Connector connector = connectors[pick];
+        tiles.at(connector.at.x, connector.at.y) = Dungeon::kDoor;
+        std::vector<int> joined;
+        for (int r : connector.regions) {
+            int m = merged[static_cast<std::size_t>(r)];
+            if (std::find(joined.begin(), joined.end(), m) == joined.end()) joined.push_back(m);
+        }
+        int into = joined.front();
+        for (int &m : merged) {
+            if (std::find(joined.begin() + 1, joined.end(), m) != joined.end()) m = into;
+        }
+        open -= static_cast<int>(joined.size()) - 1;
+        std::vector<Connector> kept;
+        for (const Connector &other : connectors) {
+            if (other.at == connector.at) continue;
+            std::vector<int> joins;
+            for (int r : other.regions) {
+                int m = merged[static_cast<std::size_t>(r)];
+                if (std::find(joins.begin(), joins.end(), m) == joins.end()) joins.push_back(m);
+            }
+            if (joins.size() > 1) {
+                kept.push_back(other);
+            } else if (!doorNear(other.at) && rng.unit() < options.extraDoors) {
+                tiles.at(other.at.x, other.at.y) = Dungeon::kDoor;
+            }
+        }
+        connectors = std::move(kept);
+    }
+
+    // Fill in the dead ends, until every corridor leads somewhere.
+    for (bool changed = true; changed;) {
+        changed = false;
+        for (int y = 1; y < height - 1; y++) {
+            for (int x = 1; x < width - 1; x++) {
+                if (tiles.at(x, y) == Dungeon::kWall) continue;
+                int exits = 0;
+                for (Point d : kDirections) exits += tiles.at(x + d.x, y + d.y) != Dungeon::kWall ? 1 : 0;
+                if (exits <= 1) {
+                    tiles.at(x, y) = Dungeon::kWall;
+                    changed = true;
+                }
+            }
+        }
+    }
+    return result;
 }
 
 }  // namespace lucerna

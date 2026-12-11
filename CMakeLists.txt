@@ -10,7 +10,7 @@
 # finds it (MSYS2 has mingw-w64-ucrt-x86_64-sdl3) and downloaded and built
 # otherwise.
 cmake_minimum_required(VERSION 3.24)
-project(lucerna VERSION 0.5.0 LANGUAGES C CXX)
+project(lucerna VERSION 0.6.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -97,8 +97,9 @@ if(LUCERNA_BUILD_TESTS)
     if(LUCERNA_BUILD_APP)
         # Opens the window with no display and runs a few frames.
         add_test(NAME smoke COMMAND lucerna ${CMAKE_CURRENT_SOURCE_DIR}/games/hello/main.nox --frames 5)
+        add_test(NAME smoke_delve COMMAND lucerna ${CMAKE_CURRENT_SOURCE_DIR}/games/delve/main.nox --frames 5)
         # The same with a font from a PNG file.
         add_test(NAME smoke_font COMMAND lucerna ${CMAKE_CURRENT_SOURCE_DIR}/tests/smoke/font.nox --frames 5)
-        set_tests_properties(smoke smoke_font PROPERTIES ENVIRONMENT "SDL_VIDEO_DRIVER=dummy;SDL_RENDER_DRIVER=software")
+        set_tests_properties(smoke smoke_delve smoke_font PROPERTIES ENVIRONMENT "SDL_VIDEO_DRIVER=dummy;SDL_RENDER_DRIVER=software")
     endif()
 endif()
