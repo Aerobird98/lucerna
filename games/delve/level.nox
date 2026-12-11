@@ -12,6 +12,8 @@ def SECRET_DOOR = 5; // Looks like a wall to the hero until found; monsters
                      // know it and walk through.
 def TORCH = 6;       // A wall with a torch on it, that lights the room.
 def FUNGUS = 7;      // Floor with glowing fungus on it.
+def GRASS = 8;       // Floor with dry grass on it, that burns.
+def VENT = 9;        // A crack in the floor that puffs out swamp gas.
 def SECRET_CHANCE = 0.15;   // Of a door being secret, where it may be.
 
 // The lights of a level: torches in some rooms, fewer the deeper, and
@@ -19,6 +21,8 @@ def SECRET_CHANCE = 0.15;   // Of a door being secret, where it may be.
 def TORCH_LIGHT = [radius = 7, color = "#ff9840"];
 def FUNGUS_LIGHT = [radius = 2.5, color = "#309080"];
 fun torchChance(depth) { return math.max(0.15, 0.6 - 0.1 * depth); }
+def GRASS_CHANCE = 0.3;     // Of a room having grass.
+fun vents(depth) { return math.max(0, depth - 1) * 2; }
 
 // Tiles that are walls, to walk and to see.
 fun solid(tile) { return tile == WALL or tile == SECRET_DOOR or tile == TORCH; }
@@ -31,6 +35,9 @@ class Level {
   var scent;           // The hero's trail: the fresher, the lower (see Game.smell).
   var rooms, start, stairs;
   var lights = [];     // [x, y, radius, colour], for rl.light.
+  var gas = [=];       // By cell index (y * width + x): [kind, volume].
+  var fire = [=];      // By cell index: turns left to burn.
+  var vents = [];      // [x, y] of every vent.
   var version = 0;     // Goes up with every change of a tile.
 
   fun init(self, depth, width, height, dice) {
@@ -86,6 +93,32 @@ class Level {
       }
     }
     self->light(dice);
+    self->grow(dice);
+  }
+
+  // Grass in some rooms, and vents of swamp gas deeper down.
+  fun grow(self, dice) {
+    for room in self.rooms {
+      if not dice->chance(GRASS_CHANCE) { continue; }
+      var cx = room.x + dice->int(0, room.width - 1);
+      var cy = room.y + dice->int(0, room.height - 1);
+      var reach = dice->int(2, 4);
+      for y in range(room.y, room.y + room.height) {
+        for x in range(room.x, room.x + room.width) {
+          var far = math.abs(x - cx) + math.abs(y - cy);
+          if self->tile(x, y) == FLOOR and far <= reach + dice->int(0, 2) { self->setTile(x, y, GRASS); }
+        }
+      }
+    }
+    for i in range(vents(self.depth)) {
+      var room = dice->pick(self.rooms);
+      var x = room.x + dice->int(0, room.width - 1);
+      var y = room.y + dice->int(0, room.height - 1);
+      if self->tile(x, y) == FLOOR or self->tile(x, y) == GRASS {
+        self->setTile(x, y, VENT);
+        self.vents->push([x, y]);
+      }
+    }
   }
 
   // Torches on the walls of some rooms, and fungus in some corridors.
@@ -194,7 +227,9 @@ def LOOKS = [
   (STAIRS) = [">", "#ffffff", "#303040"],
   (SECRET_DOOR) = ["#", "#a09880", "#2c2820"],
   (TORCH) = ["#", "#ffc060", "#603010"],
-  (FUNGUS) = ["\"", "#50c0a0", nil]
+  (FUNGUS) = ["\"", "#50c0a0", nil],
+  (GRASS) = ["\"", "#70a040", nil],
+  (VENT) = ["o", "#a08060", nil]
 ];
 
 def NAMES = [
@@ -205,11 +240,13 @@ def NAMES = [
   (STAIRS) = "stairs going down",
   (SECRET_DOOR) = "a wall of rough stone",
   (TORCH) = "a torch on the wall",
-  (FUNGUS) = "glowing fungus"
+  (FUNGUS) = "glowing fungus",
+  (GRASS) = "dry grass",
+  (VENT) = "a vent of swamp gas"
 ];
 
 return [
   WALL = WALL, FLOOR = FLOOR, DOOR = DOOR, OPEN_DOOR = OPEN_DOOR, STAIRS = STAIRS, SECRET_DOOR = SECRET_DOOR,
-  TORCH = TORCH, FUNGUS = FUNGUS, solid = solid,
+  TORCH = TORCH, FUNGUS = FUNGUS, GRASS = GRASS, VENT = VENT, solid = solid,
   LOOKS = LOOKS, NAMES = NAMES, Level = Level
 ];

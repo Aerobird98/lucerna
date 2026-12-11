@@ -5,6 +5,17 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.20.0 (2026-12-11)
+
+Spreading terrain in the example game, after Brogue and Hauberk (games/delve/terrain.nox):
+
+- Gas drifts: every turn each cell shares its gas with the open cells around it, and some fades away; where two gases meet, the stronger takes the cell
+- Potions of caustic gas and confusion let out a cloud where they are drunk or shatter; whoever stands in it is poisoned or confused, unless their armour is of respiration
+- Fire: dry grass grows in some rooms and burns, spreading to the grass around and leaving bare floor; whoever stands in fire catches fire, and whoever burns sets the grass under them alight; fires light up all around
+- Firebolts set alight the grass they fly over and where they end; a new potion of incineration bursts into flames
+- Deeper down, vents puff out swamp gas, which explodes, the whole cloud at once, when fire touches it
+- New armour runics: dampening (fire does not catch on you) and the cursed immolation (now and then, when hit, it bursts into flames)
+
 ## 0.19.0 (2026-12-11)
 
 Coloured light:

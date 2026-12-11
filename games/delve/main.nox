@@ -14,6 +14,7 @@ import items;
 import stats;
 import magic;
 import runics;
+import terrain;
 import moves;
 import ui;
 
@@ -35,6 +36,7 @@ def LIT = 0.3;         // How bright a cell must be to be seen from afar.
 def DARK = 0.3;        // How bright a cell in sight shows at the least.
 def AMBIENT = "#101418";   // The light that is everywhere, too dim to see by.
 def FAR = 20;          // No one sees farther than this.
+def SPILL = 200;       // How much gas a potion lets out.
 
 screen.open([cols = COLS, rows = ROWS, title = "Lucerna: delve"]);
 
@@ -407,14 +409,7 @@ class Game {
         stats.afflict(actor, "hasted", 25);
         self->report(actor, "You feel yourself speed up.", "%(actor.Name) speeds up.");
       }
-      "caustic" {
-        stats.afflict(actor, "poisoned", 10);
-        self->report(actor, "You feel very sick.", "%(actor.Name) looks very sick.");
-      }
-      "confusion" {
-        stats.afflict(actor, "confused", 10);
-        self->report(actor, "Your head spins.", "%(actor.Name) stumbles about.");
-      }
+      "caustic", "confusion", "incineration" { self->spill(item, actor.x, actor.y); }
       "darkness" {
         stats.afflict(actor, "darkened", 50);
         self->report(actor, "Your light goes out, and your eyes get used to the dark.", "%(actor.Name) fades into the dark.");
@@ -499,6 +494,13 @@ class Game {
       self.loop->show(turn.Missile(for cell in flight.path { self->onScreen(cell[0], cell[1]) }, "*", kind.color, FLIGHT));
     }
     var wait = FLIGHT * #flight.path;
+    // Fire sets alight the grass it flies over, and where it ends.
+    if item.key == "firebolt" and #flight.path > 0 {
+      for cell in flight.path {
+        if self.level->tile(cell[0], cell[1]) == level.GRASS { terrain.ignite(self, cell[0], cell[1]); }
+      }
+      terrain.ignite(self, flight.path[-1][0], flight.path[-1][1]);
+    }
     for hit in flight.hits {
       var victim = hit;
       if runics.reflects(self, hit) {
@@ -519,7 +521,7 @@ class Game {
         victim->hurt(self, damage, caster);
         var verb = if victim->alive() { "hits" } else { "kills" };
         self->tell(caster, victim, "The %(name) %(verb) %(victim.name).");
-        if item.key == "firebolt" and victim->alive() { stats.afflict(victim, "burning", 3); }
+        if item.key == "firebolt" and victim->alive() { terrain.catch(self, victim); }
       }
       "slowness" {
         stats.afflict(victim, "slowed", 15);
@@ -595,12 +597,27 @@ class Game {
     var splashed = [self.hero];
     for monster in self.monsters { splashed->push(monster); }
     for other in splashed {
-      if other->alive() and math.abs(other.x - x) <= 1 and math.abs(other.y - y) <= 1 and not (item.key == "caustic" and runics.breathes(self, other)) {
+      if other->alive() and math.abs(other.x - x) <= 1 and math.abs(other.y - y) <= 1 {
         if other != self.hero and actor == self.hero { other->hurt(self, 0, actor); }
-        self->affect(other, item, nil);
+        if item.kind.gas == nil and item.kind.fire == nil { self->affect(other, item, nil); }
       }
     }
+    if item.kind.gas != nil or item.kind.fire != nil { self->spill(item, x, y); }
   }
+
+  // A potion of gas or fire lets it out at a cell, and it acts at once.
+  fun spill(self, item, x, y) {
+    if item.kind.gas != nil {
+      terrain.release(self, item.kind.gas, x, y, SPILL);
+      self->say(if self.seen->get(x, y) == 1 { "A cloud of %(terrain.GASES[item.kind.gas].name) billows out." } else { "You hear a hiss." });
+    } else {
+      self->burst(x, y);
+      if self.seen->get(x, y) == 1 { self->say("Flames burst out."); }
+    }
+    terrain.touch(self);
+  }
+
+  fun burst(self, x, y) { terrain.burst(self, x, y); }
 
   fun add(self, monster) {
     self.monsters->push(monster);
@@ -634,7 +651,7 @@ class Game {
 
   // The light on the level now: its own, and that of whoever carries one.
   fun lighting(self) {
-    var sources = self.level.lights .. for actor in [self.hero] .. self.monsters {
+    var sources = self.level.lights .. terrain.lights(self) .. for actor in [self.hero] .. self.monsters {
       if actor->alive() and actor.light > 0 { [actor.x, actor.y, actor.light, actor.glow] }
     };
     return rl.light(self.level.opaque, sources, AMBIENT);
@@ -827,6 +844,7 @@ class Game {
       }
     }
     self->smell();
+    terrain.update(self);
     // Brogue's passive search: a secret door next to the hero may show.
     self->search(1, 0.1);
     if self.telepathy > 0 {
@@ -849,6 +867,8 @@ fun describe(x, y) {
   var monster = game->actorAt(x, y);
   if monster != nil and game->sees(monster) { return monster->describe(); }
   var name = level.NAMES[game.level->tile(x, y)];
+  var on = if game.seen->get(x, y) == 1 { terrain.describe(game, x, y) } else { nil };
+  if on != nil { name = on .. " over " .. name; }
   var item = game->itemAt(x, y);
   if item != nil and item.seen { name = item->name(game.lore) .. " on " .. name; }
   if game.seen->get(x, y) == 1 { return "You see %(name)."; }
@@ -1062,6 +1082,8 @@ fun draw() {
       var look = level.LOOKS[map->tile(x, y)];
       if seen->get(x, y) == 1 {
         screen.put(SIDEBAR + vx, LOG_ROWS + vy, look[0], look[1], look[2]);
+        var on = terrain.look(game, x, y);
+        if on != nil { screen.put(SIDEBAR + vx, LOG_ROWS + vy, on[0], on[1], on[2]); }
       } else {
         // Remembered: the same, darker and grey.
         screen.put(SIDEBAR + vx, LOG_ROWS + vy, look[0], "#383838", if look[2] != nil { "#141414" } else { nil });
