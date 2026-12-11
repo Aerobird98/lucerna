@@ -1,0 +1,178 @@
+// What runics do, after Brogue (their data is in magic.nox). Two moments
+// call them, for the hero and monsters alike:
+//
+// - hit(game, attacker, target): after a blow lands, for the runics of the
+//   attacker's weapon.
+// - hurt(game, defender, attacker, damage): before a blow lands, for the
+//   runics of the defender's armour and rings; gives the damage left.
+//
+// and two questions: reflects(game, actor), whether something thrown or
+// cast at the actor turns away, and breathes(actor), whether splashed gas
+// leaves it alone. A runic shows itself the first time the hero sees it
+// work (game.reveal).
+import math;
+import turn;
+import items;
+import magic;
+import stats;
+
+def BAD_CHANCE = 0.15;   // How often a cursed runic works, as in Brogue.
+
+// The items an actor uses whose runic works at a moment ("hit" or "hurt").
+fun runicsOf(actor, moment) {
+  var all = [actor.weapon, actor.armour] .. actor.rings;
+  return for item in all {
+    if item != nil and item.suffix != nil and magic.SUFFIXES[item.suffix].runic == moment { item }
+  };
+}
+
+// Brogue's chance for a good runic to work: 1 - (1 - p) ** (enchantment
+// times m), where m is less for a weapon that hits hard anyway.
+fun chance(item, strength) {
+  var p = magic.SUFFIXES[item.suffix].chance;
+  if p == nil { return 0; }
+  var enchant = items.enchantOf(item, strength);
+  if enchant <= 0 { return 0; }
+  var m = 1;
+  if item.kind.damage != nil { m = 1 - math.min(0.99, (item.kind.damage[0] + item.kind.damage[1]) / 2 / 18); }
+  return 1 - (1 - p) ** (enchant * m);
+}
+
+fun hit(game, attacker, target) {
+  var dice = game.dice;
+  for item in runicsOf(attacker, "hit") {
+    if not target->alive() { return; }
+    var worked = false;
+    match item.suffix {
+      "speed" {
+        if dice->chance(chance(item, attacker.strength)) {
+          attacker.energy += turn.COST;
+          game->report(attacker, "You strike in a blur.", "%(attacker.Name) strikes in a blur.");
+          worked = true;
+        }
+      }
+      "quietus" {
+        if dice->chance(chance(item, attacker.strength)) {
+          game->report(target, "", "%(target.Name) falls dead.");
+          target->hurt(game, target.hp, attacker);
+          worked = true;
+        }
+      }
+      "slaying" {
+        if target.breed != nil and target.breed.name == item.slays {
+          game->report(target, "", "%(target.Name) is slain.");
+          target->hurt(game, target.hp, attacker);
+          worked = true;
+        }
+      }
+      "paralysis", "slowing", "confusion" {
+        if dice->chance(chance(item, attacker.strength)) {
+          var condition = match item.suffix { "paralysis" { "paralysed" } "slowing" { "slowed" } } else { "confused" };
+          stats.afflict(target, condition, if condition == "paralysed" { 5 } else { 10 });
+          game->report(target, "You are %(condition)!", "%(target.Name) is %(condition).");
+          worked = true;
+        }
+      }
+      "mercy" {
+        if dice->chance(BAD_CHANCE) {
+          target.hp = math.min(target.maxHp, target.hp + target.maxHp \ 2);
+          game->report(target, "You look healthier.", "%(target.Name) looks healthier.");
+          worked = true;
+        }
+      }
+      "plenty" {
+        if target.breed != nil and dice->chance(BAD_CHANCE) { worked = game->clone(target); }
+      }
+    }
+    if worked { game->reveal(attacker, item); }
+  }
+}
+
+// The enemies next to an actor: the monsters for the hero, the hero for a
+// monster.
+fun enemiesNear(game, actor) {
+  var near = fun(other) { return other->alive() and math.abs(other.x - actor.x) <= 1 and math.abs(other.y - actor.y) <= 1; };
+  if actor == game.hero { return for monster in game.monsters { if near(monster) { monster } }; }
+  return if near(game.hero) { [game.hero] } else { [] };
+}
+
+fun hurt(game, defender, attacker, damage) {
+  var dice = game.dice;
+  for item in runicsOf(defender, "hurt") {
+    var enchant = math.max(0, item.enchant);
+    var worked = false;
+    match item.suffix {
+      "immunity" {
+        if attacker.breed != nil and attacker.breed.name == item.slays {
+          damage = 0;
+          worked = true;
+        }
+      }
+      "absorption" {
+        var absorbed = math.min(damage, dice->int(0, enchant));
+        if absorbed > 0 {
+          damage -= absorbed;
+          worked = true;
+        }
+      }
+      "mutuality" {
+        var others = for enemy in enemiesNear(game, defender) { if enemy != attacker { enemy } };
+        others = others[:enchant];
+        if #others > 0 and damage > 1 {
+          var share = damage \ (#others + 1);
+          for other in others { other->hurt(game, share, defender); }
+          damage -= share * #others;
+          worked = share > 0;
+        }
+      }
+      "reprisal" {
+        if enchant > 0 and math.abs(attacker.x - defender.x) <= 1 and math.abs(attacker.y - defender.y) <= 1 {
+          attacker->hurt(game, math.max(1, math.round(damage * enchant / 10)), defender);
+          game->report(attacker, "You are hurt in turn.", "%(attacker.Name) is hurt in turn.");
+          worked = true;
+        }
+      }
+      "vulnerability" { worked = true; }   // See exposed.
+      "burden" {
+        if dice->chance(0.1) {
+          item.strength += 1;
+          stats.refresh(defender);
+          game->report(defender, "Your %(item.kind.name) feels heavier.", "");
+          worked = true;
+        }
+      }
+    }
+    if worked { game->reveal(defender, item); }
+  }
+  return damage;
+}
+
+// Whether every blow at an actor hits.
+fun exposed(actor) {
+  for item in runicsOf(actor, "hurt") { if item.suffix == "vulnerability" { return true; } }
+  return false;
+}
+
+// Whether what is thrown or cast at an actor turns away: a chance that
+// grows with the enchantment.
+fun reflects(game, actor) {
+  for item in runicsOf(actor, "hurt") {
+    if item.suffix == "reflection" and item.enchant > 0 and game.dice->chance(1 - 0.85 ** item.enchant) {
+      game->reveal(actor, item);
+      return true;
+    }
+  }
+  return false;
+}
+
+fun breathes(game, actor) {
+  for item in runicsOf(actor, "hurt") {
+    if item.suffix == "respiration" {
+      game->reveal(actor, item);
+      return true;
+    }
+  }
+  return false;
+}
+
+return [hit = hit, hurt = hurt, exposed = exposed, reflects = reflects, breathes = breathes];

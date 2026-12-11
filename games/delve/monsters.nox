@@ -135,6 +135,7 @@ class Monster is turn.Actor {
       self.healing = 0;
       self.hp += 1;
     }
+    if stats.has(self, "paralysed") { return actions.Rest(); }
     var near = game->toHero()->get(self.x, self.y);
     if self.asleep {
       if near <= game->noise() and game.dice->chance(0.25) { self->wake(game); }
@@ -195,7 +196,7 @@ class Monster is turn.Actor {
     return self->wander(game);
   }
 
-  // Now and then, a throw at the hero from afar, when nothing is in the way
+  // Now and then, a throw or a bolt at the hero from afar, when nothing is in the way
   // and no mate would be splashed.
   fun aim(self, game) {
     var hero = game.hero;
@@ -208,6 +209,7 @@ class Monster is turn.Actor {
         if mate->alive() and math.abs(mate.x - hero.x) <= 1 and math.abs(mate.y - hero.y) <= 1 { return nil; }
       }
     }
+    if item.kind.bolt == true { return actions.Use(item, [hero.x, hero.y]); }
     return actions.Throw(item, hero.x, hero.y);
   }
 
@@ -308,7 +310,7 @@ fun populate(game) {
           var monster = Monster(breed, x, y);
           monster.lore = game.lore->mind(breed.knows, breed.learns);
           // Some start with an item of their own.
-          if breed.carries and dice->chance(0.5) { game->give(monster, items.random(dice, map.depth)); }
+          if breed.carries and dice->chance(0.5) { game->give(monster, items.random(dice, map.depth, BREEDS->keys())); }
           monster.asleep = asleep;
           monster.pack = pack;
           pack->push(monster);
