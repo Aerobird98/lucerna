@@ -34,7 +34,7 @@ def THROW_RANGE = 10;  // How far, in steps, an item flies,
 def FLIGHT = 0.025;    // and how many seconds each step takes.
 def STEP_TIME = 0.03; // Seconds between two steps of the autopilot.
 def SAVE = "delve.save";   // The saved game (see Game.save).
-def VERSION = "0.23";      // A game saved by another version is not
+def VERSION = "0.24";      // A game saved by another version is not
                            // played again: the same actions may not do the
                            // same there.
 def SAVE_EVERY = 25;       // Actions between two saves, besides on quitting.
@@ -93,6 +93,10 @@ class Hero is turn.Actor {
   var clock = 0;
   var turns = 0;
   var ready = true;   // Whether the hero may act this frame: once a frame.
+  var moves = [];      // Known and in use, and how often each was seen
+  var slots = [];      // made: see moves.nox.
+  var watched = [=];
+  var cooldowns = [=];
 
   fun nextAction(self, game) {
     if stats.has(self, "paralysed") { return actions.Rest(); }
@@ -376,10 +380,10 @@ class Game {
   }
 
   // After a blow lands on a target still alive: what the attacker's
-  // weapon runics and its breed's moves do.
+  // weapon runics and its moves do.
   fun landed(self, attacker, target) {
     runics.hit(self, attacker, target);
-    if attacker.breed != nil and target->alive() { moves.hit(self, attacker, target); }
+    if target->alive() { moves.hit(self, attacker, target); }
   }
 
   // A runic that the hero sees work shows itself.
@@ -399,7 +403,7 @@ class Game {
       var y = monster.y + spot[1];
       if self.level->passable(x, y) and self->actorAt(x, y) == nil {
         var twin = monsters.Monster(monster.breed, x, y);
-        twin.lore = self.lore->mind(monster.breed.knows, monster.breed.learns);
+        twin.lore = self.lore->mind(monster.breed.knows, monster.breed.learns.items);
         twin.pack = monster.pack;
         twin.pack->push(twin);
         twin.target = monster.target;
@@ -695,6 +699,22 @@ class Game {
     return far <= monster.sight * monster.sight + monster.sight and self.light.brightness->get(hero.x, hero.y) >= LIT;
   }
 
+  // Whether one actor sees another, by the rules above: the hero's sight,
+  // a monster's of the hero, and, between monsters, the same rule as a
+  // monster's. Asleep, nobody sees anything.
+  fun beholds(self, watcher, other) {
+    if watcher == self.hero { return self->sees(other); }
+    if watcher.asleep { return false; }
+    if other == self.hero { return self->spots(watcher); }
+    if not self->inSight(watcher.x, watcher.y, other.x, other.y) { return false; }
+    var dx = watcher.x - other.x;
+    var dy = watcher.y - other.y;
+    var far = dx * dx + dy * dy;
+    var dark = watcher.darkvision;
+    if far <= dark * dark + dark { return true; }
+    return far <= watcher.sight * watcher.sight + watcher.sight and self.light.brightness->get(other.x, other.y) >= LIT;
+  }
+
   // The light on the level now: its own, and that of whoever carries one.
   fun lighting(self) {
     var sources = self.level.lights .. terrain.lights(self) .. for actor in [self.hero] .. self.monsters {
@@ -786,7 +806,8 @@ class Game {
   // replay that does not fit stops.
   fun replayed(self) {
     if self.next >= #self.replay { return nil; }
-    var action = actions.load(self.replay[self.next], self.hero);
+    var saved = self.replay[self.next];
+    var action = if saved[0] == "move" { moves.Make(saved[1], saved[2], saved[3]) } else { actions.load(saved, self.hero) };
     self.next += 1;
     if action == nil {
       self->say("The saved game does not fit this version of the game: it goes on from here.");
@@ -796,7 +817,7 @@ class Game {
   }
 
   fun recorded(self, action) {
-    var saved = actions.save(action, self.hero);
+    var saved = if action is moves.Make { ["move", action.key, action.x, action.y] } else { actions.save(action, self.hero) };
     if saved == nil { saved = ["rest"]; }
     self.record->push(saved);
     if self.replay == nil and #self.record % SAVE_EVERY == 0 { self->save(); }
@@ -994,17 +1015,77 @@ fun aim(item) {
     return math.max(math.abs(a.x - hero.x), math.abs(a.y - hero.y)) < math.max(math.abs(b.x - hero.x), math.abs(b.y - hero.y));
   });
   var first = if #targets > 0 { [targets[0].x, targets[0].y] } else { [hero.x, hero.y] };
-  return [mode = "target", item = item, cast = item.kind.bolt == true, targets = targets, next = 1, x = first[0], y = first[1]];
+  return [mode = "target", item = item, cast = item != nil and item.kind.bolt == true, targets = targets, next = 1, x = first[0], y = first[1]];
 }
 
 fun throwAt(x, y) {
   var hero = game.hero;
   if x == hero.x and y == hero.y {
-    game->say("Throw it where? Pick a spot first.");
+    game->say("Where? Pick a spot first.");
     return;
   }
-  hero.order = if menu.cast { actions.Use(menu.item, [x, y]) } else { actions.Throw(menu.item, x, y) };
+  hero.order = if menu.move != nil { moves.Make(menu.move, x, y) } else if menu.cast { actions.Use(menu.item, [x, y]) } else { actions.Throw(menu.item, x, y) };
   menu = nil;
+}
+
+// Makes a move in use: at once, or after aiming. A move that works by
+// itself only says so.
+fun useMove(key) {
+  var hero = game.hero;
+  if key == nil {
+    game->say("You use no move there. a: your moves.");
+    return;
+  }
+  var move = moves.MOVES[key];
+  if move.when != "sees" {
+    game->say("%(move.name->upper()[0])%(move.name[1:]) works by itself.");
+    return;
+  }
+  if not moves.ready(hero, key) {
+    game->say("You cannot %(move.name) again yet.");
+    return;
+  }
+  if move.aim == nil {
+    hero.order = moves.Make(key, hero.x, hero.y);
+    return;
+  }
+  menu = aim(nil);
+  menu.move = key;
+  menu.cast = true;
+  menu.verb = move.name;
+}
+
+// The moves screen: a letter puts a known move to use, or takes it off.
+fun movesKey(name) {
+  var hero = game.hero;
+  var known = hero.moves;
+  var pages = math.max(1, (#known + ui.PAGE - 1) \ ui.PAGE);
+  match name {
+    "escape" {
+      menu = nil;
+      return;
+    }
+    "pagedown", "right", "space" {
+      menu.page = (menu.page + 1) % pages;
+      return;
+    }
+    "pageup", "left" {
+      menu.page = (menu.page + pages - 1) % pages;
+      return;
+    }
+  }
+  var i = ui.letterIndex(name);
+  if i == nil { return; }
+  i += menu.page * ui.PAGE;
+  if i >= #known { return; }
+  var key = known[i];
+  if key in hero.slots {
+    hero.slots = for other in hero.slots { if other != key { other } };
+  } else if #hero.slots >= moves.SLOTS {
+    game->say("You use %(moves.SLOTS) moves already: take one off first.");
+  } else {
+    hero.slots->push(key);
+  }
 }
 
 fun menuKey(name) {
@@ -1032,6 +1113,10 @@ fun menuKey(name) {
   }
   if menu.mode == "log" {
     menu = nil;
+    return;
+  }
+  if menu.mode == "moves" {
+    movesKey(name);
     return;
   }
   if name == "escape" {
@@ -1156,6 +1241,8 @@ fun key(name) {
     "i" { menu = [mode = "pack", page = 0]; }
     "t" { menu = [mode = "throw", page = 0]; }
     "m" { menu = [mode = "log"]; }
+    "a" { menu = [mode = "moves", page = 0]; }
+    "1", "2" { useMove(hero.slots[num(name) - 1]); }
     "s" { game->autopilot(autopilot.Search()); }
     "d", ">", "shift+period" {
       var map = game.level;
@@ -1312,6 +1399,8 @@ fun draw() {
     ui.messages(game, SIDEBAR + 2, LOG_ROWS + 1, VIEW_WIDTH - 4, VIEW_HEIGHT - 3);
   } else if aiming {
     ui.aiming(game, menu, SIDEBAR + 1, LOG_ROWS);
+  } else if menu != nil and menu.mode == "moves" {
+    ui.moves(game, menu, SIDEBAR + 2, LOG_ROWS + 1, VIEW_WIDTH - 4);
   } else if menu != nil {
     ui.pack(game, menu, SIDEBAR + 2, LOG_ROWS + 1, VIEW_WIDTH - 4);
   }
