@@ -13,6 +13,7 @@ In the example game, weight and a pack with pages:
 - What an actor carries is its load (`stats.refresh`, the same for the hero and monsters): every point over its strength makes it 10% slower and louder, and at one and a half times its strength it cannot move
 - Nobody picks up what would make it unable to move; monsters and the autopilot also leave what would slow them down, and go only for what does not (this replaces the four items a monster could carry, and the 26 of the hero)
 - The pack has no limit of letters any more: it shows pages of 20 items, lettered a to t, that left and right turn; the pack and the sidebar show the load
+- Fix: a brave hero on autopilot drew its chance to try an unknown item from the game's dice, which a replay never draws again, so the replay could go another way; it has a generator of its own now
 - Saves of 0.22 do not load
 
 ## 0.22.0 (2026-12-11)
