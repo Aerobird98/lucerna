@@ -51,9 +51,13 @@ fun sidebar(game, width, rows, describe) {
   screen.put(1, 3, "@", "#ffd040");
   screen.print(3, 3, "You", "#ffffff");
   bar(1, 4, width - 2, "Health", hero.hp, hero.maxHp, "#802020", "#301010");
-  if hero.pilot != nil { screen.print(1, 5, "(%(hero.pilot.name))", "#8080c0"); }
+  var weapon = if hero.weapon != nil { hero.weapon->name(game.lore) } else { "bare hands" };
+  screen.print(1, 5, "%(weapon) %(hero.damage[0])-%(hero.damage[1])"[:width - 2], "#a0a0a0");
+  screen.print(1, 6, "Armour %(hero.defense \ 10)", "#a0a0a0");
+  if game.telepathy > 0 { screen.print(1, 7, "Telepathic", "#c040c0"); }
+  if hero.pilot != nil { screen.print(1, 8, "(%(hero.pilot.name))", "#8080c0"); }
   // The monsters in sight, with their health, as Brogue lists them.
-  var y = 7;
+  var y = 10;
   for monster in game->visible()[:4] {
     var breed = monster.breed;
     screen.put(1, y, breed.glyph, breed.color);
@@ -74,8 +78,74 @@ fun sidebar(game, width, rows, describe) {
     line = if #line == 0 { word } else { line .. " " .. word };
   }
   if #line > 0 { screen.print(1, y, line, "#a0a0a0"); }
-  var keys = ["x  explore", "d >  to the stairs", "z  rest", "click  travel"];
+  var keys = ["x  explore", "d >  to the stairs", "z  rest", "i  pack", "click  travel"];
   for i, key in keys { screen.print(1, rows - #keys - 1 + i, key, "#505060"); }
 }
 
-return [Log = Log, sidebar = sidebar];
+// Text broken into lines of at most width.
+fun wrap(text, width) {
+  var lines = [];
+  var line = "";
+  for word in text->split(" ") {
+    if #line + #word + 1 > width and #line > 0 {
+      lines->push(line);
+      line = "";
+    }
+    line = if #line == 0 { word } else { line .. " " .. word };
+  }
+  if #line > 0 { lines->push(line); }
+  return lines;
+}
+
+// A box of lines over the map, on black.
+fun box(x, y, width, lines) {
+  screen.fill(x - 1, y - 1, width + 2, #lines + 2, " ", nil, "#000000");
+  for i, line in lines { screen.print(x, y + i, line[0], line[1]); }
+}
+
+// The pack's screens: its list, one item with what can be done with it,
+// or the list of what a scroll of enchanting can work on.
+fun pack(game, menu, x, y, width) {
+  var hero = game.hero;
+  var lines = [];
+  if menu.mode == "item" {
+    var item = menu.item;
+    var using = if item == hero.weapon { " (in hand)" } else if item == hero.armour { " (worn)" } else { "" };
+    lines->push([item.letter .. ") " .. item->name(game.lore) .. using, "#ffffff"]);
+    lines->push(["", nil]);
+    for line in wrap(item->describe(game.lore), width) { lines->push([line, "#a0a0a0"]); }
+    lines->push(["", nil]);
+    var use = match item.kind.category {
+      "potion" { "drink" }
+      "scroll" { "read" }
+      "weapon" { "wield" }
+    } else { "wear" };
+    lines->push(["u  %(use)    d  drop    escape  back", "#8080c0"]);
+  } else {
+    var title = if menu.mode == "pack" { "Your pack: a letter to look closer, escape to close." } else { "Enchant what? A letter, or escape." };
+    lines->push([title, "#ffffff"]);
+    lines->push(["", nil]);
+    for item in game.hero.backpack {
+      var using = if item == hero.weapon { " (in hand)" } else if item == hero.armour { " (worn)" } else { "" };
+      var usable = menu.mode == "pack" or item.kind.category == "weapon" or item.kind.category == "armour";
+      lines->push([item.letter .. ") " .. item->name(game.lore) .. using, if usable { "#d0d0d0" } else { "#505050" }]);
+    }
+  }
+  box(x, y, width, lines);
+}
+
+// The end of a game, won or lost.
+fun ending(game, x, y) {
+  var hero = game.hero;
+  var by = if hero.killer != nil { hero.killer.name->replace("the ", "a ") } else { "something" };
+  var lines = if game.won {
+    ["You escape the dungeon!", "After %(hero.turns) turns.", "", "Enter: play again    escape: quit"]
+  } else {
+    ["You die on depth %(game.level.depth),", "killed by %(by) after %(hero.turns) turns.", "", "Enter: play again    escape: quit"]
+  };
+  var width = 0;
+  for line in lines { width = math.max(width, #line); }
+  box(x - width \ 2, y - 2, width, for line in lines { [line, "#ffffff"] });
+}
+
+return [Log = Log, sidebar = sidebar, pack = pack, ending = ending];

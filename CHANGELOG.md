@@ -5,6 +5,17 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.8.0 (2026-12-11)
+
+Items for the example game:
+
+- delve has potions (healing, telepathy, descent) and scrolls (enchanting, magic mapping) that look different in every game and are known once used, and weapons and armour that differ only in their numbers, which a scroll of enchanting raises
+- A lettered backpack (`i`), with a screen for each item to use or drop it
+- Using, dropping and picking up are actions any actor can take, and every actor has its own knowledge of the items, so monsters can learn to use them later
+- The autopilot picks up the items it sees, takes up better weapons and armour, and drinks a known potion of healing when badly hurt; it never tries an unknown item
+- Bigger rooms, and items and monsters in proportion to the rooms
+- A box at the end of a game tells how it went
+
 ## 0.7.0 (2026-12-11)
 
 Monsters for the example game, and levels larger than the screen:
