@@ -4,7 +4,8 @@
 // conditions that last some turns.
 //
 // The turn loop and the actions read plain fields (accuracy, defense,
-// damage, speed, curiosity, stealth, regen, awareness, wisdom, sight);
+// damage, speed, curiosity, strength, stealth, regen, awareness, wisdom,
+// sight);
 // refresh() works them out again whenever something that changes them
 // comes or goes.
 import items;
@@ -12,7 +13,7 @@ import magic;
 import math;
 
 // What a base leaves out is the same for everyone.
-def DEFAULTS = [stealth = 1, regen = 9, awareness = 1, wisdom = 1, sight = 9];
+def DEFAULTS = [strength = 12, stealth = 1, regen = 9, awareness = 1, wisdom = 1, sight = 9];
 
 // Kinds of conditions. mods: what each adds to (or, as times, multiplies)
 // a stat while it lasts; poison hurts every turn; confused walks at
@@ -59,10 +60,6 @@ fun has(actor, key) {
 // conditions.
 fun refresh(actor) {
   var base = actor.base;
-  actor.accuracy = if actor.weapon != nil { items.accuracyOf(actor.weapon) } else { base.accuracy };
-  actor.damage = if actor.weapon != nil { items.damageOf(actor.weapon) } else { base.damage };
-  // A point of armour is 10 of defense, as in Brogue.
-  actor.defense = if actor.armour != nil { items.armourOf(actor.armour) * 10 } else { base.defense };
   actor.speed = base.speed;
   actor.curiosity = base.curiosity;
   for stat, value in DEFAULTS {
@@ -77,6 +74,12 @@ fun refresh(actor) {
       actor[stat] = if mod[0] == "times" { actor[stat] * mod[1] } else { actor[stat] + mod[1] };
     }
   }
+  // The weapon and armour, as strong as the actor is now.
+  var strength = actor.strength;
+  actor.accuracy = if actor.weapon != nil { items.accuracyOf(actor.weapon, strength) } else { base.accuracy };
+  actor.damage = if actor.weapon != nil { items.damageOf(actor.weapon, strength) } else { base.damage };
+  // A point of armour is 10 of defense, as in Brogue.
+  actor.defense = if actor.armour != nil { items.armourOf(actor.armour, strength) * 10 } else { base.defense };
 }
 
 // Gives an actor a condition for some turns; the same again lasts longer.
