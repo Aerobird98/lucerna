@@ -6,11 +6,11 @@
 #   ctest --test-dir build --output-on-failure
 #   build/lucerna games/hello/main.nox
 #
-# SDL3 and FreeType are taken from the system when CMake finds them (MSYS2
-# has mingw-w64-ucrt-x86_64-sdl3 and -freetype) and downloaded and built
+# SDL3 (3.4 or newer, for SDL_LoadPNG) is taken from the system when CMake
+# finds it (MSYS2 has mingw-w64-ucrt-x86_64-sdl3) and downloaded and built
 # otherwise.
 cmake_minimum_required(VERSION 3.24)
-project(lucerna VERSION 0.2.0 LANGUAGES C CXX)
+project(lucerna VERSION 0.3.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -45,40 +45,13 @@ add_library(lucerna_script STATIC src/script/script.cpp)
 target_link_libraries(lucerna_script PUBLIC lucerna_core PRIVATE nox::nox)
 target_compile_options(lucerna_script PRIVATE ${LUCERNA_WARNINGS})
 
-# The font: the glyph atlas, drawn with FreeType from the font built into
-# the program. Knows nothing of SDL.
-find_package(Freetype QUIET)
-if(NOT FREETYPE_FOUND)
-    message(STATUS "FreeType not found: downloading it")
-    include(FetchContent)
-    set(FT_DISABLE_ZLIB ON CACHE BOOL "" FORCE)
-    set(FT_DISABLE_BZIP2 ON CACHE BOOL "" FORCE)
-    set(FT_DISABLE_PNG ON CACHE BOOL "" FORCE)
-    set(FT_DISABLE_HARFBUZZ ON CACHE BOOL "" FORCE)
-    set(FT_DISABLE_BROTLI ON CACHE BOOL "" FORCE)
-    FetchContent_Declare(freetype
-        GIT_REPOSITORY https://gitlab.freedesktop.org/freetype/freetype.git
-        GIT_TAG VER-2-13-3
-        GIT_SHALLOW TRUE
-        EXCLUDE_FROM_ALL)
-    FetchContent_MakeAvailable(freetype)
-    add_library(Freetype::Freetype ALIAS freetype)
-endif()
-
-set(LUCERNA_FONT ${CMAKE_CURRENT_SOURCE_DIR}/assets/fonts/JetBrainsMonoNL-Regular.ttf)
-add_custom_command(
-    OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/font_data.cpp
-    COMMAND ${CMAKE_COMMAND} -DINPUT=${LUCERNA_FONT} -DOUTPUT=${CMAKE_CURRENT_BINARY_DIR}/font_data.cpp
-        -DNAME=kFont -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/embed.cmake
-    DEPENDS ${LUCERNA_FONT} ${CMAKE_CURRENT_SOURCE_DIR}/cmake/embed.cmake
-    COMMENT "Building the font into the program")
-add_library(lucerna_font STATIC src/font/atlas.cpp ${CMAKE_CURRENT_BINARY_DIR}/font_data.cpp)
+# The font: pixel fonts and the glyph atlas. Knows nothing of SDL.
+add_library(lucerna_font STATIC src/font/font.cpp src/font/atlas.cpp)
 target_include_directories(lucerna_font PUBLIC src)
-target_link_libraries(lucerna_font PRIVATE Freetype::Freetype)
 target_compile_options(lucerna_font PRIVATE ${LUCERNA_WARNINGS})
 
 if(LUCERNA_BUILD_APP)
-    find_package(SDL3 CONFIG QUIET)
+    find_package(SDL3 3.4 CONFIG QUIET)
     if(NOT SDL3_FOUND)
         message(STATUS "SDL3 not found: downloading it")
         include(FetchContent)
@@ -93,7 +66,7 @@ if(LUCERNA_BUILD_APP)
         FetchContent_MakeAvailable(SDL3)
     endif()
 
-    add_executable(lucerna src/app/main.cpp src/app/view.cpp)
+    add_executable(lucerna src/app/main.cpp src/app/view.cpp src/app/fonts.cpp)
     target_link_libraries(lucerna PRIVATE lucerna_script lucerna_font SDL3::SDL3)
     target_compile_options(lucerna PRIVATE ${LUCERNA_WARNINGS})
     if(WIN32 AND TARGET SDL3::SDL3-shared)
@@ -114,6 +87,8 @@ if(LUCERNA_BUILD_TESTS)
     if(LUCERNA_BUILD_APP)
         # Opens the window with no display and runs a few frames.
         add_test(NAME smoke COMMAND lucerna ${CMAKE_CURRENT_SOURCE_DIR}/games/hello/main.nox --frames 5)
-        set_tests_properties(smoke PROPERTIES ENVIRONMENT "SDL_VIDEO_DRIVER=dummy;SDL_RENDER_DRIVER=software")
+        # The same with a font from a PNG file.
+        add_test(NAME smoke_font COMMAND lucerna ${CMAKE_CURRENT_SOURCE_DIR}/tests/smoke/font.nox --frames 5)
+        set_tests_properties(smoke smoke_font PROPERTIES ENVIRONMENT "SDL_VIDEO_DRIVER=dummy;SDL_RENDER_DRIVER=software")
     endif()
 endif()

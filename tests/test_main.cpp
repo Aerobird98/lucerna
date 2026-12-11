@@ -8,10 +8,11 @@
 //   - name.error, if present, must be found in the script's error, and
 //     the script must have failed; without it, it must not have failed.
 #include <algorithm>
-#include <cstdlib>
+#include <cstdint>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
+#include <optional>
 #include <sstream>
 #include <string>
 #include <vector>
@@ -20,6 +21,7 @@
 #include "core/grid.hpp"
 #include "core/utf8.hpp"
 #include "font/atlas.hpp"
+#include "font/font.hpp"
 #include "script/script.hpp"
 
 using namespace lucerna;
@@ -85,52 +87,80 @@ static void testGrid() {
     CHECK(grid.at(4, 2).bg == Color::fromHex(0x102030));
 }
 
+// A picture of 16 by 16 glyphs, each [w] by [h] pixels: 'A' is a solid
+// glyph, '?' its top row only, the rest empty. Opaque black and white, or
+// with transparency.
+static std::vector<std::uint8_t> picture(int w, int h, bool transparent) {
+    std::vector<std::uint8_t> rgba(static_cast<std::size_t>(16 * w) * 16 * h * 4, 0);
+    for (std::size_t i = 0; i < rgba.size(); i += 4) rgba[i + 3] = transparent ? 0 : 255;
+    auto ink = [&](int index, int x, int y) {
+        std::size_t at = (static_cast<std::size_t>(index / 16 * h + y) * 16 * w + index % 16 * w + x) * 4;
+        rgba[at] = rgba[at + 1] = rgba[at + 2] = rgba[at + 3] = 255;
+    };
+    for (int y = 0; y < h; y++) {
+        for (int x = 0; x < w; x++) ink('A', x, y);
+    }
+    for (int x = 0; x < w; x++) ink('?', x, 0);
+    return rgba;
+}
+
+static void testFont() {
+    std::string error;
+    std::vector<std::uint8_t> rgba = picture(2, 3, false);
+    CHECK(!Font::fromPixels(rgba.data(), 31, 48, error) && !error.empty());
+
+    for (bool transparent : {false, true}) {
+        rgba = picture(2, 3, transparent);
+        std::optional<Font> font = Font::fromPixels(rgba.data(), 32, 48, error);
+        CHECK(font.has_value());
+        if (!font) return;
+        CHECK(font->glyphWidth() == 2 && font->glyphHeight() == 3 && font->unit() == 3);
+        // Empty glyphs are missing, except the space.
+        CHECK(font->chars().size() == 3);
+    }
+
+    // Magenta is empty in an opaque picture.
+    rgba = picture(2, 3, false);
+    for (std::size_t i = 0; i < rgba.size(); i += 4) {
+        if (rgba[i] == 0) rgba[i] = rgba[i + 2] = 255;
+    }
+    std::optional<Font> font = Font::fromPixels(rgba.data(), 32, 48, error);
+    CHECK(font && font->chars().size() == 3);
+
+    CHECK(kCodePage437['@'] == U'@' && kCodePage437[1] == U'☺' && kCodePage437[219] == U'█');
+}
+
 static void testAtlas() {
     std::string error;
-    std::optional<Atlas> built = Atlas::build(kFont, kFontSize, 20, error);
-    CHECK(built.has_value());
-    if (!built) return;
-    const Atlas &atlas = *built;
+    std::vector<std::uint8_t> rgba = picture(2, 3, true);
+    std::optional<Font> font = Font::fromPixels(rgba.data(), 32, 48, error);
+    CHECK(font.has_value());
+    if (!font) return;
+    Atlas atlas(*font, 4);
+    CHECK(atlas.scale() == 4 && atlas.cellSize() == 12);
     auto at = [&](char32_t glyph, int x, int y) {
         int slot = atlas.slot(glyph);
         return atlas.pixels()[static_cast<std::size_t>(atlas.slotY(slot) + y) * atlas.width() + atlas.slotX(slot) + x];
     };
 
-    CHECK(atlas.glyphCount() == 1363);
-    CHECK(atlas.has(U'@') && atlas.has(U'\u2500') && atlas.has(U'\u00b7'));
+    CHECK(atlas.glyphCount() == 3 && atlas.has(U'A') && atlas.has(U' ') && !atlas.has(U'@'));
     // A glyph the font does not have is drawn as '?'.
-    CHECK(!atlas.has(U'\u2663'));
-    CHECK(atlas.slot(U'\u2663') == atlas.slot(U'?'));
+    CHECK(atlas.slot(U'@') == atlas.slot(U'?'));
+    // Slot 0 is solid.
+    CHECK(atlas.pixels()[0] == 255 && atlas.pixels()[11] == 255);
 
-    // Slot 0 is solid; a space is empty.
-    CHECK(atlas.pixels()[0] == 255 && atlas.pixels()[19] == 255);
-    bool blank = true;
-    for (int y = 0; y < 20; y++) {
-        for (int x = 0; x < 20; x++) blank = blank && at(U' ', x, y) == 0;
+    // 'A' is 2x3 pixels, 8x12 at scale 4, centred: 2 empty columns a side.
+    bool sharp = true;
+    for (int y = 0; y < 12; y++) {
+        for (int x = 0; x < 12; x++) {
+            bool inside = x >= 2 && x < 10;
+            sharp = sharp && at(U'A', x, y) == (inside ? 255 : 0);
+            // '?' is the top row: 4 pixels high.
+            sharp = sharp && at(U'?', x, y) == (inside && y < 4 ? 255 : 0);
+            sharp = sharp && at(U' ', x, y) == 0;
+        }
     }
-    CHECK(blank);
-
-    // An ordinary glyph sits in the middle, clear of the cell's sides.
-    bool sides = true;
-    bool ink = false;
-    for (int y = 0; y < 20; y++) {
-        sides = sides && at(U'@', 0, y) == 0 && at(U'@', 19, y) == 0;
-        for (int x = 0; x < 20; x++) ink = ink || at(U'@', x, y) > 0;
-    }
-    CHECK(sides && ink);
-
-    // Nothing is stretched: a horizontal line keeps the font's width,
-    // clear of the cell's sides, and is as thick as a vertical one.
-    int across = 0;
-    int down = 0;
-    bool clear = true;
-    for (int i = 0; i < 20; i++) {
-        clear = clear && at(U'\u2500', 0, i) == 0 && at(U'\u2500', 19, i) == 0;
-        across += at(U'\u2500', 10, i);
-        down += at(U'\u2502', i, 10);
-    }
-    CHECK(clear);
-    CHECK(across > 0 && std::abs(across - down) < 64);
+    CHECK(sharp);
 }
 
 static bool readFile(const fs::path &path, std::string &out) {
@@ -206,6 +236,7 @@ int main(int argc, char **argv) {
     testColor();
     testUtf8();
     testGrid();
+    testFont();
     testAtlas();
 
     int scripts = 0;
