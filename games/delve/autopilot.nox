@@ -93,7 +93,7 @@ class Run {
     // Stairs or an item underfoot are worth a stop, after the first step.
     if self.steps > 0 and (map->tile(hero.x, hero.y) == level.STAIRS or game->itemAt(hero.x, hero.y) != nil) { return nil; }
     var ahead = map->tile(hero.x + self.dx, hero.y + self.dy);
-    if ahead != level.FLOOR and ahead != level.OPEN_DOOR and ahead != level.STAIRS { return nil; }
+    if not (ahead in [level.FLOOR, level.OPEN_DOOR, level.STAIRS, level.GRASS, level.FUNGUS]) { return nil; }
     self.steps += 1;
     return actions.Walk(self.dx, self.dy);
   }

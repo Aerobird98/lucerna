@@ -1,0 +1,241 @@
+// What spreads over the level by itself, after Brogue and Hauberk: gas
+// that drifts and thins out, fire that eats grass, and gas that burns.
+// update() runs once a turn of the hero's:
+//
+// - Vents puff out swamp gas now and then.
+// - Gas spreads: every cell shares its gas evenly with the open cells
+//   around it, and some of it fades away. Where two gases meet, the
+//   stronger one takes the cell.
+// - Fire burns down; on grass it spreads to the grass around and leaves
+//   bare floor. Fire that touches swamp gas makes it explode, the whole
+//   cloud at once.
+// - Whoever stands in gas suffers its condition; whoever stands in fire
+//   catches fire, and whoever burns sets the grass under it alight.
+//
+// The same holds for the hero and monsters. Armour of respiration keeps
+// gas out, armour of dampening keeps fire off (see runics.nox).
+import math;
+import level;
+import stats;
+import runics;
+
+// condition: what it does to whoever breathes it; fade: how much of it
+// goes each turn; color: 0xrrggbb, shown on the cells it fills.
+def GASES = [
+  caustic = [name = "caustic gas", condition = "poisoned", fade = 0.03, color = 0x50a030],
+  confusion = [name = "confusion gas", condition = "confused", fade = 0.03, color = 0x9060d0],
+  methane = [name = "swamp gas", explodes = true, fade = 0.01, color = 0x705030]
+];
+
+def LEAST = 0.3;          // Less gas than this in a cell is gone.
+def BREATHED = 1;         // Gas from this much on does something.
+def GRASS_FIRE = [3, 5];  // Turns grass burns,
+def FLOOR_FIRE = [1, 2];  // and bare floor, of what is thrown on it.
+def SPREAD = 0.35;        // The chance for fire to catch the grass next to it.
+def PUFF = [chance = 0.08, volume = 8];   // Of a vent, every turn.
+def BLAST = [3, 9];       // The damage of a cell of exploding gas.
+def FIRE_LIGHT = [radius = 3, color = "#ff7020"];
+def FLAMES = ["#ff3000", "#ff8000", "#ffc040"];
+
+fun index(map, x, y) { return y * map.width + x; }
+fun cell(map, i) { return [i % map.width, i \ map.width]; }
+
+// Lets a gas out into a cell.
+fun release(game, key, x, y, volume) {
+  var map = game.level;
+  var i = index(map, x, y);
+  var there = map.gas[i];
+  if there == nil or there.kind == key {
+    map.gas[i] = [kind = key, volume = volume + (if there != nil { there.volume } else { 0 })];
+  } else if volume > there.volume {
+    map.gas[i] = [kind = key, volume = volume];
+  }
+}
+
+// Sets a cell alight, if it can burn: grass burns longer.
+fun ignite(game, x, y) {
+  var map = game.level;
+  if not map->passable(x, y) { return; }
+  var turns = if map->tile(x, y) == level.GRASS { GRASS_FIRE } else { FLOOR_FIRE };
+  var i = index(map, x, y);
+  var burn = game.dice->int(turns[0], turns[1]);
+  if map.fire[i] == nil or map.fire[i] < burn { map.fire[i] = burn; }
+}
+
+// Fire all around a cell: a potion of incineration, or armour of
+// immolation.
+fun burst(game, x, y) {
+  for dy in range(-1, 2) {
+    for dx in range(-1, 2) { ignite(game, x + dx, y + dy); }
+  }
+}
+
+fun spread(game) {
+  var map = game.level;
+  var next = [=];
+  var open = fun(x, y) { return map.opaque->get(x, y) == 0 and map->passable(x, y); };
+  for i, gas in map.gas {
+    var at = cell(map, i);
+    var cells = [i];
+    for dy in range(-1, 2) {
+      for dx in range(-1, 2) {
+        if (dx != 0 or dy != 0) and open(at[0] + dx, at[1] + dy) { cells->push(index(map, at[0] + dx, at[1] + dy)); }
+      }
+    }
+    var share = gas.volume * (1 - GASES[gas.kind].fade) / #cells;
+    for c in cells {
+      var there = next[c];
+      if there == nil {
+        next[c] = [kind = gas.kind, volume = share, strength = [(gas.kind) = share]];
+      } else {
+        there.volume += share;
+        there.strength[gas.kind] = (if there.strength[gas.kind] != nil { there.strength[gas.kind] } else { 0 }) + share;
+        if there.strength[gas.kind] > there.strength[there.kind] { there.kind = gas.kind; }
+      }
+    }
+  }
+  map.gas = [=];
+  for i, gas in next {
+    if gas.volume >= LEAST { map.gas[i] = [kind = gas.kind, volume = gas.volume]; }
+  }
+}
+
+// Every cell of swamp gas touching [i], and touching those, explodes.
+fun explode(game, i) {
+  var map = game.level;
+  var queue = [i];
+  var blown = [];
+  for #queue > 0 {
+    var c = queue->pop();
+    var gas = map.gas[c];
+    if gas == nil or not GASES[gas.kind].explodes { continue; }
+    map.gas[c] = nil;
+    blown->push(c);
+    var at = cell(map, c);
+    for dy in range(-1, 2) {
+      for dx in range(-1, 2) {
+        if map->passable(at[0] + dx, at[1] + dy) { queue->push(index(map, at[0] + dx, at[1] + dy)); }
+      }
+    }
+  }
+  if #blown == 0 { return; }
+  var heard = false;
+  for c in blown {
+    var at = cell(map, c);
+    ignite(game, at[0], at[1]);
+    if game.seen->get(at[0], at[1]) == 1 {
+      game->flash(at[0], at[1], game.dice->pick(FLAMES));
+      heard = true;
+    }
+    var actor = game->actorAt(at[0], at[1]);
+    if actor != nil {
+      actor->hurt(game, game.dice->int(BLAST[0], BLAST[1]), [name = "an explosion"]);
+      game->report(actor, "You are caught in the explosion!", "%(actor.Name) is caught in the explosion.");
+    }
+  }
+  game->say(if heard { "The gas explodes!" } else { "You hear an explosion." });
+}
+
+fun burn(game) {
+  var map = game.level;
+  var dice = game.dice;
+  var fires = for i, turns in map.fire { [i, turns] };
+  for pair in fires {
+    var i = pair[0];
+    var at = cell(map, i);
+    for dy in range(-1, 2) {
+      for dx in range(-1, 2) {
+        var x = at[0] + dx;
+        var y = at[1] + dy;
+        var near = index(map, x, y);
+        if map.gas[near] != nil and GASES[map.gas[near].kind].explodes { explode(game, near); }
+        if map->tile(x, y) == level.GRASS and map.fire[near] == nil and dice->chance(SPREAD) { ignite(game, x, y); }
+      }
+    }
+    if pair[1] <= 1 {
+      map.fire[i] = nil;
+      if map->tile(at[0], at[1]) == level.GRASS { map->setTile(at[0], at[1], level.FLOOR); }
+    } else {
+      map.fire[i] = pair[1] - 1;
+    }
+  }
+}
+
+// An actor catches fire, unless its armour keeps fire off.
+fun catch(game, actor) {
+  if runics.dampens(game, actor) { return; }
+  var had = stats.has(actor, "burning");
+  stats.afflict(actor, "burning", 3);
+  if not had { game->report(actor, "You catch fire!", "%(actor.Name) catches fire."); }
+}
+
+// What gas and fire do to whoever is in them, and what the burning do to
+// the grass.
+fun touch(game) {
+  var map = game.level;
+  for actor in [game.hero] .. game.monsters {
+    if not actor->alive() { continue; }
+    var i = index(map, actor.x, actor.y);
+    var gas = map.gas[i];
+    if gas != nil and gas.volume >= BREATHED and GASES[gas.kind].condition != nil and not runics.breathes(game, actor) {
+      var condition = GASES[gas.kind].condition;
+      var had = stats.has(actor, condition);
+      stats.afflict(actor, condition, math.min(10, math.ceil(gas.volume)));
+      if not had {
+        game->report(actor, "You breathe in the %(GASES[gas.kind].name).", "%(actor.Name) breathes in the %(GASES[gas.kind].name).");
+      }
+    }
+    if map.fire[i] != nil { catch(game, actor); }
+    if stats.has(actor, "burning") and map->tile(actor.x, actor.y) == level.GRASS { ignite(game, actor.x, actor.y); }
+  }
+}
+
+fun update(game) {
+  var map = game.level;
+  for vent in map.vents {
+    if game.dice->chance(PUFF.chance) { release(game, "methane", vent[0], vent[1], PUFF.volume); }
+  }
+  spread(game);
+  burn(game);
+  touch(game);
+}
+
+// The light of the fires, as rl.light takes it.
+fun lights(game) {
+  var map = game.level;
+  return for i, turns in map.fire { [i % map.width, i \ map.width, FIRE_LIGHT.radius, FIRE_LIGHT.color] };
+}
+
+// A colour 0xrrggbb times f.
+fun dim(color, f) {
+  var r = math.round((color \ 65536) * f);
+  var g = math.round((color \ 256 % 256) * f);
+  var b = math.round((color % 256) * f);
+  return r * 65536 + g * 256 + b;
+}
+
+// How a cell looks with what is on it: a flame, or the gas's colour behind
+// the tile; nil for neither.
+fun look(game, x, y) {
+  var map = game.level;
+  var i = index(map, x, y);
+  if map.fire[i] != nil { return ["^", game.dice->pick(FLAMES), nil]; }
+  var gas = map.gas[i];
+  if gas != nil { return [nil, nil, dim(GASES[gas.kind].color, math.min(1, gas.volume / 8))]; }
+  return nil;
+}
+
+// Words for the pointer.
+fun describe(game, x, y) {
+  var map = game.level;
+  var i = index(map, x, y);
+  if map.fire[i] != nil { return "fire"; }
+  var gas = map.gas[i];
+  if gas != nil and gas.volume >= BREATHED { return GASES[gas.kind].name; }
+  return nil;
+}
+
+return [
+  GASES = GASES, release = release, ignite = ignite, burst = burst, catch = catch, touch = touch,
+  update = update, lights = lights, look = look, describe = describe
+];
