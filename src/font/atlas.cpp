@@ -2,7 +2,6 @@
 
 #include <ft2build.h>
 #include FT_FREETYPE_H
-#include FT_ADVANCES_H
 
 #include <algorithm>
 #include <cmath>
@@ -11,8 +10,6 @@
 namespace lucerna {
 
 namespace {
-
-bool stretched(char32_t glyph) { return glyph >= 0x2500 && glyph <= 0x259f; }
 
 struct Library {
     FT_Library library = nullptr;
@@ -85,34 +82,12 @@ std::optional<Atlas> Atlas::build(const unsigned char *font, std::size_t size, i
         int slot = static_cast<int>(i) + 1;
         int left = atlas.slotX(slot);
         int top = atlas.slotY(slot);
-        bool stretch = stretched(glyph);
-
-        int originX = 0;
-        int base = baseline;
-        FT_Int32 flags = FT_LOAD_RENDER | FT_LOAD_TARGET_LIGHT;
-        if (stretch) {
-            // Unhinted, the font's line is exactly the cell's height: scale
-            // the advance onto the cell's width and move the glyph up by the
-            // fraction that puts the ascender on the cell's top edge, so
-            // that the edges fall on whole pixels.
-            FT_UInt glyphIndex = FT_Get_Char_Index(face, glyph);
-            FT_Fixed advance = 0;
-            FT_Get_Advance(face, glyphIndex, FT_LOAD_NO_SCALE, &advance);
-            double width = advance * scale;
-            double top = std::ceil(ascender);
-            FT_Matrix matrix{static_cast<FT_Fixed>(std::lround(cellSize / width * 65536)), 0, 0, 0x10000};
-            FT_Vector delta{0, static_cast<FT_Pos>(std::lround((top - ascender) * 64))};
-            FT_Set_Transform(face, &matrix, &delta);
-            flags = FT_LOAD_RENDER | FT_LOAD_NO_HINTING;
-            base = static_cast<int>(top);
-        }
-        if (FT_Load_Char(face, glyph, flags) == 0) {
+        if (FT_Load_Char(face, glyph, FT_LOAD_RENDER | FT_LOAD_TARGET_LIGHT) == 0) {
             FT_GlyphSlot rendered = face->glyph;
-            if (!stretch) originX = static_cast<int>(std::lround((cellSize - rendered->advance.x / 64.0) / 2));
-            blit(rendered->bitmap, left, top, originX, base, rendered->bitmap_left, rendered->bitmap_top, cellSize,
-                 atlas.width_, atlas.pixels_);
+            int originX = static_cast<int>(std::lround((cellSize - rendered->advance.x / 64.0) / 2));
+            blit(rendered->bitmap, left, top, originX, baseline, rendered->bitmap_left, rendered->bitmap_top,
+                 cellSize, atlas.width_, atlas.pixels_);
         }
-        if (stretch) FT_Set_Transform(face, nullptr, nullptr);
         atlas.slots_[glyph] = slot;
     }
 
