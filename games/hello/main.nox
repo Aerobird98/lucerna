@@ -1,5 +1,6 @@
 // Hello: walk an @ around a room. Arrow keys, hjkl or the keypad move;
-// Escape quits. Edit this file and press F5 to see the change.
+// the mouse shows what is under it; Escape quits. Edit this file and press
+// F5 to see the change.
 import screen;
 
 def COLS = 40;
@@ -8,6 +9,7 @@ screen.open([cols = COLS, rows = ROWS, title = "Lucerna: hello"]);
 
 var hero = [x = 10, y = 8];
 var message = "Welcome! Arrow keys move, Escape quits.";
+var pointer = nil;
 
 def moves = [
   up = [0, -1], down = [0, 1], left = [-1, 0], right = [1, 0],
@@ -17,9 +19,10 @@ def moves = [
 ];
 
 // The room: walls around the edge of the map and a pillar in the middle.
+fun pillar(x, y) { return x >= 18 and x <= 21 and y >= 7 and y <= 9; }
+
 fun wall(x, y) {
-  if x == 0 or y == 0 or x == COLS - 1 or y == ROWS - 3 { return true; }
-  return x >= 18 and x <= 21 and y >= 7 and y <= 9;
+  return x == 0 or y == 0 or x == COLS - 1 or y == ROWS - 3 or pillar(x, y);
 }
 
 fun key(name) {
@@ -37,19 +40,54 @@ fun key(name) {
   }
 }
 
+// The glyph of a wall: a solid block for the pillar, box drawing that
+// follows its neighbours for the walls around the room.
+fun wallGlyph(x, y) {
+  if pillar(x, y) { return "▓"; }
+  var up = wall(x, y - 1) and y > 0;
+  var down = wall(x, y + 1) and y < ROWS - 3;
+  var left = wall(x - 1, y) and x > 0;
+  var right = wall(x + 1, y) and x < COLS - 1;
+  if left and right and down { return "┬"; }
+  if left and right and up { return "┴"; }
+  if up and down and right { return "├"; }
+  if up and down and left { return "┤"; }
+  if right and down { return "┌"; }
+  if left and down { return "┐"; }
+  if right and up { return "└"; }
+  if left and up { return "┘"; }
+  if up or down { return "│"; }
+  return "─";
+}
+
+fun describe(x, y) {
+  if x == hero.x and y == hero.y { return "That is you."; }
+  if y >= ROWS - 2 { return ""; }
+  if wall(x, y) { return "A wall of rough stone."; }
+  return "The floor.";
+}
+
 fun draw() {
   screen.clear();
   for y in range(ROWS - 2) {
     for x in range(COLS) {
       if wall(x, y) {
-        screen.put(x, y, "#", "#a0a0a0", "#303030");
+        screen.put(x, y, wallGlyph(x, y), "#a0a0a0", "#202020");
       } else {
-        screen.put(x, y, ".", "#505050");
+        screen.put(x, y, "·", "#505050");
       }
     }
   }
   screen.put(hero.x, hero.y, "@", "#ffd040");
+  if pointer != nil {
+    screen.put(pointer.x, pointer.y, screen.get(pointer.x, pointer.y), nil, "#304060");
+  }
   screen.print(1, ROWS - 1, message, "#c0c0c0");
 }
 
-screen.run([key = key, draw = draw]);
+screen.run([
+  key = key,
+  draw = draw,
+  hover = fun(x, y) { pointer = [x = x, y = y]; },
+  click = fun(x, y, button) { message = describe(x, y); }
+]);
