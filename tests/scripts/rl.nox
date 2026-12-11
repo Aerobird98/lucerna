@@ -81,4 +81,21 @@ try { a->int(5, 1); assert(false); } else e { assert(e.kind == "argument"); }
 try { b->restore("nope"); assert(false); } else e { assert(e.kind == "argument"); }
 try { rl.field(0, 5); assert(false); } else e { assert(e.kind == "argument"); }
 
+// A dungeon: tiles and rooms, the same for the same seed.
+var level = rl.dungeon(31, 21, rl.rng(3));
+assert(level.tiles.width == 31 and #level.rooms > 0);
+var room = level.rooms[0];
+assert(level.tiles->get(room.x, room.y) == 1 and room.width >= 3);
+var again = rl.dungeon(31, 21, rl.rng(3), [winding = 0.4]);
+var same = true;
+for y in range(21) { for x in range(31) { same = same and level.tiles->get(x, y) == again.tiles->get(x, y); } }
+assert(same);
+try { rl.dungeon(31, 21, rl.rng(3), [winding = 2]); assert(false); } else e { assert(e.kind == "argument"); }
+
+// Start values from a field, as a flee map does.
+var starts = rl.field(9, 5, math.inf);
+starts->set(7, 1, 0);
+var fromField = rl.dijkstra(cost, starts);
+assert(fromField->get(1, 3) == toGoal->get(1, 3));
+
 screen.print(0, 5, "ok");

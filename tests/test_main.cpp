@@ -13,6 +13,7 @@
 #include <filesystem>
 #include <fstream>
 #include <iostream>
+#include <limits>
 #include <optional>
 #include <sstream>
 #include <string>
@@ -104,6 +105,64 @@ static std::vector<std::uint8_t> picture(int w, int h, bool transparent) {
     }
     for (int x = 0; x < w; x++) ink('?', x, 0);
     return rgba;
+}
+
+// Every dungeon is one piece, walled in, with rooms and no dead ends.
+static void testDungeon() {
+    for (int seed = 1; seed <= 20; seed++) {
+        Rng rng(static_cast<std::uint64_t>(seed));
+        int width = seed % 2 == 0 ? 60 : 59;
+        int height = 31;
+        Dungeon level = dungeon(width, height, rng, {});
+        const Field &tiles = level.tiles;
+        bool walled = true;
+        for (int x = 0; x < width; x++) walled = walled && tiles.at(x, 0) == 0 && tiles.at(x, height - 1) == 0;
+        for (int y = 0; y < height; y++) walled = walled && tiles.at(0, y) == 0 && tiles.at(width - 1, y) == 0;
+        CHECK(walled);
+        CHECK(level.rooms.size() >= 5);
+
+        // Flood from the first room over open cells, four ways.
+        std::vector<char> reached(static_cast<std::size_t>(width) * height, 0);
+        std::vector<Point> todo{{level.rooms[0].x, level.rooms[0].y}};
+        reached[static_cast<std::size_t>(todo[0].y) * width + todo[0].x] = 1;
+        int open = 0;
+        bool noDeadEnds = true;
+        for (int y = 0; y < height; y++) {
+            for (int x = 0; x < width; x++) {
+                if (tiles.at(x, y) == 0) continue;
+                open++;
+                int exits = (tiles.at(x + 1, y) != 0) + (tiles.at(x - 1, y) != 0) + (tiles.at(x, y + 1) != 0) +
+                            (tiles.at(x, y - 1) != 0);
+                noDeadEnds = noDeadEnds && exits >= 2;
+            }
+        }
+        int count = 0;
+        while (!todo.empty()) {
+            Point p = todo.back();
+            todo.pop_back();
+            count++;
+            for (Point d : {Point{1, 0}, Point{-1, 0}, Point{0, 1}, Point{0, -1}}) {
+                Point n{p.x + d.x, p.y + d.y};
+                auto at = static_cast<std::size_t>(n.y) * width + n.x;
+                if (tiles.at(n.x, n.y) != 0 && !reached[at]) {
+                    reached[at] = 1;
+                    todo.push_back(n);
+                }
+            }
+        }
+        CHECK(count == open);
+        CHECK(noDeadEnds);
+    }
+    // The same seed, the same dungeon.
+    Rng a(5);
+    Rng b(5);
+    Dungeon first = dungeon(41, 21, a, {});
+    Dungeon second = dungeon(41, 21, b, {});
+    bool same = first.rooms.size() == second.rooms.size();
+    for (int y = 0; y < 21; y++) {
+        for (int x = 0; x < 41; x++) same = same && first.tiles.at(x, y) == second.tiles.at(x, y);
+    }
+    CHECK(same);
 }
 
 static void testFont() {
@@ -276,6 +335,20 @@ static void testRl() {
     (void)closedOpaque;
     CHECK(path(closed, {0, 0}, {2, 1}).empty());
 
+    // Start values from a field: the same as goals from a list.
+    Field starts(cost.width(), cost.height(), std::numeric_limits<double>::infinity());
+    starts.at(1, 1) = 0;
+    Field fromField = dijkstra(cost, starts);
+    bool sameMap = true;
+    for (int y = 0; y < cost.height(); y++) {
+        for (int x = 0; x < cost.width(); x++) {
+            double a = fromField.at(x, y);
+            double b = distances.at(x, y);
+            sameMap = sameMap && (a == b || (std::isinf(a) && std::isinf(b)));
+        }
+    }
+    CHECK(sameMap);
+
     std::vector<Point> cells = line({0, 0}, {4, 2});
     CHECK(cells.size() == 5 && cells.front() == (Point{0, 0}) && cells.back() == (Point{4, 2}));
     CHECK(line({3, 3}, {3, 3}).size() == 1);
@@ -357,6 +430,7 @@ int main(int argc, char **argv) {
     testUtf8();
     testGrid();
     testRl();
+    testDungeon();
     testFont();
     testAtlas();
 

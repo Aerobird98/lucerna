@@ -1,0 +1,50 @@
+// What actors do: each action is a command with perform(game, actor), as
+// the turn loop wants (see lib/turn.nox in the engine).
+import turn;
+import level;
+
+class OpenDoor {
+  var x, y;
+  fun init(self, x, y) { self.x = x; self.y = y; }
+  fun perform(self, game, actor) {
+    game.level->setTile(self.x, self.y, level.OPEN_DOOR);
+    return turn.succeed();
+  }
+}
+
+class Rest {
+  fun perform(self, game, actor) { return turn.succeed(); }
+}
+
+class Descend {
+  fun perform(self, game, actor) {
+    if game.level->tile(actor.x, actor.y) != level.STAIRS { return turn.fail("There are no stairs here."); }
+    game->descend();
+    return turn.succeed();
+  }
+}
+
+class Walk {
+  var dx, dy;
+  fun init(self, dx, dy) { self.dx = dx; self.dy = dy; }
+  fun perform(self, game, actor) {
+    if self.dx == 0 and self.dy == 0 { return turn.instead(Rest()); }
+    var x = actor.x + self.dx;
+    var y = actor.y + self.dy;
+    var map = game.level;
+    match map->tile(x, y) {
+      level.WALL, nil { return turn.fail("There is a wall in the way."); }
+      level.DOOR { return turn.instead(OpenDoor(x, y)); }
+    }
+    // No cutting corners, as the paths do not.
+    if self.dx != 0 and self.dy != 0 and
+        (not map->passable(actor.x + self.dx, actor.y) or not map->passable(actor.x, actor.y + self.dy)) {
+      return turn.fail("There is no room to step around the corner.");
+    }
+    actor.x = x;
+    actor.y = y;
+    return turn.succeed();
+  }
+}
+
+return [Walk = Walk, OpenDoor = OpenDoor, Rest = Rest, Descend = Descend];
