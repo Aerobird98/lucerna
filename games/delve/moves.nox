@@ -1,11 +1,18 @@
-// What a kind of monster can do besides walking and hitting, after
-// Hauberk's moves. A breed lists its moves (monsters.BREEDS); each is data
-// here: when it may be used, how likely, and how many of the monster's
-// turns it then waits. The moves are made of what everyone already has:
-// actions, conditions, and the bolts of scrolls (game.bolt).
+// What an actor can do besides walking and hitting, after Hauberk's
+// moves. Each move is data here: when it may be used, how likely a monster
+// tries it, how many of the user's turns it then waits, and how many times
+// one has to see it to learn it. The moves are made of what everyone
+// already has: actions, conditions, and the bolts of scrolls (game.bolt).
 //
-// when: "sees", tried while the monster hunts the hero in sight, before it
-// walks; "hit", tried when the monster's blow lands.
+// Everyone, the hero and monsters alike, knows some moves (`moves`) and
+// uses at most SLOTS of them (`slots`). A monster starts with its breed's;
+// it learns, by seeing them used, only those its breed lists in
+// `learns.moves`, and puts one to use if it has a slot free. The hero
+// learns any it sees used often enough, and picks which to use.
+//
+// when: "sees", made at an enemy in sight (aim: what it needs, "far" a
+// clear shot from two steps or more, "lunge" an enemy two steps away,
+// nil nothing); "hit", made by itself when the user's blow lands.
 import math;
 import turn;
 import actions;
@@ -13,24 +20,51 @@ import stats;
 import items;
 
 def MOVES = [
-  howl = [when = "sees", chance = 0.3, wait = 20, about = "It howls, and wakes up and calls every monster that hears it."],
-  poison = [when = "hit", chance = 0.3, about = "Its bite may poison."],
-  lunge = [when = "sees", chance = 0.5, wait = 5, about = "It lunges from two steps away, and that blow always hits."],
-  firebolt = [when = "sees", chance = 0.35, wait = 4, about = "It casts firebolts."],
-  slowness = [when = "sees", chance = 0.2, wait = 10, about = "It casts bolts of slowness."]
+  howl = [
+    name = "howl", when = "sees", chance = 0.3, wait = 20, learn = 3,
+    about = "It howls, and wakes up and calls every monster that hears it.",
+    yours = "You howl a challenge: every monster that hears it wakes up and comes for you."
+  ],
+  poison = [
+    name = "poison", when = "hit", chance = 0.3, learn = 4,
+    about = "Its bite may poison.",
+    yours = "Your blows may poison. It works by itself while in use."
+  ],
+  lunge = [
+    name = "lunge", when = "sees", aim = "lunge", chance = 0.5, wait = 5, learn = 3,
+    about = "It lunges from two steps away, and that blow always hits.",
+    yours = "You lunge at a monster two steps away, and that blow always hits."
+  ],
+  firebolt = [
+    name = "firebolt", when = "sees", aim = "far", chance = 0.35, wait = 4, learn = 5,
+    about = "It casts firebolts.",
+    yours = "You cast a firebolt, as the scroll does."
+  ],
+  slowness = [
+    name = "slowness", when = "sees", aim = "far", chance = 0.2, wait = 10, learn = 5,
+    about = "It casts bolts of slowness.",
+    yours = "You cast a bolt of slowness, as the scroll does."
+  ]
 ];
 
+def SLOTS = 2;   // Moves in use at once, for everyone.
 def HOWL = 14;   // How far a howl carries, in steps.
 
+// Everyone that hears it wakes up and comes to (x, y): the hero, for a
+// monster's howl; the howler itself, for the hero's challenge.
 class Howl {
+  var x, y;
+  fun init(self, x, y) {
+    self.x = x;
+    self.y = y;
+  }
   fun perform(self, game, actor) {
-    game->report(actor, "", "%(actor.Name) howls!");
-    if not game->sees(actor) { game->say("You hear a howl."); }
-    var hero = game.hero;
+    game->report(actor, "You howl!", "%(actor.Name) howls!");
+    if actor != game.hero and not game->sees(actor) { game->say("You hear a howl."); }
     for monster in game.monsters {
       if monster != actor and monster->alive() and math.max(math.abs(monster.x - actor.x), math.abs(monster.y - actor.y)) <= HOWL {
         if monster.asleep { monster->wake(game); }
-        monster->spot(hero.x, hero.y);
+        monster->spot(self.x, self.y);
       }
     }
     return turn.succeed();
@@ -48,7 +82,7 @@ class Lunge {
   fun perform(self, game, actor) {
     actor.x = self.x;
     actor.y = self.y;
-    game->report(actor, "", "%(actor.Name) lunges!");
+    game->report(actor, "You lunge!", "%(actor.Name) lunges!");
     var attack = actions.Attack(self.target);
     attack.sure = true;
     return turn.instead(attack);
@@ -65,53 +99,109 @@ class Cast {
   }
   fun perform(self, game, actor) {
     var item = items.Item(self.key);
-    game->report(actor, "", "%(actor.Name) casts %(item.kind.name)!");
+    game->report(actor, "You cast %(item.kind.name)!", "%(actor.Name) casts %(item.kind.name)!");
     game->bolt(actor, item, [self.x, self.y]);
     return turn.succeed();
   }
 }
 
-fun ready(monster, key) {
-  var until = monster.cooldowns[key];
-  return until == nil or until <= monster.turns;
+fun ready(actor, key) {
+  var until = actor.cooldowns[key];
+  return until == nil or until <= actor.turns;
 }
 
-// A move to make now at the hero in sight, or nil.
+fun far(a, x, y) { return math.max(math.abs(a.x - x), math.abs(a.y - y)); }
+
+// The cell a lunge from an actor at (x, y) passes, or nil if there is no
+// lunge there: two steps away, on a straight or slanting line, free.
+fun lungeThrough(game, actor, x, y) {
+  if far(actor, x, y) != 2 or not game->clearShot(actor, x, y) { return nil; }
+  var mx = actor.x + (x - actor.x) \ 2;
+  var my = actor.y + (y - actor.y) \ 2;
+  if math.abs(x - actor.x) == 1 { mx = actor.x; }
+  if math.abs(y - actor.y) == 1 { my = actor.y; }
+  if not game.level->passable(mx, my) or game->actorAt(mx, my) != nil { return nil; }
+  return [mx, my];
+}
+
+// Whether an actor may learn a move.
+fun learns(actor, key) {
+  if key in actor.moves { return false; }
+  return actor.breed == nil or key in actor.breed.learns.moves;
+}
+
+// An actor knows a move from now on, and uses it if it has a slot free;
+// the hero chooses for itself (the moves screen).
+fun learn(game, actor, key) {
+  actor.moves->push(key);
+  if #actor.slots < SLOTS { actor.slots->push(key); }
+  var name = MOVES[key].name;
+  game->report(actor, "You have learned to %(name), from seeing it done! (a: your moves)", "%(actor.Name) has learned to %(name)!");
+}
+
+// Everyone who sees a move made counts it; seen often enough, it is
+// learned, by the same rule of sight for the hero and monsters.
+fun witness(game, actor, key) {
+  var watchers = [game.hero] .. game.monsters;
+  for watcher in watchers {
+    if watcher == actor or not watcher->alive() or not learns(watcher, key) { continue; }
+    if not game->beholds(watcher, actor) { continue; }
+    var count = (if watcher.watched[key] == nil { 0 } else { watcher.watched[key] }) + 1;
+    watcher.watched[key] = count;
+    if count >= MOVES[key].learn { learn(game, watcher, key); }
+  }
+}
+
+// Making a move at a cell: the same action for the hero and monsters,
+// and what the hero's saved game keeps. It fails if the move is not in
+// use or not ready, or does not fit the cell.
+class Make {
+  var key, x, y;
+  fun init(self, key, x, y) {
+    self.key = key;
+    self.x = x;
+    self.y = y;
+  }
+  fun perform(self, game, actor) {
+    var move = MOVES[self.key];
+    if move == nil or not (self.key in actor.slots) or move.when != "sees" { return turn.fail("You cannot do that."); }
+    if not ready(actor, self.key) { return turn.fail("You cannot %(move.name) again yet."); }
+    var action = nil;
+    if move.aim == "far" {
+      if far(actor, self.x, self.y) >= 2 and game->clearShot(actor, self.x, self.y) { action = Cast(self.key, self.x, self.y); }
+    } else if move.aim == "lunge" {
+      var through = lungeThrough(game, actor, self.x, self.y);
+      var target = game->actorAt(self.x, self.y);
+      if through != nil and target != nil { action = Lunge(target, through[0], through[1]); }
+    } else {
+      // A monster's howl calls the others to its enemy; the hero's, to
+      // the hero.
+      action = if actor == game.hero { Howl(actor.x, actor.y) } else { Howl(self.x, self.y) };
+    }
+    if action == nil { return turn.fail("There is no %(move.name) there."); }
+    if move.wait != nil { actor.cooldowns[self.key] = actor.turns + move.wait; }
+    witness(game, actor, self.key);
+    return turn.instead(action);
+  }
+}
+
+// A move for a monster to make now at the hero in sight, or nil.
 fun choose(game, monster) {
   var hero = game.hero;
-  var dice = game.dice;
-  var far = math.max(math.abs(monster.x - hero.x), math.abs(monster.y - hero.y));
-  for key in monster.breed.moves {
+  for key in monster.slots {
     var move = MOVES[key];
-    if move.when != "sees" or not ready(monster, key) or not dice->chance(move.chance) { continue; }
-    var action = nil;
-    match key {
-      "howl" { action = Howl(); }
-      "lunge" {
-        if far == 2 and game->clearShot(monster, hero.x, hero.y) {
-          // The cell between, on the straight line to the hero.
-          var x = monster.x + (hero.x - monster.x) \ 2;
-          var y = monster.y + (hero.y - monster.y) \ 2;
-          if math.abs(hero.x - monster.x) == 1 { x = monster.x; }
-          if math.abs(hero.y - monster.y) == 1 { y = monster.y; }
-          if game.level->passable(x, y) and game->actorAt(x, y) == nil { action = Lunge(hero, x, y); }
-        }
-      }
-      "firebolt", "slowness" {
-        if far >= 2 and game->clearShot(monster, hero.x, hero.y) { action = Cast(key, hero.x, hero.y); }
-      }
-    }
-    if action != nil {
-      if move.wait != nil { monster.cooldowns[key] = monster.turns + move.wait; }
-      return action;
-    }
+    if move.when != "sees" or not ready(monster, key) or not game.dice->chance(move.chance) { continue; }
+    var fits = true;
+    if move.aim == "far" { fits = far(monster, hero.x, hero.y) >= 2 and game->clearShot(monster, hero.x, hero.y); }
+    if move.aim == "lunge" { fits = lungeThrough(game, monster, hero.x, hero.y) != nil; }
+    if fits { return Make(key, hero.x, hero.y); }
   }
   return nil;
 }
 
-// After a monster's blow lands.
+// After a blow lands: the moves in use that work by themselves.
 fun hit(game, attacker, target) {
-  for key in attacker.breed.moves {
+  for key in attacker.slots {
     var move = MOVES[key];
     if move.when != "hit" or not game.dice->chance(move.chance) { continue; }
     match key {
@@ -120,10 +210,14 @@ fun hit(game, attacker, target) {
         game->report(target, "You are poisoned!", "%(target.Name) is poisoned.");
       }
     }
+    witness(game, attacker, key);
   }
 }
 
-// What a breed's moves are, in words, for its description.
-fun about(breed) { return (for key in breed.moves { MOVES[key].about })->join(" "); }
+// What an actor's moves are, in words, for its description.
+fun about(actor) { return (for key in actor.slots { MOVES[key].about })->join(" "); }
 
-return [MOVES = MOVES, choose = choose, hit = hit, about = about];
+return [
+  MOVES = MOVES, SLOTS = SLOTS, Make = Make, choose = choose, hit = hit, about = about,
+  ready = ready, learns = learns, learn = learn
+];
