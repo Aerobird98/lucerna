@@ -5,6 +5,14 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.9.0 (2026-12-11)
+
+Monsters that use items, in the example game:
+
+- Goblins pick up what they walk over, may start with an item, and drop all they carry when they die
+- They use items by the autopilot's rules (better weapons and armour, a known potion of healing when badly hurt) and by two of their own: an unknown potion when about to die, and, if curious, an unknown item when all is calm
+- What a breed knows from the start, whether it learns, and how curious it is are data; the hero learns what it sees a monster use
+
 ## 0.8.0 (2026-12-11)
 
 Items for the example game:
