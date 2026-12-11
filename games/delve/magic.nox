@@ -3,10 +3,15 @@
 //
 // - A prefix is plain to see and changes the item's own numbers (a keen
 //   sword hits more often).
-// - A suffix is hidden until it shows itself, and changes a stat of
+// - A suffix is hidden until it shows itself. Most change a stat of
 //   whoever uses the item, more the higher its enchantment, the other way
 //   round when that is below zero. A ring is nothing but a suffix, so a
 //   ring of stealth and leather armour of stealth do the same.
+// - A runic is a suffix that works when something happens, after Brogue:
+//   on a blow its user lands ("hit"), or on one its user takes ("hurt").
+//   It shows itself the first time the hero sees it work. runics.nox has
+//   what each does; good: false marks the cursed ones, which come only on
+//   items enchanted for the worse.
 //
 // The stats a suffix may change, besides those of stats.refresh:
 // stealth (times the distance monsters hear from), regen (turns for a
@@ -55,7 +60,32 @@ def SUFFIXES = [
     name = "curiosity", on = ["ring"],
     mod = fun(power) { return [curiosity = ["plus", 0.25 * power]]; },
     about = "You are curious enough to try what you do not know, even on autopilot."
-  ]
+  ],
+  clamour = [
+    name = "clamour", on = ["armour"], good = false,
+    mod = fun(power) { return [stealth = ["times", 2]]; },
+    about = "It rattles: monsters hear you from twice as far."
+  ],
+
+  // Runics of weapons. chance: Brogue's p, see runics.chance.
+  speed = [name = "speed", on = ["weapon"], runic = "hit", chance = 0.16, about = "Now and then a blow takes no time at all."],
+  quietus = [name = "quietus", on = ["weapon"], runic = "hit", chance = 0.06, about = "Now and then a blow kills outright."],
+  paralysis = [name = "paralysis", on = ["weapon"], runic = "hit", chance = 0.07, about = "Now and then a blow leaves its target unable to move."],
+  slowing = [name = "slowing", on = ["weapon"], runic = "hit", chance = 0.14, about = "Now and then a blow slows its target."],
+  confusion = [name = "confusion", on = ["weapon"], runic = "hit", chance = 0.11, about = "Now and then a blow confuses its target."],
+  slaying = [name = "slaying", on = ["weapon"], runic = "hit", about = "It kills one kind of monster outright."],
+  mercy = [name = "mercy", on = ["weapon"], runic = "hit", good = false, about = "Now and then a blow heals its target."],
+  plenty = [name = "plenty", on = ["weapon"], runic = "hit", good = false, about = "Now and then a blow makes another of its target."],
+
+  // Runics of armour, and of some rings.
+  mutuality = [name = "mutuality", on = ["armour"], runic = "hurt", about = "The monsters next to you share the blows you take."],
+  absorption = [name = "absorption", on = ["armour", "ring"], runic = "hurt", about = "It takes something off every blow."],
+  reprisal = [name = "reprisal", on = ["armour", "ring"], runic = "hurt", about = "Whoever hits you is hurt in turn."],
+  immunity = [name = "immunity", on = ["armour"], runic = "hurt", about = "One kind of monster cannot hurt you."],
+  respiration = [name = "respiration", on = ["armour"], runic = "hurt", about = "Splashed gas does not harm you."],
+  reflection = [name = "reflection", on = ["armour", "ring"], runic = "hurt", about = "Now and then it turns away what is thrown or cast at you."],
+  vulnerability = [name = "vulnerability", on = ["armour"], runic = "hurt", good = false, about = "Every blow at you hits."],
+  burden = [name = "burden", on = ["armour"], runic = "hurt", good = false, about = "Now and then, when hit, it grows heavier."]
 ];
 
 fun prefixOf(item) { return if item.prefix != nil { PREFIXES[item.prefix] } else { nil }; }
@@ -79,25 +109,37 @@ fun mods(item) {
   var all = [];
   var prefix = prefixOf(item);
   if prefix != nil and prefix.mods != nil { all->push(prefix.mods); }
-  if item.suffix != nil { all->push(SUFFIXES[item.suffix].mod(item.enchant)); }
+  if item.suffix != nil and SUFFIXES[item.suffix].mod != nil { all->push(SUFFIXES[item.suffix].mod(item.enchant)); }
   return all;
 }
 
 // A prefix and a suffix for a new item, after Brogue: a good suffix only on
-// an item enchanted for the better, more often the weaker the item.
-fun bless(item, dice, weak) {
+// an item enchanted for the better, more often the weaker the item; a
+// cursed one on a third of those enchanted for the worse. kinds: the kinds
+// of monster a suffix of slaying or immunity may be against.
+fun bless(item, dice, weak, kinds) {
   var category = item.kind.category;
   if dice->chance(0.2) {
     var fits = for key, prefix in PREFIXES { if category in prefix.on { key } };
     if #fits > 0 { item.prefix = dice->pick(fits); }
   }
-  if item.enchant > 0 and dice->chance(weak) {
-    var fits = for key, suffix in SUFFIXES { if category in suffix.on { key } };
-    if #fits > 0 { item.suffix = dice->pick(fits); }
-  }
+  var good = nil;
+  if item.enchant > 0 and dice->chance(weak) { good = true; }
+  if item.enchant < 0 and dice->chance(0.33) { good = false; }
+  if good == nil { return; }
+  var fits = for key, suffix in SUFFIXES { if category in suffix.on and (suffix.good != false) == good { key } };
+  if #fits == 0 { return; }
+  item.suffix = dice->pick(fits);
+  if item.suffix == "slaying" or item.suffix == "immunity" { item.slays = dice->pick(kinds); }
+}
+
+// The name of an item's suffix, as in "of rat slaying".
+fun suffixName(item) {
+  if item.slays != nil { return "%(item.slays) %(SUFFIXES[item.suffix].name)"; }
+  return SUFFIXES[item.suffix].name;
 }
 
 return [
   PREFIXES = PREFIXES, SUFFIXES = SUFFIXES, accuracy = accuracy, damage = damage,
-  armour = armour, mods = mods, bless = bless
+  armour = armour, mods = mods, bless = bless, suffixName = suffixName
 ];

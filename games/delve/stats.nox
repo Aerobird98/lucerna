@@ -36,6 +36,14 @@ def CONDITIONS = [
     name = "confused", good = false, color = "#c080ff", mods = [=],
     about = "Half the steps go the wrong way."
   ],
+  paralysed = [
+    name = "paralysed", good = false, color = "#e0e0e0", mods = [=],
+    about = "Cannot move or act at all."
+  ],
+  burning = [
+    name = "burning", good = false, color = "#ff8020", mods = [=], poison = 3,
+    about = "On fire: it hurts every turn."
+  ],
   brave = [
     name = "brave", good = true, color = "#ffa040", mods = [curiosity = ["plus", 1]],
     about = "Curious enough to try what is not known."
@@ -101,7 +109,7 @@ fun afflict(actor, key, turns) {
 fun tick(game, actor) {
   var ended = [];
   for condition in actor.conditions {
-    if condition.kind.poison != nil { actor->hurt(game, condition.kind.poison, [name = "poison"]); }
+    if condition.kind.poison != nil { actor->hurt(game, condition.kind.poison, [name = condition.kind.name]); }
     condition.turns -= 1;
     if condition.turns <= 0 { ended->push(condition); }
   }
