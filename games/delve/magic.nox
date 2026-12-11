@@ -1,0 +1,103 @@
+// The magic that weapons, armour and rings carry, after Brogue's runics
+// and Hauberk's affixes. An item has at most one prefix and one suffix:
+//
+// - A prefix is plain to see and changes the item's own numbers (a keen
+//   sword hits more often).
+// - A suffix is hidden until it shows itself, and changes a stat of
+//   whoever uses the item, more the higher its enchantment, the other way
+//   round when that is below zero. A ring is nothing but a suffix, so a
+//   ring of stealth and leather armour of stealth do the same.
+//
+// The stats a suffix may change, besides those of stats.refresh:
+// stealth (times the distance monsters hear from), regen (turns for a
+// point of health), awareness (times the chance to find secrets), wisdom
+// (times how long good conditions last, and the other way round for bad
+// ones), sight (how far the hero sees) and curiosity.
+
+// on: the categories it may come on. accuracy and damage: what it adds to
+// a weapon's, as a plus and a times; armour: what it adds to armour's;
+// mods: what it does to the user's stats, as for conditions.
+def PREFIXES = [
+  keen = [name = "keen", on = ["weapon"], accuracy = 15, damage = 1, about = "Keen: it hits more often."],
+  brutal = [name = "brutal", on = ["weapon"], accuracy = -10, damage = 1.25, about = "Brutal: it hits harder, but less often."],
+  padded = [name = "padded", on = ["armour"], armour = 1, about = "Padded: one more point of armour."],
+  quiet = [name = "quiet", on = ["armour"], mods = [stealth = ["times", 0.75]], about = "Quiet: monsters hear you from three quarters as far."]
+];
+
+// mod(power): what it does at an enchantment of power, as condition mods.
+def SUFFIXES = [
+  stealth = [
+    name = "stealth", on = ["armour", "ring"],
+    mod = fun(power) { return [stealth = ["times", 0.8 ** power]]; },
+    about = "Monsters hear you from less far."
+  ],
+  regeneration = [
+    name = "regeneration", on = ["armour", "ring"],
+    mod = fun(power) { return [regen = ["times", 0.75 ** power]]; },
+    about = "You heal faster."
+  ],
+  awareness = [
+    name = "awareness", on = ["armour", "ring"],
+    mod = fun(power) { return [awareness = ["times", 1.5 ** power]]; },
+    about = "You find secret doors more easily."
+  ],
+  wisdom = [
+    name = "wisdom", on = ["armour", "ring"],
+    mod = fun(power) { return [wisdom = ["times", 1.3 ** power]]; },
+    about = "Good conditions last longer on you, bad ones less long."
+  ],
+  light = [
+    name = "light", on = ["ring"],
+    mod = fun(power) { return [sight = ["plus", power]]; },
+    about = "You see farther."
+  ],
+  curiosity = [
+    name = "curiosity", on = ["ring"],
+    mod = fun(power) { return [curiosity = ["plus", 0.25 * power]]; },
+    about = "You are curious enough to try what you do not know, even on autopilot."
+  ]
+];
+
+fun prefixOf(item) { return if item.prefix != nil { PREFIXES[item.prefix] } else { nil }; }
+
+// What an item's prefix makes of its numbers.
+fun accuracy(item, value) {
+  var prefix = prefixOf(item);
+  return if prefix != nil and prefix.accuracy != nil { value + prefix.accuracy } else { value };
+}
+fun damage(item, value) {
+  var prefix = prefixOf(item);
+  return if prefix != nil and prefix.damage != nil { value * prefix.damage } else { value };
+}
+fun armour(item, value) {
+  var prefix = prefixOf(item);
+  return if prefix != nil and prefix.armour != nil { value + prefix.armour } else { value };
+}
+
+// What an item in use does to its user's stats: a list of mods maps.
+fun mods(item) {
+  var all = [];
+  var prefix = prefixOf(item);
+  if prefix != nil and prefix.mods != nil { all->push(prefix.mods); }
+  if item.suffix != nil { all->push(SUFFIXES[item.suffix].mod(item.enchant)); }
+  return all;
+}
+
+// A prefix and a suffix for a new item, after Brogue: a good suffix only on
+// an item enchanted for the better, more often the weaker the item.
+fun bless(item, dice, weak) {
+  var category = item.kind.category;
+  if dice->chance(0.2) {
+    var fits = for key, prefix in PREFIXES { if category in prefix.on { key } };
+    if #fits > 0 { item.prefix = dice->pick(fits); }
+  }
+  if item.enchant > 0 and dice->chance(weak) {
+    var fits = for key, suffix in SUFFIXES { if category in suffix.on { key } };
+    if #fits > 0 { item.suffix = dice->pick(fits); }
+  }
+}
+
+return [
+  PREFIXES = PREFIXES, SUFFIXES = SUFFIXES, accuracy = accuracy, damage = damage,
+  armour = armour, mods = mods, bless = bless
+];
