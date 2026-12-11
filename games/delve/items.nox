@@ -53,12 +53,34 @@ def KINDS = [
     category = "scroll", name = "identify", frequency = 20,
     about = "It tells all about an item: what it is, and what magic it carries."
   ],
+  // Scrolls that cast a bolt at a target (see game.bolt).
+  firebolt = [
+    category = "scroll", name = "firebolt", frequency = 10, bolt = true, harmful = true,
+    damage = [4, 10], color = "#ff7020",
+    about = "It casts a bolt of fire that burns whoever it hits."
+  ],
+  lightning = [
+    category = "scroll", name = "lightning", frequency = 8, bolt = true, harmful = true,
+    damage = [3, 9], color = "#e0e0ff",
+    about = "It casts lightning through everyone in a line."
+  ],
+  slowness = [
+    category = "scroll", name = "slowness", frequency = 8, bolt = true, harmful = true,
+    color = "#8080c0", about = "It casts a bolt that slows whoever it hits."
+  ],
+  negation = [
+    category = "scroll", name = "negation", frequency = 6, bolt = true,
+    color = "#ffffff", about = "It casts a bolt that ends every condition of whoever it hits."
+  ],
   // A ring is a suffix (see magic.nox) and an enchantment.
   stealth = [category = "ring", name = "stealth", frequency = 3, about = "Monsters hear you from less far."],
   regeneration = [category = "ring", name = "regeneration", frequency = 3, about = "You heal faster."],
   awareness = [category = "ring", name = "awareness", frequency = 3, about = "You find secret doors more easily."],
   wisdom = [category = "ring", name = "wisdom", frequency = 3, about = "Good conditions last longer on you, bad ones less long."],
   light = [category = "ring", name = "light", frequency = 3, about = "You see farther."],
+  absorption = [category = "ring", name = "absorption", frequency = 2, about = "It takes something off every blow."],
+  reprisal = [category = "ring", name = "reprisal", frequency = 2, about = "Whoever hits you is hurt in turn."],
+  reflection = [category = "ring", name = "reflection", frequency = 2, about = "Now and then it turns away what is thrown or cast at you."],
   curiosity = [category = "ring", name = "curiosity", frequency = 3, about = "You are curious enough to try what you do not know, even on autopilot."],
   dagger = [
     category = "weapon", strength = 12, name = "dagger", article = "a ", frequency = 0,
@@ -98,7 +120,8 @@ def COLOURS = [
 ];
 def GEMS = [
   ["jade", "#40b070"], ["ruby", "#e02040"], ["opal", "#d0e0f0"], ["garnet", "#a02030"],
-  ["amber", "#e0a020"], ["onyx", "#505050"], ["topaz", "#f0c060"], ["sapphire", "#3050e0"]
+  ["amber", "#e0a020"], ["onyx", "#505050"], ["topaz", "#f0c060"], ["sapphire", "#3050e0"],
+  ["pearl", "#f0f0e0"], ["emerald", "#20c060"], ["amethyst", "#a060d0"]
 ];
 def SYLLABLES = ["xu", "ba", "zot", "mir", "eth", "ka", "lo", "vex", "rah", "uno"];
 
@@ -156,6 +179,7 @@ class Lore {
 // in Brogue: every point of strength it lacks costs 2.5 enchantments, and
 // every point to spare adds a quarter of one.
 fun enchantOf(item, strength) {
+  if item.strength == nil or strength == nil { return item.enchant; }
   var lack = strength - item.strength;
   return item.enchant + (if lack < 0 { lack * 2.5 } else { lack * 0.25 });
 }
@@ -184,6 +208,7 @@ class Item {
   var revealed = false; // Its suffix and a ring's enchantment, to the hero.
   var uses = 0;         // Turns the hero has used it.
   var strength;         // What a weapon or armour asks of its user.
+  var slays;            // The kind of monster of a suffix of slaying or immunity.
   var letter;          // In the pack.
   var seen = false;    // By the hero, on the floor.
 
@@ -239,7 +264,7 @@ class Item {
       var sign = if self.enchant > 0 { "+" } else { "" };
       name = "%(sign)%(self.enchant) %(name)";
     }
-    if self.suffix != nil and self.revealed { name ..= " of " .. magic.SUFFIXES[self.suffix].name; }
+    if self.suffix != nil and self.revealed { name ..= " of " .. magic.suffixName(self); }
     var article = if kind.article == "" { "" } else if self.enchant == 0 and "aeiou"->find(name[0]) != nil { "an " } else { "a " };
     return article .. name;
   }
@@ -258,7 +283,11 @@ class Item {
     }
     var text = kind.about;
     if self.prefix != nil { text ..= " " .. magic.PREFIXES[self.prefix].about; }
-    if self.suffix != nil and self.revealed { text ..= " Of %(magic.SUFFIXES[self.suffix].name): %(magic.SUFFIXES[self.suffix].about)"; }
+    if self.suffix != nil and self.revealed {
+      var about = magic.SUFFIXES[self.suffix].about;
+      if self.slays != nil { about = about->replace("one kind of monster", "a %(self.slays)"); }
+      text ..= " Of %(magic.suffixName(self)): %(about)";
+    }
     if not self.revealed { text ..= " It may carry magic that shows only once it is used."; }
     var needs = " It needs a strength of %(self.strength)" .. (if strength < self.strength { ", %(self.strength - strength) more than yours." } else { "." });
     if kind.category == "weapon" {
@@ -327,8 +356,8 @@ fun choose(actor) {
 }
 
 
-// What an actor would throw at an enemy, if anything: a potion it knows
-// does harm, else a weapon it does not hold.
+// What an actor would throw or cast at an enemy, if anything: a potion or
+// scroll it knows does harm, else a weapon it does not hold.
 fun missile(actor) {
   for item in actor.backpack {
     if item.kind.harmful == true and actor.lore->knows(item.key) { return item; }
@@ -360,7 +389,7 @@ fun gamble(actor, danger, calm, dice) {
 // five weapons and armours are enchanted, half of those for the worse; the
 // others may carry a suffix, more likely the weaker they are. A ring is
 // cursed (below zero) one time in three.
-fun random(dice, depth) {
+fun random(dice, depth, kinds) {
   var total = 0;
   for key, kind in KINDS { total += kind.frequency; }
   var roll = dice->int(1, total);
@@ -378,7 +407,7 @@ fun random(dice, depth) {
           } else {
             1 - kind.armour / 9.5
           };
-          magic.bless(item, dice, weak);
+          magic.bless(item, dice, weak, kinds);
         }
         "ring" {
           item.enchant = dice->int(1, 3) * (if dice->chance(0.33) { -1 } else { 1 });
@@ -391,5 +420,5 @@ fun random(dice, depth) {
 
 return [
   KINDS = KINDS, Item = Item, Lore = Lore, random = random, choose = choose, gamble = gamble, missile = missile,
-  target = target, inUse = inUse, damageOf = damageOf, accuracyOf = accuracyOf, armourOf = armourOf
+  target = target, inUse = inUse, enchantOf = enchantOf, damageOf = damageOf, accuracyOf = accuracyOf, armourOf = armourOf
 ];

@@ -3,6 +3,7 @@
 import turn;
 import level;
 import stats;
+import runics;
 
 class OpenDoor {
   var x, y;
@@ -36,16 +37,17 @@ class Attack {
   fun init(self, target) { self.target = target; }
   fun perform(self, game, actor) {
     var target = self.target;
-    var chance = actor.accuracy * 0.986 ** target.defense / 100;
+    var chance = if runics.exposed(target) { 1 } else { actor.accuracy * 0.986 ** target.defense / 100 };
     if not game.dice->chance(chance) {
       game->tell(actor, target, "%(actor.Name) %(actor.missVerb) %(target.name).");
       return turn.succeed();
     }
-    var damage = game.dice->int(actor.damage[0], actor.damage[1]);
+    var damage = runics.hurt(game, target, actor, game.dice->int(actor.damage[0], actor.damage[1]));
     target->hurt(game, damage, actor);
     var verb = if target->alive() { actor.hitVerb } else { actor.killVerb };
     game->tell(actor, target, "%(actor.Name) %(verb) %(target.name).");
     game->flash(target.x, target.y, if target == game.hero { "#a02020" } else { "#c06020" });
+    if target->alive() { runics.hit(game, actor, target); }
     return turn.succeed();
   }
 }

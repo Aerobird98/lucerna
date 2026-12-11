@@ -168,7 +168,8 @@ fun pack(game, menu, x, y, width) {
 
 // The line over the map while the hero aims a throw.
 fun aiming(game, menu, x, y) {
-  var text = "Throwing %(menu.item->name(game.lore)): direction keys or the mouse aim, tab the next monster, enter or click throws, escape stops.";
+  var verb = if menu.cast { ["Casting", "casts"] } else { ["Throwing", "throws"] };
+  var text = "%(verb[0]) %(menu.item->name(game.lore)): direction keys or the mouse aim, tab the next monster, enter or click %(verb[1]), escape stops.";
   var lines = for line in wrap(text, 58) { [line, "#d0d0d0"] };
   box(x, y + 1, 58, lines);
 }
