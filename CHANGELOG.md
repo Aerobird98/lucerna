@@ -5,6 +5,16 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.24.0 (2026-12-11)
+
+In the example game, moves to learn:
+
+- Everyone knows some moves and uses at most two of them (`moves.SLOTS`); a monster starts with its breed's
+- Seeing a move made often enough teaches it (`learn` in `moves.MOVES`: 3 to 5 times), by the same rule of sight for everyone (`Game.beholds`); the hero learns any move, a monster only those its breed lists in `learns.moves` (`learns.items` is the old flag for items), and uses it if it has a slot free
+- One action makes a move for the hero and monsters alike (`moves.Make`), saved with the game; it fails when the move is not in use, not ready again, or does not fit the cell
+- `a` shows the hero's moves, a page of them, and those seen but not learned yet; a letter puts one to use or takes it off; `1` and `2` make them, aiming the ones that need a target; the hero's howl is a challenge that calls the monsters to it; poison works by itself on the hero's blows too
+- Saves of 0.23 do not load
+
 ## 0.23.0 (2026-12-11)
 
 In the example game, weight and a pack with pages:

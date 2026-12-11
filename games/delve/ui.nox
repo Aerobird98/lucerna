@@ -3,6 +3,7 @@
 import screen;
 import math;
 import items;
+import moves as movesData;
 
 // The pack goes by pages of PAGE items, lettered a to t on every page.
 def LETTERS = "abcdefghijklmnopqrstuvwxyz";
@@ -18,11 +19,17 @@ fun label(i) {
 
 fun pages(actor) { return math.max(1, (#actor.backpack + PAGE - 1) \ PAGE); }
 
+// Where a key is among the letters of a page, or nil.
+fun letterIndex(key) {
+  if #key != 1 { return nil; }
+  var i = LETTERS->find(key);
+  return if i == nil or i >= PAGE { nil } else { i };
+}
+
 // The item of a page under a letter, or nil.
 fun pick(actor, page, letter) {
-  if #letter != 1 { return nil; }
-  var i = LETTERS->find(letter);
-  if i == nil or i >= PAGE { return nil; }
+  var i = letterIndex(letter);
+  if i == nil { return nil; }
   i += page * PAGE;
   return if i < #actor.backpack { actor.backpack[i] } else { nil };
 }
@@ -85,6 +92,11 @@ fun sidebar(game, width, rows, describe) {
   var burdened = hero.load > hero.strength;
   screen.print(1, 8, "Load %(load(hero))" .. (if burdened { " burdened" } else { "" }), if burdened { "#e0a040" } else { "#a0a0a0" });
   var y = 9;
+  if #hero.slots > 0 {
+    var used = for i, key in hero.slots { "%(i + 1) %(key)" };
+    screen.print(1, y, used->join("  ")[:width - 2], "#a0a0a0");
+    y += 1;
+  }
   for ring in hero.rings {
     screen.print(1, y, ring->name(game.lore)[:width - 2], "#a0a0a0");
     y += 1;
@@ -123,7 +135,7 @@ fun sidebar(game, width, rows, describe) {
     line = if #line == 0 { word } else { line .. " " .. word };
   }
   if #line > 0 { screen.print(1, y, line, "#a0a0a0"); }
-  var keys = ["x  explore", "d >  to the stairs", "z  rest", "s  search", "shift  run", "i  pack", "t  throw", "m  messages", "click  travel", "f2  tiles"];
+  var keys = ["x  explore", "d >  to the stairs", "z  rest", "s  search", "shift  run", "i  pack", "t  throw", "a  moves", "m  messages", "click  travel", "f2  tiles"];
   for i, key in keys { screen.print(1, rows - #keys - 1 + i, key, "#505060"); }
 }
 
@@ -199,10 +211,37 @@ fun pack(game, menu, x, y, width) {
   box(x, y, width, lines);
 }
 
+// The moves the hero knows, a page of them, and those it has seen made
+// but not learned yet.
+fun moves(game, menu, x, y, width) {
+  var hero = game.hero;
+  var lines = [["Your moves: a letter puts one to use, or takes it off.", "#ffffff"]];
+  var pages = math.max(1, (#hero.moves + PAGE - 1) \ PAGE);
+  var turn = if pages > 1 { "page %(menu.page + 1)/%(pages): left and right turn it" } else { "" };
+  lines->push(["%(#hero.slots) of %(movesData.SLOTS) in use, made with 1 and 2    %(turn)", "#8080c0"]);
+  lines->push(["", nil]);
+  if #hero.moves == 0 { lines->push(["None yet: you learn a move by seeing a monster make it often enough.", "#a0a0a0"]); }
+  for i, key in hero.moves[menu.page * PAGE:math.min(#hero.moves, (menu.page + 1) * PAGE)] {
+    var move = movesData.MOVES[key];
+    var slot = hero.slots->find(key);
+    var used = if slot != nil { " (in use: %(slot + 1))" } else { "" };
+    var wait = if movesData.ready(hero, key) { "" } else { ", ready in %(hero.cooldowns[key] - hero.turns)" };
+    lines->push([LETTERS[i] .. ") " .. move.name .. used .. wait, if slot != nil { "#ffffff" } else { "#b0b0b0" }]);
+    for line in wrap(move.yours, width - 3) { lines->push(["   " .. line, "#808080"]); }
+  }
+  var seen = for key, count in hero.watched { if not (key in hero.moves) { "%(movesData.MOVES[key].name) %(count)/%(movesData.MOVES[key].learn)" } };
+  if #seen > 0 {
+    lines->push(["", nil]);
+    lines->push(["Seen, not learned yet: " .. seen->join(", "), "#606080"]);
+  }
+  box(x, y, width, lines);
+}
+
 // The line over the map while the hero aims a throw.
 fun aiming(game, menu, x, y) {
-  var verb = if menu.cast { ["Casting", "casts"] } else { ["Throwing", "throws"] };
-  var text = "%(verb[0]) %(menu.item->name(game.lore)): direction keys or the mouse aim, tab the next monster, enter or click %(verb[1]), escape stops.";
+  var verb = if menu.move != nil { ["Aiming", "acts"] } else if menu.cast { ["Casting", "casts"] } else { ["Throwing", "throws"] };
+  var what = if menu.move != nil { "your " .. menu.verb } else { menu.item->name(game.lore) };
+  var text = "%(verb[0]) %(what): direction keys or the mouse aim, tab the next monster, enter or click %(verb[1]), escape stops.";
   var lines = for line in wrap(text, 58) { [line, "#d0d0d0"] };
   box(x, y + 1, 58, lines);
 }
@@ -234,5 +273,5 @@ fun ending(game, x, y) {
 }
 
 return [
-  PAGE = PAGE, label = label, pages = pages, pick = pick, load = load,
+  PAGE = PAGE, letterIndex = letterIndex, moves = moves, label = label, pages = pages, pick = pick, load = load,
   Log = Log, sidebar = sidebar, pack = pack, aiming = aiming, messages = messages, ending = ending];
