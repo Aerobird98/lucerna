@@ -138,4 +138,52 @@ class Walk {
   }
 }
 
-return [Walk = Walk, Attack = Attack, Search = Search, Use = Use, Throw = Throw, Drop = Drop, OpenDoor = OpenDoor, Rest = Rest, Descend = Descend];
+// The hero's actions as plain lists, for a saved game: the game is its seed
+// and the actions the hero took (see Game.record). An item is its place in
+// the backpack, which is the same when the game plays again.
+fun save(action, actor) {
+  var slot = fun(item) { return actor.backpack->find(item); };
+  if action is Walk { return ["walk", action.dx, action.dy]; }
+  if action is Rest { return ["rest"]; }
+  if action is Search { return ["search", action.strength]; }
+  if action is Descend { return ["descend"]; }
+  if action is OpenDoor { return ["open", action.x, action.y]; }
+  if action is Drop { return ["drop", slot(action.item)]; }
+  if action is Throw { return ["throw", slot(action.item), action.x, action.y]; }
+  if action is Use {
+    var target = action.target;
+    var saved = if target == nil { nil } else if type(target) == "list" { ["cell", target[0], target[1]] } else { ["item", slot(target)] };
+    return ["use", slot(action.item), saved];
+  }
+  return nil;
+}
+
+// The action a list from save() stands for, or nil if it does not fit the
+// game (a saved game of another version).
+fun load(saved, actor) {
+  var item = fun(i) { return if type(i) == "number" and i >= 0 and i < #actor.backpack { actor.backpack[i] } else { nil }; };
+  match saved[0] {
+    "walk" { return Walk(saved[1], saved[2]); }
+    "rest" { return Rest(); }
+    "search" { return Search(saved[1]); }
+    "descend" { return Descend(); }
+    "open" { return OpenDoor(saved[1], saved[2]); }
+    "drop" { return if item(saved[1]) != nil { Drop(item(saved[1])) } else { nil }; }
+    "throw" { return if item(saved[1]) != nil { Throw(item(saved[1]), saved[2], saved[3]) } else { nil }; }
+    "use" {
+      var used = item(saved[1]);
+      if used == nil { return nil; }
+      var target = saved[2];
+      if target == nil { return Use(used, nil); }
+      if target[0] == "cell" { return Use(used, [target[1], target[2]]); }
+      var other = item(target[1]);
+      return if other != nil { Use(used, other) } else { nil };
+    }
+  }
+  return nil;
+}
+
+return [
+  Walk = Walk, Attack = Attack, Search = Search, Use = Use, Throw = Throw, Drop = Drop, OpenDoor = OpenDoor,
+  Rest = Rest, Descend = Descend, save = save, load = load
+];

@@ -5,6 +5,16 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.22.0 (2026-12-11)
+
+Saved games and replays:
+
+- The `store` module: `store.write`, `store.read` and `store.remove` keep a game's files in the user's folder for it, or the one `--store DIR` gives
+- In the example game, a game is its seed and the hero's actions: it is saved every 25 actions and on quitting, and played again at once on the next start, to the very same state; death or victory removes it
+- After death or victory, `r` replays the game from its start
+- The hero acts at most once a frame, so that the turns run alike whether played or played again; the looks of fire take their chance from another generator than the game's
+- CI: the Linux job leaves out the runner's Microsoft package source, whose outage failed a run
+
 ## 0.21.0 (2026-12-11)
 
 Tiles and animation:

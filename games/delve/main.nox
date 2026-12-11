@@ -17,6 +17,8 @@ import runics;
 import terrain;
 import moves;
 import ui;
+import store;
+import json;
 
 def COLS = 80;
 def ROWS = 34;
@@ -32,6 +34,13 @@ def FAMILIAR = 300;    // Turns of use until a weapon or armour is known.
 def THROW_RANGE = 10;  // How far, in steps, an item flies,
 def FLIGHT = 0.025;    // and how many seconds each step takes.
 def STEP_TIME = 0.03; // Seconds between two steps of the autopilot.
+def SAVE = "delve.save";   // The saved game (see Game.save).
+def VERSION = "0.22";      // A game saved by another version is not
+                           // played again: the same actions may not do the
+                           // same there.
+def SAVE_EVERY = 25;       // Actions between two saves, besides on quitting.
+def WATCH_STEP = 0.06;     // Seconds between two actions of a replay.
+def RESTORE_STEPS = 400;   // Actions played again a frame, restoring.
 def LIT = 0.3;         // How bright a cell must be to be seen from afar.
 def DARK = 0.3;        // How bright a cell in sight shows at the least.
 def AMBIENT = "#101418";   // The light that is everywhere, too dim to see by.
@@ -84,9 +93,21 @@ class Hero is turn.Actor {
   var pilot;
   var clock = 0;
   var turns = 0;
+  var ready = true;   // Whether the hero may act this frame: once a frame.
 
   fun nextAction(self, game) {
     if stats.has(self, "paralysed") { return actions.Rest(); }
+    if not self.ready { return nil; }
+    var action = if game.replay != nil { game->replayed() } else { self->choose(game) };
+    if action != nil {
+      self.ready = false;
+      game->recorded(action);
+    }
+    return action;
+  }
+
+  // What the player, or the autopilot, has the hero do now.
+  fun choose(self, game) {
     if self.order != nil {
       var action = self.order;
       self.order = nil;
@@ -131,8 +152,21 @@ class Game {
   var quiet = false;    // Whether the hero's last turn was a rest or a search.
   var waypoints = [=];  // Dijkstra maps to the rooms monsters wander to.
   var _toHero, _safety;
+  // A game is its seed and the hero's actions: played again, they make the
+  // same game (a saved game, a replay).
+  var seed;
+  var record = [];      // The hero's actions so far (actions.save).
+  var replay;           // Actions to play again, or nil.
+  var next = 0;         // The next of them.
+  var restoring = false;  // Playing them again at once, to go on after.
+  var watching = false;   // Playing them again slowly, to watch.
+  var clock = 0;
+  var sparks;           // Chance for the looks only, which must not touch dice.
 
   fun init(self, seed) {
+    if seed == nil { seed = rl.rng()->int(1, 2147483647); }
+    self.seed = seed;
+    self.sparks = rl.rng();
     self.dice = rl.rng(seed);
     self.depths = DEPTHS;
     self.log = ui.Log(LOG_ROWS);
@@ -741,6 +775,37 @@ class Game {
     return flash;
   }
 
+  // The next action to play again, or nil when there are no more; a
+  // replay that does not fit stops.
+  fun replayed(self) {
+    if self.next >= #self.replay { return nil; }
+    var action = actions.load(self.replay[self.next], self.hero);
+    self.next += 1;
+    if action == nil {
+      self->say("The saved game does not fit this version of the game: it goes on from here.");
+      self.replay = nil;
+    }
+    return action;
+  }
+
+  fun recorded(self, action) {
+    var saved = actions.save(action, self.hero);
+    if saved == nil { saved = ["rest"]; }
+    self.record->push(saved);
+    if self.replay == nil and #self.record % SAVE_EVERY == 0 { self->save(); }
+  }
+
+  // Saves the game, unless it is over (no going back from death) or only
+  // being watched.
+  fun save(self) {
+    if self.watching or self.restoring { return; }
+    if self.over or self.won {
+      store.remove(SAVE);
+      return;
+    }
+    store.write(SAVE, json.encode([version = VERSION, seed = self.seed, actions = self.record]));
+  }
+
   // After every turn: the dead are gone, monsters coming into sight are
   // news, and so is the end of the hero.
   fun watch(self) {
@@ -759,6 +824,7 @@ class Game {
     }
     if not self.hero->alive() and not self.over {
       self.over = true;
+      self->save();
       self->say("You die on depth %(self.level.depth). Press Enter to try again.");
     }
   }
@@ -774,6 +840,7 @@ class Game {
   fun descend(self) {
     if self.level.depth == DEPTHS {
       self.won = true;
+      self->save();
       self->say("You find the way out of the dungeon. You win!");
       return;
     }
@@ -860,7 +927,33 @@ class Game {
   }
 }
 
-var game = Game(nil);
+// The saved game, played again at once if there is one; a new game if not.
+fun resume() {
+  var text = store.read(SAVE);
+  if text == nil { return Game(nil); }
+  var saved = nil;
+  try { saved = json.decode(text); } else e { saved = nil; }
+  if saved == nil or type(saved) != "map" or saved.version != VERSION or saved.seed == nil or type(saved.actions) != "list" {
+    var fresh = Game(nil);
+    fresh->say("The saved game is of another version of the game; a new one starts.");
+    return fresh;
+  }
+  var restored = Game(saved.seed);
+  restored.replay = saved.actions;
+  restored.restoring = true;
+  return restored;
+}
+
+// A replay of a game from its start, to watch.
+fun watchReplay(old) {
+  var replay = Game(old.seed);
+  replay.replay = old.record;
+  replay.watching = true;
+  replay->say("A replay of your game. Escape ends it.");
+  return replay;
+}
+
+var game = resume();
 game->watch();
 var mouse = nil;     // The screen cell under the mouse.
 var pointer = nil;   // The level cell under it, if it is on the map.
@@ -997,8 +1090,20 @@ fun menuKey(name) {
 }
 
 fun key(name) {
+  if game.restoring { return; }
+  if game.watching {
+    if name == "escape" or (name == "enter" and (game.replay == nil or game.over or game.won)) {
+      game = Game(nil);
+      game->watch();
+    }
+    return;
+  }
   if menu != nil { menuKey(name); return; }
-  if name == "escape" { screen.quit(); return; }
+  if name == "escape" {
+    game->save();
+    screen.quit();
+    return;
+  }
   if name == "f2" {
     tiled = not tiled;
     return;
@@ -1006,6 +1111,10 @@ fun key(name) {
   if (game.won or game.over) and name == "enter" {
     game = Game(nil);
     game->watch();
+    return;
+  }
+  if (game.won or game.over) and name == "r" {
+    game = watchReplay(game);
     return;
   }
   var hero = game.hero;
@@ -1044,6 +1153,7 @@ fun key(name) {
 }
 
 fun click(x, y, button) {
+  if game.restoring or game.watching { return; }
   var at = game->onLevel(x, y);
   if at == nil { return; }
   if menu != nil and menu.mode == "target" {
@@ -1063,9 +1173,11 @@ fun click(x, y, button) {
   if path != nil and #path > 0 { game->autopilot(autopilot.Travel(path)); }
 }
 
-fun update(seconds) {
+// A frame of the game: the hero may act once.
+fun step(seconds, ready) {
   var hero = game.hero;
   hero.clock += seconds;
+  if ready { hero.ready = true; }
   var x = hero.x;
   var y = hero.y;
   var depth = game.level.depth;
@@ -1073,6 +1185,38 @@ fun update(seconds) {
   // The world looks again when the hero has moved.
   if hero.x != x or hero.y != y or game.level.depth != depth { game->look(); }
   game->watch();
+}
+
+// Whether a replay has no more actions and the game waits for the next.
+fun replayDone() { return game.replay == nil or (game.next >= #game.replay and game.loop->waiting()); }
+
+fun update(seconds) {
+  if game.restoring {
+    // Plays the saved game again, a long frame an action, so that every
+    // effect is over at once; then the player goes on.
+    for i in range(RESTORE_STEPS) {
+      if replayDone() or game.over or game.won { break; }
+      step(10, true);
+    }
+    if replayDone() or game.over or game.won {
+      game.restoring = false;
+      game.replay = nil;
+      game->say("Welcome back.");
+    }
+    return;
+  }
+  if game.watching {
+    game.clock += seconds;
+    var ready = game.clock >= WATCH_STEP;
+    if ready { game.clock = 0; }
+    step(seconds, ready);
+    if replayDone() and game.replay != nil and not game.over and not game.won {
+      game.replay = nil;
+      game->say("The replay is over. Press Enter for a new game.");
+    }
+    return;
+  }
+  step(seconds, true);
 }
 
 fun draw() {
@@ -1155,6 +1299,12 @@ fun draw() {
     ui.pack(game, menu, SIDEBAR + 2, LOG_ROWS + 1, VIEW_WIDTH - 4);
   }
   if game.over or game.won { ui.ending(game, SIDEBAR + VIEW_WIDTH \ 2, LOG_ROWS + VIEW_HEIGHT \ 2); }
+  if game.restoring {
+    var text = "Restoring your game: %(game.next) of %(#game.replay) actions";
+    screen.print(SIDEBAR + (VIEW_WIDTH - #text) \ 2, LOG_ROWS + VIEW_HEIGHT \ 2, text, "#ffffff", "#202030");
+  } else if game.watching {
+    screen.print(SIDEBAR + 1, ROWS - 1, " replay ", "#000000", "#c0c0c0");
+  }
 }
 
 screen.run([

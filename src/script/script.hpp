@@ -72,6 +72,10 @@ class Script {
     // so that a script stuck in a loop cannot freeze the window. 0: none.
     void setStepLimit(long steps);
 
+    // The folder the store module keeps the game's files in (its saved
+    // games); none: the module fails.
+    void setStoreDir(std::filesystem::path dir) { storeDir_ = std::move(dir); }
+
     // Whether errors are also written to stderr as they happen (default).
     void setEcho(bool echo) { echo_ = echo; }
 
@@ -102,6 +106,10 @@ class Script {
     static int screenGet(NoxVM *vm, int argc);
     static int screenShade(NoxVM *vm, int argc);
     static int screenTile(NoxVM *vm, int argc);
+    static int storeWrite(NoxVM *vm, int argc);
+    static int storeRead(NoxVM *vm, int argc);
+    static int storeRemove(NoxVM *vm, int argc);
+    void openStore();
     static int screenAnimate(NoxVM *vm, int argc);
 
     // The VM's error and module callbacks, in script.cpp.
@@ -113,6 +121,7 @@ class Script {
     Callbacks callbacks_;
     ScreenConfig config_;
     Animations animations_;
+    std::filesystem::path storeDir_;
     std::filesystem::path main_;
     std::string error_;
     long stepLimit_ = 0;
