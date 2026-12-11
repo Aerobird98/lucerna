@@ -10,7 +10,7 @@ the version adds its line here.
 The grid is drawn in JetBrains Mono, and the mouse reaches the scripts:
 
 - JetBrains Mono NL is built into the program; every one of its 1363 characters can be used, and one it does not have is drawn as `?`
-- Square cells, each glyph in the middle; box drawing and block characters (U+2500 to U+259F) are stretched to fill the cell, so walls meet
+- Square cells, each glyph in the middle as the font draws it, nothing stretched
 - The whole grid is one draw call from one texture
 - The window can be resized: cells grow and shrink in whole pixels and stay square, sharp on HiDPI displays
 - `screen.open` takes `size`, the side of a cell in points (20 if left out)

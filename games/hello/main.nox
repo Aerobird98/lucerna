@@ -40,26 +40,6 @@ fun key(name) {
   }
 }
 
-// The glyph of a wall: a solid block for the pillar, box drawing that
-// follows its neighbours for the walls around the room.
-fun wallGlyph(x, y) {
-  if pillar(x, y) { return "▓"; }
-  var up = wall(x, y - 1) and y > 0;
-  var down = wall(x, y + 1) and y < ROWS - 3;
-  var left = wall(x - 1, y) and x > 0;
-  var right = wall(x + 1, y) and x < COLS - 1;
-  if left and right and down { return "┬"; }
-  if left and right and up { return "┴"; }
-  if up and down and right { return "├"; }
-  if up and down and left { return "┤"; }
-  if right and down { return "┌"; }
-  if left and down { return "┐"; }
-  if right and up { return "└"; }
-  if left and up { return "┘"; }
-  if up or down { return "│"; }
-  return "─";
-}
-
 fun describe(x, y) {
   if x == hero.x and y == hero.y { return "That is you."; }
   if y >= ROWS - 2 { return ""; }
@@ -72,9 +52,9 @@ fun draw() {
   for y in range(ROWS - 2) {
     for x in range(COLS) {
       if wall(x, y) {
-        screen.put(x, y, wallGlyph(x, y), "#a0a0a0", "#202020");
+        screen.put(x, y, "#", "#a0a0a0", "#202020");
       } else {
-        screen.put(x, y, "·", "#505050");
+        screen.put(x, y, ".", "#505050");
       }
     }
   }

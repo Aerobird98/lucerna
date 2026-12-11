@@ -1,9 +1,8 @@
 // The glyph atlas: every glyph of the font drawn once into a square slot
 // the size of a cell, so that a whole grid is drawn from one texture.
 //
-// A glyph sits in the middle of its cell, as wide as the font makes it.
-// Box drawing and block characters (U+2500 to U+259F) are stretched to fill
-// the cell instead, so that the lines and blocks of neighbouring cells meet.
+// A glyph sits in the middle of its cell, as the font draws it: nothing is
+// stretched, so box drawing lines meet between rows but not between columns.
 //
 // This knows FreeType, not SDL: what it makes is a plain buffer of coverage,
 // one byte a pixel, that the program uploads as a texture.

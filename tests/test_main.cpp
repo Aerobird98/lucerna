@@ -8,6 +8,7 @@
 //   - name.error, if present, must be found in the script's error, and
 //     the script must have failed; without it, it must not have failed.
 #include <algorithm>
+#include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
@@ -118,17 +119,18 @@ static void testAtlas() {
     }
     CHECK(sides && ink);
 
-    // Box drawing reaches every side it points to, so neighbours meet.
-    bool across = false;
-    bool down = false;
+    // Nothing is stretched: a horizontal line keeps the font's width,
+    // clear of the cell's sides, and is as thick as a vertical one.
+    int across = 0;
+    int down = 0;
+    bool clear = true;
     for (int i = 0; i < 20; i++) {
-        across = across || (at(U'\u2500', 0, i) > 128 && at(U'\u2500', 19, i) > 128);
-        down = down || (at(U'\u2502', i, 0) > 128 && at(U'\u2502', i, 19) > 128);
+        clear = clear && at(U'\u2500', 0, i) == 0 && at(U'\u2500', 19, i) == 0;
+        across += at(U'\u2500', 10, i);
+        down += at(U'\u2502', i, 10);
     }
-    CHECK(across);
-    CHECK(down);
-    // A full block fills the cell.
-    CHECK(at(U'\u2588', 0, 0) > 200 && at(U'\u2588', 19, 19) > 200 && at(U'\u2588', 10, 10) > 200);
+    CHECK(clear);
+    CHECK(across > 0 && std::abs(across - down) < 64);
 }
 
 static bool readFile(const fs::path &path, std::string &out) {

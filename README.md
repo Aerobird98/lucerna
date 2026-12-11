@@ -10,8 +10,8 @@ are the targets; macOS builds, but nobody tests it.
 The grid is drawn in [JetBrains Mono](https://www.jetbrains.com/lp/mono/),
 built into the program: a game uses the font's characters, ASCII and some
 1300 more, and nothing else. Cells are square, each glyph in the middle of
-its cell; box drawing and block characters (`─│┌┼█▓`) are stretched to fill
-the cell, so the walls of neighbouring cells meet.
+its cell as the font draws it. Nothing is stretched, so box drawing lines
+(`─│┌`) meet between rows but leave a gap between columns.
 
 ## Building
 
