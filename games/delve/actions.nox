@@ -46,6 +46,23 @@ class Attack {
   }
 }
 
+// Drinks, reads, wields or wears an item of the pack; game.use knows how.
+// target is the item a scroll of enchanting works on.
+class Use {
+  var item, target;
+  fun init(self, item, target) {
+    self.item = item;
+    self.target = target;
+  }
+  fun perform(self, game, actor) { return game->use(actor, self.item, self.target); }
+}
+
+class Drop {
+  var item;
+  fun init(self, item) { self.item = item; }
+  fun perform(self, game, actor) { return game->drop(actor, self.item); }
+}
+
 class Walk {
   var dx, dy;
   fun init(self, dx, dy) { self.dx = dx; self.dy = dy; }
@@ -71,8 +88,9 @@ class Walk {
     }
     actor.x = x;
     actor.y = y;
+    if actor == game.hero { game->pickUp(actor); }
     return turn.succeed();
   }
 }
 
-return [Walk = Walk, Attack = Attack, OpenDoor = OpenDoor, Rest = Rest, Descend = Descend];
+return [Walk = Walk, Attack = Attack, Use = Use, Drop = Drop, OpenDoor = OpenDoor, Rest = Rest, Descend = Descend];

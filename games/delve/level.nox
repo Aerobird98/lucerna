@@ -21,8 +21,9 @@ class Level {
     self.depth = depth;
     self.width = width;
     self.height = height;
-    // As many tries at a room as fit the area, so big levels are as full.
-    var made = rl.dungeon(width, height, dice, [roomTries = width * height \ 10]);
+    // Tries at a room in proportion to the area, so big levels are as
+    // full; and rooms a little bigger than the default.
+    var made = rl.dungeon(width, height, dice, [roomTries = width * height \ 80, roomSize = 5]);
     self.tiles = made.tiles;
     self.rooms = made.rooms;
     self.cost = rl.field(width, height);
@@ -70,15 +71,33 @@ class Level {
 
   fun known(self, x, y) { return self.remembered->get(x, y) == 1; }
 
+  // Magic mapping: remembers every cell next to a floor.
+  fun reveal(self) {
+    for y in range(self.height) {
+      for x in range(self.width) {
+        if self->known(x, y) { continue; }
+        var near = false;
+        for dy in range(-1, 2) {
+          for dx in range(-1, 2) {
+            if self->passable(x + dx, y + dy) { near = true; }
+          }
+        }
+        if near { self->remember(x, y); }
+      }
+    }
+  }
+
+  fun remember(self, x, y) {
+    self.remembered->set(x, y, 1);
+    self.unknown->set(x, y, math.inf);
+    if self->tile(x, y) == WALL { self.knownCost->set(x, y, 0); }
+  }
+
   // Remembers what is in sight around x, y.
   fun see(self, seen, x, y, radius) {
     for cy in range(math.max(0, y - radius), math.min(self.height, y + radius + 1)) {
       for cx in range(math.max(0, x - radius), math.min(self.width, x + radius + 1)) {
-        if seen->get(cx, cy) == 1 and not self->known(cx, cy) {
-          self.remembered->set(cx, cy, 1);
-          self.unknown->set(cx, cy, math.inf);
-          if self->tile(cx, cy) == WALL { self.knownCost->set(cx, cy, 0); }
-        }
+        if seen->get(cx, cy) == 1 and not self->known(cx, cy) { self->remember(cx, cy); }
       }
     }
   }

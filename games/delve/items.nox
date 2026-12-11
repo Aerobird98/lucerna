@@ -1,0 +1,227 @@
+// The items of delve, after Brogue: potions and scrolls that are not known
+// until used once, and weapons and armour that differ only in their
+// numbers, which a scroll of enchanting raises. What a kind of item is
+// lives in data (KINDS); an item is a kind and an enchantment.
+import math;
+
+def GLYPHS = [potion = "!", scroll = "?", weapon = "(", armour = "["];
+
+def KINDS = [
+  healing = [
+    category = "potion", name = "healing", frequency = 30,
+    about = "It heals every wound."
+  ],
+  telepathy = [
+    category = "potion", name = "telepathy", frequency = 15,
+    about = "For a while, it shows every monster of the level, wherever it is."
+  ],
+  descent = [
+    category = "potion", name = "descent", frequency = 15,
+    about = "It sinks you through the floor, to the next level."
+  ],
+  enchanting = [
+    category = "scroll", name = "enchanting", frequency = 25,
+    about = "It makes a weapon or armour better, for good."
+  ],
+  mapping = [
+    category = "scroll", name = "magic mapping", frequency = 10,
+    about = "It shows the whole level."
+  ],
+  dagger = [
+    category = "weapon", name = "dagger", article = "a ", frequency = 0,
+    damage = [3, 4], accuracy = 100,
+    about = "A short blade: weak, but it never misses much."
+  ],
+  sword = [
+    category = "weapon", name = "sword", article = "a ", frequency = 8,
+    damage = [6, 10], accuracy = 95,
+    about = "A good sword hits hard and often."
+  ],
+  axe = [
+    category = "weapon", name = "war axe", article = "a ", frequency = 4,
+    damage = [9, 15], accuracy = 80,
+    about = "A heavy axe: it hits hardest, when it hits."
+  ],
+  leather = [
+    category = "armour", name = "leather armour", article = "", frequency = 0,
+    armour = 3, about = "Light armour of boiled leather."
+  ],
+  scale = [
+    category = "armour", name = "scale mail", article = "", frequency = 6,
+    armour = 4, about = "Overlapping scales of steel."
+  ],
+  banded = [
+    category = "armour", name = "banded mail", article = "", frequency = 3,
+    armour = 7, about = "Heavy bands of steel: the best armour there is here."
+  ]
+];
+
+// Until a potion or scroll is known, it goes by a colour or a title,
+// different in every game.
+def COLOURS = [
+  ["pink", "#ff80c0"], ["turquoise", "#40e0d0"], ["murky", "#808060"],
+  ["golden", "#ffd040"], ["violet", "#a070ff"], ["crimson", "#d02040"]
+];
+def SYLLABLES = ["xu", "ba", "zot", "mir", "eth", "ka", "lo", "vex", "rah", "uno"];
+
+// What an actor knows about kinds of items. The looks of potions and
+// scrolls are the same for everyone in a game; what is known is each
+// actor's own. The hero can learn anything; a monster knows what its breed
+// knows and learns only if its breed can.
+class Lore {
+  var looks;
+  var known = [=];
+  var learns = true;
+
+  fun init(self, dice) {
+    self.looks = [=];
+    if dice == nil { return; }
+    var colours = COLOURS[:];
+    dice->shuffle(colours);
+    var i = 0;
+    for key, kind in KINDS {
+      match kind.category {
+        "potion" {
+          self.looks[key] = colours[i];
+          i += 1;
+        }
+        "scroll" {
+          var title = dice->pick(SYLLABLES) .. " " .. dice->pick(SYLLABLES);
+          self.looks[key] = [title, "#e0e0b0"];
+        }
+      }
+    }
+  }
+
+  // Another mind in the same game: it knows the kinds listed, and learns
+  // more only if it can.
+  fun mind(self, knows, learns) {
+    var other = Lore(nil);
+    other.looks = self.looks;
+    other.learns = learns;
+    for key in knows { other.known[key] = true; }
+    return other;
+  }
+
+  fun knows(self, key) { return self.known[key] == true; }
+  fun learn(self, key) { if self.learns { self.known[key] = true; } }
+}
+
+// Every enchantment is worth 6.5% more, as in Brogue.
+fun bonus(item) { return 1.065 ** item.enchant; }
+fun damageOf(item) {
+  var damage = item.kind.damage;
+  return [math.round(damage[0] * bonus(item)), math.round(damage[1] * bonus(item))];
+}
+fun accuracyOf(item) { return math.round(item.kind.accuracy * bonus(item)); }
+fun armourOf(item) { return item.kind.armour + item.enchant; }
+
+class Item {
+  var key, kind;
+  var x = 0;
+  var y = 0;
+  var enchant = 0;
+  var letter;          // In the pack.
+  var seen = false;    // By the hero, on the floor.
+
+  fun init(self, key) {
+    self.key = key;
+    self.kind = KINDS[key];
+  }
+
+  fun glyph(self) { return GLYPHS[self.kind.category]; }
+
+  fun color(self, lore) {
+    var look = lore.looks[self.key];
+    return if look != nil { look[1] } else { "#c0c0d0" };
+  }
+
+  fun name(self, lore) {
+    var kind = self.kind;
+    var known = lore->knows(self.key);
+    match kind.category {
+      "potion" {
+        return if known { "a potion of %(kind.name)" } else { "a %(lore.looks[self.key][0]) potion" };
+      }
+      "scroll" {
+        return if known { "a scroll of %(kind.name)" } else { "a scroll entitled \"%(lore.looks[self.key][0])\"" };
+      }
+    }
+    if self.enchant == 0 { return kind.article .. kind.name; }
+    var sign = if self.enchant > 0 { "+" } else { "" };
+    return "%(kind.article)%(sign)%(self.enchant) %(kind.name)";
+  }
+
+  fun describe(self, lore) {
+    var kind = self.kind;
+    if kind.category == "potion" or kind.category == "scroll" {
+      if not lore->knows(self.key) { return "You do not know what it does until you try it."; }
+      return kind.about;
+    }
+    if kind.category == "weapon" {
+      var damage = damageOf(self);
+      return "%(kind.about) Damage %(damage[0])-%(damage[1]), accuracy %(accuracyOf(self))%.";
+    }
+    return "%(kind.about) Armour %(armourOf(self)).";
+  }
+}
+
+// Takes an actor's accuracy, damage and defense from what it wields and
+// wears, or from its base without them. A point of armour is 10 of
+// defense, as in Brogue.
+fun arm(actor) {
+  var base = actor.base;
+  actor.accuracy = if actor.weapon != nil { accuracyOf(actor.weapon) } else { base.accuracy };
+  actor.damage = if actor.weapon != nil { damageOf(actor.weapon) } else { base.damage };
+  actor.defense = if actor.armour != nil { armourOf(actor.armour) * 10 } else { base.defense };
+}
+
+// How good a weapon is: its average damage times its chance to hit.
+fun worth(item) {
+  var damage = damageOf(item);
+  return (damage[0] + damage[1]) * accuracyOf(item);
+}
+
+// What a sensible actor does with its backpack, if anything: it drinks a
+// potion it knows heals when badly hurt, and takes up a better weapon or
+// armour. The autopilot asks this for the hero, and so can a monster.
+// Gives [item, target] to use, or nil.
+fun choose(actor) {
+  for item in actor.backpack {
+    match item.kind.category {
+      "potion" {
+        if item.key == "healing" and actor.lore->knows("healing") and actor.hp * 3 <= actor.maxHp { return item; }
+      }
+      "weapon" {
+        if actor.weapon == nil or worth(item) > worth(actor.weapon) { return item; }
+      }
+      "armour" {
+        if actor.armour == nil or armourOf(item) > armourOf(actor.armour) { return item; }
+      }
+    }
+  }
+  return nil;
+}
+
+// A random item for a level: weighted by frequency, and weapons and armour
+// a little enchanted, more so deeper down.
+fun random(dice, depth) {
+  var total = 0;
+  for key, kind in KINDS { total += kind.frequency; }
+  var roll = dice->int(1, total);
+  for key, kind in KINDS {
+    roll -= kind.frequency;
+    if roll <= 0 {
+      var item = Item(key);
+      if kind.category == "weapon" or kind.category == "armour" {
+        item.enchant = dice->int(-1, depth);
+      }
+      return item;
+    }
+  }
+}
+
+return [
+  KINDS = KINDS, Item = Item, Lore = Lore, random = random, arm = arm, choose = choose,
+  damageOf = damageOf, accuracyOf = accuracyOf, armourOf = armourOf
+];
