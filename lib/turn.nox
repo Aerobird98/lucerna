@@ -1,0 +1,143 @@
+// turn: the turn-based game loop, after the loop of Bob Nystrom's roguelike
+// Hauberk ("A Turn-Based Game Loop", journal.stuffwithstuff.com), and the
+// effects the frame loop plays between turns.
+//
+//   import turn;
+//   class Rat is turn.Actor { fun nextAction(self, game) { ... } }
+//   var loop = turn.Loop(game);
+//   loop.player = hero;
+//   loop->add(hero);
+//   screen.run([update = fun(seconds) { loop->update(seconds); }, ...]);
+//
+// - Everything an actor does is an action (the Command pattern): an object
+//   with perform(game, actor) that gives back turn.succeed(), turn.fail(why)
+//   or turn.instead(other), another action to do in its place. Walking into
+//   a door can open it and walking into a monster attack it, so no AI or
+//   key binding has to know.
+// - Actors earn energy at the rate of their speed and spend turn.COST of it
+//   to act, so a fast actor acts more often, in any ratio of speeds.
+// - The loop does not wait for the player: when an actor's nextAction gives
+//   nil, the loop stops and asks again on the next frame.
+// - An action can show an effect (a flash, a missile in flight) with
+//   loop->show(effect). The loop stops after that action, and the turns go
+//   on only when every effect has finished, so the game's rules never
+//   depend on the frame rate.
+
+import screen;
+
+// The energy an action costs.
+def COST = 12;
+// The speed of an ordinary actor: one action every turn.
+def NORMAL = 12;
+
+fun succeed() { return [ok = true, why = nil, instead = nil]; }
+fun fail(why) { return [ok = false, why = why, instead = nil]; }
+fun instead(action) { return [ok = true, why = nil, instead = action]; }
+
+// What the loop needs of an actor; a game's actors inherit from it.
+class Actor {
+  var energy = 0;
+  var speed = NORMAL;
+
+  // The next action, or nil to wait (for the player's order).
+  fun nextAction(self, game) { return nil; }
+  // Gone from the loop once false.
+  fun alive(self) { return true; }
+}
+
+// An effect that colours the background of a cell for a moment.
+class Flash {
+  var x, y, color, seconds;
+  fun init(self, x, y, color, seconds) {
+    self.x = x;
+    self.y = y;
+    self.color = color;
+    self.seconds = seconds;
+  }
+  fun update(self, seconds) {
+    self.seconds -= seconds;
+    return self.seconds > 0;
+  }
+  fun draw(self) { screen.put(self.x, self.y, nil, nil, self.color); }
+}
+
+class Loop {
+  var game;           // Handed to every nextAction and perform.
+  var actors = [];
+  var player;         // Whose failed actions cost nothing (they asked again).
+  var onFail;         // fun(actor, why), called when an action fails.
+  var effects = [];   // Playing now, all at once.
+  var _fiber;
+  var _waiting = false;
+
+  fun init(self, game) {
+    self.game = game;
+    self._fiber = fiber(fun() { self->_run(); });
+  }
+
+  fun add(self, actor) { self.actors->push(actor); }
+
+  // An effect has update(seconds), which gives false once it is over, and
+  // draw(), called every frame after the game's own drawing until then.
+  fun show(self, effect) { self.effects->push(effect); }
+  fun busy(self) { return #self.effects > 0; }
+  // Whether the loop is waiting for an actor's (the player's) next action.
+  fun waiting(self) { return self._waiting and not self->busy(); }
+
+  // Every frame: plays the effects, or, when there are none, runs the
+  // turns until an actor waits or an action shows an effect.
+  fun update(self, seconds) {
+    if self->busy() {
+      self.effects = for effect in self.effects { if effect->update(seconds) { effect } };
+      return;
+    }
+    if not self._fiber->done() { self._fiber(); }
+  }
+
+  fun draw(self) {
+    for effect in self.effects { effect->draw(); }
+  }
+
+  fun _run(self) {
+    var current = 0;
+    for #self.actors > 0 {
+      if current >= #self.actors { current = 0; }
+      var actor = self.actors[current];
+      if not actor->alive() {
+        self.actors->remove(current);
+        continue;
+      }
+      if actor.energy < COST {
+        // Not enough energy yet: earn some and let the next one go.
+        actor.energy += actor.speed;
+        current += 1;
+        continue;
+      }
+
+      var action = actor->nextAction(self.game);
+      if action == nil {
+        self._waiting = true;
+        yield;
+        self._waiting = false;
+        continue;   // Ask again: the same actor, the same turn.
+      }
+
+      var result = action->perform(self.game, actor);
+      for result.instead != nil { result = result.instead->perform(self.game, actor); }
+      if not result.ok {
+        if self.onFail != nil { self.onFail(actor, result.why); }
+        // An order that cannot be carried out costs the player nothing. A
+        // monster that tries one wastes its turn, or it would try forever.
+        if actor == self.player { continue; }
+      }
+      actor.energy -= COST;
+      if self->busy() { yield; }
+    }
+  }
+}
+
+return [
+  COST = COST, NORMAL = NORMAL,
+  succeed = succeed, fail = fail, instead = instead,
+  Actor = Actor, Flash = Flash, Loop = Loop
+];

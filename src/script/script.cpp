@@ -6,6 +6,7 @@
 #include <sstream>
 
 #include "../core/utf8.hpp"
+#include "library.hpp"
 #include "nox.h"
 #include "rl.hpp"
 
@@ -116,9 +117,18 @@ struct VMHooks {
             if (c == '.') c = '/';
         }
         std::string source;
-        if (!readFile(script.main_.parent_path() / (relative + ".nox"), source)) return false;
-        nox_push_lstring(vm, source.data(), source.size());
-        return true;
+        if (readFile(script.main_.parent_path() / (relative + ".nox"), source)) {
+            nox_push_lstring(vm, source.data(), source.size());
+            return true;
+        }
+        // Then the engine's own modules.
+        for (const LibraryModule *module = kLibrary; module->name != nullptr; module++) {
+            if (relative == module->name) {
+                nox_push_string(vm, module->source);
+                return true;
+            }
+        }
+        return false;
     }
 };
 

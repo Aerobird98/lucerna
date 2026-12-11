@@ -1,0 +1,105 @@
+// The turn loop: a fast hero, a slow rat, failed orders, effects.
+import screen;
+import turn;
+
+screen.open([cols = 20, rows = 3]);
+
+var log = [];
+
+class Walk {
+  var dx;
+  fun init(self, dx) { self.dx = dx; }
+  fun perform(self, game, actor) {
+    if self.dx == 0 { return turn.instead(Rest()); }
+    var x = actor.x + self.dx;
+    if x < 0 { return turn.fail("%(actor.name) bumps into the wall"); }
+    actor.x = x;
+    return turn.succeed();
+  }
+}
+
+class Rest {
+  fun perform(self, game, actor) {
+    log->push("%(actor.name) rests");
+    return turn.succeed();
+  }
+}
+
+class Hero is turn.Actor {
+  var name = "hero";
+  var x = 0;
+  var order;
+  fun init(self) { self.speed = 18; }
+  fun nextAction(self, game) {
+    var action = self.order;
+    self.order = nil;
+    return action;
+  }
+}
+
+class Rat is turn.Actor {
+  var name = "rat";
+  var x = 10;
+  var hp = 1;
+  fun nextAction(self, game) { return Walk(-1); }
+  fun alive(self) { return self.hp > 0; }
+}
+
+var hero = Hero();
+var rat = Rat();
+var loop = turn.Loop(nil);
+loop.player = hero;
+loop.onFail = fun(actor, why) { log->push(why); };
+loop->add(hero);
+loop->add(rat);
+
+loop->update(0.016);
+assert(loop->waiting() and rat.x == 10);
+
+// A failed order costs no time: the rat does not move.
+hero.order = Walk(-1);
+loop->update(0.016);
+assert(log[-1] == "hero bumps into the wall" and rat.x == 10 and loop->waiting());
+
+// The hero has speed 18, the rat 12: three hero moves for two of the rat's.
+for i in range(6) {
+  hero.order = Walk(1);
+  loop->update(0.016);
+}
+assert(hero.x == 6 and rat.x == 6);
+
+// instead(): walking nowhere is a rest.
+hero.order = Walk(0);
+loop->update(0.016);
+assert(log[-1] == "hero rests");
+
+// An effect stops the loop until it is over.
+class Shout {
+  fun perform(self, game, actor) {
+    loop->show(turn.Flash(1, 1, "#ff0000", 0.1));
+    return turn.succeed();
+  }
+}
+hero.order = Shout();
+var before = rat.x;
+loop->update(0.016);
+assert(loop->busy() and not loop->waiting());
+loop->draw();
+screen.put(0, 0, "x");
+loop->update(0.05);
+assert(loop->busy() and rat.x == before);
+loop->update(0.06);
+assert(not loop->busy());
+loop->update(0.016);
+assert(loop->waiting());
+
+// The dead leave the loop.
+rat.hp = 0;
+var ratX = rat.x;
+hero.order = Walk(1);
+loop->update(0.016);
+hero.order = Walk(1);
+loop->update(0.016);
+assert(rat.x == ratX and #loop.actors == 1);
+
+screen.print(0, 2, "ok");
