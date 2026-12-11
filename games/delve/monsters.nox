@@ -3,8 +3,11 @@
 //
 // - A monster sleeps until the hero comes within earshot (a fight is
 //   louder), and then wakes up by chance, with its pack.
-// - Awake, it hunts the hero down a Dijkstra map while it sees the hero,
-//   and goes to where it saw the hero last when it does not.
+// - Awake, it wanders from room to room with its pack until it notices
+//   the hero: it sees the hero within earshot. Then it hunts the hero down
+//   a Dijkstra map while it sees the hero, and when it does not, follows
+//   the hero's scent, or goes to where it saw the hero last; with neither,
+//   it gives up and wanders again.
 // - A monster that flees runs down a safety map: the map to the hero
 //   turned upside down and scanned again, so it runs for open space, not
 //   into a corner. It heals as it goes and comes back once well.
@@ -49,7 +52,9 @@ def BREEDS = [
   ]
 ];
 
-def NOISE = 7;      // How far, in steps, a sleeping monster hears the hero.
+def NOISE = 14;     // How far, in steps, a monster hears the hero (Brogue's
+                    // stealth range): half that resting or searching,
+                    // twice that fighting.
 def FLEE_AT = 2;    // A monster that flees does so at 1/FLEE_AT of its health.
 
 fun capital(text) { return text[0]->upper() .. text[1:]; }
@@ -64,6 +69,7 @@ class Monster is turn.Actor {
   var pack = [];      // Its pack, itself included.
   var healing = 0;
   var noticed = false;  // In the hero's sight at the last look.
+  var goal;             // Where it wanders to, if it leads its pack.
   var base, weapon, armour, lore, curiosity;
   var conditions = [];
   var backpack = [];
@@ -127,9 +133,11 @@ class Monster is turn.Actor {
       if near <= game->noise() and game.dice->chance(0.25) { self->wake(game); }
       return actions.Rest();
     }
-    // It sees the hero when the hero sees it: the field of view is symmetric.
+    // It sees the hero when the hero sees it: the field of view is
+    // symmetric. A hunter keeps track; a wanderer notices the hero only
+    // within earshot.
     var sees = game->sees(self);
-    if sees { self->spot(hero.x, hero.y); }
+    if sees and (self.target != nil or near <= game->noise()) { self->spot(hero.x, hero.y); }
     var close = near <= 1;
 
     var item = items.choose(self);
@@ -159,18 +167,48 @@ class Monster is turn.Actor {
       return actions.Rest();
     }
 
-    if self.target == nil { return actions.Rest(); }
-    if self.target[0] == hero.x and self.target[1] == hero.y {
+    if self.target == nil { return self->wander(game); }
+    if sees {
       var step = self->downhill(game, game->toHero());
       if step != nil { return step; }
-    } else {
+      return actions.Rest();
+    }
+    // Out of sight: up the hero's scent, the freshest neighbour first.
+    var trail = self->downhill(game, game->trail());
+    if trail != nil { return trail; }
+    if self.target[0] != self.x or self.target[1] != self.y {
       var path = rl.path(game.level.cost, self.x, self.y, self.target[0], self.target[1]);
       if path != nil and #path > 0 and game->actorAt(path[0][0], path[0][1]) == nil {
         return self->toward(path[0][0], path[0][1]);
       }
       if path == nil or #path == 0 { self.target = nil; }
+      return actions.Rest();
     }
-    return actions.Rest();
+    // Lost the hero: back to wandering.
+    self.target = nil;
+    return self->wander(game);
+  }
+
+  // Walks with its pack towards the middle of a room picked by the first of
+  // the pack; there, the first picks another.
+  fun wander(self, game) {
+    var leader = self.pack[0];
+    for mate in self.pack {
+      if mate->alive() { leader = mate; break; }
+    }
+    var map = game.level;
+    if leader.goal == nil or (leader == self and self.x == leader.goal[0] and self.y == leader.goal[1]) {
+      var room = game.dice->pick(map.rooms);
+      leader.goal = [room.x + room.width \ 2, room.y + room.height \ 2];
+    }
+    var goal = leader.goal;
+    // The rest of the pack keeps near the first.
+    if leader != self and math.abs(self.x - leader.x) <= 2 and math.abs(self.y - leader.y) <= 2 and leader.goal == goal and game.dice->chance(0.5) {
+      return actions.Rest();
+    }
+    var step = self->downhill(game, game->waypoint(goal));
+    if step == nil and leader == self { leader.goal = nil; }
+    return if step != nil { step } else { actions.Rest() };
   }
 
   fun toward(self, x, y) { return actions.Walk(x - self.x, y - self.y); }
@@ -198,7 +236,7 @@ class Monster is turn.Actor {
   }
 
   fun describe(self) {
-    var state = if self.asleep { "It is asleep." } else if self.fleeing { "It is running away." } else if self.target != nil { "It is hunting you." } else { "It is awake." };
+    var state = if self.asleep { "It is asleep." } else if self.fleeing { "It is running away." } else if self.target != nil { "It is hunting you." } else { "It is wandering." };
     var carries = if #self.backpack == 1 { " It carries an item." } else if #self.backpack > 1 { " It carries %(#self.backpack) items." } else { "" };
     var feeling = for condition in self.conditions { " It is %(condition.kind.name)." };
     return "A %(self.breed.name). %(state)%(feeling->join())%(carries) %(self.breed.about)";

@@ -5,6 +5,14 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.12.0 (2026-12-11)
+
+Wandering, stealth and scent in the example game, after Brogue:
+
+- Awake monsters of delve wander from room to room with their pack, the first of the pack leading
+- A wandering monster notices the hero only when it sees the hero within the stealth range: 14 steps, 7 resting or searching, 28 just after a fight; the sidebar shows it
+- The hero leaves a scent; a hunter that loses sight of the hero follows the freshest scent, then the last place it saw the hero, and then gives up and wanders again
+
 ## 0.11.0 (2026-12-11)
 
 Secrets, running and the message log in the example game:
