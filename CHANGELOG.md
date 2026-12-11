@@ -5,6 +5,14 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.14.0 (2026-12-11)
+
+Monsters that seek and throw items in the example game:
+
+- A wandering goblin goes for an item it sees within 7 steps, and carries at most 4
+- A goblin hunting the hero may throw a spare weapon, or a potion it knows does harm, when nothing is in the way and no packmate would be splashed
+- The box over the map while aiming lines up with the messages above it
+
 ## 0.13.0 (2026-12-11)
 
 Throwing in the example game:

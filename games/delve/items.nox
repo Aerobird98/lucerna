@@ -28,12 +28,12 @@ def KINDS = [
     about = "For a while, you move and fight twice as fast."
   ],
   caustic = [
-    category = "potion", name = "caustic gas", frequency = 15,
-    about = "It poisons whoever drinks it."
+    category = "potion", name = "caustic gas", frequency = 15, harmful = true,
+    about = "It poisons whoever drinks it, or whoever it splashes when thrown."
   ],
   confusion = [
-    category = "potion", name = "confusion", frequency = 15,
-    about = "It makes whoever drinks it stumble about."
+    category = "potion", name = "confusion", frequency = 15, harmful = true,
+    about = "It makes whoever drinks it, or whoever it splashes when thrown, stumble about."
   ],
   enchanting = [
     category = "scroll", name = "enchanting", frequency = 25,
@@ -212,6 +212,18 @@ fun choose(actor) {
   return nil;
 }
 
+// What an actor would throw at an enemy, if anything: a potion it knows
+// does harm, else a weapon it does not hold.
+fun missile(actor) {
+  for item in actor.backpack {
+    if item.kind.harmful == true and actor.lore->knows(item.key) { return item; }
+  }
+  for item in actor.backpack {
+    if item.kind.category == "weapon" and item != actor.weapon { return item; }
+  }
+  return nil;
+}
+
 // The rules for what an actor does not know, the same for all, and only
 // for the curious: a curiosity of 0 (the hero's own, a rat's) never
 // gambles. In danger and about to die it drinks an unknown potion; when
@@ -248,6 +260,6 @@ fun random(dice, depth) {
 }
 
 return [
-  KINDS = KINDS, Item = Item, Lore = Lore, random = random, choose = choose, gamble = gamble,
+  KINDS = KINDS, Item = Item, Lore = Lore, random = random, choose = choose, gamble = gamble, missile = missile,
   damageOf = damageOf, accuracyOf = accuracyOf, armourOf = armourOf
 ];
