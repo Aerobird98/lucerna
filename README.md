@@ -38,7 +38,9 @@ lucerna path/to/main.nox
 ```
 
 `import name;` in a game's scripts loads `name.nox` beside the main
-script, and `import folder.name;` loads `folder/name.nox`.
+script, and `import folder.name;` loads `folder/name.nox`. The engine's
+own modules written in Nox (`lib/*.nox`, built into the program, such as
+`turn`) are found when the game has no module of that name.
 
 The window can be resized: the cells grow and shrink with it, in whole
 multiples of the font's pixels, and stay square. F5 loads the scripts again, so a change shows without restarting; the
@@ -121,6 +123,46 @@ beside a diagonal step must be open.
 | `rl.line(x1, y1, x2, y2)` | The cells of a straight line, both ends included. |
 | `rl.rng(seed?)` | A random number generator (PCG32). The same seed, a number or a string, gives the same numbers; without one it is seeded by chance. `r->int(low, high)` (both included), `r->float()` (0 up to 1), `r->chance(p)`, `r->pick(list)`, `r->shuffle(list)`, and `r->save()` / `r->restore(state)` for a saved game. |
 
+## The turn module
+
+The turn-based game loop of Bob Nystrom's roguelike Hauberk ([A
+Turn-Based Game Loop](https://journal.stuffwithstuff.com/2014/07/15/a-turn-based-game-loop/)),
+written in Nox ([lib/turn.nox](lib/turn.nox)); `games/hello` uses it.
+
+```
+import turn;
+
+class Rat is turn.Actor {
+  fun nextAction(self, game) { return Walk(...); }   // nil: wait
+}
+
+var loop = turn.Loop(game);   // game goes to every nextAction and perform
+loop.player = hero;           // its failed actions cost no time
+loop->add(hero);
+loop->add(Rat());
+
+screen.run([
+  update = fun(seconds) { loop->update(seconds); },
+  draw = fun() { ...; loop->draw(); }
+]);
+```
+
+- An action is an object with `perform(game, actor)`, which gives back
+  `turn.succeed()`, `turn.fail(why)` or `turn.instead(other)`: another
+  action to do in its place, so that walking into a monster can attack it.
+- An actor (a `turn.Actor`) has `energy` and `speed`; it earns its speed in
+  energy every round and acts when it has `turn.COST` (12). `turn.NORMAL`
+  (12) is one action a round. Its `alive()` going false takes it out of the
+  loop. Its `nextAction(game)` gives `nil` to wait: the loop stops there and
+  asks again on the next frame, which is how the hero waits for a key.
+- `loop->show(effect)` plays an effect, an object with `update(seconds)`
+  (false once it is over) and `draw()`. The loop stops after the action
+  that showed it and goes on when every effect is over, so the rules never
+  depend on the frame rate. `turn.Flash(x, y, colour, seconds)` colours a
+  cell's background for a moment. `loop->busy()` tells whether effects are
+  playing, `loop->waiting()` whether the loop waits for an action.
+- `loop.onFail`, a `fun(actor, why)`, hears about failed actions.
+
 ## Fonts
 
 A font is a PNG picture of 16 by 16 glyphs in the order of [code page
@@ -138,8 +180,8 @@ is one the font does not have (the space aside), and is drawn as `?`.
 ## Tests
 
 `ctest` runs the core's tests and every script in `tests/scripts`: each
-`name.nox` runs as a game, gets the keys in `name.keys` one frame at a
-time (`click x y button` and `hover x y` lines are the mouse), and its grid must then match `name.grid` (and its error
+`name.nox` runs as a game, gets the keys in `name.keys` one frame (of 1/60
+of a second) at a time (`click x y button` and `hover x y` lines are the mouse), and its grid must then match `name.grid` (and its error
 `name.error`, if there is one).
 
 ## License

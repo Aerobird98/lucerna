@@ -5,6 +5,15 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.5.0 (2026-12-11)
+
+The turn-based game loop:
+
+- The `turn` module, written in Nox and built into the program (`lib/turn.nox`): Hauberk's turn loop with actors, energy and speed, actions that succeed, fail or hand over to another action, and effects that the frame loop plays between turns
+- The engine's own Nox modules are found when a game has no module of that name
+- The hello game has rats that wake up when they see the @ and chase it down a Dijkstra map; bumping into one bites it
+- Script tests run their frames 1/60 of a second apart
+
 ## 0.4.0 (2026-12-11)
 
 The `rl` module: the algorithms of a roguelike, in C++:
