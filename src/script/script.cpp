@@ -7,6 +7,7 @@
 
 #include "../core/utf8.hpp"
 #include "nox.h"
+#include "rl.hpp"
 
 namespace lucerna {
 
@@ -171,6 +172,7 @@ bool Script::load(const std::filesystem::path &main) {
     }
     nox_open_libs(vm_);
     openScreen();
+    openRl(vm_);
     nox_set_step_limit(vm_, stepLimit_);
 
     std::string chunk = main.filename().string();
@@ -357,11 +359,18 @@ int Script::screenClear(NoxVM *vm, int argc) {
 int Script::screenPut(NoxVM *vm, int argc) {
     int x = nox_check_integer(vm, 1);
     int y = nox_check_integer(vm, 2);
-    char32_t glyph = glyphArg(vm, 3);
+    // A nil glyph keeps the cell's own, as a nil colour does.
+    bool keep = nox_is_nil(vm, 3);
+    char32_t glyph = keep ? U' ' : glyphArg(vm, 3);
     std::optional<Color> fg = colorArg(vm, 4, argc);
     std::optional<Color> bg = colorArg(vm, 5, argc);
     if (nox_has_error(vm)) return 0;
-    of(vm).grid_.put(x, y, glyph, fg, bg);
+    Grid &grid = of(vm).grid_;
+    if (keep) {
+        if (x < 0 || y < 0 || x >= grid.cols() || y >= grid.rows()) return 0;
+        glyph = grid.at(x, y).glyph;
+    }
+    grid.put(x, y, glyph, fg, bg);
     return 0;
 }
 

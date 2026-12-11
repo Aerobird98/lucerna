@@ -1,0 +1,312 @@
+#include "rl.hpp"
+
+#include <algorithm>
+#include <cmath>
+#include <cstdio>
+#include <functional>
+#include <limits>
+#include <queue>
+
+namespace lucerna {
+
+// Rng
+
+Rng::Rng(std::uint64_t seed, std::uint64_t stream) {
+    increment_ = (stream << 1u) | 1u;
+    next();
+    state_ += seed;
+    next();
+}
+
+std::uint32_t Rng::next() {
+    std::uint64_t old = state_;
+    state_ = old * 6364136223846793005ULL + increment_;
+    auto xorshifted = static_cast<std::uint32_t>(((old >> 18u) ^ old) >> 27u);
+    auto rotation = static_cast<std::uint32_t>(old >> 59u);
+    return (xorshifted >> rotation) | (xorshifted << ((-rotation) & 31u));
+}
+
+std::int64_t Rng::between(std::int64_t low, std::int64_t high) {
+    if (high <= low) return low;
+    auto span = static_cast<std::uint64_t>(high - low) + 1;
+    auto draw = [&] { return (static_cast<std::uint64_t>(next()) << 32) | next(); };
+    if (span == 0) return low + static_cast<std::int64_t>(draw());  // The whole 64-bit range.
+    // Draws below a multiple of span, so that every value is as likely.
+    std::uint64_t limit = std::numeric_limits<std::uint64_t>::max() - std::numeric_limits<std::uint64_t>::max() % span;
+    std::uint64_t value = draw();
+    while (value >= limit) value = draw();
+    return low + static_cast<std::int64_t>(value % span);
+}
+
+double Rng::unit() {
+    std::uint64_t bits = (static_cast<std::uint64_t>(next()) << 21) ^ next();
+    return static_cast<double>(bits & ((1ULL << 53) - 1)) / 9007199254740992.0;
+}
+
+std::string Rng::save() const {
+    char text[33];
+    std::snprintf(text, sizeof text, "%016llx%016llx", static_cast<unsigned long long>(state_),
+                  static_cast<unsigned long long>(increment_));
+    return text;
+}
+
+bool Rng::restore(std::string_view text) {
+    if (text.size() != 32) return false;
+    std::uint64_t parts[2] = {0, 0};
+    for (std::size_t i = 0; i < 32; i++) {
+        char c = text[i];
+        int digit = c >= '0' && c <= '9' ? c - '0' : c >= 'a' && c <= 'f' ? c - 'a' + 10
+                                                                          : -1;
+        if (digit < 0) return false;
+        parts[i / 16] = parts[i / 16] << 4 | static_cast<std::uint64_t>(digit);
+    }
+    if ((parts[1] & 1) == 0) return false;
+    state_ = parts[0];
+    increment_ = parts[1];
+    return true;
+}
+
+// Field
+
+Field::Field(int width, int height, double value)
+    : width_(std::max(width, 0)), height_(std::max(height, 0)), values_(static_cast<std::size_t>(width_) * height_, value) {}
+
+void Field::fill(double value) { std::fill(values_.begin(), values_.end(), value); }
+
+bool open(const Field &cost, int x, int y) {
+    if (!cost.inside(x, y)) return false;
+    double value = cost.at(x, y);
+    return value > 0 && std::isfinite(value);
+}
+
+// Field of view: symmetric shadowcasting, after Albert Ford's reference
+// code, with slopes as exact fractions.
+
+namespace {
+
+struct Slope {
+    long long num;
+    long long den;  // Always above 0.
+};
+
+long long floorDiv(long long a, long long b) {
+    long long q = a / b;
+    if ((a % b != 0) && ((a < 0) != (b < 0))) q--;
+    return q;
+}
+
+class Shadowcast {
+   public:
+    Shadowcast(const Field &opaque, Point from, int radius, Field &seen)
+        : opaque_(opaque), from_(from), radius_(radius), seen_(seen) {}
+
+    void run() {
+        reveal(from_.x, from_.y);
+        for (quadrant_ = 0; quadrant_ < 4; quadrant_++) scan(1, {-1, 1}, {1, 1});
+    }
+
+   private:
+    Point cell(int depth, int column) const {
+        switch (quadrant_) {
+            case 0:
+                return {from_.x + column, from_.y - depth};  // North.
+            case 1:
+                return {from_.x + column, from_.y + depth};  // South.
+            case 2:
+                return {from_.x + depth, from_.y + column};  // East.
+            default:
+                return {from_.x - depth, from_.y + column};  // West.
+        }
+    }
+    // Outside the map counts as a wall.
+    bool wall(int depth, int column) const {
+        Point p = cell(depth, column);
+        return !opaque_.inside(p.x, p.y) || opaque_.at(p.x, p.y) != 0;
+    }
+    void reveal(int x, int y) {
+        int dx = x - from_.x;
+        int dy = y - from_.y;
+        if (seen_.inside(x, y) && dx * dx + dy * dy <= radius_ * radius_ + radius_) seen_.at(x, y) = 1;
+    }
+
+    void scan(int depth, Slope start, Slope end) {
+        if (depth > radius_) return;
+        // Columns from round_ties_up(depth * start) to round_ties_down(depth * end).
+        long long first = floorDiv(2 * depth * start.num + start.den, 2 * start.den);
+        long long last = -floorDiv(-(2 * depth * end.num - end.den), 2 * end.den);
+        bool havePrevious = false;
+        bool previousWall = false;
+        for (long long column = first; column <= last; column++) {
+            int c = static_cast<int>(column);
+            bool isWall = wall(depth, c);
+            // Symmetric: the centre of the cell lies within the slopes.
+            bool symmetric = column * start.den >= depth * start.num && column * end.den <= depth * end.num;
+            if (isWall || symmetric) {
+                Point p = cell(depth, c);
+                reveal(p.x, p.y);
+            }
+            Slope slope{2 * column - 1, 2LL * depth};
+            if (havePrevious && previousWall && !isWall) start = slope;
+            if (havePrevious && !previousWall && isWall) scan(depth + 1, start, slope);
+            havePrevious = true;
+            previousWall = isWall;
+        }
+        if (havePrevious && !previousWall) scan(depth + 1, start, end);
+    }
+
+    const Field &opaque_;
+    Point from_;
+    int radius_;
+    Field &seen_;
+    int quadrant_ = 0;
+};
+
+constexpr Point kNeighbours[8] = {{0, -1}, {1, 0}, {0, 1}, {-1, 0}, {1, -1}, {1, 1}, {-1, 1}, {-1, -1}};
+
+// Whether a step from [from] by [d] may be taken: the cell is open, and a
+// diagonal step does not cut a blocked corner.
+template <typename Open>
+bool canStep(Open isOpen, Point from, Point d) {
+    if (!isOpen(from.x + d.x, from.y + d.y)) return false;
+    if (d.x != 0 && d.y != 0) return isOpen(from.x + d.x, from.y) && isOpen(from.x, from.y + d.y);
+    return true;
+}
+
+struct Entry {
+    double priority;
+    int index;
+    bool operator>(const Entry &other) const { return priority > other.priority; }
+};
+using Queue = std::priority_queue<Entry, std::vector<Entry>, std::greater<>>;
+
+}  // namespace
+
+Field fieldOfView(const Field &opaque, Point from, int radius) {
+    Field seen(opaque.width(), opaque.height(), 0);
+    if (!opaque.inside(from.x, from.y) || radius < 0) return seen;
+    Shadowcast(opaque, from, radius, seen).run();
+    return seen;
+}
+
+Field dijkstra(const Field &cost, const std::vector<Goal> &goals) {
+    constexpr double kInf = std::numeric_limits<double>::infinity();
+    int width = cost.width();
+    Field distances(width, cost.height(), kInf);
+    Queue queue;
+    for (const Goal &goal : goals) {
+        if (!open(cost, goal.at.x, goal.at.y) || !(goal.value < distances.at(goal.at.x, goal.at.y))) continue;
+        distances.at(goal.at.x, goal.at.y) = goal.value;
+        queue.push({goal.value, goal.at.y * width + goal.at.x});
+    }
+    auto isOpen = [&](int x, int y) { return open(cost, x, y); };
+    while (!queue.empty()) {
+        Entry entry = queue.top();
+        queue.pop();
+        Point at{entry.index % width, entry.index / width};
+        if (entry.priority > distances.at(at.x, at.y)) continue;
+        for (Point d : kNeighbours) {
+            if (!canStep(isOpen, at, d)) continue;
+            Point next{at.x + d.x, at.y + d.y};
+            double value = entry.priority + cost.at(next.x, next.y);
+            if (value < distances.at(next.x, next.y)) {
+                distances.at(next.x, next.y) = value;
+                queue.push({value, next.y * width + next.x});
+            }
+        }
+    }
+    return distances;
+}
+
+std::optional<Point> downhill(const Field &distances, Point from) {
+    if (!distances.inside(from.x, from.y)) return std::nullopt;
+    auto isOpen = [&](int x, int y) { return distances.inside(x, y) && std::isfinite(distances.at(x, y)); };
+    std::optional<Point> best;
+    double lowest = distances.at(from.x, from.y);
+    for (Point d : kNeighbours) {
+        if (!canStep(isOpen, from, d)) continue;
+        double value = distances.at(from.x + d.x, from.y + d.y);
+        if (value < lowest) {
+            lowest = value;
+            best = Point{from.x + d.x, from.y + d.y};
+        }
+    }
+    return best;
+}
+
+std::vector<Point> path(const Field &cost, Point from, Point to) {
+    if (from == to || !cost.inside(from.x, from.y) || !open(cost, to.x, to.y)) return {};
+    int width = cost.width();
+    std::size_t cells = static_cast<std::size_t>(width) * cost.height();
+    // The cheapest cost of any cell keeps the estimate from overshooting.
+    double cheapest = std::numeric_limits<double>::infinity();
+    for (int y = 0; y < cost.height(); y++) {
+        for (int x = 0; x < width; x++) {
+            if (open(cost, x, y)) cheapest = std::min(cheapest, cost.at(x, y));
+        }
+    }
+    // Among paths that cost the same, a hair's preference for the cells
+    // nearest the straight line keeps the path from zigzagging.
+    auto estimate = [&](Point p) {
+        double dx = p.x - to.x;
+        double dy = p.y - to.y;
+        return cheapest * (std::max(std::abs(dx), std::abs(dy)) + 1e-6 * std::sqrt(dx * dx + dy * dy));
+    };
+    auto isOpen = [&](int x, int y) { return open(cost, x, y); };
+
+    std::vector<double> spent(cells, std::numeric_limits<double>::infinity());
+    std::vector<int> cameFrom(cells, -1);
+    Queue queue;
+    int start = from.y * width + from.x;
+    int goal = to.y * width + to.x;
+    spent[start] = 0;
+    queue.push({estimate(from), start});
+    while (!queue.empty()) {
+        Entry entry = queue.top();
+        queue.pop();
+        if (entry.index == goal) break;
+        Point at{entry.index % width, entry.index / width};
+        if (entry.priority > spent[entry.index] + estimate(at)) continue;
+        for (Point d : kNeighbours) {
+            if (!canStep(isOpen, at, d)) continue;
+            Point next{at.x + d.x, at.y + d.y};
+            int index = next.y * width + next.x;
+            double value = spent[entry.index] + cost.at(next.x, next.y);
+            if (value < spent[index]) {
+                spent[index] = value;
+                cameFrom[index] = entry.index;
+                queue.push({value + estimate(next), index});
+            }
+        }
+    }
+    if (cameFrom[goal] < 0) return {};
+    std::vector<Point> steps;
+    for (int index = goal; index != start; index = cameFrom[index]) steps.push_back({index % width, index / width});
+    std::reverse(steps.begin(), steps.end());
+    return steps;
+}
+
+std::vector<Point> line(Point from, Point to) {
+    std::vector<Point> cells;
+    int dx = std::abs(to.x - from.x);
+    int dy = -std::abs(to.y - from.y);
+    int sx = from.x < to.x ? 1 : -1;
+    int sy = from.y < to.y ? 1 : -1;
+    int error = dx + dy;
+    Point at = from;
+    for (;;) {
+        cells.push_back(at);
+        if (at == to) break;
+        int twice = 2 * error;
+        if (twice >= dy) {
+            error += dy;
+            at.x += sx;
+        }
+        if (twice <= dx) {
+            error += dx;
+            at.y += sy;
+        }
+    }
+    return cells;
+}
+
+}  // namespace lucerna

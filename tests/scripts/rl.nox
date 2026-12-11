@@ -1,0 +1,84 @@
+// The rl module: draws what @ sees in a small map, and checks the rest.
+import screen;
+import rl;
+import math;
+
+def MAP = [
+  "#########",
+  "#.......#",
+  "#...#...#",
+  "#.......#",
+  "#########"
+];
+screen.open([cols = 9, rows = 6]);
+
+var cost = rl.field(9, 5, 1);
+var opaque = rl.field(9, 5);
+assert(cost.width == 9 and cost.height == 5);
+for y in range(5) {
+  for x in range(9) {
+    if MAP[y][x] == "#" {
+      cost->set(x, y, 0);
+      opaque->set(x, y, 1);
+    }
+  }
+}
+assert(cost->get(0, 0) == 0 and cost->get(1, 1) == 1);
+assert(cost->get(-1, 0) == nil and cost->get(9, 0) == nil);
+cost->set(99, 99, 5);   // outside: nothing
+
+// What @ at (2, 2) sees: the pillar hides the cell behind it.
+var seen = rl.fov(opaque, 2, 2, 8);
+for y in range(5) {
+  for x in range(9) {
+    if seen->get(x, y) == 1 { screen.put(x, y, MAP[y][x]); }
+  }
+}
+screen.put(2, 2, "@");
+
+// Dijkstra map to (7, 1), and a step downhill from (1, 3).
+var toGoal = rl.dijkstra(cost, [[7, 1]]);
+assert(toGoal->get(7, 1) == 0 and toGoal->get(1, 3) == 6);
+assert(toGoal->get(0, 0) == math.inf);
+var step = rl.downhill(toGoal, 1, 3);
+assert(step[0] == 2 and step[1] == 3);
+assert(rl.downhill(toGoal, 7, 1) == nil);
+// A goal with a value: a second goal that starts worse.
+var two = rl.dijkstra(cost, [[1, 1], [7, 3, 10]]);
+assert(two->get(7, 3) == 6);
+
+var path = rl.path(cost, 2, 2, 6, 2);
+assert(#path == 4 and path[-1][0] == 6 and path[-1][1] == 2);
+assert(rl.path(cost, 2, 2, 0, 0) == nil);
+assert(#rl.path(cost, 2, 2, 2, 2) == 0);
+
+var line = rl.line(0, 0, 4, 2);
+assert(#line == 5 and line[4][0] == 4 and line[4][1] == 2);
+
+var copy = cost->copy();
+copy->fill(3);
+assert(copy->get(1, 1) == 3 and cost->get(1, 1) == 1);
+
+// The same seed gives the same numbers, and a saved state goes on alike.
+var a = rl.rng(1234);
+var b = rl.rng(1234);
+for i in range(20) { assert(a->int(1, 6) == b->int(1, 6)); }
+var saved = a->save();
+var next = a->float();
+b->restore(saved);
+assert(b->float() == next);
+assert(rl.rng("dungeon")->int(0, 1000000) == rl.rng("dungeon")->int(0, 1000000));
+var roll = a->int(-3, 3);
+assert(roll >= -3 and roll <= 3);
+assert(a->chance(1) and not a->chance(0));
+var items = [1, 2, 3, 4, 5];
+assert(a->shuffle(items) == items and #items == 5);
+var total = 0;
+for item in items { total += item; }
+assert(total == 15);
+assert(a->pick([]) == nil and a->pick(["x"]) == "x");
+try { a->int(5, 1); assert(false); } else e { assert(e.kind == "argument"); }
+try { b->restore("nope"); assert(false); } else e { assert(e.kind == "argument"); }
+try { rl.field(0, 5); assert(false); } else e { assert(e.kind == "argument"); }
+
+screen.print(0, 5, "ok");
