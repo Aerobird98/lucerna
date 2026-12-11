@@ -34,10 +34,11 @@ class Descend {
 // the target's defense; the damage is a roll between two numbers.
 class Attack {
   var target;
+  var sure = false;   // A blow that cannot miss, as a lunge's.
   fun init(self, target) { self.target = target; }
   fun perform(self, game, actor) {
     var target = self.target;
-    var chance = if runics.exposed(target) { 1 } else { actor.accuracy * 0.986 ** target.defense / 100 };
+    var chance = if self.sure or runics.exposed(target) { 1 } else { actor.accuracy * 0.986 ** target.defense / 100 };
     if not game.dice->chance(chance) {
       game->tell(actor, target, "%(actor.Name) %(actor.missVerb) %(target.name).");
       return turn.succeed();
@@ -47,7 +48,7 @@ class Attack {
     var verb = if target->alive() { actor.hitVerb } else { actor.killVerb };
     game->tell(actor, target, "%(actor.Name) %(verb) %(target.name).");
     game->flash(target.x, target.y, if target == game.hero { "#a02020" } else { "#c06020" });
-    if target->alive() { runics.hit(game, actor, target); }
+    if target->alive() { game->landed(actor, target); }
     return turn.succeed();
   }
 }

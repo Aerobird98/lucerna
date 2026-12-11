@@ -5,6 +5,15 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.18.0 (2026-12-11)
+
+Monster moves in the example game, after Hauberk (games/delve/moves.nox):
+
+- A breed lists its moves as data: when each may be used, how likely, and how long it then waits
+- The jackal howls, waking and calling every monster within 14 steps; the rat's bite may poison; the goblin lunges from two steps away with a blow that always hits
+- A new monster, the goblin shaman, casts firebolts and slowness with the same bolts the scrolls cast
+- A monster's description lists its moves
+
 ## 0.17.0 (2026-12-11)
 
 Runics and bolt scrolls in the example game, after Brogue (games/delve/runics.nox):
