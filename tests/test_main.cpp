@@ -8,6 +8,7 @@
 //   - name.error, if present, must be found in the script's error, and
 //     the script must have failed; without it, it must not have failed.
 #include <algorithm>
+#include <cmath>
 #include <cstdint>
 #include <filesystem>
 #include <fstream>
@@ -19,6 +20,7 @@
 
 #include "core/color.hpp"
 #include "core/grid.hpp"
+#include "core/rl.hpp"
 #include "core/utf8.hpp"
 #include "font/atlas.hpp"
 #include "font/font.hpp"
@@ -163,6 +165,122 @@ static void testAtlas() {
     CHECK(sharp);
 }
 
+// A map from rows of text: '#' is a wall, anything else floor. Gives the
+// cost field (1 a floor, 0 a wall) and the opaque field (1 a wall).
+static std::pair<Field, Field> map(const std::vector<std::string> &rows) {
+    int width = static_cast<int>(rows[0].size());
+    int height = static_cast<int>(rows.size());
+    Field cost(width, height, 1);
+    Field opaque(width, height, 0);
+    for (int y = 0; y < height; y++) {
+        for (int x = 0; x < width; x++) {
+            if (rows[y][x] == '#') {
+                cost.at(x, y) = 0;
+                opaque.at(x, y) = 1;
+            }
+        }
+    }
+    return {cost, opaque};
+}
+
+static void testRl() {
+    // The same seed, the same numbers; save and restore go on from there.
+    Rng a(42);
+    Rng b(42);
+    bool same = true;
+    for (int i = 0; i < 100; i++) same = same && a.next() == b.next();
+    CHECK(same);
+    std::string saved = a.save();
+    std::uint32_t next = a.next();
+    CHECK(b.restore(saved) && b.next() == next);
+    CHECK(!b.restore("xyz") && !b.restore(std::string(32, 'g')));
+    int counts[6] = {};
+    bool inRange = true;
+    for (int i = 0; i < 6000; i++) {
+        std::int64_t roll = a.between(1, 6);
+        inRange = inRange && roll >= 1 && roll <= 6;
+        if (roll >= 1 && roll <= 6) counts[roll - 1]++;
+        double unit = a.unit();
+        inRange = inRange && unit >= 0 && unit < 1;
+    }
+    CHECK(inRange);
+    CHECK(*std::min_element(counts, counts + 6) > 850);
+
+    // Field of view: a pillar casts a shadow, the walls are seen.
+    auto [cost, opaque] = map({
+        "#########",
+        "#.......#",
+        "#.......#",
+        "#...#...#",
+        "#.......#",
+        "#.......#",
+        "#########",
+    });
+    Field seen = fieldOfView(opaque, {4, 5}, 10);
+    CHECK(seen.at(4, 5) == 1 && seen.at(4, 3) == 1 && seen.at(4, 2) == 0 && seen.at(4, 1) == 0);
+    CHECK(seen.at(1, 1) == 1 && seen.at(0, 0) == 1 && seen.at(8, 6) == 1);
+    // The radius is a circle.
+    Field near = fieldOfView(opaque, {4, 5}, 2);
+    CHECK(near.at(4, 3) == 1 && near.at(2, 4) == 1 && near.at(1, 1) == 0);
+
+    // Symmetry on a random map: A sees B exactly when B sees A.
+    Rng rng(7);
+    Field randomOpaque(24, 18, 0);
+    for (int y = 0; y < 18; y++) {
+        for (int x = 0; x < 24; x++) randomOpaque.at(x, y) = rng.unit() < 0.3 ? 1 : 0;
+    }
+    std::vector<Field> views;
+    for (int y = 0; y < 18; y++) {
+        for (int x = 0; x < 24; x++) views.push_back(fieldOfView(randomOpaque, {x, y}, 30));
+    }
+    bool symmetric = true;
+    for (int i = 0; i < 24 * 18; i++) {
+        for (int j = 0; j < 24 * 18; j++) {
+            if (randomOpaque.at(i % 24, i / 24) != 0 || randomOpaque.at(j % 24, j / 24) != 0) continue;
+            symmetric = symmetric && views[i].at(j % 24, j / 24) == views[j].at(i % 24, i / 24);
+        }
+    }
+    CHECK(symmetric);
+
+    // Dijkstra: diagonal steps cost as much as straight ones, but (5, 5)
+    // takes a step more, as the pillar's corner cannot be cut.
+    Field distances = dijkstra(cost, {{{1, 1}, 0}});
+    CHECK(distances.at(1, 1) == 0 && distances.at(4, 4) == 4 && distances.at(5, 5) == 5 && distances.at(7, 1) == 6);
+    CHECK(std::isinf(distances.at(0, 0)) && std::isinf(distances.at(4, 3)));
+    std::optional<Point> step = downhill(distances, {1, 5});
+    CHECK(step && *step == (Point{1, 4}));
+    CHECK(!downhill(distances, {1, 1}));
+
+    // No cutting corners: from (1,1) to (2,2) past a wall at (2,1).
+    auto [corner, cornerOpaque] = map({
+        "....",
+        "..#.",
+        "....",
+    });
+    (void)cornerOpaque;
+    CHECK(path(corner, {1, 1}, {3, 0}).size() == 3);
+    CHECK(path(corner, {1, 0}, {3, 1}).size() == 3);
+
+    // A path goes around the pillar, as cheap as the Dijkstra map says.
+    std::vector<Point> steps = path(cost, {4, 5}, {4, 1});
+    CHECK(steps.size() == 4 && steps.back() == (Point{4, 1}));
+    Field toTop = dijkstra(cost, {{{4, 1}, 0}});
+    CHECK(toTop.at(4, 5) == 4);
+    CHECK(path(cost, {4, 5}, {0, 0}).empty());
+    CHECK(path(cost, {4, 5}, {4, 5}).empty());
+    // Walled off: no path.
+    auto [closed, closedOpaque] = map({
+        ".#.",
+        ".#.",
+    });
+    (void)closedOpaque;
+    CHECK(path(closed, {0, 0}, {2, 1}).empty());
+
+    std::vector<Point> cells = line({0, 0}, {4, 2});
+    CHECK(cells.size() == 5 && cells.front() == (Point{0, 0}) && cells.back() == (Point{4, 2}));
+    CHECK(line({3, 3}, {3, 3}).size() == 1);
+}
+
 static bool readFile(const fs::path &path, std::string &out) {
     std::ifstream file(path, std::ios::binary);
     if (!file) return false;
@@ -236,6 +354,7 @@ int main(int argc, char **argv) {
     testColor();
     testUtf8();
     testGrid();
+    testRl();
     testFont();
     testAtlas();
 
