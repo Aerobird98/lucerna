@@ -38,7 +38,12 @@ def AMBIENT = "#101418";   // The light that is everywhere, too dim to see by.
 def FAR = 20;          // No one sees farther than this.
 def SPILL = 200;       // How much gas a potion lets out.
 
-screen.open([cols = COLS, rows = ROWS, title = "Lucerna: delve"]);
+screen.open([cols = COLS, rows = ROWS, tiles = "tiles.png", title = "Lucerna: delve"]);
+// The animated tiles flicker each at its own pace.
+for look in level.TILES->values() .. [level.FIRE_TILE] {
+  if look.frames != nil { screen.animate(screen.tile(look.tile), look.frames, look.seconds, true); }
+}
+var tiled = false;   // Tiles instead of characters for the level (F2).
 
 def directions = [
   up = [0, -1], down = [0, 1], left = [-1, 0], right = [1, 0],
@@ -994,6 +999,10 @@ fun menuKey(name) {
 fun key(name) {
   if menu != nil { menuKey(name); return; }
   if name == "escape" { screen.quit(); return; }
+  if name == "f2" {
+    tiled = not tiled;
+    return;
+  }
   if (game.won or game.over) and name == "enter" {
     game = Game(nil);
     game->watch();
@@ -1079,14 +1088,16 @@ fun draw() {
       var x = camera.x + vx;
       var y = camera.y + vy;
       if not map->known(x, y) { continue; }
-      var look = level.LOOKS[map->tile(x, y)];
+      var tile = map->tile(x, y);
+      var look = if tiled { [screen.tile(level.TILES[tile].tile), "#ffffff", nil] } else { level.LOOKS[tile] };
       if seen->get(x, y) == 1 {
         screen.put(SIDEBAR + vx, LOG_ROWS + vy, look[0], look[1], look[2]);
         var on = terrain.look(game, x, y);
+        if on != nil and tiled and on[0] != nil { on = [screen.tile(level.FIRE_TILE.tile), "#ffffff", nil]; }
         if on != nil { screen.put(SIDEBAR + vx, LOG_ROWS + vy, on[0], on[1], on[2]); }
       } else {
         // Remembered: the same, darker and grey.
-        screen.put(SIDEBAR + vx, LOG_ROWS + vy, look[0], "#383838", if look[2] != nil { "#141414" } else { nil });
+        screen.put(SIDEBAR + vx, LOG_ROWS + vy, look[0], if tiled { "#484848" } else { "#383838" }, if look[2] != nil { "#141414" } else { nil });
       }
     }
   }

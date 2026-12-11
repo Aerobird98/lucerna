@@ -10,7 +10,9 @@ are the targets; macOS builds, but nobody tests it.
 The grid is drawn in a pixel font: SDL's built-in 8x8 ASCII font, or one
 the game brings as a PNG picture. Cells are square, each glyph in the
 middle of its cell, and every pixel of the font is drawn as a whole square
-of screen pixels, so the font stays sharp at any size.
+of screen pixels, so the font stays sharp at any size. A game may also
+bring tiles, pictures a cell in size, animated or not; they go into the
+same atlas as the font, so text and pictures are drawn alike.
 
 ## Building
 
@@ -66,7 +68,7 @@ screen.run([
 
 | Function | What it does |
 | --- | --- |
-| `screen.open(options?)` | Sets the grid size (`cols`, `rows`, 60 by 34 if left out), how many points a pixel of the font takes (`scale`, 1 to 16, 2 if left out), the `font` (a PNG file beside the main script; SDL's built-in one if left out) and the window `title`, and clears the grid. |
+| `screen.open(options?)` | Sets the grid size (`cols`, `rows`, 60 by 34 if left out), how many points a pixel of the font takes (`scale`, 1 to 16, 2 if left out), the `font` (a PNG file beside the main script; SDL's built-in one if left out), the `tiles` (a PNG file, see [Tiles](#tiles)) and their side in pixels (`tile`, the font's if left out), and the window `title`, and clears the grid. |
 | `screen.run(callbacks)` | Sets the functions the engine calls; any can be left out. |
 | `screen.quit()` | Closes the window after this frame. |
 | `screen.cols()`, `screen.rows()` | The size of the grid. |
@@ -75,6 +77,8 @@ screen.run([
 | `screen.print(x, y, text, fg?, bg?)` | Writes text to the right, one character a cell; gives the number of cells written. |
 | `screen.fill(x, y, width, height, glyph, fg?, bg?)` | Writes the character into every cell of the rectangle. |
 | `screen.get(x, y)` | The character of a cell, `nil` outside the grid. |
+| `screen.tile(n)` | The character that stands for tile `n` (from 0) of the tiles: put it into a cell like any other. |
+| `screen.animate(glyph, frames, seconds, scatter?)` | From now on, a cell with `glyph` shows it and the `frames - 1` characters after it in turn, each for `seconds`; with `scatter`, cells start at different frames, so a room of them does not flicker in step. `frames` 1 makes it still again. |
 | `screen.shade(x, y, width, height, light, lx, ly, mask?, least?)` | Tints the colours of a rectangle of cells by a light from `rl.light`, whose cell `lx, ly` falls on `x, y`: red, green and blue each times the light's, but never less than `least` times (0 if left out). With a field `mask`, only cells where it is not 0. |
 
 Cells are counted from 0, from the top left. A glyph the font does not
@@ -187,6 +191,29 @@ In a picture with transparency, a glyph is its pixels' alpha; in one
 without, their brightness, with magenta (`#ff00ff`) counted as empty. The
 `fg` colour of a cell tints the glyph, so draw it in white. An empty glyph
 is one the font does not have (the space aside), and is drawn as `?`.
+
+## Tiles
+
+Tiles are a PNG picture of square tiles, left to right and then top to
+bottom, numbered from 0; `screen.tile(n)` gives the character of tile `n`
+(`0xE000 + n`, in Unicode's private use area). A tile keeps its own colours,
+which the `fg` colour of its cell multiplies: white shows it as drawn, and
+`screen.shade` lights tiles as it lights glyphs. Transparent pixels show the
+cell's background.
+
+Cells are as big as the larger of a glyph and a tile, so one must be a whole
+multiple of the other: tiles of 16 pixels with an 8x8 font draw the font
+twice as big. The frames of an animation are tiles side by side;
+`screen.animate` says how many and how fast:
+
+```
+screen.open([tiles = "tiles.png"]);
+screen.animate(screen.tile(5), 3, 0.15, true);   // a torch: tiles 5, 6, 7
+screen.put(x, y, screen.tile(5), "#ffffff");
+```
+
+The example game `games/delve` draws its level in tiles after F2; its
+`art/tiles.py` draws the tiles, which hand-drawn ones can replace.
 
 ## Tests
 

@@ -10,13 +10,21 @@ View::~View() {
 
 void View::setFont(Font font) {
     font_ = std::move(font);
+    if (tiles_ && !Atlas::fits(font_, *tiles_)) tiles_.reset();
     atlas_.reset();
 }
+
+void View::setTiles(std::optional<Tileset> tiles) {
+    tiles_ = std::move(tiles);
+    atlas_.reset();
+}
+
+int View::unit() const { return tiles_ ? std::max(font_.unit(), tiles_->size()) : font_.unit(); }
 
 bool View::prepare(int scale) {
     if (atlas_ && atlas_->scale() == scale) return true;
 
-    atlas_.emplace(font_, scale);
+    atlas_.emplace(font_, scale, tiles_ ? &*tiles_ : nullptr);
 
     if (texture_ != nullptr) SDL_DestroyTexture(texture_);
     texture_ = SDL_CreateTexture(renderer_, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STATIC, atlas_->width(),
@@ -26,16 +34,15 @@ bool View::prepare(int scale) {
         atlas_.reset();
         return false;
     }
-    // White glyphs whose alpha is the coverage: the vertex colour tints them.
-    std::vector<std::uint8_t> rgba(atlas_->pixels().size() * 4, 255);
-    for (std::size_t i = 0; i < atlas_->pixels().size(); i++) rgba[i * 4 + 3] = atlas_->pixels()[i];
-    SDL_UpdateTexture(texture_, nullptr, rgba.data(), atlas_->width() * 4);
+    // White glyphs whose alpha is the coverage, and tiles: the vertex
+    // colour tints them.
+    SDL_UpdateTexture(texture_, nullptr, atlas_->pixels().data(), atlas_->width() * 4);
     SDL_SetTextureBlendMode(texture_, SDL_BLENDMODE_BLEND);
     SDL_SetTextureScaleMode(texture_, SDL_SCALEMODE_NEAREST);
     return true;
 }
 
-bool View::draw(const Grid &grid) {
+bool View::draw(const Grid &grid, const Animations &animations, double time) {
     int width = 0;
     int height = 0;
     SDL_GetCurrentRenderOutputSize(renderer_, &width, &height);
@@ -43,7 +50,7 @@ bool View::draw(const Grid &grid) {
     rows_ = grid.rows();
     if (cols_ == 0 || rows_ == 0) return true;
     int fit = std::min(width / cols_, height / rows_);
-    if (!prepare(std::max(1, fit / font_.unit()))) return false;
+    if (!prepare(std::max(1, fit / unit()))) return false;
     int cellSize = atlas_->cellSize();
     cellSize_ = cellSize;
     left_ = (width - cols_ * cellSize) / 2;
@@ -79,7 +86,9 @@ bool View::draw(const Grid &grid) {
     for (int y = 0; y < rows_; y++) {
         for (int x = 0; x < cols_; x++) {
             const Cell &cell = grid.at(x, y);
-            if (cell.glyph != U' ') quad(x, y, atlas.slot(cell.glyph), cell.fg);
+            if (cell.glyph == U' ') continue;
+            char32_t glyph = animations.empty() ? cell.glyph : animations.frame(cell.glyph, x, y, time);
+            quad(x, y, atlas.slot(glyph), cell.fg);
         }
     }
 

@@ -1,11 +1,11 @@
-// Draws the grid into the window: one texture with the glyph atlas, and the
-// whole grid in one SDL_RenderGeometry call.
+// Draws the grid into the window: one texture with the atlas of glyphs and
+// tiles, and the whole grid in one SDL_RenderGeometry call.
 //
 // The cells are square, the font's unit times the largest whole scale the
 // window allows, so that the pixel font stays sharp; what is left over is a
 // black border around the grid. The atlas is drawn again whenever the scale
 // changes (the window was resized or moved to a display with another pixel
-// density) or another font is set.
+// density) or another font or other tiles are set.
 #pragma once
 
 #include <SDL3/SDL.h>
@@ -15,6 +15,7 @@
 #include <utility>
 #include <vector>
 
+#include "../core/animation.hpp"
 #include "../core/grid.hpp"
 #include "../font/atlas.hpp"
 
@@ -29,9 +30,14 @@ class View {
 
     void setFont(Font font);
     const Font &font() const { return font_; }
+    // Tiles to draw beside the glyphs, or none.
+    void setTiles(std::optional<Tileset> tiles);
+    // The unit of the cells: the font's, or the tiles' if larger.
+    int unit() const;
 
+    // Draws the frame of every animated cell that shows [time] seconds in.
     // False, with error() set, if the atlas could not be uploaded.
-    bool draw(const Grid &grid);
+    bool draw(const Grid &grid, const Animations &animations, double time);
     // The cell under a point in render coordinates, if it is on the grid.
     std::optional<std::pair<int, int>> cellAt(float x, float y) const;
 
@@ -42,6 +48,7 @@ class View {
 
     SDL_Renderer *renderer_;
     Font font_;
+    std::optional<Tileset> tiles_;
     SDL_Texture *texture_ = nullptr;
     std::optional<Atlas> atlas_;
     std::string error_;
