@@ -4,9 +4,6 @@
 //
 // F5 loads the game's scripts again; when a script fails, its error is
 // shown in the window until then.
-//
-// Until the font renderer lands, glyphs are drawn with SDL's built-in 8x8
-// debug font, which knows only ASCII: other glyphs show as '?'.
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_main.h>
 
@@ -15,17 +12,19 @@
 #include <cstdlib>
 #include <filesystem>
 #include <iostream>
+#include <optional>
 #include <string>
+#include <utility>
 
 #include "../core/grid.hpp"
 #include "../core/utf8.hpp"
 #include "../script/script.hpp"
+#include "view.hpp"
 
 namespace {
 
 using namespace lucerna;
 
-constexpr int kCellSize = 16;
 // About a second of script work in one callback before it is stopped.
 constexpr long kStepLimit = 100'000'000;
 
@@ -107,43 +106,11 @@ void showError(Grid &grid, const std::string &error) {
     }
 }
 
-void render(SDL_Renderer *renderer, const Grid &grid) {
-    SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
-    SDL_RenderClear(renderer);
-    for (int y = 0; y < grid.rows(); y++) {
-        for (int x = 0; x < grid.cols(); x++) {
-            const Cell &cell = grid.at(x, y);
-            SDL_FRect rect{static_cast<float>(x * kCellSize), static_cast<float>(y * kCellSize),
-                           static_cast<float>(kCellSize), static_cast<float>(kCellSize)};
-            SDL_SetRenderDrawColor(renderer, cell.bg.r, cell.bg.g, cell.bg.b, 255);
-            SDL_RenderFillRect(renderer, &rect);
-        }
-    }
-    // The debug font is 8x8: draw it twice as large.
-    SDL_SetRenderScale(renderer, 2.0f, 2.0f);
-    char text[2] = {0, 0};
-    for (int y = 0; y < grid.rows(); y++) {
-        for (int x = 0; x < grid.cols(); x++) {
-            const Cell &cell = grid.at(x, y);
-            if (cell.glyph == U' ') continue;
-            text[0] = cell.glyph < 0x7f && cell.glyph > 0x20 ? static_cast<char>(cell.glyph) : '?';
-            SDL_SetRenderDrawColor(renderer, cell.fg.r, cell.fg.g, cell.fg.b, 255);
-            SDL_RenderDebugText(renderer, static_cast<float>(x * kCellSize / 2), static_cast<float>(y * kCellSize / 2),
-                                text);
-        }
-    }
-    SDL_SetRenderScale(renderer, 1.0f, 1.0f);
-    SDL_RenderPresent(renderer);
-}
-
 // Makes the window fit the grid the script asked for.
-void applyConfig(SDL_Window *window, SDL_Renderer *renderer, const ScreenConfig &config) {
-    int width = config.cols * kCellSize;
-    int height = config.rows * kCellSize;
+void applyConfig(SDL_Window *window, const ScreenConfig &config) {
     SDL_SetWindowTitle(window, config.title.c_str());
-    SDL_SetWindowSize(window, width, height);
+    SDL_SetWindowSize(window, config.cols * config.size, config.rows * config.size);
     SDL_SetWindowPosition(window, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED);
-    SDL_SetRenderLogicalPresentation(renderer, width, height, SDL_LOGICAL_PRESENTATION_LETTERBOX);
 }
 
 }  // namespace
@@ -161,7 +128,7 @@ int main(int argc, char **argv) {
     }
     SDL_Window *window = nullptr;
     SDL_Renderer *renderer = nullptr;
-    if (!SDL_CreateWindowAndRenderer("Lucerna", 60 * kCellSize, 34 * kCellSize,
+    if (!SDL_CreateWindowAndRenderer("Lucerna", 60 * 20, 34 * 20,
                                      SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY, &window, &renderer)) {
         std::cerr << "SDL_CreateWindowAndRenderer: " << SDL_GetError() << "\n";
         SDL_Quit();
@@ -172,12 +139,14 @@ int main(int argc, char **argv) {
     Grid grid;
     int status = 0;
     {
+        View view(renderer);
         Script script(grid);
         script.setStepLimit(kStepLimit);
         script.load(options.main);
         ScreenConfig shown = script.config();
-        applyConfig(window, renderer, shown);
+        applyConfig(window, shown);
 
+        std::optional<std::pair<int, int>> hovered;
         Uint64 last = SDL_GetTicksNS();
         bool running = true;
         for (long frame = 0; running && frame != options.frames; frame++) {
@@ -193,6 +162,19 @@ int main(int argc, char **argv) {
                     } else if (!isModifier(event.key.key)) {
                         script.key(keyName(event.key));
                     }
+                } else if (event.type == SDL_EVENT_MOUSE_MOTION) {
+                    SDL_ConvertEventToRenderCoordinates(renderer, &event);
+                    auto cell = view.cellAt(event.motion.x, event.motion.y);
+                    if (cell && cell != hovered) script.hover(cell->first, cell->second);
+                    hovered = cell;
+                } else if (event.type == SDL_EVENT_MOUSE_BUTTON_DOWN) {
+                    SDL_ConvertEventToRenderCoordinates(renderer, &event);
+                    auto cell = view.cellAt(event.button.x, event.button.y);
+                    const char *button = event.button.button == SDL_BUTTON_LEFT     ? "left"
+                                         : event.button.button == SDL_BUTTON_RIGHT  ? "right"
+                                         : event.button.button == SDL_BUTTON_MIDDLE ? "middle"
+                                                                                    : nullptr;
+                    if (cell && button != nullptr) script.click(cell->first, cell->second, button);
                 }
             }
 
@@ -204,10 +186,14 @@ int main(int argc, char **argv) {
 
             if (script.config() != shown) {
                 shown = script.config();
-                applyConfig(window, renderer, shown);
+                applyConfig(window, shown);
             }
             if (script.failed()) showError(grid, script.error());
-            render(renderer, grid);
+            if (!view.draw(grid)) {
+                std::cerr << view.error() << "\n";
+                status = 1;
+                running = false;
+            }
         }
         // A test run (--frames) fails when the script does.
         if (options.frames >= 0 && script.failed()) status = 1;

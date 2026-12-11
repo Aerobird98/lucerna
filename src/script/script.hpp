@@ -21,6 +21,7 @@ namespace lucerna {
 struct ScreenConfig {
     int cols = 60;
     int rows = 34;
+    int size = 20;  // The side of a cell in points, before HiDPI scaling.
     std::string title = "Lucerna";
 
     friend bool operator==(const ScreenConfig &, const ScreenConfig &) = default;
@@ -45,6 +46,10 @@ class Script {
     bool key(std::string_view name);
     bool update(double seconds);
     bool draw();
+    // The mouse: a button ("left", "right", "middle") pressed on a cell,
+    // and the pointer moving onto another cell.
+    bool click(int x, int y, std::string_view button);
+    bool hover(int x, int y);
 
     const ScreenConfig &config() const { return config_; }
     // The script called screen.quit().
@@ -66,9 +71,12 @@ class Script {
         NoxHandle *key = nullptr;
         NoxHandle *update = nullptr;
         NoxHandle *draw = nullptr;
+        NoxHandle *click = nullptr;
+        NoxHandle *hover = nullptr;
     };
 
     void close();
+    void releaseCallbacks();
     bool call(int argc);
     void openScreen();
 

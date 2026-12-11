@@ -129,10 +129,7 @@ Script &Script::of(NoxVM *vm) { return *static_cast<Script *>(nox_get_userdata(v
 
 void Script::close() {
     if (vm_ == nullptr) return;
-    for (NoxHandle *handle : {callbacks_.key, callbacks_.update, callbacks_.draw}) {
-        if (handle != nullptr) nox_unref(vm_, handle);
-    }
-    callbacks_ = {};
+    releaseCallbacks();
     nox_free(vm_);
     vm_ = nullptr;
 }
@@ -200,6 +197,30 @@ bool Script::update(double seconds) {
     return call(1);
 }
 
+bool Script::click(int x, int y, std::string_view button) {
+    if (failed() || callbacks_.click == nullptr) return true;
+    nox_push_ref(vm_, callbacks_.click);
+    nox_push_number(vm_, x);
+    nox_push_number(vm_, y);
+    nox_push_lstring(vm_, button.data(), button.size());
+    return call(3);
+}
+
+bool Script::hover(int x, int y) {
+    if (failed() || callbacks_.hover == nullptr) return true;
+    nox_push_ref(vm_, callbacks_.hover);
+    nox_push_number(vm_, x);
+    nox_push_number(vm_, y);
+    return call(2);
+}
+
+void Script::releaseCallbacks() {
+    for (NoxHandle *handle : {callbacks_.key, callbacks_.update, callbacks_.draw, callbacks_.click, callbacks_.hover}) {
+        if (handle != nullptr) nox_unref(vm_, handle);
+    }
+    callbacks_ = {};
+}
+
 bool Script::draw() {
     if (failed() || callbacks_.draw == nullptr) return true;
     nox_push_ref(vm_, callbacks_.draw);
@@ -226,8 +247,9 @@ void Script::openScreen() {
     nox_register_module(vm_, "screen");
 }
 
-// screen.open([cols = 60, rows = 34, title = "Lucerna"]): the size of the
-// grid in cells and the title of the window. Clears the grid.
+// screen.open([cols = 60, rows = 34, size = 20, title = "Lucerna"]): the
+// size of the grid in cells, the side of a cell in points and the title of
+// the window. Clears the grid.
 int Script::screenOpen(NoxVM *vm, int argc) {
     Script &script = of(vm);
     ScreenConfig config;
@@ -235,6 +257,7 @@ int Script::screenOpen(NoxVM *vm, int argc) {
         if (!nox_is_map(vm, 1)) return nox_error_kind(vm, "argument", "screen.open takes a map of options");
         config.cols = intField(vm, 1, "cols", config.cols, 1, 1000);
         config.rows = intField(vm, 1, "rows", config.rows, 1, 1000);
+        config.size = intField(vm, 1, "size", config.size, 8, 64);
         NoxType type = nox_get_field(vm, 1, "title");
         if (type == NOX_TYPE_STRING) {
             size_t length = 0;
@@ -251,15 +274,16 @@ int Script::screenOpen(NoxVM *vm, int argc) {
     return 0;
 }
 
-// screen.run([key = fun(name) {...}, update = fun(seconds) {...}, draw = fun() {...}]):
-// the functions the engine calls every frame. Any of them may be left out.
+// screen.run([key = ..., update = ..., draw = ..., click = ..., hover = ...]):
+// the functions the engine calls. Any of them may be left out.
 int Script::screenRun(NoxVM *vm, int) {
     Script &script = of(vm);
     if (!nox_is_map(vm, 1)) return nox_error_kind(vm, "argument", "screen.run takes a map of functions");
 
-    NoxHandle *handles[3] = {};
-    const char *names[3] = {"key", "update", "draw"};
-    for (int i = 0; i < 3; i++) {
+    constexpr int kCount = 5;
+    NoxHandle *handles[kCount] = {};
+    const char *names[kCount] = {"key", "update", "draw", "click", "hover"};
+    for (int i = 0; i < kCount; i++) {
         NoxType type = nox_get_field(vm, 1, names[i]);
         if (type == NOX_TYPE_FUNCTION) {
             handles[i] = nox_ref(vm, -1);
@@ -275,11 +299,8 @@ int Script::screenRun(NoxVM *vm, int) {
         return 0;
     }
 
-    Callbacks &callbacks = script.callbacks_;
-    for (NoxHandle *handle : {callbacks.key, callbacks.update, callbacks.draw}) {
-        if (handle != nullptr) nox_unref(vm, handle);
-    }
-    callbacks = {handles[0], handles[1], handles[2]};
+    script.releaseCallbacks();
+    script.callbacks_ = {handles[0], handles[1], handles[2], handles[3], handles[4]};
     return 0;
 }
 

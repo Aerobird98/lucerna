@@ -5,6 +5,17 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.2.0 (2026-12-11)
+
+The grid is drawn in JetBrains Mono, and the mouse reaches the scripts:
+
+- JetBrains Mono NL is built into the program; every one of its 1363 characters can be used, and one it does not have is drawn as `?`
+- Square cells, each glyph in the middle; box drawing and block characters (U+2500 to U+259F) are stretched to fill the cell, so walls meet
+- The whole grid is one draw call from one texture
+- The window can be resized: cells grow and shrink in whole pixels and stay square, sharp on HiDPI displays
+- `screen.open` takes `size`, the side of a cell in points (20 if left out)
+- `screen.run` takes `click(x, y, button)` and `hover(x, y)`
+
 ## 0.1.0 (2026-12-11)
 
 The first version: a window that runs a game written in Nox.
