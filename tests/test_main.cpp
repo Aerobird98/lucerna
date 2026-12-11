@@ -282,6 +282,18 @@ static void testRl() {
     Field near = fieldOfView(opaque, {4, 5}, 2);
     CHECK(near.at(4, 3) == 1 && near.at(2, 4) == 1 && near.at(1, 1) == 0);
 
+    // Light: full in the middle, fading, stopped by the pillar; two
+    // lights add up.
+    Lighting lit = lighting(opaque, {{{4, 5}, 3, Color::fromHex(0xff8000)}});
+    CHECK(lit.red.at(4, 5) == 1 && lit.green.at(4, 5) > 0.5 && lit.green.at(4, 5) < 0.51 && lit.blue.at(4, 5) == 0);
+    CHECK(lit.red.at(4, 4) < 1 && lit.red.at(4, 4) > lit.red.at(4, 2) && lit.red.at(1, 1) == 0);
+    CHECK(lit.brightness.at(4, 4) == lit.red.at(4, 4));
+    Lighting dim = lighting(opaque, {{{2, 3}, 1, kWhite}, {{2, 3}, 1, kWhite}}, Color::fromHex(0x202020));
+    CHECK(dim.red.at(2, 3) > 2 && std::abs(dim.blue.at(7, 1) - 0x20 / 255.0) < 1e-9);
+    // In the dark, only as far as darkvision, and what is lit.
+    Field dark = fieldOfView(opaque, {1, 1}, 10, lit.brightness, 0.5, 1.5);
+    CHECK(dark.at(2, 2) == 1 && dark.at(6, 1) == 0 && dark.at(4, 5) == 1 && dark.at(7, 1) == 0);
+
     // Symmetry on a random map: A sees B exactly when B sees A.
     Rng rng(7);
     Field randomOpaque(24, 18, 0);

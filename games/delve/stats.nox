@@ -5,18 +5,24 @@
 //
 // The turn loop and the actions read plain fields (accuracy, defense,
 // damage, speed, curiosity, strength, stealth, regen, awareness, wisdom,
-// sight);
+// sight, darkvision, light, glow);
 // refresh() works them out again whenever something that changes them
 // comes or goes.
 import items;
 import magic;
 import math;
 
-// What a base leaves out is the same for everyone.
-def DEFAULTS = [strength = 12, stealth = 1, regen = 9, awareness = 1, wisdom = 1, sight = 9];
+// What a base leaves out is the same for everyone. sight: how far one
+// sees what is lit; darkvision: how far one sees in the dark; light: how
+// far one's own light shines, in the colour glow.
+def DEFAULTS = [
+  strength = 12, stealth = 1, regen = 9, awareness = 1, wisdom = 1,
+  sight = 20, darkvision = 1, light = 0, glow = "#ffffff"
+];
 
 // Kinds of conditions. mods: what each adds to (or, as times, multiplies)
-// a stat while it lasts; poison hurts every turn; confused walks at
+// a stat while it lasts; glow: the colour of the light it gives off;
+// poison hurts every turn; confused walks at
 // random half the time (see actions.Walk). good: whether wisdom makes it
 // last longer, or less long.
 def CONDITIONS = [
@@ -41,8 +47,16 @@ def CONDITIONS = [
     about = "Cannot move or act at all."
   ],
   burning = [
-    name = "burning", good = false, color = "#ff8020", mods = [=], poison = 3,
-    about = "On fire: it hurts every turn."
+    name = "burning", good = false, color = "#ff8020", mods = [light = ["plus", 3]], glow = "#ff7020", poison = 3,
+    about = "On fire: it hurts every turn, and lights up all around."
+  ],
+  blinded = [
+    name = "blinded", good = false, color = "#a0a0a0", mods = [sight = ["times", 0], darkvision = ["times", 0]],
+    about = "Sees nothing farther than a step away."
+  ],
+  darkened = [
+    name = "darkened", good = true, color = "#6060a0", mods = [light = ["times", 0], darkvision = ["plus", 2]],
+    about = "No light of its own, and eyes used to the dark: it sees only close by, and is hard to see."
   ],
   brave = [
     name = "brave", good = true, color = "#ffa040", mods = [curiosity = ["plus", 1]],
@@ -81,6 +95,9 @@ fun refresh(actor) {
     for stat, mod in mods {
       actor[stat] = if mod[0] == "times" { actor[stat] * mod[1] } else { actor[stat] + mod[1] };
     }
+  }
+  for condition in actor.conditions {
+    if condition.kind.glow != nil { actor.glow = condition.kind.glow; }
   }
   // The weapon and armour, as strong as the actor is now.
   var strength = actor.strength;

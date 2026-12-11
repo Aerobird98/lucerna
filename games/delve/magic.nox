@@ -17,7 +17,8 @@
 // stealth (times the distance monsters hear from), regen (turns for a
 // point of health), awareness (times the chance to find secrets), wisdom
 // (times how long good conditions last, and the other way round for bad
-// ones), sight (how far the hero sees) and curiosity.
+// ones), light (how far one's own light shines), darkvision (how far one
+// sees in the dark) and curiosity.
 
 // on: the categories it may come on. accuracy and damage: what it adds to
 // a weapon's, as a plus and a times; armour: what it adds to armour's;
@@ -53,8 +54,13 @@ def SUFFIXES = [
   ],
   light = [
     name = "light", on = ["ring"],
-    mod = fun(power) { return [sight = ["plus", power]]; },
-    about = "You see farther."
+    mod = fun(power) { return [light = ["plus", power]]; },
+    about = "Your light shines farther."
+  ],
+  darkvision = [
+    name = "darkvision", on = ["armour", "ring"],
+    mod = fun(power) { return [darkvision = ["plus", power]]; },
+    about = "You see farther in the dark."
   ],
   curiosity = [
     name = "curiosity", on = ["ring"],
@@ -73,6 +79,7 @@ def SUFFIXES = [
   paralysis = [name = "paralysis", on = ["weapon"], runic = "hit", chance = 0.07, about = "Now and then a blow leaves its target unable to move."],
   slowing = [name = "slowing", on = ["weapon"], runic = "hit", chance = 0.14, about = "Now and then a blow slows its target."],
   confusion = [name = "confusion", on = ["weapon"], runic = "hit", chance = 0.11, about = "Now and then a blow confuses its target."],
+  blinding = [name = "blinding", on = ["weapon"], runic = "hit", chance = 0.1, about = "Now and then a blow blinds its target."],
   slaying = [name = "slaying", on = ["weapon"], runic = "hit", about = "It kills one kind of monster outright."],
   mercy = [name = "mercy", on = ["weapon"], runic = "hit", good = false, about = "Now and then a blow heals its target."],
   plenty = [name = "plenty", on = ["weapon"], runic = "hit", good = false, about = "Now and then a blow makes another of its target."],

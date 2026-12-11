@@ -95,6 +95,7 @@ class Script {
     static int screenPrint(NoxVM *vm, int argc);
     static int screenFill(NoxVM *vm, int argc);
     static int screenGet(NoxVM *vm, int argc);
+    static int screenShade(NoxVM *vm, int argc);
 
     // The VM's error and module callbacks, in script.cpp.
     friend struct VMHooks;
