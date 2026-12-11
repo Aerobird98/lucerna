@@ -4,8 +4,15 @@
 import rl;
 import actions;
 import level;
+import items;
 
-fun stepTo(hero, x, y) { return actions.Walk(x - hero.x, y - hero.y); }
+// A step of the autopilot: careful, it leaves what would slow the hero.
+fun careful(dx, dy) {
+  var walk = actions.Walk(dx, dy);
+  walk.careful = true;
+  return walk;
+}
+fun stepTo(hero, x, y) { return careful(x - hero.x, y - hero.y); }
 
 // Walks a path of [x, y] cells, from a click or to the stairs.
 class Travel {
@@ -38,14 +45,13 @@ class Explore {
   fun next(self, game) {
     var map = game.level;
     var hero = game.hero;
-    // Goals: the cells not seen yet, and the items seen lying about.
+    // Goals: the cells not seen yet, and the items seen lying about that
+    // would not slow the hero down, as a monster would choose.
     var goals = map.unknown;
-    if #game.hero.backpack < 26 {
-      for item in game.items {
-        if item.seen {
-          if goals == map.unknown { goals = map.unknown->copy(); }
-          goals->set(item.x, item.y, 0);
-        }
+    for item in game.items {
+      if item.seen and not items.burdens(hero, item) {
+        if goals == map.unknown { goals = map.unknown->copy(); }
+        goals->set(item.x, item.y, 0);
       }
     }
     var step = rl.downhill(rl.dijkstra(map.knownCost, goals), hero.x, hero.y);
@@ -95,7 +101,7 @@ class Run {
     var ahead = map->tile(hero.x + self.dx, hero.y + self.dy);
     if not (ahead in [level.FLOOR, level.OPEN_DOOR, level.STAIRS, level.GRASS, level.FUNGUS]) { return nil; }
     self.steps += 1;
-    return actions.Walk(self.dx, self.dy);
+    return careful(self.dx, self.dy);
   }
 }
 

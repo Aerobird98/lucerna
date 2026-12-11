@@ -8,6 +8,13 @@ import magic;
 
 def GLYPHS = [potion = "!", scroll = "?", weapon = "(", armour = "[", ring = "="];
 
+// What an item weighs, in points of strength it takes to carry it: by its
+// category, or its kind's own weight. What an actor carries all together
+// is its load (see stats.refresh): over its strength it slows the actor
+// and makes it louder, and at IMMOBILE times its strength it cannot move.
+def WEIGHTS = [potion = 0.2, scroll = 0.1, ring = 0.05];
+def IMMOBILE = 1.5;
+
 def KINDS = [
   healing = [
     category = "potion", name = "healing", frequency = 30,
@@ -98,30 +105,30 @@ def KINDS = [
   reflection = [category = "ring", name = "reflection", frequency = 2, about = "Now and then it turns away what is thrown or cast at you."],
   curiosity = [category = "ring", name = "curiosity", frequency = 3, about = "You are curious enough to try what you do not know, even on autopilot."],
   dagger = [
-    category = "weapon", strength = 12, name = "dagger", article = "a ", frequency = 0,
+    category = "weapon", strength = 12, weight = 1, name = "dagger", article = "a ", frequency = 0,
     damage = [3, 4], accuracy = 100,
     about = "A short blade: weak, but it never misses much."
   ],
   sword = [
-    category = "weapon", strength = 14, name = "sword", article = "a ", frequency = 8,
+    category = "weapon", strength = 14, weight = 2, name = "sword", article = "a ", frequency = 8,
     damage = [6, 10], accuracy = 95,
     about = "A good sword hits hard and often."
   ],
   axe = [
-    category = "weapon", strength = 19, name = "war axe", article = "a ", frequency = 4,
+    category = "weapon", strength = 19, weight = 3, name = "war axe", article = "a ", frequency = 4,
     damage = [9, 15], accuracy = 80,
     about = "A heavy axe: it hits hardest, when it hits."
   ],
   leather = [
-    category = "armour", strength = 10, name = "leather armour", article = "", frequency = 0,
+    category = "armour", strength = 10, weight = 2, name = "leather armour", article = "", frequency = 0,
     armour = 3, about = "Light armour of boiled leather."
   ],
   scale = [
-    category = "armour", strength = 13, name = "scale mail", article = "", frequency = 6,
+    category = "armour", strength = 13, weight = 4, name = "scale mail", article = "", frequency = 6,
     armour = 4, about = "Overlapping scales of steel."
   ],
   banded = [
-    category = "armour", strength = 17, name = "banded mail", article = "", frequency = 3,
+    category = "armour", strength = 17, weight = 6, name = "banded mail", article = "", frequency = 3,
     armour = 7, about = "Heavy bands of steel: the best armour there is here."
   ]
 ];
@@ -212,6 +219,21 @@ fun damageOf(item, strength) {
 fun accuracyOf(item, strength) { return math.round(magic.accuracy(item, item.kind.accuracy * bonus(item, strength))); }
 fun armourOf(item, strength) { return math.max(0, math.round(magic.armour(item, item.kind.armour + enchantOf(item, strength)))); }
 
+fun weightOf(item) { return if item.kind.weight != nil { item.kind.weight } else { WEIGHTS[item.kind.category] }; }
+
+// What an actor carries all together.
+fun load(actor) {
+  var sum = 0;
+  for item in actor.backpack { sum += weightOf(item); }
+  return sum;
+}
+
+// Whether an actor can take up one more item and still move: the rule for
+// everyone. burdens: whether it would slow the actor down.
+fun canCarry(actor, item) { return actor.load + weightOf(item) < actor.strength * IMMOBILE; }
+fun burdens(actor, item) { return actor.load + weightOf(item) > actor.strength; }
+fun immobile(actor) { return actor.load >= actor.strength * IMMOBILE; }
+
 // Whether an actor is using an item: holding, wearing or on a finger.
 fun inUse(actor, item) { return item == actor.weapon or item == actor.armour or item in actor.rings; }
 
@@ -225,7 +247,6 @@ class Item {
   var uses = 0;         // Turns the hero has used it.
   var strength;         // What a weapon or armour asks of its user.
   var slays;            // The kind of monster of a suffix of slaying or immunity.
-  var letter;          // In the pack.
   var seen = false;    // By the hero, on the floor.
 
   fun init(self, key) {
@@ -305,7 +326,7 @@ class Item {
       text ..= " Of %(magic.suffixName(self)): %(about)";
     }
     if not self.revealed { text ..= " It may carry magic that shows only once it is used."; }
-    var needs = " It needs a strength of %(self.strength)" .. (if strength < self.strength { ", %(self.strength - strength) more than yours." } else { "." });
+    var needs = " It weighs %(weightOf(self)) and needs a strength of %(self.strength)" .. (if strength < self.strength { ", %(self.strength - strength) more than yours." } else { "." });
     if kind.category == "weapon" {
       var damage = damageOf(self, strength);
       return "%(text)%(needs) Damage %(damage[0])-%(damage[1]), accuracy %(accuracyOf(self, strength))%.";
@@ -436,5 +457,6 @@ fun random(dice, depth, kinds) {
 
 return [
   KINDS = KINDS, Item = Item, Lore = Lore, random = random, choose = choose, gamble = gamble, missile = missile,
-  target = target, inUse = inUse, enchantOf = enchantOf, damageOf = damageOf, accuracyOf = accuracyOf, armourOf = armourOf
+  target = target, inUse = inUse, WEIGHTS = WEIGHTS, IMMOBILE = IMMOBILE, weightOf = weightOf, load = load,
+  canCarry = canCarry, burdens = burdens, immobile = immobile, enchantOf = enchantOf, damageOf = damageOf, accuracyOf = accuracyOf, armourOf = armourOf
 ];
