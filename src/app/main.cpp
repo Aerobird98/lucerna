@@ -32,6 +32,7 @@ constexpr long kStepLimit = 100'000'000;
 struct Options {
     std::filesystem::path main = "main.nox";
     long frames = -1;  // Quit after this many frames; -1: never.
+    std::filesystem::path store;  // Where the game keeps its files; empty: the user's.
 };
 
 bool parseArgs(int argc, char **argv, Options &options) {
@@ -40,6 +41,8 @@ bool parseArgs(int argc, char **argv, Options &options) {
         std::string arg = argv[i];
         if (arg == "--frames" && i + 1 < argc) {
             options.frames = std::strtol(argv[++i], nullptr, 10);
+        } else if (arg == "--store" && i + 1 < argc) {
+            options.store = argv[++i];
         } else if (!arg.empty() && arg[0] != '-' && !haveMain) {
             options.main = arg;
             haveMain = true;
@@ -120,7 +123,7 @@ void applyConfig(SDL_Window *window, const ScreenConfig &config, int unit) {
 int main(int argc, char **argv) {
     Options options;
     if (!parseArgs(argc, argv, options)) {
-        std::cerr << "usage: lucerna [game/main.nox] [--frames N]\n";
+        std::cerr << "usage: lucerna [game/main.nox] [--frames N] [--store DIR]\n";
         return 2;
     }
 
@@ -153,6 +156,17 @@ int main(int argc, char **argv) {
         View view(renderer, *builtin);
         Script script(grid);
         script.setStepLimit(kStepLimit);
+        // The game's files go into the user's folder for it, named after
+        // the game's folder (games/delve: .../Lucerna/delve).
+        if (!options.store.empty()) {
+            script.setStoreDir(options.store);
+        } else {
+            std::string game = std::filesystem::absolute(options.main).parent_path().filename().string();
+            if (char *pref = SDL_GetPrefPath("Lucerna", game.c_str())) {
+                script.setStoreDir(std::filesystem::path(reinterpret_cast<const char8_t *>(pref)));
+                SDL_free(pref);
+            }
+        }
         // Shows the font, the tiles and the size of grid the script asked
         // for; the built-in font if its own cannot be read, and no tiles if
         // they cannot.

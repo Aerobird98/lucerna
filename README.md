@@ -37,8 +37,12 @@ and `mingw-w64-ucrt-x86_64-sdl3`, then build with `cmake -B build -G Ninja`.
 ## Running a game
 
 ```
-lucerna path/to/main.nox
+lucerna path/to/main.nox [--frames N] [--store DIR]
 ```
+
+`--frames N` quits after N frames (for tests), and `--store DIR` keeps the
+game's files (see [the store module](#the-store-module)) in DIR instead of
+the user's folder.
 
 `import name;` in a game's scripts loads `name.nox` beside the main
 script, and `import folder.name;` loads `folder/name.nox`. The engine's
@@ -191,6 +195,19 @@ In a picture with transparency, a glyph is its pixels' alpha; in one
 without, their brightness, with magenta (`#ff00ff`) counted as empty. The
 `fg` colour of a cell tints the glyph, so draw it in white. An empty glyph
 is one the font does not have (the space aside), and is drawn as `?`.
+
+## The store module
+
+A game's own files, such as a saved game, kept in the user's folder for
+the game (`SDL_GetPrefPath("Lucerna", <the game's folder name>)`, or the
+folder given with `--store DIR`). A name is letters, digits, `_`, `-` and
+`.`, so a file stays in that folder.
+
+| Function | What it does |
+| --- | --- |
+| `store.write(name, text)` | Writes the file (to a new file first, then in place of the old one), `true` if it worked. |
+| `store.read(name)` | The text of the file, `nil` if there is none. |
+| `store.remove(name)` | Removes the file, `true` if there was one. |
 
 ## Tiles
 

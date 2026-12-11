@@ -429,6 +429,9 @@ static void runScript(const fs::path &path) {
     Script script(grid);
     script.setEcho(false);
     script.setStepLimit(10'000'000);
+    fs::path store = fs::temp_directory_path() / "lucerna-test-store";
+    fs::remove_all(store);
+    script.setStoreDir(store);
     script.load(path);
     script.update(kFrame);
     script.draw();
