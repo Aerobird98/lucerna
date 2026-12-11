@@ -1,0 +1,97 @@
+#include "view.hpp"
+
+#include <algorithm>
+
+namespace lucerna {
+
+View::~View() {
+    if (texture_ != nullptr) SDL_DestroyTexture(texture_);
+}
+
+bool View::prepare(int cellSize) {
+    if (atlas_ && atlas_->cellSize() == cellSize) return true;
+
+    atlas_ = Atlas::build(kFont, kFontSize, cellSize, error_);
+    if (!atlas_) return false;
+
+    if (texture_ != nullptr) SDL_DestroyTexture(texture_);
+    texture_ = SDL_CreateTexture(renderer_, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STATIC, atlas_->width(),
+                                 atlas_->height());
+    if (texture_ == nullptr) {
+        error_ = std::string("Cannot make the glyph texture: ") + SDL_GetError();
+        atlas_.reset();
+        return false;
+    }
+    // White glyphs whose alpha is the coverage: the vertex colour tints them.
+    std::vector<std::uint8_t> rgba(atlas_->pixels().size() * 4, 255);
+    for (std::size_t i = 0; i < atlas_->pixels().size(); i++) rgba[i * 4 + 3] = atlas_->pixels()[i];
+    SDL_UpdateTexture(texture_, nullptr, rgba.data(), atlas_->width() * 4);
+    SDL_SetTextureBlendMode(texture_, SDL_BLENDMODE_BLEND);
+    SDL_SetTextureScaleMode(texture_, SDL_SCALEMODE_NEAREST);
+    return true;
+}
+
+bool View::draw(const Grid &grid) {
+    int width = 0;
+    int height = 0;
+    SDL_GetCurrentRenderOutputSize(renderer_, &width, &height);
+    cols_ = grid.cols();
+    rows_ = grid.rows();
+    if (cols_ == 0 || rows_ == 0) return true;
+    int cellSize = std::max(1, std::min(width / cols_, height / rows_));
+    if (!prepare(cellSize)) return false;
+    cellSize_ = cellSize;
+    left_ = (width - cols_ * cellSize) / 2;
+    top_ = (height - rows_ * cellSize) / 2;
+
+    const Atlas &atlas = *atlas_;
+    float texWidth = static_cast<float>(atlas.width());
+    float texHeight = static_cast<float>(atlas.height());
+    auto quad = [&](int x, int y, int slot, Color color) {
+        int first = static_cast<int>(vertices_.size());
+        float x0 = static_cast<float>(left_ + x * cellSize);
+        float y0 = static_cast<float>(top_ + y * cellSize);
+        float x1 = x0 + cellSize;
+        float y1 = y0 + cellSize;
+        float u0 = atlas.slotX(slot) / texWidth;
+        float v0 = atlas.slotY(slot) / texHeight;
+        float u1 = (atlas.slotX(slot) + cellSize) / texWidth;
+        float v1 = (atlas.slotY(slot) + cellSize) / texHeight;
+        SDL_FColor c{color.r / 255.0f, color.g / 255.0f, color.b / 255.0f, 1.0f};
+        vertices_.push_back({{x0, y0}, c, {u0, v0}});
+        vertices_.push_back({{x1, y0}, c, {u1, v0}});
+        vertices_.push_back({{x1, y1}, c, {u1, v1}});
+        vertices_.push_back({{x0, y1}, c, {u0, v1}});
+        for (int k : {0, 1, 2, 0, 2, 3}) indices_.push_back(first + k);
+    };
+
+    vertices_.clear();
+    indices_.clear();
+    // Backgrounds first, then glyphs over them, all in one call.
+    for (int y = 0; y < rows_; y++) {
+        for (int x = 0; x < cols_; x++) quad(x, y, 0, grid.at(x, y).bg);
+    }
+    for (int y = 0; y < rows_; y++) {
+        for (int x = 0; x < cols_; x++) {
+            const Cell &cell = grid.at(x, y);
+            if (cell.glyph != U' ') quad(x, y, atlas.slot(cell.glyph), cell.fg);
+        }
+    }
+
+    SDL_SetRenderDrawColor(renderer_, 0, 0, 0, 255);
+    SDL_RenderClear(renderer_);
+    SDL_RenderGeometry(renderer_, texture_, vertices_.data(), static_cast<int>(vertices_.size()), indices_.data(),
+                       static_cast<int>(indices_.size()));
+    SDL_RenderPresent(renderer_);
+    return true;
+}
+
+std::optional<std::pair<int, int>> View::cellAt(float x, float y) const {
+    if (cellSize_ == 0) return std::nullopt;
+    float column = (x - left_) / cellSize_;
+    float row = (y - top_) / cellSize_;
+    if (column < 0 || row < 0 || column >= cols_ || row >= rows_) return std::nullopt;
+    return std::make_pair(static_cast<int>(column), static_cast<int>(row));
+}
+
+}  // namespace lucerna
