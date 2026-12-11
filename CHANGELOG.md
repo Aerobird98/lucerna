@@ -5,6 +5,18 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.7.0 (2026-12-11)
+
+Monsters for the example game, and levels larger than the screen:
+
+- `loop.onAct` tells a game of every turn spent; `loop->stop()` ends a loop, for a new level
+- delve has rats, jackals and goblins, made from data: they sleep until they hear the hero, hunt it down, and a hurt rat runs away down a Brogue safety map, its pack with it, until it is well again and they come back together
+- Brogue's combat in delve: accuracy against defense, damage rolled, no experience
+- delve's levels are 200 by 120 cells, and the view follows the hero over them
+- The sidebar lists the monsters in sight with their health, and has no background of its own
+- Monsters coming into sight stop the autopilot, which does not start while one is awake in sight
+- When the hero dies, Enter starts a new game
+
 ## 0.6.0 (2026-12-11)
 
 The first part of the example game:

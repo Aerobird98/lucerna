@@ -50,6 +50,8 @@ var rat = Rat();
 var loop = turn.Loop(nil);
 loop.player = hero;
 loop.onFail = fun(actor, why) { log->push(why); };
+var acted = [];
+loop.onAct = fun(actor) { acted->push(actor.name); };
 loop->add(hero);
 loop->add(rat);
 
@@ -67,6 +69,9 @@ for i in range(6) {
   loop->update(0.016);
 }
 assert(hero.x == 6 and rat.x == 6);
+// onAct is told of every turn spent, and of no failed order.
+var heroTurns = for name in acted { if name == "hero" { name } };
+assert(#heroTurns == 6 and #acted == 10);
 
 // instead(): walking nowhere is a rest.
 hero.order = Walk(0);
@@ -101,5 +106,14 @@ loop->update(0.016);
 hero.order = Walk(1);
 loop->update(0.016);
 assert(rat.x == ratX and #loop.actors == 1);
+
+// A stopped loop takes no more turns, not even the player's.
+loop->stop();
+hero.order = Walk(1);
+loop->update(0.016);
+assert(hero.x == 8);
+hero.order = Walk(1);
+loop->update(0.016);
+assert(hero.x == 8);
 
 screen.print(0, 2, "ok");
