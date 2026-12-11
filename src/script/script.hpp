@@ -10,6 +10,7 @@
 #include <string>
 #include <string_view>
 
+#include "../core/animation.hpp"
 #include "../core/grid.hpp"
 
 struct NoxVM;
@@ -21,8 +22,10 @@ namespace lucerna {
 struct ScreenConfig {
     int cols = 60;
     int rows = 34;
-    int scale = 2;     // Points a pixel of the font, before HiDPI scaling.
-    std::string font;  // A PNG pixel font; empty for SDL's built-in one.
+    int scale = 2;      // Points a pixel of the font, before HiDPI scaling.
+    std::string font;   // A PNG pixel font; empty for SDL's built-in one.
+    std::string tiles;  // A PNG picture of tiles; empty for none.
+    int tileSize = 0;   // Their side in pixels; 0 for the font's unit.
     std::string title = "Lucerna";
 
     friend bool operator==(const ScreenConfig &, const ScreenConfig &) = default;
@@ -53,6 +56,8 @@ class Script {
     bool hover(int x, int y);
 
     const ScreenConfig &config() const { return config_; }
+    // The animated tiles, as screen.animate set them.
+    const Animations &animations() const { return animations_; }
     // The script called screen.quit().
     bool quitRequested() const { return quit_; }
     // The script failed, to load or in a callback; it stays failed until it
@@ -96,6 +101,8 @@ class Script {
     static int screenFill(NoxVM *vm, int argc);
     static int screenGet(NoxVM *vm, int argc);
     static int screenShade(NoxVM *vm, int argc);
+    static int screenTile(NoxVM *vm, int argc);
+    static int screenAnimate(NoxVM *vm, int argc);
 
     // The VM's error and module callbacks, in script.cpp.
     friend struct VMHooks;
@@ -105,6 +112,7 @@ class Script {
     NoxVM *vm_ = nullptr;
     Callbacks callbacks_;
     ScreenConfig config_;
+    Animations animations_;
     std::filesystem::path main_;
     std::string error_;
     long stepLimit_ = 0;
