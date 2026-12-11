@@ -1,0 +1,86 @@
+# Lucerna: a roguelike engine with a grid of glyphs, drawn with SDL3 and
+# scripted in Nox.
+#
+#   git submodule update --init
+#   cmake -B build && cmake --build build
+#   ctest --test-dir build --output-on-failure
+#   build/lucerna games/hello/main.nox
+#
+# SDL3 is taken from the system when CMake finds it (MSYS2 has
+# mingw-w64-ucrt-x86_64-sdl3) and downloaded and built otherwise.
+cmake_minimum_required(VERSION 3.24)
+project(lucerna VERSION 0.1.0 LANGUAGES C CXX)
+
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+
+if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
+    set(CMAKE_BUILD_TYPE Release)
+endif()
+
+option(LUCERNA_BUILD_APP "Build the lucerna program (needs SDL3)" ON)
+option(LUCERNA_BUILD_TESTS "Build and register the tests" ON)
+
+if(MSVC)
+    set(LUCERNA_WARNINGS /W4)
+else()
+    set(LUCERNA_WARNINGS -Wall -Wextra -Wpedantic)
+endif()
+
+# Nox, from the submodule.
+if(NOT EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/extern/nox/CMakeLists.txt)
+    message(FATAL_ERROR "extern/nox is empty: run git submodule update --init")
+endif()
+add_subdirectory(extern/nox EXCLUDE_FROM_ALL)
+
+# The core: the grid and what goes with it. Knows nothing of SDL or Nox.
+add_library(lucerna_core STATIC src/core/core.cpp)
+target_include_directories(lucerna_core PUBLIC src)
+target_compile_options(lucerna_core PRIVATE ${LUCERNA_WARNINGS})
+
+# The scripts: a Nox VM and the modules the engine gives it.
+add_library(lucerna_script STATIC src/script/script.cpp)
+target_link_libraries(lucerna_script PUBLIC lucerna_core PRIVATE nox::nox)
+target_compile_options(lucerna_script PRIVATE ${LUCERNA_WARNINGS})
+
+if(LUCERNA_BUILD_APP)
+    find_package(SDL3 CONFIG QUIET)
+    if(NOT SDL3_FOUND)
+        message(STATUS "SDL3 not found: downloading it")
+        include(FetchContent)
+        set(SDL_SHARED OFF CACHE BOOL "" FORCE)
+        set(SDL_STATIC ON CACHE BOOL "" FORCE)
+        set(SDL_TEST_LIBRARY OFF CACHE BOOL "" FORCE)
+        FetchContent_Declare(SDL3
+            GIT_REPOSITORY https://github.com/libsdl-org/SDL.git
+            GIT_TAG release-3.4.22
+            GIT_SHALLOW TRUE
+            EXCLUDE_FROM_ALL)
+        FetchContent_MakeAvailable(SDL3)
+    endif()
+
+    add_executable(lucerna src/app/main.cpp)
+    target_link_libraries(lucerna PRIVATE lucerna_script SDL3::SDL3)
+    target_compile_options(lucerna PRIVATE ${LUCERNA_WARNINGS})
+    if(WIN32 AND TARGET SDL3::SDL3-shared)
+        # Keep SDL3.dll beside the program, where Windows looks for it.
+        add_custom_command(TARGET lucerna POST_BUILD
+            COMMAND ${CMAKE_COMMAND} -E copy_if_different
+                $<TARGET_FILE:SDL3::SDL3-shared> $<TARGET_FILE_DIR:lucerna>)
+    endif()
+endif()
+
+if(LUCERNA_BUILD_TESTS)
+    enable_testing()
+    add_executable(lucerna_test tests/test_main.cpp)
+    target_link_libraries(lucerna_test PRIVATE lucerna_script)
+    target_compile_options(lucerna_test PRIVATE ${LUCERNA_WARNINGS})
+    add_test(NAME lucerna_test COMMAND lucerna_test ${CMAKE_CURRENT_SOURCE_DIR}/tests/scripts)
+
+    if(LUCERNA_BUILD_APP)
+        # Opens the window with no display and runs a few frames.
+        add_test(NAME smoke COMMAND lucerna ${CMAKE_CURRENT_SOURCE_DIR}/games/hello/main.nox --frames 5)
+        set_tests_properties(smoke PROPERTIES ENVIRONMENT "SDL_VIDEO_DRIVER=dummy;SDL_RENDER_DRIVER=software")
+    endif()
+endif()

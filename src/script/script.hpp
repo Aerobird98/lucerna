@@ -1,0 +1,102 @@
+// The game's Nox side: one VM running the game's scripts, and the `screen`
+// module they draw with.
+//
+// The host owns the grid and the frame loop. It loads the main script,
+// which calls screen.open and screen.run, and then, every frame, hands the
+// script the keys pressed, calls update and draw, and shows the grid.
+#pragma once
+
+#include <filesystem>
+#include <string>
+#include <string_view>
+
+#include "../core/grid.hpp"
+
+struct NoxVM;
+struct NoxHandle;
+
+namespace lucerna {
+
+// What screen.open asked for.
+struct ScreenConfig {
+    int cols = 60;
+    int rows = 34;
+    std::string title = "Lucerna";
+
+    friend bool operator==(const ScreenConfig &, const ScreenConfig &) = default;
+};
+
+class Script {
+   public:
+    explicit Script(Grid &grid);
+    ~Script();
+    Script(const Script &) = delete;
+    Script &operator=(const Script &) = delete;
+
+    // Runs the main script in a fresh VM, dropping the one before and all
+    // its state. Modules are looked for beside it: `import ui.menu;` reads
+    // ui/menu.nox. False if it failed; error() says why.
+    bool load(const std::filesystem::path &main);
+    // Loads the same main script again, for a script that changed on disk.
+    bool reload() { return load(main_); }
+
+    // The callbacks given to screen.run. Each does nothing once the script
+    // has failed, and returns false when this call made it fail.
+    bool key(std::string_view name);
+    bool update(double seconds);
+    bool draw();
+
+    const ScreenConfig &config() const { return config_; }
+    // The script called screen.quit().
+    bool quitRequested() const { return quit_; }
+    // The script failed, to load or in a callback; it stays failed until it
+    // is loaded again.
+    bool failed() const { return !error_.empty(); }
+    const std::string &error() const { return error_; }
+
+    // Most loop turns and calls a callback may take before it is stopped,
+    // so that a script stuck in a loop cannot freeze the window. 0: none.
+    void setStepLimit(long steps);
+
+    // Whether errors are also written to stderr as they happen (default).
+    void setEcho(bool echo) { echo_ = echo; }
+
+   private:
+    struct Callbacks {
+        NoxHandle *key = nullptr;
+        NoxHandle *update = nullptr;
+        NoxHandle *draw = nullptr;
+    };
+
+    void close();
+    bool call(int argc);
+    void openScreen();
+
+    // The functions of the screen module.
+    static int screenOpen(NoxVM *vm, int argc);
+    static int screenRun(NoxVM *vm, int argc);
+    static int screenQuit(NoxVM *vm, int argc);
+    static int screenCols(NoxVM *vm, int argc);
+    static int screenRows(NoxVM *vm, int argc);
+    static int screenClear(NoxVM *vm, int argc);
+    static int screenPut(NoxVM *vm, int argc);
+    static int screenPrint(NoxVM *vm, int argc);
+    static int screenFill(NoxVM *vm, int argc);
+    static int screenGet(NoxVM *vm, int argc);
+
+    // The VM's error and module callbacks, in script.cpp.
+    friend struct VMHooks;
+    static Script &of(NoxVM *vm);
+
+    Grid &grid_;
+    NoxVM *vm_ = nullptr;
+    Callbacks callbacks_;
+    ScreenConfig config_;
+    std::filesystem::path main_;
+    std::string error_;
+    long stepLimit_ = 0;
+    bool quit_ = false;
+    bool echo_ = true;
+};
+
+}  // namespace lucerna

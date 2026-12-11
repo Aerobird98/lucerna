@@ -1,0 +1,55 @@
+// Hello: walk an @ around a room. Arrow keys, hjkl or the keypad move;
+// Escape quits. Edit this file and press F5 to see the change.
+import screen;
+
+def COLS = 40;
+def ROWS = 20;
+screen.open([cols = COLS, rows = ROWS, title = "Lucerna: hello"]);
+
+var hero = [x = 10, y = 8];
+var message = "Welcome! Arrow keys move, Escape quits.";
+
+def moves = [
+  up = [0, -1], down = [0, 1], left = [-1, 0], right = [1, 0],
+  k = [0, -1], j = [0, 1], h = [-1, 0], l = [1, 0],
+  keypad_8 = [0, -1], keypad_2 = [0, 1], keypad_4 = [-1, 0], keypad_6 = [1, 0],
+  keypad_7 = [-1, -1], keypad_9 = [1, -1], keypad_1 = [-1, 1], keypad_3 = [1, 1]
+];
+
+// The room: walls around the edge of the map and a pillar in the middle.
+fun wall(x, y) {
+  if x == 0 or y == 0 or x == COLS - 1 or y == ROWS - 3 { return true; }
+  return x >= 18 and x <= 21 and y >= 7 and y <= 9;
+}
+
+fun key(name) {
+  if name == "escape" { screen.quit(); return; }
+  var move = moves[name];
+  if move == nil { return; }
+  var x = hero.x + move[0];
+  var y = hero.y + move[1];
+  if wall(x, y) {
+    message = "You bump into a wall.";
+  } else {
+    hero.x = x;
+    hero.y = y;
+    message = "";
+  }
+}
+
+fun draw() {
+  screen.clear();
+  for y in range(ROWS - 2) {
+    for x in range(COLS) {
+      if wall(x, y) {
+        screen.put(x, y, "#", "#a0a0a0", "#303030");
+      } else {
+        screen.put(x, y, ".", "#505050");
+      }
+    }
+  }
+  screen.put(hero.x, hero.y, "@", "#ffd040");
+  screen.print(1, ROWS - 1, message, "#c0c0c0");
+}
+
+screen.run([key = key, draw = draw]);
