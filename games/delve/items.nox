@@ -19,6 +19,22 @@ def KINDS = [
     category = "potion", name = "descent", frequency = 15,
     about = "It sinks you through the floor, to the next level."
   ],
+  bravery = [
+    category = "potion", name = "bravery", frequency = 10,
+    about = "For a while, it makes you curious enough to try what you do not know, even on autopilot."
+  ],
+  haste = [
+    category = "potion", name = "haste", frequency = 10,
+    about = "For a while, you move and fight twice as fast."
+  ],
+  caustic = [
+    category = "potion", name = "caustic gas", frequency = 15,
+    about = "It poisons whoever drinks it."
+  ],
+  confusion = [
+    category = "potion", name = "confusion", frequency = 15,
+    about = "It makes whoever drinks it stumble about."
+  ],
   enchanting = [
     category = "scroll", name = "enchanting", frequency = 25,
     about = "It makes a weapon or armour better, for good."
@@ -60,7 +76,8 @@ def KINDS = [
 // different in every game.
 def COLOURS = [
   ["pink", "#ff80c0"], ["turquoise", "#40e0d0"], ["murky", "#808060"],
-  ["golden", "#ffd040"], ["violet", "#a070ff"], ["crimson", "#d02040"]
+  ["golden", "#ffd040"], ["violet", "#a070ff"], ["crimson", "#d02040"],
+  ["milky", "#e0e0e0"], ["azure", "#4080ff"], ["smoky", "#606070"]
 ];
 def SYLLABLES = ["xu", "ba", "zot", "mir", "eth", "ka", "lo", "vex", "rah", "uno"];
 
@@ -166,16 +183,6 @@ class Item {
   }
 }
 
-// Takes an actor's accuracy, damage and defense from what it wields and
-// wears, or from its base without them. A point of armour is 10 of
-// defense, as in Brogue.
-fun arm(actor) {
-  var base = actor.base;
-  actor.accuracy = if actor.weapon != nil { accuracyOf(actor.weapon) } else { base.accuracy };
-  actor.damage = if actor.weapon != nil { damageOf(actor.weapon) } else { base.damage };
-  actor.defense = if actor.armour != nil { armourOf(actor.armour) * 10 } else { base.defense };
-}
-
 // How good a weapon is: its average damage times its chance to hit.
 fun worth(item) {
   var damage = damageOf(item);
@@ -203,10 +210,12 @@ fun choose(actor) {
   return nil;
 }
 
-// A monster's own rules for what it does not know (the hero's autopilot
-// never gambles): in danger and about to die, with no known healing, it
-// drinks an unknown potion; when calm and well, it tries any unknown item.
-fun gamble(actor, danger, calm) {
+// The rules for what an actor does not know, the same for all, and only
+// for the curious: a curiosity of 0 (the hero's own, a rat's) never
+// gambles. In danger and about to die it drinks an unknown potion; when
+// calm and well it tries an unknown item, more often the more curious.
+fun gamble(actor, danger, calm, dice) {
+  if actor.curiosity <= 0 { return nil; }
   var unknown = for item in actor.backpack {
     if (item.kind.category == "potion" or item.kind.category == "scroll") and not actor.lore->knows(item.key) { item }
   };
@@ -214,7 +223,7 @@ fun gamble(actor, danger, calm) {
   if danger and actor.hp * 4 <= actor.maxHp {
     for item in unknown { if item.kind.category == "potion" { return item; } }
   }
-  if calm and not danger and actor.hp == actor.maxHp { return unknown[0]; }
+  if calm and not danger and actor.hp == actor.maxHp and dice->chance(actor.curiosity / 10) { return unknown[0]; }
   return nil;
 }
 
@@ -237,6 +246,6 @@ fun random(dice, depth) {
 }
 
 return [
-  KINDS = KINDS, Item = Item, Lore = Lore, random = random, arm = arm, choose = choose, gamble = gamble,
+  KINDS = KINDS, Item = Item, Lore = Lore, random = random, choose = choose, gamble = gamble,
   damageOf = damageOf, accuracyOf = accuracyOf, armourOf = armourOf
 ];

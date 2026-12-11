@@ -11,6 +11,7 @@ import actions;
 import autopilot;
 import monsters;
 import items;
+import stats;
 import ui;
 
 def COLS = 80;
@@ -48,7 +49,9 @@ class Hero is turn.Actor {
   var accuracy = 100;
   var defense = 0;
   var damage = [1, 3];
-  var base = [accuracy = 100, damage = [1, 3], defense = 0];   // Bare hands.
+  var base = [accuracy = 100, damage = [1, 3], defense = 0, speed = turn.NORMAL, curiosity = 0];
+  var conditions = [];
+  var curiosity = 0;
   var backpack = [];
   var lore;
   var hitVerb = "hit";
@@ -68,8 +71,10 @@ class Hero is turn.Actor {
     if self.pilot == nil or self.clock < STEP_TIME { return nil; }
     self.clock = 0;
     var pilot = self.pilot;
-    // On autopilot, the hero takes care of its things first.
+    // On autopilot, the hero takes care of its things first; and when brave,
+    // it tries what it does not know, by the monsters' rules.
     var use = items.choose(self);
+    if use == nil { use = items.gamble(self, false, true, game.dice); }
     if use != nil { return actions.Use(use, nil); }
     var action = pilot->next(game);
     // Done, unless it handed over to another autopilot.
@@ -108,7 +113,7 @@ class Game {
     self.hero.lore = self.lore;
     self.hero.weapon = self->give(self.hero, items.Item("dagger"));
     self.hero.armour = self->give(self.hero, items.Item("leather"));
-    items.arm(self.hero);
+    stats.refresh(self.hero);
     self->enter(1);
     self->say("Welcome! Find the stairs down, three times.");
   }
@@ -123,7 +128,7 @@ class Game {
     self.loop = turn.Loop(self);
     self.loop.player = self.hero;
     self.loop.onFail = fun(actor, why) { if actor == self.hero { self->say(why); } };
-    self.loop.onAct = fun(actor) { if actor == self.hero { self->heroActed(); } };
+    self.loop.onAct = fun(actor) { self->acted(actor); };
     self.loop->add(self.hero);
     self.monsters = [];
     self._toHero = nil;
@@ -226,13 +231,13 @@ class Game {
     match kind.category {
       "weapon" {
         actor.weapon = item;
-        items.arm(actor);
+        stats.refresh(actor);
         self->report(actor, "You are now wielding %(name).", "%(actor.Name) wields %(name).");
         return turn.succeed();
       }
       "armour" {
         actor.armour = item;
-        items.arm(actor);
+        stats.refresh(actor);
         self->report(actor, "You are now wearing %(name).", "%(actor.Name) puts on %(name).");
         return turn.succeed();
       }
@@ -269,9 +274,25 @@ class Game {
       "enchanting" {
         if target != nil {
           target.enchant += 1;
-          items.arm(actor);
+          stats.refresh(actor);
           self->report(actor, "%(target->name(self.lore)) glows for a moment.", "%(actor.Name)'s %(target.kind.name) glows.");
         }
+      }
+      "bravery" {
+        stats.afflict(actor, "brave", 100);
+        self->report(actor, "You feel bold enough to try anything.", "%(actor.Name) looks bolder.");
+      }
+      "haste" {
+        stats.afflict(actor, "hasted", 25);
+        self->report(actor, "You feel yourself speed up.", "%(actor.Name) speeds up.");
+      }
+      "caustic" {
+        stats.afflict(actor, "poisoned", 10);
+        self->report(actor, "You feel very sick.", "%(actor.Name) looks very sick.");
+      }
+      "confusion" {
+        stats.afflict(actor, "confused", 10);
+        self->report(actor, "Your head spins.", "%(actor.Name) stumbles about.");
       }
       "mapping" {
         if actor == self.hero {
@@ -427,10 +448,18 @@ class Game {
   }
 
   // Once a turn of the hero's: slow healing, fading messages.
+  // After every turn of every actor: conditions wear off.
+  fun acted(self, actor) {
+    for condition in stats.tick(self, actor) {
+      self->report(actor, "You are no longer %(condition.kind.name).", "%(actor.Name) is no longer %(condition.kind.name).");
+    }
+    if actor == self.hero { self->heroActed(); }
+  }
+
   fun heroActed(self) {
     var hero = self.hero;
     hero.turns += 1;
-    if hero.turns % 9 == 0 and hero.hp < hero.maxHp { hero.hp += 1; }
+    if hero.turns % 9 == 0 and hero.hp < hero.maxHp and stats.heals(hero) { hero.hp += 1; }
     if self.telepathy > 0 {
       self.telepathy -= 1;
       if self.telepathy == 0 { self->say("Your telepathy fades."); }

@@ -5,6 +5,16 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.10.0 (2026-12-11)
+
+Stats and conditions in the example game:
+
+- Every actor's accuracy, defense, damage, speed and curiosity come from its base and what changes it: its weapon, its armour and its conditions (`games/delve/stats.nox`)
+- Conditions that last some turns: poisoned (hurts, stops healing), hasted, slowed, confused (half the steps go astray) and brave (curious)
+- Potions of bravery, haste, caustic gas and confusion
+- Curiosity decides who gambles on unknown items, by the same rules for all: the hero's is 0, so its autopilot tries unknown items only while brave
+- The sidebar lists the hero's conditions; a monster's description tells its own
+
 ## 0.9.0 (2026-12-11)
 
 Monsters that use items, in the example game:
