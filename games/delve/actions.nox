@@ -14,7 +14,10 @@ class OpenDoor {
 }
 
 class Rest {
-  fun perform(self, game, actor) { return turn.succeed(); }
+  fun perform(self, game, actor) {
+    if actor == game.hero { game.quiet = true; }
+    return turn.succeed();
+  }
 }
 
 class Descend {
@@ -70,6 +73,7 @@ class Search {
   var strength;
   fun init(self, strength) { self.strength = strength; }
   fun perform(self, game, actor) {
+    game.quiet = true;
     game->search(7, self.strength);
     return turn.succeed();
   }
@@ -81,6 +85,7 @@ class Walk {
   fun init(self, dx, dy) { self.dx = dx; self.dy = dy; }
   fun perform(self, game, actor) {
     if self.dx == 0 and self.dy == 0 { return turn.instead(Rest()); }
+    if actor == game.hero { game.quiet = false; }
     // Confused, half the steps go anywhere.
     if not self.stumbled and stats.has(actor, "confused") and game.dice->chance(0.5) {
       var step = game.dice->pick([[-1, -1], [0, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [0, 1], [1, 1]]);

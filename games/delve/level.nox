@@ -17,6 +17,7 @@ class Level {
   var tiles, cost, opaque, remembered;
   var knownCost;       // The cost of walking as far as the hero knows.
   var unknown;         // 0 where the hero has not seen yet, math.inf elsewhere.
+  var scent;           // The hero's trail: the fresher, the lower (see Game.smell).
   var rooms, start, stairs;
   var version = 0;     // Goes up with every change of a tile.
 
@@ -36,6 +37,7 @@ class Level {
     // planned.
     self.knownCost = rl.field(width, height, 1);
     self.unknown = rl.field(width, height, 0);
+    self.scent = rl.field(width, height, 0);
     for y in range(height) {
       for x in range(width) { self->setTile(x, y, self.tiles->get(x, y)); }
     }

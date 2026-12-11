@@ -102,6 +102,8 @@ class Game {
   var lore;             // Which potions and scrolls are known, and their looks.
   var items = [];       // The items on the floor of the level.
   var telepathy = 0;    // Turns left of seeing every monster.
+  var quiet = false;    // Whether the hero's last turn was a rest or a search.
+  var waypoints = [=];  // Dijkstra maps to the rooms monsters wander to.
   var _toHero, _safety;
 
   fun init(self, seed) {
@@ -131,6 +133,7 @@ class Game {
     self.loop.onAct = fun(actor) { self->acted(actor); };
     self.loop->add(self.hero);
     self.monsters = [];
+    self.waypoints = [=];
     self._toHero = nil;
     self._safety = nil;
     monsters.populate(self);
@@ -366,7 +369,34 @@ class Game {
 
   // How far a sleeping monster hears the hero; a fight is louder.
   fun noise(self) {
-    return if self.hero.turns - self.fought <= 1 { monsters.NOISE * 2 } else { monsters.NOISE };
+    if self.hero.turns - self.fought <= 1 { return monsters.NOISE * 2; }
+    return if self.quiet { monsters.NOISE \ 2 } else { monsters.NOISE };
+  }
+
+  // The hero's scent, for monsters to follow downhill.
+  fun trail(self) { return self.level.scent; }
+
+  // Leaves the hero's scent around it, as Brogue does: the fresher and the
+  // nearer the hero, the lower.
+  fun smell(self) {
+    var hero = self.hero;
+    var map = self.level;
+    for dy in range(-2, 3) {
+      for dx in range(-2, 3) {
+        var x = hero.x + dx;
+        var y = hero.y + dy;
+        var fresh = -(hero.turns * 10 - math.max(math.abs(dx), math.abs(dy)));
+        if map->passable(x, y) and map.scent->get(x, y) > fresh { map.scent->set(x, y, fresh); }
+      }
+    }
+  }
+
+  // The way to a room's middle from everywhere, made once per level: the
+  // cost of walking does not change.
+  fun waypoint(self, goal) {
+    var key = "%(goal[0]),%(goal[1])";
+    if self.waypoints[key] == nil { self.waypoints[key] = rl.dijkstra(self.level.cost, [goal]); }
+    return self.waypoints[key];
   }
 
   // A message about a blow.
@@ -473,6 +503,7 @@ class Game {
     var hero = self.hero;
     hero.turns += 1;
     if hero.turns % 9 == 0 and hero.hp < hero.maxHp and stats.heals(hero) { hero.hp += 1; }
+    self->smell();
     // Brogue's passive search: a secret door next to the hero may show.
     self->search(1, 0.1);
     if self.telepathy > 0 {
