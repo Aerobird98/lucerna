@@ -5,6 +5,18 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.4.0 (2026-12-11)
+
+The `rl` module: the algorithms of a roguelike, in C++:
+
+- `rl.field`: a number for every cell of the map
+- `rl.fov`: field of view by symmetric shadowcasting
+- `rl.dijkstra` and `rl.downhill`: Dijkstra maps and walking them
+- `rl.path`: A* paths; `rl.line`: straight lines
+- `rl.rng`: a seedable random number generator whose state can be saved
+- `screen.put` with a `nil` glyph keeps the cell's glyph
+- The hello game shows only what the @ sees, remembers the rest, and walks where it is clicked along the path shown under the mouse
+
 ## 0.3.0 (2026-12-11)
 
 Pixel fonts instead of JetBrains Mono:

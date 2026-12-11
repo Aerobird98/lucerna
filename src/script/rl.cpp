@@ -1,0 +1,383 @@
+#include "rl.hpp"
+
+#include <chrono>
+#include <cmath>
+#include <cstdint>
+#include <random>
+#include <string>
+
+#include "../core/rl.hpp"
+#include "nox.h"
+
+namespace lucerna {
+
+namespace {
+
+constexpr const char *kFieldTag = "rl.field";
+constexpr const char *kRngTag = "rl.rng";
+constexpr int kMaxCells = 1 << 24;
+
+// Userdata hold a pointer to the C++ object, deleted by the finalizer.
+template <typename T>
+void finalize(void *data) {
+    delete *static_cast<T **>(data);
+}
+
+template <typename T>
+T *push(NoxVM *vm, T *object, const char *tag) {
+    *static_cast<T **>(nox_new_userdata(vm, sizeof(T *), tag, finalize<T>)) = object;
+    return object;
+}
+
+Field *fieldArg(NoxVM *vm, int arg) {
+    void *data = nox_check_userdata(vm, arg, kFieldTag);
+    return data != nullptr ? *static_cast<Field **>(data) : nullptr;
+}
+
+Rng *rngArg(NoxVM *vm, int arg) {
+    void *data = nox_check_userdata(vm, arg, kRngTag);
+    return data != nullptr ? *static_cast<Rng **>(data) : nullptr;
+}
+
+void pushPoint(NoxVM *vm, Point p) {
+    nox_new_list(vm);
+    nox_push_number(vm, p.x);
+    nox_append(vm, -2);
+    nox_push_number(vm, p.y);
+    nox_append(vm, -2);
+}
+
+// Item [i] of the list at [index] (not a negative one) as a whole number,
+// or false.
+bool intItem(NoxVM *vm, int index, int i, int &out) {
+    nox_push_number(vm, i);
+    nox_get_index(vm, index);
+    double value = nox_to_number(vm, -1);
+    bool ok = nox_is_number(vm, -1) && value == std::floor(value) && std::abs(value) < 1e9;
+    nox_pop(vm, 1);
+    if (ok) out = static_cast<int>(value);
+    return ok;
+}
+
+// rl.field(width, height, value = 0)
+int newField(NoxVM *vm, int) {
+    int width = nox_check_integer(vm, 1);
+    int height = nox_check_integer(vm, 2);
+    double value = nox_opt_number(vm, 3, 0);
+    if (nox_has_error(vm)) return 0;
+    if (width < 1 || height < 1 || static_cast<long long>(width) * height > kMaxCells) {
+        return nox_error_kind(vm, "argument", "a field is 1 to %d cells, not %d by %d", kMaxCells, width, height);
+    }
+    push(vm, new Field(width, height, value), kFieldTag);
+    return 1;
+}
+
+// field->get(x, y): nil outside the field.
+int fieldGet(NoxVM *vm, int) {
+    Field *field = fieldArg(vm, 1);
+    int x = nox_check_integer(vm, 2);
+    int y = nox_check_integer(vm, 3);
+    if (nox_has_error(vm)) return 0;
+    if (!field->inside(x, y)) return 0;
+    nox_push_number(vm, field->at(x, y));
+    return 1;
+}
+
+// field->set(x, y, value): nothing outside the field.
+int fieldSet(NoxVM *vm, int) {
+    Field *field = fieldArg(vm, 1);
+    int x = nox_check_integer(vm, 2);
+    int y = nox_check_integer(vm, 3);
+    double value = nox_check_number(vm, 4);
+    if (nox_has_error(vm)) return 0;
+    if (field->inside(x, y)) field->at(x, y) = value;
+    return 0;
+}
+
+int fieldFill(NoxVM *vm, int) {
+    Field *field = fieldArg(vm, 1);
+    double value = nox_check_number(vm, 2);
+    if (nox_has_error(vm)) return 0;
+    field->fill(value);
+    return 0;
+}
+
+int fieldCopy(NoxVM *vm, int) {
+    Field *field = fieldArg(vm, 1);
+    if (nox_has_error(vm)) return 0;
+    push(vm, new Field(*field), kFieldTag);
+    return 1;
+}
+
+// field.width, field.height
+int fieldAccess(NoxVM *vm, int) {
+    Field *field = fieldArg(vm, 1);
+    size_t length = 0;
+    const char *key = nox_to_string(vm, 2, &length);
+    std::string name = key != nullptr ? std::string(key, length) : "";
+    if (name == "width") {
+        nox_push_number(vm, field->width());
+    } else if (name == "height") {
+        nox_push_number(vm, field->height());
+    } else {
+        return 0;
+    }
+    return 1;
+}
+
+// rl.rng(seed): a number or a string; left out, a seed nobody can guess.
+int newRng(NoxVM *vm, int argc) {
+    std::uint64_t seed = 0;
+    if (argc < 1 || nox_is_nil(vm, 1)) {
+        std::random_device device;
+        seed = (static_cast<std::uint64_t>(device()) << 32) ^ device() ^
+               static_cast<std::uint64_t>(std::chrono::steady_clock::now().time_since_epoch().count());
+    } else if (nox_is_string(vm, 1)) {
+        size_t length = 0;
+        const char *text = nox_to_string(vm, 1, &length);
+        seed = 14695981039346656037ULL;  // FNV-1a.
+        for (size_t i = 0; i < length; i++) {
+            seed = (seed ^ static_cast<unsigned char>(text[i])) * 1099511628211ULL;
+        }
+    } else {
+        double value = nox_check_number(vm, 1);
+        if (nox_has_error(vm)) return 0;
+        if (value != std::floor(value) || std::abs(value) > 9007199254740992.0) {
+            return nox_error_kind(vm, "argument", "a seed is a whole number or a string");
+        }
+        seed = static_cast<std::uint64_t>(static_cast<std::int64_t>(value));
+    }
+    push(vm, new Rng(seed), kRngTag);
+    return 1;
+}
+
+// rng->int(low, high): both included.
+int rngInt(NoxVM *vm, int) {
+    Rng *rng = rngArg(vm, 1);
+    double low = nox_check_number(vm, 2);
+    double high = nox_check_number(vm, 3);
+    if (nox_has_error(vm)) return 0;
+    constexpr double kLimit = 9007199254740992.0;
+    if (low != std::floor(low) || high != std::floor(high) || std::abs(low) > kLimit || std::abs(high) > kLimit) {
+        return nox_error_kind(vm, "argument", "rng->int takes whole numbers");
+    }
+    if (high < low) return nox_error_kind(vm, "argument", "rng->int: %g is above %g", low, high);
+    nox_push_number(vm, static_cast<double>(rng->between(static_cast<std::int64_t>(low),
+                                                         static_cast<std::int64_t>(high))));
+    return 1;
+}
+
+int rngFloat(NoxVM *vm, int) {
+    Rng *rng = rngArg(vm, 1);
+    if (nox_has_error(vm)) return 0;
+    nox_push_number(vm, rng->unit());
+    return 1;
+}
+
+// rng->chance(p): true with probability p (0 to 1).
+int rngChance(NoxVM *vm, int) {
+    Rng *rng = rngArg(vm, 1);
+    double p = nox_check_number(vm, 2);
+    if (nox_has_error(vm)) return 0;
+    nox_push_bool(vm, rng->unit() < p);
+    return 1;
+}
+
+// rng->pick(list): an item, nil for an empty list.
+int rngPick(NoxVM *vm, int) {
+    Rng *rng = rngArg(vm, 1);
+    if (nox_has_error(vm)) return 0;
+    if (!nox_is_list(vm, 2)) return nox_error_kind(vm, "argument", "rng->pick takes a list");
+    int length = nox_len(vm, 2);
+    if (length == 0) return 0;
+    nox_push_number(vm, static_cast<double>(rng->between(0, length - 1)));
+    nox_get_index(vm, 2);
+    return 1;
+}
+
+// rng->shuffle(list): shuffles the list in place and gives it back.
+int rngShuffle(NoxVM *vm, int) {
+    Rng *rng = rngArg(vm, 1);
+    if (nox_has_error(vm)) return 0;
+    if (!nox_is_list(vm, 2)) return nox_error_kind(vm, "argument", "rng->shuffle takes a list");
+    for (int i = nox_len(vm, 2) - 1; i > 0; i--) {
+        int j = static_cast<int>(rng->between(0, i));
+        if (i == j) continue;
+        nox_push_number(vm, i);
+        nox_get_index(vm, 2);  // list[i]
+        nox_push_number(vm, j);
+        nox_get_index(vm, 2);  // list[j]
+        nox_push_number(vm, i);
+        nox_push_value(vm, -2);
+        nox_set_index(vm, 2);  // list[i] = old list[j]
+        nox_pop(vm, 1);
+        nox_push_number(vm, j);
+        nox_push_value(vm, -2);
+        nox_set_index(vm, 2);  // list[j] = old list[i]
+        nox_pop(vm, 1);
+    }
+    nox_push_value(vm, 2);
+    return 1;
+}
+
+int rngSave(NoxVM *vm, int) {
+    Rng *rng = rngArg(vm, 1);
+    if (nox_has_error(vm)) return 0;
+    std::string text = rng->save();
+    nox_push_lstring(vm, text.data(), text.size());
+    return 1;
+}
+
+int rngRestore(NoxVM *vm, int) {
+    Rng *rng = rngArg(vm, 1);
+    size_t length = 0;
+    const char *text = nox_check_string(vm, 2, &length);
+    if (nox_has_error(vm)) return 0;
+    if (!rng->restore(std::string_view(text, length))) {
+        return nox_error_kind(vm, "argument", "not a state that rng->save gave");
+    }
+    return 0;
+}
+
+// rl.fov(opaque, x, y, radius)
+int fov(NoxVM *vm, int) {
+    Field *opaque = fieldArg(vm, 1);
+    int x = nox_check_integer(vm, 2);
+    int y = nox_check_integer(vm, 3);
+    int radius = nox_check_integer(vm, 4);
+    if (nox_has_error(vm)) return 0;
+    push(vm, new Field(fieldOfView(*opaque, {x, y}, radius)), kFieldTag);
+    return 1;
+}
+
+// rl.dijkstra(cost, goals): goals is a list of [x, y] or [x, y, value].
+int dijkstraMap(NoxVM *vm, int) {
+    Field *cost = fieldArg(vm, 1);
+    if (nox_has_error(vm)) return 0;
+    if (!nox_is_list(vm, 2)) return nox_error_kind(vm, "argument", "rl.dijkstra takes a list of goals");
+    std::vector<Goal> goals;
+    int count = nox_len(vm, 2);
+    for (int i = 0; i < count; i++) {
+        nox_push_number(vm, i);
+        nox_get_index(vm, 2);
+        int at = nox_get_top(vm);  // The goal, by an index that stays put.
+        int item = nox_len(vm, at);
+        Goal goal;
+        bool ok = nox_is_list(vm, at) && (item == 2 || item == 3) && intItem(vm, at, 0, goal.at.x) &&
+                  intItem(vm, at, 1, goal.at.y);
+        if (ok && item == 3) {
+            nox_push_number(vm, 2);
+            nox_get_index(vm, at);
+            ok = nox_is_number(vm, -1);
+            goal.value = nox_to_number(vm, -1);
+            nox_pop(vm, 1);
+        }
+        nox_pop(vm, 1);
+        if (!ok) return nox_error_kind(vm, "argument", "goal %d is not [x, y] or [x, y, value]", i);
+        goals.push_back(goal);
+    }
+    push(vm, new Field(dijkstra(*cost, goals)), kFieldTag);
+    return 1;
+}
+
+// rl.downhill(distances, x, y): [x, y] of the next step, or nil.
+int downhillStep(NoxVM *vm, int) {
+    Field *distances = fieldArg(vm, 1);
+    int x = nox_check_integer(vm, 2);
+    int y = nox_check_integer(vm, 3);
+    if (nox_has_error(vm)) return 0;
+    std::optional<Point> next = downhill(*distances, {x, y});
+    if (!next) return 0;
+    pushPoint(vm, *next);
+    return 1;
+}
+
+// rl.path(cost, x1, y1, x2, y2): a list of [x, y], nil if there is no path.
+int findPath(NoxVM *vm, int) {
+    Field *cost = fieldArg(vm, 1);
+    Point from{nox_check_integer(vm, 2), nox_check_integer(vm, 3)};
+    Point to{nox_check_integer(vm, 4), nox_check_integer(vm, 5)};
+    if (nox_has_error(vm)) return 0;
+    std::vector<Point> steps = path(*cost, from, to);
+    if (steps.empty() && from != to) return 0;
+    nox_new_list(vm);
+    for (Point p : steps) {
+        pushPoint(vm, p);
+        if (!nox_append(vm, -2)) return nox_error_kind(vm, "memory", "out of memory");
+    }
+    return 1;
+}
+
+// rl.line(x1, y1, x2, y2): a list of [x, y], both ends included.
+int straightLine(NoxVM *vm, int) {
+    Point from{nox_check_integer(vm, 1), nox_check_integer(vm, 2)};
+    Point to{nox_check_integer(vm, 3), nox_check_integer(vm, 4)};
+    if (nox_has_error(vm)) return 0;
+    if (std::abs(static_cast<long long>(to.x) - from.x) > kMaxCells ||
+        std::abs(static_cast<long long>(to.y) - from.y) > kMaxCells) {
+        return nox_error_kind(vm, "argument", "the line is too long");
+    }
+    nox_new_list(vm);
+    for (Point p : line(from, to)) {
+        pushPoint(vm, p);
+        if (!nox_append(vm, -2)) return nox_error_kind(vm, "memory", "out of memory");
+    }
+    return 1;
+}
+
+struct Method {
+    const char *name;
+    NoxCFunction function;
+    int min;
+    int max;
+};
+
+template <std::size_t N>
+void setMethods(NoxVM *vm, const char *tag, const Method (&methods)[N]) {
+    nox_new_map(vm);
+    for (const Method &method : methods) {
+        nox_push_cfunction(vm, method.function, method.name);
+        nox_set_arity(vm, -1, method.min, method.max);
+        nox_set_field(vm, -2, method.name);
+    }
+    nox_set_userdata_fields(vm, tag);
+}
+
+}  // namespace
+
+void openRl(NoxVM *vm) {
+    static const Method fieldMethods[] = {
+        {"get", fieldGet, 3, 3},
+        {"set", fieldSet, 4, 4},
+        {"fill", fieldFill, 2, 2},
+        {"copy", fieldCopy, 1, 1},
+    };
+    setMethods(vm, kFieldTag, fieldMethods);
+    nox_set_userdata_access(vm, kFieldTag, fieldAccess, nullptr);
+
+    static const Method rngMethods[] = {
+        {"int", rngInt, 3, 3},
+        {"float", rngFloat, 1, 1},
+        {"chance", rngChance, 2, 2},
+        {"pick", rngPick, 2, 2},
+        {"shuffle", rngShuffle, 2, 2},
+        {"save", rngSave, 1, 1},
+        {"restore", rngRestore, 2, 2},
+    };
+    setMethods(vm, kRngTag, rngMethods);
+
+    static const NoxFunction functions[] = {
+        {"field", newField, 2, 3},
+        {"rng", newRng, 0, 1},
+        {"fov", fov, 4, 4},
+        {"dijkstra", dijkstraMap, 2, 2},
+        {"downhill", downhillStep, 3, 3},
+        {"path", findPath, 5, 5},
+        {"line", straightLine, 4, 4},
+        {nullptr, nullptr, 0, 0},
+    };
+    nox_new_library(vm, "rl", functions);
+    nox_register_module(vm, "rl");
+}
+
+}  // namespace lucerna

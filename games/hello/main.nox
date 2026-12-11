@@ -1,7 +1,9 @@
-// Hello: walk an @ around a room. Arrow keys, hjkl or the keypad move;
-// the mouse shows what is under it; Escape quits. Edit this file and press
-// F5 to see the change.
+// Hello: walk an @ around a room, seeing only what is in sight. Arrow
+// keys, hjkl or the keypad move; a click walks there, along the path shown
+// under the mouse; Escape quits. Edit this file and press F5 to see the
+// change.
 import screen;
+import rl;
 
 def COLS = 40;
 def ROWS = 20;
@@ -18,21 +20,43 @@ def moves = [
   keypad_7 = [-1, -1], keypad_9 = [1, -1], keypad_1 = [-1, 1], keypad_3 = [1, 1]
 ];
 
-// The room: walls around the edge of the map and a pillar in the middle.
-fun pillar(x, y) { return x >= 18 and x <= 21 and y >= 7 and y <= 9; }
+// The room: walls around the edge of the map and a few pillars.
+def PILLARS = [[18, 7, 4, 3], [8, 3, 2, 2], [30, 12, 3, 2], [9, 12, 1, 3]];
+def MAP_ROWS = ROWS - 2;
 
-fun wall(x, y) {
-  return x == 0 or y == 0 or x == COLS - 1 or y == ROWS - 3 or pillar(x, y);
+fun pillar(x, y) {
+  for p in PILLARS {
+    if x >= p[0] and x < p[0] + p[2] and y >= p[1] and y < p[1] + p[3] { return true; }
+  }
+  return false;
 }
 
-fun key(name) {
-  if name == "escape" { screen.quit(); return; }
-  var move = moves[name];
-  if move == nil { return; }
-  var x = hero.x + move[0];
-  var y = hero.y + move[1];
+// What the algorithms need: the cost of entering a cell (0 for a wall)
+// and whether it blocks sight. `remembered` holds the cells seen before.
+var cost = rl.field(COLS, MAP_ROWS, 1);
+var opaque = rl.field(COLS, MAP_ROWS);
+var remembered = rl.field(COLS, MAP_ROWS);
+for y in range(MAP_ROWS) {
+  for x in range(COLS) {
+    if x == 0 or y == 0 or x == COLS - 1 or y == MAP_ROWS - 1 or pillar(x, y) {
+      cost->set(x, y, 0);
+      opaque->set(x, y, 1);
+    }
+  }
+}
+
+fun wall(x, y) { return cost->get(x, y) != 1; }
+
+// Where a click sends the hero: the steps still to walk, one every
+// STEP_TIME seconds.
+def STEP_TIME = 0.05;
+var travel = [];
+var clock = 0;
+
+fun moveTo(x, y) {
   if wall(x, y) {
     message = "You bump into a wall.";
+    travel = [];
   } else {
     hero.x = x;
     hero.y = y;
@@ -40,34 +64,72 @@ fun key(name) {
   }
 }
 
+fun key(name) {
+  if name == "escape" { screen.quit(); return; }
+  var move = moves[name];
+  if move == nil { return; }
+  travel = [];
+  moveTo(hero.x + move[0], hero.y + move[1]);
+}
+
+fun update(seconds) {
+  clock += seconds;
+  if #travel == 0 or clock < STEP_TIME { return; }
+  clock = 0;
+  var step = travel->remove(0);
+  moveTo(step[0], step[1]);
+}
+
 fun describe(x, y) {
   if x == hero.x and y == hero.y { return "That is you."; }
-  if y >= ROWS - 2 { return ""; }
+  if y >= MAP_ROWS { return ""; }
+  if remembered->get(x, y) != 1 { return "You have not seen that yet."; }
   if wall(x, y) { return "A wall of rough stone."; }
   return "The floor.";
 }
 
+fun click(x, y, button) {
+  var path = rl.path(cost, hero.x, hero.y, x, y);
+  if path == nil or #path == 0 {
+    message = describe(x, y);
+  } else {
+    travel = path;
+    clock = 0;
+  }
+}
+
 fun draw() {
   screen.clear();
-  for y in range(ROWS - 2) {
+  var seen = rl.fov(opaque, hero.x, hero.y, 9);
+  for y in range(MAP_ROWS) {
     for x in range(COLS) {
-      if wall(x, y) {
-        screen.put(x, y, "#", "#a0a0a0", "#202020");
-      } else {
-        screen.put(x, y, ".", "#505050");
+      var visible = seen->get(x, y) == 1;
+      if visible { remembered->set(x, y, 1); }
+      if remembered->get(x, y) == 1 {
+        if wall(x, y) {
+          screen.put(x, y, "#", visible and "#a0a0a0" or "#505050", visible and "#202020" or "#101010");
+        } else {
+          screen.put(x, y, ".", visible and "#707070" or "#303030");
+        }
       }
     }
   }
-  screen.put(hero.x, hero.y, "@", "#ffd040");
-  if pointer != nil {
-    screen.put(pointer.x, pointer.y, screen.get(pointer.x, pointer.y), nil, "#304060");
+  // The way a click would take, Brogue style.
+  if pointer != nil and #travel == 0 {
+    var path = rl.path(cost, hero.x, hero.y, pointer.x, pointer.y);
+    if path != nil {
+      for step in path { screen.put(step[0], step[1], nil, nil, "#203048"); }
+    }
+    screen.put(pointer.x, pointer.y, nil, nil, "#304060");
   }
+  screen.put(hero.x, hero.y, "@", "#ffd040");
   screen.print(1, ROWS - 1, message, "#c0c0c0");
 }
 
 screen.run([
   key = key,
+  update = update,
   draw = draw,
   hover = fun(x, y) { pointer = [x = x, y = y]; },
-  click = fun(x, y, button) { message = describe(x, y); }
+  click = click
 ]);
