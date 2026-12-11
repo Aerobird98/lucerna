@@ -34,7 +34,7 @@ def THROW_RANGE = 10;  // How far, in steps, an item flies,
 def FLIGHT = 0.025;    // and how many seconds each step takes.
 def STEP_TIME = 0.03; // Seconds between two steps of the autopilot.
 def SAVE = "delve.save";   // The saved game (see Game.save).
-def VERSION = "0.24";      // A game saved by another version is not
+def VERSION = "0.25";      // A game saved by another version is not
                            // played again: the same actions may not do the
                            // same there.
 def SAVE_EVERY = 25;       // Actions between two saves, besides on quitting.
@@ -164,6 +164,7 @@ class Game {
   var restoring = false;  // Playing them again at once, to go on after.
   var watching = false;   // Playing them again slowly, to watch.
   var clock = 0;
+  var time = 0;         // Turns of the world, at a normal speed, not yet run.
   var sparks;           // Chance for the looks only, which must not touch dice.
   var whims;            // Chance for the hero's choices: they are recorded
                         // as actions, so a replay never makes them again.
@@ -349,10 +350,7 @@ class Game {
         actor.rings->push(item);
         stats.refresh(actor);
         // A ring shows what it is, and how strong, once on a finger.
-        var seen = actor == self.hero or self->sees(actor);
-        var news = seen and not self.lore->knows(item.key);
-        actor.lore->learn(item.key);
-        if seen { self.lore->learn(item.key); }
+        var news = self->witnessItem(actor, item, actor.x, actor.y);
         item.revealed = true;
         var known = if news { " It is %(item->name(self.lore))!" } else { "" };
         self->report(actor, "You put on %(name).%(known)", "%(actor.Name) puts on %(name).%(known)");
@@ -361,11 +359,7 @@ class Game {
     }
     self->take(actor, item);
     var verb = if kind.category == "potion" { "drink" } else { "read" };
-    var seen = actor == self.hero or self->sees(actor);
-    // What the hero sees used, the hero learns too.
-    var news = seen and not self.lore->knows(item.key);
-    actor.lore->learn(item.key);
-    if seen { self.lore->learn(item.key); }
+    var news = self->witnessItem(actor, item, actor.x, actor.y);
     var known = if news { " It is %(item->name(self.lore))!" } else { "" };
     self->report(actor, "You %(verb) %(name).%(known)", "%(actor.Name) %(verb)s %(name).%(known)");
     if item.kind.bolt == true { self->bolt(actor, item, target); } else { self->affect(actor, item, target); }
@@ -634,9 +628,7 @@ class Game {
   fun shatter(self, actor, item, x, y, wait) {
     var name = item->name(self.lore);
     var seen = self.seen->get(x, y) == 1;
-    var news = seen and not self.lore->knows(item.key);
-    actor.lore->learn(item.key);
-    if seen { self.lore->learn(item.key); }
+    var news = self->witnessItem(actor, item, x, y);
     var known = if news { " It was %(item->name(self.lore))!" } else { "" };
     if seen { self->say("%(name[0]->upper() .. name[1:]) shatters.%(known)"); }
     for dy in range(-1, 2) {
@@ -699,20 +691,38 @@ class Game {
     return far <= monster.sight * monster.sight + monster.sight and self.light.brightness->get(hero.x, hero.y) >= LIT;
   }
 
-  // Whether one actor sees another, by the rules above: the hero's sight,
-  // a monster's of the hero, and, between monsters, the same rule as a
-  // monster's. Asleep, nobody sees anything.
-  fun beholds(self, watcher, other) {
-    if watcher == self.hero { return self->sees(other); }
-    if watcher.asleep { return false; }
-    if other == self.hero { return self->spots(watcher); }
-    if not self->inSight(watcher.x, watcher.y, other.x, other.y) { return false; }
-    var dx = watcher.x - other.x;
-    var dy = watcher.y - other.y;
+  // Whether an actor sees a cell, by one rule for everyone: in its line of
+  // sight, and either in its darkvision or lit, as far as its sight. The
+  // hero's is worked out once a look (seen); asleep, nobody sees anything.
+  fun seesCell(self, watcher, x, y) {
+    if watcher == self.hero { return self.seen->get(x, y) == 1; }
+    if watcher.asleep or not self->inSight(watcher.x, watcher.y, x, y) { return false; }
+    var dx = watcher.x - x;
+    var dy = watcher.y - y;
     var far = dx * dx + dy * dy;
     var dark = watcher.darkvision;
     if far <= dark * dark + dark { return true; }
-    return far <= watcher.sight * watcher.sight + watcher.sight and self.light.brightness->get(other.x, other.y) >= LIT;
+    return far <= watcher.sight * watcher.sight + watcher.sight and self.light.brightness->get(x, y) >= LIT;
+  }
+
+  // Whether one actor sees another: the hero's sight, a monster's of the
+  // hero (spots), or seesCell.
+  fun beholds(self, watcher, other) {
+    if watcher == self.hero { return self->sees(other); }
+    if other == self.hero { return not watcher.asleep and self->spots(watcher); }
+    return self->seesCell(watcher, other.x, other.y);
+  }
+
+  // Everyone who sees an item used, or a potion shatter, at a cell learns
+  // what kind it is, if it can (items.Lore): the user, the hero, monsters
+  // alike. Gives whether it is news to the hero.
+  fun witnessItem(self, user, item, x, y) {
+    var news = self->seesCell(self.hero, x, y) and not self.lore->knows(item.key);
+    if user != nil { user.lore->learn(item.key); }
+    for watcher in [self.hero] .. self.monsters {
+      if watcher != user and watcher->alive() and self->seesCell(watcher, x, y) { watcher.lore->learn(item.key); }
+    }
+    return news;
   }
 
   // The light on the level now: its own, and that of whoever carries one.
@@ -789,10 +799,15 @@ class Game {
     return self.waypoints[key];
   }
 
-  // A message about a blow.
+  // A message about a blow, if the hero is in it or sees it; one the hero
+  // is in makes the hero's turn loud (fighting).
   fun tell(self, attacker, target, text) {
-    self.fought = self.hero.turns;
-    self->say(text);
+    if attacker == self.hero or target == self.hero {
+      self.fought = self.hero.turns;
+      self->say(text);
+    } else if self->sees(attacker) or self->sees(target) {
+      self->say(text);
+    }
   }
 
   fun flash(self, x, y, color) {
@@ -944,7 +959,13 @@ class Game {
       }
     }
     self->smell();
-    terrain.update(self);
+    // Gas and fire go at the pace of the world, not of the hero: a hasted
+    // hero sees them spread half as far a turn.
+    self.time += turn.NORMAL / hero.speed;
+    for self.time >= 1 {
+      self.time -= 1;
+      terrain.update(self);
+    }
     // Brogue's passive search: a secret door next to the hero may show.
     self->search(1, 0.1);
     if self.telepathy > 0 {
@@ -1001,8 +1022,9 @@ fun describe(x, y) {
   return "You remember %(name).";
 }
 
-// The pack's screens, over the map: the list ("pack"), one item ("item"),
-// and the choice of what to enchant ("enchant"); nil when none is open.
+// The screen over the map, if any: the pack ("pack"), one item ("item"),
+// what to throw, enchant or identify ("throw", "enchanting", "identify"),
+// aiming ("target"), the moves ("moves") or the messages ("log").
 var menu = nil;
 
 // Aims at the nearest monster in sight, the awake ones first; at the hero
