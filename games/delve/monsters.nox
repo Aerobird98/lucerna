@@ -30,7 +30,7 @@ import stats;
 def BREEDS = [
   rat = [
     name = "rat", glyph = "r", color = "#b09070",
-    hp = 6, accuracy = 70, defense = 0, damage = [1, 3], speed = turn.NORMAL,
+    hp = 6, strength = 4, accuracy = 70, defense = 0, damage = [1, 3], speed = turn.NORMAL,
     verb = "bites", depth = 1, group = [2, 3], asleep = 0.7,
     flees = true, regen = 4,
     carries = false, throws = false, knows = [], learns = false, curiosity = 0,
@@ -38,7 +38,7 @@ def BREEDS = [
   ],
   jackal = [
     name = "jackal", glyph = "j", color = "#c0a050",
-    hp = 8, accuracy = 70, defense = 3, damage = [2, 4], speed = 20,
+    hp = 8, strength = 8, accuracy = 70, defense = 3, damage = [2, 4], speed = 20,
     verb = "bites", depth = 1, group = [1, 2], asleep = 0.3,
     flees = false, regen = 10,
     carries = false, throws = false, knows = [], learns = false, curiosity = 0,
@@ -46,7 +46,7 @@ def BREEDS = [
   ],
   goblin = [
     name = "goblin", glyph = "g", color = "#60b040",
-    hp = 15, accuracy = 70, defense = 10, damage = [2, 5], speed = 8,
+    hp = 15, strength = 14, accuracy = 70, defense = 10, damage = [2, 5], speed = 8,
     verb = "hits", depth = 2, group = [1, 1], asleep = 0.6,
     flees = false, regen = 10,
     carries = true, throws = true, knows = ["healing"], learns = true, curiosity = 0.3,
@@ -75,7 +75,7 @@ class Monster is turn.Actor {
   var noticed = false;  // In the hero's sight at the last look.
   var goal;             // Where it wanders to, if it leads its pack.
   var base, weapon, armour, lore, curiosity;
-  var stealth, regen, awareness, wisdom, sight;   // See stats.refresh.
+  var strength, stealth, regen, awareness, wisdom, sight;   // See stats.refresh.
   var rings = [];
   var conditions = [];
   var backpack = [];
@@ -90,7 +90,8 @@ class Monster is turn.Actor {
     self.Name = capital(self.name);
     self.base = [
       accuracy = breed.accuracy, damage = breed.damage, defense = breed.defense,
-      speed = breed.speed, curiosity = breed.curiosity, regen = breed.regen
+      speed = breed.speed, curiosity = breed.curiosity, regen = breed.regen,
+      strength = breed.strength
     ];
     stats.refresh(self);
     self.hitVerb = breed.verb;
