@@ -1,0 +1,15 @@
+// The store module keeps files between runs, by name only.
+import screen;
+import store;
+
+screen.open([cols = 4, rows = 1]);
+assert(store.read("game.save") == nil);
+assert(store.write("game.save", "seed 7\nwalk 1 0"));
+assert(store.read("game.save") == "seed 7\nwalk 1 0");
+assert(store.write("game.save", "again"));
+assert(store.read("game.save") == "again");
+assert(store.remove("game.save") and not store.remove("game.save"));
+for name in ["../x", "a/b", "", ".hidden", "a b"] {
+  try { store.write(name, "x"); assert(false); } else e { assert(e.kind == "argument"); }
+}
+screen.print(0, 0, "ok");
