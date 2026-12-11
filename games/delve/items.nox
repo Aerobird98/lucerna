@@ -203,6 +203,21 @@ fun choose(actor) {
   return nil;
 }
 
+// A monster's own rules for what it does not know (the hero's autopilot
+// never gambles): in danger and about to die, with no known healing, it
+// drinks an unknown potion; when calm and well, it tries any unknown item.
+fun gamble(actor, danger, calm) {
+  var unknown = for item in actor.backpack {
+    if (item.kind.category == "potion" or item.kind.category == "scroll") and not actor.lore->knows(item.key) { item }
+  };
+  if #unknown == 0 { return nil; }
+  if danger and actor.hp * 4 <= actor.maxHp {
+    for item in unknown { if item.kind.category == "potion" { return item; } }
+  }
+  if calm and not danger and actor.hp == actor.maxHp { return unknown[0]; }
+  return nil;
+}
+
 // A random item for a level: weighted by frequency, and weapons and armour
 // a little enchanted, more so deeper down.
 fun random(dice, depth) {
@@ -222,6 +237,6 @@ fun random(dice, depth) {
 }
 
 return [
-  KINDS = KINDS, Item = Item, Lore = Lore, random = random, arm = arm, choose = choose,
+  KINDS = KINDS, Item = Item, Lore = Lore, random = random, arm = arm, choose = choose, gamble = gamble,
   damageOf = damageOf, accuracyOf = accuracyOf, armourOf = armourOf
 ];
