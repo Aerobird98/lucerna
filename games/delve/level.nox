@@ -12,18 +12,26 @@ def STAIRS = 4;
 class Level {
   var depth, width, height;
   var tiles, cost, opaque, remembered;
+  var knownCost;       // The cost of walking as far as the hero knows.
+  var unknown;         // 0 where the hero has not seen yet, math.inf elsewhere.
   var rooms, start, stairs;
+  var version = 0;     // Goes up with every change of a tile.
 
   fun init(self, depth, width, height, dice) {
     self.depth = depth;
     self.width = width;
     self.height = height;
-    var made = rl.dungeon(width, height, dice);
+    // As many tries at a room as fit the area, so big levels are as full.
+    var made = rl.dungeon(width, height, dice, [roomTries = width * height \ 10]);
     self.tiles = made.tiles;
     self.rooms = made.rooms;
     self.cost = rl.field(width, height);
     self.opaque = rl.field(width, height);
     self.remembered = rl.field(width, height);
+    // Unknown cells are taken to be floor, so that the way to them can be
+    // planned.
+    self.knownCost = rl.field(width, height, 1);
+    self.unknown = rl.field(width, height, 0);
     for y in range(height) {
       for x in range(width) { self->setTile(x, y, self.tiles->get(x, y)); }
     }
@@ -50,6 +58,7 @@ class Level {
 
   fun setTile(self, x, y, tile) {
     self.tiles->set(x, y, tile);
+    self.version += 1;
     self.cost->set(x, y, if tile == WALL { 0 } else { 1 });
     self.opaque->set(x, y, if tile == WALL or tile == DOOR { 1 } else { 0 });
   }
@@ -61,25 +70,17 @@ class Level {
 
   fun known(self, x, y) { return self.remembered->get(x, y) == 1; }
 
-  // Remembers what is in sight.
-  fun see(self, seen) {
-    for y in range(self.height) {
-      for x in range(self.width) {
-        if seen->get(x, y) == 1 { self.remembered->set(x, y, 1); }
+  // Remembers what is in sight around x, y.
+  fun see(self, seen, x, y, radius) {
+    for cy in range(math.max(0, y - radius), math.min(self.height, y + radius + 1)) {
+      for cx in range(math.max(0, x - radius), math.min(self.width, x + radius + 1)) {
+        if seen->get(cx, cy) == 1 and not self->known(cx, cy) {
+          self.remembered->set(cx, cy, 1);
+          self.unknown->set(cx, cy, math.inf);
+          if self->tile(cx, cy) == WALL { self.knownCost->set(cx, cy, 0); }
+        }
       }
     }
-  }
-
-  // The cost of walking as far as the hero knows: unknown cells are taken
-  // to be floor, so that the way to them can be planned.
-  fun knownCost(self) {
-    var cost = rl.field(self.width, self.height, 1);
-    for y in range(self.height) {
-      for x in range(self.width) {
-        if self->known(x, y) and self->tile(x, y) == WALL { cost->set(x, y, 0); }
-      }
-    }
-    return cost;
   }
 }
 

@@ -1,20 +1,25 @@
 // Delve: the example game of Lucerna. Three levels of rooms and winding
 // corridors to the stairs; explore them by hand, by click, or let the
-// autopilot do it, as in Brogue.
+// autopilot do it, as in Brogue, among monsters that hunt, flee and
+// come back in packs.
 import screen;
+import math;
 import rl;
 import turn;
 import level;
 import actions;
 import autopilot;
+import monsters;
 import ui;
 
 def COLS = 80;
 def ROWS = 34;
 def SIDEBAR = 20;     // Columns of the sidebar, left of the map.
 def LOG_ROWS = 3;     // Rows of messages, above the map.
-def MAP_WIDTH = COLS - SIDEBAR;
-def MAP_HEIGHT = ROWS - LOG_ROWS;
+def VIEW_WIDTH = COLS - SIDEBAR;   // The part of the level on the screen.
+def VIEW_HEIGHT = ROWS - LOG_ROWS;
+def LEVEL_WIDTH = 200;              // A level can be any size; the view
+def LEVEL_HEIGHT = 120;             // follows the hero over it.
 def DEPTHS = 3;
 def SIGHT = 9;
 def STEP_TIME = 0.03; // Seconds between two steps of the autopilot.
@@ -34,8 +39,16 @@ def moves = [
 class Hero is turn.Actor {
   var x = 0;
   var y = 0;
-  var hp = 20;
-  var maxHp = 20;
+  var hp = 40;
+  var maxHp = 40;
+  var name = "you";
+  var Name = "You";
+  var accuracy = 100;
+  var defense = 0;
+  var damage = [3, 4];   // A dagger, until there are weapons to find.
+  var hitVerb = "hit";
+  var missVerb = "miss";
+  var killVerb = "kill";
   var order;
   var pilot;
   var clock = 0;
@@ -56,11 +69,17 @@ class Hero is turn.Actor {
     return action;
   }
   fun alive(self) { return self.hp > 0; }
+  fun hurt(self, game, damage, by) { self.hp = math.max(0, self.hp - damage); }
 }
 
 class Game {
   var dice, depths, level, hero, loop, log, seen;
+  var camera = [x = 0, y = 0];   // The level cell at the top left of the view.
+  var monsters = [];
   var won = false;
+  var over = false;
+  var fought = -9;      // The hero's turn of the last blow.
+  var _toHero, _safety;
 
   fun init(self, seed) {
     self.dice = rl.rng(seed);
@@ -73,15 +92,114 @@ class Game {
 
   // A new level, with a new loop for whoever lives on it.
   fun enter(self, depth) {
-    self.level = level.Level(depth, MAP_WIDTH, MAP_HEIGHT, self.dice);
+    self.level = level.Level(depth, LEVEL_WIDTH, LEVEL_HEIGHT, self.dice);
     self.hero.x = self.level.start[0];
     self.hero.y = self.level.start[1];
     self.hero.pilot = nil;
+    if self.loop != nil { self.loop->stop(); }
     self.loop = turn.Loop(self);
     self.loop.player = self.hero;
     self.loop.onFail = fun(actor, why) { if actor == self.hero { self->say(why); } };
+    self.loop.onAct = fun(actor) { if actor == self.hero { self->heroActed(); } };
     self.loop->add(self.hero);
+    self.monsters = [];
+    self._toHero = nil;
+    self._safety = nil;
+    monsters.populate(self);
     self->look();
+  }
+
+  fun add(self, monster) {
+    self.monsters->push(monster);
+    self.loop->add(monster);
+  }
+
+  fun actorAt(self, x, y) {
+    if self.hero.x == x and self.hero.y == y and self.hero->alive() { return self.hero; }
+    for monster in self.monsters {
+      if monster.x == x and monster.y == y and monster->alive() { return monster; }
+    }
+    return nil;
+  }
+
+  // Whether the hero sees a monster (and so the monster the hero).
+  fun sees(self, monster) { return self.seen->get(monster.x, monster.y) == 1; }
+
+  fun visible(self) {
+    return for monster in self.monsters { if monster->alive() and self->sees(monster) { monster } };
+  }
+
+  // The way to the hero from everywhere, made again only when the hero
+  // moves or a door opens.
+  fun toHero(self) {
+    var key = "%(self.hero.x),%(self.hero.y),%(self.level.version)";
+    if self._toHero == nil or self._toHero.key != key {
+      self._toHero = [key = key, map = rl.dijkstra(self.level.cost, [[self.hero.x, self.hero.y]])];
+      self._safety = nil;
+    }
+    return self._toHero.map;
+  }
+
+  // Brogue's safety map: the way to the hero times -1.2, scanned again.
+  fun safety(self) {
+    var toHero = self->toHero();
+    if self._safety == nil {
+      var starts = toHero->copy();
+      for y in range(starts.height) {
+        for x in range(starts.width) {
+          var distance = starts->get(x, y);
+          if distance != math.inf { starts->set(x, y, distance * -1.2); }
+        }
+      }
+      self._safety = rl.dijkstra(self.level.cost, starts);
+    }
+    return self._safety;
+  }
+
+  // How far a sleeping monster hears the hero; a fight is louder.
+  fun noise(self) {
+    return if self.hero.turns - self.fought <= 1 { monsters.NOISE * 2 } else { monsters.NOISE };
+  }
+
+  // A message about a blow.
+  fun tell(self, attacker, target, text) {
+    self.fought = self.hero.turns;
+    self->say(text);
+  }
+
+  fun flash(self, x, y, color) {
+    var at = self->onScreen(x, y);
+    self.loop->show(turn.Flash(at[0], at[1], color, 0.12));
+  }
+
+  // After every turn: the dead are gone, monsters coming into sight are
+  // news, and so is the end of the hero.
+  fun watch(self) {
+    self.monsters = for monster in self.monsters { if monster->alive() { monster } };
+    var news = [=];   // What came into sight, counted by its kind.
+    for monster in self.monsters {
+      var seen = self->sees(monster);
+      if seen and not monster.noticed {
+        var kind = if monster.asleep { "sleeping " .. monster.breed.name } else { monster.breed.name };
+        news[kind] = if news[kind] == nil { 1 } else { news[kind] + 1 };
+      }
+      monster.noticed = seen;
+    }
+    for kind, count in news {
+      self->say(if count == 1 { "You see a %(kind)." } else { "You see %(count) %(kind)s." });
+    }
+    if not self.hero->alive() and not self.over {
+      self.over = true;
+      self->say("You die on depth %(self.level.depth). Press Enter to try again.");
+    }
+  }
+
+  // A reason not to start an autopilot, or nil.
+  fun threat(self) {
+    for monster in self->visible() {
+      if not monster.asleep { return "Not now: you can see %(monster.name)."; }
+    }
+    return nil;
   }
 
   fun descend(self) {
@@ -92,6 +210,7 @@ class Game {
     }
     self->enter(self.level.depth + 1);
     self->say("You go down to depth %(self.level.depth).");
+    self->watch();
   }
 
   fun say(self, text) {
@@ -103,13 +222,31 @@ class Game {
   fun disturb(self) { self.hero.pilot = nil; }
 
   fun autopilot(self, pilot) {
+    var why = self->threat();
+    if why != nil and pilot != nil {
+      self->say(why);
+      return;
+    }
     self.hero.pilot = pilot;
     self.hero.clock = STEP_TIME;
   }
 
   fun look(self) {
     self.seen = rl.fov(self.level.opaque, self.hero.x, self.hero.y, SIGHT);
-    self.level->see(self.seen);
+    self.level->see(self.seen, self.hero.x, self.hero.y, SIGHT);
+    // The view keeps the hero in the middle, but not past the level's edge.
+    var map = self.level;
+    self.camera.x = math.max(0, math.min(map.width - VIEW_WIDTH, self.hero.x - VIEW_WIDTH \ 2));
+    self.camera.y = math.max(0, math.min(map.height - VIEW_HEIGHT, self.hero.y - VIEW_HEIGHT \ 2));
+  }
+
+  // From the level to the screen and back.
+  fun onScreen(self, x, y) { return [SIDEBAR + x - self.camera.x, LOG_ROWS + y - self.camera.y]; }
+  fun onLevel(self, x, y) {
+    var lx = x - SIDEBAR;
+    var ly = y - LOG_ROWS;
+    if lx < 0 or ly < 0 or lx >= VIEW_WIDTH or ly >= VIEW_HEIGHT { return nil; }
+    return [x = lx + self.camera.x, y = ly + self.camera.y];
   }
 
   // Once a turn of the hero's: slow healing, fading messages.
@@ -122,12 +259,16 @@ class Game {
 }
 
 var game = Game(nil);
-var pointer = nil;   // The map cell under the mouse.
+game->watch();
+var mouse = nil;     // The screen cell under the mouse.
+var pointer = nil;   // The level cell under it, if it is on the map.
 
 fun describe(x, y) {
   if pointer == nil { return ""; }
   if x == game.hero.x and y == game.hero.y { return "You are standing on %(level.NAMES[game.level->tile(x, y)])."; }
   if not game.level->known(x, y) { return "You have not seen that yet."; }
+  var monster = game->actorAt(x, y);
+  if monster != nil and game->sees(monster) { return monster->describe(); }
   var name = level.NAMES[game.level->tile(x, y)];
   if game.seen->get(x, y) == 1 { return "You see %(name)."; }
   return "You remember %(name).";
@@ -135,6 +276,11 @@ fun describe(x, y) {
 
 fun key(name) {
   if name == "escape" { screen.quit(); return; }
+  if (game.won or game.over) and name == "enter" {
+    game = Game(nil);
+    game->watch();
+    return;
+  }
   var hero = game.hero;
   if game.won or not hero->alive() { return; }
   game->disturb();
@@ -159,15 +305,17 @@ fun key(name) {
 }
 
 fun click(x, y, button) {
-  var mx = x - SIDEBAR;
-  var my = y - LOG_ROWS;
+  var at = game->onLevel(x, y);
+  if at == nil { return; }
+  var mx = at.x;
+  var my = at.y;
   var hero = game.hero;
   if game.won or not hero->alive() or not game.level->known(mx, my) { return; }
   if mx == hero.x and my == hero.y and game.level->tile(mx, my) == level.STAIRS {
     hero.order = actions.Descend();
     return;
   }
-  var path = rl.path(game.level->knownCost(), hero.x, hero.y, mx, my);
+  var path = rl.path(game.level.knownCost, hero.x, hero.y, mx, my);
   if path != nil and #path > 0 { game->autopilot(autopilot.Travel(path)); }
 }
 
@@ -176,41 +324,52 @@ fun update(seconds) {
   hero.clock += seconds;
   var x = hero.x;
   var y = hero.y;
-  var before = hero.turns;
   var depth = game.level.depth;
-  var acted = hero.energy;
   game.loop->update(seconds);
-  // The hero acted when its energy went down; then the world looks again.
-  if hero.energy < acted or game.level.depth != depth { game->heroActed(); }
+  // The world looks again when the hero has moved.
   if hero.x != x or hero.y != y or game.level.depth != depth { game->look(); }
+  game->watch();
 }
 
 fun draw() {
   screen.clear();
+  // The camera may have moved under a still mouse.
+  pointer = if mouse != nil { game->onLevel(mouse[0], mouse[1]) } else { nil };
   var map = game.level;
   var seen = game.seen;
-  for y in range(map.height) {
-    for x in range(map.width) {
+  var camera = game.camera;
+  for vy in range(math.min(VIEW_HEIGHT, map.height)) {
+    for vx in range(math.min(VIEW_WIDTH, map.width)) {
+      var x = camera.x + vx;
+      var y = camera.y + vy;
       if not map->known(x, y) { continue; }
       var look = level.LOOKS[map->tile(x, y)];
       if seen->get(x, y) == 1 {
-        screen.put(SIDEBAR + x, LOG_ROWS + y, look[0], look[1], look[2]);
+        screen.put(SIDEBAR + vx, LOG_ROWS + vy, look[0], look[1], look[2]);
       } else {
         // Remembered: the same, darker and grey.
-        screen.put(SIDEBAR + x, LOG_ROWS + y, look[0], "#383838", if look[2] != nil { "#141414" } else { nil });
+        screen.put(SIDEBAR + vx, LOG_ROWS + vy, look[0], "#383838", if look[2] != nil { "#141414" } else { nil });
       }
     }
+  }
+  fun put(x, y, glyph, color, background) {
+    var at = game->onScreen(x, y);
+    screen.put(at[0], at[1], glyph, color, background);
   }
   // The way a click would take, Brogue style.
   var hero = game.hero;
   if pointer != nil and hero.pilot == nil and map->known(pointer.x, pointer.y) {
-    var path = rl.path(map->knownCost(), hero.x, hero.y, pointer.x, pointer.y);
+    var path = rl.path(map.knownCost, hero.x, hero.y, pointer.x, pointer.y);
     if path != nil {
-      for step in path { screen.put(SIDEBAR + step[0], LOG_ROWS + step[1], nil, nil, "#203048"); }
+      for step in path { put(step[0], step[1], nil, nil, "#203048"); }
     }
   }
-  if pointer != nil { screen.put(SIDEBAR + pointer.x, LOG_ROWS + pointer.y, nil, nil, "#304060"); }
-  screen.put(SIDEBAR + hero.x, LOG_ROWS + hero.y, "@", "#ffd040");
+  if pointer != nil { put(pointer.x, pointer.y, nil, nil, "#304060"); }
+  for monster in game->visible() {
+    var breed = monster.breed;
+    put(monster.x, monster.y, breed.glyph, if monster.asleep { "#707070" } else { breed.color }, nil);
+  }
+  if hero->alive() { put(hero.x, hero.y, "@", "#ffd040", nil); }
   game.loop->draw();
   game.log->draw(SIDEBAR + 1, 0);
   var description = if pointer != nil { describe(pointer.x, pointer.y) } else { "" };
@@ -222,9 +381,7 @@ screen.run([
   update = update,
   draw = draw,
   hover = fun(x, y) {
-    var mx = x - SIDEBAR;
-    var my = y - LOG_ROWS;
-    pointer = if mx >= 0 and my >= 0 and mx < MAP_WIDTH and my < MAP_HEIGHT { [x = mx, y = my] } else { nil };
+    mouse = [x, y];
   },
   click = click
 ]);

@@ -2,7 +2,6 @@
 // hero takes one a step until it runs out or something disturbs it.
 // next(game) gives the next action, or nil when it is done.
 import rl;
-import math;
 import actions;
 import level;
 
@@ -27,7 +26,7 @@ fun toStairs(game) {
   var stairs = map.stairs;
   if not map->known(stairs[0], stairs[1]) { return nil; }
   if hero.x == stairs[0] and hero.y == stairs[1] { return nil; }
-  var path = rl.path(map->knownCost(), hero.x, hero.y, stairs[0], stairs[1]);
+  var path = rl.path(map.knownCost, hero.x, hero.y, stairs[0], stairs[1]);
   if path == nil { return nil; }
   return Travel(path);
 }
@@ -39,13 +38,7 @@ class Explore {
   fun next(self, game) {
     var map = game.level;
     var hero = game.hero;
-    var unknown = rl.field(map.width, map.height, math.inf);
-    for y in range(map.height) {
-      for x in range(map.width) {
-        if not map->known(x, y) { unknown->set(x, y, 0); }
-      }
-    }
-    var step = rl.downhill(rl.dijkstra(map->knownCost(), unknown), hero.x, hero.y);
+    var step = rl.downhill(rl.dijkstra(map.knownCost, map.unknown), hero.x, hero.y);
     if step != nil { return stepTo(hero, step[0], step[1]); }
     game->say("Explored. On to the stairs.");
     game->autopilot(toStairs(game));

@@ -24,6 +24,28 @@ class Descend {
   }
 }
 
+// A blow at another actor, Brogue style: no experience, no levels. The
+// chance to hit is the attacker's accuracy, less 1.4% for every point of
+// the target's defense; the damage is a roll between two numbers.
+class Attack {
+  var target;
+  fun init(self, target) { self.target = target; }
+  fun perform(self, game, actor) {
+    var target = self.target;
+    var chance = actor.accuracy * 0.986 ** target.defense / 100;
+    if not game.dice->chance(chance) {
+      game->tell(actor, target, "%(actor.Name) %(actor.missVerb) %(target.name).");
+      return turn.succeed();
+    }
+    var damage = game.dice->int(actor.damage[0], actor.damage[1]);
+    target->hurt(game, damage, actor);
+    var verb = if target->alive() { actor.hitVerb } else { actor.killVerb };
+    game->tell(actor, target, "%(actor.Name) %(verb) %(target.name).");
+    game->flash(target.x, target.y, if target == game.hero { "#a02020" } else { "#c06020" });
+    return turn.succeed();
+  }
+}
+
 class Walk {
   var dx, dy;
   fun init(self, dx, dy) { self.dx = dx; self.dy = dy; }
@@ -41,10 +63,16 @@ class Walk {
         (not map->passable(actor.x + self.dx, actor.y) or not map->passable(actor.x, actor.y + self.dy)) {
       return turn.fail("There is no room to step around the corner.");
     }
+    var other = game->actorAt(x, y);
+    if other != nil {
+      // Into an enemy is an attack; monsters do not fight each other.
+      if other == game.hero or actor == game.hero { return turn.instead(Attack(other)); }
+      return turn.fail("Something is in the way.");
+    }
     actor.x = x;
     actor.y = y;
     return turn.succeed();
   }
 }
 
-return [Walk = Walk, OpenDoor = OpenDoor, Rest = Rest, Descend = Descend];
+return [Walk = Walk, Attack = Attack, OpenDoor = OpenDoor, Rest = Rest, Descend = Descend];
