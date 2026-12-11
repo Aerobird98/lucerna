@@ -2,6 +2,7 @@
 // the turn loop wants (see lib/turn.nox in the engine).
 import turn;
 import level;
+import stats;
 
 class OpenDoor {
   var x, y;
@@ -65,9 +66,17 @@ class Drop {
 
 class Walk {
   var dx, dy;
+  var stumbled = false;
   fun init(self, dx, dy) { self.dx = dx; self.dy = dy; }
   fun perform(self, game, actor) {
     if self.dx == 0 and self.dy == 0 { return turn.instead(Rest()); }
+    // Confused, half the steps go anywhere.
+    if not self.stumbled and stats.has(actor, "confused") and game.dice->chance(0.5) {
+      var step = game.dice->pick([[-1, -1], [0, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [0, 1], [1, 1]]);
+      var stumble = Walk(step[0], step[1]);
+      stumble.stumbled = true;
+      return turn.instead(stumble);
+    }
     var x = actor.x + self.dx;
     var y = actor.y + self.dy;
     var map = game.level;

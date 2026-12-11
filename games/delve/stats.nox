@@ -1,0 +1,104 @@
+// What every actor of delve is made of, the hero and monsters alike: a
+// base (the hero's own, or a monster's breed) and what changes it, the
+// weapon and armour in use and conditions that last some turns. Rings
+// and other lasting things will add to the same list.
+//
+// The turn loop and the actions read plain fields (accuracy, defense,
+// damage, speed, curiosity); refresh() works them out again whenever
+// something that changes them comes or goes.
+import items;
+
+// Kinds of conditions. mods: what each adds to (or, as times, multiplies)
+// a stat (speed or curiosity) while it lasts; poison hurts every turn; confused walks at random
+// half the time (see actions.Walk).
+def CONDITIONS = [
+  poisoned = [
+    name = "poisoned", color = "#60c040", mods = [=], poison = 1,
+    about = "Poison hurts every turn and stops all healing."
+  ],
+  hasted = [
+    name = "hasted", color = "#40c0ff", mods = [speed = ["times", 2]],
+    about = "Twice as fast."
+  ],
+  slowed = [
+    name = "slowed", color = "#8080a0", mods = [speed = ["times", 0.5]],
+    about = "Half as fast."
+  ],
+  confused = [
+    name = "confused", color = "#c080ff", mods = [=],
+    about = "Half the steps go the wrong way."
+  ],
+  brave = [
+    name = "brave", color = "#ffa040", mods = [curiosity = ["plus", 1]],
+    about = "Curious enough to try what is not known."
+  ]
+];
+
+class Condition {
+  var key, kind, turns;
+  fun init(self, key, turns) {
+    self.key = key;
+    self.kind = CONDITIONS[key];
+    self.turns = turns;
+  }
+}
+
+fun has(actor, key) {
+  for condition in actor.conditions { if condition.key == key { return true; } }
+  return false;
+}
+
+// Works out an actor's stats from its base, its weapon and armour, and its
+// conditions.
+fun refresh(actor) {
+  var base = actor.base;
+  actor.accuracy = if actor.weapon != nil { items.accuracyOf(actor.weapon) } else { base.accuracy };
+  actor.damage = if actor.weapon != nil { items.damageOf(actor.weapon) } else { base.damage };
+  // A point of armour is 10 of defense, as in Brogue.
+  actor.defense = if actor.armour != nil { items.armourOf(actor.armour) * 10 } else { base.defense };
+  actor.speed = base.speed;
+  actor.curiosity = base.curiosity;
+  for condition in actor.conditions {
+    for stat, mod in condition.kind.mods {
+      var value = if stat == "speed" { actor.speed } else { actor.curiosity };
+      value = if mod[0] == "times" { value * mod[1] } else { value + mod[1] };
+      if stat == "speed" { actor.speed = value; } else { actor.curiosity = value; }
+    }
+  }
+}
+
+// Gives an actor a condition for some turns; the same again lasts longer.
+fun afflict(actor, key, turns) {
+  for condition in actor.conditions {
+    if condition.key == key {
+      if turns > condition.turns { condition.turns = turns; }
+      return;
+    }
+  }
+  actor.conditions->push(Condition(key, turns));
+  refresh(actor);
+}
+
+// Once a turn of the actor's: poison hurts, conditions wear off. Gives the
+// conditions that ended, for the game to tell.
+fun tick(game, actor) {
+  var ended = [];
+  for condition in actor.conditions {
+    if condition.kind.poison != nil { actor->hurt(game, condition.kind.poison, [name = "poison"]); }
+    condition.turns -= 1;
+    if condition.turns <= 0 { ended->push(condition); }
+  }
+  if #ended > 0 {
+    actor.conditions = for condition in actor.conditions { if condition.turns > 0 { condition } };
+    refresh(actor);
+  }
+  return ended;
+}
+
+// Whether the actor heals by itself now.
+fun heals(actor) { return not has(actor, "poisoned"); }
+
+return [
+  CONDITIONS = CONDITIONS, has = has, refresh = refresh, afflict = afflict,
+  tick = tick, heals = heals
+];
