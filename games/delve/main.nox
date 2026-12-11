@@ -51,10 +51,10 @@ class Hero is turn.Actor {
   var accuracy = 100;
   var defense = 0;
   var damage = [1, 3];
-  var base = [accuracy = 100, damage = [1, 3], defense = 0, speed = turn.NORMAL, curiosity = 0];
+  var base = [accuracy = 100, damage = [1, 3], defense = 0, speed = turn.NORMAL, curiosity = 0, strength = 12];
   var conditions = [];
   var curiosity = 0;
-  var stealth, regen, awareness, wisdom, sight;   // See stats.refresh.
+  var strength, stealth, regen, awareness, wisdom, sight;   // See stats.refresh.
   var backpack = [];
   var rings = [];
   var lore;
@@ -343,6 +343,11 @@ class Game {
           self->report(actor, "%(target->name(self.lore)) glows for a moment.", "%(actor.Name)'s %(target.kind.name) glows.");
         }
       }
+      "strength" {
+        actor.base.strength += 1;
+        stats.refresh(actor);
+        self->report(actor, "You feel stronger.", "%(actor.Name) looks stronger.");
+      }
       "bravery" {
         stats.afflict(actor, "brave", 100);
         self->report(actor, "You feel bold enough to try anything.", "%(actor.Name) looks bolder.");
@@ -428,9 +433,9 @@ class Game {
       return turn.succeed();
     }
     if hit != nil and item.kind.category == "weapon" {
-      var chance = items.accuracyOf(item) * 0.986 ** hit.defense / 100;
+      var chance = items.accuracyOf(item, actor.strength) * 0.986 ** hit.defense / 100;
       if self.dice->chance(chance) {
-        var damage = items.damageOf(item);
+        var damage = items.damageOf(item, actor.strength);
         hit->hurt(self, self.dice->int(damage[0], damage[1]), actor);
         var verb = if hit->alive() { "hits" } else { "kills" };
         self->tell(actor, hit, "The %(item.kind.name) %(verb) %(hit.name).");

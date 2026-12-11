@@ -54,7 +54,7 @@ fun sidebar(game, width, rows, describe) {
   bar(1, 4, width - 2, "Health", hero.hp, hero.maxHp, "#802020", "#301010");
   var weapon = if hero.weapon != nil { hero.weapon->name(game.lore) } else { "bare hands" };
   screen.print(1, 5, "%(weapon) %(hero.damage[0])-%(hero.damage[1])"[:width - 2], "#a0a0a0");
-  screen.print(1, 6, "Armour %(hero.defense \ 10)", "#a0a0a0");
+  screen.print(1, 6, "Armour %(hero.defense \ 10)  Str %(hero.strength)", "#a0a0a0");
   screen.print(1, 7, "Stealth %(game->noise())", "#a0a0a0");
   var y = 8;
   for ring in hero.rings {
@@ -137,7 +137,7 @@ fun pack(game, menu, x, y, width) {
     var item = menu.item;
     lines->push([item.letter .. ") " .. item->name(game.lore) .. using(hero, item), "#ffffff"]);
     lines->push(["", nil]);
-    for line in wrap(item->describe(game.lore), width) { lines->push([line, "#a0a0a0"]); }
+    for line in wrap(item->describe(game.lore, hero.strength), width) { lines->push([line, "#a0a0a0"]); }
     lines->push(["", nil]);
     var use = match item.kind.category {
       "potion" { "drink" }
