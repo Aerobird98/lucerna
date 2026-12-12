@@ -24,6 +24,7 @@
 #include "core/animation.hpp"
 #include "core/color.hpp"
 #include "core/grid.hpp"
+#include "core/pad.hpp"
 #include "core/pointer.hpp"
 #include "core/rl.hpp"
 #include "core/utf8.hpp"
@@ -285,6 +286,45 @@ static void testPointer() {
         CHECK(pointer.down(std::nullopt, "left").empty());
         CHECK(pointer.up(std::nullopt, "left", true).empty());
     }
+}
+
+static void testPad() {
+    using Keys = std::vector<std::string>;
+    Pad pad;
+    // A button is a key as it goes down, once.
+    CHECK(pad.button(Pad::Button::A, true) == Keys{"pad_a"});
+    CHECK(pad.button(Pad::Button::A, true).empty());
+    CHECK(pad.button(Pad::Button::A, false).empty());
+    CHECK(pad.button(Pad::Button::View, true) == Keys{"pad_view"});
+    // A trigger is one pulled past half, and again only once let go.
+    CHECK(pad.axis(Pad::Axis::Lt, 0.3).empty());
+    CHECK(pad.axis(Pad::Axis::Lt, 0.8) == Keys{"pad_lt"});
+    CHECK(pad.axis(Pad::Axis::Lt, 0.4).empty());
+    CHECK(pad.axis(Pad::Axis::Lt, 0.9).empty());
+    CHECK(pad.axis(Pad::Axis::Lt, 0.1).empty());
+    CHECK(pad.axis(Pad::Axis::Lt, 0.6) == Keys{"pad_lt"});
+    CHECK(pad.axis(Pad::Axis::Rt, 1.0) == Keys{"pad_rt"});
+    // The D-pad: a direction when taken, two of it a diagonal, and it
+    // repeats while kept.
+    CHECK(pad.button(Pad::Button::Up, true) == Keys{"pad_up"});
+    CHECK(pad.tick(0.2).empty());
+    CHECK(pad.tick(0.2) == Keys{"pad_up"});
+    CHECK(pad.tick(0.1).empty());
+    CHECK(pad.tick(0.05) == Keys{"pad_up"});
+    CHECK(pad.button(Pad::Button::Right, true) == Keys{"pad_upright"});
+    CHECK(pad.button(Pad::Button::Up, false) == Keys{"pad_right"});
+    CHECK(pad.button(Pad::Button::Right, false).empty());
+    CHECK(pad.tick(1).empty());
+    // The left stick is the same keys, in eight directions; the right
+    // stick has its own.
+    CHECK(pad.axis(Pad::Axis::LeftX, -0.3).empty());
+    CHECK(pad.axis(Pad::Axis::LeftX, -0.9) == Keys{"pad_left"});
+    CHECK(pad.axis(Pad::Axis::LeftY, 0.9) == Keys{"pad_downleft"});
+    CHECK(pad.axis(Pad::Axis::LeftX, 0.0) == Keys{"pad_down"});
+    CHECK(pad.axis(Pad::Axis::LeftY, 0.1).empty());
+    CHECK(pad.axis(Pad::Axis::RightY, -1.0) == Keys{"pad2_up"});
+    CHECK(pad.axis(Pad::Axis::RightX, 1.0) == Keys{"pad2_upright"});
+    CHECK(pad.tick(0.4) == Keys{"pad2_upright"});
 }
 
 static void testFont() {
@@ -648,6 +688,7 @@ int main(int argc, char **argv) {
     testRl();
     testDungeon();
     testPointer();
+    testPad();
     testFont();
     testAtlas();
 

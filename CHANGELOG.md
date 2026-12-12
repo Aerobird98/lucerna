@@ -5,6 +5,16 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.42.0 (2026-12-12)
+
+Game controllers:
+
+- A controller presses keys: its buttons are `pad_a`, `pad_b`, `pad_x`, `pad_y`, `pad_lb`, `pad_rb`, `pad_lt`, `pad_rt`, `pad_start`, `pad_view`, `pad_ls`, `pad_rs`; the left stick and the D-pad are eight directions (`pad_up`, `pad_upright`, ...) that repeat while kept, and the right stick the same as `pad2_up` and so on (`src/core/pad.*`)
+- Avernus is played with one: the commands have their buttons in `ui.COMMANDS` (`pad`), and in the screens, while aiming and in a replay the buttons stand for keys (`ui.PAD`). The left stick and the D-pad walk and choose, the right stick looks around, A takes and B goes back
+- A new command, act (enter, or A): takes the stairs the hero stands on, or fights the nearest monster
+- The help lists every command as a line that does it when chosen, by pages where the lines are tall
+- The hints beside what can be chosen follow what was used last: the key, the picture of the controller's button (16 new tiles of the sheet), or nothing after a tap. The lines of the screens no longer spell their keys themselves
+
 ## 0.41.0 (2026-12-12)
 
 A sheet for the font and the tiles, and Avernus laid out for a hand:
