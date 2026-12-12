@@ -5,6 +5,16 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.26.0 (2026-12-12)
+
+The example game is called Avernus now, after the Roman entrance to the underworld (`games/avernus`, saved as `avernus.save`), and plays with the mouse alone:
+
+- Every command of the sidebar is a button, and every line of the pack, item, moves, message and ending screens that a key would pick, lit under the mouse
+- A click next to the hero steps there, or attacks the monster there; a click on the hero rests, or goes down the stairs; with an enemy in sight, or on a monster farther off, a click takes one step towards it instead of travelling
+- A right click closes a screen, as escape does; a click on the map closes the pack, moves or messages
+- Long messages wrap, in the log above the map and on every screen; what is under the mouse wraps in the sidebar and ends in "..." where it does not fit above the commands
+- Pages of the pack and moves turn by clicking too
+
 ## 0.25.0 (2026-12-11)
 
 A review of the example game for rules that differed between the hero and monsters:

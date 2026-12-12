@@ -157,7 +157,7 @@ int main(int argc, char **argv) {
         Script script(grid);
         script.setStepLimit(kStepLimit);
         // The game's files go into the user's folder for it, named after
-        // the game's folder (games/delve: .../Lucerna/delve).
+        // the game's folder (games/avernus: .../Lucerna/avernus).
         if (!options.store.empty()) {
             script.setStoreDir(options.store);
         } else {
