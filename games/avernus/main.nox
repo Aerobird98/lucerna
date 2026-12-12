@@ -15,6 +15,7 @@ import actions;
 import autopilot;
 import tactics;
 import monsters;
+import machines;
 import items;
 import stats;
 import magic;
@@ -44,7 +45,7 @@ def SAVE = "avernus.save";   // The saved game (see Game.save).
 def SNAPSHOT = "avernus.snapshot";   // A copy of it at a late action.
 def SNAPSHOT_EVERY = 500;  // Actions between two copies of the game, to go
                            // back to in a replay and to load from.
-def VERSION = "0.31";      // A game saved by another version is not
+def VERSION = "0.32";      // A game saved by another version is not
                            // played again: the same actions may not do the
                            // same there.
 def SAVE_EVERY = 25;       // Actions between two saves, besides on quitting.
@@ -225,8 +226,9 @@ class Game {
     self.waypointsFor = self.level.walking;
     self._toHero = nil;
     self._safety = nil;
-    monsters.populate(self);
     self.items = [];
+    machines.build(self);
+    monsters.populate(self);
     for i in range(#self.level.rooms \ 6 + 2) {
       var room = self.dice->pick(self.level.rooms);
       var item = items.random(self.dice, depth, monsters.BREEDS->keys());
