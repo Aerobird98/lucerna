@@ -64,7 +64,7 @@ class Explore {
 
 // Searches five turns in a row, each surer than the one before (Brogue's
 // s); the fifth finds every secret door in sight nearby.
-class Search {
+class Searching {
   var name = "searching";
   var turns = 0;
   fun next(self, game) {
@@ -106,7 +106,7 @@ class Run {
 }
 
 // Rests until the hero is well again.
-class Rest {
+class Resting {
   var name = "resting";
   fun next(self, game) {
     if game.hero.hp >= game.hero.maxHp { return nil; }
@@ -114,4 +114,6 @@ class Rest {
   }
 }
 
-return [Travel = Travel, Explore = Explore, Rest = Rest, Search = Search, Run = Run, toStairs = toStairs];
+// The classes that share a name with an action have their own, for a
+// snapshot of the game (see serial in Nox), which finds classes by name.
+return [Travel = Travel, Explore = Explore, Rest = Resting, Search = Searching, Run = Run, toStairs = toStairs];

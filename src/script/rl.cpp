@@ -110,6 +110,83 @@ int fieldCopy(NoxVM *vm, int) {
     return 1;
 }
 
+// What clone and serial (Nox's snapshots) use: field.clone(field) is
+// field->copy(); field.save(field) is plain data, [width, height] and
+// then runs of [value, count], with "inf", "-inf" and "nan" as strings
+// (JSON has no such numbers); field.load(data) makes the field again.
+void pushCellValue(NoxVM *vm, double value) {
+    if (std::isfinite(value)) {
+        nox_push_number(vm, value);
+    } else {
+        nox_push_string(vm, std::isnan(value) ? "nan" : value > 0 ? "inf" : "-inf");
+    }
+}
+
+int fieldSave(NoxVM *vm, int) {
+    Field *field = fieldArg(vm, 1);
+    if (nox_has_error(vm)) return 0;
+    nox_new_list(vm);
+    nox_push_number(vm, field->width());
+    nox_append(vm, -2);
+    nox_push_number(vm, field->height());
+    nox_append(vm, -2);
+    int width = field->width();
+    long long cells = static_cast<long long>(width) * field->height();
+    for (long long i = 0; i < cells;) {
+        double value = field->at(static_cast<int>(i % width), static_cast<int>(i / width));
+        long long run = 1;
+        auto same = [&](double other) { return other == value || (std::isnan(other) && std::isnan(value)); };
+        while (i + run < cells && same(field->at(static_cast<int>((i + run) % width), static_cast<int>((i + run) / width)))) {
+            run++;
+        }
+        pushCellValue(vm, value);
+        if (!nox_append(vm, -2)) return nox_error_kind(vm, "memory", "out of memory");
+        nox_push_number(vm, static_cast<double>(run));
+        if (!nox_append(vm, -2)) return nox_error_kind(vm, "memory", "out of memory");
+        i += run;
+    }
+    return 1;
+}
+
+int fieldLoad(NoxVM *vm, int) {
+    int width = 0, height = 0;
+    if (!nox_is_list(vm, 1) || !intItem(vm, 1, 0, width) || !intItem(vm, 1, 1, height) || width < 1 || height < 1 ||
+        static_cast<long long>(width) * height > kMaxCells) {
+        return nox_error_kind(vm, "argument", "not what field.save gave");
+    }
+    Field *field = new Field(width, height);
+    push(vm, field, kFieldTag);
+    long long cells = static_cast<long long>(width) * height, at = 0;
+    int length = nox_len(vm, 1);
+    for (int i = 2; i + 1 < length; i += 2) {
+        nox_push_number(vm, i);
+        nox_get_index(vm, 1);
+        double value = 0;
+        bool ok = true;
+        if (nox_is_number(vm, -1)) {
+            value = nox_to_number(vm, -1);
+        } else {
+            size_t size = 0;
+            const char *text = nox_to_string(vm, -1, &size);
+            std::string name = text != nullptr ? std::string(text, size) : "";
+            if (name == "inf") value = INFINITY;
+            else if (name == "-inf") value = -INFINITY;
+            else if (name == "nan") value = NAN;
+            else ok = false;
+        }
+        nox_pop(vm, 1);
+        int run = 0;
+        if (!ok || !intItem(vm, 1, i + 1, run) || run < 1 || at + run > cells) {
+            return nox_error_kind(vm, "argument", "not what field.save gave");
+        }
+        for (int k = 0; k < run; k++, at++) {
+            field->at(static_cast<int>(at % width), static_cast<int>(at / width)) = value;
+        }
+    }
+    if (at != cells || length % 2 != 0) return nox_error_kind(vm, "argument", "not what field.save gave");
+    return 1;
+}
+
 // field.width, field.height
 int fieldAccess(NoxVM *vm, int) {
     Field *field = fieldArg(vm, 1);
@@ -226,6 +303,27 @@ int rngSave(NoxVM *vm, int) {
     if (nox_has_error(vm)) return 0;
     std::string text = rng->save();
     nox_push_lstring(vm, text.data(), text.size());
+    return 1;
+}
+
+// rng.clone(rng) and rng.load(state), for clone and serial (rng.save is
+// the method above already).
+int rngClone(NoxVM *vm, int) {
+    Rng *rng = rngArg(vm, 1);
+    if (nox_has_error(vm)) return 0;
+    push(vm, new Rng(*rng), kRngTag);
+    return 1;
+}
+
+int rngLoad(NoxVM *vm, int) {
+    size_t length = 0;
+    const char *text = nox_check_string(vm, 1, &length);
+    if (nox_has_error(vm)) return 0;
+    Rng *rng = new Rng();
+    push(vm, rng, kRngTag);
+    if (!rng->restore(std::string_view(text, length))) {
+        return nox_error_kind(vm, "argument", "not a state that rng->save gave");
+    }
     return 1;
 }
 
@@ -489,6 +587,9 @@ void openRl(NoxVM *vm) {
         {"set", fieldSet, 4, 4},
         {"fill", fieldFill, 2, 2},
         {"copy", fieldCopy, 1, 1},
+        {"clone", fieldCopy, 1, 1},
+        {"save", fieldSave, 1, 1},
+        {"load", fieldLoad, 1, 1},
     };
     setMethods(vm, kFieldTag, fieldMethods);
     nox_set_userdata_access(vm, kFieldTag, fieldAccess, nullptr);
@@ -501,6 +602,8 @@ void openRl(NoxVM *vm) {
         {"shuffle", rngShuffle, 2, 2},
         {"save", rngSave, 1, 1},
         {"restore", rngRestore, 2, 2},
+        {"clone", rngClone, 1, 1},
+        {"load", rngLoad, 1, 1},
     };
     setMethods(vm, kRngTag, rngMethods);
 

@@ -156,6 +156,17 @@ int main(int argc, char **argv) {
         View view(renderer, *builtin);
         Script script(grid);
         script.setStepLimit(kStepLimit);
+        // The game's files through SDL: from the disk, and on Android from
+        // the package, as the pictures are (SDL_LoadPNG).
+        script.setReader([](const std::filesystem::path &path, std::string &out) {
+            std::u8string name = path.generic_u8string();
+            size_t size = 0;
+            void *data = SDL_LoadFile(reinterpret_cast<const char *>(name.c_str()), &size);
+            if (data == nullptr) return false;
+            out.assign(static_cast<const char *>(data), size);
+            SDL_free(data);
+            return true;
+        });
         // The game's files go into the user's folder for it, named after
         // the game's folder (games/avernus: .../Lucerna/avernus).
         if (!options.store.empty()) {

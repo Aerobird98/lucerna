@@ -7,6 +7,7 @@
 #pragma once
 
 #include <filesystem>
+#include <functional>
 #include <string>
 #include <string_view>
 
@@ -76,6 +77,13 @@ class Script {
     // games); none: the module fails.
     void setStoreDir(std::filesystem::path dir) { storeDir_ = std::move(dir); }
 
+    // How the game's own files are read: the main script, the modules it
+    // imports and the check that a picture it names is there. By default
+    // straight from the disk; the app reads them through SDL, which also
+    // finds them in an Android package. True and the bytes, or false.
+    using FileReader = std::function<bool(const std::filesystem::path &, std::string &)>;
+    void setReader(FileReader reader) { reader_ = std::move(reader); }
+
     // Whether errors are also written to stderr as they happen (default).
     void setEcho(bool echo) { echo_ = echo; }
 
@@ -89,6 +97,7 @@ class Script {
     };
 
     void close();
+    bool read(const std::filesystem::path &path, std::string &out) const;
     void releaseCallbacks();
     bool call(int argc);
     void openScreen();
@@ -123,6 +132,7 @@ class Script {
     Animations animations_;
     std::filesystem::path storeDir_;
     std::filesystem::path main_;
+    FileReader reader_;
     std::string error_;
     long stepLimit_ = 0;
     bool quit_ = false;
