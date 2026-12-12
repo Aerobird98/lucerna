@@ -1,3 +1,5 @@
+import javax.inject.Inject
+
 plugins {
     id 'com.android.application'
 }
@@ -47,23 +49,35 @@ android {
             version project.findProperty('cmakeVersion') ?: '3.31.6'
         }
     }
-    sourceSets.main {
-        // The game's folder is the package's assets: SDL reads
-        // "<game>/main.nox" from there.
-        assets.srcDirs = []
-    }
     lint {
         abortOnError = false
     }
 }
 
-// Only the chosen game goes into the package.
-def gameAssets = layout.buildDirectory.dir('game-assets')
-def copyGame = tasks.register('copyGame', Sync) {
-    from("../../games/${game}") { into game }
-    into gameAssets
+// Only the chosen game goes into the package, as "<game>/..." in the
+// assets: SDL reads "<game>/main.nox" from there. Handed to AGP as a
+// generated assets folder, so every task that reads assets waits for it.
+abstract class CopyGame extends DefaultTask {
+    @Input abstract Property<String> getGame()
+    @InputDirectory abstract DirectoryProperty getSource()
+    @OutputDirectory abstract DirectoryProperty getOutput()
+    @Inject abstract FileSystemOperations getFiles()
+
+    @TaskAction void copy() {
+        def name = game.get()
+        files.sync {
+            from(source) { into name }
+            into output
+        }
+    }
 }
-android.sourceSets.main.assets.srcDirs += gameAssets
-tasks.configureEach { task ->
-    if (task.name ==~ /^merge\w*Assets$/ || task.name ==~ /^generate\w*Assets$/) task.dependsOn(copyGame)
+
+def copyGame = tasks.register('copyGame', CopyGame) {
+    it.game.set(game)
+    it.source.set(rootProject.layout.projectDirectory.dir("../games/${game}"))
+}
+androidComponents {
+    onVariants(selector().all()) { variant ->
+        variant.sources.assets.addGeneratedSourceDirectory(copyGame, { it.output })
+    }
 }
