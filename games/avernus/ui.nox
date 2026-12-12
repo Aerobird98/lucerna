@@ -188,7 +188,7 @@ fun sidebar(game, width, rows, describe, commands) {
   for i, monster in game->visible()[:LISTED] {
     area(1, y, width - 2, "fight:%(i)");
     area(1, y + 1, width - 2, "fight:%(i)");
-    var breed = monster.breed;
+    var breed = monster->seems();
     screen.put(1, y, breed.glyph, breed.color);
     var state = if monster.asleep { " (asleep)" } else if monster.fleeing { " (fleeing)" } else { "" };
     screen.print(3, y, (breed.name->upper()[0] .. breed.name[1:] .. state)[:width - 4], "#c0c0c0");
