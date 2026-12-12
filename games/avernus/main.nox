@@ -45,7 +45,7 @@ def SAVE = "avernus.save";   // The saved game (see Game.save).
 def SNAPSHOT = "avernus.snapshot";   // A copy of it at a late action.
 def SNAPSHOT_EVERY = 500;  // Actions between two copies of the game, to go
                            // back to in a replay and to load from.
-def VERSION = "0.34";      // A game saved by another version is not
+def VERSION = "0.35";      // A game saved by another version is not
                            // played again: the same actions may not do the
                            // same there.
 def SAVE_EVERY = 25;       // Actions between two saves, besides on quitting.
@@ -213,7 +213,7 @@ class Game {
   // A new level, with a new loop for whoever lives on it.
   fun enter(self, depth) {
     self.levelStarts["%(depth)"] = self.next;
-    self.level = level.Level(depth, LEVEL_WIDTH, LEVEL_HEIGHT, self.dice);
+    self.level = level.Level(depth, LEVEL_WIDTH, LEVEL_HEIGHT, self.dice, depth == DEPTHS);
     self.hero.x = self.level.start[0];
     self.hero.y = self.level.start[1];
     if self.hero.pilot != nil and not self.hero.pilot.lasting { self.hero.pilot = nil; }
@@ -998,6 +998,19 @@ class Game {
     self->enter(self.level.depth + 1);
     self->say("You go down to depth %(self.level.depth).");
     self->watch();
+  }
+
+  // Down a chasm: the hero lands on the next level, hurt; a monster is
+  // gone, and what it carried stays at the edge.
+  fun fall(self, actor) {
+    if actor != self.hero {
+      if self->sees(actor) { self->say("%(actor.Name) falls into the chasm."); }
+      actor->hurt(self, actor.hp, [name = "a fall"]);
+      return;
+    }
+    self->say("You fall into the chasm!");
+    actor->hurt(self, self.dice->int(2, 5), [name = "a fall"]);
+    if actor->alive() { self->descend(); }
   }
 
   fun say(self, text) {

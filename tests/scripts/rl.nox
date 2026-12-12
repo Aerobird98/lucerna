@@ -143,6 +143,23 @@ assert(chokes->get(4, 2) == 4 and chokes->get(2, 2) == 0 and chokes->get(0, 0) =
 // cell and the smaller room, the other the rest of the smaller room.
 assert(chokes->get(3, 2) == 5 and chokes->get(5, 2) == 3 and chokes->get(6, 3) == 0);
 
+// Blobs: off the edge, and all of one piece.
+for seed in range(6) {
+  var lake = rl.blob(20, 12, rl.rng(seed));
+  var cells = [];
+  for y in range(12) {
+    for x in range(20) {
+      if lake->get(x, y) == 1 {
+        assert(x > 0 and y > 0 and x < 19 and y < 11);
+        cells->push([x, y]);
+      }
+    }
+  }
+  assert(#cells > 20);
+  var reach = rl.dijkstra(lake, [cells[0]]);
+  for cell in cells { assert(reach->get(cell[0], cell[1]) != math.inf); }
+}
+
 // Light: a red lamp at (6, 3) lights the cells it reaches.
 var light = rl.light(opaque, [[6, 3, 2, "#ff0000"]], 0x101010);
 assert(light.red->get(6, 3) > 1 and light.green->get(6, 3) < 0.1 and light.red->get(1, 1) < 0.1);
