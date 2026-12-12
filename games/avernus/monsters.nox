@@ -102,6 +102,8 @@ class Monster is turn.Actor {
   var watched = [=];
   var turns = 0;
   var backpack = [];
+  var guise;            // The breed it seems to be to a hero who sees
+                        // things (a key of BREEDS), or nil.
 
   fun init(self, breed, x, y) {
     self.breed = breed;
@@ -126,6 +128,16 @@ class Monster is turn.Actor {
   }
 
   fun alive(self) { return self.hp > 0; }
+
+  // The breed it looks like to the hero, and takes its name from.
+  fun seems(self) { return if self.guise != nil { BREEDS[self.guise] } else { self.breed }; }
+
+  // Takes the looks of a breed, or with nil its own again.
+  fun disguise(self, key) {
+    self.guise = key;
+    self.name = "the " .. self->seems().name;
+    self.Name = capital(self.name);
+  }
 
   fun hurt(self, game, damage, by) {
     self.hp -= damage;
@@ -270,7 +282,8 @@ class Monster is turn.Actor {
     var carries = if key != "" { key } else if #self.backpack == 1 { " It carries an item." } else if #self.backpack > 1 { " It carries %(#self.backpack) items." } else { "" };
     var feeling = for condition in self.conditions { " It is %(condition.kind.name)." };
     var can = moves.about(self);
-    return "A %(self.breed.name). %(state)%(feeling->join())%(carries) %(self.breed.about)" .. (if can != "" { " " .. can } else { "" });
+    var breed = self->seems();
+    return "A %(breed.name). %(state)%(feeling->join())%(carries) %(breed.about)" .. (if can != "" { " " .. can } else { "" });
   }
 }
 
