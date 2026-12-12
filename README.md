@@ -27,7 +27,7 @@ cmake -B build
 cmake --build build
 ctest --test-dir build --output-on-failure
 build/lucerna games/hello/main.nox
-build/lucerna games/delve/main.nox
+build/lucerna games/avernus/main.nox
 ```
 
 On Windows with MSYS2 (UCRT64), install `mingw-w64-ucrt-x86_64-gcc`,
@@ -143,7 +143,7 @@ beside a diagonal step must be open.
 
 The turn-based game loop of Bob Nystrom's roguelike Hauberk ([A
 Turn-Based Game Loop](https://journal.stuffwithstuff.com/2014/07/15/a-turn-based-game-loop/)),
-written in Nox ([lib/turn.nox](lib/turn.nox)); `games/hello` and `games/delve` use it.
+written in Nox ([lib/turn.nox](lib/turn.nox)); `games/hello` and `games/avernus` use it.
 
 ```
 import turn;
@@ -229,7 +229,7 @@ screen.animate(screen.tile(5), 3, 0.15, true);   // a torch: tiles 5, 6, 7
 screen.put(x, y, screen.tile(5), "#ffffff");
 ```
 
-The example game `games/delve` draws its level in tiles after F2; its
+The example game `games/avernus` draws its level in tiles after F2; its
 `art/tiles.py` draws the tiles, which hand-drawn ones can replace.
 
 ## Tests

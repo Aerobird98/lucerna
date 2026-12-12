@@ -1,4 +1,5 @@
-// Delve: the example game of Lucerna. Three levels of rooms and winding
+// Avernus: the example game of Lucerna, named after the Roman entrance
+// to the underworld. Three levels of rooms and winding
 // corridors to the stairs; explore them by hand, by click, or let the
 // autopilot do it, as in Brogue, among monsters that hunt, flee and
 // come back in packs.
@@ -33,8 +34,8 @@ def FAMILIAR = 300;    // Turns of use until a weapon or armour is known.
 def THROW_RANGE = 10;  // How far, in steps, an item flies,
 def FLIGHT = 0.025;    // and how many seconds each step takes.
 def STEP_TIME = 0.03; // Seconds between two steps of the autopilot.
-def SAVE = "delve.save";   // The saved game (see Game.save).
-def VERSION = "0.25";      // A game saved by another version is not
+def SAVE = "avernus.save";   // The saved game (see Game.save).
+def VERSION = "0.26";      // A game saved by another version is not
                            // played again: the same actions may not do the
                            // same there.
 def SAVE_EVERY = 25;       // Actions between two saves, besides on quitting.
@@ -46,7 +47,7 @@ def AMBIENT = "#101418";   // The light that is everywhere, too dim to see by.
 def FAR = 20;          // No one sees farther than this.
 def SPILL = 200;       // How much gas a potion lets out.
 
-screen.open([cols = COLS, rows = ROWS, tiles = "tiles.png", title = "Lucerna: delve"]);
+screen.open([cols = COLS, rows = ROWS, tiles = "tiles.png", title = "Lucerna: Avernus"]);
 // The animated tiles flicker each at its own pace.
 for look in level.TILES->values() .. [level.FIRE_TILE] {
   if look.frames != nil { screen.animate(screen.tile(look.tile), look.frames, look.seconds, true); }
@@ -1278,7 +1279,20 @@ fun key(name) {
   }
 }
 
+// The mouse plays as the keys do: a click on a button or a line of a
+// screen is its key; on the map, it walks or travels there, attacks a
+// monster next to the hero, or steps towards one farther off. A right
+// click is escape, short of quitting.
 fun click(x, y, button) {
+  if button == "right" {
+    if menu != nil { key("escape"); }
+    return;
+  }
+  var pressed = ui.hit(x, y);
+  if pressed != nil {
+    if pressed != "none" { key(pressed); }
+    return;
+  }
   if game.restoring or game.watching { return; }
   var at = game->onLevel(x, y);
   if at == nil { return; }
@@ -1286,17 +1300,34 @@ fun click(x, y, button) {
     throwAt(at.x, at.y);
     return;
   }
-  if menu != nil { return; }
+  if menu != nil {
+    menu = nil;
+    return;
+  }
   var mx = at.x;
   var my = at.y;
   var hero = game.hero;
   if game.won or not hero->alive() or not game.level->known(mx, my) { return; }
-  if mx == hero.x and my == hero.y and game.level->tile(mx, my) == level.STAIRS {
-    hero.order = actions.Descend();
+  game->disturb();
+  if mx == hero.x and my == hero.y {
+    hero.order = if game.level->tile(mx, my) == level.STAIRS { actions.Descend() } else { actions.Rest() };
+    return;
+  }
+  // Next to the hero, a step: into a monster, an attack.
+  if math.abs(mx - hero.x) <= 1 and math.abs(my - hero.y) <= 1 {
+    hero.order = actions.Walk(mx - hero.x, my - hero.y);
     return;
   }
   var path = rl.path(game.level.knownCost, hero.x, hero.y, mx, my);
-  if path != nil and #path > 0 { game->autopilot(autopilot.Travel(path)); }
+  if path == nil or #path == 0 { return; }
+  // With an enemy in sight, or one clicked on, there is no travelling:
+  // a step at a time, as with the keys.
+  var other = game->actorAt(mx, my);
+  if game->threat() != nil or (other != nil and game->sees(other)) {
+    hero.order = actions.Walk(path[0][0] - hero.x, path[0][1] - hero.y);
+    return;
+  }
+  game->autopilot(autopilot.Travel(path));
 }
 
 // A frame of the game: the hero may act once.
@@ -1347,6 +1378,7 @@ fun update(seconds) {
 
 fun draw() {
   screen.clear();
+  ui.begin(mouse);
   // The camera may have moved under a still mouse.
   pointer = if mouse != nil { game->onLevel(mouse[0], mouse[1]) } else { nil };
   var map = game.level;
@@ -1414,7 +1446,7 @@ fun draw() {
   }
   if pointer != nil and not aiming { put(pointer.x, pointer.y, nil, nil, "#304060"); }
   game.loop->draw();
-  game.log->draw(SIDEBAR + 1, 0);
+  game.log->draw(SIDEBAR + 1, 0, VIEW_WIDTH - 2);
   var description = if pointer != nil { describe(pointer.x, pointer.y) } else { "" };
   ui.sidebar(game, SIDEBAR, ROWS, description);
   if menu != nil and menu.mode == "log" {
