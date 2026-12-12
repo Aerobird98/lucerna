@@ -1,0 +1,83 @@
+import javax.inject.Inject
+
+plugins {
+    id 'com.android.application'
+}
+
+// Which game the package carries and starts: a folder of games/.
+def game = project.findProperty('game') ?: 'avernus'
+
+android {
+    namespace = 'org.lucerna.app'
+    compileSdk = 35
+    ndkVersion = '28.2.13676358'
+
+    defaultConfig {
+        applicationId = 'org.lucerna.' + game
+        minSdk = 21
+        targetSdk = 35
+        versionCode = 1
+        versionName = '0.28.0'
+        resValue 'string', 'app_name', 'Lucerna: ' + game.capitalize()
+        buildConfigField 'String', 'GAME', '"' + game + '"'
+        externalNativeBuild {
+            cmake {
+                arguments '-DANDROID_PLATFORM=android-21', '-DANDROID_STL=c++_static',
+                    '-DLUCERNA_BUILD_TESTS=OFF'
+                targets 'main'
+            }
+        }
+        ndk {
+            // Phones, and the emulator on a PC.
+            abiFilters 'arm64-v8a', 'x86_64'
+        }
+    }
+    buildFeatures {
+        buildConfig = true
+    }
+    buildTypes {
+        release {
+            minifyEnabled false
+            // Signed with the debug key, so the package installs as it is.
+            signingConfig signingConfigs.debug
+        }
+    }
+    externalNativeBuild {
+        cmake {
+            path '../../CMakeLists.txt'
+            // At least 3.24; CI passes the newest the SDK has.
+            version project.findProperty('cmakeVersion') ?: '3.31.6'
+        }
+    }
+    lint {
+        abortOnError = false
+    }
+}
+
+// Only the chosen game goes into the package, as "<game>/..." in the
+// assets: SDL reads "<game>/main.nox" from there. Handed to AGP as a
+// generated assets folder, so every task that reads assets waits for it.
+abstract class CopyGame extends DefaultTask {
+    @Input abstract Property<String> getGame()
+    @InputDirectory abstract DirectoryProperty getSource()
+    @OutputDirectory abstract DirectoryProperty getOutput()
+    @Inject abstract FileSystemOperations getFiles()
+
+    @TaskAction void copy() {
+        def name = game.get()
+        files.sync {
+            from(source) { into name }
+            into output
+        }
+    }
+}
+
+def copyGame = tasks.register('copyGame', CopyGame) {
+    it.game.set(game)
+    it.source.set(rootProject.layout.projectDirectory.dir("../games/${game}"))
+}
+androidComponents {
+    onVariants(selector().all()) { variant ->
+        variant.sources.assets.addGeneratedSourceDirectory(copyGame, { it.output })
+    }
+}

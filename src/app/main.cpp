@@ -80,6 +80,8 @@ std::string keyName(const SDL_KeyboardEvent &event) {
         c = c == ' ' ? '_' : static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
     }
     if (name == "return") name = "enter";
+    // Android's back button goes back, as escape does.
+    if (event.key == SDLK_AC_BACK) name = "escape";
     std::string prefix;
     if (event.mod & SDL_KMOD_CTRL) prefix += "ctrl+";
     if (event.mod & SDL_KMOD_ALT) prefix += "alt+";
@@ -110,7 +112,9 @@ void showError(Grid &grid, const std::string &error) {
     }
 }
 
-// Makes the window fit the grid the script asked for.
+// Makes the window fit the grid the script asked for. Where it cannot
+// have that size (a phone's screen), View scales the grid by whole steps
+// to fill as much of it as it can.
 void applyConfig(SDL_Window *window, const ScreenConfig &config, int unit) {
     SDL_SetWindowTitle(window, config.title.c_str());
     int cell = unit * config.scale;
@@ -226,7 +230,7 @@ int main(int argc, char **argv) {
                         // Try the font and tiles again, which may have been fixed too.
                         if (fontFailed) apply(script.config());
                     } else if (script.failed()) {
-                        if (event.key.key == SDLK_ESCAPE) running = false;
+                        if (event.key.key == SDLK_ESCAPE || event.key.key == SDLK_AC_BACK) running = false;
                     } else if (!isModifier(event.key.key)) {
                         script.key(keyName(event.key));
                     }

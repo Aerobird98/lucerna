@@ -5,6 +5,15 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.28.0 (2026-12-12)
+
+Lucerna builds for Android, as a package of one game:
+
+- `android/` is SDL's Android project (its Java classes from SDL 3.4.22, under SDL's zlib licence) with an activity of Lucerna's that starts `<game>/main.nox` from the package's assets; `gradle assembleRelease -Pgame=hello` picks another game than Avernus
+- On Android the program is the shared library `libmain.so`, with SDL linked in, instead of the `lucerna` executable
+- Android's back button is escape, also to quit after a script failed; a tap is a left click (SDL's own touch-to-mouse), and the grid fills the screen by whole steps as it does a resized window
+- CI builds the Avernus package for arm64 and x86_64 and keeps it as the artifact `lucerna-avernus-apk`, signed with the debug key so that it installs as it is
+
 ## 0.27.0 (2026-12-12)
 
 Replays in the example game can be controlled, and go back, forward and load fast:
