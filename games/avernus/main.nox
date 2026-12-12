@@ -26,6 +26,7 @@ import ui;
 import store;
 import json;
 import serial;
+import rules;
 
 // The screen, as the layout in use has it (see ui.LAYOUTS and arrange).
 var COLS = 80;
@@ -37,31 +38,32 @@ var VIEW_WIDTH = COLS - SIDEBAR;   // The part of the level on the screen.
 var VIEW_HEIGHT = ROWS - LOG_ROWS;
 def UNIT = 8;         // Pixels of a cell of the sheet.
 def LAYOUT = "avernus.layout";   // The layout chosen, kept between games.
-def LEVEL_WIDTH = 119;              // A level can be any size (odd, for the
-def LEVEL_HEIGHT = 59;              // generator); the view follows the hero
+def LEVEL_WIDTH = rules.levels.width;              // A level can be any size (odd, for the
+def LEVEL_HEIGHT = rules.levels.height;              // generator); the view follows the hero
                                     // over it. This is about four screens.
-def DEPTHS = 8;
-def FAMILIAR = 300;    // Turns of use until a weapon or armour is known.
-def THROW_RANGE = 10;  // How far, in steps, an item flies,
-def FLIGHT = 0.025;    // and how many seconds each step takes.
-def STEP_TIME = 0.03; // Seconds between two steps of the autopilot.
+def DEPTHS = rules.levels.depths;
+def FAMILIAR = rules.combat.familiar;    // Turns of use until a weapon or armour is known.
+def THROW_RANGE = rules.combat.throwRange;  // How far, in steps, an item flies,
+def FLIGHT = rules.pace.flight;    // and how many seconds each step takes.
+def STEP_TIME = rules.pace.step; // Seconds between two steps of the autopilot.
+def START = "avernus.start";   // How a game to try things out begins (see begin).
 def SAVE = "avernus.save";   // The saved game (see Game.save).
 def SNAPSHOT = "avernus.snapshot";   // A copy of it at a late action.
-def SNAPSHOT_EVERY = 500;  // Actions between two copies of the game, to go
+def SNAPSHOT_EVERY = rules.pace.snapshotEvery;  // Actions between two copies of the game, to go
                            // back to in a replay and to load from.
 def VERSION = "0.38";      // A game saved by another version is not
                            // played again: the same actions may not do the
                            // same there.
-def SAVE_EVERY = 25;       // Actions between two saves, besides on quitting.
-def WATCH_STEPS = [0.48, 0.24, 0.12, 0.06, 0.03, 0.015];   // Seconds between two
+def SAVE_EVERY = rules.pace.saveEvery;       // Actions between two saves, besides on quitting.
+def WATCH_STEPS = rules.pace.watch;   // Seconds between two
                            // actions of a replay, slowest to fastest;
-def WATCH_SPEED = 3;       // the one a replay starts with.
-def RESTORE_STEPS = 400;   // Actions played again a frame, restoring.
-def LIT = 0.3;         // How bright a cell must be to be seen from afar.
-def DARK = 0.3;        // How bright a cell in sight shows at the least.
+def WATCH_SPEED = rules.pace.watchSpeed;       // the one a replay starts with.
+def RESTORE_STEPS = rules.pace.restore;   // Actions played again a frame, restoring.
+def LIT = rules.senses.lit;         // How bright a cell must be to be seen from afar.
+def DARK = rules.pace.dark;        // How bright a cell in sight shows at the least.
 def AMBIENT = "#101418";   // The light that is everywhere, too dim to see by.
-def FAR = 20;          // No one sees farther than this.
-def SPILL = 200;       // How much gas a potion lets out.
+def FAR = rules.senses.far;          // No one sees farther than this.
+def SPILL = rules.terrain.spill;       // How much gas a potion lets out.
 
 // Lays the screen out for a desk or a hand. On a phone the grid of the
 // hand grows to fill the screen: the cells as large as its fewest rows
@@ -118,17 +120,17 @@ def directions = [
 class Hero is turn.Actor {
   var x = 0;
   var y = 0;
-  var hp = 40;
-  var maxHp = 40;
+  var hp = rules.hero.hp;
+  var maxHp = rules.hero.hp;
   var name = "you";
   var Name = "You";
-  var accuracy = 100;
-  var defense = 0;
-  var damage = [1, 3];
+  var accuracy = rules.hero.accuracy;
+  var defense = rules.hero.defense;
+  var damage = [rules.hero.damage[0], rules.hero.damage[1]];
   // The hero's lamp: the light it carries everywhere.
   var base = [
-    accuracy = 100, damage = [1, 3], defense = 0, speed = turn.NORMAL, curiosity = 0, strength = 12,
-    light = 7, glow = "#ffe8c8"
+    accuracy = rules.hero.accuracy, damage = [rules.hero.damage[0], rules.hero.damage[1]], defense = rules.hero.defense, speed = turn.NORMAL,
+    curiosity = rules.hero.curiosity, strength = rules.hero.strength, light = rules.hero.light, glow = "#ffe8c8"
   ];
   var conditions = [];
   var curiosity = 0;
@@ -212,6 +214,7 @@ class Game {
   // A game is its seed and the hero's actions: played again, they make the
   // same game (a saved game, a replay).
   var seed;
+  var start;            // How it began, if not as usual (see init).
   var record = [];      // The hero's actions so far (actions.save).
   var replay;           // Actions to play again, or nil.
   var next = 0;         // The next of them.
@@ -229,9 +232,12 @@ class Game {
   var whims;            // Chance for the hero's choices: they are recorded
                         // as actions, so a replay never makes them again.
 
-  fun init(self, seed) {
+  // start: where a game begins other than as usual, to try things out
+  // (see begin): [depth = 3, items = ["healing", "sword"]].
+  fun init(self, seed, start) {
     if seed == nil { seed = rl.rng()->int(1, 2147483647); }
     self.seed = seed;
+    self.start = start;
     self.sparks = rl.rng();
     self.whims = rl.rng();
     self.dice = rl.rng(seed);
@@ -244,9 +250,19 @@ class Game {
     self.hero.armour = self->give(self.hero, items.Item("leather"));
     self.hero.weapon.revealed = true;   // The hero's own: plain, and known.
     self.hero.armour.revealed = true;
+    var depth = 1;
+    if start != nil {
+      if type(start.items) == "list" {
+        for key in start.items {
+          if items.KINDS[key] != nil { self->give(self.hero, items.Item(key)); }
+        }
+      }
+      if type(start.depth) == "number" { depth = math.max(1, math.min(DEPTHS, math.floor(start.depth))); }
+    }
     stats.refresh(self.hero);
-    self->enter(1);
-    self->say("Welcome! Take the stairs down %(DEPTHS) times to get out.");
+    self->enter(depth);
+    self->say("Welcome! Take the stairs down %(DEPTHS - depth + 1) times to get out.");
+    if start != nil { self->say("A game to try things out: seed %(seed), from depth %(depth)."); }
   }
 
   // A new level, with a new loop for whoever lives on it.
@@ -268,7 +284,7 @@ class Game {
     self.items = [];
     machines.build(self);
     monsters.populate(self);
-    for i in range(#self.level.rooms \ 6 + 2) {
+    for i in range(#self.level.rooms \ rules.levels.items.rooms + rules.levels.items.more) {
       var room = self.dice->pick(self.level.rooms);
       var item = items.random(self.dice, depth, monsters.BREEDS->keys(), nil);
       item.x = self.dice->int(room.x, room.x + room.width - 1);
@@ -565,7 +581,7 @@ class Game {
       }
       "telepathy" {
         if actor == self.hero {
-          self.telepathy = math.round(300 * actor.wisdom);
+          self.telepathy = math.round(rules.senses.telepathy * actor.wisdom);
           self->say("You sense the minds of the monsters around you.");
         }
       }
@@ -591,25 +607,25 @@ class Game {
         self->report(actor, "You feel stronger.", "%(actor.Name) looks stronger.");
       }
       "bravery" {
-        stats.afflict(actor, "brave", 100);
+        stats.afflict(actor, "brave", rules.turns.brave);
         self->report(actor, "You feel bold enough to try anything.", "%(actor.Name) looks bolder.");
       }
       "haste" {
-        stats.afflict(actor, "hasted", 25);
+        stats.afflict(actor, "hasted", rules.turns.hasted);
         self->report(actor, "You feel yourself speed up.", "%(actor.Name) speeds up.");
       }
       "caustic", "confusion", "incineration" { self->spill(item, actor.x, actor.y); }
       "darkness" {
-        stats.afflict(actor, "darkened", 50);
+        stats.afflict(actor, "darkened", rules.turns.darkened);
         self->report(actor, "Your light goes out, and your eyes get used to the dark.", "%(actor.Name) fades into the dark.");
       }
       "hallucination" {
-        stats.afflict(actor, "hallucinating", 150);
+        stats.afflict(actor, "hallucinating", rules.turns.hallucinating);
         self->report(actor, "Colours begin to dance before your eyes.", "%(actor.Name) stares at nothing.");
         self->dream();
       }
       "blindness" {
-        stats.afflict(actor, "blinded", 10);
+        stats.afflict(actor, "blinded", rules.turns.blinded);
         self->report(actor, "You are blind!", "%(actor.Name) is blinded.");
       }
       "identify" {
@@ -726,7 +742,7 @@ class Game {
         if item.key == "firebolt" and victim->alive() { terrain.catch(self, victim); }
       }
       "slowness" {
-        stats.afflict(victim, "slowed", 15);
+        stats.afflict(victim, "slowed", rules.turns.slowed);
         self->report(victim, "You slow down.", "%(victim.Name) slows down.");
       }
       "negation" {
@@ -764,7 +780,7 @@ class Game {
       return turn.succeed();
     }
     if hit != nil and item.kind.category == "weapon" {
-      var chance = items.accuracyOf(item, actor.strength) * 0.986 ** hit.defense / 100;
+      var chance = items.accuracyOf(item, actor.strength) * rules.combat.dodge ** hit.defense / 100;
       if self.dice->chance(chance) {
         var damage = items.damageOf(item, actor.strength);
         hit->hurt(self, runics.hurt(self, hit, actor, self.dice->int(damage[0], damage[1])), actor);
@@ -915,7 +931,7 @@ class Game {
 
   // How far a sleeping monster hears the hero; a fight is louder.
   fun noise(self) {
-    var noise = if self->fighting() { monsters.NOISE * 2 } else if self.quiet { monsters.NOISE / 2 } else { monsters.NOISE };
+    var noise = monsters.NOISE * (if self->fighting() { rules.senses.fighting } else if self.quiet { rules.senses.resting } else { 1 });
     return math.max(1, math.round(noise * self.hero.stealth));
   }
 
@@ -930,11 +946,12 @@ class Game {
   fun smell(self) {
     var hero = self.hero;
     var map = self.level;
-    for dy in range(-2, 3) {
-      for dx in range(-2, 3) {
+    var reach = rules.senses.scent;
+    for dy in range(-reach, reach + 1) {
+      for dx in range(-reach, reach + 1) {
         var x = hero.x + dx;
         var y = hero.y + dy;
-        var fresh = -(hero.turns * 10 - math.max(math.abs(dx), math.abs(dy)));
+        var fresh = -(hero.turns * rules.senses.scentAge - math.max(math.abs(dx), math.abs(dy)));
         if map->passable(x, y) and map.scent->get(x, y) > fresh { map.scent->set(x, y, fresh); }
       }
     }
@@ -965,7 +982,7 @@ class Game {
 
   fun flash(self, x, y, color) {
     var at = self->onScreen(x, y);
-    var flash = turn.Flash(at[0], at[1], color, 0.12);
+    var flash = turn.Flash(at[0], at[1], color, rules.pace.flash);
     self.loop->show(flash);
     return flash;
   }
@@ -1000,7 +1017,7 @@ class Game {
       store.remove(SNAPSHOT);
       return;
     }
-    store.write(SAVE, json.encode([version = VERSION, seed = self.seed, actions = self.record]));
+    store.write(SAVE, json.encode([version = VERSION, seed = self.seed, start = self.start, actions = self.record]));
   }
 
   // After every turn: the dead are gone, monsters coming into sight are
@@ -1061,7 +1078,7 @@ class Game {
       return;
     }
     self->say("You fall into the chasm!");
-    actor->hurt(self, self.dice->int(2, 5), [name = "a fall"]);
+    actor->hurt(self, self.dice->int(rules.combat.fall[0], rules.combat.fall[1]), [name = "a fall"]);
     if actor->alive() { self->descend(); }
   }
 
@@ -1163,7 +1180,7 @@ class Game {
       terrain.update(self);
     }
     // Brogue's passive search: a secret door next to the hero may show.
-    self->search(1, 0.1);
+    self->search(rules.senses.glance.radius, rules.senses.glance.chance);
     if self.telepathy > 0 {
       self.telepathy -= 1;
       if self.telepathy == 0 { self->say("Your telepathy fades."); }
@@ -1189,18 +1206,34 @@ class Game {
 }
 
 // The saved game, played again at once if there is one; a new game if not.
+// A new game. A file "avernus.start" in the game's store begins it another
+// way, to try things out: JSON such as
+//   {"seed": 7, "depth": 3, "items": ["healing", "sword", "firebolt"]}
+// with any of the three: the same dungeon every time, a deeper level to
+// start on, and things in the pack (keys of items.KINDS).
+fun begin() {
+  var start = nil;
+  var text = store.read(START);
+  if text != nil {
+    try { start = json.decode(text); } else e { start = nil; }
+    if type(start) != "map" { start = nil; }
+  }
+  var seed = if start != nil and type(start.seed) == "number" { math.floor(start.seed) } else { nil };
+  return Game(seed, start);
+}
+
 fun resume() {
   var text = store.read(SAVE);
-  if text == nil { return Game(nil); }
+  if text == nil { return begin(); }
   var saved = nil;
   try { saved = json.decode(text); } else e { saved = nil; }
   if saved == nil or type(saved) != "map" or saved.version != VERSION or saved.seed == nil or type(saved.actions) != "list" {
-    var fresh = Game(nil);
+    var fresh = begin();
     fresh->say("The saved game is of another version of the game; a new one starts.");
     return fresh;
   }
   var restored = loadSnapshot(saved);
-  if restored == nil { restored = Game(saved.seed); }
+  if restored == nil { restored = Game(saved.seed, saved.start); }
   restored.replay = saved.actions;
   restored.restoring = true;
   return restored;
@@ -1264,7 +1297,7 @@ fun snapshotBefore(old, action) {
 fun watchFrom(old, action) {
   var tape = if old.watching { old.replay } else { old.record };
   var at = snapshotBefore(old, action);
-  var replay = if at > 0 { fromSnapshot(old.snapshots["%(at)"], tape) } else { Game(old.seed) };
+  var replay = if at > 0 { fromSnapshot(old.snapshots["%(at)"], tape) } else { Game(old.seed, old.start) };
   replay.snapshots = old.snapshots;
   replay.replay = tape;
   replay.watching = true;
@@ -1551,7 +1584,7 @@ fun menuKey(name) {
   if menu.mode == "ending" {
     match name {
       "n" {
-        game = Game(nil);
+        game = begin();
         game->watch();
         menu = nil;
       }
@@ -1684,7 +1717,7 @@ fun key(name) {
   if where != nil and ui.PAD[where][name] != nil { name = ui.PAD[where][name]; }
   if game.watching {
     if name == "escape" or (name == "enter" and (replayDone() or game.over or game.won)) {
-      game = Game(nil);
+      game = begin();
       game->watch();
       menu = nil;
       return;

@@ -3,6 +3,7 @@
 import rl;
 import math;
 import rooms;
+import rules;
 
 def WALL = 0;
 def FLOOR = 1;
@@ -25,10 +26,10 @@ def CHASM = 16;      // A hole down to the next level, for whoever steps in.
 def BRIDGE = 17;     // Wood over a chasm; it burns.
 // What is on a level besides its rooms and corridors (torches, grass,
 // vents and all that is to come) is built by machines.nox.
-def SECRET_CHANCE = 0.15;   // Of a door being secret, where it may be.
-def CAVES = 0.12;           // Of a room being a cave,
-def PLANNED = 0.35;         // and of it being one drawn by hand (rooms.nox).
-def LOOP = 40;              // A door makes a loop where the way round is
+def SECRET_CHANCE = rules.levels.secret;   // Of a door being secret, where it may be.
+def CAVES = rules.levels.caves;           // Of a room being a cave,
+def PLANNED = rules.levels.planned;         // and of it being one drawn by hand (rooms.nox).
+def LOOP = rules.levels.loop;              // A door makes a loop where the way round is
                             // longer than this.
 
 // What lies over the rooms and corridors, in blobs (rl.blob): what the
@@ -60,8 +61,8 @@ def LIGHTS = [
   (TORCH) = [radius = 7, color = "#ff9840"],
   (FUNGUS) = [radius = 2.5, color = "#309080"]
 ];
-def SHRINK = [1, 0.8, 0.6, 0.45, 0.33];
-def POOL_TRIES = 8;         // Places tried for each size.
+def SHRINK = rules.levels.shrink;
+def POOL_TRIES = rules.levels.poolTries;         // Places tried for each size.
 
 // Tiles that are walls to see: the hero takes them for one.
 fun solid(tile) { return tile == WALL or tile == SECRET_DOOR or tile == TORCH or tile == LOCKED or tile == BARRICADE; }
@@ -109,7 +110,7 @@ class Level {
       if blocked(meaning.tile) { rock ..= mark; }
     }
     var made = rl.dungeon(width, height, dice, [
-      roomTries = width * height \ 20, roomSize = 5, caves = CAVES, plans = plans, planned = PLANNED, solid = rock,
+      roomTries = width * height \ rules.levels.roomTries, roomSize = rules.levels.roomSize, caves = CAVES, plans = plans, planned = PLANNED, solid = rock,
       loopLength = LOOP
     ]);
     self.tiles = made.tiles;
@@ -204,8 +205,8 @@ class Level {
       var blob = rl.blob(w, h, dice);
       // Over a room, give or take: a pool in the rock is no pool.
       var room = dice->pick(self.rooms);
-      var ox = room.x + room.width \ 2 - w \ 2 + dice->int(-3, 3);
-      var oy = room.y + room.height \ 2 - h \ 2 + dice->int(-3, 3);
+      var ox = room.x + room.width \ 2 - w \ 2 + dice->int(-rules.levels.poolShift, rules.levels.poolShift);
+      var oy = room.y + room.height \ 2 - h \ 2 + dice->int(-rules.levels.poolShift, rules.levels.poolShift);
       ox = math.max(1, math.min(self.width - w - 1, ox));
       oy = math.max(1, math.min(self.height - h - 1, oy));
       var cost = self.cost->copy();

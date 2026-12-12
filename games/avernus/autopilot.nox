@@ -7,6 +7,7 @@ import actions;
 import level;
 import items;
 import tactics;
+import rules;
 
 // What every autopilot is: steady, if messages leave it going (see
 // Game.disturb); lasting, if it goes on to the next level.
@@ -96,9 +97,9 @@ class Searching is Pilot {
   var name = "searching";
   var turns = 0;
   fun next(self, game) {
-    if self.turns == 5 { return nil; }
+    if self.turns == rules.senses.search.turns { return nil; }
     self.turns += 1;
-    return actions.Search(self.turns / 5);
+    return actions.Search(self.turns / rules.senses.search.turns);
   }
 }
 
@@ -166,7 +167,7 @@ class Fight is Pilot {
     for monster in game->visible() {
       if not (monster in self.known) { return nil; }   // "You see ..." tells.
     }
-    if hero.hp * 3 <= hero.maxHp {
+    if hero.hp * rules.pilot.healAt <= hero.maxHp {
       game->say("You are badly hurt: you stop fighting.");
       return nil;
     }
@@ -232,7 +233,7 @@ class Auto is Pilot {
     var threats = for monster in game->visible() { if not monster.asleep { monster } };
     if #threats > 0 {
       self.resting = false;
-      if hero.hp * 4 <= hero.maxHp and not tactics.outrun(hero, threats) {
+      if hero.hp * rules.pilot.fleeAt <= hero.maxHp and not tactics.outrun(hero, threats) {
         var away = escape(game, threats);
         if away != nil { return away; }
       }
@@ -243,7 +244,7 @@ class Auto is Pilot {
       var toTarget = rl.dijkstra(map.knownCost, [[target.x, target.y]]);
       return tactics.attack(game, hero, target, toTarget, [], game.whims);
     }
-    if hero.hp * 10 < hero.maxHp * 7 { self.resting = true; }
+    if hero.hp < hero.maxHp * rules.pilot.restBelow { self.resting = true; }
     if self.resting and hero.hp < hero.maxHp { return actions.Rest(); }
     self.resting = false;
     var step = explore(game);
@@ -258,8 +259,8 @@ class Auto is Pilot {
     }
     // Nowhere left to go: a secret door somewhere. Five searches, each
     // surer than the one before, then a look around again.
-    self.searches = self.searches % 5 + 1;
-    return actions.Search(self.searches / 5);
+    self.searches = self.searches % rules.senses.search.turns + 1;
+    return actions.Search(self.searches / rules.senses.search.turns);
   }
 }
 

@@ -18,6 +18,7 @@ import turn;
 import actions;
 import stats;
 import items;
+import rules;
 
 def MOVES = [
   howl = [
@@ -47,8 +48,8 @@ def MOVES = [
   ]
 ];
 
-def SLOTS = 2;   // Moves in use at once, for everyone.
-def HOWL = 14;   // How far a howl carries, in steps.
+def SLOTS = rules.moves.slots;
+def HOWL = rules.monsters.howl;
 
 // Everyone that hears it wakes up and comes to (x, y): the hero, for a
 // monster's howl; the howler itself, for the hero's challenge.
@@ -205,7 +206,7 @@ fun hit(game, attacker, target) {
     if move.when != "hit" or not game.dice->chance(move.chance) { continue; }
     match key {
       "poison" {
-        stats.afflict(target, "poisoned", 5);
+        stats.afflict(target, "poisoned", rules.turns.poisoned);
         game->report(target, "You are poisoned!", "%(target.Name) is poisoned.");
       }
     }
