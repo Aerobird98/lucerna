@@ -5,6 +5,10 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.26.1 (2026-12-12)
+
+- `turn.Loop` ends when its `player` dies; the other actors took turns forever before, and the script was stopped with "Step limit reached"
+
 ## 0.26.0 (2026-12-12)
 
 The example game is called Avernus now, after the Roman entrance to the underworld (`games/avernus`, saved as `avernus.save`), and plays with the mouse alone:
