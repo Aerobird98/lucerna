@@ -5,6 +5,15 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.28.2 (2026-12-12)
+
+Avernus's texts, read through (save version 0.28):
+
+- The end screen names what killed the hero by its cause: "killed by poison", "killed by fire", not by the condition ("killed by poisoned")
+- Moves have a verb for messages: "You have learned to cast a firebolt", "You cannot lunge there", not "learned to slowness"
+- Two scrolls never share a title any more (two of the same could come up), and titles are two words of two syllables
+- Clearer wording here and there: the welcome, pack and aiming prompts (a click works as well as a letter), the death message without "Press Enter", item, ring and runic descriptions
+
 ## 0.28.1 (2026-12-12)
 
 - The hello game is gone: Avernus is the one example game, and the smoke test runs only it
