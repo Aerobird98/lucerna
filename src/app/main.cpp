@@ -15,8 +15,10 @@
 #include <optional>
 #include <string>
 #include <utility>
+#include <vector>
 
 #include "../core/grid.hpp"
+#include "../core/pointer.hpp"
 #include "../core/utf8.hpp"
 #include "../script/script.hpp"
 #include "fonts.hpp"
@@ -31,7 +33,7 @@ constexpr long kStepLimit = 100'000'000;
 
 struct Options {
     std::filesystem::path main = "main.nox";
-    long frames = -1;  // Quit after this many frames; -1: never.
+    long frames = -1;             // Quit after this many frames; -1: never.
     std::filesystem::path store;  // Where the game keeps its files; empty: the user's.
 };
 
@@ -211,11 +213,48 @@ int main(int argc, char **argv) {
             view.setTiles(std::move(tiles));
             applyConfig(window, config, view.unit());
         };
+        // Where the grid is shown: the script may ask as it loads.
+        Display display;
+        display.platform = SDL_GetPlatform();
+        for (char &c : display.platform) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+        int touches = 0;
+        if (SDL_TouchID *devices = SDL_GetTouchDevices(&touches)) SDL_free(devices);
+        display.touch = touches > 0;
+        auto shownOn = [&]() -> const Display & {
+            display.width = view.width();
+            display.height = view.height();
+            float density = SDL_GetWindowDisplayScale(window);
+            display.density = density > 0 ? density : 1;
+            return display;
+        };
+        view.measure();
+        script.setDisplay(shownOn());
         script.load(options.main);
         ScreenConfig shown = script.config();
         apply(shown);
 
-        std::optional<std::pair<int, int>> hovered;
+        Pointer pointer;
+        auto send = [&](const std::vector<PointerEvent> &events) {
+            for (const PointerEvent &e : events) {
+                switch (e.kind) {
+                    case PointerEvent::Kind::Hover:
+                        script.hover(e.x, e.y);
+                        break;
+                    case PointerEvent::Kind::Leave:
+                        script.leave();
+                        break;
+                    case PointerEvent::Kind::Click:
+                        script.click(e.x, e.y, e.button);
+                        break;
+                    case PointerEvent::Kind::Hold:
+                        script.hold(e.x, e.y);
+                        break;
+                    case PointerEvent::Kind::Drag:
+                        script.drag(e.fromX, e.fromY, e.x, e.y);
+                        break;
+                }
+            }
+        };
         Uint64 last = SDL_GetTicksNS();
         Uint64 start = last;
         bool running = true;
@@ -236,23 +275,34 @@ int main(int argc, char **argv) {
                     }
                 } else if (event.type == SDL_EVENT_MOUSE_MOTION) {
                     SDL_ConvertEventToRenderCoordinates(renderer, &event);
-                    auto cell = view.cellAt(event.motion.x, event.motion.y);
-                    if (cell && cell != hovered) script.hover(cell->first, cell->second);
-                    hovered = cell;
-                } else if (event.type == SDL_EVENT_MOUSE_BUTTON_DOWN) {
+                    send(pointer.move(view.cellAt(event.motion.x, event.motion.y)));
+                } else if (event.type == SDL_EVENT_WINDOW_MOUSE_LEAVE) {
+                    send(pointer.move(std::nullopt));
+                } else if (event.type == SDL_EVENT_MOUSE_BUTTON_DOWN || event.type == SDL_EVENT_MOUSE_BUTTON_UP) {
                     SDL_ConvertEventToRenderCoordinates(renderer, &event);
                     auto cell = view.cellAt(event.button.x, event.button.y);
                     const char *button = event.button.button == SDL_BUTTON_LEFT     ? "left"
                                          : event.button.button == SDL_BUTTON_RIGHT  ? "right"
                                          : event.button.button == SDL_BUTTON_MIDDLE ? "middle"
                                                                                     : nullptr;
-                    if (cell && button != nullptr) script.click(cell->first, cell->second, button);
+                    // A finger is a left button that is gone once it is up.
+                    bool finger = event.button.which == SDL_TOUCH_MOUSEID;
+                    if (finger) display.touch = true;
+                    if (button != nullptr && event.type == SDL_EVENT_MOUSE_BUTTON_DOWN) {
+                        send(pointer.down(cell, button));
+                    } else if (button != nullptr) {
+                        send(pointer.up(cell, button, finger));
+                    }
                 }
             }
 
             Uint64 now = SDL_GetTicksNS();
-            script.update(static_cast<double>(now - last) / 1e9);
+            double seconds = static_cast<double>(now - last) / 1e9;
             last = now;
+            send(pointer.tick(seconds));
+            view.measure();
+            script.setDisplay(shownOn());
+            script.update(seconds);
             script.draw();
             if (script.quitRequested()) running = false;
 
