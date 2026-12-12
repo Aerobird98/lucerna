@@ -10,7 +10,7 @@
 # finds it (MSYS2 has mingw-w64-ucrt-x86_64-sdl3) and downloaded and built
 # otherwise.
 cmake_minimum_required(VERSION 3.24)
-project(lucerna VERSION 0.27.0 LANGUAGES C CXX)
+project(lucerna VERSION 0.28.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -76,9 +76,18 @@ if(LUCERNA_BUILD_APP)
         FetchContent_MakeAvailable(SDL3)
     endif()
 
-    add_executable(lucerna src/app/main.cpp src/app/view.cpp src/app/fonts.cpp)
-    target_link_libraries(lucerna PRIVATE lucerna_script lucerna_font SDL3::SDL3)
-    target_compile_options(lucerna PRIVATE ${LUCERNA_WARNINGS})
+    set(LUCERNA_APP_SOURCES src/app/main.cpp src/app/view.cpp src/app/fonts.cpp)
+    if(ANDROID)
+        # On Android the program is libmain.so, which SDL's Java activity
+        # loads and runs (android/, see its README).
+        add_library(main SHARED ${LUCERNA_APP_SOURCES})
+        target_link_libraries(main PRIVATE lucerna_script lucerna_font SDL3::SDL3)
+        target_compile_options(main PRIVATE ${LUCERNA_WARNINGS})
+    else()
+        add_executable(lucerna ${LUCERNA_APP_SOURCES})
+        target_link_libraries(lucerna PRIVATE lucerna_script lucerna_font SDL3::SDL3)
+        target_compile_options(lucerna PRIVATE ${LUCERNA_WARNINGS})
+    endif()
     if(WIN32 AND TARGET SDL3::SDL3-shared)
         # Keep SDL3.dll beside the program, where Windows looks for it.
         add_custom_command(TARGET lucerna POST_BUILD
