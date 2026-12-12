@@ -143,6 +143,7 @@ fun learn(game, actor, key) {
 // Everyone who sees a move made counts it; seen often enough, it is
 // learned, by the same rule of sight for the hero and monsters.
 fun witness(game, actor, key) {
+  game->count("%(if actor == game.hero { "hero" } else { actor.breed.name }) makes %(key)");
   var watchers = [game.hero] .. game.monsters;
   for watcher in watchers {
     if watcher == actor or not watcher->alive() or not learns(watcher, key) { continue; }
@@ -191,7 +192,9 @@ fun choose(game, actor, enemy, dice) {
   for key in actor.slots {
     var move = MOVES[key];
     if move.when != "sees" or not ready(actor, key) or not dice->chance(move.chance) { continue; }
-    var fits = true;
+    // A howl brings every monster that hears it: no hero chooses that
+    // by itself, it is the player's challenge to make.
+    var fits = move.aim != nil or actor != game.hero;
     if move.aim == "far" { fits = far(actor, enemy.x, enemy.y) >= 2 and game->clearShot(actor, enemy.x, enemy.y); }
     if move.aim == "lunge" { fits = lungeThrough(game, actor, enemy.x, enemy.y) != nil; }
     if fits { return Make(key, enemy.x, enemy.y); }

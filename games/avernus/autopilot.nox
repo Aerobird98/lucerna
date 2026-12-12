@@ -10,10 +10,12 @@ import tactics;
 import rules;
 
 // What every autopilot is: steady, if messages leave it going (see
-// Game.disturb); lasting, if it goes on to the next level.
+// Game.disturb); lasting, if it goes on to the next level; one that plays
+// uses the hero's things as well (Hero.choose).
 class Pilot {
   var steady = false;
   var lasting = false;
+  var plays = false;
 }
 
 // A step of the autopilot: careful, it leaves what would slow the hero.
@@ -48,46 +50,85 @@ fun toStairs(game) {
   return Travel(path);
 }
 
-// A step toward the nearest cell not seen yet, or item seen lying about
-// that would not slow the hero down (as a monster would choose); nil when
-// there is none. With a key, a locked door the hero has seen is a place
-// to go too; what lies on an altar is left for the player to take, and
-// so is all of a vault.
-fun explore(game) {
+// A step toward the nearest cell not seen yet; nil when there is none.
+// gather: toward what is worth going for as well, as one who plays would:
+// an item seen lying about that would not slow the hero down, and with a
+// key a locked door the hero has seen. What lies on an altar is the
+// player's to take, and so is all of a vault; but a curious hero that
+// gathers goes in and takes the thing it would have (items.prize).
+fun explore(game, gather) {
   var map = game.level;
   var hero = game.hero;
   var goals = map.unknown->copy();
   var cost = map.knownCost;
-  for item in game.items {
-    if item.seen and map->tile(item.x, item.y) != level.ALTAR and not items.burdens(hero, item) { goals->set(item.x, item.y, 0); }
+  var prize = nil;
+  if gather {
+    for item in game.items {
+      if item.seen and map->tile(item.x, item.y) != level.ALTAR and not items.burdens(hero, item) { goals->set(item.x, item.y, 0); }
+    }
   }
   var key = items.keyOf(hero);
-  for machine in map.machines {
+  for i, machine in map.machines {
     if machine.vault != true { continue; }
     var gate = machine.gate;
-    if key != nil and map->tile(gate[0], gate[1]) == level.LOCKED and map->known(gate[0], gate[1]) {
+    if gather and key != nil and map->tile(gate[0], gate[1]) == level.LOCKED and map->known(gate[0], gate[1]) {
       if cost == map.knownCost { cost = cost->copy(); }
       cost->set(gate[0], gate[1], 1);
       goals->set(gate[0], gate[1], 0);
     }
-    if machine.chosen != true {
-      for cell in machine.cells { goals->set(cell[0], cell[1], math.inf); }
+    if machine.chosen == true { continue; }
+    for cell in machine.cells { goals->set(cell[0], cell[1], math.inf); }
+    if gather and hero.curiosity > 0 and map->tile(gate[0], gate[1]) != level.LOCKED {
+      var choices = for item in game.items { if item.vault == i + 1 and item.seen { item } };
+      prize = items.prize(hero, choices);
+      if prize != nil { goals->set(prize.x, prize.y, 0); }
     }
   }
   var step = rl.downhill(rl.dijkstra(cost, goals), hero.x, hero.y);
-  return if step != nil { stepTo(hero, step[0], step[1]) } else { nil };
+  if step == nil { return nil; }
+  // The step onto the thing chosen is the hero's own: it takes it.
+  if prize != nil and step[0] == prize.x and step[1] == prize.y { return actions.Walk(step[0] - hero.x, step[1] - hero.y); }
+  return stepTo(hero, step[0], step[1]);
 }
 
-// Walks to the nearest cell not seen yet or item to pick up, again and
-// again, by a Dijkstra map; when none is left, to the stairs.
+// What the hero knows of that is worth a stop when it comes into view:
+// the things lying about, the stairs, a locked door. By place, with what
+// to call it.
+fun finds(game) {
+  var map = game.level;
+  var found = [=];
+  for item in game.items {
+    if item.seen { found["%(item.x),%(item.y)"] = item->name(game.lore); }
+  }
+  if map->known(map.stairs[0], map.stairs[1]) { found["stairs"] = "the stairs down"; }
+  for machine in map.machines {
+    var gate = machine.gate;
+    if machine.vault == true and map->tile(gate[0], gate[1]) == level.LOCKED and map->known(gate[0], gate[1]) { found["%(gate[0]),%(gate[1])"] = "a locked door"; }
+  }
+  return found;
+}
+
+// Explores, and only that: walks to the nearest cell not seen yet, again
+// and again, and stops at what it finds (finds, and whatever the game has
+// to say: a monster in view stops any pilot that is not steady). What to
+// do about it is the player's; the one that plays is Auto.
 class Explore is Pilot {
   var name = "exploring";
+  var known;   // What it knew of a step ago.
   fun next(self, game) {
-    var step = explore(game);
-    if step != nil { return step; }
-    game->say("Explored. On to the stairs.");
-    game->autopilot(toStairs(game));
-    return nil;
+    var found = finds(game);
+    if self.known != nil {
+      for place, what in found {
+        if self.known[place] == nil {
+          game->say("You find %(what).");
+          return nil;
+        }
+      }
+    }
+    self.known = found;
+    var step = explore(game, false);
+    if step == nil { game->say("There is nothing left to explore here."); }
+    return step;
   }
 }
 
@@ -214,18 +255,93 @@ fun escape(game, enemies) {
 // rules the monsters fight by (tactics.nox): it fights the awake monsters
 // in view, the nearest first; at a quarter of its health, with no known
 // potion of healing left, it runs (to the stairs, if it has seen them, or
-// down a safety map), unless one of them is faster; with no monster
-// awake in view it rests when hurt, explores and picks up, searches for
-// secret doors when it found no stairs, and goes down them. On any
-// autopilot the hero first takes care of its things (Hero.choose).
+// down a safety map), unless one of them is faster; more than one it
+// fights from a narrow place near; with no monster awake in view it
+// rests when hurt, explores and picks up, and goes down the stairs. As
+// curious as the hero is (its curiosity, a number), it takes the thing
+// it would have from a vault and looks for what is hidden when a door
+// stays locked or the stairs are not found. It takes care of the hero's
+// things first, and tries what it does not know (Hero.choose).
 // Nothing stops it but a key or a click, death or the way out.
 class Auto is Pilot {
   var name = "auto";
   var resting = false;
   var searches = 0;
+  var waited = 0;      // Turns it has waited in a narrow place for its enemies.
+  var depth;           // The level its hunt is on,
+  var spots = [];      // where it has searched there,
+  var goal;            // where it goes to search next,
+  var turns = 0;       // and the turns of a search it has left.
+
+  // The curious look for what is hidden when something is missing: a
+  // search where it stands, then at places far from those searched, as
+  // many as its curiosity says. Gives the next action of that, or nil
+  // when it has looked enough.
+  fun hunt(self, game) {
+    var hero = game.hero;
+    var map = game.level;
+    var all = rules.senses.search.turns;
+    if self.depth != map.depth {
+      self.depth = map.depth;
+      self.spots = [];
+      self.goal = nil;
+      self.turns = 0;
+    }
+    if self.turns > 0 {
+      self.turns -= 1;
+      return actions.Search((all - self.turns) / all);
+    }
+    if self.goal == nil {
+      if #self.spots >= math.round(hero.curiosity * rules.pilot.hunts) { return nil; }
+      if #self.spots == 0 {
+        self.goal = [hero.x, hero.y];
+      } else {
+        // The known cell farthest from every place searched.
+        var from = rl.dijkstra(map.knownCost, self.spots);
+        var most = rules.pilot.apart;
+        for y in range(map.height) {
+          for x in range(map.width) {
+            var far = from->get(x, y);
+            if far != math.inf and far > most {
+              most = far;
+              self.goal = [x, y];
+            }
+          }
+        }
+        if self.goal == nil { return nil; }
+      }
+    }
+    if hero.x == self.goal[0] and hero.y == self.goal[1] {
+      self.spots->push(self.goal);
+      self.goal = nil;
+      self.turns = all - 1;
+      return actions.Search(1 / all);
+    }
+    var path = rl.path(map.knownCost, hero.x, hero.y, self.goal[0], self.goal[1]);
+    if path == nil or #path == 0 {
+      self.spots->push(self.goal);   // No way there: as good as searched.
+      self.goal = nil;
+      return actions.Rest();
+    }
+    return stepTo(hero, path[0][0], path[0][1]);
+  }
+
+  // Whether something the hero knows of is out of its reach: a locked
+  // door it has no key for, or the stairs it has not found.
+  fun missing(self, game) {
+    var map = game.level;
+    if not map->known(map.stairs[0], map.stairs[1]) { return true; }
+    if items.keyOf(game.hero) != nil { return false; }
+    for machine in map.machines {
+      var gate = machine.gate;
+      if machine.vault == true and map->tile(gate[0], gate[1]) == level.LOCKED and map->known(gate[0], gate[1]) { return true; }
+    }
+    return false;
+  }
   fun init(self) {
     self.steady = true;
     self.lasting = true;
+    self.plays = true;
   }
   fun next(self, game) {
     var hero = game.hero;
@@ -241,16 +357,36 @@ class Auto is Pilot {
       for other in threats {
         if math.max(math.abs(other.x - hero.x), math.abs(other.y - hero.y)) < math.max(math.abs(target.x - hero.x), math.abs(target.y - hero.y)) { target = other; }
       }
+      // Against more than one, from a narrow place: it goes to one near,
+      // and waits there a while for them to come.
+      var near = math.max(math.abs(target.x - hero.x), math.abs(target.y - hero.y)) <= 1;
+      if #threats > 1 and not near {
+        var to = tactics.stand(game, hero, threats, map.knownCost);
+        if to != nil {
+          to.careful = true;
+          return to;
+        }
+        if tactics.openAround(map, hero.x, hero.y) <= 2 and self.waited < rules.pilot.wait {
+          self.waited += 1;
+          return actions.Rest();
+        }
+      }
+      if near { self.waited = 0; }
       var toTarget = rl.dijkstra(map.knownCost, [[target.x, target.y]]);
       return tactics.attack(game, hero, target, toTarget, [], game.whims);
     }
+    self.waited = 0;
     if hero.hp < hero.maxHp * rules.pilot.restBelow { self.resting = true; }
     if self.resting and hero.hp < hero.maxHp { return actions.Rest(); }
     self.resting = false;
-    var step = explore(game);
+    var step = explore(game, true);
     if step != nil {
       self.searches = 0;
       return step;
+    }
+    if hero.curiosity > 0 and self->missing(game) {
+      var look = self->hunt(game);
+      if look != nil { return look; }
     }
     if map->known(map.stairs[0], map.stairs[1]) {
       if hero.x == map.stairs[0] and hero.y == map.stairs[1] { return actions.Descend(); }
