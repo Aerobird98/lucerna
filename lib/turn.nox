@@ -155,6 +155,9 @@ class Loop {
       var actor = self.actors[self.current];
       if not actor->alive() {
         self.actors->remove(self.current);
+        // Nobody would wait for an order any more, and the others would
+        // take turns forever.
+        if actor == self.player { return; }
         continue;
       }
       if actor.energy < COST {
