@@ -5,7 +5,8 @@ with the game itself written in [Nox](https://github.com/Aerobird98/nox).
 
 The engine owns the window, the frame loop and the grid. The game, its
 rules, its turns and what it draws, lives in Nox scripts. Windows and Linux
-are the targets; macOS builds, but nobody tests it.
+are the targets; macOS builds, but nobody tests it, and Android builds as
+a package of one game ([below](#android)).
 
 The grid is drawn in a pixel font: SDL's built-in 8x8 ASCII font, or one
 the game brings as a PNG picture. Cells are square, each glyph in the
@@ -33,6 +34,26 @@ build/lucerna games/avernus/main.nox
 On Windows with MSYS2 (UCRT64), install `mingw-w64-ucrt-x86_64-gcc`,
 `mingw-w64-ucrt-x86_64-cmake`, `mingw-w64-ucrt-x86_64-ninja`,
 and `mingw-w64-ucrt-x86_64-sdl3`, then build with `cmake -B build -G Ninja`.
+
+### Android
+
+`android/` is SDL's Android project, set up to build the engine with the
+CMakeLists.txt here and to carry one game of `games/` (Avernus unless
+told otherwise). With the Android SDK, the NDK it names and Gradle:
+
+```
+cd android
+gradle assembleRelease                 # or -Pgame=hello
+adb install app/build/outputs/apk/release/app-release.apk
+```
+
+CI builds the Avernus package on every push; it is the run's
+`lucerna-avernus-apk` artifact. The package is signed with the debug key,
+so it installs as it is (allow installing from that source when asked).
+It runs in landscape; a tap is a left click, Android's back button is
+escape, and the grid is scaled by whole steps to fit the screen. The
+game's files come from the package (the engine reads them through SDL),
+and its saved games go to the app's own folder.
 
 ## Running a game
 
