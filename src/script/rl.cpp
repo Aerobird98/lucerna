@@ -465,6 +465,19 @@ int chokeMap(NoxVM *vm, int) {
     return 1;
 }
 
+// rl.blob(width, height, rng): a field with 1 inside a blob, 0 outside.
+int newBlob(NoxVM *vm, int) {
+    int width = nox_check_integer(vm, 1);
+    int height = nox_check_integer(vm, 2);
+    Rng *rng = rngArg(vm, 3);
+    if (nox_has_error(vm)) return 0;
+    if (width < 1 || height < 1 || static_cast<long long>(width) * height > kMaxCells) {
+        return nox_error_kind(vm, "argument", "a blob is at least 1 by 1 and at most %d cells", kMaxCells);
+    }
+    push(vm, new Field(blob(width, height, *rng)), kFieldTag);
+    return 1;
+}
+
 // rl.downhill(distances, x, y): [x, y] of the next step, or nil.
 int downhillStep(NoxVM *vm, int) {
     Field *distances = fieldArg(vm, 1);
@@ -632,6 +645,7 @@ void openRl(NoxVM *vm) {
         {"path", findPath, 5, 5},
         {"line", straightLine, 4, 4},
         {"dungeon", newDungeon, 3, 4},
+        {"blob", newBlob, 3, 3},
         {nullptr, nullptr, 0, 0},
     };
     nox_new_library(vm, "rl", functions);

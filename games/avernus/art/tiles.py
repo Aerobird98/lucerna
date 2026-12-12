@@ -33,6 +33,10 @@ PALETTE = {
     "I": (96, 104, 136, 255),
     "a": (208, 192, 144, 255),  # altar
     "A": (128, 112, 80, 255),
+    "b": (112, 160, 224, 255),  # water
+    "B": (48, 80, 168, 255),
+    "n": (24, 36, 84, 255),     # deep
+    "c": (44, 48, 64, 255),     # chasm
 }
 
 WALL = [
@@ -161,8 +165,36 @@ BARRICADE = [
     "wWwwWwWw",
     "W.w..W.w",
 ]
+WATER = [
+    ["........", ".bb.....", "b..b..bb", "....bb..", "........", "..bb....", ".b..b.bb", ".....b..",],
+    ["........", "..bb....", ".b..b.bb", ".....b..", "........", ".bb.....", "b..b..bb", "....bb..",],
+]
+DEEP = [
+    ["nnnnnnnn", "nBBnnnnn", "BnnBnnBB", "nnnnBBnn", "nnnnnnnn", "nnBBnnnn", "nBnnBnBB", "nnnnnBnn",],
+    ["nnnnnnnn", "nnBBnnnn", "nBnnBnBB", "nnnnnBnn", "nnnnnnnn", "nBBnnnnn", "BnnBnnBB", "nnnnBBnn",],
+]
+CHASM = [
+    "kkkkkkkk",
+    "kckkkkkk",
+    "kkkkkckk",
+    "kkkkkkkk",
+    "kkckkkkk",
+    "kkkkkkkc",
+    "kkkkkkkk",
+    "kkkkckkk",
+]
+BRIDGE = [
+    "WWWWWWWW",
+    "wwwWwwww",
+    "wwwWwwww",
+    "WWWWWWWW",
+    "wwwwwWww",
+    "wwwwwWww",
+    "WWWWWWWW",
+    "kkkkkkkk",
+]
 
-TILES = [WALL, FLOOR, DOOR, OPEN_DOOR, STAIRS] + TORCH + FUNGUS + GRASS + [VENT] + FIRE + [LOCKED, ALTAR, CAGE, BARRICADE]
+TILES = [WALL, FLOOR, DOOR, OPEN_DOOR, STAIRS] + TORCH + FUNGUS + GRASS + [VENT] + FIRE + [LOCKED, ALTAR, CAGE, BARRICADE] + WATER + DEEP + [CHASM, BRIDGE]
 
 image = Image.new("RGBA", (16 * S, (len(TILES) + 15) // 16 * S), (0, 0, 0, 0))
 for i, tile in enumerate(TILES):

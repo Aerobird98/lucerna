@@ -378,13 +378,8 @@ fun build(game) {
     away = rl.dijkstra(map.cost, [map.start]),
     chokes = rl.chokes(map.cost),
     holding = nil,             // The kind of item a holder is being built for.
-    inRoom = rl.field(map.width, map.height)
+    inRoom = map.inRoom
   ];
-  for room in map.rooms {
-    for y in range(room.y, room.y + room.height) {
-      for x in range(room.x, room.x + room.width) { plan.inRoom->set(x, y, 1); }
-    }
-  }
   for blueprint in BLUEPRINTS {
     var sites = sitesOf(plan, blueprint);
     if #sites == 0 { continue; }

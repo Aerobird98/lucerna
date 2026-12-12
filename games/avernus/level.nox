@@ -18,6 +18,10 @@ def LOCKED = 10;     // The door of a vault: a wall to all but one with a key.
 def ALTAR = 11;      // Where a vault keeps a thing to choose.
 def CAGE = 12;       // An altar whose thing was not chosen.
 def BARRICADE = 13;  // Dry wood across a doorway: a wall until it burns.
+def WATER = 14;      // Shallow water: it puts fire out.
+def DEEP = 15;       // Deep water: no way through, but a view across.
+def CHASM = 16;      // A hole down to the next level, for whoever steps in.
+def BRIDGE = 17;     // Wood over a chasm; it burns.
 // What is on a level besides its rooms and corridors (torches, grass,
 // vents and all that is to come) is built by machines.nox.
 def SECRET_CHANCE = 0.15;   // Of a door being secret, where it may be.
@@ -25,8 +29,25 @@ def SHAPES = 0.4;           // Of a room being a cross, round or a cave.
 def LOOP = 40;              // A door makes a loop where the way round is
                             // longer than this.
 
-// Tiles that are walls, to walk and to see.
+// What lies over the rooms and corridors, in blobs (rl.blob): what the
+// rock and the floor of rooms inside one become, what a corridor through
+// it becomes, and what the floor of a room at its border becomes (nil: it
+// stays floor); how many are tried on a level, each by chance; and
+// whether the last level may have one.
+def POOLS = [
+  lake = [inside = DEEP, crossing = WATER, rim = WATER, tries = 2, chance = 0.5, last = true],
+  chasm = [inside = CHASM, crossing = BRIDGE, rim = nil, tries = 1, chance = 0.4, last = false]
+];
+def POOL_WIDTH = [13, 31];
+def POOL_HEIGHT = [9, 17];
+def POOL_FLOOR = 20;        // Cells of a room's floor a pool takes at the least.
+
+// Tiles that are walls to see: the hero takes them for one.
 fun solid(tile) { return tile == WALL or tile == SECRET_DOOR or tile == TORCH or tile == LOCKED or tile == BARRICADE; }
+// Tiles no one walks on.
+fun blocked(tile) {
+  return tile == WALL or tile == TORCH or tile == LOCKED or tile == BARRICADE or tile == DEEP or tile == CHASM;
+}
 
 class Level {
   var depth, width, height;
@@ -35,6 +56,7 @@ class Level {
   var unknown;         // 0 where the hero has not seen yet, math.inf elsewhere.
   var scent;           // The hero's trail: the fresher, the lower (see Game.smell).
   var rooms, start, stairs;
+  var inRoom;          // 1 in the rectangle of a room, 0 elsewhere.
   var lights = [];     // [x, y, radius, colour], for rl.light.
   var gas = [=];       // By cell index (y * width + x): [kind, volume].
   var fire = [=];      // By cell index: turns left to burn.
@@ -45,7 +67,8 @@ class Level {
   var version = 0;     // Goes up with every change of a tile,
   var walking = 0;     // and this one when the cost of walking changes.
 
-  fun init(self, depth, width, height, dice) {
+  // last: no level below this one.
+  fun init(self, depth, width, height, dice, last) {
     self.depth = depth;
     self.width = width;
     self.height = height;
@@ -65,6 +88,12 @@ class Level {
     self.unknown = rl.field(width, height, 0);
     self.scent = rl.field(width, height, 0);
     self.claimed = rl.field(width, height, 0);
+    self.inRoom = rl.field(width, height, 0);
+    for room in self.rooms {
+      for y in range(room.y, room.y + room.height) {
+        for x in range(room.x, room.x + room.width) { self.inRoom->set(x, y, 1); }
+      }
+    }
     for y in range(height) {
       for x in range(width) { self->setTile(x, y, self.tiles->get(x, y)); }
     }
@@ -85,6 +114,11 @@ class Level {
       }
     }
     self->setTile(self.stairs[0], self.stairs[1], STAIRS);
+    for name, pool in POOLS {
+      for i in range(pool.tries) {
+        if (pool.last or not last) and dice->chance(pool.chance) { self->pour(dice, pool); }
+      }
+    }
 
     // Some doors are secret, but never one the way to the stairs needs:
     // searching finds more of the level, and the autopilot never has to.
@@ -102,23 +136,91 @@ class Level {
     }
   }
 
+  // Lays a pool over the level where it fits, a few tries; false if
+  // none does. It takes a good part of a room's floor at the least. The inside of the blob goes under, rock and all; at its
+  // border rock stays rock and the floor of a room becomes the rim, so
+  // there is a way round; a corridor crosses it. Doorways, the stairs and
+  // the middle of every room stay dry, and nothing is cut off.
+  fun pour(self, dice, pool) {
+    var dry = rl.field(self.width, self.height, 0);
+    for room in self.rooms { dry->set(room.x + room.width \ 2, room.y + room.height \ 2, 1); }
+    for y in range(self.height) {
+      for x in range(self.width) {
+        var tile = self->tile(x, y);
+        if tile == WALL or tile == FLOOR { continue; }
+        for step in [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]] { dry->set(x + step[0], y + step[1], 1); }
+      }
+    }
+    for attempt in range(30) {
+      var w = dice->int(POOL_WIDTH[0], POOL_WIDTH[1]);
+      var h = dice->int(POOL_HEIGHT[0], POOL_HEIGHT[1]);
+      var blob = rl.blob(w, h, dice);
+      // Over a room, give or take: a pool in the rock is no pool.
+      var room = dice->pick(self.rooms);
+      var ox = room.x + room.width \ 2 - w \ 2 + dice->int(-3, 3);
+      var oy = room.y + room.height \ 2 - h \ 2 + dice->int(-3, 3);
+      ox = math.max(1, math.min(self.width - w - 1, ox));
+      oy = math.max(1, math.min(self.height - h - 1, oy));
+      var cost = self.cost->copy();
+      var cells = [];   // [x, y, the tile it becomes].
+      var floor = 0;
+      for y in range(h) {
+        for x in range(w) {
+          if blob->get(x, y) != 1 or dry->get(ox + x, oy + y) == 1 { continue; }
+          var border = false;
+          for dy in range(-1, 2) {
+            for dx in range(-1, 2) {
+              if blob->get(x + dx, y + dy) != 1 { border = true; }
+            }
+          }
+          var tile = self->tile(ox + x, oy + y);
+          var becomes = if tile == WALL {
+            if border { nil } else { pool.inside }
+          } else if self.inRoom->get(ox + x, oy + y) == 0 {
+            pool.crossing
+          } else if border {
+            pool.rim
+          } else {
+            pool.inside
+          };
+          if becomes == nil { continue; }
+          if tile == FLOOR and self.inRoom->get(ox + x, oy + y) == 1 { floor += 1; }
+          if blocked(becomes) { cost->set(ox + x, oy + y, 0); }
+          cells->push([ox + x, oy + y, becomes]);
+        }
+      }
+      if floor < POOL_FLOOR { continue; }
+      var reach = rl.dijkstra(cost, [self.start]);
+      var whole = true;
+      for y in range(self.height) {
+        for x in range(self.width) {
+          if cost->get(x, y) != 0 and reach->get(x, y) == math.inf { whole = false; }
+        }
+      }
+      if not whole { continue; }
+      for cell in cells { self->setTile(cell[0], cell[1], cell[2]); }
+      return true;
+    }
+    return false;
+  }
+
   fun tile(self, x, y) { return self.tiles->get(x, y); }
 
   fun setTile(self, x, y, tile) {
     self.tiles->set(x, y, tile);
     self.version += 1;
     if tile == VENT { self.vents->push([x, y]); }
-    var cost = if tile == WALL or tile == TORCH or tile == LOCKED or tile == BARRICADE { 0 } else { 1 };
+    var cost = if blocked(tile) { 0 } else { 1 };
     if self.cost->get(x, y) != cost { self.walking += 1; }
     self.cost->set(x, y, cost);
     self.opaque->set(x, y, if solid(tile) or tile == DOOR { 1 } else { 0 });
     // A secret door found: the hero may walk there now.
-    if self->known(x, y) { self.knownCost->set(x, y, if solid(tile) { 0 } else { 1 }); }
+    if self->known(x, y) { self.knownCost->set(x, y, if solid(tile) or blocked(tile) { 0 } else { 1 }); }
   }
 
   fun passable(self, x, y) {
     var tile = self->tile(x, y);
-    return tile != nil and tile != WALL and tile != TORCH and tile != LOCKED and tile != BARRICADE;
+    return tile != nil and not blocked(tile);
   }
 
   fun known(self, x, y) { return self.remembered->get(x, y) == 1; }
@@ -142,7 +244,7 @@ class Level {
   fun remember(self, x, y) {
     self.remembered->set(x, y, 1);
     self.unknown->set(x, y, math.inf);
-    if solid(self->tile(x, y)) { self.knownCost->set(x, y, 0); }
+    if solid(self->tile(x, y)) or blocked(self->tile(x, y)) { self.knownCost->set(x, y, 0); }
   }
 
   // Remembers what is in sight around x, y.
@@ -170,7 +272,11 @@ def LOOKS = [
   (LOCKED) = ["+", "#e0e8ff", "#404860"],
   (ALTAR) = ["_", "#d0c090", nil],
   (CAGE) = ["#", "#8090a0", nil],
-  (BARRICADE) = ["#", "#c09050", "#3c2c18"]
+  (BARRICADE) = ["#", "#c09050", "#3c2c18"],
+  (WATER) = ["~", "#70a0e0", nil],
+  (DEEP) = ["~", "#4060c0", "#101c40"],
+  (CHASM) = [":", "#505870", nil],
+  (BRIDGE) = ["=", "#b08040", nil]
 ];
 
 // The same as tiles of tiles.png (art/tiles.py draws it): the first tile
@@ -182,7 +288,9 @@ def TILES = [
   (FUNGUS) = [tile = 8, frames = 2, seconds = 0.7],
   (GRASS) = [tile = 10, frames = 2, seconds = 0.9],
   (VENT) = [tile = 12], (LOCKED) = [tile = 16], (ALTAR) = [tile = 17], (CAGE) = [tile = 18],
-  (BARRICADE) = [tile = 19]
+  (BARRICADE) = [tile = 19],
+  (WATER) = [tile = 20, frames = 2, seconds = 0.8], (DEEP) = [tile = 22, frames = 2, seconds = 1.1],
+  (CHASM) = [tile = 24], (BRIDGE) = [tile = 25]
 ];
 def FIRE_TILE = [tile = 13, frames = 3, seconds = 0.12];
 
@@ -200,12 +308,16 @@ def NAMES = [
   (LOCKED) = "a locked door of iron",
   (ALTAR) = "an altar",
   (CAGE) = "an altar under a locked cage",
-  (BARRICADE) = "a barricade of dry wood"
+  (BARRICADE) = "a barricade of dry wood",
+  (WATER) = "shallow water",
+  (DEEP) = "deep water",
+  (CHASM) = "a chasm: a long way down",
+  (BRIDGE) = "a bridge of wood"
 ];
 
 return [
   WALL = WALL, FLOOR = FLOOR, DOOR = DOOR, OPEN_DOOR = OPEN_DOOR, STAIRS = STAIRS, SECRET_DOOR = SECRET_DOOR,
-  TORCH = TORCH, FUNGUS = FUNGUS, GRASS = GRASS, VENT = VENT, LOCKED = LOCKED, ALTAR = ALTAR, CAGE = CAGE, BARRICADE = BARRICADE,
-  solid = solid,
+  TORCH = TORCH, FUNGUS = FUNGUS, GRASS = GRASS, VENT = VENT, LOCKED = LOCKED, ALTAR = ALTAR, CAGE = CAGE, BARRICADE = BARRICADE, WATER = WATER, DEEP = DEEP, CHASM = CHASM, BRIDGE = BRIDGE,
+  solid = solid, blocked = blocked,
   LOOKS = LOOKS, NAMES = NAMES, TILES = TILES, FIRE_TILE = FIRE_TILE, Level = Level
 ];

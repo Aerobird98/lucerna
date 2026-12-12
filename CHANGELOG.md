@@ -5,6 +5,17 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.35.0 (2026-12-12)
+
+The fifth and last step of the level generator plan: lakes, chasms and bridges.
+
+- `rl.blob(width, height, rng)` gives a blob as Brogue makes them: smoothed noise, of which the largest piece is kept
+- Avernus lays pools over the rooms and corridors of most levels: a lake (deep water with shallows at its rim) or a chasm, over a room, give or take. Rock inside one goes under too, so there is a view across; doorways, the stairs and the middle of every room stay dry, and no pool cuts anything off. A corridor crosses a lake as a ford and a chasm as a bridge of wood
+- Deep water is no way through for anyone. Shallow water does not burn, and wading into it puts one out
+- A step into a chasm is a fall to the next level, with a few points of damage: a way down, or a way out of a fight. No autopilot takes it, and the last level has none. A monster that stumbles in is gone, and leaves what it carried at the edge
+- A bridge burns like grass and leaves the chasm; whoever stands on it then falls
+- `level.blocked(tile)` is the one rule for what no one walks on; a level keeps `inRoom`; `stats.cure`; `actions.Fall`; six more tiles in `tiles.png` (save version 0.35)
+
 ## 0.34.0 (2026-12-12)
 
 The fourth step of the level generator plan: traps, barricades and camps.

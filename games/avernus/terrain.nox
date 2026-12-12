@@ -7,7 +7,9 @@
 //   around it, and some of it fades away. Where two gases meet, the
 //   stronger one takes the cell.
 // - Fire burns down; on grass it spreads to the grass around and leaves
-//   bare floor, and so it does with a barricade of wood. Fire that touches swamp gas makes it explode, the whole
+//   bare floor, and so it does with a barricade of wood. A bridge burns
+//   too and leaves the chasm under it. Nothing burns on water, and
+//   wading into it puts one out. Fire that touches swamp gas makes it explode, the whole
 //   cloud at once.
 // - Whoever stands in gas suffers its condition; whoever stands in fire
 //   catches fire, and whoever burns sets the grass under it alight.
@@ -52,13 +54,15 @@ fun release(game, key, x, y, volume) {
   }
 }
 
-// What fire spreads to, and leaves bare floor of.
-fun burns(tile) { return tile == level.GRASS or tile == level.BARRICADE; }
+// What fire spreads to, and what it leaves of it.
+def ASHES = [(level.GRASS) = level.FLOOR, (level.BARRICADE) = level.FLOOR, (level.BRIDGE) = level.CHASM];
+fun burns(tile) { return ASHES[tile] != nil; }
 
 // Sets a cell alight, if it can burn: grass and wood burn longer.
 fun ignite(game, x, y) {
   var map = game.level;
   if not map->passable(x, y) and not burns(map->tile(x, y)) { return; }
+  if map->tile(x, y) == level.WATER { return; }
   var turns = if burns(map->tile(x, y)) { GRASS_FIRE } else { FLOOR_FIRE };
   var i = index(map, x, y);
   var burn = game.dice->int(turns[0], turns[1]);
@@ -157,7 +161,12 @@ fun burn(game) {
     }
     if pair[1] <= 1 {
       map.fire[i] = nil;
-      if burns(map->tile(at[0], at[1])) { map->setTile(at[0], at[1], level.FLOOR); }
+      if burns(map->tile(at[0], at[1])) {
+        map->setTile(at[0], at[1], ASHES[map->tile(at[0], at[1])]);
+        // A bridge gone from under someone's feet.
+        var actor = game->actorAt(at[0], at[1]);
+        if actor != nil and map->tile(at[0], at[1]) == level.CHASM { game->fall(actor); }
+      }
     } else {
       map.fire[i] = pair[1] - 1;
     }
@@ -189,6 +198,10 @@ fun touch(game) {
       }
     }
     if map.fire[i] != nil { catch(game, actor); }
+    if map->tile(actor.x, actor.y) == level.WATER and stats.has(actor, "burning") {
+      stats.cure(actor, "burning");
+      game->report(actor, "The water puts you out.", "The water puts %(actor.name) out.");
+    }
     if stats.has(actor, "burning") and map->tile(actor.x, actor.y) == level.GRASS { ignite(game, actor.x, actor.y); }
   }
 }

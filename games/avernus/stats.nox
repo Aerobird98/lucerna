@@ -129,6 +129,13 @@ fun afflict(actor, key, turns) {
   refresh(actor);
 }
 
+// Takes a condition off an actor.
+fun cure(actor, key) {
+  if not has(actor, key) { return; }
+  actor.conditions = for condition in actor.conditions { if condition.key != key { condition } };
+  refresh(actor);
+}
+
 // Once a turn of the actor's: poison hurts, conditions wear off. Gives the
 // conditions that ended, for the game to tell.
 fun tick(game, actor) {
@@ -149,6 +156,6 @@ fun tick(game, actor) {
 fun heals(actor) { return not has(actor, "poisoned"); }
 
 return [
-  CONDITIONS = CONDITIONS, has = has, refresh = refresh, afflict = afflict,
+  CONDITIONS = CONDITIONS, has = has, refresh = refresh, afflict = afflict, cure = cure,
   tick = tick, heals = heals, Condition = Condition
 ];
