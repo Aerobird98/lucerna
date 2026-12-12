@@ -27,12 +27,16 @@ import store;
 import json;
 import serial;
 
-def COLS = 80;
-def ROWS = 34;
-def SIDEBAR = 20;     // Columns of the sidebar, left of the map.
-def LOG_ROWS = 3;     // Rows of messages, above the map.
-def VIEW_WIDTH = COLS - SIDEBAR;   // The part of the level on the screen.
-def VIEW_HEIGHT = ROWS - LOG_ROWS;
+// The screen, as the layout in use has it (see ui.LAYOUTS and arrange).
+var COLS = 80;
+var ROWS = 34;
+var SIDEBAR = 20;     // Columns of the sidebar, left of the map.
+var RIGHT = 0;        // Columns of the buttons right of it, in the hand.
+var LOG_ROWS = 3;     // Rows of messages, above the map.
+var VIEW_WIDTH = COLS - SIDEBAR;   // The part of the level on the screen.
+var VIEW_HEIGHT = ROWS - LOG_ROWS;
+def UNIT = 8;         // Pixels of a cell of the sheet.
+def LAYOUT = "avernus.layout";   // The layout chosen, kept between games.
 def LEVEL_WIDTH = 119;              // A level can be any size (odd, for the
 def LEVEL_HEIGHT = 59;              // generator); the view follows the hero
                                     // over it. This is about four screens.
@@ -59,7 +63,34 @@ def AMBIENT = "#101418";   // The light that is everywhere, too dim to see by.
 def FAR = 20;          // No one sees farther than this.
 def SPILL = 200;       // How much gas a potion lets out.
 
-screen.open([cols = COLS, rows = ROWS, tiles = "tiles.png", title = "Lucerna: Avernus"]);
+// Lays the screen out for a desk or a hand. On a phone the grid of the
+// hand grows to fill the screen: the cells as large as its fewest rows
+// allow, and as many of them as fit.
+fun arrange(name) {
+  var layout = ui.arrange(name);
+  COLS = layout.cols;
+  ROWS = layout.rows;
+  var display = screen.display();
+  if layout.fill and display.platform == "android" {
+    var cell = math.max(1, display.height \ (layout.rows * UNIT)) * UNIT;
+    COLS = math.max(layout.cols * 3 \ 4, display.width \ cell);
+    ROWS = math.max(layout.rows, display.height \ cell);
+  }
+  SIDEBAR = layout.left;
+  RIGHT = layout.right;
+  LOG_ROWS = layout.log;
+  VIEW_WIDTH = COLS - SIDEBAR - RIGHT;
+  VIEW_HEIGHT = ROWS - LOG_ROWS;
+  screen.open([cols = COLS, rows = ROWS, scale = layout.scale, sheet = "sheet.png", title = "Lucerna: Avernus"]);
+}
+
+// The layout chosen before, or the one that suits what the game runs on.
+fun chosen() {
+  var name = store.read(LAYOUT);
+  if name != nil and name in ui.LAYOUTS { return name; }
+  return if screen.display().platform == "android" { "hand" } else { "desk" };
+}
+arrange(chosen());
 // The animated tiles flicker each at its own pace.
 for look in level.TILES->values() .. [level.FIRE_TILE] {
   if look.frames != nil { screen.animate(screen.tile(look.tile), look.frames, look.seconds, true); }
@@ -1418,7 +1449,7 @@ fun useMove(key) {
 fun movesKey(name) {
   var hero = game.hero;
   var known = hero.moves;
-  var pages = math.max(1, (#known + ui.PAGE - 1) \ ui.PAGE);
+  var pages = math.max(1, (#known + ui.page() - 1) \ ui.page());
   match name {
     "escape" {
       menu = nil;
@@ -1437,7 +1468,7 @@ fun movesKey(name) {
   }
   var i = ui.letterIndex(name);
   if i == nil { return; }
-  i += menu.page * ui.PAGE;
+  i += menu.page * ui.page();
   if i >= #known { return; }
   var key = known[i];
   if key in hero.slots {
@@ -1447,6 +1478,16 @@ fun movesKey(name) {
   } else {
     hero.slots->push(key);
   }
+}
+
+// The other layout: for trying the hand at a desk, or the desk on a
+// phone with keys.
+fun relay() {
+  var name = if ui.arranged().name == "desk" { "hand" } else { "desk" };
+  store.write(LAYOUT, name);
+  arrange(name);
+  game->look();
+  if menu != nil and menu.page != nil { menu.page = 0; }
 }
 
 fun menuKey(name) {
@@ -1518,6 +1559,7 @@ fun menuKey(name) {
       "?", "shift+/", "shift+slash", "f1", "h" { menu = [mode = "help"]; }
       "m" { menu = [mode = "log"]; }
       "f2" { tiled = not tiled; }
+      "f3" { relay(); }
       "q" { leave(); }
     }
     return;
@@ -1642,6 +1684,10 @@ fun key(name) {
   }
   if name == "f2" {
     tiled = not tiled;
+    return;
+  }
+  if name == "f3" {
+    relay();
     return;
   }
   match commandOf[name] {
@@ -1878,18 +1924,31 @@ fun draw() {
   }
   if pointer != nil and not aiming { put(pointer.x, pointer.y, nil, nil, "#304060"); }
   game.loop->draw();
+  game.log.rows = LOG_ROWS;
   game.log->draw(SIDEBAR + 1, 0, VIEW_WIDTH - 2);
   var description = if pointer != nil { describe(pointer.x, pointer.y) } else { "" };
-  ui.sidebar(game, SIDEBAR, ROWS, description, if game.watching { ui.REPLAY_COMMANDS } else { ui.sideCommands() });
   var mode = if menu != nil { menu.mode } else { nil };
+  // The commands: lines at the bottom of the sidebar on the desk, big
+  // buttons right of the map in the hand; there they are those of what
+  // the hero is doing.
+  var layout = ui.arranged();
+  var commands = if game.watching { ui.replayCommands() } else if mode == "target" and RIGHT > 0 { ui.aimCommands(menu) } else { ui.sideCommands() };
+  ui.sidebar(game, SIDEBAR, ROWS, description, if RIGHT > 0 { [] } else { commands });
+  if RIGHT > 0 { ui.buttons(COLS - RIGHT, 0, RIGHT, layout.press, commands); }
+  // The screens: over the map, or over everything.
+  var left = if layout.wide { 2 } else { SIDEBAR + 2 };
+  var top = if layout.wide { 1 } else { LOG_ROWS + 1 };
+  var width = if layout.wide { COLS - 4 } else { VIEW_WIDTH - 4 };
+  var middle = if layout.wide { COLS \ 2 } else { SIDEBAR + VIEW_WIDTH \ 2 };
+  if layout.wide and mode != nil and mode != "target" and mode != "pause" and mode != "ending" { ui.cover(COLS, ROWS); }
   match mode {
-    "log" { ui.messages(game, menu, SIDEBAR + 2, LOG_ROWS + 1, VIEW_WIDTH - 4, VIEW_HEIGHT - 3); }
-    "target" { ui.aiming(game, menu, SIDEBAR + 1, LOG_ROWS, description); }
-    "moves" { ui.moves(game, menu, SIDEBAR + 2, LOG_ROWS + 1, VIEW_WIDTH - 4); }
-    "pause" { ui.pause(game, menu, SIDEBAR + VIEW_WIDTH \ 2 - 12, LOG_ROWS + 8, 24, tiled); }
-    "help" { ui.helpScreen(menu, SIDEBAR + 2, LOG_ROWS + 1, VIEW_WIDTH - 4); }
+    "log" { ui.messages(game, menu, left, top, width, ROWS - top - 1); }
+    "target" { ui.aiming(game, menu, SIDEBAR + 1, LOG_ROWS, math.min(58, VIEW_WIDTH - 2), description); }
+    "moves" { ui.moves(game, menu, left, top, width); }
+    "pause" { ui.pause(game, menu, middle - 12, math.max(1, (ROWS - ui.height(2, 5)) \ 2), 24, tiled); }
+    "help" { ui.helpScreen(menu, left, top, width); }
     "ending" { ui.ending(game, menu, SIDEBAR + VIEW_WIDTH \ 2, LOG_ROWS + VIEW_HEIGHT \ 2); }
-    "pack", "item", "throw", "identify", "enchanting" { ui.pack(game, menu, SIDEBAR + 2, LOG_ROWS + 1, VIEW_WIDTH - 4); }
+    "pack", "item", "throw", "identify", "enchanting" { ui.pack(game, menu, left, top, width); }
   }
   // The end of a game that is watched again has no choices of its own.
   if (game.over or game.won) and menu == nil { ui.ending(game, [=], SIDEBAR + VIEW_WIDTH \ 2, LOG_ROWS + VIEW_HEIGHT \ 2); }
@@ -1921,5 +1980,10 @@ screen.run([
     }
   },
   click = click,
-  hold = hold
+  hold = hold,
+  // The screen has changed, as when a phone is turned: laid out again.
+  resize = fun() {
+    arrange(ui.arranged().name);
+    game->look();
+  }
 ]);

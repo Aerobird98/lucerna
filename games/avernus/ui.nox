@@ -1,5 +1,5 @@
-// The parts of the screen around the map: the message log above it and
-// the sidebar to its left, after Brogue.
+// The parts of the screen around the map: the message log above it, the
+// sidebar to its left, after Brogue, and the screens over it.
 import screen;
 import math;
 import items;
@@ -23,40 +23,82 @@ fun wrap(text, width) {
 // How many monsters in view the sidebar lists; a click on one fights it.
 def LISTED = 4;
 
+// How the screen is laid out, for a desk (keys and a mouse) and for a
+// hand (a phone held sideways, played with a finger). The grid, and how
+// many pixels a pixel of the sheet takes in a window; the columns left
+// and right of the map and the rows of messages above it; how many rows
+// a line that can be chosen takes (`tall`) and a button of the right
+// column (`press`), which is what makes them easy to hit; how many items
+// a page of a list holds; whether the screens take the whole window
+// (`wide`) or only the map's part; and whether, on a phone, the grid
+// grows to fill the screen (`fill`), `rows` then being the fewest.
+def LAYOUTS = [
+  desk = [name = "desk", cols = 80, rows = 34, scale = 2, left = 20, right = 0, log = 3, tall = 1, press = 1, page = 20, wide = false, fill = false],
+  hand = [name = "hand", cols = 60, rows = 27, scale = 3, left = 14, right = 10, log = 2, tall = 2, press = 3, page = 7, wide = true, fill = true]
+];
+var layout = LAYOUTS.desk;
+
+fun arrange(name) {
+  layout = LAYOUTS[name];
+  return layout;
+}
+fun arranged() { return layout; }
+
+// Where the pictures of the commands begin among the tiles of the sheet.
+def ICONS = 32;
+
 // The commands of the game, each once: its keys (the first is the one
-// shown, as `show` spells it), its name, what the help says of it, and
-// whether the sidebar has a button for it. The keys of the game, the
-// sidebar and the help all come from here: a new command is a line here
-// and its case in main.nox.
+// shown, as `show` spells it), its name (and a `short` one where that is
+// too long for a button), what the help says of it, whether the sidebar
+// of the desk has a button for it (`side`) and the column of the hand
+// (`hand`), and its picture among the icons of the sheet. The keys of the
+// game, the buttons and the help all come from here: a new command is a
+// line here and its case in main.nox.
 def COMMANDS = [
-  [id = "auto", keys = ["shift+a"], show = "A", label = "auto", side = true, about = "plays by itself until any key or click."],
-  [id = "explore", keys = ["x"], show = "x", label = "explore", side = true, about = "walks to what you have not seen yet."],
-  [id = "stairs", keys = ["d", ">", "shift+period", "shift+."], show = "d", label = "to the stairs", side = true, about = "walks to the stairs, or takes them."],
-  [id = "rest", keys = ["z"], show = "z", label = "rest", side = true, about = "rests until healed or disturbed."],
-  [id = "search", keys = ["s"], show = "s", label = "search", side = true, about = "looks for secret doors, five turns."],
-  [id = "pack", keys = ["i"], show = "i", label = "pack", side = true, about = "what you carry: use, throw, drop."],
-  [id = "throw", keys = ["t"], show = "t", label = "throw", side = true, about = "throws something from your pack."],
-  [id = "moves", keys = ["a"], show = "a", label = "moves", side = true, about = "the moves you know and keep ready."],
-  [id = "move1", keys = ["1"], show = "1", label = "first move", side = false, about = "makes the first move kept ready."],
-  [id = "move2", keys = ["2"], show = "2", label = "second move", side = false, about = "makes the second."],
-  [id = "look", keys = ["v"], show = "v", label = "look", side = true, about = "a cursor to look around; enter goes there."],
-  [id = "next", keys = ["tab"], show = "tab", label = "next monster", side = false, about = "looks at the next monster in sight."],
-  [id = "messages", keys = ["m"], show = "m", label = "messages", side = true, about = "all the messages so far."],
-  [id = "help", keys = ["shift+/", "shift+slash", "?", "f1"], show = "?", label = "help", side = false, about = "this list."],
-  [id = "menu", keys = ["escape"], show = "esc", label = "menu", side = true, about = "help, tiles, saving and leaving."]
+  [id = "auto", keys = ["shift+a"], show = "A", label = "auto", side = true, icon = 0, hand = true, about = "plays by itself until any key or click."],
+  [id = "explore", keys = ["x"], show = "x", label = "explore", side = true, icon = 1, hand = true, about = "walks to what you have not seen yet."],
+  [id = "stairs", keys = ["d", ">", "shift+period", "shift+."], show = "d", label = "to the stairs", short = "stairs", side = true, icon = 2, hand = true, about = "walks to the stairs, or takes them."],
+  [id = "rest", keys = ["z"], show = "z", label = "rest", side = true, icon = 3, hand = true, about = "rests until healed or disturbed."],
+  [id = "search", keys = ["s"], show = "s", label = "search", side = true, icon = 4, hand = true, about = "looks for secret doors, five turns."],
+  [id = "pack", keys = ["i"], show = "i", label = "pack", side = true, icon = 5, hand = true, about = "what you carry: use, throw, drop."],
+  [id = "throw", keys = ["t"], show = "t", label = "throw", side = true, icon = 6, hand = false, about = "throws something from your pack."],
+  [id = "moves", keys = ["a"], show = "a", label = "moves", side = true, icon = 7, hand = true, about = "the moves you know and keep ready."],
+  [id = "move1", keys = ["1"], show = "1", label = "first move", side = false, hand = false, about = "makes the first move kept ready."],
+  [id = "move2", keys = ["2"], show = "2", label = "second move", side = false, hand = false, about = "makes the second."],
+  [id = "look", keys = ["v"], show = "v", label = "look", side = true, icon = 8, hand = true, about = "a cursor to look around; enter goes there."],
+  [id = "next", keys = ["tab"], show = "tab", label = "next monster", side = false, hand = false, about = "looks at the next monster in sight."],
+  [id = "messages", keys = ["m"], show = "m", label = "messages", side = true, icon = 9, hand = false, about = "all the messages so far."],
+  [id = "help", keys = ["shift+/", "shift+slash", "?", "f1"], show = "?", label = "help", side = false, hand = false, about = "this list."],
+  [id = "menu", keys = ["escape"], show = "esc", label = "menu", side = true, icon = 10, hand = true, about = "help, tiles, saving and leaving."]
 ];
 
-// The buttons of the sidebar: [text, key].
+// The buttons of the layout: [text, key, icon, short name]. The desk
+// shows the text, a line each; the hand the icon and the short name.
 fun sideCommands() {
   var out = [];
   for command in COMMANDS {
-    if command.side { out->push([command.show .. "   "[#command.show:] .. " " .. command.label, command.keys[0]]); }
+    if (if layout.right > 0 { command.hand } else { command.side }) {
+      var short = if command.short != nil { command.short } else { command.label };
+      out->push([command.show .. "   "[#command.show:] .. " " .. command.label, command.keys[0], command.icon, short]);
+    }
   }
   return out;
 }
 
-// The lines of the help: how to move, then every command.
+// The lines of the help: how to move, then every command; in the hand,
+// those it has a button for.
 fun help() {
+  if layout.right > 0 {
+    var lines = [
+      ["Tap a place to walk there and a monster to attack it. Hold a finger on the map to look around.", "#b0b0b0"],
+      ["In a screen, tap a line to take it. A tap on the messages shows them all.", "#b0b0b0"],
+      ["", nil]
+    ];
+    for command in COMMANDS {
+      if command.hand { lines->push([(if command.short != nil { command.short } else { command.label }) .. ": " .. command.about, "#d0d0d0"]); }
+    }
+    return lines;
+  }
   var lines = [
     ["Move with the arrows, the number pad or hjkl and yubn; into a monster to attack it. Shift and a direction runs.", "#b0b0b0"],
     ["A click walks there or attacks; a long press looks. In a screen, up and down choose a line and enter takes it.", "#b0b0b0"],
@@ -68,39 +110,46 @@ fun help() {
   return lines;
 }
 
-// The controls of a replay, in the sidebar instead of the commands.
+// The controls of a replay, instead of the commands; those with a short
+// name are the hand's.
 def REPLAY_COMMANDS = [
-  ["space   pause", "space"], ["right   step on", "right"], ["left    step back", "left"],
-  ["up      faster", "up"], ["down    slower", "down"], ["home    start", "home"], ["end     end", "end"],
-  ["pgup    level back", "pageup"], ["pgdn    level on", "pagedown"], ["escape  leave", "escape"]
+  ["space   pause", "space", nil, "pause"], ["right   step on", "right", nil, "step on"], ["left    step back", "left", nil, "back"],
+  ["up      faster", "up", nil, "faster"], ["down    slower", "down", nil, "slower"], ["home    start", "home", nil, "start"], ["end     end", "end", nil, nil],
+  ["pgup    level back", "pageup", nil, "level -"], ["pgdn    level on", "pagedown", nil, "level +"], ["escape  leave", "escape", 11, "leave"]
 ];
 
-// The pack goes by pages of PAGE items, lettered a to t on every page.
+fun replayCommands() {
+  if layout.right == 0 { return REPLAY_COMMANDS; }
+  return for command in REPLAY_COMMANDS { if command[3] != nil { command } };
+}
+
+// The pack goes by pages of items, lettered from a on every page: as many
+// as the layout says (see page()).
 def LETTERS = "abcdefghijklmnopqrstuvwxyz";
-def PAGE = 20;
+fun page() { return layout.page; }
 
 // Where the i-th item of the pack is: its letter, and its page if not the
 // first.
 fun label(i) {
-  var letter = LETTERS[i % PAGE];
-  var page = i \ PAGE + 1;
+  var letter = LETTERS[i % layout.page];
+  var page = i \ layout.page + 1;
   return if page == 1 { letter } else { "%(letter) on page %(page)" };
 }
 
-fun pages(actor) { return math.max(1, (#actor.backpack + PAGE - 1) \ PAGE); }
+fun pages(actor) { return math.max(1, (#actor.backpack + layout.page - 1) \ layout.page); }
 
 // Where a key is among the letters of a page, or nil.
 fun letterIndex(key) {
   if #key != 1 { return nil; }
   var i = LETTERS->find(key);
-  return if i == nil or i >= PAGE { nil } else { i };
+  return if i == nil or i >= layout.page { nil } else { i };
 }
 
 // The item of a page under a letter, or nil.
 fun pick(actor, page, letter) {
   var i = letterIndex(letter);
   if i == nil { return nil; }
-  i += page * PAGE;
+  i += page * layout.page;
   return if i < #actor.backpack { actor.backpack[i] } else { nil };
 }
 
@@ -200,48 +249,79 @@ fun bar(x, y, width, label, value, most, color, empty) {
   screen.fill(x, y, width, 1, " ", nil, empty);
   if filled > 0 { screen.fill(x, y, filled, 1, " ", nil, color); }
   var text = "%(label) %(value)/%(most)";
+  if #text > width { text = "%(value)/%(most)"; }
   screen.print(x + (width - #text) \ 2, y, text, "#ffffff");
 }
 
+// The big buttons of the hand: a column of them, each `tall` rows for a
+// finger, with its picture and its short name; lit under the pointer.
+fun buttons(x, y, width, tall, commands) {
+  for i, command in commands {
+    var top = y + i * tall;
+    var lit = false;
+    for row in range(tall) {
+      if over(x, top + row, width) { lit = true; }
+      area(x, top + row, width, command[1]);
+    }
+    if lit { screen.fill(x, top, width, tall, " ", nil, "#283048"); }
+    var middle = top + tall \ 2;
+    var color = if lit { "#ffffff" } else { "#9090b0" };
+    if command[2] == nil {
+      screen.print(x + 1, middle, command[3][:width - 1], color);
+    } else {
+      screen.put(x + 1, middle, screen.tile(ICONS + command[2]), "#ffffff", nil);
+      screen.print(x + 3, middle, command[3][:width - 3], color);
+    }
+  }
+}
+
+// The sidebar: the hero, the monsters in sight, the commands of the desk
+// at the bottom and, in the room left, what is under the pointer. Text
+// too long for its width goes on in the next line.
 fun sidebar(game, width, rows, describe, commands) {
   var hero = game.hero;
-  screen.print(1, 1, "Depth %(game.level.depth) of %(game.depths)", "#c0c0c0");
-  screen.put(1, 3, "@", "#ffd040");
-  screen.print(3, 3, "You", "#ffffff");
-  bar(1, 4, width - 2, "Health", hero.hp, hero.maxHp, "#802020", "#301010");
+  var inner = width - 2;
+  var y = 1;
+  fun say(text, color) {
+    for part in wrap(text, inner) {
+      screen.print(1, y, part, color);
+      y += 1;
+    }
+  }
+  say("Depth %(game.level.depth) of %(game.depths)", "#c0c0c0");
+  y += 1;
+  screen.put(1, y, "@", "#ffd040");
+  screen.print(3, y, "You", "#ffffff");
+  bar(1, y + 1, inner, "Health", hero.hp, hero.maxHp, "#802020", "#301010");
+  y += 2;
   var weapon = if hero.weapon != nil { hero.weapon->name(game.lore) } else { "bare hands" };
-  screen.print(1, 5, "%(weapon) %(hero.damage[0])-%(hero.damage[1])"[:width - 2], "#a0a0a0");
-  screen.print(1, 6, "Armour %(hero.defense \ 10)  Str %(hero.strength)", "#a0a0a0");
-  screen.print(1, 7, "Stealth %(game->noise())", "#a0a0a0");
+  say("%(weapon) %(hero.damage[0])-%(hero.damage[1])", "#a0a0a0");
+  say("Armour %(hero.defense \ 10)", "#a0a0a0");
+  // On the same line where there is room, as there is on the desk.
+  var strength = "Str %(hero.strength)";
+  if inner >= 16 { screen.print(inner + 1 - #strength, y - 1, strength, "#a0a0a0"); } else { say(strength, "#a0a0a0"); }
+  say("Stealth %(game->noise())", "#a0a0a0");
   var burdened = hero.load > hero.strength;
-  screen.print(1, 8, "Load %(load(hero))" .. (if burdened { " burdened" } else { "" }), if burdened { "#e0a040" } else { "#a0a0a0" });
-  var y = 9;
+  say("Load %(load(hero))" .. (if burdened { " burdened" } else { "" }), if burdened { "#e0a040" } else { "#a0a0a0" });
   // The moves kept ready: each a button, as its number is a key.
   for i, key in hero.slots {
-    button(1, y, width - 2, "%(i + 1)  %(key)", "#a0a0a0", "%(i + 1)");
-    y += 1;
+    var lit = false;
+    for row in range(layout.tall) {
+      if over(1, y + row, inner) { lit = true; }
+    }
+    for row in range(layout.tall) { line(1, y + row, inner, if row == 0 { "%(i + 1)  %(key)" } else { "" }, "#a0a0a0", "%(i + 1)", lit); }
+    y += layout.tall;
   }
-  for ring in hero.rings {
-    screen.print(1, y, ring->name(game.lore)[:width - 2], "#a0a0a0");
-    y += 1;
-  }
-  if game.telepathy > 0 {
-    screen.print(1, y, "Telepathic %(game.telepathy)", "#c040c0");
-    y += 1;
-  }
+  for ring in hero.rings { say(ring->name(game.lore), "#a0a0a0"); }
+  if game.telepathy > 0 { say("Telepathic %(game.telepathy)", "#c040c0"); }
   for condition in hero.conditions {
-    screen.print(1, y, "%(condition.kind.name->upper()[0])%(condition.kind.name[1:]) %(condition.turns)", condition.kind.color);
-    y += 1;
+    say("%(condition.kind.name->upper()[0])%(condition.kind.name[1:]) %(condition.turns)", condition.kind.color);
   }
-  if hero.pilot != nil {
-    screen.print(1, y, "(%(hero.pilot.name))", "#8080c0");
-    y += 1;
-  }
+  if hero.pilot != nil { say("(%(hero.pilot.name))", "#8080c0"); }
   // The monsters in sight, with their health, as Brogue lists them.
   y += 1;
   for i, monster in game->visible()[:LISTED] {
-    area(1, y, width - 2, "fight:%(i)");
-    area(1, y + 1, width - 2, "fight:%(i)");
+    for row in range(if layout.tall > 1 { 3 } else { 2 }) { area(1, y + row, inner, "fight:%(i)"); }
     var breed = monster->seems();
     screen.put(1, y, breed.glyph, breed.color);
     var state = if monster.asleep { " (asleep)" } else if monster.fleeing { " (fleeing)" } else { "" };
@@ -249,16 +329,16 @@ fun sidebar(game, width, rows, describe, commands) {
     // In a guise, its health shows on the scale of what it seems to be.
     var most = if monster.guise != nil { breed.hp } else { monster.maxHp };
     var health = if monster.guise != nil { math.max(1, math.round(monster.hp * most / monster.maxHp)) } else { monster.hp };
-    bar(1, y + 1, width - 2, "Health", health, most, "#603020", "#201008");
+    bar(1, y + 1, inner, "Health", health, most, "#603020", "#201008");
     y += 3;
   }
   // The commands, at the bottom: each a button as well as a key.
   var top = rows - #commands - 1;
-  for i, command in commands { button(1, top + i, width - 2, command[0], "#707088", command[1]); }
-  // What is under the mouse, wrapped to the room left above them; what
+  for i, command in commands { button(1, top + i, inner, command[0], "#707088", command[1]); }
+  // What is under the pointer, wrapped to the room left above them; what
   // does not fit ends in "...".
   y += 1;
-  var lines = wrap(describe, width - 2);
+  var lines = wrap(describe, inner);
   var room = top - 1 - y;
   if #lines > room and room > 0 {
     lines = lines[:room];
@@ -274,7 +354,8 @@ fun sidebar(game, width, rows, describe, commands) {
 // with the same key are one choice), and then works as that key. The
 // screen's menu keeps the line chosen (menu.cursor); with a menu the box
 // ends in a line that goes back, always the same, unless back is false.
-// Long lines wrap.
+// Long lines wrap, and a choice takes as many rows as the layout says
+// (`tall`), so that a finger hits it.
 fun box(x, y, width, lines, menu, back) {
   if menu != nil and back != false { lines = lines .. [["", nil], ["esc  back", "#8080c0", "escape"]]; }
   var rows = [];
@@ -285,6 +366,9 @@ fun box(x, y, width, lines, menu, back) {
     if key != nil and key != last { clicks.choices->push(key); }
     last = key;
     for part in parts { rows->push([part, line[1], key, #clicks.choices - 1]); }
+    if key != nil {
+      for i in range(layout.tall - 1) { rows->push(["", line[1], key, #clicks.choices - 1]); }
+    }
   }
   screen.fill(x - 1, y - 1, width + 2, #rows + 2, " ", nil, "#000000");
   // The box itself takes the clicks under it, so they do not reach the map.
@@ -309,6 +393,13 @@ fun box(x, y, width, lines, menu, back) {
   }
 }
 
+// Clears the whole grid for a screen that takes all of it: what was
+// drawn is gone, and so are its buttons.
+fun cover(cols, rows) {
+  screen.fill(0, 0, cols, rows, " ", nil, "#000000");
+  clicks.areas = [];
+}
+
 // Lines that turn the pages of a list, when there are more than one.
 fun pageLines(page, pages) {
   if pages <= 1 { return []; }
@@ -331,7 +422,7 @@ fun pack(game, menu, x, y, width) {
   if menu.mode == "item" {
     var item = menu.item;
     var i = hero.backpack->find(item);
-    lines->push([LETTERS[i % PAGE] .. ") " .. item->name(game.lore) .. using(hero, item), "#ffffff"]);
+    lines->push([LETTERS[i % layout.page] .. ") " .. item->name(game.lore) .. using(hero, item), "#ffffff"]);
     lines->push(["", nil]);
     for line in wrap(item->describe(game.lore, hero.strength), width) { lines->push([line, "#a0a0a0"]); }
     lines->push(["", nil]);
@@ -355,13 +446,13 @@ fun pack(game, menu, x, y, width) {
     var burdened = if hero.load > hero.strength { ", burdened" } else { "" };
     lines->push(["Load %(load(hero))%(burdened)", if burdened == "" { "#8080c0" } else { "#e0a040" }]);
     lines->push(["", nil]);
-    for item in hero.backpack[menu.page * PAGE:math.min(#hero.backpack, (menu.page + 1) * PAGE)] {
+    for item in hero.backpack[menu.page * layout.page:math.min(#hero.backpack, (menu.page + 1) * layout.page)] {
       var usable = match menu.mode {
         "pack" { true }
         "throw" { not items.inUse(hero, item) }
         "identify" { item != menu.scroll and not item->known(game.lore) }
       } else { item.kind.category == "weapon" or item.kind.category == "armour" };
-      var letter = LETTERS[hero.backpack->find(item) % PAGE];
+      var letter = LETTERS[hero.backpack->find(item) % layout.page];
       lines->push([letter .. ") " .. item->name(game.lore) .. using(hero, item), if usable { "#d0d0d0" } else { "#505050" }, letter]);
     }
     if #hero.backpack == 0 { lines->push(["Nothing yet.", "#a0a0a0"]); }
@@ -375,17 +466,16 @@ fun pack(game, menu, x, y, width) {
 fun moves(game, menu, x, y, width) {
   var hero = game.hero;
   var lines = [["Your moves: choose one to keep it ready, or to put it away.", "#ffffff"]];
-  var pages = math.max(1, (#hero.moves + PAGE - 1) \ PAGE);
+  var pages = math.max(1, (#hero.moves + layout.page - 1) \ layout.page);
   lines->push(["%(#hero.slots) of %(movesData.SLOTS) in use, made with 1 and 2", "#8080c0"]);
   lines->push(["", nil]);
   if #hero.moves == 0 { lines->push(["None yet: you learn a move by seeing a monster make it often enough.", "#a0a0a0"]); }
-  for i, key in hero.moves[menu.page * PAGE:math.min(#hero.moves, (menu.page + 1) * PAGE)] {
+  for i, key in hero.moves[menu.page * layout.page:math.min(#hero.moves, (menu.page + 1) * layout.page)] {
     var move = movesData.MOVES[key];
     var slot = hero.slots->find(key);
     var used = if slot != nil { " (in use: %(slot + 1))" } else { "" };
     var wait = if movesData.ready(hero, key) { "" } else { ", ready in %(hero.cooldowns[key] - hero.turns)" };
-    lines->push([LETTERS[i] .. ") " .. move.name .. used .. wait, if slot != nil { "#ffffff" } else { "#b0b0b0" }, LETTERS[i]]);
-    for line in wrap(move.yours, width - 3) { lines->push(["   " .. line, "#808080", LETTERS[i]]); }
+    lines->push([LETTERS[i] .. ") " .. move.name .. used .. wait .. ": " .. move.yours, if slot != nil { "#ffffff" } else { "#b0b0b0" }, LETTERS[i]]);
   }
   lines ..= pageLines(menu.page, pages);
   var seen = for key, count in hero.watched { if not (key in hero.moves) { "%(movesData.MOVES[key].name) %(count)/%(movesData.MOVES[key].learn)" } };
@@ -403,30 +493,47 @@ fun pause(game, menu, x, y, width, tiled) {
     ["?  help", "#d0d0d0", "?"],
     ["m  messages", "#d0d0d0", "m"],
     ["f2 tiles: %(if tiled { "on" } else { "off" })", "#d0d0d0", "f2"],
+    ["f3 layout: %(layout.name)", "#d0d0d0", "f3"],
     ["q  save and leave", "#d0d0d0", "q"]
   ], menu, nil);
 }
 
+// How many rows a box of so many lines of text and so many choices takes,
+// with its line that goes back.
+fun height(texts, choices) { return texts + (choices + 1) * layout.tall + 1; }
+
 fun helpScreen(menu, x, y, width) { box(x, y, width, [["How to play", "#ffffff"], ["", nil]] .. help(), menu, nil); }
 
-// The line over the map while the hero aims a throw, or looks around.
-fun aiming(game, menu, x, y, seen) {
-  if menu.look == true {
-    box(x, y + 1, 58, [
-      [if seen == "" { "Looking around." } else { seen }, "#d0d0d0"],
-      ["enter  go there, or attack", "#8080c0", "enter"], ["tab  next monster", "#8080c0", "tab"], ["esc  back", "#8080c0", "escape"]
-    ], nil, nil);
-    return;
-  }
-  var verb = if menu.move != nil { ["Aiming", "let go"] } else if menu.cast { ["Casting", "cast"] } else { ["Throwing", "throw"] };
-  var what = if menu.move != nil { "your " .. menu.verb } else { menu.item->name(game.lore) };
-  box(x, y + 1, 58, [
-    ["%(verb[0]) %(what): aim with the direction keys, the mouse or a tap.", "#d0d0d0"],
-    ["enter  %(verb[1])", "#8080c0", "enter"], ["tab  next monster", "#8080c0", "tab"], ["esc  back", "#8080c0", "escape"]
-  ], nil, nil);
+// What the hero is doing while it aims or looks around: the word for it,
+// and the name of the button that does it.
+fun aimVerb(menu) {
+  if menu.look == true { return ["Looking", "go"]; }
+  return if menu.move != nil { ["Aiming", "let go"] } else if menu.cast { ["Casting", "cast"] } else { ["Throwing", "throw"] };
 }
 
-// The whole message log, newest last, as far as it fits.
+// The buttons of the hand while it does, in place of the commands.
+fun aimCommands(menu) {
+  return [["", "enter", if menu.look == true { 2 } else { 6 }, aimVerb(menu)[1]], ["", "tab", 8, "next"], ["", "escape", 11, "back"]];
+}
+
+// The lines over the map while the hero aims a throw, or looks around;
+// the hand has its buttons for the choices.
+fun aiming(game, menu, x, y, width, seen) {
+  var verb = aimVerb(menu);
+  var text = if seen == "" { "Looking around." } else { seen };
+  if menu.look != true {
+    var what = if menu.move != nil { "your " .. menu.verb } else { menu.item->name(game.lore) };
+    text = "%(verb[0]) %(what): aim with the direction keys, the mouse or a tap.";
+  }
+  var lines = [[text, "#d0d0d0"]];
+  if layout.right == 0 {
+    var enter = if menu.look == true { "go there, or attack" } else { verb[1] };
+    lines ..= [["enter  %(enter)", "#8080c0", "enter"], ["tab  next monster", "#8080c0", "tab"], ["esc  back", "#8080c0", "escape"]];
+  }
+  box(x, y + 1, width, lines, nil, nil);
+}
+
+// The whole message log, newest last, as far as it fits in the rows.
 fun messages(game, menu, x, y, width, rows) {
   var all = [];
   for line in game.log.lines {
@@ -435,7 +542,7 @@ fun messages(game, menu, x, y, width, rows) {
     for part in wrap(text, width) { all->push([part, "#b0b0b0"]); }
   }
   var lines = [["Messages", "#ffffff"], ["", nil]];
-  box(x, y, width, lines .. all[math.max(0, #all - (rows - 4)):], menu, nil);
+  box(x, y, width, lines .. all[math.max(0, #all - (rows - 3 - layout.tall)):], menu, nil);
 }
 
 // A bar of how far something has got.
@@ -472,11 +579,11 @@ fun ending(game, menu, x, y) {
   var width = 0;
   for line in lines { width = math.max(width, #line[0]); }
   // No way back from here: the box has no line for it.
-  box(x - width \ 2, y - 3, width, lines, menu, false);
+  box(x - width \ 2, y - (2 + 3 * layout.tall) \ 2, width, lines, menu, false);
 }
 
 return [
-  PAGE = PAGE, letterIndex = letterIndex, moves = moves, pause = pause, helpScreen = helpScreen, pointed = pointed, choice = choice, choices = choices, label = label, pages = pages, pick = pick, load = load,
+  page = page, arrange = arrange, arranged = arranged, LAYOUTS = LAYOUTS, buttons = buttons, replayCommands = replayCommands, aimCommands = aimCommands, letterIndex = letterIndex, moves = moves, pause = pause, cover = cover, height = height, helpScreen = helpScreen, pointed = pointed, choice = choice, choices = choices, label = label, pages = pages, pick = pick, load = load,
   COMMANDS = COMMANDS, sideCommands = sideCommands, REPLAY_COMMANDS = REPLAY_COMMANDS, progress = progress, replayBar = replayBar,
   begin = begin, hit = hit, button = button, wrap = wrap,
   LISTED = LISTED, Log = Log, sidebar = sidebar, pack = pack, aiming = aiming, messages = messages, ending = ending];

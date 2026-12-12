@@ -10,7 +10,7 @@
 # finds it (MSYS2 has mingw-w64-ucrt-x86_64-sdl3) and downloaded and built
 # otherwise.
 cmake_minimum_required(VERSION 3.24)
-project(lucerna VERSION 0.40.0 LANGUAGES C CXX)
+project(lucerna VERSION 0.41.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -57,7 +57,8 @@ target_link_libraries(lucerna_script PUBLIC lucerna_core PRIVATE nox::nox)
 target_compile_options(lucerna_script PRIVATE ${LUCERNA_WARNINGS})
 
 # The font: pixel fonts and the glyph atlas. Knows nothing of SDL.
-add_library(lucerna_font STATIC src/font/font.cpp src/font/atlas.cpp src/font/tiles.cpp)
+add_library(lucerna_font STATIC src/font/font.cpp src/font/atlas.cpp src/font/tiles.cpp
+    src/font/sheet.cpp)
 target_include_directories(lucerna_font PUBLIC src)
 target_compile_options(lucerna_font PRIVATE ${LUCERNA_WARNINGS})
 

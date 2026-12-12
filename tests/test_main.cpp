@@ -29,6 +29,7 @@
 #include "core/utf8.hpp"
 #include "font/atlas.hpp"
 #include "font/font.hpp"
+#include "font/sheet.hpp"
 #include "font/tiles.hpp"
 #include "script/script.hpp"
 
@@ -372,6 +373,27 @@ static void testAtlas() {
     CHECK(px(U'A', 1, 0)[3] == 0 && px(U'A', 2, 0)[3] == 255 && px(U'A', 9, 11)[3] == 255);
     std::optional<Tileset> odd = Tileset::fromPixels(two.data(), 12, 6, 2, error);
     CHECK(odd && !Atlas::fits(*font, *odd));
+
+    // A sheet: 16 cells of 2 pixels wide, 16 rows of glyphs and one of
+    // tiles, the second of them blue.
+    std::vector<std::uint8_t> page(32 * 34 * 4, 255);
+    for (int y = 32; y < 34; y++) {
+        for (int x = 2; x < 4; x++) page[(static_cast<std::size_t>(y) * 32 + x) * 4] = 0;
+    }
+    std::optional<Sheet> sheet = cutSheet(page.data(), 32, 34, error);
+    CHECK(sheet && sheet->font.unit() == 2 && sheet->tiles && sheet->tiles->count() == 16 &&
+          sheet->tiles->size() == 2);
+    if (sheet && sheet->tiles) {
+        Atlas cut(sheet->font, 1, &*sheet->tiles);
+        int slot = cut.slot(kFirstTile + 1);
+        CHECK(cut.pixels()[(static_cast<std::size_t>(cut.slotY(slot)) * cut.width() + cut.slotX(slot)) * 4] == 0);
+    }
+    // With the font alone it has no tiles; other sizes are no sheet.
+    std::optional<Sheet> bare = cutSheet(page.data(), 32, 32, error);
+    CHECK(bare && !bare->tiles);
+    CHECK(!cutSheet(page.data(), 30, 34, error) && !error.empty());
+    CHECK(!cutSheet(page.data(), 32, 33, error));
+    CHECK(!cutSheet(page.data(), 32, 30, error));
 
     // Animations: frames in turn, from the first; scattered cells differ.
     Animations animations;
