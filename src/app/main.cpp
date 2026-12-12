@@ -35,6 +35,7 @@ struct Options {
     std::filesystem::path main = "main.nox";
     long frames = -1;             // Quit after this many frames; -1: never.
     std::filesystem::path store;  // Where the game keeps its files; empty: the user's.
+    std::string fontPicture;      // Write the built-in font there and quit.
 };
 
 bool parseArgs(int argc, char **argv, Options &options) {
@@ -45,6 +46,8 @@ bool parseArgs(int argc, char **argv, Options &options) {
             options.frames = std::strtol(argv[++i], nullptr, 10);
         } else if (arg == "--store" && i + 1 < argc) {
             options.store = argv[++i];
+        } else if (arg == "--font-picture" && i + 1 < argc) {
+            options.fontPicture = argv[++i];
         } else if (!arg.empty() && arg[0] != '-' && !haveMain) {
             options.main = arg;
             haveMain = true;
@@ -129,8 +132,19 @@ void applyConfig(SDL_Window *window, const ScreenConfig &config, int unit) {
 int main(int argc, char **argv) {
     Options options;
     if (!parseArgs(argc, argv, options)) {
-        std::cerr << "usage: lucerna [game/main.nox] [--frames N] [--store DIR]\n";
+        std::cerr << "usage: lucerna [game/main.nox] [--frames N] [--store DIR]\n"
+                     "       lucerna --font-picture FILE.png\n";
         return 2;
+    }
+    // The built-in font as a picture, to draw a font or a sheet from.
+    if (!options.fontPicture.empty()) {
+        std::string error;
+        if (!SDL_Init(SDL_INIT_VIDEO) || !saveBuiltinFont(options.fontPicture, error)) {
+            std::cerr << (error.empty() ? SDL_GetError() : error) << "\n";
+            return 1;
+        }
+        SDL_Quit();
+        return 0;
     }
 
     if (!SDL_Init(SDL_INIT_VIDEO)) {
@@ -208,7 +222,18 @@ int main(int argc, char **argv) {
                     tiles.reset();
                 }
             }
-            fontFailed = (!config.font.empty() && !font) || (!config.tiles.empty() && !tiles);
+            bool sheetFailed = false;
+            if (!config.sheet.empty()) {
+                std::optional<Sheet> sheet = loadSheet(config.sheet, failure);
+                if (!sheet) {
+                    script.fail(failure);
+                    sheetFailed = true;
+                } else {
+                    font = std::move(sheet->font);
+                    tiles = std::move(sheet->tiles);
+                }
+            }
+            fontFailed = (!config.font.empty() && !font) || (!config.tiles.empty() && !tiles) || sheetFailed;
             view.setFont(font ? std::move(*font) : *builtin);
             view.setTiles(std::move(tiles));
             applyConfig(window, config, view.unit());

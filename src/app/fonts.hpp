@@ -6,6 +6,7 @@
 #include <string>
 
 #include "../font/font.hpp"
+#include "../font/sheet.hpp"
 #include "../font/tiles.hpp"
 
 namespace lucerna {
@@ -16,5 +17,11 @@ std::optional<Font> builtinFont(std::string &error);
 std::optional<Font> loadFont(const std::string &path, std::string &error);
 // A PNG picture of tiles [size] pixels a side (see tiles.hpp).
 std::optional<Tileset> loadTiles(const std::string &path, int size, std::string &error);
+
+// A PNG picture of a font with tiles under it (see sheet.hpp).
+std::optional<Sheet> loadSheet(const std::string &path, std::string &error);
+// Writes the built-in font as a PNG picture, white on nothing: a font or
+// a sheet of one's own to start from.
+bool saveBuiltinFont(const std::string &path, std::string &error);
 
 }  // namespace lucerna
