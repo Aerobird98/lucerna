@@ -352,7 +352,7 @@ Avernus lays its screen out by data (`LAYOUTS` in `games/avernus/ui.nox`):
 a desk, for keys and a mouse, and a hand, for a phone held sideways and
 played with a finger. The hand has fewer and so larger cells, a column of
 big buttons with pictures right of the map, lines in its screens that are
-two rows tall, and screens that take the whole window. On Android its
+three rows tall, and screens that take the whole window. On Android its
 grid grows to fill the screen, by `screen.display()`. F3, or the line of
 the menu, changes between the two anywhere, and the choice is kept.
 

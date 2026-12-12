@@ -34,7 +34,7 @@ def LISTED = 4;
 // grows to fill the screen (`fill`), `rows` then being the fewest.
 def LAYOUTS = [
   desk = [name = "desk", cols = 80, rows = 34, scale = 2, left = 20, right = 0, log = 3, tall = 1, press = 1, page = 20, wide = false, fill = false],
-  hand = [name = "hand", cols = 60, rows = 27, scale = 3, left = 14, right = 10, log = 2, tall = 2, press = 3, page = 7, wide = true, fill = true]
+  hand = [name = "hand", cols = 60, rows = 27, scale = 3, left = 14, right = 10, log = 2, tall = 3, press = 3, page = 5, wide = true, fill = true]
 ];
 var layout = LAYOUTS.desk;
 
@@ -352,8 +352,9 @@ fun sidebar(game, width, rows, describe, commands) {
     }
     var hint = ["%(i + 1)", if i == 0 { "pad_lt" } else { "pad_rt" }];
     var column = hintColumn([hint]);
-    for row in range(layout.tall) { line(1, y + row, inner, if row == 0 { BLANK[:column] .. key } else { "" }, "#a0a0a0", "%(i + 1)", lit); }
-    drawHint(1, y, hint, if lit { "#ffffff" } else { "#a0a0a0" });
+    var middle = (layout.tall - 1) \ 2;
+    for row in range(layout.tall) { line(1, y + row, inner, if row == middle { BLANK[:column] .. key } else { "" }, "#a0a0a0", "%(i + 1)", lit); }
+    drawHint(1, y + middle, hint, if lit { "#ffffff" } else { "#a0a0a0" });
     y += layout.tall;
   }
   for ring in hero.rings { say(ring->name(game.lore), "#a0a0a0"); }
@@ -422,9 +423,13 @@ fun box(x, y, width, lines, menu, back) {
     var parts = if line[0] == "" { [""] } else { wrap(line[0], room) };
     if key != nil and key != last { clicks.choices->push(key); }
     last = key;
+    // A line to choose is as tall as the layout has it, its text in the
+    // middle.
+    var above = if key != nil { (layout.tall - 1) \ 2 } else { 0 };
+    for i in range(above) { rows->push(["", line[1], key, #clicks.choices - 1, nil]); }
     for i, part in parts { rows->push([if key == nil { part } else { BLANK[:column] .. part }, line[1], key, #clicks.choices - 1, if i == 0 { hints[n] } else { nil }]); }
     if key != nil {
-      for i in range(layout.tall - 1) { rows->push(["", line[1], key, #clicks.choices - 1, nil]); }
+      for i in range(layout.tall - 1 - above) { rows->push(["", line[1], key, #clicks.choices - 1, nil]); }
     }
   }
   screen.fill(x - 1, y - 1, width + 2, #rows + 2, " ", nil, "#000000");
