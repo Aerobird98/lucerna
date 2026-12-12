@@ -457,6 +457,14 @@ int dijkstraMap(NoxVM *vm, int) {
     return 1;
 }
 
+// rl.chokes(cost): a field of how much blocking each cell cuts off.
+int chokeMap(NoxVM *vm, int) {
+    Field *cost = fieldArg(vm, 1);
+    if (nox_has_error(vm)) return 0;
+    push(vm, new Field(chokes(*cost)), kFieldTag);
+    return 1;
+}
+
 // rl.downhill(distances, x, y): [x, y] of the next step, or nil.
 int downhillStep(NoxVM *vm, int) {
     Field *distances = fieldArg(vm, 1);
@@ -619,6 +627,7 @@ void openRl(NoxVM *vm) {
         {"fov", fov, 4, 7},
         {"light", light, 2, 3},
         {"dijkstra", dijkstraMap, 2, 2},
+        {"chokes", chokeMap, 1, 1},
         {"downhill", downhillStep, 3, 3},
         {"path", findPath, 5, 5},
         {"line", straightLine, 4, 4},

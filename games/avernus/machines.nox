@@ -1,0 +1,259 @@
+// Machines, after Brogue: what a level has besides its rooms and
+// corridors. A machine is data (BLUEPRINTS): a kind of site it is built
+// on, how many of it a level gets, and the features it puts there.
+//
+// - A site is a "room", the "corridor"s (all of them, as one site), or a
+//   "nook": what lies behind a door that is the only way in (a chokepoint,
+//   see rl.chokes), of a size the blueprint gives. The hero's start and
+//   the stairs are never in a nook.
+// - A feature is a tile, a pack of monsters or an item, and where in the
+//   site it goes (PLACES): "any" free cell, the one "far"thest from the
+//   hero's start, a "patch" or a "trail" of cells, or a "wall" that faces
+//   the site. A tile may come with a light.
+// - A blueprint that claims its site keeps it to itself: no other one
+//   that claims is built over it. What a level has is in its machines
+//   list, and the cells claimed are in its claimed field.
+//
+// The list is built in order, so what needs a rare site comes first.
+import rl;
+import math;
+import level;
+import monsters;
+import items;
+
+def TORCH_LIGHT = [radius = 7, color = "#ff9840"];
+def FUNGUS_LIGHT = [radius = 2.5, color = "#309080"];
+
+def BLUEPRINTS = [
+  // A pack asleep at the end of a dead end, on something worth the fight.
+  [
+    name = "nest", site = "nook", size = [9, 45], claims = true,
+    count = fun(map, sites) { return 1 + map.depth / 4; },
+    features = [[pack = true, asleep = true, where = "any"], [item = true, where = "far"]]
+  ],
+  // A torch on the wall of a room: fewer the deeper.
+  [
+    name = "torchlit room", site = "room",
+    count = fun(map, sites) { return sites * math.max(0.15, 0.6 - 0.06 * map.depth); },
+    features = [[tile = level.TORCH, where = "wall", light = TORCH_LIGHT]]
+  ],
+  // A crack in the floor that puffs out swamp gas, deeper down.
+  [
+    name = "gas vent", site = "room",
+    count = fun(map, sites) { return map.depth \ 2; },
+    features = [[tile = level.VENT, where = "any"]]
+  ],
+  // Dry grass, that burns.
+  [
+    name = "grassy room", site = "room",
+    count = fun(map, sites) { return sites * 0.3; },
+    features = [[tile = level.GRASS, where = "patch", size = [2, 4]]]
+  ],
+  // Glowing fungus in the dark corridors.
+  [
+    name = "fungus", site = "corridor",
+    count = fun(map, sites) { return map.width * map.height \ 400; },
+    features = [[tile = level.FUNGUS, where = "trail", size = [2, 5], light = FUNGUS_LIGHT]]
+  ]
+];
+
+// Where a feature goes: each gives a list of [x, y, lx, ly], the cell and
+// where its light shines from.
+def PLACES = [
+  any = fun(plan, site, feature) {
+    var free = for cell in site.cells { if plan.map->tile(cell[0], cell[1]) == level.FLOOR { cell } };
+    return if #free == 0 { [] } else { [plan.dice->pick(free)] };
+  },
+  far = fun(plan, site, feature) {
+    var best = nil;
+    for cell in site.cells {
+      if plan.map->tile(cell[0], cell[1]) != level.FLOOR { continue; }
+      if best == nil or plan.away->get(cell[0], cell[1]) > plan.away->get(best[0], best[1]) { best = cell; }
+    }
+    return if best == nil { [] } else { [best] };
+  },
+  // The floor around one cell, ragged at the edge.
+  patch = fun(plan, site, feature) {
+    var middle = plan.dice->pick(site.cells);
+    var reach = plan.dice->int(feature.size[0], feature.size[1]);
+    var spots = [];
+    for cell in site.cells {
+      var far = math.abs(cell[0] - middle[0]) + math.abs(cell[1] - middle[1]);
+      if plan.map->tile(cell[0], cell[1]) == level.FLOOR and far <= reach + plan.dice->int(0, 2) { spots->push(cell); }
+    }
+    return spots;
+  },
+  // A walk of a few steps that stays among rooms or among corridors, as
+  // it began.
+  trail = fun(plan, site, feature) {
+    var at = plan.dice->pick(site.cells);
+    var spots = [];
+    var taken = [=];
+    for i in range(plan.dice->int(feature.size[0], feature.size[1])) {
+      var key = "%(at[0]),%(at[1])";
+      if plan.map->tile(at[0], at[1]) == level.FLOOR and taken[key] == nil {
+        taken[key] = true;
+        spots->push(at);
+      }
+      var step = plan.dice->pick([[1, 0], [-1, 0], [0, 1], [0, -1]]);
+      var next = [at[0] + step[0], at[1] + step[1]];
+      if plan.map->passable(next[0], next[1]) and plan.inRoom->get(next[0], next[1]) == plan.inRoom->get(at[0], at[1]) {
+        at = next;
+      }
+    }
+    return spots;
+  },
+  // A wall cell beside a cell of the site: its light shines from the
+  // floor in front of it, so it lights the room and not what is behind
+  // the wall.
+  wall = fun(plan, site, feature) {
+    var spots = [];
+    for cell in site.cells {
+      if level.solid(plan.map->tile(cell[0], cell[1])) { continue; }
+      for step in [[1, 0], [-1, 0], [0, 1], [0, -1]] {
+        var x = cell[0] + step[0];
+        var y = cell[1] + step[1];
+        if plan.map->tile(x, y) == level.WALL { spots->push([x, y, cell[0], cell[1]]); }
+      }
+    }
+    return if #spots == 0 { [] } else { [plan.dice->pick(spots)] };
+  }
+];
+
+// The sites of a kind on the level: each is [cells, gate], the gate only
+// for a nook.
+fun rooms(plan) {
+  var found = [];
+  for room in plan.map.rooms {
+    var cells = [];
+    for y in range(room.y, room.y + room.height) {
+      for x in range(room.x, room.x + room.width) {
+        if plan.map->passable(x, y) { cells->push([x, y]); }
+      }
+    }
+    found->push([cells = cells]);
+  }
+  return found;
+}
+
+fun corridors(plan) {
+  var map = plan.map;
+  var cells = [];
+  for y in range(map.height) {
+    for x in range(map.width) {
+      if map->tile(x, y) == level.FLOOR and plan.inRoom->get(x, y) == 0 { cells->push([x, y]); }
+    }
+  }
+  return if #cells == 0 { [] } else { [[cells = cells]] };
+}
+
+// Behind every door that cuts off as much as the blueprint asks for: what
+// the hero's start does not reach with the door shut.
+fun nooks(plan, blueprint) {
+  var map = plan.map;
+  var found = [];
+  for y in range(map.height) {
+    for x in range(map.width) {
+      var tile = map->tile(x, y);
+      var size = plan.chokes->get(x, y);
+      if (tile != level.DOOR and tile != level.SECRET_DOOR) or size < blueprint.size[0] or size > blueprint.size[1] { continue; }
+      var shut = map.cost->copy();
+      shut->set(x, y, 0);
+      var reach = rl.dijkstra(shut, [map.start]);
+      var cells = [];
+      var fits = reach->get(map.stairs[0], map.stairs[1]) != math.inf;
+      for cy in range(map.height) {
+        for cx in range(map.width) {
+          if shut->get(cx, cy) != 0 and reach->get(cx, cy) == math.inf { cells->push([cx, cy]); }
+        }
+      }
+      // More cells than the door cuts off: the start is on the small side.
+      if fits and #cells == size { found->push([cells = cells, gate = [x, y]]); }
+    }
+  }
+  return found;
+}
+
+fun claimed(plan, site) {
+  for cell in site.cells {
+    if plan.map.claimed->get(cell[0], cell[1]) != 0 { return true; }
+  }
+  return false;
+}
+
+fun place(plan, site, feature) {
+  var map = plan.map;
+  var game = plan.game;
+  if feature.pack != nil {
+    monsters.spawn(game, plan.dice->pick(monsters.kinds(map.depth)), site.cells, feature.asleep == true);
+    return;
+  }
+  for spot in PLACES[feature.where](plan, site, feature) {
+    if feature.tile != nil {
+      map->setTile(spot[0], spot[1], feature.tile);
+      if feature.light != nil {
+        var from = if #spot == 4 { [spot[2], spot[3]] } else { spot };
+        map.lights->push([from[0], from[1], feature.light.radius, feature.light.color]);
+      }
+    }
+    if feature.item != nil and game->itemAt(spot[0], spot[1]) == nil {
+      var item = items.random(plan.dice, map.depth, monsters.BREEDS->keys());
+      item.x = spot[0];
+      item.y = spot[1];
+      game.items->push(item);
+    }
+  }
+}
+
+// Builds the machines of the game's level, new and bare as it is.
+fun build(game) {
+  var map = game.level;
+  var dice = game.dice;
+  var plan = [
+    game = game, map = map, dice = dice,
+    away = rl.dijkstra(map.cost, [map.start]),
+    chokes = rl.chokes(map.cost),
+    inRoom = rl.field(map.width, map.height)
+  ];
+  for room in map.rooms {
+    for y in range(room.y, room.y + room.height) {
+      for x in range(room.x, room.x + room.width) { plan.inRoom->set(x, y, 1); }
+    }
+  }
+  for blueprint in BLUEPRINTS {
+    var sites = match blueprint.site {
+      "room" { rooms(plan) }
+      "corridor" { corridors(plan) }
+      "nook" { nooks(plan, blueprint) }
+    } else { [] };
+    if #sites == 0 { continue; }
+    dice->shuffle(sites);
+    // A count with a fraction is one more by that chance.
+    var count = blueprint.count(map, #sites);
+    var whole = math.floor(count);
+    if dice->chance(count - whole) { whole += 1; }
+    // One that claims takes the next free site; the rest go round their
+    // sites again when there are more of them than sites.
+    var at = 0;
+    for i in range(whole) {
+      var site = nil;
+      if blueprint.claims {
+        for site == nil and at < #sites {
+          if not claimed(plan, sites[at]) { site = sites[at]; }
+          at += 1;
+        }
+      } else {
+        site = sites[i % #sites];
+      }
+      if site == nil { break; }
+      map.machines->push([name = blueprint.name, gate = site.gate, size = #site.cells]);
+      if blueprint.claims {
+        for cell in site.cells { map.claimed->set(cell[0], cell[1], #map.machines); }
+        if site.gate != nil { map.claimed->set(site.gate[0], site.gate[1], #map.machines); }
+      }
+      for feature in blueprint.features { place(plan, site, feature); }
+    }
+  }
+}
+
+return [BLUEPRINTS = BLUEPRINTS, PLACES = PLACES, build = build];

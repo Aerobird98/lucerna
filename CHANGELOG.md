@@ -5,6 +5,16 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.32.0 (2026-12-12)
+
+The second step of the level generator plan: chokepoints and machines.
+
+- `rl.chokes(cost)` gives the chokepoints of a map: for every open cell, how many cells blocking it would cut off from the rest (Brogue's choke map). The doorway of a dead-end room is worth the room's size
+- `games/avernus/machines.nox` builds what a level has besides rooms and corridors, from data, after Brogue's machines: a blueprint names a kind of site (a room, the corridors, or a nook: what lies behind a door that is the only way in), how many a level gets, and its features (a tile, a pack or an item, and where it goes: any cell, the farthest, a patch, a trail, a wall). One that claims its site keeps it from the others; a level lists its `machines` and the cells `claimed`
+- The torches, grass, fungus and gas vents of a level are machines now, placed as before
+- A new machine, the nest: behind a door that is the only way into a dead end of 9 to 45 cells, a pack sleeps on an item. One to three a level, more the deeper
+- `monsters.spawn` puts a pack on given cells, and `monsters.kinds` lists the breeds of a depth (save version 0.32)
+
 ## 0.31.0 (2026-12-12)
 
 The first step of the level generator plan: a better skeleton, on smaller levels.
