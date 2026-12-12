@@ -224,7 +224,7 @@ class Monster is turn.Actor {
     var best = nil;
     var far = SIGHT + 1;
     for item in game.items {
-      if items.burdens(self, item) { continue; }
+      if items.burdens(self, item) or item.vault != nil { continue; }
       var d = math.max(math.abs(item.x - self.x), math.abs(item.y - self.y));
       if d < far and game->seesCell(self, item.x, item.y) {
         best = item;
@@ -265,15 +265,14 @@ class Monster is turn.Actor {
 
   fun describe(self) {
     var state = if self.asleep { "It is asleep." } else if self.fleeing { "It is running away." } else if self.target != nil { "It is hunting you." } else { "It is wandering." };
-    var carries = if #self.backpack == 1 { " It carries an item." } else if #self.backpack > 1 { " It carries %(#self.backpack) items." } else { "" };
+    var key = if items.keyOf(self) != nil { " It has a key!" } else { "" };
+    var carries = if key != "" { key } else if #self.backpack == 1 { " It carries an item." } else if #self.backpack > 1 { " It carries %(#self.backpack) items." } else { "" };
     var feeling = for condition in self.conditions { " It is %(condition.kind.name)." };
     var can = moves.about(self);
     return "A %(self.breed.name). %(state)%(feeling->join())%(carries) %(self.breed.about)" .. (if can != "" { " " .. can } else { "" });
   }
 }
 
-// Monsters for a level: a group for every few rooms, more the deeper,
-// never in the room the hero starts in.
 // The breeds that live at a depth.
 fun kinds(depth) { return for name, breed in BREEDS { if breed.depth <= depth { breed } }; }
 
@@ -291,7 +290,7 @@ fun spawn(game, breed, cells, asleep) {
       var monster = Monster(breed, cell[0], cell[1]);
       monster.lore = game.lore->mind(breed.knows, breed.learns.items);
       // Some start with an item of their own.
-      if breed.carries and dice->chance(0.5) { game->give(monster, items.random(dice, game.level.depth, BREEDS->keys())); }
+      if breed.carries and dice->chance(0.5) { game->give(monster, items.random(dice, game.level.depth, BREEDS->keys(), nil)); }
       monster.asleep = asleep;
       monster.pack = pack;
       pack->push(monster);
@@ -302,8 +301,8 @@ fun spawn(game, breed, cells, asleep) {
   return pack;
 }
 
-// The packs that live in the rooms of a level, away from where the hero
-// starts.
+// Monsters for a level: a group for every few rooms, more the deeper,
+// never in the room the hero starts in.
 fun populate(game) {
   var map = game.level;
   var dice = game.dice;
@@ -313,6 +312,8 @@ fun populate(game) {
     var room = dice->pick(map.rooms);
     if map.start[0] >= room.x and map.start[0] < room.x + room.width and
         map.start[1] >= room.y and map.start[1] < room.y + room.height { continue; }
+    // A machine that keeps its place to itself has its own, if any.
+    if map.claimed->get(room.x + room.width \ 2, room.y + room.height \ 2) != 0 { continue; }
     var cells = [];
     for y in range(room.y, room.y + room.height) {
       for x in range(room.x, room.x + room.width) {
