@@ -1,9 +1,9 @@
-# Draws games/delve/tiles.png: the example game's tiles, 8 pixels a side
+# Draws games/avernus/tiles.png: the example game's tiles, 8 pixels a side
 # like the built-in font, one row of 16. Hand-drawn tiles can replace the
 # picture; keep the order (see TILES in level.nox) and the frames of an
 # animation side by side.
 #
-#   python3 games/delve/art/tiles.py
+#   python3 games/avernus/art/tiles.py
 import os
 from PIL import Image
 
