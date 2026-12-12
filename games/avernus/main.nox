@@ -2,7 +2,9 @@
 // to the underworld. Three levels of rooms and winding
 // corridors to the stairs; explore them by hand, by click, or let the
 // autopilot do it, as in Brogue, among monsters that hunt, flee and
-// come back in packs.
+// come back in packs. A click on a monster (on the map, or in the
+// sidebar's list) fights it on autopilot, by the rules the monsters fight
+// by (tactics.nox).
 import screen;
 import math;
 import rl;
@@ -968,8 +970,19 @@ class Game {
     self->disturb();
   }
 
-  // Anything worth the player's notice stops the autopilot.
-  fun disturb(self) { self.hero.pilot = nil; }
+  // Anything worth the player's notice stops the autopilot, unless it is
+  // a steady one (a fight), which watches for itself.
+  fun disturb(self) {
+    if self.hero.pilot != nil and self.hero.pilot.steady { return; }
+    self.hero.pilot = nil;
+  }
+
+  // Fights a monster in view on autopilot, the other monsters in view or
+  // not (see autopilot.Fight).
+  fun fight(self, monster) {
+    self.hero.pilot = autopilot.Fight(monster, self->visible());
+    self.hero.clock = STEP_TIME;
+  }
 
   fun autopilot(self, pilot) {
     var why = self->threat();
@@ -1423,7 +1436,14 @@ fun key(name) {
   }
   var hero = game.hero;
   if game.won or not hero->alive() { return; }
-  game->disturb();
+  hero.pilot = nil;   // A key stops any autopilot.
+  // A click on a monster of the sidebar's list: a fight with it.
+  if name->find("fight:") == 0 {
+    var list = game->visible()[:ui.LISTED];
+    var i = num(name[6:]);
+    if i < #list { game->fight(list[i]); }
+    return;
+  }
   var move = directions[name];
   if move != nil {
     hero.order = actions.Walk(move[0], move[1]);
@@ -1487,7 +1507,7 @@ fun click(x, y, button) {
   var my = at.y;
   var hero = game.hero;
   if game.won or not hero->alive() or not game.level->known(mx, my) { return; }
-  game->disturb();
+  hero.pilot = nil;   // A click stops any autopilot.
   if mx == hero.x and my == hero.y {
     hero.order = if game.level->tile(mx, my) == level.STAIRS { actions.Descend() } else { actions.Rest() };
     return;
@@ -1497,12 +1517,17 @@ fun click(x, y, button) {
     hero.order = actions.Walk(mx - hero.x, my - hero.y);
     return;
   }
+  // A monster in view farther away: a fight with it.
+  var other = game->actorAt(mx, my);
+  if other != nil and game->sees(other) {
+    game->fight(other);
+    return;
+  }
   var path = rl.path(game.level.knownCost, hero.x, hero.y, mx, my);
   if path == nil or #path == 0 { return; }
-  // With an enemy in sight, or one clicked on, there is no travelling:
-  // a step at a time, as with the keys.
-  var other = game->actorAt(mx, my);
-  if game->threat() != nil or (other != nil and game->sees(other)) {
+  // With an enemy in sight there is no travelling: a step at a time, as
+  // with the keys.
+  if game->threat() != nil {
     hero.order = actions.Walk(path[0][0] - hero.x, path[0][1] - hero.y);
     return;
   }

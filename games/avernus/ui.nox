@@ -20,6 +20,9 @@ fun wrap(text, width) {
   return lines;
 }
 
+// How many monsters in view the sidebar lists; a click on one fights it.
+def LISTED = 4;
+
 // The commands of the sidebar: what it says, and the key it stands for.
 def COMMANDS = [
   ["x  explore", "x"], ["d  to the stairs", "d"], ["z  rest", "z"], ["s  search", "s"],
@@ -182,7 +185,9 @@ fun sidebar(game, width, rows, describe, commands) {
   }
   // The monsters in sight, with their health, as Brogue lists them.
   y += 1;
-  for monster in game->visible()[:4] {
+  for i, monster in game->visible()[:LISTED] {
+    area(1, y, width - 2, "fight:%(i)");
+    area(1, y + 1, width - 2, "fight:%(i)");
     var breed = monster.breed;
     screen.put(1, y, breed.glyph, breed.color);
     var state = if monster.asleep { " (asleep)" } else if monster.fleeing { " (fleeing)" } else { "" };
@@ -373,4 +378,4 @@ return [
   PAGE = PAGE, letterIndex = letterIndex, moves = moves, label = label, pages = pages, pick = pick, load = load,
   COMMANDS = COMMANDS, REPLAY_COMMANDS = REPLAY_COMMANDS, progress = progress, replayBar = replayBar,
   begin = begin, hit = hit, button = button, wrap = wrap,
-  Log = Log, sidebar = sidebar, pack = pack, aiming = aiming, messages = messages, ending = ending];
+  LISTED = LISTED, Log = Log, sidebar = sidebar, pack = pack, aiming = aiming, messages = messages, ending = ending];
