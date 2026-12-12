@@ -151,8 +151,18 @@ CAGE = [
     ".iaiaiA.",
     ".IIIIII.",
 ]
+BARRICADE = [
+    "W.w..W.w",
+    "wWwwWwWw",
+    ".wWWwWw.",
+    "WwwWWwwW",
+    "wWwWwWWw",
+    ".wWwWww.",
+    "wWwwWwWw",
+    "W.w..W.w",
+]
 
-TILES = [WALL, FLOOR, DOOR, OPEN_DOOR, STAIRS] + TORCH + FUNGUS + GRASS + [VENT] + FIRE + [LOCKED, ALTAR, CAGE]
+TILES = [WALL, FLOOR, DOOR, OPEN_DOOR, STAIRS] + TORCH + FUNGUS + GRASS + [VENT] + FIRE + [LOCKED, ALTAR, CAGE, BARRICADE]
 
 image = Image.new("RGBA", (16 * S, (len(TILES) + 15) // 16 * S), (0, 0, 0, 0))
 for i, tile in enumerate(TILES):
