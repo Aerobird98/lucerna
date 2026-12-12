@@ -18,6 +18,7 @@
 #include <vector>
 
 #include "../core/grid.hpp"
+#include "../core/pad.hpp"
 #include "../core/pointer.hpp"
 #include "../core/utf8.hpp"
 #include "../script/script.hpp"
@@ -114,6 +115,61 @@ void showError(Grid &grid, const std::string &error) {
             if (line.empty()) break;
         }
         start = end + 1;
+    }
+}
+
+// SDL's buttons and axes of a controller as Pad's, those it has.
+std::optional<Pad::Button> padButton(Uint8 button) {
+    switch (button) {
+        case SDL_GAMEPAD_BUTTON_SOUTH:
+            return Pad::Button::A;
+        case SDL_GAMEPAD_BUTTON_EAST:
+            return Pad::Button::B;
+        case SDL_GAMEPAD_BUTTON_WEST:
+            return Pad::Button::X;
+        case SDL_GAMEPAD_BUTTON_NORTH:
+            return Pad::Button::Y;
+        case SDL_GAMEPAD_BUTTON_LEFT_SHOULDER:
+            return Pad::Button::Lb;
+        case SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER:
+            return Pad::Button::Rb;
+        case SDL_GAMEPAD_BUTTON_START:
+            return Pad::Button::Start;
+        case SDL_GAMEPAD_BUTTON_BACK:
+            return Pad::Button::View;
+        case SDL_GAMEPAD_BUTTON_LEFT_STICK:
+            return Pad::Button::Ls;
+        case SDL_GAMEPAD_BUTTON_RIGHT_STICK:
+            return Pad::Button::Rs;
+        case SDL_GAMEPAD_BUTTON_DPAD_UP:
+            return Pad::Button::Up;
+        case SDL_GAMEPAD_BUTTON_DPAD_DOWN:
+            return Pad::Button::Down;
+        case SDL_GAMEPAD_BUTTON_DPAD_LEFT:
+            return Pad::Button::Left;
+        case SDL_GAMEPAD_BUTTON_DPAD_RIGHT:
+            return Pad::Button::Right;
+        default:
+            return std::nullopt;
+    }
+}
+
+std::optional<Pad::Axis> padAxis(Uint8 axis) {
+    switch (axis) {
+        case SDL_GAMEPAD_AXIS_LEFTX:
+            return Pad::Axis::LeftX;
+        case SDL_GAMEPAD_AXIS_LEFTY:
+            return Pad::Axis::LeftY;
+        case SDL_GAMEPAD_AXIS_RIGHTX:
+            return Pad::Axis::RightX;
+        case SDL_GAMEPAD_AXIS_RIGHTY:
+            return Pad::Axis::RightY;
+        case SDL_GAMEPAD_AXIS_LEFT_TRIGGER:
+            return Pad::Axis::Lt;
+        case SDL_GAMEPAD_AXIS_RIGHT_TRIGGER:
+            return Pad::Axis::Rt;
+        default:
+            return std::nullopt;
     }
 }
 
@@ -280,6 +336,14 @@ int main(int argc, char **argv) {
                 }
             }
         };
+        // Controllers: all that are plugged in play as one. A game is played
+        // without one too, so having none of that is no error.
+        SDL_InitSubSystem(SDL_INIT_GAMEPAD);
+        Pad pad;
+        auto press = [&](const std::vector<std::string> &keys) {
+            if (script.failed()) return;
+            for (const std::string &name : keys) script.key(name);
+        };
         Uint64 last = SDL_GetTicksNS();
         Uint64 start = last;
         bool running = true;
@@ -298,6 +362,14 @@ int main(int argc, char **argv) {
                     } else if (!isModifier(event.key.key)) {
                         script.key(keyName(event.key));
                     }
+                } else if (event.type == SDL_EVENT_GAMEPAD_ADDED) {
+                    SDL_OpenGamepad(event.gdevice.which);
+                } else if (event.type == SDL_EVENT_GAMEPAD_REMOVED) {
+                    if (SDL_Gamepad *gone = SDL_GetGamepadFromID(event.gdevice.which)) SDL_CloseGamepad(gone);
+                } else if (event.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN || event.type == SDL_EVENT_GAMEPAD_BUTTON_UP) {
+                    if (auto button = padButton(event.gbutton.button)) press(pad.button(*button, event.gbutton.down));
+                } else if (event.type == SDL_EVENT_GAMEPAD_AXIS_MOTION) {
+                    if (auto axis = padAxis(event.gaxis.axis)) press(pad.axis(*axis, event.gaxis.value / 32767.0));
                 } else if (event.type == SDL_EVENT_MOUSE_MOTION) {
                     SDL_ConvertEventToRenderCoordinates(renderer, &event);
                     send(pointer.move(view.cellAt(event.motion.x, event.motion.y)));
@@ -325,6 +397,7 @@ int main(int argc, char **argv) {
             double seconds = static_cast<double>(now - last) / 1e9;
             last = now;
             send(pointer.tick(seconds));
+            press(pad.tick(seconds));
             view.measure();
             script.setDisplay(shownOn());
             script.update(seconds);

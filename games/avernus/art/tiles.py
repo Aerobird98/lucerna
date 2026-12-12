@@ -3,7 +3,8 @@
 # engine's built-in font: `lucerna --font-picture font.png` writes it) and
 # the tiles under it, 8 pixels a side, in rows of 16: the level's from
 # tile 0 (see TILES in level.nox), the icons of the commands from tile 32
-# (see COMMANDS in ui.nox). The picture can be drawn over by hand; keep
+# (see COMMANDS in ui.nox) and the buttons of a controller from tile 48
+# (see GLYPHS there). The picture can be drawn over by hand; keep
 # the order, and the frames of an animation side by side.
 #
 #   python3 games/avernus/art/tiles.py
@@ -40,6 +41,10 @@ PALETTE = {
     "B": (48, 80, 168, 255),
     "n": (24, 36, 84, 255),     # deep
     "c": (44, 48, 64, 255),     # chasm
+    "1": (96, 200, 96, 255),    # the buttons of a controller: A,
+    "2": (224, 80, 80, 255),    # B,
+    "3": (88, 136, 240, 255),   # X,
+    "4": (240, 200, 64, 255),   # Y
 }
 
 WALL = [
@@ -214,10 +219,54 @@ ICONS = {
 }
 EMPTY = ["........"] * 8
 
+# The buttons of a controller, in the order of GLYPHS in ui.nox: a letter
+# of 3 by 5 pixels on a disc or a plate of 7 by 7.
+LETTERS = {
+    "A": [".k.", "k.k", "kkk", "k.k", "k.k"],
+    "B": ["kk.", "k.k", "kk.", "k.k", "kk."],
+    "X": ["k.k", "k.k", ".k.", "k.k", "k.k"],
+    "Y": ["k.k", "k.k", ".k.", ".k.", ".k."],
+    "L": ["k..", "k..", "k..", "k..", "kkk"],
+    "R": ["kk.", "k.k", "kk.", "k.k", "k.k"],
+    "T": ["kkk", ".k.", ".k.", ".k.", ".k."],
+    "start": ["kkk", "...", "kkk", "...", "kkk"],
+    "view": ["...", "kk.", "kkk", ".kk", "..."],
+}
+def on(shape, colour, letters, ink):
+    rows = [[colour if c == "#" else "." for c in row] for row in shape]
+    for n, name in enumerate(letters):
+        left = 2 if len(letters) == 1 else n * 4
+        for y, row in enumerate(LETTERS[name]):
+            for x, c in enumerate(row):
+                if c == "k":
+                    rows[1 + y][left + x] = ink
+    return ["".join(r) for r in rows]
+DISC = [".#####..", "#######.", "#######.", "#######.", "#######.", "#######.", ".#####..", "........"]
+PLATE = ["#######."] * 7 + ["........"]
+def arrow(dx, dy):
+    rows = [list(r) for r in ["..III...", "..III...", "IIIIIII.", "IIIIIII.", "IIIIIII.", "..III...", "..III...", "........"]]
+    for i in range(2):
+        for j in range(2, 5):
+            x, y = (j, i if dy < 0 else 6 - i) if dx == 0 else (i if dx < 0 else 6 - i, j)
+            rows[y][x] = "e"
+    return ["".join(r) for r in rows]
+GLYPHS = {
+    "pad_a": on(DISC, "1", ["A"], "k"), "pad_b": on(DISC, "2", ["B"], "k"),
+    "pad_x": on(DISC, "3", ["X"], "k"), "pad_y": on(DISC, "4", ["Y"], "k"),
+    "pad_lb": on(PLATE, "i", ["L", "B"], "k"), "pad_rb": on(PLATE, "i", ["R", "B"], "k"),
+    "pad_lt": on(PLATE, "I", ["L", "T"], "e"), "pad_rt": on(PLATE, "I", ["R", "T"], "e"),
+    "pad_up": arrow(0, -1), "pad_down": arrow(0, 1), "pad_left": arrow(-1, 0), "pad_right": arrow(1, 0),
+    "pad_ls": on(DISC, "I", ["L"], "e"), "pad_rs": on(DISC, "I", ["R"], "e"),
+    "pad_start": on(DISC, "I", ["start"], "e"), "pad_view": on(DISC, "I", ["view"], "e"),
+}
+
 TILES = [WALL, FLOOR, DOOR, OPEN_DOOR, STAIRS] + TORCH + FUNGUS + GRASS + [VENT] + FIRE + [LOCKED, ALTAR, CAGE, BARRICADE] + WATER + DEEP + [CHASM, BRIDGE]
 FIRST_ICON = 32
 assert len(TILES) <= FIRST_ICON
 TILES += [EMPTY] * (FIRST_ICON - len(TILES)) + list(ICONS.values())
+FIRST_GLYPH = 48
+assert len(TILES) <= FIRST_GLYPH
+TILES += [EMPTY] * (FIRST_GLYPH - len(TILES)) + list(GLYPHS.values())
 
 here = os.path.dirname(__file__)
 font = Image.open(os.path.join(here, "font.png")).convert("RGBA")
@@ -231,4 +280,4 @@ for i, tile in enumerate(TILES):
             if PALETTE[c] is not None:
                 image.putpixel((i % 16 * S + x, 16 * S + i // 16 * S + y), PALETTE[c])
 image.save(os.path.join(here, "..", "sheet.png"))
-print(len(TILES), "tiles; icons from", FIRST_ICON, ":", " ".join(ICONS))
+print(len(TILES), "tiles; icons from", FIRST_ICON, ":", " ".join(ICONS), "; glyphs from", FIRST_GLYPH, ":", " ".join(GLYPHS))
