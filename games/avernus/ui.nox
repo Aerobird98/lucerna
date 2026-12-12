@@ -192,7 +192,10 @@ fun sidebar(game, width, rows, describe, commands) {
     screen.put(1, y, breed.glyph, breed.color);
     var state = if monster.asleep { " (asleep)" } else if monster.fleeing { " (fleeing)" } else { "" };
     screen.print(3, y, (breed.name->upper()[0] .. breed.name[1:] .. state)[:width - 4], "#c0c0c0");
-    bar(1, y + 1, width - 2, "Health", monster.hp, monster.maxHp, "#603020", "#201008");
+    // In a guise, its health shows on the scale of what it seems to be.
+    var most = if monster.guise != nil { breed.hp } else { monster.maxHp };
+    var health = if monster.guise != nil { math.max(1, math.round(monster.hp * most / monster.maxHp)) } else { monster.hp };
+    bar(1, y + 1, width - 2, "Health", health, most, "#603020", "#201008");
     y += 3;
   }
   // The commands, at the bottom: each a button as well as a key.

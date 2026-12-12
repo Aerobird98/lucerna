@@ -5,6 +5,13 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.37.0 (2026-12-12)
+
+Bigger lakes and chasms in Avernus, and a better guise:
+
+- A pool is tried at its full size first (a lake in a field of 49 by 27, a chasm in one of 37 by 21) and then smaller and smaller, as Brogue lays its lakes: they come out about four times as large, on nearly nine levels in ten. The sizes are data of `level.POOLS`
+- While the hero hallucinates, the health of a monster in the sidebar shows on the scale of the breed it seems to be, so the numbers do not give it away (save version 0.37)
+
 ## 0.36.0 (2026-12-12)
 
 Avernus has hallucination, after Brogue:

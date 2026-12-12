@@ -32,15 +32,16 @@ def LOOP = 40;              // A door makes a loop where the way round is
 // What lies over the rooms and corridors, in blobs (rl.blob): what the
 // rock and the floor of rooms inside one become, what a corridor through
 // it becomes, and what the floor of a room at its border becomes (nil: it
-// stays floor); how many are tried on a level, each by chance; and
-// whether the last level may have one.
+// stays floor); how many are tried on a level, each by chance; whether
+// the last level may have one; the size of the field the blob is made in,
+// at the most, and how much of a room's floor it takes at the least. A
+// pool is tried at its full size first, then smaller and smaller (SHRINK).
 def POOLS = [
-  lake = [inside = DEEP, crossing = WATER, rim = WATER, tries = 2, chance = 0.5, last = true],
-  chasm = [inside = CHASM, crossing = BRIDGE, rim = nil, tries = 1, chance = 0.4, last = false]
+  lake = [inside = DEEP, crossing = WATER, rim = WATER, tries = 2, chance = 0.6, last = true, size = [49, 27], floor = 20],
+  chasm = [inside = CHASM, crossing = BRIDGE, rim = nil, tries = 1, chance = 0.4, last = false, size = [37, 21], floor = 20]
 ];
-def POOL_WIDTH = [13, 31];
-def POOL_HEIGHT = [9, 17];
-def POOL_FLOOR = 20;        // Cells of a room's floor a pool takes at the least.
+def SHRINK = [1, 0.8, 0.6, 0.45, 0.33];
+def POOL_TRIES = 8;         // Places tried for each size.
 
 // Tiles that are walls to see: the hero takes them for one.
 fun solid(tile) { return tile == WALL or tile == SECRET_DOOR or tile == TORCH or tile == LOCKED or tile == BARRICADE; }
@@ -151,9 +152,10 @@ class Level {
         for step in [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]] { dry->set(x + step[0], y + step[1], 1); }
       }
     }
-    for attempt in range(30) {
-      var w = dice->int(POOL_WIDTH[0], POOL_WIDTH[1]);
-      var h = dice->int(POOL_HEIGHT[0], POOL_HEIGHT[1]);
+    for attempt in range(#SHRINK * POOL_TRIES) {
+      var scale = SHRINK[attempt \ POOL_TRIES];
+      var w = math.round(pool.size[0] * scale);
+      var h = math.round(pool.size[1] * scale);
       var blob = rl.blob(w, h, dice);
       // Over a room, give or take: a pool in the rock is no pool.
       var room = dice->pick(self.rooms);
@@ -189,7 +191,7 @@ class Level {
           cells->push([ox + x, oy + y, becomes]);
         }
       }
-      if floor < POOL_FLOOR { continue; }
+      if floor < pool.floor { continue; }
       var reach = rl.dijkstra(cost, [self.start]);
       var whole = true;
       for y in range(self.height) {
