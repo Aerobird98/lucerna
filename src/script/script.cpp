@@ -121,7 +121,7 @@ struct VMHooks {
             if (c == '.') c = '/';
         }
         std::string source;
-        if (readFile(script.main_.parent_path() / (relative + ".nox"), source)) {
+        if (script.read(script.main_.parent_path() / (relative + ".nox"), source)) {
             nox_push_lstring(vm, source.data(), source.size());
             return true;
         }
@@ -137,6 +137,10 @@ struct VMHooks {
 };
 
 Script::Script(Grid &grid) : grid_(grid) {}
+
+bool Script::read(const std::filesystem::path &path, std::string &out) const {
+    return reader_ ? reader_(path, out) : readFile(path, out);
+}
 
 Script::~Script() { close(); }
 
@@ -170,7 +174,7 @@ bool Script::load(const std::filesystem::path &main) {
     grid_.resize(config_.cols, config_.rows);
 
     std::string source;
-    if (!readFile(main, source)) {
+    if (!read(main, source)) {
         error_ = "Cannot read " + main.string() + "\n";
         return false;
     }
@@ -295,13 +299,16 @@ int Script::screenOpen(NoxVM *vm, int argc) {
                 size_t length = 0;
                 const char *name = nox_to_string(vm, -1, &length);
                 std::filesystem::path path = script.main_.parent_path() / std::string(name, length);
-                std::error_code missing;
+                std::string bytes;
                 if (path.extension() != ".png") {
                     nox_error_kind(vm, "argument", "%s must be a .png file", option);
-                } else if (!std::filesystem::is_regular_file(path, missing)) {
+                } else if (!script.read(path, bytes)) {
                     nox_error_kind(vm, "argument", "no %s file %s", option, path.string().c_str());
                 } else {
-                    out = path.string();
+                    // UTF-8, as SDL takes names (path.string() is not on
+                    // Windows).
+                    std::u8string name = path.generic_u8string();
+                    out.assign(reinterpret_cast<const char *>(name.data()), name.size());
                 }
             } else if (type != NOX_TYPE_NIL) {
                 nox_error_kind(vm, "argument", "%s must be a string", option);

@@ -17,6 +17,7 @@ Replays in the example game can be controlled, and go back, forward and load fas
 - Fields and random generators of `rl` copy with `clone` and write with `serial` (their `clone`, `save` and `load`); `turn.Loop` keeps whose turn it is in `current` and has `detach` and `restart` for snapshots
 - Monsters work out their ways to rooms again when the cost of walking changes (a secret door found), as they already did their way to the hero: before, they followed the old ones for the rest of the level. A game saved by 0.26 is not played again (version 0.27 of its saves)
 - The two autopilots named like actions are the classes `Resting` and `Searching` (still `autopilot.Rest` and `autopilot.Search`): a snapshot finds classes by name
+- The program reads a game's scripts through SDL (`SDL_LoadFile`), as it already read its pictures, so they can also come from an Android package later; `Script::setReader` sets how, and the tests still read straight from the disk. Picture names are passed to SDL as UTF-8 on Windows too
 - Nox 0.70.0
 
 ## 0.26.0 (2026-12-12)
