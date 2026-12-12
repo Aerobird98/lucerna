@@ -123,15 +123,25 @@ std::vector<Point> line(Point from, Point to);
 // (journal.stuffwithstuff.com/2014/12/21/rooms-and-mazes): rooms placed at
 // random, winding corridors in the rock between them, every region joined
 // by doors along a spanning tree plus a few more for loops, and the dead
-// ends filled in.
+// ends filled in. Two things on top of the article, both off unless asked
+// for: rooms of other shapes than a rectangle, and loops by measure (as
+// Brogue and Hauberk make them): a door is opened only where it shortens
+// the way between its two sides by enough.
 struct Dungeon {
     // The tiles.
     static constexpr double kWall = 0;
     static constexpr double kFloor = 1;
     static constexpr double kDoor = 2;
     Field tiles;
+    // A room's rectangle; a shaped room is open in only a part of it, and
+    // always at its middle.
+    enum class Shape { Rectangle,
+                       Cross,
+                       Round,
+                       Cave };
     struct Room {
         int x, y, width, height;
+        Shape shape = Shape::Rectangle;
     };
     std::vector<Room> rooms;
 };
@@ -140,6 +150,11 @@ struct DungeonOptions {
     int roomSize = 3;          // Rooms are 3 to 3 + 2 * roomSize cells a side.
     double winding = 0.4;      // How often a corridor turns, 0 to 1.
     double extraDoors = 0.05;  // The chance of a door that makes a loop.
+    double shapes = 0;         // The chance of a room 5 or more a side being
+                               // a cross, round or a cave, not a rectangle.
+    int loopLength = 0;        // Above 0, loops are made by measure instead
+                               // of extraDoors: a door where the way round
+                               // is longer than this many steps.
 };
 // The rooms and corridors sit on odd cells, so an even width or height
 // leaves one more row or column of wall.

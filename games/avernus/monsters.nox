@@ -56,7 +56,7 @@ def BREEDS = [
   goblin = [
     name = "goblin", glyph = "g", color = "#60b040",
     hp = 15, strength = 14, accuracy = 70, defense = 10, damage = [2, 5], speed = 8,
-    verb = "hits", depth = 2, group = [1, 1], asleep = 0.6, sight = 12,
+    verb = "hits", depth = 3, group = [1, 1], asleep = 0.6, sight = 12,
     flees = false, regen = 10,
     carries = true, throws = true, knows = ["healing"], learns = [items = true, moves = ["howl", "firebolt", "slowness"]], curiosity = 0.3,
     moves = ["lunge"],
@@ -65,7 +65,7 @@ def BREEDS = [
   shaman = [
     name = "goblin shaman", glyph = "g", color = "#b070e0",
     hp = 10, strength = 10, accuracy = 60, defense = 5, damage = [1, 3], speed = turn.NORMAL,
-    verb = "hits", depth = 2, group = [1, 1], asleep = 0.6, sight = 12, light = 2, glow = "#a060ff",
+    verb = "hits", depth = 5, group = [1, 1], asleep = 0.6, sight = 12, light = 2, glow = "#a060ff",
     flees = false, regen = 10,
     carries = true, throws = false, knows = ["healing", "firebolt", "slowness"], learns = [items = true, moves = ["howl", "lunge"]], curiosity = 0.3,
     moves = ["firebolt", "slowness"],
@@ -279,7 +279,7 @@ fun populate(game) {
   var dice = game.dice;
   var kinds = for name, breed in BREEDS { if breed.depth <= map.depth { breed } };
   var monsters = [];
-  for i in range(#map.rooms \ 6 + map.depth) {
+  for i in range(#map.rooms \ 10 + map.depth) {
     var breed = dice->pick(kinds);
     var room = dice->pick(map.rooms);
     if map.start[0] >= room.x and map.start[0] < room.x + room.width and
