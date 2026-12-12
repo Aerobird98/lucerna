@@ -99,7 +99,7 @@ screen.run([
 
 | Function | What it does |
 | --- | --- |
-| `screen.open(options?)` | Sets the grid size (`cols`, `rows`, 60 by 34 if left out), how many points a pixel of the font takes (`scale`, 1 to 16, 2 if left out), the `font` (a PNG file beside the main script; SDL's built-in one if left out), the `tiles` (a PNG file, see [Tiles](#tiles)) and their side in pixels (`tile`, the font's if left out), and the window `title`, and clears the grid. |
+| `screen.open(options?)` | Sets the grid size (`cols`, `rows`, 60 by 34 if left out), how many points a pixel of the font takes (`scale`, 1 to 16, 2 if left out), the `font` (a PNG file beside the main script; SDL's built-in one if left out), the `tiles` (a PNG file, see [Tiles](#tiles)) and their side in pixels (`tile`, the font's if left out), or a `sheet` in place of both (one PNG file with the font and the tiles, see [Sheets](#sheets)), and the window `title`, and clears the grid. |
 | `screen.run(callbacks)` | Sets the functions the engine calls; any can be left out. |
 | `screen.quit()` | Closes the window after this frame. |
 | `screen.cols()`, `screen.rows()` | The size of the grid. |
@@ -315,8 +315,36 @@ screen.animate(screen.tile(5), 3, 0.15, true);   // a torch: tiles 5, 6, 7
 screen.put(x, y, screen.tile(5), "#ffffff");
 ```
 
-The example game `games/avernus` draws its level in tiles after F2 (or from its menu, escape); its
-`art/tiles.py` draws the tiles, which hand-drawn ones can replace.
+### Sheets
+
+A sheet is the font and the tiles in one picture, so that all a game draws
+with is in one place: 16 square cells wide, its first 16 rows the glyphs of
+a font and every row after them tiles, numbered from 0 (the sheet's first
+row of tiles is tiles 0 to 15). `screen.open([sheet = "sheet.png"])` takes
+it in place of `font` and `tiles`. To start one from the built-in font,
+
+```
+lucerna --font-picture font.png
+```
+
+writes that font as a picture, white on transparent, to draw over and to
+put the tiles under.
+
+The example game `games/avernus` draws with one sheet, `sheet.png`: the
+font, the tiles of its level (shown after F2, or from its menu, escape)
+and the pictures on its buttons. `art/tiles.py` makes it from
+`art/font.png` and the tiles it draws; edit the font there, or the whole
+sheet by hand.
+
+## Layouts
+
+Avernus lays its screen out by data (`LAYOUTS` in `games/avernus/ui.nox`):
+a desk, for keys and a mouse, and a hand, for a phone held sideways and
+played with a finger. The hand has fewer and so larger cells, a column of
+big buttons with pictures right of the map, lines in its screens that are
+two rows tall, and screens that take the whole window. On Android its
+grid grows to fill the screen, by `screen.display()`. F3, or the line of
+the menu, changes between the two anywhere, and the choice is kept.
 
 ## Tests
 

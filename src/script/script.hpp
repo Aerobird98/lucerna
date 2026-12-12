@@ -27,6 +27,7 @@ struct ScreenConfig {
     std::string font;   // A PNG pixel font; empty for SDL's built-in one.
     std::string tiles;  // A PNG picture of tiles; empty for none.
     int tileSize = 0;   // Their side in pixels; 0 for the font's unit.
+    std::string sheet;  // A PNG picture of both, instead of the two.
     std::string title = "Lucerna";
 
     friend bool operator==(const ScreenConfig &, const ScreenConfig &) = default;

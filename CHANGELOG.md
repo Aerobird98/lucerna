@@ -5,6 +5,15 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.41.0 (2026-12-12)
+
+A sheet for the font and the tiles, and Avernus laid out for a hand:
+
+- `screen.open([sheet = "sheet.png"])` takes the font and the tiles from one picture, 16 cells wide: 16 rows of glyphs, then rows of tiles from 0. `lucerna --font-picture FILE.png` writes the built-in font as a picture to start one from
+- Avernus draws with one sheet: the built-in font copied into it (`art/font.png`, to draw over), the tiles of the level, and pictures for its buttons. `tiles.png` is gone
+- Its screen is laid out by data (`ui.LAYOUTS`): `desk` is the screen as it was, `hand` is for a phone: a grid of 60 by 27 that grows to fill the screen, a column of big buttons with pictures right of the map, lines of the screens two rows tall, screens over the whole window, and pages of 7 items. While aiming or looking, the buttons are those of the aim. Android starts in `hand`; F3 or the menu changes the layout, and the choice is kept
+- The sidebar wraps what is too long for it instead of cutting it
+
 ## 0.40.0 (2026-12-12)
 
 One way to work every screen of Avernus, with the keys alone or the pointer alone:

@@ -316,11 +316,12 @@ void Script::openScreen() {
 }
 
 // screen.open([cols = 60, rows = 34, scale = 2, font = "font.png",
-// tiles = "tiles.png", tile = 16, title = "Lucerna"]): the size of the
-// grid in cells, the points a pixel of the font takes, a PNG pixel font
-// beside the main script (SDL's built-in one if left out), a PNG picture
-// of tiles and their side in pixels (the font's if left out), and the
-// title of the window. Clears the grid.
+// tiles = "tiles.png", tile = 16, sheet = "sheet.png", title = "Lucerna"]):
+// the size of the grid in cells, the points a pixel of the font takes, a
+// PNG pixel font beside the main script (SDL's built-in one if left out),
+// a PNG picture of tiles and their side in pixels (the font's if left
+// out), or one picture of both instead (a sheet), and the title of the
+// window. Clears the grid.
 int Script::screenOpen(NoxVM *vm, int argc) {
     Script &script = of(vm);
     ScreenConfig config;
@@ -358,6 +359,11 @@ int Script::screenOpen(NoxVM *vm, int argc) {
         if (nox_has_error(vm)) return 0;
         config.tileSize = intField(vm, 1, "tile", 0, 1, 256);
         if (nox_has_error(vm)) return 0;
+        picture("sheet", config.sheet);
+        if (nox_has_error(vm)) return 0;
+        if (!config.sheet.empty() && (!config.font.empty() || !config.tiles.empty())) {
+            return nox_error_kind(vm, "argument", "a sheet has the font and the tiles: give no font or tiles with it");
+        }
         NoxType type = NOX_TYPE_NIL;
         type = nox_get_field(vm, 1, "title");
         if (type == NOX_TYPE_STRING) {
