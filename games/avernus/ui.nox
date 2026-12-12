@@ -261,10 +261,10 @@ fun pack(game, menu, x, y, width) {
     lines->push(["escape  back", "#8080c0", "escape"]);
   } else {
     var title = match menu.mode {
-      "pack" { "Your pack: a letter to look closer, escape to close." }
-      "throw" { "Throw what? A letter, or escape." }
-      "identify" { "Identify what? A letter, or escape." }
-    } else { "Enchant what? A letter, or escape." };
+      "pack" { "Your pack: a letter or a click to look closer, escape to close." }
+      "throw" { "Throw what? A letter or a click, or escape." }
+      "identify" { "Identify what? A letter or a click, or escape." }
+    } else { "Enchant what? A letter or a click, or escape." };
     lines->push([title, "#ffffff"]);
     var burdened = if hero.load > hero.strength { ", burdened" } else { "" };
     lines->push(["Load %(load(hero))%(burdened)", if burdened == "" { "#8080c0" } else { "#e0a040" }]);
@@ -315,9 +315,9 @@ fun moves(game, menu, x, y, width) {
 
 // The line over the map while the hero aims a throw.
 fun aiming(game, menu, x, y) {
-  var verb = if menu.move != nil { ["Aiming", "acts"] } else if menu.cast { ["Casting", "casts"] } else { ["Throwing", "throws"] };
+  var verb = if menu.move != nil { ["Aiming", "lets go"] } else if menu.cast { ["Casting", "casts"] } else { ["Throwing", "throws"] };
   var what = if menu.move != nil { "your " .. menu.verb } else { menu.item->name(game.lore) };
-  var text = "%(verb[0]) %(what): direction keys or the mouse aim, tab the next monster, enter or click %(verb[1]), escape or a right click stops.";
+  var text = "%(verb[0]) %(what): the direction keys or the mouse aim, tab picks the next monster, enter or a click %(verb[1]), escape or a right click stops.";
   box(x, y + 1, 58, [[text, "#d0d0d0"], ["tab  next monster", "#8080c0", "tab"], ["escape  stop", "#8080c0", "escape"]]);
 }
 
@@ -357,7 +357,7 @@ fun replayBar(game, x, y, width, speed) {
 // The end of a game, won or lost.
 fun ending(game, x, y) {
   var hero = game.hero;
-  var by = if hero.killer != nil { hero.killer.name->replace("the ", "a ") } else { "something" };
+  var by = if hero.killer == nil { "something" } else if hero.killer == hero { "your own hand" } else { hero.killer.name->replace("the ", "a ") };
   var lines = if game.won {
     [["You escape the dungeon!", "#ffffff"], ["After %(hero.turns) turns.", "#ffffff"]]
   } else {

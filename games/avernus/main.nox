@@ -39,7 +39,7 @@ def SAVE = "avernus.save";   // The saved game (see Game.save).
 def SNAPSHOT = "avernus.snapshot";   // A copy of it at a late action.
 def SNAPSHOT_EVERY = 500;  // Actions between two copies of the game, to go
                            // back to in a replay and to load from.
-def VERSION = "0.27";      // A game saved by another version is not
+def VERSION = "0.28";      // A game saved by another version is not
                            // played again: the same actions may not do the
                            // same there.
 def SAVE_EVERY = 25;       // Actions between two saves, besides on quitting.
@@ -201,7 +201,7 @@ class Game {
     self.hero.armour.revealed = true;
     stats.refresh(self.hero);
     self->enter(1);
-    self->say("Welcome! Find the stairs down, three times.");
+    self->say("Welcome! Take the stairs down three times to get out.");
   }
 
   // A new level, with a new loop for whoever lives on it.
@@ -503,7 +503,7 @@ class Game {
         if target != nil {
           target.enchant += 1;
           stats.refresh(actor);
-          self->report(actor, "%(target->name(self.lore)) glows for a moment.", "%(actor.Name)'s %(target.kind.name) glows.");
+          self->report(actor, "Your %(target.kind.name) glows for a moment.", "%(actor.Name)'s %(target.kind.name) glows.");
         }
       }
       "strength" {
@@ -614,7 +614,7 @@ class Game {
     for hit in flight.hits {
       var victim = hit;
       if runics.reflects(self, hit) {
-        self->report(hit, "You turn the %(kind.name) back!", "%(hit.Name) turns the %(kind.name) back!");
+        self->report(hit, "You turn the bolt back!", "%(hit.Name) turns the bolt back!");
         victim = actor;
       }
       self->strike(actor, victim, item, wait);
@@ -895,7 +895,7 @@ class Game {
     var action = if saved[0] == "move" { moves.Make(saved[1], saved[2], saved[3]) } else { actions.load(saved, self.hero) };
     self.next += 1;
     if action == nil {
-      self->say("The saved game does not fit this version of the game: it goes on from here.");
+      self->say("The rest of the saved game does not fit this version: you go on from here.");
       self.replay = nil;
     }
     return action;
@@ -939,7 +939,7 @@ class Game {
     if not self.hero->alive() and not self.over {
       self.over = true;
       self->save();
-      self->say("You die on depth %(self.level.depth). Press Enter to try again.");
+      self->say("You die on depth %(self.level.depth).");
     }
   }
 
@@ -1233,7 +1233,7 @@ fun throwAt(x, y) {
 fun useMove(key) {
   var hero = game.hero;
   if key == nil {
-    game->say("You use no move there. a: your moves.");
+    game->say("No move is in that slot. a: your moves.");
     return;
   }
   var move = moves.MOVES[key];
@@ -1242,7 +1242,7 @@ fun useMove(key) {
     return;
   }
   if not moves.ready(hero, key) {
-    game->say("You cannot %(move.name) again yet.");
+    game->say("You cannot %(move.verb) again yet.");
     return;
   }
   if move.aim == nil {
@@ -1282,7 +1282,7 @@ fun movesKey(name) {
   if key in hero.slots {
     hero.slots = for other in hero.slots { if other != key { other } };
   } else if #hero.slots >= moves.SLOTS {
-    game->say("You use %(moves.SLOTS) moves already: take one off first.");
+    game->say("You already use %(moves.SLOTS) moves: take one off first.");
   } else {
     hero.slots->push(key);
   }

@@ -22,12 +22,12 @@ def DEFAULTS = [
 
 // Kinds of conditions. mods: what each adds to (or, as times, multiplies)
 // a stat while it lasts; glow: the colour of the light it gives off;
-// poison hurts every turn; confused walks at
+// poison hurts every turn (cause: what kills, for the end screen); confused walks at
 // random half the time (see actions.Walk). good: whether wisdom makes it
 // last longer, or less long.
 def CONDITIONS = [
   poisoned = [
-    name = "poisoned", good = false, color = "#60c040", mods = [=], poison = 1,
+    name = "poisoned", good = false, color = "#60c040", mods = [=], poison = 1, cause = "poison",
     about = "Poison hurts every turn and stops all healing."
   ],
   hasted = [
@@ -47,7 +47,7 @@ def CONDITIONS = [
     about = "Cannot move or act at all."
   ],
   burning = [
-    name = "burning", good = false, color = "#ff8020", mods = [light = ["plus", 3]], glow = "#ff7020", poison = 3,
+    name = "burning", good = false, color = "#ff8020", mods = [light = ["plus", 3]], glow = "#ff7020", poison = 3, cause = "fire",
     about = "On fire: it hurts every turn, and lights up all around."
   ],
   blinded = [
@@ -134,7 +134,7 @@ fun afflict(actor, key, turns) {
 fun tick(game, actor) {
   var ended = [];
   for condition in actor.conditions {
-    if condition.kind.poison != nil { actor->hurt(game, condition.kind.poison, [name = condition.kind.name]); }
+    if condition.kind.poison != nil { actor->hurt(game, condition.kind.poison, [name = condition.kind.cause]); }
     condition.turns -= 1;
     if condition.turns <= 0 { ended->push(condition); }
   }
