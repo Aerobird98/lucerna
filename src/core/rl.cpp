@@ -279,6 +279,67 @@ Field dijkstra(const Field &cost, const Field &starts) {
     return distances;
 }
 
+// The cut vertices of the graph of steps, by a depth-first search (Tarjan)
+// that keeps its own stack, and counts the cells below each cell of the
+// search tree: blocking a cell sets free the subtrees that reach no
+// higher than it.
+Field chokes(const Field &cost) {
+    int width = cost.width();
+    std::size_t count = static_cast<std::size_t>(width) * cost.height();
+    Field out(width, cost.height(), 0);
+    std::vector<int> found(count, -1), low(count, 0), size(count, 0), parent(count, -1);
+    std::vector<int> cut(count, 0), largest(count, 0), members;
+    struct Frame {
+        int index;
+        int next;
+    };
+    std::vector<Frame> stack;
+    auto isOpen = [&](int x, int y) { return open(cost, x, y); };
+    int clock = 0;
+    for (std::size_t start = 0; start < count; start++) {
+        int first = static_cast<int>(start);
+        if (found[start] != -1 || !open(cost, first % width, first / width)) continue;
+        members.clear();
+        found[start] = low[start] = clock++;
+        size[start] = 1;
+        stack.push_back({first, 0});
+        while (!stack.empty()) {
+            int at = stack.back().index;
+            if (stack.back().next < 8) {
+                Point d = kNeighbours[stack.back().next++];
+                Point from{at % width, at / width};
+                if (!canStep(isOpen, from, d)) continue;
+                int to = (from.y + d.y) * width + from.x + d.x;
+                if (found[to] == -1) {
+                    parent[to] = at;
+                    found[to] = low[to] = clock++;
+                    size[to] = 1;
+                    stack.push_back({to, 0});
+                } else if (to != parent[at]) {
+                    low[at] = std::min(low[at], found[to]);
+                }
+                continue;
+            }
+            stack.pop_back();
+            members.push_back(at);
+            int up = parent[at];
+            if (up < 0) continue;
+            size[up] += size[at];
+            low[up] = std::min(low[up], low[at]);
+            if (low[at] >= found[up]) {
+                cut[up] += size[at];
+                largest[up] = std::max(largest[up], size[at]);
+            }
+        }
+        int total = static_cast<int>(members.size());
+        for (int cell : members) {
+            int rest = total - 1 - cut[cell];  // What stays with the cells above.
+            out.at(cell % width, cell / width) = total - 1 - std::max(largest[cell], rest);
+        }
+    }
+    return out;
+}
+
 std::optional<Point> downhill(const Field &distances, Point from) {
     if (!distances.inside(from.x, from.y)) return std::nullopt;
     auto isOpen = [&](int x, int y) { return distances.inside(x, y) && std::isfinite(distances.at(x, y)); };
