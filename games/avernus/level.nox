@@ -38,7 +38,8 @@ class Level {
   var gas = [=];       // By cell index (y * width + x): [kind, volume].
   var fire = [=];      // By cell index: turns left to burn.
   var vents = [];      // [x, y] of every vent.
-  var version = 0;     // Goes up with every change of a tile.
+  var version = 0;     // Goes up with every change of a tile,
+  var walking = 0;     // and this one when the cost of walking changes.
 
   fun init(self, depth, width, height, dice) {
     self.depth = depth;
@@ -173,7 +174,9 @@ class Level {
   fun setTile(self, x, y, tile) {
     self.tiles->set(x, y, tile);
     self.version += 1;
-    self.cost->set(x, y, if tile == WALL or tile == TORCH { 0 } else { 1 });
+    var cost = if tile == WALL or tile == TORCH { 0 } else { 1 };
+    if self.cost->get(x, y) != cost { self.walking += 1; }
+    self.cost->set(x, y, cost);
     self.opaque->set(x, y, if solid(tile) or tile == DOOR { 1 } else { 0 });
     // A secret door found: the hero may walk there now.
     if self->known(x, y) { self.knownCost->set(x, y, if solid(tile) { 0 } else { 1 }); }
