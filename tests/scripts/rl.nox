@@ -109,3 +109,19 @@ var dark = rl.fov(opaque, 2, 2, 8, light.brightness, 0.5);
 assert(dark->get(6, 3) == 1 and dark->get(3, 2) == 0);
 screen.put(8, 5, "x", "#ffffff");
 screen.shade(8, 5, 1, 1, light, 6, 3);
+
+// Snapshots: clone copies fields and generators, serial writes and reads
+// them, infinite distances included.
+import serial;
+var state = [cost = cost, toGoal = toGoal, same = cost, dice = rl.rng(7)];
+var copied = clone(state);
+assert(copied.cost != cost and copied.same == copied.cost and copied.cost->get(1, 1) == 1);
+copied.cost->set(1, 1, 9);
+assert(cost->get(1, 1) == 1);
+var nextRoll = state.dice->int(1, 100);
+assert(copied.dice->int(1, 100) == nextRoll);
+var text = serial.encode(state);
+var back = serial.decode(text);
+assert(back.same == back.cost and back.cost.width == 9 and back.cost->get(0, 0) == 0);
+assert(back.toGoal->get(0, 0) == toGoal->get(0, 0) and back.toGoal->get(1, 3) == toGoal->get(1, 3));
+assert(back.dice->int(1, 100) == state.dice->int(1, 100));

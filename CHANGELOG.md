@@ -7,12 +7,17 @@ the version adds its line here.
 
 ## 0.27.0 (2026-12-12)
 
-Replays in the example game can be controlled:
+Replays in the example game can be controlled, and go back, forward and load fast:
 
 - A bar under the map shows the action of the replay and of how many, the depth, the turn and the speed; a click on the bar goes to that point
 - Space pauses; right and left step one action on or back; up and down change the speed (six speeds); home and end go to the start and the end; page down and page up (or `>` and `<`) go to the next level, or the start of this one or the one before; the sidebar lists the controls as buttons
-- Going forward plays on at once; going back plays the game again from its start as fast as it can, since a game is only its seed and its actions (see the plan for snapshots)
+- Every 500 actions the game keeps a copy of itself (Nox 0.70's `clone`), so going back, or far forward, plays on from the nearest copy before the action instead of from the start: under a second instead of seconds
+- The latest copy is saved too (`avernus.snapshot`, with Nox's `serial`), so loading a game plays only the actions after it: 0.2 to 0.6 seconds instead of over 6 for a game of 3000 actions. Loading a game without one, or with one of another game or version, plays it from the start as before
 - Loading a saved game shows a bar of how far it has got
+- Fields and random generators of `rl` copy with `clone` and write with `serial` (their `clone`, `save` and `load`); `turn.Loop` keeps whose turn it is in `current` and has `detach` and `restart` for snapshots
+- Monsters work out their ways to rooms again when the cost of walking changes (a secret door found), as they already did their way to the hero: before, they followed the old ones for the rest of the level. A game saved by 0.26 is not played again (version 0.27 of its saves)
+- The two autopilots named like actions are the classes `Resting` and `Searching` (still `autopilot.Rest` and `autopilot.Search`): a snapshot finds classes by name
+- Nox 0.70.0
 
 ## 0.26.0 (2026-12-12)
 
