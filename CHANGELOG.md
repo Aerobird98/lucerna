@@ -5,6 +5,16 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.34.0 (2026-12-12)
+
+The fourth step of the level generator plan: traps, barricades and camps.
+
+- Two more places for a vault's key, both traps: on an altar at a dead end full of dry grass, or at a bare one. Taking the key springs the trap: fire, or caustic gas, by the way out. A machine may have a `trap`, and `machines.spring` sets it off when its thing is taken
+- What lies on an altar is taken only by a step of one's own, never by an autopilot or a monster, and is known at sight: the rule of the vaults, now for every altar. So an autopilot stops short of a trap
+- A barricaded room on about half of the levels: loot behind a barricade of dry wood, a wall until it burns. A potion of incineration lies on an altar somewhere on the level; a firebolt or any fire next to it does as well
+- A goblin camp on some levels from where goblins live: two or three of them awake around their loot, by torchlight
+- `machines.nox`: a gate's `key` names the kind of item that opens it and holders say which they hold; features may fill `all` of a site, and a pack may be of a `breed` and a `size`. `monsters.spawn` takes the size of the pack (save version 0.34)
+
 ## 0.33.0 (2026-12-12)
 
 The third step of the level generator plan: keys, locked doors and vaults.
