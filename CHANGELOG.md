@@ -5,6 +5,15 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.39.0 (2026-12-12)
+
+The pointer and the display, for games played by touch:
+
+- A mouse and a finger are one pointer with more to say. The left button, or a finger, clicks when it is let go on the cell it went down on (it used to click going down); kept down for 0.4 seconds it is a hold, and moved to another cell while down it is a drag. `screen.run` takes `hold(x, y)` and `drag(fromX, fromY, x, y)` for them
+- `hover(nil, nil)` says the pointer is over no cell any more: it left the window, or the finger was lifted. Avernus no longer keeps a cell lit under a finger that is gone
+- `screen.display()` gives where the grid is shown: the room for it in pixels, the pixels a point, whether there is a touch screen, and the system. `resize()` of `screen.run` is called when it changes, so a game can choose its grid by the screen
+- The grid keeps clear of the rounded corners and the camera of a phone
+
 ## 0.38.0 (2026-12-12)
 
 Rooms drawn by hand, as data:

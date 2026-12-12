@@ -32,6 +32,17 @@ struct ScreenConfig {
     friend bool operator==(const ScreenConfig &, const ScreenConfig &) = default;
 };
 
+// What the script may know of where it is shown (screen.display()).
+struct Display {
+    int width = 0;  // The room for the grid, in pixels.
+    int height = 0;
+    double density = 1;    // Pixels a point: 1 is about 160 an inch.
+    bool touch = false;    // Whether there is a touch screen.
+    std::string platform;  // "windows", "linux", "android", "macos"...
+
+    friend bool operator==(const Display &, const Display &) = default;
+};
+
 class Script {
    public:
     explicit Script(Grid &grid);
@@ -51,10 +62,17 @@ class Script {
     bool key(std::string_view name);
     bool update(double seconds);
     bool draw();
-    // The mouse: a button ("left", "right", "middle") pressed on a cell,
-    // and the pointer moving onto another cell.
+    // The mouse or a finger (see core/pointer.hpp): a click with a button
+    // ("left", "right", "middle") on a cell, the pointer moving onto
+    // another cell or off the grid (leave), a long press, and a drag from
+    // a cell to another.
     bool click(int x, int y, std::string_view button);
     bool hover(int x, int y);
+    bool leave();
+    bool hold(int x, int y);
+    bool drag(int fromX, int fromY, int x, int y);
+    // Where the grid is shown; a change calls the script's resize.
+    bool setDisplay(const Display &display);
 
     const ScreenConfig &config() const { return config_; }
     // The animated tiles, as screen.animate set them.
@@ -94,6 +112,9 @@ class Script {
         NoxHandle *draw = nullptr;
         NoxHandle *click = nullptr;
         NoxHandle *hover = nullptr;
+        NoxHandle *hold = nullptr;
+        NoxHandle *drag = nullptr;
+        NoxHandle *resize = nullptr;
     };
 
     void close();
@@ -115,6 +136,7 @@ class Script {
     static int screenGet(NoxVM *vm, int argc);
     static int screenShade(NoxVM *vm, int argc);
     static int screenTile(NoxVM *vm, int argc);
+    static int screenDisplay(NoxVM *vm, int argc);
     static int storeWrite(NoxVM *vm, int argc);
     static int storeRead(NoxVM *vm, int argc);
     static int storeRemove(NoxVM *vm, int argc);
@@ -129,6 +151,7 @@ class Script {
     NoxVM *vm_ = nullptr;
     Callbacks callbacks_;
     ScreenConfig config_;
+    Display display_;
     Animations animations_;
     std::filesystem::path storeDir_;
     std::filesystem::path main_;
