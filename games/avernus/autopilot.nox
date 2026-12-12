@@ -49,18 +49,30 @@ fun toStairs(game) {
 
 // A step toward the nearest cell not seen yet, or item seen lying about
 // that would not slow the hero down (as a monster would choose); nil when
-// there is none.
+// there is none. With a key, a locked door the hero has seen is a place
+// to go too; what is in a vault is left for the player to choose from.
 fun explore(game) {
   var map = game.level;
   var hero = game.hero;
-  var goals = map.unknown;
+  var goals = map.unknown->copy();
+  var cost = map.knownCost;
   for item in game.items {
-    if item.seen and not items.burdens(hero, item) {
-      if goals == map.unknown { goals = map.unknown->copy(); }
-      goals->set(item.x, item.y, 0);
+    if item.seen and item.vault == nil and not items.burdens(hero, item) { goals->set(item.x, item.y, 0); }
+  }
+  var key = items.keyOf(hero);
+  for machine in map.machines {
+    if machine.vault != true { continue; }
+    var gate = machine.gate;
+    if key != nil and map->tile(gate[0], gate[1]) == level.LOCKED and map->known(gate[0], gate[1]) {
+      if cost == map.knownCost { cost = cost->copy(); }
+      cost->set(gate[0], gate[1], 1);
+      goals->set(gate[0], gate[1], 0);
+    }
+    if machine.chosen != true {
+      for cell in machine.cells { goals->set(cell[0], cell[1], math.inf); }
     }
   }
-  var step = rl.downhill(rl.dijkstra(map.knownCost, goals), hero.x, hero.y);
+  var step = rl.downhill(rl.dijkstra(cost, goals), hero.x, hero.y);
   return if step != nil { stepTo(hero, step[0], step[1]) } else { nil };
 }
 
