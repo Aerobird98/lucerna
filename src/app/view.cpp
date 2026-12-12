@@ -42,10 +42,27 @@ bool View::prepare(int scale) {
     return true;
 }
 
+void View::measure() {
+    // The room for the grid: the window, less what a phone's rounded
+    // corners and camera cut out of it.
+    offsetX_ = 0;
+    offsetY_ = 0;
+    SDL_GetCurrentRenderOutputSize(renderer_, &width_, &height_);
+    SDL_Rect safe{};
+    if (SDL_GetRenderSafeArea(renderer_, &safe) && safe.w > 0 && safe.h > 0) {
+        offsetX_ = safe.x;
+        offsetY_ = safe.y;
+        width_ = safe.w;
+        height_ = safe.h;
+    }
+}
+
 bool View::draw(const Grid &grid, const Animations &animations, double time) {
-    int width = 0;
-    int height = 0;
-    SDL_GetCurrentRenderOutputSize(renderer_, &width, &height);
+    measure();
+    int width = width_;
+    int height = height_;
+    int offsetX = offsetX_;
+    int offsetY = offsetY_;
     cols_ = grid.cols();
     rows_ = grid.rows();
     if (cols_ == 0 || rows_ == 0) return true;
@@ -53,8 +70,8 @@ bool View::draw(const Grid &grid, const Animations &animations, double time) {
     if (!prepare(std::max(1, fit / unit()))) return false;
     int cellSize = atlas_->cellSize();
     cellSize_ = cellSize;
-    left_ = (width - cols_ * cellSize) / 2;
-    top_ = (height - rows_ * cellSize) / 2;
+    left_ = offsetX + (width - cols_ * cellSize) / 2;
+    top_ = offsetY + (height - rows_ * cellSize) / 2;
 
     const Atlas &atlas = *atlas_;
     float texWidth = static_cast<float>(atlas.width());

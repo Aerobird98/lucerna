@@ -52,8 +52,9 @@ CI builds the Avernus package on every push; it is the run's
 [android-latest](https://github.com/Aerobird98/lucerna/releases/tag/android-latest)
 prerelease, which a phone can download directly. The package is signed with the debug key,
 so it installs as it is (allow installing from that source when asked).
-It runs in landscape; a tap is a left click, Android's back button is
-escape, and the grid is scaled by whole steps to fit the screen. The
+It runs in landscape; a tap is a left click and a long press a hold,
+Android's back button is escape, and the grid is scaled by whole steps to
+fit the screen, clear of its rounded corners and the camera. The
 game's files come from the package (the engine reads them through SDL),
 and its saved games go to the app's own folder.
 
@@ -88,8 +89,11 @@ screen.run([
   key = fun(name) { ... },          // a key was pressed: "a", "up", "enter", "shift+left"
   update = fun(seconds) { ... },    // every frame, with the time since the last one
   draw = fun() { ... },             // every frame, after update
-  click = fun(x, y, button) { ... },// a mouse button on a cell: "left", "right", "middle"
-  hover = fun(x, y) { ... }         // the pointer moved onto another cell
+  click = fun(x, y, button) { ... },// a click on a cell: "left", "right", "middle"
+  hover = fun(x, y) { ... },        // the pointer moved onto another cell; nil, nil: off the grid
+  hold = fun(x, y) { ... },         // a long press on a cell
+  drag = fun(fromX, fromY, x, y) { ... },  // moved to another cell while pressed
+  resize = fun() { ... }            // screen.display() changed
 ]);
 ```
 
@@ -106,6 +110,7 @@ screen.run([
 | `screen.get(x, y)` | The character of a cell, `nil` outside the grid. |
 | `screen.tile(n)` | The character that stands for tile `n` (from 0) of the tiles: put it into a cell like any other. |
 | `screen.animate(glyph, frames, seconds, scatter?)` | From now on, a cell with `glyph` shows it and the `frames - 1` characters after it in turn, each for `seconds`; with `scatter`, cells start at different frames, so a room of them does not flicker in step. `frames` 1 makes it still again. |
+| `screen.display()` | Where the grid is shown: `[width, height, density, touch, platform]`. The room for the grid in pixels (less what the rounded corners and the camera of a phone cut out), how many pixels a point is (1 is about 160 an inch, so `width / density / 160` is the width in inches), whether there is a touch screen, and the system (`"windows"`, `"linux"`, `"macos"`, `"android"`). A game can choose its grid by it, and call `screen.open` again from `resize` when it changes. |
 | `screen.shade(x, y, width, height, light, lx, ly, mask?, least?)` | Tints the colours of a rectangle of cells by a light from `rl.light`, whose cell `lx, ly` falls on `x, y`: red, green and blue each times the light's, but never less than `least` times (0 if left out). With a field `mask`, only cells where it is not 0. |
 
 Cells are counted from 0, from the top left. A glyph the font does not
@@ -113,6 +118,13 @@ have is drawn as `?`. What falls outside the grid
 is cut off. A colour is `"#rrggbb"`, `"#rgb"` or a number `0xrrggbb`; a
 colour left out (or `nil`) keeps the one the cell has, so a glyph can be
 put on a background painted before.
+
+A mouse and a finger are one pointer. The left button, or a finger,
+clicks when it is let go on the cell it went down on. Kept down there for
+0.4 seconds it is a `hold` instead, and moved to another cell while down
+it is a `drag`, once for every cell it comes to; neither clicks when it
+is let go. The other buttons click as they go down. A finger that is
+lifted leaves the grid: `hover(nil, nil)`.
 
 Key names are SDL's in lower case, with spaces as underscores: `a`, `up`,
 `escape`, `space`, `keypad_8`, `f1`, and `enter` for Return. `ctrl+`,

@@ -41,6 +41,11 @@ class View {
     // The cell under a point in render coordinates, if it is on the grid.
     std::optional<std::pair<int, int>> cellAt(float x, float y) const;
 
+    // Finds the room there is for the grid, in pixels; draw does it too.
+    void measure();
+    int width() const { return width_; }
+    int height() const { return height_; }
+
     const std::string &error() const { return error_; }
 
    private:
@@ -60,6 +65,10 @@ class View {
     int top_ = 0;
     int cols_ = 0;
     int rows_ = 0;
+    int width_ = 0;
+    int height_ = 0;
+    int offsetX_ = 0;
+    int offsetY_ = 0;
 };
 
 }  // namespace lucerna
