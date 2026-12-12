@@ -27,7 +27,6 @@ cd lucerna
 cmake -B build
 cmake --build build
 ctest --test-dir build --output-on-failure
-build/lucerna games/hello/main.nox
 build/lucerna games/avernus/main.nox
 ```
 
@@ -43,7 +42,7 @@ told otherwise). With the Android SDK, the NDK it names and Gradle:
 
 ```
 cd android
-gradle assembleRelease                 # or -Pgame=hello
+gradle assembleRelease                 # or -Pgame=<another folder of games/>
 adb install app/build/outputs/apk/release/app-release.apk
 ```
 
@@ -167,7 +166,7 @@ beside a diagonal step must be open.
 
 The turn-based game loop of Bob Nystrom's roguelike Hauberk ([A
 Turn-Based Game Loop](https://journal.stuffwithstuff.com/2014/07/15/a-turn-based-game-loop/)),
-written in Nox ([lib/turn.nox](lib/turn.nox)); `games/hello` and `games/avernus` use it.
+written in Nox ([lib/turn.nox](lib/turn.nox)); `games/avernus` uses it.
 
 ```
 import turn;
