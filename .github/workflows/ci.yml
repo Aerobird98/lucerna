@@ -64,3 +64,35 @@ jobs:
       - run: cmake -B build
       - run: cmake --build build -j4
       - run: ctest --test-dir build --output-on-failure -R lucerna_test
+
+  # The Android package of the example game, to install on a phone: it is
+  # kept as an artifact of the run (lucerna-avernus-apk).
+  android:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.14.3'
+      # The Android CMake must be 3.24 or newer (CMakeLists.txt): the
+      # newest the SDK offers, and the NDK app/build.gradle asks for.
+      - name: Install the NDK and CMake
+        run: |
+          sdkmanager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          cmake=$("$sdkmanager" --list 2>/dev/null | grep -o 'cmake;[0-9.]*' | sort -t';' -k2 -V | tail -1)
+          echo "Using $cmake"
+          yes | "$sdkmanager" --install "ndk;28.2.13676358" "$cmake" > /dev/null
+          echo "CMAKE_VERSION=${cmake#cmake;}" >> "$GITHUB_ENV"
+      - name: Build the package
+        working-directory: android
+        run: gradle assembleRelease -PcmakeVersion=$CMAKE_VERSION --no-daemon
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lucerna-avernus-apk
+          path: android/app/build/outputs/apk/release/*.apk
