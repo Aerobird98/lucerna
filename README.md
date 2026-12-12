@@ -27,7 +27,6 @@ cd lucerna
 cmake -B build
 cmake --build build
 ctest --test-dir build --output-on-failure
-build/lucerna games/hello/main.nox
 build/lucerna games/avernus/main.nox
 ```
 
@@ -43,12 +42,15 @@ told otherwise). With the Android SDK, the NDK it names and Gradle:
 
 ```
 cd android
-gradle assembleRelease                 # or -Pgame=hello
+gradle assembleRelease                 # or -Pgame=<another folder of games/>
 adb install app/build/outputs/apk/release/app-release.apk
 ```
 
 CI builds the Avernus package on every push; it is the run's
-`lucerna-avernus-apk` artifact. The package is signed with the debug key,
+`lucerna-avernus-apk` artifact, and each master build also replaces
+`lucerna-avernus.apk` in the
+[android-latest](https://github.com/Aerobird98/lucerna/releases/tag/android-latest)
+prerelease, which a phone can download directly. The package is signed with the debug key,
 so it installs as it is (allow installing from that source when asked).
 It runs in landscape; a tap is a left click, Android's back button is
 escape, and the grid is scaled by whole steps to fit the screen. The
@@ -164,7 +166,7 @@ beside a diagonal step must be open.
 
 The turn-based game loop of Bob Nystrom's roguelike Hauberk ([A
 Turn-Based Game Loop](https://journal.stuffwithstuff.com/2014/07/15/a-turn-based-game-loop/)),
-written in Nox ([lib/turn.nox](lib/turn.nox)); `games/hello` and `games/avernus` use it.
+written in Nox ([lib/turn.nox](lib/turn.nox)); `games/avernus` uses it.
 
 ```
 import turn;
