@@ -5,6 +5,27 @@ import math;
 import items;
 import moves as movesData;
 
+// Text broken into lines of at most width.
+fun wrap(text, width) {
+  var lines = [];
+  var line = "";
+  for word in text->split(" ") {
+    if #line + #word + 1 > width and #line > 0 {
+      lines->push(line);
+      line = "";
+    }
+    line = if #line == 0 { word } else { line .. " " .. word };
+  }
+  if #line > 0 { lines->push(line); }
+  return lines;
+}
+
+// The commands of the sidebar: what it says, and the key it stands for.
+def COMMANDS = [
+  ["x  explore", "x"], ["d  to the stairs", "d"], ["z  rest", "z"], ["s  search", "s"],
+  ["i  pack", "i"], ["t  throw", "t"], ["a  moves", "a"], ["m  messages", "m"], ["f2 tiles", "f2"]
+];
+
 // The pack goes by pages of PAGE items, lettered a to t on every page.
 def LETTERS = "abcdefghijklmnopqrstuvwxyz";
 def PAGE = 20;
@@ -37,6 +58,40 @@ fun pick(actor, page, letter) {
 // What an actor carries, against what it can carry without slowing down.
 fun load(actor) { return "%(math.round(actor.load * 10) / 10)/%(actor.strength)"; }
 
+// What the mouse can click this frame: areas of the screen, each standing
+// for a key, so that everything the keys do the mouse does too. The game
+// calls begin() before drawing and hit() on a click; the last drawn is on
+// top.
+var clicks = [areas = [], mouse = nil];
+
+fun begin(mouse) {
+  clicks.areas = [];
+  clicks.mouse = mouse;
+}
+
+fun over(x, y, width) {
+  var m = clicks.mouse;
+  return m != nil and m[1] == y and m[0] >= x and m[0] < x + width;
+}
+
+fun area(x, y, width, key) { clicks.areas->push([x = x, y = y, width = width, key = key]); }
+
+fun hit(x, y) {
+  for i in range(#clicks.areas - 1, -1, -1) {
+    var a = clicks.areas[i];
+    if y == a.y and x >= a.x and x < a.x + a.width { return a.key; }
+  }
+  return nil;
+}
+
+// A line of text that a click on works as a key, lit under the mouse.
+fun button(x, y, width, text, color, key) {
+  var lit = over(x, y, width);
+  if lit { screen.fill(x, y, width, 1, " ", nil, "#283048"); }
+  screen.print(x, y, text[:width], if lit { "#ffffff" } else { color }, if lit { "#283048" } else { nil });
+  area(x, y, width, key);
+}
+
 // The last few messages, the newest brightest. A message said again right
 // away counts up instead of taking another line.
 class Log {
@@ -59,14 +114,19 @@ class Log {
     for line in self.lines { line.age += 1; }
   }
 
-  fun draw(self, x, y) {
-    var shown = self.lines[math.max(0, #self.lines - self.rows):];
-    for i, line in shown {
+  // The newest messages, each broken into lines of the width, as many
+  // lines as there are rows; a click shows them all.
+  fun draw(self, x, y, width) {
+    var rows = [];
+    for line in self.lines[math.max(0, #self.lines - self.rows):] {
       var text = line.text;
       if line.count > 1 { text ..= " (x%(line.count))"; }
       var bright = if line.age == 0 { "#ffffff" } else if line.age < 3 { "#b0b0b0" } else { "#606060" };
-      screen.print(x, y + self.rows - #shown + i, text, bright);
+      for part in wrap(text, width) { rows->push([part, bright]); }
     }
+    var shown = rows[math.max(0, #rows - self.rows):];
+    for i, row in shown { screen.print(x, y + self.rows - #shown + i, row[0], row[1]); }
+    for i in range(self.rows) { area(x, y + i, width, "m"); }
   }
 }
 
@@ -119,45 +179,47 @@ fun sidebar(game, width, rows, describe) {
     var breed = monster.breed;
     screen.put(1, y, breed.glyph, breed.color);
     var state = if monster.asleep { " (asleep)" } else if monster.fleeing { " (fleeing)" } else { "" };
-    screen.print(3, y, breed.name->upper()[0] .. breed.name[1:] .. state, "#c0c0c0");
+    screen.print(3, y, (breed.name->upper()[0] .. breed.name[1:] .. state)[:width - 4], "#c0c0c0");
     bar(1, y + 1, width - 2, "Health", monster.hp, monster.maxHp, "#603020", "#201008");
     y += 3;
   }
-  // What is under the mouse, wrapped to the sidebar.
+  // The commands, at the bottom: each a button as well as a key.
+  var top = rows - #COMMANDS - 1;
+  for i, command in COMMANDS { button(1, top + i, width - 2, command[0], "#606070", command[1]); }
+  // What is under the mouse, wrapped to the room left above them; what
+  // does not fit ends in "...".
   y += 1;
-  var line = "";
-  for word in describe->split(" ") {
-    if #line + #word + 1 > width - 2 and #line > 0 {
-      screen.print(1, y, line, "#a0a0a0");
-      y += 1;
-      line = "";
-    }
-    line = if #line == 0 { word } else { line .. " " .. word };
+  var lines = wrap(describe, width - 2);
+  var room = top - 1 - y;
+  if #lines > room and room > 0 {
+    lines = lines[:room];
+    lines[-1] = lines[-1][:width - 5] .. "...";
   }
-  if #line > 0 { screen.print(1, y, line, "#a0a0a0"); }
-  var keys = ["x  explore", "d >  to the stairs", "z  rest", "s  search", "shift  run", "i  pack", "t  throw", "a  moves", "m  messages", "click  travel", "f2  tiles"];
-  for i, key in keys { screen.print(1, rows - #keys - 1 + i, key, "#505060"); }
+  for i, line in lines[:math.max(0, room)] { screen.print(1, y + i, line, "#a0a0a0"); }
 }
 
-// Text broken into lines of at most width.
-fun wrap(text, width) {
-  var lines = [];
-  var line = "";
-  for word in text->split(" ") {
-    if #line + #word + 1 > width and #line > 0 {
-      lines->push(line);
-      line = "";
-    }
-    line = if #line == 0 { word } else { line .. " " .. word };
-  }
-  if #line > 0 { lines->push(line); }
-  return lines;
-}
 
-// A box of lines over the map, on black.
+// A box of lines over the map, on black. A line is [text, colour] or
+// [text, colour, key]: a click on it works as that key. Long lines wrap.
 fun box(x, y, width, lines) {
-  screen.fill(x - 1, y - 1, width + 2, #lines + 2, " ", nil, "#000000");
-  for i, line in lines { screen.print(x, y + i, line[0], line[1]); }
+  var rows = [];
+  for line in lines {
+    var parts = if line[0] == "" { [""] } else { wrap(line[0], width) };
+    var key = if #line > 2 { line[2] } else { nil };
+    for part in parts { rows->push([part, line[1], key]); }
+  }
+  screen.fill(x - 1, y - 1, width + 2, #rows + 2, " ", nil, "#000000");
+  // The box itself takes the clicks under it, so they do not reach the map.
+  for i in range(-1, #rows + 1) { area(x - 1, y + i, width + 2, "none"); }
+  for i, row in rows {
+    if row[2] != nil { button(x, y + i, width, row[0], row[1], row[2]); } else { screen.print(x, y + i, row[0], row[1]); }
+  }
+}
+
+// Lines that turn the pages of a list, when there are more than one.
+fun pageLines(page, pages) {
+  if pages <= 1 { return []; }
+  return [["", nil], ["<  previous page     page %(page + 1) of %(pages)", "#8080c0", "left"], [">  next page", "#8080c0", "right"]];
 }
 
 // How an item of the pack is in use, if it is.
@@ -186,7 +248,10 @@ fun pack(game, menu, x, y, width) {
       "weapon" { "wield" }
       "ring" { if item in hero.rings { "take off" } else { "put on" } }
     } else { "wear" };
-    lines->push(["u  %(use)    t  throw    d  drop    escape  back", "#8080c0"]);
+    lines->push(["u  %(use)", "#8080c0", "u"]);
+    lines->push(["t  throw", "#8080c0", "t"]);
+    lines->push(["d  drop", "#8080c0", "d"]);
+    lines->push(["escape  back", "#8080c0", "escape"]);
   } else {
     var title = match menu.mode {
       "pack" { "Your pack: a letter to look closer, escape to close." }
@@ -195,8 +260,7 @@ fun pack(game, menu, x, y, width) {
     } else { "Enchant what? A letter, or escape." };
     lines->push([title, "#ffffff"]);
     var burdened = if hero.load > hero.strength { ", burdened" } else { "" };
-    var turn = if pages(hero) > 1 { "    page %(menu.page + 1)/%(pages(hero)): left and right turn it" } else { "" };
-    lines->push(["Load %(load(hero))%(burdened)%(turn)", if burdened == "" { "#8080c0" } else { "#e0a040" }]);
+    lines->push(["Load %(load(hero))%(burdened)", if burdened == "" { "#8080c0" } else { "#e0a040" }]);
     lines->push(["", nil]);
     for item in hero.backpack[menu.page * PAGE:math.min(#hero.backpack, (menu.page + 1) * PAGE)] {
       var usable = match menu.mode {
@@ -205,8 +269,11 @@ fun pack(game, menu, x, y, width) {
         "identify" { item != menu.scroll and not item->known(game.lore) }
       } else { item.kind.category == "weapon" or item.kind.category == "armour" };
       var letter = LETTERS[hero.backpack->find(item) % PAGE];
-      lines->push([letter .. ") " .. item->name(game.lore) .. using(hero, item), if usable { "#d0d0d0" } else { "#505050" }]);
+      lines->push([letter .. ") " .. item->name(game.lore) .. using(hero, item), if usable { "#d0d0d0" } else { "#505050" }, letter]);
     }
+    lines ..= pageLines(menu.page, pages(hero));
+    lines->push(["", nil]);
+    lines->push(["escape  close", "#8080c0", "escape"]);
   }
   box(x, y, width, lines);
 }
@@ -217,8 +284,7 @@ fun moves(game, menu, x, y, width) {
   var hero = game.hero;
   var lines = [["Your moves: a letter puts one to use, or takes it off.", "#ffffff"]];
   var pages = math.max(1, (#hero.moves + PAGE - 1) \ PAGE);
-  var turn = if pages > 1 { "page %(menu.page + 1)/%(pages): left and right turn it" } else { "" };
-  lines->push(["%(#hero.slots) of %(movesData.SLOTS) in use, made with 1 and 2    %(turn)", "#8080c0"]);
+  lines->push(["%(#hero.slots) of %(movesData.SLOTS) in use, made with 1 and 2", "#8080c0"]);
   lines->push(["", nil]);
   if #hero.moves == 0 { lines->push(["None yet: you learn a move by seeing a monster make it often enough.", "#a0a0a0"]); }
   for i, key in hero.moves[menu.page * PAGE:math.min(#hero.moves, (menu.page + 1) * PAGE)] {
@@ -226,14 +292,17 @@ fun moves(game, menu, x, y, width) {
     var slot = hero.slots->find(key);
     var used = if slot != nil { " (in use: %(slot + 1))" } else { "" };
     var wait = if movesData.ready(hero, key) { "" } else { ", ready in %(hero.cooldowns[key] - hero.turns)" };
-    lines->push([LETTERS[i] .. ") " .. move.name .. used .. wait, if slot != nil { "#ffffff" } else { "#b0b0b0" }]);
-    for line in wrap(move.yours, width - 3) { lines->push(["   " .. line, "#808080"]); }
+    lines->push([LETTERS[i] .. ") " .. move.name .. used .. wait, if slot != nil { "#ffffff" } else { "#b0b0b0" }, LETTERS[i]]);
+    for line in wrap(move.yours, width - 3) { lines->push(["   " .. line, "#808080", LETTERS[i]]); }
   }
+  lines ..= pageLines(menu.page, pages);
   var seen = for key, count in hero.watched { if not (key in hero.moves) { "%(movesData.MOVES[key].name) %(count)/%(movesData.MOVES[key].learn)" } };
   if #seen > 0 {
     lines->push(["", nil]);
     lines->push(["Seen, not learned yet: " .. seen->join(", "), "#606080"]);
   }
+  lines->push(["", nil]);
+  lines->push(["escape  close", "#8080c0", "escape"]);
   box(x, y, width, lines);
 }
 
@@ -241,21 +310,20 @@ fun moves(game, menu, x, y, width) {
 fun aiming(game, menu, x, y) {
   var verb = if menu.move != nil { ["Aiming", "acts"] } else if menu.cast { ["Casting", "casts"] } else { ["Throwing", "throws"] };
   var what = if menu.move != nil { "your " .. menu.verb } else { menu.item->name(game.lore) };
-  var text = "%(verb[0]) %(what): direction keys or the mouse aim, tab the next monster, enter or click %(verb[1]), escape stops.";
-  var lines = for line in wrap(text, 58) { [line, "#d0d0d0"] };
-  box(x, y + 1, 58, lines);
+  var text = "%(verb[0]) %(what): direction keys or the mouse aim, tab the next monster, enter or click %(verb[1]), escape or a right click stops.";
+  box(x, y + 1, 58, [[text, "#d0d0d0"], ["tab  next monster", "#8080c0", "tab"], ["escape  stop", "#8080c0", "escape"]]);
 }
 
 // The whole message log, newest last, as far as it fits.
 fun messages(game, x, y, width, rows) {
-  var lines = [["Messages: any key to close.", "#ffffff"], ["", nil]];
-  var log = game.log.lines;
-  for line in log[math.max(0, #log - (rows - 2)):] {
+  var all = [];
+  for line in game.log.lines {
     var text = line.text;
     if line.count > 1 { text ..= " (x%(line.count))"; }
-    lines->push([text[:width], "#b0b0b0"]);
+    for part in wrap(text, width) { all->push([part, "#b0b0b0"]); }
   }
-  box(x, y, width, lines);
+  var lines = [["Messages: any key or a click to close.", "#ffffff", "escape"], ["", nil]];
+  box(x, y, width, lines .. all[math.max(0, #all - (rows - 2)):]);
 }
 
 // The end of a game, won or lost.
@@ -263,15 +331,17 @@ fun ending(game, x, y) {
   var hero = game.hero;
   var by = if hero.killer != nil { hero.killer.name->replace("the ", "a ") } else { "something" };
   var lines = if game.won {
-    ["You escape the dungeon!", "After %(hero.turns) turns.", "", "Enter: play again    r: replay    escape: quit"]
+    [["You escape the dungeon!", "#ffffff"], ["After %(hero.turns) turns.", "#ffffff"]]
   } else {
-    ["You die on depth %(game.level.depth),", "killed by %(by) after %(hero.turns) turns.", "", "Enter: play again    r: replay    escape: quit"]
+    [["You die on depth %(game.level.depth),", "#ffffff"], ["killed by %(by) after %(hero.turns) turns.", "#ffffff"]]
   };
+  lines ..= [["", nil], ["enter   play again", "#8080c0", "enter"], ["r       replay", "#8080c0", "r"], ["escape  quit", "#8080c0", "escape"]];
   var width = 0;
-  for line in lines { width = math.max(width, #line); }
-  box(x - width \ 2, y - 2, width, for line in lines { [line, "#ffffff"] });
+  for line in lines { width = math.max(width, #line[0]); }
+  box(x - width \ 2, y - 3, width, lines);
 }
 
 return [
   PAGE = PAGE, letterIndex = letterIndex, moves = moves, label = label, pages = pages, pick = pick, load = load,
+  begin = begin, hit = hit, button = button, wrap = wrap,
   Log = Log, sidebar = sidebar, pack = pack, aiming = aiming, messages = messages, ending = ending];
