@@ -10,16 +10,16 @@ from PIL import Image
 
 N = 24
 PALETTE = {
-    "M": (226, 204, 150, 255),  # bright brass
-    "m": (160, 138, 96, 255),   # brass
-    "d": (84, 70, 54, 255),     # dark brass
-    "g": (74, 44, 26, 255),     # glass, lit from within
-    "o": (255, 140, 40, 255),   # the flame
-    "y": (255, 214, 92, 255),
-    "w": (255, 248, 210, 255),
+    "M": (255, 255, 255, 255),  # white
+    "m": (176, 188, 204, 255),  # light slate
+    "d": (88, 100, 120, 255),   # slate
+    "g": (30, 36, 48, 255),     # glass
+    "o": (150, 24, 28, 255),    # the flame, red
+    "y": (224, 48, 40, 255),
+    "w": (255, 120, 90, 255),
 }
-BACK = (20, 17, 28, 255)
-GLOW = [(64, 40, 34, 255), (40, 28, 34, 255)]   # Near the glass, and farther.
+BACK = (10, 12, 16, 255)
+GLOW = [(26, 31, 42, 255), (17, 20, 28, 255)]   # Near the glass, and farther.
 
 LAMP = [
     "                        ",
@@ -54,10 +54,6 @@ def draw():
     picture = Image.new("RGBA", (N, N), (0, 0, 0, 0))
     for y in range(N):
         for x in range(N):
-            # A square with its corners cut.
-            edge = min(x, N - 1 - x) + min(y, N - 1 - y)
-            if edge < 2:
-                continue
             far = ((x - 11.5) ** 2 + (y - 13.0) ** 2) ** 0.5
             color = GLOW[0] if far < 8 else GLOW[1] if far < 10.5 else BACK
             if LAMP[y][x] != " ":

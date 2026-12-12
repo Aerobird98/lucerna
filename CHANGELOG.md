@@ -5,6 +5,10 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.44.2 (2026-12-12)
+
+- The icon is black and white with bluish slate greys and a red flame, and its corners are square
+
 ## 0.44.1 (2026-12-12)
 
 - Lucerna has an icon of its own, a lamp of 24 pixels a side: the window shows it, the Windows program carries it, and the Android app has it for its launcher icon in place of SDL's. `art/icon.py` draws it in every form the builds need
