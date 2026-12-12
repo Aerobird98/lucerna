@@ -51,76 +51,117 @@ def ICONS = 32;
 // shown, as `show` spells it), its name (and a `short` one where that is
 // too long for a button), what the help says of it, whether the sidebar
 // of the desk has a button for it (`side`) and the column of the hand
-// (`hand`), and its picture among the icons of the sheet. The keys of the
-// game, the buttons and the help all come from here: a new command is a
-// line here and its case in main.nox.
+// (`hand`), its picture among the icons of the sheet, and the buttons of
+// a controller that are its keys on the map (`pad`, the first is the one
+// shown). The keys of the game, the buttons and the help all come from
+// here: a new command is a line here and its case in main.nox.
 def COMMANDS = [
   [id = "auto", keys = ["shift+a"], show = "A", label = "auto", side = true, icon = 0, hand = true, about = "plays by itself until any key or click."],
-  [id = "explore", keys = ["x"], show = "x", label = "explore", side = true, icon = 1, hand = true, about = "walks to what you have not seen yet."],
+  [id = "explore", keys = ["x"], pad = ["pad_x"], show = "x", label = "explore", side = true, icon = 1, hand = true, about = "walks to what you have not seen yet."],
   [id = "stairs", keys = ["d", ">", "shift+period", "shift+."], show = "d", label = "to the stairs", short = "stairs", side = true, icon = 2, hand = true, about = "walks to the stairs, or takes them."],
   [id = "rest", keys = ["z"], show = "z", label = "rest", side = true, icon = 3, hand = true, about = "rests until healed or disturbed."],
   [id = "search", keys = ["s"], show = "s", label = "search", side = true, icon = 4, hand = true, about = "looks for secret doors, five turns."],
-  [id = "pack", keys = ["i"], show = "i", label = "pack", side = true, icon = 5, hand = true, about = "what you carry: use, throw, drop."],
+  [id = "pack", keys = ["i"], pad = ["pad_y"], show = "i", label = "pack", side = true, icon = 5, hand = true, about = "what you carry: use, throw, drop."],
   [id = "throw", keys = ["t"], show = "t", label = "throw", side = true, icon = 6, hand = false, about = "throws something from your pack."],
   [id = "moves", keys = ["a"], show = "a", label = "moves", side = true, icon = 7, hand = true, about = "the moves you know and keep ready."],
-  [id = "move1", keys = ["1"], show = "1", label = "first move", side = false, hand = false, about = "makes the first move kept ready."],
-  [id = "move2", keys = ["2"], show = "2", label = "second move", side = false, hand = false, about = "makes the second."],
+  [id = "move1", keys = ["1"], pad = ["pad_lt"], show = "1", label = "first move", side = false, hand = false, about = "makes the first move kept ready."],
+  [id = "move2", keys = ["2"], pad = ["pad_rt"], show = "2", label = "second move", side = false, hand = false, about = "makes the second."],
+  [id = "act", keys = ["enter", "keypad_enter"], pad = ["pad_a"], show = "enter", label = "act", side = false, hand = false, about = "takes the stairs you stand on, or fights the nearest monster."],
   [id = "look", keys = ["v"], show = "v", label = "look", side = true, icon = 8, hand = true, about = "a cursor to look around; enter goes there."],
-  [id = "next", keys = ["tab"], show = "tab", label = "next monster", side = false, hand = false, about = "looks at the next monster in sight."],
-  [id = "messages", keys = ["m"], show = "m", label = "messages", side = true, icon = 9, hand = false, about = "all the messages so far."],
+  [id = "next", keys = ["tab"], pad = ["pad_rb", "pad_lb"], show = "tab", label = "next monster", side = false, hand = false, about = "looks at the next monster in sight."],
+  [id = "messages", keys = ["m"], pad = ["pad_view"], show = "m", label = "messages", side = true, icon = 9, hand = false, about = "all the messages so far."],
   [id = "help", keys = ["shift+/", "shift+slash", "?", "f1"], show = "?", label = "help", side = false, hand = false, about = "this list."],
-  [id = "menu", keys = ["escape"], show = "esc", label = "menu", side = true, icon = 10, hand = true, about = "help, tiles, saving and leaving."]
+  [id = "menu", keys = ["escape"], pad = ["pad_start"], show = "esc", label = "menu", side = true, icon = 10, hand = true, about = "help, tiles, saving and leaving."]
 ];
 
-// The buttons of the layout: [text, key, icon, short name]. The desk
+// What the game was played with last: "keys", "pad" (a controller) or
+// "touch". The hints beside what can be chosen follow it: the key, the
+// picture of the controller's button, or nothing.
+var device = "keys";
+fun used(what) { device = what; }
+
+// The buttons of a controller, in the order of their pictures among the
+// tiles of the sheet, which begin at GLYPHS.
+def GLYPHS = 48;
+def PAD_BUTTONS = ["pad_a", "pad_b", "pad_x", "pad_y", "pad_lb", "pad_rb", "pad_lt", "pad_rt", "pad_up", "pad_down", "pad_left", "pad_right", "pad_ls", "pad_rs", "pad_start", "pad_view"];
+
+// Off the map a controller's buttons stand for keys: in a screen, while
+// aiming or looking around, and in a replay. (On the map the commands
+// have them, and the left stick and the D-pad walk; the right stick
+// looks around.)
+def PAD = [
+  screen = [pad_up = "up", pad_down = "down", pad_left = "left", pad_right = "right", pad_a = "enter", pad_b = "escape", pad_start = "escape", pad_lb = "left", pad_rb = "right"],
+  aim = [pad_a = "enter", pad_b = "escape", pad_start = "escape", pad_rb = "tab", pad_lb = "tab"],
+  replay = [pad_a = "space", pad_b = "escape", pad_start = "escape", pad_left = "left", pad_right = "right", pad_lb = "left", pad_rb = "right", pad_up = "up", pad_down = "down", pad_lt = "pageup", pad_rt = "pagedown"]
+];
+
+// How a hint shows a key that is not a command's, and which button of a
+// controller it shows for it.
+def SHOWN = [escape = "esc", pageup = "pgup", pagedown = "pgdn"];
+def PAD_SHOWN = [enter = "pad_a", space = "pad_a", escape = "pad_b", left = "pad_lb", right = "pad_rb", tab = "pad_rb", up = "pad_up", down = "pad_down", pageup = "pad_lt", pagedown = "pad_rt"];
+
+// The hint of a key: [as the keyboard shows it, the controller's button].
+fun shown(key) { return [if SHOWN[key] != nil { SHOWN[key] } else { key }, PAD_SHOWN[key]]; }
+fun shownCommand(command) { return [command.show, if command.pad != nil { command.pad[0] } else { nil }]; }
+
+// How many columns the hints of a list take, and one of them drawn.
+def BLANK = "            ";
+fun hintColumn(hints) {
+  if device == "touch" { return 0; }
+  if device == "pad" { return 2; }
+  var most = 1;
+  for hint in hints { most = math.max(most, #hint[0]); }
+  return most + 2;
+}
+fun drawHint(x, y, hint, color) {
+  if device == "keys" {
+    screen.print(x, y, hint[0], color);
+  } else if device == "pad" and hint[1] != nil {
+    screen.put(x, y, screen.tile(GLYPHS + PAD_BUTTONS->find(hint[1])), "#ffffff", nil);
+  }
+}
+
+// The buttons of the layout: [name, key, icon, short name, hint]. The desk
 // shows the text, a line each; the hand the icon and the short name.
 fun sideCommands() {
   var out = [];
   for command in COMMANDS {
     if (if layout.right > 0 { command.hand } else { command.side }) {
       var short = if command.short != nil { command.short } else { command.label };
-      out->push([command.show .. "   "[#command.show:] .. " " .. command.label, command.keys[0], command.icon, short]);
+      out->push([command.label, command.keys[0], command.icon, short, shownCommand(command)]);
     }
   }
   return out;
 }
 
-// The lines of the help: how to move, then every command; in the hand,
-// those it has a button for.
-fun help() {
-  if layout.right > 0 {
-    var lines = [
-      ["Tap a place to walk there and a monster to attack it. Hold a finger on the map to look around.", "#b0b0b0"],
-      ["In a screen, tap a line to take it. A tap on the messages shows them all.", "#b0b0b0"],
-      ["", nil]
-    ];
-    for command in COMMANDS {
-      if command.hand { lines->push([(if command.short != nil { command.short } else { command.label }) .. ": " .. command.about, "#d0d0d0"]); }
-    }
-    return lines;
-  }
-  var lines = [
-    ["Move with the arrows, the number pad or hjkl and yubn; into a monster to attack it. Shift and a direction runs.", "#b0b0b0"],
-    ["A click walks there or attacks; a long press looks. In a screen, up and down choose a line and enter takes it.", "#b0b0b0"],
-    ["", nil]
-  ];
-  for command in COMMANDS {
-    lines->push([command.show .. "   "[#command.show:] .. " " .. command.label .. ": " .. command.about, "#d0d0d0"]);
-  }
-  return lines;
-}
+// How to play, as the help begins: by what the game is played with.
+def INTRO = [
+  keys = [
+    "Move with the arrows, the number pad or hjkl and yubn; into a monster to attack it. Shift and a direction runs.",
+    "A click walks there or attacks; a long press looks. In a screen, up and down choose a line and enter takes it."
+  ],
+  pad = [
+    "Move with the left stick or the D-pad; into a monster to attack it. The right stick looks around.",
+    "In a screen, up and down choose a line, A takes it and B goes back. Every command is in this list, to choose here."
+  ],
+  touch = [
+    "Tap a place to walk there and a monster to attack it. Hold a finger on the map to look around.",
+    "In a screen, tap a line to take it. A tap on the messages shows them all."
+  ]
+];
 
 // The controls of a replay, instead of the commands; those with a short
 // name are the hand's.
 def REPLAY_COMMANDS = [
-  ["space   pause", "space", nil, "pause"], ["right   step on", "right", nil, "step on"], ["left    step back", "left", nil, "back"],
-  ["up      faster", "up", nil, "faster"], ["down    slower", "down", nil, "slower"], ["home    start", "home", nil, "start"], ["end     end", "end", nil, nil],
-  ["pgup    level back", "pageup", nil, "level -"], ["pgdn    level on", "pagedown", nil, "level +"], ["escape  leave", "escape", 11, "leave"]
+  ["pause", "space", nil, "pause"], ["step on", "right", nil, "step on"], ["step back", "left", nil, "back"],
+  ["faster", "up", nil, "faster"], ["slower", "down", nil, "slower"], ["start", "home", nil, "start"], ["end", "end", nil, nil],
+  ["level back", "pageup", nil, "level -"], ["level on", "pagedown", nil, "level +"], ["leave", "escape", 11, "leave"]
 ];
 
 fun replayCommands() {
-  if layout.right == 0 { return REPLAY_COMMANDS; }
-  return for command in REPLAY_COMMANDS { if command[3] != nil { command } };
+  return for command in REPLAY_COMMANDS {
+    if layout.right == 0 or command[3] != nil { command .. [shown(command[1])] }
+  };
 }
 
 // The pack goes by pages of items, lettered from a on every page: as many
@@ -309,7 +350,10 @@ fun sidebar(game, width, rows, describe, commands) {
     for row in range(layout.tall) {
       if over(1, y + row, inner) { lit = true; }
     }
-    for row in range(layout.tall) { line(1, y + row, inner, if row == 0 { "%(i + 1)  %(key)" } else { "" }, "#a0a0a0", "%(i + 1)", lit); }
+    var hint = ["%(i + 1)", if i == 0 { "pad_lt" } else { "pad_rt" }];
+    var column = hintColumn([hint]);
+    for row in range(layout.tall) { line(1, y + row, inner, if row == 0 { BLANK[:column] .. key } else { "" }, "#a0a0a0", "%(i + 1)", lit); }
+    drawHint(1, y, hint, if lit { "#ffffff" } else { "#a0a0a0" });
     y += layout.tall;
   }
   for ring in hero.rings { say(ring->name(game.lore), "#a0a0a0"); }
@@ -334,7 +378,12 @@ fun sidebar(game, width, rows, describe, commands) {
   }
   // The commands, at the bottom: each a button as well as a key.
   var top = rows - #commands - 1;
-  for i, command in commands { button(1, top + i, inner, command[0], "#707088", command[1]); }
+  var hints = for command in commands { command[4] };
+  var column = math.max(4, hintColumn(hints));
+  for i, command in commands {
+    button(1, top + i, inner, BLANK[:column] .. command[0], "#707088", command[1]);
+    drawHint(1, top + i, command[4], if over(1, top + i, inner) { "#ffffff" } else { "#707088" });
+  }
   // What is under the pointer, wrapped to the room left above them; what
   // does not fit ends in "...".
   y += 1;
@@ -357,17 +406,25 @@ fun sidebar(game, width, rows, describe, commands) {
 // Long lines wrap, and a choice takes as many rows as the layout says
 // (`tall`), so that a finger hits it.
 fun box(x, y, width, lines, menu, back) {
-  if menu != nil and back != false { lines = lines .. [["", nil], ["esc  back", "#8080c0", "escape"]]; }
+  if menu != nil and back != false { lines = lines .. [["", nil], ["back", "#8080c0", "escape"]]; }
+  // The hint of a choice: that of its key, or the one the line has.
+  var hints = [];
+  for line in lines {
+    hints->push(if #line < 3 { nil } else if #line > 3 { line[3] } else { shown(line[2]) });
+  }
+  var given = for hint in hints { if hint != nil { hint } };
+  var column = hintColumn(given);
   var rows = [];
   var last = nil;
-  for line in lines {
-    var parts = if line[0] == "" { [""] } else { wrap(line[0], width) };
+  for n, line in lines {
     var key = if #line > 2 { line[2] } else { nil };
+    var room = if key == nil { width } else { width - column };
+    var parts = if line[0] == "" { [""] } else { wrap(line[0], room) };
     if key != nil and key != last { clicks.choices->push(key); }
     last = key;
-    for part in parts { rows->push([part, line[1], key, #clicks.choices - 1]); }
+    for i, part in parts { rows->push([if key == nil { part } else { BLANK[:column] .. part }, line[1], key, #clicks.choices - 1, if i == 0 { hints[n] } else { nil }]); }
     if key != nil {
-      for i in range(layout.tall - 1) { rows->push(["", line[1], key, #clicks.choices - 1]); }
+      for i in range(layout.tall - 1) { rows->push(["", line[1], key, #clicks.choices - 1, nil]); }
     }
   }
   screen.fill(x - 1, y - 1, width + 2, #rows + 2, " ", nil, "#000000");
@@ -385,11 +442,11 @@ fun box(x, y, width, lines, menu, back) {
   for i, row in rows {
     if row[2] == nil {
       screen.print(x, y + i, row[0], row[1]);
-    } else if menu != nil {
-      line(x, y + i, width, row[0], row[1], row[2], row[3] == menu.cursor);
-    } else {
-      button(x, y + i, width, row[0], row[1], row[2]);
+      continue;
     }
+    var lit = if menu != nil { row[3] == menu.cursor } else { over(x, y + i, width) };
+    line(x, y + i, width, row[0], row[1], row[2], lit);
+    if row[4] != nil { drawHint(x, y + i, row[4], if lit { "#ffffff" } else { row[1] }); }
   }
 }
 
@@ -403,7 +460,7 @@ fun cover(cols, rows) {
 // Lines that turn the pages of a list, when there are more than one.
 fun pageLines(page, pages) {
   if pages <= 1 { return []; }
-  return [["", nil], ["<  previous page     page %(page + 1) of %(pages)", "#8080c0", "left"], [">  next page", "#8080c0", "right"]];
+  return [["", nil], ["previous page     page %(page + 1) of %(pages)", "#8080c0", "left"], ["next page", "#8080c0", "right"]];
 }
 
 // How an item of the pack is in use, if it is.
@@ -422,7 +479,7 @@ fun pack(game, menu, x, y, width) {
   if menu.mode == "item" {
     var item = menu.item;
     var i = hero.backpack->find(item);
-    lines->push([LETTERS[i % layout.page] .. ") " .. item->name(game.lore) .. using(hero, item), "#ffffff"]);
+    lines->push([item->name(game.lore) .. using(hero, item), "#ffffff"]);
     lines->push(["", nil]);
     for line in wrap(item->describe(game.lore, hero.strength), width) { lines->push([line, "#a0a0a0"]); }
     lines->push(["", nil]);
@@ -433,9 +490,9 @@ fun pack(game, menu, x, y, width) {
       "key" { "use" }
       "ring" { if item in hero.rings { "take off" } else { "put on" } }
     } else { "wear" };
-    lines->push(["u  %(use)", "#8080c0", "u"]);
-    lines->push(["t  throw", "#8080c0", "t"]);
-    lines->push(["d  drop", "#8080c0", "d"]);
+    lines->push([use, "#8080c0", "u"]);
+    lines->push(["throw", "#8080c0", "t"]);
+    lines->push(["drop", "#8080c0", "d"]);
   } else {
     var title = match menu.mode {
       "pack" { "Your pack" }
@@ -453,7 +510,7 @@ fun pack(game, menu, x, y, width) {
         "identify" { item != menu.scroll and not item->known(game.lore) }
       } else { item.kind.category == "weapon" or item.kind.category == "armour" };
       var letter = LETTERS[hero.backpack->find(item) % layout.page];
-      lines->push([letter .. ") " .. item->name(game.lore) .. using(hero, item), if usable { "#d0d0d0" } else { "#505050" }, letter]);
+      lines->push([item->name(game.lore) .. using(hero, item), if usable { "#d0d0d0" } else { "#505050" }, letter]);
     }
     if #hero.backpack == 0 { lines->push(["Nothing yet.", "#a0a0a0"]); }
     lines ..= pageLines(menu.page, pages(hero));
@@ -475,7 +532,7 @@ fun moves(game, menu, x, y, width) {
     var slot = hero.slots->find(key);
     var used = if slot != nil { " (in use: %(slot + 1))" } else { "" };
     var wait = if movesData.ready(hero, key) { "" } else { ", ready in %(hero.cooldowns[key] - hero.turns)" };
-    lines->push([LETTERS[i] .. ") " .. move.name .. used .. wait .. ": " .. move.yours, if slot != nil { "#ffffff" } else { "#b0b0b0" }, LETTERS[i]]);
+    lines->push([move.name .. used .. wait .. ": " .. move.yours, if slot != nil { "#ffffff" } else { "#b0b0b0" }, LETTERS[i]]);
   }
   lines ..= pageLines(menu.page, pages);
   var seen = for key, count in hero.watched { if not (key in hero.moves) { "%(movesData.MOVES[key].name) %(count)/%(movesData.MOVES[key].learn)" } };
@@ -490,11 +547,11 @@ fun moves(game, menu, x, y, width) {
 fun pause(game, menu, x, y, width, tiled) {
   box(x, y, width, [
     ["Avernus", "#ffffff"], ["", nil],
-    ["?  help", "#d0d0d0", "?"],
-    ["m  messages", "#d0d0d0", "m"],
-    ["f2 tiles: %(if tiled { "on" } else { "off" })", "#d0d0d0", "f2"],
-    ["f3 layout: %(layout.name)", "#d0d0d0", "f3"],
-    ["q  save and leave", "#d0d0d0", "q"]
+    ["help and commands", "#d0d0d0", "?"],
+    ["messages", "#d0d0d0", "m"],
+    ["tiles: %(if tiled { "on" } else { "off" })", "#d0d0d0", "f2"],
+    ["layout: %(layout.name)", "#d0d0d0", "f3"],
+    ["save and leave", "#d0d0d0", "q"]
   ], menu, nil);
 }
 
@@ -502,7 +559,23 @@ fun pause(game, menu, x, y, width, tiled) {
 // with its line that goes back.
 fun height(texts, choices) { return texts + (choices + 1) * layout.tall + 1; }
 
-fun helpScreen(menu, x, y, width) { box(x, y, width, [["How to play", "#ffffff"], ["", nil]] .. help(), menu, nil); }
+// The help: how to play, then every command, each a line that can be
+// chosen to do it. Where screens are wide and lines tall, the first page
+// is how to play and the commands follow by pages.
+fun helpPages() { return if layout.wide { 1 + (#COMMANDS + layout.page - 1) \ layout.page } else { 1 }; }
+fun helpScreen(menu, x, y, width) {
+  var lines = [["How to play", "#ffffff"], ["", nil]];
+  var list = COMMANDS;
+  if layout.wide { list = if menu.page == 0 { [] } else { COMMANDS[(menu.page - 1) * layout.page:math.min(#COMMANDS, menu.page * layout.page)] }; }
+  if not layout.wide or menu.page == 0 {
+    for text in INTRO[device] { lines->push([text, "#b0b0b0"]); }
+    if #list > 0 { lines->push(["", nil]); }
+  }
+  for command in list {
+    lines->push([(if command.short != nil { command.short } else { command.label }) .. ": " .. command.about, "#d0d0d0", command.keys[0], shownCommand(command)]);
+  }
+  box(x, y, width, lines .. pageLines(menu.page, helpPages()), menu, nil);
+}
 
 // What the hero is doing while it aims or looks around: the word for it,
 // and the name of the button that does it.
@@ -528,7 +601,7 @@ fun aiming(game, menu, x, y, width, seen) {
   var lines = [[text, "#d0d0d0"]];
   if layout.right == 0 {
     var enter = if menu.look == true { "go there, or attack" } else { verb[1] };
-    lines ..= [["enter  %(enter)", "#8080c0", "enter"], ["tab  next monster", "#8080c0", "tab"], ["esc  back", "#8080c0", "escape"]];
+    lines ..= [[enter, "#8080c0", "enter"], ["next monster", "#8080c0", "tab"], ["back", "#8080c0", "escape"]];
   }
   box(x, y + 1, width, lines, nil, nil);
 }
@@ -575,15 +648,15 @@ fun ending(game, menu, x, y) {
   } else {
     [["You die on depth %(game.level.depth),", "#ffffff"], ["killed by %(by) after %(hero.turns) turns.", "#ffffff"]]
   };
-  lines ..= [["", nil], ["n    play again", "#8080c0", "n"], ["r    replay", "#8080c0", "r"], ["q    leave", "#8080c0", "q"]];
+  lines ..= [["", nil], ["play again", "#8080c0", "n"], ["replay", "#8080c0", "r"], ["leave", "#8080c0", "q"]];
   var width = 0;
-  for line in lines { width = math.max(width, #line[0]); }
+  for line in lines { width = math.max(width, #line[0] + 3); }
   // No way back from here: the box has no line for it.
   box(x - width \ 2, y - (2 + 3 * layout.tall) \ 2, width, lines, menu, false);
 }
 
 return [
-  page = page, arrange = arrange, arranged = arranged, LAYOUTS = LAYOUTS, buttons = buttons, replayCommands = replayCommands, aimCommands = aimCommands, letterIndex = letterIndex, moves = moves, pause = pause, cover = cover, height = height, helpScreen = helpScreen, pointed = pointed, choice = choice, choices = choices, label = label, pages = pages, pick = pick, load = load,
+  page = page, arrange = arrange, arranged = arranged, LAYOUTS = LAYOUTS, buttons = buttons, replayCommands = replayCommands, aimCommands = aimCommands, letterIndex = letterIndex, moves = moves, pause = pause, used = used, PAD = PAD, helpPages = helpPages, cover = cover, height = height, helpScreen = helpScreen, pointed = pointed, choice = choice, choices = choices, label = label, pages = pages, pick = pick, load = load,
   COMMANDS = COMMANDS, sideCommands = sideCommands, REPLAY_COMMANDS = REPLAY_COMMANDS, progress = progress, replayBar = replayBar,
   begin = begin, hit = hit, button = button, wrap = wrap,
   LISTED = LISTED, Log = Log, sidebar = sidebar, pack = pack, aiming = aiming, messages = messages, ending = ending];
