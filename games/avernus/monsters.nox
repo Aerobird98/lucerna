@@ -22,6 +22,7 @@
 //   unknown item when all is calm, if curious, and drink an unknown potion
 //   when about to die. A breed knows some items from the start, and may
 //   or may not learn the rest by using them (learns.items).
+// - It fights by the rules of tactics.nox, the same as the hero's autopilot.
 // - Each makes the moves of its breed (moves.nox), and learns those its
 //   breed lists in learns.moves by seeing them made, as the hero does.
 import turn;
@@ -31,6 +32,7 @@ import actions;
 import items;
 import stats;
 import moves;
+import tactics;
 
 def BREEDS = [
   rat = [
@@ -178,7 +180,7 @@ class Monster is turn.Actor {
     if self.breed.flees and self.hp * FLEE_AT <= self.maxHp { self.fleeing = true; }
     if self.fleeing and self.hp >= self.maxHp { self.fleeing = false; }
     if self.fleeing {
-      var away = self->downhill(game, game->safety());
+      var away = tactics.downhill(game, self, game->safety(), game.hero);
       if away != nil { return away; }
       // Cornered: it fights.
       if close { return self->toward(hero.x, hero.y); }
@@ -189,7 +191,7 @@ class Monster is turn.Actor {
     if #hurt > 0 and not close {
       var toMates = rl.dijkstra(game.level.cost, hurt);
       if toMates->get(self.x, self.y) > 2 {
-        var step = self->downhill(game, toMates);
+        var step = tactics.downhill(game, self, toMates, game.hero);
         if step != nil { return step; }
       }
       return actions.Rest();
@@ -197,16 +199,10 @@ class Monster is turn.Actor {
 
     if self.target == nil { return self->wander(game); }
     if sees {
-      var move = moves.choose(game, self);
-      if move != nil { return move; }
-      var shot = self->aim(game);
-      if shot != nil { return shot; }
-      var step = self->downhill(game, game->toHero());
-      if step != nil { return step; }
-      return actions.Rest();
+      return tactics.attack(game, self, hero, game->toHero(), self.pack, game.dice);
     }
     // Out of sight: up the hero's scent, the freshest neighbour first.
-    var trail = self->downhill(game, game->trail());
+    var trail = tactics.downhill(game, self, game->trail(), game.hero);
     if trail != nil { return trail; }
     if self.target[0] != self.x or self.target[1] != self.y {
       var path = rl.path(game.level.cost, self.x, self.y, self.target[0], self.target[1]);
@@ -219,23 +215,6 @@ class Monster is turn.Actor {
     // Lost the hero: back to wandering.
     self.target = nil;
     return self->wander(game);
-  }
-
-  // Now and then, a throw or a bolt at the hero from afar, when nothing is in the way
-  // and no mate would be splashed.
-  fun aim(self, game) {
-    var hero = game.hero;
-    if not self.breed.throws or not game.dice->chance(0.5) { return nil; }
-    var item = items.missile(self);
-    if item == nil or not game->clearShot(self, hero.x, hero.y) { return nil; }
-    if math.max(math.abs(self.x - hero.x), math.abs(self.y - hero.y)) < 2 { return nil; }
-    if item.kind.category == "potion" {
-      for mate in self.pack {
-        if mate->alive() and math.abs(mate.x - hero.x) <= 1 and math.abs(mate.y - hero.y) <= 1 { return nil; }
-      }
-    }
-    if item.kind.bolt == true { return actions.Use(item, [hero.x, hero.y]); }
-    return actions.Throw(item, hero.x, hero.y);
   }
 
   // An item in sight to go and pick up, for those that carry: the nearest
@@ -277,34 +256,12 @@ class Monster is turn.Actor {
     if leader != self and math.abs(self.x - leader.x) <= 2 and math.abs(self.y - leader.y) <= 2 and leader.goal == goal and game.dice->chance(0.5) {
       return actions.Rest();
     }
-    var step = self->downhill(game, game->waypoint(goal));
+    var step = tactics.downhill(game, self, game->waypoint(goal), game.hero);
     if step == nil and leader == self { leader.goal = nil; }
     return if step != nil { step } else { actions.Rest() };
   }
 
   fun toward(self, x, y) { return actions.Walk(x - self.x, y - self.y); }
-
-  // A step to the lowest free neighbour lower than here, or nil.
-  fun downhill(self, game, distances) {
-    var map = game.level;
-    var best = distances->get(self.x, self.y);
-    var step = nil;
-    for dy in range(-1, 2) {
-      for dx in range(-1, 2) {
-        var x = self.x + dx;
-        var y = self.y + dy;
-        var value = distances->get(x, y);
-        if value == nil or value >= best or not map->passable(x, y) { continue; }
-        if dx != 0 and dy != 0 and (not map->passable(self.x + dx, self.y) or not map->passable(self.x, self.y + dy)) { continue; }
-        var other = game->actorAt(x, y);
-        if other != nil and other != game.hero { continue; }
-        best = value;
-        step = [dx, dy];
-      }
-    }
-    if step == nil { return nil; }
-    return actions.Walk(step[0], step[1]);
-  }
 
   fun describe(self) {
     var state = if self.asleep { "It is asleep." } else if self.fleeing { "It is running away." } else if self.target != nil { "It is hunting you." } else { "It is wandering." };

@@ -5,6 +5,14 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.29.0 (2026-12-12)
+
+Avernus fights on autopilot:
+
+- `games/avernus/tactics.nox` holds how to fight (a move, a throw or bolt now and then, a step closer or a blow), taken out of the monsters; monsters fight by it as before, and so does the hero's new autopilot
+- A click on a monster in the sidebar's list, or on one farther away on the map, fights it: the hero takes care of its things as on any autopilot (a known potion of healing, a better weapon), makes its moves, throws what it would spare and strikes. Messages do not stop it; it stops when the monster dies, another creature comes into view, the hero falls to a third of its health, it loses the monster, or on a key or click
+- `Game.disturb` leaves a steady autopilot going; a key or a click stops any
+
 ## 0.28.2 (2026-12-12)
 
 Avernus's texts, read through (save version 0.28):

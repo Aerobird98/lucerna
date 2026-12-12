@@ -5,6 +5,7 @@ import rl;
 import actions;
 import level;
 import items;
+import tactics;
 
 // A step of the autopilot: careful, it leaves what would slow the hero.
 fun careful(dx, dy) {
@@ -17,6 +18,7 @@ fun stepTo(hero, x, y) { return careful(x - hero.x, y - hero.y); }
 // Walks a path of [x, y] cells, from a click or to the stairs.
 class Travel {
   var name = "travelling";
+  var steady = false;   // Whether messages leave it going (Game.disturb).
   var path;
   fun init(self, path) { self.path = path; }
   fun next(self, game) {
@@ -42,6 +44,7 @@ fun toStairs(game) {
 // again, by a Dijkstra map; when none is left, to the stairs.
 class Explore {
   var name = "exploring";
+  var steady = false;   // Whether messages leave it going (Game.disturb).
   fun next(self, game) {
     var map = game.level;
     var hero = game.hero;
@@ -66,6 +69,7 @@ class Explore {
 // s); the fifth finds every secret door in sight nearby.
 class Searching {
   var name = "searching";
+  var steady = false;   // Whether messages leave it going (Game.disturb).
   var turns = 0;
   fun next(self, game) {
     if self.turns == 5 { return nil; }
@@ -79,6 +83,7 @@ class Searching {
 // a change in the walls around, such as a side passage or a room's edge.
 class Run {
   var name = "running";
+  var steady = false;   // Whether messages leave it going (Game.disturb).
   var dx, dy;
   var around;   // Which neighbours were open at the step before.
   var steps = 0;
@@ -108,12 +113,58 @@ class Run {
 // Rests until the hero is well again.
 class Resting {
   var name = "resting";
+  var steady = false;   // Whether messages leave it going (Game.disturb).
   fun next(self, game) {
     if game.hero.hp >= game.hero.maxHp { return nil; }
     return actions.Rest();
   }
 }
 
+// Fights one monster, by the rules the monsters fight by (tactics.nox):
+// moves, throws and blows, and what the hero takes care of first on any
+// autopilot (Hero.choose: a known potion of healing, a better weapon).
+// Messages do not stop it. It stops when the monster dies, when another
+// creature comes into view, when the hero is badly hurt, or when it loses
+// the monster; a key or a click stops it as well.
+class Fight {
+  var name = "fighting";
+  var steady = true;
+  var target;
+  var known;     // The monsters in view when it started, and since.
+  var last;      // Where the target was seen last.
+  fun init(self, target, known) {
+    self.target = target;
+    self.known = known;
+    self.last = [target.x, target.y];
+  }
+  fun next(self, game) {
+    var hero = game.hero;
+    var target = self.target;
+    if not target->alive() { return nil; }
+    for monster in game->visible() {
+      if not (monster in self.known) { return nil; }   // "You see ..." tells.
+    }
+    if hero.hp * 3 <= hero.maxHp {
+      game->say("You are badly hurt: you stop fighting.");
+      return nil;
+    }
+    if game->sees(target) {
+      self.last = [target.x, target.y];
+      var toTarget = rl.dijkstra(game.level.knownCost, [[target.x, target.y]]);
+      return tactics.attack(game, hero, target, toTarget, [], game.whims);
+    }
+    // Out of sight: to where it was seen last, and no farther.
+    if hero.x != self.last[0] or hero.y != self.last[1] {
+      var path = rl.path(game.level.knownCost, hero.x, hero.y, self.last[0], self.last[1]);
+      if path != nil and #path > 0 and game->actorAt(path[0][0], path[0][1]) == nil {
+        return stepTo(hero, path[0][0], path[0][1]);
+      }
+    }
+    game->say("You lose sight of %(target.name).");
+    return nil;
+  }
+}
+
 // The classes that share a name with an action have their own, for a
 // snapshot of the game (see serial in Nox), which finds classes by name.
-return [Travel = Travel, Explore = Explore, Rest = Resting, Search = Searching, Run = Run, toStairs = toStairs];
+return [Travel = Travel, Explore = Explore, Rest = Resting, Search = Searching, Run = Run, Fight = Fight, toStairs = toStairs];
