@@ -6,16 +6,22 @@
 import math;
 import magic;
 
-def GLYPHS = [potion = "!", scroll = "?", weapon = "(", armour = "[", ring = "="];
+def GLYPHS = [potion = "!", scroll = "?", weapon = "(", armour = "[", ring = "=", key = "-"];
 
 // What an item weighs, in points of strength it takes to carry it: by its
 // category, or its kind's own weight. What an actor carries all together
 // is its load (see stats.refresh): over its strength it slows the actor
 // and makes it louder, and at IMMOBILE times its strength it cannot move.
-def WEIGHTS = [potion = 0.2, scroll = 0.1, ring = 0.05];
+def WEIGHTS = [potion = 0.2, scroll = 0.1, ring = 0.05, key = 0.05];
 def IMMOBILE = 1.5;
 
 def KINDS = [
+  // Never found by chance: machines.nox puts one on a level for each
+  // locked door, and it does not leave the level.
+  key = [
+    category = "key", name = "key", frequency = 0, tint = "#ffd040",
+    about = "It opens a locked door of this level, once: walk into the door. It does not leave the level."
+  ],
   healing = [
     category = "potion", name = "healing", frequency = 30,
     about = "It heals every wound."
@@ -240,6 +246,14 @@ fun canCarry(actor, item) { return actor.load + weightOf(item) < actor.strength 
 fun burdens(actor, item) { return actor.load + weightOf(item) > actor.strength; }
 fun immobile(actor) { return actor.load >= actor.strength * IMMOBILE; }
 
+// The key an actor carries, if any.
+fun keyOf(actor) {
+  for item in actor.backpack {
+    if item.kind.category == "key" { return item; }
+  }
+  return nil;
+}
+
 // Whether an actor is using an item: holding, wearing or on a finger.
 fun inUse(actor, item) { return item == actor.weapon or item == actor.armour or item in actor.rings; }
 
@@ -254,11 +268,14 @@ class Item {
   var strength;         // What a weapon or armour asks of its user.
   var slays;            // The kind of monster of a suffix of slaying or immunity.
   var seen = false;    // By the hero, on the floor.
+  var vault;           // On an altar: the place of its vault in the level's
+                       // machines, plus 1.
 
   fun init(self, key) {
     self.key = key;
     self.kind = KINDS[key];
     if self.kind.category == "ring" { self.suffix = key; }
+    if self.kind.category == "key" { self.revealed = true; }   // Nothing to learn about.
     self.strength = self.kind.strength;
   }
 
@@ -275,6 +292,7 @@ class Item {
 
   fun color(self, lore) {
     var look = lore.looks[self.key];
+    if self.kind.tint != nil { return self.kind.tint; }
     return if look != nil { look[1] } else { "#c0c0d0" };
   }
 
@@ -315,6 +333,7 @@ class Item {
   // strength: the reader's, for how well a weapon or armour would serve.
   fun describe(self, lore, strength) {
     var kind = self.kind;
+    if kind.category == "key" { return kind.about; }
     if kind.category == "potion" or kind.category == "scroll" {
       if not lore->knows(self.key) { return "You do not know what it does until you try it."; }
       return kind.about;
@@ -431,12 +450,15 @@ fun gamble(actor, danger, calm, dice) {
 // A random item for a level, weighted by frequency. As in Brogue, two in
 // five weapons and armours are enchanted, half of those for the worse; the
 // others may carry a suffix, more likely the weaker they are. A ring is
-// cursed (below zero) one time in three.
-fun random(dice, depth, kinds) {
+// cursed (below zero) one time in three. only: the categories to pick
+// from, or nil for any.
+fun random(dice, depth, kinds, only) {
+  var fits = fun(kind) { return only == nil or kind.category in only; };
   var total = 0;
-  for key, kind in KINDS { total += kind.frequency; }
+  for key, kind in KINDS { if fits(kind) { total += kind.frequency; } }
   var roll = dice->int(1, total);
   for key, kind in KINDS {
+    if not fits(kind) { continue; }
     roll -= kind.frequency;
     if roll <= 0 {
       var item = Item(key);
@@ -462,7 +484,7 @@ fun random(dice, depth, kinds) {
 }
 
 return [
-  KINDS = KINDS, Item = Item, Lore = Lore, random = random, choose = choose, gamble = gamble, missile = missile,
+  KINDS = KINDS, Item = Item, Lore = Lore, random = random, keyOf = keyOf, choose = choose, gamble = gamble, missile = missile,
   target = target, inUse = inUse, WEIGHTS = WEIGHTS, IMMOBILE = IMMOBILE, weightOf = weightOf, load = load,
   canCarry = canCarry, burdens = burdens, immobile = immobile, enchantOf = enchantOf, damageOf = damageOf, accuracyOf = accuracyOf, armourOf = armourOf
 ];

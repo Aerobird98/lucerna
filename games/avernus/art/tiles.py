@@ -1,5 +1,5 @@
 # Draws games/avernus/tiles.png: the example game's tiles, 8 pixels a side
-# like the built-in font, one row of 16. Hand-drawn tiles can replace the
+# like the built-in font, in rows of 16. Hand-drawn tiles can replace the
 # picture; keep the order (see TILES in level.nox) and the frames of an
 # animation side by side.
 #
@@ -29,6 +29,10 @@ PALETTE = {
     "V": (70, 50, 34, 255),
     "e": (230, 230, 230, 255),  # stairs
     "E": (120, 120, 140, 255),
+    "i": (200, 208, 232, 255),  # iron
+    "I": (96, 104, 136, 255),
+    "a": (208, 192, 144, 255),  # altar
+    "A": (128, 112, 80, 255),
 }
 
 WALL = [
@@ -117,14 +121,45 @@ FIRE = [
     ["..y.....", "..oy..y.", ".yoo.yo.", ".oorrooy", "yorrrroo", "oorrrroo", "orrrrrro", ".rrrrrr.",],
 ]
 
-TILES = [WALL, FLOOR, DOOR, OPEN_DOOR, STAIRS] + TORCH + FUNGUS + GRASS + [VENT] + FIRE
+LOCKED = [
+    "dIIIIIId",
+    "diiIiiid",
+    "diiIiiid",
+    "diiIyyid",
+    "diiIykid",
+    "diiIiiid",
+    "diiIiiid",
+    "dIIIIIId",
+]
+ALTAR = [
+    "........",
+    "........",
+    ".aaaaaa.",
+    ".AaaaaA.",
+    "..AaaA..",
+    "..AaaA..",
+    ".AaaaaA.",
+    ".AAAAAA.",
+]
+CAGE = [
+    ".IIIIII.",
+    ".i.i.i..",
+    ".i.i.i..",
+    ".iaiaia.",
+    ".iaiaiA.",
+    ".iAiaiA.",
+    ".iaiaiA.",
+    ".IIIIII.",
+]
 
-image = Image.new("RGBA", (16 * S, S), (0, 0, 0, 0))
+TILES = [WALL, FLOOR, DOOR, OPEN_DOOR, STAIRS] + TORCH + FUNGUS + GRASS + [VENT] + FIRE + [LOCKED, ALTAR, CAGE]
+
+image = Image.new("RGBA", (16 * S, (len(TILES) + 15) // 16 * S), (0, 0, 0, 0))
 for i, tile in enumerate(TILES):
     assert len(tile) == S and all(len(r) == S for r in tile), i
     for y, row in enumerate(tile):
         for x, c in enumerate(row):
             if PALETTE[c] is not None:
-                image.putpixel((i * S + x, y), PALETTE[c])
+                image.putpixel((i % 16 * S + x, i // 16 * S + y), PALETTE[c])
 image.save(os.path.join(os.path.dirname(__file__), "..", "tiles.png"))
 print(len(TILES), "tiles")
