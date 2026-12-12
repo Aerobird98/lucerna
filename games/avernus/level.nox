@@ -2,6 +2,7 @@
 // what the hero remembers of it.
 import rl;
 import math;
+import rooms;
 
 def WALL = 0;
 def FLOOR = 1;
@@ -25,7 +26,8 @@ def BRIDGE = 17;     // Wood over a chasm; it burns.
 // What is on a level besides its rooms and corridors (torches, grass,
 // vents and all that is to come) is built by machines.nox.
 def SECRET_CHANCE = 0.15;   // Of a door being secret, where it may be.
-def SHAPES = 0.4;           // Of a room being a cross, round or a cave.
+def CAVES = 0.12;           // Of a room being a cave,
+def PLANNED = 0.35;         // and of it being one drawn by hand (rooms.nox).
 def LOOP = 40;              // A door makes a loop where the way round is
                             // longer than this.
 
@@ -39,6 +41,24 @@ def LOOP = 40;              // A door makes a loop where the way round is
 def POOLS = [
   lake = [inside = DEEP, crossing = WATER, rim = WATER, tries = 2, chance = 0.6, last = true, size = [49, 27], floor = 20],
   chasm = [inside = CHASM, crossing = BRIDGE, rim = nil, tries = 1, chance = 0.4, last = false, size = [37, 21], floor = 20]
+];
+// What the marks of a room drawn by hand (rooms.nox) are: the tile, and
+// whether a thing lies there to be found.
+def MARKS = [
+  ("T") = [tile = TORCH],
+  ("\"") = [tile = GRASS],
+  ("f") = [tile = FUNGUS],
+  ("~") = [tile = WATER],
+  ("W") = [tile = DEEP],
+  (":") = [tile = CHASM],
+  ("=") = [tile = BRIDGE],
+  ("+") = [tile = DOOR],
+  ("?") = [tile = FLOOR, cache = true]
+];
+// The tiles that shine, wherever they are.
+def LIGHTS = [
+  (TORCH) = [radius = 7, color = "#ff9840"],
+  (FUNGUS) = [radius = 2.5, color = "#309080"]
 ];
 def SHRINK = [1, 0.8, 0.6, 0.45, 0.33];
 def POOL_TRIES = 8;         // Places tried for each size.
@@ -62,6 +82,7 @@ class Level {
   var gas = [=];       // By cell index (y * width + x): [kind, volume].
   var fire = [=];      // By cell index: turns left to burn.
   var vents = [];      // [x, y] of every vent.
+  var caches = [];     // [x, y] where a room drawn by hand keeps a thing.
   var machines = [];   // What machines.nox built here: [name, gate, size].
   var claimed;         // The cells of a machine that keeps its place to
                        // itself: its place in machines plus 1, or 0.
@@ -75,9 +96,22 @@ class Level {
     self.height = height;
     // Tries at a room in proportion to the area, so any size is as full,
     // and enough of them that rooms take most of the level; rooms a
-    // little bigger than the default, two in five of another shape than a
-    // rectangle; and a door for a loop wherever the way round is long.
-    var made = rl.dungeon(width, height, dice, [roomTries = width * height \ 20, roomSize = 5, shapes = SHAPES, loopLength = LOOP]);
+    // little bigger than the default, some of them caves and some drawn
+    // by hand; and a door for a loop wherever the way round is long.
+    var plans = [];
+    for plan in rooms.PLANS {
+      if plan.depth != nil and (depth < plan.depth[0] or depth > plan.depth[1]) { continue; }
+      if last and plan.last == false { continue; }
+      plans->push(plan);
+    }
+    var rock = "#";
+    for mark, meaning in MARKS {
+      if blocked(meaning.tile) { rock ..= mark; }
+    }
+    var made = rl.dungeon(width, height, dice, [
+      roomTries = width * height \ 20, roomSize = 5, caves = CAVES, plans = plans, planned = PLANNED, solid = rock,
+      loopLength = LOOP
+    ]);
     self.tiles = made.tiles;
     self.rooms = made.rooms;
     self.cost = rl.field(width, height);
@@ -97,6 +131,17 @@ class Level {
     }
     for y in range(height) {
       for x in range(width) { self->setTile(x, y, self.tiles->get(x, y)); }
+    }
+    for room in self.rooms {
+      if room.shape != "plan" { continue; }
+      room.name = plans[room.plan].name;
+      for mark in room.marks {
+        var meaning = MARKS[mark[2]];
+        assert(meaning != nil, "the room \"" .. room.name .. "\" has a mark that level.MARKS does not: " .. mark[2]);
+        self->setTile(mark[0], mark[1], meaning.tile);
+        if LIGHTS[meaning.tile] != nil { self->shine(mark[0], mark[1], LIGHTS[meaning.tile]); }
+        if meaning.cache == true { self.caches->push([mark[0], mark[1]]); }
+      }
     }
 
     // The hero starts in the middle of a room; the stairs are in the
@@ -207,6 +252,9 @@ class Level {
   }
 
   fun tile(self, x, y) { return self.tiles->get(x, y); }
+
+  // A light at x, y: [radius, color].
+  fun shine(self, x, y, light) { self.lights->push([x, y, light.radius, light.color]); }
 
   fun setTile(self, x, y, tile) {
     self.tiles->set(x, y, tile);
@@ -320,6 +368,6 @@ def NAMES = [
 return [
   WALL = WALL, FLOOR = FLOOR, DOOR = DOOR, OPEN_DOOR = OPEN_DOOR, STAIRS = STAIRS, SECRET_DOOR = SECRET_DOOR,
   TORCH = TORCH, FUNGUS = FUNGUS, GRASS = GRASS, VENT = VENT, LOCKED = LOCKED, ALTAR = ALTAR, CAGE = CAGE, BARRICADE = BARRICADE, WATER = WATER, DEEP = DEEP, CHASM = CHASM, BRIDGE = BRIDGE,
-  solid = solid, blocked = blocked,
+  solid = solid, blocked = blocked, MARKS = MARKS, LIGHTS = LIGHTS,
   LOOKS = LOOKS, NAMES = NAMES, TILES = TILES, FIRE_TILE = FIRE_TILE, Level = Level
 ];

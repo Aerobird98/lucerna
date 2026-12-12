@@ -1,0 +1,245 @@
+// Rooms drawn by hand. The level generator (rl.dungeon) puts them down
+// among its own rectangles and caves, turned and mirrored any way, so a
+// plan is drawn once. To add a room, draw it here: nothing else needs to
+// know.
+//
+// A plan is rows of text of an odd width and height: '.' is floor, '#' is
+// rock, and every other character is a mark that level.MARKS gives a
+// meaning to (a torch, water, grass, a door, a thing to find...). The
+// floor must hang together, with the middle of the plan a part of it, and
+// reach each of the four sides at an even row or column counted from 0,
+// so that a door can lead on from there. rl.dungeon refuses a plan that
+// does not.
+//
+// weight: how often it is picked, next to the others (1 if left out).
+// depth: the first and the last depth it is found at (any if left out).
+// last: false for a room that needs a level below it.
+def PLANS = [
+  // Plain shapes.
+  [name = "cross", weight = 4, rows = [
+    "##...##",
+    "##...##",
+    ".......",
+    ".......",
+    ".......",
+    "##...##",
+    "##...##"
+  ]],
+  [name = "long cross", weight = 3, rows = [
+    "####...####",
+    "####...####",
+    "...........",
+    "...........",
+    "...........",
+    "####...####",
+    "####...####"
+  ]],
+  [name = "round", weight = 4, rows = [
+    "#.....#",
+    ".......",
+    ".......",
+    ".......",
+    ".......",
+    ".......",
+    "#.....#"
+  ]],
+  [name = "great round", weight = 3, rows = [
+    "###.....###",
+    "#.........#",
+    "#.........#",
+    "...........",
+    "...........",
+    "...........",
+    "...........",
+    "...........",
+    "#.........#",
+    "#.........#",
+    "###.....###"
+  ]],
+  [name = "diamond", weight = 2, rows = [
+    "####.####",
+    "###...###",
+    "##.....##",
+    "#.......#",
+    ".........",
+    "#.......#",
+    "##.....##",
+    "###...###",
+    "####.####"
+  ]],
+  [name = "corner", weight = 3, rows = [
+    ".....####",
+    ".....####",
+    ".....####",
+    ".....####",
+    ".........",
+    ".........",
+    "........."
+  ]],
+  // Halls.
+  [name = "pillared hall", weight = 3, rows = [
+    ".............",
+    ".#.#.#.#.#.#.",
+    ".............",
+    ".............",
+    ".............",
+    ".#.#.#.#.#.#.",
+    "............."
+  ]],
+  [name = "colonnade", weight = 2, rows = [
+    "...............",
+    ".#.T.#.#.#.T.#.",
+    "...............",
+    ".#.T.#.#.#.T.#.",
+    "..............."
+  ]],
+  [name = "torchlit aisle", weight = 2, rows = [
+    ".....",
+    "T...T",
+    ".....",
+    ".....",
+    ".....",
+    "T...T",
+    ".....",
+    ".....",
+    ".....",
+    "T...T",
+    "....."
+  ]],
+  [name = "crypt", weight = 2, rows = [
+    ".#.#.#.#.#.#.",
+    ".#.#.#.#.#.#.",
+    ".............",
+    ".............",
+    ".............",
+    ".#.#.#.#.#.#.",
+    ".#.#.#.#.#.#."
+  ]],
+  [name = "rotunda", weight = 2, rows = [
+    "####...####",
+    "##.......##",
+    "#..T...T..#",
+    "#.........#",
+    "...........",
+    "...........",
+    "...........",
+    "#.........#",
+    "#..T...T..#",
+    "##.......##",
+    "####...####"
+  ]],
+  [name = "four chambers", weight = 2, rows = [
+    ".....#.....",
+    ".....#.....",
+    "...........",
+    ".....#.....",
+    ".....#.....",
+    "##.#...#.##",
+    ".....#.....",
+    ".....#.....",
+    "...........",
+    ".....#.....",
+    ".....#....."
+  ]],
+  [name = "gatehouse", weight = 1, rows = [
+    ".....#.....",
+    ".....T.....",
+    ".....+.....",
+    ".....T.....",
+    ".....#....."
+  ]],
+  // Green and wet.
+  [name = "garden", weight = 2, rows = [
+    ".\"\"\"\"\"\"\".",
+    "\"\"\"~~~\"\"\"",
+    "\"\"~~~~~\"\"",
+    "\"\"~~~~~\"\"",
+    "\"\"~~~~~\"\"",
+    "\"\"\"~~~\"\"\"",
+    ".\"\"\"\"\"\"\"."
+  ]],
+  [name = "overgrown hall", weight = 2, rows = [
+    "\"\"\".\"\"\"\"\"..",
+    "\"#\"\"\"#\"\"\"#.",
+    "\"\"\"\"\"\"\".\"\"\"",
+    ".\"\"\"\"\"\"\"\"\"\"",
+    "\"\"\"\".\"\"\"\"\"\"",
+    "\"#\"\"\"#\"\"\"#\"",
+    "..\"\"\"\"\".\"\"\""
+  ]],
+  [name = "flooded hall", weight = 2, rows = [
+    "...........",
+    ".#~~~#~~~#.",
+    ".~~~~~~~~~.",
+    ".~~~~~~~~~.",
+    ".~~~~~~~~~.",
+    ".#~~~#~~~#.",
+    "..........."
+  ]],
+  [name = "fungus grotto", weight = 2, rows = [
+    "##..f..##",
+    "#.......#",
+    "..f...#..",
+    "....f....",
+    ".#.....f.",
+    "#...f...#",
+    "##.....##"
+  ]],
+  [name = "island", weight = 2, rows = [
+    ".........",
+    "..WWWWW..",
+    ".WW...WW.",
+    ".W.....W.",
+    ".~..?..W.",
+    ".W.....W.",
+    ".WW...WW.",
+    "..WWWWW..",
+    "........."
+  ]],
+  [name = "moat", weight = 1, depth = [2, 99], rows = [
+    ".............",
+    ".WWWWW~WWWWW.",
+    ".W.........W.",
+    ".W.T.....T.W.",
+    ".W....?....W.",
+    ".W.T.....T.W.",
+    ".W.........W.",
+    ".WWWWW~WWWWW.",
+    "............."
+  ]],
+  // Over the deep.
+  [name = "bridge", weight = 2, last = false, rows = [
+    "...:::::...",
+    "...:::::...",
+    "...:::::...",
+    "...=====...",
+    "...:::::...",
+    "...:::::...",
+    "...:::::..."
+  ]],
+  [name = "keep over the abyss", weight = 1, depth = [2, 99], last = false, rows = [
+    ".........",
+    ".:::=:::.",
+    ".:.....:.",
+    ".:.....:.",
+    ".=..?..=.",
+    ".:.....:.",
+    ".:.....:.",
+    ".:::=:::.",
+    "........."
+  ]],
+  // With something kept inside.
+  [name = "sanctum", weight = 1, rows = [
+    "...........",
+    "...........",
+    "..T##+##T..",
+    "..#.....#..",
+    "..#..?..#..",
+    "..#.....#..",
+    "..T#####T..",
+    "...........",
+    "..........."
+  ]]
+];
+
+return [PLANS = PLANS];
