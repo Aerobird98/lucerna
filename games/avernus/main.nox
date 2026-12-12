@@ -45,7 +45,7 @@ def SAVE = "avernus.save";   // The saved game (see Game.save).
 def SNAPSHOT = "avernus.snapshot";   // A copy of it at a late action.
 def SNAPSHOT_EVERY = 500;  // Actions between two copies of the game, to go
                            // back to in a replay and to load from.
-def VERSION = "0.33";      // A game saved by another version is not
+def VERSION = "0.34";      // A game saved by another version is not
                            // played again: the same actions may not do the
                            // same there.
 def SAVE_EVERY = 25;       // Actions between two saves, besides on quitting.
@@ -322,9 +322,9 @@ class Game {
     var item = self->itemAt(actor.x, actor.y);
     if item == nil { return; }
     var name = item->name(self.lore);
-    // What lies on a vault's altar is taken by a step of one's own, never
-    // in passing by an autopilot or a monster.
-    if careful and item.vault != nil {
+    // What lies on an altar is taken by a step of one's own, never in
+    // passing by an autopilot or a monster.
+    if careful and self.level->tile(item.x, item.y) == level.ALTAR {
       if actor == self.hero { self.log->add("You leave %(name) on its altar: step on it yourself to take it."); }
       return;
     }
@@ -340,13 +340,15 @@ class Game {
     }
     self->give(actor, item);
     self.items = for other in self.items { if other != item { other } };
-    if item.vault != nil { self->cage(item); }
     if actor == self.hero {
       var burdened = if actor.load > actor.strength { " You are burdened." } else { "" };
       self.log->add("You now have %(name) (%(ui.label(#actor.backpack - 1))).%(burdened)");
     } else if self->sees(actor) {
       self->say("%(actor.Name) picks up %(name).");
     }
+    // What taking it sets off.
+    if item.vault != nil { self->cage(item); }
+    if item.trap != nil { machines.spring(self, item); }
   }
 
   // One thing of a vault taken: cages shut over the others.
@@ -639,7 +641,15 @@ class Game {
       for cell in flight.path {
         if self.level->tile(cell[0], cell[1]) == level.GRASS { terrain.ignite(self, cell[0], cell[1]); }
       }
-      terrain.ignite(self, flight.path[-1][0], flight.path[-1][1]);
+      // A barricade it stops at catches fire too.
+      var end = flight.path[-1];
+      for dy in range(-1, 2) {
+        for dx in range(-1, 2) {
+          if (dx == 0 and dy == 0) or self.level->tile(end[0] + dx, end[1] + dy) == level.BARRICADE {
+            terrain.ignite(self, end[0] + dx, end[1] + dy);
+          }
+        }
+      }
     }
     for hit in flight.hits {
       var victim = hit;
@@ -1035,8 +1045,8 @@ class Game {
     for item in self.items {
       if self.seen->get(item.x, item.y) != 1 or item.seen { continue; }
       item.seen = true;
-      // What a vault offers is known at sight.
-      if item.vault != nil {
+      // What lies on an altar is known at sight.
+      if self.level->tile(item.x, item.y) == level.ALTAR {
         self.lore->learn(item.key);
         item.revealed = true;
       }

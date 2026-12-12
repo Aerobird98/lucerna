@@ -29,6 +29,7 @@ import turn;
 import rl;
 import math;
 import actions;
+import level;
 import items;
 import stats;
 import moves;
@@ -224,7 +225,7 @@ class Monster is turn.Actor {
     var best = nil;
     var far = SIGHT + 1;
     for item in game.items {
-      if items.burdens(self, item) or item.vault != nil { continue; }
+      if items.burdens(self, item) or game.level->tile(item.x, item.y) == level.ALTAR { continue; }
       var d = math.max(math.abs(item.x - self.x), math.abs(item.y - self.y));
       if d < far and game->seesCell(self, item.x, item.y) {
         best = item;
@@ -277,12 +278,13 @@ class Monster is turn.Actor {
 fun kinds(depth) { return for name, breed in BREEDS { if breed.depth <= depth { breed } }; }
 
 // Puts a pack of a breed on free cells among [cells] (a list of [x, y]),
-// and returns it.
-fun spawn(game, breed, cells, asleep) {
+// and returns it. size: [least, most] of them, the breed's own if nil.
+fun spawn(game, breed, cells, asleep, size) {
   var dice = game.dice;
   var pack = [];
   if #cells == 0 { return pack; }
-  for j in range(dice->int(breed.group[0], breed.group[1])) {
+  if size == nil { size = breed.group; }
+  for j in range(dice->int(size[0], size[1])) {
     // A few tries at a free cell.
     for attempt in range(10) {
       var cell = dice->pick(cells);
@@ -320,7 +322,7 @@ fun populate(game) {
         if map->passable(x, y) { cells->push([x, y]); }
       }
     }
-    spawn(game, breed, cells, dice->chance(breed.asleep));
+    spawn(game, breed, cells, dice->chance(breed.asleep), nil);
   }
 }
 
