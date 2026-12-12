@@ -5,6 +5,15 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.27.0 (2026-12-12)
+
+Replays in the example game can be controlled:
+
+- A bar under the map shows the action of the replay and of how many, the depth, the turn and the speed; a click on the bar goes to that point
+- Space pauses; right and left step one action on or back; up and down change the speed (six speeds); home and end go to the start and the end; page down and page up (or `>` and `<`) go to the next level, or the start of this one or the one before; the sidebar lists the controls as buttons
+- Going forward plays on at once; going back plays the game again from its start as fast as it can, since a game is only its seed and its actions (see the plan for snapshots)
+- Loading a saved game shows a bar of how far it has got
+
 ## 0.26.0 (2026-12-12)
 
 The example game is called Avernus now, after the Roman entrance to the underworld (`games/avernus`, saved as `avernus.save`), and plays with the mouse alone:

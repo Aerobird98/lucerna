@@ -39,7 +39,9 @@ def VERSION = "0.26";      // A game saved by another version is not
                            // played again: the same actions may not do the
                            // same there.
 def SAVE_EVERY = 25;       // Actions between two saves, besides on quitting.
-def WATCH_STEP = 0.06;     // Seconds between two actions of a replay.
+def WATCH_STEPS = [0.48, 0.24, 0.12, 0.06, 0.03, 0.015];   // Seconds between two
+                           // actions of a replay, slowest to fastest;
+def WATCH_SPEED = 3;       // the one a replay starts with.
 def RESTORE_STEPS = 400;   // Actions played again a frame, restoring.
 def LIT = 0.3;         // How bright a cell must be to be seen from afar.
 def DARK = 0.3;        // How bright a cell in sight shows at the least.
@@ -163,7 +165,12 @@ class Game {
   var replay;           // Actions to play again, or nil.
   var next = 0;         // The next of them.
   var restoring = false;  // Playing them again at once, to go on after.
-  var watching = false;   // Playing them again slowly, to watch.
+  var watching = false;   // Playing them again slowly, to watch: then
+  var paused = false;     // it may stand still,
+  var speed = WATCH_SPEED;  // go at one of WATCH_STEPS,
+  var seek;               // or run at once to an action, or a depth:
+  var seekDepth;          // see seekTo.
+  var levelStarts = [=];  // The action each depth began at.
   var clock = 0;
   var time = 0;         // Turns of the world, at a normal speed, not yet run.
   var sparks;           // Chance for the looks only, which must not touch dice.
@@ -192,6 +199,7 @@ class Game {
 
   // A new level, with a new loop for whoever lives on it.
   fun enter(self, depth) {
+    self.levelStarts["%(depth)"] = self.next;
     self.level = level.Level(depth, LEVEL_WIDTH, LEVEL_HEIGHT, self.dice);
     self.hero.x = self.level.start[0];
     self.hero.y = self.level.start[1];
@@ -996,11 +1004,62 @@ fun resume() {
 
 // A replay of a game from its start, to watch.
 fun watchReplay(old) {
+  var tape = if old.watching { old.replay } else { old.record };
   var replay = Game(old.seed);
-  replay.replay = old.record;
+  replay.replay = tape;
   replay.watching = true;
-  replay->say("A replay of your game. Escape ends it.");
+  replay.speed = old.speed;
+  replay.hero.ready = false;   // Not even the first action before its time.
+  replay->say("A replay of your game: the sidebar and the bar below control it.");
   return replay;
+}
+
+// The controls of a replay. Going forward runs on from here; going back
+// plays the game again from its start, as fast as it can, to the action
+// before (see the playing bar), since a game is only its seed and its
+// actions.
+fun seekTo(action) {
+  action = math.max(0, math.min(#game.replay, action));
+  if action < game.next {
+    var speed = game.speed;
+    game = watchReplay(game);
+    game.speed = speed;
+  }
+  game.seek = action;
+  game.paused = true;
+  game.hero.ready = false;
+}
+
+fun replayKey(name) {
+  // A click on the replay bar.
+  if name->find("seek:") == 0 {
+    seekTo(num(name[5:]));
+    return;
+  }
+  match name {
+    "space", "p" {
+      game.paused = not game.paused;
+      game.hero.ready = false;
+    }
+    "right", "l", "keypad_6" { seekTo(game.next + 1); }
+    "left", "h", "keypad_4" { seekTo(game.next - 1); }
+    "up", "k", "keypad_8" { game.speed = math.min(#WATCH_STEPS - 1, game.speed + 1); }
+    "down", "j", "keypad_2" { game.speed = math.max(0, game.speed - 1); }
+    "home" { seekTo(0); }
+    "end" { seekTo(#game.replay); }
+    "pagedown", "shift+period" {
+      game.seekDepth = game.level.depth + 1;
+      game.seek = #game.replay;
+      game.paused = true;
+    }
+    "pageup", "shift+comma" {
+      // To the start of this level, or of the one before when already there.
+      var depth = game.level.depth;
+      var start = game.levelStarts["%(depth)"];
+      if game.next - start <= 1 and depth > 1 { start = game.levelStarts["%(depth - 1)"]; }
+      seekTo(start);
+    }
+  }
 }
 
 var game = resume();
@@ -1217,10 +1276,12 @@ fun menuKey(name) {
 fun key(name) {
   if game.restoring { return; }
   if game.watching {
-    if name == "escape" or (name == "enter" and (game.replay == nil or game.over or game.won)) {
+    if name == "escape" or (name == "enter" and (replayDone() or game.over or game.won)) {
       game = Game(nil);
       game->watch();
+      return;
     }
+    replayKey(name);
     return;
   }
   if menu != nil { menuKey(name); return; }
@@ -1363,14 +1424,26 @@ fun update(seconds) {
     return;
   }
   if game.watching {
+    if game.seek != nil {
+      // Seeking: as fast as restoring, until the action, or the depth.
+      for i in range(RESTORE_STEPS) {
+        if game.next >= game.seek or replayDone() or game.over or game.won { break; }
+        if game.seekDepth != nil and game.level.depth >= game.seekDepth { break; }
+        step(10, true);
+      }
+      var depthReached = game.seekDepth != nil and game.level.depth >= game.seekDepth;
+      if depthReached or (game.next >= game.seek and game.loop->waiting()) or replayDone() or game.over or game.won {
+        game.seek = nil;
+        game.seekDepth = nil;
+      } else if game.next >= game.seek {
+        step(10, false);   // The effects of the last action end.
+      }
+      return;
+    }
     game.clock += seconds;
-    var ready = game.clock >= WATCH_STEP;
+    var ready = not game.paused and game.clock >= WATCH_STEPS[game.speed];
     if ready { game.clock = 0; }
     step(seconds, ready);
-    if replayDone() and game.replay != nil and not game.over and not game.won {
-      game.replay = nil;
-      game->say("The replay is over. Press Enter for a new game.");
-    }
     return;
   }
   step(seconds, true);
@@ -1448,7 +1521,7 @@ fun draw() {
   game.loop->draw();
   game.log->draw(SIDEBAR + 1, 0, VIEW_WIDTH - 2);
   var description = if pointer != nil { describe(pointer.x, pointer.y) } else { "" };
-  ui.sidebar(game, SIDEBAR, ROWS, description);
+  ui.sidebar(game, SIDEBAR, ROWS, description, if game.watching { ui.REPLAY_COMMANDS } else { ui.COMMANDS });
   if menu != nil and menu.mode == "log" {
     ui.messages(game, SIDEBAR + 2, LOG_ROWS + 1, VIEW_WIDTH - 4, VIEW_HEIGHT - 3);
   } else if aiming {
@@ -1461,9 +1534,10 @@ fun draw() {
   if game.over or game.won { ui.ending(game, SIDEBAR + VIEW_WIDTH \ 2, LOG_ROWS + VIEW_HEIGHT \ 2); }
   if game.restoring {
     var text = "Restoring your game: %(game.next) of %(#game.replay) actions";
-    screen.print(SIDEBAR + (VIEW_WIDTH - #text) \ 2, LOG_ROWS + VIEW_HEIGHT \ 2, text, "#ffffff", "#202030");
+    screen.print(SIDEBAR + (VIEW_WIDTH - #text) \ 2, LOG_ROWS + VIEW_HEIGHT \ 2 - 1, text, "#ffffff", "#202030");
+    ui.progress(SIDEBAR + (VIEW_WIDTH - #text) \ 2, LOG_ROWS + VIEW_HEIGHT \ 2, #text, game.next, #game.replay);
   } else if game.watching {
-    screen.print(SIDEBAR + 1, ROWS - 1, " replay ", "#000000", "#c0c0c0");
+    ui.replayBar(game, SIDEBAR, ROWS - 1, VIEW_WIDTH, WATCH_STEPS[WATCH_SPEED] / WATCH_STEPS[game.speed]);
   }
 }
 
