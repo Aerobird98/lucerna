@@ -5,6 +5,15 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.31.0 (2026-12-12)
+
+The first step of the level generator plan: a better skeleton, on smaller levels.
+
+- `rl.dungeon` takes `shapes`: the chance of a room being a cross, round or a cave (Brogue's cellular automaton) inside its rectangle; rooms tell their `shape`. Corridors keep out of a room's rectangle, and a shaped room always has its middle open and a way to each side
+- `rl.dungeon` takes `loopLength`: loops by measure, as Brogue and Hauberk make them. After the dead ends are filled, a wall between two open cells becomes a door if the way round is longer than that many steps
+- Avernus levels are 119 by 59 (about four screens) instead of 200 by 120, and there are 8 of them instead of 3: about 45 rooms a level, two in five of them shaped, corridors 31% of the floor instead of 40%, and the farthest cell less than half as far thanks to the loops. A level takes the autopilot about 2100 turns instead of 8000
+- Goblins come from depth 3 and shamans from depth 5; monsters, items, torches and vents are spread over the 8 depths (save version 0.31)
+
 ## 0.30.0 (2026-12-12)
 
 Avernus plays on its own:

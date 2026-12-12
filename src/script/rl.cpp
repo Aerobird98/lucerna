@@ -519,7 +519,8 @@ double numberOption(NoxVM *vm, int index, const char *name, double fallback, dou
     return value;
 }
 
-// rl.dungeon(width, height, rng, options?): [tiles = field, rooms = [...]].
+// rl.dungeon(width, height, rng, options?): [tiles = field, rooms = [...]];
+// a room is [x, y, width, height, shape].
 int newDungeon(NoxVM *vm, int argc) {
     int width = nox_check_integer(vm, 1);
     int height = nox_check_integer(vm, 2);
@@ -535,6 +536,8 @@ int newDungeon(NoxVM *vm, int argc) {
         options.roomSize = static_cast<int>(numberOption(vm, 4, "roomSize", options.roomSize, 0, 100));
         options.winding = numberOption(vm, 4, "winding", options.winding, 0, 1);
         options.extraDoors = numberOption(vm, 4, "extraDoors", options.extraDoors, 0, 1);
+        options.shapes = numberOption(vm, 4, "shapes", options.shapes, 0, 1);
+        options.loopLength = static_cast<int>(numberOption(vm, 4, "loopLength", options.loopLength, 0, 100000));
         if (nox_has_error(vm)) return 0;
     }
     Dungeon result = dungeon(width, height, *rng, options);
@@ -550,6 +553,9 @@ int newDungeon(NoxVM *vm, int argc) {
             nox_push_number(vm, value);
             nox_set_field(vm, -2, name);
         }
+        constexpr const char *kShapes[] = {"rectangle", "cross", "round", "cave"};
+        nox_push_string(vm, kShapes[static_cast<int>(room.shape)]);
+        nox_set_field(vm, -2, "shape");
         if (!nox_append(vm, -2)) return nox_error_kind(vm, "memory", "out of memory");
     }
     nox_set_field(vm, -2, "rooms");
