@@ -1,7 +1,10 @@
-# Draws games/avernus/tiles.png: the example game's tiles, 8 pixels a side
-# like the built-in font, in rows of 16. Hand-drawn tiles can replace the
-# picture; keep the order (see TILES in level.nox) and the frames of an
-# animation side by side.
+# Draws games/avernus/sheet.png, all the game draws with in one picture:
+# the font on top (art/font.png, 16 by 16 glyphs of 8 pixels, a copy of the
+# engine's built-in font: `lucerna --font-picture font.png` writes it) and
+# the tiles under it, 8 pixels a side, in rows of 16: the level's from
+# tile 0 (see TILES in level.nox), the icons of the commands from tile 32
+# (see COMMANDS in ui.nox). The picture can be drawn over by hand; keep
+# the order, and the frames of an animation side by side.
 #
 #   python3 games/avernus/art/tiles.py
 import os
@@ -194,14 +197,38 @@ BRIDGE = [
     "kkkkkkkk",
 ]
 
-TILES = [WALL, FLOOR, DOOR, OPEN_DOOR, STAIRS] + TORCH + FUNGUS + GRASS + [VENT] + FIRE + [LOCKED, ALTAR, CAGE, BARRICADE] + WATER + DEEP + [CHASM, BRIDGE]
+# The icons of the commands, in the order of ICONS in ui.nox.
+ICONS = {
+    "auto": ["........", "e...e...", "ee..ee..", "eee.eee.", "ee..ee..", "e...e...", "........", "........"],
+    "explore": ["...e....", "..eee...", ".e.e.e..", "eeeeeee.", ".e.e.e..", "..eee...", "...e....", "........"],
+    "stairs": STAIRS,
+    "rest": ["..eee...", ".ee.....", "ee......", "ee......", "ee......", ".ee...e.", "..eeee..", "........"],
+    "search": [".eee....", "e...e...", "e...e...", "e...e...", ".eee....", "....ee..", ".....ee.", "......e."],
+    "pack": ["..www...", ".w...w..", "wwwwwww.", "wWWWWWw.", "wWWyWWw.", "wWWWWWw.", "wwwwwww.", "........"],
+    "throw": ["....eeee", ".....eee", "....e.ee", "...e...e", "..e.....", ".w......", "w.......", "........"],
+    "moves": ["...y....", "...y....", ".y.y.y..", "..yyy...", "yyyyyyy.", "..yyy...", ".y.y.y..", "...y...."],
+    "look": ["........", "..eeee..", ".e....e.", "e..bb..e", "e..bb..e", ".e....e.", "..eeee..", "........"],
+    "messages": ["........", "eeeeee..", "........", "eeeee...", "........", "eeeeeee.", "........", "eeee...."],
+    "menu": ["........", "eeeeeee.", "........", "eeeeeee.", "........", "eeeeeee.", "........", "........"],
+    "back": ["...e....", "..ee....", ".eeeeee.", "eeeeeee.", ".eeeeee.", "..ee....", "...e....", "........"],
+}
+EMPTY = ["........"] * 8
 
-image = Image.new("RGBA", (16 * S, (len(TILES) + 15) // 16 * S), (0, 0, 0, 0))
+TILES = [WALL, FLOOR, DOOR, OPEN_DOOR, STAIRS] + TORCH + FUNGUS + GRASS + [VENT] + FIRE + [LOCKED, ALTAR, CAGE, BARRICADE] + WATER + DEEP + [CHASM, BRIDGE]
+FIRST_ICON = 32
+assert len(TILES) <= FIRST_ICON
+TILES += [EMPTY] * (FIRST_ICON - len(TILES)) + list(ICONS.values())
+
+here = os.path.dirname(__file__)
+font = Image.open(os.path.join(here, "font.png")).convert("RGBA")
+assert font.size == (16 * S, 16 * S)
+image = Image.new("RGBA", (16 * S, 16 * S + (len(TILES) + 15) // 16 * S), (0, 0, 0, 0))
+image.paste(font, (0, 0))
 for i, tile in enumerate(TILES):
     assert len(tile) == S and all(len(r) == S for r in tile), i
     for y, row in enumerate(tile):
         for x, c in enumerate(row):
             if PALETTE[c] is not None:
-                image.putpixel((i % 16 * S + x, i // 16 * S + y), PALETTE[c])
-image.save(os.path.join(os.path.dirname(__file__), "..", "tiles.png"))
-print(len(TILES), "tiles")
+                image.putpixel((i % 16 * S + x, 16 * S + i // 16 * S + y), PALETTE[c])
+image.save(os.path.join(here, "..", "sheet.png"))
+print(len(TILES), "tiles; icons from", FIRST_ICON, ":", " ".join(ICONS))
