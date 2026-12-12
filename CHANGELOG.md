@@ -5,6 +5,10 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.44.3 (2026-12-13)
+
+- Avernus in the hand layout: the lines to choose in the screens are three rows tall, like the buttons of the right column, with their text in the middle; a page of the pack holds five things
+
 ## 0.44.2 (2026-12-12)
 
 - The icon is black and white with bluish slate greys and a red flame, and its corners are square
