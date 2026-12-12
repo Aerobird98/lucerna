@@ -366,6 +366,28 @@ those without a button are two presses away. The hints beside the lines
 follow what was used last: the key, the picture of the controller's
 button (tiles of the sheet, `ui.GLYPHS`), or nothing after a tap.
 
+## Tuning
+
+The numbers the rules of Avernus count with are in one file,
+`games/avernus/rules.nox`, by what they are about (the hero, combat,
+senses, load, how long things last, fire and gas, the levels, monsters,
+the pilots, items, pace), each with a line on what it sets. What there is
+in the dungeon stays data of its own module (`BREEDS`, `KINDS`, `MOVES`,
+`CONDITIONS`, `BLUEPRINTS`, `PLANS`, ...). Change a number and press F5 to
+play on with it.
+
+A file `avernus.start` in the game's store (see [The store
+module](#the-store-module); `--store DIR` picks the folder) begins every
+new game another way, to try things out:
+
+```
+{"seed": 7, "depth": 3, "items": ["healing", "sword", "firebolt"]}
+```
+
+Any of the three can be left out: the same dungeon every time, a deeper
+level to start on, and things in the pack (keys of `items.KINDS`). A game
+begun so is saved and played again like any other.
+
 ## Tests
 
 `ctest` runs the core's tests and every script in `tests/scripts`: each
