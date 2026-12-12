@@ -5,6 +5,17 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.33.0 (2026-12-12)
+
+The third step of the level generator plan: keys, locked doors and vaults.
+
+- Every Avernus level has a vault: a dead end behind a locked door of iron, with three things on altars, known at sight and never cursed. Taking one shuts cages over the others. It is a vault of any things, an armoury, a library or an apothecary
+- Its key is somewhere on the level, in a holder built with the vault: a hiding place behind a secret door, under a sleeping pack at a dead end, or carried by a monster (its description says so). Walking into the locked door with the key opens it and uses the key up; a key does not leave its level
+- The same rules for all: a monster that carries picks the key up when it sees it, as any item, and drops it when it dies; no monster and no autopilot takes a thing from an altar
+- The autopilots pick up the key and open the door, and stop there: what to take is the player's choice, by a step of their own. They leave the vault alone until then
+- `machines.nox`: a blueprint may put another tile in a nook's doorway (`gate`), have `variants`, be a `vault` and need a `key`; `HOLDERS` are the blueprints for where a key is; features may ask for a `spread` of cells, an item of some categories, a key or a `keeper`
+- `items.random` takes the categories to pick from; `items.keyOf(actor)`; `actions.Unlock`; three new tiles (locked door, altar, cage), the tiles picture has a second row (save version 0.33)
+
 ## 0.32.0 (2026-12-12)
 
 The second step of the level generator plan: chokepoints and machines.

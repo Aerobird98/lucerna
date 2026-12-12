@@ -14,6 +14,9 @@ def TORCH = 6;       // A wall with a torch on it, that lights the room.
 def FUNGUS = 7;      // Floor with glowing fungus on it.
 def GRASS = 8;       // Floor with dry grass on it, that burns.
 def VENT = 9;        // A crack in the floor that puffs out swamp gas.
+def LOCKED = 10;     // The door of a vault: a wall to all but one with a key.
+def ALTAR = 11;      // Where a vault keeps a thing to choose.
+def CAGE = 12;       // An altar whose thing was not chosen.
 // What is on a level besides its rooms and corridors (torches, grass,
 // vents and all that is to come) is built by machines.nox.
 def SECRET_CHANCE = 0.15;   // Of a door being secret, where it may be.
@@ -22,7 +25,7 @@ def LOOP = 40;              // A door makes a loop where the way round is
                             // longer than this.
 
 // Tiles that are walls, to walk and to see.
-fun solid(tile) { return tile == WALL or tile == SECRET_DOOR or tile == TORCH; }
+fun solid(tile) { return tile == WALL or tile == SECRET_DOOR or tile == TORCH or tile == LOCKED; }
 
 class Level {
   var depth, width, height;
@@ -104,7 +107,7 @@ class Level {
     self.tiles->set(x, y, tile);
     self.version += 1;
     if tile == VENT { self.vents->push([x, y]); }
-    var cost = if tile == WALL or tile == TORCH { 0 } else { 1 };
+    var cost = if tile == WALL or tile == TORCH or tile == LOCKED { 0 } else { 1 };
     if self.cost->get(x, y) != cost { self.walking += 1; }
     self.cost->set(x, y, cost);
     self.opaque->set(x, y, if solid(tile) or tile == DOOR { 1 } else { 0 });
@@ -114,7 +117,7 @@ class Level {
 
   fun passable(self, x, y) {
     var tile = self->tile(x, y);
-    return tile != nil and tile != WALL and tile != TORCH;
+    return tile != nil and tile != WALL and tile != TORCH and tile != LOCKED;
   }
 
   fun known(self, x, y) { return self.remembered->get(x, y) == 1; }
@@ -162,7 +165,10 @@ def LOOKS = [
   (TORCH) = ["#", "#ffc060", "#603010"],
   (FUNGUS) = ["\"", "#50c0a0", nil],
   (GRASS) = ["\"", "#70a040", nil],
-  (VENT) = ["o", "#a08060", nil]
+  (VENT) = ["o", "#a08060", nil],
+  (LOCKED) = ["+", "#e0e8ff", "#404860"],
+  (ALTAR) = ["_", "#d0c090", nil],
+  (CAGE) = ["#", "#8090a0", nil]
 ];
 
 // The same as tiles of tiles.png (art/tiles.py draws it): the first tile
@@ -173,7 +179,7 @@ def TILES = [
   (TORCH) = [tile = 5, frames = 3, seconds = 0.15],
   (FUNGUS) = [tile = 8, frames = 2, seconds = 0.7],
   (GRASS) = [tile = 10, frames = 2, seconds = 0.9],
-  (VENT) = [tile = 12]
+  (VENT) = [tile = 12], (LOCKED) = [tile = 16], (ALTAR) = [tile = 17], (CAGE) = [tile = 18]
 ];
 def FIRE_TILE = [tile = 13, frames = 3, seconds = 0.12];
 
@@ -187,11 +193,15 @@ def NAMES = [
   (TORCH) = "a torch on the wall",
   (FUNGUS) = "glowing fungus",
   (GRASS) = "dry grass",
-  (VENT) = "a vent of swamp gas"
+  (VENT) = "a vent of swamp gas",
+  (LOCKED) = "a locked door of iron",
+  (ALTAR) = "an altar",
+  (CAGE) = "an altar under a locked cage"
 ];
 
 return [
   WALL = WALL, FLOOR = FLOOR, DOOR = DOOR, OPEN_DOOR = OPEN_DOOR, STAIRS = STAIRS, SECRET_DOOR = SECRET_DOOR,
-  TORCH = TORCH, FUNGUS = FUNGUS, GRASS = GRASS, VENT = VENT, solid = solid,
+  TORCH = TORCH, FUNGUS = FUNGUS, GRASS = GRASS, VENT = VENT, LOCKED = LOCKED, ALTAR = ALTAR, CAGE = CAGE,
+  solid = solid,
   LOOKS = LOOKS, NAMES = NAMES, TILES = TILES, FIRE_TILE = FIRE_TILE, Level = Level
 ];

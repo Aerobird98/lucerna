@@ -15,6 +15,23 @@ class OpenDoor {
   }
 }
 
+// Opens a locked door with a key, which is used up. The same for all,
+// though a monster seldom walks into one.
+class Unlock {
+  var x, y;
+  fun init(self, x, y) { self.x = x; self.y = y; }
+  fun perform(self, game, actor) {
+    var key = items.keyOf(actor);
+    if key == nil { return turn.fail("The door is locked. Its key must be somewhere on this level."); }
+    game->take(actor, key);
+    game.level->setTile(self.x, self.y, level.OPEN_DOOR);
+    // What is behind is the player's to choose from: any autopilot ends.
+    if actor == game.hero { actor.pilot = nil; }
+    game->report(actor, "You unlock the door; the key stays in the lock. One of the things here is yours to take.", "%(actor.Name) unlocks the door.");
+    return turn.succeed();
+  }
+}
+
 class Rest {
   fun perform(self, game, actor) {
     if actor == game.hero { game.quiet = true; }
@@ -123,6 +140,7 @@ class Walk {
         return turn.instead(OpenDoor(x, y));
       }
       level.DOOR { return turn.instead(OpenDoor(x, y)); }
+      level.LOCKED { return turn.instead(Unlock(x, y)); }
     }
     // No cutting corners, as the paths do not.
     if self.dx != 0 and self.dy != 0 and
@@ -194,5 +212,6 @@ fun load(saved, actor) {
 
 return [
   Walk = Walk, Attack = Attack, Search = Search, Use = Use, Throw = Throw, Drop = Drop, OpenDoor = OpenDoor,
+  Unlock = Unlock,
   Rest = Rest, Descend = Descend, save = save, load = load
 ];
