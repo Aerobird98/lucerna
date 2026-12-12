@@ -169,8 +169,9 @@ screen.run([
 - An actor (a `turn.Actor`) has `energy` and `speed`; it earns its speed in
   energy every round and acts when it has `turn.COST` (12). `turn.NORMAL`
   (12) is one action a round. Its `alive()` going false takes it out of the
-  loop. Its `nextAction(game)` gives `nil` to wait: the loop stops there and
-  asks again on the next frame, which is how the hero waits for a key.
+  loop; when that is `loop.player`, the loop ends. Its `nextAction(game)`
+  gives `nil` to wait: the loop stops there and asks again on the next
+  frame, which is how the hero waits for a key.
 - `loop->show(effect)` plays an effect, an object with `update(seconds)`
   (false once it is over) and `draw()`. The loop stops after the action
   that showed it and goes on when every effect is over, so the rules never
