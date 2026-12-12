@@ -23,6 +23,7 @@
 #include "../core/utf8.hpp"
 #include "../script/script.hpp"
 #include "fonts.hpp"
+#include "icon.hpp"
 #include "view.hpp"
 
 namespace {
@@ -185,6 +186,22 @@ void applyConfig(SDL_Window *window, const ScreenConfig &config, int unit) {
 
 }  // namespace
 
+// Gives the window the lamp of Lucerna for its icon (icon.hpp), enlarged
+// by whole pixels so that nothing smooths it.
+static void setIcon(SDL_Window *window) {
+    SDL_Surface *small = SDL_CreateSurfaceFrom(ICON_SIZE, ICON_SIZE, SDL_PIXELFORMAT_RGBA32,
+                                               const_cast<unsigned char *>(ICON_PIXELS), ICON_SIZE * 4);
+    if (small == nullptr) {
+        return;
+    }
+    SDL_Surface *icon = SDL_ScaleSurface(small, ICON_SIZE * 4, ICON_SIZE * 4, SDL_SCALEMODE_NEAREST);
+    if (icon != nullptr) {
+        SDL_SetWindowIcon(window, icon);
+        SDL_DestroySurface(icon);
+    }
+    SDL_DestroySurface(small);
+}
+
 int main(int argc, char **argv) {
     Options options;
     if (!parseArgs(argc, argv, options)) {
@@ -216,6 +233,7 @@ int main(int argc, char **argv) {
         return 1;
     }
     SDL_SetRenderVSync(renderer, 1);
+    setIcon(window);
 
     Grid grid;
     int status = 0;
