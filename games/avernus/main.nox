@@ -4,7 +4,8 @@
 // autopilot do it, as in Brogue, among monsters that hunt, flee and
 // come back in packs. A click on a monster (on the map, or in the
 // sidebar's list) fights it on autopilot, by the rules the monsters fight
-// by (tactics.nox).
+// by (tactics.nox); A (or its button) plays on its own until a key or a
+// click.
 import screen;
 import math;
 import rl;
@@ -12,6 +13,7 @@ import turn;
 import level;
 import actions;
 import autopilot;
+import tactics;
 import monsters;
 import items;
 import stats;
@@ -212,7 +214,7 @@ class Game {
     self.level = level.Level(depth, LEVEL_WIDTH, LEVEL_HEIGHT, self.dice);
     self.hero.x = self.level.start[0];
     self.hero.y = self.level.start[1];
-    self.hero.pilot = nil;
+    if self.hero.pilot != nil and not self.hero.pilot.lasting { self.hero.pilot = nil; }
     if self.loop != nil { self.loop->stop(); }
     self.loop = turn.Loop(self);
     self->wire();
@@ -819,16 +821,7 @@ class Game {
   // Brogue's safety map: the way to the hero times -1.2, scanned again.
   fun safety(self) {
     var toHero = self->toHero();
-    if self._safety == nil {
-      var starts = toHero->copy();
-      for y in range(starts.height) {
-        for x in range(starts.width) {
-          var distance = starts->get(x, y);
-          if distance != math.inf { starts->set(x, y, distance * -1.2); }
-        }
-      }
-      self._safety = rl.dijkstra(self.level.cost, starts);
-    }
+    if self._safety == nil { self._safety = tactics.safety(self.level.cost, toHero); }
     return self._safety;
   }
 
@@ -981,6 +974,12 @@ class Game {
   // not (see autopilot.Fight).
   fun fight(self, monster) {
     self.hero.pilot = autopilot.Fight(monster, self->visible());
+    self.hero.clock = STEP_TIME;
+  }
+
+  // Plays on its own until a key or a click (see autopilot.Auto).
+  fun auto(self) {
+    self.hero.pilot = autopilot.Auto();
     self.hero.clock = STEP_TIME;
   }
 
@@ -1459,6 +1458,7 @@ fun key(name) {
   }
   match name {
     "x" { game->autopilot(autopilot.Explore()); }
+    "shift+a" { game->auto(); }
     "z" { game->autopilot(autopilot.Rest()); }
     "i" { menu = [mode = "pack", page = 0]; }
     "t" { menu = [mode = "throw", page = 0]; }
