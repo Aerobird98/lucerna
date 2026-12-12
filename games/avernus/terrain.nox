@@ -7,7 +7,7 @@
 //   around it, and some of it fades away. Where two gases meet, the
 //   stronger one takes the cell.
 // - Fire burns down; on grass it spreads to the grass around and leaves
-//   bare floor. Fire that touches swamp gas makes it explode, the whole
+//   bare floor, and so it does with a barricade of wood. Fire that touches swamp gas makes it explode, the whole
 //   cloud at once.
 // - Whoever stands in gas suffers its condition; whoever stands in fire
 //   catches fire, and whoever burns sets the grass under it alight.
@@ -52,11 +52,14 @@ fun release(game, key, x, y, volume) {
   }
 }
 
-// Sets a cell alight, if it can burn: grass burns longer.
+// What fire spreads to, and leaves bare floor of.
+fun burns(tile) { return tile == level.GRASS or tile == level.BARRICADE; }
+
+// Sets a cell alight, if it can burn: grass and wood burn longer.
 fun ignite(game, x, y) {
   var map = game.level;
-  if not map->passable(x, y) { return; }
-  var turns = if map->tile(x, y) == level.GRASS { GRASS_FIRE } else { FLOOR_FIRE };
+  if not map->passable(x, y) and not burns(map->tile(x, y)) { return; }
+  var turns = if burns(map->tile(x, y)) { GRASS_FIRE } else { FLOOR_FIRE };
   var i = index(map, x, y);
   var burn = game.dice->int(turns[0], turns[1]);
   if map.fire[i] == nil or map.fire[i] < burn { map.fire[i] = burn; }
@@ -149,12 +152,12 @@ fun burn(game) {
         var y = at[1] + dy;
         var near = index(map, x, y);
         if map.gas[near] != nil and GASES[map.gas[near].kind].explodes { explode(game, near); }
-        if map->tile(x, y) == level.GRASS and map.fire[near] == nil and dice->chance(SPREAD) { ignite(game, x, y); }
+        if burns(map->tile(x, y)) and map.fire[near] == nil and dice->chance(SPREAD) { ignite(game, x, y); }
       }
     }
     if pair[1] <= 1 {
       map.fire[i] = nil;
-      if map->tile(at[0], at[1]) == level.GRASS { map->setTile(at[0], at[1], level.FLOOR); }
+      if burns(map->tile(at[0], at[1])) { map->setTile(at[0], at[1], level.FLOOR); }
     } else {
       map.fire[i] = pair[1] - 1;
     }

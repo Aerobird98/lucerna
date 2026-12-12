@@ -17,9 +17,14 @@
 //   locked door makes it a vault, a secret door a hiding place.
 // - A vault holds a few things on altars, known at sight and never
 //   cursed, to choose one of (see Game.pickUp); what they are is one of
-//   the blueprint's variants. Its key is somewhere else on the level, in
-//   one of the HOLDERS, built with it: behind a secret door, under a
-//   sleeping pack, or carried by a monster.
+//   the blueprint's variants.
+// - What opens a gate (key: a kind of item) is somewhere else on the
+//   level, in one of the HOLDERS that hold that kind, built with it: a
+//   key behind a secret door, under a sleeping pack, carried by a
+//   monster, or on an altar in a trap; fire in a bottle for a barricade
+//   on an altar anywhere.
+// - A trap springs when the thing of its machine is taken, by anyone
+//   (see spring): fire or gas by the way out.
 //
 // The list is built in order, so what needs a rare site comes first.
 import rl;
@@ -27,6 +32,7 @@ import math;
 import level;
 import monsters;
 import items;
+import terrain;
 
 def TORCH_LIGHT = [radius = 7, color = "#ff9840"];
 def FUNGUS_LIGHT = [radius = 2.5, color = "#309080"];
@@ -34,7 +40,7 @@ def FUNGUS_LIGHT = [radius = 2.5, color = "#309080"];
 def BLUEPRINTS = [
   // Three things behind a locked door, one to take.
   [
-    name = "vault", site = "nook", size = [9, 30], claims = true, gate = level.LOCKED, vault = true, key = true,
+    name = "vault", site = "nook", size = [9, 30], claims = true, gate = level.LOCKED, vault = true, key = "key",
     count = fun(map, sites) { return 1; },
     variants = [
       [name = "vault", only = nil],
@@ -43,6 +49,22 @@ def BLUEPRINTS = [
       [name = "apothecary", only = ["potion"]]
     ],
     features = [[item = true, tile = level.ALTAR, where = "spread", count = 3]]
+  ],
+  // Loot behind a barricade of dry wood, and fire for it somewhere.
+  [
+    name = "barricaded room", site = "nook", size = [9, 30], claims = true, gate = level.BARRICADE, key = "incineration",
+    count = fun(map, sites) { return 0.5; },
+    features = [[item = true, where = "spread", count = 2]]
+  ],
+  // Goblins around their loot, awake, from where goblins live.
+  [
+    name = "goblin camp", site = "room", away = true,
+    count = fun(map, sites) { return if map.depth >= monsters.BREEDS.goblin.depth { 0.6 } else { 0 }; },
+    features = [
+      [pack = true, breed = "goblin", size = [2, 3], where = "any"],
+      [item = true, where = "spread", count = 2],
+      [tile = level.TORCH, where = "wall", light = TORCH_LIGHT]
+    ]
   ],
   // A pack asleep at the end of a dead end, on something worth the fight.
   [
@@ -76,19 +98,31 @@ def BLUEPRINTS = [
   ]
 ];
 
-// Where the key of a vault may be, tried in an order picked by chance.
-// Each is built like a blueprint, on a site no machine has claimed.
+// Where what opens a gate may be, by the kind of item they hold, tried
+// in an order picked by chance. Each is built like a blueprint, on a site
+// no machine has claimed.
 def HOLDERS = [
   [
-    name = "hiding place", site = "nook", size = [4, 45], claims = true, gate = level.SECRET_DOOR,
+    name = "hiding place", holds = "key", site = "nook", size = [4, 45], claims = true, gate = level.SECRET_DOOR,
     features = [[key = true, where = "far"]]
   ],
   [
-    name = "guarded key", site = "nook", size = [9, 45], claims = true,
+    name = "guarded key", holds = "key", site = "nook", size = [9, 45], claims = true,
     features = [[pack = true, asleep = true, where = "any"], [key = true, where = "far"]]
   ],
   // A monster has it, away from where the hero starts.
-  [name = "keeper", site = "room", away = true, features = [[pack = true, keeper = true, where = "any"]]]
+  [name = "keeper", holds = "key", site = "room", away = true, features = [[pack = true, keeper = true, where = "any"]]],
+  // On an altar at a dead end full of dry grass: fire by the way out.
+  [
+    name = "fire trap", holds = "key", site = "nook", size = [9, 45], claims = true, trap = [fire = true],
+    features = [[key = true, tile = level.ALTAR, where = "far"], [tile = level.GRASS, where = "all"]]
+  ],
+  // The same with poison gas.
+  [
+    name = "gas trap", holds = "key", site = "nook", size = [9, 45], claims = true, trap = [gas = "caustic", volume = 120],
+    features = [[key = true, tile = level.ALTAR, where = "far"]]
+  ],
+  [name = "offering", holds = "incineration", site = "room", features = [[key = true, tile = level.ALTAR, where = "any"]]]
 ];
 
 // Where a feature goes: each gives a list of [x, y, lx, ly], the cell and
@@ -97,6 +131,9 @@ def PLACES = [
   any = fun(plan, site, feature) {
     var free = for cell in site.cells { if plan.map->tile(cell[0], cell[1]) == level.FLOOR { cell } };
     return if #free == 0 { [] } else { [plan.dice->pick(free)] };
+  },
+  all = fun(plan, site, feature) {
+    return for cell in site.cells { if plan.map->tile(cell[0], cell[1]) == level.FLOOR { cell } };
   },
   far = fun(plan, site, feature) {
     var best = nil;
@@ -261,10 +298,11 @@ fun place(plan, site, feature, machine) {
   var map = plan.map;
   var game = plan.game;
   if feature.pack != nil {
-    var pack = monsters.spawn(game, plan.dice->pick(monsters.kinds(map.depth)), site.cells, feature.asleep == true);
+    var breed = if feature.breed != nil { monsters.BREEDS[feature.breed] } else { plan.dice->pick(monsters.kinds(map.depth)) };
+    var pack = monsters.spawn(game, breed, site.cells, feature.asleep == true, feature.size);
     if feature.keeper == true {
       if #pack == 0 { return false; }
-      game->give(pack[0], items.Item("key"));
+      game->give(pack[0], items.Item(plan.holding));
     }
     return true;
   }
@@ -279,7 +317,7 @@ fun place(plan, site, feature, machine) {
     }
     if feature.item == nil and feature.key == nil { continue; }
     var item = if feature.key != nil {
-      items.Item("key")
+      items.Item(plan.holding)
     } else {
       items.random(plan.dice, map.depth, monsters.BREEDS->keys(), machine.only)
     };
@@ -287,6 +325,7 @@ fun place(plan, site, feature, machine) {
       item.vault = #map.machines;
       if item.enchant < 0 { item.enchant = -item.enchant; }
     }
+    if feature.key != nil and machine.trap != nil { item.trap = #map.machines; }
     item.x = spot[0];
     item.y = spot[1];
     game.items->push(item);
@@ -307,6 +346,7 @@ fun construct(plan, blueprint, site) {
     if site.gate != nil { map.claimed->set(site.gate[0], site.gate[1], #map.machines); }
   }
   if blueprint.vault == true { machine.vault = true; }
+  if blueprint.trap != nil { machine.trap = blueprint.trap; }
   if blueprint.gate != nil { map->setTile(site.gate[0], site.gate[1], blueprint.gate); }
   var whole = true;
   for feature in blueprint.features {
@@ -315,10 +355,11 @@ fun construct(plan, blueprint, site) {
   return whole;
 }
 
-// Puts a key on the level, in the first holder that finds a site; false
-// if none does.
-fun hold(plan) {
-  for holder in plan.dice->shuffle(HOLDERS[:]) {
+// Puts what opens a gate on the level, in the first holder of that kind
+// of item that finds a site; false if none does.
+fun hold(plan, kind) {
+  plan.holding = kind;
+  for holder in plan.dice->shuffle(for holder in HOLDERS { if holder.holds == kind { holder } }) {
     for site in sitesOf(plan, holder) {
       if claimed(plan, site) or not free(plan, holder, site) { continue; }
       if construct(plan, holder, site) { return true; }
@@ -336,6 +377,7 @@ fun build(game) {
     bare = map.cost->copy(),   // Before any machine shut a door.
     away = rl.dijkstra(map.cost, [map.start]),
     chokes = rl.chokes(map.cost),
+    holding = nil,             // The kind of item a holder is being built for.
     inRoom = rl.field(map.width, map.height)
   ];
   for room in map.rooms {
@@ -365,10 +407,31 @@ fun build(game) {
       }
       if site == nil { break; }
       construct(plan, blueprint, site);
-      // No place for its key: the door is left open.
-      if blueprint.key == true and not hold(plan) { map->setTile(site.gate[0], site.gate[1], level.DOOR); }
+      // No place for what opens it: a plain door.
+      if blueprint.key != nil and not hold(plan, blueprint.key) { map->setTile(site.gate[0], site.gate[1], level.DOOR); }
     }
   }
 }
 
-return [BLUEPRINTS = BLUEPRINTS, HOLDERS = HOLDERS, PLACES = PLACES, build = build];
+// The trap of a machine goes off, as its thing is taken: fire, or gas,
+// inside by the way out.
+fun spring(game, item) {
+  var map = game.level;
+  var machine = map.machines[item.trap - 1];
+  item.trap = nil;
+  var trap = machine.trap;
+  var gate = machine.gate;
+  var near = for cell in machine.cells {
+    if math.abs(cell[0] - gate[0]) <= 1 and math.abs(cell[1] - gate[1]) <= 1 { cell }
+  };
+  if #near == 0 { return; }
+  if trap.fire == true {
+    for cell in near { terrain.ignite(game, cell[0], cell[1]); }
+    game->say("A click under the altar: flames burst out by the door!");
+  } else {
+    for cell in near { terrain.release(game, trap.gas, cell[0], cell[1], trap.volume / #near); }
+    game->say("A click under the altar: %(terrain.GASES[trap.gas].name) hisses out by the door!");
+  }
+}
+
+return [BLUEPRINTS = BLUEPRINTS, HOLDERS = HOLDERS, PLACES = PLACES, build = build, spring = spring];

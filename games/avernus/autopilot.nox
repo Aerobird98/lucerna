@@ -50,14 +50,15 @@ fun toStairs(game) {
 // A step toward the nearest cell not seen yet, or item seen lying about
 // that would not slow the hero down (as a monster would choose); nil when
 // there is none. With a key, a locked door the hero has seen is a place
-// to go too; what is in a vault is left for the player to choose from.
+// to go too; what lies on an altar is left for the player to take, and
+// so is all of a vault.
 fun explore(game) {
   var map = game.level;
   var hero = game.hero;
   var goals = map.unknown->copy();
   var cost = map.knownCost;
   for item in game.items {
-    if item.seen and item.vault == nil and not items.burdens(hero, item) { goals->set(item.x, item.y, 0); }
+    if item.seen and map->tile(item.x, item.y) != level.ALTAR and not items.burdens(hero, item) { goals->set(item.x, item.y, 0); }
   }
   var key = items.keyOf(hero);
   for machine in map.machines {
