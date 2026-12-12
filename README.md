@@ -315,7 +315,7 @@ screen.animate(screen.tile(5), 3, 0.15, true);   // a torch: tiles 5, 6, 7
 screen.put(x, y, screen.tile(5), "#ffffff");
 ```
 
-The example game `games/avernus` draws its level in tiles after F2; its
+The example game `games/avernus` draws its level in tiles after F2 (or from its menu, escape); its
 `art/tiles.py` draws the tiles, which hand-drawn ones can replace.
 
 ## Tests

@@ -5,6 +5,16 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.40.0 (2026-12-12)
+
+One way to work every screen of Avernus, with the keys alone or the pointer alone:
+
+- The commands are a table (`ui.COMMANDS`): keys, name, what the help says, whether the sidebar shows a button. The keys of the game, the sidebar and the help are made from it
+- Every screen is the same box: up and down choose a line, enter takes it, its letter still does so at once, the mouse chooses the line it moves over, and the last line always goes back. Escape, a right click and a click beside the box go back one screen, everywhere
+- Escape in the game opens a menu (help, messages, tiles, save and leave) instead of leaving at once; `?` is the help. The end of a game is a screen with the same choices as lines
+- Looking around: `v` puts a cursor on the map that the direction keys and the mouse move, with what is there described; enter goes there or attacks, as a click does. Tab looks at the nearest monster and then the next, and a long press on the map looks at that cell. Aiming a throw is the same cursor, and has a line to let go
+- The moves kept ready are buttons in the sidebar
+
 ## 0.39.0 (2026-12-12)
 
 The pointer and the display, for games played by touch:

@@ -1309,6 +1309,50 @@ fun describe(x, y) {
 // aiming ("target"), the moves ("moves") or the messages ("log").
 var menu = nil;
 
+// Which command a key is (ui.COMMANDS).
+var commandOf = [=];
+for command in ui.COMMANDS {
+  for name in command.keys { commandOf[name] = command.id; }
+}
+
+// Saves the game and closes the window.
+fun leave() {
+  game->save();
+  screen.quit();
+}
+
+// What a click on a cell of the level does, and enter when looking at
+// it: a step, an attack, a fight or a walk there.
+fun go(mx, my) {
+  var hero = game.hero;
+  if game.won or not hero->alive() or not game.level->known(mx, my) { return; }
+  hero.pilot = nil;   // It stops any autopilot.
+  if mx == hero.x and my == hero.y {
+    hero.order = if game.level->tile(mx, my) == level.STAIRS { actions.Descend() } else { actions.Rest() };
+    return;
+  }
+  // Next to the hero, a step: into a monster, an attack.
+  if math.abs(mx - hero.x) <= 1 and math.abs(my - hero.y) <= 1 {
+    hero.order = actions.Walk(mx - hero.x, my - hero.y);
+    return;
+  }
+  // A monster in view farther away: a fight with it.
+  var other = game->actorAt(mx, my);
+  if other != nil and game->sees(other) {
+    game->fight(other);
+    return;
+  }
+  var path = rl.path(game.level.knownCost, hero.x, hero.y, mx, my);
+  if path == nil or #path == 0 { return; }
+  // With an enemy in sight there is no travelling: a step at a time, as
+  // with the keys.
+  if game->threat() != nil {
+    hero.order = actions.Walk(path[0][0] - hero.x, path[0][1] - hero.y);
+    return;
+  }
+  game->autopilot(autopilot.Travel(path));
+}
+
 // Aims at the nearest monster in sight, the awake ones first; at the hero
 // when there is none.
 fun aim(item) {
@@ -1320,6 +1364,17 @@ fun aim(item) {
   });
   var first = if #targets > 0 { [targets[0].x, targets[0].y] } else { [hero.x, hero.y] };
   return [mode = "target", item = item, cast = item != nil and item.kind.bolt == true, targets = targets, next = 1, x = first[0], y = first[1]];
+}
+
+// Looks around from a cell: the same cursor as aiming, but enter goes
+// there, or attacks what is there, as a click would.
+fun look(x, y) {
+  var seen = aim(nil);
+  seen.look = true;
+  seen.next = 0;
+  seen.x = x;
+  seen.y = y;
+  return seen;
 }
 
 fun throwAt(x, y) {
@@ -1371,10 +1426,12 @@ fun movesKey(name) {
     }
     "pagedown", "right", "space" {
       menu.page = (menu.page + 1) % pages;
+      menu.cursor = 0;
       return;
     }
     "pageup", "left" {
       menu.page = (menu.page + pages - 1) % pages;
+      menu.cursor = 0;
       return;
     }
   }
@@ -1411,12 +1468,62 @@ fun menuKey(name) {
           menu.y = target.y;
         }
       }
-      "enter", "t" { throwAt(menu.x, menu.y); }
+      "enter", "keypad_enter", "t" {
+        if menu.look == true {
+          var x = menu.x;
+          var y = menu.y;
+          menu = nil;
+          go(x, y);
+        } else {
+          throwAt(menu.x, menu.y);
+        }
+      }
     }
     return;
   }
-  if menu.mode == "log" {
-    menu = nil;
+  // Every other screen is a list: up and down choose a line, enter takes
+  // it, which is the same as its key.
+  match name {
+    "up", "keypad_8" {
+      menu.cursor = ((menu.cursor or 0) + ui.choices() - 1) % math.max(1, ui.choices());
+      return;
+    }
+    "down", "keypad_2" {
+      menu.cursor = ((menu.cursor or 0) + 1) % math.max(1, ui.choices());
+      return;
+    }
+    "enter", "keypad_enter" {
+      name = ui.choice(menu.cursor or 0);
+      if name == nil { return; }
+    }
+  }
+  if menu.mode == "ending" {
+    match name {
+      "n" {
+        game = Game(nil);
+        game->watch();
+        menu = nil;
+      }
+      "r" {
+        game = watchReplay(game);
+        menu = nil;
+      }
+      "q", "escape" { leave(); }
+    }
+    return;
+  }
+  if menu.mode == "pause" {
+    match name {
+      "escape" { menu = nil; }
+      "?", "shift+/", "shift+slash", "f1", "h" { menu = [mode = "help"]; }
+      "m" { menu = [mode = "log"]; }
+      "f2" { tiled = not tiled; }
+      "q" { leave(); }
+    }
+    return;
+  }
+  if menu.mode == "log" or menu.mode == "help" {
+    if name == "escape" or name == "m" { menu = nil; }
     return;
   }
   if menu.mode == "moves" {
@@ -1430,7 +1537,7 @@ fun menuKey(name) {
   if menu.mode == "item" {
     var item = menu.item;
     match name {
-      "u", "enter" {
+      "u" {
         if item.kind.bolt == true and game.lore->knows(item.key) {
           menu = aim(item);
           return;
@@ -1467,10 +1574,12 @@ fun menuKey(name) {
   match name {
     "pagedown", "right", "space" {
       menu.page = (menu.page + 1) % pages;
+      menu.cursor = 0;
       return;
     }
     "pageup", "left" {
       menu.page = (menu.page + pages - 1) % pages;
+      menu.cursor = 0;
       return;
     }
   }
@@ -1501,30 +1610,13 @@ fun key(name) {
     if name == "escape" or (name == "enter" and (replayDone() or game.over or game.won)) {
       game = Game(nil);
       game->watch();
+      menu = nil;
       return;
     }
     replayKey(name);
     return;
   }
   if menu != nil { menuKey(name); return; }
-  if name == "escape" {
-    game->save();
-    screen.quit();
-    return;
-  }
-  if name == "f2" {
-    tiled = not tiled;
-    return;
-  }
-  if (game.won or game.over) and name == "enter" {
-    game = Game(nil);
-    game->watch();
-    return;
-  }
-  if (game.won or game.over) and name == "r" {
-    game = watchReplay(game);
-    return;
-  }
   var hero = game.hero;
   if game.won or not hero->alive() { return; }
   hero.pilot = nil;   // A key stops any autopilot.
@@ -1548,17 +1640,34 @@ fun key(name) {
       return;
     }
   }
-  match name {
-    "x" { game->autopilot(autopilot.Explore()); }
-    "shift+a" { game->auto(); }
-    "z" { game->autopilot(autopilot.Rest()); }
-    "i" { menu = [mode = "pack", page = 0]; }
-    "t" { menu = [mode = "throw", page = 0]; }
-    "m" { menu = [mode = "log"]; }
-    "a" { menu = [mode = "moves", page = 0]; }
-    "1", "2" { useMove(hero.slots[num(name) - 1]); }
-    "s" { game->autopilot(autopilot.Search()); }
-    "d", ">", "shift+period" {
+  if name == "f2" {
+    tiled = not tiled;
+    return;
+  }
+  match commandOf[name] {
+    "menu" { menu = [mode = "pause"]; }
+    "help" { menu = [mode = "help"]; }
+    "explore" { game->autopilot(autopilot.Explore()); }
+    "auto" { game->auto(); }
+    "rest" { game->autopilot(autopilot.Rest()); }
+    "pack" { menu = [mode = "pack", page = 0]; }
+    "throw" { menu = [mode = "throw", page = 0]; }
+    "messages" { menu = [mode = "log"]; }
+    "moves" { menu = [mode = "moves", page = 0]; }
+    "move1" { useMove(hero.slots[0]); }
+    "move2" { useMove(hero.slots[1]); }
+    "search" { game->autopilot(autopilot.Search()); }
+    "look" { menu = look(hero.x, hero.y); }
+    "next" {
+      // The nearest monster in sight; tab again goes on to the next.
+      menu = look(hero.x, hero.y);
+      if #menu.targets > 0 {
+        menu.x = menu.targets[0].x;
+        menu.y = menu.targets[0].y;
+        menu.next = 1;
+      }
+    }
+    "stairs" {
       var map = game.level;
       if map->tile(hero.x, hero.y) == level.STAIRS {
         hero.order = actions.Descend();
@@ -1576,7 +1685,7 @@ fun key(name) {
 // click is escape, short of quitting.
 fun click(x, y, button) {
   if button == "right" {
-    if menu != nil { key("escape"); }
+    if menu != nil and menu.mode != "ending" { key("escape"); }
     return;
   }
   var pressed = ui.hit(x, y);
@@ -1586,44 +1695,36 @@ fun click(x, y, button) {
   }
   if game.restoring or game.watching { return; }
   var at = game->onLevel(x, y);
-  if at == nil { return; }
   if menu != nil and menu.mode == "target" {
-    throwAt(at.x, at.y);
+    if at == nil { return; }
+    if menu.look == true {
+      menu = nil;
+      go(at.x, at.y);
+    } else {
+      throwAt(at.x, at.y);
+    }
     return;
   }
+  // Beside a screen, a click goes back, as escape does.
   if menu != nil {
-    menu = nil;
+    if menu.mode != "ending" { key("escape"); }
     return;
   }
-  var mx = at.x;
-  var my = at.y;
-  var hero = game.hero;
-  if game.won or not hero->alive() or not game.level->known(mx, my) { return; }
-  hero.pilot = nil;   // A click stops any autopilot.
-  if mx == hero.x and my == hero.y {
-    hero.order = if game.level->tile(mx, my) == level.STAIRS { actions.Descend() } else { actions.Rest() };
-    return;
+  if at != nil { go(at.x, at.y); }
+}
+
+// A long press on the map looks at the cell, as the mouse over it does.
+fun hold(x, y) {
+  if game.restoring or game.watching or game.over or game.won { return; }
+  var at = game->onLevel(x, y);
+  if at == nil or (menu != nil and menu.mode != "target") { return; }
+  if menu == nil {
+    game.hero.pilot = nil;
+    menu = look(at.x, at.y);
+  } else {
+    menu.x = at.x;
+    menu.y = at.y;
   }
-  // Next to the hero, a step: into a monster, an attack.
-  if math.abs(mx - hero.x) <= 1 and math.abs(my - hero.y) <= 1 {
-    hero.order = actions.Walk(mx - hero.x, my - hero.y);
-    return;
-  }
-  // A monster in view farther away: a fight with it.
-  var other = game->actorAt(mx, my);
-  if other != nil and game->sees(other) {
-    game->fight(other);
-    return;
-  }
-  var path = rl.path(game.level.knownCost, hero.x, hero.y, mx, my);
-  if path == nil or #path == 0 { return; }
-  // With an enemy in sight there is no travelling: a step at a time, as
-  // with the keys.
-  if game->threat() != nil {
-    hero.order = actions.Walk(path[0][0] - hero.x, path[0][1] - hero.y);
-    return;
-  }
-  game->autopilot(autopilot.Travel(path));
 }
 
 // A frame of the game: the hero may act once.
@@ -1645,6 +1746,8 @@ fun replayDone() { return game.replay == nil or (game.next >= #game.replay and g
 
 fun update(seconds) {
   shimmer += seconds;
+  // The end of a game is a screen like the others.
+  if (game.over or game.won) and not game.watching and not game.restoring and menu == nil { menu = [mode = "ending"]; }
   if game.restoring {
     // Plays the saved game again, a long frame an action, so that every
     // effect is over at once; then the player goes on.
@@ -1750,7 +1853,14 @@ fun draw() {
   screen.shade(SIDEBAR, LOG_ROWS, VIEW_WIDTH, VIEW_HEIGHT, game.light, camera.x, camera.y, seen, DARK);
   // The way a click would take, Brogue style; when aiming, the way the
   // throw would fly instead.
-  var aiming = menu != nil and menu.mode == "target";
+  // Looking around, the cursor is the pointer.
+  var looking = menu != nil and menu.mode == "target" and menu.look == true;
+  if menu != nil and menu.mode == "target" {
+    menu.x = math.max(camera.x, math.min(camera.x + VIEW_WIDTH - 1, menu.x));
+    menu.y = math.max(camera.y, math.min(camera.y + VIEW_HEIGHT - 1, menu.y));
+  }
+  if looking { pointer = [x = menu.x, y = menu.y]; }
+  var aiming = menu != nil and menu.mode == "target" and not looking;
   if aiming {
     var line = rl.line(hero.x, hero.y, menu.x, menu.y);
     var blocked = false;
@@ -1770,17 +1880,19 @@ fun draw() {
   game.loop->draw();
   game.log->draw(SIDEBAR + 1, 0, VIEW_WIDTH - 2);
   var description = if pointer != nil { describe(pointer.x, pointer.y) } else { "" };
-  ui.sidebar(game, SIDEBAR, ROWS, description, if game.watching { ui.REPLAY_COMMANDS } else { ui.COMMANDS });
-  if menu != nil and menu.mode == "log" {
-    ui.messages(game, SIDEBAR + 2, LOG_ROWS + 1, VIEW_WIDTH - 4, VIEW_HEIGHT - 3);
-  } else if aiming {
-    ui.aiming(game, menu, SIDEBAR + 1, LOG_ROWS);
-  } else if menu != nil and menu.mode == "moves" {
-    ui.moves(game, menu, SIDEBAR + 2, LOG_ROWS + 1, VIEW_WIDTH - 4);
-  } else if menu != nil {
-    ui.pack(game, menu, SIDEBAR + 2, LOG_ROWS + 1, VIEW_WIDTH - 4);
+  ui.sidebar(game, SIDEBAR, ROWS, description, if game.watching { ui.REPLAY_COMMANDS } else { ui.sideCommands() });
+  var mode = if menu != nil { menu.mode } else { nil };
+  match mode {
+    "log" { ui.messages(game, menu, SIDEBAR + 2, LOG_ROWS + 1, VIEW_WIDTH - 4, VIEW_HEIGHT - 3); }
+    "target" { ui.aiming(game, menu, SIDEBAR + 1, LOG_ROWS, description); }
+    "moves" { ui.moves(game, menu, SIDEBAR + 2, LOG_ROWS + 1, VIEW_WIDTH - 4); }
+    "pause" { ui.pause(game, menu, SIDEBAR + VIEW_WIDTH \ 2 - 12, LOG_ROWS + 8, 24, tiled); }
+    "help" { ui.helpScreen(menu, SIDEBAR + 2, LOG_ROWS + 1, VIEW_WIDTH - 4); }
+    "ending" { ui.ending(game, menu, SIDEBAR + VIEW_WIDTH \ 2, LOG_ROWS + VIEW_HEIGHT \ 2); }
+    "pack", "item", "throw", "identify", "enchanting" { ui.pack(game, menu, SIDEBAR + 2, LOG_ROWS + 1, VIEW_WIDTH - 4); }
   }
-  if game.over or game.won { ui.ending(game, SIDEBAR + VIEW_WIDTH \ 2, LOG_ROWS + VIEW_HEIGHT \ 2); }
+  // The end of a game that is watched again has no choices of its own.
+  if (game.over or game.won) and menu == nil { ui.ending(game, [=], SIDEBAR + VIEW_WIDTH \ 2, LOG_ROWS + VIEW_HEIGHT \ 2); }
   if game.restoring {
     var text = "Restoring your game: %(game.next) of %(#game.replay) actions";
     screen.print(SIDEBAR + (VIEW_WIDTH - #text) \ 2, LOG_ROWS + VIEW_HEIGHT \ 2 - 1, text, "#ffffff", "#202030");
@@ -1801,11 +1913,13 @@ screen.run([
       return;
     }
     mouse = [x, y];
+    ui.pointed();
     var at = game->onLevel(x, y);
     if at != nil and menu != nil and menu.mode == "target" {
       menu.x = at.x;
       menu.y = at.y;
     }
   },
-  click = click
+  click = click,
+  hold = hold
 ]);
