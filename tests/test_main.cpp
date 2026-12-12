@@ -155,6 +155,66 @@ static void testDungeon() {
         CHECK(count == open);
         CHECK(noDeadEnds);
     }
+    // Rooms drawn by hand: a plan with a problem is told apart, and a
+    // good one comes out as drawn, turned any way, in one piece with the
+    // rest, its marks reported where they lie.
+    DungeonPlan plan{{"..#..", "..T..", "..~..", ".....", "#...#"}, 1};
+    CHECK(planProblem(plan, "#T").empty());
+    CHECK(!planProblem({{"....", "....", "...."}, 1}, "#").empty());
+    CHECK(!planProblem({{"...", ".#.", "..."}, 1}, "#").empty());
+    CHECK(!planProblem({{".#.", "###", ".#."}, 1}, "#").empty());
+    CHECK(!planProblem({{"#.#", "...", "###"}, 1}, "#").empty());
+    CHECK(!planProblem({{"...", "..", "..."}, 1}, "#").empty());
+    CHECK(planProblem({{".#...", ".#.#.", "...#."}, 1}, "#").empty());
+    for (int seed = 1; seed <= 10; seed++) {
+        Rng rng(static_cast<std::uint64_t>(seed));
+        DungeonOptions options;
+        options.plans = {plan};
+        options.planned = 0.5;
+        options.solid = "#T";
+        options.loopLength = 10;
+        Dungeon level = dungeon(61, 31, rng, options);
+        int planned = 0;
+        std::vector<char> reached(61 * 31, 0);
+        std::vector<Point> todo{{level.rooms[0].x + level.rooms[0].width / 2, level.rooms[0].y + level.rooms[0].height / 2}};
+        reached[static_cast<std::size_t>(todo[0].y) * 61 + todo[0].x] = 1;
+        int count = 0;
+        while (!todo.empty()) {
+            Point p = todo.back();
+            todo.pop_back();
+            count++;
+            for (Point d : {Point{1, 0}, Point{-1, 0}, Point{0, 1}, Point{0, -1}}) {
+                Point n{p.x + d.x, p.y + d.y};
+                auto at = static_cast<std::size_t>(n.y) * 61 + n.x;
+                if (level.tiles.at(n.x, n.y) != 0 && !reached[at]) {
+                    reached[at] = 1;
+                    todo.push_back(n);
+                }
+            }
+        }
+        int open = 0;
+        for (int y = 0; y < 31; y++) {
+            for (int x = 0; x < 61; x++) open += level.tiles.at(x, y) != 0 ? 1 : 0;
+        }
+        CHECK(count == open);
+        for (const Dungeon::Room &room : level.rooms) {
+            if (room.shape != Dungeon::Shape::Plan) continue;
+            planned++;
+            CHECK(room.plan == 0 && room.width == 5 && room.height == 5 && room.marks.size() == 2);
+            int floor = 0;
+            for (int y = room.y; y < room.y + 5; y++) {
+                for (int x = room.x; x < room.x + 5; x++) floor += level.tiles.at(x, y) == 1 ? 1 : 0;
+            }
+            CHECK(floor == 21);
+            for (const Dungeon::Mark &mark : room.marks) {
+                CHECK(mark.mark == 'T' || mark.mark == '~');
+                CHECK(level.tiles.at(mark.x, mark.y) == (mark.mark == 'T' ? 0 : 1));
+                // Both are on a middle line of the room.
+                CHECK(mark.x == room.x + 2 || mark.y == room.y + 2);
+            }
+        }
+        CHECK(planned > 0);
+    }
     // The same seed, the same dungeon.
     Rng a(5);
     Rng b(5);
