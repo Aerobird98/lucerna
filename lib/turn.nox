@@ -98,6 +98,7 @@ class Loop {
   var onFail;         // fun(actor, why), called when an action fails.
   var onAct;          // fun(actor), called after an actor's turn is spent.
   var effects = [];   // Playing now, all at once.
+  var current = 0;    // The actor whose turn it is.
   var _fiber;
   var _waiting = false;
   var _stopped = false;
@@ -108,6 +109,22 @@ class Loop {
   }
 
   fun add(self, actor) { self.actors->push(actor); }
+
+  // For a snapshot of a game (Nox's clone or serial), which cannot hold
+  // the fiber the turns run in, nor functions: lets go of the fiber, onFail
+  // and onAct. The loop then stands still until restart.
+  fun detach(self) {
+    self._fiber = nil;
+    self.onFail = nil;
+    self.onAct = nil;
+  }
+
+  // Goes on from where the loop is, as if it had just been made: after
+  // detach, or in a copy. Give it its onFail and onAct again.
+  fun restart(self) {
+    self._waiting = false;
+    self._fiber = fiber(fun() { self->_run(); });
+  }
   // No more turns, from the end of the action going on: for a new level.
   fun stop(self) { self._stopped = true; }
 
@@ -125,7 +142,7 @@ class Loop {
       self.effects = for effect in self.effects { if effect->update(seconds) { effect } };
       return;
     }
-    if not self._fiber->done() { self._fiber(); }
+    if self._fiber != nil and not self._fiber->done() { self._fiber(); }
   }
 
   fun draw(self) {
@@ -133,18 +150,17 @@ class Loop {
   }
 
   fun _run(self) {
-    var current = 0;
     for #self.actors > 0 and not self._stopped {
-      if current >= #self.actors { current = 0; }
-      var actor = self.actors[current];
+      if self.current >= #self.actors { self.current = 0; }
+      var actor = self.actors[self.current];
       if not actor->alive() {
-        self.actors->remove(current);
+        self.actors->remove(self.current);
         continue;
       }
       if actor.energy < COST {
         // Not enough energy yet: earn some and let the next one go.
         actor.energy += actor.speed;
-        current += 1;
+        self.current += 1;
         continue;
       }
 

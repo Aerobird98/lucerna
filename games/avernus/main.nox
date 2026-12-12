@@ -20,6 +20,7 @@ import moves;
 import ui;
 import store;
 import json;
+import serial;
 
 def COLS = 80;
 def ROWS = 34;
@@ -35,7 +36,10 @@ def THROW_RANGE = 10;  // How far, in steps, an item flies,
 def FLIGHT = 0.025;    // and how many seconds each step takes.
 def STEP_TIME = 0.03; // Seconds between two steps of the autopilot.
 def SAVE = "avernus.save";   // The saved game (see Game.save).
-def VERSION = "0.26";      // A game saved by another version is not
+def SNAPSHOT = "avernus.snapshot";   // A copy of it at a late action.
+def SNAPSHOT_EVERY = 500;  // Actions between two copies of the game, to go
+                           // back to in a replay and to load from.
+def VERSION = "0.27";      // A game saved by another version is not
                            // played again: the same actions may not do the
                            // same there.
 def SAVE_EVERY = 25;       // Actions between two saves, besides on quitting.
@@ -104,6 +108,7 @@ class Hero is turn.Actor {
   fun nextAction(self, game) {
     if stats.has(self, "paralysed") { return actions.Rest(); }
     if not self.ready { return nil; }
+    game->keep();
     var action = if game.replay != nil { game->replayed() } else { self->choose(game) };
     if action != nil {
       self.ready = false;
@@ -156,7 +161,8 @@ class Game {
   var items = [];       // The items on the floor of the level.
   var telepathy = 0;    // Turns left of seeing every monster.
   var quiet = false;    // Whether the hero's last turn was a rest or a search.
-  var waypoints = [=];  // Dijkstra maps to the rooms monsters wander to.
+  var waypoints = [=];  // Dijkstra maps to the rooms monsters wander to,
+  var waypointsFor = 0; // for this cost of walking (Level.walking).
   var _toHero, _safety;
   // A game is its seed and the hero's actions: played again, they make the
   // same game (a saved game, a replay).
@@ -171,6 +177,7 @@ class Game {
   var seek;               // or run at once to an action, or a depth:
   var seekDepth;          // see seekTo.
   var levelStarts = [=];  // The action each depth began at.
+  var snapshots = [=];    // Copies of the game, by action (see keep).
   var clock = 0;
   var time = 0;         // Turns of the world, at a normal speed, not yet run.
   var sparks;           // Chance for the looks only, which must not touch dice.
@@ -206,12 +213,11 @@ class Game {
     self.hero.pilot = nil;
     if self.loop != nil { self.loop->stop(); }
     self.loop = turn.Loop(self);
-    self.loop.player = self.hero;
-    self.loop.onFail = fun(actor, why) { if actor == self.hero { self->say(why); } };
-    self.loop.onAct = fun(actor) { self->acted(actor); };
+    self->wire();
     self.loop->add(self.hero);
     self.monsters = [];
     self.waypoints = [=];
+    self.waypointsFor = self.level.walking;
     self._toHero = nil;
     self._safety = nil;
     monsters.populate(self);
@@ -224,6 +230,57 @@ class Game {
       if self.level->tile(item.x, item.y) == level.FLOOR and self->itemAt(item.x, item.y) == nil { self.items->push(item); }
     }
     self->look();
+  }
+
+  // What the turn loop calls back: a game made from a snapshot needs its
+  // own.
+  fun wire(self) {
+    self.loop.player = self.hero;
+    self.loop.onFail = fun(actor, why) { if actor == self.hero { self->say(why); } };
+    self.loop.onAct = fun(actor) { self->acted(actor); };
+  }
+
+  // The number of the hero's next action.
+  fun action(self) { return if self.replay != nil { self.next } else { #self.record }; }
+
+  // Before every SNAPSHOT_EVERY-th action of the hero, a copy of the game
+  // (see snapshot), once. A replay goes back to the last one before where
+  // it goes, and a game is loaded from the last one (see resume) instead
+  // of being played again from its start.
+  fun keep(self) {
+    var at = self->action();
+    if at == 0 or at % SNAPSHOT_EVERY != 0 or self.snapshots["%(at)"] != nil { return; }
+    var copy = self->snapshot();
+    self.snapshots["%(at)"] = copy;
+    if not self.watching {
+      store.write(SNAPSHOT, serial.encode([version = VERSION, seed = self.seed, at = at, game = copy]));
+    }
+  }
+
+  // A copy of the game as it is now, before its next action: everything
+  // but the actions themselves and the other copies.
+  fun snapshot(self) {
+    // Left out too, to keep it small: the ways monsters go, which depend
+    // only on where the hero is and on the level, and are worked out again.
+    var kept = [record = self.record, replay = self.replay, snapshots = self.snapshots, next = self.next,
+                waypoints = self.waypoints, toHero = self._toHero, safety = self._safety];
+    self.next = self->action();
+    self.record = [];
+    self.replay = nil;
+    self.snapshots = [=];
+    self.waypoints = [=];
+    self._toHero = nil;
+    self._safety = nil;
+    var copy = clone(self);
+    copy.loop->detach();
+    self.record = kept.record;
+    self.replay = kept.replay;
+    self.snapshots = kept.snapshots;
+    self.next = kept.next;
+    self.waypoints = kept.waypoints;
+    self._toHero = kept.toHero;
+    self._safety = kept.safety;
+    return copy;
   }
 
   fun itemAt(self, x, y) {
@@ -800,9 +857,13 @@ class Game {
     }
   }
 
-  // The way to a room's middle from everywhere, made once per level: the
-  // cost of walking does not change.
+  // The way to a room's middle from everywhere, made again only when the
+  // cost of walking changes (a secret door found).
   fun waypoint(self, goal) {
+    if self.waypointsFor != self.level.walking {
+      self.waypoints = [=];
+      self.waypointsFor = self.level.walking;
+    }
     var key = "%(goal[0]),%(goal[1])";
     if self.waypoints[key] == nil { self.waypoints[key] = rl.dijkstra(self.level.cost, [goal]); }
     return self.waypoints[key];
@@ -853,6 +914,7 @@ class Game {
     if self.watching or self.restoring { return; }
     if self.over or self.won {
       store.remove(SAVE);
+      store.remove(SNAPSHOT);
       return;
     }
     store.write(SAVE, json.encode([version = VERSION, seed = self.seed, actions = self.record]));
@@ -996,16 +1058,73 @@ fun resume() {
     fresh->say("The saved game is of another version of the game; a new one starts.");
     return fresh;
   }
-  var restored = Game(saved.seed);
+  var restored = loadSnapshot(saved);
+  if restored == nil { restored = Game(saved.seed); }
   restored.replay = saved.actions;
   restored.restoring = true;
   return restored;
 }
 
+// Every class a snapshot may hold an object of, by name (see serial).
+fun classes() {
+  var found = [Game = Game, Hero = Hero];
+  for module in [turn, level, actions, autopilot, monsters, items, stats, magic, runics, terrain, moves, ui] {
+    for value in module->values() {
+      if value is "class" {
+        var name = str(value)[6:];
+        assert(found[name] == nil or found[name] == value, "two classes are named %(name): a snapshot could not tell them apart");
+        found[name] = value;
+      }
+    }
+  }
+  return found;
+}
+
+// The game again from a snapshot (see Game.keep), at its action, with the
+// actions so far and the snapshots taken before.
+fun fromSnapshot(snapshot, actions) {
+  var game = clone(snapshot);
+  game->wire();
+  game.loop->restart();
+  game.record = actions[:game.next];
+  return game;
+}
+
+// The saved snapshot, if it goes with the saved game, or nil.
+fun loadSnapshot(saved) {
+  var text = store.read(SNAPSHOT);
+  if text == nil { return nil; }
+  var kept = nil;
+  try { kept = serial.decode(text, classes()); } else e { return nil; }
+  if type(kept) != "map" or kept.version != VERSION or kept.seed != saved.seed or type(kept.at) != "number" or kept.at > #saved.actions or not (kept.game is Game) {
+    return nil;
+  }
+  var game = fromSnapshot(kept.game, saved.actions);
+  game.snapshots["%(kept.at)"] = kept.game;
+  return game;
+}
+
 // A replay of a game from its start, to watch.
 fun watchReplay(old) {
+  return watchFrom(old, 0);
+}
+
+// The action of the last snapshot of a game at or before an action, or 0.
+fun snapshotBefore(old, action) {
   var tape = if old.watching { old.replay } else { old.record };
-  var replay = Game(old.seed);
+  var at = 0;
+  for key in old.snapshots->keys() {
+    if num(key) <= action and num(key) > at and num(key) <= #tape { at = num(key); }
+  }
+  return at;
+}
+
+// A replay of the game to watch from the snapshot nearest before an action.
+fun watchFrom(old, action) {
+  var tape = if old.watching { old.replay } else { old.record };
+  var at = snapshotBefore(old, action);
+  var replay = if at > 0 { fromSnapshot(old.snapshots["%(at)"], tape) } else { Game(old.seed) };
+  replay.snapshots = old.snapshots;
   replay.replay = tape;
   replay.watching = true;
   replay.speed = old.speed;
@@ -1014,15 +1133,14 @@ fun watchReplay(old) {
   return replay;
 }
 
-// The controls of a replay. Going forward runs on from here; going back
-// plays the game again from its start, as fast as it can, to the action
-// before (see the playing bar), since a game is only its seed and its
-// actions.
+// The controls of a replay: it plays the game again, as fast as it can,
+// to the action, from here or from the last snapshot before it (see
+// Game.keep) when that is nearer, or else from its start.
 fun seekTo(action) {
   action = math.max(0, math.min(#game.replay, action));
-  if action < game.next {
+  if action < game.next or snapshotBefore(game, action) > game.next {
     var speed = game.speed;
-    game = watchReplay(game);
+    game = watchFrom(game, action);
     game.speed = speed;
   }
   game.seek = action;

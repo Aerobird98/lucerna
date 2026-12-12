@@ -129,7 +129,7 @@ beside a diagonal step must be open.
 
 | Function | What it does |
 | --- | --- |
-| `rl.field(width, height, value?)` | A number for every cell (`value`, 0 if left out). `f->get(x, y)` (`nil` outside), `f->set(x, y, value)` (nothing outside), `f->fill(value)`, `f->copy()`, `f.width`, `f.height`. |
+| `rl.field(width, height, value?)` | A number for every cell (`value`, 0 if left out). `f->get(x, y)` (`nil` outside), `f->set(x, y, value)` (nothing outside), `f->fill(value)`, `f->copy()`, `f.width`, `f.height`. Nox's `clone` copies a field and `serial` writes it, infinities included. |
 | `rl.fov(opaque, x, y, radius, brightness?, least?, darkvision?)` | What can be seen from a cell within `radius`, a circle: a field of 1 (seen) and 0. A cell of `opaque` other than 0 blocks the view but is seen itself. It is symmetric: if A sees B, B sees A. With a field of `brightness` (from `rl.light`), a cell farther than `darkvision` (0 if left out, a circle too) is seen only if it is at least `least` bright (0.5 if left out). |
 | `rl.light(opaque, lights, ambient?)` | Coloured light: each light `[x, y, radius, colour]` shines from its cell as far as `radius`, full in the middle and fading towards the edge, and stops where the view does. Gives `[red = field, green = field, blue = field, brightness = field]`: how much of each colour falls on each cell, the lights added up on top of `ambient` (black if left out), 1 being a colour at full; `brightness` is the most of the three. |
 | `rl.dijkstra(cost, goals)` | A Dijkstra map: for every cell, the cheapest cost of walking to the nearest goal. A goal is `[x, y]` or `[x, y, value]`, the value it starts at (0 if left out). A cell's cost is what entering it costs; 0 or less (or `math.inf`) is a wall. Walls and cells no goal reaches are `math.inf`. `goals` may also be a field of start values: every cell below `math.inf` is a goal starting at its value (Brogue's safety maps rescan a scaled map this way). |
@@ -137,7 +137,7 @@ beside a diagonal step must be open.
 | `rl.path(cost, x1, y1, x2, y2)` | The cheapest path (A*): the cells after the start up to and including the goal, `[]` when they are the same, `nil` when there is none. |
 | `rl.line(x1, y1, x2, y2)` | The cells of a straight line, both ends included. |
 | `rl.dungeon(width, height, rng, options?)` | A level by Bob Nystrom's [Rooms and Mazes](https://journal.stuffwithstuff.com/2014/12/21/rooms-and-mazes/): `[tiles = field, rooms = [[x, y, width, height], ...]]`, tiles 0 wall, 1 floor, 2 door. Every floor cell is reachable and there are no dead ends. Options: `roomTries` (200), `roomSize` (3, larger gives bigger rooms), `winding` (0.4, how often corridors turn), `extraDoors` (0.05, chance of a second door that makes a loop). |
-| `rl.rng(seed?)` | A random number generator (PCG32). The same seed, a number or a string, gives the same numbers; without one it is seeded by chance. `r->int(low, high)` (both included), `r->float()` (0 up to 1), `r->chance(p)`, `r->pick(list)`, `r->shuffle(list)`, and `r->save()` / `r->restore(state)` for a saved game. |
+| `rl.rng(seed?)` | A random number generator (PCG32). The same seed, a number or a string, gives the same numbers; without one it is seeded by chance. `r->int(low, high)` (both included), `r->float()` (0 up to 1), `r->chance(p)`, `r->pick(list)`, `r->shuffle(list)`, and `r->save()` / `r->restore(state)` for a saved game. Nox's `clone` copies a generator and `serial` writes it. |
 
 ## The turn module
 
@@ -181,6 +181,11 @@ screen.run([
   `loop.onAct`, a `fun(actor)`, about every turn spent (for what happens
   once a turn, such as healing).
 - `loop->stop()` ends the loop after the action going on, for a new level.
+- A snapshot of a game (Nox's `clone` or `serial`) cannot hold the fiber
+  the turns run in, nor functions: `loop->detach()` lets go of them in the
+  copy, and `loop->restart()` goes on from the actor whose turn it was
+  (`loop.current`). Give the restarted loop its `onFail` and `onAct`
+  again.
 
 ## Fonts
 
