@@ -6,6 +6,7 @@ import rl;
 import actions;
 import items;
 import moves;
+import rules;
 
 // Whether an actor throws what it carries at its enemies: the hero does,
 // a monster if its breed does.
@@ -42,7 +43,7 @@ fun safety(cost, distances) {
   for y in range(starts.height) {
     for x in range(starts.width) {
       var distance = starts->get(x, y);
-      if distance != math.inf { starts->set(x, y, distance * -1.2); }
+      if distance != math.inf { starts->set(x, y, distance * rules.monsters.safety); }
     }
   }
   return rl.dijkstra(cost, starts);
@@ -59,7 +60,7 @@ fun outrun(actor, enemies) {
 // more steps away, when nothing is in the way and no friend would be
 // splashed.
 fun shoot(game, actor, enemy, friends, dice) {
-  if not throws(actor) or not dice->chance(0.5) { return nil; }
+  if not throws(actor) or not dice->chance(rules.monsters.throws) { return nil; }
   var item = items.missile(actor);
   if item == nil or not game->clearShot(actor, enemy.x, enemy.y) { return nil; }
   if math.max(math.abs(actor.x - enemy.x), math.abs(actor.y - enemy.y)) < 2 { return nil; }

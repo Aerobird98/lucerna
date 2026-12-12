@@ -15,8 +15,9 @@ import turn;
 import items;
 import magic;
 import stats;
+import rules;
 
-def BAD_CHANCE = 0.15;   // How often a cursed runic works, as in Brogue.
+def BAD_CHANCE = rules.items.badRunic;
 
 // The items an actor uses whose runic works at a moment ("hit" or "hurt").
 fun runicsOf(actor, moment) {
@@ -34,7 +35,7 @@ fun chance(item, strength) {
   var enchant = items.enchantOf(item, strength);
   if enchant <= 0 { return 0; }
   var m = 1;
-  if item.kind.damage != nil { m = 1 - math.min(0.99, (item.kind.damage[0] + item.kind.damage[1]) / 2 / 18); }
+  if item.kind.damage != nil { m = 1 - math.min(rules.items.runicDamage.most, (item.kind.damage[0] + item.kind.damage[1]) / 2 / rules.items.runicDamage.damage); }
   return 1 - (1 - p) ** (enchant * m);
 }
 
@@ -68,7 +69,7 @@ fun hit(game, attacker, target) {
       "paralysis", "slowing", "confusion", "blinding" {
         if dice->chance(chance(item, attacker.strength)) {
           var condition = match item.suffix { "paralysis" { "paralysed" } "slowing" { "slowed" } "blinding" { "blinded" } } else { "confused" };
-          stats.afflict(target, condition, if condition == "paralysed" { 5 } else { 10 });
+          stats.afflict(target, condition, if condition == "paralysed" { rules.turns.paralysed } else { rules.turns.runic });
           game->report(target, "You are %(condition)!", "%(target.Name) is %(condition).");
           worked = true;
         }
@@ -127,7 +128,7 @@ fun hurt(game, defender, attacker, damage) {
       }
       "reprisal" {
         if enchant > 0 and math.abs(attacker.x - defender.x) <= 1 and math.abs(attacker.y - defender.y) <= 1 {
-          attacker->hurt(game, math.max(1, math.round(damage * enchant / 10)), defender);
+          attacker->hurt(game, math.max(1, math.round(damage * enchant / rules.items.thorns)), defender);
           game->report(attacker, "You are hurt in turn.", "%(attacker.Name) is hurt in turn.");
           worked = true;
         }
@@ -141,7 +142,7 @@ fun hurt(game, defender, attacker, damage) {
         }
       }
       "burden" {
-        if dice->chance(0.1) {
+        if dice->chance(rules.items.burden) {
           item.strength += 1;
           stats.refresh(defender);
           game->report(defender, "Your %(item.kind.name) feels heavier.", "");
@@ -164,7 +165,7 @@ fun exposed(actor) {
 // grows with the enchantment.
 fun reflects(game, actor) {
   for item in runicsOf(actor, "hurt") {
-    if item.suffix == "reflection" and item.enchant > 0 and game.dice->chance(1 - 0.85 ** item.enchant) {
+    if item.suffix == "reflection" and item.enchant > 0 and game.dice->chance(1 - rules.items.reflect ** item.enchant) {
       game->reveal(actor, item);
       return true;
     }

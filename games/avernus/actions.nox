@@ -5,6 +5,7 @@ import turn;
 import level;
 import stats;
 import runics;
+import rules;
 
 class OpenDoor {
   var x, y;
@@ -64,7 +65,7 @@ class Attack {
   fun init(self, target) { self.target = target; }
   fun perform(self, game, actor) {
     var target = self.target;
-    var chance = if self.sure or runics.exposed(target) { 1 } else { actor.accuracy * 0.986 ** target.defense / 100 };
+    var chance = if self.sure or runics.exposed(target) { 1 } else { actor.accuracy * rules.combat.dodge ** target.defense / 100 };
     if not game.dice->chance(chance) {
       game->tell(actor, target, "%(actor.Name) %(actor.missVerb) %(target.name).");
       return turn.succeed();
@@ -114,7 +115,7 @@ class Search {
   fun init(self, strength) { self.strength = strength; }
   fun perform(self, game, actor) {
     game.quiet = true;
-    game->search(7, self.strength);
+    game->search(rules.senses.search.radius, self.strength);
     return turn.succeed();
   }
 }
@@ -129,7 +130,7 @@ class Walk {
     if actor == game.hero { game.quiet = false; }
     if items.immobile(actor) { return turn.fail("You carry too much to move."); }
     // Confused, half the steps go anywhere.
-    if not self.stumbled and stats.has(actor, "confused") and game.dice->chance(0.5) {
+    if not self.stumbled and stats.has(actor, "confused") and game.dice->chance(rules.combat.stumble) {
       var step = game.dice->pick([[-1, -1], [0, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [0, 1], [1, 1]]);
       var stumble = Walk(step[0], step[1]);
       stumble.stumbled = true;
