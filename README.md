@@ -48,7 +48,10 @@ adb install app/build/outputs/apk/release/app-release.apk
 ```
 
 CI builds the Avernus package on every push; it is the run's
-`lucerna-avernus-apk` artifact. The package is signed with the debug key,
+`lucerna-avernus-apk` artifact, and each master build also replaces
+`lucerna-avernus.apk` in the
+[android-latest](https://github.com/Aerobird98/lucerna/releases/tag/android-latest)
+prerelease, which a phone can download directly. The package is signed with the debug key,
 so it installs as it is (allow installing from that source when asked).
 It runs in landscape; a tap is a left click, Android's back button is
 escape, and the grid is scaled by whole steps to fit the screen. The
