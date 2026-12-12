@@ -7,7 +7,7 @@ the version adds its line here.
 
 ## 0.45.0 (2026-12-13)
 
-A first round of balance for Avernus, measured on 40 games of the auto pilot (seeds 1 to 40): it wins 10 of them, where it won 3:
+A first round of balance for Avernus, measured on 40 games of the auto pilot (seeds 1 to 40): it wins 10 of them, where it won 4:
 
 - Numbers: jackals live from depth 2 and howl again only after 60 turns (was 20); a poisoned blow poisons for 3 turns (was 5) and one time in five (was three in ten); a rat bites for 1 to 2 (was 1 to 3); goblins are faster (speed 10, was 8); a firebolt is learnt after seeing 3 (was 5); the war axe needs a strength of 16 and banded mail 15 (were 19 and 17); potions of strength and all rings are found more often; levels have more vaults, barricaded rooms and goblin camps
 - The auto pilot leaves gas and fire and walks around them (`terrain.harmful`, `rules.pilot.leave`); lets monsters that run away run (`Monster.retreating`); goes on to where it last saw its enemy; takes a stand only against those that come for it; and no longer steps back and forth for ever in five situations that the simulator showed
