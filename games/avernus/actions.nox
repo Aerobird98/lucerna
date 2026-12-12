@@ -32,6 +32,14 @@ class Unlock {
   }
 }
 
+// Into a chasm: down to the next level, the hard way (see Game.fall).
+class Fall {
+  fun perform(self, game, actor) {
+    game->fall(actor);
+    return turn.succeed();
+  }
+}
+
 class Rest {
   fun perform(self, game, actor) {
     if actor == game.hero { game.quiet = true; }
@@ -141,6 +149,14 @@ class Walk {
       }
       level.DOOR { return turn.instead(OpenDoor(x, y)); }
       level.LOCKED { return turn.instead(Unlock(x, y)); }
+      level.DEEP { return turn.fail("The water is too deep."); }
+      level.CHASM {
+        // No autopilot steps off the edge.
+        if self.careful and actor == game.hero { return turn.fail("There is a chasm in the way."); }
+        actor.x = x;
+        actor.y = y;
+        return turn.instead(Fall());
+      }
     }
     // No cutting corners, as the paths do not.
     if self.dx != 0 and self.dy != 0 and
@@ -212,6 +228,6 @@ fun load(saved, actor) {
 
 return [
   Walk = Walk, Attack = Attack, Search = Search, Use = Use, Throw = Throw, Drop = Drop, OpenDoor = OpenDoor,
-  Unlock = Unlock,
+  Unlock = Unlock, Fall = Fall,
   Rest = Rest, Descend = Descend, save = save, load = load
 ];

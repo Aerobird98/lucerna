@@ -167,4 +167,10 @@ struct DungeonOptions {
 // leaves one more row or column of wall.
 Dungeon dungeon(int width, int height, Rng &rng, const DungeonOptions &options);
 
+// A blob for a lake or a cave, as Brogue makes them: noise smoothed five
+// times by a cellular automaton, of which the largest piece that hangs
+// together (by the four directions) is kept: 1 inside, 0 outside. It
+// keeps off the edge of the field, and may be empty when small.
+Field blob(int width, int height, Rng &rng);
+
 }  // namespace lucerna

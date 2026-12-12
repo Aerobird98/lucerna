@@ -752,4 +752,60 @@ Dungeon dungeon(int width, int height, Rng &rng, const DungeonOptions &options) 
     return result;
 }
 
+Field blob(int width, int height, Rng &rng) {
+    Field out(width, height, 0);
+    int w = out.width();
+    int h = out.height();
+    if (w < 3 || h < 3) return out;
+    std::vector<char> open(static_cast<std::size_t>(w) * h, 0);
+    auto at = [&](std::vector<char> &cells, int x, int y) -> char & { return cells[static_cast<std::size_t>(y) * w + x]; };
+    for (int y = 1; y < h - 1; y++) {
+        for (int x = 1; x < w - 1; x++) at(open, x, y) = rng.unit() < 0.55 ? 1 : 0;
+    }
+    for (int round = 0; round < 5; round++) {
+        std::vector<char> before = open;
+        for (int y = 1; y < h - 1; y++) {
+            for (int x = 1; x < w - 1; x++) {
+                int around = 0;
+                for (int dy = -1; dy <= 1; dy++) {
+                    for (int dx = -1; dx <= 1; dx++) {
+                        if (dx != 0 || dy != 0) around += at(before, x + dx, y + dy);
+                    }
+                }
+                at(open, x, y) = (at(before, x, y) != 0 ? around >= 4 : around >= 5) ? 1 : 0;
+            }
+        }
+    }
+    // The largest piece: each is flooded once and numbered from 2.
+    constexpr Point kSteps[4] = {{0, -1}, {1, 0}, {0, 1}, {-1, 0}};
+    char best = 0;
+    std::size_t bestSize = 0;
+    char next = 2;
+    std::vector<Point> cells;
+    for (int y = 1; y < h - 1 && next < 127; y++) {
+        for (int x = 1; x < w - 1 && next < 127; x++) {
+            if (at(open, x, y) != 1) continue;
+            cells.assign(1, Point{x, y});
+            at(open, x, y) = next;
+            for (std::size_t head = 0; head < cells.size(); head++) {
+                for (Point d : kSteps) {
+                    Point to{cells[head].x + d.x, cells[head].y + d.y};
+                    if (at(open, to.x, to.y) != 1) continue;
+                    at(open, to.x, to.y) = next;
+                    cells.push_back(to);
+                }
+            }
+            if (cells.size() > bestSize) {
+                bestSize = cells.size();
+                best = next;
+            }
+            next++;
+        }
+    }
+    for (int y = 0; y < h; y++) {
+        for (int x = 0; x < w; x++) out.at(x, y) = best != 0 && at(open, x, y) == best ? 1 : 0;
+    }
+    return out;
+}
+
 }  // namespace lucerna
