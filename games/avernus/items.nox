@@ -41,7 +41,7 @@ def KINDS = [
   ],
   bravery = [
     category = "potion", name = "bravery", frequency = 10,
-    about = "For a while, it makes you curious enough to try what you do not know, even on autopilot."
+    about = "For a while, it makes you more curious: playing by itself, the hero tries what it does not know more readily and looks harder for what is hidden."
   ],
   haste = [
     category = "potion", name = "haste", frequency = 10,
@@ -114,7 +114,7 @@ def KINDS = [
   absorption = [category = "ring", name = "absorption", frequency = 2, about = "It takes the edge off every blow."],
   reprisal = [category = "ring", name = "reprisal", frequency = 2, about = "Whoever hits you is hurt in turn."],
   reflection = [category = "ring", name = "reflection", frequency = 2, about = "Now and then it turns away what is thrown or cast at you."],
-  curiosity = [category = "ring", name = "curiosity", frequency = 3, about = "You are curious enough to try what you do not know, even on autopilot."],
+  curiosity = [category = "ring", name = "curiosity", frequency = 3, about = "It makes you more curious: playing by itself, the hero tries what it does not know more readily and looks harder for what is hidden."],
   dagger = [
     category = "weapon", strength = 12, weight = 1, name = "dagger", article = "a ", frequency = 0,
     damage = [3, 4], accuracy = 100,
@@ -393,7 +393,8 @@ fun target(actor, scroll) {
 // What a sensible actor does with its backpack, if anything: it drinks a
 // potion it knows heals when badly hurt, takes up a better weapon or
 // armour, puts on a good ring and takes off a cursed one, and reads a
-// scroll of identify when it has something to learn about. The autopilot asks this for the hero, and so can a monster.
+// scroll of identify when it has something to learn about. The pilot that
+// plays asks this for the hero, and so can a monster.
 // Gives the item to use (see target for what on), or nil.
 fun choose(actor) {
   for item in actor.backpack {
@@ -425,6 +426,26 @@ fun choose(actor) {
 }
 
 
+// Which of the things to choose from an actor would have, as of a vault:
+// a weapon or an armour better than its own first, then a ring, then the
+// first of the others.
+fun prize(actor, choices) {
+  var best = nil;
+  var most = 0;
+  for item in choices {
+    var value = match item.kind.category {
+      "weapon" { if actor.weapon == nil or worth(item, actor.strength) > worth(actor.weapon, actor.strength) { 3 } else { 0.5 } }
+      "armour" { if actor.armour == nil or armourOf(item, actor.strength) > armourOf(actor.armour, actor.strength) { 3 } else { 0.5 } }
+      "ring" { 2 }
+    } else { 1 };
+    if value > most {
+      most = value;
+      best = item;
+    }
+  }
+  return best;
+}
+
 // What an actor would throw or cast at an enemy, if anything: a potion or
 // scroll it knows does harm, else a weapon it does not hold.
 fun missile(actor) {
@@ -438,13 +459,15 @@ fun missile(actor) {
 }
 
 // The rules for what an actor does not know, the same for all, and only
-// for the curious: a curiosity of 0 (the hero's own, a rat's) never
-// gambles. In danger and about to die it drinks an unknown potion; when
-// calm and well it tries an unknown item, more often the more curious.
+// for the curious: a curiosity of 0 (a rat's) never gambles. In danger
+// and about to die it drinks an unknown potion; when
+// calm and well it tries an unknown item, more often the more curious (a
+// ring only while a finger is free).
 fun gamble(actor, danger, calm, dice) {
   if actor.curiosity <= 0 { return nil; }
   var unknown = for item in actor.backpack {
-    if item.kind.category in ["potion", "scroll", "ring"] and not actor.lore->knows(item.key) { item }
+    if item.kind.category in ["potion", "scroll"] and not actor.lore->knows(item.key) { item }
+    else if item.kind.category == "ring" and #actor.rings < 2 and not actor.lore->knows(item.key) { item }
   };
   if #unknown == 0 { return nil; }
   if danger and actor.hp * rules.pilot.fleeAt <= actor.maxHp {
@@ -491,7 +514,7 @@ fun random(dice, depth, kinds, only) {
 }
 
 return [
-  KINDS = KINDS, Item = Item, Lore = Lore, random = random, keyOf = keyOf, choose = choose, gamble = gamble, missile = missile,
+  KINDS = KINDS, Item = Item, Lore = Lore, random = random, keyOf = keyOf, choose = choose, gamble = gamble, prize = prize, missile = missile,
   target = target, inUse = inUse, WEIGHTS = WEIGHTS, IMMOBILE = IMMOBILE, weightOf = weightOf, load = load,
   canCarry = canCarry, burdens = burdens, immobile = immobile, enchantOf = enchantOf, damageOf = damageOf, accuracyOf = accuracyOf, armourOf = armourOf
 ];

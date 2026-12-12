@@ -7,7 +7,8 @@
 // The hero at the start (stats.nox has what everyone starts from).
 def HERO = [
   hp = 40, accuracy = 100, damage = [1, 3], defense = 0, strength = 12,
-  curiosity = 0,   // How readily it tries what it does not know, 0 to 1.
+  curiosity = 0.5, // How readily it tries what it does not know, chooses
+                   // and looks for what is hidden: 0 never does (see PILOT).
   light = 7        // How far its lamp shines.
 ];
 
@@ -107,7 +108,11 @@ def PILOT = [
   healAt = 3,          // Drinks known healing at 1/healAt of its health,
   fleeAt = 4,          // flees, or drinks the unknown, at 1/fleeAt,
   restBelow = 0.7,     // and rests when below this much of it.
-  gamble = 10          // Calm and whole, tries the unknown one turn in this many, times its curiosity.
+  gamble = 10,         // Calm and whole, tries the unknown one turn in this many, times its curiosity.
+  hunts = 24,          // Places it searches for what is hidden, times its curiosity,
+  apart = 7,           // each at least this far from the others.
+  stand = 6,           // How far it goes for a narrow place to fight more than one from,
+  wait = 8             // and the turns it waits there for them to come.
 ];
 
 // The items found: enchantment, prefixes, suffixes and runics.

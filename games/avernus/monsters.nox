@@ -142,6 +142,7 @@ class Monster is turn.Actor {
   fun hurt(self, game, damage, by) {
     self.hp -= damage;
     if self.hp <= 0 {
+      game->count("%(self.breed.name) dies");
       game->scatter(self);
       return;
     }

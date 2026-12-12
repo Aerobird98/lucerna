@@ -1,0 +1,100 @@
+// Many games played by the auto pilot with no one watching, to measure
+// the game by: how far it gets, what kills it, and how often each thing
+// of the game comes up. A file "avernus.sim" in the game's store asks for
+// it, JSON such as
+//   {"games": 100, "seed": 1, "turns": 20000}
+// with any of the three: how many games, the seed of the first (the next
+// has the next seed), and the turns after which a game is given up. A
+// "start" there begins each game as "avernus.start" would. The game then
+// plays them as fast as it can, writes "avernus.report" (the numbers, as
+// JSON) and "avernus.report.txt" (the same to read), and closes.
+import math;
+import json;
+
+def DEFAULTS = [games = 100, seed = 1, turns = 20000];
+
+// What a run is to play, from the text of the file; nil if there is none.
+fun plan(text) {
+  if text == nil { return nil; }
+  var asked = nil;
+  try { asked = json.decode(text); } else e { asked = nil; }
+  if type(asked) != "map" { return nil; }
+  var run = [played = [], start = if type(asked.start) == "map" { asked.start } else { nil }];
+  for key, value in DEFAULTS { run[key] = if type(asked[key]) == "number" { math.max(1, math.floor(asked[key])) } else { value }; }
+  return run;
+}
+
+// The seed of the game to play next, and whether all are played.
+fun seed(run) { return run.seed + #run.played; }
+fun done(run) { return #run.played >= run.games; }
+
+// A game is over: what became of it.
+fun record(run, game) {
+  var hero = game.hero;
+  var end = if game.won { "won" } else if game.over { "died" } else { "given up" };
+  var by = nil;
+  if game.over {
+    by = if hero.killer == nil { "something" } else if hero.killer == hero { "itself" } else { hero.killer.name };
+  }
+  run.played->push([
+    seed = game.seed, end = end, by = by, depth = game.level.depth, turns = hero.turns,
+    arrived = game.arrived, tally = game.tally
+  ]);
+}
+
+fun padded(text, width) {
+  text = "%(text)";
+  for #text < width { text ..= " "; }
+  return text;
+}
+
+// The numbers of a run: [games, ends, depths, killers, tally], each a map
+// of counts but depths, a list of [depth, reached, died, turns] with the
+// turns a game spent there on average.
+fun summary(run) {
+  var ends = [=];
+  var killers = [=];
+  var tally = [=];
+  var depths = [];
+  var turns = 0;
+  for played in run.played {
+    ends[played.end] = (ends[played.end] or 0) + 1;
+    if played.by != nil { killers[played.by] = (killers[played.by] or 0) + 1; }
+    turns += played.turns;
+    for what, count in played.tally { tally[what] = (tally[what] or 0) + count; }
+    for depth in range(1, played.depth + 1) {
+      for #depths < depth { depths->push([depth = #depths + 1, reached = 0, died = 0, turns = 0]); }
+      var row = depths[depth - 1];
+      row.reached += 1;
+      if depth == played.depth and played.end == "died" { row.died += 1; }
+      var from = played.arrived["%(depth)"] or 0;
+      var to = if depth < played.depth { played.arrived["%(depth + 1)"] or played.turns } else { played.turns };
+      row.turns += to - from;
+    }
+  }
+  for row in depths { row.turns = math.round(row.turns / row.reached); }
+  return [games = #run.played, turns = math.round(turns / math.max(1, #run.played)), ends = ends, depths = depths, killers = killers, tally = tally];
+}
+
+// The same to read: a few short tables.
+fun report(run) {
+  var all = summary(run);
+  var lines = ["Avernus: %(all.games) games by the auto pilot, seeds %(run.seed) to %(run.seed + all.games - 1), %(all.turns) turns a game", ""];
+  for end, count in all.ends { lines->push("%(padded(end, 12)) %(count)"); }
+  lines ..= ["", "depth  reached  died there  turns there"];
+  for row in all.depths { lines->push("%(padded(row.depth, 6)) %(padded(row.reached, 8)) %(padded(row.died, 11)) %(row.turns)"); }
+  lines ..= ["", "killed by"];
+  var sorted = fun(counts) {
+    var keys = counts->keys();
+    keys->sort(fun(a, b) { return if counts[a] != counts[b] { counts[a] > counts[b] } else { a < b }; });
+    return keys;
+  };
+  for name in sorted(all.killers) { lines->push("  %(padded(name, 28)) %(all.killers[name])"); }
+  lines ..= ["", "how often, in all games (a game on average)"];
+  var names = all.tally->keys();
+  names->sort(fun(a, b) { return a < b; });
+  for name in names { lines->push("  %(padded(name, 36)) %(padded(all.tally[name], 7)) %(math.round(all.tally[name] / all.games * 100) / 100)"); }
+  return lines->join("\n") .. "\n";
+}
+
+return [plan = plan, seed = seed, done = done, record = record, summary = summary, report = report];

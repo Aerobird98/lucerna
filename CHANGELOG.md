@@ -5,6 +5,17 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.44.0 (2026-12-12)
+
+Avernus plays itself to be measured, and its pilots know their work:
+
+- A file `avernus.sim` in the game's store has the auto pilot play a number of games without being watched, about a thousand turns a second, and writes a report (`avernus.report`, `avernus.report.txt`): how the games ended, how deep they got, what killed the hero, and how often everything happened (`games/avernus/sim.nox`, `Game.count`). The same seeds give the same report
+- Explore only explores: it stops and says so when a thing on the floor, the stairs or a locked door comes into view, goes for none of them by itself, and no longer walks on to the stairs
+- The hero's curiosity is a number like a monster's, 0.5 to begin with (`rules.hero.curiosity`): as curious as it is, the auto pilot tries what it does not know, takes the thing it would have from a vault (`items.prize`), and searches for what is hidden when the stairs are not found or a door stays locked (`rules.pilot.hunts`, `apart`). The potion of bravery and the ring of curiosity raise it
+- The auto pilot fights more than one enemy from a narrow place, if one is near (`tactics.stand`, `rules.pilot.stand`, `wait`), and no longer makes the howl it has learnt; only the pilot that plays uses the hero's things
+- Fixed: an actor with both fingers full kept trying to put on a ring it did not know
+- Games saved by an older version are not loaded (save version 0.44)
+
 ## 0.43.0 (2026-12-12)
 
 The numbers of Avernus in one place:
