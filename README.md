@@ -130,6 +130,16 @@ Key names are SDL's in lower case, with spaces as underscores: `a`, `up`,
 `escape`, `space`, `keypad_8`, `f1`, and `enter` for Return. `ctrl+`,
 `alt+` and `shift+` come first while those keys are held.
 
+A game controller presses keys too, named as on an Xbox controller, which
+SDL makes of the others. A button is a key as it goes down: `pad_a`,
+`pad_b`, `pad_x`, `pad_y`, `pad_lb`, `pad_rb`, `pad_start`, `pad_view`,
+`pad_ls` and `pad_rs` (the sticks pressed); a trigger pulled past half is
+`pad_lt` or `pad_rt`. The left stick and the D-pad are one of eight
+directions, `pad_up`, `pad_upright`, `pad_right`, `pad_downright`,
+`pad_down`, `pad_downleft`, `pad_left`, `pad_upleft`: once when taken, and
+again and again while kept, as a key kept down repeats. The right stick is
+the same as `pad2_up` and so on. What the keys do is the game's.
+
 A callback that runs for too long (about a hundred million loop turns and
 calls) is stopped with an error, so a script stuck in a loop cannot freeze
 the window.
@@ -345,6 +355,16 @@ big buttons with pictures right of the map, lines in its screens that are
 two rows tall, and screens that take the whole window. On Android its
 grid grows to fill the screen, by `screen.display()`. F3, or the line of
 the menu, changes between the two anywhere, and the choice is kept.
+
+A controller plays all of it. On the map the left stick and the D-pad
+walk, the right stick looks around, and the commands have their buttons
+(`pad` in `ui.COMMANDS`: A acts, X explores, Y is the pack, LB and RB the
+next monster, LT and RT the moves kept ready, Start the menu, View the
+messages); in the screens the buttons stand for keys (`ui.PAD`: A takes a
+line, B goes back). The help lists every command as a line to choose, so
+those without a button are two presses away. The hints beside the lines
+follow what was used last: the key, the picture of the controller's
+button (tiles of the sheet, `ui.GLYPHS`), or nothing after a tap.
 
 ## Tests
 

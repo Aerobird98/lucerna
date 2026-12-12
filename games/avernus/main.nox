@@ -105,7 +105,13 @@ def directions = [
   y = [-1, -1], u = [1, -1], b = [-1, 1], n = [1, 1],
   keypad_8 = [0, -1], keypad_2 = [0, 1], keypad_4 = [-1, 0], keypad_6 = [1, 0],
   keypad_7 = [-1, -1], keypad_9 = [1, -1], keypad_1 = [-1, 1], keypad_3 = [1, 1],
-  keypad_5 = [0, 0], period = [0, 0]
+  keypad_5 = [0, 0], period = [0, 0],
+  // A controller: the left stick and the D-pad, and the right stick,
+  // which moves the cursor that looks around.
+  pad_up = [0, -1], pad_down = [0, 1], pad_left = [-1, 0], pad_right = [1, 0],
+  pad_upleft = [-1, -1], pad_upright = [1, -1], pad_downleft = [-1, 1], pad_downright = [1, 1],
+  pad2_up = [0, -1], pad2_down = [0, 1], pad2_left = [-1, 0], pad2_right = [1, 0],
+  pad2_upleft = [-1, -1], pad2_upright = [1, -1], pad2_downleft = [-1, 1], pad2_downright = [1, 1]
 ];
 
 // The hero acts on orders: a key, or what the autopilot gives.
@@ -1340,11 +1346,15 @@ fun describe(x, y) {
 // aiming ("target"), the moves ("moves") or the messages ("log").
 var menu = nil;
 
-// Which command a key is (ui.COMMANDS).
+// Which command a key is, or a button of a controller (ui.COMMANDS).
 var commandOf = [=];
 for command in ui.COMMANDS {
   for name in command.keys { commandOf[name] = command.id; }
+  if command.pad != nil {
+    for name in command.pad { commandOf[name] = command.id; }
+  }
 }
+var press = nil;   // key(), for the screens before it that press one.
 
 // Saves the game and closes the window.
 fun leave() {
@@ -1556,7 +1566,7 @@ fun menuKey(name) {
   if menu.mode == "pause" {
     match name {
       "escape" { menu = nil; }
-      "?", "shift+/", "shift+slash", "f1", "h" { menu = [mode = "help"]; }
+      "?", "shift+/", "shift+slash", "f1", "h" { menu = [mode = "help", page = 0]; }
       "m" { menu = [mode = "log"]; }
       "f2" { tiled = not tiled; }
       "f3" { relay(); }
@@ -1564,8 +1574,29 @@ fun menuKey(name) {
     }
     return;
   }
-  if menu.mode == "log" or menu.mode == "help" {
+  if menu.mode == "log" {
     if name == "escape" or name == "m" { menu = nil; }
+    return;
+  }
+  if menu.mode == "help" {
+    // A command chosen from the list is done, as its key does it.
+    var pages = ui.helpPages();
+    match name {
+      "escape" { menu = nil; }
+      "pagedown", "right", "space" {
+        menu.page = (menu.page + 1) % pages;
+        menu.cursor = 0;
+      }
+      "pageup", "left" {
+        menu.page = (menu.page + pages - 1) % pages;
+        menu.cursor = 0;
+      }
+    } else {
+      if commandOf[name] != nil {
+        menu = nil;
+        press(name);
+      }
+    }
     return;
   }
   if menu.mode == "moves" {
@@ -1648,6 +1679,9 @@ fun menuKey(name) {
 
 fun key(name) {
   if game.restoring { return; }
+  // Off the map, the buttons of a controller stand for keys.
+  var where = if game.watching { "replay" } else if menu == nil { nil } else if menu.mode == "target" { "aim" } else { "screen" };
+  if where != nil and ui.PAD[where][name] != nil { name = ui.PAD[where][name]; }
   if game.watching {
     if name == "escape" or (name == "enter" and (replayDone() or game.over or game.won)) {
       game = Game(nil);
@@ -1670,6 +1704,12 @@ fun key(name) {
     return;
   }
   var move = directions[name];
+  // The right stick looks around: the cursor, a step that way.
+  if move != nil and name->find("pad2_") == 0 {
+    menu = look(hero.x, hero.y);
+    menuKey(name);
+    return;
+  }
   if move != nil {
     hero.order = actions.Walk(move[0], move[1]);
     return;
@@ -1692,7 +1732,7 @@ fun key(name) {
   }
   match commandOf[name] {
     "menu" { menu = [mode = "pause"]; }
-    "help" { menu = [mode = "help"]; }
+    "help" { menu = [mode = "help", page = 0]; }
     "explore" { game->autopilot(autopilot.Explore()); }
     "auto" { game->auto(); }
     "rest" { game->autopilot(autopilot.Rest()); }
@@ -1704,6 +1744,17 @@ fun key(name) {
     "move2" { useMove(hero.slots[1]); }
     "search" { game->autopilot(autopilot.Search()); }
     "look" { menu = look(hero.x, hero.y); }
+    "act" {
+      // What there is to do here: the stairs, or the nearest monster.
+      var near = aim(nil).targets;
+      if game.level->tile(hero.x, hero.y) == level.STAIRS {
+        hero.order = actions.Descend();
+      } else if #near > 0 {
+        game->fight(near[0]);
+      } else {
+        game->say("There is nothing to do here.");
+      }
+    }
     "next" {
       // The nearest monster in sight; tab again goes on to the next.
       menu = look(hero.x, hero.y);
@@ -1724,6 +1775,8 @@ fun key(name) {
     }
   }
 }
+
+press = key;
 
 // The mouse plays as the keys do: a click on a button or a line of a
 // screen is its key; on the map, it walks or travels there, attacks a
@@ -1961,8 +2014,14 @@ fun draw() {
   }
 }
 
+// What the game is played with shows in its hints (ui.used): a key or a
+// button of a controller says so, and a tap where the layout is for one.
+ui.used(if ui.arranged().right > 0 { "touch" } else { "keys" });
 screen.run([
-  key = key,
+  key = fun(name) {
+    ui.used(if name->find("pad") == 0 { "pad" } else { "keys" });
+    key(name);
+  },
   update = update,
   draw = draw,
   hover = fun(x, y) {
@@ -1979,7 +2038,10 @@ screen.run([
       menu.y = at.y;
     }
   },
-  click = click,
+  click = fun(x, y, button) {
+    if ui.arranged().right > 0 { ui.used("touch"); }
+    click(x, y, button);
+  },
   hold = hold,
   // The screen has changed, as when a phone is turned: laid out again.
   resize = fun() {
