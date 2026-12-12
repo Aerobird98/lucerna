@@ -22,12 +22,12 @@ import rules;
 
 def MOVES = [
   howl = [
-    name = "howl", verb = "howl", when = "sees", chance = 0.3, wait = 20, learn = 3,
+    name = "howl", verb = "howl", when = "sees", chance = 0.3, wait = 60, learn = 3,
     about = "Its howl wakes every monster that hears it and sends them after you.",
     yours = "You howl a challenge: every monster that hears it wakes up and comes for you."
   ],
   poison = [
-    name = "poison", verb = "poison with a blow", when = "hit", chance = 0.3, learn = 4,
+    name = "poison", verb = "poison with a blow", when = "hit", chance = 0.2, learn = 4,
     about = "Its bite may poison.",
     yours = "Your blows may poison. It works by itself while in use."
   ],
@@ -37,7 +37,7 @@ def MOVES = [
     yours = "You lunge at a monster two steps away, and that blow always hits."
   ],
   firebolt = [
-    name = "firebolt", verb = "cast a firebolt", when = "sees", aim = "far", chance = 0.35, wait = 4, learn = 5,
+    name = "firebolt", verb = "cast a firebolt", when = "sees", aim = "far", chance = 0.35, wait = 4, learn = 3,
     about = "It casts firebolts.",
     yours = "You cast a firebolt, as the scroll does."
   ],
@@ -209,7 +209,7 @@ fun hit(game, attacker, target) {
     if move.when != "hit" or not game.dice->chance(move.chance) { continue; }
     match key {
       "poison" {
-        stats.afflict(target, "poisoned", rules.turns.poisoned);
+        game->afflict(target, "poisoned", rules.turns.poisoned);
         game->report(target, "You are poisoned!", "%(target.Name) is poisoned.");
       }
     }

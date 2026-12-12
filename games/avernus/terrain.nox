@@ -44,6 +44,14 @@ def FLAMES = ["#ff3000", "#ff8000", "#ffc040"];
 fun index(map, x, y) { return y * map.width + x; }
 fun cell(map, i) { return [i % map.width, i \ map.width]; }
 
+// Whether to be in a cell harms: a gas there to breathe, or fire.
+fun harmful(map, x, y) {
+  var i = index(map, x, y);
+  var gas = map.gas[i];
+  if gas != nil and gas.volume >= BREATHED and GASES[gas.kind].condition != nil { return true; }
+  return map.fire[i] != nil;
+}
+
 // Lets a gas out into a cell.
 fun release(game, key, x, y, volume) {
   var map = game.level;
@@ -179,7 +187,7 @@ fun burn(game) {
 fun catch(game, actor) {
   if runics.dampens(game, actor) { return; }
   var had = stats.has(actor, "burning");
-  stats.afflict(actor, "burning", rules.turns.burning);
+  game->afflict(actor, "burning", rules.turns.burning);
   if not had { game->report(actor, "You catch fire!", "%(actor.Name) catches fire."); }
 }
 
@@ -194,7 +202,7 @@ fun touch(game) {
     if gas != nil and gas.volume >= BREATHED and GASES[gas.kind].condition != nil and not runics.breathes(game, actor) {
       var condition = GASES[gas.kind].condition;
       var had = stats.has(actor, condition);
-      stats.afflict(actor, condition, math.min(rules.turns.gas, math.ceil(gas.volume)));
+      game->afflict(actor, condition, math.min(rules.turns.gas, math.ceil(gas.volume)));
       if not had {
         game->report(actor, "You breathe in the %(GASES[gas.kind].name).", "%(actor.Name) breathes in the %(GASES[gas.kind].name).");
       }
@@ -254,6 +262,6 @@ fun describe(game, x, y) {
 }
 
 return [
-  GASES = GASES, release = release, ignite = ignite, burst = burst, catch = catch, touch = touch,
+  GASES = GASES, harmful = harmful, release = release, ignite = ignite, burst = burst, catch = catch, touch = touch,
   update = update, lights = lights, look = look, describe = describe
 ];
