@@ -23,11 +23,50 @@ fun wrap(text, width) {
 // How many monsters in view the sidebar lists; a click on one fights it.
 def LISTED = 4;
 
-// The commands of the sidebar: what it says, and the key it stands for.
+// The commands of the game, each once: its keys (the first is the one
+// shown, as `show` spells it), its name, what the help says of it, and
+// whether the sidebar has a button for it. The keys of the game, the
+// sidebar and the help all come from here: a new command is a line here
+// and its case in main.nox.
 def COMMANDS = [
-  ["A  auto", "shift+a"], ["x  explore", "x"], ["d  to the stairs", "d"], ["z  rest", "z"], ["s  search", "s"],
-  ["i  pack", "i"], ["t  throw", "t"], ["a  moves", "a"], ["m  messages", "m"], ["f2 tiles", "f2"]
+  [id = "auto", keys = ["shift+a"], show = "A", label = "auto", side = true, about = "plays by itself until any key or click."],
+  [id = "explore", keys = ["x"], show = "x", label = "explore", side = true, about = "walks to what you have not seen yet."],
+  [id = "stairs", keys = ["d", ">", "shift+period", "shift+."], show = "d", label = "to the stairs", side = true, about = "walks to the stairs, or takes them."],
+  [id = "rest", keys = ["z"], show = "z", label = "rest", side = true, about = "rests until healed or disturbed."],
+  [id = "search", keys = ["s"], show = "s", label = "search", side = true, about = "looks for secret doors, five turns."],
+  [id = "pack", keys = ["i"], show = "i", label = "pack", side = true, about = "what you carry: use, throw, drop."],
+  [id = "throw", keys = ["t"], show = "t", label = "throw", side = true, about = "throws something from your pack."],
+  [id = "moves", keys = ["a"], show = "a", label = "moves", side = true, about = "the moves you know and keep ready."],
+  [id = "move1", keys = ["1"], show = "1", label = "first move", side = false, about = "makes the first move kept ready."],
+  [id = "move2", keys = ["2"], show = "2", label = "second move", side = false, about = "makes the second."],
+  [id = "look", keys = ["v"], show = "v", label = "look", side = true, about = "a cursor to look around; enter goes there."],
+  [id = "next", keys = ["tab"], show = "tab", label = "next monster", side = false, about = "looks at the next monster in sight."],
+  [id = "messages", keys = ["m"], show = "m", label = "messages", side = true, about = "all the messages so far."],
+  [id = "help", keys = ["shift+/", "shift+slash", "?", "f1"], show = "?", label = "help", side = false, about = "this list."],
+  [id = "menu", keys = ["escape"], show = "esc", label = "menu", side = true, about = "help, tiles, saving and leaving."]
 ];
+
+// The buttons of the sidebar: [text, key].
+fun sideCommands() {
+  var out = [];
+  for command in COMMANDS {
+    if command.side { out->push([command.show .. "   "[#command.show:] .. " " .. command.label, command.keys[0]]); }
+  }
+  return out;
+}
+
+// The lines of the help: how to move, then every command.
+fun help() {
+  var lines = [
+    ["Move with the arrows, the number pad or hjkl and yubn; into a monster to attack it. Shift and a direction runs.", "#b0b0b0"],
+    ["A click walks there or attacks; a long press looks. In a screen, up and down choose a line and enter takes it.", "#b0b0b0"],
+    ["", nil]
+  ];
+  for command in COMMANDS {
+    lines->push([command.show .. "   "[#command.show:] .. " " .. command.label .. ": " .. command.about, "#d0d0d0"]);
+  }
+  return lines;
+}
 
 // The controls of a replay, in the sidebar instead of the commands.
 def REPLAY_COMMANDS = [
@@ -72,12 +111,25 @@ fun load(actor) { return "%(math.round(actor.load * 10) / 10)/%(actor.strength)"
 // for a key, so that everything the keys do the mouse does too. The game
 // calls begin() before drawing and hit() on a click; the last drawn is on
 // top.
-var clicks = [areas = [], mouse = nil];
+var clicks = [areas = [], mouse = nil, choices = [], moved = false, pending = false];
 
 fun begin(mouse) {
   clicks.areas = [];
+  clicks.choices = [];
   clicks.mouse = mouse;
+  // Whether the mouse moved since the last frame: only then does it
+  // choose the line it is over, so it does not fight the keys for it.
+  clicks.moved = clicks.pending;
+  clicks.pending = false;
 }
+
+// The game says the mouse has moved.
+fun pointed() { clicks.pending = true; }
+
+// The key of the i-th line of the screen drawn last that can be chosen,
+// and how many there are.
+fun choice(i) { return if i != nil and i >= 0 and i < #clicks.choices { clicks.choices[i] } else { nil }; }
+fun choices() { return #clicks.choices; }
 
 fun over(x, y, width) {
   var m = clicks.mouse;
@@ -94,13 +146,15 @@ fun hit(x, y) {
   return nil;
 }
 
-// A line of text that a click on works as a key, lit under the mouse.
-fun button(x, y, width, text, color, key) {
-  var lit = over(x, y, width);
+// A line of text that a click on works as a key; lit when chosen.
+fun line(x, y, width, text, color, key, lit) {
   if lit { screen.fill(x, y, width, 1, " ", nil, "#283048"); }
   screen.print(x, y, text[:width], if lit { "#ffffff" } else { color }, if lit { "#283048" } else { nil });
   area(x, y, width, key);
 }
+
+// The same, lit under the mouse.
+fun button(x, y, width, text, color, key) { line(x, y, width, text, color, key, over(x, y, width)); }
 
 // The last few messages, the newest brightest. A message said again right
 // away counts up instead of taking another line.
@@ -162,9 +216,9 @@ fun sidebar(game, width, rows, describe, commands) {
   var burdened = hero.load > hero.strength;
   screen.print(1, 8, "Load %(load(hero))" .. (if burdened { " burdened" } else { "" }), if burdened { "#e0a040" } else { "#a0a0a0" });
   var y = 9;
-  if #hero.slots > 0 {
-    var used = for i, key in hero.slots { "%(i + 1) %(key)" };
-    screen.print(1, y, used->join("  ")[:width - 2], "#a0a0a0");
+  // The moves kept ready: each a button, as its number is a key.
+  for i, key in hero.slots {
+    button(1, y, width - 2, "%(i + 1)  %(key)", "#a0a0a0", "%(i + 1)");
     y += 1;
   }
   for ring in hero.rings {
@@ -200,7 +254,7 @@ fun sidebar(game, width, rows, describe, commands) {
   }
   // The commands, at the bottom: each a button as well as a key.
   var top = rows - #commands - 1;
-  for i, command in commands { button(1, top + i, width - 2, command[0], "#606070", command[1]); }
+  for i, command in commands { button(1, top + i, width - 2, command[0], "#707088", command[1]); }
   // What is under the mouse, wrapped to the room left above them; what
   // does not fit ends in "...".
   y += 1;
@@ -214,20 +268,44 @@ fun sidebar(game, width, rows, describe, commands) {
 }
 
 
-// A box of lines over the map, on black. A line is [text, colour] or
-// [text, colour, key]: a click on it works as that key. Long lines wrap.
-fun box(x, y, width, lines) {
+// A box of lines over the map, on black: every screen of the game is one.
+// A line is [text, colour] or [text, colour, key]: one with a key can be
+// chosen, by a click or with up, down and enter (lines after each other
+// with the same key are one choice), and then works as that key. The
+// screen's menu keeps the line chosen (menu.cursor); with a menu the box
+// ends in a line that goes back, always the same, unless back is false.
+// Long lines wrap.
+fun box(x, y, width, lines, menu, back) {
+  if menu != nil and back != false { lines = lines .. [["", nil], ["esc  back", "#8080c0", "escape"]]; }
   var rows = [];
+  var last = nil;
   for line in lines {
     var parts = if line[0] == "" { [""] } else { wrap(line[0], width) };
     var key = if #line > 2 { line[2] } else { nil };
-    for part in parts { rows->push([part, line[1], key]); }
+    if key != nil and key != last { clicks.choices->push(key); }
+    last = key;
+    for part in parts { rows->push([part, line[1], key, #clicks.choices - 1]); }
   }
   screen.fill(x - 1, y - 1, width + 2, #rows + 2, " ", nil, "#000000");
   // The box itself takes the clicks under it, so they do not reach the map.
   for i in range(-1, #rows + 1) { area(x - 1, y + i, width + 2, "none"); }
+  if menu != nil {
+    if menu.cursor == nil { menu.cursor = 0; }
+    menu.cursor = math.max(0, math.min(#clicks.choices - 1, menu.cursor));
+    if clicks.moved {
+      for i, row in rows {
+        if row[2] != nil and over(x, y + i, width) { menu.cursor = row[3]; }
+      }
+    }
+  }
   for i, row in rows {
-    if row[2] != nil { button(x, y + i, width, row[0], row[1], row[2]); } else { screen.print(x, y + i, row[0], row[1]); }
+    if row[2] == nil {
+      screen.print(x, y + i, row[0], row[1]);
+    } else if menu != nil {
+      line(x, y + i, width, row[0], row[1], row[2], row[3] == menu.cursor);
+    } else {
+      button(x, y + i, width, row[0], row[1], row[2]);
+    }
   }
 }
 
@@ -267,13 +345,12 @@ fun pack(game, menu, x, y, width) {
     lines->push(["u  %(use)", "#8080c0", "u"]);
     lines->push(["t  throw", "#8080c0", "t"]);
     lines->push(["d  drop", "#8080c0", "d"]);
-    lines->push(["escape  back", "#8080c0", "escape"]);
   } else {
     var title = match menu.mode {
-      "pack" { "Your pack: a letter or a click to look closer, escape to close." }
-      "throw" { "Throw what? A letter or a click, or escape." }
-      "identify" { "Identify what? A letter or a click, or escape." }
-    } else { "Enchant what? A letter or a click, or escape." };
+      "pack" { "Your pack" }
+      "throw" { "Throw what?" }
+      "identify" { "Identify what?" }
+    } else { "Enchant what?" };
     lines->push([title, "#ffffff"]);
     var burdened = if hero.load > hero.strength { ", burdened" } else { "" };
     lines->push(["Load %(load(hero))%(burdened)", if burdened == "" { "#8080c0" } else { "#e0a040" }]);
@@ -287,18 +364,17 @@ fun pack(game, menu, x, y, width) {
       var letter = LETTERS[hero.backpack->find(item) % PAGE];
       lines->push([letter .. ") " .. item->name(game.lore) .. using(hero, item), if usable { "#d0d0d0" } else { "#505050" }, letter]);
     }
+    if #hero.backpack == 0 { lines->push(["Nothing yet.", "#a0a0a0"]); }
     lines ..= pageLines(menu.page, pages(hero));
-    lines->push(["", nil]);
-    lines->push(["escape  close", "#8080c0", "escape"]);
   }
-  box(x, y, width, lines);
+  box(x, y, width, lines, menu, nil);
 }
 
 // The moves the hero knows, a page of them, and those it has seen made
 // but not learned yet.
 fun moves(game, menu, x, y, width) {
   var hero = game.hero;
-  var lines = [["Your moves: a letter puts one to use, or takes it off.", "#ffffff"]];
+  var lines = [["Your moves: choose one to keep it ready, or to put it away.", "#ffffff"]];
   var pages = math.max(1, (#hero.moves + PAGE - 1) \ PAGE);
   lines->push(["%(#hero.slots) of %(movesData.SLOTS) in use, made with 1 and 2", "#8080c0"]);
   lines->push(["", nil]);
@@ -317,29 +393,49 @@ fun moves(game, menu, x, y, width) {
     lines->push(["", nil]);
     lines->push(["Seen, not learned yet: " .. seen->join(", "), "#606080"]);
   }
-  lines->push(["", nil]);
-  lines->push(["escape  close", "#8080c0", "escape"]);
-  box(x, y, width, lines);
+  box(x, y, width, lines, menu, nil);
 }
 
-// The line over the map while the hero aims a throw.
-fun aiming(game, menu, x, y) {
-  var verb = if menu.move != nil { ["Aiming", "lets go"] } else if menu.cast { ["Casting", "casts"] } else { ["Throwing", "throws"] };
+// The menu of the game itself.
+fun pause(game, menu, x, y, width, tiled) {
+  box(x, y, width, [
+    ["Avernus", "#ffffff"], ["", nil],
+    ["?  help", "#d0d0d0", "?"],
+    ["m  messages", "#d0d0d0", "m"],
+    ["f2 tiles: %(if tiled { "on" } else { "off" })", "#d0d0d0", "f2"],
+    ["q  save and leave", "#d0d0d0", "q"]
+  ], menu, nil);
+}
+
+fun helpScreen(menu, x, y, width) { box(x, y, width, [["How to play", "#ffffff"], ["", nil]] .. help(), menu, nil); }
+
+// The line over the map while the hero aims a throw, or looks around.
+fun aiming(game, menu, x, y, seen) {
+  if menu.look == true {
+    box(x, y + 1, 58, [
+      [if seen == "" { "Looking around." } else { seen }, "#d0d0d0"],
+      ["enter  go there, or attack", "#8080c0", "enter"], ["tab  next monster", "#8080c0", "tab"], ["esc  back", "#8080c0", "escape"]
+    ], nil, nil);
+    return;
+  }
+  var verb = if menu.move != nil { ["Aiming", "let go"] } else if menu.cast { ["Casting", "cast"] } else { ["Throwing", "throw"] };
   var what = if menu.move != nil { "your " .. menu.verb } else { menu.item->name(game.lore) };
-  var text = "%(verb[0]) %(what): the direction keys or the mouse aim, tab picks the next monster, enter or a click %(verb[1]), escape or a right click stops.";
-  box(x, y + 1, 58, [[text, "#d0d0d0"], ["tab  next monster", "#8080c0", "tab"], ["escape  stop", "#8080c0", "escape"]]);
+  box(x, y + 1, 58, [
+    ["%(verb[0]) %(what): aim with the direction keys, the mouse or a tap.", "#d0d0d0"],
+    ["enter  %(verb[1])", "#8080c0", "enter"], ["tab  next monster", "#8080c0", "tab"], ["esc  back", "#8080c0", "escape"]
+  ], nil, nil);
 }
 
 // The whole message log, newest last, as far as it fits.
-fun messages(game, x, y, width, rows) {
+fun messages(game, menu, x, y, width, rows) {
   var all = [];
   for line in game.log.lines {
     var text = line.text;
     if line.count > 1 { text ..= " (x%(line.count))"; }
     for part in wrap(text, width) { all->push([part, "#b0b0b0"]); }
   }
-  var lines = [["Messages: any key or a click to close.", "#ffffff", "escape"], ["", nil]];
-  box(x, y, width, lines .. all[math.max(0, #all - (rows - 2)):]);
+  var lines = [["Messages", "#ffffff"], ["", nil]];
+  box(x, y, width, lines .. all[math.max(0, #all - (rows - 4)):], menu, nil);
 }
 
 // A bar of how far something has got.
@@ -364,7 +460,7 @@ fun replayBar(game, x, y, width, speed) {
 }
 
 // The end of a game, won or lost.
-fun ending(game, x, y) {
+fun ending(game, menu, x, y) {
   var hero = game.hero;
   var by = if hero.killer == nil { "something" } else if hero.killer == hero { "your own hand" } else { hero.killer.name->replace("the ", "a ") };
   var lines = if game.won {
@@ -372,14 +468,15 @@ fun ending(game, x, y) {
   } else {
     [["You die on depth %(game.level.depth),", "#ffffff"], ["killed by %(by) after %(hero.turns) turns.", "#ffffff"]]
   };
-  lines ..= [["", nil], ["enter   play again", "#8080c0", "enter"], ["r       replay", "#8080c0", "r"], ["escape  quit", "#8080c0", "escape"]];
+  lines ..= [["", nil], ["n    play again", "#8080c0", "n"], ["r    replay", "#8080c0", "r"], ["q    leave", "#8080c0", "q"]];
   var width = 0;
   for line in lines { width = math.max(width, #line[0]); }
-  box(x - width \ 2, y - 3, width, lines);
+  // No way back from here: the box has no line for it.
+  box(x - width \ 2, y - 3, width, lines, menu, false);
 }
 
 return [
-  PAGE = PAGE, letterIndex = letterIndex, moves = moves, label = label, pages = pages, pick = pick, load = load,
-  COMMANDS = COMMANDS, REPLAY_COMMANDS = REPLAY_COMMANDS, progress = progress, replayBar = replayBar,
+  PAGE = PAGE, letterIndex = letterIndex, moves = moves, pause = pause, helpScreen = helpScreen, pointed = pointed, choice = choice, choices = choices, label = label, pages = pages, pick = pick, load = load,
+  COMMANDS = COMMANDS, sideCommands = sideCommands, REPLAY_COMMANDS = REPLAY_COMMANDS, progress = progress, replayBar = replayBar,
   begin = begin, hit = hit, button = button, wrap = wrap,
   LISTED = LISTED, Log = Log, sidebar = sidebar, pack = pack, aiming = aiming, messages = messages, ending = ending];
