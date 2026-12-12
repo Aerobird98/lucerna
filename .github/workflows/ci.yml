@@ -69,6 +69,10 @@ jobs:
   # kept as an artifact of the run (lucerna-avernus-apk).
   android:
     runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    concurrency:
+      group: android-${{ github.ref }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -96,3 +100,15 @@ jobs:
         with:
           name: lucerna-avernus-apk
           path: android/app/build/outputs/apk/release/*.apk
+      # Each master build replaces the package of the android-latest
+      # prerelease, so a phone can download and install it directly.
+      - name: Publish the package
+        if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp android/app/build/outputs/apk/release/app-release.apk lucerna-avernus.apk
+          gh release delete android-latest --cleanup-tag --yes || true
+          gh release create android-latest lucerna-avernus.apk --prerelease \
+            --target "$GITHUB_SHA" --title "Android (latest master)" \
+            --notes "Avernus built from $GITHUB_SHA. Open on the phone, download lucerna-avernus.apk and install it."

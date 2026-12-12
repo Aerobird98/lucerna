@@ -5,6 +5,11 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.28.1 (2026-12-12)
+
+- The hello game is gone: Avernus is the one example game, and the smoke test runs only it
+- Each master build puts the Android package into the `android-latest` prerelease, for a phone to download directly
+
 ## 0.28.0 (2026-12-12)
 
 Lucerna builds for Android, as a package of one game:
