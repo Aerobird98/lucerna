@@ -1,11 +1,19 @@
 // The hero's autopilot, after Brogue: each is a source of actions that the
 // hero takes one a step until it runs out or something disturbs it.
 // next(game) gives the next action, or nil when it is done.
+import math;
 import rl;
 import actions;
 import level;
 import items;
 import tactics;
+
+// What every autopilot is: steady, if messages leave it going (see
+// Game.disturb); lasting, if it goes on to the next level.
+class Pilot {
+  var steady = false;
+  var lasting = false;
+}
 
 // A step of the autopilot: careful, it leaves what would slow the hero.
 fun careful(dx, dy) {
@@ -16,9 +24,8 @@ fun careful(dx, dy) {
 fun stepTo(hero, x, y) { return careful(x - hero.x, y - hero.y); }
 
 // Walks a path of [x, y] cells, from a click or to the stairs.
-class Travel {
+class Travel is Pilot {
   var name = "travelling";
-  var steady = false;   // Whether messages leave it going (Game.disturb).
   var path;
   fun init(self, path) { self.path = path; }
   fun next(self, game) {
@@ -40,25 +47,30 @@ fun toStairs(game) {
   return Travel(path);
 }
 
+// A step toward the nearest cell not seen yet, or item seen lying about
+// that would not slow the hero down (as a monster would choose); nil when
+// there is none.
+fun explore(game) {
+  var map = game.level;
+  var hero = game.hero;
+  var goals = map.unknown;
+  for item in game.items {
+    if item.seen and not items.burdens(hero, item) {
+      if goals == map.unknown { goals = map.unknown->copy(); }
+      goals->set(item.x, item.y, 0);
+    }
+  }
+  var step = rl.downhill(rl.dijkstra(map.knownCost, goals), hero.x, hero.y);
+  return if step != nil { stepTo(hero, step[0], step[1]) } else { nil };
+}
+
 // Walks to the nearest cell not seen yet or item to pick up, again and
 // again, by a Dijkstra map; when none is left, to the stairs.
-class Explore {
+class Explore is Pilot {
   var name = "exploring";
-  var steady = false;   // Whether messages leave it going (Game.disturb).
   fun next(self, game) {
-    var map = game.level;
-    var hero = game.hero;
-    // Goals: the cells not seen yet, and the items seen lying about that
-    // would not slow the hero down, as a monster would choose.
-    var goals = map.unknown;
-    for item in game.items {
-      if item.seen and not items.burdens(hero, item) {
-        if goals == map.unknown { goals = map.unknown->copy(); }
-        goals->set(item.x, item.y, 0);
-      }
-    }
-    var step = rl.downhill(rl.dijkstra(map.knownCost, goals), hero.x, hero.y);
-    if step != nil { return stepTo(hero, step[0], step[1]); }
+    var step = explore(game);
+    if step != nil { return step; }
     game->say("Explored. On to the stairs.");
     game->autopilot(toStairs(game));
     return nil;
@@ -67,9 +79,8 @@ class Explore {
 
 // Searches five turns in a row, each surer than the one before (Brogue's
 // s); the fifth finds every secret door in sight nearby.
-class Searching {
+class Searching is Pilot {
   var name = "searching";
-  var steady = false;   // Whether messages leave it going (Game.disturb).
   var turns = 0;
   fun next(self, game) {
     if self.turns == 5 { return nil; }
@@ -81,9 +92,8 @@ class Searching {
 // Runs one way (Hauberk's and Brogue's shift + direction) until something
 // is worth stopping for: a wall or a door ahead, something to pick up, or
 // a change in the walls around, such as a side passage or a room's edge.
-class Run {
+class Run is Pilot {
   var name = "running";
-  var steady = false;   // Whether messages leave it going (Game.disturb).
   var dx, dy;
   var around;   // Which neighbours were open at the step before.
   var steps = 0;
@@ -111,9 +121,8 @@ class Run {
 }
 
 // Rests until the hero is well again.
-class Resting {
+class Resting is Pilot {
   var name = "resting";
-  var steady = false;   // Whether messages leave it going (Game.disturb).
   fun next(self, game) {
     if game.hero.hp >= game.hero.maxHp { return nil; }
     return actions.Rest();
@@ -126,13 +135,13 @@ class Resting {
 // Messages do not stop it. It stops when the monster dies, when another
 // creature comes into view, when the hero is badly hurt, or when it loses
 // the monster; a key or a click stops it as well.
-class Fight {
+class Fight is Pilot {
   var name = "fighting";
-  var steady = true;
   var target;
   var known;     // The monsters in view when it started, and since.
   var last;      // Where the target was seen last.
   fun init(self, target, known) {
+    self.steady = true;
     self.target = target;
     self.known = known;
     self.last = [target.x, target.y];
@@ -165,6 +174,82 @@ class Fight {
   }
 }
 
+// A step away from enemies: toward the stairs if the hero has seen them
+// and the way there is free (on them, down), else down a safety map; nil
+// when cornered.
+fun escape(game, enemies) {
+  var hero = game.hero;
+  var map = game.level;
+  if map->known(map.stairs[0], map.stairs[1]) {
+    if hero.x == map.stairs[0] and hero.y == map.stairs[1] { return actions.Descend(); }
+    var path = rl.path(map.knownCost, hero.x, hero.y, map.stairs[0], map.stairs[1]);
+    if path != nil and #path > 0 and game->actorAt(path[0][0], path[0][1]) == nil {
+      var next = path[0];
+      var nearer = false;
+      for enemy in enemies {
+        if math.max(math.abs(enemy.x - next[0]), math.abs(enemy.y - next[1])) <= 1 { nearer = true; }
+      }
+      if not nearer { return stepTo(hero, next[0], next[1]); }
+    }
+  }
+  var from = rl.dijkstra(map.knownCost, for enemy in enemies { [enemy.x, enemy.y] });
+  return tactics.downhill(game, hero, tactics.safety(map.knownCost, from), nil);
+}
+
+// Plays on its own, after Brogue's autopilots put together, and by the
+// rules the monsters fight by (tactics.nox): it fights the awake monsters
+// in view, the nearest first; at a quarter of its health, with no known
+// potion of healing left, it runs (to the stairs, if it has seen them, or
+// down a safety map), unless one of them is faster; with no monster
+// awake in view it rests when hurt, explores and picks up, searches for
+// secret doors when it found no stairs, and goes down them. On any
+// autopilot the hero first takes care of its things (Hero.choose).
+// Nothing stops it but a key or a click, death or the way out.
+class Auto is Pilot {
+  var name = "auto";
+  var resting = false;
+  var searches = 0;
+  fun init(self) {
+    self.steady = true;
+    self.lasting = true;
+  }
+  fun next(self, game) {
+    var hero = game.hero;
+    var map = game.level;
+    var threats = for monster in game->visible() { if not monster.asleep { monster } };
+    if #threats > 0 {
+      self.resting = false;
+      if hero.hp * 4 <= hero.maxHp and not tactics.outrun(hero, threats) {
+        var away = escape(game, threats);
+        if away != nil { return away; }
+      }
+      var target = threats[0];
+      for other in threats {
+        if math.max(math.abs(other.x - hero.x), math.abs(other.y - hero.y)) < math.max(math.abs(target.x - hero.x), math.abs(target.y - hero.y)) { target = other; }
+      }
+      var toTarget = rl.dijkstra(map.knownCost, [[target.x, target.y]]);
+      return tactics.attack(game, hero, target, toTarget, [], game.whims);
+    }
+    if hero.hp * 10 < hero.maxHp * 7 { self.resting = true; }
+    if self.resting and hero.hp < hero.maxHp { return actions.Rest(); }
+    self.resting = false;
+    var step = explore(game);
+    if step != nil {
+      self.searches = 0;
+      return step;
+    }
+    if map->known(map.stairs[0], map.stairs[1]) {
+      if hero.x == map.stairs[0] and hero.y == map.stairs[1] { return actions.Descend(); }
+      var path = rl.path(map.knownCost, hero.x, hero.y, map.stairs[0], map.stairs[1]);
+      if path != nil and #path > 0 { return stepTo(hero, path[0][0], path[0][1]); }
+    }
+    // Nowhere left to go: a secret door somewhere. Five searches, each
+    // surer than the one before, then a look around again.
+    self.searches = self.searches % 5 + 1;
+    return actions.Search(self.searches / 5);
+  }
+}
+
 // The classes that share a name with an action have their own, for a
 // snapshot of the game (see serial in Nox), which finds classes by name.
-return [Travel = Travel, Explore = Explore, Rest = Resting, Search = Searching, Run = Run, Fight = Fight, toStairs = toStairs];
+return [Travel = Travel, Explore = Explore, Rest = Resting, Search = Searching, Run = Run, Fight = Fight, Auto = Auto, toStairs = toStairs];

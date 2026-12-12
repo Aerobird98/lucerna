@@ -5,6 +5,14 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.30.0 (2026-12-12)
+
+Avernus plays on its own:
+
+- `autopilot.Auto` (key A, or the sidebar's new "A  auto" button) fights the awake monsters in view, the nearest first, by `tactics.attack`; at a quarter of its health with no known potion of healing it runs, to the stairs if seen, else down a safety map, unless a monster in view is faster; with none awake in view it rests when below 70% health, explores and picks up, searches for secret doors when nothing is left and no stairs were found, and goes down the stairs. Only a key or a click stops it (or death, or the way out); it goes on to the next level
+- `tactics.safety` (Brogue's safety map, now also behind `Game.safety`) and `tactics.outrun`
+- The autopilots share a base class `autopilot.Pilot` (`steady`, `lasting`: whether it goes on to the next level); `autopilot.explore` gives one step of exploring
+
 ## 0.29.0 (2026-12-12)
 
 Avernus fights on autopilot:

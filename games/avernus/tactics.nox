@@ -2,6 +2,7 @@
 // hero's autopilot (autopilot.Fight) choose by these rules, each with its
 // own dice (a monster rolls the game's, the hero's autopilot its whims).
 import math;
+import rl;
 import actions;
 import items;
 import moves;
@@ -33,6 +34,27 @@ fun downhill(game, actor, distances, enemy) {
   return actions.Walk(step[0], step[1]);
 }
 
+// Brogue's safety map: distances from what to run from, times -1.2,
+// scanned again, so that running down it leads to open space, not into a
+// corner.
+fun safety(cost, distances) {
+  var starts = distances->copy();
+  for y in range(starts.height) {
+    for x in range(starts.width) {
+      var distance = starts->get(x, y);
+      if distance != math.inf { starts->set(x, y, distance * -1.2); }
+    }
+  }
+  return rl.dijkstra(cost, starts);
+}
+
+// Whether any of the enemies is faster than the actor: running away from
+// it is no use.
+fun outrun(actor, enemies) {
+  for enemy in enemies { if enemy.speed > actor.speed { return true; } }
+  return false;
+}
+
 // Now and then (one time in two), a throw or a bolt at an enemy two or
 // more steps away, when nothing is in the way and no friend would be
 // splashed.
@@ -62,4 +84,4 @@ fun attack(game, actor, enemy, toEnemy, friends, dice) {
   return actions.Rest();
 }
 
-return [throws = throws, downhill = downhill, shoot = shoot, attack = attack];
+return [throws = throws, downhill = downhill, safety = safety, outrun = outrun, shoot = shoot, attack = attack];
