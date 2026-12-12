@@ -42,7 +42,7 @@ def BLUEPRINTS = [
   // Three things behind a locked door, one to take.
   [
     name = "vault", site = "nook", size = [9, 30], claims = true, gate = level.LOCKED, vault = true, key = "key",
-    count = fun(map, sites) { return 1; },
+    count = fun(map, sites) { return 1.5; },
     variants = [
       [name = "vault", only = nil],
       [name = "armoury", only = ["weapon", "armour"]],
@@ -54,13 +54,13 @@ def BLUEPRINTS = [
   // Loot behind a barricade of dry wood, and fire for it somewhere.
   [
     name = "barricaded room", site = "nook", size = [9, 30], claims = true, gate = level.BARRICADE, key = "incineration",
-    count = fun(map, sites) { return 0.5; },
+    count = fun(map, sites) { return 0.75; },
     features = [[item = true, where = "spread", count = 2]]
   ],
   // Goblins around their loot, awake, from where goblins live.
   [
     name = "goblin camp", site = "room", away = true,
-    count = fun(map, sites) { return if map.depth >= monsters.BREEDS.goblin.depth { 0.6 } else { 0 }; },
+    count = fun(map, sites) { return if map.depth >= monsters.BREEDS.goblin.depth { 0.8 } else { 0 }; },
     features = [
       [pack = true, breed = "goblin", size = [2, 3], where = "any"],
       [item = true, where = "spread", count = 2],
@@ -416,6 +416,7 @@ fun spring(game, item) {
   var machine = map.machines[item.trap - 1];
   item.trap = nil;
   var trap = machine.trap;
+  game->count("trap springs: %(if trap.fire == true { "fire" } else { trap.gas })");
   var gate = machine.gate;
   var near = for cell in machine.cells {
     if math.abs(cell[0] - gate[0]) <= 1 and math.abs(cell[1] - gate[1]) <= 1 { cell }

@@ -115,6 +115,7 @@ class Search {
   fun init(self, strength) { self.strength = strength; }
   fun perform(self, game, actor) {
     game.quiet = true;
+    game->count("hero searches");
     game->search(rules.senses.search.radius, self.strength);
     return turn.succeed();
   }
