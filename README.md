@@ -160,9 +160,52 @@ beside a diagonal step must be open.
 | `rl.downhill(distances, x, y)` | One step downhill on a Dijkstra map: the `[x, y]` of the lowest neighbour lower than the cell itself, or `nil`. |
 | `rl.path(cost, x1, y1, x2, y2)` | The cheapest path (A*): the cells after the start up to and including the goal, `[]` when they are the same, `nil` when there is none. |
 | `rl.line(x1, y1, x2, y2)` | The cells of a straight line, both ends included. |
-| `rl.dungeon(width, height, rng, options?)` | A level by Bob Nystrom's [Rooms and Mazes](https://journal.stuffwithstuff.com/2014/12/21/rooms-and-mazes/): `[tiles = field, rooms = [[x, y, width, height, shape], ...]]`, tiles 0 wall, 1 floor, 2 door. Every floor cell is reachable and there are no dead ends. Options: `roomTries` (200), `roomSize` (3, larger gives bigger rooms), `winding` (0.4, how often corridors turn), `extraDoors` (0.05, chance of a second door that makes a loop), `shapes` (0, the chance that a room 5 or more a side is a `"cross"`, `"round"` or a `"cave"` instead of a `"rectangle"`; such a room is open in a part of its rectangle only, always at its middle), `loopLength` (0; above it, loops are made by measure instead of `extraDoors`, as in Brogue and Hauberk: a door wherever the way round is longer than that many steps). |
+| `rl.dungeon(width, height, rng, options?)` | A level by Bob Nystrom's [Rooms and Mazes](https://journal.stuffwithstuff.com/2014/12/21/rooms-and-mazes/): `[tiles = field, rooms = [[x, y, width, height, shape], ...]]`, tiles 0 wall, 1 floor, 2 door. Every floor cell is reachable and no corridor is a dead end. Options: `roomTries` (200), `roomSize` (3, larger gives bigger rooms), `winding` (0.4, how often corridors turn), `extraDoors` (0.05, chance of a second door that makes a loop), `caves` (0, the chance that a room 5 or more a side is a `"cave"` instead of a `"rectangle"`), `plans`, `planned` and `solid` (rooms drawn by hand, see below), `loopLength` (0; above it, loops are made by measure instead of `extraDoors`, as in Brogue and Hauberk: a door wherever the way round is longer than that many steps). |
 | `rl.blob(width, height, rng)` | A blob for a lake, a chasm or a cave, as Brogue makes them: a field with 1 inside and 0 outside. Noise is smoothed five times by a cellular automaton and the largest piece that hangs together is kept; it keeps off the field's edge. A small one may come out empty. |
 | `rl.rng(seed?)` | A random number generator (PCG32). The same seed, a number or a string, gives the same numbers; without one it is seeded by chance. `r->int(low, high)` (both included), `r->float()` (0 up to 1), `r->chance(p)`, `r->pick(list)`, `r->shuffle(list)`, and `r->save()` / `r->restore(state)` for a saved game. Nox's `clone` copies a generator and `serial` writes it. |
+
+### Rooms drawn by hand
+
+`rl.dungeon` makes rectangles and caves by itself; any other room is
+drawn, as data, and given to it as a plan:
+
+```
+var made = rl.dungeon(81, 41, dice, [
+  planned = 0.3,          // Three rooms in ten are one of the plans.
+  solid = "T",            // The marks that are rock, besides '#'.
+  plans = [
+    [weight = 2, rows = [
+      "##...##",
+      "#..T..#",
+      ".......",
+      "...~...",
+      ".......",
+      "#.....#",
+      "##...##"
+    ]]
+  ]
+]);
+for room in made.rooms {
+  if room.shape == "plan" {
+    for mark in room.marks { print(room.plan, mark[0], mark[1], mark[2]); }
+  }
+}
+```
+
+In the rows `.` is floor, `#` is rock, and any other character is a mark:
+floor, or rock if it is one of `solid`. The engine gives a mark no
+meaning; it puts the plan down turned and mirrored any of the eight ways
+and reports where each mark came to lie (`room.marks`, `[x, y,
+character]`) and which plan the room is (`room.plan`, its place in the
+list), so that the game can make a torch, water or a treasure of it.
+`weight` (1) says how often a plan is picked next to the others.
+
+A plan has an odd width and height, from 3 to 63. Its floor must be of one
+piece, with the middle of the plan a part of it, and reach each of the
+four sides at an even row or column counted from 0: that is where doors
+can lead on. A plan that does not is an error that names it. Nothing of a
+plan is filled in as a dead end. [games/avernus/rooms.nox](games/avernus/rooms.nox)
+is such a list.
 
 ## The turn module
 

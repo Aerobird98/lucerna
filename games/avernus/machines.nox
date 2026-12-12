@@ -34,8 +34,8 @@ import monsters;
 import items;
 import terrain;
 
-def TORCH_LIGHT = [radius = 7, color = "#ff9840"];
-def FUNGUS_LIGHT = [radius = 2.5, color = "#309080"];
+def TORCH_LIGHT = level.LIGHTS[level.TORCH];
+def FUNGUS_LIGHT = level.LIGHTS[level.FUNGUS];
 
 def BLUEPRINTS = [
   // Three things behind a locked door, one to take.
@@ -312,7 +312,7 @@ fun place(plan, site, feature, machine) {
       map->setTile(spot[0], spot[1], feature.tile);
       if feature.light != nil {
         var from = if #spot == 4 { [spot[2], spot[3]] } else { spot };
-        map.lights->push([from[0], from[1], feature.light.radius, feature.light.color]);
+        map->shine(from[0], from[1], feature.light);
       }
     }
     if feature.item == nil and feature.key == nil { continue; }
