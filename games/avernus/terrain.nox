@@ -20,6 +20,7 @@ import math;
 import level;
 import stats;
 import runics;
+import rules;
 
 // condition: what it does to whoever breathes it; fade: how much of it
 // goes each turn; color: 0xrrggbb, shown on the cells it fills.
@@ -29,13 +30,14 @@ def GASES = [
   methane = [name = "swamp gas", explodes = true, fade = 0.01, color = 0x705030]
 ];
 
-def LEAST = 0.3;          // Less gas than this in a cell is gone.
-def BREATHED = 1;         // Gas from this much on does something.
-def GRASS_FIRE = [3, 5];  // Turns grass burns,
-def FLOOR_FIRE = [1, 2];  // and bare floor, of what is thrown on it.
-def SPREAD = 0.35;        // The chance for fire to catch the grass next to it.
-def PUFF = [chance = 0.08, volume = 8];   // Of a vent, every turn.
-def BLAST = [3, 9];       // The damage of a cell of exploding gas.
+// The numbers of fire and gas are in rules.nox.
+def LEAST = rules.terrain.least;
+def BREATHED = rules.terrain.breathed;
+def GRASS_FIRE = rules.terrain.grassFire;
+def FLOOR_FIRE = rules.terrain.floorFire;
+def SPREAD = rules.terrain.spread;
+def PUFF = rules.terrain.puff;
+def BLAST = rules.terrain.blast;
 def FIRE_LIGHT = [radius = 3, color = "#ff7020"];
 def FLAMES = ["#ff3000", "#ff8000", "#ffc040"];
 
@@ -177,7 +179,7 @@ fun burn(game) {
 fun catch(game, actor) {
   if runics.dampens(game, actor) { return; }
   var had = stats.has(actor, "burning");
-  stats.afflict(actor, "burning", 3);
+  stats.afflict(actor, "burning", rules.turns.burning);
   if not had { game->report(actor, "You catch fire!", "%(actor.Name) catches fire."); }
 }
 
@@ -192,7 +194,7 @@ fun touch(game) {
     if gas != nil and gas.volume >= BREATHED and GASES[gas.kind].condition != nil and not runics.breathes(game, actor) {
       var condition = GASES[gas.kind].condition;
       var had = stats.has(actor, condition);
-      stats.afflict(actor, condition, math.min(10, math.ceil(gas.volume)));
+      stats.afflict(actor, condition, math.min(rules.turns.gas, math.ceil(gas.volume)));
       if not had {
         game->report(actor, "You breathe in the %(GASES[gas.kind].name).", "%(actor.Name) breathes in the %(GASES[gas.kind].name).");
       }

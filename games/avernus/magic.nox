@@ -23,6 +23,8 @@
 // on: the categories it may come on. accuracy and damage: what it adds to
 // a weapon's, as a plus and a times; armour: what it adds to armour's;
 // mods: what it does to the user's stats, as for conditions.
+import rules;
+
 def PREFIXES = [
   keen = [name = "keen", on = ["weapon"], accuracy = 15, damage = 1, about = "Keen: it hits more often."],
   brutal = [name = "brutal", on = ["weapon"], accuracy = -10, damage = 1.25, about = "Brutal: it hits harder, but less often."],
@@ -128,13 +130,13 @@ fun mods(item) {
 // of monster a suffix of slaying or immunity may be against.
 fun bless(item, dice, weak, kinds) {
   var category = item.kind.category;
-  if dice->chance(0.2) {
+  if dice->chance(rules.items.prefix) {
     var fits = for key, prefix in PREFIXES { if category in prefix.on { key } };
     if #fits > 0 { item.prefix = dice->pick(fits); }
   }
   var good = nil;
   if item.enchant > 0 and dice->chance(weak) { good = true; }
-  if item.enchant < 0 and dice->chance(0.33) { good = false; }
+  if item.enchant < 0 and dice->chance(rules.items.badSuffix) { good = false; }
   if good == nil { return; }
   var fits = for key, suffix in SUFFIXES { if category in suffix.on and (suffix.good != false) == good { key } };
   if #fits == 0 { return; }

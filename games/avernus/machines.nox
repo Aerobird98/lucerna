@@ -33,6 +33,7 @@ import level;
 import monsters;
 import items;
 import terrain;
+import rules;
 
 def TORCH_LIGHT = level.LIGHTS[level.TORCH];
 def FUNGUS_LIGHT = level.LIGHTS[level.FUNGUS];
@@ -158,7 +159,7 @@ def PLACES = [
           if map->passable(cell[0] + dx, cell[1] + dy) { around += 1; }
         }
       }
-      if around >= 6 { open->push(cell); }
+      if around >= rules.levels.open { open->push(cell); }
     }
     if #open >= feature.count { free = open; }
     plan.dice->shuffle(free);

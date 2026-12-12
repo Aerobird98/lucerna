@@ -34,6 +34,7 @@ import items;
 import stats;
 import moves;
 import tactics;
+import rules;
 
 def BREEDS = [
   rat = [
@@ -74,11 +75,10 @@ def BREEDS = [
   ]
 ];
 
-def NOISE = 14;     // How far, in steps, a monster hears the hero (Brogue's
-                    // stealth range): half that resting or searching,
-                    // twice that fighting.
-def SIGHT = 7;      // How far a monster goes for an item it sees.
-def FLEE_AT = 2;    // A monster that flees does so at 1/FLEE_AT of its health.
+// The numbers of what monsters do are in rules.nox.
+def NOISE = rules.senses.noise;
+def SIGHT = rules.senses.itemSight;
+def FLEE_AT = rules.monsters.fleeAt;
 
 fun capital(text) { return text[0]->upper() .. text[1:]; }
 
@@ -177,7 +177,7 @@ class Monster is turn.Actor {
     if stats.has(self, "paralysed") { return actions.Rest(); }
     var near = game->toHero()->get(self.x, self.y);
     if self.asleep {
-      if near <= game->noise() and game.dice->chance(0.25) { self->wake(game); }
+      if near <= game->noise() and game.dice->chance(rules.senses.wake) { self->wake(game); }
       return actions.Rest();
     }
     // What it sees depends on the light, as the hero's does; a fight it
@@ -266,7 +266,7 @@ class Monster is turn.Actor {
     }
     var goal = leader.goal;
     // The rest of the pack keeps near the first.
-    if leader != self and math.abs(self.x - leader.x) <= 2 and math.abs(self.y - leader.y) <= 2 and leader.goal == goal and game.dice->chance(0.5) {
+    if leader != self and math.abs(self.x - leader.x) <= rules.monsters.regroup.near and math.abs(self.y - leader.y) <= rules.monsters.regroup.near and leader.goal == goal and game.dice->chance(rules.monsters.regroup.chance) {
       return actions.Rest();
     }
     var step = tactics.downhill(game, self, game->waypoint(goal), game.hero);
@@ -299,13 +299,13 @@ fun spawn(game, breed, cells, asleep, size) {
   if size == nil { size = breed.group; }
   for j in range(dice->int(size[0], size[1])) {
     // A few tries at a free cell.
-    for attempt in range(10) {
+    for attempt in range(rules.levels.spawnTries) {
       var cell = dice->pick(cells);
       if not game.level->passable(cell[0], cell[1]) or game->actorAt(cell[0], cell[1]) != nil { continue; }
       var monster = Monster(breed, cell[0], cell[1]);
       monster.lore = game.lore->mind(breed.knows, breed.learns.items);
       // Some start with an item of their own.
-      if breed.carries and dice->chance(0.5) { game->give(monster, items.random(dice, game.level.depth, BREEDS->keys(), nil)); }
+      if breed.carries and dice->chance(rules.levels.carries) { game->give(monster, items.random(dice, game.level.depth, BREEDS->keys(), nil)); }
       monster.asleep = asleep;
       monster.pack = pack;
       pack->push(monster);
@@ -322,7 +322,7 @@ fun populate(game) {
   var map = game.level;
   var dice = game.dice;
   var breeds = kinds(map.depth);
-  for i in range(#map.rooms \ 10 + map.depth) {
+  for i in range(#map.rooms \ rules.levels.packs.rooms + map.depth * rules.levels.packs.depth) {
     var breed = dice->pick(breeds);
     var room = dice->pick(map.rooms);
     if map.start[0] >= room.x and map.start[0] < room.x + room.width and

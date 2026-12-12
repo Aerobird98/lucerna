@@ -11,6 +11,7 @@
 import items;
 import magic;
 import math;
+import rules;
 
 // What a base leaves out is the same for everyone. sight: how far one
 // sees what is lit; darkvision: how far one sees in the dark; light: how
@@ -110,14 +111,14 @@ fun refresh(actor) {
   actor.load = items.load(actor);
   var over = math.max(0, actor.load - strength);
   if over > 0 {
-    actor.speed *= 0.9 ** over;
-    actor.stealth *= 1 + 0.1 * over;
+    actor.speed *= rules.load.slow ** over;
+    actor.stealth *= 1 + rules.load.loud * over;
   }
   // The weapon and armour, as strong as the actor is now.
   actor.accuracy = if actor.weapon != nil { items.accuracyOf(actor.weapon, strength) } else { base.accuracy };
   actor.damage = if actor.weapon != nil { items.damageOf(actor.weapon, strength) } else { base.damage };
   // A point of armour is 10 of defense, as in Brogue.
-  actor.defense = if actor.armour != nil { items.armourOf(actor.armour, strength) * 10 } else { base.defense };
+  actor.defense = if actor.armour != nil { items.armourOf(actor.armour, strength) * rules.combat.armour } else { base.defense };
 }
 
 // Gives an actor a condition for some turns; the same again lasts longer.

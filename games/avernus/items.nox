@@ -5,6 +5,7 @@
 // item is a kind, an enchantment, and maybe a prefix and a suffix.
 import math;
 import magic;
+import rules;
 
 def GLYPHS = [potion = "!", scroll = "?", weapon = "(", armour = "[", ring = "=", key = "-"];
 
@@ -12,8 +13,8 @@ def GLYPHS = [potion = "!", scroll = "?", weapon = "(", armour = "[", ring = "="
 // category, or its kind's own weight. What an actor carries all together
 // is its load (see stats.refresh): over its strength it slows the actor
 // and makes it louder, and at IMMOBILE times its strength it cannot move.
-def WEIGHTS = [potion = 0.2, scroll = 0.1, ring = 0.05, key = 0.05];
-def IMMOBILE = 1.5;
+def WEIGHTS = rules.load.weights;
+def IMMOBILE = rules.load.immobile;
 
 def KINDS = [
   // Never found by chance: machines.nox puts one on a level for each
@@ -221,11 +222,11 @@ class Lore {
 fun enchantOf(item, strength) {
   if item.strength == nil or strength == nil { return item.enchant; }
   var lack = strength - item.strength;
-  return item.enchant + (if lack < 0 { lack * 2.5 } else { lack * 0.25 });
+  return item.enchant + (if lack < 0 { lack * rules.combat.lack } else { lack * rules.combat.spare });
 }
 
 // Every enchantment is worth 6.5% more, as in Brogue.
-fun bonus(item, strength) { return 1.065 ** enchantOf(item, strength); }
+fun bonus(item, strength) { return rules.combat.enchant ** enchantOf(item, strength); }
 fun damageOf(item, strength) {
   var damage = item.kind.damage;
   return [
@@ -398,7 +399,7 @@ fun choose(actor) {
   for item in actor.backpack {
     match item.kind.category {
       "potion" {
-        if item.key == "healing" and actor.lore->knows("healing") and actor.hp * 3 <= actor.maxHp { return item; }
+        if item.key == "healing" and actor.lore->knows("healing") and actor.hp * rules.pilot.healAt <= actor.maxHp { return item; }
       }
       "weapon" {
         if actor.weapon == nil or worth(item, actor.strength) > worth(actor.weapon, actor.strength) { return item; }
@@ -446,10 +447,10 @@ fun gamble(actor, danger, calm, dice) {
     if item.kind.category in ["potion", "scroll", "ring"] and not actor.lore->knows(item.key) { item }
   };
   if #unknown == 0 { return nil; }
-  if danger and actor.hp * 4 <= actor.maxHp {
+  if danger and actor.hp * rules.pilot.fleeAt <= actor.maxHp {
     for item in unknown { if item.kind.category == "potion" { return item; } }
   }
-  if calm and not danger and actor.hp == actor.maxHp and dice->chance(actor.curiosity / 10) { return unknown[0]; }
+  if calm and not danger and actor.hp == actor.maxHp and dice->chance(actor.curiosity / rules.pilot.gamble) { return unknown[0]; }
   return nil;
 }
 
@@ -470,18 +471,18 @@ fun random(dice, depth, kinds, only) {
       var item = Item(key);
       match kind.category {
         "weapon", "armour" {
-          if dice->chance(0.4) {
-            item.enchant = dice->int(1, 3) * (if dice->chance(0.5) { -1 } else { 1 });
+          if dice->chance(rules.items.enchanted) {
+            item.enchant = dice->int(rules.items.enchant[0], rules.items.enchant[1]) * (if dice->chance(rules.items.cursed) { -1 } else { 1 });
           }
           var weak = if kind.category == "weapon" {
-            1 - math.min(0.9, (kind.damage[0] + kind.damage[1]) / 30)
+            1 - math.min(rules.items.weakWeapon.most, (kind.damage[0] + kind.damage[1]) / rules.items.weakWeapon.damage)
           } else {
-            1 - kind.armour / 9.5
+            1 - kind.armour / rules.items.weakArmour
           };
           magic.bless(item, dice, weak, kinds);
         }
         "ring" {
-          item.enchant = dice->int(1, 3) * (if dice->chance(0.33) { -1 } else { 1 });
+          item.enchant = dice->int(rules.items.enchant[0], rules.items.enchant[1]) * (if dice->chance(rules.items.ringCursed) { -1 } else { 1 });
         }
       }
       return item;

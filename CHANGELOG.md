@@ -5,6 +5,13 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.43.0 (2026-12-12)
+
+The numbers of Avernus in one place:
+
+- `games/avernus/rules.nox` has the numbers the rules count with, about 120 of them in 12 groups (hero, combat, senses, load, turns, terrain, levels, monsters, pilot, items, moves, pace), each with a line on what it sets. The modules read them from there; the numbers that had no name in the code have one now. No number changed: three saved games of 3000 actions each play again to the same state as before
+- A file `avernus.start` in the game's store begins new games another way, to try things out: a seed, a depth to start on, and items in the pack. The saved game keeps how it began
+
 ## 0.42.0 (2026-12-12)
 
 Game controllers:
