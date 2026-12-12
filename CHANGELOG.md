@@ -5,6 +5,15 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.38.0 (2026-12-12)
+
+Rooms drawn by hand, as data:
+
+- `rl.dungeon` takes `plans`: rooms as rows of text (`.` floor, `#` rock, any other character a mark), a `planned` chance of a room being one of them, and `solid`, the marks that are rock. It puts a plan down turned and mirrored any of the eight ways, fills in none of it as a dead end, and gives back which plan a room is (`room.plan`) and where its marks came to lie (`room.marks`); what a mark means is up to the game. A plan whose floor is not of one piece, is shut at its middle or does not reach each side where a door can lead on is an error that names it
+- The cross and the round room are no longer built into `rl.dungeon`: they are plans like any other. The option `shapes` is gone; `caves` is the chance of a cave, the one shape still generated. A room's `shape` is `"rectangle"`, `"cave"` or `"plan"`
+- Avernus has `rooms.nox`, a list of 22 rooms: crosses and round rooms, pillared halls, a crypt, a torchlit rotunda, a garden with a pond, a flooded hall, a fungus grotto, an island in deep water, a bridge and a keep over a chasm, a sanctum behind a door. A plan may have a `weight`, a range of `depth`, and `last = false` if it needs a level below. To add a room, draw it there
+- `level.MARKS` says what each mark is (torch, grass, fungus, shallow and deep water, chasm, bridge, door, a thing to find) and `level.LIGHTS` which tiles shine, for rooms and machines alike (save version 0.38)
+
 ## 0.37.0 (2026-12-12)
 
 Bigger lakes and chasms in Avernus, and a better guise:

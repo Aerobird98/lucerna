@@ -118,7 +118,8 @@ void pushCellValue(NoxVM *vm, double value) {
     if (std::isfinite(value)) {
         nox_push_number(vm, value);
     } else {
-        nox_push_string(vm, std::isnan(value) ? "nan" : value > 0 ? "inf" : "-inf");
+        nox_push_string(vm, std::isnan(value) ? "nan" : value > 0 ? "inf"
+                                                                  : "-inf");
     }
 }
 
@@ -169,10 +170,14 @@ int fieldLoad(NoxVM *vm, int) {
             size_t size = 0;
             const char *text = nox_to_string(vm, -1, &size);
             std::string name = text != nullptr ? std::string(text, size) : "";
-            if (name == "inf") value = INFINITY;
-            else if (name == "-inf") value = -INFINITY;
-            else if (name == "nan") value = NAN;
-            else ok = false;
+            if (name == "inf")
+                value = INFINITY;
+            else if (name == "-inf")
+                value = -INFINITY;
+            else if (name == "nan")
+                value = NAN;
+            else
+                ok = false;
         }
         nox_pop(vm, 1);
         int run = 0;
@@ -541,7 +546,8 @@ double numberOption(NoxVM *vm, int index, const char *name, double fallback, dou
 }
 
 // rl.dungeon(width, height, rng, options?): [tiles = field, rooms = [...]];
-// a room is [x, y, width, height, shape].
+// a room is [x, y, width, height, shape], and one from a plan has its
+// plan (the place in the list given) and marks ([x, y, character]) too.
 int newDungeon(NoxVM *vm, int argc) {
     int width = nox_check_integer(vm, 1);
     int height = nox_check_integer(vm, 2);
@@ -557,7 +563,49 @@ int newDungeon(NoxVM *vm, int argc) {
         options.roomSize = static_cast<int>(numberOption(vm, 4, "roomSize", options.roomSize, 0, 100));
         options.winding = numberOption(vm, 4, "winding", options.winding, 0, 1);
         options.extraDoors = numberOption(vm, 4, "extraDoors", options.extraDoors, 0, 1);
-        options.shapes = numberOption(vm, 4, "shapes", options.shapes, 0, 1);
+        options.caves = numberOption(vm, 4, "caves", options.caves, 0, 1);
+        options.planned = numberOption(vm, 4, "planned", options.planned, 0, 1);
+        if (nox_get_field(vm, 4, "solid") == NOX_TYPE_STRING) {
+            options.solid = nox_to_string(vm, -1, nullptr);
+            if (options.solid.find('#') == std::string::npos) options.solid += '#';
+            if (options.solid.find('.') != std::string::npos) nox_error_kind(vm, "argument", "'.' is floor in a plan");
+        } else if (!nox_is_nil(vm, -1)) {
+            nox_error_kind(vm, "argument", "solid must be a string");
+        }
+        nox_pop(vm, 1);
+        if (nox_has_error(vm)) return 0;
+        NoxType plans = nox_get_field(vm, 4, "plans");
+        if (plans == NOX_TYPE_LIST) {
+            int count = nox_len(vm, -1);
+            for (int i = 0; i < count; i++) {
+                DungeonPlan plan;
+                nox_push_number(vm, i);
+                nox_get_index(vm, -2);
+                bool fine = nox_is_map(vm, -1);
+                if (fine) {
+                    plan.weight = numberOption(vm, -1, "weight", 1, 0, 1e9);
+                    fine = nox_get_field(vm, -1, "rows") == NOX_TYPE_LIST;
+                    int rows = fine ? nox_len(vm, -1) : 0;
+                    for (int row = 0; fine && row < rows; row++) {
+                        nox_push_number(vm, row);
+                        nox_get_index(vm, -2);
+                        fine = nox_is_string(vm, -1);
+                        if (fine) plan.rows.emplace_back(nox_to_string(vm, -1, nullptr));
+                        nox_pop(vm, 1);
+                    }
+                    nox_pop(vm, 1);
+                }
+                nox_pop(vm, 1);
+                if (nox_has_error(vm)) return 0;
+                if (!fine) return nox_error_kind(vm, "argument", "plan %d must be [rows = [text, ...], weight = number]", i);
+                std::string problem = planProblem(plan, options.solid);
+                if (!problem.empty()) return nox_error_kind(vm, "argument", "plan %d: %s", i, problem.c_str());
+                options.plans.push_back(std::move(plan));
+            }
+        } else if (plans != NOX_TYPE_NIL) {
+            return nox_error_kind(vm, "argument", "plans must be a list");
+        }
+        nox_pop(vm, 1);
         options.loopLength = static_cast<int>(numberOption(vm, 4, "loopLength", options.loopLength, 0, 100000));
         if (nox_has_error(vm)) return 0;
     }
@@ -574,9 +622,26 @@ int newDungeon(NoxVM *vm, int argc) {
             nox_push_number(vm, value);
             nox_set_field(vm, -2, name);
         }
-        constexpr const char *kShapes[] = {"rectangle", "cross", "round", "cave"};
+        constexpr const char *kShapes[] = {"rectangle", "cave", "plan"};
         nox_push_string(vm, kShapes[static_cast<int>(room.shape)]);
         nox_set_field(vm, -2, "shape");
+        if (room.plan >= 0) {
+            nox_push_number(vm, room.plan);
+            nox_set_field(vm, -2, "plan");
+            nox_new_list(vm);
+            for (const Dungeon::Mark &mark : room.marks) {
+                nox_new_list(vm);
+                const char text[2] = {mark.mark, 0};
+                nox_push_number(vm, mark.x);
+                bool pushed = nox_append(vm, -2);
+                nox_push_number(vm, mark.y);
+                pushed = pushed && nox_append(vm, -2);
+                nox_push_string(vm, text);
+                pushed = pushed && nox_append(vm, -2);
+                if (!pushed || !nox_append(vm, -2)) return nox_error_kind(vm, "memory", "out of memory");
+            }
+            nox_set_field(vm, -2, "marks");
+        }
         if (!nox_append(vm, -2)) return nox_error_kind(vm, "memory", "out of memory");
     }
     nox_set_field(vm, -2, "rooms");

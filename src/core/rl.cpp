@@ -454,28 +454,6 @@ std::vector<Point> roomCells(const Dungeon::Room &room, Rng &rng) {
         case Dungeon::Shape::Rectangle:
             std::fill(open.begin(), open.end(), 1);
             break;
-        case Dungeon::Shape::Cross: {
-            // Two bars, each a third or so of the other's length across.
-            int barW = std::max(3, (w / 3) | 1);
-            int barH = std::max(3, (h / 3) | 1);
-            for (int y = 0; y < h; y++) {
-                for (int x = 0; x < w; x++) {
-                    bool upright = x >= mx - barW / 2 && x <= mx + barW / 2;
-                    bool level = y >= my - barH / 2 && y <= my + barH / 2;
-                    at(x, y) = upright || level ? 1 : 0;
-                }
-            }
-            break;
-        }
-        case Dungeon::Shape::Round:
-            for (int y = 0; y < h; y++) {
-                for (int x = 0; x < w; x++) {
-                    double dx = (x - mx) / (w / 2.0);
-                    double dy = (y - my) / (h / 2.0);
-                    at(x, y) = dx * dx + dy * dy <= 1 ? 1 : 0;
-                }
-            }
-            break;
         case Dungeon::Shape::Cave: {
             // Brogue's cave: noise, smoothed five times by a cellular
             // automaton.
@@ -499,17 +477,16 @@ std::vector<Point> roomCells(const Dungeon::Room &room, Rng &rng) {
             }
             break;
         }
+        case Dungeon::Shape::Plan:
+            break;  // Its cells are its rows (see planCells).
     }
-    // The middle, and a way from each side to it: a short stub for a round
-    // room, thin passages into a cave.
+    // The middle, and a way from each side to it: thin passages into a
+    // cave.
     at(mx, my) = 1;
     at(ox, my) = 1;
     at(ox, oy) = 1;
-    bool whole = room.shape == Dungeon::Shape::Cave;
-    for (int y = 0; y < h && (whole || at(ox, y) == 0); y++) at(ox, y) = 1;
-    for (int y = h - 1; y >= 0 && (whole || at(ox, y) == 0); y--) at(ox, y) = 1;
-    for (int x = 0; x < w && (whole || at(x, oy) == 0); x++) at(x, oy) = 1;
-    for (int x = w - 1; x >= 0 && (whole || at(x, oy) == 0); x--) at(x, oy) = 1;
+    for (int y = 0; y < h; y++) at(ox, y) = 1;
+    for (int x = 0; x < w; x++) at(x, oy) = 1;
     // Only what the middle reaches, along the four directions.
     std::vector<char> reached(open.size(), 0);
     std::vector<Point> cells{{mx, my}};
@@ -529,7 +506,76 @@ std::vector<Point> roomCells(const Dungeon::Room &room, Rng &rng) {
     return cells;
 }
 
+// A plan's rows turned a quarter [way & 3] times and, from 4 up, mirrored.
+std::vector<std::string> turned(const std::vector<std::string> &rows, int way) {
+    std::vector<std::string> out = rows;
+    if (way >= 4) {
+        for (std::string &row : out) std::reverse(row.begin(), row.end());
+    }
+    for (int i = 0; i < (way & 3); i++) {
+        std::size_t h = out.size();
+        std::size_t w = out[0].size();
+        std::vector<std::string> next(w, std::string(h, '#'));
+        for (std::size_t y = 0; y < h; y++) {
+            for (std::size_t x = 0; x < w; x++) next[x][h - 1 - y] = out[y][x];
+        }
+        out = std::move(next);
+    }
+    return out;
+}
+
 }  // namespace
+
+std::string planProblem(const DungeonPlan &plan, const std::string &solid) {
+    const std::vector<std::string> &rows = plan.rows;
+    int h = static_cast<int>(rows.size());
+    int w = h > 0 ? static_cast<int>(rows[0].size()) : 0;
+    if (w < 3 || h < 3 || w > 63 || h > 63 || w % 2 == 0 || h % 2 == 0) {
+        return "its width and height must be odd, from 3 to 63";
+    }
+    for (const std::string &row : rows) {
+        if (static_cast<int>(row.size()) != w) return "its rows must be of one length";
+        for (char c : row) {
+            if (c < 32 || c > 126) return "it must be drawn with ASCII characters";
+        }
+    }
+    if (!(plan.weight > 0)) return "its weight must be above 0";
+    auto open = [&](int x, int y) { return solid.find(rows[static_cast<std::size_t>(y)][static_cast<std::size_t>(x)]) == std::string::npos; };
+    if (!open(w / 2, h / 2)) return "its middle must be floor";
+    bool top = false, bottom = false, left = false, right = false;
+    for (int x = 0; x < w; x += 2) {
+        top = top || open(x, 0);
+        bottom = bottom || open(x, h - 1);
+    }
+    for (int y = 0; y < h; y += 2) {
+        left = left || open(0, y);
+        right = right || open(w - 1, y);
+    }
+    if (!top || !bottom || !left || !right) {
+        return "its floor must reach each side at an even row or column, counted from 0";
+    }
+    std::vector<char> reached(static_cast<std::size_t>(w) * h, 0);
+    std::vector<Point> todo{{w / 2, h / 2}};
+    reached[static_cast<std::size_t>(h / 2) * w + w / 2] = 1;
+    while (!todo.empty()) {
+        Point p = todo.back();
+        todo.pop_back();
+        for (Point d : {Point{1, 0}, Point{-1, 0}, Point{0, 1}, Point{0, -1}}) {
+            Point n{p.x + d.x, p.y + d.y};
+            if (n.x < 0 || n.y < 0 || n.x >= w || n.y >= h || !open(n.x, n.y)) continue;
+            auto index = static_cast<std::size_t>(n.y) * w + n.x;
+            if (reached[index] != 0) continue;
+            reached[index] = 1;
+            todo.push_back(n);
+        }
+    }
+    for (int y = 0; y < h; y++) {
+        for (int x = 0; x < w; x++) {
+            if (open(x, y) && reached[static_cast<std::size_t>(y) * w + x] == 0) return "its floor must be of one piece";
+        }
+    }
+    return "";
+}
 
 Dungeon dungeon(int width, int height, Rng &rng, const DungeonOptions &options) {
     Dungeon result{Field(width, height, Dungeon::kWall), {}};
@@ -543,22 +589,41 @@ Dungeon dungeon(int width, int height, Rng &rng, const DungeonOptions &options) 
         region(p) = regionCount - 1;
     };
     if (width < 5 || height < 5) return result;
-    // The cells of the rooms' rectangles: no corridor runs there, open or not.
+    // The cells of the rooms' rectangles: no corridor runs there, open or
+    // not. 2 for a cell that is never filled in as a dead end, 3 for the
+    // rock of a plan, that never becomes a door.
     std::vector<char> reserved(regions.size(), 0);
+    double weights = 0;
+    for (const DungeonPlan &plan : options.plans) weights += plan.weight;
     // The last odd row and column that can be open.
     int right = (width - 2) % 2 == 1 ? width - 2 : width - 3;
     int bottom = (height - 2) % 2 == 1 ? height - 2 : height - 3;
 
     // Rooms: odd sizes at odd places, never touching.
     for (int i = 0; i < options.roomTries; i++) {
-        int size = static_cast<int>(rng.between(1, 1 + std::max(options.roomSize, 0))) * 2 + 1;
-        int stretch = static_cast<int>(rng.between(0, 1 + size / 2)) * 2;
-        int w = size;
-        int h = size;
-        if (rng.between(0, 1) == 0) {
-            w += stretch;
+        int w = 0;
+        int h = 0;
+        int planIndex = -1;
+        std::vector<std::string> rows;
+        if (weights > 0 && options.planned > 0 && rng.unit() < options.planned) {
+            double pick = rng.unit() * weights;
+            for (planIndex = 0; planIndex + 1 < static_cast<int>(options.plans.size()); planIndex++) {
+                pick -= options.plans[static_cast<std::size_t>(planIndex)].weight;
+                if (pick < 0) break;
+            }
+            rows = turned(options.plans[static_cast<std::size_t>(planIndex)].rows, static_cast<int>(rng.between(0, 7)));
+            w = static_cast<int>(rows[0].size());
+            h = static_cast<int>(rows.size());
         } else {
-            h += stretch;
+            int size = static_cast<int>(rng.between(1, 1 + std::max(options.roomSize, 0))) * 2 + 1;
+            int stretch = static_cast<int>(rng.between(0, 1 + size / 2)) * 2;
+            w = size;
+            h = size;
+            if (rng.between(0, 1) == 0) {
+                w += stretch;
+            } else {
+                h += stretch;
+            }
         }
         if (w > right || h > bottom) continue;
         int x = static_cast<int>(rng.between(0, (right - w) / 2)) * 2 + 1;
@@ -569,18 +634,32 @@ Dungeon dungeon(int width, int height, Rng &rng, const DungeonOptions &options) 
                                     room.y <= y + h);
         }
         if (overlaps) continue;
-        Dungeon::Room room{x, y, w, h, Dungeon::Shape::Rectangle};
-        if (options.shapes > 0 && w >= 5 && h >= 5 && rng.unit() < options.shapes) {
-            room.shape = static_cast<Dungeon::Shape>(rng.between(1, 3));
+        Dungeon::Room room{x, y, w, h, Dungeon::Shape::Rectangle, planIndex, {}};
+        if (planIndex >= 0) {
+            room.shape = Dungeon::Shape::Plan;
+        } else if (options.caves > 0 && w >= 5 && h >= 5 && rng.unit() < options.caves) {
+            room.shape = Dungeon::Shape::Cave;
         }
-        result.rooms.push_back(room);
         regionCount++;
         for (int cy = y; cy < y + h; cy++) {
             for (int cx = x; cx < x + w; cx++) {
                 reserved[static_cast<std::size_t>(cy) * width + cx] = 1;
             }
         }
-        for (Point p : roomCells(room, rng)) carve(p);
+        if (planIndex >= 0) {
+            for (int cy = 0; cy < h; cy++) {
+                for (int cx = 0; cx < w; cx++) {
+                    char c = rows[static_cast<std::size_t>(cy)][static_cast<std::size_t>(cx)];
+                    bool rock = options.solid.find(c) != std::string::npos;
+                    if (c != '.' && c != '#') room.marks.push_back({x + cx, y + cy, c});
+                    reserved[static_cast<std::size_t>(y + cy) * width + (x + cx)] = rock ? 3 : 2;
+                    if (!rock) carve({x + cx, y + cy});
+                }
+            }
+        } else {
+            for (Point p : roomCells(room, rng)) carve(p);
+        }
+        result.rooms.push_back(std::move(room));
     }
 
     // Mazes: a winding corridor grown into every stretch of rock left.
@@ -686,7 +765,8 @@ Dungeon dungeon(int width, int height, Rng &rng, const DungeonOptions &options) 
     }
 
     // Fill in the dead ends, until every corridor leads somewhere; the
-    // same trims the nooks of a shaped room, but never its middle.
+    // same trims the nooks of a cave, but never its middle, and nothing
+    // of a plan.
     for (const Dungeon::Room &room : result.rooms) {
         reserved[static_cast<std::size_t>(room.y + room.height / 2) * width + (room.x + room.width / 2)] = 2;
     }
@@ -726,6 +806,7 @@ Dungeon dungeon(int width, int height, Rng &rng, const DungeonOptions &options) 
             bool down = isOpen({wall.x, wall.y - 1}) && isOpen({wall.x, wall.y + 1}) &&
                         !isOpen({wall.x - 1, wall.y}) && !isOpen({wall.x + 1, wall.y});
             if ((!across && !down) || doorNear(wall)) continue;
+            if (reserved[static_cast<std::size_t>(wall.y) * width + wall.x] == 3) continue;
             Point from = across ? Point{wall.x - 1, wall.y} : Point{wall.x, wall.y - 1};
             Point to = across ? Point{wall.x + 1, wall.y} : Point{wall.x, wall.y + 1};
             // Breadth first from one side, as far as loopLength steps.

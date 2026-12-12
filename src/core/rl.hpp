@@ -130,38 +130,63 @@ std::vector<Point> line(Point from, Point to);
 // (journal.stuffwithstuff.com/2014/12/21/rooms-and-mazes): rooms placed at
 // random, winding corridors in the rock between them, every region joined
 // by doors along a spanning tree plus a few more for loops, and the dead
-// ends filled in. Two things on top of the article, both off unless asked
-// for: rooms of other shapes than a rectangle, and loops by measure (as
+// ends filled in. Three things on top of the article, all off unless
+// asked for: caves, rooms drawn by hand (plans), and loops by measure (as
 // Brogue and Hauberk make them): a door is opened only where it shortens
 // the way between its two sides by enough.
+//
+// A plan is a room as rows of text, of an odd width and height: '.' is
+// floor, '#' is rock, and any other character is a mark, that the caller
+// gets back with its place and gives a meaning to. A mark is floor,
+// unless it is one of DungeonOptions::solid, which are rock. A plan is
+// put down turned and mirrored any of the eight ways.
+struct DungeonPlan {
+    std::vector<std::string> rows;
+    double weight = 1;  // How often it is picked, next to the others.
+};
+// What is wrong with a plan, or nothing: its floor has to hang together
+// (by the four directions), be open at the middle, and reach each side of
+// its rectangle at an even row or column counted from 0, where a door can
+// lead on.
+std::string planProblem(const DungeonPlan &plan, const std::string &solid);
+
 struct Dungeon {
     // The tiles.
     static constexpr double kWall = 0;
     static constexpr double kFloor = 1;
     static constexpr double kDoor = 2;
     Field tiles;
-    // A room's rectangle; a shaped room is open in only a part of it, and
-    // always at its middle.
+    // A room's rectangle; a cave or a plan is open in only a part of it,
+    // and always at its middle.
     enum class Shape { Rectangle,
-                       Cross,
-                       Round,
-                       Cave };
+                       Cave,
+                       Plan };
+    struct Mark {
+        int x, y;
+        char mark;
+    };
     struct Room {
         int x, y, width, height;
         Shape shape = Shape::Rectangle;
+        int plan = -1;            // Which of DungeonOptions::plans.
+        std::vector<Mark> marks;  // Of a plan, where they came to lie.
     };
     std::vector<Room> rooms;
 };
 struct DungeonOptions {
-    int roomTries = 200;       // Rooms tried; most do not fit.
-    int roomSize = 3;          // Rooms are 3 to 3 + 2 * roomSize cells a side.
-    double winding = 0.4;      // How often a corridor turns, 0 to 1.
-    double extraDoors = 0.05;  // The chance of a door that makes a loop.
-    double shapes = 0;         // The chance of a room 5 or more a side being
-                               // a cross, round or a cave, not a rectangle.
-    int loopLength = 0;        // Above 0, loops are made by measure instead
-                               // of extraDoors: a door where the way round
-                               // is longer than this many steps.
+    int roomTries = 200;             // Rooms tried; most do not fit.
+    int roomSize = 3;                // Rooms are 3 to 3 + 2 * roomSize cells a side.
+    double winding = 0.4;            // How often a corridor turns, 0 to 1.
+    double extraDoors = 0.05;        // The chance of a door that makes a loop.
+    double caves = 0;                // The chance of a room 5 or more a side being
+                                     // a cave, not a rectangle.
+    std::vector<DungeonPlan> plans;  // Rooms drawn by hand, each without
+                                     // a problem (see planProblem),
+    double planned = 0;              // the chance of a room being one of them,
+    std::string solid = "#";         // and the characters that are rock in them.
+    int loopLength = 0;              // Above 0, loops are made by measure instead
+                                     // of extraDoors: a door where the way round
+                                     // is longer than this many steps.
 };
 // The rooms and corridors sit on odd cells, so an even width or height
 // leaves one more row or column of wall.
