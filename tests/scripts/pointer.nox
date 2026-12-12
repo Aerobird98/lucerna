@@ -1,0 +1,21 @@
+// The pointer beyond a click, and where the grid is shown.
+import screen;
+
+screen.open([cols = 28, rows = 4]);
+var lines = ["", "", "", ""];
+var first = screen.display();
+assert(first.width == 0 and first.density == 1 and first.touch == false and first.platform == "");
+
+screen.run([
+  hover = fun(x, y) { lines[0] = if x == nil { "left" } else { "over %(x),%(y)" }; },
+  hold = fun(x, y) { lines[1] = "hold %(x),%(y)"; },
+  drag = fun(fromX, fromY, x, y) { lines[2] = "drag %(fromX),%(fromY) %(x),%(y)"; },
+  resize = fun() {
+    var d = screen.display();
+    lines[3] = "%(d.width)x%(d.height) %(d.density) %(d.touch) %(d.platform)";
+  },
+  draw = fun() {
+    screen.clear();
+    for i, line in lines { screen.print(0, i, line); }
+  }
+]);

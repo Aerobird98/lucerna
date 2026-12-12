@@ -3,7 +3,9 @@
 // A script test is name.nox, run as a game's main script. Then the engine
 // runs one frame (update with 1/60 of a second, draw) and, for each line
 // of name.keys if there is one, gives the script that key ("click x y
-// button" and "hover x y" are the mouse) and runs another frame. Afterwards:
+// button", "hover x y", "leave", "hold x y" and "drag fromX fromY x y" are
+// the mouse or a finger, "display width height density touch platform" is
+// where the grid is shown) and runs another frame. Afterwards:
 //   - name.grid, if present, must equal the glyphs of the grid;
 //   - name.error, if present, must be found in the script's error, and
 //     the script must have failed; without it, it must not have failed.
@@ -22,6 +24,7 @@
 #include "core/animation.hpp"
 #include "core/color.hpp"
 #include "core/grid.hpp"
+#include "core/pointer.hpp"
 #include "core/rl.hpp"
 #include "core/utf8.hpp"
 #include "font/atlas.hpp"
@@ -225,6 +228,62 @@ static void testDungeon() {
         for (int x = 0; x < 41; x++) same = same && first.tiles.at(x, y) == second.tiles.at(x, y);
     }
     CHECK(same);
+}
+
+// A mouse or a finger: clicks, holds and drags out of its raw events.
+static void testPointer() {
+    using Kind = PointerEvent::Kind;
+    using Events = std::vector<PointerEvent>;
+    auto at = [](int x, int y) { return Pointer::Cell(std::make_pair(x, y)); };
+    PointerEvent hover34{Kind::Hover, 3, 4, 0, 0, ""};
+    PointerEvent leave{Kind::Leave, 0, 0, 0, 0, ""};
+    {
+        // A click is the left button let go where it went down.
+        Pointer pointer;
+        CHECK(pointer.move(at(3, 4)) == Events{hover34});
+        CHECK(pointer.move(at(3, 4)).empty());
+        CHECK(pointer.down(at(3, 4), "left").empty());
+        CHECK(pointer.tick(0.1).empty());
+        CHECK((pointer.up(at(3, 4), "left", false) == Events{{Kind::Click, 3, 4, 0, 0, "left"}}));
+        // The other buttons click as they go down.
+        CHECK((pointer.down(at(3, 4), "right") == Events{{Kind::Click, 3, 4, 0, 0, "right"}}));
+        CHECK(pointer.up(at(3, 4), "right", false).empty());
+        CHECK(pointer.move(std::nullopt) == Events{leave});
+    }
+    {
+        // Kept down, it is a hold, once, and no click.
+        Pointer pointer;
+        pointer.move(at(3, 4));
+        pointer.down(at(3, 4), "left");
+        CHECK(pointer.tick(0.3).empty());
+        CHECK((pointer.tick(0.2) == Events{{Kind::Hold, 3, 4, 0, 0, ""}}));
+        CHECK(pointer.tick(1).empty());
+        CHECK(pointer.up(at(3, 4), "left", false).empty());
+    }
+    {
+        // Moved while down, it is a drag, cell by cell, and no click or hold.
+        Pointer pointer;
+        pointer.move(at(3, 4));
+        pointer.down(at(3, 4), "left");
+        Events dragged = pointer.move(at(4, 4));
+        CHECK((dragged == Events{{Kind::Hover, 4, 4, 0, 0, ""}, {Kind::Drag, 4, 4, 3, 4, ""}}));
+        CHECK(pointer.tick(1).empty());
+        CHECK((pointer.move(at(4, 5)) == Events{{Kind::Hover, 4, 5, 0, 0, ""}, {Kind::Drag, 4, 5, 4, 4, ""}}));
+        CHECK(pointer.up(at(4, 5), "left", false).empty());
+        CHECK((pointer.move(at(5, 5)) == Events{{Kind::Hover, 5, 5, 0, 0, ""}}));
+    }
+    {
+        // A finger comes down from nowhere and is gone when it is up.
+        Pointer pointer;
+        CHECK(pointer.down(at(3, 4), "left") == Events{hover34});
+        CHECK((pointer.up(at(3, 4), "left", true) == Events{{Kind::Click, 3, 4, 0, 0, "left"}, leave}));
+        CHECK(pointer.down(at(3, 4), "left") == Events{hover34});
+        pointer.tick(0.5);
+        CHECK(pointer.up(at(3, 4), "left", true) == Events{leave});
+        // Off the grid nothing clicks.
+        CHECK(pointer.down(std::nullopt, "left").empty());
+        CHECK(pointer.up(std::nullopt, "left", true).empty());
+    }
 }
 
 static void testFont() {
@@ -512,6 +571,21 @@ static void runScript(const fs::path &path) {
                 script.click(x, y, button);
             } else if (word == "hover" && words >> x >> y) {
                 script.hover(x, y);
+            } else if (word == "leave") {
+                script.leave();
+            } else if (word == "hold" && words >> x >> y) {
+                script.hold(x, y);
+            } else if (word == "drag") {
+                int toX = 0;
+                int toY = 0;
+                if (words >> x >> y >> toX >> toY) script.drag(x, y, toX, toY);
+            } else if (word == "display") {
+                Display display;
+                int touch = 0;
+                if (words >> display.width >> display.height >> display.density >> touch >> display.platform) {
+                    display.touch = touch != 0;
+                    script.setDisplay(display);
+                }
             } else {
                 script.key(key);
             }
@@ -551,6 +625,7 @@ int main(int argc, char **argv) {
     testGrid();
     testRl();
     testDungeon();
+    testPointer();
     testFont();
     testAtlas();
 

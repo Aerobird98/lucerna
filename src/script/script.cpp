@@ -242,8 +242,44 @@ bool Script::hover(int x, int y) {
     return call(2);
 }
 
+// The pointer is over no cell: hover(nil, nil).
+bool Script::leave() {
+    if (failed() || callbacks_.hover == nullptr) return true;
+    nox_push_ref(vm_, callbacks_.hover);
+    nox_push_nil(vm_);
+    nox_push_nil(vm_);
+    return call(2);
+}
+
+bool Script::hold(int x, int y) {
+    if (failed() || callbacks_.hold == nullptr) return true;
+    nox_push_ref(vm_, callbacks_.hold);
+    nox_push_number(vm_, x);
+    nox_push_number(vm_, y);
+    return call(2);
+}
+
+bool Script::drag(int fromX, int fromY, int x, int y) {
+    if (failed() || callbacks_.drag == nullptr) return true;
+    nox_push_ref(vm_, callbacks_.drag);
+    nox_push_number(vm_, fromX);
+    nox_push_number(vm_, fromY);
+    nox_push_number(vm_, x);
+    nox_push_number(vm_, y);
+    return call(4);
+}
+
+bool Script::setDisplay(const Display &display) {
+    if (display == display_) return true;
+    display_ = display;
+    if (failed() || callbacks_.resize == nullptr) return true;
+    nox_push_ref(vm_, callbacks_.resize);
+    return call(0);
+}
+
 void Script::releaseCallbacks() {
-    for (NoxHandle *handle : {callbacks_.key, callbacks_.update, callbacks_.draw, callbacks_.click, callbacks_.hover}) {
+    for (NoxHandle *handle : {callbacks_.key, callbacks_.update, callbacks_.draw, callbacks_.click, callbacks_.hover,
+                              callbacks_.hold, callbacks_.drag, callbacks_.resize}) {
         if (handle != nullptr) nox_unref(vm_, handle);
     }
     callbacks_ = {};
@@ -271,6 +307,7 @@ void Script::openScreen() {
         {"get", screenGet, 2, 2},
         {"shade", screenShade, 7, 9},
         {"tile", screenTile, 1, 1},
+        {"display", screenDisplay, 0, 0},
         {"animate", screenAnimate, 3, 4},
         {nullptr, nullptr, 0, 0},
     };
@@ -338,15 +375,16 @@ int Script::screenOpen(NoxVM *vm, int argc) {
     return 0;
 }
 
-// screen.run([key = ..., update = ..., draw = ..., click = ..., hover = ...]):
-// the functions the engine calls. Any of them may be left out.
+// screen.run([key = ..., update = ..., draw = ..., click = ..., hover = ...,
+// hold = ..., drag = ..., resize = ...]): the functions the engine calls.
+// Any of them may be left out.
 int Script::screenRun(NoxVM *vm, int) {
     Script &script = of(vm);
     if (!nox_is_map(vm, 1)) return nox_error_kind(vm, "argument", "screen.run takes a map of functions");
 
-    constexpr int kCount = 5;
+    constexpr int kCount = 8;
     NoxHandle *handles[kCount] = {};
-    const char *names[kCount] = {"key", "update", "draw", "click", "hover"};
+    const char *names[kCount] = {"key", "update", "draw", "click", "hover", "hold", "drag", "resize"};
     for (int i = 0; i < kCount; i++) {
         NoxType type = nox_get_field(vm, 1, names[i]);
         if (type == NOX_TYPE_FUNCTION) {
@@ -364,8 +402,29 @@ int Script::screenRun(NoxVM *vm, int) {
     }
 
     script.releaseCallbacks();
-    script.callbacks_ = {handles[0], handles[1], handles[2], handles[3], handles[4]};
+    script.callbacks_ = {handles[0], handles[1], handles[2], handles[3],
+                         handles[4], handles[5], handles[6], handles[7]};
     return 0;
+}
+
+// screen.display(): [width, height, density, touch, platform], where the
+// grid is shown: the room for it in pixels, how many pixels a point is (1
+// is about 160 an inch, so width / density / 160 is inches), whether there
+// is a touch screen, and the name of the system.
+int Script::screenDisplay(NoxVM *vm, int) {
+    const Display &display = of(vm).display_;
+    nox_new_map(vm);
+    nox_push_number(vm, display.width);
+    nox_set_field(vm, -2, "width");
+    nox_push_number(vm, display.height);
+    nox_set_field(vm, -2, "height");
+    nox_push_number(vm, display.density);
+    nox_set_field(vm, -2, "density");
+    nox_push_bool(vm, display.touch);
+    nox_set_field(vm, -2, "touch");
+    nox_push_string(vm, display.platform.c_str());
+    nox_set_field(vm, -2, "platform");
+    return 1;
 }
 
 // screen.quit(): close the window once this frame is over.
