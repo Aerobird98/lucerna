@@ -20,6 +20,10 @@ Replays in the example game can be controlled, and go back, forward and load fas
 - The program reads a game's scripts through SDL (`SDL_LoadFile`), as it already read its pictures, so they can also come from an Android package later; `Script::setReader` sets how, and the tests still read straight from the disk. Picture names are passed to SDL as UTF-8 on Windows too
 - Nox 0.70.0
 
+## 0.26.1 (2026-12-12)
+
+- `turn.Loop` ends when its `player` dies; the other actors took turns forever before, and the script was stopped with "Step limit reached"
+
 ## 0.26.0 (2026-12-12)
 
 The example game is called Avernus now, after the Roman entrance to the underworld (`games/avernus`, saved as `avernus.save`), and plays with the mouse alone:
