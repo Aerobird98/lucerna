@@ -116,4 +116,25 @@ hero.order = Walk(1);
 loop->update(0.016);
 assert(hero.x == 8);
 
+// When the player dies, the loop ends: nobody is left to wait for, and the
+// others would take turns forever.
+class Mortal is Hero {
+  var hp = 1;
+  fun alive(self) { return self.hp > 0; }
+}
+var mortal = Mortal();
+var idle = Rat();
+var last = turn.Loop(nil);
+last.player = mortal;
+last->add(mortal);
+last->add(idle);
+last->update(0.016);
+assert(last->waiting());
+mortal.hp = 0;
+last->update(0.016);
+assert(not last->waiting() and #last.actors == 1);
+var idleX = idle.x;
+last->update(0.016);
+assert(idle.x == idleX);
+
 screen.print(0, 2, "ok");
