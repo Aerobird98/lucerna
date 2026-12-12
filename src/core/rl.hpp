@@ -107,6 +107,13 @@ Field dijkstra(const Field &cost, const std::vector<Goal> &goals);
 // gives a map to flee by that does not end in corners.
 Field dijkstra(const Field &cost, const Field &starts);
 
+// The chokepoints of a map: for each open cell, how many cells blocking it
+// would cut off from the largest piece left of what it can reach (0 where
+// blocking it cuts nothing off). A doorway to a dead-end room is worth
+// the room's size: where to put what has to be gone through or locked up.
+// Steps are those of dijkstra.
+Field chokes(const Field &cost);
+
 // The neighbour of [from] with the lowest value of [distances], if it is
 // lower than from's own: one step downhill on a Dijkstra map.
 std::optional<Point> downhill(const Field &distances, Point from);

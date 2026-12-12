@@ -14,18 +14,12 @@ def TORCH = 6;       // A wall with a torch on it, that lights the room.
 def FUNGUS = 7;      // Floor with glowing fungus on it.
 def GRASS = 8;       // Floor with dry grass on it, that burns.
 def VENT = 9;        // A crack in the floor that puffs out swamp gas.
+// What is on a level besides its rooms and corridors (torches, grass,
+// vents and all that is to come) is built by machines.nox.
 def SECRET_CHANCE = 0.15;   // Of a door being secret, where it may be.
 def SHAPES = 0.4;           // Of a room being a cross, round or a cave.
 def LOOP = 40;              // A door makes a loop where the way round is
                             // longer than this.
-
-// The lights of a level: torches in some rooms, fewer the deeper, and
-// patches of glowing fungus in the dark corridors.
-def TORCH_LIGHT = [radius = 7, color = "#ff9840"];
-def FUNGUS_LIGHT = [radius = 2.5, color = "#309080"];
-fun torchChance(depth) { return math.max(0.15, 0.6 - 0.06 * depth); }
-def GRASS_CHANCE = 0.3;     // Of a room having grass.
-fun vents(depth) { return depth \ 2; }
 
 // Tiles that are walls, to walk and to see.
 fun solid(tile) { return tile == WALL or tile == SECRET_DOOR or tile == TORCH; }
@@ -41,6 +35,9 @@ class Level {
   var gas = [=];       // By cell index (y * width + x): [kind, volume].
   var fire = [=];      // By cell index: turns left to burn.
   var vents = [];      // [x, y] of every vent.
+  var machines = [];   // What machines.nox built here: [name, gate, size].
+  var claimed;         // The cells of a machine that keeps its place to
+                       // itself: its place in machines plus 1, or 0.
   var version = 0;     // Goes up with every change of a tile,
   var walking = 0;     // and this one when the cost of walking changes.
 
@@ -63,6 +60,7 @@ class Level {
     self.knownCost = rl.field(width, height, 1);
     self.unknown = rl.field(width, height, 0);
     self.scent = rl.field(width, height, 0);
+    self.claimed = rl.field(width, height, 0);
     for y in range(height) {
       for x in range(width) { self->setTile(x, y, self.tiles->get(x, y)); }
     }
@@ -98,82 +96,6 @@ class Level {
         }
       }
     }
-    self->light(dice);
-    self->grow(dice);
-  }
-
-  // Grass in some rooms, and vents of swamp gas deeper down.
-  fun grow(self, dice) {
-    for room in self.rooms {
-      if not dice->chance(GRASS_CHANCE) { continue; }
-      var cx = room.x + dice->int(0, room.width - 1);
-      var cy = room.y + dice->int(0, room.height - 1);
-      var reach = dice->int(2, 4);
-      for y in range(room.y, room.y + room.height) {
-        for x in range(room.x, room.x + room.width) {
-          var far = math.abs(x - cx) + math.abs(y - cy);
-          if self->tile(x, y) == FLOOR and far <= reach + dice->int(0, 2) { self->setTile(x, y, GRASS); }
-        }
-      }
-    }
-    for i in range(vents(self.depth)) {
-      var room = dice->pick(self.rooms);
-      var x = room.x + dice->int(0, room.width - 1);
-      var y = room.y + dice->int(0, room.height - 1);
-      if self->tile(x, y) == FLOOR or self->tile(x, y) == GRASS {
-        self->setTile(x, y, VENT);
-        self.vents->push([x, y]);
-      }
-    }
-  }
-
-  // Torches on the walls of some rooms, and fungus in some corridors.
-  fun light(self, dice) {
-    for room in self.rooms {
-      if not dice->chance(torchChance(self.depth)) { continue; }
-      // A wall cell beside the room's edge, not a corner and no door: its
-      // light shines from the floor in front of it, so it lights the room
-      // and not the corridor behind the wall.
-      var spots = [];
-      for x in range(room.x, room.x + room.width) {
-        spots->push([x, room.y - 1, 0, 1]);
-        spots->push([x, room.y + room.height, 0, -1]);
-      }
-      for y in range(room.y, room.y + room.height) {
-        spots->push([room.x - 1, y, 1, 0]);
-        spots->push([room.x + room.width, y, -1, 0]);
-      }
-      spots = for spot in spots {
-        if self->tile(spot[0], spot[1]) == WALL and not solid(self->tile(spot[0] + spot[2], spot[1] + spot[3])) { spot }
-      };
-      if #spots == 0 { continue; }
-      var spot = dice->pick(spots);
-      self->setTile(spot[0], spot[1], TORCH);
-      self.lights->push([spot[0] + spot[2], spot[1] + spot[3], TORCH_LIGHT.radius, TORCH_LIGHT.color]);
-    }
-    var inRoom = rl.field(self.width, self.height);
-    for room in self.rooms {
-      for y in range(room.y, room.y + room.height) {
-        for x in range(room.x, room.x + room.width) { inRoom->set(x, y, 1); }
-      }
-    }
-    for i in range(self.width * self.height \ 400) {
-      var x = dice->int(1, self.width - 2);
-      var y = dice->int(1, self.height - 2);
-      if self->tile(x, y) != FLOOR or inRoom->get(x, y) == 1 { continue; }
-      // A patch: the cell and a few around it along the corridor.
-      for j in range(dice->int(2, 5)) {
-        if self->tile(x, y) == FLOOR {
-          self->setTile(x, y, FUNGUS);
-          self.lights->push([x, y, FUNGUS_LIGHT.radius, FUNGUS_LIGHT.color]);
-        }
-        var next = dice->pick([[1, 0], [-1, 0], [0, 1], [0, -1]]);
-        if self->passable(x + next[0], y + next[1]) and inRoom->get(x + next[0], y + next[1]) == 0 {
-          x += next[0];
-          y += next[1];
-        }
-      }
-    }
   }
 
   fun tile(self, x, y) { return self.tiles->get(x, y); }
@@ -181,6 +103,7 @@ class Level {
   fun setTile(self, x, y, tile) {
     self.tiles->set(x, y, tile);
     self.version += 1;
+    if tile == VENT { self.vents->push([x, y]); }
     var cost = if tile == WALL or tile == TORCH { 0 } else { 1 };
     if self.cost->get(x, y) != cost { self.walking += 1; }
     self.cost->set(x, y, cost);

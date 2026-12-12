@@ -274,37 +274,53 @@ class Monster is turn.Actor {
 
 // Monsters for a level: a group for every few rooms, more the deeper,
 // never in the room the hero starts in.
+// The breeds that live at a depth.
+fun kinds(depth) { return for name, breed in BREEDS { if breed.depth <= depth { breed } }; }
+
+// Puts a pack of a breed on free cells among [cells] (a list of [x, y]),
+// and returns it.
+fun spawn(game, breed, cells, asleep) {
+  var dice = game.dice;
+  var pack = [];
+  if #cells == 0 { return pack; }
+  for j in range(dice->int(breed.group[0], breed.group[1])) {
+    // A few tries at a free cell.
+    for attempt in range(10) {
+      var cell = dice->pick(cells);
+      if not game.level->passable(cell[0], cell[1]) or game->actorAt(cell[0], cell[1]) != nil { continue; }
+      var monster = Monster(breed, cell[0], cell[1]);
+      monster.lore = game.lore->mind(breed.knows, breed.learns.items);
+      // Some start with an item of their own.
+      if breed.carries and dice->chance(0.5) { game->give(monster, items.random(dice, game.level.depth, BREEDS->keys())); }
+      monster.asleep = asleep;
+      monster.pack = pack;
+      pack->push(monster);
+      game->add(monster);
+      break;
+    }
+  }
+  return pack;
+}
+
+// The packs that live in the rooms of a level, away from where the hero
+// starts.
 fun populate(game) {
   var map = game.level;
   var dice = game.dice;
-  var kinds = for name, breed in BREEDS { if breed.depth <= map.depth { breed } };
-  var monsters = [];
+  var breeds = kinds(map.depth);
   for i in range(#map.rooms \ 10 + map.depth) {
-    var breed = dice->pick(kinds);
+    var breed = dice->pick(breeds);
     var room = dice->pick(map.rooms);
     if map.start[0] >= room.x and map.start[0] < room.x + room.width and
         map.start[1] >= room.y and map.start[1] < room.y + room.height { continue; }
-    var pack = [];
-    var asleep = dice->chance(breed.asleep);
-    for j in range(dice->int(breed.group[0], breed.group[1])) {
-      // A few tries at a free cell of the room.
-      for attempt in range(10) {
-        var x = dice->int(room.x, room.x + room.width - 1);
-        var y = dice->int(room.y, room.y + room.height - 1);
-        if map->passable(x, y) and game->actorAt(x, y) == nil {
-          var monster = Monster(breed, x, y);
-          monster.lore = game.lore->mind(breed.knows, breed.learns.items);
-          // Some start with an item of their own.
-          if breed.carries and dice->chance(0.5) { game->give(monster, items.random(dice, map.depth, BREEDS->keys())); }
-          monster.asleep = asleep;
-          monster.pack = pack;
-          pack->push(monster);
-          game->add(monster);
-          break;
-        }
+    var cells = [];
+    for y in range(room.y, room.y + room.height) {
+      for x in range(room.x, room.x + room.width) {
+        if map->passable(x, y) { cells->push([x, y]); }
       }
     }
+    spawn(game, breed, cells, dice->chance(breed.asleep));
   }
 }
 
-return [BREEDS = BREEDS, NOISE = NOISE, Monster = Monster, populate = populate];
+return [BREEDS = BREEDS, NOISE = NOISE, Monster = Monster, kinds = kinds, spawn = spawn, populate = populate];
