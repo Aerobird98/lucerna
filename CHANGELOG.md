@@ -5,6 +5,14 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.36.0 (2026-12-12)
+
+Avernus has hallucination, after Brogue:
+
+- A potion of hallucination, and the condition it gives for 150 turns: while the hero hallucinates, every monster seems another breed at each turn, by its glyph, its name in the messages and the sidebar, and its description; the colours of the level, the items and the monsters dance a few times a second
+- Only what is shown changes: the rules do not, the looks roll their own chance (`game.sparks`), and a replay plays the same. `Monster.seems()` gives the breed a monster looks like, `Monster.disguise(key)` sets it, and `Game.dream()` deals them out
+- Two more colours of potions (save version 0.36)
+
 ## 0.35.0 (2026-12-12)
 
 The fifth and last step of the level generator plan: lakes, chasms and bridges.
