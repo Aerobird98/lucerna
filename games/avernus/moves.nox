@@ -21,27 +21,27 @@ import items;
 
 def MOVES = [
   howl = [
-    name = "howl", when = "sees", chance = 0.3, wait = 20, learn = 3,
-    about = "It howls, and wakes up and calls every monster that hears it.",
+    name = "howl", verb = "howl", when = "sees", chance = 0.3, wait = 20, learn = 3,
+    about = "Its howl wakes every monster that hears it and sends them after you.",
     yours = "You howl a challenge: every monster that hears it wakes up and comes for you."
   ],
   poison = [
-    name = "poison", when = "hit", chance = 0.3, learn = 4,
+    name = "poison", verb = "poison with a blow", when = "hit", chance = 0.3, learn = 4,
     about = "Its bite may poison.",
     yours = "Your blows may poison. It works by itself while in use."
   ],
   lunge = [
-    name = "lunge", when = "sees", aim = "lunge", chance = 0.5, wait = 5, learn = 3,
+    name = "lunge", verb = "lunge", when = "sees", aim = "lunge", chance = 0.5, wait = 5, learn = 3,
     about = "It lunges from two steps away, and that blow always hits.",
     yours = "You lunge at a monster two steps away, and that blow always hits."
   ],
   firebolt = [
-    name = "firebolt", when = "sees", aim = "far", chance = 0.35, wait = 4, learn = 5,
+    name = "firebolt", verb = "cast a firebolt", when = "sees", aim = "far", chance = 0.35, wait = 4, learn = 5,
     about = "It casts firebolts.",
     yours = "You cast a firebolt, as the scroll does."
   ],
   slowness = [
-    name = "slowness", when = "sees", aim = "far", chance = 0.2, wait = 10, learn = 5,
+    name = "slowness", verb = "cast a bolt of slowness", when = "sees", aim = "far", chance = 0.2, wait = 10, learn = 5,
     about = "It casts bolts of slowness.",
     yours = "You cast a bolt of slowness, as the scroll does."
   ]
@@ -135,8 +135,8 @@ fun learns(actor, key) {
 fun learn(game, actor, key) {
   actor.moves->push(key);
   if #actor.slots < SLOTS { actor.slots->push(key); }
-  var name = MOVES[key].name;
-  game->report(actor, "You have learned to %(name), from seeing it done! (a: your moves)", "%(actor.Name) has learned to %(name)!");
+  var verb = MOVES[key].verb;
+  game->report(actor, "You have learned to %(verb), from seeing it done! (a: your moves)", "%(actor.Name) has learned to %(verb)!");
 }
 
 // Everyone who sees a move made counts it; seen often enough, it is
@@ -165,7 +165,7 @@ class Make {
   fun perform(self, game, actor) {
     var move = MOVES[self.key];
     if move == nil or not (self.key in actor.slots) or move.when != "sees" { return turn.fail("You cannot do that."); }
-    if not ready(actor, self.key) { return turn.fail("You cannot %(move.name) again yet."); }
+    if not ready(actor, self.key) { return turn.fail("You cannot %(move.verb) again yet."); }
     var action = nil;
     if move.aim == "far" {
       if far(actor, self.x, self.y) >= 2 and game->clearShot(actor, self.x, self.y) { action = Cast(self.key, self.x, self.y); }
@@ -178,7 +178,7 @@ class Make {
       // the hero.
       action = if actor == game.hero { Howl(actor.x, actor.y) } else { Howl(self.x, self.y) };
     }
-    if action == nil { return turn.fail("There is no %(move.name) there."); }
+    if action == nil { return turn.fail("You cannot %(move.verb) there."); }
     if move.wait != nil { actor.cooldowns[self.key] = actor.turns + move.wait; }
     witness(game, actor, self.key);
     return turn.instead(action);

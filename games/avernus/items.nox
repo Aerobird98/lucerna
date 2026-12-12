@@ -48,7 +48,7 @@ def KINDS = [
   ],
   confusion = [
     category = "potion", name = "confusion", frequency = 15, harmful = true, gas = "confusion",
-    about = "A cloud of gas that makes one stumble about bursts out of it, where it is drunk or where it shatters."
+    about = "A cloud of gas that makes everyone in it stumble about bursts out of it, where it is drunk or where it shatters."
   ],
   incineration = [
     category = "potion", name = "incineration", frequency = 10, harmful = true, fire = true,
@@ -94,20 +94,20 @@ def KINDS = [
     color = "#ffffff", about = "It casts a bolt that ends every condition of whoever it hits."
   ],
   // A ring is a suffix (see magic.nox) and an enchantment.
-  stealth = [category = "ring", name = "stealth", frequency = 3, about = "Monsters hear you from less far."],
+  stealth = [category = "ring", name = "stealth", frequency = 3, about = "Monsters hear you only from closer by."],
   regeneration = [category = "ring", name = "regeneration", frequency = 3, about = "You heal faster."],
   awareness = [category = "ring", name = "awareness", frequency = 3, about = "You find secret doors more easily."],
-  wisdom = [category = "ring", name = "wisdom", frequency = 3, about = "Good conditions last longer on you, bad ones less long."],
+  wisdom = [category = "ring", name = "wisdom", frequency = 3, about = "Good conditions last longer on you, and bad ones end sooner."],
   light = [category = "ring", name = "light", frequency = 3, about = "Your light shines farther."],
   darkvision = [category = "ring", name = "darkvision", frequency = 3, about = "You see farther in the dark."],
-  absorption = [category = "ring", name = "absorption", frequency = 2, about = "It takes something off every blow."],
+  absorption = [category = "ring", name = "absorption", frequency = 2, about = "It takes the edge off every blow."],
   reprisal = [category = "ring", name = "reprisal", frequency = 2, about = "Whoever hits you is hurt in turn."],
   reflection = [category = "ring", name = "reflection", frequency = 2, about = "Now and then it turns away what is thrown or cast at you."],
   curiosity = [category = "ring", name = "curiosity", frequency = 3, about = "You are curious enough to try what you do not know, even on autopilot."],
   dagger = [
     category = "weapon", strength = 12, weight = 1, name = "dagger", article = "a ", frequency = 0,
     damage = [3, 4], accuracy = 100,
-    about = "A short blade: weak, but it never misses much."
+    about = "A short blade: weak, but it seldom misses."
   ],
   sword = [
     category = "weapon", strength = 14, weight = 2, name = "sword", article = "a ", frequency = 8,
@@ -129,7 +129,7 @@ def KINDS = [
   ],
   banded = [
     category = "armour", strength = 17, weight = 6, name = "banded mail", article = "", frequency = 3,
-    armour = 7, about = "Heavy bands of steel: the best armour there is here."
+    armour = 7, about = "Heavy bands of steel: the best armour in the dungeon."
   ]
 ];
 
@@ -166,6 +166,7 @@ class Lore {
     dice->shuffle(gems);
     var i = 0;
     var j = 0;
+    var titles = [=];
     for key, kind in KINDS {
       match kind.category {
         "potion" {
@@ -173,7 +174,12 @@ class Lore {
           i += 1;
         }
         "scroll" {
-          var title = dice->pick(SYLLABLES) .. " " .. dice->pick(SYLLABLES);
+          // Two words of two syllables, and never the title of another.
+          var title = nil;
+          for title == nil or titles[title] != nil {
+            title = dice->pick(SYLLABLES) .. dice->pick(SYLLABLES) .. " " .. dice->pick(SYLLABLES) .. dice->pick(SYLLABLES);
+          }
+          titles[title] = true;
           self.looks[key] = [title, "#e0e0b0"];
         }
         "ring" {
