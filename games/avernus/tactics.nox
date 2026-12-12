@@ -56,6 +56,44 @@ fun outrun(actor, enemies) {
   return false;
 }
 
+// How many of the cells around one can be walked on: two or fewer is a
+// narrow place, where enemies come one at a time.
+fun openAround(map, x, y) {
+  var open = 0;
+  for dy in range(-1, 2) {
+    for dx in range(-1, 2) {
+      if (dx != 0 or dy != 0) and map->passable(x + dx, y + dy) { open += 1; }
+    }
+  }
+  return open;
+}
+
+// Against more than one enemy, a step toward the nearest narrow place
+// the actor reaches before any of them, if there is one near (Brogue's
+// players fight in corridors); nil if there is none, or it stands in one.
+fun stand(game, actor, enemies, cost) {
+  var map = game.level;
+  if #enemies < 2 or openAround(map, actor.x, actor.y) <= 2 { return nil; }
+  var mine = rl.dijkstra(cost, [[actor.x, actor.y]]);
+  var theirs = rl.dijkstra(cost, for enemy in enemies { [enemy.x, enemy.y] });
+  var reach = rules.pilot.stand;
+  var best = nil;
+  var least = reach + 1;
+  for y in range(actor.y - reach, actor.y + reach + 1) {
+    for x in range(actor.x - reach, actor.x + reach + 1) {
+      var steps = mine->get(x, y);
+      if steps == nil or steps >= least or steps >= theirs->get(x, y) { continue; }
+      if game->actorAt(x, y) != nil or openAround(map, x, y) > 2 { continue; }
+      least = steps;
+      best = [x, y];
+    }
+  }
+  if best == nil { return nil; }
+  var path = rl.path(cost, actor.x, actor.y, best[0], best[1]);
+  if path == nil or #path == 0 or game->actorAt(path[0][0], path[0][1]) != nil { return nil; }
+  return actions.Walk(path[0][0] - actor.x, path[0][1] - actor.y);
+}
+
 // Now and then (one time in two), a throw or a bolt at an enemy two or
 // more steps away, when nothing is in the way and no friend would be
 // splashed.
@@ -85,4 +123,4 @@ fun attack(game, actor, enemy, toEnemy, friends, dice) {
   return actions.Rest();
 }
 
-return [throws = throws, downhill = downhill, safety = safety, outrun = outrun, shoot = shoot, attack = attack];
+return [throws = throws, downhill = downhill, safety = safety, outrun = outrun, openAround = openAround, stand = stand, shoot = shoot, attack = attack];

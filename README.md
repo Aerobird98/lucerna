@@ -388,6 +388,37 @@ Any of the three can be left out: the same dungeon every time, a deeper
 level to start on, and things in the pack (keys of `items.KINDS`). A game
 begun so is saved and played again like any other.
 
+A file `avernus.sim` has the game play by itself and count, without a
+window to watch:
+
+```
+{"games": 40, "seed": 1, "turns": 20000}
+```
+
+It plays that many games with the auto pilot, on the seeds from `seed`
+up, each for at most `turns` turns of the hero (`start` may give what
+`avernus.start` would), about a thousand turns a second. Then it writes
+`avernus.report` (JSON) and `avernus.report.txt` to the store, prints the
+text and quits: how the games ended, how deep they got and where they
+ended, what killed the hero, and how often everything happened (what
+each breed used, threw and made, what died, which rooms the levels had).
+The same seeds give the same report, so a number changed in `rules.nox`
+shows in it:
+
+```
+SDL_VIDEO_DRIVER=dummy build/lucerna games/avernus/main.nox --store DIR
+```
+
+Two pilots play for the hero. Explore (`x`) only explores: it walks to
+what has not been seen and stops when something comes into view, a thing
+on the floor, the stairs, a locked door, a monster. Auto (`A`) plays: it
+fights (more than one enemy from a narrow place, if one is near), rests,
+gathers, uses the hero's things and goes down. How readily it tries what
+it does not know, whether it takes a thing from a vault, and how long it
+searches for a hidden door when the stairs or a key are missing is the
+hero's curiosity, a number like a monster's (`rules.hero.curiosity`, 0
+never does; a potion or a ring raises it).
+
 ## Tests
 
 `ctest` runs the core's tests and every script in `tests/scripts`: each
