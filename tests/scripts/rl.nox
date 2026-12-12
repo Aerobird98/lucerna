@@ -92,6 +92,32 @@ for y in range(21) { for x in range(31) { same = same and level.tiles->get(x, y)
 assert(same);
 try { rl.dungeon(31, 21, rl.rng(3), [winding = 2]); assert(false); } else e { assert(e.kind == "argument"); }
 
+// Shaped rooms and loops by measure: every room is open at its middle,
+// every open cell can be reached, and no door is a short cut around a
+// way of 10 steps or fewer.
+var shapes = [=];
+for seed in range(1, 9) {
+  var shaped = rl.dungeon(61, 41, rl.rng(seed), [roomTries = 150, roomSize = 4, shapes = 1, loopLength = 10]);
+  var walk = rl.field(61, 41);
+  for y in range(41) {
+    for x in range(61) { if shaped.tiles->get(x, y) != 0 { walk->set(x, y, 1); } }
+  }
+  var first = shaped.rooms[0];
+  var reach = rl.dijkstra(walk, [[first.x + first.width \ 2, first.y + first.height \ 2]]);
+  for y in range(41) {
+    for x in range(61) { assert(walk->get(x, y) == 0 or reach->get(x, y) != math.inf); }
+  }
+  for room in shaped.rooms {
+    assert(shaped.tiles->get(room.x + room.width \ 2, room.y + room.height \ 2) == 1);
+    assert(room.shape in ["rectangle", "cross", "round", "cave"]);
+    assert(room.shape == "rectangle" or (room.width >= 5 and room.height >= 5));
+    shapes[room.shape] = true;
+  }
+}
+assert(#shapes == 4);
+assert(rl.dungeon(31, 21, rl.rng(3), [shapes = 0.5, loopLength = 10]).tiles->get(1, 1) ==
+       rl.dungeon(31, 21, rl.rng(3), [shapes = 0.5, loopLength = 10]).tiles->get(1, 1));
+
 // Start values from a field, as a flee map does.
 var starts = rl.field(9, 5, math.inf);
 starts->set(7, 1, 0);

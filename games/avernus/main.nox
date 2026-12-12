@@ -1,5 +1,5 @@
 // Avernus: the example game of Lucerna, named after the Roman entrance
-// to the underworld. Three levels of rooms and winding
+// to the underworld. Eight levels of rooms and winding
 // corridors to the stairs; explore them by hand, by click, or let the
 // autopilot do it, as in Brogue, among monsters that hunt, flee and
 // come back in packs. A click on a monster (on the map, or in the
@@ -32,9 +32,10 @@ def SIDEBAR = 20;     // Columns of the sidebar, left of the map.
 def LOG_ROWS = 3;     // Rows of messages, above the map.
 def VIEW_WIDTH = COLS - SIDEBAR;   // The part of the level on the screen.
 def VIEW_HEIGHT = ROWS - LOG_ROWS;
-def LEVEL_WIDTH = 200;              // A level can be any size; the view
-def LEVEL_HEIGHT = 120;             // follows the hero over it.
-def DEPTHS = 3;
+def LEVEL_WIDTH = 119;              // A level can be any size (odd, for the
+def LEVEL_HEIGHT = 59;              // generator); the view follows the hero
+                                    // over it. This is about four screens.
+def DEPTHS = 8;
 def FAMILIAR = 300;    // Turns of use until a weapon or armour is known.
 def THROW_RANGE = 10;  // How far, in steps, an item flies,
 def FLIGHT = 0.025;    // and how many seconds each step takes.
@@ -43,7 +44,7 @@ def SAVE = "avernus.save";   // The saved game (see Game.save).
 def SNAPSHOT = "avernus.snapshot";   // A copy of it at a late action.
 def SNAPSHOT_EVERY = 500;  // Actions between two copies of the game, to go
                            // back to in a replay and to load from.
-def VERSION = "0.28";      // A game saved by another version is not
+def VERSION = "0.31";      // A game saved by another version is not
                            // played again: the same actions may not do the
                            // same there.
 def SAVE_EVERY = 25;       // Actions between two saves, besides on quitting.
@@ -205,7 +206,7 @@ class Game {
     self.hero.armour.revealed = true;
     stats.refresh(self.hero);
     self->enter(1);
-    self->say("Welcome! Take the stairs down three times to get out.");
+    self->say("Welcome! Take the stairs down %(DEPTHS) times to get out.");
   }
 
   // A new level, with a new loop for whoever lives on it.
@@ -226,7 +227,7 @@ class Game {
     self._safety = nil;
     monsters.populate(self);
     self.items = [];
-    for i in range(#self.level.rooms \ 5 + 2) {
+    for i in range(#self.level.rooms \ 6 + 2) {
       var room = self.dice->pick(self.level.rooms);
       var item = items.random(self.dice, depth, monsters.BREEDS->keys());
       item.x = self.dice->int(room.x, room.x + room.width - 1);
