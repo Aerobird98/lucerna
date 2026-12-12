@@ -185,16 +185,15 @@ class Make {
   }
 }
 
-// A move for a monster to make now at the hero in sight, or nil.
-fun choose(game, monster) {
-  var hero = game.hero;
-  for key in monster.slots {
+// A move to make now at an enemy in sight, or nil (see tactics.attack).
+fun choose(game, actor, enemy, dice) {
+  for key in actor.slots {
     var move = MOVES[key];
-    if move.when != "sees" or not ready(monster, key) or not game.dice->chance(move.chance) { continue; }
+    if move.when != "sees" or not ready(actor, key) or not dice->chance(move.chance) { continue; }
     var fits = true;
-    if move.aim == "far" { fits = far(monster, hero.x, hero.y) >= 2 and game->clearShot(monster, hero.x, hero.y); }
-    if move.aim == "lunge" { fits = lungeThrough(game, monster, hero.x, hero.y) != nil; }
-    if fits { return Make(key, hero.x, hero.y); }
+    if move.aim == "far" { fits = far(actor, enemy.x, enemy.y) >= 2 and game->clearShot(actor, enemy.x, enemy.y); }
+    if move.aim == "lunge" { fits = lungeThrough(game, actor, enemy.x, enemy.y) != nil; }
+    if fits { return Make(key, enemy.x, enemy.y); }
   }
   return nil;
 }

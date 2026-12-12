@@ -1,0 +1,65 @@
+// How to fight, the same for everyone: the monsters (monsters.nox) and the
+// hero's autopilot (autopilot.Fight) choose by these rules, each with its
+// own dice (a monster rolls the game's, the hero's autopilot its whims).
+import math;
+import actions;
+import items;
+import moves;
+
+// Whether an actor throws what it carries at its enemies: the hero does,
+// a monster if its breed does.
+fun throws(actor) { return actor.breed == nil or actor.breed.throws; }
+
+// A step to the lowest free neighbour lower than here, or nil. The enemy's
+// cell counts as free: a step there is a blow. No cutting corners.
+fun downhill(game, actor, distances, enemy) {
+  var map = game.level;
+  var best = distances->get(actor.x, actor.y);
+  var step = nil;
+  for dy in range(-1, 2) {
+    for dx in range(-1, 2) {
+      var x = actor.x + dx;
+      var y = actor.y + dy;
+      var value = distances->get(x, y);
+      if value == nil or value >= best or not map->passable(x, y) { continue; }
+      if dx != 0 and dy != 0 and (not map->passable(actor.x + dx, actor.y) or not map->passable(actor.x, actor.y + dy)) { continue; }
+      var other = game->actorAt(x, y);
+      if other != nil and other != enemy { continue; }
+      best = value;
+      step = [dx, dy];
+    }
+  }
+  if step == nil { return nil; }
+  return actions.Walk(step[0], step[1]);
+}
+
+// Now and then (one time in two), a throw or a bolt at an enemy two or
+// more steps away, when nothing is in the way and no friend would be
+// splashed.
+fun shoot(game, actor, enemy, friends, dice) {
+  if not throws(actor) or not dice->chance(0.5) { return nil; }
+  var item = items.missile(actor);
+  if item == nil or not game->clearShot(actor, enemy.x, enemy.y) { return nil; }
+  if math.max(math.abs(actor.x - enemy.x), math.abs(actor.y - enemy.y)) < 2 { return nil; }
+  if item.kind.category == "potion" {
+    for friend in friends {
+      if friend->alive() and math.abs(friend.x - enemy.x) <= 1 and math.abs(friend.y - enemy.y) <= 1 { return nil; }
+    }
+  }
+  if item.kind.bolt == true { return actions.Use(item, [enemy.x, enemy.y]); }
+  return actions.Throw(item, enemy.x, enemy.y);
+}
+
+// One action against an enemy in sight: a move, a shot, or a step down
+// toEnemy (the way to it from everywhere), which next to it is a blow.
+fun attack(game, actor, enemy, toEnemy, friends, dice) {
+  var move = moves.choose(game, actor, enemy, dice);
+  if move != nil { return move; }
+  var shot = shoot(game, actor, enemy, friends, dice);
+  if shot != nil { return shot; }
+  var step = downhill(game, actor, toEnemy, enemy);
+  if step != nil { return step; }
+  return actions.Rest();
+}
+
+return [throws = throws, downhill = downhill, shoot = shoot, attack = attack];
