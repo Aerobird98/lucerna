@@ -26,6 +26,7 @@
 // - One whose breed `keeps` a distance steps back from the hero while it
 //   has something to shoot (the archer, which `starts` with a bow).
 // - One whose breed `bursts` lets a gas out when it dies (the bloats).
+// - One whose breed `swims` comes through deep water (see actions.Walk).
 // - One whose breed `breathes` gas as air takes no harm from any (the
 //   marsh troll).
 // - Each makes the moves of its breed (moves.nox), and learns those its
@@ -66,7 +67,7 @@ def BREEDS = [
     hp = 15, strength = 14, accuracy = 70, defense = 10, damage = [2, 5], speed = 10,
     verb = "hits", depth = 3, group = [1, 1], asleep = 0.6, sight = 12,
     flees = false, regen = 10,
-    carries = true, throws = true, knows = ["healing"], learns = [items = true, moves = ["howl", "firebolt", "slowness", "shot", "overcharge"]], curiosity = 0.3,
+    carries = true, throws = true, knows = ["healing"], learns = [items = true, moves = ["howl", "firebolt", "slowness", "shot", "overcharge", "flames"]], curiosity = 0.3,
     moves = ["lunge"],
     about = "Goblins are slow, but strong and hard to hit. They pick up what they find, use it, and throw it at you; they know a potion of healing when they see one."
   ],
@@ -78,6 +79,16 @@ def BREEDS = [
     carries = true, throws = false, knows = ["healing", "firebolt", "slowness"], learns = [items = true, moves = ["howl", "lunge"]], curiosity = 0.3,
     moves = ["firebolt", "quicken"],
     about = "A goblin that knows a few spells. With another monster near, it makes that one twice as fast."
+  ],
+  // Fire does not catch on one whose breed is `fireproof`.
+  fireeater = [
+    name = "goblin fire-eater", glyph = "g", color = "#ff9030",
+    hp = 14, strength = 12, accuracy = 65, defense = 8, damage = [2, 4], speed = turn.NORMAL,
+    verb = "hits", depth = 5, group = [1, 1], asleep = 0.6, sight = 12, light = 2, glow = "#ff8020",
+    flees = false, regen = 10, fireproof = true,
+    carries = true, throws = true, knows = ["healing", "incineration", "flamestaff"], learns = [items = true, moves = ["lunge"]], curiosity = 0.2,
+    moves = ["flames"],
+    about = "A goblin that breathes a jet of flame a few steps long, through everyone in its line, and does not burn itself. It knows a potion of incineration and a staff of flames when it finds one."
   ],
   // The staff it starts with is one of those named, by chance.
   mage = [
@@ -140,10 +151,10 @@ def BREEDS = [
     name = "marsh troll", glyph = "T", color = "#70a050",
     hp = 24, strength = 16, accuracy = 70, defense = 4, damage = [3, 6], speed = 8,
     verb = "smashes", depth = 5, group = [1, 1], asleep = 0.5, sight = 8, darkvision = 4,
-    flees = false, regen = 6, breathes = true,
+    flees = false, regen = 6, breathes = true, swims = true,
     carries = false, throws = false, knows = [], learns = [items = false, moves = []], curiosity = 0,
     moves = ["breath"],
-    about = "A troll of the marshes, slow as its kin of the caves. It breathes caustic gas at you from a few steps away, and walks through any gas unharmed."
+    about = "A troll of the marshes, slow as its kin of the caves. It breathes caustic gas at you from a few steps away, walks through any gas unharmed, and swims after you where the water is deep."
   ],
   // The bloats do no harm themselves (damage 0: such a one only comes
   // close); what they are full of does, when they burst.
@@ -312,7 +323,8 @@ class Monster is turn.Actor {
     }
     // Who cannot move stands: paralysed, or loaded beyond its strength.
     if stats.has(self, "paralysed") or items.immobile(self) { return actions.Rest(); }
-    var near = game->toHero()->get(self.x, self.y);
+    var toHero = if self.breed.swims == true { game->toSwimmer() } else { game->toHero() };
+    var near = toHero->get(self.x, self.y);
     if self.asleep {
       if near <= game->noise() and game.dice->chance(rules.senses.wake) { self->wake(game); }
       return actions.Rest();
@@ -363,7 +375,7 @@ class Monster is turn.Actor {
       if back != nil { return back; }
     }
     if sees {
-      return tactics.attack(game, self, hero, game->toHero(), self.pack, game.dice);
+      return tactics.attack(game, self, hero, toHero, self.pack, game.dice);
     }
     // Out of sight: up the hero's scent, the freshest neighbour first.
     var trail = tactics.downhill(game, self, game->trail(), game.hero);
