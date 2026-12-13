@@ -7,7 +7,7 @@ import math;
 import magic;
 import rules;
 
-def GLYPHS = [potion = "!", scroll = "?", weapon = "(", armour = "[", ring = "=", key = "-", ammo = "/"];
+def GLYPHS = [potion = "!", scroll = "?", weapon = "(", armour = "[", ring = "=", key = "-", ammo = "/", staff = "\\", wand = "~"];
 
 // What an item weighs, in points of strength it takes to carry it: by its
 // category, or its kind's own weight. What an actor carries all together
@@ -93,24 +93,41 @@ def KINDS = [
     category = "scroll", name = "identify", frequency = 20,
     about = "It tells all about an item: what it is, and what magic it carries."
   ],
-  // Scrolls that cast a bolt at a target (see game.bolt).
+  // What casts a bolt at a target (BOLTS below, game.bolt), each in its
+  // own way: a scroll once; a wand as many times as it has charges (its
+  // count), and never again; a staff as many times as its level, and
+  // each charge comes back by itself (rules.items.recharge).
   firebolt = [
-    category = "scroll", name = "firebolt", frequency = 10, bolt = true, harmful = true,
-    damage = [4, 10], color = "#ff7020",
+    category = "scroll", name = "firebolt", frequency = 10, bolt = "firebolt", harmful = true,
     about = "It casts a bolt of fire that burns whoever it hits."
   ],
   lightning = [
-    category = "scroll", name = "lightning", frequency = 8, bolt = true, harmful = true,
-    damage = [3, 9], color = "#e0e0ff",
+    category = "scroll", name = "lightning", frequency = 8, bolt = "lightning", harmful = true,
     about = "It casts lightning through everyone in a line."
   ],
   slowness = [
-    category = "scroll", name = "slowness", frequency = 8, bolt = true, harmful = true,
-    color = "#8080c0", about = "It casts a bolt that slows whoever it hits."
+    category = "scroll", name = "slowness", frequency = 8, bolt = "slowness", harmful = true,
+    about = "It casts a bolt that slows whoever it hits."
   ],
   negation = [
-    category = "scroll", name = "negation", frequency = 6, bolt = true,
-    color = "#ffffff", about = "It casts a bolt that ends every condition of whoever it hits."
+    category = "scroll", name = "negation", frequency = 6, bolt = "negation",
+    about = "It casts a bolt that ends every condition of whoever it hits."
+  ],
+  firestaff = [
+    category = "staff", name = "firebolt", frequency = 3, bolt = "firebolt", harmful = true,
+    about = "It casts a bolt of fire that burns whoever it hits."
+  ],
+  lightningstaff = [
+    category = "staff", name = "lightning", frequency = 3, bolt = "lightning", harmful = true,
+    about = "It casts lightning through everyone in a line."
+  ],
+  slowwand = [
+    category = "wand", name = "slowness", frequency = 3, bolt = "slowness", harmful = true, count = [3, 5],
+    about = "It casts a bolt that slows whoever it hits."
+  ],
+  negationwand = [
+    category = "wand", name = "negation", frequency = 2, bolt = "negation", count = [3, 5],
+    about = "It casts a bolt that ends every condition of whoever it hits."
   ],
   // A ring is a suffix (see magic.nox) and an enchantment.
   stealth = [category = "ring", name = "stealth", frequency = 5, about = "Monsters hear you only from closer by."],
@@ -245,6 +262,22 @@ def KINDS = [
 
 // Until a potion or scroll is known, it goes by a colour or a title,
 // different in every game.
+// The bolts, whatever casts them: a scroll, a wand, a staff or a move.
+// They are made of what weapons and things shot are made of: damage;
+// gives and turns, a condition and how long; fire, it sets alight whom it
+// hits and the dry grass it flies over. pierces: it goes through everyone
+// in its line; negates: it ends every condition of whom it hits.
+def BOLTS = [
+  firebolt = [name = "firebolt", damage = [4, 10], fire = true, color = "#ff7020"],
+  lightning = [name = "lightning", damage = [3, 9], pierces = true, color = "#e0e0ff"],
+  slowness = [name = "bolt of slowness", gives = "slowed", turns = rules.turns.slowed, color = "#8080c0"],
+  negation = [name = "bolt of negation", negates = true, color = "#ffffff"]
+];
+
+// What staffs are made of and wands, to one who does not know them yet.
+def WOODS = [["oak", "#b08850"], ["yew", "#c0a070"], ["ash", "#d0c8a0"], ["elm", "#a07848"], ["birch", "#e0d8c0"], ["ebony", "#605060"], ["willow", "#a0b070"], ["rowan", "#c08060"]];
+def METALS = [["copper", "#d08050"], ["silver", "#d0d8e0"], ["iron", "#9098a0"], ["brass", "#d0b050"], ["tin", "#b0b8b8"], ["bone", "#e8e0c8"], ["glass", "#a0d8e8"], ["bronze", "#b08040"]];
+
 def COLOURS = [
   ["pink", "#ff80c0"], ["turquoise", "#40e0d0"], ["murky", "#808060"],
   ["golden", "#ffd040"], ["violet", "#a070ff"], ["crimson", "#d02040"],
@@ -276,8 +309,14 @@ class Lore {
     dice->shuffle(colours);
     var gems = GEMS[:];
     dice->shuffle(gems);
+    var woods = WOODS[:];
+    dice->shuffle(woods);
+    var metals = METALS[:];
+    dice->shuffle(metals);
     var i = 0;
     var j = 0;
+    var w = 0;
+    var m = 0;
     var titles = [=];
     for key, kind in KINDS {
       match kind.category {
@@ -297,6 +336,14 @@ class Lore {
         "ring" {
           self.looks[key] = gems[j];
           j += 1;
+        }
+        "staff" {
+          self.looks[key] = woods[w];
+          w += 1;
+        }
+        "wand" {
+          self.looks[key] = metals[m];
+          m += 1;
         }
       }
     }
@@ -415,6 +462,10 @@ class Item {
                        // the level's machines, plus 1.
   var trap;            // The same of the machine whose trap taking it springs.
   var count = 1;       // How many of them it is: what is shot comes in numbers.
+                       // Of a wand, the charges it has left.
+  var charges = 0;     // Of a staff: those it has now, of as many as its
+                       // level (its enchant),
+  var wait = 0;        // and the turns until the next one is back.
 
   fun init(self, key) {
     self.key = key;
@@ -422,12 +473,17 @@ class Item {
     if self.kind.category == "ring" { self.suffix = key; }
     if self.kind.category == "key" or self.kind.count != nil { self.revealed = true; }   // Nothing to learn about.
     self.strength = self.kind.strength;
+    if self.kind.category == "staff" {
+      self.enchant = rules.items.staff;
+      self.charges = self.enchant;
+      self.revealed = true;
+    }
   }
 
   // Whether the hero has all there is to know about it.
   fun known(self, lore) {
     match self.kind.category {
-      "potion", "scroll" { return lore->knows(self.key); }
+      "potion", "scroll", "staff", "wand" { return lore->knows(self.key); }
       "ring" { return lore->knows(self.key) and self.revealed; }
     }
     return self.revealed;
@@ -453,6 +509,20 @@ class Item {
       "scroll" {
         return if known { "a scroll of %(kind.name)" } else { "a scroll entitled \"%(lore.looks[self.key][0])\"" };
       }
+      "staff" {
+        // Its charges now, of those it has at its best.
+        var wood = lore.looks[self.key][0];
+        var a = if "aeiou"->find(wood[0]) != nil { "an" } else { "a" };
+        var what = if known { "a staff of %(kind.name)" } else { "%(a) %(wood) staff" };
+        return "%(what) [%(self.charges)/%(self.enchant)]";
+      }
+      "wand" {
+        var metal = lore.looks[self.key][0];
+        var a = if "aeiou"->find(metal[0]) != nil { "an" } else { "a" };
+        var what = if known { "a wand of %(kind.name)" } else { "%(a) %(metal) wand" };
+        // What is left in one shows once it is known what it is.
+        return if known { "%(what) [%(self.count)]" } else { what };
+      }
       "ring" {
         if not known {
           var gem = lore.looks[self.key][0];
@@ -464,7 +534,7 @@ class Item {
         return "a %(sign)%(self.enchant) ring of %(kind.name)";
       }
     }
-    if kind.count != nil {
+    if kind.count != nil and kind.category != "wand" {
       if self.count == 1 { return (if "aeiou"->find(kind.name[0]) != nil { "an " } else { "a " }) .. kind.name; }
       return "%(self.count) %(if kind.plural != nil { kind.plural } else { kind.name .. "s" })";
     }
@@ -486,6 +556,14 @@ class Item {
     if kind.category == "potion" or kind.category == "scroll" {
       if not lore->knows(self.key) { return "You do not know what it does until you try it."; }
       return kind.about;
+    }
+    if kind.category == "staff" {
+      var charge = " A staff casts as many times as its level, %(self.enchant) for this one, and gets each back by itself after a while, sooner the higher its level. A scroll of enchanting raises it.";
+      return (if lore->knows(self.key) { kind.about } else { "You do not know what it does until you try it." }) .. charge;
+    }
+    if kind.category == "wand" {
+      var charge = " A wand casts a few times and never again.";
+      return (if lore->knows(self.key) { kind.about } else { "You do not know what it does until you try it." }) .. charge;
     }
     if kind.category == "ring" {
       if not lore->knows(self.key) { return "You do not know what it does until you put it on."; }
@@ -515,6 +593,27 @@ class Item {
       return "%(text)%(needs) Damage %(damage[0])-%(damage[1]), accuracy %(accuracyOf(self, strength))%.%(shot)";
     }
     return "%(text)%(needs) Armour %(armourOf(self, strength)).";
+  }
+}
+
+// Whether a thing that casts has something left to cast with: a staff a
+// charge, a wand one of its count; anything else always.
+fun charged(item) {
+  match item.kind.category {
+    "staff" { return item.charges > 0; }
+    "wand" { return item.count > 0; }
+  }
+  return true;
+}
+
+// A turn of the world goes by for a staff: a charge it lacks comes back
+// after rules.items.recharge turns divided by its level.
+fun recharge(item) {
+  if item.kind.category != "staff" or item.charges >= item.enchant { return; }
+  item.wait -= 1;
+  if item.wait <= 0 {
+    item.charges += 1;
+    item.wait = rules.items.recharge \ math.max(1, item.enchant);
   }
 }
 
@@ -613,7 +712,7 @@ fun prize(actor, choices) {
 // does not hold.
 fun missile(actor) {
   for item in actor.backpack {
-    if item.kind.harmful == true and actor.lore->knows(item.key) { return item; }
+    if item.kind.harmful == true and actor.lore->knows(item.key) and charged(item) { return item; }
   }
   for item in actor.backpack {
     if item.kind.thrown != nil and item != actor.weapon { return item; }
@@ -633,6 +732,7 @@ fun gamble(actor, danger, calm, dice) {
   if actor.curiosity <= 0 { return nil; }
   var unknown = for item in actor.backpack {
     if item.kind.category in ["potion", "scroll"] and not actor.lore->knows(item.key) { item }
+    else if item.kind.category in ["staff", "wand"] and charged(item) and not actor.lore->knows(item.key) { item }
     else if item.kind.category == "ring" and #actor.rings < 2 and not actor.lore->knows(item.key) { item }
   };
   if #unknown == 0 { return nil; }
@@ -677,7 +777,7 @@ fun random(dice, depth, kinds, only) {
         "ring" {
           item.enchant = dice->int(rules.items.enchant[0], rules.items.enchant[1]) * (if dice->chance(rules.items.ringCursed) { -1 } else { 1 });
         }
-        "ammo" { item.count = dice->int(kind.count[0], kind.count[1]); }
+        "ammo", "wand" { item.count = dice->int(kind.count[0], kind.count[1]); }
       }
       return item;
     }
@@ -686,7 +786,7 @@ fun random(dice, depth, kinds, only) {
 
 return [
   KINDS = KINDS, Item = Item, Lore = Lore, random = random, keyOf = keyOf, choose = choose, gamble = gamble, prize = prize, missile = missile,
-  target = target, inUse = inUse, WEIGHTS = WEIGHTS, IMMOBILE = IMMOBILE, weightOf = weightOf, load = load,
+  BOLTS = BOLTS, charged = charged, recharge = recharge, target = target, inUse = inUse, WEIGHTS = WEIGHTS, IMMOBILE = IMMOBILE, weightOf = weightOf, load = load,
   fits = fits, loaded = loaded, shotOf = shotOf, thrownOf = thrownOf, shotWorth = shotWorth,
   canCarry = canCarry, burdens = burdens, immobile = immobile, enchantOf = enchantOf, damageOf = damageOf, accuracyOf = accuracyOf, armourOf = armourOf
 ];
