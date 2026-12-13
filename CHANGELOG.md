@@ -5,6 +5,11 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.47.2 (2026-12-13)
+
+- Fixed in Avernus: the auto pilot stopped for good when it unlocked a vault (only the simulator started it again); it now goes on and takes its pick, and the other autopilots still stop there for the player to choose
+- Fixed: the last step of a walk to where the player pointed is the hero's own, so a tap or a click on a thing on an altar takes it, instead of "step on it yourself"
+
 ## 0.47.1 (2026-12-13)
 
 - What shoots and what is shot have places of their own in Avernus, as the weapon in the hand has (`ranged` and `quiver`): using a bow or a sling from the pack makes it the one to shoot with, using arrows or stones puts them in the quiver, and a shot needs both. The pack and the sidebar show them; the auto pilot and the monsters ready theirs by the rule everyone has (`items.choose`), and a goblin archer starts with its own ready

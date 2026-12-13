@@ -35,6 +35,9 @@ class Travel is Pilot {
   fun next(self, game) {
     if #self.path == 0 { return nil; }
     var step = self.path->remove(0);
+    // The last step is where the player pointed: the hero's own, which
+    // takes what lies there, from an altar too.
+    if #self.path == 0 { return actions.Walk(step[0] - game.hero.x, step[1] - game.hero.y); }
     return stepTo(game.hero, step[0], step[1]);
   }
 }
