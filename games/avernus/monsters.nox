@@ -23,6 +23,8 @@
 //   when about to die. A breed knows some items from the start, and may
 //   or may not learn the rest by using them (learns.items).
 // - It fights by the rules of tactics.nox, the same as the hero's autopilot.
+// - One whose breed `keeps` a distance steps back from the hero while it
+//   has something to shoot (the archer, which `starts` with a bow).
 // - One whose breed `bursts` lets a gas out when it dies (the bloats).
 // - Each makes the moves of its breed (moves.nox), and learns those its
 //   breed lists in learns.moves by seeing them made, as the hero does.
@@ -62,7 +64,7 @@ def BREEDS = [
     hp = 15, strength = 14, accuracy = 70, defense = 10, damage = [2, 5], speed = 10,
     verb = "hits", depth = 3, group = [1, 1], asleep = 0.6, sight = 12,
     flees = false, regen = 10,
-    carries = true, throws = true, knows = ["healing"], learns = [items = true, moves = ["howl", "firebolt", "slowness"]], curiosity = 0.3,
+    carries = true, throws = true, knows = ["healing"], learns = [items = true, moves = ["howl", "firebolt", "slowness", "shot"]], curiosity = 0.3,
     moves = ["lunge"],
     about = "Goblins are slow, but strong and hard to hit. They pick up what they find, use it, and throw it at you; they know a potion of healing when they see one."
   ],
@@ -74,6 +76,15 @@ def BREEDS = [
     carries = true, throws = false, knows = ["healing", "firebolt", "slowness"], learns = [items = true, moves = ["howl", "lunge"]], curiosity = 0.3,
     moves = ["firebolt", "slowness"],
     about = "A goblin that knows a few spells, and reads scrolls of them too."
+  ],
+  archer = [
+    name = "goblin archer", glyph = "g", color = "#d0c060",
+    hp = 12, strength = 12, accuracy = 70, defense = 5, damage = [1, 3], speed = turn.NORMAL,
+    verb = "hits", depth = 6, group = [1, 2], asleep = 0.5, sight = 12,
+    flees = false, regen = 10, keeps = 4, starts = [["shortbow", 1], ["arrows", 8]],
+    carries = true, throws = false, knows = ["healing"], learns = [items = true, moves = ["lunge"]], curiosity = 0.2,
+    moves = ["shot"],
+    about = "A goblin with a bow. It keeps its distance and shoots; what is left of its arrows is yours, if you get to it."
   ],
   troll = [
     name = "cave troll", glyph = "T", color = "#8090a0",
@@ -151,6 +162,7 @@ class Monster is turn.Actor {
   var watched = [=];
   var turns = 0;
   var backpack = [];
+  var quiver;           // What it shoots first (items.loaded).
   var guise;            // The breed it seems to be to a hero who sees
                         // things (a key of BREEDS), or nil.
 
@@ -276,6 +288,13 @@ class Monster is turn.Actor {
     // One that can do no harm only comes close.
     if close and self.damage[1] <= 0 { return actions.Rest(); }
     if self.target == nil { return self->wander(game); }
+    // One that keeps its distance steps back now and then from an enemy
+    // nearer than that, while it has something to shoot.
+    var keeps = self.breed.keeps;
+    if sees and keeps != nil and not close and near < keeps and items.loaded(self) != nil and game.dice->chance(rules.monsters.keeps) {
+      var back = tactics.downhill(game, self, game->safety(), game.hero);
+      if back != nil { return back; }
+    }
     if sees {
       return tactics.attack(game, self, hero, game->toHero(), self.pack, game.dice);
     }
@@ -369,6 +388,14 @@ fun spawn(game, breed, cells, asleep, size) {
       if not game.level->passable(cell[0], cell[1]) or game->actorAt(cell[0], cell[1]) != nil { continue; }
       var monster = Monster(breed, cell[0], cell[1]);
       monster.lore = game.lore->mind(breed.knows, breed.learns.items);
+      // What its breed starts with (a key of items.KINDS and how many).
+      if breed.starts != nil {
+        for start in breed.starts {
+          var own = items.Item(start[0]);
+          own.count = start[1];
+          game->give(monster, own);
+        }
+      }
       // Some start with an item of their own.
       if breed.carries and dice->chance(rules.levels.carries) { game->give(monster, items.random(dice, game.level.depth, BREEDS->keys(), nil)); }
       monster.asleep = asleep;

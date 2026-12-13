@@ -54,7 +54,7 @@ def SAVE = "avernus.save";   // The saved game (see Game.save).
 def SNAPSHOT = "avernus.snapshot";   // A copy of it at a late action.
 def SNAPSHOT_EVERY = rules.pace.snapshotEvery;  // Actions between two copies of the game, to go
                            // back to in a replay and to load from.
-def VERSION = "0.46";      // A game saved by another version is not
+def VERSION = "0.47";      // A game saved by another version is not
                            // played again: the same actions may not do the
                            // same there.
 def SAVE_EVERY = rules.pace.saveEvery;       // Actions between two saves, besides on quitting.
@@ -139,6 +139,7 @@ class Hero is turn.Actor {
   var curiosity = 0;
   var strength, stealth, regen, awareness, wisdom, sight, darkvision, light, glow, load;   // See stats.refresh.
   var backpack = [];
+  var quiver;  // What it shoots first (items.loaded).
   var rings = [];
   var breed;   // None: the hero is no kind of monster.
   var lore;
@@ -263,7 +264,11 @@ class Game {
     if start != nil {
       if type(start.items) == "list" {
         for key in start.items {
-          if items.KINDS[key] != nil { self->give(self.hero, items.Item(key)); }
+          if items.KINDS[key] != nil {
+            var item = items.Item(key);
+            if item.kind.count != nil { item.count = item.kind.count[1]; }
+            self->give(self.hero, item);
+          }
         }
       }
       if type(start.depth) == "number" { depth = math.max(1, math.min(DEPTHS, math.floor(start.depth))); }
@@ -386,7 +391,17 @@ class Game {
 
   // Puts an item in an actor's backpack, last. Whatever goes in or out,
   // the actor's load changes (see stats.refresh).
+  // What comes in numbers joins those of its kind; gives the item of the
+  // backpack it is now.
   fun give(self, actor, item) {
+    if item.kind.category == "ammo" {
+      for other in actor.backpack {
+        if other.key == item.key {
+          other.count += item.count;
+          return other;
+        }
+      }
+    }
     actor.backpack->push(item);
     stats.refresh(actor);
     return item;
@@ -394,6 +409,7 @@ class Game {
 
   fun take(self, actor, item) {
     actor.backpack = for other in actor.backpack { if other != item { other } };
+    if actor.quiver == item { actor.quiver = nil; }
     stats.refresh(actor);
   }
 
@@ -425,11 +441,11 @@ class Game {
       if actor == self.hero { self.log->add("You leave %(name): it would slow you down."); }
       return;
     }
-    self->give(actor, item);
+    var held = self->give(actor, item);
     self.items = for other in self.items { if other != item { other } };
     if actor == self.hero {
       var burdened = if actor.load > actor.strength { " You are burdened." } else { "" };
-      self.log->add("You now have %(name) (%(ui.label(#actor.backpack - 1))).%(burdened)");
+      self.log->add("You now have %(held->name(self.lore)) (%(ui.label(actor.backpack->find(held)))).%(burdened)");
     } else if self->sees(actor) {
       self->say("%(actor.Name) picks up %(name).");
     }
@@ -471,6 +487,12 @@ class Game {
   // Puts an item down on a cell or next to it, wherever there is room;
   // false when there is none.
   fun place(self, item, x, y) {
+    // What comes in numbers joins those of its kind lying there.
+    var there = self->itemAt(x, y);
+    if there != nil and item.kind.category == "ammo" and there.key == item.key {
+      there.count += item.count;
+      return true;
+    }
     for spot in [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]] {
       var px = x + spot[0];
       var py = y + spot[1];
@@ -512,6 +534,11 @@ class Game {
     self->count("%(self->who(actor)) uses %(kind.category) %(kind.name or item.key)");
     match kind.category {
       "key" { return turn.fail("A key opens a locked door: walk into the door."); }
+      "ammo" {
+        actor.quiver = item;
+        self->report(actor, "You will shoot your %(kind.name)s first.", "");
+        return turn.succeed();
+      }
       "weapon" {
         actor.weapon = item;
         stats.refresh(actor);
@@ -563,7 +590,7 @@ class Game {
   // After a blow lands on a target still alive: what the attacker's
   // weapon runics and its moves do.
   fun landed(self, attacker, target) {
-    runics.hit(self, attacker, target);
+    runics.hit(self, attacker, target, nil);
     if target->alive() { moves.hit(self, attacker, target); }
   }
 
@@ -821,6 +848,54 @@ class Game {
       hit->hurt(self, 0, actor);   // Harmless, but it gets noticed.
     }
     self->place(item, end[0], end[1]);
+    return turn.succeed();
+  }
+
+  // A shot from an actor at a cell, with what it carries (items.loaded):
+  // one of what it shoots flies as a thrown thing does, and hits by the
+  // numbers of what shot it, with its runic and with what the thing
+  // itself does. It lands where it stops, unless it breaks.
+  fun shoot(self, actor, x, y) {
+    var loaded = items.loaded(actor);
+    if loaded == nil { return turn.fail("You have nothing to shoot with."); }
+    var weapon = loaded[0];
+    var ammo = loaded[1];
+    var flight = self->flight(actor, x, y, false);
+    var path = flight.path;
+    if #path == 0 { return turn.fail("There is no room to shoot there."); }
+    self->count("%(self->who(actor)) shoots %(ammo.key)");
+    var kind = ammo.kind;
+    actor.quiver = ammo;
+    ammo.count -= 1;
+    if ammo.count <= 0 { self->take(actor, ammo); }
+    var one = items.Item(ammo.key);
+    var name = one->name(self.lore);
+    self->report(actor, "You shoot %(name).", "%(actor.Name) shoots %(name).");
+    self.loop->show(turn.Missile(for cell in path { self->onScreen(cell[0], cell[1]) }, one->glyph(), one->color(self.lore), FLIGHT));
+    var end = path[-1];
+    var hit = if #flight.hits > 0 { flight.hits[0] } else { nil };
+    if hit != nil and runics.reflects(self, hit) {
+      self->report(hit, "You turn %(name) away.", "%(hit.Name) turns %(name) away.");
+    } else if hit != nil {
+      var chance = items.accuracyOf(weapon, actor.strength) * rules.combat.dodge ** hit.defense / 100;
+      if self.dice->chance(chance) {
+        var damage = items.shotOf(weapon, actor.strength);
+        hit->hurt(self, runics.hurt(self, hit, actor, self.dice->int(damage[0], damage[1])), actor);
+        var verb = if hit->alive() { "hits" } else { "kills" };
+        self->tell(actor, hit, "The %(kind.name) %(verb) %(hit.name).");
+        self->flash(hit.x, hit.y, if hit == self.hero { "#a02020" } else { "#c06020" }).wait = FLIGHT * #path;
+        if hit->alive() { runics.hit(self, actor, hit, weapon); }
+        if hit->alive() and kind.gives != nil {
+          self->afflict(hit, kind.gives, kind.turns);
+          self->report(hit, "You are %(stats.CONDITIONS[kind.gives].name)!", "%(hit.Name) is %(stats.CONDITIONS[kind.gives].name).");
+        }
+        if hit->alive() and kind.fire == true { terrain.catch(self, hit); }
+      } else {
+        self->tell(actor, hit, "The %(kind.name) misses %(hit.name).");
+      }
+    }
+    if kind.fire == true { terrain.ignite(self, end[0], end[1]); }
+    if not self.dice->chance(kind.breaks) { self->place(one, end[0], end[1]); }
     return turn.succeed();
   }
 

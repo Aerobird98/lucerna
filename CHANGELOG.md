@@ -5,6 +5,17 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.47.0 (2026-12-13)
+
+Bows, arrows and those who shoot them in Avernus, and weapon runics that are felt:
+
+- Weapons that shoot (a kind's `shoots` and `shot`): the short bow, the long bow, the crossbow and the sling. What they shoot is a new category of item that comes in numbers (`count`): arrows and stones, and fire arrows, poisoned arrows and slowing arrows (a kind's `fire`, or `gives` and `turns`, the conditions that are already there). One that is shot lies where it lands unless it breaks (`breaks`), and those of a kind join in the pack and on the floor
+- A new move, shot, for everyone: it needs something to shoot with and something to shoot, both carried, not held (`items.loaded`); the weapon's accuracy, enchantment and runic count for the shot. The hero learns it by seeing it made three times, as any move; using arrows in the pack makes them the ones shot first
+- The goblin archer (from depth 6) starts with a short bow and arrows (a breed's `starts`), steps back from an enemy nearer than its `keeps` while it has arrows, and leaves what remains when it dies. Goblins and shamans may learn to shoot
+- Weapon runics, as chosen: the chance of a runic counts with the item's own enchantment, no longer less for a lack of strength; three in five weapons and armours are enchanted (were two in five), two in five of those for the worse (was half). On the 40 seeds the hero's runics now work 1.3 times a game (paralysis, slowing, confusion)
+- Measured on seeds 1 to 40: the auto pilot wins 20 games and dies in 20 (0.46.0: 30 and 10)
+- Games saved by an older version are not loaded (save version 0.47)
+
 ## 0.46.0 (2026-12-13)
 
 New monsters for the deeper levels of Avernus, and a pilot that picks its fights better:
