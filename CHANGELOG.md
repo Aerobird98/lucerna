@@ -5,6 +5,11 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.65.0 (2026-12-13)
+
+- A controller says what its buttons are marked with: before its first key, and whenever one of another kind takes over, comes the key `pad_kind_xbox`, `pad_kind_playstation` or `pad_kind_nintendo`. The names of the buttons stay those of their places
+- Avernus shows the buttons as the controller in use marks them: its sheet has a row of pictures for each kind (cross, circle, square and triangle, L1 to R3; B, A, Y and X in their Nintendo places, ZL, ZR, plus and minus)
+
 ## 0.64.0 (2026-12-13)
 
 - Avernus: a bolt of repulsion or beckoning hurls into deep water too, as into a chasm (`Game.drag`): the hero swims there, and one that does not swim only makes for the shore (`tactics.ashore`), the auto pilot as well
