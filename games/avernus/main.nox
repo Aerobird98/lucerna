@@ -54,7 +54,7 @@ def SAVE = "avernus.save";   // The saved game (see Game.save).
 def SNAPSHOT = "avernus.snapshot";   // A copy of it at a late action.
 def SNAPSHOT_EVERY = rules.pace.snapshotEvery;  // Actions between two copies of the game, to go
                            // back to in a replay and to load from.
-def VERSION = "0.47";      // A game saved by another version is not
+def VERSION = "0.47.1";      // A game saved by another version is not
                            // played again: the same actions may not do the
                            // same there.
 def SAVE_EVERY = rules.pace.saveEvery;       // Actions between two saves, besides on quitting.
@@ -139,7 +139,8 @@ class Hero is turn.Actor {
   var curiosity = 0;
   var strength, stealth, regen, awareness, wisdom, sight, darkvision, light, glow, load;   // See stats.refresh.
   var backpack = [];
-  var quiver;  // What it shoots first (items.loaded).
+  var ranged;  // What it shoots with, and what it shoots: places of
+  var quiver;  // their own, as the hand's weapon has (items.loaded).
   var rings = [];
   var breed;   // None: the hero is no kind of monster.
   var lore;
@@ -410,6 +411,7 @@ class Game {
   fun take(self, actor, item) {
     actor.backpack = for other in actor.backpack { if other != item { other } };
     if actor.quiver == item { actor.quiver = nil; }
+    if actor.ranged == item { actor.ranged = nil; }
     stats.refresh(actor);
   }
 
@@ -443,9 +445,31 @@ class Game {
     }
     var held = self->give(actor, item);
     self.items = for other in self.items { if other != item { other } };
+    // It goes to its place if that is empty: the hand, the body, what
+    // one shoots with, the quiver. (A ring is put on by choice.)
+    var ready = "";
+    if held.kind.shoots != nil {
+      if actor.ranged == nil {
+        actor.ranged = held;
+        ready = " You will shoot with it.";
+      }
+    } else if held.kind.category == "weapon" and actor.weapon == nil {
+      actor.weapon = held;
+      ready = " You hold it.";
+    } else if held.kind.category == "armour" and actor.armour == nil {
+      actor.armour = held;
+      ready = " You put it on.";
+    } else if held.kind.category == "ammo" and actor.quiver == nil and (actor.ranged == nil or items.fits(held, actor.ranged)) {
+      actor.quiver = held;
+      ready = " It goes in your quiver.";
+    }
+    if ready != "" {
+      stats.refresh(actor);
+      self->wear(actor, held);
+    }
     if actor == self.hero {
       var burdened = if actor.load > actor.strength { " You are burdened." } else { "" };
-      self.log->add("You now have %(held->name(self.lore)) (%(ui.label(actor.backpack->find(held)))).%(burdened)");
+      self.log->add("You now have %(held->name(self.lore)) (%(ui.label(actor.backpack->find(held)))).%(ready)%(burdened)");
     } else if self->sees(actor) {
       self->say("%(actor.Name) picks up %(name).");
     }
@@ -536,10 +560,17 @@ class Game {
       "key" { return turn.fail("A key opens a locked door: walk into the door."); }
       "ammo" {
         actor.quiver = item;
-        self->report(actor, "You will shoot your %(kind.name)s first.", "");
+        self->report(actor, "You put %(name) in your quiver.", "%(actor.Name) readies %(name).");
         return turn.succeed();
       }
       "weapon" {
+        // What shoots goes to its own place, not the hand.
+        if kind.shoots != nil {
+          actor.ranged = item;
+          self->report(actor, "You will shoot with %(name).", "%(actor.Name) readies %(name).");
+          self->wear(actor, item);
+          return turn.succeed();
+        }
         actor.weapon = item;
         stats.refresh(actor);
         self->report(actor, "You are now wielding %(name).", "%(actor.Name) wields %(name).");
@@ -851,7 +882,7 @@ class Game {
     return turn.succeed();
   }
 
-  // A shot from an actor at a cell, with what it carries (items.loaded):
+  // A shot from an actor at a cell, with what it has ready (items.loaded):
   // one of what it shoots flies as a thrown thing does, and hits by the
   // numbers of what shot it, with its runic and with what the thing
   // itself does. It lands where it stops, unless it breaks.
@@ -865,7 +896,6 @@ class Game {
     if #path == 0 { return turn.fail("There is no room to shoot there."); }
     self->count("%(self->who(actor)) shoots %(ammo.key)");
     var kind = ammo.kind;
-    actor.quiver = ammo;
     ammo.count -= 1;
     if ammo.count <= 0 { self->take(actor, ammo); }
     var one = items.Item(ammo.key);
@@ -1766,7 +1796,7 @@ fun menuKey(name) {
             return;
           }
         }
-        if item == hero.weapon or item == hero.armour {
+        if item == hero.weapon or item == hero.armour or item == hero.ranged or item == hero.quiver {
           game->say("You are already using it.");
         } else {
           hero.order = actions.Use(item, items.target(hero, item));
