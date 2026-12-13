@@ -54,7 +54,7 @@ def SAVE = "avernus.save";   // The saved game (see Game.save).
 def SNAPSHOT = "avernus.snapshot";   // A copy of it at a late action.
 def SNAPSHOT_EVERY = rules.pace.snapshotEvery;  // Actions between two copies of the game, to go
                            // back to in a replay and to load from.
-def VERSION = "0.47.1";      // A game saved by another version is not
+def VERSION = "0.48";      // A game saved by another version is not
                            // played again: the same actions may not do the
                            // same there.
 def SAVE_EVERY = rules.pace.saveEvery;       // Actions between two saves, besides on quitting.
@@ -621,8 +621,26 @@ class Game {
   // After a blow lands on a target still alive: what the attacker's
   // weapon runics and its moves do.
   fun landed(self, attacker, target) {
+    if attacker.weapon != nil { self->inflict(attacker, target, attacker.weapon.kind); }
+    if not target->alive() { return; }
     runics.hit(self, attacker, target, nil);
     if target->alive() { moves.hit(self, attacker, target); }
+  }
+
+  // What a kind of weapon, or of a thing shot, leaves on whom it hits:
+  // a condition (gives, turns), fire, each by the kind's chance.
+  fun inflict(self, attacker, target, kind) {
+    if kind.gives == nil and kind.fire != true { return; }
+    if kind.chance != nil and not self.dice->chance(kind.chance) { return; }
+    self->count("%(self->who(attacker)) inflicts with %(kind.name)");
+    if kind.gives != nil {
+      self->afflict(target, kind.gives, kind.turns);
+      self->report(target, "You are %(stats.CONDITIONS[kind.gives].name)!", "%(target.Name) is %(stats.CONDITIONS[kind.gives].name).");
+    }
+    if kind.fire == true {
+      terrain.catch(self, target);
+      if self.level->tile(target.x, target.y) == level.GRASS { terrain.ignite(self, target.x, target.y); }
+    }
   }
 
   // A runic that the hero sees work shows itself.
@@ -872,6 +890,7 @@ class Game {
         var verb = if hit->alive() { "hits" } else { "kills" };
         self->tell(actor, hit, "The %(item.kind.name) %(verb) %(hit.name).");
         self->flash(hit.x, hit.y, if hit == self.hero { "#a02020" } else { "#c06020" }).wait = FLIGHT * #path;
+        if hit->alive() { self->inflict(actor, hit, item.kind); }
       } else {
         self->tell(actor, hit, "The %(item.kind.name) misses %(hit.name).");
       }
@@ -915,11 +934,7 @@ class Game {
         self->tell(actor, hit, "The %(kind.name) %(verb) %(hit.name).");
         self->flash(hit.x, hit.y, if hit == self.hero { "#a02020" } else { "#c06020" }).wait = FLIGHT * #path;
         if hit->alive() { runics.hit(self, actor, hit, weapon); }
-        if hit->alive() and kind.gives != nil {
-          self->afflict(hit, kind.gives, kind.turns);
-          self->report(hit, "You are %(stats.CONDITIONS[kind.gives].name)!", "%(hit.Name) is %(stats.CONDITIONS[kind.gives].name).");
-        }
-        if hit->alive() and kind.fire == true { terrain.catch(self, hit); }
+        if hit->alive() { self->inflict(actor, hit, kind); }
       } else {
         self->tell(actor, hit, "The %(kind.name) misses %(hit.name).");
       }
