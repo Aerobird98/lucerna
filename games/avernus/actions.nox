@@ -1,5 +1,6 @@
 // What actors do: each action is a command with perform(game, actor), as
 // the turn loop wants (see lib/turn.nox in the engine).
+import palette;
 import items;
 import turn;
 import level;
@@ -81,7 +82,7 @@ class Attack {
     target->hurt(game, damage, actor);
     var verb = if target->alive() { actor.hitVerb } else { actor.killVerb };
     game->tell(actor, target, "%(actor.Name) %(verb) %(target.name).");
-    game->flash(target.x, target.y, if target == game.hero { "#a02020" } else { "#c06020" });
+    game->flash(target.x, target.y, if target == game.hero { palette.red1 } else { palette.orange2 });
     if target->alive() { game->landed(actor, target); }
     return turn.succeed();
   }

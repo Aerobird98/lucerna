@@ -1,10 +1,39 @@
 // The parts of the screen around the map: the message log above it, the
 // sidebar to its left, after Brogue, and the screens over it.
+import palette;
 import screen;
 import math;
 import items;
 import level;
 import moves as movesData;
+import sprites;
+
+// How what is on a level shows: as the character it is in text, or as
+// its picture among the tiles (F2), where it has one (sprites.nox). A
+// look is [glyph, colour]. A picture has its own colours, and the colour
+// only tints it (white leaves it as it is); the pictures of what is told
+// apart by its colour (potions, rings, staffs, wands) are white, to take
+// it.
+var pictures = false;
+fun picture(on) { pictures = on; }
+fun heroLook() {
+  return if pictures { [screen.tile(sprites.hero), palette.white] } else { ["@", palette.gold4] };
+}
+fun breedLook(breed) {
+  var tile = if pictures and breed.key != nil { sprites.breeds[breed.key] } else { nil };
+  return if tile != nil { [screen.tile(tile), palette.white] } else { [breed.glyph, breed.color] };
+}
+fun itemLook(item, lore) {
+  if pictures {
+    if sprites.kinds[item.key] != nil { return [screen.tile(sprites.kinds[item.key]), palette.white]; }
+    var tile = sprites.categories[item.kind.category];
+    if tile != nil { return [screen.tile(tile), if item.kind.category == "scroll" { palette.white } else { item->color(lore) }]; }
+  }
+  return [item->glyph(), item->color(lore)];
+}
+fun trapLook(key) {
+  return if pictures and sprites.traps[key] != nil { screen.tile(sprites.traps[key]) } else { nil };
+}
 
 // Text broken into lines of at most width.
 fun wrap(text, width) {
@@ -129,7 +158,7 @@ fun drawHint(x, y, hint, color) {
   if device == "keys" {
     screen.print(x, y, hint[0], color);
   } else if device == "pad" and hint[1] != nil {
-    screen.put(x, y, screen.tile(GLYPHS + marks + PAD_BUTTONS->find(hint[1])), "#ffffff", nil);
+    screen.put(x, y, screen.tile(GLYPHS + marks + PAD_BUTTONS->find(hint[1])), palette.white, nil);
   }
 }
 
@@ -251,8 +280,8 @@ fun hit(x, y) {
 
 // A line of text that a click on works as a key; lit when chosen.
 fun line(x, y, width, text, color, key, lit) {
-  if lit { screen.fill(x, y, width, 1, " ", nil, "#283048"); }
-  screen.print(x, y, text[:width], if lit { "#ffffff" } else { color }, if lit { "#283048" } else { nil });
+  if lit { screen.fill(x, y, width, 1, " ", nil, palette.slate0); }
+  screen.print(x, y, text[:width], if lit { palette.white } else { color }, if lit { palette.slate0 } else { nil });
   area(x, y, width, key);
 }
 
@@ -288,7 +317,7 @@ class Log {
     for line in self.lines[math.max(0, #self.lines - self.rows):] {
       var text = line.text;
       if line.count > 1 { text ..= " (x%(line.count))"; }
-      var bright = if line.age == 0 { "#ffffff" } else if line.age < 3 { "#b0b0b0" } else { "#808080" };
+      var bright = if line.age == 0 { palette.white } else if line.age < 3 { palette.grey3 } else { palette.grey2 };
       for part in wrap(text, width) { rows->push([part, bright]); }
     }
     var shown = rows[math.max(0, #rows - self.rows):];
@@ -304,7 +333,7 @@ fun bar(x, y, width, label, value, most, color, empty) {
   if filled > 0 { screen.fill(x, y, filled, 1, " ", nil, color); }
   var text = "%(label) %(value)/%(most)";
   if #text > width { text = "%(value)/%(most)"; }
-  screen.print(x + (width - #text) \ 2, y, text, "#ffffff");
+  screen.print(x + (width - #text) \ 2, y, text, palette.white);
 }
 
 // The big buttons of the hand: a column of them, each `tall` rows for a
@@ -317,13 +346,13 @@ fun buttons(x, y, width, tall, commands) {
       if over(x, top + row, width) { lit = true; }
       area(x, top + row, width, command[1]);
     }
-    if lit { screen.fill(x, top, width, tall, " ", nil, "#283048"); }
+    if lit { screen.fill(x, top, width, tall, " ", nil, palette.slate0); }
     var middle = top + tall \ 2;
-    var color = if lit { "#ffffff" } else { "#9090b0" };
+    var color = if lit { palette.white } else { palette.slate2 };
     if command[2] == nil {
       screen.print(x + 1, middle, command[3][:width - 1], color);
     } else {
-      screen.put(x + 1, middle, screen.tile(ICONS + command[2]), "#ffffff", nil);
+      screen.put(x + 1, middle, screen.tile(ICONS + command[2]), palette.white, nil);
       screen.print(x + 3, middle, command[3][:width - 3], color);
     }
   }
@@ -342,30 +371,31 @@ fun sidebar(game, width, rows, describe, commands) {
       y += 1;
     }
   }
-  say("Depth %(game.level.depth) of %(game.depths)", "#c0c0c0");
+  say("Depth %(game.level.depth) of %(game.depths)", palette.grey3);
   y += 1;
-  screen.put(1, y, "@", "#ffd040");
-  screen.print(3, y, "You", "#ffffff");
-  bar(1, y + 1, inner, "Health", hero.hp, hero.maxHp, "#802020", "#301010");
+  var you = heroLook();
+  screen.put(1, y, you[0], you[1]);
+  screen.print(3, y, "You", palette.white);
+  bar(1, y + 1, inner, "Health", hero.hp, hero.maxHp, palette.red1, palette.red0);
   y += 2;
   var weapon = if hero.weapon != nil { hero.weapon->name(game.lore) } else { "bare hands" };
-  say("%(weapon) %(hero.damage[0])-%(hero.damage[1])", "#a0a0a0");
+  say("%(weapon) %(hero.damage[0])-%(hero.damage[1])", palette.grey2);
   // What it shoots with and what is in the quiver, once it has either.
   if hero.ranged != nil {
     var shot = items.shotOf(hero.ranged, hero.strength);
-    say("%(hero.ranged->name(game.lore)) %(shot[0])-%(shot[1])", "#a0a0a0");
+    say("%(hero.ranged->name(game.lore)) %(shot[0])-%(shot[1])", palette.grey2);
   }
   if hero.quiver != nil {
     var ammo = hero.quiver->name(game.lore);
-    say(ammo[0]->upper() .. ammo[1:], "#a0a0a0");
+    say(ammo[0]->upper() .. ammo[1:], palette.grey2);
   }
-  say("Armour %(hero.defense \ 10)", "#a0a0a0");
+  say("Armour %(hero.defense \ 10)", palette.grey2);
   // On the same line where there is room, as there is on the desk.
   var strength = "Str %(hero.strength)";
-  if inner >= 16 { screen.print(inner + 1 - #strength, y - 1, strength, "#a0a0a0"); } else { say(strength, "#a0a0a0"); }
-  say("Stealth %(game->noise())", "#a0a0a0");
+  if inner >= 16 { screen.print(inner + 1 - #strength, y - 1, strength, palette.grey2); } else { say(strength, palette.grey2); }
+  say("Stealth %(game->noise())", palette.grey2);
   var burdened = hero.load > hero.strength;
-  say("Load %(load(hero))" .. (if burdened { " burdened" } else { "" }), if burdened { "#e0a040" } else { "#a0a0a0" });
+  say("Load %(load(hero))" .. (if burdened { " burdened" } else { "" }), if burdened { palette.gold3 } else { palette.grey2 });
   // The moves kept ready: each a button, as its number is a key.
   for i, key in hero.slots {
     var lit = false;
@@ -375,16 +405,16 @@ fun sidebar(game, width, rows, describe, commands) {
     var hint = ["%(i + 1)", if i == 0 { "pad_lt" } else { "pad_rt" }];
     var column = hintColumn([hint]);
     var middle = (layout.tall - 1) \ 2;
-    for row in range(layout.tall) { line(1, y + row, inner, if row == middle { BLANK[:column] .. key } else { "" }, "#a0a0a0", "%(i + 1)", lit); }
-    drawHint(1, y + middle, hint, if lit { "#ffffff" } else { "#a0a0a0" });
+    for row in range(layout.tall) { line(1, y + row, inner, if row == middle { BLANK[:column] .. key } else { "" }, palette.grey2, "%(i + 1)", lit); }
+    drawHint(1, y + middle, hint, if lit { palette.white } else { palette.grey2 });
     y += layout.tall;
   }
-  for ring in hero.rings { say(ring->name(game.lore), "#a0a0a0"); }
+  for ring in hero.rings { say(ring->name(game.lore), palette.grey2); }
   for condition in hero.conditions {
     say("%(condition.kind.name->upper()[0])%(condition.kind.name[1:]) %(condition.turns)", condition.kind.color);
   }
-  if game.level->tile(hero.x, hero.y) == level.DEEP { say("Swimming", "#5888d8"); }
-  if hero.pilot != nil { say("(%(hero.pilot.name))", "#8080c0"); }
+  if game.level->tile(hero.x, hero.y) == level.DEEP { say("Swimming", palette.blue2); }
+  if hero.pilot != nil { say("(%(hero.pilot.name))", palette.indigo2); }
   // The monsters in sight, with their health, as Brogue lists them.
   // As many as fit above the commands: the list never runs into them.
   y += 1;
@@ -392,13 +422,14 @@ fun sidebar(game, width, rows, describe, commands) {
   for i, monster in game->visible()[:math.min(LISTED, fits)] {
     for row in range(if layout.tall > 1 { 3 } else { 2 }) { area(1, y + row, inner, "fight:%(i)"); }
     var breed = monster->seems();
-    screen.put(1, y, breed.glyph, breed.color);
+    var seems = breedLook(breed);
+    screen.put(1, y, seems[0], seems[1]);
     var state = if monster.asleep { " (asleep)" } else if monster.fleeing { " (fleeing)" } else { "" };
-    screen.print(3, y, (breed.name->upper()[0] .. breed.name[1:] .. state)[:width - 4], "#c0c0c0");
+    screen.print(3, y, (breed.name->upper()[0] .. breed.name[1:] .. state)[:width - 4], palette.grey3);
     // In a guise, its health shows on the scale of what it seems to be.
     var most = if monster.guise != nil { breed.hp } else { monster.maxHp };
     var health = if monster.guise != nil { math.max(1, math.round(monster.hp * most / monster.maxHp)) } else { monster.hp };
-    bar(1, y + 1, inner, "Health", health, most, "#603020", "#201008");
+    bar(1, y + 1, inner, "Health", health, most, palette.orange1, palette.orange0);
     y += 3;
   }
   // The commands, at the bottom: each a button as well as a key.
@@ -406,8 +437,8 @@ fun sidebar(game, width, rows, describe, commands) {
   var hints = for command in commands { command[4] };
   var column = math.max(4, hintColumn(hints));
   for i, command in commands {
-    button(1, top + i, inner, BLANK[:column] .. command[0], "#8080a0", command[1]);
-    drawHint(1, top + i, command[4], if over(1, top + i, inner) { "#ffffff" } else { "#8080a0" });
+    button(1, top + i, inner, BLANK[:column] .. command[0], palette.slate2, command[1]);
+    drawHint(1, top + i, command[4], if over(1, top + i, inner) { palette.white } else { palette.slate2 });
   }
   // What is under the pointer, wrapped to the room left above them; what
   // does not fit ends in "...".
@@ -418,7 +449,7 @@ fun sidebar(game, width, rows, describe, commands) {
     lines = lines[:room];
     lines[-1] = lines[-1][:width - 5] .. "...";
   }
-  for i, line in lines[:math.max(0, room)] { screen.print(1, y + i, line, "#a0a0a0"); }
+  for i, line in lines[:math.max(0, room)] { screen.print(1, y + i, line, palette.grey2); }
 }
 
 
@@ -431,7 +462,7 @@ fun sidebar(game, width, rows, describe, commands) {
 // Long lines wrap, and a choice takes as many rows as the layout says
 // (`tall`), so that a finger hits it.
 fun box(x, y, width, lines, menu, back) {
-  if menu != nil and back != false { lines = lines .. [["", nil], ["back", "#8080c0", "escape"]]; }
+  if menu != nil and back != false { lines = lines .. [["", nil], ["back", palette.indigo2, "escape"]]; }
   // The hint of a choice: that of its key, or the one the line has.
   var hints = [];
   for line in lines {
@@ -456,7 +487,7 @@ fun box(x, y, width, lines, menu, back) {
       for i in range(layout.tall - 1 - above) { rows->push(["", line[1], key, #clicks.choices - 1, nil]); }
     }
   }
-  screen.fill(x - 1, y - 1, width + 2, #rows + 2, " ", nil, "#000000");
+  screen.fill(x - 1, y - 1, width + 2, #rows + 2, " ", nil, palette.black);
   // The box itself takes the clicks under it, so they do not reach the map.
   for i in range(-1, #rows + 1) { area(x - 1, y + i, width + 2, "none"); }
   if menu != nil {
@@ -475,21 +506,21 @@ fun box(x, y, width, lines, menu, back) {
     }
     var lit = if menu != nil { row[3] == menu.cursor } else { over(x, y + i, width) };
     line(x, y + i, width, row[0], row[1], row[2], lit);
-    if row[4] != nil { drawHint(x, y + i, row[4], if lit { "#ffffff" } else { row[1] }); }
+    if row[4] != nil { drawHint(x, y + i, row[4], if lit { palette.white } else { row[1] }); }
   }
 }
 
 // Clears the whole grid for a screen that takes all of it: what was
 // drawn is gone, and so are its buttons.
 fun cover(cols, rows) {
-  screen.fill(0, 0, cols, rows, " ", nil, "#000000");
+  screen.fill(0, 0, cols, rows, " ", nil, palette.black);
   clicks.areas = [];
 }
 
 // Lines that turn the pages of a list, when there are more than one.
 fun pageLines(page, pages) {
   if pages <= 1 { return []; }
-  return [["", nil], ["previous page     page %(page + 1) of %(pages)", "#8080c0", "left"], ["next page", "#8080c0", "right"]];
+  return [["", nil], ["previous page     page %(page + 1) of %(pages)", palette.indigo2, "left"], ["next page", palette.indigo2, "right"]];
 }
 
 // How an item of the pack is in use, if it is.
@@ -510,9 +541,9 @@ fun pack(game, menu, x, y, width) {
   if menu.mode == "item" {
     var item = menu.item;
     var i = hero.backpack->find(item);
-    lines->push([item->name(game.lore) .. using(hero, item), "#ffffff"]);
+    lines->push([item->name(game.lore) .. using(hero, item), palette.white]);
     lines->push(["", nil]);
-    for line in wrap(item->describe(game.lore, hero.strength), width) { lines->push([line, "#a0a0a0"]); }
+    for line in wrap(item->describe(game.lore, hero.strength), width) { lines->push([line, palette.grey2]); }
     lines->push(["", nil]);
     var use = match item.kind.category {
       "potion" { "drink" }
@@ -523,18 +554,18 @@ fun pack(game, menu, x, y, width) {
       "ammo" { "put in quiver" }
       "ring" { if item in hero.rings { "take off" } else { "put on" } }
     } else { "wear" };
-    lines->push([use, "#8080c0", "u"]);
-    lines->push(["throw", "#8080c0", "t"]);
-    lines->push(["drop", "#8080c0", "d"]);
+    lines->push([use, palette.indigo2, "u"]);
+    lines->push(["throw", palette.indigo2, "t"]);
+    lines->push(["drop", palette.indigo2, "d"]);
   } else {
     var title = match menu.mode {
       "pack" { "Your pack" }
       "throw" { "Throw what?" }
       "identify" { "Identify what?" }
     } else { "Enchant what?" };
-    lines->push([title, "#ffffff"]);
+    lines->push([title, palette.white]);
     var burdened = if hero.load > hero.strength { ", burdened" } else { "" };
-    lines->push(["Load %(load(hero))%(burdened)", if burdened == "" { "#8080c0" } else { "#e0a040" }]);
+    lines->push(["Load %(load(hero))%(burdened)", if burdened == "" { palette.indigo2 } else { palette.gold3 }]);
     lines->push(["", nil]);
     for item in hero.backpack[menu.page * layout.page:math.min(#hero.backpack, (menu.page + 1) * layout.page)] {
       var usable = match menu.mode {
@@ -543,9 +574,9 @@ fun pack(game, menu, x, y, width) {
         "identify" { item != menu.scroll and not item->known(game.lore) }
       } else { item.kind.category == "weapon" or item.kind.category == "armour" };
       var letter = LETTERS[hero.backpack->find(item) % layout.page];
-      lines->push([item->name(game.lore) .. using(hero, item), if usable { "#d0d0d0" } else { "#787878" }, letter]);
+      lines->push([item->name(game.lore) .. using(hero, item), if usable { palette.grey4 } else { palette.grey2 }, letter]);
     }
-    if #hero.backpack == 0 { lines->push(["Nothing yet.", "#a0a0a0"]); }
+    if #hero.backpack == 0 { lines->push(["Nothing yet.", palette.grey2]); }
     lines ..= pageLines(menu.page, pages(hero));
   }
   box(x, y, width, lines, menu, nil);
@@ -555,23 +586,23 @@ fun pack(game, menu, x, y, width) {
 // but not learned yet.
 fun moves(game, menu, x, y, width) {
   var hero = game.hero;
-  var lines = [["Your moves: choose one to keep it ready, or to put it away.", "#ffffff"]];
+  var lines = [["Your moves: choose one to keep it ready, or to put it away.", palette.white]];
   var pages = math.max(1, (#hero.moves + layout.page - 1) \ layout.page);
-  lines->push(["%(#hero.slots) of %(movesData.SLOTS) in use, made with 1 and 2", "#8080c0"]);
+  lines->push(["%(#hero.slots) of %(movesData.SLOTS) in use, made with 1 and 2", palette.indigo2]);
   lines->push(["", nil]);
-  if #hero.moves == 0 { lines->push(["None yet: you learn a move by seeing a monster make it often enough.", "#a0a0a0"]); }
+  if #hero.moves == 0 { lines->push(["None yet: you learn a move by seeing a monster make it often enough.", palette.grey2]); }
   for i, key in hero.moves[menu.page * layout.page:math.min(#hero.moves, (menu.page + 1) * layout.page)] {
     var move = movesData.MOVES[key];
     var slot = hero.slots->find(key);
     var used = if slot != nil { " (in use: %(slot + 1))" } else { "" };
     var wait = if movesData.ready(hero, key) { "" } else { ", ready in %(hero.cooldowns[key] - hero.turns)" };
-    lines->push([move.name .. used .. wait .. ": " .. move.yours, if slot != nil { "#ffffff" } else { "#b0b0b0" }, LETTERS[i]]);
+    lines->push([move.name .. used .. wait .. ": " .. move.yours, if slot != nil { palette.white } else { palette.grey3 }, LETTERS[i]]);
   }
   lines ..= pageLines(menu.page, pages);
   var seen = for key, count in hero.watched { if not (key in hero.moves) { "%(movesData.MOVES[key].name) %(count)/%(movesData.MOVES[key].learn)" } };
   if #seen > 0 {
     lines->push(["", nil]);
-    lines->push(["Seen, not learned yet: " .. seen->join(", "), "#8080a0"]);
+    lines->push(["Seen, not learned yet: " .. seen->join(", "), palette.slate2]);
   }
   box(x, y, width, lines, menu, nil);
 }
@@ -579,12 +610,12 @@ fun moves(game, menu, x, y, width) {
 // The menu of the game itself.
 fun pause(game, menu, x, y, width, tiled) {
   box(x, y, width, [
-    ["Avernus", "#ffffff"], ["", nil],
-    ["help and commands", "#d0d0d0", "?"],
-    ["messages", "#d0d0d0", "m"],
-    ["tiles: %(if tiled { "on" } else { "off" })", "#d0d0d0", "f2"],
-    ["layout: %(layout.name)", "#d0d0d0", "f3"],
-    ["save and leave", "#d0d0d0", "q"]
+    ["Avernus", palette.white], ["", nil],
+    ["help and commands", palette.grey4, "?"],
+    ["messages", palette.grey4, "m"],
+    ["tiles: %(if tiled { "on" } else { "off" })", palette.grey4, "f2"],
+    ["layout: %(layout.name)", palette.grey4, "f3"],
+    ["save and leave", palette.grey4, "q"]
   ], menu, nil);
 }
 
@@ -597,15 +628,15 @@ fun height(texts, choices) { return texts + (choices + 1) * layout.tall + 1; }
 // is how to play and the commands follow by pages.
 fun helpPages() { return if layout.wide { 1 + (#COMMANDS + layout.page - 1) \ layout.page } else { 1 }; }
 fun helpScreen(menu, x, y, width) {
-  var lines = [["How to play", "#ffffff"], ["", nil]];
+  var lines = [["How to play", palette.white], ["", nil]];
   var list = COMMANDS;
   if layout.wide { list = if menu.page == 0 { [] } else { COMMANDS[(menu.page - 1) * layout.page:math.min(#COMMANDS, menu.page * layout.page)] }; }
   if not layout.wide or menu.page == 0 {
-    for text in INTRO[device] { lines->push([text, "#b0b0b0"]); }
+    for text in INTRO[device] { lines->push([text, palette.grey3]); }
     if #list > 0 { lines->push(["", nil]); }
   }
   for command in list {
-    lines->push([(if command.short != nil { command.short } else { command.label }) .. ": " .. command.about, "#d0d0d0", command.keys[0], shownCommand(command)]);
+    lines->push([(if command.short != nil { command.short } else { command.label }) .. ": " .. command.about, palette.grey4, command.keys[0], shownCommand(command)]);
   }
   box(x, y, width, lines .. pageLines(menu.page, helpPages()), menu, nil);
 }
@@ -631,10 +662,10 @@ fun aiming(game, menu, x, y, width, seen) {
     var what = if menu.move != nil { "your " .. menu.verb } else { menu.item->name(game.lore) };
     text = "%(verb[0]) %(what): aim with the direction keys, the mouse or a tap.";
   }
-  var lines = [[text, "#d0d0d0"]];
+  var lines = [[text, palette.grey4]];
   if layout.right == 0 {
     var enter = if menu.look == true { "go there, or attack" } else { verb[1] };
-    lines ..= [[enter, "#8080c0", "enter"], ["next monster", "#8080c0", "tab"], ["back", "#8080c0", "escape"]];
+    lines ..= [[enter, palette.indigo2, "enter"], ["next monster", palette.indigo2, "tab"], ["back", palette.indigo2, "escape"]];
   }
   box(x, y + 1, width, lines, nil, nil);
 }
@@ -645,17 +676,17 @@ fun messages(game, menu, x, y, width, rows) {
   for line in game.log.lines {
     var text = line.text;
     if line.count > 1 { text ..= " (x%(line.count))"; }
-    for part in wrap(text, width) { all->push([part, "#b0b0b0"]); }
+    for part in wrap(text, width) { all->push([part, palette.grey3]); }
   }
-  var lines = [["Messages", "#ffffff"], ["", nil]];
+  var lines = [["Messages", palette.white], ["", nil]];
   box(x, y, width, lines .. all[math.max(0, #all - (rows - 3 - layout.tall)):], menu, nil);
 }
 
 // A bar of how far something has got.
 fun progress(x, y, width, done, all) {
   var filled = if all > 0 { math.round(width * done / all) } else { width };
-  screen.fill(x, y, width, 1, " ", nil, "#202030");
-  if filled > 0 { screen.fill(x, y, filled, 1, " ", nil, "#6070a0"); }
+  screen.fill(x, y, width, 1, " ", nil, palette.slate0);
+  if filled > 0 { screen.fill(x, y, filled, 1, " ", nil, palette.slate1); }
 }
 
 // The line under the map while a replay plays: where it is, of how many
@@ -664,7 +695,7 @@ fun replayBar(game, x, y, width, speed) {
   var all = #game.replay;
   var state = if game.seek != nil { "seeking %(game.seek)" } else if game.paused { "paused" } else { "x%(speed)" };
   var text = " replay  %(game.next)/%(all)  depth %(game.level.depth)  turn %(game.hero.turns)  %(state) ";
-  screen.print(x + 1, y, text[:width - 2], "#000000", "#c0c0c0");
+  screen.print(x + 1, y, text[:width - 2], palette.black, palette.grey3);
   var bar = width - 2 - #text;
   if bar < 4 { return; }
   var bx = x + 1 + #text;
@@ -677,11 +708,11 @@ fun ending(game, menu, x, y) {
   var hero = game.hero;
   var by = if hero.killer == nil { "something" } else if hero.killer == hero { "your own hand" } else { hero.killer.name->replace("the ", "a ") };
   var lines = if game.won {
-    [["You escape the dungeon!", "#ffffff"], ["After %(hero.turns) turns.", "#ffffff"]]
+    [["You escape the dungeon!", palette.white], ["After %(hero.turns) turns.", palette.white]]
   } else {
-    [["You die on depth %(game.level.depth),", "#ffffff"], ["killed by %(by) after %(hero.turns) turns.", "#ffffff"]]
+    [["You die on depth %(game.level.depth),", palette.white], ["killed by %(by) after %(hero.turns) turns.", palette.white]]
   };
-  lines ..= [["", nil], ["play again", "#8080c0", "n"], ["replay", "#8080c0", "r"], ["leave", "#8080c0", "q"]];
+  lines ..= [["", nil], ["play again", palette.indigo2, "n"], ["replay", palette.indigo2, "r"], ["leave", palette.indigo2, "q"]];
   var width = 0;
   for line in lines { width = math.max(width, #line[0] + 3); }
   // No way back from here: the box has no line for it.
@@ -689,7 +720,7 @@ fun ending(game, menu, x, y) {
 }
 
 return [
-  page = page, arrange = arrange, arranged = arranged, LAYOUTS = LAYOUTS, buttons = buttons, replayCommands = replayCommands, aimCommands = aimCommands, letterIndex = letterIndex, moves = moves, pause = pause, used = used, played = played, kind = kind, PAD = PAD, helpPages = helpPages, cover = cover, height = height, helpScreen = helpScreen, pointed = pointed, choice = choice, choices = choices, label = label, pages = pages, pick = pick, load = load,
+  page = page, arrange = arrange, arranged = arranged, LAYOUTS = LAYOUTS, buttons = buttons, replayCommands = replayCommands, aimCommands = aimCommands, letterIndex = letterIndex, moves = moves, pause = pause, used = used, played = played, picture = picture, heroLook = heroLook, breedLook = breedLook, itemLook = itemLook, trapLook = trapLook, kind = kind, PAD = PAD, helpPages = helpPages, cover = cover, height = height, helpScreen = helpScreen, pointed = pointed, choice = choice, choices = choices, label = label, pages = pages, pick = pick, load = load,
   COMMANDS = COMMANDS, sideCommands = sideCommands, REPLAY_COMMANDS = REPLAY_COMMANDS, progress = progress, replayBar = replayBar,
   begin = begin, hit = hit, button = button, wrap = wrap,
   LISTED = LISTED, Log = Log, sidebar = sidebar, pack = pack, aiming = aiming, messages = messages, ending = ending];
