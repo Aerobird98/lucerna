@@ -5,6 +5,12 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.59.0 (2026-12-13)
+
+- Three more staffs in Avernus, each a bolt made of what there was: the staff of poison (a bolt of venom that `gives` poison), the staff of smoke (a bolt with a `gas`: a cloud of dark smoke bursts out where it ends) and the staff of blinking (a bolt that `blinks`: it harms no one and carries whoever casts it as far along its line as the way is free). `Game.shift` puts an actor on another cell at once, for a blink as for a lunge, and what lies in wait there springs
+- Measured on seeds 1 to 80: the auto pilot wins 39 games and dies in 41; it casts with a staff 17 times a game
+- Games saved by an older version are not loaded (save version 0.59)
+
 ## 0.58.0 (2026-12-13)
 
 - Four conditions in Avernus, each against one there was. The frightened (against the brave) strike no blow and run if they can, monsters and the auto pilot alike; the radiant (against the darkened) shine far and are noticed from twice as far; the mending (against the poisoned) heal a point every turn; the weakened are three points of strength down for a while, so what they carry and use may become too heavy
