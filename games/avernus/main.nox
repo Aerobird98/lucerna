@@ -54,7 +54,7 @@ def SAVE = "avernus.save";   // The saved game (see Game.save).
 def SNAPSHOT = "avernus.snapshot";   // A copy of it at a late action.
 def SNAPSHOT_EVERY = rules.pace.snapshotEvery;  // Actions between two copies of the game, to go
                            // back to in a replay and to load from.
-def VERSION = "0.61";      // A game saved by another version is not
+def VERSION = "0.61.1";      // A game saved by another version is not
                            // played again: the same actions may not do the
                            // same there.
 def SAVE_EVERY = rules.pace.saveEvery;       // Actions between two saves, besides on quitting.
@@ -201,6 +201,13 @@ class Hero is turn.Actor {
     if self.hp == 0 { self.killer = by; }
   }
 
+}
+
+// The name of a thing without the charges it shows in brackets, for
+// what the log says of it.
+fun plain(name) {
+  var cut = name->find(" [");
+  return if cut == nil { name } else { name[:cut] };
 }
 
 class Game {
@@ -571,8 +578,11 @@ class Game {
     }
   }
 
-  // Puts an item down on a cell or next to it, wherever there is room;
-  // false when there is none.
+  // Puts an item down on a cell, or as near to it as there is room: no
+  // two things lie on one cell, so what lands on another slides off it
+  // (not onto the stairs, nor onto an altar that is not where it was
+  // meant to go). False when there is no room within rules.items.slide
+  // steps.
   fun place(self, item, x, y) {
     // What comes in numbers joins those of its kind lying there.
     var there = self->itemAt(x, y);
@@ -580,15 +590,21 @@ class Game {
       there.count += item.count;
       return true;
     }
-    for spot in [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]] {
-      var px = x + spot[0];
-      var py = y + spot[1];
-      if self.level->passable(px, py) and self.level->tile(px, py) != level.STAIRS and self->itemAt(px, py) == nil {
-        item.x = px;
-        item.y = py;
-        item.seen = self.seen->get(px, py) == 1;
-        self.items->push(item);
-        return true;
+    for far in range(rules.items.slide + 1) {
+      for dy in range(-far, far + 1) {
+        for dx in range(-far, far + 1) {
+          if math.max(math.abs(dx), math.abs(dy)) != far { continue; }
+          var px = x + dx;
+          var py = y + dy;
+          var tile = self.level->tile(px, py);
+          if not self.level->passable(px, py) or tile == level.STAIRS or self->itemAt(px, py) != nil { continue; }
+          if far > 0 and (tile == level.ALTAR or tile == level.CAGE or not self->inSight(x, y, px, py)) { continue; }
+          item.x = px;
+          item.y = py;
+          item.seen = self.seen != nil and self.seen->get(px, py) == 1;
+          self.items->push(item);
+          return true;
+        }
       }
     }
     return false;
@@ -603,11 +619,12 @@ class Game {
 
   fun drop(self, actor, item) {
     if items.inUse(actor, item) { return turn.fail("You cannot drop what you are using."); }
-    if self->itemAt(actor.x, actor.y) != nil { return turn.fail("There is already something here."); }
     self->take(actor, item);
-    item.x = actor.x;
-    item.y = actor.y;
-    self.items->push(item);
+    // (Where something lies already, it slides off next to it.)
+    if not self->place(item, actor.x, actor.y) {
+      self->give(actor, item);
+      return turn.fail("There is no room here to drop anything.");
+    }
     self->report(actor, "You drop %(item->name(self.lore)).", "%(actor.Name) drops %(item->name(self.lore)).");
     return turn.succeed();
   }
@@ -617,7 +634,7 @@ class Game {
   // what it was, if it can (see items.Lore).
   fun use(self, actor, item, target) {
     var kind = item.kind;
-    var name = item->name(self.lore);
+    var name = plain(item->name(self.lore));
     self->count("%(self->who(actor)) uses %(kind.category) %(kind.name or item.key)");
     match kind.category {
       "key" { return turn.fail("A key opens a locked door: walk into the door."); }
@@ -684,7 +701,7 @@ class Game {
     }
     if kind.category == "potion" or kind.category == "scroll" { self->take(actor, item); }
     var news = self->witnessItem(actor, item, actor.x, actor.y);
-    var known = if news { " It is %(item->name(self.lore))!" } else { "" };
+    var known = if news { " It is %(plain(item->name(self.lore)))!" } else { "" };
     self->report(actor, "You %(verb) %(name).%(known)", "%(actor.Name) %(verb)s %(name).%(known)");
     if kind.bolt != nil { self->bolt(actor, items.BOLTS[kind.bolt], target); } else { self->affect(actor, item, target); }
     return turn.succeed();
