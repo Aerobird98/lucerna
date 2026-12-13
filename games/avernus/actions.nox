@@ -67,6 +67,11 @@ class Attack {
   fun init(self, target) { self.target = target; }
   fun perform(self, game, actor) {
     var target = self.target;
+    // The frightened cannot bring themselves to strike.
+    if stats.has(actor, "frightened") {
+      game->tell(actor, target, "%(actor.Name) %(if actor == game.hero { "flinch" } else { "flinches" }) from %(target.name).");
+      return turn.succeed();
+    }
     var chance = if self.sure or runics.exposed(target) { 1 } else { actor.accuracy * rules.combat.dodge ** target.defense / 100 };
     if not game.dice->chance(chance) {
       game->tell(actor, target, "%(actor.Name) %(actor.missVerb) %(target.name).");

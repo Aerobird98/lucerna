@@ -24,7 +24,7 @@ def KINDS = [
     about = "It opens a locked door of this level, once: walk into the door. It does not leave the level."
   ],
   healing = [
-    category = "potion", name = "healing", frequency = 30,
+    category = "potion", name = "healing", frequency = 30, heals = true,
     about = "It heals every wound."
   ],
   strength = [
@@ -80,6 +80,24 @@ def KINDS = [
   hallucination = [
     category = "potion", name = "hallucination", frequency = 10, gives = "hallucinating", turns = rules.turns.hallucinating,
     about = "For a while nothing looks like what it is: colours dance, and every creature seems another kind each time you look."
+  ],
+  // Each of these gives the condition against one that a potion above
+  // gives, or that poison or strength do.
+  fear = [
+    category = "potion", name = "fear", frequency = 8, harmful = true, gives = "frightened", turns = rules.turns.frightened,
+    about = "It fills whoever drinks it, or whoever it splashes when thrown, with terror: they strike no blow, and run if they can."
+  ],
+  radiance = [
+    category = "potion", name = "radiance", frequency = 8, gives = "radiant", turns = rules.turns.radiant,
+    about = "For a while, whoever drinks it or is splashed by it shines like a lamp: seen from afar, even in the dark."
+  ],
+  mending = [
+    category = "potion", name = "mending", frequency = 10, heals = true, gives = "mending", turns = rules.turns.mending,
+    about = "For a while, wounds close by themselves, a little every turn. It drives out poison."
+  ],
+  weakness = [
+    category = "potion", name = "weakness", frequency = 6, harmful = true, gives = "weakened", turns = rules.turns.weakened,
+    about = "It saps the strength of whoever drinks it, or whoever it splashes when thrown, for a while."
   ],
   enchanting = [
     category = "scroll", name = "enchanting", frequency = 25,
@@ -650,7 +668,9 @@ fun choose(actor) {
   for item in actor.backpack {
     match item.kind.category {
       "potion" {
-        if item.key == "healing" and actor.lore->knows("healing") and actor.hp * rules.pilot.healAt <= actor.maxHp { return item; }
+        // What heals, when it is needed (and not while it is at work already).
+        var given = for condition in actor.conditions { if condition.key == item.kind.gives { condition } };
+        if item.kind.heals == true and #given == 0 and actor.lore->knows(item.key) and actor.hp * rules.pilot.healAt <= actor.maxHp { return item; }
       }
       "weapon" {
         // What shoots has its own place, and the best goes there.
