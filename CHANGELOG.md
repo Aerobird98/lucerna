@@ -5,6 +5,15 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.51.0 (2026-12-13)
+
+- Two more gases in Avernus, made of what gas already is (`GASES` in terrain.nox, with a new `turns` for how long a breath holds): paralysing gas, which thins out fast and holds whoever breathes it, friend or foe, while it lasts; and dark smoke, which puts out the light of whoever stands in it (the condition of the potion of darkness, for as long as one is inside). Each comes as a potion (paralysis is rare) and as a trap in the floor (paralysis from depth 4)
+- A move that lets a gas out where it is aimed (`gas`, `volume` and `reach` of a move; `moves.Breathe`): caustic breath. The marsh troll has it, a troll from depth 5 whose breed `breathes` gas as air, so it walks through its own cloud; the hero learns the move by seeing it, as any other
+- A step now notices what is hidden two cells away, a little more often (`rules.senses.glance`): traps are found before they are stepped on more often than not
+- The auto pilot, cut off from the stairs (a bridge burned behind it), jumps into a chasm it can reach, once it can take the fall; it used to search for a secret door for ever
+- Measured on seeds 1 to 40: the auto pilot wins 21 games and dies in 19
+- Games saved by an older version are not loaded (save version 0.51)
+
 ## 0.50.0 (2026-12-13)
 
 - Hidden traps in the floor of Avernus, two on the first level and five on the last: one lets out caustic gas, one confusion gas, one bursts into flames (from depth 2), one rings a bell that wakes whatever would hear a howl from there and sends it after the hero who rang it. They are data (`TRAPS` in terrain.nox, laid by `terrain.lay`, sprung by `terrain.spring`). A trap is floor to see until a search finds it (the same search that finds secret doors, so a ring of awareness helps) or someone springs it in sight; monsters walk into hidden ones as the hero does. A found trap is a tile of its own (`level.TRAP`, tile 26 of the sheet) that paths go round (`rules.levels.shunned`), the hero's and the monsters' alike; a step onto one by hand still springs it

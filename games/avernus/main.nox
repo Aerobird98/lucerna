@@ -54,7 +54,7 @@ def SAVE = "avernus.save";   // The saved game (see Game.save).
 def SNAPSHOT = "avernus.snapshot";   // A copy of it at a late action.
 def SNAPSHOT_EVERY = rules.pace.snapshotEvery;  // Actions between two copies of the game, to go
                            // back to in a replay and to load from.
-def VERSION = "0.50";      // A game saved by another version is not
+def VERSION = "0.51";      // A game saved by another version is not
                            // played again: the same actions may not do the
                            // same there.
 def SAVE_EVERY = rules.pace.saveEvery;       // Actions between two saves, besides on quitting.
@@ -724,7 +724,7 @@ class Game {
         self->afflict(actor, "hasted", rules.turns.hasted);
         self->report(actor, "You feel yourself speed up.", "%(actor.Name) speeds up.");
       }
-      "caustic", "confusion", "incineration" { self->spill(item, actor.x, actor.y); }
+      "caustic", "confusion", "paralysis", "smoke", "incineration" { self->spill(item, actor.x, actor.y); }
       "darkness" {
         self->afflict(actor, "darkened", rules.turns.darkened);
         self->report(actor, "Your light goes out, and your eyes get used to the dark.", "%(actor.Name) fades into the dark.");
