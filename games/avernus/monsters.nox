@@ -88,6 +88,35 @@ def BREEDS = [
     moves = ["shot"],
     about = "A goblin with a bow. It keeps its distance and shoots; what is left of its arrows is yours, if you get to it."
   ],
+  thief = [
+    name = "goblin thief", glyph = "g", color = "#d0c040",
+    hp = 10, strength = 10, accuracy = 80, defense = 12, damage = [1, 2], speed = turn.NORMAL,
+    verb = "hits", depth = 3, group = [1, 1], asleep = 0.3, sight = 12,
+    flees = false, regen = 10,
+    carries = true, throws = false, knows = ["healing"], learns = [items = true, moves = []], curiosity = 0,
+    moves = ["steal"],
+    about = "A goblin quicker than its kin, after what you carry and not your life: its blow snatches something out of your pack, and then it runs. Kill it to have it back."
+  ],
+  // The gnolls are kin of the jackals that walk upright: they hunt in
+  // packs and howl as jackals do, and carry and use things as goblins do.
+  gnoll = [
+    name = "gnoll", glyph = "G", color = "#c0a050",
+    hp = 12, strength = 12, accuracy = 70, defense = 6, damage = [2, 5], speed = 14,
+    verb = "hits", depth = 4, group = [2, 3], asleep = 0.4, sight = 10, darkvision = 2,
+    flees = false, regen = 10,
+    carries = true, throws = true, knows = ["healing"], learns = [items = true, moves = ["lunge", "shot"]], curiosity = 0.2,
+    moves = ["howl"],
+    about = "Gnolls are jackals that walk upright. They hunt in packs and howl as jackals do, and pick up, use and throw what they find as goblins do."
+  ],
+  gnollquack = [
+    name = "gnoll quack", glyph = "G", color = "#c070d0",
+    hp = 10, strength = 10, accuracy = 65, defense = 5, damage = [1, 4], speed = 14,
+    verb = "hits", depth = 6, group = [1, 1], asleep = 0.4, sight = 10, darkvision = 2,
+    flees = false, regen = 10, breathes = true,
+    carries = true, throws = true, knows = ["healing", "confusion"], learns = [items = true, moves = ["howl"]], curiosity = 0.3,
+    moves = ["daze"],
+    about = "A gnoll that deals in powders and fumes. It blows a cloud of confusion gas at you from a few steps away, and walks through any gas unharmed."
+  ],
   troll = [
     name = "cave troll", glyph = "T", color = "#8090a0",
     hp = 35, strength = 18, accuracy = 70, defense = 5, damage = [5, 9], speed = 8,
@@ -168,6 +197,7 @@ class Monster is turn.Actor {
   var hitVerb, missVerb, killVerb;
   var asleep = false;
   var fleeing = false;
+  var loot = false;   // It has stolen something, and runs with it.
   var target;         // Where it saw the hero last, [x, y], or nil.
   var pack = [];      // Its pack, itself included.
   var healing = 0;
@@ -287,6 +317,8 @@ class Monster is turn.Actor {
 
     if self.breed.flees and self.hp * FLEE_AT <= self.maxHp { self.fleeing = true; }
     if self.fleeing and self.hp >= self.maxHp { self.fleeing = false; }
+    // A thief with what it stole runs for good.
+    if self.loot { self.fleeing = true; }
     if self.fleeing {
       var away = tactics.downhill(game, self, game->safety(), game.hero);
       if away != nil { return away; }

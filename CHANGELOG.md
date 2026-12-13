@@ -5,6 +5,13 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.55.0 (2026-12-13)
+
+- More monsters of Avernus that carry and use things. The goblin thief (depth 3) has a "hit" move that `steals`: its blow snatches something out of the pack of whom it lands on (nothing in use, no key), and a monster that has stolen runs for good (`Monster.loot`); what it took lies where it dies, as all a monster carries does. The hero learns the move by seeing it and then snatches from monsters that carry
+- The gnolls, kin of the jackals: the gnoll (depth 4) hunts in packs and howls as a jackal, and picks up, uses and throws things as a goblin; the gnoll quack (depth 6) blows a cloud of confusion gas (`daze`, the third move that lets a gas out) and breathes any gas as air
+- Measured on seeds 1 to 80: the auto pilot wins 46 games and dies in 34; a thief steals from it 3 times a game
+- Games saved by an older version are not loaded (save version 0.55)
+
 ## 0.54.0 (2026-12-13)
 
 - Four more prefixes for the weapons and armour of Avernus, with three things a prefix may now change: a light one weighs half as much and asks for two less strength (`weight`, `strength`), a heavy weapon hits a good deal harder for more of both, a glowing one adds to its user's light (the `mods` a prefix already had), and spiked armour pricks whoever lands a blow on its wearer (`thorns`). The hero and monsters alike
