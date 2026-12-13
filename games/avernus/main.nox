@@ -54,7 +54,7 @@ def SAVE = "avernus.save";   // The saved game (see Game.save).
 def SNAPSHOT = "avernus.snapshot";   // A copy of it at a late action.
 def SNAPSHOT_EVERY = rules.pace.snapshotEvery;  // Actions between two copies of the game, to go
                            // back to in a replay and to load from.
-def VERSION = "0.52";      // A game saved by another version is not
+def VERSION = "0.53";      // A game saved by another version is not
                            // played again: the same actions may not do the
                            // same there.
 def SAVE_EVERY = rules.pace.saveEvery;       // Actions between two saves, besides on quitting.
@@ -207,6 +207,7 @@ class Game {
   var dice, depths, level, hero, loop, log, seen;
   var view;           // Where the hero's line of sight reaches, lit or not.
   var light;          // The light on every cell (rl.light), as of the last look.
+  var gloomy = false; // Whether the hero stood in a dark room then.
   var camera = [x = 0, y = 0];   // The level cell at the top left of the view.
   var monsters = [];
   var won = false;
@@ -911,6 +912,8 @@ class Game {
     } else if hit != nil {
       hit->hurt(self, 0, actor);   // Harmless, but it gets noticed.
     }
+    // What burns sets dry grass alight where it lands.
+    if item.kind.fire == true and self.level->tile(end[0], end[1]) == level.GRASS { terrain.ignite(self, end[0], end[1]); }
     self->place(item, end[0], end[1]);
     return turn.succeed();
   }
@@ -1062,9 +1065,17 @@ class Game {
 
   // The light on the level now: its own, and that of whoever carries one.
   fun lighting(self) {
+    // A dark room swallows most of the light of whoever stands in it;
+    // what lies on the floor and shines (a torch) does so anywhere.
+    var dark = self.level.dark;
     var sources = self.level.lights .. terrain.lights(self) .. for actor in [self.hero] .. self.monsters {
-      if actor->alive() and actor.light > 0 { [actor.x, actor.y, actor.light, actor.glow] }
+      if actor->alive() and actor.light > 0 {
+        [actor.x, actor.y, actor.light * (if dark->get(actor.x, actor.y) == 1 { rules.senses.swallowed } else { 1 }), actor.glow]
+      }
     };
+    for item in self.items {
+      if item.kind.light != nil { sources->push([item.x, item.y, item.kind.light, item.kind.tint]); }
+    }
     return rl.light(self.level.opaque, sources, AMBIENT);
   }
 
@@ -1281,6 +1292,10 @@ class Game {
   fun look(self) {
     var hero = self.hero;
     var sight = math.max(1, math.ceil(hero.sight));
+    // Word of a darkness walked into, once each time.
+    var gloomy = self.level.dark->get(hero.x, hero.y) == 1;
+    if gloomy and not self.gloomy { self.log->add("The darkness here swallows your light."); }
+    self.gloomy = gloomy;
     self.light = self->lighting();
     self.view = rl.fov(self.level.opaque, hero.x, hero.y, FAR);
     self.seen = rl.fov(self.level.opaque, hero.x, hero.y, sight, self.light.brightness, LIT, math.max(1, hero.darkvision));

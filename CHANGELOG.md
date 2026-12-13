@@ -5,6 +5,13 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.53.0 (2026-12-13)
+
+- Dark rooms in Avernus, more of them the deeper (a machine, `dark room`; `Level.dark` marks its cells): the light one carries reaches less than half as far in one (`rules.senses.swallowed`), for the hero and monsters alike, and something lies in each. A torch on its wall shines there as anywhere
+- The torch, a poor weapon that burns: in the hand it adds to one's light (a kind's `light`, through stats.refresh), on the floor it shines where it lies (so does anything with a `light`), thrown it sets dry grass alight where it lands, and a blow of it may set whoever it hits on fire
+- Measured on seeds 1 to 80: the auto pilot wins 38 games and dies in 42
+- Games saved by an older version are not loaded (save version 0.53)
+
 ## 0.52.0 (2026-12-13)
 
 - Moves that give a condition, in Avernus: a "hit" move now names what its blow leaves (`gives`, `turns`; poison is one of them) and a move that `helps` puts its condition on a friend in sight within `reach`. The cave troll's staggering blow slows for a few turns; the goblin shaman's quickening makes another monster near it twice as fast (it gave up its bolt of slowness for it). The hero learns both by seeing them, and quickens itself
