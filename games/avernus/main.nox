@@ -54,7 +54,7 @@ def SAVE = "avernus.save";   // The saved game (see Game.save).
 def SNAPSHOT = "avernus.snapshot";   // A copy of it at a late action.
 def SNAPSHOT_EVERY = rules.pace.snapshotEvery;  // Actions between two copies of the game, to go
                            // back to in a replay and to load from.
-def VERSION = "0.58";      // A game saved by another version is not
+def VERSION = "0.59";      // A game saved by another version is not
                            // played again: the same actions may not do the
                            // same there.
 def SAVE_EVERY = rules.pace.saveEvery;       // Actions between two saves, besides on quitting.
@@ -846,6 +846,24 @@ class Game {
         }
       }
     }
+    if bolt.gas != nil and #flight.path > 0 {
+      var end = flight.path[-1];
+      terrain.release(self, bolt.gas, end[0], end[1], bolt.volume);
+    }
+    // A blink harms no one: its caster goes as far along it as the way is
+    // free.
+    if bolt.blinks == true {
+      var to = nil;
+      for cell in flight.path {
+        if not self.level->passable(cell[0], cell[1]) or self->actorAt(cell[0], cell[1]) != nil { break; }
+        to = cell;
+      }
+      if to != nil {
+        self->shift(actor, to[0], to[1]);
+        self->report(actor, "You are somewhere else.", "%(actor.Name) blinks away.");
+      }
+      return;
+    }
     for hit in flight.hits {
       var victim = hit;
       if runics.reflects(self, hit) {
@@ -854,6 +872,14 @@ class Game {
       }
       self->strike(actor, victim, bolt, wait);
     }
+  }
+
+  // Puts an actor on another cell at once (a lunge, a blink): what lies
+  // in wait there springs.
+  fun shift(self, actor, x, y) {
+    actor.x = x;
+    actor.y = y;
+    terrain.spring(self, actor);
   }
 
   // What a bolt does to whoever it meets.

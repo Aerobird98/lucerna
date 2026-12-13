@@ -139,6 +139,18 @@ def KINDS = [
     category = "staff", name = "lightning", frequency = 3, bolt = "lightning", harmful = true,
     about = "It casts lightning through everyone in a line."
   ],
+  poisonstaff = [
+    category = "staff", name = "poison", frequency = 3, bolt = "venom", harmful = true,
+    about = "It casts a bolt that poisons whoever it hits."
+  ],
+  smokestaff = [
+    category = "staff", name = "smoke", frequency = 2, bolt = "smoke",
+    about = "It casts a bolt that bursts into a cloud of dark smoke where it ends: whoever stands in it has no light, sees only close by and is hard to see."
+  ],
+  blinkstaff = [
+    category = "staff", name = "blinking", frequency = 2, bolt = "blink",
+    about = "It carries whoever raises it along the bolt it casts, as far as the way is free."
+  ],
   slowwand = [
     category = "wand", name = "slowness", frequency = 3, bolt = "slowness", harmful = true, count = [3, 5],
     about = "It casts a bolt that slows whoever it hits."
@@ -284,12 +296,17 @@ def KINDS = [
 // They are made of what weapons and things shot are made of: damage;
 // gives and turns, a condition and how long; fire, it sets alight whom it
 // hits and the dry grass it flies over. pierces: it goes through everyone
-// in its line; negates: it ends every condition of whom it hits.
+// in its line; negates: it ends every condition of whom it hits; gas and
+// volume: a cloud of it bursts out where the bolt ends; blinks: it harms
+// no one, and carries its caster as far as the way is free.
 def BOLTS = [
   firebolt = [name = "firebolt", damage = [4, 10], fire = true, color = "#ff7020"],
   lightning = [name = "lightning", damage = [3, 9], pierces = true, color = "#e0e0ff"],
   slowness = [name = "bolt of slowness", gives = "slowed", turns = rules.turns.slowed, color = "#8080c0"],
-  negation = [name = "bolt of negation", negates = true, color = "#ffffff"]
+  negation = [name = "bolt of negation", negates = true, color = "#ffffff"],
+  venom = [name = "bolt of venom", gives = "poisoned", turns = rules.turns.venom, color = "#60c040"],
+  smoke = [name = "bolt of smoke", gas = "smoke", volume = rules.terrain.boltGas, color = "#707080"],
+  blink = [name = "blink", blinks = true, color = "#a0e0ff"]
 ];
 
 // What staffs are made of and wands, to one who does not know them yet.
