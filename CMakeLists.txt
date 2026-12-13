@@ -10,7 +10,7 @@
 # finds it (MSYS2 has mingw-w64-ucrt-x86_64-sdl3) and downloaded and built
 # otherwise.
 cmake_minimum_required(VERSION 3.24)
-project(lucerna VERSION 0.66.0 LANGUAGES C CXX)
+project(lucerna VERSION 0.66.1 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -116,6 +116,8 @@ if(LUCERNA_BUILD_TESTS)
         add_test(NAME smoke_avernus COMMAND lucerna ${CMAKE_CURRENT_SOURCE_DIR}/games/avernus/main.nox --frames 5 --store ${CMAKE_CURRENT_BINARY_DIR}/store)
         # The same with a font from a PNG file.
         add_test(NAME smoke_font COMMAND lucerna ${CMAKE_CURRENT_SOURCE_DIR}/tests/smoke/font.nox --frames 5 --store ${CMAKE_CURRENT_BINARY_DIR}/store)
-        set_tests_properties(smoke_avernus smoke_font PROPERTIES ENVIRONMENT "SDL_VIDEO_DRIVER=dummy;SDL_RENDER_DRIVER=software")
+        # The small game of the README.
+        add_test(NAME smoke_lantern COMMAND lucerna ${CMAKE_CURRENT_SOURCE_DIR}/tests/smoke/lantern.nox --frames 5 --store ${CMAKE_CURRENT_BINARY_DIR}/store)
+        set_tests_properties(smoke_avernus smoke_font smoke_lantern PROPERTIES ENVIRONMENT "SDL_VIDEO_DRIVER=dummy;SDL_RENDER_DRIVER=software")
     endif()
 endif()

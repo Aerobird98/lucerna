@@ -1,0 +1,197 @@
+# Avernus
+
+The example game of [Lucerna](../../README.md), named after the Roman
+entrance to the underworld: a roguelike of eight levels, after
+[Brogue](https://sites.google.com/site/broguegame/) and
+[Hauberk](https://github.com/munificent/hauberk). Go down the stairs
+eight times to get out.
+
+It is a whole game, and it is there to be read: everything in this folder
+is the game, written in Nox on what the engine gives
+([docs](../../docs/game.md)), and nothing of it is in the engine. The
+hero and the monsters live by the same rules: they are made of the same
+numbers, carry and use the same things, learn the same moves and fight
+by the same tactics.
+
+```
+build/lucerna games/avernus/main.nox
+```
+
+## Playing
+
+Move with the arrows, the number pad or `hjkl` and `yubn`; into a monster
+to attack it. Shift and a direction runs. A click walks there or attacks,
+and a long press looks. Every command is a key, a line of the sidebar to
+click, and a button of a controller or of the phone's screen:
+
+| Key | Command |
+| --- | --- |
+| `A` | Auto: plays by itself until any key or click. |
+| `x` | Explore: walks to what you have not seen yet, and stops at what it finds. |
+| `d` | To the stairs, or down them. |
+| `z` | Rest until healed or disturbed. |
+| `s` | Search for secret doors and traps, five turns. |
+| `i` | The pack: use, throw, drop. |
+| `t` | Throw something from the pack. |
+| `a` | The moves you know and keep ready; `1` and `2` make them. |
+| `enter` | Take the stairs you stand on, or fight the nearest monster. |
+| `v` | Look around with a cursor; `tab` looks at the next monster. |
+| `m` | All the messages so far. |
+| `?` | Help: every command, as a list to choose from. |
+| `escape` | The menu: help, tiles, the layout, saving and leaving. |
+
+F2 changes between characters and tiles, F3 between the two layouts, and
+F5 loads the game's scripts again.
+
+The game saves itself as it goes and when it is left, and goes on from
+there the next time. A game that has ended can be watched again from its
+start (`replay`), at any speed, forward and back.
+
+## What is in the dungeon
+
+- **Monsters** of seven kinds (rats, jackals, goblins, gnolls, trolls,
+  bloats and shades), some in several roles: a goblin may be an archer, a
+  shaman, a mage, a fire-eater or a thief. They sleep, hear and see, hunt
+  in packs, run when hurt and come back, pick up what they find and use
+  it.
+- **Items** that are not known until tried: potions, scrolls, rings,
+  staffs and wands; weapons and armour with a strength they ask for, an
+  enchantment, and magic of their own (a prefix plain to see, a runic
+  hidden until it works); bows with arrows, and weapons to throw.
+- **Moves**, which the hero learns by seeing monsters make them.
+- **Conditions** that last some turns, many with an opposite that ends
+  them (haste and slowness, bravery and fear).
+- **Terrain** that spreads: gas that drifts and burns, fire that eats
+  grass, water to swim in that sweeps things away, chasms to fall down.
+- **Light and dark**: torches, the hero's lamp, dark rooms, and monsters
+  that see farther in the dark than the hero does.
+- **Machines**: vaults with a key to find, altars, cages and traps.
+
+## The files
+
+| File | What is in it |
+| --- | --- |
+| `main.nox` | The game: its state, what happens on a level, saving, replays, the keys and the drawing. |
+| `rules.nox` | The numbers the rules count with, in one place. |
+| `palette.nox` | Every colour of the game. |
+| `level.nox`, `rooms.nox`, `machines.nox` | A level and how it looks; rooms drawn by hand; what a level has besides rooms. |
+| `monsters.nox`, `tactics.nox` | The breeds and how a monster thinks; how to fight, the same for everyone. |
+| `items.nox`, `magic.nox`, `runics.nox` | The kinds of items; prefixes and suffixes; what runics do. |
+| `stats.nox`, `moves.nox` | What an actor is made of and the conditions; the moves. |
+| `actions.nox`, `terrain.nox` | What actors do; gas, fire and traps. |
+| `autopilot.nox`, `sim.nox` | The pilots that play for the hero; many games played unwatched, to measure. |
+| `ui.nox` | The sidebar, the messages, the screens, the layouts, the commands and their hints. |
+| `sheet.png`, `sprites.nox`, `art/` | The font and the tiles in one picture, where its pictures are, and what draws them. |
+
+What there is in the dungeon is data of its module (`BREEDS`, `KINDS`,
+`MOVES`, `CONDITIONS`, `BOLTS`, `GASES`, `TRAPS`, `BLUEPRINTS`, `PLANS`,
+`COMMANDS`, `LAYOUTS`): a new monster, item or room is an entry there.
+
+## Colours and pictures
+
+`palette.nox` holds every colour of the game: sixteen families in five
+steps of contrast against the black the game is drawn on. The digit of a
+name is its step, and says what the colour is fit for: 0 a background, 1 a
+glyph or a picture (3.6 to 1), 2 text (6.2 to 1), 3 and 4 brighter. No
+colour is written anywhere else (see the rule of colours and contrast in
+[CONTRIBUTING.md](../../CONTRIBUTING.md)).
+
+The game draws with one sheet, `sheet.png`: the font, the tiles of a
+level, the icons of the commands, the buttons of three kinds of
+controller, and the pictures of the hero, the monsters, the items and the
+traps, 8 pixels a side. `art/tiles.py` draws it from `art/font.png` and
+the pictures written in it, with the colours of `palette.nox`, and writes
+`sprites.nox`, by which the game finds a picture by the key of what it
+shows:
+
+```
+python3 games/avernus/art/tiles.py
+```
+
+A new monster or item gets its picture by being drawn there under its key;
+without one it stays the character it is in text.
+
+## Layouts and controllers
+
+Avernus lays its screen out by data (`LAYOUTS` in `ui.nox`):
+a desk, for keys and a mouse, and a hand, for a phone held sideways and
+played with a finger. The hand has fewer and so larger cells, a column of
+big buttons with pictures right of the map, lines in its screens that are
+three rows tall, and screens that take the whole window. On Android its
+grid grows to fill the screen, by `screen.display()`. F3, or the line of
+the menu, changes between the two anywhere, and the choice is kept.
+
+A controller plays all of it. On the map the left stick and the D-pad
+walk, the right stick looks around, and the commands have their buttons
+(`pad` in `ui.COMMANDS`: A acts, X explores, Y is the pack, LB and RB the
+next monster, LT and RT the moves kept ready, Start the menu, View the
+messages); in the screens the buttons stand for keys (`ui.PAD`: A takes a
+line, B goes back). The help lists every command as a line to choose, so
+those without a button are two presses away. The hints beside the lines
+follow what was used last: the key, the picture of the controller's
+button (tiles of the sheet, `ui.GLYPHS`), or nothing after a tap.
+
+A controller's buttons show as it marks them: Xbox, PlayStation or
+Nintendo.
+
+## Tuning
+
+The numbers the rules of Avernus count with are in one file,
+`rules.nox`, by what they are about (the hero, combat,
+senses, load, how long things last, fire and gas, the levels, monsters,
+the pilots, items, pace), each with a line on what it sets. What there is
+in the dungeon stays data of its own module (`BREEDS`, `KINDS`, `MOVES`,
+`CONDITIONS`, `BLUEPRINTS`, `PLANS`, ...). Change a number and press F5 to
+play on with it.
+
+A file `avernus.start` in the game's store (see [the store module](../../docs/store.md); `--store DIR` picks
+the folder) begins every
+new game another way, to try things out:
+
+```
+{"seed": 7, "depth": 3, "items": ["healing", "sword", "firebolt"]}
+```
+
+Any of the three can be left out: the same dungeon every time, a deeper
+level to start on, and things in the pack (keys of `items.KINDS`). A game
+begun so is saved and played again like any other.
+
+## Measuring
+
+A file `avernus.sim` has the game play by itself and count, without a
+window to watch:
+
+```
+{"games": 40, "seed": 1, "turns": 20000}
+```
+
+It plays that many games with the auto pilot, on the seeds from `seed`
+up, each for at most `turns` turns of the hero (`start` may give what
+`avernus.start` would), about a thousand turns a second. Then it writes
+`avernus.report` (JSON) and `avernus.report.txt` to the store, prints the
+text and quits: how the games ended, how deep they got and where they
+ended, what killed the hero (or what the pilot was about in a game that
+ran out of turns), and how often everything happened (what each breed
+used, threw and made, the conditions it was put under, the runics that
+worked, searches and secret doors found, traps sprung, what died, which
+rooms the levels had). The JSON lists every game with its seed too.
+The same seeds give the same report, so a number changed in `rules.nox`
+shows in it:
+
+```
+SDL_VIDEO_DRIVER=dummy build/lucerna games/avernus/main.nox --store DIR
+```
+
+## The pilots
+
+Two pilots play for the hero. Explore (`x`) only explores: it walks to
+what has not been seen and stops when something comes into view, a thing
+on the floor, the stairs, a locked door, a monster. Auto (`A`) plays: it
+fights (more than one enemy from a narrow place, if one is near; it lets
+those that run away run), keeps out of gas and fire, rests, gathers, uses
+the hero's things and goes down. How readily it tries what
+it does not know, whether it takes a thing from a vault or a key from an
+altar, and how long it
+searches for a hidden door when the stairs or a key are missing is the
+hero's curiosity, a number like a monster's (`rules.hero.curiosity`, 0
+never does; a potion or a ring raises it).
