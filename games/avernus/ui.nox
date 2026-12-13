@@ -337,6 +337,11 @@ fun sidebar(game, width, rows, describe, commands) {
   y += 2;
   var weapon = if hero.weapon != nil { hero.weapon->name(game.lore) } else { "bare hands" };
   say("%(weapon) %(hero.damage[0])-%(hero.damage[1])", "#a0a0a0");
+  var loaded = items.loaded(hero);
+  if loaded != nil {
+    var ammo = loaded[1]->name(game.lore);
+    say(ammo[0]->upper() .. ammo[1:], "#a0a0a0");
+  }
   say("Armour %(hero.defense \ 10)", "#a0a0a0");
   // On the same line where there is room, as there is on the desk.
   var strength = "Str %(hero.strength)";
@@ -473,6 +478,7 @@ fun using(hero, item) {
   if item == hero.weapon { return " (in hand)"; }
   if item == hero.armour { return " (worn)"; }
   if item in hero.rings { return " (on finger)"; }
+  if item == hero.quiver { return " (at the ready)"; }
   return "";
 }
 
@@ -493,6 +499,7 @@ fun pack(game, menu, x, y, width) {
       "scroll" { "read" }
       "weapon" { "wield" }
       "key" { "use" }
+      "ammo" { "shoot these first" }
       "ring" { if item in hero.rings { "take off" } else { "put on" } }
     } else { "wear" };
     lines->push([use, "#8080c0", "u"]);
