@@ -92,22 +92,22 @@ WALL = [
 ]
 FLOOR = [
     "........",
+    "........",
+    "........",
     "...f....",
     "........",
     "........",
-    "......f.",
     "........",
-    ".f......",
     "........",
 ]
 DOOR = [
     "dWWWWWWd",
-    "dwwWwwwd",
-    "dwwWwwwd",
-    "dwwWwyyd",
-    "dwwWwwwd",
-    "dwwWwwwd",
-    "dwwWwwwd",
+    "dwwwwwwd",
+    "dwwwwwwd",
+    "dwwwwyyd",
+    "dwwwwwwd",
+    "dwwwwwwd",
+    "dwwwwwwd",
     "dWWWWWWd",
 ]
 OPEN_DOOR = [
@@ -162,33 +162,33 @@ FIRE = [
 
 LOCKED = [
     "dIIIIIId",
-    "diiIiiid",
-    "diiIiiid",
-    "diiIyyid",
-    "diiIykid",
-    "diiIiiid",
-    "diiIiiid",
+    "diiiiiid",
+    "diiiiiid",
+    "diiiiJJd",
+    "diiiiiid",
+    "diiiiiid",
+    "diiiiiid",
     "dIIIIIId",
 ]
 ALTAR = [
     "........",
     "........",
-    ".aaaaaa.",
-    ".AaaaaA.",
-    "..AaaA..",
-    "..AaaA..",
-    ".AaaaaA.",
-    ".AAAAAA.",
+    "aaaaaaaa",
+    ".aA..aA.",
+    ".aA..aA.",
+    ".aA..aA.",
+    ".aA..aA.",
+    "........",
 ]
 CAGE = [
-    ".IIIIII.",
-    ".i.i.i..",
-    ".i.i.i..",
-    ".iaiaia.",
-    ".iaiaiA.",
-    ".iAiaiA.",
-    ".iaiaiA.",
-    ".IIIIII.",
+    "IIIIIII.",
+    "i.i.i.i.",
+    "i.i.i.i.",
+    "IIIIIII.",
+    "i.i.i.i.",
+    "i.i.i.i.",
+    "IIIIIII.",
+    "........",
 ]
 BARRICADE = [
     "W.w..W.w",
@@ -201,42 +201,42 @@ BARRICADE = [
     "W.w..W.w",
 ]
 WATER = [
-    ["........", ".bb.....", "b..b..bb", "....bb..", "........", "..bb....", ".b..b.bb", ".....b..",],
-    ["........", "..bb....", ".b..b.bb", ".....b..", "........", ".bb.....", "b..b..bb", "....bb..",],
+    ["........", "..bb..b.", ".b..bb..", "........", "..bb..b.", ".b..bb..", "........", "........",],
+    ["........", "b...bb..", "...b..bb", "........", "b...bb..", "...b..bb", "........", "........",],
 ]
 DEEP = [
-    ["nnnnnnnn", "nBBnnnnn", "BnnBnnBB", "nnnnBBnn", "nnnnnnnn", "nnBBnnnn", "nBnnBnBB", "nnnnnBnn",],
-    ["nnnnnnnn", "nnBBnnnn", "nBnnBnBB", "nnnnnBnn", "nnnnnnnn", "nBBnnnnn", "BnnBnnBB", "nnnnBBnn",],
+    ["nnnnnnnn", "nnBBnnBn", "nBnnBBnn", "nnnnnnnn", "nnBBnnBn", "nBnnBBnn", "nnnnnnnn", "nnnnnnnn",],
+    ["nnnnnnnn", "BnnnBBnn", "nnnBnnBB", "nnnnnnnn", "BnnnBBnn", "nnnBnnBB", "nnnnnnnn", "nnnnnnnn",],
 ]
 CHASM = [
-    "kkkkkkkk",
-    "kckkkckk",
-    "kkkckkkc",
-    "kkkkkkkk",
-    "kkckkkck",
-    "ckkkckkk",
-    "kkkkkkkk",
-    "kkkckkkc",
+    "...cc.c.",
+    "cc..c...",
+    ".c....cc",
+    "..cc...c",
+    "...c.cc.",
+    "cc....c.",
+    ".ccc....",
+    "...c.cc.",
 ]
 BRIDGE = [
-    "WWWWWWWW",
-    "wwwWwwww",
-    "wwwWwwww",
-    "WWWWWWWW",
-    "wwwwwWww",
-    "wwwwwWww",
-    "WWWWWWWW",
-    "kkkkkkkk",
+    "wwwwwwww",
+    "........",
+    "wwwwwwww",
+    "........",
+    "wwwwwwww",
+    "........",
+    "wwwwwwww",
+    "........",
 ]
 TRAP = [
     "........",
-    "...r....",
-    "..rrr...",
-    "..rrr...",
-    ".rrrrr..",
-    ".rrrrr..",
-    "rrrrrrr.",
-    "f.....f.",
+    "...rr...",
+    "...rr...",
+    "..rrrr..",
+    "..rrrr..",
+    ".rrrrrr.",
+    ".rrrrrr.",
+    "........",
 ]
 
 # The icons of the commands, in the order of ICONS in ui.nox.
@@ -357,38 +357,38 @@ def pic(legend, rows):
 TINTED = {"W": "white", "G": "grey3"}
 CATEGORIES = {
     # Two frames: the glass glints.
-    "potion": [pic(TINTED, ["........", "..GWWG..", "...WW...", "..WWWW..", ".WGWWWW.", ".WGWWWW.", ".WWWWWW.", "..WWWW.."]),
-               pic(TINTED, ["........", "..GWWG..", "...WW...", "..WWWW..", ".WWWWGW.", ".WWWWGW.", ".WWWWWW.", "..WWWW.."])],
-    "ring": pic(TINTED, ["........", "...WW...", "..WWWW..", "...GG...", "..G..G..", "..G..G..", "...GG...", "........"]),
-    "staff": pic(TINTED, ["....WWW.", "....WWW.", "....GW..", "...GG...", "..GG....", "..G.....", ".GG.....", "GG......"]),
-    "wand": pic(TINTED, ["........", ".....W..", "....WWW.", ".....W..", "....G...", "...G....", "..G.....", "........"]),
+    "potion": [pic(TINTED, ["........", "..GWWG..", "...WW...", "...WW...", "..W..W..", ".WGWWWW.", ".WWWWWW.", "........"]),
+               pic(TINTED, ["........", "..GWWG..", "...WW...", "...WW...", "..W..W..", ".WWWWGW.", ".WWWWWW.", "........"])],
+    "ring": pic(TINTED, ["........", ".....W..", "...GGWG.", "..G..G..", "..G..G..", "...GG...", "........", "........"]),
+    "staff": pic(TINTED, [".....WW.", "....WWW.", "..G.WW..", "...G....", "..G.G...", ".G......", "G.......", "........"]),
+    "wand": pic(TINTED, [".....W..", "..W.W..W", "....WW..", "....WW.W", "...G....", "..GG....", ".GG.....", "........"]),
     "key": pic(TINTED, ["........", "........", ".WW.....", "W..WWWWW", "W..W.W.W", ".WW.....", "........", "........"]),
-    "scroll": pic({"P": "stone4", "p": "stone2", "k": "stone1"}, ["........", ".PPPPPp.", ".PkkkPp.", ".PPPPP..", ".PkkkP..", ".PPPPP..", "pPkkPP..", "pPPPPP.."]),
+    "scroll": pic({"P": "stone4", "p": "stone2", "k": "stone1"}, [".PPPPP..", ".PkPkPp.", ".PPkPkP.", ".PPPPPP.", ".PPPPPP.", ".PkkkkP.", "..pPPPP.", "........"]),
 }
 def dagger(light, dark):
     return pic({"i": light, "I": dark, "y": "gold3", "w": "orange1"}, ["........", "......i.", ".....iI.", "....iI..", ".y.iI...", "..yI....", ".wy.....", "w......."])
 def sword(light, dark):
     return pic({"i": light, "I": dark, "y": "gold3", "w": "orange1"}, [".......i", "......iI", ".....iI.", "....iI..", "y..iI...", ".yiI....", ".wy.....", "w..y...."])
 def arrows(tip):
-    return pic({"t": tip, "w": "gold2", "f": "grey4"}, ["........", "....t..t", "...w..w.", "..w..w..", ".w..w...", "f..f....", "........", "........"])
+    return pic({"t": tip, "w": "orange1", "f": "grey4"}, ["........", "....t..t", "...w..w.", "..w..w..", ".w..w...", "f..f....", "........", "........"])
 def armour(dark, light, rows):
     return pic({"a": dark, "A": light}, rows)
-STEEL = {"i": "slate4", "I": "slate2", "w": "orange1", "W": "gold2", "s": "grey3", "r": "red2", "y": "yellow4", "o": "orange3", "l": "stone2", "b": "sky4", "B": "sky3", "g": "grey2"}
+STEEL = {"i": "slate4", "I": "slate2", "w": "orange1", "W": "orange1", "s": "grey3", "r": "red2", "y": "yellow4", "o": "orange3", "l": "stone2", "b": "sky4", "B": "sky3", "g": "grey2"}
 KINDS = {
     "dagger": dagger("slate4", "slate2"), "venom": dagger("green4", "green2"),
     "sword": sword("slate4", "slate2"), "flame": sword("yellow4", "orange2"),
-    "axe": pic(STEEL, ["..ii....", ".iiIw...", "iiiIw...", ".iiIw...", "..i.w...", "....w...", "....w...", "....w..."]),
+    "axe": pic(STEEL, ["...iI...", "..iI....", "..i.w.i.", "...w.iI.", "..w.II..", ".w......", "w.......", "........"]),
     "chill": pic(STEEL, ["....bbb.", "...bbBbb", "...bBBbb", "....bbb.", "...w....", "..w.....", ".w......", "w......."]),
-    "torch": pic(STEEL, ["...y....", "..yoy...", "..oro...", "...o....", "...w....", "...w....", "...w....", "...w...."]),
+    "torch": pic(STEEL, ["...y.y..", "...yoy..", "..yoroy.", "...oro..", "..ww.o..", ".ww.....", "ww......", "........"]),
     "knives": pic(STEEL, ["........", "........", "..i...i.", ".iI..iI.", ".I...I..", "w...w...", "........", "........"]),
     "spears": pic(STEEL, [".......i", "......iI", ".....w..", "....w...", "...w....", "..w.....", ".w......", "w......."]),
     "javelins": pic(STEEL, ["...i....", "..iIi...", "...W....", "...W....", "...r....", "...W....", "...W....", "...W...."]),
     "shortbow": pic(STEEL, ["........", "..WW....", "..s.W...", "..s..W..", "..s..W..", "..s.W...", "..WW....", "........"]),
     "longbow": pic(STEEL, ["..ww....", "..s.w...", "..s..w..", "..s...w.", "..s...w.", "..s..w..", "..s.w...", "..ww...."]),
-    "crossbow": pic(STEEL, ["...i....", ".wwIww..", "w..w..w.", "sssssss.", "...w....", "...w....", "...w....", "........"]),
+    "crossbow": pic(STEEL, ["i..WWWW.", ".WWW.s..", ".WW.s...", "WW.w....", "W.s.w...", "Ws...w..", "W.....w.", "........"]),
     "sling": pic(STEEL, [".l....l.", ".l....l.", ".l....l.", "..l..l..", "..lssl..", "...ss...", "........", "........"]),
     "arrows": arrows("slate4"), "firearrows": arrows("orange3"), "poisonarrows": arrows("green3"), "slowarrows": arrows("sky3"),
-    "stones": pic(STEEL, ["........", "........", "..sg....", ".sggg.s.", "..gg.sgg", "......g.", "........", "........"]),
+    "stones": pic(STEEL, ["........", "........", "........", "........", "...sg...", "..sggg..", "...ggg..", "........"]),
     "leather": armour("orange1", "orange2", [".a...a..", "aAa.aAa.", "aAAaAAa.", ".aAAAa..", ".aAAAa..", ".aAAAa..", ".aaaaa..", "........"]),
     "scale": armour("slate2", "slate4", [".a...a..", "aaa.aaa.", "aAaAaAa.", ".aAaAa..", ".AaAaA..", ".aAaAa..", ".aaaaa..", "........"]),
     "banded": armour("slate2", "slate4", [".a...a..", "aaa.aaa.", "AAAAAAA.", ".aaaaa..", ".AAAAA..", ".aaaaa..", ".AAAAA..", "........"]),
@@ -396,7 +396,7 @@ KINDS = {
 # A trap found: a spike in the colour of what it lets out, a bell that
 # rings, and a hatch.
 def spike(dark, light):
-    return pic({"c": dark, "C": light}, ["........", "...C....", "..CcC...", "..ccc...", ".ccccc..", ".ccccc..", "ccccccc.", "........"])
+    return pic({"c": dark, "C": light}, ["........", "...Cc...", "...cc...", "..Cccc..", "..cccc..", ".cccccc.", ".cccccc.", "........"])
 TRAPS = {
     "caustic": spike("lime2", "lime4"), "confusion": spike("violet2", "violet4"), "fire": spike("red2", "yellow4"),
     "smoke": spike("grey2", "grey4"), "paralysis": spike("yellow2", "yellow4"), "spores": spike("magenta2", "magenta4"),
