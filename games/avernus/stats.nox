@@ -97,6 +97,8 @@ fun refresh(actor) {
   for item in [actor.weapon, actor.armour] .. actor.rings {
     if item != nil { all ..= magic.mods(item); }
   }
+  // What shines in the hand (a torch) adds to one's light.
+  if actor.weapon != nil and actor.weapon.kind.light != nil { all ..= [[light = ["plus", actor.weapon.kind.light]]]; }
   for mods in all {
     for stat, mod in mods {
       actor[stat] = if mod[0] == "times" { actor[stat] * mod[1] } else { actor[stat] + mod[1] };
