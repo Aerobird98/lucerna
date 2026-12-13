@@ -45,6 +45,8 @@ PALETTE = {
     "2": (224, 80, 80, 255),    # B,
     "3": (88, 136, 240, 255),   # X,
     "4": (240, 200, 64, 255),   # Y
+    "5": (48, 52, 68, 255),     # the dark buttons of a PlayStation controller,
+    "6": (240, 150, 190, 255),  # and its square
 }
 
 WALL = [
@@ -239,6 +241,16 @@ LETTERS = {
     "L": ["k..", "k..", "k..", "k..", "kkk"],
     "R": ["kk.", "k.k", "kk.", "k.k", "k.k"],
     "T": ["kkk", ".k.", ".k.", ".k.", ".k."],
+    "1": [".k.", "kk.", ".k.", ".k.", "kkk"],
+    "2": ["kk.", "..k", ".k.", "k..", "kkk"],
+    "3": ["kk.", "..k", ".k.", "..k", "kk."],
+    "Z": ["kkk", "..k", ".k.", "k..", "kkk"],
+    "cross": ["...", "k.k", ".k.", "k.k", "..."],
+    "circle": [".k.", "k.k", "k.k", "k.k", ".k."],
+    "square": ["...", "kkk", "k.k", "kkk", "..."],
+    "triangle": ["...", ".k.", "k.k", "kkk", "..."],
+    "plus": ["...", ".k.", "kkk", ".k.", "..."],
+    "minus": ["...", "...", "kkk", "...", "..."],
     "start": ["kkk", "...", "kkk", "...", "kkk"],
     "view": ["...", "kk.", "kkk", ".kk", "..."],
 }
@@ -269,6 +281,25 @@ GLYPHS = {
     "pad_ls": on(DISC, "I", ["L"], "e"), "pad_rs": on(DISC, "I", ["R"], "e"),
     "pad_start": on(DISC, "I", ["start"], "e"), "pad_view": on(DISC, "I", ["view"], "e"),
 }
+# The same buttons as other controllers mark them, in the same order: a
+# row of the sheet each (ui.nox PAD_KINDS). The places are the same, so on
+# a Nintendo controller the lower button of the four, pad_a, shows a B.
+PLAYSTATION = dict(GLYPHS)
+PLAYSTATION.update({
+    "pad_a": on(DISC, "5", ["cross"], "3"), "pad_b": on(DISC, "5", ["circle"], "2"),
+    "pad_x": on(DISC, "5", ["square"], "6"), "pad_y": on(DISC, "5", ["triangle"], "1"),
+    "pad_lb": on(PLATE, "i", ["L", "1"], "k"), "pad_rb": on(PLATE, "i", ["R", "1"], "k"),
+    "pad_lt": on(PLATE, "I", ["L", "2"], "e"), "pad_rt": on(PLATE, "I", ["R", "2"], "e"),
+    "pad_ls": on(PLATE, "I", ["L", "3"], "e"), "pad_rs": on(PLATE, "I", ["R", "3"], "e"),
+})
+NINTENDO = dict(GLYPHS)
+NINTENDO.update({
+    "pad_a": on(DISC, "i", ["B"], "k"), "pad_b": on(DISC, "i", ["A"], "k"),
+    "pad_x": on(DISC, "i", ["Y"], "k"), "pad_y": on(DISC, "i", ["X"], "k"),
+    "pad_lb": on(PLATE, "i", ["L"], "k"), "pad_rb": on(PLATE, "i", ["R"], "k"),
+    "pad_lt": on(PLATE, "I", ["Z", "L"], "e"), "pad_rt": on(PLATE, "I", ["Z", "R"], "e"),
+    "pad_start": on(DISC, "I", ["plus"], "e"), "pad_view": on(DISC, "I", ["minus"], "e"),
+})
 
 TILES = [WALL, FLOOR, DOOR, OPEN_DOOR, STAIRS] + TORCH + FUNGUS + GRASS + [VENT] + FIRE + [LOCKED, ALTAR, CAGE, BARRICADE] + WATER + DEEP + [CHASM, BRIDGE, TRAP]
 FIRST_ICON = 32
@@ -276,7 +307,8 @@ assert len(TILES) <= FIRST_ICON
 TILES += [EMPTY] * (FIRST_ICON - len(TILES)) + list(ICONS.values())
 FIRST_GLYPH = 48
 assert len(TILES) <= FIRST_GLYPH
-TILES += [EMPTY] * (FIRST_GLYPH - len(TILES)) + list(GLYPHS.values())
+TILES += [EMPTY] * (FIRST_GLYPH - len(TILES)) + list(GLYPHS.values()) + list(PLAYSTATION.values()) + list(NINTENDO.values())
+assert len(GLYPHS) == 16
 
 here = os.path.dirname(__file__)
 font = Image.open(os.path.join(here, "font.png")).convert("RGBA")

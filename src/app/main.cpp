@@ -155,6 +155,24 @@ std::optional<Pad::Button> padButton(Uint8 button) {
     }
 }
 
+// What a controller's buttons are marked with, for a game that shows them:
+// the key a controller presses when it is another kind than the last.
+const char *padKind(SDL_JoystickID which) {
+    switch (SDL_GetGamepadTypeForID(which)) {
+        case SDL_GAMEPAD_TYPE_PS3:
+        case SDL_GAMEPAD_TYPE_PS4:
+        case SDL_GAMEPAD_TYPE_PS5:
+            return "pad_kind_playstation";
+        case SDL_GAMEPAD_TYPE_NINTENDO_SWITCH_PRO:
+        case SDL_GAMEPAD_TYPE_NINTENDO_SWITCH_JOYCON_LEFT:
+        case SDL_GAMEPAD_TYPE_NINTENDO_SWITCH_JOYCON_RIGHT:
+        case SDL_GAMEPAD_TYPE_NINTENDO_SWITCH_JOYCON_PAIR:
+            return "pad_kind_nintendo";
+        default:
+            return "pad_kind_xbox";
+    }
+}
+
 std::optional<Pad::Axis> padAxis(Uint8 axis) {
     switch (axis) {
         case SDL_GAMEPAD_AXIS_LEFTX:
@@ -362,6 +380,16 @@ int main(int argc, char **argv) {
             if (script.failed()) return;
             for (const std::string &name : keys) script.key(name);
         };
+        // The kind of the controller that pressed last, told before its keys.
+        std::string kind;
+        auto pressFrom = [&](SDL_JoystickID which, const std::vector<std::string> &keys) {
+            if (keys.empty()) return;
+            if (const char *now = padKind(which); kind != now) {
+                kind = now;
+                press({kind});
+            }
+            press(keys);
+        };
         Uint64 last = SDL_GetTicksNS();
         Uint64 start = last;
         bool running = true;
@@ -385,9 +413,9 @@ int main(int argc, char **argv) {
                 } else if (event.type == SDL_EVENT_GAMEPAD_REMOVED) {
                     if (SDL_Gamepad *gone = SDL_GetGamepadFromID(event.gdevice.which)) SDL_CloseGamepad(gone);
                 } else if (event.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN || event.type == SDL_EVENT_GAMEPAD_BUTTON_UP) {
-                    if (auto button = padButton(event.gbutton.button)) press(pad.button(*button, event.gbutton.down));
+                    if (auto button = padButton(event.gbutton.button)) pressFrom(event.gbutton.which, pad.button(*button, event.gbutton.down));
                 } else if (event.type == SDL_EVENT_GAMEPAD_AXIS_MOTION) {
-                    if (auto axis = padAxis(event.gaxis.axis)) press(pad.axis(*axis, event.gaxis.value / 32767.0));
+                    if (auto axis = padAxis(event.gaxis.axis)) pressFrom(event.gaxis.which, pad.axis(*axis, event.gaxis.value / 32767.0));
                 } else if (event.type == SDL_EVENT_MOUSE_MOTION) {
                     SDL_ConvertEventToRenderCoordinates(renderer, &event);
                     send(pointer.move(view.cellAt(event.motion.x, event.motion.y)));

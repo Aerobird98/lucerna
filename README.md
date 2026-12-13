@@ -140,6 +140,12 @@ directions, `pad_up`, `pad_upright`, `pad_right`, `pad_downright`,
 again and again while kept, as a key kept down repeats. The right stick is
 the same as `pad2_up` and so on. What the keys do is the game's.
 
+Before the first key of a controller, and whenever one of another kind
+takes over, comes a key that says what its buttons are marked with:
+`pad_kind_xbox`, `pad_kind_playstation` or `pad_kind_nintendo` (any other
+kind counts as Xbox). The names of the buttons stay those of their places:
+`pad_a` is the lower button of the four on every controller.
+
 A callback that runs for too long (about a hundred million loop turns and
 calls) is stopped with an error, so a script stuck in a loop cannot freeze
 the window.
