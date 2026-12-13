@@ -164,7 +164,7 @@ LOCKED = [
     "dIIIIIId",
     "diiiiiid",
     "diiiiiid",
-    "diiiiyyd",
+    "diiiiJJd",
     "diiiiiid",
     "diiiiiid",
     "diiiiiid",
