@@ -162,6 +162,9 @@ class Walk {
         return turn.instead(Fall());
       }
     }
+    // Nor is there a way onto anything else that is no floor (a torch
+    // on its wall).
+    if not map->passable(x, y) { return turn.fail("There is a wall in the way."); }
     // No cutting corners, as the paths do not.
     if self.dx != 0 and self.dy != 0 and
         (not map->passable(actor.x + self.dx, actor.y) or not map->passable(actor.x, actor.y + self.dy)) {
