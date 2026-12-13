@@ -5,6 +5,10 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.67.2 (2026-12-14)
+
+- Avernus: the palette and the tiles of the level are its own again, as they were before 0.67.0 (brown walls of stone, wooden doors, grass and shallows on black, red in the fire); the vents and the glass of a potion still move
+
 ## 0.67.1 (2026-12-14)
 
 - Avernus: the pictures of the hero and the monsters are gone from the sheet, with the switch that showed them: they are characters in both views. The fire is orange again, not the crimson of the new palette
