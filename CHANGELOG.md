@@ -7,7 +7,7 @@ the version adds its line here.
 
 ## 0.65.1 (2026-12-13)
 
-- Avernus: the letters on the light buttons of a controller (LB, RB, L1, R1, L, R and the four of a Nintendo controller) are dark slate (6 to 1 against the button), not black, which was lost against the game's black
+- Avernus: the pictures of a controller's buttons read better. The letters on the light buttons (LB, RB, L1, R1, L, R and the four of a Nintendo controller) are dark slate, not black, which was lost against the game's black; the dark buttons are a shade darker under their white letters, and the cross and circle of a PlayStation controller a shade lighter. Every letter and sign is now 5 to 1 or more against its button
 
 ## 0.65.0 (2026-12-13)
 
