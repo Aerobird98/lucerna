@@ -23,6 +23,7 @@
 //   when about to die. A breed knows some items from the start, and may
 //   or may not learn the rest by using them (learns.items).
 // - It fights by the rules of tactics.nox, the same as the hero's autopilot.
+// - One whose breed `bursts` lets a gas out when it dies (the bloats).
 // - Each makes the moves of its breed (moves.nox), and learns those its
 //   breed lists in learns.moves by seeing them made, as the hero does.
 import turn;
@@ -34,6 +35,7 @@ import items;
 import stats;
 import moves;
 import tactics;
+import terrain;
 import rules;
 
 def BREEDS = [
@@ -72,6 +74,53 @@ def BREEDS = [
     carries = true, throws = false, knows = ["healing", "firebolt", "slowness"], learns = [items = true, moves = ["howl", "lunge"]], curiosity = 0.3,
     moves = ["firebolt", "slowness"],
     about = "A goblin that knows a few spells, and reads scrolls of them too."
+  ],
+  troll = [
+    name = "cave troll", glyph = "T", color = "#8090a0",
+    hp = 35, strength = 18, accuracy = 70, defense = 5, damage = [5, 9], speed = 8,
+    verb = "smashes", depth = 4, group = [1, 1], asleep = 0.7, sight = 8, darkvision = 4,
+    flees = false, regen = 6,
+    carries = false, throws = false, knows = [], learns = [items = false, moves = []], curiosity = 0,
+    moves = [],
+    about = "A cave troll is slow and sleeps a lot, but one blow of its fist is worth four of a goblin's."
+  ],
+  // The bloats do no harm themselves (damage 0: such a one only comes
+  // close); what they are full of does, when they burst.
+  bloat = [
+    name = "bloat", glyph = "b", color = "#70c040",
+    hp = 4, strength = 1, accuracy = 0, defense = 0, damage = [0, 0], speed = 6,
+    verb = "bumps", depth = 4, group = [1, 2], asleep = 0.2, sight = 10, darkvision = 3,
+    flees = false, regen = 20, bursts = [gas = "caustic", volume = 150],
+    carries = false, throws = false, knows = [], learns = [items = false, moves = []], curiosity = 0,
+    moves = [],
+    about = "A bladder of caustic gas that drifts slowly toward you. It does no harm until it bursts: kill it from afar, or where the gas has room."
+  ],
+  giddy = [
+    name = "giddy bloat", glyph = "b", color = "#e080c0",
+    hp = 4, strength = 1, accuracy = 0, defense = 0, damage = [0, 0], speed = 6,
+    verb = "bumps", depth = 5, group = [1, 1], asleep = 0.2, sight = 10, darkvision = 3,
+    flees = false, regen = 20, bursts = [gas = "confusion", volume = 150],
+    carries = false, throws = false, knows = [], learns = [items = false, moves = []], curiosity = 0,
+    moves = [],
+    about = "A bloat full of confusion gas: whoever breathes it staggers about, friend or foe."
+  ],
+  marsh = [
+    name = "marsh bloat", glyph = "b", color = "#c0a040",
+    hp = 4, strength = 1, accuracy = 0, defense = 0, damage = [0, 0], speed = 6,
+    verb = "bumps", depth = 6, group = [1, 1], asleep = 0.2, sight = 10, darkvision = 3,
+    flees = false, regen = 20, bursts = [gas = "methane", volume = 100],
+    carries = false, throws = false, knows = [], learns = [items = false, moves = []], curiosity = 0,
+    moves = [],
+    about = "A bloat full of marsh gas, harmless to breathe. Keep fire away from where it burst."
+  ],
+  shade = [
+    name = "shade", glyph = "S", color = "#7060a0",
+    hp = 30, strength = 12, accuracy = 80, defense = 8, damage = [4, 8], speed = turn.NORMAL,
+    verb = "claws", depth = 7, group = [1, 1], asleep = 0.2, sight = 12, darkvision = 12,
+    flees = false, regen = 8,
+    carries = false, throws = false, knows = [], learns = [items = false, moves = []], curiosity = 0,
+    moves = ["gloom"],
+    about = "A thing of the dark, which it sees through as you see by your lamp."
   ]
 ];
 
@@ -151,6 +200,12 @@ class Monster is turn.Actor {
     if self.hp <= 0 {
       game->count("%(self.breed.name) dies");
       game->scatter(self);
+      // What it was full of comes out.
+      var bursts = self.breed.bursts;
+      if bursts != nil {
+        terrain.release(game, bursts.gas, self.x, self.y, bursts.volume);
+        if game->seesCell(game.hero, self.x, self.y) { game->say("%(self.Name) bursts in a cloud of %(terrain.GASES[bursts.gas].name)!"); }
+      }
       return;
     }
     self->wake(game);
@@ -218,6 +273,8 @@ class Monster is turn.Actor {
       return actions.Rest();
     }
 
+    // One that can do no harm only comes close.
+    if close and self.damage[1] <= 0 { return actions.Rest(); }
     if self.target == nil { return self->wander(game); }
     if sees {
       return tactics.attack(game, self, hero, game->toHero(), self.pack, game.dice);
