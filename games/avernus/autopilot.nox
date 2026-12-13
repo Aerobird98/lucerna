@@ -515,8 +515,10 @@ class Auto is Pilot {
       self.resting = false;
       var afraid = for condition in hero.conditions { if condition.key == "frightened" { condition } };
       if (#afraid > 0 or hero.hp * rules.pilot.fleeAt <= hero.maxHp) and not tactics.outrun(hero, threats) {
-        var away = escape(game, threats);
         self.doing = "fleeing";
+        var out = tactics.slip(game, hero, threats[0]);
+        if out != nil { return out; }
+        var away = escape(game, threats);
         if away != nil { return away; }
       }
       self.doing = "fighting";
