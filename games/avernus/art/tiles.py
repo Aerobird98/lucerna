@@ -73,9 +73,9 @@ PALETTE = {
     "J": "slate0",   # the letters on its light buttons,
     "K": "slate1",   # its dark buttons,
     "7": "blue3",    # the cross of a PlayStation controller and
-    "8": "red3",     # its circle,
+    "8": "orange3",  # its circle,
     "5": "slate0",   # the dark buttons of a PlayStation controller,
-    "6": "pink3",    # and its square
+    "6": "magenta3", # and its square
 }
 PALETTE = {c: None if name is None else COLOURS[name] for c, name in PALETTE.items()}
 # What is written on a button has to read: 4.5 to 1 against it or more.
@@ -272,7 +272,8 @@ REPLAY = {
 }
 
 # The buttons of a controller, in the order of GLYPHS in ui.nox: a letter
-# of 3 by 5 pixels on a disc or a plate of 7 by 7.
+# of 3 by 5 pixels on a disc or a plate of 7 by 7 (the signs of a
+# PlayStation controller are 5 by 5).
 LETTERS = {
     "A": [".k.", "k.k", "kkk", "k.k", "k.k"],
     "B": ["kk.", "k.k", "kk.", "k.k", "kk."],
@@ -285,10 +286,10 @@ LETTERS = {
     "2": ["kk.", "..k", ".k.", "k..", "kkk"],
     "3": ["kk.", "..k", ".k.", "..k", "kk."],
     "Z": ["kkk", "..k", ".k.", "k..", "kkk"],
-    "cross": ["...", "k.k", ".k.", "k.k", "..."],
-    "circle": [".k.", "k.k", "k.k", "k.k", ".k."],
-    "square": ["...", "kkk", "k.k", "kkk", "..."],
-    "triangle": ["...", ".k.", "k.k", "kkk", "..."],
+    "cross": ["k...k", ".k.k.", "..k..", ".k.k.", "k...k"],
+    "circle": [".kkk.", "k...k", "k...k", "k...k", ".kkk."],
+    "square": ["kkkkk", "k...k", "k...k", "k...k", "kkkkk"],
+    "triangle": ["..k..", ".k.k.", ".k.k.", "k...k", "kkkkk"],
     "plus": ["...", ".k.", "kkk", ".k.", "..."],
     "minus": ["...", "...", "kkk", "...", "..."],
     "start": ["kkk", "...", "kkk", "...", "kkk"],
@@ -297,7 +298,7 @@ LETTERS = {
 def on(shape, colour, letters, ink):
     rows = [[colour if c == "#" else "." for c in row] for row in shape]
     for n, name in enumerate(letters):
-        left = 2 if len(letters) == 1 else n * 4
+        left = (7 - len(LETTERS[name][0])) // 2 if len(letters) == 1 else n * 4
         for y, row in enumerate(LETTERS[name]):
             for x, c in enumerate(row):
                 if c == "k":

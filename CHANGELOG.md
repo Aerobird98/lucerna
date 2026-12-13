@@ -8,6 +8,7 @@ the version adds its line here.
 ## 0.67.1 (2026-12-14)
 
 - Avernus: the pictures of the hero and the monsters are gone from the sheet, with the switch that showed them: they are characters in both views. The fire is orange again, not the crimson of the new palette
+- Avernus: the signs of a PlayStation controller are larger (5 by 5 pixels) and further apart in colour: the circle is orange and the square magenta, which were too alike
 
 ## 0.67.0 (2026-12-14)
 
