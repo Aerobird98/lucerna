@@ -39,18 +39,17 @@ for name, colour in COLOURS.items():
 PALETTE = {
     ".": None,
     "k": "black",
-    "s": "grey1",    # stone
-    "S": "grey2",
-    "d": "grey0",    # mortar, and what frames a door
+    "s": "stone1",   # stone
+    "S": "stone2",
+    "d": "stone0",   # mortar, and what frames a door
     "f": "grey1",    # a speck of the floor
-    "w": "stone1",   # wood
-    "W": "stone0",
+    "w": "orange1",  # wood
+    "W": "orange0",
     "y": "yellow4",  # flame
     "o": "orange3",
-    "r": "orange2",
-    "g": "green1",   # grass, on
+    "r": "red2",
+    "g": "lime2",    # grass
     "G": "lime1",
-    "q": "green0",   # its ground
     "t": "teal3",    # fungus
     "T": "teal1",
     "v": "stone2",   # vent
@@ -64,7 +63,6 @@ PALETTE = {
     "b": "blue3",    # water
     "B": "blue1",
     "n": "blue0",    # deep
-    "m": "slate0",   # the shallows
     "c": "slate1",   # chasm
     "1": "green3",   # the buttons of a controller: A,
     "2": "red2",     # B,
@@ -83,44 +81,44 @@ for ink, button in ["k1", "k2", "k3", "k4", "Ji", "eK", "75", "85", "65", "15"]:
     assert contrast(PALETTE[ink], PALETTE[button]) >= 4.5, (ink, button, contrast(PALETTE[ink], PALETTE[button]))
 
 WALL = [
-    "SSSSSSSd",
-    "sssssssd",
-    "sssssssd",
-    "dddddddd",
     "SSSdSSSS",
     "sssdssss",
-    "sssdssss",
     "dddddddd",
+    "SdSSSSdS",
+    "sdssssds",
+    "dddddddd",
+    "SSSSdSSS",
+    "ssssdsss",
 ]
 FLOOR = [
-    "........",
-    "........",
     "........",
     "...f....",
     "........",
     "........",
+    "......f.",
     "........",
+    ".f......",
     "........",
 ]
 DOOR = [
-    "ddwwwwdd",
+    "dWWWWWWd",
+    "dwwWwwwd",
+    "dwwWwwwd",
+    "dwwWwyyd",
     "dwwWwwwd",
     "dwwWwwwd",
     "dwwWwwwd",
-    "dwwWwywd",
-    "dwwWwwwd",
-    "dwwWwwwd",
-    "dwwWwwwd",
+    "dWWWWWWd",
 ]
 OPEN_DOOR = [
-    "ddwwwwdd",
-    "dw....wd",
-    "dw....wd",
-    "dw....wd",
-    "dw....wd",
-    "dw....wd",
-    "dw....wd",
-    "dw....wd",
+    "dW.....d",
+    "dw.....d",
+    "dw.....d",
+    "dw.....d",
+    "dw.....d",
+    "dw.....d",
+    "dw.....d",
+    "dW.....d",
 ]
 STAIRS = [
     "EEEEEEEE",
@@ -149,8 +147,8 @@ FUNGUS = [
     ["........", ".T...t..", "tTt..T..", ".t....T.", "....tTt.", ".T...t..", "tTt.....", ".t...T..",],
 ]
 GRASS = [
-    ["qqqqqqqq", "qgqqqqgq", "qgqgqqgq", "gGqgqgGq", "GqqGqGqq", "qqqGqqqq", "gqqqqgqq", "GqqqqGqq",],
-    ["qqqqqqqq", "qqgqqqqg", "qgqqgqgq", "gGqgqgGq", "GqqGqGqq", "qqqGqqqq", "qgqqqqgq", "GqqqqGqq",],
+    ["........", ".g....g.", ".g.g..g.", "gG.g.gG.", "G..G.G..", "...G....", "g....g..", "G....G..",],
+    ["........", "..g....g", ".g..g.g.", "gG.g.gG.", "G..G.G..", "...G....", ".g....g.", "G....G..",],
 ]
 VENT = [
     ["........", "..VVVV..", ".VvvvvV.", ".VvkkvV.", ".VvkkvV.", ".VvvvvV.", "..VVVV..", "........",],
@@ -203,8 +201,8 @@ BARRICADE = [
     "W.w..W.w",
 ]
 WATER = [
-    ["mmmmmmmm", "mbbmmmmm", "bmmbmmbb", "mmmmbbmm", "mmmmmmmm", "mmbbmmmm", "mbmmbmbb", "mmmmmbmm",],
-    ["mmmmmmmm", "mmbbmmmm", "mbmmbmbb", "mmmmmbmm", "mmmmmmmm", "mbbmmmmm", "bmmbmmbb", "mmmmbbmm",],
+    ["........", ".bb.....", "b..b..bb", "....bb..", "........", "..bb....", ".b..b.bb", ".....b..",],
+    ["........", "..bb....", ".b..b.bb", ".....b..", "........", ".bb.....", "b..b..bb", "....bb..",],
 ]
 DEEP = [
     ["nnnnnnnn", "nBBnnnnn", "BnnBnnBB", "nnnnBBnn", "nnnnnnnn", "nnBBnnnn", "nBnnBnBB", "nnnnnBnn",],
@@ -375,7 +373,7 @@ def arrows(tip):
     return pic({"t": tip, "w": "gold2", "f": "grey4"}, ["........", "....t..t", "...w..w.", "..w..w..", ".w..w...", "f..f....", "........", "........"])
 def armour(dark, light, rows):
     return pic({"a": dark, "A": light}, rows)
-STEEL = {"i": "slate4", "I": "slate2", "w": "orange1", "W": "gold2", "s": "grey3", "r": "orange2", "y": "yellow4", "o": "orange3", "l": "stone2", "b": "sky4", "B": "sky3", "g": "grey2"}
+STEEL = {"i": "slate4", "I": "slate2", "w": "orange1", "W": "gold2", "s": "grey3", "r": "red2", "y": "yellow4", "o": "orange3", "l": "stone2", "b": "sky4", "B": "sky3", "g": "grey2"}
 KINDS = {
     "dagger": dagger("slate4", "slate2"), "venom": dagger("green4", "green2"),
     "sword": sword("slate4", "slate2"), "flame": sword("yellow4", "orange2"),
@@ -400,7 +398,7 @@ KINDS = {
 def spike(dark, light):
     return pic({"c": dark, "C": light}, ["........", "...C....", "..CcC...", "..ccc...", ".ccccc..", ".ccccc..", "ccccccc.", "........"])
 TRAPS = {
-    "caustic": spike("lime2", "lime4"), "confusion": spike("violet2", "violet4"), "fire": spike("orange2", "yellow4"),
+    "caustic": spike("lime2", "lime4"), "confusion": spike("violet2", "violet4"), "fire": spike("red2", "yellow4"),
     "smoke": spike("grey2", "grey4"), "paralysis": spike("yellow2", "yellow4"), "spores": spike("magenta2", "magenta4"),
     "alarm": pic({"c": "gold3", "C": "yellow4"}, ["...C....", "..ccc...", "..cCc...", ".ccCcc..", ".ccccc..", "ccccccc.", "...C....", "........"]),
     "trapdoor": pic({"w": "orange1", "d": "stone1", "k": "grey0"}, ["........", ".wwwwww.", ".wddddw.", ".wdkkdw.", ".wdkkdw.", ".wddddw.", ".wwwwww.", "........"]),
