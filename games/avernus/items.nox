@@ -7,7 +7,7 @@ import math;
 import magic;
 import rules;
 
-def GLYPHS = [potion = "!", scroll = "?", weapon = "(", armour = "[", ring = "=", key = "-"];
+def GLYPHS = [potion = "!", scroll = "?", weapon = "(", armour = "[", ring = "=", key = "-", ammo = "/"];
 
 // What an item weighs, in points of strength it takes to carry it: by its
 // category, or its kind's own weight. What an actor carries all together
@@ -130,6 +130,53 @@ def KINDS = [
     damage = [9, 15], accuracy = 80,
     about = "A heavy axe: it hits hardest, when it hits."
   ],
+  // What shoots (see loaded and game.shoot): a weapon poor in the hand,
+  // with what it `shoots` and the damage of a `shot`. Carried, with
+  // something to shoot, it is what the move "shot" needs.
+  shortbow = [
+    category = "weapon", strength = 12, weight = 1, name = "short bow", article = "a ", frequency = 3,
+    damage = [1, 2], accuracy = 90, shoots = "arrows", shot = [2, 5],
+    about = "A light bow that shoots arrows. In the hand it is a poor stick."
+  ],
+  longbow = [
+    category = "weapon", strength = 14, weight = 2, name = "long bow", article = "a ", frequency = 2,
+    damage = [1, 2], accuracy = 85, shoots = "arrows", shot = [3, 8],
+    about = "A bow as tall as its archer: its arrows hit hard, in strong hands."
+  ],
+  crossbow = [
+    category = "weapon", strength = 13, weight = 3, name = "crossbow", article = "a ", frequency = 1,
+    damage = [1, 3], accuracy = 100, shoots = "arrows", shot = [4, 6],
+    about = "Heavy, and it shoots straight: its bolts seldom miss."
+  ],
+  sling = [
+    category = "weapon", strength = 8, weight = 1, name = "sling", article = "a ", frequency = 3,
+    damage = [1, 1], accuracy = 80, shoots = "stones", shot = [1, 4],
+    about = "A strip of leather that throws stones. Anyone is strong enough for it."
+  ],
+  // What is shot: one item is a number of them (count: how many are
+  // found together). fits: what it is shot from, if not its own key.
+  // breaks: the chance one is lost when shot. gives and turns: the
+  // condition it leaves on whom it hits; fire: it sets alight.
+  arrows = [
+    category = "ammo", name = "arrow", frequency = 6, count = [6, 12], breaks = 0.5,
+    about = "Arrows for a bow. One that is shot may be picked up again, if it did not break."
+  ],
+  firearrows = [
+    category = "ammo", name = "fire arrow", fits = "arrows", frequency = 2, count = [3, 6], breaks = 1, fire = true, tint = "#ff7020",
+    about = "Arrows wrapped in pitch: whoever one hits catches fire, and so does dry grass where it lands."
+  ],
+  poisonarrows = [
+    category = "ammo", name = "poisoned arrow", fits = "arrows", frequency = 2, count = [3, 6], breaks = 0.5, gives = "poisoned", turns = 6, tint = "#60c040",
+    about = "Arrows dipped in poison."
+  ],
+  slowarrows = [
+    category = "ammo", name = "slowing arrow", fits = "arrows", frequency = 2, count = [3, 6], breaks = 0.5, gives = "slowed", turns = 10, tint = "#8080c0",
+    about = "Arrows with a barbed, heavy head: whoever one hits drags it along for a while."
+  ],
+  stones = [
+    category = "ammo", name = "stone", frequency = 4, count = [5, 10], breaks = 0.2,
+    about = "Round stones for a sling."
+  ],
   leather = [
     category = "armour", strength = 10, weight = 2, name = "leather armour", article = "", frequency = 0,
     armour = 3, about = "Light armour of boiled leather."
@@ -234,6 +281,14 @@ fun damageOf(item, strength) {
     math.max(1, math.round(magic.damage(item, damage[1] * bonus(item, strength))))
   ];
 }
+// The damage of a shot from a weapon that shoots.
+fun shotOf(item, strength) {
+  var damage = item.kind.shot;
+  return [
+    math.max(1, math.round(magic.damage(item, damage[0] * bonus(item, strength)))),
+    math.max(1, math.round(magic.damage(item, damage[1] * bonus(item, strength))))
+  ];
+}
 fun accuracyOf(item, strength) { return math.round(magic.accuracy(item, item.kind.accuracy * bonus(item, strength))); }
 fun armourOf(item, strength) { return math.max(0, math.round(magic.armour(item, item.kind.armour + enchantOf(item, strength)))); }
 
@@ -263,6 +318,36 @@ fun keyOf(actor) {
 // Whether an actor is using an item: holding, wearing or on a finger.
 fun inUse(actor, item) { return item == actor.weapon or item == actor.armour or item in actor.rings; }
 
+// Whether something is shot from a weapon.
+fun fits(ammo, weapon) {
+  return ammo.kind.category == "ammo" and weapon.kind.shoots != nil and (ammo.key == weapon.kind.shoots or ammo.kind.fits == weapon.kind.shoots);
+}
+
+// What an actor would shoot with, and what: [weapon, ammo] of its
+// backpack, or nil if it has not both. The weapon whose shot is worth the
+// most in its hands (it need not be held), and for it what the actor has
+// at the ready (its `quiver`: an item of the kind used last, or chosen),
+// else the first that fits.
+fun loaded(actor) {
+  var best = nil;
+  var most = 0;
+  for weapon in actor.backpack {
+    if weapon.kind.shoots == nil { continue; }
+    var ammo = nil;
+    for item in actor.backpack {
+      if fits(item, weapon) and (ammo == nil or item == actor.quiver) { ammo = item; }
+    }
+    if ammo == nil { continue; }
+    var damage = shotOf(weapon, actor.strength);
+    var value = (damage[0] + damage[1]) * accuracyOf(weapon, actor.strength);
+    if value > most {
+      most = value;
+      best = [weapon, ammo];
+    }
+  }
+  return best;
+}
+
 class Item {
   var key, kind;
   var x = 0;
@@ -277,12 +362,13 @@ class Item {
   var vault;           // One of a vault's things: the place of the vault in
                        // the level's machines, plus 1.
   var trap;            // The same of the machine whose trap taking it springs.
+  var count = 1;       // How many of them it is: what is shot comes in numbers.
 
   fun init(self, key) {
     self.key = key;
     self.kind = KINDS[key];
     if self.kind.category == "ring" { self.suffix = key; }
-    if self.kind.category == "key" { self.revealed = true; }   // Nothing to learn about.
+    if self.kind.category == "key" or self.kind.category == "ammo" { self.revealed = true; }   // Nothing to learn about.
     self.strength = self.kind.strength;
   }
 
@@ -326,6 +412,10 @@ class Item {
         return "a %(sign)%(self.enchant) ring of %(kind.name)";
       }
     }
+    if kind.category == "ammo" {
+      if self.count == 1 { return (if "aeiou"->find(kind.name[0]) != nil { "an " } else { "a " }) .. kind.name; }
+      return "%(self.count) %(kind.name)s";
+    }
     var name = kind.name;
     if self.prefix != nil { name = magic.PREFIXES[self.prefix].name .. " " .. name; }
     if self.enchant != 0 {
@@ -340,7 +430,7 @@ class Item {
   // strength: the reader's, for how well a weapon or armour would serve.
   fun describe(self, lore, strength) {
     var kind = self.kind;
-    if kind.category == "key" { return kind.about; }
+    if kind.category == "key" or kind.category == "ammo" { return kind.about; }
     if kind.category == "potion" or kind.category == "scroll" {
       if not lore->knows(self.key) { return "You do not know what it does until you try it."; }
       return kind.about;
@@ -361,7 +451,12 @@ class Item {
     var needs = " It weighs %(weightOf(self)) and needs a strength of %(self.strength)" .. (if strength < self.strength { ", %(self.strength - strength) more than yours." } else { "." });
     if kind.category == "weapon" {
       var damage = damageOf(self, strength);
-      return "%(text)%(needs) Damage %(damage[0])-%(damage[1]), accuracy %(accuracyOf(self, strength))%.";
+      var shot = "";
+      if kind.shoots != nil {
+        var far = shotOf(self, strength);
+        shot = " A shot does %(far[0])-%(far[1]).";
+      }
+      return "%(text)%(needs) Damage %(damage[0])-%(damage[1]), accuracy %(accuracyOf(self, strength))%.%(shot)";
     }
     return "%(text)%(needs) Armour %(armourOf(self, strength)).";
   }
@@ -403,7 +498,8 @@ fun choose(actor) {
         if item.key == "healing" and actor.lore->knows("healing") and actor.hp * rules.pilot.healAt <= actor.maxHp { return item; }
       }
       "weapon" {
-        if actor.weapon == nil or worth(item, actor.strength) > worth(actor.weapon, actor.strength) { return item; }
+        // What shoots is carried, not held.
+        if item.kind.shoots == nil and (actor.weapon == nil or worth(item, actor.strength) > worth(actor.weapon, actor.strength)) { return item; }
       }
       "armour" {
         if actor.armour == nil or armourOf(item, actor.strength) > armourOf(actor.armour, actor.strength) { return item; }
@@ -453,7 +549,7 @@ fun missile(actor) {
     if item.kind.harmful == true and actor.lore->knows(item.key) { return item; }
   }
   for item in actor.backpack {
-    if item.kind.category == "weapon" and item != actor.weapon { return item; }
+    if item.kind.category == "weapon" and item != actor.weapon and item.kind.shoots == nil { return item; }
   }
   return nil;
 }
@@ -477,8 +573,8 @@ fun gamble(actor, danger, calm, dice) {
   return nil;
 }
 
-// A random item for a level, weighted by frequency. As in Brogue, two in
-// five weapons and armours are enchanted, half of those for the worse; the
+// A random item for a level, weighted by frequency. Three in
+// five weapons and armours are enchanted, two in five of those for the worse; the
 // others may carry a suffix, more likely the weaker they are. A ring is
 // cursed (below zero) one time in three. only: the categories to pick
 // from, or nil for any.
@@ -507,6 +603,7 @@ fun random(dice, depth, kinds, only) {
         "ring" {
           item.enchant = dice->int(rules.items.enchant[0], rules.items.enchant[1]) * (if dice->chance(rules.items.ringCursed) { -1 } else { 1 });
         }
+        "ammo" { item.count = dice->int(kind.count[0], kind.count[1]); }
       }
       return item;
     }
@@ -516,5 +613,6 @@ fun random(dice, depth, kinds, only) {
 return [
   KINDS = KINDS, Item = Item, Lore = Lore, random = random, keyOf = keyOf, choose = choose, gamble = gamble, prize = prize, missile = missile,
   target = target, inUse = inUse, WEIGHTS = WEIGHTS, IMMOBILE = IMMOBILE, weightOf = weightOf, load = load,
+  fits = fits, loaded = loaded, shotOf = shotOf,
   canCarry = canCarry, burdens = burdens, immobile = immobile, enchantOf = enchantOf, damageOf = damageOf, accuracyOf = accuracyOf, armourOf = armourOf
 ];

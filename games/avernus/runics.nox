@@ -1,8 +1,8 @@
 // What runics do, after Brogue (their data is in magic.nox). Two moments
 // call them, for the hero and monsters alike:
 //
-// - hit(game, attacker, target): after a blow lands, for the runics of the
-//   attacker's weapon.
+// - hit(game, attacker, target, with): after a blow lands, for the runics
+//   of the attacker's weapon, or of what it shot with.
 // - hurt(game, defender, attacker, damage): before a blow lands, for the
 //   runics of the defender's armour and rings; gives the damage left.
 //
@@ -28,20 +28,26 @@ fun runicsOf(actor, moment) {
 }
 
 // Brogue's chance for a good runic to work: 1 - (1 - p) ** (enchantment
-// times m), where m is less for a weapon that hits hard anyway.
+// times m), where m is less for a weapon that hits hard anyway. The
+// enchantment is the item's own: too little strength spoils the blow,
+// not the magic.
 fun chance(item, strength) {
   var p = magic.SUFFIXES[item.suffix].chance;
   if p == nil { return 0; }
-  var enchant = items.enchantOf(item, strength);
+  var enchant = item.enchant;
   if enchant <= 0 { return 0; }
   var m = 1;
   if item.kind.damage != nil { m = 1 - math.min(rules.items.runicDamage.most, (item.kind.damage[0] + item.kind.damage[1]) / 2 / rules.items.runicDamage.damage); }
   return 1 - (1 - p) ** (enchant * m);
 }
 
-fun hit(game, attacker, target) {
+// with: the weapon the blow was struck with, if not the one in the
+// attacker's hand (a shot); nil for that one.
+fun hit(game, attacker, target, with) {
   var dice = game.dice;
-  for item in runicsOf(attacker, "hit") {
+  var all = runicsOf(attacker, "hit");
+  if with != nil { all = if with.suffix != nil and magic.SUFFIXES[with.suffix].runic == "hit" { [with] } else { [] }; }
+  for item in all {
     if not target->alive() { return; }
     game->count("%(game->who(attacker)) strikes with %(item.suffix)");
     var worked = false;
