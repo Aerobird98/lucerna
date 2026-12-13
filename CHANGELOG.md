@@ -5,6 +5,14 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.57.0 (2026-12-13)
+
+- One rule gives a condition or fire in Avernus, whatever it comes from. A weapon's kind, a bolt, a "hit" move, a runic and a potion all say what they leave in the same fields (`gives`, `turns`, `fire`), and `Game.leave` and `Game.bestow` do it and tell of it in the condition's own words (`felt`, `seen` in `stats.CONDITIONS`). The potions and the runics that only give a condition are data now, with no code of their own, and a firebolt sets the grass under whom it hits alight as a flaming sword does
+- Telepathy is a condition as the others are (it was a counter of the game's, for the hero only): wisdom stretches it, negation ends it, and a monster that drinks it knows where the hero is
+- A condition may name the one it is `against`: given to someone who has the other, the two put each other out. Hasted and slowed, blinded and telepathic are such pairs
+- Measured on seeds 1 to 80: the auto pilot wins 47 games and dies in 33
+- Games saved by an older version are not loaded (save version 0.57)
+
 ## 0.56.0 (2026-12-13)
 
 - Staffs and wands in Avernus, two new kinds of item that carry the bolts the scrolls already cast. A bolt is now data (`items.BOLTS`: `damage`, `fire`, `pierces`, `gives` and `turns`, `negates`), and a scroll, a staff, a wand and a move all name one by its key, so one effect has four carriers: a scroll casts it once, a wand a few times (3 to 5 charges, kept as its count; an empty wand stays), a staff again and again (as many charges as its level, 2 at first, and one comes back every 500 turns divided by its level), a move after its wait
