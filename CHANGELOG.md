@@ -5,6 +5,10 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.65.1 (2026-12-13)
+
+- Avernus: the pictures of a controller's buttons read better. The letters on the light buttons (LB, RB, L1, R1, L, R and the four of a Nintendo controller) are dark slate, not black, which was lost against the game's black; the dark buttons are a shade darker under their white letters, and the cross and circle of a PlayStation controller a shade lighter. Every letter and sign is now 5 to 1 or more against its button
+
 ## 0.65.0 (2026-12-13)
 
 - A controller says what its buttons are marked with: before its first key, and whenever one of another kind takes over, comes the key `pad_kind_xbox`, `pad_kind_playstation` or `pad_kind_nintendo`. The names of the buttons stay those of their places

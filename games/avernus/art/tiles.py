@@ -45,6 +45,10 @@ PALETTE = {
     "2": (224, 80, 80, 255),    # B,
     "3": (88, 136, 240, 255),   # X,
     "4": (240, 200, 64, 255),   # Y
+    "J": (64, 70, 96, 255),     # the letters on its light buttons (6 to 1 against them),
+    "K": (80, 87, 116, 255),    # its dark buttons (white on them is 5.7 to 1),
+    "7": (125, 165, 255, 255),  # the cross of a PlayStation controller and
+    "8": (255, 125, 125, 255),  # its circle, light enough on their dark disc,
     "5": (48, 52, 68, 255),     # the dark buttons of a PlayStation controller,
     "6": (240, 150, 190, 255),  # and its square
 }
@@ -266,7 +270,7 @@ def on(shape, colour, letters, ink):
 DISC = [".#####..", "#######.", "#######.", "#######.", "#######.", "#######.", ".#####..", "........"]
 PLATE = ["#######."] * 7 + ["........"]
 def arrow(dx, dy):
-    rows = [list(r) for r in ["..III...", "..III...", "IIIIIII.", "IIIIIII.", "IIIIIII.", "..III...", "..III...", "........"]]
+    rows = [list(r) for r in ["..KKK...", "..KKK...", "KKKKKKK.", "KKKKKKK.", "KKKKKKK.", "..KKK...", "..KKK...", "........"]]
     for i in range(2):
         for j in range(2, 5):
             x, y = (j, i if dy < 0 else 6 - i) if dx == 0 else (i if dx < 0 else 6 - i, j)
@@ -275,30 +279,30 @@ def arrow(dx, dy):
 GLYPHS = {
     "pad_a": on(DISC, "1", ["A"], "k"), "pad_b": on(DISC, "2", ["B"], "k"),
     "pad_x": on(DISC, "3", ["X"], "k"), "pad_y": on(DISC, "4", ["Y"], "k"),
-    "pad_lb": on(PLATE, "i", ["L", "B"], "k"), "pad_rb": on(PLATE, "i", ["R", "B"], "k"),
-    "pad_lt": on(PLATE, "I", ["L", "T"], "e"), "pad_rt": on(PLATE, "I", ["R", "T"], "e"),
+    "pad_lb": on(PLATE, "i", ["L", "B"], "J"), "pad_rb": on(PLATE, "i", ["R", "B"], "J"),
+    "pad_lt": on(PLATE, "K", ["L", "T"], "e"), "pad_rt": on(PLATE, "K", ["R", "T"], "e"),
     "pad_up": arrow(0, -1), "pad_down": arrow(0, 1), "pad_left": arrow(-1, 0), "pad_right": arrow(1, 0),
-    "pad_ls": on(DISC, "I", ["L"], "e"), "pad_rs": on(DISC, "I", ["R"], "e"),
-    "pad_start": on(DISC, "I", ["start"], "e"), "pad_view": on(DISC, "I", ["view"], "e"),
+    "pad_ls": on(DISC, "K", ["L"], "e"), "pad_rs": on(DISC, "K", ["R"], "e"),
+    "pad_start": on(DISC, "K", ["start"], "e"), "pad_view": on(DISC, "K", ["view"], "e"),
 }
 # The same buttons as other controllers mark them, in the same order: a
 # row of the sheet each (ui.nox PAD_KINDS). The places are the same, so on
 # a Nintendo controller the lower button of the four, pad_a, shows a B.
 PLAYSTATION = dict(GLYPHS)
 PLAYSTATION.update({
-    "pad_a": on(DISC, "5", ["cross"], "3"), "pad_b": on(DISC, "5", ["circle"], "2"),
+    "pad_a": on(DISC, "5", ["cross"], "7"), "pad_b": on(DISC, "5", ["circle"], "8"),
     "pad_x": on(DISC, "5", ["square"], "6"), "pad_y": on(DISC, "5", ["triangle"], "1"),
-    "pad_lb": on(PLATE, "i", ["L", "1"], "k"), "pad_rb": on(PLATE, "i", ["R", "1"], "k"),
-    "pad_lt": on(PLATE, "I", ["L", "2"], "e"), "pad_rt": on(PLATE, "I", ["R", "2"], "e"),
-    "pad_ls": on(PLATE, "I", ["L", "3"], "e"), "pad_rs": on(PLATE, "I", ["R", "3"], "e"),
+    "pad_lb": on(PLATE, "i", ["L", "1"], "J"), "pad_rb": on(PLATE, "i", ["R", "1"], "J"),
+    "pad_lt": on(PLATE, "K", ["L", "2"], "e"), "pad_rt": on(PLATE, "K", ["R", "2"], "e"),
+    "pad_ls": on(PLATE, "K", ["L", "3"], "e"), "pad_rs": on(PLATE, "K", ["R", "3"], "e"),
 })
 NINTENDO = dict(GLYPHS)
 NINTENDO.update({
-    "pad_a": on(DISC, "i", ["B"], "k"), "pad_b": on(DISC, "i", ["A"], "k"),
-    "pad_x": on(DISC, "i", ["Y"], "k"), "pad_y": on(DISC, "i", ["X"], "k"),
-    "pad_lb": on(PLATE, "i", ["L"], "k"), "pad_rb": on(PLATE, "i", ["R"], "k"),
-    "pad_lt": on(PLATE, "I", ["Z", "L"], "e"), "pad_rt": on(PLATE, "I", ["Z", "R"], "e"),
-    "pad_start": on(DISC, "I", ["plus"], "e"), "pad_view": on(DISC, "I", ["minus"], "e"),
+    "pad_a": on(DISC, "i", ["B"], "J"), "pad_b": on(DISC, "i", ["A"], "J"),
+    "pad_x": on(DISC, "i", ["Y"], "J"), "pad_y": on(DISC, "i", ["X"], "J"),
+    "pad_lb": on(PLATE, "i", ["L"], "J"), "pad_rb": on(PLATE, "i", ["R"], "J"),
+    "pad_lt": on(PLATE, "K", ["Z", "L"], "e"), "pad_rt": on(PLATE, "K", ["Z", "R"], "e"),
+    "pad_start": on(DISC, "K", ["plus"], "e"), "pad_view": on(DISC, "K", ["minus"], "e"),
 })
 
 TILES = [WALL, FLOOR, DOOR, OPEN_DOOR, STAIRS] + TORCH + FUNGUS + GRASS + [VENT] + FIRE + [LOCKED, ALTAR, CAGE, BARRICADE] + WATER + DEEP + [CHASM, BRIDGE, TRAP]
