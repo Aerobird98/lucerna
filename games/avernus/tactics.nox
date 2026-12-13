@@ -7,6 +7,7 @@ import actions;
 import items;
 import moves;
 import rules;
+import stats;
 
 // Whether an actor throws what it carries at its enemies: the hero does,
 // a monster if its breed does.
@@ -111,6 +112,33 @@ fun shoot(game, actor, enemy, friends, dice) {
   return actions.Throw(item, enemy.x, enemy.y);
 }
 
+// What one that runs from an enemy in sight does with what it has to get
+// away (items.getaway): it blinks the way that takes it farthest from
+// the enemy, if that is a few steps farther than it stands now, or
+// casts smoke over an enemy that still has its light. Gives the action,
+// or nil.
+fun slip(game, actor, enemy) {
+  var item = items.getaway(actor);
+  if item == nil { return nil; }
+  var gap = fun(x, y) { return math.max(math.abs(x - enemy.x), math.abs(y - enemy.y)); };
+  if items.BOLTS[item.kind.bolt].blinks == true {
+    var best = nil;
+    var most = gap(actor.x, actor.y) + rules.pilot.blink;
+    for step in [[-1, -1], [0, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [0, 1], [1, 1]] {
+      var x = actor.x + step[0] * rules.combat.throwRange;
+      var y = actor.y + step[1] * rules.combat.throwRange;
+      var to = game->blinkEnd(actor, x, y);
+      if to != nil and gap(to[0], to[1]) >= most {
+        most = gap(to[0], to[1]) + 1;
+        best = [x, y];
+      }
+    }
+    return if best != nil { actions.Use(item, best) } else { nil };
+  }
+  if stats.has(enemy, "darkened") or gap(actor.x, actor.y) < 2 or not game->clearShot(actor, enemy.x, enemy.y) { return nil; }
+  return actions.Use(item, [enemy.x, enemy.y]);
+}
+
 // One action against an enemy in sight: a move, a shot, or a step down
 // toEnemy (the way to it from everywhere), which next to it is a blow.
 fun attack(game, actor, enemy, toEnemy, friends, dice) {
@@ -123,4 +151,4 @@ fun attack(game, actor, enemy, toEnemy, friends, dice) {
   return actions.Rest();
 }
 
-return [throws = throws, downhill = downhill, safety = safety, outrun = outrun, openAround = openAround, stand = stand, shoot = shoot, attack = attack];
+return [throws = throws, downhill = downhill, safety = safety, outrun = outrun, openAround = openAround, stand = stand, shoot = shoot, slip = slip, attack = attack];

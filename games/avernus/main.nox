@@ -54,7 +54,7 @@ def SAVE = "avernus.save";   // The saved game (see Game.save).
 def SNAPSHOT = "avernus.snapshot";   // A copy of it at a late action.
 def SNAPSHOT_EVERY = rules.pace.snapshotEvery;  // Actions between two copies of the game, to go
                            // back to in a replay and to load from.
-def VERSION = "0.60";      // A game saved by another version is not
+def VERSION = "0.61";      // A game saved by another version is not
                            // played again: the same actions may not do the
                            // same there.
 def SAVE_EVERY = rules.pace.saveEvery;       // Actions between two saves, besides on quitting.
@@ -474,7 +474,13 @@ class Game {
   // What an actor steps on goes into its backpack. For the hero it does
   // not stop the autopilot, which went there for it.
   fun pickUp(self, actor, careful) {
-    var item = self->itemAt(actor.x, actor.y);
+    // Should two things lie on one cell, a careful step takes the one
+    // that does not slow the actor down.
+    var item = nil;
+    for other in self.items {
+      if other.x != actor.x or other.y != actor.y { continue; }
+      if item == nil or (careful and items.burdens(actor, item) and not items.burdens(actor, other)) { item = other; }
+    }
     if item == nil { return; }
     var name = item->name(self.lore);
     // What lies on an altar is taken by a step of one's own, never in
@@ -872,11 +878,7 @@ class Game {
     // A blink harms no one: its caster goes as far along it as the way is
     // free.
     if bolt.blinks == true {
-      var to = nil;
-      for cell in flight.path {
-        if not self.level->passable(cell[0], cell[1]) or self->actorAt(cell[0], cell[1]) != nil { break; }
-        to = cell;
-      }
+      var to = self->blinkEnd(actor, target[0], target[1]);
       if to != nil {
         self->shift(actor, to[0], to[1]);
         self->report(actor, "You are somewhere else.", "%(actor.Name) blinks away.");
@@ -891,6 +893,17 @@ class Game {
       }
       self->strike(actor, victim, bolt, wait);
     }
+  }
+
+  // Where a blink of an actor at a cell would put it: as far along the
+  // line as the way is free, or nil if that is nowhere.
+  fun blinkEnd(self, actor, x, y) {
+    var to = nil;
+    for cell in self->flight(actor, x, y, false).path {
+      if not self.level->passable(cell[0], cell[1]) or self->actorAt(cell[0], cell[1]) != nil { break; }
+      to = cell;
+    }
+    return to;
   }
 
   // Puts an actor on another cell at once (a lunge, a blink): what lies
