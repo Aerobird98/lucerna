@@ -13,6 +13,7 @@
 // when: "sees", made at an enemy in sight (aim: what it needs, "far" a
 // clear shot from two steps or more, "lunge" an enemy two steps away,
 // nil nothing); "hit", made by itself when the user's blow lands.
+// gives: the condition it puts on the enemy, for `turns` turns.
 import math;
 import turn;
 import actions;
@@ -45,6 +46,11 @@ def MOVES = [
     name = "slowness", verb = "cast a bolt of slowness", when = "sees", aim = "far", chance = 0.2, wait = 10, learn = 5,
     about = "It casts bolts of slowness.",
     yours = "You cast a bolt of slowness, as the scroll does."
+  ],
+  gloom = [
+    name = "gloom", verb = "call the dark", when = "sees", gives = "darkened", turns = 25, chance = 0.5, wait = 40, learn = 3,
+    about = "It puts out your light, and hunts you in the dark.",
+    yours = "You put out your own light for a while: you see only close by, and are hard to see."
   ]
 ];
 
@@ -102,6 +108,27 @@ class Cast {
     var item = items.Item(self.key);
     game->report(actor, "You cast %(item.kind.name)!", "%(actor.Name) casts %(item.kind.name)!");
     game->bolt(actor, item, [self.x, self.y]);
+    return turn.succeed();
+  }
+}
+
+// A condition put on whoever stands at (x, y): the enemy, when a monster
+// makes the move; the hero itself, when the hero does.
+class Afflict {
+  var key, x, y;
+  fun init(self, key, x, y) {
+    self.key = key;
+    self.x = x;
+    self.y = y;
+  }
+  fun perform(self, game, actor) {
+    var move = MOVES[self.key];
+    var target = game->actorAt(self.x, self.y);
+    game->report(actor, "You %(move.verb)!", "%(actor.Name) %(move.verb)s!");
+    if target != nil {
+      game->afflict(target, move.gives, move.turns);
+      game->report(target, "You are %(stats.CONDITIONS[move.gives].name).", "%(target.Name) is %(stats.CONDITIONS[move.gives].name).");
+    }
     return turn.succeed();
   }
 }
@@ -175,6 +202,8 @@ class Make {
       var through = lungeThrough(game, actor, self.x, self.y);
       var target = game->actorAt(self.x, self.y);
       if through != nil and target != nil { action = Lunge(target, through[0], through[1]); }
+    } else if move.gives != nil {
+      action = if actor == game.hero { Afflict(self.key, actor.x, actor.y) } else { Afflict(self.key, self.x, self.y) };
     } else {
       // A monster's howl calls the others to its enemy; the hero's, to
       // the hero.
@@ -192,9 +221,11 @@ fun choose(game, actor, enemy, dice) {
   for key in actor.slots {
     var move = MOVES[key];
     if move.when != "sees" or not ready(actor, key) or not dice->chance(move.chance) { continue; }
-    // A howl brings every monster that hears it: no hero chooses that
-    // by itself, it is the player's challenge to make.
+    // A howl brings every monster that hears it, and gloom falls on the
+    // hero itself: no hero chooses those by itself, they are the
+    // player's to make.
     var fits = move.aim != nil or actor != game.hero;
+    if move.gives != nil and stats.has(enemy, move.gives) { fits = false; }
     if move.aim == "far" { fits = far(actor, enemy.x, enemy.y) >= 2 and game->clearShot(actor, enemy.x, enemy.y); }
     if move.aim == "lunge" { fits = lungeThrough(game, actor, enemy.x, enemy.y) != nil; }
     if fits { return Make(key, enemy.x, enemy.y); }
@@ -222,5 +253,5 @@ fun about(actor) { return (for key in actor.slots { MOVES[key].about })->join(" 
 
 return [
   MOVES = MOVES, SLOTS = SLOTS, Make = Make, choose = choose, hit = hit, about = about,
-  ready = ready, learns = learns, learn = learn, Howl = Howl, Lunge = Lunge, Cast = Cast
+  ready = ready, learns = learns, learn = learn, Howl = Howl, Lunge = Lunge, Cast = Cast, Afflict = Afflict
 ];
