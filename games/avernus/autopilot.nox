@@ -7,6 +7,7 @@ import actions;
 import level;
 import items;
 import tactics;
+import terrain;
 import rules;
 
 // What every autopilot is: steady, if messages leave it going (see
@@ -56,12 +57,13 @@ fun toStairs(game) {
 // key a locked door the hero has seen. What lies on an altar is the
 // player's to take, and so is all of a vault; but a curious hero that
 // gathers goes in and takes the thing it would have (items.prize).
-fun explore(game, gather) {
+// cost: what the walking costs (the level's knownCost, or wary's).
+fun explore(game, gather, cost) {
   var map = game.level;
   var hero = game.hero;
   var goals = map.unknown->copy();
-  var cost = map.knownCost;
-  var prize = nil;
+  var own = false;
+  var prizes = [];
   if gather {
     for item in game.items {
       if item.seen and map->tile(item.x, item.y) != level.ALTAR and not items.burdens(hero, item) { goals->set(item.x, item.y, 0); }
@@ -72,7 +74,10 @@ fun explore(game, gather) {
     if machine.vault != true { continue; }
     var gate = machine.gate;
     if gather and key != nil and map->tile(gate[0], gate[1]) == level.LOCKED and map->known(gate[0], gate[1]) {
-      if cost == map.knownCost { cost = cost->copy(); }
+      if not own {
+        cost = cost->copy();
+        own = true;
+      }
       cost->set(gate[0], gate[1], 1);
       goals->set(gate[0], gate[1], 0);
     }
@@ -80,14 +85,19 @@ fun explore(game, gather) {
     for cell in machine.cells { goals->set(cell[0], cell[1], math.inf); }
     if gather and hero.curiosity > 0 and map->tile(gate[0], gate[1]) != level.LOCKED {
       var choices = for item in game.items { if item.vault == i + 1 and item.seen { item } };
-      prize = items.prize(hero, choices);
-      if prize != nil { goals->set(prize.x, prize.y, 0); }
+      var prize = items.prize(hero, choices);
+      if prize != nil {
+        goals->set(prize.x, prize.y, 0);
+        prizes->push(prize);
+      }
     }
   }
   var step = rl.downhill(rl.dijkstra(cost, goals), hero.x, hero.y);
   if step == nil { return nil; }
   // The step onto the thing chosen is the hero's own: it takes it.
-  if prize != nil and step[0] == prize.x and step[1] == prize.y { return actions.Walk(step[0] - hero.x, step[1] - hero.y); }
+  for prize in prizes {
+    if step[0] == prize.x and step[1] == prize.y { return actions.Walk(step[0] - hero.x, step[1] - hero.y); }
+  }
   return stepTo(hero, step[0], step[1]);
 }
 
@@ -108,6 +118,52 @@ fun finds(game) {
   return found;
 }
 
+// The cost of walking for one that keeps out of harm: the level's as the
+// hero knows it, with the cells of gas and fire closed.
+fun wary(game) {
+  var map = game.level;
+  var cost = map.knownCost;
+  var own = false;
+  for kind in [map.gas, map.fire] {
+    for i, there in kind {
+      var x = i % map.width;
+      var y = i \ map.width;
+      if cost->get(x, y) == 0 or not terrain.harmful(map, x, y) { continue; }
+      if not own {
+        cost = cost->copy();
+        own = true;
+      }
+      cost->set(x, y, 0);
+    }
+  }
+  return cost;
+}
+
+// A step out of the gas or the fire the hero stands in, to the nearest
+// cell free of them it knows; nil when it stands in neither, or knows
+// none near.
+fun leave(game) {
+  var map = game.level;
+  var hero = game.hero;
+  if not terrain.harmful(map, hero.x, hero.y) { return nil; }
+  var from = rl.dijkstra(map.knownCost, [[hero.x, hero.y]]);
+  var reach = rules.pilot.leave;
+  var best = nil;
+  var least = math.inf;
+  for y in range(math.max(0, hero.y - reach), math.min(map.height, hero.y + reach + 1)) {
+    for x in range(math.max(0, hero.x - reach), math.min(map.width, hero.x + reach + 1)) {
+      var steps = from->get(x, y);
+      if steps == nil or steps >= least or map.knownCost->get(x, y) == 0 or terrain.harmful(map, x, y) or game->actorAt(x, y) != nil { continue; }
+      least = steps;
+      best = [x, y];
+    }
+  }
+  if best == nil { return nil; }
+  var path = rl.path(map.knownCost, hero.x, hero.y, best[0], best[1]);
+  if path == nil or #path == 0 or game->actorAt(path[0][0], path[0][1]) != nil { return nil; }
+  return stepTo(hero, path[0][0], path[0][1]);
+}
+
 // Explores, and only that: walks to the nearest cell not seen yet, again
 // and again, and stops at what it finds (finds, and whatever the game has
 // to say: a monster in view stops any pilot that is not steady). What to
@@ -126,7 +182,7 @@ class Explore is Pilot {
       }
     }
     self.known = found;
-    var step = explore(game, false);
+    var step = explore(game, false, game.level.knownCost);
     if step == nil { game->say("There is nothing left to explore here."); }
     return step;
   }
@@ -272,6 +328,8 @@ class Auto is Pilot {
   var spots = [];      // where it has searched there,
   var goal;            // where it goes to search next,
   var turns = 0;       // and the turns of a search it has left.
+  var doing = "";      // What it is about, for those who measure (sim.nox).
+  var quarry;          // Where it last saw the one it fights, [x, y, depth].
 
   // The curious look for what is hidden when something is missing: a
   // search where it stands, then at places far from those searched, as
@@ -346,55 +404,89 @@ class Auto is Pilot {
   fun next(self, game) {
     var hero = game.hero;
     var map = game.level;
-    var threats = for monster in game->visible() { if not monster.asleep { monster } };
+    // Those that run from the fight are left to run: there is no catching
+    // them, and they come back by themselves.
+    // Out of gas and fire first, and around them from then on.
+    var out = leave(game);
+    if out != nil {
+      self.doing = "leaving the gas or the fire";
+      return out;
+    }
+    var cost = wary(game);
+    var threats = for monster in game->visible() {
+      if not monster.asleep and (not monster->retreating() or math.max(math.abs(monster.x - hero.x), math.abs(monster.y - hero.y)) <= 1) { monster }
+    };
     if #threats > 0 {
       self.resting = false;
       if hero.hp * rules.pilot.fleeAt <= hero.maxHp and not tactics.outrun(hero, threats) {
         var away = escape(game, threats);
+        self.doing = "fleeing";
         if away != nil { return away; }
       }
+      self.doing = "fighting";
       var target = threats[0];
       for other in threats {
         if math.max(math.abs(other.x - hero.x), math.abs(other.y - hero.y)) < math.max(math.abs(target.x - hero.x), math.abs(target.y - hero.y)) { target = other; }
       }
-      // Against more than one, from a narrow place: it goes to one near,
-      // and waits there a while for them to come.
+      // Against more than one that comes for it, from a narrow place: it
+      // goes to one near, and waits there a while for them to come.
       var near = math.max(math.abs(target.x - hero.x), math.abs(target.y - hero.y)) <= 1;
-      if #threats > 1 and not near {
-        var to = tactics.stand(game, hero, threats, map.knownCost);
+      var hunters = for monster in threats { if monster.target != nil { monster } };
+      // It goes for where it saw its enemy, and looks again only once
+      // there or when the enemy has moved well away: two that step around
+      // each other would do so for ever.
+      var held = self.quarry;
+      var keeps = held != nil and held[2] == map.depth and not near;
+      if keeps { keeps = math.max(math.abs(held[0] - target.x), math.abs(held[1] - target.y)) <= rules.pilot.aim; }
+      if keeps { keeps = math.max(math.abs(held[0] - hero.x), math.abs(held[1] - hero.y)) > rules.pilot.aim; }
+      if not keeps { self.quarry = [target.x, target.y, map.depth]; }
+      if #hunters > 1 and not near and self.waited < rules.pilot.wait {
+        var to = tactics.stand(game, hero, hunters, cost);
         if to != nil {
           to.careful = true;
           return to;
         }
-        if tactics.openAround(map, hero.x, hero.y) <= 2 and self.waited < rules.pilot.wait {
+        if tactics.openAround(map, hero.x, hero.y) <= 2 {
           self.waited += 1;
           return actions.Rest();
         }
       }
       if near { self.waited = 0; }
-      var toTarget = rl.dijkstra(map.knownCost, [[target.x, target.y]]);
+      var toTarget = rl.dijkstra(cost, [[self.quarry[0], self.quarry[1]]]);
       return tactics.attack(game, hero, target, toTarget, [], game.whims);
     }
-    self.waited = 0;
     if hero.hp < hero.maxHp * rules.pilot.restBelow { self.resting = true; }
+    self.doing = "resting";
     if self.resting and hero.hp < hero.maxHp { return actions.Rest(); }
     self.resting = false;
-    var step = explore(game, true);
+    // The one it fought is out of sight: on to where it was.
+    if self.quarry != nil and self.quarry[2] != map.depth { self.quarry = nil; }
+    if self.quarry != nil {
+      self.doing = "following";
+      var path = rl.path(cost, hero.x, hero.y, self.quarry[0], self.quarry[1]);
+      if path != nil and #path > 0 { return stepTo(hero, path[0][0], path[0][1]); }
+      self.quarry = nil;
+    }
+    self.doing = "exploring";
+    var step = explore(game, true, cost);
     if step != nil {
       self.searches = 0;
       return step;
     }
+    self.doing = "looking for what is hidden";
     if hero.curiosity > 0 and self->missing(game) {
       var look = self->hunt(game);
       if look != nil { return look; }
     }
+    self.doing = "going to the stairs";
     if map->known(map.stairs[0], map.stairs[1]) {
       if hero.x == map.stairs[0] and hero.y == map.stairs[1] { return actions.Descend(); }
-      var path = rl.path(map.knownCost, hero.x, hero.y, map.stairs[0], map.stairs[1]);
+      var path = rl.path(cost, hero.x, hero.y, map.stairs[0], map.stairs[1]);
       if path != nil and #path > 0 { return stepTo(hero, path[0][0], path[0][1]); }
     }
     // Nowhere left to go: a secret door somewhere. Five searches, each
     // surer than the one before, then a look around again.
+    self.doing = "searching for the stairs";
     self.searches = self.searches % rules.senses.search.turns + 1;
     return actions.Search(self.searches / rules.senses.search.turns);
   }

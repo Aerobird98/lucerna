@@ -69,7 +69,7 @@ fun hit(game, attacker, target) {
       "paralysis", "slowing", "confusion", "blinding" {
         if dice->chance(chance(item, attacker.strength)) {
           var condition = match item.suffix { "paralysis" { "paralysed" } "slowing" { "slowed" } "blinding" { "blinded" } } else { "confused" };
-          stats.afflict(target, condition, if condition == "paralysed" { rules.turns.paralysed } else { rules.turns.runic });
+          game->afflict(target, condition, if condition == "paralysed" { rules.turns.paralysed } else { rules.turns.runic });
           game->report(target, "You are %(condition)!", "%(target.Name) is %(condition).");
           worked = true;
         }
@@ -85,7 +85,10 @@ fun hit(game, attacker, target) {
         if target.breed != nil and dice->chance(BAD_CHANCE) { worked = game->clone(target); }
       }
     }
-    if worked { game->reveal(attacker, item); }
+    if worked {
+      game->count("%(game->who(attacker)) has %(item.suffix) work");
+      game->reveal(attacker, item);
+    }
   }
 }
 
@@ -150,7 +153,10 @@ fun hurt(game, defender, attacker, damage) {
         }
       }
     }
-    if worked { game->reveal(defender, item); }
+    if worked {
+      game->count("%(game->who(defender)) has %(item.suffix) work");
+      game->reveal(defender, item);
+    }
   }
   return damage;
 }
