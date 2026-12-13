@@ -5,6 +5,11 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.63.1 (2026-12-13)
+
+- Avernus: a monster that went down ahead of the hero no longer waits inside a locked vault; a potion lets its gas or fire out by what it is made of (`gas`, `fire`), not by its name; the sidebar says when the hero swims; the staff of lightning is described as it works now
+- Saves of Avernus from before 0.63.1 are not continued
+
 ## 0.63.0 (2026-12-13)
 
 - More ways to carry what Avernus already has. Three scrolls: fear (kind field `around`: what it gives falls on every enemy its reader has in sight), teleportation (the farthest of a few places picked by chance) and recharging (fills staffs, never wands). Whoever runs reads the first two if it knows them (`items.rout`, `items.getaway`)
