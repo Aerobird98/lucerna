@@ -264,7 +264,11 @@ class Game {
     if start != nil {
       if type(start.items) == "list" {
         for key in start.items {
-          if items.KINDS[key] != nil { self->give(self.hero, items.Item(key)); }
+          if items.KINDS[key] != nil {
+            var item = items.Item(key);
+            if item.kind.count != nil { item.count = item.kind.count[1]; }
+            self->give(self.hero, item);
+          }
         }
       }
       if type(start.depth) == "number" { depth = math.max(1, math.min(DEPTHS, math.floor(start.depth))); }
