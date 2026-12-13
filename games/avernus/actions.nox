@@ -26,8 +26,9 @@ class Unlock {
     if key == nil { return turn.fail("The door is locked. Its key must be somewhere on this level."); }
     game->take(actor, key);
     game.level->setTile(self.x, self.y, level.OPEN_DOOR);
-    // What is behind is the player's to choose from: any autopilot ends.
-    if actor == game.hero { actor.pilot = nil; }
+    // What is behind is the player's to choose from: an autopilot ends
+    // here, but the one that plays, which chooses for itself.
+    if actor == game.hero and actor.pilot != nil and not actor.pilot.plays { actor.pilot = nil; }
     game->report(actor, "You unlock the door; the key stays in the lock. One of the things here is yours to take.", "%(actor.Name) unlocks the door.");
     return turn.succeed();
   }
