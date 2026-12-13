@@ -32,6 +32,7 @@ import math;
 import level;
 import monsters;
 import items;
+import magic;
 import terrain;
 import rules;
 
@@ -324,7 +325,13 @@ fun place(plan, site, feature, machine) {
     };
     if machine.vault == true {
       item.vault = #map.machines;
+      // What a vault holds is never for the worse: neither its
+      // enchantment nor what it carries.
       if item.enchant < 0 { item.enchant = -item.enchant; }
+      if item.suffix != nil and magic.SUFFIXES[item.suffix].good == false {
+        item.suffix = nil;
+        item.slays = nil;
+      }
     }
     if feature.key != nil and machine.trap != nil { item.trap = #map.machines; }
     item.x = spot[0];

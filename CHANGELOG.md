@@ -5,6 +5,13 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.45.1 (2026-12-13)
+
+- Fixed: a vault made what it held good by its enchantment only, so a cursed runic (mercy, plenty) could sit on a sword that looked a prize; what a vault holds now carries nothing for the worse
+- The auto pilot leaves alone a monster it knows no way to (over a chasm, behind a locked door), and the walk to a narrow place counts as part of its wait there: none of the 40 measured games runs out of turns any more
+- The simulator counts every blow struck with a runic weapon, by runic
+- Games saved by an older version are not loaded (save version 0.45.1)
+
 ## 0.45.0 (2026-12-13)
 
 A first round of balance for Avernus, measured on 40 games of the auto pilot (seeds 1 to 40): it wins 10 of them, where it won 4:
