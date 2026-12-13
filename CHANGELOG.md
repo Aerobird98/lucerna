@@ -5,6 +5,12 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.61.1 (2026-12-13)
+
+- One thing to a cell in Avernus: whatever is put on the floor (`Game.place`: a drop, a throw, a dead monster's things, a level's own items) slides to the nearest free cell in sight within `rules.items.slide` steps when something that does not stack with it lies there already. A machine that sets its prize where a level item lay moves that item aside: this was how two things came to lie on one cell. A drop with no room around fails and says so
+- The sidebar's list of monsters stops above the command buttons instead of running into them, and the log names a staff or wand without its charges
+- Saves of Avernus from before 0.61.1 are not continued
+
 ## 0.61.0 (2026-12-13)
 
 - The move that needs a staff in Avernus: `overcharge` forces a bolt out of a staff its maker carries, whether the staff has a charge or not (a move with `staff = true`, as `shot` needs something to shoot with). The goblin mage (depth 7), a new kind of goblin, starts with a staff of firebolt, lightning or poison (a breed's `starts` may name a list to pick from), overcharges it and casts bolts of slowness; the hero learns the move by seeing it

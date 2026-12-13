@@ -372,8 +372,10 @@ fun sidebar(game, width, rows, describe, commands) {
   }
   if hero.pilot != nil { say("(%(hero.pilot.name))", "#8080c0"); }
   // The monsters in sight, with their health, as Brogue lists them.
+  // As many as fit above the commands: the list never runs into them.
   y += 1;
-  for i, monster in game->visible()[:LISTED] {
+  var fits = math.max(0, (rows - #commands - 1 - y) \ 3);
+  for i, monster in game->visible()[:math.min(LISTED, fits)] {
     for row in range(if layout.tall > 1 { 3 } else { 2 }) { area(1, y + row, inner, "fight:%(i)"); }
     var breed = monster->seems();
     screen.put(1, y, breed.glyph, breed.color);
