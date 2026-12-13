@@ -143,10 +143,8 @@ class Lunge {
     self.y = y;
   }
   fun perform(self, game, actor) {
-    actor.x = self.x;
-    actor.y = self.y;
     game->report(actor, "You lunge!", "%(actor.Name) lunges!");
-    terrain.spring(game, actor);
+    game->shift(actor, self.x, self.y);
     var attack = actions.Attack(self.target);
     attack.sure = true;
     return turn.instead(attack);
