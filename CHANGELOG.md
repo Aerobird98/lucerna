@@ -5,6 +5,15 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.52.0 (2026-12-13)
+
+- Moves that give a condition, in Avernus: a "hit" move now names what its blow leaves (`gives`, `turns`; poison is one of them) and a move that `helps` puts its condition on a friend in sight within `reach`. The cave troll's staggering blow slows for a few turns; the goblin shaman's quickening makes another monster near it twice as fast (it gave up its bolt of slowness for it). The hero learns both by seeing them, and quickens itself
+- The smoke shade, a lesser shade from depth 6, breathes dark smoke (`pall`, the second move that lets a gas out) and comes through it
+- The auto pilot looks every room over once as it comes in (`Auto.lookOver`, a search of five turns), while it is curious: it finds 14 traps a game and steps on 0.7, where it stepped on 1.7
+- What a monster does with a move reads right when the verb is more than a word ("calls the dark", not "call the darks")
+- Measured on seeds 1 to 80: the auto pilot wins 37 games and dies in 43
+- Games saved by an older version are not loaded (save version 0.52)
+
 ## 0.51.0 (2026-12-13)
 
 - Two more gases in Avernus, made of what gas already is (`GASES` in terrain.nox, with a new `turns` for how long a breath holds): paralysing gas, which thins out fast and holds whoever breathes it, friend or foe, while it lasts; and dark smoke, which puts out the light of whoever stands in it (the condition of the potion of darkness, for as long as one is inside). Each comes as a potion (paralysis is rare) and as a trap in the floor (paralysis from depth 4)

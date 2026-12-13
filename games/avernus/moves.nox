@@ -13,7 +13,10 @@
 // when: "sees", made at an enemy in sight (aim: what it needs, "far" a
 // clear shot from two steps or more, "lunge" an enemy two steps away,
 // nil nothing); "hit", made by itself when the user's blow lands.
-// gives: the condition it puts on the enemy, for `turns` turns.
+// gives: the condition it puts on the enemy, for `turns` turns: at once
+// when it "sees", with the blow when it is a "hit" move. helps: the
+// condition goes on a friend in sight instead, no farther than `reach`
+// steps (the hero has none, and takes it itself).
 // gas: the gas it lets out at the cell aimed at, this much (`volume`),
 // from no farther than `reach` steps.
 // shoots: it needs something to shoot with and something to shoot, each
@@ -33,7 +36,7 @@ def MOVES = [
     yours = "You howl a challenge: every monster that hears it wakes up and comes for you."
   ],
   poison = [
-    name = "poison", verb = "poison with a blow", when = "hit", chance = 0.2, learn = 4,
+    name = "poison", verb = "poison with a blow", when = "hit", gives = "poisoned", turns = rules.turns.poisoned, chance = 0.2, learn = 4,
     about = "Its bite may poison.",
     yours = "Your blows may poison. It works by itself while in use."
   ],
@@ -57,10 +60,25 @@ def MOVES = [
     about = "It shoots, while it has something to shoot with.",
     yours = "You shoot at what you aim at, with the bow or sling you have ready and what is in your quiver (use them in your pack to choose)."
   ],
+  stagger = [
+    name = "staggering blow", verb = "stagger with a blow", when = "hit", gives = "slowed", turns = 3, chance = 0.15, learn = 4,
+    about = "Its blow may leave you staggering, half as fast for a few turns.",
+    yours = "Your blows may leave what they hit staggering, half as fast for a few turns. It works by itself while in use."
+  ],
+  quicken = [
+    name = "quickening", verb = "quicken a friend", when = "sees", gives = "hasted", turns = 8, helps = true, reach = 6, chance = 0.4, wait = 40, learn = 3,
+    about = "It makes another monster near it twice as fast for a while.",
+    yours = "You have no friend down here: you quicken yourself, twice as fast for a few turns."
+  ],
   breath = [
     name = "caustic breath", verb = "breathe out caustic gas", when = "sees", aim = "far", gas = "caustic", volume = 30, reach = 4, chance = 0.5, wait = 30, learn = 3,
     about = "It breathes a cloud of caustic gas at you from a few steps away.",
     yours = "You breathe a cloud of caustic gas at what you aim at, a few steps away. Keep out of it yourself."
+  ],
+  pall = [
+    name = "smoke breath", verb = "breathe out dark smoke", when = "sees", aim = "far", gas = "smoke", volume = 40, reach = 5, chance = 0.5, wait = 30, learn = 3,
+    about = "It breathes a cloud of dark smoke over you from a few steps away: your light is out while you stand in it.",
+    yours = "You breathe a cloud of dark smoke at what you aim at, a few steps away: whoever stands in it has no light and is hard to see."
   ],
   gloom = [
     name = "gloom", verb = "call the dark", when = "sees", gives = "darkened", turns = 25, chance = 0.5, wait = 40, learn = 3,
@@ -70,6 +88,12 @@ def MOVES = [
 ];
 
 def SLOTS = rules.moves.slots;
+
+// A verb as another does it: "call the dark" gives "calls the dark".
+fun does(verb) {
+  var space = verb->find(" ");
+  return if space == nil { verb .. "s" } else { verb[:space] .. "s" .. verb[space:] };
+}
 def HOWL = rules.monsters.howl;
 
 // Everyone that hears it wakes up and comes to (x, y): the hero, for a
@@ -140,7 +164,7 @@ class Afflict {
   fun perform(self, game, actor) {
     var move = MOVES[self.key];
     var target = game->actorAt(self.x, self.y);
-    game->report(actor, "You %(move.verb)!", "%(actor.Name) %(move.verb)s!");
+    game->report(actor, "You %(move.verb)!", "%(actor.Name) %(does(move.verb))!");
     if target != nil {
       game->afflict(target, move.gives, move.turns);
       game->report(target, "You are %(stats.CONDITIONS[move.gives].name).", "%(target.Name) is %(stats.CONDITIONS[move.gives].name).");
@@ -159,7 +183,7 @@ class Breathe {
   }
   fun perform(self, game, actor) {
     var move = MOVES[self.key];
-    game->report(actor, "You %(move.verb)!", "%(actor.Name) %(move.verb)s!");
+    game->report(actor, "You %(move.verb)!", "%(actor.Name) %(does(move.verb))!");
     terrain.release(game, move.gas, self.x, self.y, move.volume);
     terrain.touch(game);
     return turn.succeed();
@@ -256,6 +280,7 @@ class Make {
       var target = game->actorAt(self.x, self.y);
       if through != nil and target != nil { action = Lunge(target, through[0], through[1]); }
     } else if move.gives != nil {
+      // What the hero makes of these falls on the hero itself.
       action = if actor == game.hero { Afflict(self.key, actor.x, actor.y) } else { Afflict(self.key, self.x, self.y) };
     } else {
       // A monster's howl calls the others to its enemy; the hero's, to
@@ -267,6 +292,19 @@ class Make {
     witness(game, actor, self.key);
     return turn.instead(action);
   }
+}
+
+// The nearest other monster awake that a monster's helping move reaches
+// and that lacks what it gives, or nil.
+fun mate(game, actor, move) {
+  var best = nil;
+  for other in game.monsters {
+    if other == actor or not other->alive() or other.asleep or stats.has(other, move.gives) { continue; }
+    var steps = far(actor, other.x, other.y);
+    if steps > move.reach or not game->inSight(actor.x, actor.y, other.x, other.y) { continue; }
+    if best == nil or steps < far(actor, best.x, best.y) { best = other; }
+  }
+  return best;
 }
 
 // A move to make now at an enemy in sight, or nil (see tactics.attack).
@@ -281,8 +319,15 @@ fun choose(game, actor, enemy, dice) {
     if move.aim == "far" { fits = far(actor, enemy.x, enemy.y) >= 2 and game->clearShot(actor, enemy.x, enemy.y); }
     if move.reach != nil and far(actor, enemy.x, enemy.y) > move.reach { fits = false; }
     if move.aim == "lunge" { fits = lungeThrough(game, actor, enemy.x, enemy.y) != nil; }
-    if move.gives != nil and stats.has(enemy, move.gives) { fits = false; }
     if move.shoots == true and items.loaded(actor) == nil { fits = false; }
+    if move.helps == true {
+      // The hero helps itself; a monster, the nearest friend awake that
+      // lacks it.
+      var friend = if actor == game.hero { actor } else { mate(game, actor, move) };
+      if friend != nil and not stats.has(friend, move.gives) { return Make(key, friend.x, friend.y); }
+      continue;
+    }
+    if move.gives != nil and stats.has(enemy, move.gives) { fits = false; }
     if fits { return Make(key, enemy.x, enemy.y); }
   }
   return nil;
@@ -293,12 +338,9 @@ fun hit(game, attacker, target) {
   for key in attacker.slots {
     var move = MOVES[key];
     if move.when != "hit" or not game.dice->chance(move.chance) { continue; }
-    match key {
-      "poison" {
-        game->afflict(target, "poisoned", rules.turns.poisoned);
-        game->report(target, "You are poisoned!", "%(target.Name) is poisoned.");
-      }
-    }
+    var name = stats.CONDITIONS[move.gives].name;
+    game->afflict(target, move.gives, move.turns);
+    game->report(target, "You are %(name)!", "%(target.Name) is %(name).");
     witness(game, attacker, key);
   }
 }
