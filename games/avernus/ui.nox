@@ -8,7 +8,8 @@ import level;
 import moves as movesData;
 import sprites;
 
-// How what is on a level shows: as the character it is in text, or as
+// How what is on a level shows. The hero and the monsters are always
+// the characters they are, as roguelikes have them; an item or a trap is
 // its picture among the tiles (F2), where it has one (sprites.nox). A
 // look is [glyph, colour]. A picture has its own colours, and the colour
 // only tints it (white leaves it as it is); the pictures of what is told
@@ -16,16 +17,8 @@ import sprites;
 // it.
 var pictures = false;
 fun picture(on) { pictures = on; }
-// The hero and the monsters stay the characters they are even among
-// tiles, as roguelikes have them; true here shows their pictures.
-def PORTRAITS = false;
-fun heroLook() {
-  return if pictures and PORTRAITS { [screen.tile(sprites.hero), palette.white] } else { ["@", palette.gold4] };
-}
-fun breedLook(breed) {
-  var tile = if pictures and PORTRAITS and breed.key != nil { sprites.breeds[breed.key] } else { nil };
-  return if tile != nil { [screen.tile(tile), palette.white] } else { [breed.glyph, breed.color] };
-}
+fun heroLook() { return ["@", palette.gold4]; }
+fun breedLook(breed) { return [breed.glyph, breed.color]; }
 fun itemLook(item, lore) {
   if pictures {
     if sprites.kinds[item.key] != nil { return [screen.tile(sprites.kinds[item.key]), palette.white]; }
