@@ -43,6 +43,7 @@ fun hit(game, attacker, target) {
   var dice = game.dice;
   for item in runicsOf(attacker, "hit") {
     if not target->alive() { return; }
+    game->count("%(game->who(attacker)) strikes with %(item.suffix)");
     var worked = false;
     match item.suffix {
       "speed" {
