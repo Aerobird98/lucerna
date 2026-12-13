@@ -54,7 +54,7 @@ def SAVE = "avernus.save";   // The saved game (see Game.save).
 def SNAPSHOT = "avernus.snapshot";   // A copy of it at a late action.
 def SNAPSHOT_EVERY = rules.pace.snapshotEvery;  // Actions between two copies of the game, to go
                            // back to in a replay and to load from.
-def VERSION = "0.63.1";      // A game saved by another version is not
+def VERSION = "0.64";      // A game saved by another version is not
                            // played again: the same actions may not do the
                            // same there.
 def SAVE_EVERY = rules.pace.saveEvery;       // Actions between two saves, besides on quitting.
@@ -1088,7 +1088,8 @@ class Game {
         over = true;
         break;
       }
-      if not self.level->passable(cell[0], cell[1]) { break; }
+      // (Deep water is no wall: whoever is hurled in is in it.)
+      if not self.level->open(cell[0], cell[1], true) { break; }
       to = cell;
     }
     if to == nil { return; }
@@ -1103,6 +1104,7 @@ class Game {
       self->fall(actor);
     } else {
       self->shift(actor, to[0], to[1]);
+      if self.level->tile(to[0], to[1]) == level.DEEP { self->swim(actor, true); }
     }
   }
 
@@ -1394,7 +1396,8 @@ class Game {
   // something it carries and does not use: it floats off (see drift).
   // dry: it came from dry land.
   fun swim(self, actor, dry) {
-    if dry { self->report(actor, "You are swimming.", "%(actor.Name) dives into the water."); }
+    var swims = actor == self.hero or actor.breed.swims == true;
+    if dry { self->report(actor, "You are swimming.", if swims { "%(actor.Name) dives into the water." } else { "%(actor.Name) flounders in the water." }); }
     if stats.has(actor, "burning") {
       stats.cure(actor, "burning");
       self->report(actor, "The water puts you out.", "The water puts %(actor.name) out.");
@@ -1497,7 +1500,7 @@ class Game {
   fun replayed(self) {
     if self.next >= #self.replay { return nil; }
     var saved = self.replay[self.next];
-    var action = if saved[0] == "move" { moves.Make(saved[1], saved[2], saved[3]) } else { actions.load(saved, self.hero) };
+    var action = if saved[0] == "move" { moves.Make(saved[1], saved[2], saved[3]) } else if saved[0] == "slot" { moves.Slot(saved[1]) } else { actions.load(saved, self.hero) };
     self.next += 1;
     if action == nil {
       self->say("The rest of the saved game does not fit this version: you go on from here.");
@@ -1507,7 +1510,7 @@ class Game {
   }
 
   fun recorded(self, action) {
-    var saved = if action is moves.Make { ["move", action.key, action.x, action.y] } else { actions.save(action, self.hero) };
+    var saved = if action is moves.Make { ["move", action.key, action.x, action.y] } else if action is moves.Slot { ["slot", action.key] } else { actions.save(action, self.hero) };
     if saved == nil { saved = ["rest"]; }
     self.record->push(saved);
     if self.replay == nil and #self.record % SAVE_EVERY == 0 { self->save(); }
@@ -2036,12 +2039,11 @@ fun movesKey(name) {
   i += menu.page * ui.page();
   if i >= #known { return; }
   var key = known[i];
-  if key in hero.slots {
-    hero.slots = for other in hero.slots { if other != key { other } };
-  } else if #hero.slots >= moves.SLOTS {
+  // (An action like any other: a saved game plays it again.)
+  if not (key in hero.slots) and #hero.slots >= moves.SLOTS {
     game->say("You already use %(moves.SLOTS) moves: take one off first.");
   } else {
-    hero.slots->push(key);
+    hero.order = moves.Slot(key);
   }
 }
 
