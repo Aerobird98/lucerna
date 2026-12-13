@@ -5,6 +5,12 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.67.0 (2026-12-14)
+
+- Avernus: the palette leans towards that of Hauberk. The greys are tinted (`grey` warm, `slate` cool, `stone` a sandy brown), the backgrounds of step 0 are deep in colour (a maroon, a navy), and a family's hue shifts a little from its dark step to its light one. The names and the steps of contrast are as they were
+- Avernus: the tiles of a level are drawn dark and quiet, after Hauberk: grey brick walls, a floor of one dot, arched doors, grass on dark ground, shallows and deep water both filled. The vents and the glass of a potion move now too (`sprites.nox` lists the pictures that move)
+- Avernus: with tiles the hero and the monsters stay characters, as roguelikes have them; `PORTRAITS` in `ui.nox` shows their pictures instead
+
 ## 0.66.1 (2026-12-14)
 
 - The documentation has a folder of its own, after Nox's: `docs/game.md` (writing a game), `screen.md`, `rl.md`, `turn.md`, `store.md` and `building.md`, a page for each subject, and `README.md` is an introduction that points to them
