@@ -54,7 +54,7 @@ def SAVE = "avernus.save";   // The saved game (see Game.save).
 def SNAPSHOT = "avernus.snapshot";   // A copy of it at a late action.
 def SNAPSHOT_EVERY = rules.pace.snapshotEvery;  // Actions between two copies of the game, to go
                            // back to in a replay and to load from.
-def VERSION = "0.48";      // A game saved by another version is not
+def VERSION = "0.49";      // A game saved by another version is not
                            // played again: the same actions may not do the
                            // same there.
 def SAVE_EVERY = rules.pace.saveEvery;       // Actions between two saves, besides on quitting.
@@ -395,7 +395,7 @@ class Game {
   // What comes in numbers joins those of its kind; gives the item of the
   // backpack it is now.
   fun give(self, actor, item) {
-    if item.kind.category == "ammo" {
+    if item.kind.count != nil {
       for other in actor.backpack {
         if other.key == item.key {
           other.count += item.count;
@@ -453,7 +453,7 @@ class Game {
         actor.ranged = held;
         ready = " You will shoot with it.";
       }
-    } else if held.kind.category == "weapon" and actor.weapon == nil {
+    } else if held.kind.category == "weapon" and held.kind.thrown == nil and actor.weapon == nil {
       actor.weapon = held;
       ready = " You hold it.";
     } else if held.kind.category == "armour" and actor.armour == nil {
@@ -513,7 +513,7 @@ class Game {
   fun place(self, item, x, y) {
     // What comes in numbers joins those of its kind lying there.
     var there = self->itemAt(x, y);
-    if there != nil and item.kind.category == "ammo" and there.key == item.key {
+    if there != nil and item.kind.count != nil and there.key == item.key {
       there.count += item.count;
       return true;
     }
@@ -868,7 +868,13 @@ class Game {
     var path = flight.path;
     var hit = if #flight.hits > 0 { flight.hits[0] } else { nil };
     if #path == 0 { return turn.fail("There is no room to throw it there."); }
-    self->take(actor, item);
+    // One of those that come in numbers leaves the others in the pack.
+    if item.count > 1 {
+      item.count -= 1;
+      item = items.Item(item.key);
+    } else {
+      self->take(actor, item);
+    }
     var name = item->name(self.lore);
     self->report(actor, "You throw %(name).", "%(actor.Name) throws %(name).");
     self.loop->show(turn.Missile(for cell in path { self->onScreen(cell[0], cell[1]) }, item->glyph(), item->color(self.lore), FLIGHT));
@@ -885,7 +891,7 @@ class Game {
     if hit != nil and item.kind.category == "weapon" {
       var chance = items.accuracyOf(item, actor.strength) * rules.combat.dodge ** hit.defense / 100;
       if self.dice->chance(chance) {
-        var damage = items.damageOf(item, actor.strength);
+        var damage = items.thrownOf(item, actor.strength);
         hit->hurt(self, runics.hurt(self, hit, actor, self.dice->int(damage[0], damage[1])), actor);
         var verb = if hit->alive() { "hits" } else { "kills" };
         self->tell(actor, hit, "The %(item.kind.name) %(verb) %(hit.name).");
