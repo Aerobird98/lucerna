@@ -337,9 +337,13 @@ fun sidebar(game, width, rows, describe, commands) {
   y += 2;
   var weapon = if hero.weapon != nil { hero.weapon->name(game.lore) } else { "bare hands" };
   say("%(weapon) %(hero.damage[0])-%(hero.damage[1])", "#a0a0a0");
-  var loaded = items.loaded(hero);
-  if loaded != nil {
-    var ammo = loaded[1]->name(game.lore);
+  // What it shoots with and what is in the quiver, once it has either.
+  if hero.ranged != nil {
+    var shot = items.shotOf(hero.ranged, hero.strength);
+    say("%(hero.ranged->name(game.lore)) %(shot[0])-%(shot[1])", "#a0a0a0");
+  }
+  if hero.quiver != nil {
+    var ammo = hero.quiver->name(game.lore);
     say(ammo[0]->upper() .. ammo[1:], "#a0a0a0");
   }
   say("Armour %(hero.defense \ 10)", "#a0a0a0");
@@ -478,7 +482,8 @@ fun using(hero, item) {
   if item == hero.weapon { return " (in hand)"; }
   if item == hero.armour { return " (worn)"; }
   if item in hero.rings { return " (on finger)"; }
-  if item == hero.quiver { return " (at the ready)"; }
+  if item == hero.ranged { return " (to shoot with)"; }
+  if item == hero.quiver { return " (in quiver)"; }
   return "";
 }
 
@@ -497,9 +502,9 @@ fun pack(game, menu, x, y, width) {
     var use = match item.kind.category {
       "potion" { "drink" }
       "scroll" { "read" }
-      "weapon" { "wield" }
+      "weapon" { if item.kind.shoots != nil { "shoot with this" } else { "wield" } }
       "key" { "use" }
-      "ammo" { "shoot these first" }
+      "ammo" { "put in quiver" }
       "ring" { if item in hero.rings { "take off" } else { "put on" } }
     } else { "wear" };
     lines->push([use, "#8080c0", "u"]);

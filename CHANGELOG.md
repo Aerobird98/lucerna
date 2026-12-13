@@ -5,6 +5,16 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.47.1 (2026-12-13)
+
+- What shoots and what is shot have places of their own in Avernus, as the weapon in the hand has (`ranged` and `quiver`): using a bow or a sling from the pack makes it the one to shoot with, using arrows or stones puts them in the quiver, and a shot needs both. The pack and the sidebar show them; the auto pilot and the monsters ready theirs by the rule everyone has (`items.choose`), and a goblin archer starts with its own ready
+- What is picked up goes to its place if that is empty, for everyone: a weapon to the empty hand, an armour on, what shoots and what is shot to theirs (a ring is still put on by choice)
+- Fixed: a barricade could simply be walked onto, by the player too; only fire clears it now, as meant
+- Fixed: a lunge could pass a corner that no step may cut, and so carry its maker into a closed place
+- Fixed: the auto pilot went back and forth before a vault's thing too heavy for it to carry
+- Measured on seeds 1 to 40: the auto pilot wins 26 games and dies in 14, none runs out of turns
+- Games saved by an older version are not loaded (save version 0.47.1)
+
 ## 0.47.0 (2026-12-13)
 
 Bows, arrows and those who shoot them in Avernus, and weapon runics that are felt:
