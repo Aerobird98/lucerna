@@ -5,7 +5,7 @@
 # tile 0 (see TILES in level.nox), the icons of the commands from tile 32
 # (see COMMANDS in ui.nox) and the buttons of a controller from tile 48
 # (see GLYPHS there), the icons of a replay, and then the pictures of
-# the hero, the monsters, the items and the traps, which the game finds by
+# the items and the traps, which the game finds by
 # sprites.nox, written here too. Every colour is one of palette.nox.
 #
 #   python3 games/avernus/art/tiles.py
@@ -47,7 +47,7 @@ PALETTE = {
     "W": "stone0",
     "y": "yellow4",  # flame
     "o": "orange3",
-    "r": "red2",
+    "r": "orange2",
     "g": "green1",   # grass, on
     "G": "lime1",
     "q": "green0",   # its ground
@@ -341,130 +341,17 @@ NINTENDO.update({
     "pad_start": on(DISC, "K", ["plus"], "e"), "pad_view": on(DISC, "K", ["minus"], "e"),
 })
 
-# The pictures of what is on a level: the hero, the monsters, the items
-# and the traps, from tile SPRITES on. Each has a legend of its own, a
+# The pictures of what lies on a level: the items and the traps, from
+# tile SPRITES on (the hero and the monsters are characters). Each has a legend of its own, a
 # character for a colour of palette.nox, so one shape drawn once serves
-# all its kind in their own colours (the goblins, the bloats, the arrows).
+# all its kind in their own colours (the arrows, the daggers).
 # The game finds a picture by the key of what it shows: this script
-# writes where each is into sprites.nox, so a new monster or item gets
+# writes where each is into sprites.nox, so a new item or trap gets
 # its picture by being drawn here under its key (without one it stays
 # the character it is in text).
 def pic(legend, rows):
     assert len(rows) == S and all(len(row) == S for row in rows), rows
     return [[None if c == "." else COLOURS[legend[c]] for c in row] for row in rows]
-# A picture with another drawn over it, where that is not empty.
-def over(under, legend, rows):
-    top = pic(legend, rows)
-    return [[t if t is not None else u for u, t in zip(a, b)] for a, b in zip(under, top)]
-
-HERO = pic({"c": "gold3", "d": "gold1", "h": "orange4", "y": "yellow4", "l": "gold2", "b": "stone2"}, [
-    "..ccc...",
-    ".chhhc..",
-    ".chhhc..",
-    "cccccc.y",
-    "cdccdchl",
-    ".dccd..l",
-    "..c.c...",
-    ".bb.bb..",
-])
-
-RAT = pic({"r": "stone2", "R": "stone3", "p": "pink3", "k": "black"}, [
-    "........",
-    "........",
-    "....rr.r",
-    "..rrrrrr",
-    ".rrrrrkr",
-    "prrrrrrp",
-    "p.RRRR..",
-    ".p.r.r..",
-])
-JACKAL = pic({"j": "gold2", "J": "gold3", "k": "black", "n": "stone1"}, [
-    "......j.",
-    "j....jjj",
-    "j...jjkj",
-    ".jjjjjjn",
-    ".jJJJjj.",
-    ".jjjjj..",
-    ".j...j..",
-    ".j...j..",
-])
-def goblin(tunic, hood=False):
-    return pic({"g": "lime2", "k": "black", "t": tunic, "b": "stone2"}, [
-        "..ttt..." if hood else "g.ggg.g.",
-        ".ttttt.." if hood else "ggggggg.",
-        ".gkgkg..",
-        "..ggg...",
-        ".ttttt..",
-        "g.ttt.g.",
-        "..ttt...",
-        "..b.b...",
-    ])
-GOBLINS = {
-    "goblin": over(goblin("stone2"), {"w": "gold1"}, ["........", "........", "........", ".......w", ".......w", ".......w", "........", "........"]),
-    "shaman": over(goblin("violet2"), {"w": "gold1", "o": "violet3"}, [".......o", ".......w", ".......w", ".......w", ".......w", ".......w", ".......w", ".......w"]),
-    "fireeater": over(goblin("orange2"), {"w": "gold1", "y": "yellow4", "o": "orange3"}, ["........", "........", ".......y", "......yo", ".......o", ".......w", "........", "........"]),
-    "mage": over(goblin("pink2"), {"w": "grey3", "o": "white"}, ["........", "........", ".......o", "......ooo"[:8], ".......o", ".......w", ".......w", "........"]),
-    "archer": over(goblin("yellow3"), {"w": "gold2", "s": "grey3"}, ["........", "........", "......w.", ".......w", ".......w", ".......w", "......w.", "........"]),
-    "thief": over(goblin("slate2", True), {"s": "stone3", "S": "stone4"}, ["........", "........", "........", "........", "........", ".......S", "......ss", "......ss"]),
-}
-def gnoll(tunic):
-    return pic({"n": "gold3", "k": "black", "w": "stone4", "t": tunic, "b": "gold2"}, [
-        ".n...n..",
-        ".nnnnn..",
-        ".nknkn..",
-        ".nnwwn..",
-        ".ttttt..",
-        "n.ttt.n.",
-        "..ttt...",
-        "..b.b...",
-    ])
-GNOLLS = {
-    "gnoll": over(gnoll("red1"), {"i": "slate4", "w": "gold1"}, ["........", "........", ".......i", ".......i", ".......i", ".......w", "........", "........"]),
-    "gnollquack": over(gnoll("magenta2"), {"f": "slate4", "F": "green3"}, ["........", "........", "........", "........", ".......f", "......FF"[:8], "......FF", "........"]),
-}
-def troll(skin, belly):
-    return pic({"T": skin, "L": belly, "k": "black"}, [
-        "..TTT...",
-        ".TTTTT..",
-        ".TkTkT..",
-        "TTTTTTT.",
-        "T.LLL.T.",
-        "T.LLL.T.",
-        "..T.T...",
-        ".TT.TT..",
-    ])
-def bloat(skin, shine, strings):
-    return pic({"b": skin, "B": shine, "d": strings}, [
-        "..bbb...",
-        ".bBbbb..",
-        "bBbbbbb.",
-        "bbbbbbb.",
-        ".bbbbb..",
-        "..bbb...",
-        "..d.d...",
-        "...d....",
-    ])
-def shade(body, eyes):
-    return pic({"s": body, "e": eyes}, [
-        "..sss...",
-        ".sssss..",
-        "ssesess.",
-        "sssssss.",
-        "sssssss.",
-        "sssssss.",
-        "s.ss.ss.",
-        "s..s..s.",
-    ])
-BREEDS = {"rat": RAT, "jackal": JACKAL}
-BREEDS.update(GOBLINS)
-BREEDS.update(GNOLLS)
-BREEDS.update({
-    "troll": troll("slate2", "slate3"), "marshtroll": troll("green2", "green3"),
-    "bloat": bloat("lime3", "lime4", "lime2"), "giddy": bloat("pink3", "pink4", "pink2"),
-    "marsh": bloat("yellow2", "yellow4", "yellow1"), "spore": bloat("violet3", "violet4", "violet2"),
-    "smokeshade": shade("grey2", "white"), "shade": shade("violet1", "yellow4"),
-})
-
 # What is not known by its look until it is tried takes the colour of
 # its look in the game (the tile is tinted), so these are drawn in white
 # and a grey: a potion, a ring, a staff, a wand; and the key, golden.
@@ -487,7 +374,7 @@ def arrows(tip):
     return pic({"t": tip, "w": "gold2", "f": "grey4"}, ["........", "....t..t", "...w..w.", "..w..w..", ".w..w...", "f..f....", "........", "........"])
 def armour(dark, light, rows):
     return pic({"a": dark, "A": light}, rows)
-STEEL = {"i": "slate4", "I": "slate2", "w": "orange1", "W": "gold2", "s": "grey3", "r": "red2", "y": "yellow4", "o": "orange3", "l": "stone2", "b": "sky4", "B": "sky3", "g": "grey2"}
+STEEL = {"i": "slate4", "I": "slate2", "w": "orange1", "W": "gold2", "s": "grey3", "r": "orange2", "y": "yellow4", "o": "orange3", "l": "stone2", "b": "sky4", "B": "sky3", "g": "grey2"}
 KINDS = {
     "dagger": dagger("slate4", "slate2"), "venom": dagger("green4", "green2"),
     "sword": sword("slate4", "slate2"), "flame": sword("yellow4", "orange2"),
@@ -512,7 +399,7 @@ KINDS = {
 def spike(dark, light):
     return pic({"c": dark, "C": light}, ["........", "...C....", "..CcC...", "..ccc...", ".ccccc..", ".ccccc..", "ccccccc.", "........"])
 TRAPS = {
-    "caustic": spike("lime2", "lime4"), "confusion": spike("violet2", "violet4"), "fire": spike("red2", "yellow4"),
+    "caustic": spike("lime2", "lime4"), "confusion": spike("violet2", "violet4"), "fire": spike("orange2", "yellow4"),
     "smoke": spike("grey2", "grey4"), "paralysis": spike("yellow2", "yellow4"), "spores": spike("magenta2", "magenta4"),
     "alarm": pic({"c": "gold3", "C": "yellow4"}, ["...C....", "..ccc...", "..cCc...", ".ccCcc..", ".ccccc..", "ccccccc.", "...C....", "........"]),
     "trapdoor": pic({"w": "orange1", "d": "stone1", "k": "grey0"}, ["........", ".wwwwww.", ".wddddw.", ".wdkkdw.", ".wdkkdw.", ".wddddw.", ".wwwwww.", "........"]),
@@ -529,10 +416,9 @@ FIRST_REPLAY = FIRST_ICON + 64
 assert len(TILES) == FIRST_REPLAY
 TILES += list(REPLAY.values())
 SPRITES = len(TILES)
-where = {"hero": SPRITES}
+where = {}
 moving = []
-TILES.append(HERO)
-for group, pictures in [("breeds", BREEDS), ("categories", CATEGORIES), ("kinds", KINDS), ("traps", TRAPS)]:
+for group, pictures in [("categories", CATEGORIES), ("kinds", KINDS), ("traps", TRAPS)]:
     where[group] = {}
     for key, picture in pictures.items():
         where[group][key] = len(TILES)
@@ -547,11 +433,11 @@ for group, pictures in [("breeds", BREEDS), ("categories", CATEGORIES), ("kinds"
 for i in range(SPRITES, len(TILES)):
     assert sum(1 for row in TILES[i] for c in row if c is not None and contrast(c) >= 3) >= 8, i
 with open(os.path.join(here, "..", "sprites.nox"), "w", newline="\n") as out:
-    out.write("// Where the pictures of the hero, the monsters, the items and the traps\n")
+    out.write("// Where the pictures of the items and the traps\n")
     out.write("// are among the tiles of the sheet, by their keys. Written by\n")
     out.write("// art/tiles.py with the sheet: change it there, not here.\n")
-    out.write("return [\n  hero = %d,\n" % where["hero"])
-    groups = ["  %s = [%s]" % (group, ", ".join("%s = %d" % pair for pair in where[group].items())) for group in ["breeds", "categories", "kinds", "traps"]]
+    out.write("return [\n")
+    groups = ["  %s = [%s]" % (group, ", ".join("%s = %d" % pair for pair in where[group].items())) for group in ["categories", "kinds", "traps"]]
     groups.append("  // Those that move: [tile, frames, seconds a frame].\n  moving = [%s]" % ", ".join("[%d, %d, %s]" % one for one in moving))
     out.write(",\n".join(groups) + "\n];\n")
 assert len(GLYPHS) == 16

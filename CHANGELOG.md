@@ -5,6 +5,10 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.67.1 (2026-12-14)
+
+- Avernus: the pictures of the hero and the monsters are gone from the sheet, with the switch that showed them: they are characters in both views. The fire is orange again, not the crimson of the new palette
+
 ## 0.67.0 (2026-12-14)
 
 - Avernus: the palette leans towards that of Hauberk. The greys are tinted (`grey` warm, `slate` cool, `stone` a sandy brown), the backgrounds of step 0 are deep in colour (a maroon, a navy), and a family's hue shifts a little from its dark step to its light one. The names and the steps of contrast are as they were
