@@ -485,8 +485,7 @@ class Auto is Pilot {
         if not items.inUse(hero, item) and (heaviest == nil or items.weightOf(item) > items.weightOf(heaviest)) { heaviest = item; }
       }
       self.doing = "shedding its load";
-      // (Where something lies already there is no room to drop anything.)
-      return if heaviest != nil and game->itemAt(hero.x, hero.y) == nil { actions.Drop(heaviest) } else { actions.Rest() };
+      return if heaviest != nil { actions.Drop(heaviest) } else { actions.Rest() };
     }
     // Out of gas and fire first, and around them from then on.
     var out = leave(game);
