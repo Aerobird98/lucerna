@@ -54,7 +54,7 @@ def SAVE = "avernus.save";   // The saved game (see Game.save).
 def SNAPSHOT = "avernus.snapshot";   // A copy of it at a late action.
 def SNAPSHOT_EVERY = rules.pace.snapshotEvery;  // Actions between two copies of the game, to go
                            // back to in a replay and to load from.
-def VERSION = "0.56";      // A game saved by another version is not
+def VERSION = "0.57";      // A game saved by another version is not
                            // played again: the same actions may not do the
                            // same there.
 def SAVE_EVERY = rules.pace.saveEvery;       // Actions between two saves, besides on quitting.
@@ -215,7 +215,6 @@ class Game {
   var fought = -9;      // The hero's turn of the last blow.
   var lore;             // Which potions and scrolls are known, and their looks.
   var items = [];       // The items on the floor of the level.
-  var telepathy = 0;    // Turns left of seeing every monster.
   var quiet = false;    // Whether the hero's last turn was a rest or a search.
   var waypoints = [=];  // Dijkstra maps to the rooms monsters wander to,
   var waypointsFor = 0; // for this cost of walking (Level.walking).
@@ -289,7 +288,32 @@ class Game {
   // Puts a condition on an actor (stats.afflict), and counts it.
   fun afflict(self, actor, key, turns) {
     self->count("%(self->who(actor)) is %(key)");
-    stats.afflict(actor, key, turns);
+    return stats.afflict(actor, key, turns);
+  }
+
+  // Puts a condition on an actor and tells of it, in the condition's own
+  // words: the one way a potion, a blow, a bolt, a runic or a move gives
+  // one. What it puts out instead (see stats.afflict) is told as ended.
+  fun bestow(self, actor, key, turns) {
+    var kind = stats.CONDITIONS[key];
+    var ended = self->afflict(actor, key, turns);
+    if ended != nil {
+      var name = stats.CONDITIONS[ended].name;
+      self->report(actor, "You are no longer %(name).", "%(actor.Name) is no longer %(name).");
+      return;
+    }
+    self->report(actor, kind.felt or "You are %(kind.name)!", "%(actor.Name) %(kind.seen or "is " .. kind.name).");
+    if key == "hallucinating" { self->dream(); }
+  }
+
+  // What anything that `gives` a condition for `turns`, or is of `fire`,
+  // leaves on whom it touches: a weapon's kind, a bolt, a move, a runic.
+  fun leave(self, target, what) {
+    if what.gives != nil { self->bestow(target, what.gives, what.turns); }
+    if what.fire == true {
+      terrain.catch(self, target);
+      if self.level->tile(target.x, target.y) == level.GRASS { terrain.ignite(self, target.x, target.y); }
+    }
   }
 
   // A new level, with a new loop for whoever lives on it.
@@ -666,14 +690,7 @@ class Game {
     if kind.gives == nil and kind.fire != true { return; }
     if kind.chance != nil and not self.dice->chance(kind.chance) { return; }
     self->count("%(self->who(attacker)) inflicts with %(kind.name)");
-    if kind.gives != nil {
-      self->afflict(target, kind.gives, kind.turns);
-      self->report(target, "You are %(stats.CONDITIONS[kind.gives].name)!", "%(target.Name) is %(stats.CONDITIONS[kind.gives].name).");
-    }
-    if kind.fire == true {
-      terrain.catch(self, target);
-      if self.level->tile(target.x, target.y) == level.GRASS { terrain.ignite(self, target.x, target.y); }
-    }
+    self->leave(target, kind);
   }
 
   // A runic that the hero sees work shows itself.
@@ -709,16 +726,12 @@ class Game {
   // whoever a thrown potion splashes. target is the item a scroll of
   // enchanting works on.
   fun affect(self, actor, item, target) {
+    // Most potions only give a condition (see items.KINDS).
+    if item.kind.gives != nil { return self->bestow(actor, item.kind.gives, item.kind.turns); }
     match item.key {
       "healing" {
         actor.hp = actor.maxHp;
         self->report(actor, "Your wounds close.", "%(actor.Name) looks healthier.");
-      }
-      "telepathy" {
-        if actor == self.hero {
-          self.telepathy = math.round(rules.senses.telepathy * actor.wisdom);
-          self->say("You sense the minds of the monsters around you.");
-        }
       }
       "descent" {
         if actor == self.hero {
@@ -742,28 +755,7 @@ class Game {
         stats.refresh(actor);
         self->report(actor, "You feel stronger.", "%(actor.Name) looks stronger.");
       }
-      "bravery" {
-        self->afflict(actor, "brave", rules.turns.brave);
-        self->report(actor, "You feel bold enough to try anything.", "%(actor.Name) looks bolder.");
-      }
-      "haste" {
-        self->afflict(actor, "hasted", rules.turns.hasted);
-        self->report(actor, "You feel yourself speed up.", "%(actor.Name) speeds up.");
-      }
       "caustic", "confusion", "paralysis", "smoke", "incineration" { self->spill(item, actor.x, actor.y); }
-      "darkness" {
-        self->afflict(actor, "darkened", rules.turns.darkened);
-        self->report(actor, "Your light goes out, and your eyes get used to the dark.", "%(actor.Name) fades into the dark.");
-      }
-      "hallucination" {
-        self->afflict(actor, "hallucinating", rules.turns.hallucinating);
-        self->report(actor, "Colours begin to dance before your eyes.", "%(actor.Name) stares at nothing.");
-        self->dream();
-      }
-      "blindness" {
-        self->afflict(actor, "blinded", rules.turns.blinded);
-        self->report(actor, "You are blind!", "%(actor.Name) is blinded.");
-      }
       "identify" {
         if target != nil {
           var before = target->name(actor.lore);
@@ -872,12 +864,7 @@ class Game {
       var verb = if victim->alive() { "hits" } else { "kills" };
       self->tell(caster, victim, "The %(bolt.name) %(verb) %(victim.name).");
     }
-    if victim->alive() and bolt.fire == true { terrain.catch(self, victim); }
-    if victim->alive() and bolt.gives != nil {
-      var name = stats.CONDITIONS[bolt.gives].name;
-      self->afflict(victim, bolt.gives, bolt.turns);
-      self->report(victim, "You are %(name)!", "%(victim.Name) is %(name).");
-    }
+    if victim->alive() { self->leave(victim, bolt); }
     if victim->alive() and bolt.negates == true {
       victim.conditions = [];
       stats.refresh(victim);
@@ -1041,6 +1028,8 @@ class Game {
   // darkvision or lit, as far as its sight.
   fun spots(self, monster) {
     var hero = self.hero;
+    // The telepathic need no eyes.
+    if stats.has(monster, "telepathic") { return true; }
     if self.view->get(monster.x, monster.y) != 1 { return false; }
     var dx = monster.x - hero.x;
     var dy = monster.y - hero.y;
@@ -1384,10 +1373,6 @@ class Game {
     }
     // Brogue's passive search: a secret door next to the hero may show.
     self->search(rules.senses.glance.radius, rules.senses.glance.chance);
-    if self.telepathy > 0 {
-      self.telepathy -= 1;
-      if self.telepathy == 0 { self->say("Your telepathy fades."); }
-    }
     self->dream();
     self.log->age();
   }
@@ -2221,7 +2206,7 @@ fun draw() {
     if game->sees(monster) {
       var color = if dreaming { RAINBOW[(monster.x * 31 + monster.y * 17 + beat) % #RAINBOW] } else if monster.asleep { "#707070" } else { breed.color };
       put(monster.x, monster.y, breed.glyph, color, nil);
-    } else if game.telepathy > 0 {
+    } else if stats.has(hero, "telepathic") {
       put(monster.x, monster.y, breed.glyph, "#c040c0", nil);
     }
   }
