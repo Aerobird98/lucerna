@@ -39,17 +39,18 @@ for name, colour in COLOURS.items():
 PALETTE = {
     ".": None,
     "k": "black",
-    "s": "stone1",   # stone
-    "S": "stone2",
-    "d": "stone0",   # mortar, and what frames a door
+    "s": "grey1",    # stone
+    "S": "grey2",
+    "d": "grey0",    # mortar, and what frames a door
     "f": "grey1",    # a speck of the floor
-    "w": "orange1",  # wood
-    "W": "orange0",
+    "w": "stone1",   # wood
+    "W": "stone0",
     "y": "yellow4",  # flame
     "o": "orange3",
     "r": "red2",
-    "g": "lime2",    # grass
+    "g": "green1",   # grass, on
     "G": "lime1",
+    "q": "green0",   # its ground
     "t": "teal3",    # fungus
     "T": "teal1",
     "v": "stone2",   # vent
@@ -63,6 +64,7 @@ PALETTE = {
     "b": "blue3",    # water
     "B": "blue1",
     "n": "blue0",    # deep
+    "m": "slate0",   # the shallows
     "c": "slate1",   # chasm
     "1": "green3",   # the buttons of a controller: A,
     "2": "red2",     # B,
@@ -81,44 +83,44 @@ for ink, button in ["k1", "k2", "k3", "k4", "Ji", "eK", "75", "85", "65", "15"]:
     assert contrast(PALETTE[ink], PALETTE[button]) >= 4.5, (ink, button, contrast(PALETTE[ink], PALETTE[button]))
 
 WALL = [
+    "SSSSSSSd",
+    "sssssssd",
+    "sssssssd",
+    "dddddddd",
     "SSSdSSSS",
     "sssdssss",
+    "sssdssss",
     "dddddddd",
-    "SdSSSSdS",
-    "sdssssds",
-    "dddddddd",
-    "SSSSdSSS",
-    "ssssdsss",
 ]
 FLOOR = [
+    "........",
     "........",
     "........",
     "...f....",
     "........",
     "........",
-    "......f.",
     "........",
-    ".f......",
+    "........",
 ]
 DOOR = [
-    "dWWWWWWd",
-    "dwwWwwwd",
-    "dwwWwwwd",
-    "dwwWwyyd",
+    "ddwwwwdd",
     "dwwWwwwd",
     "dwwWwwwd",
     "dwwWwwwd",
-    "dWWWWWWd",
+    "dwwWwywd",
+    "dwwWwwwd",
+    "dwwWwwwd",
+    "dwwWwwwd",
 ]
 OPEN_DOOR = [
-    "dW.....d",
-    "dw.....d",
-    "dw.....d",
-    "dw.....d",
-    "dw.....d",
-    "dw.....d",
-    "dw.....d",
-    "dW.....d",
+    "ddwwwwdd",
+    "dw....wd",
+    "dw....wd",
+    "dw....wd",
+    "dw....wd",
+    "dw....wd",
+    "dw....wd",
+    "dw....wd",
 ]
 STAIRS = [
     "EEEEEEEE",
@@ -147,18 +149,12 @@ FUNGUS = [
     ["........", ".T...t..", "tTt..T..", ".t....T.", "....tTt.", ".T...t..", "tTt.....", ".t...T..",],
 ]
 GRASS = [
-    ["........", ".g....g.", ".g.g..g.", "gG.g.gG.", "G..G.G..", "...G....", "g....g..", "G....G..",],
-    ["........", "..g....g", ".g..g.g.", "gG.g.gG.", "G..G.G..", "...G....", ".g....g.", "G....G..",],
+    ["qqqqqqqq", "qgqqqqgq", "qgqgqqgq", "gGqgqgGq", "GqqGqGqq", "qqqGqqqq", "gqqqqgqq", "GqqqqGqq",],
+    ["qqqqqqqq", "qqgqqqqg", "qgqqgqgq", "gGqgqgGq", "GqqGqGqq", "qqqGqqqq", "qgqqqqgq", "GqqqqGqq",],
 ]
 VENT = [
-    "........",
-    "..VVVV..",
-    ".VvvvvV.",
-    ".VvkkvV.",
-    ".VvkkvV.",
-    ".VvvvvV.",
-    "..VVVV..",
-    "........",
+    ["........", "..VVVV..", ".VvvvvV.", ".VvkkvV.", ".VvkkvV.", ".VvvvvV.", "..VVVV..", "........",],
+    ["...A....", "..VVAV..", ".VvvvvV.", ".VvkAvV.", ".VvAkvV.", ".VvvvvV.", "..VVVV..", "........",],
 ]
 FIRE = [
     ["...y....", "..yoy...", ".yooy.y.", ".oorroy.", "yorrroo.", "oorrrroo", "orrrrrro", ".rrrrrr.",],
@@ -207,8 +203,8 @@ BARRICADE = [
     "W.w..W.w",
 ]
 WATER = [
-    ["........", ".bb.....", "b..b..bb", "....bb..", "........", "..bb....", ".b..b.bb", ".....b..",],
-    ["........", "..bb....", ".b..b.bb", ".....b..", "........", ".bb.....", "b..b..bb", "....bb..",],
+    ["mmmmmmmm", "mbbmmmmm", "bmmbmmbb", "mmmmbbmm", "mmmmmmmm", "mmbbmmmm", "mbmmbmbb", "mmmmmbmm",],
+    ["mmmmmmmm", "mmbbmmmm", "mbmmbmbb", "mmmmmbmm", "mmmmmmmm", "mbbmmmmm", "bmmbmmbb", "mmmmbbmm",],
 ]
 DEEP = [
     ["nnnnnnnn", "nBBnnnnn", "BnnBnnBB", "nnnnBBnn", "nnnnnnnn", "nnBBnnnn", "nBnnBnBB", "nnnnnBnn",],
@@ -474,7 +470,9 @@ BREEDS.update({
 # and a grey: a potion, a ring, a staff, a wand; and the key, golden.
 TINTED = {"W": "white", "G": "grey3"}
 CATEGORIES = {
-    "potion": pic(TINTED, ["........", "..GWWG..", "...WW...", "..WWWW..", ".WWWWWW.", ".WWWWWW.", ".WWWWWW.", "..WWWW.."]),
+    # Two frames: the glass glints.
+    "potion": [pic(TINTED, ["........", "..GWWG..", "...WW...", "..WWWW..", ".WGWWWW.", ".WGWWWW.", ".WWWWWW.", "..WWWW.."]),
+               pic(TINTED, ["........", "..GWWG..", "...WW...", "..WWWW..", ".WWWWGW.", ".WWWWGW.", ".WWWWWW.", "..WWWW.."])],
     "ring": pic(TINTED, ["........", "...WW...", "..WWWW..", "...GG...", "..G..G..", "..G..G..", "...GG...", "........"]),
     "staff": pic(TINTED, ["....WWW.", "....WWW.", "....GW..", "...GG...", "..GG....", "..G.....", ".GG.....", "GG......"]),
     "wand": pic(TINTED, ["........", ".....W..", "....WWW.", ".....W..", "....G...", "...G....", "..G.....", "........"]),
@@ -520,7 +518,7 @@ TRAPS = {
     "trapdoor": pic({"w": "orange1", "d": "stone1", "k": "grey0"}, ["........", ".wwwwww.", ".wddddw.", ".wdkkdw.", ".wdkkdw.", ".wddddw.", ".wwwwww.", "........"]),
 }
 
-TILES = [WALL, FLOOR, DOOR, OPEN_DOOR, STAIRS] + TORCH + FUNGUS + GRASS + [VENT] + FIRE + [LOCKED, ALTAR, CAGE, BARRICADE] + WATER + DEEP + [CHASM, BRIDGE, TRAP]
+TILES = [WALL, FLOOR, DOOR, OPEN_DOOR, STAIRS] + TORCH + FUNGUS + GRASS + VENT + FIRE + [LOCKED, ALTAR, CAGE, BARRICADE] + WATER + DEEP + [CHASM, BRIDGE, TRAP]
 FIRST_ICON = 32
 assert len(TILES) <= FIRST_ICON
 TILES += [EMPTY] * (FIRST_ICON - len(TILES)) + list(ICONS.values())
@@ -532,12 +530,18 @@ assert len(TILES) == FIRST_REPLAY
 TILES += list(REPLAY.values())
 SPRITES = len(TILES)
 where = {"hero": SPRITES}
+moving = []
 TILES.append(HERO)
 for group, pictures in [("breeds", BREEDS), ("categories", CATEGORIES), ("kinds", KINDS), ("traps", TRAPS)]:
     where[group] = {}
     for key, picture in pictures.items():
         where[group][key] = len(TILES)
-        TILES.append(picture)
+        # A list of pictures is the frames of one that moves.
+        if isinstance(picture[0][0], list):
+            moving.append((len(TILES), len(picture), 0.9))
+            TILES.extend(picture)
+        else:
+            TILES.append(picture)
 # A picture has to be seen on the black of a level: eight pixels or more
 # of it 3 to 1 against black.
 for i in range(SPRITES, len(TILES)):
@@ -548,6 +552,7 @@ with open(os.path.join(here, "..", "sprites.nox"), "w", newline="\n") as out:
     out.write("// art/tiles.py with the sheet: change it there, not here.\n")
     out.write("return [\n  hero = %d,\n" % where["hero"])
     groups = ["  %s = [%s]" % (group, ", ".join("%s = %d" % pair for pair in where[group].items())) for group in ["breeds", "categories", "kinds", "traps"]]
+    groups.append("  // Those that move: [tile, frames, seconds a frame].\n  moving = [%s]" % ", ".join("[%d, %d, %s]" % one for one in moving))
     out.write(",\n".join(groups) + "\n];\n")
 assert len(GLYPHS) == 16
 

@@ -98,17 +98,21 @@ colour is written anywhere else (see the rule of colours and contrast in
 
 The game draws with one sheet, `sheet.png`: the font, the tiles of a
 level, the icons of the commands, the buttons of three kinds of
-controller, and the pictures of the hero, the monsters, the items and the
-traps, 8 pixels a side. `art/tiles.py` draws it from `art/font.png` and
-the pictures written in it, with the colours of `palette.nox`, and writes
-`sprites.nox`, by which the game finds a picture by the key of what it
-shows:
+controller, and the pictures of the items and the traps, 8 pixels a
+side. With tiles (F2) the level is drawn dark and quiet, after Hauberk,
+so that what matters stands out; the hero and the monsters stay the
+characters they are, as roguelikes have them (their pictures are on the
+sheet too: `PORTRAITS` in `ui.nox` shows them). Fire, torches, water,
+grass, fungus, the vents and the glass of a potion move. `art/tiles.py`
+draws the sheet from `art/font.png` and the pictures written in it, with
+the colours of `palette.nox`, and writes `sprites.nox`, by which the game
+finds a picture by the key of what it shows:
 
 ```
 python3 games/avernus/art/tiles.py
 ```
 
-A new monster or item gets its picture by being drawn there under its key;
+A new item or trap gets its picture by being drawn there under its key;
 without one it stays the character it is in text.
 
 ## Layouts and controllers
