@@ -5,6 +5,14 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.60.0 (2026-12-13)
+
+- Four more wands in Avernus. The wand of beckoning pulls whoever its bolt hits along its line up to the caster, and the wand of repulsion hurls them a few steps on, into what lies in wait there or over the edge of a chasm (`pulls`, `pushes`: one rule, `Game.drag`, two ways). The wand of banishment sinks them to the next level. The wand of polymorph turns a monster into another kind, by chance (the hero's shape holds)
+- One rule for whoever goes down a level, by a bolt of banishment, a potion of descent or a fall down a chasm (`Game.sink`): the hero arrives there, and a monster is not gone any more but waits down there, awake, with all it carries, hurt if it fell
+- Weakness is two points of strength, and shorter: three made the deep levels deadlier than they should be. The auto pilot that is too loaded to move and stands on something no longer tries to drop on top of it for ever
+- Measured on seeds 1 to 80: the auto pilot wins 44 games and dies in 36; a monster goes down a level ahead of it about once a game
+- Games saved by an older version are not loaded (save version 0.60)
+
 ## 0.59.0 (2026-12-13)
 
 - Three more staffs in Avernus, each a bolt made of what there was: the staff of poison (a bolt of venom that `gives` poison), the staff of smoke (a bolt with a `gas`: a cloud of dark smoke bursts out where it ends) and the staff of blinking (a bolt that `blinks`: it harms no one and carries whoever casts it as far along its line as the way is free). `Game.shift` puts an actor on another cell at once, for a blink as for a lunge, and what lies in wait there springs
