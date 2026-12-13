@@ -5,6 +5,18 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.46.0 (2026-12-13)
+
+New monsters for the deeper levels of Avernus, and a pilot that picks its fights better:
+
+- The cave troll (from depth 4): slow and often asleep, with a blow worth four of a goblin's
+- The bloats: they do no harm, drift toward the hero and let a gas out when they die (a new trait of a breed, `bursts`, with the gas and how much of it): the bloat (caustic gas, from depth 4), the giddy bloat (confusion, from 5) and the marsh bloat (methane, from 6). A breed whose damage is 0 never strikes
+- The shade (from depth 7) sees through the dark and makes a new move, gloom: it puts out its enemy's light (the condition of the potion of darkness). A move can now put a condition on the enemy by data (`gives`, `turns`); the hero learns gloom as any move, and making it darkens the hero itself
+- The auto pilot takes what lies on an altar outside a vault (a key, most often), so traps spring in measured games too (3 a game on the 40 seeds)
+- Fixed: the auto pilot chose the enemy nearest as the crow flies, which could be one around a corner that it cannot strike while another stood next to it; it now chooses by the steps to it. It also strikes an enemy next to it that stands in gas or fire
+- Measured on seeds 1 to 40: the auto pilot wins 30 games (0.45.1: 7 to 10), nearly all of the gain from the fix above; the numbers were tuned for the pilot that fought badly, and are now too easy
+- Games saved by an older version are not loaded (save version 0.46)
+
 ## 0.45.1 (2026-12-13)
 
 - Fixed: a vault made what it held good by its enchantment only, so a cursed runic (mercy, plenty) could sit on a sword that looked a prize; what a vault holds now carries nothing for the worse
