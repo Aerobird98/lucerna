@@ -159,6 +159,22 @@ def KINDS = [
     category = "wand", name = "negation", frequency = 2, bolt = "negation", count = [3, 5],
     about = "It casts a bolt that ends every condition of whoever it hits."
   ],
+  beckonwand = [
+    category = "wand", name = "beckoning", frequency = 2, bolt = "beckon", harmful = true, count = [3, 5],
+    about = "It casts a bolt that pulls whoever it hits along its line, up to whoever cast it."
+  ],
+  repelwand = [
+    category = "wand", name = "repulsion", frequency = 2, bolt = "repel", harmful = true, count = [3, 5],
+    about = "It casts a bolt that hurls whoever it hits a few steps on along its line: into what lies in wait there, or down a chasm."
+  ],
+  banishwand = [
+    category = "wand", name = "banishment", frequency = 2, bolt = "banish", harmful = true, count = [2, 4],
+    about = "It casts a bolt that sinks whoever it hits through the floor, to the next level. They are not gone: they wait down there."
+  ],
+  polywand = [
+    category = "wand", name = "polymorph", frequency = 2, bolt = "polymorph", count = [3, 5],
+    about = "It casts a bolt that turns the monster it hits into another kind, by chance: a rat, or a troll."
+  ],
   // A ring is a suffix (see magic.nox) and an enchantment.
   stealth = [category = "ring", name = "stealth", frequency = 5, about = "Monsters hear you only from closer by."],
   regeneration = [category = "ring", name = "regeneration", frequency = 5, about = "You heal faster."],
@@ -298,7 +314,9 @@ def KINDS = [
 // hits and the dry grass it flies over. pierces: it goes through everyone
 // in its line; negates: it ends every condition of whom it hits; gas and
 // volume: a cloud of it bursts out where the bolt ends; blinks: it harms
-// no one, and carries its caster as far as the way is free.
+// no one, and carries its caster as far as the way is free. pulls and
+// pushes: whom it hits goes along its line, up to the caster or on away;
+// banishes: down to the next level; changes: into another kind of monster.
 def BOLTS = [
   firebolt = [name = "firebolt", damage = [4, 10], fire = true, color = "#ff7020"],
   lightning = [name = "lightning", damage = [3, 9], pierces = true, color = "#e0e0ff"],
@@ -306,7 +324,11 @@ def BOLTS = [
   negation = [name = "bolt of negation", negates = true, color = "#ffffff"],
   venom = [name = "bolt of venom", gives = "poisoned", turns = rules.turns.venom, color = "#60c040"],
   smoke = [name = "bolt of smoke", gas = "smoke", volume = rules.terrain.boltGas, color = "#707080"],
-  blink = [name = "blink", blinks = true, color = "#a0e0ff"]
+  blink = [name = "blink", blinks = true, color = "#a0e0ff"],
+  beckon = [name = "bolt of beckoning", pulls = true, color = "#c0a0ff"],
+  repel = [name = "bolt of repulsion", pushes = true, color = "#ffc0a0"],
+  banish = [name = "bolt of banishment", banishes = true, color = "#8060c0"],
+  polymorph = [name = "bolt of polymorph", changes = true, color = "#ff80ff"]
 ];
 
 // What staffs are made of and wands, to one who does not know them yet.

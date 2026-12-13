@@ -54,7 +54,7 @@ def SAVE = "avernus.save";   // The saved game (see Game.save).
 def SNAPSHOT = "avernus.snapshot";   // A copy of it at a late action.
 def SNAPSHOT_EVERY = rules.pace.snapshotEvery;  // Actions between two copies of the game, to go
                            // back to in a replay and to load from.
-def VERSION = "0.59";      // A game saved by another version is not
+def VERSION = "0.60";      // A game saved by another version is not
                            // played again: the same actions may not do the
                            // same there.
 def SAVE_EVERY = rules.pace.saveEvery;       // Actions between two saves, besides on quitting.
@@ -210,6 +210,7 @@ class Game {
   var gloomy = false; // Whether the hero stood in a dark room then.
   var camera = [x = 0, y = 0];   // The level cell at the top left of the view.
   var monsters = [];
+  var exiles = [];      // Monsters gone down ahead of the hero: [depth, monster].
   var won = false;
   var over = false;
   var fought = -9;      // The hero's turn of the last blow.
@@ -339,6 +340,29 @@ class Game {
     terrain.lay(self);
     for machine in self.level.machines { self->count("machine %(machine.name)"); }
     monsters.populate(self);
+    // Those that went down ahead of the hero are here, awake, in a room
+    // of their own choosing.
+    var later = [];
+    for exile in self.exiles {
+      if exile[0] != depth {
+        later->push(exile);
+        continue;
+      }
+      var monster = exile[1];
+      for attempt in range(rules.levels.spawnTries * 4) {
+        var room = self.dice->pick(self.level.rooms);
+        var x = self.dice->int(room.x, room.x + room.width - 1);
+        var y = self.dice->int(room.y, room.y + room.height - 1);
+        if not self.level->passable(x, y) or self->actorAt(x, y) != nil or (x == self.hero.x and y == self.hero.y) { continue; }
+        monster.x = x;
+        monster.y = y;
+        monster.away = false;
+        monster.asleep = false;
+        self->add(monster);
+        break;
+      }
+    }
+    self.exiles = later;
     for i in range(#self.level.rooms \ rules.levels.items.rooms + rules.levels.items.more) {
       var room = self.dice->pick(self.level.rooms);
       var item = items.random(self.dice, depth, monsters.BREEDS->keys(), nil);
@@ -734,13 +758,8 @@ class Game {
         self->report(actor, "Your wounds close.", "%(actor.Name) looks healthier.");
       }
       "descent" {
-        if actor == self.hero {
-          self->say("You sink through the floor.");
-          self->descend();
-        } else {
-          self->report(actor, "", "%(actor.Name) sinks through the floor.");
-          actor.hp = 0;   // Gone from this level.
-        }
+        self->report(actor, "You sink through the floor.", "%(actor.Name) sinks through the floor.");
+        self->sink(actor);
       }
       "enchanting" {
         if target != nil {
@@ -897,6 +916,101 @@ class Game {
       self->report(victim, "Your conditions are gone.", "%(victim.Name)'s conditions are gone.");
     }
     self->flash(victim.x, victim.y, bolt.color).wait = wait;
+    if victim->alive() and bolt.pulls == true { self->drag(victim, caster, true); }
+    if victim->alive() and bolt.pushes == true { self->drag(victim, caster, false); }
+    if victim->alive() and bolt.changes == true { self->change(victim); }
+    if victim->alive() and bolt.banishes == true {
+      self->report(victim, "The floor gives way under you.", "%(victim.Name) sinks through the floor.");
+      self->sink(victim);
+    }
+  }
+
+  // Moves an actor along the line between it and another: up to that one,
+  // or away from it, rules.combat.shove steps at the most. It stops at
+  // what no one walks through and at whoever is in the way; hurled over
+  // the edge of a chasm, it falls.
+  fun drag(self, actor, other, toward) {
+    if actor == other { return; }
+    var cells = [];
+    if toward {
+      var line = rl.line(actor.x, actor.y, other.x, other.y);
+      cells = line[1:-1];
+    } else {
+      var far = rules.combat.shove;
+      var line = rl.line(actor.x, actor.y, actor.x + (actor.x - other.x) * far, actor.y + (actor.y - other.y) * far);
+      cells = line[1:math.min(#line, far + 1)];
+    }
+    var to = nil;
+    var over = false;
+    for cell in cells {
+      if self->actorAt(cell[0], cell[1]) != nil { break; }
+      if self.level->tile(cell[0], cell[1]) == level.CHASM {
+        to = cell;
+        over = true;
+        break;
+      }
+      if not self.level->passable(cell[0], cell[1]) { break; }
+      to = cell;
+    }
+    if to == nil { return; }
+    if toward {
+      self->report(actor, "You are pulled off your feet.", "%(actor.Name) is pulled closer.");
+    } else {
+      self->report(actor, "You are hurled back.", "%(actor.Name) is hurled back.");
+    }
+    if over {
+      actor.x = to[0];
+      actor.y = to[1];
+      self->fall(actor);
+    } else {
+      self->shift(actor, to[0], to[1]);
+    }
+  }
+
+  // Turns a monster into another kind, by chance: what it carried it
+  // keeps if the new kind carries things, and drops if not. The hero's
+  // shape holds.
+  fun change(self, monster) {
+    if monster == self.hero {
+      self->say("You feel your shape waver, and hold.");
+      return;
+    }
+    var keys = for key in monsters.BREEDS->keys() { if monsters.BREEDS[key] != monster.breed { key } };
+    var breed = monsters.BREEDS[self.dice->pick(keys)];
+    var other = monsters.Monster(breed, monster.x, monster.y);
+    other.lore = self.lore->mind(breed.knows, breed.learns.items);
+    other.target = monster.target;
+    // It stays one of its pack.
+    other.pack = monster.pack;
+    other.pack->push(other);
+    if breed.carries {
+      other.backpack = monster.backpack;
+      monster.backpack = [];
+      stats.refresh(other);
+    } else {
+      self->scatter(monster);
+    }
+    self->count("%(monster.breed.name) is changed");
+    if self->sees(monster) { self->say("%(monster.Name) turns into %(if breed.name[0] in ["a", "e", "i", "o", "u"] { "an" } else { "a" }) %(breed.name)!"); }
+    monster.away = true;
+    self->add(other);
+  }
+
+  // Down to the next level, by whatever way (a bolt of banishment, a
+  // potion of descent, a chasm): the hero goes there; a monster is gone
+  // from this one, with all it carries, and waits down there (see enter).
+  // From the last level there is no way down for a monster: it is gone.
+  fun sink(self, actor) {
+    if actor == self.hero {
+      self->descend();
+      return;
+    }
+    self->count("%(actor.breed.name) goes down");
+    actor.away = true;
+    actor.pack = [actor];
+    actor.target = nil;
+    actor.goal = nil;
+    if self.level.depth < DEPTHS { self.exiles->push([self.level.depth + 1, actor]); }
   }
 
   // An item thrown at a cell flies straight there, no farther than
@@ -1277,17 +1391,11 @@ class Game {
     self->watch();
   }
 
-  // Down a chasm: the hero lands on the next level, hurt; a monster is
-  // gone, and what it carried stays at the edge.
+  // Down a chasm: whoever falls lands on the next level, hurt (see sink).
   fun fall(self, actor) {
-    if actor != self.hero {
-      if self->sees(actor) { self->say("%(actor.Name) falls into the chasm."); }
-      actor->hurt(self, actor.hp, [name = "a fall"]);
-      return;
-    }
-    self->say("You fall into the chasm!");
+    self->report(actor, "You fall into the chasm!", "%(actor.Name) falls into the chasm.");
     actor->hurt(self, self.dice->int(rules.combat.fall[0], rules.combat.fall[1]), [name = "a fall"]);
-    if actor->alive() { self->descend(); }
+    if actor->alive() { self->sink(actor); }
   }
 
   fun say(self, text) {

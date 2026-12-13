@@ -197,6 +197,7 @@ class Monster is turn.Actor {
   var hitVerb, missVerb, killVerb;
   var asleep = false;
   var fleeing = false;
+  var away = false;     // Gone down to the next level (see Game.sink).
   var loot = false;   // It has stolen something, and runs with it.
   var target;         // Where it saw the hero last, [x, y], or nil.
   var pack = [];      // Its pack, itself included.
@@ -245,7 +246,7 @@ class Monster is turn.Actor {
     for mate in self.pack { if mate != self and mate->alive() and mate.fleeing { return true; } }
     return false;
   }
-  fun alive(self) { return self.hp > 0; }
+  fun alive(self) { return self.hp > 0 and not self.away; }
 
   // The breed it looks like to the hero, and takes its name from.
   fun seems(self) { return if self.guise != nil { BREEDS[self.guise] } else { self.breed }; }
