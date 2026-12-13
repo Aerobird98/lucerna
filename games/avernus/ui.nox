@@ -16,11 +16,14 @@ import sprites;
 // it.
 var pictures = false;
 fun picture(on) { pictures = on; }
+// The hero and the monsters stay the characters they are even among
+// tiles, as roguelikes have them; true here shows their pictures.
+def PORTRAITS = false;
 fun heroLook() {
-  return if pictures { [screen.tile(sprites.hero), palette.white] } else { ["@", palette.gold4] };
+  return if pictures and PORTRAITS { [screen.tile(sprites.hero), palette.white] } else { ["@", palette.gold4] };
 }
 fun breedLook(breed) {
-  var tile = if pictures and breed.key != nil { sprites.breeds[breed.key] } else { nil };
+  var tile = if pictures and PORTRAITS and breed.key != nil { sprites.breeds[breed.key] } else { nil };
   return if tile != nil { [screen.tile(tile), palette.white] } else { [breed.glyph, breed.color] };
 }
 fun itemLook(item, lore) {
