@@ -5,6 +5,13 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.62.0 (2026-12-13)
+
+- Swimming in Avernus: the hero steps into deep water by its own will (no autopilot does), and a breed that `swims` (the marsh troll) comes after it; everyone else waits on the shore, where a swimmer next to it is still within reach of a blow. Each step in deep water may take something carried and not in use (`rules.terrain.swept`), and what lies in deep water floats about until it comes ashore (`Game.drift`). Deep water puts fire out, and from in it the level is seen blue and moving
+- Three ways a bolt may go, as data in `items.BOLTS`: `chains` (lightning leaps on from whom it hits to the nearest other, friend or foe of its caster, and no longer goes through a line), `pierces` with a `reach` (a jet of flame, through everyone in a short line), and `blast` (a fireball bursts on everyone around where it ends, its caster too). With them a staff of flames, a wand of fireball, the move `flames` and the goblin fire-eater (depth 5, `fireproof`) who breathes it: the hero learns it by seeing it
+- `turn.Missile` has a `wait`, as `turn.Flash` has: one flies after another
+- Saves of Avernus from before 0.62 are not continued
+
 ## 0.61.1 (2026-12-13)
 
 - One thing to a cell in Avernus: whatever is put on the floor (`Game.place`: a drop, a throw, a dead monster's things, a level's own items) slides to the nearest free cell in sight within `rules.items.slide` steps when something that does not stack with it lies there already. A machine that sets its prize where a level item lay moves that item aside: this was how two things came to lie on one cell. A drop with no room around fails and says so

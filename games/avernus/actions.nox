@@ -128,6 +128,12 @@ class Search {
   }
 }
 
+// Whether an actor goes into deep water: a monster whose breed swims, and
+// the hero whenever the step is its own (no autopilot swims).
+fun wades(game, actor, careful) {
+  return if actor == game.hero { not careful } else { actor.breed.swims == true };
+}
+
 class Walk {
   var dx, dy;
   var stumbled = false;
@@ -148,6 +154,7 @@ class Walk {
     var x = actor.x + self.dx;
     var y = actor.y + self.dy;
     var map = game.level;
+    var swims = wades(game, actor, self.careful);
     match map->tile(x, y) {
       level.WALL, nil { return turn.fail("There is a wall in the way."); }
       level.SECRET_DOOR {
@@ -158,7 +165,12 @@ class Walk {
       }
       level.DOOR { return turn.instead(OpenDoor(x, y)); }
       level.LOCKED { return turn.instead(Unlock(x, y)); }
-      level.DEEP { return turn.fail("The water is too deep."); }
+      level.DEEP {
+        // Whoever swims goes in; no one else does but the hero by its
+        // own will (no autopilot swims), and a blow at a swimmer is a
+        // blow all the same.
+        if not swims and game->actorAt(x, y) == nil { return turn.fail("The water is too deep."); }
+      }
       level.BARRICADE { return turn.fail("A barricade of dry wood is in the way: only fire clears it."); }
       level.CHASM {
         // No autopilot steps off the edge.
@@ -170,10 +182,11 @@ class Walk {
     }
     // Nor is there a way onto anything else that is no floor (a torch
     // on its wall).
-    if not map->passable(x, y) { return turn.fail("There is a wall in the way."); }
+    var deep = map->tile(x, y) == level.DEEP;
+    if not deep and not map->passable(x, y) { return turn.fail("There is a wall in the way."); }
     // No cutting corners, as the paths do not.
     if self.dx != 0 and self.dy != 0 and
-        (not map->passable(actor.x + self.dx, actor.y) or not map->passable(actor.x, actor.y + self.dy)) {
+        (not map->open(actor.x + self.dx, actor.y, swims or deep) or not map->open(actor.x, actor.y + self.dy, swims or deep)) {
       return turn.fail("There is no room to step around the corner.");
     }
     var other = game->actorAt(x, y);
@@ -182,8 +195,13 @@ class Walk {
       if other == game.hero or actor == game.hero { return turn.instead(Attack(other)); }
       return turn.fail("Something is in the way.");
     }
+    var dry = map->tile(actor.x, actor.y) != level.DEEP;
     actor.x = x;
     actor.y = y;
+    if deep {
+      game->swim(actor, dry);
+      return turn.succeed();
+    }
     // Monsters, as the autopilot, leave what would slow them down.
     if actor == game.hero or actor.breed.carries { game->pickUp(actor, self.careful or actor != game.hero); }
     terrain.spring(game, actor);

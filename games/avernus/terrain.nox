@@ -131,7 +131,7 @@ fun burns(tile) { return ASHES[tile] != nil; }
 fun ignite(game, x, y) {
   var map = game.level;
   if not map->passable(x, y) and not burns(map->tile(x, y)) { return; }
-  if map->tile(x, y) == level.WATER { return; }
+  if map->tile(x, y) == level.WATER or map->tile(x, y) == level.DEEP { return; }
   var turns = if burns(map->tile(x, y)) { GRASS_FIRE } else { FLOOR_FIRE };
   var i = index(map, x, y);
   var burn = game.dice->int(turns[0], turns[1]);
@@ -275,7 +275,7 @@ fun burn(game) {
 
 // An actor catches fire, unless its armour keeps fire off.
 fun catch(game, actor) {
-  if runics.dampens(game, actor) { return; }
+  if runics.dampens(game, actor) or (actor.breed != nil and actor.breed.fireproof == true) { return; }
   var had = stats.has(actor, "burning");
   game->afflict(actor, "burning", rules.turns.burning);
   if not had { game->report(actor, "You catch fire!", "%(actor.Name) catches fire."); }
@@ -302,7 +302,8 @@ fun touch(game) {
       }
     }
     if map.fire[i] != nil { catch(game, actor); }
-    if map->tile(actor.x, actor.y) == level.WATER and stats.has(actor, "burning") {
+    var tile = map->tile(actor.x, actor.y);
+    if (tile == level.WATER or tile == level.DEEP) and stats.has(actor, "burning") {
       stats.cure(actor, "burning");
       game->report(actor, "The water puts you out.", "The water puts %(actor.name) out.");
     }
@@ -318,6 +319,7 @@ fun update(game) {
   spread(game);
   burn(game);
   touch(game);
+  game->drift();
 }
 
 // The light of the fires, as rl.light takes it.
