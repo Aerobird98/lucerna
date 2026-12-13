@@ -28,7 +28,7 @@ def DEFAULTS = [
 // last longer, or less long.
 def CONDITIONS = [
   poisoned = [
-    name = "poisoned", good = false, color = "#60c040", mods = [=], poison = 1, cause = "poison",
+    name = "poisoned", good = false, color = "#60c040", mods = [=], poison = 1, cause = "poison", against = "mending",
     about = "Poison hurts every turn and stops all healing."
   ],
   hasted = [
@@ -58,7 +58,7 @@ def CONDITIONS = [
     about = "Sees nothing farther than a step away."
   ],
   darkened = [
-    name = "darkened", good = true, color = "#6060a0", mods = [light = ["times", 0], darkvision = ["plus", 2]],
+    name = "darkened", good = true, color = "#6060a0", mods = [light = ["times", 0], darkvision = ["plus", 2]], against = "radiant",
     felt = "Your light goes out, and your eyes get used to the dark.", seen = "fades into the dark",
     about = "No light of its own, and eyes used to the dark: it sees only close by, and is hard to see."
   ],
@@ -69,9 +69,32 @@ def CONDITIONS = [
     about = "Nothing looks like what it is: colours dance, and every creature seems another kind at each look."
   ],
   brave = [
-    name = "brave", good = true, color = "#ffa040", mods = [curiosity = ["plus", 1]],
+    name = "brave", good = true, color = "#ffa040", mods = [curiosity = ["plus", 1]], against = "frightened",
     felt = "You feel bold enough to try anything.", seen = "looks bolder",
     about = "Curious enough to try what is not known."
+  ],
+  // The four below are each against one above: what one of a pair does,
+  // the other undoes. The frightened strike no blow (actions.Attack) and
+  // run if they can (monsters.nox, autopilot.nox).
+  frightened = [
+    name = "frightened", good = false, color = "#e0d060", mods = [curiosity = ["plus", -1]], against = "brave",
+    felt = "Terror takes hold of you!", seen = "shrinks back in terror",
+    about = "Too frightened to strike a blow, or to try what is not known."
+  ],
+  radiant = [
+    name = "radiant", good = false, color = "#fff0a0", mods = [light = ["plus", 4], stealth = ["times", 2]], glow = "#fff0a0", against = "darkened",
+    felt = "You begin to shine like a lamp.", seen = "begins to shine",
+    about = "Shines far, and is noticed from twice as far."
+  ],
+  mending = [
+    name = "mending", good = true, color = "#80ff80", mods = [=], heal = 1, against = "poisoned",
+    felt = "Your wounds begin to close.", seen = "begins to mend",
+    about = "Wounds close by themselves, a little every turn."
+  ],
+  weakened = [
+    name = "weakened", good = false, color = "#b09070", mods = [strength = ["plus", -3]],
+    felt = "Your arms grow weak.", seen = "looks weaker",
+    about = "Three points weaker: what was light enough may be too heavy now."
   ],
   // Knows where every mind of the level is (see Game.spots and draw in
   // main.nox): the blind have it taken from them, and it opens their eyes.
@@ -164,12 +187,13 @@ fun afflict(actor, key, turns) {
   return nil;
 }
 
-// Once a turn of the actor's: poison hurts, conditions wear off. Gives the
+// Once a turn of the actor's: poison hurts, mending heals, conditions wear off. Gives the
 // conditions that ended, for the game to tell.
 fun tick(game, actor) {
   var ended = [];
   for condition in actor.conditions {
     if condition.kind.poison != nil { actor->hurt(game, condition.kind.poison, [name = condition.kind.cause]); }
+    if condition.kind.heal != nil { actor.hp = math.min(actor.maxHp, actor.hp + condition.kind.heal); }
     condition.turns -= 1;
     if condition.turns <= 0 { ended->push(condition); }
   }
