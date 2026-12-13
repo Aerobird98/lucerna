@@ -19,6 +19,7 @@
 import math;
 import turn;
 import actions;
+import terrain;
 import stats;
 import items;
 import rules;
@@ -97,6 +98,7 @@ class Lunge {
     actor.x = self.x;
     actor.y = self.y;
     game->report(actor, "You lunge!", "%(actor.Name) lunges!");
+    terrain.spring(game, actor);
     var attack = actions.Attack(self.target);
     attack.sure = true;
     return turn.instead(attack);

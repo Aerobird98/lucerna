@@ -24,6 +24,8 @@ def WATER = 14;      // Shallow water: it puts fire out.
 def DEEP = 15;       // Deep water: no way through, but a view across.
 def CHASM = 16;      // A hole down to the next level, for whoever steps in.
 def BRIDGE = 17;     // Wood over a chasm; it burns.
+def TRAP = 18;       // A trap in the floor that has been found (one that
+                     // has not is floor to see; Level.traps knows both).
 // What is on a level besides its rooms and corridors (torches, grass,
 // vents and all that is to come) is built by machines.nox.
 def SECRET_CHANCE = rules.levels.secret;   // Of a door being secret, where it may be.
@@ -61,6 +63,9 @@ def LIGHTS = [
   (TORCH) = [radius = 7, color = "#ff9840"],
   (FUNGUS) = [radius = 2.5, color = "#309080"]
 ];
+// What a step onto a found trap costs, next to one onto floor: the
+// paths of all go round it where there is a way round.
+def SHUNNED = rules.levels.shunned;
 def SHRINK = rules.levels.shrink;
 def POOL_TRIES = rules.levels.poolTries;         // Places tried for each size.
 
@@ -70,6 +75,8 @@ fun solid(tile) { return tile == WALL or tile == SECRET_DOOR or tile == TORCH or
 fun blocked(tile) {
   return tile == WALL or tile == TORCH or tile == LOCKED or tile == BARRICADE or tile == DEEP or tile == CHASM;
 }
+// What a step onto a tile costs: 0 where no one walks.
+fun walked(tile) { return if blocked(tile) { 0 } else if tile == TRAP { SHUNNED } else { 1 }; }
 
 class Level {
   var depth, width, height;
@@ -83,6 +90,8 @@ class Level {
   var gas = [=];       // By cell index (y * width + x): [kind, volume].
   var fire = [=];      // By cell index: turns left to burn.
   var vents = [];      // [x, y] of every vent.
+  var traps = [=];     // By cell index: the kind of the trap in the floor
+                       // there (terrain.TRAPS), found or not.
   var caches = [];     // [x, y] where a room drawn by hand keeps a thing.
   var machines = [];   // What machines.nox built here: [name, gate, size].
   var claimed;         // The cells of a machine that keeps its place to
@@ -261,12 +270,12 @@ class Level {
     self.tiles->set(x, y, tile);
     self.version += 1;
     if tile == VENT { self.vents->push([x, y]); }
-    var cost = if blocked(tile) { 0 } else { 1 };
+    var cost = walked(tile);
     if self.cost->get(x, y) != cost { self.walking += 1; }
     self.cost->set(x, y, cost);
     self.opaque->set(x, y, if solid(tile) or tile == DOOR { 1 } else { 0 });
     // A secret door found: the hero may walk there now.
-    if self->known(x, y) { self.knownCost->set(x, y, if solid(tile) or blocked(tile) { 0 } else { 1 }); }
+    if self->known(x, y) { self.knownCost->set(x, y, if solid(tile) { 0 } else { cost }); }
   }
 
   fun passable(self, x, y) {
@@ -295,7 +304,9 @@ class Level {
   fun remember(self, x, y) {
     self.remembered->set(x, y, 1);
     self.unknown->set(x, y, math.inf);
-    if solid(self->tile(x, y)) or blocked(self->tile(x, y)) { self.knownCost->set(x, y, 0); }
+    var tile = self->tile(x, y);
+    var cost = if solid(tile) { 0 } else { walked(tile) };
+    if cost != 1 { self.knownCost->set(x, y, cost); }
   }
 
   // Remembers what is in sight around x, y.
@@ -327,7 +338,8 @@ def LOOKS = [
   (WATER) = ["~", "#70a0e0", nil],
   (DEEP) = ["~", "#4060c0", "#101c40"],
   (CHASM) = [":", "#505870", nil],
-  (BRIDGE) = ["=", "#b08040", nil]
+  (BRIDGE) = ["=", "#b08040", nil],
+  (TRAP) = ["^", "#e05050", nil]
 ];
 
 // The same as tiles of sheet.png (art/tiles.py draws it): the first tile
@@ -341,7 +353,7 @@ def TILES = [
   (VENT) = [tile = 12], (LOCKED) = [tile = 16], (ALTAR) = [tile = 17], (CAGE) = [tile = 18],
   (BARRICADE) = [tile = 19],
   (WATER) = [tile = 20, frames = 2, seconds = 0.8], (DEEP) = [tile = 22, frames = 2, seconds = 1.1],
-  (CHASM) = [tile = 24], (BRIDGE) = [tile = 25]
+  (CHASM) = [tile = 24], (BRIDGE) = [tile = 25], (TRAP) = [tile = 26]
 ];
 def FIRE_TILE = [tile = 13, frames = 3, seconds = 0.12];
 
@@ -363,12 +375,13 @@ def NAMES = [
   (WATER) = "shallow water",
   (DEEP) = "deep water",
   (CHASM) = "a chasm: a long way down",
-  (BRIDGE) = "a bridge of wood"
+  (BRIDGE) = "a bridge of wood",
+  (TRAP) = "a trap"
 ];
 
 return [
   WALL = WALL, FLOOR = FLOOR, DOOR = DOOR, OPEN_DOOR = OPEN_DOOR, STAIRS = STAIRS, SECRET_DOOR = SECRET_DOOR,
-  TORCH = TORCH, FUNGUS = FUNGUS, GRASS = GRASS, VENT = VENT, LOCKED = LOCKED, ALTAR = ALTAR, CAGE = CAGE, BARRICADE = BARRICADE, WATER = WATER, DEEP = DEEP, CHASM = CHASM, BRIDGE = BRIDGE,
+  TORCH = TORCH, FUNGUS = FUNGUS, GRASS = GRASS, VENT = VENT, LOCKED = LOCKED, ALTAR = ALTAR, CAGE = CAGE, BARRICADE = BARRICADE, WATER = WATER, DEEP = DEEP, CHASM = CHASM, BRIDGE = BRIDGE, TRAP = TRAP,
   solid = solid, blocked = blocked, MARKS = MARKS, LIGHTS = LIGHTS,
   LOOKS = LOOKS, NAMES = NAMES, TILES = TILES, FIRE_TILE = FIRE_TILE, Level = Level
 ];

@@ -5,6 +5,12 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.50.0 (2026-12-13)
+
+- Hidden traps in the floor of Avernus, two on the first level and five on the last: one lets out caustic gas, one confusion gas, one bursts into flames (from depth 2), one rings a bell that wakes whatever would hear a howl from there and sends it after the hero who rang it. They are data (`TRAPS` in terrain.nox, laid by `terrain.lay`, sprung by `terrain.spring`). A trap is floor to see until a search finds it (the same search that finds secret doors, so a ring of awareness helps) or someone springs it in sight; monsters walk into hidden ones as the hero does. A found trap is a tile of its own (`level.TRAP`, tile 26 of the sheet) that paths go round (`rules.levels.shunned`), the hero's and the monsters' alike; a step onto one by hand still springs it
+- Measured on seeds 1 to 40: the auto pilot wins 19 games and dies in 21; it springs 2.9 traps a game, monsters 6.7, and it finds 3.4 before stepping on them
+- Games saved by an older version are not loaded (save version 0.50)
+
 ## 0.49.0 (2026-12-13)
 
 - Weapons made to be thrown in Avernus: throwing knives, spears and javelins. They come in numbers like arrows (a kind's `count`, with a `plural` for its name), do their own damage when thrown (`thrown`), lie where they land and never break; a throw takes one of them and leaves the others in the pack. Whoever throws (the auto pilot, goblins) reaches for them before a spare weapon
