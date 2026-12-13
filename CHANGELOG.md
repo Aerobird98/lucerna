@@ -5,6 +5,13 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.49.0 (2026-12-13)
+
+- Weapons made to be thrown in Avernus: throwing knives, spears and javelins. They come in numbers like arrows (a kind's `count`, with a `plural` for its name), do their own damage when thrown (`thrown`), lie where they land and never break; a throw takes one of them and leaves the others in the pack. Whoever throws (the auto pilot, goblins) reaches for them before a spare weapon
+- Fixed: a torch on a wall could be walked onto, as a barricade could before 0.47.1; a step now fails on anything that is no floor (the auto pilot walked through one into a barricaded room on seed 30)
+- Measured on seeds 1 to 40: the auto pilot wins 23 games and dies in 17
+- Games saved by an older version are not loaded (save version 0.49)
+
 ## 0.48.0 (2026-12-13)
 
 - Weapons in Avernus whose blow leaves something, by the fields that what is shot already has (`gives` and `turns`, `fire`, and a `chance`): the poisoned dagger, the flaming sword (it sets dry grass alight under whom it hits) and the chilling mace, which slows. Thrown, they do the same; monsters use them as any weapon. `Game.inflict` is the one place that does it, for blows, throws and shots
