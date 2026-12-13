@@ -111,6 +111,20 @@ def KINDS = [
     category = "scroll", name = "identify", frequency = 20,
     about = "It tells all about an item: what it is, and what magic it carries."
   ],
+  // around: what it gives falls on every enemy of the reader that the
+  // reader has in sight.
+  dread = [
+    category = "scroll", name = "fear", frequency = 8, gives = "frightened", turns = rules.turns.frightened, around = true,
+    about = "Every enemy in sight of its reader takes fright: for a while they strike no blow, and run."
+  ],
+  teleport = [
+    category = "scroll", name = "teleportation", frequency = 8,
+    about = "It takes its reader somewhere else on the level, far from here."
+  ],
+  recharging = [
+    category = "scroll", name = "recharging", frequency = 6,
+    about = "It fills every staff its reader carries. Wands it does not fill: what a wand has spent is gone."
+  ],
   // What casts a bolt at a target (BOLTS below, game.bolt), each in its
   // own way: a scroll once; a wand as many times as it has charges (its
   // count), and never again; a staff as many times as its level, and
@@ -146,6 +160,10 @@ def KINDS = [
   flamestaff = [
     category = "staff", name = "flames", frequency = 2, bolt = "flames", harmful = true,
     about = "It breathes a jet of flame a few steps long, through everyone in its line; dry grass in its way burns."
+  ],
+  confusionstaff = [
+    category = "staff", name = "confusion", frequency = 2, bolt = "confusion", harmful = true,
+    about = "It casts a bolt that confuses whoever it hits: half its steps go the wrong way."
   ],
   smokestaff = [
     category = "staff", name = "smoke", frequency = 2, bolt = "smoke",
@@ -335,6 +353,7 @@ def BOLTS = [
   fireball = [name = "fireball", damage = [3, 8], fire = true, blast = 1, color = "#ff5010"],
   slowness = [name = "bolt of slowness", gives = "slowed", turns = rules.turns.slowed, color = "#8080c0"],
   negation = [name = "bolt of negation", negates = true, color = "#ffffff"],
+  confusion = [name = "bolt of confusion", gives = "confused", turns = rules.turns.runic, color = "#c080ff"],
   venom = [name = "bolt of venom", gives = "poisoned", turns = rules.turns.venom, color = "#60c040"],
   smoke = [name = "bolt of smoke", gas = "smoke", volume = rules.terrain.boltGas, color = "#707080"],
   blink = [name = "blink", blinks = true, color = "#a0e0ff"],
@@ -764,6 +783,12 @@ fun choose(actor) {
       }
       "scroll" {
         if item.key == "identify" and actor.lore->knows("identify") and target(actor, item) != nil { return item; }
+        // Recharging, when a staff is spent.
+        if item.key == "recharging" and actor.lore->knows("recharging") {
+          for staff in actor.backpack {
+            if staff.kind.category == "staff" and staff.charges <= 0 { return item; }
+          }
+        }
       }
     }
   }
@@ -800,12 +825,23 @@ fun prize(actor, choices) {
 fun getaway(actor) {
   var smoke = nil;
   for item in actor.backpack {
+    if item.key == "teleport" and actor.lore->knows(item.key) { return item; }
+  }
+  for item in actor.backpack {
     if item.kind.bolt == nil or not actor.lore->knows(item.key) or not charged(item) { continue; }
     var bolt = BOLTS[item.kind.bolt];
     if bolt.blinks == true { return item; }
     if bolt.gas == "smoke" and smoke == nil { smoke = item; }
   }
   return smoke;
+}
+
+// A scroll an actor knows that sends its enemies running, or nil.
+fun rout(actor) {
+  for item in actor.backpack {
+    if item.kind.around == true and item.kind.gives == "frightened" and actor.lore->knows(item.key) { return item; }
+  }
+  return nil;
 }
 
 fun missile(actor) {
@@ -884,7 +920,7 @@ fun random(dice, depth, kinds, only) {
 
 return [
   KINDS = KINDS, Item = Item, Lore = Lore, random = random, keyOf = keyOf, choose = choose, gamble = gamble, prize = prize, missile = missile,
-  BOLTS = BOLTS, staffOf = staffOf, getaway = getaway, charged = charged, recharge = recharge, target = target, inUse = inUse, WEIGHTS = WEIGHTS, IMMOBILE = IMMOBILE, weightOf = weightOf, load = load,
+  BOLTS = BOLTS, staffOf = staffOf, getaway = getaway, rout = rout, charged = charged, recharge = recharge, target = target, inUse = inUse, WEIGHTS = WEIGHTS, IMMOBILE = IMMOBILE, weightOf = weightOf, load = load,
   fits = fits, loaded = loaded, shotOf = shotOf, thrownOf = thrownOf, shotWorth = shotWorth,
   canCarry = canCarry, burdens = burdens, immobile = immobile, enchantOf = enchantOf, damageOf = damageOf, accuracyOf = accuracyOf, armourOf = armourOf
 ];

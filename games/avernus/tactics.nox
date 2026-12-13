@@ -126,8 +126,13 @@ fun shoot(game, actor, enemy, friends, dice) {
 // casts smoke over an enemy that still has its light. Gives the action,
 // or nil.
 fun slip(game, actor, enemy) {
+  // First a scroll that turns the enemy back, or one that takes the
+  // actor away.
+  var rout = items.rout(actor);
+  if rout != nil and not stats.has(enemy, "frightened") and game->beholds(actor, enemy) { return actions.Use(rout, nil); }
   var item = items.getaway(actor);
   if item == nil { return nil; }
+  if item.kind.bolt == nil { return actions.Use(item, nil); }
   var gap = fun(x, y) { return math.max(math.abs(x - enemy.x), math.abs(y - enemy.y)); };
   if items.BOLTS[item.kind.bolt].blinks == true {
     var best = nil;

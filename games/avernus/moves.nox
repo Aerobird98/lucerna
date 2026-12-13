@@ -92,6 +92,11 @@ def MOVES = [
     about = "It makes another monster near it twice as fast for a while.",
     yours = "You have no friend down here: you quicken yourself, twice as fast for a few turns."
   ],
+  mend = [
+    name = "mending", verb = "mend a friend", when = "sees", gives = "mending", turns = 8, helps = true, hurt = true, reach = 6, chance = 0.5, wait = 50, learn = 3,
+    about = "It closes the wounds of another monster near it, a little every turn for a while.",
+    yours = "You have no friend down here: you mend yourself, a little every turn for a while."
+  ],
   breath = [
     name = "caustic breath", verb = "breathe out caustic gas", when = "sees", aim = "far", gas = "caustic", volume = 30, reach = 4, chance = 0.5, wait = 30, learn = 3,
     about = "It breathes a cloud of caustic gas at you from a few steps away.",
@@ -343,6 +348,7 @@ fun mate(game, actor, move) {
   var best = nil;
   for other in game.monsters {
     if other == actor or not other->alive() or other.asleep or stats.has(other, move.gives) { continue; }
+    if move.hurt == true and other.hp >= other.maxHp { continue; }
     var steps = far(actor, other.x, other.y);
     if steps > move.reach or not game->inSight(actor.x, actor.y, other.x, other.y) { continue; }
     if best == nil or steps < far(actor, best.x, best.y) { best = other; }
@@ -369,6 +375,7 @@ fun choose(game, actor, enemy, dice) {
       // The hero helps itself; a monster, the nearest friend awake that
       // lacks it.
       var friend = if actor == game.hero { actor } else { mate(game, actor, move) };
+      if friend != nil and move.hurt == true and friend.hp * 2 > friend.maxHp { friend = nil; }
       if friend != nil and not stats.has(friend, move.gives) { return Make(key, friend.x, friend.y); }
       continue;
     }
