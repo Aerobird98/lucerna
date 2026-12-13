@@ -655,6 +655,18 @@ class Item {
 
 // Whether a thing that casts has something left to cast with: a staff a
 // charge, a wand one of its count; anything else always.
+// The staff an actor forces a bolt out of (the move overcharge): the
+// first it carries that harms, or else the first; nil with none.
+fun staffOf(actor) {
+  var first = nil;
+  for item in actor.backpack {
+    if item.kind.category != "staff" { continue; }
+    if item.kind.harmful == true { return item; }
+    if first == nil { first = item; }
+  }
+  return first;
+}
+
 fun charged(item) {
   match item.kind.category {
     "staff" { return item.charges > 0; }
@@ -769,6 +781,20 @@ fun prize(actor, choices) {
 // What an actor would throw or cast at an enemy, if anything: a potion or
 // scroll it knows does harm, else a weapon made to be thrown, else one it
 // does not hold.
+// What an actor that runs gets away with, if it knows it has such a
+// thing and it has a charge: something that blinks, or else something
+// that hides it in smoke. Gives the item, or nil.
+fun getaway(actor) {
+  var smoke = nil;
+  for item in actor.backpack {
+    if item.kind.bolt == nil or not actor.lore->knows(item.key) or not charged(item) { continue; }
+    var bolt = BOLTS[item.kind.bolt];
+    if bolt.blinks == true { return item; }
+    if bolt.gas == "smoke" and smoke == nil { smoke = item; }
+  }
+  return smoke;
+}
+
 fun missile(actor) {
   for item in actor.backpack {
     if item.kind.harmful == true and actor.lore->knows(item.key) and charged(item) { return item; }
@@ -845,7 +871,7 @@ fun random(dice, depth, kinds, only) {
 
 return [
   KINDS = KINDS, Item = Item, Lore = Lore, random = random, keyOf = keyOf, choose = choose, gamble = gamble, prize = prize, missile = missile,
-  BOLTS = BOLTS, charged = charged, recharge = recharge, target = target, inUse = inUse, WEIGHTS = WEIGHTS, IMMOBILE = IMMOBILE, weightOf = weightOf, load = load,
+  BOLTS = BOLTS, staffOf = staffOf, getaway = getaway, charged = charged, recharge = recharge, target = target, inUse = inUse, WEIGHTS = WEIGHTS, IMMOBILE = IMMOBILE, weightOf = weightOf, load = load,
   fits = fits, loaded = loaded, shotOf = shotOf, thrownOf = thrownOf, shotWorth = shotWorth,
   canCarry = canCarry, burdens = burdens, immobile = immobile, enchantOf = enchantOf, damageOf = damageOf, accuracyOf = accuracyOf, armourOf = armourOf
 ];

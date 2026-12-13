@@ -57,6 +57,11 @@ def MOVES = [
     about = "It casts bolts of slowness.",
     yours = "You cast a bolt of slowness, as the scroll does."
   ],
+  overcharge = [
+    name = "overcharge", verb = "overcharge a staff", when = "sees", aim = "far", staff = true, chance = 0.3, wait = 15, learn = 3,
+    about = "It forces a bolt out of the staff it carries, whether the staff has a charge or not.",
+    yours = "You force a bolt out of a staff you carry, whether it has a charge or not: the first in your pack that harms, or else the first."
+  ],
   shot = [
     name = "shot", verb = "shoot", when = "sees", aim = "far", shoots = true, chance = 0.7, learn = 3,
     about = "It shoots, while it has something to shoot with.",
@@ -205,6 +210,23 @@ class Breathe {
 }
 
 // A shot with what the actor has ready (game.shoot).
+// The bolt of a staff the actor carries, with no charge of it spent.
+class Overcharge {
+  var x, y;
+  fun init(self, x, y) {
+    self.x = x;
+    self.y = y;
+  }
+  fun perform(self, game, actor) {
+    var staff = items.staffOf(actor);
+    var bolt = items.BOLTS[staff.kind.bolt];
+    game->report(actor, "You force a %(bolt.name) out of your staff!", "%(actor.Name) forces a %(bolt.name) out of its staff!");
+    game->witnessItem(actor, staff, actor.x, actor.y);
+    game->bolt(actor, bolt, [self.x, self.y]);
+    return turn.succeed();
+  }
+}
+
 class Shoot {
   var x, y;
   fun init(self, x, y) {
@@ -285,9 +307,10 @@ class Make {
     if not ready(actor, self.key) { return turn.fail("You cannot %(move.verb) again yet."); }
     var action = nil;
     if move.shoots == true and items.loaded(actor) == nil { return turn.fail("You have nothing to shoot with."); }
+    if move.staff == true and items.staffOf(actor) == nil { return turn.fail("You have no staff to overcharge."); }
     if move.aim == "far" {
       if far(actor, self.x, self.y) >= 2 and game->clearShot(actor, self.x, self.y) and (move.reach == nil or far(actor, self.x, self.y) <= move.reach) {
-        action = if move.shoots == true { Shoot(self.x, self.y) } else if move.gas != nil { Breathe(self.key, self.x, self.y) } else { Cast(self.key, self.x, self.y) };
+        action = if move.shoots == true { Shoot(self.x, self.y) } else if move.staff == true { Overcharge(self.x, self.y) } else if move.gas != nil { Breathe(self.key, self.x, self.y) } else { Cast(self.key, self.x, self.y) };
       }
     } else if move.aim == "lunge" {
       var through = lungeThrough(game, actor, self.x, self.y);
@@ -334,6 +357,8 @@ fun choose(game, actor, enemy, dice) {
     if move.reach != nil and far(actor, enemy.x, enemy.y) > move.reach { fits = false; }
     if move.aim == "lunge" { fits = lungeThrough(game, actor, enemy.x, enemy.y) != nil; }
     if move.shoots == true and items.loaded(actor) == nil { fits = false; }
+    // By itself no one overcharges a staff that harms no one.
+    if move.staff == true and (items.staffOf(actor) == nil or items.staffOf(actor).kind.harmful != true) { fits = false; }
     if move.helps == true {
       // The hero helps itself; a monster, the nearest friend awake that
       // lacks it.

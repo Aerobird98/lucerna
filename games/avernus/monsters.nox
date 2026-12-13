@@ -66,7 +66,7 @@ def BREEDS = [
     hp = 15, strength = 14, accuracy = 70, defense = 10, damage = [2, 5], speed = 10,
     verb = "hits", depth = 3, group = [1, 1], asleep = 0.6, sight = 12,
     flees = false, regen = 10,
-    carries = true, throws = true, knows = ["healing"], learns = [items = true, moves = ["howl", "firebolt", "slowness", "shot"]], curiosity = 0.3,
+    carries = true, throws = true, knows = ["healing"], learns = [items = true, moves = ["howl", "firebolt", "slowness", "shot", "overcharge"]], curiosity = 0.3,
     moves = ["lunge"],
     about = "Goblins are slow, but strong and hard to hit. They pick up what they find, use it, and throw it at you; they know a potion of healing when they see one."
   ],
@@ -77,7 +77,17 @@ def BREEDS = [
     flees = false, regen = 10,
     carries = true, throws = false, knows = ["healing", "firebolt", "slowness"], learns = [items = true, moves = ["howl", "lunge"]], curiosity = 0.3,
     moves = ["firebolt", "quicken"],
-    about = "A goblin that knows a few spells, and reads scrolls of them too. With another monster near, it makes that one twice as fast."
+    about = "A goblin that knows a few spells. With another monster near, it makes that one twice as fast."
+  ],
+  // The staff it starts with is one of those named, by chance.
+  mage = [
+    name = "goblin mage", glyph = "g", color = "#ff7090",
+    hp = 12, strength = 10, accuracy = 60, defense = 5, damage = [1, 3], speed = turn.NORMAL,
+    verb = "hits", depth = 7, group = [1, 1], asleep = 0.6, sight = 12, light = 2, glow = "#ff6080",
+    flees = false, regen = 10, starts = [[["firestaff", "lightningstaff", "poisonstaff"], 1]],
+    carries = true, throws = false, knows = ["healing", "firestaff", "lightningstaff", "poisonstaff"], learns = [items = true, moves = []], curiosity = 0.3,
+    moves = ["overcharge", "slowness"],
+    about = "A goblin with a staff, that forces more bolts out of it than it holds, and casts bolts of slowness besides. Its staff is yours, if you get to it."
   ],
   archer = [
     name = "goblin archer", glyph = "g", color = "#d0c060",
@@ -323,6 +333,8 @@ class Monster is turn.Actor {
     if self.loot { self.fleeing = true; }
     // The frightened run while the fright lasts.
     if self.fleeing or stats.has(self, "frightened") {
+      var out = if sees { tactics.slip(game, self, hero) } else { nil };
+      if out != nil { return out; }
       var away = tactics.downhill(game, self, game->safety(), game.hero);
       if away != nil { return away; }
       // Cornered: it fights.
@@ -447,8 +459,8 @@ fun spawn(game, breed, cells, asleep, size) {
       // ready to shoot.
       if breed.starts != nil {
         for start in breed.starts {
-          var own = items.Item(start[0]);
-          own.count = start[1];
+          var own = items.Item(if type(start[0]) == "list" { dice->pick(start[0]) } else { start[0] });
+          if own.kind.count != nil { own.count = start[1]; }
           own = game->give(monster, own);
           if own.kind.shoots != nil { monster.ranged = own; }
           if own.kind.category == "ammo" { monster.quiver = own; }
