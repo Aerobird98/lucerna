@@ -101,8 +101,7 @@ level, the icons of the commands, the buttons of three kinds of
 controller, and the pictures of the items and the traps, 8 pixels a
 side. With tiles (F2) the level is drawn dark and quiet, after Hauberk,
 so that what matters stands out; the hero and the monsters stay the
-characters they are, as roguelikes have them (their pictures are on the
-sheet too: `PORTRAITS` in `ui.nox` shows them). Fire, torches, water,
+characters they are, as roguelikes have them. Fire, torches, water,
 grass, fungus, the vents and the glass of a potion move. `art/tiles.py`
 draws the sheet from `art/font.png` and the pictures written in it, with
 the colours of `palette.nox`, and writes `sprites.nox`, by which the game
