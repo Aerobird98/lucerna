@@ -86,6 +86,8 @@ class Level {
   var scent;           // The hero's trail: the fresher, the lower (see Game.smell).
   var rooms, start, stairs;
   var inRoom;          // 1 in the rectangle of a room, 0 elsewhere.
+  var dark;            // 1 where a darkness lies that swallows most of the
+                       // light of whoever stands in it (machines.nox).
   var lights = [];     // [x, y, radius, colour], for rl.light.
   var gas = [=];       // By cell index (y * width + x): [kind, volume].
   var fire = [=];      // By cell index: turns left to burn.
@@ -134,6 +136,7 @@ class Level {
     self.scent = rl.field(width, height, 0);
     self.claimed = rl.field(width, height, 0);
     self.inRoom = rl.field(width, height, 0);
+    self.dark = rl.field(width, height, 0);
     for room in self.rooms {
       for y in range(room.y, room.y + room.height) {
         for x in range(room.x, room.x + room.width) { self.inRoom->set(x, y, 1); }
