@@ -5,6 +5,14 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.61.0 (2026-12-13)
+
+- The move that needs a staff in Avernus: `overcharge` forces a bolt out of a staff its maker carries, whether the staff has a charge or not (a move with `staff = true`, as `shot` needs something to shoot with). The goblin mage (depth 7), a new kind of goblin, starts with a staff of firebolt, lightning or poison (a breed's `starts` may name a list to pick from), overcharges it and casts bolts of slowness; the hero learns the move by seeing it
+- Whoever runs gets away with what it has (`items.getaway`, `tactics.slip`): it blinks the way that takes it farthest from its enemy, or casts smoke over an enemy that still has its light. Monsters and the auto pilot alike, with a staff they know
+- A careful step onto a cell where two things lie takes the one that does not slow the walker down: the auto pilot could walk to and fro there for ever
+- Measured on seeds 1 to 80: the auto pilot wins 49 games and dies in 31
+- Games saved by an older version are not loaded (save version 0.61)
+
 ## 0.60.0 (2026-12-13)
 
 - Four more wands in Avernus. The wand of beckoning pulls whoever its bolt hits along its line up to the caster, and the wand of repulsion hurls them a few steps on, into what lies in wait there or over the edge of a chasm (`pulls`, `pushes`: one rule, `Game.drag`, two ways). The wand of banishment sinks them to the next level. The wand of polymorph turns a monster into another kind, by chance (the hero's shape holds)
