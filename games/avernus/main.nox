@@ -54,7 +54,7 @@ def SAVE = "avernus.save";   // The saved game (see Game.save).
 def SNAPSHOT = "avernus.snapshot";   // A copy of it at a late action.
 def SNAPSHOT_EVERY = rules.pace.snapshotEvery;  // Actions between two copies of the game, to go
                            // back to in a replay and to load from.
-def VERSION = "0.55";      // A game saved by another version is not
+def VERSION = "0.56";      // A game saved by another version is not
                            // played again: the same actions may not do the
                            // same there.
 def SAVE_EVERY = rules.pace.saveEvery;       // Actions between two saves, besides on quitting.
@@ -611,12 +611,28 @@ class Game {
         return turn.succeed();
       }
     }
-    self->take(actor, item);
-    var verb = if kind.category == "potion" { "drink" } else { "read" };
+    // A staff and a wand stay, a charge the less; a staff begins to get
+    // it back.
+    var verb = "read";
+    match kind.category {
+      "potion" { verb = "drink"; }
+      "staff" {
+        if item.charges <= 0 { return turn.fail("The staff has no charge yet."); }
+        if item.charges == item.enchant { item.wait = rules.items.recharge \ math.max(1, item.enchant); }
+        item.charges -= 1;
+        verb = "raise";
+      }
+      "wand" {
+        if item.count <= 0 { return turn.fail("The wand is spent."); }
+        item.count -= 1;
+        verb = "point";
+      }
+    }
+    if kind.category == "potion" or kind.category == "scroll" { self->take(actor, item); }
     var news = self->witnessItem(actor, item, actor.x, actor.y);
     var known = if news { " It is %(item->name(self.lore))!" } else { "" };
     self->report(actor, "You %(verb) %(name).%(known)", "%(actor.Name) %(verb)s %(name).%(known)");
-    if item.kind.bolt == true { self->bolt(actor, item, target); } else { self->affect(actor, item, target); }
+    if kind.bolt != nil { self->bolt(actor, items.BOLTS[kind.bolt], target); } else { self->affect(actor, item, target); }
     return turn.succeed();
   }
 
@@ -716,6 +732,7 @@ class Game {
       "enchanting" {
         if target != nil {
           target.enchant += 1;
+          if target.kind.category == "staff" { target.charges += 1; }
           stats.refresh(actor);
           self->report(actor, "Your %(target.kind.name) glows for a moment.", "%(actor.Name)'s %(target.kind.name) glows.");
         }
@@ -811,20 +828,19 @@ class Game {
   // A scroll that casts a bolt (see items.KINDS) at a cell, or, with none,
   // at the nearest enemy in sight, or anywhere. Whoever it meets may turn
   // it back at the caster.
-  fun bolt(self, actor, item, target) {
+  fun bolt(self, actor, bolt, target) {
     if type(target) != "list" {
       var enemies = if actor == self.hero { self->visible() } else { [self.hero] };
       var step = self.dice->pick([[-1, -1], [0, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [0, 1], [1, 1]]);
       target = if #enemies > 0 { [enemies[0].x, enemies[0].y] } else { [actor.x + step[0] * THROW_RANGE, actor.y + step[1] * THROW_RANGE] };
     }
-    var kind = item.kind;
-    var flight = self->flight(actor, target[0], target[1], item.key == "lightning");
+    var flight = self->flight(actor, target[0], target[1], bolt.pierces == true);
     if #flight.path > 0 {
-      self.loop->show(turn.Missile(for cell in flight.path { self->onScreen(cell[0], cell[1]) }, "*", kind.color, FLIGHT));
+      self.loop->show(turn.Missile(for cell in flight.path { self->onScreen(cell[0], cell[1]) }, "*", bolt.color, FLIGHT));
     }
     var wait = FLIGHT * #flight.path;
     // Fire sets alight the grass it flies over, and where it ends.
-    if item.key == "firebolt" and #flight.path > 0 {
+    if bolt.fire == true and #flight.path > 0 {
       for cell in flight.path {
         if self.level->tile(cell[0], cell[1]) == level.GRASS { terrain.ignite(self, cell[0], cell[1]); }
       }
@@ -844,33 +860,30 @@ class Game {
         self->report(hit, "You turn the bolt back!", "%(hit.Name) turns the bolt back!");
         victim = actor;
       }
-      self->strike(actor, victim, item, wait);
+      self->strike(actor, victim, bolt, wait);
     }
   }
 
   // What a bolt does to whoever it meets.
-  fun strike(self, caster, victim, item, wait) {
-    var name = item.kind.name;
+  fun strike(self, caster, victim, bolt, wait) {
     if victim != self.hero { victim->hurt(self, 0, caster); }   // It notices.
-    match item.key {
-      "firebolt", "lightning" {
-        var damage = self.dice->int(item.kind.damage[0], item.kind.damage[1]);
-        victim->hurt(self, damage, caster);
-        var verb = if victim->alive() { "hits" } else { "kills" };
-        self->tell(caster, victim, "The %(name) %(verb) %(victim.name).");
-        if item.key == "firebolt" and victim->alive() { terrain.catch(self, victim); }
-      }
-      "slowness" {
-        self->afflict(victim, "slowed", rules.turns.slowed);
-        self->report(victim, "You slow down.", "%(victim.Name) slows down.");
-      }
-      "negation" {
-        victim.conditions = [];
-        stats.refresh(victim);
-        self->report(victim, "Your conditions are gone.", "%(victim.Name)'s conditions are gone.");
-      }
+    if bolt.damage != nil {
+      victim->hurt(self, self.dice->int(bolt.damage[0], bolt.damage[1]), caster);
+      var verb = if victim->alive() { "hits" } else { "kills" };
+      self->tell(caster, victim, "The %(bolt.name) %(verb) %(victim.name).");
     }
-    self->flash(victim.x, victim.y, item.kind.color).wait = wait;
+    if victim->alive() and bolt.fire == true { terrain.catch(self, victim); }
+    if victim->alive() and bolt.gives != nil {
+      var name = stats.CONDITIONS[bolt.gives].name;
+      self->afflict(victim, bolt.gives, bolt.turns);
+      self->report(victim, "You are %(name)!", "%(victim.Name) is %(name).");
+    }
+    if victim->alive() and bolt.negates == true {
+      victim.conditions = [];
+      stats.refresh(victim);
+      self->report(victim, "Your conditions are gone.", "%(victim.Name)'s conditions are gone.");
+    }
+    self->flash(victim.x, victim.y, bolt.color).wait = wait;
   }
 
   // An item thrown at a cell flies straight there, no farther than
@@ -886,7 +899,7 @@ class Game {
     var hit = if #flight.hits > 0 { flight.hits[0] } else { nil };
     if #path == 0 { return turn.fail("There is no room to throw it there."); }
     // One of those that come in numbers leaves the others in the pack.
-    if item.count > 1 {
+    if item.count > 1 and item.kind.category != "wand" {
       item.count -= 1;
       item = items.Item(item.key);
     } else {
@@ -1362,6 +1375,12 @@ class Game {
     for self.time >= 1 {
       self.time -= 1;
       terrain.update(self);
+      // Staffs get their charges back, whoever has them and wherever
+      // they lie.
+      for item in self.items { items.recharge(item); }
+      for actor in [hero] .. self.monsters {
+        for item in actor.backpack { items.recharge(item); }
+      }
     }
     // Brogue's passive search: a secret door next to the hero may show.
     self->search(rules.senses.glance.radius, rules.senses.glance.chance);
@@ -1638,7 +1657,7 @@ fun aim(item) {
     return math.max(math.abs(a.x - hero.x), math.abs(a.y - hero.y)) < math.max(math.abs(b.x - hero.x), math.abs(b.y - hero.y));
   });
   var first = if #targets > 0 { [targets[0].x, targets[0].y] } else { [hero.x, hero.y] };
-  return [mode = "target", item = item, cast = item != nil and item.kind.bolt == true, targets = targets, next = 1, x = first[0], y = first[1]];
+  return [mode = "target", item = item, cast = item != nil and item.kind.bolt != nil, targets = targets, next = 1, x = first[0], y = first[1]];
 }
 
 // Looks around from a cell: the same cursor as aiming, but enter goes
@@ -1845,7 +1864,7 @@ fun menuKey(name) {
     var item = menu.item;
     match name {
       "u" {
-        if item.kind.bolt == true and game.lore->knows(item.key) {
+        if item.kind.bolt != nil and game.lore->knows(item.key) {
           menu = aim(item);
           return;
         }
@@ -1905,7 +1924,7 @@ fun menuKey(name) {
       hero.order = actions.Use(menu.scroll, item);
       menu = nil;
     }
-  } else if item.kind.category == "weapon" or item.kind.category == "armour" {
+  } else if item.kind.category in ["weapon", "armour", "staff"] {
     hero.order = actions.Use(menu.scroll, item);
     menu = nil;
   }
