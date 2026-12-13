@@ -372,7 +372,8 @@ class Auto is Pilot {
         for y in range(map.height) {
           for x in range(map.width) {
             var far = from->get(x, y);
-            if far != math.inf and far > most {
+            // No trap is a place to stand.
+            if far != math.inf and far > most and map->tile(x, y) != level.TRAP {
               most = far;
               self.goal = [x, y];
             }

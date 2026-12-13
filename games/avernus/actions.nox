@@ -5,6 +5,7 @@ import turn;
 import level;
 import stats;
 import runics;
+import terrain;
 import rules;
 
 class OpenDoor {
@@ -180,6 +181,7 @@ class Walk {
     actor.y = y;
     // Monsters, as the autopilot, leave what would slow them down.
     if actor == game.hero or actor.breed.carries { game->pickUp(actor, self.careful or actor != game.hero); }
+    terrain.spring(game, actor);
     return turn.succeed();
   }
 }

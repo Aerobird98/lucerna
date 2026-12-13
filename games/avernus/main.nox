@@ -54,7 +54,7 @@ def SAVE = "avernus.save";   // The saved game (see Game.save).
 def SNAPSHOT = "avernus.snapshot";   // A copy of it at a late action.
 def SNAPSHOT_EVERY = rules.pace.snapshotEvery;  // Actions between two copies of the game, to go
                            // back to in a replay and to load from.
-def VERSION = "0.49";      // A game saved by another version is not
+def VERSION = "0.50";      // A game saved by another version is not
                            // played again: the same actions may not do the
                            // same there.
 def SAVE_EVERY = rules.pace.saveEvery;       // Actions between two saves, besides on quitting.
@@ -311,6 +311,7 @@ class Game {
     self._safety = nil;
     self.items = [];
     machines.build(self);
+    terrain.lay(self);
     for machine in self.level.machines { self->count("machine %(machine.name)"); }
     monsters.populate(self);
     for i in range(#self.level.rooms \ rules.levels.items.rooms + rules.levels.items.more) {
@@ -493,12 +494,19 @@ class Game {
     if caged { self->say("Cages come down over the other altars."); }
   }
 
-  // Looks for secret doors in sight within a radius, each found by chance.
+  // Looks for secret doors and traps in sight within a radius, each
+  // found by chance.
   fun search(self, radius, chance) {
     var hero = self.hero;
     chance = math.min(1, chance * hero.awareness);
     for y in range(hero.y - radius, hero.y + radius + 1) {
       for x in range(hero.x - radius, hero.x + radius + 1) {
+        var trap = self.level.traps[terrain.index(self.level, x, y)];
+        if trap != nil and self.level->tile(x, y) == level.FLOOR and self.seen->get(x, y) == 1 and self.dice->chance(chance) {
+          self.level->setTile(x, y, level.TRAP);
+          self->count("floor trap found");
+          self->say("You find %(terrain.TRAPS[trap].name)!");
+        }
         if self.level->tile(x, y) == level.SECRET_DOOR and self.seen->get(x, y) == 1 and self.dice->chance(chance) {
           self.level->setTile(x, y, level.DOOR);
           self->count("secret door found");
@@ -1522,13 +1530,20 @@ game->watch();
 var mouse = nil;     // The screen cell under the mouse.
 var pointer = nil;   // The level cell under it, if it is on the map.
 
+// What a cell of the level is called: its tile, or the kind of its trap.
+fun ground(x, y) {
+  var tile = game.level->tile(x, y);
+  if tile == level.TRAP { return terrain.TRAPS[game.level.traps[terrain.index(game.level, x, y)]].name; }
+  return level.NAMES[tile];
+}
+
 fun describe(x, y) {
   if pointer == nil { return ""; }
-  if x == game.hero.x and y == game.hero.y { return "You are standing on %(level.NAMES[game.level->tile(x, y)])."; }
+  if x == game.hero.x and y == game.hero.y { return "You are standing on %(ground(x, y))."; }
   if not game.level->known(x, y) { return "You have not seen that yet."; }
   var monster = game->actorAt(x, y);
   if monster != nil and game->sees(monster) { return monster->describe(); }
-  var name = level.NAMES[game.level->tile(x, y)];
+  var name = ground(x, y);
   var on = if game.seen->get(x, y) == 1 { terrain.describe(game, x, y) } else { nil };
   if on != nil { name = on .. " over " .. name; }
   var item = game->itemAt(x, y);
