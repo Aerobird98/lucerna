@@ -5,6 +5,10 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.68.0 (2026-12-14)
+
+- Avernus: its font is the 8 pixel font of Hauberk (MIT, the notice is in `games/avernus/art/font.COPYRIGHT`), with the signs that font has beyond the letters
+
 ## 0.67.2 (2026-12-14)
 
 - Avernus: the palette and the tiles of the level are its own again, as they were before 0.67.0 (brown walls of stone, wooden doors, grass and shallows on black, red in the fire); the vents and the glass of a potion still move
