@@ -5,6 +5,10 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.68.1 (2026-12-14)
+
+- Avernus: tiles drawn after the signs of Hauberk's font, in the colours of Avernus: the floor, the altar, the cage, the trap and its kinds, the shallows, the deep water, the chasm, the potion, the scroll, the ring, the staff, the wand, the axe, the crossbow, the torch and the stones. The locked door is the closed door in iron, and neither has a line down it. The bridge is planks with gaps, and wood is one colour wherever it is drawn
+
 ## 0.68.0 (2026-12-14)
 
 - Avernus: its font is the 8 pixel font of Hauberk (MIT, the notice is in `games/avernus/art/font.COPYRIGHT`), with the signs that font has beyond the letters
