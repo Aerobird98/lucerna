@@ -5,6 +5,12 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.48.0 (2026-12-13)
+
+- Weapons in Avernus whose blow leaves something, by the fields that what is shot already has (`gives` and `turns`, `fire`, and a `chance`): the poisoned dagger, the flaming sword (it sets dry grass alight under whom it hits) and the chilling mace, which slows. Thrown, they do the same; monsters use them as any weapon. `Game.inflict` is the one place that does it, for blows, throws and shots
+- Measured on seeds 1 to 40: the auto pilot wins 24 games and dies in 16; it poisons with the dagger 1.6 times a game
+- Games saved by an older version are not loaded (save version 0.48)
+
 ## 0.47.2 (2026-12-13)
 
 - Fixed in Avernus: the auto pilot stopped for good when it unlocked a vault (only the simulator started it again); it now goes on and takes its pick, and the other autopilots still stop there for the player to choose
