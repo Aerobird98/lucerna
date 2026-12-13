@@ -201,6 +201,16 @@ BRIDGE = [
     "WWWWWWWW",
     "kkkkkkkk",
 ]
+TRAP = [
+    "........",
+    "...r....",
+    "..rrr...",
+    "..rrr...",
+    ".rrrrr..",
+    ".rrrrr..",
+    "rrrrrrr.",
+    "f.....f.",
+]
 
 # The icons of the commands, in the order of ICONS in ui.nox.
 ICONS = {
@@ -260,7 +270,7 @@ GLYPHS = {
     "pad_start": on(DISC, "I", ["start"], "e"), "pad_view": on(DISC, "I", ["view"], "e"),
 }
 
-TILES = [WALL, FLOOR, DOOR, OPEN_DOOR, STAIRS] + TORCH + FUNGUS + GRASS + [VENT] + FIRE + [LOCKED, ALTAR, CAGE, BARRICADE] + WATER + DEEP + [CHASM, BRIDGE]
+TILES = [WALL, FLOOR, DOOR, OPEN_DOOR, STAIRS] + TORCH + FUNGUS + GRASS + [VENT] + FIRE + [LOCKED, ALTAR, CAGE, BARRICADE] + WATER + DEEP + [CHASM, BRIDGE, TRAP]
 FIRST_ICON = 32
 assert len(TILES) <= FIRST_ICON
 TILES += [EMPTY] * (FIRST_ICON - len(TILES)) + list(ICONS.values())
