@@ -435,6 +435,12 @@ class Auto is Pilot {
         if self.goal == nil { return nil; }
       }
     }
+    // A trap found since the goal was picked is no place to stand.
+    if map->tile(self.goal[0], self.goal[1]) == level.TRAP {
+      self.spots->push(self.goal);
+      self.goal = nil;
+      return actions.Rest();
+    }
     if hero.x == self.goal[0] and hero.y == self.goal[1] {
       self.spots->push(self.goal);
       self.goal = nil;
@@ -442,8 +448,9 @@ class Auto is Pilot {
       return actions.Search(1 / all);
     }
     var path = rl.path(map.knownCost, hero.x, hero.y, self.goal[0], self.goal[1]);
-    if path == nil or #path == 0 {
-      self.spots->push(self.goal);   // No way there: as good as searched.
+    // No way there, or only over a known trap: as good as searched.
+    if path == nil or #path == 0 or map->tile(path[0][0], path[0][1]) == level.TRAP {
+      self.spots->push(self.goal);
       self.goal = nil;
       return actions.Rest();
     }

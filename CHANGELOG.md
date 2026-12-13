@@ -5,6 +5,14 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.56.0 (2026-12-13)
+
+- Staffs and wands in Avernus, two new kinds of item that carry the bolts the scrolls already cast. A bolt is now data (`items.BOLTS`: `damage`, `fire`, `pierces`, `gives` and `turns`, `negates`), and a scroll, a staff, a wand and a move all name one by its key, so one effect has four carriers: a scroll casts it once, a wand a few times (3 to 5 charges, kept as its count; an empty wand stays), a staff again and again (as many charges as its level, 2 at first, and one comes back every 500 turns divided by its level), a move after its wait
+- The staff of firebolt and of lightning, the wand of slowness and of negation. They are unknown until used, as potions are (a staff is named by its wood, a wand by its metal); a scroll of enchanting raises a staff by a level and a charge. Whoever uses things uses them: the auto pilot and the goblins and gnolls cast with them by the rules they throw and read by
+- The auto pilot no longer walks onto a trap it knows of while it looks for what is hidden (it could loop there, gassed again and again, until the game was given up)
+- Measured on seeds 1 to 80: the auto pilot wins 40 games and dies in 40; it casts with a staff 15 times a game and with a wand twice
+- Games saved by an older version are not loaded (save version 0.56)
+
 ## 0.55.0 (2026-12-13)
 
 - More monsters of Avernus that carry and use things. The goblin thief (depth 3) has a "hit" move that `steals`: its blow snatches something out of the pack of whom it lands on (nothing in use, no key), and a monster that has stolen runs for good (`Monster.loot`); what it took lies where it dies, as all a monster carries does. The hero learns the move by seeing it and then snatches from monsters that carry

@@ -157,9 +157,9 @@ class Cast {
     self.y = y;
   }
   fun perform(self, game, actor) {
-    var item = items.Item(self.key);
-    game->report(actor, "You cast %(item.kind.name)!", "%(actor.Name) casts %(item.kind.name)!");
-    game->bolt(actor, item, [self.x, self.y]);
+    var bolt = items.BOLTS[self.key];
+    game->report(actor, "You cast a %(bolt.name)!", "%(actor.Name) casts a %(bolt.name)!");
+    game->bolt(actor, bolt, [self.x, self.y]);
     return turn.succeed();
   }
 }
