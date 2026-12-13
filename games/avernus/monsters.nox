@@ -31,6 +31,7 @@
 //   marsh troll).
 // - Each makes the moves of its breed (moves.nox), and learns those its
 //   breed lists in learns.moves by seeing them made, as the hero does.
+import palette;
 import turn;
 import rl;
 import math;
@@ -45,7 +46,7 @@ import rules;
 
 def BREEDS = [
   rat = [
-    name = "rat", glyph = "r", color = "#b09070",
+    name = "rat", glyph = "r", color = palette.stone2,
     hp = 6, strength = 4, accuracy = 70, defense = 0, damage = [1, 2], speed = turn.NORMAL,
     verb = "bites", depth = 1, group = [2, 3], asleep = 0.7, sight = 7, darkvision = 3,
     flees = true, regen = 4,
@@ -54,7 +55,7 @@ def BREEDS = [
     about = "Rats live in packs. A hurt rat runs away, and its pack with it, until it is well again."
   ],
   jackal = [
-    name = "jackal", glyph = "j", color = "#c0a050",
+    name = "jackal", glyph = "j", color = palette.gold2,
     hp = 8, strength = 8, accuracy = 70, defense = 3, damage = [2, 4], speed = 20,
     verb = "bites", depth = 2, group = [1, 2], asleep = 0.3, sight = 10, darkvision = 2,
     flees = false, regen = 10,
@@ -63,7 +64,7 @@ def BREEDS = [
     about = "Jackals are fast: there is no running away from one."
   ],
   goblin = [
-    name = "goblin", glyph = "g", color = "#60b040",
+    name = "goblin", glyph = "g", color = palette.lime2,
     hp = 15, strength = 14, accuracy = 70, defense = 10, damage = [2, 5], speed = 10,
     verb = "hits", depth = 3, group = [1, 1], asleep = 0.6, sight = 12,
     flees = false, regen = 10,
@@ -72,9 +73,9 @@ def BREEDS = [
     about = "Goblins are slow, but strong and hard to hit. They pick up what they find, use it, and throw it at you; they know a potion of healing when they see one."
   ],
   shaman = [
-    name = "goblin shaman", glyph = "g", color = "#b070e0",
+    name = "goblin shaman", glyph = "g", color = palette.violet2,
     hp = 10, strength = 10, accuracy = 60, defense = 5, damage = [1, 3], speed = turn.NORMAL,
-    verb = "hits", depth = 5, group = [1, 1], asleep = 0.6, sight = 12, light = 2, glow = "#a060ff",
+    verb = "hits", depth = 5, group = [1, 1], asleep = 0.6, sight = 12, light = 2, glow = palette.violet2,
     flees = false, regen = 10,
     carries = true, throws = false, knows = ["healing", "firebolt", "slowness"], learns = [items = true, moves = ["howl", "lunge"]], curiosity = 0.3,
     moves = ["firebolt", "quicken"],
@@ -82,9 +83,9 @@ def BREEDS = [
   ],
   // Fire does not catch on one whose breed is `fireproof`.
   fireeater = [
-    name = "goblin fire-eater", glyph = "g", color = "#ff9030",
+    name = "goblin fire-eater", glyph = "g", color = palette.orange3,
     hp = 14, strength = 12, accuracy = 65, defense = 8, damage = [2, 4], speed = turn.NORMAL,
-    verb = "hits", depth = 5, group = [1, 1], asleep = 0.6, sight = 12, light = 2, glow = "#ff8020",
+    verb = "hits", depth = 5, group = [1, 1], asleep = 0.6, sight = 12, light = 2, glow = palette.orange2,
     flees = false, regen = 10, fireproof = true,
     carries = true, throws = true, knows = ["healing", "incineration", "flamestaff"], learns = [items = true, moves = ["lunge"]], curiosity = 0.2,
     moves = ["flames"],
@@ -92,16 +93,16 @@ def BREEDS = [
   ],
   // The staff it starts with is one of those named, by chance.
   mage = [
-    name = "goblin mage", glyph = "g", color = "#ff7090",
+    name = "goblin mage", glyph = "g", color = palette.pink2,
     hp = 12, strength = 10, accuracy = 60, defense = 5, damage = [1, 3], speed = turn.NORMAL,
-    verb = "hits", depth = 7, group = [1, 1], asleep = 0.6, sight = 12, light = 2, glow = "#ff6080",
+    verb = "hits", depth = 7, group = [1, 1], asleep = 0.6, sight = 12, light = 2, glow = palette.pink2,
     flees = false, regen = 10, starts = [[["firestaff", "lightningstaff", "poisonstaff", "confusionstaff"], 1]],
     carries = true, throws = false, knows = ["healing", "firestaff", "lightningstaff", "poisonstaff", "confusionstaff"], learns = [items = true, moves = []], curiosity = 0.3,
     moves = ["overcharge", "slowness"],
     about = "A goblin with a staff, that forces more bolts out of it than it holds, and casts bolts of slowness besides. Its staff is yours, if you get to it."
   ],
   archer = [
-    name = "goblin archer", glyph = "g", color = "#d0c060",
+    name = "goblin archer", glyph = "g", color = palette.yellow3,
     hp = 12, strength = 12, accuracy = 70, defense = 5, damage = [1, 3], speed = turn.NORMAL,
     verb = "hits", depth = 5, group = [1, 2], asleep = 0.5, sight = 12,
     flees = false, regen = 10, keeps = 4, starts = [["shortbow", 1], ["arrows", 8]],
@@ -110,7 +111,7 @@ def BREEDS = [
     about = "A goblin with a bow. It keeps its distance and shoots; what is left of its arrows is yours, if you get to it."
   ],
   thief = [
-    name = "goblin thief", glyph = "g", color = "#d0c040",
+    name = "goblin thief", glyph = "g", color = palette.stone3,
     hp = 10, strength = 10, accuracy = 80, defense = 12, damage = [1, 2], speed = turn.NORMAL,
     verb = "hits", depth = 3, group = [1, 1], asleep = 0.3, sight = 12,
     flees = false, regen = 10,
@@ -121,7 +122,7 @@ def BREEDS = [
   // The gnolls are kin of the jackals that walk upright: they hunt in
   // packs and howl as jackals do, and carry and use things as goblins do.
   gnoll = [
-    name = "gnoll", glyph = "G", color = "#c0a050",
+    name = "gnoll", glyph = "G", color = palette.gold3,
     hp = 12, strength = 12, accuracy = 70, defense = 6, damage = [2, 5], speed = 14,
     verb = "hits", depth = 4, group = [2, 3], asleep = 0.4, sight = 10, darkvision = 2,
     flees = false, regen = 10,
@@ -130,7 +131,7 @@ def BREEDS = [
     about = "Gnolls are jackals that walk upright. They hunt in packs and howl as jackals do, and pick up, use and throw what they find as goblins do."
   ],
   gnollquack = [
-    name = "gnoll quack", glyph = "G", color = "#c070d0",
+    name = "gnoll quack", glyph = "G", color = palette.magenta2,
     hp = 10, strength = 10, accuracy = 65, defense = 5, damage = [1, 4], speed = 14,
     verb = "hits", depth = 6, group = [1, 1], asleep = 0.4, sight = 10, darkvision = 2,
     flees = false, regen = 10, breathes = true,
@@ -139,7 +140,7 @@ def BREEDS = [
     about = "A gnoll that deals in powders and fumes. It blows a cloud of confusion gas at you from a few steps away, walks through any gas unharmed, and mends the wounds of its pack."
   ],
   troll = [
-    name = "cave troll", glyph = "T", color = "#8090a0",
+    name = "cave troll", glyph = "T", color = palette.slate2,
     hp = 35, strength = 18, accuracy = 70, defense = 5, damage = [5, 9], speed = 8,
     verb = "smashes", depth = 4, group = [1, 1], asleep = 0.7, sight = 8, darkvision = 4,
     flees = false, regen = 6,
@@ -148,7 +149,7 @@ def BREEDS = [
     about = "A cave troll is slow and sleeps a lot, but one blow of its fist is worth four of a goblin's, and may leave you staggering."
   ],
   marshtroll = [
-    name = "marsh troll", glyph = "T", color = "#70a050",
+    name = "marsh troll", glyph = "T", color = palette.green2,
     hp = 24, strength = 16, accuracy = 70, defense = 4, damage = [3, 6], speed = 8,
     verb = "smashes", depth = 5, group = [1, 1], asleep = 0.5, sight = 8, darkvision = 4,
     flees = false, regen = 6, breathes = true, swims = true,
@@ -159,7 +160,7 @@ def BREEDS = [
   // The bloats do no harm themselves (damage 0: such a one only comes
   // close); what they are full of does, when they burst.
   bloat = [
-    name = "bloat", glyph = "b", color = "#70c040",
+    name = "bloat", glyph = "b", color = palette.lime3,
     hp = 4, strength = 1, accuracy = 0, defense = 0, damage = [0, 0], speed = 6,
     verb = "bumps", depth = 4, group = [1, 2], asleep = 0.2, sight = 10, darkvision = 3,
     flees = false, regen = 20, bursts = [gas = "caustic", volume = 150],
@@ -168,7 +169,7 @@ def BREEDS = [
     about = "A bladder of caustic gas that drifts slowly toward you. It does no harm until it bursts: kill it from afar, or where the gas has room."
   ],
   giddy = [
-    name = "giddy bloat", glyph = "b", color = "#e080c0",
+    name = "giddy bloat", glyph = "b", color = palette.pink3,
     hp = 4, strength = 1, accuracy = 0, defense = 0, damage = [0, 0], speed = 6,
     verb = "bumps", depth = 5, group = [1, 1], asleep = 0.2, sight = 10, darkvision = 3,
     flees = false, regen = 20, bursts = [gas = "confusion", volume = 150],
@@ -177,7 +178,7 @@ def BREEDS = [
     about = "A bloat full of confusion gas: whoever breathes it staggers about, friend or foe."
   ],
   marsh = [
-    name = "marsh bloat", glyph = "b", color = "#c0a040",
+    name = "marsh bloat", glyph = "b", color = palette.yellow2,
     hp = 4, strength = 1, accuracy = 0, defense = 0, damage = [0, 0], speed = 6,
     verb = "bumps", depth = 6, group = [1, 1], asleep = 0.2, sight = 10, darkvision = 3,
     flees = false, regen = 20, bursts = [gas = "methane", volume = 100],
@@ -186,7 +187,7 @@ def BREEDS = [
     about = "A bloat full of marsh gas, harmless to breathe. Keep fire away from where it burst."
   ],
   spore = [
-    name = "spore bloat", glyph = "b", color = "#a060e0",
+    name = "spore bloat", glyph = "b", color = palette.violet3,
     hp = 4, strength = 1, accuracy = 0, defense = 0, damage = [0, 0], speed = 6,
     verb = "bumps", depth = 4, group = [1, 1], asleep = 0.2, sight = 10, darkvision = 3,
     flees = false, regen = 20, bursts = [gas = "spores", volume = 150],
@@ -195,7 +196,7 @@ def BREEDS = [
     about = "A bloat full of dream spores: whoever breathes them sees things that are not there."
   ],
   smokeshade = [
-    name = "smoke shade", glyph = "S", color = "#808090",
+    name = "smoke shade", glyph = "S", color = palette.grey2,
     hp = 20, strength = 10, accuracy = 80, defense = 6, damage = [3, 6], speed = turn.NORMAL,
     verb = "claws", depth = 6, group = [1, 1], asleep = 0.2, sight = 12, darkvision = 12,
     flees = false, regen = 8, breathes = true,
@@ -204,7 +205,7 @@ def BREEDS = [
     about = "A lesser shade that breathes dark smoke over you from a few steps away, and comes for you through it: it needs no light to see."
   ],
   shade = [
-    name = "shade", glyph = "S", color = "#7060a0",
+    name = "shade", glyph = "S", color = palette.violet1,
     hp = 30, strength = 12, accuracy = 80, defense = 8, damage = [4, 8], speed = turn.NORMAL,
     verb = "claws", depth = 7, group = [1, 1], asleep = 0.2, sight = 12, darkvision = 12,
     flees = false, regen = 8,
@@ -213,6 +214,8 @@ def BREEDS = [
     about = "A thing of the dark, which it sees through as you see by your lamp."
   ]
 ];
+// A breed knows its key: its picture among the tiles goes by it.
+for key, breed in BREEDS { breed.key = key; }
 
 // The numbers of what monsters do are in rules.nox.
 def NOISE = rules.senses.noise;

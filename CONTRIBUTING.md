@@ -77,6 +77,29 @@ come last, after a blank line.
   namespace `lucerna`.
 - Comments say why, not what, and are full sentences.
 
+## Colours and contrast
+
+What a game of this repository shows has to be easy to read, and it is
+measured: the contrast of two colours as [WCAG 2](https://www.w3.org/TR/WCAG22/#contrast-minimum)
+counts it, from 1 to 1 (the same) to 21 to 1 (black and white).
+
+- Text is 4.5 to 1 or more against what is behind it: the messages, the
+  sidebar, the screens, the hints, what is written on a button.
+- A glyph on the level and a picture of the interface (an icon, a
+  controller's button) is 3 to 1 or more.
+- The tiles of a level and the pictures of what is on it are drawings,
+  not interface, so for them this is an aim and not a rule: keep a
+  picture's main shape 3 to 1 against black where the drawing allows.
+- What is dim on purpose (what the hero remembers but does not see, a
+  cell in the dark) is outside the rule; say so where it is set.
+- A game has one palette, and a colour is written once, there. In Avernus
+  that is `games/avernus/palette.nox`: the digit of a colour's name is
+  its step of contrast against black, so the name itself says what the
+  colour is fit for (text takes step 2 or more, a glyph step 1 or more,
+  step 0 is a background). No colour is written as a number anywhere
+  else, in the scripts or in `art/tiles.py`, which checks the steps and
+  the letters on the buttons every time it draws the sheet.
+
 ## Layers
 
 - `src/core` is the engine's core: the grid and what goes with it. It
