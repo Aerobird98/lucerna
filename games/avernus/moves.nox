@@ -17,6 +17,8 @@
 // when it "sees", with the blow when it is a "hit" move. helps: the
 // condition goes on a friend in sight instead, no farther than `reach`
 // steps (the hero has none, and takes it itself).
+// steals: a "hit" move that takes something out of the pack of whom the
+// blow lands on, not what that one has in use, nor a key.
 // gas: the gas it lets out at the cell aimed at, this much (`volume`),
 // from no farther than `reach` steps.
 // shoots: it needs something to shoot with and something to shoot, each
@@ -64,6 +66,16 @@ def MOVES = [
     name = "staggering blow", verb = "stagger with a blow", when = "hit", gives = "slowed", turns = 3, chance = 0.15, learn = 4,
     about = "Its blow may leave you staggering, half as fast for a few turns.",
     yours = "Your blows may leave what they hit staggering, half as fast for a few turns. It works by itself while in use."
+  ],
+  steal = [
+    name = "theft", verb = "steal with a blow", when = "hit", steals = true, chance = 0.6, learn = 4,
+    about = "Its blow may snatch something out of your pack; then it runs. Kill it to have it back.",
+    yours = "Your blows may snatch something from one that carries things. It works by itself while in use."
+  ],
+  daze = [
+    name = "cloud of confusion", verb = "blow a cloud of confusion", when = "sees", aim = "far", gas = "confusion", volume = 30, reach = 4, chance = 0.5, wait = 30, learn = 3,
+    about = "It blows a cloud of confusion gas at you from a few steps away.",
+    yours = "You blow a cloud of confusion gas at what you aim at, a few steps away. Keep out of it yourself."
   ],
   quicken = [
     name = "quickening", verb = "quicken a friend", when = "sees", gives = "hasted", turns = 8, helps = true, reach = 6, chance = 0.4, wait = 40, learn = 3,
@@ -333,14 +345,35 @@ fun choose(game, actor, enemy, dice) {
   return nil;
 }
 
+// Takes something out of a target's pack into the attacker's: false if
+// there is nothing to take. A monster that has stolen runs with it
+// (Monster.loot).
+fun steal(game, attacker, target) {
+  var loose = for item in target.backpack {
+    if not items.inUse(target, item) and item != target.ranged and item != target.quiver and item.kind.category != "key" { item }
+  };
+  if #loose == 0 { return false; }
+  var item = game.dice->pick(loose);
+  game->take(target, item);
+  game->give(attacker, item);
+  var name = item->name(game.lore);
+  game->report(target, "%(attacker.Name) snatches %(name) from your pack!", "You snatch %(name) from %(target.name).");
+  if attacker != game.hero { attacker.loot = true; }
+  return true;
+}
+
 // After a blow lands: the moves in use that work by themselves.
 fun hit(game, attacker, target) {
   for key in attacker.slots {
     var move = MOVES[key];
     if move.when != "hit" or not game.dice->chance(move.chance) { continue; }
-    var name = stats.CONDITIONS[move.gives].name;
-    game->afflict(target, move.gives, move.turns);
-    game->report(target, "You are %(name)!", "%(target.Name) is %(name).");
+    if move.steals == true {
+      if not steal(game, attacker, target) { continue; }
+    } else {
+      var name = stats.CONDITIONS[move.gives].name;
+      game->afflict(target, move.gives, move.turns);
+      game->report(target, "You are %(name)!", "%(target.Name) is %(name).");
+    }
     witness(game, attacker, key);
   }
 }
