@@ -3,6 +3,7 @@
 // numbers, which a scroll of enchanting raises, and in the magic they may
 // carry (see magic.nox). What a kind of item is lives in data (KINDS); an
 // item is a kind, an enchantment, and maybe a prefix and a suffix.
+import palette;
 import math;
 import magic;
 import rules;
@@ -20,7 +21,7 @@ def KINDS = [
   // Never found by chance: machines.nox puts one on a level for each
   // locked door, and it does not leave the level.
   key = [
-    category = "key", name = "key", frequency = 0, tint = "#ffd040",
+    category = "key", name = "key", frequency = 0, tint = palette.gold4,
     about = "It opens a locked door of this level, once: walk into the door. It does not leave the level."
   ],
   healing = [
@@ -232,24 +233,24 @@ def KINDS = [
   // often (always, if there is none). The same fields as on what is shot.
   venom = [
     category = "weapon", strength = 12, weight = 1, name = "poisoned dagger", article = "a ", frequency = 2,
-    damage = [2, 4], accuracy = 100, gives = "poisoned", turns = 4, chance = 0.5, tint = "#60c040",
+    damage = [2, 4], accuracy = 100, gives = "poisoned", turns = 4, chance = 0.5, tint = palette.green3,
     about = "A dagger with a groove for poison: every other blow poisons."
   ],
   flame = [
     category = "weapon", strength = 14, weight = 2, name = "flaming sword", article = "a ", frequency = 1,
-    damage = [5, 9], accuracy = 90, fire = true, chance = 0.3, tint = "#ff7020",
+    damage = [5, 9], accuracy = 90, fire = true, chance = 0.3, tint = palette.orange2,
     about = "A sword that burns without being burnt. Now and then whoever it hits catches fire, and so does dry grass under them."
   ],
   chill = [
     category = "weapon", strength = 15, weight = 3, name = "chilling mace", article = "a ", frequency = 1,
-    damage = [5, 9], accuracy = 85, gives = "slowed", turns = 6, chance = 0.3, tint = "#80c0ff",
+    damage = [5, 9], accuracy = 85, gives = "slowed", turns = 6, chance = 0.3, tint = palette.blue3,
     about = "A mace cold to the touch. Now and then a blow of it slows whoever it hits."
   ],
   // light: how far it shines, in the hand (added to one's own light) and
   // where it lies.
   torch = [
     category = "weapon", strength = 8, weight = 1, name = "torch", article = "a ", frequency = 4,
-    damage = [1, 3], accuracy = 90, fire = true, chance = 0.3, light = 4, tint = "#ff9840",
+    damage = [1, 3], accuracy = 90, fire = true, chance = 0.3, light = 4, tint = palette.orange3,
     about = "A burning torch. In your hand it adds to your light; thrown, it lights the place where it lies, and sets dry grass alight where it lands. A blow of it may set whoever it hits on fire."
   ],
   // Weapons made to be thrown: they come in numbers (count), do their
@@ -303,15 +304,15 @@ def KINDS = [
     about = "Arrows for a bow. One that is shot may be picked up again, if it did not break."
   ],
   firearrows = [
-    category = "ammo", depth = 4, name = "fire arrow", fits = "arrows", frequency = 2, count = [3, 6], breaks = 1, fire = true, tint = "#ff7020",
+    category = "ammo", depth = 4, name = "fire arrow", fits = "arrows", frequency = 2, count = [3, 6], breaks = 1, fire = true, tint = palette.orange2,
     about = "Arrows wrapped in pitch: whoever one hits catches fire, and so does dry grass where it lands."
   ],
   poisonarrows = [
-    category = "ammo", depth = 4, name = "poisoned arrow", fits = "arrows", frequency = 2, count = [3, 6], breaks = 0.5, gives = "poisoned", turns = 6, tint = "#60c040",
+    category = "ammo", depth = 4, name = "poisoned arrow", fits = "arrows", frequency = 2, count = [3, 6], breaks = 0.5, gives = "poisoned", turns = 6, tint = palette.green3,
     about = "Arrows dipped in poison."
   ],
   slowarrows = [
-    category = "ammo", depth = 4, name = "slowing arrow", fits = "arrows", frequency = 2, count = [3, 6], breaks = 0.5, gives = "slowed", turns = 10, tint = "#8080c0",
+    category = "ammo", depth = 4, name = "slowing arrow", fits = "arrows", frequency = 2, count = [3, 6], breaks = 0.5, gives = "slowed", turns = 10, tint = palette.indigo2,
     about = "Arrows with a barbed, heavy head: whoever one hits drags it along for a while."
   ],
   stones = [
@@ -347,38 +348,38 @@ def KINDS = [
 // pushes: whom it hits goes along its line, up to the caster or on away;
 // banishes: down to the next level; changes: into another kind of monster.
 def BOLTS = [
-  firebolt = [name = "firebolt", damage = [4, 10], fire = true, color = "#ff7020"],
-  lightning = [name = "lightning", damage = [3, 9], chains = rules.combat.links, color = "#e0e0ff"],
-  flames = [name = "jet of flame", damage = [2, 6], fire = true, pierces = true, reach = 4, color = "#ff9030"],
-  fireball = [name = "fireball", damage = [3, 8], fire = true, blast = 1, color = "#ff5010"],
-  slowness = [name = "bolt of slowness", gives = "slowed", turns = rules.turns.slowed, color = "#8080c0"],
-  negation = [name = "bolt of negation", negates = true, color = "#ffffff"],
-  confusion = [name = "bolt of confusion", gives = "confused", turns = rules.turns.runic, color = "#c080ff"],
-  venom = [name = "bolt of venom", gives = "poisoned", turns = rules.turns.venom, color = "#60c040"],
-  smoke = [name = "bolt of smoke", gas = "smoke", volume = rules.terrain.boltGas, color = "#707080"],
-  blink = [name = "blink", blinks = true, color = "#a0e0ff"],
-  beckon = [name = "bolt of beckoning", pulls = true, color = "#c0a0ff"],
-  repel = [name = "bolt of repulsion", pushes = true, color = "#ffc0a0"],
-  banish = [name = "bolt of banishment", banishes = true, color = "#8060c0"],
-  polymorph = [name = "bolt of polymorph", changes = true, color = "#ff80ff"]
+  firebolt = [name = "firebolt", damage = [4, 10], fire = true, color = palette.orange2],
+  lightning = [name = "lightning", damage = [3, 9], chains = rules.combat.links, color = palette.indigo4],
+  flames = [name = "jet of flame", damage = [2, 6], fire = true, pierces = true, reach = 4, color = palette.orange3],
+  fireball = [name = "fireball", damage = [3, 8], fire = true, blast = 1, color = palette.red2],
+  slowness = [name = "bolt of slowness", gives = "slowed", turns = rules.turns.slowed, color = palette.indigo2],
+  negation = [name = "bolt of negation", negates = true, color = palette.white],
+  confusion = [name = "bolt of confusion", gives = "confused", turns = rules.turns.runic, color = palette.violet2],
+  venom = [name = "bolt of venom", gives = "poisoned", turns = rules.turns.venom, color = palette.green3],
+  smoke = [name = "bolt of smoke", gas = "smoke", volume = rules.terrain.boltGas, color = palette.slate1],
+  blink = [name = "blink", blinks = true, color = palette.sky4],
+  beckon = [name = "bolt of beckoning", pulls = true, color = palette.violet3],
+  repel = [name = "bolt of repulsion", pushes = true, color = palette.orange4],
+  banish = [name = "bolt of banishment", banishes = true, color = palette.violet1],
+  polymorph = [name = "bolt of polymorph", changes = true, color = palette.magenta3]
 ];
 
 // What staffs are made of and wands, to one who does not know them yet.
-def WOODS = [["oak", "#b08850"], ["yew", "#c0a070"], ["ash", "#d0c8a0"], ["elm", "#a07848"], ["birch", "#e0d8c0"], ["ebony", "#786478"], ["willow", "#a0b070"], ["rowan", "#c08060"]];
-def METALS = [["copper", "#d08050"], ["silver", "#d0d8e0"], ["iron", "#9098a0"], ["brass", "#d0b050"], ["tin", "#b0b8b8"], ["bone", "#e8e0c8"], ["glass", "#a0d8e8"], ["bronze", "#b08040"]];
+def WOODS = [["oak", palette.stone2], ["yew", palette.gold2], ["ash", palette.stone3], ["elm", palette.orange1], ["birch", palette.stone4], ["ebony", palette.slate1], ["willow", palette.lime3], ["rowan", palette.red1]];
+def METALS = [["copper", palette.orange2], ["silver", palette.grey4], ["iron", palette.grey2], ["brass", palette.yellow3], ["tin", palette.grey3], ["bone", palette.stone4], ["glass", palette.sky4], ["bronze", palette.gold2]];
 
 def COLOURS = [
-  ["pink", "#ff80c0"], ["turquoise", "#40e0d0"], ["murky", "#808060"],
-  ["golden", "#ffd040"], ["violet", "#a070ff"], ["crimson", "#d02040"],
-  ["milky", "#e0e0e0"], ["azure", "#4080ff"], ["smoky", "#606070"],
-  ["olive", "#90a040"], ["scarlet", "#ff4020"], ["inky", "#5858a8"],
-  ["amber", "#ffb030"], ["pale", "#c0e0c0"], ["rusty", "#b06030"], ["leaden", "#8088a0"],
-  ["cloudy", "#b0c0d0"], ["mossy", "#508050"]
+  ["pink", palette.pink3], ["turquoise", palette.teal4], ["murky", palette.yellow1],
+  ["golden", palette.gold4], ["violet", palette.violet2], ["crimson", palette.red1],
+  ["milky", palette.grey4], ["azure", palette.blue2], ["smoky", palette.grey1],
+  ["olive", palette.lime2], ["scarlet", palette.red2], ["inky", palette.indigo1],
+  ["amber", palette.gold3], ["pale", palette.green4], ["rusty", palette.orange1], ["leaden", palette.slate2],
+  ["cloudy", palette.slate3], ["mossy", palette.green1]
 ];
 def GEMS = [
-  ["jade", "#40b070"], ["ruby", "#e02040"], ["opal", "#d0e0f0"], ["garnet", "#c02838"],
-  ["amber", "#e0a020"], ["onyx", "#686868"], ["topaz", "#f0c060"], ["sapphire", "#3050e0"],
-  ["pearl", "#f0f0e0"], ["emerald", "#20c060"], ["amethyst", "#a060d0"], ["diamond", "#e8f8ff"]
+  ["jade", palette.teal2], ["ruby", palette.red2], ["opal", palette.slate4], ["garnet", palette.pink1],
+  ["amber", palette.gold3], ["onyx", palette.grey1], ["topaz", palette.yellow4], ["sapphire", palette.blue1],
+  ["pearl", palette.white], ["emerald", palette.green3], ["amethyst", palette.violet2], ["diamond", palette.sky4]
 ];
 def SYLLABLES = ["xu", "ba", "zot", "mir", "eth", "ka", "lo", "vex", "rah", "uno"];
 
@@ -420,7 +421,7 @@ class Lore {
             title = dice->pick(SYLLABLES) .. dice->pick(SYLLABLES) .. " " .. dice->pick(SYLLABLES) .. dice->pick(SYLLABLES);
           }
           titles[title] = true;
-          self.looks[key] = [title, "#e0e0b0"];
+          self.looks[key] = [title, palette.stone4];
         }
         "ring" {
           self.looks[key] = gems[j];
@@ -583,7 +584,7 @@ class Item {
   fun color(self, lore) {
     var look = lore.looks[self.key];
     if self.kind.tint != nil { return self.kind.tint; }
-    return if look != nil { look[1] } else { "#c0c0d0" };
+    return if look != nil { look[1] } else { palette.grey4 };
   }
 
   fun name(self, lore) {
