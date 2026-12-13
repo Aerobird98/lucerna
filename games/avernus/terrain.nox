@@ -33,6 +33,7 @@ def GASES = [
   confusion = [name = "confusion gas", condition = "confused", fade = 0.03, color = 0x9060d0],
   paralysis = [name = "paralysing gas", condition = "paralysed", turns = 3, fade = 0.15, color = 0xc0c040],
   smoke = [name = "dark smoke", condition = "darkened", turns = 2, fade = 0.04, color = 0x484850],
+  spores = [name = "dream spores", condition = "hallucinating", fade = 0.05, color = 0xd060c0],
   methane = [name = "swamp gas", explodes = true, fade = 0.01, color = 0x705030]
 ];
 
@@ -48,7 +49,11 @@ def TRAPS = [
   fire = [name = "a fire trap", fire = true, frequency = 2, depth = 2],
   alarm = [name = "an alarm trap", alarm = true, frequency = 3],
   smoke = [name = "a smoke trap", gas = "smoke", frequency = 2],
-  paralysis = [name = "a paralysis trap", gas = "paralysis", frequency = 1, depth = 4]
+  paralysis = [name = "a paralysis trap", gas = "paralysis", frequency = 1, depth = 4],
+  spores = [name = "a spore trap", gas = "spores", frequency = 2],
+  // falls: whoever steps on it goes down to the next level, as down a
+  // chasm; the last level has none.
+  trapdoor = [name = "a trapdoor", falls = true, frequency = 2, depth = 2, last = false]
 ];
 
 // The numbers of fire and gas are in rules.nox.
@@ -93,7 +98,9 @@ fun lay(game) {
   var map = game.level;
   var span = rules.levels.traps;
   var count = span[0] + (span[1] - span[0]) * (map.depth - 1) \ math.max(1, rules.levels.depths - 1);
-  var kinds = for key, trap in TRAPS { if trap.depth == nil or map.depth >= trap.depth { key } };
+  var kinds = for key, trap in TRAPS {
+    if (trap.depth == nil or map.depth >= trap.depth) and (trap.last != false or map.depth < rules.levels.depths) { key }
+  };
   for n in range(count) {
     for attempt in range(rules.levels.trapTries) {
       var x = game.dice->int(1, map.width - 2);
@@ -164,6 +171,10 @@ fun spring(game, actor) {
   } else if trap.fire == true {
     burst(game, x, y);
     game->report(actor, "A click under your foot: flames burst out!", "%(actor.Name) steps on a trap: flames burst out!");
+  } else if trap.falls == true {
+    game->report(actor, "The floor opens under your feet!", "The floor opens under %(actor.name)!");
+    actor->hurt(game, game.dice->int(rules.combat.fall[0], rules.combat.fall[1]), [name = "a fall"]);
+    if actor->alive() { game->sink(actor); }
   } else if trap.alarm == true {
     game->say(if hero { "A click under your foot: a bell rings out!" } else if game->sees(actor) { "%(actor.Name) steps on a trap: a bell rings out!" } else { "You hear a bell ring." });
     for monster in game.monsters {
