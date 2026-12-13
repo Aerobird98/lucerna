@@ -45,6 +45,7 @@ PALETTE = {
     "2": (224, 80, 80, 255),    # B,
     "3": (88, 136, 240, 255),   # X,
     "4": (240, 200, 64, 255),   # Y
+    "J": (64, 70, 96, 255),     # the letters on its light buttons (6 to 1 against them),
     "5": (48, 52, 68, 255),     # the dark buttons of a PlayStation controller,
     "6": (240, 150, 190, 255),  # and its square
 }
@@ -275,7 +276,7 @@ def arrow(dx, dy):
 GLYPHS = {
     "pad_a": on(DISC, "1", ["A"], "k"), "pad_b": on(DISC, "2", ["B"], "k"),
     "pad_x": on(DISC, "3", ["X"], "k"), "pad_y": on(DISC, "4", ["Y"], "k"),
-    "pad_lb": on(PLATE, "i", ["L", "B"], "I"), "pad_rb": on(PLATE, "i", ["R", "B"], "I"),
+    "pad_lb": on(PLATE, "i", ["L", "B"], "J"), "pad_rb": on(PLATE, "i", ["R", "B"], "J"),
     "pad_lt": on(PLATE, "I", ["L", "T"], "e"), "pad_rt": on(PLATE, "I", ["R", "T"], "e"),
     "pad_up": arrow(0, -1), "pad_down": arrow(0, 1), "pad_left": arrow(-1, 0), "pad_right": arrow(1, 0),
     "pad_ls": on(DISC, "I", ["L"], "e"), "pad_rs": on(DISC, "I", ["R"], "e"),
@@ -288,15 +289,15 @@ PLAYSTATION = dict(GLYPHS)
 PLAYSTATION.update({
     "pad_a": on(DISC, "5", ["cross"], "3"), "pad_b": on(DISC, "5", ["circle"], "2"),
     "pad_x": on(DISC, "5", ["square"], "6"), "pad_y": on(DISC, "5", ["triangle"], "1"),
-    "pad_lb": on(PLATE, "i", ["L", "1"], "I"), "pad_rb": on(PLATE, "i", ["R", "1"], "I"),
+    "pad_lb": on(PLATE, "i", ["L", "1"], "J"), "pad_rb": on(PLATE, "i", ["R", "1"], "J"),
     "pad_lt": on(PLATE, "I", ["L", "2"], "e"), "pad_rt": on(PLATE, "I", ["R", "2"], "e"),
     "pad_ls": on(PLATE, "I", ["L", "3"], "e"), "pad_rs": on(PLATE, "I", ["R", "3"], "e"),
 })
 NINTENDO = dict(GLYPHS)
 NINTENDO.update({
-    "pad_a": on(DISC, "i", ["B"], "I"), "pad_b": on(DISC, "i", ["A"], "I"),
-    "pad_x": on(DISC, "i", ["Y"], "I"), "pad_y": on(DISC, "i", ["X"], "I"),
-    "pad_lb": on(PLATE, "i", ["L"], "I"), "pad_rb": on(PLATE, "i", ["R"], "I"),
+    "pad_a": on(DISC, "i", ["B"], "J"), "pad_b": on(DISC, "i", ["A"], "J"),
+    "pad_x": on(DISC, "i", ["Y"], "J"), "pad_y": on(DISC, "i", ["X"], "J"),
+    "pad_lb": on(PLATE, "i", ["L"], "J"), "pad_rb": on(PLATE, "i", ["R"], "J"),
     "pad_lt": on(PLATE, "I", ["Z", "L"], "e"), "pad_rt": on(PLATE, "I", ["Z", "R"], "e"),
     "pad_start": on(DISC, "I", ["plus"], "e"), "pad_view": on(DISC, "I", ["minus"], "e"),
 })
