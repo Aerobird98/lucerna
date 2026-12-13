@@ -5,6 +5,14 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.63.0 (2026-12-13)
+
+- More ways to carry what Avernus already has. Three scrolls: fear (kind field `around`: what it gives falls on every enemy its reader has in sight), teleportation (the farthest of a few places picked by chance) and recharging (fills staffs, never wands). Whoever runs reads the first two if it knows them (`items.rout`, `items.getaway`)
+- A staff of confusion (bolt `confusion`), which the goblin mage may start with; the gnoll quack mends a wounded friend (move `mend`, with `hurt`: only for the wounded), and the hero who learns it mends itself
+- Two floor traps: the trapdoor (`falls`: down to the next level as down a chasm, monsters too; none on the last level) and the spore trap (gas `spores`, which makes its breather see things)
+- The auto pilot stays with the enemy it went for while that one is in sight: between two far apart it could walk to and fro for ever
+- Saves of Avernus from before 0.63 are not continued
+
 ## 0.62.0 (2026-12-13)
 
 - Swimming in Avernus: the hero steps into deep water by its own will (no autopilot does), and a breed that `swims` (the marsh troll) comes after it; everyone else waits on the shore, where a swimmer next to it is still within reach of a blow. Each step in deep water may take something carried and not in use (`rules.terrain.swept`), and what lies in deep water floats about until it comes ashore (`Game.drift`). Deep water puts fire out, and from in it the level is seen blue and moving

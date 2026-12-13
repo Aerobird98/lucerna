@@ -541,6 +541,18 @@ class Auto is Pilot {
       // there or when the enemy has moved well away: two that step around
       // each other would do so for ever.
       var held = self.quarry;
+      // (And it stays with the one it went for while that one is in
+      // sight: between two far apart, each the nearer from another
+      // cell, it would walk to and fro for ever.)
+      if held != nil and held[2] == map.depth and not near {
+        for other in threats {
+          var away = steps->get(other.x, other.y);
+          if away != nil and away != math.inf and math.max(math.abs(held[0] - other.x), math.abs(held[1] - other.y)) <= rules.pilot.aim {
+            target = other;
+            break;
+          }
+        }
+      }
       var keeps = held != nil and held[2] == map.depth and not near;
       if keeps { keeps = math.max(math.abs(held[0] - target.x), math.abs(held[1] - target.y)) <= rules.pilot.aim; }
       if keeps { keeps = math.max(math.abs(held[0] - hero.x), math.abs(held[1] - hero.y)) > rules.pilot.aim; }
