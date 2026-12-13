@@ -16,6 +16,7 @@
 //
 // The same holds for the hero and monsters. Armour of respiration keeps
 // gas out, armour of dampening keeps fire off (see runics.nox).
+import palette;
 import math;
 import level;
 import stats;
@@ -29,12 +30,12 @@ import rules;
 // not hold long; dark smoke puts out the light of whoever stands in it,
 // and no longer.
 def GASES = [
-  caustic = [name = "caustic gas", condition = "poisoned", fade = 0.03, color = 0x50a030],
-  confusion = [name = "confusion gas", condition = "confused", fade = 0.03, color = 0x9060d0],
-  paralysis = [name = "paralysing gas", condition = "paralysed", turns = 3, fade = 0.15, color = 0xc0c040],
-  smoke = [name = "dark smoke", condition = "darkened", turns = 2, fade = 0.04, color = 0x484850],
-  spores = [name = "dream spores", condition = "hallucinating", fade = 0.05, color = 0xd060c0],
-  methane = [name = "swamp gas", explodes = true, fade = 0.01, color = 0x705030]
+  caustic = [name = "caustic gas", condition = "poisoned", fade = 0.03, color = palette.lime1],
+  confusion = [name = "confusion gas", condition = "confused", fade = 0.03, color = palette.violet1],
+  paralysis = [name = "paralysing gas", condition = "paralysed", turns = 3, fade = 0.15, color = palette.yellow1],
+  smoke = [name = "dark smoke", condition = "darkened", turns = 2, fade = 0.04, color = palette.grey1],
+  spores = [name = "dream spores", condition = "hallucinating", fade = 0.05, color = palette.magenta1],
+  methane = [name = "swamp gas", explodes = true, fade = 0.01, color = palette.stone1]
 ];
 
 // The traps in the floor: what one is called, what it does to whoever
@@ -64,8 +65,8 @@ def FLOOR_FIRE = rules.terrain.floorFire;
 def SPREAD = rules.terrain.spread;
 def PUFF = rules.terrain.puff;
 def BLAST = rules.terrain.blast;
-def FIRE_LIGHT = [radius = 3, color = "#ff7020"];
-def FLAMES = ["#ff3000", "#ff8000", "#ffc040"];
+def FIRE_LIGHT = [radius = 3, color = palette.orange2];
+def FLAMES = [palette.red2, palette.orange3, palette.gold3];
 
 fun index(map, x, y) { return y * map.width + x; }
 fun cell(map, i) { return [i % map.width, i \ map.width]; }
@@ -339,8 +340,9 @@ fun lights(game) {
   return for i, turns in map.fire { [i % map.width, i \ map.width, FIRE_LIGHT.radius, FIRE_LIGHT.color] };
 }
 
-// A colour 0xrrggbb times f.
-fun dim(color, f) {
+// A colour of the palette times f, as the number 0xrrggbb.
+fun dim(name, f) {
+  var color = num("0x" .. name[1:]);
   var r = math.round((color \ 65536) * f);
   var g = math.round((color \ 256 % 256) * f);
   var b = math.round((color % 256) * f);

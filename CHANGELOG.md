@@ -5,6 +5,12 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.66.0 (2026-12-14)
+
+- Avernus has one palette, `palette.nox`: sixteen families of colour in five steps of contrast against black, and every colour of the game is one of them by name (before, 153 different colours were written in 290 places). The digit of a name is its step, which says what the colour is fit for: 0 a background, 1 a glyph (3.6 to 1), 2 text (6.2 to 1), 3 and 4 brighter. `art/tiles.py` draws the sheet with the same palette, and checks its steps and what is written on the buttons
+- Avernus: with tiles (F2) the hero, every monster, the items and the traps are pictures too, 8 pixels a side: one for each breed, for each weapon, armour and kind of arrow, for a potion, a scroll, a ring, a staff, a wand and the key (those known by their colour take it), and for each kind of trap. `art/tiles.py` writes where they are into `sprites.nox`; what has no picture stays a character
+- CONTRIBUTING has the rule of colours and contrast: text 4.5 to 1, glyphs and the pictures of the interface 3 to 1, the tiles as far as the drawing allows, one palette
+
 ## 0.65.2 (2026-12-13)
 
 - Avernus: the dim texts are light enough to read. Old lines of the messages, the commands of the sidebar, what the pack cannot use now, the moves seen but not learned and the name of the darkened condition are 4.5 to 1 or more against the black; the glyphs that were under 3 to 1 are lifted over it (deep water, the chasm, inky potions, garnet and onyx rings, ebony staffs)

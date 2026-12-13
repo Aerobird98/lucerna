@@ -6,6 +6,7 @@
 // sidebar's list) fights it on autopilot, by the rules the monsters fight
 // by (tactics.nox); A (or its button) plays on its own until a key or a
 // click.
+import palette;
 import screen;
 import math;
 import rl;
@@ -64,7 +65,7 @@ def WATCH_SPEED = rules.pace.watchSpeed;       // the one a replay starts with.
 def RESTORE_STEPS = rules.pace.restore;   // Actions played again a frame, restoring.
 def LIT = rules.senses.lit;         // How bright a cell must be to be seen from afar.
 def DARK = rules.pace.dark;        // How bright a cell in sight shows at the least.
-def AMBIENT = "#101418";   // The light that is everywhere, too dim to see by.
+def AMBIENT = palette.shade;   // The light that is everywhere, too dim to see by.
 def FAR = rules.senses.far;          // No one sees farther than this.
 def SPILL = rules.terrain.spill;       // How much gas a potion lets out.
 
@@ -102,9 +103,9 @@ for look in level.TILES->values() .. [level.FIRE_TILE] {
 }
 var tiled = false;   // Tiles instead of characters for the level (F2).
 var shimmer = 0;     // Seconds gone by, for what a hero who sees things sees.
-def RAINBOW = ["#ff4040", "#ffb030", "#f0f040", "#40e060", "#40c0ff", "#b060ff", "#ff60d0"];
+def RAINBOW = [palette.red2, palette.gold3, palette.yellow4, palette.green3, palette.sky3, palette.violet2, palette.magenta2];
 // What the hero sees of the level from under the water.
-def WAVES = ["#3050a0", "#4068c0", "#5888d8", "#4068c0"];
+def WAVES = [palette.blue1, palette.blue2, palette.blue3, palette.blue2];
 
 def directions = [
   up = [0, -1], down = [0, 1], left = [-1, 0], right = [1, 0],
@@ -135,7 +136,7 @@ class Hero is turn.Actor {
   // The hero's lamp: the light it carries everywhere.
   var base = [
     accuracy = rules.hero.accuracy, damage = [rules.hero.damage[0], rules.hero.damage[1]], defense = rules.hero.defense, speed = turn.NORMAL,
-    curiosity = rules.hero.curiosity, strength = rules.hero.strength, light = rules.hero.light, glow = "#ffe8c8"
+    curiosity = rules.hero.curiosity, strength = rules.hero.strength, light = rules.hero.light, glow = palette.stone4
   ];
   var conditions = [];
   var curiosity = 0;
@@ -1175,7 +1176,7 @@ class Game {
     }
     var name = item->name(self.lore);
     self->report(actor, "You throw %(name).", "%(actor.Name) throws %(name).");
-    self.loop->show(turn.Missile(for cell in path { self->onScreen(cell[0], cell[1]) }, item->glyph(), item->color(self.lore), FLIGHT));
+    self.loop->show(turn.Missile(for cell in path { self->onScreen(cell[0], cell[1]) }, ui.itemLook(item, self.lore)[0], ui.itemLook(item, self.lore)[1], FLIGHT));
     var end = path[-1];
     if hit != nil and runics.reflects(self, hit) {
       self->report(hit, "You turn %(name) away.", "%(hit.Name) turns %(name) away.");
@@ -1193,7 +1194,7 @@ class Game {
         hit->hurt(self, runics.hurt(self, hit, actor, self.dice->int(damage[0], damage[1])), actor);
         var verb = if hit->alive() { "hits" } else { "kills" };
         self->tell(actor, hit, "The %(item.kind.name) %(verb) %(hit.name).");
-        self->flash(hit.x, hit.y, if hit == self.hero { "#a02020" } else { "#c06020" }).wait = FLIGHT * #path;
+        self->flash(hit.x, hit.y, if hit == self.hero { palette.red1 } else { palette.orange2 }).wait = FLIGHT * #path;
         if hit->alive() { self->inflict(actor, hit, item.kind); }
       } else {
         self->tell(actor, hit, "The %(item.kind.name) misses %(hit.name).");
@@ -1226,7 +1227,7 @@ class Game {
     var one = items.Item(ammo.key);
     var name = one->name(self.lore);
     self->report(actor, "You shoot %(name).", "%(actor.Name) shoots %(name).");
-    self.loop->show(turn.Missile(for cell in path { self->onScreen(cell[0], cell[1]) }, one->glyph(), one->color(self.lore), FLIGHT));
+    self.loop->show(turn.Missile(for cell in path { self->onScreen(cell[0], cell[1]) }, ui.itemLook(one, self.lore)[0], ui.itemLook(one, self.lore)[1], FLIGHT));
     var end = path[-1];
     var hit = if #flight.hits > 0 { flight.hits[0] } else { nil };
     if hit != nil and runics.reflects(self, hit) {
@@ -1238,7 +1239,7 @@ class Game {
         hit->hurt(self, runics.hurt(self, hit, actor, self.dice->int(damage[0], damage[1])), actor);
         var verb = if hit->alive() { "hits" } else { "kills" };
         self->tell(actor, hit, "The %(kind.name) %(verb) %(hit.name).");
-        self->flash(hit.x, hit.y, if hit == self.hero { "#a02020" } else { "#c06020" }).wait = FLIGHT * #path;
+        self->flash(hit.x, hit.y, if hit == self.hero { palette.red1 } else { palette.orange2 }).wait = FLIGHT * #path;
         if hit->alive() { runics.hit(self, actor, hit, weapon); }
         if hit->alive() { self->inflict(actor, hit, kind); }
       } else {
@@ -2128,7 +2129,7 @@ fun menuKey(name) {
       "escape" { menu = nil; }
       "?", "shift+/", "shift+slash", "f1", "h" { menu = [mode = "help", page = 0]; }
       "m" { menu = [mode = "log"]; }
-      "f2" { tiled = not tiled; }
+      "f2" { tiled = not tiled; ui.picture(tiled); }
       "f3" { relay(); }
       "q" { leave(); }
     }
@@ -2284,6 +2285,7 @@ fun key(name) {
   }
   if name == "f2" {
     tiled = not tiled;
+    ui.picture(tiled);
     return;
   }
   if name == "f3" {
@@ -2491,18 +2493,23 @@ fun draw() {
       var y = camera.y + vy;
       if not map->known(x, y) { continue; }
       var tile = map->tile(x, y);
-      var look = if tiled { [screen.tile(level.TILES[tile].tile), "#ffffff", nil] } else { level.LOOKS[tile] };
+      var look = if tiled { [screen.tile(level.TILES[tile].tile), palette.white, nil] } else { level.LOOKS[tile] };
+      // A trap found shows what it is, where it has a picture.
+      if tiled and tile == level.TRAP {
+        var trap = ui.trapLook(map.traps[terrain.index(map, x, y)]);
+        if trap != nil { look = [trap, palette.white, nil]; }
+      }
       if seen->get(x, y) == 1 {
         // Seeing things, the colours dance: one cell in three, a few times
         // a second.
         var color = if dreaming and (x * 7 + y * 13 + beat) % 3 == 0 { RAINBOW[(x * 31 + y * 17 + beat * 5) % #RAINBOW] } else if under { WAVES[(x * 3 + y * 5 + beat) % #WAVES] } else { look[1] };
-        screen.put(SIDEBAR + vx, LOG_ROWS + vy, look[0], color, if under { "#0c1630" } else { look[2] });
+        screen.put(SIDEBAR + vx, LOG_ROWS + vy, look[0], color, if under { palette.blue0 } else { look[2] });
         var on = terrain.look(game, x, y);
-        if on != nil and tiled and on[0] != nil { on = [screen.tile(level.FIRE_TILE.tile), "#ffffff", nil]; }
+        if on != nil and tiled and on[0] != nil { on = [screen.tile(level.FIRE_TILE.tile), palette.white, nil]; }
         if on != nil { screen.put(SIDEBAR + vx, LOG_ROWS + vy, on[0], on[1], on[2]); }
       } else {
         // Remembered: the same, darker and grey.
-        screen.put(SIDEBAR + vx, LOG_ROWS + vy, look[0], if tiled { "#484848" } else { "#383838" }, if look[2] != nil { "#141414" } else { nil });
+        screen.put(SIDEBAR + vx, LOG_ROWS + vy, look[0], palette.memory, if look[2] != nil { palette.shade } else { nil });
       }
     }
   }
@@ -2513,13 +2520,14 @@ fun draw() {
   for item in game.items {
     if item.seen and item.x >= camera.x and item.y >= camera.y and item.x < camera.x + VIEW_WIDTH and item.y < camera.y + VIEW_HEIGHT {
       var color = if seen->get(item.x, item.y) != 1 {
-        "#505050"
+        palette.grey1
       } else if dreaming {
         RAINBOW[(item.x * 31 + item.y * 17 + beat) % #RAINBOW]
       } else {
-        item->color(game.lore)
+        nil
       };
-      put(item.x, item.y, item->glyph(), color, nil);
+      var look = ui.itemLook(item, game.lore);
+      put(item.x, item.y, look[0], if color != nil { color } else { look[1] }, nil);
     }
   }
   for monster in game.monsters {
@@ -2528,13 +2536,17 @@ fun draw() {
     var y = monster.y - camera.y;
     if x < 0 or y < 0 or x >= VIEW_WIDTH or y >= VIEW_HEIGHT { continue; }
     if game->sees(monster) {
-      var color = if dreaming { RAINBOW[(monster.x * 31 + monster.y * 17 + beat) % #RAINBOW] } else if monster.asleep { "#707070" } else { breed.color };
-      put(monster.x, monster.y, breed.glyph, color, nil);
+      var look = ui.breedLook(breed);
+      var color = if dreaming { RAINBOW[(monster.x * 31 + monster.y * 17 + beat) % #RAINBOW] } else if monster.asleep { palette.grey1 } else { look[1] };
+      put(monster.x, monster.y, look[0], color, nil);
     } else if stats.has(hero, "telepathic") {
-      put(monster.x, monster.y, breed.glyph, "#c040c0", nil);
+      put(monster.x, monster.y, ui.breedLook(breed)[0], palette.magenta2, nil);
     }
   }
-  if hero->alive() { put(hero.x, hero.y, "@", "#ffd040", nil); }
+  if hero->alive() {
+    var you = ui.heroLook();
+    put(hero.x, hero.y, you[0], you[1], nil);
+  }
   // The light falls on what is in sight; memory stays grey.
   screen.shade(SIDEBAR, LOG_ROWS, VIEW_WIDTH, VIEW_HEIGHT, game.light, camera.x, camera.y, seen, DARK);
   // The way a click would take, Brogue style; when aiming, the way the
@@ -2553,16 +2565,16 @@ fun draw() {
     for i in range(1, #line) {
       var cell = line[i];
       if map.opaque->get(cell[0], cell[1]) == 1 { blocked = true; }
-      put(cell[0], cell[1], nil, nil, if blocked or i > THROW_RANGE { "#402020" } else { "#204030" });
+      put(cell[0], cell[1], nil, nil, if blocked or i > THROW_RANGE { palette.red0 } else { palette.green0 });
     }
-    put(menu.x, menu.y, nil, nil, "#407050");
+    put(menu.x, menu.y, nil, nil, palette.green1);
   } else if pointer != nil and hero.pilot == nil and map->known(pointer.x, pointer.y) {
     var path = rl.path(map.knownCost, hero.x, hero.y, pointer.x, pointer.y);
     if path != nil {
-      for step in path { put(step[0], step[1], nil, nil, "#203048"); }
+      for step in path { put(step[0], step[1], nil, nil, palette.blue0); }
     }
   }
-  if pointer != nil and not aiming { put(pointer.x, pointer.y, nil, nil, "#304060"); }
+  if pointer != nil and not aiming { put(pointer.x, pointer.y, nil, nil, palette.indigo0); }
   game.loop->draw();
   game.log.rows = LOG_ROWS;
   game.log->draw(SIDEBAR + 1, 0, VIEW_WIDTH - 2);
@@ -2594,11 +2606,11 @@ fun draw() {
   if (game.over or game.won) and menu == nil { ui.ending(game, [=], SIDEBAR + VIEW_WIDTH \ 2, LOG_ROWS + VIEW_HEIGHT \ 2); }
   if simulation != nil {
     var text = "Playing unwatched: game %(#simulation.played + 1) of %(simulation.games)";
-    screen.print(SIDEBAR + (VIEW_WIDTH - #text) \ 2, LOG_ROWS + VIEW_HEIGHT \ 2 - 1, text, "#ffffff", "#202030");
+    screen.print(SIDEBAR + (VIEW_WIDTH - #text) \ 2, LOG_ROWS + VIEW_HEIGHT \ 2 - 1, text, palette.white, palette.slate0);
     ui.progress(SIDEBAR + (VIEW_WIDTH - #text) \ 2, LOG_ROWS + VIEW_HEIGHT \ 2, #text, #simulation.played, simulation.games);
   } else if game.restoring {
     var text = "Restoring your game: %(game.next) of %(#game.replay) actions";
-    screen.print(SIDEBAR + (VIEW_WIDTH - #text) \ 2, LOG_ROWS + VIEW_HEIGHT \ 2 - 1, text, "#ffffff", "#202030");
+    screen.print(SIDEBAR + (VIEW_WIDTH - #text) \ 2, LOG_ROWS + VIEW_HEIGHT \ 2 - 1, text, palette.white, palette.slate0);
     ui.progress(SIDEBAR + (VIEW_WIDTH - #text) \ 2, LOG_ROWS + VIEW_HEIGHT \ 2, #text, game.next, #game.replay);
   } else if game.watching {
     ui.replayBar(game, SIDEBAR, ROWS - 1, VIEW_WIDTH, WATCH_STEPS[WATCH_SPEED] / WATCH_STEPS[game.speed]);
