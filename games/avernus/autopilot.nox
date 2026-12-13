@@ -56,7 +56,8 @@ fun toStairs(game) {
 // an item seen lying about that would not slow the hero down, and with a
 // key a locked door the hero has seen. What lies on an altar is the
 // player's to take, and so is all of a vault; but a curious hero that
-// gathers goes in and takes the thing it would have (items.prize).
+// gathers takes what lies on an altar by itself (a key, most often, and
+// a trap with it), and of a vault the thing it would have (items.prize).
 // cost: what the walking costs (the level's knownCost, or wary's).
 fun explore(game, gather, cost) {
   var map = game.level;
@@ -66,7 +67,15 @@ fun explore(game, gather, cost) {
   var prizes = [];
   if gather {
     for item in game.items {
-      if item.seen and map->tile(item.x, item.y) != level.ALTAR and not items.burdens(hero, item) { goals->set(item.x, item.y, 0); }
+      if not item.seen or items.burdens(hero, item) { continue; }
+      if map->tile(item.x, item.y) != level.ALTAR {
+        goals->set(item.x, item.y, 0);
+      } else if item.vault == nil and hero.curiosity > 0 and (item.kind.category != "key" or items.keyOf(hero) == nil) {
+        // An altar that stands alone: the curious take what is on it,
+        // whatever that sets off.
+        goals->set(item.x, item.y, 0);
+        prizes->push(item);
+      }
     }
   }
   var key = items.keyOf(hero);
@@ -435,13 +444,21 @@ class Auto is Pilot {
         if away != nil { return away; }
       }
       self.doing = "fighting";
+      // The nearest by the steps to it, not as the crow flies: one
+      // around a corner cannot be struck, and one next to it can.
+      var steps = rl.dijkstra(map.knownCost, [[hero.x, hero.y]]);
       var target = threats[0];
+      var least = math.inf;
       for other in threats {
-        if math.max(math.abs(other.x - hero.x), math.abs(other.y - hero.y)) < math.max(math.abs(target.x - hero.x), math.abs(target.y - hero.y)) { target = other; }
+        var away = steps->get(other.x, other.y);
+        if away != nil and away < least {
+          target = other;
+          least = away;
+        }
       }
       // Against more than one that comes for it, from a narrow place: it
       // goes to one near, and waits there a while for them to come.
-      var near = math.max(math.abs(target.x - hero.x), math.abs(target.y - hero.y)) <= 1;
+      var near = least <= 1;
       var hunters = for monster in threats { if monster.target != nil { monster } };
       // It goes for where it saw its enemy, and looks again only once
       // there or when the enemy has moved well away: two that step around
@@ -464,7 +481,9 @@ class Auto is Pilot {
         }
       }
       if near { self.waited = 0; }
-      var toTarget = rl.dijkstra(cost, [[self.quarry[0], self.quarry[1]]]);
+      // A blow at one next to it is no step: gas or fire under the enemy
+      // does not hold it back.
+      var toTarget = rl.dijkstra(if near { map.knownCost } else { cost }, [[self.quarry[0], self.quarry[1]]]);
       return tactics.attack(game, hero, target, toTarget, [], game.whims);
     }
     if hero.hp < hero.maxHp * rules.pilot.restBelow { self.resting = true; }

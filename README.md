@@ -418,7 +418,8 @@ on the floor, the stairs, a locked door, a monster. Auto (`A`) plays: it
 fights (more than one enemy from a narrow place, if one is near; it lets
 those that run away run), keeps out of gas and fire, rests, gathers, uses
 the hero's things and goes down. How readily it tries what
-it does not know, whether it takes a thing from a vault, and how long it
+it does not know, whether it takes a thing from a vault or a key from an
+altar, and how long it
 searches for a hidden door when the stairs or a key are missing is the
 hero's curiosity, a number like a monster's (`rules.hero.curiosity`, 0
 never does; a potion or a ring raises it).
