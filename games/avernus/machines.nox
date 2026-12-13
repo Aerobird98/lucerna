@@ -80,6 +80,14 @@ def BLUEPRINTS = [
     count = fun(map, sites) { return sites * math.max(0.15, 0.6 - 0.06 * map.depth); },
     features = [[tile = level.TORCH, where = "wall", light = TORCH_LIGHT]]
   ],
+  // A room of deep darkness, with something in it: more the deeper.
+  // The light one carries reaches a few steps there; a torch thrown in,
+  // or one on its wall, shines as anywhere.
+  [
+    name = "dark room", site = "room", away = true, dark = true,
+    count = fun(map, sites) { return sites * math.min(0.3, 0.04 * map.depth); },
+    features = [[item = true, where = "any"]]
+  ],
   // A crack in the floor that puffs out swamp gas, deeper down.
   [
     name = "gas vent", site = "room",
@@ -355,6 +363,9 @@ fun construct(plan, blueprint, site) {
   }
   if blueprint.vault == true { machine.vault = true; }
   if blueprint.trap != nil { machine.trap = blueprint.trap; }
+  if blueprint.dark == true {
+    for cell in site.cells { map.dark->set(cell[0], cell[1], 1); }
+  }
   if blueprint.gate != nil { map->setTile(site.gate[0], site.gate[1], blueprint.gate); }
   var whole = true;
   for feature in blueprint.features {
