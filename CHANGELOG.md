@@ -5,6 +5,13 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.66.1 (2026-12-14)
+
+- The documentation has a folder of its own, after Nox's: `docs/game.md` (writing a game), `screen.md`, `rl.md`, `turn.md`, `store.md` and `building.md`, a page for each subject, and `README.md` is an introduction that points to them
+- What is Avernus's own is in `games/avernus/README.md`: how to play it, what is in it, its files, colours and pictures, layouts, tuning, measuring and the pilots. The engine's pages no longer explain the game
+- The small game of the README is a smoke test (`tests/smoke/lantern.nox`), so the example always runs
+- CONTRIBUTING says where documentation goes, and that neither the engine's code nor its pages depend on a game
+
 ## 0.66.0 (2026-12-14)
 
 - Avernus has one palette, `palette.nox`: sixteen families of colour in five steps of contrast against black, and every colour of the game is one of them by name (before, 153 different colours were written in 290 places). The digit of a name is its step, which says what the colour is fit for: 0 a background, 1 a glyph (3.6 to 1), 2 text (6.2 to 1), 3 and 4 brighter. `art/tiles.py` draws the sheet with the same palette, and checks its steps and what is written on the buttons

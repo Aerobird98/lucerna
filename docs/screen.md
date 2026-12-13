@@ -1,0 +1,130 @@
+# The screen module
+
+The grid the game draws on, and what comes in from the player. The grid
+is drawn in a pixel font: SDL's built-in 8x8 ASCII font, or one the game
+brings as a PNG picture. Cells are square, each glyph in the middle of
+its cell, and every pixel of the font is drawn as a whole square of
+screen pixels, so the font stays sharp at any size. A game may also bring
+tiles, pictures a cell in size, animated or not; they go into the same
+atlas as the font, so text and pictures are drawn alike.
+
+```
+import screen;
+
+screen.open([cols = 40, rows = 20, scale = 2, font = "font.png", title = "My game"]);
+
+screen.run([
+  key = fun(name) { ... },          // a key was pressed: "a", "up", "enter", "shift+left"
+  update = fun(seconds) { ... },    // every frame, with the time since the last one
+  draw = fun() { ... },             // every frame, after update
+  click = fun(x, y, button) { ... },// a click on a cell: "left", "right", "middle"
+  hover = fun(x, y) { ... },        // the pointer moved onto another cell; nil, nil: off the grid
+  hold = fun(x, y) { ... },         // a long press on a cell
+  drag = fun(fromX, fromY, x, y) { ... },  // moved to another cell while pressed
+  resize = fun() { ... }            // screen.display() changed
+]);
+```
+
+| Function | What it does |
+| --- | --- |
+| `screen.open(options?)` | Sets the grid size (`cols`, `rows`, 60 by 34 if left out), how many points a pixel of the font takes (`scale`, 1 to 16, 2 if left out), the `font` (a PNG file beside the main script; SDL's built-in one if left out), the `tiles` (a PNG file, see [Tiles](#tiles)) and their side in pixels (`tile`, the font's if left out), or a `sheet` in place of both (one PNG file with the font and the tiles, see [Sheets](#sheets)), and the window `title`, and clears the grid. |
+| `screen.run(callbacks)` | Sets the functions the engine calls; any can be left out. |
+| `screen.quit()` | Closes the window after this frame. |
+| `screen.cols()`, `screen.rows()` | The size of the grid. |
+| `screen.clear(bg?)` | Every cell becomes a space on `bg` (black if left out). |
+| `screen.put(x, y, glyph, fg?, bg?)` | Writes one character; a `nil` glyph keeps the cell's own, to colour it. |
+| `screen.print(x, y, text, fg?, bg?)` | Writes text to the right, one character a cell; gives the number of cells written. |
+| `screen.fill(x, y, width, height, glyph, fg?, bg?)` | Writes the character into every cell of the rectangle. |
+| `screen.get(x, y)` | The character of a cell, `nil` outside the grid. |
+| `screen.tile(n)` | The character that stands for tile `n` (from 0) of the tiles: put it into a cell like any other. |
+| `screen.animate(glyph, frames, seconds, scatter?)` | From now on, a cell with `glyph` shows it and the `frames - 1` characters after it in turn, each for `seconds`; with `scatter`, cells start at different frames, so a room of them does not flicker in step. `frames` 1 makes it still again. |
+| `screen.display()` | Where the grid is shown: `[width, height, density, touch, platform]`. The room for the grid in pixels (less what the rounded corners and the camera of a phone cut out), how many pixels a point is (1 is about 160 an inch, so `width / density / 160` is the width in inches), whether there is a touch screen, and the system (`"windows"`, `"linux"`, `"macos"`, `"android"`). A game can choose its grid by it, and call `screen.open` again from `resize` when it changes. |
+| `screen.shade(x, y, width, height, light, lx, ly, mask?, least?)` | Tints the colours of a rectangle of cells by a light from `rl.light`, whose cell `lx, ly` falls on `x, y`: red, green and blue each times the light's, but never less than `least` times (0 if left out). With a field `mask`, only cells where it is not 0. |
+
+Cells are counted from 0, from the top left. A glyph the font does not
+have is drawn as `?`. What falls outside the grid
+is cut off. A colour is `"#rrggbb"`, `"#rgb"` or a number `0xrrggbb`; a
+colour left out (or `nil`) keeps the one the cell has, so a glyph can be
+put on a background painted before.
+
+## The pointer
+
+A mouse and a finger are one pointer. The left button, or a finger,
+clicks when it is let go on the cell it went down on. Kept down there for
+0.4 seconds it is a `hold` instead, and moved to another cell while down
+it is a `drag`, once for every cell it comes to; neither clicks when it
+is let go. The other buttons click as they go down. A finger that is
+lifted leaves the grid: `hover(nil, nil)`.
+
+## Keys
+
+Key names are SDL's in lower case, with spaces as underscores: `a`, `up`,
+`escape`, `space`, `keypad_8`, `f1`, and `enter` for Return. `ctrl+`,
+`alt+` and `shift+` come first while those keys are held.
+
+## Controllers
+
+A game controller presses keys too, named as on an Xbox controller, which
+SDL makes of the others. A button is a key as it goes down: `pad_a`,
+`pad_b`, `pad_x`, `pad_y`, `pad_lb`, `pad_rb`, `pad_start`, `pad_view`,
+`pad_ls` and `pad_rs` (the sticks pressed); a trigger pulled past half is
+`pad_lt` or `pad_rt`. The left stick and the D-pad are one of eight
+directions, `pad_up`, `pad_upright`, `pad_right`, `pad_downright`,
+`pad_down`, `pad_downleft`, `pad_left`, `pad_upleft`: once when taken, and
+again and again while kept, as a key kept down repeats. The right stick is
+the same as `pad2_up` and so on. What the keys do is the game's.
+
+Before the first key of a controller, and whenever one of another kind
+takes over, comes a key that says what its buttons are marked with:
+`pad_kind_xbox`, `pad_kind_playstation` or `pad_kind_nintendo` (any other
+kind counts as Xbox). The names of the buttons stay those of their places:
+`pad_a` is the lower button of the four on every controller.
+
+## Fonts
+
+A font is a PNG picture of 16 by 16 glyphs in the order of [code page
+437](https://en.wikipedia.org/wiki/Code_page_437), the layout of most
+roguelike tilesets: ASCII sits in its usual place, and the rest of the
+picture gives the code page's other characters (`☺`, `♥`, `░`, `═`, ...).
+The glyphs can be any size, as long as the picture divides into 16 by 16
+of them; a glyph that is not square sits in the middle of a square cell.
+
+In a picture with transparency, a glyph is its pixels' alpha; in one
+without, their brightness, with magenta (`#ff00ff`) counted as empty. The
+`fg` colour of a cell tints the glyph, so draw it in white. An empty glyph
+is one the font does not have (the space aside), and is drawn as `?`.
+
+## Tiles
+
+Tiles are a PNG picture of square tiles, left to right and then top to
+bottom, numbered from 0; `screen.tile(n)` gives the character of tile `n`
+(`0xE000 + n`, in Unicode's private use area). A tile keeps its own colours,
+which the `fg` colour of its cell multiplies: white shows it as drawn, and
+`screen.shade` lights tiles as it lights glyphs. Transparent pixels show the
+cell's background.
+
+Cells are as big as the larger of a glyph and a tile, so one must be a whole
+multiple of the other: tiles of 16 pixels with an 8x8 font draw the font
+twice as big. The frames of an animation are tiles side by side;
+`screen.animate` says how many and how fast:
+
+```
+screen.open([tiles = "tiles.png"]);
+screen.animate(screen.tile(5), 3, 0.15, true);   // a torch: tiles 5, 6, 7
+screen.put(x, y, screen.tile(5), "#ffffff");
+```
+
+## Sheets
+
+A sheet is the font and the tiles in one picture, so that all a game draws
+with is in one place: 16 square cells wide, its first 16 rows the glyphs of
+a font and every row after them tiles, numbered from 0 (the sheet's first
+row of tiles is tiles 0 to 15). `screen.open([sheet = "sheet.png"])` takes
+it in place of `font` and `tiles`. To start one from the built-in font,
+
+```
+lucerna --font-picture font.png
+```
+
+writes that font as a picture, white on transparent, to draw over and to
+put the tiles under.
