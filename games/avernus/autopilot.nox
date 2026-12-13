@@ -7,6 +7,7 @@ import actions;
 import level;
 import items;
 import tactics;
+import moves;
 import terrain;
 import rules;
 
@@ -486,6 +487,21 @@ class Auto is Pilot {
       }
       self.doing = "shedding its load";
       return if heaviest != nil { actions.Drop(heaviest) } else { actions.Rest() };
+    }
+    // Hurled into deep water, it makes for the shore: no autopilot swims.
+    if map->tile(hero.x, hero.y) == level.DEEP {
+      var dry = tactics.ashore(game, hero);
+      self.doing = "swimming ashore";
+      return if dry != nil { dry } else { actions.Rest() };
+    }
+    // What it has learned and would do better with than with a move it
+    // uses, it takes into use (moves.better), when nothing is in sight.
+    if #game->visible() == 0 {
+      var swap = moves.better(hero);
+      if swap != nil {
+        self.doing = "changing its moves";
+        return moves.Slot(swap);
+      }
     }
     // Out of gas and fire first, and around them from then on.
     var out = leave(game);
