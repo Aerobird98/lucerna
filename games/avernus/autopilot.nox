@@ -477,6 +477,16 @@ class Auto is Pilot {
   fun next(self, game) {
     var hero = game.hero;
     var map = game.level;
+    // Too loaded to move (weakened, or its armour grew heavy): it drops
+    // the heaviest thing it does not use, or waits its weakness out.
+    if items.immobile(hero) {
+      var heaviest = nil;
+      for item in hero.backpack {
+        if not items.inUse(hero, item) and (heaviest == nil or items.weightOf(item) > items.weightOf(heaviest)) { heaviest = item; }
+      }
+      self.doing = "shedding its load";
+      return if heaviest != nil { actions.Drop(heaviest) } else { actions.Rest() };
+    }
     // Out of gas and fire first, and around them from then on.
     var out = leave(game);
     if out != nil {
@@ -502,7 +512,8 @@ class Auto is Pilot {
     }
     if #threats > 0 {
       self.resting = false;
-      if hero.hp * rules.pilot.fleeAt <= hero.maxHp and not tactics.outrun(hero, threats) {
+      var afraid = for condition in hero.conditions { if condition.key == "frightened" { condition } };
+      if (#afraid > 0 or hero.hp * rules.pilot.fleeAt <= hero.maxHp) and not tactics.outrun(hero, threats) {
         var away = escape(game, threats);
         self.doing = "fleeing";
         if away != nil { return away; }
