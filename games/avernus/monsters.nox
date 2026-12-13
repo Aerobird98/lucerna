@@ -162,7 +162,7 @@ class Monster is turn.Actor {
   var watched = [=];
   var turns = 0;
   var backpack = [];
-  var quiver;           // What it shoots first (items.loaded).
+  var ranged, quiver;   // What it shoots with, and what it shoots (items.loaded).
   var guise;            // The breed it seems to be to a hero who sees
                         // things (a key of BREEDS), or nil.
 
@@ -388,12 +388,15 @@ fun spawn(game, breed, cells, asleep, size) {
       if not game.level->passable(cell[0], cell[1]) or game->actorAt(cell[0], cell[1]) != nil { continue; }
       var monster = Monster(breed, cell[0], cell[1]);
       monster.lore = game.lore->mind(breed.knows, breed.learns.items);
-      // What its breed starts with (a key of items.KINDS and how many).
+      // What its breed starts with (a key of items.KINDS and how many),
+      // ready to shoot.
       if breed.starts != nil {
         for start in breed.starts {
           var own = items.Item(start[0]);
           own.count = start[1];
-          game->give(monster, own);
+          own = game->give(monster, own);
+          if own.kind.shoots != nil { monster.ranged = own; }
+          if own.kind.category == "ammo" { monster.quiver = own; }
         }
       }
       // Some start with an item of their own.

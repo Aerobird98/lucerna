@@ -93,7 +93,7 @@ fun explore(game, gather, cost) {
     if machine.chosen == true { continue; }
     for cell in machine.cells { goals->set(cell[0], cell[1], math.inf); }
     if gather and hero.curiosity > 0 and map->tile(gate[0], gate[1]) != level.LOCKED {
-      var choices = for item in game.items { if item.vault == i + 1 and item.seen { item } };
+      var choices = for item in game.items { if item.vault == i + 1 and item.seen and items.canCarry(hero, item) { item } };
       var prize = items.prize(hero, choices);
       if prize != nil {
         goals->set(prize.x, prize.y, 0);

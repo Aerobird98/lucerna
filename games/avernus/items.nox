@@ -131,8 +131,9 @@ def KINDS = [
     about = "A heavy axe: it hits hardest, when it hits."
   ],
   // What shoots (see loaded and game.shoot): a weapon poor in the hand,
-  // with what it `shoots` and the damage of a `shot`. Carried, with
-  // something to shoot, it is what the move "shot" needs.
+  // with what it `shoots` and the damage of a `shot`. Used, it goes to
+  // its own place and not the hand; with something to shoot in the
+  // quiver, it is what the move "shot" needs.
   shortbow = [
     category = "weapon", strength = 12, weight = 1, name = "short bow", article = "a ", frequency = 3,
     damage = [1, 2], accuracy = 90, shoots = "arrows", shot = [2, 5],
@@ -323,29 +324,19 @@ fun fits(ammo, weapon) {
   return ammo.kind.category == "ammo" and weapon.kind.shoots != nil and (ammo.key == weapon.kind.shoots or ammo.kind.fits == weapon.kind.shoots);
 }
 
-// What an actor would shoot with, and what: [weapon, ammo] of its
-// backpack, or nil if it has not both. The weapon whose shot is worth the
-// most in its hands (it need not be held), and for it what the actor has
-// at the ready (its `quiver`: an item of the kind used last, or chosen),
-// else the first that fits.
+// How good a weapon that shoots is in an actor's hands.
+fun shotWorth(item, strength) {
+  var damage = shotOf(item, strength);
+  return (damage[0] + damage[1]) * accuracyOf(item, strength);
+}
+
+// What an actor shoots with, and what: [weapon, ammo], or nil if it has
+// not both. Each has a place of its own, as the weapon in the hand has:
+// `ranged`, what it shoots with, and `quiver`, what it shoots. Using
+// one from the backpack puts it there.
 fun loaded(actor) {
-  var best = nil;
-  var most = 0;
-  for weapon in actor.backpack {
-    if weapon.kind.shoots == nil { continue; }
-    var ammo = nil;
-    for item in actor.backpack {
-      if fits(item, weapon) and (ammo == nil or item == actor.quiver) { ammo = item; }
-    }
-    if ammo == nil { continue; }
-    var damage = shotOf(weapon, actor.strength);
-    var value = (damage[0] + damage[1]) * accuracyOf(weapon, actor.strength);
-    if value > most {
-      most = value;
-      best = [weapon, ammo];
-    }
-  }
-  return best;
+  if actor.ranged == nil or actor.quiver == nil or not fits(actor.quiver, actor.ranged) { return nil; }
+  return [actor.ranged, actor.quiver];
 }
 
 class Item {
@@ -487,7 +478,7 @@ fun target(actor, scroll) {
 
 // What a sensible actor does with its backpack, if anything: it drinks a
 // potion it knows heals when badly hurt, takes up a better weapon or
-// armour, puts on a good ring and takes off a cursed one, and reads a
+// armour, readies what it can shoot with and something to shoot, puts on a good ring and takes off a cursed one, and reads a
 // scroll of identify when it has something to learn about. The pilot that
 // plays asks this for the hero, and so can a monster.
 // Gives the item to use (see target for what on), or nil.
@@ -498,8 +489,17 @@ fun choose(actor) {
         if item.key == "healing" and actor.lore->knows("healing") and actor.hp * rules.pilot.healAt <= actor.maxHp { return item; }
       }
       "weapon" {
-        // What shoots is carried, not held.
-        if item.kind.shoots == nil and (actor.weapon == nil or worth(item, actor.strength) > worth(actor.weapon, actor.strength)) { return item; }
+        // What shoots has its own place, and the best goes there.
+        if item.kind.shoots != nil {
+          if item != actor.ranged and (actor.ranged == nil or shotWorth(item, actor.strength) > shotWorth(actor.ranged, actor.strength)) { return item; }
+        } else if actor.weapon == nil or worth(item, actor.strength) > worth(actor.weapon, actor.strength) {
+          return item;
+        }
+      }
+      "ammo" {
+        // Something to shoot goes in the quiver when what is there is
+        // gone, or does not fit what the actor shoots with.
+        if actor.ranged != nil and fits(item, actor.ranged) and (actor.quiver == nil or not fits(actor.quiver, actor.ranged)) { return item; }
       }
       "armour" {
         if actor.armour == nil or armourOf(item, actor.strength) > armourOf(actor.armour, actor.strength) { return item; }
@@ -613,6 +613,6 @@ fun random(dice, depth, kinds, only) {
 return [
   KINDS = KINDS, Item = Item, Lore = Lore, random = random, keyOf = keyOf, choose = choose, gamble = gamble, prize = prize, missile = missile,
   target = target, inUse = inUse, WEIGHTS = WEIGHTS, IMMOBILE = IMMOBILE, weightOf = weightOf, load = load,
-  fits = fits, loaded = loaded, shotOf = shotOf,
+  fits = fits, loaded = loaded, shotOf = shotOf, shotWorth = shotWorth,
   canCarry = canCarry, burdens = burdens, immobile = immobile, enchantOf = enchantOf, damageOf = damageOf, accuracyOf = accuracyOf, armourOf = armourOf
 ];
