@@ -3,6 +3,7 @@
 import screen;
 import math;
 import items;
+import level;
 import moves as movesData;
 
 // Text broken into lines of at most width.
@@ -370,6 +371,7 @@ fun sidebar(game, width, rows, describe, commands) {
   for condition in hero.conditions {
     say("%(condition.kind.name->upper()[0])%(condition.kind.name[1:]) %(condition.turns)", condition.kind.color);
   }
+  if game.level->tile(hero.x, hero.y) == level.DEEP { say("Swimming", "#5888d8"); }
   if hero.pilot != nil { say("(%(hero.pilot.name))", "#8080c0"); }
   // The monsters in sight, with their health, as Brogue lists them.
   // As many as fit above the commands: the list never runs into them.
