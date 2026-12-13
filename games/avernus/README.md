@@ -102,7 +102,9 @@ controller, and the pictures of the items and the traps, 8 pixels a
 side. With tiles (F2) the level is drawn in pictures; the hero and the monsters stay the
 characters they are, as roguelikes have them. Fire, torches, water,
 grass, fungus, the vents and the glass of a potion move. `art/tiles.py`
-draws the sheet from `art/font.png` and the pictures written in it, with
+draws the sheet from `art/font.png` (the 8 pixel font of
+[Hauberk](https://github.com/munificent/hauberk), under its MIT license
+in `art/font.COPYRIGHT`) and the pictures written in it, with
 the colours of `palette.nox`, and writes `sprites.nox`, by which the game
 finds a picture by the key of what it shows:
 
