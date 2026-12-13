@@ -84,6 +84,16 @@ fun used(what) { device = what; }
 // The buttons of a controller, in the order of their pictures among the
 // tiles of the sheet, which begin at GLYPHS.
 def GLYPHS = 48;
+// A row of them for each kind of controller, as its buttons are marked
+// (the engine says which kind pressed: the keys pad_kind_...).
+def PAD_KINDS = [pad_kind_xbox = 0, pad_kind_playstation = 16, pad_kind_nintendo = 32];
+var marks = 0;
+// Takes a key that says the kind of the controller: false for any other.
+fun kind(name) {
+  if PAD_KINDS[name] == nil { return false; }
+  marks = PAD_KINDS[name];
+  return true;
+}
 def PAD_BUTTONS = ["pad_a", "pad_b", "pad_x", "pad_y", "pad_lb", "pad_rb", "pad_lt", "pad_rt", "pad_up", "pad_down", "pad_left", "pad_right", "pad_ls", "pad_rs", "pad_start", "pad_view"];
 
 // Off the map a controller's buttons stand for keys: in a screen, while
@@ -118,7 +128,7 @@ fun drawHint(x, y, hint, color) {
   if device == "keys" {
     screen.print(x, y, hint[0], color);
   } else if device == "pad" and hint[1] != nil {
-    screen.put(x, y, screen.tile(GLYPHS + PAD_BUTTONS->find(hint[1])), "#ffffff", nil);
+    screen.put(x, y, screen.tile(GLYPHS + marks + PAD_BUTTONS->find(hint[1])), "#ffffff", nil);
   }
 }
 
@@ -677,7 +687,7 @@ fun ending(game, menu, x, y) {
 }
 
 return [
-  page = page, arrange = arrange, arranged = arranged, LAYOUTS = LAYOUTS, buttons = buttons, replayCommands = replayCommands, aimCommands = aimCommands, letterIndex = letterIndex, moves = moves, pause = pause, used = used, PAD = PAD, helpPages = helpPages, cover = cover, height = height, helpScreen = helpScreen, pointed = pointed, choice = choice, choices = choices, label = label, pages = pages, pick = pick, load = load,
+  page = page, arrange = arrange, arranged = arranged, LAYOUTS = LAYOUTS, buttons = buttons, replayCommands = replayCommands, aimCommands = aimCommands, letterIndex = letterIndex, moves = moves, pause = pause, used = used, kind = kind, PAD = PAD, helpPages = helpPages, cover = cover, height = height, helpScreen = helpScreen, pointed = pointed, choice = choice, choices = choices, label = label, pages = pages, pick = pick, load = load,
   COMMANDS = COMMANDS, sideCommands = sideCommands, REPLAY_COMMANDS = REPLAY_COMMANDS, progress = progress, replayBar = replayBar,
   begin = begin, hit = hit, button = button, wrap = wrap,
   LISTED = LISTED, Log = Log, sidebar = sidebar, pack = pack, aiming = aiming, messages = messages, ending = ending];
