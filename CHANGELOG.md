@@ -5,6 +5,14 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.58.0 (2026-12-13)
+
+- Four conditions in Avernus, each against one there was. The frightened (against the brave) strike no blow and run if they can, monsters and the auto pilot alike; the radiant (against the darkened) shine far and are noticed from twice as far; the mending (against the poisoned) heal a point every turn; the weakened are three points of strength down for a while, so what they carry and use may become too heavy
+- What gives them: the potions of fear, radiance, mending and weakness (thrown, they splash as all potions do), and the shade's sapping touch, a "hit" move the hero can learn. Those that drink healing when hurt drink a known potion of mending too
+- Who is loaded beyond what it can move with no longer brings the game to a halt: a monster stands, and the auto pilot drops the heaviest thing it does not use
+- Measured on seeds 1 to 80: the auto pilot wins 37 games and dies in 43
+- Games saved by an older version are not loaded (save version 0.58)
+
 ## 0.57.0 (2026-12-13)
 
 - One rule gives a condition or fire in Avernus, whatever it comes from. A weapon's kind, a bolt, a "hit" move, a runic and a potion all say what they leave in the same fields (`gives`, `turns`, `fire`), and `Game.leave` and `Game.bestow` do it and tell of it in the condition's own words (`felt`, `seen` in `stats.CONDITIONS`). The potions and the runics that only give a condition are data now, with no code of their own, and a firebolt sets the grass under whom it hits alight as a flaming sword does
