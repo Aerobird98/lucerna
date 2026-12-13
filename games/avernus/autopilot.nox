@@ -342,6 +342,36 @@ class Auto is Pilot {
   var turns = 0;       // and the turns of a search it has left.
   var doing = "";      // What it is about, for those who measure (sim.nox).
   var quarry;          // Where it last saw the one it fights, [x, y, depth].
+  var lookedOn;        // The level whose rooms it looks over,
+  var looked = [=];    // those it has, by their place in the level's rooms,
+  var looking = 0;     // and the turns of such a search it has left.
+
+  // The curious look every room over once, as they come into it and
+  // before they cross it: a search of five turns, for traps in the floor
+  // and doors in the walls. Gives the next action of that, or nil.
+  fun lookOver(self, game) {
+    var hero = game.hero;
+    var map = game.level;
+    var all = rules.senses.search.turns;
+    if self.lookedOn != map.depth {
+      self.lookedOn = map.depth;
+      self.looked = [=];
+      self.looking = 0;
+    }
+    if self.looking > 0 {
+      self.looking -= 1;
+      return actions.Search((all - self.looking) / all);
+    }
+    if hero.curiosity <= 0 or map.inRoom->get(hero.x, hero.y) != 1 { return nil; }
+    for i in range(#map.rooms) {
+      var room = map.rooms[i];
+      if self.looked[i] != nil or hero.x < room.x or hero.x >= room.x + room.width or hero.y < room.y or hero.y >= room.y + room.height { continue; }
+      self.looked[i] = true;
+      self.looking = all - 1;
+      return actions.Search(1 / all);
+    }
+    return nil;
+  }
 
   // The nearest cell it knows a way to that is right beside a chasm it
   // has seen, and the cell of the chasm: [x, y, cx, cy], or nil.
@@ -524,6 +554,11 @@ class Auto is Pilot {
       var path = rl.path(cost, hero.x, hero.y, self.quarry[0], self.quarry[1]);
       if path != nil and #path > 0 { return stepTo(hero, path[0][0], path[0][1]); }
       self.quarry = nil;
+    }
+    var look = self->lookOver(game);
+    if look != nil {
+      self.doing = "looking a room over";
+      return look;
     }
     self.doing = "exploring";
     var step = explore(game, true, cost);
