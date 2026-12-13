@@ -51,6 +51,11 @@ fun hit(game, attacker, target, with) {
     if not target->alive() { return; }
     game->count("%(game->who(attacker)) strikes with %(item.suffix)");
     var worked = false;
+    // The runics that leave a condition say which in their data.
+    if magic.SUFFIXES[item.suffix].gives != nil and dice->chance(chance(item, attacker.strength)) {
+      game->leave(target, magic.SUFFIXES[item.suffix]);
+      worked = true;
+    }
     match item.suffix {
       "speed" {
         if dice->chance(chance(item, attacker.strength)) {
@@ -70,14 +75,6 @@ fun hit(game, attacker, target, with) {
         if target.breed != nil and target.breed.name == item.slays {
           game->report(target, "", "%(target.Name) is slain.");
           target->hurt(game, target.hp, attacker);
-          worked = true;
-        }
-      }
-      "paralysis", "slowing", "confusion", "blinding" {
-        if dice->chance(chance(item, attacker.strength)) {
-          var condition = match item.suffix { "paralysis" { "paralysed" } "slowing" { "slowed" } "blinding" { "blinded" } } else { "confused" };
-          game->afflict(target, condition, if condition == "paralysed" { rules.turns.paralysed } else { rules.turns.runic });
-          game->report(target, "You are %(condition)!", "%(target.Name) is %(condition).");
           worked = true;
         }
       }

@@ -32,11 +32,12 @@ def CONDITIONS = [
     about = "Poison hurts every turn and stops all healing."
   ],
   hasted = [
-    name = "hasted", good = true, color = "#40c0ff", mods = [speed = ["times", 2]],
+    name = "hasted", good = true, color = "#40c0ff", mods = [speed = ["times", 2]], against = "slowed",
+    felt = "You feel yourself speed up.", seen = "speeds up",
     about = "Twice as fast."
   ],
   slowed = [
-    name = "slowed", good = false, color = "#8080a0", mods = [speed = ["times", 0.5]],
+    name = "slowed", good = false, color = "#8080a0", mods = [speed = ["times", 0.5]], against = "hasted",
     about = "Half as fast."
   ],
   confused = [
@@ -52,21 +53,32 @@ def CONDITIONS = [
     about = "On fire: it hurts every turn, and lights up all around."
   ],
   blinded = [
-    name = "blinded", good = false, color = "#a0a0a0", mods = [sight = ["times", 0], darkvision = ["times", 0]],
+    name = "blinded", good = false, color = "#a0a0a0", mods = [sight = ["times", 0], darkvision = ["times", 0]], against = "telepathic",
+    felt = "You are blind!", seen = "is blinded",
     about = "Sees nothing farther than a step away."
   ],
   darkened = [
     name = "darkened", good = true, color = "#6060a0", mods = [light = ["times", 0], darkvision = ["plus", 2]],
+    felt = "Your light goes out, and your eyes get used to the dark.", seen = "fades into the dark",
     about = "No light of its own, and eyes used to the dark: it sees only close by, and is hard to see."
   ],
   // Only what it looks like changes (see Game.dream and draw in main.nox).
   hallucinating = [
     name = "hallucinating", good = false, color = "#ff60ff", mods = [=],
+    felt = "Colours begin to dance before your eyes.", seen = "stares at nothing",
     about = "Nothing looks like what it is: colours dance, and every creature seems another kind at each look."
   ],
   brave = [
     name = "brave", good = true, color = "#ffa040", mods = [curiosity = ["plus", 1]],
+    felt = "You feel bold enough to try anything.", seen = "looks bolder",
     about = "Curious enough to try what is not known."
+  ],
+  // Knows where every mind of the level is (see Game.spots and draw in
+  // main.nox): the blind have it taken from them, and it opens their eyes.
+  telepathic = [
+    name = "telepathic", good = true, color = "#c040c0", mods = [=], against = "blinded",
+    felt = "You sense the minds around you.", seen = "looks far away",
+    about = "Senses every mind of the level, wherever it is."
   ]
 ];
 
@@ -123,25 +135,33 @@ fun refresh(actor) {
   actor.defense = if actor.armour != nil { items.armourOf(actor.armour, strength) * rules.combat.armour } else { base.defense };
 }
 
-// Gives an actor a condition for some turns; the same again lasts longer.
-fun afflict(actor, key, turns) {
-  // Wisdom stretches the good and shortens the bad.
-  turns = math.max(1, math.round(if CONDITIONS[key].good { turns * actor.wisdom } else { turns / actor.wisdom }));
-  for condition in actor.conditions {
-    if condition.key == key {
-      if turns > condition.turns { condition.turns = turns; }
-      return;
-    }
-  }
-  actor.conditions->push(Condition(key, turns));
-  refresh(actor);
-}
-
 // Takes a condition off an actor.
 fun cure(actor, key) {
   if not has(actor, key) { return; }
   actor.conditions = for condition in actor.conditions { if condition.key != key { condition } };
   refresh(actor);
+}
+
+// Gives an actor a condition for some turns; the same again lasts longer.
+// A condition and the one it is `against` put each other out: then
+// neither is left, and the key of the one that ended is given.
+fun afflict(actor, key, turns) {
+  var against = CONDITIONS[key].against;
+  if against != nil and has(actor, against) {
+    cure(actor, against);
+    return against;
+  }
+  // Wisdom stretches the good and shortens the bad.
+  turns = math.max(1, math.round(if CONDITIONS[key].good { turns * actor.wisdom } else { turns / actor.wisdom }));
+  for condition in actor.conditions {
+    if condition.key == key {
+      if turns > condition.turns { condition.turns = turns; }
+      return nil;
+    }
+  }
+  actor.conditions->push(Condition(key, turns));
+  refresh(actor);
+  return nil;
 }
 
 // Once a turn of the actor's: poison hurts, conditions wear off. Gives the
