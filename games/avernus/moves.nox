@@ -31,89 +31,91 @@ import stats;
 import items;
 import rules;
 
+// worth: how much one that plays by itself makes of the move, next to
+// the others (moves.better): 0, it never takes it into use.
 def MOVES = [
   howl = [
-    name = "howl", verb = "howl", when = "sees", chance = 0.3, wait = 60, learn = 3,
+    name = "howl", worth = 0, verb = "howl", when = "sees", chance = 0.3, wait = 60, learn = 3,
     about = "Its howl wakes every monster that hears it and sends them after you.",
     yours = "You howl a challenge: every monster that hears it wakes up and comes for you."
   ],
   poison = [
-    name = "poison", verb = "poison with a blow", when = "hit", gives = "poisoned", turns = rules.turns.poisoned, chance = 0.2, learn = 4,
+    name = "poison", worth = 3, verb = "poison with a blow", when = "hit", gives = "poisoned", turns = rules.turns.poisoned, chance = 0.2, learn = 4,
     about = "Its bite may poison.",
     yours = "Your blows may poison. It works by itself while in use."
   ],
   lunge = [
-    name = "lunge", verb = "lunge", when = "sees", aim = "lunge", chance = 0.5, wait = 5, learn = 3,
+    name = "lunge", worth = 5, verb = "lunge", when = "sees", aim = "lunge", chance = 0.5, wait = 5, learn = 3,
     about = "It lunges from two steps away, and that blow always hits.",
     yours = "You lunge at a monster two steps away, and that blow always hits."
   ],
   firebolt = [
-    name = "firebolt", verb = "cast a firebolt", when = "sees", aim = "far", chance = 0.35, wait = 4, learn = 3,
+    name = "firebolt", worth = 6, verb = "cast a firebolt", when = "sees", aim = "far", chance = 0.35, wait = 4, learn = 3,
     about = "It casts firebolts.",
     yours = "You cast a firebolt, as the scroll does."
   ],
   flames = [
-    name = "flame breath", verb = "breathe out a jet of flame", when = "sees", aim = "far", reach = 4, chance = 0.4, wait = 12, learn = 3,
+    name = "flame breath", worth = 3, verb = "breathe out a jet of flame", when = "sees", aim = "far", reach = 4, chance = 0.4, wait = 12, learn = 3,
     about = "It breathes a jet of flame a few steps long, through everyone in its line.",
     yours = "You breathe a jet of flame a few steps long, through everyone in its line, as the staff does."
   ],
   slowness = [
-    name = "slowness", verb = "cast a bolt of slowness", when = "sees", aim = "far", chance = 0.2, wait = 10, learn = 5,
+    name = "slowness", worth = 4, verb = "cast a bolt of slowness", when = "sees", aim = "far", chance = 0.2, wait = 10, learn = 5,
     about = "It casts bolts of slowness.",
     yours = "You cast a bolt of slowness, as the scroll does."
   ],
   overcharge = [
-    name = "overcharge", verb = "overcharge a staff", when = "sees", aim = "far", staff = true, chance = 0.3, wait = 15, learn = 3,
+    name = "overcharge", worth = 5, verb = "overcharge a staff", when = "sees", aim = "far", staff = true, chance = 0.3, wait = 15, learn = 3,
     about = "It forces a bolt out of the staff it carries, whether the staff has a charge or not.",
     yours = "You force a bolt out of a staff you carry, whether it has a charge or not: the first in your pack that harms, or else the first."
   ],
   shot = [
-    name = "shot", verb = "shoot", when = "sees", aim = "far", shoots = true, chance = 0.7, learn = 3,
+    name = "shot", worth = 5, verb = "shoot", when = "sees", aim = "far", shoots = true, chance = 0.7, learn = 3,
     about = "It shoots, while it has something to shoot with.",
     yours = "You shoot at what you aim at, with the bow or sling you have ready and what is in your quiver (use them in your pack to choose)."
   ],
   stagger = [
-    name = "staggering blow", verb = "stagger with a blow", when = "hit", gives = "slowed", turns = 3, chance = 0.15, learn = 4,
+    name = "staggering blow", worth = 4, verb = "stagger with a blow", when = "hit", gives = "slowed", turns = 3, chance = 0.15, learn = 4,
     about = "Its blow may leave you staggering, half as fast for a few turns.",
     yours = "Your blows may leave what they hit staggering, half as fast for a few turns. It works by itself while in use."
   ],
   steal = [
-    name = "theft", verb = "steal with a blow", when = "hit", steals = true, chance = 0.6, learn = 4,
+    name = "theft", worth = 1, verb = "steal with a blow", when = "hit", steals = true, chance = 0.6, learn = 4,
     about = "Its blow may snatch something out of your pack; then it runs. Kill it to have it back.",
     yours = "Your blows may snatch something from one that carries things. It works by itself while in use."
   ],
   daze = [
-    name = "cloud of confusion", verb = "blow a cloud of confusion", when = "sees", aim = "far", gas = "confusion", volume = 30, reach = 4, chance = 0.5, wait = 30, learn = 3,
+    name = "cloud of confusion", worth = 2, verb = "blow a cloud of confusion", when = "sees", aim = "far", gas = "confusion", volume = 30, reach = 4, chance = 0.5, wait = 30, learn = 3,
     about = "It blows a cloud of confusion gas at you from a few steps away.",
     yours = "You blow a cloud of confusion gas at what you aim at, a few steps away. Keep out of it yourself."
   ],
   quicken = [
-    name = "quickening", verb = "quicken a friend", when = "sees", gives = "hasted", turns = 8, helps = true, reach = 6, chance = 0.4, wait = 40, learn = 3,
+    name = "quickening", worth = 4, verb = "quicken a friend", when = "sees", gives = "hasted", turns = 8, helps = true, reach = 6, chance = 0.4, wait = 40, learn = 3,
     about = "It makes another monster near it twice as fast for a while.",
     yours = "You have no friend down here: you quicken yourself, twice as fast for a few turns."
   ],
   mend = [
-    name = "mending", verb = "mend a friend", when = "sees", gives = "mending", turns = 8, helps = true, hurt = true, reach = 6, chance = 0.5, wait = 50, learn = 3,
+    name = "mending", worth = 6, verb = "mend a friend", when = "sees", gives = "mending", turns = 8, helps = true, hurt = true, reach = 6, chance = 0.5, wait = 50, learn = 3,
     about = "It closes the wounds of another monster near it, a little every turn for a while.",
     yours = "You have no friend down here: you mend yourself, a little every turn for a while."
   ],
   breath = [
-    name = "caustic breath", verb = "breathe out caustic gas", when = "sees", aim = "far", gas = "caustic", volume = 30, reach = 4, chance = 0.5, wait = 30, learn = 3,
+    name = "caustic breath", worth = 2, verb = "breathe out caustic gas", when = "sees", aim = "far", gas = "caustic", volume = 30, reach = 4, chance = 0.5, wait = 30, learn = 3,
     about = "It breathes a cloud of caustic gas at you from a few steps away.",
     yours = "You breathe a cloud of caustic gas at what you aim at, a few steps away. Keep out of it yourself."
   ],
   pall = [
-    name = "smoke breath", verb = "breathe out dark smoke", when = "sees", aim = "far", gas = "smoke", volume = 40, reach = 5, chance = 0.5, wait = 30, learn = 3,
+    name = "smoke breath", worth = 1, verb = "breathe out dark smoke", when = "sees", aim = "far", gas = "smoke", volume = 40, reach = 5, chance = 0.5, wait = 30, learn = 3,
     about = "It breathes a cloud of dark smoke over you from a few steps away: your light is out while you stand in it.",
     yours = "You breathe a cloud of dark smoke at what you aim at, a few steps away: whoever stands in it has no light and is hard to see."
   ],
   sap = [
-    name = "sapping touch", verb = "sap with a blow", when = "hit", gives = "weakened", turns = 10, chance = 0.2, learn = 4,
+    name = "sapping touch", worth = 2, verb = "sap with a blow", when = "hit", gives = "weakened", turns = 10, chance = 0.2, learn = 4,
     about = "Its touch may sap your strength for a while.",
     yours = "Your blows may sap the strength of what they hit for a while. It works by itself while in use."
   ],
   gloom = [
-    name = "gloom", verb = "call the dark", when = "sees", gives = "darkened", turns = 25, chance = 0.5, wait = 40, learn = 3,
+    name = "gloom", worth = 0, verb = "call the dark", when = "sees", gives = "darkened", turns = 25, chance = 0.5, wait = 40, learn = 3,
     about = "It puts out your light, and hunts you in the dark.",
     yours = "You put out your own light for a while: you see only close by, and are hard to see."
   ]
@@ -288,6 +290,46 @@ fun learn(game, actor, key) {
   game->report(actor, "You have learned to %(verb), from seeing it done! (a: your moves)", "%(actor.Name) has learned to %(verb)!");
 }
 
+// Taking a move into use, or out of it: a turn's work, and what the
+// hero's saved game keeps.
+class Slot {
+  var key;
+  fun init(self, key) { self.key = key; }
+  fun perform(self, game, actor) {
+    var move = MOVES[self.key];
+    if move == nil or not (self.key in actor.moves) { return turn.fail("You do not know that move."); }
+    if self.key in actor.slots {
+      actor.slots = for other in actor.slots { if other != self.key { other } };
+      if actor == game.hero { game->say("You no longer use %(move.name)."); }
+    } else if #actor.slots >= SLOTS {
+      return turn.fail("You already use %(SLOTS) moves: take one off first.");
+    } else {
+      actor.slots->push(self.key);
+      if actor == game.hero { game->say("You now use %(move.name)."); }
+    }
+    return turn.succeed();
+  }
+}
+
+// The move one that plays by itself should take into use or out of it
+// next, or nil: the best it knows and does not use goes in when a place
+// is free; when none is, the worst it uses comes out first if the other
+// is worth more. What is worth nothing never goes in, and comes out.
+fun better(actor) {
+  var best = nil;
+  for key in actor.moves {
+    if not (key in actor.slots) and MOVES[key].worth > 0 and (best == nil or MOVES[key].worth > MOVES[best].worth) { best = key; }
+  }
+  var worst = nil;
+  for key in actor.slots {
+    if worst == nil or MOVES[key].worth < MOVES[worst].worth { worst = key; }
+  }
+  if worst != nil and MOVES[worst].worth <= 0 { return worst; }
+  if best == nil { return nil; }
+  if #actor.slots < SLOTS { return best; }
+  return if MOVES[best].worth > MOVES[worst].worth { worst } else { nil };
+}
+
 // Everyone who sees a move made counts it; seen often enough, it is
 // learned, by the same rule of sight for the hero and monsters.
 fun witness(game, actor, key) {
@@ -421,5 +463,5 @@ fun about(actor) { return (for key in actor.slots { MOVES[key].about })->join(" 
 
 return [
   MOVES = MOVES, SLOTS = SLOTS, Make = Make, choose = choose, hit = hit, about = about,
-  ready = ready, learns = learns, learn = learn, Howl = Howl, Lunge = Lunge, Cast = Cast, Afflict = Afflict, Shoot = Shoot
+  ready = ready, learns = learns, learn = learn, Howl = Howl, Lunge = Lunge, Cast = Cast, Afflict = Afflict, Shoot = Shoot, Slot = Slot, better = better
 ];

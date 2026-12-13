@@ -275,17 +275,17 @@ def KINDS = [
   // its own place and not the hand; with something to shoot in the
   // quiver, it is what the move "shot" needs.
   shortbow = [
-    category = "weapon", strength = 12, weight = 1, name = "short bow", article = "a ", frequency = 3,
+    category = "weapon", depth = 4, strength = 12, weight = 1, name = "short bow", article = "a ", frequency = 3,
     damage = [1, 2], accuracy = 90, shoots = "arrows", shot = [2, 5],
     about = "A light bow that shoots arrows. In the hand it is a poor stick."
   ],
   longbow = [
-    category = "weapon", strength = 14, weight = 2, name = "long bow", article = "a ", frequency = 2,
+    category = "weapon", depth = 4, strength = 14, weight = 2, name = "long bow", article = "a ", frequency = 2,
     damage = [1, 2], accuracy = 85, shoots = "arrows", shot = [3, 8],
     about = "A bow as tall as its archer: its arrows hit hard, in strong hands."
   ],
   crossbow = [
-    category = "weapon", strength = 13, weight = 3, name = "crossbow", article = "a ", frequency = 1,
+    category = "weapon", depth = 4, strength = 13, weight = 3, name = "crossbow", article = "a ", frequency = 1,
     damage = [1, 3], accuracy = 100, shoots = "arrows", shot = [4, 6],
     about = "Heavy, and it shoots straight: its bolts seldom miss."
   ],
@@ -299,19 +299,19 @@ def KINDS = [
   // breaks: the chance one is lost when shot. gives and turns: the
   // condition it leaves on whom it hits; fire: it sets alight.
   arrows = [
-    category = "ammo", name = "arrow", frequency = 6, count = [6, 12], breaks = 0.5,
+    category = "ammo", depth = 4, name = "arrow", frequency = 6, count = [6, 12], breaks = 0.5,
     about = "Arrows for a bow. One that is shot may be picked up again, if it did not break."
   ],
   firearrows = [
-    category = "ammo", name = "fire arrow", fits = "arrows", frequency = 2, count = [3, 6], breaks = 1, fire = true, tint = "#ff7020",
+    category = "ammo", depth = 4, name = "fire arrow", fits = "arrows", frequency = 2, count = [3, 6], breaks = 1, fire = true, tint = "#ff7020",
     about = "Arrows wrapped in pitch: whoever one hits catches fire, and so does dry grass where it lands."
   ],
   poisonarrows = [
-    category = "ammo", name = "poisoned arrow", fits = "arrows", frequency = 2, count = [3, 6], breaks = 0.5, gives = "poisoned", turns = 6, tint = "#60c040",
+    category = "ammo", depth = 4, name = "poisoned arrow", fits = "arrows", frequency = 2, count = [3, 6], breaks = 0.5, gives = "poisoned", turns = 6, tint = "#60c040",
     about = "Arrows dipped in poison."
   ],
   slowarrows = [
-    category = "ammo", name = "slowing arrow", fits = "arrows", frequency = 2, count = [3, 6], breaks = 0.5, gives = "slowed", turns = 10, tint = "#8080c0",
+    category = "ammo", depth = 4, name = "slowing arrow", fits = "arrows", frequency = 2, count = [3, 6], breaks = 0.5, gives = "slowed", turns = 10, tint = "#8080c0",
     about = "Arrows with a barbed, heavy head: whoever one hits drags it along for a while."
   ],
   stones = [
@@ -877,13 +877,15 @@ fun gamble(actor, danger, calm, dice) {
   return nil;
 }
 
-// A random item for a level, weighted by frequency. Three in
+// A random item for a level, weighted by frequency (bows and arrows
+// only from where there is someone to learn shooting from). Three in
 // five weapons and armours are enchanted, two in five of those for the worse; the
 // others may carry a suffix, more likely the weaker they are. A ring is
 // cursed (below zero) one time in three. only: the categories to pick
 // from, or nil for any.
 fun random(dice, depth, kinds, only) {
-  var fits = fun(kind) { return only == nil or kind.category in only; };
+  // (A kind with a depth is found from that depth on.)
+  var fits = fun(kind) { return (only == nil or kind.category in only) and (kind.depth == nil or depth >= kind.depth); };
   var total = 0;
   for key, kind in KINDS { if fits(kind) { total += kind.frequency; } }
   var roll = dice->int(1, total);
