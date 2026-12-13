@@ -219,14 +219,14 @@ CHASM = [
     "...c.cc.",
 ]
 BRIDGE = [
-    "WWWWWWWW",
-    "wwwWwwww",
-    "wwwWwwww",
-    "WWWWWWWW",
-    "wwwwwWww",
-    "wwwwwWww",
-    "WWWWWWWW",
-    "kkkkkkkk",
+    "wwwwwwww",
+    "........",
+    "wwwwwwww",
+    "........",
+    "wwwwwwww",
+    "........",
+    "wwwwwwww",
+    "........",
 ]
 TRAP = [
     "........",
@@ -370,10 +370,10 @@ def dagger(light, dark):
 def sword(light, dark):
     return pic({"i": light, "I": dark, "y": "gold3", "w": "orange1"}, [".......i", "......iI", ".....iI.", "....iI..", "y..iI...", ".yiI....", ".wy.....", "w..y...."])
 def arrows(tip):
-    return pic({"t": tip, "w": "gold2", "f": "grey4"}, ["........", "....t..t", "...w..w.", "..w..w..", ".w..w...", "f..f....", "........", "........"])
+    return pic({"t": tip, "w": "orange1", "f": "grey4"}, ["........", "....t..t", "...w..w.", "..w..w..", ".w..w...", "f..f....", "........", "........"])
 def armour(dark, light, rows):
     return pic({"a": dark, "A": light}, rows)
-STEEL = {"i": "slate4", "I": "slate2", "w": "orange1", "W": "gold2", "s": "grey3", "r": "red2", "y": "yellow4", "o": "orange3", "l": "stone2", "b": "sky4", "B": "sky3", "g": "grey2"}
+STEEL = {"i": "slate4", "I": "slate2", "w": "orange1", "W": "orange1", "s": "grey3", "r": "red2", "y": "yellow4", "o": "orange3", "l": "stone2", "b": "sky4", "B": "sky3", "g": "grey2"}
 KINDS = {
     "dagger": dagger("slate4", "slate2"), "venom": dagger("green4", "green2"),
     "sword": sword("slate4", "slate2"), "flame": sword("yellow4", "orange2"),
