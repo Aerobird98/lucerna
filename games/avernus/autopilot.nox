@@ -343,6 +343,29 @@ class Auto is Pilot {
   var doing = "";      // What it is about, for those who measure (sim.nox).
   var quarry;          // Where it last saw the one it fights, [x, y, depth].
 
+  // The nearest cell it knows a way to that is right beside a chasm it
+  // has seen, and the cell of the chasm: [x, y, cx, cy], or nil.
+  fun edge(self, game) {
+    var hero = game.hero;
+    var map = game.level;
+    var from = rl.dijkstra(map.knownCost, [[hero.x, hero.y]]);
+    var best = nil;
+    var least = math.inf;
+    for y in range(map.height) {
+      for x in range(map.width) {
+        if map->tile(x, y) != level.CHASM or not map->known(x, y) { continue; }
+        for step in [[1, 0], [-1, 0], [0, 1], [0, -1]] {
+          var steps = from->get(x + step[0], y + step[1]);
+          if steps != nil and steps < least and map->passable(x + step[0], y + step[1]) {
+            least = steps;
+            best = [x + step[0], y + step[1], x, y];
+          }
+        }
+      }
+    }
+    return best;
+  }
+
   // The curious look for what is hidden when something is missing: a
   // search where it stands, then at places far from those searched, as
   // many as its curiosity says. Gives the next action of that, or nil
@@ -518,6 +541,20 @@ class Auto is Pilot {
       if hero.x == map.stairs[0] and hero.y == map.stairs[1] { return actions.Descend(); }
       var path = rl.path(cost, hero.x, hero.y, map.stairs[0], map.stairs[1]);
       if path != nil and #path > 0 { return stepTo(hero, path[0][0], path[0][1]); }
+    }
+    // No way to the stairs (a bridge burned behind it), but a chasm it
+    // can get to: that is a way down too, for one that can take the fall.
+    var edge = self->edge(game);
+    if edge != nil {
+      self.doing = "jumping into a chasm";
+      if hero.x != edge[0] or hero.y != edge[1] {
+        var path = rl.path(map.knownCost, hero.x, hero.y, edge[0], edge[1]);
+        if path != nil and #path > 0 { return stepTo(hero, path[0][0], path[0][1]); }
+      } else if hero.hp <= rules.combat.fall[1] {
+        return actions.Rest();
+      } else {
+        return actions.Walk(edge[2] - hero.x, edge[3] - hero.y);
+      }
     }
     // Nowhere left to go: a secret door somewhere. Five searches, each
     // surer than the one before, then a look around again.
