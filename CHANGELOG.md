@@ -5,6 +5,12 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.54.0 (2026-12-13)
+
+- Four more prefixes for the weapons and armour of Avernus, with three things a prefix may now change: a light one weighs half as much and asks for two less strength (`weight`, `strength`), a heavy weapon hits a good deal harder for more of both, a glowing one adds to its user's light (the `mods` a prefix already had), and spiked armour pricks whoever lands a blow on its wearer (`thorns`). The hero and monsters alike
+- Measured on seeds 1 to 80: the auto pilot wins 38 games and dies in 42
+- Games saved by an older version are not loaded (save version 0.54)
+
 ## 0.53.0 (2026-12-13)
 
 - Dark rooms in Avernus, more of them the deeper (a machine, `dark room`; `Level.dark` marks its cells): the light one carries reaches less than half as far in one (`rules.senses.swallowed`), for the hero and monsters alike, and something lies in each. A torch on its wall shines there as anywhere
