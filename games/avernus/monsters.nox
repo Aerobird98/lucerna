@@ -26,6 +26,8 @@
 // - One whose breed `keeps` a distance steps back from the hero while it
 //   has something to shoot (the archer, which `starts` with a bow).
 // - One whose breed `bursts` lets a gas out when it dies (the bloats).
+// - One whose breed `breathes` gas as air takes no harm from any (the
+//   marsh troll).
 // - Each makes the moves of its breed (moves.nox), and learns those its
 //   breed lists in learns.moves by seeing them made, as the hero does.
 import turn;
@@ -94,6 +96,15 @@ def BREEDS = [
     carries = false, throws = false, knows = [], learns = [items = false, moves = []], curiosity = 0,
     moves = [],
     about = "A cave troll is slow and sleeps a lot, but one blow of its fist is worth four of a goblin's."
+  ],
+  marshtroll = [
+    name = "marsh troll", glyph = "T", color = "#70a050",
+    hp = 24, strength = 16, accuracy = 70, defense = 4, damage = [3, 6], speed = 8,
+    verb = "smashes", depth = 5, group = [1, 1], asleep = 0.5, sight = 8, darkvision = 4,
+    flees = false, regen = 6, breathes = true,
+    carries = false, throws = false, knows = [], learns = [items = false, moves = []], curiosity = 0,
+    moves = ["breath"],
+    about = "A troll of the marshes, slow as its kin of the caves. It breathes caustic gas at you from a few steps away, and walks through any gas unharmed."
   ],
   // The bloats do no harm themselves (damage 0: such a one only comes
   // close); what they are full of does, when they burst.

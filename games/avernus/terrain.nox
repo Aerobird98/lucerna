@@ -22,11 +22,17 @@ import stats;
 import runics;
 import rules;
 
-// condition: what it does to whoever breathes it; fade: how much of it
-// goes each turn; color: 0xrrggbb, shown on the cells it fills.
+// condition: what it does to whoever breathes it, for as many turns as
+// there is gas, `turns` at the most (rules.turns.gas if it says none);
+// fade: how much of it goes each turn; color: 0xrrggbb, shown on the
+// cells it fills. Paralysing gas thins out fast, and a breath of it does
+// not hold long; dark smoke puts out the light of whoever stands in it,
+// and no longer.
 def GASES = [
   caustic = [name = "caustic gas", condition = "poisoned", fade = 0.03, color = 0x50a030],
   confusion = [name = "confusion gas", condition = "confused", fade = 0.03, color = 0x9060d0],
+  paralysis = [name = "paralysing gas", condition = "paralysed", turns = 3, fade = 0.15, color = 0xc0c040],
+  smoke = [name = "dark smoke", condition = "darkened", turns = 2, fade = 0.04, color = 0x484850],
   methane = [name = "swamp gas", explodes = true, fade = 0.01, color = 0x705030]
 ];
 
@@ -40,7 +46,9 @@ def TRAPS = [
   caustic = [name = "a caustic trap", gas = "caustic", frequency = 3],
   confusion = [name = "a confusion trap", gas = "confusion", frequency = 3],
   fire = [name = "a fire trap", fire = true, frequency = 2, depth = 2],
-  alarm = [name = "an alarm trap", alarm = true, frequency = 3]
+  alarm = [name = "an alarm trap", alarm = true, frequency = 3],
+  smoke = [name = "a smoke trap", gas = "smoke", frequency = 2],
+  paralysis = [name = "a paralysis trap", gas = "paralysis", frequency = 1, depth = 4]
 ];
 
 // The numbers of fire and gas are in rules.nox.
@@ -61,7 +69,7 @@ fun cell(map, i) { return [i % map.width, i \ map.width]; }
 fun harmful(map, x, y) {
   var i = index(map, x, y);
   var gas = map.gas[i];
-  if gas != nil and gas.volume >= BREATHED and GASES[gas.kind].condition != nil { return true; }
+  if gas != nil and gas.volume >= BREATHED and GASES[gas.kind].condition != nil and not stats.CONDITIONS[GASES[gas.kind].condition].good { return true; }
   return map.fire[i] != nil;
 }
 
@@ -281,10 +289,14 @@ fun touch(game) {
     if not actor->alive() { continue; }
     var i = index(map, actor.x, actor.y);
     var gas = map.gas[i];
-    if gas != nil and gas.volume >= BREATHED and GASES[gas.kind].condition != nil and not runics.breathes(game, actor) {
+    // Armour of respiration keeps gas out, and some breeds breathe it
+    // as air.
+    var immune = actor.breed != nil and actor.breed.breathes == true;
+    if gas != nil and gas.volume >= BREATHED and GASES[gas.kind].condition != nil and not immune and not runics.breathes(game, actor) {
       var condition = GASES[gas.kind].condition;
       var had = stats.has(actor, condition);
-      game->afflict(actor, condition, math.min(rules.turns.gas, math.ceil(gas.volume)));
+      var most = if GASES[gas.kind].turns != nil { GASES[gas.kind].turns } else { rules.turns.gas };
+      game->afflict(actor, condition, math.min(most, math.ceil(gas.volume)));
       if not had {
         game->report(actor, "You breathe in the %(GASES[gas.kind].name).", "%(actor.Name) breathes in the %(GASES[gas.kind].name).");
       }
