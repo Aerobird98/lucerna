@@ -54,7 +54,7 @@ def SAVE = "avernus.save";   // The saved game (see Game.save).
 def SNAPSHOT = "avernus.snapshot";   // A copy of it at a late action.
 def SNAPSHOT_EVERY = rules.pace.snapshotEvery;  // Actions between two copies of the game, to go
                            // back to in a replay and to load from.
-def VERSION = "0.44";      // A game saved by another version is not
+def VERSION = "0.45";      // A game saved by another version is not
                            // played again: the same actions may not do the
                            // same there.
 def SAVE_EVERY = rules.pace.saveEvery;       // Actions between two saves, besides on quitting.
@@ -277,6 +277,13 @@ class Game {
   // Counts one more of something that came up in the game: "level 3",
   // "machine vault", "hero uses healing", "goblin dies", ...
   fun count(self, what) { self.tally[what] = (self.tally[what] or 0) + 1; }
+  fun who(self, actor) { return if actor == self.hero { "hero" } else { actor.breed.name }; }
+
+  // Puts a condition on an actor (stats.afflict), and counts it.
+  fun afflict(self, actor, key, turns) {
+    self->count("%(self->who(actor)) is %(key)");
+    stats.afflict(actor, key, turns);
+  }
 
   // A new level, with a new loop for whoever lives on it.
   fun enter(self, depth) {
@@ -454,6 +461,7 @@ class Game {
       for x in range(hero.x - radius, hero.x + radius + 1) {
         if self.level->tile(x, y) == level.SECRET_DOOR and self.seen->get(x, y) == 1 and self.dice->chance(chance) {
           self.level->setTile(x, y, level.DOOR);
+          self->count("secret door found");
           self->say("You find a secret door!");
         }
       }
@@ -501,7 +509,7 @@ class Game {
   fun use(self, actor, item, target) {
     var kind = item.kind;
     var name = item->name(self.lore);
-    self->count("%(if actor == self.hero { "hero" } else { actor.breed.name }) uses %(kind.category) %(kind.name or item.key)");
+    self->count("%(self->who(actor)) uses %(kind.category) %(kind.name or item.key)");
     match kind.category {
       "key" { return turn.fail("A key opens a locked door: walk into the door."); }
       "weapon" {
@@ -625,25 +633,25 @@ class Game {
         self->report(actor, "You feel stronger.", "%(actor.Name) looks stronger.");
       }
       "bravery" {
-        stats.afflict(actor, "brave", rules.turns.brave);
+        self->afflict(actor, "brave", rules.turns.brave);
         self->report(actor, "You feel bold enough to try anything.", "%(actor.Name) looks bolder.");
       }
       "haste" {
-        stats.afflict(actor, "hasted", rules.turns.hasted);
+        self->afflict(actor, "hasted", rules.turns.hasted);
         self->report(actor, "You feel yourself speed up.", "%(actor.Name) speeds up.");
       }
       "caustic", "confusion", "incineration" { self->spill(item, actor.x, actor.y); }
       "darkness" {
-        stats.afflict(actor, "darkened", rules.turns.darkened);
+        self->afflict(actor, "darkened", rules.turns.darkened);
         self->report(actor, "Your light goes out, and your eyes get used to the dark.", "%(actor.Name) fades into the dark.");
       }
       "hallucination" {
-        stats.afflict(actor, "hallucinating", rules.turns.hallucinating);
+        self->afflict(actor, "hallucinating", rules.turns.hallucinating);
         self->report(actor, "Colours begin to dance before your eyes.", "%(actor.Name) stares at nothing.");
         self->dream();
       }
       "blindness" {
-        stats.afflict(actor, "blinded", rules.turns.blinded);
+        self->afflict(actor, "blinded", rules.turns.blinded);
         self->report(actor, "You are blind!", "%(actor.Name) is blinded.");
       }
       "identify" {
@@ -760,7 +768,7 @@ class Game {
         if item.key == "firebolt" and victim->alive() { terrain.catch(self, victim); }
       }
       "slowness" {
-        stats.afflict(victim, "slowed", rules.turns.slowed);
+        self->afflict(victim, "slowed", rules.turns.slowed);
         self->report(victim, "You slow down.", "%(victim.Name) slows down.");
       }
       "negation" {
@@ -779,7 +787,7 @@ class Game {
   // anything else falls there.
   fun throw(self, actor, item, x, y) {
     if items.inUse(actor, item) { return turn.fail("You cannot throw what you are using."); }
-    self->count("%(if actor == self.hero { "hero" } else { actor.breed.name }) throws %(item.kind.category)");
+    self->count("%(self->who(actor)) throws %(item.kind.category)");
     var flight = self->flight(actor, x, y, false);
     var path = flight.path;
     var hit = if #flight.hits > 0 { flight.hits[0] } else { nil };

@@ -400,8 +400,11 @@ up, each for at most `turns` turns of the hero (`start` may give what
 `avernus.start` would), about a thousand turns a second. Then it writes
 `avernus.report` (JSON) and `avernus.report.txt` to the store, prints the
 text and quits: how the games ended, how deep they got and where they
-ended, what killed the hero, and how often everything happened (what
-each breed used, threw and made, what died, which rooms the levels had).
+ended, what killed the hero (or what the pilot was about in a game that
+ran out of turns), and how often everything happened (what each breed
+used, threw and made, the conditions it was put under, the runics that
+worked, searches and secret doors found, traps sprung, what died, which
+rooms the levels had). The JSON lists every game with its seed too.
 The same seeds give the same report, so a number changed in `rules.nox`
 shows in it:
 
@@ -412,8 +415,9 @@ SDL_VIDEO_DRIVER=dummy build/lucerna games/avernus/main.nox --store DIR
 Two pilots play for the hero. Explore (`x`) only explores: it walks to
 what has not been seen and stops when something comes into view, a thing
 on the floor, the stairs, a locked door, a monster. Auto (`A`) plays: it
-fights (more than one enemy from a narrow place, if one is near), rests,
-gathers, uses the hero's things and goes down. How readily it tries what
+fights (more than one enemy from a narrow place, if one is near; it lets
+those that run away run), keeps out of gas and fire, rests, gathers, uses
+the hero's things and goes down. How readily it tries what
 it does not know, whether it takes a thing from a vault, and how long it
 searches for a hidden door when the stairs or a key are missing is the
 hero's curiosity, a number like a monster's (`rules.hero.curiosity`, 0
