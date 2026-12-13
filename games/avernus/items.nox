@@ -354,7 +354,7 @@ fun shotOf(item, strength) {
 fun accuracyOf(item, strength) { return math.round(magic.accuracy(item, item.kind.accuracy * bonus(item, strength))); }
 fun armourOf(item, strength) { return math.max(0, math.round(magic.armour(item, item.kind.armour + enchantOf(item, strength)))); }
 
-fun weightOf(item) { return if item.kind.weight != nil { item.kind.weight } else { WEIGHTS[item.kind.category] }; }
+fun weightOf(item) { return magic.weight(item, if item.kind.weight != nil { item.kind.weight } else { WEIGHTS[item.kind.category] }); }
 
 // What an actor carries all together.
 fun load(actor) {

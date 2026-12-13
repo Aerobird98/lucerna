@@ -22,14 +22,21 @@
 
 // on: the categories it may come on. accuracy and damage: what it adds to
 // a weapon's, as a plus and a times; armour: what it adds to armour's;
-// mods: what it does to the user's stats, as for conditions.
+// strength: what it adds to the strength the item asks for; weight: what
+// it multiplies its weight by; thorns: the damage it does to whoever
+// lands a blow on its wearer; mods: what it does to the user's stats, as
+// for conditions.
 import rules;
 
 def PREFIXES = [
   keen = [name = "keen", on = ["weapon"], accuracy = 15, damage = 1, about = "Keen: it hits more often."],
   brutal = [name = "brutal", on = ["weapon"], accuracy = -10, damage = 1.25, about = "Brutal: it hits harder, but less often."],
   padded = [name = "padded", on = ["armour"], armour = 1, about = "Padded: one more point of armour."],
-  quiet = [name = "quiet", on = ["armour"], mods = [stealth = ["times", 0.75]], about = "Quiet: monsters hear you from three quarters as far."]
+  quiet = [name = "quiet", on = ["armour"], mods = [stealth = ["times", 0.75]], about = "Quiet: monsters hear you from three quarters as far."],
+  light = [name = "light", on = ["weapon", "armour"], strength = -2, weight = 0.5, about = "Light: it weighs half as much and asks for less strength."],
+  heavy = [name = "heavy", on = ["weapon"], strength = 2, weight = 1.5, damage = 1.3, about = "Heavy: it hits a good deal harder, but weighs more and asks for more strength."],
+  glowing = [name = "glowing", on = ["weapon", "armour"], mods = [light = ["plus", 2]], about = "Glowing: with it your light shines farther."],
+  spiked = [name = "spiked", on = ["armour"], thorns = [1, 3], about = "Spiked: whoever lands a blow on you is pricked by it."]
 ];
 
 // mod(power): what it does at an enchantment of power, as condition mods.
@@ -115,6 +122,11 @@ fun armour(item, value) {
   return if prefix != nil and prefix.armour != nil { value + prefix.armour } else { value };
 }
 
+fun weight(item, value) {
+  var prefix = prefixOf(item);
+  return if prefix != nil and prefix.weight != nil { value * prefix.weight } else { value };
+}
+
 // What an item in use does to its user's stats: a list of mods maps.
 fun mods(item) {
   var all = [];
@@ -132,7 +144,11 @@ fun bless(item, dice, weak, kinds) {
   var category = item.kind.category;
   if dice->chance(rules.items.prefix) {
     var fits = for key, prefix in PREFIXES { if category in prefix.on { key } };
-    if #fits > 0 { item.prefix = dice->pick(fits); }
+    if #fits > 0 {
+      item.prefix = dice->pick(fits);
+      var strength = PREFIXES[item.prefix].strength;
+      if strength != nil and item.strength != nil { item.strength += strength; }
+    }
   }
   var good = nil;
   if item.enchant > 0 and dice->chance(weak) { good = true; }
@@ -152,5 +168,5 @@ fun suffixName(item) {
 
 return [
   PREFIXES = PREFIXES, SUFFIXES = SUFFIXES, accuracy = accuracy, damage = damage,
-  armour = armour, mods = mods, bless = bless, suffixName = suffixName
+  armour = armour, weight = weight, prefixOf = prefixOf, mods = mods, bless = bless, suffixName = suffixName
 ];
