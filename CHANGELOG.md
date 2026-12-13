@@ -5,6 +5,13 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.64.0 (2026-12-13)
+
+- Avernus: a bolt of repulsion or beckoning hurls into deep water too, as into a chasm (`Game.drag`): the hero swims there, and one that does not swim only makes for the shore (`tactics.ashore`), the auto pilot as well
+- Taking a move into use or out of it is an action (`moves.Slot`), a turn's work that a saved game plays again: before, a game saved after a change of moves could play back another way. The auto pilot uses the moves worth most to it (a move's `worth`, `moves.better`) instead of the first two it learned
+- An item kind may have a `depth` it is found from: bows and arrows come from depth 4, the goblin archer who teaches shooting from depth 5. The spore bloat (depth 4) bursts in dream spores
+- Saves of Avernus from before 0.64 are not continued
+
 ## 0.63.1 (2026-12-13)
 
 - Avernus: a monster that went down ahead of the hero no longer waits inside a locked vault; a potion lets its gas or fire out by what it is made of (`gas`, `fire`), not by its name; the sidebar says when the hero swims; the staff of lightning is described as it works now

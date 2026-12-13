@@ -103,7 +103,7 @@ def BREEDS = [
   archer = [
     name = "goblin archer", glyph = "g", color = "#d0c060",
     hp = 12, strength = 12, accuracy = 70, defense = 5, damage = [1, 3], speed = turn.NORMAL,
-    verb = "hits", depth = 6, group = [1, 2], asleep = 0.5, sight = 12,
+    verb = "hits", depth = 5, group = [1, 2], asleep = 0.5, sight = 12,
     flees = false, regen = 10, keeps = 4, starts = [["shortbow", 1], ["arrows", 8]],
     carries = true, throws = false, knows = ["healing"], learns = [items = true, moves = ["lunge"]], curiosity = 0.2,
     moves = ["shot"],
@@ -184,6 +184,15 @@ def BREEDS = [
     carries = false, throws = false, knows = [], learns = [items = false, moves = []], curiosity = 0,
     moves = [],
     about = "A bloat full of marsh gas, harmless to breathe. Keep fire away from where it burst."
+  ],
+  spore = [
+    name = "spore bloat", glyph = "b", color = "#a060e0",
+    hp = 4, strength = 1, accuracy = 0, defense = 0, damage = [0, 0], speed = 6,
+    verb = "bumps", depth = 4, group = [1, 1], asleep = 0.2, sight = 10, darkvision = 3,
+    flees = false, regen = 20, bursts = [gas = "spores", volume = 150],
+    carries = false, throws = false, knows = [], learns = [items = false, moves = []], curiosity = 0,
+    moves = [],
+    about = "A bloat full of dream spores: whoever breathes them sees things that are not there."
   ],
   smokeshade = [
     name = "smoke shade", glyph = "S", color = "#808090",
@@ -328,6 +337,12 @@ class Monster is turn.Actor {
     if self.asleep {
       if near <= game->noise() and game.dice->chance(rules.senses.wake) { self->wake(game); }
       return actions.Rest();
+    }
+    // Hurled into deep water, one that does not swim only makes for the
+    // shore.
+    if self.breed.swims != true and game.level->tile(self.x, self.y) == level.DEEP {
+      var out = tactics.ashore(game, self);
+      return if out != nil { out } else { actions.Rest() };
     }
     // What it sees depends on the light, as the hero's does; a fight it
     // hears.

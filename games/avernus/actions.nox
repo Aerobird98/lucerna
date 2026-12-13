@@ -131,6 +131,8 @@ class Search {
 // Whether an actor goes into deep water: a monster whose breed swims, and
 // the hero whenever the step is its own (no autopilot swims).
 fun wades(game, actor, careful) {
+  // (Whoever is in it already, hurled there, may swim on to get out.)
+  if game.level->tile(actor.x, actor.y) == level.DEEP { return true; }
   return if actor == game.hero { not careful } else { actor.breed.swims == true };
 }
 

@@ -120,6 +120,31 @@ fun shoot(game, actor, enemy, friends, dice) {
   return actions.Throw(item, enemy.x, enemy.y);
 }
 
+// The step toward the nearest dry cell for one in deep water that does
+// not mean to be there (hurled in), or nil if none is near.
+fun ashore(game, actor) {
+  var map = game.level;
+  var from = rl.dijkstra(map.swum, [[actor.x, actor.y]]);
+  var best = nil;
+  var least = math.inf;
+  for dy in range(-rules.levels.ashore, rules.levels.ashore + 1) {
+    for dx in range(-rules.levels.ashore, rules.levels.ashore + 1) {
+      var x = actor.x + dx;
+      var y = actor.y + dy;
+      var steps = from->get(x, y);
+      if steps == nil or steps >= least or not map->passable(x, y) or game->actorAt(x, y) != nil { continue; }
+      least = steps;
+      best = [x, y];
+    }
+  }
+  if best == nil { return nil; }
+  var path = rl.path(map.swum, actor.x, actor.y, best[0], best[1]);
+  if path == nil or #path == 0 or game->actorAt(path[0][0], path[0][1]) != nil { return nil; }
+  var step = actions.Walk(path[0][0] - actor.x, path[0][1] - actor.y);
+  step.careful = true;
+  return step;
+}
+
 // What one that runs from an enemy in sight does with what it has to get
 // away (items.getaway): it blinks the way that takes it farthest from
 // the enemy, if that is a few steps farther than it stands now, or
@@ -164,4 +189,4 @@ fun attack(game, actor, enemy, toEnemy, friends, dice) {
   return actions.Rest();
 }
 
-return [throws = throws, downhill = downhill, safety = safety, outrun = outrun, openAround = openAround, stand = stand, shoot = shoot, slip = slip, attack = attack];
+return [throws = throws, downhill = downhill, safety = safety, outrun = outrun, openAround = openAround, stand = stand, shoot = shoot, slip = slip, attack = attack, ashore = ashore];
