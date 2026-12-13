@@ -126,5 +126,13 @@ program draws never changes a game.
 
 ## Documentation
 
-A change to what scripts can use updates `README.md` in the same pull
-request, until the documentation grows into a `docs/` folder of its own.
+- `README.md` introduces the engine and points to the rest; it does not
+  explain a module.
+- What scripts can use is documented in `docs/`, a page for each module.
+  A change to it updates its page in the same pull request.
+- What is Avernus's own is documented in `games/avernus/README.md`, and
+  nowhere in `docs/`: the engine's pages may point to the game as an
+  example, but never depend on it. The same goes for the code: nothing
+  under `src/` or `lib/` knows of a game.
+- The documentation follows the style of Nox's: plain sentences, a table
+  for the functions of a module, an example that runs.

@@ -1,0 +1,93 @@
+# Building and running
+
+You need CMake 3.24 or newer and a C++20 compiler. SDL3 (3.4 or newer) is
+used from the system when CMake finds it, and downloaded and built
+otherwise (on Linux SDL needs [its build dependencies](https://wiki.libsdl.org/SDL3/README-linux#build-dependencies)).
+
+```
+git clone --recurse-submodules https://github.com/Aerobird98/lucerna
+cd lucerna
+cmake -B build
+cmake --build build
+ctest --test-dir build --output-on-failure
+build/lucerna games/avernus/main.nox
+```
+
+On Windows with MSYS2 (UCRT64), install `mingw-w64-ucrt-x86_64-gcc`,
+`mingw-w64-ucrt-x86_64-cmake`, `mingw-w64-ucrt-x86_64-ninja`,
+and `mingw-w64-ucrt-x86_64-sdl3`, then build with `cmake -B build -G Ninja`.
+
+`cmake -B build -DLUCERNA_BUILD_APP=OFF` builds the core and the scripts
+without the window and SDL, which is all the core's tests need.
+
+## Running a game
+
+```
+lucerna path/to/main.nox [--frames N] [--store DIR]
+```
+
+`--frames N` quits after N frames (for tests), and `--store DIR` keeps the
+game's files (see [the store module](store.md)) in DIR instead of
+the user's folder.
+
+`import name;` in a game's scripts loads `name.nox` beside the main
+script, and `import folder.name;` loads `folder/name.nox`. The engine's
+own modules written in Nox (`lib/*.nox`, built into the program, such as
+`turn`) are found when the game has no module of that name.
+
+The window can be resized: the cells grow and shrink with it, in whole
+multiples of the font's pixels, and stay square. F5 loads the scripts again, so a change shows without restarting; the
+game starts over. When a script fails, the window shows the error until
+the next F5.
+
+`lucerna --font-picture font.png` writes the built-in font as a picture
+and quits (see [sheets](screen.md#sheets)).
+
+## Android
+
+`android/` is SDL's Android project, set up to build the engine with the
+CMakeLists.txt here and to carry one game of `games/` (Avernus unless
+told otherwise). With the Android SDK, the NDK it names and Gradle:
+
+```
+cd android
+gradle assembleRelease                 # or -Pgame=<another folder of games/>
+adb install app/build/outputs/apk/release/app-release.apk
+```
+
+CI builds the Avernus package on every push; it is the run's
+`lucerna-avernus-apk` artifact, and each master build also replaces
+`lucerna-avernus.apk` in the
+[android-latest](https://github.com/Aerobird98/lucerna/releases/tag/android-latest)
+prerelease, which a phone can download directly. The package is signed with the debug key,
+so it installs as it is (allow installing from that source when asked).
+It runs in landscape; a tap is a left click and a long press a hold,
+Android's back button is escape, and the grid is scaled by whole steps to
+fit the screen, clear of its rounded corners and the camera. The
+game's files come from the package (the engine reads them through SDL),
+and its saved games go to the app's own folder.
+
+## Tests
+
+`ctest` runs the core's tests and every script in `tests/scripts`: each
+`name.nox` runs as a game, gets the keys in `name.keys` one frame (of 1/60
+of a second) at a time (`click x y button` and `hover x y` lines are the mouse), and its grid must then match `name.grid` (and its error
+`name.error`, if there is one).
+
+The smoke tests open the window with no display and run a few frames of
+Avernus, of a game with a font of its own and of the small game of the
+README (`tests/smoke`).
+
+## The source tree
+
+| Folder | What is in it |
+| --- | --- |
+| `src/core` | The grid, the pointer, the controller's keys, animation, and the algorithms of `rl`. No SDL and no Nox. |
+| `src/script` | The Nox VM and the modules it gives a game: `screen`, `rl`, `store`. |
+| `src/app` | The program: the window, the frame loop, the font and the drawing, with SDL3. |
+| `lib` | The engine's modules written in Nox, built into the program: `turn`. |
+| `extern/nox` | Nox, as a submodule. |
+| `games/avernus` | The example game ([its own README](../games/avernus/README.md)). |
+| `android` | SDL's Android project, set up for one game. |
+| `art` | The engine's icon and the script that draws it. |
+| `tests` | The core's tests, the script tests and the smoke tests. |
