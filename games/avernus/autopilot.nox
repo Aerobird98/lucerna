@@ -404,8 +404,6 @@ class Auto is Pilot {
   fun next(self, game) {
     var hero = game.hero;
     var map = game.level;
-    // Those that run from the fight are left to run: there is no catching
-    // them, and they come back by themselves.
     // Out of gas and fire first, and around them from then on.
     var out = leave(game);
     if out != nil {
@@ -413,9 +411,22 @@ class Auto is Pilot {
       return out;
     }
     var cost = wary(game);
+    // Those that run from the fight are left to run: there is no catching
+    // them, and they come back by themselves.
     var threats = for monster in game->visible() {
       if not monster.asleep and (not monster->retreating() or math.max(math.abs(monster.x - hero.x), math.abs(monster.y - hero.y)) <= 1) { monster }
     };
+    // Those it knows no way to (over a chasm, behind a locked door) are
+    // none of its business either, unless they are next to it.
+    if #threats > 0 {
+      var reach = rl.dijkstra(cost, [[hero.x, hero.y]]);
+      var within = [];
+      for monster in threats {
+        var steps = reach->get(monster.x, monster.y);
+        if (steps != nil and steps != math.inf) or math.max(math.abs(monster.x - hero.x), math.abs(monster.y - hero.y)) <= 1 { within->push(monster); }
+      }
+      threats = within;
+    }
     if #threats > 0 {
       self.resting = false;
       if hero.hp * rules.pilot.fleeAt <= hero.maxHp and not tactics.outrun(hero, threats) {
@@ -444,6 +455,7 @@ class Auto is Pilot {
         var to = tactics.stand(game, hero, hunters, cost);
         if to != nil {
           to.careful = true;
+          self.waited += 1;   // The way there is part of the wait.
           return to;
         }
         if tactics.openAround(map, hero.x, hero.y) <= 2 {
