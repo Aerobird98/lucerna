@@ -21,7 +21,7 @@ def ALTAR = 11;      // Where a vault keeps a thing to choose.
 def CAGE = 12;       // An altar whose thing was not chosen.
 def BARRICADE = 13;  // Dry wood across a doorway: a wall until it burns.
 def WATER = 14;      // Shallow water: it puts fire out.
-def DEEP = 15;       // Deep water: no way through, but a view across.
+def DEEP = 15;       // Deep water: only swimmers go in (see Walk), no path leads through.
 def CHASM = 16;      // A hole down to the next level, for whoever steps in.
 def BRIDGE = 17;     // Wood over a chasm; it burns.
 def TRAP = 18;       // A trap in the floor that has been found (one that
@@ -82,6 +82,7 @@ class Level {
   var depth, width, height;
   var tiles, cost, opaque, remembered;
   var knownCost;       // The cost of walking as far as the hero knows.
+  var swum;            // The cost for one that swims: deep water is a way too.
   var unknown;         // 0 where the hero has not seen yet, math.inf elsewhere.
   var scent;           // The hero's trail: the fresher, the lower (see Game.smell).
   var rooms, start, stairs;
@@ -131,6 +132,7 @@ class Level {
     self.remembered = rl.field(width, height);
     // Unknown cells are taken to be floor, so that the way to them can be
     // planned.
+    self.swum = rl.field(width, height);
     self.knownCost = rl.field(width, height, 1);
     self.unknown = rl.field(width, height, 0);
     self.scent = rl.field(width, height, 0);
@@ -276,6 +278,7 @@ class Level {
     var cost = walked(tile);
     if self.cost->get(x, y) != cost { self.walking += 1; }
     self.cost->set(x, y, cost);
+    self.swum->set(x, y, if tile == DEEP { rules.levels.swum } else { cost });
     self.opaque->set(x, y, if solid(tile) or tile == DOOR { 1 } else { 0 });
     // A secret door found: the hero may walk there now.
     if self->known(x, y) { self.knownCost->set(x, y, if solid(tile) { 0 } else { cost }); }
@@ -285,6 +288,9 @@ class Level {
     var tile = self->tile(x, y);
     return tile != nil and not blocked(tile);
   }
+
+  // Whether an actor may be on a cell: deep water takes swimmers only.
+  fun open(self, x, y, swims) { return self->passable(x, y) or (swims and self->tile(x, y) == DEEP); }
 
   fun known(self, x, y) { return self.remembered->get(x, y) == 1; }
 

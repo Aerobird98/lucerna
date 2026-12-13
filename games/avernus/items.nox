@@ -121,7 +121,7 @@ def KINDS = [
   ],
   lightning = [
     category = "scroll", name = "lightning", frequency = 8, bolt = "lightning", harmful = true,
-    about = "It casts lightning through everyone in a line."
+    about = "It casts lightning that leaps on from whoever it hits to the nearest other close by, and on from there, friend or foe of yours: only whoever cast it is safe."
   ],
   slowness = [
     category = "scroll", name = "slowness", frequency = 8, bolt = "slowness", harmful = true,
@@ -142,6 +142,10 @@ def KINDS = [
   poisonstaff = [
     category = "staff", name = "poison", frequency = 3, bolt = "venom", harmful = true,
     about = "It casts a bolt that poisons whoever it hits."
+  ],
+  flamestaff = [
+    category = "staff", name = "flames", frequency = 2, bolt = "flames", harmful = true,
+    about = "It breathes a jet of flame a few steps long, through everyone in its line; dry grass in its way burns."
   ],
   smokestaff = [
     category = "staff", name = "smoke", frequency = 2, bolt = "smoke",
@@ -170,6 +174,10 @@ def KINDS = [
   banishwand = [
     category = "wand", name = "banishment", frequency = 2, bolt = "banish", harmful = true, count = [2, 4],
     about = "It casts a bolt that sinks whoever it hits through the floor, to the next level. They are not gone: they wait down there."
+  ],
+  fireballwand = [
+    category = "wand", name = "fireball", frequency = 2, bolt = "fireball", harmful = true, count = [2, 4],
+    about = "It casts a ball of fire that bursts where it ends: it burns everyone a step around, and sets the floor there alight. Keep your distance."
   ],
   polywand = [
     category = "wand", name = "polymorph", frequency = 2, bolt = "polymorph", count = [3, 5],
@@ -312,14 +320,19 @@ def KINDS = [
 // They are made of what weapons and things shot are made of: damage;
 // gives and turns, a condition and how long; fire, it sets alight whom it
 // hits and the dry grass it flies over. pierces: it goes through everyone
-// in its line; negates: it ends every condition of whom it hits; gas and
+// in its line, to the end of its reach (shorter than a throw, if it has
+// one); chains: it leaps on from whom it hits to the nearest other, so
+// many times; blast: it bursts where it ends, on everyone so many steps
+// around; negates: it ends every condition of whom it hits; gas and
 // volume: a cloud of it bursts out where the bolt ends; blinks: it harms
 // no one, and carries its caster as far as the way is free. pulls and
 // pushes: whom it hits goes along its line, up to the caster or on away;
 // banishes: down to the next level; changes: into another kind of monster.
 def BOLTS = [
   firebolt = [name = "firebolt", damage = [4, 10], fire = true, color = "#ff7020"],
-  lightning = [name = "lightning", damage = [3, 9], pierces = true, color = "#e0e0ff"],
+  lightning = [name = "lightning", damage = [3, 9], chains = rules.combat.links, color = "#e0e0ff"],
+  flames = [name = "jet of flame", damage = [2, 6], fire = true, pierces = true, reach = 4, color = "#ff9030"],
+  fireball = [name = "fireball", damage = [3, 8], fire = true, blast = 1, color = "#ff5010"],
   slowness = [name = "bolt of slowness", gives = "slowed", turns = rules.turns.slowed, color = "#8080c0"],
   negation = [name = "bolt of negation", negates = true, color = "#ffffff"],
   venom = [name = "bolt of venom", gives = "poisoned", turns = rules.turns.venom, color = "#60c040"],
