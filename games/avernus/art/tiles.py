@@ -235,6 +235,19 @@ ICONS = {
 }
 EMPTY = ["........"] * 8
 
+# The icons of a replay's controls, a row of their own after the buttons of
+# the controllers (REPLAY_COMMANDS in ui.nox counts them from 64).
+REPLAY = {
+    "pause": ["........", ".ee.ee..", ".ee.ee..", ".ee.ee..", ".ee.ee..", ".ee.ee..", "........", "........"],
+    "step on": ["........", ".e...e..", ".ee..e..", ".eee.e..", ".ee..e..", ".e...e..", "........", "........"],
+    "step back": ["........", ".e...e..", ".e..ee..", ".e.eee..", ".e..ee..", ".e...e..", "........", "........"],
+    "faster": ["........", "...e....", "...e....", ".eeeee..", "...e....", "...e....", "........", "........"],
+    "slower": ["........", "........", "........", ".eeeee..", "........", "........", "........", "........"],
+    "start": ["........", "e..e..e.", "e.ee.ee.", "eeeeeee.", "e.ee.ee.", "e..e..e.", "........", "........"],
+    "level back": ["...e....", "..eee...", ".eeeee..", "...e....", "...e....", "...e....", "........", "........"],
+    "level on": ["...e....", "...e....", "...e....", ".eeeee..", "..eee...", "...e....", "........", "........"],
+}
+
 # The buttons of a controller, in the order of GLYPHS in ui.nox: a letter
 # of 3 by 5 pixels on a disc or a plate of 7 by 7.
 LETTERS = {
@@ -312,6 +325,9 @@ TILES += [EMPTY] * (FIRST_ICON - len(TILES)) + list(ICONS.values())
 FIRST_GLYPH = 48
 assert len(TILES) <= FIRST_GLYPH
 TILES += [EMPTY] * (FIRST_GLYPH - len(TILES)) + list(GLYPHS.values()) + list(PLAYSTATION.values()) + list(NINTENDO.values())
+FIRST_REPLAY = FIRST_ICON + 64
+assert len(TILES) == FIRST_REPLAY
+TILES += list(REPLAY.values())
 assert len(GLYPHS) == 16
 
 here = os.path.dirname(__file__)
