@@ -178,8 +178,7 @@ class Afflict {
     var target = game->actorAt(self.x, self.y);
     game->report(actor, "You %(move.verb)!", "%(actor.Name) %(does(move.verb))!");
     if target != nil {
-      game->afflict(target, move.gives, move.turns);
-      game->report(target, "You are %(stats.CONDITIONS[move.gives].name).", "%(target.Name) is %(stats.CONDITIONS[move.gives].name).");
+      game->leave(target, move);
     }
     return turn.succeed();
   }
@@ -370,9 +369,7 @@ fun hit(game, attacker, target) {
     if move.steals == true {
       if not steal(game, attacker, target) { continue; }
     } else {
-      var name = stats.CONDITIONS[move.gives].name;
-      game->afflict(target, move.gives, move.turns);
-      game->report(target, "You are %(name)!", "%(target.Name) is %(name).");
+      game->leave(target, move);
     }
     witness(game, attacker, key);
   }
