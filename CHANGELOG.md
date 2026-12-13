@@ -5,6 +5,12 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.65.2 (2026-12-13)
+
+- Avernus: the dim texts are light enough to read. Old lines of the messages, the commands of the sidebar, what the pack cannot use now, the moves seen but not learned and the name of the darkened condition are 4.5 to 1 or more against the black; the glyphs that were under 3 to 1 are lifted over it (deep water, the chasm, inky potions, garnet and onyx rings, ebony staffs)
+- Avernus: the controls of a replay have their pictures in the hand, as the commands have
+- Avernus: changing the layout changes the hints with it at once: none for a finger in the hand, the keys on the desk (a controller's stay). Before, they stayed as they were until the next key or tap
+
 ## 0.65.1 (2026-12-13)
 
 - Avernus: the pictures of a controller's buttons read better. The letters on the light buttons (LB, RB, L1, R1, L, R and the four of a Nintendo controller) are dark slate, not black, which was lost against the game's black; the dark buttons are a shade darker under their white letters, and the cross and circle of a PlayStation controller a shade lighter. Every letter and sign is now 5 to 1 or more against its button

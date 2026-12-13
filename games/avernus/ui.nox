@@ -80,6 +80,7 @@ def COMMANDS = [
 // picture of the controller's button, or nothing.
 var device = "keys";
 fun used(what) { device = what; }
+fun played() { return device; }
 
 // The buttons of a controller, in the order of their pictures among the
 // tiles of the sheet, which begin at GLYPHS.
@@ -162,11 +163,12 @@ def INTRO = [
 ];
 
 // The controls of a replay, instead of the commands; those with a short
-// name are the hand's.
+// name are the hand's. Their pictures are a row of their own on the
+// sheet, after the buttons of the controllers: 64 on from ICONS.
 def REPLAY_COMMANDS = [
-  ["pause", "space", nil, "pause"], ["step on", "right", nil, "step on"], ["step back", "left", nil, "back"],
-  ["faster", "up", nil, "faster"], ["slower", "down", nil, "slower"], ["start", "home", nil, "start"], ["end", "end", nil, nil],
-  ["level back", "pageup", nil, "level -"], ["level on", "pagedown", nil, "level +"], ["leave", "escape", 11, "leave"]
+  ["pause", "space", 64, "pause"], ["step on", "right", 65, "step on"], ["step back", "left", 66, "back"],
+  ["faster", "up", 67, "faster"], ["slower", "down", 68, "slower"], ["start", "home", 69, "start"], ["end", "end", nil, nil],
+  ["level back", "pageup", 70, "level -"], ["level on", "pagedown", 71, "level +"], ["leave", "escape", 11, "leave"]
 ];
 
 fun replayCommands() {
@@ -286,7 +288,7 @@ class Log {
     for line in self.lines[math.max(0, #self.lines - self.rows):] {
       var text = line.text;
       if line.count > 1 { text ..= " (x%(line.count))"; }
-      var bright = if line.age == 0 { "#ffffff" } else if line.age < 3 { "#b0b0b0" } else { "#606060" };
+      var bright = if line.age == 0 { "#ffffff" } else if line.age < 3 { "#b0b0b0" } else { "#808080" };
       for part in wrap(text, width) { rows->push([part, bright]); }
     }
     var shown = rows[math.max(0, #rows - self.rows):];
@@ -404,8 +406,8 @@ fun sidebar(game, width, rows, describe, commands) {
   var hints = for command in commands { command[4] };
   var column = math.max(4, hintColumn(hints));
   for i, command in commands {
-    button(1, top + i, inner, BLANK[:column] .. command[0], "#707088", command[1]);
-    drawHint(1, top + i, command[4], if over(1, top + i, inner) { "#ffffff" } else { "#707088" });
+    button(1, top + i, inner, BLANK[:column] .. command[0], "#8080a0", command[1]);
+    drawHint(1, top + i, command[4], if over(1, top + i, inner) { "#ffffff" } else { "#8080a0" });
   }
   // What is under the pointer, wrapped to the room left above them; what
   // does not fit ends in "...".
@@ -541,7 +543,7 @@ fun pack(game, menu, x, y, width) {
         "identify" { item != menu.scroll and not item->known(game.lore) }
       } else { item.kind.category == "weapon" or item.kind.category == "armour" };
       var letter = LETTERS[hero.backpack->find(item) % layout.page];
-      lines->push([item->name(game.lore) .. using(hero, item), if usable { "#d0d0d0" } else { "#505050" }, letter]);
+      lines->push([item->name(game.lore) .. using(hero, item), if usable { "#d0d0d0" } else { "#787878" }, letter]);
     }
     if #hero.backpack == 0 { lines->push(["Nothing yet.", "#a0a0a0"]); }
     lines ..= pageLines(menu.page, pages(hero));
@@ -569,7 +571,7 @@ fun moves(game, menu, x, y, width) {
   var seen = for key, count in hero.watched { if not (key in hero.moves) { "%(movesData.MOVES[key].name) %(count)/%(movesData.MOVES[key].learn)" } };
   if #seen > 0 {
     lines->push(["", nil]);
-    lines->push(["Seen, not learned yet: " .. seen->join(", "), "#606080"]);
+    lines->push(["Seen, not learned yet: " .. seen->join(", "), "#8080a0"]);
   }
   box(x, y, width, lines, menu, nil);
 }
@@ -687,7 +689,7 @@ fun ending(game, menu, x, y) {
 }
 
 return [
-  page = page, arrange = arrange, arranged = arranged, LAYOUTS = LAYOUTS, buttons = buttons, replayCommands = replayCommands, aimCommands = aimCommands, letterIndex = letterIndex, moves = moves, pause = pause, used = used, kind = kind, PAD = PAD, helpPages = helpPages, cover = cover, height = height, helpScreen = helpScreen, pointed = pointed, choice = choice, choices = choices, label = label, pages = pages, pick = pick, load = load,
+  page = page, arrange = arrange, arranged = arranged, LAYOUTS = LAYOUTS, buttons = buttons, replayCommands = replayCommands, aimCommands = aimCommands, letterIndex = letterIndex, moves = moves, pause = pause, used = used, played = played, kind = kind, PAD = PAD, helpPages = helpPages, cover = cover, height = height, helpScreen = helpScreen, pointed = pointed, choice = choice, choices = choices, label = label, pages = pages, pick = pick, load = load,
   COMMANDS = COMMANDS, sideCommands = sideCommands, REPLAY_COMMANDS = REPLAY_COMMANDS, progress = progress, replayBar = replayBar,
   begin = begin, hit = hit, button = button, wrap = wrap,
   LISTED = LISTED, Log = Log, sidebar = sidebar, pack = pack, aiming = aiming, messages = messages, ending = ending];
