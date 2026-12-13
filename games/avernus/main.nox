@@ -7,6 +7,7 @@
 // by (tactics.nox); A (or its button) plays on its own until a key or a
 // click.
 import palette;
+import sprites;
 import screen;
 import math;
 import rl;
@@ -101,6 +102,7 @@ arrange(chosen());
 for look in level.TILES->values() .. [level.FIRE_TILE] {
   if look.frames != nil { screen.animate(screen.tile(look.tile), look.frames, look.seconds, true); }
 }
+for one in sprites.moving { screen.animate(screen.tile(one[0]), one[1], one[2], true); }
 var tiled = false;   // Tiles instead of characters for the level (F2).
 var shimmer = 0;     // Seconds gone by, for what a hero who sees things sees.
 def RAINBOW = [palette.red2, palette.gold3, palette.yellow4, palette.green3, palette.sky3, palette.violet2, palette.magenta2];
