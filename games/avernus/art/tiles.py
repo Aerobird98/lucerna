@@ -1,6 +1,6 @@
 # Draws games/avernus/sheet.png, all the game draws with in one picture:
-# the font on top (art/font.png, 16 by 16 glyphs of 8 pixels, a copy of the
-# engine's built-in font: `lucerna --font-picture font.png` writes it) and
+# the font on top (art/font.png, 16 by 16 glyphs of 8 pixels: the 8 pixel
+# font of Bob Nystrom's Hauberk, see art/font.COPYRIGHT) and
 # the tiles under it, 8 pixels a side, in rows of 16: the level's from
 # tile 0 (see TILES in level.nox), the icons of the commands from tile 32
 # (see COMMANDS in ui.nox) and the buttons of a controller from tile 48
