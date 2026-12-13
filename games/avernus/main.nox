@@ -2053,6 +2053,9 @@ fun relay() {
   var name = if ui.arranged().name == "desk" { "hand" } else { "desk" };
   store.write(LAYOUT, name);
   arrange(name);
+  // The hints go with the layout at once: a finger's in the hand, the
+  // keys' on the desk; a controller's stay.
+  if ui.played() != "pad" { ui.used(if name == "hand" { "touch" } else { "keys" }); }
   game->look();
   if menu != nil and menu.page != nil { menu.page = 0; }
 }
