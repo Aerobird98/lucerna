@@ -52,6 +52,11 @@ def MOVES = [
     about = "It casts firebolts.",
     yours = "You cast a firebolt, as the scroll does."
   ],
+  flames = [
+    name = "flame breath", verb = "breathe out a jet of flame", when = "sees", aim = "far", reach = 4, chance = 0.4, wait = 12, learn = 3,
+    about = "It breathes a jet of flame a few steps long, through everyone in its line.",
+    yours = "You breathe a jet of flame a few steps long, through everyone in its line, as the staff does."
+  ],
   slowness = [
     name = "slowness", verb = "cast a bolt of slowness", when = "sees", aim = "far", chance = 0.2, wait = 10, learn = 5,
     about = "It casts bolts of slowness.",
@@ -166,7 +171,8 @@ class Cast {
   }
   fun perform(self, game, actor) {
     var bolt = items.BOLTS[self.key];
-    game->report(actor, "You cast a %(bolt.name)!", "%(actor.Name) casts a %(bolt.name)!");
+    var verb = if MOVES[self.key].gas == nil and bolt.reach != nil { "breathe" } else { "cast" };
+    game->report(actor, "You %(verb) a %(bolt.name)!", "%(actor.Name) %(verb)s a %(bolt.name)!");
     game->bolt(actor, bolt, [self.x, self.y]);
     return turn.succeed();
   }
