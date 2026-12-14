@@ -257,6 +257,13 @@ them (F7); the choice is kept in the store file `avernus.language`, and
 the monsters and the hero of a game under way are named anew at once.
 Games played unwatched are always in English.
 
+The font has the accented letters of Hungarian (á é í ó ö ő ú ü ű and
+their capitals), drawn by `art/tiles.py` into cells it left empty. A
+text is written with the letter itself; `texts.LETTERS` says which
+character of the font stands for it, and the texts of a language are
+spelt so when it is first used. Another letter needs a cell in `SIGNS`
+there and a line in `LETTERS`.
+
 How a text is written (the voice, the marks, where an exclamation mark
 belongs) is in [texts.md](texts.md).
 
