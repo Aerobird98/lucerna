@@ -166,6 +166,7 @@ fun spring(game, actor) {
   var hero = actor == game.hero;
   game->count("floor trap springs: %(key) (%(if hero { "hero" } else { "monster" }))");
   if hero or game->sees(actor) { map->setTile(x, y, level.TRAP); }
+  game->sound(if trap.alarm == true { "alarm" } else { "trap" }, if trap.alarm == true { nil } else { actor });
   if trap.gas != nil {
     release(game, trap.gas, x, y, rules.terrain.trapGas);
     game->report(actor, "A click under your foot: %(GASES[trap.gas].name) hisses out!", "%(actor.Name) steps on a trap: %(GASES[trap.gas].name) hisses out!");
@@ -253,6 +254,7 @@ fun explode(game, i) {
     }
   }
   game->say(if heard { "The gas explodes!" } else { "You hear an explosion." });
+  game->sound("explode", nil);
 }
 
 fun burn(game) {
@@ -290,7 +292,10 @@ fun catch(game, actor) {
   if runics.dampens(game, actor) or (actor.breed != nil and actor.breed.fireproof == true) { return; }
   var had = stats.has(actor, "burning");
   game->afflict(actor, "burning", rules.turns.burning);
-  if not had { game->report(actor, "You catch fire!", "%(actor.Name) catches fire."); }
+  if not had {
+    game->report(actor, "You catch fire!", "%(actor.Name) catches fire.");
+    game->sound("fire", actor);
+  }
 }
 
 // What gas and fire do to whoever is in them, and what the burning do to

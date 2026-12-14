@@ -8,6 +8,7 @@
 
 #include <filesystem>
 #include <functional>
+#include <set>
 #include <string>
 #include <string_view>
 
@@ -103,6 +104,12 @@ class Script {
     using FileReader = std::function<bool(const std::filesystem::path &, std::string &)>;
     void setReader(FileReader reader) { reader_ = std::move(reader); }
 
+    // How the sound module plays a sound: the file (a WAV beside the main
+    // script, already known to be there) and how loud, 0 to 1. With none
+    // set, as in tests, sounds are not played.
+    using SoundPlayer = std::function<void(const std::string &, double)>;
+    void setSoundPlayer(SoundPlayer player) { player_ = std::move(player); }
+
     // Whether errors are also written to stderr as they happen (default).
     void setEcho(bool echo) { echo_ = echo; }
 
@@ -142,6 +149,9 @@ class Script {
     static int storeRead(NoxVM *vm, int argc);
     static int storeRemove(NoxVM *vm, int argc);
     void openStore();
+    static int soundPlay(NoxVM *vm, int argc);
+    static int soundVolume(NoxVM *vm, int argc);
+    void openSound();
     static int screenAnimate(NoxVM *vm, int argc);
 
     // The VM's error and module callbacks, in script.cpp.
@@ -157,6 +167,9 @@ class Script {
     std::filesystem::path storeDir_;
     std::filesystem::path main_;
     FileReader reader_;
+    SoundPlayer player_;
+    std::set<std::string> sounds_;  // The sound files known to be there.
+    double volume_ = 1;             // How loud every sound is, 0 to 1.
     std::string error_;
     long stepLimit_ = 0;
     bool quit_ = false;
