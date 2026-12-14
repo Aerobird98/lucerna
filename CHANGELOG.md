@@ -5,6 +5,10 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.94.12 (2026-12-14)
+
+- Avernus: fewer signs of our own. Resting is `@` and looking is `!`; in a replay the pause is the font's play sign and the steps are `>` and `<`; a wand has the sign Hauberk meant for wands (cell 140) and the torch the one of its light sources (cell 170). The drawn signs of resting, the pause and looking are gone from the font: only the vent and the key are ours, beside the accented letters
+
 ## 0.94.11 (2026-12-14)
 
 - Avernus: the interface counts letters, not bytes. A text is bytes and an accented letter is two or three, so a line holding one was broken or cut too early and stood off centre. `texts.wide` and `texts.cut` measure and cut by what the screen shows, and the lines, boxes, bars and the sidebar use them; `texts.capital` knows the capitals of the accented letters
