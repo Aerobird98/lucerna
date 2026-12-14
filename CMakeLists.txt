@@ -10,7 +10,7 @@
 # finds it (MSYS2 has mingw-w64-ucrt-x86_64-sdl3) and downloaded and built
 # otherwise.
 cmake_minimum_required(VERSION 3.24)
-project(lucerna VERSION 0.73.0 LANGUAGES C CXX)
+project(lucerna VERSION 0.74.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -79,7 +79,7 @@ if(LUCERNA_BUILD_APP)
         FetchContent_MakeAvailable(SDL3)
     endif()
 
-    set(LUCERNA_APP_SOURCES src/app/main.cpp src/app/view.cpp src/app/fonts.cpp)
+    set(LUCERNA_APP_SOURCES src/app/main.cpp src/app/view.cpp src/app/fonts.cpp src/app/audio.cpp)
     if(ANDROID)
         # On Android the program is libmain.so, which SDL's Java activity
         # loads and runs (android/, see its README).
@@ -118,6 +118,8 @@ if(LUCERNA_BUILD_TESTS)
         add_test(NAME smoke_font COMMAND lucerna ${CMAKE_CURRENT_SOURCE_DIR}/tests/smoke/font.nox --frames 5 --store ${CMAKE_CURRENT_BINARY_DIR}/store)
         # The small game of the README.
         add_test(NAME smoke_lantern COMMAND lucerna ${CMAKE_CURRENT_SOURCE_DIR}/tests/smoke/lantern.nox --frames 5 --store ${CMAKE_CURRENT_BINARY_DIR}/store)
-        set_tests_properties(smoke_avernus smoke_font smoke_lantern PROPERTIES ENVIRONMENT "SDL_VIDEO_DRIVER=dummy;SDL_RENDER_DRIVER=software")
+        # Sounds, played on nothing.
+        add_test(NAME smoke_sound COMMAND lucerna ${CMAKE_CURRENT_SOURCE_DIR}/tests/smoke/sound.nox --frames 5 --store ${CMAKE_CURRENT_BINARY_DIR}/store)
+        set_tests_properties(smoke_avernus smoke_font smoke_lantern smoke_sound PROPERTIES ENVIRONMENT "SDL_VIDEO_DRIVER=dummy;SDL_RENDER_DRIVER=software;SDL_AUDIO_DRIVER=dummy")
     endif()
 endif()

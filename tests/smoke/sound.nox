@@ -1,0 +1,22 @@
+import screen;
+import sound;
+
+// A sound every frame, over one another; a quiet one, and the volume of
+// all. Where there is nothing to play them on, they are left out.
+screen.open([cols = 20, rows = 5, title = "Sound"]);
+assert(sound.volume() == 1);
+assert(sound.volume(0.5) == 0.5);
+var missing = false;
+try { sound.play("none.wav"); } else e { missing = true; }
+assert(missing, "a sound file that is not there is an error");
+
+screen.run([
+  update = fun(seconds) {
+    sound.play("blip.wav");
+    sound.play("blip.wav", 0.3);
+  },
+  draw = fun() {
+    screen.clear();
+    screen.print(1, 2, "blip", "#ffffff");
+  }
+]);
