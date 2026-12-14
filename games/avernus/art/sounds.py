@@ -143,40 +143,91 @@ SEAM = 0.4   # Seconds of the end blended into the start.
 # music: beats a minute, then voices that sound together, each a wave,
 # how loud, and its notes as "name:beats" ("-" is a rest; A4 is 440 Hz,
 # "#" a half step up, "b" one down). The voices must be as long as each
-# other: the tune goes round with no seam.
+# other: the tune goes round with no seam. A tune is layers: the
+# tune itself, a second voice under it, chords broken up (arp), the bass
+# and the drums.
+CHORDS = {
+    "Am": "A3 C4 E4", "F": "F3 A3 C4", "C": "C4 E4 G4", "G": "G3 B3 D4", "E": "E3 G#3 B3", "Em": "E3 G3 B3",
+    "Dm": "D3 F3 A3", "Bb": "Bb2 D3 F3", "Gm": "G2 Bb2 D3", "A": "A2 C#3 E3", "D": "D3 F#3 A3", "B": "B2 D#3 F#3",
+    "Cm": "C3 Eb3 G3", "Ab": "Ab2 C3 Eb3", "Fm": "F2 Ab2 C3",
+}
+
+
+def arp(chords, step):
+    """The notes of a voice that plays chords broken up: for each
+    "name:beats" of chords, its three tones and the first an octave up,
+    up and down again, a note every `step` beats."""
+    notes = []
+    for chord in chords.split():
+        name, beats = chord.split(":")
+        low = CHORDS[name].split()
+        tones = low + [low[0][:-1] + str(int(low[0][-1]) + 1), low[2], low[1]]
+        for i in range(round(float(beats) / step)):
+            notes.append("%s:%s" % (tones[i % len(tones)], step))
+    return " ".join(notes)
+
+
+def bars(pattern, count):
+    return " ".join([pattern] * count)
+
+
+# In a tune a voice is a wave ("square", "triangle", or "drums"), how
+# loud, and its notes. The drums take "k" (a kick), "s" (a snare) and "h"
+# (a hat) for names.
 TUNES = {
     # The title screen: A minor, slow, a little sad.
     "title": (84, [
-        ("square", 0.30, "A4:1.5 B4:.5 C5:2  A4:1 F4:1 A4:2  G4:1 C5:1 E5:2  D5:1 B4:1 G4:2 "
+        ("square", 0.26, "A4:1.5 B4:.5 C5:2  A4:1 F4:1 A4:2  G4:1 C5:1 E5:2  D5:1 B4:1 G4:2 "
                          "A4:1.5 B4:.5 C5:1 E5:1  F5:2 C5:1 A4:1  B4:2 G#4:1 E4:1  E4:3 -:1"),
-        ("triangle", 0.55, "A2:2 E3:2  F2:2 C3:2  C3:2 G3:2  G2:2 D3:2  A2:2 E3:2  F2:2 C3:2  E2:2 B2:2  E2:2 E3:1 -:1"),
+        # A second voice a third or so under the tune, in long notes.
+        ("triangle", 0.20, "E4:4  C4:4  E4:4  B3:4  E4:4  A3:4  G#3:4  G#3:3 -:1"),
+        ("square", 0.10, arp("Am:4 F:4 C:4 G:4 Am:4 F:4 E:4 E:4", 0.5)),
+        ("triangle", 0.45, "A2:2 E3:2  F2:2 C3:2  C3:2 G3:2  G2:2 D3:2  A2:2 E3:2  F2:2 C3:2  E2:2 B2:2  E2:2 E3:1 -:1"),
+        ("drums", 0.30, bars("k:1 h:.5 h:.5 s:1 h:1", 7) + " k:1 h:1 s:.5 s:.5 s:1"),
     ]),
-    # The hero is dead: D minor, falling.
+    # The hero is dead: D minor, falling, a drum like a bell tolling.
     "death": (56, [
-        ("square", 0.25, "D4:2 F4:2  D4:1 C4:1 Bb3:2  G3:2 Bb3:2  A3:3 -:1"),
-        ("triangle", 0.55, "D2:4  Bb1:4  G1:4  A1:3 -:1"),
+        ("square", 0.22, "D4:2 F4:2  D4:1 C4:1 Bb3:2  G3:2 Bb3:2  A3:3 -:1"),
+        ("triangle", 0.18, "A3:4  F3:4  D3:4  E3:3 -:1"),
+        ("square", 0.08, arp("Dm:4 Bb:4 Gm:4 A:4", 1)),
+        ("triangle", 0.45, "D2:4  Bb1:4  G1:4  A1:3 -:1"),
+        ("drums", 0.35, bars("k:3 k:1", 4)),
     ]),
-    # Out of the dungeon: C major, rising.
+    # Out of the dungeon: C major, rising, at a march.
     "win": (112, [
-        ("square", 0.30, "C5:1 E5:1 G5:2  A5:1 G5:1 F5:2  E5:1 G5:1 C6:2  A5:1 B5:1 C6:2"),
-        ("triangle", 0.55, "C3:2 G2:2  A2:2 F2:2  C3:2 G2:2  F2:1 G2:1 C3:2"),
+        ("square", 0.26, "C5:1 E5:1 G5:2  A5:1 G5:1 F5:2  E5:1 G5:1 C6:2  A5:1 B5:1 C6:2"),
+        ("triangle", 0.20, "E4:2 D4:2  E4:2 C4:2  G4:2 D4:2  F4:1 G4:1 E4:2"),
+        ("square", 0.10, arp("C:2 G:2 Am:2 F:2 C:2 G:2 F:1 G:1 C:2", 0.5)),
+        ("triangle", 0.45, "C3:2 G2:2  A2:2 F2:2  C3:2 G2:2  F2:1 G2:1 C3:2"),
+        ("drums", 0.35, bars("k:1 h:.5 h:.5 s:1 h:.5 k:.5", 3) + " k:1 s:.5 s:.5 s:1 k:1"),
     ]),
     # Under the dungeon, for who wants it there (off as the game comes):
     # quiet and slow, darker the deeper. The upper levels, E minor,
     "upper": (72, [
-        ("triangle", 0.30, "E4:2 G4:2  B4:3 -:1  A4:2 F#4:2  E4:3 -:1  G4:2 B4:2  D5:3 -:1  C5:2 A4:2  B4:3 -:1"),
-        ("triangle", 0.40, "E2:4  E2:4  A2:4  E2:4  G2:4  D3:4  A2:4  B2:4"),
+        ("triangle", 0.28, "E4:2 G4:2  B4:3 -:1  A4:2 F#4:2  E4:3 -:1  G4:2 B4:2  D5:3 -:1  C5:2 A4:2  B4:3 -:1"),
+        ("square", 0.07, arp("Em:4 Em:4 Am:4 Em:4 G:4 D:4 Am:4 B:4", 1)),
+        ("triangle", 0.38, "E2:4  E2:4  A2:4  E2:4  G2:4  D3:4  A2:4  B2:4"),
+        ("drums", 0.18, bars("k:2 h:1 h:1", 8)),
     ]),
     # the middle ones, D minor,
     "middle": (60, [
-        ("square", 0.20, "D4:3 -:1  F4:2 E4:2  D4:3 -:1  A3:4  Bb3:3 -:1  D4:2 C4:2  A3:4  -:4"),
-        ("triangle", 0.45, "D2:4  D2:4  Bb1:4  A1:4  G1:4  Bb1:4  A1:4  A1:4"),
+        ("square", 0.18, "D4:3 -:1  F4:2 E4:2  D4:3 -:1  A3:4  Bb3:3 -:1  D4:2 C4:2  A3:4  -:4"),
+        ("square", 0.07, arp("Dm:4 Dm:4 Bb:4 A:4 Gm:4 Bb:4 A:4 A:4", 1)),
+        ("triangle", 0.42, "D2:4  D2:4  Bb1:4  A1:4  G1:4  Bb1:4  A1:4  A1:4"),
+        ("drums", 0.22, bars("k:2.5 k:.5 h:1", 8)),
     ]),
-    # and the last, C minor.
+    # and the last, C minor, with a pulse like a heart.
     "lower": (52, [
-        ("square", 0.18, "C4:2 Eb4:2  D4:3 -:1  C4:2 Ab3:2  G3:4  C4:2 Eb4:2  F4:3 -:1  Eb4:2 D4:2  C4:4"),
-        ("triangle", 0.50, "C2:4  G1:4  Ab1:4  G1:4  C2:4  F1:4  G1:4  C2:4"),
+        ("square", 0.16, "C4:2 Eb4:2  D4:3 -:1  C4:2 Ab3:2  G3:4  C4:2 Eb4:2  F4:3 -:1  Eb4:2 D4:2  C4:4"),
+        ("square", 0.06, arp("Cm:4 G:4 Ab:4 G:4 Cm:4 Fm:4 G:4 Cm:4", 0.5)),
+        ("triangle", 0.45, "C2:4  G1:4  Ab1:4  G1:4  C2:4  F1:4  G1:4  C2:4"),
+        ("drums", 0.28, bars("k:.5 k:1.5 -:2", 8)),
     ]),
+}
+DRUMS = {
+    "k": [("triangle", 140, 45, 0.09, 1.0, 0.0)],
+    "s": [("noise", 3000, 1200, 0.08, 0.8, 0.0)],
+    "h": [("noise", 8000, 6000, 0.025, 0.45, 0.0)],
 }
 STEPS = {"C": -9, "D": -7, "E": -5, "F": -4, "G": -2, "A": 0, "B": 2}
 
@@ -197,6 +248,10 @@ def tune(beats, voices, rng):
             seconds = float(length) * beat
             if name == "-":
                 parts.append(("rest", 0, 0, seconds, 0, 0))
+            elif wave_ == "drums":
+                hit = [(part[0], part[1], part[2], min(part[3], seconds), part[4] * volume, 0.0) for part in DRUMS[name]]
+                parts += hit
+                parts.append(("rest", 0, 0, seconds - sum(part[3] for part in hit), 0, 0))
             else:
                 hz = pitch(name)
                 # Struck, then let go a little before the next.
