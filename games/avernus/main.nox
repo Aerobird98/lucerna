@@ -596,7 +596,7 @@ class Game {
     }
     if actor == self.hero {
       var burdened = if actor.load > actor.strength { texts.get("message.pickUp.burdened") } else { "" };
-      self.log->add(texts.fill("message.pickUp.you", [item = held->name(self.lore), place = ui.label(actor.backpack->find(held)), ready = ready, burdened = burdened]));
+      self.log->add(texts.sentences([texts.fill("message.pickUp.you", [item = held->name(self.lore), place = ui.label(actor.backpack->find(held))]), ready, burdened]));
       self->sound("pickup", actor);
     } else if self->sees(actor) {
       self->say(texts.fill("message.pickUp.it", [Actor = actor.Name, name = name]));
@@ -694,15 +694,15 @@ class Game {
         break;
       }
     }
-    var what = texts.get("message.barrel.empty");
+    var what = "empty";
     if held.item == true {
-      what = texts.get("message.barrel.item");
+      what = "item";
       self->place(items.random(self.dice, self.level.depth, monsters.BREEDS->keys(), nil), x, y);
     } else if held.gas != nil {
-      what = texts.fill("message.barrel.gas", [gas = terrain.GASES[held.gas].name]);
+      what = "gas";
       terrain.release(self, held.gas, x, y, rules.terrain.cask.gas);
     } else if held.water == true {
-      what = texts.get("message.barrel.water");
+      what = "water";
       for dy in range(-1, 2) {
         for dx in range(-1, 2) {
           if self.level->tile(x + dx, y + dy) == level.FLOOR { self.level->setTile(x + dx, y + dy, level.WATER); }
@@ -710,7 +710,8 @@ class Game {
       }
     }
     self->count("barrel: %(if held.item == true { "item" } else if held.gas != nil { held.gas } else if held.water == true { "water" } else { "empty" })");
-    self->report(actor, texts.fill("message.barrel.you", [what = what]), texts.fill("message.barrel.it", [Actor = actor.Name, what = what]));
+    var gas = if held.gas != nil { terrain.GASES[held.gas].name } else { "" };
+    self->report(actor, texts.fill("message.barrel.you.%(what)", [gas = gas]), texts.fill("message.barrel.it.%(what)", [Actor = actor.Name, gas = gas]));
     for monster in self.monsters {
       if monster == actor or not monster->alive() or math.max(math.abs(monster.x - x), math.abs(monster.y - y)) > rules.terrain.cask.noise { continue; }
       if monster.asleep { monster->wake(self); }
@@ -746,7 +747,7 @@ class Game {
     if trap != nil {
       self.level.traps[i] = nil;
       self->count("chest trap: %(trap)");
-      terrain.trip(self, actor, trap, texts.get("message.chest.click"), texts.get("message.chest.click"));
+      terrain.trip(self, actor, trap, "lock", "lock");
     }
   }
 
@@ -818,7 +819,7 @@ class Game {
         var news = self->witnessItem(actor, item, actor.x, actor.y);
         item.revealed = true;
         var known = if news { texts.fill("message.item.isKnown", [item = item->name(self.lore)]) } else { "" };
-        self->report(actor, texts.fill("message.item.putOn.you", [name = name, known = known]), texts.fill("message.item.putOn.it", [Actor = actor.Name, name = name, known = known]));
+        self->report(actor, texts.sentences([texts.fill("message.item.putOn.you", [name = name]), known]), texts.sentences([texts.fill("message.item.putOn.it", [Actor = actor.Name, name = name]), known]));
         return turn.succeed();
       }
     }
@@ -842,7 +843,7 @@ class Game {
     if kind.category == "potion" or kind.category == "scroll" { self->take(actor, item); }
     var news = self->witnessItem(actor, item, actor.x, actor.y);
     var known = if news { texts.fill("message.item.isKnown", [item = plain(item->name(self.lore))]) } else { "" };
-    self->report(actor, texts.fill("message.item.use.you", [verb = verb, name = name, known = known]), texts.fill("message.item.use.it", [Actor = actor.Name, verbs = texts.third(verb), name = name, known = known]));
+    self->report(actor, texts.sentences([texts.fill("message.item.use.you", [verb = verb, name = name]), known]), texts.sentences([texts.fill("message.item.use.it", [Actor = actor.Name, verbs = texts.third(verb), name = name]), known]));
     self->sound(if verb == "drink" or verb == "read" { verb } else { "zap" }, actor);
     if kind.bolt != nil { self->bolt(actor, items.BOLTS[kind.bolt], target); } else { self->affect(actor, item, target); }
     return turn.succeed();
@@ -1425,7 +1426,7 @@ class Game {
     var news = self->witnessItem(actor, item, x, y);
     var known = if news { texts.fill("message.item.wasKnown", [item = item->name(self.lore)]) } else { "" };
     if seen {
-      self->say(texts.fill("message.shatters", [Item = texts.capital(name), known = known]));
+      self->say(texts.sentences([texts.fill("message.shatters", [Item = texts.capital(name)]), known]));
       self->sound("shatter", nil);
     }
     for dy in range(-1, 2) {
