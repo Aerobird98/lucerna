@@ -61,7 +61,7 @@ def BLUEPRINTS = [
   // Goblins around their loot, awake, from where goblins live.
   [
     name = "goblin camp", site = "room", away = true,
-    count = fun(map, sites) { return if map.depth >= monsters.BREEDS.goblin.depth { 0.8 } else { 0 }; },
+    count = fun(map, sites) { return if map.depth >= monsters.BREEDS.goblin.depth { 0.6 } else { 0 }; },
     features = [
       [pack = true, breed = "goblin", size = [2, 3], where = "any"],
       [item = true, where = "spread", count = 2],
@@ -411,6 +411,9 @@ fun build(game) {
     if #sites == 0 { continue; }
     // A count with a fraction is one more by that chance.
     var count = blueprint.count(map, #sites);
+    // (The mood of the level may have more or fewer of a machine.)
+    var share = level.MOODS[map.mood].machines;
+    if share != nil and share[blueprint.name] != nil { count *= share[blueprint.name]; }
     var whole = math.floor(count);
     if dice->chance(count - whole) { whole += 1; }
     // One that claims takes the next free site; the rest go round their
