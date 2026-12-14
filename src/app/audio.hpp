@@ -23,7 +23,12 @@ class Audio {
     // 0 to 1. A file that cannot be read as a WAV is left out, and said so
     // once on stderr.
     void play(const std::string &file, double volume);
-    // Every frame: lets go of the sounds that have ended.
+    // Plays the file again and again, or changes how loud it is if it
+    // plays already; the volume gets there in fade seconds. A volume of 0
+    // ends it once it has faded. An empty name means every loop.
+    void loop(const std::string &file, double volume, double fade);
+    // Every frame: lets go of the sounds that have ended, and keeps the
+    // loops fed and fading.
     void update();
 
    private:
@@ -33,12 +38,24 @@ class Audio {
         Uint32 length = 0;
     };
 
+    struct Loop {
+        SDL_AudioStream *stream = nullptr;
+        const Clip *clip = nullptr;
+        double gain = 0;    // As loud as it is now,
+        double target = 0;  // as loud as it is to be,
+        double speed = 0;   // and how much nearer it gets a second.
+    };
+
     bool open();
+    const Clip *clip(const std::string &file);
+    void feed(Loop &loop);
 
     SDL_AudioDeviceID device_ = 0;
     bool tried_ = false;
     std::unordered_map<std::string, Clip> clips_;
     std::vector<SDL_AudioStream *> playing_;
+    std::unordered_map<std::string, Loop> loops_;
+    Uint64 last_ = 0;  // When update last ran, in milliseconds.
 };
 
 }  // namespace lucerna

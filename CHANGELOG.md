@@ -5,6 +5,14 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.82.0 (2026-12-14)
+
+- Avernus: every level has an ambience by its mood (`ambience` in `level.MOODS`, a key of `sounds.LOOPS`): a far rumble, water and drops, a draught, a hollow hum with echoing drops, dry grass stirring. Five loops of eight seconds made by `art/sounds.py` (`LOOPS`: layers of the same parts, the end blended into the start); they give way to one another in two seconds and are silent on the title screen and at the end
+
+## 0.81.0 (2026-12-14)
+
+- `sound.loop(name, volume?, fade?)` plays a file again and again and fades to the volume asked for, and `sound.stop(name?, fade?)` fades one loop out, or all of them
+
 ## 0.80.2 (2026-12-14)
 
 - Avernus: the tile view is what the game starts in, and the view chosen with F2 is kept between games
