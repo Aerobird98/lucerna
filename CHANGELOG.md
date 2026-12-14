@@ -5,6 +5,11 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.70.0 (2026-12-14)
+
+- Avernus: with tiles on, the level, the items and the traps are drawn with the signs of the font in the colours of the palette: walls, doors, the wall with a torch, floor, waters, chasm, bridge, altar, cage, barricade, traps, weapons, armours, rings, staffs and wands. The pictures drawn for them are gone from the sheet; it keeps only what the font has no sign for
+- Avernus: a potion is one of the font's four flasks and a scroll one of its four, by its look and never by what it does; the spear and the javelin take the font's spear; the icon of explore is a sign of the font
+
 ## 0.69.0 (2026-12-14)
 
 - Avernus: the icons of the interface are signs of the font where it has one: auto, the pack, the stairs, the messages, the menu, back, and the controls of a replay but the pause. The pictures drawn for them are gone from the sheet

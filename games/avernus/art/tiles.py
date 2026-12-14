@@ -1,12 +1,14 @@
 # Draws games/avernus/sheet.png, all the game draws with in one picture:
 # the font on top (art/font.png, 16 by 16 glyphs of 8 pixels: the 8 pixel
 # font of Bob Nystrom's Hauberk, see art/font.COPYRIGHT) and
-# the tiles under it, 8 pixels a side, in rows of 16: the level's from
-# tile 0 (see TILES in level.nox), the icons of the commands from tile 32
-# (see COMMANDS in ui.nox) and the buttons of a controller from tile 48
-# (see GLYPHS there), the icons of a replay, and then the pictures of
-# the items and the traps, which the game finds by
-# sprites.nox, written here too. Every colour is one of palette.nox.
+# the tiles under it, 8 pixels a side, in rows of 16. Most of what the
+# game shows is a sign of the font in a colour; the tiles are only what
+# the font has no sign for: the level's from tile 0 (see TILES in
+# level.nox), the icons of the commands from tile 32 (see COMMANDS in
+# ui.nox) and the buttons of a controller from tile 48 (see GLYPHS
+# there), the icons of a replay, and then the pictures of some items,
+# which the game finds by sprites.nox, written here too. Every colour is
+# one of palette.nox.
 #
 #   python3 games/avernus/art/tiles.py
 import os
@@ -80,76 +82,6 @@ PALETTE = {c: None if name is None else COLOURS[name] for c, name in PALETTE.ite
 for ink, button in ["k1", "k2", "k3", "k4", "Ji", "eK", "75", "85", "65", "15"]:
     assert contrast(PALETTE[ink], PALETTE[button]) >= 4.5, (ink, button, contrast(PALETTE[ink], PALETTE[button]))
 
-WALL = [
-    "SSSdSSSS",
-    "sssdssss",
-    "dddddddd",
-    "SdSSSSdS",
-    "sdssssds",
-    "dddddddd",
-    "SSSSdSSS",
-    "ssssdsss",
-]
-FLOOR = [
-    "........",
-    "........",
-    "........",
-    "...f....",
-    "........",
-    "........",
-    "........",
-    "........",
-]
-DOOR = [
-    "dWWWWWWd",
-    "dwwwwwwd",
-    "dwwwwwwd",
-    "dwwwwyyd",
-    "dwwwwwwd",
-    "dwwwwwwd",
-    "dwwwwwwd",
-    "dWWWWWWd",
-]
-OPEN_DOOR = [
-    "dW.....d",
-    "dw.....d",
-    "dw.....d",
-    "dw.....d",
-    "dw.....d",
-    "dw.....d",
-    "dw.....d",
-    "dW.....d",
-]
-# The stairs are the sign of the font.
-STAIRS = [
-    "........",
-    "..ee....",
-    "...ee...",
-    "....ee..",
-    "...ee...",
-    "..ee....",
-    "........",
-    "........",
-]
-def torch(flame):
-    rows = [list(r) for r in WALL]
-    for y, row in enumerate(flame):
-        for x, c in enumerate(row):
-            if c != ".":
-                rows[y][x] = c
-    return ["".join(r) for r in rows]
-TORCH = [
-    torch(["...y....", "....y...", "...oo...", "........", "...ww...", "...ww...", "...ww...", "........"]),
-    torch(["....y...", "...y....", "...oo...", "........", "...ww...", "...ww...", "...ww...", "........"]),
-    torch(["...y....", "...yy...", "...oo...", "........", "...ww...", "...ww...", "...ww...", "........"]),
-]
-FUNGUS = [
-    ["........", "........", "...t....", ".t.t.t..", "..tTt...", "...T....", "........", "........"],
-]
-GRASS = [
-    ["..g.....", "..g.....", "......g.", "......g.", "g.......", "g.......", "....g...", "....g..."],
-    ["...g....", "..g.....", ".....g..", "......g.", ".g......", "g.......", "...g....", "....g..."],
-]
 VENT = [
     ["........", "..VVVV..", ".VvvvvV.", ".VvkkvV.", ".VvkkvV.", ".VvvvvV.", "..VVVV..", "........",],
     ["...A....", "..VVAV..", ".VvvvvV.", ".VvkAvV.", ".VvAkvV.", ".VvvvvV.", "..VVVV..", "........",],
@@ -160,88 +92,8 @@ FIRE = [
     ["..y.....", "..oy..y.", ".yoo.yo.", ".oorrooy", "yorrrroo", "oorrrroo", "orrrrrro", ".rrrrrr.",],
 ]
 
-LOCKED = [
-    "dIIIIIId",
-    "diiiiiid",
-    "diiiiiid",
-    "diiiiJJd",
-    "diiiiiid",
-    "diiiiiid",
-    "diiiiiid",
-    "dIIIIIId",
-]
-ALTAR = [
-    "........",
-    "........",
-    "aaaaaaaa",
-    ".aA..aA.",
-    ".aA..aA.",
-    ".aA..aA.",
-    ".aA..aA.",
-    "........",
-]
-CAGE = [
-    "IIIIIII.",
-    "i.i.i.i.",
-    "i.i.i.i.",
-    "IIIIIII.",
-    "i.i.i.i.",
-    "i.i.i.i.",
-    "IIIIIII.",
-    "........",
-]
-BARRICADE = [
-    "..wwww..",
-    ".wwwwww.",
-    "..wwww..",
-    ".w....w.",
-    ".ww.w.w.",
-    ".ww.w.w.",
-    "..wwww..",
-    "........",
-]
-WATER = [
-    ["........", "..bb..b.", ".b..bb..", "........", "..bb..b.", ".b..bb..", "........", "........",],
-    ["........", "b...bb..", "...b..bb", "........", "b...bb..", "...b..bb", "........", "........",],
-]
-DEEP = [
-    ["nnnnnnnn", "nnBBnnBn", "nBnnBBnn", "nnnnnnnn", "nnBBnnBn", "nBnnBBnn", "nnnnnnnn", "nnnnnnnn",],
-    ["nnnnnnnn", "BnnnBBnn", "nnnBnnBB", "nnnnnnnn", "BnnnBBnn", "nnnBnnBB", "nnnnnnnn", "nnnnnnnn",],
-]
-CHASM = [
-    "...cc.c.",
-    "cc..c...",
-    ".c....cc",
-    "..cc...c",
-    "...c.cc.",
-    "cc....c.",
-    ".ccc....",
-    "...c.cc.",
-]
-BRIDGE = [
-    "wwwwwwww",
-    "........",
-    "wwwwwwww",
-    "........",
-    "wwwwwwww",
-    "........",
-    "wwwwwwww",
-    "........",
-]
-TRAP = [
-    "........",
-    "...rr...",
-    "...rr...",
-    "..rrrr..",
-    "..rrrr..",
-    ".rrrrrr.",
-    ".rrrrrr.",
-    "........",
-]
-
 # The icons of the commands, in the order of ICONS in ui.nox.
 ICONS = {
-    "explore": ["...e....", "..eee...", ".e.e.e..", "eeeeeee.", ".e.e.e..", "..eee...", "...e....", "........"],
     "rest": ["..eee...", ".ee.....", "ee......", "ee......", "ee......", ".ee...e.", "..eeee..", "........"],
     "search": [".eee....", "e...e...", "e...e...", "e...e...", ".eee....", "....ee..", ".....ee.", "......e."],
     "throw": ["....eeee", ".....eee", "....e.ee", "...e...e", "..e.....", ".w......", "w.......", "........"],
@@ -338,63 +190,26 @@ NINTENDO.update({
 def pic(legend, rows):
     assert len(rows) == S and all(len(row) == S for row in rows), rows
     return [[None if c == "." else COLOURS[legend[c]] for c in row] for row in rows]
-# What is not known by its look until it is tried takes the colour of
-# its look in the game (the tile is tinted), so these are drawn in white
-# and a grey: a potion, a ring, a staff, a wand; and the key, golden.
+# The key, golden by the tint the game gives it.
 TINTED = {"W": "white", "G": "grey3"}
 CATEGORIES = {
-    # Two frames: the glass glints.
-    "potion": [pic(TINTED, ["........", "..GWWG..", "...WW...", "...WW...", "..W..W..", ".WGWWWW.", ".WWWWWW.", "........"]),
-               pic(TINTED, ["........", "..GWWG..", "...WW...", "...WW...", "..W..W..", ".WWWWGW.", ".WWWWWW.", "........"])],
-    "ring": pic(TINTED, ["........", ".....W..", "...GGWG.", "..G..G..", "..G..G..", "...GG...", "........", "........"]),
-    "staff": pic(TINTED, [".....WW.", "....WWW.", "..G.WW..", "...G....", "..G.G...", ".G......", "G.......", "........"]),
-    "wand": pic(TINTED, [".....W..", "..W.W..W", "....WW..", "....WW.W", "...G....", "..GG....", ".GG.....", "........"]),
     "key": pic(TINTED, ["........", ".WW.....", "W..W....", "W..WWWWW", ".WW..W.W", "........", "........", "........"]),
-    "scroll": pic({"P": "stone4", "p": "stone2", "k": "stone1"}, ["........", "...PPPp.", "..PPPP..", "..PkPP..", "..PPkP..", "..PPPP..", ".pPPP...", "........"]),
 }
-def dagger(light, dark):
-    return pic({"i": light, "I": dark, "y": "gold3", "w": "orange1"}, ["........", "..i.....", "..iI....", "...yIy..", "....w...", "...w.w..", "........", "........"])
-def sword(light, dark):
-    return pic({"i": light, "I": dark, "y": "gold3", "w": "orange1"}, ["......i.", ".....iI.", "....iI..", "...iI...", "y.iI....", ".yI.....", "w.y.....", "........"])
 def arrows(tip):
     return pic({"t": tip, "w": "orange1", "f": "grey4"}, ["........", "....t..t", "...w..w.", "..w..w..", ".w..w...", "f..f....", "........", "........"])
-def armour(dark, light, rows):
-    return pic({"a": dark, "A": light}, rows)
 STEEL = {"i": "slate4", "I": "slate2", "w": "orange1", "W": "orange1", "s": "grey3", "r": "red2", "y": "yellow4", "o": "orange3", "l": "stone2", "b": "sky4", "B": "sky3", "g": "grey2"}
 KINDS = {
-    "dagger": dagger("slate4", "slate2"), "venom": dagger("green4", "green2"),
-    "sword": sword("slate4", "slate2"), "flame": sword("yellow4", "orange2"),
-    "axe": pic(STEEL, ["...iI...", "..iI....", "..i.w.i.", "...w.iI.", "..w.II..", ".w......", "w.......", "........"]),
     "chill": pic(STEEL, ["....b.b.", "...bbbbb", "....bBb.", "...bbbbb", "...wb.b.", "..w.....", ".w......", "w......."]),
-    "torch": pic(STEEL, ["...y.y..", "...yoy..", "..yoroy.", "...oro..", "..ww.o..", ".ww.....", "ww......", "........"]),
     "knives": pic(STEEL, ["........", "........", "..i...i.", ".iI..iI.", ".I...I..", "w...w...", "........", "........"]),
-    "spears": pic(STEEL, [".......i", "......iI", ".....w..", "....w...", "...w....", "..w.....", ".w......", "w......."]),
-    "javelins": pic(STEEL, ["...i....", "..iIi...", "...W....", "...W....", "...r....", "...W....", "...W....", "...W...."]),
     "shortbow": pic(STEEL, ["........", "..WW....", "..s.W...", "..s..W..", "..s..W..", "..s.W...", "..WW....", "........"]),
     "longbow": pic(STEEL, ["..ww....", "..s.w...", "..s..w..", "..s...w.", "..s...w.", "..s..w..", "..s.w...", "..ww...."]),
-    "crossbow": pic(STEEL, ["i..WWWW.", ".WWW.s..", ".WW.s...", "WW.w....", "W.s.w...", "Ws...w..", "W.....w.", "........"]),
-    "sling": pic(STEEL, ["........", "..ll....", ".l..l.s.", ".l..l.s.", ".l...s..", ".l......", ".l......", "........"]),
     "arrows": arrows("slate4"), "firearrows": arrows("orange3"), "poisonarrows": arrows("green3"), "slowarrows": arrows("sky3"),
-    "stones": pic(STEEL, ["........", "........", "........", "........", "...sg...", "..sggg..", "...ggg..", "........"]),
-    "leather": armour("orange1", "orange2", ["........", ".aa..aa.", ".aAAAAa.", "..aAAa..", "..aAAa..", "..aAAa..", "..aaaa..", "........"]),
-    "scale": armour("slate2", "slate4", ["........", ".aa..aa.", ".aAaAaa.", "..AaAa..", "..aAaA..", "..AaAa..", "..aaaa..", "........"]),
-    "banded": armour("slate2", "slate4", ["........", ".aa..aa.", ".AAAAAA.", "..aaaa..", "..AAAA..", "..aaaa..", "..AAAA..", "........"]),
-}
-# A trap found: a spike in the colour of what it lets out, a bell that
-# rings, and a hatch.
-def spike(dark, light):
-    return pic({"c": dark, "C": light}, ["........", "...Cc...", "...cc...", "..Cccc..", "..cccc..", ".cccccc.", ".cccccc.", "........"])
-TRAPS = {
-    "caustic": spike("lime2", "lime4"), "confusion": spike("violet2", "violet4"), "fire": spike("red2", "yellow4"),
-    "smoke": spike("grey2", "grey4"), "paralysis": spike("yellow2", "yellow4"), "spores": spike("magenta2", "magenta4"),
-    "alarm": pic({"c": "gold3", "C": "yellow4"}, ["...C....", "..ccc...", "..cCc...", ".ccCcc..", ".ccccc..", "ccccccc.", "...C....", "........"]),
-    "trapdoor": pic({"w": "orange1", "d": "stone1", "k": "grey0"}, ["........", ".wwwwww.", ".wddddw.", ".wdkkdw.", ".wdkkdw.", ".wddddw.", ".wwwwww.", "........"]),
 }
 
 # The tiles stand still: of those drawn in frames only the first is on the
-# sheet. The game can move a tile (`frames` in TILES of level.nox, `moving`
-# in sprites.nox); to move one again, put all its frames here.
-TILES = [WALL, FLOOR, DOOR, OPEN_DOOR, STAIRS, TORCH[0], FUNGUS[0], GRASS[0], VENT[0], FIRE[0], LOCKED, ALTAR, CAGE, BARRICADE, WATER[0], DEEP[0], CHASM, BRIDGE, TRAP]
+# sheet. The game can move a tile (`MOVING` in level.nox, `moving` in
+# sprites.nox); to move one again, put all its frames here.
+TILES = [VENT[0], FIRE[0]]
 FIRST_ICON = 32
 assert len(TILES) <= FIRST_ICON
 TILES += [EMPTY] * (FIRST_ICON - len(TILES)) + list(ICONS.values())
@@ -407,7 +222,7 @@ TILES += list(REPLAY.values())
 SPRITES = len(TILES)
 where = {}
 moving = []
-for group, pictures in [("categories", CATEGORIES), ("kinds", KINDS), ("traps", TRAPS)]:
+for group, pictures in [("categories", CATEGORIES), ("kinds", KINDS)]:
     where[group] = {}
     for key, picture in pictures.items():
         where[group][key] = len(TILES)
@@ -421,11 +236,11 @@ for group, pictures in [("categories", CATEGORIES), ("kinds", KINDS), ("traps", 
 for i in range(SPRITES, len(TILES)):
     assert sum(1 for row in TILES[i] for c in row if c is not None and contrast(c) >= 3) >= 8, i
 with open(os.path.join(here, "..", "sprites.nox"), "w", newline="\n") as out:
-    out.write("// Where the pictures of the items and the traps\n")
+    out.write("// Where the pictures of the items that have one\n")
     out.write("// are among the tiles of the sheet, by their keys. Written by\n")
     out.write("// art/tiles.py with the sheet: change it there, not here.\n")
     out.write("return [\n")
-    groups = ["  %s = [%s]" % (group, ", ".join("%s = %d" % pair for pair in where[group].items())) for group in ["categories", "kinds", "traps"]]
+    groups = ["  %s = [%s]" % (group, ", ".join("%s = %d" % pair for pair in where[group].items())) for group in ["categories", "kinds"]]
     groups.append("  // Those that move: [tile, frames, seconds a frame].\n  moving = [%s]" % ", ".join("[%d, %d, %s]" % one for one in moving))
     out.write(",\n".join(groups) + "\n];\n")
 assert len(GLYPHS) == 16
