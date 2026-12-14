@@ -5,6 +5,10 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.80.2 (2026-12-14)
+
+- Avernus: the tile view is what the game starts in, and the view chosen with F2 is kept between games
+
 ## 0.80.1 (2026-12-14)
 
 - Avernus: fewer goblin camps (0.6 a level, was 0.8), and the hollow level is easier: 0.6 of the usual packs (was 0.7), no more shades than elsewhere, and half the goblin camps (a mood may now scale the count of a machine with `machines`). Saved games of 0.80 do not go on

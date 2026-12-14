@@ -52,7 +52,7 @@ click, and a button of a controller or of the phone's screen:
 | `?` | Help: every command, as a list to choose from. |
 | `escape` | The menu: help, tiles, the layout, saving and leaving. |
 
-F2 changes between characters and tiles, F3 between the two layouts, and
+F2 changes between tiles (as it starts) and characters, F3 between the two layouts, and
 F5 loads the game's scripts again.
 
 The game saves itself as it goes and when it is left, and goes on from
