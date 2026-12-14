@@ -97,6 +97,8 @@ start (`replay`), at any speed, forward and back.
 - **Styles**: a level is cut into two or three quarters side by side,
   each built another way: halls, a crypt, a cave or a ruin. A style is a
   line of `STYLES` in `level.nox`, after the architects of Hauberk.
+  Rooms drawn by hand (`rooms.nox`) may belong to a style, and are
+  furnished: statues, tables, chairs, barrels, cobwebs.
 - **Moods**: a level may be flooded (a lake over a good part of it, with
   fords across), riven (a long chasm with bridges over it), hollow (one cave
   from end to end, with doors only in its narrows) or overgrown (fields of
