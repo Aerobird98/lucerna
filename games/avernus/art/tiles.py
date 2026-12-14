@@ -82,22 +82,20 @@ PALETTE = {c: None if name is None else COLOURS[name] for c, name in PALETTE.ite
 for ink, button in ["k1", "k2", "k3", "k4", "Ji", "eK", "75", "85", "65", "15"]:
     assert contrast(PALETTE[ink], PALETTE[button]) >= 4.5, (ink, button, contrast(PALETTE[ink], PALETTE[button]))
 
-VENT = [
-    ["........", "..VVVV..", ".VvvvvV.", ".VvkkvV.", ".VvkkvV.", ".VvvvvV.", "..VVVV..", "........",],
-    ["...A....", "..VVAV..", ".VvvvvV.", ".VvkAvV.", ".VvAkvV.", ".VvvvvV.", "..VVVV..", "........",],
-]
-FIRE = [
-    ["...y....", "..yoy...", ".yooy.y.", ".oorroy.", "yorrroo.", "oorrrroo", "orrrrrro", ".rrrrrr.",],
-    ["....y...", ".y.yoy..", ".yooyo..", "yoorroo.", "oorrrroy", "oorrrroo", "orrrrrro", ".rrrrrr.",],
-    ["..y.....", "..oy..y.", ".yoo.yo.", ".oorrooy", "yorrrroo", "oorrrroo", "orrrrrro", ".rrrrrr.",],
-]
+# Signs of our own in cells the font leaves empty, drawn as its own are
+# (one colour, 7 by 7 from the top left); the game writes them by the
+# character of the cell (code page 437) and gives them a colour.
+SIGNS = {
+    224: ["........", "..###...", ".##.##..", ".#...#..", ".##.##..", "..###...", "........", "........"],  # vent
+    225: ["........", "..####..", ".##..#..", ".#..#...", ".#.#....", ".##.....", "........", "........"],  # short bow
+    226: ["..#####.", ".##...#.", "##...#..", "#...#...", "#..#....", "#.#.....", "##......", "........"],  # long bow
+    229: [".####...", "##..##..", "#....#..", "##..##..", ".#####..", "....###.", ".....##.", "........"],  # search
+    230: ["........", "..###...", ".#...#..", "#..#..#.", ".#...#..", "..###...", "........", "........"],  # look
+}
 
 # The icons of the commands, in the order of ICONS in ui.nox.
 ICONS = {
     "rest": ["..eee...", ".ee.....", "ee......", "ee......", "ee......", ".ee...e.", "..eeee..", "........"],
-    "search": [".eee....", "e...e...", "e...e...", "e...e...", ".eee....", "....ee..", ".....ee.", "......e."],
-    "moves": ["...y....", "...y....", ".y.y.y..", "..yyy...", "yyyyyyy.", "..yyy...", ".y.y.y..", "...y...."],
-    "look": ["........", "..eeee..", ".e....e.", "e..bb..e", "e..bb..e", ".e....e.", "..eeee..", "........"],
 }
 EMPTY = ["........"] * 8
 
@@ -194,17 +192,12 @@ TINTED = {"W": "white", "G": "grey3"}
 CATEGORIES = {
     "key": pic(TINTED, ["........", ".WW.....", "W..W....", "W..WWWWW", ".WW..W.W", "........", "........", "........"]),
 }
-STEEL = {"i": "slate4", "I": "slate2", "w": "orange1", "W": "orange1", "s": "grey3", "r": "red2", "y": "yellow4", "o": "orange3", "l": "stone2", "b": "sky4", "B": "sky3", "g": "grey2"}
-KINDS = {
-    "chill": pic(STEEL, ["....b.b.", "...bbbbb", "....bBb.", "...bbbbb", "...wb.b.", "..w.....", ".w......", "w......."]),
-    "shortbow": pic(STEEL, ["........", "..WW....", "..s.W...", "..s..W..", "..s..W..", "..s.W...", "..WW....", "........"]),
-    "longbow": pic(STEEL, ["..ww....", "..s.w...", "..s..w..", "..s...w.", "..s...w.", "..s..w..", "..s.w...", "..ww...."]),
-}
+KINDS = {}
 
 # The tiles stand still: of those drawn in frames only the first is on the
 # sheet. The game can move a tile (`MOVING` in level.nox, `moving` in
 # sprites.nox); to move one again, put all its frames here.
-TILES = [VENT[0], FIRE[0]]
+TILES = []
 FIRST_ICON = 32
 assert len(TILES) <= FIRST_ICON
 TILES += [EMPTY] * (FIRST_ICON - len(TILES)) + list(ICONS.values())
@@ -235,7 +228,7 @@ with open(os.path.join(here, "..", "sprites.nox"), "w", newline="\n") as out:
     out.write("// are among the tiles of the sheet, by their keys. Written by\n")
     out.write("// art/tiles.py with the sheet: change it there, not here.\n")
     out.write("return [\n")
-    groups = ["  %s = [%s]" % (group, ", ".join("%s = %d" % pair for pair in where[group].items())) for group in ["categories", "kinds"]]
+    groups = ["  %s = [%s]" % (group, ", ".join("%s = %d" % pair for pair in where[group].items()) or "=") for group in ["categories", "kinds"]]
     groups.append("  // Those that move: [tile, frames, seconds a frame].\n  moving = [%s]" % ", ".join("[%d, %d, %s]" % one for one in moving))
     out.write(",\n".join(groups) + "\n];\n")
 assert len(GLYPHS) == 16
@@ -244,6 +237,14 @@ font = Image.open(os.path.join(here, "font.png")).convert("RGBA")
 assert font.size == (16 * S, 16 * S)
 image = Image.new("RGBA", (16 * S, 16 * S + (len(TILES) + 15) // 16 * S), (0, 0, 0, 0))
 image.paste(font, (0, 0))
+for cell, rows in SIGNS.items():
+    left, top = cell % 16 * S, cell // 16 * S
+    assert all(font.getpixel((left + x, top + y))[3] == 0 or max(font.getpixel((left + x, top + y))[:3]) == 0 for x in range(S) for y in range(S)), cell
+    assert len(rows) == S and all(len(row) == S for row in rows), cell
+    for y, row in enumerate(rows):
+        for x, c in enumerate(row):
+            if c == "#":
+                image.putpixel((left + x, top + y), (255, 255, 255, 255))
 for i, tile in enumerate(TILES):
     assert len(tile) == S and all(len(r) == S for r in tile), i
     for y, row in enumerate(tile):
