@@ -24,7 +24,15 @@ def LOOPS = [
   fire = ["loop-fire", 0.6], lapping = ["loop-lapping", 0.4], heart = ["loop-heart", 0.8]
 ];
 // The tunes: music where a screen has one (the title, the end of a game).
-def TUNES = [title = ["tune-title", 0.5], death = ["tune-death", 0.5], win = ["tune-win", 0.5]];
+// Three more go under the dungeon, for who wants music there: UNDER says
+// down to which depth each plays.
+def TUNES = [
+  title = ["tune-title", 0.5], death = ["tune-death", 0.5], win = ["tune-win", 0.5],
+  upper = ["tune-upper", 0.3], middle = ["tune-middle", 0.3], lower = ["tune-lower", 0.3]
+];
+def UNDER = [[3, "upper"], [6, "middle"], [99, "lower"]];
+// Where music plays: the player's choice, "screens" as the game comes.
+def MUSIC = ["screens", "everywhere", "off"];
 def FADE = 2;   // Seconds one ambience takes to give way to another.
 
 // Whether sounds play at all: the player's choice.
@@ -46,8 +54,21 @@ fun ambience(name) {
 
 // The tune from now on (nil: none), asked for like the ambience.
 var tune = nil;
-fun music(name) {
+var musical = "screens";
+fun tunes() { return musical; }
+fun setTunes(where) { musical = if where in MUSIC { where } else { "screens" }; }
+// The tune of a depth of the dungeon.
+fun under(depth) {
+  for band in UNDER {
+    if depth <= band[0] { return band[1]; }
+  }
+  return nil;
+}
+
+// `deep`: it is the dungeon that asks, not a screen.
+fun music(name, deep) {
   if name != nil and TUNES[name] == nil { name = nil; }
+  if musical == "off" or (deep and musical != "everywhere") { name = nil; }
   if name == tune { return; }
   if tune != nil { sound.stop(file(TUNES[tune]), 1); }
   tune = name;
@@ -89,4 +110,4 @@ fun play(name) {
   sound.play("sounds/%(one[0]).wav", one[1]);
 }
 
-return [SOUNDS = SOUNDS, LOOPS = LOOPS, TUNES = TUNES, ambience = ambience, music = music, layer = layer, play = play, set = set, enabled = enabled];
+return [SOUNDS = SOUNDS, LOOPS = LOOPS, TUNES = TUNES, ambience = ambience, music = music, MUSIC = MUSIC, tunes = tunes, setTunes = setTunes, under = under, layer = layer, play = play, set = set, enabled = enabled];

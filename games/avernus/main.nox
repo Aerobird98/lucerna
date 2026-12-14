@@ -55,6 +55,7 @@ def REPORT = "avernus.report"; // and what came of them.
 def SAVE = "avernus.save";   // The saved game (see Game.save).
 def SNAPSHOT = "avernus.snapshot";   // A copy of it at a late action.
 def SOUND = "avernus.sound";   // "off" where the player wants no sounds.
+def MUSIC = "avernus.music";   // Where music plays: a line of sounds.MUSIC.
 def TILES = "avernus.tiles";   // "off" where the player wants characters.
 def GAMES = "avernus.games";   // The games gone by, newest first (see archive),
 def GAME = "avernus.game.";    // and the actions of each, by its number.
@@ -98,6 +99,7 @@ fun arrange(name) {
 
 // Sounds play unless the player turned them off (the menu of the game).
 sounds.set(store.read(SOUND) != "off");
+sounds.setTunes(store.read(MUSIC));
 
 // The layout chosen before, or the one that suits what the game runs on.
 fun chosen() {
@@ -2327,6 +2329,10 @@ fun menuKey(name) {
         sounds.set(not sounds.enabled());
         store.write(SOUND, if sounds.enabled() { "on" } else { "off" });
       }
+      "f6" {
+        sounds.setTunes(sounds.MUSIC[(sounds.MUSIC->find(sounds.tunes()) + 1) % #sounds.MUSIC]);
+        store.write(MUSIC, sounds.tunes());
+      }
       "q" { leave(); }
     }
     return;
@@ -2705,15 +2711,14 @@ fun update(seconds) {
   sounds.ambience(if quiet { nil } else { level.MOODS[game.level.mood].ambience });
   listen(quiet);
   // And the music of the screens that have one.
-  sounds.music(if menu == nil {
-    nil
-  } else if menu.mode == "ending" {
-    if game.won { "win" } else { "death" }
-  } else if menu.mode in ["title", "seed", "replays"] {
-    "title"
+  // and, for who chose it, of the dungeon by its depth.
+  if menu != nil and menu.mode == "ending" {
+    sounds.music(if game.won { "win" } else { "death" }, false);
+  } else if menu != nil and menu.mode in ["title", "seed", "replays"] {
+    sounds.music("title", false);
   } else {
-    nil
-  });
+    sounds.music(if quiet { nil } else { sounds.under(game.level.depth) }, true);
+  }
   // The end of a game is a screen like the others.
   if (game.over or game.won) and not game.watching and not game.restoring and menu == nil { menu = [mode = "ending"]; }
   if game.restoring {
@@ -2880,7 +2885,7 @@ fun draw() {
     "log" { ui.messages(game, menu, left, top, width, ROWS - top - 1); }
     "target" { ui.aiming(game, menu, SIDEBAR + 1, LOG_ROWS, math.min(58, VIEW_WIDTH - 2), description); }
     "moves" { ui.moves(game, menu, left, top, width); }
-    "pause" { ui.pause(game, menu, middle - 12, math.max(1, (ROWS - ui.height(2, 7)) \ 2), 24, tiled, sounds.enabled()); }
+    "pause" { ui.pause(game, menu, middle - 12, math.max(1, (ROWS - ui.height(2, 8)) \ 2), 24, tiled, sounds.enabled(), sounds.tunes()); }
     "title" { ui.title(menu, COLS, ROWS, saved, saved or #gone > 0); }
     "replays" { ui.replays(menu, COLS, ROWS, saved, gone); }
     "seed" { ui.seed(menu, COLS, ROWS); }
