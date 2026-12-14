@@ -5,6 +5,10 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.86.1 (2026-12-14)
+
+- Avernus: in the tile view a barricade is the barred door of the font (cell 13) and a cage is `#`, as it is in characters; the two barrel signs are free for barrels
+
 ## 0.86.0 (2026-12-14)
 
 - `rl.dungeon` takes `quarters`: rectangles of the level built another way (`roomSize`, `caves`, `planned`, `winding`, and a `group` of plans), each room wholly in one and saying which (`room.quarter`); a plan may have a `group`. A level with no quarters comes out as before
