@@ -107,8 +107,8 @@ by what it does. The tiles stand still, though a tile can move: list it in
 `MOVING` of `level.nox`. `art/tiles.py` draws the sheet from
 `art/font.png` (the 8 pixel font of
 [Hauberk](https://github.com/munificent/hauberk), under its MIT license
-in `art/font.COPYRIGHT`) and the pictures written in it (the vent, the
-fire, some items, some icons, the buttons of three kinds of controller),
+in `art/font.COPYRIGHT`) and what is written in it (a few signs of our own, drawn into
+cells the font leaves empty; the key, two icons, the buttons of three kinds of controller),
 with the colours of `palette.nox`, and writes `sprites.nox`, by which the
 game finds a picture by the key of what it shows:
 

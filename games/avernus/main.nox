@@ -2493,6 +2493,7 @@ fun draw() {
       if not map->known(x, y) { continue; }
       var tile = map->tile(x, y);
       var look = if tiled { level.TILES[tile] } else { level.LOOKS[tile] };
+      if tiled and level.OTHERS[tile] != nil and (x * 7 + y * 13) % 2 == 1 { look = level.OTHERS[tile]; }
       // A trap found shows what it is, where it has a sign.
       if tiled and tile == level.TRAP {
         var trap = ui.trapLook(map.traps[terrain.index(map, x, y)]);
@@ -2504,7 +2505,7 @@ fun draw() {
         var color = if dreaming and (x * 7 + y * 13 + beat) % 3 == 0 { RAINBOW[(x * 31 + y * 17 + beat * 5) % #RAINBOW] } else if under { WAVES[(x * 3 + y * 5 + beat) % #WAVES] } else { look[1] };
         screen.put(SIDEBAR + vx, LOG_ROWS + vy, look[0], color, if under { palette.blue0 } else { look[2] });
         var on = terrain.look(game, x, y);
-        if on != nil and tiled and on[0] != nil { on = level.FIRE_TILE; }
+        if on != nil and tiled and on[0] != nil { on = [level.FIRE_TILE[0], on[1], nil]; }
         if on != nil { screen.put(SIDEBAR + vx, LOG_ROWS + vy, on[0], on[1], on[2]); }
       } else {
         // Remembered: the same, darker and grey.
