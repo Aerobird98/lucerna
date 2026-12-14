@@ -5,6 +5,12 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.93.0 (2026-12-14)
+
+- Avernus: the mood of a level leans to some styles (`styles` of a mood): a flooded, a riven and an overgrown level are more of ruins and caves
+- Avernus: who lives where follows the style of the place (`breeds` of a style): goblins in the halls, shades and thieves in a crypt, rats, jackals and trolls in a cave, gnolls and bloats in a ruin; it multiplies with what the mood has
+- Avernus: in the tile view a chair is the chair of the font (cell 227), and an altar takes cell 210
+
 ## 0.92.0 (2026-12-14)
 
 - Avernus: twelve more rooms drawn by hand, each for a style: a dining hall, a statue hall, a guardroom and a kitchen in the halls; tombs, cells and a shrine in a crypt; twin pools and a web den in a cave; a collapsed hall, a broken court and a fallen library in a ruin. The rooms there were belong to a style where they fit (`group` of a plan)
