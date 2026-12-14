@@ -44,7 +44,7 @@ def EFFECTS = [
     game->report(actor, if filled > 0 { texts.get("message.magic.recharge.you") } else { texts.get("message.magic.recharge.none") }, texts.fill("message.magic.recharge.it", [Actor = actor.Name]));
   },
   healing = fun(game, actor, item, target) {
-    actor.hp = actor.maxHp;
+    actor->heal(actor.maxHp);
     game->report(actor, texts.get("message.magic.heal.you"), texts.fill("message.magic.heal.it", [Actor = actor.Name]));
   },
   descent = fun(game, actor, item, target) {
@@ -61,7 +61,7 @@ def EFFECTS = [
   },
   life = fun(game, actor, item, target) {
     actor.maxHp += rules.items.life.gain;
-    actor.hp = actor.maxHp;
+    actor->heal(actor.maxHp);
     game->report(actor, texts.get("message.magic.life.you"), texts.fill("message.magic.life.it", [Actor = actor.Name]));
   },
   strength = fun(game, actor, item, target) {
