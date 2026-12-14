@@ -6,16 +6,12 @@ import math;
 import items;
 import level;
 import moves as movesData;
-import sprites;
 
 // How what is on a level shows. The hero and the monsters are always
 // the characters they are, as roguelikes have them. With tiles on (F2)
-// an item or a trap is a sign of the font, after Hauberk's, or, where the
-// font has none for it, its picture among the tiles (sprites.nox). A
-// look is [glyph, colour]. A sign with no colour here takes that of the
-// item, by which potions, rings, staffs and wands are told apart; a
-// picture has its own colours, and the colour only tints it (white
-// leaves it as it is).
+// an item or a trap is a sign of the font, after Hauberk's. A look is
+// [glyph, colour]. A sign with no colour here takes that of the item,
+// by which potions, rings, staffs and wands are told apart.
 def KIND_SIGNS = [
   dagger = ["Ñ", palette.slate4], venom = ["Ñ", palette.green4],
   sword = ["ª", palette.slate4], flame = ["ª", palette.yellow4],
@@ -26,7 +22,7 @@ def KIND_SIGNS = [
   spears = ["í", palette.slate4], javelins = ["í", palette.orange1]
 ];
 def CATEGORY_SIGNS = [
-  ring = ["ï", nil], staff = ["º", nil], wand = ["¬", nil]
+  ring = ["ï", nil], key = ["Σ", nil], staff = ["º", nil], wand = ["¬", nil]
 ];
 // The font has four flasks and four scrolls. Which one a potion or a
 // scroll is goes by its look (the colour of the one, the title of the
@@ -53,9 +49,6 @@ fun itemLook(item, lore) {
     var look = lore.looks[item.key];
     if item.kind.category == "potion" and look != nil { return [flasks[look[0]], item->color(lore)]; }
     if item.kind.category == "scroll" and look != nil { return [SCROLLS[#look[0] % #SCROLLS], palette.stone4]; }
-    if sprites.kinds[item.key] != nil { return [screen.tile(sprites.kinds[item.key]), palette.white]; }
-    var tile = sprites.categories[item.kind.category];
-    if tile != nil { return [screen.tile(tile), item->color(lore)]; }
   }
   return [item->glyph(), item->color(lore)];
 }
@@ -102,12 +95,10 @@ fun arrange(name) {
 }
 fun arranged() { return layout; }
 
-// Where the pictures of the commands begin among the tiles of the sheet.
-def ICONS = 32;
-// The icon of a command is a sign of the font (a string; with its colour,
-// a list of the two) or the number of a picture among those of the sheet.
+// The icon of a command is a sign of the font: a string, or with its
+// colour a list of the two.
 fun sign(icon) {
-  return if type(icon) == "number" { [screen.tile(ICONS + icon), palette.white] } else if type(icon) == "string" { [icon, palette.white] } else { icon };
+  return if type(icon) == "string" { [icon, palette.white] } else { icon };
 }
 
 // The commands of the game, each once: its keys (the first is the one
@@ -122,7 +113,7 @@ def COMMANDS = [
   [id = "auto", keys = ["shift+a"], show = "A", label = "auto", side = true, icon = "»", hand = true, about = "plays by itself until any key or click."],
   [id = "explore", keys = ["x"], pad = ["pad_x"], show = "x", label = "explore", side = true, icon = "÷", hand = true, about = "walks to what you have not seen yet, and stops at what it finds."],
   [id = "stairs", keys = ["d", ">", "shift+period", "shift+."], show = "d", label = "to the stairs", short = "stairs", side = true, icon = ">", hand = true, about = "walks to the stairs, or takes them."],
-  [id = "rest", keys = ["z"], show = "z", label = "rest", side = true, icon = 0, hand = true, about = "rests until healed or disturbed."],
+  [id = "rest", keys = ["z"], show = "z", label = "rest", side = true, icon = "ß", hand = true, about = "rests until healed or disturbed."],
   [id = "search", keys = ["s"], show = "s", label = "search", side = true, icon = "?", hand = true, about = "looks for secret doors, five turns."],
   [id = "pack", keys = ["i"], pad = ["pad_y"], show = "i", label = "pack", side = true, icon = ["⌡", palette.orange2], hand = true, about = "what you carry: use, throw, drop."],
   [id = "throw", keys = ["t"], show = "t", label = "throw", side = true, icon = "á", hand = false, about = "throws something from your pack."],
@@ -146,7 +137,7 @@ fun played() { return device; }
 
 // The buttons of a controller, in the order of their pictures among the
 // tiles of the sheet, which begin at GLYPHS.
-def GLYPHS = 48;
+def GLYPHS = 0;
 // A row of them for each kind of controller, as its buttons are marked
 // (the engine says which kind pressed: the keys pad_kind_...).
 def PAD_KINDS = [pad_kind_xbox = 0, pad_kind_playstation = 16, pad_kind_nintendo = 32];
@@ -225,11 +216,9 @@ def INTRO = [
 ];
 
 // The controls of a replay, instead of the commands; those with a short
-// name are the hand's. Their icons are signs of the font; the picture of
-// the pause is on the sheet after the buttons of the controllers, 64 on
-// from ICONS.
+// name are the hand's. Their icons are signs of the font.
 def REPLAY_COMMANDS = [
-  ["pause", "space", 64, "pause"], ["step on", "right", "►", "step on"], ["step back", "left", "◄", "back"],
+  ["pause", "space", "Γ", "pause"], ["step on", "right", "►", "step on"], ["step back", "left", "◄", "back"],
   ["faster", "up", "+", "faster"], ["slower", "down", "-", "slower"], ["start", "home", "«", "start"], ["end", "end", nil, nil],
   ["level back", "pageup", "↑", "level -"], ["level on", "pagedown", "↓", "level +"], ["leave", "escape", "←", "leave"]
 ];
