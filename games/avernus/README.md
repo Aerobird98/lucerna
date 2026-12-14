@@ -19,6 +19,12 @@ build/lucerna games/avernus/main.nox
 
 ## Playing
 
+The game opens on its title, which reads Lucerna (Avernus is the name of
+the game in the repository): continue the game that was left, begin a
+new one, begin one from a seed (the same seed is the same dungeon), watch
+the game so far again, or leave. The menu of the game (Escape) goes back
+to the title.
+
 Move with the arrows, the number pad or `hjkl` and `yubn`; into a monster
 to attack it. Shift and a direction runs. A click walks there or attacks,
 and a long press looks. Every command is a key, a line of the sidebar to

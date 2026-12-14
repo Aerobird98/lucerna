@@ -5,6 +5,10 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.72.0 (2026-12-14)
+
+- Avernus: a title screen, the name Lucerna drawn in characters as Hauberk draws its own, with a menu: continue, new game, new game from a seed (typed or tapped), replay, leave. The menu of the game goes back to it, and so does leaving a replay
+
 ## 0.71.4 (2026-12-14)
 
 - Avernus: the key or the button of a move kept ready (`1`, `2`, LT, RT) says that its slot is empty when no move is in it; the script failed with an index error before
