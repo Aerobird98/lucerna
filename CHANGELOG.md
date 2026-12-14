@@ -5,6 +5,10 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.72.1 (2026-12-14)
+
+- Avernus: the letters of the title stand apart, each closed below on its own; the bar that joined them is gone
+
 ## 0.72.0 (2026-12-14)
 
 - Avernus: a title screen, the name Lucerna drawn in characters as Hauberk draws its own, with a menu: continue, new game, new game from a seed (typed or tapped), replay, leave. The menu of the game goes back to it, and so does leaving a replay
