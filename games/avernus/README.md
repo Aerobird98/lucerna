@@ -50,7 +50,7 @@ click, and a button of a controller or of the phone's screen:
 | `v` | Look around with a cursor; `tab` looks at the next monster. |
 | `m` | All the messages so far. |
 | `?` | Help: every command, as a list to choose from. |
-| `escape` | The menu: help, tiles, the layout, saving and leaving. |
+| `escape` | The menu: help, the layout, sound, saving and leaving. |
 
 The sounds (F4 turns them off) are short effects and, under them, what the
 level sounds like by its mood, with fire, deep water and the hero's own
@@ -58,7 +58,7 @@ heart over it when they are near. The title screen and the end of a game
 have a tune; F6 chooses where music plays: on those screens, everywhere
 (a quiet tune under the dungeon too), or nowhere.
 
-F2 changes between tiles (as it starts) and characters, F3 between the two layouts, and
+F3 changes between the two layouts, and
 F5 loads the game's scripts again.
 
 The game saves itself as it goes and when it is left, and goes on from
@@ -138,7 +138,7 @@ colour is written anywhere else (see the rule of colours and contrast in
 [CONTRIBUTING.md](../../CONTRIBUTING.md)).
 
 The game draws with one sheet, `sheet.png`: the font and, 8 pixels a
-side, the buttons of a controller. With tiles (F2) the
+side, the buttons of a controller. The
 level, the items and the traps are drawn with the signs the font has for
 them (a wall, a door, a flask, a sword), in the colours of the palette:
 `TILES` in `level.nox` and the signs in `ui.nox` say which. The hero and
