@@ -5,6 +5,11 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.87.0 (2026-12-14)
+
+- Avernus: barrels stand in the corners of rooms: in the way but seen over, they burn, and whoever walks into one breaks it open, a loud turn's work; most are empty, some keep a thing, caustic or swamp gas, or water that leaves shallows (`CASKS` in `terrain.nox`)
+- Avernus: what stands about on a level is data (`STREWN` in `level.nox`, and `strewn` of a mood); the cave level has old cobwebs in its nooks, a look only
+
 ## 0.86.2 (2026-12-14)
 
 - Avernus: the six tunes are fuller: a second voice, broken chords, a bass line and drums under each lead

@@ -84,6 +84,11 @@ start (`replay`), at any speed, forward and back.
 - **Light and dark**: torches, the hero's lamp, dark rooms, and monsters
   that see farther in the dark than the hero does.
 - **Machines**: vaults with a key to find, altars, cages and traps.
+- **Barrels** in the corners of rooms: in the way but seen over, broken
+  open by walking into them, which is loud. Most are empty; some keep a
+  thing, a gas or water (`CASKS` in `terrain.nox`). What stands about on
+  a level is a line of `STREWN` in `level.nox`; the cobwebs of a cave are
+  one of its mood.
 - **Moods**: a level may be flooded (a lake over a good part of it, with
   fords across), riven (a long chasm with bridges over it), hollow (one cave
   from end to end, with doors only in its narrows) or overgrown (fields of

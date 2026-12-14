@@ -32,6 +32,17 @@ class Clear {
   }
 }
 
+// Breaks a barrel open: a turn's work with bare hands, and a loud one
+// (Game.smash). The same for all.
+class Smash {
+  var x, y;
+  fun init(self, x, y) { self.x = x; self.y = y; }
+  fun perform(self, game, actor) {
+    game->smash(actor, self.x, self.y);
+    return turn.succeed();
+  }
+}
+
 // Opens a locked door with a key, which is used up. The same for all,
 // though a monster seldom walks into one.
 class Unlock {
@@ -195,6 +206,7 @@ class Walk {
         if actor.weapon != nil and actor.weapon.kind.clears == true { return turn.instead(Clear(x, y)); }
         return turn.fail("A barricade of dry wood is in the way: fire clears it, or a pickaxe in your hand.");
       }
+      level.BARREL { return turn.instead(Smash(x, y)); }
       level.CHASM {
         // No autopilot steps off the edge.
         if self.careful and actor == game.hero { return turn.fail("There is a chasm in the way."); }
