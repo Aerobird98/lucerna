@@ -206,7 +206,6 @@ def NOISE = rules.senses.noise;
 def SIGHT = rules.senses.itemSight;
 def FLEE_AT = rules.monsters.fleeAt;
 
-fun capital(text) { return text[0]->upper() .. text[1:]; }
 
 class Monster is turn.Actor {
   var breed, x, y, hp, maxHp;
@@ -240,8 +239,8 @@ class Monster is turn.Actor {
     self.y = y;
     self.hp = breed.hp;
     self.maxHp = breed.hp;
-    self.name = "the " .. breed.name;
-    self.Name = capital(self.name);
+    self.name = texts.definite(breed.name);
+    self.Name = texts.capital(self.name);
     self.base = [
       accuracy = breed.accuracy, damage = breed.damage, defense = breed.defense,
       speed = breed.speed, curiosity = breed.curiosity, regen = breed.regen,
@@ -252,8 +251,8 @@ class Monster is turn.Actor {
     self.slots = breed.moves[:moves.SLOTS];
     stats.refresh(self);
     self.hitVerb = breed.verb;
-    self.missVerb = "misses";
-    self.killVerb = "kills";
+    self.missVerb = texts.get("blow.misses");
+    self.killVerb = texts.get("blow.kills");
   }
 
   // Whether it is running from the fight for now: hurt and fleeing, or
@@ -271,8 +270,8 @@ class Monster is turn.Actor {
   // Takes the looks of a breed, or with nil its own again.
   fun disguise(self, key) {
     self.guise = key;
-    self.name = "the " .. self->seems().name;
-    self.Name = capital(self.name);
+    self.name = texts.definite(self->seems().name);
+    self.Name = texts.capital(self.name);
   }
 
   fun hurt(self, game, damage, by) {
@@ -456,13 +455,13 @@ class Monster is turn.Actor {
   fun toward(self, x, y) { return actions.Walk(x - self.x, y - self.y); }
 
   fun describe(self) {
-    var state = if self.asleep { "It is asleep." } else if self.fleeing { "It is running away." } else if self.target != nil { "It is hunting you." } else { "It is wandering." };
-    var key = if items.keyOf(self) != nil { " It has a key!" } else { "" };
-    var carries = if key != "" { key } else if #self.backpack == 1 { " It carries an item." } else if #self.backpack > 1 { " It carries %(#self.backpack) items." } else { "" };
-    var feeling = for condition in self.conditions { " It is %(condition.kind.name)." };
+    var state = texts.get(if self.asleep { "seen.asleep" } else if self.fleeing { "seen.fleeing" } else if self.target != nil { "seen.hunting" } else { "seen.wandering" });
+    var key = if items.keyOf(self) != nil { texts.get("seen.key") } else { "" };
+    var carries = if key != "" { key } else if #self.backpack == 1 { texts.get("seen.item") } else if #self.backpack > 1 { texts.fill("seen.items", [count = #self.backpack]) } else { "" };
+    var feeling = for condition in self.conditions { texts.fill("seen.condition", [name = condition.kind.name]) };
     var can = moves.about(self);
     var breed = self->seems();
-    return "A %(breed.name). %(state)%(feeling->join())%(carries) %(breed.about)" .. (if can != "" { " " .. can } else { "" });
+    return texts.fill("seen.monster", [Name = texts.capital(texts.article(breed.name)), state = state, feeling = feeling->join(), carries = carries, about = breed.about]) .. (if can != "" { " " .. can } else { "" });
   }
 }
 

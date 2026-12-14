@@ -146,10 +146,10 @@ fun finds(game) {
   for item in game.items {
     if item.seen { found["%(item.x),%(item.y)"] = item->name(game.lore); }
   }
-  if map->known(map.stairs[0], map.stairs[1]) { found["stairs"] = "the stairs down"; }
+  if map->known(map.stairs[0], map.stairs[1]) { found["stairs"] = texts.get("message.find.stairs"); }
   for machine in map.machines {
     var gate = machine.gate;
-    if machine.vault == true and map->tile(gate[0], gate[1]) == level.LOCKED and map->known(gate[0], gate[1]) { found["%(gate[0]),%(gate[1])"] = "a locked door"; }
+    if machine.vault == true and map->tile(gate[0], gate[1]) == level.LOCKED and map->known(gate[0], gate[1]) { found["%(gate[0]),%(gate[1])"] = texts.get("message.find.lockedDoor"); }
   }
   return found;
 }

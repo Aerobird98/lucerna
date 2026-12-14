@@ -57,7 +57,7 @@ def EN = [
       seen = "The gas explodes!",
       you = "You are caught in the explosion!"
     ],
-    find = [door = "You find a secret door!", thing = "You find {what}.", trap = "You find {trap}!"],
+    find = [door = "You find a secret door!", lockedDoor = "a locked door", stairs = "the stairs down", thing = "You find {what}.", trap = "You find {trap}!"],
     fire = [it = "{Actor} catches fire.", you = "You catch fire!"],
     flinch = [it = "{Actor} flinches from {target}.", you = "You flinch from {target}."],
     floatAway = [many = "{Item} float away!", one = "{Item} floats away!"],
@@ -101,7 +101,7 @@ def EN = [
       throwInUse = "You cannot throw what you are using.",
       turned = [it = "{Actor} turns {name} away.", you = "You turn {name} away."],
       twoRings = "You already wear two rings.",
-      use = [it = "{Actor} {verb}s {name}.{known}", you = "You {verb} {name}.{known}"],
+      use = [it = "{Actor} {verbs} {name}.{known}", you = "You {verb} {name}.{known}"],
       wasKnown = " It was {item}!",
       wear = [it = "{Actor} puts on {name}.", you = "You are now wearing {name}."],
       wield = [it = "{Actor} wields {name}.", you = "You are now wielding {name}."]
@@ -134,7 +134,7 @@ def EN = [
       waver = "You feel your shape waver, and hold."
     ],
     move = [
-      bolt = [it = "{Actor} {verb}s a {bolt}!", you = "You {verb} a {bolt}!"],
+      bolt = [it = "{Actor} {verbs} a {bolt}!", you = "You {verb} a {bolt}!"],
       byItself = "{Move} works by itself.",
       cannot = "You cannot do that.",
       does = "{Actor} {does}!",
@@ -186,7 +186,7 @@ def EN = [
       slay = "{Target} falls dead.",
       speed = [it = "{Actor} strikes in a blur.", you = "You strike in a blur."]
     ],
-    see = [many = "You see {count} {kind}s.", one = "You see a {kind}."],
+    see = [many = "You see {count} {kinds}.", one = "You see {kind}."],
     shatters = "{Item} shatters.{known}",
     threat = "Not now: you can see {monster}.",
     trap = [
@@ -346,7 +346,7 @@ def EN = [
       name = "torch",
       about = "A burning torch. In your hand it adds to your light; thrown, it lights the place where it lies, and sets dry grass alight where it lands. A blow of it may set whoever it hits on fire."
     ],
-    knives = [name = "throwing knife", about = "Light knives balanced for throwing."],
+    knives = [name = "throwing knife", plural = "throwing knives", about = "Light knives balanced for throwing."],
     spears = [name = "spear", about = "Short spears to throw."],
     javelins = [name = "javelin", about = "A heavy javelin: thrown by a strong arm, it hits as hard as a sword."],
     shortbow = [name = "short bow", about = "A light bow that shoots arrows. In the hand it is a poor stick."],
@@ -670,6 +670,154 @@ def EN = [
     overgrown = [says = "Roots have split the stone here: grass stands deep on the floor, and pale fungus glows in it."]
   ],
 
+  // What a weapon or armour may be (magic.PREFIXES): the word before its
+  // name, and what its description says.
+  prefix = [
+    keen = [name = "keen", about = "Keen: it hits more often."],
+    brutal = [name = "brutal", about = "Brutal: it hits harder, but less often."],
+    padded = [name = "padded", about = "Padded: one more point of armour."],
+    quiet = [name = "quiet", about = "Quiet: monsters hear you from three quarters as far."],
+    light = [name = "light", about = "Light: it weighs half as much and asks for less strength."],
+    heavy = [name = "heavy", about = "Heavy: it hits a good deal harder, but weighs more and asks for more strength."],
+    glowing = [name = "glowing", about = "Glowing: with it your light shines farther."],
+    spiked = [name = "spiked", about = "Spiked: whoever lands a blow on you is pricked by it."]
+  ],
+
+  // The magic a thing may carry (magic.SUFFIXES): the word after "of", and
+  // what its description says.
+  suffix = [
+    stealth = [name = "stealth", about = "Monsters hear you only from closer by."],
+    regeneration = [name = "regeneration", about = "You heal faster."],
+    awareness = [name = "awareness", about = "You find secret doors and traps more easily."],
+    wisdom = [name = "wisdom", about = "Good conditions last longer on you, and bad ones end sooner."],
+    light = [name = "light", about = "Your light shines farther."],
+    darkvision = [name = "darkvision", about = "You see farther in the dark."],
+    curiosity = [name = "curiosity", about = "You are curious enough to try what you do not know, even on autopilot."],
+    clamour = [name = "clamour", about = "It rattles: monsters hear you from twice as far."],
+    speed = [name = "speed", about = "Now and then a blow takes no time at all."],
+    quietus = [name = "quietus", about = "Now and then a blow kills outright."],
+    paralysis = [name = "paralysis", about = "Now and then a blow leaves its target unable to move."],
+    slowing = [name = "slowing", about = "Now and then a blow slows its target."],
+    confusion = [name = "confusion", about = "Now and then a blow confuses its target."],
+    blinding = [name = "blinding", about = "Now and then a blow blinds its target."],
+    slaying = [name = "slaying", about = "It kills one kind of monster outright."],
+    mercy = [name = "mercy", about = "Now and then a blow heals its target."],
+    plenty = [name = "plenty", about = "Now and then a blow makes a copy of its target."],
+    mutuality = [name = "mutuality", about = "The monsters next to you share the blows you take."],
+    absorption = [name = "absorption", about = "It takes the edge off every blow."],
+    reprisal = [name = "reprisal", about = "Whoever hits you is hurt in turn."],
+    immunity = [name = "immunity", about = "One kind of monster cannot hurt you."],
+    respiration = [name = "respiration", about = "Gas does not harm you."],
+    dampening = [name = "dampening", about = "Fire does not catch on you."],
+    reflection = [name = "reflection", about = "Now and then it turns away what is thrown or cast at you."],
+    vulnerability = [name = "vulnerability", about = "Every blow at you hits."],
+    burden = [name = "burden", about = "Now and then, when hit, it grows heavier."],
+    immolation = [name = "immolation", about = "Now and then, when hit, it bursts into flames."]
+  ],
+
+  // What a tile is called when it is looked at (level.TILE_KEYS).
+  tile = [
+    wall = "a wall of rough stone",
+    floor = "the floor",
+    door = "a closed door",
+    openDoor = "an open door",
+    stairs = "stairs going down",
+    secretDoor = "a wall of rough stone",
+    torch = "a torch on the wall",
+    fungus = "glowing fungus",
+    grass = "dry grass",
+    vent = "a vent of swamp gas",
+    locked = "a locked door of iron",
+    altar = "an altar",
+    cage = "an altar under a locked cage",
+    barricade = "a barricade of dry wood",
+    water = "shallow water",
+    deep = "deep water",
+    chasm = "a chasm: a long way down",
+    bridge = "a bridge of wood",
+    trap = "a trap",
+    barrel = "a barrel",
+    broken = "a broken barrel",
+    web = "old cobwebs",
+    chest = "a chest",
+    lockedChest = "a locked chest bound in iron",
+    openChest = "an open chest",
+    statue = "a statue, worn smooth",
+    table = "a table",
+    chair = "a chair"
+  ],
+
+  // What an unknown potion, staff, wand or ring looks like: its colour,
+  // wood, metal or gem (items.COLOURS, WOODS, METALS, GEMS).
+  look = [
+    amber = "amber", amethyst = "amethyst", ash = "ash", azure = "azure", birch = "birch", bone = "bone", brass = "brass", bronze = "bronze",
+    cloudy = "cloudy", copper = "copper", crimson = "crimson", diamond = "diamond", ebony = "ebony", elm = "elm", emerald = "emerald", garnet = "garnet",
+    glass = "glass", golden = "golden", inky = "inky", iron = "iron", jade = "jade", leaden = "leaden", milky = "milky", mossy = "mossy",
+    murky = "murky", oak = "oak", olive = "olive", onyx = "onyx", opal = "opal", pale = "pale", pearl = "pearl", pink = "pink",
+    rowan = "rowan", ruby = "ruby", rusty = "rusty", sapphire = "sapphire", scarlet = "scarlet", silver = "silver", smoky = "smoky", tin = "tin",
+    topaz = "topaz", turquoise = "turquoise", violet = "violet", willow = "willow", yew = "yew"
+  ],
+
+  // How the full name of an item is put together (Item.name). {look} is
+  // a look with its article ("an oak"), {enchant} a signed number.
+  naming = [
+    potion = [known = "a potion of {kind}", unknown = "{look} potion"],
+    scroll = [known = "a scroll of {kind}", unknown = "a scroll entitled \"{title}\""],
+    staff = [known = "a staff of {kind}", unknown = "{look} staff", charges = "{what} [{now}/{most}]"],
+    wand = [known = "a wand of {kind}", unknown = "{look} wand", left = "{what} [{count}]"],
+    ring = [known = "a ring of {kind}", unknown = "{look} ring", revealed = "a {enchant} ring of {kind}"],
+    many = "{count} {names}",
+    prefixed = "{prefix} {name}",
+    enchanted = "{enchant} {name}",
+    suffixed = "{name} of {suffix}",
+    slaying = "{breed} {suffix}"
+  ],
+
+  // What the pack says of an item beyond its own description
+  // (Item.describe).
+  describe = [
+    untried = "You do not know what it does until you try it.",
+    unworn = "You do not know what it does until you put it on.",
+    staff = " A staff casts as many times as its level, {level} for this one, and gets each back by itself after a while, sooner the higher its level. A scroll of enchanting raises it.",
+    wand = " A wand casts a few times and never again.",
+    ringHidden = " How strong it is shows when you put it on.",
+    ringCursed = " This one is cursed: it does the opposite.",
+    oneKind = "one kind of monster",
+    suffix = " Of {suffix}: {about}",
+    hidden = " It may carry magic that shows only once it is used.",
+    needs = " It weighs {weight} and needs a strength of {strength}.",
+    needsMore = " It weighs {weight} and needs a strength of {strength}, {more} more than yours.",
+    shot = " A shot does {least}-{most}.",
+    thrown = " Thrown, it does {least}-{most}.",
+    weapon = "{text}{needs} Damage {least}-{most}, accuracy {accuracy}%.{shot}",
+    armour = "{text}{needs} Armour {armour}."
+  ],
+
+  // What looking at a monster says (Monster.describe).
+  seen = [
+    monster = "{Name}. {state}{feeling}{carries} {about}",
+    asleep = "It is asleep.",
+    fleeing = "It is running away.",
+    hunting = "It is hunting you.",
+    wandering = "It is wandering.",
+    key = " It has a key!",
+    item = " It carries an item.",
+    items = " It carries {count} items.",
+    condition = " It is {name}."
+  ],
+
+  // The hero in a sentence, and the words for its blows; those of a
+  // monster that are the same for all (its own is monster.<key>.verb).
+  hero = [name = "you", Name = "You", hit = "hit", miss = "miss", kill = "kill"],
+  blow = [misses = "misses", kills = "kills"],
+
+  // What is done with an item or a move, as the hero does it; another
+  // does it in the form texts.third gives ("drinks").
+  verb = [read = "read", drink = "drink", raise = "raise", point = "point", cast = "cast", breathe = "breathe"],
+
+  // What kills, beside monsters and conditions, on the end screen.
+  killer = [fall = "a fall", explosion = "an explosion", spikes = "spiked armour"],
+
   // The commands of the game (ui.COMMANDS): the name on the button, a
   // shorter one where that does not fit, and what the help says of it.
   command = [
@@ -893,10 +1041,21 @@ fun dress(table, group) {
   clothe(table, group);
 }
 
+// What else follows the language: functions run when it changes.
+var bound = [];
+
+// Runs a function now and again whenever the language changes: for what
+// is made of texts in a way of its own (level.NAMES).
+fun bind(again) {
+  bound->push(again);
+  again();
+}
+
 fun use(name) {
   language = name;
   found = [=];
   for pair in dressed { clothe(pair[0], pair[1]); }
+  for again in bound { again(); }
 }
 fun used() { return language; }
 
@@ -947,4 +1106,20 @@ fun capital(text) { return if #text == 0 { text } else { text[0]->upper() .. tex
 // archer". A matter of the language: English here.
 fun article(name) { return (if name[0] in ["a", "e", "i", "o", "u"] { "an " } else { "a " }) .. name; }
 
-return [capital = capital, article = article, EN = EN, LANGUAGES = LANGUAGES, use = use, used = used, has = has, get = get, fill = fill, dress = dress];
+// A name as that of the one already spoken of: "the goblin".
+fun definite(name) { return "the " .. name; }
+
+// The name of one known ("the goblin") as that of one not met before
+// ("a goblin"): what killed the hero, on the end screen.
+fun unmet(name) { return name->replace("the ", "a "); }
+
+// A name for more than one: "goblins".
+fun plural(name) { return name .. "s"; }
+
+// A verb as another does it: "call the dark" gives "calls the dark".
+fun third(verb) {
+  var space = verb->find(" ");
+  return if space == nil { verb .. "s" } else { verb[:space] .. "s" .. verb[space:] };
+}
+
+return [capital = capital, article = article, definite = definite, unmet = unmet, plural = plural, third = third, bind = bind, EN = EN, LANGUAGES = LANGUAGES, use = use, used = used, has = has, get = get, fill = fill, dress = dress];
