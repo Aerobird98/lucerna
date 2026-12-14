@@ -5,6 +5,10 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.71.4 (2026-12-14)
+
+- Avernus: the key or the button of a move kept ready (`1`, `2`, LT, RT) says that its slot is empty when no move is in it; the script failed with an index error before
+
 ## 0.71.3 (2026-12-14)
 
 - Avernus: the key and the icons of resting and of the pause are signs of our own in the font's empty cells too, so the sheet holds the font and the buttons of controllers only; `sprites.nox` is gone
