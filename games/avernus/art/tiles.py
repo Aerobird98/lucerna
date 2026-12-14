@@ -386,12 +386,12 @@ KINDS = {
     "shortbow": pic(STEEL, ["........", "..WW....", "..s.W...", "..s..W..", "..s..W..", "..s.W...", "..WW....", "........"]),
     "longbow": pic(STEEL, ["..ww....", "..s.w...", "..s..w..", "..s...w.", "..s...w.", "..s..w..", "..s.w...", "..ww...."]),
     "crossbow": pic(STEEL, ["i..WWWW.", ".WWW.s..", ".WW.s...", "WW.w....", "W.s.w...", "Ws...w..", "W.....w.", "........"]),
-    "sling": pic(STEEL, [".l....l.", ".l....l.", ".l....l.", "..l..l..", "..lssl..", "...ss...", "........", "........"]),
+    "sling": pic(STEEL, ["........", "..ll....", ".l..l.s.", ".l..l.s.", ".l...s..", ".l......", ".l......", "........"]),
     "arrows": arrows("slate4"), "firearrows": arrows("orange3"), "poisonarrows": arrows("green3"), "slowarrows": arrows("sky3"),
     "stones": pic(STEEL, ["........", "........", "........", "........", "...sg...", "..sggg..", "...ggg..", "........"]),
-    "leather": armour("orange1", "orange2", [".a...a..", "aAa.aAa.", "aAAaAAa.", ".aAAAa..", ".aAAAa..", ".aAAAa..", ".aaaaa..", "........"]),
-    "scale": armour("slate2", "slate4", [".a...a..", "aaa.aaa.", "aAaAaAa.", ".aAaAa..", ".AaAaA..", ".aAaAa..", ".aaaaa..", "........"]),
-    "banded": armour("slate2", "slate4", [".a...a..", "aaa.aaa.", "AAAAAAA.", ".aaaaa..", ".AAAAA..", ".aaaaa..", ".AAAAA..", "........"]),
+    "leather": armour("orange1", "orange2", ["........", ".aa..aa.", ".aAAAAa.", "..aAAa..", "..aAAa..", "..aAAa..", "..aaaa..", "........"]),
+    "scale": armour("slate2", "slate4", ["........", ".aa..aa.", ".aAaAaa.", "..AaAa..", "..aAaA..", "..AaAa..", "..aaaa..", "........"]),
+    "banded": armour("slate2", "slate4", ["........", ".aa..aa.", ".AAAAAA.", "..aaaa..", "..AAAA..", "..aaaa..", "..AAAA..", "........"]),
 }
 # A trap found: a spike in the colour of what it lets out, a bell that
 # rings, and a hatch.

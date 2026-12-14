@@ -7,7 +7,7 @@ the version adds its line here.
 
 ## 0.68.2 (2026-12-14)
 
-- Avernus: more tiles after the signs of Hauberk's font: the dagger, the sword (with a smaller hilt), the torch on a wall, the grass and the barricade, now a barrel; the chilling mace has a spiked head and the fungus is a pair of mushrooms
+- Avernus: more tiles after the signs of Hauberk's font: the dagger, the sword (with a smaller hilt), the torch on a wall, the grass and the barricade, now a barrel; the chilling mace has a spiked head and the fungus is a pair of mushrooms. The sling and the three armours follow that font too
 
 ## 0.68.1 (2026-12-14)
 
