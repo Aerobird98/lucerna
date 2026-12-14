@@ -3023,12 +3023,12 @@ fun draw() {
   if (game.over or game.won) and menu == nil { ui.ending(game, nil, SIDEBAR + VIEW_WIDTH \ 2, LOG_ROWS + VIEW_HEIGHT \ 2); }
   if simulation != nil {
     var text = texts.fill("screen.unwatched", [game = #simulation.played + 1, games = simulation.games]);
-    screen.print(SIDEBAR + (VIEW_WIDTH - #text) \ 2, LOG_ROWS + VIEW_HEIGHT \ 2 - 1, text, palette.white, palette.slate0);
-    ui.progress(SIDEBAR + (VIEW_WIDTH - #text) \ 2, LOG_ROWS + VIEW_HEIGHT \ 2, #text, #simulation.played, simulation.games);
+    screen.print(SIDEBAR + (VIEW_WIDTH - texts.wide(text)) \ 2, LOG_ROWS + VIEW_HEIGHT \ 2 - 1, text, palette.white, palette.slate0);
+    ui.progress(SIDEBAR + (VIEW_WIDTH - texts.wide(text)) \ 2, LOG_ROWS + VIEW_HEIGHT \ 2, texts.wide(text), #simulation.played, simulation.games);
   } else if game.restoring {
     var text = texts.fill("screen.restoring", [at = game.next, all = #game.replay]);
-    screen.print(SIDEBAR + (VIEW_WIDTH - #text) \ 2, LOG_ROWS + VIEW_HEIGHT \ 2 - 1, text, palette.white, palette.slate0);
-    ui.progress(SIDEBAR + (VIEW_WIDTH - #text) \ 2, LOG_ROWS + VIEW_HEIGHT \ 2, #text, game.next, #game.replay);
+    screen.print(SIDEBAR + (VIEW_WIDTH - texts.wide(text)) \ 2, LOG_ROWS + VIEW_HEIGHT \ 2 - 1, text, palette.white, palette.slate0);
+    ui.progress(SIDEBAR + (VIEW_WIDTH - texts.wide(text)) \ 2, LOG_ROWS + VIEW_HEIGHT \ 2, texts.wide(text), game.next, #game.replay);
   } else if game.watching {
     ui.replayBar(game, SIDEBAR, ROWS - 1, VIEW_WIDTH, WATCH_STEPS[WATCH_SPEED] / WATCH_STEPS[game.speed]);
   }
