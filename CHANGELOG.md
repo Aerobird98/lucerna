@@ -5,6 +5,10 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.76.0 (2026-12-14)
+
+- Avernus: the damp mood is now the flooded one: two lakes of up to 79 by 41 cells, which may lie over many rooms. A pool has two more numbers for that: `fords`, how many times it may be crossed where it would cut something off (shallows through a lake, a bridge over a chasm, by the shortest way), and `shore`, how wide its rim is. Saved games of 0.75 do not go on
+
 ## 0.75.0 (2026-12-14)
 
 - Avernus: levels have moods (`MOODS` in `level.nox`): a damp level has more lakes, a riven one more chasms and bridges, a hollow one mostly caves for rooms, and the hero notices on coming there. A mood sets the numbers of its level (pools, caves) and is drawn by its frequency, never the same twice running; the first level is plain. `avernus.start` may name the `mood` of its first level. Saved games of 0.70 do not go on
