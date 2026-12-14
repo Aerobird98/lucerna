@@ -172,6 +172,34 @@ for seed in range(6) {
   for cell in cells { assert(reach->get(cell[0], cell[1]) != math.inf); }
 }
 
+// A cavern: off the edge, all of one piece, and its chambers wholly open
+// and apart.
+for seed in range(4) {
+  var cave = rl.cavern(61, 41, rl.rng(seed), [open = 0.47, chamber = 7, least = 3]);
+  var cells = [];
+  for y in range(41) {
+    for x in range(61) {
+      if cave.tiles->get(x, y) == 1 {
+        assert(x > 0 and y > 0 and x < 60 and y < 40);
+        cells->push([x, y]);
+      }
+    }
+  }
+  assert(#cells > 300 and #cave.rooms > 3);
+  var reach = rl.dijkstra(cave.tiles, [cells[0]]);
+  for cell in cells { assert(reach->get(cell[0], cell[1]) != math.inf); }
+  var taken = rl.field(61, 41, 0);
+  for room in cave.rooms {
+    assert(room.shape == "cave" and room.width >= 3 and room.width <= 7 and room.width == room.height);
+    for y in range(room.y, room.y + room.height) {
+      for x in range(room.x, room.x + room.width) {
+        assert(cave.tiles->get(x, y) == 1 and taken->get(x, y) == 0);
+        taken->set(x, y, 1);
+      }
+    }
+  }
+}
+
 // Light: a red lamp at (6, 3) lights the cells it reaches.
 var light = rl.light(opaque, [[6, 3, 2, "#ff0000"]], 0x101010);
 assert(light.red->get(6, 3) > 1 and light.green->get(6, 3) < 0.1 and light.red->get(1, 1) < 0.1);

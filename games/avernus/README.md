@@ -79,7 +79,8 @@ start (`replay`), at any speed, forward and back.
   that see farther in the dark than the hero does.
 - **Machines**: vaults with a key to find, altars, cages and traps.
 - **Moods**: a level may be flooded (a lake over a good part of it, with
-  fords across), riven (a long chasm with bridges over it) or hollow (caves), and says
+  fords across), riven (a long chasm with bridges over it) or hollow (one cave
+  from end to end, with doors only in its narrows), and says
   so when the hero comes there. A mood is a
   line of `MOODS` in `level.nox` that sets, for its level, numbers that
   are otherwise the same everywhere; never the same twice running.
