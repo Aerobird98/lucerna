@@ -593,6 +593,29 @@ class Level {
 
   fun tile(self, x, y) { return self.tiles->get(x, y); }
 
+  // The cell of the pod of bloodwort nearest to x, y by the steps a cost
+  // field gives, no more than rules.terrain.bloodwort.reach off; nil with
+  // none. known: only what the hero knows of.
+  fun pod(self, x, y, cost, known) {
+    var best = nil;
+    var least = rules.terrain.bloodwort.reach + 1;
+    for wort in self.worts {
+      if math.max(math.abs(wort[0] - x), math.abs(wort[1] - y)) > least { continue; }
+      for dy in range(-1, 2) {
+        for dx in range(-1, 2) {
+          var px = wort[0] + dx;
+          var py = wort[1] + dy;
+          if self->tile(px, py) != PODS or (known and not self->known(px, py)) { continue; }
+          var path = rl.path(cost, x, y, px, py);
+          if path == nil or #path == 0 or #path >= least { continue; }
+          least = #path;
+          best = path[0];
+        }
+      }
+    }
+    return best;
+  }
+
   // A light at x, y: [radius, color].
   fun shine(self, x, y, light) { self.lights->push([x, y, light.radius, light.color]); }
 

@@ -63,7 +63,7 @@ def GAME = "avernus.game.";    // and the actions of each, by its number.
 def KEPT = rules.pace.kept;    // How many of them are kept.
 def SNAPSHOT_EVERY = rules.pace.snapshotEvery;  // Actions between two copies of the game, to go
                            // back to in a replay and to load from.
-def VERSION = "0.97.0";       // A game saved by another version is not
+def VERSION = "0.98.0";       // A game saved by another version is not
                            // played again: the same actions may not do the
                            // same there.
 def SAVE_EVERY = rules.pace.saveEvery;       // Actions between two saves, besides on quitting.
@@ -799,6 +799,15 @@ class Game {
     self->count("%(self->who(actor)) uses %(kind.category) %(kind.name or item.key)");
     match kind.category {
       "key" { return turn.fail(texts.get("message.item.key")); }
+      "food" {
+        // Eaten, a piece at a time; no one eats who has no wound.
+        if actor.hp >= actor.maxHp { return turn.fail(texts.get("message.item.whole")); }
+        item.count -= 1;
+        if item.count <= 0 { self->take(actor, item); }
+        actor.hp = math.min(actor.maxHp, actor.hp + rules.items.meat.heal);
+        self->report(actor, texts.get("message.item.eat.you"), texts.fill("message.item.eat.it", [Actor = actor.Name]));
+        return turn.succeed();
+      }
       "ammo" {
         actor.quiver = item;
         self->report(actor, texts.fill("message.item.quiver.you", [name = name]), texts.fill("message.item.ready.it", [Actor = actor.Name, name = name]));
