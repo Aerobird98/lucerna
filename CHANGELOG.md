@@ -5,6 +5,10 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.94.6 (2026-12-14)
+
+- Avernus: `games/avernus/tools/texts.py` checks `texts.nox` against the code: every text asked for is there, every `{name}` of a text is given a value, no text is left unused, and another language has nothing English lacks. It counts the texts and words of every group (955 texts, about 5000 words), and runs with the tests on Linux. The README of the game says how the texts work
+
 ## 0.94.5 (2026-12-14)
 
 - Avernus: the sentences that the code built from names are texts too: the full name of an item (`naming`) and what the pack says of it (`describe`), what looking at a monster says (`seen`), the names of tiles (`tile`), the looks of unknown items (`look`), what magic a thing carries (`prefix`, `suffix`), the hero's and the monsters' words for a blow, and what kills. The grammar of English is in functions of `texts.nox` (`article`, `definite`, `unmet`, `plural`, `third`), and `texts.bind` runs a function again when the language changes. No sentence of the game is left in its code. Nothing on the screen changes

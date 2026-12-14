@@ -223,6 +223,38 @@ level to start on, and things in the pack (keys of `items.KINDS`). A
 `"mood"` (a key of `level.MOODS`) sets what the first level is like. A
 game begun so is saved and played again like any other.
 
+## Texts
+
+Every text the player reads is in one file, `texts.nox`, as the numbers
+are in `rules.nox`. The code names a text by its path and gives the
+values that go into it; the sentence stands in the file, with a `{name}`
+where a value goes:
+
+```nox
+texts.get("pack.title")                                  // "Your pack"
+texts.fill("side.depth", [depth = 3, depths = 8])        // "Depth 3 of 8"
+```
+
+The texts are grouped by what they belong to: the interface (`command`,
+`help`, `side`, `pack`, `menu`, ...), what the log says (`message`, with
+a `you` and an `it` form where the hero and another are told of
+differently), and the words of the content (`item`, `monster`, `move`,
+`condition`, ...). A table of content holds no words of its own:
+`texts.dress(KINDS, "item")` puts `item.healing.name` on
+`KINDS.healing.name`, so a new potion is an entry in `items.KINDS` and
+its `name` and `about` in `texts.nox` under the same key.
+
+What a language does to a word is in functions of the same file:
+`article` ("an archer"), `definite` ("the goblin"), `plural`, `third`
+("calls the dark"), `capital`. A language is one more table of the
+shape of `EN`; what it lacks is said in English, and a path with no text
+at all shows itself on the screen.
+
+`python3 games/avernus/tools/texts.py` checks the file against the code:
+that every text asked for is there, that each `{name}` is given a value,
+and that no text is left unused. It also counts the texts and words of
+every group. The same check runs with the tests.
+
 ## Measuring
 
 A file `avernus.sim` has the game play by itself and count, without a
