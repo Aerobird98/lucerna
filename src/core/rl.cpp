@@ -833,7 +833,147 @@ Dungeon dungeon(int width, int height, Rng &rng, const DungeonOptions &options) 
     return result;
 }
 
-Field blob(int width, int height, Rng &rng) {
+namespace {
+Field grow(int width, int height, Rng &rng, double fill);
+}  // namespace
+
+Field blob(int width, int height, Rng &rng) { return grow(width, height, rng, 0.55); }
+
+Dungeon cavern(int width, int height, Rng &rng, const CavernOptions &options) {
+    Dungeon out{Field(width, height, 0), {}};
+    {
+        int w = out.tiles.width();
+        int h = out.tiles.height();
+        if (w < 5 || h < 5) return out;
+        auto index = [&](int x, int y) { return static_cast<std::size_t>(y) * w + x; };
+        // The same noise and smoothing as a blob, but every piece stays.
+        std::vector<int> open(static_cast<std::size_t>(w) * h, 0);
+        double fill = std::clamp(options.open, 0.0, 1.0);
+        for (int y = 1; y < h - 1; y++) {
+            for (int x = 1; x < w - 1; x++) open[index(x, y)] = rng.unit() < fill ? 1 : 0;
+        }
+        for (int round = 0; round < 5; round++) {
+            std::vector<int> before = open;
+            for (int y = 1; y < h - 1; y++) {
+                for (int x = 1; x < w - 1; x++) {
+                    int around = 0;
+                    for (int dy = -1; dy <= 1; dy++) {
+                        for (int dx = -1; dx <= 1; dx++) {
+                            if (dx != 0 || dy != 0) around += before[index(x + dx, y + dy)];
+                        }
+                    }
+                    open[index(x, y)] = (before[index(x, y)] != 0 ? around >= 4 : around >= 5) ? 1 : 0;
+                }
+            }
+        }
+        // The pieces, numbered from 2; one too small to be a place is
+        // filled in again.
+        constexpr Point kSteps[4] = {{0, -1}, {1, 0}, {0, 1}, {-1, 0}};
+        constexpr std::size_t kSmall = 12;
+        int main = 0;
+        std::size_t mainSize = 0;
+        int next = 2;
+        std::vector<Point> cells;
+        for (int y = 1; y < h - 1; y++) {
+            for (int x = 1; x < w - 1; x++) {
+                if (open[index(x, y)] != 1) continue;
+                cells.assign(1, Point{x, y});
+                open[index(x, y)] = next;
+                for (std::size_t head = 0; head < cells.size(); head++) {
+                    for (Point d : kSteps) {
+                        Point to{cells[head].x + d.x, cells[head].y + d.y};
+                        if (open[index(to.x, to.y)] != 1) continue;
+                        open[index(to.x, to.y)] = next;
+                        cells.push_back(to);
+                    }
+                }
+                if (cells.size() < kSmall) {
+                    for (Point cell : cells) open[index(cell.x, cell.y)] = 0;
+                    continue;
+                }
+                if (cells.size() > mainSize) {
+                    mainSize = cells.size();
+                    main = next;
+                }
+                next++;
+            }
+        }
+        // Every other piece is joined to the main one by a tunnel: the
+        // shortest way through the rock from all that is joined so far to
+        // the nearest piece that is not, again and again.
+        std::vector<int> from(open.size());
+        while (main != 0) {
+            std::fill(from.begin(), from.end(), -1);
+            cells.clear();
+            for (int y = 1; y < h - 1; y++) {
+                for (int x = 1; x < w - 1; x++) {
+                    if (open[index(x, y)] == main) {
+                        from[index(x, y)] = static_cast<int>(index(x, y));
+                        cells.push_back({x, y});
+                    }
+                }
+            }
+            int found = -1;
+            for (std::size_t head = 0; head < cells.size() && found < 0; head++) {
+                for (Point d : kSteps) {
+                    Point to{cells[head].x + d.x, cells[head].y + d.y};
+                    if (to.x < 1 || to.y < 1 || to.x >= w - 1 || to.y >= h - 1 || from[index(to.x, to.y)] >= 0) continue;
+                    from[index(to.x, to.y)] = static_cast<int>(index(cells[head].x, cells[head].y));
+                    if (open[index(to.x, to.y)] != 0) {
+                        found = static_cast<int>(index(to.x, to.y));
+                        break;
+                    }
+                    cells.push_back(to);
+                }
+            }
+            if (found < 0) break;
+            // The piece found becomes part of the main one, and so does
+            // the way to it.
+            int other = open[static_cast<std::size_t>(found)];
+            for (int &cell : open) {
+                if (cell == other) cell = main;
+            }
+            for (int at = from[static_cast<std::size_t>(found)]; open[static_cast<std::size_t>(at)] != main;
+                 at = from[static_cast<std::size_t>(at)]) {
+                open[static_cast<std::size_t>(at)] = main;
+            }
+        }
+        for (int y = 0; y < h; y++) {
+            for (int x = 0; x < w; x++) out.tiles.at(x, y) = main != 0 && open[index(x, y)] == main ? 1 : 0;
+        }
+    }
+    int w = out.tiles.width();
+    int h = out.tiles.height();
+    // Chambers: the largest squares first, then smaller, each wholly open
+    // and a cell away from every other.
+    std::vector<char> taken(static_cast<std::size_t>(w) * h, 0);
+    int least = std::max(1, options.least);
+    for (int side = std::max(least, options.chamber); side >= least; side -= 2) {
+        for (int y = 1; y + side < h; y++) {
+            for (int x = 1; x + side < w; x++) {
+                if (static_cast<int>(out.rooms.size()) >= options.chambers) return out;
+                bool fits = true;
+                for (int dy = -1; dy <= side && fits; dy++) {
+                    for (int dx = -1; dx <= side && fits; dx++) {
+                        bool inside = dx >= 0 && dy >= 0 && dx < side && dy < side;
+                        std::size_t i = static_cast<std::size_t>(y + dy) * w + (x + dx);
+                        if (taken[i] != 0 || (inside && out.tiles.at(x + dx, y + dy) != Dungeon::kFloor)) fits = false;
+                    }
+                }
+                if (!fits) continue;
+                for (int dy = 0; dy < side; dy++) {
+                    for (int dx = 0; dx < side; dx++) taken[static_cast<std::size_t>(y + dy) * w + (x + dx)] = 1;
+                }
+                out.rooms.push_back({x, y, side, side, Dungeon::Shape::Cave, -1, {}});
+            }
+        }
+    }
+    return out;
+}
+
+namespace {
+
+Field grow(int width, int height, Rng &rng, double fill) {
     Field out(width, height, 0);
     int w = out.width();
     int h = out.height();
@@ -841,7 +981,7 @@ Field blob(int width, int height, Rng &rng) {
     std::vector<char> open(static_cast<std::size_t>(w) * h, 0);
     auto at = [&](std::vector<char> &cells, int x, int y) -> char & { return cells[static_cast<std::size_t>(y) * w + x]; };
     for (int y = 1; y < h - 1; y++) {
-        for (int x = 1; x < w - 1; x++) at(open, x, y) = rng.unit() < 0.55 ? 1 : 0;
+        for (int x = 1; x < w - 1; x++) at(open, x, y) = rng.unit() < fill ? 1 : 0;
     }
     for (int round = 0; round < 5; round++) {
         std::vector<char> before = open;
@@ -888,5 +1028,7 @@ Field blob(int width, int height, Rng &rng) {
     }
     return out;
 }
+
+}  // namespace
 
 }  // namespace lucerna

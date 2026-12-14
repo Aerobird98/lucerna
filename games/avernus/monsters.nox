@@ -514,7 +514,11 @@ fun populate(game) {
   var map = game.level;
   var dice = game.dice;
   var breeds = kinds(map.depth);
-  for i in range(#map.rooms \ rules.levels.packs.rooms + map.depth * rules.levels.packs.depth) {
+  // (The mood of a level may thin them: a cave has less floor to hold them.)
+  var packs = #map.rooms \ rules.levels.packs.rooms + map.depth * rules.levels.packs.depth;
+  var thinned = level.MOODS[map.mood].packs;
+  if thinned != nil { packs = math.round(packs * thinned); }
+  for i in range(packs) {
     var breed = dice->pick(breeds);
     var room = dice->pick(map.rooms);
     if map.start[0] >= room.x and map.start[0] < room.x + room.width and
