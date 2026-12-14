@@ -7,7 +7,7 @@ the version adds its line here.
 
 ## 0.72.0 (2026-12-14)
 
-- Avernus: a title screen, LUCERNA in big letters, with a menu: continue, new game, new game from a seed (typed or tapped), replay, leave. The menu of the game goes back to it, and so does leaving a replay
+- Avernus: a title screen, the name Lucerna drawn in characters as Hauberk draws its own, with a menu: continue, new game, new game from a seed (typed or tapped), replay, leave. The menu of the game goes back to it, and so does leaving a replay
 
 ## 0.71.4 (2026-12-14)
 
