@@ -100,8 +100,8 @@ The game draws with one sheet, `sheet.png`: the font, the tiles of a
 level, the icons of the commands, the buttons of three kinds of
 controller, and the pictures of the items and the traps, 8 pixels a
 side. With tiles (F2) the level is drawn in pictures; the hero and the monsters stay the
-characters they are, as roguelikes have them. Fire, torches, water,
-grass, fungus, the vents and the glass of a potion move. `art/tiles.py`
+characters they are, as roguelikes have them. The tiles stand still, though a tile can
+move: give it `frames` and `seconds` in `TILES` of `level.nox`. `art/tiles.py`
 draws the sheet from `art/font.png` (the 8 pixel font of
 [Hauberk](https://github.com/munificent/hauberk), under its MIT license
 in `art/font.COPYRIGHT`) and the pictures written in it, with
