@@ -5,6 +5,13 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.73.0 (2026-12-14)
+
+- Avernus: the title has one line for a new game: it asks for a seed, and with none given the dungeon is any. Replay opens a list of the game that was left and the games gone by (those that ended, and those left for a new one; the last 8 are kept in the store), to choose which to watch
+- Avernus: the end of a game that is watched again shows how it ended without the choices, which could not be taken there
+- Avernus: a press of the left stick of a controller puts a focus on the buttons of the screen, on the map and in a replay: the D-pad steps it, A presses the button, B leaves. The same focus steps over the digits of the seed
+- Avernus: the lines of the title, of the menu and of the end of a game show a sign each where a finger plays
+
 ## 0.72.1 (2026-12-14)
 
 - Avernus: the letters of the title stand apart, each closed below on its own; the bar that joined them is gone
