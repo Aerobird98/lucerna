@@ -5,6 +5,10 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.99.0 (2026-12-14)
+
+- Avernus: the balance after life, bloodwort and meat. A potion of healing is found less than half as often (its `frequency` 14, from 30) and meat is left a little less often (`rules.items.meat.chance` 0.08), now that there is more to heal with. Of 80 games the pilot wins 41 and dies in 39, with no killer standing out. Saved games of earlier versions are not continued
+
 ## 0.98.0 (2026-12-14)
 
 - Avernus: meat, and who goes for what heals. A monster of flesh (a breed's `flesh`: rats, jackals, goblins, gnolls and trolls) may leave a piece of meat when it dies (`rules.items.meat`: `chance`, `heal`). Meat is a new category of item, `food`, with the font's sign for it; pieces lie and are carried together like arrows, and eating one takes a turn and closes wounds. There is no hunger. All who use items eat when none of it would be wasted, the hero's pilot too. A hurt monster that flees makes for a pod of bloodwort near it, and the pilot walks to one it knows of rather than rest (`Level.pod`, `rules.terrain.bloodwort.reach`). Saved games of earlier versions are not continued
