@@ -22,6 +22,7 @@ import level;
 import stats;
 import runics;
 import rules;
+import texts;
 
 // condition: what it does to whoever breathes it, for as many turns as
 // there is gas, `turns` at the most (rules.turns.gas if it says none);
@@ -182,16 +183,16 @@ fun trip(game, actor, key, you, it) {
   game->sound(if trap.alarm == true { "alarm" } else { "trap" }, if trap.alarm == true { nil } else { actor });
   if trap.gas != nil {
     release(game, trap.gas, x, y, rules.terrain.trapGas);
-    game->report(actor, "%(you): %(GASES[trap.gas].name) hisses out!", "%(it): %(GASES[trap.gas].name) hisses out!");
+    game->report(actor, texts.fill("message.trap.gas", [click = you, gas = GASES[trap.gas].name]), texts.fill("message.trap.gas", [click = it, gas = GASES[trap.gas].name]));
   } else if trap.fire == true {
     burst(game, x, y);
-    game->report(actor, "%(you): flames burst out!", "%(it): flames burst out!");
+    game->report(actor, texts.fill("message.trap.fire", [click = you]), texts.fill("message.trap.fire", [click = it]));
   } else if trap.falls == true {
-    game->report(actor, "The floor opens under your feet!", "The floor opens under %(actor.name)!");
+    game->report(actor, texts.get("message.trap.fall.you"), texts.fill("message.trap.fall.it", [actor = actor.name]));
     actor->hurt(game, game.dice->int(rules.combat.fall[0], rules.combat.fall[1]), [name = "a fall"]);
     if actor->alive() { game->sink(actor); }
   } else if trap.alarm == true {
-    game->say(if hero { "%(you): a bell rings out!" } else if game->sees(actor) { "%(it): a bell rings out!" } else { "You hear a bell ring." });
+    game->say(if hero { texts.fill("message.trap.alarm", [click = you]) } else if game->sees(actor) { texts.fill("message.trap.alarm", [click = it]) } else { texts.get("message.trap.bell") });
     for monster in game.monsters {
       if monster != actor and monster->alive() and math.max(math.abs(monster.x - x), math.abs(monster.y - y)) <= rules.monsters.howl {
         if monster.asleep { monster->wake(game); }
@@ -214,7 +215,7 @@ fun spring(game, actor) {
   var hero = actor == game.hero;
   game->count("floor trap springs: %(key) (%(if hero { "hero" } else { "monster" }))");
   if hero or game->sees(actor) { map->setTile(x, y, level.TRAP); }
-  trip(game, actor, key, "A click under your foot", "%(actor.Name) steps on a trap");
+  trip(game, actor, key, texts.get("message.trap.click.you"), texts.fill("message.trap.click.it", [Actor = actor.Name]));
 }
 
 fun spread(game) {
@@ -277,10 +278,10 @@ fun explode(game, i) {
     var actor = game->actorAt(at[0], at[1]);
     if actor != nil {
       actor->hurt(game, game.dice->int(BLAST[0], BLAST[1]), [name = "an explosion"]);
-      game->report(actor, "You are caught in the explosion!", "%(actor.Name) is caught in the explosion.");
+      game->report(actor, texts.get("message.explosion.you"), texts.fill("message.explosion.it", [Actor = actor.Name]));
     }
   }
-  game->say(if heard { "The gas explodes!" } else { "You hear an explosion." });
+  game->say(if heard { texts.get("message.explosion.seen") } else { texts.get("message.explosion.heard") });
   game->sound("explode", nil);
 }
 
@@ -320,7 +321,7 @@ fun catch(game, actor) {
   var had = stats.has(actor, "burning");
   game->afflict(actor, "burning", rules.turns.burning);
   if not had {
-    game->report(actor, "You catch fire!", "%(actor.Name) catches fire.");
+    game->report(actor, texts.get("message.fire.you"), texts.fill("message.fire.it", [Actor = actor.Name]));
     game->sound("fire", actor);
   }
 }
@@ -342,14 +343,14 @@ fun touch(game) {
       var most = if GASES[gas.kind].turns != nil { GASES[gas.kind].turns } else { rules.turns.gas };
       game->afflict(actor, condition, math.min(most, math.ceil(gas.volume)));
       if not had {
-        game->report(actor, "You breathe in the %(GASES[gas.kind].name).", "%(actor.Name) breathes in the %(GASES[gas.kind].name).");
+        game->report(actor, texts.fill("message.breathe.you", [gas = GASES[gas.kind].name]), texts.fill("message.breathe.it", [Actor = actor.Name, gas = GASES[gas.kind].name]));
       }
     }
     if map.fire[i] != nil { catch(game, actor); }
     var tile = map->tile(actor.x, actor.y);
     if (tile == level.WATER or tile == level.DEEP) and stats.has(actor, "burning") {
       stats.cure(actor, "burning");
-      game->report(actor, "The water puts you out.", "The water puts %(actor.name) out.");
+      game->report(actor, texts.get("message.water.douse.you"), texts.fill("message.water.douse.it", [actor = actor.name]));
     }
     if stats.has(actor, "burning") and map->tile(actor.x, actor.y) == level.GRASS { ignite(game, actor.x, actor.y); }
   }

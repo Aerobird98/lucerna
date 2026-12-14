@@ -36,6 +36,7 @@ import items;
 import magic;
 import terrain;
 import rules;
+import texts;
 
 def TORCH_LIGHT = level.LIGHTS[level.TORCH];
 def FUNGUS_LIGHT = level.LIGHTS[level.FUNGUS];
@@ -485,10 +486,10 @@ fun spring(game, item) {
   if #near == 0 { return; }
   if trap.fire == true {
     for cell in near { terrain.ignite(game, cell[0], cell[1]); }
-    game->say("A click under the altar: flames burst out by the door!");
+    game->say(texts.get("message.altar.fire"));
   } else {
     for cell in near { terrain.release(game, trap.gas, cell[0], cell[1], trap.volume / #near); }
-    game->say("A click under the altar: %(terrain.GASES[trap.gas].name) hisses out by the door!");
+    game->say(texts.fill("message.altar.gas", [gas = terrain.GASES[trap.gas].name]));
   }
 }
 

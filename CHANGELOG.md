@@ -5,6 +5,10 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.94.3 (2026-12-14)
+
+- Avernus: the messages of the game (about 220 sentences of the log, from `main.nox`, `actions.nox`, `moves.nox`, `runics.nox`, `terrain.nox`, `machines.nox`, `monsters.nox` and `autopilot.nox`) are in `texts.nox` under `message`, with a `you` and an `it` form where the hero and another are told of differently. `texts.capital` and `texts.article` do what the code did by hand for a name that begins a sentence and for "a" or "an". Nothing that is said changes
+
 ## 0.94.2 (2026-12-14)
 
 - Avernus: the texts of the interface (buttons, menus, the help, the side of the map, the pack, the moves, aiming, the endings) are in `texts.nox`, named by a path (`texts.get("pack.title")`, `texts.fill("side.depth", [depth = 3, depths = 8])`) and no longer in the code that draws them. A language is one table there; what it lacks is said in English. Nothing on the screen changes
