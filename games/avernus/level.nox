@@ -1,6 +1,7 @@
 // A level of the dungeon: its tiles, the fields the algorithms read, and
 // what the hero remembers of it.
 import palette;
+import screen;
 import rl;
 import math;
 import rooms;
@@ -352,17 +353,35 @@ def LOOKS = [
   (TRAP) = ["^", palette.red2, nil]
 ];
 
-// The same as tiles of sheet.png (art/tiles.py draws it): the first tile
-// and, for an animation, how many frames follow and how long each lasts.
+// The same with tiles on (F2): the signs the font has for them, after
+// Hauberk's, in our colours, and a tile of sheet.png (art/tiles.py draws
+// it) for the few the font has none for. What stands on the floor has no
+// ground of its own.
 def TILES = [
-  (WALL) = [tile = 0], (FLOOR) = [tile = 1], (DOOR) = [tile = 2], (OPEN_DOOR) = [tile = 3],
-  (STAIRS) = [tile = 4], (SECRET_DOOR) = [tile = 0],
-  (TORCH) = [tile = 5], (FUNGUS) = [tile = 6], (GRASS) = [tile = 7], (VENT) = [tile = 8],
-  (LOCKED) = [tile = 10], (ALTAR) = [tile = 11], (CAGE) = [tile = 12], (BARRICADE) = [tile = 13],
-  (WATER) = [tile = 14], (DEEP) = [tile = 15],
-  (CHASM) = [tile = 16], (BRIDGE) = [tile = 17], (TRAP) = [tile = 18]
+  (WALL) = ["▒", palette.stone2, palette.stone0],
+  (FLOOR) = ["·", palette.grey1, nil],
+  (DOOR) = ["◙", palette.orange1, nil],
+  (OPEN_DOOR) = ["○", palette.orange1, nil],
+  (STAIRS) = [">", palette.white, nil],
+  (SECRET_DOOR) = ["▒", palette.stone2, palette.stone0],
+  (TORCH) = ["≤", palette.gold4, palette.stone0],
+  (FUNGUS) = ["√", palette.teal3, nil],
+  (GRASS) = ["░", palette.lime2, nil],
+  (VENT) = [screen.tile(0), palette.white, nil],
+  (LOCKED) = ["◙", palette.slate4, nil],
+  (ALTAR) = ["π", palette.stone3, nil],
+  (CAGE) = ["♪", palette.slate2, nil],
+  (BARRICADE) = ["°", palette.orange1, nil],
+  (WATER) = ["≈", palette.blue3, nil],
+  (DEEP) = ["≈", palette.blue2, palette.blue0],
+  (CHASM) = ["▓", palette.slate1, nil],
+  (BRIDGE) = ["≡", palette.orange1, nil],
+  (TRAP) = ["▲", palette.red2, nil]
 ];
-def FIRE_TILE = [tile = 9];
+def FIRE_TILE = [screen.tile(1), palette.white, nil];
+// The tiles that move: [tile, frames, seconds a frame], the frames
+// following the tile on the sheet. None does now.
+def MOVING = [];
 
 def NAMES = [
   (WALL) = "a wall of rough stone",
@@ -390,5 +409,5 @@ return [
   WALL = WALL, FLOOR = FLOOR, DOOR = DOOR, OPEN_DOOR = OPEN_DOOR, STAIRS = STAIRS, SECRET_DOOR = SECRET_DOOR,
   TORCH = TORCH, FUNGUS = FUNGUS, GRASS = GRASS, VENT = VENT, LOCKED = LOCKED, ALTAR = ALTAR, CAGE = CAGE, BARRICADE = BARRICADE, WATER = WATER, DEEP = DEEP, CHASM = CHASM, BRIDGE = BRIDGE, TRAP = TRAP,
   solid = solid, blocked = blocked, MARKS = MARKS, LIGHTS = LIGHTS,
-  LOOKS = LOOKS, NAMES = NAMES, TILES = TILES, FIRE_TILE = FIRE_TILE, Level = Level
+  LOOKS = LOOKS, NAMES = NAMES, TILES = TILES, FIRE_TILE = FIRE_TILE, MOVING = MOVING, Level = Level
 ];

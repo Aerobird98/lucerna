@@ -96,17 +96,21 @@ glyph or a picture (3.6 to 1), 2 text (6.2 to 1), 3 and 4 brighter. No
 colour is written anywhere else (see the rule of colours and contrast in
 [CONTRIBUTING.md](../../CONTRIBUTING.md)).
 
-The game draws with one sheet, `sheet.png`: the font, the tiles of a
-level, the icons of the commands, the buttons of three kinds of
-controller, and the pictures of the items and the traps, 8 pixels a
-side. With tiles (F2) the level is drawn in pictures; the hero and the monsters stay the
-characters they are, as roguelikes have them. The tiles stand still, though a tile can
-move: give it `frames` and `seconds` in `TILES` of `level.nox`. `art/tiles.py`
-draws the sheet from `art/font.png` (the 8 pixel font of
+The game draws with one sheet, `sheet.png`: the font and, 8 pixels a
+side, the few pictures the font has no sign for. With tiles (F2) the
+level, the items and the traps are drawn with the signs the font has for
+them (a wall, a door, a flask, a sword), in the colours of the palette:
+`TILES` in `level.nox` and the signs in `ui.nox` say which. The hero and
+the monsters stay the characters they are, as roguelikes have them. A
+potion is one of four flasks and a scroll one of four, by its look, never
+by what it does. The tiles stand still, though a tile can move: list it in
+`MOVING` of `level.nox`. `art/tiles.py` draws the sheet from
+`art/font.png` (the 8 pixel font of
 [Hauberk](https://github.com/munificent/hauberk), under its MIT license
-in `art/font.COPYRIGHT`) and the pictures written in it, with
-the colours of `palette.nox`, and writes `sprites.nox`, by which the game
-finds a picture by the key of what it shows:
+in `art/font.COPYRIGHT`) and the pictures written in it (the vent, the
+fire, some items, some icons, the buttons of three kinds of controller),
+with the colours of `palette.nox`, and writes `sprites.nox`, by which the
+game finds a picture by the key of what it shows:
 
 ```
 python3 games/avernus/art/tiles.py
