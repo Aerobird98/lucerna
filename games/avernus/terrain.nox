@@ -139,13 +139,6 @@ fun lay(game) {
   }
 }
 
-// What fire spreads to, and what it leaves of it.
-def ASHES = [
-  (level.GRASS) = level.FLOOR, (level.BARRICADE) = level.FLOOR, (level.BRIDGE) = level.CHASM,
-  (level.BARREL) = level.FLOOR, (level.BROKEN) = level.FLOOR, (level.WEB) = level.FLOOR,
-  (level.TABLE) = level.FLOOR, (level.CHAIR) = level.FLOOR,
-  (level.BLOODWORT) = level.FLOOR, (level.PODS) = level.FLOOR
-];
 // What a barrel has in it, each by its `frequency`: nothing, a thing
 // (`item`), a gas (`gas`, a key of GASES) or water (`water`), which
 // leaves the floor around in shallows. It is found out by breaking the
@@ -157,10 +150,11 @@ def CASKS = [
   [frequency = 1, gas = "methane"],
   [frequency = 2, water = true]
 ];
-fun burns(tile) { return ASHES[tile] != nil; }
-// Stout wood is slow to catch from a fire beside it: the chance of that
-// is rules.terrain.spread times this (what is set alight burns all the same).
-def STOUT = [(level.BARREL) = 0.3, (level.BROKEN) = 0.3, (level.TABLE) = 0.3, (level.CHAIR) = 0.3];
+// What fire spreads to is a tile with an `ash` (level.TILES). Stout wood
+// is slow to catch from a fire beside it: the chance of that is
+// rules.terrain.spread times its `stout` (what is set alight burns all
+// the same).
+fun burns(tile) { return tile != nil and level.TILES[tile].ash != nil; }
 
 // Sets a cell alight, if it can burn: grass and wood burn longer.
 fun ignite(game, x, y) {
@@ -355,13 +349,13 @@ fun burn(game) {
         var y = at[1] + dy;
         var near = index(map, x, y);
         if map.gas[near] != nil and GASES[map.gas[near].kind].explodes { explode(game, near); }
-        if burns(map->tile(x, y)) and map.fire[near] == nil and dice->chance(SPREAD * (STOUT[map->tile(x, y)] or 1)) { ignite(game, x, y); }
+        if burns(map->tile(x, y)) and map.fire[near] == nil and dice->chance(SPREAD * (level.TILES[map->tile(x, y)].stout or 1)) { ignite(game, x, y); }
       }
     }
     if pair[1] <= 1 {
       map.fire[i] = nil;
       if burns(map->tile(at[0], at[1])) {
-        map->setTile(at[0], at[1], ASHES[map->tile(at[0], at[1])]);
+        map->setTile(at[0], at[1], level.TILES[map->tile(at[0], at[1])].ash);
         // A bridge gone from under someone's feet.
         var actor = game->actorAt(at[0], at[1]);
         if actor != nil and map->tile(at[0], at[1]) == level.CHASM { game->fall(actor); }
