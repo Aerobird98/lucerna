@@ -13,6 +13,7 @@ import items;
 import magic;
 import math;
 import rules;
+import texts;
 
 // What a base leaves out is the same for everyone. sight: how far one
 // sees what is lit; darkvision: how far one sees in the dark; light: how
@@ -29,82 +30,70 @@ def DEFAULTS = [
 // last longer, or less long.
 def CONDITIONS = [
   poisoned = [
-    name = "poisoned", good = false, color = palette.green3, mods = [=], poison = 1, cause = "poison", against = "mending",
-    about = "Poison hurts every turn and stops all healing."
+    good = false, color = palette.green3, mods = [=], poison = 1, against = "mending"
   ],
   hasted = [
-    name = "hasted", good = true, color = palette.sky3, mods = [speed = ["times", 2]], against = "slowed",
-    felt = "You feel yourself speed up.", seen = "speeds up",
-    about = "Twice as fast."
+    good = true, color = palette.sky3, mods = [speed = ["times", 2]], against = "slowed",
+    
   ],
   slowed = [
-    name = "slowed", good = false, color = palette.slate2, mods = [speed = ["times", 0.5]], against = "hasted",
-    about = "Half as fast."
+    good = false, color = palette.slate2, mods = [speed = ["times", 0.5]], against = "hasted"
   ],
   confused = [
-    name = "confused", good = false, color = palette.violet3, mods = [=],
-    about = "Half the steps go the wrong way."
+    good = false, color = palette.violet3, mods = [=]
   ],
   paralysed = [
-    name = "paralysed", good = false, color = palette.grey4, mods = [=],
-    about = "Cannot move or act at all."
+    good = false, color = palette.grey4, mods = [=]
   ],
   burning = [
-    name = "burning", good = false, color = palette.orange2, mods = [light = ["plus", 3]], glow = palette.orange2, poison = 3, cause = "fire",
-    about = "On fire: it hurts every turn, and lights up all around."
+    good = false, color = palette.orange2, mods = [light = ["plus", 3]], glow = palette.orange2, poison = 3
   ],
   blinded = [
-    name = "blinded", good = false, color = palette.grey2, mods = [sight = ["times", 0], darkvision = ["times", 0]], against = "telepathic",
-    felt = "You are blind!", seen = "is blinded",
-    about = "Sees nothing farther than a step away."
+    good = false, color = palette.grey2, mods = [sight = ["times", 0], darkvision = ["times", 0]], against = "telepathic",
+    
   ],
   darkened = [
-    name = "darkened", good = true, color = palette.indigo2, mods = [light = ["times", 0], darkvision = ["plus", 2]], against = "radiant",
-    felt = "Your light goes out, and your eyes get used to the dark.", seen = "fades into the dark",
-    about = "No light of its own, and eyes used to the dark: it sees only close by, and is hard to see."
+    good = true, color = palette.indigo2, mods = [light = ["times", 0], darkvision = ["plus", 2]], against = "radiant",
+    
   ],
   // Only what it looks like changes (see Game.dream and draw in main.nox).
   hallucinating = [
-    name = "hallucinating", good = false, color = palette.magenta3, mods = [=],
-    felt = "Colours begin to dance before your eyes.", seen = "stares at nothing",
-    about = "Nothing looks like what it is: colours dance, and every creature seems another kind at each look."
+    good = false, color = palette.magenta3, mods = [=],
+    
   ],
   brave = [
-    name = "brave", good = true, color = palette.orange3, mods = [curiosity = ["plus", 1]], against = "frightened",
-    felt = "You feel bold enough to try anything.", seen = "looks bolder",
-    about = "Curious enough to try what is not known."
+    good = true, color = palette.orange3, mods = [curiosity = ["plus", 1]], against = "frightened",
+    
   ],
   // The four below are each against one above: what one of a pair does,
   // the other undoes. The frightened strike no blow (actions.Attack) and
   // run if they can (monsters.nox, autopilot.nox).
   frightened = [
-    name = "frightened", good = false, color = palette.yellow3, mods = [curiosity = ["plus", -1]], against = "brave",
-    felt = "Terror takes hold of you!", seen = "shrinks back in terror",
-    about = "Too frightened to strike a blow, or to try what is not known."
+    good = false, color = palette.yellow3, mods = [curiosity = ["plus", -1]], against = "brave",
+    
   ],
   radiant = [
-    name = "radiant", good = false, color = palette.yellow4, mods = [light = ["plus", 4], stealth = ["times", 2]], glow = palette.gold4, against = "darkened",
-    felt = "You begin to shine like a lamp.", seen = "begins to shine",
-    about = "Shines far, and is noticed from twice as far."
+    good = false, color = palette.yellow4, mods = [light = ["plus", 4], stealth = ["times", 2]], glow = palette.gold4, against = "darkened",
+    
   ],
   mending = [
-    name = "mending", good = true, color = palette.green4, mods = [=], heal = 1, against = "poisoned",
-    felt = "Your wounds begin to close.", seen = "begins to mend",
-    about = "Wounds close by themselves, a little every turn."
+    good = true, color = palette.green4, mods = [=], heal = 1, against = "poisoned",
+    
   ],
   weakened = [
-    name = "weakened", good = false, color = palette.stone2, mods = [strength = ["plus", -2]],
-    felt = "Your arms grow weak.", seen = "looks weaker",
-    about = "Two points weaker: what was light enough may be too heavy now."
+    good = false, color = palette.stone2, mods = [strength = ["plus", -2]],
+    
   ],
   // Knows where every mind of the level is (see Game.spots and draw in
   // main.nox): the blind have it taken from them, and it opens their eyes.
   telepathic = [
-    name = "telepathic", good = true, color = palette.magenta2, mods = [=], against = "blinded",
-    felt = "You sense the minds around you.", seen = "looks far away",
-    about = "Senses every mind of the level, wherever it is."
+    good = true, color = palette.magenta2, mods = [=], against = "blinded",
+    
   ]
 ];
+// The words of these are texts ("condition" of texts.nox), put on them here
+// and again whenever the language changes.
+texts.dress(CONDITIONS, "condition");
 
 class Condition {
   var key, kind, turns;

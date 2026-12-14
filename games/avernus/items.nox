@@ -7,6 +7,7 @@ import palette;
 import math;
 import magic;
 import rules;
+import texts;
 
 def GLYPHS = [potion = "!", scroll = "?", weapon = "(", armour = "[", ring = "=", key = "-", ammo = "/", staff = "\\", wand = "~"];
 
@@ -21,328 +22,268 @@ def KINDS = [
   // Never found by chance: machines.nox puts one on a level for each
   // locked door, and it does not leave the level.
   key = [
-    category = "key", name = "key", frequency = 0, tint = palette.gold4,
-    about = "It opens a locked door of this level, once: walk into the door. It does not leave the level."
+    category = "key", frequency = 0, tint = palette.gold4
   ],
   healing = [
-    category = "potion", name = "healing", frequency = 30, heals = true,
-    about = "It heals every wound."
+    category = "potion", frequency = 30, heals = true
   ],
   strength = [
-    category = "potion", name = "strength", frequency = 20,
-    about = "It makes you stronger, for good."
+    category = "potion", frequency = 20
   ],
   telepathy = [
-    category = "potion", name = "telepathy", frequency = 15, gives = "telepathic", turns = rules.turns.telepathic,
-    about = "For a while, it shows every monster of the level, wherever it is."
+    category = "potion", frequency = 15, gives = "telepathic", turns = rules.turns.telepathic
   ],
   descent = [
-    category = "potion", name = "descent", frequency = 15,
-    about = "It sinks you through the floor, to the next level."
+    category = "potion", frequency = 15
   ],
   bravery = [
-    category = "potion", name = "bravery", frequency = 10, gives = "brave", turns = rules.turns.brave,
-    about = "For a while, it makes you more curious: playing by itself, the hero tries what it does not know more readily and looks harder for what is hidden."
+    category = "potion", frequency = 10, gives = "brave", turns = rules.turns.brave
   ],
   haste = [
-    category = "potion", name = "haste", frequency = 10, gives = "hasted", turns = rules.turns.hasted,
-    about = "For a while, you move and fight twice as fast."
+    category = "potion", frequency = 10, gives = "hasted", turns = rules.turns.hasted
   ],
   // Potions of gas and fire let it out where they are drunk or shatter
   // (see terrain.nox).
   caustic = [
-    category = "potion", name = "caustic gas", frequency = 15, harmful = true, gas = "caustic",
-    about = "A cloud of poison bursts out of it, where it is drunk or where it shatters."
+    category = "potion", frequency = 15, harmful = true, gas = "caustic"
   ],
   confusion = [
-    category = "potion", name = "confusion", frequency = 15, harmful = true, gas = "confusion",
-    about = "A cloud of gas that makes everyone in it stumble about bursts out of it, where it is drunk or where it shatters."
+    category = "potion", frequency = 15, harmful = true, gas = "confusion"
   ],
   paralysis = [
-    category = "potion", name = "paralysis", frequency = 3, harmful = true, gas = "paralysis",
-    about = "A cloud of gas bursts out of it, where it is drunk or where it shatters: whoever breathes it cannot move while it lasts, friend or foe. It thins out fast."
+    category = "potion", frequency = 3, harmful = true, gas = "paralysis"
   ],
   smoke = [
-    category = "potion", name = "smoke", frequency = 8, gas = "smoke",
-    about = "A cloud of dark smoke bursts out of it, where it is drunk or where it shatters: whoever stands in it has no light, sees only close by and is hard to see."
+    category = "potion", frequency = 8, gas = "smoke"
   ],
   incineration = [
-    category = "potion", name = "incineration", frequency = 10, harmful = true, fire = true,
-    about = "It bursts into flames, where it is drunk or where it shatters."
+    category = "potion", frequency = 10, harmful = true, fire = true
   ],
   darkness = [
-    category = "potion", name = "darkness", frequency = 8, gives = "darkened", turns = rules.turns.darkened,
-    about = "For a while, it puts out your light and gets your eyes used to the dark: you see only close by, and the monsters hardly see you."
+    category = "potion", frequency = 8, gives = "darkened", turns = rules.turns.darkened
   ],
   blindness = [
-    category = "potion", name = "blindness", frequency = 8, harmful = true, gives = "blinded", turns = rules.turns.blinded,
-    about = "It blinds whoever drinks it, or whoever it splashes when thrown."
+    category = "potion", frequency = 8, harmful = true, gives = "blinded", turns = rules.turns.blinded
   ],
   hallucination = [
-    category = "potion", name = "hallucination", frequency = 10, gives = "hallucinating", turns = rules.turns.hallucinating,
-    about = "For a while nothing looks like what it is: colours dance, and every creature seems another kind each time you look."
+    category = "potion", frequency = 10, gives = "hallucinating", turns = rules.turns.hallucinating
   ],
   // Each of these gives the condition against one that a potion above
   // gives, or that poison or strength do.
   fear = [
-    category = "potion", name = "fear", frequency = 8, harmful = true, gives = "frightened", turns = rules.turns.frightened,
-    about = "It fills whoever drinks it, or whoever it splashes when thrown, with terror: they strike no blow, and run if they can."
+    category = "potion", frequency = 8, harmful = true, gives = "frightened", turns = rules.turns.frightened
   ],
   radiance = [
-    category = "potion", name = "radiance", frequency = 8, gives = "radiant", turns = rules.turns.radiant,
-    about = "For a while, whoever drinks it or is splashed by it shines like a lamp: seen from afar, even in the dark."
+    category = "potion", frequency = 8, gives = "radiant", turns = rules.turns.radiant
   ],
   mending = [
-    category = "potion", name = "mending", frequency = 10, heals = true, gives = "mending", turns = rules.turns.mending,
-    about = "For a while, wounds close by themselves, a little every turn. It drives out poison."
+    category = "potion", frequency = 10, heals = true, gives = "mending", turns = rules.turns.mending
   ],
   weakness = [
-    category = "potion", name = "weakness", frequency = 6, harmful = true, gives = "weakened", turns = rules.turns.weakened,
-    about = "It saps the strength of whoever drinks it, or whoever it splashes when thrown, for a while."
+    category = "potion", frequency = 6, harmful = true, gives = "weakened", turns = rules.turns.weakened
   ],
   enchanting = [
-    category = "scroll", name = "enchanting", frequency = 25,
-    about = "It makes a weapon or armour better, for good."
+    category = "scroll", frequency = 25
   ],
   mapping = [
-    category = "scroll", name = "magic mapping", frequency = 10,
-    about = "It shows the whole level."
+    category = "scroll", frequency = 10
   ],
   identify = [
-    category = "scroll", name = "identify", frequency = 20,
-    about = "It tells all about an item: what it is, and what magic it carries."
+    category = "scroll", frequency = 20
   ],
   // around: what it gives falls on every enemy of the reader that the
   // reader has in sight.
   dread = [
-    category = "scroll", name = "fear", frequency = 8, gives = "frightened", turns = rules.turns.frightened, around = true,
-    about = "Every enemy in sight of its reader takes fright: for a while they strike no blow, and run."
+    category = "scroll", frequency = 8, gives = "frightened", turns = rules.turns.frightened, around = true
   ],
   teleport = [
-    category = "scroll", name = "teleportation", frequency = 8,
-    about = "It takes its reader somewhere else on the level, far from here."
+    category = "scroll", frequency = 8
   ],
   recharging = [
-    category = "scroll", name = "recharging", frequency = 6,
-    about = "It fills every staff its reader carries. Wands it does not fill: what a wand has spent is gone."
+    category = "scroll", frequency = 6
   ],
   // What casts a bolt at a target (BOLTS below, game.bolt), each in its
   // own way: a scroll once; a wand as many times as it has charges (its
   // count), and never again; a staff as many times as its level, and
   // each charge comes back by itself (rules.items.recharge).
   firebolt = [
-    category = "scroll", name = "firebolt", frequency = 10, bolt = "firebolt", harmful = true,
-    about = "It casts a bolt of fire that burns whoever it hits."
+    category = "scroll", frequency = 10, bolt = "firebolt", harmful = true
   ],
   lightning = [
-    category = "scroll", name = "lightning", frequency = 8, bolt = "lightning", harmful = true,
-    about = "It casts lightning that leaps on from whoever it hits to the nearest other close by, and on from there, friend or foe of yours: only whoever cast it is safe."
+    category = "scroll", frequency = 8, bolt = "lightning", harmful = true
   ],
   slowness = [
-    category = "scroll", name = "slowness", frequency = 8, bolt = "slowness", harmful = true,
-    about = "It casts a bolt that slows whoever it hits."
+    category = "scroll", frequency = 8, bolt = "slowness", harmful = true
   ],
   negation = [
-    category = "scroll", name = "negation", frequency = 6, bolt = "negation",
-    about = "It casts a bolt that ends every condition of whoever it hits."
+    category = "scroll", frequency = 6, bolt = "negation"
   ],
   firestaff = [
-    category = "staff", name = "firebolt", frequency = 3, bolt = "firebolt", harmful = true,
-    about = "It casts a bolt of fire that burns whoever it hits."
+    category = "staff", frequency = 3, bolt = "firebolt", harmful = true
   ],
   lightningstaff = [
-    category = "staff", name = "lightning", frequency = 3, bolt = "lightning", harmful = true,
-    about = "It casts lightning that leaps on from whoever it hits to the nearest other close by, and on from there, friend or foe of yours: only whoever cast it is safe."
+    category = "staff", frequency = 3, bolt = "lightning", harmful = true
   ],
   poisonstaff = [
-    category = "staff", name = "poison", frequency = 3, bolt = "venom", harmful = true,
-    about = "It casts a bolt that poisons whoever it hits."
+    category = "staff", frequency = 3, bolt = "venom", harmful = true
   ],
   flamestaff = [
-    category = "staff", name = "flames", frequency = 2, bolt = "flames", harmful = true,
-    about = "It breathes a jet of flame a few steps long, through everyone in its line; dry grass in its way burns."
+    category = "staff", frequency = 2, bolt = "flames", harmful = true
   ],
   confusionstaff = [
-    category = "staff", name = "confusion", frequency = 2, bolt = "confusion", harmful = true,
-    about = "It casts a bolt that confuses whoever it hits: half its steps go the wrong way."
+    category = "staff", frequency = 2, bolt = "confusion", harmful = true
   ],
   smokestaff = [
-    category = "staff", name = "smoke", frequency = 2, bolt = "smoke",
-    about = "It casts a bolt that bursts into a cloud of dark smoke where it ends: whoever stands in it has no light, sees only close by and is hard to see."
+    category = "staff", frequency = 2, bolt = "smoke"
   ],
   blinkstaff = [
-    category = "staff", name = "blinking", frequency = 2, bolt = "blink",
-    about = "It carries whoever raises it along the bolt it casts, as far as the way is free."
+    category = "staff", frequency = 2, bolt = "blink"
   ],
   slowwand = [
-    category = "wand", name = "slowness", frequency = 3, bolt = "slowness", harmful = true, count = [3, 5],
-    about = "It casts a bolt that slows whoever it hits."
+    category = "wand", frequency = 3, bolt = "slowness", harmful = true, count = [3, 5]
   ],
   negationwand = [
-    category = "wand", name = "negation", frequency = 2, bolt = "negation", count = [3, 5],
-    about = "It casts a bolt that ends every condition of whoever it hits."
+    category = "wand", frequency = 2, bolt = "negation", count = [3, 5]
   ],
   beckonwand = [
-    category = "wand", name = "beckoning", frequency = 2, bolt = "beckon", harmful = true, count = [3, 5],
-    about = "It casts a bolt that pulls whoever it hits along its line, up to whoever cast it."
+    category = "wand", frequency = 2, bolt = "beckon", harmful = true, count = [3, 5]
   ],
   repelwand = [
-    category = "wand", name = "repulsion", frequency = 2, bolt = "repel", harmful = true, count = [3, 5],
-    about = "It casts a bolt that hurls whoever it hits a few steps on along its line: into what lies in wait there, or down a chasm."
+    category = "wand", frequency = 2, bolt = "repel", harmful = true, count = [3, 5]
   ],
   banishwand = [
-    category = "wand", name = "banishment", frequency = 2, bolt = "banish", harmful = true, count = [2, 4],
-    about = "It casts a bolt that sinks whoever it hits through the floor, to the next level. They are not gone: they wait down there."
+    category = "wand", frequency = 2, bolt = "banish", harmful = true, count = [2, 4]
   ],
   fireballwand = [
-    category = "wand", name = "fireball", frequency = 2, bolt = "fireball", harmful = true, count = [2, 4],
-    about = "It casts a ball of fire that bursts where it ends: it burns everyone a step around, and sets the floor there alight. Keep your distance."
+    category = "wand", frequency = 2, bolt = "fireball", harmful = true, count = [2, 4]
   ],
   polywand = [
-    category = "wand", name = "polymorph", frequency = 2, bolt = "polymorph", count = [3, 5],
-    about = "It casts a bolt that turns the monster it hits into another kind, by chance: a rat, or a troll."
+    category = "wand", frequency = 2, bolt = "polymorph", count = [3, 5]
   ],
   // A ring is a suffix (see magic.nox) and an enchantment.
-  stealth = [category = "ring", name = "stealth", frequency = 5, about = "Monsters hear you only from closer by."],
-  regeneration = [category = "ring", name = "regeneration", frequency = 5, about = "You heal faster."],
-  awareness = [category = "ring", name = "awareness", frequency = 5, about = "You find secret doors and traps more easily."],
-  wisdom = [category = "ring", name = "wisdom", frequency = 5, about = "Good conditions last longer on you, and bad ones end sooner."],
-  light = [category = "ring", name = "light", frequency = 5, about = "Your light shines farther."],
-  darkvision = [category = "ring", name = "darkvision", frequency = 5, about = "You see farther in the dark."],
-  absorption = [category = "ring", name = "absorption", frequency = 4, about = "It takes the edge off every blow."],
-  reprisal = [category = "ring", name = "reprisal", frequency = 4, about = "Whoever hits you is hurt in turn."],
-  reflection = [category = "ring", name = "reflection", frequency = 4, about = "Now and then it turns away what is thrown or cast at you."],
-  curiosity = [category = "ring", name = "curiosity", frequency = 5, about = "It makes you more curious: playing by itself, the hero tries what it does not know more readily and looks harder for what is hidden."],
+  stealth = [category = "ring", frequency = 5],
+  regeneration = [category = "ring", frequency = 5],
+  awareness = [category = "ring", frequency = 5],
+  wisdom = [category = "ring", frequency = 5],
+  light = [category = "ring", frequency = 5],
+  darkvision = [category = "ring", frequency = 5],
+  absorption = [category = "ring", frequency = 4],
+  reprisal = [category = "ring", frequency = 4],
+  reflection = [category = "ring", frequency = 4],
+  curiosity = [category = "ring", frequency = 5],
   dagger = [
-    category = "weapon", strength = 12, weight = 1, name = "dagger", article = "a ", frequency = 0,
-    damage = [3, 4], accuracy = 100,
-    about = "A short blade: weak, but it seldom misses."
+    category = "weapon", strength = 12, weight = 1, article = "a ", frequency = 0,
+    damage = [3, 4], accuracy = 100
   ],
   sword = [
-    category = "weapon", strength = 14, weight = 2, name = "sword", article = "a ", frequency = 8,
-    damage = [6, 10], accuracy = 95,
-    about = "A good sword hits hard and often."
+    category = "weapon", strength = 14, weight = 2, article = "a ", frequency = 8,
+    damage = [6, 10], accuracy = 95
   ],
   axe = [
-    category = "weapon", strength = 16, weight = 3, name = "war axe", article = "a ", frequency = 4,
-    damage = [9, 15], accuracy = 80,
-    about = "A heavy axe: it hits hardest, when it hits."
+    category = "weapon", strength = 16, weight = 3, article = "a ", frequency = 4,
+    damage = [9, 15], accuracy = 80
   ],
   // clears: walked into a barricade with it in hand, it breaks the
   // barricade down, a turn's work.
   pick = [
-    category = "weapon", strength = 15, weight = 4, name = "pickaxe", article = "a ", frequency = 2, depth = 2,
-    damage = [4, 8], accuracy = 75, clears = true,
-    about = "A miner's pick: heavy and clumsy in a fight, but with it in your hand you break down a barricade by walking into it."
+    category = "weapon", strength = 15, weight = 4, article = "a ", frequency = 2, depth = 2,
+    damage = [4, 8], accuracy = 75, clears = true
   ],
   // Weapons whose blow leaves something (see game.inflict): gives and
   // turns, a condition and how long; fire, it sets alight; chance, how
   // often (always, if there is none). The same fields as on what is shot.
   venom = [
-    category = "weapon", strength = 12, weight = 1, name = "poisoned dagger", article = "a ", frequency = 2,
-    damage = [2, 4], accuracy = 100, gives = "poisoned", turns = 4, chance = 0.5, tint = palette.green3,
-    about = "A dagger with a groove for poison: every other blow poisons."
+    category = "weapon", strength = 12, weight = 1, article = "a ", frequency = 2,
+    damage = [2, 4], accuracy = 100, gives = "poisoned", turns = 4, chance = 0.5, tint = palette.green3
   ],
   flame = [
-    category = "weapon", strength = 14, weight = 2, name = "flaming sword", article = "a ", frequency = 1,
-    damage = [5, 9], accuracy = 90, fire = true, chance = 0.3, tint = palette.orange2,
-    about = "A sword that burns without being burnt. Now and then whoever it hits catches fire, and so does dry grass under them."
+    category = "weapon", strength = 14, weight = 2, article = "a ", frequency = 1,
+    damage = [5, 9], accuracy = 90, fire = true, chance = 0.3, tint = palette.orange2
   ],
   chill = [
-    category = "weapon", strength = 15, weight = 3, name = "chilling mace", article = "a ", frequency = 1,
-    damage = [5, 9], accuracy = 85, gives = "slowed", turns = 6, chance = 0.3, tint = palette.blue3,
-    about = "A mace cold to the touch. Now and then a blow of it slows whoever it hits."
+    category = "weapon", strength = 15, weight = 3, article = "a ", frequency = 1,
+    damage = [5, 9], accuracy = 85, gives = "slowed", turns = 6, chance = 0.3, tint = palette.blue3
   ],
   // light: how far it shines, in the hand (added to one's own light) and
   // where it lies.
   torch = [
-    category = "weapon", strength = 8, weight = 1, name = "torch", article = "a ", frequency = 4,
-    damage = [1, 3], accuracy = 90, fire = true, chance = 0.3, light = 4, tint = palette.orange3,
-    about = "A burning torch. In your hand it adds to your light; thrown, it lights the place where it lies, and sets dry grass alight where it lands. A blow of it may set whoever it hits on fire."
+    category = "weapon", strength = 8, weight = 1, article = "a ", frequency = 4,
+    damage = [1, 3], accuracy = 90, fire = true, chance = 0.3, light = 4, tint = palette.orange3
   ],
   // Weapons made to be thrown: they come in numbers (count), do their
   // `thrown` damage when thrown and lie where they land, and carry no
   // magic. In the hand they are poor.
   knives = [
-    category = "weapon", strength = 10, weight = 0.5, name = "throwing knife", plural = "throwing knives", article = "a ", frequency = 3,
-    damage = [1, 3], accuracy = 100, thrown = [2, 4], count = [3, 6],
-    about = "Light knives balanced for throwing."
+    category = "weapon", strength = 10, weight = 0.5, plural = "throwing knives", article = "a ", frequency = 3,
+    damage = [1, 3], accuracy = 100, thrown = [2, 4], count = [3, 6]
   ],
   spears = [
-    category = "weapon", strength = 12, weight = 1, name = "spear", article = "a ", frequency = 2,
-    damage = [2, 4], accuracy = 90, thrown = [3, 6], count = [2, 4],
-    about = "Short spears to throw."
+    category = "weapon", strength = 12, weight = 1, article = "a ", frequency = 2,
+    damage = [2, 4], accuracy = 90, thrown = [3, 6], count = [2, 4]
   ],
   javelins = [
-    category = "weapon", strength = 13, weight = 2, name = "javelin", article = "a ", frequency = 1,
-    damage = [2, 5], accuracy = 85, thrown = [5, 9], count = [1, 2],
-    about = "A heavy javelin: thrown by a strong arm, it hits as hard as a sword."
+    category = "weapon", strength = 13, weight = 2, article = "a ", frequency = 1,
+    damage = [2, 5], accuracy = 85, thrown = [5, 9], count = [1, 2]
   ],
   // What shoots (see loaded and game.shoot): a weapon poor in the hand,
   // with what it `shoots` and the damage of a `shot`. Used, it goes to
   // its own place and not the hand; with something to shoot in the
   // quiver, it is what the move "shot" needs.
   shortbow = [
-    category = "weapon", depth = 4, strength = 12, weight = 1, name = "short bow", article = "a ", frequency = 3,
-    damage = [1, 2], accuracy = 90, shoots = "arrows", shot = [2, 5],
-    about = "A light bow that shoots arrows. In the hand it is a poor stick."
+    category = "weapon", depth = 4, strength = 12, weight = 1, article = "a ", frequency = 3,
+    damage = [1, 2], accuracy = 90, shoots = "arrows", shot = [2, 5]
   ],
   longbow = [
-    category = "weapon", depth = 4, strength = 14, weight = 2, name = "long bow", article = "a ", frequency = 2,
-    damage = [1, 2], accuracy = 85, shoots = "arrows", shot = [3, 8],
-    about = "A bow as tall as its archer: its arrows hit hard, in strong hands."
+    category = "weapon", depth = 4, strength = 14, weight = 2, article = "a ", frequency = 2,
+    damage = [1, 2], accuracy = 85, shoots = "arrows", shot = [3, 8]
   ],
   crossbow = [
-    category = "weapon", depth = 4, strength = 13, weight = 3, name = "crossbow", article = "a ", frequency = 1,
-    damage = [1, 3], accuracy = 100, shoots = "arrows", shot = [4, 6],
-    about = "Heavy, and it shoots straight: its bolts seldom miss."
+    category = "weapon", depth = 4, strength = 13, weight = 3, article = "a ", frequency = 1,
+    damage = [1, 3], accuracy = 100, shoots = "arrows", shot = [4, 6]
   ],
   sling = [
-    category = "weapon", strength = 8, weight = 1, name = "sling", article = "a ", frequency = 3,
-    damage = [1, 1], accuracy = 80, shoots = "stones", shot = [1, 4],
-    about = "A strip of leather that throws stones. Anyone is strong enough for it."
+    category = "weapon", strength = 8, weight = 1, article = "a ", frequency = 3,
+    damage = [1, 1], accuracy = 80, shoots = "stones", shot = [1, 4]
   ],
   // What is shot: one item is a number of them (count: how many are
   // found together). fits: what it is shot from, if not its own key.
   // breaks: the chance one is lost when shot. gives and turns: the
   // condition it leaves on whom it hits; fire: it sets alight.
   arrows = [
-    category = "ammo", depth = 4, name = "arrow", frequency = 6, count = [6, 12], breaks = 0.5,
-    about = "Arrows for a bow. One that is shot may be picked up again, if it did not break."
+    category = "ammo", depth = 4, frequency = 6, count = [6, 12], breaks = 0.5
   ],
   firearrows = [
-    category = "ammo", depth = 4, name = "fire arrow", fits = "arrows", frequency = 2, count = [3, 6], breaks = 1, fire = true, tint = palette.orange2,
-    about = "Arrows wrapped in pitch: whoever one hits catches fire, and so does dry grass where it lands."
+    category = "ammo", depth = 4, fits = "arrows", frequency = 2, count = [3, 6], breaks = 1, fire = true, tint = palette.orange2
   ],
   poisonarrows = [
-    category = "ammo", depth = 4, name = "poisoned arrow", fits = "arrows", frequency = 2, count = [3, 6], breaks = 0.5, gives = "poisoned", turns = 6, tint = palette.green3,
-    about = "Arrows dipped in poison."
+    category = "ammo", depth = 4, fits = "arrows", frequency = 2, count = [3, 6], breaks = 0.5, gives = "poisoned", turns = 6, tint = palette.green3
   ],
   slowarrows = [
-    category = "ammo", depth = 4, name = "slowing arrow", fits = "arrows", frequency = 2, count = [3, 6], breaks = 0.5, gives = "slowed", turns = 10, tint = palette.indigo2,
-    about = "Arrows with a barbed, heavy head: whoever one hits drags it along for a while."
+    category = "ammo", depth = 4, fits = "arrows", frequency = 2, count = [3, 6], breaks = 0.5, gives = "slowed", turns = 10, tint = palette.indigo2
   ],
   stones = [
-    category = "ammo", name = "stone", frequency = 4, count = [5, 10], breaks = 0.2,
-    about = "Round stones for a sling."
+    category = "ammo", frequency = 4, count = [5, 10], breaks = 0.2
   ],
   robe = [
-    category = "armour", strength = 8, weight = 1, name = "robe", article = "a ", frequency = 4,
-    armour = 1, about = "A robe of thick cloth: the lightest thing to wear, and little more than nothing against a blow. Goblins that cast spells wear one."
+    category = "armour", strength = 8, weight = 1, article = "a ", frequency = 4,
+    armour = 1
   ],
   leather = [
-    category = "armour", strength = 10, weight = 2, name = "leather armour", article = "", frequency = 0,
-    armour = 3, about = "Light armour of boiled leather."
+    category = "armour", strength = 10, weight = 2, article = "", frequency = 0,
+    armour = 3
   ],
   scale = [
-    category = "armour", strength = 13, weight = 4, name = "scale mail", article = "", frequency = 6,
-    armour = 4, about = "Overlapping scales of steel."
+    category = "armour", strength = 13, weight = 4, article = "", frequency = 6,
+    armour = 4
   ],
   banded = [
-    category = "armour", strength = 15, weight = 6, name = "banded mail", article = "", frequency = 3,
-    armour = 7, about = "Heavy bands of steel: the best armour in the dungeon."
+    category = "armour", strength = 15, weight = 6, article = "", frequency = 3,
+    armour = 7
   ]
 ];
+// The words of these are texts ("item" of texts.nox), put on them here
+// and again whenever the language changes.
+texts.dress(KINDS, "item");
 
 // Until a potion or scroll is known, it goes by a colour or a title,
 // different in every game.
@@ -359,21 +300,24 @@ def KINDS = [
 // pushes: whom it hits goes along its line, up to the caster or on away;
 // banishes: down to the next level; changes: into another kind of monster.
 def BOLTS = [
-  firebolt = [name = "firebolt", damage = [4, 10], fire = true, color = palette.orange2],
-  lightning = [name = "lightning", damage = [3, 9], chains = rules.combat.links, color = palette.indigo4],
-  flames = [name = "jet of flame", damage = [2, 6], fire = true, pierces = true, reach = 4, color = palette.orange3],
-  fireball = [name = "fireball", damage = [3, 8], fire = true, blast = 1, color = palette.red2],
-  slowness = [name = "bolt of slowness", gives = "slowed", turns = rules.turns.slowed, color = palette.indigo2],
-  negation = [name = "bolt of negation", negates = true, color = palette.white],
-  confusion = [name = "bolt of confusion", gives = "confused", turns = rules.turns.runic, color = palette.violet2],
-  venom = [name = "bolt of venom", gives = "poisoned", turns = rules.turns.venom, color = palette.green3],
-  smoke = [name = "bolt of smoke", gas = "smoke", volume = rules.terrain.boltGas, color = palette.slate1],
-  blink = [name = "blink", blinks = true, color = palette.sky4],
-  beckon = [name = "bolt of beckoning", pulls = true, color = palette.violet3],
-  repel = [name = "bolt of repulsion", pushes = true, color = palette.orange4],
-  banish = [name = "bolt of banishment", banishes = true, color = palette.violet1],
-  polymorph = [name = "bolt of polymorph", changes = true, color = palette.magenta3]
+  firebolt = [damage = [4, 10], fire = true, color = palette.orange2],
+  lightning = [damage = [3, 9], chains = rules.combat.links, color = palette.indigo4],
+  flames = [damage = [2, 6], fire = true, pierces = true, reach = 4, color = palette.orange3],
+  fireball = [damage = [3, 8], fire = true, blast = 1, color = palette.red2],
+  slowness = [gives = "slowed", turns = rules.turns.slowed, color = palette.indigo2],
+  negation = [negates = true, color = palette.white],
+  confusion = [gives = "confused", turns = rules.turns.runic, color = palette.violet2],
+  venom = [gives = "poisoned", turns = rules.turns.venom, color = palette.green3],
+  smoke = [gas = "smoke", volume = rules.terrain.boltGas, color = palette.slate1],
+  blink = [blinks = true, color = palette.sky4],
+  beckon = [pulls = true, color = palette.violet3],
+  repel = [pushes = true, color = palette.orange4],
+  banish = [banishes = true, color = palette.violet1],
+  polymorph = [changes = true, color = palette.magenta3]
 ];
+// The words of these are texts ("bolt" of texts.nox), put on them here
+// and again whenever the language changes.
+texts.dress(BOLTS, "bolt");
 
 // What staffs are made of and wands, to one who does not know them yet.
 def WOODS = [["oak", palette.stone2], ["yew", palette.gold2], ["ash", palette.stone3], ["elm", palette.orange1], ["birch", palette.stone4], ["ebony", palette.slate1], ["willow", palette.lime3], ["rowan", palette.red1]];
