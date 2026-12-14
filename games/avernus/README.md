@@ -80,6 +80,8 @@ start (`replay`), at any speed, forward and back.
   for good.
 - **Bloodwort**, whose pods heal whoever bursts one underfoot and those
   beside it, and grow again.
+- **Meat** that monsters of flesh may leave, eaten to close wounds; there
+  is no hunger.
 - **Moves**, which the hero learns by seeing monsters make them.
 - **Conditions** that last some turns, many with an opposite that ends
   them (haste and slowness, bravery and fear).

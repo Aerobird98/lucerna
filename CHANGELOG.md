@@ -5,6 +5,10 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.98.0 (2026-12-14)
+
+- Avernus: meat, and who goes for what heals. A monster of flesh (a breed's `flesh`: rats, jackals, goblins, gnolls and trolls) may leave a piece of meat when it dies (`rules.items.meat`: `chance`, `heal`). Meat is a new category of item, `food`, with the font's sign for it; pieces lie and are carried together like arrows, and eating one takes a turn and closes wounds. There is no hunger. All who use items eat when none of it would be wasted, the hero's pilot too. A hurt monster that flees makes for a pod of bloodwort near it, and the pilot walks to one it knows of rather than rest (`Level.pod`, `rules.terrain.bloodwort.reach`). Saved games of earlier versions are not continued
+
 ## 0.97.0 (2026-12-14)
 
 - Avernus: bloodwort. A stalk that stands in the way (one of the font's two tree signs, by where it stands) grows up to three pods on the floor around it. Whoever steps on a pod bursts it, and it heals all who are on it or beside it, the hero and monsters alike; a new pod grows in fifty turns (`rules.terrain.bloodwort`: `heal`, `pods`, `grows`). No path leads over a pod unasked, as over a trap that is known. Stalk and pods burn. Up to two stand on a level and more on an overgrown one (`level.STREWN`, with `open` for bare floor all around). Saved games of earlier versions are not continued

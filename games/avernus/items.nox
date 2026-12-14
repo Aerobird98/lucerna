@@ -9,7 +9,7 @@ import magic;
 import rules;
 import texts;
 
-def GLYPHS = [potion = "!", scroll = "?", weapon = "(", armour = "[", ring = "=", key = "-", ammo = "/", staff = "\\", wand = "~"];
+def GLYPHS = [potion = "!", scroll = "?", weapon = "(", armour = "[", ring = "=", key = "-", ammo = "/", food = "%", staff = "\\", wand = "~"];
 
 // What an item weighs, in points of strength it takes to carry it: by its
 // category, or its kind's own weight. What an actor carries all together
@@ -269,6 +269,11 @@ def KINDS = [
   ],
   stones = [
     category = "ammo", frequency = 4, count = [5, 10], breaks = 0.2
+  ],
+  // What is eaten: never found by chance, but left by monsters of flesh
+  // that die (a breed's `flesh`). One item is a number of pieces.
+  meat = [
+    category = "food", frequency = 0, count = [1, 1], tint = palette.red2
   ],
   robe = [
     category = "armour", strength = 8, weight = 1, article = "a ", frequency = 4,
@@ -595,7 +600,7 @@ class Item {
   // strength: the reader's, for how well a weapon or armour would serve.
   fun describe(self, lore, strength) {
     var kind = self.kind;
-    if kind.category == "key" or kind.category == "ammo" { return kind.about; }
+    if kind.category == "key" or kind.category == "ammo" or kind.category == "food" { return kind.about; }
     if kind.category == "potion" or kind.category == "scroll" {
       if not lore->knows(self.key) { return texts.get("describe.untried"); }
       return kind.about;
@@ -712,6 +717,10 @@ fun choose(actor) {
         if item.kind.heals == true and #given == 0 and actor.lore->knows(item.key) and actor.hp * rules.pilot.healAt <= actor.maxHp { return item; }
         // What is for good is the hero's to drink, as soon as it is known.
         if item.kind.lasting == true and actor.breed == nil and actor.lore->knows(item.key) { return item; }
+      }
+      "food" {
+        // Eaten when none of it would be wasted.
+        if actor.hp + rules.items.meat.heal <= actor.maxHp { return item; }
       }
       "weapon" {
         // What shoots has its own place, and the best goes there.
