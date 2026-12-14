@@ -132,7 +132,21 @@ fun lay(game) {
 }
 
 // What fire spreads to, and what it leaves of it.
-def ASHES = [(level.GRASS) = level.FLOOR, (level.BARRICADE) = level.FLOOR, (level.BRIDGE) = level.CHASM];
+def ASHES = [
+  (level.GRASS) = level.FLOOR, (level.BARRICADE) = level.FLOOR, (level.BRIDGE) = level.CHASM,
+  (level.BARREL) = level.FLOOR, (level.BROKEN) = level.FLOOR, (level.WEB) = level.FLOOR
+];
+// What a barrel has in it, each by its `frequency`: nothing, a thing
+// (`item`), a gas (`gas`, a key of GASES) or water (`water`), which
+// leaves the floor around in shallows. It is found out by breaking the
+// barrel; one that burns takes it along.
+def CASKS = [
+  [frequency = 12],
+  [frequency = 4, item = true],
+  [frequency = 1, gas = "caustic"],
+  [frequency = 1, gas = "methane"],
+  [frequency = 2, water = true]
+];
 fun burns(tile) { return ASHES[tile] != nil; }
 
 // Sets a cell alight, if it can burn: grass and wood burn longer.
@@ -376,6 +390,6 @@ fun describe(game, x, y) {
 }
 
 return [
-  GASES = GASES, TRAPS = TRAPS, lay = lay, spring = spring, index = index, harmful = harmful, release = release, ignite = ignite, burst = burst, catch = catch, touch = touch,
+  GASES = GASES, TRAPS = TRAPS, CASKS = CASKS, lay = lay, spring = spring, index = index, harmful = harmful, release = release, ignite = ignite, burst = burst, catch = catch, touch = touch,
   update = update, lights = lights, look = look, describe = describe
 ];
