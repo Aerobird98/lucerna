@@ -47,6 +47,7 @@ import texts;
 
 def BREEDS = [
   rat = [
+    flesh = true,
     glyph = "r", color = palette.stone2,
     hp = 6, strength = 4, accuracy = 70, defense = 0, damage = [1, 2], speed = turn.NORMAL,
     depth = 1, group = [2, 3], asleep = 0.7, sight = 7, darkvision = 3,
@@ -55,6 +56,7 @@ def BREEDS = [
     moves = ["poison"]
   ],
   jackal = [
+    flesh = true,
     glyph = "j", color = palette.gold2,
     hp = 8, strength = 8, accuracy = 70, defense = 3, damage = [2, 4], speed = 20,
     depth = 2, group = [1, 2], asleep = 0.3, sight = 10, darkvision = 2,
@@ -63,6 +65,7 @@ def BREEDS = [
     moves = ["howl"]
   ],
   goblin = [
+    flesh = true,
     glyph = "g", color = palette.lime2,
     hp = 15, strength = 14, accuracy = 70, defense = 10, damage = [2, 5], speed = 10,
     depth = 3, group = [1, 1], asleep = 0.6, sight = 12,
@@ -71,6 +74,7 @@ def BREEDS = [
     moves = ["lunge"]
   ],
   shaman = [
+    flesh = true,
     glyph = "g", color = palette.violet2,
     hp = 10, strength = 10, accuracy = 60, defense = 5, damage = [1, 3], speed = turn.NORMAL,
     depth = 5, group = [1, 1], asleep = 0.6, sight = 12, light = 2, glow = palette.violet2,
@@ -80,6 +84,7 @@ def BREEDS = [
   ],
   // Fire does not catch on one whose breed is `fireproof`.
   fireeater = [
+    flesh = true,
     glyph = "g", color = palette.orange3,
     hp = 14, strength = 12, accuracy = 65, defense = 8, damage = [2, 4], speed = turn.NORMAL,
     depth = 5, group = [1, 1], asleep = 0.6, sight = 12, light = 2, glow = palette.orange2,
@@ -89,6 +94,7 @@ def BREEDS = [
   ],
   // The staff it starts with is one of those named, by chance.
   mage = [
+    flesh = true,
     glyph = "g", color = palette.pink2,
     hp = 12, strength = 10, accuracy = 60, defense = 5, damage = [1, 3], speed = turn.NORMAL,
     depth = 7, group = [1, 1], asleep = 0.6, sight = 12, light = 2, glow = palette.pink2,
@@ -97,6 +103,7 @@ def BREEDS = [
     moves = ["overcharge", "slowness"]
   ],
   archer = [
+    flesh = true,
     glyph = "g", color = palette.yellow3,
     hp = 12, strength = 12, accuracy = 70, defense = 5, damage = [1, 3], speed = turn.NORMAL,
     depth = 5, group = [1, 2], asleep = 0.5, sight = 12,
@@ -105,6 +112,7 @@ def BREEDS = [
     moves = ["shot"]
   ],
   thief = [
+    flesh = true,
     glyph = "g", color = palette.stone3,
     hp = 10, strength = 10, accuracy = 80, defense = 12, damage = [1, 2], speed = turn.NORMAL,
     depth = 3, group = [1, 1], asleep = 0.3, sight = 12,
@@ -115,6 +123,7 @@ def BREEDS = [
   // The gnolls are kin of the jackals that walk upright: they hunt in
   // packs and howl as jackals do, and carry and use things as goblins do.
   gnoll = [
+    flesh = true,
     glyph = "G", color = palette.gold3,
     hp = 12, strength = 12, accuracy = 70, defense = 6, damage = [2, 5], speed = 14,
     depth = 4, group = [2, 3], asleep = 0.4, sight = 10, darkvision = 2,
@@ -123,6 +132,7 @@ def BREEDS = [
     moves = ["howl"]
   ],
   gnollquack = [
+    flesh = true,
     glyph = "G", color = palette.magenta2,
     hp = 10, strength = 10, accuracy = 65, defense = 5, damage = [1, 4], speed = 14,
     depth = 6, group = [1, 1], asleep = 0.4, sight = 10, darkvision = 2,
@@ -131,6 +141,7 @@ def BREEDS = [
     moves = ["daze", "mend"]
   ],
   troll = [
+    flesh = true,
     glyph = "T", color = palette.slate2,
     hp = 35, strength = 18, accuracy = 70, defense = 5, damage = [5, 9], speed = 8,
     depth = 4, group = [1, 1], asleep = 0.7, sight = 8, darkvision = 4,
@@ -139,6 +150,7 @@ def BREEDS = [
     moves = ["stagger"]
   ],
   marshtroll = [
+    flesh = true,
     glyph = "T", color = palette.green2,
     hp = 24, strength = 16, accuracy = 70, defense = 4, damage = [3, 6], speed = 8,
     depth = 5, group = [1, 1], asleep = 0.5, sight = 8, darkvision = 4,
@@ -279,6 +291,8 @@ class Monster is turn.Actor {
     if self.hp <= 0 {
       game->count("%(self.breed.name) dies");
       game->scatter(self);
+      // One of flesh may leave meat.
+      if self.breed.flesh == true and game.dice->chance(rules.items.meat.chance) { game->place(items.Item("meat"), self.x, self.y); }
       // What it was full of comes out.
       var bursts = self.breed.bursts;
       if bursts != nil {
@@ -346,6 +360,9 @@ class Monster is turn.Actor {
     if self.loot { self.fleeing = true; }
     // The frightened run while the fright lasts.
     if self.fleeing or stats.has(self, "frightened") {
+      // Hurt, it makes for a pod of bloodwort that is near.
+      var pod = if self.hp < self.maxHp { game.level->pod(self.x, self.y, game.level.cost, false) } else { nil };
+      if pod != nil and game->actorAt(pod[0], pod[1]) == nil { return self->toward(pod[0], pod[1]); }
       var out = if sees { tactics.slip(game, self, hero) } else { nil };
       if out != nil { return out; }
       var away = tactics.downhill(game, self, game->safety(), game.hero);
