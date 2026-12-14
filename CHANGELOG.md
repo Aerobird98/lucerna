@@ -5,6 +5,11 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.88.0 (2026-12-14)
+
+- Avernus: chests stand in the corners of rooms: walking into one opens it, a turn's work, and what it kept lies about it; one in four has a trap in the lock (gas, fire or an alarm), and now and then one is bound in iron: it wants a key, which is somewhere else on the level as a vault's is, and keeps two things that are never for the worse
+- Avernus: machines have a `corner` place and a `rigged` chance for a feature; `terrain.trip` sets a trap off wherever it is
+
 ## 0.87.0 (2026-12-14)
 
 - Avernus: barrels stand in the corners of rooms: in the way but seen over, they burn, and whoever walks into one breaks it open, a loud turn's work; most are empty, some keep a thing, caustic or swamp gas, or water that leaves shallows (`CASKS` in `terrain.nox`)

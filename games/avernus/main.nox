@@ -62,7 +62,7 @@ def GAME = "avernus.game.";    // and the actions of each, by its number.
 def KEPT = rules.pace.kept;    // How many of them are kept.
 def SNAPSHOT_EVERY = rules.pace.snapshotEvery;  // Actions between two copies of the game, to go
                            // back to in a replay and to load from.
-def VERSION = "0.87";      // A game saved by another version is not
+def VERSION = "0.88";      // A game saved by another version is not
                            // played again: the same actions may not do the
                            // same there.
 def SAVE_EVERY = rules.pace.saveEvery;       // Actions between two saves, besides on quitting.
@@ -723,6 +723,38 @@ class Game {
       if monster == actor or not monster->alive() or math.max(math.abs(monster.x - x), math.abs(monster.y - y)) > rules.terrain.cask.noise { continue; }
       if monster.asleep { monster->wake(self); }
       if actor == self.hero { monster->spot(x, y); }
+    }
+  }
+
+  // A chest is opened by an actor: what it kept lies about it. A locked
+  // one takes the key, and what it kept is never for the worse, as in a
+  // vault; a trap in the lock goes off where the opener stands.
+  fun open(self, actor, x, y) {
+    var locked = self.level->tile(x, y) == level.LOCKED_CHEST;
+    if locked { self->take(actor, items.keyOf(actor)); }
+    self.level->setTile(x, y, level.OPEN_CHEST);
+    self->sound(if locked { "unlock" } else { "door" }, actor);
+    self->count(if locked { "chest: locked" } else { "chest" });
+    for n in range(if locked { rules.terrain.chest.locked } else { 1 }) {
+      var item = items.random(self.dice, self.level.depth, monsters.BREEDS->keys(), nil);
+      if locked {
+        if item.enchant < 0 { item.enchant = -item.enchant; }
+        if item.suffix != nil and magic.SUFFIXES[item.suffix].good == false {
+          item.suffix = nil;
+          item.slays = nil;
+        }
+      }
+      self->place(item, x, y);
+    }
+    self->report(actor,
+      if locked { "You unlock the chest; the key stays in the lock. What it kept lies at your feet." } else { "You open the chest: what it kept lies at your feet." },
+      "%(actor.Name) opens a chest.");
+    var i = terrain.index(self.level, x, y);
+    var trap = self.level.traps[i];
+    if trap != nil {
+      self.level.traps[i] = nil;
+      self->count("chest trap: %(trap)");
+      terrain.trip(self, actor, trap, "A click in the lock", "A click in the lock");
     }
   }
 
