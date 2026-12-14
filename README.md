@@ -89,7 +89,7 @@ Windows, Android and the options are in [Building and running](docs/building.md)
 
 The example game is a roguelike of eight levels: monsters that hunt in packs, flee and come back, pick things up and use them; potions, scrolls, staffs and wands not known until tried; moves learned by watching; gas, fire and water that spread; light and dark. The hero and the monsters live by the same rules, and an auto pilot can play for the hero, as in Brogue.
 
-It is played with keys, a mouse, a finger or a controller, in characters or in tiles, and it is all data and script: a new monster is an entry in a list. [Its own README](games/avernus/README.md) has the rest.
+It is played with keys, a mouse, a finger or a controller, and it is all data and script: a new monster is an entry in a list. [Its own README](games/avernus/README.md) has the rest.
 
 ## Origin
 

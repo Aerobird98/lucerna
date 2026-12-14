@@ -56,7 +56,6 @@ def SAVE = "avernus.save";   // The saved game (see Game.save).
 def SNAPSHOT = "avernus.snapshot";   // A copy of it at a late action.
 def SOUND = "avernus.sound";   // "off" where the player wants no sounds.
 def MUSIC = "avernus.music";   // Where music plays: a line of sounds.MUSIC.
-def TILES = "avernus.tiles";   // "off" where the player wants characters.
 def GAMES = "avernus.games";   // The games gone by, newest first (see archive),
 def GAME = "avernus.game.";    // and the actions of each, by its number.
 def KEPT = rules.pace.kept;    // How many of them are kept.
@@ -144,14 +143,6 @@ fun archive(seed, start, actions, what, turns) {
 arrange(chosen());
 // The animated tiles flicker each at its own pace.
 for one in level.MOVING { screen.animate(screen.tile(one[0]), one[1], one[2], true); }
-var tiled = store.read(TILES) != "off";   // Tiles instead of characters for the level (F2).
-ui.picture(tiled);
-// The other view, kept between games.
-fun retile() {
-  tiled = not tiled;
-  ui.picture(tiled);
-  store.write(TILES, if tiled { "on" } else { "off" });
-}
 var shimmer = 0;     // Seconds gone by, for what a hero who sees things sees.
 def RAINBOW = [palette.red2, palette.gold3, palette.yellow4, palette.green3, palette.sky3, palette.violet2, palette.magenta2];
 // What the hero sees of the level from under the water.
@@ -2428,7 +2419,6 @@ fun menuKey(name) {
       }
       "?", "shift+/", "shift+slash", "f1", "h" { menu = [mode = "help", page = 0]; }
       "m" { menu = [mode = "log"]; }
-      "f2" { retile(); }
       "f3" { relay(); }
       "f4" {
         sounds.set(not sounds.enabled());
@@ -2628,10 +2618,6 @@ fun key(name) {
       game->autopilot(autopilot.Run(run[0], run[1]));
       return;
     }
-  }
-  if name == "f2" {
-    retile();
-    return;
   }
   if name == "f3" {
     relay();
@@ -2885,10 +2871,10 @@ fun draw() {
       var y = camera.y + vy;
       if not map->known(x, y) { continue; }
       var tile = map->tile(x, y);
-      var look = if tiled { level.TILES[tile] } else { level.LOOKS[tile] };
-      if tiled and level.OTHERS[tile] != nil and (x * 7 + y * 13) % 2 == 1 { look = level.OTHERS[tile]; }
+      var look = level.TILES[tile];
+      if level.OTHERS[tile] != nil and (x * 7 + y * 13) % 2 == 1 { look = level.OTHERS[tile]; }
       // A trap found shows what it is, where it has a sign.
-      if tiled and tile == level.TRAP {
+      if tile == level.TRAP {
         var trap = ui.trapLook(map.traps[terrain.index(map, x, y)]);
         if trap != nil { look = [trap[0], trap[1], nil]; }
       }
@@ -2898,7 +2884,7 @@ fun draw() {
         var color = if dreaming and (x * 7 + y * 13 + beat) % 3 == 0 { RAINBOW[(x * 31 + y * 17 + beat * 5) % #RAINBOW] } else if under { WAVES[(x * 3 + y * 5 + beat) % #WAVES] } else { look[1] };
         screen.put(SIDEBAR + vx, LOG_ROWS + vy, look[0], color, if under { palette.blue0 } else { look[2] });
         var on = terrain.look(game, x, y);
-        if on != nil and tiled and on[0] != nil { on = [level.FIRE_TILE[0], on[1], nil]; }
+        if on != nil and on[0] != nil { on = [level.FIRE_TILE[0], on[1], nil]; }
         if on != nil { screen.put(SIDEBAR + vx, LOG_ROWS + vy, on[0], on[1], on[2]); }
       } else {
         // Remembered: the same, darker and grey.
@@ -2990,7 +2976,7 @@ fun draw() {
     "log" { ui.messages(game, menu, left, top, width, ROWS - top - 1); }
     "target" { ui.aiming(game, menu, SIDEBAR + 1, LOG_ROWS, math.min(58, VIEW_WIDTH - 2), description); }
     "moves" { ui.moves(game, menu, left, top, width); }
-    "pause" { ui.pause(game, menu, middle - 12, math.max(1, (ROWS - ui.height(2, 8)) \ 2), 24, tiled, sounds.enabled(), sounds.tunes()); }
+    "pause" { ui.pause(game, menu, middle - 12, math.max(1, (ROWS - ui.height(2, 7)) \ 2), 24, sounds.enabled(), sounds.tunes()); }
     "title" { ui.title(menu, COLS, ROWS, saved, saved or #gone > 0); }
     "replays" { ui.replays(menu, COLS, ROWS, saved, gone); }
     "seed" { ui.seed(menu, COLS, ROWS); }

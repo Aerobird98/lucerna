@@ -5,6 +5,10 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.94.0 (2026-12-14)
+
+- Avernus: the view in plain characters is gone, with its F2 key and menu line: the level, the items and the traps are always the signs of the font, and a new thing needs one sign, not two. The hero and the monsters are the letters they were
+
 ## 0.93.0 (2026-12-14)
 
 - Avernus: the mood of a level leans to some styles (`styles` of a mood): a flooded, a riven and an overgrown level are more of ruins and caves
