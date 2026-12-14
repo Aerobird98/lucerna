@@ -7,6 +7,9 @@
 
 // American English, the language everything is written in first.
 def EN = [
+  // What the language calls itself: the menu of the game shows it.
+  language = "English",
+
   // What the game tells in the log, by what it is about. Where a text
   // has a `you` and an `it`, the first is said when the hero does it and
   // the second when another is seen to. {Actor} is a name that begins a
@@ -993,6 +996,7 @@ def EN = [
     layout = "layout: {name}",
     sound = "sound: {state}",
     music = "music: {where}",
+    language = "language: {name}",
     toTitle = "to the title",
     save = "save and leave"
   ],
@@ -1033,6 +1037,11 @@ def EN = [
 
 // The languages there are, and the one in use.
 def LANGUAGES = [en = EN];
+
+// The order the menu of the game steps through them. A language is
+// added by a table of its own (def HU = [...], holding what it has: the
+// rest stays English), a line in LANGUAGES and its key here.
+def ORDER = ["en"];
 var language = "en";
 
 // What a path was found to be, in the language in use.
@@ -1070,13 +1079,19 @@ fun bind(again) {
   again();
 }
 
+// Takes a language into use; one there is no table for changes nothing.
 fun use(name) {
+  if LANGUAGES[name] == nil or name == language { return; }
   language = name;
   found = [=];
   for pair in dressed { clothe(pair[0], pair[1]); }
   for again in bound { again(); }
 }
 fun used() { return language; }
+
+// The language after the one in use, as the menu steps: the first
+// again after the last.
+fun following() { return ORDER[(ORDER->find(language) + 1) % #ORDER]; }
 
 fun under(table, parts) {
   var at = table;
@@ -1148,4 +1163,4 @@ fun third(verb) {
   return if space == nil { verb .. "s" } else { verb[:space] .. "s" .. verb[space:] };
 }
 
-return [capital = capital, article = article, definite = definite, unmet = unmet, plural = plural, third = third, sentences = sentences, bind = bind, EN = EN, LANGUAGES = LANGUAGES, use = use, used = used, has = has, get = get, fill = fill, dress = dress];
+return [capital = capital, article = article, definite = definite, unmet = unmet, plural = plural, third = third, sentences = sentences, bind = bind, EN = EN, LANGUAGES = LANGUAGES, ORDER = ORDER, following = following, use = use, used = used, has = has, get = get, fill = fill, dress = dress];
