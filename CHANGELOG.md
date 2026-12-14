@@ -5,6 +5,10 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.97.0 (2026-12-14)
+
+- Avernus: bloodwort. A stalk that stands in the way (one of the font's two tree signs, by where it stands) grows up to three pods on the floor around it. Whoever steps on a pod bursts it, and it heals all who are on it or beside it, the hero and monsters alike; a new pod grows in fifty turns (`rules.terrain.bloodwort`: `heal`, `pods`, `grows`). No path leads over a pod unasked, as over a trap that is known. Stalk and pods burn. Up to two stand on a level and more on an overgrown one (`level.STREWN`, with `open` for bare floor all around). Saved games of earlier versions are not continued
+
 ## 0.96.0 (2026-12-14)
 
 - Avernus: the potion of life. Drinking it raises the most health its drinker can have by 5 for good and heals every wound. One surely lies on every second level (`rules.items.life`: `gain`, `every`) and a few more turn up among the other finds. Its flask is known to all from the start (a kind marked `plain`), and a kind marked `lasting` is drunk on purpose only by the hero: monsters may carry one, and drop it when they die, but never spend it. Saved games of earlier versions are not continued
