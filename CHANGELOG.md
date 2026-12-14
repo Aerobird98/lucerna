@@ -7,7 +7,7 @@ the version adds its line here.
 
 ## 0.71.2 (2026-12-14)
 
-- Avernus: the icon of looking is a cursor, and the icon of searching the question mark of the font
+- Avernus: the icon of looking is a cursor, and the icon of searching the question mark of the font; the two bows take the font's bow, and the crossbow has it in the colour of iron
 
 ## 0.71.1 (2026-12-14)
 
