@@ -26,8 +26,10 @@ check of them, `tools/texts.py` checks.
   follow one another are joined by the code (`texts.sentences`), so no
   text begins or ends with a space.
 - An exclamation mark is for sudden danger to the hero and for winning:
-  fire, a fall, a trap, an explosion, a theft, a monster's move. What
-  the hero does itself, finds or learns ends with a full stop.
+  fire, a fall, a trap, an explosion, a theft, a monster's move, and a
+  condition that harms the hero ("You are poisoned!"; a condition that
+  helps ends with a full stop, as does what another is seen to suffer).
+  What the hero does itself, finds or learns ends with a full stop.
 - Where the hero and another are told of differently, the text has a
   `you` and an `it` form. `{Actor}` is a name that begins a sentence
   ("The goblin"), `{actor}` one inside it ("the goblin").
