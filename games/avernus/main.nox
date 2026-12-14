@@ -53,6 +53,9 @@ def SIM = "avernus.sim";       // Asks for games played unwatched (see sim.nox),
 def REPORT = "avernus.report"; // and what came of them.
 def SAVE = "avernus.save";   // The saved game (see Game.save).
 def SNAPSHOT = "avernus.snapshot";   // A copy of it at a late action.
+def GAMES = "avernus.games";   // The games gone by, newest first (see archive),
+def GAME = "avernus.game.";    // and the actions of each, by its number.
+def KEPT = rules.pace.kept;    // How many of them are kept.
 def SNAPSHOT_EVERY = rules.pace.snapshotEvery;  // Actions between two copies of the game, to go
                            // back to in a replay and to load from.
 def VERSION = "0.70";      // A game saved by another version is not
@@ -95,6 +98,40 @@ fun chosen() {
   var name = store.read(LAYOUT);
   if name != nil and name in ui.LAYOUTS { return name; }
   return if screen.display().platform == "android" { "hand" } else { "desk" };
+}
+
+// The games gone by that this version can play again, newest first: each
+// [id, version, what, turns], its actions in a file of its own.
+fun past() {
+  var text = store.read(GAMES);
+  if text == nil { return []; }
+  var list = nil;
+  try { list = json.decode(text); } else e { list = nil; }
+  if type(list) != "list" { return []; }
+  return for one in list { if type(one) == "map" and one.version == VERSION and type(one.id) == "number" { one } };
+}
+
+// Keeps a game that is over, or was left for a new one, to watch again.
+// `what` says how it went. The oldest go, and those of other versions.
+fun archive(seed, start, actions, what, turns) {
+  var list = past();
+  var known = store.read(GAMES);
+  var id = 1;
+  for one in list { id = math.max(id, one.id + 1); }
+  if not store.write(GAME .. id, json.encode([version = VERSION, seed = seed, start = start, actions = actions])) { return; }
+  var kept = [[id = id, version = VERSION, what = what, turns = turns]] .. list[:KEPT - 1];
+  for one in list[KEPT - 1:] { store.remove(GAME .. one.id); }
+  // A file of another version is of no use to anyone.
+  if known != nil {
+    var all = nil;
+    try { all = json.decode(known); } else e { all = nil; }
+    if type(all) == "list" {
+      for one in all {
+        if type(one) == "map" and type(one.id) == "number" and one.version != VERSION { store.remove(GAME .. one.id); }
+      }
+    }
+  }
+  store.write(GAMES, json.encode(kept));
 }
 arrange(chosen());
 // The animated tiles flicker each at its own pace.
@@ -1522,6 +1559,9 @@ class Game {
     if self.over or self.won {
       store.remove(SAVE);
       store.remove(SNAPSHOT);
+      var hero = self.hero;
+      var by = if hero.killer == nil { "something" } else if hero.killer == hero { "your own hand" } else { hero.killer.name->replace("the ", "a ") };
+      archive(self.seed, self.start, self.record, if self.won { "escaped the dungeon" } else { "died on depth %(self.level.depth) to %(by)" }, hero.turns);
       return;
     }
     store.write(SAVE, json.encode([version = VERSION, seed = self.seed, start = self.start, actions = self.record]));
@@ -1790,6 +1830,30 @@ fun watchReplay(old) {
   return watchFrom(old, 0);
 }
 
+// A replay of a game gone by (see archive), or nil if its file is lost.
+fun watchPast(one) {
+  var text = store.read(GAME .. one.id);
+  if text == nil { return nil; }
+  var kept = nil;
+  try { kept = json.decode(text); } else e { kept = nil; }
+  if type(kept) != "map" or kept.version != VERSION or kept.seed == nil or type(kept.actions) != "list" { return nil; }
+  return watchFrom([watching = true, replay = kept.actions, snapshots = [=], seed = kept.seed, start = kept.start, speed = WATCH_SPEED], 0);
+}
+
+// Before a new game takes the place of one that was left: that one is
+// kept to watch again.
+fun leaveBehind(old) {
+  var text = store.read(SAVE);
+  if text == nil { return; }
+  var kept = nil;
+  try { kept = json.decode(text); } else e { kept = nil; }
+  if type(kept) != "map" or kept.version != VERSION or kept.seed == nil or type(kept.actions) != "list" or #kept.actions == 0 { return; }
+  var known = not old.restoring and not old.watching;
+  archive(kept.seed, kept.start, kept.actions, if known { "left on depth %(old.level.depth)" } else { "left unfinished" }, if known { old.hero.turns } else { nil });
+  store.remove(SAVE);
+  store.remove(SNAPSHOT);
+}
+
 // The action of the last snapshot of a game at or before an action, or 0.
 fun snapshotBefore(old, action) {
   var tape = if old.watching { old.replay } else { old.record };
@@ -1906,6 +1970,7 @@ var menu = nil;
 // is whether there is a game to go on with: one came back from the store,
 // or one was left for the title.
 var saved = game.restoring;
+var gone = past();   // The games gone by, to watch again.
 if simulation == nil { menu = [mode = "title", cursor = 0]; }
 
 // Which command a key is, or a button of a controller (ui.COMMANDS).
@@ -2066,7 +2131,8 @@ fun relay() {
 
 fun menuKey(name) {
   var hero = game.hero;
-  // The seed of a new game: digits, and enter begins it.
+  // A new game: digits are its seed, and enter begins it; with no seed
+  // given, any dungeon.
   if menu.mode == "seed" {
     if #name == 1 and "0123456789"->find(name) != nil {
       if #menu.text < 9 { menu.text ..= name; }
@@ -2075,14 +2141,27 @@ fun menuKey(name) {
     } else {
       match name {
         "backspace", "delete" { menu.text = menu.text[:math.max(0, #menu.text - 1)]; }
-        "escape" { menu = [mode = "title", cursor = 0]; }
+        "escape" {
+          ui.focusOff();
+          menu = [mode = "title", cursor = 0];
+        }
+        // The focus steps over the digits and the lines, for a controller.
+        "up", "keypad_8" { ui.focusMove(0, -1); }
+        "down", "keypad_2" { ui.focusMove(0, 1); }
+        "left", "keypad_4" { ui.focusMove(-1, 0); }
+        "right", "keypad_6" { ui.focusMove(1, 0); }
         "enter", "keypad_enter" {
-          if #menu.text > 0 {
-            game = Game(num(menu.text), nil);
-            game->watch();
-            saved = false;
-            menu = nil;
+          var pressed = ui.focusKey();
+          if pressed != nil and pressed != "enter" {
+            menuKey(pressed);
+            return;
           }
+          ui.focusOff();
+          if saved { leaveBehind(game); }
+          game = if #menu.text > 0 { Game(num(menu.text), nil) } else { begin() };
+          game->watch();
+          saved = false;
+          menu = nil;
         }
       }
     }
@@ -2153,19 +2232,39 @@ fun menuKey(name) {
     match name {
       "c" { if saved { menu = nil; } }
       "n" {
-        game = begin();
-        game->watch();
-        saved = false;
-        menu = nil;
+        menu = [mode = "seed", text = ""];
+        ui.focusOn("enter");
       }
-      "s" { menu = [mode = "seed", text = ""]; }
       "r" {
-        if saved {
-          game = watchReplay(game);
-          menu = nil;
-        }
+        gone = past();
+        if saved or #gone > 0 { menu = [mode = "replays", cursor = 0]; }
       }
       "q", "escape" { leave(); }
+    }
+    return;
+  }
+  // Which game to watch: the one that was left, or one gone by.
+  if menu.mode == "replays" {
+    if name == "escape" {
+      menu = [mode = "title", cursor = 0];
+      return;
+    }
+    var at = if #name == 1 { "abcdefghijklmnopqrstuvwxyz"->find(name) } else { nil };
+    if at == nil { return; }
+    if saved {
+      if at == 0 {
+        game = watchReplay(game);
+        menu = nil;
+        return;
+      }
+      at -= 1;
+    }
+    if at < #gone {
+      var replay = watchPast(gone[at]);
+      if replay != nil {
+        game = replay;
+        menu = nil;
+      }
     }
     return;
   }
@@ -2175,6 +2274,7 @@ fun menuKey(name) {
       "t" {
         game->save();
         saved = true;
+        gone = past();
         menu = [mode = "title", cursor = 0];
       }
       "?", "shift+/", "shift+slash", "f1", "h" { menu = [mode = "help", page = 0]; }
@@ -2288,8 +2388,43 @@ fun menuKey(name) {
   }
 }
 
+// The steps of the focus over the buttons of the screen (see ui.focusOn).
+def focusSteps = [pad_up = [0, -1], pad_down = [0, 1], pad_left = [-1, 0], pad_right = [1, 0]];
+var pressing = false;   // A button in focus is being pressed.
+
 fun key(name) {
   if game.restoring { return; }
+  // On the map and in a replay, a press of the left stick puts the focus
+  // of a controller on the buttons of the screen, and takes it off.
+  if menu == nil {
+    if name == "pad_ls" {
+      if ui.focused() { ui.focusOff(); } else { ui.focusOn(nil); }
+      return;
+    }
+    if ui.focused() {
+      if focusSteps[name] != nil {
+        ui.focusMove(focusSteps[name][0], focusSteps[name][1]);
+        return;
+      }
+      if name == "pad_b" {
+        ui.focusOff();
+        return;
+      }
+      if name == "pad_a" {
+        // The focus stays, to press again, unless a screen came up.
+        var pressed = ui.focusKey();
+        if pressed != nil {
+          pressing = true;
+          key(pressed);
+          pressing = false;
+        }
+        return;
+      }
+      if name->find("pad") != 0 and not pressing { ui.focusOff(); }
+    }
+  } else if menu.mode != "seed" {
+    ui.focusOff();
+  }
   // Off the map, the buttons of a controller stand for keys.
   var where = if game.watching { "replay" } else if menu == nil { nil } else if menu.mode == "target" { "aim" } else { "screen" };
   if where != nil and ui.PAD[where][name] != nil { name = ui.PAD[where][name]; }
@@ -2300,6 +2435,7 @@ fun key(name) {
       game = resume();
       saved = game.restoring;
       if not saved { game->watch(); }
+      gone = past();
       menu = [mode = "title", cursor = 0];
       return;
     }
@@ -2652,14 +2788,15 @@ fun draw() {
     "target" { ui.aiming(game, menu, SIDEBAR + 1, LOG_ROWS, math.min(58, VIEW_WIDTH - 2), description); }
     "moves" { ui.moves(game, menu, left, top, width); }
     "pause" { ui.pause(game, menu, middle - 12, math.max(1, (ROWS - ui.height(2, 6)) \ 2), 24, tiled); }
-    "title" { ui.title(menu, COLS, ROWS, saved); }
+    "title" { ui.title(menu, COLS, ROWS, saved, saved or #gone > 0); }
+    "replays" { ui.replays(menu, COLS, ROWS, saved, gone); }
     "seed" { ui.seed(menu, COLS, ROWS); }
     "help" { ui.helpScreen(menu, left, top, width); }
     "ending" { ui.ending(game, menu, SIDEBAR + VIEW_WIDTH \ 2, LOG_ROWS + VIEW_HEIGHT \ 2); }
     "pack", "item", "throw", "identify", "enchanting" { ui.pack(game, menu, left, top, width); }
   }
   // The end of a game that is watched again has no choices of its own.
-  if (game.over or game.won) and menu == nil { ui.ending(game, [=], SIDEBAR + VIEW_WIDTH \ 2, LOG_ROWS + VIEW_HEIGHT \ 2); }
+  if (game.over or game.won) and menu == nil { ui.ending(game, nil, SIDEBAR + VIEW_WIDTH \ 2, LOG_ROWS + VIEW_HEIGHT \ 2); }
   if simulation != nil {
     var text = "Playing unwatched: game %(#simulation.played + 1) of %(simulation.games)";
     screen.print(SIDEBAR + (VIEW_WIDTH - #text) \ 2, LOG_ROWS + VIEW_HEIGHT \ 2 - 1, text, palette.white, palette.slate0);
@@ -2671,6 +2808,7 @@ fun draw() {
   } else if game.watching {
     ui.replayBar(game, SIDEBAR, ROWS - 1, VIEW_WIDTH, WATCH_STEPS[WATCH_SPEED] / WATCH_STEPS[game.speed]);
   }
+  ui.focusDraw();
 }
 
 // What the game is played with shows in its hints (ui.used): a key or a
