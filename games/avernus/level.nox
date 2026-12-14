@@ -31,6 +31,10 @@ def BARREL = 19;     // Stands on the floor: in the way, but seen over; whoever
                      // walks into it breaks it open (Game.smash). It burns.
 def BROKEN = 20;     // What is left of a barrel: staves on the floor.
 def WEB = 21;        // Old cobwebs on the floor: nothing but a look. They burn.
+def CHEST = 22;      // Stands on the floor like a barrel; whoever walks into
+                     // it opens it (Game.open), and there is always a thing in it.
+def LOCKED_CHEST = 23;   // One that wants a key, and keeps more.
+def OPEN_CHEST = 24; // What is left of either.
 // What is on a level besides its rooms and corridors (torches, grass,
 // vents and all that is to come) is built by machines.nox.
 def SECRET_CHANCE = rules.levels.secret;   // Of a door being secret, where it may be.
@@ -162,7 +166,7 @@ def POOL_TRIES = rules.levels.poolTries;         // Places tried for each size.
 fun solid(tile) { return tile == WALL or tile == SECRET_DOOR or tile == TORCH or tile == LOCKED or tile == BARRICADE; }
 // Tiles no one walks on.
 fun blocked(tile) {
-  return tile == WALL or tile == TORCH or tile == LOCKED or tile == BARRICADE or tile == BARREL or tile == DEEP or tile == CHASM;
+  return tile == WALL or tile == TORCH or tile == LOCKED or tile == BARRICADE or tile == BARREL or tile == CHEST or tile == LOCKED_CHEST or tile == OPEN_CHEST or tile == DEEP or tile == CHASM;
 }
 // What a step onto a tile costs: 0 where no one walks.
 fun walked(tile) { return if blocked(tile) { 0 } else if tile == TRAP { SHUNNED } else { 1 }; }
@@ -183,7 +187,8 @@ class Level {
   var fire = [=];      // By cell index: turns left to burn.
   var vents = [];      // [x, y] of every vent.
   var traps = [=];     // By cell index: the kind of the trap in the floor
-                       // there (terrain.TRAPS), found or not.
+                       // there (terrain.TRAPS), found or not; or of the
+                       // one in the chest that stands there.
   var caches = [];     // [x, y] where a room drawn by hand keeps a thing.
   var mood;            // What the level is like: a key of MOODS.
   var machines = [];   // What machines.nox built here: [name, gate, size].
@@ -560,7 +565,10 @@ def LOOKS = [
   (TRAP) = ["^", palette.red2, nil],
   (BARREL) = ["0", palette.gold2, nil],
   (BROKEN) = ["u", palette.gold2, nil],
-  (WEB) = ["%", palette.grey2, nil]
+  (WEB) = ["%", palette.grey2, nil],
+  (CHEST) = ["&", palette.gold2, nil],
+  (LOCKED_CHEST) = ["&", palette.slate4, nil],
+  (OPEN_CHEST) = ["&", palette.gold1, nil]
 ];
 
 // The same with tiles on (F2): the signs the font has for them, after
@@ -589,7 +597,10 @@ def TILES = [
   (TRAP) = ["▲", palette.red2, nil],
   (BARREL) = ["°", palette.orange1, nil],
   (BROKEN) = ["∙", palette.orange1, nil],
-  (WEB) = ["÷", palette.grey2, nil]
+  (WEB) = ["÷", palette.grey2, nil],
+  (CHEST) = ["⌡", palette.orange1, nil],
+  (LOCKED_CHEST) = ["⌡", palette.slate4, nil],
+  (OPEN_CHEST) = ["⌠", palette.orange1, nil]
 ];
 def FIRE_TILE = ["Æ", palette.orange3, nil];
 // Some tiles have a second look, for every other of them. None does now.
@@ -620,12 +631,15 @@ def NAMES = [
   (TRAP) = "a trap",
   (BARREL) = "a barrel",
   (BROKEN) = "a broken barrel",
-  (WEB) = "old cobwebs"
+  (WEB) = "old cobwebs",
+  (CHEST) = "a chest",
+  (LOCKED_CHEST) = "a locked chest bound in iron",
+  (OPEN_CHEST) = "an open chest"
 ];
 
 return [
   WALL = WALL, FLOOR = FLOOR, DOOR = DOOR, OPEN_DOOR = OPEN_DOOR, STAIRS = STAIRS, SECRET_DOOR = SECRET_DOOR,
-  TORCH = TORCH, FUNGUS = FUNGUS, GRASS = GRASS, VENT = VENT, LOCKED = LOCKED, ALTAR = ALTAR, CAGE = CAGE, BARRICADE = BARRICADE, WATER = WATER, DEEP = DEEP, CHASM = CHASM, BRIDGE = BRIDGE, TRAP = TRAP, BARREL = BARREL, BROKEN = BROKEN, WEB = WEB, STREWN = STREWN,
+  TORCH = TORCH, FUNGUS = FUNGUS, GRASS = GRASS, VENT = VENT, LOCKED = LOCKED, ALTAR = ALTAR, CAGE = CAGE, BARRICADE = BARRICADE, WATER = WATER, DEEP = DEEP, CHASM = CHASM, BRIDGE = BRIDGE, TRAP = TRAP, BARREL = BARREL, BROKEN = BROKEN, WEB = WEB, CHEST = CHEST, LOCKED_CHEST = LOCKED_CHEST, OPEN_CHEST = OPEN_CHEST, STREWN = STREWN,
   solid = solid, blocked = blocked, MARKS = MARKS, LIGHTS = LIGHTS, MOODS = MOODS, moodFor = moodFor,
   LOOKS = LOOKS, NAMES = NAMES, TILES = TILES, FIRE_TILE = FIRE_TILE, OTHERS = OTHERS, MOVING = MOVING, Level = Level
 ];
