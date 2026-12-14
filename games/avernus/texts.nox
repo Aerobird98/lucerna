@@ -6,6 +6,9 @@
 // English.
 
 // American English, the language everything is written in first.
+import utf8;
+import math;
+
 def EN = [
   // What the language calls itself: the menu of the game shows it.
   language = "English",
@@ -1160,9 +1163,26 @@ fun fill(path, values) {
   return line;
 }
 
+// How many cells a text takes on the screen, and its first cells: a
+// text is bytes, and a letter beyond the plain ones is several, so what
+// lays texts out counts and cuts with these.
+fun wide(text) { return utf8.len(text); }
+fun cut(text, width) { return utf8.sub(text, 0, math.max(0, width)); }
+
+// The capital of each letter that `upper` does not know, both as the
+// font shows them.
+def CAPITALS = [=];
+for pair in [["á", "Á"], ["é", "É"], ["í", "Í"], ["ó", "Ó"], ["ú", "Ú"], ["ö", "Ö"], ["ü", "Ü"], ["ő", "Ő"], ["ű", "Ű"]] {
+  CAPITALS[spell(pair[0])] = spell(pair[1]);
+}
+
 // A text with its first letter made a capital: a name that begins a
 // sentence.
-fun capital(text) { return if #text == 0 { text } else { text[0]->upper() .. text[1:] }; }
+fun capital(text) {
+  if #text == 0 { return text; }
+  var first = utf8.sub(text, 0, 1);
+  return (CAPITALS[first] or first->upper()) .. utf8.sub(text, 1);
+}
 
 // A name with the article of something not met before: "a goblin", "an
 // archer". A matter of the language: English here.
@@ -1191,4 +1211,4 @@ fun third(verb) {
   return if space == nil { verb .. "s" } else { verb[:space] .. "s" .. verb[space:] };
 }
 
-return [capital = capital, article = article, definite = definite, unmet = unmet, plural = plural, third = third, sentences = sentences, bind = bind, EN = EN, LANGUAGES = LANGUAGES, ORDER = ORDER, LETTERS = LETTERS, spell = spell, following = following, use = use, used = used, has = has, get = get, fill = fill, dress = dress];
+return [wide = wide, cut = cut, capital = capital, article = article, definite = definite, unmet = unmet, plural = plural, third = third, sentences = sentences, bind = bind, EN = EN, LANGUAGES = LANGUAGES, ORDER = ORDER, LETTERS = LETTERS, spell = spell, following = following, use = use, used = used, has = has, get = get, fill = fill, dress = dress];

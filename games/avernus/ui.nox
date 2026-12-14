@@ -58,7 +58,7 @@ fun wrap(text, width) {
   var lines = [];
   var line = "";
   for word in text->split(" ") {
-    if #line + #word + 1 > width and #line > 0 {
+    if texts.wide(line) + texts.wide(word) + 1 > width and #line > 0 {
       lines->push(line);
       line = "";
     }
@@ -391,7 +391,7 @@ fun focusDraw() {
 // A line of text that a click on works as a key; lit when chosen.
 fun line(x, y, width, text, color, key, lit) {
   if lit { screen.fill(x, y, width, 1, " ", nil, palette.slate0); }
-  screen.print(x, y, text[:width], if lit { palette.white } else { color }, if lit { palette.slate0 } else { nil });
+  screen.print(x, y, texts.cut(text, width), if lit { palette.white } else { color }, if lit { palette.slate0 } else { nil });
   area(x, y, width, key);
 }
 
@@ -442,8 +442,8 @@ fun bar(x, y, width, label, value, most, color, empty) {
   screen.fill(x, y, width, 1, " ", nil, empty);
   if filled > 0 { screen.fill(x, y, filled, 1, " ", nil, color); }
   var text = texts.fill("side.bar", [label = label, value = value, most = most]);
-  if #text > width { text = texts.fill("side.barShort", [value = value, most = most]); }
-  screen.print(x + (width - #text) \ 2, y, text, palette.white);
+  if texts.wide(text) > width { text = texts.fill("side.barShort", [value = value, most = most]); }
+  screen.print(x + (width - texts.wide(text)) \ 2, y, text, palette.white);
 }
 
 // The big buttons of the hand: a column of them, each `tall` rows for a
@@ -460,11 +460,11 @@ fun buttons(x, y, width, tall, commands) {
     var middle = top + tall \ 2;
     var color = if lit { palette.white } else { palette.slate2 };
     if command[2] == nil {
-      screen.print(x + 1, middle, command[3][:width - 1], color);
+      screen.print(x + 1, middle, texts.cut(command[3], width - 1), color);
     } else {
       var icon = sign(command[2]);
       screen.put(x + 1, middle, icon[0], icon[1], nil);
-      screen.print(x + 3, middle, command[3][:width - 3], color);
+      screen.print(x + 3, middle, texts.cut(command[3], width - 3), color);
     }
   }
 }
@@ -498,12 +498,12 @@ fun sidebar(game, width, rows, describe, commands) {
   }
   if hero.quiver != nil {
     var ammo = hero.quiver->name(game.lore);
-    say(ammo[0]->upper() .. ammo[1:], palette.grey2);
+    say(texts.capital(ammo), palette.grey2);
   }
   say(texts.fill("side.armour", [armour = hero.defense \ 10]), palette.grey2);
   // On the same line where there is room, as there is on the desk.
   var strength = texts.fill("side.strength", [strength = hero.strength]);
-  if inner >= 16 { screen.print(inner + 1 - #strength, y - 1, strength, palette.grey2); } else { say(strength, palette.grey2); }
+  if inner >= 16 { screen.print(inner + 1 - texts.wide(strength), y - 1, strength, palette.grey2); } else { say(strength, palette.grey2); }
   say(texts.fill("side.stealth", [noise = game->noise()]), palette.grey2);
   var burdened = hero.load > hero.strength;
   say(texts.fill(if burdened { "common.loadBurdened" } else { "common.load" }, [load = load(hero)]), if burdened { palette.gold3 } else { palette.grey2 });
@@ -522,7 +522,7 @@ fun sidebar(game, width, rows, describe, commands) {
   }
   for ring in hero.rings { say(ring->name(game.lore), palette.grey2); }
   for condition in hero.conditions {
-    say(texts.fill("side.condition", [name = condition.kind.name->upper()[0] .. condition.kind.name[1:], turns = condition.turns]), condition.kind.color);
+    say(texts.fill("side.condition", [name = texts.capital(condition.kind.name), turns = condition.turns]), condition.kind.color);
   }
   if game.level->tile(hero.x, hero.y) == level.DEEP { say(texts.get("side.swimming"), palette.blue2); }
   if hero.pilot != nil { say(texts.fill("side.pilot", [name = hero.pilot.name]), palette.indigo2); }
@@ -536,7 +536,7 @@ fun sidebar(game, width, rows, describe, commands) {
     var seems = breedLook(breed);
     screen.put(1, y, seems[0], seems[1]);
     var state = texts.fill(if monster.asleep { "side.asleep" } else if monster.fleeing { "side.fleeing" } else { "side.monster" }, [Name = texts.capital(breed.name)]);
-    screen.print(3, y, state[:width - 4], palette.grey3);
+    screen.print(3, y, texts.cut(state, width - 4), palette.grey3);
     // In a guise, its health shows on the scale of what it seems to be.
     var most = if monster.guise != nil { breed.hp } else { monster.maxHp };
     var health = if monster.guise != nil { math.max(1, math.round(monster.hp * most / monster.maxHp)) } else { monster.hp };
@@ -558,7 +558,7 @@ fun sidebar(game, width, rows, describe, commands) {
   var room = top - 1 - y;
   if #lines > room and room > 0 {
     lines = lines[:room];
-    lines[-1] = lines[-1][:width - 5] .. "...";
+    lines[-1] = texts.cut(lines[-1], width - 5) .. "...";
   }
   for i, line in lines[:math.max(0, room)] { screen.print(1, y + i, line, palette.grey2); }
 }
@@ -896,10 +896,10 @@ fun replayBar(game, x, y, width, speed) {
   var all = #game.replay;
   var state = if game.seek != nil { texts.fill("replay.seeking", [turn = game.seek]) } else if game.paused { texts.get("replay.paused") } else { texts.fill("replay.speed", [speed = speed]) };
   var text = " " .. texts.fill("replay.bar", [at = game.next, all = all, depth = game.level.depth, turn = game.hero.turns, state = state]) .. " ";
-  screen.print(x + 1, y, text[:width - 2], palette.black, palette.grey3);
-  var bar = width - 2 - #text;
+  screen.print(x + 1, y, texts.cut(text, width - 2), palette.black, palette.grey3);
+  var bar = width - 2 - texts.wide(text);
   if bar < 4 { return; }
-  var bx = x + 1 + #text;
+  var bx = x + 1 + texts.wide(text);
   progress(bx, y, bar, game.next, all);
   for i in range(bar) { clicks.areas->push([x = bx + i, y = y, width = 1, key = "seek:%(math.round(all * (i + 0.5) / bar))"]); }
 }
@@ -917,7 +917,7 @@ fun ending(game, menu, x, y) {
   };
   if menu != nil { lines ..= [["", nil], [texts.get("ending.again"), palette.indigo2, "n", signed("n", ">")], [texts.get("common.replay"), palette.indigo2, "r", signed("r", "«")], [texts.get("common.leave"), palette.indigo2, "q", signed("q", "←")]]; }
   var width = 0;
-  for line in lines { width = math.max(width, #line[0] + 3); }
+  for line in lines { width = math.max(width, texts.wide(line[0]) + 3); }
   // No way back from here: the box has no line for it.
   box(x - width \ 2, y - (2 + (if menu != nil { 3 * layout.tall } else { 0 })) \ 2, width, lines, menu, false);
 }

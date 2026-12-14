@@ -5,6 +5,10 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.94.11 (2026-12-14)
+
+- Avernus: the interface counts letters, not bytes. A text is bytes and an accented letter is two or three, so a line holding one was broken or cut too early and stood off centre. `texts.wide` and `texts.cut` measure and cut by what the screen shows, and the lines, boxes, bars and the sidebar use them; `texts.capital` knows the capitals of the accented letters
+
 ## 0.94.10 (2026-12-14)
 
 - Avernus: the font has the accented letters of Hungarian, á é í ó ö ő ú ü ű and their capitals, drawn into cells it left empty (`art/tiles.py` `SIGNS`). A text is written with the letter itself: `texts.LETTERS` names the character of the font that stands for each, and `texts.use` spells the texts of a language so when it is first used. `tools/texts.py` fails on a letter the font cannot show. No text uses them yet
