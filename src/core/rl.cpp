@@ -595,6 +595,19 @@ Dungeon dungeon(int width, int height, Rng &rng, const DungeonOptions &options) 
     std::vector<char> reserved(regions.size(), 0);
     double weights = 0;
     for (const DungeonPlan &plan : options.plans) weights += plan.weight;
+    // The quarters, each as likely for a room as it is large.
+    long long areas = 0;
+    for (const DungeonQuarter &quarter : options.quarters) {
+        areas += static_cast<long long>(std::max(quarter.width, 0)) * std::max(quarter.height, 0);
+    }
+    auto quarterAt = [&](int x, int y) -> const DungeonQuarter * {
+        for (const DungeonQuarter &quarter : options.quarters) {
+            if (x >= quarter.x && y >= quarter.y && x < quarter.x + quarter.width && y < quarter.y + quarter.height) {
+                return &quarter;
+            }
+        }
+        return nullptr;
+    };
     // The last odd row and column that can be open.
     int right = (width - 2) % 2 == 1 ? width - 2 : width - 3;
     int bottom = (height - 2) % 2 == 1 ? height - 2 : height - 3;
@@ -605,17 +618,45 @@ Dungeon dungeon(int width, int height, Rng &rng, const DungeonOptions &options) 
         int h = 0;
         int planIndex = -1;
         std::vector<std::string> rows;
-        if (weights > 0 && options.planned > 0 && rng.unit() < options.planned) {
-            double pick = rng.unit() * weights;
-            for (planIndex = 0; planIndex + 1 < static_cast<int>(options.plans.size()); planIndex++) {
-                pick -= options.plans[static_cast<std::size_t>(planIndex)].weight;
+        // Where it is tried: anywhere, or in a quarter and as that has it.
+        const DungeonQuarter *quarter = nullptr;
+        int quarterIndex = -1;
+        if (areas > 0) {
+            long long pick = rng.between(0, areas - 1);
+            for (quarterIndex = 0; quarterIndex + 1 < static_cast<int>(options.quarters.size()); quarterIndex++) {
+                const DungeonQuarter &one = options.quarters[static_cast<std::size_t>(quarterIndex)];
+                pick -= static_cast<long long>(std::max(one.width, 0)) * std::max(one.height, 0);
                 if (pick < 0) break;
             }
+            quarter = &options.quarters[static_cast<std::size_t>(quarterIndex)];
+        }
+        int roomSize = quarter != nullptr && quarter->roomSize >= 0 ? quarter->roomSize : options.roomSize;
+        double caves = quarter != nullptr && quarter->caves >= 0 ? quarter->caves : options.caves;
+        double planned = quarter != nullptr && quarter->planned >= 0 ? quarter->planned : options.planned;
+        auto fits = [&](const DungeonPlan &plan) {
+            return quarter == nullptr || quarter->group.empty() || plan.group.empty() || plan.group == quarter->group;
+        };
+        double fitting = weights;
+        if (quarter != nullptr && !quarter->group.empty()) {
+            fitting = 0;
+            for (const DungeonPlan &plan : options.plans) fitting += fits(plan) ? plan.weight : 0;
+        }
+        if (fitting > 0 && planned > 0 && rng.unit() < planned) {
+            double pick = rng.unit() * fitting;
+            int last = -1;
+            for (planIndex = 0; planIndex < static_cast<int>(options.plans.size()); planIndex++) {
+                const DungeonPlan &plan = options.plans[static_cast<std::size_t>(planIndex)];
+                if (!fits(plan)) continue;
+                last = planIndex;
+                pick -= plan.weight;
+                if (pick < 0) break;
+            }
+            if (planIndex >= static_cast<int>(options.plans.size())) planIndex = last;
             rows = turned(options.plans[static_cast<std::size_t>(planIndex)].rows, static_cast<int>(rng.between(0, 7)));
             w = static_cast<int>(rows[0].size());
             h = static_cast<int>(rows.size());
         } else {
-            int size = static_cast<int>(rng.between(1, 1 + std::max(options.roomSize, 0))) * 2 + 1;
+            int size = static_cast<int>(rng.between(1, 1 + std::max(roomSize, 0))) * 2 + 1;
             int stretch = static_cast<int>(rng.between(0, 1 + size / 2)) * 2;
             w = size;
             h = size;
@@ -626,18 +667,31 @@ Dungeon dungeon(int width, int height, Rng &rng, const DungeonOptions &options) 
             }
         }
         if (w > right || h > bottom) continue;
-        int x = static_cast<int>(rng.between(0, (right - w) / 2)) * 2 + 1;
-        int y = static_cast<int>(rng.between(0, (bottom - h) / 2)) * 2 + 1;
+        int x = 0;
+        int y = 0;
+        if (quarter == nullptr) {
+            x = static_cast<int>(rng.between(0, (right - w) / 2)) * 2 + 1;
+            y = static_cast<int>(rng.between(0, (bottom - h) / 2)) * 2 + 1;
+        } else {
+            // The odd places of the quarter the room fits at.
+            int left = std::max(1, quarter->x) | 1;
+            int top = std::max(1, quarter->y) | 1;
+            int farX = std::min(right, quarter->x + quarter->width - 1) - w + 1;
+            int farY = std::min(bottom, quarter->y + quarter->height - 1) - h + 1;
+            if (farX < left || farY < top) continue;
+            x = left + static_cast<int>(rng.between(0, (farX - left) / 2)) * 2;
+            y = top + static_cast<int>(rng.between(0, (farY - top) / 2)) * 2;
+        }
         bool overlaps = false;
         for (const Dungeon::Room &room : result.rooms) {
             overlaps = overlaps || (x <= room.x + room.width && room.x <= x + w && y <= room.y + room.height &&
                                     room.y <= y + h);
         }
         if (overlaps) continue;
-        Dungeon::Room room{x, y, w, h, Dungeon::Shape::Rectangle, planIndex, {}};
+        Dungeon::Room room{x, y, w, h, Dungeon::Shape::Rectangle, planIndex, quarterIndex, {}};
         if (planIndex >= 0) {
             room.shape = Dungeon::Shape::Plan;
-        } else if (options.caves > 0 && w >= 5 && h >= 5 && rng.unit() < options.caves) {
+        } else if (caves > 0 && w >= 5 && h >= 5 && rng.unit() < caves) {
             room.shape = Dungeon::Shape::Cave;
         }
         regionCount++;
@@ -688,8 +742,9 @@ Dungeon dungeon(int width, int height, Rng &rng, const DungeonOptions &options) 
                     continue;
                 }
                 int d = 0;
-                if (last >= 0 && std::find(ways.begin(), ways.end(), last) != ways.end() &&
-                    rng.unit() >= options.winding) {
+                const DungeonQuarter *here = options.quarters.empty() ? nullptr : quarterAt(cell.x, cell.y);
+                double winding = here != nullptr && here->winding >= 0 ? here->winding : options.winding;
+                if (last >= 0 && std::find(ways.begin(), ways.end(), last) != ways.end() && rng.unit() >= winding) {
                     d = last;
                 } else {
                     d = ways[static_cast<std::size_t>(rng.between(0, static_cast<std::int64_t>(ways.size()) - 1))];
@@ -964,7 +1019,7 @@ Dungeon cavern(int width, int height, Rng &rng, const CavernOptions &options) {
                 for (int dy = 0; dy < side; dy++) {
                     for (int dx = 0; dx < side; dx++) taken[static_cast<std::size_t>(y + dy) * w + (x + dx)] = 1;
                 }
-                out.rooms.push_back({x, y, side, side, Dungeon::Shape::Cave, -1, {}});
+                out.rooms.push_back({x, y, side, side, Dungeon::Shape::Cave, -1, -1, {}});
             }
         }
     }

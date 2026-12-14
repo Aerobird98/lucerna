@@ -143,6 +143,7 @@ std::vector<Point> line(Point from, Point to);
 struct DungeonPlan {
     std::vector<std::string> rows;
     double weight = 1;  // How often it is picked, next to the others.
+    std::string group;  // Where it belongs, if anywhere (see DungeonQuarter).
 };
 // What is wrong with a plan, or nothing: its floor has to hang together
 // (by the four directions), be open at the middle, and reach each side of
@@ -169,24 +170,40 @@ struct Dungeon {
         int x, y, width, height;
         Shape shape = Shape::Rectangle;
         int plan = -1;            // Which of DungeonOptions::plans.
+        int quarter = -1;         // Which of DungeonOptions::quarters it lies in.
         std::vector<Mark> marks;  // Of a plan, where they came to lie.
     };
     std::vector<Room> rooms;
 };
+// A part of the level built another way than the rest: a rectangle, and
+// what is otherwise there (a number below 0, or an empty group: as the
+// level has it). A room lies wholly in one quarter; in one with a group,
+// only the plans of that group and those of none are drawn.
+struct DungeonQuarter {
+    int x = 0, y = 0, width = 0, height = 0;
+    int roomSize = -1;
+    double winding = -1;
+    double caves = -1;
+    double planned = -1;
+    std::string group;
+};
 struct DungeonOptions {
-    int roomTries = 200;             // Rooms tried; most do not fit.
-    int roomSize = 3;                // Rooms are 3 to 3 + 2 * roomSize cells a side.
-    double winding = 0.4;            // How often a corridor turns, 0 to 1.
-    double extraDoors = 0.05;        // The chance of a door that makes a loop.
-    double caves = 0;                // The chance of a room 5 or more a side being
-                                     // a cave, not a rectangle.
-    std::vector<DungeonPlan> plans;  // Rooms drawn by hand, each without
-                                     // a problem (see planProblem),
-    double planned = 0;              // the chance of a room being one of them,
-    std::string solid = "#";         // and the characters that are rock in them.
-    int loopLength = 0;              // Above 0, loops are made by measure instead
-                                     // of extraDoors: a door where the way round
-                                     // is longer than this many steps.
+    int roomTries = 200;                   // Rooms tried; most do not fit.
+    int roomSize = 3;                      // Rooms are 3 to 3 + 2 * roomSize cells a side.
+    double winding = 0.4;                  // How often a corridor turns, 0 to 1.
+    double extraDoors = 0.05;              // The chance of a door that makes a loop.
+    double caves = 0;                      // The chance of a room 5 or more a side being
+                                           // a cave, not a rectangle.
+    std::vector<DungeonPlan> plans;        // Rooms drawn by hand, each without
+                                           // a problem (see planProblem),
+    double planned = 0;                    // the chance of a room being one of them,
+    std::string solid = "#";               // and the characters that are rock in them.
+    std::vector<DungeonQuarter> quarters;  // With any, every room is tried in one of
+                                           // them, picked by its size; they should
+                                           // cover the level between them.
+    int loopLength = 0;                    // Above 0, loops are made by measure instead
+                                           // of extraDoors: a door where the way round
+                                           // is longer than this many steps.
 };
 // The rooms and corridors sit on odd cells, so an even width or height
 // leaves one more row or column of wall.
