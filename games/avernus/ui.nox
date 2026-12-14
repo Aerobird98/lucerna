@@ -635,19 +635,23 @@ fun moves(game, menu, x, y, width) {
 // with its line that goes back.
 fun height(texts, choices) { return texts + (choices + 1) * layout.tall + 1; }
 
-// The title of the game, in big letters of blocks, lit from above like a
-// flame: a colour a row.
+// The title of the game, as Hauberk draws its own: letters outlined
+// with lines and filled with dots and crosses, dark above and glowing
+// below like embers. A colour a row for what fills them.
 def TITLE = [
-  "█     █   █  ████ █████ ████  █   █  ███ ",
-  "█     █   █ █     █     █   █ ██  █ █   █",
-  "█     █   █ █     █     █   █ ██  █ █   █",
-  "█     █   █ █     ████  ████  █ █ █ █████",
-  "█     █   █ █     █     █ █   █  ██ █   █",
-  "█     █   █ █     █     █  █  █  ██ █   █",
-  "█████  ███   ████ █████ █   █ █   █ █   █"
+  " __                                                        ",
+  "|..|                                                       ",
+  "|..|  __   __  _______  _______  _______  _______  _______ ",
+  "|::| |::| |::||:::::::||:::::::||:::::::||:::::::||\\::::::|",
+  "|::| |::| |::||::| |\\/||::| |::||::| |\\/||::| |::|     |::|",
+  "|xx| |xx| |xx||xx|     |xx|_|xx||xx|     |xx| |xx| ____|xx|",
+  "|xx| |xx| |xx||xx|     |xxxxxx/||xx|     |xx| |xx||xxxxxxx|",
+  "|xx| |xx|_|xx||xx|____ |xx|____ |xx|     |xx| |xx||xx|_|xx|",
+  "|xx|_|xxxxxxx||xxxxxxx||xxxxxxx||xx|_____|xx|_|xx||xxxxxxx|",
+  "|\\xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx/|"
 ];
-def TITLE_WIDTH = 41;   // Cells, not the bytes of its text.
-def TITLE_COLOURS = [palette.yellow4, palette.yellow4, palette.gold4, palette.gold3, palette.orange3, palette.orange2, palette.red2];
+def TITLE_FILL = [palette.red1, palette.red1, palette.red1, palette.red2, palette.red2, palette.orange2, palette.orange2, palette.orange3, palette.gold3, palette.gold4];
+def TITLE_LINE = palette.slate2;
 // The first screen: the title and what to do. `saved` says whether there
 // is a game to go on with, or to watch again.
 fun title(menu, cols, rows, saved) {
@@ -658,12 +662,16 @@ fun title(menu, cols, rows, saved) {
   if saved { lines->push(["replay", palette.grey4, "r"]); }
   lines->push(["leave", palette.grey4, "q"]);
   var width = 28;
-  var all = #TITLE + 3 + height(0, #lines - 1);
-  var top = math.max(1, (rows - all) \ 2);
-  for i, row in TITLE { screen.print((cols - TITLE_WIDTH) \ 2, top + i, row, TITLE_COLOURS[i]); }
-  var under = "a roguelike";
-  screen.print((cols - #under) \ 2, top + #TITLE + 1, under, palette.grey2);
-  box((cols - width) \ 2, top + #TITLE + 3, width, lines, menu, false);
+  var all = #TITLE + 2 + height(0, #lines - 1);
+  var top = math.max(0, (rows - all) \ 2);
+  var left = (cols - #TITLE[0]) \ 2;
+  for i, row in TITLE {
+    for j in range(#row) {
+      var sign = row[j];
+      if sign != " " { screen.put(left + j, top + i, sign, if ".:x"->find(sign) != nil { TITLE_FILL[i] } else { TITLE_LINE }, nil); }
+    }
+  }
+  box((cols - width) \ 2, top + #TITLE + 2, width, lines, menu, false);
 }
 // The seed of a new game, typed or tapped: the same seed is the same
 // dungeon.
