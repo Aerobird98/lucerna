@@ -78,8 +78,9 @@ start (`replay`), at any speed, forward and back.
 - **Light and dark**: torches, the hero's lamp, dark rooms, and monsters
   that see farther in the dark than the hero does.
 - **Machines**: vaults with a key to find, altars, cages and traps.
-- **Moods**: a level may be damp (lakes), riven (chasms and bridges) or
-  hollow (caves), and says so when the hero comes there. A mood is a
+- **Moods**: a level may be flooded (a lake over a good part of it, with
+  fords across), riven (chasms and bridges) or hollow (caves), and says
+  so when the hero comes there. A mood is a
   line of `MOODS` in `level.nox` that sets, for its level, numbers that
   are otherwise the same everywhere; never the same twice running.
 
