@@ -1,0 +1,93 @@
+// What the items do that is more than a condition, a gas or a bolt: one
+// function for each such kind, by its key in items.KINDS. Game.affect
+// calls it with the game, who used the item, the item, and what it was
+// used on (another item, for some scrolls). A new effect is a function
+// here and a kind there.
+import math;
+import stats;
+import terrain;
+import rules;
+import texts;
+
+def EFFECTS = [
+  teleport = fun(game, actor, item, target) {
+    // The farthest of a few places picked by chance.
+    var best = nil;
+    var most = 0;
+    for attempt in range(rules.items.teleport) {
+      var room = game.dice->pick(game.level.rooms);
+      var x = game.dice->int(room.x, room.x + room.width - 1);
+      var y = game.dice->int(room.y, room.y + room.height - 1);
+      var gap = math.max(math.abs(x - actor.x), math.abs(y - actor.y));
+      // (Never into what a machine keeps to itself: a vault has no way out.)
+      if gap <= most or not game.level->passable(x, y) or game->actorAt(x, y) != nil or terrain.harmful(game.level, x, y) { continue; }
+      if game.level.claimed->get(x, y) != 0 or game.level.traps[y * game.level.width + x] != nil { continue; }
+      most = gap;
+      best = [x, y];
+    }
+    if best != nil {
+      if actor != game.hero {
+        game->report(actor, "", texts.fill("message.magic.gone", [Actor = actor.Name]));
+        actor.target = nil;
+      }
+      game->shift(actor, best[0], best[1]);
+      game->report(actor, texts.get("message.magic.elsewhere"), texts.fill("message.magic.appears", [Actor = actor.Name]));
+    }
+  },
+  recharging = fun(game, actor, item, target) {
+    var filled = 0;
+    for staff in actor.backpack {
+      if staff.kind.category != "staff" { continue; }
+      staff.charges = math.max(staff.charges, staff.enchant);
+      filled += 1;
+    }
+    game->report(actor, if filled > 0 { texts.get("message.magic.recharge.you") } else { texts.get("message.magic.recharge.none") }, texts.fill("message.magic.recharge.it", [Actor = actor.Name]));
+  },
+  healing = fun(game, actor, item, target) {
+    actor.hp = actor.maxHp;
+    game->report(actor, texts.get("message.magic.heal.you"), texts.fill("message.magic.heal.it", [Actor = actor.Name]));
+  },
+  descent = fun(game, actor, item, target) {
+    game->report(actor, texts.get("message.magic.sink.you"), texts.fill("message.magic.sink.it", [Actor = actor.Name]));
+    game->sink(actor);
+  },
+  enchanting = fun(game, actor, item, target) {
+    if target != nil {
+      target.enchant += 1;
+      if target.kind.category == "staff" { target.charges += 1; }
+      stats.refresh(actor);
+      game->report(actor, texts.fill("message.magic.enchant.you", [name = target.kind.name]), texts.fill("message.magic.enchant.it", [Actor = actor.Name, name = target.kind.name]));
+    }
+  },
+  life = fun(game, actor, item, target) {
+    actor.maxHp += rules.items.life.gain;
+    actor.hp = actor.maxHp;
+    game->report(actor, texts.get("message.magic.life.you"), texts.fill("message.magic.life.it", [Actor = actor.Name]));
+  },
+  strength = fun(game, actor, item, target) {
+    actor.base.strength += 1;
+    stats.refresh(actor);
+    game->report(actor, texts.get("message.magic.strength.you"), texts.fill("message.magic.strength.it", [Actor = actor.Name]));
+  },
+  identify = fun(game, actor, item, target) {
+    if target != nil {
+      var before = target->name(actor.lore);
+      actor.lore->learn(target.key);
+      target.revealed = true;
+      if actor == game.hero {
+        game.lore->learn(target.key);
+        game->say(texts.fill("message.identified", [Before = texts.capital(before), item = target->name(game.lore)]));
+      } else {
+        game->report(actor, "", texts.fill("message.magic.studies", [Actor = actor.Name, item = target->name(game.lore)]));
+      }
+    }
+  },
+  mapping = fun(game, actor, item, target) {
+    if actor == game.hero {
+      game.level->reveal();
+      game->say(texts.get("message.magic.map"));
+    }
+  }
+];
+
+return [EFFECTS = EFFECTS];

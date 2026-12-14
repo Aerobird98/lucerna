@@ -8,23 +8,6 @@ import level;
 import moves as movesData;
 import texts;
 
-// How what is on a level shows. The hero and the monsters are always
-// the characters they are, as roguelikes have them.
-// An item or a trap is a sign of the font, after Hauberk's. A look is
-// [glyph, colour]. A sign with no colour here takes that of the item,
-// by which potions, rings, staffs and wands are told apart.
-def KIND_SIGNS = [
-  dagger = ["Ñ", palette.slate4], venom = ["Ñ", palette.green4],
-  sword = ["ª", palette.slate4], flame = ["ª", palette.yellow4],
-  axe = ["¿", palette.slate4], pick = ["ó", palette.slate4], chill = ["ú", palette.sky3], knives = ["á", palette.slate4],
-  arrows = ["/", palette.slate4], firearrows = ["/", palette.orange3], poisonarrows = ["/", palette.green3], slowarrows = ["/", palette.sky3], torch = ["¬", palette.orange3], meat = ["¼", palette.red2],
-  crossbow = ["⌐", palette.slate3], shortbow = ["⌐", palette.orange1], longbow = ["⌐", palette.orange1], sling = ["ñ", palette.stone2], stones = ["Ç", palette.grey3],
-  robe = ["ô", palette.violet3], leather = ["ö", palette.orange2], scale = ["ò", palette.slate4], banded = ["û", palette.slate4],
-  spears = ["í", palette.slate4], javelins = ["í", palette.orange1]
-];
-def CATEGORY_SIGNS = [
-  ring = ["ï", nil], key = ["Σ", nil], staff = ["º", nil], wand = ["î", nil]
-];
 // The font has four flasks and four scrolls. Which one a potion or a
 // scroll is goes by its look (the colour of the one, the title of the
 // other), never by what it does, so the shape tells no more than the
@@ -41,9 +24,11 @@ def TRAP_SIGNS = [
 fun heroLook() { return ["@", palette.gold4]; }
 fun breedLook(breed) { return [breed.glyph, breed.color]; }
 fun itemLook(item, lore) {
-  var sign = KIND_SIGNS[item.key];
-  if sign == nil { sign = CATEGORY_SIGNS[item.kind.category]; }
-  if sign != nil { return [sign[0], if sign[1] != nil { sign[1] } else { item->color(lore) }]; }
+  // Its kind's own sign, or its category's in the colour of the item, by
+  // which rings, staffs and wands are told apart.
+  if item.kind.sign != nil { return item.kind.sign; }
+  var sign = items.CATEGORIES[item.kind.category].sign;
+  if sign != nil { return [sign, item->color(lore)]; }
   var look = lore.looks[item.key];
   if item.kind.category == "potion" { return [flasks[look[0]], item->color(lore)]; }
   return [SCROLLS[#look[0] % #SCROLLS], palette.stone4];
@@ -655,16 +640,9 @@ fun pack(game, menu, x, y, width) {
     lines->push(["", nil]);
     for line in wrap(item->describe(game.lore, hero.strength), width) { lines->push([line, palette.grey2]); }
     lines->push(["", nil]);
-    var use = match item.kind.category {
-      "potion" { texts.get("pack.drink") }
-      "scroll" { texts.get("pack.read") }
-      "staff", "wand" { texts.get("pack.cast") }
-      "weapon" { if item.kind.shoots != nil { texts.get("pack.shoot") } else { texts.get("pack.wield") } }
-      "key" { texts.get("pack.use") }
-      "ammo" { texts.get("pack.quiver") }
-      "food" { texts.get("pack.eat") }
-      "ring" { if item in hero.rings { texts.get("pack.takeOff") } else { texts.get("pack.putOn") } }
-    } else { texts.get("pack.wear") };
+    // What the pack calls using it: its category's word, but a weapon
+    // that shoots and a ring on a finger have their own.
+    var use = if item.kind.shoots != nil { texts.get("pack.shoot") } else if item in hero.rings { texts.get("pack.takeOff") } else { texts.get("pack.%(items.CATEGORIES[item.kind.category].use)") };
     lines->push([use, palette.indigo2, "u"]);
     lines->push([texts.get("pack.throw"), palette.indigo2, "t"]);
     lines->push([texts.get("pack.drop"), palette.indigo2, "d"]);

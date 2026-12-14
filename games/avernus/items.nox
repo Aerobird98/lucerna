@@ -17,6 +17,26 @@ import texts;
 def WEIGHTS = rules.load.weights;
 def IMMOBILE = rules.load.immobile;
 
+// What goes for every item of a category. `use`: what the pack calls
+// using one (a text under "pack"). `sign`: the font's sign for those
+// whose kinds have none of their own (a potion and a scroll take one of
+// several by their look: ui.itemLook). Of what is used up or let off:
+// `verb` (a text under "verb"), `sound`, and `spent` when using one is
+// the end of it.
+def CATEGORIES = [
+  potion = [use = "drink", verb = "drink", sound = "drink", spent = true],
+  scroll = [use = "read", verb = "read", sound = "read", spent = true],
+  staff = [use = "cast", verb = "raise", sound = "zap", sign = "º"],
+  wand = [use = "cast", verb = "point", sound = "zap", sign = "î"],
+  weapon = [use = "wield"],
+  armour = [use = "wear"],
+  ring = [use = "putOn", sign = "ï"],
+  key = [use = "use", sign = "Σ"],
+  ammo = [use = "quiver"],
+  food = [use = "eat"]
+];
+
+// A kind may have a `sign` of its own, [sign, colour].
 def KINDS = [
   // Never found by chance: machines.nox puts one on a level for each
   // locked door, and it does not leave the level.
@@ -177,57 +197,57 @@ def KINDS = [
   reflection = [category = "ring", frequency = 4],
   curiosity = [category = "ring", frequency = 5],
   dagger = [
-    category = "weapon", strength = 12, weight = 1, article = "a ", frequency = 0,
+    category = "weapon", sign = ["Ñ", palette.slate4], strength = 12, weight = 1, article = "a ", frequency = 0,
     damage = [3, 4], accuracy = 100
   ],
   sword = [
-    category = "weapon", strength = 14, weight = 2, article = "a ", frequency = 8,
+    category = "weapon", sign = ["ª", palette.slate4], strength = 14, weight = 2, article = "a ", frequency = 8,
     damage = [6, 10], accuracy = 95
   ],
   axe = [
-    category = "weapon", strength = 16, weight = 3, article = "a ", frequency = 4,
+    category = "weapon", sign = ["¿", palette.slate4], strength = 16, weight = 3, article = "a ", frequency = 4,
     damage = [9, 15], accuracy = 80
   ],
   // clears: walked into a barricade with it in hand, it breaks the
   // barricade down, a turn's work.
   pick = [
-    category = "weapon", strength = 15, weight = 4, article = "a ", frequency = 2, depth = 2,
+    category = "weapon", sign = ["ó", palette.slate4], strength = 15, weight = 4, article = "a ", frequency = 2, depth = 2,
     damage = [4, 8], accuracy = 75, clears = true
   ],
   // Weapons whose blow leaves something (see game.inflict): gives and
   // turns, a condition and how long; fire, it sets alight; chance, how
   // often (always, if there is none). The same fields as on what is shot.
   venom = [
-    category = "weapon", strength = 12, weight = 1, article = "a ", frequency = 2,
+    category = "weapon", sign = ["Ñ", palette.green4], strength = 12, weight = 1, article = "a ", frequency = 2,
     damage = [2, 4], accuracy = 100, gives = "poisoned", turns = 4, chance = 0.5, tint = palette.green3
   ],
   flame = [
-    category = "weapon", strength = 14, weight = 2, article = "a ", frequency = 1,
+    category = "weapon", sign = ["ª", palette.yellow4], strength = 14, weight = 2, article = "a ", frequency = 1,
     damage = [5, 9], accuracy = 90, fire = true, chance = 0.3, tint = palette.orange2
   ],
   chill = [
-    category = "weapon", strength = 15, weight = 3, article = "a ", frequency = 1,
+    category = "weapon", sign = ["ú", palette.sky3], strength = 15, weight = 3, article = "a ", frequency = 1,
     damage = [5, 9], accuracy = 85, gives = "slowed", turns = 6, chance = 0.3, tint = palette.blue3
   ],
   // light: how far it shines, in the hand (added to one's own light) and
   // where it lies.
   torch = [
-    category = "weapon", strength = 8, weight = 1, article = "a ", frequency = 4,
+    category = "weapon", sign = ["¬", palette.orange3], strength = 8, weight = 1, article = "a ", frequency = 4,
     damage = [1, 3], accuracy = 90, fire = true, chance = 0.3, light = 4, tint = palette.orange3
   ],
   // Weapons made to be thrown: they come in numbers (count), do their
   // `thrown` damage when thrown and lie where they land, and carry no
   // magic. In the hand they are poor.
   knives = [
-    category = "weapon", strength = 10, weight = 0.5, article = "a ", frequency = 3,
+    category = "weapon", sign = ["á", palette.slate4], strength = 10, weight = 0.5, article = "a ", frequency = 3,
     damage = [1, 3], accuracy = 100, thrown = [2, 4], count = [3, 6]
   ],
   spears = [
-    category = "weapon", strength = 12, weight = 1, article = "a ", frequency = 2,
+    category = "weapon", sign = ["í", palette.slate4], strength = 12, weight = 1, article = "a ", frequency = 2,
     damage = [2, 4], accuracy = 90, thrown = [3, 6], count = [2, 4]
   ],
   javelins = [
-    category = "weapon", strength = 13, weight = 2, article = "a ", frequency = 1,
+    category = "weapon", sign = ["í", palette.orange1], strength = 13, weight = 2, article = "a ", frequency = 1,
     damage = [2, 5], accuracy = 85, thrown = [5, 9], count = [1, 2]
   ],
   // What shoots (see loaded and game.shoot): a weapon poor in the hand,
@@ -235,19 +255,19 @@ def KINDS = [
   // its own place and not the hand; with something to shoot in the
   // quiver, it is what the move "shot" needs.
   shortbow = [
-    category = "weapon", depth = 4, strength = 12, weight = 1, article = "a ", frequency = 3,
+    category = "weapon", sign = ["⌐", palette.orange1], depth = 4, strength = 12, weight = 1, article = "a ", frequency = 3,
     damage = [1, 2], accuracy = 90, shoots = "arrows", shot = [2, 5]
   ],
   longbow = [
-    category = "weapon", depth = 4, strength = 14, weight = 2, article = "a ", frequency = 2,
+    category = "weapon", sign = ["⌐", palette.orange1], depth = 4, strength = 14, weight = 2, article = "a ", frequency = 2,
     damage = [1, 2], accuracy = 85, shoots = "arrows", shot = [3, 8]
   ],
   crossbow = [
-    category = "weapon", depth = 4, strength = 13, weight = 3, article = "a ", frequency = 1,
+    category = "weapon", sign = ["⌐", palette.slate3], depth = 4, strength = 13, weight = 3, article = "a ", frequency = 1,
     damage = [1, 3], accuracy = 100, shoots = "arrows", shot = [4, 6]
   ],
   sling = [
-    category = "weapon", strength = 8, weight = 1, article = "a ", frequency = 3,
+    category = "weapon", sign = ["ñ", palette.stone2], strength = 8, weight = 1, article = "a ", frequency = 3,
     damage = [1, 1], accuracy = 80, shoots = "stones", shot = [1, 4]
   ],
   // What is shot: one item is a number of them (count: how many are
@@ -255,39 +275,39 @@ def KINDS = [
   // breaks: the chance one is lost when shot. gives and turns: the
   // condition it leaves on whom it hits; fire: it sets alight.
   arrows = [
-    category = "ammo", depth = 4, frequency = 6, count = [6, 12], breaks = 0.5
+    category = "ammo", sign = ["/", palette.slate4], depth = 4, frequency = 6, count = [6, 12], breaks = 0.5
   ],
   firearrows = [
-    category = "ammo", depth = 4, fits = "arrows", frequency = 2, count = [3, 6], breaks = 1, fire = true, tint = palette.orange2
+    category = "ammo", sign = ["/", palette.orange3], depth = 4, fits = "arrows", frequency = 2, count = [3, 6], breaks = 1, fire = true, tint = palette.orange2
   ],
   poisonarrows = [
-    category = "ammo", depth = 4, fits = "arrows", frequency = 2, count = [3, 6], breaks = 0.5, gives = "poisoned", turns = 6, tint = palette.green3
+    category = "ammo", sign = ["/", palette.green3], depth = 4, fits = "arrows", frequency = 2, count = [3, 6], breaks = 0.5, gives = "poisoned", turns = 6, tint = palette.green3
   ],
   slowarrows = [
-    category = "ammo", depth = 4, fits = "arrows", frequency = 2, count = [3, 6], breaks = 0.5, gives = "slowed", turns = 10, tint = palette.indigo2
+    category = "ammo", sign = ["/", palette.sky3], depth = 4, fits = "arrows", frequency = 2, count = [3, 6], breaks = 0.5, gives = "slowed", turns = 10, tint = palette.indigo2
   ],
   stones = [
-    category = "ammo", frequency = 4, count = [5, 10], breaks = 0.2
+    category = "ammo", sign = ["Ç", palette.grey3], frequency = 4, count = [5, 10], breaks = 0.2
   ],
   // What is eaten: never found by chance, but left by monsters of flesh
   // that die (a breed's `flesh`). One item is a number of pieces.
   meat = [
-    category = "food", frequency = 0, count = [1, 1], tint = palette.red2
+    category = "food", sign = ["¼", palette.red2], frequency = 0, count = [1, 1], tint = palette.red2
   ],
   robe = [
-    category = "armour", strength = 8, weight = 1, article = "a ", frequency = 4,
+    category = "armour", sign = ["ô", palette.violet3], strength = 8, weight = 1, article = "a ", frequency = 4,
     armour = 1
   ],
   leather = [
-    category = "armour", strength = 10, weight = 2, article = "", frequency = 0,
+    category = "armour", sign = ["ö", palette.orange2], strength = 10, weight = 2, article = "", frequency = 0,
     armour = 3
   ],
   scale = [
-    category = "armour", strength = 13, weight = 4, article = "", frequency = 6,
+    category = "armour", sign = ["ò", palette.slate4], strength = 13, weight = 4, article = "", frequency = 6,
     armour = 4
   ],
   banded = [
-    category = "armour", strength = 15, weight = 6, article = "", frequency = 3,
+    category = "armour", sign = ["û", palette.slate4], strength = 15, weight = 6, article = "", frequency = 3,
     armour = 7
   ]
 ];
@@ -885,7 +905,7 @@ fun random(dice, depth, kinds, only) {
 }
 
 return [
-  KINDS = KINDS, COLOURS = COLOURS, Item = Item, Lore = Lore, random = random, keyOf = keyOf, choose = choose, gamble = gamble, prize = prize, missile = missile,
+  CATEGORIES = CATEGORIES, KINDS = KINDS, COLOURS = COLOURS, Item = Item, Lore = Lore, random = random, keyOf = keyOf, choose = choose, gamble = gamble, prize = prize, missile = missile,
   BOLTS = BOLTS, staffOf = staffOf, getaway = getaway, rout = rout, recharge = recharge, target = target, inUse = inUse, weightOf = weightOf, load = load,
   fits = fits, loaded = loaded, shotOf = shotOf, thrownOf = thrownOf,
   canCarry = canCarry, burdens = burdens, immobile = immobile, damageOf = damageOf, accuracyOf = accuracyOf, armourOf = armourOf
