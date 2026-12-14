@@ -5,6 +5,10 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.84.0 (2026-12-14)
+
+- Avernus: music on the title screen and at the end of a game: three tunes that go round (`tune-title`, `tune-death`, `tune-win`), written as notes in `art/sounds.py` (`TUNES`: beats a minute and voices of "name:beats") and played by `sounds.music`
+
 ## 0.83.0 (2026-12-14)
 
 - Avernus: three sounds are heard over the ambience by what is near the hero: fire crackling (from 8 cells off, louder the nearer), deep water lapping (from 5), and the hero's heart at a quarter of its life or less. Layers of `sounds.nox` (`sounds.layer`), the numbers in `rules.pace.heard`
