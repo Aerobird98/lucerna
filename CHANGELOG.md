@@ -5,6 +5,10 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.94.7 (2026-12-14)
+
+- Avernus: the texts keep one set of rules, written down in `games/avernus/texts.md`. An exclamation mark is left for sudden danger and for winning; no message names a key; no text is a piece of a sentence or begins with a space (a broken barrel, a trap and what an item turns out to be are whole sentences, joined by `texts.sentences`); you wield, wear, put on and ready; titles, labels and help lines have one shape each (the moves screen has a title and a line under it); words that stood in several places are once under `common`; the spelling is American (armor, color, paralyzed). `tools/texts.py` checks what a machine can of this
+
 ## 0.94.6 (2026-12-14)
 
 - Avernus: `games/avernus/tools/texts.py` checks `texts.nox` against the code: every text asked for is there, every `{name}` of a text is given a value, no text is left unused, and another language has nothing English lacks. It counts the texts and words of every group (955 texts, about 5000 words), and runs with the tests on Linux. The README of the game says how the texts work

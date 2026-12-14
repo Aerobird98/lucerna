@@ -5,8 +5,10 @@
 
 It fails (exit code 1) when the code asks for a text that is not there,
 when a text has a {name} the code gives no value for, when a text is used
-nowhere, or when another language has a text English lacks or a {name}
-the English text does not have. It prints how many texts and words each
+nowhere, when another language has a text English lacks or a {name} the English
+text does not have, or when a text breaks a rule of texts.md that a
+machine can check (a space at either end, British spelling, the name of
+a key in a sentence, a message with no full stop). It prints how many texts and words each
 group holds, and what each other language still lacks.
 """
 import glob
@@ -180,6 +182,19 @@ def main():
                 problems.append(f"texts.nox: {name} {path} has a name the English text lacks")
         lacks = [path for path in english if path not in paths]
         print(f"{name} lacks {len(lacks)} of {len(english)} texts")
+
+    # The rules of games/avernus/texts.md that a machine can hold a text to.
+    british = re.compile(r"\b(armour|colour|paralys(ed|ing)|clamour|burnt|grey|centre|defence)", re.I)
+    for path, text in english.items():
+        for one in text if isinstance(text, list) else [text]:
+            if one != one.strip():
+                problems.append(f"texts.nox: {path} begins or ends with a space")
+            if british.search(re.sub(r"\{\w+\}", "", one)):
+                problems.append(f"texts.nox: {path} is not in American spelling")
+            if re.search(r"\(?\b[a-z0-9]: ", one) or re.search(r"\b(f[0-9]+|esc|enter|tab)\b", one) and not path.startswith("help."):
+                problems.append(f"texts.nox: {path} names a key")
+            if path.startswith("message.") and re.search(r"^[A-Z{].*[a-z}\])]$", one) and " " in one and not path.startswith("message.archive"):
+                problems.append(f"texts.nox: {path} is a sentence with no full stop")
 
     groups = {}
     for path, text in english.items():
