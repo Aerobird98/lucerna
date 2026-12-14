@@ -5,6 +5,10 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.99.2 (2026-12-15)
+
+- Avernus, tidied with nothing changed in play: an item is said in one place. A kind's sign is in `items.KINDS` beside the rest of it (`sign`; the tables of signs in `ui.nox` are gone), what goes for a whole category is `items.CATEGORIES` (what the pack calls using one, the verb and the sound of it, whether using one is the end of it, the sign of those with none of their own), and what an item does beyond a condition, a gas or a bolt is a function by its kind in the new `effects.nox`, which `Game.affect` looks up. A new potion or scroll is a kind, its texts and, if it does something new, a function
+
 ## 0.99.1 (2026-12-14)
 
 - Avernus, tidied with nothing changed in play: all there is to say of a tile is one line of `level.TILES` (its name, look, second look, whether it is solid, blocks, is shunned by paths, is open ground to run on, shines, burns and to what). The tables `LIGHTS` and `TILE_KEYS` of `level.nox`, `ASHES` and `STOUT` of `terrain.nox` and the list of open ground in `autopilot.nox` are gone, and `level.LOOKS` is made of `TILES` for the screen. The letters items had in the view of characters (`items.GLYPHS`) are gone, as every item has a sign; modules no longer give out some thirty names nobody else used; `palette.nox` lists the colours not in use yet

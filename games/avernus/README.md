@@ -123,7 +123,7 @@ start (`replay`), at any speed, forward and back.
 | `palette.nox` | Every colour of the game. |
 | `level.nox`, `rooms.nox`, `machines.nox` | A level and how it looks; rooms drawn by hand; what a level has besides rooms. |
 | `monsters.nox`, `tactics.nox` | The breeds and how a monster thinks; how to fight, the same for everyone. |
-| `items.nox`, `magic.nox`, `runics.nox` | The kinds of items; prefixes and suffixes; what runics do. |
+| `items.nox`, `effects.nox`, `magic.nox`, `runics.nox` | The kinds of items and what goes for a whole category; what an item does beyond a condition, a gas or a bolt, a function a kind; prefixes and suffixes; what runics do. |
 | `stats.nox`, `moves.nox` | What an actor is made of and the conditions; the moves. |
 | `actions.nox`, `terrain.nox` | What actors do; gas, fire and traps. |
 | `autopilot.nox`, `sim.nox` | The pilots that play for the hero; many games played unwatched, to measure. |
@@ -148,7 +148,7 @@ The game draws with one sheet, `sheet.png`: the font and, 8 pixels a
 side, the buttons of a controller. The
 level, the items and the traps are drawn with the signs the font has for
 them (a wall, a door, a flask, a sword), in the colours of the palette:
-`TILES` in `level.nox` and the signs in `ui.nox` say which. `TILES` holds
+`TILES` in `level.nox` and the `sign` of a kind in `items.nox` say which. `TILES` holds
 all there is to say of a tile (its name, look, whether it blocks, burns
 or shines), so a new tile is one line there. The hero and
 the monsters stay the characters they are, as roguelikes have them. A
