@@ -2704,6 +2704,16 @@ fun update(seconds) {
   var quiet = game.restoring or (menu != nil and menu.mode in ["title", "seed", "replays", "ending"]);
   sounds.ambience(if quiet { nil } else { level.MOODS[game.level.mood].ambience });
   listen(quiet);
+  // And the music of the screens that have one.
+  sounds.music(if menu == nil {
+    nil
+  } else if menu.mode == "ending" {
+    if game.won { "win" } else { "death" }
+  } else if menu.mode in ["title", "seed", "replays"] {
+    "title"
+  } else {
+    nil
+  });
   // The end of a game is a screen like the others.
   if (game.over or game.won) and not game.watching and not game.restoring and menu == nil { menu = [mode = "ending"]; }
   if game.restoring {

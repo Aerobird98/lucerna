@@ -23,6 +23,8 @@ def LOOPS = [
   // The layers: heard over the ambience by what is near (see `layer`).
   fire = ["loop-fire", 0.6], lapping = ["loop-lapping", 0.4], heart = ["loop-heart", 0.8]
 ];
+// The tunes: music where a screen has one (the title, the end of a game).
+def TUNES = [title = ["tune-title", 0.5], death = ["tune-death", 0.5], win = ["tune-win", 0.5]];
 def FADE = 2;   // Seconds one ambience takes to give way to another.
 
 // Whether sounds play at all: the player's choice.
@@ -40,6 +42,16 @@ fun ambience(name) {
   if ambient != nil { sound.stop(file(LOOPS[ambient]), FADE); }
   ambient = name;
   if on and name != nil { sound.loop(file(LOOPS[name]), LOOPS[name][1], FADE); }
+}
+
+// The tune from now on (nil: none), asked for like the ambience.
+var tune = nil;
+fun music(name) {
+  if name != nil and TUNES[name] == nil { name = nil; }
+  if name == tune { return; }
+  if tune != nil { sound.stop(file(TUNES[tune]), 1); }
+  tune = name;
+  if on and name != nil { sound.loop(file(TUNES[name]), TUNES[name][1], 1); }
 }
 
 // A layer over the ambience, as loud as `volume` of its own loudness (0
@@ -65,6 +77,7 @@ fun set(value) {
     return;
   }
   if ambient != nil { sound.loop(file(LOOPS[ambient]), LOOPS[ambient][1], 0.3); }
+  if tune != nil { sound.loop(file(TUNES[tune]), TUNES[tune][1], 0.3); }
   for name, volume in layers {
     if volume > 0 { sound.loop(file(LOOPS[name]), volume * LOOPS[name][1], 0.3); }
   }
@@ -76,4 +89,4 @@ fun play(name) {
   sound.play("sounds/%(one[0]).wav", one[1]);
 }
 
-return [SOUNDS = SOUNDS, LOOPS = LOOPS, ambience = ambience, layer = layer, play = play, set = set, enabled = enabled];
+return [SOUNDS = SOUNDS, LOOPS = LOOPS, TUNES = TUNES, ambience = ambience, music = music, layer = layer, play = play, set = set, enabled = enabled];
