@@ -594,43 +594,43 @@ class Item {
       return kind.about;
     }
     if kind.category == "staff" {
-      return (if lore->knows(self.key) { kind.about } else { texts.get("describe.untried") }) .. texts.fill("describe.staff", [level = self.enchant]);
+      return texts.sentences([if lore->knows(self.key) { kind.about } else { texts.get("describe.untried") }, texts.fill("describe.staff", [level = self.enchant])]);
     }
     if kind.category == "wand" {
-      return (if lore->knows(self.key) { kind.about } else { texts.get("describe.untried") }) .. texts.get("describe.wand");
+      return texts.sentences([if lore->knows(self.key) { kind.about } else { texts.get("describe.untried") }, texts.get("describe.wand")]);
     }
     if kind.category == "ring" {
       if not lore->knows(self.key) { return texts.get("describe.unworn"); }
-      if not self.revealed { return kind.about .. texts.get("describe.ringHidden"); }
-      return if self.enchant >= 0 { kind.about } else { kind.about .. texts.get("describe.ringCursed") };
+      if not self.revealed { return texts.sentences([kind.about, texts.get("describe.ringHidden")]); }
+      return if self.enchant >= 0 { kind.about } else { texts.sentences([kind.about, texts.get("describe.ringCursed")]) };
     }
-    var text = kind.about;
-    if self.prefix != nil { text ..= " " .. magic.PREFIXES[self.prefix].about; }
+    var said = [kind.about];
+    if self.prefix != nil { said->push(magic.PREFIXES[self.prefix].about); }
     if self.suffix != nil and self.revealed {
       var about = magic.SUFFIXES[self.suffix].about;
       if self.slays != nil { about = about->replace(texts.get("describe.oneKind"), texts.article(self.slays)); }
-      text ..= texts.fill("describe.suffix", [suffix = magic.suffixName(self), about = about]);
+      said->push(texts.fill("describe.suffix", [suffix = magic.suffixName(self), about = about]));
     }
-    if not self.revealed { text ..= texts.get("describe.hidden"); }
-    var needs = if strength < self.strength {
+    if not self.revealed { said->push(texts.get("describe.hidden")); }
+    said->push(if strength < self.strength {
       texts.fill("describe.needsMore", [weight = weightOf(self), strength = self.strength, more = self.strength - strength])
     } else {
       texts.fill("describe.needs", [weight = weightOf(self), strength = self.strength])
-    };
+    });
     if kind.category == "weapon" {
       var damage = damageOf(self, strength);
-      var shot = "";
-      if kind.shoots != nil {
-        var far = shotOf(self, strength);
-        shot = texts.fill("describe.shot", [least = far[0], most = far[1]]);
-      }
+      said->push(texts.fill("describe.weapon", [least = damage[0], most = damage[1], accuracy = accuracyOf(self, strength)]));
       if kind.thrown != nil {
         var far = thrownOf(self, strength);
-        shot = texts.fill("describe.thrown", [least = far[0], most = far[1]]);
+        said->push(texts.fill("describe.thrown", [least = far[0], most = far[1]]));
+      } else if kind.shoots != nil {
+        var far = shotOf(self, strength);
+        said->push(texts.fill("describe.shot", [least = far[0], most = far[1]]));
       }
-      return texts.fill("describe.weapon", [text = text, needs = needs, least = damage[0], most = damage[1], accuracy = accuracyOf(self, strength), shot = shot]);
+    } else {
+      said->push(texts.fill("describe.armour", [armour = armourOf(self, strength)]));
     }
-    return texts.fill("describe.armour", [text = text, needs = needs, armour = armourOf(self, strength)]);
+    return texts.sentences(said);
   }
 }
 

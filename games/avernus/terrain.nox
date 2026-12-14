@@ -180,7 +180,8 @@ fun burst(game, x, y) {
 }
 
 // A trap of a kind goes off where an actor stands, whatever set it off:
-// `you` and `it` are how that is told, of the hero and of another.
+// `you` and `it` name how that is told, of the hero and of another
+// ("foot", "stepped", "lock": the texts under message.trap).
 fun trip(game, actor, key, you, it) {
   var x = actor.x;
   var y = actor.y;
@@ -189,16 +190,16 @@ fun trip(game, actor, key, you, it) {
   game->sound(if trap.alarm == true { "alarm" } else { "trap" }, if trap.alarm == true { nil } else { actor });
   if trap.gas != nil {
     release(game, trap.gas, x, y, rules.terrain.trapGas);
-    game->report(actor, texts.fill("message.trap.gas", [click = you, gas = GASES[trap.gas].name]), texts.fill("message.trap.gas", [click = it, gas = GASES[trap.gas].name]));
+    game->report(actor, texts.fill("message.trap.gas.%(you)", [gas = GASES[trap.gas].name]), texts.fill("message.trap.gas.%(it)", [Actor = actor.Name, gas = GASES[trap.gas].name]));
   } else if trap.fire == true {
     burst(game, x, y);
-    game->report(actor, texts.fill("message.trap.fire", [click = you]), texts.fill("message.trap.fire", [click = it]));
+    game->report(actor, texts.get("message.trap.fire.%(you)"), texts.fill("message.trap.fire.%(it)", [Actor = actor.Name]));
   } else if trap.falls == true {
     game->report(actor, texts.get("message.trap.fall.you"), texts.fill("message.trap.fall.it", [actor = actor.name]));
     actor->hurt(game, game.dice->int(rules.combat.fall[0], rules.combat.fall[1]), [name = texts.get("killer.fall")]);
     if actor->alive() { game->sink(actor); }
   } else if trap.alarm == true {
-    game->say(if hero { texts.fill("message.trap.alarm", [click = you]) } else if game->sees(actor) { texts.fill("message.trap.alarm", [click = it]) } else { texts.get("message.trap.bell") });
+    game->say(if hero { texts.get("message.trap.alarm.%(you)") } else if game->sees(actor) { texts.fill("message.trap.alarm.%(it)", [Actor = actor.Name]) } else { texts.get("message.trap.bell") });
     for monster in game.monsters {
       if monster != actor and monster->alive() and math.max(math.abs(monster.x - x), math.abs(monster.y - y)) <= rules.monsters.howl {
         if monster.asleep { monster->wake(game); }
@@ -221,7 +222,7 @@ fun spring(game, actor) {
   var hero = actor == game.hero;
   game->count("floor trap springs: %(key) (%(if hero { "hero" } else { "monster" }))");
   if hero or game->sees(actor) { map->setTile(x, y, level.TRAP); }
-  trip(game, actor, key, texts.get("message.trap.click.you"), texts.fill("message.trap.click.it", [Actor = actor.Name]));
+  trip(game, actor, key, "foot", "stepped");
 }
 
 fun spread(game) {

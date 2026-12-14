@@ -1,0 +1,67 @@
+# How the texts of Avernus are written
+
+The rules every text in `texts.nox` keeps, so that the game speaks with
+one voice and a new text has a place and a shape. What a machine can
+check of them, `tools/texts.py` checks.
+
+## Voice
+
+- The game speaks to the player as **you**, in the present tense: "You
+  drop the dagger.", "The goblin picks up a key."
+- A sentence is short and says one thing. What explains it follows a
+  colon in the same sentence: "You leave the mace: it would slow you
+  down."
+- One thing has one word. You **wield** a weapon, **wear** armor, **put
+  on** a ring, **ready** a bow or what it shoots. A **level** is the
+  place, its **depth** the number. Wounds **close**; another **looks
+  healthier**.
+- American spelling: armor, color, paralyzed, clamor, burned. The names
+  in the code (`armour`, `COLOURS`) are not texts and stay as they are.
+
+## Messages
+
+- A message is a whole sentence with its full stop. No message is put
+  together from pieces of sentences: where two things can happen, there
+  are two texts (`barrel.you.empty`, `barrel.you.water`). Sentences that
+  follow one another are joined by the code (`texts.sentences`), so no
+  text begins or ends with a space.
+- An exclamation mark is for sudden danger to the hero and for winning:
+  fire, a fall, a trap, an explosion, a theft, a monster's move. What
+  the hero does itself, finds or learns ends with a full stop.
+- Where the hero and another are told of differently, the text has a
+  `you` and an `it` form. `{Actor}` is a name that begins a sentence
+  ("The goblin"), `{actor}` one inside it ("the goblin").
+- No message names a key or a button. What to press is shown by the
+  interface beside the text, by what the game is played with. Only the
+  help (`help.keys`, `help.pad`, `help.touch`) speaks of keys.
+
+## The interface
+
+- A title begins with a capital and has no full stop: "Your pack". What
+  to do stands on a line of its own under it.
+- A label or a button is in small letters with no full stop: "save and
+  leave".
+- A line of the help is a name, a colon and what it does, in small
+  letters, with a full stop: "rest: rests until healed or disturbed."
+- A question asks what the choice is for: "Throw what?"
+- A word that stands in several places is one text under `common`
+  (back, leave, replay, on, off, Load).
+
+## Marks
+
+- Round brackets hold the state of a thing: "(in hand)", "(asleep)",
+  "(x3)" for a message said three times.
+- Square brackets hold the numbers of an item: "[2/3]" for the charges
+  of a staff.
+- Numbers with a sign are an enchantment: "+1", "-2".
+
+## A new text
+
+1. Find its group in `texts.nox`, or make one beside those like it.
+2. Name it by what it is about, not by its words: `item.noCharge`.
+3. Write `{name}` where a value goes, and name the value for what it
+   is: `{item}`, `{depth}`.
+4. Ask for it with `texts.get(path)` or `texts.fill(path, [name =
+   value])`, the path written out where it is asked for, so that the
+   check finds it.
+5. Run `python3 games/avernus/tools/texts.py`.

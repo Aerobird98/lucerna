@@ -250,6 +250,9 @@ What a language does to a word is in functions of the same file:
 shape of `EN`; what it lacks is said in English, and a path with no text
 at all shows itself on the screen.
 
+How a text is written (the voice, the marks, where an exclamation mark
+belongs) is in [texts.md](texts.md).
+
 `python3 games/avernus/tools/texts.py` checks the file against the code:
 that every text asked for is there, that each `{name}` is given a value,
 and that no text is left unused. It also counts the texts and words of

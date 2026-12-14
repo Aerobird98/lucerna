@@ -12,7 +12,7 @@ def EN = [
   // the second when another is seen to. {Actor} is a name that begins a
   // sentence ("The goblin"), {actor} one inside it ("the goblin").
   message = [
-    afflicted = [it = "{Actor} is {name}.", seen = "{Actor} {seen}.", you = "You are {name}!"],
+    afflicted = [it = "{Actor} is {name}.", seen = "{Actor} {seen}.", you = "You are {name}."],
     altar = [
       cages = "Cages come down over the other altars.",
       fire = "A click under the altar: flames burst out by the door!",
@@ -25,13 +25,19 @@ def EN = [
       unfinished = "left unfinished"
     ],
     barrel = [
-      empty = "it is empty.",
-      gas = "{gas} hisses out!",
-      it = "{Actor} breaks a barrel open: {what}",
-      item = "something was kept in it.",
+      it = [
+        empty = "{Actor} breaks a barrel open: it is empty.",
+        gas = "{Actor} breaks a barrel open: {gas} hisses out!",
+        item = "{Actor} breaks a barrel open: something was kept in it.",
+        water = "{Actor} breaks a barrel open: water pours out over the floor."
+      ],
       rolls = "The barrel rolls away.",
-      water = "water pours out over the floor.",
-      you = "You break the barrel open: {what}"
+      you = [
+        empty = "You break the barrel open: it is empty.",
+        gas = "You break the barrel open: {gas} hisses out!",
+        item = "You break the barrel open: something was kept in it.",
+        water = "You break the barrel open: water pours out over the floor."
+      ]
     ],
     barricade = [it = "{Actor} breaks a barricade down.", you = "You break the barricade down."],
     blow = [lands = "{Actor} {verb} {target}."],
@@ -39,7 +45,6 @@ def EN = [
     bursts = "{Monster} bursts in a cloud of {gas}!",
     chasm = [it = "{Actor} falls into the chasm.", you = "You fall into the chasm!"],
     chest = [
-      click = "A click in the lock",
       it = "{Actor} opens a chest.",
       locked = "The chest is locked. Its key must be somewhere on this level.",
       open = "You open the chest: what it kept lies at your feet.",
@@ -57,7 +62,7 @@ def EN = [
       seen = "The gas explodes!",
       you = "You are caught in the explosion!"
     ],
-    find = [door = "You find a secret door!", lockedDoor = "a locked door", stairs = "the stairs down", thing = "You find {what}.", trap = "You find {trap}!"],
+    find = [door = "You find a secret door.", lockedDoor = "a locked door", stairs = "the stairs down", thing = "You find {what}.", trap = "You find {trap}."],
     fire = [it = "{Actor} catches fire.", you = "You catch fire!"],
     flinch = [it = "{Actor} flinches from {target}.", you = "You flinch from {target}."],
     floatAway = [many = "{Item} float away!", one = "{Item} floats away!"],
@@ -67,7 +72,7 @@ def EN = [
       descend = "You go down to depth {depth}.",
       die = "You die on depth {depth}.",
       otherVersion = "The saved game is of another version of the game; a new one starts.",
-      replay = "A replay of your game: the sidebar and the bar below control it.",
+      replay = "A replay of your game.",
       trial = "A game to try things out: seed {seed}, from depth {depth}.",
       win = "You find the way out of the dungeon. You win!"
     ],
@@ -82,7 +87,7 @@ def EN = [
       flames = "Flames burst out.",
       hits = "The {name} {verb} {target}.",
       inUse = "You are already using it.",
-      isKnown = " It is {item}!",
+      isKnown = "It is {item}.",
       key = "A key opens a locked door: walk into the door.",
       misses = "The {name} misses {target}.",
       noBow = "You have nothing to shoot with.",
@@ -90,10 +95,10 @@ def EN = [
       noRoom = "There is no room here to drop anything.",
       noShot = "There is no room to shoot there.",
       noThrow = "There is no room to throw it there.",
-      putOn = [it = "{Actor} puts on {name}.{known}", you = "You put on {name}.{known}"],
+      putOn = [it = "{Actor} puts on {name}.", you = "You put on {name}."],
       quiver = [you = "You put {name} in your quiver."],
-      ready = [it = "{Actor} readies {name}.", you = "You will shoot with {name}."],
-      revealed = "It is {item}!",
+      ready = [it = "{Actor} readies {name}.", you = "You ready {name}."],
+      revealed = "It is {item}.",
       shoot = [it = "{Actor} shoots {name}.", you = "You shoot {name}."],
       spent = "The wand is spent.",
       takeOff = [it = "{Actor} takes off {name}.", you = "You take off {name}."],
@@ -101,10 +106,10 @@ def EN = [
       throwInUse = "You cannot throw what you are using.",
       turned = [it = "{Actor} turns {name} away.", you = "You turn {name} away."],
       twoRings = "You already wear two rings.",
-      use = [it = "{Actor} {verbs} {name}.{known}", you = "You {verb} {name}.{known}"],
-      wasKnown = " It was {item}!",
-      wear = [it = "{Actor} puts on {name}.", you = "You are now wearing {name}."],
-      wield = [it = "{Actor} wields {name}.", you = "You are now wielding {name}."]
+      use = [it = "{Actor} {verbs} {name}.", you = "You {verb} {name}."],
+      wasKnown = "It was {item}.",
+      wear = [it = "{Actor} wears {name}.", you = "You wear {name}."],
+      wield = [it = "{Actor} wields {name}.", you = "You wield {name}."]
     ],
     look = [
       remember = "You remember {name}.",
@@ -121,50 +126,50 @@ def EN = [
       dread = [it = "A wave of dread rolls out from {actor}.", you = "A wave of dread rolls out from you."],
       elsewhere = "You are somewhere else.",
       enchant = [it = "{Actor}'s {name} glows.", you = "Your {name} glows for a moment."],
-      gone = "{Actor} is gone!",
+      gone = "{Actor} is gone.",
       heal = [it = "{Actor} looks healthier.", you = "Your wounds close."],
       map = "An image of the level forms in your mind.",
       pull = [it = "{Actor} is pulled closer.", you = "You are pulled off your feet."],
       push = [it = "{Actor} is hurled back.", you = "You are hurled back."],
       recharge = [it = "{Actor}'s staff hums with power.", none = "Nothing happens: you carry no staff.", you = "Your staff hums with power."],
-      reflect = [it = "{Actor} turns the bolt back!", you = "You turn the bolt back!"],
+      reflect = [it = "{Actor} turns the bolt back.", you = "You turn the bolt back."],
       sink = [it = "{Actor} sinks through the floor.", you = "You sink through the floor."],
       strength = [it = "{Actor} looks stronger.", you = "You feel stronger."],
       studies = "{Actor} studies {item}.",
       waver = "You feel your shape waver, and hold."
     ],
     move = [
-      bolt = [it = "{Actor} {verbs} a {bolt}!", you = "You {verb} a {bolt}!"],
+      bolt = [it = "{Actor} {verbs} a {bolt}!", you = "You {verb} a {bolt}."],
       byItself = "{Move} works by itself.",
       cannot = "You cannot do that.",
       does = "{Actor} {does}!",
-      emptySlot = "No move is in that slot. a: your moves.",
+      emptySlot = "No move is in that slot.",
       full = "You already use {slots} moves: take one off first.",
-      howl = [heard = "You hear a howl.", it = "{Actor} howls!", you = "You howl!"],
-      learn = [it = "{Actor} has learned to {verb}!", you = "You have learned to {verb}, from seeing it done! (a: your moves)"],
-      lunge = [it = "{Actor} lunges!", you = "You lunge!"],
-      make = "You {verb}!",
+      howl = [heard = "You hear a howl.", it = "{Actor} howls!", you = "You howl."],
+      learn = [it = "{Actor} has learned to {verb}.", you = "You have learned to {verb}, from seeing it done."],
+      lunge = [it = "{Actor} lunges!", you = "You lunge."],
+      make = "You {verb}.",
       noStaff = "You have no staff to overcharge.",
       notThere = "You cannot {verb} there.",
       notYet = "You cannot {verb} again yet.",
       off = "You no longer use {move}.",
       on = "You now use {move}.",
-      overcharge = [it = "{Actor} forces a {bolt} out of its staff!", you = "You force a {bolt} out of your staff!"],
+      overcharge = [it = "{Actor} forces a {bolt} out of its staff!", you = "You force a {bolt} out of your staff."],
       steal = [it = "{Actor} snatches {name} from your pack!", you = "You snatch {name} from {target}."],
       unknown = "You do not know that move."
     ],
-    mustBe = [its = "{Owner}'s {kind} must be {item}!", yours = "Your {kind} must be {item}!"],
+    mustBe = [its = "{Owner}'s {kind} must be {item}.", yours = "Your {kind} must be {item}."],
     pickUp = [
       altar = "You leave {name} on its altar: step on it yourself to take it.",
-      burdened = " You are burdened.",
+      burdened = "You are burdened.",
       heavy = "You cannot carry {name} as well: it is too heavy.",
-      hold = " You hold it.",
+      hold = "You wield it.",
       it = "{Actor} picks up {name}.",
-      quiver = " It goes in your quiver.",
-      shoot = " You will shoot with it.",
+      quiver = "It goes in your quiver.",
+      shoot = "You ready it.",
       slow = "You leave {name}: it would slow you down.",
-      wear = " You put it on.",
-      you = "You now have {item} ({place}).{ready}{burdened}"
+      wear = "You wear it.",
+      you = "You now have {item} ({place})."
     ],
     pilot = [
       explored = "There is nothing left to explore here.",
@@ -174,30 +179,41 @@ def EN = [
     pricked = [
       byYou = "{Attacker} is pricked by your spikes.",
       it = "{Attacker} is pricked by its spikes.",
-      you = "The spikes of {target}'s armour prick you."
+      you = "The spikes of {target}'s armor prick you."
     ],
     recovered = [it = "{Actor} is no longer {name}.", you = "You are no longer {name}."],
     runic = [
       burden = "Your {name} feels heavier.",
       burn = [it = "{Actor}'s {name} bursts into flames!", you = "Your {name} bursts into flames!"],
-      mercy = [it = "{Actor} looks healthier.", you = "You look healthier."],
+      mercy = [it = "{Actor} looks healthier.", you = "Your wounds close."],
       reflect = [it = "{Actor} is hurt in turn.", you = "You are hurt in turn."],
       slain = "{Target} is slain.",
       slay = "{Target} falls dead.",
       speed = [it = "{Actor} strikes in a blur.", you = "You strike in a blur."]
     ],
     see = [many = "You see {count} {kinds}.", one = "You see {kind}."],
-    shatters = "{Item} shatters.{known}",
+    shatters = "{Item} shatters.",
     threat = "Not now: you can see {monster}.",
     trap = [
-      alarm = "{click}: a bell rings out!",
+      alarm = [
+        foot = "A click under your foot: a bell rings out!",
+        lock = "A click in the lock: a bell rings out!",
+        stepped = "{Actor} steps on a trap: a bell rings out!"
+      ],
       bell = "You hear a bell ring.",
-      click = [it = "{Actor} steps on a trap", you = "A click under your foot"],
       fall = [it = "The floor opens under {actor}!", you = "The floor opens under your feet!"],
-      fire = "{click}: flames burst out!",
-      gas = "{click}: {gas} hisses out!"
+      fire = [
+        foot = "A click under your foot: flames burst out!",
+        lock = "A click in the lock: flames burst out!",
+        stepped = "{Actor} steps on a trap: flames burst out!"
+      ],
+      gas = [
+        foot = "A click under your foot: {gas} hisses out!",
+        lock = "A click in the lock: {gas} hisses out!",
+        stepped = "{Actor} steps on a trap: {gas} hisses out!"
+      ]
     ],
-    turnsInto = "{Monster} turns into {breed}!",
+    turnsInto = "{Monster} turns into {breed}.",
     wakes = "{Monster} wakes up.",
     walk = [
       barricade = "A barricade of dry wood is in the way: fire clears it, or a pickaxe in your hand.",
@@ -253,7 +269,7 @@ def EN = [
     blindness = [name = "blindness", about = "It blinds whoever drinks it, or whoever it splashes when thrown."],
     hallucination = [
       name = "hallucination",
-      about = "For a while nothing looks like what it is: colours dance, and every creature seems another kind each time you look."
+      about = "For a while nothing looks like what it is: colors dance, and every creature seems another kind each time you look."
     ],
     fear = [
       name = "fear",
@@ -265,7 +281,7 @@ def EN = [
     ],
     mending = [name = "mending", about = "For a while, wounds close by themselves, a little every turn. It drives out poison."],
     weakness = [name = "weakness", about = "It saps the strength of whoever drinks it, or whoever it splashes when thrown, for a while."],
-    enchanting = [name = "enchanting", about = "It makes a weapon or armour better, for good."],
+    enchanting = [name = "enchanting", about = "It makes a weapon or armor better, for good."],
     mapping = [name = "magic mapping", about = "It shows the whole level."],
     identify = [name = "identify", about = "It tells all about an item: what it is, and what magic it carries."],
     dread = [name = "fear", about = "Every enemy in sight of its reader takes fright: for a while they strike no blow, and run."],
@@ -339,7 +355,7 @@ def EN = [
     venom = [name = "poisoned dagger", about = "A dagger with a groove for poison: every other blow poisons."],
     flame = [
       name = "flaming sword",
-      about = "A sword that burns without being burnt. Now and then whoever it hits catches fire, and so does dry grass under them."
+      about = "A sword that burns without being burned. Now and then whoever it hits catches fire, and so does dry grass under them."
     ],
     chill = [name = "chilling mace", about = "A mace cold to the touch. Now and then a blow of it slows whoever it hits."],
     torch = [
@@ -365,9 +381,9 @@ def EN = [
       name = "robe",
       about = "A robe of thick cloth: the lightest thing to wear, and little more than nothing against a blow. Goblins that cast spells wear one."
     ],
-    leather = [name = "leather armour", about = "Light armour of boiled leather."],
+    leather = [name = "leather armor", about = "Light armor of boiled leather."],
     scale = [name = "scale mail", about = "Overlapping scales of steel."],
-    banded = [name = "banded mail", about = "Heavy bands of steel: the best armour in the dungeon."]
+    banded = [name = "banded mail", about = "Heavy bands of steel: the best armor in the dungeon."]
   ],
 
   // What a staff, a wand or a scroll casts (items.BOLTS).
@@ -587,7 +603,7 @@ def EN = [
     hasted = [name = "hasted", felt = "You feel yourself speed up.", seen = "speeds up", about = "Twice as fast."],
     slowed = [name = "slowed", about = "Half as fast."],
     confused = [name = "confused", about = "Half the steps go the wrong way."],
-    paralysed = [name = "paralysed", about = "Cannot move or act at all."],
+    paralysed = [name = "paralyzed", about = "Cannot move or act at all."],
     burning = [name = "burning", cause = "fire", about = "On fire: it hurts every turn, and lights up all around."],
     blinded = [name = "blinded", felt = "You are blind!", seen = "is blinded", about = "Sees nothing farther than a step away."],
     darkened = [
@@ -598,9 +614,9 @@ def EN = [
     ],
     hallucinating = [
       name = "hallucinating",
-      felt = "Colours begin to dance before your eyes.",
+      felt = "Colors begin to dance before your eyes.",
       seen = "stares at nothing",
-      about = "Nothing looks like what it is: colours dance, and every creature seems another kind at each look."
+      about = "Nothing looks like what it is: colors dance, and every creature seems another kind at each look."
     ],
     brave = [
       name = "brave",
@@ -644,7 +660,7 @@ def EN = [
   gas = [
     caustic = [name = "caustic gas"],
     confusion = [name = "confusion gas"],
-    paralysis = [name = "paralysing gas"],
+    paralysis = [name = "paralyzing gas"],
     smoke = [name = "dark smoke"],
     spores = [name = "dream spores"],
     methane = [name = "swamp gas"]
@@ -675,7 +691,7 @@ def EN = [
   prefix = [
     keen = [name = "keen", about = "Keen: it hits more often."],
     brutal = [name = "brutal", about = "Brutal: it hits harder, but less often."],
-    padded = [name = "padded", about = "Padded: one more point of armour."],
+    padded = [name = "padded", about = "Padded: one more point of armor."],
     quiet = [name = "quiet", about = "Quiet: monsters hear you from three quarters as far."],
     light = [name = "light", about = "Light: it weighs half as much and asks for less strength."],
     heavy = [name = "heavy", about = "Heavy: it hits a good deal harder, but weighs more and asks for more strength."],
@@ -693,7 +709,7 @@ def EN = [
     light = [name = "light", about = "Your light shines farther."],
     darkvision = [name = "darkvision", about = "You see farther in the dark."],
     curiosity = [name = "curiosity", about = "You are curious enough to try what you do not know, even on autopilot."],
-    clamour = [name = "clamour", about = "It rattles: monsters hear you from twice as far."],
+    clamour = [name = "clamor", about = "It rattles: monsters hear you from twice as far."],
     speed = [name = "speed", about = "Now and then a blow takes no time at all."],
     quietus = [name = "quietus", about = "Now and then a blow kills outright."],
     paralysis = [name = "paralysis", about = "Now and then a blow leaves its target unable to move."],
@@ -778,32 +794,32 @@ def EN = [
   describe = [
     untried = "You do not know what it does until you try it.",
     unworn = "You do not know what it does until you put it on.",
-    staff = " A staff casts as many times as its level, {level} for this one, and gets each back by itself after a while, sooner the higher its level. A scroll of enchanting raises it.",
-    wand = " A wand casts a few times and never again.",
-    ringHidden = " How strong it is shows when you put it on.",
-    ringCursed = " This one is cursed: it does the opposite.",
+    staff = "A staff casts as many times as its level, {level} for this one, and gets each back by itself after a while, sooner the higher its level. A scroll of enchanting raises it.",
+    wand = "A wand casts a few times and never again.",
+    ringHidden = "How strong it is shows when you put it on.",
+    ringCursed = "This one is cursed: it does the opposite.",
     oneKind = "one kind of monster",
-    suffix = " Of {suffix}: {about}",
-    hidden = " It may carry magic that shows only once it is used.",
-    needs = " It weighs {weight} and needs a strength of {strength}.",
-    needsMore = " It weighs {weight} and needs a strength of {strength}, {more} more than yours.",
-    shot = " A shot does {least}-{most}.",
-    thrown = " Thrown, it does {least}-{most}.",
-    weapon = "{text}{needs} Damage {least}-{most}, accuracy {accuracy}%.{shot}",
-    armour = "{text}{needs} Armour {armour}."
+    suffix = "Of {suffix}: {about}",
+    hidden = "It may carry magic that shows only once it is used.",
+    needs = "It weighs {weight} and needs a strength of {strength}.",
+    needsMore = "It weighs {weight} and needs a strength of {strength}, {more} more than yours.",
+    shot = "A shot does {least}-{most}.",
+    thrown = "Thrown, it does {least}-{most}.",
+    weapon = "Damage {least}-{most}, accuracy {accuracy}%.",
+    armour = "Armor {armour}."
   ],
 
   // What looking at a monster says (Monster.describe).
   seen = [
-    monster = "{Name}. {state}{feeling}{carries} {about}",
+    monster = "{Name}.",
     asleep = "It is asleep.",
     fleeing = "It is running away.",
     hunting = "It is hunting you.",
     wandering = "It is wandering.",
-    key = " It has a key!",
-    item = " It carries an item.",
-    items = " It carries {count} items.",
-    condition = " It is {name}."
+    key = "It has a key.",
+    item = "It carries an item.",
+    items = "It carries {count} items.",
+    condition = "It is {name}."
   ],
 
   // The hero in a sentence, and the words for its blows; those of a
@@ -816,12 +832,12 @@ def EN = [
   verb = [read = "read", drink = "drink", raise = "raise", point = "point", cast = "cast", breathe = "breathe"],
 
   // What kills, beside monsters and conditions, on the end screen.
-  killer = [fall = "a fall", explosion = "an explosion", spikes = "spiked armour"],
+  killer = [fall = "a fall", explosion = "an explosion", spikes = "spiked armor"],
 
   // The commands of the game (ui.COMMANDS): the name on the button, a
   // shorter one where that does not fit, and what the help says of it.
   command = [
-    auto = [label = "auto", about = "plays by itself until any key or click."],
+    auto = [label = "auto", about = "plays by itself until you stop it."],
     explore = [label = "explore", about = "walks to what you have not seen yet, and stops at what it finds."],
     stairs = [label = "to the stairs", short = "stairs", about = "walks to the stairs, or takes them."],
     rest = [label = "rest", about = "rests until healed or disturbed."],
@@ -832,7 +848,7 @@ def EN = [
     move1 = [label = "first move", about = "makes the first move kept ready."],
     move2 = [label = "second move", about = "makes the second."],
     act = [label = "act", about = "takes the stairs you stand on, or fights the nearest monster."],
-    look = [label = "look", about = "a cursor to look around; enter goes there."],
+    look = [label = "look", about = "a cursor to look around, and to go where it stands."],
     next = [label = "next monster", about = "looks at the next monster in sight."],
     messages = [label = "messages", about = "all the messages so far."],
     help = [label = "help", about = "this list."],
@@ -852,7 +868,7 @@ def EN = [
     levelBack = [label = "level back", short = "level -"],
     levelOn = [label = "level on", short = "level +"],
     leave = [label = "leave", short = "leave"],
-    bar = " replay  {at}/{all}  depth {depth}  turn {turn}  {state} ",
+    bar = "replay  {at}/{all}  depth {depth}  turn {turn}  {state}",
     seeking = "seeking {turn}",
     paused = "paused",
     speed = "x{speed}"
@@ -877,14 +893,24 @@ def EN = [
     line = "{name}: {about}"
   ],
 
+  // Words that stand in more than one place, each once.
+  common = [
+    back = "back",
+    leave = "leave",
+    replay = "replay",
+    on = "on",
+    off = "off",
+    load = "Load {load}",
+    loadBurdened = "Load {load}, burdened"
+  ],
+
   // What every screen with choices has.
   screen = [
-    back = "back",
     previous = "previous page     page {page} of {pages}",
     unwatched = "Playing unwatched: game {game} of {games}",
     restoring = "Restoring your game: {at} of {all} actions",
     next = "next page",
-    times = " (x{count})"
+    times = "{text} (x{count})"
   ],
 
   // The side of the map: the hero and the monsters in sight.
@@ -896,26 +922,25 @@ def EN = [
     barShort = "{value}/{most}",
     bareHands = "bare hands",
     weapon = "{name} {least}-{most}",
-    armour = "Armour {armour}",
+    armour = "Armor {armour}",
     strength = "Str {strength}",
     stealth = "Stealth {noise}",
-    load = "Load {load}",
-    loadBurdened = "Load {load} burdened",
     condition = "{name} {turns}",
     swimming = "Swimming",
     pilot = "({name})",
-    asleep = " (asleep)",
-    fleeing = " (fleeing)"
+    monster = "{Name}",
+    asleep = "{Name} (asleep)",
+    fleeing = "{Name} (fleeing)"
   ],
 
   // The pack and what is done with an item.
   pack = [
     place = "{letter} on page {page}",
-    inHand = " (in hand)",
-    worn = " (worn)",
-    onFinger = " (on finger)",
-    toShoot = " (to shoot with)",
-    inQuiver = " (in quiver)",
+    inHand = "(in hand)",
+    worn = "(worn)",
+    onFinger = "(on finger)",
+    toShoot = "(to shoot with)",
+    inQuiver = "(in quiver)",
     drink = "drink",
     read = "read",
     cast = "cast",
@@ -932,18 +957,18 @@ def EN = [
     throwWhat = "Throw what?",
     identifyWhat = "Identify what?",
     enchantWhat = "Enchant what?",
-    load = "Load {load}",
-    loadBurdened = "Load {load}, burdened",
     empty = "Nothing yet."
   ],
 
   // The moves the hero knows.
   moves = [
-    title = "Your moves: choose one to keep it ready, or to put it away.",
-    slots = "{used} of {slots} in use, made with 1 and 2",
+    title = "Your moves",
+    hint = "Choose one to keep it ready, or to put it away.",
+    slots = "{used} of {slots} in use",
     none = "None yet: you learn a move by seeing a monster make it often enough.",
-    inUse = " (in use: {slot})",
-    wait = ", ready in {turns}",
+    inUse = "(in use: {slot})",
+    line = "{name}: {about}",
+    waiting = "{name}, ready in {turns}: {about}",
     watched = "{name} {seen}/{learn}",
     seen = "Seen, not learned yet: {list}"
   ],
@@ -952,11 +977,9 @@ def EN = [
   title = [
     resume = "continue",
     newGame = "new game",
-    replay = "replay",
-    leave = "leave",
-    replays = "Which game to watch again",
+    replays = "Watch a game again",
     left = "the game you left",
-    turns = ", {turns} turns",
+    past = "{what}, {turns} turns",
     seed = "The seed of the new game",
     noSeed = "none: any dungeon",
     begin = "begin"
@@ -971,9 +994,7 @@ def EN = [
     sound = "sound: {state}",
     music = "music: {where}",
     toTitle = "to the title",
-    save = "save and leave",
-    on = "on",
-    off = "off"
+    save = "save and leave"
   ],
   layout = [desk = "desk", hand = "hand"],
   music = [screens = "screens", everywhere = "everywhere", off = "off"],
@@ -991,7 +1012,7 @@ def EN = [
     next = "next",
     around = "Looking around.",
     yourMove = "your {move}",
-    how = "{verb} {what}: aim with the direction keys, the mouse or a tap.",
+    how = "{verb} {what}: choose where.",
     goThere = "go there, or attack",
     nextMonster = "next monster"
   ],
@@ -1006,9 +1027,7 @@ def EN = [
     diedBy = "killed by {killer} after {turns} turns.",
     something = "something",
     ownHand = "your own hand",
-    again = "play again",
-    replay = "replay",
-    leave = "leave"
+    again = "play again"
   ]
 ];
 
@@ -1106,6 +1125,13 @@ fun capital(text) { return if #text == 0 { text } else { text[0]->upper() .. tex
 // archer". A matter of the language: English here.
 fun article(name) { return (if name[0] in ["a", "e", "i", "o", "u"] { "an " } else { "a " }) .. name; }
 
+// Sentences one after another, as one text; the empty ones are left
+// out. How they are joined is a matter of the language too.
+fun sentences(list) {
+  var said = for one in list { if one != nil and one != "" { one } };
+  return said->join(" ");
+}
+
 // A name as that of the one already spoken of: "the goblin".
 fun definite(name) { return "the " .. name; }
 
@@ -1122,4 +1148,4 @@ fun third(verb) {
   return if space == nil { verb .. "s" } else { verb[:space] .. "s" .. verb[space:] };
 }
 
-return [capital = capital, article = article, definite = definite, unmet = unmet, plural = plural, third = third, bind = bind, EN = EN, LANGUAGES = LANGUAGES, use = use, used = used, has = has, get = get, fill = fill, dress = dress];
+return [capital = capital, article = article, definite = definite, unmet = unmet, plural = plural, third = third, sentences = sentences, bind = bind, EN = EN, LANGUAGES = LANGUAGES, use = use, used = used, has = has, get = get, fill = fill, dress = dress];
