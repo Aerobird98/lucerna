@@ -62,7 +62,7 @@ def GAME = "avernus.game.";    // and the actions of each, by its number.
 def KEPT = rules.pace.kept;    // How many of them are kept.
 def SNAPSHOT_EVERY = rules.pace.snapshotEvery;  // Actions between two copies of the game, to go
                            // back to in a replay and to load from.
-def VERSION = "0.80.1";      // A game saved by another version is not
+def VERSION = "0.87";      // A game saved by another version is not
                            // played again: the same actions may not do the
                            // same there.
 def SAVE_EVERY = rules.pace.saveEvery;       // Actions between two saves, besides on quitting.
@@ -404,6 +404,7 @@ class Game {
     self._safety = nil;
     self.items = [];
     machines.build(self);
+    self.level->strew(self.dice);
     terrain.lay(self);
     for machine in self.level.machines { self->count("machine %(machine.name)"); }
     monsters.populate(self);
@@ -682,6 +683,47 @@ class Game {
       }
     }
     return false;
+  }
+
+  // A barrel is broken open by an actor: what was in it (terrain.CASKS)
+  // comes out, and the crash wakes those near; they come to look if it
+  // was the hero's doing.
+  fun smash(self, actor, x, y) {
+    self.level->setTile(x, y, level.BROKEN);
+    self->sound("smash", actor);
+    var total = 0;
+    for cask in terrain.CASKS { total += cask.frequency; }
+    var roll = self.dice->int(1, total);
+    var held = nil;
+    for cask in terrain.CASKS {
+      roll -= cask.frequency;
+      if roll <= 0 {
+        held = cask;
+        break;
+      }
+    }
+    var what = "it is empty.";
+    if held.item == true {
+      what = "something was kept in it.";
+      self->place(items.random(self.dice, self.level.depth, monsters.BREEDS->keys(), nil), x, y);
+    } else if held.gas != nil {
+      what = "%(terrain.GASES[held.gas].name) hisses out!";
+      terrain.release(self, held.gas, x, y, rules.terrain.cask.gas);
+    } else if held.water == true {
+      what = "water pours out over the floor.";
+      for dy in range(-1, 2) {
+        for dx in range(-1, 2) {
+          if self.level->tile(x + dx, y + dy) == level.FLOOR { self.level->setTile(x + dx, y + dy, level.WATER); }
+        }
+      }
+    }
+    self->count("barrel: %(if held.item == true { "item" } else if held.gas != nil { held.gas } else if held.water == true { "water" } else { "empty" })");
+    self->report(actor, "You break the barrel open: %(what)", "%(actor.Name) breaks a barrel open: %(what)");
+    for monster in self.monsters {
+      if monster == actor or not monster->alive() or math.max(math.abs(monster.x - x), math.abs(monster.y - y)) > rules.terrain.cask.noise { continue; }
+      if monster.asleep { monster->wake(self); }
+      if actor == self.hero { monster->spot(x, y); }
+    }
   }
 
   // A dead monster's items fall around where it was.
@@ -1010,11 +1052,12 @@ class Game {
       for cell in flight.path {
         if self.level->tile(cell[0], cell[1]) == level.GRASS { terrain.ignite(self, cell[0], cell[1]); }
       }
-      // A barricade it stops at catches fire too.
+      // A barricade or a barrel it stops at catches fire too.
       var end = flight.path[-1];
       for dy in range(-1, 2) {
         for dx in range(-1, 2) {
-          if (dx == 0 and dy == 0) or self.level->tile(end[0] + dx, end[1] + dy) == level.BARRICADE {
+          var tile = self.level->tile(end[0] + dx, end[1] + dy);
+          if (dx == 0 and dy == 0) or tile == level.BARRICADE or tile == level.BARREL {
             terrain.ignite(self, end[0] + dx, end[1] + dy);
           }
         }
