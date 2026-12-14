@@ -5,6 +5,12 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.78.0 (2026-12-14)
+
+- `rl.cavern(width, height, rng, options?)`: a level that is one cave, every piece of it joined by tunnels, with its wider places given as rooms (chambers), in the shape of `rl.dungeon`'s result
+- Avernus: a hollow level is such a cave from end to end, with no corridors or chasm (a mood may now ask for it with `cavern`); doors hang only in its narrows where one cuts a corner off (`doors`), so that vaults and the like have a place, and fewer packs live on its smaller floor (`packs`). Saved games of 0.77 do not go on
+- Avernus: the report of `avernus.sim` tells the mood of the level each game ended on
+
 ## 0.77.0 (2026-12-14)
 
 - Avernus: a riven level has long chasms (two tries at one of up to 99 by 19 cells), bridged where they would cut something off. Saved games of 0.76 do not go on

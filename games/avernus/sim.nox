@@ -39,7 +39,7 @@ fun record(run, game) {
   // A game given up is one the pilot was stuck in: what it was about.
   if end == "given up" { by = if hero.pilot != nil and hero.pilot.doing != nil { hero.pilot.doing } else { "nothing" }; }
   run.played->push([
-    seed = game.seed, end = end, by = by, depth = game.level.depth, turns = hero.turns,
+    seed = game.seed, end = end, by = by, depth = game.level.depth, mood = game.level.mood, turns = hero.turns,
     arrived = game.arrived, tally = game.tally
   ]);
 }
@@ -75,7 +75,7 @@ fun summary(run) {
     }
   }
   for row in depths { row.turns = math.round(row.turns / row.reached); }
-  var each = for played in run.played { [seed = played.seed, end = played.end, by = played.by, depth = played.depth, turns = played.turns] };
+  var each = for played in run.played { [seed = played.seed, end = played.end, by = played.by, depth = played.depth, mood = played.mood, turns = played.turns] };
   return [games = #run.played, turns = math.round(turns / math.max(1, #run.played)), ends = ends, depths = depths, killers = killers, tally = tally, each = each];
 }
 
