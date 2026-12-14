@@ -5,6 +5,10 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.94.8 (2026-12-14)
+
+- Avernus: the language can be chosen. `texts.ORDER` lists the languages the menu of the game steps through (F7, a line shown once there is more than one), `texts.following` gives the next one, and the choice is kept in the store file `avernus.language`. A game under way follows at once: `Game.named` gives the hero and every monster its name and verbs again, also when a saved game was left in another language. English is the only language so far, so nothing looks different yet
+
 ## 0.94.7 (2026-12-14)
 
 - Avernus: the texts keep one set of rules, written down in `games/avernus/texts.md`. An exclamation mark is left for sudden danger and for winning; no message names a key; no text is a piece of a sentence or begins with a space (a broken barrel, a trap and what an item turns out to be are whole sentences, joined by `texts.sentences`); you wield, wear, put on and ready; titles, labels and help lines have one shape each (the moves screen has a title and a line under it); words that stood in several places are once under `common`; the spelling is American (armor, color, paralyzed). `tools/texts.py` checks what a machine can of this

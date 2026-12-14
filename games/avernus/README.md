@@ -250,6 +250,13 @@ What a language does to a word is in functions of the same file:
 shape of `EN`; what it lacks is said in English, and a path with no text
 at all shows itself on the screen.
 
+To add a language, write its table (`def HU = [language = "Magyar",
+...]`), name it in `LANGUAGES` and put its key into `ORDER`. With more
+than one in `ORDER` the menu of the game gets a line that steps through
+them (F7); the choice is kept in the store file `avernus.language`, and
+the monsters and the hero of a game under way are named anew at once.
+Games played unwatched are always in English.
+
 How a text is written (the voice, the marks, where an exclamation mark
 belongs) is in [texts.md](texts.md).
 
