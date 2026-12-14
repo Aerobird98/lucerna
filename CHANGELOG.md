@@ -5,6 +5,10 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.77.0 (2026-12-14)
+
+- Avernus: a riven level has long chasms (two tries at one of up to 99 by 19 cells), bridged where they would cut something off. Saved games of 0.76 do not go on
+
 ## 0.76.0 (2026-12-14)
 
 - Avernus: the damp mood is now the flooded one: two lakes of up to 79 by 41 cells, which may lie over many rooms. A pool has two more numbers for that: `fords`, how many times it may be crossed where it would cut something off (shallows through a lake, a bridge over a chasm, by the shortest way), and `shore`, how wide its rim is. Saved games of 0.75 do not go on
