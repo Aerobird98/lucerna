@@ -120,16 +120,16 @@ OPEN_DOOR = [
     "dw.....d",
     "dW.....d",
 ]
-# The stairs are the sign of the font, on the ground they have in text.
+# The stairs are the sign of the font.
 STAIRS = [
-    "JJJJJJJJ",
-    "JJeeJJJJ",
-    "JJJeeJJJ",
-    "JJJJeeJJ",
-    "JJJeeJJJ",
-    "JJeeJJJJ",
-    "JJJJJJJJ",
-    "JJJJJJJJ",
+    "........",
+    "..ee....",
+    "...ee...",
+    "....ee..",
+    "...ee...",
+    "..ee....",
+    "........",
+    "........",
 ]
 def torch(flame):
     rows = [list(r) for r in WALL]

@@ -7,7 +7,7 @@ the version adds its line here.
 
 ## 0.68.5 (2026-12-14)
 
-- Avernus: the stairs, tile and icon, are the `>` of the font, as in text; the key is drawn anew
+- Avernus: the stairs, tile and icon, are the `>` of the font, with no ground of their own; the key is drawn anew
 
 ## 0.68.4 (2026-12-14)
 
