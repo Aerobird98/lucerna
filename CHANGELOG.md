@@ -5,6 +5,10 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.71.2 (2026-12-14)
+
+- Avernus: the icon of looking is a cursor
+
 ## 0.71.1 (2026-12-14)
 
 - Avernus: the last pictures that did not fit the signs are signs too: the fire and the icon of the moves are the font's, and the mace is the font's too (the sign the torch had, which takes the font's candle), and the vent, the two bows and the icons of searching and looking are signs of our own in cells the font leaves empty. Every other barricade is the font's second barrel
