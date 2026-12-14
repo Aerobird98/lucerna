@@ -53,11 +53,12 @@ def BLUEPRINTS = [
     ],
     features = [[item = true, tile = level.ALTAR, where = "spread", count = 3]]
   ],
-  // Loot behind a barricade of dry wood, and fire for it somewhere.
+  // Loot behind a barricade of dry wood, some of it in a chest, and fire
+  // for it somewhere.
   [
     name = "barricaded room", site = "nook", size = [9, 30], claims = true, gate = level.BARRICADE, key = "incineration",
     count = fun(map, sites) { return 0.75; },
-    features = [[item = true, where = "spread", count = 2]]
+    features = [[item = true, where = "spread", count = 1], [tile = level.CHEST, where = "corner"]]
   ],
   // A chest in the corner of a room, some of them with a trap in the
   // lock; and now and then one bound in iron, whose key is somewhere
@@ -72,13 +73,16 @@ def BLUEPRINTS = [
     count = fun(map, sites) { return 0.4; },
     features = [[tile = level.LOCKED_CHEST, where = "corner"]]
   ],
-  // Goblins around their loot, awake, from where goblins live.
+  // Goblins around their loot, awake, from where goblins live: a thing
+  // lying about, a chest and their barrels.
   [
     name = "goblin camp", site = "room", away = true,
     count = fun(map, sites) { return if map.depth >= monsters.BREEDS.goblin.depth { 0.6 } else { 0 }; },
     features = [
       [pack = true, breed = "goblin", size = [2, 3], where = "any"],
-      [item = true, where = "spread", count = 2],
+      [item = true, where = "spread", count = 1],
+      [tile = level.CHEST, where = "corner"],
+      [tile = level.BARREL, where = "corner", count = 2],
       [tile = level.TORCH, where = "wall", light = TORCH_LIGHT]
     ]
   ],
@@ -169,8 +173,9 @@ def PLACES = [
   },
   // A corner of the site: two walls behind, floor before (Level.nook).
   corner = fun(plan, site, feature) {
-    var free = for cell in site.cells { if plan.map->nook(cell[0], cell[1], [corner = true]) { cell } };
-    return if #free == 0 { [] } else { [plan.dice->pick(free)] };
+    var free = for cell in site.cells { if plan.map->nook(cell[0], cell[1], [corner = true, claimed = true]) { cell } };
+    plan.dice->shuffle(free);
+    return free[:math.min(#free, feature.count or 1)];
   },
   // A few cells apart from the way in, in the open where there is some.
   spread = fun(plan, site, feature) {
