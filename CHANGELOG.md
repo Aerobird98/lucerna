@@ -5,6 +5,10 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.94.4 (2026-12-14)
+
+- Avernus: the names and descriptions of the content are in `texts.nox`: items and what they cast, monsters and the words for their blows, moves, conditions, gases, traps and what a level's mood says. The tables of content hold no words: `texts.dress(table, group)` puts the texts of a group on the entries of a table, and does so again when the language changes. Nothing on the screen changes
+
 ## 0.94.3 (2026-12-14)
 
 - Avernus: the messages of the game (about 220 sentences of the log, from `main.nox`, `actions.nox`, `moves.nox`, `runics.nox`, `terrain.nox`, `machines.nox`, `monsters.nox` and `autopilot.nox`) are in `texts.nox` under `message`, with a `you` and an `it` form where the hero and another are told of differently. `texts.capital` and `texts.article` do what the code did by hand for a name that begins a sentence and for "a" or "an". Nothing that is said changes

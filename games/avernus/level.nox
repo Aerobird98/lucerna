@@ -5,6 +5,7 @@ import rl;
 import math;
 import rooms;
 import rules;
+import texts;
 
 def WALL = 0;
 def FLOOR = 1;
@@ -87,17 +88,17 @@ def POOLS = [
 def MOODS = [
   plain = [name = "plain", ambience = "deep", frequency = 4],
   flooded = [
-    name = "flooded", ambience = "water", frequency = 2, depth = [2, 99], says = "The air is damp down here, and water laps against stone.",
+    name = "flooded", ambience = "water", frequency = 2, depth = [2, 99], 
     pools = [lake = [tries = 2, chance = 1, size = [79, 41], fords = 12, floor = 60], chasm = [tries = 0]],
     breeds = [marshtroll = 3, marsh = 3], styles = [ruin = 2, cave = 2, crypt = 0.5]
   ],
   riven = [
-    name = "riven", ambience = "wind", frequency = 2, depth = [2, 99], last = false, says = "The ground is cracked here, and a cold draught comes from below.",
+    name = "riven", ambience = "wind", frequency = 2, depth = [2, 99], last = false, 
     pools = [chasm = [tries = 2, chance = 1, size = [99, 19], fords = 10, floor = 40], lake = [tries = 1, chance = 0.3]],
     breeds = [archer = 3, thief = 2], styles = [cave = 2, ruin = 2]
   ],
   hollow = [
-    name = "hollow", ambience = "cave", frequency = 2, depth = [2, 99], says = "No hand built this place: one great cave, winding away into the dark.",
+    name = "hollow", ambience = "cave", frequency = 2, depth = [2, 99], 
     cavern = [open = 0.47, chamber = 9, least = 3, chambers = 45],
     doors = [size = [4, 45], apart = 5, most = 12],
     packs = 0.6, breeds = [rat = 3, troll = 2], machines = [("goblin camp") = 0.5],
@@ -105,11 +106,14 @@ def MOODS = [
     pools = [chasm = [tries = 0]]
   ],
   overgrown = [
-    name = "overgrown", ambience = "rustle", frequency = 2, depth = [2, 99], says = "Roots have split the stone here: grass stands deep on the floor, and pale fungus glows in it.",
+    name = "overgrown", ambience = "rustle", frequency = 2, depth = [2, 99], 
     pools = [meadow = [tries = 4], grove = [tries = 5]],
     breeds = [spore = 3, jackal = 2, fireeater = 2], styles = [ruin = 3, cave = 2, halls = 0.5]
   ]
 ];
+// The words of these are texts ("mood" of texts.nox), put on them here
+// and again whenever the language changes.
+texts.dress(MOODS, "mood");
 
 // The styles a part of a level is built in, after Hauberk's architects:
 // a level that is no cave from end to end is cut into quarters side by
