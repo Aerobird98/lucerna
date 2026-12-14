@@ -631,21 +631,85 @@ fun moves(game, menu, x, y, width) {
   box(x, y, width, lines, menu, nil);
 }
 
+// How many rows a box of so many lines of text and so many choices takes,
+// with its line that goes back.
+fun height(texts, choices) { return texts + (choices + 1) * layout.tall + 1; }
+
+// The title of the game, as Hauberk draws its own: letters outlined
+// with lines and filled with dots and crosses, dark above and glowing
+// below like embers. A colour a row for what fills them.
+def TITLE = [
+  " __                                                        ",
+  "|..|                                                       ",
+  "|..|  __   __  _______  _______  _______  _______  _______ ",
+  "|::| |::| |::||:::::::||:::::::||:::::::||:::::::||\\::::::|",
+  "|::| |::| |::||::| |\\/||::| |::||::| |\\/||::| |::|     |::|",
+  "|xx| |xx| |xx||xx|     |xx|_|xx||xx|     |xx| |xx| ____|xx|",
+  "|xx| |xx| |xx||xx|     |xxxxxx/||xx|     |xx| |xx||xxxxxxx|",
+  "|xx| |xx|_|xx||xx|____ |xx|____ |xx|     |xx| |xx||xx|_|xx|",
+  "|xx|_|xxxxxxx||xxxxxxx||xxxxxxx||xx|_____|xx|_|xx||xxxxxxx|",
+  "|\\xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx/|"
+];
+def TITLE_FILL = [palette.red1, palette.red1, palette.red1, palette.red2, palette.red2, palette.orange2, palette.orange2, palette.orange3, palette.gold3, palette.gold4];
+def TITLE_LINE = palette.slate2;
+// The first screen: the title and what to do. `saved` says whether there
+// is a game to go on with, or to watch again.
+fun title(menu, cols, rows, saved) {
+  cover(cols, rows);
+  var lines = [];
+  if saved { lines->push(["continue", palette.grey4, "c"]); }
+  lines ..= [["new game", palette.grey4, "n"], ["new game from a seed", palette.grey4, "s"]];
+  if saved { lines->push(["replay", palette.grey4, "r"]); }
+  lines->push(["leave", palette.grey4, "q"]);
+  var width = 28;
+  var all = #TITLE + 2 + height(0, #lines - 1);
+  var top = math.max(0, (rows - all) \ 2);
+  var left = (cols - #TITLE[0]) \ 2;
+  for i, row in TITLE {
+    for j in range(#row) {
+      var sign = row[j];
+      if sign != " " { screen.put(left + j, top + i, sign, if ".:x"->find(sign) != nil { TITLE_FILL[i] } else { TITLE_LINE }, nil); }
+    }
+  }
+  box((cols - width) \ 2, top + #TITLE + 2, width, lines, menu, false);
+}
+// The seed of a new game, typed or tapped: the same seed is the same
+// dungeon.
+def DIGITS = "1234567890";
+fun seed(menu, cols, rows) {
+  cover(cols, rows);
+  // A digit is as tall as a line to choose, and wide enough for a finger.
+  var tall = layout.tall;
+  var wide = if tall > 1 { 4 } else { 2 };
+  var width = math.max(28, (#DIGITS + 1) * wide);
+  var x = (cols - width) \ 2;
+  var y = math.max(1, (rows - 6 - 3 * tall) \ 2);
+  screen.print(x, y, "The seed of the new game", palette.white);
+  screen.print(x, y + 2, menu.text .. "_", palette.yellow4);
+  var keys = for i in range(#DIGITS) { [DIGITS[i], DIGITS[i]] };
+  keys->push(["←", "backspace"]);
+  for i, one in keys {
+    for row in range(tall) { area(x + i * wide, y + 4 + row, wide, one[1]); }
+    screen.print(x + i * wide, y + 4 + (tall - 1) \ 2, one[0], if over(x + i * wide, y + 4 + (tall - 1) \ 2, wide) { palette.white } else { palette.grey4 });
+  }
+  box(x, y + 5 + tall, width, [["begin", palette.grey4, "enter"]], nil, nil);
+  for row in range(tall) { area(x, y + 6 + 2 * tall + row, width, "escape"); }
+  screen.print(x, y + 6 + 2 * tall + (tall - 1) \ 2, "back", palette.indigo2);
+}
+
 // The menu of the game itself.
 fun pause(game, menu, x, y, width, tiled) {
   box(x, y, width, [
-    ["Avernus", palette.white], ["", nil],
+    ["Lucerna", palette.white], ["", nil],
     ["help and commands", palette.grey4, "?"],
     ["messages", palette.grey4, "m"],
     ["tiles: %(if tiled { "on" } else { "off" })", palette.grey4, "f2"],
     ["layout: %(layout.name)", palette.grey4, "f3"],
+    ["to the title", palette.grey4, "t"],
     ["save and leave", palette.grey4, "q"]
   ], menu, nil);
 }
 
-// How many rows a box of so many lines of text and so many choices takes,
-// with its line that goes back.
-fun height(texts, choices) { return texts + (choices + 1) * layout.tall + 1; }
 
 // The help: how to play, then every command, each a line that can be
 // chosen to do it. Where screens are wide and lines tall, the first page
@@ -744,7 +808,7 @@ fun ending(game, menu, x, y) {
 }
 
 return [
-  page = page, arrange = arrange, arranged = arranged, LAYOUTS = LAYOUTS, buttons = buttons, replayCommands = replayCommands, aimCommands = aimCommands, letterIndex = letterIndex, moves = moves, pause = pause, used = used, played = played, picture = picture, heroLook = heroLook, breedLook = breedLook, itemLook = itemLook, trapLook = trapLook, kind = kind, PAD = PAD, helpPages = helpPages, cover = cover, height = height, helpScreen = helpScreen, pointed = pointed, choice = choice, choices = choices, label = label, pages = pages, pick = pick, load = load,
+  page = page, arrange = arrange, arranged = arranged, LAYOUTS = LAYOUTS, buttons = buttons, replayCommands = replayCommands, aimCommands = aimCommands, letterIndex = letterIndex, moves = moves, pause = pause, title = title, seed = seed, used = used, played = played, picture = picture, heroLook = heroLook, breedLook = breedLook, itemLook = itemLook, trapLook = trapLook, kind = kind, PAD = PAD, helpPages = helpPages, cover = cover, height = height, helpScreen = helpScreen, pointed = pointed, choice = choice, choices = choices, label = label, pages = pages, pick = pick, load = load,
   COMMANDS = COMMANDS, sideCommands = sideCommands, REPLAY_COMMANDS = REPLAY_COMMANDS, progress = progress, replayBar = replayBar,
   begin = begin, hit = hit, button = button, wrap = wrap,
   LISTED = LISTED, Log = Log, sidebar = sidebar, pack = pack, aiming = aiming, messages = messages, ending = ending];
