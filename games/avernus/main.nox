@@ -361,7 +361,7 @@ class Game {
       self->report(actor, texts.fill("message.recovered.you", [name = name]), texts.fill("message.recovered.it", [Actor = actor.Name, name = name]));
       return;
     }
-    self->report(actor, kind.felt or texts.fill("message.afflicted.you", [name = kind.name]), if kind.seen != nil { texts.fill("message.afflicted.seen", [Actor = actor.Name, seen = kind.seen]) } else { texts.fill("message.afflicted.it", [Actor = actor.Name, name = kind.name]) });
+    self->report(actor, kind.felt or texts.fill(if kind.good { "message.afflicted.you" } else { "message.afflicted.harmed" }, [name = kind.name]), if kind.seen != nil { texts.fill("message.afflicted.seen", [Actor = actor.Name, seen = kind.seen]) } else { texts.fill("message.afflicted.it", [Actor = actor.Name, name = kind.name]) });
     if key == "hallucinating" { self->dream(); }
   }
 
