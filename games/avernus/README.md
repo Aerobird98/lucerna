@@ -219,6 +219,13 @@ in the dungeon stays data of its own module (`BREEDS`, `KINDS`, `MOVES`,
 `CONDITIONS`, `BLUEPRINTS`, `PLANS`, ...). Change a number and press F5 to
 play on with it.
 
+Where a new number goes: if it says what one thing is like (a breed's
+health, a kind's damage, a move's chance, a plan's size), it is a field of
+that thing in its table; if a rule counts with it whatever the thing (a
+chance, a threshold, a span, a limit), it goes in `rules.nox`, under what
+it is about, with a line on what it sets. The code itself keeps only
+geometry and counting (the eight cells around, a half for a middle).
+
 A file `avernus.start` in the game's store (see [the store module](../../docs/store.md); `--store DIR` picks
 the folder) begins every
 new game another way, to try things out:
@@ -306,6 +313,27 @@ shows in it:
 ```
 SDL_VIDEO_DRIVER=dummy build/lucerna games/avernus/main.nox --store DIR
 ```
+
+`tools/measure.py` does this for many games at once and adds the reports
+up:
+
+```
+python3 games/avernus/tools/measure.py --games 80 --out before
+python3 games/avernus/tools/measure.py --games 80 --same before
+```
+
+It copies the game folder first (so the files may be edited while it
+runs), splits the seeds over a few runs of the engine and prints how the
+games ended, how deep they got and what killed the hero; `summary.txt`
+in the folder of `--out` keeps it. `--same DIR` fails if a line differs
+from an earlier run kept in DIR: that is how a change meant only to tidy
+is shown to change nothing. `--log` keeps every message of the games
+too, and `--tally WORD` prints the counts with WORD in their name.
+
+`tools/classes.py` reads the sources and fails if a class could not be
+found by a saved game: a snapshot names the class of each object, and
+`classes()` of `main.nox` looks for it in what the modules it lists
+return. The checks of every pull request run it, beside `tools/texts.py`.
 
 ## The pilots
 

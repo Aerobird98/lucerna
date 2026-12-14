@@ -5,6 +5,11 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.99.5 (2026-12-15)
+
+- Avernus: the tools that measure it are in the repository, in `games/avernus/tools`. `measure.py` plays many games unwatched over a few runs of the engine and adds the reports up (ends, depths, killers), and with `--same DIR` fails if the summary differs from an earlier run: the proof that a tidying changed nothing. `classes.py` fails if a class is not in what its module returns, since a saved game could not find it then; the tests run it
+- Avernus: where a number goes is a written rule (`rules.nox`, the README's Tuning): what one thing is like is a field of that thing in its table, what a rule counts with is in `rules.nox`. The few rule numbers still in the code moved there (`load.rings`, `levels.trapFar`, `monsters.rally`, `pilot.narrow`, `pilot.prize`, `items.life.tries`, `items.mercy`, `moves.helpAt`), with nothing changed in play
+
 ## 0.99.4 (2026-12-15)
 
 - Avernus, tidied with nothing changed in play: the play has a module of its own. `play.nox` holds the hero and the game (the state of a descent and all that happens in it, 1800 lines that read no key and draw nothing), and `main.nox` is what makes a game of it and puts it on the screen: the layout, saved games and replays, the keys, the mouse and the drawing. How the screen is laid out is `ui.FRAME`, which both read. The version a saved game goes by, `VERSION`, is in `play.nox` now. The screens over the map are one table, `SCREENS` of `main.nox`: for each, what a key does on it and how it is drawn, where a chain of thirty `if`s on the mode used to be; a new screen is a line there

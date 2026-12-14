@@ -1,0 +1,121 @@
+#!/usr/bin/env python3
+"""Plays many games unwatched and says how they went.
+
+    python3 games/avernus/tools/measure.py [--games 80] [--jobs 8] [--out DIR]
+                                           [--log] [--tally WORD] [--same DIR]
+
+The game folder is copied first, so the files may be edited while the
+games run. The games are split over `jobs` runs of the engine, each with
+its own seeds (1 to `games`), and their reports are added up: how the
+games ended, how deep they got and where they ended, and what killed the
+hero. The same seeds give the same games, so a change that is only meant
+to tidy must give the same summary: `--same DIR` compares with an earlier
+run kept in DIR and fails if a line differs.
+
+  --out DIR     where the copy, the reports and summary.txt go
+                (default: a new folder under the system's temporary one)
+  --log         also keep every message of the games in DIR/log.txt
+  --tally WORD  also print the counts whose name has WORD in it, a game
+  --lucerna EXE the engine (default: build/lucerna)
+"""
+import argparse, collections, json, os, shutil, subprocess, sys, tempfile
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+GAME = os.path.dirname(HERE)
+ROOT = os.path.dirname(os.path.dirname(GAME))
+
+
+def summary(root, jobs, word):
+    ends, killers, tally = collections.Counter(), collections.Counter(), collections.Counter()
+    depths, games, turns, lines, gave = {}, 0, 0, [], []
+    for i in range(jobs):
+        path = os.path.join(root, "s%d" % i, "avernus.report")
+        if not os.path.exists(path):
+            lines.append("missing: run %d wrote no report (see s%d/out.txt)" % (i, i))
+            continue
+        report = json.load(open(path))
+        games += report["games"]
+        turns += report["turns"] * report["games"]
+        ends.update(report["ends"])
+        killers.update(report["killers"])
+        tally.update(report["tally"])
+        for depth in report["depths"]:
+            at = depths.setdefault(depth["depth"], [0, 0])
+            at[0] += depth["reached"]
+            at[1] += depth["died"]
+        for game in report.get("each", []):
+            if game["end"] == "given up":
+                gave.append("gave up: seed %s depth %s %s" % (game["seed"], game["depth"], game["by"]))
+    lines.append("games %d turns %d %s" % (games, round(turns / max(1, games)), dict(sorted(ends.items()))))
+    lines.append("depth reached/died: " + " ".join("%s:%d/%d" % (d, v[0], v[1]) for d, v in sorted(depths.items())))
+    lines.append("killers %s" % dict(sorted(killers.items(), key=lambda pair: (-pair[1], pair[0]))))
+    lines += sorted(gave)
+    extra = []
+    if word:
+        extra = ["  %s %.2f" % (name, tally[name] / max(1, games)) for name in sorted(tally) if word in name]
+    return lines, extra
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--games", type=int, default=80)
+    parser.add_argument("--jobs", type=int, default=8)
+    parser.add_argument("--out")
+    parser.add_argument("--log", action="store_true")
+    parser.add_argument("--tally")
+    parser.add_argument("--same")
+    parser.add_argument("--lucerna", default=os.path.join(ROOT, "build", "lucerna"))
+    args = parser.parse_args()
+    root = args.out or tempfile.mkdtemp(prefix="avernus-measure-")
+    if os.path.exists(root):
+        shutil.rmtree(root)
+    os.makedirs(root)
+    game = os.path.join(root, "game")
+    shutil.copytree(GAME, game)
+    if args.log:
+        # Every message the log is given is printed as well.
+        path = os.path.join(game, "ui.nox")
+        source = open(path, encoding="utf-8").read()
+        mark = "  fun add(self, text) {"
+        assert mark in source, "ui.nox: Log.add not found"
+        open(path, "w", encoding="utf-8").write(source.replace(mark, mark + '\n    print("LOG " .. text);', 1))
+    each = -(-args.games // args.jobs)
+    env = dict(os.environ, SDL_VIDEO_DRIVER="dummy", SDL_AUDIO_DRIVER="dummy", SDL_RENDER_DRIVER="software")
+    runs, seed = [], 1
+    for i in range(args.jobs):
+        count = min(each, args.games - seed + 1)
+        if count <= 0:
+            args.jobs = i
+            break
+        store = os.path.join(root, "s%d" % i)
+        os.makedirs(store)
+        json.dump({"games": count, "seed": seed, "turns": 40000}, open(os.path.join(store, "avernus.sim"), "w"))
+        out = open(os.path.join(store, "out.txt"), "w")
+        runs.append(subprocess.Popen([args.lucerna, os.path.join(game, "main.nox"), "--store", store], stdout=out, stderr=subprocess.STDOUT, env=env))
+        seed += count
+    for run in runs:
+        run.wait()
+    lines, extra = summary(root, args.jobs, args.tally)
+    open(os.path.join(root, "summary.txt"), "w").write("\n".join(lines) + "\n")
+    if args.log:
+        with open(os.path.join(root, "log.txt"), "w") as log:
+            for i in range(args.jobs):
+                for line in open(os.path.join(root, "s%d" % i, "out.txt"), errors="replace"):
+                    if line.startswith("LOG ") or "rror" in line:
+                        log.write(line)
+    print("\n".join(lines + extra))
+    print("kept in " + root)
+    if args.same:
+        before = open(os.path.join(args.same, "summary.txt")).read().split("\n")
+        now = lines + [""]
+        if before != now:
+            print("NOT THE SAME as " + args.same)
+            for a, b in zip(before, now):
+                if a != b:
+                    print("  was: " + a + "\n  now: " + b)
+            sys.exit(1)
+        print("the same as " + args.same)
+
+
+if __name__ == "__main__":
+    main()
