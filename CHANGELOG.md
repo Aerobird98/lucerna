@@ -5,6 +5,10 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.91.1 (2026-12-14)
+
+- Avernus: fewer things to find, now that chests and barrels keep some: one barrel in ten has a thing in it (one in five before), a level has one chest and not one and a half, and one thing fewer lies about
+
 ## 0.91.0 (2026-12-14)
 
 - Avernus: a level is cut into two or three quarters side by side, each built in a style of its own (`STYLES` in `level.nox`): halls of large rooms and straight corridors, a crypt of small rooms and winding ways, a cave, or a ruin where built rooms and caves mix; a room knows its style (`room.style`)
