@@ -55,6 +55,7 @@ def REPORT = "avernus.report"; // and what came of them.
 def SAVE = "avernus.save";   // The saved game (see Game.save).
 def SNAPSHOT = "avernus.snapshot";   // A copy of it at a late action.
 def SOUND = "avernus.sound";   // "off" where the player wants no sounds.
+def TILES = "avernus.tiles";   // "off" where the player wants characters.
 def GAMES = "avernus.games";   // The games gone by, newest first (see archive),
 def GAME = "avernus.game.";    // and the actions of each, by its number.
 def KEPT = rules.pace.kept;    // How many of them are kept.
@@ -141,7 +142,14 @@ fun archive(seed, start, actions, what, turns) {
 arrange(chosen());
 // The animated tiles flicker each at its own pace.
 for one in level.MOVING { screen.animate(screen.tile(one[0]), one[1], one[2], true); }
-var tiled = false;   // Tiles instead of characters for the level (F2).
+var tiled = store.read(TILES) != "off";   // Tiles instead of characters for the level (F2).
+ui.picture(tiled);
+// The other view, kept between games.
+fun retile() {
+  tiled = not tiled;
+  ui.picture(tiled);
+  store.write(TILES, if tiled { "on" } else { "off" });
+}
 var shimmer = 0;     // Seconds gone by, for what a hero who sees things sees.
 def RAINBOW = [palette.red2, palette.gold3, palette.yellow4, palette.green3, palette.sky3, palette.violet2, palette.magenta2];
 // What the hero sees of the level from under the water.
@@ -2313,7 +2321,7 @@ fun menuKey(name) {
       }
       "?", "shift+/", "shift+slash", "f1", "h" { menu = [mode = "help", page = 0]; }
       "m" { menu = [mode = "log"]; }
-      "f2" { tiled = not tiled; ui.picture(tiled); }
+      "f2" { retile(); }
       "f3" { relay(); }
       "f4" {
         sounds.set(not sounds.enabled());
@@ -2511,8 +2519,7 @@ fun key(name) {
     }
   }
   if name == "f2" {
-    tiled = not tiled;
-    ui.picture(tiled);
+    retile();
     return;
   }
   if name == "f3" {
