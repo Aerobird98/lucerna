@@ -5,6 +5,10 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.80.1 (2026-12-14)
+
+- Avernus: fewer goblin camps (0.6 a level, was 0.8), and the hollow level is easier: 0.6 of the usual packs (was 0.7), no more shades than elsewhere, and half the goblin camps (a mood may now scale the count of a machine with `machines`). Saved games of 0.80 do not go on
+
 ## 0.80.0 (2026-12-14)
 
 - Avernus: the mood of a level weights the breeds that live there (`breeds`, by the key of a breed: how many times likelier it is, 0 for never). Marsh trolls and marsh bloats on a flooded level, archers and thieves on a riven one, rats, cave trolls and shades in a hollow one, spore bloats, jackals and fire-eaters on an overgrown one. Saved games of 0.79 do not go on
