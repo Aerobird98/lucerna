@@ -161,6 +161,22 @@ TUNES = {
         ("square", 0.30, "C5:1 E5:1 G5:2  A5:1 G5:1 F5:2  E5:1 G5:1 C6:2  A5:1 B5:1 C6:2"),
         ("triangle", 0.55, "C3:2 G2:2  A2:2 F2:2  C3:2 G2:2  F2:1 G2:1 C3:2"),
     ]),
+    # Under the dungeon, for who wants it there (off as the game comes):
+    # quiet and slow, darker the deeper. The upper levels, E minor,
+    "upper": (72, [
+        ("triangle", 0.30, "E4:2 G4:2  B4:3 -:1  A4:2 F#4:2  E4:3 -:1  G4:2 B4:2  D5:3 -:1  C5:2 A4:2  B4:3 -:1"),
+        ("triangle", 0.40, "E2:4  E2:4  A2:4  E2:4  G2:4  D3:4  A2:4  B2:4"),
+    ]),
+    # the middle ones, D minor,
+    "middle": (60, [
+        ("square", 0.20, "D4:3 -:1  F4:2 E4:2  D4:3 -:1  A3:4  Bb3:3 -:1  D4:2 C4:2  A3:4  -:4"),
+        ("triangle", 0.45, "D2:4  D2:4  Bb1:4  A1:4  G1:4  Bb1:4  A1:4  A1:4"),
+    ]),
+    # and the last, C minor.
+    "lower": (52, [
+        ("square", 0.18, "C4:2 Eb4:2  D4:3 -:1  C4:2 Ab3:2  G3:4  C4:2 Eb4:2  F4:3 -:1  Eb4:2 D4:2  C4:4"),
+        ("triangle", 0.50, "C2:4  G1:4  Ab1:4  G1:4  C2:4  F1:4  G1:4  C2:4"),
+    ]),
 }
 STEPS = {"C": -9, "D": -7, "E": -5, "F": -4, "G": -2, "A": 0, "B": 2}
 
