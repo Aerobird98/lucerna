@@ -9,6 +9,7 @@
 // refresh() works them out again whenever something that changes them
 // comes or goes.
 import palette;
+import turn;
 import items;
 import magic;
 import math;
@@ -94,6 +95,34 @@ def CONDITIONS = [
 // The words of these are texts ("condition" of texts.nox), put on them here
 // and again whenever the language changes.
 texts.dress(CONDITIONS, "condition");
+
+// What the hero and a monster are alike in: a place, health, the numbers
+// of a fighter (their own in `base`, as they stand now beside it: see
+// refresh), what they carry and have on, what they know, and the moves
+// they know and have ready (moves.nox). A breed is what a monster is one
+// of; the hero has none.
+class Actor is turn.Actor {
+  var breed, x, y, hp, maxHp;
+  var name, Name, accuracy, defense, damage;
+  var hitVerb, missVerb, killVerb;
+  var base, lore, curiosity;
+  var strength, stealth, regen, awareness, wisdom, sight, darkvision, light, glow, load;   // See refresh.
+  var weapon, armour;   // Items of the pack, or nil.
+  var ranged, quiver;   // What it shoots with, and what it shoots (items.loaded).
+  var rings = [];
+  var backpack = [];
+  var conditions = [];
+  var moves, slots;     // Known and in use: see moves.nox.
+  var watched = [=];    // How often each move was seen made.
+  var cooldowns = [=];  // Turn by turn of its own, when each move is ready again.
+  var turns = 0;
+
+  fun alive(self) { return self.hp > 0; }
+  // Whether it has no wound.
+  fun whole(self) { return self.hp >= self.maxHp; }
+  // Closes wounds, as far as there are any.
+  fun heal(self, amount) { self.hp = math.min(self.maxHp, self.hp + amount); }
+}
 
 class Condition {
   var key, kind, turns;
@@ -183,7 +212,7 @@ fun tick(game, actor) {
   var ended = [];
   for condition in actor.conditions {
     if condition.kind.poison != nil { actor->hurt(game, condition.kind.poison, [name = condition.kind.cause]); }
-    if condition.kind.heal != nil { actor.hp = math.min(actor.maxHp, actor.hp + condition.kind.heal); }
+    if condition.kind.heal != nil { actor->heal(condition.kind.heal); }
     condition.turns -= 1;
     if condition.turns <= 0 { ended->push(condition); }
   }
@@ -199,5 +228,5 @@ fun heals(actor) { return not has(actor, "poisoned"); }
 
 return [
   CONDITIONS = CONDITIONS, has = has, refresh = refresh, afflict = afflict, cure = cure,
-  tick = tick, heals = heals, Condition = Condition
+  tick = tick, heals = heals, Actor = Actor, Condition = Condition
 ];

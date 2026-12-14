@@ -218,8 +218,8 @@ fun pod(game, actor) {
   game->count("bloodwort pod bursts (%(if actor == game.hero { "hero" } else { "monster" }))");
   game->report(actor, texts.get("message.bloodwort.burst.you"), texts.fill("message.bloodwort.burst.it", [Actor = actor.Name]));
   for other in [game.hero] .. game.monsters {
-    if not other->alive() or math.max(math.abs(other.x - x), math.abs(other.y - y)) > 1 or other.hp >= other.maxHp { continue; }
-    other.hp = math.min(other.maxHp, other.hp + BLOODWORT.heal);
+    if not other->alive() or math.max(math.abs(other.x - x), math.abs(other.y - y)) > 1 or other->whole() { continue; }
+    other->heal(BLOODWORT.heal);
     game->report(other, texts.get("message.bloodwort.heal.you"), texts.fill("message.bloodwort.heal.it", [Actor = other.Name]));
   }
 }
