@@ -616,7 +616,15 @@ class Auto is Pilot {
     }
     if hero.hp < hero.maxHp * rules.pilot.restBelow { self.resting = true; }
     self.doing = "resting";
-    if self.resting and hero.hp < hero.maxHp { return actions.Rest(); }
+    if self.resting and hero.hp < hero.maxHp {
+      // A pod of bloodwort it knows of near by heals faster than rest.
+      var pod = map->pod(hero.x, hero.y, map.knownCost, true);
+      if pod != nil and game->actorAt(pod[0], pod[1]) == nil {
+        self.doing = "going for bloodwort";
+        return stepTo(hero, pod[0], pod[1]);
+      }
+      return actions.Rest();
+    }
     self.resting = false;
     // The one it fought is out of sight: on to where it was.
     if self.quarry != nil and self.quarry[2] != map.depth { self.quarry = nil; }
