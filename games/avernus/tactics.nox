@@ -78,7 +78,7 @@ fun openAround(map, x, y) {
 // players fight in corridors); nil if there is none, or it stands in one.
 fun stand(game, actor, enemies, cost) {
   var map = game.level;
-  if #enemies < 2 or openAround(map, actor.x, actor.y) <= 2 { return nil; }
+  if #enemies < 2 or openAround(map, actor.x, actor.y) <= rules.pilot.narrow { return nil; }
   var mine = rl.dijkstra(cost, [[actor.x, actor.y]]);
   var theirs = rl.dijkstra(cost, for enemy in enemies { [enemy.x, enemy.y] });
   var reach = rules.pilot.stand;
@@ -88,7 +88,7 @@ fun stand(game, actor, enemies, cost) {
     for x in range(actor.x - reach, actor.x + reach + 1) {
       var steps = mine->get(x, y);
       if steps == nil or steps >= least or steps >= theirs->get(x, y) { continue; }
-      if game->actorAt(x, y) != nil or openAround(map, x, y) > 2 { continue; }
+      if game->actorAt(x, y) != nil or openAround(map, x, y) > rules.pilot.narrow { continue; }
       least = steps;
       best = [x, y];
     }

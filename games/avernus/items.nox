@@ -761,7 +761,7 @@ fun choose(actor) {
         var known = actor.lore->knows(item.key) and item.revealed;
         if item in actor.rings {
           if known and item.enchant < 0 { return item; }
-        } else if known and item.enchant > 0 and #actor.rings < 2 {
+        } else if known and item.enchant > 0 and #actor.rings < rules.load.rings {
           return item;
         }
       }
@@ -788,10 +788,10 @@ fun prize(actor, choices) {
   var most = 0;
   for item in choices {
     var value = match item.kind.category {
-      "weapon" { if actor.weapon == nil or worth(item, actor.strength) > worth(actor.weapon, actor.strength) { 3 } else { 0.5 } }
-      "armour" { if actor.armour == nil or armourOf(item, actor.strength) > armourOf(actor.armour, actor.strength) { 3 } else { 0.5 } }
-      "ring" { 2 }
-    } else { 1 };
+      "weapon" { if actor.weapon == nil or worth(item, actor.strength) > worth(actor.weapon, actor.strength) { rules.pilot.prize.better } else { rules.pilot.prize.worse } }
+      "armour" { if actor.armour == nil or armourOf(item, actor.strength) > armourOf(actor.armour, actor.strength) { rules.pilot.prize.better } else { rules.pilot.prize.worse } }
+      "ring" { rules.pilot.prize.ring }
+    } else { rules.pilot.prize.other };
     if value > most {
       most = value;
       best = item;
@@ -851,7 +851,7 @@ fun gamble(actor, danger, calm, dice) {
   var unknown = for item in actor.backpack {
     if item.kind.category in ["potion", "scroll"] and not actor.lore->knows(item.key) { item }
     else if item.kind.category in ["staff", "wand"] and charged(item) and not actor.lore->knows(item.key) { item }
-    else if item.kind.category == "ring" and #actor.rings < 2 and not actor.lore->knows(item.key) { item }
+    else if item.kind.category == "ring" and #actor.rings < rules.load.rings and not actor.lore->knows(item.key) { item }
   };
   if #unknown == 0 { return nil; }
   if danger and actor.hp * rules.pilot.fleeAt <= actor.maxHp {
