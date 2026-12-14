@@ -5,6 +5,10 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.91.0 (2026-12-14)
+
+- Avernus: a level is cut into two or three quarters side by side, each built in a style of its own (`STYLES` in `level.nox`): halls of large rooms and straight corridors, a crypt of small rooms and winding ways, a cave, or a ruin where built rooms and caves mix; a room knows its style (`room.style`)
+
 ## 0.90.0 (2026-12-14)
 
 - Avernus: the pilot that gathers opens the chests it has seen (a locked one when it has a key) and, curious and with three quarters of its health, breaks barrels; monsters that carry things go and open a chest they see
