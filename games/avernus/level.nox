@@ -149,6 +149,8 @@ def MARKS = [
   (":") = [tile = CHASM],
   ("=") = [tile = BRIDGE],
   ("+") = [tile = DOOR],
+  ("0") = [tile = BARREL],
+  ("&") = [tile = CHEST],
   ("?") = [tile = FLOOR, cache = true]
 ];
 // The tiles that shine, wherever they are.
@@ -428,9 +430,9 @@ class Level {
   }
 
   // Whether a thing may stand on a cell as `what` (a line of STREWN)
-  // wants it.
+  // wants it; with `claimed` also where a machine keeps the cell.
   fun nook(self, x, y, what) {
-    if self->tile(x, y) != FLOOR or self.claimed->get(x, y) != 0 or (x == self.start[0] and y == self.start[1]) { return false; }
+    if self->tile(x, y) != FLOOR or (self.claimed->get(x, y) != 0 and what.claimed != true) or (x == self.start[0] and y == self.start[1]) { return false; }
     if what.corner == true {
       for sy in [-1, 1] {
         for sx in [-1, 1] {
