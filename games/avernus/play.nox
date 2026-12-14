@@ -352,7 +352,7 @@ class Game {
     }
     // A potion of life surely lies on every so many levels.
     if depth % rules.items.life.every == 0 {
-      for attempt in range(40) {
+      for attempt in range(rules.items.life.tries) {
         var room = self.dice->pick(self.level.rooms);
         var x = self.dice->int(room.x, room.x + room.width - 1);
         var y = self.dice->int(room.y, room.y + room.height - 1);
@@ -753,7 +753,7 @@ class Game {
           self->report(actor, texts.fill("message.item.takeOff.you", [name = name]), texts.fill("message.item.takeOff.it", [Actor = actor.Name, name = name]));
           return turn.succeed();
         }
-        if #actor.rings >= 2 { return turn.fail(texts.get("message.item.twoRings")); }
+        if #actor.rings >= rules.load.rings { return turn.fail(texts.get("message.item.twoRings")); }
         actor.rings->push(item);
         stats.refresh(actor);
         // A ring shows what it is, and how strong, once on a finger.

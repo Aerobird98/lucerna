@@ -81,7 +81,7 @@ fun hit(game, attacker, target, with) {
       }
       "mercy" {
         if dice->chance(BAD_CHANCE) {
-          target->heal(target.maxHp \ 2);
+          target->heal(math.floor(target.maxHp * rules.items.mercy));
           game->report(target, texts.get("message.runic.mercy.you"), texts.fill("message.runic.mercy.it", [Actor = target.Name]));
           worked = true;
         }

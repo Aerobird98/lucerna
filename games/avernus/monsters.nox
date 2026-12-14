@@ -362,7 +362,7 @@ class Monster is stats.Actor {
     var hurt = for mate in self.pack { if mate != self and mate->alive() and mate.fleeing { [mate.x, mate.y] } };
     if #hurt > 0 and not close {
       var toMates = rl.dijkstra(game.level.cost, hurt);
-      if toMates->get(self.x, self.y) > 2 {
+      if toMates->get(self.x, self.y) > rules.monsters.rally {
         var step = tactics.downhill(game, self, toMates, game.hero);
         if step != nil { return step; }
       }
