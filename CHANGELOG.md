@@ -5,6 +5,10 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.94.1 (2026-12-14)
+
+- Avernus: nobody looses fire while standing on or beside what burns (grass, webs, wood): the same rule for the hero and for monsters (`tactics.tinder`). Barrels, tables and chairs are slow to catch from a fire beside them, a cave has fewer cobwebs, a crypt fewer shades, and a shade sleeps more often and claws for one less at most. A level has a pack of monsters for every 9 rooms (it was 10). Of 80 games 40 are won; the goblin kills 9, the shade 8, fire 6, the gnoll 5, the cave troll 4
+
 ## 0.94.0 (2026-12-14)
 
 - Avernus: the view in plain characters is gone, with its F2 key and menu line: the level, the items and the traps are always the signs of the font, and a new thing needs one sign, not two. The hero and the monsters are the letters they were
