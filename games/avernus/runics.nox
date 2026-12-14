@@ -16,6 +16,7 @@ import items;
 import magic;
 import stats;
 import rules;
+import texts;
 
 def BAD_CHANCE = rules.items.badRunic;
 
@@ -60,20 +61,20 @@ fun hit(game, attacker, target, with) {
       "speed" {
         if dice->chance(chance(item, attacker.strength)) {
           attacker.energy += turn.COST;
-          game->report(attacker, "You strike in a blur.", "%(attacker.Name) strikes in a blur.");
+          game->report(attacker, texts.get("message.runic.speed.you"), texts.fill("message.runic.speed.it", [Actor = attacker.Name]));
           worked = true;
         }
       }
       "quietus" {
         if dice->chance(chance(item, attacker.strength)) {
-          game->report(target, "", "%(target.Name) falls dead.");
+          game->report(target, "", texts.fill("message.runic.slay", [Target = target.Name]));
           target->hurt(game, target.hp, attacker);
           worked = true;
         }
       }
       "slaying" {
         if target.breed != nil and target.breed.name == item.slays {
-          game->report(target, "", "%(target.Name) is slain.");
+          game->report(target, "", texts.fill("message.runic.slain", [Target = target.Name]));
           target->hurt(game, target.hp, attacker);
           worked = true;
         }
@@ -81,7 +82,7 @@ fun hit(game, attacker, target, with) {
       "mercy" {
         if dice->chance(BAD_CHANCE) {
           target.hp = math.min(target.maxHp, target.hp + target.maxHp \ 2);
-          game->report(target, "You look healthier.", "%(target.Name) looks healthier.");
+          game->report(target, texts.get("message.runic.mercy.you"), texts.fill("message.runic.mercy.it", [Actor = target.Name]));
           worked = true;
         }
       }
@@ -136,14 +137,14 @@ fun hurt(game, defender, attacker, damage) {
       "reprisal" {
         if enchant > 0 and math.abs(attacker.x - defender.x) <= 1 and math.abs(attacker.y - defender.y) <= 1 {
           attacker->hurt(game, math.max(1, math.round(damage * enchant / rules.items.thorns)), defender);
-          game->report(attacker, "You are hurt in turn.", "%(attacker.Name) is hurt in turn.");
+          game->report(attacker, texts.get("message.runic.reflect.you"), texts.fill("message.runic.reflect.it", [Actor = attacker.Name]));
           worked = true;
         }
       }
       "vulnerability" { worked = true; }   // See exposed.
       "immolation" {
         if dice->chance(BAD_CHANCE) {
-          game->report(defender, "Your %(item.kind.name) bursts into flames!", "%(defender.Name)'s %(item.kind.name) bursts into flames!");
+          game->report(defender, texts.fill("message.runic.burn.you", [name = item.kind.name]), texts.fill("message.runic.burn.it", [Actor = defender.Name, name = item.kind.name]));
           game->burst(defender.x, defender.y);
           worked = true;
         }
@@ -152,7 +153,7 @@ fun hurt(game, defender, attacker, damage) {
         if dice->chance(rules.items.burden) {
           item.strength += 1;
           stats.refresh(defender);
-          game->report(defender, "Your %(item.kind.name) feels heavier.", "");
+          game->report(defender, texts.fill("message.runic.burden", [name = item.kind.name]), "");
           worked = true;
         }
       }

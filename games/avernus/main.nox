@@ -30,6 +30,7 @@ import serial;
 import sim;
 import rules;
 import sounds;
+import texts;
 
 // The screen, as the layout in use has it (see ui.LAYOUTS and arrange).
 var COLS = 80;
@@ -328,8 +329,8 @@ class Game {
     }
     stats.refresh(self.hero);
     self->enter(depth);
-    self->say("Welcome! Take the stairs down %(DEPTHS - depth + 1) times to get out.");
-    if start != nil { self->say("A game to try things out: seed %(seed), from depth %(depth)."); }
+    self->say(texts.fill("message.welcome", [times = DEPTHS - depth + 1]));
+    if start != nil { self->say(texts.fill("message.game.trial", [seed = seed, depth = depth])); }
   }
 
   // Counts one more of something that came up in the game: "level 3",
@@ -351,10 +352,10 @@ class Game {
     var ended = self->afflict(actor, key, turns);
     if ended != nil {
       var name = stats.CONDITIONS[ended].name;
-      self->report(actor, "You are no longer %(name).", "%(actor.Name) is no longer %(name).");
+      self->report(actor, texts.fill("message.recovered.you", [name = name]), texts.fill("message.recovered.it", [Actor = actor.Name, name = name]));
       return;
     }
-    self->report(actor, kind.felt or "You are %(kind.name)!", "%(actor.Name) %(kind.seen or "is " .. kind.name).");
+    self->report(actor, kind.felt or texts.fill("message.afflicted.you", [name = kind.name]), if kind.seen != nil { texts.fill("message.afflicted.seen", [Actor = actor.Name, seen = kind.seen]) } else { texts.fill("message.afflicted.it", [Actor = actor.Name, name = kind.name]) });
     if key == "hallucinating" { self->dream(); }
   }
 
@@ -556,17 +557,17 @@ class Game {
     // What lies on an altar is taken by a step of one's own, never in
     // passing by an autopilot or a monster.
     if careful and self.level->tile(item.x, item.y) == level.ALTAR {
-      if actor == self.hero { self.log->add("You leave %(name) on its altar: step on it yourself to take it."); }
+      if actor == self.hero { self.log->add(texts.fill("message.pickUp.altar", [name = name])); }
       return;
     }
     if not items.canCarry(actor, item) {
-      if actor == self.hero { self.log->add("You cannot carry %(name) as well: it is too heavy."); }
+      if actor == self.hero { self.log->add(texts.fill("message.pickUp.heavy", [name = name])); }
       return;
     }
     // A careful step leaves what would slow the actor down; the player may
     // come back for it.
     if careful and items.burdens(actor, item) {
-      if actor == self.hero { self.log->add("You leave %(name): it would slow you down."); }
+      if actor == self.hero { self.log->add(texts.fill("message.pickUp.slow", [name = name])); }
       return;
     }
     var held = self->give(actor, item);
@@ -577,28 +578,28 @@ class Game {
     if held.kind.shoots != nil {
       if actor.ranged == nil {
         actor.ranged = held;
-        ready = " You will shoot with it.";
+        ready = texts.get("message.pickUp.shoot");
       }
     } else if held.kind.category == "weapon" and held.kind.thrown == nil and actor.weapon == nil {
       actor.weapon = held;
-      ready = " You hold it.";
+      ready = texts.get("message.pickUp.hold");
     } else if held.kind.category == "armour" and actor.armour == nil {
       actor.armour = held;
-      ready = " You put it on.";
+      ready = texts.get("message.pickUp.wear");
     } else if held.kind.category == "ammo" and actor.quiver == nil and (actor.ranged == nil or items.fits(held, actor.ranged)) {
       actor.quiver = held;
-      ready = " It goes in your quiver.";
+      ready = texts.get("message.pickUp.quiver");
     }
     if ready != "" {
       stats.refresh(actor);
       self->wear(actor, held);
     }
     if actor == self.hero {
-      var burdened = if actor.load > actor.strength { " You are burdened." } else { "" };
-      self.log->add("You now have %(held->name(self.lore)) (%(ui.label(actor.backpack->find(held)))).%(ready)%(burdened)");
+      var burdened = if actor.load > actor.strength { texts.get("message.pickUp.burdened") } else { "" };
+      self.log->add(texts.fill("message.pickUp.you", [item = held->name(self.lore), place = ui.label(actor.backpack->find(held)), ready = ready, burdened = burdened]));
       self->sound("pickup", actor);
     } else if self->sees(actor) {
-      self->say("%(actor.Name) picks up %(name).");
+      self->say(texts.fill("message.pickUp.it", [Actor = actor.Name, name = name]));
     }
     // What taking it sets off.
     if item.vault != nil { self->cage(item); }
@@ -617,7 +618,7 @@ class Game {
     self.items = for other in self.items { if other.vault != item.vault { other } };
     self.level.machines[item.vault - 1].chosen = true;
     item.vault = nil;
-    if caged { self->say("Cages come down over the other altars."); }
+    if caged { self->say(texts.get("message.altar.cages")); }
   }
 
   // Looks for secret doors and traps in sight within a radius, each
@@ -631,12 +632,12 @@ class Game {
         if trap != nil and self.level->tile(x, y) == level.FLOOR and self.seen->get(x, y) == 1 and self.dice->chance(chance) {
           self.level->setTile(x, y, level.TRAP);
           self->count("floor trap found");
-          self->say("You find %(terrain.TRAPS[trap].name)!");
+          self->say(texts.fill("message.find.trap", [trap = terrain.TRAPS[trap].name]));
         }
         if self.level->tile(x, y) == level.SECRET_DOOR and self.seen->get(x, y) == 1 and self.dice->chance(chance) {
           self.level->setTile(x, y, level.DOOR);
           self->count("secret door found");
-          self->say("You find a secret door!");
+          self->say(texts.get("message.find.door"));
         }
       }
     }
@@ -693,15 +694,15 @@ class Game {
         break;
       }
     }
-    var what = "it is empty.";
+    var what = texts.get("message.barrel.empty");
     if held.item == true {
-      what = "something was kept in it.";
+      what = texts.get("message.barrel.item");
       self->place(items.random(self.dice, self.level.depth, monsters.BREEDS->keys(), nil), x, y);
     } else if held.gas != nil {
-      what = "%(terrain.GASES[held.gas].name) hisses out!";
+      what = texts.fill("message.barrel.gas", [gas = terrain.GASES[held.gas].name]);
       terrain.release(self, held.gas, x, y, rules.terrain.cask.gas);
     } else if held.water == true {
-      what = "water pours out over the floor.";
+      what = texts.get("message.barrel.water");
       for dy in range(-1, 2) {
         for dx in range(-1, 2) {
           if self.level->tile(x + dx, y + dy) == level.FLOOR { self.level->setTile(x + dx, y + dy, level.WATER); }
@@ -709,7 +710,7 @@ class Game {
       }
     }
     self->count("barrel: %(if held.item == true { "item" } else if held.gas != nil { held.gas } else if held.water == true { "water" } else { "empty" })");
-    self->report(actor, "You break the barrel open: %(what)", "%(actor.Name) breaks a barrel open: %(what)");
+    self->report(actor, texts.fill("message.barrel.you", [what = what]), texts.fill("message.barrel.it", [Actor = actor.Name, what = what]));
     for monster in self.monsters {
       if monster == actor or not monster->alive() or math.max(math.abs(monster.x - x), math.abs(monster.y - y)) > rules.terrain.cask.noise { continue; }
       if monster.asleep { monster->wake(self); }
@@ -738,14 +739,14 @@ class Game {
       self->place(item, x, y);
     }
     self->report(actor,
-      if locked { "You unlock the chest; the key stays in the lock. What it kept lies at your feet." } else { "You open the chest: what it kept lies at your feet." },
-      "%(actor.Name) opens a chest.");
+      if locked { texts.get("message.chest.unlock") } else { texts.get("message.chest.open") },
+      texts.fill("message.chest.it", [Actor = actor.Name]));
     var i = terrain.index(self.level, x, y);
     var trap = self.level.traps[i];
     if trap != nil {
       self.level.traps[i] = nil;
       self->count("chest trap: %(trap)");
-      terrain.trip(self, actor, trap, "A click in the lock", "A click in the lock");
+      terrain.trip(self, actor, trap, texts.get("message.chest.click"), texts.get("message.chest.click"));
     }
   }
 
@@ -757,14 +758,14 @@ class Game {
   }
 
   fun drop(self, actor, item) {
-    if items.inUse(actor, item) { return turn.fail("You cannot drop what you are using."); }
+    if items.inUse(actor, item) { return turn.fail(texts.get("message.item.dropInUse")); }
     self->take(actor, item);
     // (Where something lies already, it slides off next to it.)
     if not self->place(item, actor.x, actor.y) {
       self->give(actor, item);
-      return turn.fail("There is no room here to drop anything.");
+      return turn.fail(texts.get("message.item.noRoom"));
     }
-    self->report(actor, "You drop %(item->name(self.lore)).", "%(actor.Name) drops %(item->name(self.lore)).");
+    self->report(actor, texts.fill("message.item.drop.you", [item = item->name(self.lore)]), texts.fill("message.item.drop.it", [Actor = actor.Name, item = item->name(self.lore)]));
     return turn.succeed();
   }
 
@@ -776,30 +777,30 @@ class Game {
     var name = plain(item->name(self.lore));
     self->count("%(self->who(actor)) uses %(kind.category) %(kind.name or item.key)");
     match kind.category {
-      "key" { return turn.fail("A key opens a locked door: walk into the door."); }
+      "key" { return turn.fail(texts.get("message.item.key")); }
       "ammo" {
         actor.quiver = item;
-        self->report(actor, "You put %(name) in your quiver.", "%(actor.Name) readies %(name).");
+        self->report(actor, texts.fill("message.item.quiver.you", [name = name]), texts.fill("message.item.ready.it", [Actor = actor.Name, name = name]));
         return turn.succeed();
       }
       "weapon" {
         // What shoots goes to its own place, not the hand.
         if kind.shoots != nil {
           actor.ranged = item;
-          self->report(actor, "You will shoot with %(name).", "%(actor.Name) readies %(name).");
+          self->report(actor, texts.fill("message.item.ready.you", [name = name]), texts.fill("message.item.ready.it", [Actor = actor.Name, name = name]));
           self->wear(actor, item);
           return turn.succeed();
         }
         actor.weapon = item;
         stats.refresh(actor);
-        self->report(actor, "You are now wielding %(name).", "%(actor.Name) wields %(name).");
+        self->report(actor, texts.fill("message.item.wield.you", [name = name]), texts.fill("message.item.wield.it", [Actor = actor.Name, name = name]));
         self->wear(actor, item);
         return turn.succeed();
       }
       "armour" {
         actor.armour = item;
         stats.refresh(actor);
-        self->report(actor, "You are now wearing %(name).", "%(actor.Name) puts on %(name).");
+        self->report(actor, texts.fill("message.item.wear.you", [name = name]), texts.fill("message.item.wear.it", [Actor = actor.Name, name = name]));
         self->wear(actor, item);
         return turn.succeed();
       }
@@ -807,17 +808,17 @@ class Game {
         if item in actor.rings {
           actor.rings = for ring in actor.rings { if ring != item { ring } };
           stats.refresh(actor);
-          self->report(actor, "You take off %(name).", "%(actor.Name) takes off %(name).");
+          self->report(actor, texts.fill("message.item.takeOff.you", [name = name]), texts.fill("message.item.takeOff.it", [Actor = actor.Name, name = name]));
           return turn.succeed();
         }
-        if #actor.rings >= 2 { return turn.fail("You already wear two rings."); }
+        if #actor.rings >= 2 { return turn.fail(texts.get("message.item.twoRings")); }
         actor.rings->push(item);
         stats.refresh(actor);
         // A ring shows what it is, and how strong, once on a finger.
         var news = self->witnessItem(actor, item, actor.x, actor.y);
         item.revealed = true;
-        var known = if news { " It is %(item->name(self.lore))!" } else { "" };
-        self->report(actor, "You put on %(name).%(known)", "%(actor.Name) puts on %(name).%(known)");
+        var known = if news { texts.fill("message.item.isKnown", [item = item->name(self.lore)]) } else { "" };
+        self->report(actor, texts.fill("message.item.putOn.you", [name = name, known = known]), texts.fill("message.item.putOn.it", [Actor = actor.Name, name = name, known = known]));
         return turn.succeed();
       }
     }
@@ -827,21 +828,21 @@ class Game {
     match kind.category {
       "potion" { verb = "drink"; }
       "staff" {
-        if item.charges <= 0 { return turn.fail("The staff has no charge yet."); }
+        if item.charges <= 0 { return turn.fail(texts.get("message.item.noCharge")); }
         if item.charges == item.enchant { item.wait = rules.items.recharge \ math.max(1, item.enchant); }
         item.charges -= 1;
         verb = "raise";
       }
       "wand" {
-        if item.count <= 0 { return turn.fail("The wand is spent."); }
+        if item.count <= 0 { return turn.fail(texts.get("message.item.spent")); }
         item.count -= 1;
         verb = "point";
       }
     }
     if kind.category == "potion" or kind.category == "scroll" { self->take(actor, item); }
     var news = self->witnessItem(actor, item, actor.x, actor.y);
-    var known = if news { " It is %(plain(item->name(self.lore)))!" } else { "" };
-    self->report(actor, "You %(verb) %(name).%(known)", "%(actor.Name) %(verb)s %(name).%(known)");
+    var known = if news { texts.fill("message.item.isKnown", [item = plain(item->name(self.lore))]) } else { "" };
+    self->report(actor, texts.fill("message.item.use.you", [verb = verb, name = name, known = known]), texts.fill("message.item.use.it", [Actor = actor.Name, verb = verb, name = name, known = known]));
     self->sound(if verb == "drink" or verb == "read" { verb } else { "zap" }, actor);
     if kind.bolt != nil { self->bolt(actor, items.BOLTS[kind.bolt], target); } else { self->affect(actor, item, target); }
     return turn.succeed();
@@ -851,7 +852,7 @@ class Game {
   fun wear(self, actor, item) {
     if actor != self.hero or item.revealed or item.suffix == nil or magic.SUFFIXES[item.suffix].runic != nil { return; }
     item.revealed = true;
-    self->say("It is %(item->name(self.lore))!");
+    self->say(texts.fill("message.item.revealed", [item = item->name(self.lore)]));
   }
 
   // After a blow lands on a target still alive: what the attacker's
@@ -862,7 +863,7 @@ class Game {
     if worn != nil and worn.thorns != nil {
       self->count("%(self->who(target)) pricks with spikes");
       attacker->hurt(self, self.dice->int(worn.thorns[0], worn.thorns[1]), [name = "spiked armour"]);
-      self->report(attacker, "The spikes of %(target.name)'s armour prick you.", "%(attacker.Name) is pricked by %(if target == self.hero { "your" } else { "its" }) spikes.");
+      self->report(attacker, texts.fill("message.pricked.you", [target = target.name]), texts.fill(if target == self.hero { "message.pricked.byYou" } else { "message.pricked.it" }, [Attacker = attacker.Name]));
       if not attacker->alive() { return; }
     }
     if attacker.weapon != nil { self->inflict(attacker, target, attacker.weapon.kind); }
@@ -885,8 +886,7 @@ class Game {
     if item.revealed or (owner != self.hero and not self->sees(owner)) { return; }
     var before = item->name(self.lore);
     item.revealed = true;
-    var whose = if owner == self.hero { "Your " .. item.kind.name } else { "%(owner.Name)'s %(item.kind.name)" };
-    self->say("%(whose) must be %(item->name(self.lore))!");
+    self->say(texts.fill(if owner == self.hero { "message.mustBe.yours" } else { "message.mustBe.its" }, [Owner = owner.Name, kind = item.kind.name, item = item->name(self.lore)]));
   }
 
   // Another monster like this one, next to it and of its pack (a weapon of
@@ -902,7 +902,7 @@ class Game {
         twin.pack->push(twin);
         twin.target = monster.target;
         self->add(twin);
-        self->report(monster, "", "Another %(monster.breed.name) appears!");
+        self->report(monster, "", texts.fill("message.magic.another", [name = monster.breed.name]));
         return true;
       }
     }
@@ -918,7 +918,7 @@ class Game {
       // On every enemy the reader has in sight: the hero's are the
       // monsters, a monster's is the hero.
       var enemies = if actor == self.hero { self->visible() } else if self->beholds(actor, self.hero) { [self.hero] } else { [] };
-      self->report(actor, "A wave of dread rolls out from you.", "A wave of dread rolls out from %(actor.name).");
+      self->report(actor, texts.get("message.magic.dread.you"), texts.fill("message.magic.dread.it", [actor = actor.name]));
       for enemy in enemies { self->bestow(enemy, item.kind.gives, item.kind.turns); }
       return;
     }
@@ -943,11 +943,11 @@ class Game {
         }
         if best != nil {
           if actor != self.hero {
-            self->report(actor, "", "%(actor.Name) is gone!");
+            self->report(actor, "", texts.fill("message.magic.gone", [Actor = actor.Name]));
             actor.target = nil;
           }
           self->shift(actor, best[0], best[1]);
-          self->report(actor, "You are somewhere else.", "%(actor.Name) appears out of nowhere.");
+          self->report(actor, texts.get("message.magic.elsewhere"), texts.fill("message.magic.appears", [Actor = actor.Name]));
         }
       }
       "recharging" {
@@ -957,14 +957,14 @@ class Game {
           staff.charges = math.max(staff.charges, staff.enchant);
           filled += 1;
         }
-        self->report(actor, if filled > 0 { "Your staff hums with power." } else { "Nothing happens: you carry no staff." }, "%(actor.Name)'s staff hums with power.");
+        self->report(actor, if filled > 0 { texts.get("message.magic.recharge.you") } else { texts.get("message.magic.recharge.none") }, texts.fill("message.magic.recharge.it", [Actor = actor.Name]));
       }
       "healing" {
         actor.hp = actor.maxHp;
-        self->report(actor, "Your wounds close.", "%(actor.Name) looks healthier.");
+        self->report(actor, texts.get("message.magic.heal.you"), texts.fill("message.magic.heal.it", [Actor = actor.Name]));
       }
       "descent" {
-        self->report(actor, "You sink through the floor.", "%(actor.Name) sinks through the floor.");
+        self->report(actor, texts.get("message.magic.sink.you"), texts.fill("message.magic.sink.it", [Actor = actor.Name]));
         self->sink(actor);
       }
       "enchanting" {
@@ -972,13 +972,13 @@ class Game {
           target.enchant += 1;
           if target.kind.category == "staff" { target.charges += 1; }
           stats.refresh(actor);
-          self->report(actor, "Your %(target.kind.name) glows for a moment.", "%(actor.Name)'s %(target.kind.name) glows.");
+          self->report(actor, texts.fill("message.magic.enchant.you", [name = target.kind.name]), texts.fill("message.magic.enchant.it", [Actor = actor.Name, name = target.kind.name]));
         }
       }
       "strength" {
         actor.base.strength += 1;
         stats.refresh(actor);
-        self->report(actor, "You feel stronger.", "%(actor.Name) looks stronger.");
+        self->report(actor, texts.get("message.magic.strength.you"), texts.fill("message.magic.strength.it", [Actor = actor.Name]));
       }
       "identify" {
         if target != nil {
@@ -987,16 +987,16 @@ class Game {
           target.revealed = true;
           if actor == self.hero {
             self.lore->learn(target.key);
-            self->say("%(before[0]->upper() .. before[1:]) is %(target->name(self.lore)).");
+            self->say(texts.fill("message.identified", [Before = texts.capital(before), item = target->name(self.lore)]));
           } else {
-            self->report(actor, "", "%(actor.Name) studies %(target->name(self.lore)).");
+            self->report(actor, "", texts.fill("message.magic.studies", [Actor = actor.Name, item = target->name(self.lore)]));
           }
         }
       }
       "mapping" {
         if actor == self.hero {
           self.level->reveal();
-          self->say("An image of the level forms in your mind.");
+          self->say(texts.get("message.magic.map"));
         }
       }
     }
@@ -1098,7 +1098,7 @@ class Game {
       var to = self->blinkEnd(actor, target[0], target[1]);
       if to != nil {
         self->shift(actor, to[0], to[1]);
-        self->report(actor, "You are somewhere else.", "%(actor.Name) blinks away.");
+        self->report(actor, texts.get("message.magic.elsewhere"), texts.fill("message.magic.blinks", [Actor = actor.Name]));
       }
       return;
     }
@@ -1106,7 +1106,7 @@ class Game {
     for hit in flight.hits {
       var victim = hit;
       if runics.reflects(self, hit) {
-        self->report(hit, "You turn the bolt back!", "%(hit.Name) turns the bolt back!");
+        self->report(hit, texts.get("message.magic.reflect.you"), texts.fill("message.magic.reflect.it", [Actor = hit.Name]));
         victim = actor;
       }
       struck->push(victim);
@@ -1183,20 +1183,20 @@ class Game {
     if bolt.damage != nil {
       victim->hurt(self, self.dice->int(bolt.damage[0], bolt.damage[1]), caster);
       var verb = if victim->alive() { "hits" } else { "kills" };
-      self->tell(caster, victim, "The %(bolt.name) %(verb) %(victim.name).");
+      self->tell(caster, victim, texts.fill("message.item.hits", [name = bolt.name, verb = verb, target = victim.name]));
     }
     if victim->alive() { self->leave(victim, bolt); }
     if victim->alive() and bolt.negates == true {
       victim.conditions = [];
       stats.refresh(victim);
-      self->report(victim, "Your conditions are gone.", "%(victim.Name)'s conditions are gone.");
+      self->report(victim, texts.get("message.magic.cleanse.you"), texts.fill("message.magic.cleanse.it", [Actor = victim.Name]));
     }
     self->flash(victim.x, victim.y, bolt.color).wait = wait;
     if victim->alive() and bolt.pulls == true { self->drag(victim, caster, true); }
     if victim->alive() and bolt.pushes == true { self->drag(victim, caster, false); }
     if victim->alive() and bolt.changes == true { self->change(victim); }
     if victim->alive() and bolt.banishes == true {
-      self->report(victim, "The floor gives way under you.", "%(victim.Name) sinks through the floor.");
+      self->report(victim, texts.get("message.magic.dig.you"), texts.fill("message.magic.sink.it", [Actor = victim.Name]));
       self->sink(victim);
     }
   }
@@ -1223,7 +1223,7 @@ class Game {
       if to != nil {
         self.level->setTile(cell[0], cell[1], level.FLOOR);
         self.level->setTile(to[0], to[1], level.BARREL);
-        if self.seen->get(to[0], to[1]) == 1 or self.seen->get(cell[0], cell[1]) == 1 { self->say("The barrel rolls away."); }
+        if self.seen->get(to[0], to[1]) == 1 or self.seen->get(cell[0], cell[1]) == 1 { self->say(texts.get("message.barrel.rolls")); }
       }
       return;
     }
@@ -1259,9 +1259,9 @@ class Game {
     }
     if to == nil { return; }
     if toward {
-      self->report(actor, "You are pulled off your feet.", "%(actor.Name) is pulled closer.");
+      self->report(actor, texts.get("message.magic.pull.you"), texts.fill("message.magic.pull.it", [Actor = actor.Name]));
     } else {
-      self->report(actor, "You are hurled back.", "%(actor.Name) is hurled back.");
+      self->report(actor, texts.get("message.magic.push.you"), texts.fill("message.magic.push.it", [Actor = actor.Name]));
     }
     if over {
       actor.x = to[0];
@@ -1278,7 +1278,7 @@ class Game {
   // shape holds.
   fun change(self, monster) {
     if monster == self.hero {
-      self->say("You feel your shape waver, and hold.");
+      self->say(texts.get("message.magic.waver"));
       return;
     }
     var keys = for key in monsters.BREEDS->keys() { if monsters.BREEDS[key] != monster.breed { key } };
@@ -1297,7 +1297,7 @@ class Game {
       self->scatter(monster);
     }
     self->count("%(monster.breed.name) is changed");
-    if self->sees(monster) { self->say("%(monster.Name) turns into %(if breed.name[0] in ["a", "e", "i", "o", "u"] { "an" } else { "a" }) %(breed.name)!"); }
+    if self->sees(monster) { self->say(texts.fill("message.turnsInto", [Monster = monster.Name, breed = texts.article(breed.name)])); }
     monster.away = true;
     self->add(other);
   }
@@ -1325,12 +1325,12 @@ class Game {
   // where it stops and splashes everyone next to it as if they drank it;
   // anything else falls there.
   fun throw(self, actor, item, x, y) {
-    if items.inUse(actor, item) { return turn.fail("You cannot throw what you are using."); }
+    if items.inUse(actor, item) { return turn.fail(texts.get("message.item.throwInUse")); }
     self->count("%(self->who(actor)) throws %(item.kind.category)");
     var flight = self->flight(actor, x, y, false, nil);
     var path = flight.path;
     var hit = if #flight.hits > 0 { flight.hits[0] } else { nil };
-    if #path == 0 { return turn.fail("There is no room to throw it there."); }
+    if #path == 0 { return turn.fail(texts.get("message.item.noThrow")); }
     // One of those that come in numbers leaves the others in the pack.
     if item.count > 1 and item.kind.category != "wand" {
       item.count -= 1;
@@ -1339,12 +1339,12 @@ class Game {
       self->take(actor, item);
     }
     var name = item->name(self.lore);
-    self->report(actor, "You throw %(name).", "%(actor.Name) throws %(name).");
+    self->report(actor, texts.fill("message.item.throw.you", [name = name]), texts.fill("message.item.throw.it", [Actor = actor.Name, name = name]));
     self->sound("throw", actor);
     self.loop->show(turn.Missile(for cell in path { self->onScreen(cell[0], cell[1]) }, ui.itemLook(item, self.lore)[0], ui.itemLook(item, self.lore)[1], FLIGHT));
     var end = path[-1];
     if hit != nil and runics.reflects(self, hit) {
-      self->report(hit, "You turn %(name) away.", "%(hit.Name) turns %(name) away.");
+      self->report(hit, texts.fill("message.item.turned.you", [name = name]), texts.fill("message.item.turned.it", [Actor = hit.Name, name = name]));
       self->place(item, end[0], end[1]);
       return turn.succeed();
     }
@@ -1358,11 +1358,11 @@ class Game {
         var damage = items.thrownOf(item, actor.strength);
         hit->hurt(self, runics.hurt(self, hit, actor, self.dice->int(damage[0], damage[1])), actor);
         var verb = if hit->alive() { "hits" } else { "kills" };
-        self->tell(actor, hit, "The %(item.kind.name) %(verb) %(hit.name).");
+        self->tell(actor, hit, texts.fill("message.item.hits", [name = item.kind.name, verb = verb, target = hit.name]));
         self->flash(hit.x, hit.y, if hit == self.hero { palette.red1 } else { palette.orange2 }).wait = FLIGHT * #path;
         if hit->alive() { self->inflict(actor, hit, item.kind); }
       } else {
-        self->tell(actor, hit, "The %(item.kind.name) misses %(hit.name).");
+        self->tell(actor, hit, texts.fill("message.item.misses", [name = item.kind.name, target = hit.name]));
       }
     } else if hit != nil {
       hit->hurt(self, 0, actor);   // Harmless, but it gets noticed.
@@ -1379,12 +1379,12 @@ class Game {
   // itself does. It lands where it stops, unless it breaks.
   fun shoot(self, actor, x, y) {
     var loaded = items.loaded(actor);
-    if loaded == nil { return turn.fail("You have nothing to shoot with."); }
+    if loaded == nil { return turn.fail(texts.get("message.item.noBow")); }
     var weapon = loaded[0];
     var ammo = loaded[1];
     var flight = self->flight(actor, x, y, false, nil);
     var path = flight.path;
-    if #path == 0 { return turn.fail("There is no room to shoot there."); }
+    if #path == 0 { return turn.fail(texts.get("message.item.noShot")); }
     self->count("%(self->who(actor)) shoots %(ammo.key)");
     self->sound("shoot", actor);
     var kind = ammo.kind;
@@ -1392,24 +1392,24 @@ class Game {
     if ammo.count <= 0 { self->take(actor, ammo); }
     var one = items.Item(ammo.key);
     var name = one->name(self.lore);
-    self->report(actor, "You shoot %(name).", "%(actor.Name) shoots %(name).");
+    self->report(actor, texts.fill("message.item.shoot.you", [name = name]), texts.fill("message.item.shoot.it", [Actor = actor.Name, name = name]));
     self.loop->show(turn.Missile(for cell in path { self->onScreen(cell[0], cell[1]) }, ui.itemLook(one, self.lore)[0], ui.itemLook(one, self.lore)[1], FLIGHT));
     var end = path[-1];
     var hit = if #flight.hits > 0 { flight.hits[0] } else { nil };
     if hit != nil and runics.reflects(self, hit) {
-      self->report(hit, "You turn %(name) away.", "%(hit.Name) turns %(name) away.");
+      self->report(hit, texts.fill("message.item.turned.you", [name = name]), texts.fill("message.item.turned.it", [Actor = hit.Name, name = name]));
     } else if hit != nil {
       var chance = items.accuracyOf(weapon, actor.strength) * rules.combat.dodge ** hit.defense / 100;
       if self.dice->chance(chance) {
         var damage = items.shotOf(weapon, actor.strength);
         hit->hurt(self, runics.hurt(self, hit, actor, self.dice->int(damage[0], damage[1])), actor);
         var verb = if hit->alive() { "hits" } else { "kills" };
-        self->tell(actor, hit, "The %(kind.name) %(verb) %(hit.name).");
+        self->tell(actor, hit, texts.fill("message.item.hits", [name = kind.name, verb = verb, target = hit.name]));
         self->flash(hit.x, hit.y, if hit == self.hero { palette.red1 } else { palette.orange2 }).wait = FLIGHT * #path;
         if hit->alive() { runics.hit(self, actor, hit, weapon); }
         if hit->alive() { self->inflict(actor, hit, kind); }
       } else {
-        self->tell(actor, hit, "The %(kind.name) misses %(hit.name).");
+        self->tell(actor, hit, texts.fill("message.item.misses", [name = kind.name, target = hit.name]));
       }
     }
     if kind.fire == true { terrain.ignite(self, end[0], end[1]); }
@@ -1423,9 +1423,9 @@ class Game {
     var name = item->name(self.lore);
     var seen = self.seen->get(x, y) == 1;
     var news = self->witnessItem(actor, item, x, y);
-    var known = if news { " It was %(item->name(self.lore))!" } else { "" };
+    var known = if news { texts.fill("message.item.wasKnown", [item = item->name(self.lore)]) } else { "" };
     if seen {
-      self->say("%(name[0]->upper() .. name[1:]) shatters.%(known)");
+      self->say(texts.fill("message.shatters", [Item = texts.capital(name), known = known]));
       self->sound("shatter", nil);
     }
     for dy in range(-1, 2) {
@@ -1448,10 +1448,10 @@ class Game {
   fun spill(self, item, x, y) {
     if item.kind.gas != nil {
       terrain.release(self, item.kind.gas, x, y, SPILL);
-      self->say(if self.seen->get(x, y) == 1 { "A cloud of %(terrain.GASES[item.kind.gas].name) billows out." } else { "You hear a hiss." });
+      self->say(if self.seen->get(x, y) == 1 { texts.fill("message.gasCloud", [gas = terrain.GASES[item.kind.gas].name]) } else { texts.get("message.hiss") });
     } else {
       self->burst(x, y);
-      if self.seen->get(x, y) == 1 { self->say("Flames burst out."); }
+      if self.seen->get(x, y) == 1 { self->say(texts.get("message.item.flames")); }
     }
     terrain.touch(self);
   }
@@ -1567,10 +1567,10 @@ class Game {
   // dry: it came from dry land.
   fun swim(self, actor, dry) {
     var swims = actor == self.hero or actor.breed.swims == true;
-    if dry { self->report(actor, "You are swimming.", if swims { "%(actor.Name) dives into the water." } else { "%(actor.Name) flounders in the water." }); }
+    if dry { self->report(actor, texts.get("message.water.swim.you"), if swims { texts.fill("message.water.swim.dives", [Actor = actor.Name]) } else { texts.fill("message.water.swim.flounders", [Actor = actor.Name]) }); }
     if stats.has(actor, "burning") {
       stats.cure(actor, "burning");
-      self->report(actor, "The water puts you out.", "The water puts %(actor.name) out.");
+      self->report(actor, texts.get("message.water.douse.you"), texts.fill("message.water.douse.it", [actor = actor.name]));
     }
     var loose = for item in actor.backpack { if not items.inUse(actor, item) { item } };
     if #loose == 0 or not self.dice->chance(rules.terrain.swept) { return; }
@@ -1579,7 +1579,7 @@ class Game {
     if self->place(item, actor.x, actor.y) {
       self->count("%(self->who(actor)) loses to the water");
       var name = item->name(self.lore);
-      if actor == self.hero { self->say("%(name[0]->upper() .. name[1:]) float%(if item.count > 1 { "" } else { "s" }) away!"); }
+      if actor == self.hero { self->say(texts.fill(if item.count > 1 { "message.floatAway.many" } else { "message.floatAway.one" }, [Item = texts.capital(name)])); }
     } else {
       self->give(actor, item);
     }
@@ -1673,7 +1673,7 @@ class Game {
     var action = if saved[0] == "move" { moves.Make(saved[1], saved[2], saved[3]) } else if saved[0] == "slot" { moves.Slot(saved[1]) } else { actions.load(saved, self.hero) };
     self.next += 1;
     if action == nil {
-      self->say("The rest of the saved game does not fit this version: you go on from here.");
+      self->say(texts.get("message.game.cutShort"));
       self.replay = nil;
     }
     return action;
@@ -1695,7 +1695,7 @@ class Game {
       store.remove(SNAPSHOT);
       var hero = self.hero;
       var by = if hero.killer == nil { "something" } else if hero.killer == hero { "your own hand" } else { hero.killer.name->replace("the ", "a ") };
-      archive(self.seed, self.start, self.record, if self.won { "escaped the dungeon" } else { "died on depth %(self.level.depth) to %(by)" }, hero.turns);
+      archive(self.seed, self.start, self.record, if self.won { texts.get("message.archive.escaped") } else { texts.fill("message.archive.died", [depth = self.level.depth, by = by]) }, hero.turns);
       return;
     }
     store.write(SAVE, json.encode([version = VERSION, seed = self.seed, start = self.start, actions = self.record]));
@@ -1715,12 +1715,12 @@ class Game {
       monster.noticed = seen;
     }
     for kind, count in news {
-      self->say(if count == 1 { "You see a %(kind)." } else { "You see %(count) %(kind)s." });
+      self->say(if count == 1 { texts.fill("message.see.one", [kind = kind]) } else { texts.fill("message.see.many", [count = count, kind = kind]) });
     }
     if not self.hero->alive() and not self.over {
       self.over = true;
       self->save();
-      self->say("You die on depth %(self.level.depth).");
+      self->say(texts.fill("message.game.die", [depth = self.level.depth]));
       self->sound("death", nil);
     }
   }
@@ -1728,7 +1728,7 @@ class Game {
   // A reason not to start an autopilot, or nil.
   fun threat(self) {
     for monster in self->visible() {
-      if not monster.asleep { return "Not now: you can see %(monster.name)."; }
+      if not monster.asleep { return texts.fill("message.threat", [monster = monster.name]); }
     }
     return nil;
   }
@@ -1737,7 +1737,7 @@ class Game {
     if self.level.depth == DEPTHS {
       self.won = true;
       self->save();
-      self->say("You find the way out of the dungeon. You win!");
+      self->say(texts.get("message.game.win"));
       self->sound("win", nil);
       return;
     }
@@ -1748,7 +1748,7 @@ class Game {
       key = items.keyOf(self.hero);
     }
     self->enter(self.level.depth + 1);
-    self->say("You go down to depth %(self.level.depth).");
+    self->say(texts.fill("message.game.descend", [depth = self.level.depth]));
     if level.MOODS[self.level.mood].says != nil { self->say(level.MOODS[self.level.mood].says); }
     self->sound("stairs", nil);
     self->watch();
@@ -1756,7 +1756,7 @@ class Game {
 
   // Down a chasm: whoever falls lands on the next level, hurt (see sink).
   fun fall(self, actor) {
-    self->report(actor, "You fall into the chasm!", "%(actor.Name) falls into the chasm.");
+    self->report(actor, texts.get("message.chasm.you"), texts.fill("message.chasm.it", [Actor = actor.Name]));
     self->sound("fall", actor);
     actor->hurt(self, self.dice->int(rules.combat.fall[0], rules.combat.fall[1]), [name = "a fall"]);
     if actor->alive() { self->sink(actor); }
@@ -1802,7 +1802,7 @@ class Game {
     var sight = math.max(1, math.ceil(hero.sight));
     // Word of a darkness walked into, once each time.
     var gloomy = self.level.dark->get(hero.x, hero.y) == 1;
-    if gloomy and not self.gloomy { self.log->add("The darkness here swallows your light."); }
+    if gloomy and not self.gloomy { self.log->add(texts.get("message.gloom")); }
     self.gloomy = gloomy;
     self.light = self->lighting();
     self.view = rl.fov(self.level.opaque, hero.x, hero.y, FAR);
@@ -1836,7 +1836,7 @@ class Game {
   // After every turn of every actor: conditions wear off.
   fun acted(self, actor) {
     for condition in stats.tick(self, actor) {
-      self->report(actor, "You are no longer %(condition.kind.name).", "%(actor.Name) is no longer %(condition.kind.name).");
+      self->report(actor, texts.fill("message.recovered.you", [name = condition.kind.name]), texts.fill("message.recovered.it", [Actor = actor.Name, name = condition.kind.name]));
     }
     if actor == self.hero { self->heroActed(); }
   }
@@ -1851,7 +1851,7 @@ class Game {
         item.uses += 1;
         if item.uses >= FAMILIAR {
           item.revealed = true;
-          self->say("You know your %(item.kind.name) well now: %(item->name(self.lore)).");
+          self->say(texts.fill("message.item.familiar", [name = item.kind.name, item = item->name(self.lore)]));
         }
       }
     }
@@ -1916,7 +1916,7 @@ fun resume() {
   try { saved = json.decode(text); } else e { saved = nil; }
   if saved == nil or type(saved) != "map" or saved.version != VERSION or saved.seed == nil or type(saved.actions) != "list" {
     var fresh = begin();
-    fresh->say("The saved game is of another version of the game; a new one starts.");
+    fresh->say(texts.get("message.game.otherVersion"));
     return fresh;
   }
   var restored = loadSnapshot(saved);
@@ -1989,7 +1989,7 @@ fun leaveBehind(old) {
   try { kept = json.decode(text); } else e { kept = nil; }
   if type(kept) != "map" or kept.version != VERSION or kept.seed == nil or type(kept.actions) != "list" or #kept.actions == 0 { return; }
   var known = not old.restoring and not old.watching;
-  archive(kept.seed, kept.start, kept.actions, if known { "left on depth %(old.level.depth)" } else { "left unfinished" }, if known { old.hero.turns } else { nil });
+  archive(kept.seed, kept.start, kept.actions, if known { texts.fill("message.archive.left", [depth = old.level.depth]) } else { texts.get("message.archive.unfinished") }, if known { old.hero.turns } else { nil });
   store.remove(SAVE);
   store.remove(SNAPSHOT);
 }
@@ -2014,7 +2014,7 @@ fun watchFrom(old, action) {
   replay.watching = true;
   replay.speed = old.speed;
   replay.hero.ready = false;   // Not even the first action before its time.
-  replay->say("A replay of your game: the sidebar and the bar below control it.");
+  replay->say(texts.get("message.game.replay"));
   return replay;
 }
 
@@ -2089,8 +2089,8 @@ fun ground(x, y) {
 
 fun describe(x, y) {
   if pointer == nil { return ""; }
-  if x == game.hero.x and y == game.hero.y { return "You are standing on %(ground(x, y))."; }
-  if not game.level->known(x, y) { return "You have not seen that yet."; }
+  if x == game.hero.x and y == game.hero.y { return texts.fill("message.look.standing", [ground = ground(x, y)]); }
+  if not game.level->known(x, y) { return texts.get("message.look.unseen"); }
   var monster = game->actorAt(x, y);
   if monster != nil and game->sees(monster) { return monster->describe(); }
   var name = ground(x, y);
@@ -2098,8 +2098,8 @@ fun describe(x, y) {
   if on != nil { name = on .. " over " .. name; }
   var item = game->itemAt(x, y);
   if item != nil and item.seen { name = item->name(game.lore) .. " on " .. name; }
-  if game.seen->get(x, y) == 1 { return "You see %(name)."; }
-  return "You remember %(name).";
+  if game.seen->get(x, y) == 1 { return texts.fill("message.look.see", [name = name]); }
+  return texts.fill("message.look.remember", [name = name]);
 }
 
 // The screen over the map, if any: the pack ("pack"), one item ("item"),
@@ -2188,7 +2188,7 @@ fun look(x, y) {
 fun throwAt(x, y) {
   var hero = game.hero;
   if x == hero.x and y == hero.y {
-    game->say("Where? Pick a spot first.");
+    game->say(texts.get("message.command.where"));
     return;
   }
   hero.order = if menu.move != nil { moves.Make(menu.move, x, y) } else if menu.cast { actions.Use(menu.item, [x, y]) } else { actions.Throw(menu.item, x, y) };
@@ -2200,16 +2200,16 @@ fun throwAt(x, y) {
 fun useMove(key) {
   var hero = game.hero;
   if key == nil {
-    game->say("No move is in that slot. a: your moves.");
+    game->say(texts.get("message.move.emptySlot"));
     return;
   }
   var move = moves.MOVES[key];
   if move.when != "sees" {
-    game->say("%(move.name->upper()[0])%(move.name[1:]) works by itself.");
+    game->say(texts.fill("message.move.byItself", [Move = texts.capital(move.name)]));
     return;
   }
   if not moves.ready(hero, key) {
-    game->say("You cannot %(move.verb) again yet.");
+    game->say(texts.fill("message.move.notYet", [verb = move.verb]));
     return;
   }
   if move.aim == nil {
@@ -2250,7 +2250,7 @@ fun movesKey(name) {
   var key = known[i];
   // (An action like any other: a saved game plays it again.)
   if not (key in hero.slots) and #hero.slots >= moves.SLOTS {
-    game->say("You already use %(moves.SLOTS) moves: take one off first.");
+    game->say(texts.fill("message.move.full", [slots = moves.SLOTS]));
   } else {
     hero.order = moves.Slot(key);
   }
@@ -2480,7 +2480,7 @@ fun menuKey(name) {
           }
         }
         if item == hero.weapon or item == hero.armour or item == hero.ranged or item == hero.quiver {
-          game->say("You are already using it.");
+          game->say(texts.get("message.item.inUse"));
         } else {
           hero.order = actions.Use(item, items.target(hero, item));
         }
@@ -2492,7 +2492,7 @@ fun menuKey(name) {
       }
       "t" {
         if items.inUse(hero, item) {
-          game->say("You cannot throw what you are using.");
+          game->say(texts.get("message.item.throwInUse"));
         } else {
           menu = aim(item);
         }
@@ -2520,7 +2520,7 @@ fun menuKey(name) {
     menu = [mode = "item", item = item, page = menu.page];
   } else if menu.mode == "throw" {
     if items.inUse(hero, item) {
-      game->say("You cannot throw what you are using.");
+      game->say(texts.get("message.item.throwInUse"));
     } else {
       menu = aim(item);
     }
@@ -2645,7 +2645,7 @@ fun key(name) {
       } else if #near > 0 {
         game->fight(near[0]);
       } else {
-        game->say("There is nothing to do here.");
+        game->say(texts.get("message.command.nothing"));
       }
     }
     "next" {
@@ -2663,7 +2663,7 @@ fun key(name) {
         hero.order = actions.Descend();
       } else {
         var pilot = autopilot.toStairs(game);
-        if pilot == nil { game->say("You have not found the stairs yet."); } else { game->autopilot(pilot); }
+        if pilot == nil { game->say(texts.get("message.command.noStairs")); } else { game->autopilot(pilot); }
       }
     }
   }
@@ -2822,7 +2822,7 @@ fun update(seconds) {
     if replayDone() or game.over or game.won {
       game.restoring = false;
       game.replay = nil;
-      game->say("Welcome back.");
+      game->say(texts.get("message.game.back"));
     }
     return;
   }
@@ -2987,11 +2987,11 @@ fun draw() {
   // The end of a game that is watched again has no choices of its own.
   if (game.over or game.won) and menu == nil { ui.ending(game, nil, SIDEBAR + VIEW_WIDTH \ 2, LOG_ROWS + VIEW_HEIGHT \ 2); }
   if simulation != nil {
-    var text = "Playing unwatched: game %(#simulation.played + 1) of %(simulation.games)";
+    var text = texts.fill("screen.unwatched", [game = #simulation.played + 1, games = simulation.games]);
     screen.print(SIDEBAR + (VIEW_WIDTH - #text) \ 2, LOG_ROWS + VIEW_HEIGHT \ 2 - 1, text, palette.white, palette.slate0);
     ui.progress(SIDEBAR + (VIEW_WIDTH - #text) \ 2, LOG_ROWS + VIEW_HEIGHT \ 2, #text, #simulation.played, simulation.games);
   } else if game.restoring {
-    var text = "Restoring your game: %(game.next) of %(#game.replay) actions";
+    var text = texts.fill("screen.restoring", [at = game.next, all = #game.replay]);
     screen.print(SIDEBAR + (VIEW_WIDTH - #text) \ 2, LOG_ROWS + VIEW_HEIGHT \ 2 - 1, text, palette.white, palette.slate0);
     ui.progress(SIDEBAR + (VIEW_WIDTH - #text) \ 2, LOG_ROWS + VIEW_HEIGHT \ 2, #text, game.next, #game.replay);
   } else if game.watching {
