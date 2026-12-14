@@ -5,6 +5,10 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.86.0 (2026-12-14)
+
+- `rl.dungeon` takes `quarters`: rectangles of the level built another way (`roomSize`, `caves`, `planned`, `winding`, and a `group` of plans), each room wholly in one and saying which (`room.quarter`); a plan may have a `group`. A level with no quarters comes out as before
+
 ## 0.85.0 (2026-12-14)
 
 - Avernus: the menu has a line for where music plays (F6): on the screens (as the game comes), everywhere, or nowhere; kept between games. Everywhere adds a quiet tune under the dungeon, by its depth: `tune-upper` (depths 1 to 3), `tune-middle` (4 to 6), `tune-lower` (7 and 8)
