@@ -5,9 +5,45 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
-## 0.68.4 (2026-12-14)
+## 0.71.4 (2026-12-14)
 
 - Avernus: the key or the button of a move kept ready (`1`, `2`, LT, RT) says that its slot is empty when no move is in it; the script failed with an index error before
+
+## 0.71.3 (2026-12-14)
+
+- Avernus: the key and the icons of resting and of the pause are signs of our own in the font's empty cells too, so the sheet holds the font and the buttons of controllers only; `sprites.nox` is gone
+
+## 0.71.2 (2026-12-14)
+
+- Avernus: the icon of looking is a cursor, and the icon of searching the question mark of the font; the two bows take the font's bow, and the crossbow has it in the colour of iron
+
+## 0.71.1 (2026-12-14)
+
+- Avernus: the last pictures that did not fit the signs are signs too: the fire and the icon of the moves are the font's, and the mace is the font's too (the sign the torch had, which takes the font's candle), and the vent, the two bows and the icons of searching and looking are signs of our own in cells the font leaves empty. Every other barricade is the font's second barrel
+
+## 0.71.0 (2026-12-14)
+
+- Avernus: a robe, the lightest armour, which goblin shamans and mages wear; and a pickaxe, a heavy and clumsy weapon that breaks down a barricade when walked into it in the hand. Saved games of older versions start anew
+- Avernus: throwing knives and the four kinds of arrows are signs of the font too; their pictures are gone from the sheet
+
+## 0.70.0 (2026-12-14)
+
+- Avernus: with tiles on, the level, the items and the traps are drawn with the signs of the font in the colours of the palette: walls, doors, the wall with a torch, floor, waters, chasm, bridge, altar, cage, barricade, traps, weapons, armours, rings, staffs and wands. The pictures drawn for them are gone from the sheet; it keeps only what the font has no sign for
+- Avernus: a potion is one of the font's four flasks and a scroll one of its four, by its look and never by what it does; the spear and the javelin take the font's spear; the icon of explore is a sign of the font
+
+## 0.69.0 (2026-12-14)
+
+- Avernus: the icons of the interface are signs of the font where it has one: auto, the pack, the stairs, the messages, the menu, back, and the controls of a replay but the pause. The pictures drawn for them are gone from the sheet
+- Avernus: in its font the two guillemets stand at their own places and the sword has a smaller hilt
+- Avernus: the fungus, the barricade and the scroll take the signs of the font as they are
+
+## 0.68.5 (2026-12-14)
+
+- Avernus: the stairs, tile and icon, are the `>` of the font, with no ground of their own; the key is drawn anew
+
+## 0.68.4 (2026-12-14)
+
+- Avernus: the tiles stand still: the torches, the fungus, the grass, the vents, the fire, the waters and the potions no longer move. A tile can still be given frames
 
 ## 0.68.3 (2026-12-14)
 
