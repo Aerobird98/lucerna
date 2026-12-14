@@ -89,12 +89,12 @@ def MOODS = [
   flooded = [
     name = "flooded", ambience = "water", frequency = 2, depth = [2, 99], says = "The air is damp down here, and water laps against stone.",
     pools = [lake = [tries = 2, chance = 1, size = [79, 41], fords = 12, floor = 60], chasm = [tries = 0]],
-    breeds = [marshtroll = 3, marsh = 3]
+    breeds = [marshtroll = 3, marsh = 3], styles = [ruin = 2, cave = 2, crypt = 0.5]
   ],
   riven = [
     name = "riven", ambience = "wind", frequency = 2, depth = [2, 99], last = false, says = "The ground is cracked here, and a cold draught comes from below.",
     pools = [chasm = [tries = 2, chance = 1, size = [99, 19], fords = 10, floor = 40], lake = [tries = 1, chance = 0.3]],
-    breeds = [archer = 3, thief = 2]
+    breeds = [archer = 3, thief = 2], styles = [cave = 2, ruin = 2]
   ],
   hollow = [
     name = "hollow", ambience = "cave", frequency = 2, depth = [2, 99], says = "No hand built this place: one great cave, winding away into the dark.",
@@ -107,7 +107,7 @@ def MOODS = [
   overgrown = [
     name = "overgrown", ambience = "rustle", frequency = 2, depth = [2, 99], says = "Roots have split the stone here: grass stands deep on the floor, and pale fungus glows in it.",
     pools = [meadow = [tries = 4], grove = [tries = 5]],
-    breeds = [spore = 3, jackal = 2, fireeater = 2]
+    breeds = [spore = 3, jackal = 2, fireeater = 2], styles = [ruin = 3, cave = 2, halls = 0.5]
   ]
 ];
 
@@ -118,13 +118,17 @@ def MOODS = [
 // rl.dungeon reads for a quarter: `roomSize`, `winding` (of its
 // corridors), `caves` and `planned` (the chances of a room being a cave,
 // or one drawn by hand: of the plans of rooms.nox, those of its `group`,
-// which is its key here, and those of none); it is drawn by its `frequency`. A room knows its
+// which is its key here, and those of none); it is drawn by its
+// `frequency`, times what the mood of the level has for it (`styles` of
+// a mood, by the key; 1 if left out, 0 for never). Its `breeds` are how
+// many times likelier a breed lives in its rooms, as a mood has them:
+// the two multiply. A room knows its
 // style (room.style, a key here). A new style is a line here.
 def STYLES = [
-  halls = [name = "halls", frequency = 3, roomSize = 6, winding = 0.15, caves = 0, planned = 0.35],
-  crypt = [name = "crypt", frequency = 2, roomSize = 2, winding = 0.85, caves = 0, planned = 0.25],
-  cave = [name = "cave", frequency = 2, roomSize = 5, winding = 0.9, caves = 0.85, planned = 0.15],
-  ruin = [name = "ruin", frequency = 2, roomSize = 4, winding = 0.5, caves = 0.45, planned = 0.5]
+  halls = [name = "halls", frequency = 3, roomSize = 6, winding = 0.15, caves = 0, planned = 0.35, breeds = [goblin = 2, archer = 2, mage = 2]],
+  crypt = [name = "crypt", frequency = 2, roomSize = 2, winding = 0.85, caves = 0, planned = 0.25, breeds = [shade = 3, smokeshade = 2, thief = 2]],
+  cave = [name = "cave", frequency = 2, roomSize = 5, winding = 0.9, caves = 0.85, planned = 0.15, breeds = [rat = 3, jackal = 2, troll = 2]],
+  ruin = [name = "ruin", frequency = 2, roomSize = 4, winding = 0.5, caves = 0.45, planned = 0.5, breeds = [gnoll = 2, gnollquack = 2, spore = 2, bloat = 2]]
 ];
 
 // What stands about on every level: the tile, how many of it ([fewest,
@@ -258,15 +262,19 @@ class Level {
         var to = if n == count - 1 { width } else { (width * (n + 1) \ count + dice->int(-rules.levels.cut, rules.levels.cut)) \ 2 * 2 };
         var keys = [];
         var total = 0;
+        var shares = [=];
         for key, style in STYLES {
-          if key == before { continue; }
+          var share = style.frequency * (if like.styles != nil and like.styles[key] != nil { like.styles[key] } else { 1 });
+          if key == before or share <= 0 { continue; }
           keys->push(key);
-          total += style.frequency;
+          shares[key] = share;
+          total += share;
         }
-        var roll = dice->int(1, total);
+        var roll = dice->float() * total;
+        before = keys[-1];
         for key in keys {
-          roll -= STYLES[key].frequency;
-          if roll <= 0 {
+          roll -= shares[key];
+          if roll < 0 {
             before = key;
             break;
           }
@@ -542,6 +550,15 @@ class Level {
     }
   }
 
+  // The style a cell is built in (a key of STYLES), nil in a level that
+  // is one cave.
+  fun styleAt(self, x, y) {
+    for quarter in self.quarters {
+      if x >= quarter[0] and x < quarter[0] + quarter[1] { return quarter[2]; }
+    }
+    return nil;
+  }
+
   fun tile(self, x, y) { return self.tiles->get(x, y); }
 
   // A light at x, y: [radius, color].
@@ -654,7 +671,7 @@ def TILES = [
   (GRASS) = ["░", palette.lime2, nil],
   (VENT) = ["α", palette.stone2, nil],
   (LOCKED) = ["◙", palette.slate4, nil],
-  (ALTAR) = ["π", palette.stone3, nil],
+  (ALTAR) = ["╥", palette.stone3, nil],
   (CAGE) = ["#", palette.slate2, nil],
   (BARRICADE) = ["♪", palette.orange1, nil],
   (WATER) = ["≈", palette.blue3, nil],
@@ -670,7 +687,7 @@ def TILES = [
   (OPEN_CHEST) = ["⌠", palette.orange1, nil],
   (STATUE) = ["P", palette.stone3, nil],
   (TABLE) = ["╤", palette.orange1, nil],
-  (CHAIR) = ["h", palette.orange1, nil]
+  (CHAIR) = ["π", palette.orange1, nil]
 ];
 def FIRE_TILE = ["Æ", palette.orange3, nil];
 // Some tiles have a second look, for every other of them. None does now.

@@ -482,13 +482,16 @@ class Monster is turn.Actor {
 
 // The breeds that live at a depth, to pick one from. On a level with a
 // mood, a breed is there as many times as the mood's `breeds` has it
-// (once if it says nothing): more of one kind there, or none.
-fun kinds(depth, mood) {
+// (once if it says nothing): more of one kind there, or none. The style
+// of the place (level.STYLES) has its own `breeds`, and the two multiply.
+fun kinds(depth, mood, style) {
   var weights = if mood != nil and level.MOODS[mood].breeds != nil { level.MOODS[mood].breeds } else { [=] };
+  var local = if style != nil and level.STYLES[style].breeds != nil { level.STYLES[style].breeds } else { [=] };
   var found = [];
   for name, breed in BREEDS {
     if breed.depth > depth { continue; }
-    for i in range(if weights[name] != nil { weights[name] } else { 1 }) { found->push(breed); }
+    var times = (if weights[name] != nil { weights[name] } else { 1 }) * (if local[name] != nil { local[name] } else { 1 });
+    for i in range(times) { found->push(breed); }
   }
   return found;
 }
@@ -537,14 +540,16 @@ fun spawn(game, breed, cells, asleep, size) {
 fun populate(game) {
   var map = game.level;
   var dice = game.dice;
-  var breeds = kinds(map.depth, map.mood);
+  var breeds = [=];   // By the style of the room: who lives in such a place.
   // (The mood of a level may thin them: a cave has less floor to hold them.)
   var packs = #map.rooms \ rules.levels.packs.rooms + map.depth * rules.levels.packs.depth;
   var thinned = level.MOODS[map.mood].packs;
   if thinned != nil { packs = math.round(packs * thinned); }
   for i in range(packs) {
-    var breed = dice->pick(breeds);
     var room = dice->pick(map.rooms);
+    var style = room.style or "";
+    if breeds[style] == nil { breeds[style] = kinds(map.depth, map.mood, room.style); }
+    var breed = dice->pick(breeds[style]);
     if map.start[0] >= room.x and map.start[0] < room.x + room.width and
         map.start[1] >= room.y and map.start[1] < room.y + room.height { continue; }
     // A machine that keeps its place to itself has its own, if any.
