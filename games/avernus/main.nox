@@ -1902,6 +1902,11 @@ fun describe(x, y) {
 // what to throw, enchant or identify ("throw", "enchanting", "identify"),
 // aiming ("target"), the moves ("moves") or the messages ("log").
 var menu = nil;
+// The title comes first, but not over games played unwatched. `saved`
+// is whether there is a game to go on with: one came back from the store,
+// or one was left for the title.
+var saved = game.restoring;
+if simulation == nil { menu = [mode = "title", cursor = 0]; }
 
 // Which command a key is, or a button of a controller (ui.COMMANDS).
 var commandOf = [=];
@@ -2061,6 +2066,28 @@ fun relay() {
 
 fun menuKey(name) {
   var hero = game.hero;
+  // The seed of a new game: digits, and enter begins it.
+  if menu.mode == "seed" {
+    if #name == 1 and "0123456789"->find(name) != nil {
+      if #menu.text < 9 { menu.text ..= name; }
+    } else if name->find("keypad_") == 0 and #name == 8 and "0123456789"->find(name[7]) != nil {
+      if #menu.text < 9 { menu.text ..= name[7]; }
+    } else {
+      match name {
+        "backspace", "delete" { menu.text = menu.text[:math.max(0, #menu.text - 1)]; }
+        "escape" { menu = [mode = "title", cursor = 0]; }
+        "enter", "keypad_enter" {
+          if #menu.text > 0 {
+            game = Game(num(menu.text), nil);
+            game->watch();
+            saved = false;
+            menu = nil;
+          }
+        }
+      }
+    }
+    return;
+  }
   if menu.mode == "target" {
     var move = directions[name];
     if move != nil {
@@ -2122,9 +2149,34 @@ fun menuKey(name) {
     }
     return;
   }
+  if menu.mode == "title" {
+    match name {
+      "c" { if saved { menu = nil; } }
+      "n" {
+        game = begin();
+        game->watch();
+        saved = false;
+        menu = nil;
+      }
+      "s" { menu = [mode = "seed", text = ""]; }
+      "r" {
+        if saved {
+          game = watchReplay(game);
+          menu = nil;
+        }
+      }
+      "q", "escape" { leave(); }
+    }
+    return;
+  }
   if menu.mode == "pause" {
     match name {
       "escape" { menu = nil; }
+      "t" {
+        game->save();
+        saved = true;
+        menu = [mode = "title", cursor = 0];
+      }
       "?", "shift+/", "shift+slash", "f1", "h" { menu = [mode = "help", page = 0]; }
       "m" { menu = [mode = "log"]; }
       "f2" { tiled = not tiled; ui.picture(tiled); }
@@ -2242,10 +2294,13 @@ fun key(name) {
   var where = if game.watching { "replay" } else if menu == nil { nil } else if menu.mode == "target" { "aim" } else { "screen" };
   if where != nil and ui.PAD[where][name] != nil { name = ui.PAD[where][name]; }
   if game.watching {
+    // Out of a replay: back to the title, with the game that was left
+    // to go on with, if there is one.
     if name == "escape" or (name == "enter" and (replayDone() or game.over or game.won)) {
-      game = begin();
-      game->watch();
-      menu = nil;
+      game = resume();
+      saved = game.restoring;
+      if not saved { game->watch(); }
+      menu = [mode = "title", cursor = 0];
       return;
     }
     replayKey(name);
@@ -2344,7 +2399,7 @@ press = key;
 // click is escape, short of quitting.
 fun click(x, y, button) {
   if button == "right" {
-    if menu != nil and menu.mode != "ending" { key("escape"); }
+    if menu != nil and menu.mode != "ending" and menu.mode != "title" { key("escape"); }
     return;
   }
   var pressed = ui.hit(x, y);
@@ -2366,7 +2421,7 @@ fun click(x, y, button) {
   }
   // Beside a screen, a click goes back, as escape does.
   if menu != nil {
-    if menu.mode != "ending" { key("escape"); }
+    if menu.mode != "ending" and menu.mode != "title" { key("escape"); }
     return;
   }
   if at != nil { go(at.x, at.y); }
@@ -2596,7 +2651,9 @@ fun draw() {
     "log" { ui.messages(game, menu, left, top, width, ROWS - top - 1); }
     "target" { ui.aiming(game, menu, SIDEBAR + 1, LOG_ROWS, math.min(58, VIEW_WIDTH - 2), description); }
     "moves" { ui.moves(game, menu, left, top, width); }
-    "pause" { ui.pause(game, menu, middle - 12, math.max(1, (ROWS - ui.height(2, 5)) \ 2), 24, tiled); }
+    "pause" { ui.pause(game, menu, middle - 12, math.max(1, (ROWS - ui.height(2, 6)) \ 2), 24, tiled); }
+    "title" { ui.title(menu, COLS, ROWS, saved); }
+    "seed" { ui.seed(menu, COLS, ROWS); }
     "help" { ui.helpScreen(menu, left, top, width); }
     "ending" { ui.ending(game, menu, SIDEBAR + VIEW_WIDTH \ 2, LOG_ROWS + VIEW_HEIGHT \ 2); }
     "pack", "item", "throw", "identify", "enchanting" { ui.pack(game, menu, left, top, width); }
