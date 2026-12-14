@@ -5,6 +5,10 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.79.0 (2026-12-14)
+
+- Avernus: an overgrown level has fields of dry grass and patches of glowing fungus over its rooms and corridors. They are pools like the lake and the chasm (`meadow`, `grove`), with two new numbers: `rock` false leaves the rock inside as it is, and `thin` is the chance of each cell to be taken. Saved games of 0.78 do not go on
+
 ## 0.78.0 (2026-12-14)
 
 - `rl.cavern(width, height, rng, options?)`: a level that is one cave, every piece of it joined by tunnels, with its wider places given as rooms (chambers), in the shape of `rl.dungeon`'s result
