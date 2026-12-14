@@ -31,13 +31,16 @@ import texts;
 // not hold long; dark smoke puts out the light of whoever stands in it,
 // and no longer.
 def GASES = [
-  caustic = [name = "caustic gas", condition = "poisoned", fade = 0.03, color = palette.lime1],
-  confusion = [name = "confusion gas", condition = "confused", fade = 0.03, color = palette.violet1],
-  paralysis = [name = "paralysing gas", condition = "paralysed", turns = 3, fade = 0.15, color = palette.yellow1],
-  smoke = [name = "dark smoke", condition = "darkened", turns = 2, fade = 0.04, color = palette.grey1],
-  spores = [name = "dream spores", condition = "hallucinating", fade = 0.05, color = palette.magenta1],
-  methane = [name = "swamp gas", explodes = true, fade = 0.01, color = palette.stone1]
+  caustic = [condition = "poisoned", fade = 0.03, color = palette.lime1],
+  confusion = [condition = "confused", fade = 0.03, color = palette.violet1],
+  paralysis = [condition = "paralysed", turns = 3, fade = 0.15, color = palette.yellow1],
+  smoke = [condition = "darkened", turns = 2, fade = 0.04, color = palette.grey1],
+  spores = [condition = "hallucinating", fade = 0.05, color = palette.magenta1],
+  methane = [explodes = true, fade = 0.01, color = palette.stone1]
 ];
+// The words of these are texts ("gas" of texts.nox), put on them here
+// and again whenever the language changes.
+texts.dress(GASES, "gas");
 
 // The traps in the floor: what one is called, what it does to whoever
 // steps on it (lets out a gas, bursts into flames, or rings: all that
@@ -46,17 +49,20 @@ def GASES = [
 // from. A trap is hidden until a search finds it or someone springs it
 // in the hero's sight; it stays where it is, and springs every time.
 def TRAPS = [
-  caustic = [name = "a caustic trap", gas = "caustic", frequency = 3],
-  confusion = [name = "a confusion trap", gas = "confusion", frequency = 3],
-  fire = [name = "a fire trap", fire = true, frequency = 2, depth = 2],
-  alarm = [name = "an alarm trap", alarm = true, frequency = 3],
-  smoke = [name = "a smoke trap", gas = "smoke", frequency = 2],
-  paralysis = [name = "a paralysis trap", gas = "paralysis", frequency = 1, depth = 4],
-  spores = [name = "a spore trap", gas = "spores", frequency = 2],
+  caustic = [gas = "caustic", frequency = 3],
+  confusion = [gas = "confusion", frequency = 3],
+  fire = [fire = true, frequency = 2, depth = 2],
+  alarm = [alarm = true, frequency = 3],
+  smoke = [gas = "smoke", frequency = 2],
+  paralysis = [gas = "paralysis", frequency = 1, depth = 4],
+  spores = [gas = "spores", frequency = 2],
   // falls: whoever steps on it goes down to the next level, as down a
   // chasm; the last level has none.
-  trapdoor = [name = "a trapdoor", falls = true, frequency = 2, depth = 2, last = false]
+  trapdoor = [falls = true, frequency = 2, depth = 2, last = false]
 ];
+// The words of these are texts ("trap" of texts.nox), put on them here
+// and again whenever the language changes.
+texts.dress(TRAPS, "trap");
 
 // The numbers of fire and gas are in rules.nox.
 def LEAST = rules.terrain.least;
