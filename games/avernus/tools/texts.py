@@ -6,7 +6,7 @@
 It fails (exit code 1) when the code asks for a text that is not there,
 when a text has a {name} the code gives no value for, when a text is used
 nowhere, when another language has a text English lacks or a {name} the English
-text does not have, or when a text breaks a rule of texts.md that a
+text does not have or a letter the font cannot show, or when a text breaks a rule of texts.md that a
 machine can check (a space at either end, British spelling, the name of
 a key in a sentence, a message with no full stop). It prints how many texts and words each
 group holds, and what each other language still lacks.
@@ -63,7 +63,7 @@ def tables(source):
     found = {}
     for match in re.finditer(r"^def (\w+) = \[", source, re.M):
         name = match.group(1)
-        if name in ("LANGUAGES", "ORDER"):
+        if name in ("LANGUAGES", "ORDER", "LETTERS"):
             continue
         paths, stack, i = {}, [], match.end()
         while True:
@@ -138,8 +138,12 @@ def names(source, i):
 
 
 def main():
-    languages = tables(open(os.path.join(GAME, "texts.nox")).read())
+    source = open(os.path.join(GAME, "texts.nox")).read()
+    languages = tables(source)
     english = languages["EN"]
+    # The letters a language may be written with beside the plain ones:
+    # those of LETTERS, and the two the font has in their own cells.
+    letters = set(re.findall(r'\["(.)", ".+?"\]', source[source.index("def LETTERS"):source.index("fun spell")])) | set("ÖÜ")
     problems, used = [], set()
     for file in sorted(glob.glob(os.path.join(GAME, "*.nox"))):
         source = open(file).read()
@@ -180,6 +184,10 @@ def main():
                 problems.append(f"texts.nox: {name} has {path}, which English lacks")
             elif isinstance(text, str) and set(re.findall(r"\{(\w+)\}", text)) - set(re.findall(r"\{(\w+)\}", english[path])):
                 problems.append(f"texts.nox: {name} {path} has a name the English text lacks")
+        for path, text in paths.items():
+            odd = {c for one in (text if isinstance(text, list) else [text]) for c in one if ord(c) > 126 and c not in letters}
+            if odd:
+                problems.append(f"texts.nox: {name} {path} has {' '.join(sorted(odd))}, which the font cannot show")
         lacks = [path for path in english if path not in paths]
         print(f"{name} lacks {len(lacks)} of {len(english)} texts")
 
