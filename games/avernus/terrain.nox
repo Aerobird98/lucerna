@@ -195,7 +195,7 @@ fun trip(game, actor, key, you, it) {
     game->report(actor, texts.fill("message.trap.fire", [click = you]), texts.fill("message.trap.fire", [click = it]));
   } else if trap.falls == true {
     game->report(actor, texts.get("message.trap.fall.you"), texts.fill("message.trap.fall.it", [actor = actor.name]));
-    actor->hurt(game, game.dice->int(rules.combat.fall[0], rules.combat.fall[1]), [name = "a fall"]);
+    actor->hurt(game, game.dice->int(rules.combat.fall[0], rules.combat.fall[1]), [name = texts.get("killer.fall")]);
     if actor->alive() { game->sink(actor); }
   } else if trap.alarm == true {
     game->say(if hero { texts.fill("message.trap.alarm", [click = you]) } else if game->sees(actor) { texts.fill("message.trap.alarm", [click = it]) } else { texts.get("message.trap.bell") });
@@ -283,7 +283,7 @@ fun explode(game, i) {
     }
     var actor = game->actorAt(at[0], at[1]);
     if actor != nil {
-      actor->hurt(game, game.dice->int(BLAST[0], BLAST[1]), [name = "an explosion"]);
+      actor->hurt(game, game.dice->int(BLAST[0], BLAST[1]), [name = texts.get("killer.explosion")]);
       game->report(actor, texts.get("message.explosion.you"), texts.fill("message.explosion.it", [Actor = actor.Name]));
     }
   }

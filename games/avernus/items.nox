@@ -214,7 +214,7 @@ def KINDS = [
   // `thrown` damage when thrown and lie where they land, and carry no
   // magic. In the hand they are poor.
   knives = [
-    category = "weapon", strength = 10, weight = 0.5, plural = "throwing knives", article = "a ", frequency = 3,
+    category = "weapon", strength = 10, weight = 0.5, article = "a ", frequency = 3,
     damage = [1, 3], accuracy = 100, thrown = [2, 4], count = [3, 6]
   ],
   spears = [
@@ -545,53 +545,44 @@ class Item {
   fun name(self, lore) {
     var kind = self.kind;
     var known = lore->knows(self.key);
+    // What it looks like to one who does not know it: "an oak", "a pink".
+    var look = fun() { return texts.article(texts.get("look.%(lore.looks[self.key][0])")); };
     match kind.category {
       "potion" {
-        var colour = lore.looks[self.key][0];
-        var a = if "aeiou"->find(colour[0]) != nil { "an" } else { "a" };
-        return if known { "a potion of %(kind.name)" } else { "%(a) %(colour) potion" };
+        return if known { texts.fill("naming.potion.known", [kind = kind.name]) } else { texts.fill("naming.potion.unknown", [look = look()]) };
       }
       "scroll" {
-        return if known { "a scroll of %(kind.name)" } else { "a scroll entitled \"%(lore.looks[self.key][0])\"" };
+        return if known { texts.fill("naming.scroll.known", [kind = kind.name]) } else { texts.fill("naming.scroll.unknown", [title = lore.looks[self.key][0]]) };
       }
       "staff" {
         // Its charges now, of those it has at its best.
-        var wood = lore.looks[self.key][0];
-        var a = if "aeiou"->find(wood[0]) != nil { "an" } else { "a" };
-        var what = if known { "a staff of %(kind.name)" } else { "%(a) %(wood) staff" };
-        return "%(what) [%(self.charges)/%(self.enchant)]";
+        var what = if known { texts.fill("naming.staff.known", [kind = kind.name]) } else { texts.fill("naming.staff.unknown", [look = look()]) };
+        return texts.fill("naming.staff.charges", [what = what, now = self.charges, most = self.enchant]);
       }
       "wand" {
-        var metal = lore.looks[self.key][0];
-        var a = if "aeiou"->find(metal[0]) != nil { "an" } else { "a" };
-        var what = if known { "a wand of %(kind.name)" } else { "%(a) %(metal) wand" };
+        var what = if known { texts.fill("naming.wand.known", [kind = kind.name]) } else { texts.fill("naming.wand.unknown", [look = look()]) };
         // What is left in one shows once it is known what it is.
-        return if known { "%(what) [%(self.count)]" } else { what };
+        return if known { texts.fill("naming.wand.left", [what = what, count = self.count]) } else { what };
       }
       "ring" {
-        if not known {
-          var gem = lore.looks[self.key][0];
-          var a = if "aeiou"->find(gem[0]) != nil { "an" } else { "a" };
-          return "%(a) %(gem) ring";
-        }
-        if not self.revealed { return "a ring of %(kind.name)"; }
+        if not known { return texts.fill("naming.ring.unknown", [look = look()]); }
+        if not self.revealed { return texts.fill("naming.ring.known", [kind = kind.name]); }
         var sign = if self.enchant >= 0 { "+" } else { "" };
-        return "a %(sign)%(self.enchant) ring of %(kind.name)";
+        return texts.fill("naming.ring.revealed", [enchant = "%(sign)%(self.enchant)", kind = kind.name]);
       }
     }
     if kind.count != nil and kind.category != "wand" {
-      if self.count == 1 { return (if "aeiou"->find(kind.name[0]) != nil { "an " } else { "a " }) .. kind.name; }
-      return "%(self.count) %(if kind.plural != nil { kind.plural } else { kind.name .. "s" })";
+      if self.count == 1 { return texts.article(kind.name); }
+      return texts.fill("naming.many", [count = self.count, names = if kind.plural != nil { kind.plural } else { texts.plural(kind.name) }]);
     }
     var name = kind.name;
-    if self.prefix != nil { name = magic.PREFIXES[self.prefix].name .. " " .. name; }
+    if self.prefix != nil { name = texts.fill("naming.prefixed", [prefix = magic.PREFIXES[self.prefix].name, name = name]); }
     if self.enchant != 0 {
       var sign = if self.enchant > 0 { "+" } else { "" };
-      name = "%(sign)%(self.enchant) %(name)";
+      name = texts.fill("naming.enchanted", [enchant = "%(sign)%(self.enchant)", name = name]);
     }
-    if self.suffix != nil and self.revealed { name ..= " of " .. magic.suffixName(self); }
-    var article = if kind.article == "" { "" } else if self.enchant == 0 and "aeiou"->find(name[0]) != nil { "an " } else { "a " };
-    return article .. name;
+    if self.suffix != nil and self.revealed { name = texts.fill("naming.suffixed", [name = name, suffix = magic.suffixName(self)]); }
+    return if kind.article == "" { name } else { texts.article(name) };
   }
 
   // strength: the reader's, for how well a weapon or armour would serve.
@@ -599,45 +590,47 @@ class Item {
     var kind = self.kind;
     if kind.category == "key" or kind.category == "ammo" { return kind.about; }
     if kind.category == "potion" or kind.category == "scroll" {
-      if not lore->knows(self.key) { return "You do not know what it does until you try it."; }
+      if not lore->knows(self.key) { return texts.get("describe.untried"); }
       return kind.about;
     }
     if kind.category == "staff" {
-      var charge = " A staff casts as many times as its level, %(self.enchant) for this one, and gets each back by itself after a while, sooner the higher its level. A scroll of enchanting raises it.";
-      return (if lore->knows(self.key) { kind.about } else { "You do not know what it does until you try it." }) .. charge;
+      return (if lore->knows(self.key) { kind.about } else { texts.get("describe.untried") }) .. texts.fill("describe.staff", [level = self.enchant]);
     }
     if kind.category == "wand" {
-      var charge = " A wand casts a few times and never again.";
-      return (if lore->knows(self.key) { kind.about } else { "You do not know what it does until you try it." }) .. charge;
+      return (if lore->knows(self.key) { kind.about } else { texts.get("describe.untried") }) .. texts.get("describe.wand");
     }
     if kind.category == "ring" {
-      if not lore->knows(self.key) { return "You do not know what it does until you put it on."; }
-      if not self.revealed { return kind.about .. " How strong it is shows when you put it on."; }
-      return if self.enchant >= 0 { kind.about } else { kind.about .. " This one is cursed: it does the opposite." };
+      if not lore->knows(self.key) { return texts.get("describe.unworn"); }
+      if not self.revealed { return kind.about .. texts.get("describe.ringHidden"); }
+      return if self.enchant >= 0 { kind.about } else { kind.about .. texts.get("describe.ringCursed") };
     }
     var text = kind.about;
     if self.prefix != nil { text ..= " " .. magic.PREFIXES[self.prefix].about; }
     if self.suffix != nil and self.revealed {
       var about = magic.SUFFIXES[self.suffix].about;
-      if self.slays != nil { about = about->replace("one kind of monster", "a %(self.slays)"); }
-      text ..= " Of %(magic.suffixName(self)): %(about)";
+      if self.slays != nil { about = about->replace(texts.get("describe.oneKind"), texts.article(self.slays)); }
+      text ..= texts.fill("describe.suffix", [suffix = magic.suffixName(self), about = about]);
     }
-    if not self.revealed { text ..= " It may carry magic that shows only once it is used."; }
-    var needs = " It weighs %(weightOf(self)) and needs a strength of %(self.strength)" .. (if strength < self.strength { ", %(self.strength - strength) more than yours." } else { "." });
+    if not self.revealed { text ..= texts.get("describe.hidden"); }
+    var needs = if strength < self.strength {
+      texts.fill("describe.needsMore", [weight = weightOf(self), strength = self.strength, more = self.strength - strength])
+    } else {
+      texts.fill("describe.needs", [weight = weightOf(self), strength = self.strength])
+    };
     if kind.category == "weapon" {
       var damage = damageOf(self, strength);
       var shot = "";
       if kind.shoots != nil {
         var far = shotOf(self, strength);
-        shot = " A shot does %(far[0])-%(far[1]).";
+        shot = texts.fill("describe.shot", [least = far[0], most = far[1]]);
       }
       if kind.thrown != nil {
         var far = thrownOf(self, strength);
-        shot = " Thrown, it does %(far[0])-%(far[1]).";
+        shot = texts.fill("describe.thrown", [least = far[0], most = far[1]]);
       }
-      return "%(text)%(needs) Damage %(damage[0])-%(damage[1]), accuracy %(accuracyOf(self, strength))%.%(shot)";
+      return texts.fill("describe.weapon", [text = text, needs = needs, least = damage[0], most = damage[1], accuracy = accuracyOf(self, strength), shot = shot]);
     }
-    return "%(text)%(needs) Armour %(armourOf(self, strength)).";
+    return texts.fill("describe.armour", [text = text, needs = needs, armour = armourOf(self, strength)]);
   }
 }
 

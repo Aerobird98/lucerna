@@ -27,84 +27,79 @@
 // lands a blow on its wearer; mods: what it does to the user's stats, as
 // for conditions.
 import rules;
+import texts;
 
 def PREFIXES = [
-  keen = [name = "keen", on = ["weapon"], accuracy = 15, damage = 1, about = "Keen: it hits more often."],
-  brutal = [name = "brutal", on = ["weapon"], accuracy = -10, damage = 1.25, about = "Brutal: it hits harder, but less often."],
-  padded = [name = "padded", on = ["armour"], armour = 1, about = "Padded: one more point of armour."],
-  quiet = [name = "quiet", on = ["armour"], mods = [stealth = ["times", 0.75]], about = "Quiet: monsters hear you from three quarters as far."],
-  light = [name = "light", on = ["weapon", "armour"], strength = -2, weight = 0.5, about = "Light: it weighs half as much and asks for less strength."],
-  heavy = [name = "heavy", on = ["weapon"], strength = 2, weight = 1.5, damage = 1.3, about = "Heavy: it hits a good deal harder, but weighs more and asks for more strength."],
-  glowing = [name = "glowing", on = ["weapon", "armour"], mods = [light = ["plus", 2]], about = "Glowing: with it your light shines farther."],
-  spiked = [name = "spiked", on = ["armour"], thorns = [1, 3], about = "Spiked: whoever lands a blow on you is pricked by it."]
+  keen = [on = ["weapon"], accuracy = 15, damage = 1],
+  brutal = [on = ["weapon"], accuracy = -10, damage = 1.25],
+  padded = [on = ["armour"], armour = 1],
+  quiet = [on = ["armour"], mods = [stealth = ["times", 0.75]]],
+  light = [on = ["weapon", "armour"], strength = -2, weight = 0.5],
+  heavy = [on = ["weapon"], strength = 2, weight = 1.5, damage = 1.3],
+  glowing = [on = ["weapon", "armour"], mods = [light = ["plus", 2]]],
+  spiked = [on = ["armour"], thorns = [1, 3]]
 ];
+texts.dress(PREFIXES, "prefix");
 
 // mod(power): what it does at an enchantment of power, as condition mods.
 def SUFFIXES = [
   stealth = [
-    name = "stealth", on = ["armour", "ring"],
-    mod = fun(power) { return [stealth = ["times", 0.8 ** power]]; },
-    about = "Monsters hear you only from closer by."
+    on = ["armour", "ring"],
+    mod = fun(power) { return [stealth = ["times", 0.8 ** power]]; }
   ],
   regeneration = [
-    name = "regeneration", on = ["armour", "ring"],
-    mod = fun(power) { return [regen = ["times", 0.75 ** power]]; },
-    about = "You heal faster."
+    on = ["armour", "ring"],
+    mod = fun(power) { return [regen = ["times", 0.75 ** power]]; }
   ],
   awareness = [
-    name = "awareness", on = ["armour", "ring"],
-    mod = fun(power) { return [awareness = ["times", 1.5 ** power]]; },
-    about = "You find secret doors and traps more easily."
+    on = ["armour", "ring"],
+    mod = fun(power) { return [awareness = ["times", 1.5 ** power]]; }
   ],
   wisdom = [
-    name = "wisdom", on = ["armour", "ring"],
-    mod = fun(power) { return [wisdom = ["times", 1.3 ** power]]; },
-    about = "Good conditions last longer on you, and bad ones end sooner."
+    on = ["armour", "ring"],
+    mod = fun(power) { return [wisdom = ["times", 1.3 ** power]]; }
   ],
   light = [
-    name = "light", on = ["ring"],
-    mod = fun(power) { return [light = ["plus", power]]; },
-    about = "Your light shines farther."
+    on = ["ring"],
+    mod = fun(power) { return [light = ["plus", power]]; }
   ],
   darkvision = [
-    name = "darkvision", on = ["armour", "ring"],
-    mod = fun(power) { return [darkvision = ["plus", power]]; },
-    about = "You see farther in the dark."
+    on = ["armour", "ring"],
+    mod = fun(power) { return [darkvision = ["plus", power]]; }
   ],
   curiosity = [
-    name = "curiosity", on = ["ring"],
-    mod = fun(power) { return [curiosity = ["plus", 0.25 * power]]; },
-    about = "You are curious enough to try what you do not know, even on autopilot."
+    on = ["ring"],
+    mod = fun(power) { return [curiosity = ["plus", 0.25 * power]]; }
   ],
   clamour = [
-    name = "clamour", on = ["armour"], good = false,
-    mod = fun(power) { return [stealth = ["times", 2]]; },
-    about = "It rattles: monsters hear you from twice as far."
+    on = ["armour"], good = false,
+    mod = fun(power) { return [stealth = ["times", 2]]; }
   ],
 
   // Runics of weapons. chance: Brogue's p, see runics.chance.
-  speed = [name = "speed", on = ["weapon"], runic = "hit", chance = 0.16, about = "Now and then a blow takes no time at all."],
-  quietus = [name = "quietus", on = ["weapon"], runic = "hit", chance = 0.06, about = "Now and then a blow kills outright."],
-  paralysis = [name = "paralysis", on = ["weapon"], runic = "hit", gives = "paralysed", turns = rules.turns.paralysed, chance = 0.07, about = "Now and then a blow leaves its target unable to move."],
-  slowing = [name = "slowing", on = ["weapon"], runic = "hit", gives = "slowed", turns = rules.turns.runic, chance = 0.14, about = "Now and then a blow slows its target."],
-  confusion = [name = "confusion", on = ["weapon"], runic = "hit", gives = "confused", turns = rules.turns.runic, chance = 0.11, about = "Now and then a blow confuses its target."],
-  blinding = [name = "blinding", on = ["weapon"], runic = "hit", gives = "blinded", turns = rules.turns.runic, chance = 0.1, about = "Now and then a blow blinds its target."],
-  slaying = [name = "slaying", on = ["weapon"], runic = "hit", about = "It kills one kind of monster outright."],
-  mercy = [name = "mercy", on = ["weapon"], runic = "hit", good = false, about = "Now and then a blow heals its target."],
-  plenty = [name = "plenty", on = ["weapon"], runic = "hit", good = false, about = "Now and then a blow makes a copy of its target."],
+  speed = [on = ["weapon"], runic = "hit", chance = 0.16],
+  quietus = [on = ["weapon"], runic = "hit", chance = 0.06],
+  paralysis = [on = ["weapon"], runic = "hit", gives = "paralysed", turns = rules.turns.paralysed, chance = 0.07],
+  slowing = [on = ["weapon"], runic = "hit", gives = "slowed", turns = rules.turns.runic, chance = 0.14],
+  confusion = [on = ["weapon"], runic = "hit", gives = "confused", turns = rules.turns.runic, chance = 0.11],
+  blinding = [on = ["weapon"], runic = "hit", gives = "blinded", turns = rules.turns.runic, chance = 0.1],
+  slaying = [on = ["weapon"], runic = "hit"],
+  mercy = [on = ["weapon"], runic = "hit", good = false],
+  plenty = [on = ["weapon"], runic = "hit", good = false],
 
   // Runics of armour, and of some rings.
-  mutuality = [name = "mutuality", on = ["armour"], runic = "hurt", about = "The monsters next to you share the blows you take."],
-  absorption = [name = "absorption", on = ["armour", "ring"], runic = "hurt", about = "It takes the edge off every blow."],
-  reprisal = [name = "reprisal", on = ["armour", "ring"], runic = "hurt", about = "Whoever hits you is hurt in turn."],
-  immunity = [name = "immunity", on = ["armour"], runic = "hurt", about = "One kind of monster cannot hurt you."],
-  respiration = [name = "respiration", on = ["armour"], runic = "hurt", about = "Gas does not harm you."],
-  dampening = [name = "dampening", on = ["armour"], runic = "hurt", about = "Fire does not catch on you."],
-  reflection = [name = "reflection", on = ["armour", "ring"], runic = "hurt", about = "Now and then it turns away what is thrown or cast at you."],
-  vulnerability = [name = "vulnerability", on = ["armour"], runic = "hurt", good = false, about = "Every blow at you hits."],
-  burden = [name = "burden", on = ["armour"], runic = "hurt", good = false, about = "Now and then, when hit, it grows heavier."],
-  immolation = [name = "immolation", on = ["armour"], runic = "hurt", good = false, about = "Now and then, when hit, it bursts into flames."]
+  mutuality = [on = ["armour"], runic = "hurt"],
+  absorption = [on = ["armour", "ring"], runic = "hurt"],
+  reprisal = [on = ["armour", "ring"], runic = "hurt"],
+  immunity = [on = ["armour"], runic = "hurt"],
+  respiration = [on = ["armour"], runic = "hurt"],
+  dampening = [on = ["armour"], runic = "hurt"],
+  reflection = [on = ["armour", "ring"], runic = "hurt"],
+  vulnerability = [on = ["armour"], runic = "hurt", good = false],
+  burden = [on = ["armour"], runic = "hurt", good = false],
+  immolation = [on = ["armour"], runic = "hurt", good = false]
 ];
+texts.dress(SUFFIXES, "suffix");
 
 fun prefixOf(item) { return if item.prefix != nil { PREFIXES[item.prefix] } else { nil }; }
 
@@ -162,7 +157,7 @@ fun bless(item, dice, weak, kinds) {
 
 // The name of an item's suffix, as in "of rat slaying".
 fun suffixName(item) {
-  if item.slays != nil { return "%(item.slays) %(SUFFIXES[item.suffix].name)"; }
+  if item.slays != nil { return texts.fill("naming.slaying", [breed = item.slays, suffix = SUFFIXES[item.suffix].name]); }
   return SUFFIXES[item.suffix].name;
 }
 

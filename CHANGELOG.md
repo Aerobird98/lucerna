@@ -5,6 +5,10 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.94.5 (2026-12-14)
+
+- Avernus: the sentences that the code built from names are texts too: the full name of an item (`naming`) and what the pack says of it (`describe`), what looking at a monster says (`seen`), the names of tiles (`tile`), the looks of unknown items (`look`), what magic a thing carries (`prefix`, `suffix`), the hero's and the monsters' words for a blow, and what kills. The grammar of English is in functions of `texts.nox` (`article`, `definite`, `unmet`, `plural`, `third`), and `texts.bind` runs a function again when the language changes. No sentence of the game is left in its code. Nothing on the screen changes
+
 ## 0.94.4 (2026-12-14)
 
 - Avernus: the names and descriptions of the content are in `texts.nox`: items and what they cast, monsters and the words for their blows, moves, conditions, gases, traps and what a level's mood says. The tables of content hold no words: `texts.dress(table, group)` puts the texts of a group on the entries of a table, and does so again when the language changes. Nothing on the screen changes
