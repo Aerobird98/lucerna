@@ -545,6 +545,46 @@ double numberOption(NoxVM *vm, int index, const char *name, double fallback, dou
     return value;
 }
 
+// A dungeon as a script gets it: [tiles = field, rooms = [...]].
+int pushDungeon(NoxVM *vm, Dungeon result) {
+    nox_new_map(vm);
+    push(vm, new Field(std::move(result.tiles)), kFieldTag);
+    nox_set_field(vm, -2, "tiles");
+    nox_new_list(vm);
+    for (const Dungeon::Room &room : result.rooms) {
+        nox_new_map(vm);
+        const std::pair<const char *, int> fields[] = {
+            {"x", room.x}, {"y", room.y}, {"width", room.width}, {"height", room.height}};
+        for (auto [name, value] : fields) {
+            nox_push_number(vm, value);
+            nox_set_field(vm, -2, name);
+        }
+        constexpr const char *kShapes[] = {"rectangle", "cave", "plan"};
+        nox_push_string(vm, kShapes[static_cast<int>(room.shape)]);
+        nox_set_field(vm, -2, "shape");
+        if (room.plan >= 0) {
+            nox_push_number(vm, room.plan);
+            nox_set_field(vm, -2, "plan");
+            nox_new_list(vm);
+            for (const Dungeon::Mark &mark : room.marks) {
+                nox_new_list(vm);
+                const char text[2] = {mark.mark, 0};
+                nox_push_number(vm, mark.x);
+                bool pushed = nox_append(vm, -2);
+                nox_push_number(vm, mark.y);
+                pushed = pushed && nox_append(vm, -2);
+                nox_push_string(vm, text);
+                pushed = pushed && nox_append(vm, -2);
+                if (!pushed || !nox_append(vm, -2)) return nox_error_kind(vm, "memory", "out of memory");
+            }
+            nox_set_field(vm, -2, "marks");
+        }
+        if (!nox_append(vm, -2)) return nox_error_kind(vm, "memory", "out of memory");
+    }
+    nox_set_field(vm, -2, "rooms");
+    return 1;
+}
+
 // rl.dungeon(width, height, rng, options?): [tiles = field, rooms = [...]];
 // a room is [x, y, width, height, shape], and one from a plan has its
 // plan (the place in the list given) and marks ([x, y, character]) too.
@@ -609,43 +649,29 @@ int newDungeon(NoxVM *vm, int argc) {
         options.loopLength = static_cast<int>(numberOption(vm, 4, "loopLength", options.loopLength, 0, 100000));
         if (nox_has_error(vm)) return 0;
     }
-    Dungeon result = dungeon(width, height, *rng, options);
-    nox_new_map(vm);
-    push(vm, new Field(std::move(result.tiles)), kFieldTag);
-    nox_set_field(vm, -2, "tiles");
-    nox_new_list(vm);
-    for (const Dungeon::Room &room : result.rooms) {
-        nox_new_map(vm);
-        const std::pair<const char *, int> fields[] = {
-            {"x", room.x}, {"y", room.y}, {"width", room.width}, {"height", room.height}};
-        for (auto [name, value] : fields) {
-            nox_push_number(vm, value);
-            nox_set_field(vm, -2, name);
-        }
-        constexpr const char *kShapes[] = {"rectangle", "cave", "plan"};
-        nox_push_string(vm, kShapes[static_cast<int>(room.shape)]);
-        nox_set_field(vm, -2, "shape");
-        if (room.plan >= 0) {
-            nox_push_number(vm, room.plan);
-            nox_set_field(vm, -2, "plan");
-            nox_new_list(vm);
-            for (const Dungeon::Mark &mark : room.marks) {
-                nox_new_list(vm);
-                const char text[2] = {mark.mark, 0};
-                nox_push_number(vm, mark.x);
-                bool pushed = nox_append(vm, -2);
-                nox_push_number(vm, mark.y);
-                pushed = pushed && nox_append(vm, -2);
-                nox_push_string(vm, text);
-                pushed = pushed && nox_append(vm, -2);
-                if (!pushed || !nox_append(vm, -2)) return nox_error_kind(vm, "memory", "out of memory");
-            }
-            nox_set_field(vm, -2, "marks");
-        }
-        if (!nox_append(vm, -2)) return nox_error_kind(vm, "memory", "out of memory");
+    return pushDungeon(vm, dungeon(width, height, *rng, options));
+}
+
+// rl.cavern(width, height, rng, options?): the same of a level that is one
+// cave.
+int newCavern(NoxVM *vm, int argc) {
+    int width = nox_check_integer(vm, 1);
+    int height = nox_check_integer(vm, 2);
+    Rng *rng = rngArg(vm, 3);
+    if (nox_has_error(vm)) return 0;
+    if (width < 5 || height < 5 || static_cast<long long>(width) * height > kMaxCells) {
+        return nox_error_kind(vm, "argument", "a cavern is at least 5 by 5 and at most %d cells", kMaxCells);
     }
-    nox_set_field(vm, -2, "rooms");
-    return 1;
+    CavernOptions options;
+    if (argc >= 4 && !nox_is_nil(vm, 4)) {
+        if (!nox_is_map(vm, 4)) return nox_error_kind(vm, "argument", "rl.cavern takes a map of options");
+        options.open = numberOption(vm, 4, "open", options.open, 0, 1);
+        options.chamber = static_cast<int>(numberOption(vm, 4, "chamber", options.chamber, 1, 99));
+        options.least = static_cast<int>(numberOption(vm, 4, "least", options.least, 1, 99));
+        options.chambers = static_cast<int>(numberOption(vm, 4, "chambers", options.chambers, 0, 10000));
+        if (nox_has_error(vm)) return 0;
+    }
+    return pushDungeon(vm, cavern(width, height, *rng, options));
 }
 
 struct Method {
@@ -711,6 +737,7 @@ void openRl(NoxVM *vm) {
         {"line", straightLine, 4, 4},
         {"dungeon", newDungeon, 3, 4},
         {"blob", newBlob, 3, 3},
+        {"cavern", newCavern, 3, 4},
         {nullptr, nullptr, 0, 0},
     };
     nox_new_library(vm, "rl", functions);

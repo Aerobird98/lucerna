@@ -198,4 +198,18 @@ Dungeon dungeon(int width, int height, Rng &rng, const DungeonOptions &options);
 // keeps off the edge of the field, and may be empty when small.
 Field blob(int width, int height, Rng &rng);
 
+// A level that is one cave: a blob over the whole field (see blob), of
+// which `open` is how much of the noise it grows from is open, 0 to 1
+// (0.55 as a blob has it; less leaves more rock and narrower ways). There
+// are no doors and no corridors; the rooms of the result are chambers,
+// rectangles wholly open, found where the cave is wide (the widest
+// first, none overlapping another), for what a game puts into rooms.
+struct CavernOptions {
+    double open = 0.5;
+    int chamber = 9;    // A chamber is at most this many cells a side,
+    int least = 3;      // and at least this many.
+    int chambers = 40;  // At most this many are found.
+};
+Dungeon cavern(int width, int height, Rng &rng, const CavernOptions &options);
+
 }  // namespace lucerna

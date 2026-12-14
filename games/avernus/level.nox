@@ -52,7 +52,12 @@ def POOLS = [
 // The mood of a level: what it is like as a whole. A mood sets, for its
 // level, numbers that are otherwise the same everywhere: `caves`, the
 // chance of a room being a cave, and `pools`, by the name of a pool what
-// of it is otherwise (more tries, a better chance, another size). `says`
+// of it is otherwise (more tries, a better chance, another size). With
+// `cavern` the whole level is one cave (the options of rl.cavern), whose
+// wider places are its rooms: no corridors there, and doors only by
+// `doors` (hung in its narrows where one cuts off `size` cells, [fewest,
+// most]; `apart` from each other at the least, `most` of them). `packs`
+// is how many of the usual packs of monsters live there (1). `says`
 // is what the hero notices on coming there. One is drawn for every level
 // by its `frequency`, among those of its depth (`depth`, [first, last];
 // anywhere if left out) and, on the last level, not one with `last`
@@ -69,8 +74,11 @@ def MOODS = [
     pools = [chasm = [tries = 2, chance = 1, size = [99, 19], fords = 10, floor = 40], lake = [tries = 1, chance = 0.3]]
   ],
   hollow = [
-    name = "hollow", frequency = 2, depth = [2, 99], says = "The walls are rough here: caves that nobody built.",
-    caves = 0.6
+    name = "hollow", frequency = 2, depth = [2, 99], says = "No hand built this place: one great cave, winding away into the dark.",
+    cavern = [open = 0.47, chamber = 9, least = 3, chambers = 45],
+    doors = [size = [4, 45], apart = 5, most = 12],
+    packs = 0.7,
+    pools = [chasm = [tries = 0]]
   ]
 ];
 
@@ -173,10 +181,11 @@ class Level {
     for mark, meaning in MARKS {
       if blocked(meaning.tile) { rock ..= mark; }
     }
-    var made = rl.dungeon(width, height, dice, [
+    // (A level that is one cave has no rooms but its chambers.)
+    var made = if like.cavern != nil { rl.cavern(width, height, dice, like.cavern) } else { rl.dungeon(width, height, dice, [
       roomTries = width * height \ rules.levels.roomTries, roomSize = rules.levels.roomSize, caves = if like.caves != nil { like.caves } else { CAVES }, plans = plans, planned = PLANNED, solid = rock,
       loopLength = LOOP
-    ]);
+    ]) };
     self.tiles = made.tiles;
     self.rooms = made.rooms;
     self.cost = rl.field(width, height);
@@ -198,6 +207,32 @@ class Level {
     }
     for y in range(height) {
       for x in range(width) { self->setTile(x, y, self.tiles->get(x, y)); }
+    }
+    // A cave has no doors of its own: some are hung in its narrows, where
+    // one cuts a corner of the cave off, so that there are places to lock.
+    if like.doors != nil {
+      var chokes = rl.chokes(self.cost);
+      var narrows = [];
+      for y in range(1, height - 1) {
+        for x in range(1, width - 1) {
+          var size = chokes->get(x, y);
+          if size < like.doors.size[0] or size > like.doors.size[1] or self.inRoom->get(x, y) == 1 { continue; }
+          var across = self.tiles->get(x - 1, y) == WALL and self.tiles->get(x + 1, y) == WALL and self.tiles->get(x, y - 1) != WALL and self.tiles->get(x, y + 1) != WALL;
+          var along = self.tiles->get(x, y - 1) == WALL and self.tiles->get(x, y + 1) == WALL and self.tiles->get(x - 1, y) != WALL and self.tiles->get(x + 1, y) != WALL;
+          if across or along { narrows->push([x, y]); }
+        }
+      }
+      var hung = [];
+      for cell in dice->shuffle(narrows) {
+        if #hung >= like.doors.most { break; }
+        var near = false;
+        for door in hung {
+          if math.abs(door[0] - cell[0]) < like.doors.apart and math.abs(door[1] - cell[1]) < like.doors.apart { near = true; }
+        }
+        if near { continue; }
+        hung->push(cell);
+        self->setTile(cell[0], cell[1], DOOR);
+      }
     }
     for room in self.rooms {
       if room.shape != "plan" { continue; }
