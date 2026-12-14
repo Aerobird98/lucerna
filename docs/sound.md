@@ -1,16 +1,21 @@
 # The sound module
 
-Short sounds, played over one another: a blow, a door, a jingle. A sound
+Short sounds, played over one another: a blow, a door, a jingle; and
+loops under them: the wind, water, a tune. A sound
 is a WAV file beside the game's main script, named as a picture is
 (`"sounds/hit.wav"` is in the folder `sounds` of the game).
 
 | Function | What it does |
 | --- | --- |
 | `sound.play(name, volume?)` | Plays the file, now, over whatever else plays. `volume` is from 0 to 1 (1 if left out), of the volume of all. A file that is not there, or not a `.wav`, is an error. |
-| `sound.volume(volume?)` | Sets how loud every sound is from now on, from 0 (silence) to 1, if given; gives the volume as it is. |
+| `sound.volume(volume?)` | Sets how loud every sound is from now on, from 0 (silence) to 1, if given; gives the volume as it is. Loops that play follow at once. |
+| `sound.loop(name, volume?, fade?)` | Plays the file again and again, end to start, until it is stopped. It gets as loud as `volume` (1 if left out) in `fade` seconds (1 if left out, 0 for at once). For a file that loops already, only how loud it is changes, the same way: one loop a file. |
+| `sound.stop(name?, fade?)` | Ends the loop of that file, fading for `fade` seconds (1 if left out); with no name (or `nil`), every loop. |
 
 The file is read at its first play and kept. Up to 16 sounds play at
-once; one more takes the place of the oldest. Any WAV that SDL reads
+once; one more takes the place of the oldest. Loops are apart from those:
+as many as are asked for. A loop should begin as it ends, or the seam is
+heard. Any WAV that SDL reads
 will do, of any rate and width: small ones (mono, 8 bits, 11025 Hz) keep
 a game light and sound like the machines roguelikes come from.
 
@@ -23,4 +28,8 @@ import sound;
 sound.volume(0.8);
 sound.play("sounds/door.wav");
 sound.play("sounds/step.wav", 0.3);
+
+sound.loop("sounds/wind.wav", 0.4);       // Fades in for a second.
+sound.loop("sounds/wind.wav", 0.1, 3);    // Quieter, over three.
+sound.stop("sounds/wind.wav");            // And out.
 ```

@@ -8,6 +8,7 @@
 
 #include <filesystem>
 #include <functional>
+#include <map>
 #include <set>
 #include <string>
 #include <string_view>
@@ -109,6 +110,11 @@ class Script {
     // set, as in tests, sounds are not played.
     using SoundPlayer = std::function<void(const std::string &, double)>;
     void setSoundPlayer(SoundPlayer player) { player_ = std::move(player); }
+    // And how it plays one again and again: the file, how loud (0 ends
+    // it) and in how many seconds it gets that loud. An empty name is
+    // every loop.
+    using SoundLooper = std::function<void(const std::string &, double, double)>;
+    void setSoundLooper(SoundLooper looper) { looper_ = std::move(looper); }
 
     // Whether errors are also written to stderr as they happen (default).
     void setEcho(bool echo) { echo_ = echo; }
@@ -151,6 +157,9 @@ class Script {
     void openStore();
     static int soundPlay(NoxVM *vm, int argc);
     static int soundVolume(NoxVM *vm, int argc);
+    static int soundLoop(NoxVM *vm, int argc);
+    static int soundStop(NoxVM *vm, int argc);
+    bool soundFile(NoxVM *vm, int at, std::string &name);
     void openSound();
     static int screenAnimate(NoxVM *vm, int argc);
 
@@ -168,8 +177,10 @@ class Script {
     std::filesystem::path main_;
     FileReader reader_;
     SoundPlayer player_;
-    std::set<std::string> sounds_;  // The sound files known to be there.
-    double volume_ = 1;             // How loud every sound is, 0 to 1.
+    SoundLooper looper_;
+    std::map<std::string, double> loops_;  // The loops playing, and how loud each was asked to be.
+    std::set<std::string> sounds_;         // The sound files known to be there.
+    double volume_ = 1;                    // How loud every sound is, 0 to 1.
     std::string error_;
     long stepLimit_ = 0;
     bool quit_ = false;
