@@ -94,6 +94,9 @@ start (`replay`), at any speed, forward and back.
   a thing in each; some have a trap in the lock, and one bound in iron
   wants a key from elsewhere on the level and keeps more. They are
   machines (`machines.nox`).
+- **Styles**: a level is cut into two or three quarters side by side,
+  each built another way: halls, a crypt, a cave or a ruin. A style is a
+  line of `STYLES` in `level.nox`, after the architects of Hauberk.
 - **Moods**: a level may be flooded (a lake over a good part of it, with
   fords across), riven (a long chasm with bridges over it), hollow (one cave
   from end to end, with doors only in its narrows) or overgrown (fields of
