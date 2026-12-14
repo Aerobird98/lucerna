@@ -2666,6 +2666,10 @@ fun update(seconds) {
     simulate();
     return;
   }
+  // What the place sounds like: by the mood of the level, but not on the
+  // title screen, at the end, or while a saved game is caught up with.
+  var quiet = game.restoring or (menu != nil and menu.mode in ["title", "seed", "replays", "ending"]);
+  sounds.ambience(if quiet { nil } else { level.MOODS[game.level.mood].ambience });
   // The end of a game is a screen like the others.
   if (game.over or game.won) and not game.watching and not game.restoring and menu == nil { menu = [mode = "ending"]; }
   if game.restoring {

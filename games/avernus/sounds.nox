@@ -13,10 +13,41 @@ def SOUNDS = [
   stairs = ["stairs", 0.6], fall = ["fall", 0.7], death = ["death", 0.9], win = ["win", 0.8]
 ];
 
+// What a place sounds like, again and again under the rest: a file of
+// sounds/ (loop-*.wav) and how loud. The mood of a level names one
+// (level.MOODS, `ambience`).
+def LOOPS = [
+  deep = ["loop-deep", 0.35], water = ["loop-water", 0.4], wind = ["loop-wind", 0.4],
+  cave = ["loop-cave", 0.4], rustle = ["loop-rustle", 0.4]
+];
+def FADE = 2;   // Seconds one ambience takes to give way to another.
+
 // Whether sounds play at all: the player's choice.
 var on = true;
-fun set(value) { on = value; }
+var ambient = nil;   // The ambience asked for, a key of LOOPS.
 fun enabled() { return on; }
+
+fun file(one) { return "sounds/%(one[0]).wav"; }
+
+// The ambience from now on (nil: none); asked for every frame, it only
+// does something when it changes.
+fun ambience(name) {
+  if name != nil and LOOPS[name] == nil { name = nil; }
+  if name == ambient { return; }
+  if ambient != nil { sound.stop(file(LOOPS[ambient]), FADE); }
+  ambient = name;
+  if on and name != nil { sound.loop(file(LOOPS[name]), LOOPS[name][1], FADE); }
+}
+
+fun set(value) {
+  if on == value { return; }
+  on = value;
+  if not on {
+    sound.stop(nil, 0.3);
+  } else if ambient != nil {
+    sound.loop(file(LOOPS[ambient]), LOOPS[ambient][1], 0.3);
+  }
+}
 
 fun play(name) {
   var one = SOUNDS[name];
@@ -24,4 +55,4 @@ fun play(name) {
   sound.play("sounds/%(one[0]).wav", one[1]);
 }
 
-return [SOUNDS = SOUNDS, play = play, set = set, enabled = enabled];
+return [SOUNDS = SOUNDS, LOOPS = LOOPS, ambience = ambience, play = play, set = set, enabled = enabled];
