@@ -30,6 +30,7 @@ import terrain;
 import stats;
 import items;
 import rules;
+import texts;
 
 // worth: how much one that plays by itself makes of the move, next to
 // the others (moves.better): 0, it never takes it into use.
@@ -139,8 +140,8 @@ class Howl {
     self.y = y;
   }
   fun perform(self, game, actor) {
-    game->report(actor, "You howl!", "%(actor.Name) howls!");
-    if actor != game.hero and not game->sees(actor) { game->say("You hear a howl."); }
+    game->report(actor, texts.get("message.move.howl.you"), texts.fill("message.move.howl.it", [Actor = actor.Name]));
+    if actor != game.hero and not game->sees(actor) { game->say(texts.get("message.move.howl.heard")); }
     for monster in game.monsters {
       if monster != actor and monster->alive() and math.max(math.abs(monster.x - actor.x), math.abs(monster.y - actor.y)) <= HOWL {
         if monster.asleep { monster->wake(game); }
@@ -160,7 +161,7 @@ class Lunge {
     self.y = y;
   }
   fun perform(self, game, actor) {
-    game->report(actor, "You lunge!", "%(actor.Name) lunges!");
+    game->report(actor, texts.get("message.move.lunge.you"), texts.fill("message.move.lunge.it", [Actor = actor.Name]));
     game->shift(actor, self.x, self.y);
     var attack = actions.Attack(self.target);
     attack.sure = true;
@@ -179,7 +180,7 @@ class Cast {
   fun perform(self, game, actor) {
     var bolt = items.BOLTS[self.key];
     var verb = if MOVES[self.key].gas == nil and bolt.reach != nil { "breathe" } else { "cast" };
-    game->report(actor, "You %(verb) a %(bolt.name)!", "%(actor.Name) %(verb)s a %(bolt.name)!");
+    game->report(actor, texts.fill("message.move.bolt.you", [verb = verb, bolt = bolt.name]), texts.fill("message.move.bolt.it", [Actor = actor.Name, verb = verb, bolt = bolt.name]));
     game->bolt(actor, bolt, [self.x, self.y]);
     return turn.succeed();
   }
@@ -197,7 +198,7 @@ class Afflict {
   fun perform(self, game, actor) {
     var move = MOVES[self.key];
     var target = game->actorAt(self.x, self.y);
-    game->report(actor, "You %(move.verb)!", "%(actor.Name) %(does(move.verb))!");
+    game->report(actor, texts.fill("message.move.make", [verb = move.verb]), texts.fill("message.move.does", [Actor = actor.Name, does = does(move.verb)]));
     if target != nil {
       game->leave(target, move);
     }
@@ -215,7 +216,7 @@ class Breathe {
   }
   fun perform(self, game, actor) {
     var move = MOVES[self.key];
-    game->report(actor, "You %(move.verb)!", "%(actor.Name) %(does(move.verb))!");
+    game->report(actor, texts.fill("message.move.make", [verb = move.verb]), texts.fill("message.move.does", [Actor = actor.Name, does = does(move.verb)]));
     terrain.release(game, move.gas, self.x, self.y, move.volume);
     terrain.touch(game);
     return turn.succeed();
@@ -233,7 +234,7 @@ class Overcharge {
   fun perform(self, game, actor) {
     var staff = items.staffOf(actor);
     var bolt = items.BOLTS[staff.kind.bolt];
-    game->report(actor, "You force a %(bolt.name) out of your staff!", "%(actor.Name) forces a %(bolt.name) out of its staff!");
+    game->report(actor, texts.fill("message.move.overcharge.you", [bolt = bolt.name]), texts.fill("message.move.overcharge.it", [Actor = actor.Name, bolt = bolt.name]));
     game->witnessItem(actor, staff, actor.x, actor.y);
     game->bolt(actor, bolt, [self.x, self.y]);
     return turn.succeed();
@@ -287,7 +288,7 @@ fun learn(game, actor, key) {
   actor.moves->push(key);
   if #actor.slots < SLOTS { actor.slots->push(key); }
   var verb = MOVES[key].verb;
-  game->report(actor, "You have learned to %(verb), from seeing it done! (a: your moves)", "%(actor.Name) has learned to %(verb)!");
+  game->report(actor, texts.fill("message.move.learn.you", [verb = verb]), texts.fill("message.move.learn.it", [Actor = actor.Name, verb = verb]));
 }
 
 // Taking a move into use, or out of it: a turn's work, and what the
@@ -297,15 +298,15 @@ class Slot {
   fun init(self, key) { self.key = key; }
   fun perform(self, game, actor) {
     var move = MOVES[self.key];
-    if move == nil or not (self.key in actor.moves) { return turn.fail("You do not know that move."); }
+    if move == nil or not (self.key in actor.moves) { return turn.fail(texts.get("message.move.unknown")); }
     if self.key in actor.slots {
       actor.slots = for other in actor.slots { if other != self.key { other } };
-      if actor == game.hero { game->say("You no longer use %(move.name)."); }
+      if actor == game.hero { game->say(texts.fill("message.move.off", [move = move.name])); }
     } else if #actor.slots >= SLOTS {
-      return turn.fail("You already use %(SLOTS) moves: take one off first.");
+      return turn.fail(texts.fill("message.move.full", [slots = SLOTS]));
     } else {
       actor.slots->push(self.key);
-      if actor == game.hero { game->say("You now use %(move.name)."); }
+      if actor == game.hero { game->say(texts.fill("message.move.on", [move = move.name])); }
     }
     return turn.succeed();
   }
@@ -356,11 +357,11 @@ class Make {
   }
   fun perform(self, game, actor) {
     var move = MOVES[self.key];
-    if move == nil or not (self.key in actor.slots) or move.when != "sees" { return turn.fail("You cannot do that."); }
-    if not ready(actor, self.key) { return turn.fail("You cannot %(move.verb) again yet."); }
+    if move == nil or not (self.key in actor.slots) or move.when != "sees" { return turn.fail(texts.get("message.move.cannot")); }
+    if not ready(actor, self.key) { return turn.fail(texts.fill("message.move.notYet", [verb = move.verb])); }
     var action = nil;
-    if move.shoots == true and items.loaded(actor) == nil { return turn.fail("You have nothing to shoot with."); }
-    if move.staff == true and items.staffOf(actor) == nil { return turn.fail("You have no staff to overcharge."); }
+    if move.shoots == true and items.loaded(actor) == nil { return turn.fail(texts.get("message.item.noBow")); }
+    if move.staff == true and items.staffOf(actor) == nil { return turn.fail(texts.get("message.move.noStaff")); }
     if move.aim == "far" {
       if far(actor, self.x, self.y) >= 2 and game->clearShot(actor, self.x, self.y) and (move.reach == nil or far(actor, self.x, self.y) <= move.reach) {
         action = if move.shoots == true { Shoot(self.x, self.y) } else if move.staff == true { Overcharge(self.x, self.y) } else if move.gas != nil { Breathe(self.key, self.x, self.y) } else { Cast(self.key, self.x, self.y) };
@@ -377,7 +378,7 @@ class Make {
       // the hero.
       action = if actor == game.hero { Howl(actor.x, actor.y) } else { Howl(self.x, self.y) };
     }
-    if action == nil { return turn.fail("You cannot %(move.verb) there."); }
+    if action == nil { return turn.fail(texts.fill("message.move.notThere", [verb = move.verb])); }
     if move.wait != nil { actor.cooldowns[self.key] = actor.turns + move.wait; }
     witness(game, actor, self.key);
     return turn.instead(action);
@@ -439,7 +440,7 @@ fun steal(game, attacker, target) {
   game->take(target, item);
   game->give(attacker, item);
   var name = item->name(game.lore);
-  game->report(target, "%(attacker.Name) snatches %(name) from your pack!", "You snatch %(name) from %(target.name).");
+  game->report(target, texts.fill("message.move.steal.it", [Actor = attacker.Name, name = name]), texts.fill("message.move.steal.you", [name = name, target = target.name]));
   if attacker != game.hero { attacker.loot = true; }
   return true;
 }

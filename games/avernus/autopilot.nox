@@ -10,6 +10,7 @@ import tactics;
 import moves;
 import terrain;
 import rules;
+import texts;
 
 // What every autopilot is: steady, if messages leave it going (see
 // Game.disturb); lasting, if it goes on to the next level; one that plays
@@ -211,14 +212,14 @@ class Explore is Pilot {
     if self.known != nil {
       for place, what in found {
         if self.known[place] == nil {
-          game->say("You find %(what).");
+          game->say(texts.fill("message.find.thing", [what = what]));
           return nil;
         }
       }
     }
     self.known = found;
     var step = explore(game, false, game.level.knownCost);
-    if step == nil { game->say("There is nothing left to explore here."); }
+    if step == nil { game->say(texts.get("message.pilot.explored")); }
     return step;
   }
 }
@@ -300,7 +301,7 @@ class Fight is Pilot {
       if not (monster in self.known) { return nil; }   // "You see ..." tells.
     }
     if hero.hp * rules.pilot.healAt <= hero.maxHp {
-      game->say("You are badly hurt: you stop fighting.");
+      game->say(texts.get("message.pilot.hurt"));
       return nil;
     }
     if game->sees(target) {
@@ -315,7 +316,7 @@ class Fight is Pilot {
         return stepTo(hero, path[0][0], path[0][1]);
       }
     }
-    game->say("You lose sight of %(target.name).");
+    game->say(texts.fill("message.pilot.lost", [target = target.name]));
     return nil;
   }
 }
