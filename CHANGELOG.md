@@ -5,6 +5,10 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.85.0 (2026-12-14)
+
+- Avernus: the menu has a line for where music plays (F6): on the screens (as the game comes), everywhere, or nowhere; kept between games. Everywhere adds a quiet tune under the dungeon, by its depth: `tune-upper` (depths 1 to 3), `tune-middle` (4 to 6), `tune-lower` (7 and 8)
+
 ## 0.84.0 (2026-12-14)
 
 - Avernus: music on the title screen and at the end of a game: three tunes that go round (`tune-title`, `tune-death`, `tune-win`), written as notes in `art/sounds.py` (`TUNES`: beats a minute and voices of "name:beats") and played by `sounds.music`
