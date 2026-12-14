@@ -5,6 +5,10 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.68.4 (2026-12-14)
+
+- Avernus: the key or the button of a move kept ready (`1`, `2`, LT, RT) says that its slot is empty when no move is in it; the script failed with an index error before
+
 ## 0.68.3 (2026-12-14)
 
 - Avernus: icons of the interface drawn again, the arrows in one style after Hauberk's font: auto, to the start and the two steps of a replay are chevrons, back and the two level steps are arrows; the pack is a chest, and the messages are a scroll, no longer like the menu. The stairs, tile and icon, are steps seen from the side
