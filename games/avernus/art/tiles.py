@@ -404,7 +404,10 @@ TRAPS = {
     "trapdoor": pic({"w": "orange1", "d": "stone1", "k": "grey0"}, ["........", ".wwwwww.", ".wddddw.", ".wdkkdw.", ".wdkkdw.", ".wddddw.", ".wwwwww.", "........"]),
 }
 
-TILES = [WALL, FLOOR, DOOR, OPEN_DOOR, STAIRS] + TORCH + FUNGUS + GRASS + VENT + FIRE + [LOCKED, ALTAR, CAGE, BARRICADE] + WATER + DEEP + [CHASM, BRIDGE, TRAP]
+# The tiles stand still: of those drawn in frames only the first is on the
+# sheet. The game can move a tile (`frames` in TILES of level.nox, `moving`
+# in sprites.nox); to move one again, put all its frames here.
+TILES = [WALL, FLOOR, DOOR, OPEN_DOOR, STAIRS, TORCH[0], FUNGUS[0], GRASS[0], VENT[0], FIRE[0], LOCKED, ALTAR, CAGE, BARRICADE, WATER[0], DEEP[0], CHASM, BRIDGE, TRAP]
 FIRST_ICON = 32
 assert len(TILES) <= FIRST_ICON
 TILES += [EMPTY] * (FIRST_ICON - len(TILES)) + list(ICONS.values())
@@ -423,8 +426,7 @@ for group, pictures in [("categories", CATEGORIES), ("kinds", KINDS), ("traps", 
         where[group][key] = len(TILES)
         # A list of pictures is the frames of one that moves.
         if isinstance(picture[0][0], list):
-            moving.append((len(TILES), len(picture), 0.9))
-            TILES.extend(picture)
+            TILES.append(picture[0])
         else:
             TILES.append(picture)
 # A picture has to be seen on the black of a level: eight pixels or more
