@@ -148,7 +148,9 @@ The game draws with one sheet, `sheet.png`: the font and, 8 pixels a
 side, the buttons of a controller. The
 level, the items and the traps are drawn with the signs the font has for
 them (a wall, a door, a flask, a sword), in the colours of the palette:
-`TILES` in `level.nox` and the signs in `ui.nox` say which. The hero and
+`TILES` in `level.nox` and the signs in `ui.nox` say which. `TILES` holds
+all there is to say of a tile (its name, look, whether it blocks, burns
+or shines), so a new tile is one line there. The hero and
 the monsters stay the characters they are, as roguelikes have them. A
 potion is one of four flasks and a scroll one of four, by its look, never
 by what it does. The tiles stand still, though a tile can move: list it in

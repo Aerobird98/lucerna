@@ -45,9 +45,8 @@ fun itemLook(item, lore) {
   if sign == nil { sign = CATEGORY_SIGNS[item.kind.category]; }
   if sign != nil { return [sign[0], if sign[1] != nil { sign[1] } else { item->color(lore) }]; }
   var look = lore.looks[item.key];
-  if item.kind.category == "potion" and look != nil { return [flasks[look[0]], item->color(lore)]; }
-  if item.kind.category == "scroll" and look != nil { return [SCROLLS[#look[0] % #SCROLLS], palette.stone4]; }
-  return [item->glyph(), item->color(lore)];
+  if item.kind.category == "potion" { return [flasks[look[0]], item->color(lore)]; }
+  return [SCROLLS[#look[0] % #SCROLLS], palette.stone4];
 }
 fun trapLook(key) {
   return TRAP_SIGNS[key];
@@ -924,7 +923,7 @@ fun ending(game, menu, x, y) {
 }
 
 return [
-  page = page, arrange = arrange, arranged = arranged, LAYOUTS = LAYOUTS, buttons = buttons, replayCommands = replayCommands, aimCommands = aimCommands, letterIndex = letterIndex, moves = moves, pause = pause, title = title, replays = replays, seed = seed, focused = focused, focusOn = focusOn, focusOff = focusOff, focusKey = focusKey, focusMove = focusMove, focusDraw = focusDraw, used = used, played = played, heroLook = heroLook, breedLook = breedLook, itemLook = itemLook, trapLook = trapLook, kind = kind, PAD = PAD, helpPages = helpPages, cover = cover, height = height, helpScreen = helpScreen, pointed = pointed, choice = choice, choices = choices, label = label, pages = pages, pick = pick, load = load,
+  page = page, arrange = arrange, arranged = arranged, LAYOUTS = LAYOUTS, buttons = buttons, replayCommands = replayCommands, aimCommands = aimCommands, letterIndex = letterIndex, moves = moves, pause = pause, title = title, replays = replays, seed = seed, focused = focused, focusOn = focusOn, focusOff = focusOff, focusKey = focusKey, focusMove = focusMove, focusDraw = focusDraw, used = used, played = played, heroLook = heroLook, breedLook = breedLook, itemLook = itemLook, trapLook = trapLook, kind = kind, PAD = PAD, helpPages = helpPages, cover = cover, height = height, helpScreen = helpScreen, pointed = pointed, choice = choice, choices = choices, label = label, pages = pages, pick = pick,
   COMMANDS = COMMANDS, sideCommands = sideCommands, REPLAY_COMMANDS = REPLAY_COMMANDS, progress = progress, replayBar = replayBar,
-  begin = begin, hit = hit, button = button, wrap = wrap,
+  begin = begin, hit = hit,
   LISTED = LISTED, Log = Log, sidebar = sidebar, pack = pack, aiming = aiming, messages = messages, ending = ending];
