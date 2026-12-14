@@ -905,7 +905,7 @@ fun replayBar(game, x, y, width, speed) {
 // has controls of its own.
 fun ending(game, menu, x, y) {
   var hero = game.hero;
-  var by = if hero.killer == nil { texts.get("ending.something") } else if hero.killer == hero { texts.get("ending.ownHand") } else { hero.killer.name->replace("the ", "a ") };
+  var by = if hero.killer == nil { texts.get("ending.something") } else if hero.killer == hero { texts.get("ending.ownHand") } else { texts.unmet(hero.killer.name) };
   var lines = if game.won {
     [[texts.get("ending.won"), palette.white], [texts.fill("ending.wonAfter", [turns = hero.turns]), palette.white]]
   } else {

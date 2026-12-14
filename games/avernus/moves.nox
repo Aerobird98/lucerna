@@ -110,11 +110,6 @@ texts.dress(MOVES, "move");
 
 def SLOTS = rules.moves.slots;
 
-// A verb as another does it: "call the dark" gives "calls the dark".
-fun does(verb) {
-  var space = verb->find(" ");
-  return if space == nil { verb .. "s" } else { verb[:space] .. "s" .. verb[space:] };
-}
 def HOWL = rules.monsters.howl;
 
 // Everyone that hears it wakes up and comes to (x, y): the hero, for a
@@ -165,8 +160,8 @@ class Cast {
   }
   fun perform(self, game, actor) {
     var bolt = items.BOLTS[self.key];
-    var verb = if MOVES[self.key].gas == nil and bolt.reach != nil { "breathe" } else { "cast" };
-    game->report(actor, texts.fill("message.move.bolt.you", [verb = verb, bolt = bolt.name]), texts.fill("message.move.bolt.it", [Actor = actor.Name, verb = verb, bolt = bolt.name]));
+    var verb = texts.get(if MOVES[self.key].gas == nil and bolt.reach != nil { "verb.breathe" } else { "verb.cast" });
+    game->report(actor, texts.fill("message.move.bolt.you", [verb = verb, bolt = bolt.name]), texts.fill("message.move.bolt.it", [Actor = actor.Name, verbs = texts.third(verb), bolt = bolt.name]));
     game->bolt(actor, bolt, [self.x, self.y]);
     return turn.succeed();
   }
@@ -184,7 +179,7 @@ class Afflict {
   fun perform(self, game, actor) {
     var move = MOVES[self.key];
     var target = game->actorAt(self.x, self.y);
-    game->report(actor, texts.fill("message.move.make", [verb = move.verb]), texts.fill("message.move.does", [Actor = actor.Name, does = does(move.verb)]));
+    game->report(actor, texts.fill("message.move.make", [verb = move.verb]), texts.fill("message.move.does", [Actor = actor.Name, does = texts.third(move.verb)]));
     if target != nil {
       game->leave(target, move);
     }
@@ -202,7 +197,7 @@ class Breathe {
   }
   fun perform(self, game, actor) {
     var move = MOVES[self.key];
-    game->report(actor, texts.fill("message.move.make", [verb = move.verb]), texts.fill("message.move.does", [Actor = actor.Name, does = does(move.verb)]));
+    game->report(actor, texts.fill("message.move.make", [verb = move.verb]), texts.fill("message.move.does", [Actor = actor.Name, does = texts.third(move.verb)]));
     terrain.release(game, move.gas, self.x, self.y, move.volume);
     terrain.touch(game);
     return turn.succeed();
