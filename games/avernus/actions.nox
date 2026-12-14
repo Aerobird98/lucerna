@@ -223,6 +223,8 @@ class Walk {
       level.BARREL { return turn.instead(Smash(x, y)); }
       level.CHEST, level.LOCKED_CHEST { return turn.instead(Open(x, y)); }
       level.OPEN_CHEST { return turn.fail("An open chest is in the way."); }
+      level.STATUE { return turn.fail("A statue is in the way."); }
+      level.TABLE { return turn.fail("A table is in the way."); }
       level.CHASM {
         // No autopilot steps off the edge.
         if self.careful and actor == game.hero { return turn.fail("There is a chasm in the way."); }

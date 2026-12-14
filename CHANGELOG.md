@@ -5,6 +5,11 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.92.0 (2026-12-14)
+
+- Avernus: twelve more rooms drawn by hand, each for a style: a dining hall, a statue hall, a guardroom and a kitchen in the halls; tombs, cells and a shrine in a crypt; twin pools and a web den in a cave; a collapsed hall, a broken court and a fallen library in a ruin. The rooms there were belong to a style where they fit (`group` of a plan)
+- Avernus: statues, tables and chairs, of the font's signs: a statue and a table are in the way but seen past, a chair is stepped past; wood burns
+
 ## 0.91.1 (2026-12-14)
 
 - Avernus: fewer things to find, now that chests and barrels keep some: one barrel in ten has a thing in it (one in five before), a level has one chest and not one and a half, and one thing fewer lies about
