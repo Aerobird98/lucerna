@@ -81,7 +81,7 @@ start (`replay`), at any speed, forward and back.
 | `actions.nox`, `terrain.nox` | What actors do; gas, fire and traps. |
 | `autopilot.nox`, `sim.nox` | The pilots that play for the hero; many games played unwatched, to measure. |
 | `ui.nox` | The sidebar, the messages, the screens, the layouts, the commands and their hints. |
-| `sheet.png`, `sprites.nox`, `art/` | The font and the tiles in one picture, where its pictures are, and what draws them. |
+| `sheet.png`, `art/` | The font and the tiles in one picture, and what draws it. |
 
 What there is in the dungeon is data of its module (`BREEDS`, `KINDS`,
 `MOVES`, `CONDITIONS`, `BOLTS`, `GASES`, `TRAPS`, `BLUEPRINTS`, `PLANS`,
@@ -97,7 +97,7 @@ colour is written anywhere else (see the rule of colours and contrast in
 [CONTRIBUTING.md](../../CONTRIBUTING.md)).
 
 The game draws with one sheet, `sheet.png`: the font and, 8 pixels a
-side, the few pictures the font has no sign for. With tiles (F2) the
+side, the buttons of a controller. With tiles (F2) the
 level, the items and the traps are drawn with the signs the font has for
 them (a wall, a door, a flask, a sword), in the colours of the palette:
 `TILES` in `level.nox` and the signs in `ui.nox` say which. The hero and
@@ -108,9 +108,8 @@ by what it does. The tiles stand still, though a tile can move: list it in
 `art/font.png` (the 8 pixel font of
 [Hauberk](https://github.com/munificent/hauberk), under its MIT license
 in `art/font.COPYRIGHT`) and what is written in it (a few signs of our own, drawn into
-cells the font leaves empty; the key, two icons, the buttons of three kinds of controller),
-with the colours of `palette.nox`, and writes `sprites.nox`, by which the
-game finds a picture by the key of what it shows:
+cells the font leaves empty; the buttons of three kinds of controller),
+with the colours of `palette.nox`:
 
 ```
 python3 games/avernus/art/tiles.py

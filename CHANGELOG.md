@@ -5,6 +5,10 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.71.3 (2026-12-14)
+
+- Avernus: the key and the icons of resting and of the pause are signs of our own in the font's empty cells too, so the sheet holds the font and the buttons of controllers only; `sprites.nox` is gone
+
 ## 0.71.2 (2026-12-14)
 
 - Avernus: the icon of looking is a cursor, and the icon of searching the question mark of the font; the two bows take the font's bow, and the crossbow has it in the colour of iron
