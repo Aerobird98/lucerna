@@ -426,7 +426,7 @@ class Log {
     var rows = [];
     for line in self.lines[math.max(0, #self.lines - self.rows):] {
       var text = line.text;
-      if line.count > 1 { text ..= texts.fill("screen.times", [count = line.count]); }
+      if line.count > 1 { text = texts.fill("screen.times", [text = text, count = line.count]); }
       var bright = if line.age == 0 { palette.white } else if line.age < 3 { palette.grey3 } else { palette.grey2 };
       for part in wrap(text, width) { rows->push([part, bright]); }
     }
@@ -506,7 +506,7 @@ fun sidebar(game, width, rows, describe, commands) {
   if inner >= 16 { screen.print(inner + 1 - #strength, y - 1, strength, palette.grey2); } else { say(strength, palette.grey2); }
   say(texts.fill("side.stealth", [noise = game->noise()]), palette.grey2);
   var burdened = hero.load > hero.strength;
-  say(texts.fill(if burdened { "side.loadBurdened" } else { "side.load" }, [load = load(hero)]), if burdened { palette.gold3 } else { palette.grey2 });
+  say(texts.fill(if burdened { "common.loadBurdened" } else { "common.load" }, [load = load(hero)]), if burdened { palette.gold3 } else { palette.grey2 });
   // The moves kept ready: each a button, as its number is a key.
   for i, key in hero.slots {
     var lit = false;
@@ -535,8 +535,8 @@ fun sidebar(game, width, rows, describe, commands) {
     var breed = monster->seems();
     var seems = breedLook(breed);
     screen.put(1, y, seems[0], seems[1]);
-    var state = if monster.asleep { texts.get("side.asleep") } else if monster.fleeing { texts.get("side.fleeing") } else { "" };
-    screen.print(3, y, (breed.name->upper()[0] .. breed.name[1:] .. state)[:width - 4], palette.grey3);
+    var state = texts.fill(if monster.asleep { "side.asleep" } else if monster.fleeing { "side.fleeing" } else { "side.monster" }, [Name = texts.capital(breed.name)]);
+    screen.print(3, y, state[:width - 4], palette.grey3);
     // In a guise, its health shows on the scale of what it seems to be.
     var most = if monster.guise != nil { breed.hp } else { monster.maxHp };
     var health = if monster.guise != nil { math.max(1, math.round(monster.hp * most / monster.maxHp)) } else { monster.hp };
@@ -573,7 +573,7 @@ fun sidebar(game, width, rows, describe, commands) {
 // Long lines wrap, and a choice takes as many rows as the layout says
 // (`tall`), so that a finger hits it.
 fun box(x, y, width, lines, menu, back) {
-  if menu != nil and back != false { lines = lines .. [["", nil], [texts.get("screen.back"), palette.indigo2, "escape"]]; }
+  if menu != nil and back != false { lines = lines .. [["", nil], [texts.get("common.back"), palette.indigo2, "escape"]]; }
   // The hint of a choice: that of its key, or the one the line has.
   var hints = [];
   for line in lines {
@@ -652,7 +652,7 @@ fun pack(game, menu, x, y, width) {
   if menu.mode == "item" {
     var item = menu.item;
     var i = hero.backpack->find(item);
-    lines->push([item->name(game.lore) .. using(hero, item), palette.white]);
+    lines->push([texts.sentences([item->name(game.lore), using(hero, item)]), palette.white]);
     lines->push(["", nil]);
     for line in wrap(item->describe(game.lore, hero.strength), width) { lines->push([line, palette.grey2]); }
     lines->push(["", nil]);
@@ -676,7 +676,7 @@ fun pack(game, menu, x, y, width) {
     } else { texts.get("pack.enchantWhat") };
     lines->push([title, palette.white]);
     var burdened = hero.load > hero.strength;
-    lines->push([texts.fill(if burdened { "pack.loadBurdened" } else { "pack.load" }, [load = load(hero)]), if burdened { palette.gold3 } else { palette.indigo2 }]);
+    lines->push([texts.fill(if burdened { "common.loadBurdened" } else { "common.load" }, [load = load(hero)]), if burdened { palette.gold3 } else { palette.indigo2 }]);
     lines->push(["", nil]);
     for item in hero.backpack[menu.page * layout.page:math.min(#hero.backpack, (menu.page + 1) * layout.page)] {
       var usable = match menu.mode {
@@ -685,7 +685,7 @@ fun pack(game, menu, x, y, width) {
         "identify" { item != menu.scroll and not item->known(game.lore) }
       } else { item.kind.category == "weapon" or item.kind.category == "armour" };
       var letter = LETTERS[hero.backpack->find(item) % layout.page];
-      lines->push([item->name(game.lore) .. using(hero, item), if usable { palette.grey4 } else { palette.grey2 }, letter]);
+      lines->push([texts.sentences([item->name(game.lore), using(hero, item)]), if usable { palette.grey4 } else { palette.grey2 }, letter]);
     }
     if #hero.backpack == 0 { lines->push([texts.get("pack.empty"), palette.grey2]); }
     lines ..= pageLines(menu.page, pages(hero));
@@ -697,7 +697,7 @@ fun pack(game, menu, x, y, width) {
 // but not learned yet.
 fun moves(game, menu, x, y, width) {
   var hero = game.hero;
-  var lines = [[texts.get("moves.title"), palette.white]];
+  var lines = [[texts.get("moves.title"), palette.white], [texts.get("moves.hint"), palette.grey3]];
   var pages = math.max(1, (#hero.moves + layout.page - 1) \ layout.page);
   lines->push([texts.fill("moves.slots", [used = #hero.slots, slots = movesData.SLOTS]), palette.indigo2]);
   lines->push(["", nil]);
@@ -706,8 +706,9 @@ fun moves(game, menu, x, y, width) {
     var move = movesData.MOVES[key];
     var slot = hero.slots->find(key);
     var used = if slot != nil { texts.fill("moves.inUse", [slot = slot + 1]) } else { "" };
-    var wait = if movesData.ready(hero, key) { "" } else { texts.fill("moves.wait", [turns = hero.cooldowns[key] - hero.turns]) };
-    lines->push([move.name .. used .. wait .. ": " .. move.yours, if slot != nil { palette.white } else { palette.grey3 }, LETTERS[i]]);
+    var name = texts.sentences([move.name, used]);
+    var line = if movesData.ready(hero, key) { texts.fill("moves.line", [name = name, about = move.yours]) } else { texts.fill("moves.waiting", [name = name, turns = hero.cooldowns[key] - hero.turns, about = move.yours]) };
+    lines->push([line, if slot != nil { palette.white } else { palette.grey3 }, LETTERS[i]]);
   }
   lines ..= pageLines(menu.page, pages);
   var seen = for key, count in hero.watched { if not (key in hero.moves) { texts.fill("moves.watched", [name = movesData.MOVES[key].name, seen = count, learn = movesData.MOVES[key].learn]) } };
@@ -745,8 +746,8 @@ fun title(menu, cols, rows, saved, replays) {
   var lines = [];
   if saved { lines->push([texts.get("title.resume"), palette.grey4, "c", signed("c", "►")]); }
   lines->push([texts.get("title.newGame"), palette.grey4, "n", signed("n", ">")]);
-  if replays { lines->push([texts.get("title.replay"), palette.grey4, "r", signed("r", "«")]); }
-  lines->push([texts.get("title.leave"), palette.grey4, "q", signed("q", "←")]);
+  if replays { lines->push([texts.get("common.replay"), palette.grey4, "r", signed("r", "«")]); }
+  lines->push([texts.get("common.leave"), palette.grey4, "q", signed("q", "←")]);
   var width = 28;
   var all = #TITLE + 2 + height(0, #lines - 1);
   var top = math.max(0, (rows - all) \ 2);
@@ -771,8 +772,8 @@ fun replays(menu, cols, rows, saved, gone) {
   }
   // As many as a page holds, the newest.
   for one in gone[:math.max(0, layout.page - n)] {
-    var after = if one.turns == nil { "" } else { texts.fill("title.turns", [turns = one.turns]) };
-    lines->push([one.what .. after, palette.grey4, LETTERS[n], signed(LETTERS[n], "«")]);
+    var past = if one.turns == nil { one.what } else { texts.fill("title.past", [what = one.what, turns = one.turns]) };
+    lines->push([past, palette.grey4, LETTERS[n], signed(LETTERS[n], "«")]);
     n += 1;
   }
   var width = math.min(cols - 4, 52);
@@ -802,7 +803,7 @@ fun seed(menu, cols, rows) {
   }
   box(x, y + 5 + tall, width, [[texts.get("title.begin"), palette.grey4, "enter"]], nil, nil);
   for row in range(tall) { area(x, y + 6 + 2 * tall + row, width, "escape"); }
-  screen.print(x, y + 6 + 2 * tall + (tall - 1) \ 2, texts.get("screen.back"), palette.indigo2);
+  screen.print(x, y + 6 + 2 * tall + (tall - 1) \ 2, texts.get("common.back"), palette.indigo2);
 }
 
 // The menu of the game itself.
@@ -812,7 +813,7 @@ fun pause(game, menu, x, y, width, loud, music) {
     [texts.get("menu.help"), palette.grey4, "?", signed("?", "?")],
     [texts.get("menu.messages"), palette.grey4, "m", signed("m", "ä")],
     [texts.fill("menu.layout", [name = texts.get("layout.%(layout.name)")]), palette.grey4, "f3", signed("f3", "≡")],
-    [texts.fill("menu.sound", [state = texts.get(if loud { "menu.on" } else { "menu.off" })]), palette.grey4, "f4", signed("f4", "≈")],
+    [texts.fill("menu.sound", [state = texts.get(if loud { "common.on" } else { "common.off" })]), palette.grey4, "f4", signed("f4", "≈")],
     [texts.fill("menu.music", [where = texts.get("music.%(music)")]), palette.grey4, "f6", signed("f6", "~")],
     [texts.get("menu.toTitle"), palette.grey4, "t", signed("t", "«")],
     [texts.get("menu.save"), palette.grey4, "q", signed("q", "←")]
@@ -847,7 +848,7 @@ fun aimVerb(menu) {
 
 // The buttons of the hand while it does, in place of the commands.
 fun aimCommands(menu) {
-  return [["", "enter", if menu.look == true { ">" } else { "á" }, aimVerb(menu)[1]], ["", "tab", "µ", texts.get("aim.next")], ["", "escape", "←", texts.get("screen.back")]];
+  return [["", "enter", if menu.look == true { ">" } else { "á" }, aimVerb(menu)[1]], ["", "tab", "µ", texts.get("aim.next")], ["", "escape", "←", texts.get("common.back")]];
 }
 
 // The lines over the map while the hero aims a throw, or looks around;
@@ -862,7 +863,7 @@ fun aiming(game, menu, x, y, width, seen) {
   var lines = [[text, palette.grey4]];
   if layout.right == 0 {
     var enter = if menu.look == true { texts.get("aim.goThere") } else { verb[1] };
-    lines ..= [[enter, palette.indigo2, "enter"], [texts.get("aim.nextMonster"), palette.indigo2, "tab"], [texts.get("screen.back"), palette.indigo2, "escape"]];
+    lines ..= [[enter, palette.indigo2, "enter"], [texts.get("aim.nextMonster"), palette.indigo2, "tab"], [texts.get("common.back"), palette.indigo2, "escape"]];
   }
   box(x, y + 1, width, lines, nil, nil);
 }
@@ -872,7 +873,7 @@ fun messages(game, menu, x, y, width, rows) {
   var all = [];
   for line in game.log.lines {
     var text = line.text;
-    if line.count > 1 { text ..= texts.fill("screen.times", [count = line.count]); }
+    if line.count > 1 { text = texts.fill("screen.times", [text = text, count = line.count]); }
     for part in wrap(text, width) { all->push([part, palette.grey3]); }
   }
   var lines = [[texts.get("log.title"), palette.white], ["", nil]];
@@ -891,7 +892,7 @@ fun progress(x, y, width, done, all) {
 fun replayBar(game, x, y, width, speed) {
   var all = #game.replay;
   var state = if game.seek != nil { texts.fill("replay.seeking", [turn = game.seek]) } else if game.paused { texts.get("replay.paused") } else { texts.fill("replay.speed", [speed = speed]) };
-  var text = texts.fill("replay.bar", [at = game.next, all = all, depth = game.level.depth, turn = game.hero.turns, state = state]);
+  var text = " " .. texts.fill("replay.bar", [at = game.next, all = all, depth = game.level.depth, turn = game.hero.turns, state = state]) .. " ";
   screen.print(x + 1, y, text[:width - 2], palette.black, palette.grey3);
   var bar = width - 2 - #text;
   if bar < 4 { return; }
@@ -911,7 +912,7 @@ fun ending(game, menu, x, y) {
   } else {
     [[texts.fill("ending.died", [depth = game.level.depth]), palette.white], [texts.fill("ending.diedBy", [killer = by, turns = hero.turns]), palette.white]]
   };
-  if menu != nil { lines ..= [["", nil], [texts.get("ending.again"), palette.indigo2, "n", signed("n", ">")], [texts.get("ending.replay"), palette.indigo2, "r", signed("r", "«")], [texts.get("ending.leave"), palette.indigo2, "q", signed("q", "←")]]; }
+  if menu != nil { lines ..= [["", nil], [texts.get("ending.again"), palette.indigo2, "n", signed("n", ">")], [texts.get("common.replay"), palette.indigo2, "r", signed("r", "«")], [texts.get("common.leave"), palette.indigo2, "q", signed("q", "←")]]; }
   var width = 0;
   for line in lines { width = math.max(width, #line[0] + 3); }
   // No way back from here: the box has no line for it.

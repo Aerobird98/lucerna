@@ -456,12 +456,11 @@ class Monster is turn.Actor {
 
   fun describe(self) {
     var state = texts.get(if self.asleep { "seen.asleep" } else if self.fleeing { "seen.fleeing" } else if self.target != nil { "seen.hunting" } else { "seen.wandering" });
-    var key = if items.keyOf(self) != nil { texts.get("seen.key") } else { "" };
-    var carries = if key != "" { key } else if #self.backpack == 1 { texts.get("seen.item") } else if #self.backpack > 1 { texts.fill("seen.items", [count = #self.backpack]) } else { "" };
-    var feeling = for condition in self.conditions { texts.fill("seen.condition", [name = condition.kind.name]) };
-    var can = moves.about(self);
+    var carries = if items.keyOf(self) != nil { texts.get("seen.key") } else if #self.backpack == 1 { texts.get("seen.item") } else if #self.backpack > 1 { texts.fill("seen.items", [count = #self.backpack]) } else { "" };
     var breed = self->seems();
-    return texts.fill("seen.monster", [Name = texts.capital(texts.article(breed.name)), state = state, feeling = feeling->join(), carries = carries, about = breed.about]) .. (if can != "" { " " .. can } else { "" });
+    var said = [texts.fill("seen.monster", [Name = texts.capital(texts.article(breed.name))]), state];
+    for condition in self.conditions { said->push(texts.fill("seen.condition", [name = condition.kind.name])); }
+    return texts.sentences(said .. [carries, breed.about, moves.about(self)]);
   }
 }
 
