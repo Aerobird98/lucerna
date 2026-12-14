@@ -113,6 +113,7 @@ start (`replay`), at any speed, forward and back.
 | --- | --- |
 | `main.nox` | The game: its state, what happens on a level, saving, replays, the keys and the drawing. |
 | `rules.nox` | The numbers the rules count with, in one place. |
+| `texts.nox` | The texts the player reads, in one place: named by a path, with a `{name}` where a value goes. So far those of the interface. |
 | `palette.nox` | Every colour of the game. |
 | `level.nox`, `rooms.nox`, `machines.nox` | A level and how it looks; rooms drawn by hand; what a level has besides rooms. |
 | `monsters.nox`, `tactics.nox` | The breeds and how a monster thinks; how to fight, the same for everyone. |
