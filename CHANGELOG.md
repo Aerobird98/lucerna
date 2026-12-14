@@ -5,6 +5,10 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.71.1 (2026-12-14)
+
+- Avernus: the last pictures that did not fit the signs are signs too: the fire and the icon of the moves are the font's, and the mace is the font's too (the sign the torch had, which takes the font's candle), and the vent, the two bows and the icons of searching and looking are signs of our own in cells the font leaves empty. Every other barricade is the font's second barrel
+
 ## 0.71.0 (2026-12-14)
 
 - Avernus: a robe, the lightest armour, which goblin shamans and mages wear; and a pickaxe, a heavy and clumsy weapon that breaks down a barricade when walked into it in the hand. Saved games of older versions start anew

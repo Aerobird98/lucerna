@@ -1,7 +1,6 @@
 // A level of the dungeon: its tiles, the fields the algorithms read, and
 // what the hero remembers of it.
 import palette;
-import screen;
 import rl;
 import math;
 import rooms;
@@ -354,8 +353,8 @@ def LOOKS = [
 ];
 
 // The same with tiles on (F2): the signs the font has for them, after
-// Hauberk's, in our colours, and a tile of sheet.png (art/tiles.py draws
-// it) for the few the font has none for. What stands on the floor has no
+// Hauberk's, in our colours (the vent is a sign of our own, which
+// art/tiles.py draws into the font). What stands on the floor has no
 // ground of its own.
 def TILES = [
   (WALL) = ["▒", palette.stone2, palette.stone0],
@@ -367,7 +366,7 @@ def TILES = [
   (TORCH) = ["≤", palette.gold4, palette.stone0],
   (FUNGUS) = ["√", palette.teal3, nil],
   (GRASS) = ["░", palette.lime2, nil],
-  (VENT) = [screen.tile(0), palette.white, nil],
+  (VENT) = ["α", palette.stone2, nil],
   (LOCKED) = ["◙", palette.slate4, nil],
   (ALTAR) = ["π", palette.stone3, nil],
   (CAGE) = ["♪", palette.slate2, nil],
@@ -378,7 +377,9 @@ def TILES = [
   (BRIDGE) = ["≡", palette.orange1, nil],
   (TRAP) = ["▲", palette.red2, nil]
 ];
-def FIRE_TILE = [screen.tile(1), palette.white, nil];
+def FIRE_TILE = ["Æ", palette.orange3, nil];
+// Some tiles have a second look, for every other of them.
+def OTHERS = [(BARRICADE) = ["∙", palette.orange1, nil]];
 // The tiles that move: [tile, frames, seconds a frame], the frames
 // following the tile on the sheet. None does now.
 def MOVING = [];
@@ -409,5 +410,5 @@ return [
   WALL = WALL, FLOOR = FLOOR, DOOR = DOOR, OPEN_DOOR = OPEN_DOOR, STAIRS = STAIRS, SECRET_DOOR = SECRET_DOOR,
   TORCH = TORCH, FUNGUS = FUNGUS, GRASS = GRASS, VENT = VENT, LOCKED = LOCKED, ALTAR = ALTAR, CAGE = CAGE, BARRICADE = BARRICADE, WATER = WATER, DEEP = DEEP, CHASM = CHASM, BRIDGE = BRIDGE, TRAP = TRAP,
   solid = solid, blocked = blocked, MARKS = MARKS, LIGHTS = LIGHTS,
-  LOOKS = LOOKS, NAMES = NAMES, TILES = TILES, FIRE_TILE = FIRE_TILE, MOVING = MOVING, Level = Level
+  LOOKS = LOOKS, NAMES = NAMES, TILES = TILES, FIRE_TILE = FIRE_TILE, OTHERS = OTHERS, MOVING = MOVING, Level = Level
 ];

@@ -19,9 +19,9 @@ import sprites;
 def KIND_SIGNS = [
   dagger = ["Ñ", palette.slate4], venom = ["Ñ", palette.green4],
   sword = ["ª", palette.slate4], flame = ["ª", palette.yellow4],
-  axe = ["¿", palette.slate4], pick = ["ó", palette.slate4], knives = ["á", palette.slate4],
-  arrows = ["/", palette.slate4], firearrows = ["/", palette.orange3], poisonarrows = ["/", palette.green3], slowarrows = ["/", palette.sky3], torch = ["ú", palette.orange3],
-  crossbow = ["⌐", palette.orange1], sling = ["ñ", palette.stone2], stones = ["Ç", palette.grey3],
+  axe = ["¿", palette.slate4], pick = ["ó", palette.slate4], chill = ["ú", palette.sky3], knives = ["á", palette.slate4],
+  arrows = ["/", palette.slate4], firearrows = ["/", palette.orange3], poisonarrows = ["/", palette.green3], slowarrows = ["/", palette.sky3], torch = ["≥", palette.orange3],
+  crossbow = ["⌐", palette.orange1], shortbow = ["ß", palette.orange1], longbow = ["Γ", palette.orange1], sling = ["ñ", palette.stone2], stones = ["Ç", palette.grey3],
   robe = ["ô", palette.violet3], leather = ["ö", palette.orange2], scale = ["ò", palette.slate4], banded = ["û", palette.slate4],
   spears = ["í", palette.slate4], javelins = ["í", palette.orange1]
 ];
@@ -123,14 +123,14 @@ def COMMANDS = [
   [id = "explore", keys = ["x"], pad = ["pad_x"], show = "x", label = "explore", side = true, icon = "÷", hand = true, about = "walks to what you have not seen yet, and stops at what it finds."],
   [id = "stairs", keys = ["d", ">", "shift+period", "shift+."], show = "d", label = "to the stairs", short = "stairs", side = true, icon = ">", hand = true, about = "walks to the stairs, or takes them."],
   [id = "rest", keys = ["z"], show = "z", label = "rest", side = true, icon = 0, hand = true, about = "rests until healed or disturbed."],
-  [id = "search", keys = ["s"], show = "s", label = "search", side = true, icon = 1, hand = true, about = "looks for secret doors, five turns."],
+  [id = "search", keys = ["s"], show = "s", label = "search", side = true, icon = "σ", hand = true, about = "looks for secret doors, five turns."],
   [id = "pack", keys = ["i"], pad = ["pad_y"], show = "i", label = "pack", side = true, icon = ["⌡", palette.orange2], hand = true, about = "what you carry: use, throw, drop."],
   [id = "throw", keys = ["t"], show = "t", label = "throw", side = true, icon = "á", hand = false, about = "throws something from your pack."],
-  [id = "moves", keys = ["a"], show = "a", label = "moves", side = true, icon = 2, hand = true, about = "the moves you know and keep ready."],
+  [id = "moves", keys = ["a"], show = "a", label = "moves", side = true, icon = ["½", palette.yellow4], hand = true, about = "the moves you know and keep ready."],
   [id = "move1", keys = ["1"], pad = ["pad_lt"], show = "1", label = "first move", side = false, hand = false, about = "makes the first move kept ready."],
   [id = "move2", keys = ["2"], pad = ["pad_rt"], show = "2", label = "second move", side = false, hand = false, about = "makes the second."],
   [id = "act", keys = ["enter", "keypad_enter"], pad = ["pad_a"], show = "enter", label = "act", side = false, hand = false, about = "takes the stairs you stand on, or fights the nearest monster."],
-  [id = "look", keys = ["v"], show = "v", label = "look", side = true, icon = 3, hand = true, about = "a cursor to look around; enter goes there."],
+  [id = "look", keys = ["v"], show = "v", label = "look", side = true, icon = "µ", hand = true, about = "a cursor to look around; enter goes there."],
   [id = "next", keys = ["tab"], pad = ["pad_rb", "pad_lb"], show = "tab", label = "next monster", side = false, hand = false, about = "looks at the next monster in sight."],
   [id = "messages", keys = ["m"], pad = ["pad_view"], show = "m", label = "messages", side = true, icon = "ä", hand = false, about = "all the messages so far."],
   [id = "help", keys = ["shift+/", "shift+slash", "?", "f1"], show = "?", label = "help", side = false, hand = false, about = "this list."],
@@ -685,7 +685,7 @@ fun aimVerb(menu) {
 
 // The buttons of the hand while it does, in place of the commands.
 fun aimCommands(menu) {
-  return [["", "enter", if menu.look == true { ">" } else { "á" }, aimVerb(menu)[1]], ["", "tab", 3, "next"], ["", "escape", "←", "back"]];
+  return [["", "enter", if menu.look == true { ">" } else { "á" }, aimVerb(menu)[1]], ["", "tab", "µ", "next"], ["", "escape", "←", "back"]];
 }
 
 // The lines over the map while the hero aims a throw, or looks around;
