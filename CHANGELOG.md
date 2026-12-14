@@ -5,6 +5,10 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.89.0 (2026-12-14)
+
+- Avernus: barrels and chests have their places: two new rooms drawn by hand, a storeroom and a cellar (marks `0` and `&` of `level.MARKS`); a goblin camp keeps a chest and two barrels, and part of the loot of a barricaded room is in a chest
+
 ## 0.88.0 (2026-12-14)
 
 - Avernus: chests stand in the corners of rooms: walking into one opens it, a turn's work, and what it kept lies about it; one in four has a trap in the lock (gas, fire or an alarm), and now and then one is bound in iron: it wants a key, which is somewhere else on the level as a vault's is, and keeps two things that are never for the worse
