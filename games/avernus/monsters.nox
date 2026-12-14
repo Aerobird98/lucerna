@@ -76,7 +76,7 @@ def BREEDS = [
     name = "goblin shaman", glyph = "g", color = palette.violet2,
     hp = 10, strength = 10, accuracy = 60, defense = 5, damage = [1, 3], speed = turn.NORMAL,
     verb = "hits", depth = 5, group = [1, 1], asleep = 0.6, sight = 12, light = 2, glow = palette.violet2,
-    flees = false, regen = 10,
+    flees = false, regen = 10, starts = [["robe", 1]],
     carries = true, throws = false, knows = ["healing", "firebolt", "slowness"], learns = [items = true, moves = ["howl", "lunge"]], curiosity = 0.3,
     moves = ["firebolt", "quicken"],
     about = "A goblin that knows a few spells. With another monster near, it makes that one twice as fast."
@@ -96,7 +96,7 @@ def BREEDS = [
     name = "goblin mage", glyph = "g", color = palette.pink2,
     hp = 12, strength = 10, accuracy = 60, defense = 5, damage = [1, 3], speed = turn.NORMAL,
     verb = "hits", depth = 7, group = [1, 1], asleep = 0.6, sight = 12, light = 2, glow = palette.pink2,
-    flees = false, regen = 10, starts = [[["firestaff", "lightningstaff", "poisonstaff", "confusionstaff"], 1]],
+    flees = false, regen = 10, starts = [[["firestaff", "lightningstaff", "poisonstaff", "confusionstaff"], 1], ["robe", 1]],
     carries = true, throws = false, knows = ["healing", "firestaff", "lightningstaff", "poisonstaff", "confusionstaff"], learns = [items = true, moves = []], curiosity = 0.3,
     moves = ["overcharge", "slowness"],
     about = "A goblin with a staff, that forces more bolts out of it than it holds, and casts bolts of slowness besides. Its staff is yours, if you get to it."
@@ -492,7 +492,9 @@ fun spawn(game, breed, cells, asleep, size) {
           own = game->give(monster, own);
           if own.kind.shoots != nil { monster.ranged = own; }
           if own.kind.category == "ammo" { monster.quiver = own; }
+          if own.kind.category == "armour" { monster.armour = own; }
         }
+        stats.refresh(monster);
       }
       // Some start with an item of their own.
       if breed.carries and dice->chance(rules.levels.carries) { game->give(monster, items.random(dice, game.level.depth, BREEDS->keys(), nil)); }

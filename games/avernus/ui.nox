@@ -6,29 +6,54 @@ import math;
 import items;
 import level;
 import moves as movesData;
-import sprites;
 
 // How what is on a level shows. The hero and the monsters are always
-// the characters they are, as roguelikes have them; an item or a trap is
-// its picture among the tiles (F2), where it has one (sprites.nox). A
-// look is [glyph, colour]. A picture has its own colours, and the colour
-// only tints it (white leaves it as it is); the pictures of what is told
-// apart by its colour (potions, rings, staffs, wands) are white, to take
-// it.
+// the characters they are, as roguelikes have them. With tiles on (F2)
+// an item or a trap is a sign of the font, after Hauberk's. A look is
+// [glyph, colour]. A sign with no colour here takes that of the item,
+// by which potions, rings, staffs and wands are told apart.
+def KIND_SIGNS = [
+  dagger = ["Ñ", palette.slate4], venom = ["Ñ", palette.green4],
+  sword = ["ª", palette.slate4], flame = ["ª", palette.yellow4],
+  axe = ["¿", palette.slate4], pick = ["ó", palette.slate4], chill = ["ú", palette.sky3], knives = ["á", palette.slate4],
+  arrows = ["/", palette.slate4], firearrows = ["/", palette.orange3], poisonarrows = ["/", palette.green3], slowarrows = ["/", palette.sky3], torch = ["≥", palette.orange3],
+  crossbow = ["⌐", palette.slate3], shortbow = ["⌐", palette.orange1], longbow = ["⌐", palette.orange1], sling = ["ñ", palette.stone2], stones = ["Ç", palette.grey3],
+  robe = ["ô", palette.violet3], leather = ["ö", palette.orange2], scale = ["ò", palette.slate4], banded = ["û", palette.slate4],
+  spears = ["í", palette.slate4], javelins = ["í", palette.orange1]
+];
+def CATEGORY_SIGNS = [
+  ring = ["ï", nil], key = ["Σ", nil], staff = ["º", nil], wand = ["¬", nil]
+];
+// The font has four flasks and four scrolls. Which one a potion or a
+// scroll is goes by its look (the colour of the one, the title of the
+// other), never by what it does, so the shape tells no more than the
+// look.
+def FLASKS = ["ç", "ê", "ë", "è"];
+def SCROLLS = ["â", "ä", "à", "å"];
+var flasks = [=];
+for i, colour in items.COLOURS { flasks[colour[0]] = FLASKS[i % #FLASKS]; }
+def TRAP_SIGNS = [
+  caustic = ["▲", palette.lime2], confusion = ["▲", palette.violet2], fire = ["▲", palette.red2],
+  smoke = ["▲", palette.grey2], paralysis = ["▲", palette.yellow2], spores = ["▲", palette.magenta2],
+  alarm = ["▲", palette.gold3], trapdoor = ["♂", palette.orange1]
+];
 var pictures = false;
 fun picture(on) { pictures = on; }
 fun heroLook() { return ["@", palette.gold4]; }
 fun breedLook(breed) { return [breed.glyph, breed.color]; }
 fun itemLook(item, lore) {
   if pictures {
-    if sprites.kinds[item.key] != nil { return [screen.tile(sprites.kinds[item.key]), palette.white]; }
-    var tile = sprites.categories[item.kind.category];
-    if tile != nil { return [screen.tile(tile), if item.kind.category == "scroll" { palette.white } else { item->color(lore) }]; }
+    var sign = KIND_SIGNS[item.key];
+    if sign == nil { sign = CATEGORY_SIGNS[item.kind.category]; }
+    if sign != nil { return [sign[0], if sign[1] != nil { sign[1] } else { item->color(lore) }]; }
+    var look = lore.looks[item.key];
+    if item.kind.category == "potion" and look != nil { return [flasks[look[0]], item->color(lore)]; }
+    if item.kind.category == "scroll" and look != nil { return [SCROLLS[#look[0] % #SCROLLS], palette.stone4]; }
   }
   return [item->glyph(), item->color(lore)];
 }
 fun trapLook(key) {
-  return if pictures and sprites.traps[key] != nil { screen.tile(sprites.traps[key]) } else { nil };
+  return if pictures { TRAP_SIGNS[key] } else { nil };
 }
 
 // Text broken into lines of at most width.
@@ -70,8 +95,11 @@ fun arrange(name) {
 }
 fun arranged() { return layout; }
 
-// Where the pictures of the commands begin among the tiles of the sheet.
-def ICONS = 32;
+// The icon of a command is a sign of the font: a string, or with its
+// colour a list of the two.
+fun sign(icon) {
+  return if type(icon) == "string" { [icon, palette.white] } else { icon };
+}
 
 // The commands of the game, each once: its keys (the first is the one
 // shown, as `show` spells it), its name (and a `short` one where that is
@@ -82,22 +110,22 @@ def ICONS = 32;
 // shown). The keys of the game, the buttons and the help all come from
 // here: a new command is a line here and its case in main.nox.
 def COMMANDS = [
-  [id = "auto", keys = ["shift+a"], show = "A", label = "auto", side = true, icon = 0, hand = true, about = "plays by itself until any key or click."],
-  [id = "explore", keys = ["x"], pad = ["pad_x"], show = "x", label = "explore", side = true, icon = 1, hand = true, about = "walks to what you have not seen yet, and stops at what it finds."],
-  [id = "stairs", keys = ["d", ">", "shift+period", "shift+."], show = "d", label = "to the stairs", short = "stairs", side = true, icon = 2, hand = true, about = "walks to the stairs, or takes them."],
-  [id = "rest", keys = ["z"], show = "z", label = "rest", side = true, icon = 3, hand = true, about = "rests until healed or disturbed."],
-  [id = "search", keys = ["s"], show = "s", label = "search", side = true, icon = 4, hand = true, about = "looks for secret doors, five turns."],
-  [id = "pack", keys = ["i"], pad = ["pad_y"], show = "i", label = "pack", side = true, icon = 5, hand = true, about = "what you carry: use, throw, drop."],
-  [id = "throw", keys = ["t"], show = "t", label = "throw", side = true, icon = 6, hand = false, about = "throws something from your pack."],
-  [id = "moves", keys = ["a"], show = "a", label = "moves", side = true, icon = 7, hand = true, about = "the moves you know and keep ready."],
+  [id = "auto", keys = ["shift+a"], show = "A", label = "auto", side = true, icon = "»", hand = true, about = "plays by itself until any key or click."],
+  [id = "explore", keys = ["x"], pad = ["pad_x"], show = "x", label = "explore", side = true, icon = "÷", hand = true, about = "walks to what you have not seen yet, and stops at what it finds."],
+  [id = "stairs", keys = ["d", ">", "shift+period", "shift+."], show = "d", label = "to the stairs", short = "stairs", side = true, icon = ">", hand = true, about = "walks to the stairs, or takes them."],
+  [id = "rest", keys = ["z"], show = "z", label = "rest", side = true, icon = "ß", hand = true, about = "rests until healed or disturbed."],
+  [id = "search", keys = ["s"], show = "s", label = "search", side = true, icon = "?", hand = true, about = "looks for secret doors, five turns."],
+  [id = "pack", keys = ["i"], pad = ["pad_y"], show = "i", label = "pack", side = true, icon = ["⌡", palette.orange2], hand = true, about = "what you carry: use, throw, drop."],
+  [id = "throw", keys = ["t"], show = "t", label = "throw", side = true, icon = "á", hand = false, about = "throws something from your pack."],
+  [id = "moves", keys = ["a"], show = "a", label = "moves", side = true, icon = ["½", palette.yellow4], hand = true, about = "the moves you know and keep ready."],
   [id = "move1", keys = ["1"], pad = ["pad_lt"], show = "1", label = "first move", side = false, hand = false, about = "makes the first move kept ready."],
   [id = "move2", keys = ["2"], pad = ["pad_rt"], show = "2", label = "second move", side = false, hand = false, about = "makes the second."],
   [id = "act", keys = ["enter", "keypad_enter"], pad = ["pad_a"], show = "enter", label = "act", side = false, hand = false, about = "takes the stairs you stand on, or fights the nearest monster."],
-  [id = "look", keys = ["v"], show = "v", label = "look", side = true, icon = 8, hand = true, about = "a cursor to look around; enter goes there."],
+  [id = "look", keys = ["v"], show = "v", label = "look", side = true, icon = "µ", hand = true, about = "a cursor to look around; enter goes there."],
   [id = "next", keys = ["tab"], pad = ["pad_rb", "pad_lb"], show = "tab", label = "next monster", side = false, hand = false, about = "looks at the next monster in sight."],
-  [id = "messages", keys = ["m"], pad = ["pad_view"], show = "m", label = "messages", side = true, icon = 9, hand = false, about = "all the messages so far."],
+  [id = "messages", keys = ["m"], pad = ["pad_view"], show = "m", label = "messages", side = true, icon = "ä", hand = false, about = "all the messages so far."],
   [id = "help", keys = ["shift+/", "shift+slash", "?", "f1"], show = "?", label = "help", side = false, hand = false, about = "this list."],
-  [id = "menu", keys = ["escape"], pad = ["pad_start"], show = "esc", label = "menu", side = true, icon = 10, hand = true, about = "help, tiles, saving and leaving."]
+  [id = "menu", keys = ["escape"], pad = ["pad_start"], show = "esc", label = "menu", side = true, icon = "≡", hand = true, about = "help, tiles, saving and leaving."]
 ];
 
 // What the game was played with last: "keys", "pad" (a controller) or
@@ -109,7 +137,7 @@ fun played() { return device; }
 
 // The buttons of a controller, in the order of their pictures among the
 // tiles of the sheet, which begin at GLYPHS.
-def GLYPHS = 48;
+def GLYPHS = 0;
 // A row of them for each kind of controller, as its buttons are marked
 // (the engine says which kind pressed: the keys pad_kind_...).
 def PAD_KINDS = [pad_kind_xbox = 0, pad_kind_playstation = 16, pad_kind_nintendo = 32];
@@ -188,12 +216,11 @@ def INTRO = [
 ];
 
 // The controls of a replay, instead of the commands; those with a short
-// name are the hand's. Their pictures are a row of their own on the
-// sheet, after the buttons of the controllers: 64 on from ICONS.
+// name are the hand's. Their icons are signs of the font.
 def REPLAY_COMMANDS = [
-  ["pause", "space", 64, "pause"], ["step on", "right", 65, "step on"], ["step back", "left", 66, "back"],
-  ["faster", "up", 67, "faster"], ["slower", "down", 68, "slower"], ["start", "home", 69, "start"], ["end", "end", nil, nil],
-  ["level back", "pageup", 70, "level -"], ["level on", "pagedown", 71, "level +"], ["leave", "escape", 11, "leave"]
+  ["pause", "space", "Γ", "pause"], ["step on", "right", "►", "step on"], ["step back", "left", "◄", "back"],
+  ["faster", "up", "+", "faster"], ["slower", "down", "-", "slower"], ["start", "home", "«", "start"], ["end", "end", nil, nil],
+  ["level back", "pageup", "↑", "level -"], ["level on", "pagedown", "↓", "level +"], ["leave", "escape", "←", "leave"]
 ];
 
 fun replayCommands() {
@@ -348,7 +375,8 @@ fun buttons(x, y, width, tall, commands) {
     if command[2] == nil {
       screen.print(x + 1, middle, command[3][:width - 1], color);
     } else {
-      screen.put(x + 1, middle, screen.tile(ICONS + command[2]), palette.white, nil);
+      var icon = sign(command[2]);
+      screen.put(x + 1, middle, icon[0], icon[1], nil);
       screen.print(x + 3, middle, command[3][:width - 3], color);
     }
   }
@@ -646,7 +674,7 @@ fun aimVerb(menu) {
 
 // The buttons of the hand while it does, in place of the commands.
 fun aimCommands(menu) {
-  return [["", "enter", if menu.look == true { 2 } else { 6 }, aimVerb(menu)[1]], ["", "tab", 8, "next"], ["", "escape", 11, "back"]];
+  return [["", "enter", if menu.look == true { ">" } else { "á" }, aimVerb(menu)[1]], ["", "tab", "µ", "next"], ["", "escape", "←", "back"]];
 }
 
 // The lines over the map while the hero aims a throw, or looks around;
