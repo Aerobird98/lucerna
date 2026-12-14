@@ -18,6 +18,7 @@ import tactics;
 import monsters;
 import machines;
 import items;
+import effects;
 import stats;
 import magic;
 import runics;
@@ -854,26 +855,24 @@ class Game {
     }
     // A staff and a wand stay, a charge the less; a staff begins to get
     // it back.
-    var verb = texts.get("verb.read");
+    var sort = items.CATEGORIES[kind.category];
     match kind.category {
-      "potion" { verb = texts.get("verb.drink"); }
       "staff" {
         if item.charges <= 0 { return turn.fail(texts.get("message.item.noCharge")); }
         if item.charges == item.enchant { item.wait = rules.items.recharge \ math.max(1, item.enchant); }
         item.charges -= 1;
-        verb = texts.get("verb.raise");
       }
       "wand" {
         if item.count <= 0 { return turn.fail(texts.get("message.item.spent")); }
         item.count -= 1;
-        verb = texts.get("verb.point");
       }
     }
-    if kind.category == "potion" or kind.category == "scroll" { self->take(actor, item); }
+    var verb = texts.get("verb.%(sort.verb)");
+    if sort.spent == true { self->take(actor, item); }
     var news = self->witnessItem(actor, item, actor.x, actor.y);
     var known = if news { texts.fill("message.item.isKnown", [item = plain(item->name(self.lore))]) } else { "" };
     self->report(actor, texts.sentences([texts.fill("message.item.use.you", [verb = verb, name = name]), known]), texts.sentences([texts.fill("message.item.use.it", [Actor = actor.Name, verbs = texts.third(verb), name = name]), known]));
-    self->sound(if verb == "drink" or verb == "read" { verb } else { "zap" }, actor);
+    self->sound(sort.sound, actor);
     if kind.bolt != nil { self->bolt(actor, items.BOLTS[kind.bolt], target); } else { self->affect(actor, item, target); }
     return turn.succeed();
   }
@@ -955,86 +954,8 @@ class Game {
     if item.kind.gives != nil { return self->bestow(actor, item.kind.gives, item.kind.turns); }
     // What is full of gas or fire lets it out where it is opened.
     if item.kind.category == "potion" and (item.kind.gas != nil or item.kind.fire != nil) { return self->spill(item, actor.x, actor.y); }
-    match item.key {
-      "teleport" {
-        // The farthest of a few places picked by chance.
-        var best = nil;
-        var most = 0;
-        for attempt in range(rules.items.teleport) {
-          var room = self.dice->pick(self.level.rooms);
-          var x = self.dice->int(room.x, room.x + room.width - 1);
-          var y = self.dice->int(room.y, room.y + room.height - 1);
-          var gap = math.max(math.abs(x - actor.x), math.abs(y - actor.y));
-          // (Never into what a machine keeps to itself: a vault has no way out.)
-          if gap <= most or not self.level->passable(x, y) or self->actorAt(x, y) != nil or terrain.harmful(self.level, x, y) { continue; }
-          if self.level.claimed->get(x, y) != 0 or self.level.traps[y * self.level.width + x] != nil { continue; }
-          most = gap;
-          best = [x, y];
-        }
-        if best != nil {
-          if actor != self.hero {
-            self->report(actor, "", texts.fill("message.magic.gone", [Actor = actor.Name]));
-            actor.target = nil;
-          }
-          self->shift(actor, best[0], best[1]);
-          self->report(actor, texts.get("message.magic.elsewhere"), texts.fill("message.magic.appears", [Actor = actor.Name]));
-        }
-      }
-      "recharging" {
-        var filled = 0;
-        for staff in actor.backpack {
-          if staff.kind.category != "staff" { continue; }
-          staff.charges = math.max(staff.charges, staff.enchant);
-          filled += 1;
-        }
-        self->report(actor, if filled > 0 { texts.get("message.magic.recharge.you") } else { texts.get("message.magic.recharge.none") }, texts.fill("message.magic.recharge.it", [Actor = actor.Name]));
-      }
-      "healing" {
-        actor.hp = actor.maxHp;
-        self->report(actor, texts.get("message.magic.heal.you"), texts.fill("message.magic.heal.it", [Actor = actor.Name]));
-      }
-      "descent" {
-        self->report(actor, texts.get("message.magic.sink.you"), texts.fill("message.magic.sink.it", [Actor = actor.Name]));
-        self->sink(actor);
-      }
-      "enchanting" {
-        if target != nil {
-          target.enchant += 1;
-          if target.kind.category == "staff" { target.charges += 1; }
-          stats.refresh(actor);
-          self->report(actor, texts.fill("message.magic.enchant.you", [name = target.kind.name]), texts.fill("message.magic.enchant.it", [Actor = actor.Name, name = target.kind.name]));
-        }
-      }
-      "life" {
-        actor.maxHp += rules.items.life.gain;
-        actor.hp = actor.maxHp;
-        self->report(actor, texts.get("message.magic.life.you"), texts.fill("message.magic.life.it", [Actor = actor.Name]));
-      }
-      "strength" {
-        actor.base.strength += 1;
-        stats.refresh(actor);
-        self->report(actor, texts.get("message.magic.strength.you"), texts.fill("message.magic.strength.it", [Actor = actor.Name]));
-      }
-      "identify" {
-        if target != nil {
-          var before = target->name(actor.lore);
-          actor.lore->learn(target.key);
-          target.revealed = true;
-          if actor == self.hero {
-            self.lore->learn(target.key);
-            self->say(texts.fill("message.identified", [Before = texts.capital(before), item = target->name(self.lore)]));
-          } else {
-            self->report(actor, "", texts.fill("message.magic.studies", [Actor = actor.Name, item = target->name(self.lore)]));
-          }
-        }
-      }
-      "mapping" {
-        if actor == self.hero {
-          self.level->reveal();
-          self->say(texts.get("message.magic.map"));
-        }
-      }
-    }
+    var effect = effects.EFFECTS[item.key];
+    if effect != nil { effect(self, actor, item, target); }
   }
 
   // Whether nothing blocks the sight from one cell to another.
