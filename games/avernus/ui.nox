@@ -167,12 +167,17 @@ def PAD_SHOWN = [enter = "pad_a", space = "pad_a", escape = "pad_b", left = "pad
 
 // The hint of a key: [as the keyboard shows it, the controller's button].
 fun shown(key) { return [if SHOWN[key] != nil { SHOWN[key] } else { key }, PAD_SHOWN[key]]; }
+// The same with a sign for it (see sign), which a finger sees instead.
+fun signed(key, icon) { return shown(key) .. [icon]; }
 fun shownCommand(command) { return [command.show, if command.pad != nil { command.pad[0] } else { nil }]; }
 
 // How many columns the hints of a list take, and one of them drawn.
 def BLANK = "            ";
 fun hintColumn(hints) {
-  if device == "touch" { return 0; }
+  if device == "touch" {
+    for hint in hints { if #hint > 2 { return 2; } }
+    return 0;
+  }
   if device == "pad" { return 2; }
   var most = 1;
   for hint in hints { most = math.max(most, #hint[0]); }
@@ -183,6 +188,9 @@ fun drawHint(x, y, hint, color) {
     screen.print(x, y, hint[0], color);
   } else if device == "pad" and hint[1] != nil {
     screen.put(x, y, screen.tile(GLYPHS + marks + PAD_BUTTONS->find(hint[1])), palette.white, nil);
+  } else if device == "touch" and #hint > 2 {
+    var look = sign(hint[2]);
+    screen.put(x, y, look[0], look[1], nil);
   }
 }
 
@@ -207,7 +215,8 @@ def INTRO = [
   ],
   pad = [
     "Move with the left stick or the D-pad; into a monster to attack it. The right stick looks around.",
-    "In a screen, up and down choose a line, A takes it and B goes back. Every command is in this list, to choose here."
+    "In a screen, up and down choose a line, A takes it and B goes back. Every command is in this list, to choose here.",
+    "A press of the left stick steps over the buttons of the screen instead: A presses the one in focus, B leaves them."
   ],
   touch = [
     "Tap a place to walk there and a monster to attack it. Hold a finger on the map to look around.",
@@ -299,6 +308,92 @@ fun hit(x, y) {
     if y == a.y and x >= a.x and x < a.x + a.width { return a.key; }
   }
   return nil;
+}
+
+// The focus of a controller, for what is not a list: it steps over all
+// that a click would take, and presses the one it is on. A cell of that
+// one, or the key of the one to begin on (`want`), or nil.
+var focus = nil;
+
+// What can be in focus: the areas, those of one button together.
+fun targets() {
+  var out = [];
+  for a in clicks.areas {
+    if a.key == "none" { continue; }
+    var known = nil;
+    for t in out {
+      if t.key == a.key and t.x == a.x and t.width == a.width and a.y <= t.bottom + 1 and a.y >= t.top - 1 { known = t; }
+    }
+    if known == nil {
+      out->push([key = a.key, x = a.x, width = a.width, top = a.y, bottom = a.y]);
+    } else {
+      known.top = math.min(known.top, a.y);
+      known.bottom = math.max(known.bottom, a.y);
+    }
+  }
+  // Not what lies under a box.
+  return for t in out { if hit(t.x + t.width \ 2, (t.top + t.bottom) \ 2) == t.key { t } };
+}
+
+fun inFocus() {
+  if focus == nil or focus.x == nil { return nil; }
+  for t in targets() {
+    if focus.x >= t.x and focus.x < t.x + t.width and focus.y >= t.top and focus.y <= t.bottom { return t; }
+  }
+  return nil;
+}
+
+fun focused() { return focus != nil; }
+fun focusOff() { focus = nil; }
+// On the button of a key once it is drawn, or on the first there is.
+fun focusOn(key) { focus = [want = key or true]; }
+fun focusKey() {
+  var t = inFocus();
+  return if t == nil { nil } else { t.key };
+}
+
+// A step of the focus: to the nearest button that way.
+fun focusMove(dx, dy) {
+  var from = inFocus();
+  if from == nil { return; }
+  var cx = from.x + from.width / 2;
+  var cy = (from.top + from.bottom) / 2;
+  var best = nil;
+  var least = nil;
+  for t in targets() {
+    var x = t.x + t.width / 2 - cx;
+    var y = (t.top + t.bottom) / 2 - cy;
+    var along = x * dx + y * dy;
+    if along <= 0 { continue; }
+    var score = along + 3 * math.abs(x * dy) + 3 * math.abs(y * dx);
+    if least == nil or score < least {
+      least = score;
+      best = t;
+    }
+  }
+  if best != nil { focus = [x = best.x, y = best.top]; }
+}
+
+// After all is drawn: the button in focus, lit.
+fun focusDraw() {
+  if focus == nil { return; }
+  if focus.want != nil {
+    var all = targets();
+    var found = nil;
+    for t in all { if found == nil and (focus.want == true or t.key == focus.want) { found = t; } }
+    if found == nil and #all > 0 { found = all[0]; }
+    if found == nil { return; }
+    focus = [x = found.x, y = found.top];
+  }
+  var t = inFocus();
+  if t == nil {
+    // Its button is gone: the nearest takes it.
+    focus = [want = true];
+    return;
+  }
+  for y in range(t.top, t.bottom + 1) {
+    for x in range(t.x, t.x + t.width) { screen.put(x, y, nil, palette.white, palette.slate1); }
+  }
 }
 
 // A line of text that a click on works as a key; lit when chosen.
@@ -653,13 +748,13 @@ def TITLE_FILL = [palette.red1, palette.red1, palette.red1, palette.red2, palett
 def TITLE_LINE = palette.slate2;
 // The first screen: the title and what to do. `saved` says whether there
 // is a game to go on with, or to watch again.
-fun title(menu, cols, rows, saved) {
+fun title(menu, cols, rows, saved, replays) {
   cover(cols, rows);
   var lines = [];
-  if saved { lines->push(["continue", palette.grey4, "c"]); }
-  lines ..= [["new game", palette.grey4, "n"], ["new game from a seed", palette.grey4, "s"]];
-  if saved { lines->push(["replay", palette.grey4, "r"]); }
-  lines->push(["leave", palette.grey4, "q"]);
+  if saved { lines->push(["continue", palette.grey4, "c", signed("c", "►")]); }
+  lines->push(["new game", palette.grey4, "n", signed("n", ">")]);
+  if replays { lines->push(["replay", palette.grey4, "r", signed("r", "«")]); }
+  lines->push(["leave", palette.grey4, "q", signed("q", "←")]);
   var width = 28;
   var all = #TITLE + 2 + height(0, #lines - 1);
   var top = math.max(0, (rows - all) \ 2);
@@ -672,8 +767,29 @@ fun title(menu, cols, rows, saved) {
   }
   box((cols - width) \ 2, top + #TITLE + 2, width, lines, menu, false);
 }
-// The seed of a new game, typed or tapped: the same seed is the same
-// dungeon.
+// The games to watch again: the one that was left, if any, and those gone
+// by, newest first, each a line that says how it went.
+fun replays(menu, cols, rows, saved, gone) {
+  cover(cols, rows);
+  var lines = [["Which game to watch again", palette.white], ["", nil]];
+  var n = 0;
+  if saved {
+    lines->push(["the game you left", palette.grey4, LETTERS[n], signed(LETTERS[n], "►")]);
+    n += 1;
+  }
+  // As many as a page holds, the newest.
+  for one in gone[:math.max(0, layout.page - n)] {
+    var after = if one.turns == nil { "" } else { ", %(one.turns) turns" };
+    lines->push([one.what .. after, palette.grey4, LETTERS[n], signed(LETTERS[n], "«")]);
+    n += 1;
+  }
+  var width = math.min(cols - 4, 52);
+  var tall = 4 + (n + 1) * layout.tall;
+  box((cols - width) \ 2, math.max(1, (rows - tall) \ 2), width, lines, menu, nil);
+}
+
+// A new game: its seed, typed or tapped, if it is to be a dungeon known
+// (the same seed is the same dungeon), or none for any dungeon.
 def DIGITS = "1234567890";
 fun seed(menu, cols, rows) {
   cover(cols, rows);
@@ -685,6 +801,7 @@ fun seed(menu, cols, rows) {
   var y = math.max(1, (rows - 6 - 3 * tall) \ 2);
   screen.print(x, y, "The seed of the new game", palette.white);
   screen.print(x, y + 2, menu.text .. "_", palette.yellow4);
+  if menu.text == "" { screen.print(x + 2, y + 2, "none: any dungeon", palette.grey2); }
   var keys = for i in range(#DIGITS) { [DIGITS[i], DIGITS[i]] };
   keys->push(["←", "backspace"]);
   for i, one in keys {
@@ -700,12 +817,12 @@ fun seed(menu, cols, rows) {
 fun pause(game, menu, x, y, width, tiled) {
   box(x, y, width, [
     ["Lucerna", palette.white], ["", nil],
-    ["help and commands", palette.grey4, "?"],
-    ["messages", palette.grey4, "m"],
-    ["tiles: %(if tiled { "on" } else { "off" })", palette.grey4, "f2"],
-    ["layout: %(layout.name)", palette.grey4, "f3"],
-    ["to the title", palette.grey4, "t"],
-    ["save and leave", palette.grey4, "q"]
+    ["help and commands", palette.grey4, "?", signed("?", "?")],
+    ["messages", palette.grey4, "m", signed("m", "ä")],
+    ["tiles: %(if tiled { "on" } else { "off" })", palette.grey4, "f2", signed("f2", "▒")],
+    ["layout: %(layout.name)", palette.grey4, "f3", signed("f3", "≡")],
+    ["to the title", palette.grey4, "t", signed("t", "«")],
+    ["save and leave", palette.grey4, "q", signed("q", "←")]
   ], menu, nil);
 }
 
@@ -791,6 +908,8 @@ fun replayBar(game, x, y, width, speed) {
 }
 
 // The end of a game, won or lost.
+// A game watched again has no choices here (`menu` is nil): the replay
+// has controls of its own.
 fun ending(game, menu, x, y) {
   var hero = game.hero;
   var by = if hero.killer == nil { "something" } else if hero.killer == hero { "your own hand" } else { hero.killer.name->replace("the ", "a ") };
@@ -799,15 +918,15 @@ fun ending(game, menu, x, y) {
   } else {
     [["You die on depth %(game.level.depth),", palette.white], ["killed by %(by) after %(hero.turns) turns.", palette.white]]
   };
-  lines ..= [["", nil], ["play again", palette.indigo2, "n"], ["replay", palette.indigo2, "r"], ["leave", palette.indigo2, "q"]];
+  if menu != nil { lines ..= [["", nil], ["play again", palette.indigo2, "n", signed("n", ">")], ["replay", palette.indigo2, "r", signed("r", "«")], ["leave", palette.indigo2, "q", signed("q", "←")]]; }
   var width = 0;
   for line in lines { width = math.max(width, #line[0] + 3); }
   // No way back from here: the box has no line for it.
-  box(x - width \ 2, y - (2 + 3 * layout.tall) \ 2, width, lines, menu, false);
+  box(x - width \ 2, y - (2 + (if menu != nil { 3 * layout.tall } else { 0 })) \ 2, width, lines, menu, false);
 }
 
 return [
-  page = page, arrange = arrange, arranged = arranged, LAYOUTS = LAYOUTS, buttons = buttons, replayCommands = replayCommands, aimCommands = aimCommands, letterIndex = letterIndex, moves = moves, pause = pause, title = title, seed = seed, used = used, played = played, picture = picture, heroLook = heroLook, breedLook = breedLook, itemLook = itemLook, trapLook = trapLook, kind = kind, PAD = PAD, helpPages = helpPages, cover = cover, height = height, helpScreen = helpScreen, pointed = pointed, choice = choice, choices = choices, label = label, pages = pages, pick = pick, load = load,
+  page = page, arrange = arrange, arranged = arranged, LAYOUTS = LAYOUTS, buttons = buttons, replayCommands = replayCommands, aimCommands = aimCommands, letterIndex = letterIndex, moves = moves, pause = pause, title = title, replays = replays, seed = seed, focused = focused, focusOn = focusOn, focusOff = focusOff, focusKey = focusKey, focusMove = focusMove, focusDraw = focusDraw, used = used, played = played, picture = picture, heroLook = heroLook, breedLook = breedLook, itemLook = itemLook, trapLook = trapLook, kind = kind, PAD = PAD, helpPages = helpPages, cover = cover, height = height, helpScreen = helpScreen, pointed = pointed, choice = choice, choices = choices, label = label, pages = pages, pick = pick, load = load,
   COMMANDS = COMMANDS, sideCommands = sideCommands, REPLAY_COMMANDS = REPLAY_COMMANDS, progress = progress, replayBar = replayBar,
   begin = begin, hit = hit, button = button, wrap = wrap,
   LISTED = LISTED, Log = Log, sidebar = sidebar, pack = pack, aiming = aiming, messages = messages, ending = ending];
