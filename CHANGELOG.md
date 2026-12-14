@@ -5,6 +5,10 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.68.3 (2026-12-14)
+
+- Avernus: icons of the interface drawn again, the arrows in one style after Hauberk's font: auto, to the start and the two steps of a replay are chevrons, back and the two level steps are arrows; the pack is a chest, and the messages are a scroll, no longer like the menu
+
 ## 0.68.2 (2026-12-14)
 
 - Avernus: more tiles after the signs of Hauberk's font: the dagger, the sword (with a smaller hilt), the torch on a wall, the grass and the barricade, now a barrel; the chilling mace has a spiked head and the fungus is a pair of mushrooms. The sling and the three armours follow that font too
