@@ -121,14 +121,14 @@ OPEN_DOOR = [
     "dW.....d",
 ]
 STAIRS = [
+    "ee......",
+    "EE......",
+    "EEee....",
+    "EEEE....",
+    "EEEEee..",
+    "EEEEEE..",
+    "EEEEEEee",
     "EEEEEEEE",
-    "eeeeeeee",
-    "..EEEEEE",
-    "..eeeeee",
-    "....EEEE",
-    "....eeee",
-    "......EE",
-    "......ee",
 ]
 def torch(flame):
     rows = [list(r) for r in WALL]
