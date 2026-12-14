@@ -139,6 +139,61 @@ LOOPS = {
 SEAM = 0.4   # Seconds of the end blended into the start.
 
 
+# The tunes (sounds/tune-*.wav), played again and again where there is
+# music: beats a minute, then voices that sound together, each a wave,
+# how loud, and its notes as "name:beats" ("-" is a rest; A4 is 440 Hz,
+# "#" a half step up, "b" one down). The voices must be as long as each
+# other: the tune goes round with no seam.
+TUNES = {
+    # The title screen: A minor, slow, a little sad.
+    "title": (84, [
+        ("square", 0.30, "A4:1.5 B4:.5 C5:2  A4:1 F4:1 A4:2  G4:1 C5:1 E5:2  D5:1 B4:1 G4:2 "
+                         "A4:1.5 B4:.5 C5:1 E5:1  F5:2 C5:1 A4:1  B4:2 G#4:1 E4:1  E4:3 -:1"),
+        ("triangle", 0.55, "A2:2 E3:2  F2:2 C3:2  C3:2 G3:2  G2:2 D3:2  A2:2 E3:2  F2:2 C3:2  E2:2 B2:2  E2:2 E3:1 -:1"),
+    ]),
+    # The hero is dead: D minor, falling.
+    "death": (56, [
+        ("square", 0.25, "D4:2 F4:2  D4:1 C4:1 Bb3:2  G3:2 Bb3:2  A3:3 -:1"),
+        ("triangle", 0.55, "D2:4  Bb1:4  G1:4  A1:3 -:1"),
+    ]),
+    # Out of the dungeon: C major, rising.
+    "win": (112, [
+        ("square", 0.30, "C5:1 E5:1 G5:2  A5:1 G5:1 F5:2  E5:1 G5:1 C6:2  A5:1 B5:1 C6:2"),
+        ("triangle", 0.55, "C3:2 G2:2  A2:2 F2:2  C3:2 G2:2  F2:1 G2:1 C3:2"),
+    ]),
+}
+STEPS = {"C": -9, "D": -7, "E": -5, "F": -4, "G": -2, "A": 0, "B": 2}
+
+
+def pitch(name):
+    step = STEPS[name[0]] + name.count("#") - name.count("b")
+    octave = int(name[-1])
+    return 440.0 * 2 ** ((step + 12 * (octave - 4)) / 12)
+
+
+def tune(beats, voices, rng):
+    beat = 60.0 / beats
+    total = []
+    for wave_, volume, notes in voices:
+        parts = []
+        for note in notes.split():
+            name, length = note.split(":")
+            seconds = float(length) * beat
+            if name == "-":
+                parts.append(("rest", 0, 0, seconds, 0, 0))
+            else:
+                hz = pitch(name)
+                # Struck, then let go a little before the next.
+                parts.append((wave_, hz, hz, seconds * 0.85, volume, volume * 0.5))
+                parts.append(("rest", 0, 0, seconds * 0.15, 0, 0))
+        samples = render(parts, rng)
+        if len(total) < len(samples):
+            total += [0.0] * (len(samples) - len(total))
+        for i, sample in enumerate(samples):
+            total[i] += sample
+    return total
+
+
 def mix(layers, rng):
     count = int(LOOP * RATE)
     total = [0.0] * count
@@ -200,6 +255,8 @@ def main():
         write(folder, name, render(parts, random.Random(name)))
     for name, layers in LOOPS.items():
         write(folder, "loop-" + name, mix(layers, random.Random(name)))
+    for name, (beats, voices) in TUNES.items():
+        write(folder, "tune-" + name, tune(beats, voices, random.Random(name)))
 
 
 if __name__ == "__main__":
