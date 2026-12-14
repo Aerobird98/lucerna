@@ -5,6 +5,10 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.86.2 (2026-12-14)
+
+- Avernus: the six tunes are fuller: a second voice, broken chords, a bass line and drums under each lead
+
 ## 0.86.1 (2026-12-14)
 
 - Avernus: in the tile view a barricade is the barred door of the font (cell 13) and a cage is `#`, as it is in characters; the two barrel signs are free for barrels
