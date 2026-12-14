@@ -43,6 +43,7 @@ import moves;
 import tactics;
 import terrain;
 import rules;
+import texts;
 
 def BREEDS = [
   rat = [
@@ -298,7 +299,7 @@ class Monster is turn.Actor {
       var bursts = self.breed.bursts;
       if bursts != nil {
         terrain.release(game, bursts.gas, self.x, self.y, bursts.volume);
-        if game->seesCell(game.hero, self.x, self.y) { game->say("%(self.Name) bursts in a cloud of %(terrain.GASES[bursts.gas].name)!"); }
+        if game->seesCell(game.hero, self.x, self.y) { game->say(texts.fill("message.bursts", [Monster = self.Name, gas = terrain.GASES[bursts.gas].name])); }
       }
       return;
     }
@@ -310,7 +311,7 @@ class Monster is turn.Actor {
     for mate in self.pack {
       if mate.asleep and mate->alive() {
         mate.asleep = false;
-        if game->sees(mate) { game->say("%(mate.Name) wakes up."); }
+        if game->sees(mate) { game->say(texts.fill("message.wakes", [Monster = mate.Name])); }
       }
     }
   }

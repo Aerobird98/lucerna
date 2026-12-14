@@ -7,6 +7,218 @@
 
 // American English, the language everything is written in first.
 def EN = [
+  // What the game tells in the log, by what it is about. Where a text
+  // has a `you` and an `it`, the first is said when the hero does it and
+  // the second when another is seen to. {Actor} is a name that begins a
+  // sentence ("The goblin"), {actor} one inside it ("the goblin").
+  message = [
+    afflicted = [it = "{Actor} is {name}.", seen = "{Actor} {seen}.", you = "You are {name}!"],
+    altar = [
+      cages = "Cages come down over the other altars.",
+      fire = "A click under the altar: flames burst out by the door!",
+      gas = "A click under the altar: {gas} hisses out by the door!"
+    ],
+    archive = [
+      died = "died on depth {depth} to {by}",
+      escaped = "escaped the dungeon",
+      left = "left on depth {depth}",
+      unfinished = "left unfinished"
+    ],
+    barrel = [
+      empty = "it is empty.",
+      gas = "{gas} hisses out!",
+      it = "{Actor} breaks a barrel open: {what}",
+      item = "something was kept in it.",
+      rolls = "The barrel rolls away.",
+      water = "water pours out over the floor.",
+      you = "You break the barrel open: {what}"
+    ],
+    barricade = [it = "{Actor} breaks a barricade down.", you = "You break the barricade down."],
+    blow = [lands = "{Actor} {verb} {target}."],
+    breathe = [it = "{Actor} breathes in the {gas}.", you = "You breathe in the {gas}."],
+    bursts = "{Monster} bursts in a cloud of {gas}!",
+    chasm = [it = "{Actor} falls into the chasm.", you = "You fall into the chasm!"],
+    chest = [
+      click = "A click in the lock",
+      it = "{Actor} opens a chest.",
+      locked = "The chest is locked. Its key must be somewhere on this level.",
+      open = "You open the chest: what it kept lies at your feet.",
+      unlock = "You unlock the chest; the key stays in the lock. What it kept lies at your feet."
+    ],
+    command = [noStairs = "You have not found the stairs yet.", nothing = "There is nothing to do here.", where = "Where? Pick a spot first."],
+    door = [
+      locked = "The door is locked. Its key must be somewhere on this level.",
+      secret = "{Actor} comes through a secret door!",
+      unlock = [it = "{Actor} unlocks the door.", you = "You unlock the door; the key stays in the lock. One of the things here is yours to take."]
+    ],
+    explosion = [
+      heard = "You hear an explosion.",
+      it = "{Actor} is caught in the explosion.",
+      seen = "The gas explodes!",
+      you = "You are caught in the explosion!"
+    ],
+    find = [door = "You find a secret door!", thing = "You find {what}.", trap = "You find {trap}!"],
+    fire = [it = "{Actor} catches fire.", you = "You catch fire!"],
+    flinch = [it = "{Actor} flinches from {target}.", you = "You flinch from {target}."],
+    floatAway = [many = "{Item} float away!", one = "{Item} floats away!"],
+    game = [
+      back = "Welcome back.",
+      cutShort = "The rest of the saved game does not fit this version: you go on from here.",
+      descend = "You go down to depth {depth}.",
+      die = "You die on depth {depth}.",
+      otherVersion = "The saved game is of another version of the game; a new one starts.",
+      replay = "A replay of your game: the sidebar and the bar below control it.",
+      trial = "A game to try things out: seed {seed}, from depth {depth}.",
+      win = "You find the way out of the dungeon. You win!"
+    ],
+    gasCloud = "A cloud of {gas} billows out.",
+    gloom = "The darkness here swallows your light.",
+    hiss = "You hear a hiss.",
+    identified = "{Before} is {item}.",
+    item = [
+      drop = [it = "{Actor} drops {item}.", you = "You drop {item}."],
+      dropInUse = "You cannot drop what you are using.",
+      familiar = "You know your {name} well now: {item}.",
+      flames = "Flames burst out.",
+      hits = "The {name} {verb} {target}.",
+      inUse = "You are already using it.",
+      isKnown = " It is {item}!",
+      key = "A key opens a locked door: walk into the door.",
+      misses = "The {name} misses {target}.",
+      noBow = "You have nothing to shoot with.",
+      noCharge = "The staff has no charge yet.",
+      noRoom = "There is no room here to drop anything.",
+      noShot = "There is no room to shoot there.",
+      noThrow = "There is no room to throw it there.",
+      putOn = [it = "{Actor} puts on {name}.{known}", you = "You put on {name}.{known}"],
+      quiver = [you = "You put {name} in your quiver."],
+      ready = [it = "{Actor} readies {name}.", you = "You will shoot with {name}."],
+      revealed = "It is {item}!",
+      shoot = [it = "{Actor} shoots {name}.", you = "You shoot {name}."],
+      spent = "The wand is spent.",
+      takeOff = [it = "{Actor} takes off {name}.", you = "You take off {name}."],
+      throw = [it = "{Actor} throws {name}.", you = "You throw {name}."],
+      throwInUse = "You cannot throw what you are using.",
+      turned = [it = "{Actor} turns {name} away.", you = "You turn {name} away."],
+      twoRings = "You already wear two rings.",
+      use = [it = "{Actor} {verb}s {name}.{known}", you = "You {verb} {name}.{known}"],
+      wasKnown = " It was {item}!",
+      wear = [it = "{Actor} puts on {name}.", you = "You are now wearing {name}."],
+      wield = [it = "{Actor} wields {name}.", you = "You are now wielding {name}."]
+    ],
+    look = [
+      remember = "You remember {name}.",
+      see = "You see {name}.",
+      standing = "You are standing on {ground}.",
+      unseen = "You have not seen that yet."
+    ],
+    magic = [
+      another = "Another {name} appears!",
+      appears = "{Actor} appears out of nowhere.",
+      blinks = "{Actor} blinks away.",
+      cleanse = [it = "{Actor}'s conditions are gone.", you = "Your conditions are gone."],
+      dig = [you = "The floor gives way under you."],
+      dread = [it = "A wave of dread rolls out from {actor}.", you = "A wave of dread rolls out from you."],
+      elsewhere = "You are somewhere else.",
+      enchant = [it = "{Actor}'s {name} glows.", you = "Your {name} glows for a moment."],
+      gone = "{Actor} is gone!",
+      heal = [it = "{Actor} looks healthier.", you = "Your wounds close."],
+      map = "An image of the level forms in your mind.",
+      pull = [it = "{Actor} is pulled closer.", you = "You are pulled off your feet."],
+      push = [it = "{Actor} is hurled back.", you = "You are hurled back."],
+      recharge = [it = "{Actor}'s staff hums with power.", none = "Nothing happens: you carry no staff.", you = "Your staff hums with power."],
+      reflect = [it = "{Actor} turns the bolt back!", you = "You turn the bolt back!"],
+      sink = [it = "{Actor} sinks through the floor.", you = "You sink through the floor."],
+      strength = [it = "{Actor} looks stronger.", you = "You feel stronger."],
+      studies = "{Actor} studies {item}.",
+      waver = "You feel your shape waver, and hold."
+    ],
+    move = [
+      bolt = [it = "{Actor} {verb}s a {bolt}!", you = "You {verb} a {bolt}!"],
+      byItself = "{Move} works by itself.",
+      cannot = "You cannot do that.",
+      does = "{Actor} {does}!",
+      emptySlot = "No move is in that slot. a: your moves.",
+      full = "You already use {slots} moves: take one off first.",
+      howl = [heard = "You hear a howl.", it = "{Actor} howls!", you = "You howl!"],
+      learn = [it = "{Actor} has learned to {verb}!", you = "You have learned to {verb}, from seeing it done! (a: your moves)"],
+      lunge = [it = "{Actor} lunges!", you = "You lunge!"],
+      make = "You {verb}!",
+      noStaff = "You have no staff to overcharge.",
+      notThere = "You cannot {verb} there.",
+      notYet = "You cannot {verb} again yet.",
+      off = "You no longer use {move}.",
+      on = "You now use {move}.",
+      overcharge = [it = "{Actor} forces a {bolt} out of its staff!", you = "You force a {bolt} out of your staff!"],
+      steal = [it = "{Actor} snatches {name} from your pack!", you = "You snatch {name} from {target}."],
+      unknown = "You do not know that move."
+    ],
+    mustBe = [its = "{Owner}'s {kind} must be {item}!", yours = "Your {kind} must be {item}!"],
+    pickUp = [
+      altar = "You leave {name} on its altar: step on it yourself to take it.",
+      burdened = " You are burdened.",
+      heavy = "You cannot carry {name} as well: it is too heavy.",
+      hold = " You hold it.",
+      it = "{Actor} picks up {name}.",
+      quiver = " It goes in your quiver.",
+      shoot = " You will shoot with it.",
+      slow = "You leave {name}: it would slow you down.",
+      wear = " You put it on.",
+      you = "You now have {item} ({place}).{ready}{burdened}"
+    ],
+    pilot = [
+      explored = "There is nothing left to explore here.",
+      hurt = "You are badly hurt: you stop fighting.",
+      lost = "You lose sight of {target}."
+    ],
+    pricked = [
+      byYou = "{Attacker} is pricked by your spikes.",
+      it = "{Attacker} is pricked by its spikes.",
+      you = "The spikes of {target}'s armour prick you."
+    ],
+    recovered = [it = "{Actor} is no longer {name}.", you = "You are no longer {name}."],
+    runic = [
+      burden = "Your {name} feels heavier.",
+      burn = [it = "{Actor}'s {name} bursts into flames!", you = "Your {name} bursts into flames!"],
+      mercy = [it = "{Actor} looks healthier.", you = "You look healthier."],
+      reflect = [it = "{Actor} is hurt in turn.", you = "You are hurt in turn."],
+      slain = "{Target} is slain.",
+      slay = "{Target} falls dead.",
+      speed = [it = "{Actor} strikes in a blur.", you = "You strike in a blur."]
+    ],
+    see = [many = "You see {count} {kind}s.", one = "You see a {kind}."],
+    shatters = "{Item} shatters.{known}",
+    threat = "Not now: you can see {monster}.",
+    trap = [
+      alarm = "{click}: a bell rings out!",
+      bell = "You hear a bell ring.",
+      click = [it = "{Actor} steps on a trap", you = "A click under your foot"],
+      fall = [it = "The floor opens under {actor}!", you = "The floor opens under your feet!"],
+      fire = "{click}: flames burst out!",
+      gas = "{click}: {gas} hisses out!"
+    ],
+    turnsInto = "{Monster} turns into {breed}!",
+    wakes = "{Monster} wakes up.",
+    walk = [
+      barricade = "A barricade of dry wood is in the way: fire clears it, or a pickaxe in your hand.",
+      burdened = "You carry too much to move.",
+      chasm = "There is a chasm in the way.",
+      chest = "An open chest is in the way.",
+      corner = "There is no room to step around the corner.",
+      deep = "The water is too deep.",
+      noStairs = "There are no stairs here.",
+      something = "Something is in the way.",
+      statue = "A statue is in the way.",
+      table = "A table is in the way.",
+      wall = "There is a wall in the way."
+    ],
+    water = [
+      douse = [it = "The water puts {actor} out.", you = "The water puts you out."],
+      swim = [dives = "{Actor} dives into the water.", flounders = "{Actor} flounders in the water.", you = "You are swimming."]
+    ],
+    welcome = "Welcome! Take the stairs down {times} times to get out."
+  ],
+
   // The commands of the game (ui.COMMANDS): the name on the button, a
   // shorter one where that does not fit, and what the help says of it.
   command = [
@@ -70,6 +282,8 @@ def EN = [
   screen = [
     back = "back",
     previous = "previous page     page {page} of {pages}",
+    unwatched = "Playing unwatched: game {game} of {games}",
+    restoring = "Restoring your game: {at} of {all} actions",
     next = "next page",
     times = " (x{count})"
   ],
@@ -251,4 +465,12 @@ fun fill(path, values) {
   return line;
 }
 
-return [EN = EN, LANGUAGES = LANGUAGES, use = use, used = used, has = has, get = get, fill = fill];
+// A text with its first letter made a capital: a name that begins a
+// sentence.
+fun capital(text) { return if #text == 0 { text } else { text[0]->upper() .. text[1:] }; }
+
+// A name with the article of something not met before: "a goblin", "an
+// archer". A matter of the language: English here.
+fun article(name) { return (if name[0] in ["a", "e", "i", "o", "u"] { "an " } else { "a " }) .. name; }
+
+return [capital = capital, article = article, EN = EN, LANGUAGES = LANGUAGES, use = use, used = used, has = has, get = get, fill = fill];
