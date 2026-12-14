@@ -5,6 +5,10 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.99.4 (2026-12-15)
+
+- Avernus, tidied with nothing changed in play: the play has a module of its own. `play.nox` holds the hero and the game (the state of a descent and all that happens in it, 1800 lines that read no key and draw nothing), and `main.nox` is what makes a game of it and puts it on the screen: the layout, saved games and replays, the keys, the mouse and the drawing. How the screen is laid out is `ui.FRAME`, which both read. The version a saved game goes by, `VERSION`, is in `play.nox` now. The screens over the map are one table, `SCREENS` of `main.nox`: for each, what a key does on it and how it is drawn, where a chain of thirty `if`s on the mode used to be; a new screen is a line there
+
 ## 0.99.3 (2026-12-15)
 
 - Avernus, tidied with nothing changed in play: the hero and a monster are both a `stats.Actor`, which holds what they are alike in (place, health, the numbers of a fighter, what they carry, wear and know, their moves) and how wounds close (`heal`, `whole`). `Hero` and `Monster` keep only what is theirs, and every place that healed by its own sum calls `heal`
