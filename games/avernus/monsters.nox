@@ -219,10 +219,7 @@ def SIGHT = rules.senses.itemSight;
 def FLEE_AT = rules.monsters.fleeAt;
 
 
-class Monster is turn.Actor {
-  var breed, x, y, hp, maxHp;
-  var name, Name, accuracy, defense, damage;
-  var hitVerb, missVerb, killVerb;
+class Monster is stats.Actor {
   var asleep = false;
   var fleeing = false;
   var away = false;     // Gone down to the next level (see Game.sink).
@@ -232,16 +229,6 @@ class Monster is turn.Actor {
   var healing = 0;
   var noticed = false;  // In the hero's sight at the last look.
   var goal;             // Where it wanders to, if it leads its pack.
-  var base, weapon, armour, lore, curiosity;
-  var strength, stealth, regen, awareness, wisdom, sight, darkvision, light, glow, load;   // See stats.refresh.
-  var rings = [];
-  var conditions = [];
-  var cooldowns = [=];  // Turn by turn of its own, when each move is ready again.
-  var moves, slots;     // Known and in use: see moves.nox.
-  var watched = [=];
-  var turns = 0;
-  var backpack = [];
-  var ranged, quiver;   // What it shoots with, and what it shoots (items.loaded).
   var guise;            // The breed it seems to be to a hero who sees
                         // things (a key of BREEDS), or nil.
 
@@ -326,9 +313,9 @@ class Monster is turn.Actor {
     if not hero->alive() { return nil; }
     self.turns += 1;
     self.healing += 1;
-    if self.healing >= self.regen and self.hp < self.maxHp and stats.heals(self) {
+    if self.healing >= self.regen and not self->whole() and stats.heals(self) {
       self.healing = 0;
-      self.hp += 1;
+      self->heal(1);
     }
     // Who cannot move stands: paralysed, or loaded beyond its strength.
     if stats.has(self, "paralysed") or items.immobile(self) { return actions.Rest(); }
