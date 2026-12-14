@@ -5,6 +5,10 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.94.9 (2026-12-14)
+
+- Avernus: a condition that harms the hero is told with an exclamation mark, as other sudden danger is ("You are poisoned!", "Your arms grow weak!"); one that helps, and what another is seen to suffer, keeps its full stop. The rule is in `games/avernus/texts.md`
+
 ## 0.94.8 (2026-12-14)
 
 - Avernus: the language can be chosen. `texts.ORDER` lists the languages the menu of the game steps through (F7, a line shown once there is more than one), `texts.following` gives the next one, and the choice is kept in the store file `avernus.language`. A game under way follows at once: `Game.named` gives the hero and every monster its name and verbs again, also when a saved game was left in another language. English is the only language so far, so nothing looks different yet
