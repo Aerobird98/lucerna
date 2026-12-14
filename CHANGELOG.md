@@ -5,10 +5,6 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
-## 0.95.1 (2026-12-14)
-
-- Avernus: the stepping stones are drawn with another sign of the font (cell 151: three stones in a row)
-
 ## 0.95.0 (2026-12-14)
 
 - Avernus: stepping stones. Where a lake would cut a part of the level off, the way through its deep water is a row of stones (the font's sign for them, grey on the dark water) and no longer shallow water: a dry way across, on which nothing is put out and nobody swims. `level.STONES` is the tile and the `crossing` of the lake in `level.POOLS`. Saved games of earlier versions are not continued
