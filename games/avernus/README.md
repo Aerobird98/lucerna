@@ -78,6 +78,10 @@ start (`replay`), at any speed, forward and back.
 - **Light and dark**: torches, the hero's lamp, dark rooms, and monsters
   that see farther in the dark than the hero does.
 - **Machines**: vaults with a key to find, altars, cages and traps.
+- **Moods**: a level may be damp (lakes), riven (chasms and bridges) or
+  hollow (caves), and says so when the hero comes there. A mood is a
+  line of `MOODS` in `level.nox` that sets, for its level, numbers that
+  are otherwise the same everywhere; never the same twice running.
 
 ## The files
 
@@ -97,7 +101,7 @@ start (`replay`), at any speed, forward and back.
 | `sounds.nox`, `sounds/` | What is heard for what happens, and the sound files. |
 
 What there is in the dungeon is data of its module (`BREEDS`, `KINDS`,
-`MOVES`, `CONDITIONS`, `BOLTS`, `GASES`, `TRAPS`, `BLUEPRINTS`, `PLANS`,
+`MOVES`, `CONDITIONS`, `BOLTS`, `GASES`, `TRAPS`, `BLUEPRINTS`, `PLANS`, `MOODS`,
 `COMMANDS`, `LAYOUTS`): a new monster, item or room is an entry there.
 
 ## Colours and pictures
@@ -190,8 +194,9 @@ new game another way, to try things out:
 ```
 
 Any of the three can be left out: the same dungeon every time, a deeper
-level to start on, and things in the pack (keys of `items.KINDS`). A game
-begun so is saved and played again like any other.
+level to start on, and things in the pack (keys of `items.KINDS`). A
+`"mood"` (a key of `level.MOODS`) sets what the first level is like. A
+game begun so is saved and played again like any other.
 
 ## Measuring
 

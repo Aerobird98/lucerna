@@ -46,6 +46,51 @@ def POOLS = [
   lake = [inside = DEEP, crossing = WATER, rim = WATER, tries = 2, chance = 0.6, last = true, size = [49, 27], floor = 20],
   chasm = [inside = CHASM, crossing = BRIDGE, rim = nil, tries = 1, chance = 0.4, last = false, size = [37, 21], floor = 20]
 ];
+// The mood of a level: what it is like as a whole. A mood sets, for its
+// level, numbers that are otherwise the same everywhere: `caves`, the
+// chance of a room being a cave, and `pools`, by the name of a pool what
+// of it is otherwise (more tries, a better chance, another size). `says`
+// is what the hero notices on coming there. One is drawn for every level
+// by its `frequency`, among those of its depth (`depth`, [first, last];
+// anywhere if left out) and, on the last level, not one with `last`
+// false; never the same as on the level before, but the plain one, which
+// is no mood at all. A new mood is a line here.
+def MOODS = [
+  plain = [name = "plain", frequency = 4],
+  damp = [
+    name = "damp", frequency = 2, depth = [2, 99], says = "The air is damp down here, and water drips somewhere.",
+    pools = [lake = [tries = 4, chance = 0.9]]
+  ],
+  riven = [
+    name = "riven", frequency = 2, depth = [2, 99], last = false, says = "The ground is cracked here, and a cold draught comes from below.",
+    pools = [chasm = [tries = 3, chance = 0.9], lake = [tries = 1, chance = 0.3]]
+  ],
+  hollow = [
+    name = "hollow", frequency = 2, depth = [2, 99], says = "The walls are rough here: caves that nobody built.",
+    caves = 0.6
+  ]
+];
+
+// The mood of a level of a depth (its key in MOODS), after one of the
+// mood `before` (nil: none).
+fun moodFor(dice, depth, last, before) {
+  var keys = [];
+  var total = 0;
+  for key, mood in MOODS {
+    if mood.depth != nil and (depth < mood.depth[0] or depth > mood.depth[1]) { continue; }
+    if last and mood.last == false { continue; }
+    if key == before and key != "plain" { continue; }
+    keys->push(key);
+    total += mood.frequency;
+  }
+  var roll = dice->int(1, total);
+  for key in keys {
+    roll -= MOODS[key].frequency;
+    if roll <= 0 { return key; }
+  }
+  return "plain";
+}
+
 // What the marks of a room drawn by hand (rooms.nox) are: the tile, and
 // whether a thing lies there to be found.
 def MARKS = [
@@ -97,15 +142,18 @@ class Level {
   var traps = [=];     // By cell index: the kind of the trap in the floor
                        // there (terrain.TRAPS), found or not.
   var caches = [];     // [x, y] where a room drawn by hand keeps a thing.
+  var mood;            // What the level is like: a key of MOODS.
   var machines = [];   // What machines.nox built here: [name, gate, size].
   var claimed;         // The cells of a machine that keeps its place to
                        // itself: its place in machines plus 1, or 0.
   var version = 0;     // Goes up with every change of a tile,
   var walking = 0;     // and this one when the cost of walking changes.
 
-  // last: no level below this one.
-  fun init(self, depth, width, height, dice, last) {
+  // last: no level below this one. mood: a key of MOODS.
+  fun init(self, depth, width, height, dice, last, mood) {
     self.depth = depth;
+    self.mood = mood;
+    var like = MOODS[mood];
     self.width = width;
     self.height = height;
     // Tries at a room in proportion to the area, so any size is as full,
@@ -123,7 +171,7 @@ class Level {
       if blocked(meaning.tile) { rock ..= mark; }
     }
     var made = rl.dungeon(width, height, dice, [
-      roomTries = width * height \ rules.levels.roomTries, roomSize = rules.levels.roomSize, caves = CAVES, plans = plans, planned = PLANNED, solid = rock,
+      roomTries = width * height \ rules.levels.roomTries, roomSize = rules.levels.roomSize, caves = if like.caves != nil { like.caves } else { CAVES }, plans = plans, planned = PLANNED, solid = rock,
       loopLength = LOOP
     ]);
     self.tiles = made.tiles;
@@ -176,7 +224,14 @@ class Level {
       }
     }
     self->setTile(self.stairs[0], self.stairs[1], STAIRS);
-    for name, pool in POOLS {
+    for name, usual in POOLS {
+      // As the mood of the level has it.
+      var pool = usual;
+      if like.pools != nil and like.pools[name] != nil {
+        pool = [=];
+        for key, value in usual { pool[key] = value; }
+        for key, value in like.pools[name] { pool[key] = value; }
+      }
       for i in range(pool.tries) {
         if (pool.last or not last) and dice->chance(pool.chance) { self->pour(dice, pool); }
       }
@@ -409,6 +464,6 @@ def NAMES = [
 return [
   WALL = WALL, FLOOR = FLOOR, DOOR = DOOR, OPEN_DOOR = OPEN_DOOR, STAIRS = STAIRS, SECRET_DOOR = SECRET_DOOR,
   TORCH = TORCH, FUNGUS = FUNGUS, GRASS = GRASS, VENT = VENT, LOCKED = LOCKED, ALTAR = ALTAR, CAGE = CAGE, BARRICADE = BARRICADE, WATER = WATER, DEEP = DEEP, CHASM = CHASM, BRIDGE = BRIDGE, TRAP = TRAP,
-  solid = solid, blocked = blocked, MARKS = MARKS, LIGHTS = LIGHTS,
+  solid = solid, blocked = blocked, MARKS = MARKS, LIGHTS = LIGHTS, MOODS = MOODS, moodFor = moodFor,
   LOOKS = LOOKS, NAMES = NAMES, TILES = TILES, FIRE_TILE = FIRE_TILE, OTHERS = OTHERS, MOVING = MOVING, Level = Level
 ];
