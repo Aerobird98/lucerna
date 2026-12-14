@@ -168,31 +168,26 @@ fun burst(game, x, y) {
   }
 }
 
-// Whoever steps on a trap springs it, the hero and monsters alike; the
-// hero knows of it from then on, if it was in sight.
-fun spring(game, actor) {
-  var map = game.level;
+// A trap of a kind goes off where an actor stands, whatever set it off:
+// `you` and `it` are how that is told, of the hero and of another.
+fun trip(game, actor, key, you, it) {
   var x = actor.x;
   var y = actor.y;
-  var key = map.traps[index(map, x, y)];
-  if key == nil or (map->tile(x, y) != level.FLOOR and map->tile(x, y) != level.TRAP) { return; }
   var trap = TRAPS[key];
   var hero = actor == game.hero;
-  game->count("floor trap springs: %(key) (%(if hero { "hero" } else { "monster" }))");
-  if hero or game->sees(actor) { map->setTile(x, y, level.TRAP); }
   game->sound(if trap.alarm == true { "alarm" } else { "trap" }, if trap.alarm == true { nil } else { actor });
   if trap.gas != nil {
     release(game, trap.gas, x, y, rules.terrain.trapGas);
-    game->report(actor, "A click under your foot: %(GASES[trap.gas].name) hisses out!", "%(actor.Name) steps on a trap: %(GASES[trap.gas].name) hisses out!");
+    game->report(actor, "%(you): %(GASES[trap.gas].name) hisses out!", "%(it): %(GASES[trap.gas].name) hisses out!");
   } else if trap.fire == true {
     burst(game, x, y);
-    game->report(actor, "A click under your foot: flames burst out!", "%(actor.Name) steps on a trap: flames burst out!");
+    game->report(actor, "%(you): flames burst out!", "%(it): flames burst out!");
   } else if trap.falls == true {
     game->report(actor, "The floor opens under your feet!", "The floor opens under %(actor.name)!");
     actor->hurt(game, game.dice->int(rules.combat.fall[0], rules.combat.fall[1]), [name = "a fall"]);
     if actor->alive() { game->sink(actor); }
   } else if trap.alarm == true {
-    game->say(if hero { "A click under your foot: a bell rings out!" } else if game->sees(actor) { "%(actor.Name) steps on a trap: a bell rings out!" } else { "You hear a bell ring." });
+    game->say(if hero { "%(you): a bell rings out!" } else if game->sees(actor) { "%(it): a bell rings out!" } else { "You hear a bell ring." });
     for monster in game.monsters {
       if monster != actor and monster->alive() and math.max(math.abs(monster.x - x), math.abs(monster.y - y)) <= rules.monsters.howl {
         if monster.asleep { monster->wake(game); }
@@ -202,6 +197,20 @@ fun spring(game, actor) {
       }
     }
   }
+}
+
+// Whoever steps on a trap springs it, the hero and monsters alike; the
+// hero knows of it from then on, if it was in sight.
+fun spring(game, actor) {
+  var map = game.level;
+  var x = actor.x;
+  var y = actor.y;
+  var key = map.traps[index(map, x, y)];
+  if key == nil or (map->tile(x, y) != level.FLOOR and map->tile(x, y) != level.TRAP) { return; }
+  var hero = actor == game.hero;
+  game->count("floor trap springs: %(key) (%(if hero { "hero" } else { "monster" }))");
+  if hero or game->sees(actor) { map->setTile(x, y, level.TRAP); }
+  trip(game, actor, key, "A click under your foot", "%(actor.Name) steps on a trap");
 }
 
 fun spread(game) {
@@ -390,6 +399,6 @@ fun describe(game, x, y) {
 }
 
 return [
-  GASES = GASES, TRAPS = TRAPS, CASKS = CASKS, lay = lay, spring = spring, index = index, harmful = harmful, release = release, ignite = ignite, burst = burst, catch = catch, touch = touch,
+  GASES = GASES, TRAPS = TRAPS, CASKS = CASKS, lay = lay, spring = spring, trip = trip, index = index, harmful = harmful, release = release, ignite = ignite, burst = burst, catch = catch, touch = touch,
   update = update, lights = lights, look = look, describe = describe
 ];

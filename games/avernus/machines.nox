@@ -9,7 +9,8 @@
 // - A feature is a tile, a pack of monsters or an item, and where in the
 //   site it goes (PLACES): "any" free cell, the one "far"thest from the
 //   hero's start, a "patch" or a "trail" of cells, or a "wall" that faces
-//   the site. A tile may come with a light.
+//   the site, or a "corner" of it. A tile may come with a light, and a
+//   chest with a trap (`rigged`, the chance of one).
 // - A blueprint that claims its site keeps it to itself: no other one
 //   that claims is built over it. What a level has is in its machines
 //   list, and the cells claimed are in its claimed field.
@@ -57,6 +58,19 @@ def BLUEPRINTS = [
     name = "barricaded room", site = "nook", size = [9, 30], claims = true, gate = level.BARRICADE, key = "incineration",
     count = fun(map, sites) { return 0.75; },
     features = [[item = true, where = "spread", count = 2]]
+  ],
+  // A chest in the corner of a room, some of them with a trap in the
+  // lock; and now and then one bound in iron, whose key is somewhere
+  // else on the level.
+  [
+    name = "chest", site = "room",
+    count = fun(map, sites) { return 1.5; },
+    features = [[tile = level.CHEST, where = "corner", rigged = 0.25]]
+  ],
+  [
+    name = "locked chest", site = "room", away = true, key = "key",
+    count = fun(map, sites) { return 0.4; },
+    features = [[tile = level.LOCKED_CHEST, where = "corner"]]
   ],
   // Goblins around their loot, awake, from where goblins live.
   [
@@ -152,6 +166,11 @@ def PLACES = [
       if best == nil or plan.away->get(cell[0], cell[1]) > plan.away->get(best[0], best[1]) { best = cell; }
     }
     return if best == nil { [] } else { [best] };
+  },
+  // A corner of the site: two walls behind, floor before (Level.nook).
+  corner = fun(plan, site, feature) {
+    var free = for cell in site.cells { if plan.map->nook(cell[0], cell[1], [corner = true]) { cell } };
+    return if #free == 0 { [] } else { [plan.dice->pick(free)] };
   },
   // A few cells apart from the way in, in the open where there is some.
   spread = fun(plan, site, feature) {
@@ -320,6 +339,11 @@ fun place(plan, site, feature, machine) {
   for spot in spots {
     if feature.tile != nil {
       map->setTile(spot[0], spot[1], feature.tile);
+      // A trap in it, of those that need no floor to open.
+      if feature.rigged != nil and plan.dice->chance(feature.rigged) {
+        var kinds = for key, trap in terrain.TRAPS { if trap.falls != true and (trap.depth == nil or map.depth >= trap.depth) { key } };
+        map.traps[terrain.index(map, spot[0], spot[1])] = plan.dice->pick(kinds);
+      }
       if feature.light != nil {
         var from = if #spot == 4 { [spot[2], spot[3]] } else { spot };
         map->shine(from[0], from[1], feature.light);
@@ -431,8 +455,12 @@ fun build(game) {
       }
       if site == nil { break; }
       construct(plan, blueprint, site);
-      // No place for what opens it: a plain door.
-      if blueprint.key != nil and not hold(plan, blueprint.key) { map->setTile(site.gate[0], site.gate[1], level.DOOR); }
+      // What it locked: its gate, or a chest on it.
+      var locks = if site.gate != nil { [site.gate] } else { for cell in site.cells { if map->tile(cell[0], cell[1]) == level.LOCKED_CHEST { cell } } };
+      // No place for what opens it: a plain door, a plain chest.
+      if blueprint.key != nil and #locks > 0 and not hold(plan, blueprint.key) {
+        for lock in locks { map->setTile(lock[0], lock[1], if site.gate != nil { level.DOOR } else { level.CHEST }); }
+      }
     }
   }
 }
