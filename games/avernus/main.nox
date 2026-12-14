@@ -2300,8 +2300,8 @@ fun key(name) {
     "throw" { menu = [mode = "throw", page = 0]; }
     "messages" { menu = [mode = "log"]; }
     "moves" { menu = [mode = "moves", page = 0]; }
-    "move1" { useMove(hero.slots[0]); }
-    "move2" { useMove(hero.slots[1]); }
+    "move1" { useMove(if #hero.slots > 0 { hero.slots[0] } else { nil }); }
+    "move2" { useMove(if #hero.slots > 1 { hero.slots[1] } else { nil }); }
     "search" { game->autopilot(autopilot.Search()); }
     "look" { menu = look(hero.x, hero.y); }
     "act" {
