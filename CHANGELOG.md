@@ -5,6 +5,10 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.99.3 (2026-12-15)
+
+- Avernus, tidied with nothing changed in play: the hero and a monster are both a `stats.Actor`, which holds what they are alike in (place, health, the numbers of a fighter, what they carry, wear and know, their moves) and how wounds close (`heal`, `whole`). `Hero` and `Monster` keep only what is theirs, and every place that healed by its own sum calls `heal`
+
 ## 0.99.2 (2026-12-15)
 
 - Avernus, tidied with nothing changed in play: an item is said in one place. A kind's sign is in `items.KINDS` beside the rest of it (`sign`; the tables of signs in `ui.nox` are gone), what goes for a whole category is `items.CATEGORIES` (what the pack calls using one, the verb and the sound of it, whether using one is the end of it, the sign of those with none of their own), and what an item does beyond a condition, a gas or a bolt is a function by its kind in the new `effects.nox`, which `Game.affect` looks up. A new potion or scroll is a kind, its texts and, if it does something new, a function

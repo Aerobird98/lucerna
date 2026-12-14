@@ -124,7 +124,7 @@ start (`replay`), at any speed, forward and back.
 | `level.nox`, `rooms.nox`, `machines.nox` | A level and how it looks; rooms drawn by hand; what a level has besides rooms. |
 | `monsters.nox`, `tactics.nox` | The breeds and how a monster thinks; how to fight, the same for everyone. |
 | `items.nox`, `effects.nox`, `magic.nox`, `runics.nox` | The kinds of items and what goes for a whole category; what an item does beyond a condition, a gas or a bolt, a function a kind; prefixes and suffixes; what runics do. |
-| `stats.nox`, `moves.nox` | What an actor is made of and the conditions; the moves. |
+| `stats.nox`, `moves.nox` | What the hero and a monster have in common (`Actor`), what an actor is made of and the conditions; the moves. |
 | `actions.nox`, `terrain.nox` | What actors do; gas, fire and traps. |
 | `autopilot.nox`, `sim.nox` | The pilots that play for the hero; many games played unwatched, to measure. |
 | `ui.nox` | The sidebar, the messages, the screens, the layouts, the commands and their hints. |

@@ -171,42 +171,36 @@ def directions = [
 if sim.plan(store.read(SIM)) == nil { texts.use(store.read(LANGUAGE) or "en"); }
 
 // The hero acts on orders: a key, or what the autopilot gives.
-class Hero is turn.Actor {
-  var x = 0;
-  var y = 0;
-  var hp = rules.hero.hp;
-  var maxHp = rules.hero.hp;
-  var name = texts.get("hero.name");
-  var Name = texts.get("hero.Name");
-  var accuracy = rules.hero.accuracy;
-  var defense = rules.hero.defense;
-  var damage = [rules.hero.damage[0], rules.hero.damage[1]];
-  // The hero's lamp: the light it carries everywhere.
-  var base = [
-    accuracy = rules.hero.accuracy, damage = [rules.hero.damage[0], rules.hero.damage[1]], defense = rules.hero.defense, speed = turn.NORMAL,
-    curiosity = rules.hero.curiosity, strength = rules.hero.strength, light = rules.hero.light, glow = palette.stone4
-  ];
-  var conditions = [];
-  var curiosity = 0;
-  var strength, stealth, regen, awareness, wisdom, sight, darkvision, light, glow, load;   // See stats.refresh.
-  var backpack = [];
-  var ranged;  // What it shoots with, and what it shoots: places of
-  var quiver;  // their own, as the hand's weapon has (items.loaded).
-  var rings = [];
-  var breed;   // None: the hero is no kind of monster.
-  var lore;
-  var hitVerb = texts.get("hero.hit");
-  var missVerb = texts.get("hero.miss");
-  var killVerb = texts.get("hero.kill");
+class Hero is stats.Actor {
   var order;
   var pilot;
   var clock = 0;
-  var turns = 0;
   var ready = true;   // Whether the hero may act this frame: once a frame.
-  var moves = [];      // Known and in use, and how often each was seen
-  var slots = [];      // made: see moves.nox.
-  var watched = [=];
-  var cooldowns = [=];
+  var killer;
+
+  // (The breed stays nil: the hero is no kind of monster.)
+  fun init(self) {
+    self.x = 0;
+    self.y = 0;
+    self.hp = rules.hero.hp;
+    self.maxHp = rules.hero.hp;
+    self.name = texts.get("hero.name");
+    self.Name = texts.get("hero.Name");
+    self.accuracy = rules.hero.accuracy;
+    self.defense = rules.hero.defense;
+    self.damage = [rules.hero.damage[0], rules.hero.damage[1]];
+    // The hero's lamp: the light it carries everywhere.
+    self.base = [
+      accuracy = rules.hero.accuracy, damage = [rules.hero.damage[0], rules.hero.damage[1]], defense = rules.hero.defense, speed = turn.NORMAL,
+      curiosity = rules.hero.curiosity, strength = rules.hero.strength, light = rules.hero.light, glow = palette.stone4
+    ];
+    self.curiosity = 0;
+    self.hitVerb = texts.get("hero.hit");
+    self.missVerb = texts.get("hero.miss");
+    self.killVerb = texts.get("hero.kill");
+    self.moves = [];
+    self.slots = [];
+  }
 
   fun nextAction(self, game) {
     if stats.has(self, "paralysed") { return actions.Rest(); }
@@ -243,9 +237,6 @@ class Hero is turn.Actor {
     if action == nil and self.pilot == pilot { self.pilot = nil; }
     return action;
   }
-  fun alive(self) { return self.hp > 0; }
-  var weapon, armour;    // Items of the pack, or nil.
-  var killer;
 
   fun hurt(self, game, damage, by) {
     self.hp = math.max(0, self.hp - damage);
@@ -802,10 +793,10 @@ class Game {
       "key" { return turn.fail(texts.get("message.item.key")); }
       "food" {
         // Eaten, a piece at a time; no one eats who has no wound.
-        if actor.hp >= actor.maxHp { return turn.fail(texts.get("message.item.whole")); }
+        if actor->whole() { return turn.fail(texts.get("message.item.whole")); }
         item.count -= 1;
         if item.count <= 0 { self->take(actor, item); }
-        actor.hp = math.min(actor.maxHp, actor.hp + rules.items.meat.heal);
+        actor->heal(rules.items.meat.heal);
         self->report(actor, texts.get("message.item.eat.you"), texts.fill("message.item.eat.it", [Actor = actor.Name]));
         return turn.succeed();
       }
@@ -1821,7 +1812,7 @@ class Game {
   fun heroActed(self) {
     var hero = self.hero;
     hero.turns += 1;
-    if hero.turns % math.max(1, math.round(hero.regen)) == 0 and hero.hp < hero.maxHp and stats.heals(hero) { hero.hp += 1; }
+    if hero.turns % math.max(1, math.round(hero.regen)) == 0 and not hero->whole() and stats.heals(hero) { hero->heal(1); }
     // Used long enough, a weapon or armour has no more secrets.
     for item in [hero.weapon, hero.armour] {
       if item != nil and not item.revealed {
