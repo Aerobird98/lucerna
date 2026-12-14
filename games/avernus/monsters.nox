@@ -466,8 +466,18 @@ class Monster is turn.Actor {
   }
 }
 
-// The breeds that live at a depth.
-fun kinds(depth) { return for name, breed in BREEDS { if breed.depth <= depth { breed } }; }
+// The breeds that live at a depth, to pick one from. On a level with a
+// mood, a breed is there as many times as the mood's `breeds` has it
+// (once if it says nothing): more of one kind there, or none.
+fun kinds(depth, mood) {
+  var weights = if mood != nil and level.MOODS[mood].breeds != nil { level.MOODS[mood].breeds } else { [=] };
+  var found = [];
+  for name, breed in BREEDS {
+    if breed.depth > depth { continue; }
+    for i in range(if weights[name] != nil { weights[name] } else { 1 }) { found->push(breed); }
+  }
+  return found;
+}
 
 // Puts a pack of a breed on free cells among [cells] (a list of [x, y]),
 // and returns it. size: [least, most] of them, the breed's own if nil.
@@ -513,7 +523,7 @@ fun spawn(game, breed, cells, asleep, size) {
 fun populate(game) {
   var map = game.level;
   var dice = game.dice;
-  var breeds = kinds(map.depth);
+  var breeds = kinds(map.depth, map.mood);
   // (The mood of a level may thin them: a cave has less floor to hold them.)
   var packs = #map.rooms \ rules.levels.packs.rooms + map.depth * rules.levels.packs.depth;
   var thinned = level.MOODS[map.mood].packs;
