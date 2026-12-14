@@ -5,6 +5,10 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.81.0 (2026-12-14)
+
+- `sound.loop(name, volume?, fade?)` plays a file again and again and fades to the volume asked for, and `sound.stop(name?, fade?)` fades one loop out, or all of them
+
 ## 0.80.2 (2026-12-14)
 
 - Avernus: the tile view is what the game starts in, and the view chosen with F2 is kept between games

@@ -282,6 +282,8 @@ int main(int argc, char **argv) {
         });
         Audio audio;
         script.setSoundPlayer([&audio](const std::string &file, double volume) { audio.play(file, volume); });
+        script.setSoundLooper(
+            [&audio](const std::string &file, double volume, double fade) { audio.loop(file, volume, fade); });
         // The game's files go into the user's folder for it, named after
         // the game's folder (games/avernus: .../Lucerna/avernus).
         if (!options.store.empty()) {
