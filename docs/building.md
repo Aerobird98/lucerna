@@ -84,7 +84,7 @@ README (`tests/smoke`).
 | --- | --- |
 | `src/core` | The grid, the pointer, the controller's keys, animation, and the algorithms of `rl`. No SDL and no Nox. |
 | `src/script` | The Nox VM and the modules it gives a game: `screen`, `rl`, `store`. |
-| `src/app` | The program: the window, the frame loop, the font and the drawing, with SDL3. |
+| `src/app` | The program: the window, the frame loop, the font, the drawing and the sounds, with SDL3. |
 | `lib` | The engine's modules written in Nox, built into the program: `turn`. |
 | `extern/nox` | Nox, as a submodule. |
 | `games/avernus` | The example game ([its own README](../games/avernus/README.md)). |

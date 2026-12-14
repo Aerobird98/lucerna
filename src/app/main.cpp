@@ -22,6 +22,7 @@
 #include "../core/pointer.hpp"
 #include "../core/utf8.hpp"
 #include "../script/script.hpp"
+#include "audio.hpp"
 #include "fonts.hpp"
 #include "icon.hpp"
 #include "view.hpp"
@@ -279,6 +280,8 @@ int main(int argc, char **argv) {
             SDL_free(data);
             return true;
         });
+        Audio audio;
+        script.setSoundPlayer([&audio](const std::string &file, double volume) { audio.play(file, volume); });
         // The game's files go into the user's folder for it, named after
         // the game's folder (games/avernus: .../Lucerna/avernus).
         if (!options.store.empty()) {
@@ -448,6 +451,7 @@ int main(int argc, char **argv) {
             script.setDisplay(shownOn());
             script.update(seconds);
             script.draw();
+            audio.update();
             if (script.quitRequested()) running = false;
 
             if (script.config() != shown) {

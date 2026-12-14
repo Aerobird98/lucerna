@@ -14,6 +14,7 @@ class OpenDoor {
   fun init(self, x, y) { self.x = x; self.y = y; }
   fun perform(self, game, actor) {
     game.level->setTile(self.x, self.y, level.OPEN_DOOR);
+    game->sound("door", actor);
     return turn.succeed();
   }
 }
@@ -26,6 +27,7 @@ class Clear {
   fun perform(self, game, actor) {
     game.level->setTile(self.x, self.y, level.FLOOR);
     game->report(actor, "You break the barricade down.", "%(actor.Name) breaks a barricade down.");
+    game->sound("smash", actor);
     return turn.succeed();
   }
 }
@@ -44,6 +46,7 @@ class Unlock {
     // here, but the one that plays, which chooses for itself.
     if actor == game.hero and actor.pilot != nil and not actor.pilot.plays { actor.pilot = nil; }
     game->report(actor, "You unlock the door; the key stays in the lock. One of the things here is yours to take.", "%(actor.Name) unlocks the door.");
+    game->sound("unlock", actor);
     return turn.succeed();
   }
 }
@@ -88,6 +91,7 @@ class Attack {
     var chance = if self.sure or runics.exposed(target) { 1 } else { actor.accuracy * rules.combat.dodge ** target.defense / 100 };
     if not game.dice->chance(chance) {
       game->tell(actor, target, "%(actor.Name) %(actor.missVerb) %(target.name).");
+      game->sound("miss", if target == game.hero { target } else { actor });
       return turn.succeed();
     }
     var damage = runics.hurt(game, target, actor, game.dice->int(actor.damage[0], actor.damage[1]));
@@ -95,6 +99,7 @@ class Attack {
     var verb = if target->alive() { actor.hitVerb } else { actor.killVerb };
     game->tell(actor, target, "%(actor.Name) %(verb) %(target.name).");
     game->flash(target.x, target.y, if target == game.hero { palette.red1 } else { palette.orange2 });
+    game->sound(if target == game.hero { "hurt" } else if target->alive() { "hit" } else { "kill" }, target);
     if target->alive() { game->landed(actor, target); }
     return turn.succeed();
   }

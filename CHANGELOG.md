@@ -5,6 +5,11 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.74.0 (2026-12-14)
+
+- A `sound` module: `sound.play(name, volume?)` plays a WAV file beside the game's script over whatever else plays, `sound.volume(volume?)` sets how loud all are. SDL mixes up to 16 at once; with nothing to play on, sounds are left out
+- Avernus: sounds for what happens (blows, doors, potions, scrolls, bolts, thrown and shot things, fire, explosions, traps, the stairs, death and the way out), 22 of them, made by `art/sounds.py` from square waves, triangle waves and noise. `sounds.nox` names them, and the menu of the game turns them off and on
+
 ## 0.73.0 (2026-12-14)
 
 - Avernus: the title has one line for a new game: it asks for a seed, and with none given the dungeon is any. Replay opens a list of the game that was left and the games gone by (those that ended, and those left for a new one; the last 8 are kept in the store), to choose which to watch

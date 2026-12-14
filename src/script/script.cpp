@@ -192,6 +192,7 @@ bool Script::load(const std::filesystem::path &main) {
     nox_open_libs(vm_);
     openScreen();
     openStore();
+    openSound();
     openRl(vm_);
     nox_set_step_limit(vm_, stepLimit_);
 
@@ -679,6 +680,54 @@ void Script::openStore() {
     };
     nox_new_library(vm_, "store", functions);
     nox_register_module(vm_, "store");
+}
+
+// The sound module: short sounds, WAV files beside the main script. The
+// host plays them (see setSoundPlayer); here a name is checked once.
+
+// sound.play(name, volume?): plays the file, as loud as volume (0 to 1,
+// 1 if left out) of the volume of all.
+int Script::soundPlay(NoxVM *vm, int) {
+    Script &script = of(vm);
+    size_t length = 0;
+    const char *text = nox_check_string(vm, 1, &length);
+    double volume = nox_opt_number(vm, 2, 1);
+    if (nox_has_error(vm)) return 0;
+    std::filesystem::path path = script.main_.parent_path() / std::string(text, length);
+    std::u8string wide = path.generic_u8string();
+    std::string name(reinterpret_cast<const char *>(wide.data()), wide.size());
+    if (!script.sounds_.contains(name)) {
+        std::string bytes;
+        if (path.extension() != ".wav") return nox_error_kind(vm, "argument", "a sound must be a .wav file");
+        if (!script.read(path, bytes)) return nox_error_kind(vm, "argument", "no sound file %s", name.c_str());
+        script.sounds_.insert(name);
+    }
+    volume = std::clamp(volume, 0.0, 1.0) * script.volume_;
+    if (script.player_ && volume > 0) script.player_(name, volume);
+    return 0;
+}
+
+// sound.volume(volume?): sets how loud all sounds are from now on (0 to
+// 1, 0 is silence), if given; the volume as it is.
+int Script::soundVolume(NoxVM *vm, int argc) {
+    Script &script = of(vm);
+    if (argc >= 1 && !nox_is_nil(vm, 1)) {
+        double volume = nox_check_number(vm, 1);
+        if (nox_has_error(vm)) return 0;
+        script.volume_ = std::clamp(volume, 0.0, 1.0);
+    }
+    nox_push_number(vm, script.volume_);
+    return 1;
+}
+
+void Script::openSound() {
+    static const NoxFunction functions[] = {
+        {"play", soundPlay, 1, 2},
+        {"volume", soundVolume, 0, 1},
+        {nullptr, nullptr, 0, 0},
+    };
+    nox_new_library(vm_, "sound", functions);
+    nox_register_module(vm_, "sound");
 }
 
 }  // namespace lucerna

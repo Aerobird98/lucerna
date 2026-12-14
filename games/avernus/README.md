@@ -94,6 +94,7 @@ start (`replay`), at any speed, forward and back.
 | `autopilot.nox`, `sim.nox` | The pilots that play for the hero; many games played unwatched, to measure. |
 | `ui.nox` | The sidebar, the messages, the screens, the layouts, the commands and their hints. |
 | `sheet.png`, `art/` | The font and the tiles in one picture, and what draws it. |
+| `sounds.nox`, `sounds/` | What is heard for what happens, and the sound files. |
 
 What there is in the dungeon is data of its module (`BREEDS`, `KINDS`,
 `MOVES`, `CONDITIONS`, `BOLTS`, `GASES`, `TRAPS`, `BLUEPRINTS`, `PLANS`,
@@ -129,6 +130,23 @@ python3 games/avernus/art/tiles.py
 
 A new item or trap gets its picture by being drawn there under its key;
 without one it stays the character it is in text.
+
+## Sounds
+
+What happens is heard: blows, doors, potions, bolts, traps, the stairs,
+the end. `SOUNDS` of `sounds.nox` names each (`hit`, `door`, `alarm`...)
+with its file in `sounds/` and how loud it plays; the rules ask for one
+by that name (`game->sound("door", actor)`), and it plays if it is the
+hero's doing or in sight. The menu of the game turns sounds off and on,
+and the choice is kept.
+
+The files are made by a script, not recorded: each sound is a few lines
+of square waves, triangle waves and noise in `art/sounds.py`, as an old
+sound chip would play them. After a change there:
+
+```
+python3 games/avernus/art/sounds.py
+```
 
 ## Layouts and controllers
 
