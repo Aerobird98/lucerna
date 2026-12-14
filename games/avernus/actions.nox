@@ -43,6 +43,20 @@ class Smash {
   }
 }
 
+// Opens a chest: a turn's work, and with a key if it is locked
+// (Game.open). The same for all.
+class Open {
+  var x, y;
+  fun init(self, x, y) { self.x = x; self.y = y; }
+  fun perform(self, game, actor) {
+    if game.level->tile(self.x, self.y) == level.LOCKED_CHEST and items.keyOf(actor) == nil {
+      return turn.fail("The chest is locked. Its key must be somewhere on this level.");
+    }
+    game->open(actor, self.x, self.y);
+    return turn.succeed();
+  }
+}
+
 // Opens a locked door with a key, which is used up. The same for all,
 // though a monster seldom walks into one.
 class Unlock {
@@ -207,6 +221,8 @@ class Walk {
         return turn.fail("A barricade of dry wood is in the way: fire clears it, or a pickaxe in your hand.");
       }
       level.BARREL { return turn.instead(Smash(x, y)); }
+      level.CHEST, level.LOCKED_CHEST { return turn.instead(Open(x, y)); }
+      level.OPEN_CHEST { return turn.fail("An open chest is in the way."); }
       level.CHASM {
         // No autopilot steps off the edge.
         if self.careful and actor == game.hero { return turn.fail("There is a chasm in the way."); }

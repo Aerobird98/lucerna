@@ -89,6 +89,10 @@ start (`replay`), at any speed, forward and back.
   thing, a gas or water (`CASKS` in `terrain.nox`). What stands about on
   a level is a line of `STREWN` in `level.nox`; the cobwebs of a cave are
   one of its mood.
+- **Chests** in the corners of rooms, opened by walking into them, with
+  a thing in each; some have a trap in the lock, and one bound in iron
+  wants a key from elsewhere on the level and keeps more. They are
+  machines (`machines.nox`).
 - **Moods**: a level may be flooded (a lake over a good part of it, with
   fords across), riven (a long chasm with bridges over it), hollow (one cave
   from end to end, with doors only in its narrows) or overgrown (fields of
