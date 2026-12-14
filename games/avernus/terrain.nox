@@ -149,6 +149,9 @@ def CASKS = [
   [frequency = 2, water = true]
 ];
 fun burns(tile) { return ASHES[tile] != nil; }
+// Stout wood is slow to catch from a fire beside it: the chance of that
+// is rules.terrain.spread times this (what is set alight burns all the same).
+def STOUT = [(level.BARREL) = 0.3, (level.BROKEN) = 0.3, (level.TABLE) = 0.3, (level.CHAIR) = 0.3];
 
 // Sets a cell alight, if it can burn: grass and wood burn longer.
 fun ignite(game, x, y) {
@@ -294,7 +297,7 @@ fun burn(game) {
         var y = at[1] + dy;
         var near = index(map, x, y);
         if map.gas[near] != nil and GASES[map.gas[near].kind].explodes { explode(game, near); }
-        if burns(map->tile(x, y)) and map.fire[near] == nil and dice->chance(SPREAD) { ignite(game, x, y); }
+        if burns(map->tile(x, y)) and map.fire[near] == nil and dice->chance(SPREAD * (STOUT[map->tile(x, y)] or 1)) { ignite(game, x, y); }
       }
     }
     if pair[1] <= 1 {
@@ -400,6 +403,6 @@ fun describe(game, x, y) {
 }
 
 return [
-  GASES = GASES, TRAPS = TRAPS, CASKS = CASKS, lay = lay, spring = spring, trip = trip, index = index, harmful = harmful, release = release, ignite = ignite, burst = burst, catch = catch, touch = touch,
+  GASES = GASES, TRAPS = TRAPS, CASKS = CASKS, lay = lay, spring = spring, trip = trip, index = index, harmful = harmful, release = release, burns = burns, ignite = ignite, burst = burst, catch = catch, touch = touch,
   update = update, lights = lights, look = look, describe = describe
 ];
