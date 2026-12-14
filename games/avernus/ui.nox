@@ -808,16 +808,19 @@ fun seed(menu, cols, rows) {
 
 // The menu of the game itself.
 fun pause(game, menu, x, y, width, loud, music) {
-  box(x, y, width, [
+  var lines = [
     [texts.get("menu.title"), palette.white], ["", nil],
     [texts.get("menu.help"), palette.grey4, "?", signed("?", "?")],
     [texts.get("menu.messages"), palette.grey4, "m", signed("m", "ä")],
     [texts.fill("menu.layout", [name = texts.get("layout.%(layout.name)")]), palette.grey4, "f3", signed("f3", "≡")],
     [texts.fill("menu.sound", [state = texts.get(if loud { "common.on" } else { "common.off" })]), palette.grey4, "f4", signed("f4", "≈")],
-    [texts.fill("menu.music", [where = texts.get("music.%(music)")]), palette.grey4, "f6", signed("f6", "~")],
-    [texts.get("menu.toTitle"), palette.grey4, "t", signed("t", "«")],
-    [texts.get("menu.save"), palette.grey4, "q", signed("q", "←")]
-  ], menu, nil);
+    [texts.fill("menu.music", [where = texts.get("music.%(music)")]), palette.grey4, "f6", signed("f6", "~")]
+  ];
+  // The language can be chosen where there is more than one.
+  if #texts.ORDER > 1 { lines->push([texts.fill("menu.language", [name = texts.get("language")]), palette.grey4, "f7", signed("f7", "A")]); }
+  lines->push([texts.get("menu.toTitle"), palette.grey4, "t", signed("t", "«")]);
+  lines->push([texts.get("menu.save"), palette.grey4, "q", signed("q", "←")]);
+  box(x, y, width, lines, menu, nil);
 }
 
 

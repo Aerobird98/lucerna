@@ -56,6 +56,7 @@ def REPORT = "avernus.report"; // and what came of them.
 def SAVE = "avernus.save";   // The saved game (see Game.save).
 def SNAPSHOT = "avernus.snapshot";   // A copy of it at a late action.
 def SOUND = "avernus.sound";   // "off" where the player wants no sounds.
+def LANGUAGE = "avernus.language";   // The language chosen: a key of texts.LANGUAGES.
 def MUSIC = "avernus.music";   // Where music plays: a line of sounds.MUSIC.
 def GAMES = "avernus.games";   // The games gone by, newest first (see archive),
 def GAME = "avernus.game.";    // and the actions of each, by its number.
@@ -164,6 +165,10 @@ def directions = [
   pad2_upleft = [-1, -1], pad2_upright = [1, -1], pad2_downleft = [-1, 1], pad2_downright = [1, 1]
 ];
 
+// The language chosen before (the menu of the game), or English. Games
+// played unwatched are always in English: what they count goes by name.
+if sim.plan(store.read(SIM)) == nil { texts.use(store.read(LANGUAGE) or "en"); }
+
 // The hero acts on orders: a key, or what the autopilot gives.
 class Hero is turn.Actor {
   var x = 0;
@@ -261,6 +266,7 @@ class Game {
   var light;          // The light on every cell (rl.light), as of the last look.
   var gloomy = false; // Whether the hero stood in a dark room then.
   var camera = [x = 0, y = 0];   // The level cell at the top left of the view.
+  var tongue;         // The language its names are in (see named).
   var monsters = [];
   var exiles = [];      // Monsters gone down ahead of the hero: [depth, monster].
   var won = false;
@@ -1798,6 +1804,27 @@ class Game {
     self.hero.clock = STEP_TIME;
   }
 
+  // Names everyone anew in the language in use: an actor keeps its name
+  // and the verbs of its blows, so those of a game begun or saved in
+  // another language are taken again.
+  fun named(self) {
+    self.tongue = texts.used();
+    var hero = self.hero;
+    hero.name = texts.get("hero.name");
+    hero.Name = texts.get("hero.Name");
+    hero.hitVerb = texts.get("hero.hit");
+    hero.missVerb = texts.get("hero.miss");
+    hero.killVerb = texts.get("hero.kill");
+    var all = self.monsters[:];
+    for exile in self.exiles { all->push(exile[1]); }
+    for monster in all {
+      monster->disguise(monster.guise);
+      monster.hitVerb = monster.breed.verb;
+      monster.missVerb = texts.get("blow.misses");
+      monster.killVerb = texts.get("blow.kills");
+    }
+  }
+
   fun look(self) {
     var hero = self.hero;
     var sight = math.max(1, math.ceil(hero.sight));
@@ -2429,6 +2456,12 @@ fun menuKey(name) {
         sounds.setTunes(sounds.MUSIC[(sounds.MUSIC->find(sounds.tunes()) + 1) % #sounds.MUSIC]);
         store.write(MUSIC, sounds.tunes());
       }
+      "f7" {
+        if #texts.ORDER > 1 {
+          texts.use(texts.following());
+          store.write(LANGUAGE, texts.used());
+        }
+      }
       "q" { leave(); }
     }
     return;
@@ -2797,6 +2830,7 @@ fun update(seconds) {
     simulate();
     return;
   }
+  if game.tongue != texts.used() { game->named(); }
   // What the place sounds like: by the mood of the level, but not on the
   // title screen, at the end, or while a saved game is caught up with.
   var quiet = game.restoring or (menu != nil and menu.mode in ["title", "seed", "replays", "ending"]);
@@ -2977,7 +3011,7 @@ fun draw() {
     "log" { ui.messages(game, menu, left, top, width, ROWS - top - 1); }
     "target" { ui.aiming(game, menu, SIDEBAR + 1, LOG_ROWS, math.min(58, VIEW_WIDTH - 2), description); }
     "moves" { ui.moves(game, menu, left, top, width); }
-    "pause" { ui.pause(game, menu, middle - 12, math.max(1, (ROWS - ui.height(2, 7)) \ 2), 24, sounds.enabled(), sounds.tunes()); }
+    "pause" { ui.pause(game, menu, middle - 12, math.max(1, (ROWS - ui.height(2, if #texts.ORDER > 1 { 8 } else { 7 })) \ 2), 24, sounds.enabled(), sounds.tunes()); }
     "title" { ui.title(menu, COLS, ROWS, saved, saved or #gone > 0); }
     "replays" { ui.replays(menu, COLS, ROWS, saved, gone); }
     "seed" { ui.seed(menu, COLS, ROWS); }
