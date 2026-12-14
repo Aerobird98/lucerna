@@ -29,6 +29,7 @@ import json;
 import serial;
 import sim;
 import rules;
+import sounds;
 
 // The screen, as the layout in use has it (see ui.LAYOUTS and arrange).
 var COLS = 80;
@@ -53,6 +54,7 @@ def SIM = "avernus.sim";       // Asks for games played unwatched (see sim.nox),
 def REPORT = "avernus.report"; // and what came of them.
 def SAVE = "avernus.save";   // The saved game (see Game.save).
 def SNAPSHOT = "avernus.snapshot";   // A copy of it at a late action.
+def SOUND = "avernus.sound";   // "off" where the player wants no sounds.
 def GAMES = "avernus.games";   // The games gone by, newest first (see archive),
 def GAME = "avernus.game.";    // and the actions of each, by its number.
 def KEPT = rules.pace.kept;    // How many of them are kept.
@@ -92,6 +94,9 @@ fun arrange(name) {
   VIEW_HEIGHT = ROWS - LOG_ROWS;
   screen.open([cols = COLS, rows = ROWS, scale = layout.scale, sheet = "sheet.png", title = "Lucerna: Avernus"]);
 }
+
+// Sounds play unless the player turned them off (the menu of the game).
+sounds.set(store.read(SOUND) != "off");
 
 // The layout chosen before, or the one that suits what the game runs on.
 fun chosen() {
@@ -514,6 +519,15 @@ class Game {
 
   // Says what an actor did, if the hero is there to see it: "You drink",
   // "The goblin drinks".
+  // What happens is heard (sounds.SOUNDS), if it is the hero's doing or
+  // in sight (`actor` nil: wherever it is); not in a game played
+  // unwatched, nor while one is played again at once.
+  fun sound(self, name, actor) {
+    if self.simulated or self.restoring or self.seek != nil { return; }
+    if actor != nil and actor != self.hero and not self->sees(actor) { return; }
+    sounds.play(name);
+  }
+
   fun report(self, actor, you, it) {
     if actor == self.hero { self->say(you); } else if self->sees(actor) { self->say(it); }
   }
@@ -573,6 +587,7 @@ class Game {
     if actor == self.hero {
       var burdened = if actor.load > actor.strength { " You are burdened." } else { "" };
       self.log->add("You now have %(held->name(self.lore)) (%(ui.label(actor.backpack->find(held)))).%(ready)%(burdened)");
+      self->sound("pickup", actor);
     } else if self->sees(actor) {
       self->say("%(actor.Name) picks up %(name).");
     }
@@ -745,6 +760,7 @@ class Game {
     var news = self->witnessItem(actor, item, actor.x, actor.y);
     var known = if news { " It is %(plain(item->name(self.lore)))!" } else { "" };
     self->report(actor, "You %(verb) %(name).%(known)", "%(actor.Name) %(verb)s %(name).%(known)");
+    self->sound(if verb == "drink" or verb == "read" { verb } else { "zap" }, actor);
     if kind.bolt != nil { self->bolt(actor, items.BOLTS[kind.bolt], target); } else { self->affect(actor, item, target); }
     return turn.succeed();
   }
@@ -1211,6 +1227,7 @@ class Game {
     }
     var name = item->name(self.lore);
     self->report(actor, "You throw %(name).", "%(actor.Name) throws %(name).");
+    self->sound("throw", actor);
     self.loop->show(turn.Missile(for cell in path { self->onScreen(cell[0], cell[1]) }, ui.itemLook(item, self.lore)[0], ui.itemLook(item, self.lore)[1], FLIGHT));
     var end = path[-1];
     if hit != nil and runics.reflects(self, hit) {
@@ -1256,6 +1273,7 @@ class Game {
     var path = flight.path;
     if #path == 0 { return turn.fail("There is no room to shoot there."); }
     self->count("%(self->who(actor)) shoots %(ammo.key)");
+    self->sound("shoot", actor);
     var kind = ammo.kind;
     ammo.count -= 1;
     if ammo.count <= 0 { self->take(actor, ammo); }
@@ -1293,7 +1311,10 @@ class Game {
     var seen = self.seen->get(x, y) == 1;
     var news = self->witnessItem(actor, item, x, y);
     var known = if news { " It was %(item->name(self.lore))!" } else { "" };
-    if seen { self->say("%(name[0]->upper() .. name[1:]) shatters.%(known)"); }
+    if seen {
+      self->say("%(name[0]->upper() .. name[1:]) shatters.%(known)");
+      self->sound("shatter", nil);
+    }
     for dy in range(-1, 2) {
       for dx in range(-1, 2) {
         if self.seen->get(x + dx, y + dy) == 1 { self->flash(x + dx, y + dy, item->color(self.lore)).wait = wait; }
@@ -1587,6 +1608,7 @@ class Game {
       self.over = true;
       self->save();
       self->say("You die on depth %(self.level.depth).");
+      self->sound("death", nil);
     }
   }
 
@@ -1603,6 +1625,7 @@ class Game {
       self.won = true;
       self->save();
       self->say("You find the way out of the dungeon. You win!");
+      self->sound("win", nil);
       return;
     }
     // A key stays on its level.
@@ -1613,12 +1636,14 @@ class Game {
     }
     self->enter(self.level.depth + 1);
     self->say("You go down to depth %(self.level.depth).");
+    self->sound("stairs", nil);
     self->watch();
   }
 
   // Down a chasm: whoever falls lands on the next level, hurt (see sink).
   fun fall(self, actor) {
     self->report(actor, "You fall into the chasm!", "%(actor.Name) falls into the chasm.");
+    self->sound("fall", actor);
     actor->hurt(self, self.dice->int(rules.combat.fall[0], rules.combat.fall[1]), [name = "a fall"]);
     if actor->alive() { self->sink(actor); }
   }
@@ -2281,6 +2306,10 @@ fun menuKey(name) {
       "m" { menu = [mode = "log"]; }
       "f2" { tiled = not tiled; ui.picture(tiled); }
       "f3" { relay(); }
+      "f4" {
+        sounds.set(not sounds.enabled());
+        store.write(SOUND, if sounds.enabled() { "on" } else { "off" });
+      }
       "q" { leave(); }
     }
     return;
@@ -2787,7 +2816,7 @@ fun draw() {
     "log" { ui.messages(game, menu, left, top, width, ROWS - top - 1); }
     "target" { ui.aiming(game, menu, SIDEBAR + 1, LOG_ROWS, math.min(58, VIEW_WIDTH - 2), description); }
     "moves" { ui.moves(game, menu, left, top, width); }
-    "pause" { ui.pause(game, menu, middle - 12, math.max(1, (ROWS - ui.height(2, 6)) \ 2), 24, tiled); }
+    "pause" { ui.pause(game, menu, middle - 12, math.max(1, (ROWS - ui.height(2, 7)) \ 2), 24, tiled, sounds.enabled()); }
     "title" { ui.title(menu, COLS, ROWS, saved, saved or #gone > 0); }
     "replays" { ui.replays(menu, COLS, ROWS, saved, gone); }
     "seed" { ui.seed(menu, COLS, ROWS); }

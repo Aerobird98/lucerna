@@ -1,0 +1,27 @@
+// The sounds of the game: what is heard for what happens. Each is a
+// file of sounds/ (made by art/sounds.py) and how loud it plays, 0 to 1.
+// The game asks for one by its name here (Game.sound), so another sound
+// for a thing is another line, and a thing with no line is silent.
+import sound;
+
+def SOUNDS = [
+  hit = ["hit", 0.6], hurt = ["hurt", 0.8], miss = ["miss", 0.5], kill = ["kill", 0.7],
+  pickup = ["pickup", 0.5], door = ["door", 0.5], unlock = ["unlock", 0.6], smash = ["break", 0.7],
+  drink = ["drink", 0.6], read = ["read", 0.6], zap = ["zap", 0.6],
+  throw = ["throw", 0.5], shoot = ["shoot", 0.5], shatter = ["shatter", 0.6],
+  explode = ["explode", 1], fire = ["fire", 0.6], trap = ["trap", 0.7], alarm = ["alarm", 0.7],
+  stairs = ["stairs", 0.6], fall = ["fall", 0.7], death = ["death", 0.9], win = ["win", 0.8]
+];
+
+// Whether sounds play at all: the player's choice.
+var on = true;
+fun set(value) { on = value; }
+fun enabled() { return on; }
+
+fun play(name) {
+  var one = SOUNDS[name];
+  if not on or one == nil { return; }
+  sound.play("sounds/%(one[0]).wav", one[1]);
+}
+
+return [SOUNDS = SOUNDS, play = play, set = set, enabled = enabled];
