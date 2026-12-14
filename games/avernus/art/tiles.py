@@ -1,14 +1,11 @@
 # Draws games/avernus/sheet.png, all the game draws with in one picture:
 # the font on top (art/font.png, 16 by 16 glyphs of 8 pixels: the 8 pixel
 # font of Bob Nystrom's Hauberk, see art/font.COPYRIGHT) and
-# the tiles under it, 8 pixels a side, in rows of 16. Most of what the
-# game shows is a sign of the font in a colour; the tiles are only what
-# the font has no sign for: the level's from tile 0 (see TILES in
-# level.nox), the icons of the commands from tile 32 (see COMMANDS in
-# ui.nox) and the buttons of a controller from tile 48 (see GLYPHS
-# there), the icons of a replay, and then the pictures of some items,
-# which the game finds by sprites.nox, written here too. Every colour is
-# one of palette.nox.
+# the tiles under it, 8 pixels a side, in rows of 16. What the game
+# shows is a sign of the font in a colour (a few signs of our own are
+# drawn into cells the font leaves empty, see SIGNS); the tiles are only
+# the buttons of a controller, from tile 0 (see GLYPHS in ui.nox). Every
+# colour is one of palette.nox.
 #
 #   python3 games/avernus/art/tiles.py
 import os
@@ -87,19 +84,10 @@ for ink, button in ["k1", "k2", "k3", "k4", "Ji", "eK", "75", "85", "65", "15"]:
 # character of the cell (code page 437) and gives them a colour.
 SIGNS = {
     224: ["........", "..###...", ".##.##..", ".#...#..", ".##.##..", "..###...", "........", "........"],  # vent
+    225: ["..###...", ".##.....", "##......", "##......", "##......", ".##...#.", "..####..", "........"],  # rest
+    226: ["........", ".##.##..", ".##.##..", ".##.##..", ".##.##..", ".##.##..", "........", "........"],  # pause
+    228: ["........", ".##.....", "#..#....", "#..####.", ".##..#.#", "........", "........", "........"],  # key
     230: ["...#....", "...#....", "........", "##.#.##.", "........", "...#....", "...#....", "........"],  # look
-}
-
-# The icons of the commands, in the order of ICONS in ui.nox.
-ICONS = {
-    "rest": ["..eee...", ".ee.....", "ee......", "ee......", "ee......", ".ee...e.", "..eeee..", "........"],
-}
-EMPTY = ["........"] * 8
-
-# The icons of a replay's controls, a row of their own after the buttons of
-# the controllers (REPLAY_COMMANDS in ui.nox counts them from 64).
-REPLAY = {
-    "pause": ["........", ".ee.ee..", ".ee.ee..", ".ee.ee..", ".ee.ee..", ".ee.ee..", "........", "........"],
 }
 
 # The buttons of a controller, in the order of GLYPHS in ui.nox: a letter
@@ -173,61 +161,8 @@ NINTENDO.update({
     "pad_start": on(DISC, "K", ["plus"], "e"), "pad_view": on(DISC, "K", ["minus"], "e"),
 })
 
-# The pictures of what lies on a level: the items and the traps, from
-# tile SPRITES on (the hero and the monsters are characters). Each has a legend of its own, a
-# character for a colour of palette.nox, so one shape drawn once serves
-# all its kind in their own colours (the arrows, the daggers).
-# The game finds a picture by the key of what it shows: this script
-# writes where each is into sprites.nox, so a new item or trap gets
-# its picture by being drawn here under its key (without one it stays
-# the character it is in text).
-def pic(legend, rows):
-    assert len(rows) == S and all(len(row) == S for row in rows), rows
-    return [[None if c == "." else COLOURS[legend[c]] for c in row] for row in rows]
-# The key, golden by the tint the game gives it.
-TINTED = {"W": "white", "G": "grey3"}
-CATEGORIES = {
-    "key": pic(TINTED, ["........", ".WW.....", "W..W....", "W..WWWWW", ".WW..W.W", "........", "........", "........"]),
-}
-KINDS = {}
-
-# The tiles stand still: of those drawn in frames only the first is on the
-# sheet. The game can move a tile (`MOVING` in level.nox, `moving` in
-# sprites.nox); to move one again, put all its frames here.
-TILES = []
-FIRST_ICON = 32
-assert len(TILES) <= FIRST_ICON
-TILES += [EMPTY] * (FIRST_ICON - len(TILES)) + list(ICONS.values())
-FIRST_GLYPH = 48
-assert len(TILES) <= FIRST_GLYPH
-TILES += [EMPTY] * (FIRST_GLYPH - len(TILES)) + list(GLYPHS.values()) + list(PLAYSTATION.values()) + list(NINTENDO.values())
-FIRST_REPLAY = FIRST_ICON + 64
-assert len(TILES) == FIRST_REPLAY
-TILES += list(REPLAY.values())
-SPRITES = len(TILES)
-where = {}
-moving = []
-for group, pictures in [("categories", CATEGORIES), ("kinds", KINDS)]:
-    where[group] = {}
-    for key, picture in pictures.items():
-        where[group][key] = len(TILES)
-        # A list of pictures is the frames of one that moves.
-        if isinstance(picture[0][0], list):
-            TILES.append(picture[0])
-        else:
-            TILES.append(picture)
-# A picture has to be seen on the black of a level: eight pixels or more
-# of it 3 to 1 against black.
-for i in range(SPRITES, len(TILES)):
-    assert sum(1 for row in TILES[i] for c in row if c is not None and contrast(c) >= 3) >= 8, i
-with open(os.path.join(here, "..", "sprites.nox"), "w", newline="\n") as out:
-    out.write("// Where the pictures of the items that have one\n")
-    out.write("// are among the tiles of the sheet, by their keys. Written by\n")
-    out.write("// art/tiles.py with the sheet: change it there, not here.\n")
-    out.write("return [\n")
-    groups = ["  %s = [%s]" % (group, ", ".join("%s = %d" % pair for pair in where[group].items()) or "=") for group in ["categories", "kinds"]]
-    groups.append("  // Those that move: [tile, frames, seconds a frame].\n  moving = [%s]" % ", ".join("[%d, %d, %s]" % one for one in moving))
-    out.write(",\n".join(groups) + "\n];\n")
+# The tiles: the buttons of three kinds of controller, a row each.
+TILES = list(GLYPHS.values()) + list(PLAYSTATION.values()) + list(NINTENDO.values())
 assert len(GLYPHS) == 16
 
 font = Image.open(os.path.join(here, "font.png")).convert("RGBA")
@@ -250,4 +185,4 @@ for i, tile in enumerate(TILES):
             if colour is not None:
                 image.putpixel((i % 16 * S + x, 16 * S + i // 16 * S + y), colour)
 image.save(os.path.join(here, "..", "sheet.png"))
-print(len(TILES), "tiles; icons from", FIRST_ICON, ":", " ".join(ICONS), "; glyphs from", FIRST_GLYPH, ":", " ".join(GLYPHS))
+print(len(TILES), "tiles:", " ".join(GLYPHS))
