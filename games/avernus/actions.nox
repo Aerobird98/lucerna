@@ -18,6 +18,18 @@ class OpenDoor {
   }
 }
 
+// Breaks down a barricade, with what clears one in the hand. The same
+// for all.
+class Clear {
+  var x, y;
+  fun init(self, x, y) { self.x = x; self.y = y; }
+  fun perform(self, game, actor) {
+    game.level->setTile(self.x, self.y, level.FLOOR);
+    game->report(actor, "You break the barricade down.", "%(actor.Name) breaks a barricade down.");
+    return turn.succeed();
+  }
+}
+
 // Opens a locked door with a key, which is used up. The same for all,
 // though a monster seldom walks into one.
 class Unlock {
@@ -174,7 +186,10 @@ class Walk {
         // blow all the same.
         if not swims and game->actorAt(x, y) == nil { return turn.fail("The water is too deep."); }
       }
-      level.BARRICADE { return turn.fail("A barricade of dry wood is in the way: only fire clears it."); }
+      level.BARRICADE {
+        if actor.weapon != nil and actor.weapon.kind.clears == true { return turn.instead(Clear(x, y)); }
+        return turn.fail("A barricade of dry wood is in the way: fire clears it, or a pickaxe in your hand.");
+      }
       level.CHASM {
         // No autopilot steps off the edge.
         if self.careful and actor == game.hero { return turn.fail("There is a chasm in the way."); }
@@ -262,7 +277,7 @@ fun load(saved, actor) {
 }
 
 return [
-  Walk = Walk, Attack = Attack, Search = Search, Use = Use, Throw = Throw, Drop = Drop, OpenDoor = OpenDoor,
+  Walk = Walk, Attack = Attack, Search = Search, Use = Use, Throw = Throw, Drop = Drop, OpenDoor = OpenDoor, Clear = Clear,
   Unlock = Unlock, Fall = Fall,
   Rest = Rest, Descend = Descend, save = save, load = load
 ];

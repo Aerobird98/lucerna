@@ -5,6 +5,11 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.71.0 (2026-12-14)
+
+- Avernus: a robe, the lightest armour, which goblin shamans and mages wear; and a pickaxe, a heavy and clumsy weapon that breaks down a barricade when walked into it in the hand. Saved games of older versions start anew
+- Avernus: throwing knives and the four kinds of arrows are signs of the font too; their pictures are gone from the sheet
+
 ## 0.70.0 (2026-12-14)
 
 - Avernus: with tiles on, the level, the items and the traps are drawn with the signs of the font in the colours of the palette: walls, doors, the wall with a torch, floor, waters, chasm, bridge, altar, cage, barricade, traps, weapons, armours, rings, staffs and wands. The pictures drawn for them are gone from the sheet; it keeps only what the font has no sign for
