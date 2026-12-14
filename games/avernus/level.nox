@@ -40,6 +40,10 @@ def STATUE = 25;     // Stone on a plinth: in the way, seen past.
 def TABLE = 26;      // In the way, seen over; wood, so it burns.
 def CHAIR = 27;      // Stepped past like bare floor; it burns too.
 def STONES = 28;     // Stepping stones through deep water: a dry way across.
+def BLOODWORT = 29;  // The stalk of a bloodwort: in the way, seen past. It
+                     // grows pods on the floor around it (terrain.grow).
+def PODS = 30;       // A pod of it: whoever steps on it bursts it, and it
+                     // heals those on it and beside it. Both burn.
 // What is on a level besides its rooms and corridors (torches, grass,
 // vents and all that is to come) is built by machines.nox.
 def SECRET_CHANCE = rules.levels.secret;   // Of a door being secret, where it may be.
@@ -109,6 +113,7 @@ def MOODS = [
   overgrown = [
     name = "overgrown", ambience = "rustle", frequency = 2, depth = [2, 99], 
     pools = [meadow = [tries = 4], grove = [tries = 5]],
+    strewn = [[tile = BLOODWORT, count = [1, 3], open = true]],
     breeds = [spore = 3, jackal = 2, fireeater = 2], styles = [ruin = 3, cave = 2, halls = 0.5]
   ]
 ];
@@ -141,9 +146,10 @@ def STYLES = [
 // meeting behind it, floor before it, so it is in no one's way), or
 // with `walls` this many cells of wall around it at the least. A mood
 // has more of the same in its `strewn`. Only on bare floor that no
-// machine keeps to itself.
+// machine keeps to itself. `open` true wants bare floor all around.
 def STREWN = [
-  [tile = BARREL, count = [2, 6], corner = true]
+  [tile = BARREL, count = [2, 6], corner = true],
+  [tile = BLOODWORT, count = [0, 2], open = true]
 ];
 
 // The mood of a level of a depth (its key in MOODS), after one of the
@@ -200,10 +206,11 @@ def POOL_TRIES = rules.levels.poolTries;         // Places tried for each size.
 fun solid(tile) { return tile == WALL or tile == SECRET_DOOR or tile == TORCH or tile == LOCKED or tile == BARRICADE; }
 // Tiles no one walks on.
 fun blocked(tile) {
-  return tile == WALL or tile == TORCH or tile == LOCKED or tile == BARRICADE or tile == BARREL or tile == CHEST or tile == LOCKED_CHEST or tile == OPEN_CHEST or tile == STATUE or tile == TABLE or tile == DEEP or tile == CHASM;
+  return tile == WALL or tile == TORCH or tile == LOCKED or tile == BARRICADE or tile == BARREL or tile == CHEST or tile == LOCKED_CHEST or tile == OPEN_CHEST or tile == STATUE or tile == TABLE or tile == BLOODWORT or tile == DEEP or tile == CHASM;
 }
-// What a step onto a tile costs: 0 where no one walks.
-fun walked(tile) { return if blocked(tile) { 0 } else if tile == TRAP { SHUNNED } else { 1 }; }
+// What a step onto a tile costs: 0 where no one walks. (No one treads
+// on a pod without meaning to, as on a trap that is known.)
+fun walked(tile) { return if blocked(tile) { 0 } else if tile == TRAP or tile == PODS { SHUNNED } else { 1 }; }
 
 class Level {
   var depth, width, height;
@@ -222,6 +229,8 @@ class Level {
   var vents = [];      // [x, y] of every vent.
   var chests = [];     // [x, y] wherever a chest was put, open by now or not,
   var barrels = [];    // and the same of barrels.
+  var worts = [];      // [x, y, turns] of every bloodwort: how long its next
+                       // pod has been growing.
   var traps = [=];     // By cell index: the kind of the trap in the floor
                        // there (terrain.TRAPS), found or not; or of the
                        // one in the chest that stands there.
@@ -506,6 +515,14 @@ class Level {
   // wants it; with `claimed` also where a machine keeps the cell.
   fun nook(self, x, y, what) {
     if self->tile(x, y) != FLOOR or (self.claimed->get(x, y) != 0 and what.claimed != true) or (x == self.start[0] and y == self.start[1]) { return false; }
+    if what.open == true {
+      for dy in range(-1, 2) {
+        for dx in range(-1, 2) {
+          if self->tile(x + dx, y + dy) != FLOOR { return false; }
+        }
+      }
+      return true;
+    }
     if what.corner == true {
       for sy in [-1, 1] {
         for sx in [-1, 1] {
@@ -550,6 +567,16 @@ class Level {
           if not self->nook(cell[0], cell[1], what) { continue; }
           self->setTile(cell[0], cell[1], what.tile);
           left -= 1;
+          // A bloodwort stands there with its pods ripe.
+          if what.tile == BLOODWORT {
+            var around = [];
+            for dy in range(-1, 2) {
+              for dx in range(-1, 2) {
+                if dx != 0 or dy != 0 { around->push([cell[0] + dx, cell[1] + dy]); }
+              }
+            }
+            for at in dice->shuffle(around)[:rules.terrain.bloodwort.pods] { self->setTile(at[0], at[1], PODS); }
+          }
         }
       }
     }
@@ -575,6 +602,7 @@ class Level {
     if tile == VENT { self.vents->push([x, y]); }
     if tile == CHEST or tile == LOCKED_CHEST { self.chests->push([x, y]); }
     if tile == BARREL { self.barrels->push([x, y]); }
+    if tile == BLOODWORT { self.worts->push([x, y, 0]); }
     var cost = walked(tile);
     if self.cost->get(x, y) != cost { self.walking += 1; }
     self.cost->set(x, y, cost);
@@ -662,11 +690,15 @@ def TILES = [
   (STATUE) = ["P", palette.stone3, nil],
   (TABLE) = ["╤", palette.orange1, nil],
   (CHAIR) = ["π", palette.orange1, nil],
-  (STONES) = ["•", palette.grey3, palette.blue0]
+  (STONES) = ["•", palette.grey3, palette.blue0],
+  (BLOODWORT) = ["♣", palette.magenta2, nil],
+  (PODS) = ["*", palette.red3, nil]
 ];
 def FIRE_TILE = ["Æ", palette.orange3, nil];
-// Some tiles have a second look, for every other of them. None does now.
-def OTHERS = [=];
+// Some tiles have a second look, for every other of them.
+def OTHERS = [
+  (BLOODWORT) = ["♠", palette.magenta2, nil]
+];
 // The tiles that move: [tile, frames, seconds a frame], the frames
 // following the tile on the sheet. None does now.
 def MOVING = [];
@@ -679,14 +711,14 @@ def TILE_KEYS = [
   (LOCKED) = "locked", (ALTAR) = "altar", (CAGE) = "cage", (BARRICADE) = "barricade", (WATER) = "water",
   (DEEP) = "deep", (CHASM) = "chasm", (BRIDGE) = "bridge", (TRAP) = "trap", (BARREL) = "barrel",
   (BROKEN) = "broken", (WEB) = "web", (CHEST) = "chest", (LOCKED_CHEST) = "lockedChest", (OPEN_CHEST) = "openChest",
-  (STATUE) = "statue", (TABLE) = "table", (CHAIR) = "chair", (STONES) = "stones"
+  (STATUE) = "statue", (TABLE) = "table", (CHAIR) = "chair", (STONES) = "stones", (BLOODWORT) = "bloodwort", (PODS) = "pods"
 ];
 def NAMES = [=];
 texts.bind(fun() { for tile, key in TILE_KEYS { NAMES[tile] = texts.get("tile.%(key)"); } });
 
 return [
   WALL = WALL, FLOOR = FLOOR, DOOR = DOOR, OPEN_DOOR = OPEN_DOOR, STAIRS = STAIRS, SECRET_DOOR = SECRET_DOOR,
-  TORCH = TORCH, FUNGUS = FUNGUS, GRASS = GRASS, VENT = VENT, LOCKED = LOCKED, ALTAR = ALTAR, CAGE = CAGE, BARRICADE = BARRICADE, WATER = WATER, DEEP = DEEP, CHASM = CHASM, BRIDGE = BRIDGE, STONES = STONES, TRAP = TRAP, BARREL = BARREL, BROKEN = BROKEN, WEB = WEB, CHEST = CHEST, LOCKED_CHEST = LOCKED_CHEST, OPEN_CHEST = OPEN_CHEST, STATUE = STATUE, TABLE = TABLE, CHAIR = CHAIR, STREWN = STREWN, STYLES = STYLES,
+  TORCH = TORCH, FUNGUS = FUNGUS, GRASS = GRASS, VENT = VENT, LOCKED = LOCKED, ALTAR = ALTAR, CAGE = CAGE, BARRICADE = BARRICADE, WATER = WATER, DEEP = DEEP, CHASM = CHASM, BRIDGE = BRIDGE, STONES = STONES, BLOODWORT = BLOODWORT, PODS = PODS, TRAP = TRAP, BARREL = BARREL, BROKEN = BROKEN, WEB = WEB, CHEST = CHEST, LOCKED_CHEST = LOCKED_CHEST, OPEN_CHEST = OPEN_CHEST, STATUE = STATUE, TABLE = TABLE, CHAIR = CHAIR, STREWN = STREWN, STYLES = STYLES,
   solid = solid, blocked = blocked, MARKS = MARKS, LIGHTS = LIGHTS, MOODS = MOODS, moodFor = moodFor,
   NAMES = NAMES, TILES = TILES, FIRE_TILE = FIRE_TILE, OTHERS = OTHERS, MOVING = MOVING, Level = Level
 ];
