@@ -3,6 +3,13 @@
 // of monsters.nox, the kinds of items.nox, the moves, the conditions, the
 // gases, the machines, the rooms) is data of its own module; here is what
 // the rules count with.
+//
+// Where a number goes: one that says what a single thing is like (a
+// breed's health, a kind's damage, a move's chance, a plan's size) is a
+// field of that thing in its table; one that a rule counts with whatever
+// the thing (a chance, a threshold, a span, a limit) is here, under what
+// it is about, with a line on what it sets. The code keeps only what is
+// geometry or counting (the eight cells around, a half for a middle).
 
 // The hero at the start (stats.nox has what everyone starts from).
 def HERO = [
@@ -51,7 +58,8 @@ def LOAD = [
   weights = [food = 0.2, potion = 0.2, scroll = 0.1, ring = 0.05, key = 0.05, ammo = 0.5, staff = 1, wand = 0.2],
   slow = 0.9,          // Speed, times this for every point over,
   loud = 0.1,          // and this much more noise.
-  immobile = 1.5       // At this many times its strength, no one moves.
+  immobile = 1.5,      // At this many times its strength, no one moves.
+  rings = 2            // Rings worn at once.
 ];
 
 // How many turns things last (a potion's condition, a blow's, a gas's).
@@ -98,6 +106,7 @@ def LEVELS = [
   secret = 0.15,       // The chance of a door being secret, where it may be.
   traps = [2, 5],      // Traps in the floor of the first level and of the last,
   trapTries = 40,      // the cells tried for each,
+  trapFar = 6,         // none this near where the level is entered.
   ashore = 12,         // How far around one hurled into deep water looks for dry land.
   swum = 2,            // What a step through deep water costs the path of one that swims,
   shunned = 12,        // and what a step onto one that is found costs a path.
@@ -123,7 +132,8 @@ def MONSTERS = [
   regroup = [near = 2, chance = 0.5],   // A pack waits for its leader this near, this often.
   throws = 0.5,        // The chance a turn that one that can throws something.
   keeps = 0.5,         // The chance a turn that one that keeps its distance steps back.
-  howl = 14            // How far a howl carries, in steps.
+  howl = 14,           // How far a howl carries, in steps.
+  rally = 2            // A pack goes to a mate that flees until this near.
 ];
 
 // What the hero's pilots do, and anyone who chooses for itself.
@@ -139,6 +149,9 @@ def PILOT = [
   stand = 6,           // How far it goes for a narrow place to fight more than one from,
   wait = 8,            // and the turns it waits there for them to come.
   leave = 12,          // How far it looks for a cell free of gas and fire.
+  narrow = 2,          // A place is narrow with this many open cells around it, or fewer.
+  prize = [better = 3, ring = 2, other = 1, worse = 0.5],   // What it takes of a choice: a weapon or
+                       // an armour better than its own, a ring, any other thing, a worse one.
   aim = 2              // It walks to where it saw its enemy until this near, or the enemy this far from there.
 ];
 
@@ -154,7 +167,7 @@ def ITEMS = [
   slide = 3,           // How far, in steps, a thing slides to find a free cell.
   meat = [heal = 8, chance = 0.08],   // What a piece of meat heals, and the chance that a
                                      // monster of flesh leaves one when it dies.
-  life = [gain = 5, every = 2],   // What a potion of life adds to the most health one can
+  life = [gain = 5, every = 2, tries = 40],   // What a potion of life adds to the most health one can
                                   // have, and on every which level one surely lies.
   staff = 2,           // The level a staff is found at: its charges.
   recharge = 500,      // Turns for a charge of a staff to come back, divided by its level.
@@ -162,6 +175,7 @@ def ITEMS = [
   badSuffix = 0.33,    // and of a bad suffix on what is enchanted for the worse.
   runicDamage = [most = 0.99, damage = 18], // A runic works less often on a heavy weapon.
   badRunic = 0.15,     // How often a cursed runic works, as in Brogue.
+  mercy = 0.5,         // How much of its health a weapon of mercy gives back to the one it hits.
   burden = 0.1,        // The chance a blow makes an armour of burden heavier.
   reflect = 0.85,      // A bolt passes reflection with this chance for each point.
   thorns = 10          // An armour of thorns gives back damage * enchantment / this.
@@ -169,7 +183,8 @@ def ITEMS = [
 
 // The moves.
 def MOVES = [
-  slots = 2            // Moves in use at once, for everyone.
+  slots = 2,           // Moves in use at once, for everyone.
+  helpAt = 2           // A move for the hurt helps one at 1/helpAt of its health or less.
 ];
 
 // How fast things go on the screen, and how often the game is saved.

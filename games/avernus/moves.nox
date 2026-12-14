@@ -399,7 +399,7 @@ fun choose(game, actor, enemy, dice) {
       // The hero helps itself; a monster, the nearest friend awake that
       // lacks it.
       var friend = if actor == game.hero { actor } else { mate(game, actor, move) };
-      if friend != nil and move.hurt == true and friend.hp * 2 > friend.maxHp { friend = nil; }
+      if friend != nil and move.hurt == true and friend.hp * rules.moves.helpAt > friend.maxHp { friend = nil; }
       if friend != nil and not stats.has(friend, move.gives) { return Make(key, friend.x, friend.y); }
       continue;
     }
