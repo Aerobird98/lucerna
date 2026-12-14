@@ -14,9 +14,11 @@
 // weight: how often it is picked, next to the others (1 if left out).
 // depth: the first and the last depth it is found at (any if left out).
 // last: false for a room that needs a level below it.
+// group: the style it belongs to (a key of level.STYLES): it is drawn
+// only in a quarter of that style; one with none, in any.
 def PLANS = [
   // Where things are kept.
-  [name = "storeroom", weight = 2, rows = [
+  [name = "storeroom", group = "halls", weight = 2, rows = [
     "00.....00",
     "0.......0",
     ".........",
@@ -33,6 +35,124 @@ def PLANS = [
     ".......",
     ".0.0.0.",
     "......."
+  ]],
+  // Rooms of a style (see level.STYLES): furnished halls,
+  [name = "dining hall", group = "halls", weight = 2, rows = [
+    "...........",
+    "..h.h.h.h..",
+    "..ttttttt..",
+    "...........",
+    "..ttttttt..",
+    "..h.h.h.h..",
+    "..........."
+  ]],
+  [name = "statue hall", group = "halls", weight = 2, rows = [
+    ".........",
+    ".P.....P.",
+    ".........",
+    "...P.P...",
+    ".........",
+    "...P.P...",
+    ".........",
+    ".P.....P.",
+    "........."
+  ]],
+  [name = "guardroom", group = "halls", weight = 2, rows = [
+    "0.......0",
+    "..h...h..",
+    ".hth.hth.",
+    ".........",
+    ".hth.hth.",
+    "..h...h..",
+    "0.......0"
+  ]],
+  [name = "kitchen", group = "halls", weight = 2, rows = [
+    "00...00",
+    ".......",
+    ".ttttt.",
+    ".......",
+    ".......",
+    ".h.h.h.",
+    "......."
+  ]],
+  // the still rooms of a crypt,
+  [name = "tombs", group = "crypt", weight = 3, rows = [
+    "%.......%",
+    ".P.P.P.P.",
+    ".........",
+    ".........",
+    ".........",
+    ".P.P.P.P.",
+    "%.......%"
+  ]],
+  [name = "cells", group = "crypt", weight = 2, rows = [
+    "...#...#...",
+    "...#...#...",
+    "...#...#...",
+    "#+###+###+#",
+    "...........",
+    "#+###+###+#",
+    "...#...#...",
+    "...#...#...",
+    "...#...#..."
+  ]],
+  [name = "shrine", group = "crypt", weight = 2, rows = [
+    "##.P.##",
+    "#.....#",
+    ".......",
+    "P.....P",
+    ".......",
+    "#.....#",
+    "##.P.##"
+  ]],
+  // what a cave hides,
+  [name = "twin pools", group = "cave", weight = 2, rows = [
+    "#.....#",
+    ".~~~~~.",
+    ".~WWW~.",
+    ".......",
+    ".~WWW~.",
+    ".~~~~~.",
+    "#.....#"
+  ]],
+  [name = "web den", group = "cave", weight = 2, rows = [
+    "#%...%#",
+    "%.....%",
+    "...%...",
+    "..%.%..",
+    "...%...",
+    "%.....%",
+    "#%...%#"
+  ]],
+  // and what is left of a ruin.
+  [name = "collapsed hall", group = "ruin", weight = 3, rows = [
+    "..#.....\"..",
+    ".P..#...\"\".",
+    "....##.....",
+    "...........",
+    "..\"..#..P..",
+    ".\"\"....#...",
+    "....%..#..."
+  ]],
+  [name = "broken court", group = "ruin", weight = 2, rows = [
+    "P...#...P",
+    "....#....",
+    "..\"......",
+    "...\"\"..##",
+    ".........",
+    "##..\"\"...",
+    "......\"..",
+    "....#....",
+    "P...#...P"
+  ]],
+  [name = "fallen library", group = "ruin", weight = 2, rows = [
+    "t.t...t.t",
+    "t.t...#.t",
+    "#.....%..",
+    ".........",
+    "..%.....#",
+    "t.#...t.t",
+    "t.t...t.t"
   ]],
   // Plain shapes.
   [name = "cross", weight = 4, rows = [
@@ -96,7 +216,7 @@ def PLANS = [
     "........."
   ]],
   // Halls.
-  [name = "pillared hall", weight = 3, rows = [
+  [name = "pillared hall", group = "halls", weight = 3, rows = [
     ".............",
     ".#.#.#.#.#.#.",
     ".............",
@@ -105,14 +225,14 @@ def PLANS = [
     ".#.#.#.#.#.#.",
     "............."
   ]],
-  [name = "colonnade", weight = 2, rows = [
+  [name = "colonnade", group = "halls", weight = 2, rows = [
     "...............",
     ".#.T.#.#.#.T.#.",
     "...............",
     ".#.T.#.#.#.T.#.",
     "..............."
   ]],
-  [name = "torchlit aisle", weight = 2, rows = [
+  [name = "torchlit aisle", group = "halls", weight = 2, rows = [
     ".....",
     "T...T",
     ".....",
@@ -125,7 +245,7 @@ def PLANS = [
     "T...T",
     "....."
   ]],
-  [name = "crypt", weight = 2, rows = [
+  [name = "crypt", group = "crypt", weight = 2, rows = [
     ".#.#.#.#.#.#.",
     ".#.#.#.#.#.#.",
     ".............",
@@ -147,7 +267,7 @@ def PLANS = [
     "##.......##",
     "####...####"
   ]],
-  [name = "four chambers", weight = 2, rows = [
+  [name = "four chambers", group = "halls", weight = 2, rows = [
     ".....#.....",
     ".....#.....",
     "...........",
@@ -160,7 +280,7 @@ def PLANS = [
     ".....#.....",
     ".....#....."
   ]],
-  [name = "gatehouse", weight = 1, rows = [
+  [name = "gatehouse", group = "halls", weight = 1, rows = [
     ".....#.....",
     ".....T.....",
     ".....+.....",
@@ -168,7 +288,7 @@ def PLANS = [
     ".....#....."
   ]],
   // Green and wet.
-  [name = "garden", weight = 2, rows = [
+  [name = "garden", group = "ruin", weight = 2, rows = [
     ".\"\"\"\"\"\"\".",
     "\"\"\"~~~\"\"\"",
     "\"\"~~~~~\"\"",
@@ -177,7 +297,7 @@ def PLANS = [
     "\"\"\"~~~\"\"\"",
     ".\"\"\"\"\"\"\"."
   ]],
-  [name = "overgrown hall", weight = 2, rows = [
+  [name = "overgrown hall", group = "ruin", weight = 2, rows = [
     "\"\"\".\"\"\"\"\"..",
     "\"#\"\"\"#\"\"\"#.",
     "\"\"\"\"\"\"\".\"\"\"",
@@ -186,7 +306,7 @@ def PLANS = [
     "\"#\"\"\"#\"\"\"#\"",
     "..\"\"\"\"\".\"\"\""
   ]],
-  [name = "flooded hall", weight = 2, rows = [
+  [name = "flooded hall", group = "ruin", weight = 2, rows = [
     "...........",
     ".#~~~#~~~#.",
     ".~~~~~~~~~.",
@@ -195,7 +315,7 @@ def PLANS = [
     ".#~~~#~~~#.",
     "..........."
   ]],
-  [name = "fungus grotto", weight = 2, rows = [
+  [name = "fungus grotto", group = "cave", weight = 2, rows = [
     "##..f..##",
     "#.......#",
     "..f...#..",
@@ -204,7 +324,7 @@ def PLANS = [
     "#...f...#",
     "##.....##"
   ]],
-  [name = "island", weight = 2, rows = [
+  [name = "island", group = "cave", weight = 2, rows = [
     ".........",
     "..WWWWW..",
     ".WW...WW.",
@@ -248,7 +368,7 @@ def PLANS = [
     "........."
   ]],
   // With something kept inside.
-  [name = "sanctum", weight = 1, rows = [
+  [name = "sanctum", group = "halls", weight = 1, rows = [
     "...........",
     "...........",
     "..T##+##T..",
