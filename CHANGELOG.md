@@ -9,6 +9,7 @@ the version adds its line here.
 
 - Avernus: the icons of the interface are signs of the font where it has one: auto, the pack, the stairs, the messages, the menu, back, and the controls of a replay but the pause. The pictures drawn for them are gone from the sheet
 - Avernus: in its font the two guillemets stand at their own places and the sword has a smaller hilt
+- Avernus: the fungus, the barricade and the scroll take the signs of the font as they are
 
 ## 0.68.5 (2026-12-14)
 
