@@ -8,8 +8,8 @@ import level;
 import moves as movesData;
 
 // How what is on a level shows. The hero and the monsters are always
-// the characters they are, as roguelikes have them. With tiles on (F2)
-// an item or a trap is a sign of the font, after Hauberk's. A look is
+// the characters they are, as roguelikes have them.
+// An item or a trap is a sign of the font, after Hauberk's. A look is
 // [glyph, colour]. A sign with no colour here takes that of the item,
 // by which potions, rings, staffs and wands are told apart.
 def KIND_SIGNS = [
@@ -37,23 +37,19 @@ def TRAP_SIGNS = [
   smoke = ["▲", palette.grey2], paralysis = ["▲", palette.yellow2], spores = ["▲", palette.magenta2],
   alarm = ["▲", palette.gold3], trapdoor = ["♂", palette.orange1]
 ];
-var pictures = false;
-fun picture(on) { pictures = on; }
 fun heroLook() { return ["@", palette.gold4]; }
 fun breedLook(breed) { return [breed.glyph, breed.color]; }
 fun itemLook(item, lore) {
-  if pictures {
-    var sign = KIND_SIGNS[item.key];
-    if sign == nil { sign = CATEGORY_SIGNS[item.kind.category]; }
-    if sign != nil { return [sign[0], if sign[1] != nil { sign[1] } else { item->color(lore) }]; }
-    var look = lore.looks[item.key];
-    if item.kind.category == "potion" and look != nil { return [flasks[look[0]], item->color(lore)]; }
-    if item.kind.category == "scroll" and look != nil { return [SCROLLS[#look[0] % #SCROLLS], palette.stone4]; }
-  }
+  var sign = KIND_SIGNS[item.key];
+  if sign == nil { sign = CATEGORY_SIGNS[item.kind.category]; }
+  if sign != nil { return [sign[0], if sign[1] != nil { sign[1] } else { item->color(lore) }]; }
+  var look = lore.looks[item.key];
+  if item.kind.category == "potion" and look != nil { return [flasks[look[0]], item->color(lore)]; }
+  if item.kind.category == "scroll" and look != nil { return [SCROLLS[#look[0] % #SCROLLS], palette.stone4]; }
   return [item->glyph(), item->color(lore)];
 }
 fun trapLook(key) {
-  return if pictures { TRAP_SIGNS[key] } else { nil };
+  return TRAP_SIGNS[key];
 }
 
 // Text broken into lines of at most width.
@@ -125,7 +121,7 @@ def COMMANDS = [
   [id = "next", keys = ["tab"], pad = ["pad_rb", "pad_lb"], show = "tab", label = "next monster", side = false, hand = false, about = "looks at the next monster in sight."],
   [id = "messages", keys = ["m"], pad = ["pad_view"], show = "m", label = "messages", side = true, icon = "ä", hand = false, about = "all the messages so far."],
   [id = "help", keys = ["shift+/", "shift+slash", "?", "f1"], show = "?", label = "help", side = false, hand = false, about = "this list."],
-  [id = "menu", keys = ["escape"], pad = ["pad_start"], show = "esc", label = "menu", side = true, icon = "≡", hand = true, about = "help, tiles, saving and leaving."]
+  [id = "menu", keys = ["escape"], pad = ["pad_start"], show = "esc", label = "menu", side = true, icon = "≡", hand = true, about = "help, the layout, sound, saving and leaving."]
 ];
 
 // What the game was played with last: "keys", "pad" (a controller) or
@@ -814,12 +810,11 @@ fun seed(menu, cols, rows) {
 }
 
 // The menu of the game itself.
-fun pause(game, menu, x, y, width, tiled, loud, music) {
+fun pause(game, menu, x, y, width, loud, music) {
   box(x, y, width, [
     ["Lucerna", palette.white], ["", nil],
     ["help and commands", palette.grey4, "?", signed("?", "?")],
     ["messages", palette.grey4, "m", signed("m", "ä")],
-    ["tiles: %(if tiled { "on" } else { "off" })", palette.grey4, "f2", signed("f2", "▒")],
     ["layout: %(layout.name)", palette.grey4, "f3", signed("f3", "≡")],
     ["sound: %(if loud { "on" } else { "off" })", palette.grey4, "f4", signed("f4", "≈")],
     ["music: %(music)", palette.grey4, "f6", signed("f6", "~")],
@@ -928,7 +923,7 @@ fun ending(game, menu, x, y) {
 }
 
 return [
-  page = page, arrange = arrange, arranged = arranged, LAYOUTS = LAYOUTS, buttons = buttons, replayCommands = replayCommands, aimCommands = aimCommands, letterIndex = letterIndex, moves = moves, pause = pause, title = title, replays = replays, seed = seed, focused = focused, focusOn = focusOn, focusOff = focusOff, focusKey = focusKey, focusMove = focusMove, focusDraw = focusDraw, used = used, played = played, picture = picture, heroLook = heroLook, breedLook = breedLook, itemLook = itemLook, trapLook = trapLook, kind = kind, PAD = PAD, helpPages = helpPages, cover = cover, height = height, helpScreen = helpScreen, pointed = pointed, choice = choice, choices = choices, label = label, pages = pages, pick = pick, load = load,
+  page = page, arrange = arrange, arranged = arranged, LAYOUTS = LAYOUTS, buttons = buttons, replayCommands = replayCommands, aimCommands = aimCommands, letterIndex = letterIndex, moves = moves, pause = pause, title = title, replays = replays, seed = seed, focused = focused, focusOn = focusOn, focusOff = focusOff, focusKey = focusKey, focusMove = focusMove, focusDraw = focusDraw, used = used, played = played, heroLook = heroLook, breedLook = breedLook, itemLook = itemLook, trapLook = trapLook, kind = kind, PAD = PAD, helpPages = helpPages, cover = cover, height = height, helpScreen = helpScreen, pointed = pointed, choice = choice, choices = choices, label = label, pages = pages, pick = pick, load = load,
   COMMANDS = COMMANDS, sideCommands = sideCommands, REPLAY_COMMANDS = REPLAY_COMMANDS, progress = progress, replayBar = replayBar,
   begin = begin, hit = hit, button = button, wrap = wrap,
   LISTED = LISTED, Log = Log, sidebar = sidebar, pack = pack, aiming = aiming, messages = messages, ending = ending];
