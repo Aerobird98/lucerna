@@ -10,10 +10,22 @@ var missing = false;
 try { sound.play("none.wav"); } else e { missing = true; }
 assert(missing, "a sound file that is not there is an error");
 
+// A loop: begun, made quieter, ended; and all of them at once.
+sound.loop("blip.wav", 0.5);
+sound.loop("blip.wav", 0.2, 0);
+sound.stop("blip.wav", 0);
+sound.loop("blip.wav");
+missing = false;
+try { sound.loop("none.wav"); } else e { missing = true; }
+assert(missing, "a loop of a file that is not there is an error");
+
+var frames = 0;
 screen.run([
   update = fun(seconds) {
     sound.play("blip.wav");
     sound.play("blip.wav", 0.3);
+    frames += 1;
+    if frames == 3 { sound.stop(); }
   },
   draw = fun() {
     screen.clear();
