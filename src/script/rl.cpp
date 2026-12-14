@@ -562,6 +562,10 @@ int pushDungeon(NoxVM *vm, Dungeon result) {
         constexpr const char *kShapes[] = {"rectangle", "cave", "plan"};
         nox_push_string(vm, kShapes[static_cast<int>(room.shape)]);
         nox_set_field(vm, -2, "shape");
+        if (room.quarter >= 0) {
+            nox_push_number(vm, room.quarter);
+            nox_set_field(vm, -2, "quarter");
+        }
         if (room.plan >= 0) {
             nox_push_number(vm, room.plan);
             nox_set_field(vm, -2, "plan");
@@ -624,6 +628,8 @@ int newDungeon(NoxVM *vm, int argc) {
                 bool fine = nox_is_map(vm, -1);
                 if (fine) {
                     plan.weight = numberOption(vm, -1, "weight", 1, 0, 1e9);
+                    if (nox_get_field(vm, -1, "group") == NOX_TYPE_STRING) plan.group = nox_to_string(vm, -1, nullptr);
+                    nox_pop(vm, 1);
                     fine = nox_get_field(vm, -1, "rows") == NOX_TYPE_LIST;
                     int rows = fine ? nox_len(vm, -1) : 0;
                     for (int row = 0; fine && row < rows; row++) {
@@ -644,6 +650,31 @@ int newDungeon(NoxVM *vm, int argc) {
             }
         } else if (plans != NOX_TYPE_NIL) {
             return nox_error_kind(vm, "argument", "plans must be a list");
+        }
+        nox_pop(vm, 1);
+        NoxType quarters = nox_get_field(vm, 4, "quarters");
+        if (quarters == NOX_TYPE_LIST) {
+            int count = nox_len(vm, -1);
+            for (int i = 0; i < count; i++) {
+                DungeonQuarter quarter;
+                nox_push_number(vm, i);
+                nox_get_index(vm, -2);
+                if (!nox_is_map(vm, -1)) return nox_error_kind(vm, "argument", "quarter %d must be a map", i);
+                quarter.x = static_cast<int>(numberOption(vm, -1, "x", 0, 0, kMaxCells));
+                quarter.y = static_cast<int>(numberOption(vm, -1, "y", 0, 0, kMaxCells));
+                quarter.width = static_cast<int>(numberOption(vm, -1, "width", 0, 0, kMaxCells));
+                quarter.height = static_cast<int>(numberOption(vm, -1, "height", 0, 0, kMaxCells));
+                quarter.roomSize = static_cast<int>(numberOption(vm, -1, "roomSize", -1, 0, 100));
+                quarter.winding = numberOption(vm, -1, "winding", -1, 0, 1);
+                quarter.caves = numberOption(vm, -1, "caves", -1, 0, 1);
+                quarter.planned = numberOption(vm, -1, "planned", -1, 0, 1);
+                if (nox_get_field(vm, -1, "group") == NOX_TYPE_STRING) quarter.group = nox_to_string(vm, -1, nullptr);
+                nox_pop(vm, 2);
+                if (nox_has_error(vm)) return 0;
+                options.quarters.push_back(std::move(quarter));
+            }
+        } else if (quarters != NOX_TYPE_NIL) {
+            return nox_error_kind(vm, "argument", "quarters must be a list");
         }
         nox_pop(vm, 1);
         options.loopLength = static_cast<int>(numberOption(vm, 4, "loopLength", options.loopLength, 0, 100000));
