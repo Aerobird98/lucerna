@@ -84,7 +84,7 @@ start (`replay`), at any speed, forward and back.
   dry grass and patches of glowing fungus), and says
   so when the hero comes there. A mood is a
   line of `MOODS` in `level.nox` that sets, for its level, numbers that
-  are otherwise the same everywhere; never the same twice running.
+  are otherwise the same everywhere, and which breeds are likelier there; never the same twice running.
 
 ## The files
 
