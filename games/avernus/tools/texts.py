@@ -1,0 +1,199 @@
+#!/usr/bin/env python3
+"""Checks the texts of Avernus (texts.nox) against the code that uses them.
+
+    python3 games/avernus/tools/texts.py
+
+It fails (exit code 1) when the code asks for a text that is not there,
+when a text has a {name} the code gives no value for, when a text is used
+nowhere, or when another language has a text English lacks or a {name}
+the English text does not have. It prints how many texts and words each
+group holds, and what each other language still lacks.
+"""
+import glob
+import os
+import re
+import sys
+
+GAME = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+
+def string(source, i):
+    """The Nox string that opens at source[i]: (index after it, its parts).
+    A part is text or ('x', expression) for an interpolation %(...)."""
+    parts, text, i = [], "", i + 1
+    while True:
+        c = source[i]
+        if c == "\\":
+            text += source[i:i + 2]
+            i += 2
+        elif c == '"':
+            if text:
+                parts.append(text)
+            return i + 1, parts
+        elif c == "%" and source[i + 1] == "(":
+            if text:
+                parts.append(text)
+            text, depth, k, inner = "", 1, i + 2, ""
+            while True:
+                ch = source[k]
+                if ch == '"':
+                    end, _ = string(source, k)
+                    inner += source[k:end]
+                    k = end
+                    continue
+                if ch == "(":
+                    depth += 1
+                if ch == ")":
+                    depth -= 1
+                    if depth == 0:
+                        break
+                inner += ch
+                k += 1
+            parts.append(("x", inner))
+            i = k + 1
+        else:
+            text += c
+            i += 1
+
+
+def tables(source):
+    """The language tables of texts.nox: {table name: {path: text or list}}."""
+    found = {}
+    for match in re.finditer(r"^def (\w+) = \[", source, re.M):
+        name = match.group(1)
+        if name == "LANGUAGES":
+            continue
+        paths, stack, i = {}, [], match.end()
+        while True:
+            c = source[i]
+            if source.startswith("//", i):
+                i = source.index("\n", i)
+            elif c == '"':
+                i, parts = string(source, i)
+                paths.setdefault(".".join(stack), []).append("".join(p for p in parts if isinstance(p, str)))
+            elif c == "]":
+                if not stack:
+                    break
+                stack.pop()
+                i += 1
+            else:
+                entry = re.match(r'(\w+) = (\[|")', source[i:])
+                if entry and entry.group(2) == "[":
+                    stack.append(entry.group(1))
+                    i += entry.end()
+                elif entry:
+                    i, parts = string(source, i + entry.end() - 1)
+                    paths[".".join(stack + [entry.group(1)])] = "".join(p for p in parts if isinstance(p, str))
+                else:
+                    i += 1
+        found[name] = paths
+    return found
+
+
+def argument(source, i):
+    """The end of the argument that begins at source[i], and its strings."""
+    depth, strings = 0, []
+    while True:
+        c = source[i]
+        if c == '"':
+            end, parts = string(source, i)
+            if depth == 0 or source[i - 2:i] in ("{ ", "( "):
+                strings.append(parts)
+            i = end
+            continue
+        if c in "([{":
+            depth += 1
+        elif c in ")]}":
+            if depth == 0:
+                return i, strings
+            depth -= 1
+        elif c == "," and depth == 0:
+            return i, strings
+        i += 1
+
+
+def names(source, i):
+    """The names of the values in the list that begins after source[i] == '['."""
+    depth, found, start = 0, [], i + 1
+    i += 1
+    while True:
+        c = source[i]
+        if c == '"':
+            i, _ = string(source, i)
+            continue
+        if c in "([{":
+            depth += 1
+        elif c in ")]}":
+            if depth == 0:
+                break
+            depth -= 1
+        elif c == "=" and depth == 0 and source[i + 1] == " " and source[i - 1] == " ":
+            found.append(re.search(r"(\w+) $", source[start:i]).group(1))
+        elif c == "," and depth == 0:
+            start = i + 1
+        i += 1
+    return found
+
+
+def main():
+    languages = tables(open(os.path.join(GAME, "texts.nox")).read())
+    english = languages["EN"]
+    problems, used = [], set()
+    for file in sorted(glob.glob(os.path.join(GAME, "*.nox"))):
+        source = open(file).read()
+        where = os.path.basename(file)
+        for match in re.finditer(r"texts\.(get|fill|has)\(", source):
+            line = source.count("\n", 0, match.start()) + 1
+            end, strings = argument(source, match.end())
+            for parts in strings:
+                if any(not isinstance(p, str) for p in parts):
+                    shape = "".join(re.escape(p) if isinstance(p, str) else r"\w+" for p in parts)
+                    hits = [path for path in english if re.fullmatch(shape, path)]
+                    used.update(hits)
+                    if not hits:
+                        problems.append(f"{where}:{line}: no text fits {shape}")
+                    continue
+                path = parts[0] if parts else ""
+                if path not in english:
+                    if match.group(1) != "has":
+                        problems.append(f"{where}:{line}: no text at {path}")
+                    continue
+                used.add(path)
+                if isinstance(english[path], list):
+                    continue
+                wanted = set(re.findall(r"\{(\w+)\}", english[path]))
+                given = set(names(source, source.index("[", end))) if match.group(1) == "fill" else set()
+                if wanted - given:
+                    problems.append(f"{where}:{line}: {path} is given no {', '.join(sorted(wanted - given))}")
+        for match in re.finditer(r'texts\.dress\(\w+, "(\w+)"\)', source):
+            used.update(path for path in english if path.startswith(match.group(1) + "."))
+    for path in english:
+        if path not in used:
+            problems.append(f"texts.nox: {path} is used nowhere")
+    for name, paths in languages.items():
+        if name == "EN":
+            continue
+        for path, text in paths.items():
+            if path not in english:
+                problems.append(f"texts.nox: {name} has {path}, which English lacks")
+            elif isinstance(text, str) and set(re.findall(r"\{(\w+)\}", text)) - set(re.findall(r"\{(\w+)\}", english[path])):
+                problems.append(f"texts.nox: {name} {path} has a name the English text lacks")
+        lacks = [path for path in english if path not in paths]
+        print(f"{name} lacks {len(lacks)} of {len(english)} texts")
+
+    groups = {}
+    for path, text in english.items():
+        group = groups.setdefault(path.split(".")[0], [0, 0])
+        for one in text if isinstance(text, list) else [text]:
+            group[0] += 1
+            group[1] += len(re.sub(r"\{\w+\}", "", one).split())
+    for group, (count, words) in sorted(groups.items(), key=lambda item: -item[1][1]):
+        print(f"{group:10} {count:4} texts {words:5} words")
+    print(f"{'all':10} {sum(g[0] for g in groups.values()):4} texts {sum(g[1] for g in groups.values()):5} words")
+    for problem in problems:
+        print(problem)
+    return 1 if problems else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

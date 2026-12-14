@@ -170,8 +170,8 @@ class Hero is turn.Actor {
   var y = 0;
   var hp = rules.hero.hp;
   var maxHp = rules.hero.hp;
-  var name = "you";
-  var Name = "You";
+  var name = texts.get("hero.name");
+  var Name = texts.get("hero.Name");
   var accuracy = rules.hero.accuracy;
   var defense = rules.hero.defense;
   var damage = [rules.hero.damage[0], rules.hero.damage[1]];
@@ -189,9 +189,9 @@ class Hero is turn.Actor {
   var rings = [];
   var breed;   // None: the hero is no kind of monster.
   var lore;
-  var hitVerb = "hit";
-  var missVerb = "miss";
-  var killVerb = "kill";
+  var hitVerb = texts.get("hero.hit");
+  var missVerb = texts.get("hero.miss");
+  var killVerb = texts.get("hero.kill");
   var order;
   var pilot;
   var clock = 0;
@@ -824,25 +824,25 @@ class Game {
     }
     // A staff and a wand stay, a charge the less; a staff begins to get
     // it back.
-    var verb = "read";
+    var verb = texts.get("verb.read");
     match kind.category {
-      "potion" { verb = "drink"; }
+      "potion" { verb = texts.get("verb.drink"); }
       "staff" {
         if item.charges <= 0 { return turn.fail(texts.get("message.item.noCharge")); }
         if item.charges == item.enchant { item.wait = rules.items.recharge \ math.max(1, item.enchant); }
         item.charges -= 1;
-        verb = "raise";
+        verb = texts.get("verb.raise");
       }
       "wand" {
         if item.count <= 0 { return turn.fail(texts.get("message.item.spent")); }
         item.count -= 1;
-        verb = "point";
+        verb = texts.get("verb.point");
       }
     }
     if kind.category == "potion" or kind.category == "scroll" { self->take(actor, item); }
     var news = self->witnessItem(actor, item, actor.x, actor.y);
     var known = if news { texts.fill("message.item.isKnown", [item = plain(item->name(self.lore))]) } else { "" };
-    self->report(actor, texts.fill("message.item.use.you", [verb = verb, name = name, known = known]), texts.fill("message.item.use.it", [Actor = actor.Name, verb = verb, name = name, known = known]));
+    self->report(actor, texts.fill("message.item.use.you", [verb = verb, name = name, known = known]), texts.fill("message.item.use.it", [Actor = actor.Name, verbs = texts.third(verb), name = name, known = known]));
     self->sound(if verb == "drink" or verb == "read" { verb } else { "zap" }, actor);
     if kind.bolt != nil { self->bolt(actor, items.BOLTS[kind.bolt], target); } else { self->affect(actor, item, target); }
     return turn.succeed();
@@ -862,7 +862,7 @@ class Game {
     var worn = if target.armour != nil { magic.prefixOf(target.armour) } else { nil };
     if worn != nil and worn.thorns != nil {
       self->count("%(self->who(target)) pricks with spikes");
-      attacker->hurt(self, self.dice->int(worn.thorns[0], worn.thorns[1]), [name = "spiked armour"]);
+      attacker->hurt(self, self.dice->int(worn.thorns[0], worn.thorns[1]), [name = texts.get("killer.spikes")]);
       self->report(attacker, texts.fill("message.pricked.you", [target = target.name]), texts.fill(if target == self.hero { "message.pricked.byYou" } else { "message.pricked.it" }, [Attacker = attacker.Name]));
       if not attacker->alive() { return; }
     }
@@ -1694,7 +1694,7 @@ class Game {
       store.remove(SAVE);
       store.remove(SNAPSHOT);
       var hero = self.hero;
-      var by = if hero.killer == nil { "something" } else if hero.killer == hero { "your own hand" } else { hero.killer.name->replace("the ", "a ") };
+      var by = if hero.killer == nil { texts.get("ending.something") } else if hero.killer == hero { texts.get("ending.ownHand") } else { texts.unmet(hero.killer.name) };
       archive(self.seed, self.start, self.record, if self.won { texts.get("message.archive.escaped") } else { texts.fill("message.archive.died", [depth = self.level.depth, by = by]) }, hero.turns);
       return;
     }
@@ -1715,7 +1715,7 @@ class Game {
       monster.noticed = seen;
     }
     for kind, count in news {
-      self->say(if count == 1 { texts.fill("message.see.one", [kind = kind]) } else { texts.fill("message.see.many", [count = count, kind = kind]) });
+      self->say(if count == 1 { texts.fill("message.see.one", [kind = texts.article(kind)]) } else { texts.fill("message.see.many", [count = count, kinds = texts.plural(kind)]) });
     }
     if not self.hero->alive() and not self.over {
       self.over = true;
@@ -1758,7 +1758,7 @@ class Game {
   fun fall(self, actor) {
     self->report(actor, texts.get("message.chasm.you"), texts.fill("message.chasm.it", [Actor = actor.Name]));
     self->sound("fall", actor);
-    actor->hurt(self, self.dice->int(rules.combat.fall[0], rules.combat.fall[1]), [name = "a fall"]);
+    actor->hurt(self, self.dice->int(rules.combat.fall[0], rules.combat.fall[1]), [name = texts.get("killer.fall")]);
     if actor->alive() { self->sink(actor); }
   }
 

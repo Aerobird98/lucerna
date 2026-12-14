@@ -113,7 +113,7 @@ start (`replay`), at any speed, forward and back.
 | --- | --- |
 | `main.nox` | The game: its state, what happens on a level, saving, replays, the keys and the drawing. |
 | `rules.nox` | The numbers the rules count with, in one place. |
-| `texts.nox` | The texts the player reads, in one place: named by a path, with a `{name}` where a value goes. So far those of the interface, the messages, and the names and descriptions of the content. |
+| `texts.nox` | The texts the player reads, in one place: named by a path, with a `{name}` where a value goes. The tables of content take their names and descriptions from it (`texts.dress`). |
 | `palette.nox` | Every colour of the game. |
 | `level.nox`, `rooms.nox`, `machines.nox` | A level and how it looks; rooms drawn by hand; what a level has besides rooms. |
 | `monsters.nox`, `tactics.nox` | The breeds and how a monster thinks; how to fight, the same for everyone. |
@@ -222,6 +222,38 @@ Any of the three can be left out: the same dungeon every time, a deeper
 level to start on, and things in the pack (keys of `items.KINDS`). A
 `"mood"` (a key of `level.MOODS`) sets what the first level is like. A
 game begun so is saved and played again like any other.
+
+## Texts
+
+Every text the player reads is in one file, `texts.nox`, as the numbers
+are in `rules.nox`. The code names a text by its path and gives the
+values that go into it; the sentence stands in the file, with a `{name}`
+where a value goes:
+
+```nox
+texts.get("pack.title")                                  // "Your pack"
+texts.fill("side.depth", [depth = 3, depths = 8])        // "Depth 3 of 8"
+```
+
+The texts are grouped by what they belong to: the interface (`command`,
+`help`, `side`, `pack`, `menu`, ...), what the log says (`message`, with
+a `you` and an `it` form where the hero and another are told of
+differently), and the words of the content (`item`, `monster`, `move`,
+`condition`, ...). A table of content holds no words of its own:
+`texts.dress(KINDS, "item")` puts `item.healing.name` on
+`KINDS.healing.name`, so a new potion is an entry in `items.KINDS` and
+its `name` and `about` in `texts.nox` under the same key.
+
+What a language does to a word is in functions of the same file:
+`article` ("an archer"), `definite` ("the goblin"), `plural`, `third`
+("calls the dark"), `capital`. A language is one more table of the
+shape of `EN`; what it lacks is said in English, and a path with no text
+at all shows itself on the screen.
+
+`python3 games/avernus/tools/texts.py` checks the file against the code:
+that every text asked for is there, that each `{name}` is given a value,
+and that no text is left unused. It also counts the texts and words of
+every group. The same check runs with the tests.
 
 ## Measuring
 
