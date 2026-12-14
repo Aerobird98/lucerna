@@ -54,7 +54,8 @@ click, and a button of a controller or of the phone's screen:
 
 The sounds (F4 turns them off) are short effects and, under them, what the
 level sounds like by its mood, with fire, deep water and the hero's own
-heart over it when they are near.
+heart over it when they are near. The title screen and the end of a game
+have a tune.
 
 F2 changes between tiles (as it starts) and characters, F3 between the two layouts, and
 F5 loads the game's scripts again.
