@@ -5,6 +5,11 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.90.0 (2026-12-14)
+
+- Avernus: the pilot that gathers opens the chests it has seen (a locked one when it has a key) and, curious and with three quarters of its health, breaks barrels; monsters that carry things go and open a chest they see
+- Avernus: a bolt of repulsion rolls the first barrel on its line away, as far as it hurls anyone; fire that flies over a barrel sets it alight
+
 ## 0.89.0 (2026-12-14)
 
 - Avernus: barrels and chests have their places: two new rooms drawn by hand, a storeroom and a cellar (marks `0` and `&` of `level.MARKS`); a goblin camp keeps a chest and two barrels, and part of the loot of a barricaded room is in a chest
