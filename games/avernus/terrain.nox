@@ -70,6 +70,7 @@ def BREATHED = rules.terrain.breathed;
 def GRASS_FIRE = rules.terrain.grassFire;
 def FLOOR_FIRE = rules.terrain.floorFire;
 def SPREAD = rules.terrain.spread;
+def BLOODWORT = rules.terrain.bloodwort;
 def PUFF = rules.terrain.puff;
 def BLAST = rules.terrain.blast;
 def FIRE_LIGHT = [radius = 3, color = palette.orange2];
@@ -142,7 +143,8 @@ fun lay(game) {
 def ASHES = [
   (level.GRASS) = level.FLOOR, (level.BARRICADE) = level.FLOOR, (level.BRIDGE) = level.CHASM,
   (level.BARREL) = level.FLOOR, (level.BROKEN) = level.FLOOR, (level.WEB) = level.FLOOR,
-  (level.TABLE) = level.FLOOR, (level.CHAIR) = level.FLOOR
+  (level.TABLE) = level.FLOOR, (level.CHAIR) = level.FLOOR,
+  (level.BLOODWORT) = level.FLOOR, (level.PODS) = level.FLOOR
 ];
 // What a barrel has in it, each by its `frequency`: nothing, a thing
 // (`item`), a gas (`gas`, a key of GASES) or water (`water`), which
@@ -211,12 +213,60 @@ fun trip(game, actor, key, you, it) {
   }
 }
 
+// A pod of bloodwort bursts under whoever steps on it, and heals all who
+// are on it or beside it, the hero and monsters alike.
+fun pod(game, actor) {
+  var map = game.level;
+  var x = actor.x;
+  var y = actor.y;
+  if map->tile(x, y) != level.PODS { return; }
+  map->setTile(x, y, level.FLOOR);
+  game->count("bloodwort pod bursts (%(if actor == game.hero { "hero" } else { "monster" }))");
+  game->report(actor, texts.get("message.bloodwort.burst.you"), texts.fill("message.bloodwort.burst.it", [Actor = actor.Name]));
+  for other in [game.hero] .. game.monsters {
+    if not other->alive() or math.max(math.abs(other.x - x), math.abs(other.y - y)) > 1 or other.hp >= other.maxHp { continue; }
+    other.hp = math.min(other.maxHp, other.hp + BLOODWORT.heal);
+    game->report(other, texts.get("message.bloodwort.heal.you"), texts.fill("message.bloodwort.heal.it", [Actor = other.Name]));
+  }
+}
+
+// A bloodwort grows a pod on the bare floor beside it every so many
+// turns, until it has all it can bear. One whose stalk is gone grows no
+// more.
+fun grow(game) {
+  var map = game.level;
+  map.worts = for wort in map.worts { if map->tile(wort[0], wort[1]) == level.BLOODWORT { wort } };
+  for wort in map.worts {
+    var pods = 0;
+    var free = [];
+    for dy in range(-1, 2) {
+      for dx in range(-1, 2) {
+        var x = wort[0] + dx;
+        var y = wort[1] + dy;
+        var tile = map->tile(x, y);
+        if tile == level.PODS { pods += 1; }
+        if tile == level.FLOOR and map.traps[index(map, x, y)] == nil and map.fire[index(map, x, y)] == nil and game->actorAt(x, y) == nil { free->push([x, y]); }
+      }
+    }
+    if pods >= BLOODWORT.pods or #free == 0 {
+      wort[2] = 0;
+      continue;
+    }
+    wort[2] += 1;
+    if wort[2] < BLOODWORT.grows { continue; }
+    wort[2] = 0;
+    var at = game.dice->pick(free);
+    map->setTile(at[0], at[1], level.PODS);
+  }
+}
+
 // Whoever steps on a trap springs it, the hero and monsters alike; the
 // hero knows of it from then on, if it was in sight.
 fun spring(game, actor) {
   var map = game.level;
   var x = actor.x;
   var y = actor.y;
+  pod(game, actor);
   var key = map.traps[index(map, x, y)];
   if key == nil or (map->tile(x, y) != level.FLOOR and map->tile(x, y) != level.TRAP) { return; }
   var hero = actor == game.hero;
@@ -371,6 +421,7 @@ fun update(game) {
   spread(game);
   burn(game);
   touch(game);
+  grow(game);
   game->drift();
 }
 
