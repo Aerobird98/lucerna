@@ -5,6 +5,10 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.99.1 (2026-12-14)
+
+- Avernus, tidied with nothing changed in play: all there is to say of a tile is one line of `level.TILES` (its name, look, second look, whether it is solid, blocks, is shunned by paths, is open ground to run on, shines, burns and to what). The tables `LIGHTS` and `TILE_KEYS` of `level.nox`, `ASHES` and `STOUT` of `terrain.nox` and the list of open ground in `autopilot.nox` are gone, and `level.LOOKS` is made of `TILES` for the screen. The letters items had in the view of characters (`items.GLYPHS`) are gone, as every item has a sign; modules no longer give out some thirty names nobody else used; `palette.nox` lists the colours not in use yet
+
 ## 0.99.0 (2026-12-14)
 
 - Avernus: the balance after life, bloodwort and meat. A potion of healing is found less than half as often (its `frequency` 14, from 30) and meat is left a little less often (`rules.items.meat.chance` 0.08), now that there is more to heal with. Of 80 games the pilot wins 41 and dies in 39, with no killer standing out. Saved games of earlier versions are not continued

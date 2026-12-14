@@ -9,7 +9,6 @@ import magic;
 import rules;
 import texts;
 
-def GLYPHS = [potion = "!", scroll = "?", weapon = "(", armour = "[", ring = "=", key = "-", ammo = "/", food = "%", staff = "\\", wand = "~"];
 
 // What an item weighs, in points of strength it takes to carry it: by its
 // category, or its kind's own weight. What an actor carries all together
@@ -546,8 +545,6 @@ class Item {
     return self.revealed;
   }
 
-  fun glyph(self) { return GLYPHS[self.kind.category]; }
-
   fun color(self, lore) {
     var look = lore.looks[self.key];
     if self.kind.tint != nil { return self.kind.tint; }
@@ -889,7 +886,7 @@ fun random(dice, depth, kinds, only) {
 
 return [
   KINDS = KINDS, COLOURS = COLOURS, Item = Item, Lore = Lore, random = random, keyOf = keyOf, choose = choose, gamble = gamble, prize = prize, missile = missile,
-  BOLTS = BOLTS, staffOf = staffOf, getaway = getaway, rout = rout, charged = charged, recharge = recharge, target = target, inUse = inUse, WEIGHTS = WEIGHTS, IMMOBILE = IMMOBILE, weightOf = weightOf, load = load,
-  fits = fits, loaded = loaded, shotOf = shotOf, thrownOf = thrownOf, shotWorth = shotWorth,
-  canCarry = canCarry, burdens = burdens, immobile = immobile, enchantOf = enchantOf, damageOf = damageOf, accuracyOf = accuracyOf, armourOf = armourOf
+  BOLTS = BOLTS, staffOf = staffOf, getaway = getaway, rout = rout, recharge = recharge, target = target, inUse = inUse, weightOf = weightOf, load = load,
+  fits = fits, loaded = loaded, shotOf = shotOf, thrownOf = thrownOf,
+  canCarry = canCarry, burdens = burdens, immobile = immobile, damageOf = damageOf, accuracyOf = accuracyOf, armourOf = armourOf
 ];
