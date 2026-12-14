@@ -332,7 +332,7 @@ fun place(plan, site, feature, machine) {
   var map = plan.map;
   var game = plan.game;
   if feature.pack != nil {
-    var breed = if feature.breed != nil { monsters.BREEDS[feature.breed] } else { plan.dice->pick(monsters.kinds(map.depth, map.mood)) };
+    var breed = if feature.breed != nil { monsters.BREEDS[feature.breed] } else { plan.dice->pick(monsters.kinds(map.depth, map.mood, if #site.cells > 0 { map->styleAt(site.cells[0][0], site.cells[0][1]) } else { nil })) };
     var pack = monsters.spawn(game, breed, site.cells, feature.asleep == true, feature.size);
     if feature.keeper == true {
       if #pack == 0 { return false; }
