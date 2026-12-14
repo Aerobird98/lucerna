@@ -188,6 +188,8 @@ class Level {
   var gas = [=];       // By cell index (y * width + x): [kind, volume].
   var fire = [=];      // By cell index: turns left to burn.
   var vents = [];      // [x, y] of every vent.
+  var chests = [];     // [x, y] wherever a chest was put, open by now or not,
+  var barrels = [];    // and the same of barrels.
   var traps = [=];     // By cell index: the kind of the trap in the floor
                        // there (terrain.TRAPS), found or not; or of the
                        // one in the chest that stands there.
@@ -491,6 +493,8 @@ class Level {
     self.tiles->set(x, y, tile);
     self.version += 1;
     if tile == VENT { self.vents->push([x, y]); }
+    if tile == CHEST or tile == LOCKED_CHEST { self.chests->push([x, y]); }
+    if tile == BARREL { self.barrels->push([x, y]); }
     var cost = walked(tile);
     if self.cost->get(x, y) != cost { self.walking += 1; }
     self.cost->set(x, y, cost);
