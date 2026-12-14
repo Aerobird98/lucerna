@@ -7,7 +7,7 @@ the version adds its line here.
 
 ## 0.71.2 (2026-12-14)
 
-- Avernus: the icon of looking is a cursor
+- Avernus: the icon of looking is a cursor, and the icon of searching the question mark of the font
 
 ## 0.71.1 (2026-12-14)
 
