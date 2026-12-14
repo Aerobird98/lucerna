@@ -39,6 +39,7 @@ def OPEN_CHEST = 24; // What is left of either.
 def STATUE = 25;     // Stone on a plinth: in the way, seen past.
 def TABLE = 26;      // In the way, seen over; wood, so it burns.
 def CHAIR = 27;      // Stepped past like bare floor; it burns too.
+def STONES = 28;     // Stepping stones through deep water: a dry way across.
 // What is on a level besides its rooms and corridors (torches, grass,
 // vents and all that is to come) is built by machines.nox.
 def SECRET_CHANCE = rules.levels.secret;   // Of a door being secret, where it may be.
@@ -61,7 +62,7 @@ def LOOP = rules.levels.loop;              // A door makes a loop where the way 
 // `thin` is the chance of each cell to be taken (1). A pool with no
 // tries is there for a mood to ask for.
 def POOLS = [
-  lake = [inside = DEEP, crossing = WATER, rim = WATER, tries = 2, chance = 0.6, last = true, size = [49, 27], floor = 20],
+  lake = [inside = DEEP, crossing = STONES, rim = WATER, tries = 2, chance = 0.6, last = true, size = [49, 27], floor = 20],
   chasm = [inside = CHASM, crossing = BRIDGE, rim = nil, tries = 1, chance = 0.4, last = false, size = [37, 21], floor = 20],
   meadow = [inside = GRASS, crossing = GRASS, rim = GRASS, tries = 0, chance = 1, last = true, size = [45, 23], floor = 30, rock = false, thin = 0.85],
   grove = [inside = FUNGUS, crossing = FUNGUS, rim = nil, tries = 0, chance = 1, last = true, size = [31, 17], floor = 5, rock = false, thin = 0.15]
@@ -660,7 +661,8 @@ def TILES = [
   (OPEN_CHEST) = ["⌠", palette.orange1, nil],
   (STATUE) = ["P", palette.stone3, nil],
   (TABLE) = ["╤", palette.orange1, nil],
-  (CHAIR) = ["π", palette.orange1, nil]
+  (CHAIR) = ["π", palette.orange1, nil],
+  (STONES) = ["•", palette.grey3, palette.blue0]
 ];
 def FIRE_TILE = ["Æ", palette.orange3, nil];
 // Some tiles have a second look, for every other of them. None does now.
@@ -677,14 +679,14 @@ def TILE_KEYS = [
   (LOCKED) = "locked", (ALTAR) = "altar", (CAGE) = "cage", (BARRICADE) = "barricade", (WATER) = "water",
   (DEEP) = "deep", (CHASM) = "chasm", (BRIDGE) = "bridge", (TRAP) = "trap", (BARREL) = "barrel",
   (BROKEN) = "broken", (WEB) = "web", (CHEST) = "chest", (LOCKED_CHEST) = "lockedChest", (OPEN_CHEST) = "openChest",
-  (STATUE) = "statue", (TABLE) = "table", (CHAIR) = "chair"
+  (STATUE) = "statue", (TABLE) = "table", (CHAIR) = "chair", (STONES) = "stones"
 ];
 def NAMES = [=];
 texts.bind(fun() { for tile, key in TILE_KEYS { NAMES[tile] = texts.get("tile.%(key)"); } });
 
 return [
   WALL = WALL, FLOOR = FLOOR, DOOR = DOOR, OPEN_DOOR = OPEN_DOOR, STAIRS = STAIRS, SECRET_DOOR = SECRET_DOOR,
-  TORCH = TORCH, FUNGUS = FUNGUS, GRASS = GRASS, VENT = VENT, LOCKED = LOCKED, ALTAR = ALTAR, CAGE = CAGE, BARRICADE = BARRICADE, WATER = WATER, DEEP = DEEP, CHASM = CHASM, BRIDGE = BRIDGE, TRAP = TRAP, BARREL = BARREL, BROKEN = BROKEN, WEB = WEB, CHEST = CHEST, LOCKED_CHEST = LOCKED_CHEST, OPEN_CHEST = OPEN_CHEST, STATUE = STATUE, TABLE = TABLE, CHAIR = CHAIR, STREWN = STREWN, STYLES = STYLES,
+  TORCH = TORCH, FUNGUS = FUNGUS, GRASS = GRASS, VENT = VENT, LOCKED = LOCKED, ALTAR = ALTAR, CAGE = CAGE, BARRICADE = BARRICADE, WATER = WATER, DEEP = DEEP, CHASM = CHASM, BRIDGE = BRIDGE, STONES = STONES, TRAP = TRAP, BARREL = BARREL, BROKEN = BROKEN, WEB = WEB, CHEST = CHEST, LOCKED_CHEST = LOCKED_CHEST, OPEN_CHEST = OPEN_CHEST, STATUE = STATUE, TABLE = TABLE, CHAIR = CHAIR, STREWN = STREWN, STYLES = STYLES,
   solid = solid, blocked = blocked, MARKS = MARKS, LIGHTS = LIGHTS, MOODS = MOODS, moodFor = moodFor,
   NAMES = NAMES, TILES = TILES, FIRE_TILE = FIRE_TILE, OTHERS = OTHERS, MOVING = MOVING, Level = Level
 ];
