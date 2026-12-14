@@ -5,6 +5,10 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.68.5 (2026-12-14)
+
+- Avernus: the stairs, tile and icon, are the `>` of the font, with no ground of their own; the key is drawn anew
+
 ## 0.68.4 (2026-12-14)
 
 - Avernus: the tiles stand still: the torches, the fungus, the grass, the vents, the fire, the waters and the potions no longer move. A tile can still be given frames
