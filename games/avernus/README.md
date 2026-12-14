@@ -117,7 +117,8 @@ start (`replay`), at any speed, forward and back.
 
 | File | What is in it |
 | --- | --- |
-| `main.nox` | The game: its state, what happens on a level, saving, replays, the keys and the drawing. |
+| `main.nox` | What makes a game of the play and puts it on the screen: the layout, saved games and replays, the keys, the mouse and the drawing. |
+| `play.nox` | The play: the hero, and the game, which is the state of one descent and all that happens in it. Nothing in it reads a key or draws. |
 | `rules.nox` | The numbers the rules count with, in one place. |
 | `texts.nox` | The texts the player reads, in one place: named by a path, with a `{name}` where a value goes. The tables of content take their names and descriptions from it (`texts.dress`). |
 | `palette.nox` | Every colour of the game. |
