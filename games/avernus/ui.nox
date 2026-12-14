@@ -17,13 +17,13 @@ def KIND_SIGNS = [
   dagger = ["Ñ", palette.slate4], venom = ["Ñ", palette.green4],
   sword = ["ª", palette.slate4], flame = ["ª", palette.yellow4],
   axe = ["¿", palette.slate4], pick = ["ó", palette.slate4], chill = ["ú", palette.sky3], knives = ["á", palette.slate4],
-  arrows = ["/", palette.slate4], firearrows = ["/", palette.orange3], poisonarrows = ["/", palette.green3], slowarrows = ["/", palette.sky3], torch = ["≥", palette.orange3],
+  arrows = ["/", palette.slate4], firearrows = ["/", palette.orange3], poisonarrows = ["/", palette.green3], slowarrows = ["/", palette.sky3], torch = ["¬", palette.orange3],
   crossbow = ["⌐", palette.slate3], shortbow = ["⌐", palette.orange1], longbow = ["⌐", palette.orange1], sling = ["ñ", palette.stone2], stones = ["Ç", palette.grey3],
   robe = ["ô", palette.violet3], leather = ["ö", palette.orange2], scale = ["ò", palette.slate4], banded = ["û", palette.slate4],
   spears = ["í", palette.slate4], javelins = ["í", palette.orange1]
 ];
 def CATEGORY_SIGNS = [
-  ring = ["ï", nil], key = ["Σ", nil], staff = ["º", nil], wand = ["¬", nil]
+  ring = ["ï", nil], key = ["Σ", nil], staff = ["º", nil], wand = ["î", nil]
 ];
 // The font has four flasks and four scrolls. Which one a potion or a
 // scroll is goes by its look (the colour of the one, the title of the
@@ -110,7 +110,7 @@ def COMMANDS = [
   [id = "auto", keys = ["shift+a"], show = "A", side = true, icon = "»", hand = true],
   [id = "explore", keys = ["x"], pad = ["pad_x"], show = "x", side = true, icon = "÷", hand = true],
   [id = "stairs", keys = ["d", ">", "shift+period", "shift+."], show = "d", side = true, icon = ">", hand = true],
-  [id = "rest", keys = ["z"], show = "z", side = true, icon = "ß", hand = true],
+  [id = "rest", keys = ["z"], show = "z", side = true, icon = "@", hand = true],
   [id = "search", keys = ["s"], show = "s", side = true, icon = "?", hand = true],
   [id = "pack", keys = ["i"], pad = ["pad_y"], show = "i", side = true, icon = ["⌡", palette.orange2], hand = true],
   [id = "throw", keys = ["t"], show = "t", side = true, icon = "á", hand = false],
@@ -118,7 +118,7 @@ def COMMANDS = [
   [id = "move1", keys = ["1"], pad = ["pad_lt"], show = "1", side = false, hand = false],
   [id = "move2", keys = ["2"], pad = ["pad_rt"], show = "2", side = false, hand = false],
   [id = "act", keys = ["enter", "keypad_enter"], pad = ["pad_a"], show = "enter", side = false, hand = false],
-  [id = "look", keys = ["v"], show = "v", side = true, icon = "µ", hand = true],
+  [id = "look", keys = ["v"], show = "v", side = true, icon = "!", hand = true],
   [id = "next", keys = ["tab"], pad = ["pad_rb", "pad_lb"], show = "tab", side = false, hand = false],
   [id = "messages", keys = ["m"], pad = ["pad_view"], show = "m", side = true, icon = "ä", hand = false],
   [id = "help", keys = ["shift+/", "shift+slash", "?", "f1"], show = "?", side = false, hand = false],
@@ -215,7 +215,7 @@ fun sideCommands() {
 // Their names are texts under "replay"; those with a short name are the
 // hand's. Their icons are signs of the font.
 def REPLAY_COMMANDS = [
-  ["pause", "space", "Γ"], ["stepOn", "right", "►"], ["stepBack", "left", "◄"],
+  ["pause", "space", "►"], ["stepOn", "right", ">"], ["stepBack", "left", "<"],
   ["faster", "up", "+"], ["slower", "down", "-"], ["start", "home", "«"], ["end", "end", nil],
   ["levelBack", "pageup", "↑"], ["levelOn", "pagedown", "↓"], ["leave", "escape", "←"]
 ];
@@ -851,7 +851,7 @@ fun aimVerb(menu) {
 
 // The buttons of the hand while it does, in place of the commands.
 fun aimCommands(menu) {
-  return [["", "enter", if menu.look == true { ">" } else { "á" }, aimVerb(menu)[1]], ["", "tab", "µ", texts.get("aim.next")], ["", "escape", "←", texts.get("common.back")]];
+  return [["", "enter", if menu.look == true { ">" } else { "á" }, aimVerb(menu)[1]], ["", "tab", "!", texts.get("aim.next")], ["", "escape", "←", texts.get("common.back")]];
 }
 
 // The lines over the map while the hero aims a throw, or looks around;
