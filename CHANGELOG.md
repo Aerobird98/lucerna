@@ -5,6 +5,10 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.94.10 (2026-12-14)
+
+- Avernus: the font has the accented letters of Hungarian, á é í ó ö ő ú ü ű and their capitals, drawn into cells it left empty (`art/tiles.py` `SIGNS`). A text is written with the letter itself: `texts.LETTERS` names the character of the font that stands for each, and `texts.use` spells the texts of a language so when it is first used. `tools/texts.py` fails on a letter the font cannot show. No text uses them yet
+
 ## 0.94.9 (2026-12-14)
 
 - Avernus: a condition that harms the hero is told with an exclamation mark, as other sudden danger is ("You are poisoned!", "Your arms grow weak!"); one that helps, and what another is seen to suffer, keeps its full stop. The rule is in `games/avernus/texts.md`
