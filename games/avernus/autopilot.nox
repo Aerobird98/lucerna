@@ -105,6 +105,28 @@ fun explore(game, gather, cost) {
       }
     }
   }
+  // One that gathers opens the chests it has seen (a locked one with a
+  // key), and, curious and hale enough for the noise, breaks the barrels.
+  if gather {
+    var wanted = [];
+    for chest in map.chests {
+      var tile = map->tile(chest[0], chest[1]);
+      if map->known(chest[0], chest[1]) and (tile == level.CHEST or (tile == level.LOCKED_CHEST and key != nil)) { wanted->push(chest); }
+    }
+    if hero.curiosity > 0 and hero.hp >= hero.maxHp * rules.pilot.casks {
+      for barrel in map.barrels {
+        if map->known(barrel[0], barrel[1]) and map->tile(barrel[0], barrel[1]) == level.BARREL { wanted->push(barrel); }
+      }
+    }
+    for cell in wanted {
+      if not own {
+        cost = cost->copy();
+        own = true;
+      }
+      cost->set(cell[0], cell[1], 1);
+      goals->set(cell[0], cell[1], 0);
+    }
+  }
   var step = rl.downhill(rl.dijkstra(cost, goals), hero.x, hero.y);
   if step == nil { return nil; }
   // The step onto the thing chosen is the hero's own: it takes it.

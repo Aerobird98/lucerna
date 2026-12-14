@@ -86,7 +86,8 @@ start (`replay`), at any speed, forward and back.
 - **Machines**: vaults with a key to find, altars, cages and traps.
 - **Barrels** in the corners of rooms: in the way but seen over, broken
   open by walking into them, which is loud. Most are empty; some keep a
-  thing, a gas or water (`CASKS` in `terrain.nox`). What stands about on
+  thing, a gas or water (`CASKS` in `terrain.nox`). A bolt of repulsion
+  rolls one away. What stands about on
   a level is a line of `STREWN` in `level.nox`; the cobwebs of a cave are
   one of its mood.
 - **Chests** in the corners of rooms, opened by walking into them, with
