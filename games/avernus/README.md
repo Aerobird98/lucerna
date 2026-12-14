@@ -75,7 +75,9 @@ start (`replay`), at any speed, forward and back.
 - **Items** that are not known until tried: potions, scrolls, rings,
   staffs and wands; weapons and armour with a strength they ask for, an
   enchantment, and magic of their own (a prefix plain to see, a runic
-  hidden until it works); bows with arrows, and weapons to throw.
+  hidden until it works); bows with arrows, and weapons to throw. A
+  potion of life, found on every second level, raises the hero's health
+  for good.
 - **Moves**, which the hero learns by seeing monsters make them.
 - **Conditions** that last some turns, many with an opposite that ends
   them (haste and slowness, bravery and fear).

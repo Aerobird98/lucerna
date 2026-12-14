@@ -30,6 +30,12 @@ def KINDS = [
   strength = [
     category = "potion", frequency = 20
   ],
+  // More health for good: rare by chance, but sure to lie on some levels
+  // (rules.items.life). `lasting`: the hero drinks one it knows at once;
+  // no other does so on purpose.
+  life = [
+    category = "potion", frequency = 3, lasting = true, plain = true
+  ],
   telepathy = [
     category = "potion", frequency = 15, gives = "telepathic", turns = rules.turns.telepathic
   ],
@@ -329,7 +335,7 @@ def COLOURS = [
   ["milky", palette.grey4], ["azure", palette.blue2], ["smoky", palette.grey1],
   ["olive", palette.lime2], ["scarlet", palette.red2], ["inky", palette.indigo1],
   ["amber", palette.gold3], ["pale", palette.green4], ["rusty", palette.orange1], ["leaden", palette.slate2],
-  ["cloudy", palette.slate3], ["mossy", palette.green1]
+  ["cloudy", palette.slate3], ["mossy", palette.green1], ["emerald", palette.green3]
 ];
 def GEMS = [
   ["jade", palette.teal2], ["ruby", palette.red2], ["opal", palette.slate4], ["garnet", palette.pink1],
@@ -404,7 +410,8 @@ class Lore {
     return other;
   }
 
-  fun knows(self, key) { return self.known[key] == true; }
+  // (A plain kind is known to all from the start.)
+  fun knows(self, key) { return self.known[key] == true or KINDS[key].plain == true; }
   fun learn(self, key) { if self.learns { self.known[key] = true; } }
 }
 
@@ -703,6 +710,8 @@ fun choose(actor) {
         // What heals, when it is needed (and not while it is at work already).
         var given = for condition in actor.conditions { if condition.key == item.kind.gives { condition } };
         if item.kind.heals == true and #given == 0 and actor.lore->knows(item.key) and actor.hp * rules.pilot.healAt <= actor.maxHp { return item; }
+        // What is for good is the hero's to drink, as soon as it is known.
+        if item.kind.lasting == true and actor.breed == nil and actor.lore->knows(item.key) { return item; }
       }
       "weapon" {
         // What shoots has its own place, and the best goes there.
