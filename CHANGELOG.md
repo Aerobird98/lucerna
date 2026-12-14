@@ -5,6 +5,10 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.96.0 (2026-12-14)
+
+- Avernus: the potion of life. Drinking it raises the most health its drinker can have by 5 for good and heals every wound. One surely lies on every second level (`rules.items.life`: `gain`, `every`) and a few more turn up among the other finds. Its flask is known to all from the start (a kind marked `plain`), and a kind marked `lasting` is drunk on purpose only by the hero: monsters may carry one, and drop it when they die, but never spend it. Saved games of earlier versions are not continued
+
 ## 0.95.0 (2026-12-14)
 
 - Avernus: stepping stones. Where a lake would cut a part of the level off, the way through its deep water is a row of stones (the font's sign for them, grey on the dark water) and no longer shallow water: a dry way across, on which nothing is put out and nobody swims. `level.STONES` is the tile and the `crossing` of the lake in `level.POOLS`. Saved games of earlier versions are not continued

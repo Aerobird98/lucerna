@@ -63,7 +63,7 @@ def tables(source):
     found = {}
     for match in re.finditer(r"^def (\w+) = \[", source, re.M):
         name = match.group(1)
-        if name in ("LANGUAGES", "ORDER", "LETTERS"):
+        if name in ("LANGUAGES", "ORDER", "LETTERS", "CAPITALS"):
             continue
         paths, stack, i = {}, [], match.end()
         while True:
