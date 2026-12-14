@@ -2660,6 +2660,39 @@ fun simulate() {
   }
 }
 
+// What is heard over the ambience, by what is near the hero: fire, deep
+// water, and its own heart when little life is left (rules.pace.heard).
+// Worked out again when the hero's turn or place has changed.
+var listened = nil;
+fun listen(quiet) {
+  if quiet or game.over or game.won {
+    if listened != nil {
+      for name in ["fire", "lapping", "heart"] { sounds.layer(name, 0); }
+      listened = nil;
+    }
+    return;
+  }
+  var hero = game.hero;
+  var map = game.level;
+  var key = "%(hero.turns),%(hero.x),%(hero.y),%(hero.hp),%(map.depth)";
+  if key == listened { return; }
+  listened = key;
+  var heard = rules.pace.heard;
+  var fire = math.inf;
+  var water = math.inf;
+  var reach = math.max(heard.fire, heard.water);
+  for y in range(math.max(0, hero.y - reach), math.min(map.height, hero.y + reach + 1)) {
+    for x in range(math.max(0, hero.x - reach), math.min(map.width, hero.x + reach + 1)) {
+      var far = math.max(math.abs(x - hero.x), math.abs(y - hero.y));
+      if far < fire and map.fire[y * map.width + x] != nil { fire = far; }
+      if far < water and map->tile(x, y) == level.DEEP { water = far; }
+    }
+  }
+  sounds.layer("fire", 1 - fire / heard.fire);
+  sounds.layer("lapping", 1 - water / heard.water);
+  sounds.layer("heart", if hero.hp <= hero.maxHp * heard.heart { 1 } else { 0 });
+}
+
 fun update(seconds) {
   shimmer += seconds;
   if simulation != nil {
@@ -2670,6 +2703,7 @@ fun update(seconds) {
   // title screen, at the end, or while a saved game is caught up with.
   var quiet = game.restoring or (menu != nil and menu.mode in ["title", "seed", "replays", "ending"]);
   sounds.ambience(if quiet { nil } else { level.MOODS[game.level.mood].ambience });
+  listen(quiet);
   // The end of a game is a screen like the others.
   if (game.over or game.won) and not game.watching and not game.restoring and menu == nil { menu = [mode = "ending"]; }
   if game.restoring {

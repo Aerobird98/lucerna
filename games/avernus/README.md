@@ -53,7 +53,8 @@ click, and a button of a controller or of the phone's screen:
 | `escape` | The menu: help, tiles, the layout, saving and leaving. |
 
 The sounds (F4 turns them off) are short effects and, under them, what the
-level sounds like by its mood.
+level sounds like by its mood, with fire, deep water and the hero's own
+heart over it when they are near.
 
 F2 changes between tiles (as it starts) and characters, F3 between the two layouts, and
 F5 loads the game's scripts again.

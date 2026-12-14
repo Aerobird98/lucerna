@@ -3,6 +3,7 @@
 // The game asks for one by its name here (Game.sound), so another sound
 // for a thing is another line, and a thing with no line is silent.
 import sound;
+import math;
 
 def SOUNDS = [
   hit = ["hit", 0.6], hurt = ["hurt", 0.8], miss = ["miss", 0.5], kill = ["kill", 0.7],
@@ -18,7 +19,9 @@ def SOUNDS = [
 // (level.MOODS, `ambience`).
 def LOOPS = [
   deep = ["loop-deep", 0.35], water = ["loop-water", 0.4], wind = ["loop-wind", 0.4],
-  cave = ["loop-cave", 0.4], rustle = ["loop-rustle", 0.4]
+  cave = ["loop-cave", 0.4], rustle = ["loop-rustle", 0.4],
+  // The layers: heard over the ambience by what is near (see `layer`).
+  fire = ["loop-fire", 0.6], lapping = ["loop-lapping", 0.4], heart = ["loop-heart", 0.8]
 ];
 def FADE = 2;   // Seconds one ambience takes to give way to another.
 
@@ -39,13 +42,31 @@ fun ambience(name) {
   if on and name != nil { sound.loop(file(LOOPS[name]), LOOPS[name][1], FADE); }
 }
 
+// A layer over the ambience, as loud as `volume` of its own loudness (0
+// to 1; 0 is none): asked for as often as one likes, it only does
+// something when the answer changes by a step.
+var layers = [=];   // How loud each layer was asked to be.
+def STEP = 0.1;
+fun layer(name, volume) {
+  var one = LOOPS[name];
+  if one == nil { return; }
+  volume = math.round(math.max(0, math.min(1, volume)) / STEP) * STEP;
+  if (layers[name] or 0) == volume { return; }
+  layers[name] = volume;
+  if not on { return; }
+  if volume > 0 { sound.loop(file(one), volume * one[1], 0.5); } else { sound.stop(file(one), 0.5); }
+}
+
 fun set(value) {
   if on == value { return; }
   on = value;
   if not on {
     sound.stop(nil, 0.3);
-  } else if ambient != nil {
-    sound.loop(file(LOOPS[ambient]), LOOPS[ambient][1], 0.3);
+    return;
+  }
+  if ambient != nil { sound.loop(file(LOOPS[ambient]), LOOPS[ambient][1], 0.3); }
+  for name, volume in layers {
+    if volume > 0 { sound.loop(file(LOOPS[name]), volume * LOOPS[name][1], 0.3); }
   }
 }
 
@@ -55,4 +76,4 @@ fun play(name) {
   sound.play("sounds/%(one[0]).wav", one[1]);
 }
 
-return [SOUNDS = SOUNDS, LOOPS = LOOPS, ambience = ambience, play = play, set = set, enabled = enabled];
+return [SOUNDS = SOUNDS, LOOPS = LOOPS, ambience = ambience, layer = layer, play = play, set = set, enabled = enabled];

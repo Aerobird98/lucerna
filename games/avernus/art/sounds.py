@@ -115,6 +115,26 @@ LOOPS = {
          ("noise", 4000, 6000, 0.6, 0.0, 0.18), ("noise", 6000, 3500, 1.0, 0.18, 0.0), ("rest", 0, 0, 1.4, 0, 0)],
         [("noise", 90, 60, 4.0, 0.12, 0.18), ("noise", 60, 90, 4.0, 0.18, 0.12)],
     ],
+    # What is heard over the place, by what is near (sounds.nox, the
+    # layers): fire crackling,
+    "fire": [
+        [("noise", 400, 300, 4.0, 0.20, 0.28), ("noise", 300, 400, 4.0, 0.28, 0.20)],
+        at([0.15, 0.5, 0.62, 1.1, 1.75, 1.9, 2.6, 3.05, 3.2, 3.9, 4.4, 4.55, 5.3, 5.9, 6.05, 6.7, 7.2],
+           [("noise", 5000, 2000, 0.02, 0.8, 0.0)], LOOP),
+        at([0.9, 2.3, 3.6, 5.0, 6.4], [("noise", 1500, 700, 0.05, 0.6, 0.0)], LOOP),
+    ],
+    # deep water lapping,
+    "lapping": [
+        [("noise", 600, 1100, 1.2, 0.04, 0.30), ("noise", 1100, 500, 1.6, 0.30, 0.04),
+         ("noise", 550, 1000, 1.0, 0.04, 0.24), ("noise", 1000, 500, 1.4, 0.24, 0.04),
+         ("noise", 600, 1200, 1.3, 0.04, 0.28), ("noise", 1200, 600, 1.5, 0.28, 0.04)],
+    ],
+    # and the hero's own heart, when little life is left: eight beats to
+    # the loop as it is once the seam is off it.
+    "heart": [
+        at([beat * (LOOP - 0.4) / 8 for beat in range(8)],
+           [("triangle", 70, 45, 0.09, 1.0, 0.0), ("rest", 0, 0, 0.12, 0, 0), ("triangle", 60, 40, 0.11, 0.7, 0.0)], LOOP),
+    ],
 }
 SEAM = 0.4   # Seconds of the end blended into the start.
 

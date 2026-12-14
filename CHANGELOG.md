@@ -5,6 +5,10 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.83.0 (2026-12-14)
+
+- Avernus: three sounds are heard over the ambience by what is near the hero: fire crackling (from 8 cells off, louder the nearer), deep water lapping (from 5), and the hero's heart at a quarter of its life or less. Layers of `sounds.nox` (`sounds.layer`), the numbers in `rules.pace.heard`
+
 ## 0.82.0 (2026-12-14)
 
 - Avernus: every level has an ambience by its mood (`ambience` in `level.MOODS`, a key of `sounds.LOOPS`): a far rumble, water and drops, a draught, a hollow hum with echoing drops, dry grass stirring. Five loops of eight seconds made by `art/sounds.py` (`LOOPS`: layers of the same parts, the end blended into the start); they give way to one another in two seconds and are silent on the title screen and at the end
