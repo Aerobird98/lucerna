@@ -120,15 +120,16 @@ OPEN_DOOR = [
     "dw.....d",
     "dW.....d",
 ]
+# The stairs are the sign of the font, on the ground they have in text.
 STAIRS = [
-    "ee......",
-    "EE......",
-    "EEee....",
-    "EEEE....",
-    "EEEEee..",
-    "EEEEEE..",
-    "EEEEEEee",
-    "EEEEEEEE",
+    "JJJJJJJJ",
+    "JJeeJJJJ",
+    "JJJeeJJJ",
+    "JJJJeeJJ",
+    "JJJeeJJJ",
+    "JJeeJJJJ",
+    "JJJJJJJJ",
+    "JJJJJJJJ",
 ]
 def torch(flame):
     rows = [list(r) for r in WALL]
@@ -243,7 +244,7 @@ TRAP = [
 ICONS = {
     "auto": ["........", "ee.ee...", ".ee.ee..", "..ee.ee.", ".ee.ee..", "ee.ee...", "........", "........"],
     "explore": ["...e....", "..eee...", ".e.e.e..", "eeeeeee.", ".e.e.e..", "..eee...", "...e....", "........"],
-    "stairs": STAIRS,
+    "stairs": ["........", "..ee....", "...ee...", "....ee..", "...ee...", "..ee....", "........", "........"],
     "rest": ["..eee...", ".ee.....", "ee......", "ee......", "ee......", ".ee...e.", "..eeee..", "........"],
     "search": [".eee....", "e...e...", "e...e...", "e...e...", ".eee....", "....ee..", ".....ee.", "......e."],
     "pack": ["........", ".wwwwww.", ".wwwwww.", ".wwwwww.", "........", ".wwyyww.", ".wwwwww.", "........"],
@@ -362,7 +363,7 @@ CATEGORIES = {
     "ring": pic(TINTED, ["........", ".....W..", "...GGWG.", "..G..G..", "..G..G..", "...GG...", "........", "........"]),
     "staff": pic(TINTED, [".....WW.", "....WWW.", "..G.WW..", "...G....", "..G.G...", ".G......", "G.......", "........"]),
     "wand": pic(TINTED, [".....W..", "..W.W..W", "....WW..", "....WW.W", "...G....", "..GG....", ".GG.....", "........"]),
-    "key": pic(TINTED, ["........", "........", ".WW.....", "W..WWWWW", "W..W.W.W", ".WW.....", "........", "........"]),
+    "key": pic(TINTED, ["........", ".WW.....", "W..W....", "W..WWWWW", ".WW..W.W", "........", "........", "........"]),
     "scroll": pic({"P": "stone4", "p": "stone2", "k": "stone1"}, [".PPPPP..", ".PkPkPp.", ".PPkPkP.", ".PPPPPP.", ".PPPPPP.", ".PkkkkP.", "..pPPPP.", "........"]),
 }
 def dagger(light, dark):
