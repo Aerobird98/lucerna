@@ -60,7 +60,7 @@ def GAME = "avernus.game.";    // and the actions of each, by its number.
 def KEPT = rules.pace.kept;    // How many of them are kept.
 def SNAPSHOT_EVERY = rules.pace.snapshotEvery;  // Actions between two copies of the game, to go
                            // back to in a replay and to load from.
-def VERSION = "0.70";      // A game saved by another version is not
+def VERSION = "0.75";      // A game saved by another version is not
                            // played again: the same actions may not do the
                            // same there.
 def SAVE_EVERY = rules.pace.saveEvery;       // Actions between two saves, besides on quitting.
@@ -372,7 +372,14 @@ class Game {
     self.levelStarts["%(depth)"] = self.next;
     self->count("level %(depth)");
     self.arrived["%(depth)"] = self.hero.turns;
-    self.level = level.Level(depth, LEVEL_WIDTH, LEVEL_HEIGHT, self.dice, depth == DEPTHS);
+    // (A game to try things out may name the mood of its first level.)
+    var mood = if self.level == nil and self.start != nil and type(self.start.mood) == "string" and level.MOODS[self.start.mood] != nil {
+      self.start.mood
+    } else {
+      level.moodFor(self.dice, depth, depth == DEPTHS, if self.level != nil { self.level.mood } else { nil })
+    };
+    self->count("mood %(mood)");
+    self.level = level.Level(depth, LEVEL_WIDTH, LEVEL_HEIGHT, self.dice, depth == DEPTHS, mood);
     self.hero.x = self.level.start[0];
     self.hero.y = self.level.start[1];
     if self.hero.pilot != nil and not self.hero.pilot.lasting { self.hero.pilot = nil; }
@@ -1636,6 +1643,7 @@ class Game {
     }
     self->enter(self.level.depth + 1);
     self->say("You go down to depth %(self.level.depth).");
+    if level.MOODS[self.level.mood].says != nil { self->say(level.MOODS[self.level.mood].says); }
     self->sound("stairs", nil);
     self->watch();
   }
@@ -1782,7 +1790,8 @@ class Game {
 // way, to try things out: JSON such as
 //   {"seed": 7, "depth": 3, "items": ["healing", "sword", "firebolt"]}
 // with any of the three: the same dungeon every time, a deeper level to
-// start on, and things in the pack (keys of items.KINDS).
+// start on, and things in the pack (keys of items.KINDS); and "mood", what
+// the first level is like (a key of level.MOODS).
 fun begin() {
   var start = nil;
   var text = store.read(START);

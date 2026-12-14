@@ -5,6 +5,10 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.75.0 (2026-12-14)
+
+- Avernus: levels have moods (`MOODS` in `level.nox`): a damp level has more lakes, a riven one more chasms and bridges, a hollow one mostly caves for rooms, and the hero notices on coming there. A mood sets the numbers of its level (pools, caves) and is drawn by its frequency, never the same twice running; the first level is plain. `avernus.start` may name the `mood` of its first level. Saved games of 0.70 do not go on
+
 ## 0.74.0 (2026-12-14)
 
 - A `sound` module: `sound.play(name, volume?)` plays a WAV file beside the game's script over whatever else plays, `sound.volume(volume?)` sets how loud all are. SDL mixes up to 16 at once; with nothing to play on, sounds are left out
