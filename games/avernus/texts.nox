@@ -1,0 +1,254 @@
+// Every text of the game that the player reads, in one place: what the
+// rules are to rules.nox, this is to the words. The code names a text by
+// its path ("ui.pack.title") and gives the values that go into it; the
+// sentence itself is here, with a {name} where a value goes. A language
+// is one table of the same shape; what one does not have is said in
+// English.
+
+// American English, the language everything is written in first.
+def EN = [
+  // The commands of the game (ui.COMMANDS): the name on the button, a
+  // shorter one where that does not fit, and what the help says of it.
+  command = [
+    auto = [label = "auto", about = "plays by itself until any key or click."],
+    explore = [label = "explore", about = "walks to what you have not seen yet, and stops at what it finds."],
+    stairs = [label = "to the stairs", short = "stairs", about = "walks to the stairs, or takes them."],
+    rest = [label = "rest", about = "rests until healed or disturbed."],
+    search = [label = "search", about = "looks for secret doors, five turns."],
+    pack = [label = "pack", about = "what you carry: use, throw, drop."],
+    throw = [label = "throw", about = "throws something from your pack."],
+    moves = [label = "moves", about = "the moves you know and keep ready."],
+    move1 = [label = "first move", about = "makes the first move kept ready."],
+    move2 = [label = "second move", about = "makes the second."],
+    act = [label = "act", about = "takes the stairs you stand on, or fights the nearest monster."],
+    look = [label = "look", about = "a cursor to look around; enter goes there."],
+    next = [label = "next monster", about = "looks at the next monster in sight."],
+    messages = [label = "messages", about = "all the messages so far."],
+    help = [label = "help", about = "this list."],
+    menu = [label = "menu", about = "help, the layout, sound, saving and leaving."]
+  ],
+
+  // The controls of a replay (ui.REPLAY_COMMANDS): the name, and the
+  // one under the button of the hand layout.
+  replay = [
+    pause = [label = "pause", short = "pause"],
+    stepOn = [label = "step on", short = "step on"],
+    stepBack = [label = "step back", short = "back"],
+    faster = [label = "faster", short = "faster"],
+    slower = [label = "slower", short = "slower"],
+    start = [label = "start", short = "start"],
+    end = [label = "end"],
+    levelBack = [label = "level back", short = "level -"],
+    levelOn = [label = "level on", short = "level +"],
+    leave = [label = "leave", short = "leave"],
+    bar = " replay  {at}/{all}  depth {depth}  turn {turn}  {state} ",
+    seeking = "seeking {turn}",
+    paused = "paused",
+    speed = "x{speed}"
+  ],
+
+  // How to play, as the help begins: by what the game is played with.
+  help = [
+    title = "How to play",
+    keys = [
+      "Move with the arrows, the number pad or hjkl and yubn; into a monster to attack it. Shift and a direction runs.",
+      "A click walks there or attacks; a long press looks. In a screen, up and down choose a line and enter takes it."
+    ],
+    pad = [
+      "Move with the left stick or the D-pad; into a monster to attack it. The right stick looks around.",
+      "In a screen, up and down choose a line, A takes it and B goes back. Every command is in this list, to choose here.",
+      "A press of the left stick steps over the buttons of the screen instead: A presses the one in focus, B leaves them."
+    ],
+    touch = [
+      "Tap a place to walk there and a monster to attack it. Hold a finger on the map to look around.",
+      "In a screen, tap a line to take it. A tap on the messages shows them all."
+    ],
+    line = "{name}: {about}"
+  ],
+
+  // What every screen with choices has.
+  screen = [
+    back = "back",
+    previous = "previous page     page {page} of {pages}",
+    next = "next page",
+    times = " (x{count})"
+  ],
+
+  // The side of the map: the hero and the monsters in sight.
+  side = [
+    depth = "Depth {depth} of {depths}",
+    you = "You",
+    health = "Health",
+    bar = "{label} {value}/{most}",
+    barShort = "{value}/{most}",
+    bareHands = "bare hands",
+    weapon = "{name} {least}-{most}",
+    armour = "Armour {armour}",
+    strength = "Str {strength}",
+    stealth = "Stealth {noise}",
+    load = "Load {load}",
+    loadBurdened = "Load {load} burdened",
+    condition = "{name} {turns}",
+    swimming = "Swimming",
+    pilot = "({name})",
+    asleep = " (asleep)",
+    fleeing = " (fleeing)"
+  ],
+
+  // The pack and what is done with an item.
+  pack = [
+    place = "{letter} on page {page}",
+    inHand = " (in hand)",
+    worn = " (worn)",
+    onFinger = " (on finger)",
+    toShoot = " (to shoot with)",
+    inQuiver = " (in quiver)",
+    drink = "drink",
+    read = "read",
+    cast = "cast",
+    shoot = "shoot with this",
+    wield = "wield",
+    use = "use",
+    quiver = "put in quiver",
+    takeOff = "take off",
+    putOn = "put on",
+    wear = "wear",
+    throw = "throw",
+    drop = "drop",
+    title = "Your pack",
+    throwWhat = "Throw what?",
+    identifyWhat = "Identify what?",
+    enchantWhat = "Enchant what?",
+    load = "Load {load}",
+    loadBurdened = "Load {load}, burdened",
+    empty = "Nothing yet."
+  ],
+
+  // The moves the hero knows.
+  moves = [
+    title = "Your moves: choose one to keep it ready, or to put it away.",
+    slots = "{used} of {slots} in use, made with 1 and 2",
+    none = "None yet: you learn a move by seeing a monster make it often enough.",
+    inUse = " (in use: {slot})",
+    wait = ", ready in {turns}",
+    watched = "{name} {seen}/{learn}",
+    seen = "Seen, not learned yet: {list}"
+  ],
+
+  // The title and the screens around a game.
+  title = [
+    resume = "continue",
+    newGame = "new game",
+    replay = "replay",
+    leave = "leave",
+    replays = "Which game to watch again",
+    left = "the game you left",
+    turns = ", {turns} turns",
+    seed = "The seed of the new game",
+    noSeed = "none: any dungeon",
+    begin = "begin"
+  ],
+
+  // The menu of a game.
+  menu = [
+    title = "Lucerna",
+    help = "help and commands",
+    messages = "messages",
+    layout = "layout: {name}",
+    sound = "sound: {state}",
+    music = "music: {where}",
+    toTitle = "to the title",
+    save = "save and leave",
+    on = "on",
+    off = "off"
+  ],
+  layout = [desk = "desk", hand = "hand"],
+  music = [screens = "screens", everywhere = "everywhere", off = "off"],
+
+  // Aiming and looking around.
+  aim = [
+    looking = "Looking",
+    aiming = "Aiming",
+    casting = "Casting",
+    throwing = "Throwing",
+    go = "go",
+    letGo = "let go",
+    cast = "cast",
+    throw = "throw",
+    next = "next",
+    around = "Looking around.",
+    yourMove = "your {move}",
+    how = "{verb} {what}: aim with the direction keys, the mouse or a tap.",
+    goThere = "go there, or attack",
+    nextMonster = "next monster"
+  ],
+
+  log = [title = "Messages"],
+
+  // How a game ends.
+  ending = [
+    won = "You escape the dungeon!",
+    wonAfter = "After {turns} turns.",
+    died = "You die on depth {depth},",
+    diedBy = "killed by {killer} after {turns} turns.",
+    something = "something",
+    ownHand = "your own hand",
+    again = "play again",
+    replay = "replay",
+    leave = "leave"
+  ]
+];
+
+// The languages there are, and the one in use.
+def LANGUAGES = [en = EN];
+var language = "en";
+
+// What a path was found to be, in the language in use.
+var found = [=];
+
+fun use(name) {
+  language = name;
+  found = [=];
+}
+fun used() { return language; }
+
+fun under(table, parts) {
+  var at = table;
+  for part in parts {
+    if type(at) != "map" { return nil; }
+    at = at[part];
+  }
+  return at;
+}
+
+// What stands at a path: a text, or a list of texts. In the language in
+// use, or else in English; nil if nowhere.
+fun find(path) {
+  var hit = found[path];
+  if hit == nil {
+    var parts = path->split(".");
+    hit = under(LANGUAGES[language], parts);
+    if hit == nil { hit = under(EN, parts); }
+    if hit != nil { found[path] = hit; }
+  }
+  return hit;
+}
+
+fun has(path) { return find(path) != nil; }
+
+// The text at a path as it stands; a path that has none shows itself,
+// so that what is missing is seen at once.
+fun get(path) {
+  var hit = find(path);
+  return if hit == nil { path } else { hit };
+}
+
+// The text at a path with its values in place: every {name} of it
+// becomes values[name].
+fun fill(path, values) {
+  var line = get(path);
+  for name, value in values { line = line->replace("{" .. name .. "}", "%(value)"); }
+  return line;
+}
+
+return [EN = EN, LANGUAGES = LANGUAGES, use = use, used = used, has = has, get = get, fill = fill];
