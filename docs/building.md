@@ -23,8 +23,14 @@ without the window and SDL, which is all the core's tests need.
 ## Running a game
 
 ```
-lucerna path/to/main.nox [--frames N] [--store DIR]
+lucerna [game] [--frames N] [--store DIR]
 ```
+
+The game is a folder with `main.nox` in it, that `main.nox` itself, or a
+[package](package.md) of one. With no game named, the program runs the
+package fused to it if it has one, else `main.nox` of the folder it is
+started in. `lucerna pack` and `lucerna fuse` make a game one file and a
+program of its own ([packages](package.md)).
 
 `--frames N` quits after N frames (for tests), and `--store DIR` keeps the
 game's files (see [the store module](store.md)) in DIR instead of
@@ -85,8 +91,10 @@ README (`tests/smoke`).
 | `src/core` | The grid, the pointer, the controller's keys, animation, and the algorithms of `rl`. No SDL and no Nox. |
 | `src/script` | The Nox VM and the modules it gives a game: `screen`, `rl`, `store`. |
 | `src/app` | The program: the window, the frame loop, the font, the drawing and the sounds, with SDL3. |
+| `src/pack` | Games in one file: packages, and programs with one fused to them. No SDL and no Nox. |
 | `lib` | The engine's modules written in Nox, built into the program: `turn`. |
 | `extern/nox` | Nox, as a submodule. |
+| `extern/miniz` | miniz 3.0.2 (MIT), which reads and writes zip archives. |
 | `games/avernus` | The example game ([its own README](../games/avernus/README.md)). |
 | `android` | SDL's Android project, set up for one game. |
 | `art` | The engine's icon and the script that draws it. |
