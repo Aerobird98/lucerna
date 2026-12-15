@@ -557,10 +557,25 @@ fun entry(pen, look, name, hp, most, fill, empty, key) {
   pen.y += 2;
 }
 
+// What the place is like where the hero stands: the mood of the level,
+// unless it is a plain one, and the style of this part of it.
+fun place(game) {
+  var map = game.level;
+  var words = [];
+  if map.mood != "plain" { words->push(texts.get("mood.%(map.mood).name")); }
+  var style = map->styleAt(game.hero.x, game.hero.y);
+  if style != nil { words->push(texts.get("style.%(style).name")); }
+  return words->join(" ");
+}
+
 // Where the hero is, and the hero.
 fun status(game, pen) {
   var hero = game.hero;
+  var top = pen.y;
   say(pen, texts.fill("side.depth", [depth = game.level.depth, depths = game.depths]), palette.grey3);
+  var where = place(game);
+  if where != "" { say(pen, texts.capital(where), palette.grey2); }
+  for row in range(top, pen.y) { area(pen.x, row, pen.inner, "sheet:level"); }
   pen.y += 1;
   var health = healthLook(hero);
   entry(pen, heroLook(hero), texts.get("side.you"), hero.hp, hero.maxHp, health[2], health[3], "sheet:hero");
@@ -1112,12 +1127,27 @@ fun replayBar(game, x, y, width, speed) {
 
 // The sheet of one that lives, the hero or a monster in sight (`who`):
 // what it is, and all that the sidebar has no room for. A monster's has
-// a line that fights it.
+// a line that fights it. With no one, the sheet of the level (`traps`:
+// how many of its traps are found).
 fun sheet(game, menu, x, y, width) {
   var hero = game.hero;
   var who = menu.who;
   var lines = [];
-  if who == hero {
+  if who == nil {
+    // The level: where it is, what it is like, and what is known of it.
+    var map = game.level;
+    lines ..= [[texts.fill("side.depth", [depth = map.depth, depths = game.depths]), palette.white], ["", nil]];
+    var said = [];
+    if map.mood != "plain" { said->push(texts.get("mood.%(map.mood).says")); }
+    var style = map->styleAt(hero.x, hero.y);
+    if style != nil { said->push(texts.get("style.%(style).about")); }
+    if #said == 0 { said->push(texts.get("sheet.plain")); }
+    for line in wrap(said->join(" "), width) { lines->push([line, palette.grey2]); }
+    lines->push(["", nil]);
+    var stairs = map.stairs != nil and map->known(map.stairs[0], map.stairs[1]);
+    lines->push([texts.get(if map.depth == game.depths { "sheet.last" } else if stairs { "sheet.stairs" } else { "sheet.noStairs" }), palette.grey4]);
+    lines->push([texts.fill("sheet.traps", [count = menu.traps]), palette.grey4]);
+  } else if who == hero {
     lines ..= [[texts.get("side.you"), palette.white], ["", nil]];
     for line in wrap(texts.get("sheet.hero"), width) { lines->push([line, palette.grey2]); }
     lines->push(["", nil]);
