@@ -1,0 +1,111 @@
+// The screen the engine shows when it is given no game: the games there
+// are (packages beside the program, where it is started, and in the
+// user's folder for them), to choose one and run it. A game of its own
+// like any other, written with what the engine gives every game.
+import screen;
+import games;
+import math;
+
+def UNIT = 8;         // The built-in font's pixels a cell.
+def LEAST = 28;       // The fewest cells across to show a name in.
+def AGAIN = 1;        // Seconds between two looks for games.
+
+var list = games.list();
+var cursor = 0;
+var over = nil;       // The line the pointer is on.
+var cols = 40;
+var rows = 20;
+var tall = 1;         // Rows a line to choose takes: three for a finger.
+var since = 0;
+
+// As many cells as there is room for: of two pixels a point (three for
+// a finger), or smaller where the fewest would not fit else.
+fun lay() {
+  var display = screen.display();
+  var liked = math.max(1, math.floor(display.density * (if display.touch { 3 } else { 2 }) + 0.5));
+  var scale = math.max(1, math.min(liked, display.width \ (UNIT * LEAST)));
+  cols = math.max(LEAST, display.width \ (UNIT * scale));
+  rows = math.max(12, display.height \ (UNIT * scale));
+  tall = if display.touch { 3 } else { 1 };
+  screen.open([cols = cols, rows = rows, scale = scale, window = false, least = [LEAST, 12], title = "Lucerna"]);
+}
+
+def TOP = 4;          // The row of the first game.
+fun room() { return math.max(1, (rows - TOP - 2) \ tall); }
+// The first game shown, so that the chosen one is in the room there is.
+fun first() { return math.max(0, math.min(cursor - room() \ 2, #list - room())); }
+// The game of a row of the grid, or nil.
+fun at(y) {
+  if y == nil or y < TOP { return nil; }
+  var index = first() + (y - TOP) \ tall;
+  return if index < #list and (y - TOP) \ tall < room() { index } else { nil };
+}
+
+// Text in lines no wider than the grid, broken anywhere.
+fun lines(text, width) {
+  var out = [];
+  var from = 0;
+  for from < #text {
+    out->push(text[from:math.min(#text, from + width)]);
+    from += width;
+  }
+  return out;
+}
+
+fun run(index) {
+  if index != nil and index < #list { games.run(list[index].file); }
+}
+
+lay();
+screen.run([
+  key = fun(name) {
+    match name {
+      "up", "k" { cursor = math.max(0, cursor - 1); }
+      "down", "j" { cursor = math.min(math.max(0, #list - 1), cursor + 1); }
+      "enter", "space" { run(cursor); }
+      "escape", "q" { screen.quit(); }
+    }
+  },
+  click = fun(x, y, button) {
+    var index = at(y);
+    if index != nil {
+      cursor = index;
+      run(index);
+    }
+  },
+  hover = fun(x, y) { over = at(y); },
+  update = fun(seconds) {
+    since += seconds;
+    if since >= AGAIN {
+      since = 0;
+      list = games.list();
+      cursor = math.max(0, math.min(cursor, #list - 1));
+    }
+  },
+  resize = fun() { lay(); },
+  draw = fun() {
+    screen.clear();
+    screen.print(2, 1, "Lucerna", "#ffd579");
+    if #list == 0 {
+      screen.print(2, 3, "No games here yet.", "#c8c8c8");
+      var folder = games.folder();
+      if folder != nil {
+        screen.print(2, 5, "Put a .lucerna file into", "#8a8a8a");
+        for i, line in lines(folder, cols - 4) { screen.print(2, 6 + i, line, "#8a8a8a"); }
+      }
+      return;
+    }
+    screen.print(2, 2, "Choose a game", "#8a8a8a");
+    var from = first();
+    for row in range(math.min(room(), #list - from)) {
+      var index = from + row;
+      var y = TOP + row * tall;
+      var chosen = index == cursor;
+      if chosen or index == over { screen.fill(1, y, cols - 2, tall, " ", nil, if chosen { "#2e3a5c" } else { "#1c2030" }); }
+      screen.print(2, y + (tall - 1) \ 2, list[index].name[:cols - 4], if chosen { "#ffffff" } else { "#c8c8c8" });
+    }
+    if tall == 1 { screen.print(2, rows - 1, "enter: play   esc: leave", "#8a8a8a"); }
+    if from > 0 { screen.print(cols - 3, TOP - 1, "^", "#8a8a8a"); }
+    if from + room() < #list { screen.print(cols - 3, TOP + room() * tall, "v", "#8a8a8a"); }
+  }
+]);

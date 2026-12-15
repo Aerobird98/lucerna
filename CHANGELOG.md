@@ -5,6 +5,12 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.99.39 (2026-12-15)
+
+- Started with no game, the engine shows the games there are ([its own first screen](docs/package.md#the-games-there-are)): the packages beside the program, where it is started and in the user's folder of games. The one chosen runs, and comes back to that screen when it quits
+- That screen is a game written in Nox (`lib/launcher.nox`), with the new `games` module: `games.list()`, `games.run(file)`, `games.folder()`
+- Fixed: the build could hold only one module in `lib` (the list of them ended the command at its first `;`)
+
 ## 0.99.38 (2026-12-15)
 
 A game can be one file, and it can be the program itself ([packages](docs/package.md)):
