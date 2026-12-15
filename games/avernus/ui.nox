@@ -731,6 +731,7 @@ fun title(menu, cols, rows, saved, replays) {
   if saved { lines->push([texts.get("title.resume"), palette.grey4, "c", signed("c", "►")]); }
   lines->push([texts.get("title.newGame"), palette.grey4, "n", signed("n", ">")]);
   if replays { lines->push([texts.get("common.replay"), palette.grey4, "r", signed("r", "«")]); }
+  lines->push([texts.get("title.deeds"), palette.grey4, "d", signed("d", "*")]);
   lines->push([texts.get("common.leave"), palette.grey4, "q", signed("q", "←")]);
   var width = 28;
   var all = #TITLE + 2 + height(0, #lines - 1);
@@ -763,6 +764,19 @@ fun replays(menu, cols, rows, saved, gone) {
   var width = math.min(cols - 4, 52);
   var tall = 4 + (n + 1) * layout.tall;
   box((cols - width) \ 2, math.max(1, (rows - tall) \ 2), width, lines, menu, nil);
+}
+
+// The deeds there are: those ever done bright, the others dim.
+fun deedsScreen(menu, cols, rows) {
+  cover(cols, rows);
+  var done = deeds.kept();
+  var lines = [[texts.fill("title.deedsDone", [done = #done, all = #deeds.ORDER]), palette.white], ["", nil]];
+  for key in deeds.ORDER {
+    var deed = deeds.DEEDS[key];
+    lines->push([texts.fill("title.deed", [name = deed.name, about = deed.about]), if key in done { palette.gold3 } else { palette.grey2 }]);
+  }
+  var width = math.min(cols - 4, 60);
+  box((cols - width) \ 2, math.max(1, (rows - #lines - 2) \ 2), width, lines, menu, nil);
 }
 
 // A new game: its seed, typed or tapped, if it is to be a dungeon known
@@ -900,6 +914,12 @@ fun ending(game, menu, x, y) {
     [[texts.fill("ending.died", [depth = game.level.depth]), palette.white], [texts.fill("ending.diedBy", [killer = by, turns = hero.turns]), palette.white]]
   };
   var told = 2;   // The lines that tell, above the choices.
+  var sum = deeds.sum(game);
+  if #sum > 0 {
+    lines->push(["", nil]);
+    for line in sum { lines->push([line, palette.grey3]); }
+    told += 1 + #sum;
+  }
   if #game.deeds > 0 { told += 2 + #game.deeds; }
   if #game.deeds > 0 {
     lines ..= [["", nil], [texts.get("ending.deeds"), palette.grey3]];
@@ -916,4 +936,4 @@ return [
   page = page, FRAME = FRAME, arrange = arrange, arranged = arranged, LAYOUTS = LAYOUTS, buttons = buttons, replayCommands = replayCommands, aimCommands = aimCommands, letterIndex = letterIndex, moves = moves, pause = pause, title = title, replays = replays, seed = seed, focused = focused, focusOn = focusOn, focusOff = focusOff, focusKey = focusKey, focusMove = focusMove, focusDraw = focusDraw, used = used, played = played, heroLook = heroLook, breedLook = breedLook, itemLook = itemLook, trapLook = trapLook, kind = kind, PAD = PAD, helpPages = helpPages, cover = cover, height = height, helpScreen = helpScreen, pointed = pointed, choice = choice, choices = choices, label = label, pages = pages, pick = pick,
   COMMANDS = COMMANDS, sideCommands = sideCommands, REPLAY_COMMANDS = REPLAY_COMMANDS, progress = progress, replayBar = replayBar,
   begin = begin, hit = hit,
-  LISTED = LISTED, Log = Log, sidebar = sidebar, pack = pack, aiming = aiming, messages = messages, ending = ending];
+  LISTED = LISTED, Log = Log, sidebar = sidebar, pack = pack, aiming = aiming, messages = messages, ending = ending, deedsScreen = deedsScreen];
