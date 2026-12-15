@@ -676,6 +676,13 @@ fun pack(game, menu, x, y, width) {
     lines->push([texts.sentences([item->name(game.lore), using(hero, item)]), palette.white]);
     lines->push(["", nil]);
     for line in wrap(item->describe(game.lore, hero.strength), width) { lines->push([line, palette.grey2]); }
+    // And what is in its place now, to read against it.
+    var other = if item.kind.category == "armour" { hero.armour } else if item.kind.shoots != nil { hero.ranged } else if item.kind.thrown == nil { hero.weapon } else { nil };
+    var beside = items.against(item, other, game.lore, hero.strength);
+    if beside != "" {
+      lines->push(["", nil]);
+      for line in wrap(beside, width) { lines->push([line, palette.grey3]); }
+    }
     lines->push(["", nil]);
     // What the pack calls using it: its category's word, but a weapon
     // that shoots and a ring on a finger have their own.

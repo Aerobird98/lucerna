@@ -5,6 +5,11 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.99.16 (2026-12-15)
+
+- Avernus: a weapon or an armor of the pack says what is in its place now, with its numbers, to read against its own ("In your hand now: a dagger, damage 3-4, accuracy 100%.")
+- Avernus: a step by hand onto a trap that is known, or into fire or bad air in sight, is asked about once: the message says so, and the same step again takes it. Walking by a click and the autopilots went around these already
+
 ## 0.99.15 (2026-12-15)
 
 - Avernus: what the hero knows has a screen (`D`, or "what you know" in the menu): every kind of potion, scroll, staff, wand and ring there is, those known bright, and choosing one says what it does if that is known
