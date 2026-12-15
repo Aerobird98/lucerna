@@ -58,7 +58,7 @@ heart over it when they are near. The title screen and the end of a game
 have a tune; F6 chooses where music plays: on those screens, everywhere
 (a quiet tune under the dungeon too), or nowhere.
 
-F3 changes between the three layouts, and
+F3 changes between keys and touch, and
 F5 loads the game's scripts again.
 
 The game saves itself as it goes and when it is left, and goes on from
@@ -134,7 +134,7 @@ start (`replay`), at any speed, forward and back.
 | `stats.nox`, `moves.nox` | What the hero and a monster have in common (`Actor`), what an actor is made of and the conditions; the moves. |
 | `actions.nox`, `terrain.nox` | What actors do; gas, fire and traps. |
 | `autopilot.nox`, `sim.nox` | The pilots that play for the hero; many games played unwatched, to measure. |
-| `backdrop.nox` | What is behind the title: a level and creatures that wander it, only to be looked at. |
+| `backdrop.nox` | What is behind the title: a game played with no hero in it, only to be looked at. |
 | `ui.nox` | The sidebar, the messages, the screens, the layouts, the commands and their hints. |
 | `sheet.png`, `art/` | The font and the tiles in one picture, and what draws it. |
 | `events.nox` | What happens, told once to whoever listens (`Game.happen`, `events.listen`): the sound of it and the count of it are listeners, and another thing to do when something happens is another one. |
@@ -199,19 +199,26 @@ python3 games/avernus/art/sounds.py
 
 ## Layouts and controllers
 
-Avernus lays its screen out by data (`LAYOUTS` in `ui.nox`):
-a desk, for keys and a mouse, and two for a finger: a hand, for a phone
-held sideways, and a tall one, for a phone held upright. The hand has
-fewer and so larger cells, a column of big buttons with pictures right of
-the map, lines in its screens that are three rows tall, and screens that
-take the whole window. The tall one has no columns beside the map: the
-hero and the monsters in sight are above it, side by side, and the
-buttons under it, three in a row. All three show the same parts, drawn
-by the same code (`status`, `state`, `sighted`, `told` and `buttons` in
-`ui.nox`); a layout only says where they go. On Android the grid grows to
-fill the screen, by `screen.display()`, and turning the phone changes
-between the hand and the tall one. F3, or the line of the menu, goes
-through the layouts anywhere, and the choice is kept.
+Avernus lays its screen out by the room there is, and by two things in
+data (`INPUTS` in `ui.nox`). What it is played with: keys and a mouse, or
+a finger, which has lines three rows tall to choose from, big buttons
+with pictures, and screens that take the whole grid. And the shape of the
+grid: wide, with the hero and the monsters in sight in a column left of
+the map (and the finger's buttons right of it), or upright, with them
+above the map side by side and the commands under it. Every one of the
+four shows the same parts, drawn by the same code (`status`, `state`,
+`sighted`, `told`, `buttons` and `listed` in `ui.nox`); a layout only
+says where they go.
+
+The grid is counted from the window, or from the screen of a phone, by
+`screen.display()`: as many cells as fit, at the size the input likes or
+smaller where its smallest layout would not fit else. Making the window
+another size, or turning the phone, lays everything out again, and the
+shape follows: wider than tall is wide, else upright. Nothing is ever
+off the grid: a screen is moved onto it, a list has pages of as many
+lines as there are rows, and a screen taller than the grid follows the
+line chosen. F3, or the line of the menu, changes what it is played with
+anywhere, and the choice is kept.
 
 A controller plays all of it. On the map the left stick and the D-pad
 walk, the right stick looks around, and the commands have their buttons

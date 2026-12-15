@@ -70,24 +70,56 @@ fun wrap(text, width) {
 // How many monsters in view the sidebar lists; a click on one fights it.
 def LISTED = 4;
 
-// How the screen is laid out, for a desk (keys and a mouse) and for a
-// hand (a phone held sideways, played with a finger). The grid, and how
-// many pixels a pixel of the sheet takes in a window; the columns left
-// and right of the map and the rows of messages above it; how many rows
-// a line that can be chosen takes (`tall`) and a button of the right
-// column (`press`), which is what makes them easy to hit; whether the screens take the whole window
-// (`wide`) or only the map's part; and whether, on a phone, the grid
-// grows to fill the screen (`fill`), `rows` then being the fewest; and
-// whether it is for a finger (`touch`). The one held upright (`tall`) has
-// no columns beside the map: the parts of the sidebar are in `head` rows
-// between the log and the map, and the buttons in the `foot` rows under
-// it. All three show the same parts, drawn by the same code.
-def LAYOUTS = [
-  desk = [name = "desk", cols = 80, rows = 34, scale = 2, left = 20, right = 0, log = 3, head = 0, foot = 0, tall = 1, press = 1, wide = false, fill = false, touch = false],
-  hand = [name = "hand", cols = 60, rows = 27, scale = 3, left = 14, right = 10, log = 2, head = 0, foot = 0, tall = 3, press = 3, wide = true, fill = true, touch = true],
-  tall = [name = "tall", cols = 33, rows = 50, scale = 2, left = 0, right = 0, log = 3, head = 12, foot = 12, tall = 3, press = 3, wide = true, fill = true, touch = true]
+// How the screen is laid out is two questions. What it is played with
+// (`INPUTS`): keys and a mouse, or a finger, which wants lines to choose
+// that are `tall` and buttons to `press` of three rows, and has a button
+// for everything (`touch`). And the shape of the grid: `wide`, with the
+// parts of the sidebar in a column `left` of the map (and the finger's
+// buttons `right` of it), or `upright`, with them in `head` rows between
+// the log and the map and the commands in `foot` rows under it. Each
+// shape says the fewest `cols` and `rows` it can be laid out on, the rows
+// of the `log`, and whether a screen takes the whole grid (`cover`) or
+// only the map's part. `scale` is how many pixels a pixel of the sheet
+// takes when the window is the game's to size. All of them show the same
+// parts, drawn by the same code.
+def INPUTS = [
+  keys = [
+    scale = 2, tall = 1, press = 1, touch = false, per = 2,
+    wide = [cols = 80, rows = 34, left = 20, right = 0, log = 3, head = 0, foot = 0, cover = false],
+    upright = [cols = 40, rows = 44, left = 0, right = 0, log = 3, head = 12, foot = 8, cover = true]
+  ],
+  finger = [
+    scale = 3, tall = 3, press = 3, touch = true, per = 3,
+    wide = [cols = 60, rows = 27, left = 14, right = 10, log = 2, head = 0, foot = 0, cover = true],
+    upright = [cols = 33, rows = 50, left = 0, right = 0, log = 3, head = 12, foot = 12, cover = true]
+  ]
 ];
-var layout = LAYOUTS.desk;
+
+// Whether a grid has room for a shape of an input.
+fun fits(input, shape, cols, rows) {
+  var least = INPUTS[input][shape];
+  return cols >= least.cols and rows >= least.rows;
+}
+
+// The layout of an input on a grid: the wide shape where the grid is
+// wider than tall and has room for it, else the upright one if it has
+// room for that; the wide one if for neither.
+fun laidOut(input, cols, rows) {
+  var kind = INPUTS[input];
+  var shape = if fits(input, "wide", cols, rows) and (cols > rows or not fits(input, "upright", cols, rows)) {
+    "wide"
+  } else if fits(input, "upright", cols, rows) {
+    "upright"
+  } else {
+    "wide"
+  };
+  var place = kind[shape];
+  return [
+    name = input, shape = shape, scale = kind.scale, tall = kind.tall, press = kind.press, touch = kind.touch, per = kind.per,
+    cols = place.cols, rows = place.rows, left = place.left, right = place.right, log = place.log, head = place.head, foot = place.foot, wide = place.cover
+  ];
+}
+var layout = laidOut("keys", 80, 34);
 
 // The screen as it is laid out now, for all that place things on it:
 // `cols` and `rows` of cells, the `sidebar` left of the map and the
@@ -95,8 +127,8 @@ var layout = LAYOUTS.desk;
 // at (`top`) and the rows under it (`foot`), and what is left for the
 // map, `width` by `height`. main.nox sets it (arrange).
 def FRAME = [cols = 80, rows = 34, sidebar = 20, right = 0, log = 3, top = 3, foot = 0, width = 60, height = 31];
-fun arrange(name) {
-  layout = LAYOUTS[name];
+fun arrange(input, cols, rows) {
+  layout = laidOut(input, cols, rows);
   return layout;
 }
 fun arranged() { return layout; }
@@ -599,6 +631,20 @@ fun told(describe, pen, under) {
   for i, line in lines[:math.max(0, room)] { screen.print(pen.x, pen.y + i, line, palette.grey2); }
 }
 
+// The commands as the keys have them: lines, `per` of them in a row,
+// each a button as well as a key, its key before its name.
+fun listed(x, y, width, per, commands) {
+  var hints = for command in commands { command[4] };
+  var column = math.max(4, hintColumn(hints));
+  var each = width \ per;
+  for i, command in commands {
+    var left = x + (i % per) * each;
+    var row = y + i \ per;
+    button(left, row, each - (if per > 1 { 1 } else { 0 }), BLANK[:column] .. command[0], palette.slate2, command[1]);
+    drawHint(left, row, command[4], if over(left, row, each) { palette.white } else { palette.slate2 });
+  }
+}
+
 // The sidebar: the hero, the monsters in sight, the commands of the desk
 // at the bottom and, in the room left, what is under the pointer.
 fun sidebar(game, width, rows, describe, commands) {
@@ -609,13 +655,7 @@ fun sidebar(game, width, rows, describe, commands) {
   var top = rows - #commands - 1;
   pen.y += 1;
   sighted(game, pen, top);
-  // The commands, at the bottom: each a button as well as a key.
-  var hints = for command in commands { command[4] };
-  var column = math.max(4, hintColumn(hints));
-  for i, command in commands {
-    button(1, top + i, pen.inner, BLANK[:column] .. command[0], palette.slate2, command[1]);
-    drawHint(1, top + i, command[4], if over(1, top + i, pen.inner) { palette.white } else { palette.slate2 });
-  }
+  listed(1, top, pen.inner, 1, commands);
   pen.y += 1;
   told(describe, pen, top - 1);
 }
@@ -1113,7 +1153,7 @@ fun ending(game, menu, x, y) {
 }
 
 return [
-  page = page, FRAME = FRAME, arrange = arrange, arranged = arranged, LAYOUTS = LAYOUTS, buttons = buttons, replayCommands = replayCommands, aimCommands = aimCommands, letterIndex = letterIndex, moves = moves, pause = pause, title = title, replays = replays, seed = seed, focused = focused, focusOn = focusOn, focusOff = focusOff, focusKey = focusKey, focusMove = focusMove, focusDraw = focusDraw, used = used, played = played, heroLook = heroLook, breedLook = breedLook, itemLook = itemLook, trapLook = trapLook, kind = kind, PAD = PAD, helpPages = helpPages, cover = cover, height = height, helpScreen = helpScreen, pointed = pointed, choice = choice, choices = choices, label = label, pages = pages, pick = pick,
+  page = page, FRAME = FRAME, arrange = arrange, arranged = arranged, INPUTS = INPUTS, fits = fits, buttons = buttons, replayCommands = replayCommands, aimCommands = aimCommands, letterIndex = letterIndex, moves = moves, pause = pause, title = title, replays = replays, seed = seed, focused = focused, focusOn = focusOn, focusOff = focusOff, focusKey = focusKey, focusMove = focusMove, focusDraw = focusDraw, used = used, played = played, heroLook = heroLook, breedLook = breedLook, itemLook = itemLook, trapLook = trapLook, kind = kind, PAD = PAD, helpPages = helpPages, cover = cover, height = height, helpScreen = helpScreen, pointed = pointed, choice = choice, choices = choices, label = label, pages = pages, pick = pick,
   COMMANDS = COMMANDS, sideCommands = sideCommands, REPLAY_COMMANDS = REPLAY_COMMANDS, progress = progress, replayBar = replayBar,
   begin = begin, hit = hit,
-  LISTED = LISTED, Log = Log, sidebar = sidebar, header = header, pack = pack, aiming = aiming, messages = messages, ending = ending, deedsScreen = deedsScreen, known = known, kindAt = kindAt, kindPages = kindPages];
+  LISTED = LISTED, Log = Log, sidebar = sidebar, header = header, listed = listed, pack = pack, aiming = aiming, messages = messages, ending = ending, deedsScreen = deedsScreen, known = known, kindAt = kindAt, kindPages = kindPages];
