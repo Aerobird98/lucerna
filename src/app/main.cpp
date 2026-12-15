@@ -198,6 +198,9 @@ std::optional<Pad::Axis> padAxis(Uint8 axis) {
 // to fill as much of it as it can.
 void applyConfig(SDL_Window *window, const ScreenConfig &config, int unit) {
     SDL_SetWindowTitle(window, config.title.c_str());
+    SDL_SetWindowMinimumSize(window, config.leastCols * unit, config.leastRows * unit);
+    // A script that lays its grid out by the window leaves the window be.
+    if (!config.window) return;
     int cell = unit * config.scale;
     SDL_SetWindowSize(window, config.cols * cell, config.rows * cell);
     SDL_SetWindowPosition(window, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED);

@@ -331,6 +331,34 @@ int Script::screenOpen(NoxVM *vm, int argc) {
         config.cols = intField(vm, 1, "cols", config.cols, 1, 1000);
         config.rows = intField(vm, 1, "rows", config.rows, 1, 1000);
         config.scale = intField(vm, 1, "scale", config.scale, 1, 16);
+        // Whether the window follows the grid, and the fewest cells it may
+        // be made to hold: [cols, rows].
+        NoxType follows = nox_get_field(vm, 1, "window");
+        if (follows == NOX_TYPE_BOOL) {
+            config.window = nox_to_bool(vm, -1);
+        } else if (follows != NOX_TYPE_NIL) {
+            nox_error_kind(vm, "argument", "window must be true or false");
+        }
+        nox_pop(vm, 1);
+        if (nox_has_error(vm)) return 0;
+        NoxType least = nox_get_field(vm, 1, "least");
+        if (least == NOX_TYPE_LIST && nox_len(vm, -1) == 2) {
+            for (int i = 0; i < 2; i++) {
+                nox_push_number(vm, i);
+                nox_get_index(vm, -2);
+                double number = nox_is_number(vm, -1) ? nox_to_number(vm, -1) : -1;
+                nox_pop(vm, 1);
+                if (number < 1 || number > 1000 || number != std::floor(number)) {
+                    nox_error_kind(vm, "argument", "least must be two whole numbers from 1 to 1000");
+                    break;
+                }
+                (i == 0 ? config.leastCols : config.leastRows) = static_cast<int>(number);
+            }
+        } else if (least != NOX_TYPE_NIL) {
+            nox_error_kind(vm, "argument", "least must be a list of two numbers: [cols, rows]");
+        }
+        nox_pop(vm, 1);
+        if (nox_has_error(vm)) return 0;
         // A PNG file beside the main script.
         auto picture = [&](const char *option, std::string &out) {
             NoxType type = nox_get_field(vm, 1, option);

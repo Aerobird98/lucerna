@@ -5,6 +5,11 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.99.27 (2026-12-15)
+
+- Behind the title of Avernus there is a level, grey as one remembered, and a few creatures wander it, each lighting what it sees (`backdrop.nox`). It is only to be looked at: no game is played there, and it uses no dice of a game
+- `screen.open` takes `window = false`, which leaves the window the size it is, for a game that chooses its grid by the window, and `least = [cols, rows]`, the fewest cells the window may be made to hold
+
 ## 0.99.26 (2026-12-15)
 
 No screen of Avernus is off the grid, by one rule in one place (the first step of the responsive layout):
