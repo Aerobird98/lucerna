@@ -206,9 +206,20 @@ with pictures, and screens that take the whole grid. And the shape of the
 grid: wide, with the hero and the monsters in sight in a column left of
 the map (and the finger's buttons right of it), or upright, with them
 above the map side by side and the commands under it. Every one of the
-four shows the same parts, drawn by the same code (`status`, `state`,
-`sighted`, `told`, `buttons` and `listed` in `ui.nox`); a layout only
-says where they go.
+four shows the same parts, drawn by the same code (`status`, `heroPart`,
+`slots`, `sighted`, `told` and the commands in `ui.nox`).
+
+A shape is a grid of tracks around the map, as a page's grid is in a
+browser, and only says which parts go in which: a column left of the map
+and one right of it, columns in the head above it, the foot under it.
+No size of a layout is set by hand. A part says the fewest rows it looks
+right in and the most it has use for (`needs`), the map the fewest cells
+it is worth showing in, and from these come the rows of every track and
+the smallest grid a shape can be laid out on (`measured`), which is the
+smallest the window can be made. Of the cells a grid has over that, the
+left column and the head take a share (`SHARE`) until they have all they
+have use for, and the map takes the rest. A new part is a name in a
+track, its rows in `needs` and its drawing in `column`.
 
 The grid is counted from the window, or from the screen of a phone, by
 `screen.display()`: as many cells as fit, at the size the input likes or
