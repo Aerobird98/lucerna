@@ -91,7 +91,7 @@ def BLUEPRINTS = [
   [
     name = "nest", site = "nook", size = [9, 45], claims = true,
     count = fun(map, sites) { return 1 + map.depth / 4; },
-    features = [[pack = true, asleep = true, where = "any"], [item = true, where = "far"]]
+    features = [[pack = true, asleep = true, where = "any"], [item = true, where = "far"], [mark = "bones", where = "spread", count = 3]]
   ],
   // A torch on the wall of a room: fewer the deeper.
   [
@@ -343,6 +343,7 @@ fun place(plan, site, feature, machine) {
   }
   var spots = PLACES[feature.where](plan, site, feature);
   for spot in spots {
+    if feature.mark != nil { map.marks[spot[1] * map.width + spot[0]] = feature.mark; }
     if feature.tile != nil {
       map->setTile(spot[0], spot[1], feature.tile);
       // A trap in it, of those that need no floor to open.

@@ -5,6 +5,15 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.99.18 (2026-12-15)
+
+- Avernus: things only to be seen lie on the floor (`DECOR` in `level.nox`, kept in `Level.marks`): bones in the quarters built as a crypt and in nests, rubble in ruins, and scorched floor where something burned down. They are in no one's way and no rule asks about them; looking at one names it
+- Avernus: a style strews its own quarter (`strewn` in `STYLES`): statues in the corners of halls, cobwebs by the walls of caves
+- Avernus: blood. Where one of flesh, or the hero, is struck by another, the floor stays darker (`Level.stains`, `palette.blood`), while it is in sight. Only to be seen
+- Avernus: drops fly apart where someone dies in sight, after Hauberk (`Game.splash`, `rules.pace.splash`): red from one of flesh, its own colour from another. Only to be seen, and none flies in a game played unwatched
+- Avernus: the one that plays by itself, in deep water with someone standing in its way out, strikes at whoever is beside it (it rested there for good in one game of 80)
+- The statues and cobwebs make other dungeons of the same seeds: 80 games give 37 won, 43 died (the shade 7, cave troll 5, goblin 5, goblin archer 5). Games saved by an earlier version are not continued
+
 ## 0.99.17 (2026-12-15)
 
 - Avernus: a pickaxe breaks a barricade down from the pack; it need not be in hand (the same for monsters). The one that plays by itself goes for a barricade it has seen when it carries one. In 80 games the hero cleared 11 barricades (none before); 44 won, 36 died. Barricades cleared are counted (`clears`). Games saved by an earlier version are not continued

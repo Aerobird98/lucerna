@@ -170,6 +170,16 @@ def MOODS = [
 // and again whenever the language changes.
 texts.dress(MOODS, "mood");
 
+// What lies on bare floor only to be seen (Level.marks): a sign and its
+// colour over the floor's own. It is in no one's way and no rule asks
+// about it. A new one is a line here and its name in texts.nox.
+def DECOR = [
+  scorch = [sign = "φ", color = palette.grey1],
+  bones = [sign = "ü", color = palette.grey3],
+  rubble = [sign = "ε", color = palette.stone2]
+];
+texts.dress(DECOR, "decor");
+
 // The styles a part of a level is built in, after Hauberk's architects:
 // a level that is no cave from end to end is cut into quarters side by
 // side (rules.levels.quarters of them), and each is built in a style of
@@ -182,12 +192,14 @@ texts.dress(MOODS, "mood");
 // a mood, by the key; 1 if left out, 0 for never). Its `breeds` are how
 // many times likelier a breed lives in its rooms, as a mood has them:
 // the two multiply. A room knows its
-// style (room.style, a key here). A new style is a line here.
+// style (room.style, a key here). Its `strewn` is what stands or lies
+// about in its quarter, as STREWN has it for every level. A new style is
+// a line here.
 def STYLES = [
-  halls = [name = "halls", frequency = 3, roomSize = 6, winding = 0.15, caves = 0, planned = 0.35, breeds = [goblin = 2, archer = 2, mage = 2]],
-  crypt = [name = "crypt", frequency = 2, roomSize = 2, winding = 0.85, caves = 0, planned = 0.25, breeds = [shade = 2, smokeshade = 2, thief = 2]],
-  cave = [name = "cave", frequency = 2, roomSize = 5, winding = 0.9, caves = 0.85, planned = 0.15, breeds = [rat = 3, jackal = 2, troll = 2]],
-  ruin = [name = "ruin", frequency = 2, roomSize = 4, winding = 0.5, caves = 0.45, planned = 0.5, breeds = [gnoll = 2, gnollquack = 2, spore = 2, bloat = 2]]
+  halls = [name = "halls", frequency = 3, roomSize = 6, winding = 0.15, caves = 0, planned = 0.35, breeds = [goblin = 2, archer = 2, mage = 2], strewn = [[tile = STATUE, count = [1, 3], corner = true]]],
+  crypt = [name = "crypt", frequency = 2, roomSize = 2, winding = 0.85, caves = 0, planned = 0.25, breeds = [shade = 2, smokeshade = 2, thief = 2], strewn = [[mark = "bones", count = [4, 9], walls = 0]]],
+  cave = [name = "cave", frequency = 2, roomSize = 5, winding = 0.9, caves = 0.85, planned = 0.15, breeds = [rat = 3, jackal = 2, troll = 2], strewn = [[tile = WEB, count = [2, 6], walls = 5]]],
+  ruin = [name = "ruin", frequency = 2, roomSize = 4, winding = 0.5, caves = 0.45, planned = 0.5, breeds = [gnoll = 2, gnollquack = 2, spore = 2, bloat = 2], strewn = [[mark = "rubble", count = [6, 14], walls = 0]]]
 ];
 
 // What stands about on every level: the tile, how many of it ([fewest,
@@ -196,6 +208,8 @@ def STYLES = [
 // with `walls` this many cells of wall around it at the least. A mood
 // has more of the same in its `strewn`. Only on bare floor that no
 // machine keeps to itself. `open` true wants bare floor all around.
+// With `mark` in place of the tile it is a thing only to be seen (DECOR),
+// lying on the floor.
 def STREWN = [
   [tile = BARREL, count = [2, 6], corner = true],
   [tile = BLOODWORT, count = [0, 2], open = true]
@@ -272,6 +286,9 @@ class Level {
   var vents = [];      // [x, y] of every vent.
   var chests = [];     // [x, y] wherever a chest was put, open by now or not,
   var barrels = [];    // and the same of barrels.
+  var marks = [=];     // By cell index: what lies on the floor there only to
+                       // be seen (a key of DECOR), and
+  var stains = [=];    // where blood was shed.
   var worts = [];      // [x, y, turns] of every bloodwort: how long its next
                        // pod has been growing.
   var traps = [=];     // By cell index: the kind of the trap in the floor
@@ -594,22 +611,35 @@ class Level {
   // Stands about what the level and its mood have strewn (STREWN), once
   // the machines are built.
   fun strew(self, dice) {
-    var lists = [STREWN];
-    if MOODS[self.mood].strewn != nil { lists->push(MOODS[self.mood].strewn); }
-    for list in lists {
-      for what in list {
+    // [what is strewn, the quarter it is strewn in (nil: everywhere)].
+    var lists = [[STREWN, nil]];
+    if MOODS[self.mood].strewn != nil { lists->push([MOODS[self.mood].strewn, nil]); }
+    for quarter in self.quarters {
+      if STYLES[quarter[2]].strewn != nil { lists->push([STYLES[quarter[2]].strewn, quarter]); }
+    }
+    for pair in lists {
+      var quarter = pair[1];
+      for what in pair[0] {
+        var fits = fun(x, y) {
+          if quarter != nil and (x < quarter[0] or x >= quarter[0] + quarter[1]) { return false; }
+          return self->nook(x, y, what) and (what.mark == nil or self.marks[y * self.width + x] == nil);
+        };
         var cells = [];
         for y in range(1, self.height - 1) {
           for x in range(1, self.width - 1) {
-            if self->nook(x, y, what) { cells->push([x, y]); }
+            if fits(x, y) { cells->push([x, y]); }
           }
         }
         var left = dice->int(what.count[0], what.count[1]);
         for cell in dice->shuffle(cells) {
           if left <= 0 { break; }
-          if not self->nook(cell[0], cell[1], what) { continue; }
-          self->setTile(cell[0], cell[1], what.tile);
+          if not fits(cell[0], cell[1]) { continue; }
           left -= 1;
+          if what.mark != nil {
+            self.marks[cell[1] * self.width + cell[0]] = what.mark;
+            continue;
+          }
+          self->setTile(cell[0], cell[1], what.tile);
           // A bloodwort stands there with its pods ripe.
           if what.tile == BLOODWORT {
             var around = [];
@@ -635,6 +665,25 @@ class Level {
   }
 
   fun tile(self, x, y) { return self.tiles->get(x, y); }
+
+  // What lies on a cell only to be seen (an entry of DECOR), or nil: it
+  // shows on bare floor.
+  fun mark(self, x, y) {
+    if self.tiles->get(x, y) != FLOOR { return nil; }
+    var key = self.marks[y * self.width + x];
+    return if key == nil { nil } else { DECOR[key] };
+  }
+  // Blood on a cell: it stays where one walks dry with nothing under
+  // the feet but the floor's own colour.
+  fun stain(self, x, y) {
+    var kind = TILES[self.tiles->get(x, y)];
+    if kind.run == true and kind.ground == nil { self.stains[y * self.width + x] = true; }
+  }
+  fun stained(self, x, y) {
+    if self.stains[y * self.width + x] != true { return false; }
+    var kind = TILES[self.tiles->get(x, y)];
+    return kind.run == true and kind.ground == nil;
+  }
 
   // The cell of the pod of bloodwort nearest to x, y by the steps a cost
   // field gives, no more than rules.terrain.bloodwort.reach off; nil with
@@ -742,5 +791,5 @@ return [
   WALL = WALL, FLOOR = FLOOR, DOOR = DOOR, OPEN_DOOR = OPEN_DOOR, STAIRS = STAIRS, SECRET_DOOR = SECRET_DOOR,
   TORCH = TORCH, FUNGUS = FUNGUS, GRASS = GRASS, VENT = VENT, LOCKED = LOCKED, ALTAR = ALTAR, CAGE = CAGE, BARRICADE = BARRICADE, WATER = WATER, DEEP = DEEP, CHASM = CHASM, BRIDGE = BRIDGE, STONES = STONES, BLOODWORT = BLOODWORT, PODS = PODS, TRAP = TRAP, BARREL = BARREL, BROKEN = BROKEN, WEB = WEB, CHEST = CHEST, LOCKED_CHEST = LOCKED_CHEST, OPEN_CHEST = OPEN_CHEST, STATUE = STATUE, TABLE = TABLE, CHAIR = CHAIR, STYLES = STYLES,
   solid = solid, MARKS = MARKS, MOODS = MOODS, moodFor = moodFor,
-  NAMES = NAMES, TILES = TILES, LOOKS = LOOKS, FIRE_TILE = FIRE_TILE, OTHERS = OTHERS, MOVING = MOVING, Level = Level
+  DECOR = DECOR, NAMES = NAMES, TILES = TILES, LOOKS = LOOKS, FIRE_TILE = FIRE_TILE, OTHERS = OTHERS, MOVING = MOVING, Level = Level
 ];
