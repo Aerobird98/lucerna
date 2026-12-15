@@ -5,6 +5,15 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.99.23 (2026-12-15)
+
+Each kind of thing that casts handles the same bolt in its own way in Avernus:
+
+- A scroll is never aimed. The scrolls of firebolt, lightning, slowness and negation cast at every enemy their reader has in sight (`around`, as the scroll of fear already did; `Game.enemies`); the scroll of negation ends the reader's conditions too. They were a wand with one charge before
+- A wand is aimed and does not come back by itself, but scrolls fill it: one of recharging gives every wand a charge, one of enchanting read on a wand gives it two (`rules.items.wand`). Nothing filled a wand before, and a scroll of enchanting did nothing for one. A monster reads a scroll of recharging for an empty wand as for an empty staff
+- A staff is aimed, comes back by itself, and its level makes its bolt stronger: a quarter more harm, longer conditions and more gas for every level above the one it is found at (`items.boltOf`, `rules.items.staffPower`). Its level was only its charges before. The move that forces a bolt out of a staff casts the same bolt
+- 80 games: 42 won, 38 died (38 and 42 before). Games saved by an earlier version are not continued
+
 ## 0.99.22 (2026-12-15)
 
 - Avernus: venom and flame are runics, and come on any weapon as the others do (`magic.SUFFIXES`): a dagger of venom, a sword of flame, an axe of flame. Now and then a blow of venom poisons, a blow of flame sets its target and dry grass under it on fire, by the runics' own chance, which grows with the weapon's enchantment
