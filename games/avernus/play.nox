@@ -742,6 +742,7 @@ class Game {
         item.count -= 1;
         if item.count <= 0 { self->take(actor, item); }
         actor->heal(rules.items.meat.heal);
+        self->happen("eat", actor, nil);
         self->report(actor, texts.get("message.item.eat.you"), texts.fill("message.item.eat.it", [Actor = actor.Name]));
         return turn.succeed();
       }

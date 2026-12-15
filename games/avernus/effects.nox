@@ -62,6 +62,7 @@ def EFFECTS = [
   life = fun(game, actor, item, target) {
     actor.maxHp += rules.items.life.gain;
     actor->heal(actor.maxHp);
+    game->happen("life", actor, nil);
     game->glad(actor, texts.get("message.magic.life.you"), texts.fill("message.magic.life.it", [Actor = actor.Name]));
   },
   strength = fun(game, actor, item, target) {
