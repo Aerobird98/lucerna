@@ -37,11 +37,18 @@ def EFFECTS = [
     }
   },
   recharging = fun(game, actor, item, target) {
+    // A staff is full again; a wand, which nothing else fills, gets a
+    // charge.
     var filled = 0;
     for staff in actor.backpack {
-      if staff.kind.category != "staff" { continue; }
-      staff.charges = math.max(staff.charges, staff.enchant);
-      filled += 1;
+      if staff.kind.category == "staff" {
+        staff.charges = math.max(staff.charges, staff.enchant);
+        filled += 1;
+      }
+      if staff.kind.category == "wand" {
+        staff.count += rules.items.wand.recharged;
+        filled += 1;
+      }
     }
     game->report(actor, if filled > 0 { texts.get("message.magic.recharge.you") } else { texts.get("message.magic.recharge.none") }, texts.fill("message.magic.recharge.it", [Actor = actor.Name]));
   },
@@ -56,7 +63,8 @@ def EFFECTS = [
   },
   enchanting = fun(game, actor, item, target) {
     if target != nil {
-      target.enchant += 1;
+      // A wand has no level: it gets charges.
+      if target.kind.category == "wand" { target.count += rules.items.wand.enchanted; } else { target.enchant += 1; }
       if target.kind.category == "staff" { target.charges += 1; }
       stats.refresh(actor);
       game->report(actor, texts.fill("message.magic.enchant.you", [name = target.kind.name]), texts.fill("message.magic.enchant.it", [Actor = actor.Name, name = target.kind.name]));
