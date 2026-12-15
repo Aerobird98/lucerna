@@ -11,7 +11,7 @@ Avernus lays itself out by the room there is (steps R1 and R2 of the responsive 
 
 - A layout is two things apart: what the game is played with (`ui.INPUTS`: keys or a finger) and the shape of the grid (wide or upright). The three named layouts are three of the four; the fourth, keys on an upright grid, has the commands as lines under the map, two in a row (`ui.listed`)
 - The grid is counted from the window on a desk too: making the window another size lays everything out again, with as many cells as fit and smaller cells where the smallest layout would not fit else (`screen.open` with `window = false`). The window has a smallest size
-- The level behind the title is a new one every time the title comes up
+- Behind the title a game of its own is played with no hero in it, a new one every time the title comes up: the turns go round, and the creatures of the level live by their own rules (`backdrop.nox`; the hero waits in the rock of the level's corner, where nothing reaches it). Nothing of it is heard, counted or kept
 - F3 changes what it is played with (keys or touch) and gives the window the size of that input's wide layout; the shape follows the window, or how a phone is held
 
 ## 0.99.27 (2026-12-15)
