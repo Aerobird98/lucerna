@@ -98,6 +98,11 @@ if(LUCERNA_BUILD_APP)
             # The program's icon, as Windows shows it for the file.
             enable_language(RC)
             target_sources(lucerna PRIVATE src/app/icon.rc)
+            if(MINGW)
+                # The compiler's own libraries go into the program, so that
+                # it needs none of them beside it.
+                target_link_options(lucerna PRIVATE -static)
+            endif()
         endif()
         target_link_libraries(lucerna PRIVATE lucerna_script lucerna_font lucerna_pack SDL3::SDL3)
         target_compile_options(lucerna PRIVATE ${LUCERNA_WARNINGS})

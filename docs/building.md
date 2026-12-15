@@ -61,17 +61,32 @@ gradle assembleRelease                 # or -Pgame=<another folder of games/>
 adb install app/build/outputs/apk/release/app-release.apk
 ```
 
-CI builds the Avernus package on every push; it is the run's
-`lucerna-avernus-apk` artifact, and each master build also replaces
-`lucerna-avernus.apk` in the
-[android-latest](https://github.com/Aerobird98/lucerna/releases/tag/android-latest)
-prerelease, which a phone can download directly. The package is signed with the debug key,
+CI builds the Avernus package on every push, and each master build puts
+it into the [latest](https://github.com/Aerobird98/lucerna/releases/tag/latest)
+prerelease as `avernus-android.apk`, which a phone can download directly. The package is signed with the debug key,
 so it installs as it is (allow installing from that source when asked).
 It runs in landscape; a tap is a left click and a long press a hold,
 Android's back button is escape, and the grid is scaled by whole steps to
 fit the screen, clear of its rounded corners and the camera. The
 game's files come from the package (the engine reads them through SDL),
 and its saved games go to the app's own folder.
+
+## Releases
+
+Every build of master replaces the files of the
+[latest](https://github.com/Aerobird98/lucerna/releases/tag/latest)
+prerelease:
+
+| File | What it is |
+| --- | --- |
+| `lucerna-windows-x64.zip`, `lucerna-linux-x64.tar.gz` | The engine by itself: it runs any game (`lucerna game.lucerna`). |
+| `avernus.lucerna` | The example game as a [package](package.md), for any of the engines. |
+| `avernus-windows-x64.zip`, `avernus-linux-x64.tar.gz`, `avernus-android.apk` | The example game as a program of its own. |
+
+A tag `vX.Y.Z` on a commit whose version in `CMakeLists.txt` is X.Y.Z
+makes a release of its own with the same files, which stays; its notes are
+that version's part of the changelog. The Windows program needs only the
+`SDL3.dll` beside it.
 
 ## Tests
 
