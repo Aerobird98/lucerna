@@ -97,6 +97,28 @@ class Missile {
   }
 }
 
+// An effect that keeps cells dark at first and lets each be seen after
+// its own time: cells is a list of [x, y, seconds], screen cells and how
+// long each stays covered (a map drawing itself outward, say).
+class Curtain {
+  var cells, seconds;
+  var time = 0;
+  fun init(self, cells) {
+    self.cells = cells;
+    self.seconds = 0;
+    for cell in cells { if cell[2] > self.seconds { self.seconds = cell[2]; } }
+  }
+  fun update(self, seconds) {
+    self.time += seconds;
+    return self.time < self.seconds;
+  }
+  fun draw(self) {
+    for cell in self.cells {
+      if cell[2] > self.time { screen.put(cell[0], cell[1], " ", "#000000", "#000000"); }
+    }
+  }
+}
+
 class Loop {
   var game;           // Handed to every nextAction and perform.
   var actors = [];
@@ -199,5 +221,5 @@ class Loop {
 return [
   COST = COST, NORMAL = NORMAL,
   succeed = succeed, fail = fail, instead = instead,
-  Actor = Actor, Flash = Flash, Missile = Missile, Loop = Loop
+  Actor = Actor, Flash = Flash, Missile = Missile, Curtain = Curtain, Loop = Loop
 ];
