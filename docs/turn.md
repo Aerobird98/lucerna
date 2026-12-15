@@ -12,7 +12,6 @@ class Rat is turn.Actor {
 }
 
 var loop = turn.Loop(game);   // game goes to every nextAction and perform
-loop.player = hero;           // its failed actions cost no time
 loop->add(hero);
 loop->add(Rat());
 
@@ -28,7 +27,10 @@ screen.run([
 - An actor (a `turn.Actor`) has `energy` and `speed`; it earns its speed in
   energy every round and acts when it has `turn.COST` (12). `turn.NORMAL`
   (12) is one action a round. Its `alive()` going false takes it out of the
-  loop; when that is `loop.player`, the loop ends. Its `nextAction(game)`
+  loop. Its `ordered()` says whether its actions are orders from outside
+  (a player's; false unless the class says otherwise): an order that
+  fails costs such an actor no time, and the loop ends when the last of
+  them is dead. Its `nextAction(game)`
   gives `nil` to wait: the loop stops there and asks again on the next
   frame, which is how the hero waits for a key.
 - `loop->show(effect)` plays an effect, an object with `update(seconds)`

@@ -49,7 +49,7 @@ def GAME = "avernus.game.";    // and the actions of each, by its number.
 def KEPT = rules.pace.kept;    // How many of them are kept.
 def SNAPSHOT_EVERY = rules.pace.snapshotEvery;  // Actions between two copies of the game, to go
                            // back to in a replay and to load from.
-def VERSION = "0.99.33";       // A game saved by another version is not
+def VERSION = "0.99.34";       // A game saved by another version is not
                            // played again: the same actions may not do the
                            // same there.
 def SAVE_EVERY = rules.pace.saveEvery;       // Actions between two saves, besides on quitting.
@@ -94,14 +94,54 @@ fun archive(seed, start, actions, what, turns) {
 }
 
 // The hero acts on orders: a key, or what the autopilot gives.
-class Hero is stats.Actor {
+// Where a hero's actions come from is its control: anything with
+// give(action), which takes an order from outside, and next(game, hero),
+// which gives the action to take now, or nil to wait. Keys, a pilot, a
+// tape or another machine: the hero and the turn loop do not know which.
+// This one is the player's. A game played again goes by its tape; else
+// the order given last (a key, a click, a button) comes first, then the
+// step of the autopilot.
+class Played {
   var order;
+
+  fun give(self, action) { self.order = action; }
+
+  fun next(self, game, hero) {
+    if game.replay != nil { return game->replayed(); }
+    if self.order != nil {
+      var action = self.order;
+      self.order = nil;
+      return action;
+    }
+    if hero.pilot == nil or hero.clock < STEP_TIME { return nil; }
+    hero.clock = 0;
+    var pilot = hero.pilot;
+    // The pilot that plays takes care of the hero's things first, and, as
+    // curious as the hero is, tries what it does not know, by the
+    // monsters' rules; the others leave the pack to the player.
+    if pilot.plays {
+      var use = items.choose(hero);
+      if use == nil { use = items.gamble(hero, false, true, game.whims); }
+      if use != nil { return actions.Use(use, items.target(hero, use)); }
+    }
+    var action = pilot->next(game);
+    // Done, unless it handed over to another autopilot.
+    if action == nil and hero.pilot == pilot { hero.pilot = nil; }
+    return action;
+  }
+}
+
+class Hero is stats.Actor {
+  var control;        // Where its actions come from (see Played).
   var pilot;
   var clock = 0;
   var ready = true;   // Whether the hero may act this frame: once a frame.
   var killer;
 
   fun heroic(self) { return true; }
+  fun ordered(self) { return true; }
+  // An order from outside, for its control.
+  fun command(self, action) { self.control->give(action); }
 
   // (The breed stays nil: the hero is no kind of monster.)
   fun init(self) {
@@ -125,6 +165,7 @@ class Hero is stats.Actor {
     self.killVerb = texts.get("hero.kill");
     self.moves = [];
     self.slots = [];
+    self.control = Played();
   }
 
   fun nextAction(self, game) {
@@ -133,35 +174,11 @@ class Hero is stats.Actor {
     if stats.has(self, "paralysed") { return actions.Rest(); }
     if not self.ready { return nil; }
     game->keep();
-    var action = if game.replay != nil { game->replayed() } else { self->choose(game) };
+    var action = self.control->next(game, self);
     if action != nil {
       self.ready = false;
       game->recorded(action);
     }
-    return action;
-  }
-
-  // What the player, or the autopilot, has the hero do now.
-  fun choose(self, game) {
-    if self.order != nil {
-      var action = self.order;
-      self.order = nil;
-      return action;
-    }
-    if self.pilot == nil or self.clock < STEP_TIME { return nil; }
-    self.clock = 0;
-    var pilot = self.pilot;
-    // The pilot that plays takes care of the hero's things first, and, as
-    // curious as the hero is, tries what it does not know, by the
-    // monsters' rules; the others leave the pack to the player.
-    if pilot.plays {
-      var use = items.choose(self);
-      if use == nil { use = items.gamble(self, false, true, game.whims); }
-      if use != nil { return actions.Use(use, items.target(self, use)); }
-    }
-    var action = pilot->next(game);
-    // Done, unless it handed over to another autopilot.
-    if action == nil and self.pilot == pilot { self.pilot = nil; }
     return action;
   }
 
@@ -403,7 +420,6 @@ class Game {
   // What the turn loop calls back: a game made from a snapshot needs its
   // own.
   fun wire(self) {
-    self.loop.player = self.hero;
     self.loop.onFail = fun(actor, why) { if actor == self.hero { self->say(why); } };
     self.loop.onAct = fun(actor) { self->acted(actor); };
   }
@@ -1887,6 +1903,6 @@ class Game {
 }
 
 return [
-  Game = Game, Hero = Hero, past = past, archive = archive,
+  Game = Game, Hero = Hero, Played = Played, past = past, archive = archive,
   VERSION = VERSION, SAVE = SAVE, SNAPSHOT = SNAPSHOT, GAME = GAME, THROW_RANGE = THROW_RANGE, WATCH_SPEED = WATCH_SPEED
 ];
