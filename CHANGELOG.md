@@ -5,6 +5,15 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.99.29 (2026-12-15)
+
+Everyone that lives is the same entry in the sidebar of Avernus, and has a sheet (steps R8 to R10 of the responsive layout):
+
+- The hero and a monster in sight show alike: a sign, a name, a bar of health (`ui.entry`), and under it what is on them now: the hero's moves kept ready and its conditions, a monster's conditions. Too great a load shows as one of the hero's ("Burdened")
+- What the hero is, wears and carries is on its sheet instead of always in the sidebar: weapon, armour, strength, stealth, load, rings (`ui.sheet`, key `c`, or a click on its entry). A monster's sheet says what the look at it says, and has a line that fights it
+- A click on a monster of the sidebar opens its sheet; it fought it before. A click on the map still fights
+- The upright layouts need fewer rows above the map (9, were 12)
+
 ## 0.99.28 (2026-12-15)
 
 Avernus lays itself out by the room there is (steps R1 and R2 of the responsive layout):
