@@ -36,10 +36,9 @@ def SIGHTS = [
   notices = fun(game, actor, about) {
     if game->sees(actor) { sign(game, actor.x, actor.y, "!", palette.white, 0, PACE.sign); }
   },
-  // Fear takes someone: a golden "!", twice.
+  // Fear takes someone: a golden "‼".
   afflicted = fun(game, actor, about) {
-    if about.condition != "frightened" or not game->sees(actor) { return; }
-    for i in range(2) { sign(game, actor.x, actor.y, "!", palette.gold3, i * PACE.blink * 2, PACE.blink); }
+    if about.condition == "frightened" and game->sees(actor) { sign(game, actor.x, actor.y, "‼", palette.gold3, 0, PACE.sign); }
   },
   // Someone is healed: green lines around it.
   heals = fun(game, actor, about) {
