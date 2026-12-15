@@ -28,13 +28,30 @@ def NOTES = [
   uses = fun(game, actor, about, noted) { if actor == game.hero and about.name == items.KINDS.healing.name { noted.healed = true; } },
   pod = fun(game, actor, about, noted) { if actor == game.hero { noted.pods = (noted.pods or 0) + 1; } },
   dies = fun(game, actor, about, noted) { if about.by == game.hero { noted.kills = (noted.kills or 0) + 1; } },
-  wounded = fun(game, actor, about, noted) { if actor == game.hero and actor.hp > 0 { noted.lowest = math.min(noted.lowest or actor.hp, actor.hp); } },
+  wounded = fun(game, actor, about, noted) {
+    if actor != game.hero { return; }
+    noted.hurtAt = game.level.depth;
+    if actor.hp > 0 { noted.lowest = math.min(noted.lowest or actor.hp, actor.hp); }
+  },
+  unlock = fun(game, actor, about, noted) { if actor == game.hero and about != nil and about.door == true { noted.vaults = (noted.vaults or 0) + 1; } },
+  makes = fun(game, actor, about, noted) { if actor == game.hero { noted.made = game.hero.turns; } },
+  stepped = fun(game, actor, about, noted) { if actor != game.hero and game->sees(actor) { noted.sprang = game.hero.turns; } },
   learns = fun(game, actor, about, noted) { if actor == game.hero { noted.moves = (noted.moves or 0) + 1; } },
   found = fun(game, actor, about, noted) { if about.what == "secret door" { noted.doors = (noted.doors or 0) + 1; } }
 ];
 
 // In the order they are listed to the player.
-def ORDER = ["halfway", "bottom", "escaped", "unmended", "trollslayer", "longarm", "fireworks", "thread", "gardener", "locksmith", "seeker", "student", "taster"];
+def ORDER = ["halfway", "bottom", "escaped", "unmended", "trollslayer", "longarm", "fireworks", "thread", "gardener", "locksmith", "seeker", "student", "taster", "scholar", "sage", "medicine", "vault", "unscathed", "trapper"];
+
+// Whether the hero knows every kind of these categories.
+fun learned(game, categories) {
+  for key, kind in items.KINDS {
+    if kind.category in categories and not game.lore->knows(key) { return false; }
+  }
+  return true;
+}
+// How long after a monster sprang a trap its death is the trap's doing.
+def TRAPPED = 20;
 
 def DEEDS = [
   halfway = [on = "stairs", when = fun(game, actor, about, noted) { return about.depth >= 4; }],
@@ -57,11 +74,20 @@ def DEEDS = [
   locksmith = [on = "chest", when = fun(game, actor, about, noted) { return actor == game.hero and about.chest == "chest: locked"; }],
   seeker = [on = "found", when = fun(game, actor, about, noted) { return (noted.doors or 0) >= 10; }],
   student = [on = "learns", when = fun(game, actor, about, noted) { return (noted.moves or 0) >= 3; }],
-  taster = [on = "identified", when = fun(game, actor, about, noted) {
-    for key, kind in items.KINDS {
-      if kind.category == "potion" and not game.lore->knows(key) { return false; }
-    }
-    return true;
+  taster = [on = "identified", when = fun(game, actor, about, noted) { return learned(game, ["potion"]); }],
+  scholar = [on = "identified", when = fun(game, actor, about, noted) { return learned(game, ["scroll"]); }],
+  sage = [on = "identified", when = fun(game, actor, about, noted) { return learned(game, ["potion", "scroll", "staff", "wand", "ring"]); }],
+  medicine = [on = "dies", when = fun(game, actor, about, noted) {
+    return about.by == game.hero and noted.made == game.hero.turns;
+  }],
+  vault = [on = "unlock", when = fun(game, actor, about, noted) { return (noted.vaults or 0) >= 6; }],
+  // (The stairs are told of on the level they lead to.)
+  unscathed = [on = "stairs", when = fun(game, actor, about, noted) {
+    return about.depth - 1 >= 3 and noted.hurtAt != about.depth - 1;
+  }],
+  // What no one did: the fire, the poison of a trap.
+  trapper = [on = "dies", when = fun(game, actor, about, noted) {
+    return type(about.by) == "map" and noted.sprang != nil and game.hero.turns - noted.sprang <= TRAPPED and game->sees(actor);
   }]
 ];
 texts.dress(DEEDS, "deed");
