@@ -1,5 +1,8 @@
 # Lucerna
 
+> A work is done not when there is nothing left to add, but when there is nothing left to take away.
+> (after Antoine de Saint-Exupéry)
+
 Lucerna is a small roguelike engine: a grid of glyphs and tiles drawn with SDL3, with the game itself written in [Nox][].
 
 - **The game is a script.** – Rules, turns, monsters, screens: all of it is Nox, loaded again with F5 while the window stays open. The engine has no game mechanics in it.
