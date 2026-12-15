@@ -5,6 +5,11 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.99.42 (2026-12-16)
+
+- The Linux release files run on older systems: they are built on Ubuntu 22.04 and carry the compiler's own libraries, so they ask for the C library alone, glibc 2.35 or newer (it was 2.38, with the system's libstdc++). CI checks both
+- The Linux release files are built with libdecor, which draws the window's frame under GNOME on Wayland
+
 ## 0.99.41 (2026-12-16)
 
 - Avernus: the line that counts a saved game back ("Restoring your game") was wider than an upright phone and lay over the title's choices. It is drawn over the map alone, on as many rows as the map's width asks (`ui.waiting`), and says less. The size check has a scene for it

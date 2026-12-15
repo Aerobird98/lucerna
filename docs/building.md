@@ -95,6 +95,8 @@ A tag `vX.Y.Z` on a commit whose version in `CMakeLists.txt` is X.Y.Z
 makes a release of its own with the same files, which stays; its notes are
 that version's part of the changelog. The Windows program needs only the
 `SDL3.dll` beside it.
+The Linux programs are built on Ubuntu 22.04 with the compiler's
+libraries inside them: they run where the C library is glibc 2.35 or newer.
 
 ## Tests
 
