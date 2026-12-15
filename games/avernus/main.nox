@@ -729,6 +729,16 @@ def SCREENS = [
     }
     return;
   }, small = true, draw = fun(at) { ui.pause(game, menu, at.middle - 12, math.max(1, (shape.rows - ui.height(2, if #texts.ORDER > 1 { 8 } else { 7 })) \ 2), 24, sounds.enabled(), sounds.tunes()); }],
+  sheet = [key = fun(name) {
+    var who = menu.who;
+    if name == "escape" or name == "c" { menu = nil; }
+    // A monster's has a line that fights it, while it is there to fight.
+    if name == "f" and who != game.hero {
+      menu = nil;
+      if who->alive() and game->sees(who) { game->fight(who); }
+    }
+    return;
+  }, draw = fun(at) { ui.sheet(game, menu, at.left, at.top, at.width); }],
   log = [key = fun(name) {
     if name == "escape" or name == "m" { menu = nil; }
     return;
@@ -926,11 +936,15 @@ fun key(name) {
   var hero = game.hero;
   if game.won or not hero->alive() { return; }
   hero.pilot = nil;   // A key stops any autopilot.
-  // A click on a monster of the sidebar's list: a fight with it.
-  if name->find("fight:") == 0 {
+  // A click on one of the sidebar: its sheet.
+  if name->find("sheet:") == 0 {
     var list = game->visible()[:ui.LISTED];
-    var i = num(name[6:]);
-    if i < #list { game->fight(list[i]); }
+    var which = name[6:];
+    if which == "hero" {
+      menu = [mode = "sheet", who = hero];
+    } else if num(which) < #list {
+      menu = [mode = "sheet", who = list[num(which)]];
+    }
     return;
   }
   var move = directions[name];
@@ -976,6 +990,7 @@ fun key(name) {
     "pack" { menu = [mode = "pack", page = 0]; }
     "throw" { menu = [mode = "throw", page = 0]; }
     "messages" { menu = [mode = "log"]; }
+    "sheet" { menu = [mode = "sheet", who = hero]; }
     "moves" { menu = [mode = "moves", page = 0]; }
     "move1" { useMove(if #hero.slots > 0 { hero.slots[0] } else { nil }); }
     "move2" { useMove(if #hero.slots > 1 { hero.slots[1] } else { nil }); }
