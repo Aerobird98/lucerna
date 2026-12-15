@@ -1215,6 +1215,21 @@ fun progress(x, y, width, done, all) {
   if filled > 0 { screen.fill(x, y, filled, 1, " ", nil, palette.slate1); }
 }
 
+// What a wait is for, over the middle of a stretch `width` wide that begins
+// at x, with how far it has got under it. The text takes as many rows as
+// that width asks, the last of them at y - 1.
+fun waiting(text, x, y, width, done, all) {
+  var lines = wrap(text, width - 2);
+  var wide = 0;
+  for line in lines { wide = math.max(wide, texts.wide(line)); }
+  var left = x + (width - wide) \ 2;
+  for i, line in lines {
+    screen.fill(left, y - #lines + i, wide, 1, " ", nil, palette.slate0);
+    screen.print(left + (wide - texts.wide(line)) \ 2, y - #lines + i, line, palette.white, palette.slate0);
+  }
+  progress(left, y, wide, done, all);
+}
+
 // The line under the map while a replay plays: where it is, of how many
 // actions, and how; a click on the bar goes to that point.
 fun replayBar(game, x, y, width, speed) {
@@ -1328,6 +1343,6 @@ fun ending(game, menu, x, y) {
 
 return [
   page = page, FRAME = FRAME, arrange = arrange, arranged = arranged, INPUTS = INPUTS, fits = fits, buttons = buttons, replayCommands = replayCommands, aimCommands = aimCommands, letterIndex = letterIndex, moves = moves, pause = pause, title = title, replays = replays, seed = seed, focused = focused, focusOn = focusOn, focusOff = focusOff, focusKey = focusKey, focusMove = focusMove, focusDraw = focusDraw, used = used, played = played, heroLook = heroLook, breedLook = breedLook, itemLook = itemLook, trapLook = trapLook, kind = kind, PAD = PAD, helpPages = helpPages, cover = cover, height = height, helpScreen = helpScreen, pointed = pointed, choice = choice, choices = choices, label = label, pages = pages, pick = pick,
-  COMMANDS = COMMANDS, sideCommands = sideCommands, REPLAY_COMMANDS = REPLAY_COMMANDS, progress = progress, replayBar = replayBar,
+  COMMANDS = COMMANDS, sideCommands = sideCommands, REPLAY_COMMANDS = REPLAY_COMMANDS, waiting = waiting, replayBar = replayBar,
   begin = begin, hit = hit,
   LISTED = LISTED, Log = Log, parts = parts, least = least, pack = pack, aiming = aiming, messages = messages, ending = ending, sheet = sheet, deedsScreen = deedsScreen, known = known, kindAt = kindAt, kindPages = kindPages];
