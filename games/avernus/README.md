@@ -134,7 +134,7 @@ start (`replay`), at any speed, forward and back.
 | `stats.nox`, `moves.nox` | What the hero and a monster have in common (`Actor`), what an actor is made of and the conditions; the moves. |
 | `actions.nox`, `terrain.nox` | What actors do; gas, fire and traps. |
 | `autopilot.nox`, `sim.nox` | The pilots that play for the hero; many games played unwatched, to measure. |
-| `backdrop.nox` | What is behind the title: a level and creatures that wander it, only to be looked at. |
+| `backdrop.nox` | What is behind the title: a game played with no hero in it, only to be looked at. |
 | `ui.nox` | The sidebar, the messages, the screens, the layouts, the commands and their hints. |
 | `sheet.png`, `art/` | The font and the tiles in one picture, and what draws it. |
 | `events.nox` | What happens, told once to whoever listens (`Game.happen`, `events.listen`): the sound of it and the count of it are listeners, and another thing to do when something happens is another one. |

@@ -1,50 +1,37 @@
-// What is behind the title: a level made for it and a few creatures
-// that wander it. It shows as if they were played all at once: what one
-// of them sees in its colours, what any of them has seen grey, as a hero
-// remembers it, and the rest not at all. Only to be looked at: no game is played here, and none of its
-// dice are those of a game.
+// What is behind the title: a game of its own, played with no hero in
+// it. The turns go round all the same, so the creatures of the level
+// live by the rules they always do: they wander in their packs, open
+// doors, pick things up, step into traps, and the fire and the gas of
+// the place go their way. It shows as if they were all played at once:
+// what one of them sees in its colours, what any of them has seen grey,
+// as a hero remembers it, and the rest not at all. Nothing of it is
+// heard, counted or kept.
 
 import math;
 import rl;
 import screen;
 import palette;
 import level;
-import monsters;
+import actions;
+import terrain;
+import ui;
 import rules;
+import play;
 
-def WANDERERS = 9;     // How many walk it.
-def STEP = 0.3;        // Seconds a step of theirs takes.
+def TURN = 0.3;        // Seconds a turn of the level takes.
 def SIGHT = 7;         // How far each lights what is around it.
-def TRIES = 200;       // Tries at a cell to stand on, or to go to.
-def NEAR = 6;          // They keep within so many cells of what is shown.
 
-var map = nil;         // The level, and
-var wanderers = [];    // who walks it: [x, y, breed, path, next].
-var lit = nil;         // 1 where one of them sees, and
-var known = nil;       // where one of them has seen.
+var game = nil;        // The game, and
+var lit = nil;         // 1 where one of its creatures sees,
+var known = nil;       // 1 where one of them has seen.
 var dice = rl.rng();
 var wait = 0;
-var view = [cols = 80, rows = 34];   // The grid it was last drawn on.
-
-// The corner of what is shown: the middle of the level, and it stays.
-fun corner() {
-  return [math.max(0, (map.width - view.cols) \ 2), math.max(0, (map.height - view.rows) \ 2)];
-}
-
-// A cell one can stand on, in or near what is shown, or nil.
-fun somewhere() {
-  var from = corner();
-  for i in range(TRIES) {
-    var x = math.max(1, math.min(map.width - 2, dice->int(from[0] - NEAR, from[0] + view.cols + NEAR)));
-    var y = math.max(1, math.min(map.height - 2, dice->int(from[1] - NEAR, from[1] + view.rows + NEAR)));
-    if map->passable(x, y) { return [x, y]; }
-  }
-  return nil;
-}
 
 fun light() {
+  var map = game.level;
   lit = rl.field(map.width, map.height, 0);
-  for one in wanderers {
+  for one in game.monsters {
+    if not one->alive() or one.asleep { continue; }
     var seen = rl.fov(map.opaque, one.x, one.y, SIGHT);
     for y in range(math.max(0, one.y - SIGHT), math.min(map.height, one.y + SIGHT + 1)) {
       for x in range(math.max(0, one.x - SIGHT), math.min(map.width, one.x + SIGHT + 1)) {
@@ -57,50 +44,40 @@ fun light() {
   }
 }
 
-// A new level and new wanderers, of breeds as the dice have it.
+// A new game on a level of its own. The hero is out of it: in the rock
+// of the level's corner, where nothing sees, hears or reaches it, and
+// there it only waits. The creatures are awake, since nobody will come
+// to wake them.
 fun make() {
-  var moods = for key, mood in level.MOODS { key };
-  map = level.Level(dice->int(1, rules.levels.depths - 1), rules.levels.width, rules.levels.height, dice, false, moods[dice->int(0, #moods - 1)]);
-  wanderers = [];
-  known = rl.field(map.width, map.height, 0);
-  var breeds = for key, breed in monsters.BREEDS { breed };
-  for i in range(WANDERERS) {
-    var at = somewhere();
-    if at == nil { continue; }
-    wanderers->push([x = at[0], y = at[1], breed = breeds[dice->int(0, #breeds - 1)], path = [], next = 0]);
-  }
+  game = play.Game(nil, [depth = dice->int(1, rules.levels.depths - 1)]);
+  game.simulated = true;
+  game.hero.x = 0;
+  game.hero.y = 0;
+  for one in game.monsters { one.asleep = false; }
+  known = rl.field(game.level.width, game.level.height, 0);
+  game->look();
   light();
 }
 
-// They walk: each a step along its way, and at its end to somewhere new.
+// A turn of the level, now and then.
 fun update(seconds) {
-  if map == nil { make(); }
+  if game == nil { make(); }
   wait += seconds;
-  if wait < STEP { return; }
+  if wait < TURN { return; }
   wait = 0;
-  for one in wanderers {
-    if one.next >= #one.path {
-      var to = somewhere();
-      one.path = if to != nil { rl.path(map.cost, one.x, one.y, to[0], to[1]) or [] } else { [] };
-      one.next = 0;
-      continue;
-    }
-    var step = one.path[one.next];
-    one.x = step[0];
-    one.y = step[1];
-    one.next += 1;
-  }
+  var hero = game.hero;
+  hero.order = actions.Rest();
+  hero.ready = true;
+  game.loop->update(TURN);
   light();
 }
 
-// On the whole grid.
+// On the whole grid: the middle of the level, and it stays.
 fun draw(cols, rows) {
-  view.cols = cols;
-  view.rows = rows;
-  if map == nil { make(); }
-  var from = corner();
-  var cx = from[0];
-  var cy = from[1];
+  if game == nil { make(); }
+  var map = game.level;
+  var cx = math.max(0, (map.width - cols) \ 2);
+  var cy = math.max(0, (map.height - rows) \ 2);
   for vy in range(math.min(rows, map.height)) {
     for vx in range(math.min(cols, map.width)) {
       var x = cx + vx;
@@ -113,15 +90,27 @@ fun draw(cols, rows) {
       if mark != nil { look = [mark.sign, mark.color, nil]; }
       if lit->get(x, y) == 1 {
         screen.put(vx, vy, look[0], look[1], look[2]);
+        var on = terrain.look(game, x, y);
+        if on != nil and on[0] != nil { on = [level.FIRE_TILE[0], on[1], nil]; }
+        if on != nil { screen.put(vx, vy, on[0], on[1], on[2]); }
       } else {
         screen.put(vx, vy, look[0], palette.memory, if look[2] != nil { palette.shade } else { nil });
       }
     }
   }
-  for one in wanderers {
+  for item in game.items {
+    var x = item.x - cx;
+    var y = item.y - cy;
+    if x < 0 or y < 0 or x >= cols or y >= rows or known->get(item.x, item.y) != 1 { continue; }
+    var look = ui.itemLook(item, game.lore);
+    screen.put(x, y, look[0], if lit->get(item.x, item.y) == 1 { look[1] } else { palette.grey1 }, nil);
+  }
+  for one in game.monsters {
     var x = one.x - cx;
     var y = one.y - cy;
-    if x >= 0 and y >= 0 and x < cols and y < rows { screen.put(x, y, one.breed.glyph, one.breed.color, nil); }
+    if not one->alive() or x < 0 or y < 0 or x >= cols or y >= rows { continue; }
+    var look = ui.breedLook(one.breed);
+    screen.put(x, y, look[0], look[1], nil);
   }
 }
 
