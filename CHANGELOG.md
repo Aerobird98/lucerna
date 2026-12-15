@@ -5,6 +5,10 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.99.17 (2026-12-15)
+
+- Avernus: a pickaxe breaks a barricade down from the pack; it need not be in hand (the same for monsters). The one that plays by itself goes for a barricade it has seen when it carries one. In 80 games the hero cleared 11 barricades (none before); 44 won, 36 died. Barricades cleared are counted (`clears`). Games saved by an earlier version are not continued
+
 ## 0.99.16 (2026-12-15)
 
 - Avernus: a weapon or an armor of the pack says what is in its place now, with its numbers, to read against its own ("In your hand now: a dagger, damage 3-4, accuracy 100%.")
