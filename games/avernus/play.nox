@@ -49,7 +49,7 @@ def GAME = "avernus.game.";    // and the actions of each, by its number.
 def KEPT = rules.pace.kept;    // How many of them are kept.
 def SNAPSHOT_EVERY = rules.pace.snapshotEvery;  // Actions between two copies of the game, to go
                            // back to in a replay and to load from.
-def VERSION = "0.99.23";       // A game saved by another version is not
+def VERSION = "0.99.33";       // A game saved by another version is not
                            // played again: the same actions may not do the
                            // same there.
 def SAVE_EVERY = rules.pace.saveEvery;       // Actions between two saves, besides on quitting.
@@ -100,6 +100,8 @@ class Hero is stats.Actor {
   var clock = 0;
   var ready = true;   // Whether the hero may act this frame: once a frame.
   var killer;
+
+  fun heroic(self) { return true; }
 
   // (The breed stays nil: the hero is no kind of monster.)
   fun init(self) {
@@ -180,6 +182,9 @@ fun plain(name) {
 
 class Game {
   var dice, depths, level, hero, loop, log, seen;
+  var heroes = [];    // The heroes in the game, whom monsters are against: the
+                      // one it is seen through and played by (`hero`) is
+                      // among them. With none, the monsters live by themselves.
   var view;           // Where the hero's line of sight reaches, lit or not.
   var light;          // The light on every cell (rl.light), as of the last look.
   var gloomy = false; // Whether the hero stood in a dark room then.
@@ -235,6 +240,7 @@ class Game {
     self.log = ui.Log(shape.log);
     self.lore = items.Lore(self.dice);
     self.hero = Hero();
+    self.heroes = [self.hero];
     self.hero.lore = self.lore;
     self.hero.weapon = self->give(self.hero, items.Item("dagger"));
     self.hero.armour = self->give(self.hero, items.Item("leather"));
@@ -893,7 +899,23 @@ class Game {
   // Every enemy an actor has in sight: the hero's are the monsters, a
   // monster's is the hero. What a scroll read works on.
   fun enemies(self, actor) {
-    return if actor == self.hero { self->visible() } else if self->beholds(actor, self.hero) { [self.hero] } else { [] };
+    if actor->heroic() { return self->visible(); }
+    return for hero in self.heroes { if hero->alive() and self->beholds(actor, hero) { hero } };
+  }
+
+  // The hero a monster is against: the nearest that lives, or nil.
+  fun foe(self, monster) {
+    var best = nil;
+    var far = nil;
+    for hero in self.heroes {
+      if not hero->alive() { continue; }
+      var d = math.max(math.abs(hero.x - monster.x), math.abs(hero.y - monster.y));
+      if best == nil or d < far {
+        best = hero;
+        far = d;
+      }
+    }
+    return best;
   }
 
   // Ends every condition of an actor.
@@ -1394,11 +1416,14 @@ class Game {
   // Whether a monster sees the hero, by the same rule as the hero sees: in
   // its line of sight (which is the hero's, both ways), and either in its
   // darkvision or lit, as far as its sight.
-  fun spots(self, monster) {
-    var hero = self.hero;
+  fun spots(self, monster, hero) {
     // The telepathic need no eyes.
     if stats.has(monster, "telepathic") { return true; }
-    if self.view->get(monster.x, monster.y) != 1 { return false; }
+    if hero == self.hero {
+      if self.view->get(monster.x, monster.y) != 1 { return false; }
+    } else if not self->inSight(monster.x, monster.y, hero.x, hero.y) {
+      return false;
+    }
     var dx = monster.x - hero.x;
     var dy = monster.y - hero.y;
     var far = dx * dx + dy * dy;
@@ -1425,7 +1450,7 @@ class Game {
   // hero (spots), or seesCell.
   fun beholds(self, watcher, other) {
     if watcher == self.hero { return self->sees(other); }
-    if other == self.hero { return not watcher.asleep and self->spots(watcher); }
+    if other->heroic() { return not watcher.asleep and self->spots(watcher, other); }
     return self->seesCell(watcher, other.x, other.y);
   }
 
@@ -1465,9 +1490,10 @@ class Game {
   // The way to the hero from everywhere, made again only when the hero
   // moves or a door opens.
   fun toHero(self) {
-    var key = "%(self.hero.x),%(self.hero.y),%(self.level.version)";
+    var from = for hero in self.heroes { if hero->alive() { [hero.x, hero.y] } };
+    var key = "%(from),%(self.level.version)";
     if self._toHero == nil or self._toHero.key != key {
-      self._toHero = [key = key, map = rl.dijkstra(self.level.cost, [[self.hero.x, self.hero.y]]), swum = nil];
+      self._toHero = [key = key, from = from, map = rl.dijkstra(self.level.cost, from), swum = nil];
       self._safety = nil;
     }
     return self._toHero.map;
@@ -1476,7 +1502,7 @@ class Game {
   // The same for one that swims: through deep water too.
   fun toSwimmer(self) {
     self->toHero();
-    if self._toHero.swum == nil { self._toHero.swum = rl.dijkstra(self.level.swum, [[self.hero.x, self.hero.y]]); }
+    if self._toHero.swum == nil { self._toHero.swum = rl.dijkstra(self.level.swum, self._toHero.from); }
     return self._toHero.swum;
   }
 
@@ -1526,13 +1552,13 @@ class Game {
   }
 
   // How far a sleeping monster hears the hero; a fight is louder.
-  fun noise(self) {
-    var noise = monsters.NOISE * (if self->fighting() { rules.senses.fighting } else if self.quiet { rules.senses.resting } else { 1 });
-    return math.max(1, math.round(noise * self.hero.stealth));
+  fun noise(self, hero) {
+    var noise = monsters.NOISE * (if self->fighting(hero) { rules.senses.fighting } else if self.quiet { rules.senses.resting } else { 1 });
+    return math.max(1, math.round(noise * hero.stealth));
   }
 
   // Whether the hero fought this turn or the last.
-  fun fighting(self) { return self.hero.turns - self.fought <= 1; }
+  fun fighting(self, hero) { return hero.turns - self.fought <= 1; }
 
   // The hero's scent, for monsters to follow downhill.
   fun trail(self) { return self.level.scent; }

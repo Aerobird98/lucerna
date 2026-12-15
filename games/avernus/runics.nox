@@ -103,8 +103,8 @@ fun hit(game, attacker, target, with) {
 // monster.
 fun enemiesNear(game, actor) {
   var near = fun(other) { return other->alive() and math.abs(other.x - actor.x) <= 1 and math.abs(other.y - actor.y) <= 1; };
-  if actor == game.hero { return for monster in game.monsters { if near(monster) { monster } }; }
-  return if near(game.hero) { [game.hero] } else { [] };
+  if actor->heroic() { return for monster in game.monsters { if near(monster) { monster } }; }
+  return for hero in game.heroes { if near(hero) { hero } };
 }
 
 fun hurt(game, defender, attacker, damage) {

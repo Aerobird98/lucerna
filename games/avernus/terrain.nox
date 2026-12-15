@@ -159,12 +159,12 @@ def CASKS = [
 fun bleeds(actor) { return actor.breed == nil or actor.breed.flesh == true; }
 fun bleed(game, actor) {
   if bleeds(actor) and actor->alive() and actor.hp * rules.terrain.blood.at <= actor.maxHp {
-    game.level->stain(actor.x, actor.y, actor == game.hero, game.hero.turns);
+    game.level->stain(actor.x, actor.y, actor->heroic(), game.hero.turns);
   }
 }
 events.listen(fun(game, what, actor, about) {
   if what != "wounded" or about.by == nil or type(about.by) == "map" { return; }
-  if bleeds(actor) { game.level->stain(actor.x, actor.y, actor == game.hero, game.hero.turns); }
+  if bleeds(actor) { game.level->stain(actor.x, actor.y, actor->heroic(), game.hero.turns); }
 });
 
 // The hero's fresh blood on a cell or beside it, [x, y], or nil.
@@ -210,7 +210,7 @@ fun trip(game, actor, key, you, it) {
   var x = actor.x;
   var y = actor.y;
   var trap = TRAPS[key];
-  var hero = actor == game.hero;
+  var hero = actor->heroic();
   game->happen(if trap.alarm == true { "alarm" } else { "trap" }, if trap.alarm == true { nil } else { actor }, [x = x, y = y]);
   if trap.gas != nil {
     release(game, trap.gas, x, y, rules.terrain.trapGas);
@@ -245,7 +245,7 @@ fun pod(game, actor) {
   map->setTile(x, y, level.FLOOR);
   game->happen("pod", actor, nil);
   game->report(actor, texts.get("message.bloodwort.burst.you"), texts.fill("message.bloodwort.burst.it", [Actor = actor.Name]));
-  for other in [game.hero] .. game.monsters {
+  for other in game.heroes .. game.monsters {
     if not other->alive() or math.max(math.abs(other.x - x), math.abs(other.y - y)) > 1 or other->whole() { continue; }
     other->heal(BLOODWORT.heal);
     game->happen("heals", other, nil);
@@ -293,7 +293,7 @@ fun spring(game, actor) {
   bleed(game, actor);
   var key = map.traps[index(map, x, y)];
   if key == nil or (map->tile(x, y) != level.FLOOR and map->tile(x, y) != level.TRAP) { return; }
-  var hero = actor == game.hero;
+  var hero = actor->heroic();
   game->happen("stepped", actor, [trap = key]);
   if hero or game->sees(actor) { map->setTile(x, y, level.TRAP); }
   trip(game, actor, key, "foot", "stepped");
@@ -414,7 +414,7 @@ fun catch(game, actor) {
 // the grass.
 fun touch(game) {
   var map = game.level;
-  for actor in [game.hero] .. game.monsters {
+  for actor in game.heroes .. game.monsters {
     if not actor->alive() { continue; }
     var i = index(map, actor.x, actor.y);
     var gas = map.gas[i];

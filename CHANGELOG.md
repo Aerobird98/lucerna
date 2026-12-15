@@ -5,6 +5,15 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.99.33 (2026-12-15)
+
+The monsters of Avernus are against the heroes there are, not against the one hero (step H2 of a core that takes no hero for granted):
+
+- A game keeps its heroes in a list (`Game.heroes`); the one it is seen through and played by is among them. An actor says whether it is a hero (`heroic`), and the rules ask that in place of comparing it with the game's hero
+- A monster hunts the nearest hero that lives (`Game.foe`), hears and sees that one (`noise`, `fighting`, `spots` take the hero), and the ways to the hero lead to all of them. With no hero in the game it lives by itself: it wanders, picks things up, and sleeps on if asleep
+- The game behind the title has no hero for its creatures: the list is empty there
+- A saved game of an older version is not continued (the game has a new field); 80 games played by themselves went as before
+
 ## 0.99.32 (2026-12-15)
 
 - Avernus: how large the cells are can be chosen (F8, or the line "size" of the menu; step R5 of the responsive layout): as suits the screen, or the pixels of the 8 by 8 font a whole number of times. Only sizes the window, or the phone's screen, has room for are offered, the layout follows as when a window is made another size, and the choice is kept (`avernus.size`)

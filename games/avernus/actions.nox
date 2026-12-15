@@ -71,7 +71,7 @@ class Unlock {
     game.level->setTile(self.x, self.y, level.OPEN_DOOR);
     // What is behind is the player's to choose from: an autopilot ends
     // here, but the one that plays, which chooses for itself.
-    if actor == game.hero and actor.pilot != nil and not actor.pilot.plays { actor.pilot = nil; }
+    if actor->heroic() and actor.pilot != nil and not actor.pilot.plays { actor.pilot = nil; }
     game->report(actor, texts.get("message.door.unlock.you"), texts.fill("message.door.unlock.it", [Actor = actor.Name]));
     game->happen("unlock", actor, [door = true]);
     return turn.succeed();
@@ -88,7 +88,7 @@ class Fall {
 
 class Rest {
   fun perform(self, game, actor) {
-    if actor == game.hero { game.quiet = true; }
+    if actor->heroic() { game.quiet = true; }
     return turn.succeed();
   }
 }
@@ -112,21 +112,21 @@ class Attack {
     var target = self.target;
     // The frightened cannot bring themselves to strike.
     if stats.has(actor, "frightened") {
-      game->tell(actor, target, texts.fill(if actor == game.hero { "message.flinch.you" } else { "message.flinch.it" }, [Actor = actor.Name, target = target.name]));
+      game->tell(actor, target, texts.fill(if actor->heroic() { "message.flinch.you" } else { "message.flinch.it" }, [Actor = actor.Name, target = target.name]));
       return turn.succeed();
     }
     var chance = if self.sure or runics.exposed(target) { 1 } else { actor.accuracy * rules.combat.dodge ** target.defense / 100 };
     if not game.dice->chance(chance) {
       game->tell(actor, target, texts.fill("message.blow.lands", [Actor = actor.Name, verb = actor.missVerb, target = target.name]));
-      game->happen("miss", if target == game.hero { target } else { actor }, nil);
+      game->happen("miss", if target->heroic() { target } else { actor }, nil);
       return turn.succeed();
     }
     var damage = runics.hurt(game, target, actor, game.dice->int(actor.damage[0], actor.damage[1]));
     target->hurt(game, damage, actor);
     var verb = if target->alive() { actor.hitVerb } else { actor.killVerb };
     game->tell(actor, target, texts.fill("message.blow.lands", [Actor = actor.Name, verb = verb, target = target.name]));
-    game->flash(target.x, target.y, if target == game.hero { palette.red1 } else { palette.orange2 });
-    game->happen(if target == game.hero { "hurt" } else if target->alive() { "hit" } else { "kill" }, target, nil);
+    game->flash(target.x, target.y, if target->heroic() { palette.red1 } else { palette.orange2 });
+    game->happen(if target->heroic() { "hurt" } else if target->alive() { "hit" } else { "kill" }, target, nil);
     if target->alive() { game->landed(actor, target); }
     return turn.succeed();
   }
@@ -178,7 +178,7 @@ class Search {
 fun wades(game, actor, careful) {
   // (Whoever is in it already, hurled there, may swim on to get out.)
   if game.level->tile(actor.x, actor.y) == level.DEEP { return true; }
-  return if actor == game.hero { not careful } else { actor.breed.swims == true };
+  return if actor->heroic() { not careful } else { actor.breed.swims == true };
 }
 
 class Walk {
@@ -188,7 +188,7 @@ class Walk {
   fun init(self, dx, dy) { self.dx = dx; self.dy = dy; }
   fun perform(self, game, actor) {
     if self.dx == 0 and self.dy == 0 { return turn.instead(Rest()); }
-    if actor == game.hero { game.quiet = false; }
+    if actor->heroic() { game.quiet = false; }
     if items.immobile(actor) { return turn.fail(texts.get("message.walk.burdened")); }
     // Confused, half the steps go anywhere.
     if not self.stumbled and stats.has(actor, "confused") and game.dice->chance(rules.combat.stumble) {
@@ -206,7 +206,7 @@ class Walk {
       level.WALL, nil { return turn.fail(texts.get("message.walk.wall")); }
       level.SECRET_DOOR {
         // The hero takes it for a wall; monsters know better.
-        if actor == game.hero { return turn.fail(texts.get("message.walk.wall")); }
+        if actor->heroic() { return turn.fail(texts.get("message.walk.wall")); }
         game->report(actor, "", texts.fill("message.door.secret", [Actor = actor.Name]));
         return turn.instead(OpenDoor(x, y));
       }
@@ -230,7 +230,7 @@ class Walk {
       level.TABLE { return turn.fail(texts.get("message.walk.table")); }
       level.CHASM {
         // No autopilot steps off the edge.
-        if self.careful and actor == game.hero { return turn.fail(texts.get("message.walk.chasm")); }
+        if self.careful and actor->heroic() { return turn.fail(texts.get("message.walk.chasm")); }
         actor.x = x;
         actor.y = y;
         return turn.instead(Fall());
@@ -248,7 +248,7 @@ class Walk {
     var other = game->actorAt(x, y);
     if other != nil {
       // Into an enemy is an attack; monsters do not fight each other.
-      if other == game.hero or actor == game.hero { return turn.instead(Attack(other)); }
+      if other->heroic() or actor->heroic() { return turn.instead(Attack(other)); }
       return turn.fail(texts.get("message.walk.something"));
     }
     var dry = map->tile(actor.x, actor.y) != level.DEEP;
@@ -259,7 +259,7 @@ class Walk {
       return turn.succeed();
     }
     // Monsters, as the autopilot, leave what would slow them down.
-    if actor == game.hero or actor.breed.carries { game->pickUp(actor, self.careful or actor != game.hero); }
+    if actor->heroic() or actor.breed.carries { game->pickUp(actor, self.careful or not actor->heroic()); }
     terrain.spring(game, actor);
     return turn.succeed();
   }
