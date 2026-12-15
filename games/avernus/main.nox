@@ -1335,13 +1335,10 @@ fun draw() {
   // The end of a game that is watched again has no choices of its own.
   if (game.over or game.won) and menu == nil { ui.ending(game, nil, shape.sidebar + shape.width \ 2, shape.top + shape.height \ 2); }
   if simulation != nil {
-    var text = texts.fill("screen.unwatched", [game = #simulation.played + 1, games = simulation.games]);
-    screen.print(shape.sidebar + (shape.width - texts.wide(text)) \ 2, shape.top + shape.height \ 2 - 1, text, palette.white, palette.slate0);
-    ui.progress(shape.sidebar + (shape.width - texts.wide(text)) \ 2, shape.top + shape.height \ 2, texts.wide(text), #simulation.played, simulation.games);
-  } else if game.restoring {
-    var text = texts.fill("screen.restoring", [at = game.next, all = #game.replay]);
-    screen.print(shape.sidebar + (shape.width - texts.wide(text)) \ 2, shape.top + shape.height \ 2 - 1, text, palette.white, palette.slate0);
-    ui.progress(shape.sidebar + (shape.width - texts.wide(text)) \ 2, shape.top + shape.height \ 2, texts.wide(text), game.next, #game.replay);
+    ui.waiting(texts.fill("screen.unwatched", [game = #simulation.played + 1, games = simulation.games]), shape.sidebar, shape.top + shape.height \ 2, shape.width, #simulation.played, simulation.games);
+  } else if game.restoring and mode == nil {
+    // Over the map alone: behind the title it is done before it is read.
+    ui.waiting(texts.fill("screen.restoring", [at = game.next, all = #game.replay]), shape.sidebar, shape.top + shape.height \ 2, shape.width, game.next, #game.replay);
   } else if game.watching {
     ui.replayBar(game, shape.sidebar, shape.rows - 1, shape.width, WATCH_STEPS[WATCH_SPEED] / WATCH_STEPS[game.speed]);
   }

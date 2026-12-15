@@ -86,7 +86,7 @@ def main():
         if main_nox.count(MARK) != 1 or main_nox.count(UPDATE) != 1:
             sys.exit("sizes.py: main.nox has changed where the check goes in")
         main_nox = main_nox.replace(MARK, check + "\n" + MARK)
-        main_nox = main_nox.replace(UPDATE, "  update = fun(seconds) { sized(); update(seconds); },\n")
+        main_nox = main_nox.replace(UPDATE, "  update = fun(seconds) { sized(); if not game.restoring { update(seconds); } },\n")
         with open(path, "w") as file:
             file.write(probed(main_nox))
         for name in ("ui.nox", "view.nox"):
