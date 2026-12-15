@@ -665,6 +665,7 @@ def SCREENS = [
       }
       "?", "shift+/", "shift+slash", "f1", "h" { menu = [mode = "help", page = 0]; }
       "m" { menu = [mode = "log"]; }
+      "k" { menu = [mode = "known", page = 0]; }
       "f3" { relay(); }
       "f4" {
         sounds.set(not sounds.enabled());
@@ -709,6 +710,25 @@ def SCREENS = [
     }
     return;
   }, draw = fun(at) { ui.helpScreen(menu, at.left, at.top, at.width); }],
+  // What the hero knows of the kinds of things, and one of them.
+  known = [key = fun(name) {
+    var pages = ui.kindPages();
+    match name {
+      "pagedown", "right", "space" {
+        menu.page = (menu.page + 1) % pages;
+        menu.cursor = 0;
+        return;
+      }
+      "pageup", "left" {
+        menu.page = (menu.page + pages - 1) % pages;
+        menu.cursor = 0;
+        return;
+      }
+    }
+    var kind = ui.kindAt(menu.page, name);
+    if kind != nil { menu = [mode = "kind", kind = kind, page = menu.page]; }
+  }, draw = fun(at) { ui.known(game, menu, at.left, at.top, at.width); }],
+  kind = [back = "known", key = fun(name) { return; }, draw = fun(at) { ui.known(game, menu, at.left, at.top, at.width); }],
   moves = [key = fun(name) {
     movesKey(name);
     return;
@@ -797,7 +817,7 @@ fun menuKey(name) {
     }
   }
   // Escape leaves the pack and what is asked of it.
-  if name == "escape" and menu.mode in ["item", "pack", "throw", "identify", "enchanting"] {
+  if name == "escape" and (front.back != nil or menu.mode in ["pack", "throw", "identify", "enchanting", "known"]) {
     menu = if front.back != nil { [mode = front.back, page = menu.page] } else { nil };
     return;
   }
@@ -895,6 +915,7 @@ fun key(name) {
   match commandOf[name] {
     "menu" { menu = [mode = "pause"]; }
     "help" { menu = [mode = "help", page = 0]; }
+    "known" { menu = [mode = "known", page = 0]; }
     "explore" { game->autopilot(autopilot.Explore()); }
     "auto" { game->auto(); }
     "rest" { game->autopilot(autopilot.Rest()); }
