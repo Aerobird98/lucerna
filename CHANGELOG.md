@@ -5,6 +5,10 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.99.12 (2026-12-15)
+
+- Avernus: the games ever ended are counted (`avernus.record` in the store: how many, how many escaped, the deepest depth, what killed how often), and the list of deeds on the title says so in three lines under the deeds. A game played again or unwatched is not counted
+
 ## 0.99.11 (2026-12-15)
 
 - Avernus: the hero's health shows in colour. The hero's sign on the map and in the sidebar, and the health bar with it, go from green through lime, yellow and orange to red as health is lost, in five steps (`ui.HEALTH`)
