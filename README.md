@@ -73,7 +73,7 @@ build/lucerna path/to/main.nox          # runs a game of your own
 ctest --test-dir build                  # runs the tests
 ```
 
-Windows, Android and the options are in [Building and running](docs/building.md). A package of Avernus for an Android phone, built from the newest master, is the [android-latest][] prerelease.
+Windows, Android and the options are in [Building and running](docs/building.md). The newest master is built for you in the [latest][] prerelease: the engine by itself for Windows and Linux, Avernus as a [package](docs/package.md) any engine runs, and Avernus as a program of its own for Windows, Linux and Android.
 
 ## Documentation
 
@@ -83,6 +83,7 @@ Windows, Android and the options are in [Building and running](docs/building.md)
 - [The turn module](docs/turn.md) – the turn-based game loop: actors, actions, energy, effects.
 - [The store module](docs/store.md) – the game's own files.
 - [The sound module](docs/sound.md) – short sounds from WAV files.
+- [Packages](docs/package.md) – a game in one file, and a game as a program of its own.
 - [Building and running](docs/building.md) – building on Linux, Windows and Android, the command line, the tests, the source tree.
 - [Avernus](games/avernus/README.md) – the example game: how to play it, what is in it, how it is laid out, tuned and measured.
 - [Changelog](CHANGELOG.md) – what changed in each version.
@@ -110,7 +111,7 @@ Lucerna is distributed under the [MIT license][].
 
 [nox]: https://github.com/Aerobird98/nox
 [github]: https://github.com/Aerobird98/lucerna
-[android-latest]: https://github.com/Aerobird98/lucerna/releases/tag/android-latest
+[latest]: https://github.com/Aerobird98/lucerna/releases/tag/latest
 [brogue]: https://sites.google.com/site/broguegame/
 [bob nystrom]: https://github.com/munificent
 [rooms and mazes]: https://journal.stuffwithstuff.com/2014/12/21/rooms-and-mazes/

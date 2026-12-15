@@ -79,8 +79,18 @@ bool saveBuiltinFont(const std::string &path, std::string &error) {
     return saved;
 }
 
-std::optional<Sheet> loadSheet(const std::string &path, std::string &error) {
-    SDL_Surface *surface = SDL_LoadPNG(path.c_str());
+// The picture of a PNG file, read through the game's reader.
+static SDL_Surface *picture(const Reader &read, const std::string &path) {
+    std::string bytes;
+    if (!read(path, bytes)) {
+        SDL_SetError("no such file");
+        return nullptr;
+    }
+    return SDL_LoadPNG_IO(streamOf(bytes), true);
+}
+
+std::optional<Sheet> loadSheet(const Reader &read, const std::string &path, std::string &error) {
+    SDL_Surface *surface = picture(read, path);
     if (surface == nullptr) {
         error = "Cannot read the sheet " + path + ": " + SDL_GetError();
         return std::nullopt;
@@ -95,8 +105,8 @@ std::optional<Sheet> loadSheet(const std::string &path, std::string &error) {
     return sheet;
 }
 
-std::optional<Font> loadFont(const std::string &path, std::string &error) {
-    SDL_Surface *surface = SDL_LoadPNG(path.c_str());
+std::optional<Font> loadFont(const Reader &read, const std::string &path, std::string &error) {
+    SDL_Surface *surface = picture(read, path);
     if (surface == nullptr) {
         error = "Cannot read the font " + path + ": " + SDL_GetError();
         return std::nullopt;
@@ -107,8 +117,8 @@ std::optional<Font> loadFont(const std::string &path, std::string &error) {
     return font;
 }
 
-std::optional<Tileset> loadTiles(const std::string &path, int size, std::string &error) {
-    SDL_Surface *surface = SDL_LoadPNG(path.c_str());
+std::optional<Tileset> loadTiles(const Reader &read, const std::string &path, int size, std::string &error) {
+    SDL_Surface *surface = picture(read, path);
     if (surface == nullptr) {
         error = "Cannot read the tiles " + path + ": " + SDL_GetError();
         return std::nullopt;

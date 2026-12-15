@@ -32,6 +32,7 @@
 #include "font/font.hpp"
 #include "font/sheet.hpp"
 #include "font/tiles.hpp"
+#include "pack/pack.hpp"
 #include "script/script.hpp"
 
 using namespace lucerna;
@@ -46,6 +47,45 @@ static int failures = 0;
             failures++;                                                               \
         }                                                                             \
     } while (0)
+
+static void testPack() {
+    std::string error;
+    std::string bytes;
+    std::string big(5000, 'x');
+    CHECK(packFiles({{"main.nox", "print(1);"}, {"art/sheet.png", big}}, bytes, error));
+    CHECK(bytes.size() < big.size());
+    std::string again;
+    CHECK(packFiles({{"main.nox", "print(1);"}, {"art/sheet.png", big}}, again, error) && again == bytes);
+    std::optional<Package> package = Package::open(bytes, error);
+    CHECK(package.has_value());
+    if (package) {
+        std::string out;
+        CHECK(package->read("main.nox", out) && out == "print(1);");
+        CHECK(package->read("./art/sheet.png", out) && out == big);
+        CHECK(package->read("art\\sheet.png", out) && out == big);
+        CHECK(!package->read("none.nox", out));
+        CHECK(!package->read("art", out));
+        CHECK(package->names() == std::vector<std::string>({"main.nox", "art/sheet.png"}));
+    }
+    // No archive, and an archive that is no game.
+    CHECK(!Package::open("not a zip", error));
+    std::string other;
+    CHECK(packFiles({{"readme.txt", "hello"}}, other, error));
+    CHECK(!Package::open(other, error) && error.find("main.nox") != std::string::npos);
+    // A program with a package after it, and with another in its place.
+    std::string program = "the program";
+    std::string one = fused(program, bytes);
+    CHECK(one.size() == program.size() + bytes.size() + 16);
+    std::string two = fused(one, other);
+    CHECK(two.size() == program.size() + other.size() + 16);
+    std::filesystem::path file = std::filesystem::temp_directory_path() / "lucerna_test_fused";
+    CHECK(writeWhole(file, one));
+    std::optional<std::string> found = fusedPackage(file);
+    CHECK(found && *found == bytes);
+    CHECK(writeWhole(file, program));
+    CHECK(!fusedPackage(file));
+    std::filesystem::remove(file);
+}
 
 static void testColor() {
     CHECK(Color::parse("#ff8000") == Color::fromHex(0xff8000));
@@ -683,6 +723,7 @@ static void runScript(const fs::path &path) {
 
 int main(int argc, char **argv) {
     testColor();
+    testPack();
     testUtf8();
     testGrid();
     testRl();

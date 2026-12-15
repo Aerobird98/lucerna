@@ -10,11 +10,14 @@
 #include <unordered_map>
 #include <vector>
 
+#include "files.hpp"
+
 namespace lucerna {
 
 class Audio {
    public:
-    Audio() = default;
+    // Sounds are read through the game's reader (files.hpp).
+    explicit Audio(Reader read) : read_(std::move(read)) {}
     ~Audio();
     Audio(const Audio &) = delete;
     Audio &operator=(const Audio &) = delete;
@@ -32,6 +35,7 @@ class Audio {
     void update();
 
    private:
+    Reader read_;
     struct Clip {
         SDL_AudioSpec spec{};
         Uint8 *data = nullptr;
