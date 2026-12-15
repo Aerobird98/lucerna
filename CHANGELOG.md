@@ -5,6 +5,13 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.99.26 (2026-12-15)
+
+No screen of Avernus is off the grid, by one rule in one place (the first step of the responsive layout):
+
+- `ui.box`, which draws every screen, keeps itself on the grid: no wider than it, moved onto it, and with more rows than the grid has it shows those around the line chosen and follows the choice
+- A page of a list holds as many lines as the grid has rows for (`ui.page`), instead of a number each layout had (`page`): the pack, the moves, what is known, the help and the replays
+
 ## 0.99.25 (2026-12-15)
 
 A layout for a phone held upright in Avernus (`LAYOUTS.tall`):
