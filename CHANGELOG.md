@@ -5,6 +5,10 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.99.13 (2026-12-15)
+
+- Avernus: six more things are heard: a pod of bloodwort bursting, eating, a potion of life, a secret found, a move learned and a deed done. An event named as a sound plays it (`pod`, `found`, `learns`, `deed`); eating and the potion of life became events for it (`eat`, `life`). Nothing changes in play
+
 ## 0.99.12 (2026-12-15)
 
 - Avernus: the games ever ended are counted (`avernus.record` in the store: how many, how many escaped, the deepest depth, what killed how often), and the list of deeds on the title says so in three lines under the deeds. A game played again or unwatched is not counted
