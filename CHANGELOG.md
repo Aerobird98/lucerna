@@ -13,7 +13,7 @@ A layout for a phone held upright in Avernus (`LAYOUTS.tall`):
 - The three layouts show the same parts by the same code: the sidebar is now `status`, `state`, `sighted` and `told`, each drawn in a column the layout gives it, and `buttons` lays out a column or a grid. The desk and the hand look as they did
 - On Android turning the phone changes between the hand and the tall layout (`suited`), and held upright the grid takes all of the height. F3 goes through the three layouts
 - The frame has the row the map begins at (`top`) apart from the rows of the log, and a layout says that it is for a finger (`touch`) instead of that being read from its right column
-- Where the grid is too narrow for the drawn name of the title screen, a narrow one is drawn: thinner letters in the same style, in two rows (`TITLE_NARROW`)
+- Where the grid is too narrow for the drawn name of the title screen, a narrow one is drawn: thinner letters in the same style (`TITLE_NARROW`)
 
 ## 0.99.24 (2026-12-15)
 
