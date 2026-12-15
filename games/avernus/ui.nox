@@ -125,6 +125,7 @@ def COMMANDS = [
   [id = "look", keys = ["v"], show = "v", side = true, icon = "!", hand = true],
   [id = "next", keys = ["tab"], pad = ["pad_rb", "pad_lb"], show = "tab", side = false, hand = false],
   [id = "messages", keys = ["m"], pad = ["pad_view"], show = "m", side = true, icon = "ä", hand = false],
+  [id = "known", keys = ["shift+d"], show = "D", side = false, hand = false],
   [id = "help", keys = ["shift+/", "shift+slash", "?", "f1"], show = "?", side = false, hand = false],
   [id = "menu", keys = ["escape"], pad = ["pad_start"], show = "esc", side = true, icon = "≡", hand = true]
 ];
@@ -707,6 +708,51 @@ fun pack(game, menu, x, y, width) {
   box(x, y, width, lines, menu, nil);
 }
 
+// What there is to learn of: the kinds of items one has to try to know,
+// in the order of items.KINDS.
+def LEARNED = ["potion", "scroll", "staff", "wand", "ring"];
+fun kinds() { return for key, kind in items.KINDS { if kind.category in LEARNED { key } }; }
+fun kindPages() { return math.max(1, (#kinds() + layout.page - 1) \ layout.page); }
+// The kind of a page under a letter, or nil.
+fun kindAt(page, letter) {
+  var i = letterIndex(letter);
+  if i == nil { return nil; }
+  i += page * layout.page;
+  var all = kinds();
+  return if i < #all { all[i] } else { nil };
+}
+// A kind by its full name, as one who knows it calls it.
+fun kindName(key) {
+  var kind = items.KINDS[key];
+  return match kind.category {
+    "potion" { texts.fill("naming.potion.known", [kind = kind.name]) }
+    "scroll" { texts.fill("naming.scroll.known", [kind = kind.name]) }
+    "staff" { texts.fill("naming.staff.known", [kind = kind.name]) }
+    "wand" { texts.fill("naming.wand.known", [kind = kind.name]) }
+  } else { texts.fill("naming.ring.known", [kind = kind.name]) };
+}
+// What the hero knows of them: a page of the kinds, those known bright;
+// or one of them (menu.kind) and what it does, if that is known.
+fun known(game, menu, x, y, width) {
+  var lines = [];
+  if menu.mode == "kind" {
+    var knows = game.lore->knows(menu.kind);
+    lines->push([texts.capital(kindName(menu.kind)), palette.white]);
+    lines->push(["", nil]);
+    for line in wrap(if knows { items.KINDS[menu.kind].about } else { texts.get("known.not") }, width) { lines->push([line, palette.grey2]); }
+  } else {
+    var all = kinds();
+    var count = #(for key in all { if game.lore->knows(key) { key } });
+    lines->push([texts.fill("known.title", [known = count, all = #all]), palette.white]);
+    lines->push(["", nil]);
+    for i, key in all[menu.page * layout.page:math.min(#all, (menu.page + 1) * layout.page)] {
+      lines->push([kindName(key), if game.lore->knows(key) { palette.grey4 } else { palette.grey2 }, LETTERS[i]]);
+    }
+    lines ..= pageLines(menu.page, kindPages());
+  }
+  box(x, y, width, lines, menu, nil);
+}
+
 // The moves the hero knows, a page of them, and those it has seen made
 // but not learned yet.
 fun moves(game, menu, x, y, width) {
@@ -813,8 +859,10 @@ fun deedsScreen(menu, cols, rows) {
     for killer, count in all.killers { if worst == nil or count > all.killers[worst] { worst = killer; } }
     if worst != nil { lines->push([texts.fill("title.killer", [killer = worst, count = all.killers[worst]]), palette.grey3]); }
   }
+  // Where they do not all fit, the empty lines go.
+  if #lines + 2 + layout.tall > rows { lines = for line in lines { if line[0] != "" { line } }; }
   var width = math.min(cols - 4, 60);
-  box((cols - width) \ 2, math.max(1, (rows - #lines - 2) \ 2), width, lines, menu, nil);
+  box((cols - width) \ 2, math.max(0, (rows - #lines - 1 - layout.tall) \ 2), width, lines, menu, nil);
 }
 
 // A new game: its seed, typed or tapped, if it is to be a dungeon known
@@ -848,6 +896,7 @@ fun pause(game, menu, x, y, width, loud, music) {
     [texts.get("menu.title"), palette.white], ["", nil],
     [texts.get("menu.help"), palette.grey4, "?", signed("?", "?")],
     [texts.get("menu.messages"), palette.grey4, "m", signed("m", "ä")],
+    [texts.get("menu.known"), palette.grey4, "k", signed("k", "ç")],
     [texts.fill("menu.layout", [name = texts.get("layout.%(layout.name)")]), palette.grey4, "f3", signed("f3", "≡")],
     [texts.fill("menu.sound", [state = texts.get(if loud { "common.on" } else { "common.off" })]), palette.grey4, "f4", signed("f4", "≈")],
     [texts.fill("menu.music", [where = texts.get("music.%(music)")]), palette.grey4, "f6", signed("f6", "~")]
@@ -974,4 +1023,4 @@ return [
   page = page, FRAME = FRAME, arrange = arrange, arranged = arranged, LAYOUTS = LAYOUTS, buttons = buttons, replayCommands = replayCommands, aimCommands = aimCommands, letterIndex = letterIndex, moves = moves, pause = pause, title = title, replays = replays, seed = seed, focused = focused, focusOn = focusOn, focusOff = focusOff, focusKey = focusKey, focusMove = focusMove, focusDraw = focusDraw, used = used, played = played, heroLook = heroLook, breedLook = breedLook, itemLook = itemLook, trapLook = trapLook, kind = kind, PAD = PAD, helpPages = helpPages, cover = cover, height = height, helpScreen = helpScreen, pointed = pointed, choice = choice, choices = choices, label = label, pages = pages, pick = pick,
   COMMANDS = COMMANDS, sideCommands = sideCommands, REPLAY_COMMANDS = REPLAY_COMMANDS, progress = progress, replayBar = replayBar,
   begin = begin, hit = hit,
-  LISTED = LISTED, Log = Log, sidebar = sidebar, pack = pack, aiming = aiming, messages = messages, ending = ending, deedsScreen = deedsScreen];
+  LISTED = LISTED, Log = Log, sidebar = sidebar, pack = pack, aiming = aiming, messages = messages, ending = ending, deedsScreen = deedsScreen, known = known, kindAt = kindAt, kindPages = kindPages];

@@ -50,7 +50,8 @@ click, and a button of a controller or of the phone's screen:
 | `v` | Look around with a cursor; `tab` looks at the next monster. |
 | `m` | All the messages so far. |
 | `?` | Help: every command, as a list to choose from. |
-| `escape` | The menu: help, the layout, sound, saving and leaving. |
+| `D` | What you know: the kinds of things there are, and what those known do. |
+| `escape` | The menu: help, what you know, the layout, sound, saving and leaving. |
 
 The sounds (F4 turns them off) are short effects and, under them, what the
 level sounds like by its mood, with fire, deep water and the hero's own
