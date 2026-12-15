@@ -5,6 +5,14 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.99.22 (2026-12-15)
+
+- Avernus: venom and flame are runics, and come on any weapon as the others do (`magic.SUFFIXES`): a dagger of venom, a sword of flame, an axe of flame. Now and then a blow of venom poisons, a blow of flame sets its target and dry grass under it on fire, by the runics' own chance, which grows with the weapon's enchantment
+- Avernus: the poisoned dagger, the flaming sword and the chilling mace are no kinds of their own any more. They ran a second set of rules beside the runics, in fields of the weapon's kind; a mace of slowing was a chilling mace under another name. The dagger is found now as the sword is, and the mace is a plain weapon
+- Avernus: a weapon thrown works its runic where it hits, as a blow of it does
+- The torch is still on fire by itself, as a fire arrow is: that is what it is, not magic it carries
+- 80 games: 38 won, 42 died (40 and 40 before; fire 7, the goblin 7, the shade 6). In them a blow with a weapon of flame set its target alight 25 times of 149, one of venom poisoned 18 times of 72. Games saved by an earlier version are not continued
+
 ## 0.99.21 (2026-12-15)
 
 - Avernus: resting and searching are one command. `z` searches for five turns, each surer than the one before, and then rests until the hero is well; the `s` command is gone. One who rests looks around

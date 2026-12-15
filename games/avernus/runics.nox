@@ -52,9 +52,10 @@ fun hit(game, attacker, target, with) {
     if not target->alive() { return; }
     game->happen("strikes", attacker, [suffix = item.suffix]);
     var worked = false;
-    // The runics that leave a condition say which in their data.
-    if magic.SUFFIXES[item.suffix].gives != nil and dice->chance(chance(item, attacker.strength)) {
-      game->leave(target, magic.SUFFIXES[item.suffix]);
+    // The runics that leave a condition or fire say which in their data.
+    var data = magic.SUFFIXES[item.suffix];
+    if (data.gives != nil or data.fire == true) and dice->chance(chance(item, attacker.strength)) {
+      game->leave(target, data);
       worked = true;
     }
     match item.suffix {
