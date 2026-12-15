@@ -23,6 +23,7 @@ import stats;
 import runics;
 import rules;
 import texts;
+import events;
 
 // condition: what it does to whoever breathes it, for as many turns as
 // there is gas, `turns` at the most (rules.turns.gas if it says none);
@@ -150,6 +151,14 @@ def CASKS = [
   [frequency = 1, gas = "methane"],
   [frequency = 2, water = true]
 ];
+// Blood: one of flesh wounded by another's blow stains the floor it
+// stands on (Level.stain). Only to be seen.
+events.listen(fun(game, what, actor, about) {
+  if what != "wounded" or about.by == nil or type(about.by) == "map" { return; }
+  if actor.breed != nil and actor.breed.flesh != true { return; }
+  game.level->stain(actor.x, actor.y);
+});
+
 // What fire spreads to is a tile with an `ash` (level.TILES). Stout wood
 // is slow to catch from a fire beside it: the chance of that is
 // rules.terrain.spread times its `stout` (what is set alight burns all
@@ -356,6 +365,8 @@ fun burn(game) {
       map.fire[i] = nil;
       if burns(map->tile(at[0], at[1])) {
         map->setTile(at[0], at[1], level.TILES[map->tile(at[0], at[1])].ash);
+        // What burned leaves its mark on the floor.
+        map.marks[i] = "scorch";
         // A bridge gone from under someone's feet.
         var actor = game->actorAt(at[0], at[1]);
         if actor != nil and map->tile(at[0], at[1]) == level.CHASM { game->fall(actor); }
