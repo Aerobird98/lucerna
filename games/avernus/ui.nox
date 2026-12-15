@@ -813,8 +813,10 @@ fun deedsScreen(menu, cols, rows) {
     for killer, count in all.killers { if worst == nil or count > all.killers[worst] { worst = killer; } }
     if worst != nil { lines->push([texts.fill("title.killer", [killer = worst, count = all.killers[worst]]), palette.grey3]); }
   }
+  // Where they do not all fit, the empty lines go.
+  if #lines + 2 + layout.tall > rows { lines = for line in lines { if line[0] != "" { line } }; }
   var width = math.min(cols - 4, 60);
-  box((cols - width) \ 2, math.max(1, (rows - #lines - 2) \ 2), width, lines, menu, nil);
+  box((cols - width) \ 2, math.max(0, (rows - #lines - 1 - layout.tall) \ 2), width, lines, menu, nil);
 }
 
 // A new game: its seed, typed or tapped, if it is to be a dungeon known

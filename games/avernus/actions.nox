@@ -72,7 +72,7 @@ class Unlock {
     // here, but the one that plays, which chooses for itself.
     if actor == game.hero and actor.pilot != nil and not actor.pilot.plays { actor.pilot = nil; }
     game->report(actor, texts.get("message.door.unlock.you"), texts.fill("message.door.unlock.it", [Actor = actor.Name]));
-    game->happen("unlock", actor, nil);
+    game->happen("unlock", actor, [door = true]);
     return turn.succeed();
   }
 }

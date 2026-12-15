@@ -5,6 +5,11 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.99.14 (2026-12-15)
+
+- Avernus: six more deeds, nineteen in all: knowing every scroll, knowing every kind of potion, scroll, staff, wand and ring, a kill with a move learned, 6 vaults unlocked, a level from depth 3 on passed without a wound, and a monster seen dying of a trap it sprang (of fire or poison within 20 turns of it). Nothing changes in play
+- Avernus: the list of deeds on the title leaves its empty lines out where it would not fit the screen
+
 ## 0.99.13 (2026-12-15)
 
 - Avernus: six more things are heard: a pod of bloodwort bursting, eating, a potion of life, a secret found, a move learned and a deed done. An event named as a sound plays it (`pod`, `found`, `learns`, `deed`); eating and the potion of life became events for it (`eat`, `life`). Nothing changes in play
