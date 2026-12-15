@@ -5,6 +5,16 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.99.38 (2026-12-15)
+
+A game can be one file, and it can be the program itself ([packages](docs/package.md)):
+
+- Everything a game is made of comes through one reader (`src/app/files.hpp`): its scripts, and now its pictures and sounds as well, which used to go to the disk by their own ways. What stands behind the reader is a folder or a package, and the game cannot tell
+- A package is a zip archive with `main.nox` at its root, named `game.lucerna`; `lucerna avernus.lucerna` runs it, and `lucerna games/avernus` runs a folder
+- `lucerna pack FOLDER [FILE]` makes the package of a game's folder (all of it but what begins with a dot and its `tools`); the same folder gives the same bytes
+- `lucerna fuse FILE PROGRAM` writes a copy of the engine with the package after it: started with no game named, it runs that game
+- The new `src/pack` (no SDL, no Nox) reads and writes archives with miniz 3.0.2 (`extern/miniz`, MIT)
+
 ## 0.99.37 (2026-12-15)
 
 - Fixed: on an upright phone the screen that asks for the seed of a new game hung off both sides of the grid (its row of digits was wider than the screen). The digits go in as many rows as the grid needs

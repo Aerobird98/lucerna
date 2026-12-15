@@ -10,7 +10,7 @@
 # finds it (MSYS2 has mingw-w64-ucrt-x86_64-sdl3) and downloaded and built
 # otherwise.
 cmake_minimum_required(VERSION 3.24)
-project(lucerna VERSION 0.99.37 LANGUAGES C CXX)
+project(lucerna VERSION 0.99.38 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -63,6 +63,12 @@ add_library(lucerna_font STATIC src/font/font.cpp src/font/atlas.cpp src/font/ti
 target_include_directories(lucerna_font PUBLIC src)
 target_compile_options(lucerna_font PRIVATE ${LUCERNA_WARNINGS})
 
+# Games in one file (zip archives, by miniz). Knows nothing of SDL.
+add_library(lucerna_pack STATIC src/pack/pack.cpp extern/miniz/miniz.c)
+target_include_directories(lucerna_pack PUBLIC src PRIVATE extern/miniz)
+target_compile_definitions(lucerna_pack PRIVATE MINIZ_NO_STDIO MINIZ_NO_TIME)
+set_source_files_properties(src/pack/pack.cpp PROPERTIES COMPILE_OPTIONS "${LUCERNA_WARNINGS}")
+
 if(LUCERNA_BUILD_APP)
     find_package(SDL3 3.4 CONFIG QUIET)
     if(NOT SDL3_FOUND)
@@ -79,12 +85,12 @@ if(LUCERNA_BUILD_APP)
         FetchContent_MakeAvailable(SDL3)
     endif()
 
-    set(LUCERNA_APP_SOURCES src/app/main.cpp src/app/view.cpp src/app/fonts.cpp src/app/audio.cpp)
+    set(LUCERNA_APP_SOURCES src/app/main.cpp src/app/view.cpp src/app/fonts.cpp src/app/audio.cpp src/app/files.cpp)
     if(ANDROID)
         # On Android the program is libmain.so, which SDL's Java activity
         # loads and runs (android/, see its README).
         add_library(main SHARED ${LUCERNA_APP_SOURCES})
-        target_link_libraries(main PRIVATE lucerna_script lucerna_font SDL3::SDL3)
+        target_link_libraries(main PRIVATE lucerna_script lucerna_font lucerna_pack SDL3::SDL3)
         target_compile_options(main PRIVATE ${LUCERNA_WARNINGS})
     else()
         add_executable(lucerna ${LUCERNA_APP_SOURCES})
@@ -93,7 +99,7 @@ if(LUCERNA_BUILD_APP)
             enable_language(RC)
             target_sources(lucerna PRIVATE src/app/icon.rc)
         endif()
-        target_link_libraries(lucerna PRIVATE lucerna_script lucerna_font SDL3::SDL3)
+        target_link_libraries(lucerna PRIVATE lucerna_script lucerna_font lucerna_pack SDL3::SDL3)
         target_compile_options(lucerna PRIVATE ${LUCERNA_WARNINGS})
     endif()
     if(WIN32 AND TARGET SDL3::SDL3-shared)
@@ -107,7 +113,7 @@ endif()
 if(LUCERNA_BUILD_TESTS)
     enable_testing()
     add_executable(lucerna_test tests/test_main.cpp)
-    target_link_libraries(lucerna_test PRIVATE lucerna_script lucerna_font)
+    target_link_libraries(lucerna_test PRIVATE lucerna_script lucerna_font lucerna_pack)
     target_compile_options(lucerna_test PRIVATE ${LUCERNA_WARNINGS})
     add_test(NAME lucerna_test COMMAND lucerna_test ${CMAKE_CURRENT_SOURCE_DIR}/tests/scripts)
 
@@ -120,6 +126,15 @@ if(LUCERNA_BUILD_TESTS)
         add_test(NAME smoke_lantern COMMAND lucerna ${CMAKE_CURRENT_SOURCE_DIR}/tests/smoke/lantern.nox --frames 5 --store ${CMAKE_CURRENT_BINARY_DIR}/store)
         # Sounds, played on nothing.
         add_test(NAME smoke_sound COMMAND lucerna ${CMAKE_CURRENT_SOURCE_DIR}/tests/smoke/sound.nox --frames 5 --store ${CMAKE_CURRENT_BINARY_DIR}/store)
-        set_tests_properties(smoke_avernus smoke_font smoke_lantern smoke_sound PROPERTIES ENVIRONMENT "SDL_VIDEO_DRIVER=dummy;SDL_RENDER_DRIVER=software;SDL_AUDIO_DRIVER=dummy")
+        # A game as one file, and as the program itself: packed, fused, run.
+        add_test(NAME pack_avernus COMMAND lucerna pack ${CMAKE_CURRENT_SOURCE_DIR}/games/avernus ${CMAKE_CURRENT_BINARY_DIR}/avernus.lucerna)
+        add_test(NAME smoke_package COMMAND lucerna ${CMAKE_CURRENT_BINARY_DIR}/avernus.lucerna --frames 5 --store ${CMAKE_CURRENT_BINARY_DIR}/store)
+        add_test(NAME fuse_avernus COMMAND lucerna fuse ${CMAKE_CURRENT_BINARY_DIR}/avernus.lucerna ${CMAKE_CURRENT_BINARY_DIR}/avernus${CMAKE_EXECUTABLE_SUFFIX})
+        add_test(NAME smoke_fused COMMAND ${CMAKE_CURRENT_BINARY_DIR}/avernus${CMAKE_EXECUTABLE_SUFFIX} --frames 5 --store ${CMAKE_CURRENT_BINARY_DIR}/store)
+        set_tests_properties(pack_avernus PROPERTIES FIXTURES_SETUP package)
+        set_tests_properties(fuse_avernus PROPERTIES FIXTURES_SETUP fused FIXTURES_REQUIRED package)
+        set_tests_properties(smoke_package PROPERTIES FIXTURES_REQUIRED package)
+        set_tests_properties(smoke_fused PROPERTIES FIXTURES_REQUIRED fused)
+        set_tests_properties(smoke_avernus smoke_font smoke_lantern smoke_sound smoke_package smoke_fused PROPERTIES ENVIRONMENT "SDL_VIDEO_DRIVER=dummy;SDL_RENDER_DRIVER=software;SDL_AUDIO_DRIVER=dummy")
     endif()
 endif()
