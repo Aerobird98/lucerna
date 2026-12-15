@@ -68,7 +68,7 @@ listen(fun(game, what, actor, about) {
   var line = if what != nil { COUNTS[what] } else { nil };
   if line == nil { return; }
   if actor != nil {
-    line = line->replace("{who}", game->who(actor))->replace("{side}", if actor == game.hero { "hero" } else { "monster" });
+    line = line->replace("{who}", game->who(actor))->replace("{side}", if actor->heroic() { "hero" } else { "monster" });
   }
   if about != nil {
     for name, value in about { line = line->replace("{" .. name .. "}", "%(value)"); }

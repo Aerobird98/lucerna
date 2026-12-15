@@ -311,16 +311,26 @@ class Monster is stats.Actor {
   }
 
   fun nextAction(self, game) {
-    var hero = game.hero;
-    if not hero->alive() { return nil; }
+    // The hero it is against. With every hero dead the game is over;
+    // where there never was one, it lives by itself and wanders.
+    var hero = game->foe(self);
+    if hero == nil and #game.heroes > 0 { return nil; }
     self.turns += 1;
     stats.mend(self);
     // Who cannot move stands: paralysed, or loaded beyond its strength.
     if stats.has(self, "paralysed") or items.immobile(self) { return actions.Rest(); }
+    if hero == nil {
+      if self.asleep { return actions.Rest(); }
+      if self.breed.swims != true and game.level->tile(self.x, self.y) == level.DEEP {
+        var shore = tactics.ashore(game, self);
+        return if shore != nil { shore } else { actions.Rest() };
+      }
+      return self->wander(game);
+    }
     var toHero = if self.breed.swims == true { game->toSwimmer() } else { game->toHero() };
     var near = toHero->get(self.x, self.y);
     if self.asleep {
-      if near <= game->noise() and game.dice->chance(rules.senses.wake) { self->wake(game); }
+      if near <= game->noise(hero) and game.dice->chance(rules.senses.wake) { self->wake(game); }
       return actions.Rest();
     }
     // Hurled into deep water, one that does not swim only makes for the
@@ -331,8 +341,8 @@ class Monster is stats.Actor {
     }
     // What it sees depends on the light, as the hero's does; a fight it
     // hears.
-    var sees = game->spots(self);
-    if sees or (game->fighting() and near <= game->noise()) { self->spot(game, hero.x, hero.y); }
+    var sees = game->spots(self, hero);
+    if sees or (game->fighting(hero) and near <= game->noise(hero)) { self->spot(game, hero.x, hero.y); }
     var close = near <= 1;
 
     var item = items.choose(self);
@@ -350,7 +360,7 @@ class Monster is stats.Actor {
       if pod != nil and game->actorAt(pod[0], pod[1]) == nil { return self->toward(pod[0], pod[1]); }
       var out = if sees { tactics.slip(game, self, hero) } else { nil };
       if out != nil { return out; }
-      var away = tactics.downhill(game, self, game->safety(), game.hero);
+      var away = tactics.downhill(game, self, game->safety(), hero);
       if away != nil { return away; }
       // Cornered: it fights.
       if close { return self->toward(hero.x, hero.y); }
@@ -361,7 +371,7 @@ class Monster is stats.Actor {
     if #hurt > 0 and not close {
       var toMates = rl.dijkstra(game.level.cost, hurt);
       if toMates->get(self.x, self.y) > rules.monsters.rally {
-        var step = tactics.downhill(game, self, toMates, game.hero);
+        var step = tactics.downhill(game, self, toMates, hero);
         if step != nil { return step; }
       }
       return actions.Rest();
@@ -380,14 +390,14 @@ class Monster is stats.Actor {
     // nearer than that, while it has something to shoot.
     var keeps = self.breed.keeps;
     if sees and keeps != nil and not close and near < keeps and items.loaded(self) != nil and game.dice->chance(rules.monsters.keeps) {
-      var back = tactics.downhill(game, self, game->safety(), game.hero);
+      var back = tactics.downhill(game, self, game->safety(), hero);
       if back != nil { return back; }
     }
     if sees {
       return tactics.attack(game, self, hero, toHero, self.pack, game.dice);
     }
     // Out of sight: up the hero's scent, the freshest neighbour first.
-    var trail = tactics.downhill(game, self, game->trail(), game.hero);
+    var trail = tactics.downhill(game, self, game->trail(), hero);
     if trail != nil { return trail; }
     if self.target[0] != self.x or self.target[1] != self.y {
       var path = rl.path(game.level.cost, self.x, self.y, self.target[0], self.target[1]);
@@ -455,7 +465,7 @@ class Monster is stats.Actor {
     if leader != self and math.abs(self.x - leader.x) <= rules.monsters.regroup.near and math.abs(self.y - leader.y) <= rules.monsters.regroup.near and leader.goal == goal and game.dice->chance(rules.monsters.regroup.chance) {
       return actions.Rest();
     }
-    var step = tactics.downhill(game, self, game->waypoint(goal), game.hero);
+    var step = tactics.downhill(game, self, game->waypoint(goal), game->foe(self));
     if step == nil and leader == self { leader.goal = nil; }
     return if step != nil { step } else { actions.Rest() };
   }
