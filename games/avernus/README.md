@@ -131,6 +131,7 @@ start (`replay`), at any speed, forward and back.
 | `ui.nox` | The sidebar, the messages, the screens, the layouts, the commands and their hints. |
 | `sheet.png`, `art/` | The font and the tiles in one picture, and what draws it. |
 | `events.nox` | What happens, told once to whoever listens (`Game.happen`, `events.listen`): the sound of it and the count of it are listeners, and another thing to do when something happens is another one. |
+| `deeds.nox` | What a game may be remembered for (`DEEDS`): each the event it is done at and a condition. A new deed is an entry and its two texts. |
 | `sounds.nox`, `sounds/` | What is heard for what happens, and the sound files. |
 
 What there is in the dungeon is data of its module (`BREEDS`, `KINDS`,

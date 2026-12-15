@@ -7,6 +7,7 @@ import items;
 import level;
 import moves as movesData;
 import texts;
+import deeds;
 
 // The font has four flasks and four scrolls. Which one a potion or a
 // scroll is goes by its look (the colour of the one, the title of the
@@ -898,11 +899,17 @@ fun ending(game, menu, x, y) {
   } else {
     [[texts.fill("ending.died", [depth = game.level.depth]), palette.white], [texts.fill("ending.diedBy", [killer = by, turns = hero.turns]), palette.white]]
   };
+  var told = 2;   // The lines that tell, above the choices.
+  if #game.deeds > 0 { told += 2 + #game.deeds; }
+  if #game.deeds > 0 {
+    lines ..= [["", nil], [texts.get("ending.deeds"), palette.grey3]];
+    for key in deeds.ORDER { if key in game.deeds { lines->push([deeds.DEEDS[key].name, palette.gold3]); } }
+  }
   if menu != nil { lines ..= [["", nil], [texts.get("ending.again"), palette.indigo2, "n", signed("n", ">")], [texts.get("common.replay"), palette.indigo2, "r", signed("r", "«")], [texts.get("common.leave"), palette.indigo2, "q", signed("q", "←")]]; }
   var width = 0;
   for line in lines { width = math.max(width, texts.wide(line[0]) + 3); }
   // No way back from here: the box has no line for it.
-  box(x - width \ 2, y - (2 + (if menu != nil { 3 * layout.tall } else { 0 })) \ 2, width, lines, menu, false);
+  box(x - width \ 2, y - (told + (if menu != nil { 3 * layout.tall } else { 0 })) \ 2, width, lines, menu, false);
 }
 
 return [
