@@ -67,3 +67,12 @@ check of them, `tools/texts.py` checks.
    value])`, the path written out where it is asked for, so that the
    check finds it.
 5. Run `python3 games/avernus/tools/texts.py`.
+
+## Colours of the messages
+
+A message has the colour of its kind and fades with its age (`ui.TONES`).
+The kind follows from the rules above, not from a choice made line by
+line: a line that ends in "!" is of danger and is red; good news the game
+tells with `Game.cheer` or `Game.glad` is green (a wound healed, a harm
+gone, a good condition, a move learned, an item identified); a deed done
+and the escape are gold; everything else is plain.
