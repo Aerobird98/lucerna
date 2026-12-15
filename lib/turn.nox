@@ -5,7 +5,6 @@
 //   import turn;
 //   class Rat is turn.Actor { fun nextAction(self, game) { ... } }
 //   var loop = turn.Loop(game);
-//   loop.player = hero;
 //   loop->add(hero);
 //   screen.run([update = fun(seconds) { loop->update(seconds); }, ...]);
 //
@@ -43,6 +42,10 @@ class Actor {
   fun nextAction(self, game) { return nil; }
   // Gone from the loop once false.
   fun alive(self) { return true; }
+  // Whether its actions are orders from outside, a player's: such an actor
+  // is asked again, at no cost, when an order cannot be carried out, and
+  // the loop ends when the last of them is dead.
+  fun ordered(self) { return false; }
 }
 
 // An effect that colours the background of a cell for a moment, after
@@ -122,7 +125,6 @@ class Curtain {
 class Loop {
   var game;           // Handed to every nextAction and perform.
   var actors = [];
-  var player;         // Whose failed actions cost nothing (they asked again).
   var onFail;         // fun(actor, why), called when an action fails.
   var onAct;          // fun(actor), called after an actor's turn is spent.
   var effects = [];   // Playing now, all at once.
@@ -177,15 +179,23 @@ class Loop {
     for effect in self.effects { effect->draw(); }
   }
 
+  // Whether any actor in the loop takes orders.
+  fun led(self) {
+    for actor in self.actors {
+      if actor->ordered() { return true; }
+    }
+    return false;
+  }
+
   fun _run(self) {
     for #self.actors > 0 and not self._stopped {
       if self.current >= #self.actors { self.current = 0; }
       var actor = self.actors[self.current];
       if not actor->alive() {
         self.actors->remove(self.current);
-        // Nobody would wait for an order any more, and the others would
-        // take turns forever.
-        if actor == self.player { return; }
+        // With the last one that took orders gone, nobody would wait for
+        // an order any more, and the others would take turns forever.
+        if actor->ordered() and not self->led() { return; }
         continue;
       }
       if actor.energy < COST {
@@ -207,9 +217,10 @@ class Loop {
       for result.instead != nil { result = result.instead->perform(self.game, actor); }
       if not result.ok {
         if self.onFail != nil { self.onFail(actor, result.why); }
-        // An order that cannot be carried out costs the player nothing. A
-        // monster that tries one wastes its turn, or it would try forever.
-        if actor == self.player { continue; }
+        // An order that cannot be carried out costs nothing: its actor is
+        // asked again. Any other that tries one wastes its turn, or it
+        // would try forever.
+        if actor->ordered() { continue; }
       }
       actor.energy -= COST;
       if self.onAct != nil { self.onAct(actor); }

@@ -30,6 +30,7 @@ class Hero is turn.Actor {
   var x = 0;
   var order;
   fun init(self) { self.speed = 18; }
+  fun ordered(self) { return true; }
   fun nextAction(self, game) {
     var action = self.order;
     self.order = nil;
@@ -48,7 +49,6 @@ class Rat is turn.Actor {
 var hero = Hero();
 var rat = Rat();
 var loop = turn.Loop(nil);
-loop.player = hero;
 loop.onFail = fun(actor, why) { log->push(why); };
 var acted = [];
 loop.onAct = fun(actor) { acted->push(actor.name); };
@@ -125,7 +125,6 @@ class Mortal is Hero {
 var mortal = Mortal();
 var idle = Rat();
 var last = turn.Loop(nil);
-last.player = mortal;
 last->add(mortal);
 last->add(idle);
 last->update(0.016);

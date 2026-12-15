@@ -219,8 +219,8 @@ fun resume() {
 
 // Every class a snapshot may hold an object of, by name (see serial).
 fun classes() {
-  var found = [Game = Game, Hero = Hero];
-  for module in [turn, level, actions, autopilot, monsters, items, stats, magic, runics, terrain, moves, ui] {
+  var found = [=];
+  for module in [play, turn, level, actions, autopilot, monsters, items, stats, magic, runics, terrain, moves, ui] {
     for value in module->values() {
       if value is "class" {
         var name = str(value)[6:];
@@ -446,12 +446,12 @@ fun go(mx, my) {
   if game.won or not hero->alive() or not game.level->known(mx, my) { return; }
   hero.pilot = nil;   // It stops any autopilot.
   if mx == hero.x and my == hero.y {
-    hero.order = if game.level->tile(mx, my) == level.STAIRS { actions.Descend() } else { actions.Rest() };
+    hero->command(if game.level->tile(mx, my) == level.STAIRS { actions.Descend() } else { actions.Rest() });
     return;
   }
   // Next to the hero, a step: into a monster, an attack.
   if math.abs(mx - hero.x) <= 1 and math.abs(my - hero.y) <= 1 {
-    hero.order = actions.Walk(mx - hero.x, my - hero.y);
+    hero->command(actions.Walk(mx - hero.x, my - hero.y));
     return;
   }
   // A monster in view farther away: a fight with it.
@@ -465,7 +465,7 @@ fun go(mx, my) {
   // With an enemy in sight there is no travelling: a step at a time, as
   // with the keys.
   if game->threat() != nil {
-    hero.order = actions.Walk(path[0][0] - hero.x, path[0][1] - hero.y);
+    hero->command(actions.Walk(path[0][0] - hero.x, path[0][1] - hero.y));
     return;
   }
   game->autopilot(autopilot.Travel(path));
@@ -501,7 +501,7 @@ fun throwAt(x, y) {
     game->say(texts.get("message.command.where"));
     return;
   }
-  hero.order = if menu.move != nil { moves.Make(menu.move, x, y) } else if menu.cast { actions.Use(menu.item, [x, y]) } else { actions.Throw(menu.item, x, y) };
+  hero->command(if menu.move != nil { moves.Make(menu.move, x, y) } else if menu.cast { actions.Use(menu.item, [x, y]) } else { actions.Throw(menu.item, x, y) });
   menu = nil;
 }
 
@@ -523,7 +523,7 @@ fun useMove(key) {
     return;
   }
   if move.aim == nil {
-    hero.order = moves.Make(key, hero.x, hero.y);
+    hero->command(moves.Make(key, hero.x, hero.y));
     return;
   }
   menu = aim(nil);
@@ -562,7 +562,7 @@ fun movesKey(name) {
   if not (key in hero.slots) and #hero.slots >= moves.SLOTS {
     game->say(texts.fill("message.move.full", [slots = moves.SLOTS]));
   } else {
-    hero.order = moves.Slot(key);
+    hero->command(moves.Slot(key));
   }
 }
 
@@ -848,12 +848,12 @@ def SCREENS = [
         if item == game.hero.weapon or item == game.hero.armour or item == game.hero.ranged or item == game.hero.quiver {
           game->say(texts.get("message.item.inUse"));
         } else {
-          game.hero.order = actions.Use(item, items.target(game.hero, item));
+          game.hero->command(actions.Use(item, items.target(game.hero, item)));
         }
         menu = nil;
       }
       "d" {
-        game.hero.order = actions.Drop(item);
+        game.hero->command(actions.Drop(item));
         menu = nil;
       }
       "t" {
@@ -881,7 +881,7 @@ def SCREENS = [
   identify = [key = fun(name) {
     fromPack(name, fun(item) {
       if item != menu.scroll and not item->known(game.lore) {
-        game.hero.order = actions.Use(menu.scroll, item);
+        game.hero->command(actions.Use(menu.scroll, item));
         menu = nil;
       }
     });
@@ -889,7 +889,7 @@ def SCREENS = [
   enchanting = [key = fun(name) {
     fromPack(name, fun(item) {
       if item.kind.category in ["weapon", "armour", "staff", "wand"] {
-        game.hero.order = actions.Use(menu.scroll, item);
+        game.hero->command(actions.Use(menu.scroll, item));
         menu = nil;
       }
     });
@@ -1017,7 +1017,7 @@ fun key(name) {
       game->say(harm);
       return;
     }
-    hero.order = actions.Walk(move[0], move[1]);
+    hero->command(actions.Walk(move[0], move[1]));
     return;
   }
   // Shift and a direction runs that way.
@@ -1055,7 +1055,7 @@ fun key(name) {
       // What there is to do here: the stairs, or the nearest monster.
       var near = aim(nil).targets;
       if game.level->tile(hero.x, hero.y) == level.STAIRS {
-        hero.order = actions.Descend();
+        hero->command(actions.Descend());
       } else if #near > 0 {
         game->fight(near[0]);
       } else {
@@ -1074,7 +1074,7 @@ fun key(name) {
     "stairs" {
       var map = game.level;
       if map->tile(hero.x, hero.y) == level.STAIRS {
-        hero.order = actions.Descend();
+        hero->command(actions.Descend());
       } else {
         var pilot = autopilot.toStairs(game);
         if pilot == nil { game->say(texts.get("message.command.noStairs")); } else { game->autopilot(pilot); }
