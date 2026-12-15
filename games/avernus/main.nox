@@ -69,9 +69,13 @@ fun arrange(name) {
   shape.rows = layout.rows;
   var display = screen.display();
   if layout.fill and display.platform == "android" {
-    var cell = math.max(1, display.height \ (layout.rows * UNIT)) * UNIT;
-    shape.cols = math.max(layout.cols * 3 \ 4, display.width \ cell);
-    shape.rows = math.max(layout.rows, display.height \ cell);
+    // The largest cells with which all of the layout is on the screen,
+    // whichever way it is held; what room is left over is more grid, at
+    // most as tall as it is wide. Never fewer cells than the layout has:
+    // held upright the cells are smaller, and nothing is cut off.
+    var cell = math.max(1, math.min(display.height \ (layout.rows * UNIT), display.width \ (layout.cols * UNIT))) * UNIT;
+    shape.cols = math.max(layout.cols, display.width \ cell);
+    shape.rows = math.max(layout.rows, math.min(shape.cols, display.height \ cell));
   }
   shape.sidebar = layout.left;
   shape.right = layout.right;
@@ -625,6 +629,7 @@ def SCREENS = [
         menu = nil;
       }
       "q", "escape" { leave(); }
+      "d" { menu.page = (menu.page or 0) + 1; }
     }
     return;
   }, small = true, draw = fun(at) { ui.ending(game, menu, shape.sidebar + shape.width \ 2, shape.log + shape.height \ 2); }],
