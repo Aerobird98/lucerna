@@ -369,6 +369,12 @@ class Monster is stats.Actor {
 
     // One that can do no harm only comes close.
     if close and self.damage[1] <= 0 { return actions.Rest(); }
+    // One that comes upon the hero's fresh blood knows it is about, and
+    // so does its pack: the scent leads on from there.
+    if self.target == nil {
+      var blood = terrain.scented(game, self.x, self.y);
+      if blood != nil { self->spot(game, blood[0], blood[1]); }
+    }
     if self.target == nil { return self->wander(game); }
     // One that keeps its distance steps back now and then from an enemy
     // nearer than that, while it has something to shoot.
