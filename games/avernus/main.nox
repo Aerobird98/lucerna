@@ -344,6 +344,19 @@ if simulation == nil { menu = [mode = "title", cursor = 0]; }
 
 // Which command a key is, or a button of a controller (ui.COMMANDS).
 var commandOf = [=];
+// The cell the player was last warned of, and the turn: [x, y, turn].
+var warned = nil;
+// What to say before the hero steps by hand into a cell of known harm
+// (a trap found, fire or bad air in sight), or nil: no one in the way
+// there to fight, and the hero not in the same harm already.
+fun harmAt(x, y) {
+  var map = game.level;
+  var hero = game.hero;
+  if x < 0 or y < 0 or x >= map.width or y >= map.height or game->actorAt(x, y) != nil { return nil; }
+  if map->tile(x, y) == level.TRAP { return texts.get("message.walk.trap"); }
+  if game.seen->get(x, y) == 1 and terrain.harmful(map, x, y) and not terrain.harmful(map, hero.x, hero.y) { return texts.get("message.walk.harm"); }
+  return nil;
+}
 for command in ui.COMMANDS {
   for name in command.keys { commandOf[name] = command.id; }
   if command.pad != nil {
@@ -897,6 +910,16 @@ fun key(name) {
     return;
   }
   if move != nil {
+    // A step by hand into harm that is known is asked about once: the
+    // same step again takes it.
+    var x = hero.x + move[0];
+    var y = hero.y + move[1];
+    var harm = harmAt(x, y);
+    if harm != nil and (warned == nil or warned[0] != x or warned[1] != y or warned[2] != hero.turns) {
+      warned = [x, y, hero.turns];
+      game->say(harm);
+      return;
+    }
     hero.order = actions.Walk(move[0], move[1]);
     return;
   }
