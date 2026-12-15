@@ -500,6 +500,15 @@ fun keyOf(actor) {
   return nil;
 }
 
+// What an actor carries that breaks a barricade down (`clears`), or nil:
+// it need not be in hand.
+fun breakerOf(actor) {
+  for item in actor.backpack {
+    if item.kind.clears == true { return item; }
+  }
+  return nil;
+}
+
 // Whether an actor is using an item: holding, wearing or on a finger.
 fun inUse(actor, item) { return item == actor.weapon or item == actor.armour or item in actor.rings; }
 
@@ -922,7 +931,7 @@ fun random(dice, depth, kinds, only) {
 }
 
 return [
-  against = against, CATEGORIES = CATEGORIES, KINDS = KINDS, COLOURS = COLOURS, Item = Item, Lore = Lore, random = random, keyOf = keyOf, choose = choose, gamble = gamble, prize = prize, missile = missile,
+  against = against, breakerOf = breakerOf, CATEGORIES = CATEGORIES, KINDS = KINDS, COLOURS = COLOURS, Item = Item, Lore = Lore, random = random, keyOf = keyOf, choose = choose, gamble = gamble, prize = prize, missile = missile,
   BOLTS = BOLTS, staffOf = staffOf, getaway = getaway, rout = rout, recharge = recharge, target = target, inUse = inUse, weightOf = weightOf, load = load,
   fits = fits, loaded = loaded, shotOf = shotOf, thrownOf = thrownOf,
   canCarry = canCarry, burdens = burdens, immobile = immobile, damageOf = damageOf, accuracyOf = accuracyOf, armourOf = armourOf
