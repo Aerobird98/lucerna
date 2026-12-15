@@ -756,7 +756,7 @@ def SCREENS = [
     var item = menu.item;
     match name {
       "u" {
-        if item.kind.bolt != nil and game.lore->knows(item.key) {
+        if item.kind.bolt != nil and item.kind.around != true and game.lore->knows(item.key) {
           menu = aim(item);
           return;
         }
@@ -809,7 +809,7 @@ def SCREENS = [
   }, draw = fun(at) { ui.pack(game, menu, at.left, at.top, at.width); }],
   enchanting = [key = fun(name) {
     fromPack(name, fun(item) {
-      if item.kind.category in ["weapon", "armour", "staff"] {
+      if item.kind.category in ["weapon", "armour", "staff", "wand"] {
         game.hero.order = actions.Use(menu.scroll, item);
         menu = nil;
       }
