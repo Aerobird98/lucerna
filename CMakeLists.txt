@@ -10,7 +10,7 @@
 # finds it (MSYS2 has mingw-w64-ucrt-x86_64-sdl3) and downloaded and built
 # otherwise.
 cmake_minimum_required(VERSION 3.24)
-project(lucerna VERSION 0.99.41 LANGUAGES C CXX)
+project(lucerna VERSION 0.99.42 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -108,6 +108,11 @@ if(LUCERNA_BUILD_APP)
                 # it needs none of them beside it.
                 target_link_options(lucerna PRIVATE -static)
             endif()
+        elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+            # Likewise: of the system the program then asks only for its C
+            # library, which an older system has too (see the release
+            # files in docs/building.md).
+            target_link_options(lucerna PRIVATE -static-libstdc++ -static-libgcc)
         endif()
         target_link_libraries(lucerna PRIVATE lucerna_script lucerna_font lucerna_pack SDL3::SDL3)
         target_compile_options(lucerna PRIVATE ${LUCERNA_WARNINGS})

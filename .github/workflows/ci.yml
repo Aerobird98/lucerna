@@ -8,12 +8,18 @@ on:
 
 jobs:
   linux:
-    runs-on: ubuntu-24.04
+    # The oldest Ubuntu there is a runner for: a program runs on systems
+    # whose C library is as new as the one it was built with, or newer, so
+    # the release files are built with an old one (glibc 2.35).
+    runs-on: ubuntu-22.04
+    env:
+      CC: gcc-12
+      CXX: g++-12
     steps:
       - uses: actions/checkout@v4
         with:
           submodules: true
-      # SDL3 is not packaged for Ubuntu 24.04, so CMake builds it; these are
+      # SDL3 is not packaged for this Ubuntu, so CMake builds it; these are
       # the headers it needs for X11 and Wayland.
       - name: Install SDL's build dependencies
         run: |
@@ -24,11 +30,11 @@ jobs:
           sudo apt-get install -y libx11-dev libxext-dev libxcursor-dev libxi-dev \
             libxrandr-dev libxss-dev libxtst-dev libxfixes-dev libxinerama-dev \
             libxkbcommon-dev libwayland-dev wayland-protocols libegl-dev libgl-dev \
-            libdrm-dev libgbm-dev
+            libdrm-dev libgbm-dev libdecor-0-dev
       - uses: actions/cache@v4
         with:
           path: build/_deps
-          key: sdl3-linux-${{ hashFiles('CMakeLists.txt') }}
+          key: sdl3-ubuntu22-${{ hashFiles('CMakeLists.txt') }}
       - run: cmake -B build
       - run: cmake --build build -j4
       - run: ctest --test-dir build --output-on-failure
@@ -38,6 +44,17 @@ jobs:
       - run: python3 games/avernus/tools/classes.py
       # Nothing is drawn off the grid, on grids of many sizes.
       - run: python3 games/avernus/tools/sizes.py
+      # The program may ask the system for its C library only, and for
+      # none newer than this runner's.
+      - name: Check what the program needs of the system
+        run: |
+          if ldd build/lucerna | grep -E 'libstdc\+\+|libgcc_s'; then
+            echo "lucerna needs a library of the compiler"
+            exit 1
+          fi
+          newest=$(objdump -T build/lucerna | grep -o 'GLIBC_[0-9.]*' | sort -V | tail -1)
+          echo "The newest C library asked for: $newest"
+          [ "$(printf '%s\n' "$newest" GLIBC_2.35 | sort -V | tail -1)" = GLIBC_2.35 ]
       # What a release gives for Linux: the engine by itself, the example
       # game as a package any engine runs, and the game as a program.
       - name: Make the release files
