@@ -733,7 +733,7 @@ def SCREENS = [
     var who = menu.who;
     if name == "escape" or name == "c" { menu = nil; }
     // A monster's has a line that fights it, while it is there to fight.
-    if name == "f" and who != game.hero {
+    if name == "f" and who != nil and who != game.hero {
       menu = nil;
       if who->alive() and game->sees(who) { game->fight(who); }
     }
@@ -940,7 +940,15 @@ fun key(name) {
   if name->find("sheet:") == 0 {
     var list = game->visible()[:ui.LISTED];
     var which = name[6:];
-    if which == "hero" {
+    if which == "level" {
+      // The traps found are counted once, as the sheet opens.
+      var map = game.level;
+      var traps = 0;
+      for index, kind in map.traps {
+        if map->tile(index % map.width, index \ map.width) == level.TRAP { traps += 1; }
+      }
+      menu = [mode = "sheet", who = nil, traps = traps];
+    } else if which == "hero" {
       menu = [mode = "sheet", who = hero];
     } else if num(which) < #list {
       menu = [mode = "sheet", who = list[num(which)]];

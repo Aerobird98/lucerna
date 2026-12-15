@@ -5,6 +5,13 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.99.30 (2026-12-15)
+
+The line of the level says more in Avernus, and opens a sheet of the level (step R11 of the responsive layout):
+
+- Under "Depth 2 of 8" the sidebar names what the place is like where the hero stands: the mood of the level unless it is a plain one, and the style of this part of it (`ui.place`; texts `mood.*.name`, `style.*`)
+- A click on those lines opens the sheet of the level: what the mood and the style are like, whether the stairs down are known, and how many traps have been found
+
 ## 0.99.29 (2026-12-15)
 
 Everyone that lives is the same entry in the sidebar of Avernus, and has a sheet (steps R8 to R10 of the responsive layout):
