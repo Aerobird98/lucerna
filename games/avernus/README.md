@@ -174,10 +174,11 @@ without one it stays the character it is in text.
 ## Sounds
 
 What happens is heard: blows, doors, potions, bolts, traps, the stairs,
-the end. `SOUNDS` of `sounds.nox` names each (`hit`, `door`, `alarm`...)
-with its file in `sounds/` and how loud it plays; the rules ask for one
-by that name (`game->sound("door", actor)`), and it plays if it is the
-hero's doing or in sight. The menu of the game turns sounds off and on,
+a secret found, a deed done, the end. `SOUNDS` of `sounds.nox` names
+each (`hit`, `door`, `alarm`...) with its file in `sounds/` and how loud
+it plays. An event of that name plays it (`game->happen("door", actor,
+nil)`, see `events.nox`), so a silent event gets a sound by a line in
+`SOUNDS` under its name; it plays if it is the hero's doing or in sight. The menu of the game turns sounds off and on,
 and the choice is kept.
 
 The files are made by a script, not recorded: each sound is a few lines
