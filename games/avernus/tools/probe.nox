@@ -1,0 +1,49 @@
+// What tools/sizes.py puts between the game and the screen: in its copy
+// of the game every screen.put, screen.print and screen.fill is one of
+// these, which look at what is written before they write it.
+import screen;
+import utf8;
+
+var cols = 0;
+var rows = 0;
+var written = [=];    // The cells with text on them in this picture.
+var faults = [];      // What was wrong in it.
+
+// A new picture, on a grid of so many cells.
+fun begin(width, height) {
+  cols = width;
+  rows = height;
+  written = [=];
+  faults = [];
+}
+fun found() { return faults; }
+fun fault(what) {
+  if #faults < 4 { faults->push(what); }
+}
+fun inside(x, y) { return x >= 0 and y >= 0 and x < cols and y < rows; }
+
+fun put(x, y, glyph, fg, bg) {
+  if not inside(x, y) { fault("put off the grid at %(x),%(y)"); }
+  return screen.put(x, y, glyph, fg, bg);
+}
+// Text on a background of its own may cover what is under it.
+fun write(x, y, text, fg, bg) {
+  var wide = utf8.len(text);
+  if wide > 0 and (not inside(x, y) or not inside(x + wide - 1, y)) { fault("text off the grid at %(x),%(y): %(text)"); }
+  for i in range(wide) {
+    if utf8.sub(text, i, i + 1) == " " { continue; }
+    var at = y * 1000 + x + i;
+    if written[at] != nil and bg == nil { fault("text over text at %(x + i),%(y): %(text) over %(written[at])"); }
+    written[at] = text;
+  }
+  return screen.print(x, y, text, fg, bg);
+}
+fun fill(x, y, width, height, glyph, fg, bg) {
+  if width > 0 and height > 0 and (not inside(x, y) or not inside(x + width - 1, y + height - 1)) { fault("fill off the grid at %(x),%(y) %(width)x%(height)"); }
+  for row in range(height) {
+    for column in range(width) { written[(y + row) * 1000 + x + column] = nil; }
+  }
+  return screen.fill(x, y, width, height, glyph, fg, bg);
+}
+
+return [begin = begin, found = found, put = put, write = write, fill = fill];

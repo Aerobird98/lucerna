@@ -61,29 +61,9 @@ def WATCH_STEPS = rules.pace.watch;   // Seconds between two
 def RESTORE_STEPS = rules.pace.restore;   // Actions played again a frame, restoring.
 def DARK = rules.pace.dark;        // How bright a cell in sight shows at the least.
 
-// Lays the screen out for what it is played with (ui.INPUTS). The grid
-// comes of the room there is: the cells as large as the input likes
-// them, or smaller where its smallest layout would not fit else, and as
-// many of them as there is room for; the shape of that grid then says
-// where the parts go (ui.arrange). A phone has the largest cells its
-// smallest layout fits with. `own` is for a window the game may size: it
-// takes the size of the input's wide layout, as when the game starts.
-fun arrange(input, own) {
-  var display = screen.display();
-  var kind = ui.INPUTS[input];
-  var phone = display.platform == "android";
-  var cols = kind.wide.cols;
-  var rows = kind.wide.rows;
-  if phone or not own {
-    var most = if phone { 16 } else { math.max(1, math.round(kind.scale * display.density)) };
-    var scale = most;
-    for scale >= 1 {
-      cols = display.width \ (UNIT * scale);
-      rows = display.height \ (UNIT * scale);
-      if ui.fits(input, "wide", cols, rows) or ui.fits(input, "upright", cols, rows) { break; }
-      scale -= 1;
-    }
-  }
+// Lays what it is played with out on a grid of so many cells, the shape
+// of which says where the parts go (ui.arrange), and opens the screen.
+fun lay(input, cols, rows, own) {
   var layout = ui.arrange(input, cols, rows);
   // Never fewer cells than the layout has; sideways no taller than wide.
   shape.cols = math.max(layout.cols, cols);
@@ -95,8 +75,33 @@ fun arrange(input, own) {
   shape.foot = layout.foot;
   shape.width = shape.cols - shape.sidebar - shape.right;
   shape.height = shape.rows - shape.top - shape.foot;
-  var least = kind.upright;
-  screen.open([cols = shape.cols, rows = shape.rows, scale = layout.scale, window = own, least = [math.min(least.cols, kind.wide.cols), math.min(least.rows, kind.wide.rows)], sheet = "sheet.png", title = "Lucerna: Avernus"]);
+  screen.open([cols = shape.cols, rows = shape.rows, scale = layout.scale, window = own, least = ui.least(input), sheet = "sheet.png", title = "Lucerna: Avernus"]);
+}
+
+// Lays the screen out for what it is played with (ui.INPUTS). The grid
+// comes of the room there is: the cells as large as the input likes
+// them, or smaller where its smallest layout would not fit else, and as
+// many of them as there is room for; the shape of that grid then says
+// where the parts go (ui.arrange). A phone has the largest cells its
+// smallest layout fits with. `own` is for a window the game may size: it
+// takes the size of the input's wide layout, as when the game starts.
+fun arrange(input, own) {
+  var display = screen.display();
+  var kind = ui.INPUTS[input];
+  var phone = display.platform == "android";
+  var cols = kind.open[0];
+  var rows = kind.open[1];
+  if phone or not own {
+    var most = if phone { 16 } else { math.max(1, math.round(kind.scale * display.density)) };
+    var scale = most;
+    for scale >= 1 {
+      cols = display.width \ (UNIT * scale);
+      rows = display.height \ (UNIT * scale);
+      if ui.fits(input, "wide", cols, rows) or ui.fits(input, "upright", cols, rows) { break; }
+      scale -= 1;
+    }
+  }
+  lay(input, cols, rows, own);
 }
 
 // Sounds play unless the player turned them off (the menu of the game).
@@ -1341,21 +1346,7 @@ fun draw() {
   // the hero is doing.
   var layout = ui.arranged();
   var commands = if game.watching { ui.replayCommands() } else if mode == "target" and layout.touch { ui.aimCommands(menu) } else { ui.sideCommands() };
-  if layout.foot > 0 {
-    // Upright: the parts of the sidebar above the map, the commands
-    // under it, a few in a row: buttons for a finger, lines for keys.
-    var deep = (#commands + layout.per - 1) \ layout.per * layout.press;
-    deep = math.min(deep, layout.foot - 2);
-    ui.header(game, shape.log, shape.cols, layout.head, description, shape.rows - shape.foot, shape.foot - deep - 1);
-    if layout.touch {
-      ui.buttons(0, shape.rows - deep, shape.cols \ layout.per, layout.press, layout.per, commands);
-    } else {
-      ui.listed(1, shape.rows - deep, shape.cols - 2, layout.per, commands);
-    }
-  } else {
-    ui.sidebar(game, shape.sidebar, shape.rows, description, if layout.touch { [] } else { commands });
-    if layout.touch { ui.buttons(shape.cols - shape.right, 0, shape.right, layout.press, 1, commands); }
-  }
+  ui.parts(game, description, commands);
   // The screens: over the map, or over everything.
   var left = if layout.wide { 2 } else { shape.sidebar + 2 };
   var top = if layout.wide { 1 } else { shape.log + 1 };
