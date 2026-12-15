@@ -61,24 +61,33 @@ def WATCH_STEPS = rules.pace.watch;   // Seconds between two
 def RESTORE_STEPS = rules.pace.restore;   // Actions played again a frame, restoring.
 def DARK = rules.pace.dark;        // How bright a cell in sight shows at the least.
 
-// Lays the screen out for a desk or a hand. On a phone the grid of the
-// hand grows to fill the screen: the cells as large as its fewest rows
-// allow, and as many of them as fit.
-fun arrange(name) {
-  var layout = ui.arrange(name);
-  shape.cols = layout.cols;
-  shape.rows = layout.rows;
+// Lays the screen out for what it is played with (ui.INPUTS). The grid
+// comes of the room there is: the cells as large as the input likes
+// them, or smaller where its smallest layout would not fit else, and as
+// many of them as there is room for; the shape of that grid then says
+// where the parts go (ui.arrange). A phone has the largest cells its
+// smallest layout fits with. `own` is for a window the game may size: it
+// takes the size of the input's wide layout, as when the game starts.
+fun arrange(input, own) {
   var display = screen.display();
-  if layout.fill and display.platform == "android" {
-    // The largest cells with which all of the layout is on the screen,
-    // whichever way it is held; what room is left over is more grid: held
-    // upright all of it, else at most as tall as it is wide. Never fewer
-    // cells than the layout has, and nothing is cut off.
-    var cell = math.max(1, math.min(display.height \ (layout.rows * UNIT), display.width \ (layout.cols * UNIT))) * UNIT;
-    shape.cols = math.max(layout.cols, display.width \ cell);
-    var rows = display.height \ cell;
-    shape.rows = math.max(layout.rows, if layout.foot > 0 { rows } else { math.min(shape.cols, rows) });
+  var kind = ui.INPUTS[input];
+  var phone = display.platform == "android";
+  var cols = kind.wide.cols;
+  var rows = kind.wide.rows;
+  if phone or not own {
+    var most = if phone { 16 } else { math.max(1, math.round(kind.scale * display.density)) };
+    var scale = most;
+    for scale >= 1 {
+      cols = display.width \ (UNIT * scale);
+      rows = display.height \ (UNIT * scale);
+      if ui.fits(input, "wide", cols, rows) or ui.fits(input, "upright", cols, rows) { break; }
+      scale -= 1;
+    }
   }
+  var layout = ui.arrange(input, cols, rows);
+  // Never fewer cells than the layout has; sideways no taller than wide.
+  shape.cols = math.max(layout.cols, cols);
+  shape.rows = math.max(layout.rows, if layout.shape == "wide" { math.min(shape.cols, rows) } else { rows });
   shape.sidebar = layout.left;
   shape.right = layout.right;
   shape.log = layout.log;
@@ -86,29 +95,25 @@ fun arrange(name) {
   shape.foot = layout.foot;
   shape.width = shape.cols - shape.sidebar - shape.right;
   shape.height = shape.rows - shape.top - shape.foot;
-  screen.open([cols = shape.cols, rows = shape.rows, scale = layout.scale, sheet = "sheet.png", title = "Lucerna: Avernus"]);
+  var least = kind.upright;
+  screen.open([cols = shape.cols, rows = shape.rows, scale = layout.scale, window = own, least = [math.min(least.cols, kind.wide.cols), math.min(least.rows, kind.wide.rows)], sheet = "sheet.png", title = "Lucerna: Avernus"]);
 }
 
 // Sounds play unless the player turned them off (the menu of the game).
 sounds.set(store.read(SOUND) != "off");
 sounds.setTunes(store.read(MUSIC));
 
-// The layout chosen before, or the one that suits what the game runs on.
-// A phone's follows how it is held: upright the tall one, else the hand.
-fun suited(name) {
-  var display = screen.display();
-  if display.platform != "android" or name == "desk" { return name; }
-  return if display.height > display.width { "tall" } else { "hand" };
-}
+// The input chosen before, or the one that suits what the game runs on.
 fun chosen() {
   var name = store.read(LAYOUT);
-  if name != nil and name in ui.LAYOUTS { return suited(name); }
-  return suited(if screen.display().platform == "android" { "hand" } else { "desk" });
+  if name != nil and name in ui.INPUTS { return name; }
+  return if screen.display().platform == "android" { "finger" } else { "keys" };
 }
 
-arrange(chosen());
+arrange(chosen(), true);
 // The animated tiles flicker each at its own pace.
 for one in level.MOVING { screen.animate(screen.tile(one[0]), one[1], one[2], true); }
+var wasTitled = false;   // Whether the title was up at the last update.
 var shimmer = 0;     // Seconds gone by, for what a hero who sees things sees.
 def RAINBOW = [palette.red2, palette.gold3, palette.yellow4, palette.green3, palette.sky3, palette.violet2, palette.magenta2];
 // What the hero sees of the level from under the water.
@@ -518,17 +523,15 @@ fun movesKey(name) {
   }
 }
 
-// The next layout: for trying the hand's two at a desk, or the desk on a
-// phone with keys.
+// The other input: for trying the finger's layouts at a desk, or the
+// keys' on a phone that has keys.
 fun relay() {
-  var name = match ui.arranged().name { "desk" { "hand" } "hand" { "tall" } } else { "desk" };
-  name = if name == "desk" { name } else { suited(name) };
-  if name == ui.arranged().name { name = "desk"; }
+  var name = if ui.arranged().name == "keys" { "finger" } else { "keys" };
   store.write(LAYOUT, name);
-  arrange(name);
+  arrange(name, true);
   // The hints go with the layout at once: a finger's in the hand, the
   // keys' on the desk; a controller's stay.
-  if ui.played() != "pad" { ui.used(if name != "desk" { "touch" } else { "keys" }); }
+  if ui.played() != "pad" { ui.used(if name == "finger" { "touch" } else { "keys" }); }
   game->look();
   if menu != nil and menu.page != nil { menu.page = 0; }
 }
@@ -1136,7 +1139,11 @@ fun update(seconds) {
     simulate();
     return;
   }
-  if menu != nil and menu.mode == "title" { backdrop.update(seconds); }
+  // Behind the title a level lives, a new one every time it comes up.
+  var titled = menu != nil and menu.mode == "title";
+  if titled and not wasTitled { backdrop.make(); }
+  if titled { backdrop.update(seconds); }
+  wasTitled = titled;
   if game.tongue != texts.used() { game->named(); }
   // What the place sounds like: by the mood of the level, but not on the
   // title screen, at the end, or while a saved game is caught up with.
@@ -1312,11 +1319,16 @@ fun draw() {
   var layout = ui.arranged();
   var commands = if game.watching { ui.replayCommands() } else if mode == "target" and layout.touch { ui.aimCommands(menu) } else { ui.sideCommands() };
   if layout.foot > 0 {
-    // Held upright: the parts of the sidebar above the map, the buttons
-    // under it, three in a row.
-    var told = layout.foot - layout.press * 3;
-    ui.header(game, shape.log, shape.cols, layout.head, description, shape.rows - shape.foot, told - 1);
-    ui.buttons(0, shape.rows - layout.press * 3, shape.cols \ 3, layout.press, 3, commands);
+    // Upright: the parts of the sidebar above the map, the commands
+    // under it, a few in a row: buttons for a finger, lines for keys.
+    var deep = (#commands + layout.per - 1) \ layout.per * layout.press;
+    deep = math.min(deep, layout.foot - 2);
+    ui.header(game, shape.log, shape.cols, layout.head, description, shape.rows - shape.foot, shape.foot - deep - 1);
+    if layout.touch {
+      ui.buttons(0, shape.rows - deep, shape.cols \ layout.per, layout.press, layout.per, commands);
+    } else {
+      ui.listed(1, shape.rows - deep, shape.cols - 2, layout.per, commands);
+    }
   } else {
     ui.sidebar(game, shape.sidebar, shape.rows, description, if layout.touch { [] } else { commands });
     if layout.touch { ui.buttons(shape.cols - shape.right, 0, shape.right, layout.press, 1, commands); }
@@ -1381,7 +1393,7 @@ screen.run([
   hold = hold,
   // The screen has changed, as when a phone is turned: laid out again.
   resize = fun() {
-    arrange(suited(ui.arranged().name));
+    arrange(ui.arranged().name, false);
     game->look();
   }
 ]);
