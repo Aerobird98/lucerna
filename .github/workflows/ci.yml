@@ -3,6 +3,7 @@ name: CI
 on:
   push:
     branches: [master]
+    tags: ['v*']
   pull_request:
 
 jobs:
@@ -37,6 +38,23 @@ jobs:
       - run: python3 games/avernus/tools/classes.py
       # Nothing is drawn off the grid, on grids of many sizes.
       - run: python3 games/avernus/tools/sizes.py
+      # What a release gives for Linux: the engine by itself, the example
+      # game as a package any engine runs, and the game as a program.
+      - name: Make the release files
+        run: |
+          mkdir -p dist lucerna-linux-x64 avernus-linux-x64
+          build/lucerna pack games/avernus dist/avernus.lucerna
+          cp build/lucerna LICENSE.txt lucerna-linux-x64/
+          cp extern/miniz/LICENSE lucerna-linux-x64/LICENSE-miniz.txt
+          build/lucerna fuse dist/avernus.lucerna avernus-linux-x64/avernus
+          cp LICENSE.txt avernus-linux-x64/
+          cp extern/miniz/LICENSE avernus-linux-x64/LICENSE-miniz.txt
+          tar czf dist/lucerna-linux-x64.tar.gz lucerna-linux-x64
+          tar czf dist/avernus-linux-x64.tar.gz avernus-linux-x64
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist-linux
+          path: dist/*
 
   windows:
     runs-on: windows-latest
@@ -55,9 +73,34 @@ jobs:
             mingw-w64-ucrt-x86_64-cmake
             mingw-w64-ucrt-x86_64-ninja
             mingw-w64-ucrt-x86_64-sdl3
+            zip
       - run: cmake -B build -G Ninja
       - run: cmake --build build
       - run: ctest --test-dir build --output-on-failure
+      # The program must need nothing of the compiler beside it: only
+      # SDL3.dll, which goes with it, and what Windows has.
+      - name: Check what the program needs
+        run: |
+          objdump -p build/lucerna.exe | grep 'DLL Name' | tee needs.txt
+          if grep -Ei 'libstdc|libgcc|libwinpthread' needs.txt; then
+            echo "lucerna.exe needs the compiler's libraries beside it"
+            exit 1
+          fi
+      - name: Make the release files
+        run: |
+          mkdir -p dist lucerna-windows-x64 avernus-windows-x64
+          build/lucerna.exe pack games/avernus avernus.lucerna
+          cp build/lucerna.exe build/SDL3.dll LICENSE.txt lucerna-windows-x64/
+          cp extern/miniz/LICENSE lucerna-windows-x64/LICENSE-miniz.txt
+          build/lucerna.exe fuse avernus.lucerna avernus-windows-x64/avernus.exe
+          cp build/SDL3.dll LICENSE.txt avernus-windows-x64/
+          cp extern/miniz/LICENSE avernus-windows-x64/LICENSE-miniz.txt
+          zip -9 -r dist/lucerna-windows-x64.zip lucerna-windows-x64
+          zip -9 -r dist/avernus-windows-x64.zip avernus-windows-x64
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist-windows
+          path: dist/*
 
   # macOS is not a target: this only checks that it still builds.
   macos:
@@ -71,14 +114,9 @@ jobs:
       - run: cmake --build build -j4
       - run: ctest --test-dir build --output-on-failure -R lucerna_test
 
-  # The Android package of the example game, to install on a phone: it is
-  # kept as an artifact of the run (lucerna-avernus-apk).
+  # The Android package of the example game, to install on a phone.
   android:
     runs-on: ubuntu-24.04
-    permissions:
-      contents: write
-    concurrency:
-      group: android-${{ github.ref }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -102,19 +140,61 @@ jobs:
       - name: Build the package
         working-directory: android
         run: gradle assembleRelease -PcmakeVersion=$CMAKE_VERSION --no-daemon
+      - name: Name the package
+        run: |
+          mkdir dist
+          cp android/app/build/outputs/apk/release/app-release.apk dist/avernus-android.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: lucerna-avernus-apk
-          path: android/app/build/outputs/apk/release/*.apk
-      # Each master build replaces the package of the android-latest
-      # prerelease, so a phone can download and install it directly.
-      - name: Publish the package
-        if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+          name: dist-android
+          path: dist/*
+
+  # The files of all platforms as a release. Every build of master replaces
+  # those of the `latest` prerelease; a tag vX.Y.Z makes a release of its
+  # own that stays, with that version's part of the changelog as its notes.
+  release:
+    if: github.event_name == 'push'
+    needs: [linux, windows, macos, android]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    concurrency:
+      group: release-${{ github.ref }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: dist-*
+          path: dist
+          merge-multiple: true
+      - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          cp android/app/build/outputs/apk/release/app-release.apk lucerna-avernus.apk
-          gh release delete android-latest --cleanup-tag --yes || true
-          gh release create android-latest lucerna-avernus.apk --prerelease \
-            --target "$GITHUB_SHA" --title "Android (latest master)" \
-            --notes "Avernus built from $GITHUB_SHA. Open on the phone, download lucerna-avernus.apk and install it."
+          ls -l dist
+          version=$(sed -n 's/^project(lucerna VERSION \([0-9.]*\).*/\1/p' CMakeLists.txt)
+          # The part of the changelog between this version's heading and the next.
+          awk -v v="## $version " 'index($0, v) == 1 { on = 1; next } /^## / { on = 0 } on' CHANGELOG.md > notes.md
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            if [ "$GITHUB_REF_NAME" != "v$version" ]; then
+              echo "The tag $GITHUB_REF_NAME is not the version of CMakeLists.txt (v$version)"
+              exit 1
+            fi
+            gh release create "$GITHUB_REF_NAME" dist/* --verify-tag --prerelease \
+              --title "Lucerna $version" --notes-file notes.md
+          else
+            {
+              echo "Lucerna $version, built from $GITHUB_SHA: the newest master. These files are replaced by every build."
+              echo
+              echo "- \`lucerna-*\`: the engine by itself. It runs any game: \`lucerna game.lucerna\`."
+              echo "- \`avernus.lucerna\`: the example game as a package, for any of the engines."
+              echo "- \`avernus-*\`: the example game as a program of its own. On a phone, open this page, download \`avernus-android.apk\` and install it."
+              echo
+              echo "## Newest changes"
+              cat notes.md
+            } > latest.md
+            gh release delete latest --cleanup-tag --yes || true
+            gh release delete android-latest --cleanup-tag --yes || true
+            gh release create latest dist/* --prerelease --target "$GITHUB_SHA" \
+              --title "Latest master ($version)" --notes-file latest.md
+          fi

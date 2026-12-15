@@ -14,6 +14,8 @@ A game can be one file, and it can be the program itself ([packages](docs/packag
 - `lucerna pack FOLDER [FILE]` makes the package of a game's folder (all of it but what begins with a dot and its `tools`); the same folder gives the same bytes
 - `lucerna fuse FILE PROGRAM` writes a copy of the engine with the package after it: started with no game named, it runs that game
 - The new `src/pack` (no SDL, no Nox) reads and writes archives with miniz 3.0.2 (`extern/miniz`, MIT)
+- Releases: every build of master replaces the files of the `latest` prerelease (which takes the place of `android-latest`): the engine by itself for Windows and Linux, `avernus.lucerna`, and Avernus as a program for Windows, Linux and Android. A tag `vX.Y.Z` makes a release of its own with the same files and that version's part of this changelog
+- Windows: the compiler's libraries are linked into `lucerna.exe`, which needs only `SDL3.dll` beside it (CI checks it)
 
 ## 0.99.37 (2026-12-15)
 
