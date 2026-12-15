@@ -29,7 +29,8 @@ lucerna [game] [--frames N] [--store DIR]
 The game is a folder with `main.nox` in it, that `main.nox` itself, or a
 [package](package.md) of one. With no game named, the program runs the
 package fused to it if it has one, else `main.nox` of the folder it is
-started in. `lucerna pack` and `lucerna fuse` make a game one file and a
+started in, and with none there [the games there are](package.md#the-games-there-are)
+to choose from. `lucerna pack` and `lucerna fuse` make a game one file and a
 program of its own ([packages](package.md)).
 
 `--frames N` quits after N frames (for tests), and `--store DIR` keeps the
@@ -107,7 +108,7 @@ README (`tests/smoke`).
 | `src/script` | The Nox VM and the modules it gives a game: `screen`, `rl`, `store`. |
 | `src/app` | The program: the window, the frame loop, the font, the drawing and the sounds, with SDL3. |
 | `src/pack` | Games in one file: packages, and programs with one fused to them. No SDL and no Nox. |
-| `lib` | The engine's modules written in Nox, built into the program: `turn`. |
+| `lib` | The engine's modules written in Nox, built into the program: `turn`, and its own first screen, `launcher`. |
 | `extern/nox` | Nox, as a submodule. |
 | `extern/miniz` | miniz 3.0.2 (MIT), which reads and writes zip archives. |
 | `games/avernus` | The example game ([its own README](../games/avernus/README.md)). |

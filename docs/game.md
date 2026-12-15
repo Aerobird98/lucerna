@@ -57,6 +57,7 @@ across it, and a hero who sees as far as the walls let it.
 | [turn](turn.md) | A turn-based game loop: actors, actions, energy and effects. |
 | [store](store.md) | The game's own files, such as a saved game. |
 | [sound](sound.md) | Short sounds from WAV files. |
+| [games](package.md#the-games-there-are) | The games there are beside this one, and running one of them: what the engine's own first screen is made with. |
 
 Nox's own modules (`math`, `string`, `list`, `map`, `json`, `serial`,
 `time` and the rest of its [standard library](https://github.com/Aerobird98/nox/blob/master/docs/stdlib.md))

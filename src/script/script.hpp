@@ -12,6 +12,7 @@
 #include <set>
 #include <string>
 #include <string_view>
+#include <vector>
 
 #include "../core/animation.hpp"
 #include "../core/grid.hpp"
@@ -119,6 +120,21 @@ class Script {
     using SoundLooper = std::function<void(const std::string &, double, double)>;
     void setSoundLooper(SoundLooper looper) { looper_ = std::move(looper); }
 
+    // What the games module tells of and asks for: the games there are to
+    // run, each a name to show and a file to run it by, the folder a user
+    // puts games in, and the file the script asked to run (games.run), if
+    // any. With no lister set, as in tests, there are none.
+    struct GameFile {
+        std::string name;
+        std::string file;
+    };
+    using GamesLister = std::function<std::vector<GameFile>()>;
+    void setGames(GamesLister lister, std::string folder) {
+        lister_ = std::move(lister);
+        gamesFolder_ = std::move(folder);
+    }
+    const std::string &runRequested() const { return run_; }
+
     // Whether errors are also written to stderr as they happen (default).
     void setEcho(bool echo) { echo_ = echo; }
 
@@ -158,6 +174,10 @@ class Script {
     static int storeRead(NoxVM *vm, int argc);
     static int storeRemove(NoxVM *vm, int argc);
     void openStore();
+    static int gamesList(NoxVM *vm, int argc);
+    static int gamesRun(NoxVM *vm, int argc);
+    static int gamesFolder(NoxVM *vm, int argc);
+    void openGames();
     static int soundPlay(NoxVM *vm, int argc);
     static int soundVolume(NoxVM *vm, int argc);
     static int soundLoop(NoxVM *vm, int argc);
@@ -181,6 +201,9 @@ class Script {
     FileReader reader_;
     SoundPlayer player_;
     SoundLooper looper_;
+    GamesLister lister_;
+    std::string gamesFolder_;
+    std::string run_;                      // The game games.run asked for.
     std::map<std::string, double> loops_;  // The loops playing, and how loud each was asked to be.
     std::set<std::string> sounds_;         // The sound files known to be there.
     double volume_ = 1;                    // How loud every sound is, 0 to 1.
