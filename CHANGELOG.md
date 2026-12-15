@@ -8,7 +8,7 @@ the version adds its line here.
 ## 0.99.37 (2026-12-15)
 
 - Fixed: on an upright phone the screen that asks for the seed of a new game hung off both sides of the grid (its row of digits was wider than the screen). The digits go in as many rows as the grid needs
-- `tools/sizes.py` draws that screen too (15 scenes on 32 grids), and fails on the fault above
+- `tools/sizes.py` draws every screen of the game now (20 scenes on 32 grids, 640 pictures): the seed screen, the deeds, the games to watch again, a kind of the known things, the throw list and aiming were not among them. It fails on the fault above; the other five were sound
 
 ## 0.99.36 (2026-12-15)
 
