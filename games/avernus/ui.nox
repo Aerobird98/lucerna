@@ -67,7 +67,7 @@ fun wrap(text, width) {
   return lines;
 }
 
-// How many monsters in view the sidebar lists; a click on one fights it.
+// How many monsters in view the sidebar lists; a click on one opens its sheet.
 def LISTED = 4;
 
 // How the screen is laid out is two questions. What it is played with
@@ -86,12 +86,12 @@ def INPUTS = [
   keys = [
     scale = 2, tall = 1, press = 1, touch = false, per = 2,
     wide = [cols = 80, rows = 34, left = 20, right = 0, log = 3, head = 0, foot = 0, cover = false],
-    upright = [cols = 40, rows = 44, left = 0, right = 0, log = 3, head = 12, foot = 8, cover = true]
+    upright = [cols = 40, rows = 44, left = 0, right = 0, log = 3, head = 9, foot = 8, cover = true]
   ],
   finger = [
     scale = 3, tall = 3, press = 3, touch = true, per = 3,
     wide = [cols = 60, rows = 27, left = 14, right = 10, log = 2, head = 0, foot = 0, cover = true],
-    upright = [cols = 33, rows = 50, left = 0, right = 0, log = 3, head = 12, foot = 12, cover = true]
+    upright = [cols = 33, rows = 50, left = 0, right = 0, log = 3, head = 9, foot = 12, cover = true]
   ]
 ];
 
@@ -161,6 +161,7 @@ def COMMANDS = [
   [id = "look", keys = ["v"], show = "v", side = true, icon = "!", hand = true],
   [id = "next", keys = ["tab"], pad = ["pad_rb", "pad_lb"], show = "tab", side = false, hand = false],
   [id = "messages", keys = ["m"], pad = ["pad_view"], show = "m", side = true, icon = "ä", hand = false],
+  [id = "sheet", keys = ["c"], show = "c", side = false, hand = false],
   [id = "known", keys = ["shift+d"], show = "D", side = false, hand = false],
   [id = "help", keys = ["shift+/", "shift+slash", "?", "f1"], show = "?", side = false, hand = false],
   [id = "menu", keys = ["escape"], pad = ["pad_start"], show = "esc", side = true, icon = "≡", hand = true]
@@ -545,39 +546,29 @@ fun say(pen, text, color) {
   }
 }
 
-// The hero: where it is, its health, what it fights and is covered with.
+// One that lives, as the sidebar shows every one of them, the hero and a
+// monster alike: its sign and its name, and under them its health, a
+// bar. A click on it opens its sheet (`key`).
+fun entry(pen, look, name, hp, most, fill, empty, key) {
+  for row in range(2) { area(pen.x, pen.y + row, pen.inner, key); }
+  screen.put(pen.x, pen.y, look[0], look[1]);
+  screen.print(pen.x + 2, pen.y, texts.cut(name, pen.inner - 2), palette.grey3);
+  bar(pen.x, pen.y + 1, pen.inner, texts.get("side.health"), hp, most, fill, empty);
+  pen.y += 2;
+}
+
+// Where the hero is, and the hero.
 fun status(game, pen) {
   var hero = game.hero;
   say(pen, texts.fill("side.depth", [depth = game.level.depth, depths = game.depths]), palette.grey3);
   pen.y += 1;
-  var you = heroLook(hero);
   var health = healthLook(hero);
-  screen.put(pen.x, pen.y, you[0], you[1]);
-  screen.print(pen.x + 2, pen.y, texts.get("side.you"), palette.white);
-  bar(pen.x, pen.y + 1, pen.inner, texts.get("side.health"), hero.hp, hero.maxHp, health[2], health[3]);
-  pen.y += 2;
-  var weapon = if hero.weapon != nil { hero.weapon->name(game.lore) } else { texts.get("side.bareHands") };
-  say(pen, texts.fill("side.weapon", [name = weapon, least = hero.damage[0], most = hero.damage[1]]), palette.grey2);
-  // What it shoots with and what is in the quiver, once it has either.
-  if hero.ranged != nil {
-    var shot = items.shotOf(hero.ranged, hero.strength);
-    say(pen, texts.fill("side.weapon", [name = hero.ranged->name(game.lore), least = shot[0], most = shot[1]]), palette.grey2);
-  }
-  if hero.quiver != nil {
-    var ammo = hero.quiver->name(game.lore);
-    say(pen, texts.capital(ammo), palette.grey2);
-  }
-  say(pen, texts.fill("side.armour", [armour = hero.defense \ 10]), palette.grey2);
-  // On the same line where there is room, as there is on the desk.
-  var strength = texts.fill("side.strength", [strength = hero.strength]);
-  if pen.inner >= 16 { screen.print(pen.x + pen.inner - texts.wide(strength), pen.y - 1, strength, palette.grey2); } else { say(pen, strength, palette.grey2); }
-  say(pen, texts.fill("side.stealth", [noise = game->noise()]), palette.grey2);
-  var burdened = hero.load > hero.strength;
-  say(pen, texts.fill(if burdened { "common.loadBurdened" } else { "common.load" }, [load = load(hero)]), if burdened { palette.gold3 } else { palette.grey2 });
+  entry(pen, heroLook(hero), texts.get("side.you"), hero.hp, hero.maxHp, health[2], health[3], "sheet:hero");
 }
 
-// What the hero has ready and what is on it: the moves kept, each a
-// button as its number is a key, its rings and its conditions.
+// What the hero has ready and what is on it now: the moves kept, each a
+// button as its number is a key, and its conditions. The rest of what
+// it is and wears is on its sheet.
 fun state(game, pen) {
   var hero = game.hero;
   for i, key in hero.slots {
@@ -592,30 +583,39 @@ fun state(game, pen) {
     drawHint(pen.x, pen.y + middle, hint, if lit { palette.white } else { palette.grey2 });
     pen.y += layout.tall;
   }
-  for ring in hero.rings { say(pen, ring->name(game.lore), palette.grey2); }
   for condition in hero.conditions {
     say(pen, texts.fill("side.condition", [name = texts.capital(condition.kind.name), turns = condition.turns]), condition.kind.color);
   }
+  if hero.load > hero.strength { say(pen, texts.get("side.burdened"), palette.gold3); }
   if game.level->tile(hero.x, hero.y) == level.DEEP { say(pen, texts.get("side.swimming"), palette.blue2); }
   if hero.pilot != nil { say(pen, texts.fill("side.pilot", [name = hero.pilot.name]), palette.indigo2); }
 }
 
-// The monsters in sight, with their health, as Brogue lists them: as
-// many as fit above the row `under`.
+// The health of a monster as it shows: in a guise, on the scale of what
+// it seems to be. [health, the most].
+fun shownHealth(monster) {
+  if monster.guise == nil { return [monster.hp, monster.maxHp]; }
+  var most = monster->seems().hp;
+  return [math.max(1, math.round(monster.hp * most / monster.maxHp)), most];
+}
+
+// The monsters in sight, as Brogue lists them: as many as fit above the
+// row `under`, each with its conditions in the row under its health.
 fun sighted(game, pen, under) {
   var fits = math.max(0, (under - pen.y) \ 3);
   for i, monster in game->visible()[:math.min(LISTED, fits)] {
-    for row in range(if layout.tall > 1 { 3 } else { 2 }) { area(pen.x, pen.y + row, pen.inner, "fight:%(i)"); }
     var breed = monster->seems();
-    var seems = breedLook(breed);
-    screen.put(pen.x, pen.y, seems[0], seems[1]);
-    var state = texts.fill(if monster.asleep { "side.asleep" } else if monster.fleeing { "side.fleeing" } else { "side.monster" }, [Name = texts.capital(breed.name)]);
-    screen.print(pen.x + 2, pen.y, texts.cut(state, pen.inner - 2), palette.grey3);
-    // In a guise, its health shows on the scale of what it seems to be.
-    var most = if monster.guise != nil { breed.hp } else { monster.maxHp };
-    var health = if monster.guise != nil { math.max(1, math.round(monster.hp * most / monster.maxHp)) } else { monster.hp };
-    bar(pen.x, pen.y + 1, pen.inner, texts.get("side.health"), health, most, palette.orange1, palette.orange0);
-    pen.y += 3;
+    var name = texts.fill(if monster.asleep { "side.asleep" } else if monster.fleeing { "side.fleeing" } else { "side.monster" }, [Name = texts.capital(breed.name)]);
+    var health = shownHealth(monster);
+    entry(pen, breedLook(breed), name, health[0], health[1], palette.orange1, palette.orange0, "sheet:%(i)");
+    var x = pen.x;
+    for condition in monster.conditions {
+      var word = texts.capital(condition.kind.name);
+      if x + texts.wide(word) > pen.x + pen.inner { break; }
+      screen.print(x, pen.y, word, condition.kind.color);
+      x += texts.wide(word) + 1;
+    }
+    pen.y += 1;
   }
 }
 
@@ -1110,6 +1110,46 @@ fun replayBar(game, x, y, width, speed) {
   for i in range(bar) { clicks.areas->push([x = bx + i, y = y, width = 1, key = "seek:%(math.round(all * (i + 0.5) / bar))"]); }
 }
 
+// The sheet of one that lives, the hero or a monster in sight (`who`):
+// what it is, and all that the sidebar has no room for. A monster's has
+// a line that fights it.
+fun sheet(game, menu, x, y, width) {
+  var hero = game.hero;
+  var who = menu.who;
+  var lines = [];
+  if who == hero {
+    lines ..= [[texts.get("side.you"), palette.white], ["", nil]];
+    for line in wrap(texts.get("sheet.hero"), width) { lines->push([line, palette.grey2]); }
+    lines->push(["", nil]);
+    var said = [texts.fill("sheet.health", [hp = hero.hp, most = hero.maxHp])];
+    var weapon = if hero.weapon != nil { hero.weapon->name(game.lore) } else { texts.get("side.bareHands") };
+    said->push(texts.fill("side.weapon", [name = weapon, least = hero.damage[0], most = hero.damage[1]]));
+    if hero.ranged != nil {
+      var shot = items.shotOf(hero.ranged, hero.strength);
+      said->push(texts.fill("side.weapon", [name = hero.ranged->name(game.lore), least = shot[0], most = shot[1]]));
+    }
+    if hero.quiver != nil { said->push(texts.capital(hero.quiver->name(game.lore))); }
+    said->push(texts.fill("side.armour", [armour = hero.defense \ 10]));
+    said->push(texts.fill("sheet.strength", [strength = hero.strength]));
+    said->push(texts.fill("side.stealth", [noise = game->noise()]));
+    said->push(texts.fill(if hero.load > hero.strength { "common.loadBurdened" } else { "common.load" }, [load = load(hero)]));
+    for line in said { lines->push([texts.capital(line), palette.grey4]); }
+    for ring in hero.rings { lines->push([texts.capital(ring->name(game.lore)), palette.grey4]); }
+    for condition in hero.conditions {
+      lines->push([texts.fill("side.condition", [name = texts.capital(condition.kind.name), turns = condition.turns]), condition.kind.color]);
+    }
+    if #hero.slots > 0 { lines->push([texts.fill("sheet.ready", [moves = hero.slots->join(", ")]), palette.grey4]); }
+  } else {
+    var breed = who->seems();
+    var health = shownHealth(who);
+    lines ..= [[texts.capital(breed.name), palette.white], ["", nil]];
+    for line in wrap(who->describe(), width) { lines->push([line, palette.grey2]); }
+    lines ..= [["", nil], [texts.fill("sheet.health", [hp = health[0], most = health[1]]), palette.grey4]];
+    lines ..= [["", nil], [texts.get("sheet.fight"), palette.indigo2, "f"]];
+  }
+  box(x, y, width, lines, menu, nil);
+}
+
 // The end of a game, won or lost.
 // A game watched again has no choices here (`menu` is nil): the replay
 // has controls of its own.
@@ -1156,4 +1196,4 @@ return [
   page = page, FRAME = FRAME, arrange = arrange, arranged = arranged, INPUTS = INPUTS, fits = fits, buttons = buttons, replayCommands = replayCommands, aimCommands = aimCommands, letterIndex = letterIndex, moves = moves, pause = pause, title = title, replays = replays, seed = seed, focused = focused, focusOn = focusOn, focusOff = focusOff, focusKey = focusKey, focusMove = focusMove, focusDraw = focusDraw, used = used, played = played, heroLook = heroLook, breedLook = breedLook, itemLook = itemLook, trapLook = trapLook, kind = kind, PAD = PAD, helpPages = helpPages, cover = cover, height = height, helpScreen = helpScreen, pointed = pointed, choice = choice, choices = choices, label = label, pages = pages, pick = pick,
   COMMANDS = COMMANDS, sideCommands = sideCommands, REPLAY_COMMANDS = REPLAY_COMMANDS, progress = progress, replayBar = replayBar,
   begin = begin, hit = hit,
-  LISTED = LISTED, Log = Log, sidebar = sidebar, header = header, listed = listed, pack = pack, aiming = aiming, messages = messages, ending = ending, deedsScreen = deedsScreen, known = known, kindAt = kindAt, kindPages = kindPages];
+  LISTED = LISTED, Log = Log, sidebar = sidebar, header = header, listed = listed, pack = pack, aiming = aiming, messages = messages, ending = ending, sheet = sheet, deedsScreen = deedsScreen, known = known, kindAt = kindAt, kindPages = kindPages];
