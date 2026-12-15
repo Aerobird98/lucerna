@@ -134,6 +134,10 @@ class Script {
         gamesFolder_ = std::move(folder);
     }
     const std::string &runRequested() const { return run_; }
+    // How games.add asks the user for a package to add to the games; with
+    // none set it does nothing.
+    using GamesAdder = std::function<void()>;
+    void setGamesAdder(GamesAdder adder) { adder_ = std::move(adder); }
 
     // Whether errors are also written to stderr as they happen (default).
     void setEcho(bool echo) { echo_ = echo; }
@@ -177,6 +181,7 @@ class Script {
     static int gamesList(NoxVM *vm, int argc);
     static int gamesRun(NoxVM *vm, int argc);
     static int gamesFolder(NoxVM *vm, int argc);
+    static int gamesAdd(NoxVM *vm, int argc);
     void openGames();
     static int soundPlay(NoxVM *vm, int argc);
     static int soundVolume(NoxVM *vm, int argc);
@@ -202,6 +207,7 @@ class Script {
     SoundPlayer player_;
     SoundLooper looper_;
     GamesLister lister_;
+    GamesAdder adder_;
     std::string gamesFolder_;
     std::string run_;                      // The game games.run asked for.
     std::map<std::string, double> loops_;  // The loops playing, and how loud each was asked to be.

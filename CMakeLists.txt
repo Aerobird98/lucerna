@@ -10,7 +10,7 @@
 # finds it (MSYS2 has mingw-w64-ucrt-x86_64-sdl3) and downloaded and built
 # otherwise.
 cmake_minimum_required(VERSION 3.24)
-project(lucerna VERSION 0.99.39 LANGUAGES C CXX)
+project(lucerna VERSION 0.99.40 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -96,6 +96,7 @@ if(LUCERNA_BUILD_APP)
         add_library(main SHARED ${LUCERNA_APP_SOURCES})
         target_link_libraries(main PRIVATE lucerna_script lucerna_font lucerna_pack SDL3::SDL3)
         target_compile_options(main PRIVATE ${LUCERNA_WARNINGS})
+        target_compile_definitions(main PRIVATE LUCERNA_VERSION="${PROJECT_VERSION}")
     else()
         add_executable(lucerna ${LUCERNA_APP_SOURCES})
         if(WIN32)
@@ -110,6 +111,7 @@ if(LUCERNA_BUILD_APP)
         endif()
         target_link_libraries(lucerna PRIVATE lucerna_script lucerna_font lucerna_pack SDL3::SDL3)
         target_compile_options(lucerna PRIVATE ${LUCERNA_WARNINGS})
+        target_compile_definitions(lucerna PRIVATE LUCERNA_VERSION="${PROJECT_VERSION}")
     endif()
     if(WIN32 AND TARGET SDL3::SDL3-shared)
         # Keep SDL3.dll beside the program, where Windows looks for it.

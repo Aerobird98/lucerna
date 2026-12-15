@@ -21,6 +21,14 @@ Reader diskReader();
 // The file of the program that runs; empty where there is no telling.
 std::filesystem::path ownProgram();
 
+// The user's folder of that name among the engine's own (a game's files,
+// the games to choose from), made if it is not there; empty if there is no
+// such place. On Android it is in the app's own storage.
+std::filesystem::path userFolder(const std::string &name);
+// On Android, the app's folder that a computer sees over a cable; empty
+// elsewhere.
+std::filesystem::path sharedFolder();
+
 // A stream over bytes read, for SDL's loaders; [bytes] must outlive it.
 SDL_IOStream *streamOf(const std::string &bytes);
 
