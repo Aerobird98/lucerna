@@ -5,6 +5,13 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.99.21 (2026-12-15)
+
+- Avernus: resting and searching are one command. `z` searches for five turns, each surer than the one before, and then rests until the hero is well; the `s` command is gone. One who rests looks around
+- Avernus: a hero killed while hallucinating is remembered as killed by what the monster was, not by what it seemed (the record, the archive and the numbers of games played unwatched gave the guise, another at every run)
+- The motto of the project heads the README
+- A game saved while searching by an earlier version cannot be read, so games saved by an earlier version are not continued
+
 ## 0.99.20 (2026-12-15)
 
 - Avernus: a trail of blood. One of flesh, or the hero, at half its health or less (`rules.terrain.blood.at`) bleeds on the floor at every step, not only where it is struck: a monster that ran shows which way, and the hero's own blood tells of the hero. A monster that is not after the hero and comes upon its blood, on its cell or beside it, while the blood is fresh (`fresh`, 40 turns), knows the hero is about, and so does its pack: they go there, and the scent leads them on

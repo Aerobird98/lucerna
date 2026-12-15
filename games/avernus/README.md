@@ -41,8 +41,7 @@ click, and a button of a controller or of the phone's screen:
 | `A` | Auto: plays by itself until any key or click. |
 | `x` | Explore: walks to what you have not seen yet, and stops at what it finds. |
 | `d` | To the stairs, or down them. |
-| `z` | Rest until healed or disturbed. |
-| `s` | Search for secret doors and traps, five turns. |
+| `z` | Rest: search for secret doors and traps for five turns, then rest until healed or disturbed. |
 | `i` | The pack: use, throw, drop. |
 | `t` | Throw something from the pack. |
 | `a` | The moves you know and keep ready; `1` and `2` make them. |
