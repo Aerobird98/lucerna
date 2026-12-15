@@ -27,7 +27,7 @@ screen.run([
 
 | Function | What it does |
 | --- | --- |
-| `screen.open(options?)` | Sets the grid size (`cols`, `rows`, 60 by 34 if left out), how many points a pixel of the font takes (`scale`, 1 to 16, 2 if left out), the `font` (a PNG file beside the main script; SDL's built-in one if left out), the `tiles` (a PNG file, see [Tiles](#tiles)) and their side in pixels (`tile`, the font's if left out), or a `sheet` in place of both (one PNG file with the font and the tiles, see [Sheets](#sheets)), and the window `title`, and clears the grid. |
+| `screen.open(options?)` | Sets the grid size (`cols`, `rows`, 60 by 34 if left out), how many points a pixel of the font takes (`scale`, 1 to 16, 2 if left out), the `font` (a PNG file beside the main script; SDL's built-in one if left out), the `tiles` (a PNG file, see [Tiles](#tiles)) and their side in pixels (`tile`, the font's if left out), or a `sheet` in place of both (one PNG file with the font and the tiles, see [Sheets](#sheets)), and the window `title`, and clears the grid. The window takes the size of the grid unless `window` is `false`: then it is left as it is, for a game that chooses its grid by the window (see `screen.display()`); `least`, `[cols, rows]`, is the fewest cells the window may be made to hold. |
 | `screen.run(callbacks)` | Sets the functions the engine calls; any can be left out. |
 | `screen.quit()` | Closes the window after this frame. |
 | `screen.cols()`, `screen.rows()` | The size of the grid. |
