@@ -663,6 +663,23 @@ class Item {
   }
 }
 
+// What an item is next to the one an actor has in its place (`other`):
+// the numbers of that one, to read against the item's own; "" where
+// there is nothing to compare.
+fun against(item, other, lore, strength) {
+  if other == nil or other == item or item.kind.category != other.kind.category { return ""; }
+  if item.kind.category == "armour" {
+    return texts.fill("describe.worn", [name = other->name(lore), armour = armourOf(other, strength)]);
+  }
+  if item.kind.category != "weapon" { return ""; }
+  if other.kind.shoots != nil {
+    var far = shotOf(other, strength);
+    return texts.fill("describe.shooting", [name = other->name(lore), least = far[0], most = far[1]]);
+  }
+  var damage = damageOf(other, strength);
+  return texts.fill("describe.held", [name = other->name(lore), least = damage[0], most = damage[1], accuracy = accuracyOf(other, strength)]);
+}
+
 // Whether a thing that casts has something left to cast with: a staff a
 // charge, a wand one of its count; anything else always.
 // The staff an actor forces a bolt out of (the move overcharge): the
@@ -905,7 +922,7 @@ fun random(dice, depth, kinds, only) {
 }
 
 return [
-  CATEGORIES = CATEGORIES, KINDS = KINDS, COLOURS = COLOURS, Item = Item, Lore = Lore, random = random, keyOf = keyOf, choose = choose, gamble = gamble, prize = prize, missile = missile,
+  against = against, CATEGORIES = CATEGORIES, KINDS = KINDS, COLOURS = COLOURS, Item = Item, Lore = Lore, random = random, keyOf = keyOf, choose = choose, gamble = gamble, prize = prize, missile = missile,
   BOLTS = BOLTS, staffOf = staffOf, getaway = getaway, rout = rout, recharge = recharge, target = target, inUse = inUse, weightOf = weightOf, load = load,
   fits = fits, loaded = loaded, shotOf = shotOf, thrownOf = thrownOf,
   canCarry = canCarry, burdens = burdens, immobile = immobile, damageOf = damageOf, accuracyOf = accuracyOf, armourOf = armourOf
