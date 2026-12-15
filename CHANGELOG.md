@@ -10,6 +10,7 @@ the version adds its line here.
 No screen of Avernus is off the grid, by one rule in one place (the first step of the responsive layout):
 
 - `ui.box`, which draws every screen, keeps itself on the grid: no wider than it, moved onto it, and with more rows than the grid has it shows those around the line chosen and follows the choice
+- The title screen has one drawn name, the narrow one of the tall layout, in the middle on every grid; the wide one is gone
 - A page of a list holds as many lines as the grid has rows for (`ui.page`), instead of a number each layout had (`page`): the pack, the moves, what is known, the help and the replays
 
 ## 0.99.25 (2026-12-15)

@@ -866,31 +866,15 @@ fun height(texts, choices) { return texts + (choices + 1) * layout.tall + 1; }
 // with lines and filled with dots and crosses, dark above and glowing
 // below like embers. A colour a row for what fills them.
 def TITLE = [
-  " __                                                        ",
-  "|..|                                                       ",
-  "|..|  __   __  _______  _______  _______  _______  _______ ",
-  "|::| |::| |::||:::::::||:::::::||:::::::||:::::::||\\::::::|",
-  "|::| |::| |::||::| |\\/||::| |::||::| |\\/||::| |::|     |::|",
-  "|xx| |xx| |xx||xx|     |xx|_|xx||xx|     |xx| |xx| ____|xx|",
-  "|xx| |xx| |xx||xx|     |xxxxxx/||xx|     |xx| |xx||xxxxxxx|",
-  "|xx| |xx|_|xx||xx|____ |xx|____ |xx|     |xx| |xx||xx|_|xx|",
-  "|\\x/||\\xxxxx/||\\xxxxx/||\\xxxxx/||\\/|     |\\/| |\\/||\\xxxxx/|"
-];
-// The same name for a grid too narrow for it: thinner letters, a line
-// of dots in each stroke. A name is parts under each other, each [the
-// row of TITLE_FILL its first row is coloured as, its rows].
-def TITLE_NARROW = [
-  [0, [
-    " _                               ",
-    "|.|                              ",
-    "|.|_   _ ___  ___  ___  ___  ___ ",
-    "|:||: :||:::||:::||:::||:::||\\::|",
-    "|:||: :||: \\/|: :||: \\/|: :|   :|",
-    "|x||x x||x   |x_x||x   |x x| __x|",
-    "|x||x x||x   |xxx/|x   |x x||xxx|",
-    "|x||x_x||x__ |x__ |x   |x x||x_x|",
-    "|_|\\xxx/\\xxx|\\xxx||_   |_ _|\\xxx|"
-  ]]
+  " _                               ",
+  "|.|                              ",
+  "|.|_   _ ___  ___  ___  ___  ___ ",
+  "|:||: :||:::||:::||:::||:::||\\::|",
+  "|:||: :||: \\/|: :||: \\/|: :|   :|",
+  "|x||x x||x   |x_x||x   |x x| __x|",
+  "|x||x x||x   |xxx/|x   |x x||xxx|",
+  "|x||x_x||x__ |x__ |x   |x x||x_x|",
+  "|_|\\xxx/\\xxx|\\xxx||_   |_ _|\\xxx|"
 ];
 def TITLE_FILL = [palette.red1, palette.red1, palette.red1, palette.red2, palette.red2, palette.orange2, palette.orange3, palette.gold3, palette.gold4];
 def TITLE_LINE = palette.slate2;
@@ -905,22 +889,15 @@ fun title(menu, cols, rows, saved, replays) {
   lines->push([texts.get("title.deeds"), palette.grey4, "d", signed("d", "*")]);
   lines->push([texts.get("common.leave"), palette.grey4, "q", signed("q", "←")]);
   var width = 28;
-  // Where the grid is too narrow for the name, the narrow one.
-  var parts = if cols >= #TITLE[0] { [[0, TITLE]] } else { TITLE_NARROW };
-  var tall = #parts - 1;
-  for part in parts { tall += #part[1]; }
+  var tall = #TITLE;
   var all = tall + 2 + height(0, #lines - 1);
   var top = math.max(0, (rows - all) \ 2);
-  var y = top;
-  for part in parts {
-    var left = (cols - #part[1][0]) \ 2;
-    for i, row in part[1] {
-      for j in range(#row) {
-        var sign = row[j];
-        if sign != " " { screen.put(left + j, y + i, sign, if ".:x"->find(sign) != nil { TITLE_FILL[part[0] + i] } else { TITLE_LINE }, nil); }
-      }
+  var left = (cols - #TITLE[0]) \ 2;
+  for i, row in TITLE {
+    for j in range(#row) {
+      var sign = row[j];
+      if sign != " " { screen.put(left + j, top + i, sign, if ".:x"->find(sign) != nil { TITLE_FILL[i] } else { TITLE_LINE }, nil); }
     }
-    y += #part[1] + 1;
   }
   box(math.max(1, (cols - width) \ 2), top + tall + 2, width, lines, menu, false);
 }
