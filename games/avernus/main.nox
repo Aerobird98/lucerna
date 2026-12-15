@@ -50,6 +50,7 @@ def THROW_RANGE = play.THROW_RANGE;
 def WATCH_SPEED = play.WATCH_SPEED;
 def UNIT = 8;         // Pixels of a cell of the sheet.
 def LAYOUT = "avernus.layout";   // The layout chosen, kept between games.
+def SIZE = "avernus.size";   // How large the cells are, where the player chose (see sizes).
 def START = "avernus.start";   // How a game to try things out begins (see begin).
 def SIM = "avernus.sim";       // Asks for games played unwatched (see sim.nox),
 def REPORT = "avernus.report"; // and what came of them.
@@ -63,7 +64,7 @@ def DARK = rules.pace.dark;        // How bright a cell in sight shows at the le
 
 // Lays what it is played with out on a grid of so many cells, the shape
 // of which says where the parts go (ui.arrange), and opens the screen.
-fun lay(input, cols, rows, own) {
+fun lay(input, cols, rows, scale, own) {
   var layout = ui.arrange(input, cols, rows);
   // Never fewer cells than the layout has; sideways no taller than wide.
   shape.cols = math.max(layout.cols, cols);
@@ -75,7 +76,15 @@ fun lay(input, cols, rows, own) {
   shape.foot = layout.foot;
   shape.width = shape.cols - shape.sidebar - shape.right;
   shape.height = shape.rows - shape.top - shape.foot;
-  screen.open([cols = shape.cols, rows = shape.rows, scale = layout.scale, window = own, least = ui.least(input), sheet = "sheet.png", title = "Lucerna: Avernus"]);
+  screen.open([cols = shape.cols, rows = shape.rows, scale = scale, window = own, least = ui.least(input), sheet = "sheet.png", title = "Lucerna: Avernus"]);
+}
+
+// The size chosen, a whole number, or nil.
+fun sizeChosen() {
+  var text = store.read(SIZE);
+  var size = nil;
+  if text != nil { try { size = json.decode(text); } else e { size = nil; } }
+  return if type(size) == "number" and size >= 1 { math.floor(size) } else { nil };
 }
 
 // Lays the screen out for what it is played with (ui.INPUTS). The grid
@@ -85,15 +94,16 @@ fun lay(input, cols, rows, own) {
 // where the parts go (ui.arrange). A phone has the largest cells its
 // smallest layout fits with. `own` is for a window the game may size: it
 // takes the size of the input's wide layout, as when the game starts.
+def MOST = 6;   // The largest cells to choose, in pixels of the sheet's one.
 fun arrange(input, own) {
   var display = screen.display();
   var kind = ui.INPUTS[input];
   var phone = display.platform == "android";
   var cols = kind.open[0];
   var rows = kind.open[1];
+  var size = sizeChosen();
+  var scale = if size != nil { size } else if phone { 16 } else { math.max(1, math.round(kind.scale * display.density)) };
   if phone or not own {
-    var most = if phone { 16 } else { math.max(1, math.round(kind.scale * display.density)) };
-    var scale = most;
     for scale >= 1 {
       cols = display.width \ (UNIT * scale);
       rows = display.height \ (UNIT * scale);
@@ -101,7 +111,35 @@ fun arrange(input, own) {
       scale -= 1;
     }
   }
-  lay(input, cols, rows, own);
+  lay(input, cols, rows, math.max(1, scale), own);
+}
+
+// How large the cells are is the player's to choose (F8, or the line of
+// the menu): as large as suits, which is how it begins, or the pixels of
+// the sheet so many times, in whole numbers, since the font is 8 by 8.
+// The sizes to choose from: nil, and each that a layout fits with in the
+// window as it is, or on the screen of a phone. A larger window has
+// larger ones.
+fun sizes() {
+  var display = screen.display();
+  var input = ui.arranged().name;
+  var out = [nil];
+  for scale in range(1, MOST + 1) {
+    var cols = display.width \ (UNIT * scale);
+    var rows = display.height \ (UNIT * scale);
+    if not (ui.fits(input, "wide", cols, rows) or ui.fits(input, "upright", cols, rows)) { break; }
+    out->push(scale);
+  }
+  return out;
+}
+fun resized() {
+  var all = sizes();
+  var at = all->find(sizeChosen());
+  var next = all[((if at == nil { 0 } else { at }) + 1) % #all];
+  if next == nil { store.remove(SIZE); } else { store.write(SIZE, "%(next)"); }
+  arrange(ui.arranged().name, false);
+  game->look();
+  if menu != nil and menu.page != nil { menu.page = 0; }
 }
 
 // Sounds play unless the player turned them off (the menu of the game).
@@ -716,6 +754,7 @@ def SCREENS = [
       "m" { menu = [mode = "log"]; }
       "k" { menu = [mode = "known", page = 0]; }
       "f3" { relay(); }
+      "f8" { resized(); }
       "f4" {
         sounds.set(not sounds.enabled());
         store.write(SOUND, if sounds.enabled() { "on" } else { "off" });
@@ -733,7 +772,7 @@ def SCREENS = [
       "q" { leave(); }
     }
     return;
-  }, small = true, draw = fun(at) { ui.pause(game, menu, at.middle - 12, math.max(1, (shape.rows - ui.height(2, if #texts.ORDER > 1 { 8 } else { 7 })) \ 2), 24, sounds.enabled(), sounds.tunes()); }],
+  }, small = true, draw = fun(at) { ui.pause(game, menu, at.middle - 12, math.max(1, (shape.rows - ui.height(2, if #texts.ORDER > 1 { 9 } else { 8 })) \ 2), 24, sounds.enabled(), sounds.tunes(), sizeChosen()); }],
   sheet = [key = fun(name) {
     var who = menu.who;
     if name == "escape" or name == "c" { menu = nil; }
@@ -991,6 +1030,10 @@ fun key(name) {
   }
   if name == "f3" {
     relay();
+    return;
+  }
+  if name == "f8" {
+    resized();
     return;
   }
   match commandOf[name] {

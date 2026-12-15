@@ -5,6 +5,10 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.99.32 (2026-12-15)
+
+- Avernus: how large the cells are can be chosen (F8, or the line "size" of the menu; step R5 of the responsive layout): as suits the screen, or the pixels of the 8 by 8 font a whole number of times. Only sizes the window, or the phone's screen, has room for are offered, the layout follows as when a window is made another size, and the choice is kept (`avernus.size`)
+
 ## 0.99.31 (2026-12-15)
 
 The layouts of Avernus are counted from their parts (steps R3 and R12 of the responsive layout):
