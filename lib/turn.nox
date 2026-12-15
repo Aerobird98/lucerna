@@ -16,7 +16,8 @@
 // - Actors earn energy at the rate of their speed and spend turn.COST of it
 //   to act, so a fast actor acts more often, in any ratio of speeds.
 // - The loop does not wait for the player: when an actor's nextAction gives
-//   nil, the loop stops and asks again on the next frame.
+//   nil, the loop stops and asks again on the next frame. With no actor
+//   that takes orders it runs by itself, a round at each update.
 // - An action can show an effect (a flash, a missile in flight) with
 //   loop->show(effect). The loop stops after that action, and the turns go
 //   on only when every effect has finished, so the game's rules never
@@ -199,6 +200,8 @@ class Loop {
         self.current = 0;
         self.rounds += 1;
         if self.onRound != nil { self.onRound(); }
+        // With nobody to wait for, a round is what a frame gets.
+        if not self->led() { yield; }
       }
       var actor = self.actors[self.current];
       if not actor->alive() {

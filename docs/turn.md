@@ -44,7 +44,8 @@ screen.run([
   once a turn, such as healing). `loop.onRound`, a `fun()`, is called
   when every actor has had its go, and `loop.rounds` counts those: time
   that is nobody's own, for what the world does by itself. An actor of
-  ordinary speed acts once a round.
+  ordinary speed acts once a round. A loop in which no actor takes orders
+  has nobody to wait for: it runs by itself, one round at each `update`.
 - `loop->stop()` ends the loop after the action going on, for a new level.
 - A snapshot of a game (Nox's `clone` or `serial`) cannot hold the fiber
   the turns run in, nor functions: `loop->detach()` lets go of them in the

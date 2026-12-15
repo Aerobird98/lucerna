@@ -89,7 +89,7 @@ def main():
         main_nox = main_nox.replace(UPDATE, "  update = fun(seconds) { sized(); update(seconds); },\n")
         with open(path, "w") as file:
             file.write(probed(main_nox))
-        for name in ("ui.nox", "backdrop.nox"):
+        for name in ("ui.nox", "view.nox"):
             with open(os.path.join(copy, name)) as file:
                 text = file.read()
             with open(os.path.join(copy, name), "w") as file:
