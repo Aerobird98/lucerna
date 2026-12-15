@@ -8,6 +8,9 @@
 // What a deed has to remember from earlier events (how many pods, the
 // turn of the last throw) is kept by NOTES in the game's `noted`, a map.
 import events;
+import math;
+import store;
+import json;
 import items;
 import monsters;
 import texts;
@@ -24,6 +27,8 @@ def NOTES = [
   shoot = fun(game, actor, about, noted) { if actor == game.hero { noted.loosed = game.hero.turns; } },
   uses = fun(game, actor, about, noted) { if actor == game.hero and about.name == items.KINDS.healing.name { noted.healed = true; } },
   pod = fun(game, actor, about, noted) { if actor == game.hero { noted.pods = (noted.pods or 0) + 1; } },
+  dies = fun(game, actor, about, noted) { if about.by == game.hero { noted.kills = (noted.kills or 0) + 1; } },
+  wounded = fun(game, actor, about, noted) { if actor == game.hero and actor.hp > 0 { noted.lowest = math.min(noted.lowest or actor.hp, actor.hp); } },
   learns = fun(game, actor, about, noted) { if actor == game.hero { noted.moves = (noted.moves or 0) + 1; } },
   found = fun(game, actor, about, noted) { if about.what == "secret door" { noted.doors = (noted.doors or 0) + 1; } }
 ];
@@ -85,4 +90,47 @@ events.listen(fun(game, what, actor, about) {
   }
 });
 
-return [DEEDS = DEEDS, ORDER = ORDER];
+// The deeds ever done, in any game: a file of the store, which the
+// title's list of deeds reads. A game played unwatched, played again or
+// being loaded adds none.
+def KEPT = "avernus.deeds";
+fun kept() {
+  var text = store.read(KEPT);
+  var list = nil;
+  if text != nil { try { list = json.decode(text); } else e { list = nil; } }
+  if type(list) != "list" { return []; }
+  return for key in list { if DEEDS[key] != nil { key } };
+}
+events.listen(fun(game, what, actor, about) {
+  if what != "deed" or game.simulated or game.restoring or game.watching or game.seek != nil { return; }
+  var list = kept();
+  if about.deed in list { return; }
+  list->push(about.deed);
+  store.write(KEPT, json.encode(list));
+});
+
+// A game in a few numbers, for its end: the lines to read, those that
+// are nothing left out. They come from what was
+// noted and from the counts the measuring keeps (Game.tally).
+fun sum(game) {
+  var counted = fun(start) {
+    var all = 0;
+    for name, count in game.tally { if name->starts(start) { all += count; } }
+    return all;
+  };
+  var lines = [];
+  var line = fun(count, text) { if count > 0 { lines->push(text); } };
+  var kills = game.noted.kills or 0;
+  var potions = counted("hero uses potion ");
+  var scrolls = counted("hero uses scroll ");
+  var secrets = counted("secret door found") + counted("floor trap found");
+  var lowest = game.noted.lowest or 0;
+  line(kills, texts.fill("ending.sum.kills", [count = kills]));
+  line(potions, texts.fill("ending.sum.potions", [count = potions]));
+  line(scrolls, texts.fill("ending.sum.scrolls", [count = scrolls]));
+  line(secrets, texts.fill("ending.sum.secrets", [count = secrets]));
+  line(lowest, texts.fill("ending.sum.lowest", [count = lowest]));
+  return lines;
+}
+
+return [DEEDS = DEEDS, ORDER = ORDER, sum = sum, kept = kept];

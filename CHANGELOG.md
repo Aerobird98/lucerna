@@ -5,6 +5,11 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.99.10 (2026-12-15)
+
+- Avernus: the end of a game sums it up in a few numbers (monsters killed, potions drunk, scrolls read, secrets found, the lowest health), above the deeds done; they come from the same counts the measuring keeps
+- Avernus: the deeds ever done are kept (`avernus.deeds` in the store), and the title has a list of all the deeds there are, those done bright (`d`). It changes nothing in play, and a game played again or unwatched adds none
+
 ## 0.99.9 (2026-12-15)
 
 - Avernus: deeds. A game may be remembered for thirteen things (reaching depth 4 and 8, escaping, escaping without a potion of healing, killing a troll, a kill with what is thrown or shot, a monster dying in a blast in sight, living through a blow that leaves 3 health or less, 5 pods of bloodwort burst, a locked chest opened, 10 secret doors found, 3 moves learned, every potion known). A deed is told of in the messages when it is done and listed at the end of the game; it changes nothing in play. `deeds.nox` has them as data (`DEEDS`: the event and a condition; names in `texts.nox`), listening to the events; the measure counts them (`--tally deed`). Games saved by an earlier version are not continued
