@@ -78,18 +78,24 @@ def LISTED = 4;
 // column (`press`), which is what makes them easy to hit; how many items
 // a page of a list holds; whether the screens take the whole window
 // (`wide`) or only the map's part; and whether, on a phone, the grid
-// grows to fill the screen (`fill`), `rows` then being the fewest.
+// grows to fill the screen (`fill`), `rows` then being the fewest; and
+// whether it is for a finger (`touch`). The one held upright (`tall`) has
+// no columns beside the map: the parts of the sidebar are in `head` rows
+// between the log and the map, and the buttons in the `foot` rows under
+// it. All three show the same parts, drawn by the same code.
 def LAYOUTS = [
-  desk = [name = "desk", cols = 80, rows = 34, scale = 2, left = 20, right = 0, log = 3, tall = 1, press = 1, page = 20, wide = false, fill = false],
-  hand = [name = "hand", cols = 60, rows = 27, scale = 3, left = 14, right = 10, log = 2, tall = 3, press = 3, page = 5, wide = true, fill = true]
+  desk = [name = "desk", cols = 80, rows = 34, scale = 2, left = 20, right = 0, log = 3, head = 0, foot = 0, tall = 1, press = 1, page = 20, wide = false, fill = false, touch = false],
+  hand = [name = "hand", cols = 60, rows = 27, scale = 3, left = 14, right = 10, log = 2, head = 0, foot = 0, tall = 3, press = 3, page = 5, wide = true, fill = true, touch = true],
+  tall = [name = "tall", cols = 33, rows = 50, scale = 2, left = 0, right = 0, log = 3, head = 12, foot = 12, tall = 3, press = 3, page = 5, wide = true, fill = true, touch = true]
 ];
 var layout = LAYOUTS.desk;
 
 // The screen as it is laid out now, for all that place things on it:
 // `cols` and `rows` of cells, the `sidebar` left of the map and the
-// buttons `right` of it, the rows of the `log` above it, and what is
-// left for the map, `width` by `height`. main.nox sets it (arrange).
-def FRAME = [cols = 80, rows = 34, sidebar = 20, right = 0, log = 3, width = 60, height = 31];
+// buttons `right` of it, the rows of the `log`, the row the map begins
+// at (`top`) and the rows under it (`foot`), and what is left for the
+// map, `width` by `height`. main.nox sets it (arrange).
+def FRAME = [cols = 80, rows = 34, sidebar = 20, right = 0, log = 3, top = 3, foot = 0, width = 60, height = 31];
 fun arrange(name) {
   layout = LAYOUTS[name];
   return layout;
@@ -208,7 +214,7 @@ fun commandAbout(command) { return texts.get("command.%(command.id).about"); }
 fun sideCommands() {
   var out = [];
   for command in COMMANDS {
-    if (if layout.right > 0 { command.hand } else { command.side }) {
+    if (if layout.touch { command.hand } else { command.side }) {
       out->push([commandLabel(command), command.keys[0], command.icon, commandShort(command), shownCommand(command)]);
     }
   }
@@ -229,7 +235,7 @@ fun replayCommands() {
   var out = [];
   for command in REPLAY_COMMANDS {
     var short = if texts.has("replay.%(command[0]).short") { texts.get("replay.%(command[0]).short") } else { nil };
-    if layout.right == 0 or short != nil { out->push([texts.get("replay.%(command[0]).label"), command[1], command[2], short, shown(command[1])]); }
+    if not layout.touch or short != nil { out->push([texts.get("replay.%(command[0]).label"), command[1], command[2], short, shown(command[1])]); }
   }
   return out;
 }
@@ -465,122 +471,162 @@ fun bar(x, y, width, label, value, most, color, empty) {
   screen.print(x + (width - texts.wide(text)) \ 2, y, text, palette.white);
 }
 
-// The big buttons of the hand: a column of them, each `tall` rows for a
-// finger, with its picture and its short name; lit under the pointer.
-fun buttons(x, y, width, tall, commands) {
+// The big buttons of the hand: `per` of them in a row (a column of them
+// with one), each `width` cells and `tall` rows for a finger, with its
+// picture and its short name; lit under the pointer.
+fun buttons(x, y, width, tall, per, commands) {
   for i, command in commands {
-    var top = y + i * tall;
+    var left = x + (i % per) * width;
+    var top = y + (i \ per) * tall;
     var lit = false;
     for row in range(tall) {
-      if over(x, top + row, width) { lit = true; }
-      area(x, top + row, width, command[1]);
+      if over(left, top + row, width) { lit = true; }
+      area(left, top + row, width, command[1]);
     }
-    if lit { screen.fill(x, top, width, tall, " ", nil, palette.slate0); }
+    if lit { screen.fill(left, top, width, tall, " ", nil, palette.slate0); }
     var middle = top + tall \ 2;
     var color = if lit { palette.white } else { palette.slate2 };
     if command[2] == nil {
-      screen.print(x + 1, middle, texts.cut(command[3], width - 1), color);
+      screen.print(left + 1, middle, texts.cut(command[3], width - 1), color);
     } else {
       var icon = sign(command[2]);
-      screen.put(x + 1, middle, icon[0], icon[1], nil);
-      screen.print(x + 3, middle, texts.cut(command[3], width - 3), color);
+      screen.put(left + 1, middle, icon[0], icon[1], nil);
+      screen.print(left + 3, middle, texts.cut(command[3], width - 3), color);
     }
   }
 }
 
-// The sidebar: the hero, the monsters in sight, the commands of the desk
-// at the bottom and, in the room left, what is under the pointer. Text
-// too long for its width goes on in the next line.
-fun sidebar(game, width, rows, describe, commands) {
-  var hero = game.hero;
-  var inner = width - 2;
-  var y = 1;
-  fun say(text, color) {
-    for part in wrap(text, inner) {
-      screen.print(1, y, part, color);
-      y += 1;
-    }
+// The parts of the sidebar. Every layout shows the same ones, each in a
+// column of its own choosing: a part is drawn with a pen, [x, y, inner],
+// the column's left cell and width and the row to go on from, and leaves
+// the pen under what it drew. Text too long for the width goes on in the
+// next line.
+fun say(pen, text, color) {
+  for part in wrap(text, pen.inner) {
+    screen.print(pen.x, pen.y, part, color);
+    pen.y += 1;
   }
-  say(texts.fill("side.depth", [depth = game.level.depth, depths = game.depths]), palette.grey3);
-  y += 1;
+}
+
+// The hero: where it is, its health, what it fights and is covered with.
+fun status(game, pen) {
+  var hero = game.hero;
+  say(pen, texts.fill("side.depth", [depth = game.level.depth, depths = game.depths]), palette.grey3);
+  pen.y += 1;
   var you = heroLook(hero);
   var health = healthLook(hero);
-  screen.put(1, y, you[0], you[1]);
-  screen.print(3, y, texts.get("side.you"), palette.white);
-  bar(1, y + 1, inner, texts.get("side.health"), hero.hp, hero.maxHp, health[2], health[3]);
-  y += 2;
+  screen.put(pen.x, pen.y, you[0], you[1]);
+  screen.print(pen.x + 2, pen.y, texts.get("side.you"), palette.white);
+  bar(pen.x, pen.y + 1, pen.inner, texts.get("side.health"), hero.hp, hero.maxHp, health[2], health[3]);
+  pen.y += 2;
   var weapon = if hero.weapon != nil { hero.weapon->name(game.lore) } else { texts.get("side.bareHands") };
-  say(texts.fill("side.weapon", [name = weapon, least = hero.damage[0], most = hero.damage[1]]), palette.grey2);
+  say(pen, texts.fill("side.weapon", [name = weapon, least = hero.damage[0], most = hero.damage[1]]), palette.grey2);
   // What it shoots with and what is in the quiver, once it has either.
   if hero.ranged != nil {
     var shot = items.shotOf(hero.ranged, hero.strength);
-    say(texts.fill("side.weapon", [name = hero.ranged->name(game.lore), least = shot[0], most = shot[1]]), palette.grey2);
+    say(pen, texts.fill("side.weapon", [name = hero.ranged->name(game.lore), least = shot[0], most = shot[1]]), palette.grey2);
   }
   if hero.quiver != nil {
     var ammo = hero.quiver->name(game.lore);
-    say(texts.capital(ammo), palette.grey2);
+    say(pen, texts.capital(ammo), palette.grey2);
   }
-  say(texts.fill("side.armour", [armour = hero.defense \ 10]), palette.grey2);
+  say(pen, texts.fill("side.armour", [armour = hero.defense \ 10]), palette.grey2);
   // On the same line where there is room, as there is on the desk.
   var strength = texts.fill("side.strength", [strength = hero.strength]);
-  if inner >= 16 { screen.print(inner + 1 - texts.wide(strength), y - 1, strength, palette.grey2); } else { say(strength, palette.grey2); }
-  say(texts.fill("side.stealth", [noise = game->noise()]), palette.grey2);
+  if pen.inner >= 16 { screen.print(pen.x + pen.inner - texts.wide(strength), pen.y - 1, strength, palette.grey2); } else { say(pen, strength, palette.grey2); }
+  say(pen, texts.fill("side.stealth", [noise = game->noise()]), palette.grey2);
   var burdened = hero.load > hero.strength;
-  say(texts.fill(if burdened { "common.loadBurdened" } else { "common.load" }, [load = load(hero)]), if burdened { palette.gold3 } else { palette.grey2 });
-  // The moves kept ready: each a button, as its number is a key.
+  say(pen, texts.fill(if burdened { "common.loadBurdened" } else { "common.load" }, [load = load(hero)]), if burdened { palette.gold3 } else { palette.grey2 });
+}
+
+// What the hero has ready and what is on it: the moves kept, each a
+// button as its number is a key, its rings and its conditions.
+fun state(game, pen) {
+  var hero = game.hero;
   for i, key in hero.slots {
     var lit = false;
     for row in range(layout.tall) {
-      if over(1, y + row, inner) { lit = true; }
+      if over(pen.x, pen.y + row, pen.inner) { lit = true; }
     }
     var hint = ["%(i + 1)", if i == 0 { "pad_lt" } else { "pad_rt" }];
     var column = hintColumn([hint]);
     var middle = (layout.tall - 1) \ 2;
-    for row in range(layout.tall) { line(1, y + row, inner, if row == middle { BLANK[:column] .. key } else { "" }, palette.grey2, "%(i + 1)", lit); }
-    drawHint(1, y + middle, hint, if lit { palette.white } else { palette.grey2 });
-    y += layout.tall;
+    for row in range(layout.tall) { line(pen.x, pen.y + row, pen.inner, if row == middle { BLANK[:column] .. key } else { "" }, palette.grey2, "%(i + 1)", lit); }
+    drawHint(pen.x, pen.y + middle, hint, if lit { palette.white } else { palette.grey2 });
+    pen.y += layout.tall;
   }
-  for ring in hero.rings { say(ring->name(game.lore), palette.grey2); }
+  for ring in hero.rings { say(pen, ring->name(game.lore), palette.grey2); }
   for condition in hero.conditions {
-    say(texts.fill("side.condition", [name = texts.capital(condition.kind.name), turns = condition.turns]), condition.kind.color);
+    say(pen, texts.fill("side.condition", [name = texts.capital(condition.kind.name), turns = condition.turns]), condition.kind.color);
   }
-  if game.level->tile(hero.x, hero.y) == level.DEEP { say(texts.get("side.swimming"), palette.blue2); }
-  if hero.pilot != nil { say(texts.fill("side.pilot", [name = hero.pilot.name]), palette.indigo2); }
-  // The monsters in sight, with their health, as Brogue lists them.
-  // As many as fit above the commands: the list never runs into them.
-  y += 1;
-  var fits = math.max(0, (rows - #commands - 1 - y) \ 3);
+  if game.level->tile(hero.x, hero.y) == level.DEEP { say(pen, texts.get("side.swimming"), palette.blue2); }
+  if hero.pilot != nil { say(pen, texts.fill("side.pilot", [name = hero.pilot.name]), palette.indigo2); }
+}
+
+// The monsters in sight, with their health, as Brogue lists them: as
+// many as fit above the row `under`.
+fun sighted(game, pen, under) {
+  var fits = math.max(0, (under - pen.y) \ 3);
   for i, monster in game->visible()[:math.min(LISTED, fits)] {
-    for row in range(if layout.tall > 1 { 3 } else { 2 }) { area(1, y + row, inner, "fight:%(i)"); }
+    for row in range(if layout.tall > 1 { 3 } else { 2 }) { area(pen.x, pen.y + row, pen.inner, "fight:%(i)"); }
     var breed = monster->seems();
     var seems = breedLook(breed);
-    screen.put(1, y, seems[0], seems[1]);
+    screen.put(pen.x, pen.y, seems[0], seems[1]);
     var state = texts.fill(if monster.asleep { "side.asleep" } else if monster.fleeing { "side.fleeing" } else { "side.monster" }, [Name = texts.capital(breed.name)]);
-    screen.print(3, y, texts.cut(state, width - 4), palette.grey3);
+    screen.print(pen.x + 2, pen.y, texts.cut(state, pen.inner - 2), palette.grey3);
     // In a guise, its health shows on the scale of what it seems to be.
     var most = if monster.guise != nil { breed.hp } else { monster.maxHp };
     var health = if monster.guise != nil { math.max(1, math.round(monster.hp * most / monster.maxHp)) } else { monster.hp };
-    bar(1, y + 1, inner, texts.get("side.health"), health, most, palette.orange1, palette.orange0);
-    y += 3;
+    bar(pen.x, pen.y + 1, pen.inner, texts.get("side.health"), health, most, palette.orange1, palette.orange0);
+    pen.y += 3;
   }
-  // The commands, at the bottom: each a button as well as a key.
+}
+
+// What is under the pointer, wrapped to the rows above `under`; what
+// does not fit ends in "...".
+fun told(describe, pen, under) {
+  var lines = wrap(describe, pen.inner);
+  var room = under - pen.y;
+  if #lines > room and room > 0 {
+    lines = lines[:room];
+    lines[-1] = texts.cut(lines[-1], pen.inner - 3) .. "...";
+  }
+  for i, line in lines[:math.max(0, room)] { screen.print(pen.x, pen.y + i, line, palette.grey2); }
+}
+
+// The sidebar: the hero, the monsters in sight, the commands of the desk
+// at the bottom and, in the room left, what is under the pointer.
+fun sidebar(game, width, rows, describe, commands) {
+  var pen = [x = 1, y = 1, inner = width - 2];
+  status(game, pen);
+  state(game, pen);
+  // The list never runs into the commands.
   var top = rows - #commands - 1;
+  pen.y += 1;
+  sighted(game, pen, top);
+  // The commands, at the bottom: each a button as well as a key.
   var hints = for command in commands { command[4] };
   var column = math.max(4, hintColumn(hints));
   for i, command in commands {
-    button(1, top + i, inner, BLANK[:column] .. command[0], palette.slate2, command[1]);
-    drawHint(1, top + i, command[4], if over(1, top + i, inner) { palette.white } else { palette.slate2 });
+    button(1, top + i, pen.inner, BLANK[:column] .. command[0], palette.slate2, command[1]);
+    drawHint(1, top + i, command[4], if over(1, top + i, pen.inner) { palette.white } else { palette.slate2 });
   }
-  // What is under the pointer, wrapped to the room left above them; what
-  // does not fit ends in "...".
-  y += 1;
-  var lines = wrap(describe, inner);
-  var room = top - 1 - y;
-  if #lines > room and room > 0 {
-    lines = lines[:room];
-    lines[-1] = texts.cut(lines[-1], width - 5) .. "...";
-  }
-  for i, line in lines[:math.max(0, room)] { screen.print(1, y + i, line, palette.grey2); }
+  pen.y += 1;
+  told(describe, pen, top - 1);
+}
+
+// The same parts held upright: the hero left and, right of it, what it
+// has ready and the monsters in sight, in the rows between the log and
+// the map; what is under the pointer in the rows under the map.
+fun header(game, y, cols, rows, describe, under, room) {
+  var half = cols \ 2;
+  var left = [x = 1, y = y + 1, inner = half - 2];
+  status(game, left);
+  var right = [x = half + 1, y = y + 1, inner = cols - half - 2];
+  state(game, right);
+  if right.y > y + 1 { right.y += 1; }
+  sighted(game, right, y + rows);
+  told(describe, [x = 1, y = under, inner = cols - 2], under + room);
 }
 
 
@@ -819,13 +865,19 @@ fun title(menu, cols, rows, saved, replays) {
   var all = #TITLE + 2 + height(0, #lines - 1);
   var top = math.max(0, (rows - all) \ 2);
   var left = (cols - #TITLE[0]) \ 2;
+  // Where the grid is too narrow for the drawn name, it is written.
+  if left < 0 {
+    var name = texts.get("title.name");
+    screen.print((cols - texts.wide(name)) \ 2, top + #TITLE \ 2, name, palette.gold3);
+  }
   for i, row in TITLE {
+    if left < 0 { break; }
     for j in range(#row) {
       var sign = row[j];
       if sign != " " { screen.put(left + j, top + i, sign, if ".:x"->find(sign) != nil { TITLE_FILL[i] } else { TITLE_LINE }, nil); }
     }
   }
-  box((cols - width) \ 2, top + #TITLE + 2, width, lines, menu, false);
+  box(math.max(1, (cols - width) \ 2), top + #TITLE + 2, width, lines, menu, false);
 }
 // The games to watch again: the one that was left, if any, and those gone
 // by, newest first, each a line that says how it went.
@@ -955,7 +1007,7 @@ fun aiming(game, menu, x, y, width, seen) {
     text = texts.fill("aim.how", [verb = verb[0], what = what]);
   }
   var lines = [[text, palette.grey4]];
-  if layout.right == 0 {
+  if not layout.touch {
     var enter = if menu.look == true { texts.get("aim.goThere") } else { verb[1] };
     lines ..= [[enter, palette.indigo2, "enter"], [texts.get("aim.nextMonster"), palette.indigo2, "tab"], [texts.get("common.back"), palette.indigo2, "escape"]];
   }
@@ -1041,4 +1093,4 @@ return [
   page = page, FRAME = FRAME, arrange = arrange, arranged = arranged, LAYOUTS = LAYOUTS, buttons = buttons, replayCommands = replayCommands, aimCommands = aimCommands, letterIndex = letterIndex, moves = moves, pause = pause, title = title, replays = replays, seed = seed, focused = focused, focusOn = focusOn, focusOff = focusOff, focusKey = focusKey, focusMove = focusMove, focusDraw = focusDraw, used = used, played = played, heroLook = heroLook, breedLook = breedLook, itemLook = itemLook, trapLook = trapLook, kind = kind, PAD = PAD, helpPages = helpPages, cover = cover, height = height, helpScreen = helpScreen, pointed = pointed, choice = choice, choices = choices, label = label, pages = pages, pick = pick,
   COMMANDS = COMMANDS, sideCommands = sideCommands, REPLAY_COMMANDS = REPLAY_COMMANDS, progress = progress, replayBar = replayBar,
   begin = begin, hit = hit,
-  LISTED = LISTED, Log = Log, sidebar = sidebar, pack = pack, aiming = aiming, messages = messages, ending = ending, deedsScreen = deedsScreen, known = known, kindAt = kindAt, kindPages = kindPages];
+  LISTED = LISTED, Log = Log, sidebar = sidebar, header = header, pack = pack, aiming = aiming, messages = messages, ending = ending, deedsScreen = deedsScreen, known = known, kindAt = kindAt, kindPages = kindPages];

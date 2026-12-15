@@ -70,18 +70,21 @@ fun arrange(name) {
   var display = screen.display();
   if layout.fill and display.platform == "android" {
     // The largest cells with which all of the layout is on the screen,
-    // whichever way it is held; what room is left over is more grid, at
-    // most as tall as it is wide. Never fewer cells than the layout has:
-    // held upright the cells are smaller, and nothing is cut off.
+    // whichever way it is held; what room is left over is more grid: held
+    // upright all of it, else at most as tall as it is wide. Never fewer
+    // cells than the layout has, and nothing is cut off.
     var cell = math.max(1, math.min(display.height \ (layout.rows * UNIT), display.width \ (layout.cols * UNIT))) * UNIT;
     shape.cols = math.max(layout.cols, display.width \ cell);
-    shape.rows = math.max(layout.rows, math.min(shape.cols, display.height \ cell));
+    var rows = display.height \ cell;
+    shape.rows = math.max(layout.rows, if layout.foot > 0 { rows } else { math.min(shape.cols, rows) });
   }
   shape.sidebar = layout.left;
   shape.right = layout.right;
   shape.log = layout.log;
+  shape.top = layout.log + layout.head;
+  shape.foot = layout.foot;
   shape.width = shape.cols - shape.sidebar - shape.right;
-  shape.height = shape.rows - shape.log;
+  shape.height = shape.rows - shape.top - shape.foot;
   screen.open([cols = shape.cols, rows = shape.rows, scale = layout.scale, sheet = "sheet.png", title = "Lucerna: Avernus"]);
 }
 
@@ -90,10 +93,16 @@ sounds.set(store.read(SOUND) != "off");
 sounds.setTunes(store.read(MUSIC));
 
 // The layout chosen before, or the one that suits what the game runs on.
+// A phone's follows how it is held: upright the tall one, else the hand.
+fun suited(name) {
+  var display = screen.display();
+  if display.platform != "android" or name == "desk" { return name; }
+  return if display.height > display.width { "tall" } else { "hand" };
+}
 fun chosen() {
   var name = store.read(LAYOUT);
-  if name != nil and name in ui.LAYOUTS { return name; }
-  return if screen.display().platform == "android" { "hand" } else { "desk" };
+  if name != nil and name in ui.LAYOUTS { return suited(name); }
+  return suited(if screen.display().platform == "android" { "hand" } else { "desk" });
 }
 
 arrange(chosen());
@@ -508,15 +517,17 @@ fun movesKey(name) {
   }
 }
 
-// The other layout: for trying the hand at a desk, or the desk on a
+// The next layout: for trying the hand's two at a desk, or the desk on a
 // phone with keys.
 fun relay() {
-  var name = if ui.arranged().name == "desk" { "hand" } else { "desk" };
+  var name = match ui.arranged().name { "desk" { "hand" } "hand" { "tall" } } else { "desk" };
+  name = if name == "desk" { name } else { suited(name) };
+  if name == ui.arranged().name { name = "desk"; }
   store.write(LAYOUT, name);
   arrange(name);
   // The hints go with the layout at once: a finger's in the hand, the
   // keys' on the desk; a controller's stay.
-  if ui.played() != "pad" { ui.used(if name == "hand" { "touch" } else { "keys" }); }
+  if ui.played() != "pad" { ui.used(if name != "desk" { "touch" } else { "keys" }); }
   game->look();
   if menu != nil and menu.page != nil { menu.page = 0; }
 }
@@ -549,7 +560,8 @@ fun fromPack(name, take) {
 // for, where that is not what its own keys say. `draw` puts it on the
 // screen, given where a screen goes (`at`: left, top, width, middle,
 // and the description of what the pointer is on); one that is `small`
-// leaves the map to be seen around it. A new screen is a line here.
+// leaves the map to be seen around it (held upright only if it is about
+// the `map`). A new screen is a line here.
 def SCREENS = [
   // A new game: digits are its seed, and enter begins it; with no seed
   // given, any dungeon.
@@ -616,7 +628,7 @@ def SCREENS = [
       }
     }
     return;
-  }, small = true, draw = fun(at) { ui.aiming(game, menu, shape.sidebar + 1, shape.log, math.min(58, shape.width - 2), at.description); }],
+  }, small = true, map = true, draw = fun(at) { ui.aiming(game, menu, shape.sidebar + 1, shape.top, math.min(58, shape.width - 2), at.description); }],
   ending = [key = fun(name) {
     match name {
       "n" {
@@ -632,7 +644,7 @@ def SCREENS = [
       "d" { menu.page = (menu.page or 0) + 1; }
     }
     return;
-  }, small = true, draw = fun(at) { ui.ending(game, menu, shape.sidebar + shape.width \ 2, shape.log + shape.height \ 2); }],
+  }, small = true, map = true, draw = fun(at) { ui.ending(game, menu, shape.sidebar + shape.width \ 2, shape.top + shape.height \ 2); }],
   title = [key = fun(name) {
     match name {
       "c" { if saved { menu = nil; } }
@@ -1211,13 +1223,13 @@ fun draw() {
         // Seeing things, the colours dance: one cell in three, a few times
         // a second.
         var color = if dreaming and (x * 7 + y * 13 + beat) % 3 == 0 { RAINBOW[(x * 31 + y * 17 + beat * 5) % #RAINBOW] } else if under { WAVES[(x * 3 + y * 5 + beat) % #WAVES] } else { look[1] };
-        screen.put(shape.sidebar + vx, shape.log + vy, look[0], color, if under { palette.blue0 } else { look[2] });
+        screen.put(shape.sidebar + vx, shape.top + vy, look[0], color, if under { palette.blue0 } else { look[2] });
         var on = terrain.look(game, x, y);
         if on != nil and on[0] != nil { on = [level.FIRE_TILE[0], on[1], nil]; }
-        if on != nil { screen.put(shape.sidebar + vx, shape.log + vy, on[0], on[1], on[2]); }
+        if on != nil { screen.put(shape.sidebar + vx, shape.top + vy, on[0], on[1], on[2]); }
       } else {
         // Remembered: the same, darker and grey.
-        screen.put(shape.sidebar + vx, shape.log + vy, look[0], palette.memory, if look[2] != nil { palette.shade } else { nil });
+        screen.put(shape.sidebar + vx, shape.top + vy, look[0], palette.memory, if look[2] != nil { palette.shade } else { nil });
       }
     }
   }
@@ -1256,7 +1268,7 @@ fun draw() {
     put(hero.x, hero.y, you[0], you[1], nil);
   }
   // The light falls on what is in sight; memory stays grey.
-  screen.shade(shape.sidebar, shape.log, shape.width, shape.height, game.light, camera.x, camera.y, seen, DARK);
+  screen.shade(shape.sidebar, shape.top, shape.width, shape.height, game.light, camera.x, camera.y, seen, DARK);
   // The way a click would take, Brogue style; when aiming, the way the
   // throw would fly instead.
   // Looking around, the cursor is the pointer.
@@ -1292,9 +1304,17 @@ fun draw() {
   // buttons right of the map in the hand; there they are those of what
   // the hero is doing.
   var layout = ui.arranged();
-  var commands = if game.watching { ui.replayCommands() } else if mode == "target" and shape.right > 0 { ui.aimCommands(menu) } else { ui.sideCommands() };
-  ui.sidebar(game, shape.sidebar, shape.rows, description, if shape.right > 0 { [] } else { commands });
-  if shape.right > 0 { ui.buttons(shape.cols - shape.right, 0, shape.right, layout.press, commands); }
+  var commands = if game.watching { ui.replayCommands() } else if mode == "target" and layout.touch { ui.aimCommands(menu) } else { ui.sideCommands() };
+  if layout.foot > 0 {
+    // Held upright: the parts of the sidebar above the map, the buttons
+    // under it, three in a row.
+    var told = layout.foot - layout.press * 3;
+    ui.header(game, shape.log, shape.cols, layout.head, description, shape.rows - shape.foot, told - 1);
+    ui.buttons(0, shape.rows - layout.press * 3, shape.cols \ 3, layout.press, 3, commands);
+  } else {
+    ui.sidebar(game, shape.sidebar, shape.rows, description, if layout.touch { [] } else { commands });
+    if layout.touch { ui.buttons(shape.cols - shape.right, 0, shape.right, layout.press, 1, commands); }
+  }
   // The screens: over the map, or over everything.
   var left = if layout.wide { 2 } else { shape.sidebar + 2 };
   var top = if layout.wide { 1 } else { shape.log + 1 };
@@ -1302,19 +1322,21 @@ fun draw() {
   var middle = if layout.wide { shape.cols \ 2 } else { shape.sidebar + shape.width \ 2 };
   if mode != nil {
     var front = SCREENS[mode];
-    if layout.wide and front.small != true { ui.cover(shape.cols, shape.rows); }
+    // Held upright there is no room beside a box: only one that is about
+    // the `map` leaves it to be seen.
+    if layout.wide and (front.small != true or (layout.foot > 0 and front.map != true)) { ui.cover(shape.cols, shape.rows); }
     front.draw([left = left, top = top, width = width, middle = middle, description = description]);
   }
   // The end of a game that is watched again has no choices of its own.
-  if (game.over or game.won) and menu == nil { ui.ending(game, nil, shape.sidebar + shape.width \ 2, shape.log + shape.height \ 2); }
+  if (game.over or game.won) and menu == nil { ui.ending(game, nil, shape.sidebar + shape.width \ 2, shape.top + shape.height \ 2); }
   if simulation != nil {
     var text = texts.fill("screen.unwatched", [game = #simulation.played + 1, games = simulation.games]);
-    screen.print(shape.sidebar + (shape.width - texts.wide(text)) \ 2, shape.log + shape.height \ 2 - 1, text, palette.white, palette.slate0);
-    ui.progress(shape.sidebar + (shape.width - texts.wide(text)) \ 2, shape.log + shape.height \ 2, texts.wide(text), #simulation.played, simulation.games);
+    screen.print(shape.sidebar + (shape.width - texts.wide(text)) \ 2, shape.top + shape.height \ 2 - 1, text, palette.white, palette.slate0);
+    ui.progress(shape.sidebar + (shape.width - texts.wide(text)) \ 2, shape.top + shape.height \ 2, texts.wide(text), #simulation.played, simulation.games);
   } else if game.restoring {
     var text = texts.fill("screen.restoring", [at = game.next, all = #game.replay]);
-    screen.print(shape.sidebar + (shape.width - texts.wide(text)) \ 2, shape.log + shape.height \ 2 - 1, text, palette.white, palette.slate0);
-    ui.progress(shape.sidebar + (shape.width - texts.wide(text)) \ 2, shape.log + shape.height \ 2, texts.wide(text), game.next, #game.replay);
+    screen.print(shape.sidebar + (shape.width - texts.wide(text)) \ 2, shape.top + shape.height \ 2 - 1, text, palette.white, palette.slate0);
+    ui.progress(shape.sidebar + (shape.width - texts.wide(text)) \ 2, shape.top + shape.height \ 2, texts.wide(text), game.next, #game.replay);
   } else if game.watching {
     ui.replayBar(game, shape.sidebar, shape.rows - 1, shape.width, WATCH_STEPS[WATCH_SPEED] / WATCH_STEPS[game.speed]);
   }
@@ -1323,7 +1345,7 @@ fun draw() {
 
 // What the game is played with shows in its hints (ui.used): a key or a
 // button of a controller says so, and a tap where the layout is for one.
-ui.used(if ui.arranged().right > 0 { "touch" } else { "keys" });
+ui.used(if ui.arranged().touch { "touch" } else { "keys" });
 screen.run([
   key = fun(name) {
     ui.used(if name->find("pad") == 0 { "pad" } else { "keys" });
@@ -1347,13 +1369,13 @@ screen.run([
     }
   },
   click = fun(x, y, button) {
-    if ui.arranged().right > 0 { ui.used("touch"); }
+    if ui.arranged().touch { ui.used("touch"); }
     click(x, y, button);
   },
   hold = hold,
   // The screen has changed, as when a phone is turned: laid out again.
   resize = fun() {
-    arrange(ui.arranged().name);
+    arrange(suited(ui.arranged().name));
     game->look();
   }
 ]);
