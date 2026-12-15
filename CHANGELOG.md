@@ -5,6 +5,14 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.99.34 (2026-12-15)
+
+Where an actor's actions come from is no business of the turn loop, nor of the hero (step H3 of a core that takes no hero for granted):
+
+- `turn.Loop` has no `player` any more. An actor says whether its actions are orders from outside (`ordered()`, false unless its class says otherwise): an order that fails costs such an actor no time, and the loop ends when the last of them is dead. A game that set `loop.player = hero` gives its hero `fun ordered(self) { return true; }` instead
+- Avernus: the hero has a control (`Hero.control`), anything with `give(action)` and `next(game, hero)`; the player's (`play.Played`) goes by the tape of a game played again, then the order given last, then the autopilot. Keys, clicks and buttons give their orders through `hero->command(action)`
+- A saved game of an older version is not continued (the hero and the loop have other fields); 80 games played by themselves went as before
+
 ## 0.99.33 (2026-12-15)
 
 The monsters of Avernus are against the heroes there are, not against the one hero (step H2 of a core that takes no hero for granted):
