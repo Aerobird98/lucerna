@@ -127,21 +127,24 @@ def KINDS = [
   recharging = [
     category = "scroll", frequency = 6
   ],
-  // What casts a bolt at a target (BOLTS below, game.bolt), each in its
-  // own way: a scroll once; a wand as many times as it has charges (its
-  // count), and never again; a staff as many times as its level, and
-  // each charge comes back by itself (rules.items.recharge).
+  // What casts a bolt (BOLTS below, game.bolt), each in its own way. A
+  // scroll is not aimed: read once, it casts at every enemy its reader
+  // has in sight (around, as the scroll of dread; reader: at the reader
+  // too). A wand is aimed, as many times as it has charges (its count),
+  // which only scrolls give back. A staff is aimed, as many times as its
+  // level, each charge comes back by itself (rules.items.recharge), and
+  // its level makes the bolt stronger (boltOf).
   firebolt = [
-    category = "scroll", frequency = 10, bolt = "firebolt", harmful = true
+    category = "scroll", frequency = 10, bolt = "firebolt", harmful = true, around = true
   ],
   lightning = [
-    category = "scroll", frequency = 8, bolt = "lightning", harmful = true
+    category = "scroll", frequency = 8, bolt = "lightning", harmful = true, around = true
   ],
   slowness = [
-    category = "scroll", frequency = 8, bolt = "slowness", harmful = true
+    category = "scroll", frequency = 8, bolt = "slowness", harmful = true, around = true
   ],
   negation = [
-    category = "scroll", frequency = 6, bolt = "negation"
+    category = "scroll", frequency = 6, bolt = "negation", around = true, reader = true
   ],
   firestaff = [
     category = "staff", frequency = 3, bolt = "firebolt", harmful = true
@@ -695,6 +698,22 @@ fun staffOf(actor) {
   return first;
 }
 
+// The bolt a thing casts: its kind's, and for a staff stronger by its
+// level, what it harms with and how long what it gives lasts and the
+// gas it lets out alike (rules.items.staffPower for every level above
+// the one staffs are found at).
+fun boltOf(item) {
+  var bolt = BOLTS[item.kind.bolt];
+  if item.kind.category != "staff" { return bolt; }
+  var times = 1 + rules.items.staffPower * (item.enchant - rules.items.staff);
+  if times == 1 { return bolt; }
+  var own = clone(bolt);
+  if bolt.damage != nil { own.damage = [math.round(bolt.damage[0] * times), math.round(bolt.damage[1] * times)]; }
+  if bolt.turns != nil { own.turns = math.round(bolt.turns * times); }
+  if bolt.volume != nil { own.volume = math.round(bolt.volume * times); }
+  return own;
+}
+
 fun charged(item) {
   match item.kind.category {
     "staff" { return item.charges > 0; }
@@ -789,6 +808,7 @@ fun choose(actor) {
         if item.key == "recharging" and actor.lore->knows("recharging") {
           for staff in actor.backpack {
             if staff.kind.category == "staff" and staff.charges <= 0 { return item; }
+            if staff.kind.category == "wand" and staff.count <= 0 { return item; }
           }
         }
       }
@@ -924,7 +944,7 @@ fun random(dice, depth, kinds, only) {
 
 return [
   against = against, breakerOf = breakerOf, CATEGORIES = CATEGORIES, KINDS = KINDS, COLOURS = COLOURS, Item = Item, Lore = Lore, random = random, keyOf = keyOf, choose = choose, gamble = gamble, prize = prize, missile = missile,
-  BOLTS = BOLTS, staffOf = staffOf, getaway = getaway, rout = rout, recharge = recharge, target = target, inUse = inUse, weightOf = weightOf, load = load,
+  BOLTS = BOLTS, boltOf = boltOf, staffOf = staffOf, getaway = getaway, rout = rout, recharge = recharge, target = target, inUse = inUse, weightOf = weightOf, load = load,
   fits = fits, loaded = loaded, shotOf = shotOf, thrownOf = thrownOf,
   canCarry = canCarry, burdens = burdens, immobile = immobile, damageOf = damageOf, accuracyOf = accuracyOf, armourOf = armourOf
 ];

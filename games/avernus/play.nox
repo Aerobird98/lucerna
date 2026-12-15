@@ -49,7 +49,7 @@ def GAME = "avernus.game.";    // and the actions of each, by its number.
 def KEPT = rules.pace.kept;    // How many of them are kept.
 def SNAPSHOT_EVERY = rules.pace.snapshotEvery;  // Actions between two copies of the game, to go
                            // back to in a replay and to load from.
-def VERSION = "0.99.22";       // A game saved by another version is not
+def VERSION = "0.99.23";       // A game saved by another version is not
                            // played again: the same actions may not do the
                            // same there.
 def SAVE_EVERY = rules.pace.saveEvery;       // Actions between two saves, besides on quitting.
@@ -812,7 +812,18 @@ class Game {
     var known = if news { texts.fill("message.item.isKnown", [item = plain(item->name(self.lore))]) } else { "" };
     self->report(actor, texts.sentences([texts.fill("message.item.use.you", [verb = verb, name = name]), known]), texts.sentences([texts.fill("message.item.use.it", [Actor = actor.Name, verbs = texts.third(verb), name = name]), known]));
     self->happen(sort.sound, actor, nil);
-    if kind.bolt != nil { self->bolt(actor, items.BOLTS[kind.bolt], target); } else { self->affect(actor, item, target); }
+    if kind.bolt == nil {
+      self->affect(actor, item, target);
+    } else if kind.around == true {
+      // A scroll's bolt goes at every enemy in sight, and none is aimed.
+      var bolt = items.boltOf(item);
+      for enemy in self->enemies(actor) {
+        if enemy->alive() { self->bolt(actor, bolt, [enemy.x, enemy.y]); }
+      }
+      if kind.reader == true and bolt.negates == true { self->negate(actor); }
+    } else {
+      self->bolt(actor, items.boltOf(item), target);
+    }
     return turn.succeed();
   }
 
@@ -877,17 +888,27 @@ class Game {
     return false;
   }
 
+  // Every enemy an actor has in sight: the hero's are the monsters, a
+  // monster's is the hero. What a scroll read works on.
+  fun enemies(self, actor) {
+    return if actor == self.hero { self->visible() } else if self->beholds(actor, self.hero) { [self.hero] } else { [] };
+  }
+
+  // Ends every condition of an actor.
+  fun negate(self, victim) {
+    victim.conditions = [];
+    stats.refresh(victim);
+    self->report(victim, texts.get("message.magic.cleanse.you"), texts.fill("message.magic.cleanse.it", [Actor = victim.Name]));
+  }
+
   // What a potion or a scroll does to whoever drinks or reads it, or to
   // whoever a thrown potion splashes. target is the item a scroll of
   // enchanting works on.
   fun affect(self, actor, item, target) {
     // Most potions only give a condition (see items.KINDS).
     if item.kind.around == true {
-      // On every enemy the reader has in sight: the hero's are the
-      // monsters, a monster's is the hero.
-      var enemies = if actor == self.hero { self->visible() } else if self->beholds(actor, self.hero) { [self.hero] } else { [] };
       self->report(actor, texts.get("message.magic.dread.you"), texts.fill("message.magic.dread.it", [actor = actor.name]));
-      for enemy in enemies { self->bestow(enemy, item.kind.gives, item.kind.turns); }
+      for enemy in self->enemies(actor) { self->bestow(enemy, item.kind.gives, item.kind.turns); }
       return;
     }
     if item.kind.gives != nil { return self->bestow(actor, item.kind.gives, item.kind.turns); }
@@ -1083,11 +1104,7 @@ class Game {
       self->tell(caster, victim, texts.fill("message.item.hits", [name = bolt.name, verb = verb, target = victim.name]));
     }
     if victim->alive() { self->leave(victim, bolt); }
-    if victim->alive() and bolt.negates == true {
-      victim.conditions = [];
-      stats.refresh(victim);
-      self->report(victim, texts.get("message.magic.cleanse.you"), texts.fill("message.magic.cleanse.it", [Actor = victim.Name]));
-    }
+    if victim->alive() and bolt.negates == true { self->negate(victim); }
     self->flash(victim.x, victim.y, bolt.color).wait = wait;
     if victim->alive() and bolt.pulls == true { self->drag(victim, caster, true); }
     if victim->alive() and bolt.pushes == true { self->drag(victim, caster, false); }
