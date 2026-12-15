@@ -5,6 +5,14 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.99.24 (2026-12-15)
+
+Three faults of Avernus that play showed:
+
+- A game that is won has no more turns. Winning by the autopilot left it running: it ordered the stairs again and again, each time one more turn and the sound of winning once more. The win ends the hero's pilot now, and the hero of a game that has ended acts no more
+- The ending screen is never off the screen. Deeds that do not fit the rows left come a page at a time, with a line to turn it (`d`, `ending.more`), and the box is kept on the grid
+- On Android the whole layout is on the screen whichever way it is held. The cells were sized by the height alone, so a phone held upright showed a grid narrower than the layout and cut its sides off; they are the largest with which the layout fits both ways now, and the grid is never smaller than the layout
+
 ## 0.99.23 (2026-12-15)
 
 Each kind of thing that casts handles the same bolt in its own way in Avernus:
