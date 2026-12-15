@@ -35,7 +35,10 @@ const Audio::Clip *Audio::clip(const std::string &file) {
     auto found = clips_.find(file);
     if (found == clips_.end()) {
         Clip clip;
-        if (!SDL_LoadWAV(file.c_str(), &clip.spec, &clip.data, &clip.length)) {
+        std::string bytes;
+        bool read = read_(file, bytes);
+        if (!read) SDL_SetError("no such file");
+        if (!read || !SDL_LoadWAV_IO(streamOf(bytes), true, &clip.spec, &clip.data, &clip.length)) {
             std::cerr << "sound " << file << ": " << SDL_GetError() << "\n";
             clip.data = nullptr;
             clip.length = 0;

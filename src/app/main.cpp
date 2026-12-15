@@ -1,6 +1,12 @@
 // The Lucerna program: an SDL3 window that runs a game written in Nox.
 //
-//   lucerna [game/main.nox] [--frames N]
+//   lucerna [game] [--frames N] [--store DIR]
+//   lucerna pack FOLDER [FILE.lucerna]
+//   lucerna fuse FILE.lucerna PROGRAM
+//
+// The game is a folder with main.nox in it, that main.nox itself, or a
+// package (pack.hpp); with none named, the package fused to the program
+// if it has one, else main.nox where the program is started.
 //
 // F5 loads the game's scripts again; when a script fails, its error is
 // shown in the window until then.
@@ -21,8 +27,10 @@
 #include "../core/pad.hpp"
 #include "../core/pointer.hpp"
 #include "../core/utf8.hpp"
+#include "../pack/pack.hpp"
 #include "../script/script.hpp"
 #include "audio.hpp"
+#include "files.hpp"
 #include "fonts.hpp"
 #include "icon.hpp"
 #include "view.hpp"
@@ -36,6 +44,7 @@ constexpr long kStepLimit = 100'000'000;
 
 struct Options {
     std::filesystem::path main = "main.nox";
+    bool named = false;           // Whether a game was named at all.
     long frames = -1;             // Quit after this many frames; -1: never.
     std::filesystem::path store;  // Where the game keeps its files; empty: the user's.
     std::string fontPicture;      // Write the built-in font there and quit.
@@ -53,6 +62,7 @@ bool parseArgs(int argc, char **argv, Options &options) {
             options.fontPicture = argv[++i];
         } else if (!arg.empty() && arg[0] != '-' && !haveMain) {
             options.main = arg;
+            options.named = true;
             haveMain = true;
         } else {
             return false;
@@ -224,12 +234,136 @@ static void setIcon(SDL_Window *window) {
     SDL_DestroySurface(small);
 }
 
+constexpr const char *kUsage =
+    "usage: lucerna [game] [--frames N] [--store DIR]\n"
+    "       lucerna pack FOLDER [FILE.lucerna]\n"
+    "       lucerna fuse FILE.lucerna PROGRAM\n"
+    "       lucerna --font-picture FILE.png\n"
+    "A game is a folder with main.nox in it, or a package of one.\n";
+
+// lucerna pack FOLDER [FILE]: the game of a folder as one file.
+int pack(int argc, char **argv) {
+    if (argc < 3 || argc > 4) {
+        std::cerr << kUsage;
+        return 2;
+    }
+    std::filesystem::path folder = argv[2];
+    std::filesystem::path out;
+    if (argc == 4) {
+        out = argv[3];
+    } else {
+        out = std::filesystem::absolute(folder / "").parent_path().filename();
+        out += kPackageExtension;
+    }
+    std::string bytes;
+    std::string error;
+    if (!packFolder(folder, bytes, error)) {
+        std::cerr << "lucerna pack: " << error << "\n";
+        return 1;
+    }
+    if (!writeWhole(out, bytes)) {
+        std::cerr << "lucerna pack: cannot write " << out.string() << "\n";
+        return 1;
+    }
+    std::cout << out.string() << ": " << bytes.size() << " bytes\n";
+    return 0;
+}
+
+// lucerna fuse FILE PROGRAM: a copy of this program that is the game.
+int fuse(int argc, char **argv) {
+    if (argc != 4) {
+        std::cerr << kUsage;
+        return 2;
+    }
+    std::string package;
+    std::string error;
+    if (!readWhole(argv[2], package) || !Package::open(package, error)) {
+        std::cerr << "lucerna fuse: " << argv[2] << ": " << (error.empty() ? "cannot read it" : error) << "\n";
+        return 1;
+    }
+    std::string program;
+    std::filesystem::path own = ownProgram();
+    if (own.empty() || !readWhole(own, program)) {
+        std::cerr << "lucerna fuse: cannot read the program itself\n";
+        return 1;
+    }
+    std::filesystem::path out = argv[3];
+    if (!writeWhole(out, fused(program, package))) {
+        std::cerr << "lucerna fuse: cannot write " << out.string() << "\n";
+        return 1;
+    }
+    // As the program itself may be run, so may its copy.
+    std::error_code failed;
+    std::filesystem::permissions(out, std::filesystem::status(own, failed).permissions(), failed);
+    std::cout << out.string() << "\n";
+    return 0;
+}
+
+// What the game is read from, once the arguments are known: its reader,
+// its main script as the reader names it, and the name of the game (the
+// folder its own files are kept in is called after it).
+struct Source {
+    Reader read;
+    std::filesystem::path main;
+    std::string name;
+};
+
+// A package as a source; false and an error if the bytes are none.
+bool fromPackage(std::string bytes, const std::string &name, Source &source, std::string &error) {
+    std::optional<Package> package = Package::open(std::move(bytes), error);
+    if (!package) return false;
+    source.read = [package = *package](const std::string &file, std::string &out) { return package.read(file, out); };
+    source.main = "main.nox";
+    source.name = name;
+    return true;
+}
+
+bool findSource(const Options &options, bool named, Source &source, std::string &error) {
+    std::error_code failed;
+    if (!named) {
+        // The game fused to the program is the program.
+        std::filesystem::path own = ownProgram();
+        if (!own.empty()) {
+            if (std::optional<std::string> bytes = fusedPackage(own)) {
+                return fromPackage(std::move(*bytes), own.stem().string(), source, error);
+            }
+        }
+    }
+    std::filesystem::path main = options.main;
+    if (std::filesystem::is_directory(main, failed)) main /= "main.nox";
+    if (main.extension() == kPackageExtension) {
+        std::string bytes;
+        if (!readWhole(main, bytes)) {
+            error = "cannot read " + main.string();
+            return false;
+        }
+        if (!fromPackage(std::move(bytes), main.stem().string(), source, error)) {
+            error = main.string() + ": " + error;
+            return false;
+        }
+        return true;
+    }
+    source.read = diskReader();
+    source.main = main;
+    source.name = std::filesystem::absolute(main).parent_path().filename().string();
+    return true;
+}
+
 int main(int argc, char **argv) {
+    if (argc > 1 && std::string(argv[1]) == "pack") return pack(argc, argv);
+    if (argc > 1 && std::string(argv[1]) == "fuse") return fuse(argc, argv);
     Options options;
     if (!parseArgs(argc, argv, options)) {
-        std::cerr << "usage: lucerna [game/main.nox] [--frames N] [--store DIR]\n"
-                     "       lucerna --font-picture FILE.png\n";
+        std::cerr << kUsage;
         return 2;
+    }
+    Source source;
+    {
+        std::string error;
+        if (!findSource(options, options.named, source, error)) {
+            std::cerr << "lucerna: " << error << "\n";
+            return 1;
+        }
     }
     // The built-in font as a picture, to draw a font or a sheet from.
     if (!options.fontPicture.empty()) {
@@ -272,28 +406,22 @@ int main(int argc, char **argv) {
         View view(renderer, *builtin);
         Script script(grid);
         script.setStepLimit(kStepLimit);
-        // The game's files through SDL: from the disk, and on Android from
-        // the package, as the pictures are (SDL_LoadPNG).
-        script.setReader([](const std::filesystem::path &path, std::string &out) {
+        // Everything the game is made of comes through one reader.
+        Reader read = source.read;
+        script.setReader([read](const std::filesystem::path &path, std::string &out) {
             std::u8string name = path.generic_u8string();
-            size_t size = 0;
-            void *data = SDL_LoadFile(reinterpret_cast<const char *>(name.c_str()), &size);
-            if (data == nullptr) return false;
-            out.assign(static_cast<const char *>(data), size);
-            SDL_free(data);
-            return true;
+            return read(std::string(reinterpret_cast<const char *>(name.c_str())), out);
         });
-        Audio audio;
+        Audio audio(read);
         script.setSoundPlayer([&audio](const std::string &file, double volume) { audio.play(file, volume); });
         script.setSoundLooper(
             [&audio](const std::string &file, double volume, double fade) { audio.loop(file, volume, fade); });
         // The game's files go into the user's folder for it, named after
-        // the game's folder (games/avernus: .../Lucerna/avernus).
+        // the game (games/avernus or avernus.lucerna: .../Lucerna/avernus).
         if (!options.store.empty()) {
             script.setStoreDir(options.store);
         } else {
-            std::string game = std::filesystem::absolute(options.main).parent_path().filename().string();
-            if (char *pref = SDL_GetPrefPath("Lucerna", game.c_str())) {
+            if (char *pref = SDL_GetPrefPath("Lucerna", source.name.c_str())) {
                 script.setStoreDir(std::filesystem::path(reinterpret_cast<const char8_t *>(pref)));
                 SDL_free(pref);
             }
@@ -306,13 +434,13 @@ int main(int argc, char **argv) {
             std::optional<Font> font;
             std::string failure;
             if (!config.font.empty()) {
-                font = loadFont(config.font, failure);
+                font = loadFont(read, config.font, failure);
                 if (!font) script.fail(failure);
             }
             std::optional<Tileset> tiles;
             if (!config.tiles.empty()) {
                 const Font &shown = font ? *font : *builtin;
-                tiles = loadTiles(config.tiles, config.tileSize > 0 ? config.tileSize : shown.unit(), failure);
+                tiles = loadTiles(read, config.tiles, config.tileSize > 0 ? config.tileSize : shown.unit(), failure);
                 if (!tiles) {
                     script.fail(failure);
                 } else if (!Atlas::fits(shown, *tiles)) {
@@ -324,7 +452,7 @@ int main(int argc, char **argv) {
             }
             bool sheetFailed = false;
             if (!config.sheet.empty()) {
-                std::optional<Sheet> sheet = loadSheet(config.sheet, failure);
+                std::optional<Sheet> sheet = loadSheet(read, config.sheet, failure);
                 if (!sheet) {
                     script.fail(failure);
                     sheetFailed = true;
@@ -354,7 +482,7 @@ int main(int argc, char **argv) {
         };
         view.measure();
         script.setDisplay(shownOn());
-        script.load(options.main);
+        script.load(source.main);
         ScreenConfig shown = script.config();
         apply(shown);
 
