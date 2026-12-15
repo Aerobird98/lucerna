@@ -19,7 +19,7 @@ counts.txt (how often everything happened, all games together).
   --tally WORD  also print the counts whose name has WORD in it, a game
   --lucerna EXE the engine (default: build/lucerna)
 """
-import argparse, collections, json, os, shutil, subprocess, sys, tempfile
+import argparse, collections, json, os, shutil, subprocess, sys, tempfile, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 GAME = os.path.dirname(HERE)
@@ -95,8 +95,15 @@ def main():
         out = open(os.path.join(store, "out.txt"), "w")
         runs.append(subprocess.Popen([args.lucerna, os.path.join(game, "main.nox"), "--store", store], stdout=out, stderr=subprocess.STDOUT, env=env))
         seed += count
-    for run in runs:
-        run.wait()
+    # An error of the script leaves the engine waiting: such a run is
+    # stopped, and the summary says its report is missing.
+    while any(run.poll() is None for run in runs):
+        time.sleep(2)
+        for i, run in enumerate(runs):
+            out = open(os.path.join(root, "s%d" % i, "out.txt"), errors="replace").read()
+            if run.poll() is None and out.startswith("Error ("):
+                print("run %d stopped: %s" % (i, out.split("\n")[0]))
+                run.terminate()
     lines, extra, counts = summary(root, args.jobs, args.tally)
     open(os.path.join(root, "summary.txt"), "w").write("\n".join(lines) + "\n")
     open(os.path.join(root, "counts.txt"), "w").write("\n".join(counts) + "\n")

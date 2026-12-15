@@ -5,6 +5,11 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.99.11 (2026-12-15)
+
+- Avernus: the hero's health shows in colour. The hero's sign on the map and in the sidebar, and the health bar with it, go from green through lime, yellow and orange to red as health is lost, in five steps (`ui.HEALTH`)
+- Avernus: a message has a colour by its kind, and still fades with its age (`ui.TONES`): one that cries out ("!", the mark of danger in the texts) is red, good news is green (a wound healed, a harm gone, a good condition, a move learned, an item identified), a deed done and the escape are gold, the rest stays white and grey. `Log.note(text, kind)`, `Game.cheer` and `Game.glad` say good news
+
 ## 0.99.10 (2026-12-15)
 
 - Avernus: the end of a game sums it up in a few numbers (monsters killed, potions drunk, scrolls read, secrets found, the lowest health), above the deeds done; they come from the same counts the measuring keeps

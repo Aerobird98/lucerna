@@ -86,7 +86,7 @@ events.listen(fun(game, what, actor, about) {
     if key in game.deeds or not DEEDS[key].when(game, actor, about, game.noted) { continue; }
     game.deeds->push(key);
     game->happen("deed", nil, [deed = key]);
-    game.log->add(texts.fill("message.deed", [name = DEEDS[key].name]));
+    game.log->note(texts.fill("message.deed", [name = DEEDS[key].name]), "deed");
   }
 });
 
