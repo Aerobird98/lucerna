@@ -1,0 +1,75 @@
+// The check of tools/sizes.py: the game laid out on grids of many sizes,
+// with every screen drawn on each, and all that is drawn looked at.
+// Nothing may be written off the grid, and no text over another text:
+// the writing of the copy goes through probe.nox for that. This file is
+// put into the copy of main.nox, before screen.run, and its `sized` runs
+// before every update.
+
+// The grids, for both inputs: the smallest of each shape, a cell more
+// and a cell fewer, squares, and the wide and tall ones of real screens.
+def SIZES = [
+  keys = [[80, 34], [81, 35], [79, 34], [80, 33], [40, 42], [41, 43], [40, 41], [39, 60], [60, 60], [100, 40], [120, 67], [160, 45], [240, 67], [45, 80], [67, 120], [50, 50]],
+  finger = [[60, 27], [61, 28], [59, 27], [60, 26], [33, 48], [34, 49], [33, 47], [32, 70], [40, 40], [73, 33], [80, 45], [97, 45], [128, 60], [33, 73], [45, 80], [60, 100]]
+];
+// What is done before each picture: keys, or a function.
+def SCENES = [
+  ["title", fun() { }],
+  ["map", fun() {
+    key("enter"); key("enter");
+    stats.afflict(game.hero, "poisoned", 20);
+    stats.afflict(game.hero, "slowed", 20);
+    stats.afflict(game.hero, "confused", 20);
+  }],
+  ["pack", fun() { key("i"); }],
+  ["item", fun() { key("enter"); }],
+  ["sheet", fun() { key("escape"); key("escape"); key("c"); }],
+  ["level", fun() { key("escape"); menu = [mode = "sheet", who = nil, traps = 3]; }],
+  ["moves", fun() { key("escape"); key("a"); }],
+  ["known", fun() { key("escape"); key("shift+d"); }],
+  ["help", fun() { key("escape"); key("shift+/"); }],
+  ["log", fun() { key("escape"); key("m"); }],
+  ["look", fun() { key("escape"); key("v"); }],
+  ["pause", fun() { key("escape"); key("escape"); }],
+  ["ending", fun() { key("escape"); game.hero.hp = 0; game.hero.killer = game.hero; game.over = true; }],
+  ["ended", fun() { }]
+];
+
+var failed = 0;
+var grid = 0;         // Which grid is up, counted over both inputs,
+var scene = -1;       // and which scene of it was drawn last.
+var grids = [];
+for input, sizes in SIZES {
+  for size in sizes { grids->push([input, size[0], size[1]]); }
+}
+
+fun sized() {
+  if scene >= 0 {
+    // The picture of the last scene has been drawn: what of it?
+    var at = grids[grid];
+    var name = "%(at[0]) %(at[1])x%(at[2]) %(ui.arranged().shape) %(SCENES[scene][0])";
+    var faults = probe.found();
+    if #faults == 0 {
+      print("ok", name);
+    } else {
+      failed += 1;
+      for what in faults { print("FAIL", name, what); }
+    }
+  }
+  scene += 1;
+  if scene == #SCENES {
+    scene = 0;
+    grid += 1;
+    if grid == #grids {
+      print("SIZES DONE", failed);
+      screen.quit();
+      return;
+    }
+  }
+  if scene == 0 {
+    var at = grids[grid];
+    menu = [mode = "title", cursor = 0];
+    lay(at[0], at[1], at[2], true);
+  }
+  probe.begin(shape.cols, shape.rows);
+  SCENES[scene][1]();
+}
