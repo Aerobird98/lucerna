@@ -1,0 +1,106 @@
+// The sight of what happens, after the effects of Bob Nystrom's Hauberk:
+// a sign on a cell for a moment, where the hero sees it. Each is an
+// entry of SIGHTS under the event it shows (events.nox), a function of
+// (game, actor, about) that shows effects of the loop (turn.Missile, a
+// sign on a cell or along a path; turn.Curtain). They are only to be
+// seen: no rule asks about them, their chance is the looks' own
+// (game.sparks), the turns wait for them (so they are short:
+// rules.pace.sight), and none shows in a game played unwatched. Another
+// sight is another line here.
+import events;
+import turn;
+import palette;
+import rules;
+import math;
+
+def PACE = rules.pace.sight;
+
+// A sign on a cell of the level for a while, after a wait; nothing where
+// the cell is not on the screen.
+fun sign(game, x, y, glyph, color, wait, seconds) {
+  var at = game->onScreen(x, y);
+  if game->onLevel(at[0], at[1]) == nil { return; }
+  var one = turn.Missile([at], glyph, color, seconds);
+  one.wait = wait;
+  game.loop->show(one);
+}
+
+// The cells of a straight line from one cell to another, without the first.
+fun line(x0, y0, x1, y1) {
+  var steps = math.max(math.abs(x1 - x0), math.abs(y1 - y0));
+  return for i in range(1, steps + 1) { [math.round(x0 + (x1 - x0) * i / steps), math.round(y0 + (y1 - y0) * i / steps)] };
+}
+
+def SIGHTS = [
+  // A monster notices the hero: "!" in its place.
+  notices = fun(game, actor, about) {
+    if game->sees(actor) { sign(game, actor.x, actor.y, "!", palette.white, 0, PACE.sign); }
+  },
+  // Fear takes someone: a golden "!", twice.
+  afflicted = fun(game, actor, about) {
+    if about.condition != "frightened" or not game->sees(actor) { return; }
+    for i in range(2) { sign(game, actor.x, actor.y, "!", palette.gold3, i * PACE.blink * 2, PACE.blink); }
+  },
+  // Someone is healed: green lines around it.
+  heals = fun(game, actor, about) {
+    if not game->sees(actor) { return; }
+    for at in [[-1, 0, "-"], [1, 0, "-"], [0, -1, "|"], [0, 1, "|"]] {
+      sign(game, actor.x + at[0], actor.y + at[1], at[2], palette.green3, 0, PACE.sign);
+    }
+  },
+  // Someone is elsewhere at once: drops fly from where it was to where
+  // it is, one after the other.
+  teleported = fun(game, actor, about) {
+    var from = about.from;
+    if actor != game.hero and game.seen->get(from[0], from[1]) != 1 and not game->sees(actor) { return; }
+    var path = for cell in line(from[0], from[1], actor.x, actor.y) { game->onScreen(cell[0], cell[1]) };
+    path = for at in path { if game->onLevel(at[0], at[1]) != nil { at } };
+    if #path == 0 { return; }
+    var colors = [palette.sky3, palette.blue3, palette.violet3, palette.grey4];
+    for i, color in colors {
+      var drop = turn.Missile(path, "•", color, PACE.flight / #path);
+      drop.wait = i * PACE.flight / 8;
+      game.loop->show(drop);
+    }
+  },
+  // A map is read: what it shows comes to be seen outward from the hero.
+  mapped = fun(game, actor, about) {
+    var cells = [];
+    for cell in about.cells {
+      var at = game->onScreen(cell[0], cell[1]);
+      if game->onLevel(at[0], at[1]) == nil { continue; }
+      var far = math.max(math.abs(cell[0] - actor.x), math.abs(cell[1] - actor.y));
+      cells->push([at[0], at[1], math.min(PACE.map, far * PACE.mapStep)]);
+    }
+    if #cells > 0 { game.loop->show(turn.Curtain(cells)); }
+  },
+  // A howl: ">!<" where it comes from.
+  makes = fun(game, actor, about) {
+    if about.move != "howl" or not game->sees(actor) { return; }
+    sign(game, actor.x, actor.y, "!", palette.sky3, 0, PACE.sign);
+    sign(game, actor.x - 1, actor.y, ">", palette.sky3, 0, PACE.sign);
+    sign(game, actor.x + 1, actor.y, "<", palette.sky3, 0, PACE.sign);
+  },
+  // A bell rings: the same in gold, where it was set off.
+  alarm = fun(game, actor, about) {
+    if about == nil or game.seen->get(about.x, about.y) != 1 { return; }
+    for at in [[-1, ">"], [1, "<"]] { sign(game, about.x + at[0], about.y, at[1], palette.gold3, 0, PACE.sign); }
+  }
+];
+
+events.listen(fun(game, what, actor, about) {
+  if what == nil or SIGHTS[what] == nil or game.simulated or game.seek != nil { return; }
+  SIGHTS[what](game, actor, about);
+});
+
+// The sign of something shot, by the way it flies from one cell to
+// another: a line that way.
+fun flying(x0, y0, x1, y1) {
+  var dx = x1 - x0;
+  var dy = y1 - y0;
+  if math.abs(dx) >= 2 * math.abs(dy) { return "-"; }
+  if math.abs(dy) >= 2 * math.abs(dx) { return "|"; }
+  return if dx * dy > 0 { "\\" } else { "/" };
+}
+
+return [SIGHTS = SIGHTS, flying = flying];

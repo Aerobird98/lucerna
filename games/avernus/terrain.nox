@@ -192,7 +192,7 @@ fun trip(game, actor, key, you, it) {
   var y = actor.y;
   var trap = TRAPS[key];
   var hero = actor == game.hero;
-  game->happen(if trap.alarm == true { "alarm" } else { "trap" }, if trap.alarm == true { nil } else { actor }, nil);
+  game->happen(if trap.alarm == true { "alarm" } else { "trap" }, if trap.alarm == true { nil } else { actor }, [x = x, y = y]);
   if trap.gas != nil {
     release(game, trap.gas, x, y, rules.terrain.trapGas);
     game->report(actor, texts.fill("message.trap.gas.%(you)", [gas = GASES[trap.gas].name]), texts.fill("message.trap.gas.%(it)", [Actor = actor.Name, gas = GASES[trap.gas].name]));
@@ -210,7 +210,7 @@ fun trip(game, actor, key, you, it) {
         if monster.asleep { monster->wake(game); }
         // They come for the hero who rang it; a monster's own misstep
         // tells them nothing.
-        if hero { monster->spot(x, y); }
+        if hero { monster->spot(game, x, y); }
       }
     }
   }
@@ -229,6 +229,7 @@ fun pod(game, actor) {
   for other in [game.hero] .. game.monsters {
     if not other->alive() or math.max(math.abs(other.x - x), math.abs(other.y - y)) > 1 or other->whole() { continue; }
     other->heal(BLOODWORT.heal);
+    game->happen("heals", other, nil);
     game->report(other, texts.get("message.bloodwort.heal.you"), texts.fill("message.bloodwort.heal.it", [Actor = other.Name]));
   }
 }
