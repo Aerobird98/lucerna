@@ -313,6 +313,8 @@ var pointer = nil;   // The level cell under it, if it is on the map.
 fun ground(x, y) {
   var tile = game.level->tile(x, y);
   if tile == level.TRAP { return terrain.TRAPS[game.level.traps[terrain.index(game.level, x, y)]].name; }
+  var mark = game.level->mark(x, y);
+  if mark != nil { return mark.name; }
   return level.NAMES[tile];
 }
 
@@ -1192,7 +1194,12 @@ fun draw() {
         var trap = ui.trapLook(map.traps[terrain.index(map, x, y)]);
         if trap != nil { look = [trap[0], trap[1], nil]; }
       }
+      // What lies on the floor only to be seen, and blood.
+      var mark = map->mark(x, y);
+      if mark != nil { look = [mark.sign, mark.color, nil]; }
       if seen->get(x, y) == 1 {
+        // (Blood shows only in sight: what is remembered is grey.)
+        if look[2] == nil and map->stained(x, y) { look = [look[0], look[1], palette.blood]; }
         // Seeing things, the colours dance: one cell in three, a few times
         // a second.
         var color = if dreaming and (x * 7 + y * 13 + beat) % 3 == 0 { RAINBOW[(x * 31 + y * 17 + beat * 5) % #RAINBOW] } else if under { WAVES[(x * 3 + y * 5 + beat) % #WAVES] } else { look[1] };

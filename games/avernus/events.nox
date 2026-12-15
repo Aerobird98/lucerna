@@ -46,6 +46,11 @@ fun tell(game, what, actor, about) {
   for listener in LISTENERS { listener(game, what, actor, about); }
 }
 
+// The sight of it: drops fly where someone dies (Game.splash).
+listen(fun(game, what, actor, about) {
+  if what == "dies" or what == "death" { game->splash(if what == "death" { game.hero } else { actor }); }
+});
+
 // The sound of it, if it has one (sounds.SOUNDS), heard if the hero sees
 // the actor or there is none.
 listen(fun(game, what, actor, about) {

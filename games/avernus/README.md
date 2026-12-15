@@ -96,7 +96,13 @@ start (`replay`), at any speed, forward and back.
   thing, a gas or water (`CASKS` in `terrain.nox`). A bolt of repulsion
   rolls one away. What stands about on
   a level is a line of `STREWN` in `level.nox`; the cobwebs of a cave are
-  one of its mood.
+  one of its mood, and a style has its own (`strewn` in `STYLES`):
+  statues in the corners of halls, cobwebs in caves.
+- **What is only to be seen** (`DECOR` in `level.nox`): bones in a crypt
+  and in a nest, rubble in a ruin, and the scorched floor where something
+  burned down. It lies on bare floor, is in no one's way, and no rule
+  asks about it. Blood stays where one of flesh was struck, as a darker
+  floor, while it is in sight.
 - **Chests** in the corners of rooms, opened by walking into them, with
   a thing in each; some have a trap in the lock, and one bound in iron
   wants a key from elsewhere on the level and keeps more. They are
