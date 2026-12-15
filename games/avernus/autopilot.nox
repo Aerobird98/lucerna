@@ -525,7 +525,14 @@ class Auto is Pilot {
     if map->tile(hero.x, hero.y) == level.DEEP {
       var dry = tactics.ashore(game, hero);
       self.doing = "swimming ashore";
-      return if dry != nil { dry } else { actions.Rest() };
+      if dry != nil { return dry; }
+      // Someone stands in the way out: it strikes at whoever is beside it.
+      for monster in game.monsters {
+        if monster->alive() and math.abs(monster.x - hero.x) <= 1 and math.abs(monster.y - hero.y) <= 1 {
+          return actions.Walk(monster.x - hero.x, monster.y - hero.y);
+        }
+      }
+      return actions.Rest();
     }
     // What it has learned and would do better with than with a move it
     // uses, it takes into use (moves.better), when nothing is in sight.
