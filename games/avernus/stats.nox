@@ -226,7 +226,13 @@ fun tick(game, actor) {
 // Whether the actor heals by itself now.
 fun heals(actor) { return not has(actor, "poisoned"); }
 
+// Once a turn of the actor's own, after its turns are counted: a wound
+// closes by a point every `regen` turns, for the hero and a monster alike.
+fun mend(actor) {
+  if actor.turns % math.max(1, math.round(actor.regen)) == 0 and not actor->whole() and heals(actor) { actor->heal(1); }
+}
+
 return [
   CONDITIONS = CONDITIONS, has = has, refresh = refresh, afflict = afflict, cure = cure,
-  tick = tick, heals = heals, Actor = Actor, Condition = Condition
+  tick = tick, heals = heals, mend = mend, Actor = Actor, Condition = Condition
 ];
