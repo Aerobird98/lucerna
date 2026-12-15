@@ -58,7 +58,7 @@ heart over it when they are near. The title screen and the end of a game
 have a tune; F6 chooses where music plays: on those screens, everywhere
 (a quiet tune under the dungeon too), or nowhere.
 
-F3 changes between the two layouts, and
+F3 changes between the three layouts, and
 F5 loads the game's scripts again.
 
 The game saves itself as it goes and when it is left, and goes on from
@@ -199,12 +199,18 @@ python3 games/avernus/art/sounds.py
 ## Layouts and controllers
 
 Avernus lays its screen out by data (`LAYOUTS` in `ui.nox`):
-a desk, for keys and a mouse, and a hand, for a phone held sideways and
-played with a finger. The hand has fewer and so larger cells, a column of
-big buttons with pictures right of the map, lines in its screens that are
-three rows tall, and screens that take the whole window. On Android its
-grid grows to fill the screen, by `screen.display()`. F3, or the line of
-the menu, changes between the two anywhere, and the choice is kept.
+a desk, for keys and a mouse, and two for a finger: a hand, for a phone
+held sideways, and a tall one, for a phone held upright. The hand has
+fewer and so larger cells, a column of big buttons with pictures right of
+the map, lines in its screens that are three rows tall, and screens that
+take the whole window. The tall one has no columns beside the map: the
+hero and the monsters in sight are above it, side by side, and the
+buttons under it, three in a row. All three show the same parts, drawn
+by the same code (`status`, `state`, `sighted`, `told` and `buttons` in
+`ui.nox`); a layout only says where they go. On Android the grid grows to
+fill the screen, by `screen.display()`, and turning the phone changes
+between the hand and the tall one. F3, or the line of the menu, goes
+through the layouts anywhere, and the choice is kept.
 
 A controller plays all of it. On the map the left stick and the D-pad
 walk, the right stick looks around, and the commands have their buttons
