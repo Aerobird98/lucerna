@@ -13,6 +13,8 @@ A game of Avernus can have no hero at all (step H4, the last of a core that take
 - `turn.Loop`: with no actor that takes orders the loop has nobody to wait for, and runs one round at each `update`
 - The level is drawn by one function for any game and any part of the grid (`view.draw` in the new `view.nox`): the game played and the one behind the title show by the same code, so the creatures behind the title now move in the light of the place. `backdrop.nox` lost its hero buried in the rock, its own sight and its own drawing
 - What was written for the one hero goes by the list of heroes: who stands on a cell, whom a bolt or a splash reaches, who learns an item by seeing it used. Deeds are a hero's: a game with none has none
+- Fixed: the auto pilot counted a creature across a cut corner (two holes of a chasm between them) as one to fight, though neither could strike the other, and stood there for ever. One beside it is one a blow lands on (`autopilot.beside`)
+- `tools/measure.py --first N` starts the measure from any seed
 
 ## 0.99.35 (2026-12-15)
 
