@@ -84,9 +84,19 @@ fun explore(game, gather, cost) {
     }
   }
   var key = items.keyOf(hero);
+  var breaker = items.breakerOf(hero);
   for i, machine in map.machines {
-    if machine.vault != true { continue; }
     var gate = machine.gate;
+    // A barricade in sight is a way in for one who carries a pickaxe.
+    if gather and breaker != nil and gate != nil and map->tile(gate[0], gate[1]) == level.BARRICADE and map->known(gate[0], gate[1]) {
+      if not own {
+        cost = cost->copy();
+        own = true;
+      }
+      cost->set(gate[0], gate[1], 1);
+      goals->set(gate[0], gate[1], 0);
+    }
+    if machine.vault != true { continue; }
     if gather and key != nil and map->tile(gate[0], gate[1]) == level.LOCKED and map->known(gate[0], gate[1]) {
       if not own {
         cost = cost->copy();
