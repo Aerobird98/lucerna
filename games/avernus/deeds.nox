@@ -109,6 +109,31 @@ events.listen(fun(game, what, actor, about) {
   store.write(KEPT, json.encode(list));
 });
 
+// The games ever ended, in numbers: another file of the store, kept as
+// the deeds are: [games, won, deepest, killers = [name = how often]].
+def RECORD = "avernus.record";
+fun record() {
+  var text = store.read(RECORD);
+  var all = nil;
+  if text != nil { try { all = json.decode(text); } else e { all = nil; } }
+  if type(all) != "map" or type(all.killers) != "map" { all = [games = 0, won = 0, deepest = 0, killers = [=]]; }
+  return all;
+}
+events.listen(fun(game, what, actor, about) {
+  if what != "death" and what != "win" { return; }
+  if game.simulated or game.restoring or game.watching or game.seek != nil { return; }
+  var all = record();
+  all.games = (all.games or 0) + 1;
+  all.deepest = math.max(all.deepest or 0, game.level.depth);
+  if what == "win" {
+    all.won = (all.won or 0) + 1;
+  } else {
+    var by = if about.by == nil { texts.get("ending.something") } else if about.by == game.hero { texts.get("ending.ownHand") } else { texts.unmet(about.by.name) };
+    all.killers[by] = (all.killers[by] or 0) + 1;
+  }
+  store.write(RECORD, json.encode(all));
+});
+
 // A game in a few numbers, for its end: the lines to read, those that
 // are nothing left out. They come from what was
 // noted and from the counts the measuring keeps (Game.tally).
@@ -133,4 +158,4 @@ fun sum(game) {
   return lines;
 }
 
-return [DEEDS = DEEDS, ORDER = ORDER, sum = sum, kept = kept];
+return [DEEDS = DEEDS, ORDER = ORDER, sum = sum, kept = kept, record = record];

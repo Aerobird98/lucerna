@@ -805,6 +805,14 @@ fun deedsScreen(menu, cols, rows) {
     var deed = deeds.DEEDS[key];
     lines->push([texts.fill("title.deed", [name = deed.name, about = deed.about]), if key in done { palette.gold3 } else { palette.grey2 }]);
   }
+  // And the games ever ended, in numbers.
+  var all = deeds.record();
+  if all.games > 0 {
+    lines ..= [["", nil], [texts.fill("title.games", [games = all.games, won = all.won]), palette.grey3], [texts.fill("title.deepest", [depth = all.deepest]), palette.grey3]];
+    var worst = nil;
+    for killer, count in all.killers { if worst == nil or count > all.killers[worst] { worst = killer; } }
+    if worst != nil { lines->push([texts.fill("title.killer", [killer = worst, count = all.killers[worst]]), palette.grey3]); }
+  }
   var width = math.min(cols - 4, 60);
   box((cols - width) \ 2, math.max(1, (rows - #lines - 2) \ 2), width, lines, menu, nil);
 }
