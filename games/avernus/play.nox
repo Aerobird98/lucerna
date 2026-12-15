@@ -161,6 +161,7 @@ class Hero is stats.Actor {
 
   fun hurt(self, game, damage, by) {
     self.hp = math.max(0, self.hp - damage);
+    if damage > 0 { game->happen("wounded", self, [damage = damage, by = by]); }
     if self.hp == 0 { self.killer = by; }
   }
 
@@ -536,7 +537,7 @@ class Game {
     if actor == self.hero {
       var burdened = if actor.load > actor.strength { texts.get("message.pickUp.burdened") } else { "" };
       self.log->add(texts.sentences([texts.fill("message.pickUp.you", [item = held->name(self.lore), place = ui.label(actor.backpack->find(held))]), ready, burdened]));
-      self->happen("pickup", actor, nil);
+      self->happen("pickup", actor, [item = held.key]);
     } else if self->sees(actor) {
       self->say(texts.fill("message.pickUp.it", [Actor = actor.Name, name = name]));
     }
@@ -1389,6 +1390,7 @@ class Game {
   // alike. Gives whether it is news to the hero.
   fun witnessItem(self, user, item, x, y) {
     var news = self->seesCell(self.hero, x, y) and not self.lore->knows(item.key);
+    if news { self->happen("identified", self.hero, [item = item.key]); }
     if user != nil { user.lore->learn(item.key); }
     for watcher in [self.hero] .. self.monsters {
       if watcher != user and watcher->alive() and self->seesCell(watcher, x, y) { watcher.lore->learn(item.key); }
@@ -1593,7 +1595,7 @@ class Game {
       self.over = true;
       self->save();
       self->say(texts.fill("message.game.die", [depth = self.level.depth]));
-      self->happen("death", nil, nil);
+      self->happen("death", nil, [by = self.hero.killer, depth = self.level.depth]);
     }
   }
 
@@ -1610,7 +1612,7 @@ class Game {
       self.won = true;
       self->save();
       self->say(texts.get("message.game.win"));
-      self->happen("win", nil, nil);
+      self->happen("win", nil, [turns = self.hero.turns]);
       return;
     }
     // A key stays on its level.
@@ -1622,7 +1624,7 @@ class Game {
     self->enter(self.level.depth + 1);
     self->say(texts.fill("message.game.descend", [depth = self.level.depth]));
     if level.MOODS[self.level.mood].says != nil { self->say(level.MOODS[self.level.mood].says); }
-    self->happen("stairs", nil, nil);
+    self->happen("stairs", nil, [depth = self.level.depth]);
     self->watch();
   }
 
@@ -1706,6 +1708,7 @@ class Game {
       item.seen = true;
       // What lies on an altar is known at sight.
       if self.level->tile(item.x, item.y) == level.ALTAR {
+        if not self.lore->knows(item.key) { self->happen("identified", self.hero, [item = item.key]); }
         self.lore->learn(item.key);
         item.revealed = true;
       }

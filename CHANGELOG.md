@@ -5,6 +5,10 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.99.8 (2026-12-15)
+
+- Avernus: more is told as events, for what is to listen later (deeds, feedback), with nothing changed in play: `wounded` (who, how much, by whom or what), `learns` (a move), `identified` (a kind of item the hero comes to know), and `dies`, `death`, `win`, `stairs` and `pickup` say what they are about (by whom, how deep, which item). `events.nox` lists them
+
 ## 0.99.7 (2026-12-15)
 
 - Avernus: one rule of healing for everyone. A wound closes by a point every `regen` turns of one's own (`stats.mend`), for the hero and a monster alike; a monster used to count its turns unhurt too, and so had the first point back at once. Games saved by an earlier version are not continued
