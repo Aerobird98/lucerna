@@ -5,6 +5,15 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.99.31 (2026-12-15)
+
+The layouts of Avernus are counted from their parts (steps R3 and R12 of the responsive layout):
+
+- A shape of the screen is a grid of tracks around the map (`left`, `right`, `head`, `foot` in `ui.INPUTS`), each a list of the parts in it; one function draws them all (`ui.parts`, `column`) in place of the sidebar and the header
+- A part says the fewest rows it looks right in and the most it has use for (`ui.needs`); the rows of a track, the smallest grid of a shape and the smallest window come from these (`ui.measured`, `ui.least`), no longer set by hand
+- What a grid has over its smallest goes to the map, but for a share the left column and the head take until they have all they have use for (`ui.SHARE`): a tall phone lists every monster in sight above the map, a wide window has a wider sidebar
+- What is on the hero shows under its health, as under a monster's; the moves it keeps ready follow
+
 ## 0.99.30 (2026-12-15)
 
 The line of the level says more in Avernus, and opens a sheet of the level (step R11 of the responsive layout):

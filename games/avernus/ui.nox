@@ -70,69 +70,6 @@ fun wrap(text, width) {
 // How many monsters in view the sidebar lists; a click on one opens its sheet.
 def LISTED = 4;
 
-// How the screen is laid out is two questions. What it is played with
-// (`INPUTS`): keys and a mouse, or a finger, which wants lines to choose
-// that are `tall` and buttons to `press` of three rows, and has a button
-// for everything (`touch`). And the shape of the grid: `wide`, with the
-// parts of the sidebar in a column `left` of the map (and the finger's
-// buttons `right` of it), or `upright`, with them in `head` rows between
-// the log and the map and the commands in `foot` rows under it. Each
-// shape says the fewest `cols` and `rows` it can be laid out on, the rows
-// of the `log`, and whether a screen takes the whole grid (`cover`) or
-// only the map's part. `scale` is how many pixels a pixel of the sheet
-// takes when the window is the game's to size. All of them show the same
-// parts, drawn by the same code.
-def INPUTS = [
-  keys = [
-    scale = 2, tall = 1, press = 1, touch = false, per = 2,
-    wide = [cols = 80, rows = 34, left = 20, right = 0, log = 3, head = 0, foot = 0, cover = false],
-    upright = [cols = 40, rows = 44, left = 0, right = 0, log = 3, head = 9, foot = 8, cover = true]
-  ],
-  finger = [
-    scale = 3, tall = 3, press = 3, touch = true, per = 3,
-    wide = [cols = 60, rows = 27, left = 14, right = 10, log = 2, head = 0, foot = 0, cover = true],
-    upright = [cols = 33, rows = 50, left = 0, right = 0, log = 3, head = 9, foot = 12, cover = true]
-  ]
-];
-
-// Whether a grid has room for a shape of an input.
-fun fits(input, shape, cols, rows) {
-  var least = INPUTS[input][shape];
-  return cols >= least.cols and rows >= least.rows;
-}
-
-// The layout of an input on a grid: the wide shape where the grid is
-// wider than tall and has room for it, else the upright one if it has
-// room for that; the wide one if for neither.
-fun laidOut(input, cols, rows) {
-  var kind = INPUTS[input];
-  var shape = if fits(input, "wide", cols, rows) and (cols > rows or not fits(input, "upright", cols, rows)) {
-    "wide"
-  } else if fits(input, "upright", cols, rows) {
-    "upright"
-  } else {
-    "wide"
-  };
-  var place = kind[shape];
-  return [
-    name = input, shape = shape, scale = kind.scale, tall = kind.tall, press = kind.press, touch = kind.touch, per = kind.per,
-    cols = place.cols, rows = place.rows, left = place.left, right = place.right, log = place.log, head = place.head, foot = place.foot, wide = place.cover
-  ];
-}
-var layout = laidOut("keys", 80, 34);
-
-// The screen as it is laid out now, for all that place things on it:
-// `cols` and `rows` of cells, the `sidebar` left of the map and the
-// buttons `right` of it, the rows of the `log`, the row the map begins
-// at (`top`) and the rows under it (`foot`), and what is left for the
-// map, `width` by `height`. main.nox sets it (arrange).
-def FRAME = [cols = 80, rows = 34, sidebar = 20, right = 0, log = 3, top = 3, foot = 0, width = 60, height = 31];
-fun arrange(input, cols, rows) {
-  layout = laidOut(input, cols, rows);
-  return layout;
-}
-fun arranged() { return layout; }
-
 // The icon of a command is a sign of the font: a string, or with its
 // colour a list of the two.
 fun sign(icon) {
@@ -166,6 +103,154 @@ def COMMANDS = [
   [id = "help", keys = ["shift+/", "shift+slash", "?", "f1"], show = "?", side = false, hand = false],
   [id = "menu", keys = ["escape"], pad = ["pad_start"], show = "esc", side = true, icon = "≡", hand = true]
 ];
+
+// How the screen is laid out is two questions. What it is played with
+// (`INPUTS`): keys and a mouse, or a finger, which wants lines to choose
+// that are `tall` and buttons to `press` of three rows, and has a button
+// for everything (`touch`). And the shape of the grid: `wide` or
+// `upright`. A shape is a grid of tracks around the map, and says which
+// parts go where: a column `left` of the map, `side` cells wide (the
+// fewest and the most), a column `right` of it, `edge` cells wide,
+// columns side by side in the `head` between the log and the map, and
+// the `foot` under it, where commands go `per` in a row. The map says
+// the fewest cells it is worth showing in (`map`), and the rows of the
+// `log` and whether a screen takes the whole grid (`cover`) are the
+// shape's too. Nothing else is counted by hand: the rows of a track are
+// what its parts need (`needs`), the fewest cells of a shape are the sum
+// of its tracks (`measured`), and the cells a grid has over that go to
+// the map, but for a share that the left column and the head take until
+// they have the most they have use for (`SHARE`). `scale` is how many
+// pixels a pixel of the sheet takes, and `open` the grid of the window,
+// when the window is the game's to size. All of them show the same
+// parts, drawn by the same code (`parts`).
+def INPUTS = [
+  keys = [
+    scale = 2, tall = 1, press = 1, touch = false, per = 2, open = [80, 34],
+    wide = [
+      side = [20, 26], edge = 0, log = 3, map = [60, 31], cover = false,
+      left = ["status", "hero", "slots", "sighted", "told", "commands"], right = [], head = [], foot = []
+    ],
+    upright = [
+      side = [0, 0], edge = 0, log = 3, map = [40, 24], cover = true,
+      left = [], right = [], head = [["status", "hero"], ["slots", "sighted"]], foot = ["told", "commands"]
+    ]
+  ],
+  finger = [
+    scale = 3, tall = 3, press = 3, touch = true, per = 3, open = [60, 27],
+    wide = [
+      side = [14, 20], edge = 10, log = 2, map = [36, 25], cover = true,
+      left = ["status", "hero", "slots", "sighted", "told"], right = ["commands"], head = [], foot = []
+    ],
+    upright = [
+      side = [0, 0], edge = 0, log = 3, map = [33, 26], cover = true,
+      left = [], right = [], head = [["status", "hero"], ["slots", "sighted"]], foot = ["told", "commands"]
+    ]
+  ]
+];
+// Of the cells over, one in so many goes to the left column, and one in
+// so many rows to the head.
+def SHARE = [side = 4, head = 2];
+
+// The rows a part takes, [the fewest it looks right in, the most it has
+// use for]: where the hero is (the depth and what the place is like),
+// the hero (its entry and a line of what is on it, or three), the moves
+// it keeps ready, the monsters in sight (one at least, an entry and its
+// line each), what is under the pointer, and the commands, `per` in a
+// row.
+fun needs(name, kind, per) {
+  if name == "status" { return [2, 2]; }
+  if name == "hero" { return [3, 5]; }
+  if name == "slots" { return [2 * kind.tall, 2 * kind.tall]; }
+  if name == "sighted" { return [3, 3 * LISTED]; }
+  if name == "told" { return [2, 4]; }
+  var count = 0;
+  for command in COMMANDS {
+    if (if kind.touch { command.hand } else { command.side }) { count += 1; }
+  }
+  var rows = (count + per - 1) \ per * kind.press;
+  return [rows, rows];
+}
+
+// The rows of parts one under the other, a row between two: [fewest, most].
+fun tower(names, kind, per) {
+  var rows = [math.max(0, #names - 1), math.max(0, #names - 1)];
+  for name in names {
+    var need = needs(name, kind, per);
+    rows[0] += need[0];
+    rows[1] += need[1];
+  }
+  return rows;
+}
+
+// What a shape of an input comes to: the fewest `cols` and `rows` it can
+// be laid out on, the rows of its `head` (fewest, most) and of its `foot`.
+fun measured(input, shape) {
+  var kind = INPUTS[input];
+  var place = kind[shape];
+  var head = [0, 0];
+  for names in place.head {
+    var rows = tower(names, kind, 1);
+    head = [math.max(head[0], rows[0] + 1), math.max(head[1], rows[1] + 1)];
+  }
+  var foot = if #place.foot > 0 { tower(place.foot, kind, kind.per)[0] } else { 0 };
+  var beside = math.max(if #place.left > 0 { tower(place.left, kind, 1)[0] + 2 } else { 0 }, tower(place.right, kind, 1)[0]);
+  return [
+    cols = place.side[0] + place.map[0] + place.edge,
+    rows = math.max(beside, place.log + head[0] + place.map[1] + foot),
+    head = head, foot = foot
+  ];
+}
+
+// Whether a grid has room for a shape of an input.
+fun fits(input, shape, cols, rows) {
+  var needed = measured(input, shape);
+  return cols >= needed.cols and rows >= needed.rows;
+}
+
+// The smallest grid an input can be laid out on at all, [cols, rows]:
+// the window is never smaller.
+fun least(input) {
+  var wide = measured(input, "wide");
+  var upright = measured(input, "upright");
+  return [math.min(wide.cols, upright.cols), math.min(wide.rows, upright.rows)];
+}
+
+// The layout of an input on a grid: the wide shape where the grid is
+// wider than tall and has room for it, else the upright one if it has
+// room for that; the wide one if for neither. Its tracks have their
+// fewest cells and their share of what the grid has over.
+fun laidOut(input, cols, rows) {
+  var kind = INPUTS[input];
+  var shape = if fits(input, "wide", cols, rows) and (cols > rows or not fits(input, "upright", cols, rows)) {
+    "wide"
+  } else if fits(input, "upright", cols, rows) {
+    "upright"
+  } else {
+    "wide"
+  };
+  var place = kind[shape];
+  var needed = measured(input, shape);
+  var spare = [math.max(0, cols - needed.cols), math.max(0, rows - needed.rows)];
+  return [
+    name = input, shape = shape, scale = kind.scale, tall = kind.tall, press = kind.press, touch = kind.touch, per = kind.per,
+    cols = needed.cols, rows = needed.rows, log = place.log, wide = place.cover, place = place,
+    left = place.side[0] + math.min(place.side[1] - place.side[0], spare[0] \ SHARE.side), right = place.edge,
+    head = needed.head[0] + math.min(needed.head[1] - needed.head[0], spare[1] \ SHARE.head), foot = needed.foot
+  ];
+}
+var layout = laidOut("keys", 80, 34);
+
+// The screen as it is laid out now, for all that place things on it:
+// `cols` and `rows` of cells, the `sidebar` left of the map and the
+// buttons `right` of it, the rows of the `log`, the row the map begins
+// at (`top`) and the rows under it (`foot`), and what is left for the
+// map, `width` by `height`. main.nox sets it (arrange).
+def FRAME = [cols = 80, rows = 34, sidebar = 20, right = 0, log = 3, top = 3, foot = 0, width = 60, height = 31];
+fun arrange(input, cols, rows) {
+  layout = laidOut(input, cols, rows);
+  return layout;
+}
+fun arranged() { return layout; }
 
 // What the game was played with last: "keys", "pad" (a controller) or
 // "touch". The hints beside what can be chosen follow it: the key, the
@@ -568,23 +653,32 @@ fun place(game) {
   return words->join(" ");
 }
 
-// Where the hero is, and the hero.
+// Where the hero is: the depth, and what the place is like. A click on
+// it opens the sheet of the level.
 fun status(game, pen) {
-  var hero = game.hero;
   var top = pen.y;
   say(pen, texts.fill("side.depth", [depth = game.level.depth, depths = game.depths]), palette.grey3);
   var where = place(game);
   if where != "" { say(pen, texts.capital(where), palette.grey2); }
   for row in range(top, pen.y) { area(pen.x, row, pen.inner, "sheet:level"); }
-  pen.y += 1;
-  var health = healthLook(hero);
-  entry(pen, heroLook(hero), texts.get("side.you"), hero.hp, hero.maxHp, health[2], health[3], "sheet:hero");
 }
 
-// What the hero has ready and what is on it now: the moves kept, each a
-// button as its number is a key, and its conditions. The rest of what
-// it is and wears is on its sheet.
-fun state(game, pen) {
+// The hero: its entry and, under it as under a monster's, what is on it
+// now. The rest of what it is and wears is on its sheet.
+fun heroPart(game, pen) {
+  var hero = game.hero;
+  var health = healthLook(hero);
+  entry(pen, heroLook(hero), texts.get("side.you"), hero.hp, hero.maxHp, health[2], health[3], "sheet:hero");
+  for condition in hero.conditions {
+    say(pen, texts.fill("side.condition", [name = texts.capital(condition.kind.name), turns = condition.turns]), condition.kind.color);
+  }
+  if hero.load > hero.strength { say(pen, texts.get("side.burdened"), palette.gold3); }
+  if game.level->tile(hero.x, hero.y) == level.DEEP { say(pen, texts.get("side.swimming"), palette.blue2); }
+  if hero.pilot != nil { say(pen, texts.fill("side.pilot", [name = hero.pilot.name]), palette.indigo2); }
+}
+
+// The moves the hero keeps ready, each a button as its number is a key.
+fun slots(game, pen) {
   var hero = game.hero;
   for i, key in hero.slots {
     var lit = false;
@@ -598,12 +692,6 @@ fun state(game, pen) {
     drawHint(pen.x, pen.y + middle, hint, if lit { palette.white } else { palette.grey2 });
     pen.y += layout.tall;
   }
-  for condition in hero.conditions {
-    say(pen, texts.fill("side.condition", [name = texts.capital(condition.kind.name), turns = condition.turns]), condition.kind.color);
-  }
-  if hero.load > hero.strength { say(pen, texts.get("side.burdened"), palette.gold3); }
-  if game.level->tile(hero.x, hero.y) == level.DEEP { say(pen, texts.get("side.swimming"), palette.blue2); }
-  if hero.pilot != nil { say(pen, texts.fill("side.pilot", [name = hero.pilot.name]), palette.indigo2); }
 }
 
 // The health of a monster as it shows: in a guise, on the scale of what
@@ -660,33 +748,61 @@ fun listed(x, y, width, per, commands) {
   }
 }
 
-// The sidebar: the hero, the monsters in sight, the commands of the desk
-// at the bottom and, in the room left, what is under the pointer.
-fun sidebar(game, width, rows, describe, commands) {
-  var pen = [x = 1, y = 1, inner = width - 2];
-  status(game, pen);
-  state(game, pen);
-  // The list never runs into the commands.
-  var top = rows - #commands - 1;
-  pen.y += 1;
-  sighted(game, pen, top);
-  listed(1, top, pen.inner, 1, commands);
-  pen.y += 1;
-  told(describe, pen, top - 1);
+// Parts one under the other, from the pen down to the row `under`, a
+// row between two of them. The commands go at the bottom of the column
+// (in one of their own, from its top): buttons for a finger, lines for
+// keys, `per` in a row. The monsters in sight leave the parts after them
+// the rows they need, and what is under the pointer takes what is left.
+fun column(game, names, pen, under, per, describe, commands) {
+  if "commands" in names {
+    var deep = math.min((#commands + per - 1) \ per * layout.press, under - pen.y);
+    var top = if #names == 1 { pen.y } else { under - deep };
+    if layout.touch {
+      buttons(pen.x - 1, top, (pen.inner + 2) \ per, layout.press, per, commands);
+    } else {
+      listed(pen.x, top, pen.inner, per, commands);
+    }
+    under = top - 1;
+  }
+  var drawn = false;
+  for n, name in names {
+    var from = pen.y;
+    if drawn { pen.y += 1; }
+    var start = pen.y;
+    if name == "status" {
+      status(game, pen);
+    } else if name == "hero" {
+      heroPart(game, pen);
+    } else if name == "slots" {
+      slots(game, pen);
+    } else if name == "sighted" {
+      var kept = 0;
+      for later in names[n + 1:] {
+        if later != "commands" { kept += needs(later, layout, per)[0] + 1; }
+      }
+      sighted(game, pen, under - kept);
+    } else if name == "told" {
+      told(describe, pen, under);
+      pen.y = math.max(pen.y, under);
+    }
+    if pen.y == start { pen.y = from; } else { drawn = true; }
+  }
 }
 
-// The same parts held upright: the hero left and, right of it, what it
-// has ready and the monsters in sight, in the rows between the log and
-// the map; what is under the pointer in the rows under the map.
-fun header(game, y, cols, rows, describe, under, room) {
-  var half = cols \ 2;
-  var left = [x = 1, y = y + 1, inner = half - 2];
-  status(game, left);
-  var right = [x = half + 1, y = y + 1, inner = cols - half - 2];
-  state(game, right);
-  if right.y > y + 1 { right.y += 1; }
-  sighted(game, right, y + rows);
-  told(describe, [x = 1, y = under, inner = cols - 2], under + room);
+// The parts of the screen around the map, each where the shape has it:
+// what is under the pointer is `describe`, and `commands` are those of
+// what the hero is doing.
+fun parts(game, describe, commands) {
+  var place = layout.place;
+  var frame = FRAME;
+  if #place.left > 0 { column(game, place.left, [x = 1, y = 1, inner = frame.sidebar - 2], frame.rows - 1, 1, describe, commands); }
+  if #place.right > 0 { column(game, place.right, [x = frame.cols - frame.right + 1, y = 0, inner = frame.right - 2], frame.rows, 1, describe, commands); }
+  for i, names in place.head {
+    var left = frame.cols * i \ #place.head;
+    var right = frame.cols * (i + 1) \ #place.head;
+    column(game, names, [x = left + 1, y = frame.log + 1, inner = right - left - 2], frame.top, 1, describe, commands);
+  }
+  if #place.foot > 0 { column(game, place.foot, [x = 1, y = frame.rows - frame.foot, inner = frame.cols - 2], frame.rows, layout.per, describe, commands); }
 }
 
 
@@ -1226,4 +1342,4 @@ return [
   page = page, FRAME = FRAME, arrange = arrange, arranged = arranged, INPUTS = INPUTS, fits = fits, buttons = buttons, replayCommands = replayCommands, aimCommands = aimCommands, letterIndex = letterIndex, moves = moves, pause = pause, title = title, replays = replays, seed = seed, focused = focused, focusOn = focusOn, focusOff = focusOff, focusKey = focusKey, focusMove = focusMove, focusDraw = focusDraw, used = used, played = played, heroLook = heroLook, breedLook = breedLook, itemLook = itemLook, trapLook = trapLook, kind = kind, PAD = PAD, helpPages = helpPages, cover = cover, height = height, helpScreen = helpScreen, pointed = pointed, choice = choice, choices = choices, label = label, pages = pages, pick = pick,
   COMMANDS = COMMANDS, sideCommands = sideCommands, REPLAY_COMMANDS = REPLAY_COMMANDS, progress = progress, replayBar = replayBar,
   begin = begin, hit = hit,
-  LISTED = LISTED, Log = Log, sidebar = sidebar, header = header, listed = listed, pack = pack, aiming = aiming, messages = messages, ending = ending, sheet = sheet, deedsScreen = deedsScreen, known = known, kindAt = kindAt, kindPages = kindPages];
+  LISTED = LISTED, Log = Log, parts = parts, least = least, pack = pack, aiming = aiming, messages = messages, ending = ending, sheet = sheet, deedsScreen = deedsScreen, known = known, kindAt = kindAt, kindPages = kindPages];
