@@ -75,8 +75,7 @@ def LISTED = 4;
 // many pixels a pixel of the sheet takes in a window; the columns left
 // and right of the map and the rows of messages above it; how many rows
 // a line that can be chosen takes (`tall`) and a button of the right
-// column (`press`), which is what makes them easy to hit; how many items
-// a page of a list holds; whether the screens take the whole window
+// column (`press`), which is what makes them easy to hit; whether the screens take the whole window
 // (`wide`) or only the map's part; and whether, on a phone, the grid
 // grows to fill the screen (`fill`), `rows` then being the fewest; and
 // whether it is for a finger (`touch`). The one held upright (`tall`) has
@@ -84,9 +83,9 @@ def LISTED = 4;
 // between the log and the map, and the buttons in the `foot` rows under
 // it. All three show the same parts, drawn by the same code.
 def LAYOUTS = [
-  desk = [name = "desk", cols = 80, rows = 34, scale = 2, left = 20, right = 0, log = 3, head = 0, foot = 0, tall = 1, press = 1, page = 20, wide = false, fill = false, touch = false],
-  hand = [name = "hand", cols = 60, rows = 27, scale = 3, left = 14, right = 10, log = 2, head = 0, foot = 0, tall = 3, press = 3, page = 5, wide = true, fill = true, touch = true],
-  tall = [name = "tall", cols = 33, rows = 50, scale = 2, left = 0, right = 0, log = 3, head = 12, foot = 12, tall = 3, press = 3, page = 5, wide = true, fill = true, touch = true]
+  desk = [name = "desk", cols = 80, rows = 34, scale = 2, left = 20, right = 0, log = 3, head = 0, foot = 0, tall = 1, press = 1, wide = false, fill = false, touch = false],
+  hand = [name = "hand", cols = 60, rows = 27, scale = 3, left = 14, right = 10, log = 2, head = 0, foot = 0, tall = 3, press = 3, wide = true, fill = true, touch = true],
+  tall = [name = "tall", cols = 33, rows = 50, scale = 2, left = 0, right = 0, log = 3, head = 12, foot = 12, tall = 3, press = 3, wide = true, fill = true, touch = true]
 ];
 var layout = LAYOUTS.desk;
 
@@ -243,30 +242,36 @@ fun replayCommands() {
 // The pack goes by pages of items, lettered from a on every page: as many
 // as the layout says (see page()).
 def LETTERS = "abcdefghijklmnopqrstuvwxyz";
-fun page() { return layout.page; }
+// The grid has rows for so many lines to choose from, under a heading
+// and above the lines that turn the page and go back; a letter each.
+fun page() {
+  var rows = if layout.wide { FRAME.rows } else { FRAME.height };
+  return math.max(1, math.min(#LETTERS, (rows - 7 - 3 * layout.tall) \ layout.tall));
+}
+def perPage = page;
 
 // Where the i-th item of the pack is: its letter, and its page if not the
 // first.
 fun label(i) {
-  var letter = LETTERS[i % layout.page];
-  var page = i \ layout.page + 1;
+  var letter = LETTERS[i % perPage()];
+  var page = i \ perPage() + 1;
   return if page == 1 { letter } else { texts.fill("pack.place", [letter = letter, page = page]) };
 }
 
-fun pages(actor) { return math.max(1, (#actor.backpack + layout.page - 1) \ layout.page); }
+fun pages(actor) { return math.max(1, (#actor.backpack + perPage() - 1) \ perPage()); }
 
 // Where a key is among the letters of a page, or nil.
 fun letterIndex(key) {
   if #key != 1 { return nil; }
   var i = LETTERS->find(key);
-  return if i == nil or i >= layout.page { nil } else { i };
+  return if i == nil or i >= perPage() { nil } else { i };
 }
 
 // The item of a page under a letter, or nil.
 fun pick(actor, page, letter) {
   var i = letterIndex(letter);
   if i == nil { return nil; }
-  i += page * layout.page;
+  i += page * perPage();
   return if i < #actor.backpack { actor.backpack[i] } else { nil };
 }
 
@@ -639,6 +644,9 @@ fun header(game, y, cols, rows, describe, under, room) {
 // Long lines wrap, and a choice takes as many rows as the layout says
 // (`tall`), so that a finger hits it.
 fun box(x, y, width, lines, menu, back) {
+  // Never off the grid: no wider than it, and moved onto it.
+  width = math.min(width, FRAME.cols - 2);
+  x = math.max(1, math.min(x, FRAME.cols - 1 - width));
   if menu != nil and back != false { lines = lines .. [["", nil], [texts.get("common.back"), palette.indigo2, "escape"]]; }
   // The hint of a choice: that of its key, or the one the line has.
   var hints = [];
@@ -664,12 +672,31 @@ fun box(x, y, width, lines, menu, back) {
       for i in range(layout.tall - 1 - above) { rows->push(["", line[1], key, #clicks.choices - 1, nil]); }
     }
   }
+  if menu != nil {
+    if menu.cursor == nil { menu.cursor = 0; }
+    menu.cursor = math.max(0, math.min(#clicks.choices - 1, menu.cursor));
+  }
+  // Nor taller than the grid: of more rows than it has, those around
+  // the line chosen show, and the box follows the choice.
+  var room = FRAME.rows - 2;
+  if #rows > room {
+    var chosen = 0;
+    if menu != nil {
+      for i, row in rows {
+        if row[2] != nil and row[3] == menu.cursor {
+          chosen = i;
+          break;
+        }
+      }
+    }
+    var first = math.max(0, math.min(#rows - room, chosen - room \ 2));
+    rows = rows[first:first + room];
+  }
+  y = math.max(1, math.min(y, FRAME.rows - 1 - #rows));
   screen.fill(x - 1, y - 1, width + 2, #rows + 2, " ", nil, palette.black);
   // The box itself takes the clicks under it, so they do not reach the map.
   for i in range(-1, #rows + 1) { area(x - 1, y + i, width + 2, "none"); }
   if menu != nil {
-    if menu.cursor == nil { menu.cursor = 0; }
-    menu.cursor = math.max(0, math.min(#clicks.choices - 1, menu.cursor));
     if clicks.moved {
       for i, row in rows {
         if row[2] != nil and over(x, y + i, width) { menu.cursor = row[3]; }
@@ -745,13 +772,13 @@ fun pack(game, menu, x, y, width) {
     var burdened = hero.load > hero.strength;
     lines->push([texts.fill(if burdened { "common.loadBurdened" } else { "common.load" }, [load = load(hero)]), if burdened { palette.gold3 } else { palette.indigo2 }]);
     lines->push(["", nil]);
-    for item in hero.backpack[menu.page * layout.page:math.min(#hero.backpack, (menu.page + 1) * layout.page)] {
+    for item in hero.backpack[menu.page * perPage():math.min(#hero.backpack, (menu.page + 1) * perPage())] {
       var usable = match menu.mode {
         "pack" { true }
         "throw" { not items.inUse(hero, item) }
         "identify" { item != menu.scroll and not item->known(game.lore) }
       } else { item.kind.category == "weapon" or item.kind.category == "armour" };
-      var letter = LETTERS[hero.backpack->find(item) % layout.page];
+      var letter = LETTERS[hero.backpack->find(item) % perPage()];
       lines->push([texts.sentences([item->name(game.lore), using(hero, item)]), if usable { palette.grey4 } else { palette.grey2 }, letter]);
     }
     if #hero.backpack == 0 { lines->push([texts.get("pack.empty"), palette.grey2]); }
@@ -764,12 +791,12 @@ fun pack(game, menu, x, y, width) {
 // in the order of items.KINDS.
 def LEARNED = ["potion", "scroll", "staff", "wand", "ring"];
 fun kinds() { return for key, kind in items.KINDS { if kind.category in LEARNED { key } }; }
-fun kindPages() { return math.max(1, (#kinds() + layout.page - 1) \ layout.page); }
+fun kindPages() { return math.max(1, (#kinds() + perPage() - 1) \ perPage()); }
 // The kind of a page under a letter, or nil.
 fun kindAt(page, letter) {
   var i = letterIndex(letter);
   if i == nil { return nil; }
-  i += page * layout.page;
+  i += page * perPage();
   var all = kinds();
   return if i < #all { all[i] } else { nil };
 }
@@ -797,7 +824,7 @@ fun known(game, menu, x, y, width) {
     var count = #(for key in all { if game.lore->knows(key) { key } });
     lines->push([texts.fill("known.title", [known = count, all = #all]), palette.white]);
     lines->push(["", nil]);
-    for i, key in all[menu.page * layout.page:math.min(#all, (menu.page + 1) * layout.page)] {
+    for i, key in all[menu.page * perPage():math.min(#all, (menu.page + 1) * perPage())] {
       lines->push([kindName(key), if game.lore->knows(key) { palette.grey4 } else { palette.grey2 }, LETTERS[i]]);
     }
     lines ..= pageLines(menu.page, kindPages());
@@ -810,11 +837,11 @@ fun known(game, menu, x, y, width) {
 fun moves(game, menu, x, y, width) {
   var hero = game.hero;
   var lines = [[texts.get("moves.title"), palette.white], [texts.get("moves.hint"), palette.grey3]];
-  var pages = math.max(1, (#hero.moves + layout.page - 1) \ layout.page);
+  var pages = math.max(1, (#hero.moves + perPage() - 1) \ perPage());
   lines->push([texts.fill("moves.slots", [used = #hero.slots, slots = movesData.SLOTS]), palette.indigo2]);
   lines->push(["", nil]);
   if #hero.moves == 0 { lines->push([texts.get("moves.none"), palette.grey2]); }
-  for i, key in hero.moves[menu.page * layout.page:math.min(#hero.moves, (menu.page + 1) * layout.page)] {
+  for i, key in hero.moves[menu.page * perPage():math.min(#hero.moves, (menu.page + 1) * perPage())] {
     var move = movesData.MOVES[key];
     var slot = hero.slots->find(key);
     var used = if slot != nil { texts.fill("moves.inUse", [slot = slot + 1]) } else { "" };
@@ -839,31 +866,15 @@ fun height(texts, choices) { return texts + (choices + 1) * layout.tall + 1; }
 // with lines and filled with dots and crosses, dark above and glowing
 // below like embers. A colour a row for what fills them.
 def TITLE = [
-  " __                                                        ",
-  "|..|                                                       ",
-  "|..|  __   __  _______  _______  _______  _______  _______ ",
-  "|::| |::| |::||:::::::||:::::::||:::::::||:::::::||\\::::::|",
-  "|::| |::| |::||::| |\\/||::| |::||::| |\\/||::| |::|     |::|",
-  "|xx| |xx| |xx||xx|     |xx|_|xx||xx|     |xx| |xx| ____|xx|",
-  "|xx| |xx| |xx||xx|     |xxxxxx/||xx|     |xx| |xx||xxxxxxx|",
-  "|xx| |xx|_|xx||xx|____ |xx|____ |xx|     |xx| |xx||xx|_|xx|",
-  "|\\x/||\\xxxxx/||\\xxxxx/||\\xxxxx/||\\/|     |\\/| |\\/||\\xxxxx/|"
-];
-// The same name for a grid too narrow for it: thinner letters, a line
-// of dots in each stroke. A name is parts under each other, each [the
-// row of TITLE_FILL its first row is coloured as, its rows].
-def TITLE_NARROW = [
-  [0, [
-    " _                               ",
-    "|.|                              ",
-    "|.|_   _ ___  ___  ___  ___  ___ ",
-    "|:||: :||:::||:::||:::||:::||\\::|",
-    "|:||: :||: \\/|: :||: \\/|: :|   :|",
-    "|x||x x||x   |x_x||x   |x x| __x|",
-    "|x||x x||x   |xxx/|x   |x x||xxx|",
-    "|x||x_x||x__ |x__ |x   |x x||x_x|",
-    "|_|\\xxx/\\xxx|\\xxx||_   |_ _|\\xxx|"
-  ]]
+  " _                               ",
+  "|.|                              ",
+  "|.|_   _ ___  ___  ___  ___  ___ ",
+  "|:||: :||:::||:::||:::||:::||\\::|",
+  "|:||: :||: \\/|: :||: \\/|: :|   :|",
+  "|x||x x||x   |x_x||x   |x x| __x|",
+  "|x||x x||x   |xxx/|x   |x x||xxx|",
+  "|x||x_x||x__ |x__ |x   |x x||x_x|",
+  "|_|\\xxx/\\xxx|\\xxx||_   |_ _|\\xxx|"
 ];
 def TITLE_FILL = [palette.red1, palette.red1, palette.red1, palette.red2, palette.red2, palette.orange2, palette.orange3, palette.gold3, palette.gold4];
 def TITLE_LINE = palette.slate2;
@@ -878,22 +889,15 @@ fun title(menu, cols, rows, saved, replays) {
   lines->push([texts.get("title.deeds"), palette.grey4, "d", signed("d", "*")]);
   lines->push([texts.get("common.leave"), palette.grey4, "q", signed("q", "←")]);
   var width = 28;
-  // Where the grid is too narrow for the name, the narrow one.
-  var parts = if cols >= #TITLE[0] { [[0, TITLE]] } else { TITLE_NARROW };
-  var tall = #parts - 1;
-  for part in parts { tall += #part[1]; }
+  var tall = #TITLE;
   var all = tall + 2 + height(0, #lines - 1);
   var top = math.max(0, (rows - all) \ 2);
-  var y = top;
-  for part in parts {
-    var left = (cols - #part[1][0]) \ 2;
-    for i, row in part[1] {
-      for j in range(#row) {
-        var sign = row[j];
-        if sign != " " { screen.put(left + j, y + i, sign, if ".:x"->find(sign) != nil { TITLE_FILL[part[0] + i] } else { TITLE_LINE }, nil); }
-      }
+  var left = (cols - #TITLE[0]) \ 2;
+  for i, row in TITLE {
+    for j in range(#row) {
+      var sign = row[j];
+      if sign != " " { screen.put(left + j, top + i, sign, if ".:x"->find(sign) != nil { TITLE_FILL[i] } else { TITLE_LINE }, nil); }
     }
-    y += #part[1] + 1;
   }
   box(math.max(1, (cols - width) \ 2), top + tall + 2, width, lines, menu, false);
 }
@@ -908,7 +912,7 @@ fun replays(menu, cols, rows, saved, gone) {
     n += 1;
   }
   // As many as a page holds, the newest.
-  for one in gone[:math.max(0, layout.page - n)] {
+  for one in gone[:math.max(0, perPage() - n)] {
     var past = if one.turns == nil { one.what } else { texts.fill("title.past", [what = one.what, turns = one.turns]) };
     lines->push([past, palette.grey4, LETTERS[n], signed(LETTERS[n], "«")]);
     n += 1;
@@ -988,11 +992,11 @@ fun pause(game, menu, x, y, width, loud, music) {
 // The help: how to play, then every command, each a line that can be
 // chosen to do it. Where screens are wide and lines tall, the first page
 // is how to play and the commands follow by pages.
-fun helpPages() { return if layout.wide { 1 + (#COMMANDS + layout.page - 1) \ layout.page } else { 1 }; }
+fun helpPages() { return if layout.wide { 1 + (#COMMANDS + perPage() - 1) \ perPage() } else { 1 }; }
 fun helpScreen(menu, x, y, width) {
   var lines = [[texts.get("help.title"), palette.white], ["", nil]];
   var list = COMMANDS;
-  if layout.wide { list = if menu.page == 0 { [] } else { COMMANDS[(menu.page - 1) * layout.page:math.min(#COMMANDS, menu.page * layout.page)] }; }
+  if layout.wide { list = if menu.page == 0 { [] } else { COMMANDS[(menu.page - 1) * perPage():math.min(#COMMANDS, menu.page * perPage())] }; }
   if not layout.wide or menu.page == 0 {
     for text in texts.get("help.%(device)") { lines->push([text, palette.grey3]); }
     if #list > 0 { lines->push(["", nil]); }
