@@ -10,7 +10,7 @@
 # finds it (MSYS2 has mingw-w64-ucrt-x86_64-sdl3) and downloaded and built
 # otherwise.
 cmake_minimum_required(VERSION 3.24)
-project(lucerna VERSION 0.99.38 LANGUAGES C CXX)
+project(lucerna VERSION 0.99.39 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -45,12 +45,16 @@ target_compile_options(lucerna_core PRIVATE ${LUCERNA_WARNINGS})
 # The scripts: a Nox VM and the modules the engine gives it, those written
 # in Nox (lib/*.nox) built into the program.
 file(GLOB LUCERNA_LIBRARY CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/lib/*.nox)
+# (The list goes to the script with | between its files: a ; would end the
+# command in a shell.)
+list(JOIN LUCERNA_LIBRARY "|" LUCERNA_LIBRARY_ARGUMENT)
 add_custom_command(
     OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/library.cpp
     COMMAND ${CMAKE_COMMAND} -DOUTPUT=${CMAKE_CURRENT_BINARY_DIR}/library.cpp
-        "-DSOURCES=${LUCERNA_LIBRARY}" -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/library.cmake
+        "-DSOURCES=${LUCERNA_LIBRARY_ARGUMENT}" -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/library.cmake
     DEPENDS ${LUCERNA_LIBRARY} ${CMAKE_CURRENT_SOURCE_DIR}/cmake/library.cmake
-    COMMENT "Building lib/*.nox into the program")
+    COMMENT "Building lib/*.nox into the program"
+    VERBATIM)
 add_library(lucerna_script STATIC src/script/script.cpp src/script/rl.cpp
     ${CMAKE_CURRENT_BINARY_DIR}/library.cpp)
 target_include_directories(lucerna_script PRIVATE src)
@@ -136,10 +140,13 @@ if(LUCERNA_BUILD_TESTS)
         add_test(NAME smoke_package COMMAND lucerna ${CMAKE_CURRENT_BINARY_DIR}/avernus.lucerna --frames 5 --store ${CMAKE_CURRENT_BINARY_DIR}/store)
         add_test(NAME fuse_avernus COMMAND lucerna fuse ${CMAKE_CURRENT_BINARY_DIR}/avernus.lucerna ${CMAKE_CURRENT_BINARY_DIR}/avernus${CMAKE_EXECUTABLE_SUFFIX})
         add_test(NAME smoke_fused COMMAND ${CMAKE_CURRENT_BINARY_DIR}/avernus${CMAKE_EXECUTABLE_SUFFIX} --frames 5 --store ${CMAKE_CURRENT_BINARY_DIR}/store)
+        # With no game named and none where it is started, the engine's own
+        # screen of games.
+        add_test(NAME smoke_launcher COMMAND lucerna --frames 5 WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
         set_tests_properties(pack_avernus PROPERTIES FIXTURES_SETUP package)
         set_tests_properties(fuse_avernus PROPERTIES FIXTURES_SETUP fused FIXTURES_REQUIRED package)
         set_tests_properties(smoke_package PROPERTIES FIXTURES_REQUIRED package)
         set_tests_properties(smoke_fused PROPERTIES FIXTURES_REQUIRED fused)
-        set_tests_properties(smoke_avernus smoke_font smoke_lantern smoke_sound smoke_package smoke_fused PROPERTIES ENVIRONMENT "SDL_VIDEO_DRIVER=dummy;SDL_RENDER_DRIVER=software;SDL_AUDIO_DRIVER=dummy")
+        set_tests_properties(smoke_avernus smoke_font smoke_lantern smoke_sound smoke_package smoke_fused smoke_launcher PROPERTIES ENVIRONMENT "SDL_VIDEO_DRIVER=dummy;SDL_RENDER_DRIVER=software;SDL_AUDIO_DRIVER=dummy")
     endif()
 endif()
