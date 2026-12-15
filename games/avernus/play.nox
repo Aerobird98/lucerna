@@ -49,7 +49,7 @@ def GAME = "avernus.game.";    // and the actions of each, by its number.
 def KEPT = rules.pace.kept;    // How many of them are kept.
 def SNAPSHOT_EVERY = rules.pace.snapshotEvery;  // Actions between two copies of the game, to go
                            // back to in a replay and to load from.
-def VERSION = "0.99.34";       // A game saved by another version is not
+def VERSION = "0.99.35";       // A game saved by another version is not
                            // played again: the same actions may not do the
                            // same there.
 def SAVE_EVERY = rules.pace.saveEvery;       // Actions between two saves, besides on quitting.
@@ -211,7 +211,7 @@ class Game {
   var exiles = [];      // Monsters gone down ahead of the hero: [depth, monster].
   var won = false;
   var over = false;
-  var fought = -9;      // The hero's turn of the last blow.
+  var fought = -9;      // The round of the hero's last blow.
   var lore;             // Which potions and scrolls are known, and their looks.
   var items = [];       // The items on the floor of the level.
   var quiet = false;    // Whether the hero's last turn was a rest or a search.
@@ -239,7 +239,7 @@ class Game {
   var simulated = false;  // Played unwatched (sim.nox): it is not saved.
   var snapshots = [=];    // Copies of the game, by action (see keep).
   var clock = 0;
-  var time = 0;         // Turns of the world, at a normal speed, not yet run.
+  var rounds = 0;       // The time of the world: the rounds of the turn loop so far.
   var sparks;           // Chance for the looks only, which must not touch dice.
   var whims;            // Chance for the hero's choices: they are recorded
                         // as actions, so a replay never makes them again.
@@ -256,6 +256,23 @@ class Game {
     self.depths = DEPTHS;
     self.log = ui.Log(shape.log);
     self.lore = items.Lore(self.dice);
+    var depth = if start != nil and type(start.depth) == "number" { math.max(1, math.min(DEPTHS, math.floor(start.depth))) } else { 1 };
+    // A game may have no hero (start.hero is false): its creatures live
+    // by themselves then, and it is nobody's, so nothing of it is saved,
+    // heard or counted.
+    if start != nil and start.hero == false {
+      self.simulated = true;
+    } else {
+      self->people(start);
+    }
+    self->enter(depth);
+    self->say(texts.fill("message.welcome", [times = DEPTHS - depth + 1]));
+    if start != nil { self->say(texts.fill("message.game.trial", [seed = seed, depth = depth])); }
+  }
+
+  // The hero of the game, with what a hero sets out with, and what a
+  // game to try things out gives it besides (start.items).
+  fun people(self, start) {
     self.hero = Hero();
     self.heroes = [self.hero];
     self.hero.lore = self.lore;
@@ -263,23 +280,16 @@ class Game {
     self.hero.armour = self->give(self.hero, items.Item("leather"));
     self.hero.weapon.revealed = true;   // The hero's own: plain, and known.
     self.hero.armour.revealed = true;
-    var depth = 1;
-    if start != nil {
-      if type(start.items) == "list" {
-        for key in start.items {
-          if items.KINDS[key] != nil {
-            var item = items.Item(key);
-            if item.kind.count != nil { item.count = item.kind.count[1]; }
-            self->give(self.hero, item);
-          }
+    if start != nil and type(start.items) == "list" {
+      for key in start.items {
+        if items.KINDS[key] != nil {
+          var item = items.Item(key);
+          if item.kind.count != nil { item.count = item.kind.count[1]; }
+          self->give(self.hero, item);
         }
       }
-      if type(start.depth) == "number" { depth = math.max(1, math.min(DEPTHS, math.floor(start.depth))); }
     }
     stats.refresh(self.hero);
-    self->enter(depth);
-    self->say(texts.fill("message.welcome", [times = DEPTHS - depth + 1]));
-    if start != nil { self->say(texts.fill("message.game.trial", [seed = seed, depth = depth])); }
   }
 
   // Counts one more of something that came up in the game: "level 3",
@@ -333,7 +343,7 @@ class Game {
   fun enter(self, depth) {
     self.levelStarts["%(depth)"] = self.next;
     self->happen("level", nil, [depth = depth]);
-    self.arrived["%(depth)"] = self.hero.turns;
+    if self.hero != nil { self.arrived["%(depth)"] = self.hero.turns; }
     // (A game to try things out may name the mood of its first level.)
     var mood = if self.level == nil and self.start != nil and type(self.start.mood) == "string" and level.MOODS[self.start.mood] != nil {
       self.start.mood
@@ -342,13 +352,15 @@ class Game {
     };
     self->happen("mood", nil, [mood = mood]);
     self.level = level.Level(depth, LEVEL_WIDTH, LEVEL_HEIGHT, self.dice, depth == DEPTHS, mood);
-    self.hero.x = self.level.start[0];
-    self.hero.y = self.level.start[1];
-    if self.hero.pilot != nil and not self.hero.pilot.lasting { self.hero.pilot = nil; }
     if self.loop != nil { self.loop->stop(); }
     self.loop = turn.Loop(self);
     self->wire();
-    self.loop->add(self.hero);
+    for hero in self.heroes {
+      hero.x = self.level.start[0];
+      hero.y = self.level.start[1];
+      if hero.pilot != nil and not hero.pilot.lasting { hero.pilot = nil; }
+      self.loop->add(hero);
+    }
     self.monsters = [];
     self.waypoints = [=];
     self.waypointsFor = self.level.walking;
@@ -422,6 +434,7 @@ class Game {
   fun wire(self) {
     self.loop.onFail = fun(actor, why) { if actor == self.hero { self->say(why); } };
     self.loop.onAct = fun(actor) { self->acted(actor); };
+    self.loop.onRound = fun() { self->round(); };
   }
 
   // The number of the hero's next action.
@@ -1004,7 +1017,7 @@ class Game {
   // it back at the caster.
   fun bolt(self, actor, bolt, target) {
     if type(target) != "list" {
-      var enemies = if actor == self.hero { self->visible() } else { [self.hero] };
+      var enemies = if actor->heroic() { self->visible() } else { self.heroes };
       var step = self.dice->pick([[-1, -1], [0, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [0, 1], [1, 1]]);
       target = if #enemies > 0 { [enemies[0].x, enemies[0].y] } else { [actor.x + step[0] * THROW_RANGE, actor.y + step[1] * THROW_RANGE] };
     }
@@ -1080,7 +1093,7 @@ class Game {
           if self.seen->get(end[0] + dx, end[1] + dy) == 1 { self->flash(end[0] + dx, end[1] + dy, bolt.color).wait = wait; }
         }
       }
-      for other in [self.hero] .. self.monsters {
+      for other in self.heroes .. self.monsters {
         if not other->alive() or math.max(math.abs(other.x - end[0]), math.abs(other.y - end[1])) > bolt.blast { continue; }
         if self->inSight(end[0], end[1], other.x, other.y) { self->strike(actor, other, bolt, wait); }
       }
@@ -1093,7 +1106,7 @@ class Game {
       for link in range(bolt.chains) {
         var next = nil;
         var least = rules.combat.leap + 1;
-        for other in [self.hero] .. self.monsters {
+        for other in self.heroes .. self.monsters {
           if not other->alive() or other == actor or other in struck { continue; }
           var gap = math.max(math.abs(other.x - from.x), math.abs(other.y - from.y));
           if gap < least and self->inSight(from.x, from.y, other.x, other.y) {
@@ -1388,11 +1401,9 @@ class Game {
         if self.seen->get(x + dx, y + dy) == 1 { self->flash(x + dx, y + dy, item->color(self.lore)).wait = wait; }
       }
     }
-    var splashed = [self.hero];
-    for monster in self.monsters { splashed->push(monster); }
-    for other in splashed {
+    for other in self.heroes .. self.monsters {
       if other->alive() and math.abs(other.x - x) <= 1 and math.abs(other.y - y) <= 1 {
-        if other != self.hero and actor == self.hero { other->hurt(self, 0, actor); }
+        if actor != nil and actor->heroic() and not other->heroic() { other->hurt(self, 0, actor); }
         if item.kind.gas == nil and item.kind.fire == nil { self->affect(other, item, nil); }
       }
     }
@@ -1419,7 +1430,9 @@ class Game {
   }
 
   fun actorAt(self, x, y) {
-    if self.hero.x == x and self.hero.y == y and self.hero->alive() { return self.hero; }
+    for hero in self.heroes {
+      if hero.x == x and hero.y == y and hero->alive() { return hero; }
+    }
     for monster in self.monsters {
       if monster.x == x and monster.y == y and monster->alive() { return monster; }
     }
@@ -1474,9 +1487,9 @@ class Game {
   // what kind it is, if it can (items.Lore): the user, the hero, monsters
   // alike. Gives whether it is news to the hero.
   fun witnessItem(self, user, item, x, y) {
-    var news = self->seesCell(self.hero, x, y) and not self.lore->knows(item.key);
+    var news = self.hero != nil and self->seesCell(self.hero, x, y) and not self.lore->knows(item.key);
     if user != nil { user.lore->learn(item.key); }
-    for watcher in [self.hero] .. self.monsters {
+    for watcher in self.heroes .. self.monsters {
       if watcher != user and watcher->alive() and self->seesCell(watcher, x, y) { watcher.lore->learn(item.key); }
     }
     if news { self->happen("identified", self.hero, [item = item.key]); }
@@ -1488,7 +1501,7 @@ class Game {
     // A dark room swallows most of the light of whoever stands in it;
     // what lies on the floor and shines (a torch) does so anywhere.
     var dark = self.level.dark;
-    var sources = self.level.lights .. terrain.lights(self) .. for actor in [self.hero] .. self.monsters {
+    var sources = self.level.lights .. terrain.lights(self) .. for actor in self.heroes .. self.monsters {
       if actor->alive() and actor.light > 0 {
         [actor.x, actor.y, actor.light * (if dark->get(actor.x, actor.y) == 1 { rules.senses.swallowed } else { 1 }), actor.glow]
       }
@@ -1569,12 +1582,12 @@ class Game {
 
   // How far a sleeping monster hears the hero; a fight is louder.
   fun noise(self, hero) {
-    var noise = monsters.NOISE * (if self->fighting(hero) { rules.senses.fighting } else if self.quiet { rules.senses.resting } else { 1 });
+    var noise = monsters.NOISE * (if self->fighting() { rules.senses.fighting } else if self.quiet { rules.senses.resting } else { 1 });
     return math.max(1, math.round(noise * hero.stealth));
   }
 
-  // Whether the hero fought this turn or the last.
-  fun fighting(self, hero) { return hero.turns - self.fought <= 1; }
+  // Whether a hero fought this round or the last.
+  fun fighting(self) { return self.rounds - self.fought <= 1; }
 
   // The hero's scent, for monsters to follow downhill.
   fun trail(self) { return self.level.scent; }
@@ -1589,7 +1602,7 @@ class Game {
       for dx in range(-reach, reach + 1) {
         var x = hero.x + dx;
         var y = hero.y + dy;
-        var fresh = -(hero.turns * rules.senses.scentAge - math.max(math.abs(dx), math.abs(dy)));
+        var fresh = -(self.rounds * rules.senses.scentAge - math.max(math.abs(dx), math.abs(dy)));
         if map->passable(x, y) and map.scent->get(x, y) > fresh { map.scent->set(x, y, fresh); }
       }
     }
@@ -1611,7 +1624,7 @@ class Game {
   // is in makes the hero's turn loud (fighting).
   fun tell(self, attacker, target, text) {
     if attacker == self.hero or target == self.hero {
-      self.fought = self.hero.turns;
+      self.fought = self.rounds;
       self->say(text);
     } else if self->sees(attacker) or self->sees(target) {
       self->say(text);
@@ -1756,6 +1769,7 @@ class Game {
   // Anything worth the player's notice stops the autopilot, unless it is
   // a steady one (a fight), which watches for itself.
   fun disturb(self) {
+    if self.hero == nil { return; }
     if self.hero.pilot != nil and self.hero.pilot.steady { return; }
     self.hero.pilot = nil;
   }
@@ -1806,6 +1820,7 @@ class Game {
 
   fun look(self) {
     var hero = self.hero;
+    if hero == nil { return self->oversee(); }
     var sight = math.max(1, math.ceil(hero.sight));
     // Word of a darkness walked into, once each time.
     var gloomy = self.level.dark->get(hero.x, hero.y) == 1;
@@ -1832,6 +1847,30 @@ class Game {
     self.camera.y = math.max(0, math.min(map.height - shape.height, self.hero.y - shape.height \ 2));
   }
 
+  // A game with no hero is seen through all its creatures at once: in
+  // sight is what any of them that is awake sees, each by its own eyes
+  // and the light there is, and what any of them has seen is remembered.
+  fun oversee(self) {
+    var map = self.level;
+    self.light = self->lighting();
+    self.seen = rl.field(map.width, map.height, 0);
+    self.view = self.seen;
+    for one in self.monsters {
+      if not one->alive() or one.asleep { continue; }
+      var sight = math.max(1, math.ceil(one.sight));
+      var sees = rl.fov(map.opaque, one.x, one.y, sight, self.light.brightness, LIT, math.max(1, one.darkvision));
+      for y in range(math.max(0, one.y - sight), math.min(map.height, one.y + sight + 1)) {
+        for x in range(math.max(0, one.x - sight), math.min(map.width, one.x + sight + 1)) {
+          if sees->get(x, y) == 1 { self.seen->set(x, y, 1); }
+        }
+      }
+      map->see(sees, one.x, one.y, sight);
+    }
+    for item in self.items {
+      if self.seen->get(item.x, item.y) == 1 { item.seen = true; }
+    }
+  }
+
   // From the level to the screen and back.
   fun onScreen(self, x, y) { return [shape.sidebar + x - self.camera.x, shape.top + y - self.camera.y]; }
   fun onLevel(self, x, y) {
@@ -1852,6 +1891,20 @@ class Game {
     if actor == self.hero { self->heroActed(); }
   }
 
+  // A round of the turn loop is over: the world's own turn, at nobody's
+  // pace. Gas and fire spread (a hasted hero sees them go half as far a
+  // turn of its own), and staffs get their charges back, whoever has them
+  // and wherever they lie.
+  fun round(self) {
+    self.rounds += 1;
+    if self.hero == nil { self->look(); }
+    terrain.update(self);
+    for item in self.items { items.recharge(item); }
+    for actor in self.heroes .. self.monsters {
+      for item in actor.backpack { items.recharge(item); }
+    }
+  }
+
   fun heroActed(self) {
     var hero = self.hero;
     hero.turns += 1;
@@ -1867,19 +1920,6 @@ class Game {
       }
     }
     self->smell();
-    // Gas and fire go at the pace of the world, not of the hero: a hasted
-    // hero sees them spread half as far a turn.
-    self.time += turn.NORMAL / hero.speed;
-    for self.time >= 1 {
-      self.time -= 1;
-      terrain.update(self);
-      // Staffs get their charges back, whoever has them and wherever
-      // they lie.
-      for item in self.items { items.recharge(item); }
-      for actor in [hero] .. self.monsters {
-        for item in actor.backpack { items.recharge(item); }
-      }
-    }
     // Brogue's passive search: a secret door next to the hero may show.
     self->search(rules.senses.glance.radius, rules.senses.glance.chance);
     self->dream();

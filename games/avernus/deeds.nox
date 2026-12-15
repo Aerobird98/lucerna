@@ -103,7 +103,8 @@ for key in ORDER {
 // Listens: notes what is to be remembered, then looks whether a deed
 // was done by this.
 events.listen(fun(game, what, actor, about) {
-  if what == nil { return; }
+  // (Deeds are a hero's: a game with none has none.)
+  if what == nil or game.hero == nil { return; }
   var note = NOTES[what];
   if note != nil { note(game, actor, about, game.noted); }
   var keys = AT[what];

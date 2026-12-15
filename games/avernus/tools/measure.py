@@ -62,6 +62,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--games", type=int, default=80)
     parser.add_argument("--jobs", type=int, default=8)
+    parser.add_argument("--first", type=int, default=1, help="the seed of the first game")
     parser.add_argument("--out")
     parser.add_argument("--log", action="store_true")
     parser.add_argument("--tally")
@@ -83,9 +84,9 @@ def main():
         open(path, "w", encoding="utf-8").write(source.replace(mark, mark + '\n    print("LOG " .. text);', 1))
     each = -(-args.games // args.jobs)
     env = dict(os.environ, SDL_VIDEO_DRIVER="dummy", SDL_AUDIO_DRIVER="dummy", SDL_RENDER_DRIVER="software")
-    runs, seed = [], 1
+    runs, seed = [], args.first
     for i in range(args.jobs):
-        count = min(each, args.games - seed + 1)
+        count = min(each, args.games - (seed - args.first))
         if count <= 0:
             args.jobs = i
             break

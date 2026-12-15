@@ -159,12 +159,12 @@ def CASKS = [
 fun bleeds(actor) { return actor.breed == nil or actor.breed.flesh == true; }
 fun bleed(game, actor) {
   if bleeds(actor) and actor->alive() and actor.hp * rules.terrain.blood.at <= actor.maxHp {
-    game.level->stain(actor.x, actor.y, actor->heroic(), game.hero.turns);
+    game.level->stain(actor.x, actor.y, actor->heroic(), game.rounds);
   }
 }
 events.listen(fun(game, what, actor, about) {
   if what != "wounded" or about.by == nil or type(about.by) == "map" { return; }
-  if bleeds(actor) { game.level->stain(actor.x, actor.y, actor->heroic(), game.hero.turns); }
+  if bleeds(actor) { game.level->stain(actor.x, actor.y, actor->heroic(), game.rounds); }
 });
 
 // The hero's fresh blood on a cell or beside it, [x, y], or nil.
@@ -172,7 +172,7 @@ fun scented(game, x, y) {
   for dy in range(-1, 2) {
     for dx in range(-1, 2) {
       var blood = game.level->blood(x + dx, y + dy);
-      if blood != nil and blood[0] and game.hero.turns - blood[1] <= rules.terrain.blood.fresh { return [x + dx, y + dy]; }
+      if blood != nil and blood[0] and game.rounds - blood[1] <= rules.terrain.blood.fresh { return [x + dx, y + dy]; }
     }
   }
   return nil;
