@@ -52,6 +52,8 @@ var loop = turn.Loop(nil);
 loop.onFail = fun(actor, why) { log->push(why); };
 var acted = [];
 loop.onAct = fun(actor) { acted->push(actor.name); };
+var told = 0;
+loop.onRound = fun() { told += 1; };
 loop->add(hero);
 loop->add(rat);
 
@@ -106,6 +108,10 @@ loop->update(0.016);
 hero.order = Walk(1);
 loop->update(0.016);
 assert(rat.x == ratX and #loop.actors == 1);
+
+// The loop counts its rounds, and tells of each: the rat, of ordinary
+// speed, acted once in every one.
+assert(loop.rounds > 0 and told == loop.rounds);
 
 // A stopped loop takes no more turns, not even the player's.
 loop->stop();

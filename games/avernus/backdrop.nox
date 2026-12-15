@@ -1,118 +1,46 @@
-// What is behind the title: a game of its own, played with no hero in
-// it. The turns go round all the same, so the creatures of the level
-// live by the rules they always do: they wander in their packs, open
-// doors, pick things up, step into traps, and the fire and the gas of
-// the place go their way. It shows as if they were all played at once:
-// what one of them sees in its colours, what any of them has seen grey,
-// as a hero remembers it, and the rest not at all. Nothing of it is
-// heard, counted or kept.
+// What is behind the title: a game of its own, with no hero in it. The
+// turns go round all the same, so the creatures of the level live by the
+// rules they always do: they wander in their packs, open doors, pick
+// things up, step into traps, and the fire and the gas of the place go
+// their way. A game with no hero is seen through all its creatures at
+// once (Game.look), and shows as any game does (view.nox). Nothing of it
+// is heard, counted or kept.
 
 import math;
 import rl;
-import screen;
-import palette;
-import level;
-import actions;
-import terrain;
-import ui;
 import rules;
 import play;
+import view;
 
-def TURN = 0.3;        // Seconds a turn of the level takes.
-def SIGHT = 7;         // How far each lights what is around it.
+def TURN = 0.3;        // Seconds a round of the level takes.
 
-var game = nil;        // The game, and
-var lit = nil;         // 1 where one of its creatures sees,
-var known = nil;       // 1 where one of them has seen.
+var game = nil;
 var dice = rl.rng();
 var wait = 0;
 
-fun light() {
-  var map = game.level;
-  lit = rl.field(map.width, map.height, 0);
-  for one in game.monsters {
-    if not one->alive() or one.asleep { continue; }
-    var seen = rl.fov(map.opaque, one.x, one.y, SIGHT);
-    for y in range(math.max(0, one.y - SIGHT), math.min(map.height, one.y + SIGHT + 1)) {
-      for x in range(math.max(0, one.x - SIGHT), math.min(map.width, one.x + SIGHT + 1)) {
-        if seen->get(x, y) == 1 {
-          lit->set(x, y, 1);
-          known->set(x, y, 1);
-        }
-      }
-    }
-  }
-}
-
-// A new game on a level of its own. The hero is out of it: in the rock
-// of the level's corner, where nothing sees, hears or reaches it, and
-// there it only waits. The creatures are awake, since nobody will come
-// to wake them.
+// A new game on a level of its own. The creatures are awake, since
+// nobody will come to wake them.
 fun make() {
-  game = play.Game(nil, [depth = dice->int(1, rules.levels.depths - 1)]);
-  game.simulated = true;
-  game.heroes = [];
-  game.hero.x = 0;
-  game.hero.y = 0;
+  game = play.Game(nil, [hero = false, depth = dice->int(1, rules.levels.depths - 1)]);
   for one in game.monsters { one.asleep = false; }
-  known = rl.field(game.level.width, game.level.height, 0);
   game->look();
-  light();
 }
 
-// A turn of the level, now and then.
+// A round of the level, now and then.
 fun update(seconds) {
   if game == nil { make(); }
   wait += seconds;
   if wait < TURN { return; }
   wait = 0;
-  var hero = game.hero;
-  hero->command(actions.Rest());
-  hero.ready = true;
   game.loop->update(TURN);
-  light();
 }
 
 // On the whole grid: the middle of the level, and it stays.
 fun draw(cols, rows) {
   if game == nil { make(); }
   var map = game.level;
-  var cx = math.max(0, (map.width - cols) \ 2);
-  var cy = math.max(0, (map.height - rows) \ 2);
-  for vy in range(math.min(rows, map.height)) {
-    for vx in range(math.min(cols, map.width)) {
-      var x = cx + vx;
-      var y = cy + vy;
-      if known->get(x, y) != 1 { continue; }
-      var tile = map->tile(x, y);
-      var look = level.LOOKS[tile];
-      if level.OTHERS[tile] != nil and (x * 7 + y * 13) % 2 == 1 { look = level.OTHERS[tile]; }
-      var mark = map->mark(x, y);
-      if mark != nil { look = [mark.sign, mark.color, nil]; }
-      if lit->get(x, y) == 1 {
-        screen.put(vx, vy, look[0], look[1], look[2]);
-        var on = terrain.look(game, x, y);
-        if on != nil and on[0] != nil { on = [level.FIRE_TILE[0], on[1], nil]; }
-        if on != nil { screen.put(vx, vy, on[0], on[1], on[2]); }
-      } else {
-        screen.put(vx, vy, look[0], palette.memory, if look[2] != nil { palette.shade } else { nil });
-      }
-    }
-  }
-  for item in game.items {
-    var x = item.x - cx;
-    var y = item.y - cy;
-    if x < 0 or y < 0 or x >= cols or y >= rows or known->get(item.x, item.y) != 1 { continue; }
-    var look = ui.itemLook(item, game.lore);
-    screen.put(x, y, look[0], if lit->get(item.x, item.y) == 1 { look[1] } else { palette.grey1 }, nil);
-  }
-  for one in game.monsters {
-    var x = one.x - cx;
-    var y = one.y - cy;
-    if not one->alive() or x < 0 or y < 0 or x >= cols or y >= rows { continue; }
-    var look = ui.breedLook(one.breed);
-    screen.put(x, y, look[0], look[1], nil);
-  }
+  var camera = [x = math.max(0, (map.width - cols) \ 2), y = math.max(0, (map.height - rows) \ 2)];
+  view.draw(game, 0, 0, cols, rows, camera, 0);
 }
 
 return [make = make, update = update, draw = draw];

@@ -281,6 +281,13 @@ class Resting is Pilot {
   }
 }
 
+// Whether a blow from one lands on the other: next to each other, and
+// no corner cut (as Walk has it; one in deep water is within reach).
+fun beside(map, a, b) {
+  if math.max(math.abs(a.x - b.x), math.abs(a.y - b.y)) > 1 { return false; }
+  return a.x == b.x or a.y == b.y or (map->open(b.x, a.y, true) and map->open(a.x, b.y, true));
+}
+
 // Fights one monster, by the rules the monsters fight by (tactics.nox):
 // moves, throws and blows, and what the hero takes care of first on any
 // autopilot (Hero.choose: a known potion of healing, a better weapon).
@@ -551,13 +558,14 @@ class Auto is Pilot {
       if not monster.asleep and (not monster->retreating() or math.max(math.abs(monster.x - hero.x), math.abs(monster.y - hero.y)) <= 1) { monster }
     };
     // Those it knows no way to (over a chasm, behind a locked door) are
-    // none of its business either, unless they are next to it.
+    // none of its business either, unless they are next to it with no
+    // corner between: there a blow lands.
     if #threats > 0 {
       var reach = rl.dijkstra(cost, [[hero.x, hero.y]]);
       var within = [];
       for monster in threats {
         var steps = reach->get(monster.x, monster.y);
-        if (steps != nil and steps != math.inf) or math.max(math.abs(monster.x - hero.x), math.abs(monster.y - hero.y)) <= 1 { within->push(monster); }
+        if (steps != nil and steps != math.inf) or beside(map, hero, monster) { within->push(monster); }
       }
       threats = within;
     }
