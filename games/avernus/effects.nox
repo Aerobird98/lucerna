@@ -75,7 +75,9 @@ def EFFECTS = [
       actor.lore->learn(target.key);
       target.revealed = true;
       if actor == game.hero {
+        var news = not game.lore->knows(target.key);
         game.lore->learn(target.key);
+        if news { game->happen("identified", actor, [item = target.key]); }
         game->say(texts.fill("message.identified", [Before = texts.capital(before), item = target->name(game.lore)]));
       } else {
         game->report(actor, "", texts.fill("message.magic.studies", [Actor = actor.Name, item = target->name(game.lore)]));

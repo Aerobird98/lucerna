@@ -274,8 +274,9 @@ class Monster is stats.Actor {
 
   fun hurt(self, game, damage, by) {
     self.hp -= damage;
+    if damage > 0 { game->happen("wounded", self, [damage = damage, by = by]); }
     if self.hp <= 0 {
-      game->happen("dies", self, nil);
+      game->happen("dies", self, [by = by]);
       game->scatter(self);
       // One of flesh may leave meat.
       if self.breed.flesh == true and game.dice->chance(rules.items.meat.chance) { game->place(items.Item("meat"), self.x, self.y); }

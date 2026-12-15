@@ -28,6 +28,7 @@ import serial;
 import sim;
 import rules;
 import events;
+import deeds;
 import sounds;
 import texts;
 
@@ -47,7 +48,7 @@ def GAME = "avernus.game.";    // and the actions of each, by its number.
 def KEPT = rules.pace.kept;    // How many of them are kept.
 def SNAPSHOT_EVERY = rules.pace.snapshotEvery;  // Actions between two copies of the game, to go
                            // back to in a replay and to load from.
-def VERSION = "0.99.7";       // A game saved by another version is not
+def VERSION = "0.99.9";       // A game saved by another version is not
                            // played again: the same actions may not do the
                            // same there.
 def SAVE_EVERY = rules.pace.saveEvery;       // Actions between two saves, besides on quitting.
@@ -161,6 +162,7 @@ class Hero is stats.Actor {
 
   fun hurt(self, game, damage, by) {
     self.hp = math.max(0, self.hp - damage);
+    if damage > 0 { game->happen("wounded", self, [damage = damage, by = by]); }
     if self.hp == 0 { self.killer = by; }
   }
 
@@ -191,6 +193,8 @@ class Game {
   var waypoints = [=];  // Dijkstra maps to the rooms monsters wander to,
   var waypointsFor = 0; // for this cost of walking (Level.walking).
   var _toHero, _safety;
+  var deeds = [];       // The deeds done in this game (keys of deeds.DEEDS), and
+  var noted = [=];      // what is remembered for those to come (deeds.NOTES).
   // A game is its seed and the hero's actions: played again, they make the
   // same game (a saved game, a replay).
   var seed;
@@ -536,7 +540,7 @@ class Game {
     if actor == self.hero {
       var burdened = if actor.load > actor.strength { texts.get("message.pickUp.burdened") } else { "" };
       self.log->add(texts.sentences([texts.fill("message.pickUp.you", [item = held->name(self.lore), place = ui.label(actor.backpack->find(held))]), ready, burdened]));
-      self->happen("pickup", actor, nil);
+      self->happen("pickup", actor, [item = held.key]);
     } else if self->sees(actor) {
       self->say(texts.fill("message.pickUp.it", [Actor = actor.Name, name = name]));
     }
@@ -1393,6 +1397,7 @@ class Game {
     for watcher in [self.hero] .. self.monsters {
       if watcher != user and watcher->alive() and self->seesCell(watcher, x, y) { watcher.lore->learn(item.key); }
     }
+    if news { self->happen("identified", self.hero, [item = item.key]); }
     return news;
   }
 
@@ -1593,7 +1598,7 @@ class Game {
       self.over = true;
       self->save();
       self->say(texts.fill("message.game.die", [depth = self.level.depth]));
-      self->happen("death", nil, nil);
+      self->happen("death", nil, [by = self.hero.killer, depth = self.level.depth]);
     }
   }
 
@@ -1610,7 +1615,7 @@ class Game {
       self.won = true;
       self->save();
       self->say(texts.get("message.game.win"));
-      self->happen("win", nil, nil);
+      self->happen("win", nil, [turns = self.hero.turns]);
       return;
     }
     // A key stays on its level.
@@ -1622,7 +1627,7 @@ class Game {
     self->enter(self.level.depth + 1);
     self->say(texts.fill("message.game.descend", [depth = self.level.depth]));
     if level.MOODS[self.level.mood].says != nil { self->say(level.MOODS[self.level.mood].says); }
-    self->happen("stairs", nil, nil);
+    self->happen("stairs", nil, [depth = self.level.depth]);
     self->watch();
   }
 
@@ -1706,7 +1711,9 @@ class Game {
       item.seen = true;
       // What lies on an altar is known at sight.
       if self.level->tile(item.x, item.y) == level.ALTAR {
+        var news = not self.lore->knows(item.key);
         self.lore->learn(item.key);
+        if news { self->happen("identified", self.hero, [item = item.key]); }
         item.revealed = true;
       }
     }
