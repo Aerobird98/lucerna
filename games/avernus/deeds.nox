@@ -1,0 +1,88 @@
+// The deeds: what a game may be remembered for. Each is an entry of
+// DEEDS: the event it is done at (events.nox) and `when`, a function
+// that says whether this was it; its name and what it is come from
+// texts.nox (the group `deed`). A deed is done once a game, is told of
+// when it is done, and changes nothing in play. A new deed is an entry
+// here and its two texts.
+//
+// What a deed has to remember from earlier events (how many pods, the
+// turn of the last throw) is kept by NOTES in the game's `noted`, a map.
+import events;
+import items;
+import monsters;
+import texts;
+
+// The key of an actor's breed, or nil for the hero.
+fun kin(actor) {
+  for key, breed in monsters.BREEDS { if breed == actor.breed { return key; } }
+  return nil;
+}
+
+// What is noted for the deeds, by event: fun(game, actor, about, noted).
+def NOTES = [
+  throw = fun(game, actor, about, noted) { if actor == game.hero { noted.loosed = game.hero.turns; } },
+  shoot = fun(game, actor, about, noted) { if actor == game.hero { noted.loosed = game.hero.turns; } },
+  uses = fun(game, actor, about, noted) { if actor == game.hero and about.name == items.KINDS.healing.name { noted.healed = true; } },
+  pod = fun(game, actor, about, noted) { if actor == game.hero { noted.pods = (noted.pods or 0) + 1; } },
+  learns = fun(game, actor, about, noted) { if actor == game.hero { noted.moves = (noted.moves or 0) + 1; } },
+  found = fun(game, actor, about, noted) { if about.what == "secret door" { noted.doors = (noted.doors or 0) + 1; } }
+];
+
+// In the order they are listed to the player.
+def ORDER = ["halfway", "bottom", "escaped", "unmended", "trollslayer", "longarm", "fireworks", "thread", "gardener", "locksmith", "seeker", "student", "taster"];
+
+def DEEDS = [
+  halfway = [on = "stairs", when = fun(game, actor, about, noted) { return about.depth >= 4; }],
+  bottom = [on = "stairs", when = fun(game, actor, about, noted) { return about.depth >= 8; }],
+  escaped = [on = "win", when = fun(game, actor, about, noted) { return true; }],
+  unmended = [on = "win", when = fun(game, actor, about, noted) { return noted.healed != true; }],
+  trollslayer = [on = "dies", when = fun(game, actor, about, noted) {
+    return about.by == game.hero and kin(actor) in ["troll", "marshtroll"];
+  }],
+  longarm = [on = "dies", when = fun(game, actor, about, noted) {
+    return about.by == game.hero and noted.loosed == game.hero.turns;
+  }],
+  fireworks = [on = "dies", when = fun(game, actor, about, noted) {
+    return about.by != nil and about.by.name == texts.get("killer.explosion") and game->sees(actor);
+  }],
+  thread = [on = "wounded", when = fun(game, actor, about, noted) {
+    return actor == game.hero and actor.hp > 0 and actor.hp <= 3;
+  }],
+  gardener = [on = "pod", when = fun(game, actor, about, noted) { return (noted.pods or 0) >= 5; }],
+  locksmith = [on = "chest", when = fun(game, actor, about, noted) { return actor == game.hero and about.chest == "chest: locked"; }],
+  seeker = [on = "found", when = fun(game, actor, about, noted) { return (noted.doors or 0) >= 10; }],
+  student = [on = "learns", when = fun(game, actor, about, noted) { return (noted.moves or 0) >= 3; }],
+  taster = [on = "identified", when = fun(game, actor, about, noted) {
+    for key, kind in items.KINDS {
+      if kind.category == "potion" and not game.lore->knows(key) { return false; }
+    }
+    return true;
+  }]
+];
+texts.dress(DEEDS, "deed");
+
+// The deeds done at each event.
+def AT = [=];
+for key in ORDER {
+  var on = DEEDS[key].on;
+  if AT[on] == nil { AT[on] = []; }
+  AT[on]->push(key);
+}
+
+// Listens: notes what is to be remembered, then looks whether a deed
+// was done by this.
+events.listen(fun(game, what, actor, about) {
+  if what == nil { return; }
+  var note = NOTES[what];
+  if note != nil { note(game, actor, about, game.noted); }
+  var keys = AT[what];
+  if keys == nil { return; }
+  for key in keys {
+    if key in game.deeds or not DEEDS[key].when(game, actor, about, game.noted) { continue; }
+    game.deeds->push(key);
+    game->happen("deed", nil, [deed = key]);
+    game.log->add(texts.fill("message.deed", [name = DEEDS[key].name]));
+  }
+});
+
+return [DEEDS = DEEDS, ORDER = ORDER];
