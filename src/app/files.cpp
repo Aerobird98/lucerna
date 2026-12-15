@@ -43,6 +43,34 @@ std::filesystem::path ownProgram() {
 #endif
 }
 
+std::filesystem::path userFolder(const std::string &name) {
+#if defined(__ANDROID__)
+    // SDL's own folder for the app is one for all of it: a folder in it.
+    const char *storage = SDL_GetAndroidInternalStoragePath();
+    if (storage == nullptr) return {};
+    std::filesystem::path folder = std::filesystem::path(storage) / name;
+    std::error_code failed;
+    std::filesystem::create_directories(folder, failed);
+    return failed ? std::filesystem::path() : folder;
+#else
+    std::filesystem::path folder;
+    if (char *pref = SDL_GetPrefPath("Lucerna", name.c_str())) {
+        folder = std::filesystem::path(reinterpret_cast<const char8_t *>(pref));
+        SDL_free(pref);
+    }
+    return folder;
+#endif
+}
+
+std::filesystem::path sharedFolder() {
+#if defined(__ANDROID__)
+    const char *storage = SDL_GetAndroidExternalStoragePath();
+    return storage == nullptr ? std::filesystem::path() : std::filesystem::path(storage);
+#else
+    return {};
+#endif
+}
+
 SDL_IOStream *streamOf(const std::string &bytes) { return SDL_IOFromConstMem(bytes.data(), bytes.size()); }
 
 }  // namespace lucerna

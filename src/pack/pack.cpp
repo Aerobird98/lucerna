@@ -1,6 +1,7 @@
 #include "pack.hpp"
 
 #include <algorithm>
+#include <cctype>
 #include <cstring>
 #include <fstream>
 
@@ -31,7 +32,71 @@ bool tailLength(const char *tail, std::uint64_t &length) {
 
 }  // namespace
 
+PackageInfo parseInfo(const std::string &text) {
+    PackageInfo info;
+    std::size_t at = 0;
+    while (at < text.size()) {
+        std::size_t end = text.find('\n', at);
+        if (end == std::string::npos) end = text.size();
+        std::string line = text.substr(at, end - at);
+        at = end + 1;
+        std::size_t colon = line.find(':');
+        if (colon == std::string::npos) continue;
+        auto trimmed = [](std::string part) {
+            const char *space = " \t\r";
+            std::size_t from = part.find_first_not_of(space);
+            if (from == std::string::npos) return std::string();
+            return part.substr(from, part.find_last_not_of(space) - from + 1);
+        };
+        std::string key = trimmed(line.substr(0, colon));
+        std::string value = trimmed(line.substr(colon + 1));
+        if (key == "name") {
+            // A name is a folder's: nothing in it that leads elsewhere.
+            bool plain = !value.empty() && std::all_of(value.begin(), value.end(), [](unsigned char c) {
+                return std::isalnum(c) || c == '_' || c == '-';
+            });
+            if (plain) info.name = value;
+        } else if (key == "title") {
+            info.title = value;
+        } else if (key == "engine") {
+            info.engine = value;
+        }
+    }
+    return info;
+}
+
+std::string infoText(const PackageInfo &info) {
+    std::string text;
+    if (!info.name.empty()) text += "name: " + info.name + "\n";
+    if (!info.title.empty()) text += "title: " + info.title + "\n";
+    if (!info.engine.empty()) text += "engine: " + info.engine + "\n";
+    return text;
+}
+
+bool laterVersion(const std::string &a, const std::string &b) {
+    auto numbers = [](const std::string &version) {
+        std::vector<long> parts;
+        long part = 0;
+        for (char c : version) {
+            if (c == '.') {
+                parts.push_back(part);
+                part = 0;
+            } else if (c >= '0' && c <= '9') {
+                part = part * 10 + (c - '0');
+            }
+        }
+        parts.push_back(part);
+        return parts;
+    };
+    std::vector<long> left = numbers(a);
+    std::vector<long> right = numbers(b);
+    left.resize(std::max(left.size(), right.size()), 0);
+    right.resize(left.size(), 0);
+    return left > right;
+}
+
 struct Package::State {
+    PackageInfo info;
     std::string bytes;
     mz_zip_archive zip{};
     bool opened = false;
@@ -54,6 +119,8 @@ std::optional<Package> Package::open(std::string bytes, std::string &error) {
         error = "the package has no main.nox at its root";
         return std::nullopt;
     }
+    std::string text;
+    if (package.read("package.txt", text)) state.info = parseInfo(text);
     return package;
 }
 
@@ -71,6 +138,8 @@ bool Package::read(const std::string &name, std::string &out) const {
     mz_free(data);
     return true;
 }
+
+const PackageInfo &Package::info() const { return state_->info; }
 
 std::vector<std::string> Package::names() const {
     std::vector<std::string> names;
@@ -110,13 +179,15 @@ bool packFiles(const std::vector<std::pair<std::string, std::string>> &files, st
     return true;
 }
 
-bool packFolder(const std::filesystem::path &folder, std::string &out, std::string &error) {
+bool packFolder(const std::filesystem::path &folder, const std::string &engine, std::string &out,
+                std::string &error) {
     std::error_code failed;
     if (!std::filesystem::is_regular_file(folder / "main.nox", failed)) {
         error = folder.string() + " has no main.nox";
         return false;
     }
     std::vector<std::pair<std::string, std::string>> files;
+    PackageInfo info;
     auto walk = std::filesystem::recursive_directory_iterator(folder, failed);
     for (auto it = std::filesystem::begin(walk); !failed && it != std::filesystem::end(walk); it.increment(failed)) {
         std::string leaf = it->path().filename().string();
@@ -131,13 +202,25 @@ bool packFolder(const std::filesystem::path &folder, std::string &out, std::stri
             error = "cannot read " + it->path().string();
             return false;
         }
-        files.emplace_back(it->path().lexically_relative(folder).generic_string(), std::move(bytes));
+        std::string name = it->path().lexically_relative(folder).generic_string();
+        if (name == "package.txt") {
+            info = parseInfo(bytes);
+            continue;
+        }
+        files.emplace_back(std::move(name), std::move(bytes));
     }
     if (failed) {
         error = "cannot read the folder " + folder.string();
         return false;
     }
     std::sort(files.begin(), files.end());
+    // With no name of its own, the folder's (if that can be a name).
+    if (info.name.empty()) {
+        std::string named = std::filesystem::absolute(folder / "").parent_path().filename().string();
+        info.name = parseInfo("name: " + named).name;
+    }
+    info.engine = engine;
+    files.insert(files.begin(), {"package.txt", infoText(info)});
     return packFiles(files, out, error);
 }
 

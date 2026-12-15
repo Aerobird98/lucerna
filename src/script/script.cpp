@@ -754,11 +754,22 @@ int Script::gamesFolder(NoxVM *vm, int) {
     return 1;
 }
 
+// games.add(): asks the user for a package to add to the games (a file
+// dialog of the system); it is in games.list() once chosen. True if there
+// is such a way to ask.
+int Script::gamesAdd(NoxVM *vm, int) {
+    Script &script = of(vm);
+    if (script.adder_) script.adder_();
+    nox_push_bool(vm, static_cast<bool>(script.adder_));
+    return 1;
+}
+
 void Script::openGames() {
     static const NoxFunction functions[] = {
         {"list", gamesList, 0, 0},
         {"run", gamesRun, 1, 1},
         {"folder", gamesFolder, 0, 0},
+        {"add", gamesAdd, 0, 0},
         {nullptr, nullptr, 0, 0},
     };
     nox_new_library(vm_, "games", functions);
