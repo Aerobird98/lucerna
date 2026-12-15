@@ -58,8 +58,9 @@ heart over it when they are near. The title screen and the end of a game
 have a tune; F6 chooses where music plays: on those screens, everywhere
 (a quiet tune under the dungeon too), or nowhere.
 
-F3 changes between keys and touch, and
-F5 loads the game's scripts again.
+F3 changes between keys and touch, F8 chooses how large the cells are
+(as suits the screen, or the font's pixels a whole number of times, as
+many as the window has room for), and F5 loads the game's scripts again.
 
 The game saves itself as it goes and when it is left, and goes on from
 there the next time. A game that has ended can be watched again from its

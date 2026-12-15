@@ -1124,13 +1124,14 @@ fun seed(menu, cols, rows) {
 }
 
 // The menu of the game itself.
-fun pause(game, menu, x, y, width, loud, music) {
+fun pause(game, menu, x, y, width, loud, music, size) {
   var lines = [
     [texts.get("menu.title"), palette.white], ["", nil],
     [texts.get("menu.help"), palette.grey4, "?", signed("?", "?")],
     [texts.get("menu.messages"), palette.grey4, "m", signed("m", "ä")],
     [texts.get("menu.known"), palette.grey4, "k", signed("k", "ç")],
     [texts.fill("menu.layout", [name = texts.get("layout.%(layout.name)")]), palette.grey4, "f3", signed("f3", "≡")],
+    [texts.fill("menu.size", [size = if size == nil { texts.get("menu.suited") } else { texts.fill("menu.times", [times = size]) }]), palette.grey4, "f8", signed("f8", "+")],
     [texts.fill("menu.sound", [state = texts.get(if loud { "common.on" } else { "common.off" })]), palette.grey4, "f4", signed("f4", "≈")],
     [texts.fill("menu.music", [where = texts.get("music.%(music)")]), palette.grey4, "f6", signed("f6", "~")]
   ];
