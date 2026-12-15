@@ -5,6 +5,10 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.99.15 (2026-12-15)
+
+- Avernus: what the hero knows has a screen (`D`, or "what you know" in the menu): every kind of potion, scroll, staff, wand and ring there is, those known bright, and choosing one says what it does if that is known
+
 ## 0.99.14 (2026-12-15)
 
 - Avernus: six more deeds, nineteen in all: knowing every scroll, knowing every kind of potion, scroll, staff, wand and ring, a kill with a move learned, 6 vaults unlocked, a level from depth 3 on passed without a wound, and a monster seen dying of a trap it sprang (of fire or poison within 20 turns of it). Nothing changes in play
