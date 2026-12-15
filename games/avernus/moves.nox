@@ -122,7 +122,7 @@ class Howl {
   }
   fun perform(self, game, actor) {
     game->report(actor, texts.get("message.move.howl.you"), texts.fill("message.move.howl.it", [Actor = actor.Name]));
-    if actor != game.hero and not game->sees(actor) { game->say(texts.get("message.move.howl.heard")); }
+    if not actor->heroic() and not game->sees(actor) { game->say(texts.get("message.move.howl.heard")); }
     for monster in game.monsters {
       if monster != actor and monster->alive() and math.max(math.abs(monster.x - actor.x), math.abs(monster.y - actor.y)) <= HOWL {
         if monster.asleep { monster->wake(game); }
@@ -283,12 +283,12 @@ class Slot {
     if move == nil or not (self.key in actor.moves) { return turn.fail(texts.get("message.move.unknown")); }
     if self.key in actor.slots {
       actor.slots = for other in actor.slots { if other != self.key { other } };
-      if actor == game.hero { game->say(texts.fill("message.move.off", [move = move.name])); }
+      if actor->heroic() { game->say(texts.fill("message.move.off", [move = move.name])); }
     } else if #actor.slots >= SLOTS {
       return turn.fail(texts.fill("message.move.full", [slots = SLOTS]));
     } else {
       actor.slots->push(self.key);
-      if actor == game.hero { game->say(texts.fill("message.move.on", [move = move.name])); }
+      if actor->heroic() { game->say(texts.fill("message.move.on", [move = move.name])); }
     }
     return turn.succeed();
   }
@@ -317,7 +317,7 @@ fun better(actor) {
 // learned, by the same rule of sight for the hero and monsters.
 fun witness(game, actor, key) {
   game->happen("makes", actor, [move = key]);
-  var watchers = [game.hero] .. game.monsters;
+  var watchers = game.heroes .. game.monsters;
   for watcher in watchers {
     if watcher == actor or not watcher->alive() or not learns(watcher, key) { continue; }
     if not game->beholds(watcher, actor) { continue; }
@@ -354,11 +354,11 @@ class Make {
       if through != nil and target != nil { action = Lunge(target, through[0], through[1]); }
     } else if move.gives != nil {
       // What the hero makes of these falls on the hero itself.
-      action = if actor == game.hero { Afflict(self.key, actor.x, actor.y) } else { Afflict(self.key, self.x, self.y) };
+      action = if actor->heroic() { Afflict(self.key, actor.x, actor.y) } else { Afflict(self.key, self.x, self.y) };
     } else {
       // A monster's howl calls the others to its enemy; the hero's, to
       // the hero.
-      action = if actor == game.hero { Howl(actor.x, actor.y) } else { Howl(self.x, self.y) };
+      action = if actor->heroic() { Howl(actor.x, actor.y) } else { Howl(self.x, self.y) };
     }
     if action == nil { return turn.fail(texts.fill("message.move.notThere", [verb = move.verb])); }
     if move.wait != nil { actor.cooldowns[self.key] = actor.turns + move.wait; }
@@ -389,7 +389,7 @@ fun choose(game, actor, enemy, dice) {
     // A howl brings every monster that hears it, and gloom falls on the
     // hero itself: no hero chooses those by itself, they are the
     // player's to make.
-    var fits = move.aim != nil or actor != game.hero;
+    var fits = move.aim != nil or not actor->heroic();
     if move.aim == "far" { fits = far(actor, enemy.x, enemy.y) >= 2 and game->clearShot(actor, enemy.x, enemy.y); }
     if move.reach != nil and far(actor, enemy.x, enemy.y) > move.reach { fits = false; }
     if move.aim == "lunge" { fits = lungeThrough(game, actor, enemy.x, enemy.y) != nil; }
@@ -399,7 +399,7 @@ fun choose(game, actor, enemy, dice) {
     if move.helps == true {
       // The hero helps itself; a monster, the nearest friend awake that
       // lacks it.
-      var friend = if actor == game.hero { actor } else { mate(game, actor, move) };
+      var friend = if actor->heroic() { actor } else { mate(game, actor, move) };
       if friend != nil and move.hurt == true and friend.hp * rules.moves.helpAt > friend.maxHp { friend = nil; }
       if friend != nil and not stats.has(friend, move.gives) { return Make(key, friend.x, friend.y); }
       continue;
@@ -423,7 +423,7 @@ fun steal(game, attacker, target) {
   game->give(attacker, item);
   var name = item->name(game.lore);
   game->report(target, texts.fill("message.move.steal.it", [Actor = attacker.Name, name = name]), texts.fill("message.move.steal.you", [name = name, target = target.name]));
-  if attacker != game.hero { attacker.loot = true; }
+  if not attacker->heroic() { attacker.loot = true; }
   return true;
 }
 

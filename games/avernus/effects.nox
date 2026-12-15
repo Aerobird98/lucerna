@@ -26,7 +26,7 @@ def EFFECTS = [
       best = [x, y];
     }
     if best != nil {
-      if actor != game.hero {
+      if not actor->heroic() {
         game->report(actor, "", texts.fill("message.magic.gone", [Actor = actor.Name]));
         actor.target = nil;
       }
@@ -87,7 +87,7 @@ def EFFECTS = [
       var before = target->name(actor.lore);
       actor.lore->learn(target.key);
       target.revealed = true;
-      if actor == game.hero {
+      if actor->heroic() {
         var news = not game.lore->knows(target.key);
         game.lore->learn(target.key);
         if news { game->happen("identified", actor, [item = target.key]); }
@@ -98,7 +98,7 @@ def EFFECTS = [
     }
   },
   mapping = fun(game, actor, item, target) {
-    if actor == game.hero {
+    if actor->heroic() {
       var hidden = [];
       for y in range(game.level.height) {
         for x in range(game.level.width) { if not game.level->known(x, y) { hidden->push([x, y]); } }

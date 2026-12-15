@@ -1259,7 +1259,7 @@ fun sheet(game, menu, x, y, width) {
     if hero.quiver != nil { said->push(texts.capital(hero.quiver->name(game.lore))); }
     said->push(texts.fill("side.armour", [armour = hero.defense \ 10]));
     said->push(texts.fill("sheet.strength", [strength = hero.strength]));
-    said->push(texts.fill("side.stealth", [noise = game->noise()]));
+    said->push(texts.fill("side.stealth", [noise = game->noise(game.hero)]));
     said->push(texts.fill(if hero.load > hero.strength { "common.loadBurdened" } else { "common.load" }, [load = load(hero)]));
     for line in said { lines->push([texts.capital(line), palette.grey4]); }
     for ring in hero.rings { lines->push([texts.capital(ring->name(game.lore)), palette.grey4]); }
