@@ -5,6 +5,16 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.99.25 (2026-12-15)
+
+A layout for a phone held upright in Avernus (`LAYOUTS.tall`):
+
+- The hero and, beside it, what it has ready and the monsters in sight are in rows between the log and the map (`head`), what is under the pointer and the buttons, three in a row, in rows under it (`foot`); the map has the whole width. The screens take the whole grid, but for aiming and the end of a game
+- The three layouts show the same parts by the same code: the sidebar is now `status`, `state`, `sighted` and `told`, each drawn in a column the layout gives it, and `buttons` lays out a column or a grid. The desk and the hand look as they did
+- On Android turning the phone changes between the hand and the tall layout (`suited`), and held upright the grid takes all of the height. F3 goes through the three layouts
+- The frame has the row the map begins at (`top`) apart from the rows of the log, and a layout says that it is for a finger (`touch`) instead of that being read from its right column
+- Where the grid is too narrow for the drawn name of the title screen, the name is written (`title.name`)
+
 ## 0.99.24 (2026-12-15)
 
 Three faults of Avernus that play showed:
