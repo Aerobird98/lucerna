@@ -23,7 +23,16 @@ def SCENES = [
     stats.afflict(game.hero, "slowed", 20);
     stats.afflict(game.hero, "confused", 20);
   }],
-  ["pack", fun() { key("i"); }],
+  ["restoring", fun() {
+    // As long a game as the text has room to count. It stands still: the
+    // probe leaves a game that is restoring alone (sizes.py).
+    var actions = [];
+    for i in range(99999) { actions->push(nil); }
+    game.replay = actions;
+    game.next = 88888;
+    game.restoring = true;
+  }],
+  ["pack", fun() { game.restoring = false; game.replay = nil; game.next = 0; key("i"); }],
   ["item", fun() { key("enter"); held = menu.item; }],
   ["sheet", fun() { key("escape"); key("escape"); key("c"); }],
   ["level", fun() { key("escape"); menu = [mode = "sheet", who = nil, traps = 3]; }],

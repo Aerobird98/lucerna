@@ -5,6 +5,10 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.99.41 (2026-12-16)
+
+- Avernus: the line that counts a saved game back ("Restoring your game") was wider than an upright phone and lay over the title's choices. It is drawn over the map alone, on as many rows as the map's width asks (`ui.waiting`), and says less. The size check has a scene for it
+
 ## 0.99.40 (2026-12-15)
 
 The engine by itself on a phone, and packages that say what they are:
