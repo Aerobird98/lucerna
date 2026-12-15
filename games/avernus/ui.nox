@@ -1006,23 +1006,35 @@ fun ending(game, menu, x, y) {
   } else {
     [[texts.fill("ending.died", [depth = game.level.depth]), palette.white], [texts.fill("ending.diedBy", [killer = by, turns = hero.turns]), palette.white]]
   };
-  var told = 2;   // The lines that tell, above the choices.
   var sum = deeds.sum(game);
   if #sum > 0 {
     lines->push(["", nil]);
     for line in sum { lines->push([line, palette.grey3]); }
-    told += 1 + #sum;
   }
-  if #game.deeds > 0 { told += 2 + #game.deeds; }
-  if #game.deeds > 0 {
-    lines ..= [["", nil], [texts.get("ending.deeds"), palette.grey3]];
-    for key in deeds.ORDER { if key in game.deeds { lines->push([deeds.DEEDS[key].name, palette.gold3]); } }
+  var choices = if menu != nil { 1 + 3 * layout.tall } else { 0 };
+  var done = for key in deeds.ORDER { if key in game.deeds { key } };
+  if #done > 0 {
+    // The deeds take the rows that are left on the screen: with more of
+    // them than that, a page at a time (menu.page), and a line to turn it.
+    var room = FRAME.rows - 2 - #lines - 2 - choices;
+    var paged = #done > room;
+    var each = if paged { math.max(1, room - layout.tall) } else { #done };
+    var count = (#done + each - 1) \ each;
+    var page = if menu != nil and menu.page != nil { menu.page % count } else { 0 };
+    lines ..= [["", nil], [if paged { texts.fill("ending.deedsPage", [page = page + 1, pages = count]) } else { texts.get("ending.deeds") }, palette.grey3]];
+    for key in done[page * each:math.min(#done, (page + 1) * each)] { lines->push([deeds.DEEDS[key].name, palette.gold3]); }
+    if paged and menu != nil { lines->push([texts.get("ending.more"), palette.indigo2, "d", signed("d", ">")]); }
   }
   if menu != nil { lines ..= [["", nil], [texts.get("ending.again"), palette.indigo2, "n", signed("n", ">")], [texts.get("common.replay"), palette.indigo2, "r", signed("r", "«")], [texts.get("common.leave"), palette.indigo2, "q", signed("q", "←")]]; }
   var width = 0;
-  for line in lines { width = math.max(width, texts.wide(line[0]) + 3); }
-  // No way back from here: the box has no line for it.
-  box(x - width \ 2, y - (told + (if menu != nil { 3 * layout.tall } else { 0 })) \ 2, width, lines, menu, false);
+  var tall = 0;
+  for line in lines {
+    width = math.max(width, texts.wide(line[0]) + 3);
+    tall += if #line > 2 { layout.tall } else { 1 };
+  }
+  // No way back from here: the box has no line for it. It is never off
+  // the screen.
+  box(x - width \ 2, math.max(1, math.min(FRAME.rows - 1 - tall, y - tall \ 2)), width, lines, menu, false);
 }
 
 return [

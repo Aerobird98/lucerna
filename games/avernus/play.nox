@@ -126,6 +126,8 @@ class Hero is stats.Actor {
   }
 
   fun nextAction(self, game) {
+    // A game that has ended has no more turns.
+    if game.won or game.over { return nil; }
     if stats.has(self, "paralysed") { return actions.Rest(); }
     if not self.ready { return nil; }
     game->keep();
@@ -1679,7 +1681,7 @@ class Game {
       self.won = true;
       self->save();
       self.log->note(texts.get("message.game.win"), "deed");
-      self->disturb();
+      self.hero.pilot = nil;
       self->happen("win", nil, [turns = self.hero.turns]);
       return;
     }
