@@ -5,6 +5,11 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.99.37 (2026-12-15)
+
+- Fixed: on an upright phone the screen that asks for the seed of a new game hung off both sides of the grid (its row of digits was wider than the screen). The digits go in as many rows as the grid needs
+- `tools/sizes.py` draws that screen too (15 scenes on 32 grids), and fails on the fault above
+
 ## 0.99.36 (2026-12-15)
 
 A game of Avernus can have no hero at all (step H4, the last of a core that takes no hero for granted):

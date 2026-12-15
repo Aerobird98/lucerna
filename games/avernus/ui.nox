@@ -1103,24 +1103,30 @@ fun deedsScreen(menu, cols, rows) {
 def DIGITS = "1234567890";
 fun seed(menu, cols, rows) {
   cover(cols, rows);
-  // A digit is as tall as a line to choose, and wide enough for a finger.
+  // A digit is as tall as a line to choose, and wide enough for a finger;
+  // where they do not all fit beside each other, they go in rows.
   var tall = layout.tall;
   var wide = if tall > 1 { 4 } else { 2 };
-  var width = math.max(28, (#DIGITS + 1) * wide);
+  var keys = for i in range(#DIGITS) { [DIGITS[i], DIGITS[i]] };
+  keys->push(["←", "backspace"]);
+  var per = math.max(1, math.min(#keys, (cols - 2) \ wide));
+  var lines = (#keys + per - 1) \ per;
+  var width = math.min(cols - 2, math.max(28, per * wide));
   var x = (cols - width) \ 2;
-  var y = math.max(1, (rows - 6 - 3 * tall) \ 2);
+  var y = math.max(1, (rows - 6 - (2 + lines) * tall) \ 2);
   screen.print(x, y, texts.get("title.seed"), palette.white);
   screen.print(x, y + 2, menu.text .. "_", palette.yellow4);
   if menu.text == "" { screen.print(x + 2, y + 2, texts.get("title.noSeed"), palette.grey2); }
-  var keys = for i in range(#DIGITS) { [DIGITS[i], DIGITS[i]] };
-  keys->push(["←", "backspace"]);
   for i, one in keys {
-    for row in range(tall) { area(x + i * wide, y + 4 + row, wide, one[1]); }
-    screen.print(x + i * wide, y + 4 + (tall - 1) \ 2, one[0], if over(x + i * wide, y + 4 + (tall - 1) \ 2, wide) { palette.white } else { palette.grey4 });
+    var kx = x + (i % per) * wide;
+    var ky = y + 4 + (i \ per) * tall;
+    for row in range(tall) { area(kx, ky + row, wide, one[1]); }
+    screen.print(kx, ky + (tall - 1) \ 2, one[0], if over(kx, ky + (tall - 1) \ 2, wide) { palette.white } else { palette.grey4 });
   }
-  box(x, y + 5 + tall, width, [[texts.get("title.begin"), palette.grey4, "enter"]], nil, nil);
-  for row in range(tall) { area(x, y + 6 + 2 * tall + row, width, "escape"); }
-  screen.print(x, y + 6 + 2 * tall + (tall - 1) \ 2, texts.get("common.back"), palette.indigo2);
+  var under = y + 4 + lines * tall;
+  box(x, under + 1, width, [[texts.get("title.begin"), palette.grey4, "enter"]], nil, nil);
+  for row in range(tall) { area(x, under + 2 + tall + row, width, "escape"); }
+  screen.print(x, under + 2 + tall + (tall - 1) \ 2, texts.get("common.back"), palette.indigo2);
 }
 
 // The menu of the game itself.
