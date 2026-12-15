@@ -12,9 +12,11 @@ def SIZES = [
   finger = [[60, 27], [61, 28], [59, 27], [60, 26], [33, 48], [34, 49], [33, 47], [32, 70], [40, 40], [73, 33], [80, 45], [97, 45], [128, 60], [33, 73], [45, 80], [60, 100]]
 ];
 // What is done before each picture: keys, or a function.
+var held = nil;       // An item of the pack, for the screens about one.
 def SCENES = [
   ["title", fun() { }],
-  ["seed", fun() { key("enter"); }],
+  ["deeds", fun() { key("d"); }],
+  ["seed", fun() { menu = [mode = "seed", text = ""]; }],
   ["map", fun() {
     key("enter");
     stats.afflict(game.hero, "poisoned", 20);
@@ -22,17 +24,21 @@ def SCENES = [
     stats.afflict(game.hero, "confused", 20);
   }],
   ["pack", fun() { key("i"); }],
-  ["item", fun() { key("enter"); }],
+  ["item", fun() { key("enter"); held = menu.item; }],
   ["sheet", fun() { key("escape"); key("escape"); key("c"); }],
   ["level", fun() { key("escape"); menu = [mode = "sheet", who = nil, traps = 3]; }],
   ["moves", fun() { key("escape"); key("a"); }],
   ["known", fun() { key("escape"); key("shift+d"); }],
+  ["kind", fun() { key("enter"); }],
+  ["throw", fun() { key("escape"); key("escape"); menu = [mode = "throw", page = 0]; }],
+  ["target", fun() { key("escape"); menu = aim(held); }],
   ["help", fun() { key("escape"); key("shift+/"); }],
   ["log", fun() { key("escape"); key("m"); }],
   ["look", fun() { key("escape"); key("v"); }],
   ["pause", fun() { key("escape"); key("escape"); }],
   ["ending", fun() { key("escape"); game.hero.hp = 0; game.hero.killer = game.hero; game.over = true; }],
-  ["ended", fun() { }]
+  ["ended", fun() { }],
+  ["replays", fun() { gone = past(); menu = [mode = "replays", cursor = 0]; }]
 ];
 
 var failed = 0;
