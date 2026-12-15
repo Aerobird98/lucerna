@@ -5,6 +5,14 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.99.35 (2026-12-15)
+
+Time is the turn loop's, not the hero's (step H1 of a core that takes no hero for granted):
+
+- `turn.Loop` counts its rounds (`rounds`) and tells of each (`onRound`): a round is over when every actor has had its go, and an actor of ordinary speed acts once in each
+- Avernus: the world takes its own turn at the end of a round (`Game.round`): gas and fire spread and staffs get their charges back then, where the game used to work the world's time out from the hero's speed after each of the hero's turns. `Game.rounds` is the clock for what is nobody's own time: how fresh blood and scent are, and whether a fight was just now
+- This changes the order of things within a turn (the world moves after the monsters, not before them), so a saved game of an older version is not continued
+
 ## 0.99.34 (2026-12-15)
 
 Where an actor's actions come from is no business of the turn loop, nor of the hero (step H3 of a core that takes no hero for granted):

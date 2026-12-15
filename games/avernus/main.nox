@@ -379,7 +379,7 @@ fun ground(x, y) {
   var name = if mark != nil { mark.name } else { level.NAMES[tile] };
   // Blood shows where the hero sees it, as on the map.
   var blood = if game.seen->get(x, y) == 1 { game.level->blood(x, y) } else { nil };
-  if blood != nil and game.hero.turns - blood[1] <= rules.terrain.blood.fresh { return texts.fill("describe.bleeding", [ground = name]); }
+  if blood != nil and game.rounds - blood[1] <= rules.terrain.blood.fresh { return texts.fill("describe.bleeding", [ground = name]); }
   if blood != nil { return texts.fill("describe.stained", [ground = name]); }
   return name;
 }
