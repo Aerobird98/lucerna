@@ -10,7 +10,8 @@ its own seeds (1 to `games`), and their reports are added up: how the
 games ended, how deep they got and where they ended, and what killed the
 hero. The same seeds give the same games, so a change that is only meant
 to tidy must give the same summary: `--same DIR` compares with an earlier
-run kept in DIR and fails if a line differs.
+run kept in DIR and fails if a line differs, of the summary or of
+counts.txt (how often everything happened, all games together).
 
   --out DIR     where the copy, the reports and summary.txt go
                 (default: a new folder under the system's temporary one)
@@ -53,7 +54,8 @@ def summary(root, jobs, word):
     extra = []
     if word:
         extra = ["  %s %.2f" % (name, tally[name] / max(1, games)) for name in sorted(tally) if word in name]
-    return lines, extra
+    counts = ["%s %d" % (name, tally[name]) for name in sorted(tally)]
+    return lines, extra, counts
 
 
 def main():
@@ -95,8 +97,9 @@ def main():
         seed += count
     for run in runs:
         run.wait()
-    lines, extra = summary(root, args.jobs, args.tally)
+    lines, extra, counts = summary(root, args.jobs, args.tally)
     open(os.path.join(root, "summary.txt"), "w").write("\n".join(lines) + "\n")
+    open(os.path.join(root, "counts.txt"), "w").write("\n".join(counts) + "\n")
     if args.log:
         with open(os.path.join(root, "log.txt"), "w") as log:
             for i in range(args.jobs):
@@ -106,13 +109,17 @@ def main():
     print("\n".join(lines + extra))
     print("kept in " + root)
     if args.same:
-        before = open(os.path.join(args.same, "summary.txt")).read().split("\n")
-        now = lines + [""]
-        if before != now:
+        differs = False
+        for name, now in (("summary.txt", lines), ("counts.txt", counts)):
+            path = os.path.join(args.same, name)
+            if not os.path.exists(path):
+                continue
+            before = open(path).read().split("\n")[:-1]
+            for line in sorted(set(before) ^ set(now)):
+                differs = True
+                print("  %s: %s" % ("was" if line in before else "now", line))
+        if differs:
             print("NOT THE SAME as " + args.same)
-            for a, b in zip(before, now):
-                if a != b:
-                    print("  was: " + a + "\n  now: " + b)
             sys.exit(1)
         print("the same as " + args.same)
 

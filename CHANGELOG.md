@@ -5,6 +5,11 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.99.6 (2026-12-15)
+
+- Avernus, tidied with nothing changed in play: what happens in a game is told as an event. `Game.happen(what, actor, about)` tells whoever listens (`events.nox`, `events.listen`), and the two things the game used to do by hand wherever something happened are listeners now: the sound of it (an event named as a sound of `sounds.SOUNDS` plays it) and the count of it for the measuring (`events.COUNTS`, the line each event is counted under). A new thing to do when something happens is a listener, with no line changed where it happens. A throw is counted when the thing flies, no longer when it is only tried
+- `tools/measure.py` keeps `counts.txt` too (how often everything happened), and `--same` compares it as well
+
 ## 0.99.5 (2026-12-15)
 
 - Avernus: the tools that measure it are in the repository, in `games/avernus/tools`. `measure.py` plays many games unwatched over a few runs of the engine and adds the reports up (ends, depths, killers), and with `--same DIR` fails if the summary differs from an earlier run: the proof that a tidying changed nothing. `classes.py` fails if a class is not in what its module returns, since a saved game could not find it then; the tests run it

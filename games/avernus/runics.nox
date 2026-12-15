@@ -50,7 +50,7 @@ fun hit(game, attacker, target, with) {
   if with != nil { all = if with.suffix != nil and magic.SUFFIXES[with.suffix].runic == "hit" { [with] } else { [] }; }
   for item in all {
     if not target->alive() { return; }
-    game->count("%(game->who(attacker)) strikes with %(item.suffix)");
+    game->happen("strikes", attacker, [suffix = item.suffix]);
     var worked = false;
     // The runics that leave a condition say which in their data.
     if magic.SUFFIXES[item.suffix].gives != nil and dice->chance(chance(item, attacker.strength)) {
@@ -91,7 +91,7 @@ fun hit(game, attacker, target, with) {
       }
     }
     if worked {
-      game->count("%(game->who(attacker)) has %(item.suffix) work");
+      game->happen("works", attacker, [suffix = item.suffix]);
       game->reveal(attacker, item);
     }
   }
@@ -159,7 +159,7 @@ fun hurt(game, defender, attacker, damage) {
       }
     }
     if worked {
-      game->count("%(game->who(defender)) has %(item.suffix) work");
+      game->happen("works", defender, [suffix = item.suffix]);
       game->reveal(defender, item);
     }
   }
