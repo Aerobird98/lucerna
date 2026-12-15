@@ -29,6 +29,7 @@ class Clear {
     game.level->setTile(self.x, self.y, level.FLOOR);
     game->report(actor, texts.get("message.barricade.you"), texts.fill("message.barricade.it", [Actor = actor.Name]));
     game->happen("smash", actor, nil);
+    game->happen("clears", actor, nil);
     return turn.succeed();
   }
 }
@@ -218,7 +219,7 @@ class Walk {
         if not swims and game->actorAt(x, y) == nil { return turn.fail(texts.get("message.walk.deep")); }
       }
       level.BARRICADE {
-        if actor.weapon != nil and actor.weapon.kind.clears == true { return turn.instead(Clear(x, y)); }
+        if items.breakerOf(actor) != nil { return turn.instead(Clear(x, y)); }
         return turn.fail(texts.get("message.walk.barricade"));
       }
       level.BARREL { return turn.instead(Smash(x, y)); }
