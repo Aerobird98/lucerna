@@ -281,10 +281,15 @@ class Game {
     var ended = self->afflict(actor, key, turns);
     if ended != nil {
       var name = stats.CONDITIONS[ended].name;
-      self->report(actor, texts.fill("message.recovered.you", [name = name]), texts.fill("message.recovered.it", [Actor = actor.Name, name = name]));
+      var you = texts.fill("message.recovered.you", [name = name]);
+      var it = texts.fill("message.recovered.it", [Actor = actor.Name, name = name]);
+      // Rid of what harmed it is good news.
+      if stats.CONDITIONS[ended].good { self->report(actor, you, it); } else { self->glad(actor, you, it); }
       return;
     }
-    self->report(actor, kind.felt or texts.fill(if kind.good { "message.afflicted.you" } else { "message.afflicted.harmed" }, [name = kind.name]), if kind.seen != nil { texts.fill("message.afflicted.seen", [Actor = actor.Name, seen = kind.seen]) } else { texts.fill("message.afflicted.it", [Actor = actor.Name, name = kind.name]) });
+    var you = kind.felt or texts.fill(if kind.good { "message.afflicted.you" } else { "message.afflicted.harmed" }, [name = kind.name]);
+    var it = if kind.seen != nil { texts.fill("message.afflicted.seen", [Actor = actor.Name, seen = kind.seen]) } else { texts.fill("message.afflicted.it", [Actor = actor.Name, name = kind.name]) };
+    if kind.good { self->glad(actor, you, it); } else { self->report(actor, you, it); }
     if key == "hallucinating" { self->dream(); }
   }
 
@@ -479,6 +484,15 @@ class Game {
     if self.simulated or self.restoring or self.seek != nil { return; }
     if actor != nil and actor != self.hero and not self->sees(actor) { return; }
     sounds.play(name);
+  }
+
+  // Good news of an actor: the hero's in the colour of it.
+  fun cheer(self, text) {
+    self.log->note(text, "good");
+    self->disturb();
+  }
+  fun glad(self, actor, you, it) {
+    if actor == self.hero { self->cheer(you); } else if self->sees(actor) { self->say(it); }
   }
 
   fun report(self, actor, you, it) {
@@ -1614,7 +1628,8 @@ class Game {
     if self.level.depth == DEPTHS {
       self.won = true;
       self->save();
-      self->say(texts.get("message.game.win"));
+      self.log->note(texts.get("message.game.win"), "deed");
+      self->disturb();
       self->happen("win", nil, [turns = self.hero.turns]);
       return;
     }
@@ -1736,7 +1751,9 @@ class Game {
   // After every turn of every actor: conditions wear off.
   fun acted(self, actor) {
     for condition in stats.tick(self, actor) {
-      self->report(actor, texts.fill("message.recovered.you", [name = condition.kind.name]), texts.fill("message.recovered.it", [Actor = actor.Name, name = condition.kind.name]));
+      var you = texts.fill("message.recovered.you", [name = condition.kind.name]);
+      var it = texts.fill("message.recovered.it", [Actor = actor.Name, name = condition.kind.name]);
+      if condition.kind.good { self->report(actor, you, it); } else { self->glad(actor, you, it); }
     }
     if actor == self.hero { self->heroActed(); }
   }
