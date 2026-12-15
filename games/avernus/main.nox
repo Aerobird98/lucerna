@@ -33,6 +33,7 @@ import rules;
 import sounds;
 import texts;
 import play;
+import backdrop;
 
 // The screen, as the layout in use has it (see ui.LAYOUTS and arrange).
 def shape = ui.FRAME;   // How the screen is laid out (set by arrange).
@@ -660,7 +661,11 @@ def SCREENS = [
       "q", "escape" { leave(); }
     }
     return;
-  }, draw = fun(at) { ui.title(menu, shape.cols, shape.rows, saved, saved or #gone > 0); }],
+  }, draw = fun(at) {
+    ui.cover(shape.cols, shape.rows);
+    backdrop.draw(shape.cols, shape.rows);
+    ui.title(menu, shape.cols, shape.rows, saved, saved or #gone > 0);
+  }],
   // The deeds there are, and which were ever done.
   deeds = [key = fun(name) {
     if name == "escape" { menu = [mode = "title", cursor = 0]; }
@@ -1131,6 +1136,7 @@ fun update(seconds) {
     simulate();
     return;
   }
+  if menu != nil and menu.mode == "title" { backdrop.update(seconds); }
   if game.tongue != texts.used() { game->named(); }
   // What the place sounds like: by the mood of the level, but not on the
   // title screen, at the end, or while a saved game is caught up with.

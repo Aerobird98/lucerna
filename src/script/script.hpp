@@ -31,6 +31,9 @@ struct ScreenConfig {
     int tileSize = 0;   // Their side in pixels; 0 for the font's unit.
     std::string sheet;  // A PNG picture of both, instead of the two.
     std::string title = "Lucerna";
+    bool window = true;  // The window takes the size of the grid; if not, it is left as it is.
+    int leastCols = 0;   // The fewest cells the window may be made to hold
+    int leastRows = 0;   // (at one pixel a pixel of the font); 0 for any.
 
     friend bool operator==(const ScreenConfig &, const ScreenConfig &) = default;
 };

@@ -881,7 +881,6 @@ def TITLE_LINE = palette.slate2;
 // The first screen: the title and what to do. `saved` says whether there
 // is a game to go on with, or to watch again.
 fun title(menu, cols, rows, saved, replays) {
-  cover(cols, rows);
   var lines = [];
   if saved { lines->push([texts.get("title.resume"), palette.grey4, "c", signed("c", "►")]); }
   lines->push([texts.get("title.newGame"), palette.grey4, "n", signed("n", ">")]);
@@ -893,6 +892,8 @@ fun title(menu, cols, rows, saved, replays) {
   var all = tall + 2 + height(0, #lines - 1);
   var top = math.max(0, (rows - all) \ 2);
   var left = (cols - #TITLE[0]) \ 2;
+  // On black, whatever is drawn behind it.
+  screen.fill(left - 1, top - 1, #TITLE[0] + 2, tall + 2, " ", nil, palette.black);
   for i, row in TITLE {
     for j in range(#row) {
       var sign = row[j];
