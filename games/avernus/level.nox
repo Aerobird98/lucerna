@@ -267,6 +267,9 @@ fun solid(tile) { return tile != nil and TILES[tile].solid == true; }
 fun blocked(tile) { return tile != nil and TILES[tile].blocked == true; }
 // What a step onto a tile costs: 0 where no one walks. (No one treads
 // on a pod without meaning to, as on a trap that is known.)
+// Whether blood stays on a tile: where one walks dry with nothing under
+// the feet but the floor's own colour.
+fun holds(tile) { return TILES[tile].run == true and TILES[tile].ground == nil; }
 fun walked(tile) { return if blocked(tile) { 0 } else if TILES[tile].shunned == true { SHUNNED } else { 1 }; }
 
 class Level {
@@ -288,7 +291,8 @@ class Level {
   var barrels = [];    // and the same of barrels.
   var marks = [=];     // By cell index: what lies on the floor there only to
                        // be seen (a key of DECOR), and
-  var stains = [=];    // where blood was shed.
+  var stains = [=];    // where blood was shed: [whether the hero's, the
+                       // hero's turn it was shed in].
   var worts = [];      // [x, y, turns] of every bloodwort: how long its next
                        // pod has been growing.
   var traps = [=];     // By cell index: the kind of the trap in the floor
@@ -675,15 +679,15 @@ class Level {
   }
   // Blood on a cell: it stays where one walks dry with nothing under
   // the feet but the floor's own colour.
-  fun stain(self, x, y) {
-    var kind = TILES[self.tiles->get(x, y)];
-    if kind.run == true and kind.ground == nil { self.stains[y * self.width + x] = true; }
+  // It is the hero's or another's (`own`), shed in a turn of the hero's;
+  // water over it and fire wash it off (setTile, terrain.nox).
+  fun stain(self, x, y, own, turn) {
+    if holds(self.tiles->get(x, y)) { self.stains[y * self.width + x] = [own, turn]; }
   }
-  fun stained(self, x, y) {
-    if self.stains[y * self.width + x] != true { return false; }
-    var kind = TILES[self.tiles->get(x, y)];
-    return kind.run == true and kind.ground == nil;
-  }
+  fun stained(self, x, y) { return self.stains[y * self.width + x] != nil; }
+  // The blood on a cell, [own, turn], or nil.
+  fun blood(self, x, y) { return self.stains[y * self.width + x]; }
+  fun clean(self, x, y) { self.stains[y * self.width + x] = nil; }
 
   // The cell of the pod of bloodwort nearest to x, y by the steps a cost
   // field gives, no more than rules.terrain.bloodwort.reach off; nil with
@@ -714,6 +718,7 @@ class Level {
   fun setTile(self, x, y, tile) {
     self.tiles->set(x, y, tile);
     self.version += 1;
+    if not holds(tile) { self.stains[y * self.width + x] = nil; }
     if tile == VENT { self.vents->push([x, y]); }
     if tile == CHEST or tile == LOCKED_CHEST { self.chests->push([x, y]); }
     if tile == BARREL { self.barrels->push([x, y]); }

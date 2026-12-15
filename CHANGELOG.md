@@ -5,6 +5,14 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.99.20 (2026-12-15)
+
+- Avernus: a trail of blood. One of flesh, or the hero, at half its health or less (`rules.terrain.blood.at`) bleeds on the floor at every step, not only where it is struck: a monster that ran shows which way, and the hero's own blood tells of the hero. A monster that is not after the hero and comes upon its blood, on its cell or beside it, while the blood is fresh (`fresh`, 40 turns), knows the hero is about, and so does its pack: they go there, and the scent leads them on
+- Avernus: water over a stain and fire on it wash the blood off for good; looking at blood says whether it is fresh
+- Avernus: fear shows as the font's golden "‼" over whoever it takes, in place of a blinking "!"
+- 80 games with the trail: 40 won, 40 died (37 and 43 before; the goblin archer 7, the shade 7, the goblin 6, poison 5, the cave troll 4)
+- Games saved by an earlier version are not continued
+
 ## 0.99.19 (2026-12-15)
 
 - Avernus: sights, after Hauberk's effects (`sights.nox`, `SIGHTS` by event, `rules.pace.sight`): a white "!" for a moment over a monster that comes to know where the hero is, a golden one blinking over whoever fear takes; green lines around one healed at once (a potion, a pod of bloodwort, meat, the runic of mercy); drops fly from where one left to where it is at a teleport or a blink; a map read comes to be seen outward from the hero (`turn.Curtain`); ">!<" at a howl and golden "> <" where an alarm rings; an arrow flies as a line the way it goes (`-`, `|`, `/`, `\`). Only to be seen: each is a sign on a cell of the grid, no rule asks about them, and none shows in a game played unwatched (80 games are the same as before, count by count)

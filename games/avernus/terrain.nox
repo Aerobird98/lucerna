@@ -152,12 +152,31 @@ def CASKS = [
   [frequency = 2, water = true]
 ];
 // Blood: one of flesh wounded by another's blow stains the floor it
-// stands on (Level.stain). Only to be seen.
+// stands on (Level.stain), and one badly hurt (rules.terrain.blood.at)
+// goes on bleeding at every step: a trail. The hero's own, while fresh,
+// tells a monster that comes upon it that the hero is about
+// (Monster.nextAction); a monster's shows the hero which way it ran.
+fun bleeds(actor) { return actor.breed == nil or actor.breed.flesh == true; }
+fun bleed(game, actor) {
+  if bleeds(actor) and actor->alive() and actor.hp * rules.terrain.blood.at <= actor.maxHp {
+    game.level->stain(actor.x, actor.y, actor == game.hero, game.hero.turns);
+  }
+}
 events.listen(fun(game, what, actor, about) {
   if what != "wounded" or about.by == nil or type(about.by) == "map" { return; }
-  if actor.breed != nil and actor.breed.flesh != true { return; }
-  game.level->stain(actor.x, actor.y);
+  if bleeds(actor) { game.level->stain(actor.x, actor.y, actor == game.hero, game.hero.turns); }
 });
+
+// The hero's fresh blood on a cell or beside it, [x, y], or nil.
+fun scented(game, x, y) {
+  for dy in range(-1, 2) {
+    for dx in range(-1, 2) {
+      var blood = game.level->blood(x + dx, y + dy);
+      if blood != nil and blood[0] and game.hero.turns - blood[1] <= rules.terrain.blood.fresh { return [x + dx, y + dy]; }
+    }
+  }
+  return nil;
+}
 
 // What fire spreads to is a tile with an `ash` (level.TILES). Stout wood
 // is slow to catch from a fire beside it: the chance of that is
@@ -271,6 +290,7 @@ fun spring(game, actor) {
   var x = actor.x;
   var y = actor.y;
   pod(game, actor);
+  bleed(game, actor);
   var key = map.traps[index(map, x, y)];
   if key == nil or (map->tile(x, y) != level.FLOOR and map->tile(x, y) != level.TRAP) { return; }
   var hero = actor == game.hero;
@@ -368,6 +388,7 @@ fun burn(game) {
         map->setTile(at[0], at[1], level.TILES[map->tile(at[0], at[1])].ash);
         // What burned leaves its mark on the floor.
         map.marks[i] = "scorch";
+        map->clean(at[0], at[1]);
         // A bridge gone from under someone's feet.
         var actor = game->actorAt(at[0], at[1]);
         if actor != nil and map->tile(at[0], at[1]) == level.CHASM { game->fall(actor); }
@@ -468,6 +489,6 @@ fun describe(game, x, y) {
 }
 
 return [
-  GASES = GASES, TRAPS = TRAPS, CASKS = CASKS, lay = lay, spring = spring, trip = trip, index = index, harmful = harmful, release = release, burns = burns, ignite = ignite, burst = burst, catch = catch, touch = touch,
+  GASES = GASES, TRAPS = TRAPS, CASKS = CASKS, lay = lay, spring = spring, scented = scented, trip = trip, index = index, harmful = harmful, release = release, burns = burns, ignite = ignite, burst = burst, catch = catch, touch = touch,
   update = update, lights = lights, look = look, describe = describe
 ];
