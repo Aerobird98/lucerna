@@ -1,0 +1,56 @@
+// What happens in a game is told once, as an event, and whoever listens
+// does its part: a sound plays, the count of it is kept. The game tells
+// (Game.happen) and knows no listener; a listener is added with `listen`
+// and knows no one who tells. So another thing to do when something
+// happens (a deed to remember, a flash on the screen) is another
+// listener here or anywhere, with no line changed where it happens.
+//
+// An event is a name, the actor it is about or nil, and a map of what
+// else there is to know of it (or nil): happen("uses", actor, [category =
+// "potion", name = "healing"]).
+import sounds;
+
+// What is counted, to measure the game by (see sim.nox): the event, and
+// the line it is counted under. {who} is the hero or the actor's breed,
+// {side} the hero or any monster, the rest is what the event tells.
+def COUNTS = [
+  level = "level {depth}", mood = "mood {mood}", machine = "machine {name}",
+  search = "hero searches", found = "{what} found",
+  uses = "{who} uses {category} {name}", throw = "{who} throws {category}", shoot = "{who} shoots {ammo}",
+  makes = "{who} makes {move}", afflicted = "{who} is {condition}", inflicts = "{who} inflicts with {kind}",
+  strikes = "{who} strikes with {suffix}", works = "{who} has {suffix} work", pricks = "{who} pricks with spikes",
+  dies = "{who} dies", changed = "{who} is changed", sinks = "{who} goes down", robbed = "{who} loses to the water",
+  barrel = "barrel: {holds}", chest = "{chest}", chestTrap = "chest trap: {trap}",
+  sprung = "trap springs: {trap}", stepped = "floor trap springs: {trap} ({side})", pod = "bloodwort pod bursts ({side})"
+];
+
+def LISTENERS = [];
+
+// Adds one who listens: fun(game, what, actor, about).
+fun listen(listener) { LISTENERS->push(listener); }
+
+// Tells them all, in the order they were added.
+fun tell(game, what, actor, about) {
+  for listener in LISTENERS { listener(game, what, actor, about); }
+}
+
+// The sound of it, if it has one (sounds.SOUNDS), heard if the hero sees
+// the actor or there is none.
+listen(fun(game, what, actor, about) {
+  if what != nil and sounds.SOUNDS[what] != nil { game->sound(what, actor); }
+});
+
+// The count of it, if it is counted.
+listen(fun(game, what, actor, about) {
+  var line = if what != nil { COUNTS[what] } else { nil };
+  if line == nil { return; }
+  if actor != nil {
+    line = line->replace("{who}", game->who(actor))->replace("{side}", if actor == game.hero { "hero" } else { "monster" });
+  }
+  if about != nil {
+    for name, value in about { line = line->replace("{" .. name .. "}", "%(value)"); }
+  }
+  game->count(line);
+});
+
+return [COUNTS = COUNTS, listen = listen, tell = tell];

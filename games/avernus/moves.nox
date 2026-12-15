@@ -315,7 +315,7 @@ fun better(actor) {
 // Everyone who sees a move made counts it; seen often enough, it is
 // learned, by the same rule of sight for the hero and monsters.
 fun witness(game, actor, key) {
-  game->count("%(if actor == game.hero { "hero" } else { actor.breed.name }) makes %(key)");
+  game->happen("makes", actor, [move = key]);
   var watchers = [game.hero] .. game.monsters;
   for watcher in watchers {
     if watcher == actor or not watcher->alive() or not learns(watcher, key) { continue; }
