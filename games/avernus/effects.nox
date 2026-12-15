@@ -45,7 +45,7 @@ def EFFECTS = [
   },
   healing = fun(game, actor, item, target) {
     actor->heal(actor.maxHp);
-    game->report(actor, texts.get("message.magic.heal.you"), texts.fill("message.magic.heal.it", [Actor = actor.Name]));
+    game->glad(actor, texts.get("message.magic.heal.you"), texts.fill("message.magic.heal.it", [Actor = actor.Name]));
   },
   descent = fun(game, actor, item, target) {
     game->report(actor, texts.get("message.magic.sink.you"), texts.fill("message.magic.sink.it", [Actor = actor.Name]));
@@ -62,7 +62,7 @@ def EFFECTS = [
   life = fun(game, actor, item, target) {
     actor.maxHp += rules.items.life.gain;
     actor->heal(actor.maxHp);
-    game->report(actor, texts.get("message.magic.life.you"), texts.fill("message.magic.life.it", [Actor = actor.Name]));
+    game->glad(actor, texts.get("message.magic.life.you"), texts.fill("message.magic.life.it", [Actor = actor.Name]));
   },
   strength = fun(game, actor, item, target) {
     actor.base.strength += 1;
@@ -78,7 +78,7 @@ def EFFECTS = [
         var news = not game.lore->knows(target.key);
         game.lore->learn(target.key);
         if news { game->happen("identified", actor, [item = target.key]); }
-        game->say(texts.fill("message.identified", [Before = texts.capital(before), item = target->name(game.lore)]));
+        game->cheer(texts.fill("message.identified", [Before = texts.capital(before), item = target->name(game.lore)]));
       } else {
         game->report(actor, "", texts.fill("message.magic.studies", [Actor = actor.Name, item = target->name(game.lore)]));
       }

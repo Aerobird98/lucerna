@@ -22,7 +22,21 @@ def TRAP_SIGNS = [
   smoke = ["▲", palette.grey2], paralysis = ["▲", palette.yellow2], spores = ["▲", palette.magenta2],
   alarm = ["▲", palette.gold3], trapdoor = ["♂", palette.orange1]
 ];
-fun heroLook() { return ["@", palette.gold4]; }
+// How the hero's health shows, from whole to nearly gone: down to which
+// share of it, and the colours of the hero's sign, of the bar and of
+// what the bar has lost.
+def HEALTH = [
+  [0.8, palette.green3, palette.green1, palette.green0],
+  [0.6, palette.lime3, palette.lime1, palette.lime0],
+  [0.4, palette.yellow3, palette.yellow1, palette.yellow0],
+  [0.2, palette.orange2, palette.orange1, palette.orange0],
+  [0, palette.red2, palette.red1, palette.red0]
+];
+fun healthLook(hero) {
+  for look in HEALTH { if hero.hp > hero.maxHp * look[0] { return look; } }
+  return HEALTH[-1];
+}
+fun heroLook(hero) { return ["@", healthLook(hero)[1]]; }
 fun breedLook(breed) { return [breed.glyph, breed.color]; }
 fun itemLook(item, lore) {
   // Its kind's own sign, or its category's in the colour of the item, by
@@ -390,18 +404,32 @@ fun button(x, y, width, text, color, key) { line(x, y, width, text, color, key, 
 
 // The last few messages, the newest brightest. A message said again right
 // away counts up instead of taking another line.
+// The colours of a message by its kind, each new, a turn or two old, and
+// older: danger (a line that cries out), good news, a deed done.
+def TONES = [
+  plain = [palette.white, palette.grey3, palette.grey2],
+  danger = [palette.red3, palette.red2, palette.red1],
+  good = [palette.green3, palette.green2, palette.green1],
+  deed = [palette.gold4, palette.gold3, palette.gold2]
+];
+
 class Log {
   var lines = [];
   var rows;
   fun init(self, rows) { self.rows = rows; }
 
-  fun add(self, text) {
+  // A message of the plain kind: one that cries out ("!") is of danger,
+  // by the rule of the texts (texts.md).
+  fun add(self, text) { self->note(text, if #text > 0 and text[-1] == "!" { "danger" } else { nil }); }
+
+  // A message of a kind (a key of TONES, or nil for a plain one).
+  fun note(self, text, kind) {
     if #self.lines > 0 and self.lines[-1].text == text {
       self.lines[-1].count += 1;
       self.lines[-1].age = 0;
       return;
     }
-    self.lines->push([text = text, count = 1, age = 0]);
+    self.lines->push([text = text, count = 1, age = 0, kind = kind]);
     if #self.lines > 100 { self.lines->remove(0); }
   }
 
@@ -417,7 +445,8 @@ class Log {
     for line in self.lines[math.max(0, #self.lines - self.rows):] {
       var text = line.text;
       if line.count > 1 { text = texts.fill("screen.times", [text = text, count = line.count]); }
-      var bright = if line.age == 0 { palette.white } else if line.age < 3 { palette.grey3 } else { palette.grey2 };
+      var tone = TONES[line.kind or "plain"];
+      var bright = if line.age == 0 { tone[0] } else if line.age < 3 { tone[1] } else { tone[2] };
       for part in wrap(text, width) { rows->push([part, bright]); }
     }
     var shown = rows[math.max(0, #rows - self.rows):];
@@ -474,10 +503,11 @@ fun sidebar(game, width, rows, describe, commands) {
   }
   say(texts.fill("side.depth", [depth = game.level.depth, depths = game.depths]), palette.grey3);
   y += 1;
-  var you = heroLook();
+  var you = heroLook(hero);
+  var health = healthLook(hero);
   screen.put(1, y, you[0], you[1]);
   screen.print(3, y, texts.get("side.you"), palette.white);
-  bar(1, y + 1, inner, texts.get("side.health"), hero.hp, hero.maxHp, palette.red1, palette.red0);
+  bar(1, y + 1, inner, texts.get("side.health"), hero.hp, hero.maxHp, health[2], health[3]);
   y += 2;
   var weapon = if hero.weapon != nil { hero.weapon->name(game.lore) } else { texts.get("side.bareHands") };
   say(texts.fill("side.weapon", [name = weapon, least = hero.damage[0], most = hero.damage[1]]), palette.grey2);
@@ -875,7 +905,7 @@ fun messages(game, menu, x, y, width, rows) {
   for line in game.log.lines {
     var text = line.text;
     if line.count > 1 { text = texts.fill("screen.times", [text = text, count = line.count]); }
-    for part in wrap(text, width) { all->push([part, palette.grey3]); }
+    for part in wrap(text, width) { all->push([part, TONES[line.kind or "plain"][1]]); }
   }
   var lines = [[texts.get("log.title"), palette.white], ["", nil]];
   box(x, y, width, lines .. all[math.max(0, #all - (rows - 3 - layout.tall)):], menu, nil);
