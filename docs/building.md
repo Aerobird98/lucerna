@@ -53,18 +53,25 @@ and quits (see [sheets](screen.md#sheets)).
 ## Android
 
 `android/` is SDL's Android project, set up to build the engine with the
-CMakeLists.txt here and to carry one game of `games/` (Avernus unless
-told otherwise). With the Android SDK, the NDK it names and Gradle:
+CMakeLists.txt here. The app is the engine by itself, which shows
+[the games it has](package.md#the-games-there-are) and opens `.lucerna`
+files, or with a [package](package.md) it is that game. With the Android
+SDK, the NDK it names and Gradle:
 
 ```
 cd android
-gradle assembleRelease                 # or -Pgame=<another folder of games/>
+gradle assembleRelease                                   # the engine by itself
+gradle assembleRelease -Ppackage=../avernus.lucerna      # the game of a package
 adb install app/build/outputs/apk/release/app-release.apk
 ```
 
-CI builds the Avernus package on every push, and each master build puts
-it into the [latest](https://github.com/Aerobird98/lucerna/releases/tag/latest)
-prerelease as `avernus-android.apk`, which a phone can download directly. The package is signed with the debug key,
+The two are apps of their own (`org.lucerna.player`, and `org.lucerna.`
+with the package's name), so a phone holds both.
+
+CI builds both on every push, and each master build puts them into the
+[latest](https://github.com/Aerobird98/lucerna/releases/tag/latest)
+prerelease as `lucerna-android.apk` and `avernus-android.apk`, which a
+phone can download directly. The package is signed with the debug key,
 so it installs as it is (allow installing from that source when asked).
 It runs in landscape; a tap is a left click and a long press a hold,
 Android's back button is escape, and the grid is scaled by whole steps to
@@ -80,7 +87,7 @@ prerelease:
 
 | File | What it is |
 | --- | --- |
-| `lucerna-windows-x64.zip`, `lucerna-linux-x64.tar.gz` | The engine by itself: it runs any game (`lucerna game.lucerna`). |
+| `lucerna-windows-x64.zip`, `lucerna-linux-x64.tar.gz`, `lucerna-android.apk` | The engine by itself: it runs any game (`lucerna game.lucerna`), and shows the games it has when started alone. |
 | `avernus.lucerna` | The example game as a [package](package.md), for any of the engines. |
 | `avernus-windows-x64.zip`, `avernus-linux-x64.tar.gz`, `avernus-android.apk` | The example game as a program of its own. |
 
@@ -112,6 +119,6 @@ README (`tests/smoke`).
 | `extern/nox` | Nox, as a submodule. |
 | `extern/miniz` | miniz 3.0.2 (MIT), which reads and writes zip archives. |
 | `games/avernus` | The example game ([its own README](../games/avernus/README.md)). |
-| `android` | SDL's Android project, set up for one game. |
+| `android` | SDL's Android project: the engine by itself, or one game. |
 | `art` | The engine's icon and the script that draws it. |
 | `tests` | The core's tests, the script tests and the smoke tests. |

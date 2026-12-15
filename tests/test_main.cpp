@@ -68,6 +68,18 @@ static void testPack() {
         CHECK(!package->read("art", out));
         CHECK(package->names() == std::vector<std::string>({"main.nox", "art/sheet.png"}));
     }
+    // What a package says of itself.
+    PackageInfo info = parseInfo("name: avernus\r\ntitle:  Lucerna: Avernus \nengine: 0.99.40\nother: x\n");
+    CHECK(info.name == "avernus" && info.title == "Lucerna: Avernus" && info.engine == "0.99.40");
+    CHECK(parseInfo("name: ../up").name.empty() && parseInfo("no colon").name.empty());
+    CHECK(parseInfo(infoText(info)).title == info.title);
+    CHECK(laterVersion("1.0.0", "0.99.40") && laterVersion("0.99.41", "0.99.40") && laterVersion("0.100", "0.99.40"));
+    CHECK(!laterVersion("0.99.40", "0.99.40") && !laterVersion("0.99", "0.99.0") && !laterVersion("", "0.1"));
+    std::string told;
+    CHECK(packFiles({{"package.txt", infoText(info)}, {"main.nox", ""}}, told, error));
+    std::optional<Package> telling = Package::open(told, error);
+    CHECK(telling && telling->info().name == "avernus" && telling->info().engine == "0.99.40");
+    CHECK(package && package->info().name.empty());
     // No archive, and an archive that is no game.
     CHECK(!Package::open("not a zip", error));
     std::string other;
@@ -125,9 +137,11 @@ static void testLauncher() {
     script.load("main.nox");
     script.draw();
     CHECK(!script.failed());
-    CHECK(grid.at(2, 3).glyph == U'N' && grid.at(2, 6).glyph == U'/');
+    CHECK(grid.at(2, 2).glyph == U'N' && grid.at(2, 4).glyph == U'+' && grid.at(2, 7).glyph == U'/');
+    int asked = 0;
+    script.setGamesAdder([&asked] { asked++; });
     script.key("enter");
-    CHECK(script.runRequested().empty());
+    CHECK(script.runRequested().empty() && asked == 1);
 }
 
 static void testColor() {

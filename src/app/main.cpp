@@ -18,6 +18,7 @@
 #include <cstdlib>
 #include <filesystem>
 #include <iostream>
+#include <map>
 #include <optional>
 #include <string>
 #include <utility>
@@ -258,7 +259,7 @@ int pack(int argc, char **argv) {
     }
     std::string bytes;
     std::string error;
-    if (!packFolder(folder, bytes, error)) {
+    if (!packFolder(folder, LUCERNA_VERSION, bytes, error)) {
         std::cerr << "lucerna pack: " << error << "\n";
         return 1;
     }
@@ -308,6 +309,7 @@ struct Source {
     std::filesystem::path main;
     std::string name;
     bool launcher = false;  // The engine's own screen of games.
+    std::string refusal;    // Why the game is not run, if it is not.
 };
 
 // A package as a source; false and an error if the bytes are none.
@@ -316,14 +318,21 @@ bool fromPackage(std::string bytes, const std::string &name, Source &source, std
     if (!package) return false;
     source.read = [package = *package](const std::string &file, std::string &out) { return package.read(file, out); };
     source.main = "main.nox";
-    source.name = name;
+    const PackageInfo &info = package->info();
+    source.name = info.name.empty() ? name : info.name;
+    // A package of a later engine may ask for what this one has not got.
+    if (laterVersion(info.engine, LUCERNA_VERSION)) {
+        source.refusal = "This game was made for Lucerna " + info.engine + ", and this is Lucerna " LUCERNA_VERSION ". Get the newer Lucerna to play it.";
+    }
     return true;
 }
 
 // A package of the disk as a source.
 bool fromFile(const std::filesystem::path &file, Source &source, std::string &error) {
+    // (Through SDL, which finds a file of an Android package too.)
     std::string bytes;
-    if (!readWhole(file, bytes)) {
+    std::u8string name = file.generic_u8string();
+    if (!diskReader()(std::string(reinterpret_cast<const char *>(name.data()), name.size()), bytes)) {
         error = "cannot read " + file.string();
         return false;
     }
@@ -354,36 +363,93 @@ Source launcher() {
     return source;
 }
 
-// Where a user puts games for the launcher: the engine's own folder of
-// the user's files. Empty if there is none.
-std::filesystem::path gamesFolder() {
-    std::filesystem::path folder;
-    if (char *pref = SDL_GetPrefPath("Lucerna", "games")) {
-        folder = std::filesystem::path(reinterpret_cast<const char8_t *>(pref));
-        SDL_free(pref);
+// Where a user puts games for the launcher. Empty if there is none.
+std::filesystem::path gamesFolder() { return userFolder("games"); }
+
+// A package the user chose in the system's file dialog joins the games:
+// it is copied into the user's folder of them, under its own name (or
+// its file's, if it tells none). SDL may call this on a thread of its own;
+// it touches nothing but files.
+void addChosen(void *, const char *const *files, int) {
+    if (files == nullptr) {
+        std::cerr << "lucerna: " << SDL_GetError() << "\n";
+        return;
     }
-    return folder;
+    for (; *files != nullptr; files++) {
+        std::string bytes;
+        std::string error;
+        if (!diskReader()(*files, bytes)) continue;
+        std::optional<Package> package = Package::open(bytes, error);
+        if (!package) {
+            std::cerr << "lucerna: " << *files << ": " << error << "\n";
+            continue;
+        }
+        std::string name = package->info().name;
+        if (name.empty()) name = parseInfo("name: " + std::filesystem::path(*files).stem().string()).name;
+        if (name.empty()) name = "game";
+        std::filesystem::path folder = gamesFolder();
+        if (!folder.empty()) writeWhole(folder / (name + kPackageExtension), bytes);
+    }
+}
+
+void askForGame(SDL_Window *window) {
+    static const SDL_DialogFileFilter filters[] = {{"Lucerna games", "lucerna"}, {"All files", "*"}};
+    SDL_ShowOpenFileDialog(addChosen, nullptr, window, filters, 2, nullptr, true);
+}
+
+// What a package of the disk is called: its title, else its name, else its
+// file's. Read once for a file as it is (its size and time), since the
+// list is asked for again and again.
+std::string titleOf(const std::filesystem::path &file) {
+    struct Known {
+        std::uintmax_t size;
+        std::filesystem::file_time_type time;
+        std::string title;
+    };
+    static std::map<std::filesystem::path, Known> known;
+    std::error_code failed;
+    std::uintmax_t size = std::filesystem::file_size(file, failed);
+    std::filesystem::file_time_type time = std::filesystem::last_write_time(file, failed);
+    auto found = known.find(file);
+    if (found != known.end() && found->second.size == size && found->second.time == time) return found->second.title;
+    std::u8string stem = file.stem().u8string();
+    std::string title(reinterpret_cast<const char *>(stem.data()), stem.size());
+    std::string bytes;
+    std::string error;
+    if (readWhole(file, bytes)) {
+        if (std::optional<Package> package = Package::open(std::move(bytes), error)) {
+            const PackageInfo &info = package->info();
+            if (!info.title.empty()) {
+                title = info.title;
+            } else if (!info.name.empty()) {
+                title = info.name;
+            }
+        }
+    }
+    known[file] = {size, time, title};
+    return title;
 }
 
 // The packages there are: beside the program, where it was started, and
-// in the user's folder of games. Of two of one name, the first found.
+// in the user's folder of games. Of two files of one name, the first found.
 std::vector<Script::GameFile> gamesThere() {
     std::vector<std::filesystem::path> folders;
     std::error_code failed;
     if (std::filesystem::path own = ownProgram(); !own.empty()) folders.push_back(own.parent_path());
     folders.push_back(std::filesystem::current_path(failed));
     folders.push_back(gamesFolder());
+    folders.push_back(sharedFolder());
     std::vector<Script::GameFile> games;
+    std::vector<std::filesystem::path> stems;
     for (const std::filesystem::path &folder : folders) {
         if (folder.empty()) continue;
         for (std::filesystem::directory_iterator it(folder, failed), end; !failed && it != end; it.increment(failed)) {
             if (it->path().extension() != kPackageExtension || !it->is_regular_file(failed)) continue;
-            std::u8string stem = it->path().stem().u8string();
-            std::u8string whole = std::filesystem::absolute(it->path(), failed).u8string();
-            std::string name(reinterpret_cast<const char *>(stem.data()), stem.size());
-            bool known = std::any_of(games.begin(), games.end(),
-                                     [&](const Script::GameFile &game) { return game.name == name; });
-            if (!known) games.push_back({name, std::string(reinterpret_cast<const char *>(whole.data()), whole.size())});
+            if (std::find(stems.begin(), stems.end(), it->path().stem()) != stems.end()) continue;
+            stems.push_back(it->path().stem());
+            std::filesystem::path file = std::filesystem::absolute(it->path(), failed);
+            std::u8string whole = file.u8string();
+            games.push_back({titleOf(file), std::string(reinterpret_cast<const char *>(whole.data()), whole.size())});
         }
     }
     std::sort(games.begin(), games.end(),
@@ -479,6 +545,7 @@ int main(int argc, char **argv) {
         View view(renderer, *builtin);
         Script script(grid);
         script.setStepLimit(kStepLimit);
+        script.setGamesAdder([window] { askForGame(window); });
         script.setGames(gamesThere, [] {
             std::u8string folder = gamesFolder().u8string();
             return std::string(reinterpret_cast<const char *>(folder.data()), folder.size());
@@ -498,10 +565,7 @@ int main(int argc, char **argv) {
         if (!options.store.empty()) {
             script.setStoreDir(options.store);
         } else if (!source.launcher) {
-            if (char *pref = SDL_GetPrefPath("Lucerna", source.name.c_str())) {
-                script.setStoreDir(std::filesystem::path(reinterpret_cast<const char8_t *>(pref)));
-                SDL_free(pref);
-            }
+            if (std::filesystem::path folder = userFolder(source.name); !folder.empty()) script.setStoreDir(folder);
         }
         // Shows the font, the tiles and the size of grid the script asked
         // for; the built-in font if its own cannot be read, and no tiles if
@@ -559,7 +623,12 @@ int main(int argc, char **argv) {
         };
         view.measure();
         script.setDisplay(shownOn());
-        script.load(source.main);
+        if (source.refusal.empty()) {
+            script.load(source.main);
+        } else {
+            grid.resize(60, 34);
+            script.fail(source.refusal);
+        }
         ScreenConfig shown = script.config();
         apply(shown);
 

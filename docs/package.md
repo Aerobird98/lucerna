@@ -34,9 +34,29 @@ Names in it are as the scripts write them: `import folder.name;` reads
 `folder/name.nox`, and `sound.play("sounds/hit.wav")` reads
 `sounds/hit.wav`.
 
+### What a package says of itself
+
+`lucerna pack` puts a file `package.txt` first into the package, lines of
+`key: value`:
+
+```
+name: avernus
+title: Avernus
+engine: 0.99.40
+```
+
+| Key | What it is |
+| --- | --- |
+| `name` | What the game's own files are kept under (letters, digits, `_`, `-`): the folder's name, unless the folder holds a `package.txt` that gives another. |
+| `title` | What the game is called where games are listed; only from the folder's own `package.txt`. |
+| `engine` | The version of the engine that packed it. An engine older than that does not run the package, and says which Lucerna it wants. |
+
+A package made by hand without the file is called after its own file, and
+any engine tries it.
+
 The game's own files (see [the store module](store.md)) are not in the
-package: they are kept in the user's folder for the game, named after the
-package (`avernus.lucerna` keeps them where `games/avernus` does).
+package: they are kept in the user's folder for the game, by the package's
+name (`avernus.lucerna` keeps them where `games/avernus` does).
 
 ## A program
 
@@ -70,6 +90,16 @@ with what every game has, and the `games` module:
 | `games.list()` | The games there are: a list of `[name, file]`, a name to show and what `games.run` takes. |
 | `games.run(file)` | Ends this game once the frame is over and begins that one. |
 | `games.folder()` | The user's folder of games, or `nil` if there is none. |
+| `games.add()` | Asks the user for a package with the system's file dialog; the one chosen is copied into the user's folder of games and is in the list from then on. |
+
+### On a phone
+
+The Android app of the engine by itself (`lucerna-android.apk` of a
+release) opens with that screen. A `.lucerna` file opened with it, from a
+file manager or a download, is copied among its games and run; the line
+that adds a game from a file does the same from inside. A computer that
+sees the phone over a cable can also put packages into the app's folder
+there (`Android/data/org.lucerna.player/files`).
 
 ## What is not there yet
 

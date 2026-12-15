@@ -20,6 +20,22 @@ namespace lucerna {
 // The name packages go by, with its dot.
 inline constexpr const char *kPackageExtension = ".lucerna";
 
+// What a package says of itself in `package.txt` at its root, lines of
+// `key: value`: the `name` its own files are kept under (letters, digits,
+// '_' and '-'), the `title` to show, and the version of the `engine` it
+// was packed with. `lucerna pack` writes the file; a game's folder may
+// hold one with a name and a title of its choosing. A package without it
+// is called after its file.
+struct PackageInfo {
+    std::string name;
+    std::string title;
+    std::string engine;
+};
+PackageInfo parseInfo(const std::string &text);
+std::string infoText(const PackageInfo &info);
+// Whether version [a] is later than [b], as numbers between dots.
+bool laterVersion(const std::string &a, const std::string &b);
+
 class Package {
    public:
     // The package of the bytes of a zip archive; nullopt and an error if
@@ -29,6 +45,8 @@ class Package {
     // The whole file of a name ("sounds/hit.wav") into [out]; false if the
     // package has none.
     bool read(const std::string &name, std::string &out) const;
+    // What it says of itself; empty fields where it does not.
+    const PackageInfo &info() const;
     // The names of its files, in the order of the archive.
     std::vector<std::string> names() const;
 
@@ -42,9 +60,11 @@ class Package {
 bool packFiles(const std::vector<std::pair<std::string, std::string>> &files, std::string &out, std::string &error);
 
 // The files of a game's folder as a package: everything under it but what
-// begins with a dot and the folder `tools`, by name. The folder must hold
-// main.nox.
-bool packFolder(const std::filesystem::path &folder, std::string &out, std::string &error);
+// begins with a dot and the folder `tools`, by name, and first package.txt
+// with the engine's version (and the folder's name, if it gives none). The
+// folder must hold main.nox.
+bool packFolder(const std::filesystem::path &folder, const std::string &engine, std::string &out,
+                std::string &error);
 
 // A program with a package after it: the bytes of the engine, then the
 // package, then the tail. A program that has one already loses it first.
