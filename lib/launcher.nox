@@ -10,7 +10,15 @@ def UNIT = 8;         // The built-in font's pixels a cell.
 def LEAST = 28;       // The fewest cells across to show a name in.
 def AGAIN = 1;        // Seconds between two looks for games.
 
-var list = games.list();
+// What there is to choose: the games, and a line that adds one.
+def ADD = [name = "+ add a game from a file", file = nil];
+fun listed() {
+  var lines = games.list();
+  lines->push(ADD);
+  return lines;
+}
+
+var list = listed();
 var cursor = 0;
 var over = nil;       // The line the pointer is on.
 var cols = 40;
@@ -53,7 +61,8 @@ fun lines(text, width) {
 }
 
 fun run(index) {
-  if index != nil and index < #list { games.run(list[index].file); }
+  if index == nil or index >= #list { return; }
+  if list[index].file == nil { games.add(); } else { games.run(list[index].file); }
 }
 
 lay();
@@ -78,7 +87,7 @@ screen.run([
     since += seconds;
     if since >= AGAIN {
       since = 0;
-      list = games.list();
+      list = listed();
       cursor = math.max(0, math.min(cursor, #list - 1));
     }
   },
@@ -86,23 +95,22 @@ screen.run([
   draw = fun() {
     screen.clear();
     screen.print(2, 1, "Lucerna", "#ffd579");
-    if #list == 0 {
-      screen.print(2, 3, "No games here yet.", "#c8c8c8");
-      var folder = games.folder();
-      if folder != nil {
-        screen.print(2, 5, "Put a .lucerna file into", "#8a8a8a");
-        for i, line in lines(folder, cols - 4) { screen.print(2, 6 + i, line, "#8a8a8a"); }
-      }
-      return;
-    }
-    screen.print(2, 2, "Choose a game", "#8a8a8a");
+    screen.print(2, 2, if #list > 1 { "Choose a game" } else { "No games here yet" }, "#8a8a8a");
     var from = first();
     for row in range(math.min(room(), #list - from)) {
       var index = from + row;
       var y = TOP + row * tall;
       var chosen = index == cursor;
       if chosen or index == over { screen.fill(1, y, cols - 2, tall, " ", nil, if chosen { "#2e3a5c" } else { "#1c2030" }); }
-      screen.print(2, y + (tall - 1) \ 2, list[index].name[:cols - 4], if chosen { "#ffffff" } else { "#c8c8c8" });
+      var colour = if list[index].file == nil { "#8fb7ff" } else if chosen { "#ffffff" } else { "#c8c8c8" };
+      screen.print(2, y + (tall - 1) \ 2, list[index].name[:cols - 4], colour);
+    }
+    // With none yet, where games may be put by hand.
+    var folder = games.folder();
+    if #list == 1 and folder != nil {
+      var y = TOP + tall + 1;
+      screen.print(2, y, "or put a .lucerna file into", "#8a8a8a");
+      for i, line in lines(folder, cols - 4) { screen.print(2, y + 1 + i, line, "#8a8a8a"); }
     }
     if tall == 1 { screen.print(2, rows - 1, "enter: play   esc: leave", "#8a8a8a"); }
     if from > 0 { screen.print(cols - 3, TOP - 1, "^", "#8a8a8a"); }

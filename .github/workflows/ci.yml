@@ -114,8 +114,11 @@ jobs:
       - run: cmake --build build -j4
       - run: ctest --test-dir build --output-on-failure -R lucerna_test
 
-  # The Android package of the example game, to install on a phone.
+  # The Android apps, to install on a phone: the engine by itself, which
+  # shows the games it is given and opens .lucerna files, and the example
+  # game, made of the same package as everywhere else.
   android:
+    needs: linux
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -137,13 +140,24 @@ jobs:
           echo "Using $cmake"
           yes | "$sdkmanager" --install "ndk;28.2.13676358" "$cmake" > /dev/null
           echo "CMAKE_VERSION=${cmake#cmake;}" >> "$GITHUB_ENV"
-      - name: Build the package
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist-linux
+          path: packed
+      - name: Build the apps
         working-directory: android
-        run: gradle assembleRelease -PcmakeVersion=$CMAKE_VERSION --no-daemon
-      - name: Name the package
         run: |
-          mkdir dist
-          cp android/app/build/outputs/apk/release/app-release.apk dist/avernus-android.apk
+          mkdir ../dist
+          gradle assembleRelease -PcmakeVersion=$CMAKE_VERSION --no-daemon
+          cp app/build/outputs/apk/release/app-release.apk ../dist/lucerna-android.apk
+          gradle assembleRelease -PcmakeVersion=$CMAKE_VERSION --no-daemon \
+            -Ppackage=$GITHUB_WORKSPACE/packed/avernus.lucerna
+          cp app/build/outputs/apk/release/app-release.apk ../dist/avernus-android.apk
+      # The game's app carries the package and the engine's carries none.
+      - name: Check what the apps carry
+        run: |
+          unzip -l dist/avernus-android.apk | grep 'assets/avernus.lucerna'
+          ! unzip -l dist/lucerna-android.apk | grep '\.lucerna'
       - uses: actions/upload-artifact@v4
         with:
           name: dist-android
@@ -186,7 +200,7 @@ jobs:
             {
               echo "Lucerna $version, built from $GITHUB_SHA: the newest master. These files are replaced by every build."
               echo
-              echo "- \`lucerna-*\`: the engine by itself. It runs any game: \`lucerna game.lucerna\`."
+              echo "- \`lucerna-*\`: the engine by itself. It runs any game: \`lucerna game.lucerna\`, or started alone it shows the games beside it. On a phone, \`lucerna-android.apk\` opens \`.lucerna\` files."
               echo "- \`avernus.lucerna\`: the example game as a package, for any of the engines."
               echo "- \`avernus-*\`: the example game as a program of its own. On a phone, open this page, download \`avernus-android.apk\` and install it."
               echo

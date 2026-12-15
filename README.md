@@ -73,7 +73,7 @@ build/lucerna path/to/main.nox          # runs a game of your own
 ctest --test-dir build                  # runs the tests
 ```
 
-Windows, Android and the options are in [Building and running](docs/building.md). The newest master is built for you in the [latest][] prerelease: the engine by itself for Windows and Linux, Avernus as a [package](docs/package.md) any engine runs, and Avernus as a program of its own for Windows, Linux and Android.
+Windows, Android and the options are in [Building and running](docs/building.md). The newest master is built for you in the [latest][] prerelease: the engine by itself for Windows, Linux and Android, Avernus as a [package](docs/package.md) any engine runs, and Avernus as a program of its own for Windows, Linux and Android.
 
 ## Documentation
 

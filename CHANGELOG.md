@@ -5,6 +5,16 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.99.40 (2026-12-15)
+
+The engine by itself on a phone, and packages that say what they are:
+
+- Android: the app is the engine by itself (`org.lucerna.player`, `lucerna-android.apk` in the releases), which opens with the games it has, or with `-Ppackage=game.lucerna` it is that game. A `.lucerna` file opened with the engine's app is copied among its games and run. The Avernus app is made of the same `avernus.lucerna` as everywhere else, and no longer of the game's folder
+- Android: each game keeps its own files in a folder of its own in the app's storage, where all used to share one. A game saved by an older Avernus app is not found by this one
+- `games.add()` and the line of the first screen that uses it: a package chosen in the system's file dialog joins the games
+- A package says what it is in `package.txt`, which `lucerna pack` writes: the `name` its files are kept under, a `title` for lists of games, and the `engine` that packed it. An engine older than that does not run it, and says which Lucerna it wants
+- Avernus has a `package.txt` (title Avernus)
+
 ## 0.99.39 (2026-12-15)
 
 - Started with no game, the engine shows the games there are ([its own first screen](docs/package.md#the-games-there-are)): the packages beside the program, where it is started and in the user's folder of games. The one chosen runs, and comes back to that screen when it quits
