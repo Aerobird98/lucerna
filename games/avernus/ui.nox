@@ -849,6 +849,31 @@ def TITLE = [
   "|xx| |xx|_|xx||xx|____ |xx|____ |xx|     |xx| |xx||xx|_|xx|",
   "|\\x/||\\xxxxx/||\\xxxxx/||\\xxxxx/||\\/|     |\\/| |\\/||\\xxxxx/|"
 ];
+// The same name for a grid too narrow for it: thinner letters, in two
+// rows. Each part is [the row of TITLE_FILL its first row is coloured as,
+// its rows].
+def TITLE_NARROW = [
+  [0, [
+    " _                 ",
+    "|.|                ",
+    "|.|  _   _   _____ ",
+    "|:| |:| |:| |:::::|",
+    "|:| |:| |:| |:| \\/|",
+    "|x| |x| |x| |x|    ",
+    "|x| |x| |x| |x|    ",
+    "|x| |x|_|x| |x|___ ",
+    "|_| |\\xxx/| |\\xxx/|"
+  ]],
+  [2, [
+    " _____   _____   _____   _____ ",
+    "|:::::| |:::::| |:::::| |\\::::|",
+    "|:| |:| |:| \\/| |:| |:|     |:|",
+    "|x|_|x| |x|     |x| |x|  ___|x|",
+    "|xxxx/| |x|     |x| |x| |xxxxx|",
+    "|x|___  |x|     |x| |x| |x|_|x|",
+    "|\\xxx/| |_|     |_| |_| |\\xxx/|"
+  ]]
+];
 def TITLE_FILL = [palette.red1, palette.red1, palette.red1, palette.red2, palette.red2, palette.orange2, palette.orange3, palette.gold3, palette.gold4];
 def TITLE_LINE = palette.slate2;
 // The first screen: the title and what to do. `saved` says whether there
@@ -862,22 +887,24 @@ fun title(menu, cols, rows, saved, replays) {
   lines->push([texts.get("title.deeds"), palette.grey4, "d", signed("d", "*")]);
   lines->push([texts.get("common.leave"), palette.grey4, "q", signed("q", "←")]);
   var width = 28;
-  var all = #TITLE + 2 + height(0, #lines - 1);
+  // Where the grid is too narrow for the name, the narrow one.
+  var parts = if cols >= #TITLE[0] { [[0, TITLE]] } else { TITLE_NARROW };
+  var tall = #parts - 1;
+  for part in parts { tall += #part[1]; }
+  var all = tall + 2 + height(0, #lines - 1);
   var top = math.max(0, (rows - all) \ 2);
-  var left = (cols - #TITLE[0]) \ 2;
-  // Where the grid is too narrow for the drawn name, it is written.
-  if left < 0 {
-    var name = texts.get("title.name");
-    screen.print((cols - texts.wide(name)) \ 2, top + #TITLE \ 2, name, palette.gold3);
-  }
-  for i, row in TITLE {
-    if left < 0 { break; }
-    for j in range(#row) {
-      var sign = row[j];
-      if sign != " " { screen.put(left + j, top + i, sign, if ".:x"->find(sign) != nil { TITLE_FILL[i] } else { TITLE_LINE }, nil); }
+  var y = top;
+  for part in parts {
+    var left = (cols - #part[1][0]) \ 2;
+    for i, row in part[1] {
+      for j in range(#row) {
+        var sign = row[j];
+        if sign != " " { screen.put(left + j, y + i, sign, if ".:x"->find(sign) != nil { TITLE_FILL[part[0] + i] } else { TITLE_LINE }, nil); }
+      }
     }
+    y += #part[1] + 1;
   }
-  box(math.max(1, (cols - width) \ 2), top + #TITLE + 2, width, lines, menu, false);
+  box(math.max(1, (cols - width) \ 2), top + tall + 2, width, lines, menu, false);
 }
 // The games to watch again: the one that was left, if any, and those gone
 // by, newest first, each a line that says how it went.
