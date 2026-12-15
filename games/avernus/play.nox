@@ -49,7 +49,7 @@ def GAME = "avernus.game.";    // and the actions of each, by its number.
 def KEPT = rules.pace.kept;    // How many of them are kept.
 def SNAPSHOT_EVERY = rules.pace.snapshotEvery;  // Actions between two copies of the game, to go
                            // back to in a replay and to load from.
-def VERSION = "0.99.20";       // A game saved by another version is not
+def VERSION = "0.99.21";       // A game saved by another version is not
                            // played again: the same actions may not do the
                            // same there.
 def SAVE_EVERY = rules.pace.saveEvery;       // Actions between two saves, besides on quitting.
@@ -1640,6 +1640,8 @@ class Game {
     }
     if not self.hero->alive() and not self.over {
       self.over = true;
+      // Whoever killed the hero is itself again, for the record.
+      self->dream();
       self->save();
       self->say(texts.fill("message.game.die", [depth = self.level.depth]));
       self->happen("death", nil, [by = self.hero.killer, depth = self.level.depth]);
