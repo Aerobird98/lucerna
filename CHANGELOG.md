@@ -5,6 +5,11 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.99.7 (2026-12-15)
+
+- Avernus: one rule of healing for everyone. A wound closes by a point every `regen` turns of one's own (`stats.mend`), for the hero and a monster alike; a monster used to count its turns unhurt too, and so had the first point back at once. Games saved by an earlier version are not continued
+- Avernus: the pilot strikes an enemy next to it that no path leads to (one pulled into deep water, where it flounders); the two used to stand there for ever
+
 ## 0.99.6 (2026-12-15)
 
 - Avernus, tidied with nothing changed in play: what happens in a game is told as an event. `Game.happen(what, actor, about)` tells whoever listens (`events.nox`, `events.listen`), and the two things the game used to do by hand wherever something happened are listeners now: the sound of it (an event named as a sound of `sounds.SOUNDS` plays it) and the count of it for the measuring (`events.COUNTS`, the line each event is counted under). A new thing to do when something happens is a listener, with no line changed where it happens. A throw is counted when the thing flies, no longer when it is only tried

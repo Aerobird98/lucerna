@@ -226,7 +226,6 @@ class Monster is stats.Actor {
   var loot = false;   // It has stolen something, and runs with it.
   var target;         // Where it saw the hero last, [x, y], or nil.
   var pack = [];      // Its pack, itself included.
-  var healing = 0;
   var noticed = false;  // In the hero's sight at the last look.
   var goal;             // Where it wanders to, if it leads its pack.
   var guise;            // The breed it seems to be to a hero who sees
@@ -312,11 +311,7 @@ class Monster is stats.Actor {
     var hero = game.hero;
     if not hero->alive() { return nil; }
     self.turns += 1;
-    self.healing += 1;
-    if self.healing >= self.regen and not self->whole() and stats.heals(self) {
-      self.healing = 0;
-      self->heal(1);
-    }
+    stats.mend(self);
     // Who cannot move stands: paralysed, or loaded beyond its strength.
     if stats.has(self, "paralysed") or items.immobile(self) { return actions.Rest(); }
     var toHero = if self.breed.swims == true { game->toSwimmer() } else { game->toHero() };

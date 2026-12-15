@@ -609,6 +609,14 @@ class Auto is Pilot {
         }
       }
       if near { self.waited = 0; }
+      // One next to it that no way leads to (it flounders in deep water)
+      // is struck where it is, or the two would stand there for ever.
+      var dx = target.x - hero.x;
+      var dy = target.y - hero.y;
+      if least == math.inf and math.max(math.abs(dx), math.abs(dy)) == 1 and
+          (dx == 0 or dy == 0 or (map->open(hero.x + dx, hero.y, true) and map->open(hero.x, hero.y + dy, true))) {
+        return stepTo(hero, target.x, target.y);
+      }
       // A blow at one next to it is no step: gas or fire under the enemy
       // does not hold it back.
       var toTarget = rl.dijkstra(if near { map.knownCost } else { cost }, [[self.quarry[0], self.quarry[1]]]);
