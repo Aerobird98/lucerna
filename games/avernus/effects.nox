@@ -30,7 +30,9 @@ def EFFECTS = [
         game->report(actor, "", texts.fill("message.magic.gone", [Actor = actor.Name]));
         actor.target = nil;
       }
+      var from = [actor.x, actor.y];
       game->shift(actor, best[0], best[1]);
+      game->happen("teleported", actor, [from = from]);
       game->report(actor, texts.get("message.magic.elsewhere"), texts.fill("message.magic.appears", [Actor = actor.Name]));
     }
   },
@@ -45,6 +47,7 @@ def EFFECTS = [
   },
   healing = fun(game, actor, item, target) {
     actor->heal(actor.maxHp);
+    game->happen("heals", actor, nil);
     game->glad(actor, texts.get("message.magic.heal.you"), texts.fill("message.magic.heal.it", [Actor = actor.Name]));
   },
   descent = fun(game, actor, item, target) {
@@ -62,6 +65,7 @@ def EFFECTS = [
   life = fun(game, actor, item, target) {
     actor.maxHp += rules.items.life.gain;
     actor->heal(actor.maxHp);
+    game->happen("heals", actor, nil);
     game->happen("life", actor, nil);
     game->glad(actor, texts.get("message.magic.life.you"), texts.fill("message.magic.life.it", [Actor = actor.Name]));
   },
@@ -87,7 +91,12 @@ def EFFECTS = [
   },
   mapping = fun(game, actor, item, target) {
     if actor == game.hero {
+      var hidden = [];
+      for y in range(game.level.height) {
+        for x in range(game.level.width) { if not game.level->known(x, y) { hidden->push([x, y]); } }
+      }
       game.level->reveal();
+      game->happen("mapped", actor, [cells = for cell in hidden { if game.level->known(cell[0], cell[1]) { cell } }]);
       game->say(texts.get("message.magic.map"));
     }
   }

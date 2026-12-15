@@ -5,6 +5,12 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.99.19 (2026-12-15)
+
+- Avernus: sights, after Hauberk's effects (`sights.nox`, `SIGHTS` by event, `rules.pace.sight`): a white "!" for a moment over a monster that comes to know where the hero is, a golden one blinking over whoever fear takes; green lines around one healed at once (a potion, a pod of bloodwort, meat, the runic of mercy); drops fly from where one left to where it is at a teleport or a blink; a map read comes to be seen outward from the hero (`turn.Curtain`); ">!<" at a howl and golden "> <" where an alarm rings; an arrow flies as a line the way it goes (`-`, `|`, `/`, `\`). Only to be seen: each is a sign on a cell of the grid, no rule asks about them, and none shows in a game played unwatched (80 games are the same as before, count by count)
+- Avernus: looking at a floor with blood on it says so ("the floor stained with blood")
+- New events to listen to: `notices`, `heals`, `teleported`, `mapped`; a trap sprung and an alarm tell where
+
 ## 0.99.18 (2026-12-15)
 
 - Avernus: things only to be seen lie on the floor (`DECOR` in `level.nox`, kept in `Level.marks`): bones in the quarters built as a crypt and in nests, rubble in ruins, and scorched floor where something burned down. They are in no one's way and no rule asks about them; looking at one names it

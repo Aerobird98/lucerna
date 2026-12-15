@@ -289,7 +289,7 @@ class Monster is stats.Actor {
       return;
     }
     self->wake(game);
-    if by.x != nil { self->spot(by.x, by.y); }
+    if by.x != nil { self->spot(game, by.x, by.y); }
   }
 
   fun wake(self, game) {
@@ -302,9 +302,11 @@ class Monster is stats.Actor {
   }
 
   // The whole pack learns where the hero is.
-  fun spot(self, x, y) {
+  fun spot(self, game, x, y) {
     for mate in self.pack {
-      if not mate.asleep { mate.target = [x, y]; }
+      if mate.asleep { continue; }
+      if mate.target == nil and mate->alive() { game->happen("notices", mate, nil); }
+      mate.target = [x, y];
     }
   }
 
@@ -330,7 +332,7 @@ class Monster is stats.Actor {
     // What it sees depends on the light, as the hero's does; a fight it
     // hears.
     var sees = game->spots(self);
-    if sees or (game->fighting() and near <= game->noise()) { self->spot(hero.x, hero.y); }
+    if sees or (game->fighting() and near <= game->noise()) { self->spot(game, hero.x, hero.y); }
     var close = near <= 1;
 
     var item = items.choose(self);

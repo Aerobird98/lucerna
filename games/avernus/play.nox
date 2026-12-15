@@ -29,6 +29,7 @@ import sim;
 import rules;
 import events;
 import deeds;
+import sights;
 import sounds;
 import texts;
 
@@ -672,7 +673,7 @@ class Game {
     for monster in self.monsters {
       if monster == actor or not monster->alive() or math.max(math.abs(monster.x - x), math.abs(monster.y - y)) > rules.terrain.cask.noise { continue; }
       if monster.asleep { monster->wake(self); }
-      if actor == self.hero { monster->spot(x, y); }
+      if actor == self.hero { monster->spot(self, x, y); }
     }
   }
 
@@ -742,6 +743,7 @@ class Game {
         item.count -= 1;
         if item.count <= 0 { self->take(actor, item); }
         actor->heal(rules.items.meat.heal);
+        self->happen("heals", actor, nil);
         self->happen("eat", actor, nil);
         self->report(actor, texts.get("message.item.eat.you"), texts.fill("message.item.eat.it", [Actor = actor.Name]));
         return turn.succeed();
@@ -990,7 +992,9 @@ class Game {
     if bolt.blinks == true {
       var to = self->blinkEnd(actor, target[0], target[1]);
       if to != nil {
+        var from = [actor.x, actor.y];
         self->shift(actor, to[0], to[1]);
+        self->happen("teleported", actor, [from = from]);
         self->report(actor, texts.get("message.magic.elsewhere"), texts.fill("message.magic.blinks", [Actor = actor.Name]));
       }
       return;
@@ -1284,8 +1288,10 @@ class Game {
     var one = items.Item(ammo.key);
     var name = one->name(self.lore);
     self->report(actor, texts.fill("message.item.shoot.you", [name = name]), texts.fill("message.item.shoot.it", [Actor = actor.Name, name = name]));
-    self.loop->show(turn.Missile(for cell in path { self->onScreen(cell[0], cell[1]) }, ui.itemLook(one, self.lore)[0], ui.itemLook(one, self.lore)[1], FLIGHT));
     var end = path[-1];
+    // What a bow or a crossbow shoots flies as a line that way.
+    var flying = if one.kind.fits != nil or one.key == "arrows" { sights.flying(actor.x, actor.y, end[0], end[1]) } else { ui.itemLook(one, self.lore)[0] };
+    self.loop->show(turn.Missile(for cell in path { self->onScreen(cell[0], cell[1]) }, flying, ui.itemLook(one, self.lore)[1], FLIGHT));
     var hit = if #flight.hits > 0 { flight.hits[0] } else { nil };
     if hit != nil and runics.reflects(self, hit) {
       self->report(hit, texts.fill("message.item.turned.you", [name = name]), texts.fill("message.item.turned.it", [Actor = hit.Name, name = name]));
