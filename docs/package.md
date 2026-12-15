@@ -53,6 +53,24 @@ one in place of the old.
 The file is the engine's own bytes, then the package, then 16 bytes: the
 length of the package as 8 bytes, least first, and the word `LUCERNA1`.
 
+## The games there are
+
+Started with no game named, with none fused to it and no `main.nox` where
+it is started, the engine shows its own first screen: the packages it
+finds beside the program, in the folder it is started in, and in the
+user's folder of games (which that screen names when it finds none). Of two
+packages of one name it shows the first. The game chosen runs, and comes
+back to that screen when it quits.
+
+That screen is a game like any other, written in Nox (`lib/launcher.nox`)
+with what every game has, and the `games` module:
+
+| Function | What it does |
+| --- | --- |
+| `games.list()` | The games there are: a list of `[name, file]`, a name to show and what `games.run` takes. |
+| `games.run(file)` | Ends this game once the frame is over and begins that one. |
+| `games.folder()` | The user's folder of games, or `nil` if there is none. |
+
 ## What is not there yet
 
 F5 loads the scripts of a package again from the package as it was read

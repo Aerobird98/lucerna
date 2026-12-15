@@ -28,6 +28,7 @@
 #include "../core/pointer.hpp"
 #include "../core/utf8.hpp"
 #include "../pack/pack.hpp"
+#include "../script/library.hpp"
 #include "../script/script.hpp"
 #include "audio.hpp"
 #include "files.hpp"
@@ -306,6 +307,7 @@ struct Source {
     Reader read;
     std::filesystem::path main;
     std::string name;
+    bool launcher = false;  // The engine's own screen of games.
 };
 
 // A package as a source; false and an error if the bytes are none.
@@ -316,6 +318,77 @@ bool fromPackage(std::string bytes, const std::string &name, Source &source, std
     source.main = "main.nox";
     source.name = name;
     return true;
+}
+
+// A package of the disk as a source.
+bool fromFile(const std::filesystem::path &file, Source &source, std::string &error) {
+    std::string bytes;
+    if (!readWhole(file, bytes)) {
+        error = "cannot read " + file.string();
+        return false;
+    }
+    if (!fromPackage(std::move(bytes), file.stem().string(), source, error)) {
+        error = file.string() + ": " + error;
+        return false;
+    }
+    return true;
+}
+
+// The engine's own first screen (lib/launcher.nox), which offers the
+// games there are.
+Source launcher() {
+    Source source;
+    source.read = [](const std::string &file, std::string &out) {
+        if (file != "main.nox") return false;
+        for (const LibraryModule *module = kLibrary; module->name != nullptr; module++) {
+            if (std::string(module->name) == "launcher") {
+                out = module->source;
+                return true;
+            }
+        }
+        return false;
+    };
+    source.main = "main.nox";
+    source.name = "launcher";
+    source.launcher = true;
+    return source;
+}
+
+// Where a user puts games for the launcher: the engine's own folder of
+// the user's files. Empty if there is none.
+std::filesystem::path gamesFolder() {
+    std::filesystem::path folder;
+    if (char *pref = SDL_GetPrefPath("Lucerna", "games")) {
+        folder = std::filesystem::path(reinterpret_cast<const char8_t *>(pref));
+        SDL_free(pref);
+    }
+    return folder;
+}
+
+// The packages there are: beside the program, where it was started, and
+// in the user's folder of games. Of two of one name, the first found.
+std::vector<Script::GameFile> gamesThere() {
+    std::vector<std::filesystem::path> folders;
+    std::error_code failed;
+    if (std::filesystem::path own = ownProgram(); !own.empty()) folders.push_back(own.parent_path());
+    folders.push_back(std::filesystem::current_path(failed));
+    folders.push_back(gamesFolder());
+    std::vector<Script::GameFile> games;
+    for (const std::filesystem::path &folder : folders) {
+        if (folder.empty()) continue;
+        for (std::filesystem::directory_iterator it(folder, failed), end; !failed && it != end; it.increment(failed)) {
+            if (it->path().extension() != kPackageExtension || !it->is_regular_file(failed)) continue;
+            std::u8string stem = it->path().stem().u8string();
+            std::u8string whole = std::filesystem::absolute(it->path(), failed).u8string();
+            std::string name(reinterpret_cast<const char *>(stem.data()), stem.size());
+            bool known = std::any_of(games.begin(), games.end(),
+                                     [&](const Script::GameFile &game) { return game.name == name; });
+            if (!known) games.push_back({name, std::string(reinterpret_cast<const char *>(whole.data()), whole.size())});
+        }
+    }
+    std::sort(games.begin(), games.end(),
+              [](const Script::GameFile &a, const Script::GameFile &b) { return a.name < b.name; });
+    return games;
 }
 
 bool findSource(const Options &options, bool named, Source &source, std::string &error) {
@@ -331,16 +404,10 @@ bool findSource(const Options &options, bool named, Source &source, std::string 
     }
     std::filesystem::path main = options.main;
     if (std::filesystem::is_directory(main, failed)) main /= "main.nox";
-    if (main.extension() == kPackageExtension) {
-        std::string bytes;
-        if (!readWhole(main, bytes)) {
-            error = "cannot read " + main.string();
-            return false;
-        }
-        if (!fromPackage(std::move(bytes), main.stem().string(), source, error)) {
-            error = main.string() + ": " + error;
-            return false;
-        }
+    if (main.extension() == kPackageExtension) return fromFile(main, source, error);
+    // No game named and none here: the games there are, to choose from.
+    if (!named && !std::filesystem::exists(main, failed)) {
+        source = launcher();
         return true;
     }
     source.read = diskReader();
@@ -393,7 +460,13 @@ int main(int argc, char **argv) {
 
     Grid grid;
     int status = 0;
-    {
+    // One game after another: the launcher runs the game chosen in it, and
+    // a game it ran comes back to it when it quits.
+    bool launched = false;  // Whether the game running was chosen in the launcher.
+    bool more = true;
+    long frame = 0;
+    while (more) {
+        more = false;
         std::string error;
         std::optional<Font> builtin = builtinFont(error);
         if (!builtin) {
@@ -406,6 +479,10 @@ int main(int argc, char **argv) {
         View view(renderer, *builtin);
         Script script(grid);
         script.setStepLimit(kStepLimit);
+        script.setGames(gamesThere, [] {
+            std::u8string folder = gamesFolder().u8string();
+            return std::string(reinterpret_cast<const char *>(folder.data()), folder.size());
+        }());
         // Everything the game is made of comes through one reader.
         Reader read = source.read;
         script.setReader([read](const std::filesystem::path &path, std::string &out) {
@@ -420,7 +497,7 @@ int main(int argc, char **argv) {
         // the game (games/avernus or avernus.lucerna: .../Lucerna/avernus).
         if (!options.store.empty()) {
             script.setStoreDir(options.store);
-        } else {
+        } else if (!source.launcher) {
             if (char *pref = SDL_GetPrefPath("Lucerna", source.name.c_str())) {
                 script.setStoreDir(std::filesystem::path(reinterpret_cast<const char8_t *>(pref)));
                 SDL_free(pref);
@@ -529,11 +606,13 @@ int main(int argc, char **argv) {
         Uint64 last = SDL_GetTicksNS();
         Uint64 start = last;
         bool running = true;
-        for (long frame = 0; running && frame != options.frames; frame++) {
+        bool closed = false;  // The window was closed: no game follows.
+        for (; running && frame != options.frames; frame++) {
             SDL_Event event;
             while (SDL_PollEvent(&event)) {
                 if (event.type == SDL_EVENT_QUIT) {
                     running = false;
+                    closed = true;
                 } else if (event.type == SDL_EVENT_KEY_DOWN) {
                     if (event.key.key == SDLK_F5) {
                         script.reload();
@@ -585,7 +664,7 @@ int main(int argc, char **argv) {
             script.update(seconds);
             script.draw();
             audio.update();
-            if (script.quitRequested()) running = false;
+            if (script.quitRequested() || !script.runRequested().empty()) running = false;
 
             if (script.config() != shown) {
                 shown = script.config();
@@ -596,10 +675,29 @@ int main(int argc, char **argv) {
                 std::cerr << view.error() << "\n";
                 status = 1;
                 running = false;
+                closed = true;
             }
         }
         // A test run (--frames) fails when the script does.
         if (options.frames >= 0 && script.failed()) status = 1;
+        if (closed || frame == options.frames) break;
+        if (!script.runRequested().empty()) {
+            // The game chosen; one that cannot be read leaves the launcher up.
+            std::string failure;
+            Source chosen;
+            std::string file = script.runRequested();
+            if (fromFile(std::filesystem::path(std::u8string(file.begin(), file.end())), chosen, failure)) {
+                launched = source.launcher;
+                source = std::move(chosen);
+            } else {
+                std::cerr << "lucerna: " << failure << "\n";
+            }
+            more = true;
+        } else if (launched) {
+            launched = false;
+            source = launcher();
+            more = true;
+        }
     }
 
     SDL_DestroyRenderer(renderer);

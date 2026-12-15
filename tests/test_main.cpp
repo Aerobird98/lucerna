@@ -33,6 +33,7 @@
 #include "font/sheet.hpp"
 #include "font/tiles.hpp"
 #include "pack/pack.hpp"
+#include "script/library.hpp"
 #include "script/script.hpp"
 
 using namespace lucerna;
@@ -85,6 +86,48 @@ static void testPack() {
     CHECK(writeWhole(file, program));
     CHECK(!fusedPackage(file));
     std::filesystem::remove(file);
+}
+
+// The engine's own screen of games: it lists what the host finds, and asks
+// for the one chosen.
+static void testLauncher() {
+    Grid grid;
+    Script script(grid);
+    script.setEcho(false);
+    script.setReader([](const std::filesystem::path &path, std::string &out) {
+        if (path != "main.nox") return false;
+        for (const LibraryModule *module = kLibrary; module->name != nullptr; module++) {
+            if (std::string(module->name) == "launcher") out = module->source;
+        }
+        return !out.empty();
+    });
+    script.setGames([] { return std::vector<Script::GameFile>{{"avernus", "/games/avernus.lucerna"}, {"lantern", "/games/lantern.lucerna"}}; },
+                    "/home/someone/games");
+    Display display;
+    display.width = 640;
+    display.height = 400;
+    script.setDisplay(display);
+    script.load("main.nox");
+    script.update(1.0 / 60);
+    script.draw();
+    CHECK(!script.failed());
+    CHECK(grid.cols() == 40 && grid.rows() == 25);
+    CHECK(grid.at(2, 4).glyph == U'a' && grid.at(2, 5).glyph == U'l');
+    CHECK(script.runRequested().empty());
+    script.key("down");
+    script.key("enter");
+    CHECK(script.runRequested() == "/games/lantern.lucerna");
+    // A finger on a line is the same; no games is said, with where to put one.
+    script.load("main.nox");
+    script.click(3, 4, "left");
+    CHECK(script.runRequested() == "/games/avernus.lucerna");
+    script.setGames([] { return std::vector<Script::GameFile>{}; }, "/home/someone/games");
+    script.load("main.nox");
+    script.draw();
+    CHECK(!script.failed());
+    CHECK(grid.at(2, 3).glyph == U'N' && grid.at(2, 6).glyph == U'/');
+    script.key("enter");
+    CHECK(script.runRequested().empty());
 }
 
 static void testColor() {
@@ -724,6 +767,7 @@ static void runScript(const fs::path &path) {
 int main(int argc, char **argv) {
     testColor();
     testPack();
+    testLauncher();
     testUtf8();
     testGrid();
     testRl();

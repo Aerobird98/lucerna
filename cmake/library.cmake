@@ -1,5 +1,6 @@
 # Builds the engine's own Nox modules (lib/*.nox) into the program:
-#   cmake -DOUTPUT=library.cpp -DSOURCES="a.nox;b.nox" -P library.cmake
+#   cmake -DOUTPUT=library.cpp "-DSOURCES=a.nox|b.nox" -P library.cmake
+string(REPLACE "|" ";" SOURCES "${SOURCES}")
 set(text "// Generated from lib/*.nox by cmake/library.cmake.\n#include \"script/library.hpp\"\n\nnamespace lucerna {\n\nconst LibraryModule kLibrary[] = {\n")
 foreach(source ${SOURCES})
     get_filename_component(name ${source} NAME_WE)
