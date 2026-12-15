@@ -478,7 +478,7 @@ fun spring(game, item) {
   var machine = map.machines[item.trap - 1];
   item.trap = nil;
   var trap = machine.trap;
-  game->count("trap springs: %(if trap.fire == true { "fire" } else { trap.gas })");
+  game->happen("sprung", nil, [trap = if trap.fire == true { "fire" } else { trap.gas }]);
   var gate = machine.gate;
   var near = for cell in machine.cells {
     if math.abs(cell[0] - gate[0]) <= 1 and math.abs(cell[1] - gate[1]) <= 1 { cell }
