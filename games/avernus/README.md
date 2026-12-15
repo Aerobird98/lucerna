@@ -207,7 +207,7 @@ grid: wide, with the hero and the monsters in sight in a column left of
 the map (and the finger's buttons right of it), or upright, with them
 above the map side by side and the commands under it. Every one of the
 four shows the same parts, drawn by the same code (`status`, `heroPart`,
-`slots`, `sighted`, `told` and the commands in `ui.nox`).
+`sighted`, `told` and the commands in `ui.nox`).
 
 A shape is a grid of tracks around the map, as a page's grid is in a
 browser, and only says which parts go in which: a column left of the map
@@ -220,6 +220,13 @@ smallest the window can be made. Of the cells a grid has over that, the
 left column and the head take a share (`SHARE`) until they have all they
 have use for, and the map takes the rest. A new part is a name in a
 track, its rows in `needs` and its drawing in `column`.
+
+`python3 games/avernus/tools/sizes.py` proves it on grids of many sizes,
+from the smallest of each shape to the screens of phones and wide
+monitors: it runs the game with no display, draws every screen on each
+grid, and fails if anything is written off the grid or one text over
+another. The checks of every pull request run it; the grids and the
+screens are lists at the top of `tools/sizes.nox`.
 
 The grid is counted from the window, or from the screen of a phone, by
 `screen.display()`: as many cells as fit, at the size the input likes or

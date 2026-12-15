@@ -128,22 +128,22 @@ def INPUTS = [
     scale = 2, tall = 1, press = 1, touch = false, per = 2, open = [80, 34],
     wide = [
       side = [20, 26], edge = 0, log = 3, map = [60, 31], cover = false,
-      left = ["status", "hero", "slots", "sighted", "told", "commands"], right = [], head = [], foot = []
+      left = ["status", "hero", "sighted", "told", "commands"], right = [], head = [], foot = []
     ],
     upright = [
       side = [0, 0], edge = 0, log = 3, map = [40, 24], cover = true,
-      left = [], right = [], head = [["status", "hero"], ["slots", "sighted"]], foot = ["told", "commands"]
+      left = [], right = [], head = [["status", "hero"], ["sighted"]], foot = ["told", "commands"]
     ]
   ],
   finger = [
     scale = 3, tall = 3, press = 3, touch = true, per = 3, open = [60, 27],
     wide = [
       side = [14, 20], edge = 10, log = 2, map = [36, 25], cover = true,
-      left = ["status", "hero", "slots", "sighted", "told"], right = ["commands"], head = [], foot = []
+      left = ["status", "hero", "sighted", "told"], right = ["commands"], head = [], foot = []
     ],
     upright = [
       side = [0, 0], edge = 0, log = 3, map = [33, 26], cover = true,
-      left = [], right = [], head = [["status", "hero"], ["slots", "sighted"]], foot = ["told", "commands"]
+      left = [], right = [], head = [["status", "hero"], ["sighted"]], foot = ["told", "commands"]
     ]
   ]
 ];
@@ -153,14 +153,13 @@ def SHARE = [side = 4, head = 2];
 
 // The rows a part takes, [the fewest it looks right in, the most it has
 // use for]: where the hero is (the depth and what the place is like),
-// the hero (its entry and a line of what is on it, or three), the moves
-// it keeps ready, the monsters in sight (one at least, an entry and its
+// the hero (its entry and a line of what is on it, or three), the
+// monsters in sight (one at least, an entry and its
 // line each), what is under the pointer, and the commands, `per` in a
 // row.
 fun needs(name, kind, per) {
   if name == "status" { return [2, 2]; }
   if name == "hero" { return [3, 5]; }
-  if name == "slots" { return [2 * kind.tall, 2 * kind.tall]; }
   if name == "sighted" { return [3, 3 * LISTED]; }
   if name == "told" { return [2, 4]; }
   var count = 0;
@@ -677,23 +676,6 @@ fun heroPart(game, pen) {
   if hero.pilot != nil { say(pen, texts.fill("side.pilot", [name = hero.pilot.name]), palette.indigo2); }
 }
 
-// The moves the hero keeps ready, each a button as its number is a key.
-fun slots(game, pen) {
-  var hero = game.hero;
-  for i, key in hero.slots {
-    var lit = false;
-    for row in range(layout.tall) {
-      if over(pen.x, pen.y + row, pen.inner) { lit = true; }
-    }
-    var hint = ["%(i + 1)", if i == 0 { "pad_lt" } else { "pad_rt" }];
-    var column = hintColumn([hint]);
-    var middle = (layout.tall - 1) \ 2;
-    for row in range(layout.tall) { line(pen.x, pen.y + row, pen.inner, if row == middle { BLANK[:column] .. key } else { "" }, palette.grey2, "%(i + 1)", lit); }
-    drawHint(pen.x, pen.y + middle, hint, if lit { palette.white } else { palette.grey2 });
-    pen.y += layout.tall;
-  }
-}
-
 // The health of a monster as it shows: in a guise, on the scale of what
 // it seems to be. [health, the most].
 fun shownHealth(monster) {
@@ -773,8 +755,6 @@ fun column(game, names, pen, under, per, describe, commands) {
       status(game, pen);
     } else if name == "hero" {
       heroPart(game, pen);
-    } else if name == "slots" {
-      slots(game, pen);
     } else if name == "sighted" {
       var kept = 0;
       for later in names[n + 1:] {
@@ -1064,7 +1044,8 @@ fun title(menu, cols, rows, saved, replays) {
   var top = math.max(0, (rows - all) \ 2);
   var left = (cols - #TITLE[0]) \ 2;
   // On black, whatever is drawn behind it.
-  screen.fill(left - 1, top - 1, #TITLE[0] + 2, tall + 2, " ", nil, palette.black);
+  var edge = [math.max(0, left - 1), math.max(0, top - 1)];
+  screen.fill(edge[0], edge[1], math.min(cols, left + #TITLE[0] + 1) - edge[0], top + tall + 1 - edge[1], " ", nil, palette.black);
   for i, row in TITLE {
     for j in range(#row) {
       var sign = row[j];

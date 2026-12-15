@@ -61,6 +61,23 @@ def WATCH_STEPS = rules.pace.watch;   // Seconds between two
 def RESTORE_STEPS = rules.pace.restore;   // Actions played again a frame, restoring.
 def DARK = rules.pace.dark;        // How bright a cell in sight shows at the least.
 
+// Lays what it is played with out on a grid of so many cells, the shape
+// of which says where the parts go (ui.arrange), and opens the screen.
+fun lay(input, cols, rows, own) {
+  var layout = ui.arrange(input, cols, rows);
+  // Never fewer cells than the layout has; sideways no taller than wide.
+  shape.cols = math.max(layout.cols, cols);
+  shape.rows = math.max(layout.rows, if layout.shape == "wide" { math.min(shape.cols, rows) } else { rows });
+  shape.sidebar = layout.left;
+  shape.right = layout.right;
+  shape.log = layout.log;
+  shape.top = layout.log + layout.head;
+  shape.foot = layout.foot;
+  shape.width = shape.cols - shape.sidebar - shape.right;
+  shape.height = shape.rows - shape.top - shape.foot;
+  screen.open([cols = shape.cols, rows = shape.rows, scale = layout.scale, window = own, least = ui.least(input), sheet = "sheet.png", title = "Lucerna: Avernus"]);
+}
+
 // Lays the screen out for what it is played with (ui.INPUTS). The grid
 // comes of the room there is: the cells as large as the input likes
 // them, or smaller where its smallest layout would not fit else, and as
@@ -84,18 +101,7 @@ fun arrange(input, own) {
       scale -= 1;
     }
   }
-  var layout = ui.arrange(input, cols, rows);
-  // Never fewer cells than the layout has; sideways no taller than wide.
-  shape.cols = math.max(layout.cols, cols);
-  shape.rows = math.max(layout.rows, if layout.shape == "wide" { math.min(shape.cols, rows) } else { rows });
-  shape.sidebar = layout.left;
-  shape.right = layout.right;
-  shape.log = layout.log;
-  shape.top = layout.log + layout.head;
-  shape.foot = layout.foot;
-  shape.width = shape.cols - shape.sidebar - shape.right;
-  shape.height = shape.rows - shape.top - shape.foot;
-  screen.open([cols = shape.cols, rows = shape.rows, scale = layout.scale, window = own, least = ui.least(input), sheet = "sheet.png", title = "Lucerna: Avernus"]);
+  lay(input, cols, rows, own);
 }
 
 // Sounds play unless the player turned them off (the menu of the game).

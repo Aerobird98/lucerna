@@ -12,7 +12,8 @@ The layouts of Avernus are counted from their parts (steps R3 and R12 of the res
 - A shape of the screen is a grid of tracks around the map (`left`, `right`, `head`, `foot` in `ui.INPUTS`), each a list of the parts in it; one function draws them all (`ui.parts`, `column`) in place of the sidebar and the header
 - A part says the fewest rows it looks right in and the most it has use for (`ui.needs`); the rows of a track, the smallest grid of a shape and the smallest window come from these (`ui.measured`, `ui.least`), no longer set by hand
 - What a grid has over its smallest goes to the map, but for a share the left column and the head take until they have all they have use for (`ui.SHARE`): a tall phone lists every monster in sight above the map, a wide window has a wider sidebar
-- What is on the hero shows under its health, as under a monster's; the moves it keeps ready follow
+- What is on the hero shows under its health, as under a monster's. The moves kept ready are no longer listed beside the map: keys `1` and `2` make them, and the screen of the moves
+- `tools/sizes.py` (run by CI) lays the game out on 32 grids, draws every screen on each and fails if anything is written off the grid or text over text (step R6); it found the black behind the title a cell off a 33 cell grid
 
 ## 0.99.30 (2026-12-15)
 
