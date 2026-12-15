@@ -1,6 +1,7 @@
-// What is behind the title: a level made for it, grey as one remembered,
-// and a few creatures that wander it, each with a little light of its
-// own. Only to be looked at: no game is played here, and none of its
+// What is behind the title: a level made for it and a few creatures
+// that wander it. It shows as if they were played all at once: what one
+// of them sees in its colours, what any of them has seen grey, as a hero
+// remembers it, and the rest not at all. Only to be looked at: no game is played here, and none of its
 // dice are those of a game.
 
 import math;
@@ -11,7 +12,7 @@ import level;
 import monsters;
 import rules;
 
-def WANDERERS = 7;     // How many walk it.
+def WANDERERS = 9;     // How many walk it.
 def STEP = 0.3;        // Seconds a step of theirs takes.
 def SIGHT = 7;         // How far each lights what is around it.
 def TRIES = 200;       // Tries at a cell to stand on, or to go to.
@@ -19,7 +20,8 @@ def NEAR = 6;          // They keep within so many cells of what is shown.
 
 var map = nil;         // The level, and
 var wanderers = [];    // who walks it: [x, y, breed, path, next].
-var lit = nil;         // 1 where one of them sees.
+var lit = nil;         // 1 where one of them sees, and
+var known = nil;       // where one of them has seen.
 var dice = rl.rng();
 var wait = 0;
 var view = [cols = 80, rows = 34];   // The grid it was last drawn on.
@@ -46,7 +48,10 @@ fun light() {
     var seen = rl.fov(map.opaque, one.x, one.y, SIGHT);
     for y in range(math.max(0, one.y - SIGHT), math.min(map.height, one.y + SIGHT + 1)) {
       for x in range(math.max(0, one.x - SIGHT), math.min(map.width, one.x + SIGHT + 1)) {
-        if seen->get(x, y) == 1 { lit->set(x, y, 1); }
+        if seen->get(x, y) == 1 {
+          lit->set(x, y, 1);
+          known->set(x, y, 1);
+        }
       }
     }
   }
@@ -57,6 +62,7 @@ fun make() {
   var moods = for key, mood in level.MOODS { key };
   map = level.Level(dice->int(1, rules.levels.depths - 1), rules.levels.width, rules.levels.height, dice, false, moods[dice->int(0, #moods - 1)]);
   wanderers = [];
+  known = rl.field(map.width, map.height, 0);
   var breeds = for key, breed in monsters.BREEDS { breed };
   for i in range(WANDERERS) {
     var at = somewhere();
@@ -99,6 +105,7 @@ fun draw(cols, rows) {
     for vx in range(math.min(cols, map.width)) {
       var x = cx + vx;
       var y = cy + vy;
+      if known->get(x, y) != 1 { continue; }
       var tile = map->tile(x, y);
       var look = level.LOOKS[tile];
       if level.OTHERS[tile] != nil and (x * 7 + y * 13) % 2 == 1 { look = level.OTHERS[tile]; }
@@ -107,7 +114,7 @@ fun draw(cols, rows) {
       if lit->get(x, y) == 1 {
         screen.put(vx, vy, look[0], look[1], look[2]);
       } else {
-        screen.put(vx, vy, look[0], palette.grey0, nil);
+        screen.put(vx, vy, look[0], palette.memory, if look[2] != nil { palette.shade } else { nil });
       }
     }
   }

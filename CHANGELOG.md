@@ -7,7 +7,7 @@ the version adds its line here.
 
 ## 0.99.27 (2026-12-15)
 
-- Behind the title of Avernus there is a level, grey as one remembered, and a few creatures wander it, each lighting what it sees (`backdrop.nox`). It is only to be looked at: no game is played there, and it uses no dice of a game
+- Behind the title of Avernus a few creatures wander a level made for it, shown as if they were all played at once: what one sees in its colours, what any has seen grey, the rest not at all (`backdrop.nox`). It is only to be looked at: no game is played there, and it uses no dice of a game
 - `screen.open` takes `window = false`, which leaves the window the size it is, for a game that chooses its grid by the window, and `least = [cols, rows]`, the fewest cells the window may be made to hold
 
 ## 0.99.26 (2026-12-15)
