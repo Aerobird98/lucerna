@@ -620,10 +620,15 @@ def SCREENS = [
         gone = past();
         if saved or #gone > 0 { menu = [mode = "replays", cursor = 0]; }
       }
+      "d" { menu = [mode = "deeds", cursor = 0]; }
       "q", "escape" { leave(); }
     }
     return;
   }, draw = fun(at) { ui.title(menu, shape.cols, shape.rows, saved, saved or #gone > 0); }],
+  // The deeds there are, and which were ever done.
+  deeds = [key = fun(name) {
+    if name == "escape" { menu = [mode = "title", cursor = 0]; }
+  }, draw = fun(at) { ui.deedsScreen(menu, shape.cols, shape.rows); }],
   // Which game to watch: the one that was left, or one gone by.
   replays = [key = fun(name) {
     if name == "escape" {
