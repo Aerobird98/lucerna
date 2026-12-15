@@ -130,6 +130,7 @@ start (`replay`), at any speed, forward and back.
 | `autopilot.nox`, `sim.nox` | The pilots that play for the hero; many games played unwatched, to measure. |
 | `ui.nox` | The sidebar, the messages, the screens, the layouts, the commands and their hints. |
 | `sheet.png`, `art/` | The font and the tiles in one picture, and what draws it. |
+| `events.nox` | What happens, told once to whoever listens (`Game.happen`, `events.listen`): the sound of it and the count of it are listeners, and another thing to do when something happens is another one. |
 | `sounds.nox`, `sounds/` | What is heard for what happens, and the sound files. |
 
 What there is in the dungeon is data of its module (`BREEDS`, `KINDS`,
@@ -326,7 +327,8 @@ It copies the game folder first (so the files may be edited while it
 runs), splits the seeds over a few runs of the engine and prints how the
 games ended, how deep they got and what killed the hero; `summary.txt`
 in the folder of `--out` keeps it. `--same DIR` fails if a line differs
-from an earlier run kept in DIR: that is how a change meant only to tidy
+from an earlier run kept in DIR, of the summary or of `counts.txt` (how
+often everything happened): that is how a change meant only to tidy
 is shown to change nothing. `--log` keeps every message of the games
 too, and `--tally WORD` prints the counts with WORD in their name.
 

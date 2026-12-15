@@ -15,7 +15,7 @@ class OpenDoor {
   fun init(self, x, y) { self.x = x; self.y = y; }
   fun perform(self, game, actor) {
     game.level->setTile(self.x, self.y, level.OPEN_DOOR);
-    game->sound("door", actor);
+    game->happen("door", actor, nil);
     return turn.succeed();
   }
 }
@@ -28,7 +28,7 @@ class Clear {
   fun perform(self, game, actor) {
     game.level->setTile(self.x, self.y, level.FLOOR);
     game->report(actor, texts.get("message.barricade.you"), texts.fill("message.barricade.it", [Actor = actor.Name]));
-    game->sound("smash", actor);
+    game->happen("smash", actor, nil);
     return turn.succeed();
   }
 }
@@ -72,7 +72,7 @@ class Unlock {
     // here, but the one that plays, which chooses for itself.
     if actor == game.hero and actor.pilot != nil and not actor.pilot.plays { actor.pilot = nil; }
     game->report(actor, texts.get("message.door.unlock.you"), texts.fill("message.door.unlock.it", [Actor = actor.Name]));
-    game->sound("unlock", actor);
+    game->happen("unlock", actor, nil);
     return turn.succeed();
   }
 }
@@ -117,7 +117,7 @@ class Attack {
     var chance = if self.sure or runics.exposed(target) { 1 } else { actor.accuracy * rules.combat.dodge ** target.defense / 100 };
     if not game.dice->chance(chance) {
       game->tell(actor, target, texts.fill("message.blow.lands", [Actor = actor.Name, verb = actor.missVerb, target = target.name]));
-      game->sound("miss", if target == game.hero { target } else { actor });
+      game->happen("miss", if target == game.hero { target } else { actor }, nil);
       return turn.succeed();
     }
     var damage = runics.hurt(game, target, actor, game.dice->int(actor.damage[0], actor.damage[1]));
@@ -125,7 +125,7 @@ class Attack {
     var verb = if target->alive() { actor.hitVerb } else { actor.killVerb };
     game->tell(actor, target, texts.fill("message.blow.lands", [Actor = actor.Name, verb = verb, target = target.name]));
     game->flash(target.x, target.y, if target == game.hero { palette.red1 } else { palette.orange2 });
-    game->sound(if target == game.hero { "hurt" } else if target->alive() { "hit" } else { "kill" }, target);
+    game->happen(if target == game.hero { "hurt" } else if target->alive() { "hit" } else { "kill" }, target, nil);
     if target->alive() { game->landed(actor, target); }
     return turn.succeed();
   }
@@ -166,7 +166,7 @@ class Search {
   fun init(self, strength) { self.strength = strength; }
   fun perform(self, game, actor) {
     game.quiet = true;
-    game->count("hero searches");
+    game->happen("search", actor, nil);
     game->search(rules.senses.search.radius, self.strength);
     return turn.succeed();
   }

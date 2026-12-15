@@ -27,6 +27,7 @@ import json;
 import serial;
 import sim;
 import rules;
+import events;
 import sounds;
 import texts;
 
@@ -254,11 +255,17 @@ class Game {
   // Counts one more of something that came up in the game: "level 3",
   // "machine vault", "hero uses healing", "goblin dies", ...
   fun count(self, what) { self.tally[what] = (self.tally[what] or 0) + 1; }
+
+  // Something happened: those who listen are told (events.nox has who
+  // they are; the sound of it and the count of it are two of them). The
+  // actor is whom it is about, or nil; `about` is what else there is to
+  // know of it, or nil.
+  fun happen(self, what, actor, about) { events.tell(self, what, actor, about); }
   fun who(self, actor) { return if actor == self.hero { "hero" } else { actor.breed.name }; }
 
   // Puts a condition on an actor (stats.afflict), and counts it.
   fun afflict(self, actor, key, turns) {
-    self->count("%(self->who(actor)) is %(key)");
+    self->happen("afflicted", actor, [condition = key]);
     return stats.afflict(actor, key, turns);
   }
 
@@ -290,7 +297,7 @@ class Game {
   // A new level, with a new loop for whoever lives on it.
   fun enter(self, depth) {
     self.levelStarts["%(depth)"] = self.next;
-    self->count("level %(depth)");
+    self->happen("level", nil, [depth = depth]);
     self.arrived["%(depth)"] = self.hero.turns;
     // (A game to try things out may name the mood of its first level.)
     var mood = if self.level == nil and self.start != nil and type(self.start.mood) == "string" and level.MOODS[self.start.mood] != nil {
@@ -298,7 +305,7 @@ class Game {
     } else {
       level.moodFor(self.dice, depth, depth == DEPTHS, if self.level != nil { self.level.mood } else { nil })
     };
-    self->count("mood %(mood)");
+    self->happen("mood", nil, [mood = mood]);
     self.level = level.Level(depth, LEVEL_WIDTH, LEVEL_HEIGHT, self.dice, depth == DEPTHS, mood);
     self.hero.x = self.level.start[0];
     self.hero.y = self.level.start[1];
@@ -316,7 +323,7 @@ class Game {
     machines.build(self);
     self.level->strew(self.dice);
     terrain.lay(self);
-    for machine in self.level.machines { self->count("machine %(machine.name)"); }
+    for machine in self.level.machines { self->happen("machine", nil, [name = machine.name]); }
     monsters.populate(self);
     // Those that went down ahead of the hero are here, awake, in a room
     // of their own choosing.
@@ -529,7 +536,7 @@ class Game {
     if actor == self.hero {
       var burdened = if actor.load > actor.strength { texts.get("message.pickUp.burdened") } else { "" };
       self.log->add(texts.sentences([texts.fill("message.pickUp.you", [item = held->name(self.lore), place = ui.label(actor.backpack->find(held))]), ready, burdened]));
-      self->sound("pickup", actor);
+      self->happen("pickup", actor, nil);
     } else if self->sees(actor) {
       self->say(texts.fill("message.pickUp.it", [Actor = actor.Name, name = name]));
     }
@@ -563,12 +570,12 @@ class Game {
         var trap = self.level.traps[terrain.index(self.level, x, y)];
         if trap != nil and self.level->tile(x, y) == level.FLOOR and self.seen->get(x, y) == 1 and self.dice->chance(chance) {
           self.level->setTile(x, y, level.TRAP);
-          self->count("floor trap found");
+          self->happen("found", nil, [what = "floor trap"]);
           self->say(texts.fill("message.find.trap", [trap = terrain.TRAPS[trap].name]));
         }
         if self.level->tile(x, y) == level.SECRET_DOOR and self.seen->get(x, y) == 1 and self.dice->chance(chance) {
           self.level->setTile(x, y, level.DOOR);
-          self->count("secret door found");
+          self->happen("found", nil, [what = "secret door"]);
           self->say(texts.get("message.find.door"));
         }
       }
@@ -614,7 +621,7 @@ class Game {
   // was the hero's doing.
   fun smash(self, actor, x, y) {
     self.level->setTile(x, y, level.BROKEN);
-    self->sound("smash", actor);
+    self->happen("smash", actor, nil);
     var total = 0;
     for cask in terrain.CASKS { total += cask.frequency; }
     var roll = self.dice->int(1, total);
@@ -641,7 +648,7 @@ class Game {
         }
       }
     }
-    self->count("barrel: %(if held.item == true { "item" } else if held.gas != nil { held.gas } else if held.water == true { "water" } else { "empty" })");
+    self->happen("barrel", actor, [holds = if held.item == true { "item" } else if held.gas != nil { held.gas } else if held.water == true { "water" } else { "empty" }]);
     var gas = if held.gas != nil { terrain.GASES[held.gas].name } else { "" };
     self->report(actor, texts.fill("message.barrel.you.%(what)", [gas = gas]), texts.fill("message.barrel.it.%(what)", [Actor = actor.Name, gas = gas]));
     for monster in self.monsters {
@@ -658,8 +665,8 @@ class Game {
     var locked = self.level->tile(x, y) == level.LOCKED_CHEST;
     if locked { self->take(actor, items.keyOf(actor)); }
     self.level->setTile(x, y, level.OPEN_CHEST);
-    self->sound(if locked { "unlock" } else { "door" }, actor);
-    self->count(if locked { "chest: locked" } else { "chest" });
+    self->happen(if locked { "unlock" } else { "door" }, actor, nil);
+    self->happen("chest", actor, [chest = if locked { "chest: locked" } else { "chest" }]);
     for n in range(if locked { rules.terrain.chest.locked } else { 1 }) {
       var item = items.random(self.dice, self.level.depth, monsters.BREEDS->keys(), nil);
       if locked {
@@ -678,7 +685,7 @@ class Game {
     var trap = self.level.traps[i];
     if trap != nil {
       self.level.traps[i] = nil;
-      self->count("chest trap: %(trap)");
+      self->happen("chestTrap", nil, [trap = trap]);
       terrain.trip(self, actor, trap, "lock", "lock");
     }
   }
@@ -708,7 +715,7 @@ class Game {
   fun use(self, actor, item, target) {
     var kind = item.kind;
     var name = plain(item->name(self.lore));
-    self->count("%(self->who(actor)) uses %(kind.category) %(kind.name or item.key)");
+    self->happen("uses", actor, [category = kind.category, name = kind.name or item.key]);
     match kind.category {
       "key" { return turn.fail(texts.get("message.item.key")); }
       "food" {
@@ -783,7 +790,7 @@ class Game {
     var news = self->witnessItem(actor, item, actor.x, actor.y);
     var known = if news { texts.fill("message.item.isKnown", [item = plain(item->name(self.lore))]) } else { "" };
     self->report(actor, texts.sentences([texts.fill("message.item.use.you", [verb = verb, name = name]), known]), texts.sentences([texts.fill("message.item.use.it", [Actor = actor.Name, verbs = texts.third(verb), name = name]), known]));
-    self->sound(sort.sound, actor);
+    self->happen(sort.sound, actor, nil);
     if kind.bolt != nil { self->bolt(actor, items.BOLTS[kind.bolt], target); } else { self->affect(actor, item, target); }
     return turn.succeed();
   }
@@ -801,7 +808,7 @@ class Game {
     // Spiked armour pricks whoever strikes its wearer.
     var worn = if target.armour != nil { magic.prefixOf(target.armour) } else { nil };
     if worn != nil and worn.thorns != nil {
-      self->count("%(self->who(target)) pricks with spikes");
+      self->happen("pricks", target, nil);
       attacker->hurt(self, self.dice->int(worn.thorns[0], worn.thorns[1]), [name = texts.get("killer.spikes")]);
       self->report(attacker, texts.fill("message.pricked.you", [target = target.name]), texts.fill(if target == self.hero { "message.pricked.byYou" } else { "message.pricked.it" }, [Attacker = attacker.Name]));
       if not attacker->alive() { return; }
@@ -817,7 +824,7 @@ class Game {
   fun inflict(self, attacker, target, kind) {
     if kind.gives == nil and kind.fire != true { return; }
     if kind.chance != nil and not self.dice->chance(kind.chance) { return; }
-    self->count("%(self->who(attacker)) inflicts with %(kind.name)");
+    self->happen("inflicts", attacker, [kind = kind.name]);
     self->leave(target, kind);
   }
 
@@ -1163,7 +1170,7 @@ class Game {
     } else {
       self->scatter(monster);
     }
-    self->count("%(monster.breed.name) is changed");
+    self->happen("changed", monster, nil);
     if self->sees(monster) { self->say(texts.fill("message.turnsInto", [Monster = monster.Name, breed = texts.article(breed.name)])); }
     monster.away = true;
     self->add(other);
@@ -1178,7 +1185,7 @@ class Game {
       self->descend();
       return;
     }
-    self->count("%(actor.breed.name) goes down");
+    self->happen("sinks", actor, nil);
     actor.away = true;
     actor.pack = [actor];
     actor.target = nil;
@@ -1193,7 +1200,6 @@ class Game {
   // anything else falls there.
   fun throw(self, actor, item, x, y) {
     if items.inUse(actor, item) { return turn.fail(texts.get("message.item.throwInUse")); }
-    self->count("%(self->who(actor)) throws %(item.kind.category)");
     var flight = self->flight(actor, x, y, false, nil);
     var path = flight.path;
     var hit = if #flight.hits > 0 { flight.hits[0] } else { nil };
@@ -1207,7 +1213,7 @@ class Game {
     }
     var name = item->name(self.lore);
     self->report(actor, texts.fill("message.item.throw.you", [name = name]), texts.fill("message.item.throw.it", [Actor = actor.Name, name = name]));
-    self->sound("throw", actor);
+    self->happen("throw", actor, [category = item.kind.category]);
     self.loop->show(turn.Missile(for cell in path { self->onScreen(cell[0], cell[1]) }, ui.itemLook(item, self.lore)[0], ui.itemLook(item, self.lore)[1], FLIGHT));
     var end = path[-1];
     if hit != nil and runics.reflects(self, hit) {
@@ -1252,8 +1258,7 @@ class Game {
     var flight = self->flight(actor, x, y, false, nil);
     var path = flight.path;
     if #path == 0 { return turn.fail(texts.get("message.item.noShot")); }
-    self->count("%(self->who(actor)) shoots %(ammo.key)");
-    self->sound("shoot", actor);
+    self->happen("shoot", actor, [ammo = ammo.key]);
     var kind = ammo.kind;
     ammo.count -= 1;
     if ammo.count <= 0 { self->take(actor, ammo); }
@@ -1293,7 +1298,7 @@ class Game {
     var known = if news { texts.fill("message.item.wasKnown", [item = item->name(self.lore)]) } else { "" };
     if seen {
       self->say(texts.sentences([texts.fill("message.shatters", [Item = texts.capital(name)]), known]));
-      self->sound("shatter", nil);
+      self->happen("shatter", nil, nil);
     }
     for dy in range(-1, 2) {
       for dx in range(-1, 2) {
@@ -1444,7 +1449,7 @@ class Game {
     var item = self.dice->pick(loose);
     self->take(actor, item);
     if self->place(item, actor.x, actor.y) {
-      self->count("%(self->who(actor)) loses to the water");
+      self->happen("robbed", actor, nil);
       var name = item->name(self.lore);
       if actor == self.hero { self->say(texts.fill(if item.count > 1 { "message.floatAway.many" } else { "message.floatAway.one" }, [Item = texts.capital(name)])); }
     } else {
@@ -1588,7 +1593,7 @@ class Game {
       self.over = true;
       self->save();
       self->say(texts.fill("message.game.die", [depth = self.level.depth]));
-      self->sound("death", nil);
+      self->happen("death", nil, nil);
     }
   }
 
@@ -1605,7 +1610,7 @@ class Game {
       self.won = true;
       self->save();
       self->say(texts.get("message.game.win"));
-      self->sound("win", nil);
+      self->happen("win", nil, nil);
       return;
     }
     // A key stays on its level.
@@ -1617,14 +1622,14 @@ class Game {
     self->enter(self.level.depth + 1);
     self->say(texts.fill("message.game.descend", [depth = self.level.depth]));
     if level.MOODS[self.level.mood].says != nil { self->say(level.MOODS[self.level.mood].says); }
-    self->sound("stairs", nil);
+    self->happen("stairs", nil, nil);
     self->watch();
   }
 
   // Down a chasm: whoever falls lands on the next level, hurt (see sink).
   fun fall(self, actor) {
     self->report(actor, texts.get("message.chasm.you"), texts.fill("message.chasm.it", [Actor = actor.Name]));
-    self->sound("fall", actor);
+    self->happen("fall", actor, nil);
     actor->hurt(self, self.dice->int(rules.combat.fall[0], rules.combat.fall[1]), [name = texts.get("killer.fall")]);
     if actor->alive() { self->sink(actor); }
   }

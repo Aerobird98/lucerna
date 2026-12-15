@@ -183,7 +183,7 @@ fun trip(game, actor, key, you, it) {
   var y = actor.y;
   var trap = TRAPS[key];
   var hero = actor == game.hero;
-  game->sound(if trap.alarm == true { "alarm" } else { "trap" }, if trap.alarm == true { nil } else { actor });
+  game->happen(if trap.alarm == true { "alarm" } else { "trap" }, if trap.alarm == true { nil } else { actor }, nil);
   if trap.gas != nil {
     release(game, trap.gas, x, y, rules.terrain.trapGas);
     game->report(actor, texts.fill("message.trap.gas.%(you)", [gas = GASES[trap.gas].name]), texts.fill("message.trap.gas.%(it)", [Actor = actor.Name, gas = GASES[trap.gas].name]));
@@ -215,7 +215,7 @@ fun pod(game, actor) {
   var y = actor.y;
   if map->tile(x, y) != level.PODS { return; }
   map->setTile(x, y, level.FLOOR);
-  game->count("bloodwort pod bursts (%(if actor == game.hero { "hero" } else { "monster" }))");
+  game->happen("pod", actor, nil);
   game->report(actor, texts.get("message.bloodwort.burst.you"), texts.fill("message.bloodwort.burst.it", [Actor = actor.Name]));
   for other in [game.hero] .. game.monsters {
     if not other->alive() or math.max(math.abs(other.x - x), math.abs(other.y - y)) > 1 or other->whole() { continue; }
@@ -264,7 +264,7 @@ fun spring(game, actor) {
   var key = map.traps[index(map, x, y)];
   if key == nil or (map->tile(x, y) != level.FLOOR and map->tile(x, y) != level.TRAP) { return; }
   var hero = actor == game.hero;
-  game->count("floor trap springs: %(key) (%(if hero { "hero" } else { "monster" }))");
+  game->happen("stepped", actor, [trap = key]);
   if hero or game->sees(actor) { map->setTile(x, y, level.TRAP); }
   trip(game, actor, key, "foot", "stepped");
 }
@@ -333,7 +333,7 @@ fun explode(game, i) {
     }
   }
   game->say(if heard { texts.get("message.explosion.seen") } else { texts.get("message.explosion.heard") });
-  game->sound("explode", nil);
+  game->happen("explode", nil, nil);
 }
 
 fun burn(game) {
@@ -373,7 +373,7 @@ fun catch(game, actor) {
   game->afflict(actor, "burning", rules.turns.burning);
   if not had {
     game->report(actor, texts.get("message.fire.you"), texts.fill("message.fire.it", [Actor = actor.Name]));
-    game->sound("fire", actor);
+    game->happen("fire", actor, nil);
   }
 }
 
