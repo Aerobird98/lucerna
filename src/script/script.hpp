@@ -62,7 +62,20 @@ class Script {
     // ui/menu.nox. False if it failed; error() says why.
     bool load(const std::filesystem::path &main);
     // Loads the same main script again, for a script that changed on disk.
-    bool reload() { return load(main_); }
+    // What the close callback of the one before kept, the new one finds
+    // in screen.kept().
+    bool reload();
+    // The game is about to be dropped (the window closes, the game quits
+    // or is loaded again): calls its close callback, which saves what it
+    // must not lose. Gives what that returned as JSON text, for
+    // screen.kept() of the next load; empty for nil, or no callback.
+    std::string closing();
+
+    // Looks for mistakes in the main script and every module it imports,
+    // running none of them, with the engine's modules there as when it
+    // runs (nox_check). True if there was nothing to report; error() has
+    // what there was.
+    bool check(const std::filesystem::path &main);
 
     // The callbacks given to screen.run. Each does nothing once the script
     // has failed, and returns false when this call made it fail.
@@ -152,9 +165,15 @@ class Script {
         NoxHandle *hold = nullptr;
         NoxHandle *drag = nullptr;
         NoxHandle *resize = nullptr;
+        NoxHandle *close = nullptr;
     };
 
     void close();
+    // A fresh VM with the engine's modules, for the main script [main],
+    // whose source it reads.
+    bool open(const std::filesystem::path &main, std::string &source);
+    // Runs the main script in a fresh VM, [kept] there for screen.kept().
+    bool run(const std::filesystem::path &main, std::string kept);
     bool read(const std::filesystem::path &path, std::string &out) const;
     void releaseCallbacks();
     bool call(int argc);
@@ -174,6 +193,7 @@ class Script {
     static int screenShade(NoxVM *vm, int argc);
     static int screenTile(NoxVM *vm, int argc);
     static int screenDisplay(NoxVM *vm, int argc);
+    static int screenKept(NoxVM *vm, int argc);
     static int storeWrite(NoxVM *vm, int argc);
     static int storeRead(NoxVM *vm, int argc);
     static int storeRemove(NoxVM *vm, int argc);
@@ -210,6 +230,7 @@ class Script {
     GamesAdder adder_;
     std::string gamesFolder_;
     std::string run_;                      // The game games.run asked for.
+    std::string kept_;                     // What the script before kept over a reload, as JSON.
     std::map<std::string, double> loops_;  // The loops playing, and how loud each was asked to be.
     std::set<std::string> sounds_;         // The sound files known to be there.
     double volume_ = 1;                    // How loud every sound is, 0 to 1.

@@ -24,6 +24,7 @@ without the window and SDL, which is all the core's tests need.
 
 ```
 lucerna [game] [--frames N] [--store DIR]
+lucerna check GAME
 ```
 
 The game is a folder with `main.nox` in it, that `main.nox` itself, or a
@@ -43,9 +44,28 @@ own modules written in Nox (`lib/*.nox`, built into the program, such as
 `turn`) are found when the game has no module of that name.
 
 The window can be resized: the cells grow and shrink with it, in whole
-multiples of the font's pixels, and stay square. F5 loads the scripts again, so a change shows without restarting; the
-game starts over. When a script fails, the window shows the error until
-the next F5.
+multiples of the font's pixels, and stay square. F5 loads the scripts
+again, so a change shows without restarting, and so does saving a script
+of a game run from its folder; the game goes on from what its `close`
+callback kept, or starts over without one. When a script fails, the
+window shows the error until the next F5.
+
+### Checking a game
+
+```
+lucerna check GAME
+```
+
+compiles the game's main script and every module it imports, with the
+engine's modules there as when it runs, runs none of them, and says what
+looks like a mistake: a name a module does not have
+(`main.nox:12: Module 'screen' has no 'prnt'.`), a variable no one
+declares, a module that cannot be found, modules that import each other
+in a circle, a local variable, function or import nothing uses, code after
+a `return`. A module imported only for what it does when it runs, and
+not for its value, is named with an underscore: `import deeds as _deeds;`.
+It ends with 0 if there was nothing to say and 1 otherwise; CI checks
+Avernus so (`ctest`, `check_avernus`).
 
 `lucerna --font-picture font.png` writes the built-in font as a picture
 and quits (see [sheets](screen.md#sheets)).

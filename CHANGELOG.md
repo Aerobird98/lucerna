@@ -5,6 +5,13 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.100.0 (2026-12-16)
+
+- `lucerna check GAME` finds mistakes without running the game: a name a module does not have, a variable no one declares, a module that cannot be found, imports in a circle, a local, function or import nothing uses, code after a `return` (Nox 0.71.0, `nox_check`, with the engine's modules there). CI checks Avernus so
+- F5 goes on with the game instead of starting it over: the new `close` callback of `screen.run` is called before the scripts are loaded again, and what it returns the new ones find in `screen.kept()`. It is also called when the game is left, so nothing is lost when the window is closed
+- A game run from its folder is loaded again by itself when one of its scripts is saved, as with F5
+- Avernus: saves when it is left or loaded again, and after F5 in the middle of a game goes on with it at once, without the title. Seven names nothing used are gone (`lucerna check`); `deeds` is imported as `_deeds` by the play, which needs it only for what it listens to
+
 ## 0.99.54 (2026-12-16)
 
 - Nox 0.70.1: a range made from C with a NaN bound no longer reads back as another kind of value
