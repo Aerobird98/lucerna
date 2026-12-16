@@ -7,7 +7,7 @@ the version adds its line here.
 
 ## 0.99.48 (2026-12-16)
 
-- The icon of Lucerna is the lamp of 24 pixels again, as it was before 0.99.47, drawn now in the colours of the game: a slate lamp whose flame glows from red to gold as the title of Avernus does, on black. The window shows it 4 times as large again
+- The icon of Lucerna is the lamp of 24 pixels again, as it was before 0.99.47, drawn now in the colours of the game: a slate lamp whose flame glows from red to gold as the title of Avernus does; around it the icon is clear, with no background. The window shows it 4 times as large again
 
 ## 0.99.47 (2026-12-16)
 

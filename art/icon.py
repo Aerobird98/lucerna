@@ -10,7 +10,8 @@ from PIL import Image
 
 N = 24
 # The colours are those of games/avernus/palette.nox, and the flame glows
-# from red to gold as the title of Avernus does.
+# from red to gold as the title of Avernus does. Around the lamp the icon
+# is clear, so it stands on whatever is behind it.
 PALETTE = {
     "M": (0xcf, 0xda, 0xf2, 255),  # slate4
     "m": (0xad, 0xb8, 0xcf, 255),  # slate3
@@ -20,8 +21,6 @@ PALETTE = {
     "y": (0xd7, 0x70, 0x05, 255),  # orange2
     "w": (0xff, 0xd5, 0x79, 255),  # gold4: its heart
 }
-BACK = (0x00, 0x00, 0x00, 255)                                # black
-GLOW = [(0x14, 0x14, 0x18, 255), (0x0a, 0x0a, 0x0c, 255)]   # shade near the glass, half of it farther.
 
 LAMP = [
     "                        ",
@@ -56,11 +55,8 @@ def draw():
     picture = Image.new("RGBA", (N, N), (0, 0, 0, 0))
     for y in range(N):
         for x in range(N):
-            far = ((x - 11.5) ** 2 + (y - 13.0) ** 2) ** 0.5
-            color = GLOW[0] if far < 8 else GLOW[1] if far < 10.5 else BACK
             if LAMP[y][x] != " ":
-                color = PALETTE[LAMP[y][x]]
-            picture.putpixel((x, y), color)
+                picture.putpixel((x, y), PALETTE[LAMP[y][x]])
     return picture
 
 
