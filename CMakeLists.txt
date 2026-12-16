@@ -10,7 +10,7 @@
 # finds it (MSYS2 has mingw-w64-ucrt-x86_64-sdl3) and downloaded and built
 # otherwise.
 cmake_minimum_required(VERSION 3.24)
-project(lucerna VERSION 0.99.53 LANGUAGES C CXX)
+project(lucerna VERSION 0.100.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -135,6 +135,7 @@ if(LUCERNA_BUILD_TESTS)
 
     if(LUCERNA_BUILD_APP)
         # Opens the window with no display and runs a few frames.
+        add_test(NAME check_avernus COMMAND lucerna check ${CMAKE_CURRENT_SOURCE_DIR}/games/avernus)
         add_test(NAME smoke_avernus COMMAND lucerna ${CMAKE_CURRENT_SOURCE_DIR}/games/avernus/main.nox --frames 5 --store ${CMAKE_CURRENT_BINARY_DIR}/store)
         # The same with a font from a PNG file.
         add_test(NAME smoke_font COMMAND lucerna ${CMAKE_CURRENT_SOURCE_DIR}/tests/smoke/font.nox --frames 5 --store ${CMAKE_CURRENT_BINARY_DIR}/store)

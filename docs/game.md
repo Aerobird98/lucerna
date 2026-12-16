@@ -82,8 +82,13 @@ no module of that name, so a game can bring its own in their place.
 
 ## While it runs
 
-- F5 loads the scripts again, so a change shows without restarting; the
-  game starts over.
+- F5 loads the scripts again, so a change shows without restarting, and
+  so does saving a script of a game run from its folder. The game's
+  `close` callback is called first: what it returns, the scripts loaded
+  anew find in `screen.kept()`, to go on where they were (see
+  [the screen module](screen.md)). Without one the game starts over.
+- `lucerna check GAME` finds mistakes without running the game (see
+  [building](building.md#checking-a-game)).
 - When a script fails, the window shows the error until the next F5.
 - A callback that runs for too long (about a hundred million loop turns
   and calls) is stopped with an error, so a script stuck in a loop cannot
