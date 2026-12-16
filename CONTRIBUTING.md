@@ -136,3 +136,10 @@ program draws never changes a game.
   under `src/` or `lib/` knows of a game.
 - The documentation follows the style of Nox's: plain sentences, a table
   for the functions of a module, an example that runs.
+- The editor reads those tables too (the help and completion of
+  `nox --lsp`), so every name a module gives scripts has a row of its own
+  kind: its first cell names it in backquotes, `screen.put(x, y, glyph,
+  fg?, bg?)` (`screen.cols()`, `screen.rows()` for two with one text), or
+  `module.NAME` for one that is not called, and its second cell says what
+  it does. A module written in Nox (`lib/`) is read from its source
+  instead: the comment above a declaration is its help.
