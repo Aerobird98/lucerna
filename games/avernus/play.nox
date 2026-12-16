@@ -49,7 +49,7 @@ def GAME = "avernus.game.";    // and the actions of each, by its number.
 def KEPT = rules.pace.kept;    // How many of them are kept.
 def SNAPSHOT_EVERY = rules.pace.snapshotEvery;  // Actions between two copies of the game, to go
                            // back to in a replay and to load from.
-def VERSION = "0.99.44";       // A game saved by another version is not
+def VERSION = "0.99.45";       // A game saved by another version is not
                            // played again: the same actions may not do the
                            // same there.
 def SAVE_EVERY = rules.pace.saveEvery;       // Actions between two saves, besides on quitting.
@@ -1539,6 +1539,8 @@ class Game {
   // something it carries and does not use: it floats off (see drift).
   // dry: it came from dry land.
   fun swim(self, actor, dry) {
+    // Over it, not in it.
+    if actor->floats() { return; }
     var swims = actor->heroic() or actor->swims();
     if dry { self->report(actor, texts.get("message.water.swim.you"), if swims { texts.fill("message.water.swim.dives", [Actor = actor.Name]) } else { texts.fill("message.water.swim.flounders", [Actor = actor.Name]) }); }
     if stats.has(actor, "burning") {
@@ -1757,6 +1759,8 @@ class Game {
 
   // Down a chasm: whoever falls lands on the next level, hurt (see sink).
   fun fall(self, actor) {
+    // Nothing under its feet is nothing to one that floats.
+    if actor->floats() { return; }
     self->report(actor, texts.get("message.chasm.you"), texts.fill("message.chasm.it", [Actor = actor.Name]));
     self->happen("fall", actor, nil);
     actor->hurt(self, self.dice->int(rules.combat.fall[0], rules.combat.fall[1]), [name = texts.get("killer.fall")]);
@@ -1890,6 +1894,8 @@ class Game {
       var it = texts.fill("message.recovered.it", [Actor = actor.Name, name = condition.kind.name]);
       if condition.kind.good { self->report(actor, you, it); } else { self->glad(actor, you, it); }
     }
+    // One whose floating has ended comes down where it is.
+    if actor->alive() and self.level->tile(actor.x, actor.y) == level.CHASM { self->fall(actor); }
     if actor == self.hero { self->heroActed(); }
   }
 

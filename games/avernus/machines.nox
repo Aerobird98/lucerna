@@ -80,11 +80,12 @@ def BLUEPRINTS = [
     name = "goblin camp", site = "room", away = true,
     count = fun(map, sites) { return if map.depth >= monsters.BREEDS.goblin.depth { 0.6 } else { 0 }; },
     features = [
-      [pack = true, breed = "goblin", size = [2, 3], where = "any"],
       [item = true, where = "spread", count = 1],
       [tile = level.CHEST, where = "corner"],
       [tile = level.BARREL, where = "corner", count = 2],
-      [tile = level.TORCH, where = "wall", light = TORCH_LIGHT]
+      [tile = level.TORCH, where = "wall", light = TORCH_LIGHT],
+      // Last, so that no goblin stands where a chest comes.
+      [pack = true, breed = "goblin", size = [2, 3], where = "any"]
     ]
   ],
   // A pack asleep at the end of a dead end, on something worth the fight.
