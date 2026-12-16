@@ -5,6 +5,12 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.99.52 (2026-12-16)
+
+- Avernus: no screen scrolls any more. A box with more rows than the grid showed those around the line chosen, so its lines moved under the finger and the line that goes back hung off: the pack with long names, and on a phone held sideways the menu and the deeds. Now what does not fit goes on by pages, turned with a line of its own (`more (1 of 2)`, page down)
+- Avernus: a line of the pack or of the known things keeps to its place: a name longer than its place is cut (`..`), so a page is as tall whatever is on it. A line to choose is as tall as the layout has it and no taller for a text of two rows
+- `tools/sizes.py` fails where a screen is taller than the grid, and fills the pack with long names to try it
+
 ## 0.99.51 (2026-12-16)
 
 - Avernus: a shrub grows in the grass only: it stood on the bare floor of a ruin too. A line of what is strewn may name the ground it stands `on`

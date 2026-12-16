@@ -32,7 +32,18 @@ def SCENES = [
     game.next = 88888;
     game.restoring = true;
   }],
-  ["pack", fun() { game.restoring = false; game.replay = nil; game.next = 0; key("i"); }],
+  ["pack", fun() {
+    game.restoring = false;
+    game.replay = nil;
+    game.next = 0;
+    // A pack of more than a page, of names as long as they come.
+    if #game.hero.backpack < 20 {
+      for kind, about in items.KINDS {
+        if about.category == "scroll" or about.category == "potion" { game->give(game.hero, items.Item(kind)); }
+      }
+    }
+    key("i");
+  }],
   ["item", fun() { key("enter"); held = menu.item; }],
   ["sheet", fun() { key("escape"); key("escape"); key("c"); }],
   ["level", fun() { key("escape"); menu = [mode = "sheet", who = nil, traps = 3]; }],
@@ -64,6 +75,8 @@ fun sized() {
     var at = grids[grid];
     var name = "%(at[0]) %(at[1])x%(at[2]) %(ui.arranged().shape) %(SCENES[scene][0])";
     var faults = probe.found();
+    // A page of a list is whole on the grid, with its line that goes back.
+    if ui.scrolled() { faults = faults .. ["a page of the list is taller than the grid"]; }
     if #faults == 0 {
       print("ok", name);
     } else {

@@ -399,7 +399,7 @@ fun load(actor) { return "%(math.round(actor.load * 10) / 10)/%(actor.strength)"
 // for a key, so that everything the keys do the mouse does too. The game
 // calls begin() before drawing and hit() on a click; the last drawn is on
 // top.
-var clicks = [areas = [], mouse = nil, choices = [], moved = false, pending = false];
+var clicks = [areas = [], mouse = nil, choices = [], moved = false, pending = false, scrolled = false, pages = 1];
 
 fun begin(mouse) {
   clicks.areas = [];
@@ -787,50 +787,99 @@ fun parts(game, describe, commands) {
 
 
 // A box of lines over the map, on black: every screen of the game is one.
+// What ends a line that was cut short.
+def CUT = "..";
+// The key of the line that turns the pages of a box too tall for the grid.
+def MORE = "pagedown";
 // A line is [text, colour] or [text, colour, key]: one with a key can be
 // chosen, by a click or with up, down and enter (lines after each other
 // with the same key are one choice), and then works as that key. The
 // screen's menu keeps the line chosen (menu.cursor); with a menu the box
 // ends in a line that goes back, always the same, unless back is false.
+// One too tall for the grid goes by pages, with a line that turns them.
 // Long lines wrap, and a choice takes as many rows as the layout says
-// (`tall`), so that a finger hits it.
+// (`tall`), so that a finger hits it. A fifth, true, is one of a page of a
+// list: [text, colour, key, nil, true] is cut to its place if it is longer.
 fun box(x, y, width, lines, menu, back) {
   // Never off the grid: no wider than it, and moved onto it.
   width = math.min(width, FRAME.cols - 2);
   x = math.max(1, math.min(x, FRAME.cols - 1 - width));
-  if menu != nil and back != false { lines = lines .. [["", nil], [texts.get("common.back"), palette.indigo2, "escape"]]; }
+  var foot = if menu != nil and back != false { [["", nil], [texts.get("common.back"), palette.indigo2, "escape"]] } else { [] };
   // The hint of a choice: that of its key, or the one the line has.
-  var hints = [];
-  for line in lines {
-    hints->push(if #line < 3 { nil } else if #line > 3 { line[3] } else { shown(line[2]) });
+  var hint = fun(line) { return if #line < 3 { nil } else if #line > 3 and line[3] != nil { line[3] } else { shown(line[2]) }; };
+  var more = ["", palette.indigo2, MORE, signed(MORE, ">")];
+  var column = hintColumn(for line in lines .. [more] .. foot { if hint(line) != nil { hint(line) } });
+  // The rows of a line's text. One of a page of a list keeps to its
+  // place: what does not fit there is cut, so that a page is as tall
+  // whatever is on it.
+  var parted = fun(line) {
+    if line[0] == "" { return [""]; }
+    var room = if #line > 2 { width - column } else { width };
+    var parts = wrap(line[0], room);
+    if #line > 4 and line[4] == true and #parts > layout.tall {
+      parts = parts[:layout.tall];
+      var end = parts[layout.tall - 1];
+      for texts.wide(end) + #CUT > room { end = end[:#end - 1]; }
+      parts[layout.tall - 1] = end .. CUT;
+    }
+    return parts;
+  };
+  // A line to choose is as tall as the layout has it, or as its text if
+  // that is more.
+  var high = fun(line) { return if #line > 2 { math.max(layout.tall, #parted(line)) } else { #parted(line) }; };
+  // No taller than the grid: what does not fit goes on by pages, turned
+  // with a line of its own above the one that goes back (menu.spill).
+  var room = FRAME.rows - 2;
+  var all = 0;
+  for line in lines .. foot { all += high(line); }
+  clicks.pages = 1;
+  if all > room and menu != nil {
+    var left = room - 1 - layout.tall;
+    for line in foot { left -= high(line); }
+    var pages = [];
+    var page = [];
+    var used = 0;
+    for line in lines {
+      var tall = high(line);
+      if used + tall > left and #page > 0 {
+        pages->push(page);
+        page = [];
+        used = 0;
+      }
+      // (No page begins with an empty line.)
+      if used == 0 and line[0] == "" { continue; }
+      page->push(line);
+      used += tall;
+    }
+    if #page > 0 { pages->push(page); }
+    clicks.pages = #pages;
+    menu.spill = (menu.spill or 0) % #pages;
+    more[0] = texts.fill("screen.more", [page = menu.spill + 1, pages = #pages]);
+    lines = pages[menu.spill] .. [["", nil], more];
   }
-  var given = for hint in hints { if hint != nil { hint } };
-  var column = hintColumn(given);
+  lines = lines .. foot;
   var rows = [];
   var last = nil;
-  for n, line in lines {
+  for line in lines {
     var key = if #line > 2 { line[2] } else { nil };
-    var room = if key == nil { width } else { width - column };
-    var parts = if line[0] == "" { [""] } else { wrap(line[0], room) };
+    var parts = parted(line);
     if key != nil and key != last { clicks.choices->push(key); }
     last = key;
-    // A line to choose is as tall as the layout has it, its text in the
-    // middle.
-    var above = if key != nil { (layout.tall - 1) \ 2 } else { 0 };
+    // Its text is in the middle of a line to choose.
+    var tall = high(line);
+    var above = (tall - #parts) \ 2;
     for i in range(above) { rows->push(["", line[1], key, #clicks.choices - 1, nil]); }
-    for i, part in parts { rows->push([if key == nil { part } else { BLANK[:column] .. part }, line[1], key, #clicks.choices - 1, if i == 0 { hints[n] } else { nil }]); }
-    if key != nil {
-      for i in range(layout.tall - 1 - above) { rows->push(["", line[1], key, #clicks.choices - 1, nil]); }
-    }
+    for i, part in parts { rows->push([if key == nil { part } else { BLANK[:column] .. part }, line[1], key, #clicks.choices - 1, if i == 0 { hint(line) } else { nil }]); }
+    for i in range(tall - #parts - above) { rows->push(["", line[1], key, #clicks.choices - 1, nil]); }
   }
   if menu != nil {
     if menu.cursor == nil { menu.cursor = 0; }
     menu.cursor = math.max(0, math.min(#clicks.choices - 1, menu.cursor));
   }
-  // Nor taller than the grid: of more rows than it has, those around
-  // the line chosen show, and the box follows the choice.
-  var room = FRAME.rows - 2;
+  // (One with no menu, or a line taller than a page: of more rows than
+  // the grid has, those around the line chosen show.)
   if #rows > room {
+    clicks.scrolled = true;
     var chosen = 0;
     if menu != nil {
       for i, row in rows {
@@ -863,6 +912,18 @@ fun box(x, y, width, lines, menu, back) {
     line(x, y + i, width, row[0], row[1], row[2], lit);
     if row[4] != nil { drawHint(x, y + i, row[4], if lit { palette.white } else { row[1] }); }
   }
+}
+
+// How many pages the box drawn last goes by (see box): 1 if it fits.
+fun spilled() { return clicks.pages; }
+
+// Whether a box has had more rows than the grid since this was last
+// asked (it shows those around the choice then): a page of a list never
+// should, and tools/sizes.nox looks.
+fun scrolled() {
+  var was = clicks.scrolled;
+  clicks.scrolled = false;
+  return was;
 }
 
 // Clears the whole grid for a screen that takes all of it: what was
@@ -930,7 +991,7 @@ fun pack(game, menu, x, y, width) {
         "identify" { item != menu.scroll and not item->known(game.lore) }
       } else { item.kind.category == "weapon" or item.kind.category == "armour" };
       var letter = LETTERS[hero.backpack->find(item) % perPage()];
-      lines->push([texts.sentences([item->name(game.lore), using(hero, item)]), if usable { palette.grey4 } else { palette.grey2 }, letter]);
+      lines->push([texts.sentences([item->name(game.lore), using(hero, item)]), if usable { palette.grey4 } else { palette.grey2 }, letter, nil, true]);
     }
     if #hero.backpack == 0 { lines->push([texts.get("pack.empty"), palette.grey2]); }
     lines ..= pageLines(menu.page, pages(hero));
@@ -976,7 +1037,7 @@ fun known(game, menu, x, y, width) {
     lines->push([texts.fill("known.title", [known = count, all = #all]), palette.white]);
     lines->push(["", nil]);
     for i, key in all[menu.page * perPage():math.min(#all, (menu.page + 1) * perPage())] {
-      lines->push([kindName(key), if game.lore->knows(key) { palette.grey4 } else { palette.grey2 }, LETTERS[i]]);
+      lines->push([kindName(key), if game.lore->knows(key) { palette.grey4 } else { palette.grey2 }, LETTERS[i], nil, true]);
     }
     lines ..= pageLines(menu.page, kindPages());
   }
@@ -1342,7 +1403,7 @@ fun ending(game, menu, x, y) {
 }
 
 return [
-  page = page, FRAME = FRAME, arrange = arrange, arranged = arranged, INPUTS = INPUTS, fits = fits, buttons = buttons, replayCommands = replayCommands, aimCommands = aimCommands, letterIndex = letterIndex, moves = moves, pause = pause, title = title, replays = replays, seed = seed, focused = focused, focusOn = focusOn, focusOff = focusOff, focusKey = focusKey, focusMove = focusMove, focusDraw = focusDraw, used = used, played = played, heroLook = heroLook, breedLook = breedLook, itemLook = itemLook, trapLook = trapLook, kind = kind, PAD = PAD, helpPages = helpPages, cover = cover, height = height, helpScreen = helpScreen, pointed = pointed, choice = choice, choices = choices, label = label, pages = pages, pick = pick,
+  page = page, FRAME = FRAME, arrange = arrange, arranged = arranged, INPUTS = INPUTS, fits = fits, buttons = buttons, replayCommands = replayCommands, aimCommands = aimCommands, letterIndex = letterIndex, moves = moves, pause = pause, title = title, replays = replays, seed = seed, focused = focused, focusOn = focusOn, focusOff = focusOff, focusKey = focusKey, focusMove = focusMove, focusDraw = focusDraw, used = used, played = played, heroLook = heroLook, breedLook = breedLook, itemLook = itemLook, trapLook = trapLook, kind = kind, PAD = PAD, helpPages = helpPages, cover = cover, height = height, helpScreen = helpScreen, pointed = pointed, choice = choice, choices = choices, label = label, pages = pages, pick = pick, scrolled = scrolled, spilled = spilled, MORE = MORE,
   COMMANDS = COMMANDS, sideCommands = sideCommands, REPLAY_COMMANDS = REPLAY_COMMANDS, waiting = waiting, replayBar = replayBar,
   begin = begin, hit = hit,
   LISTED = LISTED, Log = Log, parts = parts, least = least, pack = pack, aiming = aiming, messages = messages, ending = ending, sheet = sheet, deedsScreen = deedsScreen, known = known, kindAt = kindAt, kindPages = kindPages];
