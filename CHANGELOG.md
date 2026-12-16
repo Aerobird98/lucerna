@@ -5,6 +5,10 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.100.2 (2026-12-16)
+
+- Nox 0.75.0: the editor knows the engine's modules from their documents (help and completion on `screen.`, `store.`, `sound.`, `rl.`, ...) and finds `lib/turn.nox` as a module of the game (see [building](docs/building.md#errors-marked-in-the-editor) for the settings)
+
 ## 0.100.1 (2026-12-16)
 
 - Nox 0.72.1: `nox --lsp` marks errors in the editor as you type (see [building](docs/building.md#errors-marked-in-the-editor)), and broken code with several `a, b = ...` no longer takes seconds to report

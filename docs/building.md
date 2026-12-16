@@ -72,14 +72,19 @@ Avernus so (`ctest`, `check_avernus`).
 The same findings, and syntax errors, show in VS Code as you type, with
 the Nox extension (`nox-vscode.vsix` of the Nox release, see
 [editors](../extern/nox/editors/README.md)) and the `nox` command of Nox
-0.72.0 or later. Tell it, in the settings of the workspace
-(`.vscode/settings.json`), where `nox` is and which modules the engine
-provides:
+0.75.0 or later; so do the help on a name, completion, going to where a
+name is declared, its uses and renaming it. Tell it, in the settings of
+the workspace (`.vscode/settings.json`), where `nox` is, which modules
+the engine provides, the pages of `docs/` that say what is in them, and
+the folder of the engine's modules written in Nox (`lib`, where `turn`
+is):
 
 ```json
 {
     "nox.path": "C:\\tools\\nox\\nox.exe",
-    "nox.modules": ["screen", "store", "games", "sound", "rl", "turn"]
+    "nox.modules": ["screen", "store", "games", "sound", "rl"],
+    "nox.documents": ["docs/screen.md", "docs/store.md", "docs/sound.md", "docs/rl.md", "docs/package.md"],
+    "nox.libraries": ["lib"]
 }
 ```
 
