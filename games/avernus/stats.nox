@@ -90,6 +90,11 @@ def CONDITIONS = [
   gilled = [
     good = true, color = palette.sky4, mods = [=]
   ],
+  // Off the floor (Actor.floats). One whose floating ends over a chasm
+  // falls (Game.acted).
+  floating = [
+    good = true, color = palette.violet4, mods = [=]
+  ],
   // Knows where every mind of the level is (see Game.spots and draw in
   // main.nox): the blind have it taken from them, and it opens their eyes.
   telepathic = [
@@ -128,9 +133,13 @@ class Actor is turn.Actor {
   fun heroic(self) { return false; }
   // Whether deep water is a way for it: by its breed, or with gills
   // for a while.
-  fun swims(self) {
-    if self.breed != nil and self.breed.swims == true { return true; }
-    for condition in self.conditions { if condition.key == "gilled" { return true; } }
+  fun swims(self) { return (self.breed != nil and self.breed.swims == true) or self->under("gilled"); }
+  // Whether it is off the floor: over a chasm and deep water it goes as
+  // over the floor, and springs nothing that lies in wait there.
+  fun floats(self) { return self->under("floating"); }
+  // Whether a condition is on it (as `has` below says of any actor).
+  fun under(self, key) {
+    for condition in self.conditions { if condition.key == key { return true; } }
     return false;
   }
   // Whether it has no wound.

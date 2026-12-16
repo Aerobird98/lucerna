@@ -202,6 +202,7 @@ class Walk {
     var y = actor.y + self.dy;
     var map = game.level;
     var swims = wades(game, actor, self.careful);
+    var floats = actor->floats();
     var stalk = level.stalkOf(map->tile(x, y));
     if stalk != nil { return turn.fail(texts.fill("message.walk.herb", [herb = stalk.name])); }
     match map->tile(x, y) {
@@ -218,7 +219,7 @@ class Walk {
         // Whoever swims goes in; no one else does but the hero by its
         // own will (no autopilot swims), and a blow at a swimmer is a
         // blow all the same.
-        if not swims and game->actorAt(x, y) == nil { return turn.fail(texts.get("message.walk.deep")); }
+        if not swims and not floats and game->actorAt(x, y) == nil { return turn.fail(texts.get("message.walk.deep")); }
       }
       level.BARRICADE {
         if items.breakerOf(actor) != nil { return turn.instead(Clear(x, y)); }
@@ -232,18 +233,23 @@ class Walk {
       level.CHASM {
         // No autopilot steps off the edge.
         if self.careful and actor->heroic() { return turn.fail(texts.get("message.walk.chasm")); }
-        actor.x = x;
-        actor.y = y;
-        return turn.instead(Fall());
+        // Whoever floats goes on over it.
+        if not floats {
+          actor.x = x;
+          actor.y = y;
+          return turn.instead(Fall());
+        }
       }
     }
     // Nor is there a way onto anything else that is no floor (a torch
     // on its wall).
     var deep = map->tile(x, y) == level.DEEP;
-    if not deep and not map->passable(x, y) { return turn.fail(texts.get("message.walk.wall")); }
-    // No cutting corners, as the paths do not.
-    if self.dx != 0 and self.dy != 0 and
-        (not map->open(actor.x + self.dx, actor.y, swims or deep) or not map->open(actor.x, actor.y + self.dy, swims or deep)) {
+    var gap = map->tile(x, y) == level.CHASM;
+    if not deep and not gap and not map->passable(x, y) { return turn.fail(texts.get("message.walk.wall")); }
+    // No cutting corners, as the paths do not. (A chasm is a way for one
+    // that floats, as deep water is for one in it.)
+    var way = fun(cx, cy) { return map->open(cx, cy, swims or deep or floats) or (floats and map->tile(cx, cy) == level.CHASM); };
+    if self.dx != 0 and self.dy != 0 and (not way(actor.x + self.dx, actor.y) or not way(actor.x, actor.y + self.dy)) {
       return turn.fail(texts.get("message.walk.corner"));
     }
     var other = game->actorAt(x, y);

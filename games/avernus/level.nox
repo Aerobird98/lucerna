@@ -46,6 +46,8 @@ def PODS = 30;       // A pod of it: whoever steps on it bursts it, and it
                      // heals those on it and beside it. Both burn.
 def GILLWORT = 31;   // The stalk of a gillwort, a herb of the shores, and
 def GILLPODS = 32;   // a pod of it: gills for a while to those about.
+def FLOATCAP = 33;   // The stalk of a floatcap, a herb of the brinks, and
+def FLOATPODS = 34;  // a pod of it: those about leave the floor for a while.
 // All there is to say of a tile, in one place: a new tile is a number
 // above and a line here.
 //   key: its name, a text under "tile".
@@ -95,7 +97,9 @@ def TILES = [
   (BLOODWORT) = [key = "bloodwort", sign = "♣", color = palette.magenta2, blocked = true, ash = FLOOR],
   (PODS) = [key = "pods", sign = "*", color = palette.red3, shunned = true, ash = FLOOR],
   (GILLWORT) = [key = "gillwort", sign = "↕", color = palette.teal3, blocked = true, ash = FLOOR],
-  (GILLPODS) = [key = "gillpods", sign = "*", color = palette.sky4, shunned = true, ash = FLOOR]
+  (GILLPODS) = [key = "gillpods", sign = "*", color = palette.sky4, shunned = true, ash = FLOOR],
+  (FLOATCAP) = [key = "floatcap", sign = "↑", color = palette.violet3, blocked = true, ash = FLOOR],
+  (FLOATPODS) = [key = "floatpods", sign = "*", color = palette.violet4, shunned = true, ash = FLOOR]
 ];
 // The herbs: plants that stay where they grew. Each is a stalk, a tile in
 // the way, that grows pods on the bare floor around it (terrain.grow),
@@ -107,7 +111,8 @@ def TILES = [
 // The tiles know their herb (`herb` of TILES).
 def HERBS = [
   bloodwort = [stalk = BLOODWORT, pod = PODS, pods = 3, grows = 50, heal = 4],
-  gillwort = [stalk = GILLWORT, pod = GILLPODS, pods = 2, grows = 80, gives = "gilled", turns = rules.turns.gilled]
+  gillwort = [stalk = GILLWORT, pod = GILLPODS, pods = 2, grows = 80, gives = "gilled", turns = rules.turns.gilled],
+  floatcap = [stalk = FLOATCAP, pod = FLOATPODS, pods = 2, grows = 80, gives = "floating", turns = rules.turns.floating]
 ];
 for key, herb in HERBS {
   herb.key = key;
@@ -242,7 +247,8 @@ def STYLES = [
 def STREWN = [
   [tile = BARREL, count = [2, 6], corner = true],
   [tile = BLOODWORT, count = [0, 2], open = true],
-  [tile = GILLWORT, count = [1, 3], beside = WATER]
+  [tile = GILLWORT, count = [1, 3], beside = WATER],
+  [tile = FLOATCAP, count = [1, 3], beside = CHASM]
 ];
 
 // The mood of a level of a depth (its key in MOODS), after one of the
@@ -837,7 +843,7 @@ texts.bind(fun() { for tile, kind in TILES { NAMES[tile] = texts.get("tile.%(kin
 
 return [
   WALL = WALL, FLOOR = FLOOR, DOOR = DOOR, OPEN_DOOR = OPEN_DOOR, STAIRS = STAIRS, SECRET_DOOR = SECRET_DOOR,
-  TORCH = TORCH, FUNGUS = FUNGUS, GRASS = GRASS, VENT = VENT, LOCKED = LOCKED, ALTAR = ALTAR, CAGE = CAGE, BARRICADE = BARRICADE, WATER = WATER, DEEP = DEEP, CHASM = CHASM, BRIDGE = BRIDGE, STONES = STONES, BLOODWORT = BLOODWORT, PODS = PODS, GILLWORT = GILLWORT, GILLPODS = GILLPODS, TRAP = TRAP, BARREL = BARREL, BROKEN = BROKEN, WEB = WEB, CHEST = CHEST, LOCKED_CHEST = LOCKED_CHEST, OPEN_CHEST = OPEN_CHEST, STATUE = STATUE, TABLE = TABLE, CHAIR = CHAIR, STYLES = STYLES,
+  TORCH = TORCH, FUNGUS = FUNGUS, GRASS = GRASS, VENT = VENT, LOCKED = LOCKED, ALTAR = ALTAR, CAGE = CAGE, BARRICADE = BARRICADE, WATER = WATER, DEEP = DEEP, CHASM = CHASM, BRIDGE = BRIDGE, STONES = STONES, BLOODWORT = BLOODWORT, PODS = PODS, GILLWORT = GILLWORT, GILLPODS = GILLPODS, FLOATCAP = FLOATCAP, FLOATPODS = FLOATPODS, TRAP = TRAP, BARREL = BARREL, BROKEN = BROKEN, WEB = WEB, CHEST = CHEST, LOCKED_CHEST = LOCKED_CHEST, OPEN_CHEST = OPEN_CHEST, STATUE = STATUE, TABLE = TABLE, CHAIR = CHAIR, STYLES = STYLES,
   solid = solid, MARKS = MARKS, MOODS = MOODS, moodFor = moodFor,
   DECOR = DECOR, NAMES = NAMES, TILES = TILES, LOOKS = LOOKS, FIRE_TILE = FIRE_TILE, OTHERS = OTHERS, MOVING = MOVING, HERBS = HERBS, stalkOf = stalkOf, podOf = podOf, Level = Level
 ];
