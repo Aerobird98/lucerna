@@ -129,7 +129,8 @@ static void testLauncher() {
     script.key("down");
     script.key("enter");
     CHECK(script.runRequested() == "/games/lantern.lucerna");
-    // A finger on a line is the same; no games is said, with where to put one.
+    // A finger on a line is the same; no games is said, and nothing under the
+    // line that adds one.
     script.load("main.nox");
     script.click(3, 4, "left");
     CHECK(script.runRequested() == "/games/avernus.lucerna");
@@ -137,7 +138,8 @@ static void testLauncher() {
     script.load("main.nox");
     script.draw();
     CHECK(!script.failed());
-    CHECK(grid.at(2, 2).glyph == U'N' && grid.at(2, 4).glyph == U'+' && grid.at(2, 7).glyph == U'/');
+    CHECK(grid.at(2, 2).glyph == U'N' && grid.at(2, 4).glyph == U'+' && grid.at(2, 6).glyph == U' ' &&
+          grid.at(2, 7).glyph == U' ');
     int asked = 0;
     script.setGamesAdder([&asked] { asked++; });
     script.key("enter");
