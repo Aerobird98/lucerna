@@ -321,13 +321,13 @@ class Monster is stats.Actor {
     if stats.has(self, "paralysed") or items.immobile(self) { return actions.Rest(); }
     if hero == nil {
       if self.asleep { return actions.Rest(); }
-      if self.breed.swims != true and game.level->tile(self.x, self.y) == level.DEEP {
+      if not self->swims() and game.level->tile(self.x, self.y) == level.DEEP {
         var shore = tactics.ashore(game, self);
         return if shore != nil { shore } else { actions.Rest() };
       }
       return self->wander(game);
     }
-    var toHero = if self.breed.swims == true { game->toSwimmer() } else { game->toHero() };
+    var toHero = if self->swims() { game->toSwimmer() } else { game->toHero() };
     var near = toHero->get(self.x, self.y);
     if self.asleep {
       if near <= game->noise(hero) and game.dice->chance(rules.senses.wake) { self->wake(game); }
@@ -335,7 +335,7 @@ class Monster is stats.Actor {
     }
     // Hurled into deep water, one that does not swim only makes for the
     // shore.
-    if self.breed.swims != true and game.level->tile(self.x, self.y) == level.DEEP {
+    if not self->swims() and game.level->tile(self.x, self.y) == level.DEEP {
       var out = tactics.ashore(game, self);
       return if out != nil { out } else { actions.Rest() };
     }
