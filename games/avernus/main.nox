@@ -911,6 +911,12 @@ fun menuKey(name) {
       }
     }
   }
+  // A screen too tall for the grid goes on (ui.box).
+  if name == ui.MORE and ui.spilled() > 1 {
+    menu.spill = (menu.spill or 0) + 1;
+    menu.cursor = 0;
+    return;
+  }
   // Escape leaves the pack and what is asked of it.
   if name == "escape" and (front.back != nil or menu.mode in ["pack", "throw", "identify", "enchanting", "known"]) {
     menu = if front.back != nil { [mode = front.back, page = menu.page] } else { nil };
