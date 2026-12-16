@@ -5,6 +5,12 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.99.51 (2026-12-16)
+
+- Avernus: a shrub grows in the grass only: it stood on the bare floor of a ruin too. A line of what is strewn may name the ground it stands `on`
+- Avernus: a herb stands in a patch of grass of its own, thick by the stalk and ragged two steps off (`rules.levels.tuft`); a pod grows in the grass as on the bare floor. Grass burns, and so a herb goes with the fire that reaches its patch
+- Saved games of an older version are not carried over (save version 0.99.51)
+
 ## 0.99.50 (2026-12-16)
 
 - The first screen of the engine no longer writes, under the line that adds a game, the folder a package may be put into by hand
