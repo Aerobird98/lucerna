@@ -40,8 +40,8 @@ def STATUE = 25;     // Stone on a plinth: in the way, seen past.
 def TABLE = 26;      // In the way, seen over; wood, so it burns.
 def CHAIR = 27;      // Stepped past like bare floor; it burns too.
 def STONES = 28;     // Stepping stones through deep water: a dry way across.
-def BLOODWORT = 29;  // The stalk of a bloodwort: in the way, seen past. It
-                     // grows pods on the floor around it (terrain.grow).
+def BLOODWORT = 29;  // The stalk of a bloodwort, a herb (HERBS): in the way,
+                     // seen past. It grows pods on the floor around it.
 def PODS = 30;       // A pod of it: whoever steps on it bursts it, and it
                      // heals those on it and beside it. Both burn.
 // All there is to say of a tile, in one place: a new tile is a number
@@ -90,9 +90,30 @@ def TILES = [
   (TABLE) = [key = "table", sign = "╤", color = palette.orange1, blocked = true, ash = FLOOR, stout = 0.3],
   (CHAIR) = [key = "chair", sign = "π", color = palette.orange1, run = true, ash = FLOOR, stout = 0.3],
   (STONES) = [key = "stones", sign = "•", color = palette.grey3, ground = palette.blue0, run = true],
-  (BLOODWORT) = [key = "bloodwort", sign = "♣", color = palette.magenta2, other = "♠", blocked = true, ash = FLOOR],
+  (BLOODWORT) = [key = "bloodwort", sign = "♣", color = palette.magenta2, blocked = true, ash = FLOOR],
   (PODS) = [key = "pods", sign = "*", color = palette.red3, shunned = true, ash = FLOOR]
 ];
+// The herbs: plants that stay where they grew. Each is a stalk, a tile in
+// the way, that grows pods on the bare floor around it (terrain.grow),
+// and a pod bursts under whoever steps on it (terrain.pod): none can be
+// picked and kept. A new herb is its two tiles above and a line here:
+//   pods: how many a stalk bears; grows: the turns one takes to grow.
+//   heal: what a pod heals of those on it and beside it.
+// The tiles know their herb (`herb` of TILES).
+def HERBS = [
+  bloodwort = [stalk = BLOODWORT, pod = PODS, pods = 3, grows = 50, heal = 4]
+];
+for key, herb in HERBS {
+  herb.key = key;
+  TILES[herb.stalk].herb = herb;
+  TILES[herb.pod].herb = herb;
+}
+// The words of these are texts ("herb" of texts.nox).
+texts.dress(HERBS, "herb");
+// The herb a tile is the stalk of, or the pod of; nil for any other.
+fun stalkOf(tile) { return if tile != nil and TILES[tile].herb != nil and TILES[tile].herb.stalk == tile { TILES[tile].herb } else { nil }; }
+fun podOf(tile) { return if tile != nil and TILES[tile].herb != nil and TILES[tile].herb.pod == tile { TILES[tile].herb } else { nil }; }
+
 // What is on a level besides its rooms and corridors (torches, grass,
 // vents and all that is to come) is built by machines.nox.
 def SECRET_CHANCE = rules.levels.secret;   // Of a door being secret, where it may be.
@@ -293,7 +314,7 @@ class Level {
                        // be seen (a key of DECOR), and
   var stains = [=];    // where blood was shed: [whether the hero's, the
                        // hero's turn it was shed in].
-  var worts = [];      // [x, y, turns] of every bloodwort: how long its next
+  var worts = [];      // [x, y, turns] of every stalk of a herb: how long its next
                        // pod has been growing.
   var traps = [=];     // By cell index: the kind of the trap in the floor
                        // there (terrain.TRAPS), found or not; or of the
@@ -644,15 +665,16 @@ class Level {
             continue;
           }
           self->setTile(cell[0], cell[1], what.tile);
-          // A bloodwort stands there with its pods ripe.
-          if what.tile == BLOODWORT {
+          // A herb stands there with its pods ripe.
+          var herb = stalkOf(what.tile);
+          if herb != nil {
             var around = [];
             for dy in range(-1, 2) {
               for dx in range(-1, 2) {
                 if dx != 0 or dy != 0 { around->push([cell[0] + dx, cell[1] + dy]); }
               }
             }
-            for at in dice->shuffle(around)[:rules.terrain.bloodwort.pods] { self->setTile(at[0], at[1], PODS); }
+            for at in dice->shuffle(around)[:herb.pods] { self->setTile(at[0], at[1], herb.pod); }
           }
         }
       }
@@ -689,19 +711,21 @@ class Level {
   fun blood(self, x, y) { return self.stains[y * self.width + x]; }
   fun clean(self, x, y) { self.stains[y * self.width + x] = nil; }
 
-  // The cell of the pod of bloodwort nearest to x, y by the steps a cost
-  // field gives, no more than rules.terrain.bloodwort.reach off; nil with
-  // none. known: only what the hero knows of.
+  // The cell of the pod that heals nearest to x, y by the steps a cost
+  // field gives, no more than rules.terrain.podReach off; nil with none.
+  // known: only what the hero knows of.
   fun pod(self, x, y, cost, known) {
     var best = nil;
-    var least = rules.terrain.bloodwort.reach + 1;
+    var least = rules.terrain.podReach + 1;
     for wort in self.worts {
+      var herb = stalkOf(self->tile(wort[0], wort[1]));
+      if herb == nil or herb.heal == nil { continue; }
       if math.max(math.abs(wort[0] - x), math.abs(wort[1] - y)) > least { continue; }
       for dy in range(-1, 2) {
         for dx in range(-1, 2) {
           var px = wort[0] + dx;
           var py = wort[1] + dy;
-          if self->tile(px, py) != PODS or (known and not self->known(px, py)) { continue; }
+          if self->tile(px, py) != herb.pod or (known and not self->known(px, py)) { continue; }
           var path = rl.path(cost, x, y, px, py);
           if path == nil or #path == 0 or #path >= least { continue; }
           least = #path;
@@ -722,7 +746,7 @@ class Level {
     if tile == VENT { self.vents->push([x, y]); }
     if tile == CHEST or tile == LOCKED_CHEST { self.chests->push([x, y]); }
     if tile == BARREL { self.barrels->push([x, y]); }
-    if tile == BLOODWORT { self.worts->push([x, y, 0]); }
+    if stalkOf(tile) != nil { self.worts->push([x, y, 0]); }
     var cost = walked(tile);
     if self.cost->get(x, y) != cost { self.walking += 1; }
     self.cost->set(x, y, cost);
@@ -796,5 +820,5 @@ return [
   WALL = WALL, FLOOR = FLOOR, DOOR = DOOR, OPEN_DOOR = OPEN_DOOR, STAIRS = STAIRS, SECRET_DOOR = SECRET_DOOR,
   TORCH = TORCH, FUNGUS = FUNGUS, GRASS = GRASS, VENT = VENT, LOCKED = LOCKED, ALTAR = ALTAR, CAGE = CAGE, BARRICADE = BARRICADE, WATER = WATER, DEEP = DEEP, CHASM = CHASM, BRIDGE = BRIDGE, STONES = STONES, BLOODWORT = BLOODWORT, PODS = PODS, TRAP = TRAP, BARREL = BARREL, BROKEN = BROKEN, WEB = WEB, CHEST = CHEST, LOCKED_CHEST = LOCKED_CHEST, OPEN_CHEST = OPEN_CHEST, STATUE = STATUE, TABLE = TABLE, CHAIR = CHAIR, STYLES = STYLES,
   solid = solid, MARKS = MARKS, MOODS = MOODS, moodFor = moodFor,
-  DECOR = DECOR, NAMES = NAMES, TILES = TILES, LOOKS = LOOKS, FIRE_TILE = FIRE_TILE, OTHERS = OTHERS, MOVING = MOVING, Level = Level
+  DECOR = DECOR, NAMES = NAMES, TILES = TILES, LOOKS = LOOKS, FIRE_TILE = FIRE_TILE, OTHERS = OTHERS, MOVING = MOVING, HERBS = HERBS, stalkOf = stalkOf, podOf = podOf, Level = Level
 ];
