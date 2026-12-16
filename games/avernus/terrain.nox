@@ -258,7 +258,7 @@ fun pod(game, actor) {
   if herb.gas != nil { release(game, herb.gas, x, y, herb.volume); }
 }
 
-// A herb grows a pod on the bare floor beside its stalk every so many
+// A herb grows a pod on the floor or in the grass beside its stalk every so many
 // turns, until it has all it can bear. One whose stalk is gone grows no
 // more.
 fun grow(game) {
@@ -274,7 +274,7 @@ fun grow(game) {
         var y = wort[1] + dy;
         var tile = map->tile(x, y);
         if tile == herb.pod { pods += 1; }
-        if tile == level.FLOOR and map.traps[index(map, x, y)] == nil and map.fire[index(map, x, y)] == nil and game->actorAt(x, y) == nil { free->push([x, y]); }
+        if (tile == level.FLOOR or tile == level.GRASS) and map.traps[index(map, x, y)] == nil and map.fire[index(map, x, y)] == nil and game->actorAt(x, y) == nil { free->push([x, y]); }
       }
     }
     if pods >= herb.pods or #free == 0 {
