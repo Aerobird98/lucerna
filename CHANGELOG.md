@@ -8,6 +8,7 @@ the version adds its line here.
 ## 0.99.53 (2026-12-16)
 
 - Avernus: one way of turning pages, the same on every screen. The pack, the known things, the moves and the help each cut their own lists into pages, the box had another way for what was too tall (`more`), and the ending a third for its deeds. Now only the box does it (`ui.box`): a screen hands it all its lines, and what does not fit goes by pages with the same two lines (previous, next) and the same keys (left and right, page up and down, space) everywhere. The heading stays on every page, the letters of a list start from `a` on each (`ui.LETTER`, `ui.picked`)
+- Avernus: a game played to its end is kept once to watch again. It was kept when it ended and again when its ending was left, so the list had it twice, the second a turn longer (`Game.finish` keeps it; `Game.save` of a game that is over does nothing). The turn that ends a game is its last: the ending and the list say the same number
 
 ## 0.99.52 (2026-12-16)
 
