@@ -89,6 +89,7 @@ struct VMHooks {
         std::ostringstream text;
         switch (type) {
             case NOX_ERROR_SYNTAX:
+            case NOX_ERROR_WARNING:
                 text << chunk << ":" << line << ": " << message;
                 break;
             case NOX_ERROR_RUNTIME:
@@ -164,7 +165,7 @@ void Script::fail(const std::string &message) {
     if (echo_) std::cerr << message << '\n';
 }
 
-bool Script::load(const std::filesystem::path &main) {
+bool Script::open(const std::filesystem::path &main, std::string &source) {
     close();
     main_ = main;
     error_.clear();
@@ -174,7 +175,6 @@ bool Script::load(const std::filesystem::path &main) {
     animations_.clear();
     grid_.resize(config_.cols, config_.rows);
 
-    std::string source;
     if (!read(main, source)) {
         error_ = "Cannot read " + main.string() + "\n";
         return false;
@@ -197,12 +197,57 @@ bool Script::load(const std::filesystem::path &main) {
     openSound();
     openRl(vm_);
     nox_set_step_limit(vm_, stepLimit_);
+    return true;
+}
 
+bool Script::load(const std::filesystem::path &main) { return run(main, ""); }
+
+bool Script::reload() {
+    std::filesystem::path main = main_;
+    return run(main, closing());
+}
+
+bool Script::run(const std::filesystem::path &main, std::string kept) {
+    std::string source;
+    if (!open(main, source)) return false;
+    kept_ = std::move(kept);
     std::string chunk = main.filename().string();
     if (nox_eval(vm_, chunk.c_str(), source.c_str()) != NOX_OK && error_.empty()) {
         error_ = "The script failed\n";
     }
+    kept_.clear();  // Read while the main script ran, or never.
     return !failed();
+}
+
+std::string Script::closing() {
+    if (vm_ == nullptr || failed() || callbacks_.close == nullptr) return "";
+    nox_push_ref(vm_, callbacks_.close);
+    if (nox_call(vm_, 0) != NOX_OK) {
+        if (error_.empty()) error_ = "The script failed\n";
+        return "";
+    }
+    std::string text;
+    if (nox_type(vm_, -1) != NOX_TYPE_NIL) {
+        nox_get_module(vm_, "json");
+        nox_get_field(vm_, -1, "encode");
+        nox_push_value(vm_, -3);
+        if (nox_call(vm_, 1) == NOX_OK) {
+            size_t length = 0;
+            if (const char *chars = nox_to_string(vm_, -1, &length)) text.assign(chars, length);
+        }
+        nox_pop(vm_, 2);  // The text (or the error's nil) and the module.
+    }
+    nox_pop(vm_, 1);
+    return text;
+}
+
+bool Script::check(const std::filesystem::path &main) {
+    std::string source;
+    if (!open(main, source)) return false;
+    std::string chunk = main.filename().string();
+    // A check reports what it finds through the error callback, so a
+    // clean check leaves error_ empty.
+    return nox_check(vm_, chunk.c_str(), source.c_str()) && !failed();
 }
 
 bool Script::call(int argc) {
@@ -282,7 +327,7 @@ bool Script::setDisplay(const Display &display) {
 
 void Script::releaseCallbacks() {
     for (NoxHandle *handle : {callbacks_.key, callbacks_.update, callbacks_.draw, callbacks_.click, callbacks_.hover,
-                              callbacks_.hold, callbacks_.drag, callbacks_.resize}) {
+                              callbacks_.hold, callbacks_.drag, callbacks_.resize, callbacks_.close}) {
         if (handle != nullptr) nox_unref(vm_, handle);
     }
     callbacks_ = {};
@@ -311,6 +356,7 @@ void Script::openScreen() {
         {"shade", screenShade, 7, 9},
         {"tile", screenTile, 1, 1},
         {"display", screenDisplay, 0, 0},
+        {"kept", screenKept, 0, 0},
         {"animate", screenAnimate, 3, 4},
         {nullptr, nullptr, 0, 0},
     };
@@ -419,9 +465,9 @@ int Script::screenRun(NoxVM *vm, int) {
     Script &script = of(vm);
     if (!nox_is_map(vm, 1)) return nox_error_kind(vm, "argument", "screen.run takes a map of functions");
 
-    constexpr int kCount = 8;
+    constexpr int kCount = 9;
     NoxHandle *handles[kCount] = {};
-    const char *names[kCount] = {"key", "update", "draw", "click", "hover", "hold", "drag", "resize"};
+    const char *names[kCount] = {"key", "update", "draw", "click", "hover", "hold", "drag", "resize", "close"};
     for (int i = 0; i < kCount; i++) {
         NoxType type = nox_get_field(vm, 1, names[i]);
         if (type == NOX_TYPE_FUNCTION) {
@@ -440,7 +486,7 @@ int Script::screenRun(NoxVM *vm, int) {
 
     script.releaseCallbacks();
     script.callbacks_ = {handles[0], handles[1], handles[2], handles[3],
-                         handles[4], handles[5], handles[6], handles[7]};
+                         handles[4], handles[5], handles[6], handles[7], handles[8]};
     return 0;
 }
 
@@ -461,6 +507,19 @@ int Script::screenDisplay(NoxVM *vm, int) {
     nox_set_field(vm, -2, "touch");
     nox_push_string(vm, display.platform.c_str());
     nox_set_field(vm, -2, "platform");
+    return 1;
+}
+
+// screen.kept(): what the close callback of the script before returned,
+// when F5 loaded the scripts again; nil otherwise, and once the main
+// script has run.
+int Script::screenKept(NoxVM *vm, int) {
+    Script &script = of(vm);
+    if (script.kept_.empty()) return 0;
+    nox_get_module(vm, "json");
+    nox_get_field(vm, -1, "decode");
+    nox_push_lstring(vm, script.kept_.data(), script.kept_.size());
+    if (nox_call(vm, 1) != NOX_OK) return 0;
     return 1;
 }
 

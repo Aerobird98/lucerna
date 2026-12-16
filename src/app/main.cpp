@@ -240,6 +240,7 @@ constexpr const char *kUsage =
     "usage: lucerna [game] [--frames N] [--store DIR]\n"
     "       lucerna pack FOLDER [FILE.lucerna]\n"
     "       lucerna fuse FILE.lucerna PROGRAM\n"
+    "       lucerna check GAME\n"
     "       lucerna --font-picture FILE.png\n"
     "A game is a folder with main.nox in it, or a package of one.\n";
 
@@ -310,7 +311,28 @@ struct Source {
     std::string name;
     bool launcher = false;  // The engine's own screen of games.
     std::string refusal;    // Why the game is not run, if it is not.
+    std::filesystem::path folder;  // A game read from a folder: watched for changes.
 };
+
+// The source's reader as the script reads: by paths.
+Script::FileReader scriptReader(Reader read) {
+    return [read](const std::filesystem::path &path, std::string &out) {
+        std::u8string name = path.generic_u8string();
+        return read(std::string(reinterpret_cast<const char *>(name.c_str())), out);
+    };
+}
+
+// When a script of the game in [folder] (or a folder in it) last changed.
+std::filesystem::file_time_type newestScript(const std::filesystem::path &folder) {
+    std::filesystem::file_time_type newest{};
+    std::error_code failed;
+    for (std::filesystem::recursive_directory_iterator it(folder, failed), end; !failed && it != end; it.increment(failed)) {
+        if (it->path().extension() != ".nox") continue;
+        std::filesystem::file_time_type time = it->last_write_time(failed);
+        if (!failed && time > newest) newest = time;
+    }
+    return newest;
+}
 
 // A package as a source; false and an error if the bytes are none.
 bool fromPackage(std::string bytes, const std::string &name, Source &source, std::string &error) {
@@ -479,10 +501,34 @@ bool findSource(const Options &options, bool named, Source &source, std::string 
     source.read = diskReader();
     source.main = main;
     source.name = std::filesystem::absolute(main).parent_path().filename().string();
+    source.folder = std::filesystem::absolute(main).parent_path();
     return true;
 }
 
+// lucerna check GAME: the mistakes of a game's scripts that can be found
+// without running them, with the engine's modules there as when it runs.
+int check(int argc, char **argv) {
+    if (argc != 3) {
+        std::cerr << kUsage;
+        return 2;
+    }
+    Options options;
+    options.main = argv[2];
+    Source source;
+    std::string error;
+    if (!findSource(options, true, source, error)) {
+        std::cerr << "lucerna check: " << error << "\n";
+        return 1;
+    }
+    Grid grid;
+    Script script(grid);
+    script.setReader(scriptReader(source.read));
+    // What it finds is written as it is found.
+    return script.check(source.main) ? 0 : 1;
+}
+
 int main(int argc, char **argv) {
+    if (argc > 1 && std::string(argv[1]) == "check") return check(argc, argv);
     if (argc > 1 && std::string(argv[1]) == "pack") return pack(argc, argv);
     if (argc > 1 && std::string(argv[1]) == "fuse") return fuse(argc, argv);
     Options options;
@@ -552,10 +598,7 @@ int main(int argc, char **argv) {
         }());
         // Everything the game is made of comes through one reader.
         Reader read = source.read;
-        script.setReader([read](const std::filesystem::path &path, std::string &out) {
-            std::u8string name = path.generic_u8string();
-            return read(std::string(reinterpret_cast<const char *>(name.c_str())), out);
-        });
+        script.setReader(scriptReader(read));
         Audio audio(read);
         script.setSoundPlayer([&audio](const std::string &file, double volume) { audio.play(file, volume); });
         script.setSoundLooper(
@@ -672,8 +715,19 @@ int main(int argc, char **argv) {
             }
             press(keys);
         };
+        // F5, or a script of the game changed: the scripts again, going on
+        // from what the game kept (Script::reload).
+        auto reload = [&]() {
+            script.reload();
+            // Try the font and tiles again, which may have been fixed too.
+            if (fontFailed) apply(script.config());
+        };
         Uint64 last = SDL_GetTicksNS();
         Uint64 start = last;
+        // A game of a folder is loaded again when one of its scripts
+        // changes, as with F5: looked at twice a second.
+        std::filesystem::file_time_type loaded = source.folder.empty() ? std::filesystem::file_time_type{} : newestScript(source.folder);
+        Uint64 looked = last;
         bool running = true;
         bool closed = false;  // The window was closed: no game follows.
         for (; running && frame != options.frames; frame++) {
@@ -684,9 +738,7 @@ int main(int argc, char **argv) {
                     closed = true;
                 } else if (event.type == SDL_EVENT_KEY_DOWN) {
                     if (event.key.key == SDLK_F5) {
-                        script.reload();
-                        // Try the font and tiles again, which may have been fixed too.
-                        if (fontFailed) apply(script.config());
+                        reload();
                     } else if (script.failed()) {
                         if (event.key.key == SDLK_ESCAPE || event.key.key == SDLK_AC_BACK) running = false;
                     } else if (!isModifier(event.key.key)) {
@@ -724,6 +776,13 @@ int main(int argc, char **argv) {
             }
 
             Uint64 now = SDL_GetTicksNS();
+            if (!source.folder.empty() && options.frames < 0 && now - looked > 500'000'000) {
+                looked = now;
+                if (std::filesystem::file_time_type newest = newestScript(source.folder); newest > loaded) {
+                    loaded = newest;
+                    reload();
+                }
+            }
             double seconds = static_cast<double>(now - last) / 1e9;
             last = now;
             send(pointer.tick(seconds));
@@ -747,6 +806,9 @@ int main(int argc, char **argv) {
                 closed = true;
             }
         }
+        // The game is left: it saves what it must not lose. (A test run
+        // leaves nothing behind.)
+        if (options.frames < 0) script.closing();
         // A test run (--frames) fails when the script does.
         if (options.frames >= 0 && script.failed()) status = 1;
         if (closed || frame == options.frames) break;

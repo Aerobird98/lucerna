@@ -400,12 +400,14 @@ fun describe(x, y) {
 // what to throw, enchant or identify ("throw", "enchanting", "identify"),
 // aiming ("target"), the moves ("moves") or the messages ("log").
 var menu = nil;
-// The title comes first, but not over games played unwatched. `saved`
+// The title comes first, but not over games played unwatched, nor when
+// the scripts are loaded again in the middle of a game. `saved`
 // is whether there is a game to go on with: one came back from the store,
 // or one was left for the title.
 var saved = game.restoring;
 var gone = past();   // The games gone by, to watch again.
-if simulation == nil { menu = [mode = "title", cursor = 0]; }
+var kept = screen.kept();   // What close (below) kept over a reload.
+if simulation == nil and not (kept != nil and kept.playing) { menu = [mode = "title", cursor = 0]; }
 
 // Which command a key is, or a button of a controller (ui.COMMANDS).
 var commandOf = [=];
@@ -1230,7 +1232,6 @@ fun draw() {
   // The camera may have moved under a still mouse.
   pointer = if mouse != nil { game->onLevel(mouse[0], mouse[1]) } else { nil };
   var map = game.level;
-  var seen = game.seen;
   var camera = game.camera;
   var hero = game.hero;
   view.draw(game, shape.sidebar, shape.top, shape.width, shape.height, camera, math.floor(shimmer * 5));
@@ -1334,5 +1335,12 @@ screen.run([
   resize = fun() {
     arrange(ui.arranged().name, false);
     game->look();
+  },
+  // The game is left, or its scripts are loaded again (F5, or a script
+  // changed): saved, and told whether a game was being played, which
+  // then goes on at once (see the title above).
+  close = fun() {
+    game->save();
+    return [playing = menu == nil and not game.watching and not game.over and not game.won];
   }
 ]);

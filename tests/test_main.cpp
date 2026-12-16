@@ -16,6 +16,7 @@
 #include <fstream>
 #include <iostream>
 #include <limits>
+#include <map>
 #include <optional>
 #include <sstream>
 #include <string>
@@ -144,6 +145,49 @@ static void testLauncher() {
     script.setGamesAdder([&asked] { asked++; });
     script.key("enter");
     CHECK(script.runRequested().empty() && asked == 1);
+}
+
+// F5 keeps what the close callback returns for the scripts loaded anew;
+// a check finds mistakes with the engine's modules there.
+static void testReloadAndCheck() {
+    std::map<std::string, std::string> files = {
+        {"main.nox",
+         "import screen;\n"
+         "var kept = screen.kept();\n"
+         "var count = if kept == nil { 0 } else { kept.count };\n"
+         "screen.run([key = fun(name) { count += 1; }, close = fun() { return [count = count]; },\n"
+         "            draw = fun() { screen.print(0, 0, str(count)); }]);\n"},
+        {"bad.nox", "import screen;\nimport parts;\nscreen.opne();\nfun f() { var spare = 1; }\nprint(f, parts.y);\n"},
+        {"parts.nox", "return [x = 1];\n"},
+    };
+    Grid grid;
+    Script script(grid);
+    script.setEcho(false);
+    script.setReader([&files](const std::filesystem::path &path, std::string &out) {
+        auto found = files.find(path.generic_string());
+        if (found == files.end()) return false;
+        out = found->second;
+        return true;
+    });
+    script.load("main.nox");
+    script.key("a");
+    script.key("b");
+    script.draw();
+    CHECK(grid.at(0, 0).glyph == U'2');
+    CHECK(script.reload());
+    script.draw();
+    CHECK(grid.at(0, 0).glyph == U'2');
+    CHECK(script.closing().find("2") != std::string::npos);  // As JSON.
+    // A load of its own starts afresh.
+    script.load("main.nox");
+    script.draw();
+    CHECK(grid.at(0, 0).glyph == U'0');
+
+    CHECK(script.check("main.nox"));
+    CHECK(!script.check("bad.nox"));
+    CHECK(script.error().find("bad.nox:3: Module 'screen' has no 'opne'.") != std::string::npos);
+    CHECK(script.error().find("bad.nox:4: 'spare' is never used.") != std::string::npos);
+    CHECK(script.error().find("bad.nox:5: Module 'parts' has no 'y'.") != std::string::npos);
 }
 
 static void testColor() {
@@ -784,6 +828,7 @@ int main(int argc, char **argv) {
     testColor();
     testPack();
     testLauncher();
+    testReloadAndCheck();
     testUtf8();
     testGrid();
     testRl();
