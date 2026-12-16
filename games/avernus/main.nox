@@ -533,27 +533,12 @@ fun useMove(key) {
 fun movesKey(name) {
   var hero = game.hero;
   var known = hero.moves;
-  var pages = math.max(1, (#known + ui.page() - 1) \ ui.page());
-  match name {
-    "escape" {
-      menu = nil;
-      return;
-    }
-    "pagedown", "right", "space" {
-      menu.page = (menu.page + 1) % pages;
-      menu.cursor = 0;
-      return;
-    }
-    "pageup", "left" {
-      menu.page = (menu.page + pages - 1) % pages;
-      menu.cursor = 0;
-      return;
-    }
+  if name == "escape" {
+    menu = nil;
+    return;
   }
-  var i = ui.letterIndex(name);
+  var i = ui.picked(name);
   if i == nil { return; }
-  i += menu.page * ui.page();
-  if i >= #known { return; }
   var key = known[i];
   // (An action like any other: a saved game plays it again.)
   if not (key in hero.slots) and #hero.slots >= moves.SLOTS {
@@ -576,24 +561,11 @@ fun relay() {
   if menu != nil and menu.page != nil { menu.page = 0; }
 }
 
-// A page of the pack, on the screens that ask for one of its things:
-// other keys turn the page, a letter picks an item, and `take` has it.
+// The pack, on the screens that ask for one of its things: a letter
+// picks an item, and `take` has it.
 fun fromPack(name, take) {
-  var pages = ui.pages(game.hero);
-  match name {
-    "pagedown", "right", "space" {
-      menu.page = (menu.page + 1) % pages;
-      menu.cursor = 0;
-      return;
-    }
-    "pageup", "left" {
-      menu.page = (menu.page + pages - 1) % pages;
-      menu.cursor = 0;
-      return;
-    }
-  }
-  var item = ui.pick(game.hero, menu.page, name);
-  if item != nil { take(item); }
+  var i = ui.picked(name);
+  if i != nil { take(game.hero.backpack[i]); }
 }
 
 // The screens over the map, by the mode of `menu`, which holds what the
@@ -685,7 +657,6 @@ def SCREENS = [
         menu = nil;
       }
       "q", "escape" { leave(); }
-      "d" { menu.page = (menu.page or 0) + 1; }
     }
     return;
   }, small = true, map = true, draw = fun(at) { ui.ending(game, menu, shape.sidebar + shape.width \ 2, shape.top + shape.height \ 2); }],
@@ -786,42 +757,18 @@ def SCREENS = [
   }, draw = fun(at) { ui.messages(game, menu, at.left, at.top, at.width, shape.rows - at.top - 1); }],
   help = [key = fun(name) {
     // A command chosen from the list is done, as its key does it.
-    var pages = ui.helpPages();
-    match name {
-      "escape" { menu = nil; }
-      "pagedown", "right", "space" {
-        menu.page = (menu.page + 1) % pages;
-        menu.cursor = 0;
-      }
-      "pageup", "left" {
-        menu.page = (menu.page + pages - 1) % pages;
-        menu.cursor = 0;
-      }
-    } else {
-      if commandOf[name] != nil {
-        menu = nil;
-        press(name);
-      }
+    if name == "escape" {
+      menu = nil;
+    } else if commandOf[name] != nil {
+      menu = nil;
+      press(name);
     }
     return;
   }, draw = fun(at) { ui.helpScreen(menu, at.left, at.top, at.width); }],
   // What the hero knows of the kinds of things, and one of them.
   known = [key = fun(name) {
-    var pages = ui.kindPages();
-    match name {
-      "pagedown", "right", "space" {
-        menu.page = (menu.page + 1) % pages;
-        menu.cursor = 0;
-        return;
-      }
-      "pageup", "left" {
-        menu.page = (menu.page + pages - 1) % pages;
-        menu.cursor = 0;
-        return;
-      }
-    }
-    var kind = ui.kindAt(menu.page, name);
-    if kind != nil { menu = [mode = "kind", kind = kind, page = menu.page]; }
+    var i = ui.picked(name);
+    if i != nil { menu = [mode = "kind", kind = ui.kinds()[i], page = menu.page]; }
   }, draw = fun(at) { ui.known(game, menu, at.left, at.top, at.width); }],
   kind = [back = "known", key = fun(name) { return; }, draw = fun(at) { ui.known(game, menu, at.left, at.top, at.width); }],
   moves = [key = fun(name) {
@@ -911,9 +858,11 @@ fun menuKey(name) {
       }
     }
   }
-  // A screen too tall for the grid goes on (ui.box).
-  if name == ui.MORE and ui.spilled() > 1 {
-    menu.spill = (menu.spill or 0) + 1;
+  // A screen too tall for the grid goes by pages (ui.box), every one
+  // by the same keys.
+  var pages = ui.paged();
+  if pages > 1 and name in ["pagedown", "right", "space", "pageup", "left"] {
+    menu.page = ((menu.page or 0) % pages + if name in ["pageup", "left"] { pages - 1 } else { 1 }) % pages;
     menu.cursor = 0;
     return;
   }
