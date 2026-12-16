@@ -5,6 +5,11 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.99.43 (2026-12-16)
+
+- Avernus: the bloodwort is the first of the herbs, a table of plants (`level.HERBS`) that stay where they grew: a stalk, its pods, how many it bears, how fast, and what a pod does. Growing, bursting and the way the hurt find a pod go by the table, so another herb is two tiles and a line. Nothing plays differently: 160 games end as they did
+- Avernus: a bloodwort is drawn with one sign, ♣; the other it had, ♠, is free for another plant
+
 ## 0.99.42 (2026-12-16)
 
 - The Linux release files run on older systems: they are built on Ubuntu 22.04 and carry the compiler's own libraries, so they ask for the C library alone, glibc 2.35 or newer (it was 2.38, with the system's libstdc++). CI checks both
