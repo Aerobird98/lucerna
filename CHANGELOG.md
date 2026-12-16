@@ -5,6 +5,10 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.99.48 (2026-12-16)
+
+- Avernus: three more deeds, twenty-two in all: Herbalist (a pod burst of every herb), On thin air (floating out over a chasm) and Like a fish (swimming with gills). The game tells of two more things for them: `hovers`, one that floats stepping out over a chasm or deep water, and `dives`, one with gills in deep water. Nothing changes in play
+
 ## 0.99.47 (2026-12-16)
 
 - Avernus: a pack of monsters for every 8 rooms of a level, where it was every 9 (`rules.levels.packs`). With the herbs the autopilot won 180 of 320 games; now it wins 164 of 320, about half, as the game is meant to be. (A hero of 35 health in place of 40 was tried and changed nothing that 160 games show: it stays 40)
