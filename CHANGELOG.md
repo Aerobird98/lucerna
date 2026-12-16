@@ -5,6 +5,11 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.101.0 (2026-12-17)
+
+- `turn.free()`: an action may succeed without ending its actor's turn (catan's "not completed"). No energy is spent, `onAct` is not called, and the same actor is asked again at once; after `turn.FREE` (8) free actions in a row the next one costs a turn, so that no actor can stop time. See `docs/turn.md`
+- Avernus: taking a move into use or out of it is free, for the hero and for monsters alike. Saves of earlier versions do not load (save version 0.101.0)
+
 ## 0.100.1 (2026-12-16)
 
 - Nox 0.72.1: `nox --lsp` marks errors in the editor as you type (see [building](docs/building.md#errors-marked-in-the-editor)), and broken code with several `a, b = ...` no longer takes seconds to report

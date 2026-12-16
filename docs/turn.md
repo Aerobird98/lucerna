@@ -24,6 +24,11 @@ screen.run([
 - An action is an object with `perform(game, actor)`, which gives back
   `turn.succeed()`, `turn.fail(why)` or `turn.instead(other)`: another
   action to do in its place, so that walking into a monster can attack it.
+  `turn.free()` is a success that does not end the actor's turn: no energy
+  is spent, `onAct` is not called, and the same actor is asked again at
+  once (catan's "not completed"). After `turn.FREE` (8) free actions in a
+  row the next action costs a turn whatever it gives, so that no actor can
+  stop time.
 - An actor (a `turn.Actor`) has `energy` and `speed`; it earns its speed in
   energy every round and acts when it has `turn.COST` (12). `turn.NORMAL`
   (12) is one action a round. Its `alive()` going false takes it out of the
