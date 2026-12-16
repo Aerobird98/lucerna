@@ -10,6 +10,7 @@ the version adds its line here.
 - Avernus: the gillwort, a herb of the shores (sign ↕, by the rim of a lake). Its pod gives gills to those on it and beside it for 40 turns: the gilled swim, so deep water is a way for them like any other and takes nothing they carry. A monster that gets them comes after the hero through the water
 - Avernus: one question says who swims, `Actor.swims()`: a breed that does, or anyone gilled. The water takes nothing from one that swims, a marsh troll included
 - Avernus: a line of `STREWN` may ask for a tile `beside` it; the Gardener deed counts the pods of every herb
+- Avernus: the autopilot no longer searches a level through for what a locked door hides when the key lies in its sight and it leaves it, too loaded to take it up: a game went on like that for 40000 turns
 - Saved games of an older version are not carried over (save version 0.99.44)
 
 ## 0.99.43 (2026-12-16)
