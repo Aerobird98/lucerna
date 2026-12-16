@@ -150,6 +150,13 @@ Script &Script::of(NoxVM *vm) { return *static_cast<Script *>(nox_get_userdata(v
 void Script::close() {
     if (vm_ == nullptr) return;
     releaseCallbacks();
+    if (nox_profile_stop(vm_, 0)) {
+        size_t length = 0;
+        const char *report = nox_to_string(vm_, -1, &length);
+        std::cerr << '\n';
+        std::cerr.write(report, static_cast<std::streamsize>(length));
+        nox_pop(vm_, 1);
+    }
     nox_free(vm_);
     vm_ = nullptr;
 }
@@ -197,6 +204,7 @@ bool Script::open(const std::filesystem::path &main, std::string &source) {
     openSound();
     openRl(vm_);
     nox_set_step_limit(vm_, stepLimit_);
+    if (profile_) nox_profile_start(vm_);
     return true;
 }
 
