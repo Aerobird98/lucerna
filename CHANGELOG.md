@@ -5,6 +5,10 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.99.50 (2026-12-16)
+
+- The first screen of the engine no longer writes, under the line that adds a game, the folder a package may be put into by hand
+
 ## 0.99.49 (2026-12-16)
 
 - Avernus: three more deeds, twenty-two in all: Herbalist (a pod burst of every herb), On thin air (floating out over a chasm) and Like a fish (swimming with gills). The game tells of two more things for them: `hovers`, one that floats stepping out over a chasm or deep water, and `dives`, one with gills in deep water. Nothing changes in play
