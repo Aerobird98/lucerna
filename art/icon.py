@@ -1,8 +1,6 @@
-# Draws the icon of Lucerna, a lamp made of signs as the title of Avernus
-# is: an outline of lines, filled with dots and crosses that glow from
-# red above to gold below. It is 16 cells a side in the font of the game,
-# 128 pixels, and is written in every form the builds need: art/icon.png,
-# the launcher icons of the Android app, the icon of the Windows program
+# Draws the icon of Lucerna, a lamp, 24 pixels a side, and writes it in
+# every form the builds need: art/icon.png, the launcher icons of the
+# Android app (whole multiples of it), the icon of the Windows program
 # (src/app/icon.ico) and the pixels the window shows (src/app/icon.hpp).
 # The lamp can be drawn over here; run this again afterwards.
 #
@@ -10,52 +8,55 @@
 import os
 from PIL import Image
 
-CELLS = 16
-UNIT = 8
-N = CELLS * UNIT
-BACK = (0, 0, 0, 255)
-LINE = (0x81, 0x8c, 0xa2, 255)   # The outline: slate.
-FILL = ".:x"                      # What fills it, coloured by the row:
-GLOW = [(0xb0, 0x3e, 0x37), (0xb0, 0x3e, 0x37), (0xf5, 0x52, 0x4a), (0xf5, 0x52, 0x4a),
-        (0xd7, 0x70, 0x05), (0xff, 0xa1, 0x5d), (0xe7, 0xaf, 0x04), (0xff, 0xd5, 0x79)]
+N = 24
+# The colours are those of games/avernus/palette.nox, and the flame glows
+# from red to gold as the title of Avernus does. Around the lamp the icon
+# is clear, so it stands on whatever is behind it.
+PALETTE = {
+    "M": (0xad, 0xb8, 0xcf, 255),  # slate3: where the lamp shines
+    "m": (0x81, 0x8c, 0xa2, 255),  # slate2: the lamp, as the outline of the title
+    "d": (0x81, 0x8c, 0xa2, 255),  # slate2 as well: its corners
+    "g": (0x21, 0x29, 0x3b, 255),  # slate0: the glass
+    "o": (0xb0, 0x3e, 0x37, 255),  # red1: the flame, outside
+    "y": (0xd7, 0x70, 0x05, 255),  # orange2
+    "w": (0xff, 0xd5, 0x79, 255),  # gold4: its heart
+}
 
 LAMP = [
-    "   __   ",
-    "  /  \\  ",
-    "  \\__/  ",
-    "  /..\\  ",
-    " /....\\ ",
-    "/______\\",
-    " |  . | ",
-    " | .: | ",
-    " | :x | ",
-    " |:xx:| ",
-    " |xxxx| ",
-    " |_xx_| ",
-    "/xxxxxx\\",
-    "\\______/",
+    "                        ",
+    "                        ",
+    "          MMMM          ",
+    "         M    M         ",
+    "         M    M         ",
+    "          MMMM          ",
+    "         dmmmmd         ",
+    "       dmmMMMMmmd       ",
+    "      dmmmmmmmmmmd      ",
+    "       mggggggggm       ",
+    "       mggggogggm       ",
+    "       mgggooyggm       ",
+    "       mgggoyoggm       ",
+    "       mggoyyoggm       ",
+    "       mgoywwyogm       ",
+    "       mgoywwyogm       ",
+    "       mggoyyoggm       ",
+    "       mgggddgggm       ",
+    "      dmmmmmmmmmmd      ",
+    "       dmMMMMMMmd       ",
+    "        dmmmmmmd        ",
+    "                        ",
+    "                        ",
+    "                        ",
 ]
 
 
-def draw(root):
-    font = Image.open(os.path.join(root, "games", "avernus", "art", "font.png")).convert("RGBA")
-    assert font.width == 16 * UNIT
-    picture = Image.new("RGBA", (N, N), BACK)
-    left = (CELLS - len(LAMP[0])) // 2
-    top = (CELLS - len(LAMP)) // 2
-    filled = [y for y, row in enumerate(LAMP) if any(sign in FILL for sign in row)]
-    for y, row in enumerate(LAMP):
-        assert len(row) == len(LAMP[0])
-        for x, sign in enumerate(row):
-            if sign == " ":
-                continue
-            color = LINE
-            if sign in FILL:
-                at = (y - filled[0]) / (filled[-1] - filled[0])
-                color = GLOW[round(at * (len(GLOW) - 1))] + (255,)
-            code = ord(sign)
-            glyph = font.crop((code % 16 * UNIT, code // 16 * UNIT, (code % 16 + 1) * UNIT, (code // 16 + 1) * UNIT))
-            picture.paste(Image.new("RGBA", (UNIT, UNIT), color), ((left + x) * UNIT, (top + y) * UNIT), glyph.getchannel("A"))
+def draw():
+    assert len(LAMP) == N and all(len(row) == N for row in LAMP)
+    picture = Image.new("RGBA", (N, N), (0, 0, 0, 0))
+    for y in range(N):
+        for x in range(N):
+            if LAMP[y][x] != " ":
+                picture.putpixel((x, y), PALETTE[LAMP[y][x]])
     return picture
 
 
@@ -82,16 +83,14 @@ def header(picture, path):
 
 def main():
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    picture = draw(root)
+    picture = draw()
     picture.save(os.path.join(root, "art", "icon.png"))
-    # Android shrinks a launcher icon to what a screen asks for.
-    sizes = {"mdpi": 1, "hdpi": 1, "xhdpi": 1, "xxhdpi": 2, "xxxhdpi": 2}
+    sizes = {"mdpi": 2, "hdpi": 3, "xhdpi": 4, "xxhdpi": 6, "xxxhdpi": 8}
     for name, times in sizes.items():
         big = picture.resize((N * times, N * times), Image.NEAREST)
         big.save(os.path.join(root, "android", "app", "src", "main", "res", "mipmap-" + name, "ic_launcher.png"))
-    # Windows takes the nearest of these; the small ones are the lamp shrunk.
-    icon = picture.resize((256, 256), Image.NEAREST)
-    icon.save(os.path.join(root, "src", "app", "icon.ico"), sizes=[(16, 16), (32, 32), (48, 48), (64, 64), (128, 128), (256, 256)])
+    icon = [picture.resize((N * times, N * times), Image.NEAREST) for times in (1, 2, 4, 8)]
+    icon[-1].save(os.path.join(root, "src", "app", "icon.ico"), sizes=[(image.width, image.height) for image in icon])
     header(picture, os.path.join(root, "src", "app", "icon.hpp"))
 
 
