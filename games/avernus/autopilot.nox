@@ -499,6 +499,11 @@ class Auto is Pilot {
     var map = game.level;
     if not map->known(map.stairs[0], map.stairs[1]) { return true; }
     if items.keyOf(game.hero) != nil { return false; }
+    // A key it has seen and leaves, too loaded to take it up, is not out
+    // of its reach: the door stays shut by its own choice.
+    for item in game.items {
+      if item.kind.category == "key" and item.seen and items.burdens(game.hero, item) { return false; }
+    }
     for machine in map.machines {
       var gate = machine.gate;
       if machine.vault == true and map->tile(gate[0], gate[1]) == level.LOCKED and map->known(gate[0], gate[1]) { return true; }
