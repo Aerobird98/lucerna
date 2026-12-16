@@ -44,6 +44,8 @@ def BLOODWORT = 29;  // The stalk of a bloodwort, a herb (HERBS): in the way,
                      // seen past. It grows pods on the floor around it.
 def PODS = 30;       // A pod of it: whoever steps on it bursts it, and it
                      // heals those on it and beside it. Both burn.
+def GILLWORT = 31;   // The stalk of a gillwort, a herb of the shores, and
+def GILLPODS = 32;   // a pod of it: gills for a while to those about.
 // All there is to say of a tile, in one place: a new tile is a number
 // above and a line here.
 //   key: its name, a text under "tile".
@@ -91,7 +93,9 @@ def TILES = [
   (CHAIR) = [key = "chair", sign = "π", color = palette.orange1, run = true, ash = FLOOR, stout = 0.3],
   (STONES) = [key = "stones", sign = "•", color = palette.grey3, ground = palette.blue0, run = true],
   (BLOODWORT) = [key = "bloodwort", sign = "♣", color = palette.magenta2, blocked = true, ash = FLOOR],
-  (PODS) = [key = "pods", sign = "*", color = palette.red3, shunned = true, ash = FLOOR]
+  (PODS) = [key = "pods", sign = "*", color = palette.red3, shunned = true, ash = FLOOR],
+  (GILLWORT) = [key = "gillwort", sign = "↕", color = palette.teal3, blocked = true, ash = FLOOR],
+  (GILLPODS) = [key = "gillpods", sign = "*", color = palette.sky4, shunned = true, ash = FLOOR]
 ];
 // The herbs: plants that stay where they grew. Each is a stalk, a tile in
 // the way, that grows pods on the bare floor around it (terrain.grow),
@@ -99,9 +103,11 @@ def TILES = [
 // picked and kept. A new herb is its two tiles above and a line here:
 //   pods: how many a stalk bears; grows: the turns one takes to grow.
 //   heal: what a pod heals of those on it and beside it.
+//   gives: the condition it puts on them, for `turns`.
 // The tiles know their herb (`herb` of TILES).
 def HERBS = [
-  bloodwort = [stalk = BLOODWORT, pod = PODS, pods = 3, grows = 50, heal = 4]
+  bloodwort = [stalk = BLOODWORT, pod = PODS, pods = 3, grows = 50, heal = 4],
+  gillwort = [stalk = GILLWORT, pod = GILLPODS, pods = 2, grows = 80, gives = "gilled", turns = rules.turns.gilled]
 ];
 for key, herb in HERBS {
   herb.key = key;
@@ -228,12 +234,15 @@ def STYLES = [
 // meeting behind it, floor before it, so it is in no one's way), or
 // with `walls` this many cells of wall around it at the least. A mood
 // has more of the same in its `strewn`. Only on bare floor that no
-// machine keeps to itself. `open` true wants bare floor all around.
+// machine keeps to itself. `open` true wants bare floor all around;
+// `beside` wants that tile on a cell around and bare floor on the others
+// (a level with none of the tile has none of the thing).
 // With `mark` in place of the tile it is a thing only to be seen (DECOR),
 // lying on the floor.
 def STREWN = [
   [tile = BARREL, count = [2, 6], corner = true],
-  [tile = BLOODWORT, count = [0, 2], open = true]
+  [tile = BLOODWORT, count = [0, 2], open = true],
+  [tile = GILLWORT, count = [1, 3], beside = WATER]
 ];
 
 // The mood of a level of a depth (its key in MOODS), after one of the
@@ -608,6 +617,16 @@ class Level {
       }
       return true;
     }
+    if what.beside != nil {
+      var beside = false;
+      for dy in range(-1, 2) {
+        for dx in range(-1, 2) {
+          var tile = self->tile(x + dx, y + dy);
+          if tile == what.beside { beside = true; } else if tile != FLOOR { return false; }
+        }
+      }
+      return beside;
+    }
     if what.corner == true {
       for sy in [-1, 1] {
         for sx in [-1, 1] {
@@ -671,7 +690,7 @@ class Level {
             var around = [];
             for dy in range(-1, 2) {
               for dx in range(-1, 2) {
-                if dx != 0 or dy != 0 { around->push([cell[0] + dx, cell[1] + dy]); }
+                if (dx != 0 or dy != 0) and self->tile(cell[0] + dx, cell[1] + dy) == FLOOR { around->push([cell[0] + dx, cell[1] + dy]); }
               }
             }
             for at in dice->shuffle(around)[:herb.pods] { self->setTile(at[0], at[1], herb.pod); }
@@ -818,7 +837,7 @@ texts.bind(fun() { for tile, kind in TILES { NAMES[tile] = texts.get("tile.%(kin
 
 return [
   WALL = WALL, FLOOR = FLOOR, DOOR = DOOR, OPEN_DOOR = OPEN_DOOR, STAIRS = STAIRS, SECRET_DOOR = SECRET_DOOR,
-  TORCH = TORCH, FUNGUS = FUNGUS, GRASS = GRASS, VENT = VENT, LOCKED = LOCKED, ALTAR = ALTAR, CAGE = CAGE, BARRICADE = BARRICADE, WATER = WATER, DEEP = DEEP, CHASM = CHASM, BRIDGE = BRIDGE, STONES = STONES, BLOODWORT = BLOODWORT, PODS = PODS, TRAP = TRAP, BARREL = BARREL, BROKEN = BROKEN, WEB = WEB, CHEST = CHEST, LOCKED_CHEST = LOCKED_CHEST, OPEN_CHEST = OPEN_CHEST, STATUE = STATUE, TABLE = TABLE, CHAIR = CHAIR, STYLES = STYLES,
+  TORCH = TORCH, FUNGUS = FUNGUS, GRASS = GRASS, VENT = VENT, LOCKED = LOCKED, ALTAR = ALTAR, CAGE = CAGE, BARRICADE = BARRICADE, WATER = WATER, DEEP = DEEP, CHASM = CHASM, BRIDGE = BRIDGE, STONES = STONES, BLOODWORT = BLOODWORT, PODS = PODS, GILLWORT = GILLWORT, GILLPODS = GILLPODS, TRAP = TRAP, BARREL = BARREL, BROKEN = BROKEN, WEB = WEB, CHEST = CHEST, LOCKED_CHEST = LOCKED_CHEST, OPEN_CHEST = OPEN_CHEST, STATUE = STATUE, TABLE = TABLE, CHAIR = CHAIR, STYLES = STYLES,
   solid = solid, MARKS = MARKS, MOODS = MOODS, moodFor = moodFor,
   DECOR = DECOR, NAMES = NAMES, TILES = TILES, LOOKS = LOOKS, FIRE_TILE = FIRE_TILE, OTHERS = OTHERS, MOVING = MOVING, HERBS = HERBS, stalkOf = stalkOf, podOf = podOf, Level = Level
 ];
