@@ -356,16 +356,17 @@ fun replayCommands() {
   return out;
 }
 
-// The pack goes by pages of items, lettered from a on every page: as many
-// as the layout says (see page()).
+// A list goes by pages (see box), its lines lettered from a on every
+// page. A line of a list has LETTER for its key: the box gives it its
+// letter, and `picked` says which line of the list a letter of the page
+// shown stands for.
 def LETTERS = "abcdefghijklmnopqrstuvwxyz";
-// The grid has rows for so many lines to choose from, under a heading
-// and above the lines that turn the page and go back; a letter each.
-fun page() {
-  var rows = if layout.wide { FRAME.rows } else { FRAME.height };
-  return math.max(1, math.min(#LETTERS, (rows - 7 - 3 * layout.tall) \ layout.tall));
-}
-def perPage = page;
+def LETTER = "letter";
+
+// How many things of the pack a page holds: the rows of the grid less
+// the heading (3), the lines that turn the page and the one that goes
+// back, as the box counts them.
+fun perPage() { return math.max(1, math.min(#LETTERS, (FRAME.rows - 7 - 3 * layout.tall) \ layout.tall)); }
 
 // Where the i-th item of the pack is: its letter, and its page if not the
 // first.
@@ -375,23 +376,6 @@ fun label(i) {
   return if page == 1 { letter } else { texts.fill("pack.place", [letter = letter, page = page]) };
 }
 
-fun pages(actor) { return math.max(1, (#actor.backpack + perPage() - 1) \ perPage()); }
-
-// Where a key is among the letters of a page, or nil.
-fun letterIndex(key) {
-  if #key != 1 { return nil; }
-  var i = LETTERS->find(key);
-  return if i == nil or i >= perPage() { nil } else { i };
-}
-
-// The item of a page under a letter, or nil.
-fun pick(actor, page, letter) {
-  var i = letterIndex(letter);
-  if i == nil { return nil; }
-  i += page * perPage();
-  return if i < #actor.backpack { actor.backpack[i] } else { nil };
-}
-
 // What an actor carries, against what it can carry without slowing down.
 fun load(actor) { return "%(math.round(actor.load * 10) / 10)/%(actor.strength)"; }
 
@@ -399,7 +383,7 @@ fun load(actor) { return "%(math.round(actor.load * 10) / 10)/%(actor.strength)"
 // for a key, so that everything the keys do the mouse does too. The game
 // calls begin() before drawing and hit() on a click; the last drawn is on
 // top.
-var clicks = [areas = [], mouse = nil, choices = [], moved = false, pending = false, scrolled = false, pages = 1];
+var clicks = [areas = [], mouse = nil, choices = [], moved = false, pending = false, scrolled = false, pages = 1, picks = [=]];
 
 fun begin(mouse) {
   clicks.areas = [];
@@ -789,29 +773,36 @@ fun parts(game, describe, commands) {
 // A box of lines over the map, on black: every screen of the game is one.
 // What ends a line that was cut short.
 def CUT = "..";
-// The key of the line that turns the pages of a box too tall for the grid.
-def MORE = "pagedown";
 // A line is [text, colour] or [text, colour, key]: one with a key can be
 // chosen, by a click or with up, down and enter (lines after each other
 // with the same key are one choice), and then works as that key. The
 // screen's menu keeps the line chosen (menu.cursor); with a menu the box
-// ends in a line that goes back, always the same, unless back is false.
-// One too tall for the grid goes by pages, with a line that turns them.
+// ends in a line that goes back, always the same, unless back is false,
+// or in the lines `back` is, if it is a list of them.
 // Long lines wrap, and a choice takes as many rows as the layout says
-// (`tall`), so that a finger hits it. A fifth, true, is one of a page of a
-// list: [text, colour, key, nil, true] is cut to its place if it is longer.
+// (`tall`), so that a finger hits it. A fifth, true, is one of a list:
+// [text, colour, key, nil, true] is cut to its place if it is longer.
+//
+// No box is taller than the grid: what does not fit goes on by pages
+// (menu.page), every screen the same way. What stands above the first
+// empty line is the heading, there on every page, as the foot is; two
+// lines between them turn the page (left and right, page up and down).
 fun box(x, y, width, lines, menu, back) {
   // Never off the grid: no wider than it, and moved onto it.
   width = math.min(width, FRAME.cols - 2);
   x = math.max(1, math.min(x, FRAME.cols - 1 - width));
-  var foot = if menu != nil and back != false { [["", nil], [texts.get("common.back"), palette.indigo2, "escape"]] } else { [] };
+  var foot = if menu == nil or back == false { [] } else if type(back) == "list" { [["", nil]] .. back } else { [["", nil], [texts.get("common.back"), palette.indigo2, "escape"]] };
+  var pager = fun(page, pages) {
+    return [["", nil], [texts.fill("screen.previous", [page = page + 1, pages = pages]), palette.indigo2, "left"], [texts.get("screen.next"), palette.indigo2, "right"]];
+  };
   // The hint of a choice: that of its key, or the one the line has.
-  var hint = fun(line) { return if #line < 3 { nil } else if #line > 3 and line[3] != nil { line[3] } else { shown(line[2]) }; };
-  var more = ["", palette.indigo2, MORE, signed(MORE, ">")];
-  var column = hintColumn(for line in lines .. [more] .. foot { if hint(line) != nil { hint(line) } });
-  // The rows of a line's text. One of a page of a list keeps to its
-  // place: what does not fit there is cut, so that a page is as tall
-  // whatever is on it.
+  var hint = fun(line) {
+    return if #line < 3 { nil } else if #line > 3 and line[3] != nil { line[3] } else { shown(if line[2] == LETTER { LETTERS[0] } else { line[2] }) };
+  };
+  var column = hintColumn(for line in lines .. pager(0, 1) .. foot { if hint(line) != nil { hint(line) } });
+  // The rows of a line's text. One of a list keeps to its place: what
+  // does not fit there is cut, so that a page is as tall whatever is on
+  // it.
   var parted = fun(line) {
     if line[0] == "" { return [""]; }
     var room = if #line > 2 { width - column } else { width };
@@ -827,37 +818,65 @@ fun box(x, y, width, lines, menu, back) {
   // A line to choose is as tall as the layout has it, or as its text if
   // that is more.
   var high = fun(line) { return if #line > 2 { math.max(layout.tall, #parted(line)) } else { #parted(line) }; };
-  // No taller than the grid: what does not fit goes on by pages, turned
-  // with a line of its own above the one that goes back (menu.spill).
-  var room = FRAME.rows - 2;
-  var all = 0;
-  for line in lines .. foot { all += high(line); }
-  clicks.pages = 1;
-  if all > room and menu != nil {
-    var left = room - 1 - layout.tall;
-    for line in foot { left -= high(line); }
-    var pages = [];
-    var page = [];
-    var used = 0;
-    for line in lines {
-      var tall = high(line);
-      if used + tall > left and #page > 0 {
-        pages->push(page);
-        page = [];
-        used = 0;
-      }
-      // (No page begins with an empty line.)
-      if used == 0 and line[0] == "" { continue; }
-      page->push(line);
-      used += tall;
+  var empty = fun(line) { return line[0] == "" and #line < 3; };
+  // The heading: what is above the first empty line, and that line.
+  var head = [];
+  var body = lines;
+  for i, line in lines {
+    if #line > 2 { break; }
+    if empty(line) {
+      head = lines[:i + 1];
+      body = lines[i + 1:];
+      break;
     }
-    if #page > 0 { pages->push(page); }
-    clicks.pages = #pages;
-    menu.spill = (menu.spill or 0) % #pages;
-    more[0] = texts.fill("screen.more", [page = menu.spill + 1, pages = #pages]);
-    lines = pages[menu.spill] .. [["", nil], more];
   }
-  lines = lines .. foot;
+  // The pages: as much on each as the grid has rows for between the
+  // heading and the foot, with the lines that turn the page counted in
+  // (so a page holds the same whether there are more or not).
+  var room = FRAME.rows - 2;
+  var left = room;
+  for line in head .. pager(0, 1) .. foot { left -= high(line); }
+  var pages = [];
+  var page = [];
+  var used = 0;
+  var letters = 0;
+  for line in body {
+    var tall = high(line);
+    var lettered = #line > 2 and line[2] == LETTER;
+    if #page > 0 and (used + tall > left or (lettered and letters == #LETTERS)) {
+      pages->push(page);
+      page = [];
+      used = 0;
+      letters = 0;
+    }
+    // (No page begins with an empty line.)
+    if #page == 0 and empty(line) { continue; }
+    page->push(line);
+    used += tall;
+    if lettered { letters += 1; }
+  }
+  if #page > 0 or #pages == 0 { pages->push(page); }
+  clicks.pages = if menu == nil { 1 } else { #pages };
+  var at = if menu == nil { 0 } else { (menu.page or 0) % #pages };
+  // The letters of the page shown, and which line of the list each is.
+  clicks.picks = [=];
+  var nth = 0;
+  for n, one in pages {
+    var k = 0;
+    for line in one {
+      if #line < 3 or line[2] != LETTER { continue; }
+      if n == at {
+        line[2] = LETTERS[k];
+        clicks.picks[LETTERS[k]] = nth;
+      }
+      k += 1;
+      nth += 1;
+    }
+  }
+  lines = head .. pages[at];
+  for #lines > 0 and empty(lines[#lines - 1]) { lines = lines[:#lines - 1]; }
+  if clicks.pages > 1 { lines ..= pager(at, #pages); }
+  lines ..= foot;
   var rows = [];
   var last = nil;
   for line in lines {
@@ -876,8 +895,9 @@ fun box(x, y, width, lines, menu, back) {
     if menu.cursor == nil { menu.cursor = 0; }
     menu.cursor = math.max(0, math.min(#clicks.choices - 1, menu.cursor));
   }
-  // (One with no menu, or a line taller than a page: of more rows than
-  // the grid has, those around the line chosen show.)
+  // (One with no menu to turn its pages by, or a line taller than a
+  // page: of more rows than the grid has, those around the line chosen
+  // show.)
   if #rows > room {
     clicks.scrolled = true;
     var chosen = 0;
@@ -915,7 +935,9 @@ fun box(x, y, width, lines, menu, back) {
 }
 
 // How many pages the box drawn last goes by (see box): 1 if it fits.
-fun spilled() { return clicks.pages; }
+fun paged() { return clicks.pages; }
+// Which line of the lists of that box a letter of its page is, or nil.
+fun picked(key) { return clicks.picks[key]; }
 
 // Whether a box has had more rows than the grid since this was last
 // asked (it shows those around the choice then): a page of a list never
@@ -931,12 +953,6 @@ fun scrolled() {
 fun cover(cols, rows) {
   screen.fill(0, 0, cols, rows, " ", nil, palette.black);
   clicks.areas = [];
-}
-
-// Lines that turn the pages of a list, when there are more than one.
-fun pageLines(page, pages) {
-  if pages <= 1 { return []; }
-  return [["", nil], [texts.fill("screen.previous", [page = page + 1, pages = pages]), palette.indigo2, "left"], [texts.get("screen.next"), palette.indigo2, "right"]];
 }
 
 // How an item of the pack is in use, if it is.
@@ -984,17 +1000,15 @@ fun pack(game, menu, x, y, width) {
     var burdened = hero.load > hero.strength;
     lines->push([texts.fill(if burdened { "common.loadBurdened" } else { "common.load" }, [load = load(hero)]), if burdened { palette.gold3 } else { palette.indigo2 }]);
     lines->push(["", nil]);
-    for item in hero.backpack[menu.page * perPage():math.min(#hero.backpack, (menu.page + 1) * perPage())] {
+    for item in hero.backpack {
       var usable = match menu.mode {
         "pack" { true }
         "throw" { not items.inUse(hero, item) }
         "identify" { item != menu.scroll and not item->known(game.lore) }
       } else { item.kind.category == "weapon" or item.kind.category == "armour" };
-      var letter = LETTERS[hero.backpack->find(item) % perPage()];
-      lines->push([texts.sentences([item->name(game.lore), using(hero, item)]), if usable { palette.grey4 } else { palette.grey2 }, letter, nil, true]);
+      lines->push([texts.sentences([item->name(game.lore), using(hero, item)]), if usable { palette.grey4 } else { palette.grey2 }, LETTER, nil, true]);
     }
     if #hero.backpack == 0 { lines->push([texts.get("pack.empty"), palette.grey2]); }
-    lines ..= pageLines(menu.page, pages(hero));
   }
   box(x, y, width, lines, menu, nil);
 }
@@ -1003,15 +1017,6 @@ fun pack(game, menu, x, y, width) {
 // in the order of items.KINDS.
 def LEARNED = ["potion", "scroll", "staff", "wand", "ring"];
 fun kinds() { return for key, kind in items.KINDS { if kind.category in LEARNED { key } }; }
-fun kindPages() { return math.max(1, (#kinds() + perPage() - 1) \ perPage()); }
-// The kind of a page under a letter, or nil.
-fun kindAt(page, letter) {
-  var i = letterIndex(letter);
-  if i == nil { return nil; }
-  i += page * perPage();
-  var all = kinds();
-  return if i < #all { all[i] } else { nil };
-}
 // A kind by its full name, as one who knows it calls it.
 fun kindName(key) {
   var kind = items.KINDS[key];
@@ -1022,7 +1027,7 @@ fun kindName(key) {
     "wand" { texts.fill("naming.wand.known", [kind = kind.name]) }
   } else { texts.fill("naming.ring.known", [kind = kind.name]) };
 }
-// What the hero knows of them: a page of the kinds, those known bright;
+// What the hero knows of them: the kinds, those known bright;
 // or one of them (menu.kind) and what it does, if that is known.
 fun known(game, menu, x, y, width) {
   var lines = [];
@@ -1036,32 +1041,27 @@ fun known(game, menu, x, y, width) {
     var count = #(for key in all { if game.lore->knows(key) { key } });
     lines->push([texts.fill("known.title", [known = count, all = #all]), palette.white]);
     lines->push(["", nil]);
-    for i, key in all[menu.page * perPage():math.min(#all, (menu.page + 1) * perPage())] {
-      lines->push([kindName(key), if game.lore->knows(key) { palette.grey4 } else { palette.grey2 }, LETTERS[i], nil, true]);
-    }
-    lines ..= pageLines(menu.page, kindPages());
+    for key in all { lines->push([kindName(key), if game.lore->knows(key) { palette.grey4 } else { palette.grey2 }, LETTER, nil, true]); }
   }
   box(x, y, width, lines, menu, nil);
 }
 
-// The moves the hero knows, a page of them, and those it has seen made
+// The moves the hero knows, and those it has seen made
 // but not learned yet.
 fun moves(game, menu, x, y, width) {
   var hero = game.hero;
   var lines = [[texts.get("moves.title"), palette.white], [texts.get("moves.hint"), palette.grey3]];
-  var pages = math.max(1, (#hero.moves + perPage() - 1) \ perPage());
   lines->push([texts.fill("moves.slots", [used = #hero.slots, slots = movesData.SLOTS]), palette.indigo2]);
   lines->push(["", nil]);
   if #hero.moves == 0 { lines->push([texts.get("moves.none"), palette.grey2]); }
-  for i, key in hero.moves[menu.page * perPage():math.min(#hero.moves, (menu.page + 1) * perPage())] {
+  for key in hero.moves {
     var move = movesData.MOVES[key];
     var slot = hero.slots->find(key);
     var used = if slot != nil { texts.fill("moves.inUse", [slot = slot + 1]) } else { "" };
     var name = texts.sentences([move.name, used]);
     var line = if movesData.ready(hero, key) { texts.fill("moves.line", [name = name, about = move.yours]) } else { texts.fill("moves.waiting", [name = name, turns = hero.cooldowns[key] - hero.turns, about = move.yours]) };
-    lines->push([line, if slot != nil { palette.white } else { palette.grey3 }, LETTERS[i]]);
+    lines->push([line, if slot != nil { palette.white } else { palette.grey3 }, LETTER]);
   }
-  lines ..= pageLines(menu.page, pages);
   var seen = for key, count in hero.watched { if not (key in hero.moves) { texts.fill("moves.watched", [name = movesData.MOVES[key].name, seen = count, learn = movesData.MOVES[key].learn]) } };
   if #seen > 0 {
     lines->push(["", nil]);
@@ -1211,21 +1211,15 @@ fun pause(game, menu, x, y, width, loud, music, size) {
 
 
 // The help: how to play, then every command, each a line that can be
-// chosen to do it. Where screens are wide and lines tall, the first page
-// is how to play and the commands follow by pages.
-fun helpPages() { return if layout.wide { 1 + (#COMMANDS + perPage() - 1) \ perPage() } else { 1 }; }
+// chosen to do it.
 fun helpScreen(menu, x, y, width) {
   var lines = [[texts.get("help.title"), palette.white], ["", nil]];
-  var list = COMMANDS;
-  if layout.wide { list = if menu.page == 0 { [] } else { COMMANDS[(menu.page - 1) * perPage():math.min(#COMMANDS, menu.page * perPage())] }; }
-  if not layout.wide or menu.page == 0 {
-    for text in texts.get("help.%(device)") { lines->push([text, palette.grey3]); }
-    if #list > 0 { lines->push(["", nil]); }
-  }
-  for command in list {
+  for text in texts.get("help.%(device)") { lines->push([text, palette.grey3]); }
+  lines->push(["", nil]);
+  for command in COMMANDS {
     lines->push([texts.fill("help.line", [name = commandShort(command), about = commandAbout(command)]), palette.grey4, command.keys[0], shownCommand(command)]);
   }
-  box(x, y, width, lines .. pageLines(menu.page, helpPages()), menu, nil);
+  box(x, y, width, lines, menu, nil);
 }
 
 // What the hero is doing while it aims or looks around: the word for it,
@@ -1376,34 +1370,21 @@ fun ending(game, menu, x, y) {
     lines->push(["", nil]);
     for line in sum { lines->push([line, palette.grey3]); }
   }
-  var choices = if menu != nil { 1 + 3 * layout.tall } else { 0 };
   var done = for key in deeds.ORDER { if key in game.deeds { key } };
   if #done > 0 {
-    // The deeds take the rows that are left on the screen: with more of
-    // them than that, a page at a time (menu.page), and a line to turn it.
-    var room = FRAME.rows - 2 - #lines - 2 - choices;
-    var paged = #done > room;
-    var each = if paged { math.max(1, room - layout.tall) } else { #done };
-    var count = (#done + each - 1) \ each;
-    var page = if menu != nil and menu.page != nil { menu.page % count } else { 0 };
-    lines ..= [["", nil], [if paged { texts.fill("ending.deedsPage", [page = page + 1, pages = count]) } else { texts.get("ending.deeds") }, palette.grey3]];
-    for key in done[page * each:math.min(#done, (page + 1) * each)] { lines->push([deeds.DEEDS[key].name, palette.gold3]); }
-    if paged and menu != nil { lines->push([texts.get("ending.more"), palette.indigo2, "d", signed("d", ">")]); }
+    lines ..= [["", nil], [texts.get("ending.deeds"), palette.grey3]];
+    for key in done { lines->push([deeds.DEEDS[key].name, palette.gold3]); }
   }
-  if menu != nil { lines ..= [["", nil], [texts.get("ending.again"), palette.indigo2, "n", signed("n", ">")], [texts.get("common.replay"), palette.indigo2, "r", signed("r", "«")], [texts.get("common.leave"), palette.indigo2, "q", signed("q", "←")]]; }
+  // No way back from here: the box ends in what to do next instead.
+  var next = if menu != nil { [[texts.get("ending.again"), palette.indigo2, "n", signed("n", ">")], [texts.get("common.replay"), palette.indigo2, "r", signed("r", "«")], [texts.get("common.leave"), palette.indigo2, "q", signed("q", "←")]] } else { false };
   var width = 0;
-  var tall = 0;
-  for line in lines {
-    width = math.max(width, texts.wide(line[0]) + 3);
-    tall += if #line > 2 { layout.tall } else { 1 };
-  }
-  // No way back from here: the box has no line for it. It is never off
-  // the screen.
-  box(x - width \ 2, math.max(1, math.min(FRAME.rows - 1 - tall, y - tall \ 2)), width, lines, menu, false);
+  for line in lines .. (next or []) { width = math.max(width, texts.wide(line[0]) + 3); }
+  var tall = math.min(FRAME.rows - 2, #lines + if menu != nil { 1 + 3 * layout.tall } else { 0 });
+  box(x - width \ 2, math.max(1, y - tall \ 2), width, lines, menu, next);
 }
 
 return [
-  page = page, FRAME = FRAME, arrange = arrange, arranged = arranged, INPUTS = INPUTS, fits = fits, buttons = buttons, replayCommands = replayCommands, aimCommands = aimCommands, letterIndex = letterIndex, moves = moves, pause = pause, title = title, replays = replays, seed = seed, focused = focused, focusOn = focusOn, focusOff = focusOff, focusKey = focusKey, focusMove = focusMove, focusDraw = focusDraw, used = used, played = played, heroLook = heroLook, breedLook = breedLook, itemLook = itemLook, trapLook = trapLook, kind = kind, PAD = PAD, helpPages = helpPages, cover = cover, height = height, helpScreen = helpScreen, pointed = pointed, choice = choice, choices = choices, label = label, pages = pages, pick = pick, scrolled = scrolled, spilled = spilled, MORE = MORE,
+  FRAME = FRAME, arrange = arrange, arranged = arranged, INPUTS = INPUTS, fits = fits, buttons = buttons, replayCommands = replayCommands, aimCommands = aimCommands, moves = moves, pause = pause, title = title, replays = replays, seed = seed, focused = focused, focusOn = focusOn, focusOff = focusOff, focusKey = focusKey, focusMove = focusMove, focusDraw = focusDraw, used = used, played = played, heroLook = heroLook, breedLook = breedLook, itemLook = itemLook, trapLook = trapLook, kind = kind, PAD = PAD, cover = cover, height = height, helpScreen = helpScreen, pointed = pointed, choice = choice, choices = choices, label = label, scrolled = scrolled, paged = paged, picked = picked, LETTER = LETTER, kinds = kinds,
   COMMANDS = COMMANDS, sideCommands = sideCommands, REPLAY_COMMANDS = REPLAY_COMMANDS, waiting = waiting, replayBar = replayBar,
   begin = begin, hit = hit,
-  LISTED = LISTED, Log = Log, parts = parts, least = least, pack = pack, aiming = aiming, messages = messages, ending = ending, sheet = sheet, deedsScreen = deedsScreen, known = known, kindAt = kindAt, kindPages = kindPages];
+  LISTED = LISTED, Log = Log, parts = parts, least = least, pack = pack, aiming = aiming, messages = messages, ending = ending, sheet = sheet, deedsScreen = deedsScreen, known = known];
