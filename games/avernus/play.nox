@@ -4,7 +4,6 @@
 // main.nox makes a game of this and puts it on the screen; nothing here
 // reads a key or draws.
 import palette;
-import screen;
 import math;
 import rl;
 import turn;
@@ -25,10 +24,9 @@ import ui;
 import store;
 import json;
 import serial;
-import sim;
 import rules;
 import events;
-import deeds;
+import deeds as _deeds;  // Only for what it listens to: the deeds count what happens.
 import sights;
 import sounds;
 import texts;
@@ -900,7 +898,6 @@ class Game {
   // A runic that the hero sees work shows itself.
   fun reveal(self, owner, item) {
     if item.revealed or (owner != self.hero and not self->sees(owner)) { return; }
-    var before = item->name(self.lore);
     item.revealed = true;
     self->say(texts.fill(if owner == self.hero { "message.mustBe.yours" } else { "message.mustBe.its" }, [Owner = owner.Name, kind = item.kind.name, item = item->name(self.lore)]));
   }
