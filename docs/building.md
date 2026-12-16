@@ -67,6 +67,22 @@ not for its value, is named with an underscore: `import deeds as _deeds;`.
 It ends with 0 if there was nothing to say and 1 otherwise; CI checks
 Avernus so (`ctest`, `check_avernus`).
 
+### Errors marked in the editor
+
+The same findings, and syntax errors, show in VS Code as you type, with
+the Nox extension (`nox-vscode.vsix` of the Nox release, see
+[editors](../extern/nox/editors/README.md)) and the `nox` command of Nox
+0.72.0 or later. Tell it, in the settings of the workspace
+(`.vscode/settings.json`), where `nox` is and which modules the engine
+provides:
+
+```json
+{
+    "nox.path": "C:\\tools\\nox\\nox.exe",
+    "nox.modules": ["screen", "store", "games", "sound", "rl", "turn"]
+}
+```
+
 `lucerna --font-picture font.png` writes the built-in font as a picture
 and quits (see [sheets](screen.md#sheets)).
 

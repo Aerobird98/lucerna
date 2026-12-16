@@ -5,6 +5,10 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.100.1 (2026-12-16)
+
+- Nox 0.72.1: `nox --lsp` marks errors in the editor as you type (see [building](docs/building.md#errors-marked-in-the-editor)), and broken code with several `a, b = ...` no longer takes seconds to report
+
 ## 0.100.0 (2026-12-16)
 
 - `lucerna check GAME` finds mistakes without running the game: a name a module does not have, a variable no one declares, a module that cannot be found, imports in a circle, a local, function or import nothing uses, code after a `return` (Nox 0.71.0, `nox_check`, with the engine's modules there). CI checks Avernus so
