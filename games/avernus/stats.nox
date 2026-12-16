@@ -85,6 +85,11 @@ def CONDITIONS = [
     good = false, color = palette.stone2, mods = [strength = ["plus", -2]],
     
   ],
+  // Swims (Actor.swims): deep water is a way like any other, and takes
+  // nothing of what is carried.
+  gilled = [
+    good = true, color = palette.sky4, mods = [=]
+  ],
   // Knows where every mind of the level is (see Game.spots and draw in
   // main.nox): the blind have it taken from them, and it opens their eyes.
   telepathic = [
@@ -121,6 +126,13 @@ class Actor is turn.Actor {
   // Whether it is a hero: one that monsters are against, played by
   // someone. A monster is not.
   fun heroic(self) { return false; }
+  // Whether deep water is a way for it: by its breed, or with gills
+  // for a while.
+  fun swims(self) {
+    if self.breed != nil and self.breed.swims == true { return true; }
+    for condition in self.conditions { if condition.key == "gilled" { return true; } }
+    return false;
+  }
   // Whether it has no wound.
   fun whole(self) { return self.hp >= self.maxHp; }
   // Closes wounds, as far as there are any.

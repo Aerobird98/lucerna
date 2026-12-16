@@ -5,6 +5,14 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.99.44 (2026-12-16)
+
+- Avernus: the gillwort, a herb of the shores (sign ↕, by the rim of a lake). Its pod gives gills to those on it and beside it for 40 turns: the gilled swim, so deep water is a way for them like any other and takes nothing they carry. A monster that gets them comes after the hero through the water
+- Avernus: one question says who swims, `Actor.swims()`: a breed that does, or anyone gilled. The water takes nothing from one that swims, a marsh troll included
+- Avernus: a line of `STREWN` may ask for a tile `beside` it; the Gardener deed counts the pods of every herb
+- Avernus: the autopilot no longer searches a level through for what a locked door hides when the key lies in its sight and it leaves it, too loaded to take it up: a game went on like that for 40000 turns
+- Saved games of an older version are not carried over (save version 0.99.44)
+
 ## 0.99.43 (2026-12-16)
 
 - Avernus: the bloodwort is the first of the herbs, a table of plants (`level.HERBS`) that stay where they grew: a stalk, its pods, how many it bears, how fast, and what a pod does. Growing, bursting and the way the hurt find a pod go by the table, so another herb is two tiles and a line. Nothing plays differently: 160 games end as they did
