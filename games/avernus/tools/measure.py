@@ -3,6 +3,7 @@
 
     python3 games/avernus/tools/measure.py [--games 80] [--jobs 8] [--out DIR]
                                            [--log] [--tally WORD] [--same DIR]
+                                           [--profile]
 
 The game folder is copied first, so the files may be edited while the
 games run. The games are split over `jobs` runs of the engine, each with
@@ -17,6 +18,9 @@ counts.txt (how often everything happened, all games together).
                 (default: a new folder under the system's temporary one)
   --log         also keep every message of the games in DIR/log.txt
   --tally WORD  also print the counts whose name has WORD in it, a game
+  --profile     also tell where the scripts' time went (lucerna --profile),
+                in the first run: printed and kept in DIR/profile.txt.
+                The games run in debug mode then, a little slower
   --lucerna EXE the engine (default: build/lucerna)
 """
 import argparse, collections, json, os, shutil, subprocess, sys, tempfile, time
@@ -67,6 +71,7 @@ def main():
     parser.add_argument("--log", action="store_true")
     parser.add_argument("--tally")
     parser.add_argument("--same")
+    parser.add_argument("--profile", action="store_true")
     parser.add_argument("--lucerna", default=os.path.join(ROOT, "build", "lucerna"))
     args = parser.parse_args()
     root = args.out or tempfile.mkdtemp(prefix="avernus-measure-")
@@ -94,7 +99,10 @@ def main():
         os.makedirs(store)
         json.dump({"games": count, "seed": seed, "turns": 40000}, open(os.path.join(store, "avernus.sim"), "w"))
         out = open(os.path.join(store, "out.txt"), "w")
-        runs.append(subprocess.Popen([args.lucerna, os.path.join(game, "main.nox"), "--store", store], stdout=out, stderr=subprocess.STDOUT, env=env))
+        command = [args.lucerna, os.path.join(game, "main.nox"), "--store", store]
+        if args.profile and i == 0:
+            command.append("--profile")
+        runs.append(subprocess.Popen(command, stdout=out, stderr=subprocess.STDOUT, env=env))
         seed += count
     # An error of the script leaves the engine waiting: such a run is
     # stopped, and the summary says its report is missing.
@@ -115,6 +123,11 @@ def main():
                     if line.startswith("LOG ") or "rror" in line:
                         log.write(line)
     print("\n".join(lines + extra))
+    if args.profile:
+        out = open(os.path.join(root, "s0", "out.txt"), errors="replace").read()
+        report = out[out.find("Profile:"):] if "Profile:" in out else "no profile: see s0/out.txt\n"
+        open(os.path.join(root, "profile.txt"), "w").write(report)
+        print("\n" + report.rstrip())
     print("kept in " + root)
     if args.same:
         differs = False

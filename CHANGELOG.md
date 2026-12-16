@@ -5,6 +5,10 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.101.0 (2026-12-16)
+
+- `lucerna --profile` tells where the time of a game's scripts went, each time the game is dropped (Nox 0.76.0's profiler), and `measure.py --profile` does it for the first run of the sim (see [building](docs/building.md#running-a-game))
+
 ## 0.100.2 (2026-12-16)
 
 - Nox 0.75.0: the editor knows the engine's modules from their documents (help and completion on `screen.`, `store.`, `sound.`, `rl.`, ...) and finds `lib/turn.nox` as a module of the game (see [building](docs/building.md#errors-marked-in-the-editor) for the settings)
