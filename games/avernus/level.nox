@@ -48,6 +48,11 @@ def GILLWORT = 31;   // The stalk of a gillwort, a herb of the shores, and
 def GILLPODS = 32;   // a pod of it: gills for a while to those about.
 def FLOATCAP = 33;   // The stalk of a floatcap, a herb of the brinks, and
 def FLOATPODS = 34;  // a pod of it: those about leave the floor for a while.
+def PUFFBALL = 35;   // A puffball, a herb of the caves, and
+def PUFFPODS = 36;   // a pod of it: a cloud that confuses.
+def HEMLOCK = 37;    // A hemlock, a herb of the overgrown, and
+def HEMPODS = 38;    // a pod of it: poison to those about.
+def SHRUB = 39;      // Leaves to the knee and over: in the way, seen past. It burns.
 // All there is to say of a tile, in one place: a new tile is a number
 // above and a line here.
 //   key: its name, a text under "tile".
@@ -99,7 +104,12 @@ def TILES = [
   (GILLWORT) = [key = "gillwort", sign = "↕", color = palette.teal3, blocked = true, ash = FLOOR],
   (GILLPODS) = [key = "gillpods", sign = "*", color = palette.sky4, shunned = true, ash = FLOOR],
   (FLOATCAP) = [key = "floatcap", sign = "↑", color = palette.violet3, blocked = true, ash = FLOOR],
-  (FLOATPODS) = [key = "floatpods", sign = "*", color = palette.violet4, shunned = true, ash = FLOOR]
+  (FLOATPODS) = [key = "floatpods", sign = "*", color = palette.violet4, shunned = true, ash = FLOOR],
+  (PUFFBALL) = [key = "puffball", sign = "±", color = palette.gold3, blocked = true, ash = FLOOR],
+  (PUFFPODS) = [key = "puffpods", sign = "*", color = palette.gold4, shunned = true, ash = FLOOR],
+  (HEMLOCK) = [key = "hemlock", sign = "¥", color = palette.green3, blocked = true, ash = FLOOR],
+  (HEMPODS) = [key = "hempods", sign = "*", color = palette.green4, shunned = true, ash = FLOOR],
+  (SHRUB) = [key = "shrub", sign = "♠", color = palette.green2, blocked = true, ash = FLOOR]
 ];
 // The herbs: plants that stay where they grew. Each is a stalk, a tile in
 // the way, that grows pods on the bare floor around it (terrain.grow),
@@ -108,11 +118,14 @@ def TILES = [
 //   pods: how many a stalk bears; grows: the turns one takes to grow.
 //   heal: what a pod heals of those on it and beside it.
 //   gives: the condition it puts on them, for `turns`.
+//   gas: what it lets out (a key of terrain.GASES), and how much (`volume`).
 // The tiles know their herb (`herb` of TILES).
 def HERBS = [
   bloodwort = [stalk = BLOODWORT, pod = PODS, pods = 3, grows = 50, heal = 4],
   gillwort = [stalk = GILLWORT, pod = GILLPODS, pods = 2, grows = 80, gives = "gilled", turns = rules.turns.gilled],
-  floatcap = [stalk = FLOATCAP, pod = FLOATPODS, pods = 2, grows = 80, gives = "floating", turns = rules.turns.floating]
+  floatcap = [stalk = FLOATCAP, pod = FLOATPODS, pods = 2, grows = 80, gives = "floating", turns = rules.turns.floating],
+  puffball = [stalk = PUFFBALL, pod = PUFFPODS, pods = 3, grows = 60, gas = "confusion", volume = 40],
+  hemlock = [stalk = HEMLOCK, pod = HEMPODS, pods = 3, grows = 60, gives = "poisoned", turns = 8]
 ];
 for key, herb in HERBS {
   herb.key = key;
@@ -188,13 +201,13 @@ def MOODS = [
     cavern = [open = 0.47, chamber = 9, least = 3, chambers = 45],
     doors = [size = [4, 45], apart = 5, most = 12],
     packs = 0.6, breeds = [rat = 3, troll = 2], machines = [("goblin camp") = 0.5],
-    strewn = [[tile = WEB, count = [12, 20], walls = 5]],
+    strewn = [[tile = WEB, count = [12, 20], walls = 5], [tile = PUFFBALL, count = [2, 4], open = true]],
     pools = [chasm = [tries = 0]]
   ],
   overgrown = [
     name = "overgrown", ambience = "rustle", frequency = 2, depth = [2, 99], 
     pools = [meadow = [tries = 4], grove = [tries = 5]],
-    strewn = [[tile = BLOODWORT, count = [1, 3], open = true]],
+    strewn = [[tile = BLOODWORT, count = [1, 3], open = true], [tile = HEMLOCK, count = [2, 4], open = true], [tile = SHRUB, count = [10, 18], open = true]],
     breeds = [spore = 3, jackal = 2, fireeater = 2], styles = [ruin = 3, cave = 2, halls = 0.5]
   ]
 ];
@@ -230,8 +243,8 @@ texts.dress(DECOR, "decor");
 def STYLES = [
   halls = [name = "halls", frequency = 3, roomSize = 6, winding = 0.15, caves = 0, planned = 0.35, breeds = [goblin = 2, archer = 2, mage = 2], strewn = [[tile = STATUE, count = [1, 3], corner = true]]],
   crypt = [name = "crypt", frequency = 2, roomSize = 2, winding = 0.85, caves = 0, planned = 0.25, breeds = [shade = 2, smokeshade = 2, thief = 2], strewn = [[mark = "bones", count = [4, 9], walls = 0]]],
-  cave = [name = "cave", frequency = 2, roomSize = 5, winding = 0.9, caves = 0.85, planned = 0.15, breeds = [rat = 3, jackal = 2, troll = 2], strewn = [[tile = WEB, count = [2, 6], walls = 5]]],
-  ruin = [name = "ruin", frequency = 2, roomSize = 4, winding = 0.5, caves = 0.45, planned = 0.5, breeds = [gnoll = 2, gnollquack = 2, spore = 2, bloat = 2], strewn = [[mark = "rubble", count = [6, 14], walls = 0]]]
+  cave = [name = "cave", frequency = 2, roomSize = 5, winding = 0.9, caves = 0.85, planned = 0.15, breeds = [rat = 3, jackal = 2, troll = 2], strewn = [[tile = WEB, count = [2, 6], walls = 5], [tile = PUFFBALL, count = [0, 2], open = true]]],
+  ruin = [name = "ruin", frequency = 2, roomSize = 4, winding = 0.5, caves = 0.45, planned = 0.5, breeds = [gnoll = 2, gnollquack = 2, spore = 2, bloat = 2], strewn = [[mark = "rubble", count = [6, 14], walls = 0], [tile = SHRUB, count = [1, 4], open = true]]]
 ];
 
 // What stands about on every level: the tile, how many of it ([fewest,
@@ -843,7 +856,7 @@ texts.bind(fun() { for tile, kind in TILES { NAMES[tile] = texts.get("tile.%(kin
 
 return [
   WALL = WALL, FLOOR = FLOOR, DOOR = DOOR, OPEN_DOOR = OPEN_DOOR, STAIRS = STAIRS, SECRET_DOOR = SECRET_DOOR,
-  TORCH = TORCH, FUNGUS = FUNGUS, GRASS = GRASS, VENT = VENT, LOCKED = LOCKED, ALTAR = ALTAR, CAGE = CAGE, BARRICADE = BARRICADE, WATER = WATER, DEEP = DEEP, CHASM = CHASM, BRIDGE = BRIDGE, STONES = STONES, BLOODWORT = BLOODWORT, PODS = PODS, GILLWORT = GILLWORT, GILLPODS = GILLPODS, FLOATCAP = FLOATCAP, FLOATPODS = FLOATPODS, TRAP = TRAP, BARREL = BARREL, BROKEN = BROKEN, WEB = WEB, CHEST = CHEST, LOCKED_CHEST = LOCKED_CHEST, OPEN_CHEST = OPEN_CHEST, STATUE = STATUE, TABLE = TABLE, CHAIR = CHAIR, STYLES = STYLES,
+  TORCH = TORCH, FUNGUS = FUNGUS, GRASS = GRASS, VENT = VENT, LOCKED = LOCKED, ALTAR = ALTAR, CAGE = CAGE, BARRICADE = BARRICADE, WATER = WATER, DEEP = DEEP, CHASM = CHASM, BRIDGE = BRIDGE, STONES = STONES, BLOODWORT = BLOODWORT, PODS = PODS, GILLWORT = GILLWORT, GILLPODS = GILLPODS, FLOATCAP = FLOATCAP, FLOATPODS = FLOATPODS, SHRUB = SHRUB, TRAP = TRAP, BARREL = BARREL, BROKEN = BROKEN, WEB = WEB, CHEST = CHEST, LOCKED_CHEST = LOCKED_CHEST, OPEN_CHEST = OPEN_CHEST, STATUE = STATUE, TABLE = TABLE, CHAIR = CHAIR, STYLES = STYLES,
   solid = solid, MARKS = MARKS, MOODS = MOODS, moodFor = moodFor,
   DECOR = DECOR, NAMES = NAMES, TILES = TILES, LOOKS = LOOKS, FIRE_TILE = FIRE_TILE, OTHERS = OTHERS, MOVING = MOVING, HERBS = HERBS, stalkOf = stalkOf, podOf = podOf, Level = Level
 ];
