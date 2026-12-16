@@ -374,6 +374,9 @@ from an earlier run kept in DIR, of the summary or of `counts.txt` (how
 often everything happened): that is how a change meant only to tidy
 is shown to change nothing. `--log` keeps every message of the games
 too, and `--tally WORD` prints the counts with WORD in their name.
+`--profile` runs the first of the runs with `lucerna --profile` and
+prints where its time went (kept in `profile.txt`): the place to look
+before making the game faster.
 
 `tools/classes.py` reads the sources and fails if a class could not be
 found by a saved game: a snapshot names the class of each object, and
