@@ -5,6 +5,10 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.99.54 (2026-12-16)
+
+- Nox 0.70.1: a range made from C with a NaN bound no longer reads back as another kind of value
+
 ## 0.99.53 (2026-12-16)
 
 - Avernus: one way of turning pages, the same on every screen. The pack, the known things, the moves and the help each cut their own lists into pages, the box had another way for what was too tall (`more`), and the ending a third for its deeds. Now only the box does it (`ui.box`): a screen hands it all its lines, and what does not fit goes by pages with the same two lines (previous, next) and the same keys (left and right, page up and down, space) everywhere. The heading stays on every page, the letters of a list start from `a` on each (`ui.LETTER`, `ui.picked`)
