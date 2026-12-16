@@ -13,9 +13,9 @@ N = 24
 # from red to gold as the title of Avernus does. Around the lamp the icon
 # is clear, so it stands on whatever is behind it.
 PALETTE = {
-    "M": (0xcf, 0xda, 0xf2, 255),  # slate4
-    "m": (0xad, 0xb8, 0xcf, 255),  # slate3
-    "d": (0x5b, 0x65, 0x7a, 255),  # slate1
+    "M": (0xad, 0xb8, 0xcf, 255),  # slate3: where the lamp shines
+    "m": (0x81, 0x8c, 0xa2, 255),  # slate2: the lamp, as the outline of the title
+    "d": (0x81, 0x8c, 0xa2, 255),  # slate2 as well: its corners
     "g": (0x21, 0x29, 0x3b, 255),  # slate0: the glass
     "o": (0xb0, 0x3e, 0x37, 255),  # red1: the flame, outside
     "y": (0xd7, 0x70, 0x05, 255),  # orange2
