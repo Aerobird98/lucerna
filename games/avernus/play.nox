@@ -1547,6 +1547,7 @@ class Game {
       stats.cure(actor, "burning");
       self->report(actor, texts.get("message.water.douse.you"), texts.fill("message.water.douse.it", [actor = actor.name]));
     }
+    if actor->under("gilled") { self->happen("dives", actor, nil); }
     // The water takes nothing from one that swims.
     if actor->swims() { return; }
     var loose = for item in actor.backpack { if not items.inUse(actor, item) { item } };
