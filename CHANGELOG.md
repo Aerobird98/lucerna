@@ -5,6 +5,12 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.99.47 (2026-12-16)
+
+- Avernus: a pack of monsters for every 8 rooms of a level, where it was every 9 (`rules.levels.packs`). With the herbs the autopilot won 180 of 320 games; now it wins 164 of 320, about half, as the game is meant to be. (A hero of 35 health in place of 40 was tried and changed nothing that 160 games show: it stays 40)
+- The icon of Lucerna is a lamp made of signs, as the title of Avernus is: an outline of lines filled with dots and crosses that glow from red to gold, 16 cells a side in the game's font (128 pixels; it was a drawing of 24). `art/icon.py` draws it and writes every form of it
+- Saved games of an older version are not carried over (save version 0.99.47)
+
 ## 0.99.46 (2026-12-16)
 
 - Avernus: two herbs that harm. The puffball (sign ±, in hollow moods and now and then in caves): its pod lets out a cloud of confusion gas. The hemlock (sign ¥, on overgrown levels): its pod poisons those on it and beside it for 8 turns. A line of `level.HERBS` may name a `gas` and its `volume`
