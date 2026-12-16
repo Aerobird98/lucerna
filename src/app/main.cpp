@@ -48,6 +48,7 @@ struct Options {
     std::filesystem::path main = "main.nox";
     bool named = false;           // Whether a game was named at all.
     long frames = -1;             // Quit after this many frames; -1: never.
+    bool profile = false;         // Tell where the scripts' time went.
     std::filesystem::path store;  // Where the game keeps its files; empty: the user's.
     std::string fontPicture;      // Write the built-in font there and quit.
 };
@@ -58,6 +59,8 @@ bool parseArgs(int argc, char **argv, Options &options) {
         std::string arg = argv[i];
         if (arg == "--frames" && i + 1 < argc) {
             options.frames = std::strtol(argv[++i], nullptr, 10);
+        } else if (arg == "--profile") {
+            options.profile = true;
         } else if (arg == "--store" && i + 1 < argc) {
             options.store = argv[++i];
         } else if (arg == "--font-picture" && i + 1 < argc) {
@@ -237,7 +240,7 @@ static void setIcon(SDL_Window *window) {
 }
 
 constexpr const char *kUsage =
-    "usage: lucerna [game] [--frames N] [--store DIR]\n"
+    "usage: lucerna [game] [--frames N] [--store DIR] [--profile]\n"
     "       lucerna pack FOLDER [FILE.lucerna]\n"
     "       lucerna fuse FILE.lucerna PROGRAM\n"
     "       lucerna check GAME\n"
@@ -591,6 +594,7 @@ int main(int argc, char **argv) {
         View view(renderer, *builtin);
         Script script(grid);
         script.setStepLimit(kStepLimit);
+        script.setProfile(options.profile);
         script.setGamesAdder([window] { askForGame(window); });
         script.setGames(gamesThere, [] {
             std::u8string folder = gamesFolder().u8string();

@@ -23,7 +23,7 @@ without the window and SDL, which is all the core's tests need.
 ## Running a game
 
 ```
-lucerna [game] [--frames N] [--store DIR]
+lucerna [game] [--frames N] [--store DIR] [--profile]
 lucerna check GAME
 ```
 
@@ -36,7 +36,11 @@ program of its own ([packages](package.md)).
 
 `--frames N` quits after N frames (for tests), and `--store DIR` keeps the
 game's files (see [the store module](store.md)) in DIR instead of
-the user's folder.
+the user's folder. `--profile` tells where the time of the game's scripts
+went: each time a game is dropped (it quits, or F5 loads it again), the
+report of [Nox's profiler](../extern/nox/docs/building.md#finding-where-the-time-goes)
+is written to standard error, the functions and lines that took the most
+time first. The scripts run in debug mode then, a little slower.
 
 `import name;` in a game's scripts loads `name.nox` beside the main
 script, and `import folder.name;` loads `folder/name.nox`. The engine's
