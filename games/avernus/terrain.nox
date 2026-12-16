@@ -71,7 +71,6 @@ def BREATHED = rules.terrain.breathed;
 def GRASS_FIRE = rules.terrain.grassFire;
 def FLOOR_FIRE = rules.terrain.floorFire;
 def SPREAD = rules.terrain.spread;
-def BLOODWORT = rules.terrain.bloodwort;
 def PUFF = rules.terrain.puff;
 def BLAST = rules.terrain.blast;
 def FIRE_LIGHT = [radius = 3, color = palette.orange2];
@@ -235,31 +234,36 @@ fun trip(game, actor, key, you, it) {
   }
 }
 
-// A pod of bloodwort bursts under whoever steps on it, and heals all who
-// are on it or beside it, the hero and monsters alike.
+// A pod of a herb bursts under whoever steps on it, and does what the herb
+// does (level.HERBS) to all who are on it or beside it, the hero and
+// monsters alike.
 fun pod(game, actor) {
   var map = game.level;
   var x = actor.x;
   var y = actor.y;
-  if map->tile(x, y) != level.PODS { return; }
+  var herb = level.podOf(map->tile(x, y));
+  if herb == nil { return; }
   map->setTile(x, y, level.FLOOR);
-  game->happen("pod", actor, nil);
-  game->report(actor, texts.get("message.bloodwort.burst.you"), texts.fill("message.bloodwort.burst.it", [Actor = actor.Name]));
+  game->happen("pod", actor, [herb = herb.key]);
+  game->report(actor, texts.fill("message.herb.burst.you", [herb = herb.name]), texts.fill("message.herb.burst.it", [Actor = actor.Name, herb = herb.name]));
   for other in game.heroes .. game.monsters {
-    if not other->alive() or math.max(math.abs(other.x - x), math.abs(other.y - y)) > 1 or other->whole() { continue; }
-    other->heal(BLOODWORT.heal);
-    game->happen("heals", other, nil);
-    game->report(other, texts.get("message.bloodwort.heal.you"), texts.fill("message.bloodwort.heal.it", [Actor = other.Name]));
+    if not other->alive() or math.max(math.abs(other.x - x), math.abs(other.y - y)) > 1 { continue; }
+    if herb.heal != nil and not other->whole() {
+      other->heal(herb.heal);
+      game->happen("heals", other, nil);
+      game->report(other, texts.get("message.herb.heal.you"), texts.fill("message.herb.heal.it", [Actor = other.Name]));
+    }
   }
 }
 
-// A bloodwort grows a pod on the bare floor beside it every so many
+// A herb grows a pod on the bare floor beside its stalk every so many
 // turns, until it has all it can bear. One whose stalk is gone grows no
 // more.
 fun grow(game) {
   var map = game.level;
-  map.worts = for wort in map.worts { if map->tile(wort[0], wort[1]) == level.BLOODWORT { wort } };
+  map.worts = for wort in map.worts { if level.stalkOf(map->tile(wort[0], wort[1])) != nil { wort } };
   for wort in map.worts {
+    var herb = level.stalkOf(map->tile(wort[0], wort[1]));
     var pods = 0;
     var free = [];
     for dy in range(-1, 2) {
@@ -267,19 +271,19 @@ fun grow(game) {
         var x = wort[0] + dx;
         var y = wort[1] + dy;
         var tile = map->tile(x, y);
-        if tile == level.PODS { pods += 1; }
+        if tile == herb.pod { pods += 1; }
         if tile == level.FLOOR and map.traps[index(map, x, y)] == nil and map.fire[index(map, x, y)] == nil and game->actorAt(x, y) == nil { free->push([x, y]); }
       }
     }
-    if pods >= BLOODWORT.pods or #free == 0 {
+    if pods >= herb.pods or #free == 0 {
       wort[2] = 0;
       continue;
     }
     wort[2] += 1;
-    if wort[2] < BLOODWORT.grows { continue; }
+    if wort[2] < herb.grows { continue; }
     wort[2] = 0;
     var at = game.dice->pick(free);
-    map->setTile(at[0], at[1], level.PODS);
+    map->setTile(at[0], at[1], herb.pod);
   }
 }
 
