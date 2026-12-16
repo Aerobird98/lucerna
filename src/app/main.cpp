@@ -228,7 +228,7 @@ static void setIcon(SDL_Window *window) {
     if (small == nullptr) {
         return;
     }
-    SDL_Surface *icon = SDL_ScaleSurface(small, ICON_SIZE * 2, ICON_SIZE * 2, SDL_SCALEMODE_NEAREST);
+    SDL_Surface *icon = SDL_ScaleSurface(small, ICON_SIZE * 4, ICON_SIZE * 4, SDL_SCALEMODE_NEAREST);
     if (icon != nullptr) {
         SDL_SetWindowIcon(window, icon);
         SDL_DestroySurface(icon);
