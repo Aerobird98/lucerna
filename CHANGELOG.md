@@ -10,6 +10,7 @@ the version adds its line here.
 - Avernus: floating, a new condition (30 turns): one that floats goes over a chasm and over deep water as over the floor, and springs no trap and bursts no pod. When it ends over a chasm, down it goes, as anyone on a chasm does who does not float (`Game.acted`). One hurled over a chasm, or left on one by a burnt bridge, stays up while it floats. The autopilot does not step off an edge, floating or not
 - Avernus: the floatcap, a herb of the brinks (sign ↑, by a chasm), whose pod makes those on it and beside it float; and the potion of levitation, which does the same for whoever drinks it
 - Avernus: `Actor.floats()` and `Actor.under(key)`; a twentieth colour for the potions (lilac)
+- Avernus: walking into someone is a blow whatever they stand on or hang over: the ground is asked only of one who would step there. A goblin camp places its pack last, since a goblin could be born where its chest then came, and no blow reached it there (a game stood still for ever on it)
 - Saved games of an older version are not carried over (save version 0.99.45)
 
 ## 0.99.44 (2026-12-16)
