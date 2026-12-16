@@ -5,6 +5,12 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.99.46 (2026-12-16)
+
+- Avernus: two herbs that harm. The puffball (sign ±, in hollow moods and now and then in caves): its pod lets out a cloud of confusion gas. The hemlock (sign ¥, on overgrown levels): its pod poisons those on it and beside it for 8 turns. A line of `level.HERBS` may name a `gas` and its `volume`
+- Avernus: the shrub (sign ♠, the one the bloodwort gave up): leaves in the way on overgrown levels and here and there in ruins. It does nothing but stand there, and burns
+- Saved games of an older version are not carried over (save version 0.99.46)
+
 ## 0.99.45 (2026-12-16)
 
 - Avernus: floating, a new condition (30 turns): one that floats goes over a chasm and over deep water as over the floor, and springs no trap and bursts no pod. When it ends over a chasm, down it goes, as anyone on a chasm does who does not float (`Game.acted`). One hurled over a chasm, or left on one by a burnt bridge, stays up while it floats. The autopilot does not step off an edge, floating or not
