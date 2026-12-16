@@ -202,6 +202,8 @@ class Walk {
     var y = actor.y + self.dy;
     var map = game.level;
     var swims = wades(game, actor, self.careful);
+    var stalk = level.stalkOf(map->tile(x, y));
+    if stalk != nil { return turn.fail(texts.fill("message.walk.herb", [herb = stalk.name])); }
     match map->tile(x, y) {
       level.WALL, nil { return turn.fail(texts.get("message.walk.wall")); }
       level.SECRET_DOOR {
@@ -226,7 +228,6 @@ class Walk {
       level.CHEST, level.LOCKED_CHEST { return turn.instead(Open(x, y)); }
       level.OPEN_CHEST { return turn.fail(texts.get("message.walk.chest")); }
       level.STATUE { return turn.fail(texts.get("message.walk.statue")); }
-      level.BLOODWORT { return turn.fail(texts.get("message.walk.bloodwort")); }
       level.TABLE { return turn.fail(texts.get("message.walk.table")); }
       level.CHASM {
         // No autopilot steps off the edge.
