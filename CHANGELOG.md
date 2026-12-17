@@ -9,6 +9,11 @@ the version adds its line here.
 
 - Avernus: fire in flight burns by one rule (`Game.blaze`), the fire bolt's: grass and barrels along the way, where it ends, and a barricade or a barrel beside that. A burning thing thrown lit only grass where it landed, a fire arrow only where it ended. Save "0.108.2"; seeds 1-160: 95 won / 65 died
 
+## 0.108.1 (2026-12-17)
+
+- Every Nox script of the repository (the library, Avernus, the tests) is formatted as `nox -f` formats it, and ctest's `format` checks it; the build makes the nox command for it (`build/extern/nox/nox`)
+- Nox 0.90.0: names coloured by what they are, parameter names before arguments and import links in the editor; every script of its own formatted, `tools/format.py`
+
 ## 0.108.0 (2026-12-17)
 
 - `lucerna --dap`: a live console into the running game: a line typed in the editor's Debug Console runs in the game's scripts between two frames (an expression shows its value, a line ending in `;` or `}` runs as statements); its errors are shown there and the game goes on

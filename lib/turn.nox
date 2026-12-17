@@ -130,15 +130,15 @@ class Curtain {
 }
 
 class Loop {
-  var game;           // Handed to every nextAction and perform.
+  var game;  // Handed to every nextAction and perform.
   var actors = [];
-  var onFail;         // fun(actor, why), called when an action fails.
-  var onAct;          // fun(actor), called after an actor's turn is spent.
-  var onRound;        // fun(), called when every actor has had its go.
-  var rounds = 0;     // How many times that was: the time of the loop.
-  var effects = [];   // Playing now, all at once.
-  var current = 0;    // The actor whose turn it is.
-  var frees = 0;      // Its free actions so far this turn (see FREE).
+  var onFail;        // fun(actor, why), called when an action fails.
+  var onAct;         // fun(actor), called after an actor's turn is spent.
+  var onRound;       // fun(), called when every actor has had its go.
+  var rounds = 0;    // How many times that was: the time of the loop.
+  var effects = [];  // Playing now, all at once.
+  var current = 0;   // The actor whose turn it is.
+  var frees = 0;     // Its free actions so far this turn (see FREE).
   var _fiber;
   var _waiting = false;
   var _stopped = false;
@@ -230,7 +230,7 @@ class Loop {
         self._waiting = true;
         yield;
         self._waiting = false;
-        continue;   // Ask again: the same actor, the same turn.
+        continue;  // Ask again: the same actor, the same turn.
       }
 
       var result = action->perform(self.game, actor);
