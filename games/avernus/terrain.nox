@@ -218,7 +218,7 @@ fun trip(game, actor, key, you, it) {
     burst(game, x, y);
     game->report(actor, texts.get("message.trap.fire.%(you)"), texts.fill("message.trap.fire.%(it)", [Actor = actor.Name]));
   } else if trap.falls == true {
-    game->report(actor, texts.get("message.trap.fall.you"), texts.fill("message.trap.fall.it", [actor = actor.name]));
+    game->told(actor, "message.trap.fall", [=]);
     actor->hurt(game, game.dice->int(rules.combat.fall[0], rules.combat.fall[1]), [name = texts.get("killer.fall")]);
     if actor->alive() { game->sink(actor); }
   } else if trap.alarm == true {
@@ -245,7 +245,7 @@ fun pod(game, actor) {
   if herb == nil { return; }
   map->setTile(x, y, level.FLOOR);
   game->happen("pod", actor, [herb = herb.key]);
-  game->report(actor, texts.fill("message.herb.burst.you", [herb = herb.name]), texts.fill("message.herb.burst.it", [Actor = actor.Name, herb = herb.name]));
+  game->told(actor, "message.herb.burst", [herb = herb.name]);
   for other in game.heroes .. game.monsters {
     if not other->alive() or math.max(math.abs(other.x - x), math.abs(other.y - y)) > 1 { continue; }
     game->befall(other, herb);
@@ -362,7 +362,7 @@ fun explode(game, i) {
     var actor = game->actorAt(at[0], at[1]);
     if actor != nil {
       actor->hurt(game, game.dice->int(BLAST[0], BLAST[1]), [name = texts.get("killer.explosion")]);
-      game->report(actor, texts.get("message.explosion.you"), texts.fill("message.explosion.it", [Actor = actor.Name]));
+      game->told(actor, "message.explosion", [=]);
     }
   }
   game->say(if heard { texts.get("message.explosion.seen") } else { texts.get("message.explosion.heard") });
@@ -408,7 +408,7 @@ fun catch(game, actor) {
   var had = stats.has(actor, "burning");
   game->afflict(actor, "burning", rules.turns.burning);
   if not had {
-    game->report(actor, texts.get("message.fire.you"), texts.fill("message.fire.it", [Actor = actor.Name]));
+    game->told(actor, "message.fire", [=]);
     game->happen("fire", actor, nil);
   }
 }
@@ -430,14 +430,14 @@ fun touch(game) {
       var most = if GASES[gas.kind].turns != nil { GASES[gas.kind].turns } else { rules.turns.gas };
       game->afflict(actor, condition, math.min(most, math.ceil(gas.volume)));
       if not had {
-        game->report(actor, texts.fill("message.breathe.you", [gas = GASES[gas.kind].name]), texts.fill("message.breathe.it", [Actor = actor.Name, gas = GASES[gas.kind].name]));
+        game->told(actor, "message.breathe", [gas = GASES[gas.kind].name]);
       }
     }
     if map.fire[i] != nil { catch(game, actor); }
     var tile = map->tile(actor.x, actor.y);
     if (tile == level.WATER or tile == level.DEEP) and stats.has(actor, "burning") {
       stats.cure(actor, "burning");
-      game->report(actor, texts.get("message.water.douse.you"), texts.fill("message.water.douse.it", [actor = actor.name]));
+      game->told(actor, "message.water.douse", [=]);
     }
     if stats.has(actor, "burning") and map->tile(actor.x, actor.y) == level.GRASS { ignite(game, actor.x, actor.y); }
   }

@@ -5,6 +5,10 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.105.1 (2026-12-17)
+
+- Avernus: `Game.told(actor, key, values)` (and `cheered` for good news) tells what an actor does from the texts `key.you` and `key.it`, filled with the same values; 34 lines that wrote both forms by hand use it, the one place that decides whose "you" a line is. `tools/texts.py` checks both texts of every such line. The games are the same
+
 ## 0.105.0 (2026-12-17)
 
 - `lucerna --dap` serves an editor's debugger (Nox 0.82.0's debug adapter, run by the engine through `DapRunner`): F5 in VS Code plays the game with its breakpoints, stack, variables, pause button and console, and the game loaded again by F5 in the window keeps them. `"runtime"` in `launch.json` names the lucerna program (see [building](docs/building.md#running-a-game)). Not on Android
