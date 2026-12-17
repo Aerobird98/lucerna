@@ -189,7 +189,7 @@ class Walk {
     if items.immobile(actor) { return turn.fail(texts.get("message.walk.burdened")); }
     // Confused, half the steps go anywhere.
     if not self.stumbled and stats.has(actor, "confused") and game.dice->chance(rules.combat.stumble) {
-      var step = game.dice->pick([[-1, -1], [0, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [0, 1], [1, 1]]);
+      var step = game.dice->pick(level.STEPS);
       var stumble = Walk(step[0], step[1]);
       stumble.stumbled = true;
       stumble.careful = self.careful;
