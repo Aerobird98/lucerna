@@ -5,6 +5,12 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.107.0 (2026-12-17)
+
+- Tests in Nox, run by `lucerna --test` and by ctest (one test a file): `tests/lib/turn_test.nox` (energy and speed, waiting for orders, failed orders and actions, actions done instead, free actions, effects, the end of the last player) and Avernus's `level_test` (same seed same level, every tile known, the stairs reachable), `play_test` (same seed same game, the recorded actions play the same game again across a level, a game to try things out, healing, every item kind) and `ui_test` (the layouts of every way of playing)
+- `lucerna pack` leaves out files named `*_test.nox`
+- Avernus: a frame of the game is `Game.step` and a game played unwatched `play.unwatched`, shared by main.nox and the tests
+
 ## 0.106.0 (2026-12-17)
 
 - `lucerna --test FILE[:NAME]...` runs the `test...` functions of Nox scripts (Nox 0.88.0's test runner, through `TestRunner`) in VMs made as a game's, with the engine's modules and library there; the VS Code Testing view uses it when `nox.testCommand` names lucerna (see [building](docs/building.md#running-a-game)). `Script::prepare` and `Script::setErrorHook` serve it. Not on Android

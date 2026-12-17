@@ -1799,6 +1799,21 @@ class Game {
   }
 
   // Plays on its own until a key or a click (see autopilot.Auto).
+  // A frame of the game: the turns run for so many seconds, the hero may
+  // act once if [ready], and the world looks again when the hero has
+  // moved.
+  fun step(self, seconds, ready) {
+    var hero = self.hero;
+    hero.clock += seconds;
+    if ready { hero.ready = true; }
+    var x = hero.x;
+    var y = hero.y;
+    var depth = self.level.depth;
+    self.loop->update(seconds);
+    if hero.x != x or hero.y != y or self.level.depth != depth { self->look(); }
+    self->watch();
+  }
+
   fun auto(self) {
     self.hero.pilot = autopilot.Auto();
     self.hero.clock = STEP_TIME;
@@ -1964,7 +1979,17 @@ class Game {
   }
 }
 
+// A game played unwatched, by the autopilot (sim.nox, the tests): never
+// saved, and the same game for the same seed every time, the hero's
+// choices too.
+fun unwatched(seed, start) {
+  var game = Game(seed, start);
+  game.simulated = true;
+  game.whims = rl.rng(seed + 1);
+  return game;
+}
+
 return [
-  Game = Game, Hero = Hero, Played = Played, past = past, archive = archive,
+  Game = Game, unwatched = unwatched, Hero = Hero, Played = Played, past = past, archive = archive,
   VERSION = VERSION, SAVE = SAVE, SNAPSHOT = SNAPSHOT, GAME = GAME, THROW_RANGE = THROW_RANGE, WATCH_SPEED = WATCH_SPEED
 ];
