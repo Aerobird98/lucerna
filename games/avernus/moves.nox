@@ -181,7 +181,7 @@ class Afflict {
     var target = game->actorAt(self.x, self.y);
     game->report(actor, texts.fill("message.move.make", [verb = move.verb]), texts.fill("message.move.does", [Actor = actor.Name, does = texts.third(move.verb)]));
     if target != nil {
-      game->leave(target, move);
+      game->befall(target, move);
     }
     return turn.succeed();
   }
@@ -435,7 +435,7 @@ fun hit(game, attacker, target) {
     if move.steals == true {
       if not steal(game, attacker, target) { continue; }
     } else {
-      game->leave(target, move);
+      game->befall(target, move);
     }
     witness(game, attacker, key);
   }
