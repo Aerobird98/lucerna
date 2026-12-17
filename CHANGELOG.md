@@ -5,6 +5,10 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.117.3 (2026-12-17)
+
+- Avernus code: every place a Game Programming Patterns pattern is used names it in a comment (Type Object, Flyweight, Command, Observer, State, Game Loop); no rule changed.
+
 ## 0.117.2 (2026-12-17)
 
 - Nox 0.93.3: `lucerna --dap` starts the game whichever of launch and configurationDone the editor sends last.
