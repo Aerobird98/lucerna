@@ -23,7 +23,7 @@ without the window and SDL, which is all the core's tests need.
 ## Running a game
 
 ```
-lucerna [game] [--frames N] [--store DIR] [--profile]
+lucerna [game] [--frames N] [--store DIR] [--profile] [--debug]
 lucerna check GAME
 ```
 
@@ -41,6 +41,10 @@ went: each time a game is dropped (it quits, or F5 loads it again), the
 report of [Nox's profiler](../extern/nox/docs/building.md#finding-where-the-time-goes)
 is written to standard error, the functions and lines that took the most
 time first. The scripts run in debug mode then, a little slower.
+`--debug` runs the game's scripts in [Nox's debugger](../extern/nox/docs/building.md#the-debugger):
+it stops at the first line, at breakpoints and where a script calls
+`debug.break()`, and takes its commands in the terminal the game was
+started from (`help` lists them). The window waits while it is stopped.
 
 `import name;` in a game's scripts loads `name.nox` beside the main
 script, and `import folder.name;` loads `folder/name.nox`. The engine's

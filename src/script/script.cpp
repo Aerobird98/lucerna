@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdio>
 #include <fstream>
 #include <iostream>
 #include <optional>
@@ -115,6 +116,12 @@ struct VMHooks {
     }
 
     // `import a.b;` reads a/b.nox beside the main script.
+    // The debugger's commands, typed into the terminal after a prompt.
+    static bool readDebugCommand(NoxVM *, char *line, size_t size, void *) {
+        std::cout << "(debug) " << std::flush;
+        return std::fgets(line, static_cast<int>(size), stdin) != nullptr;
+    }
+
     static bool loadModule(NoxVM *vm, const char *name) {
         Script &script = Script::of(vm);
         std::string relative = name;
@@ -205,6 +212,10 @@ bool Script::open(const std::filesystem::path &main, std::string &source) {
     openRl(vm_);
     nox_set_step_limit(vm_, stepLimit_);
     if (profile_) nox_profile_start(vm_);
+    if (debug_) {
+        NoxDebugIO io{VMHooks::readDebugCommand, nullptr, nullptr};
+        nox_debug_attach(vm_, &io);
+    }
     return true;
 }
 
