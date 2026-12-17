@@ -2046,7 +2046,21 @@ fun unwatched(seed, start) {
   return game;
 }
 
+// A game played again unwatched from its recorded actions (a saved game),
+// as far as they go: how a saved game is loaded, and what a test of a
+// kept game plays (tools/bug.py).
+fun again(seed, start, actions) {
+  var game = unwatched(seed, start);
+  game.replay = actions;
+  game.restoring = true;
+  for {
+    if game.replay == nil or game.over or game.won or (game.next >= #game.replay and game.loop->waiting()) { break; }
+    game->step(10, true);
+  }
+  return game;
+}
+
 return [
-  Game = Game, unwatched = unwatched, Hero = Hero, Played = Played, past = past, archive = archive,
+  Game = Game, unwatched = unwatched, again = again, Hero = Hero, Played = Played, past = past, archive = archive,
   VERSION = VERSION, SAVE = SAVE, SNAPSHOT = SNAPSHOT, GAME = GAME, THROW_RANGE = THROW_RANGE, WATCH_SPEED = WATCH_SPEED
 ];

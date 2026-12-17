@@ -69,8 +69,9 @@ class Script {
     bool reload();
     // The game is about to be dropped (the window closes, the game quits
     // or is loaded again): calls its close callback, which saves what it
-    // must not lose. Gives what that returned as JSON text, for
-    // screen.kept() of the next load; empty for nil, or no callback.
+    // must not lose, a failed script's too (its first error stands).
+    // Gives what that returned as JSON text, for screen.kept() of the next
+    // load; empty for nil, or no callback.
     std::string closing();
 
     // Looks for mistakes in the main script and every module it imports,
@@ -291,7 +292,9 @@ class Script {
     const NoxDebugIO *debugIO_ = nullptr;  // The debugger's, from the next load on; null: none.
     std::function<void(const char *)> printer_;
     ErrorHook errorHook_;
-    bool console_ = false;  // Running the editor's console (see console).
+    // Errors are told but not kept: the editor's console runs (see
+    // console), or a failed script closes (see closing).
+    bool aside_ = false;
     bool quit_ = false;
     bool echo_ = true;
 };
