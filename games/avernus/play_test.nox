@@ -87,3 +87,29 @@ fun testAWandsChargesAreNotAHeap() {
   var second = game->give(game.hero, items.Item("slowwand"));
   assert(first != second, "wands stacked");
 }
+
+fun testFireBurnsAScrollAndBurstsAPotionOneAtATime() {
+  var game = play.unwatched(3, nil);
+  var hero = game.hero;
+  var scroll = items.Item("identify");
+  game->place(scroll, hero.x, hero.y);
+  game->scorch(scroll.x, scroll.y);
+  assert(not (scroll in game.items), "the scroll lies there still");
+  var potions = items.Item("healing");
+  potions.count = 2;
+  game->place(potions, hero.x, hero.y);
+  game->scorch(potions.x, potions.y);
+  assert(potions in game.items and potions.count == 1, "count %(potions.count)");
+}
+
+fun testAcidWeakensAndWhatIsInHandComesOff() {
+  var game = play.unwatched(3, nil);
+  var hero = game.hero;
+  var weapon = hero.weapon;
+  var enchant = weapon.enchant;
+  game->corrode(hero, weapon);
+  assert(weapon.enchant == enchant - 1, "enchant %(weapon.enchant)");
+  game->use(hero, weapon, nil);
+  assert(hero.weapon == nil and weapon in hero.backpack, "still in hand");
+  assert(hero.damage[0] == hero.base.damage[0] and hero.damage[1] == hero.base.damage[1], "not bare hands");
+}
