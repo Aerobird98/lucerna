@@ -10,7 +10,7 @@
 # finds it (MSYS2 has mingw-w64-ucrt-x86_64-sdl3) and downloaded and built
 # otherwise.
 cmake_minimum_required(VERSION 3.24)
-project(lucerna VERSION 0.106.4 LANGUAGES C CXX)
+project(lucerna VERSION 0.107.1 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -153,7 +153,13 @@ if(LUCERNA_BUILD_TESTS)
         # Sounds, played on nothing.
         add_test(NAME smoke_sound COMMAND lucerna ${CMAKE_CURRENT_SOURCE_DIR}/tests/smoke/sound.nox --frames 5 --store ${CMAKE_CURRENT_BINARY_DIR}/store)
         # A game as one file, and as the program itself: packed, fused, run.
-        add_test(NAME test_engine COMMAND lucerna --test ${CMAKE_CURRENT_SOURCE_DIR}/tests/smoke/engine_test.nox)
+        # The tests written in Nox: the engine's library and the game's.
+        file(GLOB LUCERNA_NOX_TESTS CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/tests/smoke/*_test.nox
+             ${CMAKE_CURRENT_SOURCE_DIR}/tests/lib/*_test.nox ${CMAKE_CURRENT_SOURCE_DIR}/games/avernus/*_test.nox)
+        foreach(test ${LUCERNA_NOX_TESTS})
+            get_filename_component(name ${test} NAME_WE)
+            add_test(NAME nox_${name} COMMAND lucerna --test ${test})
+        endforeach()
         add_test(NAME pack_avernus COMMAND lucerna pack ${CMAKE_CURRENT_SOURCE_DIR}/games/avernus ${CMAKE_CURRENT_BINARY_DIR}/avernus.lucerna)
         add_test(NAME smoke_package COMMAND lucerna ${CMAKE_CURRENT_BINARY_DIR}/avernus.lucerna --frames 5 --store ${CMAKE_CURRENT_BINARY_DIR}/store)
         add_test(NAME fuse_avernus COMMAND lucerna fuse ${CMAKE_CURRENT_BINARY_DIR}/avernus.lucerna ${CMAKE_CURRENT_BINARY_DIR}/avernus${CMAKE_EXECUTABLE_SUFFIX})
