@@ -209,6 +209,28 @@ static void testReloadAndCheck() {
     CHECK(script.error().find("bad.nox:5: Module 'parts' has no 'y'.") != std::string::npos);
 }
 
+// A script that fails is still asked to close, as a game saves what led
+// to its error; the first error stands, the close's is told only.
+static void testFailedCloses() {
+    std::string main = "import screen;\nvar times = 0;\n"
+                       "screen.run([key = fun(name) { error(\"first\"); },\n"
+                       "            close = fun() { times += 1; if times > 1 { error(\"second\"); } return [times = times]; }]);\n";
+    Grid grid;
+    Script script(grid);
+    script.setEcho(false);
+    script.setReader([&main](const std::filesystem::path &, std::string &out) {
+        out = main;
+        return true;
+    });
+    script.load("main.nox");
+    script.key("a");
+    CHECK(script.failed());
+    CHECK(script.closing().find("1") != std::string::npos);
+    CHECK(script.closing().empty());
+    CHECK(script.error().find("first") != std::string::npos);
+    CHECK(script.error().find("second") == std::string::npos);
+}
+
 static void testColor() {
     CHECK(Color::parse("#ff8000") == Color::fromHex(0xff8000));
     CHECK(Color::parse("#F80") == Color::fromHex(0xff8800));
@@ -848,6 +870,7 @@ int main(int argc, char **argv) {
     testPack();
     testLauncher();
     testReloadAndCheck();
+    testFailedCloses();
     testUtf8();
     testGrid();
     testRl();
