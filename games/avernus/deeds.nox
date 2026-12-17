@@ -33,7 +33,7 @@ def NOTES = [
     if noted.herbs == nil { noted.herbs = []; }
     if not (about.herb in noted.herbs) { noted.herbs->push(about.herb); }
   },
-  dies = fun(game, actor, about, noted) { if about.by == game.hero { noted.kills = (noted.kills or 0) + 1; } },
+  dies = fun(game, actor, about, noted) { if about.by == game.hero and not actor->heroic() { noted.kills = (noted.kills or 0) + 1; } },
   wounded = fun(game, actor, about, noted) {
     if actor != game.hero { return; }
     noted.hurtAt = game.level.depth;
@@ -68,10 +68,10 @@ def DEEDS = [
     return about.by == game.hero and kin(actor) in ["troll", "marshtroll"];
   }],
   longarm = [on = "dies", when = fun(game, actor, about, noted) {
-    return about.by == game.hero and noted.loosed == game.hero.turns;
+    return not actor->heroic() and about.by == game.hero and noted.loosed == game.hero.turns;
   }],
   fireworks = [on = "dies", when = fun(game, actor, about, noted) {
-    return about.by != nil and about.by.name == texts.get("killer.explosion") and game->sees(actor);
+    return not actor->heroic() and about.by != nil and about.by.name == texts.get("killer.explosion") and game->sees(actor);
   }],
   thread = [on = "wounded", when = fun(game, actor, about, noted) {
     return actor == game.hero and actor.hp > 0 and actor.hp <= 3;
@@ -87,7 +87,7 @@ def DEEDS = [
   scholar = [on = "identified", when = fun(game, actor, about, noted) { return learned(game, ["scroll"]); }],
   sage = [on = "identified", when = fun(game, actor, about, noted) { return learned(game, ["potion", "scroll", "staff", "wand", "ring"]); }],
   medicine = [on = "dies", when = fun(game, actor, about, noted) {
-    return about.by == game.hero and noted.made == game.hero.turns;
+    return not actor->heroic() and about.by == game.hero and noted.made == game.hero.turns;
   }],
   vault = [on = "unlock", when = fun(game, actor, about, noted) { return (noted.vaults or 0) >= 6; }],
   // (The stairs are told of on the level they lead to.)
@@ -96,7 +96,7 @@ def DEEDS = [
   }],
   // What no one did: the fire, the poison of a trap.
   trapper = [on = "dies", when = fun(game, actor, about, noted) {
-    return type(about.by) == "map" and noted.sprang != nil and game.hero.turns - noted.sprang <= TRAPPED and game->sees(actor);
+    return not actor->heroic() and type(about.by) == "map" and noted.sprang != nil and game.hero.turns - noted.sprang <= TRAPPED and game->sees(actor);
   }]
 ];
 texts.dress(DEEDS, "deed");

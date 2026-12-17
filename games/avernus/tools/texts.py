@@ -176,6 +176,21 @@ def main():
                 given = set(names(source, source.index("[", end))) if match.group(1) == "fill" else set()
                 if wanted - given:
                     problems.append(f"{where}:{line}: {path} is given no {', '.join(sorted(wanted - given))}")
+        # A line told by Game.told or cheered: its group must have both
+        # texts, and the values must fill them; the one about another gets
+        # the actor's names and `verbs` from Game.forms.
+        for match in re.finditer(r'->(?:told|cheered)\([\w.]+, "([\w.]+)", ', source):
+            line = source.count("\n", 0, match.start()) + 1
+            given = set(names(source, match.end()))
+            for form, more in ((".you", set()), (".it", {"Actor", "actor"} | ({"verbs"} if "verb" in given else set()))):
+                path = match.group(1) + form
+                if path not in english:
+                    problems.append(f"{where}:{line}: no text at {path}")
+                    continue
+                used.add(path)
+                wanted = set(re.findall(r"\{(\w+)\}", english[path]))
+                if wanted - given - more:
+                    problems.append(f"{where}:{line}: {path} is given no {', '.join(sorted(wanted - given - more))}")
         for match in re.finditer(r'texts\.dress\(\w+, "(\w+)"\)', source):
             used.update(path for path in english if path.startswith(match.group(1) + "."))
         # A group of texts named in full as data (a `felt` of Game.befall:
