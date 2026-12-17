@@ -116,6 +116,13 @@ class Script {
     // report of what it ran is written to standard error.
     void setProfile(bool on) { profile_ = on; }
 
+    // Counts how often each line of the scripts runs, from the next load
+    // on: when the VM is dropped, the lines are written to [file] in the
+    // tracefile format of LCOV (nox_profile_coverage), each script named by
+    // the file it was read from. The first VM's lines replace what the file
+    // held, a later one's (after a reload) are added. Empty: none.
+    void setCoverage(std::filesystem::path file) { coverage_ = std::move(file); }
+
     // Runs the scripts in Nox's debugger (nox_debug_attach), from the next
     // load on: it stops at the first line, at breakpoints and at
     // debug.break(), and takes its commands from standard input. The window
@@ -187,6 +194,7 @@ class Script {
     bool run(const std::filesystem::path &main, std::string kept);
     bool read(const std::filesystem::path &path, std::string &out) const;
     void releaseCallbacks();
+    void writeCoverage();
     bool call(int argc);
     void openScreen();
 
@@ -247,6 +255,9 @@ class Script {
     double volume_ = 1;                    // How loud every sound is, 0 to 1.
     std::string error_;
     long stepLimit_ = 0;
+    std::filesystem::path coverage_;            // Where the lines that ran go; empty: nowhere.
+    bool coverageWritten_ = false;              // Whether this run wrote coverage_ already.
+    std::map<std::string, std::string> files_;  // The file each module was read from, by its name.
     bool profile_ = false;
     bool debug_ = false;
     bool quit_ = false;

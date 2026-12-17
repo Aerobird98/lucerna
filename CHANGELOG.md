@@ -5,10 +5,14 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
-## 0.103.0 (2026-12-17)
+## 0.104.0 (2026-12-17)
 
 - `turn.free()`: an action may succeed without ending its actor's turn (catan's "not completed"). No energy is spent, `onAct` is not called, and the same actor is asked again at once; after `turn.FREE` (8) free actions in a row the next one costs a turn, so that no actor can stop time. See `docs/turn.md`
-- Avernus: taking a move into use or out of it is free, for the hero and for monsters alike. Saves of earlier versions do not load (save version 0.103.0)
+- Avernus: taking a move into use or out of it is free, for the hero and for monsters alike. Saves of earlier versions do not load (save version 0.104.0)
+
+## 0.103.0 (2026-12-17)
+
+- `lucerna --coverage FILE` writes which lines of a game's scripts ran, and how often, to FILE in LCOV's format (Nox 0.79.0's coverage), and `measure.py --coverage` adds them up over all the games of the sim into `lcov.info`, naming the real files, so an editor can mark the lines no game reached (see [building](docs/building.md#running-a-game))
 
 ## 0.102.0 (2026-12-17)
 

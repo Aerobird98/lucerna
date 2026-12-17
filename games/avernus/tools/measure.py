@@ -3,7 +3,7 @@
 
     python3 games/avernus/tools/measure.py [--games 80] [--jobs 8] [--out DIR]
                                            [--log] [--tally WORD] [--same DIR]
-                                           [--profile]
+                                           [--profile] [--coverage]
 
 The game folder is copied first, so the files may be edited while the
 games run. The games are split over `jobs` runs of the engine, each with
@@ -21,6 +21,10 @@ counts.txt (how often everything happened, all games together).
   --profile     also tell where the scripts' time went (lucerna --profile),
                 in the first run: printed and kept in DIR/profile.txt.
                 The games run in debug mode then, a little slower
+  --coverage    also tell which lines of the scripts ran, all games
+                together (lucerna --coverage): DIR/lcov.info, in the
+                tracefile format of LCOV, names the real files of the
+                game and the engine, so an editor can mark them
   --lucerna EXE the engine (default: build/lucerna)
 """
 import argparse, collections, json, os, shutil, subprocess, sys, tempfile, time
@@ -62,6 +66,41 @@ def summary(root, jobs, word):
     return lines, extra, counts
 
 
+def coverage(root, jobs):
+    """Adds up the lines that ran in every run into root/lcov.info, naming
+    the files of the game and the engine's library where they really are,
+    and returns a line per file: how many of its lines ran."""
+    copy = os.path.join(root, "game")
+    runs = collections.defaultdict(collections.Counter)  # file -> line -> runs
+    for i in range(jobs):
+        path = os.path.join(root, "s%d" % i, "lcov.info")
+        if not os.path.exists(path):
+            continue
+        name = None
+        for line in open(path, encoding="utf-8"):
+            line = line.rstrip("\n")
+            if line.startswith("SF:"):
+                name = line[3:]
+                if name.startswith(copy + os.sep):
+                    name = os.path.join(GAME, name[len(copy) + 1:])
+                elif not os.path.isabs(name):
+                    name = os.path.join(ROOT, name)
+            elif line.startswith("DA:"):
+                number, count = line[3:].split(",")
+                runs[name][int(number)] += int(count)
+    out, lines = [], []
+    for name in sorted(runs):
+        counts = runs[name]
+        out.append("SF:" + name)
+        out += ["DA:%d,%d" % (number, counts[number]) for number in sorted(counts)]
+        hit = sum(1 for count in counts.values() if count)
+        out += ["LH:%d" % hit, "LF:%d" % len(counts), "end_of_record"]
+        lines.append("%6.1f%% %5d of %5d lines  %s" % (100 * hit / max(1, len(counts)), hit, len(counts),
+                                                       os.path.relpath(name, ROOT)))
+    open(os.path.join(root, "lcov.info"), "w", encoding="utf-8").write("\n".join(out) + "\n")
+    return lines
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--games", type=int, default=80)
@@ -72,6 +111,7 @@ def main():
     parser.add_argument("--tally")
     parser.add_argument("--same")
     parser.add_argument("--profile", action="store_true")
+    parser.add_argument("--coverage", action="store_true")
     parser.add_argument("--lucerna", default=os.path.join(ROOT, "build", "lucerna"))
     args = parser.parse_args()
     root = args.out or tempfile.mkdtemp(prefix="avernus-measure-")
@@ -102,6 +142,8 @@ def main():
         command = [args.lucerna, os.path.join(game, "main.nox"), "--store", store]
         if args.profile and i == 0:
             command.append("--profile")
+        if args.coverage:
+            command += ["--coverage", os.path.join(store, "lcov.info")]
         runs.append(subprocess.Popen(command, stdout=out, stderr=subprocess.STDOUT, env=env))
         seed += count
     # An error of the script leaves the engine waiting: such a run is
@@ -128,6 +170,8 @@ def main():
         report = out[out.find("Profile:"):] if "Profile:" in out else "no profile: see s0/out.txt\n"
         open(os.path.join(root, "profile.txt"), "w").write(report)
         print("\n" + report.rstrip())
+    if args.coverage:
+        print("\nLines that ran:\n" + "\n".join(coverage(root, args.jobs)))
     print("kept in " + root)
     if args.same:
         differs = False
