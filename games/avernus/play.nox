@@ -47,7 +47,7 @@ def GAME = "avernus.game.";                     // and the actions of each, by i
 def KEPT = rules.pace.kept;                     // How many of them are kept.
 def SNAPSHOT_EVERY = rules.pace.snapshotEvery;  // Actions between two copies of the game, to go
 // back to in a replay and to load from.
-def VERSION = "0.116.0";  // A game saved by another version is not
+def VERSION = "0.117.0";  // A game saved by another version is not
 // played again: the same actions may not do the
 // same there.
 def SAVE_EVERY = rules.pace.saveEvery;    // Actions between two saves, besides on quitting.
@@ -815,9 +815,9 @@ class Game {
     return true;
   }
 
-  // A barrel is broken open by an actor: what was in it (terrain.CASKS)
-  // comes out, and the crash wakes those near; they come to look if it
-  // was the hero's doing.
+  // A barrel is broken open by an actor, or by a blast (nil): what was
+  // in it (terrain.CASKS) comes out, and the crash wakes those near; they
+  // come to look if it was the hero's doing.
   fun smash(self, actor, x, y) {
     self.level->setTile(x, y, level.BROKEN);
     self->happen("smash", actor, nil);
@@ -849,7 +849,8 @@ class Game {
     }
     self->happen("barrel", actor, [holds = if held.item == true { "item" } else if held.gas != nil { held.gas } else if held.water == true { "water" } else { "empty" }]);
     var gas = if held.gas != nil { terrain.GASES[held.gas].name } else { "" };
-    self->report(actor, texts.fill("message.barrel.you.%(what)", [gas = gas]), texts.fill("message.barrel.it.%(what)", [Actor = actor.Name, gas = gas]));
+    // (One a blast broke open has no one to tell of.)
+    if actor != nil { self->report(actor, texts.fill("message.barrel.you.%(what)", [gas = gas]), texts.fill("message.barrel.it.%(what)", [Actor = actor.Name, gas = gas])); }
     for monster in self.monsters {
       if monster == actor or not monster->alive() or math.max(math.abs(monster.x - x), math.abs(monster.y - y)) > rules.terrain.cask.noise { continue; }
       if monster.asleep { monster->wake(self); }
@@ -1277,7 +1278,7 @@ class Game {
     }
     if bolt.fire == true { self->blaze(flight.path); }
     if bolt.shocks == true {
-      for cell in flight.path { self->spark(cell[0], cell[1]); }
+      for cell in flight.path { self->spark(cell[0], cell[1], false); }
     }
     if bolt.gas != nil and #flight.path > 0 {
       var end = flight.path[-1];
@@ -1376,14 +1377,14 @@ class Game {
     if victim != self.hero { victim->hurt(self, 0, caster); }  // It notices.
     if bolt.damage != nil { self->harm(caster, victim, bolt); }
     if bolt.shocks == true {
-      self->spark(victim.x, victim.y);
+      self->spark(victim.x, victim.y, true);
       self->conduct(caster, victim.x, victim.y, bolt, wait, [victim]);
     }
     if victim->alive() { self->befall(victim, bolt); }
     if victim->alive() and bolt.negates == true { self->negate(victim); }
     self->flash(victim.x, victim.y, bolt.color).wait = wait;
-    if victim->alive() and bolt.pulls == true { self->drag(victim, caster, true); }
-    if victim->alive() and bolt.pushes == true { self->drag(victim, caster, false); }
+    if victim->alive() and bolt.pulls == true { self->drag(victim, caster, true, nil); }
+    if victim->alive() and bolt.pushes == true { self->drag(victim, caster, false, rules.combat.shove); }
     if victim->alive() and bolt.changes == true { self->change(victim); }
     if victim->alive() and bolt.banishes == true {
       self->report(victim, texts.get("message.magic.dig.you"), texts.fill("message.magic.sink.it", [Actor = victim.Name]));
@@ -1442,10 +1443,12 @@ class Game {
   }
 
   // Lightning sets off the swamp gas where it strikes.
-  fun spark(self, x, y) {
+  // Where it lands (`lands`), it sets dry grass alight too.
+  fun spark(self, x, y, lands) {
     var i = terrain.index(self.level, x, y);
     var gas = self.level.gas[i];
     if gas != nil and terrain.GASES[gas.kind].explodes == true { terrain.explode(self, i); }
+    if lands and self.level->tile(x, y) == level.GRASS { terrain.ignite(self, x, y); }
   }
 
   // A storm let out where a flask of it is drunk or shatters: lightning
@@ -1459,7 +1462,7 @@ class Game {
         if self.seen->get(x + dx, y + dy) == 1 { self->flash(x + dx, y + dy, bolt.color).wait = wait; }
       }
     }
-    self->spark(x, y);
+    self->spark(x, y, true);
     for other in self.heroes .. self.monsters {
       if other->alive() and math.max(math.abs(other.x - x), math.abs(other.y - y)) <= 1 {
         struck->push(other);
@@ -1498,18 +1501,18 @@ class Game {
     }
   }
 
-  // Moves an actor along the line between it and another: up to that one,
-  // or away from it, rules.combat.shove steps at the most. It stops at
+  // Moves an actor along the line between it and another (or a cell,
+  // [x, y] by name): up to that one, or away from it, `far` steps at the
+  // most. It stops at
   // what no one walks through and at whoever is in the way; hurled over
   // the edge of a chasm, it falls.
-  fun drag(self, actor, other, toward) {
-    if actor == other { return; }
+  fun drag(self, actor, other, toward, far) {
+    if actor == other or (actor.x == other.x and actor.y == other.y) { return; }
     var cells = [];
     if toward {
       var line = rl.line(actor.x, actor.y, other.x, other.y);
       cells = line[1:-1];
     } else {
-      var far = rules.combat.shove;
       var line = rl.line(actor.x, actor.y, actor.x + (actor.x - other.x) * far, actor.y + (actor.y - other.y) * far);
       cells = line[1:math.min(#line, far + 1)];
     }
