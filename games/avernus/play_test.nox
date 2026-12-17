@@ -1,0 +1,74 @@
+// A whole game: the same for the same seed, made again by its recorded
+// actions (which is how a saved game is loaded), and the rules of what
+// befalls whom.
+import play;
+import items;
+import rules;
+
+// Plays a game unwatched for so many frames, or to its end.
+fun played(game, frames) {
+  for i in range(frames) {
+    if game.over or game.won { break; }
+    if game.hero.pilot == nil { game->auto(); }
+    game->step(10, true);
+  }
+  return game;
+}
+
+// What tells two games apart.
+fun state(game) {
+  var hero = game.hero;
+  return "depth %(game.level.depth) round %(game.loop.rounds) at %(hero.x),%(hero.y) hp %(hero.hp) turns %(hero.turns) monsters %(#game.monsters) actions %(#game.record)";
+}
+
+fun testTheSameSeedPlaysTheSameGame() {
+  var one = played(play.unwatched(11, nil), 400);
+  var two = played(play.unwatched(11, nil), 400);
+  assert(#one.record > 20, "the autopilot hardly played: %(state(one))");
+  assert(state(one) == state(two), "%(state(one)) / %(state(two))");
+}
+
+fun testTheActionsMakeTheGameAgain() {
+  // Long enough to go down the stairs once.
+  var first = played(play.unwatched(23, nil), 3000);
+  assert(first.level.depth > 1, "the game stayed on the first level: %(state(first))");
+  var again = play.Game(23, nil);
+  again.simulated = true;
+  again.replay = first.record;
+  again.restoring = true;
+  for i in range(20000) {
+    if again.next >= #again.replay and again.loop->waiting() { break; }
+    again->step(10, true);
+  }
+  assert(state(again) == state(first), "replayed %(state(again)), played %(state(first))");
+}
+
+fun testAGameToTryThingsOutStartsAsAsked() {
+  var game = play.Game(5, [depth = 3, items = ["healing"]]);
+  game.simulated = true;
+  assert(game.level.depth == 3);
+  var has = false;
+  for item in game.hero.backpack {
+    if item.key == "healing" { has = true; }
+  }
+  assert(has, "no potion of healing in the pack");
+}
+
+fun testHealingHealsOnlyTheHurt() {
+  var game = play.unwatched(3, nil);
+  var hero = game.hero;
+  hero.hp = 10;
+  game->befall(hero, [heal = 5]);
+  assert(hero.hp == 15, "hp %(hero.hp)");
+  game->befall(hero, [heal = "all"]);
+  assert(hero.hp == hero.maxHp, "hp %(hero.hp) of %(hero.maxHp)");
+  game->befall(hero, [heal = 5]);
+  assert(hero.hp == hero.maxHp, "healed past the most");
+}
+
+fun testEveryKindOfItemCanBeMade() {
+  for key, kind in items.KINDS {
+    var item = items.Item(key);
+    assert(item.kind == kind, key);
+  }
+}

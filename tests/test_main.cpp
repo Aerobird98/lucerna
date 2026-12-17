@@ -69,6 +69,25 @@ static void testPack() {
         CHECK(!package->read("art", out));
         CHECK(package->names() == std::vector<std::string>({"main.nox", "art/sheet.png"}));
     }
+    // A folder packed: its tools and its tests stay out.
+    {
+        std::filesystem::path folder = std::filesystem::temp_directory_path() / "lucerna_pack_test";
+        std::filesystem::remove_all(folder);
+        std::filesystem::create_directories(folder / "tools");
+        for (const char *name : {"main.nox", "rules.nox", "rules_test.nox", "tools/measure.nox"}) {
+            std::ofstream(folder / name) << "print(1);";
+        }
+        std::string packed;
+        CHECK(packFolder(folder, "0", packed, error));
+        std::optional<Package> fromFolder = Package::open(packed, error);
+        CHECK(fromFolder.has_value());
+        if (fromFolder) {
+            std::vector<std::string> names = fromFolder->names();
+            std::sort(names.begin(), names.end());
+            CHECK(names == std::vector<std::string>({"main.nox", "package.txt", "rules.nox"}));
+        }
+        std::filesystem::remove_all(folder);
+    }
     // What a package says of itself.
     PackageInfo info = parseInfo("name: avernus\r\ntitle:  Lucerna: Avernus \nengine: 0.99.40\nother: x\n");
     CHECK(info.name == "avernus" && info.title == "Lucerna: Avernus" && info.engine == "0.99.40");
