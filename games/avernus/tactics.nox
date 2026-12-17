@@ -9,6 +9,7 @@ import moves;
 import rules;
 import stats;
 import terrain;
+import level;
 
 // Whether an actor throws what it carries at its enemies: the hero does,
 // a monster if its breed does.
@@ -32,6 +33,8 @@ fun downhill(game, actor, distances, enemy) {
       if value == nil or value >= best or not map->open(x, y, wet) { continue; }
       if dx != 0 and dy != 0 and (not map->open(actor.x + dx, actor.y, wet) or not map->open(actor.x, actor.y + dy, wet)) { continue; }
       if other != nil and other != enemy { continue; }
+      // One of deep water keeps to it.
+      if actor.breed != nil and actor.breed.submerges == true and other != enemy and map->tile(x, y) != level.DEEP { continue; }
       best = value;
       step = [dx, dy];
     }

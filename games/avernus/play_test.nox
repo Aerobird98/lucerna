@@ -3,10 +3,11 @@
 // befalls whom.
 import play;
 import items;
-import rules;
 import terrain;
 import stats;
 import level;
+import monsters;
+import actions;
 
 // Plays a game unwatched for so many frames, or to its end.
 fun played(game, frames) {
@@ -150,4 +151,33 @@ fun testLightningSetsOffSwampGas() {
   assert(game.level.gas[i] != nil, "no gas let out");
   game->spark(hero.x, hero.y);
   assert(game.level.gas[i] == nil or game.level.gas[i].kind != "methane", "the gas is still there");
+}
+
+// An eel in deep water beside the hero, under it.
+fun eel(game, breed) {
+  var hero = game.hero;
+  game.level->setTile(hero.x + 1, hero.y, level.DEEP);
+  var eel = monsters.Monster(monsters.BREEDS[breed], hero.x + 1, hero.y);
+  eel.submerged = true;
+  game->add(eel);
+  return eel;
+}
+
+fun testAnEelUnderWaterIsNotSeenNorReached() {
+  var game = play.unwatched(3, nil);
+  var hero = game.hero;
+  var under = eel(game, "eel");
+  assert(not game->sees(under), "seen under the water");
+  assert(#game->flight(hero, hero.x + 3, hero.y, false, nil).hits == 0, "a throw met it");
+  actions.Walk(1, 0)->perform(game, hero);
+  assert(under.hp == under.maxHp, "a blow reached it");
+  actions.Attack(hero)->perform(game, under);
+  assert(not under.submerged and game->sees(under), "it did not come up to bite");
+}
+
+fun testLightningDoesNoHarmToAnElectricEel() {
+  var game = play.unwatched(3, nil);
+  var under = eel(game, "electriceel");
+  game->discharge(nil, under.x, under.y, 0);
+  assert(under.hp == under.maxHp, "hp %(under.hp)");
 }

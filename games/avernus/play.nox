@@ -47,7 +47,7 @@ def GAME = "avernus.game.";                     // and the actions of each, by i
 def KEPT = rules.pace.kept;                     // How many of them are kept.
 def SNAPSHOT_EVERY = rules.pace.snapshotEvery;  // Actions between two copies of the game, to go
 // back to in a replay and to load from.
-def VERSION = "0.115.0";  // A game saved by another version is not
+def VERSION = "0.116.0";  // A game saved by another version is not
 // played again: the same actions may not do the
 // same there.
 def SAVE_EVERY = rules.pace.saveEvery;    // Actions between two saves, besides on quitting.
@@ -394,6 +394,7 @@ class Game {
         monster.y = y;
         monster.away = false;
         monster.asleep = false;
+        monster.submerged = false;  // (On dry land.)
         self->add(monster);
         break;
       }
@@ -561,12 +562,29 @@ class Game {
 
   // What a breed's `touch` does to an actor, through the item between,
   // if any.
-  fun touched(self, actor, item, touch) {
-    match touch {
+  fun touched(self, actor, item, from) {
+    match from.breed.touch {
       "acid" { self->acid(actor, item); }
       // (Fire does nothing to a weapon or an armour.)
       "fire" { if item == nil { terrain.catch(self, actor); } }
+      // Lightning goes through whatever is between, and on through the
+      // water.
+      "shock" {
+        if self.dice->chance(rules.items.shock) {
+          var jolt = items.BOLTS.jolt;
+          self->harm(from, actor, jolt);
+          self->conduct(from, actor.x, actor.y, jolt, 0, [actor, from]);
+        }
+      }
     }
+  }
+
+  // One of deep water goes under it (under true) or comes up (false),
+  // seen if it is in sight.
+  fun dive(self, actor, under) {
+    var seen = self->sees(actor);
+    actor.submerged = under;
+    if seen or self->sees(actor) { self->told(actor, if under { "message.dive.under" } else { "message.dive.up" }, [=]); }
   }
 
   // Acid touches an actor: it eats at what is between, a weapon that
@@ -1039,8 +1057,8 @@ class Game {
     // does it to the weapon or the hand that strikes it, the armour or
     // the skin it strikes.
     if thing == nil {
-      if target.breed != nil and target.breed.touch != nil { self->touched(attacker, attacker.weapon, target.breed.touch); }
-      if attacker.breed != nil and attacker.breed.touch != nil { self->touched(target, target.armour, attacker.breed.touch); }
+      if target.breed != nil and target.breed.touch != nil { self->touched(attacker, attacker.weapon, target); }
+      if attacker.breed != nil and attacker.breed.touch != nil { self->touched(target, target.armour, attacker); }
     }
     self->tell(attacker, target, if thing == nil {
       texts.fill("message.blow.lands", [Actor = attacker.Name, verb = if alive { attacker.hitVerb } else { attacker.killVerb }, target = target.name])
@@ -1165,12 +1183,13 @@ class Game {
   }
 
   // Whether a throw from an actor would reach a cell: in range, with no
-  // wall and no other actor in the way.
+  // wall and no other actor in the way (but under water).
   fun clearShot(self, actor, x, y) {
     var line = rl.line(actor.x, actor.y, x, y);
     if #line - 1 > THROW_RANGE { return false; }
     for cell in line[1:-1] {
-      if self.level.opaque->get(cell[0], cell[1]) == 1 or self->actorAt(cell[0], cell[1]) != nil { return false; }
+      var other = self->actorAt(cell[0], cell[1]);
+      if self.level.opaque->get(cell[0], cell[1]) == 1 or (other != nil and not other.submerged) { return false; }
     }
     return true;
   }
@@ -1189,7 +1208,8 @@ class Game {
       if self.level.opaque->get(cell[0], cell[1]) == 1 { break; }
       path->push(cell);
       var other = self->actorAt(cell[0], cell[1]);
-      if other != nil {
+      // (It flies over one under the water.)
+      if other != nil and not other.submerged {
         hits->push(other);
         if not through { break; }
       }
@@ -1347,6 +1367,7 @@ class Game {
   fun shift(self, actor, x, y) {
     actor.x = x;
     actor.y = y;
+    if actor.submerged and self.level->tile(x, y) != level.DEEP { self->dive(actor, false); }
     terrain.spring(self, actor);
   }
 
@@ -1373,6 +1394,8 @@ class Game {
   // The damage of a bolt to whom it strikes, and what is seen of it;
   // lightning strikes the wet harder (rules.combat.soaked).
   fun harm(self, caster, victim, bolt) {
+    // One of lightning takes no harm from it.
+    if bolt.shocks == true and victim.breed != nil and victim.breed.touch == "shock" { return; }
     var damage = self.dice->int(bolt.damage[0], bolt.damage[1]);
     if bolt.shocks == true and stats.has(victim, "wet") { damage = math.round(damage * rules.combat.soaked); }
     victim->hurt(self, damage, caster);
@@ -1692,7 +1715,8 @@ class Game {
   }
 
   // Whether the hero sees a monster.
-  fun sees(self, monster) { return self.seen->get(monster.x, monster.y) == 1; }
+  // (Not one under the water.)
+  fun sees(self, monster) { return self.seen->get(monster.x, monster.y) == 1 and not monster.submerged; }
 
   // Whether a monster sees the hero, by the same rule as the hero sees: in
   // its line of sight (which is the hero's, both ways), and either in its
