@@ -338,7 +338,8 @@ def SHRINK = rules.levels.shrink;
 def POOL_TRIES = rules.levels.poolTries;  // Places tried for each size.
 
 // Tiles that are walls to see: the hero takes them for one.
-// The eight ways a step goes, row by row.
+// The four sides of a cell, and the eight ways a step goes, row by row.
+def SIDES = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 def STEPS = [[-1, -1], [0, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [0, 1], [1, 1]];
 
 // How many steps apart two cells are, any of the eight ways a step goes.
@@ -835,6 +836,17 @@ class Level {
     if self->known(x, y) { self.knownCost->set(x, y, if solid(tile) { 0 } else { cost }); }
   }
 
+  // The cells of a room one can walk on, [x, y], row by row.
+  fun floorOf(self, room) {
+    var cells = [];
+    for y in range(room.y, room.y + room.height) {
+      for x in range(room.x, room.x + room.width) {
+        if self->passable(x, y) { cells->push([x, y]); }
+      }
+    }
+    return cells;
+  }
+
   fun passable(self, x, y) {
     var tile = self->tile(x, y);
     return tile != nil and not blocked(tile);
@@ -894,7 +906,7 @@ def NAMES = [=];
 texts.bind(fun() { for tile, kind in TILES { NAMES[tile] = texts.get("tile.%(kind.key)"); } });
 
 return [
-  STEPS = STEPS, steps = steps, around = around,
+  SIDES = SIDES, STEPS = STEPS, steps = steps, around = around,
   WALL = WALL, FLOOR = FLOOR, DOOR = DOOR, OPEN_DOOR = OPEN_DOOR, STAIRS = STAIRS, SECRET_DOOR = SECRET_DOOR,
   TORCH = TORCH, FUNGUS = FUNGUS, GRASS = GRASS, VENT = VENT, LOCKED = LOCKED, ALTAR = ALTAR, CAGE = CAGE, BARRICADE = BARRICADE, WATER = WATER, DEEP = DEEP, CHASM = CHASM, BRIDGE = BRIDGE, STONES = STONES, BLOODWORT = BLOODWORT, PODS = PODS, GILLWORT = GILLWORT, GILLPODS = GILLPODS, FLOATCAP = FLOATCAP, FLOATPODS = FLOATPODS, SHRUB = SHRUB, TRAP = TRAP, BARREL = BARREL, BROKEN = BROKEN, WEB = WEB, CHEST = CHEST, LOCKED_CHEST = LOCKED_CHEST, OPEN_CHEST = OPEN_CHEST, STATUE = STATUE, TABLE = TABLE, CHAIR = CHAIR, STYLES = STYLES,
   solid = solid, MARKS = MARKS, MOODS = MOODS, moodFor = moodFor,

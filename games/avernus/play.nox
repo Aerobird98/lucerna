@@ -795,13 +795,7 @@ class Game {
     self->happen("chest", actor, [chest = if locked { "chest: locked" } else { "chest" }]);
     for n in range(if locked { rules.terrain.chest.locked } else { 1 }) {
       var item = items.random(self.dice, self.level.depth, monsters.BREEDS->keys(), nil);
-      if locked {
-        if item.enchant < 0 { item.enchant = -item.enchant; }
-        if item.suffix != nil and magic.SUFFIXES[item.suffix].good == false {
-          item.suffix = nil;
-          item.slays = nil;
-        }
-      }
+      if locked { items.purify(item); }
       self->place(item, x, y);
     }
     self->told(actor, if locked { "message.chest.unlock" } else { "message.chest.open" }, [=]);
@@ -824,7 +818,7 @@ class Game {
     self->scatter(actor);
     var breed = actor.breed;
     if breed == nil { return; }
-    if breed.flesh == true and self.dice->chance(rules.items.meat.chance) { self->place(items.Item("meat"), actor.x, actor.y); }
+    if breed.flesh and self.dice->chance(rules.items.meat.chance) { self->place(items.Item("meat"), actor.x, actor.y); }
     var bursts = breed.bursts;
     if bursts != nil {
       terrain.release(self, bursts.gas, actor.x, actor.y, bursts.volume);
@@ -1524,6 +1518,8 @@ class Game {
     return true;
   }
 
+  // Fire bursts out at a cell (terrain.burst). Here too, for runics.nox,
+  // which terrain.nox imports and so cannot import it in turn.
   fun burst(self, x, y) { terrain.burst(self, x, y); }
 
   fun add(self, monster) {
@@ -1727,6 +1723,12 @@ class Game {
     }
   }
 
+  // What killed the hero, in words.
+  fun killedBy(self) {
+    var killer = self.hero.killer;
+    return if killer == nil { texts.get("ending.something") } else if killer == self.hero { texts.get("ending.ownHand") } else { texts.unmet(killer.name) };
+  }
+
   // The next action to play again, or nil when there are no more; a
   // replay that does not fit stops.
   fun replayed(self) {
@@ -1763,7 +1765,7 @@ class Game {
     store.remove(SAVE);
     store.remove(SNAPSHOT);
     var hero = self.hero;
-    var by = if hero.killer == nil { texts.get("ending.something") } else if hero.killer == hero { texts.get("ending.ownHand") } else { texts.unmet(hero.killer.name) };
+    var by = self->killedBy();
     archive(self.seed, self.start, self.record, if self.won { texts.get("message.archive.escaped") } else { texts.fill("message.archive.died", [depth = self.level.depth, by = by]) }, hero.turns);
   }
 

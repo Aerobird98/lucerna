@@ -1357,7 +1357,7 @@ fun sheet(game, menu, x, y, width) {
 // has controls of its own.
 fun ending(game, menu, x, y) {
   var hero = game.hero;
-  var by = if hero.killer == nil { texts.get("ending.something") } else if hero.killer == hero { texts.get("ending.ownHand") } else { texts.unmet(hero.killer.name) };
+  var by = game->killedBy();
   var lines = if game.won {
     [[texts.get("ending.won"), palette.white], [texts.fill("ending.wonAfter", [turns = hero.turns]), palette.white]]
   } else {
