@@ -5,6 +5,12 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.113.0 (2026-12-17)
+
+- Avernus: what is in use comes off as a ring does, by using it again: a weapon (the hands are bare then, the hero's own damage), armour, a bow
+- Avernus: fire puts an end to things, one of a heap each turn: a scroll or meat on the floor burns up, a potion boils and bursts as if thrown there (`Game.scorch`), and one that burns now and then loses a scroll or meat of its pack (`Game.singe`, `rules.items.singe`)
+- Avernus: acid, and the acid mound (from depth 5): a breed's `touch` is done to whatever touches it in a blow, given or taken (`Game.touched`). Acid eats at what is between, the weapon that strikes or the armour struck, one weaker (`Game.corrode`), or else at the skin: the condition `corroded`, which water washes off as it puts out fire (`Game.wash`). The mound leaves a cloud of acid, which does the same to whoever stands in it. Save "0.113.0"; seeds 1-160: 77 won / 83 died (94 / 66 before; the user asked for about half, rather harder)
+
 ## 0.112.0 (2026-12-17)
 
 - Avernus: potions and scrolls of a kind stack as arrows, stones, thrown weapons and meat did (`stacks` of `items.CATEGORIES`, `items.stacks`): one heap, one line of the backpack, "3 murky potions". What is drunk, read, eaten, thrown, shot, stolen or swept away by water goes one at a time (`Game.part`); what is dropped goes as a heap. A heap weighs as many times one as are in it (`items.weightOf`); one arrow, stone or thrown weapon weighs less, so a usual bundle weighs about what it did. A wand's charges are its `charges`, as a staff's, no longer its `count`. Save "0.112.0"; seeds 1-160: 94 won / 66 died (91 / 69 before)
