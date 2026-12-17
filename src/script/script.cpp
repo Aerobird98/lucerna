@@ -110,8 +110,9 @@ struct VMHooks {
                 }
                 break;
         }
-        // The editor's console: told, but the game goes on.
-        if (!script.console_) {
+        // Told, not kept (see aside_): the game goes on, or its first
+        // error stands.
+        if (!script.aside_) {
             out += text.str();
             out += '\n';
         }
@@ -274,9 +275,9 @@ bool Script::load(const std::filesystem::path &main) { return run(main, ""); }
 
 bool Script::console(bool (*run)(NoxVM *)) {
     if (vm_ == nullptr) return true;
-    console_ = true;
+    aside_ = true;
     bool more = run(vm_);
-    console_ = false;
+    aside_ = false;
     return more;
 }
 
@@ -303,9 +304,16 @@ bool Script::run(const std::filesystem::path &main, std::string kept) {
 }
 
 std::string Script::closing() {
-    if (vm_ == nullptr || failed() || callbacks_.close == nullptr) return "";
+    if (vm_ == nullptr || callbacks_.close == nullptr) return "";
+    // A script that failed is asked too, so that a game saves what led to
+    // its error and plays it again (a saved game turned into a test, or
+    // the game going on once the fix is loaded). Its first error stands.
+    bool failedBefore = failed();
+    aside_ = failedBefore;
     nox_push_ref(vm_, callbacks_.close);
-    if (nox_call(vm_, 0) != NOX_OK) {
+    NoxResult result = nox_call(vm_, 0);
+    aside_ = false;
+    if (result != NOX_OK) {
         if (error_.empty()) error_ = "The script failed\n";
         return "";
     }
