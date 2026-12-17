@@ -11,6 +11,11 @@ the version adds its line here.
 - Avernus: the electric eel is lightning to the touch (`touch = "shock"`): a blow it gives or takes may jolt whoever it is, armor or weapon between or not, and the jolt runs on through water (`rules.items.shock`); lightning does it no harm
 - Avernus: the autopilot no longer follows a quarry into deep water, nor strikes at one under it, which could ask a failing step for ever. Save "0.116.0"; seeds 1-160: 64 won / 96 died (72 / 88 before)
 
+## 0.115.1 (2026-12-17)
+
+- Nox 0.93.0: the editor's debugger stops at breakpoints in `lib/*.nox` (`turn`), Step Over over `loop->update` no longer stops in the turn fiber, `lucerna check` reports an import of the top level no script uses (Avernus's `main.nox` imported `tactics`, `machines` and `effects` for nothing: gone), the formatter keeps Windows line ends.
+- `nox-profile.json` and `lcov.info` (`--profile`, `--coverage`) are ignored by git; docs/building.md names `nox.testCommand` in the editor's settings.
+
 ## 0.115.0 (2026-12-17)
 
 - Avernus: water and lightning. Whoever comes out of water is `wet` a while: fire does not catch on it, lightning strikes it half again as hard (`rules.combat.soaked`). Lightning that strikes in water runs on through it, `rules.combat.conduct` steps, and strikes everyone standing there but whom it struck already, its caster too (`Game.conduct`); its sparks are seen running outward over the water. Lightning sets off swamp gas where it strikes (`Game.spark`)
