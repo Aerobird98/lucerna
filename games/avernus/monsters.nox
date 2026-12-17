@@ -296,10 +296,10 @@ class Monster is stats.Actor {
   }
 
   // A blow it lives through wakes its pack and shows them where it came
-  // from (stats.Actor.hurt).
+  // from (stats.Actor.hurt), if it came from anyone.
   fun struck(self, game, by) {
     self->wake(game);
-    if by.x != nil { self->spot(game, by.x, by.y); }
+    if by != nil and by.x != nil { self->spot(game, by.x, by.y); }
   }
 
   fun wake(self, game) {

@@ -88,6 +88,11 @@ def KINDS = [
   incineration = [
     category = "potion", frequency = 10, harmful = true, fire = true
   ],
+  // A storm in a flask: lightning strikes where it is drunk or shatters
+  // (Game.discharge).
+  storms = [
+    category = "potion", frequency = 8, harmful = true, shocks = true
+  ],
   darkness = [
     category = "potion", frequency = 8, gives = "darkened", turns = rules.turns.darkened
   ],
@@ -329,9 +334,11 @@ texts.dress(KINDS, "item");
 // no one, and carries its caster as far as the way is free. pulls and
 // pushes: whom it hits goes along its line, up to the caster or on away;
 // banishes: down to the next level; changes: into another kind of monster.
+// shocks: it is lightning, which water carries on and the wet feel more
+// (Game.harm and Game.conduct), and swamp gas explodes at (Game.spark).
 def BOLTS = [
   firebolt = [damage = [4, 10], fire = true, color = palette.orange2],
-  lightning = [damage = [3, 9], chains = rules.combat.links, color = palette.indigo4],
+  lightning = [damage = [3, 9], chains = rules.combat.links, shocks = true, color = palette.indigo4],
   flames = [damage = [2, 6], fire = true, pierces = true, reach = 4, color = palette.orange3],
   fireball = [damage = [3, 8], fire = true, blast = 1, color = palette.red2],
   slowness = [gives = "slowed", turns = rules.turns.slowed, color = palette.indigo2],
@@ -359,7 +366,8 @@ def COLOURS = [
   ["milky", palette.grey4], ["azure", palette.blue2], ["smoky", palette.grey1],
   ["olive", palette.lime2], ["scarlet", palette.red2], ["inky", palette.indigo1],
   ["amber", palette.gold3], ["pale", palette.green4], ["rusty", palette.orange1], ["leaden", palette.slate2],
-  ["cloudy", palette.slate3], ["mossy", palette.green1], ["emerald", palette.green3], ["lilac", palette.violet4]
+  ["cloudy", palette.slate3], ["mossy", palette.green1], ["emerald", palette.green3], ["lilac", palette.violet4],
+  ["silver", palette.slate4]
 ];
 def GEMS = [
   ["jade", palette.teal2], ["ruby", palette.red2], ["opal", palette.slate4], ["garnet", palette.pink1],
