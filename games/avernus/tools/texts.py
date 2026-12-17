@@ -188,6 +188,8 @@ def main():
             given = set(names(source, source.index("[", end)))
             for parts in keys:
                 shape = "".join(re.escape(p) if isinstance(p, str) else r"\w+" for p in parts)
+                # (A `heard` is said of one out of sight, where there is one.)
+                used.update(path for path in english if re.fullmatch(shape + r"\.heard", path))
                 for form, more in ((".you", set()), (".it", {"Actor", "actor"} | ({"verbs"} if "verb" in given else set()))):
                     hits = [path for path in english if re.fullmatch(shape + re.escape(form), path)]
                     if not hits:

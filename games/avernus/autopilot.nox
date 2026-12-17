@@ -252,7 +252,7 @@ class Run is Pilot {
     var map = game.level;
     var hero = game.hero;
     var shape = "";
-    for step in [[-1, -1], [0, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [0, 1], [1, 1]] {
+    for step in level.STEPS {
       shape ..= if map->passable(hero.x + step[0], hero.y + step[1]) and map->tile(hero.x + step[0], hero.y + step[1]) != level.SECRET_DOOR { "." } else { "#" };
     }
     // Compared from the second step on, so leaving a wall is no stop.
@@ -541,7 +541,7 @@ class Auto is Pilot {
       // Someone stands in the way out: it strikes at whoever is beside it
       // (and in reach: not under the water).
       for monster in game.monsters {
-        if monster->alive() and not monster.submerged and math.abs(monster.x - hero.x) <= 1 and math.abs(monster.y - hero.y) <= 1 {
+        if monster->alive() and not monster.submerged and level.steps(hero.x, hero.y, monster.x, monster.y) <= 1 {
           return actions.Walk(monster.x - hero.x, monster.y - hero.y);
         }
       }

@@ -5,6 +5,10 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.120.3 (2026-12-17)
+
+- Avernus code, no rule changed (the same games and messages for the same seeds): `Game.rouse` is the one rule for a noise that wakes those near and brings them to look (a howl, a bell, a barrel that breaks); `Game.told` says a key's `heard` line when the hero does not see the actor (a howl, a bell); `level.STEPS` holds the eight ways a step goes (written out five times before); every "next to each other" is `level.steps(..) <= 1`.
+
 ## 0.120.2 (2026-12-17)
 
 - Avernus code, no rule changed (the same games for the same seeds): whether a monster sees the hero (`Game.spots`) is whether it sees the hero's cell (`Game.seesCell`), or telepathy; the line of sight to the hero's cell is the hero's own view, as it was.
