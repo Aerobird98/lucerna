@@ -5,6 +5,10 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.117.1 (2026-12-17)
+
+- Nox 0.93.3: `lucerna --dap` starts the game whichever of launch and configurationDone the editor sends last.
+
 ## 0.117.0 (2026-12-17)
 
 - Avernus: an explosion bursts open the barrels it touches at once (swamp gas from one goes up next) and hurls whom it hurts and does not kill a step away from where it began, into a chasm, water or fire as well (`Game.drag` takes how far, `rules.terrain.blastPush`; `Game.smash` with no one to blame)
