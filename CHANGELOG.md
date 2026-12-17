@@ -5,6 +5,11 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.111.0 (2026-12-17)
+
+- Avernus: five more herbs, each shorter than the potion of the same: shadewort (darkened 15 turns, in crypts), glowcap (radiant 15, a mushroom of caves and hollows), nettle (weakened 10, overgrown levels), sleepcap (a small cloud of paralysis, hollows) and the rare swiftroot (hasted 5, ruins). Mushrooms (floatcap, puffball, glowcap, sleepcap: `fungus` in `level.HERBS`) grow on bare stone, without a patch of grass. Save "0.111.0"; seeds 1-160: 91 won / 69 died
+- Avernus: the autopilot puts down what weighs it down only where there is room for it (`Game.spot`, which `Game.place` uses too); a drop that found no room was asked again for ever (seed 52 hung)
+
 ## 0.110.0 (2026-12-17)
 
 - Step Back in the editor's debugger (`lucerna --dap`): `back` of `screen.run` goes back a step between frames; Avernus plays the game again to before the hero's last action and stops there, so Continue plays it again to the same breakpoints

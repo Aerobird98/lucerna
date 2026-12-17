@@ -526,7 +526,10 @@ class Auto is Pilot {
         if not items.inUse(hero, item) and (heaviest == nil or items.weightOf(item) > items.weightOf(heaviest)) { heaviest = item; }
       }
       self.doing = "shedding its load";
-      return if heaviest != nil { actions.Drop(heaviest) } else { actions.Rest() };
+      // Only where there is room to put it down (see Game.spot): a drop
+      // that fails is asked again at once, and would be for ever.
+      if heaviest != nil and game->spot(heaviest, hero.x, hero.y) != nil { return actions.Drop(heaviest); }
+      return actions.Rest();
     }
     // Hurled into deep water, it makes for the shore: no autopilot swims.
     if map->tile(hero.x, hero.y) == level.DEEP {
