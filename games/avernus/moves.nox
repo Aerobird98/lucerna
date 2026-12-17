@@ -418,8 +418,7 @@ fun steal(game, attacker, target) {
     if not items.inUse(target, item) and item != target.ranged and item != target.quiver and item.kind.category != "key" { item }
   };
   if #loose == 0 { return false; }
-  var item = game.dice->pick(loose);
-  game->take(target, item);
+  var item = game->part(target, game.dice->pick(loose));
   game->give(attacker, item);
   game->happen("steals", attacker, [target = target]);
   var name = item->name(game.lore);
