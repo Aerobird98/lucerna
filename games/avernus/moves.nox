@@ -421,6 +421,7 @@ fun steal(game, attacker, target) {
   var item = game.dice->pick(loose);
   game->take(target, item);
   game->give(attacker, item);
+  game->happen("steals", attacker, [target = target]);
   var name = item->name(game.lore);
   game->report(target, texts.fill("message.move.steal.it", [Actor = attacker.Name, name = name]), texts.fill("message.move.steal.you", [name = name, target = target.name]));
   if not attacker->heroic() { attacker.loot = true; }

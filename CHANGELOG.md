@@ -5,6 +5,10 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.111.1 (2026-12-17)
+
+- Avernus: seven more deeds, for what had none: Mirror (a bolt the hero turns back kills its caster), Stormcaller (lightning that leaps to 3 or more), Overboard (a monster dragged into a chasm or deep water), Alchemist (what a thrown potion lets out kills), Unseen (a level from the third on left without being noticed), Feast (5 pieces of meat eaten) and Recovered (the thief that robbed the hero killed by it); new events `reflects`, `chains`, `hurled`, `steals`. In 120 games of the autopilot: Alchemist 100, Recovered 91, Feast 48, Stormcaller 13, Mirror 4, Overboard 2, Unseen 1
+
 ## 0.111.0 (2026-12-17)
 
 - Avernus: five more herbs, each shorter than the potion of the same: shadewort (darkened 15 turns, in crypts), glowcap (radiant 15, a mushroom of caves and hollows), nettle (weakened 10, overgrown levels), sleepcap (a small cloud of paralysis, hollows) and the rare swiftroot (hasted 5, ruins). Mushrooms (floatcap, puffball, glowcap, sleepcap: `fungus` in `level.HERBS`) grow on bare stone, without a patch of grass. Save "0.111.0"; seeds 1-160: 91 won / 69 died
