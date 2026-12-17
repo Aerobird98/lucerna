@@ -5,6 +5,10 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.117.2 (2026-12-17)
+
+- Nox 0.93.3: `lucerna --dap` starts the game whichever of launch and configurationDone the editor sends last.
+
 ## 0.117.1 (2026-12-17)
 
 - Avernus sights: a condition that comes over someone shows "‼" on it in the condition's own colour, the first turn only (one rule for all; the gold sign of fear was the only one before); ripples ("~") ring whoever goes into or out of deep water, and an eel that goes under or comes up; a trap that goes off shows its sign; a pod that bursts throws drops in its colour (`Game.drops`, shared with the drops of a death)
