@@ -136,6 +136,19 @@ class Script {
     // [io] must outlive the Script. Null: no debugger.
     void setDebugIO(const NoxDebugIO *io) { debugIO_ = io; }
 
+    // Where the errors of the scripts go (a NoxErrorType, the chunk, the
+    // line and the message, as Nox reports them), instead of standard
+    // error; error() still has them. None: standard error.
+    using ErrorHook = std::function<void(int, const char *, int, const char *)>;
+    void setErrorHook(ErrorHook hook) { errorHook_ = std::move(hook); }
+
+    // A VM for the script [main], made as load() makes it (the engine's
+    // modules, imports beside it) but with nothing run yet: for a test
+    // runner (main.cpp --test), which runs the script and its tests in it.
+    // The Script owns it until the next load or its end. Null if it
+    // cannot be made; error() says why.
+    NoxVM *prepare(const std::filesystem::path &main);
+
     // Where what the scripts print goes; by default standard output.
     void setPrinter(std::function<void(const char *)> printer) { printer_ = std::move(printer); }
 
@@ -271,6 +284,7 @@ class Script {
     bool profile_ = false;
     const NoxDebugIO *debugIO_ = nullptr;  // The debugger's, from the next load on; null: none.
     std::function<void(const char *)> printer_;
+    ErrorHook errorHook_;
     bool quit_ = false;
     bool echo_ = true;
 };

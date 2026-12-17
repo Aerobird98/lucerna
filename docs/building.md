@@ -25,6 +25,7 @@ without the window and SDL, which is all the core's tests need.
 ```
 lucerna [game] [--frames N] [--store DIR] [--profile] [--coverage FILE] [--debug]
 lucerna --dap
+lucerna --test FILE[:NAME]...
 lucerna check GAME
 ```
 
@@ -72,6 +73,15 @@ with the Nox extension (0.7.0 on), a `launch.json` such as
 ```
 
 runs it on F5 (`lucerna.exe` on Windows).
+
+`lucerna --test` runs tests as `nox -t` does (Nox's test runner: the
+functions named `test...` of each file, see Nox's
+[building](https://github.com/Aerobird98/nox/blob/master/docs/building.md#testing)),
+but in a VM made as a game's is, so `screen`, `rl`, the store and the
+engine's library are there and a test can import a game's modules:
+`lucerna --test games/avernus/level_test.nox`. In VS Code the Testing view
+runs them with it when `"nox.testCommand"` names the lucerna program
+(extension 0.9.0). Not on Android.
 
 `import name;` in a game's scripts loads `name.nox` beside the main
 script, and `import folder.name;` loads `folder/name.nox`. The engine's
