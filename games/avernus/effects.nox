@@ -46,7 +46,7 @@ def EFFECTS = [
         filled += 1;
       }
       if staff.kind.category == "wand" {
-        staff.count += rules.items.wand.recharged;
+        staff.charges += rules.items.wand.recharged;
         filled += 1;
       }
     }
@@ -59,7 +59,7 @@ def EFFECTS = [
   enchanting = fun(game, actor, item, target) {
     if target != nil {
       // A wand has no level: it gets charges.
-      if target.kind.category == "wand" { target.count += rules.items.wand.enchanted; } else { target.enchant += 1; }
+      if target.kind.category == "wand" { target.charges += rules.items.wand.enchanted; } else { target.enchant += 1; }
       if target.kind.category == "staff" { target.charges += 1; }
       stats.refresh(actor);
       game->told(actor, "message.magic.enchant", [name = target.kind.name]);

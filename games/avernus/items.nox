@@ -21,18 +21,19 @@ def IMMOBILE = rules.load.immobile;
 // whose kinds have none of their own (a potion and a scroll take one of
 // several by their look: ui.itemLook). Of what is used up or let off:
 // `verb` (a text under "verb"), `sound`, and `spent` when using one is
-// the end of it.
+// the end of it. `stacks`: those of one kind lie in one heap and take
+// one place in the backpack (see stacks).
 def CATEGORIES = [
-  potion = [use = "drink", verb = "drink", sound = "drink", spent = true],
-  scroll = [use = "read", verb = "read", sound = "read", spent = true],
+  potion = [use = "drink", verb = "drink", sound = "drink", spent = true, stacks = true],
+  scroll = [use = "read", verb = "read", sound = "read", spent = true, stacks = true],
   staff = [use = "cast", verb = "raise", sound = "zap", sign = "º"],
   wand = [use = "cast", verb = "point", sound = "zap", sign = "î"],
   weapon = [use = "wield"],
   armour = [use = "wear"],
   ring = [use = "putOn", sign = "ï"],
   key = [use = "use", sign = "Σ"],
-  ammo = [use = "quiver"],
-  food = [use = "eat"]
+  ammo = [use = "quiver", stacks = true],
+  food = [use = "eat", spent = true, stacks = true]
 ];
 
 // A kind may have a `sign` of its own, [sign, colour].
@@ -170,25 +171,25 @@ def KINDS = [
     category = "staff", frequency = 2, bolt = "blink"
   ],
   slowwand = [
-    category = "wand", frequency = 3, bolt = "slowness", harmful = true, count = [3, 5]
+    category = "wand", frequency = 3, bolt = "slowness", harmful = true, charges = [3, 5]
   ],
   negationwand = [
-    category = "wand", frequency = 2, bolt = "negation", count = [3, 5]
+    category = "wand", frequency = 2, bolt = "negation", charges = [3, 5]
   ],
   beckonwand = [
-    category = "wand", frequency = 2, bolt = "beckon", harmful = true, count = [3, 5]
+    category = "wand", frequency = 2, bolt = "beckon", harmful = true, charges = [3, 5]
   ],
   repelwand = [
-    category = "wand", frequency = 2, bolt = "repel", harmful = true, count = [3, 5]
+    category = "wand", frequency = 2, bolt = "repel", harmful = true, charges = [3, 5]
   ],
   banishwand = [
-    category = "wand", frequency = 2, bolt = "banish", harmful = true, count = [2, 4]
+    category = "wand", frequency = 2, bolt = "banish", harmful = true, charges = [2, 4]
   ],
   fireballwand = [
-    category = "wand", frequency = 2, bolt = "fireball", harmful = true, count = [2, 4]
+    category = "wand", frequency = 2, bolt = "fireball", harmful = true, charges = [2, 4]
   ],
   polywand = [
-    category = "wand", frequency = 2, bolt = "polymorph", count = [3, 5]
+    category = "wand", frequency = 2, bolt = "polymorph", charges = [3, 5]
   ],
   // A ring is a suffix (see magic.nox) and an enchantment.
   stealth = [category = "ring", frequency = 5],
@@ -236,15 +237,15 @@ def KINDS = [
   // `thrown` damage when thrown and lie where they land, and carry no
   // magic. In the hand they are poor.
   knives = [
-    category = "weapon", sign = ["á", palette.slate4], strength = 10, weight = 0.5, article = "a ", frequency = 3,
+    category = "weapon", sign = ["á", palette.slate4], strength = 10, weight = 0.1, article = "a ", frequency = 3,
     damage = [1, 3], accuracy = 100, thrown = [2, 4], count = [3, 6]
   ],
   spears = [
-    category = "weapon", sign = ["í", palette.slate4], strength = 12, weight = 1, article = "a ", frequency = 2,
+    category = "weapon", sign = ["í", palette.slate4], strength = 12, weight = 0.3, article = "a ", frequency = 2,
     damage = [2, 4], accuracy = 90, thrown = [3, 6], count = [2, 4]
   ],
   javelins = [
-    category = "weapon", sign = ["í", palette.orange1], strength = 13, weight = 2, article = "a ", frequency = 1,
+    category = "weapon", sign = ["í", palette.orange1], strength = 13, weight = 1.5, article = "a ", frequency = 1,
     damage = [2, 5], accuracy = 85, thrown = [5, 9], count = [1, 2]
   ],
   // What shoots (see loaded and game.shoot): a weapon poor in the hand,
@@ -475,7 +476,14 @@ fun shotOf(item, strength) {
 fun accuracyOf(item, strength) { return math.round(magic.accuracy(item, item.kind.accuracy * bonus(item, strength))); }
 fun armourOf(item, strength) { return math.max(0, math.round(magic.armour(item, item.kind.armour + enchantOf(item, strength)))); }
 
-fun weightOf(item) { return magic.weight(item, if item.kind.weight != nil { item.kind.weight } else { WEIGHTS[item.kind.category] }); }
+// What an item weighs: a heap, as many as are in it.
+fun weightOf(item) { return item.count * magic.weight(item, if item.kind.weight != nil { item.kind.weight } else { WEIGHTS[item.kind.category] }); }
+
+// Whether those of a kind stack: lie in one heap, one place in the
+// backpack. They are alike to the last (a potion's or scroll's look is
+// its kind's), unlike a weapon of its own magic or a wand of its own
+// charges. What comes in numbers (a kind's `count`) stacks too.
+fun stacks(kind) { return kind.count != nil or CATEGORIES[kind.category].stacks == true; }
 
 // What an actor carries all together.
 fun load(actor) {
@@ -544,17 +552,17 @@ class Item {
   var vault;             // One of a vault's things: the place of the vault in
                          // the level's machines, plus 1.
   var trap;              // The same of the machine whose trap taking it springs.
-  var count = 1;         // How many of them it is: what is shot comes in numbers.
-                         // Of a wand, the charges it has left.
-  var charges = 0;       // Of a staff: those it has now, of as many as its
-                         // level (its enchant),
+  var count = 1;         // How many of them it is, of what stacks.
+  var charges = 0;       // Of a wand, the charges it has left. Of a staff:
+                         // those it has now, of as many as its level (its
+                         // enchant),
   var wait = 0;          // and the turns until the next one is back.
 
   fun init(self, key) {
     self.key = key;
     self.kind = KINDS[key];
     if self.kind.category == "ring" { self.suffix = key; }
-    if self.kind.category == "key" or self.kind.count != nil { self.revealed = true; }  // Nothing to learn about.
+    if self.kind.category == "key" or stacks(self.kind) { self.revealed = true; }  // Nothing to learn about.
     self.strength = self.kind.strength;
     if self.kind.category == "staff" {
       self.enchant = rules.items.staff;
@@ -583,11 +591,14 @@ class Item {
     var known = lore->knows(self.key);
     // What it looks like to one who does not know it: "an oak", "a pink".
     var look = fun() { return texts.article(texts.get("look.%(lore.looks[self.key][0])")); };
+    var many = self.count > 1;
     match kind.category {
       "potion" {
+        if many { return if known { texts.fill("naming.potion.knownMany", [count = self.count, kind = kind.name]) } else { texts.fill("naming.potion.unknownMany", [count = self.count, look = texts.get("look.%(lore.looks[self.key][0])")]) }; }
         return if known { texts.fill("naming.potion.known", [kind = kind.name]) } else { texts.fill("naming.potion.unknown", [look = look()]) };
       }
       "scroll" {
+        if many { return if known { texts.fill("naming.scroll.knownMany", [count = self.count, kind = kind.name]) } else { texts.fill("naming.scroll.unknownMany", [count = self.count, title = lore.looks[self.key][0]]) }; }
         return if known { texts.fill("naming.scroll.known", [kind = kind.name]) } else { texts.fill("naming.scroll.unknown", [title = lore.looks[self.key][0]]) };
       }
       "staff" {
@@ -598,7 +609,7 @@ class Item {
       "wand" {
         var what = if known { texts.fill("naming.wand.known", [kind = kind.name]) } else { texts.fill("naming.wand.unknown", [look = look()]) };
         // What is left in one shows once it is known what it is.
-        return if known { texts.fill("naming.wand.left", [what = what, count = self.count]) } else { what };
+        return if known { texts.fill("naming.wand.left", [what = what, count = self.charges]) } else { what };
       }
       "ring" {
         if not known { return texts.fill("naming.ring.unknown", [look = look()]); }
@@ -607,7 +618,7 @@ class Item {
         return texts.fill("naming.ring.revealed", [enchant = "%(sign)%(self.enchant)", kind = kind.name]);
       }
     }
-    if kind.count != nil and kind.category != "wand" {
+    if stacks(kind) {
       if self.count == 1 { return texts.article(kind.name); }
       return texts.fill("naming.many", [count = self.count, names = if kind.plural != nil { kind.plural } else { texts.plural(kind.name) }]);
     }
@@ -720,7 +731,7 @@ fun boltOf(item) {
 fun charged(item) {
   match item.kind.category {
     "staff" { return item.charges > 0; }
-    "wand" { return item.count > 0; }
+    "wand" { return item.charges > 0; }
   }
   return true;
 }
@@ -811,7 +822,7 @@ fun choose(actor) {
         if item.key == "recharging" and actor.lore->knows("recharging") {
           for staff in actor.backpack {
             if staff.kind.category == "staff" and staff.charges <= 0 { return item; }
-            if staff.kind.category == "wand" and staff.count <= 0 { return item; }
+            if staff.kind.category == "wand" and staff.charges <= 0 { return item; }
           }
         }
       }
@@ -937,7 +948,8 @@ fun random(dice, depth, kinds, only) {
         "ring" {
           item.enchant = dice->int(rules.items.enchant[0], rules.items.enchant[1]) * (if dice->chance(rules.items.ringCursed) { -1 } else { 1 });
         }
-        "ammo", "wand" { item.count = dice->int(kind.count[0], kind.count[1]); }
+        "ammo" { item.count = dice->int(kind.count[0], kind.count[1]); }
+        "wand" { item.charges = dice->int(kind.charges[0], kind.charges[1]); }
       }
       return item;
     }
@@ -946,7 +958,7 @@ fun random(dice, depth, kinds, only) {
 
 return [
   against = against, breakerOf = breakerOf, CATEGORIES = CATEGORIES, KINDS = KINDS, COLOURS = COLOURS, Item = Item, Lore = Lore, random = random, keyOf = keyOf, choose = choose, gamble = gamble, prize = prize, missile = missile,
-  BOLTS = BOLTS, boltOf = boltOf, staffOf = staffOf, getaway = getaway, rout = rout, recharge = recharge, target = target, inUse = inUse, weightOf = weightOf, load = load,
+  BOLTS = BOLTS, boltOf = boltOf, staffOf = staffOf, getaway = getaway, rout = rout, recharge = recharge, target = target, inUse = inUse, weightOf = weightOf, stacks = stacks, load = load,
   fits = fits, loaded = loaded, shotOf = shotOf, thrownOf = thrownOf,
   canCarry = canCarry, burdens = burdens, immobile = immobile, damageOf = damageOf, accuracyOf = accuracyOf, armourOf = armourOf
 ];
