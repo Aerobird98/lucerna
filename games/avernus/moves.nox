@@ -124,13 +124,7 @@ class Howl {
   }
   fun perform(self, game, actor) {
     game->told(actor, "message.move.howl", [=]);
-    if not actor->heroic() and not game->sees(actor) { game->say(texts.get("message.move.howl.heard")); }
-    for monster in game.monsters {
-      if monster != actor and monster->alive() and level.steps(actor.x, actor.y, monster.x, monster.y) <= HOWL {
-        if monster.asleep { monster->wake(game); }
-        monster->spot(game, self.x, self.y);
-      }
-    }
+    game->rouse(actor, actor.x, actor.y, HOWL, [self.x, self.y]);
     return turn.succeed();
   }
 }
