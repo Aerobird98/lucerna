@@ -35,7 +35,7 @@ def CONDITIONS = [
   ],
   hasted = [
     good = true, color = palette.sky3, mods = [speed = ["times", 2]], against = "slowed",
-    
+
   ],
   slowed = [
     good = false, color = palette.slate2, mods = [speed = ["times", 0.5]], against = "hasted"
@@ -51,39 +51,39 @@ def CONDITIONS = [
   ],
   blinded = [
     good = false, color = palette.grey2, mods = [sight = ["times", 0], darkvision = ["times", 0]], against = "telepathic",
-    
+
   ],
   darkened = [
     good = true, color = palette.indigo2, mods = [light = ["times", 0], darkvision = ["plus", 2]], against = "radiant",
-    
+
   ],
   // Only what it looks like changes (see Game.dream and draw in main.nox).
   hallucinating = [
     good = false, color = palette.magenta3, mods = [=],
-    
+
   ],
   brave = [
     good = true, color = palette.orange3, mods = [curiosity = ["plus", 1]], against = "frightened",
-    
+
   ],
   // The four below are each against one above: what one of a pair does,
   // the other undoes. The frightened strike no blow (actions.Attack) and
   // run if they can (monsters.nox, autopilot.nox).
   frightened = [
     good = false, color = palette.yellow3, mods = [curiosity = ["plus", -1]], against = "brave",
-    
+
   ],
   radiant = [
     good = false, color = palette.yellow4, mods = [light = ["plus", 4], stealth = ["times", 2]], glow = palette.gold4, against = "darkened",
-    
+
   ],
   mending = [
     good = true, color = palette.green4, mods = [=], heal = 1, against = "poisoned",
-    
+
   ],
   weakened = [
     good = false, color = palette.stone2, mods = [strength = ["plus", -2]],
-    
+
   ],
   // Swims (Actor.swims): deep water is a way like any other, and takes
   // nothing of what is carried.
@@ -99,7 +99,7 @@ def CONDITIONS = [
   // main.nox): the blind have it taken from them, and it opens their eyes.
   telepathic = [
     good = true, color = palette.magenta2, mods = [=], against = "blinded",
-    
+
   ]
 ];
 // The words of these are texts ("condition" of texts.nox), put on them here
@@ -116,9 +116,9 @@ class Actor is turn.Actor {
   var name, Name, accuracy, defense, damage;
   var hitVerb, missVerb, killVerb;
   var base, lore, curiosity;
-  var strength, stealth, regen, awareness, wisdom, sight, darkvision, light, glow, load;   // See refresh.
-  var weapon, armour;   // Items of the pack, or nil.
-  var ranged, quiver;   // What it shoots with, and what it shoots (items.loaded).
+  var strength, stealth, regen, awareness, wisdom, sight, darkvision, light, glow, load;  // See refresh.
+  var weapon, armour;                                                                     // Items of the pack, or nil.
+  var ranged, quiver;                                                                     // What it shoots with, and what it shoots (items.loaded).
   var rings = [];
   var backpack = [];
   var conditions = [];
@@ -126,7 +126,7 @@ class Actor is turn.Actor {
   var watched = [=];    // How often each move was seen made.
   var cooldowns = [=];  // Turn by turn of its own, when each move is ready again.
   var turns = 0;
-  var killer;           // Who or what brought its health to nothing.
+  var killer;  // Who or what brought its health to nothing.
 
   fun alive(self) { return self.hp > 0; }
   // Whether it is a hero: one that monsters are against, played by

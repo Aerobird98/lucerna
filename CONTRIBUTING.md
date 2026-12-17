@@ -72,6 +72,9 @@ come last, after a blank line.
 - C++20. Nox itself stays C99 and is used through `include/nox.h` only.
 - Formatting is defined by `.clang-format`, the same as Nox's. Run
   `clang-format` on the files you touch.
+- Nox scripts (the library, the games, the tests) are written the one way
+  `nox -f` writes them: `python3 extern/nox/tools/format.py --root .
+  build/extern/nox/nox` formats them all, and ctest's `format` checks it.
 - Types are `CamelCase`, functions and variables `camelCase`, private
   members end in `_`, constants are `kCamelCase`. Everything is in the
   namespace `lucerna`.

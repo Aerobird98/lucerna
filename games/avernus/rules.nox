@@ -14,209 +14,209 @@
 // The hero at the start (stats.nox has what everyone starts from).
 def HERO = [
   hp = 40, accuracy = 100, damage = [1, 3], defense = 0, strength = 12,
-  curiosity = 0.5, // How readily it tries what it does not know, chooses
-                   // and looks for what is hidden: 0 never does (see PILOT).
-  light = 7        // How far its lamp shines.
+  curiosity = 0.5,  // How readily it tries what it does not know, chooses
+                    // and looks for what is hidden: 0 never does (see PILOT).
+  light = 7         // How far its lamp shines.
 ];
 
 // Blows, throws and what a weapon or an armour adds to them.
 def COMBAT = [
-  dodge = 0.986,       // A blow's chance to hit, times this for every point of defense.
-  armour = 10,         // Points of defense for a point of armour.
-  enchant = 1.065,     // Damage and accuracy, times this for every point of enchantment.
-  lack = 2.5,          // Points of enchantment lost for a point of strength short,
-  spare = 0.25,        // and won for a point of strength to spare.
-  familiar = 300,      // Turns of use until a weapon or an armour is known.
-  stumble = 0.5,       // The chance that one confused steps another way.
-  fall = [2, 5],       // The damage of a fall down a chasm.
-  links = 3,           // How many times lightning leaps on,
-  leap = 3,            // and how many steps a leap may be.
-  shove = 4,           // How many steps a bolt of repulsion hurls.
-  throwRange = 10      // How far, in steps, an item flies.
+  dodge = 0.986,    // A blow's chance to hit, times this for every point of defense.
+  armour = 10,      // Points of defense for a point of armour.
+  enchant = 1.065,  // Damage and accuracy, times this for every point of enchantment.
+  lack = 2.5,       // Points of enchantment lost for a point of strength short,
+  spare = 0.25,     // and won for a point of strength to spare.
+  familiar = 300,   // Turns of use until a weapon or an armour is known.
+  stumble = 0.5,    // The chance that one confused steps another way.
+  fall = [2, 5],    // The damage of a fall down a chasm.
+  links = 3,        // How many times lightning leaps on,
+  leap = 3,         // and how many steps a leap may be.
+  shove = 4,        // How many steps a bolt of repulsion hurls.
+  throwRange = 10   // How far, in steps, an item flies.
 ];
 
 // What is seen, heard, smelt and found.
 def SENSES = [
-  far = 20,            // No one sees farther than this.
-  lit = 0.3,           // How bright a cell must be to be seen from afar.
-  swallowed = 0.4,     // What is left of one's own light in a dark room.
-  noise = 14,          // How far, in steps, a monster hears the hero (Brogue's
-                       // stealth range): half that resting or searching,
-                       // twice that fighting.
+  far = 20,         // No one sees farther than this.
+  lit = 0.3,        // How bright a cell must be to be seen from afar.
+  swallowed = 0.4,  // What is left of one's own light in a dark room.
+  noise = 14,       // How far, in steps, a monster hears the hero (Brogue's
+                    // stealth range): half that resting or searching,
+                    // twice that fighting.
   fighting = 2, resting = 0.5,
-  wake = 0.25,         // The chance a turn that one asleep wakes to the noise.
-  itemSight = 7,       // How far a monster goes for an item it sees.
-  scent = 2,           // How far around the hero its scent lies,
-  scentAge = 10,       // and how much older a turn makes it than a step away.
-  search = [radius = 7, turns = 5],          // Searching: how far, and for how long.
-  glance = [radius = 2, chance = 0.15]       // The search every turn does by itself.
+  wake = 0.25,                          // The chance a turn that one asleep wakes to the noise.
+  itemSight = 7,                        // How far a monster goes for an item it sees.
+  scent = 2,                            // How far around the hero its scent lies,
+  scentAge = 10,                        // and how much older a turn makes it than a step away.
+  search = [radius = 7, turns = 5],     // Searching: how far, and for how long.
+  glance = [radius = 2, chance = 0.15]  // The search every turn does by itself.
 ];
 
 // What is carried: what a thing weighs if its kind does not say, and what
 // a point of load over one's strength does.
 def LOAD = [
   weights = [food = 0.2, potion = 0.2, scroll = 0.1, ring = 0.05, key = 0.05, ammo = 0.5, staff = 1, wand = 0.2],
-  slow = 0.9,          // Speed, times this for every point over,
-  loud = 0.1,          // and this much more noise.
-  immobile = 1.5,      // At this many times its strength, no one moves.
-  rings = 2            // Rings worn at once.
+  slow = 0.9,      // Speed, times this for every point over,
+  loud = 0.1,      // and this much more noise.
+  immobile = 1.5,  // At this many times its strength, no one moves.
+  rings = 2        // Rings worn at once.
 ];
 
 // How many turns things last (a potion's condition, a blow's, a gas's).
 def TURNS = [
   brave = 100, hasted = 25, darkened = 50, hallucinating = 150, blinded = 10,
   telepathic = 300, gilled = 40, floating = 30, frightened = 15, radiant = 50, mending = 20, weakened = 40,
-  slowed = 15,         // By a bolt of slowness.
-  burning = 3,         // Each time fire touches.
-  gas = 10,            // The most a breath of gas gives.
-  poisoned = 3,        // By a poisoned blow.
-  venom = 8,           // By a bolt of venom.
-  runic = 10,          // By a runic that leaves a condition,
-  paralysed = 5        // but paralysis.
+  slowed = 15,   // By a bolt of slowness.
+  burning = 3,   // Each time fire touches.
+  gas = 10,      // The most a breath of gas gives.
+  poisoned = 3,  // By a poisoned blow.
+  venom = 8,     // By a bolt of venom.
+  runic = 10,    // By a runic that leaves a condition,
+  paralysed = 5  // but paralysis.
 ];
 
 // Fire and gas.
 def TERRAIN = [
-  podReach = 12,       // From how many steps off the hurt go for a pod that heals.
-  swept = 0.5,         // The chance a step in deep water takes something carried and not in use
-                       // from one that does not swim,
-  drift = 0.5,         // and the chance each turn that what floats there moves on.
-  least = 0.3,         // Less gas than this in a cell is gone.
-  breathed = 1,        // Gas from this much on does something.
-  spill = 200,         // How much gas a potion lets out.
-  grassFire = [3, 5],  // Turns grass burns,
-  floorFire = [1, 2],  // and bare floor, of what is thrown on it.
-  spread = 0.35,       // The chance for fire to catch the grass next to it.
-  puff = [chance = 0.08, volume = 8],   // Of a vent, every turn.
-  blast = [3, 9],      // The damage of a cell of exploding gas.
-  trapGas = 60,        // How much gas a trap in the floor lets out,
-  boltGas = 80,        // and a bolt, where it ends.
-  chest = [locked = 2],   // How many things a locked chest keeps (another keeps one).
-  blood = [at = 2, fresh = 40],   // Of blood: one at a health this many times less than whole
-                                  // bleeds at every step, and for how many turns the hero's
-                                  // tells a monster that finds it of the hero.
-  cask = [gas = 40, noise = 7]   // Of a barrel broken: the gas of one that holds
-                       // gas, and how far the crash is heard.
+  podReach = 12,                       // From how many steps off the hurt go for a pod that heals.
+  swept = 0.5,                         // The chance a step in deep water takes something carried and not in use
+                                       // from one that does not swim,
+  drift = 0.5,                         // and the chance each turn that what floats there moves on.
+  least = 0.3,                         // Less gas than this in a cell is gone.
+  breathed = 1,                        // Gas from this much on does something.
+  spill = 200,                         // How much gas a potion lets out.
+  grassFire = [3, 5],                  // Turns grass burns,
+  floorFire = [1, 2],                  // and bare floor, of what is thrown on it.
+  spread = 0.35,                       // The chance for fire to catch the grass next to it.
+  puff = [chance = 0.08, volume = 8],  // Of a vent, every turn.
+  blast = [3, 9],                      // The damage of a cell of exploding gas.
+  trapGas = 60,                        // How much gas a trap in the floor lets out,
+  boltGas = 80,                        // and a bolt, where it ends.
+  chest = [locked = 2],                // How many things a locked chest keeps (another keeps one).
+  blood = [at = 2, fresh = 40],        // Of blood: one at a health this many times less than whole
+                                       // bleeds at every step, and for how many turns the hero's
+                                       // tells a monster that finds it of the hero.
+  cask = [gas = 40, noise = 7]         // Of a barrel broken: the gas of one that holds
+  // gas, and how far the crash is heard.
 ];
 
 // The levels (level.nox has the pools, the marks and the lights).
 def LEVELS = [
-  width = 119, height = 59,   // Any odd size; the view follows the hero.
+  width = 119, height = 59,  // Any odd size; the view follows the hero.
   depths = 8,
-  roomTries = 20,      // A room is tried for every so many cells of the level,
-  roomSize = 5,        // of at most this many steps of two cells a side.
-  secret = 0.15,       // The chance of a door being secret, where it may be.
-  traps = [2, 5],      // Traps in the floor of the first level and of the last,
-  trapTries = 40,      // the cells tried for each,
-  trapFar = 6,         // none this near where the level is entered.
-  ashore = 12,         // How far around one hurled into deep water looks for dry land.
-  swum = 2,            // What a step through deep water costs the path of one that swims,
-  shunned = 12,        // and what a step onto one that is found costs a path.
-  tuft = [reach = 2, thin = 0.5],   // The grass about a herb: how far it lies, and the chance of
-                       // a cell of it more than a step from the stalk.
-  quarters = [2, 3],   // How many quarters a level is cut into, side by side,
-  cut = 8,             // and how far off an even share a cut may lie.
-  caves = 0.12,        // Of a room being a cave,
-  planned = 0.35,      // and of it being one drawn by hand (rooms.nox).
-  loop = 40,           // A door makes a loop where the way round is this long.
-  shrink = [1, 0.8, 0.6, 0.45, 0.33],   // The sizes a pool is tried at,
-  poolTries = 8,       // the places tried for each,
-  poolShift = 3,       // and how far off the middle of its room it may lie.
-  items = [rooms = 6, more = 1],        // An item for every so many rooms, and these more.
+  roomTries = 20,                  // A room is tried for every so many cells of the level,
+  roomSize = 5,                    // of at most this many steps of two cells a side.
+  secret = 0.15,                   // The chance of a door being secret, where it may be.
+  traps = [2, 5],                  // Traps in the floor of the first level and of the last,
+  trapTries = 40,                  // the cells tried for each,
+  trapFar = 6,                     // none this near where the level is entered.
+  ashore = 12,                     // How far around one hurled into deep water looks for dry land.
+  swum = 2,                        // What a step through deep water costs the path of one that swims,
+  shunned = 12,                    // and what a step onto one that is found costs a path.
+  tuft = [reach = 2, thin = 0.5],  // The grass about a herb: how far it lies, and the chance of
+  // a cell of it more than a step from the stalk.
+  quarters = [2, 3],                   // How many quarters a level is cut into, side by side,
+  cut = 8,                             // and how far off an even share a cut may lie.
+  caves = 0.12,                        // Of a room being a cave,
+  planned = 0.35,                      // and of it being one drawn by hand (rooms.nox).
+  loop = 40,                           // A door makes a loop where the way round is this long.
+  shrink = [1, 0.8, 0.6, 0.45, 0.33],  // The sizes a pool is tried at,
+  poolTries = 8,                       // the places tried for each,
+  poolShift = 3,                       // and how far off the middle of its room it may lie.
+  items = [rooms = 6, more = 1],       // An item for every so many rooms, and these more.
   packs = [rooms = 8, depth = 1],      // A pack of monsters for every so many rooms, and these a depth.
-  spawnTries = 10,     // Cells tried for a monster of a pack.
-  carries = 0.5,       // The chance that a monster that can starts with an item.
-  open = 6             // Open cells around one for a machine to count it as open.
+  spawnTries = 10,                     // Cells tried for a monster of a pack.
+  carries = 0.5,                       // The chance that a monster that can starts with an item.
+  open = 6                             // Open cells around one for a machine to count it as open.
 ];
 
 // What monsters do (their breeds say what each can).
 def MONSTERS = [
-  fleeAt = 2,          // One that flees does so at 1/fleeAt of its health.
-  safety = -1.2,       // Fleeing: Brogue's weight of the way away.
-  regroup = [near = 2, chance = 0.5],   // A pack waits for its leader this near, this often.
-  throws = 0.5,        // The chance a turn that one that can throws something.
-  keeps = 0.5,         // The chance a turn that one that keeps its distance steps back.
-  howl = 14,           // How far a howl carries, in steps.
-  rally = 2            // A pack goes to a mate that flees until this near.
+  fleeAt = 2,                          // One that flees does so at 1/fleeAt of its health.
+  safety = -1.2,                       // Fleeing: Brogue's weight of the way away.
+  regroup = [near = 2, chance = 0.5],  // A pack waits for its leader this near, this often.
+  throws = 0.5,                        // The chance a turn that one that can throws something.
+  keeps = 0.5,                         // The chance a turn that one that keeps its distance steps back.
+  howl = 14,                           // How far a howl carries, in steps.
+  rally = 2                            // A pack goes to a mate that flees until this near.
 ];
 
 // What the hero's pilots do, and anyone who chooses for itself.
 def PILOT = [
-  blink = 3,           // One that runs blinks only to get this many steps farther.
-  healAt = 3,          // Drinks known healing at 1/healAt of its health,
-  fleeAt = 4,          // flees, or drinks the unknown, at 1/fleeAt,
-  restBelow = 0.7,     // and rests when below this much of it.
-  casks = 0.75,        // Breaks barrels, loud as that is, with this much of it or more.
-  gamble = 10,         // Calm and whole, tries the unknown one turn in this many, times its curiosity.
-  hunts = 24,          // Places it searches for what is hidden, times its curiosity,
-  apart = 7,           // each at least this far from the others.
-  stand = 6,           // How far it goes for a narrow place to fight more than one from,
-  wait = 8,            // and the turns it waits there for them to come.
-  leave = 12,          // How far it looks for a cell free of gas and fire.
-  narrow = 2,          // A place is narrow with this many open cells around it, or fewer.
-  prize = [better = 3, ring = 2, other = 1, worse = 0.5],   // What it takes of a choice: a weapon or
-                       // an armour better than its own, a ring, any other thing, a worse one.
-  aim = 2              // It walks to where it saw its enemy until this near, or the enemy this far from there.
+  blink = 3,                                               // One that runs blinks only to get this many steps farther.
+  healAt = 3,                                              // Drinks known healing at 1/healAt of its health,
+  fleeAt = 4,                                              // flees, or drinks the unknown, at 1/fleeAt,
+  restBelow = 0.7,                                         // and rests when below this much of it.
+  casks = 0.75,                                            // Breaks barrels, loud as that is, with this much of it or more.
+  gamble = 10,                                             // Calm and whole, tries the unknown one turn in this many, times its curiosity.
+  hunts = 24,                                              // Places it searches for what is hidden, times its curiosity,
+  apart = 7,                                               // each at least this far from the others.
+  stand = 6,                                               // How far it goes for a narrow place to fight more than one from,
+  wait = 8,                                                // and the turns it waits there for them to come.
+  leave = 12,                                              // How far it looks for a cell free of gas and fire.
+  narrow = 2,                                              // A place is narrow with this many open cells around it, or fewer.
+  prize = [better = 3, ring = 2, other = 1, worse = 0.5],  // What it takes of a choice: a weapon or
+  // an armour better than its own, a ring, any other thing, a worse one.
+  aim = 2  // It walks to where it saw its enemy until this near, or the enemy this far from there.
 ];
 
 // The items found: enchantment, prefixes, suffixes and runics.
 def ITEMS = [
-  enchanted = 0.6,     // The chance a weapon or an armour is enchanted,
-  enchant = [1, 3],    // by how much,
-  cursed = 0.4,        // and how often for the worse;
-  ringCursed = 0.33,   // a ring always is, this often for the worse.
-  weakWeapon = [most = 0.9, damage = 30],   // The weaker the kind, the likelier a good suffix:
-  weakArmour = 9.5,                         // 1 - damage / 30, or 1 - armour / 9.5.
-  teleport = 8,        // How many places a scroll of teleportation picks the farthest of.
-  slide = 3,           // How far, in steps, a thing slides to find a free cell.
-  meat = [heal = 8, chance = 0.08],   // What a piece of meat heals, and the chance that a
-                                     // monster of flesh leaves one when it dies.
-  life = [gain = 5, every = 2, tries = 40],   // What a potion of life adds to the most health one can
-                                  // have, and on every which level one surely lies.
-  staff = 2,           // The level a staff is found at: its charges.
-  staffPower = 0.25,   // How much stronger every level above that makes its bolt.
-  wand = [recharged = 1, enchanted = 2],   // The charges a wand gets from a scroll of
-                       // recharging, and from one of enchanting read on it.
-  recharge = 500,      // Turns for a charge of a staff to come back, divided by its level.
-  prefix = 0.2,        // The chance of a prefix,
-  badSuffix = 0.33,    // and of a bad suffix on what is enchanted for the worse.
-  runicDamage = [most = 0.99, damage = 18], // A runic works less often on a heavy weapon.
-  badRunic = 0.15,     // How often a cursed runic works, as in Brogue.
-  mercy = 0.5,         // How much of its health a weapon of mercy gives back to the one it hits.
-  burden = 0.1,        // The chance a blow makes an armour of burden heavier.
-  reflect = 0.85,      // A bolt passes reflection with this chance for each point.
-  thorns = 10          // An armour of thorns gives back damage * enchantment / this.
+  enchanted = 0.6,                         // The chance a weapon or an armour is enchanted,
+  enchant = [1, 3],                        // by how much,
+  cursed = 0.4,                            // and how often for the worse;
+  ringCursed = 0.33,                       // a ring always is, this often for the worse.
+  weakWeapon = [most = 0.9, damage = 30],  // The weaker the kind, the likelier a good suffix:
+  weakArmour = 9.5,                        // 1 - damage / 30, or 1 - armour / 9.5.
+  teleport = 8,                            // How many places a scroll of teleportation picks the farthest of.
+  slide = 3,                               // How far, in steps, a thing slides to find a free cell.
+  meat = [heal = 8, chance = 0.08],        // What a piece of meat heals, and the chance that a
+  // monster of flesh leaves one when it dies.
+  life = [gain = 5, every = 2, tries = 40],  // What a potion of life adds to the most health one can
+  // have, and on every which level one surely lies.
+  staff = 2,                              // The level a staff is found at: its charges.
+  staffPower = 0.25,                      // How much stronger every level above that makes its bolt.
+  wand = [recharged = 1, enchanted = 2],  // The charges a wand gets from a scroll of
+  // recharging, and from one of enchanting read on it.
+  recharge = 500,                            // Turns for a charge of a staff to come back, divided by its level.
+  prefix = 0.2,                              // The chance of a prefix,
+  badSuffix = 0.33,                          // and of a bad suffix on what is enchanted for the worse.
+  runicDamage = [most = 0.99, damage = 18],  // A runic works less often on a heavy weapon.
+  badRunic = 0.15,                           // How often a cursed runic works, as in Brogue.
+  mercy = 0.5,                               // How much of its health a weapon of mercy gives back to the one it hits.
+  burden = 0.1,                              // The chance a blow makes an armour of burden heavier.
+  reflect = 0.85,                            // A bolt passes reflection with this chance for each point.
+  thorns = 10                                // An armour of thorns gives back damage * enchantment / this.
 ];
 
 // The moves.
 def MOVES = [
-  slots = 2,           // Moves in use at once, for everyone.
-  helpAt = 2           // A move for the hurt helps one at 1/helpAt of its health or less.
+  slots = 2,  // Moves in use at once, for everyone.
+  helpAt = 2  // A move for the hurt helps one at 1/helpAt of its health or less.
 ];
 
 // How fast things go on the screen, and how often the game is saved.
 def PACE = [
-  step = 0.03,         // Seconds between two steps of the autopilot.
-  flight = 0.025,      // Seconds a step of something thrown takes.
-  flash = 0.12,        // Seconds a blow flashes.
+  step = 0.03,     // Seconds between two steps of the autopilot.
+  flight = 0.025,  // Seconds a step of something thrown takes.
+  flash = 0.12,    // Seconds a blow flashes.
   sight = [sign = 0.25, flight = 0.25, map = 0.6, mapStep = 0.012],
-                       // The sights of what happens (sights.nox): seconds a
-                       // sign shows, a flight from a place
-                       // to another, and a map coming to be seen (at most,
-                       // and for every cell farther from the hero).
+  // The sights of what happens (sights.nox): seconds a
+  // sign shows, a flight from a place
+  // to another, and a map coming to be seen (at most,
+  // and for every cell farther from the hero).
   splash = [count = 10, speed = [0.3, 0.4], frames = [7, 15], frame = 0.017],
-                       // What flies apart where someone dies in sight (after
-                       // Hauberk): so many drops, each so many cells a
-                       // frame, for so many frames of so many seconds.
-  dark = 0.3,          // How bright a cell in sight shows at the least.
-  saveEvery = 25,      // Actions between two saves, besides on quitting.
-  snapshotEvery = 500, // Actions between two copies of the game, to go back
-                       // to in a replay and to load from.
-  watch = [0.48, 0.24, 0.12, 0.06, 0.03, 0.015],   // Seconds between two actions
-                       // of a replay, slowest to fastest;
-  watchSpeed = 3,      // the one a replay starts with.
-  restore = 400,       // Actions played again a frame, restoring.
-  kept = 8,            // Games gone by that are kept to watch again.
+  // What flies apart where someone dies in sight (after
+  // Hauberk): so many drops, each so many cells a
+  // frame, for so many frames of so many seconds.
+  dark = 0.3,                                     // How bright a cell in sight shows at the least.
+  saveEvery = 25,                                 // Actions between two saves, besides on quitting.
+  snapshotEvery = 500,                            // Actions between two copies of the game, to go back
+                                                  // to in a replay and to load from.
+  watch = [0.48, 0.24, 0.12, 0.06, 0.03, 0.015],  // Seconds between two actions
+  // of a replay, slowest to fastest;
+  watchSpeed = 3,  // the one a replay starts with.
+  restore = 400,   // Actions played again a frame, restoring.
+  kept = 8,        // Games gone by that are kept to watch again.
   // What is heard over the ambience: fire and deep water from so many
   // cells off (louder the nearer), the heart at this share of life left.
   heard = [fire = 8, water = 5, heart = 0.25]

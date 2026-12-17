@@ -216,7 +216,7 @@ fun leave(game) {
 // do about it is the player's; the one that plays is Auto.
 class Explore is Pilot {
   var name = "exploring";
-  var known;   // What it knew of a step ago.
+  var known;  // What it knew of a step ago.
   fun next(self, game) {
     var found = finds(game);
     if self.known != nil {
@@ -240,7 +240,7 @@ class Explore is Pilot {
 class Run is Pilot {
   var name = "running";
   var dx, dy;
-  var around;   // Which neighbours were open at the step before.
+  var around;  // Which neighbours were open at the step before.
   var steps = 0;
   fun init(self, dx, dy) {
     self.dx = dx;
@@ -297,8 +297,8 @@ fun beside(map, a, b) {
 class Fight is Pilot {
   var name = "fighting";
   var target;
-  var known;     // The monsters in view when it started, and since.
-  var last;      // Where the target was seen last.
+  var known;  // The monsters in view when it started, and since.
+  var last;   // Where the target was seen last.
   fun init(self, target, known) {
     self.steady = true;
     self.target = target;
@@ -310,7 +310,7 @@ class Fight is Pilot {
     var target = self.target;
     if not target->alive() { return nil; }
     for monster in game->visible() {
-      if not (monster in self.known) { return nil; }   // "You see ..." tells.
+      if not (monster in self.known) { return nil; }  // "You see ..." tells.
     }
     if hero.hp * rules.pilot.healAt <= hero.maxHp {
       game->say(texts.get("message.pilot.hurt"));
@@ -371,16 +371,16 @@ class Auto is Pilot {
   var name = "auto";
   var resting = false;
   var searches = 0;
-  var waited = 0;      // Turns it has waited in a narrow place for its enemies.
-  var depth;           // The level its hunt is on,
-  var spots = [];      // where it has searched there,
-  var goal;            // where it goes to search next,
-  var turns = 0;       // and the turns of a search it has left.
-  var doing = "";      // What it is about, for those who measure (sim.nox).
-  var quarry;          // Where it last saw the one it fights, [x, y, depth].
-  var lookedOn;        // The level whose rooms it looks over,
-  var looked = [=];    // those it has, by their place in the level's rooms,
-  var looking = 0;     // and the turns of such a search it has left.
+  var waited = 0;    // Turns it has waited in a narrow place for its enemies.
+  var depth;         // The level its hunt is on,
+  var spots = [];    // where it has searched there,
+  var goal;          // where it goes to search next,
+  var turns = 0;     // and the turns of a search it has left.
+  var doing = "";    // What it is about, for those who measure (sim.nox).
+  var quarry;        // Where it last saw the one it fights, [x, y, depth].
+  var lookedOn;      // The level whose rooms it looks over,
+  var looked = [=];  // those it has, by their place in the level's rooms,
+  var looking = 0;   // and the turns of such a search it has left.
 
   // The curious look every room over once, as they come into it and
   // before they cross it: a search of five turns, for traps in the floor
@@ -625,7 +625,7 @@ class Auto is Pilot {
         var to = tactics.stand(game, hero, hunters, cost);
         if to != nil {
           to.careful = true;
-          self.waited += 1;   // The way there is part of the wait.
+          self.waited += 1;  // The way there is part of the wait.
           return to;
         }
         if tactics.openAround(map, hero.x, hero.y) <= rules.pilot.narrow {
