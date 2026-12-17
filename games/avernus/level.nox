@@ -79,6 +79,8 @@ def SWIFTPODS = 49;     // a pod of it: haste for a few turns.
 //   light: [radius, color] of the light it gives.
 //   ash: it burns, and this is the tile it leaves; stout: how much less
 //     readily it catches (1 if left out).
+// The Type Object pattern and the Flyweight pattern: the grid holds a tile's number,
+// this table everything it is.
 def TILES = [
   (WALL) = [key = "wall", sign = "▒", color = palette.stone2, ground = palette.stone0, solid = true, blocked = true],
   (FLOOR) = [key = "floor", sign = "·", color = palette.grey1, run = true],
@@ -142,6 +144,7 @@ def TILES = [
 //   fungus: true for a mushroom, which grows on bare stone; any other
 //   stands in a patch of grass (rules.levels.tuft).
 // The tiles know their herb (`herb` of TILES).
+// The Type Object pattern: a herb is data, terrain and Game.befall do the rest.
 def HERBS = [
   bloodwort = [stalk = BLOODWORT, pod = PODS, pods = 3, grows = 50, heal = 4, felt = "message.herb.heal"],
   gillwort = [stalk = GILLWORT, pod = GILLPODS, pods = 2, grows = 80, gives = "gilled", turns = rules.turns.gilled],
