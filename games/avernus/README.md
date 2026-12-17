@@ -376,7 +376,12 @@ is shown to change nothing. `--log` keeps every message of the games
 too, and `--tally WORD` prints the counts with WORD in their name.
 `--profile` runs the first of the runs with `lucerna --profile` and
 prints where its time went (kept in `profile.txt`): the place to look
-before making the game faster.
+before making the game faster. `--coverage` runs every run with
+`lucerna --coverage` and adds up which lines of the scripts ran in all
+the games: `lcov.info` in the folder of `--out` names the real files of
+the game and of the engine's library, so an editor (such as VS Code with
+Coverage Gutters) can mark the lines no game reached, and it prints how
+much of each file ran: rules that never come into play, or dead code.
 
 `tools/classes.py` reads the sources and fails if a class could not be
 found by a saved game: a snapshot names the class of each object, and

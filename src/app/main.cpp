@@ -46,12 +46,13 @@ constexpr long kStepLimit = 100'000'000;
 
 struct Options {
     std::filesystem::path main = "main.nox";
-    bool named = false;           // Whether a game was named at all.
-    long frames = -1;             // Quit after this many frames; -1: never.
-    bool profile = false;         // Tell where the scripts' time went.
-    bool debug = false;           // Run the scripts in the debugger.
-    std::filesystem::path store;  // Where the game keeps its files; empty: the user's.
-    std::string fontPicture;      // Write the built-in font there and quit.
+    bool named = false;              // Whether a game was named at all.
+    long frames = -1;                // Quit after this many frames; -1: never.
+    bool profile = false;            // Tell where the scripts' time went.
+    bool debug = false;              // Run the scripts in the debugger.
+    std::filesystem::path coverage;  // Write the lines that ran there; empty: don't.
+    std::filesystem::path store;     // Where the game keeps its files; empty: the user's.
+    std::string fontPicture;         // Write the built-in font there and quit.
 };
 
 bool parseArgs(int argc, char **argv, Options &options) {
@@ -62,6 +63,8 @@ bool parseArgs(int argc, char **argv, Options &options) {
             options.frames = std::strtol(argv[++i], nullptr, 10);
         } else if (arg == "--profile") {
             options.profile = true;
+        } else if (arg == "--coverage" && i + 1 < argc) {
+            options.coverage = argv[++i];
         } else if (arg == "--debug") {
             options.debug = true;
         } else if (arg == "--store" && i + 1 < argc) {
@@ -243,7 +246,7 @@ static void setIcon(SDL_Window *window) {
 }
 
 constexpr const char *kUsage =
-    "usage: lucerna [game] [--frames N] [--store DIR] [--profile] [--debug]\n"
+    "usage: lucerna [game] [--frames N] [--store DIR] [--profile] [--coverage FILE] [--debug]\n"
     "       lucerna pack FOLDER [FILE.lucerna]\n"
     "       lucerna fuse FILE.lucerna PROGRAM\n"
     "       lucerna check GAME\n"
@@ -315,8 +318,8 @@ struct Source {
     Reader read;
     std::filesystem::path main;
     std::string name;
-    bool launcher = false;  // The engine's own screen of games.
-    std::string refusal;    // Why the game is not run, if it is not.
+    bool launcher = false;         // The engine's own screen of games.
+    std::string refusal;           // Why the game is not run, if it is not.
     std::filesystem::path folder;  // A game read from a folder: watched for changes.
 };
 
@@ -598,6 +601,7 @@ int main(int argc, char **argv) {
         Script script(grid);
         script.setStepLimit(kStepLimit);
         script.setProfile(options.profile);
+        script.setCoverage(options.coverage);
         script.setDebug(options.debug);
         script.setGamesAdder([window] { askForGame(window); });
         script.setGames(gamesThere, [] {
