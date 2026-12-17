@@ -111,6 +111,17 @@ class Script {
     // so that a script stuck in a loop cannot freeze the window. 0: none.
     void setStepLimit(long steps);
 
+    // Measures where the time of the scripts goes (nox_profile_start), from
+    // the next load on: when the VM is dropped (a reload, quitting), the
+    // report of what it ran is written to standard error.
+    void setProfile(bool on) { profile_ = on; }
+
+    // Runs the scripts in Nox's debugger (nox_debug_attach), from the next
+    // load on: it stops at the first line, at breakpoints and at
+    // debug.break(), and takes its commands from standard input. The window
+    // waits while it is stopped.
+    void setDebug(bool on) { debug_ = on; }
+
     // The folder the store module keeps the game's files in (its saved
     // games); none: the module fails.
     void setStoreDir(std::filesystem::path dir) { storeDir_ = std::move(dir); }
@@ -236,6 +247,8 @@ class Script {
     double volume_ = 1;                    // How loud every sound is, 0 to 1.
     std::string error_;
     long stepLimit_ = 0;
+    bool profile_ = false;
+    bool debug_ = false;
     bool quit_ = false;
     bool echo_ = true;
 };
