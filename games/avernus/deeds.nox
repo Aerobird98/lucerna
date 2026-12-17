@@ -53,7 +53,7 @@ def NOTES = [
 ];
 
 // In the order they are listed to the player.
-def ORDER = ["halfway", "bottom", "escaped", "unmended", "trollslayer", "longarm", "fireworks", "thread", "gardener", "herbalist", "thinair", "fish", "locksmith", "seeker", "student", "taster", "scholar", "sage", "medicine", "vault", "unscathed", "trapper", "mirror", "stormcaller", "overboard", "alchemist", "unseen", "feast", "recovered"];
+def ORDER = ["halfway", "bottom", "escaped", "unmended", "trollslayer", "longarm", "fireworks", "thread", "gardener", "herbalist", "thinair", "fish", "locksmith", "seeker", "student", "taster", "scholar", "sage", "medicine", "vault", "unscathed", "trapper", "mirror", "stormcaller", "overboard", "alchemist", "unseen", "feast", "recovered", "conductor", "cooling"];
 
 // Whether the hero knows every kind of these categories.
 fun learned(game, categories) {
@@ -107,6 +107,8 @@ def DEEDS = [
   // Its own bolt, turned back by the hero, killed it.
   mirror = [on = "dies", when = fun(game, actor, about, noted) { return actor == noted.mirrored and about.by == actor; }],
   stormcaller = [on = "chains", when = fun(game, actor, about, noted) { return actor == game.hero and about.count >= 3; }],
+  conductor = [on = "conducts", when = fun(game, actor, about, noted) { return actor == game.hero and about.count >= 3; }],
+  cooling = [on = "washed", times = 3, when = fun(game, actor, about, noted) { return actor == game.hero and about.condition == "burning"; }],
   overboard = [on = "hurled", when = fun(game, actor, about, noted) {
     return about.by == game.hero and not actor->heroic() and (about.into == level.CHASM or about.into == level.DEEP);
   }],

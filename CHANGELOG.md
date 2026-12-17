@@ -5,6 +5,13 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.115.0 (2026-12-17)
+
+- Avernus: water and lightning. Whoever comes out of water is `wet` a while: fire does not catch on it, lightning strikes it half again as hard (`rules.combat.soaked`). Lightning that strikes in water runs on through it, `rules.combat.conduct` steps, and strikes everyone standing there but whom it struck already, its caster too (`Game.conduct`); its sparks are seen running outward over the water. Lightning sets off swamp gas where it strikes (`Game.spark`)
+- Avernus: the potion of storms: lightning strikes where it is drunk or where it shatters, on the cell and all around, and runs on through water (`Game.discharge`). A monster does not throw lightning while it stands in water
+- Avernus: steam, where fire meets water (a burning one steps into water, fire is cast over it): it scalds whoever stands in it, but those fire does not catch on, and blinds a moment (`terrain.watery` names water once for all of these)
+- Avernus: deeds Conductor (strike 3 foes at once through water) and Cooling off (put out the fire on you in water three times). Save "0.115.0"; seeds 1-160: 72 won / 88 died (71 / 89 before)
+
 ## 0.114.0 (2026-12-17)
 
 - Avernus: the fire elemental (`E`, from depth 6), the second breed with a `touch`: its fire catches on a bare hand that strikes it and on bare skin it strikes, while a weapon or armour between takes no harm (`Game.touched`); it sets alight the grass it treads. Save "0.114.0"; seeds 1-160: 71 won / 89 died (77 / 83 before)
