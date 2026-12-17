@@ -43,11 +43,16 @@ def NOTES = [
   makes = fun(game, actor, about, noted) { if actor == game.hero { noted.made = game.hero.turns; } },
   stepped = fun(game, actor, about, noted) { if actor != game.hero and game->sees(actor) { noted.sprang = game.hero.turns; } },
   learns = fun(game, actor, about, noted) { if actor == game.hero { noted.moves = (noted.moves or 0) + 1; } },
-  found = fun(game, actor, about, noted) { if about.what == "secret door" { noted.doors = (noted.doors or 0) + 1; } }
+  found = fun(game, actor, about, noted) { if about.what == "secret door" { noted.doors = (noted.doors or 0) + 1; } },
+  reflects = fun(game, actor, about, noted) { if actor == game.hero { noted.mirrored = about.caster; } },
+  shatter = fun(game, actor, about, noted) { if about.by == game.hero { noted.shattered = game.hero.turns; } },
+  notices = fun(game, actor, about, noted) { noted.noticedAt = game.level.depth; },
+  eat = fun(game, actor, about, noted) { if actor == game.hero { noted.eaten = (noted.eaten or 0) + 1; } },
+  steals = fun(game, actor, about, noted) { if about.target == game.hero { noted.thief = actor; } }
 ];
 
 // In the order they are listed to the player.
-def ORDER = ["halfway", "bottom", "escaped", "unmended", "trollslayer", "longarm", "fireworks", "thread", "gardener", "herbalist", "thinair", "fish", "locksmith", "seeker", "student", "taster", "scholar", "sage", "medicine", "vault", "unscathed", "trapper"];
+def ORDER = ["halfway", "bottom", "escaped", "unmended", "trollslayer", "longarm", "fireworks", "thread", "gardener", "herbalist", "thinair", "fish", "locksmith", "seeker", "student", "taster", "scholar", "sage", "medicine", "vault", "unscathed", "trapper", "mirror", "stormcaller", "overboard", "alchemist", "unseen", "feast", "recovered"];
 
 // Whether the hero knows every kind of these categories.
 fun learned(game, categories) {
@@ -97,7 +102,23 @@ def DEEDS = [
   // What no one did: the fire, the poison of a trap.
   trapper = [on = "dies", when = fun(game, actor, about, noted) {
     return not actor->heroic() and type(about.by) == "map" and noted.sprang != nil and game.hero.turns - noted.sprang <= TRAPPED and game->sees(actor);
-  }]
+  }],
+  // Its own bolt, turned back by the hero, killed it.
+  mirror = [on = "dies", when = fun(game, actor, about, noted) { return actor == noted.mirrored and about.by == actor; }],
+  stormcaller = [on = "chains", when = fun(game, actor, about, noted) { return actor == game.hero and about.count >= 3; }],
+  overboard = [on = "hurled", when = fun(game, actor, about, noted) {
+    return about.by == game.hero and not actor->heroic() and (about.into == level.CHASM or about.into == level.DEEP);
+  }],
+  // What a potion the hero threw let out (gas, fire) killed it.
+  alchemist = [on = "dies", when = fun(game, actor, about, noted) {
+    return not actor->heroic() and type(about.by) == "map" and noted.shattered != nil and game.hero.turns - noted.shattered <= TRAPPED and game->sees(actor);
+  }],
+  // (The stairs are told of on the level they lead to.)
+  unseen = [on = "stairs", when = fun(game, actor, about, noted) {
+    return about.depth - 1 >= 3 and noted.noticedAt != about.depth - 1;
+  }],
+  feast = [on = "eat", when = fun(game, actor, about, noted) { return (noted.eaten or 0) >= 5; }],
+  recovered = [on = "dies", when = fun(game, actor, about, noted) { return actor == noted.thief and about.by == game.hero; }]
 ];
 texts.dress(DEEDS, "deed");
 
