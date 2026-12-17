@@ -5,9 +5,14 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
-## 0.105.1 (2026-12-17)
+## 0.106.1 (2026-12-17)
 
 - Avernus: `Game.told(actor, key, values)` (and `cheered` for good news) tells what an actor does from the texts `key.you` and `key.it`, filled with the same values; 34 lines that wrote both forms by hand use it, the one place that decides whose "you" a line is. `tools/texts.py` checks both texts of every such line. The games are the same
+
+## 0.106.0 (2026-12-17)
+
+- `lucerna --test FILE[:NAME]...` runs the `test...` functions of Nox scripts (Nox 0.88.0's test runner, through `TestRunner`) in VMs made as a game's, with the engine's modules and library there; the VS Code Testing view uses it when `nox.testCommand` names lucerna (see [building](docs/building.md#running-a-game)). `Script::prepare` and `Script::setErrorHook` serve it. Not on Android
+- Nox 0.84.0 to 0.88.0 in `lucerna --dap`: the debugger stops where an uncaught error is raised, breakpoints take conditions, hit counts and log messages, Set Value changes a variable while stopped; the editor folds code and finds declarations in every file (Ctrl+T)
 
 ## 0.105.0 (2026-12-17)
 
