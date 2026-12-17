@@ -199,7 +199,10 @@ libraries inside them: they run where the C library is glibc 2.35 or newer.
 
 ## Tests
 
-`ctest` runs the core's tests and every script in `tests/scripts`: each
+`ctest` checks that every Nox script of the repository is formatted as
+`nox -f` formats it (`format`: Nox's `tools/format.py` with the nox command
+the build makes, `build/extern/nox/nox`, which also formats them all
+without `--check`), runs the core's tests and every script in `tests/scripts`: each
 `name.nox` runs as a game, gets the keys in `name.keys` one frame (of 1/60
 of a second) at a time (`click x y button` and `hover x y` lines are the mouse), and its grid must then match `name.grid` (and its error
 `name.error`, if there is one).

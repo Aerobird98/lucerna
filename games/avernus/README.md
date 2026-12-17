@@ -291,8 +291,8 @@ values that go into it; the sentence stands in the file, with a `{name}`
 where a value goes:
 
 ```nox
-texts.get("pack.title")                                  // "Your pack"
-texts.fill("side.depth", [depth = 3, depths = 8])        // "Depth 3 of 8"
+texts.get("pack.title")                                // "Your pack"
+    texts.fill("side.depth", [depth = 3, depths = 8])  // "Depth 3 of 8"
 ```
 
 The texts are grouped by what they belong to: the interface (`command`,
