@@ -5,10 +5,22 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
-## 0.101.0 (2026-12-17)
+## 0.103.0 (2026-12-17)
 
 - `turn.free()`: an action may succeed without ending its actor's turn. No energy is spent, `onAct` is not called, and the same actor is asked again at once; after `turn.FREE` (8) free actions in a row the next one costs a turn, so that no actor can stop time. See `docs/turn.md`
-- Avernus: taking a move into use or out of it is free, for the hero and for monsters alike. Saves of earlier versions do not load (save version 0.101.0)
+- Avernus: taking a move into use or out of it is free, for the hero and for monsters alike. Saves of earlier versions do not load (save version 0.103.0)
+
+## 0.102.0 (2026-12-17)
+
+- `lucerna --debug` runs the game's scripts in Nox 0.77.0's debugger: it stops at the first line, at breakpoints and at `debug.break()`, and takes its commands in the terminal (see [building](docs/building.md#running-a-game))
+
+## 0.101.0 (2026-12-16)
+
+- `lucerna --profile` tells where the time of a game's scripts went, each time the game is dropped (Nox 0.76.0's profiler), and `measure.py --profile` does it for the first run of the sim (see [building](docs/building.md#running-a-game))
+
+## 0.100.2 (2026-12-16)
+
+- Nox 0.75.0: the editor knows the engine's modules from their documents (help and completion on `screen.`, `store.`, `sound.`, `rl.`, ...) and finds `lib/turn.nox` as a module of the game (see [building](docs/building.md#errors-marked-in-the-editor) for the settings)
 
 ## 0.100.1 (2026-12-16)
 
