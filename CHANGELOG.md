@@ -5,6 +5,12 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.110.0 (2026-12-17)
+
+- Step Back in the editor's debugger (`lucerna --dap`): `back` of `screen.run` goes back a step between frames; Avernus plays the game again to before the hero's last action and stops there, so Continue plays it again to the same breakpoints
+- `--profile` also writes the time of every line into `nox-profile.json`, which Nox's VS Code extension shows at the end of the lines
+- Nox 0.92.1 (Step Back, the time of each line, the benchmarks checked in CI, `debug.break()` formatted without a space)
+
 ## 0.109.0 (2026-12-17)
 
 - A failed script is still asked to close (`close` of `screen.run`), so a game saves what led to its error; its first error stands

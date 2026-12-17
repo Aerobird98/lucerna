@@ -35,6 +35,7 @@ import texts;
 import play;
 import view;
 import backdrop;
+import debug;
 
 // The screen, as the layout in use has it (see ui.LAYOUTS and arrange).
 def shape = ui.FRAME;  // How the screen is laid out (set by arrange).
@@ -303,6 +304,25 @@ fun watchFrom(old, action) {
   replay.hero.ready = false;  // Not even the first action before its time.
   replay->say(texts.get("message.game.replay"));
   return replay;
+}
+
+// The editor's Step Back (back of screen.run): the game as it was before
+// the hero's last action, played again at once (restoring) from the last
+// snapshot before it; the debugger stops when it is there (see update).
+// False for a game only watched, being restored, or not begun.
+var backed = false;
+fun back() {
+  if game.watching or game.restoring or #game.record == 0 { return false; }
+  var tape = game.record[:#game.record - 1];
+  var at = snapshotBefore(game, #tape);
+  var again = if at > 0 { fromSnapshot(game.snapshots["%(at)"], tape) } else { Game(game.seed, game.start) };
+  again.snapshots = game.snapshots;
+  again.replay = tape;
+  again.restoring = true;
+  game = again;
+  menu = nil;
+  backed = true;
+  return true;
 }
 
 // The controls of a replay: it plays the game again, as fast as it can,
@@ -1177,6 +1197,10 @@ fun update(seconds) {
       game.restoring = false;
       game.replay = nil;
       game->say(texts.get("message.game.back"));
+      if backed {
+        backed = false;
+        debug.break();  // Where Step Back went: before the hero's last action.
+      }
     }
     return;
   }
@@ -1319,6 +1343,7 @@ screen.run([
   // The game is left, or its scripts are loaded again (F5, or a script
   // changed): saved, and told whether a game was being played, which
   // then goes on at once (see the title above).
+  back = back,
   close = fun() {
     game->save();
     return [playing = menu == nil and not game.watching and not game.over and not game.won];

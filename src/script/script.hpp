@@ -84,6 +84,9 @@ class Script {
     // has failed, and returns false when this call made it fail.
     bool key(std::string_view name);
     bool update(double seconds);
+    // The editor's Step Back (back of screen.run): true if the game went
+    // back a step, and will call debug.break() where it arrives.
+    bool back();
     bool draw();
     // The mouse or a finger (see core/pointer.hpp): a click with a button
     // ("left", "right", "middle") on a cell, the pointer moving onto
@@ -214,6 +217,7 @@ class Script {
         NoxHandle *drag = nullptr;
         NoxHandle *resize = nullptr;
         NoxHandle *close = nullptr;
+        NoxHandle *back = nullptr;
     };
 
     void close();
