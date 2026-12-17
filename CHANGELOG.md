@@ -5,6 +5,11 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.115.1 (2026-12-17)
+
+- Nox 0.93.0: the editor's debugger stops at breakpoints in `lib/*.nox` (`turn`), Step Over over `loop->update` no longer stops in the turn fiber, `lucerna check` reports an import of the top level no script uses (Avernus's `main.nox` imported `tactics`, `machines` and `effects` for nothing: gone), the formatter keeps Windows line ends.
+- `nox-profile.json` and `lcov.info` (`--profile`, `--coverage`) are ignored by git; docs/building.md names `nox.testCommand` in the editor's settings.
+
 ## 0.115.0 (2026-12-17)
 
 - Avernus: water and lightning. Whoever comes out of water is `wet` a while: fire does not catch on it, lightning strikes it half again as hard (`rules.combat.soaked`). Lightning that strikes in water runs on through it, `rules.combat.conduct` steps, and strikes everyone standing there but whom it struck already, its caster too (`Game.conduct`); its sparks are seen running outward over the water. Lightning sets off swamp gas where it strikes (`Game.spark`)

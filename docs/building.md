@@ -151,9 +151,15 @@ is):
     "nox.path": "C:\\tools\\nox\\nox.exe",
     "nox.modules": ["screen", "store", "games", "sound", "rl"],
     "nox.documents": ["docs/screen.md", "docs/store.md", "docs/sound.md", "docs/rl.md", "docs/package.md"],
-    "nox.libraries": ["lib"]
+    "nox.libraries": ["lib"],
+    "nox.testCommand": "C:\\lucerna\\build\\lucerna.exe"
 }
 ```
+
+`nox.testCommand` is what runs the Testing view's tests: without it they
+run in the plain `nox` command, which has none of the engine's modules
+(`Cannot find module 'rl'`). The debugger stops at breakpoints in `lib`
+too, as `nox.libraries` names it (Nox 0.93.0, extension 0.13.0).
 
 `lucerna --font-picture font.png` writes the built-in font as a picture
 and quits (see [sheets](screen.md#sheets)).
