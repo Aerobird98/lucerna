@@ -29,13 +29,13 @@ def EFFECTS = [
     }
     if best != nil {
       if not actor->heroic() {
-        game->report(actor, "", texts.fill("message.magic.gone", [Actor = actor.Name]));
+        game->told(actor, "message.magic.gone", [=]);
         actor.target = nil;
       }
       var from = [actor.x, actor.y];
       game->shift(actor, best[0], best[1]);
       game->happen("teleported", actor, [from = from]);
-      game->report(actor, texts.get("message.magic.elsewhere"), texts.fill("message.magic.appears", [Actor = actor.Name]));
+      game->told(actor, "message.magic.appears", [=]);
     }
   },
   recharging = fun(game, actor, item, target) {
@@ -52,7 +52,7 @@ def EFFECTS = [
         filled += 1;
       }
     }
-    game->report(actor, if filled > 0 { texts.get("message.magic.recharge.you") } else { texts.get("message.magic.recharge.none") }, texts.fill("message.magic.recharge.it", [Actor = actor.Name]));
+    game->told(actor, if filled > 0 { "message.magic.recharge" } else { "message.magic.nothing" }, [=]);
   },
   descent = fun(game, actor, item, target) {
     game->told(actor, "message.magic.sink", [=]);
@@ -88,7 +88,7 @@ def EFFECTS = [
         if news { game->happen("identified", actor, [item = target.key]); }
         game->cheer(texts.fill("message.identified", [Before = texts.capital(before), item = target->name(game.lore)]));
       } else {
-        game->report(actor, "", texts.fill("message.magic.studies", [Actor = actor.Name, item = target->name(game.lore)]));
+        game->told(actor, "message.magic.studies", [item = target->name(game.lore)]);
       }
     }
   },

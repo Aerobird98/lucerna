@@ -14,6 +14,7 @@ import rules;
 import math;
 import stats;
 import level;
+import terrain;
 
 def PACE = rules.pace.sight;
 
@@ -27,6 +28,34 @@ fun sign(game, x, y, glyph, color, wait, seconds) {
   game.loop->show(one);
 }
 
+// A cell lights up in a colour for a moment, after a wait.
+fun flash(game, x, y, color, wait) {
+  var at = game->onScreen(x, y);
+  var one = turn.Flash(at[0], at[1], color, rules.pace.flash);
+  one.wait = wait;
+  game.loop->show(one);
+}
+
+// Drops of a colour fly apart from a cell in sight, as in Hauberk.
+fun drops(game, x0, y0, color) {
+  if game.seen->get(x0, y0) != 1 { return; }
+  var pace = rules.pace.splash;
+  for i in range(pace.count) {
+    var theta = game.sparks->int(0, 627) / 100;
+    var speed = game.sparks->int(math.round(pace.speed[0] * 100), math.round(pace.speed[1] * 100)) / 100;
+    var path = [];
+    for frame in range(1, game.sparks->int(pace.frames[0], pace.frames[1]) + 1) {
+      var x = math.floor(x0 + 0.5 + math.cos(theta) * speed * frame);
+      var y = math.floor(y0 + 0.5 + math.sin(theta) * speed * frame);
+      // A drop stops at what stops a look, and out of sight.
+      if x < 0 or y < 0 or x >= game.level.width or y >= game.level.height { break; }
+      if level.solid(game.level->tile(x, y)) or game.seen->get(x, y) != 1 { break; }
+      path->push(game->onScreen(x, y));
+    }
+    if #path > 0 { game.loop->show(turn.Missile(path, "•", color, pace.frame)); }
+  }
+}
+
 // The cells of a straight line from one cell to another, without the first.
 fun line(x0, y0, x1, y1) {
   var steps = level.steps(x0, y0, x1, y1);
@@ -35,6 +64,15 @@ fun line(x0, y0, x1, y1) {
 
 // The Observer pattern: one sight for each event that shows itself.
 def SIGHTS = [
+  // Cells light up in a colour where the hero sees them: a blow, a bolt
+  // and where it bursts, lightning, a flask that shatters. [cells, color, wait, step]: each cell `step` seconds after
+  // the one before (0 if left out).
+  flashes = fun(game, actor, about) {
+    var step = about.step or 0;
+    for i, cell in about.cells {
+      if game.seen->get(cell[0], cell[1]) == 1 { flash(game, cell[0], cell[1], about.color, about.wait + step * i); }
+    }
+  },
   // A monster notices the hero: "!" in its place.
   notices = fun(game, actor, about) {
     if game->sees(actor) { sign(game, actor.x, actor.y, "!", palette.white, 0, PACE.sign); }
@@ -60,7 +98,17 @@ def SIGHTS = [
   },
   // A pod bursts: drops in its colour.
   pod = fun(game, actor, about) {
-    game->drops(actor.x, actor.y, level.LOOKS[level.HERBS[about.herb].pod][1]);
+    drops(game, actor.x, actor.y, level.LOOKS[level.HERBS[about.herb].pod][1]);
+  },
+  // Swamp gas explodes: the cells it burns in, where the hero sees them,
+  // flash in the colours of fire.
+  explode = fun(game, actor, about) {
+    for cell in about.cells { flash(game, cell[0], cell[1], game.sparks->pick(terrain.FLAMES), 0); }
+  },
+  // A monster dies in sight: drops fly apart, red from one of flesh, its
+  // own colour from another.
+  dies = fun(game, actor, about) {
+    if game->sees(actor) { drops(game, actor.x, actor.y, if actor.breed == nil or actor.breed.flesh == true { palette.red2 } else { actor.breed.color }); }
   },
   // Someone is healed: green lines around it.
   heals = fun(game, actor, about) {

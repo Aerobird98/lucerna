@@ -16,9 +16,15 @@
 //
 // The same holds for the hero and monsters. Armour of respiration keeps
 // gas out, armour of dampening keeps fire off (see runics.nox).
+//
+// Here too are the rules of the elements, one place for each: what fire
+// does to what lies and what is carried (scorch, singe, blaze), acid
+// (acid, corrode), water (wash) and lightning (spark, conduct,
+// discharge), and what a touch of them does (touched).
 import palette;
 import math;
 import level;
+import items;
 import stats;
 import runics;
 import rules;
@@ -40,7 +46,7 @@ def GASES = [
   // It flares up where fire touches it, and sets alight where it is.
   spores = [condition = "hallucinating", fade = 0.05, flares = true, color = palette.magenta1],
   methane = [explodes = true, fade = 0.01, color = palette.stone1],
-  // It eats at the armour of whoever stands in it (Game.corrode).
+  // It eats at the armour of whoever stands in it (terrain.corrode).
   acid = [corrodes = true, fade = 0.05, color = palette.green1],
   // Where fire meets water: it scalds whoever stands in it (not those
   // fire does not catch on) and blinds a moment.
@@ -209,9 +215,9 @@ fun burst(game, x, y) {
 }
 
 // A trap of a kind goes off where an actor stands, whatever set it off:
-// `you` and `it` name how that is told, of the hero and of another
-// ("foot", "stepped", "lock": the texts under message.trap).
-fun trip(game, actor, key, you, it) {
+// `how` names how that is told ("foot" or "lock": the texts under
+// message.trap).
+fun trip(game, actor, key, how) {
   var x = actor.x;
   var y = actor.y;
   var trap = TRAPS[key];
@@ -219,16 +225,16 @@ fun trip(game, actor, key, you, it) {
   game->happen(if trap.alarm == true { "alarm" } else { "trap" }, if trap.alarm == true { nil } else { actor }, [x = x, y = y]);
   if trap.gas != nil {
     release(game, trap.gas, x, y, rules.terrain.trapGas);
-    game->report(actor, texts.fill("message.trap.gas.%(you)", [gas = GASES[trap.gas].name]), texts.fill("message.trap.gas.%(it)", [Actor = actor.Name, gas = GASES[trap.gas].name]));
+    game->told(actor, "message.trap.gas.%(how)", [gas = GASES[trap.gas].name]);
   } else if trap.fire == true {
     burst(game, x, y);
-    game->report(actor, texts.get("message.trap.fire.%(you)"), texts.fill("message.trap.fire.%(it)", [Actor = actor.Name]));
+    game->told(actor, "message.trap.fire.%(how)", [=]);
   } else if trap.falls == true {
     game->told(actor, "message.trap.fall", [=]);
     actor->hurt(game, game.dice->int(rules.combat.fall[0], rules.combat.fall[1]), [name = texts.get("killer.fall")]);
     if actor->alive() { game->sink(actor); }
   } else if trap.alarm == true {
-    game->say(if hero { texts.get("message.trap.alarm.%(you)") } else if game->sees(actor) { texts.fill("message.trap.alarm.%(it)", [Actor = actor.Name]) } else { texts.get("message.trap.bell") });
+    game->say(if hero { texts.get("message.trap.alarm.%(how).you") } else if game->sees(actor) { texts.fill("message.trap.alarm.%(how).it", [Actor = actor.Name]) } else { texts.get("message.trap.bell") });
     for monster in game.monsters {
       if monster != actor and monster->alive() and level.steps(x, y, monster.x, monster.y) <= rules.monsters.howl {
         if monster.asleep { monster->wake(game); }
@@ -303,7 +309,7 @@ fun spring(game, actor) {
   var hero = actor->heroic();
   game->happen("stepped", actor, [trap = key]);
   if hero or game->sees(actor) { map->setTile(x, y, level.TRAP); }
-  trip(game, actor, key, "foot", "stepped");
+  trip(game, actor, key, "foot");
 }
 
 fun spread(game) {
@@ -355,16 +361,13 @@ fun explode(game, i) {
     }
   }
   if #blown == 0 { return; }
-  var heard = false;
+  var lit = [];
   var origin = cell(map, i);
   var hurled = [];
   for c in blown {
     var at = cell(map, c);
     ignite(game, at[0], at[1]);
-    if game.seen->get(at[0], at[1]) == 1 {
-      game->flash(at[0], at[1], game.dice->pick(FLAMES));
-      heard = true;
-    }
+    if game.seen->get(at[0], at[1]) == 1 { lit->push(at); }
     var actor = game->actorAt(at[0], at[1]);
     if actor != nil {
       actor->hurt(game, game.dice->int(BLAST[0], BLAST[1]), [name = texts.get("killer.explosion")]);
@@ -380,8 +383,189 @@ fun explode(game, i) {
   // Whom it lives through it hurls a step away from where it began:
   // into a chasm, water or fire as well.
   for actor in hurled { game->drag(actor, [x = origin[0], y = origin[1]], false, rules.terrain.blastPush); }
-  game->say(if heard { texts.get("message.explosion.seen") } else { texts.get("message.explosion.heard") });
-  game->happen("explode", nil, nil);
+  game->say(if #lit > 0 { texts.get("message.explosion.seen") } else { texts.get("message.explosion.heard") });
+  game->happen("explode", nil, [cells = lit]);
+}
+
+// An actor catches fire, unless its armour keeps fire off.
+fun catch(game, actor) {
+  if runics.dampens(game, actor) or (actor.breed != nil and actor.breed.fireproof == true) or stats.has(actor, "wet") { return; }
+  var had = stats.has(actor, "burning");
+  game->afflict(actor, "burning", rules.turns.burning);
+  if not had {
+    game->told(actor, "message.fire", [=]);
+    game->happen("fire", actor, nil);
+  }
+}
+
+// What fire, acid, water and lightning do to those they touch and what
+// they carry: the rules of the elements, beside how they spread.
+
+// Fire where an item lies on the floor puts an end to one of its heap
+// each turn: what burns (items.CATEGORIES) burns up, and a potion boils
+// and bursts, as if it had been thrown there (shatter), so that one
+// fire may set off the next.
+fun scorch(game, x, y) {
+  var item = game->itemAt(x, y);
+  if item == nil { return; }
+  var burns = items.CATEGORIES[item.kind.category].burns == true;
+  if not burns and item.kind.category != "potion" { return; }
+  var one = game->part(nil, item);
+  game->happen("scorched", nil, [category = item.kind.category]);
+  if item.kind.category == "potion" {
+    game->shatter(nil, one, x, y, 0);
+    return;
+  }
+  if game.seen->get(x, y) == 1 { game->say(texts.fill("message.item.burnsUp", [Item = texts.capital(one->name(game.lore))])); }
+}
+
+// Fire on an actor reaches its backpack: now and then one thing there
+// that burns burns up.
+fun singe(game, actor) {
+  if not game.dice->chance(rules.items.singe) { return; }
+  var burning = for item in actor.backpack { if items.CATEGORIES[item.kind.category].burns == true { item } };
+  if #burning == 0 { return; }
+  var one = game->part(actor, game.dice->pick(burning));
+  game->happen("singed", actor, [category = one.kind.category]);
+  game->told(actor, "message.item.singed", [Item = texts.capital(one->name(game.lore))]);
+}
+
+// Acid eats at a weapon or an armour: it is one weaker, past nothing
+// into the cursed if it goes on.
+fun corrode(game, actor, item) {
+  item.enchant -= 1;
+  stats.refresh(actor);
+  game->happen("corrodes", actor, [category = item.kind.category]);
+  game->told(actor, "message.item.corrodes", [name = item.kind.name]);
+}
+
+// Acid touches an actor: it eats at what is between, a weapon that
+// strikes it or an armour it strikes (corrode), or else at the skin
+// (the condition `corroded`). One of acid takes no harm from it.
+fun acid(game, actor, item) {
+  if (actor.breed != nil and actor.breed.touch == "acid") or not game.dice->chance(rules.items.acid) { return; }
+  if item != nil {
+    corrode(game, actor, item);
+  } else {
+    game->afflict(actor, "corroded", rules.turns.corroded);
+  }
+}
+
+// Water ends what it washes off (stats.CONDITIONS `washes`): fire,
+// acid.
+// Whoever comes out of it is wet a while.
+fun wash(game, actor) {
+  for key, kind in stats.CONDITIONS {
+    if kind.washes != nil and stats.has(actor, key) {
+      stats.cure(actor, key);
+      game->told(actor, kind.washes, [=]);
+      game->happen("washed", actor, [condition = key]);
+      if kind.steams == true { release(game, "steam", actor.x, actor.y, rules.terrain.steam); }
+    }
+  }
+  if stats.has(actor, "wet") { stats.afflict(actor, "wet", rules.turns.wet); } else { game->afflict(actor, "wet", rules.turns.wet); }
+}
+
+// What a breed's `touch` does to an actor, through the item between,
+// if any.
+fun touched(game, actor, item, from) {
+  match from.breed.touch {
+    "acid" { acid(game, actor, item); }
+    // (Fire does nothing to a weapon or an armour.)
+    "fire" { if item == nil { catch(game, actor); } }
+    // Lightning goes through whatever is between, and on through the
+    // water.
+    "shock" {
+      // (It strikes as a bolt does, seen as one.)
+      if game.dice->chance(rules.items.shock) { game->strike(from, actor, items.BOLTS.jolt, 0); }
+    }
+  }
+}
+
+// Fire in flight, the same whatever it is (a bolt, a burning thing
+// thrown or shot): it sets alight the grass and barrels it flies over,
+// where it ends, and a barricade or a barrel beside that.
+fun blaze(game, path) {
+  if #path == 0 { return; }
+  for cell in path {
+    var over = game.level->tile(cell[0], cell[1]);
+    // (Over water it boils: terrain.ignite.)
+    if over == level.GRASS or over == level.BARREL or watery(over) { ignite(game, cell[0], cell[1]); }
+  }
+  var end = path[-1];
+  for dy in range(-1, 2) {
+    for dx in range(-1, 2) {
+      var tile = game.level->tile(end[0] + dx, end[1] + dy);
+      if (dx == 0 and dy == 0) or tile == level.BARRICADE or tile == level.BARREL {
+        ignite(game, end[0] + dx, end[1] + dy);
+      }
+    }
+  }
+}
+
+// Lightning that strikes in water runs on through it, rules.combat.
+// conduct steps along its cells, and strikes everyone standing in it
+// there but those it struck already (`struck`), the caster too. The
+// sparks run outward over the water, cell by cell.
+fun conduct(game, caster, x, y, bolt, wait, struck) {
+  var map = game.level;
+  var water = fun(cx, cy) { return watery(map->tile(cx, cy)); };
+  if not water(x, y) { return; }
+  var seen = [=];
+  seen[index(map, x, y)] = true;
+  var ring = [[x, y]];
+  var shocked = 0;
+  for step in range(rules.combat.conduct + 1) {
+    var next = [];
+    game->happen("flashes", caster, [cells = ring, color = palette.yellow4, wait = wait + rules.pace.flight * step]);
+    for cell in ring {
+      var other = game->actorAt(cell[0], cell[1]);
+      if other != nil and not (other in struck) {
+        struck->push(other);
+        if other != caster { shocked += 1; }
+        if other != game.hero { other->hurt(game, 0, caster); }
+        game->harm(caster, other, bolt);
+      }
+      for dy in range(-1, 2) {
+        for dx in range(-1, 2) {
+          var i = index(map, cell[0] + dx, cell[1] + dy);
+          if seen[i] == nil and water(cell[0] + dx, cell[1] + dy) {
+            seen[i] = true;
+            next->push([cell[0] + dx, cell[1] + dy]);
+          }
+        }
+      }
+    }
+    ring = next;
+  }
+  if shocked > 0 { game->happen("conducts", caster, [count = shocked]); }
+}
+
+// Lightning sets off the swamp gas where it strikes.
+// Where it lands (`lands`), it sets dry grass alight too.
+fun spark(game, x, y, lands) {
+  var i = index(game.level, x, y);
+  var gas = game.level.gas[i];
+  if gas != nil and GASES[gas.kind].explodes == true { explode(game, i); }
+  if lands and game.level->tile(x, y) == level.GRASS { ignite(game, x, y); }
+}
+
+// A storm let out where a flask of it is drunk or shatters: lightning
+// strikes everyone on the cell and around it, and runs on through
+// water.
+fun discharge(game, actor, x, y, wait) {
+  var bolt = items.BOLTS.lightning;
+  var struck = [];
+  game->happen("flashes", actor, [cells = level.around(x, y, 1), color = bolt.color, wait = wait]);
+  spark(game, x, y, true);
+  for other in game.heroes .. game.monsters {
+    if other->alive() and level.steps(x, y, other.x, other.y) <= 1 {
+      struck->push(other);
+      if actor != nil and other != game.hero { other->hurt(game, 0, actor); }
+      game->harm(actor, other, bolt);
+    }
+  }
+  conduct(game, actor, x, y, bolt, wait, struck);
 }
 
 fun burn(game) {
@@ -391,7 +575,7 @@ fun burn(game) {
   for pair in fires {
     var i = pair[0];
     var at = cell(map, i);
-    game->scorch(at[0], at[1]);
+    scorch(game, at[0], at[1]);
     // What burns of grass and wood smokes.
     if burns(map->tile(at[0], at[1])) and dice->chance(rules.terrain.smoke.chance) { release(game, "smoke", at[0], at[1], rules.terrain.smoke.volume); }
     for cell in level.around(at[0], at[1], 1) {
@@ -422,17 +606,6 @@ fun burn(game) {
   }
 }
 
-// An actor catches fire, unless its armour keeps fire off.
-fun catch(game, actor) {
-  if runics.dampens(game, actor) or (actor.breed != nil and actor.breed.fireproof == true) or stats.has(actor, "wet") { return; }
-  var had = stats.has(actor, "burning");
-  game->afflict(actor, "burning", rules.turns.burning);
-  if not had {
-    game->told(actor, "message.fire", [=]);
-    game->happen("fire", actor, nil);
-  }
-}
-
 // What gas and fire do to whoever is in them, and what the burning do to
 // the grass.
 fun touch(game) {
@@ -456,7 +629,7 @@ fun touch(game) {
     }
     if map.fire[i] != nil { catch(game, actor); }
     var tile = map->tile(actor.x, actor.y);
-    if watery(tile) { game->wash(actor); }
+    if watery(tile) { wash(game, actor); }
     // One that cannot swim for itself in deep water, held or confused,
     // goes under.
     if tile == level.DEEP and not actor->swims() and not actor->floats() and (stats.held(actor) or stats.has(actor, "confused")) {
@@ -466,14 +639,14 @@ fun touch(game) {
     }
     var fiery = stats.has(actor, "burning") or (actor.breed != nil and actor.breed.touch == "fire");
     if fiery and map->tile(actor.x, actor.y) == level.GRASS { ignite(game, actor.x, actor.y); }
-    if stats.has(actor, "burning") { game->singe(actor); }
+    if stats.has(actor, "burning") { singe(game, actor); }
     if gas != nil and gas.volume >= BREATHED and GASES[gas.kind].scalds != nil and not (actor.breed != nil and actor.breed.fireproof == true) {
       var scalds = GASES[gas.kind].scalds;
       actor->hurt(game, game.dice->int(scalds[0], scalds[1]), [name = texts.get("killer.steam")]);
       game->happen("scalded", actor, nil);
     }
     if gas != nil and gas.volume >= BREATHED and GASES[gas.kind].corrodes == true and game.dice->chance(rules.items.acidGas) {
-      game->acid(actor, actor.armour);
+      acid(game, actor, actor.armour);
     }
   }
 }
@@ -527,6 +700,7 @@ fun describe(game, x, y) {
 }
 
 return [
-  GASES = GASES, TRAPS = TRAPS, CASKS = CASKS, lay = lay, spring = spring, scented = scented, trip = trip, index = index, harmful = harmful, release = release, burns = burns, watery = watery, explode = explode, burn = burn, ignite = ignite, burst = burst, catch = catch, touch = touch,
+  scorch = scorch, singe = singe, touched = touched, acid = acid, wash = wash, corrode = corrode, blaze = blaze, conduct = conduct, spark = spark, discharge = discharge,
+  GASES = GASES, TRAPS = TRAPS, FLAMES = FLAMES, CASKS = CASKS, lay = lay, spring = spring, scented = scented, trip = trip, index = index, harmful = harmful, release = release, burns = burns, watery = watery, explode = explode, burn = burn, ignite = ignite, burst = burst, catch = catch, touch = touch,
   update = update, lights = lights, look = look, describe = describe
 ];
