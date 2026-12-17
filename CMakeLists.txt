@@ -10,7 +10,7 @@
 # finds it (MSYS2 has mingw-w64-ucrt-x86_64-sdl3) and downloaded and built
 # otherwise.
 cmake_minimum_required(VERSION 3.24)
-project(lucerna VERSION 0.104.1 LANGUAGES C CXX)
+project(lucerna VERSION 0.105.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -114,9 +114,17 @@ if(LUCERNA_BUILD_APP)
             # files in docs/building.md).
             target_link_options(lucerna PRIVATE -static-libstdc++ -static-libgcc)
         endif()
-        target_link_libraries(lucerna PRIVATE lucerna_script lucerna_font lucerna_pack SDL3::SDL3)
+        # lucerna --dap: Nox's debug adapter, serving the editor while the
+        # game runs (docs/building.md). Only the desktop has an editor.
+        add_library(lucerna_dap STATIC extern/nox/cli/dap.c extern/nox/cli/protocol.c extern/nox/cli/host.c)
+        target_include_directories(lucerna_dap PUBLIC extern/nox/cli)
+        target_link_libraries(lucerna_dap PUBLIC nox::nox)
+        if(MSVC)
+            target_compile_definitions(lucerna_dap PRIVATE _CRT_SECURE_NO_WARNINGS)
+        endif()
+        target_link_libraries(lucerna PRIVATE lucerna_script lucerna_font lucerna_pack lucerna_dap SDL3::SDL3)
         target_compile_options(lucerna PRIVATE ${LUCERNA_WARNINGS})
-        target_compile_definitions(lucerna PRIVATE LUCERNA_VERSION="${PROJECT_VERSION}")
+        target_compile_definitions(lucerna PRIVATE LUCERNA_VERSION="${PROJECT_VERSION}" LUCERNA_DAP)
     endif()
     if(WIN32 AND TARGET SDL3::SDL3-shared)
         # Keep SDL3.dll beside the program, where Windows looks for it.

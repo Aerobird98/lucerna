@@ -5,6 +5,11 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.105.0 (2026-12-17)
+
+- `lucerna --dap` serves an editor's debugger (Nox 0.82.0's debug adapter, run by the engine through `DapRunner`): F5 in VS Code plays the game with its breakpoints, stack, variables, pause button and console, and the game loaded again by F5 in the window keeps them. `"runtime"` in `launch.json` names the lucerna program (see [building](docs/building.md#running-a-game)). Not on Android
+- Nox 0.81.0 to 0.83.0: a list, a map or an object opens in the debugger's variables, the pause button stops a running script, a step limit stops operators that call one another, and the editor offers quick fixes (an unused variable, unreachable code, a misspelt name)
+
 ## 0.104.1 (2026-12-17)
 
 - Avernus: what befalls whom something touches has one description and one code, `Game.befall` (the Type Object pattern, after webrogue's `Item.use`): a potion, a pod of a herb, a piece of meat, a weapon's kind, a bolt, a move and a runic all say it with the same fields (`heal`, `felt`, `gives`, `turns`, `fire`). The healing of the potion, the bloodwort, the meat, the potion of life and a weapon of mercy was written five times, now once; nothing heals one who is whole. The same 80 games as before, game by game
