@@ -339,7 +339,7 @@ class Game {
       target->heal(if what.heal == "all" { target.maxHp } else { what.heal });
       self->happen("heals", target, nil);
       var felt = what.felt or "message.heal";
-      self->glad(target, texts.get("%(felt).you"), texts.fill("%(felt).it", [Actor = target.Name]));
+      self->cheered(target, felt, [=]);
     }
     if what.gives != nil { self->bestow(target, what.gives, what.turns); }
     if what.fire == true {
@@ -544,6 +544,30 @@ class Game {
 
   fun report(self, actor, you, it) {
     if actor == self.hero { self->say(you); } else if self->sees(actor) { self->say(it); }
+  }
+
+  // What an actor does, told from the texts KEY.you to the hero and
+  // KEY.it about another: both are filled with the same values, and the
+  // one about another also with the actor's names and, for a `verb`, the
+  // verb as it does it (`verbs`). The one place that decides whose
+  // "you" a line is.
+  fun told(self, actor, key, values) {
+    var lines = self->forms(actor, key, values);
+    self->report(actor, lines[0], lines[1]);
+  }
+
+  // The same for good news: the hero's line cheers.
+  fun cheered(self, actor, key, values) {
+    var lines = self->forms(actor, key, values);
+    self->glad(actor, lines[0], lines[1]);
+  }
+
+  fun forms(self, actor, key, values) {
+    var you = texts.fill("%(key).you", values);
+    values.Actor = actor.Name;
+    values.actor = actor.name;
+    if values.verb != nil { values.verbs = texts.third(values.verb); }
+    return [you, texts.fill("%(key).it", values)];
   }
 
   // What an actor steps on goes into its backpack. For the hero it does
@@ -770,7 +794,7 @@ class Game {
       self->give(actor, item);
       return turn.fail(texts.get("message.item.noRoom"));
     }
-    self->report(actor, texts.fill("message.item.drop.you", [item = item->name(self.lore)]), texts.fill("message.item.drop.it", [Actor = actor.Name, item = item->name(self.lore)]));
+    self->told(actor, "message.item.drop", [item = item->name(self.lore)]);
     return turn.succeed();
   }
 
@@ -801,20 +825,20 @@ class Game {
         // What shoots goes to its own place, not the hand.
         if kind.shoots != nil {
           actor.ranged = item;
-          self->report(actor, texts.fill("message.item.ready.you", [name = name]), texts.fill("message.item.ready.it", [Actor = actor.Name, name = name]));
+          self->told(actor, "message.item.ready", [name = name]);
           self->wear(actor, item);
           return turn.succeed();
         }
         actor.weapon = item;
         stats.refresh(actor);
-        self->report(actor, texts.fill("message.item.wield.you", [name = name]), texts.fill("message.item.wield.it", [Actor = actor.Name, name = name]));
+        self->told(actor, "message.item.wield", [name = name]);
         self->wear(actor, item);
         return turn.succeed();
       }
       "armour" {
         actor.armour = item;
         stats.refresh(actor);
-        self->report(actor, texts.fill("message.item.wear.you", [name = name]), texts.fill("message.item.wear.it", [Actor = actor.Name, name = name]));
+        self->told(actor, "message.item.wear", [name = name]);
         self->wear(actor, item);
         return turn.succeed();
       }
@@ -822,7 +846,7 @@ class Game {
         if item in actor.rings {
           actor.rings = for ring in actor.rings { if ring != item { ring } };
           stats.refresh(actor);
-          self->report(actor, texts.fill("message.item.takeOff.you", [name = name]), texts.fill("message.item.takeOff.it", [Actor = actor.Name, name = name]));
+          self->told(actor, "message.item.takeOff", [name = name]);
           return turn.succeed();
         }
         if #actor.rings >= rules.load.rings { return turn.fail(texts.get("message.item.twoRings")); }
@@ -957,7 +981,7 @@ class Game {
   fun negate(self, victim) {
     victim.conditions = [];
     stats.refresh(victim);
-    self->report(victim, texts.get("message.magic.cleanse.you"), texts.fill("message.magic.cleanse.it", [Actor = victim.Name]));
+    self->told(victim, "message.magic.cleanse", [=]);
   }
 
   // What a potion or a scroll does to whoever drinks or reads it, or to
@@ -966,7 +990,7 @@ class Game {
   fun affect(self, actor, item, target) {
     // Most potions only give a condition (see items.KINDS).
     if item.kind.around == true {
-      self->report(actor, texts.get("message.magic.dread.you"), texts.fill("message.magic.dread.it", [actor = actor.name]));
+      self->told(actor, "message.magic.dread", [=]);
       for enemy in self->enemies(actor) { self->bestow(enemy, item.kind.gives, item.kind.turns); }
       return;
     }
@@ -1083,7 +1107,7 @@ class Game {
     for hit in flight.hits {
       var victim = hit;
       if runics.reflects(self, hit) {
-        self->report(hit, texts.get("message.magic.reflect.you"), texts.fill("message.magic.reflect.it", [Actor = hit.Name]));
+        self->told(hit, "message.magic.reflect", [=]);
         victim = actor;
       }
       struck->push(victim);
@@ -1232,9 +1256,9 @@ class Game {
     }
     if to == nil { return; }
     if toward {
-      self->report(actor, texts.get("message.magic.pull.you"), texts.fill("message.magic.pull.it", [Actor = actor.Name]));
+      self->told(actor, "message.magic.pull", [=]);
     } else {
-      self->report(actor, texts.get("message.magic.push.you"), texts.fill("message.magic.push.it", [Actor = actor.Name]));
+      self->told(actor, "message.magic.push", [=]);
     }
     if over {
       actor.x = to[0];
@@ -1311,12 +1335,12 @@ class Game {
       self->take(actor, item);
     }
     var name = item->name(self.lore);
-    self->report(actor, texts.fill("message.item.throw.you", [name = name]), texts.fill("message.item.throw.it", [Actor = actor.Name, name = name]));
+    self->told(actor, "message.item.throw", [name = name]);
     self->happen("throw", actor, [category = item.kind.category]);
     self.loop->show(turn.Missile(for cell in path { self->onScreen(cell[0], cell[1]) }, ui.itemLook(item, self.lore)[0], ui.itemLook(item, self.lore)[1], FLIGHT));
     var end = path[-1];
     if hit != nil and runics.reflects(self, hit) {
-      self->report(hit, texts.fill("message.item.turned.you", [name = name]), texts.fill("message.item.turned.it", [Actor = hit.Name, name = name]));
+      self->told(hit, "message.item.turned", [name = name]);
       self->place(item, end[0], end[1]);
       return turn.succeed();
     }
@@ -1364,14 +1388,14 @@ class Game {
     if ammo.count <= 0 { self->take(actor, ammo); }
     var one = items.Item(ammo.key);
     var name = one->name(self.lore);
-    self->report(actor, texts.fill("message.item.shoot.you", [name = name]), texts.fill("message.item.shoot.it", [Actor = actor.Name, name = name]));
+    self->told(actor, "message.item.shoot", [name = name]);
     var end = path[-1];
     // What a bow or a crossbow shoots flies as a line that way.
     var flying = if one.kind.fits != nil or one.key == "arrows" { sights.flying(actor.x, actor.y, end[0], end[1]) } else { ui.itemLook(one, self.lore)[0] };
     self.loop->show(turn.Missile(for cell in path { self->onScreen(cell[0], cell[1]) }, flying, ui.itemLook(one, self.lore)[1], FLIGHT));
     var hit = if #flight.hits > 0 { flight.hits[0] } else { nil };
     if hit != nil and runics.reflects(self, hit) {
-      self->report(hit, texts.fill("message.item.turned.you", [name = name]), texts.fill("message.item.turned.it", [Actor = hit.Name, name = name]));
+      self->told(hit, "message.item.turned", [name = name]);
     } else if hit != nil {
       var chance = items.accuracyOf(weapon, actor.strength) * rules.combat.dodge ** hit.defense / 100;
       if self.dice->chance(chance) {
@@ -1551,7 +1575,7 @@ class Game {
     if dry { self->report(actor, texts.get("message.water.swim.you"), if swims { texts.fill("message.water.swim.dives", [Actor = actor.Name]) } else { texts.fill("message.water.swim.flounders", [Actor = actor.Name]) }); }
     if stats.has(actor, "burning") {
       stats.cure(actor, "burning");
-      self->report(actor, texts.get("message.water.douse.you"), texts.fill("message.water.douse.it", [actor = actor.name]));
+      self->told(actor, "message.water.douse", [=]);
     }
     if actor->under("gilled") { self->happen("dives", actor, nil); }
     // The water takes nothing from one that swims.
@@ -1772,7 +1796,7 @@ class Game {
   fun fall(self, actor) {
     // Nothing under its feet is nothing to one that floats.
     if actor->floats() { return; }
-    self->report(actor, texts.get("message.chasm.you"), texts.fill("message.chasm.it", [Actor = actor.Name]));
+    self->told(actor, "message.chasm", [=]);
     self->happen("fall", actor, nil);
     actor->hurt(self, self.dice->int(rules.combat.fall[0], rules.combat.fall[1]), [name = texts.get("killer.fall")]);
     if actor->alive() { self->sink(actor); }

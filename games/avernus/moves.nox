@@ -121,7 +121,7 @@ class Howl {
     self.y = y;
   }
   fun perform(self, game, actor) {
-    game->report(actor, texts.get("message.move.howl.you"), texts.fill("message.move.howl.it", [Actor = actor.Name]));
+    game->told(actor, "message.move.howl", [=]);
     if not actor->heroic() and not game->sees(actor) { game->say(texts.get("message.move.howl.heard")); }
     for monster in game.monsters {
       if monster != actor and monster->alive() and math.max(math.abs(monster.x - actor.x), math.abs(monster.y - actor.y)) <= HOWL {
@@ -142,7 +142,7 @@ class Lunge {
     self.y = y;
   }
   fun perform(self, game, actor) {
-    game->report(actor, texts.get("message.move.lunge.you"), texts.fill("message.move.lunge.it", [Actor = actor.Name]));
+    game->told(actor, "message.move.lunge", [=]);
     game->shift(actor, self.x, self.y);
     var attack = actions.Attack(self.target);
     attack.sure = true;
@@ -161,7 +161,7 @@ class Cast {
   fun perform(self, game, actor) {
     var bolt = items.BOLTS[self.key];
     var verb = texts.get(if MOVES[self.key].gas == nil and bolt.reach != nil { "verb.breathe" } else { "verb.cast" });
-    game->report(actor, texts.fill("message.move.bolt.you", [verb = verb, bolt = bolt.name]), texts.fill("message.move.bolt.it", [Actor = actor.Name, verbs = texts.third(verb), bolt = bolt.name]));
+    game->told(actor, "message.move.bolt", [verb = verb, bolt = bolt.name]);
     game->bolt(actor, bolt, [self.x, self.y]);
     return turn.succeed();
   }
@@ -215,7 +215,7 @@ class Overcharge {
   fun perform(self, game, actor) {
     var staff = items.staffOf(actor);
     var bolt = items.boltOf(staff);
-    game->report(actor, texts.fill("message.move.overcharge.you", [bolt = bolt.name]), texts.fill("message.move.overcharge.it", [Actor = actor.Name, bolt = bolt.name]));
+    game->told(actor, "message.move.overcharge", [bolt = bolt.name]);
     game->witnessItem(actor, staff, actor.x, actor.y);
     game->bolt(actor, bolt, [self.x, self.y]);
     return turn.succeed();
@@ -270,7 +270,7 @@ fun learn(game, actor, key) {
   if #actor.slots < SLOTS { actor.slots->push(key); }
   game->happen("learns", actor, [move = key]);
   var verb = MOVES[key].verb;
-  game->glad(actor, texts.fill("message.move.learn.you", [verb = verb]), texts.fill("message.move.learn.it", [Actor = actor.Name, verb = verb]));
+  game->cheered(actor, "message.move.learn", [verb = verb]);
 }
 
 // Taking a move into use, or out of it: free (it takes no turn), and what the
