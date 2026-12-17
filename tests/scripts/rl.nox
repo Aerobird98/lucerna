@@ -77,6 +77,12 @@ var total = 0;
 for item in items { total += item; }
 assert(total == 15);
 assert(a->pick([]) == nil and a->pick(["x"]) == "x");
+assert(a->weighted([0, 3, 0]) == 1 and a->weighted([x = 0, y = 2]) == "y");
+assert(a->weighted([]) == nil and a->weighted([z = 0]) == nil);
+var picked = [x = 0, y = 0];
+for n in range(400) { picked[a->weighted([x = 1, y = 3])] += 1; }
+assert(picked.x > 50 and picked.x < 150);
+try { a->weighted(["x"]); assert(false); } else e { assert(e.kind == "argument"); }
 try { a->int(5, 1); assert(false); } else e { assert(e.kind == "argument"); }
 try { b->restore("nope"); assert(false); } else e { assert(e.kind == "argument"); }
 try { rl.field(0, 5); assert(false); } else e { assert(e.kind == "argument"); }

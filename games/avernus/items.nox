@@ -934,39 +934,34 @@ fun gamble(actor, danger, calm, dice) {
 fun random(dice, depth, kinds, only) {
   // (A kind with a depth is found from that depth on.)
   var fits = fun(kind) { return (only == nil or kind.category in only) and (kind.depth == nil or depth >= kind.depth); };
-  var total = 0;
-  for key, kind in KINDS { if fits(kind) { total += kind.frequency; } }
-  var roll = dice->int(1, total);
-  for key, kind in KINDS {
-    if not fits(kind) { continue; }
-    roll -= kind.frequency;
-    if roll <= 0 {
-      var item = Item(key);
-      match kind.category {
-        "weapon", "armour" {
-          if kind.count != nil {
-            item.count = dice->int(kind.count[0], kind.count[1]);
-            return item;
-          }
-          if dice->chance(rules.items.enchanted) {
-            item.enchant = dice->int(rules.items.enchant[0], rules.items.enchant[1]) * (if dice->chance(rules.items.cursed) { -1 } else { 1 });
-          }
-          var weak = if kind.category == "weapon" {
-            1 - math.min(rules.items.weakWeapon.most, (kind.damage[0] + kind.damage[1]) / rules.items.weakWeapon.damage)
-          } else {
-            1 - kind.armour / rules.items.weakArmour
-          };
-          magic.bless(item, dice, weak, kinds);
-        }
-        "ring" {
-          item.enchant = dice->int(rules.items.enchant[0], rules.items.enchant[1]) * (if dice->chance(rules.items.ringCursed) { -1 } else { 1 });
-        }
-        "ammo" { item.count = dice->int(kind.count[0], kind.count[1]); }
-        "wand" { item.charges = dice->int(kind.charges[0], kind.charges[1]); }
+  var weights = [=];
+  for key, kind in KINDS { if fits(kind) { weights[key] = kind.frequency; } }
+  var key = dice->weighted(weights);
+  var kind = KINDS[key];
+  var item = Item(key);
+  match kind.category {
+    "weapon", "armour" {
+      if kind.count != nil {
+        item.count = dice->int(kind.count[0], kind.count[1]);
+        return item;
       }
-      return item;
+      if dice->chance(rules.items.enchanted) {
+        item.enchant = dice->int(rules.items.enchant[0], rules.items.enchant[1]) * (if dice->chance(rules.items.cursed) { -1 } else { 1 });
+      }
+      var weak = if kind.category == "weapon" {
+        1 - math.min(rules.items.weakWeapon.most, (kind.damage[0] + kind.damage[1]) / rules.items.weakWeapon.damage)
+      } else {
+        1 - kind.armour / rules.items.weakArmour
+      };
+      magic.bless(item, dice, weak, kinds);
     }
+    "ring" {
+      item.enchant = dice->int(rules.items.enchant[0], rules.items.enchant[1]) * (if dice->chance(rules.items.ringCursed) { -1 } else { 1 });
+    }
+    "ammo" { item.count = dice->int(kind.count[0], kind.count[1]); }
+    "wand" { item.charges = dice->int(kind.charges[0], kind.charges[1]); }
   }
+  return item;
 }
 
 return [

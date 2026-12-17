@@ -133,16 +133,9 @@ fun lay(game) {
         }
       }
       if not open { continue; }
-      var total = 0;
-      for key in kinds { total += TRAPS[key].frequency; }
-      var roll = game.dice->int(1, total);
-      for key in kinds {
-        roll -= TRAPS[key].frequency;
-        if roll <= 0 {
-          map.traps[index(map, x, y)] = key;
-          break;
-        }
-      }
+      var weights = [=];
+      for key in kinds { weights[key] = TRAPS[key].frequency; }
+      map.traps[index(map, x, y)] = game.dice->weighted(weights);
       break;
     }
   }
