@@ -24,6 +24,7 @@ without the window and SDL, which is all the core's tests need.
 
 ```
 lucerna [game] [--frames N] [--store DIR] [--profile] [--coverage FILE] [--debug]
+lucerna --dap
 lucerna check GAME
 ```
 
@@ -52,6 +53,25 @@ game loaded again are added to the file.
 it stops at the first line, at breakpoints and where a script calls
 `debug.break()`, and takes its commands in the terminal the game was
 started from (`help` lists them). The window waits while it is stopped.
+`--dap` serves an editor's debugger instead (the Debug Adapter Protocol
+of [Nox's debug adapter](../extern/nox/editors/README.md), on standard
+input and output; not on Android): the editor names the game, which is
+played as ever, stops at the breakpoints set in the editor, shows the
+stack and the variables there, and prints what the scripts print in its
+console. After F5 the game loaded again keeps the breakpoints. In VS Code,
+with the Nox extension (0.7.0 on), a `launch.json` such as
+
+```json
+{
+  "type": "nox",
+  "request": "launch",
+  "name": "Avernus",
+  "runtime": "${workspaceFolder}/build/lucerna",
+  "program": "${workspaceFolder}/games/avernus/main.nox"
+}
+```
+
+runs it on F5 (`lucerna.exe` on Windows).
 
 `import name;` in a game's scripts loads `name.nox` beside the main
 script, and `import folder.name;` loads `folder/name.nox`. The engine's

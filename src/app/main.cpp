@@ -17,6 +17,7 @@
 #include <cctype>
 #include <cstdlib>
 #include <filesystem>
+#include <functional>
 #include <iostream>
 #include <map>
 #include <optional>
@@ -37,6 +38,12 @@
 #include "icon.hpp"
 #include "view.hpp"
 
+#ifdef LUCERNA_DAP
+extern "C" {
+#include "dap.h"
+}
+#endif
+
 namespace {
 
 using namespace lucerna;
@@ -51,6 +58,8 @@ struct Options {
     bool profile = false;            // Tell where the scripts' time went.
     bool debug = false;              // Run the scripts in the debugger.
     std::filesystem::path coverage;  // Write the lines that ran there; empty: don't.
+    const NoxDebugIO *debugIO = nullptr;          // An editor's debugger (--dap); none: debug's.
+    std::function<void(const char *)> print;      // Where the scripts print; none: standard output.
     std::filesystem::path store;     // Where the game keeps its files; empty: the user's.
     std::string fontPicture;         // Write the built-in font there and quit.
 };
@@ -247,6 +256,7 @@ static void setIcon(SDL_Window *window) {
 
 constexpr const char *kUsage =
     "usage: lucerna [game] [--frames N] [--store DIR] [--profile] [--coverage FILE] [--debug]\n"
+    "       lucerna --dap\n"
     "       lucerna pack FOLDER [FILE.lucerna]\n"
     "       lucerna fuse FILE.lucerna PROGRAM\n"
     "       lucerna check GAME\n"
@@ -536,15 +546,9 @@ int check(int argc, char **argv) {
     return script.check(source.main) ? 0 : 1;
 }
 
-int main(int argc, char **argv) {
-    if (argc > 1 && std::string(argv[1]) == "check") return check(argc, argv);
-    if (argc > 1 && std::string(argv[1]) == "pack") return pack(argc, argv);
-    if (argc > 1 && std::string(argv[1]) == "fuse") return fuse(argc, argv);
-    Options options;
-    if (!parseArgs(argc, argv, options)) {
-        std::cerr << kUsage;
-        return 2;
-    }
+// Runs the game [options] name, and the games it runs after it, until the
+// window is closed; gives the code the program ends with.
+int play(const Options &options) {
     Source source;
     {
         std::string error;
@@ -603,6 +607,8 @@ int main(int argc, char **argv) {
         script.setProfile(options.profile);
         script.setCoverage(options.coverage);
         script.setDebug(options.debug);
+        if (options.debugIO != nullptr) script.setDebugIO(options.debugIO);
+        if (options.print) script.setPrinter(options.print);
         script.setGamesAdder([window] { askForGame(window); });
         script.setGames(gamesThere, [] {
             std::u8string folder = gamesFolder().u8string();
@@ -847,4 +853,37 @@ int main(int argc, char **argv) {
     SDL_DestroyWindow(window);
     SDL_Quit();
     return status;
+}
+
+#ifdef LUCERNA_DAP
+// The editor's debugger (Nox's debug adapter, cli/dap.c): the game it
+// launches is played as ever, its scripts in the debugger, what they print
+// in the editor's console. Standard output is the editor's.
+int runForEditor(const char *program, char **, int, const NoxDebugIO *io, DapPrintFn print, void *printData,
+                 void *) {
+    Options options;
+    options.main = program;
+    options.named = true;
+    options.debugIO = io;
+    options.print = [print, printData](const char *text) { print(text, printData); };
+    return play(options);
+}
+#endif
+
+int main(int argc, char **argv) {
+    if (argc > 1 && std::string(argv[1]) == "check") return check(argc, argv);
+    if (argc > 1 && std::string(argv[1]) == "pack") return pack(argc, argv);
+    if (argc > 1 && std::string(argv[1]) == "fuse") return fuse(argc, argv);
+#ifdef LUCERNA_DAP
+    if (argc == 2 && std::string(argv[1]) == "--dap") {
+        DapRunner runner{runForEditor, nullptr};
+        return runDebugAdapter(&runner);
+    }
+#endif
+    Options options;
+    if (!parseArgs(argc, argv, options)) {
+        std::cerr << kUsage;
+        return 2;
+    }
+    return play(options);
 }
