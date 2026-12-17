@@ -355,13 +355,7 @@ fun replayKey(name) {
 
 // A run of games played unwatched, if one is asked for (sim.nox).
 var simulation = sim.plan(store.read(SIM));
-fun simulated() {
-  var seed = sim.seed(simulation);
-  var played = Game(seed, simulation.start);
-  played.simulated = true;
-  played.whims = rl.rng(seed + 1);   // The same games every run.
-  return played;
-}
+fun simulated() { return play.unwatched(sim.seed(simulation), simulation.start); }
 
 var game = if simulation != nil { simulated() } else { resume() };
 game->watch();
@@ -1088,19 +1082,6 @@ fun hold(x, y) {
 }
 
 // A frame of the game: the hero may act once.
-fun step(seconds, ready) {
-  var hero = game.hero;
-  hero.clock += seconds;
-  if ready { hero.ready = true; }
-  var x = hero.x;
-  var y = hero.y;
-  var depth = game.level.depth;
-  game.loop->update(seconds);
-  // The world looks again when the hero has moved.
-  if hero.x != x or hero.y != y or game.level.depth != depth { game->look(); }
-  game->watch();
-}
-
 // Whether a replay has no more actions and the game waits for the next.
 fun replayDone() { return game.replay == nil or (game.next >= #game.replay and game.loop->waiting()); }
 
@@ -1121,7 +1102,7 @@ fun simulate() {
       game = simulated();
     }
     if game.hero.pilot == nil { game->auto(); }
-    step(10, true);
+    game->step(10, true);
   }
 }
 
@@ -1191,7 +1172,7 @@ fun update(seconds) {
     // effect is over at once; then the player goes on.
     for i in range(RESTORE_STEPS) {
       if replayDone() or game.over or game.won { break; }
-      step(10, true);
+      game->step(10, true);
     }
     if replayDone() or game.over or game.won {
       game.restoring = false;
@@ -1206,24 +1187,24 @@ fun update(seconds) {
       for i in range(RESTORE_STEPS) {
         if game.next >= game.seek or replayDone() or game.over or game.won { break; }
         if game.seekDepth != nil and game.level.depth >= game.seekDepth { break; }
-        step(10, true);
+        game->step(10, true);
       }
       var depthReached = game.seekDepth != nil and game.level.depth >= game.seekDepth;
       if depthReached or (game.next >= game.seek and game.loop->waiting()) or replayDone() or game.over or game.won {
         game.seek = nil;
         game.seekDepth = nil;
       } else if game.next >= game.seek {
-        step(10, false);   // The effects of the last action end.
+        game->step(10, false);   // The effects of the last action end.
       }
       return;
     }
     game.clock += seconds;
     var ready = not game.paused and game.clock >= WATCH_STEPS[game.speed];
     if ready { game.clock = 0; }
-    step(seconds, ready);
+    game->step(seconds, ready);
     return;
   }
-  step(seconds, true);
+  game->step(seconds, true);
 }
 
 fun draw() {

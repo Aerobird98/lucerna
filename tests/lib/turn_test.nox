@@ -1,0 +1,188 @@
+// The turn loop of lib/turn.nox: energy, orders, failures, actions done
+// instead, free actions and effects. Run with lucerna --test.
+import turn;
+
+// An actor that does what its plan says, one action a turn, and notes
+// each turn it takes in the shared log.
+class Doer is turn.Actor {
+  var name, plan, log;
+  var orders = false;
+  var living = true;
+  var ready = true;
+  fun init(self, name, plan, log) {
+    self.name = name;
+    self.plan = plan;
+    self.log = log;
+  }
+  fun nextAction(self, game) { return self.plan(self); }
+  fun ordered(self) { return self.orders; }
+  fun alive(self) { return self.living; }
+}
+
+// An action that notes who did it and gives back a result.
+class Note {
+  var result;
+  fun init(self, result) { self.result = result; }
+  fun perform(self, game, actor) {
+    actor.log->push(actor.name);
+    return self.result;
+  }
+}
+
+fun always(result) { return fun(actor) { return Note(result); }; }
+
+fun loopOf(actors) {
+  var loop = turn.Loop(nil);
+  for actor in actors { loop->add(actor); }
+  return loop;
+}
+
+fun count(log, name) {
+  var n = 0;
+  for entry in log { if entry == name { n += 1; } }
+  return n;
+}
+
+fun testSpeedSetsHowOftenOneActs() {
+  var log = [];
+  var fast = Doer("fast", always(turn.succeed()), log);
+  var slow = Doer("slow", always(turn.succeed()), log);
+  fast.speed = turn.NORMAL * 2;
+  var loop = loopOf([fast, slow]);
+  for i in range(20) { loop->update(0); }
+  assert(loop.rounds >= 19, "rounds: %(loop.rounds)");
+  var ratio = count(log, "fast") / count(log, "slow");
+  assert(ratio > 1.8 and ratio < 2.2, "fast acted %(count(log, "fast")) times, slow %(count(log, "slow"))");
+}
+
+fun testNilWaitsForAnOrder() {
+  var log = [];
+  var given = nil;
+  var hero = Doer("hero", fun(actor) { var order = given; given = nil; return order; }, log);
+  hero.orders = true;
+  var loop = loopOf([hero]);
+  loop->update(0);
+  assert(loop->waiting(), "the loop does not wait for the order");
+  assert(#log == 0);
+  given = Note(turn.succeed());
+  loop->update(0);
+  assert(#log == 1 and loop->waiting(), "the order was not carried out once");
+}
+
+fun testAFailedOrderCostsNothing() {
+  var log = [];
+  var tries = 0;
+  var hero = Doer("hero", fun(actor) {
+    tries += 1;
+    return if tries <= 3 { Note(turn.fail("blocked")) } else { nil };
+  }, log);
+  hero.orders = true;
+  var failed = [];
+  var loop = loopOf([hero]);
+  loop.onFail = fun(actor, why) { failed->push(why); };
+  loop->update(0);
+  assert(#failed == 3, "failures told: %(#failed)");
+  assert(hero.energy >= turn.COST, "a failed order spent energy: %(hero.energy)");
+}
+
+fun testAFailedActionOfAMonsterWastesItsTurn() {
+  var log = [];
+  var rat = Doer("rat", always(turn.fail("stuck")), log);
+  var acted = 0;
+  var loop = loopOf([rat]);
+  loop.onAct = fun(actor) { acted += 1; };
+  for i in range(5) { loop->update(0); }
+  assert(acted == count(log, "rat") and acted > 0, "acted %(acted), tried %(count(log, "rat"))");
+}
+
+fun testInsteadDoesTheOtherAction() {
+  var log = [];
+  var other = Note(turn.succeed());
+  var hero = Doer("hero", nil, log);
+  var asked = 0;
+  hero.plan = fun(actor) {
+    asked += 1;
+    return if asked == 1 { Note(turn.instead(other)) } else { nil };
+  };
+  hero.orders = true;
+  var loop = loopOf([hero]);
+  loop->update(0);
+  assert(#log == 2, "both the action and the one instead are done: %(log)");
+  assert(hero.energy < turn.COST * 2, "the one instead cost a turn");
+}
+
+fun testFreeActionsKeepTheTurnUpToALimit() {
+  var log = [];
+  var rat = Doer("rat", always(turn.free()), log);
+  var other = Doer("other", always(turn.succeed()), log);
+  rat.energy = turn.COST;
+  other.energy = turn.COST;
+  var loop = loopOf([rat, other]);
+  loop->update(0);
+  // The rat goes FREE times for free, the next costs its turn, then the
+  // other has its go.
+  var first = 0;
+  for entry in log {
+    if entry != "rat" { break; }
+    first += 1;
+  }
+  assert(first == turn.FREE + 1, "free actions in a row: %(first)");
+  assert(count(log, "other") > 0, "the other never acted");
+}
+
+// An effect that lasts some updates.
+class Pause {
+  var left;
+  fun init(self, left) { self.left = left; }
+  fun update(self, seconds) {
+    self.left -= 1;
+    return self.left > 0;
+  }
+  fun draw(self) { }
+}
+
+fun testAnEffectHoldsTheTurnsUntilItEnds() {
+  var log = [];
+  var loop;
+  var showing = Doer("showing", fun(actor) {
+    loop->show(Pause(3));
+    return Note(turn.succeed());
+  }, log);
+  showing.energy = turn.COST;
+  loop = loopOf([showing]);
+  loop->update(0);
+  var acted = #log;
+  assert(acted == 1 and loop->busy(), "it went on past the effect");
+  loop->update(0);
+  loop->update(0);
+  assert(#log == acted, "turns ran while the effect played");
+  loop->update(0);
+  assert(not loop->busy());
+  // It earns the energy for its next turn, a round at an update.
+  for i in range(3) { loop->update(0); }
+  assert(#log > acted, "the turns did not go on after the effect");
+}
+
+fun testTheLoopEndsWithTheLastPlayer() {
+  var log = [];
+  // The hero acts once each time it is ready, then waits for the next.
+  var hero = Doer("hero", fun(actor) {
+    if actor.ready { actor.ready = false; return Note(turn.succeed()); }
+    return nil;
+  }, log);
+  hero.orders = true;
+  var rat = Doer("rat", always(turn.succeed()), log);
+  var loop = loopOf([hero, rat]);
+  for i in range(3) {
+    hero.ready = true;
+    loop->update(0);
+  }
+  assert(count(log, "hero") > 0 and count(log, "rat") > 0, "nobody acted: %(log)");
+  hero.living = false;
+  hero.ready = true;
+  loop->update(0);
+  var after = #log;
+  loop->update(0);
+  loop->update(0);
+  assert(#log == after, "the monsters went on without a player");
+}
