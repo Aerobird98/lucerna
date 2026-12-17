@@ -22,14 +22,15 @@ screen.run([
   hold = fun(x, y) { ... },         // a long press on a cell
   drag = fun(fromX, fromY, x, y) { ... },  // moved to another cell while pressed
   resize = fun() { ... },           // screen.display() changed
-  close = fun() { ... }             // the game is left or loaded again: save; what it returns is kept
+  close = fun() { ... },            // the game is left or loaded again: save; what it returns is kept
+  back = fun() { ... }              // the editor's Step Back: go back a step, call debug.break() there; true if it did
 ]);
 ```
 
 | Function | What it does |
 | --- | --- |
 | `screen.open(options?)` | Sets the grid size (`cols`, `rows`, 60 by 34 if left out), how many points a pixel of the font takes (`scale`, 1 to 16, 2 if left out), the `font` (a PNG file beside the main script; SDL's built-in one if left out), the `tiles` (a PNG file, see [Tiles](#tiles)) and their side in pixels (`tile`, the font's if left out), or a `sheet` in place of both (one PNG file with the font and the tiles, see [Sheets](#sheets)), and the window `title`, and clears the grid. The window takes the size of the grid unless `window` is `false`: then it is left as it is, for a game that chooses its grid by the window (see `screen.display()`); `least`, `[cols, rows]`, is the fewest cells the window may be made to hold. |
-| `screen.run(callbacks)` | Sets the functions the engine calls; any can be left out. `close` is called after an error too, so that the game saves what led to it: loaded again, it plays to the error again, or on past it once the fix is in. |
+| `screen.run(callbacks)` | Sets the functions the engine calls; any can be left out. `close` is called after an error too, so that the game saves what led to it: loaded again, it plays to the error again, or on past it once the fix is in. `back`, called between frames when the editor's debugger asks to step back (`lucerna --dap`), returns `true` if the game went back a step, and calls `debug.break()` where it arrives: the debugger stops there. |
 | `screen.quit()` | Closes the window after this frame. |
 | `screen.kept()` | What `close` returned before the scripts were loaded again (F5, or a script saved), as plain data (numbers, strings, lists, maps, as JSON keeps them); `nil` otherwise. Only while the main script runs: a game reads it once, as it starts. |
 | `screen.cols()`, `screen.rows()` | The size of the grid. |
