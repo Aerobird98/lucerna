@@ -74,6 +74,12 @@ with the Nox extension (0.7.0 on), a `launch.json` such as
 
 runs it on F5 (`lucerna.exe` on Windows).
 
+While the game runs, a line typed in the editor's Debug Console runs in
+the game's scripts between two frames (extension 0.10.0 on): an
+expression shows its value (`game.hero.hp`), a line ending in `;` or `}`
+is run as statements (`game.hero.hp = 99;`). An error there is shown in
+the console and the game goes on.
+
 `lucerna --test` runs tests as `nox -t` does (Nox's test runner: the
 functions named `test...` of each file, see Nox's
 [building](https://github.com/Aerobird98/nox/blob/master/docs/building.md#testing)),
@@ -81,7 +87,8 @@ but in a VM made as a game's is, so `screen`, `rl`, the store and the
 engine's library are there and a test can import a game's modules:
 `lucerna --test games/avernus/level_test.nox`. In VS Code the Testing view
 runs them with it when `"nox.testCommand"` names the lucerna program
-(extension 0.9.0). Not on Android.
+(extension 0.9.0), and Debug Test runs one in the editor's debugger,
+its breakpoints and all (extension 0.10.0). Not on Android.
 
 A game's tests lie beside its scripts, named `*_test.nox`, as Avernus's
 do (`games/avernus/play_test.nox`: the same seed plays the same game, and

@@ -149,6 +149,12 @@ class Script {
     // cannot be made; error() says why.
     NoxVM *prepare(const std::filesystem::path &main);
 
+    // Runs [run] on the VM between two frames: what is typed in an
+    // editor's console (main.cpp --dap, Nox's runConsole). Its errors are
+    // told as the scripts' are, but do not make the game fail. Gives what
+    // [run] gives: false when the editor has gone.
+    bool console(bool (*run)(NoxVM *));
+
     // Where what the scripts print goes; by default standard output.
     void setPrinter(std::function<void(const char *)> printer) { printer_ = std::move(printer); }
 
@@ -285,6 +291,7 @@ class Script {
     const NoxDebugIO *debugIO_ = nullptr;  // The debugger's, from the next load on; null: none.
     std::function<void(const char *)> printer_;
     ErrorHook errorHook_;
+    bool console_ = false;  // Running the editor's console (see console).
     bool quit_ = false;
     bool echo_ = true;
 };
