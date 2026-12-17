@@ -53,6 +53,16 @@ def PUFFPODS = 36;      // a pod of it: a cloud that confuses.
 def HEMLOCK = 37;       // A hemlock, a herb of the overgrown, and
 def HEMPODS = 38;       // a pod of it: poison to those about.
 def SHRUB = 39;         // Leaves to the knee and over: in the way, seen past. It burns.
+def SHADEWORT = 40;     // A shadewort, a herb of the crypts, and
+def SHADEPODS = 41;     // a pod of it: darkness about those about.
+def GLOWCAP = 42;       // A glowcap, a mushroom of the caves, and
+def GLOWPODS = 43;      // a pod of it: those about shine for a while.
+def NETTLE = 44;        // A nettle, a herb of the overgrown, and
+def NETTLEPODS = 45;    // a pod of it: it saps the strength of those about.
+def SLEEPCAP = 46;      // A sleepcap, a mushroom of the hollows, and
+def SLEEPPODS = 47;     // a pod of it: a cloud that holds still.
+def SWIFTROOT = 48;     // A swiftroot, a rare herb of the ruins, and
+def SWIFTPODS = 49;     // a pod of it: haste for a few turns.
 // All there is to say of a tile, in one place: a new tile is a number
 // above and a line here.
 //   key: its name, a text under "tile".
@@ -109,7 +119,17 @@ def TILES = [
   (PUFFPODS) = [key = "puffpods", sign = "*", color = palette.gold4, shunned = true, ash = FLOOR],
   (HEMLOCK) = [key = "hemlock", sign = "¥", color = palette.green3, blocked = true, ash = FLOOR],
   (HEMPODS) = [key = "hempods", sign = "*", color = palette.green4, shunned = true, ash = FLOOR],
-  (SHRUB) = [key = "shrub", sign = "♠", color = palette.green2, blocked = true, ash = FLOOR]
+  (SHRUB) = [key = "shrub", sign = "♠", color = palette.green2, blocked = true, ash = FLOOR],
+  (SHADEWORT) = [key = "shadewort", sign = "Å", color = palette.indigo3, blocked = true, ash = FLOOR],
+  (SHADEPODS) = [key = "shadepods", sign = "*", color = palette.indigo4, shunned = true, ash = FLOOR],
+  (GLOWCAP) = [key = "glowcap", sign = "∩", color = palette.yellow4, blocked = true, ash = FLOOR],
+  (GLOWPODS) = [key = "glowpods", sign = "*", color = palette.yellow3, shunned = true, ash = FLOOR],
+  (NETTLE) = [key = "nettle", sign = "é", color = palette.lime3, blocked = true, ash = FLOOR],
+  (NETTLEPODS) = [key = "nettlepods", sign = "*", color = palette.lime4, shunned = true, ash = FLOOR],
+  (SLEEPCAP) = [key = "sleepcap", sign = "⌂", color = palette.pink3, blocked = true, ash = FLOOR],
+  (SLEEPPODS) = [key = "sleeppods", sign = "*", color = palette.pink4, shunned = true, ash = FLOOR],
+  (SWIFTROOT) = [key = "swiftroot", sign = "ì", color = palette.sky3, blocked = true, ash = FLOOR],
+  (SWIFTPODS) = [key = "swiftpods", sign = "*", color = palette.sky4, shunned = true, ash = FLOOR]
 ];
 // The herbs: plants that stay where they grew. Each is a stalk, a tile in
 // the way, that grows pods on the bare floor around it (terrain.grow),
@@ -119,13 +139,22 @@ def TILES = [
 //   heal: what a pod heals of those on it and beside it.
 //   gives: the condition it puts on them, for `turns`.
 //   gas: what it lets out (a key of terrain.GASES), and how much (`volume`).
+//   fungus: true for a mushroom, which grows on bare stone; any other
+//   stands in a patch of grass (rules.levels.tuft).
 // The tiles know their herb (`herb` of TILES).
 def HERBS = [
   bloodwort = [stalk = BLOODWORT, pod = PODS, pods = 3, grows = 50, heal = 4, felt = "message.herb.heal"],
   gillwort = [stalk = GILLWORT, pod = GILLPODS, pods = 2, grows = 80, gives = "gilled", turns = rules.turns.gilled],
-  floatcap = [stalk = FLOATCAP, pod = FLOATPODS, pods = 2, grows = 80, gives = "floating", turns = rules.turns.floating],
-  puffball = [stalk = PUFFBALL, pod = PUFFPODS, pods = 3, grows = 60, gas = "confusion", volume = 40],
-  hemlock = [stalk = HEMLOCK, pod = HEMPODS, pods = 3, grows = 60, gives = "poisoned", turns = 8]
+  floatcap = [stalk = FLOATCAP, pod = FLOATPODS, pods = 2, grows = 80, gives = "floating", turns = rules.turns.floating, fungus = true],
+  puffball = [stalk = PUFFBALL, pod = PUFFPODS, pods = 3, grows = 60, gas = "confusion", volume = 40, fungus = true],
+  hemlock = [stalk = HEMLOCK, pod = HEMPODS, pods = 3, grows = 60, gives = "poisoned", turns = 8],
+  // Shorter than the potions of the same (rules.turns): a potion goes
+  // where it is wanted, a herb waits where it grew.
+  shadewort = [stalk = SHADEWORT, pod = SHADEPODS, pods = 2, grows = 80, gives = "darkened", turns = 15],
+  glowcap = [stalk = GLOWCAP, pod = GLOWPODS, pods = 2, grows = 80, gives = "radiant", turns = 15, fungus = true],
+  nettle = [stalk = NETTLE, pod = NETTLEPODS, pods = 3, grows = 60, gives = "weakened", turns = 10],
+  sleepcap = [stalk = SLEEPCAP, pod = SLEEPPODS, pods = 2, grows = 80, gas = "paralysis", volume = 20, fungus = true],
+  swiftroot = [stalk = SWIFTROOT, pod = SWIFTPODS, pods = 1, grows = 120, gives = "hasted", turns = 5]
 ];
 for key, herb in HERBS {
   herb.key = key;
@@ -201,13 +230,13 @@ def MOODS = [
     cavern = [open = 0.47, chamber = 9, least = 3, chambers = 45],
     doors = [size = [4, 45], apart = 5, most = 12],
     packs = 0.6, breeds = [rat = 3, troll = 2], machines = [("goblin camp") = 0.5],
-    strewn = [[tile = WEB, count = [12, 20], walls = 5], [tile = PUFFBALL, count = [2, 4], open = true]],
+    strewn = [[tile = WEB, count = [12, 20], walls = 5], [tile = PUFFBALL, count = [2, 4], open = true], [tile = GLOWCAP, count = [1, 3], open = true], [tile = SLEEPCAP, count = [1, 2], open = true]],
     pools = [chasm = [tries = 0]]
   ],
   overgrown = [
     name = "overgrown", ambience = "rustle", frequency = 2, depth = [2, 99],
     pools = [meadow = [tries = 4], grove = [tries = 5]],
-    strewn = [[tile = BLOODWORT, count = [1, 3], open = true], [tile = HEMLOCK, count = [2, 4], open = true], [tile = SHRUB, count = [10, 18], on = GRASS]],
+    strewn = [[tile = BLOODWORT, count = [1, 3], open = true], [tile = HEMLOCK, count = [2, 4], open = true], [tile = NETTLE, count = [1, 3], open = true], [tile = SHRUB, count = [10, 18], on = GRASS]],
     breeds = [spore = 3, jackal = 2, fireeater = 2], styles = [ruin = 3, cave = 2, halls = 0.5]
   ]
 ];
@@ -242,9 +271,9 @@ texts.dress(DECOR, "decor");
 // a line here.
 def STYLES = [
   halls = [name = "halls", frequency = 3, roomSize = 6, winding = 0.15, caves = 0, planned = 0.35, breeds = [goblin = 2, archer = 2, mage = 2], strewn = [[tile = STATUE, count = [1, 3], corner = true]]],
-  crypt = [name = "crypt", frequency = 2, roomSize = 2, winding = 0.85, caves = 0, planned = 0.25, breeds = [shade = 2, smokeshade = 2, thief = 2], strewn = [[mark = "bones", count = [4, 9], walls = 0]]],
-  cave = [name = "cave", frequency = 2, roomSize = 5, winding = 0.9, caves = 0.85, planned = 0.15, breeds = [rat = 3, jackal = 2, troll = 2], strewn = [[tile = WEB, count = [2, 6], walls = 5], [tile = PUFFBALL, count = [0, 2], open = true]]],
-  ruin = [name = "ruin", frequency = 2, roomSize = 4, winding = 0.5, caves = 0.45, planned = 0.5, breeds = [gnoll = 2, gnollquack = 2, spore = 2, bloat = 2], strewn = [[mark = "rubble", count = [6, 14], walls = 0], [tile = SHRUB, count = [1, 4], on = GRASS]]]
+  crypt = [name = "crypt", frequency = 2, roomSize = 2, winding = 0.85, caves = 0, planned = 0.25, breeds = [shade = 2, smokeshade = 2, thief = 2], strewn = [[mark = "bones", count = [4, 9], walls = 0], [tile = SHADEWORT, count = [0, 2], open = true]]],
+  cave = [name = "cave", frequency = 2, roomSize = 5, winding = 0.9, caves = 0.85, planned = 0.15, breeds = [rat = 3, jackal = 2, troll = 2], strewn = [[tile = WEB, count = [2, 6], walls = 5], [tile = PUFFBALL, count = [0, 2], open = true], [tile = GLOWCAP, count = [0, 2], open = true]]],
+  ruin = [name = "ruin", frequency = 2, roomSize = 4, winding = 0.5, caves = 0.45, planned = 0.5, breeds = [gnoll = 2, gnollquack = 2, spore = 2, bloat = 2], strewn = [[mark = "rubble", count = [6, 14], walls = 0], [tile = SHRUB, count = [1, 4], on = GRASS], [tile = SWIFTROOT, count = [0, 1], open = true]]]
 ];
 
 // What stands about on every level: the tile, how many of it ([fewest,
@@ -728,7 +757,8 @@ class Level {
             around = dice->shuffle(around);
             for at in around[:herb.pods] { self->setTile(at[0], at[1], herb.pod); }
             // It grows out of a patch of grass, as a shrub does: thick by
-            // the stalk, ragged farther off.
+            // the stalk, ragged farther off. A mushroom keeps to the stone.
+            if herb.fungus == true { continue; }
             for dy in range(-TUFT.reach, TUFT.reach + 1) {
               for dx in range(-TUFT.reach, TUFT.reach + 1) {
                 var x = cell[0] + dx;
