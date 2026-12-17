@@ -5,6 +5,10 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.114.0 (2026-12-17)
+
+- Avernus: the fire elemental (`E`, from depth 6), the second breed with a `touch`: its fire catches on a bare hand that strikes it and on bare skin it strikes, while a weapon or armour between takes no harm (`Game.touched`); it sets alight the grass it treads. Save "0.114.0"; seeds 1-160: 71 won / 89 died (77 / 83 before)
+
 ## 0.113.0 (2026-12-17)
 
 - Avernus: what is in use comes off as a ring does, by using it again: a weapon (the hands are bare then, the hero's own damage), armour, a bow
