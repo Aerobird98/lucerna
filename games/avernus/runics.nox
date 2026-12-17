@@ -15,7 +15,6 @@ import turn;
 import magic;
 import stats;
 import rules;
-import texts;
 
 def BAD_CHANCE = rules.items.badRunic;
 
@@ -67,14 +66,14 @@ fun hit(game, attacker, target, with) {
       }
       "quietus" {
         if dice->chance(chance(item, attacker.strength)) {
-          game->report(target, "", texts.fill("message.runic.slay", [Target = target.Name]));
+          game->told(target, "message.runic.slay", [=]);
           target->hurt(game, target.hp, attacker);
           worked = true;
         }
       }
       "slaying" {
         if target.breed != nil and target.breed.name == item.slays {
-          game->report(target, "", texts.fill("message.runic.slain", [Target = target.Name]));
+          game->told(target, "message.runic.slain", [=]);
           target->hurt(game, target.hp, attacker);
           worked = true;
         }
@@ -152,7 +151,7 @@ fun hurt(game, defender, attacker, damage) {
         if dice->chance(rules.items.burden) {
           item.strength += 1;
           stats.refresh(defender);
-          game->report(defender, texts.fill("message.runic.burden", [name = item.kind.name]), "");
+          game->told(defender, "message.runic.burden", [name = item.kind.name]);
           worked = true;
         }
       }
