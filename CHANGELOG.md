@@ -5,6 +5,10 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.106.4 (2026-12-17)
+
+- Avernus: fire in flight burns by one rule (`Game.blaze`), the fire bolt's: grass and barrels along the way, where it ends, and a barricade or a barrel beside that. A burning thing thrown lit only grass where it landed, a fire arrow only where it ended. Save "0.106.4"; seeds 1-160: 95 won / 65 died
+
 ## 0.106.3 (2026-12-17)
 
 - Avernus: one blow and one flight. `Game.blow(attacker, target, how)` strikes by hand, with a thrown weapon and with a shot alike (chance, damage with runics, message, flash, sounds, what follows); `Game.fly(path, glyph, color, wait)` shows whatever flies (thrown, shot, cast, chain lightning). The one rule that differed: a runic of vulnerability now lays its wearer open to thrown and shot things too, not only to blows by hand. Save "0.106.3"
