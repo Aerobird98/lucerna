@@ -435,7 +435,8 @@ fun touch(game) {
   for actor in game.heroes .. game.monsters {
     if not actor->alive() { continue; }
     var i = index(map, actor.x, actor.y);
-    var gas = map.gas[i];
+    // (No gas reaches under the water.)
+    var gas = if actor.submerged { nil } else { map.gas[i] };
     // Armour of respiration keeps gas out, and some breeds breathe it
     // as air.
     var immune = actor.breed != nil and actor.breed.breathes == true;

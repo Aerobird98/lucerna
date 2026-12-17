@@ -182,6 +182,30 @@ def BREEDS = [
     carries = false, throws = false, knows = [], learns = [items = false, moves = []], curiosity = 0,
     moves = []
   ],
+  // Eels live in deep water and nowhere else (`submerges`): under it
+  // they are not seen and nothing reaches them; they come up to bite
+  // whoever is at the water's edge, and go under again (Game.dive).
+  eel = [
+    flesh = true,
+    glyph = "e", color = palette.teal3,
+    hp = 18, strength = 12, accuracy = 85, defense = 12, damage = [3, 7], speed = turn.NORMAL,
+    depth = 3, group = [1, 1], asleep = 0, sight = 7, darkvision = 7,
+    flees = false, regen = 3, swims = true, submerges = true,
+    carries = false, throws = false, knows = [], learns = [items = false, moves = []], curiosity = 0,
+    moves = []
+  ],
+  // An eel that is lightning to the touch: a blow given or taken jolts
+  // (Game.touched), and the jolt runs on through the water; lightning
+  // does it no harm.
+  electriceel = [
+    flesh = true,
+    glyph = "e", color = palette.yellow3,
+    hp = 20, strength = 12, accuracy = 85, defense = 12, damage = [2, 5], speed = turn.NORMAL,
+    depth = 6, group = [1, 1], asleep = 0, sight = 7, darkvision = 7,
+    flees = false, regen = 3, swims = true, submerges = true, touch = "shock",
+    carries = false, throws = false, knows = [], learns = [items = false, moves = []], curiosity = 0,
+    moves = []
+  ],
   // The bloats do no harm themselves (damage 0: such a one only comes
   // close); what they are full of does, when they burst.
   bloat = [
@@ -354,6 +378,12 @@ class Monster is stats.Actor {
     var sees = game->spots(self, hero);
     if sees or (game->fighting() and near <= game->noise(hero)) { self->spot(game, hero.x, hero.y); }
     var close = near <= 1;
+    // One of deep water that is up goes under again when no one is
+    // near to bite, and now and then after a bite.
+    // (Only deep water hides it: put out of it, it is in plain sight.)
+    var deep = game.level->tile(self.x, self.y) == level.DEEP;
+    if self.submerged and not deep { game->dive(self, false); }
+    if self.breed.submerges == true and deep and not self.submerged and (not close or game.dice->chance(rules.monsters.dive)) { return actions.Dive(); }
 
     var item = items.choose(self);
     if item == nil { item = items.gamble(self, sees, not sees and self.target == nil, game.dice); }
@@ -459,6 +489,13 @@ class Monster is stats.Actor {
   // Walks with its pack towards the middle of a room picked by the first of
   // the pack; there, the first picks another. An item in sight comes first.
   fun wander(self, game) {
+    // One of deep water drifts about in it.
+    if self.breed.submerges == true {
+      var dx = game.dice->int(-1, 1);
+      var dy = game.dice->int(-1, 1);
+      if game.level->tile(self.x + dx, self.y + dy) == level.DEEP and game->actorAt(self.x + dx, self.y + dy) == nil { return actions.Walk(dx, dy); }
+      return actions.Rest();
+    }
     var fetch = self->seek(game);
     if fetch != nil { return fetch; }
     var leader = self.pack[0];
@@ -501,7 +538,8 @@ fun kinds(depth, mood, style) {
   var local = if style != nil and level.STYLES[style].breeds != nil { level.STYLES[style].breeds } else { [=] };
   var found = [];
   for name, breed in BREEDS {
-    if breed.depth > depth { continue; }
+    // (Those of deep water live in no room: see populate.)
+    if breed.depth > depth or breed.submerges == true { continue; }
     var times = (if weights[name] != nil { weights[name] } else { 1 }) * (if local[name] != nil { local[name] } else { 1 });
     for i in range(times) { found->push(breed); }
   }
@@ -519,8 +557,9 @@ fun spawn(game, breed, cells, asleep, size) {
     // A few tries at a free cell.
     for attempt in range(rules.levels.spawnTries) {
       var cell = dice->pick(cells);
-      if not game.level->passable(cell[0], cell[1]) or game->actorAt(cell[0], cell[1]) != nil { continue; }
+      if not game.level->open(cell[0], cell[1], breed.swims == true) or game->actorAt(cell[0], cell[1]) != nil { continue; }
       var monster = Monster(breed, cell[0], cell[1]);
+      monster.submerged = breed.submerges == true;
       monster.lore = game.lore->mind(breed.knows, breed.learns.items);
       // What its breed starts with (a key of items.KINDS and how many),
       // ready to shoot.
@@ -574,6 +613,20 @@ fun populate(game) {
     }
     spawn(game, breed, cells, dice->chance(breed.asleep), nil);
   }
+  // Deep water wide enough may hide one of those that live in it, the
+  // deepest that may be there the likelier.
+  var deep = [];
+  for y in range(map.height) {
+    for x in range(map.width) {
+      if map->tile(x, y) == level.DEEP { deep->push([x, y]); }
+    }
+  }
+  if #deep < rules.levels.eels.water or not dice->chance(rules.levels.eels.chance) { return; }
+  var dwellers = for name, breed in BREEDS { if breed.submerges == true and breed.depth <= map.depth { breed } };
+  if #dwellers == 0 { return; }
+  var breed = dwellers[0];
+  for other in dwellers { if other.depth > breed.depth { breed = other; } }
+  spawn(game, breed, deep, false, nil);
 }
 
 return [BREEDS = BREEDS, NOISE = NOISE, Monster = Monster, kinds = kinds, spawn = spawn, populate = populate];
