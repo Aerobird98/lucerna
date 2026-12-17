@@ -5,6 +5,11 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.106.0 (2026-12-17)
+
+- `lucerna --test FILE[:NAME]...` runs the `test...` functions of Nox scripts (Nox 0.88.0's test runner, through `TestRunner`) in VMs made as a game's, with the engine's modules and library there; the VS Code Testing view uses it when `nox.testCommand` names lucerna (see [building](docs/building.md#running-a-game)). `Script::prepare` and `Script::setErrorHook` serve it. Not on Android
+- Nox 0.84.0 to 0.88.0 in `lucerna --dap`: the debugger stops where an uncaught error is raised, breakpoints take conditions, hit counts and log messages, Set Value changes a variable while stopped; the editor folds code and finds declarations in every file (Ctrl+T)
+
 ## 0.105.0 (2026-12-17)
 
 - `lucerna --dap` serves an editor's debugger (Nox 0.82.0's debug adapter, run by the engine through `DapRunner`): F5 in VS Code plays the game with its breakpoints, stack, variables, pause button and console, and the game loaded again by F5 in the window keeps them. `"runtime"` in `launch.json` names the lucerna program (see [building](docs/building.md#running-a-game)). Not on Android

@@ -16,10 +16,12 @@
 #include <algorithm>
 #include <cctype>
 #include <cstdlib>
+#include <cstring>
 #include <filesystem>
 #include <functional>
 #include <iostream>
 #include <map>
+#include <memory>
 #include <optional>
 #include <string>
 #include <utility>
@@ -41,6 +43,7 @@
 #ifdef LUCERNA_DAP
 extern "C" {
 #include "dap.h"
+#include "test.h"
 }
 #endif
 
@@ -257,6 +260,7 @@ static void setIcon(SDL_Window *window) {
 constexpr const char *kUsage =
     "usage: lucerna [game] [--frames N] [--store DIR] [--profile] [--coverage FILE] [--debug]\n"
     "       lucerna --dap\n"
+    "       lucerna --test FILE[:NAME]...\n"
     "       lucerna pack FOLDER [FILE.lucerna]\n"
     "       lucerna fuse FILE.lucerna PROGRAM\n"
     "       lucerna check GAME\n"
@@ -868,6 +872,25 @@ int runForEditor(const char *program, char **, int, const NoxDebugIO *io, DapPri
     options.print = [print, printData](const char *text) { print(text, printData); };
     return play(options);
 }
+
+// The tests of an editor or a terminal (Nox's test runner, cli/test.c):
+// each file's VM is made as a game's is, so the engine's modules are there.
+struct Tested {
+    Grid grid;
+    Script script{grid};
+};
+
+NoxVM *openForTest(const char *file, NoxErrorFn error, void *data) {
+    auto &tested = *static_cast<std::unique_ptr<Tested> *>(data);
+    tested = std::make_unique<Tested>();
+    NoxVM *vm = tested->script.prepare(std::filesystem::path(std::u8string(file, file + std::strlen(file))));
+    tested->script.setErrorHook([vm, error](int type, const char *chunk, int line, const char *message) {
+        error(vm, static_cast<NoxErrorType>(type), chunk, line, message);
+    });
+    return vm;
+}
+
+void closeForTest(NoxVM *, void *data) { static_cast<std::unique_ptr<Tested> *>(data)->reset(); }
 #endif
 
 int main(int argc, char **argv) {
@@ -878,6 +901,11 @@ int main(int argc, char **argv) {
     if (argc == 2 && std::string(argv[1]) == "--dap") {
         DapRunner runner{runForEditor, nullptr};
         return runDebugAdapter(&runner);
+    }
+    if (argc > 2 && std::string(argv[1]) == "--test") {
+        std::unique_ptr<Tested> tested;
+        TestRunner runner{openForTest, closeForTest, &tested};
+        return runTests(&runner, argv + 2, argc - 2);
     }
 #endif
     Options options;
