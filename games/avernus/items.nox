@@ -9,7 +9,6 @@ import magic;
 import rules;
 import texts;
 
-
 // What an item weighs, in points of strength it takes to carry it: by its
 // category, or its kind's own weight. What an actor carries all together
 // is its load (see stats.refresh): over its strength it slows the actor
@@ -536,26 +535,26 @@ class Item {
   var x = 0;
   var y = 0;
   var enchant = 0;
-  var prefix, suffix;  // Keys of magic.PREFIXES and magic.SUFFIXES.
-  var revealed = false; // Its suffix and a ring's enchantment, to the hero.
-  var uses = 0;         // Turns the hero has used it.
-  var strength;         // What a weapon or armour asks of its user.
-  var slays;            // The kind of monster of a suffix of slaying or immunity.
-  var seen = false;    // By the hero, on the floor.
-  var vault;           // One of a vault's things: the place of the vault in
-                       // the level's machines, plus 1.
-  var trap;            // The same of the machine whose trap taking it springs.
-  var count = 1;       // How many of them it is: what is shot comes in numbers.
-                       // Of a wand, the charges it has left.
-  var charges = 0;     // Of a staff: those it has now, of as many as its
-                       // level (its enchant),
-  var wait = 0;        // and the turns until the next one is back.
+  var prefix, suffix;    // Keys of magic.PREFIXES and magic.SUFFIXES.
+  var revealed = false;  // Its suffix and a ring's enchantment, to the hero.
+  var uses = 0;          // Turns the hero has used it.
+  var strength;          // What a weapon or armour asks of its user.
+  var slays;             // The kind of monster of a suffix of slaying or immunity.
+  var seen = false;      // By the hero, on the floor.
+  var vault;             // One of a vault's things: the place of the vault in
+                         // the level's machines, plus 1.
+  var trap;              // The same of the machine whose trap taking it springs.
+  var count = 1;         // How many of them it is: what is shot comes in numbers.
+                         // Of a wand, the charges it has left.
+  var charges = 0;       // Of a staff: those it has now, of as many as its
+                         // level (its enchant),
+  var wait = 0;          // and the turns until the next one is back.
 
   fun init(self, key) {
     self.key = key;
     self.kind = KINDS[key];
     if self.kind.category == "ring" { self.suffix = key; }
-    if self.kind.category == "key" or self.kind.count != nil { self.revealed = true; }   // Nothing to learn about.
+    if self.kind.category == "key" or self.kind.count != nil { self.revealed = true; }  // Nothing to learn about.
     self.strength = self.kind.strength;
     if self.kind.category == "staff" {
       self.enchant = rules.items.staff;
@@ -820,7 +819,6 @@ fun choose(actor) {
   }
   return nil;
 }
-
 
 // Which of the things to choose from an actor would have, as of a vault:
 // a weapon or an armour better than its own first, then a ring, then the

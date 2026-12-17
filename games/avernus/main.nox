@@ -37,7 +37,7 @@ import view;
 import backdrop;
 
 // The screen, as the layout in use has it (see ui.LAYOUTS and arrange).
-def shape = ui.FRAME;   // How the screen is laid out (set by arrange).
+def shape = ui.FRAME;  // How the screen is laid out (set by arrange).
 // What the play gives: the game and the hero, and what both sides name.
 def Game = play.Game;
 def Hero = play.Hero;
@@ -49,18 +49,18 @@ def SNAPSHOT = play.SNAPSHOT;
 def GAME = play.GAME;
 def THROW_RANGE = play.THROW_RANGE;
 def WATCH_SPEED = play.WATCH_SPEED;
-def UNIT = 8;         // Pixels of a cell of the sheet.
-def LAYOUT = "avernus.layout";   // The layout chosen, kept between games.
-def SIZE = "avernus.size";   // How large the cells are, where the player chose (see sizes).
-def START = "avernus.start";   // How a game to try things out begins (see begin).
-def SIM = "avernus.sim";       // Asks for games played unwatched (see sim.nox),
-def REPORT = "avernus.report"; // and what came of them.
-def SOUND = "avernus.sound";   // "off" where the player wants no sounds.
+def UNIT = 8;                        // Pixels of a cell of the sheet.
+def LAYOUT = "avernus.layout";       // The layout chosen, kept between games.
+def SIZE = "avernus.size";           // How large the cells are, where the player chose (see sizes).
+def START = "avernus.start";         // How a game to try things out begins (see begin).
+def SIM = "avernus.sim";             // Asks for games played unwatched (see sim.nox),
+def REPORT = "avernus.report";       // and what came of them.
+def SOUND = "avernus.sound";         // "off" where the player wants no sounds.
 def LANGUAGE = "avernus.language";   // The language chosen: a key of texts.LANGUAGES.
-def MUSIC = "avernus.music";   // Where music plays: a line of sounds.MUSIC.
-def WATCH_STEPS = rules.pace.watch;   // Seconds between two
-                           // actions of a replay, slowest to fastest;
-def RESTORE_STEPS = rules.pace.restore;   // Actions played again a frame, restoring.
+def MUSIC = "avernus.music";         // Where music plays: a line of sounds.MUSIC.
+def WATCH_STEPS = rules.pace.watch;  // Seconds between two
+// actions of a replay, slowest to fastest;
+def RESTORE_STEPS = rules.pace.restore;  // Actions played again a frame, restoring.
 
 // Lays what it is played with out on a grid of so many cells, the shape
 // of which says where the parts go (ui.arrange), and opens the screen.
@@ -94,7 +94,7 @@ fun sizeChosen() {
 // where the parts go (ui.arrange). A phone has the largest cells its
 // smallest layout fits with. `own` is for a window the game may size: it
 // takes the size of the input's wide layout, as when the game starts.
-def MOST = 6;   // The largest cells to choose, in pixels of the sheet's one.
+def MOST = 6;  // The largest cells to choose, in pixels of the sheet's one.
 fun arrange(input, own) {
   var display = screen.display();
   var kind = ui.INPUTS[input];
@@ -156,8 +156,8 @@ fun chosen() {
 arrange(chosen(), true);
 // The animated tiles flicker each at its own pace.
 for one in level.MOVING { screen.animate(screen.tile(one[0]), one[1], one[2], true); }
-var wasTitled = false;   // Whether the title was up at the last update.
-var shimmer = 0;     // Seconds gone by, for what a hero who sees things sees.
+var wasTitled = false;  // Whether the title was up at the last update.
+var shimmer = 0;        // Seconds gone by, for what a hero who sees things sees.
 
 def directions = [
   up = [0, -1], down = [0, 1], left = [-1, 0], right = [1, 0],
@@ -177,7 +177,6 @@ def directions = [
 // The language chosen before (the menu of the game), or English. Games
 // played unwatched are always in English: what they count goes by name.
 if sim.plan(store.read(SIM)) == nil { texts.use(store.read(LANGUAGE) or "en"); }
-
 
 // The saved game, played again at once if there is one; a new game if not.
 // A new game. A file "avernus.start" in the game's store begins it another
@@ -301,7 +300,7 @@ fun watchFrom(old, action) {
   replay.replay = tape;
   replay.watching = true;
   replay.speed = old.speed;
-  replay.hero.ready = false;   // Not even the first action before its time.
+  replay.hero.ready = false;  // Not even the first action before its time.
   replay->say(texts.get("message.game.replay"));
   return replay;
 }
@@ -359,8 +358,8 @@ fun simulated() { return play.unwatched(sim.seed(simulation), simulation.start);
 
 var game = if simulation != nil { simulated() } else { resume() };
 game->watch();
-var mouse = nil;     // The screen cell under the mouse.
-var pointer = nil;   // The level cell under it, if it is on the map.
+var mouse = nil;    // The screen cell under the mouse.
+var pointer = nil;  // The level cell under it, if it is on the map.
 
 // What a cell of the level is called: its tile, or the kind of its trap.
 fun ground(x, y) {
@@ -399,8 +398,8 @@ var menu = nil;
 // is whether there is a game to go on with: one came back from the store,
 // or one was left for the title.
 var saved = game.restoring;
-var gone = past();   // The games gone by, to watch again.
-var kept = screen.kept();   // What close (below) kept over a reload.
+var gone = past();         // The games gone by, to watch again.
+var kept = screen.kept();  // What close (below) kept over a reload.
 if simulation == nil and not (kept != nil and kept.playing) { menu = [mode = "title", cursor = 0]; }
 
 // Which command a key is, or a button of a controller (ui.COMMANDS).
@@ -424,7 +423,7 @@ for command in ui.COMMANDS {
     for name in command.pad { commandOf[name] = command.id; }
   }
 }
-var press = nil;   // key(), for the screens before it that press one.
+var press = nil;  // key(), for the screens before it that press one.
 
 // Saves the game and closes the window.
 fun leave() {
@@ -437,7 +436,7 @@ fun leave() {
 fun go(mx, my) {
   var hero = game.hero;
   if game.won or not hero->alive() or not game.level->known(mx, my) { return; }
-  hero.pilot = nil;   // It stops any autopilot.
+  hero.pilot = nil;  // It stops any autopilot.
   if mx == hero.x and my == hero.y {
     hero->command(if game.level->tile(mx, my) == level.STAIRS { actions.Descend() } else { actions.Rest() });
     return;
@@ -872,7 +871,7 @@ fun menuKey(name) {
 
 // The steps of the focus over the buttons of the screen (see ui.focusOn).
 def focusSteps = [pad_up = [0, -1], pad_down = [0, 1], pad_left = [-1, 0], pad_right = [1, 0]];
-var pressing = false;   // A button in focus is being pressed.
+var pressing = false;  // A button in focus is being pressed.
 
 fun key(name) {
   if game.restoring { return; }
@@ -927,7 +926,7 @@ fun key(name) {
   if menu != nil { menuKey(name); return; }
   var hero = game.hero;
   if game.won or not hero->alive() { return; }
-  hero.pilot = nil;   // A key stops any autopilot.
+  hero.pilot = nil;  // A key stops any autopilot.
   // A click on one of the sidebar: its sheet.
   if name->find("sheet:") == 0 {
     var list = game->visible()[:ui.LISTED];
@@ -1194,7 +1193,7 @@ fun update(seconds) {
         game.seek = nil;
         game.seekDepth = nil;
       } else if game.next >= game.seek {
-        game->step(10, false);   // The effects of the last action end.
+        game->step(10, false);  // The effects of the last action end.
       }
       return;
     }
