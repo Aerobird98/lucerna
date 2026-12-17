@@ -54,7 +54,7 @@ fun hit(game, attacker, target, with) {
     // The runics that leave a condition or fire say which in their data.
     var data = magic.SUFFIXES[item.suffix];
     if (data.gives != nil or data.fire == true) and dice->chance(chance(item, attacker.strength)) {
-      game->leave(target, data);
+      game->befall(target, data);
       worked = true;
     }
     match item.suffix {
@@ -81,9 +81,7 @@ fun hit(game, attacker, target, with) {
       }
       "mercy" {
         if dice->chance(BAD_CHANCE) {
-          target->heal(math.floor(target.maxHp * rules.items.mercy));
-          game->happen("heals", target, nil);
-          game->report(target, texts.get("message.runic.mercy.you"), texts.fill("message.runic.mercy.it", [Actor = target.Name]));
+          game->befall(target, [heal = math.floor(target.maxHp * rules.items.mercy)]);
           worked = true;
         }
       }

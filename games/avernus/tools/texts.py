@@ -153,9 +153,14 @@ def main():
             end, strings = argument(source, match.end())
             for parts in strings:
                 if any(not isinstance(p, str) for p in parts):
-                    shape = "".join(re.escape(p) if isinstance(p, str) else r"\w+" for p in parts)
+                    # A whole group named by a value ("%(felt).you") may be any
+                    # group: it must fit one, and the group is used where the
+                    # value is written (see below).
+                    whole = not isinstance(parts[0], str)
+                    shape = "".join(re.escape(p) if isinstance(p, str) else (r"[\w.]+" if whole and i == 0 else r"\w+") for i, p in enumerate(parts))
                     hits = [path for path in english if re.fullmatch(shape, path)]
-                    used.update(hits)
+                    if not whole:
+                        used.update(hits)
                     if not hits:
                         problems.append(f"{where}:{line}: no text fits {shape}")
                     continue
@@ -173,6 +178,10 @@ def main():
                     problems.append(f"{where}:{line}: {path} is given no {', '.join(sorted(wanted - given))}")
         for match in re.finditer(r'texts\.dress\(\w+, "(\w+)"\)', source):
             used.update(path for path in english if path.startswith(match.group(1) + "."))
+        # A group of texts named in full as data (a `felt` of Game.befall:
+        # "message.herb.heal" for its .you and .it) is used.
+        for match in re.finditer(r'"([a-z]\w*(?:\.\w+)+)"', source):
+            used.update(path for path in english if path.startswith(match.group(1) + ".") and path.count(".") == match.group(1).count(".") + 1)
     for path in english:
         if path not in used:
             problems.append(f"texts.nox: {path} is used nowhere")

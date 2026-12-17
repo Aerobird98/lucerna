@@ -248,12 +248,7 @@ fun pod(game, actor) {
   game->report(actor, texts.fill("message.herb.burst.you", [herb = herb.name]), texts.fill("message.herb.burst.it", [Actor = actor.Name, herb = herb.name]));
   for other in game.heroes .. game.monsters {
     if not other->alive() or math.max(math.abs(other.x - x), math.abs(other.y - y)) > 1 { continue; }
-    if herb.heal != nil and not other->whole() {
-      other->heal(herb.heal);
-      game->happen("heals", other, nil);
-      game->report(other, texts.get("message.herb.heal.you"), texts.fill("message.herb.heal.it", [Actor = other.Name]));
-    }
-    if herb.gives != nil { game->bestow(other, herb.gives, herb.turns); }
+    game->befall(other, herb);
   }
   if herb.gas != nil { release(game, herb.gas, x, y, herb.volume); }
 }
