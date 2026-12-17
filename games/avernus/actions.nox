@@ -27,7 +27,7 @@ class Clear {
   fun init(self, x, y) { self.x = x; self.y = y; }
   fun perform(self, game, actor) {
     game.level->setTile(self.x, self.y, level.FLOOR);
-    game->report(actor, texts.get("message.barricade.you"), texts.fill("message.barricade.it", [Actor = actor.Name]));
+    game->told(actor, "message.barricade", [=]);
     game->happen("smash", actor, nil);
     game->happen("clears", actor, nil);
     return turn.succeed();
@@ -72,7 +72,7 @@ class Unlock {
     // What is behind is the player's to choose from: an autopilot ends
     // here, but the one that plays, which chooses for itself.
     if actor->heroic() and actor.pilot != nil and not actor.pilot.plays { actor.pilot = nil; }
-    game->report(actor, texts.get("message.door.unlock.you"), texts.fill("message.door.unlock.it", [Actor = actor.Name]));
+    game->told(actor, "message.door.unlock", [=]);
     game->happen("unlock", actor, [door = true]);
     return turn.succeed();
   }
