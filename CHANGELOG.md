@@ -5,6 +5,10 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.108.2 (2026-12-17)
+
+- Avernus: fire in flight burns by one rule (`Game.blaze`), the fire bolt's: grass and barrels along the way, where it ends, and a barricade or a barrel beside that. A burning thing thrown lit only grass where it landed, a fire arrow only where it ended. Save "0.108.2"; seeds 1-160: 95 won / 65 died
+
 ## 0.108.1 (2026-12-17)
 
 - Every Nox script of the repository (the library, Avernus, the tests) is formatted as `nox -f` formats it, and ctest's `format` checks it; the build makes the nox command for it (`build/extern/nox/nox`)
