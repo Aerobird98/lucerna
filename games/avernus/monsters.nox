@@ -272,22 +272,9 @@ class Monster is stats.Actor {
     self.Name = texts.capital(self.name);
   }
 
-  fun hurt(self, game, damage, by) {
-    self.hp -= damage;
-    if damage > 0 { game->happen("wounded", self, [damage = damage, by = by]); }
-    if self.hp <= 0 {
-      game->happen("dies", self, [by = by]);
-      game->scatter(self);
-      // One of flesh may leave meat.
-      if self.breed.flesh == true and game.dice->chance(rules.items.meat.chance) { game->place(items.Item("meat"), self.x, self.y); }
-      // What it was full of comes out.
-      var bursts = self.breed.bursts;
-      if bursts != nil {
-        terrain.release(game, bursts.gas, self.x, self.y, bursts.volume);
-        if game->seesCell(game.hero, self.x, self.y) { game->say(texts.fill("message.bursts", [Monster = self.Name, gas = terrain.GASES[bursts.gas].name])); }
-      }
-      return;
-    }
+  // A blow it lives through wakes its pack and shows them where it came
+  // from (stats.Actor.hurt).
+  fun struck(self, game, by) {
     self->wake(game);
     if by.x != nil { self->spot(game, by.x, by.y); }
   }
@@ -318,7 +305,7 @@ class Monster is stats.Actor {
     self.turns += 1;
     stats.mend(self);
     // Who cannot move stands: paralysed, or loaded beyond its strength.
-    if stats.has(self, "paralysed") or items.immobile(self) { return actions.Rest(); }
+    if stats.held(self) or items.immobile(self) { return actions.Rest(); }
     if hero == nil {
       if self.asleep { return actions.Rest(); }
       if not self->swims() and game.level->tile(self.x, self.y) == level.DEEP {

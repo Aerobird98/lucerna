@@ -5,6 +5,10 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.106.2 (2026-12-17)
+
+- Avernus: one wound and one death for everyone. `stats.Actor.hurt` brings health down to nothing at the lowest and keeps the `killer`; `Game.dies` tells what follows for the hero and a monster alike (the `dies` event, what it carried falls, meat, what it was full of); a monster that lives through a blow wakes (`struck`). Paralysis is a condition that `holds` (`stats.held`). Two old faults go with it: a dead monster hit again in the same turn died again (a second burst of gas, a second chance of meat), and a mending in the same turn raised the dead. Deeds of killing count monsters only. Save "0.106.2"; seeds 1-80: 46 won / 34 died (was 41 / 39)
+
 ## 0.106.1 (2026-12-17)
 
 - Avernus: `Game.told(actor, key, values)` (and `cheered` for good news) tells what an actor does from the texts `key.you` and `key.it`, filled with the same values; 34 lines that wrote both forms by hand use it, the one place that decides whose "you" a line is. `tools/texts.py` checks both texts of every such line. The games are the same

@@ -44,7 +44,7 @@ def CONDITIONS = [
     good = false, color = palette.violet3, mods = [=]
   ],
   paralysed = [
-    good = false, color = palette.grey4, mods = [=]
+    good = false, color = palette.grey4, mods = [=], holds = true
   ],
   burning = [
     good = false, color = palette.orange2, mods = [light = ["plus", 3]], glow = palette.orange2, poison = 3
@@ -126,6 +126,7 @@ class Actor is turn.Actor {
   var watched = [=];    // How often each move was seen made.
   var cooldowns = [=];  // Turn by turn of its own, when each move is ready again.
   var turns = 0;
+  var killer;           // Who or what brought its health to nothing.
 
   fun alive(self) { return self.hp > 0; }
   // Whether it is a hero: one that monsters are against, played by
@@ -144,8 +145,32 @@ class Actor is turn.Actor {
   }
   // Whether it has no wound.
   fun whole(self) { return self.hp >= self.maxHp; }
-  // Closes wounds, as far as there are any.
-  fun heal(self, amount) { self.hp = math.min(self.maxHp, self.hp + amount); }
+  // Closes wounds, as far as there are any. The dead stay dead: a
+  // mending that comes in the same turn as the killing blow does not
+  // raise them.
+  fun heal(self, amount) {
+    if self->alive() { self.hp = math.min(self.maxHp, self.hp + amount); }
+  }
+
+  // A wound, the same for everyone: health goes down, to nothing at the
+  // lowest, and whoever (or whatever: [name = ...]) brings it there is
+  // the killer, and Game.dies tells what follows. One who lives through
+  // it feels it (struck). The dead are hurt no more.
+  fun hurt(self, game, damage, by) {
+    if not self->alive() { return; }
+    self.hp = math.max(0, self.hp - damage);
+    if damage > 0 { game->happen("wounded", self, [damage = damage, by = by]); }
+    if self.hp == 0 {
+      self.killer = by;
+      game->dies(self, by);
+    } else {
+      self->struck(game, by);
+    }
+  }
+
+  // What a blow that did not kill sets off in it (a monster wakes):
+  // nothing here. by: as for hurt.
+  fun struck(self, game, by) {}
 }
 
 class Condition {
@@ -155,6 +180,13 @@ class Condition {
     self.kind = CONDITIONS[key];
     self.turns = turns;
   }
+}
+
+// Whether a condition holds it still (`holds`): it can only rest,
+// whoever it is.
+fun held(actor) {
+  for condition in actor.conditions { if condition.kind.holds == true { return true; } }
+  return false;
 }
 
 fun has(actor, key) {
@@ -257,6 +289,6 @@ fun mend(actor) {
 }
 
 return [
-  CONDITIONS = CONDITIONS, has = has, refresh = refresh, afflict = afflict, cure = cure,
+  CONDITIONS = CONDITIONS, has = has, held = held, refresh = refresh, afflict = afflict, cure = cure,
   tick = tick, heals = heals, mend = mend, Actor = Actor, Condition = Condition
 ];
