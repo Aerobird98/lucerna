@@ -1,11 +1,9 @@
 // What actors do: each action is a command with perform(game, actor), as
 // the turn loop wants (see lib/turn.nox in the engine).
-import palette;
 import items;
 import turn;
 import level;
 import stats;
-import runics;
 import terrain;
 import rules;
 import texts;
@@ -101,9 +99,9 @@ class Descend {
   }
 }
 
-// A blow at another actor, Brogue style: no experience, no levels. The
-// chance to hit is the attacker's accuracy, less 1.4% for every point of
-// the target's defense; the damage is a roll between two numbers.
+// A blow by hand at another actor, Brogue style: no experience, no
+// levels. Its numbers are the attacker's; Game.blow strikes it, as it
+// does a thrown or shot thing.
 class Attack {
   var target;
   var sure = false;   // A blow that cannot miss, as a lunge's.
@@ -115,19 +113,7 @@ class Attack {
       game->tell(actor, target, texts.fill(if actor->heroic() { "message.flinch.you" } else { "message.flinch.it" }, [Actor = actor.Name, target = target.name]));
       return turn.succeed();
     }
-    var chance = if self.sure or runics.exposed(target) { 1 } else { actor.accuracy * rules.combat.dodge ** target.defense / 100 };
-    if not game.dice->chance(chance) {
-      game->tell(actor, target, texts.fill("message.blow.lands", [Actor = actor.Name, verb = actor.missVerb, target = target.name]));
-      game->happen("miss", if target->heroic() { target } else { actor }, nil);
-      return turn.succeed();
-    }
-    var damage = runics.hurt(game, target, actor, game.dice->int(actor.damage[0], actor.damage[1]));
-    target->hurt(game, damage, actor);
-    var verb = if target->alive() { actor.hitVerb } else { actor.killVerb };
-    game->tell(actor, target, texts.fill("message.blow.lands", [Actor = actor.Name, verb = verb, target = target.name]));
-    game->flash(target.x, target.y, if target->heroic() { palette.red1 } else { palette.orange2 });
-    game->happen(if target->heroic() { "hurt" } else if target->alive() { "hit" } else { "kill" }, target, nil);
-    if target->alive() { game->landed(actor, target); }
+    game->blow(actor, target, [accuracy = actor.accuracy, damage = actor.damage, sure = self.sure, wait = 0]);
     return turn.succeed();
   }
 }
