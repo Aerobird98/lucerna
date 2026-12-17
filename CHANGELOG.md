@@ -5,6 +5,10 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.118.1 (2026-12-17)
+
+- Avernus code, no rule changed (the same games for the same seeds): `level.steps` is how many steps apart two cells are and `level.around` the cells around one (29 and 21 copies of each before); `Game.release` lets out what a potion holds (gas, fire, a storm) whether it is drunk or shatters; `Game.slide` is how far whoever is hurled and whatever rolls goes.
+
 ## 0.118.0 (2026-12-17)
 
 - `rng->weighted(weights)`: a key of a list or a map of weights, picked in proportion to them (one roll; nil if no weight is above 0).

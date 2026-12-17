@@ -29,7 +29,7 @@ fun sign(game, x, y, glyph, color, wait, seconds) {
 
 // The cells of a straight line from one cell to another, without the first.
 fun line(x0, y0, x1, y1) {
-  var steps = math.max(math.abs(x1 - x0), math.abs(y1 - y0));
+  var steps = level.steps(x0, y0, x1, y1);
   return for i in range(1, steps + 1) { [math.round(x0 + (x1 - x0) * i / steps), math.round(y0 + (y1 - y0) * i / steps)] };
 }
 
@@ -90,7 +90,7 @@ def SIGHTS = [
     for cell in about.cells {
       var at = game->onScreen(cell[0], cell[1]);
       if game->onLevel(at[0], at[1]) == nil { continue; }
-      var far = math.max(math.abs(cell[0] - actor.x), math.abs(cell[1] - actor.y));
+      var far = level.steps(actor.x, actor.y, cell[0], cell[1]);
       cells->push([at[0], at[1], math.min(PACE.map, far * PACE.mapStep)]);
     }
     if #cells > 0 { game.loop->show(turn.Curtain(cells)); }

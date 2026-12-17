@@ -190,10 +190,8 @@ def PLACES = [
       if site.gate != nil and math.abs(cell[0] - site.gate[0]) <= 1 and math.abs(cell[1] - site.gate[1]) <= 1 { continue; }
       free->push(cell);
       var around = 0;
-      for dy in range(-1, 2) {
-        for dx in range(-1, 2) {
-          if map->passable(cell[0] + dx, cell[1] + dy) { around += 1; }
-        }
+      for at in level.around(cell[0], cell[1], 1) {
+        if map->passable(at[0], at[1]) { around += 1; }
       }
       if around >= rules.levels.open { open->push(cell); }
     }
