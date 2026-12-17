@@ -272,6 +272,8 @@ class Walk {
       game->swim(actor, dry);
       return turn.succeed();
     }
+    // (Out of deep water it splashes as going in: Game.swim.)
+    if not dry and not floats { game->happen("splashes", actor, nil); }
     // Monsters, as the autopilot, leave what would slow them down.
     if actor->heroic() or actor.breed.carries { game->pickUp(actor, self.careful or not actor->heroic()); }
     terrain.spring(game, actor);
