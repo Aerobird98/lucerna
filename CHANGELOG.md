@@ -12,6 +12,10 @@ the version adds its line here.
 - Avernus: one that cannot swim for itself in deep water, held or confused, goes under and is hurt each turn (`rules.terrain.drown`), the hero too
 - Avernus balance: eels live in 30% of the wide deep waters (60% before), the electric eel from depth 7, and a pack of monsters for every 9 rooms (8 before). Save "0.117.0"; seeds 1-160: 75 won / 85 died (64 / 96 at 0.116.0; 59 / 101 with these reactions and the old numbers)
 
+## 0.116.1 (2026-12-17)
+
+- Nox 0.93.2: in the editor's debug console, an expression typed while the game is stopped (`actor.hp`) shows its value; extension 0.13.1 formats `.nox` with Nox where Prettier is the default and shows a fresh profile at once.
+
 ## 0.116.0 (2026-12-17)
 
 - Avernus: eels (from depth 3) and electric eels (from depth 6) live in deep water and never leave it (`submerges` of a breed): under the water one is not seen, no blow, throw or bolt reaches it and no gas, but lightning through the water does; it comes up to bite whoever stands at the edge, and goes under again (`Game.dive`, `actions.Dive`, `rules.monsters.dive`). Deep water of `rules.levels.eels.water` cells has one, `rules.levels.eels.chance` of the time
