@@ -5,6 +5,13 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.117.0 (2026-12-17)
+
+- Avernus: an explosion bursts open the barrels it touches at once (swamp gas from one goes up next) and hurls whom it hurts and does not kill a step away from where it began, into a chasm, water or fire as well (`Game.drag` takes how far, `rules.terrain.blastPush`; `Game.smash` with no one to blame)
+- Avernus: burning grass and wood smokes (`rules.terrain.smoke`); lightning sets dry grass alight where it lands (`Game.spark`); a gas thins out faster over water (`rules.terrain.waterFade`); dream spores flare up where fire touches them and set alight where they are (`flares` of `terrain.GASES`)
+- Avernus: one that cannot swim for itself in deep water, held or confused, goes under and is hurt each turn (`rules.terrain.drown`), the hero too
+- Avernus balance: eels live in 30% of the wide deep waters (60% before), the electric eel from depth 7, and a pack of monsters for every 9 rooms (8 before). Save "0.117.0"; seeds 1-160: 75 won / 85 died (64 / 96 at 0.116.0; 59 / 101 with these reactions and the old numbers)
+
 ## 0.116.1 (2026-12-17)
 
 - Nox 0.93.2: in the editor's debug console, an expression typed while the game is stopped (`actor.hp`) shows its value; extension 0.13.1 formats `.nox` with Nox where Prettier is the default and shows a fresh profile at once.
