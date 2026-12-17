@@ -5,6 +5,19 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.120.2 (2026-12-17)
+
+- Avernus code, no rule changed (the same games for the same seeds): whether a monster sees the hero (`Game.spots`) is whether it sees the hero's cell (`Game.seesCell`), or telepathy; the line of sight to the hero's cell is the hero's own view, as it was.
+
+## 0.120.1 (2026-12-17)
+
+- Avernus code, no rule changed (the same games for the same seeds): the rules of the elements (scorch, singe, blaze, acid, corrode, wash, spark, conduct, discharge, touched) are functions of terrain.nox beside how fire and gas spread, no longer methods of the Game.
+
+## 0.120.0 (2026-12-17)
+
+- Avernus: every line that tells what someone does to the hero as "you" and to others by name goes through `Game.told` (25 more): the texts are pairs (`you`, `it`) under one key, and texts.py checks keys chosen with `if` or named by a value. The same messages, word for word.
+- Avernus sights: every flash is an event (`flashes`, and `explode` with the cells it burns in), shown by sights.nox, and so is the spray of a death; none shows in a game played unwatched or while a saved game is restored. Before, a blow's or a bolt's flash paused the turns of a game the autopilot played unwatched too, and the colours of an explosion were drawn from the game's own dice. Save "0.120.0"
+
 ## 0.119.1 (2026-12-17)
 
 - Avernus code, no rule changed (the same games for the same seeds): `level.steps` is how many steps apart two cells are and `level.around` the cells around one (29 and 21 copies of each before); `Game.release` lets out what a potion holds (gas, fire, a storm) whether it is drunk or shatters; `Game.slide` is how far whoever is hurled and whatever rolls goes.

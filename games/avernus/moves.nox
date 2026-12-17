@@ -181,7 +181,7 @@ class Afflict {
   fun perform(self, game, actor) {
     var move = MOVES[self.key];
     var target = game->actorAt(self.x, self.y);
-    game->report(actor, texts.fill("message.move.make", [verb = move.verb]), texts.fill("message.move.does", [Actor = actor.Name, does = texts.third(move.verb)]));
+    game->told(actor, "message.move.done", [verb = move.verb]);
     if target != nil {
       game->befall(target, move);
     }
@@ -199,7 +199,7 @@ class Breathe {
   }
   fun perform(self, game, actor) {
     var move = MOVES[self.key];
-    game->report(actor, texts.fill("message.move.make", [verb = move.verb]), texts.fill("message.move.does", [Actor = actor.Name, does = texts.third(move.verb)]));
+    game->told(actor, "message.move.done", [verb = move.verb]);
     terrain.release(game, move.gas, self.x, self.y, move.volume);
     terrain.touch(game);
     return turn.succeed();
@@ -422,7 +422,7 @@ fun steal(game, attacker, target) {
   game->give(attacker, item);
   game->happen("steals", attacker, [target = target]);
   var name = item->name(game.lore);
-  game->report(target, texts.fill("message.move.steal.it", [Actor = attacker.Name, name = name]), texts.fill("message.move.steal.you", [name = name, target = target.name]));
+  game->told(target, "message.move.steal", [Attacker = attacker.Name, name = name]);
   if not attacker->heroic() { attacker.loot = true; }
   return true;
 }

@@ -217,7 +217,7 @@ class Walk {
         level.SECRET_DOOR {
           // The hero takes it for a wall; monsters know better.
           if actor->heroic() { return turn.fail(texts.get("message.walk.wall")); }
-          game->report(actor, "", texts.fill("message.door.secret", [Actor = actor.Name]));
+          game->told(actor, "message.door.secret", [=]);
           return turn.instead(OpenDoor(x, y));
         }
         level.DOOR { return turn.instead(OpenDoor(x, y)); }
