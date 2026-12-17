@@ -4,6 +4,7 @@
 // used on (another item, for some scrolls). A new effect is a function
 // here and a kind there.
 import math;
+import level;
 import stats;
 import terrain;
 import rules;
@@ -19,7 +20,7 @@ def EFFECTS = [
       var room = game.dice->pick(game.level.rooms);
       var x = game.dice->int(room.x, room.x + room.width - 1);
       var y = game.dice->int(room.y, room.y + room.height - 1);
-      var gap = math.max(math.abs(x - actor.x), math.abs(y - actor.y));
+      var gap = level.steps(actor.x, actor.y, x, y);
       // (Never into what a machine keeps to itself: a vault has no way out.)
       if gap <= most or not game.level->passable(x, y) or game->actorAt(x, y) != nil or terrain.harmful(game.level, x, y) { continue; }
       if game.level.claimed->get(x, y) != 0 or game.level.traps[y * game.level.width + x] != nil { continue; }

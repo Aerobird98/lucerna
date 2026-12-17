@@ -105,11 +105,9 @@ fun stand(game, actor, enemies, cost) {
 // Whether the actor stands on, or right beside, something that burns:
 // no place to loose fire from, since the fire would come back to it.
 fun tinder(game, actor) {
-  for dy in range(-1, 2) {
-    for dx in range(-1, 2) {
-      var tile = game.level->tile(actor.x + dx, actor.y + dy);
-      if tile != nil and terrain.burns(tile) { return true; }
-    }
+  for at in level.around(actor.x, actor.y, 1) {
+    var tile = game.level->tile(at[0], at[1]);
+    if tile != nil and terrain.burns(tile) { return true; }
   }
   return false;
 }
@@ -121,8 +119,8 @@ fun shoot(game, actor, enemy, friends, dice) {
   if not throws(actor) or not dice->chance(rules.monsters.throws) { return nil; }
   var item = items.missile(actor);
   if item == nil or not game->clearShot(actor, enemy.x, enemy.y) { return nil; }
-  if math.max(math.abs(actor.x - enemy.x), math.abs(actor.y - enemy.y)) < 2 { return nil; }
-  var gap = math.max(math.abs(actor.x - enemy.x), math.abs(actor.y - enemy.y));
+  if level.steps(enemy.x, enemy.y, actor.x, actor.y) < 2 { return nil; }
+  var gap = level.steps(enemy.x, enemy.y, actor.x, actor.y);
   var bolt = if item.kind.bolt != nil { items.BOLTS[item.kind.bolt] } else { nil };
   if bolt != nil and bolt.reach != nil and gap > bolt.reach { return nil; }
   // How far around the enemy it would catch a friend: a potion and what
@@ -146,15 +144,13 @@ fun ashore(game, actor) {
   var from = rl.dijkstra(map.swum, [[actor.x, actor.y]]);
   var best = nil;
   var least = math.inf;
-  for dy in range(-rules.levels.ashore, rules.levels.ashore + 1) {
-    for dx in range(-rules.levels.ashore, rules.levels.ashore + 1) {
-      var x = actor.x + dx;
-      var y = actor.y + dy;
-      var steps = from->get(x, y);
-      if steps == nil or steps >= least or not map->passable(x, y) or game->actorAt(x, y) != nil { continue; }
-      least = steps;
-      best = [x, y];
-    }
+  for at in level.around(actor.x, actor.y, rules.levels.ashore) {
+    var x = at[0];
+    var y = at[1];
+    var steps = from->get(x, y);
+    if steps == nil or steps >= least or not map->passable(x, y) or game->actorAt(x, y) != nil { continue; }
+    least = steps;
+    best = [x, y];
   }
   if best == nil { return nil; }
   var path = rl.path(map.swum, actor.x, actor.y, best[0], best[1]);
@@ -177,7 +173,7 @@ fun slip(game, actor, enemy) {
   var item = items.getaway(actor);
   if item == nil { return nil; }
   if item.kind.bolt == nil { return actions.Use(item, nil); }
-  var gap = fun(x, y) { return math.max(math.abs(x - enemy.x), math.abs(y - enemy.y)); };
+  var gap = fun(x, y) { return level.steps(enemy.x, enemy.y, x, y); };
   if items.BOLTS[item.kind.bolt].blinks == true {
     var best = nil;
     var most = gap(actor.x, actor.y) + rules.pilot.blink;

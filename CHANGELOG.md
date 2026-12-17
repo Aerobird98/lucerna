@@ -5,6 +5,10 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.119.1 (2026-12-17)
+
+- Avernus code, no rule changed (the same games for the same seeds): `level.steps` is how many steps apart two cells are and `level.around` the cells around one (29 and 21 copies of each before); `Game.release` lets out what a potion holds (gas, fire, a storm) whether it is drunk or shatters; `Game.slide` is how far whoever is hurled and whatever rolls goes.
+
 ## 0.119.0 (2026-12-17)
 
 - Pointer: a click is the left button or a finger let go on the cell it went down on or one next to it (a finger trembles; on a phone a tap that drifted a cell was lost before); a `drag` is now one event when it is let go farther, from where it went down to where it is let go (a swipe), instead of one for every cell.

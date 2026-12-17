@@ -25,6 +25,7 @@
 // in its place (items.loaded).
 import math;
 import turn;
+import level;
 import actions;
 import terrain;
 import stats;
@@ -125,7 +126,7 @@ class Howl {
     game->told(actor, "message.move.howl", [=]);
     if not actor->heroic() and not game->sees(actor) { game->say(texts.get("message.move.howl.heard")); }
     for monster in game.monsters {
-      if monster != actor and monster->alive() and math.max(math.abs(monster.x - actor.x), math.abs(monster.y - actor.y)) <= HOWL {
+      if monster != actor and monster->alive() and level.steps(actor.x, actor.y, monster.x, monster.y) <= HOWL {
         if monster.asleep { monster->wake(game); }
         monster->spot(game, self.x, self.y);
       }
@@ -237,8 +238,6 @@ fun ready(actor, key) {
   return until == nil or until <= actor.turns;
 }
 
-fun far(a, x, y) { return math.max(math.abs(a.x - x), math.abs(a.y - y)); }
-
 // Whether a step between two cells next to each other cuts no corner.
 fun square(map, ax, ay, bx, by) {
   return ax == bx or ay == by or (map->passable(bx, ay) and map->passable(ax, by));
@@ -248,7 +247,7 @@ fun square(map, ax, ay, bx, by) {
 // lunge there: two steps away, on a straight or slanting line, free, and
 // both steps such as anyone may take (a lunge is no way around a corner).
 fun lungeThrough(game, actor, x, y) {
-  if far(actor, x, y) != 2 or not game->clearShot(actor, x, y) { return nil; }
+  if level.steps(actor.x, actor.y, x, y) != 2 or not game->clearShot(actor, x, y) { return nil; }
   var mx = actor.x + (x - actor.x) \ 2;
   var my = actor.y + (y - actor.y) \ 2;
   if math.abs(x - actor.x) == 1 { mx = actor.x; }
@@ -346,7 +345,7 @@ class Make {
     if move.shoots == true and items.loaded(actor) == nil { return turn.fail(texts.get("message.item.noBow")); }
     if move.staff == true and items.staffOf(actor) == nil { return turn.fail(texts.get("message.move.noStaff")); }
     if move.aim == "far" {
-      if far(actor, self.x, self.y) >= 2 and game->clearShot(actor, self.x, self.y) and (move.reach == nil or far(actor, self.x, self.y) <= move.reach) {
+      if level.steps(actor.x, actor.y, self.x, self.y) >= 2 and game->clearShot(actor, self.x, self.y) and (move.reach == nil or level.steps(actor.x, actor.y, self.x, self.y) <= move.reach) {
         action = if move.shoots == true { Shoot(self.x, self.y) } else if move.staff == true { Overcharge(self.x, self.y) } else if move.gas != nil { Breathe(self.key, self.x, self.y) } else { Cast(self.key, self.x, self.y) };
       }
     } else if move.aim == "lunge" {
@@ -375,9 +374,9 @@ fun mate(game, actor, move) {
   for other in game.monsters {
     if other == actor or not other->alive() or other.asleep or stats.has(other, move.gives) { continue; }
     if move.hurt == true and other.hp >= other.maxHp { continue; }
-    var steps = far(actor, other.x, other.y);
+    var steps = level.steps(actor.x, actor.y, other.x, other.y);
     if steps > move.reach or not game->inSight(actor.x, actor.y, other.x, other.y) { continue; }
-    if best == nil or steps < far(actor, best.x, best.y) { best = other; }
+    if best == nil or steps < level.steps(actor.x, actor.y, best.x, best.y) { best = other; }
   }
   return best;
 }
@@ -391,8 +390,8 @@ fun choose(game, actor, enemy, dice) {
     // hero itself: no hero chooses those by itself, they are the
     // player's to make.
     var fits = move.aim != nil or not actor->heroic();
-    if move.aim == "far" { fits = far(actor, enemy.x, enemy.y) >= 2 and game->clearShot(actor, enemy.x, enemy.y); }
-    if move.reach != nil and far(actor, enemy.x, enemy.y) > move.reach { fits = false; }
+    if move.aim == "far" { fits = level.steps(actor.x, actor.y, enemy.x, enemy.y) >= 2 and game->clearShot(actor, enemy.x, enemy.y); }
+    if move.reach != nil and level.steps(actor.x, actor.y, enemy.x, enemy.y) > move.reach { fits = false; }
     if move.aim == "lunge" { fits = lungeThrough(game, actor, enemy.x, enemy.y) != nil; }
     if move.shoots == true and items.loaded(actor) == nil { fits = false; }
     // By itself no one overcharges a staff that harms no one.

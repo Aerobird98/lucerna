@@ -286,7 +286,7 @@ class Resting is Pilot {
 // Whether a blow from one lands on the other: next to each other, and
 // no corner cut (as Walk has it; one in deep water is within reach).
 fun beside(map, a, b) {
-  if math.max(math.abs(a.x - b.x), math.abs(a.y - b.y)) > 1 { return false; }
+  if level.steps(b.x, b.y, a.x, a.y) > 1 { return false; }
   return a.x == b.x or a.y == b.y or (map->open(b.x, a.y, true) and map->open(a.x, b.y, true));
 }
 
@@ -348,7 +348,7 @@ fun escape(game, enemies) {
       var next = path[0];
       var nearer = false;
       for enemy in enemies {
-        if math.max(math.abs(enemy.x - next[0]), math.abs(enemy.y - next[1])) <= 1 { nearer = true; }
+        if level.steps(next[0], next[1], enemy.x, enemy.y) <= 1 { nearer = true; }
       }
       if not nearer { return stepTo(hero, next[0], next[1]); }
     }
@@ -566,7 +566,7 @@ class Auto is Pilot {
     // Those that run from the fight are left to run: there is no catching
     // them, and they come back by themselves.
     var threats = for monster in game->visible() {
-      if not monster.asleep and (not monster->retreating() or math.max(math.abs(monster.x - hero.x), math.abs(monster.y - hero.y)) <= 1) { monster }
+      if not monster.asleep and (not monster->retreating() or level.steps(hero.x, hero.y, monster.x, monster.y) <= 1) { monster }
     };
     // Those it knows no way to (over a chasm, behind a locked door) are
     // none of its business either, unless they are next to it with no
@@ -617,15 +617,15 @@ class Auto is Pilot {
       if held != nil and held[2] == map.depth and not near {
         for other in threats {
           var away = steps->get(other.x, other.y);
-          if away != nil and away != math.inf and math.max(math.abs(held[0] - other.x), math.abs(held[1] - other.y)) <= rules.pilot.aim {
+          if away != nil and away != math.inf and level.steps(other.x, other.y, held[0], held[1]) <= rules.pilot.aim {
             target = other;
             break;
           }
         }
       }
       var keeps = held != nil and held[2] == map.depth and not near;
-      if keeps { keeps = math.max(math.abs(held[0] - target.x), math.abs(held[1] - target.y)) <= rules.pilot.aim; }
-      if keeps { keeps = math.max(math.abs(held[0] - hero.x), math.abs(held[1] - hero.y)) > rules.pilot.aim; }
+      if keeps { keeps = level.steps(target.x, target.y, held[0], held[1]) <= rules.pilot.aim; }
+      if keeps { keeps = level.steps(hero.x, hero.y, held[0], held[1]) > rules.pilot.aim; }
       if not keeps { self.quarry = [target.x, target.y, map.depth]; }
       if #hunters > 1 and not near and self.waited < rules.pilot.wait {
         var to = tactics.stand(game, hero, hunters, cost);
