@@ -5,9 +5,15 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
-## 0.107.1 (2026-12-17)
+## 0.108.2 (2026-12-17)
 
-- Avernus: fire in flight burns by one rule (`Game.blaze`), the fire bolt's: grass and barrels along the way, where it ends, and a barricade or a barrel beside that. A burning thing thrown lit only grass where it landed, a fire arrow only where it ended. Save "0.107.1"; seeds 1-160: 95 won / 65 died
+- Avernus: fire in flight burns by one rule (`Game.blaze`), the fire bolt's: grass and barrels along the way, where it ends, and a barricade or a barrel beside that. A burning thing thrown lit only grass where it landed, a fire arrow only where it ended. Save "0.108.2"; seeds 1-160: 95 won / 65 died
+
+## 0.108.0 (2026-12-17)
+
+- `lucerna --dap`: a live console into the running game: a line typed in the editor's Debug Console runs in the game's scripts between two frames (an expression shows its value, a line ending in `;` or `}` runs as statements); its errors are shown there and the game goes on
+- `lucerna --dap` debugs one test from the editor (Debug Test in VS Code's Testing view), in a VM made as `lucerna --test` makes it
+- Nox 0.89.0
 
 ## 0.107.0 (2026-12-17)
 
