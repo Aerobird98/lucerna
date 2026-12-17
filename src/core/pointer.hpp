@@ -3,10 +3,12 @@
 // the cell it is over. The same for both, so that a game played by touch
 // needs nothing of its own.
 //
-// The left button (a finger is one) clicks when it is let go on the cell
-// it went down on. Kept down there for holdSeconds it is a hold instead,
-// and moved to another cell while down it is a drag; neither clicks when
-// it is let go. The other buttons click as they go down.
+// The left button (a finger is one) clicks when it is let go near the
+// cell it went down on: no farther than `slop` cells, as a finger
+// trembles and cells are small. Kept down there for holdSeconds it is a
+// hold instead, and moved farther while down and let go it is a drag,
+// from the cell it went down on to the one it is let go on; neither
+// clicks. The other buttons click as they go down.
 #pragma once
 
 #include <optional>
@@ -21,7 +23,7 @@ struct PointerEvent {
                       Leave,   // Over no cell any more.
                       Click,   // x, y, button.
                       Hold,    // x, y.
-                      Drag };  // From fromX, fromY to the cell x, y.
+                      Drag };  // Down at fromX, fromY, up at x, y.
     Kind kind;
     int x = 0;
     int y = 0;
@@ -37,6 +39,7 @@ class Pointer {
     using Cell = std::optional<std::pair<int, int>>;
 
     double holdSeconds = 0.4;
+    int slop = 1;
 
     // The pointer is over [cell] now, or over none.
     std::vector<PointerEvent> move(Cell cell);
@@ -53,6 +56,7 @@ class Pointer {
                        Held,
                        Dragging };
     void hover(Cell cell, std::vector<PointerEvent> &out);
+    bool near(const Cell &cell) const;
 
     Cell over_;
     State state_ = State::Up;

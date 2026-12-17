@@ -448,11 +448,42 @@ fun leave() {
   screen.quit();
 }
 
+// The way a click on x, y takes: there, or where no known way goes (a
+// cell not seen yet, deep water, a chasm), to the cell the hero can get
+// to that is nearest to it (the fewer steps of two as near), from where
+// a tap steps in; nil if that is where the hero stands.
+// (Kept for the frames the pointer, the hero and the turn stay the same.)
+var wayKept = [at = nil, path = nil];
+fun way(x, y) {
+  var map = game.level;
+  var hero = game.hero;
+  var path = if map->known(x, y) { rl.path(map.knownCost, hero.x, hero.y, x, y) } else { nil };
+  if path != nil { return path; }
+  var at = "%(x) %(y) %(hero.x) %(hero.y) %(hero.turns) %(map.depth)";
+  if at == wayKept.at { return wayKept.path; }
+  var from = rl.dijkstra(map.knownCost, [[hero.x, hero.y]]);
+  var best = [hero.x, hero.y];
+  var least = [math.max(math.abs(x - hero.x), math.abs(y - hero.y)), 0];
+  for cy in range(map.height) {
+    for cx in range(map.width) {
+      var steps = from->get(cx, cy);
+      if steps == nil or steps == math.inf or map.knownCost->get(cx, cy) == 0 or not map->known(cx, cy) { continue; }
+      var far = math.max(math.abs(x - cx), math.abs(y - cy));
+      if far < least[0] or (far == least[0] and steps < least[1]) {
+        least = [far, steps];
+        best = [cx, cy];
+      }
+    }
+  }
+  wayKept = [at = at, path = if best[0] == hero.x and best[1] == hero.y { nil } else { rl.path(map.knownCost, hero.x, hero.y, best[0], best[1]) }];
+  return wayKept.path;
+}
+
 // What a click on a cell of the level does, and enter when looking at
 // it: a step, an attack, a fight or a walk there.
 fun go(mx, my) {
   var hero = game.hero;
-  if game.won or not hero->alive() or not game.level->known(mx, my) { return; }
+  if game.won or not hero->alive() { return; }
   hero.pilot = nil;  // It stops any autopilot.
   if mx == hero.x and my == hero.y {
     hero->command(if game.level->tile(mx, my) == level.STAIRS { actions.Descend() } else { actions.Rest() });
@@ -469,7 +500,7 @@ fun go(mx, my) {
     game->fight(other);
     return;
   }
-  var path = rl.path(game.level.knownCost, hero.x, hero.y, mx, my);
+  var path = way(mx, my);
   if path == nil or #path == 0 { return; }
   // With an enemy in sight there is no travelling: a step at a time, as
   // with the keys.
@@ -1099,6 +1130,22 @@ fun hold(x, y) {
   }
 }
 
+// A swipe over the map is a step that way, as its key is: one of eight,
+// a slant only when it is nearly as far across as up or down.
+fun drag(fromX, fromY, x, y) {
+  if menu != nil or game.watching or ui.hit(fromX, fromY) != nil or game->onLevel(fromX, fromY) == nil { return; }
+  var dx = x - fromX;
+  var dy = y - fromY;
+  var across = if math.abs(dx) * 2 >= math.abs(dy) { math.sign(dx) } else { 0 };
+  var down = if math.abs(dy) * 2 >= math.abs(dx) { math.sign(dy) } else { 0 };
+  for name, way in directions {
+    if way[0] == across and way[1] == down and name->find("keypad") == 0 {
+      key(name);
+      return;
+    }
+  }
+}
+
 // A frame of the game: the hero may act once.
 // Whether a replay has no more actions and the game waits for the next.
 fun replayDone() { return game.replay == nil or (game.next >= #game.replay and game.loop->waiting()); }
@@ -1261,8 +1308,8 @@ fun draw() {
       put(cell[0], cell[1], nil, nil, if blocked or i > THROW_RANGE { palette.red0 } else { palette.green0 });
     }
     put(menu.x, menu.y, nil, nil, palette.green1);
-  } else if pointer != nil and hero.pilot == nil and map->known(pointer.x, pointer.y) {
-    var path = rl.path(map.knownCost, hero.x, hero.y, pointer.x, pointer.y);
+  } else if pointer != nil and hero.pilot == nil {
+    var path = way(pointer.x, pointer.y);
     if path != nil {
       for step in path { put(step[0], step[1], nil, nil, palette.blue0); }
     }
@@ -1310,6 +1357,9 @@ ui.used(if ui.arranged().touch { "touch" } else { "keys" });
 screen.run([
   key = fun(name) {
     ui.used(if name->find("pad") == 0 { "pad" } else { "keys" });
+    // Played with keys, the pointer and its way are gone until the mouse
+    // moves again.
+    mouse = nil;
     if ui.kind(name) { return; }
     key(name);
   },
@@ -1334,6 +1384,7 @@ screen.run([
     click(x, y, button);
   },
   hold = hold,
+  drag = drag,
   // The screen has changed, as when a phone is turned: laid out again.
   resize = fun() {
     arrange(ui.arranged().name, false);
