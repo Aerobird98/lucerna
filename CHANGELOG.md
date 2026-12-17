@@ -5,6 +5,11 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.108.1 (2026-12-17)
+
+- Every Nox script of the repository (the library, Avernus, the tests) is formatted as `nox -f` formats it, and ctest's `format` checks it; the build makes the nox command for it (`build/extern/nox/nox`)
+- Nox 0.90.0: names coloured by what they are, parameter names before arguments and import links in the editor; every script of its own formatted, `tools/format.py`
+
 ## 0.108.0 (2026-12-17)
 
 - `lucerna --dap`: a live console into the running game: a line typed in the editor's Debug Console runs in the game's scripts between two frames (an expression shows its value, a line ending in `;` or `}` runs as statements); its errors are shown there and the game goes on

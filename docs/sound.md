@@ -29,7 +29,7 @@ sound.volume(0.8);
 sound.play("sounds/door.wav");
 sound.play("sounds/step.wav", 0.3);
 
-sound.loop("sounds/wind.wav", 0.4);       // Fades in for a second.
-sound.loop("sounds/wind.wav", 0.1, 3);    // Quieter, over three.
-sound.stop("sounds/wind.wav");            // And out.
+sound.loop("sounds/wind.wav", 0.4);     // Fades in for a second.
+sound.loop("sounds/wind.wav", 0.1, 3);  // Quieter, over three.
+sound.stop("sounds/wind.wav");          // And out.
 ```
