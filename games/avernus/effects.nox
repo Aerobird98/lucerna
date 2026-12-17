@@ -53,7 +53,7 @@ def EFFECTS = [
     game->report(actor, if filled > 0 { texts.get("message.magic.recharge.you") } else { texts.get("message.magic.recharge.none") }, texts.fill("message.magic.recharge.it", [Actor = actor.Name]));
   },
   descent = fun(game, actor, item, target) {
-    game->report(actor, texts.get("message.magic.sink.you"), texts.fill("message.magic.sink.it", [Actor = actor.Name]));
+    game->told(actor, "message.magic.sink", [=]);
     game->sink(actor);
   },
   enchanting = fun(game, actor, item, target) {
@@ -62,7 +62,7 @@ def EFFECTS = [
       if target.kind.category == "wand" { target.count += rules.items.wand.enchanted; } else { target.enchant += 1; }
       if target.kind.category == "staff" { target.charges += 1; }
       stats.refresh(actor);
-      game->report(actor, texts.fill("message.magic.enchant.you", [name = target.kind.name]), texts.fill("message.magic.enchant.it", [Actor = actor.Name, name = target.kind.name]));
+      game->told(actor, "message.magic.enchant", [name = target.kind.name]);
     }
   },
   life = fun(game, actor, item, target) {
@@ -73,7 +73,7 @@ def EFFECTS = [
   strength = fun(game, actor, item, target) {
     actor.base.strength += 1;
     stats.refresh(actor);
-    game->report(actor, texts.get("message.magic.strength.you"), texts.fill("message.magic.strength.it", [Actor = actor.Name]));
+    game->told(actor, "message.magic.strength", [=]);
   },
   identify = fun(game, actor, item, target) {
     if target != nil {
