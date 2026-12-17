@@ -487,7 +487,7 @@ fun aim(item) {
   var targets = game->visible();
   targets->sort(fun(a, b) {
     if a.asleep != b.asleep { return b.asleep; }
-    return math.max(math.abs(a.x - hero.x), math.abs(a.y - hero.y)) < math.max(math.abs(b.x - hero.x), math.abs(b.y - hero.y));
+    return level.steps(hero.x, hero.y, a.x, a.y) < level.steps(hero.x, hero.y, b.x, b.y);
   });
   var first = if #targets > 0 { [targets[0].x, targets[0].y] } else { [hero.x, hero.y] };
   return [mode = "target", item = item, cast = item != nil and item.kind.bolt != nil, targets = targets, next = 1, x = first[0], y = first[1]];
@@ -1147,7 +1147,7 @@ fun listen(quiet) {
   var reach = math.max(heard.fire, heard.water);
   for y in range(math.max(0, hero.y - reach), math.min(map.height, hero.y + reach + 1)) {
     for x in range(math.max(0, hero.x - reach), math.min(map.width, hero.x + reach + 1)) {
-      var far = math.max(math.abs(x - hero.x), math.abs(y - hero.y));
+      var far = level.steps(hero.x, hero.y, x, y);
       if far < fire and map.fire[y * map.width + x] != nil { fire = far; }
       if far < water and map->tile(x, y) == level.DEEP { water = far; }
     }
