@@ -32,14 +32,7 @@ fun testTheActionsMakeTheGameAgain() {
   // Long enough to go down the stairs once.
   var first = played(play.unwatched(23, nil), 3000);
   assert(first.level.depth > 1, "the game stayed on the first level: %(state(first))");
-  var again = play.Game(23, nil);
-  again.simulated = true;
-  again.replay = first.record;
-  again.restoring = true;
-  for i in range(20000) {
-    if again.next >= #again.replay and again.loop->waiting() { break; }
-    again->step(10, true);
-  }
+  var again = play.again(23, nil, first.record);
   assert(state(again) == state(first), "replayed %(state(again)), played %(state(first))");
 }
 

@@ -42,7 +42,9 @@ the user's folder. `--profile` tells where the time of the game's scripts
 went: each time a game is dropped (it quits, or F5 loads it again), the
 report of [Nox's profiler](../extern/nox/docs/building.md#finding-where-the-time-goes)
 is written to standard error, the functions and lines that took the most
-time first. The scripts run in debug mode then, a little slower.
+time first, and the time of every line into `nox-profile.json` in the
+current folder, which Nox's VS Code extension shows at the end of the lines
+(extension 0.12.0). The scripts run in debug mode then, a little slower.
 `--coverage FILE` counts how often each line of the scripts runs and
 writes it to FILE when the game is dropped, in the format of
 [Nox's coverage](../extern/nox/docs/building.md#which-lines-ran) (LCOV's,
@@ -79,6 +81,13 @@ the game's scripts between two frames (extension 0.10.0 on): an
 expression shows its value (`game.hero.hp`), a line ending in `;` or `}`
 is run as statements (`game.hero.hp = 99;`). An error there is shown in
 the console and the game goes on.
+
+When it is stopped, Step Back goes back to before the hero's last action:
+the game is played again at once from its last snapshot, the breakpoints
+passed over, and it stops there (in `main.nox`, where the restoring
+ends), so Continue plays the same action again to the same breakpoints.
+Avernus does it with the `back` callback of `screen.run` (see
+[the screen module](screen.md)); Nox's debug adapter with `DapRunner.back`.
 
 `lucerna --test` runs tests as `nox -t` does (Nox's test runner: the
 functions named `test...` of each file, see Nox's

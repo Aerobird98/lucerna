@@ -552,6 +552,14 @@ int check(int argc, char **argv) {
 
 // Runs the game [options] name, and the games it runs after it, until the
 // window is closed; gives the code the program ends with.
+#ifdef LUCERNA_DAP
+// The game the editor debugs, for its Step Back: asked between frames
+// (runConsole, from Script::console), while it is there.
+Script *debugged = nullptr;
+
+bool backForEditor(void *) { return debugged != nullptr && debugged->back(); }
+#endif
+
 int play(const Options &options) {
     Source source;
     {
@@ -612,6 +620,9 @@ int play(const Options &options) {
         script.setCoverage(options.coverage);
         script.setDebug(options.debug);
         if (options.debugIO != nullptr) script.setDebugIO(options.debugIO);
+#ifdef LUCERNA_DAP
+        if (options.debugIO != nullptr) debugged = &script;
+#endif
         if (options.print) script.setPrinter(options.print);
         script.setGamesAdder([window] { askForGame(window); });
         script.setGames(gamesThere, [] {
@@ -911,8 +922,9 @@ int main(int argc, char **argv) {
 #ifdef LUCERNA_DAP
     if (argc == 2 && std::string(argv[1]) == "--dap") {
         // Tests are debugged in VMs made as for --test; the game runs what
-        // is typed in the editor's console between its frames.
-        DapRunner runner{runForEditor, nullptr, &testRunner, true};
+        // is typed in the editor's console between its frames, and goes
+        // back a step there for Step Back.
+        DapRunner runner{runForEditor, nullptr, &testRunner, true, backForEditor};
         return runDebugAdapter(&runner);
     }
     if (argc > 2 && std::string(argv[1]) == "--test") {

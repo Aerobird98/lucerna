@@ -110,8 +110,9 @@ struct VMHooks {
                 }
                 break;
         }
-        // The editor's console: told, but the game goes on.
-        if (!script.console_) {
+        // Told, not kept (see aside_): the game goes on, or its first
+        // error stands.
+        if (!script.aside_) {
             out += text.str();
             out += '\n';
         }
@@ -188,6 +189,16 @@ void Script::close() {
     releaseCallbacks();
     if (!coverage_.empty() && nox_profile_coverage(vm_, VMHooks::fileOf, nullptr)) {
         writeCoverage();
+    }
+    // The time of each line, for an editor to show beside the lines (Nox's
+    // VS Code extension reads it): the last run's.
+    if (profile_ && nox_profile_lines(vm_, VMHooks::fileOf, nullptr)) {
+        size_t length = 0;
+        const char *lines = nox_to_string(vm_, -1, &length);
+        std::ofstream out("nox-profile.json", std::ios::binary);
+        out.write(lines, static_cast<std::streamsize>(length));
+        if (!out) std::cerr << "Cannot write nox-profile.json\n";
+        nox_pop(vm_, 1);
     }
     if (nox_profile_stop(vm_, 0)) {
         size_t length = 0;
@@ -274,9 +285,9 @@ bool Script::load(const std::filesystem::path &main) { return run(main, ""); }
 
 bool Script::console(bool (*run)(NoxVM *)) {
     if (vm_ == nullptr) return true;
-    console_ = true;
+    aside_ = true;
     bool more = run(vm_);
-    console_ = false;
+    aside_ = false;
     return more;
 }
 
@@ -303,9 +314,16 @@ bool Script::run(const std::filesystem::path &main, std::string kept) {
 }
 
 std::string Script::closing() {
-    if (vm_ == nullptr || failed() || callbacks_.close == nullptr) return "";
+    if (vm_ == nullptr || callbacks_.close == nullptr) return "";
+    // A script that failed is asked too, so that a game saves what led to
+    // its error and plays it again (a saved game turned into a test, or
+    // the game going on once the fix is loaded). Its first error stands.
+    bool failedBefore = failed();
+    aside_ = failedBefore;
     nox_push_ref(vm_, callbacks_.close);
-    if (nox_call(vm_, 0) != NOX_OK) {
+    NoxResult result = nox_call(vm_, 0);
+    aside_ = false;
+    if (result != NOX_OK) {
         if (error_.empty()) error_ = "The script failed\n";
         return "";
     }
@@ -347,6 +365,18 @@ bool Script::key(std::string_view name) {
     nox_push_ref(vm_, callbacks_.key);
     nox_push_lstring(vm_, name.data(), name.size());
     return call(1);
+}
+
+bool Script::back() {
+    if (failed() || callbacks_.back == nullptr) return false;
+    nox_push_ref(vm_, callbacks_.back);
+    if (nox_call(vm_, 0) != NOX_OK) {
+        if (error_.empty()) error_ = "The script failed\n";
+        return false;
+    }
+    bool went = nox_to_bool(vm_, -1);
+    nox_pop(vm_, 1);
+    return went;
 }
 
 bool Script::update(double seconds) {
@@ -410,7 +440,8 @@ bool Script::setDisplay(const Display &display) {
 
 void Script::releaseCallbacks() {
     for (NoxHandle *handle : {callbacks_.key, callbacks_.update, callbacks_.draw, callbacks_.click, callbacks_.hover,
-                              callbacks_.hold, callbacks_.drag, callbacks_.resize, callbacks_.close}) {
+                              callbacks_.hold, callbacks_.drag, callbacks_.resize, callbacks_.close,
+                              callbacks_.back}) {
         if (handle != nullptr) nox_unref(vm_, handle);
     }
     callbacks_ = {};
@@ -542,15 +573,16 @@ int Script::screenOpen(NoxVM *vm, int argc) {
 }
 
 // screen.run([key = ..., update = ..., draw = ..., click = ..., hover = ...,
-// hold = ..., drag = ..., resize = ...]): the functions the engine calls.
+// hold = ..., drag = ..., resize = ..., close = ..., back = ...]): the
+// functions the engine calls.
 // Any of them may be left out.
 int Script::screenRun(NoxVM *vm, int) {
     Script &script = of(vm);
     if (!nox_is_map(vm, 1)) return nox_error_kind(vm, "argument", "screen.run takes a map of functions");
 
-    constexpr int kCount = 9;
+    constexpr int kCount = 10;
     NoxHandle *handles[kCount] = {};
-    const char *names[kCount] = {"key", "update", "draw", "click", "hover", "hold", "drag", "resize", "close"};
+    const char *names[kCount] = {"key", "update", "draw", "click", "hover", "hold", "drag", "resize", "close", "back"};
     for (int i = 0; i < kCount; i++) {
         NoxType type = nox_get_field(vm, 1, names[i]);
         if (type == NOX_TYPE_FUNCTION) {
@@ -569,7 +601,7 @@ int Script::screenRun(NoxVM *vm, int) {
 
     script.releaseCallbacks();
     script.callbacks_ = {handles[0], handles[1], handles[2], handles[3],
-                         handles[4], handles[5], handles[6], handles[7], handles[8]};
+                         handles[4], handles[5], handles[6], handles[7], handles[8], handles[9]};
     return 0;
 }
 

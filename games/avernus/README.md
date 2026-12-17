@@ -388,6 +388,21 @@ found by a saved game: a snapshot names the class of each object, and
 `classes()` of `main.nox` looks for it in what the modules it lists
 return. The checks of every pull request run it, beside `tools/texts.py`.
 
+A game that went wrong becomes a test: `tools/bug.py NAME` writes
+`bug_NAME_test.nox` from the saved game (`avernus.save` in the game's
+folder of the user, or a file named after it, such as `avernus.game.3`
+of the replays). The game saves after an error too, so the save holds
+the action that met it. The test plays its actions again
+(`play.again`, as loading a saved game does) and fails on that error
+until it is fixed; asserts below the replay can say what else must hold
+there. ctest runs it with the others, and Debug Test stops at its
+breakpoints in the middle of that game. The game also goes on from the
+same place once the fix is loaded (F5).
+
+```
+python3 games/avernus/tools/bug.py stuck_door
+```
+
 ## The pilots
 
 Two pilots play for the hero. Explore (`x`) only explores: it walks to
