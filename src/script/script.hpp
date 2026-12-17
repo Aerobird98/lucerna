@@ -9,6 +9,7 @@
 #include <filesystem>
 #include <functional>
 #include <map>
+#include <optional>
 #include <set>
 #include <string>
 #include <string_view>
@@ -19,6 +20,7 @@
 
 struct NoxVM;
 struct NoxHandle;
+struct NoxDebugIO;
 
 namespace lucerna {
 
@@ -127,7 +129,15 @@ class Script {
     // load on: it stops at the first line, at breakpoints and at
     // debug.break(), and takes its commands from standard input. The window
     // waits while it is stopped.
-    void setDebug(bool on) { debug_ = on; }
+    void setDebug(bool on);
+
+    // Runs the scripts in Nox's debugger talking through [io] instead of
+    // the terminal (an editor's, see main.cpp --dap), from the next load on;
+    // [io] must outlive the Script. Null: no debugger.
+    void setDebugIO(const NoxDebugIO *io) { debugIO_ = io; }
+
+    // Where what the scripts print goes; by default standard output.
+    void setPrinter(std::function<void(const char *)> printer) { printer_ = std::move(printer); }
 
     // The folder the store module keeps the game's files in (its saved
     // games); none: the module fails.
@@ -259,7 +269,8 @@ class Script {
     bool coverageWritten_ = false;              // Whether this run wrote coverage_ already.
     std::map<std::string, std::string> files_;  // The file each module was read from, by its name.
     bool profile_ = false;
-    bool debug_ = false;
+    const NoxDebugIO *debugIO_ = nullptr;  // The debugger's, from the next load on; null: none.
+    std::function<void(const char *)> printer_;
     bool quit_ = false;
     bool echo_ = true;
 };

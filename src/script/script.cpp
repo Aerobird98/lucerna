@@ -112,7 +112,11 @@ struct VMHooks {
         }
         out += text.str();
         out += '\n';
-        if (script.echo_) std::cerr << text.str() << '\n';
+        if (script.echo_ && script.printer_) {
+            script.printer_((text.str() + "\n").c_str());  // Beside what it prints (an editor's console).
+        } else if (script.echo_) {
+            std::cerr << text.str() << '\n';
+        }
     }
 
     // `import a.b;` reads a/b.nox beside the main script.
@@ -127,6 +131,15 @@ struct VMHooks {
         const auto &files = Script::of(vm).files_;
         auto found = files.find(module);
         return found == files.end() ? nullptr : found->second.c_str();
+    }
+
+    static void write(NoxVM *vm, const char *text) {
+        Script &script = Script::of(vm);
+        if (script.printer_) {
+            script.printer_(text);
+        } else {
+            std::fputs(text, stdout);
+        }
     }
 
     static bool loadModule(NoxVM *vm, const char *name) {
@@ -225,6 +238,7 @@ bool Script::open(const std::filesystem::path &main, std::string &source) {
     nox_init_config(&config);
     config.error = VMHooks::reportError;
     config.load = VMHooks::loadModule;
+    config.write = VMHooks::write;
     config.userData = this;
     vm_ = nox_new(&config);
     if (vm_ == nullptr) {
@@ -241,11 +255,14 @@ bool Script::open(const std::filesystem::path &main, std::string &source) {
     files_.clear();
     files_[main.filename().string()] = main.string();  // The chunk name run() gives it.
     if (profile_ || !coverage_.empty()) nox_profile_start(vm_);
-    if (debug_) {
-        NoxDebugIO io{VMHooks::readDebugCommand, nullptr, nullptr};
-        nox_debug_attach(vm_, &io);
-    }
+    if (debugIO_ != nullptr) nox_debug_attach(vm_, debugIO_);
     return true;
+}
+
+void Script::setDebug(bool on) {
+    // The terminal's: commands from standard input; what it says is printed.
+    static const NoxDebugIO terminal{VMHooks::readDebugCommand, nullptr, nullptr, nullptr};
+    debugIO_ = on ? &terminal : nullptr;
 }
 
 bool Script::load(const std::filesystem::path &main) { return run(main, ""); }
