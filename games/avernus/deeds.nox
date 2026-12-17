@@ -1,8 +1,9 @@
 // The deeds: what a game may be remembered for. Each is an entry of
 // DEEDS: the event it is done at (events.nox) and `when`, a function
 // that says whether this was it; its name and what it is come from
-// texts.nox (the group `deed`). A deed is done once a game, is told of
-// when it is done, and changes nothing in play. A new deed is an entry
+// texts.nox (the group `deed`); `times`, if given, is how often `when`
+// must hold before it is done (counted in noted.times). A deed is done
+// once a game, is told of when it is done, and changes nothing in play. A new deed is an entry
 // here and its two texts.
 //
 // What a deed has to remember from earlier events (how many pods, the
@@ -69,10 +70,10 @@ def DEEDS = [
   bottom = [on = "stairs", when = fun(game, actor, about, noted) { return about.depth >= 8; }],
   escaped = [on = "win", when = fun(game, actor, about, noted) { return true; }],
   unmended = [on = "win", when = fun(game, actor, about, noted) { return noted.healed != true; }],
-  trollslayer = [on = "dies", when = fun(game, actor, about, noted) {
+  trollslayer = [on = "dies", times = 5, when = fun(game, actor, about, noted) {
     return about.by == game.hero and kin(actor) in ["troll", "marshtroll"];
   }],
-  longarm = [on = "dies", when = fun(game, actor, about, noted) {
+  longarm = [on = "dies", times = 5, when = fun(game, actor, about, noted) {
     return not actor->heroic() and about.by == game.hero and noted.loosed == game.hero.turns;
   }],
   fireworks = [on = "dies", when = fun(game, actor, about, noted) {
@@ -85,13 +86,13 @@ def DEEDS = [
   herbalist = [on = "pod", when = fun(game, actor, about, noted) { return noted.herbs != nil and #noted.herbs >= #level.HERBS; }],
   thinair = [on = "hovers", when = fun(game, actor, about, noted) { return actor == game.hero and about.over == level.CHASM; }],
   fish = [on = "dives", when = fun(game, actor, about, noted) { return actor == game.hero; }],
-  locksmith = [on = "chest", when = fun(game, actor, about, noted) { return actor == game.hero and about.chest == "chest: locked"; }],
+  locksmith = [on = "chest", times = 2, when = fun(game, actor, about, noted) { return actor == game.hero and about.chest == "chest: locked"; }],
   seeker = [on = "found", when = fun(game, actor, about, noted) { return (noted.doors or 0) >= 10; }],
   student = [on = "learns", when = fun(game, actor, about, noted) { return (noted.moves or 0) >= 3; }],
   taster = [on = "identified", when = fun(game, actor, about, noted) { return learned(game, ["potion"]); }],
   scholar = [on = "identified", when = fun(game, actor, about, noted) { return learned(game, ["scroll"]); }],
   sage = [on = "identified", when = fun(game, actor, about, noted) { return learned(game, ["potion", "scroll", "staff", "wand", "ring"]); }],
-  medicine = [on = "dies", when = fun(game, actor, about, noted) {
+  medicine = [on = "dies", times = 3, when = fun(game, actor, about, noted) {
     return not actor->heroic() and about.by == game.hero and noted.made == game.hero.turns;
   }],
   vault = [on = "unlock", when = fun(game, actor, about, noted) { return (noted.vaults or 0) >= 6; }],
@@ -110,7 +111,7 @@ def DEEDS = [
     return about.by == game.hero and not actor->heroic() and (about.into == level.CHASM or about.into == level.DEEP);
   }],
   // What a potion the hero threw let out (gas, fire) killed it.
-  alchemist = [on = "dies", when = fun(game, actor, about, noted) {
+  alchemist = [on = "dies", times = 3, when = fun(game, actor, about, noted) {
     return not actor->heroic() and type(about.by) == "map" and noted.shattered != nil and game.hero.turns - noted.shattered <= TRAPPED and game->sees(actor);
   }],
   // (The stairs are told of on the level they lead to.)
@@ -118,7 +119,7 @@ def DEEDS = [
     return about.depth - 1 >= 3 and noted.noticedAt != about.depth - 1;
   }],
   feast = [on = "eat", when = fun(game, actor, about, noted) { return (noted.eaten or 0) >= 5; }],
-  recovered = [on = "dies", when = fun(game, actor, about, noted) { return actor == noted.thief and about.by == game.hero; }]
+  recovered = [on = "dies", times = 2, when = fun(game, actor, about, noted) { return actor == noted.thief and about.by == game.hero; }]
 ];
 texts.dress(DEEDS, "deed");
 
@@ -141,6 +142,13 @@ events.listen(fun(game, what, actor, about) {
   if keys == nil { return; }
   for key in keys {
     if key in game.deeds or not DEEDS[key].when(game, actor, about, game.noted) { continue; }
+    var times = DEEDS[key].times;
+    if times != nil {
+      var noted = game.noted;
+      if noted.times == nil { noted.times = [=]; }
+      noted.times[key] = (noted.times[key] or 0) + 1;
+      if noted.times[key] < times { continue; }
+    }
     game.deeds->push(key);
     game->happen("deed", nil, [deed = key]);
     game.log->note(texts.fill("message.deed", [name = DEEDS[key].name]), "deed");
