@@ -149,7 +149,7 @@ fun testLightningSetsOffSwampGas() {
   var i = terrain.index(game.level, hero.x, hero.y);
   terrain.release(game, "methane", hero.x, hero.y, 100);
   assert(game.level.gas[i] != nil, "no gas let out");
-  game->spark(hero.x, hero.y);
+  game->spark(hero.x, hero.y, true);
   assert(game.level.gas[i] == nil or game.level.gas[i].kind != "methane", "the gas is still there");
 }
 
@@ -180,4 +180,31 @@ fun testLightningDoesNoHarmToAnElectricEel() {
   var under = eel(game, "electriceel");
   game->discharge(nil, under.x, under.y, 0);
   assert(under.hp == under.maxHp, "hp %(under.hp)");
+}
+
+fun testABlastBreaksBarrelsAndHurlsWhomItHits() {
+  var game = play.unwatched(3, nil);
+  var hero = game.hero;
+  var map = game.level;
+  hero.hp = 100;
+  for dx in range(-2, 3) { map->setTile(hero.x + dx, hero.y, level.FLOOR); }
+  map->setTile(hero.x + 1, hero.y, level.BARREL);
+  terrain.release(game, "methane", hero.x - 1, hero.y, 2);
+  terrain.release(game, "methane", hero.x, hero.y, 2);
+  var x = hero.x;
+  terrain.explode(game, terrain.index(map, hero.x - 1, hero.y));
+  assert(hero.x == x + 1, "not hurled: %(hero.x - x)");
+  assert(map->tile(x + 1, hero.y) != level.BARREL, "the barrel stands");
+}
+
+fun testFireMakesSporesFlareUp() {
+  var game = play.unwatched(3, nil);
+  var hero = game.hero;
+  var map = game.level;
+  map->setTile(hero.x + 1, hero.y, level.FLOOR);
+  var i = terrain.index(map, hero.x + 1, hero.y);
+  terrain.release(game, "spores", hero.x + 1, hero.y, 5);
+  terrain.ignite(game, hero.x, hero.y);
+  terrain.burn(game);
+  assert(map.gas[i] == nil and map.fire[i] != nil, "the spores did not flare up");
 }
