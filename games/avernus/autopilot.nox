@@ -536,9 +536,10 @@ class Auto is Pilot {
       var dry = tactics.ashore(game, hero);
       self.doing = "swimming ashore";
       if dry != nil { return dry; }
-      // Someone stands in the way out: it strikes at whoever is beside it.
+      // Someone stands in the way out: it strikes at whoever is beside it
+      // (and in reach: not under the water).
       for monster in game.monsters {
-        if monster->alive() and math.abs(monster.x - hero.x) <= 1 and math.abs(monster.y - hero.y) <= 1 {
+        if monster->alive() and not monster.submerged and math.abs(monster.x - hero.x) <= 1 and math.abs(monster.y - hero.y) <= 1 {
           return actions.Walk(monster.x - hero.x, monster.y - hero.y);
         }
       }
@@ -667,7 +668,9 @@ class Auto is Pilot {
     if self.quarry != nil {
       self.doing = "following";
       var path = rl.path(cost, hero.x, hero.y, self.quarry[0], self.quarry[1]);
-      if path != nil and #path > 0 { return stepTo(hero, path[0][0], path[0][1]); }
+      // (Not into deep water, nor into one that hides there: a step that
+      // fails is asked again at once, and would be for ever.)
+      if path != nil and #path > 0 and map->passable(path[0][0], path[0][1]) and game->actorAt(path[0][0], path[0][1]) == nil { return stepTo(hero, path[0][0], path[0][1]); }
       self.quarry = nil;
     }
     var look = self->lookOver(game);
