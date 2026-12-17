@@ -4,6 +4,8 @@
 #include <cctype>
 #include <cstring>
 #include <fstream>
+#include <string>
+#include <string_view>
 
 #include "miniz.h"
 
@@ -197,6 +199,9 @@ bool packFolder(const std::filesystem::path &folder, const std::string &engine, 
             continue;
         }
         if (!it->is_regular_file()) continue;
+        // Tests stay out of the game (lucerna --test runs them).
+        constexpr std::string_view kTest = "_test.nox";
+        if (leaf.size() > kTest.size() && leaf.compare(leaf.size() - kTest.size(), kTest.size(), kTest) == 0) continue;
         std::string bytes;
         if (!readWhole(it->path(), bytes)) {
             error = "cannot read " + it->path().string();

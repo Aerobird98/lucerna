@@ -83,6 +83,12 @@ engine's library are there and a test can import a game's modules:
 runs them with it when `"nox.testCommand"` names the lucerna program
 (extension 0.9.0). Not on Android.
 
+A game's tests lie beside its scripts, named `*_test.nox`, as Avernus's
+do (`games/avernus/play_test.nox`: the same seed plays the same game, and
+its recorded actions, which a saved game is, play it again), and those
+of the engine's library in `tests/lib/`. `lucerna pack` leaves them out,
+and ctest runs every one of them.
+
 `import name;` in a game's scripts loads `name.nox` beside the main
 script, and `import folder.name;` loads `folder/name.nox`. The engine's
 own modules written in Nox (`lib/*.nox`, built into the program, such as
