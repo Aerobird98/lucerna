@@ -47,7 +47,7 @@ def GAME = "avernus.game.";    // and the actions of each, by its number.
 def KEPT = rules.pace.kept;    // How many of them are kept.
 def SNAPSHOT_EVERY = rules.pace.snapshotEvery;  // Actions between two copies of the game, to go
                            // back to in a replay and to load from.
-def VERSION = "0.104.0";       // A game saved by another version is not
+def VERSION = "0.106.2";       // A game saved by another version is not
                            // played again: the same actions may not do the
                            // same there.
 def SAVE_EVERY = rules.pace.saveEvery;       // Actions between two saves, besides on quitting.
@@ -134,7 +134,6 @@ class Hero is stats.Actor {
   var pilot;
   var clock = 0;
   var ready = true;   // Whether the hero may act this frame: once a frame.
-  var killer;
 
   fun heroic(self) { return true; }
   fun ordered(self) { return true; }
@@ -169,7 +168,7 @@ class Hero is stats.Actor {
   fun nextAction(self, game) {
     // A game that has ended has no more turns.
     if game.won or game.over { return nil; }
-    if stats.has(self, "paralysed") { return actions.Rest(); }
+    if stats.held(self) { return actions.Rest(); }
     if not self.ready { return nil; }
     game->keep();
     var action = self.control->next(game, self);
@@ -178,12 +177,6 @@ class Hero is stats.Actor {
       game->recorded(action);
     }
     return action;
-  }
-
-  fun hurt(self, game, damage, by) {
-    self.hp = math.max(0, self.hp - damage);
-    if damage > 0 { game->happen("wounded", self, [damage = damage, by = by]); }
-    if self.hp == 0 { self.killer = by; }
   }
 
 }
@@ -780,6 +773,23 @@ class Game {
   }
 
   // A dead monster's items fall around where it was.
+  // The end of an actor, the hero or a monster (stats.Actor.hurt): it is
+  // news, what it carried falls where it was, one of flesh may leave
+  // meat, and what it was full of comes out. (Without its last hero the
+  // game is over: see watch.)
+  fun dies(self, actor, by) {
+    self->happen("dies", actor, [by = by]);
+    self->scatter(actor);
+    var breed = actor.breed;
+    if breed == nil { return; }
+    if breed.flesh == true and self.dice->chance(rules.items.meat.chance) { self->place(items.Item("meat"), actor.x, actor.y); }
+    var bursts = breed.bursts;
+    if bursts != nil {
+      terrain.release(self, bursts.gas, actor.x, actor.y, bursts.volume);
+      if self->seesCell(self.hero, actor.x, actor.y) { self->say(texts.fill("message.bursts", [Monster = actor.Name, gas = terrain.GASES[bursts.gas].name])); }
+    }
+  }
+
   fun scatter(self, actor) {
     for item in actor.backpack { self->place(item, actor.x, actor.y); }
     actor.backpack = [];
