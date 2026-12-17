@@ -784,15 +784,16 @@ def CUT = "..";
 //
 // No box is taller than the grid: what does not fit goes on by pages
 // (menu.page), every screen the same way. What stands above the first
-// empty line is the heading, there on every page, as the foot is; two
-// lines between them turn the page (left and right, page up and down).
+// empty line is the heading, there on every page, as the foot is; a
+// line between them says which page it is and turns to the next, the
+// last to the first (right, or left back, page up and down).
 fun box(x, y, width, lines, menu, back) {
   // Never off the grid: no wider than it, and moved onto it.
   width = math.min(width, FRAME.cols - 2);
   x = math.max(1, math.min(x, FRAME.cols - 1 - width));
   var foot = if menu == nil or back == false { [] } else if type(back) == "list" { [["", nil]] .. back } else { [["", nil], [texts.get("common.back"), palette.indigo2, "escape"]] };
   var pager = fun(page, pages) {
-    return [["", nil], [texts.fill("screen.previous", [page = page + 1, pages = pages]), palette.indigo2, "left"], [texts.get("screen.next"), palette.indigo2, "right"]];
+    return [["", nil], [texts.fill("screen.next", [page = page + 1, pages = pages]), palette.indigo2, "right"]];
   };
   // The hint of a choice: that of its key, or the one the line has.
   var hint = fun(line) {

@@ -1,5 +1,7 @@
 #include "pointer.hpp"
 
+#include <cstdlib>
+
 namespace lucerna {
 
 namespace {
@@ -13,7 +15,6 @@ PointerEvent event(PointerEvent::Kind kind, int x = 0, int y = 0, int fromX = 0,
 
 void Pointer::hover(Cell cell, std::vector<PointerEvent> &out) {
     if (cell == over_) return;
-    Cell before = over_;
     over_ = cell;
     if (!cell) {
         out.push_back(event(PointerEvent::Kind::Leave));
@@ -22,9 +23,11 @@ void Pointer::hover(Cell cell, std::vector<PointerEvent> &out) {
         return;
     }
     out.push_back(event(PointerEvent::Kind::Hover, cell->first, cell->second));
-    if (state_ == State::Up || !before) return;
-    state_ = State::Dragging;
-    out.push_back(event(PointerEvent::Kind::Drag, cell->first, cell->second, before->first, before->second));
+    if (state_ == State::Pressed && !near(cell)) state_ = State::Dragging;
+}
+
+bool Pointer::near(const Cell &cell) const {
+    return cell && std::abs(cell->first - pressed_.first) <= slop && std::abs(cell->second - pressed_.second) <= slop;
 }
 
 std::vector<PointerEvent> Pointer::move(Cell cell) {
@@ -51,8 +54,10 @@ std::vector<PointerEvent> Pointer::down(Cell cell, const std::string &button) {
 std::vector<PointerEvent> Pointer::up(Cell cell, const std::string &button, bool gone) {
     std::vector<PointerEvent> out;
     if (button == "left") {
-        if (state_ == State::Pressed && cell && *cell == pressed_) {
-            out.push_back(event(PointerEvent::Kind::Click, cell->first, cell->second, 0, 0, button));
+        if (state_ == State::Pressed && near(cell)) {
+            out.push_back(event(PointerEvent::Kind::Click, pressed_.first, pressed_.second, 0, 0, button));
+        } else if (state_ == State::Dragging && cell) {
+            out.push_back(event(PointerEvent::Kind::Drag, cell->first, cell->second, pressed_.first, pressed_.second));
         }
         state_ = State::Up;
     }

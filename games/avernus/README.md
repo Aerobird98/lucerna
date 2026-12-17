@@ -32,8 +32,10 @@ of the screen: the D-pad steps over them, A presses the one in focus and
 B leaves them.
 
 Move with the arrows, the number pad or `hjkl` and `yubn`; into a monster
-to attack it. Shift and a direction runs. A click walks there or attacks,
-and a long press looks. Every command is a key, a line of the sidebar to
+to attack it. Shift and a direction runs. A click walks there or attacks
+(where no known way goes, as near as one does, and a click next to the
+hero steps in: into a chasm or deep water too), a swipe over the map is
+a step that way, and a long press looks. Every command is a key, a line of the sidebar to
 click, and a button of a controller or of the phone's screen:
 
 | Key | Command |
