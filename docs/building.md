@@ -23,7 +23,7 @@ without the window and SDL, which is all the core's tests need.
 ## Running a game
 
 ```
-lucerna [game] [--frames N] [--store DIR] [--profile] [--debug]
+lucerna [game] [--frames N] [--store DIR] [--profile] [--coverage FILE] [--debug]
 lucerna check GAME
 ```
 
@@ -41,6 +41,13 @@ went: each time a game is dropped (it quits, or F5 loads it again), the
 report of [Nox's profiler](../extern/nox/docs/building.md#finding-where-the-time-goes)
 is written to standard error, the functions and lines that took the most
 time first. The scripts run in debug mode then, a little slower.
+`--coverage FILE` counts how often each line of the scripts runs and
+writes it to FILE when the game is dropped, in the format of
+[Nox's coverage](../extern/nox/docs/building.md#which-lines-ran) (LCOV's,
+which editors read to mark the lines that never ran). Each script is
+named by the file it was read from, and the engine's own modules by
+where they are in its sources (`lib/turn.nox`). After F5 the lines of the
+game loaded again are added to the file.
 `--debug` runs the game's scripts in [Nox's debugger](../extern/nox/docs/building.md#the-debugger):
 it stops at the first line, at breakpoints and where a script calls
 `debug.break()`, and takes its commands in the terminal the game was

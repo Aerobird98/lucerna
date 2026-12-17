@@ -5,6 +5,10 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.103.0 (2026-12-17)
+
+- `lucerna --coverage FILE` writes which lines of a game's scripts ran, and how often, to FILE in LCOV's format (Nox 0.79.0's coverage), and `measure.py --coverage` adds them up over all the games of the sim into `lcov.info`, naming the real files, so an editor can mark the lines no game reached (see [building](docs/building.md#running-a-game))
+
 ## 0.102.0 (2026-12-17)
 
 - `lucerna --debug` runs the game's scripts in Nox 0.77.0's debugger: it stops at the first line, at breakpoints and at `debug.break()`, and takes its commands in the terminal (see [building](docs/building.md#running-a-game))
