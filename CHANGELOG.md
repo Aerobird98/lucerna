@@ -5,6 +5,12 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.116.0 (2026-12-17)
+
+- Avernus: eels (from depth 3) and electric eels (from depth 6) live in deep water and never leave it (`submerges` of a breed): under the water one is not seen, no blow, throw or bolt reaches it and no gas, but lightning through the water does; it comes up to bite whoever stands at the edge, and goes under again (`Game.dive`, `actions.Dive`, `rules.monsters.dive`). Deep water of `rules.levels.eels.water` cells has one, `rules.levels.eels.chance` of the time
+- Avernus: the electric eel is lightning to the touch (`touch = "shock"`): a blow it gives or takes may jolt whoever it is, armor or weapon between or not, and the jolt runs on through water (`rules.items.shock`); lightning does it no harm
+- Avernus: the autopilot no longer follows a quarry into deep water, nor strikes at one under it, which could ask a failing step for ever. Save "0.116.0"; seeds 1-160: 64 won / 96 died (72 / 88 before)
+
 ## 0.115.0 (2026-12-17)
 
 - Avernus: water and lightning. Whoever comes out of water is `wet` a while: fire does not catch on it, lightning strikes it half again as hard (`rules.combat.soaked`). Lightning that strikes in water runs on through it, `rules.combat.conduct` steps, and strikes everyone standing there but whom it struck already, its caster too (`Game.conduct`); its sparks are seen running outward over the water. Lightning sets off swamp gas where it strikes (`Game.spark`)

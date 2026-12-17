@@ -102,6 +102,14 @@ class Descend {
 // A blow by hand at another actor, Brogue style: no experience, no
 // levels. Its numbers are the attacker's; Game.blow strikes it, as it
 // does a thrown or shot thing.
+// Goes under the deep water it is in (Game.dive).
+class Dive {
+  fun perform(self, game, actor) {
+    game->dive(actor, true);
+    return turn.succeed();
+  }
+}
+
 class Attack {
   var target;
   var sure = false;  // A blow that cannot miss, as a lunge's.
@@ -113,6 +121,8 @@ class Attack {
       game->tell(actor, target, texts.fill(if actor->heroic() { "message.flinch.you" } else { "message.flinch.it" }, [Actor = actor.Name, target = target.name]));
       return turn.succeed();
     }
+    // From under the water, it comes up to strike.
+    if actor.submerged { game->dive(actor, false); }
     game->blow(actor, target, [accuracy = actor.accuracy, damage = actor.damage, sure = self.sure, wait = 0]);
     return turn.succeed();
   }
@@ -188,6 +198,10 @@ class Walk {
     var y = actor.y + self.dy;
     var map = game.level;
     var swims = wades(game, actor, self.careful);
+    // One of deep water keeps to it.
+    if actor.breed != nil and actor.breed.submerges == true and game->actorAt(x, y) == nil and game.level->tile(x, y) != level.DEEP {
+      return turn.fail(texts.get("message.walk.deep"));
+    }
     var floats = actor->floats();
     // Into someone is a blow, whatever they stand on or hang over; the
     // ground matters only to one who would step there.
@@ -244,6 +258,8 @@ class Walk {
       return turn.fail(texts.get("message.walk.corner"));
     }
     if other != nil {
+      // What is under the water is out of reach.
+      if other.submerged { return turn.fail(texts.get("message.walk.stirs")); }
       // Into an enemy is an attack; monsters do not fight each other.
       if other->heroic() or actor->heroic() { return turn.instead(Attack(other)); }
       return turn.fail(texts.get("message.walk.something"));
@@ -314,5 +330,5 @@ fun load(saved, actor) {
 
 return [
   Walk = Walk, Attack = Attack, Search = Search, Use = Use, Throw = Throw, Drop = Drop,
-  Rest = Rest, Descend = Descend, save = save, load = load, OpenDoor = OpenDoor, Clear = Clear, Smash = Smash, Open = Open, Unlock = Unlock, Fall = Fall
+  Rest = Rest, Descend = Descend, save = save, load = load, OpenDoor = OpenDoor, Clear = Clear, Smash = Smash, Open = Open, Unlock = Unlock, Fall = Fall, Dive = Dive
 ];
