@@ -47,7 +47,7 @@ def GAME = "avernus.game.";                     // and the actions of each, by i
 def KEPT = rules.pace.kept;                     // How many of them are kept.
 def SNAPSHOT_EVERY = rules.pace.snapshotEvery;  // Actions between two copies of the game, to go
 // back to in a replay and to load from.
-def VERSION = "0.112.0";  // A game saved by another version is not
+def VERSION = "0.113.0";  // A game saved by another version is not
 // played again: the same actions may not do the
 // same there.
 def SAVE_EVERY = rules.pace.saveEvery;    // Actions between two saves, besides on quitting.
@@ -519,14 +519,84 @@ class Game {
   // One of a heap of an actor's backpack, taken out of it: the heap is
   // one the less, or gone with its last. What is used up, thrown, stolen
   // or swept away goes one at a time.
+  // (actor nil: a heap on the floor.)
   fun part(self, actor, item) {
     if item.count <= 1 {
-      self->take(actor, item);
+      if actor != nil { self->take(actor, item); } else { self.items = for other in self.items { if other != item { other } }; }
       return item;
     }
     item.count -= 1;
-    stats.refresh(actor);
+    if actor != nil { stats.refresh(actor); }
     return items.Item(item.key);
+  }
+
+  // Fire where an item lies on the floor puts an end to one of its heap
+  // each turn: what burns (items.CATEGORIES) burns up, and a potion boils
+  // and bursts, as if it had been thrown there (shatter), so that one
+  // fire may set off the next.
+  fun scorch(self, x, y) {
+    var item = self->itemAt(x, y);
+    if item == nil { return; }
+    var burns = items.CATEGORIES[item.kind.category].burns == true;
+    if not burns and item.kind.category != "potion" { return; }
+    var one = self->part(nil, item);
+    self->happen("scorched", nil, [category = item.kind.category]);
+    if item.kind.category == "potion" {
+      self->shatter(nil, one, x, y, 0);
+      return;
+    }
+    if self.seen->get(x, y) == 1 { self->say(texts.fill("message.item.burnsUp", [Item = texts.capital(one->name(self.lore))])); }
+  }
+
+  // Fire on an actor reaches its backpack: now and then one thing there
+  // that burns burns up.
+  fun singe(self, actor) {
+    if not self.dice->chance(rules.items.singe) { return; }
+    var burning = for item in actor.backpack { if items.CATEGORIES[item.kind.category].burns == true { item } };
+    if #burning == 0 { return; }
+    var one = self->part(actor, self.dice->pick(burning));
+    self->happen("singed", actor, [category = one.kind.category]);
+    self->told(actor, "message.item.singed", [Item = texts.capital(one->name(self.lore))]);
+  }
+
+  // What a breed's `touch` does to an actor, through the item between,
+  // if any.
+  fun touched(self, actor, item, touch) {
+    match touch {
+      "acid" { self->acid(actor, item); }
+    }
+  }
+
+  // Acid touches an actor: it eats at what is between, a weapon that
+  // strikes it or an armour it strikes (corrode), or else at the skin
+  // (the condition `corroded`). One of acid takes no harm from it.
+  fun acid(self, actor, item) {
+    if (actor.breed != nil and actor.breed.touch == "acid") or not self.dice->chance(rules.items.acid) { return; }
+    if item != nil {
+      self->corrode(actor, item);
+    } else {
+      self->afflict(actor, "corroded", rules.turns.corroded);
+    }
+  }
+
+  // Water ends what it washes off (stats.CONDITIONS `washes`): fire,
+  // acid.
+  fun wash(self, actor) {
+    for key, kind in stats.CONDITIONS {
+      if kind.washes != nil and stats.has(actor, key) {
+        stats.cure(actor, key);
+        self->told(actor, kind.washes, [=]);
+      }
+    }
+  }
+
+  // Acid eats at a weapon or an armour: it is one weaker, past nothing
+  // into the cursed if it goes on.
+  fun corrode(self, actor, item) {
+    item.enchant -= 1;
+    stats.refresh(actor);
+    self->happen("corrodes", actor, [category = item.kind.category]);
+    self->told(actor, "message.item.corrodes", [name = item.kind.name]);
   }
 
   // Says what an actor did, if the hero is there to see it: "You drink",
@@ -842,6 +912,17 @@ class Game {
     // What is used up is one of its heap.
     if sort.spent == true { item = self->part(actor, item); }
     var name = plain(item->name(self.lore));
+    // What is in use, used again, is taken off: a weapon (the hands are
+    // bare then: stats.refresh), armour, a bow, a ring.
+    if items.inUse(actor, item) or item == actor.ranged {
+      if item == actor.weapon { actor.weapon = nil; }
+      if item == actor.armour { actor.armour = nil; }
+      if item == actor.ranged { actor.ranged = nil; }
+      actor.rings = for ring in actor.rings { if ring != item { ring } };
+      stats.refresh(actor);
+      self->told(actor, "message.item.takeOff", [name = name]);
+      return turn.succeed();
+    }
     self->happen("uses", actor, [category = kind.category, name = kind.name or item.key]);
     match kind.category {
       "key" { return turn.fail(texts.get("message.item.key")); }
@@ -877,12 +958,6 @@ class Game {
         return turn.succeed();
       }
       "ring" {
-        if item in actor.rings {
-          actor.rings = for ring in actor.rings { if ring != item { ring } };
-          stats.refresh(actor);
-          self->told(actor, "message.item.takeOff", [name = name]);
-          return turn.succeed();
-        }
         if #actor.rings >= rules.load.rings { return turn.fail(texts.get("message.item.twoRings")); }
         actor.rings->push(item);
         stats.refresh(actor);
@@ -954,6 +1029,13 @@ class Game {
     }
     target->hurt(self, runics.hurt(self, target, attacker, self.dice->int(how.damage[0], how.damage[1])), attacker);
     var alive = target->alive();
+    // A blow from hand to hand touches: one with a `touch` of its breed
+    // does it to the weapon or the hand that strikes it, the armour or
+    // the skin it strikes.
+    if thing == nil {
+      if target.breed != nil and target.breed.touch != nil { self->touched(attacker, attacker.weapon, target.breed.touch); }
+      if attacker.breed != nil and attacker.breed.touch != nil { self->touched(target, target.armour, attacker.breed.touch); }
+    }
     self->tell(attacker, target, if thing == nil {
       texts.fill("message.blow.lands", [Actor = attacker.Name, verb = if alive { attacker.hitVerb } else { attacker.killVerb }, target = target.name])
     } else {
@@ -1624,10 +1706,7 @@ class Game {
     if actor->floats() { return; }
     var swims = actor->heroic() or actor->swims();
     if dry { self->report(actor, texts.get("message.water.swim.you"), if swims { texts.fill("message.water.swim.dives", [Actor = actor.Name]) } else { texts.fill("message.water.swim.flounders", [Actor = actor.Name]) }); }
-    if stats.has(actor, "burning") {
-      stats.cure(actor, "burning");
-      self->told(actor, "message.water.douse", [=]);
-    }
+    self->wash(actor);
     if actor->under("gilled") { self->happen("dives", actor, nil); }
     // The water takes nothing from one that swims.
     if actor->swims() { return; }

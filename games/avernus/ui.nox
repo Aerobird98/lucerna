@@ -982,9 +982,9 @@ fun pack(game, menu, x, y, width) {
       for line in wrap(beside, width) { lines->push([line, palette.grey3]); }
     }
     lines->push(["", nil]);
-    // What the pack calls using it: its category's word, but a weapon
-    // that shoots and a ring on a finger have their own.
-    var use = if item.kind.shoots != nil { texts.get("pack.shoot") } else if item in hero.rings { texts.get("pack.takeOff") } else { texts.get("pack.%(items.CATEGORIES[item.kind.category].use)") };
+    // What the pack calls using it: its category's word, but what is in
+    // use is taken off, and a weapon that shoots has its own.
+    var use = if items.inUse(hero, item) or item == hero.ranged { texts.get("pack.takeOff") } else if item.kind.shoots != nil { texts.get("pack.shoot") } else { texts.get("pack.%(items.CATEGORIES[item.kind.category].use)") };
     lines->push([use, palette.indigo2, "u"]);
     lines->push([texts.get("pack.throw"), palette.indigo2, "t"]);
     lines->push([texts.get("pack.drop"), palette.indigo2, "d"]);

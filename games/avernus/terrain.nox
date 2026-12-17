@@ -37,7 +37,9 @@ def GASES = [
   paralysis = [condition = "paralysed", turns = 3, fade = 0.15, color = palette.yellow1],
   smoke = [condition = "darkened", turns = 2, fade = 0.04, color = palette.grey1],
   spores = [condition = "hallucinating", fade = 0.05, color = palette.magenta1],
-  methane = [explodes = true, fade = 0.01, color = palette.stone1]
+  methane = [explodes = true, fade = 0.01, color = palette.stone1],
+  // It eats at the armour of whoever stands in it (Game.corrode).
+  acid = [corrodes = true, fade = 0.05, color = palette.green1]
 ];
 // The words of these are texts ("gas" of texts.nox), put on them here
 // and again whenever the language changes.
@@ -376,6 +378,7 @@ fun burn(game) {
   for pair in fires {
     var i = pair[0];
     var at = cell(map, i);
+    game->scorch(at[0], at[1]);
     for dy in range(-1, 2) {
       for dx in range(-1, 2) {
         var x = at[0] + dx;
@@ -435,11 +438,12 @@ fun touch(game) {
     }
     if map.fire[i] != nil { catch(game, actor); }
     var tile = map->tile(actor.x, actor.y);
-    if (tile == level.WATER or tile == level.DEEP) and stats.has(actor, "burning") {
-      stats.cure(actor, "burning");
-      game->told(actor, "message.water.douse", [=]);
-    }
+    if tile == level.WATER or tile == level.DEEP { game->wash(actor); }
     if stats.has(actor, "burning") and map->tile(actor.x, actor.y) == level.GRASS { ignite(game, actor.x, actor.y); }
+    if stats.has(actor, "burning") { game->singe(actor); }
+    if gas != nil and gas.volume >= BREATHED and GASES[gas.kind].corrodes == true and game.dice->chance(rules.items.acidGas) {
+      game->acid(actor, actor.armour);
+    }
   }
 }
 

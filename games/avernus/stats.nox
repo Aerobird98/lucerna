@@ -28,7 +28,8 @@ def DEFAULTS = [
 // a stat while it lasts; glow: the colour of the light it gives off;
 // poison hurts every turn (cause: what kills, for the end screen); confused walks at
 // random half the time (see actions.Walk). good: whether wisdom makes it
-// last longer, or less long.
+// last longer, or less long. washes: water ends it, with this text
+// (Game.wash).
 def CONDITIONS = [
   poisoned = [
     good = false, color = palette.green3, mods = [=], poison = 1, against = "mending"
@@ -47,7 +48,11 @@ def CONDITIONS = [
     good = false, color = palette.grey4, mods = [=], holds = true
   ],
   burning = [
-    good = false, color = palette.orange2, mods = [light = ["plus", 3]], glow = palette.orange2, poison = 3
+    good = false, color = palette.orange2, mods = [light = ["plus", 3]], glow = palette.orange2, poison = 3, washes = "message.water.douse"
+  ],
+  // Acid on the skin, where nothing was between (Game.acid).
+  corroded = [
+    good = false, color = palette.green2, mods = [=], poison = 1, washes = "message.water.rinse"
   ],
   blinded = [
     good = false, color = palette.grey2, mods = [sight = ["times", 0], darkvision = ["times", 0]], against = "telepathic",
