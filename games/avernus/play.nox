@@ -47,7 +47,7 @@ def GAME = "avernus.game.";                     // and the actions of each, by i
 def KEPT = rules.pace.kept;                     // How many of them are kept.
 def SNAPSHOT_EVERY = rules.pace.snapshotEvery;  // Actions between two copies of the game, to go
 // back to in a replay and to load from.
-def VERSION = "0.109.0";  // A game saved by another version is not
+def VERSION = "0.111.0";  // A game saved by another version is not
 // played again: the same actions may not do the
 // same there.
 def SAVE_EVERY = rules.pace.saveEvery;    // Actions between two saves, besides on quitting.
@@ -2055,7 +2055,21 @@ fun unwatched(seed, start) {
   return game;
 }
 
+// A game played again unwatched from its recorded actions (a saved game),
+// as far as they go: how a saved game is loaded, and what a test of a
+// kept game plays (tools/bug.py).
+fun again(seed, start, actions) {
+  var game = unwatched(seed, start);
+  game.replay = actions;
+  game.restoring = true;
+  for {
+    if game.replay == nil or game.over or game.won or (game.next >= #game.replay and game.loop->waiting()) { break; }
+    game->step(10, true);
+  }
+  return game;
+}
+
 return [
-  Game = Game, unwatched = unwatched, Hero = Hero, Played = Played, past = past, archive = archive,
+  Game = Game, unwatched = unwatched, again = again, Hero = Hero, Played = Played, past = past, archive = archive,
   VERSION = VERSION, SAVE = SAVE, SNAPSHOT = SNAPSHOT, GAME = GAME, THROW_RANGE = THROW_RANGE, WATCH_SPEED = WATCH_SPEED
 ];

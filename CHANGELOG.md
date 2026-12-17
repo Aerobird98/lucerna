@@ -5,10 +5,21 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.111.0 (2026-12-17)
+
+- Avernus: five more herbs, each shorter than the potion of the same: shadewort (darkened 15 turns, in crypts), glowcap (radiant 15, a mushroom of caves and hollows), nettle (weakened 10, overgrown levels), sleepcap (a small cloud of paralysis, hollows) and the rare swiftroot (hasted 5, ruins). Mushrooms (floatcap, puffball, glowcap, sleepcap: `fungus` in `level.HERBS`) grow on bare stone, without a patch of grass. Save "0.111.0"; seeds 1-160: 91 won / 69 died
+- Avernus: the autopilot puts down what weighs it down only where there is room for it (`Game.spot`, which `Game.place` uses too); a drop that found no room was asked again for ever (seed 52 hung)
+
+## 0.110.0 (2026-12-17)
+
+- Step Back in the editor's debugger (`lucerna --dap`): `back` of `screen.run` goes back a step between frames; Avernus plays the game again to before the hero's last action and stops there, so Continue plays it again to the same breakpoints
+- `--profile` also writes the time of every line into `nox-profile.json`, which Nox's VS Code extension shows at the end of the lines
+- Nox 0.92.1 (Step Back, the time of each line, the benchmarks checked in CI, `debug.break()` formatted without a space)
+
 ## 0.109.0 (2026-12-17)
 
-- Avernus: five more herbs, each shorter than the potion of the same: shadewort (darkened 15 turns, in crypts), glowcap (radiant 15, a mushroom of caves and hollows), nettle (weakened 10, overgrown levels), sleepcap (a small cloud of paralysis, hollows) and the rare swiftroot (hasted 5, ruins). Mushrooms (floatcap, puffball, glowcap, sleepcap: `fungus` in `level.HERBS`) grow on bare stone, without a patch of grass. Save "0.109.0"; seeds 1-160: 91 won / 69 died
-- Avernus: the autopilot puts down what weighs it down only where there is room for it (`Game.spot`, which `Game.place` uses too); a drop that found no room was asked again for ever (seed 52 hung)
+- A failed script is still asked to close (`close` of `screen.run`), so a game saves what led to its error; its first error stands
+- Avernus: a game that went wrong becomes a test, `tools/bug.py NAME` (`bug_NAME_test.nox` plays the saved game's actions again and fails on its error); `play.again` plays a saved game again unwatched, shared with `play_test`
 
 ## 0.108.2 (2026-12-17)
 
