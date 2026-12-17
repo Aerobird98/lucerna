@@ -209,9 +209,9 @@ fun burst(game, x, y) {
 }
 
 // A trap of a kind goes off where an actor stands, whatever set it off:
-// `you` and `it` name how that is told, of the hero and of another
-// ("foot", "stepped", "lock": the texts under message.trap).
-fun trip(game, actor, key, you, it) {
+// `how` names how that is told ("foot" or "lock": the texts under
+// message.trap).
+fun trip(game, actor, key, how) {
   var x = actor.x;
   var y = actor.y;
   var trap = TRAPS[key];
@@ -219,16 +219,16 @@ fun trip(game, actor, key, you, it) {
   game->happen(if trap.alarm == true { "alarm" } else { "trap" }, if trap.alarm == true { nil } else { actor }, [x = x, y = y]);
   if trap.gas != nil {
     release(game, trap.gas, x, y, rules.terrain.trapGas);
-    game->report(actor, texts.fill("message.trap.gas.%(you)", [gas = GASES[trap.gas].name]), texts.fill("message.trap.gas.%(it)", [Actor = actor.Name, gas = GASES[trap.gas].name]));
+    game->told(actor, "message.trap.gas.%(how)", [gas = GASES[trap.gas].name]);
   } else if trap.fire == true {
     burst(game, x, y);
-    game->report(actor, texts.get("message.trap.fire.%(you)"), texts.fill("message.trap.fire.%(it)", [Actor = actor.Name]));
+    game->told(actor, "message.trap.fire.%(how)", [=]);
   } else if trap.falls == true {
     game->told(actor, "message.trap.fall", [=]);
     actor->hurt(game, game.dice->int(rules.combat.fall[0], rules.combat.fall[1]), [name = texts.get("killer.fall")]);
     if actor->alive() { game->sink(actor); }
   } else if trap.alarm == true {
-    game->say(if hero { texts.get("message.trap.alarm.%(you)") } else if game->sees(actor) { texts.fill("message.trap.alarm.%(it)", [Actor = actor.Name]) } else { texts.get("message.trap.bell") });
+    game->say(if hero { texts.get("message.trap.alarm.%(how).you") } else if game->sees(actor) { texts.fill("message.trap.alarm.%(how).it", [Actor = actor.Name]) } else { texts.get("message.trap.bell") });
     for monster in game.monsters {
       if monster != actor and monster->alive() and level.steps(x, y, monster.x, monster.y) <= rules.monsters.howl {
         if monster.asleep { monster->wake(game); }
@@ -303,7 +303,7 @@ fun spring(game, actor) {
   var hero = actor->heroic();
   game->happen("stepped", actor, [trap = key]);
   if hero or game->sees(actor) { map->setTile(x, y, level.TRAP); }
-  trip(game, actor, key, "foot", "stepped");
+  trip(game, actor, key, "foot");
 }
 
 fun spread(game) {
@@ -355,16 +355,13 @@ fun explode(game, i) {
     }
   }
   if #blown == 0 { return; }
-  var heard = false;
+  var lit = [];
   var origin = cell(map, i);
   var hurled = [];
   for c in blown {
     var at = cell(map, c);
     ignite(game, at[0], at[1]);
-    if game.seen->get(at[0], at[1]) == 1 {
-      game->flash(at[0], at[1], game.dice->pick(FLAMES));
-      heard = true;
-    }
+    if game.seen->get(at[0], at[1]) == 1 { lit->push(at); }
     var actor = game->actorAt(at[0], at[1]);
     if actor != nil {
       actor->hurt(game, game.dice->int(BLAST[0], BLAST[1]), [name = texts.get("killer.explosion")]);
@@ -380,8 +377,8 @@ fun explode(game, i) {
   // Whom it lives through it hurls a step away from where it began:
   // into a chasm, water or fire as well.
   for actor in hurled { game->drag(actor, [x = origin[0], y = origin[1]], false, rules.terrain.blastPush); }
-  game->say(if heard { texts.get("message.explosion.seen") } else { texts.get("message.explosion.heard") });
-  game->happen("explode", nil, nil);
+  game->say(if #lit > 0 { texts.get("message.explosion.seen") } else { texts.get("message.explosion.heard") });
+  game->happen("explode", nil, [cells = lit]);
 }
 
 fun burn(game) {
@@ -527,6 +524,6 @@ fun describe(game, x, y) {
 }
 
 return [
-  GASES = GASES, TRAPS = TRAPS, CASKS = CASKS, lay = lay, spring = spring, scented = scented, trip = trip, index = index, harmful = harmful, release = release, burns = burns, watery = watery, explode = explode, burn = burn, ignite = ignite, burst = burst, catch = catch, touch = touch,
+  GASES = GASES, TRAPS = TRAPS, FLAMES = FLAMES, CASKS = CASKS, lay = lay, spring = spring, scented = scented, trip = trip, index = index, harmful = harmful, release = release, burns = burns, watery = watery, explode = explode, burn = burn, ignite = ignite, burst = burst, catch = catch, touch = touch,
   update = update, lights = lights, look = look, describe = describe
 ];

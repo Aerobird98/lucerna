@@ -179,18 +179,24 @@ def main():
         # A line told by Game.told or cheered: its group must have both
         # texts, and the values must fill them; the one about another gets
         # the actor's names and `verbs` from Game.forms.
-        for match in re.finditer(r'->(?:told|cheered)\([\w.]+, "([\w.]+)", ', source):
+        # The key may be chosen (`if`) or name a group by a value
+        # ("message.barrel.%(what)"): every group that fits is checked.
+        for match in re.finditer(r"->(?:told|cheered|forms)\(", source):
             line = source.count("\n", 0, match.start()) + 1
-            given = set(names(source, match.end()))
-            for form, more in ((".you", set()), (".it", {"Actor", "actor"} | ({"verbs"} if "verb" in given else set()))):
-                path = match.group(1) + form
-                if path not in english:
-                    problems.append(f"{where}:{line}: no text at {path}")
-                    continue
-                used.add(path)
-                wanted = set(re.findall(r"\{(\w+)\}", english[path]))
-                if wanted - given - more:
-                    problems.append(f"{where}:{line}: {path} is given no {', '.join(sorted(wanted - given - more))}")
+            end, _ = argument(source, match.end())
+            end, keys = argument(source, end + 2)
+            given = set(names(source, source.index("[", end)))
+            for parts in keys:
+                shape = "".join(re.escape(p) if isinstance(p, str) else r"\w+" for p in parts)
+                for form, more in ((".you", set()), (".it", {"Actor", "actor"} | ({"verbs"} if "verb" in given else set()))):
+                    hits = [path for path in english if re.fullmatch(shape + re.escape(form), path)]
+                    if not hits:
+                        problems.append(f"{where}:{line}: no text fits {shape + form}")
+                    for path in hits:
+                        used.add(path)
+                        wanted = set(re.findall(r"\{(\w+)\}", english[path]))
+                        if wanted - given - more:
+                            problems.append(f"{where}:{line}: {path} is given no {', '.join(sorted(wanted - given - more))}")
         for match in re.finditer(r'texts\.dress\(\w+, "(\w+)"\)', source):
             used.update(path for path in english if path.startswith(match.group(1) + "."))
         # A group of texts named in full as data (a `felt` of Game.befall:

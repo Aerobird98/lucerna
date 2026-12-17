@@ -47,7 +47,7 @@ def GAME = "avernus.game.";                     // and the actions of each, by i
 def KEPT = rules.pace.kept;                     // How many of them are kept.
 def SNAPSHOT_EVERY = rules.pace.snapshotEvery;  // Actions between two copies of the game, to go
 // back to in a replay and to load from.
-def VERSION = "0.118.0";  // A game saved by another version is not
+def VERSION = "0.120.0";  // A game saved by another version is not
 // played again: the same actions may not do the
 // same there.
 def SAVE_EVERY = rules.pace.saveEvery;    // Actions between two saves, besides on quitting.
@@ -844,7 +844,7 @@ class Game {
     self->happen("barrel", actor, [holds = if held.item == true { "item" } else if held.gas != nil { held.gas } else if held.water == true { "water" } else { "empty" }]);
     var gas = if held.gas != nil { terrain.GASES[held.gas].name } else { "" };
     // (One a blast broke open has no one to tell of.)
-    if actor != nil { self->report(actor, texts.fill("message.barrel.you.%(what)", [gas = gas]), texts.fill("message.barrel.it.%(what)", [Actor = actor.Name, gas = gas])); }
+    if actor != nil { self->told(actor, "message.barrel.%(what)", [gas = gas]); }
     for monster in self.monsters {
       if monster == actor or not monster->alive() or level.steps(x, y, monster.x, monster.y) > rules.terrain.cask.noise { continue; }
       if monster.asleep { monster->wake(self); }
@@ -872,15 +872,13 @@ class Game {
       }
       self->place(item, x, y);
     }
-    self->report(actor,
-      if locked { texts.get("message.chest.unlock") } else { texts.get("message.chest.open") },
-      texts.fill("message.chest.it", [Actor = actor.Name]));
+    self->told(actor, if locked { "message.chest.unlock" } else { "message.chest.open" }, [=]);
     var i = terrain.index(self.level, x, y);
     var trap = self.level.traps[i];
     if trap != nil {
       self.level.traps[i] = nil;
       self->happen("chestTrap", nil, [trap = trap]);
-      terrain.trip(self, actor, trap, "lock", "lock");
+      terrain.trip(self, actor, trap, "lock");
     }
   }
 
@@ -952,7 +950,7 @@ class Game {
       }
       "ammo" {
         actor.quiver = item;
-        self->report(actor, texts.fill("message.item.quiver.you", [name = name]), texts.fill("message.item.ready.it", [Actor = actor.Name, name = name]));
+        self->told(actor, "message.item.quiver", [name = name]);
         return turn.succeed();
       }
       "weapon" {
@@ -984,7 +982,8 @@ class Game {
         var news = self->witnessItem(actor, item, actor.x, actor.y);
         item.revealed = true;
         var known = if news { texts.fill("message.item.isKnown", [item = item->name(self.lore)]) } else { "" };
-        self->report(actor, texts.sentences([texts.fill("message.item.putOn.you", [name = name]), known]), texts.sentences([texts.fill("message.item.putOn.it", [Actor = actor.Name, name = name]), known]));
+        var lines = self->forms(actor, "message.item.putOn", [name = name]);
+        self->report(actor, texts.sentences([lines[0], known]), texts.sentences([lines[1], known]));
         return turn.succeed();
       }
     }
@@ -1004,7 +1003,8 @@ class Game {
     var verb = texts.get("verb.%(sort.verb)");
     var news = self->witnessItem(actor, item, actor.x, actor.y);
     var known = if news { texts.fill("message.item.isKnown", [item = plain(item->name(self.lore))]) } else { "" };
-    self->report(actor, texts.sentences([texts.fill("message.item.use.you", [verb = verb, name = name]), known]), texts.sentences([texts.fill("message.item.use.it", [Actor = actor.Name, verbs = texts.third(verb), name = name]), known]));
+    var lines = self->forms(actor, "message.item.use", [verb = verb, name = name]);
+    self->report(actor, texts.sentences([lines[0], known]), texts.sentences([lines[1], known]));
     self->happen(sort.sound, actor, nil);
     if kind.bolt == nil {
       self->affect(actor, item, target);
@@ -1060,7 +1060,7 @@ class Game {
     } else {
       texts.fill("message.item.hits", [name = thing.name, verb = if alive { "hits" } else { "kills" }, target = target.name])
     });
-    self->flash(target.x, target.y, if target->heroic() { palette.red1 } else { palette.orange2 }).wait = how.wait;
+    self->happen("flashes", target, [cells = [[target.x, target.y]], color = if target->heroic() { palette.red1 } else { palette.orange2 }, wait = how.wait]);
     self->happen(if target->heroic() { "hurt" } else if alive { "hit" } else { "kill" }, target, nil);
     if not alive { return; }
     if thing == nil {
@@ -1077,7 +1077,7 @@ class Game {
     if worn != nil and worn.thorns != nil {
       self->happen("pricks", target, nil);
       attacker->hurt(self, self.dice->int(worn.thorns[0], worn.thorns[1]), [name = texts.get("killer.spikes")]);
-      self->report(attacker, texts.fill("message.pricked.you", [target = target.name]), texts.fill(if target == self.hero { "message.pricked.byYou" } else { "message.pricked.it" }, [Attacker = attacker.Name]));
+      self->told(attacker, if target == self.hero { "message.pricked.mine" } else { "message.pricked" }, [target = target.name]);
       if not attacker->alive() { return; }
     }
     if attacker.weapon != nil { self->inflict(attacker, target, attacker.weapon.kind); }
@@ -1115,7 +1115,7 @@ class Game {
         twin.pack->push(twin);
         twin.target = monster.target;
         self->add(twin);
-        self->report(monster, "", texts.fill("message.magic.another", [name = monster.breed.name]));
+        self->told(monster, "message.magic.another", [name = monster.breed.name]);
         return true;
       }
     }
@@ -1263,11 +1263,7 @@ class Game {
     if bolt.pushes == true { self->roll(actor, flight.path); }
     var wait = FLIGHT * #flight.path;
     // What goes through everyone leaves its whole line lit behind it.
-    if bolt.pierces == true {
-      for i, cell in flight.path {
-        if self.seen->get(cell[0], cell[1]) == 1 { self->flash(cell[0], cell[1], bolt.color).wait = FLIGHT * i; }
-      }
-    }
+    if bolt.pierces == true { self->happen("flashes", actor, [cells = flight.path, color = bolt.color, wait = 0, step = FLIGHT]); }
     if bolt.fire == true { self->blaze(flight.path); }
     if bolt.shocks == true {
       for cell in flight.path { self->spark(cell[0], cell[1], false); }
@@ -1284,7 +1280,7 @@ class Game {
         var from = [actor.x, actor.y];
         self->shift(actor, to[0], to[1]);
         self->happen("teleported", actor, [from = from]);
-        self->report(actor, texts.get("message.magic.elsewhere"), texts.fill("message.magic.blinks", [Actor = actor.Name]));
+        self->told(actor, "message.magic.blinks", [=]);
       }
       return;
     }
@@ -1304,9 +1300,7 @@ class Game {
     // around that no wall shields, the caster too, and the floor burns.
     if bolt.blast != nil and #flight.path > 0 {
       var end = if #struck > 0 { [struck[0].x, struck[0].y] } else { flight.path[-1] };
-      for at in level.around(end[0], end[1], bolt.blast) {
-        if self.seen->get(at[0], at[1]) == 1 { self->flash(at[0], at[1], bolt.color).wait = wait; }
-      }
+      self->happen("flashes", actor, [cells = level.around(end[0], end[1], bolt.blast), color = bolt.color, wait = wait]);
       for other in self.heroes .. self.monsters {
         if not other->alive() or level.steps(end[0], end[1], other.x, other.y) > bolt.blast { continue; }
         if self->inSight(end[0], end[1], other.x, other.y) { self->strike(actor, other, bolt, wait); }
@@ -1372,12 +1366,12 @@ class Game {
     }
     if victim->alive() { self->befall(victim, bolt); }
     if victim->alive() and bolt.negates == true { self->negate(victim); }
-    self->flash(victim.x, victim.y, bolt.color).wait = wait;
+    self->happen("flashes", victim, [cells = [[victim.x, victim.y]], color = bolt.color, wait = wait]);
     if victim->alive() and bolt.pulls == true { self->drag(victim, caster, true, nil); }
     if victim->alive() and bolt.pushes == true { self->drag(victim, caster, false, rules.combat.shove); }
     if victim->alive() and bolt.changes == true { self->change(victim); }
     if victim->alive() and bolt.banishes == true {
-      self->report(victim, texts.get("message.magic.dig.you"), texts.fill("message.magic.sink.it", [Actor = victim.Name]));
+      self->told(victim, "message.magic.banished", [=]);
       self->sink(victim);
     }
   }
@@ -1408,8 +1402,8 @@ class Game {
     var shocked = 0;
     for step in range(rules.combat.conduct + 1) {
       var next = [];
+      self->happen("flashes", caster, [cells = ring, color = palette.yellow4, wait = wait + FLIGHT * step]);
       for cell in ring {
-        if self.seen->get(cell[0], cell[1]) == 1 { self->flash(cell[0], cell[1], palette.yellow4).wait = wait + FLIGHT * step; }
         var other = self->actorAt(cell[0], cell[1]);
         if other != nil and not (other in struck) {
           struck->push(other);
@@ -1447,9 +1441,7 @@ class Game {
   fun discharge(self, actor, x, y, wait) {
     var bolt = items.BOLTS.lightning;
     var struck = [];
-    for at in level.around(x, y, 1) {
-      if self.seen->get(at[0], at[1]) == 1 { self->flash(at[0], at[1], bolt.color).wait = wait; }
-    }
+    self->happen("flashes", actor, [cells = level.around(x, y, 1), color = bolt.color, wait = wait]);
     self->spark(x, y, true);
     for other in self.heroes .. self.monsters {
       if other->alive() and level.steps(x, y, other.x, other.y) <= 1 {
@@ -1665,9 +1657,7 @@ class Game {
       self->say(texts.sentences([texts.fill("message.shatters", [Item = texts.capital(name)]), known]));
       self->happen("shatter", nil, [by = actor]);
     }
-    for at in level.around(x, y, 1) {
-      if self.seen->get(at[0], at[1]) == 1 { self->flash(at[0], at[1], item->color(self.lore)).wait = wait; }
-    }
+    self->happen("flashes", actor, [cells = level.around(x, y, 1), color = item->color(self.lore), wait = wait]);
     for other in self.heroes .. self.monsters {
       if other->alive() and math.abs(other.x - x) <= 1 and math.abs(other.y - y) <= 1 {
         if actor != nil and actor->heroic() and not other->heroic() { other->hurt(self, 0, actor); }
@@ -1819,7 +1809,7 @@ class Game {
     if actor->floats() { return; }
     var swims = actor->heroic() or actor->swims();
     if dry { self->happen("splashes", actor, nil); }
-    if dry { self->report(actor, texts.get("message.water.swim.you"), if swims { texts.fill("message.water.swim.dives", [Actor = actor.Name]) } else { texts.fill("message.water.swim.flounders", [Actor = actor.Name]) }); }
+    if dry { self->told(actor, if swims { "message.water.swim" } else { "message.water.flounder" }, [=]); }
     self->wash(actor);
     if actor->under("gilled") { self->happen("dives", actor, nil); }
     // The water takes nothing from one that swims.
@@ -1908,42 +1898,6 @@ class Game {
     } else if (attacker != nil and self->sees(attacker)) or self->sees(target) {
       self->say(text);
     }
-  }
-
-  // Drops fly apart from where an actor died in sight, as in Hauberk:
-  // red from one of flesh, its own colour from another. Only to be seen:
-  // their chance is the looks' own, and none flies unwatched.
-  fun splash(self, actor) {
-    if not self->sees(actor) { return; }
-    self->drops(actor.x, actor.y, if actor.breed == nil or actor.breed.flesh == true { palette.red2 } else { actor.breed.color });
-  }
-
-  // Drops of a colour fly apart from a cell in sight (a death, a pod
-  // that bursts).
-  fun drops(self, x0, y0, color) {
-    if self.simulated or self.seek != nil or self.seen->get(x0, y0) != 1 { return; }
-    var pace = rules.pace.splash;
-    for i in range(pace.count) {
-      var theta = self.sparks->int(0, 627) / 100;
-      var speed = self.sparks->int(math.round(pace.speed[0] * 100), math.round(pace.speed[1] * 100)) / 100;
-      var path = [];
-      for frame in range(1, self.sparks->int(pace.frames[0], pace.frames[1]) + 1) {
-        var x = math.floor(x0 + 0.5 + math.cos(theta) * speed * frame);
-        var y = math.floor(y0 + 0.5 + math.sin(theta) * speed * frame);
-        // A drop stops at what stops a look, and out of sight.
-        if x < 0 or y < 0 or x >= self.level.width or y >= self.level.height { break; }
-        if level.solid(self.level->tile(x, y)) or self.seen->get(x, y) != 1 { break; }
-        path->push(self->onScreen(x, y));
-      }
-      if #path > 0 { self.loop->show(turn.Missile(path, "•", color, pace.frame)); }
-    }
-  }
-
-  fun flash(self, x, y, color) {
-    var at = self->onScreen(x, y);
-    var flash = turn.Flash(at[0], at[1], color, rules.pace.flash);
-    self.loop->show(flash);
-    return flash;
   }
 
   // The next action to play again, or nil when there are no more; a
