@@ -5,6 +5,11 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.104.1 (2026-12-17)
+
+- Avernus: what befalls whom something touches has one description and one code, `Game.befall` (the Type Object pattern, after webrogue's `Item.use`): a potion, a pod of a herb, a piece of meat, a weapon's kind, a bolt, a move and a runic all say it with the same fields (`heal`, `felt`, `gives`, `turns`, `fire`). The healing of the potion, the bloodwort, the meat, the potion of life and a weapon of mercy was written five times, now once; nothing heals one who is whole. The same 80 games as before, game by game
+- `tools/texts.py` knows a text group named as data (a `felt` such as `"message.herb.heal"`)
+
 ## 0.104.0 (2026-12-17)
 
 - `turn.free()`: an action may succeed without ending its actor's turn (catan's "not completed"). No energy is spent, `onAct` is not called, and the same actor is asked again at once; after `turn.FREE` (8) free actions in a row the next one costs a turn, so that no actor can stop time. See `docs/turn.md`
