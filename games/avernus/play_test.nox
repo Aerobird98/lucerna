@@ -97,12 +97,12 @@ fun testFireBurnsAScrollAndBurstsAPotionOneAtATime() {
   var hero = game.hero;
   var scroll = items.Item("identify");
   game->place(scroll, hero.x, hero.y);
-  game->scorch(scroll.x, scroll.y);
+  terrain.scorch(game, scroll.x, scroll.y);
   assert(not (scroll in game.items), "the scroll lies there still");
   var potions = items.Item("healing");
   potions.count = 2;
   game->place(potions, hero.x, hero.y);
-  game->scorch(potions.x, potions.y);
+  terrain.scorch(game, potions.x, potions.y);
   assert(potions in game.items and potions.count == 1, "count %(potions.count)");
 }
 
@@ -111,7 +111,7 @@ fun testAcidWeakensAndWhatIsInHandComesOff() {
   var hero = game.hero;
   var weapon = hero.weapon;
   var enchant = weapon.enchant;
-  game->corrode(hero, weapon);
+  terrain.corrode(game, hero, weapon);
   assert(weapon.enchant == enchant - 1, "enchant %(weapon.enchant)");
   game->use(hero, weapon, nil);
   assert(hero.weapon == nil and weapon in hero.backpack, "still in hand");
@@ -123,7 +123,7 @@ fun testWaterPutsOutFireAndKeepsItOff() {
   var hero = game.hero;
   terrain.catch(game, hero);
   assert(stats.has(hero, "burning"), "the hero did not catch fire");
-  game->wash(hero);
+  terrain.wash(game, hero);
   assert(not stats.has(hero, "burning") and stats.has(hero, "wet"), "not put out, or not wet");
   terrain.catch(game, hero);
   assert(not stats.has(hero, "burning"), "a wet hero caught fire");
@@ -138,7 +138,7 @@ fun testLightningRunsThroughWater() {
   monster.y = hero.y;
   monster.hp = 100;
   hero.hp = 100;
-  game->discharge(nil, hero.x, hero.y, 0);
+  terrain.discharge(game, nil, hero.x, hero.y, 0);
   assert(monster.hp < 100, "the water did not carry it");
   assert(hero.hp < 100, "it spared the hero standing in it");
 }
@@ -149,7 +149,7 @@ fun testLightningSetsOffSwampGas() {
   var i = terrain.index(game.level, hero.x, hero.y);
   terrain.release(game, "methane", hero.x, hero.y, 100);
   assert(game.level.gas[i] != nil, "no gas let out");
-  game->spark(hero.x, hero.y, true);
+  terrain.spark(game, hero.x, hero.y, true);
   assert(game.level.gas[i] == nil or game.level.gas[i].kind != "methane", "the gas is still there");
 }
 
@@ -178,7 +178,7 @@ fun testAnEelUnderWaterIsNotSeenNorReached() {
 fun testLightningDoesNoHarmToAnElectricEel() {
   var game = play.unwatched(3, nil);
   var under = eel(game, "electriceel");
-  game->discharge(nil, under.x, under.y, 0);
+  terrain.discharge(game, nil, under.x, under.y, 0);
   assert(under.hp == under.maxHp, "hp %(under.hp)");
 }
 

@@ -5,6 +5,10 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.120.1 (2026-12-17)
+
+- Avernus code, no rule changed (the same games for the same seeds): the rules of the elements (scorch, singe, blaze, acid, corrode, wash, spark, conduct, discharge, touched) are functions of terrain.nox beside how fire and gas spread, no longer methods of the Game.
+
 ## 0.120.0 (2026-12-17)
 
 - Avernus: every line that tells what someone does to the hero as "you" and to others by name goes through `Game.told` (25 more): the texts are pairs (`you`, `it`) under one key, and texts.py checks keys chosen with `if` or named by a value. The same messages, word for word.
