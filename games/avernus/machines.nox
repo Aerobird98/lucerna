@@ -33,7 +33,6 @@ import math;
 import level;
 import monsters;
 import items;
-import magic;
 import terrain;
 import rules;
 import texts;
@@ -222,7 +221,7 @@ def PLACES = [
         taken[key] = true;
         spots->push(at);
       }
-      var step = plan.dice->pick([[1, 0], [-1, 0], [0, 1], [0, -1]]);
+      var step = plan.dice->pick(level.SIDES);
       var next = [at[0] + step[0], at[1] + step[1]];
       if plan.map->passable(next[0], next[1]) and plan.inRoom->get(next[0], next[1]) == plan.inRoom->get(at[0], at[1]) {
         at = next;
@@ -237,7 +236,7 @@ def PLACES = [
     var spots = [];
     for cell in site.cells {
       if level.solid(plan.map->tile(cell[0], cell[1])) { continue; }
-      for step in [[1, 0], [-1, 0], [0, 1], [0, -1]] {
+      for step in level.SIDES {
         var x = cell[0] + step[0];
         var y = cell[1] + step[1];
         if plan.map->tile(x, y) == level.WALL { spots->push([x, y, cell[0], cell[1]]); }
@@ -252,12 +251,7 @@ def PLACES = [
 fun rooms(plan) {
   var found = [];
   for room in plan.map.rooms {
-    var cells = [];
-    for y in range(room.y, room.y + room.height) {
-      for x in range(room.x, room.x + room.width) {
-        if plan.map->passable(x, y) { cells->push([x, y]); }
-      }
-    }
+    var cells = plan.map->floorOf(room);
     var start = plan.map.start;
     found->push([
       cells = cells,
@@ -364,13 +358,8 @@ fun place(plan, site, feature, machine) {
     };
     if machine.vault == true {
       item.vault = #map.machines;
-      // What a vault holds is never for the worse: neither its
-      // enchantment nor what it carries.
-      if item.enchant < 0 { item.enchant = -item.enchant; }
-      if item.suffix != nil and magic.SUFFIXES[item.suffix].good == false {
-        item.suffix = nil;
-        item.slays = nil;
-      }
+      // What a vault holds is never for the worse.
+      items.purify(item);
     }
     if feature.key != nil and machine.trap != nil { item.trap = #map.machines; }
     // What another machine left on this very spot slides off it.
