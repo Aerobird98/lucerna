@@ -5,6 +5,10 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.120.2 (2026-12-17)
+
+- Avernus code, no rule changed (the same games for the same seeds): whether a monster sees the hero (`Game.spots`) is whether it sees the hero's cell (`Game.seesCell`), or telepathy; the line of sight to the hero's cell is the hero's own view, as it was.
+
 ## 0.120.1 (2026-12-17)
 
 - Avernus code, no rule changed (the same games for the same seeds): the rules of the elements (scorch, singe, blaze, acid, corrode, wash, spark, conduct, discharge, touched) are functions of terrain.nox beside how fire and gas spread, no longer methods of the Game.

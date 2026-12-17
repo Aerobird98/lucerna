@@ -1541,31 +1541,21 @@ class Game {
   // (Not one under the water.)
   fun sees(self, monster) { return self.seen->get(monster.x, monster.y) == 1 and not monster.submerged; }
 
-  // Whether a monster sees the hero, by the same rule as the hero sees: in
-  // its line of sight (which is the hero's, both ways), and either in its
-  // darkvision or lit, as far as its sight.
-  fun spots(self, monster, hero) {
-    // The telepathic need no eyes.
-    if stats.has(monster, "telepathic") { return true; }
-    if hero == self.hero {
-      if self.view->get(monster.x, monster.y) != 1 { return false; }
-    } else if not self->inSight(monster.x, monster.y, hero.x, hero.y) {
-      return false;
-    }
-    var dx = monster.x - hero.x;
-    var dy = monster.y - hero.y;
-    var far = dx * dx + dy * dy;
-    var dark = monster.darkvision;
-    if far <= dark * dark + dark { return true; }
-    return far <= monster.sight * monster.sight + monster.sight and self.light.brightness->get(hero.x, hero.y) >= LIT;
-  }
+  // Whether a monster sees the hero: as it sees any cell (seesCell),
+  // unless it is telepathic, which needs no eyes but must be awake.
+  fun spots(self, monster, hero) { return not monster.asleep and (stats.has(monster, "telepathic") or self->seesCell(monster, hero.x, hero.y)); }
 
   // Whether an actor sees a cell, by one rule for everyone: in its line of
   // sight, and either in its darkvision or lit, as far as its sight. The
   // hero's is worked out once a look (seen); asleep, nobody sees anything.
   fun seesCell(self, watcher, x, y) {
     if watcher == self.hero { return self.seen->get(x, y) == 1; }
-    if watcher.asleep or not self->inSight(watcher.x, watcher.y, x, y) { return false; }
+    if watcher.asleep { return false; }
+    // (A line of sight is the same both ways: to where the hero stands,
+    // it is the hero's own view.)
+    var hero = self.hero;
+    var line = if hero != nil and x == hero.x and y == hero.y { self.view->get(watcher.x, watcher.y) == 1 } else { self->inSight(watcher.x, watcher.y, x, y) };
+    if not line { return false; }
     var dx = watcher.x - x;
     var dy = watcher.y - y;
     var far = dx * dx + dy * dy;
@@ -1578,7 +1568,7 @@ class Game {
   // hero (spots), or seesCell.
   fun beholds(self, watcher, other) {
     if watcher == self.hero { return self->sees(other); }
-    if other->heroic() { return not watcher.asleep and self->spots(watcher, other); }
+    if other->heroic() { return self->spots(watcher, other); }
     return self->seesCell(watcher, other.x, other.y);
   }
 
