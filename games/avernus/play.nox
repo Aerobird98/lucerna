@@ -327,9 +327,20 @@ class Game {
     if key == "hallucinating" { self->dream(); }
   }
 
-  // What anything that `gives` a condition for `turns`, or is of `fire`,
-  // leaves on whom it touches: a weapon's kind, a bolt, a move, a runic.
-  fun leave(self, target, what) {
+  // What befalls whom something touches, by what it is (the Type Object
+  // pattern: one description, one code, wherever it comes from): a potion,
+  // a pod of a herb, food, a weapon's kind, a bolt, a move, a runic.
+  //   heal: hit points it gives back ("all" for every one), told in
+  //     the words `felt` (the key of a text; "message.heal" if none);
+  //   gives: a condition, for `turns`;
+  //   fire: it sets whom it touches on fire.
+  fun befall(self, target, what) {
+    if what.heal != nil and not target->whole() {
+      target->heal(if what.heal == "all" { target.maxHp } else { what.heal });
+      self->happen("heals", target, nil);
+      var felt = what.felt or "message.heal";
+      self->glad(target, texts.get("%(felt).you"), texts.fill("%(felt).it", [Actor = target.Name]));
+    }
     if what.gives != nil { self->bestow(target, what.gives, what.turns); }
     if what.fire == true {
       terrain.catch(self, target);
@@ -777,10 +788,8 @@ class Game {
         if actor->whole() { return turn.fail(texts.get("message.item.whole")); }
         item.count -= 1;
         if item.count <= 0 { self->take(actor, item); }
-        actor->heal(rules.items.meat.heal);
-        self->happen("heals", actor, nil);
+        self->befall(actor, kind);
         self->happen("eat", actor, nil);
-        self->report(actor, texts.get("message.item.eat.you"), texts.fill("message.item.eat.it", [Actor = actor.Name]));
         return turn.succeed();
       }
       "ammo" {
@@ -892,7 +901,7 @@ class Game {
     if kind.gives == nil and kind.fire != true { return; }
     if kind.chance != nil and not self.dice->chance(kind.chance) { return; }
     self->happen("inflicts", attacker, [kind = kind.name]);
-    self->leave(target, kind);
+    self->befall(target, kind);
   }
 
   // A runic that the hero sees work shows itself.
@@ -961,7 +970,7 @@ class Game {
       for enemy in self->enemies(actor) { self->bestow(enemy, item.kind.gives, item.kind.turns); }
       return;
     }
-    if item.kind.gives != nil { return self->bestow(actor, item.kind.gives, item.kind.turns); }
+    if item.kind.heal != nil or item.kind.gives != nil { return self->befall(actor, item.kind); }
     // What is full of gas or fire lets it out where it is opened.
     if item.kind.category == "potion" and (item.kind.gas != nil or item.kind.fire != nil) { return self->spill(item, actor.x, actor.y); }
     var effect = effects.EFFECTS[item.key];
@@ -1153,7 +1162,7 @@ class Game {
       var verb = if victim->alive() { "hits" } else { "kills" };
       self->tell(caster, victim, texts.fill("message.item.hits", [name = bolt.name, verb = verb, target = victim.name]));
     }
-    if victim->alive() { self->leave(victim, bolt); }
+    if victim->alive() { self->befall(victim, bolt); }
     if victim->alive() and bolt.negates == true { self->negate(victim); }
     self->flash(victim.x, victim.y, bolt.color).wait = wait;
     if victim->alive() and bolt.pulls == true { self->drag(victim, caster, true); }
