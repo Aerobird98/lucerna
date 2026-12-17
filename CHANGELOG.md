@@ -5,6 +5,10 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.106.3 (2026-12-17)
+
+- Avernus: one blow and one flight. `Game.blow(attacker, target, how)` strikes by hand, with a thrown weapon and with a shot alike (chance, damage with runics, message, flash, sounds, what follows); `Game.fly(path, glyph, color, wait)` shows whatever flies (thrown, shot, cast, chain lightning). The one rule that differed: a runic of vulnerability now lays its wearer open to thrown and shot things too, not only to blows by hand. Save "0.106.3"
+
 ## 0.106.2 (2026-12-17)
 
 - Avernus: one wound and one death for everyone. `stats.Actor.hurt` brings health down to nothing at the lowest and keeps the `killer`; `Game.dies` tells what follows for the hero and a monster alike (the `dies` event, what it carried falls, meat, what it was full of); a monster that lives through a blow wakes (`struck`). Paralysis is a condition that `holds` (`stats.held`). Two old faults go with it: a dead monster hit again in the same turn died again (a second burst of gas, a second chance of meat), and a mending in the same turn raised the dead. Deeds of killing count monsters only. Save "0.106.2"; seeds 1-80: 46 won / 34 died (was 41 / 39)
