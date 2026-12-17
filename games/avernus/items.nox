@@ -23,7 +23,7 @@ def IMMOBILE = rules.load.immobile;
 // `verb` (a text under "verb"), `sound`, and `spent` when using one is
 // the end of it. `stacks`: those of one kind lie in one heap and take
 // one place in the backpack (see stacks). `burns`: fire puts an end to
-// one (Game.scorch and Game.singe).
+// one (terrain.scorch and terrain.singe).
 def CATEGORIES = [
   potion = [use = "drink", verb = "drink", sound = "drink", spent = true, stacks = true],
   scroll = [use = "read", verb = "read", sound = "read", spent = true, stacks = true, burns = true],
@@ -90,7 +90,7 @@ def KINDS = [
     category = "potion", frequency = 10, harmful = true, fire = true
   ],
   // A storm in a flask: lightning strikes where it is drunk or shatters
-  // (Game.discharge).
+  // (terrain.discharge).
   storms = [
     category = "potion", frequency = 8, harmful = true, shocks = true
   ],
@@ -336,12 +336,12 @@ texts.dress(KINDS, "item");
 // pushes: whom it hits goes along its line, up to the caster or on away;
 // banishes: down to the next level; changes: into another kind of monster.
 // shocks: it is lightning, which water carries on and the wet feel more
-// (Game.harm and Game.conduct), and swamp gas explodes at (Game.spark).
+// (Game.harm and terrain.conduct), and swamp gas explodes at (terrain.spark).
 // The Type Object pattern: what a bolt does is data, whoever lets it fly.
 def BOLTS = [
   firebolt = [damage = [4, 10], fire = true, color = palette.orange2],
   lightning = [damage = [3, 9], chains = rules.combat.links, shocks = true, color = palette.indigo4],
-  // What one of lightning gives whoever touches it (Game.touched).
+  // What one of lightning gives whoever touches it (terrain.touched).
   jolt = [damage = [2, 5], shocks = true, color = palette.yellow4],
   flames = [damage = [2, 6], fire = true, pierces = true, reach = 4, color = palette.orange3],
   fireball = [damage = [3, 8], fire = true, blast = 1, color = palette.red2],
