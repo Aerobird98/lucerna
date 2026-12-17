@@ -29,7 +29,7 @@ def DEFAULTS = [
 // poison hurts every turn (cause: what kills, for the end screen); confused walks at
 // random half the time (see actions.Walk). good: whether wisdom makes it
 // last longer, or less long. washes: water ends it, with this text
-// (Game.wash).
+// (Game.wash); steams: and lets out steam as it does.
 def CONDITIONS = [
   poisoned = [
     good = false, color = palette.green3, mods = [=], poison = 1, against = "mending"
@@ -48,7 +48,12 @@ def CONDITIONS = [
     good = false, color = palette.grey4, mods = [=], holds = true
   ],
   burning = [
-    good = false, color = palette.orange2, mods = [light = ["plus", 3]], glow = palette.orange2, poison = 3, washes = "message.water.douse"
+    good = false, color = palette.orange2, mods = [light = ["plus", 3]], glow = palette.orange2, poison = 3, washes = "message.water.douse", steams = true
+  ],
+  // Out of the water: fire does not catch, lightning strikes harder
+  // (terrain.catch, Game.harm).
+  wet = [
+    good = false, color = palette.blue3, mods = [=]
   ],
   // Acid on the skin, where nothing was between (Game.acid).
   corroded = [

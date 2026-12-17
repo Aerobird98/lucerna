@@ -47,7 +47,7 @@ def GAME = "avernus.game.";                     // and the actions of each, by i
 def KEPT = rules.pace.kept;                     // How many of them are kept.
 def SNAPSHOT_EVERY = rules.pace.snapshotEvery;  // Actions between two copies of the game, to go
 // back to in a replay and to load from.
-def VERSION = "0.114.0";  // A game saved by another version is not
+def VERSION = "0.115.0";  // A game saved by another version is not
 // played again: the same actions may not do the
 // same there.
 def SAVE_EVERY = rules.pace.saveEvery;    // Actions between two saves, besides on quitting.
@@ -583,13 +583,17 @@ class Game {
 
   // Water ends what it washes off (stats.CONDITIONS `washes`): fire,
   // acid.
+  // Whoever comes out of it is wet a while.
   fun wash(self, actor) {
     for key, kind in stats.CONDITIONS {
       if kind.washes != nil and stats.has(actor, key) {
         stats.cure(actor, key);
         self->told(actor, kind.washes, [=]);
+        self->happen("washed", actor, [condition = key]);
+        if kind.steams == true { terrain.release(self, "steam", actor.x, actor.y, rules.terrain.steam); }
       }
     }
+    if stats.has(actor, "wet") { stats.afflict(actor, "wet", rules.turns.wet); } else { self->afflict(actor, "wet", rules.turns.wet); }
   }
 
   // Acid eats at a weapon or an armour: it is one weaker, past nothing
@@ -1145,6 +1149,7 @@ class Game {
       return;
     }
     if item.kind.heal != nil or item.kind.gives != nil { return self->befall(actor, item.kind); }
+    if item.kind.shocks == true { return self->discharge(actor, actor.x, actor.y, 0); }
     // What is full of gas or fire lets it out where it is opened.
     if item.kind.category == "potion" and (item.kind.gas != nil or item.kind.fire != nil) { return self->spill(item, actor.x, actor.y); }
     var effect = effects.EFFECTS[item.key];
@@ -1208,7 +1213,8 @@ class Game {
     if #path == 0 { return; }
     for cell in path {
       var over = self.level->tile(cell[0], cell[1]);
-      if over == level.GRASS or over == level.BARREL { terrain.ignite(self, cell[0], cell[1]); }
+      // (Over water it boils: terrain.ignite.)
+      if over == level.GRASS or over == level.BARREL or terrain.watery(over) { terrain.ignite(self, cell[0], cell[1]); }
     }
     var end = path[-1];
     for dy in range(-1, 2) {
@@ -1250,6 +1256,9 @@ class Game {
       }
     }
     if bolt.fire == true { self->blaze(flight.path); }
+    if bolt.shocks == true {
+      for cell in flight.path { self->spark(cell[0], cell[1]); }
+    }
     if bolt.gas != nil and #flight.path > 0 {
       var end = flight.path[-1];
       terrain.release(self, bolt.gas, end[0], end[1], bolt.volume);
@@ -1344,10 +1353,10 @@ class Game {
   // What a bolt does to whoever it meets.
   fun strike(self, caster, victim, bolt, wait) {
     if victim != self.hero { victim->hurt(self, 0, caster); }  // It notices.
-    if bolt.damage != nil {
-      victim->hurt(self, self.dice->int(bolt.damage[0], bolt.damage[1]), caster);
-      var verb = if victim->alive() { "hits" } else { "kills" };
-      self->tell(caster, victim, texts.fill("message.item.hits", [name = bolt.name, verb = verb, target = victim.name]));
+    if bolt.damage != nil { self->harm(caster, victim, bolt); }
+    if bolt.shocks == true {
+      self->spark(victim.x, victim.y);
+      self->conduct(caster, victim.x, victim.y, bolt, wait, [victim]);
     }
     if victim->alive() { self->befall(victim, bolt); }
     if victim->alive() and bolt.negates == true { self->negate(victim); }
@@ -1359,6 +1368,83 @@ class Game {
       self->report(victim, texts.get("message.magic.dig.you"), texts.fill("message.magic.sink.it", [Actor = victim.Name]));
       self->sink(victim);
     }
+  }
+
+  // The damage of a bolt to whom it strikes, and what is seen of it;
+  // lightning strikes the wet harder (rules.combat.soaked).
+  fun harm(self, caster, victim, bolt) {
+    var damage = self.dice->int(bolt.damage[0], bolt.damage[1]);
+    if bolt.shocks == true and stats.has(victim, "wet") { damage = math.round(damage * rules.combat.soaked); }
+    victim->hurt(self, damage, caster);
+    var verb = if victim->alive() { "hits" } else { "kills" };
+    self->tell(caster, victim, texts.fill("message.item.hits", [name = bolt.name, verb = verb, target = victim.name]));
+  }
+
+  // Lightning that strikes in water runs on through it, rules.combat.
+  // conduct steps along its cells, and strikes everyone standing in it
+  // there but those it struck already (`struck`), the caster too. The
+  // sparks run outward over the water, cell by cell.
+  fun conduct(self, caster, x, y, bolt, wait, struck) {
+    var map = self.level;
+    var water = fun(cx, cy) { return terrain.watery(map->tile(cx, cy)); };
+    if not water(x, y) { return; }
+    var seen = [=];
+    seen[terrain.index(map, x, y)] = true;
+    var ring = [[x, y]];
+    var shocked = 0;
+    for step in range(rules.combat.conduct + 1) {
+      var next = [];
+      for cell in ring {
+        if self.seen->get(cell[0], cell[1]) == 1 { self->flash(cell[0], cell[1], palette.yellow4).wait = wait + FLIGHT * step; }
+        var other = self->actorAt(cell[0], cell[1]);
+        if other != nil and not (other in struck) {
+          struck->push(other);
+          if other != caster { shocked += 1; }
+          if other != self.hero { other->hurt(self, 0, caster); }
+          self->harm(caster, other, bolt);
+        }
+        for dy in range(-1, 2) {
+          for dx in range(-1, 2) {
+            var i = terrain.index(map, cell[0] + dx, cell[1] + dy);
+            if seen[i] == nil and water(cell[0] + dx, cell[1] + dy) {
+              seen[i] = true;
+              next->push([cell[0] + dx, cell[1] + dy]);
+            }
+          }
+        }
+      }
+      ring = next;
+    }
+    if shocked > 0 { self->happen("conducts", caster, [count = shocked]); }
+  }
+
+  // Lightning sets off the swamp gas where it strikes.
+  fun spark(self, x, y) {
+    var i = terrain.index(self.level, x, y);
+    var gas = self.level.gas[i];
+    if gas != nil and terrain.GASES[gas.kind].explodes == true { terrain.explode(self, i); }
+  }
+
+  // A storm let out where a flask of it is drunk or shatters: lightning
+  // strikes everyone on the cell and around it, and runs on through
+  // water.
+  fun discharge(self, actor, x, y, wait) {
+    var bolt = items.BOLTS.lightning;
+    var struck = [];
+    for dy in range(-1, 2) {
+      for dx in range(-1, 2) {
+        if self.seen->get(x + dx, y + dy) == 1 { self->flash(x + dx, y + dy, bolt.color).wait = wait; }
+      }
+    }
+    self->spark(x, y);
+    for other in self.heroes .. self.monsters {
+      if other->alive() and math.max(math.abs(other.x - x), math.abs(other.y - y)) <= 1 {
+        struck->push(other);
+        if actor != nil and other != self.hero { other->hurt(self, 0, actor); }
+        self->harm(actor, other, bolt);
+      }
+    }
+    self->conduct(actor, x, y, bolt, wait, struck);
   }
 
   // What hurls goes over a barrel and takes it along: the first one on
@@ -1569,9 +1655,10 @@ class Game {
     for other in self.heroes .. self.monsters {
       if other->alive() and math.abs(other.x - x) <= 1 and math.abs(other.y - y) <= 1 {
         if actor != nil and actor->heroic() and not other->heroic() { other->hurt(self, 0, actor); }
-        if item.kind.gas == nil and item.kind.fire == nil { self->affect(other, item, nil); }
+        if item.kind.gas == nil and item.kind.fire == nil and item.kind.shocks == nil { self->affect(other, item, nil); }
       }
     }
+    if item.kind.shocks == true { self->discharge(actor, x, y, wait); }
     if item.kind.gas != nil or item.kind.fire != nil { self->spill(item, x, y); }
   }
 
@@ -1787,12 +1874,13 @@ class Game {
   }
 
   // A message about a blow, if the hero is in it or sees it; one the hero
-  // is in makes the hero's turn loud (fighting).
+  // is in makes the hero's turn loud (fighting). The attacker may be
+  // none (a flask that a fire burst).
   fun tell(self, attacker, target, text) {
     if attacker == self.hero or target == self.hero {
       self.fought = self.rounds;
       self->say(text);
-    } else if self->sees(attacker) or self->sees(target) {
+    } else if (attacker != nil and self->sees(attacker)) or self->sees(target) {
       self->say(text);
     }
   }
