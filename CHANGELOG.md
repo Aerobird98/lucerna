@@ -5,6 +5,10 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.102.0 (2026-12-17)
+
+- `lucerna --debug` runs the game's scripts in Nox 0.77.0's debugger: it stops at the first line, at breakpoints and at `debug.break()`, and takes its commands in the terminal (see [building](docs/building.md#running-a-game))
+
 ## 0.101.0 (2026-12-16)
 
 - `lucerna --profile` tells where the time of a game's scripts went, each time the game is dropped (Nox 0.76.0's profiler), and `measure.py --profile` does it for the first run of the sim (see [building](docs/building.md#running-a-game))
