@@ -447,16 +447,32 @@ static void testPointer() {
         CHECK(pointer.up(at(3, 4), "left", false).empty());
     }
     {
-        // Moved while down, it is a drag, cell by cell, and no click or hold.
+        // A finger trembles: let go a cell off, it still clicks where it
+        // went down, and kept down there it still holds.
+        Pointer pointer;
+        pointer.down(at(3, 4), "left");
+        CHECK((pointer.move(at(4, 5)) == Events{{Kind::Hover, 4, 5, 0, 0, ""}}));
+        CHECK((pointer.up(at(4, 5), "left", false) == Events{{Kind::Click, 3, 4, 0, 0, "left"}}));
+        pointer.down(at(4, 5), "left");
+        pointer.move(at(5, 5));
+        CHECK((pointer.tick(0.5) == Events{{Kind::Hold, 4, 5, 0, 0, ""}}));
+    }
+    {
+        // Moved farther while down, it is a drag once it is let go, from
+        // where it went down to where it is let go, and no click or hold.
         Pointer pointer;
         pointer.move(at(3, 4));
         pointer.down(at(3, 4), "left");
-        Events dragged = pointer.move(at(4, 4));
-        CHECK((dragged == Events{{Kind::Hover, 4, 4, 0, 0, ""}, {Kind::Drag, 4, 4, 3, 4, ""}}));
+        CHECK((pointer.move(at(5, 4)) == Events{{Kind::Hover, 5, 4, 0, 0, ""}}));
         CHECK(pointer.tick(1).empty());
-        CHECK((pointer.move(at(4, 5)) == Events{{Kind::Hover, 4, 5, 0, 0, ""}, {Kind::Drag, 4, 5, 4, 4, ""}}));
-        CHECK(pointer.up(at(4, 5), "left", false).empty());
+        CHECK((pointer.move(at(3, 4)) == Events{{Kind::Hover, 3, 4, 0, 0, ""}}));
+        CHECK((pointer.move(at(6, 6)) == Events{{Kind::Hover, 6, 6, 0, 0, ""}}));
+        CHECK((pointer.up(at(6, 6), "left", false) == Events{{Kind::Drag, 6, 6, 3, 4, ""}}));
         CHECK((pointer.move(at(5, 5)) == Events{{Kind::Hover, 5, 5, 0, 0, ""}}));
+        // Let go off the grid, it is nothing.
+        pointer.down(at(5, 5), "left");
+        pointer.move(at(8, 5));
+        CHECK(pointer.up(std::nullopt, "left", false).empty());
     }
     {
         // A finger comes down from nowhere and is gone when it is up.

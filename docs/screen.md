@@ -20,7 +20,7 @@ screen.run([
   click = fun(x, y, button) { ... },// a click on a cell: "left", "right", "middle"
   hover = fun(x, y) { ... },        // the pointer moved onto another cell; nil, nil: off the grid
   hold = fun(x, y) { ... },         // a long press on a cell
-  drag = fun(fromX, fromY, x, y) { ... },  // moved to another cell while pressed
+  drag = fun(fromX, fromY, x, y) { ... },  // pressed at one cell, let go at another
   resize = fun() { ... },           // screen.display() changed
   close = fun() { ... },            // the game is left or loaded again: save; what it returns is kept
   back = fun() { ... }              // the editor's Step Back: go back a step, call debug.break() there; true if it did
@@ -53,10 +53,12 @@ put on a background painted before.
 ## The pointer
 
 A mouse and a finger are one pointer. The left button, or a finger,
-clicks when it is let go on the cell it went down on. Kept down there for
-0.4 seconds it is a `hold` instead, and moved to another cell while down
-it is a `drag`, once for every cell it comes to; neither clicks when it
-is let go. The other buttons click as they go down. A finger that is
+clicks when it is let go on the cell it went down on, or one next to it
+(a finger trembles, and cells are small): the click is on the cell it
+went down on. Kept down there for 0.4 seconds it is a `hold` instead.
+Moved farther while down, it is a `drag` when it is let go, from the
+cell it went down on to the one it is let go on (a swipe, or a drag and
+drop); neither clicks. The other buttons click as they go down. A finger that is
 lifted leaves the grid: `hover(nil, nil)`.
 
 ## Keys
