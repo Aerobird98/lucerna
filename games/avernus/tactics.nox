@@ -127,6 +127,8 @@ fun shoot(game, actor, enemy, friends, dice) {
   var wide = if item.kind.category == "potion" { 1 } else if bolt != nil and bolt.blast != nil { bolt.blast } else if bolt != nil and bolt.chains != nil { rules.combat.leap } else { -1 };
   if gap <= wide { return nil; }
   if (item.kind.fire == true or (bolt != nil and bolt.fire == true)) and tinder(game, actor) { return nil; }
+  // Lightning would run back through the water it stands in.
+  if (item.kind.shocks == true or (bolt != nil and bolt.shocks == true)) and terrain.watery(game.level->tile(actor.x, actor.y)) { return nil; }
   for friend in friends {
     if friend != actor and friend->alive() and math.abs(friend.x - enemy.x) <= wide and math.abs(friend.y - enemy.y) <= wide { return nil; }
   }

@@ -39,7 +39,10 @@ def GASES = [
   spores = [condition = "hallucinating", fade = 0.05, color = palette.magenta1],
   methane = [explodes = true, fade = 0.01, color = palette.stone1],
   // It eats at the armour of whoever stands in it (Game.corrode).
-  acid = [corrodes = true, fade = 0.05, color = palette.green1]
+  acid = [corrodes = true, fade = 0.05, color = palette.green1],
+  // Where fire meets water: it scalds whoever stands in it (not those
+  // fire does not catch on) and blinds a moment.
+  steam = [condition = "blinded", turns = 2, scalds = [1, 3], fade = 0.25, color = palette.grey4]
 ];
 // The words of these are texts ("gas" of texts.nox), put on them here
 // and again whenever the language changes.
@@ -75,6 +78,7 @@ def FLOOR_FIRE = rules.terrain.floorFire;
 def SPREAD = rules.terrain.spread;
 def PUFF = rules.terrain.puff;
 def BLAST = rules.terrain.blast;
+def STEAM = rules.terrain.steam;
 def FIRE_LIGHT = [radius = 3, color = palette.orange2];
 def FLAMES = [palette.red2, palette.orange3, palette.gold3];
 
@@ -185,11 +189,19 @@ fun scented(game, x, y) {
 // the same).
 fun burns(tile) { return tile != nil and level.TILES[tile].ash != nil; }
 
+// Whether a tile is water, shallow or deep: it washes, boils and
+// carries lightning.
+fun watery(tile) { return tile == level.WATER or tile == level.DEEP; }
+
 // Sets a cell alight, if it can burn: grass and wood burn longer.
 fun ignite(game, x, y) {
   var map = game.level;
+  // Nothing burns on water: it boils.
+  if watery(map->tile(x, y)) {
+    release(game, "steam", x, y, STEAM);
+    return;
+  }
   if not map->passable(x, y) and not burns(map->tile(x, y)) { return; }
-  if map->tile(x, y) == level.WATER or map->tile(x, y) == level.DEEP { return; }
   var turns = if burns(map->tile(x, y)) { GRASS_FIRE } else { FLOOR_FIRE };
   var i = index(map, x, y);
   var burn = game.dice->int(turns[0], turns[1]);
@@ -407,7 +419,7 @@ fun burn(game) {
 
 // An actor catches fire, unless its armour keeps fire off.
 fun catch(game, actor) {
-  if runics.dampens(game, actor) or (actor.breed != nil and actor.breed.fireproof == true) { return; }
+  if runics.dampens(game, actor) or (actor.breed != nil and actor.breed.fireproof == true) or stats.has(actor, "wet") { return; }
   var had = stats.has(actor, "burning");
   game->afflict(actor, "burning", rules.turns.burning);
   if not had {
@@ -438,10 +450,15 @@ fun touch(game) {
     }
     if map.fire[i] != nil { catch(game, actor); }
     var tile = map->tile(actor.x, actor.y);
-    if tile == level.WATER or tile == level.DEEP { game->wash(actor); }
+    if watery(tile) { game->wash(actor); }
     var fiery = stats.has(actor, "burning") or (actor.breed != nil and actor.breed.touch == "fire");
     if fiery and map->tile(actor.x, actor.y) == level.GRASS { ignite(game, actor.x, actor.y); }
     if stats.has(actor, "burning") { game->singe(actor); }
+    if gas != nil and gas.volume >= BREATHED and GASES[gas.kind].scalds != nil and not (actor.breed != nil and actor.breed.fireproof == true) {
+      var scalds = GASES[gas.kind].scalds;
+      actor->hurt(game, game.dice->int(scalds[0], scalds[1]), [name = texts.get("killer.steam")]);
+      game->happen("scalded", actor, nil);
+    }
     if gas != nil and gas.volume >= BREATHED and GASES[gas.kind].corrodes == true and game.dice->chance(rules.items.acidGas) {
       game->acid(actor, actor.armour);
     }
@@ -497,6 +514,6 @@ fun describe(game, x, y) {
 }
 
 return [
-  GASES = GASES, TRAPS = TRAPS, CASKS = CASKS, lay = lay, spring = spring, scented = scented, trip = trip, index = index, harmful = harmful, release = release, burns = burns, ignite = ignite, burst = burst, catch = catch, touch = touch,
+  GASES = GASES, TRAPS = TRAPS, CASKS = CASKS, lay = lay, spring = spring, scented = scented, trip = trip, index = index, harmful = harmful, release = release, burns = burns, watery = watery, explode = explode, ignite = ignite, burst = burst, catch = catch, touch = touch,
   update = update, lights = lights, look = look, describe = describe
 ];
