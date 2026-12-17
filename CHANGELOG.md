@@ -5,6 +5,10 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.121.0 (2026-12-18)
+
+- Avernus sights: what flies (thrown, shot, cast, lightning leaping on) is an event (`flies`) shown by sights.nox, like every other sight; `Game.fly` is gone. A game played unwatched no longer waits for it, so a seed gives another game. Save "0.121.0". Measure, seeds 1-160: 75 won / 85 died (47%).
+
 ## 0.120.3 (2026-12-17)
 
 - Avernus code, no rule changed (the same games and messages for the same seeds): `Game.rouse` is the one rule for a noise that wakes those near and brings them to look (a howl, a bell, a barrel that breaks); `Game.told` says a key's `heard` line when the hero does not see the actor (a howl, a bell); `level.STEPS` holds the eight ways a step goes (written out five times before); every "next to each other" is `level.steps(..) <= 1`.
