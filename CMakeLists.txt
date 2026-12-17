@@ -33,6 +33,10 @@ endif()
 if(NOT EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/extern/nox/CMakeLists.txt)
     message(FATAL_ERROR "extern/nox is empty: run git submodule update --init")
 endif()
+# The tests format the scripts with the nox command (not on Android).
+if(LUCERNA_BUILD_TESTS AND NOT ANDROID)
+    set(NOX_BUILD_CLI ON)
+endif()
 add_subdirectory(extern/nox EXCLUDE_FROM_ALL)
 
 # The core: the grid and what goes with it. Knows nothing of SDL or Nox.
@@ -141,6 +145,15 @@ if(LUCERNA_BUILD_TESTS)
     target_link_libraries(lucerna_test PRIVATE lucerna_script lucerna_font lucerna_pack)
     target_compile_options(lucerna_test PRIVATE ${LUCERNA_WARNINGS})
     add_test(NAME lucerna_test COMMAND lucerna_test ${CMAKE_CURRENT_SOURCE_DIR}/tests/scripts)
+
+    # Every Nox script of the repository is written the one way nox -f
+    # writes it (Nox's tools/format.py, run with Nox's own command).
+    find_package(Python3 COMPONENTS Interpreter)
+    if(TARGET nox_cli AND Python3_FOUND)
+        add_dependencies(lucerna_test nox_cli)
+        add_test(NAME format COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/extern/nox/tools/format.py
+                 --check --root ${CMAKE_CURRENT_SOURCE_DIR} $<TARGET_FILE:nox_cli>)
+    endif()
 
     if(LUCERNA_BUILD_APP)
         # Opens the window with no display and runs a few frames.

@@ -6,9 +6,9 @@ import screen;
 import games;
 import math;
 
-def UNIT = 8;         // The built-in font's pixels a cell.
-def LEAST = 28;       // The fewest cells across to show a name in.
-def AGAIN = 1;        // Seconds between two looks for games.
+def UNIT = 8;    // The built-in font's pixels a cell.
+def LEAST = 28;  // The fewest cells across to show a name in.
+def AGAIN = 1;   // Seconds between two looks for games.
 
 // What there is to choose: the games, and a line that adds one.
 def ADD = [name = "+ add a game from a file", file = nil];
@@ -20,10 +20,10 @@ fun listed() {
 
 var list = listed();
 var cursor = 0;
-var over = nil;       // The line the pointer is on.
+var over = nil;  // The line the pointer is on.
 var cols = 40;
 var rows = 20;
-var tall = 1;         // Rows a line to choose takes: three for a finger.
+var tall = 1;  // Rows a line to choose takes: three for a finger.
 var since = 0;
 
 // As many cells as there is room for: of two pixels a point (three for
@@ -38,7 +38,7 @@ fun lay() {
   screen.open([cols = cols, rows = rows, scale = scale, window = false, least = [LEAST, 12], title = "Lucerna"]);
 }
 
-def TOP = 4;          // The row of the first game.
+def TOP = 4;  // The row of the first game.
 fun room() { return math.max(1, (rows - TOP - 2) \ tall); }
 // The first game shown, so that the chosen one is in the room there is.
 fun first() { return math.max(0, math.min(cursor - room() \ 2, #list - room())); }
