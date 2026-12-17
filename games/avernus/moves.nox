@@ -273,7 +273,7 @@ fun learn(game, actor, key) {
   game->glad(actor, texts.fill("message.move.learn.you", [verb = verb]), texts.fill("message.move.learn.it", [Actor = actor.Name, verb = verb]));
 }
 
-// Taking a move into use, or out of it: a turn's work, and what the
+// Taking a move into use, or out of it: free (it takes no turn), and what the
 // hero's saved game keeps.
 class Slot {
   var key;
@@ -290,7 +290,7 @@ class Slot {
       actor.slots->push(self.key);
       if actor->heroic() { game->say(texts.fill("message.move.on", [move = move.name])); }
     }
-    return turn.succeed();
+    return turn.free();
   }
 }
 

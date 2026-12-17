@@ -12,7 +12,8 @@
 //   with perform(game, actor) that gives back turn.succeed(), turn.fail(why)
 //   or turn.instead(other), another action to do in its place. Walking into
 //   a door can open it and walking into a monster attack it, so no AI or
-//   key binding has to know.
+//   key binding has to know. turn.free() is a success that does not end
+//   the actor's turn: it goes again before anyone else.
 // - Actors earn energy at the rate of their speed and spend turn.COST of it
 //   to act, so a fast actor acts more often, in any ratio of speeds.
 // - The loop does not wait for the player: when an actor's nextAction gives
@@ -29,10 +30,15 @@ import screen;
 def COST = 12;
 // The speed of an ordinary actor: one action every turn.
 def NORMAL = 12;
+// How many free actions an actor may take one after the other: the next
+// one costs a turn, so that none can stop time for ever.
+def FREE = 8;
 
-fun succeed() { return [ok = true, why = nil, instead = nil]; }
-fun fail(why) { return [ok = false, why = why, instead = nil]; }
-fun instead(action) { return [ok = true, why = nil, instead = action]; }
+fun succeed() { return [ok = true, why = nil, instead = nil, free = false]; }
+fun fail(why) { return [ok = false, why = why, instead = nil, free = false]; }
+fun instead(action) { return [ok = true, why = nil, instead = action, free = false]; }
+// Done, and the turn is still the actor's (catan's "not completed").
+fun free() { return [ok = true, why = nil, instead = nil, free = true]; }
 
 // What the loop needs of an actor; a game's actors inherit from it.
 class Actor {
@@ -132,6 +138,7 @@ class Loop {
   var rounds = 0;     // How many times that was: the time of the loop.
   var effects = [];   // Playing now, all at once.
   var current = 0;    // The actor whose turn it is.
+  var frees = 0;      // Its free actions so far this turn (see FREE).
   var _fiber;
   var _waiting = false;
   var _stopped = false;
@@ -235,6 +242,13 @@ class Loop {
         // would try forever.
         if actor->ordered() { continue; }
       }
+      // A free action keeps the turn: the same actor is asked again.
+      if result.ok and result.free and self.frees < FREE {
+        self.frees += 1;
+        if self->busy() { yield; }
+        continue;
+      }
+      self.frees = 0;
       actor.energy -= COST;
       if self.onAct != nil { self.onAct(actor); }
       if self->busy() { yield; }
@@ -243,7 +257,7 @@ class Loop {
 }
 
 return [
-  COST = COST, NORMAL = NORMAL,
-  succeed = succeed, fail = fail, instead = instead,
+  COST = COST, NORMAL = NORMAL, FREE = FREE,
+  succeed = succeed, fail = fail, instead = instead, free = free,
   Actor = Actor, Flash = Flash, Missile = Missile, Curtain = Curtain, Loop = Loop
 ];
