@@ -65,3 +65,25 @@ fun testEveryKindOfItemCanBeMade() {
     assert(item.kind == kind, key);
   }
 }
+
+fun testPotionsOfAKindStackAndGoOneAtATime() {
+  var game = play.unwatched(3, nil);
+  var hero = game.hero;
+  var before = #hero.backpack;
+  var load = hero.load;
+  var heap = game->give(hero, items.Item("healing"));
+  assert(game->give(hero, items.Item("healing")) == heap, "a second heap");
+  assert(#hero.backpack == before + 1 and heap.count == 2, "count %(heap.count)");
+  assert(hero.load > load + items.weightOf(items.Item("healing")), "weighs as one");
+  var one = game->part(hero, heap);
+  assert(heap.count == 1 and one.count == 1 and heap in hero.backpack, "parted");
+  game->part(hero, heap);
+  assert(not (heap in hero.backpack), "the last is not gone");
+}
+
+fun testAWandsChargesAreNotAHeap() {
+  var game = play.unwatched(3, nil);
+  var first = game->give(game.hero, items.Item("slowwand"));
+  var second = game->give(game.hero, items.Item("slowwand"));
+  assert(first != second, "wands stacked");
+}
