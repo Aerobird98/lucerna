@@ -5,6 +5,11 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.109.0 (2026-12-17)
+
+- A failed script is still asked to close (`close` of `screen.run`), so a game saves what led to its error; its first error stands
+- Avernus: a game that went wrong becomes a test, `tools/bug.py NAME` (`bug_NAME_test.nox` plays the saved game's actions again and fails on its error); `play.again` plays a saved game again unwatched, shared with `play_test`
+
 ## 0.108.2 (2026-12-17)
 
 - Avernus: fire in flight burns by one rule (`Game.blaze`), the fire bolt's: grass and barrels along the way, where it ends, and a barricade or a barrel beside that. A burning thing thrown lit only grass where it landed, a fire arrow only where it ended. Save "0.108.2"; seeds 1-160: 95 won / 65 died
