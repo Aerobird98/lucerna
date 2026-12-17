@@ -5,6 +5,11 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.117.1 (2026-12-17)
+
+- Avernus sights: a condition that comes over someone shows "‼" on it in the condition's own colour, the first turn only (one rule for all; the gold sign of fear was the only one before); ripples ("~") ring whoever goes into or out of deep water, and an eel that goes under or comes up; a trap that goes off shows its sign; a pod that bursts throws drops in its colour (`Game.drops`, shared with the drops of a death)
+- Avernus: the jolt of an electric eel strikes as a bolt does (`Game.strike`): it is seen on whom it strikes, in or out of water, and lights the grass there as lightning does. Save "0.117.1"
+
 ## 0.117.0 (2026-12-17)
 
 - Avernus: an explosion bursts open the barrels it touches at once (swamp gas from one goes up next) and hurls whom it hurts and does not kill a step away from where it began, into a chasm, water or fire as well (`Game.drag` takes how far, `rules.terrain.blastPush`; `Game.smash` with no one to blame)
