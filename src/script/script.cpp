@@ -112,7 +112,9 @@ struct VMHooks {
         }
         out += text.str();
         out += '\n';
-        if (script.echo_ && script.printer_) {
+        if (script.errorHook_) {
+            script.errorHook_(type, chunk, line, message);
+        } else if (script.echo_ && script.printer_) {
             script.printer_((text.str() + "\n").c_str());  // Beside what it prints (an editor's console).
         } else if (script.echo_) {
             std::cerr << text.str() << '\n';
@@ -266,6 +268,11 @@ void Script::setDebug(bool on) {
 }
 
 bool Script::load(const std::filesystem::path &main) { return run(main, ""); }
+
+NoxVM *Script::prepare(const std::filesystem::path &main) {
+    std::string source;
+    return open(main, source) ? vm_ : nullptr;
+}
 
 bool Script::reload() {
     std::filesystem::path main = main_;
