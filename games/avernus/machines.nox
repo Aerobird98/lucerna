@@ -187,7 +187,7 @@ def PLACES = [
     var open = [];
     for cell in site.cells {
       if map->tile(cell[0], cell[1]) != level.FLOOR or plan.game->itemAt(cell[0], cell[1]) != nil { continue; }
-      if site.gate != nil and math.abs(cell[0] - site.gate[0]) <= 1 and math.abs(cell[1] - site.gate[1]) <= 1 { continue; }
+      if site.gate != nil and level.steps(site.gate[0], site.gate[1], cell[0], cell[1]) <= 1 { continue; }
       free->push(cell);
       var around = 0;
       for at in level.around(cell[0], cell[1], 1) {
@@ -482,7 +482,7 @@ fun spring(game, item) {
   game->happen("sprung", nil, [trap = if trap.fire == true { "fire" } else { trap.gas }]);
   var gate = machine.gate;
   var near = for cell in machine.cells {
-    if math.abs(cell[0] - gate[0]) <= 1 and math.abs(cell[1] - gate[1]) <= 1 { cell }
+    if level.steps(gate[0], gate[1], cell[0], cell[1]) <= 1 { cell }
   };
   if #near == 0 { return; }
   if trap.fire == true {

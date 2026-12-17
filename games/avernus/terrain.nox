@@ -234,15 +234,10 @@ fun trip(game, actor, key, how) {
     actor->hurt(game, game.dice->int(rules.combat.fall[0], rules.combat.fall[1]), [name = texts.get("killer.fall")]);
     if actor->alive() { game->sink(actor); }
   } else if trap.alarm == true {
-    game->say(if hero { texts.get("message.trap.alarm.%(how).you") } else if game->sees(actor) { texts.fill("message.trap.alarm.%(how).it", [Actor = actor.Name]) } else { texts.get("message.trap.bell") });
-    for monster in game.monsters {
-      if monster != actor and monster->alive() and level.steps(x, y, monster.x, monster.y) <= rules.monsters.howl {
-        if monster.asleep { monster->wake(game); }
-        // They come for the hero who rang it; a monster's own misstep
-        // tells them nothing.
-        if hero { monster->spot(game, x, y); }
-      }
-    }
+    game->told(actor, "message.trap.alarm.%(how)", [=]);
+    // They come for the hero who rang it; a monster's own misstep tells
+    // them nothing.
+    game->rouse(actor, x, y, rules.monsters.howl, if hero { [x, y] } else { nil });
   }
 }
 
@@ -371,7 +366,7 @@ fun explode(game, i) {
     var actor = game->actorAt(at[0], at[1]);
     if actor != nil {
       actor->hurt(game, game.dice->int(BLAST[0], BLAST[1]), [name = texts.get("killer.explosion")]);
-      game->told(actor, "message.explosion", [=]);
+      game->told(actor, "message.explosion.caught", [=]);
       if actor->alive() { hurled->push(actor); }
     }
     // A barrel the blast touches bursts open at once, and lets out what

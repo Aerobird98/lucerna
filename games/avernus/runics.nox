@@ -14,6 +14,7 @@ import math;
 import turn;
 import magic;
 import stats;
+import level;
 import rules;
 
 def BAD_CHANCE = rules.items.badRunic;
@@ -98,7 +99,7 @@ fun hit(game, attacker, target, with) {
 // The enemies next to an actor: the monsters for the hero, the hero for a
 // monster.
 fun enemiesNear(game, actor) {
-  var near = fun(other) { return other->alive() and math.abs(other.x - actor.x) <= 1 and math.abs(other.y - actor.y) <= 1; };
+  var near = fun(other) { return other->alive() and level.steps(actor.x, actor.y, other.x, other.y) <= 1; };
   if actor->heroic() { return for monster in game.monsters { if near(monster) { monster } }; }
   return for hero in game.heroes { if near(hero) { hero } };
 }
@@ -133,7 +134,7 @@ fun hurt(game, defender, attacker, damage) {
         }
       }
       "reprisal" {
-        if enchant > 0 and math.abs(attacker.x - defender.x) <= 1 and math.abs(attacker.y - defender.y) <= 1 {
+        if enchant > 0 and level.steps(defender.x, defender.y, attacker.x, attacker.y) <= 1 {
           attacker->hurt(game, math.max(1, math.round(damage * enchant / rules.items.thorns)), defender);
           game->told(attacker, "message.runic.reflect", [=]);
           worked = true;

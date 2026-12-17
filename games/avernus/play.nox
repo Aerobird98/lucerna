@@ -575,8 +575,14 @@ class Game {
   // one about another also with the actor's names and, for a `verb`, the
   // verb as it does it (`verbs`). The one place that decides whose
   // "you" a line is.
+  // A key that has a `heard` too is told so when the hero does not see
+  // the actor (a howl, a bell).
   fun told(self, actor, key, values) {
     var lines = self->forms(actor, key, values);
+    if actor != self.hero and not self->sees(actor) and texts.has("%(key).heard") {
+      self->say(texts.fill("%(key).heard", values));
+      return;
+    }
     self->report(actor, lines[0], lines[1]);
   }
 
@@ -764,10 +770,17 @@ class Game {
     var gas = if held.gas != nil { terrain.GASES[held.gas].name } else { "" };
     // (One a blast broke open has no one to tell of.)
     if actor != nil { self->told(actor, "message.barrel.%(what)", [gas = gas]); }
+    self->rouse(actor, x, y, rules.terrain.cask.noise, if actor == self.hero { [x, y] } else { nil });
+  }
+
+  // A loud noise at a cell: the monsters within reach of it, but the
+  // one who made it, wake, and come to look at `come` ([x, y]) if it is
+  // not nil. One rule for a howl, a bell and a barrel that breaks.
+  fun rouse(self, actor, x, y, reach, come) {
     for monster in self.monsters {
-      if monster == actor or not monster->alive() or level.steps(x, y, monster.x, monster.y) > rules.terrain.cask.noise { continue; }
+      if monster == actor or not monster->alive() or level.steps(x, y, monster.x, monster.y) > reach { continue; }
       if monster.asleep { monster->wake(self); }
-      if actor == self.hero { monster->spot(self, x, y); }
+      if come != nil { monster->spot(self, come[0], come[1]); }
     }
   }
 
@@ -1144,7 +1157,7 @@ class Game {
   fun bolt(self, actor, bolt, target) {
     if type(target) != "list" {
       var enemies = if actor->heroic() { self->visible() } else { self.heroes };
-      var step = self.dice->pick([[-1, -1], [0, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [0, 1], [1, 1]]);
+      var step = self.dice->pick(level.STEPS);
       target = if #enemies > 0 { [enemies[0].x, enemies[0].y] } else { [actor.x + step[0] * THROW_RANGE, actor.y + step[1] * THROW_RANGE] };
     }
     // What goes through everyone goes on to the end of its reach.
@@ -1492,7 +1505,7 @@ class Game {
     }
     self->happen("flashes", actor, [cells = level.around(x, y, 1), color = item->color(self.lore), wait = wait]);
     for other in self.heroes .. self.monsters {
-      if other->alive() and math.abs(other.x - x) <= 1 and math.abs(other.y - y) <= 1 {
+      if other->alive() and level.steps(x, y, other.x, other.y) <= 1 {
         if actor != nil and actor->heroic() and not other->heroic() { other->hurt(self, 0, actor); }
         if not holds(item) { self->affect(other, item, nil); }
       }
@@ -1653,7 +1666,7 @@ class Game {
   fun drift(self) {
     for item in self.items {
       if self.level->tile(item.x, item.y) != level.DEEP or not self.dice->chance(rules.terrain.drift) { continue; }
-      var step = self.dice->pick([[-1, -1], [0, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [0, 1], [1, 1]]);
+      var step = self.dice->pick(level.STEPS);
       var x = item.x + step[0];
       var y = item.y + step[1];
       var tile = self.level->tile(x, y);
