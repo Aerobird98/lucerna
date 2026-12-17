@@ -5,6 +5,12 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.108.0 (2026-12-17)
+
+- `lucerna --dap`: a live console into the running game: a line typed in the editor's Debug Console runs in the game's scripts between two frames (an expression shows its value, a line ending in `;` or `}` runs as statements); its errors are shown there and the game goes on
+- `lucerna --dap` debugs one test from the editor (Debug Test in VS Code's Testing view), in a VM made as `lucerna --test` makes it
+- Nox 0.89.0
+
 ## 0.107.0 (2026-12-17)
 
 - Tests in Nox, run by `lucerna --test` and by ctest (one test a file): `tests/lib/turn_test.nox` (energy and speed, waiting for orders, failed orders and actions, actions done instead, free actions, effects, the end of the last player) and Avernus's `level_test` (same seed same level, every tile known, the stairs reachable), `play_test` (same seed same game, the recorded actions play the same game again across a level, a game to try things out, healing, every item kind) and `ui_test` (the layouts of every way of playing)

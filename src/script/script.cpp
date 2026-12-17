@@ -110,8 +110,11 @@ struct VMHooks {
                 }
                 break;
         }
-        out += text.str();
-        out += '\n';
+        // The editor's console: told, but the game goes on.
+        if (!script.console_) {
+            out += text.str();
+            out += '\n';
+        }
         if (script.errorHook_) {
             script.errorHook_(type, chunk, line, message);
         } else if (script.echo_ && script.printer_) {
@@ -268,6 +271,14 @@ void Script::setDebug(bool on) {
 }
 
 bool Script::load(const std::filesystem::path &main) { return run(main, ""); }
+
+bool Script::console(bool (*run)(NoxVM *)) {
+    if (vm_ == nullptr) return true;
+    console_ = true;
+    bool more = run(vm_);
+    console_ = false;
+    return more;
+}
 
 NoxVM *Script::prepare(const std::filesystem::path &main) {
     std::string source;
