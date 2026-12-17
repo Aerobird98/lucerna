@@ -26,6 +26,10 @@
 // - One whose breed `keeps` a distance steps back from the hero while it
 //   has something to shoot (the archer, which `starts` with a bow).
 // - One whose breed `bursts` lets a gas out when it dies (the bloats).
+// - One whose breed has a `touch` does it to whatever it touches in a
+//   blow, given or taken (Game.touched): the acid mound's acid eats at
+//   the weapon or the hand that strikes it, the armour or the skin it
+//   strikes.
 // - One whose breed `swims` comes through deep water (see actions.Walk).
 // - One whose breed `breathes` gas as air takes no harm from any (the
 //   marsh troll).
@@ -157,6 +161,16 @@ def BREEDS = [
     flees = false, regen = 6, breathes = true, swims = true,
     carries = false, throws = false, knows = [], learns = [items = false, moves = []], curiosity = 0,
     moves = ["breath"]
+  ],
+  // Slow and weak, but it ruins what touches it, and leaves acid behind:
+  // better fought from afar, or with bare hands.
+  acidmound = [
+    glyph = "a", color = palette.green2,
+    hp = 15, strength = 8, accuracy = 70, defense = 10, damage = [1, 3], speed = 8,
+    depth = 5, group = [1, 1], asleep = 0.5, sight = 8, darkvision = 3,
+    flees = false, regen = 10, touch = "acid", bursts = [gas = "acid", volume = 60],
+    carries = false, throws = false, knows = [], learns = [items = false, moves = []], curiosity = 0,
+    moves = []
   ],
   // The bloats do no harm themselves (damage 0: such a one only comes
   // close); what they are full of does, when they burst.
