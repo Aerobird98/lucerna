@@ -47,7 +47,7 @@ def GAME = "avernus.game.";                     // and the actions of each, by i
 def KEPT = rules.pace.kept;                     // How many of them are kept.
 def SNAPSHOT_EVERY = rules.pace.snapshotEvery;  // Actions between two copies of the game, to go
 // back to in a replay and to load from.
-def VERSION = "0.117.1";  // A game saved by another version is not
+def VERSION = "0.118.0";  // A game saved by another version is not
 // played again: the same actions may not do the
 // same there.
 def SAVE_EVERY = rules.pace.saveEvery;    // Actions between two saves, besides on quitting.
@@ -821,17 +821,9 @@ class Game {
   fun smash(self, actor, x, y) {
     self.level->setTile(x, y, level.BROKEN);
     self->happen("smash", actor, nil);
-    var total = 0;
-    for cask in terrain.CASKS { total += cask.frequency; }
-    var roll = self.dice->int(1, total);
-    var held = nil;
-    for cask in terrain.CASKS {
-      roll -= cask.frequency;
-      if roll <= 0 {
-        held = cask;
-        break;
-      }
-    }
+    var weights = [];
+    for cask in terrain.CASKS { weights->push(cask.frequency); }
+    var held = terrain.CASKS[self.dice->weighted(weights)];
     var what = "empty";
     if held.item == true {
       what = "item";

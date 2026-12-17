@@ -300,21 +300,14 @@ def STREWN = [
 // The mood of a level of a depth (its key in MOODS), after one of the
 // mood `before` (nil: none).
 fun moodFor(dice, depth, last, before) {
-  var keys = [];
-  var total = 0;
+  var weights = [=];
   for key, mood in MOODS {
     if mood.depth != nil and (depth < mood.depth[0] or depth > mood.depth[1]) { continue; }
     if last and mood.last == false { continue; }
     if key == before and key != "plain" { continue; }
-    keys->push(key);
-    total += mood.frequency;
+    weights[key] = mood.frequency;
   }
-  var roll = dice->int(1, total);
-  for key in keys {
-    roll -= MOODS[key].frequency;
-    if roll <= 0 { return key; }
-  }
-  return "plain";
+  return dice->weighted(weights) or "plain";
 }
 
 // What the marks of a room drawn by hand (rooms.nox) are: the tile, and
@@ -421,25 +414,11 @@ class Level {
       for n in range(count) {
         // (Cut at an even column, a little off where an even share ends.)
         var to = if n == count - 1 { width } else { (width * (n + 1) \ count + dice->int(-rules.levels.cut, rules.levels.cut)) \ 2 * 2 };
-        var keys = [];
-        var total = 0;
         var shares = [=];
         for key, style in STYLES {
-          var share = style.frequency * (if like.styles != nil and like.styles[key] != nil { like.styles[key] } else { 1 });
-          if key == before or share <= 0 { continue; }
-          keys->push(key);
-          shares[key] = share;
-          total += share;
+          if key != before { shares[key] = style.frequency * (if like.styles != nil and like.styles[key] != nil { like.styles[key] } else { 1 }); }
         }
-        var roll = dice->float() * total;
-        before = keys[-1];
-        for key in keys {
-          roll -= shares[key];
-          if roll < 0 {
-            before = key;
-            break;
-          }
-        }
+        before = dice->weighted(shares);
         var style = STYLES[before];
         self.quarters->push([from, to - from, before]);
         parts->push([x = from, y = 0, width = to - from, height = height, roomSize = style.roomSize, winding = style.winding, caves = style.caves, planned = style.planned, group = before]);
