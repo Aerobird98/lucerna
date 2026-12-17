@@ -278,6 +278,44 @@ int rngPick(NoxVM *vm, int) {
     return 1;
 }
 
+// rng->weighted(weights): a key of a list or a map of weights, picked in
+// proportion to its weight (an index of a list); nil if no weight is above
+// 0. One roll, so any table of frequencies is picked from the same way.
+int rngWeighted(NoxVM *vm, int) {
+    Rng *rng = rngArg(vm, 1);
+    if (nox_has_error(vm)) return 0;
+    if (!nox_is_list(vm, 2) && !nox_is_map(vm, 2)) {
+        return nox_error_kind(vm, "argument", "rng->weighted takes a list or a map");
+    }
+    double total = 0;
+    int positive = 0;
+    nox_push_nil(vm);
+    while (nox_next(vm, 2)) {
+        if (!nox_is_number(vm, -1)) return nox_error_kind(vm, "argument", "rng->weighted: a weight is not a number");
+        double weight = nox_to_number(vm, -1);
+        if (weight > 0) {
+            total += weight;
+            positive++;
+        }
+        nox_pop(vm, 1);
+    }
+    if (positive == 0) {
+        nox_push_nil(vm);
+        return 1;
+    }
+    double roll = rng->unit() * total;
+    nox_push_nil(vm);
+    while (nox_next(vm, 2)) {
+        double weight = nox_to_number(vm, -1);
+        nox_pop(vm, 1);
+        if (weight <= 0) continue;
+        roll -= weight;
+        // (The last one with a weight, whatever the rounding left over.)
+        if (roll < 0 || --positive == 0) return 1;
+    }
+    return 0;
+}
+
 // rng->shuffle(list): shuffles the list in place and gives it back.
 int rngShuffle(NoxVM *vm, int) {
     Rng *rng = rngArg(vm, 1);
@@ -748,6 +786,7 @@ void openRl(NoxVM *vm) {
         {"float", rngFloat, 1, 1},
         {"chance", rngChance, 2, 2},
         {"pick", rngPick, 2, 2},
+        {"weighted", rngWeighted, 2, 2},
         {"shuffle", rngShuffle, 2, 2},
         {"save", rngSave, 1, 1},
         {"restore", rngRestore, 2, 2},

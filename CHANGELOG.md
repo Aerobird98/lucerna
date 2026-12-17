@@ -5,6 +5,11 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.118.0 (2026-12-17)
+
+- `rng->weighted(weights)`: a key of a list or a map of weights, picked in proportion to them (one roll; nil if no weight is above 0).
+- Avernus: every pick by frequency uses it (items, moods, styles, barrels, traps, and the breeds of a room, which were a list with each breed in it as many times as it weighs). The same odds, other rolls, so other games for a seed. Save "0.118.0"
+
 ## 0.117.3 (2026-12-17)
 
 - Avernus code: every place a Game Programming Patterns pattern is used names it in a comment (Type Object, Flyweight, Command, Observer, State, Game Loop); no rule changed.
