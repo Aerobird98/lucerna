@@ -47,7 +47,7 @@ def GAME = "avernus.game.";                     // and the actions of each, by i
 def KEPT = rules.pace.kept;                     // How many of them are kept.
 def SNAPSHOT_EVERY = rules.pace.snapshotEvery;  // Actions between two copies of the game, to go
 // back to in a replay and to load from.
-def VERSION = "0.111.0";  // A game saved by another version is not
+def VERSION = "0.112.0";  // A game saved by another version is not
 // played again: the same actions may not do the
 // same there.
 def SAVE_EVERY = rules.pace.saveEvery;    // Actions between two saves, besides on quitting.
@@ -492,13 +492,14 @@ class Game {
 
   // Puts an item in an actor's backpack, last. Whatever goes in or out,
   // the actor's load changes (see stats.refresh).
-  // What comes in numbers joins those of its kind; gives the item of the
-  // backpack it is now.
+  // What stacks joins those of its kind (items.stacks); gives the item
+  // of the backpack it is now.
   fun give(self, actor, item) {
-    if item.kind.count != nil {
+    if items.stacks(item.kind) {
       for other in actor.backpack {
         if other.key == item.key {
           other.count += item.count;
+          stats.refresh(actor);
           return other;
         }
       }
@@ -513,6 +514,19 @@ class Game {
     if actor.quiver == item { actor.quiver = nil; }
     if actor.ranged == item { actor.ranged = nil; }
     stats.refresh(actor);
+  }
+
+  // One of a heap of an actor's backpack, taken out of it: the heap is
+  // one the less, or gone with its last. What is used up, thrown, stolen
+  // or swept away goes one at a time.
+  fun part(self, actor, item) {
+    if item.count <= 1 {
+      self->take(actor, item);
+      return item;
+    }
+    item.count -= 1;
+    stats.refresh(actor);
+    return items.Item(item.key);
   }
 
   // Says what an actor did, if the hero is there to see it: "You drink",
@@ -672,7 +686,7 @@ class Game {
   // rules.items.slide steps. Changes nothing, so a choice may ask first.
   fun spot(self, item, x, y) {
     var there = self->itemAt(x, y);
-    if there != nil and item.kind.count != nil and there.key == item.key { return [x, y]; }
+    if there != nil and items.stacks(item.kind) and there.key == item.key { return [x, y]; }
     // What falls into deep water stays in it (and floats: see drift).
     var wet = self.level->tile(x, y) == level.DEEP;
     for far in range(rules.items.slide + 1) {
@@ -822,15 +836,16 @@ class Game {
   // what it was, if it can (see items.Lore).
   fun use(self, actor, item, target) {
     var kind = item.kind;
+    var sort = items.CATEGORIES[kind.category];
+    // No one eats who has no wound.
+    if kind.category == "food" and actor->whole() { return turn.fail(texts.get("message.item.whole")); }
+    // What is used up is one of its heap.
+    if sort.spent == true { item = self->part(actor, item); }
     var name = plain(item->name(self.lore));
     self->happen("uses", actor, [category = kind.category, name = kind.name or item.key]);
     match kind.category {
       "key" { return turn.fail(texts.get("message.item.key")); }
       "food" {
-        // Eaten, a piece at a time; no one eats who has no wound.
-        if actor->whole() { return turn.fail(texts.get("message.item.whole")); }
-        item.count -= 1;
-        if item.count <= 0 { self->take(actor, item); }
         self->befall(actor, kind);
         self->happen("eat", actor, nil);
         return turn.succeed();
@@ -881,7 +896,6 @@ class Game {
     }
     // A staff and a wand stay, a charge the less; a staff begins to get
     // it back.
-    var sort = items.CATEGORIES[kind.category];
     match kind.category {
       "staff" {
         if item.charges <= 0 { return turn.fail(texts.get("message.item.noCharge")); }
@@ -889,12 +903,11 @@ class Game {
         item.charges -= 1;
       }
       "wand" {
-        if item.count <= 0 { return turn.fail(texts.get("message.item.spent")); }
-        item.count -= 1;
+        if item.charges <= 0 { return turn.fail(texts.get("message.item.spent")); }
+        item.charges -= 1;
       }
     }
     var verb = texts.get("verb.%(sort.verb)");
-    if sort.spent == true { self->take(actor, item); }
     var news = self->witnessItem(actor, item, actor.x, actor.y);
     var known = if news { texts.fill("message.item.isKnown", [item = plain(item->name(self.lore))]) } else { "" };
     self->report(actor, texts.sentences([texts.fill("message.item.use.you", [verb = verb, name = name]), known]), texts.sentences([texts.fill("message.item.use.it", [Actor = actor.Name, verbs = texts.third(verb), name = name]), known]));
@@ -1395,13 +1408,7 @@ class Game {
     var path = flight.path;
     var hit = if #flight.hits > 0 { flight.hits[0] } else { nil };
     if #path == 0 { return turn.fail(texts.get("message.item.noThrow")); }
-    // One of those that come in numbers leaves the others in the pack.
-    if item.count > 1 and item.kind.category != "wand" {
-      item.count -= 1;
-      item = items.Item(item.key);
-    } else {
-      self->take(actor, item);
-    }
+    item = self->part(actor, item);
     var name = item->name(self.lore);
     self->told(actor, "message.item.throw", [name = name]);
     self->happen("throw", actor, [category = item.kind.category]);
@@ -1441,9 +1448,7 @@ class Game {
     if #path == 0 { return turn.fail(texts.get("message.item.noShot")); }
     self->happen("shoot", actor, [ammo = ammo.key]);
     var kind = ammo.kind;
-    ammo.count -= 1;
-    if ammo.count <= 0 { self->take(actor, ammo); }
-    var one = items.Item(ammo.key);
+    var one = self->part(actor, ammo);
     var name = one->name(self.lore);
     self->told(actor, "message.item.shoot", [name = name]);
     var end = path[-1];
@@ -1628,12 +1633,11 @@ class Game {
     if actor->swims() { return; }
     var loose = for item in actor.backpack { if not items.inUse(actor, item) { item } };
     if #loose == 0 or not self.dice->chance(rules.terrain.swept) { return; }
-    var item = self.dice->pick(loose);
-    self->take(actor, item);
+    var item = self->part(actor, self.dice->pick(loose));
     if self->place(item, actor.x, actor.y) {
       self->happen("robbed", actor, nil);
       var name = item->name(self.lore);
-      if actor == self.hero { self->say(texts.fill(if item.count > 1 { "message.floatAway.many" } else { "message.floatAway.one" }, [Item = texts.capital(name)])); }
+      if actor == self.hero { self->say(texts.fill("message.floatAway", [Item = texts.capital(name)])); }
     } else {
       self->give(actor, item);
     }

@@ -5,6 +5,10 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.112.0 (2026-12-17)
+
+- Avernus: potions and scrolls of a kind stack as arrows, stones, thrown weapons and meat did (`stacks` of `items.CATEGORIES`, `items.stacks`): one heap, one line of the backpack, "3 murky potions". What is drunk, read, eaten, thrown, shot, stolen or swept away by water goes one at a time (`Game.part`); what is dropped goes as a heap. A heap weighs as many times one as are in it (`items.weightOf`); one arrow, stone or thrown weapon weighs less, so a usual bundle weighs about what it did. A wand's charges are its `charges`, as a staff's, no longer its `count`. Save "0.112.0"; seeds 1-160: 94 won / 66 died (91 / 69 before)
+
 ## 0.111.2 (2026-12-17)
 
 - Avernus: a deed may ask for a thing more than once (`times` in `deeds.DEEDS`, counted in `noted.times`); those one deed of a kind gave too easily now ask for more: Troll slayer 5 trolls, A long arm 5 kills, Locksmith 2 locked chests, Own medicine 3 kills, Alchemist 3, Recovered 2 thieves. In the autopilot's games (seeds 41-120, Troll slayer and Locksmith 41-80): Troll slayer 55%, Recovered 54%, Alchemist 31%, Own medicine 26%, Locksmith 12%, A long arm 11%
