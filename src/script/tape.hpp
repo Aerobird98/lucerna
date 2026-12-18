@@ -105,7 +105,8 @@ class Recorder {
 // A monkey: input by chance, for a game to be played by nothing that
 // knows it (lucerna --monkey SEED). Each frame it may press a key (of
 // those games commonly read: letters, digits, arrows, the keypad, enter,
-// escape, ...) or use the pointer on a cell of the grid; the lines are
+// escape, ...), use the pointer on a cell of the grid, or now and then
+// show the grid on a display of another size or kind; the lines are
 // tape lines, so its run is recorded, and a failure leaves a proof like any
 // other. The same seed gives the same lines.
 class Monkey {

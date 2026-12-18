@@ -454,6 +454,7 @@ class Game {
     self.loop.onFail = fun(actor, why) { if actor == self.hero { self->say(why); } };
     self.loop.onAct = fun(actor) { self->acted(actor); };
     self.loop.onRound = fun() { self->round(); };
+    self.loop.place = fun(x, y) { return self->shown(x, y); };
   }
 
   // The number of the hero's next action.
@@ -1999,7 +2000,14 @@ class Game {
   }
 
   // From the level to the screen and back.
-  fun onScreen(self, x, y) { return [shape.sidebar + x - self.camera.x, shape.top + y - self.camera.y]; }
+  // The cell of the screen a cell of the level is shown on; nil when the
+  // view does not show it.
+  fun shown(self, x, y) {
+    var lx = x - self.camera.x;
+    var ly = y - self.camera.y;
+    if lx < 0 or ly < 0 or lx >= shape.width or ly >= shape.height { return nil; }
+    return [shape.sidebar + lx, shape.top + ly];
+  }
   fun onLevel(self, x, y) {
     var lx = x - shape.sidebar;
     var ly = y - shape.top;

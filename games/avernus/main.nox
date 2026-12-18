@@ -1271,8 +1271,8 @@ fun draw() {
   var catching = game.restoring or game.seek != nil;
   if catching { pointer = nil; } else { view.draw(game, shape.sidebar, shape.top, shape.width, shape.height, camera, math.floor(shimmer * 5)); }
   fun put(x, y, glyph, color, background) {
-    var at = game->onScreen(x, y);
-    screen.put(at[0], at[1], glyph, color, background);
+    var at = game->shown(x, y);
+    if at != nil { screen.put(at[0], at[1], glyph, color, background); }
   }
   // The way a click would take, Brogue style; when aiming, the way the
   // throw would fly instead.

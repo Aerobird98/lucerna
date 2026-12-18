@@ -21,17 +21,15 @@ def PACE = rules.pace.sight;
 // A sign on a cell of the level for a while, after a wait; nothing where
 // the cell is not on the screen.
 fun sign(game, x, y, glyph, color, wait, seconds) {
-  var at = game->onScreen(x, y);
-  if game->onLevel(at[0], at[1]) == nil { return; }
-  var one = turn.Missile([at], glyph, color, seconds);
+  if game->shown(x, y) == nil { return; }
+  var one = turn.Missile([[x, y]], glyph, color, seconds);
   one.wait = wait;
   game.loop->show(one);
 }
 
 // A cell lights up in a colour for a moment, after a wait.
 fun flash(game, x, y, color, wait) {
-  var at = game->onScreen(x, y);
-  var one = turn.Flash(at[0], at[1], color, rules.pace.flash);
+  var one = turn.Flash(x, y, color, rules.pace.flash);
   one.wait = wait;
   game.loop->show(one);
 }
@@ -50,7 +48,7 @@ fun drops(game, x0, y0, color) {
       // A drop stops at what stops a look, and out of sight.
       if x < 0 or y < 0 or x >= game.level.width or y >= game.level.height { break; }
       if level.solid(game.level->tile(x, y)) or game.seen->get(x, y) != 1 { break; }
-      path->push(game->onScreen(x, y));
+      path->push([x, y]);
     }
     if #path > 0 { game.loop->show(turn.Missile(path, "•", color, pace.frame)); }
   }
@@ -68,7 +66,7 @@ def SIGHTS = [
   // cast): its sign goes along the cells of a path, one every
   // rules.pace.flight seconds, after waiting `wait` seconds.
   flies = fun(game, actor, about) {
-    var missile = turn.Missile(for cell in about.path { game->onScreen(cell[0], cell[1]) }, about.glyph, about.color, rules.pace.flight);
+    var missile = turn.Missile(about.path, about.glyph, about.color, rules.pace.flight);
     missile.wait = about.wait;
     game.loop->show(missile);
   },
@@ -130,8 +128,7 @@ def SIGHTS = [
   teleported = fun(game, actor, about) {
     var from = about.from;
     if actor != game.hero and game.seen->get(from[0], from[1]) != 1 and not game->sees(actor) { return; }
-    var path = for cell in line(from[0], from[1], actor.x, actor.y) { game->onScreen(cell[0], cell[1]) };
-    path = for at in path { if game->onLevel(at[0], at[1]) != nil { at } };
+    var path = for cell in line(from[0], from[1], actor.x, actor.y) { if game->shown(cell[0], cell[1]) != nil { cell } };
     if #path == 0 { return; }
     var colors = [palette.sky3, palette.blue3, palette.violet3, palette.grey4];
     for i, color in colors {
@@ -144,10 +141,9 @@ def SIGHTS = [
   mapped = fun(game, actor, about) {
     var cells = [];
     for cell in about.cells {
-      var at = game->onScreen(cell[0], cell[1]);
-      if game->onLevel(at[0], at[1]) == nil { continue; }
+      if game->shown(cell[0], cell[1]) == nil { continue; }
       var far = level.steps(actor.x, actor.y, cell[0], cell[1]);
-      cells->push([at[0], at[1], math.min(PACE.map, far * PACE.mapStep)]);
+      cells->push([cell[0], cell[1], math.min(PACE.map, far * PACE.mapStep)]);
     }
     if #cells > 0 { game.loop->show(turn.Curtain(cells)); }
   },

@@ -25,6 +25,7 @@
 #include "core/animation.hpp"
 #include "core/color.hpp"
 #include "core/grid.hpp"
+#include "core/overdraw.hpp"
 #include "core/pad.hpp"
 #include "core/pointer.hpp"
 #include "core/rl.hpp"
@@ -669,6 +670,26 @@ static std::pair<Field, Field> map(const std::vector<std::string> &rows) {
     return {cost, opaque};
 }
 
+// Drawing that is likely a mistake: off the grid, or text over text.
+static void testOverdraw() {
+    Overdraw drawn;
+    drawn.begin(10, 3);
+    CHECK(drawn.put(9, 2).empty());
+    CHECK(drawn.put(10, 0) == "put off the grid at 10,0");
+    CHECK(drawn.print(0, 0, U"hello", false).empty());
+    CHECK(drawn.print(8, 1, U"abc", false) == "text off the grid at 8,1: abc");
+    // Spaces cover nothing; a background of its own covers what is there.
+    CHECK(drawn.print(5, 0, U" ok", false).empty());
+    CHECK(drawn.print(3, 0, U"xy", false) == "text over text at 3,0: xy over hello");
+    CHECK(drawn.print(0, 0, U"zz", true).empty());
+    // A fill takes the texts away, and so does a new picture.
+    CHECK(drawn.fill(0, 0, 10, 1).empty());
+    CHECK(drawn.print(0, 0, U"again", false).empty());
+    CHECK(drawn.fill(5, 2, 6, 1) == "fill off the grid at 5,2 6x1");
+    drawn.begin(10, 3);
+    CHECK(drawn.print(0, 0, U"again", false).empty());
+}
+
 static void testTape() {
     for (const std::string &bytes : std::vector<std::string>{"", "a", "ab", "abc", "abcd", std::string("\0\xff\x10 x", 5)}) {
         CHECK(fromBase64(toBase64(bytes)) == bytes);
@@ -949,6 +970,7 @@ int main(int argc, char **argv) {
     testUtf8();
     testGrid();
     testRl();
+    testOverdraw();
     testTape();
     testDungeon();
     testPointer();

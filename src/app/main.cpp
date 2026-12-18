@@ -740,6 +740,8 @@ int play(const Options &options) {
         View view(renderer, *builtin);
         Script script(grid);
         script.setStepLimit(kStepLimit);
+        // A run that checks the game fails on drawing that is likely a mistake.
+        script.setStrict(options.frames >= 0 || options.proofOnly || options.monkey.has_value());
         script.setProfile(options.profile);
         script.setCoverage(options.coverage);
         script.setDebug(options.debug);

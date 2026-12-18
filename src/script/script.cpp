@@ -469,6 +469,7 @@ void Script::releaseCallbacks() {
 
 bool Script::draw() {
     if (failed() || callbacks_.draw == nullptr) return true;
+    overdraw_.begin(grid_.cols(), grid_.rows());
     nox_push_ref(vm_, callbacks_.draw);
     return call(0);
 }
@@ -679,7 +680,20 @@ int Script::screenClear(NoxVM *vm, int argc) {
     std::optional<Color> bg = colorArg(vm, 1, argc);
     if (nox_has_error(vm)) return 0;
     of(vm).grid_.clear(bg.value_or(kBlack));
+    of(vm).overdraw_.clear();
     return 0;
+}
+
+Overdraw &Script::drawn() {
+    // (A grid opened anew since the picture began is a new picture.)
+    if (!overdraw_.fits(grid_.cols(), grid_.rows())) overdraw_.begin(grid_.cols(), grid_.rows());
+    return overdraw_;
+}
+
+bool Script::drawnWrong(NoxVM *vm, const std::string &fault) {
+    if (fault.empty()) return false;
+    nox_error_kind(vm, "screen", "%s", fault.c_str());
+    return true;
 }
 
 // screen.put(x, y, glyph, fg?, bg?): a colour left out keeps the cell's.
@@ -692,7 +706,9 @@ int Script::screenPut(NoxVM *vm, int argc) {
     std::optional<Color> fg = colorArg(vm, 4, argc);
     std::optional<Color> bg = colorArg(vm, 5, argc);
     if (nox_has_error(vm)) return 0;
-    Grid &grid = of(vm).grid_;
+    Script &script = of(vm);
+    Grid &grid = script.grid_;
+    if (script.strict_ && drawnWrong(vm, script.drawn().put(x, y))) return 0;
     if (keep) {
         if (x < 0 || y < 0 || x >= grid.cols() || y >= grid.rows()) return 0;
         glyph = grid.at(x, y).glyph;
@@ -710,7 +726,10 @@ int Script::screenPrint(NoxVM *vm, int argc) {
     std::optional<Color> fg = colorArg(vm, 4, argc);
     std::optional<Color> bg = colorArg(vm, 5, argc);
     if (nox_has_error(vm)) return 0;
-    int written = of(vm).grid_.print(x, y, decodeUtf8(std::string_view(text, length)), fg, bg);
+    Script &script = of(vm);
+    std::u32string decoded = decodeUtf8(std::string_view(text, length));
+    if (script.strict_ && drawnWrong(vm, script.drawn().print(x, y, decoded, bg.has_value()))) return 0;
+    int written = script.grid_.print(x, y, decoded, fg, bg);
     nox_push_number(vm, written);
     return 1;
 }
@@ -725,7 +744,9 @@ int Script::screenFill(NoxVM *vm, int argc) {
     std::optional<Color> fg = colorArg(vm, 6, argc);
     std::optional<Color> bg = colorArg(vm, 7, argc);
     if (nox_has_error(vm)) return 0;
-    of(vm).grid_.fill(x, y, width, height, glyph, fg, bg);
+    Script &script = of(vm);
+    if (script.strict_ && drawnWrong(vm, script.drawn().fill(x, y, width, height))) return 0;
+    script.grid_.fill(x, y, width, height, glyph, fg, bg);
     return 0;
 }
 

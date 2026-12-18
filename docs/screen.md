@@ -46,7 +46,12 @@ screen.run([
 
 Cells are counted from 0, from the top left. A glyph the font does not
 have is drawn as `?`. What falls outside the grid
-is cut off. A colour is `"#rrggbb"`, `"#rgb"` or a number `0xrrggbb`; a
+is cut off, as a game plays; a run that checks the game (`--frames`,
+`--proof`, `--monkey`, see [proofs](proofs.md)) fails instead on what is
+likely a mistake: anything written off the grid, and text over text drawn
+in the same picture that has no background of its own (an error of kind
+`"screen"`, at the line that drew it). `screen.clear` and `screen.fill`
+take the texts under them away. A colour is `"#rrggbb"`, `"#rgb"` or a number `0xrrggbb`; a
 colour left out (or `nil`) keeps the one the cell has, so a glyph can be
 put on a background painted before.
 
