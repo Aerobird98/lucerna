@@ -1080,7 +1080,7 @@ int play(const Options &options) {
                 }
 #endif
                 if (monkey && !script.failed()) {
-                    for (const std::string &line : monkey->frame(grid.cols(), grid.rows())) give(line);
+                    for (const std::string &line : monkey->frame(grid.cols(), grid.rows(), script.offers() ? Monkey::Offers([&script] { return script.offered(); }) : nullptr)) give(line);
                     seconds = 1.0 / 60;  // Its frames take no time of their own.
                 }
                 give(tape::frame(seconds));
