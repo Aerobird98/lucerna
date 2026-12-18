@@ -391,10 +391,11 @@ the game and of the engine's library, so an editor (such as VS Code with
 Coverage Gutters) can mark the lines no game reached, and it prints how
 much of each file ran: rules that never come into play, or dead code.
 
-`tools/classes.py` reads the sources and fails if a class could not be
-found by a saved game: a snapshot names the class of each object, and
-`classes()` of `play.nox` looks for it in what the modules it lists
-return. The checks of every pull request run it, beside `tools/texts.py`.
+A snapshot names the class of each object by its module (`play.Game`),
+which Nox finds again by itself, and holds the game's static data (the
+tables in capitals, see `play.KNOWN`) by name, so a loaded monster
+points at its breed itself. `tools/texts.py` checks every text the game
+asks for; the checks of every pull request run it.
 
 A game that went wrong becomes a test: `tools/bug.py NAME` writes
 `bug_NAME_test.nox` from the saved game (`avernus.save` in the game's

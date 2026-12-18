@@ -58,6 +58,25 @@ def AMBIENT = palette.shade;              // The light that is everywhere, too d
 def FAR = rules.senses.far;               // No one sees farther than this.
 def SPILL = rules.terrain.spill;          // How much gas a potion lets out.
 
+// The game's static data (each module's tables in capitals, and what
+// they hold, as `items.KINDS` and `items.KINDS.sword`), which a copy of
+// a game shares rather than copies (see clone and serial): a monster in a
+// snapshot still points at its breed itself.
+fun known() {
+  var found = [=];
+  for name, module in [level = level, actions = actions, autopilot = autopilot, tactics = tactics, monsters = monsters, machines = machines, items = items, effects = effects, stats = stats, magic = magic, runics = runics, terrain = terrain, moves = moves, ui = ui, rules = rules, events = events, sights = sights, sounds = sounds] {
+    for key, value in module {
+      if key != key->upper() or type(value) not in ["list", "map"] { continue; }
+      found["%(name).%(key)"] = value;
+      for inner, held in value {
+        if type(held) in ["list", "map", "object"] { found["%(name).%(key).%(inner)"] = held; }
+      }
+    }
+  }
+  return found;
+}
+def KNOWN = known();
+
 // The games gone by that this version can play again, newest first: each
 // [id, version, what, turns], its actions in a file of its own.
 fun past() {
@@ -471,7 +490,7 @@ class Game {
     var copy = self->snapshot();
     self.snapshots["%(at)"] = copy;
     if not self.watching {
-      store.write(SNAPSHOT, serial.encode([version = VERSION, seed = self.seed, at = at, game = copy]));
+      store.write(SNAPSHOT, serial.encode([version = VERSION, seed = self.seed, at = at, game = copy], KNOWN));
     }
   }
 
@@ -489,7 +508,7 @@ class Game {
     self.waypoints = [=];
     self._toHero = nil;
     self._safety = nil;
-    var copy = clone(self);
+    var copy = clone(self, KNOWN);
     copy.loop->detach();
     self.record = kept.record;
     self.replay = kept.replay;
@@ -2091,39 +2110,13 @@ fun unwatched(seed, start) {
   return game;
 }
 
-// Every class a snapshot may hold an object of, by name (see serial):
-// this module's own, and those of the modules it plays with. The
-// engine's (turn) come first, and a class of the game may take the name
-// of the one it builds on (stats.Actor of turn.Actor): no bare object
-// of that is ever held. Two classes of the game must not share a name.
-fun classes() {
-  var engine = [=];
-  for value in turn->values() {
-    if value is "class" { engine[str(value)[6:]] = value; }
-  }
-  var found = [Game = Game, Hero = Hero, Played = Played];
-  for module in [level, actions, autopilot, monsters, items, stats, magic, runics, terrain, moves, ui] {
-    for value in module->values() {
-      if value is "class" {
-        var name = str(value)[6:];
-        assert(found[name] == nil or found[name] == value, "two classes are named %(name): a snapshot could not tell them apart");
-        found[name] = value;
-      }
-    }
-  }
-  for name, value in engine {
-    if found[name] == nil { found[name] = value; }
-  }
-  return found;
-}
-
 // The game again from a snapshot (see Game.keep), at its action, with the
 // actions so far. How it was played when the snapshot was taken
 // (restored, watched, sought in) is not the game's: the caller says how
 // it goes on. (A snapshot taken while a saved game was restored, once
 // watched, restored itself and lost the replay's actions.)
 fun fromSnapshot(snapshot, actions) {
-  var game = clone(snapshot);
+  var game = clone(snapshot, KNOWN);
   game->wire();
   game.loop->restart();
   game.record = actions[:game.next];
@@ -2151,6 +2144,6 @@ fun again(seed, start, actions) {
 }
 
 return [
-  Game = Game, unwatched = unwatched, again = again, fromSnapshot = fromSnapshot, classes = classes, Hero = Hero, Played = Played, past = past, archive = archive,
+  Game = Game, unwatched = unwatched, again = again, fromSnapshot = fromSnapshot, KNOWN = KNOWN, Hero = Hero, Played = Played, past = past, archive = archive,
   VERSION = VERSION, SAVE = SAVE, SNAPSHOT = SNAPSHOT, GAME = GAME, THROW_RANGE = THROW_RANGE, WATCH_SPEED = WATCH_SPEED
 ];

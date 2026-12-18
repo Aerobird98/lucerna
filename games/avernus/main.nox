@@ -212,7 +212,7 @@ fun loadSnapshot(saved) {
   var text = store.read(SNAPSHOT);
   if text == nil { return nil; }
   var kept = nil;
-  try { kept = serial.decode(text, play.classes()); } else e { return nil; }
+  try { kept = serial.decode(text, play.KNOWN); } else e { return nil; }
   if type(kept) != "map" or kept.version != VERSION or kept.seed != saved.seed or type(kept.at) != "number" or kept.at > #saved.actions or not (kept.game is Game) {
     return nil;
   }
