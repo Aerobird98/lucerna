@@ -737,9 +737,10 @@ int play(const Options &options) {
     // should be the same can be compared.
     std::uint64_t screens = 14695981039346656037ULL;
     bool tested = false;
-    // --screens: that number after every frame, and every so many frames
-    // the screen itself, to find where two such runs parted.
+    // --screens: that number after every frame, and the screen's text
+    // whenever it changed, to find where two such runs parted.
     std::ofstream screensFile;
+    std::uint64_t lastShown = 0;  // The last screen written whole.
     if (!options.screens.empty()) screensFile.open(options.screens, std::ios::binary);
     while (more) {
         more = false;
@@ -1093,11 +1094,12 @@ int play(const Options &options) {
             }
             screens = grid.hash(screens);
             if (screensFile) {
-                constexpr long kShownEvery = 250;
                 char hex[17];
                 std::snprintf(hex, sizeof hex, "%016llx", static_cast<unsigned long long>(screens));
                 screensFile << frame << " " << hex << "\n";
-                if (frame % kShownEvery == 0) {
+                std::uint64_t shown = grid.hash(14695981039346656037ULL);
+                if (shown != lastShown) {
+                    lastShown = shown;
                     std::istringstream rows(grid.text());
                     for (std::string row; std::getline(rows, row);) screensFile << "| " << row << "\n";
                 }
