@@ -1,8 +1,9 @@
 // What must hold of a game between two steps, whatever happened in it:
-// the tests, the games played unwatched (sim.nox) and a debugged game
-// look at it after every step, so a rule broken anywhere shows where it
-// broke, not where it was noticed. Each is a short text: what is wrong,
-// and of whom.
+// every step looks at it (Game.step), played, watched, tested or
+// simulated, so a rule broken anywhere shows where it broke, not where it
+// was noticed, and a failure leaves a proof (docs/proofs.md). Each is a
+// short text: what is wrong, and of whom.
+import level;
 
 // The faults of a game as it is now; an empty list if there are none.
 fun faults(game) {
@@ -10,8 +11,10 @@ fun faults(game) {
   var map = game.level;
   var hero = game.hero;
   if not hero->alive() and not game.over { found->push("the hero is dead and the game goes on"); }
-  // Everyone alive stands on the level, where it may be by how it goes,
-  // and no two on one cell (one under the water is not in the way).
+  // Everyone alive stands on the level, where it may be: deep water takes
+  // anyone (the hero wades in, others are hurled there, and all swim or
+  // drown), a chasm only one that floats; and no two on one cell (one
+  // under the water is not in the way).
   var at = [=];
   var actors = [hero] .. game.monsters;
   for actor in actors {
@@ -22,7 +25,10 @@ fun faults(game) {
       found->push("%(name) is off the level");
       continue;
     }
-    if not map->open(actor.x, actor.y, actor->way()) { found->push("%(name) stands where it cannot be"); }
+    var tile = map->tile(actor.x, actor.y);
+    if not map->passable(actor.x, actor.y) and tile != level.DEEP and not (tile == level.CHASM and actor->floats()) {
+      found->push("%(name) stands where it cannot be (%(level.TILES[tile].key))");
+    }
     if actor.submerged { continue; }
     var key = "%(actor.x),%(actor.y)";
     if at[key] != nil { found->push("%(name) shares its cell with %(at[key])"); }

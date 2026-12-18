@@ -69,6 +69,10 @@ class Script {
     // What the close callback of the one before kept, the new one finds
     // in screen.kept().
     bool reload();
+    // The game left and started again, as when the program is quit and
+    // opened anew: its close callback saves, and the main script starts
+    // with nothing kept (what a monkey does when the game quits).
+    bool restart();
     // The game is about to be dropped (the window closes, the game quits
     // or is loaded again): calls its close callback, which saves what it
     // must not lose, a failed script's too (its first error stands).

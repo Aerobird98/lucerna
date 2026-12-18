@@ -1,6 +1,6 @@
 // The Lucerna program: an SDL3 window that runs a game written in Nox.
 //
-//   lucerna [game] [--frames N] [--store DIR] [--replay PROOF | --proof PROOF]
+//   lucerna [game] [--frames N] [--store DIR] [--replay PROOF | --proof PROOF | --monkey SEED]
 //   lucerna pack FOLDER [FILE.lucerna]
 //   lucerna fuse FILE.lucerna PROGRAM
 //
@@ -17,6 +17,7 @@
 // error screen offers to save it elsewhere. --replay plays a proof again
 // and goes on from where it ends; --proof plays it to its end and quits,
 // failing if the script fails (a test that holds until the bug is fixed).
+// --monkey plays the game by chance (tape.hpp's Monkey) until it fails.
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_main.h>
 
@@ -75,6 +76,7 @@ struct Options {
     std::string fontPicture;         // Write the built-in font there and quit.
     std::filesystem::path replay;    // A proof to play again (tape.hpp).
     bool proofOnly = false;          // And quit at its end (--proof).
+    std::optional<std::uint64_t> monkey;  // Played by chance from this seed (--monkey).
 };
 
 bool parseArgs(int argc, char **argv, Options &options) {
@@ -94,6 +96,8 @@ bool parseArgs(int argc, char **argv, Options &options) {
         } else if ((arg == "--replay" || arg == "--proof") && i + 1 < argc) {
             options.replay = argv[++i];
             options.proofOnly = arg == "--proof";
+        } else if (arg == "--monkey" && i + 1 < argc) {
+            options.monkey = std::strtoull(argv[++i], nullptr, 10);
         } else if (arg == "--font-picture" && i + 1 < argc) {
             options.fontPicture = argv[++i];
         } else if (!arg.empty() && arg[0] != '-' && !haveMain) {
@@ -297,7 +301,7 @@ static void setIcon(SDL_Window *window) {
 }
 
 constexpr const char *kUsage =
-    "usage: lucerna [game] [--frames N] [--store DIR] [--replay PROOF | --proof PROOF] [--profile] [--coverage FILE] [--debug]\n"
+    "usage: lucerna [game] [--frames N] [--store DIR] [--replay PROOF | --proof PROOF | --monkey SEED] [--profile] [--coverage FILE] [--debug]\n"
     "       lucerna --dap\n"
     "       lucerna --test FILE[:NAME]...\n"
     "       lucerna pack FOLDER [FILE.lucerna]\n"
@@ -685,8 +689,9 @@ int play(const Options &options) {
         SDL_Quit();
         return 1;
     }
-    // A proof's frames carry their own times, so it runs as fast as it can.
-    SDL_SetRenderVSync(renderer, options.proofOnly ? 0 : 1);
+    // A proof's frames carry their own times, and so do a monkey's, so
+    // they run as fast as they can.
+    SDL_SetRenderVSync(renderer, options.proofOnly || options.monkey ? 0 : 1);
     setIcon(window);
 
     // A proof to play again: its store, as the run began, in a folder of
@@ -763,10 +768,15 @@ int play(const Options &options) {
         // The black box of this run; a proof played again is not recorded.
         // What the run before left is kept, however it ended: a crash of
         // the program leaves its box.
+        // A run for a test: it leaves nothing behind and fails when the script does.
+        const bool testRun = options.frames >= 0 || options.proofOnly || options.monkey.has_value();
         Recorder box;
         if (proof) {
             script.setEntropySeed(proof->entropy);
-        } else if (!store.empty() && !source.launcher) {
+        } else if (options.monkey) {
+            script.setEntropySeed(*options.monkey);  // The same seed, the same run.
+        }
+        if (!proof && !store.empty() && !source.launcher) {
             std::error_code failed;
             if (std::filesystem::exists(store / kBox, failed)) {
                 std::filesystem::create_directories(store / kProofs, failed);
@@ -780,6 +790,8 @@ int play(const Options &options) {
             tape::feed(script, line);
         };
         std::size_t taped = 0;  // The proof's next line.
+        std::optional<Monkey> monkey;
+        if (options.monkey) monkey.emplace(*options.monkey);
         // Shows the font, the tiles and the size of grid the script asked
         // for; the built-in font if its own cannot be read, and no tiles if
         // they cannot.
@@ -1008,9 +1020,16 @@ int play(const Options &options) {
                     closed = true;
                 }
 #endif
+                if (monkey && !script.failed()) {
+                    for (const std::string &line : monkey->frame(grid.cols(), grid.rows())) give(line);
+                    seconds = 1.0 / 60;  // Its frames take no time of their own.
+                }
                 give(tape::frame(seconds));
             }
             audio.update();
+            // A game a monkey plays never ends: it is started again, as if
+            // the program were opened anew.
+            if (monkey && script.quitRequested() && !script.failed()) give(tape::restart());
             if (script.quitRequested() || !script.runRequested().empty()) running = false;
 
             if (script.config() != shown) {
@@ -1019,7 +1038,10 @@ int play(const Options &options) {
             }
             if (script.failed() && !failedBefore && box.recording()) {
                 proved = keepProof(box, store, source.name, script.error());
+                if (testRun && !proved.empty()) std::cerr << "lucerna: proof kept in " << proved.string() << "\n";
             }
+            // A monkey's run ends where it fails.
+            if (monkey && script.failed()) running = false;
             if (!script.failed()) proved.clear();
             failedBefore = script.failed();
             if (script.failed()) {
@@ -1035,10 +1057,10 @@ int play(const Options &options) {
         }
         // The game is left: it saves what it must not lose. (A test run
         // leaves nothing behind.)
-        if (options.frames < 0 && !options.proofOnly) script.closing();
+        if (!testRun) script.closing();
         box.end();
-        // A test run (--frames, --proof) fails when the script does.
-        if ((options.frames >= 0 || options.proofOnly) && script.failed()) status = 1;
+        // A test run fails when the script does.
+        if (testRun && script.failed()) status = 1;
         if (options.proofOnly) {
             if (taped < proof->tape.size()) {
                 std::cerr << "lucerna: the proof stopped at line " << taped << " of its tape\n";

@@ -5,6 +5,14 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.124.0 (2026-12-18)
+
+- `lucerna GAME --monkey SEED` plays a game by chance: keys games commonly read and the pointer on cells of the grid, about one thing in four frames of 1/60 s, as fast as it can; the same seed is the same run. It is recorded like any run, so where it fails it stops with status 1 and leaves its proof. `tests/monkey.sh` plays seed after seed for so many seconds and gathers the proofs.
+- CI plays Avernus so for three minutes on every change (seeds 1 on) and for an hour each day (a new daily run of the linux job); the proofs of failed runs are an artifact.
+- Avernus, found by the monkey: a creature a machine put on its site stood, now and then, where a chest or a statue came after it. What is strewn (`Level.strew(dice, taken)`) and the tiles of a later machine keep off the cells of creatures already there. Test `testNoOneStandsWhereALaterThingCame`.
+- The invariants say that anyone may be in deep water (the hero wades in, others are hurled there; all swim or drown) and only one that floats over a chasm, and which tile a misplaced creature stands on.
+- Avernus: every step of a game checks its invariants (`Game.step`), played, watched, restored or tested, not only the games played unwatched, so a broken rule fails where it broke and leaves a proof.
+
 ## 0.123.0 (2026-12-18)
 
 - Proofs ([docs/proofs.md](docs/proofs.md)): the engine writes down everything a game is given (window size, keys, pointer, F5, frame times) with the game's files as the run began and the seed of unseeded `rl.rng()`, into `.box` in the store, removed when the game quits. A failure keeps it as a proof in `.proofs` (the last ten); a program that stopped without quitting leaves `<game>-before.proof` the next time.
