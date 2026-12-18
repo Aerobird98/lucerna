@@ -79,7 +79,7 @@ add_custom_command(
 add_library(lucerna_script STATIC src/script/script.cpp src/script/rl.cpp src/script/tape.cpp
     ${CMAKE_CURRENT_BINARY_DIR}/library.cpp)
 target_include_directories(lucerna_script PRIVATE src)
-target_link_libraries(lucerna_script PUBLIC lucerna_core PRIVATE nox::nox)
+target_link_libraries(lucerna_script PUBLIC lucerna_core PRIVATE nox::nox lucerna_pack)
 target_compile_options(lucerna_script PRIVATE ${LUCERNA_WARNINGS})
 
 # The font: pixel fonts and the glyph atlas. Knows nothing of SDL.
