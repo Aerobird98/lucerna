@@ -5,6 +5,10 @@ on:
     branches: [master]
     tags: ['v*']
   pull_request:
+  # Each day: the game played by chance for an hour (the linux job).
+  schedule:
+    - cron: '17 3 * * *'
+  workflow_dispatch:
 
 jobs:
   linux:
@@ -38,6 +42,22 @@ jobs:
       - run: cmake -B build
       - run: cmake --build build -j4
       - run: ctest --test-dir build --output-on-failure
+      # The game played by chance (tests/monkey.sh): three minutes from the
+      # same seeds on every change, an hour from the day's own each day. A
+      # run that fails leaves its proof (docs/proofs.md) as an artifact.
+      - name: Play Avernus by chance
+        run: |
+          if [ "${{ github.event_name }}" = schedule ]; then
+            tests/monkey.sh build/lucerna games/avernus 3600 $(( $(date +%s) / 86400 * 1000 )) monkey
+          else
+            tests/monkey.sh build/lucerna games/avernus 180 1 monkey
+          fi
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: monkey-proofs
+          path: monkey/proofs
+          if-no-files-found: ignore
       # Every text the game asks for is in texts.nox, with its values.
       - run: python3 games/avernus/tools/texts.py
       # Every class a saved game may name is one its module gives out.
@@ -74,6 +94,7 @@ jobs:
           path: dist/*
 
   windows:
+    if: github.event_name != 'schedule'
     runs-on: windows-latest
     defaults:
       run:
@@ -121,6 +142,7 @@ jobs:
 
   # macOS is not a target: this only checks that it still builds.
   macos:
+    if: github.event_name != 'schedule'
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
@@ -135,6 +157,7 @@ jobs:
   # shows the games it is given and opens .lucerna files, and the example
   # game, made of the same package as everywhere else.
   android:
+    if: github.event_name != 'schedule'
     needs: linux
     runs-on: ubuntu-24.04
     steps:

@@ -11,6 +11,7 @@
 //   frame SECONDS            a frame: update(SECONDS), then draw(); the
 //                            seconds to 1/10000, live too (see frame())
 //   reload                   the scripts loaded again (F5)
+//   restart                  the game quit and started anew (Script::restart)
 //
 // A proof is a text file of lines too: a header (`lucerna proof 1`), then
 // `version`, `game`, `entropy` (Script::entropySeed), `file NAME BASE64`
@@ -49,6 +50,7 @@ std::string display(const Display &display);
 // the same number whether it runs or is played again.
 std::string frame(double seconds);
 std::string reload();
+std::string restart();
 
 // Gives the script one line of a tape. False for a line that is none.
 bool feed(Script &script, std::string_view line);
@@ -98,6 +100,24 @@ class Recorder {
     std::string frame_;  // The frame line held back, and how many in a row.
     long frames_ = 0;
     long since_ = 0;     // Frames since the last flush.
+};
+
+// A monkey: input by chance, for a game to be played by nothing that
+// knows it (lucerna --monkey SEED). Each frame it may press a key (of
+// those games commonly read: letters, digits, arrows, the keypad, enter,
+// escape, ...) or use the pointer on a cell of the grid; the lines are
+// tape lines, so its run is recorded, and a failure leaves a proof like any
+// other. The same seed gives the same lines.
+class Monkey {
+   public:
+    explicit Monkey(std::uint64_t seed) : state_(seed) {}
+    // What it does in a frame of a grid of cols x rows; often nothing.
+    std::vector<std::string> frame(int cols, int rows);
+
+   private:
+    std::uint64_t next();
+    int below(int n) { return static_cast<int>(next() % static_cast<std::uint64_t>(n)); }
+    std::uint64_t state_;
 };
 
 // Base64, for the bytes of a file on one line.

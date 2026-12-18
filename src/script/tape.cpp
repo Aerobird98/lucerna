@@ -43,6 +43,8 @@ std::string frame(double seconds) {
 
 std::string reload() { return "reload"; }
 
+std::string restart() { return "restart"; }
+
 bool feed(Script &script, std::string_view line) {
     std::istringstream words{std::string(line)};
     std::string word;
@@ -84,6 +86,8 @@ bool feed(Script &script, std::string_view line) {
         script.draw();
     } else if (word == "reload") {
         script.reload();
+    } else if (word == "restart") {
+        script.restart();
     } else {
         return false;
     }
@@ -366,6 +370,49 @@ long Proof::frames() const {
     long count = 0;
     for (const std::string &line : tape) count += line.rfind("frame ", 0) == 0;
     return count;
+}
+
+std::uint64_t Monkey::next() {
+    // SplitMix64, as Script::entropy.
+    std::uint64_t z = (state_ += 0x9E3779B97F4A7C15ULL);
+    z = (z ^ (z >> 30)) * 0xBF58476D1CE4E5B9ULL;
+    z = (z ^ (z >> 27)) * 0x94D049BB133111EBULL;
+    return z ^ (z >> 31);
+}
+
+std::vector<std::string> Monkey::frame(int cols, int rows) {
+    static const std::vector<std::string> kKeys = [] {
+        std::vector<std::string> keys = {"up", "down", "left", "right", "enter", "escape", "space", "tab",
+                                         "backspace", "pageup", "pagedown", "home", "end", ".", ",", "/",
+                                         "shift+.", "shift+,", "shift+/", "f1"};
+        for (char c = 'a'; c <= 'z'; c++) {
+            keys.emplace_back(1, c);
+            keys.push_back("shift+" + std::string(1, c));
+        }
+        for (char c = '0'; c <= '9'; c++) keys.emplace_back(1, c);
+        for (char c = '1'; c <= '9'; c++) keys.push_back("keypad_" + std::string(1, c));
+        return keys;
+    }();
+    std::vector<std::string> lines;
+    // About one thing in four frames: as fast as a game is played, slow
+    // enough for it to answer.
+    if (below(4) != 0 || cols <= 0 || rows <= 0) return lines;
+    int roll = below(100);
+    int x = below(cols);
+    int y = below(rows);
+    if (roll < 70) {
+        lines.push_back(tape::key(kKeys[static_cast<std::size_t>(below(static_cast<int>(kKeys.size())))]));
+    } else if (roll < 85) {
+        lines.push_back(tape::hover(x, y));
+        lines.push_back(tape::click(x, y, below(4) == 0 ? "right" : "left"));
+    } else if (roll < 93) {
+        lines.push_back(tape::hover(x, y));
+    } else if (roll < 97) {
+        lines.push_back(tape::hold(x, y));
+    } else {
+        lines.push_back(tape::drag(x, y, below(cols), below(rows)));
+    }
+    return lines;
 }
 
 }  // namespace lucerna

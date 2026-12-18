@@ -141,7 +141,7 @@ version of its rules) ends there, with a message.
 | `items.nox`, `effects.nox`, `magic.nox`, `runics.nox` | The kinds of items and what goes for a whole category; what an item does beyond a condition, a gas or a bolt, a function a kind; prefixes and suffixes; what runics do. |
 | `stats.nox`, `moves.nox` | What the hero and a monster have in common (`Actor`), what an actor is made of and the conditions; the moves. |
 | `actions.nox`, `terrain.nox` | What actors do; gas, fire and traps. |
-| `invariants.nox` | What must hold of a game between two steps; the tests and the games played unwatched check it after every step. |
+| `invariants.nox` | What must hold of a game between two steps; every step checks it (`Game.step`), so a broken rule fails where it broke and leaves a proof. |
 | `autopilot.nox`, `sim.nox` | The pilots that play for the hero; many games played unwatched, to measure. |
 | `view.nox` | How the level of a game shows on the screen, in any part of the grid: in sight in its colours and its light, remembered in grey. |
 | `backdrop.nox` | What is behind the title: a game with no hero in it, seen through all its creatures at once. |

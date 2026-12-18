@@ -335,7 +335,8 @@ fun place(plan, site, feature, machine) {
     }
     return true;
   }
-  var spots = PLACES[feature.where](plan, site, feature);
+  // A tile comes only where no creature of a machine built before stands.
+  var spots = for spot in PLACES[feature.where](plan, site, feature) { if feature.tile == nil or game->actorAt(spot[0], spot[1]) == nil { spot } };
   for spot in spots {
     if feature.mark != nil { map.marks[spot[1] * map.width + spot[0]] = feature.mark; }
     if feature.tile != nil {
