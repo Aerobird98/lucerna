@@ -512,7 +512,7 @@ void askWhereToSave(SDL_Window *window, const std::filesystem::path &proof) {
 // named for the game and the time; the oldest go past kProofsKept.
 // Empty if it could not be written.
 std::filesystem::path keepProof(Recorder &box, const std::filesystem::path &store, const std::string &game,
-                                const std::string &error) {
+                                const std::string &error, const std::string &report) {
     SDL_Time now = 0;
     SDL_DateTime at{};
     char stamp[32] = "";
@@ -521,7 +521,7 @@ std::filesystem::path keepProof(Recorder &box, const std::filesystem::path &stor
                       at.second);
     }
     std::filesystem::path file = store / kProofs / (game + "-" + stamp + ".proof");
-    if (!box.proof(error, file)) return {};
+    if (!box.proof(error, report, file)) return {};
     std::error_code failed;
     std::vector<std::filesystem::path> kept;
     for (const auto &entry : std::filesystem::directory_iterator(store / kProofs, failed)) {
@@ -782,13 +782,25 @@ int play(const Options &options) {
         } else if (options.monkey) {
             script.setEntropySeed(*options.monkey);  // The same seed, the same run.
         }
+        // The box of a run that ended without quitting: a proof. If the
+        // program crashed, the box says so, and the game shows it first
+        // (see below), so that its proof can be saved from a phone too.
+        std::filesystem::path crashed;
+        std::string crash;
         if (!proof && !store.empty() && !source.launcher) {
             std::error_code failed;
             if (std::filesystem::exists(store / kBox, failed)) {
+                std::filesystem::path before = store / kProofs / (source.name + "-before.proof");
                 std::filesystem::create_directories(store / kProofs, failed);
-                std::filesystem::rename(store / kBox, store / kProofs / (source.name + "-before.proof"), failed);
+                std::filesystem::rename(store / kBox, before, failed);
+                std::string bytes, why;
+                std::optional<Proof> left = readWhole(before, bytes) ? Proof::read(bytes, why) : std::nullopt;
+                if (left && !left->error.empty()) {
+                    crashed = before;
+                    crash = left->error;
+                }
             }
-            box.begin(store / kBox, LUCERNA_VERSION, source.name, script.entropySeed(), store);
+            if (box.begin(store / kBox, LUCERNA_VERSION, source.name, script.entropySeed(), store)) box.catchCrashes();
         }
         // Everything the script is given goes through here: recorded, then fed.
         auto give = [&](const std::string &line) {
@@ -861,6 +873,7 @@ int play(const Options &options) {
         }
         if (source.refusal.empty()) {
             script.load(source.main);
+            if (!crashed.empty()) script.fail("The last time the game ran, it ended so:\n" + crash);
         } else {
             grid.resize(60, 34);
             script.fail(source.refusal);
@@ -924,8 +937,8 @@ int play(const Options &options) {
         bool running = true;
         bool closed = false;  // The window was closed: no game follows.
         std::vector<ErrorButton> buttons;  // Of the error screen, while it shows.
-        std::filesystem::path proved;      // The proof of the failure shown, if it was kept.
-        bool failedBefore = false;
+        std::filesystem::path proved = crashed;  // The proof of the failure shown, if it was kept.
+        bool failedBefore = !crashed.empty();     // (The crash's proof is kept already.)
         // What the error screen's buttons and keys do.
         auto act = [&](const std::string &action) {
             if (action == "reload") {
@@ -1046,7 +1059,7 @@ int play(const Options &options) {
                 apply(shown);
             }
             if (script.failed() && !failedBefore && box.recording()) {
-                proved = keepProof(box, store, source.name, script.error());
+                proved = keepProof(box, store, source.name, script.error(), script.report());
                 if (testRun && !proved.empty()) std::cerr << "lucerna: proof kept in " << proved.string() << "\n";
             }
             // A monkey's run ends where it fails.
