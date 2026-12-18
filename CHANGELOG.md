@@ -10,7 +10,7 @@ the version adds its line here.
 - Proofs ([docs/proofs.md](docs/proofs.md)): the engine writes down everything a game is given (window size, keys, pointer, F5, frame times) with the game's files as the run began and the seed of unseeded `rl.rng()`, into `.box` in the store, removed when the game quits. A failure keeps it as a proof in `.proofs` (the last ten); a program that stopped without quitting leaves `<game>-before.proof` the next time.
 - The error screen has buttons a finger can press: Load again (F5), Save the proof (S; the system's save dialog, on Android the phone's files), Quit (Esc), and says where its proof is kept.
 - `lucerna GAME --replay PROOF` plays a proof again in the window, then the game goes on; `--proof PROOF` plays it at once and quits, status 1 if it fails. Both play in a store of their own, made from the proof's files.
-- ctest plays each `games/*/proofs/*.proof` (and `tests/*/proofs/`) with `--proof`: a proof put there is a test that the failure is gone.
+- ctest plays each `games/*/proofs/*.proof` (and `tests/*/proofs/`) with `--proof`: a proof put there is a test that the failure is gone. `lucerna pack` leaves the folder out.
 - A frame's time is given to the game rounded to a ten-thousandth of a second, as the tape keeps it, so a run and its replay see the same numbers. `rl.rng()` without a seed draws its seed from one stream for each run (SplitMix64).
 - The core tests read their `.keys` files through the same tape lines.
 
