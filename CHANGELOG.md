@@ -7,7 +7,8 @@ the version adds its line here.
 
 ## 0.126.0 (2026-12-18)
 
-- `LUCERNA_COVERAGE=FILE`: every run of the program (games, `--test`, proofs, the monkey) adds the lines its scripts ran to one file. `tests/coverage.nox` (run with Nox) adds them up for each file of the engine's library and the games and holds each to the least share of its lines in `tests/coverage.txt`; a fall of more than half a point fails. CI runs the tests and the monkey's seeds 1-3 with it and shows the shares in the summary. Today: 80% of 6638 lines (`runics` 30%, `moves` 50%, `effects` 46%, `ui` 86%).
+- `LUCERNA_COVERAGE=FILE`: every run of the program (games, `--test`, proofs, the monkey) adds the lines its scripts ran to one file. `tests/coverage.nox` (run with Nox) adds them up for each file of the engine's library and the games and holds each to the least share of its lines in `tests/coverage.txt`; a fall of more than half a point fails. CI runs the tests and the monkey's seeds 1-3 with it and shows the shares in the summary. Today: 82.6% of 6638 lines.
+- Avernus: tests for the files that ran least: `runics_test.nox` (every runic, 30% to 98%), `effects_test.nox` (the effects of items, 46% to 99%), `moves_test.nox` (learning by watching, slots, cooldowns, lunges, 50% to 63%).
 - `tests/monkey.sh` plays so many runs, or so many seconds (`3600s`): `tests/monkey.sh LUCERNA GAME OUT FIRST HOWMANY [FRAMES]`. Every change plays seeds 1-3 (the same lines each time), the daily run an hour.
 
 ## 0.125.0 (2026-12-18)
