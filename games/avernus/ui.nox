@@ -1287,7 +1287,7 @@ fun waiting(text, x, y, width, done, all) {
 // actions, and how; a click on the bar goes to that point.
 fun replayBar(game, x, y, width, speed) {
   var all = #game.replay;
-  var state = if game.seek != nil { texts.fill("replay.seeking", [turn = game.seek]) } else if game.paused { texts.get("replay.paused") } else { texts.fill("replay.speed", [speed = speed]) };
+  var state = if game.seekDepth != nil { texts.fill("replay.seekingDepth", [depth = game.seekDepth]) } else if game.seek != nil { texts.fill("replay.seeking", [at = game.seek]) } else if game.paused { texts.get("replay.paused") } else { texts.fill("replay.speed", [speed = speed]) };
   var text = " " .. texts.fill("replay.bar", [at = game.next, all = all, depth = game.level.depth, turn = game.hero.turns, state = state]) .. " ";
   screen.print(x + 1, y, texts.cut(text, width - 2), palette.black, palette.grey3);
   var bar = width - 2 - texts.wide(text);
