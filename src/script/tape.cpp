@@ -14,6 +14,7 @@
 #endif
 
 #include "nox.h"
+#include "pack/pack.hpp"
 #include "script.hpp"
 
 namespace lucerna {
@@ -243,13 +244,8 @@ bool Recorder::begin(const std::filesystem::path &path, const std::string &versi
     }
     std::sort(names.begin(), names.end());
     for (const auto &name : names) {
-        std::FILE *in = std::fopen(name.string().c_str(), "rb");
-        if (in == nullptr) continue;
         std::string bytes;
-        char buffer[65536];
-        for (size_t got; (got = std::fread(buffer, 1, sizeof buffer, in)) > 0;) bytes.append(buffer, got);
-        std::fclose(in);
-        head.files.emplace_back(name.filename().string(), std::move(bytes));
+        if (readWhole(name, bytes)) head.files.emplace_back(name.filename().string(), std::move(bytes));
     }
     std::filesystem::create_directories(path.parent_path(), error);
     file_ = std::fopen(path.string().c_str(), "wb");
@@ -448,11 +444,13 @@ std::optional<Proof> Proof::read(std::string_view text, std::string &why) {
         if (taped) {
             size_t times = line.rfind(" x");
             long count = 0;
-            const char *end = line.data() + line.size();
-            std::from_chars_result read{};
-            if (times != std::string_view::npos && plainFrame(line.substr(0, times)) &&
-                (read = std::from_chars(line.data() + times + 2, end, count)).ec == std::errc{} && read.ptr == end &&
-                count > 0) {
+            bool run = times != std::string_view::npos && plainFrame(line.substr(0, times));
+            if (run) {
+                const char *end = line.data() + line.size();
+                std::from_chars_result read = std::from_chars(line.data() + times + 2, end, count);
+                run = read.ec == std::errc{} && read.ptr == end && count > 0;
+            }
+            if (run) {
                 if (count > kMostLines - static_cast<long>(proof.tape.size())) {
                     why = "line " + std::to_string(number) + ": the tape is longer than a proof can be";
                     return std::nullopt;
