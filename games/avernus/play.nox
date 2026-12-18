@@ -58,19 +58,57 @@ def AMBIENT = palette.shade;              // The light that is everywhere, too d
 def FAR = rules.senses.far;               // No one sees farther than this.
 def SPILL = rules.terrain.spill;          // How much gas a potion lets out.
 
-// The game's static data (each module's tables in capitals, and what
-// they hold, as `items.KINDS` and `items.KINDS.sword`), which a copy of
-// a game shares rather than copies (see clone and serial): a monster in a
-// snapshot still points at its breed itself.
+// The game's static data: the tables that a game's objects point into,
+// by name. A copy of a game shares them and what they hold (as
+// `items.KINDS.sword`) rather than copies them (see clone and serial): a
+// monster in a snapshot still points at its breed itself. A table added
+// to a module goes here too; the round-trip test finds one left out.
+def TABLES = [
+  "effects.EFFECTS" = effects.EFFECTS,
+  "events.COUNTS" = events.COUNTS,
+  "items.BOLTS" = items.BOLTS,
+  "items.CATEGORIES" = items.CATEGORIES,
+  "items.COLOURS" = items.COLOURS,
+  "items.KINDS" = items.KINDS,
+  "level.DECOR" = level.DECOR,
+  "level.FIRE_TILE" = level.FIRE_TILE,
+  "level.HERBS" = level.HERBS,
+  "level.LOOKS" = level.LOOKS,
+  "level.MARKS" = level.MARKS,
+  "level.MOODS" = level.MOODS,
+  "level.MOVING" = level.MOVING,
+  "level.NAMES" = level.NAMES,
+  "level.OTHERS" = level.OTHERS,
+  "level.SIDES" = level.SIDES,
+  "level.STEPS" = level.STEPS,
+  "level.STYLES" = level.STYLES,
+  "level.TILES" = level.TILES,
+  "magic.PREFIXES" = magic.PREFIXES,
+  "magic.SUFFIXES" = magic.SUFFIXES,
+  "monsters.BREEDS" = monsters.BREEDS,
+  "moves.MOVES" = moves.MOVES,
+  "sights.SIGHTS" = sights.SIGHTS,
+  "sounds.LOOPS" = sounds.LOOPS,
+  "sounds.MUSIC" = sounds.MUSIC,
+  "sounds.SOUNDS" = sounds.SOUNDS,
+  "stats.CONDITIONS" = stats.CONDITIONS,
+  "terrain.CASKS" = terrain.CASKS,
+  "terrain.FLAMES" = terrain.FLAMES,
+  "terrain.GASES" = terrain.GASES,
+  "terrain.TRAPS" = terrain.TRAPS,
+  "ui.COMMANDS" = ui.COMMANDS,
+  "ui.FRAME" = ui.FRAME,
+  "ui.INPUTS" = ui.INPUTS,
+  "ui.PAD" = ui.PAD,
+  "ui.REPLAY_COMMANDS" = ui.REPLAY_COMMANDS,
+];
+
 fun known() {
   var found = [=];
-  for name, module in [level = level, actions = actions, autopilot = autopilot, tactics = tactics, monsters = monsters, machines = machines, items = items, effects = effects, stats = stats, magic = magic, runics = runics, terrain = terrain, moves = moves, ui = ui, rules = rules, events = events, sights = sights, sounds = sounds] {
-    for key, value in module {
-      if key != key->upper() or type(value) not in ["list", "map"] { continue; }
-      found["%(name).%(key)"] = value;
-      for inner, held in value {
-        if type(held) in ["list", "map", "object"] { found["%(name).%(key).%(inner)"] = held; }
-      }
+  for name, table in TABLES {
+    found[name] = table;
+    for inner, held in table {
+      if type(held) in ["list", "map", "object"] { found["%(name).%(inner)"] = held; }
     }
   }
   return found;
@@ -2144,6 +2182,6 @@ fun again(seed, start, actions) {
 }
 
 return [
-  Game = Game, unwatched = unwatched, again = again, fromSnapshot = fromSnapshot, KNOWN = KNOWN, Hero = Hero, Played = Played, past = past, archive = archive,
+  Game = Game, unwatched = unwatched, again = again, fromSnapshot = fromSnapshot, KNOWN = KNOWN, TABLES = TABLES, Hero = Hero, past = past, archive = archive,
   VERSION = VERSION, SAVE = SAVE, SNAPSHOT = SNAPSHOT, GAME = GAME, THROW_RANGE = THROW_RANGE, WATCH_SPEED = WATCH_SPEED
 ];

@@ -181,14 +181,22 @@ window shows the error until the next F5, and keeps a
 lucerna check GAME
 ```
 
-compiles the game's main script and every module it imports, with the
-engine's modules there as when it runs, runs none of them, and says what
-looks like a mistake: a name a module does not have
+compiles the game's main script, its tests (the `*_test.nox` files beside
+it) and every module they import, with the engine's modules there as when
+it runs, runs none of them, and says what looks like a mistake: a name a module does not have
 (`main.nox:12: Module 'screen' has no 'prnt'.`), a variable no one
 declares, a module that cannot be found, modules that import each other
 in a circle, a local variable, function or import nothing uses, code after
 a `return`. A module imported only for what it does when it runs, and
 not for its value, is named with an underscore: `import deeds as _deeds;`.
+And what a module of the game exports that no script, test or tool uses
+(`play:2185: Module 'play' exports 'Played', which no script uses.`): it
+is either the module's own, or no one's. The scripts of the game's
+`tools` folder count as users; their own mistakes are not told, as they
+are pieces put into another script. A module that only returns a table
+(no variable, no function: `palette.nox`) is read as a whole, and so is
+one that a script hands on as a value, not by its fields; a test that
+walks a module does not count as using all of it.
 It ends with 0 if there was nothing to say and 1 otherwise; CI checks
 Avernus so (`ctest`, `check_avernus`).
 
