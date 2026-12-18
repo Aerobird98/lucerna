@@ -5,6 +5,15 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.132.0 (2026-12-18)
+
+- `lucerna check` also checks the game's tests (`*_test.nox` beside its main script), and tells what a module of the game exports that no script, test or tool uses (docs/building.md). A module that only returns a table (`palette.nox`), or that a script hands on as a value, is read as a whole.
+- Avernus: what it found is exported no more (32 names: the classes of actions and moves only made in their own module, tiles, `play.Played`, `ui.buttons` and others). `play.TABLES` names the game's static data, no longer found by walking the modules; a test finds a table left out. `tools/sizes.nox` imports `ui` itself, so its use is seen.
+
+## 0.131.0 (2026-12-18)
+
+- A game's folder `saves` holds saved games kept for the tests, one folder each: ctest starts the game from a fresh copy of each and plays 400 frames, so a save of an older version, or a broken one, is taken up or turned down, never a failure (docs/proofs.md). Avernus keeps four: of this version, from before its tables were written by name, of another version, and broken. `lucerna pack` leaves the folder out.
+
 ## 0.130.0 (2026-12-18)
 
 - Nox 0.100.0: `serial` finds a class by its module (`play.Game`), so a game no longer lists its classes; Avernus drops `play.classes()` and `tools/classes.py`, and the autopilot's resting is `autopilot.Rest`, no longer named apart from `actions.Rest`.
