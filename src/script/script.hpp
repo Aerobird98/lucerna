@@ -116,6 +116,9 @@ class Script {
     // is loaded again.
     bool failed() const { return !error_.empty(); }
     const std::string &error() const { return error_; }
+    // Nox's report of the error that ended the script (nox_set_report):
+    // where it was raised, with the variables of every function running.
+    std::string report() const;
     // Makes the script fail with [message], as an error of its own would,
     // for what goes wrong outside it (a font that cannot be read).
     void fail(const std::string &message);

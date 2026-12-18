@@ -1,4 +1,5 @@
 #include "script.hpp"
+#include "tape.hpp"
 
 #include <algorithm>
 #include <chrono>
@@ -223,6 +224,7 @@ void Script::close() {
         }
         nox_pop(vm_, 1);
     }
+    Recorder::scripts(nullptr);
     nox_free(vm_);
     vm_ = nullptr;
 }
@@ -241,6 +243,11 @@ void Script::writeCoverage() {
 void Script::setStepLimit(long steps) {
     stepLimit_ = steps;
     if (vm_ != nullptr) nox_set_step_limit(vm_, steps);
+}
+
+std::string Script::report() const {
+    const char *report = vm_ != nullptr ? nox_error_report(vm_) : nullptr;
+    return report != nullptr ? report : "";
 }
 
 void Script::fail(const std::string &message) {
@@ -282,6 +289,8 @@ bool Script::open(const std::filesystem::path &main, std::string &source) {
     openSound();
     openRl(vm_);
     nox_set_step_limit(vm_, stepLimit_);
+    nox_set_report(vm_, true);  // For a proof: the variables an error saw.
+    Recorder::scripts(vm_);
     files_.clear();
     files_[main.filename().string()] = main.string();  // The chunk name run() gives it.
     if (profile_ || !coverage_.empty()) nox_profile_start(vm_);
