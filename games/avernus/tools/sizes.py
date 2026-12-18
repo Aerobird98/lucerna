@@ -2,9 +2,10 @@
 """Lays Avernus out on grids of many sizes and looks at what is drawn.
 
 Runs the game with no display, in a copy with sizes.nox put into its
-main.nox: on every grid of the list there every screen is drawn once, and
-nothing may be written off the grid or over another text. Needs the
-engine built.
+main.nox: on every grid of the list there every screen is drawn once. A
+run of the engine for a test fails on anything drawn off the grid or text
+over another text (core/overdraw.hpp), at the line that drew it. Needs
+the engine built.
 
     python3 games/avernus/tools/sizes.py [--engine build/lucerna]
 """
@@ -20,54 +21,6 @@ GAME = os.path.dirname(HERE)
 MARK = "screen.run([\n"
 UPDATE = "  update = update,\n"
 START = '{"seed": 7, "depth": 2, "items": ["mapping", "shortbow", "arrow", "mace"]}'
-
-
-# The writing of the screen and how many values each call takes.
-CALLS = {"screen.put(": ("probe.put(", 5), "screen.print(": ("probe.write(", 5), "screen.fill(": ("probe.fill(", 7)}
-
-
-def values(text, start):
-    """The end of the call whose values begin at start, and how many they are."""
-    depth, count, i, strings = 0, 1, start, []
-    while True:
-        c = text[i]
-        if strings and strings[-1] == "text":
-            if c == "\\":
-                i += 1
-            elif c == '"':
-                strings.pop()
-            elif text.startswith("%(", i):
-                strings.append(depth)
-                depth += 1
-                i += 1
-        elif c == '"':
-            strings.append("text")
-        elif c in "([{":
-            depth += 1
-        elif c in ")]}":
-            if depth == 0:
-                return i, count
-            depth -= 1
-            if strings and strings[-1] == depth:
-                strings.pop()
-        elif c == "," and depth == 0:
-            count += 1
-        i += 1
-
-
-def probed(text):
-    """The script with its writing sent through probe.nox, every value given."""
-    for call, (probe, most) in CALLS.items():
-        out, at = [], 0
-        while True:
-            found = text.find(call, at)
-            if found < 0:
-                break
-            end, count = values(text, found + len(call))
-            out.append(text[at:found] + probe + text[found + len(call):end] + ", nil" * (most - count))
-            at = end
-        text = "".join(out) + text[at:]
-    return "import probe;\n" + text
 
 
 def main():
@@ -88,13 +41,7 @@ def main():
         main_nox = main_nox.replace(MARK, check + "\n" + MARK)
         main_nox = main_nox.replace(UPDATE, "  update = fun(seconds) { sized(); if not game.restoring { update(seconds); } },\n")
         with open(path, "w") as file:
-            file.write(probed(main_nox))
-        for name in ("ui.nox", "view.nox"):
-            with open(os.path.join(copy, name)) as file:
-                text = file.read()
-            with open(os.path.join(copy, name), "w") as file:
-                file.write(probed(text))
-        shutil.copy(os.path.join(HERE, "probe.nox"), copy)
+            file.write(main_nox)
         store = os.path.join(work, "store")
         os.mkdir(store)
         with open(os.path.join(store, "avernus.start"), "w") as file:
