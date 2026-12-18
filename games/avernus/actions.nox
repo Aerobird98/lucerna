@@ -175,6 +175,8 @@ class Search {
 fun wades(game, actor, careful) {
   // (Whoever is in it already, hurled there, may swim on to get out.)
   if game.level->tile(actor.x, actor.y) == level.DEEP { return true; }
+  // The weighted would sink.
+  if actor->under("weighted") and not actor->swims() { return false; }
   return actor->swims() or (actor->heroic() and not careful);
 }
 
@@ -187,8 +189,10 @@ class Walk {
     if self.dx == 0 and self.dy == 0 { return turn.instead(Rest()); }
     if actor->heroic() { game.quiet = false; }
     if items.immobile(actor) { return turn.fail(texts.get("message.walk.burdened")); }
-    // Confused, half the steps go anywhere.
-    if not self.stumbled and stats.has(actor, "confused") and game.dice->chance(rules.combat.stumble) {
+    // Confused, half the steps go anywhere; so do those of one that
+    // flits (a bat).
+    var flits = actor.breed != nil and actor.breed.flits == true;
+    if not self.stumbled and (flits or stats.has(actor, "confused")) and game.dice->chance(rules.combat.stumble) {
       var step = game.dice->pick(level.STEPS);
       var stumble = Walk(step[0], step[1]);
       stumble.stumbled = true;
@@ -238,8 +242,8 @@ class Walk {
         level.SHRUB { return turn.fail(texts.get("message.walk.shrub")); }
         level.TABLE { return turn.fail(texts.get("message.walk.table")); }
         level.CHASM {
-          // No autopilot steps off the edge.
-          if self.careful and actor->heroic() { return turn.fail(texts.get("message.walk.chasm")); }
+          // No autopilot steps off the edge, but over it while the hero floats.
+          if self.careful and actor->heroic() and not floats { return turn.fail(texts.get("message.walk.chasm")); }
           // Whoever floats goes on over it.
           if not floats {
             actor.x = x;
@@ -254,13 +258,17 @@ class Walk {
     }
     // No cutting corners, as the paths do not. (A chasm is a way for one
     // that floats, as deep water is for one in it.)
-    var way = fun(cx, cy) { return map->open(cx, cy, swims or deep or floats) or (floats and map->tile(cx, cy) == level.CHASM); };
-    if self.dx != 0 and self.dy != 0 and (not way(actor.x + self.dx, actor.y) or not way(actor.x, actor.y + self.dy)) {
+    var way = if floats { "float" } else if swims or deep { "swim" } else { "walk" };
+    if self.dx != 0 and self.dy != 0 and (not map->open(actor.x + self.dx, actor.y, way) or not map->open(actor.x, actor.y + self.dy, way)) {
       return turn.fail(texts.get("message.walk.corner"));
     }
     if other != nil {
-      // What is under the water is out of reach.
-      if other.submerged { return turn.fail(texts.get("message.walk.stirs")); }
+      // What is under the water is out of reach: the step is lost on it
+      // (so the world goes on, and it may come up).
+      if other.submerged {
+        if actor->heroic() { game->say(texts.get("message.walk.stirs")); }
+        return turn.succeed();
+      }
       // Into an enemy is an attack; monsters do not fight each other.
       if other->heroic() or actor->heroic() { return turn.instead(Attack(other)); }
       return turn.fail(texts.get("message.walk.something"));
@@ -268,7 +276,12 @@ class Walk {
     var dry = map->tile(actor.x, actor.y) != level.DEEP;
     actor.x = x;
     actor.y = y;
-    if floats and (deep or gap) { game->happen("hovers", actor, [over = map->tile(x, y)]); }
+    if floats and (deep or gap) {
+      game->happen("hovers", actor, [over = map->tile(x, y)]);
+      // Out from the edge, the hero is told where it floats.
+      var over = map->tile(actor.x - self.dx, actor.y - self.dy);
+      if actor->heroic() and over != level.DEEP and over != level.CHASM { game->say(texts.get(if gap { "message.float.chasm" } else { "message.float.water" })); }
+    }
     if deep {
       game->swim(actor, dry);
       return turn.succeed();

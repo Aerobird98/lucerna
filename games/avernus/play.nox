@@ -47,7 +47,7 @@ def GAME = "avernus.game.";                     // and the actions of each, by i
 def KEPT = rules.pace.kept;                     // How many of them are kept.
 def SNAPSHOT_EVERY = rules.pace.snapshotEvery;  // Actions between two copies of the game, to go
 // back to in a replay and to load from.
-def VERSION = "0.121.0";  // A game saved by another version is not
+def VERSION = "0.122.0";  // A game saved by another version is not
 // played again: the same actions may not do the
 // same there.
 def SAVE_EVERY = rules.pace.saveEvery;    // Actions between two saves, besides on quitting.
@@ -123,6 +123,13 @@ class Played {
       if use != nil { return actions.Use(use, items.target(hero, use)); }
     }
     var action = pilot->next(game);
+    // No pilot takes the hero out over a chasm or deep water that it
+    // would come down in before it was across: it stops at the edge.
+    if action is actions.Walk and game->strands(hero, action.dx, action.dy) {
+      game->say(texts.get("message.float.short"));
+      hero.pilot = nil;
+      return nil;
+    }
     // Done, unless it handed over to another autopilot.
     if action == nil and hero.pilot == pilot { hero.pilot = nil; }
     return action;
@@ -318,6 +325,7 @@ class Game {
       var it = texts.fill("message.recovered.it", [Actor = actor.Name, name = name]);
       // Rid of what harmed it is good news.
       if stats.CONDITIONS[ended].good { self->report(actor, you, it); } else { self->glad(actor, you, it); }
+      self->ground(actor);
       return;
     }
     var you = kind.felt or texts.fill(if kind.good { "message.afflicted.you" } else { "message.afflicted.harmed" }, [name = kind.name]);
@@ -719,7 +727,7 @@ class Game {
           var px = x + dx;
           var py = y + dy;
           var tile = self.level->tile(px, py);
-          if not self.level->open(px, py, wet) or tile == level.STAIRS or self->itemAt(px, py) != nil { continue; }
+          if not self.level->open(px, py, if wet { "swim" } else { "walk" }) or tile == level.STAIRS or self->itemAt(px, py) != nil { continue; }
           if far > 0 and (tile == level.ALTAR or tile == level.CAGE or not self->inSight(x, y, px, py)) { continue; }
           return [px, py];
         }
@@ -1075,6 +1083,10 @@ class Game {
     victim.conditions = [];
     stats.refresh(victim);
     self->told(victim, "message.magic.cleanse", [=]);
+    // Gills gone, what was under the water comes up, and stays up; wings
+    // gone, what flew comes down.
+    if victim.submerged { self->dive(victim, false); }
+    self->ground(victim);
   }
 
   // What a potion or a scroll does to whoever drinks or reads it, or to
@@ -1329,6 +1341,10 @@ class Game {
   // the edge of a chasm, it falls.
   fun drag(self, actor, other, toward, far) {
     if actor == other or (actor.x == other.x and actor.y == other.y) { return; }
+    if actor->under("weighted") {
+      self->told(actor, "message.magic.unmoved", [=]);
+      return;
+    }
     var cells = [];
     if toward {
       var line = rl.line(actor.x, actor.y, other.x, other.y);
@@ -1341,7 +1357,7 @@ class Game {
       if self->actorAt(x, y) != nil { return "before"; }
       if self.level->tile(x, y) == level.CHASM { return "on"; }
       // (Deep water is no wall: whoever is hurled in is in it.)
-      return if self.level->open(x, y, true) { nil } else { "before" };
+      return if self.level->open(x, y, "swim") { nil } else { "before" };
     });
     if to == nil { return; }
     var over = self.level->tile(to[0], to[1]) == level.CHASM;
@@ -1605,23 +1621,17 @@ class Game {
     return for monster in self.monsters { if monster->alive() and self->sees(monster) { monster } };
   }
 
-  // The way to the hero from everywhere, made again only when the hero
-  // moves or a door opens.
-  fun toHero(self) {
+  // The way to the hero from everywhere, for one that goes `way`
+  // (Actor.way), made again only when the hero moves or a door opens.
+  fun toHero(self, way) {
     var from = for hero in self.heroes { if hero->alive() { [hero.x, hero.y] } };
     var key = "%(from),%(self.level.version)";
     if self._toHero == nil or self._toHero.key != key {
-      self._toHero = [key = key, from = from, map = rl.dijkstra(self.level.cost, from), swum = nil];
+      self._toHero = [key = key, maps = [=]];
       self._safety = nil;
     }
-    return self._toHero.map;
-  }
-
-  // The same for one that swims: through deep water too.
-  fun toSwimmer(self) {
-    self->toHero();
-    if self._toHero.swum == nil { self._toHero.swum = rl.dijkstra(self.level.swum, self._toHero.from); }
-    return self._toHero.swum;
+    if self._toHero.maps[way] == nil { self._toHero.maps[way] = rl.dijkstra(self.level->costOf(way), from); }
+    return self._toHero.maps[way];
   }
 
   // An actor is in deep water after a step. Now and then the water takes
@@ -1657,7 +1667,7 @@ class Game {
       var x = item.x + step[0];
       var y = item.y + step[1];
       var tile = self.level->tile(x, y);
-      if not self.level->open(x, y, true) or tile == level.STAIRS or tile == level.ALTAR or tile == level.CAGE or self->itemAt(x, y) != nil { continue; }
+      if not self.level->open(x, y, "swim") or tile == level.STAIRS or tile == level.ALTAR or tile == level.CAGE or self->itemAt(x, y) != nil { continue; }
       item.x = x;
       item.y = y;
       item.seen = self.seen != nil and self.seen->get(x, y) == 1;
@@ -1666,7 +1676,7 @@ class Game {
 
   // Brogue's safety map: the way to the hero times -1.2, scanned again.
   fun safety(self) {
-    var toHero = self->toHero();
+    var toHero = self->toHero("walk");
     if self._safety == nil { self._safety = tactics.safety(self.level.cost, toHero); }
     return self._safety;
   }
@@ -1825,6 +1835,30 @@ class Game {
     self->watch();
   }
 
+  // Whether a step out over a chasm or deep water would leave one that
+  // floats there when its floating ends: no dry cell it knows is near
+  // enough to get to in the turns it has left.
+  fun strands(self, actor, dx, dy) {
+    var map = self.level;
+    var x = actor.x + dx;
+    var y = actor.y + dy;
+    var over = fun(tile) { return tile == level.DEEP or tile == level.CHASM; };
+    if not actor->floats() or not over(map->tile(x, y)) { return false; }
+    var left = actor->left("floating") - 1;
+    var from = rl.dijkstra(map->knownWay(actor), [[x, y]]);
+    for at in level.around(x, y, math.min(left, map.width)) {
+      if over(map->tile(at[0], at[1])) or not map->passable(at[0], at[1]) or not map->known(at[0], at[1]) { continue; }
+      if from->get(at[0], at[1]) <= left { return false; }
+    }
+    return true;
+  }
+
+  // One whose floating has ended (worn off, put out by its `against`, or
+  // negated) comes down where it is: over a chasm, down it.
+  fun ground(self, actor) {
+    if actor->alive() and self.level->tile(actor.x, actor.y) == level.CHASM { self->fall(actor); }
+  }
+
   // Down a chasm: whoever falls lands on the next level, hurt (see sink).
   fun fall(self, actor) {
     // Nothing under its feet is nothing to one that floats.
@@ -1977,8 +2011,7 @@ class Game {
       var it = texts.fill("message.recovered.it", [Actor = actor.Name, name = condition.kind.name]);
       if condition.kind.good { self->report(actor, you, it); } else { self->glad(actor, you, it); }
     }
-    // One whose floating has ended comes down where it is.
-    if actor->alive() and self.level->tile(actor.x, actor.y) == level.CHASM { self->fall(actor); }
+    self->ground(actor);
     if actor == self.hero { self->heroActed(); }
   }
 
