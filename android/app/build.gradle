@@ -14,6 +14,10 @@ if (packageFile != null && !packageFile.isFile()) {
     throw new GradleException("No package at ${packageFile}: make it with `lucerna pack`")
 }
 def game = packageFile ? packageFile.name.replaceFirst(/\.lucerna$/, '') : ''
+// For a test on the emulator (CI's android-monkey): -Pabi=x86_64 builds
+// for that one only, and -Pdebuggable lets adb read the app's files (the
+// proof a failure left).
+def onlyAbi = project.findProperty('abi')
 
 android {
     namespace = 'org.lucerna.app'
@@ -25,7 +29,7 @@ android {
         minSdk = 21
         targetSdk = 35
         versionCode = 1
-        versionName = '0.133.0'
+        versionName = '0.134.0'
         resValue 'string', 'app_name', game ? 'Lucerna: ' + game.capitalize() : 'Lucerna'
         // The file of the package among the assets; empty: no game.
         buildConfigField 'String', 'GAME', '"' + (game ? game + '.lucerna' : '') + '"'
@@ -38,7 +42,7 @@ android {
         }
         ndk {
             // Phones, and the emulator on a PC.
-            abiFilters 'arm64-v8a', 'x86_64'
+            abiFilters.addAll(onlyAbi ? [onlyAbi] : ['arm64-v8a', 'x86_64'])
         }
     }
     buildFeatures {
@@ -49,6 +53,7 @@ android {
             minifyEnabled false
             // Signed with the debug key, so the package installs as it is.
             signingConfig signingConfigs.debug
+            debuggable = project.hasProperty('debuggable')
         }
     }
     externalNativeBuild {

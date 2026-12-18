@@ -94,6 +94,16 @@ hero walks on its own (explores, travels, rests) or a saved game is
 played again, nothing, so its monkey gets past the menus and down the
 levels.
 
+On Android it plays the same way when the app is started with the seed
+(`adb shell am start -n PACKAGE/org.lucerna.app.LucernaActivity --el
+monkey SEED --ei frames N`), and what the program writes goes to the
+system's log. `tests/android_monkey.sh APK PACKAGE OUT FIRST HOWMANY
+[FRAMES]` plays runs so through adb, each from a fresh store, and fails
+if one failed or the program died; an app built with `-Pdebuggable` gives
+up its proof. The checks of every change play Avernus so on an emulator,
+seeds 1 and 2: its standard library, maths and life cycle are Android's
+own.
+
 `tests/monkey.sh LUCERNA GAME OUT FIRST HOWMANY [FRAMES]` plays runs of
 6000 frames from the seed FIRST on, HOWMANY of them or for so many seconds
 (`3600s`), and gathers the proofs of those that failed in `OUT/proofs`.

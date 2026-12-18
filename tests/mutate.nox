@@ -2,8 +2,9 @@
 // copy of the game (a `<` into `<=`, an `and` into `or`, `true` into
 // `false`...) and runs the game's tests (its *_test.nox files, with
 // `lucerna --test`) against each change. A change no test notices
-// "survives": a line the tests do not run, or run without looking at
-// what it does. Run with Nox:
+// "survives": the tests run its line without looking at what it does.
+// Only lines the tests run are changed (a change to another would only
+// say what the coverage says). Run with Nox:
 //
 //   nox tests/mutate.nox LUCERNA GAME WORK SECONDS [SEED]
 //
@@ -122,29 +123,49 @@ var copy = work .. "/game";
 os.execute("rm -rf '" .. copy .. "' && cp -r '" .. game .. "' '" .. copy .. "'");
 
 // Runs the tests on the copy, the file's own test first: whether they
-// all passed.
-fun passes(file) {
+// all passed. With [env], each runs with it (LUCERNA_COVERAGE=...).
+fun passes(file, env) {
   var own = file[0:#file - 4] .. "_test.nox";
   var order = [];
   if own in tests { order->push(own); }
   for test in tests { if test != own { order->push(test); } }
   for test in order {
-    var command = "SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy timeout " .. str(TIMEOUT) .. " '" .. lucerna .. "' --test '" .. copy .. "/" .. test .. "'";
+    var command = env .. "SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy timeout " .. str(TIMEOUT) .. " '" .. lucerna .. "' --test '" .. copy .. "/" .. test .. "'";
     if not run(command) { return false; }
   }
   return true;
 }
 
-if not passes("") {
+// The game as it is, counting the lines the tests run: a change to a
+// line none runs is not looked for (it would survive, and say only what
+// the coverage says).
+var coverage = work .. "/coverage.info";
+os.execute("rm -f '" .. coverage .. "'");
+if not passes("", "LUCERNA_COVERAGE='" .. coverage .. "' ") {
   error("The tests fail on the game as it is: nothing to measure.");
+}
+var ran = [=];  // "file:line" of each line that ran.
+var file = nil;
+for line in io.lines(coverage) {
+  if line->starts("SF:") {
+    var path = line[3:];
+    file = nil;
+    for name in sources { if path->ends("/" .. name) { file = name; } }
+  } else if file != nil and line->starts("DA:") {
+    var parts = line[3:]->split(",");
+    if num(parts[1]) > 0 { ran["%(file):%(parts[0])"] = true; }
+  }
 }
 
 var sites = [];
-for file in sources {
+var unrun = 0;  // Changes that could be made on lines no test runs.
+for name in sources {
   var number = 0;
-  for line in io.lines(game .. "/" .. file) {
+  for line in io.lines(game .. "/" .. name) {
     number = number + 1;
-    for site in sitesOf(line) { sites->push([file, number, site[0], site[1], site[2]]); }
+    for site in sitesOf(line) {
+      if ran["%(name):%(number)"] { sites->push([name, number, site[0], site[1], site[2]]); } else { unrun = unrun + 1; }
+    }
   }
 }
 math.seed(seed);
@@ -169,7 +190,7 @@ for site in sites {
   lines[site[1] - 1] = line[0:at] .. site[4] .. line[at + #site[3]:];
   io.write(path, lines->join("\n") .. "\n");
   tried = tried + 1;
-  if passes(file) { survived->push([file, site[1], site[3]->trim(), site[4]->trim(), line->trim()]); }
+  if passes(file, "") { survived->push([file, site[1], site[3]->trim(), site[4]->trim(), line->trim()]); }
   io.write(path, original);
 }
 
@@ -178,7 +199,7 @@ print("");
 var caught = tried - #survived;
 var share = 0;
 if tried > 0 { share = math.floor(caught * 1000 / tried) / 10; }
-print(str(caught) .. " of " .. str(tried) .. " changes caught by the tests (" .. str(share) .. "%), of " .. str(#sites) .. " that can be made.");
+print(str(caught) .. " of " .. str(tried) .. " changes caught by the tests (" .. str(share) .. "%), of " .. str(#sites) .. " that can be made on the lines the tests run (" .. str(unrun) .. " more on lines they do not).");
 if #survived > 0 {
   print("");
   print("| Where | Change | Line |");

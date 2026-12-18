@@ -364,6 +364,53 @@ jobs:
         with:
           name: dist-android
           path: dist/*
+      # The game for the emulator's test (android-monkey): for its
+      # processor only, and with its files open to adb for a proof.
+      - name: Build the app for the emulator
+        working-directory: android
+        run: |
+          mkdir ../monkey-apk
+          gradle assembleRelease -PcmakeVersion=$CMAKE_VERSION --no-daemon \
+            -Ppackage=$GITHUB_WORKSPACE/packed/avernus.lucerna -Pabi=x86_64 -Pdebuggable
+          cp app/build/outputs/apk/release/app-release.apk ../monkey-apk/avernus.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: monkey-apk
+          path: monkey-apk/*
+
+  # Avernus played by chance on Android itself (an emulator): its own
+  # libraries (libc++, bionic's maths), the app's way of starting and
+  # stopping, what is written to its storage. A run that fails leaves its
+  # proof as an artifact.
+  android-monkey:
+    if: github.event_name != 'schedule'
+    needs: android
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: monkey-apk
+          path: monkey-apk
+      - name: Let the emulator use the processor's virtualization
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
+          disable-animations: true
+          script: tests/android_monkey.sh monkey-apk/avernus.apk org.lucerna.avernus monkey-android 1 2
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: monkey-android
+          path: monkey-android
+          if-no-files-found: ignore
 
   # The files of all platforms as a release. Every build of master replaces
   # those of the `latest` prerelease; a tag vX.Y.Z makes a release of its
