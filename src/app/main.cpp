@@ -1231,7 +1231,33 @@ std::unique_ptr<Tested> tested;
 const TestRunner testRunner{openForTest, closeForTest, &tested};
 #endif
 
+#ifdef SDL_PLATFORM_ANDROID
+// Android shows no standard output or error: what the program writes there
+// (the scripts' errors, a test run's last line) goes to the system's log,
+// a line at a time (adb logcat).
+class LogBuffer : public std::streambuf {
+   protected:
+    int overflow(int c) override {
+        if (c == traits_type::eof() || c == '\n') {
+            if (!line_.empty()) SDL_Log("%s", line_.c_str());
+            line_.clear();
+        } else {
+            line_ += static_cast<char>(c);
+        }
+        return c == traits_type::eof() ? 0 : c;
+    }
+
+   private:
+    std::string line_;
+};
+#endif
+
 int main(int argc, char **argv) {
+#ifdef SDL_PLATFORM_ANDROID
+    static LogBuffer log;
+    std::cout.rdbuf(&log);
+    std::cerr.rdbuf(&log);
+#endif
     if (argc > 1 && std::string(argv[1]) == "check") return check(argc, argv);
     if (argc > 1 && std::string(argv[1]) == "pack") return pack(argc, argv);
     if (argc > 1 && std::string(argv[1]) == "fuse") return fuse(argc, argv);
