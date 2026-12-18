@@ -5,6 +5,11 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.130.0 (2026-12-18)
+
+- Nox 0.100.0: `serial` finds a class by its module (`play.Game`), so a game no longer lists its classes; Avernus drops `play.classes()` and `tools/classes.py`, and the autopilot's resting is `autopilot.Rest`, no longer named apart from `actions.Rest`.
+- Avernus: the game's static data (each module's tables in capitals and what they hold, `play.KNOWN`) is held by a snapshot as itself, not copied: `clone` shares it and `serial` writes it by name, so a loaded monster points at its breed itself and keeps up with changes of the game's numbers. A snapshot saved before is not read (the game is played again from its actions, as before). The round-trip test requires the very same tables, and a new test that a game leaves the static data as it was.
+
 ## 0.129.0 (2026-12-18)
 
 - Put away (on a phone, for another app, which may end it without a word), the program asks the game to keep what it must: the script's `close` is called, and the game goes on when it comes back, without the time it was away in a frame. A tape line `away` says it, and the monkey puts the program away now and then.
