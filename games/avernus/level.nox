@@ -63,6 +63,8 @@ def SLEEPCAP = 46;      // A sleepcap, a mushroom of the hollows, and
 def SLEEPPODS = 47;     // a pod of it: a cloud that holds still.
 def SWIFTROOT = 48;     // A swiftroot, a rare herb of the ruins, and
 def SWIFTPODS = 49;     // a pod of it: haste for a few turns.
+def LEADROOT = 50;      // A leadroot, a herb of the shores, and
+def LEADPODS = 51;      // a pod of it: those about grow heavy for a while.
 // All there is to say of a tile, in one place: a new tile is a number
 // above and a line here.
 //   key: its name, a text under "tile".
@@ -131,7 +133,9 @@ def TILES = [
   (SLEEPCAP) = [key = "sleepcap", sign = "⌂", color = palette.pink3, blocked = true, ash = FLOOR],
   (SLEEPPODS) = [key = "sleeppods", sign = "*", color = palette.pink4, shunned = true, ash = FLOOR],
   (SWIFTROOT) = [key = "swiftroot", sign = "ì", color = palette.sky3, blocked = true, ash = FLOOR],
-  (SWIFTPODS) = [key = "swiftpods", sign = "*", color = palette.sky4, shunned = true, ash = FLOOR]
+  (SWIFTPODS) = [key = "swiftpods", sign = "*", color = palette.sky4, shunned = true, ash = FLOOR],
+  (LEADROOT) = [key = "leadroot", sign = "↓", color = palette.slate3, blocked = true, ash = FLOOR],
+  (LEADPODS) = [key = "leadpods", sign = "*", color = palette.slate4, shunned = true, ash = FLOOR]
 ];
 // The herbs: plants that stay where they grew. Each is a stalk, a tile in
 // the way, that grows pods on the bare floor around it (terrain.grow),
@@ -157,7 +161,9 @@ def HERBS = [
   glowcap = [stalk = GLOWCAP, pod = GLOWPODS, pods = 2, grows = 80, gives = "radiant", turns = 15, fungus = true],
   nettle = [stalk = NETTLE, pod = NETTLEPODS, pods = 3, grows = 60, gives = "weakened", turns = 10],
   sleepcap = [stalk = SLEEPCAP, pod = SLEEPPODS, pods = 2, grows = 80, gas = "paralysis", volume = 20, fungus = true],
-  swiftroot = [stalk = SWIFTROOT, pod = SWIFTPODS, pods = 1, grows = 120, gives = "hasted", turns = 5]
+  swiftroot = [stalk = SWIFTROOT, pod = SWIFTPODS, pods = 1, grows = 120, gives = "hasted", turns = 5],
+  // The floatcap's other half: what floats comes down.
+  leadroot = [stalk = LEADROOT, pod = LEADPODS, pods = 2, grows = 80, gives = "weighted", turns = 15]
 ];
 for key, herb in HERBS {
   herb.key = key;
@@ -275,7 +281,7 @@ texts.dress(DECOR, "decor");
 def STYLES = [
   halls = [name = "halls", frequency = 3, roomSize = 6, winding = 0.15, caves = 0, planned = 0.35, breeds = [goblin = 2, archer = 2, mage = 2], strewn = [[tile = STATUE, count = [1, 3], corner = true]]],
   crypt = [name = "crypt", frequency = 2, roomSize = 2, winding = 0.85, caves = 0, planned = 0.25, breeds = [shade = 2, smokeshade = 2, thief = 2], strewn = [[mark = "bones", count = [4, 9], walls = 0], [tile = SHADEWORT, count = [0, 2], open = true]]],
-  cave = [name = "cave", frequency = 2, roomSize = 5, winding = 0.9, caves = 0.85, planned = 0.15, breeds = [rat = 3, jackal = 2, troll = 2], strewn = [[tile = WEB, count = [2, 6], walls = 5], [tile = PUFFBALL, count = [0, 2], open = true], [tile = GLOWCAP, count = [0, 2], open = true]]],
+  cave = [name = "cave", frequency = 2, roomSize = 5, winding = 0.9, caves = 0.85, planned = 0.15, breeds = [rat = 3, jackal = 2, bat = 2, troll = 2], strewn = [[tile = WEB, count = [2, 6], walls = 5], [tile = PUFFBALL, count = [0, 2], open = true], [tile = GLOWCAP, count = [0, 2], open = true]]],
   ruin = [name = "ruin", frequency = 2, roomSize = 4, winding = 0.5, caves = 0.45, planned = 0.5, breeds = [gnoll = 2, gnollquack = 2, spore = 2, bloat = 2], strewn = [[mark = "rubble", count = [6, 14], walls = 0], [tile = SHRUB, count = [1, 4], on = GRASS], [tile = SWIFTROOT, count = [0, 1], open = true]]]
 ];
 
@@ -294,7 +300,8 @@ def STREWN = [
   [tile = BARREL, count = [2, 6], corner = true],
   [tile = BLOODWORT, count = [0, 2], open = true],
   [tile = GILLWORT, count = [1, 3], beside = WATER],
-  [tile = FLOATCAP, count = [1, 3], beside = CHASM]
+  [tile = FLOATCAP, count = [1, 3], beside = CHASM],
+  [tile = LEADROOT, count = [0, 2], beside = WATER]
 ];
 
 // The mood of a level of a depth (its key in MOODS), after one of the
@@ -370,6 +377,7 @@ class Level {
   var tiles, cost, opaque, remembered;
   var knownCost;  // The cost of walking as far as the hero knows.
   var swum;       // The cost for one that swims: deep water is a way too.
+  var flown;      // The cost for one that floats: chasms are a way as well.
   var unknown;    // 0 where the hero has not seen yet, math.inf elsewhere.
   var scent;      // The hero's trail: the fresher, the lower (see Game.smell).
   var rooms, start, stairs;
@@ -458,6 +466,7 @@ class Level {
     // Unknown cells are taken to be floor, so that the way to them can be
     // planned.
     self.swum = rl.field(width, height);
+    self.flown = rl.field(width, height);
     self.knownCost = rl.field(width, height, 1);
     self.unknown = rl.field(width, height, 0);
     self.scent = rl.field(width, height, 0);
@@ -831,6 +840,7 @@ class Level {
     if self.cost->get(x, y) != cost { self.walking += 1; }
     self.cost->set(x, y, cost);
     self.swum->set(x, y, if tile == DEEP { rules.levels.swum } else { cost });
+    self.flown->set(x, y, if tile == DEEP or tile == CHASM { 1 } else { cost });
     self.opaque->set(x, y, if solid(tile) or tile == DOOR { 1 } else { 0 });
     // A secret door found: the hero may walk there now.
     if self->known(x, y) { self.knownCost->set(x, y, if solid(tile) { 0 } else { cost }); }
@@ -852,8 +862,30 @@ class Level {
     return tile != nil and not blocked(tile);
   }
 
-  // Whether an actor may be on a cell: deep water takes swimmers only.
-  fun open(self, x, y, swims) { return self->passable(x, y) or (swims and self->tile(x, y) == DEEP); }
+  // Whether an actor may be on a cell, by the way it goes (Actor.way):
+  // deep water takes those that swim or float, a chasm those that float.
+  fun open(self, x, y, way) {
+    var tile = self->tile(x, y);
+    return self->passable(x, y) or (way != "walk" and tile == DEEP) or (way == "float" and tile == CHASM);
+  }
+
+  // The cost of walking as far as the hero knows, for how `actor` goes
+  // now: one that floats goes over the chasms and deep water it knows as
+  // well, those it gets to while it still floats (the autopilot does not
+  // come down over them: see Played.action).
+  fun knownWay(self, actor) {
+    var left = actor->left("floating");
+    if left <= 1 { return self.knownCost; }
+    var cost = self.knownCost->copy();
+    for at in around(actor.x, actor.y, math.min(left - 1, self.width)) {
+      var tile = self->tile(at[0], at[1]);
+      if (tile == DEEP or tile == CHASM) and self->known(at[0], at[1]) { cost->set(at[0], at[1], 1); }
+    }
+    return cost;
+  }
+
+  // What a step costs one that goes `way` (Actor.way).
+  fun costOf(self, way) { return if way == "float" { self.flown } else if way == "swim" { self.swum } else { self.cost }; }
 
   fun known(self, x, y) { return self.remembered->get(x, y) == 1; }
 
