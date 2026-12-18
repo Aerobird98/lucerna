@@ -19,6 +19,7 @@
 
 #include "../core/animation.hpp"
 #include "../core/grid.hpp"
+#include "../core/overdraw.hpp"
 
 struct NoxVM;
 struct NoxHandle;
@@ -131,6 +132,11 @@ class Script {
         entropySeed_ = seed;
         entropyNext_ = seed;
     }
+
+    // Drawing that is likely a mistake (off the grid, text over text: see
+    // core/overdraw.hpp) is an error of the script, for runs that check a
+    // game (tests, proofs, the monkey); a player's game draws on.
+    void setStrict(bool strict) { strict_ = strict; }
 
     // Most loop turns and calls a callback may take before it is stopped,
     // so that a script stuck in a loop cannot freeze the window. 0: none.
@@ -307,6 +313,11 @@ class Script {
     double volume_ = 1;                    // How loud every sound is, 0 to 1.
     std::string error_;
     long stepLimit_ = 0;
+    bool strict_ = false;
+    Overdraw overdraw_;  // What the picture being drawn holds, when strict.
+    // The overdraw of the grid as it is now; a mistake found is an error.
+    static bool drawnWrong(NoxVM *vm, const std::string &fault);
+    Overdraw &drawn();
     std::uint64_t entropySeed_ = 0;  // See entropy(); set in the constructor.
     std::uint64_t entropyNext_ = 0;
     std::filesystem::path coverage_;            // Where the lines that ran go; empty: nowhere.

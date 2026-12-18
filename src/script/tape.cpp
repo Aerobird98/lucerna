@@ -407,8 +407,18 @@ std::vector<std::string> Monkey::frame(int cols, int rows) {
         lines.push_back(tape::click(x, y, below(4) == 0 ? "right" : "left"));
     } else if (roll < 93) {
         lines.push_back(tape::hover(x, y));
-    } else if (roll < 97) {
+    } else if (roll < 96) {
         lines.push_back(tape::hold(x, y));
+    } else if (roll < 97) {
+        // Another window, a phone or a tablet: the game lays itself out
+        // anew, and every screen of it is drawn on more sizes of grid.
+        Display display;
+        display.width = 320 + below(2241);
+        display.height = 320 + below(1281);
+        display.density = 1 + below(3) * 0.5;
+        display.touch = below(2) == 0;
+        display.platform = display.touch ? "android" : "linux";
+        lines.push_back(tape::display(display));
     } else {
         lines.push_back(tape::drag(x, y, below(cols), below(rows)));
     }
