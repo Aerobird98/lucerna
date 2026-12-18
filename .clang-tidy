@@ -1,0 +1,17 @@
+# Static analysis of the engine's C++ (clang-tidy, run by the checks of
+# every change: docs/building.md). Every warning is an error. Left out:
+# what is the engine's way on purpose (parameters of one type side by side,
+# narrowing of sizes to int for SDL), what flags code that cannot fail
+# (an optional used right after it is filled; main, whose exceptions end
+# the program as they should).
+Checks: >
+  -*,
+  bugprone-*,
+  clang-analyzer-*,
+  -bugprone-easily-swappable-parameters,
+  -bugprone-narrowing-conversions,
+  -bugprone-implicit-widening-of-multiplication-result,
+  -bugprone-unchecked-optional-access,
+  -bugprone-exception-escape
+WarningsAsErrors: '*'
+HeaderFilterRegex: '/src/(core|script|font|pack|app)/'

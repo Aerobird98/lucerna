@@ -14,6 +14,7 @@
 #endif
 
 #include "nox.h"
+#include "pack/pack.hpp"
 #include "script.hpp"
 
 namespace lucerna {
@@ -110,6 +111,18 @@ namespace {
 constexpr std::string_view kHeader = "lucerna proof 1";
 constexpr char kAlphabet[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 
+// A frame's line as tape::frame writes it, `frame SECONDS`: those in a row
+// are one line of a proof, `frame SECONDS xCOUNT`. Any other line stays as
+// it is, so that what is read is written back the same.
+// The most lines a tape is read into, about 10 hours of frames at 60 a
+// second: a proof that says it holds more (a run of frames a billion long)
+// is broken, and the memory it would take is not asked for.
+constexpr long kMostLines = 1L << 21;
+
+bool plainFrame(std::string_view line) {
+    return line.rfind("frame ", 0) == 0 && line.find(' ', 6) == std::string_view::npos;
+}
+
 // The box a crash ends, and the scripts it names (Recorder::catchCrashes).
 Recorder *crashBox = nullptr;
 NoxVM *crashVM = nullptr;
@@ -203,7 +216,7 @@ std::string Proof::write() const {
     out += "tape\n";
     for (size_t i = 0; i < tape.size();) {
         size_t same = i + 1;
-        if (tape[i].rfind("frame ", 0) == 0) {
+        if (plainFrame(tape[i])) {
             while (same < tape.size() && tape[same] == tape[i]) same++;
         }
         out += tape[i] + (same - i > 1 ? " x" + std::to_string(same - i) : "") + "\n";
@@ -231,13 +244,8 @@ bool Recorder::begin(const std::filesystem::path &path, const std::string &versi
     }
     std::sort(names.begin(), names.end());
     for (const auto &name : names) {
-        std::FILE *in = std::fopen(name.string().c_str(), "rb");
-        if (in == nullptr) continue;
         std::string bytes;
-        char buffer[65536];
-        for (size_t got; (got = std::fread(buffer, 1, sizeof buffer, in)) > 0;) bytes.append(buffer, got);
-        std::fclose(in);
-        head.files.emplace_back(name.filename().string(), std::move(bytes));
+        if (readWhole(name, bytes)) head.files.emplace_back(name.filename().string(), std::move(bytes));
     }
     std::filesystem::create_directories(path.parent_path(), error);
     file_ = std::fopen(path.string().c_str(), "wb");
@@ -415,7 +423,7 @@ std::optional<Proof> Proof::read(std::string_view text, std::string &why) {
         std::string_view line = text.substr(0, end);
         text = end == std::string_view::npos ? std::string_view{} : text.substr(end + 1);
         number++;
-        if (!line.empty() && line.back() == '\r') line.remove_suffix(1);
+        while (!line.empty() && line.back() == '\r') line.remove_suffix(1);
         if (line.empty()) continue;
         if (!header) {
             if (line != kHeader) {
@@ -436,9 +444,17 @@ std::optional<Proof> Proof::read(std::string_view text, std::string &why) {
         if (taped) {
             size_t times = line.rfind(" x");
             long count = 0;
-            if (line.rfind("frame ", 0) == 0 && times != std::string_view::npos &&
-                std::from_chars(line.data() + times + 2, line.data() + line.size(), count).ec == std::errc{} &&
-                count > 0) {
+            bool run = times != std::string_view::npos && plainFrame(line.substr(0, times));
+            if (run) {
+                const char *end = line.data() + line.size();
+                std::from_chars_result read = std::from_chars(line.data() + times + 2, end, count);
+                run = read.ec == std::errc{} && read.ptr == end && count > 0;
+            }
+            if (run) {
+                if (count > kMostLines - static_cast<long>(proof.tape.size())) {
+                    why = "line " + std::to_string(number) + ": the tape is longer than a proof can be";
+                    return std::nullopt;
+                }
                 for (long i = 0; i < count; i++) proof.tape.emplace_back(line.substr(0, times));
             } else {
                 proof.tape.emplace_back(line);

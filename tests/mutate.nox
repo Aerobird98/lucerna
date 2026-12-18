@@ -1,0 +1,189 @@
+// Mutation testing of a game's code: changes one operator at a time in a
+// copy of the game (a `<` into `<=`, an `and` into `or`, `true` into
+// `false`...) and runs the game's tests (its *_test.nox files, with
+// `lucerna --test`) against each change. A change no test notices
+// "survives": a line the tests do not run, or run without looking at
+// what it does. Run with Nox:
+//
+//   nox tests/mutate.nox LUCERNA GAME WORK SECONDS [SEED]
+//
+// LUCERNA: the engine; GAME: the game's folder; WORK: a folder the copy
+// goes in; SECONDS: how long to go on; SEED: which changes, picked by
+// chance among all of them (1 if left out). It prints each change that
+// survived and then a summary, in Markdown. It only reports: it fails
+// only if the tests fail on the game as it is.
+import io;
+import os;
+import math;
+import time;
+
+// What each operator becomes. Formatted code has a space on each side
+// of a binary operator, so the spaces tell them from a sign or a
+// comment.
+def SWAPS = [
+  [" < ", " <= "],
+  [" <= ", " < "],
+  [" > ", " >= "],
+  [" >= ", " > "],
+  [" == ", " != "],
+  [" != ", " == "],
+  [" + ", " - "],
+  [" - ", " + "],
+  [" * ", " / "],
+  [" and ", " or "],
+  [" or ", " and "],
+  ["true", "false"],
+  ["false", "true"]
+];
+// How long the tests may take on one change before it counts as caught
+// (a change can make a loop run for ever).
+def TIMEOUT = 120;
+
+var lucerna = os.args[0];
+var game = os.args[1];
+var work = os.args[2];
+var seconds = num(os.args[3]);
+var seed = 1;
+if #os.args > 4 { seed = num(os.args[4]); }
+
+// Runs a shell command quietly and says whether it succeeded.
+fun run(command) { return os.execute(command .. " > /dev/null 2>&1") == 0; }
+
+// Whether a character can be part of a name.
+fun wordy(c) { return c != "" and (c->upper() != c->lower() or c == "_" or (c >= "0" and c <= "9")); }
+
+// The character at a position, or "" outside the string.
+fun charAt(s, i) {
+  if i < 0 or i >= #s { return ""; }
+  return s[i];
+}
+
+// Where the code of a line ends: at a comment outside a string.
+fun codeEnd(line) {
+  var quote = nil;
+  var i = 0;
+  for i < #line {
+    var c = line[i];
+    if quote != nil {
+      if c == "\\" { i = i + 1; } else if c == quote { quote = nil; }
+    } else if c == "\"" or c == "'" {
+      quote = c;
+    } else if c == "/" and line[i:i + 2] == "//" {
+      return i;
+    }
+    i = i + 1;
+  }
+  return #line;
+}
+
+// Whether position at in a line is inside a string.
+fun inString(line, at) {
+  var quote = nil;
+  var i = 0;
+  for i < at {
+    var c = line[i];
+    if quote != nil {
+      if c == "\\" { i = i + 1; } else if c == quote { quote = nil; }
+    } else if c == "\"" or c == "'" {
+      quote = c;
+    }
+    i = i + 1;
+  }
+  return quote != nil;
+}
+
+// Every place a swap can be made in a line: [column, from, to].
+fun sitesOf(line) {
+  var found = [];
+  var code = line[0:codeEnd(line)];
+  for swap in SWAPS {
+    var from = swap[0];
+    var at = code->find(from, 0);
+    for at != nil {
+      var whole = not wordy(from[0]) or not (wordy(charAt(code, at - 1)) or wordy(charAt(code, at + #from)));
+      if whole and not inString(code, at) { found->push([at, from, swap[1]]); }
+      at = code->find(from, at + 1);
+    }
+  }
+  return found;
+}
+
+// The game's files and its tests, from a listing made by the shell
+// (os has no listing of folders).
+var listing = work .. "/files.txt";
+os.execute("mkdir -p '" .. work .. "'");
+os.execute("ls '" .. game .. "' > '" .. listing .. "'");
+var sources = [];
+var tests = [];
+for name in io.lines(listing) {
+  if name->ends("_test.nox") { tests->push(name); } else if name->ends(".nox") { sources->push(name); }
+}
+var copy = work .. "/game";
+os.execute("rm -rf '" .. copy .. "' && cp -r '" .. game .. "' '" .. copy .. "'");
+
+// Runs the tests on the copy, the file's own test first: whether they
+// all passed.
+fun passes(file) {
+  var own = file[0:#file - 4] .. "_test.nox";
+  var order = [];
+  if own in tests { order->push(own); }
+  for test in tests { if test != own { order->push(test); } }
+  for test in order {
+    var command = "SDL_VIDEO_DRIVER=dummy SDL_AUDIO_DRIVER=dummy timeout " .. str(TIMEOUT) .. " '" .. lucerna .. "' --test '" .. copy .. "/" .. test .. "'";
+    if not run(command) { return false; }
+  }
+  return true;
+}
+
+if not passes("") {
+  error("The tests fail on the game as it is: nothing to measure.");
+}
+
+var sites = [];
+for file in sources {
+  var number = 0;
+  for line in io.lines(game .. "/" .. file) {
+    number = number + 1;
+    for site in sitesOf(line) { sites->push([file, number, site[0], site[1], site[2]]); }
+  }
+}
+math.seed(seed);
+for i in range(#sites - 1, 0, -1) {
+  var j = math.random(i + 1);
+  var swap = sites[i];
+  sites[i] = sites[j];
+  sites[j] = swap;
+}
+
+var start = time.clock();
+var tried = 0;
+var survived = [];
+for site in sites {
+  if time.clock() - start > seconds { break; }
+  var file = site[0];
+  var path = copy .. "/" .. file;
+  var original = io.read(game .. "/" .. file);
+  var lines = io.lines(game .. "/" .. file);
+  var line = lines[site[1] - 1];
+  var at = site[2];
+  lines[site[1] - 1] = line[0:at] .. site[4] .. line[at + #site[3]:];
+  io.write(path, lines->join("\n") .. "\n");
+  tried = tried + 1;
+  if passes(file) { survived->push([file, site[1], site[3]->trim(), site[4]->trim(), line->trim()]); }
+  io.write(path, original);
+}
+
+print("## Mutation testing (seed " .. str(seed) .. ")");
+print("");
+var caught = tried - #survived;
+var share = 0;
+if tried > 0 { share = math.floor(caught * 1000 / tried) / 10; }
+print(str(caught) .. " of " .. str(tried) .. " changes caught by the tests (" .. str(share) .. "%), of " .. str(#sites) .. " that can be made.");
+if #survived > 0 {
+  print("");
+  print("| Where | Change | Line |");
+  print("| --- | --- | --- |");
+  for s in survived {
+    print("| " .. s[0] .. ":" .. str(s[1]) .. " | `" .. s[2] .. "` to `" .. s[3] .. "` | `" .. s[4]->replace("|", "\\|") .. "` |");
+  }
+}

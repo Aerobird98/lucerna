@@ -69,6 +69,46 @@ falls more than half a point below it. The checks of every change run it
 after the tests and three of the monkey's seeds, and show the shares. When
 tests are added, or a change leaves fewer lines that can run, `--write`
 after it makes the shares of now the least from now on.
+
+### Whether the tests look
+
+A line that runs is not yet a line that is checked. `nox
+tests/mutate.nox LUCERNA GAME WORK SECONDS [SEED]` changes one operator
+of the game's code at a time, in a copy under WORK (a `<` into `<=`, an
+`and` into `or`, `true` into `false`...), and runs the game's tests
+(its `*_test.nox`) on each change for SECONDS: a change none of them
+fails on "survives", and is listed with its line. Which changes, and in
+what order, the SEED picks. It only reports; each day the checks give it
+forty minutes and show what survived in the run's summary.
+
+### With sanitizers
+
+`cmake -B build-asan -DLUCERNA_SANITIZE=ON` (GCC or Clang) builds the
+engine and Nox with AddressSanitizer and UndefinedBehaviorSanitizer:
+memory used wrongly (out of bounds, after it was freed, leaked) and
+undefined behaviour (an integer that overflows, a bad shift or cast) stop
+the run where they happen, with the C++ stack. Slower, about three times.
+The checks of every change run the tests and one of the monkey's seeds
+so; a proof of a crash (see [proofs](proofs.md)) played with such a build
+says what the crash was.
+
+The engine's C++ is also looked at by clang-tidy, with the checks in
+`.clang-tidy` (bugs it can see without running: a use after a move, a
+suspicious comparison, what the Clang static analyzer finds), every
+warning an error: `cmake -B build -DCMAKE_EXPORT_COMPILE_COMMANDS=ON`,
+then `run-clang-tidy -p build 'src/(core|script|font|pack|app)/.*\.cpp'`.
+
+What the engine reads from files it did not make, a package, a proof and
+the pictures of a font, a sheet or tiles, is fuzzed: fed bytes made up by
+Clang's libFuzzer to find what reads them wrongly, under the sanitizers
+(`tests/fuzz/fuzz.cpp`). `cmake -B build-fuzz -DLUCERNA_FUZZ=ON
+-DLUCERNA_BUILD_APP=OFF -DLUCERNA_BUILD_TESTS=OFF` with Clang builds
+`fuzz_pack`, `fuzz_proof` and `fuzz_picture`; each is run with a folder to
+keep what it learns and the seeds in `tests/fuzz/corpus`:
+`build-fuzz/fuzz_proof -max_total_time=60 corpus tests/fuzz/corpus/proof`.
+A proof is also written back and read again, and must come back the same.
+The checks of every change fuzz each for a minute, the daily ones for
+twenty. What it found is fixed with a test beside the others.
 `--debug` runs the game's scripts in [Nox's debugger](../extern/nox/docs/building.md#the-debugger):
 it stops at the first line, at breakpoints and where a script calls
 `debug.break()`, and takes its commands in the terminal the game was
