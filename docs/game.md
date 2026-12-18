@@ -89,7 +89,9 @@ no module of that name, so a game can bring its own in their place.
   [the screen module](screen.md)). Without one the game starts over.
 - `lucerna check GAME` finds mistakes without running the game (see
   [building](building.md#checking-a-game)).
-- When a script fails, the window shows the error until the next F5.
+- When a script fails, the window shows the error until the next F5,
+  and a [proof](proofs.md) of the run is kept that plays it again, on a
+  phone as on a computer.
 - A callback that runs for too long (about a hundred million loop turns
   and calls) is stopped with an error, so a script stuck in a loop cannot
   freeze the window.

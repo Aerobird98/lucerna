@@ -1,0 +1,107 @@
+// A tape: everything a script was given, line by line, so that a run can
+// be played again exactly (the game itself is deterministic from it), and
+// a proof: a tape with what the run began from and how it failed.
+//
+// A line of a tape is one call of the script:
+//
+//   key NAME                 a key (bare NAME too, as tests/scripts/*.keys)
+//   click X Y BUTTON         the mouse or a finger (core/pointer.hpp)
+//   hover X Y | leave | hold X Y | drag FROMX FROMY X Y
+//   display W H DENSITY TOUCH PLATFORM   where the grid is shown
+//   frame SECONDS            a frame: update(SECONDS), then draw(); the
+//                            seconds to 1/10000, live too (see frame())
+//   reload                   the scripts loaded again (F5)
+//
+// A proof is a text file of lines too: a header (`lucerna proof 1`), then
+// `version`, `game`, `entropy` (Script::entropySeed), `file NAME BASE64`
+// for each file the game's store held when the run began, `error TEXT`
+// (what the script failed with, if it did: \n for a new line, \\ for \),
+// and `tape` followed by the lines of the tape. Kept text, so that a proof
+// can be read and diffed. Frames in a row of the same length are one line
+// there, `frame SECONDS xCOUNT`.
+#pragma once
+
+#include <cstdint>
+#include <cstdio>
+#include <filesystem>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
+
+namespace lucerna {
+
+class Script;
+struct Display;
+
+namespace tape {
+
+std::string key(std::string_view name);
+std::string click(int x, int y, std::string_view button);
+std::string hover(int x, int y);
+std::string leave();
+std::string hold(int x, int y);
+std::string drag(int fromX, int fromY, int x, int y);
+std::string display(const Display &display);
+// A frame's line. The seconds are rounded to what the line can say, and a
+// run feeds the script the line, not the seconds, so that the script gets
+// the same number whether it runs or is played again.
+std::string frame(double seconds);
+std::string reload();
+
+// Gives the script one line of a tape. False for a line that is none.
+bool feed(Script &script, std::string_view line);
+
+}  // namespace tape
+
+struct Proof {
+    std::string version;   // Of the engine that recorded it.
+    std::string game;      // Its name, as the store is named.
+    std::uint64_t entropy = 0;
+    std::vector<std::pair<std::string, std::string>> files;  // The store as the run began: name, bytes.
+    std::string error;     // What the script failed with; empty if it did not.
+    std::vector<std::string> tape;
+
+    std::string write() const;
+    // The proof in a text; nullopt and why if it is not one.
+    static std::optional<Proof> read(std::string_view text, std::string &why);
+    // How many frames the tape holds.
+    long frames() const;
+};
+
+// The black box: a proof written as a run goes, to the file `path`, so
+// that what led to an error, or to a crash of the program, is there when
+// it is wanted. begin() writes the header and the store as it is; give()
+// adds a line. The file is made whole (flushed) at most every second and
+// when asked (see flush), and removed by end() when the run ends well.
+class Recorder {
+   public:
+    // Begins the box: the store's files as they are now (not those whose
+    // names begin with '.', which a game cannot write).
+    bool begin(const std::filesystem::path &path, const std::string &version, const std::string &game,
+               std::uint64_t entropy, const std::filesystem::path &store);
+    void give(const std::string &line);
+    void flush();
+    // The box with the error, as a proof, written to `to`.
+    bool proof(const std::string &error, const std::filesystem::path &to);
+    // The run ended well: no box is left.
+    void end();
+    bool recording() const { return file_ != nullptr; }
+    ~Recorder();
+
+   private:
+    void put(const std::string &line);
+    void flushFrames();
+    std::filesystem::path path_;
+    std::FILE *file_ = nullptr;
+    std::string frame_;  // The frame line held back, and how many in a row.
+    long frames_ = 0;
+    long since_ = 0;     // Frames since the last flush.
+};
+
+// Base64, for the bytes of a file on one line.
+std::string toBase64(std::string_view bytes);
+std::optional<std::string> fromBase64(std::string_view text);
+
+}  // namespace lucerna
