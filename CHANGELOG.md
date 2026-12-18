@@ -5,6 +5,15 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.128.0 (2026-12-18)
+
+- `LUCERNA_SANITIZE`: the engine and Nox built with AddressSanitizer and UndefinedBehaviorSanitizer. The checks of every change run the tests and a game played by chance so, and look at the engine's C++ with clang-tidy (`.clang-tidy`, every warning an error).
+- Fuzzers (`LUCERNA_FUZZ`, `tests/fuzz`): packages, proofs and the pictures of fonts, sheets and tiles fed made-up bytes by libFuzzer, a minute each on every change, twenty each day. What they found in their first minutes, fixed:
+  - A package whose file says it is gigabytes long (more than its packed bytes can make) asked for that memory; such a file is not read now.
+  - A proof whose run of frames says it is a billion long asked for the memory of it; a tape is at most about 40 hours of frames.
+  - A proof was not always written back as it was read: a line that ended with two `\r`, a line of frames with more than its count after it.
+  - miniz made a pointer past the end of a package in memory (undefined, though nothing was read through it).
+
 ## 0.127.0 (2026-12-18)
 
 - A proof holds Nox's report of its error (`report` line; Nox 0.96.0's `nox_set_report`): the function the error was raised in and every one that called it, with the values of their variables then, for a failure that does not play the same way again.

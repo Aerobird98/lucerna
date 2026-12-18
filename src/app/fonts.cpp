@@ -53,7 +53,9 @@ SDL_Surface *drawBuiltin(bool transparent, std::string &error) {
     SDL_SetRenderDrawColor(renderer, 255, 255, 255, 255);
     for (int c = 33; c < 127; c++) {
         char text[2] = {static_cast<char>(c), '\0'};
-        SDL_RenderDebugText(renderer, static_cast<float>(c % 16 * kSize), static_cast<float>(c / 16 * kSize), text);
+        int column = c % 16;
+        int row = c / 16;
+        SDL_RenderDebugText(renderer, static_cast<float>(column * kSize), static_cast<float>(row * kSize), text);
     }
     SDL_RenderPresent(renderer);
     SDL_DestroyRenderer(renderer);

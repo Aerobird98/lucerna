@@ -77,6 +77,17 @@ static void testPack() {
         CHECK(!package->read("art", out));
         CHECK(package->names() == std::vector<std::string>({"main.nox", "art/sheet.png"}));
     }
+    // Found by the fuzzer: a file that says it is far longer than its packed
+    // bytes can make (here 4 GB) is not read, and its room not asked for.
+    {
+        std::string bomb = bytes;
+        std::size_t entry = bomb.rfind("PK\x01\x02");  // The central record of art/sheet.png.
+        CHECK(entry != std::string::npos);
+        for (int i = 0; i < 4; i++) bomb[entry + 24 + static_cast<std::size_t>(i)] = '\xff';
+        std::optional<Package> broken = Package::open(bomb, error);
+        std::string out;
+        CHECK(broken && broken->read("main.nox", out) && !broken->read("art/sheet.png", out));
+    }
     // A folder packed: its tools and its tests stay out.
     {
         std::filesystem::path folder = std::filesystem::temp_directory_path() / "lucerna_pack_test";
@@ -725,6 +736,18 @@ static void testTape() {
         CHECK(back->frames() == 2);
     }
     CHECK(!Proof::read("hello\n", why) && why.find("not a proof") == 0);
+    // Found by the fuzzer (tests/fuzz): what is read is written back the
+    // same, and a run of frames too long for memory is refused.
+    {
+        std::optional<Proof> odd = Proof::read("lucerna proof 1\ntape\nkey a\r\r\nframe 0.1 x167 x1\nframe 1 x3abc\n"
+                                               "frame 1 x\nframe 1 x\nframe 0.5 x2\n",
+                                               why);
+        CHECK(odd && odd->tape == std::vector<std::string>({"key a", "frame 0.1 x167 x1", "frame 1 x3abc", "frame 1 x",
+                                                             "frame 1 x", "frame 0.5", "frame 0.5"}));
+        std::optional<Proof> again = odd ? Proof::read(odd->write(), why) : std::nullopt;
+        CHECK(again && odd && again->tape == odd->tape);
+        CHECK(!Proof::read("lucerna proof 1\ntape\nframe 0.1 x999999999\n", why) && why.find("longer") != std::string::npos);
+    }
     CHECK(!Proof::read("lucerna proof 1\nwhat 1\n", why) && why.find("line 2") == 0);
 
     // The black box: the store as it was, the lines, runs of frames as one.
