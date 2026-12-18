@@ -4,6 +4,7 @@
 // reads it every frame. Nothing here knows about windows or fonts.
 #pragma once
 
+#include <cstdint>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -55,6 +56,10 @@ class Grid {
     // The glyphs as UTF-8 text, a line per row, without the spaces at the
     // end of a line or the empty lines at the end: what tests compare.
     std::string text() const;
+
+    // [seed] carried on through the size and every cell (FNV-1a): runs
+    // that drew the same frames, in order, end with the same number.
+    std::uint64_t hash(std::uint64_t seed) const;
 
    private:
     std::size_t index(int x, int y) const { return static_cast<std::size_t>(y) * cols_ + x; }

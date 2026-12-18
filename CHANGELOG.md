@@ -5,6 +5,12 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.129.0 (2026-12-18)
+
+- Put away (on a phone, for another app, which may end it without a word), the program asks the game to keep what it must: the script's `close` is called, and the game goes on when it comes back, without the time it was away in a frame. A tape line `away` says it, and the monkey puts the program away now and then.
+- A run for a test ends by saying what it showed (`lucerna: 6000 frames, screens 793e1128fa47297d`), every frame's screen carried into one number; `tests/monkey.sh` keeps it for each seed in `OUT/screens.txt`. The checks play seeds 1 to 3 on Linux, Windows and macOS, and seed 1 with the sanitizers, and fail when a seed showed otherwise on one of them.
+- Nox 0.99.0: a class inherits only from `Name` or `module.Name`, a module is closed (what it gives out cannot be changed), the name an `import` gives is a constant, and `lucerna check` reports a call with the wrong number of arguments.
+
 ## 0.128.0 (2026-12-18)
 
 - `LUCERNA_SANITIZE`: the engine and Nox built with AddressSanitizer and UndefinedBehaviorSanitizer. The checks of every change run the tests and a game played by chance so, and look at the engine's C++ with clang-tidy (`.clang-tidy`, every warning an error).

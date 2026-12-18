@@ -12,6 +12,9 @@
 //                            seconds to 1/10000, live too (see frame())
 //   reload                   the scripts loaded again (F5)
 //   restart                  the game quit and started anew (Script::restart)
+//   away                     the program put away (another app, on a phone:
+//                            it may never come back): the script's close
+//                            is called, and the game goes on
 //
 // A proof is a text file of lines too: a header (`lucerna proof 1`), then
 // `version`, `game`, `entropy` (Script::entropySeed), `file NAME BASE64`
@@ -56,6 +59,7 @@ std::string display(const Display &display);
 std::string frame(double seconds);
 std::string reload();
 std::string restart();
+std::string away();
 
 // Gives the script one line of a tape. False for a line that is none.
 bool feed(Script &script, std::string_view line);
@@ -121,7 +125,8 @@ class Recorder {
 // knows it (lucerna --monkey SEED). Each frame it may press a key (of
 // those games commonly read: letters, digits, arrows, the keypad, enter,
 // escape, ...), use the pointer on a cell of the grid, or now and then
-// show the grid on a display of another size or kind; the lines are
+// show the grid on a display of another size or kind or put the program
+// away; the lines are
 // tape lines, so its run is recorded, and a failure leaves a proof like any
 // other. The same seed gives the same lines.
 class Monkey {

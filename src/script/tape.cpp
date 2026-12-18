@@ -55,6 +55,8 @@ std::string reload() { return "reload"; }
 
 std::string restart() { return "restart"; }
 
+std::string away() { return "away"; }
+
 bool feed(Script &script, std::string_view line) {
     std::istringstream words{std::string(line)};
     std::string word;
@@ -98,6 +100,8 @@ bool feed(Script &script, std::string_view line) {
         script.reload();
     } else if (word == "restart") {
         script.restart();
+    } else if (word == "away") {
+        script.closing();  // What it returns is for a reload; this one goes on.
     } else {
         return false;
     }
@@ -544,6 +548,10 @@ std::vector<std::string> Monkey::frame(int cols, int rows) {
         lines.push_back(tape::hover(x, y));
     } else if (roll < 96) {
         lines.push_back(tape::hold(x, y));
+    } else if (roll == 96 && below(2) == 0) {
+        // Put away, as a phone puts a program away for another (and may
+        // never bring it back): the game keeps what it must, and goes on.
+        lines.push_back(tape::away());
     } else if (roll < 97) {
         // Another window, a phone or a tablet: the game lays itself out
         // anew, and every screen of it is drawn on more sizes of grid.

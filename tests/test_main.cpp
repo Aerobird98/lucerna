@@ -803,6 +803,23 @@ static void testTape() {
     }
     CHECK(texts[0] == texts[1]);
 
+    // Put away, the program asks the game to keep what it must (close), and
+    // the game goes on.
+    {
+        std::ofstream(dir / "main.nox") << "import screen;\nvar closed = 0;\n"
+                                           "screen.run([close = fun() { closed += 1; return [=]; }, "
+                                           "draw = fun() { screen.print(0, 0, \"%(closed)\"); }]);\n";
+    }
+    {
+        Grid grid;
+        Script script(grid);
+        script.setEcho(false);
+        script.load(dir / "main.nox");
+        for (std::string_view line : {"frame 0.1", "away", "frame 0.1"}) CHECK(tape::feed(script, line));
+        CHECK(!script.failed());
+        CHECK(grid.text() == "1\n");
+    }
+
     // A script that fails has Nox's report of it, with its variables.
     {
         std::ofstream(dir / "main.nox") << "fun heal(hp) {\n  return hp + nil;\n}\nheal(7);\n";

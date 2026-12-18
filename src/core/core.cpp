@@ -130,6 +130,23 @@ void Grid::fill(int x, int y, int width, int height, char32_t glyph, std::option
 
 void Grid::clear(Color bg) { std::fill(cells_.begin(), cells_.end(), Cell{U' ', kWhite, bg}); }
 
+std::uint64_t Grid::hash(std::uint64_t seed) const {
+    auto mix = [&seed](std::uint32_t value) {
+        for (int i = 0; i < 4; i++) {
+            seed ^= (value >> (8 * i)) & 0xff;
+            seed *= 1099511628211ULL;
+        }
+    };
+    mix(static_cast<std::uint32_t>(cols_));
+    mix(static_cast<std::uint32_t>(rows_));
+    for (const Cell &cell : cells_) {
+        mix(static_cast<std::uint32_t>(cell.glyph));
+        mix(static_cast<std::uint32_t>(cell.fg.r << 16 | cell.fg.g << 8 | cell.fg.b));
+        mix(static_cast<std::uint32_t>(cell.bg.r << 16 | cell.bg.g << 8 | cell.bg.b));
+    }
+    return seed;
+}
+
 std::string Grid::text() const {
     std::string out;
     std::size_t keep = 0;  // Length of out up to the last row with a glyph.
