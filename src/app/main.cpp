@@ -1,6 +1,6 @@
 // The Lucerna program: an SDL3 window that runs a game written in Nox.
 //
-//   lucerna [game] [--frames N] [--store DIR]
+//   lucerna [game] [--frames N] [--store DIR] [--replay PROOF | --proof PROOF]
 //   lucerna pack FOLDER [FILE.lucerna]
 //   lucerna fuse FILE.lucerna PROGRAM
 //
@@ -10,6 +10,13 @@
 //
 // F5 loads the game's scripts again; when a script fails, its error is
 // shown in the window until then.
+//
+// Every run of a game is recorded (script/tape.hpp): a black box in the
+// game's store holds what it began from and everything the game was
+// given. When a script fails, that becomes a proof beside it, and the
+// error screen offers to save it elsewhere. --replay plays a proof again
+// and goes on from where it ends; --proof plays it to its end and quits,
+// failing if the script fails (a test that holds until the bug is fixed).
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_main.h>
 
@@ -34,6 +41,7 @@
 #include "../pack/pack.hpp"
 #include "../script/library.hpp"
 #include "../script/script.hpp"
+#include "../script/tape.hpp"
 #include "audio.hpp"
 #include "files.hpp"
 #include "fonts.hpp"
@@ -65,6 +73,8 @@ struct Options {
     std::function<void(const char *)> print;      // Where the scripts print; none: standard output.
     std::filesystem::path store;     // Where the game keeps its files; empty: the user's.
     std::string fontPicture;         // Write the built-in font there and quit.
+    std::filesystem::path replay;    // A proof to play again (tape.hpp).
+    bool proofOnly = false;          // And quit at its end (--proof).
 };
 
 bool parseArgs(int argc, char **argv, Options &options) {
@@ -81,6 +91,9 @@ bool parseArgs(int argc, char **argv, Options &options) {
             options.debug = true;
         } else if (arg == "--store" && i + 1 < argc) {
             options.store = argv[++i];
+        } else if ((arg == "--replay" || arg == "--proof") && i + 1 < argc) {
+            options.replay = argv[++i];
+            options.proofOnly = arg == "--proof";
         } else if (arg == "--font-picture" && i + 1 < argc) {
             options.fontPicture = argv[++i];
         } else if (!arg.empty() && arg[0] != '-' && !haveMain) {
@@ -130,13 +143,38 @@ std::string keyName(const SDL_KeyboardEvent &event) {
     return prefix + name;
 }
 
-// Fills the grid with the script's error, a line of it per row.
-void showError(Grid &grid, const std::string &error) {
+// A button of the error screen: the columns of its row it takes, and
+// what it does ("reload", "save", "quit").
+struct ErrorButton {
+    int from, to;
+    std::string action;
+};
+constexpr int kErrorButtons = 2;  // The row of the buttons.
+
+// Fills the grid with the script's error, a line of it per row, under
+// the buttons of what can be done (for a finger as for keys) and a note
+// on where its proof is; gives the buttons.
+std::vector<ErrorButton> showError(Grid &grid, const std::string &error, const std::string &note) {
     Color red = Color::fromHex(0xff6060);
     Color text = Color::fromHex(0xe0e0e0);
+    Color button = Color::fromHex(0x402020);
     grid.clear(Color::fromHex(0x200808));
-    grid.print(1, 1, decodeUtf8("The script failed. F5: load it again, Escape: quit."), red);
-    int row = 3;
+    grid.print(1, 0, decodeUtf8("The script failed."), red);
+    std::vector<ErrorButton> buttons;
+    int x = 1;
+    for (auto [label, action] : {std::pair{" Load again (F5) ", "reload"}, std::pair{" Save the proof (S) ", "save"},
+                                 std::pair{" Quit (Esc) ", "quit"}}) {
+        std::u32string shown = decodeUtf8(label);
+        int width = static_cast<int>(shown.size());
+        grid.print(x, kErrorButtons, shown, red, button);
+        buttons.push_back({x, x + width, action});
+        x += width + 2;
+    }
+    int row = 4;
+    if (!note.empty()) {
+        grid.print(1, row, decodeUtf8(note), red);
+        row += 2;
+    }
     std::size_t start = 0;
     while (start < error.size() && row < grid.rows()) {
         std::size_t end = error.find('\n', start);
@@ -151,6 +189,7 @@ void showError(Grid &grid, const std::string &error) {
         }
         start = end + 1;
     }
+    return buttons;
 }
 
 // SDL's buttons and axes of a controller as Pad's, those it has.
@@ -258,7 +297,7 @@ static void setIcon(SDL_Window *window) {
 }
 
 constexpr const char *kUsage =
-    "usage: lucerna [game] [--frames N] [--store DIR] [--profile] [--coverage FILE] [--debug]\n"
+    "usage: lucerna [game] [--frames N] [--store DIR] [--replay PROOF | --proof PROOF] [--profile] [--coverage FILE] [--debug]\n"
     "       lucerna --dap\n"
     "       lucerna --test FILE[:NAME]...\n"
     "       lucerna pack FOLDER [FILE.lucerna]\n"
@@ -437,6 +476,60 @@ void addChosen(void *, const char *const *files, int) {
     }
 }
 
+// Where the black box and the proofs are, in a game's store: names a
+// game cannot give its own files (they begin with a dot).
+const std::filesystem::path kBox = ".box";
+const std::filesystem::path kProofs = ".proofs";
+constexpr std::size_t kProofsKept = 10;
+
+// A proof the user chose a place for in the system's dialog is written
+// there (on Android, a place of the storage framework: SDL_IOFromFile
+// reads its content URI). SDL may call this on a thread of its own; it
+// touches nothing but the proof it was given.
+void saveChosen(void *bytes, const char *const *files, int) {
+    std::unique_ptr<std::string> proof(static_cast<std::string *>(bytes));
+    if (files == nullptr || *files == nullptr) return;  // Not chosen.
+    SDL_IOStream *out = SDL_IOFromFile(*files, "wb");
+    if (out == nullptr || SDL_WriteIO(out, proof->data(), proof->size()) != proof->size()) {
+        std::cerr << "lucerna: cannot save the proof: " << SDL_GetError() << "\n";
+    }
+    if (out != nullptr) SDL_CloseIO(out);
+}
+
+void askWhereToSave(SDL_Window *window, const std::filesystem::path &proof) {
+    std::string bytes;
+    if (!readWhole(proof, bytes)) return;
+    static const SDL_DialogFileFilter filters[] = {{"Lucerna proofs", "proof"}};
+    std::string name = proof.filename().string();
+    SDL_ShowSaveFileDialog(saveChosen, new std::string(std::move(bytes)), window, filters, 1, name.c_str());
+}
+
+// The black box of a run that failed, as a proof among the store's,
+// named for the game and the time; the oldest go past kProofsKept.
+// Empty if it could not be written.
+std::filesystem::path keepProof(Recorder &box, const std::filesystem::path &store, const std::string &game,
+                                const std::string &error) {
+    SDL_Time now = 0;
+    SDL_DateTime at{};
+    char stamp[32] = "";
+    if (SDL_GetCurrentTime(&now) && SDL_TimeToDateTime(now, &at, true)) {
+        std::snprintf(stamp, sizeof stamp, "%04d%02d%02d-%02d%02d%02d", at.year, at.month, at.day, at.hour, at.minute,
+                      at.second);
+    }
+    std::filesystem::path file = store / kProofs / (game + "-" + stamp + ".proof");
+    if (!box.proof(error, file)) return {};
+    std::error_code failed;
+    std::vector<std::filesystem::path> kept;
+    for (const auto &entry : std::filesystem::directory_iterator(store / kProofs, failed)) {
+        if (entry.path().extension() == ".proof" && entry.path().stem().string().rfind(game + "-2", 0) == 0) {
+            kept.push_back(entry.path());
+        }
+    }
+    std::sort(kept.begin(), kept.end());
+    for (std::size_t i = 0; i + kProofsKept < kept.size(); i++) std::filesystem::remove(kept[i], failed);
+    return file;
+}
+
 void askForGame(SDL_Window *window) {
     static const SDL_DialogFileFilter filters[] = {{"Lucerna games", "lucerna"}, {"All files", "*"}};
     SDL_ShowOpenFileDialog(addChosen, nullptr, window, filters, 2, nullptr, true);
@@ -592,8 +685,34 @@ int play(const Options &options) {
         SDL_Quit();
         return 1;
     }
-    SDL_SetRenderVSync(renderer, 1);
+    // A proof's frames carry their own times, so it runs as fast as it can.
+    SDL_SetRenderVSync(renderer, options.proofOnly ? 0 : 1);
     setIcon(window);
+
+    // A proof to play again: its store, as the run began, in a folder of
+    // its own (the user's saves stay as they are).
+    std::optional<Proof> proof;
+    std::filesystem::path replayStore;
+    if (!options.replay.empty()) {
+        std::string text;
+        std::string why = "cannot read it";
+        if (readWhole(options.replay, text)) proof = Proof::read(text, why);
+        if (!proof) {
+            std::cerr << "lucerna: " << options.replay.string() << ": " << why << "\n";
+            SDL_DestroyRenderer(renderer);
+            SDL_DestroyWindow(window);
+            SDL_Quit();
+            return 1;
+        }
+        if (proof->version != LUCERNA_VERSION) {
+            std::cerr << "lucerna: the proof is of " << proof->version << ", this is " << LUCERNA_VERSION
+                      << ": it may not go the same way\n";
+        }
+        replayStore = std::filesystem::temp_directory_path() / ("lucerna-replay-" + std::to_string(SDL_GetTicksNS()));
+        std::error_code failed;
+        std::filesystem::create_directories(replayStore, failed);
+        for (const auto &[name, bytes] : proof->files) writeWhole(replayStore / name, bytes);
+    }
 
     Grid grid;
     int status = 0;
@@ -638,11 +757,29 @@ int play(const Options &options) {
             [&audio](const std::string &file, double volume, double fade) { audio.loop(file, volume, fade); });
         // The game's files go into the user's folder for it, named after
         // the game (games/avernus or avernus.lucerna: .../Lucerna/avernus).
-        if (!options.store.empty()) {
-            script.setStoreDir(options.store);
-        } else if (!source.launcher) {
-            if (std::filesystem::path folder = userFolder(source.name); !folder.empty()) script.setStoreDir(folder);
+        std::filesystem::path store = proof ? replayStore : options.store;
+        if (store.empty() && !source.launcher) store = userFolder(source.name);
+        if (!store.empty()) script.setStoreDir(store);
+        // The black box of this run; a proof played again is not recorded.
+        // What the run before left is kept, however it ended: a crash of
+        // the program leaves its box.
+        Recorder box;
+        if (proof) {
+            script.setEntropySeed(proof->entropy);
+        } else if (!store.empty() && !source.launcher) {
+            std::error_code failed;
+            if (std::filesystem::exists(store / kBox, failed)) {
+                std::filesystem::create_directories(store / kProofs, failed);
+                std::filesystem::rename(store / kBox, store / kProofs / (source.name + "-before.proof"), failed);
+            }
+            box.begin(store / kBox, LUCERNA_VERSION, source.name, script.entropySeed(), store);
         }
+        // Everything the script is given goes through here: recorded, then fed.
+        auto give = [&](const std::string &line) {
+            box.give(line);
+            tape::feed(script, line);
+        };
+        std::size_t taped = 0;  // The proof's next line.
         // Shows the font, the tiles and the size of grid the script asked
         // for; the built-in font if its own cannot be read, and no tiles if
         // they cannot.
@@ -698,7 +835,12 @@ int play(const Options &options) {
             return display;
         };
         view.measure();
-        script.setDisplay(shownOn());
+        Display given = shownOn();
+        if (proof && !proof->tape.empty() && proof->tape[0].rfind("display ", 0) == 0) {
+            tape::feed(script, proof->tape[taped++]);
+        } else {
+            give(tape::display(given));
+        }
         if (source.refusal.empty()) {
             script.load(source.main);
         } else {
@@ -713,19 +855,19 @@ int play(const Options &options) {
             for (const PointerEvent &e : events) {
                 switch (e.kind) {
                     case PointerEvent::Kind::Hover:
-                        script.hover(e.x, e.y);
+                        give(tape::hover(e.x, e.y));
                         break;
                     case PointerEvent::Kind::Leave:
-                        script.leave();
+                        give(tape::leave());
                         break;
                     case PointerEvent::Kind::Click:
-                        script.click(e.x, e.y, e.button);
+                        give(tape::click(e.x, e.y, e.button));
                         break;
                     case PointerEvent::Kind::Hold:
-                        script.hold(e.x, e.y);
+                        give(tape::hold(e.x, e.y));
                         break;
                     case PointerEvent::Kind::Drag:
-                        script.drag(e.fromX, e.fromY, e.x, e.y);
+                        give(tape::drag(e.fromX, e.fromY, e.x, e.y));
                         break;
                 }
             }
@@ -736,7 +878,7 @@ int play(const Options &options) {
         Pad pad;
         auto press = [&](const std::vector<std::string> &keys) {
             if (script.failed()) return;
-            for (const std::string &name : keys) script.key(name);
+            for (const std::string &name : keys) give(tape::key(name));
         };
         // The kind of the controller that pressed last, told before its keys.
         std::string kind;
@@ -751,7 +893,7 @@ int play(const Options &options) {
         // F5, or a script of the game changed: the scripts again, going on
         // from what the game kept (Script::reload).
         auto reload = [&]() {
-            script.reload();
+            give(tape::reload());
             // Try the font and tiles again, which may have been fixed too.
             if (fontFailed) apply(script.config());
         };
@@ -763,19 +905,37 @@ int play(const Options &options) {
         Uint64 looked = last;
         bool running = true;
         bool closed = false;  // The window was closed: no game follows.
+        std::vector<ErrorButton> buttons;  // Of the error screen, while it shows.
+        std::filesystem::path proved;      // The proof of the failure shown, if it was kept.
+        bool failedBefore = false;
+        // What the error screen's buttons and keys do.
+        auto act = [&](const std::string &action) {
+            if (action == "reload") {
+                reload();
+            } else if (action == "save" && !proved.empty()) {
+                askWhereToSave(window, proved);
+            } else if (action == "quit") {
+                running = false;
+            }
+        };
         for (; running && frame != options.frames; frame++) {
+            // A proof plays its tape; the user's input waits until it ends.
+            bool replaying = proof && taped < proof->tape.size();
             SDL_Event event;
             while (SDL_PollEvent(&event)) {
                 if (event.type == SDL_EVENT_QUIT) {
                     running = false;
                     closed = true;
+                } else if (replaying) {
+                    continue;
                 } else if (event.type == SDL_EVENT_KEY_DOWN) {
                     if (event.key.key == SDLK_F5) {
                         reload();
                     } else if (script.failed()) {
-                        if (event.key.key == SDLK_ESCAPE || event.key.key == SDLK_AC_BACK) running = false;
+                        if (event.key.key == SDLK_ESCAPE || event.key.key == SDLK_AC_BACK) act("quit");
+                        if (event.key.key == SDLK_S) act("save");
                     } else if (!isModifier(event.key.key)) {
-                        script.key(keyName(event.key));
+                        give(tape::key(keyName(event.key)));
                     }
                 } else if (event.type == SDL_EVENT_GAMEPAD_ADDED) {
                     SDL_OpenGamepad(event.gdevice.which);
@@ -800,7 +960,14 @@ int play(const Options &options) {
                     // A finger is a left button that is gone once it is up.
                     bool finger = event.button.which == SDL_TOUCH_MOUSEID;
                     if (finger) display.touch = true;
-                    if (button != nullptr && event.type == SDL_EVENT_MOUSE_BUTTON_DOWN) {
+                    if (script.failed()) {
+                        // The error screen's buttons, on letting go.
+                        if (cell && event.type == SDL_EVENT_MOUSE_BUTTON_UP && cell->second == kErrorButtons) {
+                            for (const ErrorButton &b : buttons) {
+                                if (cell->first >= b.from && cell->first < b.to) act(b.action);
+                            }
+                        }
+                    } else if (button != nullptr && event.type == SDL_EVENT_MOUSE_BUTTON_DOWN) {
                         send(pointer.down(cell, button));
                     } else if (button != nullptr) {
                         send(pointer.up(cell, button, finger));
@@ -818,19 +985,31 @@ int play(const Options &options) {
             }
             double seconds = static_cast<double>(now - last) / 1e9;
             last = now;
-            send(pointer.tick(seconds));
-            press(pad.tick(seconds));
             view.measure();
-            script.setDisplay(shownOn());
+            if (replaying) {
+                // The proof's lines up to its next frame, which updates and draws.
+                while (taped < proof->tape.size()) {
+                    const std::string &line = proof->tape[taped++];
+                    tape::feed(script, line);
+                    if (line.rfind("frame ", 0) == 0) break;
+                }
+                if (taped >= proof->tape.size() && options.proofOnly) running = false;
+            } else {
+                send(pointer.tick(seconds));
+                press(pad.tick(seconds));
+                if (Display now = shownOn(); !(now == given)) {
+                    given = now;
+                    give(tape::display(now));
+                }
 #ifdef LUCERNA_DAP
-            // The editor's console; the game ends when the editor goes.
-            if (options.debugIO != nullptr && !script.console(runConsole)) {
-                running = false;
-                closed = true;
-            }
+                // The editor's console; the game ends when the editor goes.
+                if (options.debugIO != nullptr && !script.console(runConsole)) {
+                    running = false;
+                    closed = true;
+                }
 #endif
-            script.update(seconds);
-            script.draw();
+                give(tape::frame(seconds));
+            }
             audio.update();
             if (script.quitRequested() || !script.runRequested().empty()) running = false;
 
@@ -838,7 +1017,15 @@ int play(const Options &options) {
                 shown = script.config();
                 apply(shown);
             }
-            if (script.failed()) showError(grid, script.error());
+            if (script.failed() && !failedBefore && box.recording()) {
+                proved = keepProof(box, store, source.name, script.error());
+            }
+            if (!script.failed()) proved.clear();
+            failedBefore = script.failed();
+            if (script.failed()) {
+                std::string note = proved.empty() ? "" : "Its proof is kept: " + (kProofs / proved.filename()).string();
+                buttons = showError(grid, script.error(), note);
+            }
             if (!view.draw(grid, script.animations(), static_cast<double>(SDL_GetTicksNS() - start) / 1e9)) {
                 std::cerr << view.error() << "\n";
                 status = 1;
@@ -848,9 +1035,18 @@ int play(const Options &options) {
         }
         // The game is left: it saves what it must not lose. (A test run
         // leaves nothing behind.)
-        if (options.frames < 0) script.closing();
-        // A test run (--frames) fails when the script does.
-        if (options.frames >= 0 && script.failed()) status = 1;
+        if (options.frames < 0 && !options.proofOnly) script.closing();
+        box.end();
+        // A test run (--frames, --proof) fails when the script does.
+        if ((options.frames >= 0 || options.proofOnly) && script.failed()) status = 1;
+        if (options.proofOnly) {
+            if (taped < proof->tape.size()) {
+                std::cerr << "lucerna: the proof stopped at line " << taped << " of its tape\n";
+                status = 1;
+            }
+            break;
+        }
+        proof.reset();  // Played: what comes after it is the user's.
         if (closed || frame == options.frames) break;
         if (!script.runRequested().empty()) {
             // The game chosen; one that cannot be read leaves the launcher up.
@@ -871,6 +1067,10 @@ int play(const Options &options) {
         }
     }
 
+    if (!replayStore.empty()) {
+        std::error_code failed;
+        std::filesystem::remove_all(replayStore, failed);
+    }
     SDL_DestroyRenderer(renderer);
     SDL_DestroyWindow(window);
     SDL_Quit();

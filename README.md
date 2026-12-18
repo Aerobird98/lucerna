@@ -84,6 +84,7 @@ Windows, Android and the options are in [Building and running](docs/building.md)
 - [The store module](docs/store.md) – the game's own files.
 - [The sound module](docs/sound.md) – short sounds from WAV files.
 - [Packages](docs/package.md) – a game in one file, and a game as a program of its own.
+- [Proofs](docs/proofs.md) – what a failure leaves behind to play it again, and how it becomes a test.
 - [Building and running](docs/building.md) – building on Linux, Windows and Android, the command line, the tests, the source tree.
 - [Avernus](games/avernus/README.md) – the example game: how to play it, what is in it, how it is laid out, tuned and measured.
 - [Changelog](CHANGELOG.md) – what changed in each version.
