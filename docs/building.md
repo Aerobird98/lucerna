@@ -77,9 +77,12 @@ tests/mutate.nox LUCERNA GAME WORK SECONDS [SEED]` changes one operator
 of the game's code at a time, in a copy under WORK (a `<` into `<=`, an
 `and` into `or`, `true` into `false`...), and runs the game's tests
 (its `*_test.nox`) on each change for SECONDS: a change none of them
-fails on "survives", and is listed with its line. Which changes, and in
-what order, the SEED picks. It only reports; each day the checks give it
-forty minutes and show what survived in the run's summary.
+fails on "survives", and is listed with its line. Only lines the tests
+run are changed (it runs them once first, counting the lines): a change
+on any other would survive, and say no more than the coverage says. Which
+changes, and in what order, the SEED picks. It only reports; each day the
+checks give it forty minutes and show what survived in the run's summary.
+A change that survived is a test to write: `items_test.nox` began so.
 
 ### With sanitizers
 
@@ -247,6 +250,10 @@ adb install app/build/outputs/apk/release/app-release.apk
 
 The two are apps of their own (`org.lucerna.player`, and `org.lucerna.`
 with the package's name), so a phone holds both.
+
+`-Pabi=x86_64` builds for one processor only (the emulator's), and
+`-Pdebuggable` lets adb read the app's files, for a test on the emulator
+(see [proofs](proofs.md#played-by-chance)).
 
 CI builds both on every push, and each master build puts them into the
 [latest](https://github.com/Aerobird98/lucerna/releases/tag/latest)

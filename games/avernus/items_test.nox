@@ -1,0 +1,49 @@
+// What an actor does with its pack (items.nox): what it puts on, what it
+// throws; and what an item's prefix is. Each test holds a change the
+// mutation testing (tests/mutate.nox) found no test to notice.
+import play;
+import items;
+import magic;
+
+// The hero of a new game, with nothing in its pack or on it.
+fun bare() {
+  var hero = play.unwatched(3, nil).hero;
+  hero.backpack = [];
+  hero.weapon = nil;
+  hero.armour = nil;
+  hero.ranged = nil;
+  return hero;
+}
+
+fun testWithNoArmourAnyArmourGoesOn() {
+  var hero = bare();
+  var robe = items.Item("robe");
+  hero.backpack->push(robe);
+  assert(items.choose(hero) == robe, "a hero with no armour leaves a robe in the pack");
+}
+
+fun testWornArmourStaysOnOverWorse() {
+  var hero = bare();
+  hero.armour = items.Item("leather");
+  hero.armour.enchant = 5;
+  hero.backpack->push(items.Item("robe"));
+  assert(items.choose(hero) == nil, "a robe goes on over enchanted leather");
+}
+
+fun testWhatIsThrownIsNotTheWeaponInHand() {
+  var hero = bare();
+  var spears = items.Item("spears");
+  var knives = items.Item("knives");
+  hero.weapon = spears;
+  hero.backpack = [spears, knives];
+  assert(items.missile(hero) == knives, "the spears in hand are thrown, not the knives");
+  hero.backpack = [spears];
+  assert(items.missile(hero) == nil, "the weapon in hand is thrown");
+}
+
+fun testAPrefixIsItsMagic() {
+  var sword = items.Item("sword");
+  assert(magic.prefixOf(sword) == nil, "a sword with no prefix has one");
+  sword.prefix = "keen";
+  assert(magic.prefixOf(sword) == magic.PREFIXES.keen, "a keen sword is not keen");
+}

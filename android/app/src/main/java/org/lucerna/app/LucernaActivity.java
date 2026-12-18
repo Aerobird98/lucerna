@@ -11,6 +11,8 @@ import java.io.File;
 import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.util.ArrayList;
+import java.util.List;
 
 // Runs the Lucerna program (libmain.so, SDL linked into it): on the game the
 // app carries, as `lucerna game.lucerna` would, or with none, when the
@@ -24,9 +26,31 @@ public class LucernaActivity extends SDLActivity {
 
     @Override
     protected String[] getArguments() {
-        if (!BuildConfig.GAME.isEmpty()) return new String[] {BuildConfig.GAME};
-        File opened = taken(getIntent());
-        return opened != null ? new String[] {opened.getPath()} : new String[0];
+        List<String> arguments = new ArrayList<>();
+        if (!BuildConfig.GAME.isEmpty()) {
+            arguments.add(BuildConfig.GAME);
+        } else {
+            File opened = taken(getIntent());
+            if (opened != null) arguments.add(opened.getPath());
+        }
+        arguments.addAll(monkey(getIntent()));
+        return arguments.toArray(new String[0]);
+    }
+
+    // A test on a phone or an emulator: the game played by chance (see
+    // docs/proofs.md), started with
+    // `adb shell am start -n PACKAGE/org.lucerna.app.LucernaActivity --el monkey SEED --ei frames N`.
+    // Only numbers are taken, so an intent can ask for nothing else.
+    private List<String> monkey(Intent intent) {
+        List<String> arguments = new ArrayList<>();
+        if (intent == null || !intent.hasExtra("monkey")) return arguments;
+        arguments.add("--monkey");
+        arguments.add(Long.toString(intent.getLongExtra("monkey", 1)));
+        if (intent.hasExtra("frames")) {
+            arguments.add("--frames");
+            arguments.add(Integer.toString(intent.getIntExtra("frames", 6000)));
+        }
+        return arguments;
     }
 
     // A file opened while the app runs joins the games shown.
