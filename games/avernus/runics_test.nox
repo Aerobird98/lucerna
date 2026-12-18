@@ -1,0 +1,181 @@
+// The runics (runics.nox): each does what it says when it works, and
+// nothing it should not. An enchantment far above any found makes those
+// that work by chance work every time.
+import play;
+import items;
+import monsters;
+import runics;
+import level;
+import math;
+
+def SURE = 100;  // An enchantment that makes a good runic's chance all but 1.
+
+// A game with an open floor around the hero and a rat beside it.
+fun fight() {
+  var game = play.unwatched(3, nil);
+  var hero = game.hero;
+  for dy in range(-2, 3) {
+    for dx in range(-2, 3) { game.level->setTile(hero.x + dx, hero.y + dy, level.FLOOR); }
+  }
+  game.monsters = [];
+  var rat = monsters.Monster(monsters.BREEDS.rat, hero.x + 1, hero.y);
+  rat.hp = 1000;
+  rat.maxHp = 1000;
+  game->add(rat);
+  hero.hp = 1000;
+  hero.maxHp = 1000;
+  return [game = game, hero = hero, rat = rat];
+}
+
+// An item of a kind with a suffix, at an enchantment.
+fun runic(kind, suffix, enchant) {
+  var item = items.Item(kind);
+  item.suffix = suffix;
+  item.enchant = enchant;
+  return item;
+}
+
+fun testAWeaponsRunicGivesItsCondition() {
+  var f = fight();
+  f.hero.weapon = runic("sword", "slowing", SURE);
+  runics.hit(f.game, f.hero, f.rat, nil);
+  assert(f.rat->under("slowed"), "the rat is not slowed");
+}
+
+fun testANoEnchantmentRunicNeverWorks() {
+  var f = fight();
+  f.hero.weapon = runic("sword", "paralysis", 0);
+  for i in range(50) { runics.hit(f.game, f.hero, f.rat, nil); }
+  assert(not f.rat->under("paralysed"), "a runic of no enchantment worked");
+}
+
+fun testSlayingKillsOnlyItsBreed() {
+  var f = fight();
+  var blade = runic("sword", "slaying", 1);
+  blade.slays = "jackal";
+  f.hero.weapon = blade;
+  runics.hit(f.game, f.hero, f.rat, nil);
+  assert(f.rat->alive(), "slaying killed another breed");
+  blade.slays = "rat";
+  runics.hit(f.game, f.hero, f.rat, nil);
+  assert(not f.rat->alive(), "slaying spared its breed");
+}
+
+fun testQuietusKills() {
+  var f = fight();
+  f.hero.weapon = runic("sword", "quietus", SURE);
+  runics.hit(f.game, f.hero, f.rat, nil);
+  assert(not f.rat->alive(), "quietus spared it");
+}
+
+fun testSpeedGivesBackTheTurn() {
+  var f = fight();
+  f.hero.weapon = runic("sword", "speed", SURE);
+  var energy = f.hero.energy;
+  runics.hit(f.game, f.hero, f.rat, nil);
+  assert(f.hero.energy > energy, "no energy given");
+}
+
+fun testAShotCarriesTheRunicOfWhatShotIt() {
+  var f = fight();
+  f.hero.weapon = runic("sword", "slowing", SURE);
+  runics.hit(f.game, f.hero, f.rat, runic("shortbow", "blinding", SURE));
+  assert(f.rat->under("blinded") and not f.rat->under("slowed"), "the shot carried the wrong runic");
+}
+
+fun testImmunityTakesNoDamageFromItsBreed() {
+  var f = fight();
+  var armour = runic("leather", "immunity", 1);
+  armour.slays = "rat";
+  f.hero.armour = armour;
+  assert(runics.hurt(f.game, f.hero, f.rat, 7) == 0, "hurt by the breed it is immune to");
+}
+
+fun testAbsorptionTakesSomeDamage() {
+  var f = fight();
+  f.hero.armour = runic("leather", "absorption", 5);
+  var least = 10;
+  for i in range(30) { least = math.min(least, runics.hurt(f.game, f.hero, f.rat, 10)); }
+  assert(least < 10 and least >= 5, "absorbed down to %(least)");
+}
+
+fun testReprisalHurtsTheAttackerBeside() {
+  var f = fight();
+  f.hero.armour = runic("leather", "reprisal", 3);
+  var hp = f.rat.hp;
+  assert(runics.hurt(f.game, f.hero, f.rat, 10) == 10, "reprisal took damage away");
+  assert(f.rat.hp < hp, "the attacker was not hurt");
+}
+
+fun testMutualityShares() {
+  var f = fight();
+  var other = monsters.Monster(monsters.BREEDS.rat, f.hero.x - 1, f.hero.y);
+  other.hp = 1000;
+  f.game->add(other);
+  f.hero.armour = runic("leather", "mutuality", 2);
+  var left = runics.hurt(f.game, f.hero, f.rat, 10);
+  assert(left == 5 and other.hp == 995, "left %(left), the other has %(other.hp)");
+}
+
+fun testVulnerabilityIsAlwaysHit() {
+  var f = fight();
+  assert(not runics.exposed(f.hero), "exposed without it");
+  f.hero.armour = runic("leather", "vulnerability", 0);
+  assert(runics.exposed(f.hero), "not exposed with it");
+}
+
+fun testTheArmoursThatKeepThingsOff() {
+  var f = fight();
+  assert(not runics.breathes(f.game, f.hero) and not runics.dampens(f.game, f.hero) and not runics.reflects(f.game, f.hero), "kept off without a runic");
+  f.hero.armour = runic("leather", "respiration", 0);
+  assert(runics.breathes(f.game, f.hero), "respiration lets gas in");
+  f.hero.armour = runic("leather", "dampening", 0);
+  assert(runics.dampens(f.game, f.hero), "dampening lets fire in");
+  f.hero.armour = runic("leather", "reflection", SURE);
+  assert(runics.reflects(f.game, f.hero), "reflection lets a bolt in");
+  f.hero.armour = runic("leather", "reflection", 0);
+  assert(not runics.reflects(f.game, f.hero), "reflection of no enchantment turns a bolt");
+}
+
+fun testBurdenGrowsHeavier() {
+  var f = fight();
+  var armour = runic("leather", "burden", 0);
+  f.hero.armour = armour;
+  var strength = armour.strength;
+  for i in range(200) { runics.hurt(f.game, f.hero, f.rat, 1); }
+  assert(armour.strength > strength, "never heavier");
+}
+
+fun testARunicShowsItselfWhenItWorks() {
+  var f = fight();
+  var blade = runic("sword", "slowing", SURE);
+  f.hero.weapon = blade;
+  runics.hit(f.game, f.hero, f.rat, nil);
+  assert(blade.revealed, "not revealed");
+}
+
+// The bad runics work now and then, against their bearer.
+fun testMercyHealsTheTarget() {
+  var f = fight();
+  f.hero.weapon = runic("sword", "mercy", 0);
+  f.rat.hp = 10;
+  for i in range(200) { runics.hit(f.game, f.hero, f.rat, nil); }
+  assert(f.rat.hp > 10, "mercy never healed");
+}
+
+fun testPlentyMakesAnother() {
+  var f = fight();
+  f.hero.weapon = runic("sword", "plenty", 0);
+  for i in range(200) { runics.hit(f.game, f.hero, f.rat, nil); }
+  assert(#f.game.monsters > 1, "plenty never made another");
+}
+
+fun testImmolationSetsTheBearerAlight() {
+  var f = fight();
+  f.hero.armour = runic("leather", "immolation", 0);
+  var map = f.game.level;
+  for i in range(200) { runics.hurt(f.game, f.hero, f.rat, 1); }
+  var burning = false;
+  for fire in map.fire { if fire != nil { burning = true; } }
+  assert(burning, "immolation never burst into flame");
+}

@@ -126,6 +126,12 @@ program draws never changes a game.
   error it must fail with in `name.error`.
 - A function of a script module gives the number of arguments it takes in
   its table entry, so a wrong count is an `arity` error and not a quiet nil.
+- A bug found in a game is fixed with a test that failed before the fix:
+  a Nox test beside the game's scripts, or its proof in the game's
+  `proofs` folder ([proofs](docs/proofs.md)).
+- No file of the scripts may run fewer of its lines than
+  `tests/coverage.txt` says ([which lines run](docs/building.md#which-lines-run));
+  a change that adds tests or takes lines away writes it anew (`--write`).
 
 ## Documentation
 
