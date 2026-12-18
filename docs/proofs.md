@@ -123,6 +123,18 @@ C++) would make a proof from the phone play otherwise on the PC.
 text and colours whenever it changed; `monkey.sh` keeps it as `OUT/seed-N.screens`, and when
 a seed differs, the check shows where the files part.
 
+## As it played
+
+`tests/screens.txt` keeps what the checks' three seeds showed on the last
+change that was let in, each as the one number of its screens. The checks
+of a change play them again and fail where a seed shows otherwise: the
+game plays or looks otherwise than it did, which a change of its rules or
+its screens does on purpose, and a change of anything else must not. A
+change that means to write the new numbers into the file in the same
+commit (`tests/monkey.sh build/lucerna games/avernus OUT 1 3` gives them
+in `OUT/screens.txt`), so its history says which changes made the game
+play otherwise.
+
 ## Saved games of old
 
 A game may keep saved games in its folder `saves`, one folder each, as

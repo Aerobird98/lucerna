@@ -5,6 +5,10 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.135.0 (2026-12-18)
+
+- `tests/screens.txt` keeps what the checks' monkey seeds showed, and the checks fail where a seed shows otherwise: a change that makes the game play or look otherwise writes the new numbers in the same commit, so the history says which changes did (docs/proofs.md, "As it played").
+
 ## 0.134.0 (2026-12-18)
 
 - `tests/mutate.nox` changes only lines the tests run (it counts them first), and says how many changes it left out on the others; changes there would only say what the coverage says. Of the first 49 changes on Avernus, 17 were caught: new tests (`items_test.nox`: what goes on, what is thrown, an item's prefix; the height of a box in `ui_test.nox`) catch four of those that were not.
