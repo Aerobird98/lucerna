@@ -53,6 +53,27 @@ was played, so a change of the game's rules that makes the same keys do
 something else can make it fail for no fault; then it is time to write the
 failure as a test in Nox, as a game's other tests are.
 
+## Played by chance
+
+```
+lucerna GAME --monkey SEED [--frames N]
+```
+
+plays the game with nothing that knows it: about every fourth frame a key
+games commonly read (letters, digits, arrows, the keypad, enter, escape,
+space, ...) or the pointer on a cell of the grid, each frame 1/60 of a
+second, as fast as it can. The same seed is the same run, and its seed of
+`rl.rng()` is the seed too. It is recorded like any run, so where the game
+fails, it stops with status 1 and its proof says where. A game that checks
+what must hold of it as it goes (Avernus's `invariants.nox`) is found out
+where it breaks, not where it is noticed.
+
+`tests/monkey.sh LUCERNA GAME SECONDS FIRST OUT [FRAMES]` plays runs of
+6000 frames from the seed FIRST on, for so many seconds, and gathers the
+proofs of those that failed in `OUT/proofs`. The checks of every change
+play Avernus so for three minutes from the same seeds, and each day for an
+hour from the day's own; a proof found is an artifact of the run.
+
 ## The file
 
 ```

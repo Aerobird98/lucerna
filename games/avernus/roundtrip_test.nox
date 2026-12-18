@@ -10,8 +10,8 @@ import invariants;
 def ACTIONS = 600;  // How far each game is played.
 def SEEDS = [2, 5];
 
-// A game played unwatched to so many actions, its rules looked at after
-// every step, with snapshots taken where `at` asks.
+// A game played unwatched to so many actions (its rules looked at after
+// every step, see Game.step), with snapshots taken where `at` asks.
 fun played(seed, at) {
   var game = play.unwatched(seed, nil);
   var snapshots = [];
@@ -22,7 +22,6 @@ fun played(seed, at) {
     }
     if game.hero.pilot == nil { game->auto(); }
     game->step(10, true);
-    invariants.check(game);
   }
   return [game = game, snapshots = snapshots];
 }
@@ -35,7 +34,6 @@ fun replayed(game, actions) {
   for {
     if game.replay == nil or game.over or game.won or (game.next >= #game.replay and game.loop->waiting()) { break; }
     game->step(10, true);
-    invariants.check(game);
   }
   // Done, as a restored game is (see update in main.nox).
   game.restoring = false;
@@ -133,6 +131,15 @@ fun testTheRulesCatchABrokenGame() {
   game.items->push(game.items[0]);
   var found = invariants.faults(game);
   assert(#found == 2, "found %(found)");
+}
+
+// Games the monkey found broken (tests/monkey.sh): the creature of a
+// machine stood where a chest or a statue came after it.
+fun testNoOneStandsWhereALaterThingCame() {
+  for seed in [691163390, 1201438058, 1219859793, 1492186493] {
+    var found = invariants.faults(play.unwatched(seed, nil));
+    assert(#found == 0, "seed %(seed): %(found)");
+  }
 }
 
 fun testTheComparisonSeesADifference() {
