@@ -462,30 +462,16 @@ fun enchantOf(item, strength) {
 
 // Every enchantment is worth 6.5% more, as in Brogue.
 fun bonus(item, strength) { return rules.combat.enchant ** enchantOf(item, strength); }
-fun damageOf(item, strength) {
-  var damage = item.kind.damage;
-  return [
-    math.max(1, math.round(magic.damage(item, damage[0] * bonus(item, strength)))),
-    math.max(1, math.round(magic.damage(item, damage[1] * bonus(item, strength))))
-  ];
+// The damage of an item, from a [least, most] of its kind: as strong as
+// its enchantment and its magic make it, and at least 1.
+fun dealt(item, strength, damage) {
+  return for n in damage { math.max(1, math.round(magic.damage(item, n * bonus(item, strength)))) };
 }
+fun damageOf(item, strength) { return dealt(item, strength, item.kind.damage); }
 // The damage of a weapon thrown: its `thrown`, if it is made for it.
-fun thrownOf(item, strength) {
-  if item.kind.thrown == nil { return damageOf(item, strength); }
-  var damage = item.kind.thrown;
-  return [
-    math.max(1, math.round(magic.damage(item, damage[0] * bonus(item, strength)))),
-    math.max(1, math.round(magic.damage(item, damage[1] * bonus(item, strength))))
-  ];
-}
+fun thrownOf(item, strength) { return dealt(item, strength, item.kind.thrown or item.kind.damage); }
 // The damage of a shot from a weapon that shoots.
-fun shotOf(item, strength) {
-  var damage = item.kind.shot;
-  return [
-    math.max(1, math.round(magic.damage(item, damage[0] * bonus(item, strength)))),
-    math.max(1, math.round(magic.damage(item, damage[1] * bonus(item, strength))))
-  ];
-}
+fun shotOf(item, strength) { return dealt(item, strength, item.kind.shot); }
 fun accuracyOf(item, strength) { return math.round(magic.accuracy(item, item.kind.accuracy * bonus(item, strength))); }
 fun armourOf(item, strength) { return math.max(0, math.round(magic.armour(item, item.kind.armour + enchantOf(item, strength)))); }
 
@@ -925,6 +911,16 @@ fun gamble(actor, danger, calm, dice) {
   return nil;
 }
 
+// An item that is never for the worse (what a vault or a locked chest
+// keeps): neither its enchantment nor what it carries.
+fun purify(item) {
+  if item.enchant < 0 { item.enchant = -item.enchant; }
+  if item.suffix != nil and magic.SUFFIXES[item.suffix].good == false {
+    item.suffix = nil;
+    item.slays = nil;
+  }
+}
+
 // A random item for a level, weighted by frequency (bows and arrows
 // only from where there is someone to learn shooting from). Three in
 // five weapons and armours are enchanted, two in five of those for the worse; the
@@ -965,7 +961,7 @@ fun random(dice, depth, kinds, only) {
 }
 
 return [
-  against = against, breakerOf = breakerOf, CATEGORIES = CATEGORIES, KINDS = KINDS, COLOURS = COLOURS, Item = Item, Lore = Lore, random = random, keyOf = keyOf, choose = choose, gamble = gamble, prize = prize, missile = missile,
+  against = against, breakerOf = breakerOf, CATEGORIES = CATEGORIES, KINDS = KINDS, COLOURS = COLOURS, Item = Item, Lore = Lore, random = random, purify = purify, keyOf = keyOf, choose = choose, gamble = gamble, prize = prize, missile = missile,
   BOLTS = BOLTS, boltOf = boltOf, staffOf = staffOf, getaway = getaway, rout = rout, recharge = recharge, target = target, inUse = inUse, weightOf = weightOf, stacks = stacks, load = load,
   fits = fits, loaded = loaded, shotOf = shotOf, thrownOf = thrownOf,
   canCarry = canCarry, burdens = burdens, immobile = immobile, damageOf = damageOf, accuracyOf = accuracyOf, armourOf = armourOf

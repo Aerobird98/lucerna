@@ -13,6 +13,10 @@ import level;
 
 // Whether an actor throws what it carries at its enemies: the hero does,
 // a monster if its breed does.
+// The first cell of a way (rl.path), if there is one and no one stands
+// on it; nil if not.
+fun next(game, path) { return if path != nil and #path > 0 and game->actorAt(path[0][0], path[0][1]) == nil { path[0] } else { nil }; }
+
 fun throws(actor) { return actor.breed == nil or actor.breed.throws; }
 
 // A step to the lowest free neighbour lower than here, or nil. The enemy's
@@ -98,8 +102,8 @@ fun stand(game, actor, enemies, cost) {
   }
   if best == nil { return nil; }
   var path = rl.path(cost, actor.x, actor.y, best[0], best[1]);
-  if path == nil or #path == 0 or game->actorAt(path[0][0], path[0][1]) != nil { return nil; }
-  return actions.Walk(path[0][0] - actor.x, path[0][1] - actor.y);
+  var to = next(game, path);
+  return if to != nil { actions.Walk(to[0] - actor.x, to[1] - actor.y) } else { nil };
 }
 
 // Whether the actor stands on, or right beside, something that burns:
@@ -154,8 +158,9 @@ fun ashore(game, actor) {
   }
   if best == nil { return nil; }
   var path = rl.path(map.swum, actor.x, actor.y, best[0], best[1]);
-  if path == nil or #path == 0 or game->actorAt(path[0][0], path[0][1]) != nil { return nil; }
-  var step = actions.Walk(path[0][0] - actor.x, path[0][1] - actor.y);
+  var to = next(game, path);
+  if to == nil { return nil; }
+  var step = actions.Walk(to[0] - actor.x, to[1] - actor.y);
   step.careful = true;
   return step;
 }
@@ -204,4 +209,4 @@ fun attack(game, actor, enemy, toEnemy, friends, dice) {
   return actions.Rest();
 }
 
-return [downhill = downhill, safety = safety, outrun = outrun, openAround = openAround, stand = stand, slip = slip, attack = attack, ashore = ashore];
+return [next = next, downhill = downhill, safety = safety, outrun = outrun, openAround = openAround, stand = stand, slip = slip, attack = attack, ashore = ashore];

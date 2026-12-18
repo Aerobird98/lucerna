@@ -52,212 +52,193 @@ import texts;
 // The Type Object pattern: a breed is data, every monster of it shares it.
 def BREEDS = [
   rat = [
-    flesh = true,
     glyph = "r", color = palette.stone2,
     hp = 6, strength = 4, accuracy = 70, defense = 0, damage = [1, 2], speed = turn.NORMAL,
     depth = 1, group = [2, 3], asleep = 0.7, sight = 7, darkvision = 3,
     flees = true, regen = 4,
-    carries = false, throws = false, knows = [], learns = [items = false, moves = []], curiosity = 0,
     moves = ["poison"]
   ],
   jackal = [
-    flesh = true,
     glyph = "j", color = palette.gold2,
     hp = 8, strength = 8, accuracy = 70, defense = 3, damage = [2, 4], speed = 20,
     depth = 2, group = [1, 2], asleep = 0.3, sight = 10, darkvision = 2,
-    flees = false, regen = 10,
-    carries = false, throws = false, knows = [], learns = [items = false, moves = ["lunge"]], curiosity = 0,
+    learns = [items = false, moves = ["lunge"]],
     moves = ["howl"]
   ],
   goblin = [
-    flesh = true,
     glyph = "g", color = palette.lime2,
     hp = 15, strength = 14, accuracy = 70, defense = 10, damage = [2, 5], speed = 10,
-    depth = 3, group = [1, 1], asleep = 0.6, sight = 12,
-    flees = false, regen = 10,
+    depth = 3, asleep = 0.6, sight = 12,
     carries = true, throws = true, knows = ["healing"], learns = [items = true, moves = ["howl", "firebolt", "slowness", "shot", "overcharge", "flames"]], curiosity = 0.3,
     moves = ["lunge"]
   ],
   shaman = [
-    flesh = true,
     glyph = "g", color = palette.violet2,
     hp = 10, strength = 10, accuracy = 60, defense = 5, damage = [1, 3], speed = turn.NORMAL,
-    depth = 5, group = [1, 1], asleep = 0.6, sight = 12, light = 2, glow = palette.violet2,
-    flees = false, regen = 10, starts = [["robe", 1]],
-    carries = true, throws = false, knows = ["healing", "firebolt", "slowness"], learns = [items = true, moves = ["howl", "lunge"]], curiosity = 0.3,
+    depth = 5, asleep = 0.6, sight = 12, light = 2, glow = palette.violet2,
+    starts = [["robe", 1]],
+    carries = true, knows = ["healing", "firebolt", "slowness"], learns = [items = true, moves = ["howl", "lunge"]], curiosity = 0.3,
     moves = ["firebolt", "quicken"]
   ],
   // Fire does not catch on one whose breed is `fireproof`.
   fireeater = [
-    flesh = true,
     glyph = "g", color = palette.orange3,
     hp = 14, strength = 12, accuracy = 65, defense = 8, damage = [2, 4], speed = turn.NORMAL,
-    depth = 5, group = [1, 1], asleep = 0.6, sight = 12, light = 2, glow = palette.orange2,
-    flees = false, regen = 10, fireproof = true,
+    depth = 5, asleep = 0.6, sight = 12, light = 2, glow = palette.orange2,
+    fireproof = true,
     carries = true, throws = true, knows = ["healing", "incineration", "flamestaff"], learns = [items = true, moves = ["lunge"]], curiosity = 0.2,
     moves = ["flames"]
   ],
   // The staff it starts with is one of those named, by chance.
   mage = [
-    flesh = true,
     glyph = "g", color = palette.pink2,
     hp = 12, strength = 10, accuracy = 60, defense = 5, damage = [1, 3], speed = turn.NORMAL,
-    depth = 7, group = [1, 1], asleep = 0.6, sight = 12, light = 2, glow = palette.pink2,
-    flees = false, regen = 10, starts = [[["firestaff", "lightningstaff", "poisonstaff", "confusionstaff"], 1], ["robe", 1]],
-    carries = true, throws = false, knows = ["healing", "firestaff", "lightningstaff", "poisonstaff", "confusionstaff"], learns = [items = true, moves = []], curiosity = 0.3,
+    depth = 7, asleep = 0.6, sight = 12, light = 2, glow = palette.pink2,
+    starts = [[["firestaff", "lightningstaff", "poisonstaff", "confusionstaff"], 1], ["robe", 1]],
+    carries = true, knows = ["healing", "firestaff", "lightningstaff", "poisonstaff", "confusionstaff"], learns = [items = true, moves = []], curiosity = 0.3,
     moves = ["overcharge", "slowness"]
   ],
   archer = [
-    flesh = true,
     glyph = "g", color = palette.yellow3,
     hp = 12, strength = 12, accuracy = 70, defense = 5, damage = [1, 3], speed = turn.NORMAL,
     depth = 5, group = [1, 2], asleep = 0.5, sight = 12,
-    flees = false, regen = 10, keeps = 4, starts = [["shortbow", 1], ["arrows", 8]],
-    carries = true, throws = false, knows = ["healing"], learns = [items = true, moves = ["lunge"]], curiosity = 0.2,
+    keeps = 4, starts = [["shortbow", 1], ["arrows", 8]],
+    carries = true, knows = ["healing"], learns = [items = true, moves = ["lunge"]], curiosity = 0.2,
     moves = ["shot"]
   ],
   thief = [
-    flesh = true,
     glyph = "g", color = palette.stone3,
     hp = 10, strength = 10, accuracy = 80, defense = 12, damage = [1, 2], speed = turn.NORMAL,
-    depth = 3, group = [1, 1], asleep = 0.3, sight = 12,
-    flees = false, regen = 10,
-    carries = true, throws = false, knows = ["healing"], learns = [items = true, moves = []], curiosity = 0,
+    depth = 3, asleep = 0.3, sight = 12,
+    carries = true, knows = ["healing"], learns = [items = true, moves = []],
     moves = ["steal"]
   ],
   // The gnolls are kin of the jackals that walk upright: they hunt in
   // packs and howl as jackals do, and carry and use things as goblins do.
   gnoll = [
-    flesh = true,
     glyph = "G", color = palette.gold3,
     hp = 12, strength = 12, accuracy = 70, defense = 6, damage = [2, 5], speed = 14,
     depth = 4, group = [2, 3], asleep = 0.4, sight = 10, darkvision = 2,
-    flees = false, regen = 10,
     carries = true, throws = true, knows = ["healing"], learns = [items = true, moves = ["lunge", "shot"]], curiosity = 0.2,
     moves = ["howl"]
   ],
   gnollquack = [
-    flesh = true,
     glyph = "G", color = palette.magenta2,
     hp = 10, strength = 10, accuracy = 65, defense = 5, damage = [1, 4], speed = 14,
-    depth = 6, group = [1, 1], asleep = 0.4, sight = 10, darkvision = 2,
-    flees = false, regen = 10, breathes = true,
+    depth = 6, asleep = 0.4, sight = 10, darkvision = 2,
+    breathes = true,
     carries = true, throws = true, knows = ["healing", "confusion"], learns = [items = true, moves = ["howl"]], curiosity = 0.3,
     moves = ["daze", "mend"]
   ],
   troll = [
-    flesh = true,
     glyph = "T", color = palette.slate2,
     hp = 35, strength = 18, accuracy = 70, defense = 5, damage = [5, 9], speed = 8,
-    depth = 4, group = [1, 1], asleep = 0.7, sight = 8, darkvision = 4,
-    flees = false, regen = 6,
-    carries = false, throws = false, knows = [], learns = [items = false, moves = []], curiosity = 0,
+    depth = 4, asleep = 0.7, sight = 8, darkvision = 4,
+    regen = 6,
     moves = ["stagger"]
   ],
   marshtroll = [
-    flesh = true,
     glyph = "T", color = palette.green2,
     hp = 24, strength = 16, accuracy = 70, defense = 4, damage = [3, 6], speed = 8,
-    depth = 5, group = [1, 1], asleep = 0.5, sight = 8, darkvision = 4,
-    flees = false, regen = 6, breathes = true, swims = true,
-    carries = false, throws = false, knows = [], learns = [items = false, moves = []], curiosity = 0,
+    depth = 5, asleep = 0.5, sight = 8, darkvision = 4,
+    regen = 6, breathes = true, swims = true,
     moves = ["breath"]
   ],
   // Fire that walks: it sets alight the grass it treads and a bare hand
   // or skin it touches (terrain.touched); what is between is not harmed.
   fireelemental = [
+    flesh = false,
     glyph = "E", color = palette.orange2,
     hp = 18, strength = 12, accuracy = 75, defense = 8, damage = [2, 5], speed = turn.NORMAL,
-    depth = 6, group = [1, 1], asleep = 0.4, sight = 10, darkvision = 4, light = 3, glow = palette.orange2,
-    flees = false, regen = 10, fireproof = true, touch = "fire",
-    carries = false, throws = false, knows = [], learns = [items = false, moves = []], curiosity = 0,
-    moves = []
+    depth = 6, asleep = 0.4, sight = 10, darkvision = 4, light = 3, glow = palette.orange2,
+    fireproof = true, touch = "fire"
   ],
   // Slow and weak, but it ruins what touches it, and leaves acid behind:
   // better fought from afar, or with bare hands.
   acidmound = [
+    flesh = false,
     glyph = "a", color = palette.green2,
     hp = 15, strength = 8, accuracy = 70, defense = 10, damage = [1, 3], speed = 8,
-    depth = 5, group = [1, 1], asleep = 0.5, sight = 8, darkvision = 3,
-    flees = false, regen = 10, touch = "acid", bursts = [gas = "acid", volume = 60],
-    carries = false, throws = false, knows = [], learns = [items = false, moves = []], curiosity = 0,
-    moves = []
+    depth = 5, asleep = 0.5, sight = 8, darkvision = 3,
+    touch = "acid", bursts = [gas = "acid", volume = 60]
   ],
   // Eels live in deep water and nowhere else (`submerges`): under it
   // they are not seen and nothing reaches them; they come up to bite
   // whoever is at the water's edge, and go under again (Game.dive).
   eel = [
-    flesh = true,
     glyph = "e", color = palette.teal3,
     hp = 18, strength = 12, accuracy = 85, defense = 12, damage = [3, 7], speed = turn.NORMAL,
-    depth = 3, group = [1, 1], asleep = 0, sight = 7, darkvision = 7,
-    flees = false, regen = 3, swims = true, submerges = true,
-    carries = false, throws = false, knows = [], learns = [items = false, moves = []], curiosity = 0,
-    moves = []
+    depth = 3, asleep = 0, sight = 7, darkvision = 7,
+    regen = 3, swims = true, submerges = true
   ],
   // An eel that is lightning to the touch: a blow given or taken jolts
   // (terrain.touched), and the jolt runs on through the water; lightning
   // does it no harm.
   electriceel = [
-    flesh = true,
     glyph = "e", color = palette.yellow3,
     hp = 20, strength = 12, accuracy = 85, defense = 12, damage = [2, 5], speed = turn.NORMAL,
-    depth = 7, group = [1, 1], asleep = 0, sight = 7, darkvision = 7,
-    flees = false, regen = 3, swims = true, submerges = true, touch = "shock",
-    carries = false, throws = false, knows = [], learns = [items = false, moves = []], curiosity = 0,
-    moves = []
+    depth = 7, asleep = 0, sight = 7, darkvision = 7,
+    regen = 3, swims = true, submerges = true, touch = "shock"
   ],
   // The bloats do no harm themselves (damage 0: such a one only comes
   // close); what they are full of does, when they burst.
   bloat = [
+    flesh = false,
     glyph = "b", color = palette.lime3,
     hp = 4, strength = 1, accuracy = 0, defense = 0, damage = [0, 0], speed = 6,
     depth = 4, group = [1, 2], asleep = 0.2, sight = 10, darkvision = 3,
-    flees = false, regen = 20, bursts = [gas = "caustic", volume = 150],
-    carries = false, throws = false, knows = [], learns = [items = false, moves = []], curiosity = 0,
-    moves = []
+    regen = 20, bursts = [gas = "caustic", volume = 150]
   ],
   giddy = [
+    flesh = false,
     glyph = "b", color = palette.pink3,
     hp = 4, strength = 1, accuracy = 0, defense = 0, damage = [0, 0], speed = 6,
-    depth = 5, group = [1, 1], asleep = 0.2, sight = 10, darkvision = 3,
-    flees = false, regen = 20, bursts = [gas = "confusion", volume = 150],
-    carries = false, throws = false, knows = [], learns = [items = false, moves = []], curiosity = 0,
-    moves = []
+    depth = 5, asleep = 0.2, sight = 10, darkvision = 3,
+    regen = 20, bursts = [gas = "confusion", volume = 150]
   ],
   marsh = [
+    flesh = false,
     glyph = "b", color = palette.yellow2,
     hp = 4, strength = 1, accuracy = 0, defense = 0, damage = [0, 0], speed = 6,
-    depth = 6, group = [1, 1], asleep = 0.2, sight = 10, darkvision = 3,
-    flees = false, regen = 20, bursts = [gas = "methane", volume = 100],
-    carries = false, throws = false, knows = [], learns = [items = false, moves = []], curiosity = 0,
-    moves = []
+    depth = 6, asleep = 0.2, sight = 10, darkvision = 3,
+    regen = 20, bursts = [gas = "methane", volume = 100]
   ],
   spore = [
+    flesh = false,
     glyph = "b", color = palette.violet3,
     hp = 4, strength = 1, accuracy = 0, defense = 0, damage = [0, 0], speed = 6,
-    depth = 4, group = [1, 1], asleep = 0.2, sight = 10, darkvision = 3,
-    flees = false, regen = 20, bursts = [gas = "spores", volume = 150],
-    carries = false, throws = false, knows = [], learns = [items = false, moves = []], curiosity = 0,
-    moves = []
+    depth = 4, asleep = 0.2, sight = 10, darkvision = 3,
+    regen = 20, bursts = [gas = "spores", volume = 150]
   ],
   smokeshade = [
+    flesh = false,
     glyph = "S", color = palette.grey2,
     hp = 20, strength = 10, accuracy = 80, defense = 6, damage = [3, 6], speed = turn.NORMAL,
-    depth = 6, group = [1, 1], asleep = 0.2, sight = 12, darkvision = 12,
-    flees = false, regen = 8, breathes = true,
-    carries = false, throws = false, knows = [], learns = [items = false, moves = []], curiosity = 0,
+    depth = 6, asleep = 0.2, sight = 12, darkvision = 12,
+    regen = 8, breathes = true,
     moves = ["pall"]
   ],
   shade = [
+    flesh = false,
     glyph = "S", color = palette.violet1,
     hp = 30, strength = 12, accuracy = 80, defense = 8, damage = [4, 7], speed = turn.NORMAL,
-    depth = 7, group = [1, 1], asleep = 0.35, sight = 12, darkvision = 12,
-    flees = false, regen = 8,
-    carries = false, throws = false, knows = [], learns = [items = false, moves = []], curiosity = 0,
+    depth = 7, asleep = 0.35, sight = 12, darkvision = 12,
+    regen = 8,
     moves = ["gloom", "sap"]
   ]
 ];
+// What a breed leaves out, it has as most breeds do (each its own copy
+// of a list).
+def USUAL = [
+  flesh = true, group = [1, 1], flees = false, regen = 10,
+  carries = false, throws = false, knows = [], learns = [items = false, moves = []], curiosity = 0,
+  moves = []
+];
+for _, breed in BREEDS {
+  for key, value in USUAL {
+    if breed[key] == nil { breed[key] = clone(value); }
+  }
+}
 // The words of these are texts ("monster" of texts.nox), put on them here
 // and again whenever the language changes.
 texts.dress(BREEDS, "monster");
@@ -442,9 +423,8 @@ class Monster is stats.Actor {
     if trail != nil { return trail; }
     if self.target[0] != self.x or self.target[1] != self.y {
       var path = rl.path(game.level.cost, self.x, self.y, self.target[0], self.target[1]);
-      if path != nil and #path > 0 and game->actorAt(path[0][0], path[0][1]) == nil {
-        return self->toward(path[0][0], path[0][1]);
-      }
+      var next = tactics.next(game, path);
+      if next != nil { return self->toward(next[0], next[1]); }
       if path == nil or #path == 0 { self.target = nil; }
       return actions.Rest();
     }
@@ -481,8 +461,8 @@ class Monster is stats.Actor {
     }
     if best == nil { return nil; }
     var path = rl.path(game.level.cost, self.x, self.y, best.x, best.y);
-    if path == nil or #path == 0 or game->actorAt(path[0][0], path[0][1]) != nil { return nil; }
-    return self->toward(path[0][0], path[0][1]);
+    var next = tactics.next(game, path);
+    return if next != nil { self->toward(next[0], next[1]) } else { nil };
   }
 
   // Walks with its pack towards the middle of a room picked by the first of
@@ -604,12 +584,7 @@ fun populate(game) {
         map.start[1] >= room.y and map.start[1] < room.y + room.height { continue; }
     // A machine that keeps its place to itself has its own, if any.
     if map.claimed->get(room.x + room.width \ 2, room.y + room.height \ 2) != 0 { continue; }
-    var cells = [];
-    for y in range(room.y, room.y + room.height) {
-      for x in range(room.x, room.x + room.width) {
-        if map->passable(x, y) { cells->push([x, y]); }
-      }
-    }
+    var cells = map->floorOf(room);
     spawn(game, breed, cells, dice->chance(breed.asleep), nil);
   }
   // Deep water wide enough may hide one of those that live in it, the
