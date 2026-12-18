@@ -4,7 +4,8 @@
 // the engine fails a run for a test on that (core/overdraw.hpp). This file is
 // put into the copy of main.nox, before screen.run, and its `sized` runs
 // before every update.
-import stats;  // What main.nox itself does not need.
+import stats;       // What main.nox itself does not need.
+import ui as laid;  // main.nox imports ui too: named apart here.
 
 // The grids, for both inputs: the smallest of each shape, a cell more
 // and a cell fewer, squares, and the wide and tall ones of real screens.
@@ -74,10 +75,10 @@ fun sized() {
   if scene >= 0 {
     // The picture of the last scene has been drawn: what of it?
     var at = grids[grid];
-    var name = "%(at[0]) %(at[1])x%(at[2]) %(ui.arranged().shape) %(SCENES[scene][0])";
+    var name = "%(at[0]) %(at[1])x%(at[2]) %(laid.arranged().shape) %(SCENES[scene][0])";
     var faults = [];
     // A page of a list is whole on the grid, with its line that goes back.
-    if ui.scrolled() { faults = faults .. ["a page of the list is taller than the grid"]; }
+    if laid.scrolled() { faults = faults .. ["a page of the list is taller than the grid"]; }
     if #faults == 0 {
       print("ok", name);
     } else {

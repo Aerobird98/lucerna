@@ -197,6 +197,11 @@ static void testReloadAndCheck() {
          "            draw = fun() { screen.print(0, 0, str(count)); }]);\n"},
         {"bad.nox", "import screen;\nimport parts;\nscreen.opne();\nfun f() { var spare = 1; }\nprint(f, parts.y);\n"},
         {"parts.nox", "return [x = 1];\n"},
+        {"use.nox", "import kit;\nimport table;\nprint(kit.a, table.x);\n"},
+        {"kit.nox", "fun a() {}\nfun b() {}\nfun c() {}\nreturn [a = a, b = b, c = c];\n"},
+        {"kit_test.nox", "import kit;\nfun testB() { kit.b(); }\n"},
+        {"table.nox", "return [x = 1, y = 2];\n"},
+        {"loose.nox", "import kit;\nprint(kit);\n"},
     };
     Grid grid;
     Script script(grid);
@@ -226,6 +231,12 @@ static void testReloadAndCheck() {
     CHECK(script.error().find("bad.nox:3: Module 'screen' has no 'opne'.") != std::string::npos);
     CHECK(script.error().find("bad.nox:4: 'spare' is never used.") != std::string::npos);
     CHECK(script.error().find("bad.nox:5: Module 'parts' has no 'y'.") != std::string::npos);
+    // What a module exports and no script uses, a test's uses counted; a
+    // module that is only a table is read whole, and one that goes
+    // somewhere as a value may be read anyhow.
+    CHECK(!script.check("use.nox", {"kit_test.nox"}));
+    CHECK(script.error() == "kit:4: Module 'kit' exports 'c', which no script uses.\n");
+    CHECK(script.check("loose.nox"));
 }
 
 // A script that fails is still asked to close, as a game saves what led
