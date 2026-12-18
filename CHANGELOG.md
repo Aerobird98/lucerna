@@ -5,6 +5,11 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.134.0 (2026-12-18)
+
+- `tests/mutate.nox` changes only lines the tests run (it counts them first), and says how many changes it left out on the others; changes there would only say what the coverage says. Of the first 49 changes on Avernus, 17 were caught: new tests (`items_test.nox`: what goes on, what is thrown, an item's prefix; the height of a box in `ui_test.nox`) catch four of those that were not.
+- Avernus is played by chance on Android too: the checks of every change start the app on an emulator with a seed (`--el monkey SEED --ei frames N`, see docs/proofs.md) and play seeds 1 and 2 (`tests/android_monkey.sh`); on Android what the program writes to its output goes to the system's log. `-Pabi` and `-Pdebuggable` build the app for one processor, with its files open to adb for the proof of a failure.
+
 ## 0.133.0 (2026-12-18)
 
 - A game can tell its monkey what a player could do now: `monkey` of `screen.run` gives key names and `[x, y]` cells to click, and half of what `lucerna --monkey` does is one of those; while the game offers nothing (it is busy) the monkey does a quarter as much (docs/proofs.md).

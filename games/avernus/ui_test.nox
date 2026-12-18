@@ -40,3 +40,12 @@ fun testMoreRoomNeverShrinksAPart() {
     assert(big.left >= small.left and big.head >= small.head, "%(input): a part shrank");
   }
 }
+
+// A box is its lines of text, a row (or a tall button) for each choice
+// and for the one that goes back, and its frame.
+fun testABoxIsAsHighAsWhatItHolds() {
+  var tall = ui.height(0, 1) - ui.height(0, 0);
+  assert(tall >= 1, "a choice takes no room");
+  assert(ui.height(0, 0) == tall + 1, "a box of nothing is %(ui.height(0, 0)) high");
+  assert(ui.height(5, 2) == 5 + 3 * tall + 1, "a box of 5 lines and 2 choices is %(ui.height(5, 2)) high");
+}
