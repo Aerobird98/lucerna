@@ -12,7 +12,7 @@ the version adds its line here.
 - What the checks of the same seeds found at once: the monkey's drag rolled its end point in an order the compiler picks (GCC one way, Clang the other), so its games went another way on macOS; it rolls one number after the other now. And the engine and Nox are built so that no compiler fuses a multiplication and an addition into one rounding (Clang does where the processor can: phones, Apple's computers), which would give other numbers there.
 - A proof whose run of frames ended in `\r` before its count (`frame 7\r x1`) was not written back as it was read (found by the fuzzer).
 - Avernus: drops of blood fly off in a way picked as a point in a circle, not by an angle's sine and cosine, which macOS works out a little otherwise than Linux and Windows (the check of the same seeds found a drop landing on another cell there). Square roots are the same everywhere.
-- `--screens FILE` writes what a run showed frame by frame (the number after each frame, the screen's text whenever it changed), so the check shows where two systems parted.
+- `--screens FILE` writes what a run showed frame by frame (the number after each frame, the screen's text and colours whenever it changed), so the check shows where two systems parted.
 - Nox 0.99.0: a class inherits only from `Name` or `module.Name`, a module is closed (what it gives out cannot be changed), the name an `import` gives is a constant, and `lucerna check` reports a call with the wrong number of arguments.
 
 ## 0.128.0 (2026-12-18)
