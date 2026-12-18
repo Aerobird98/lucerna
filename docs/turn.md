@@ -39,10 +39,15 @@ screen.run([
   gives `nil` to wait: the loop stops there and asks again on the next
   frame, which is how the hero waits for a key.
 - `loop->show(effect)` plays an effect, an object with `update(seconds)`
-  (false once it is over) and `draw()`. The loop stops after the action
+  (false once it is over) and `draw(place)`. The loop stops after the action
   that showed it and goes on when every effect is over, so the rules never
   depend on the frame rate. `turn.Flash(x, y, colour, seconds)` colours a
-  cell's background for a moment. `loop->busy()` tells whether effects are
+  cell's background for a moment, `turn.Missile(path, glyph, colour, step)`
+  flies a glyph along a list of cells, and `turn.Curtain(cells)` keeps cells
+  dark for a while each. Their cells are of the level when `loop.place`, a
+  `fun(x, y)`, gives the cell of the screen one is shown on (`nil` when it
+  is not shown), so that an effect stays where it belongs while the view
+  moves or the grid is laid out anew; without it they are screen cells. `loop->busy()` tells whether effects are
   playing, `loop->waiting()` whether the loop waits for an action.
 - `loop.onFail`, a `fun(actor, why)`, hears about failed actions, and
   `loop.onAct`, a `fun(actor)`, about every turn spent (for what happens

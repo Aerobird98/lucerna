@@ -61,12 +61,14 @@ lucerna GAME --monkey SEED [--frames N]
 
 plays the game with nothing that knows it: about every fourth frame a key
 games commonly read (letters, digits, arrows, the keypad, enter, escape,
-space, ...) or the pointer on a cell of the grid, each frame 1/60 of a
+space, ...), the pointer on a cell of the grid, or now and then a display
+of another size, density and kind (a window, a phone), each frame 1/60 of a
 second, as fast as it can. The same seed is the same run, and its seed of
 `rl.rng()` is the seed too. It is recorded like any run, so where the game
 fails, it stops with status 1 and its proof says where. A game that checks
 what must hold of it as it goes (Avernus's `invariants.nox`) is found out
-where it breaks, not where it is noticed.
+where it breaks, not where it is noticed; and what it draws is checked as
+in any run for a test (see [the screen module](screen.md)).
 
 `tests/monkey.sh LUCERNA GAME SECONDS FIRST OUT [FRAMES]` plays runs of
 6000 frames from the seed FIRST on, for so many seconds, and gathers the

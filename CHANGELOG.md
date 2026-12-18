@@ -5,6 +5,13 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.125.0 (2026-12-18)
+
+- A run that checks a game (`--frames`, `--proof`, `--monkey`) fails on drawing that is likely a mistake: anything written off the grid, and text over text of the same picture with no background of its own (`core/overdraw.hpp`, an error of kind `"screen"` at the line that drew it). What Avernus's `tools/sizes.py` did by rewriting the game's drawing through `probe.nox` the engine now does for every game; `probe.nox` is gone and `sizes.py` only lays the screens out.
+- The monkey now and then shows the grid on a display of another size, density and kind, so the game is laid out anew and checked on more grids.
+- `turn` effects (`Flash`, `Missile`, `Curtain`) are drawn through `loop.place`, a `fun(x, y)` from a cell of the level to the screen (nil when not shown), so an effect stays where it belongs while the view moves or the grid is laid out anew; `draw(place)` is an effect's own. Without it the cells are screen cells, as before.
+- Avernus, found by the monkey: a sight drawn when the grid was laid out anew, or outside the view (a flash, drops, a missile), was drawn over the side panel or off the grid, and so were the way to the pointer and the aim. `Game.shown(x, y)` (instead of `onScreen`) is the screen cell of a level cell or nil; the sights keep level cells, and `loop.place` puts them on the screen.
+
 ## 0.124.0 (2026-12-18)
 
 - `lucerna GAME --monkey SEED` plays a game by chance: keys games commonly read and the pointer on cells of the grid, about one thing in four frames of 1/60 s, as fast as it can; the same seed is the same run. It is recorded like any run, so where it fails it stops with status 1 and leaves its proof. `tests/monkey.sh` plays seed after seed for so many seconds and gathers the proofs.
