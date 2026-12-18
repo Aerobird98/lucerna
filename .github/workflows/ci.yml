@@ -308,7 +308,10 @@ jobs:
               shift
               for other in "$@"; do
                 echo "== seed $seed: $first / $other"
-                diff "$first" "$other" | head -n 150 || true
+                # The first frame that differs, then the screens drawn
+                # after it (lines of the first file, then of the other).
+                diff "$first" "$other" | grep '^< [0-9]' | head -n 1 || true
+                diff "$first" "$other" | grep '^[<>] |' | head -n 200 || true
               done
             done
             exit 1
