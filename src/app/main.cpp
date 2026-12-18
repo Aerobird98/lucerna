@@ -649,8 +649,23 @@ int check(int argc, char **argv) {
     Grid grid;
     Script script(grid);
     script.setReader(scriptReader(source.read));
+    // A game in a folder has its tests beside its main script.
+    std::vector<std::filesystem::path> tests;
+    std::vector<std::filesystem::path> tools;
+    std::error_code failed;
+    if (!source.folder.empty()) {
+        for (std::filesystem::directory_iterator it(source.folder, failed), end; !failed && it != end; it.increment(failed)) {
+            std::string leaf = it->path().filename().string();
+            if (leaf.size() > 9 && leaf.compare(leaf.size() - 9, 9, "_test.nox") == 0) tests.push_back(it->path());
+        }
+        std::sort(tests.begin(), tests.end());
+        for (std::filesystem::directory_iterator it(source.folder / "tools", failed), end; !failed && it != end; it.increment(failed)) {
+            if (it->path().extension() == ".nox") tools.push_back(it->path());
+        }
+        std::sort(tools.begin(), tools.end());
+    }
     // What it finds is written as it is found.
-    return script.check(source.main) ? 0 : 1;
+    return script.check(source.main, tests, tools) ? 0 : 1;
 }
 
 // Runs the game [options] name, and the games it runs after it, until the
