@@ -5,6 +5,16 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.129.0 (2026-12-18)
+
+- Put away (on a phone, for another app, which may end it without a word), the program asks the game to keep what it must: the script's `close` is called, and the game goes on when it comes back, without the time it was away in a frame. A tape line `away` says it, and the monkey puts the program away now and then.
+- A run for a test ends by saying what it showed (`lucerna: 6000 frames, screens 793e1128fa47297d`), every frame's screen carried into one number; `tests/monkey.sh` keeps it for each seed in `OUT/screens.txt`. The checks play seeds 1 to 3 on Linux, Windows and macOS, and seed 1 with the sanitizers, and fail when a seed showed otherwise on one of them.
+- What the checks of the same seeds found at once: the monkey's drag rolled its end point in an order the compiler picks (GCC one way, Clang the other), so its games went another way on macOS; it rolls one number after the other now. And the engine and Nox are built so that no compiler fuses a multiplication and an addition into one rounding (Clang does where the processor can: phones, Apple's computers), which would give other numbers there.
+- A proof whose run of frames ended in `\r` before its count (`frame 7\r x1`) was not written back as it was read (found by the fuzzer).
+- Avernus: drops of blood fly off in a way picked as a point in a circle, not by an angle's sine and cosine, which macOS works out a little otherwise than Linux and Windows (the check of the same seeds found a drop landing on another cell there). Square roots are the same everywhere.
+- `--screens FILE` writes what a run showed frame by frame (the number after each frame, the screen's text and colours whenever it changed), so the check shows where two systems parted.
+- Nox 0.99.0: a class inherits only from `Name` or `module.Name`, a module is closed (what it gives out cannot be changed), the name an `import` gives is a constant, and `lucerna check` reports a call with the wrong number of arguments.
+
 ## 0.128.1 (2026-12-18)
 
 - Avernus: the title takes taps and keys while the saved game is played again behind it (they were all lost until it was done, so `continue` seemed hard to press); the way under the pointer is not drawn in the finger's layout, where a tap is already on its way and a swipe is a step.

@@ -1,6 +1,6 @@
 // The Lucerna program: an SDL3 window that runs a game written in Nox.
 //
-//   lucerna [game] [--frames N] [--store DIR] [--replay PROOF | --proof PROOF | --monkey SEED]
+//   lucerna [game] [--frames N] [--store DIR] [--replay PROOF | --proof PROOF | --monkey SEED] [--screens FILE]
 //   lucerna pack FOLDER [FILE.lucerna]
 //   lucerna fuse FILE.lucerna PROGRAM
 //
@@ -23,14 +23,17 @@
 
 #include <algorithm>
 #include <cctype>
+#include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <filesystem>
+#include <fstream>
 #include <functional>
 #include <iostream>
 #include <map>
 #include <memory>
 #include <optional>
+#include <sstream>
 #include <string>
 #include <utility>
 #include <vector>
@@ -77,6 +80,7 @@ struct Options {
     std::filesystem::path replay;    // A proof to play again (tape.hpp).
     bool proofOnly = false;          // And quit at its end (--proof).
     std::optional<std::uint64_t> monkey;  // Played by chance from this seed (--monkey).
+    std::filesystem::path screens;   // Write what each frame showed there (--screens); empty: don't.
 };
 
 bool parseArgs(int argc, char **argv, Options &options) {
@@ -98,6 +102,8 @@ bool parseArgs(int argc, char **argv, Options &options) {
             options.proofOnly = arg == "--proof";
         } else if (arg == "--monkey" && i + 1 < argc) {
             options.monkey = std::strtoull(argv[++i], nullptr, 10);
+        } else if (arg == "--screens" && i + 1 < argc) {
+            options.screens = argv[++i];
         } else if (arg == "--font-picture" && i + 1 < argc) {
             options.fontPicture = argv[++i];
         } else if (!arg.empty() && arg[0] != '-' && !haveMain) {
@@ -301,7 +307,7 @@ static void setIcon(SDL_Window *window) {
 }
 
 constexpr const char *kUsage =
-    "usage: lucerna [game] [--frames N] [--store DIR] [--replay PROOF | --proof PROOF | --monkey SEED] [--profile] [--coverage FILE] [--debug]\n"
+    "usage: lucerna [game] [--frames N] [--store DIR] [--replay PROOF | --proof PROOF | --monkey SEED] [--screens FILE] [--profile] [--coverage FILE] [--debug]\n"
     "       lucerna --dap\n"
     "       lucerna --test FILE[:NAME]...\n"
     "       lucerna pack FOLDER [FILE.lucerna]\n"
@@ -726,6 +732,16 @@ int play(const Options &options) {
     bool launched = false;  // Whether the game running was chosen in the launcher.
     bool more = true;
     long frame = 0;
+    // What every frame showed, carried on from one to the next (Grid::hash):
+    // a test run says it at its end, so that runs on two systems that
+    // should be the same can be compared.
+    std::uint64_t screens = 14695981039346656037ULL;
+    bool tested = false;
+    // --screens: that number after every frame, and the screen's text
+    // whenever it changed, to find where two such runs parted.
+    std::ofstream screensFile;
+    std::uint64_t lastShown = 0;  // The last screen written whole.
+    if (!options.screens.empty()) screensFile.open(options.screens, std::ios::binary);
     while (more) {
         more = false;
         std::string error;
@@ -957,8 +973,14 @@ int play(const Options &options) {
                 if (event.type == SDL_EVENT_QUIT) {
                     running = false;
                     closed = true;
+                } else if (event.type == SDL_EVENT_DID_ENTER_FOREGROUND) {
+                    last = SDL_GetTicksNS();  // The time it was away is no frame's.
                 } else if (replaying) {
                     continue;
+                } else if (event.type == SDL_EVENT_WILL_ENTER_BACKGROUND || event.type == SDL_EVENT_TERMINATING) {
+                    // A phone may end a program it put away without a word:
+                    // the game keeps what it must now.
+                    if (!script.failed()) give(tape::away());
                 } else if (event.type == SDL_EVENT_KEY_DOWN) {
                     if (event.key.key == SDLK_F5) {
                         reload();
@@ -1070,6 +1092,34 @@ int play(const Options &options) {
                 std::string note = proved.empty() ? "" : "Its proof is kept: " + (kProofs / proved.filename()).string();
                 buttons = showError(grid, script.error(), note);
             }
+            screens = grid.hash(screens);
+            if (screensFile) {
+                char hex[17];
+                std::snprintf(hex, sizeof hex, "%016llx", static_cast<unsigned long long>(screens));
+                screensFile << frame << " " << hex << "\n";
+                std::uint64_t shown = grid.hash(14695981039346656037ULL);
+                if (shown != lastShown) {
+                    lastShown = shown;
+                    // Each row's text, then its colours: runs of cells of the
+                    // same, as COUNT:FOREGROUND/BACKGROUND.
+                    std::istringstream rows(grid.text());
+                    int y = 0;
+                    for (std::string row; std::getline(rows, row) && y < grid.rows(); y++) {
+                        screensFile << "| " << row << "\n~";
+                        for (int x = 0; x < grid.cols();) {
+                            const Cell &cell = grid.at(x, y);
+                            int run = 1;
+                            while (x + run < grid.cols() && grid.at(x + run, y).fg == cell.fg && grid.at(x + run, y).bg == cell.bg) run++;
+                            char colors[32];
+                            std::snprintf(colors, sizeof colors, " %d:%02x%02x%02x/%02x%02x%02x", run, cell.fg.r, cell.fg.g, cell.fg.b,
+                                          cell.bg.r, cell.bg.g, cell.bg.b);
+                            screensFile << colors;
+                            x += run;
+                        }
+                        screensFile << "\n";
+                    }
+                }
+            }
             if (!view.draw(grid, script.animations(), static_cast<double>(SDL_GetTicksNS() - start) / 1e9)) {
                 std::cerr << view.error() << "\n";
                 status = 1;
@@ -1083,6 +1133,7 @@ int play(const Options &options) {
         box.end();
         // A test run fails when the script does.
         if (testRun && script.failed()) status = 1;
+        tested = tested || testRun;
         if (options.proofOnly) {
             if (taped < proof->tape.size()) {
                 std::cerr << "lucerna: the proof stopped at line " << taped << " of its tape\n";
@@ -1114,6 +1165,11 @@ int play(const Options &options) {
     if (!replayStore.empty()) {
         std::error_code failed;
         std::filesystem::remove_all(replayStore, failed);
+    }
+    if (tested) {
+        char hex[17];
+        std::snprintf(hex, sizeof hex, "%016llx", static_cast<unsigned long long>(screens));
+        std::cout << "lucerna: " << frame << " frames, screens " << hex << "\n";
     }
     SDL_DestroyRenderer(renderer);
     SDL_DestroyWindow(window);

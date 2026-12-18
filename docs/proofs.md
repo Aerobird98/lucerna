@@ -90,6 +90,17 @@ the lines that ran: see [building](building.md#which-lines-run)), and each
 day for an hour from the day's own; a proof found is an artifact of the
 run.
 
+A run for a test ends by saying what it showed, every frame's screen
+carried into one number (`lucerna: 6000 frames, screens 793e1128fa47297d`),
+and `monkey.sh` writes it for each seed in `OUT/screens.txt`. The checks
+play the same seeds on Linux, Windows, macOS and with the sanitizers, and
+fail if one seed showed otherwise anywhere: a game that plays otherwise
+on another system (a sum of floating point numbers, something undefined in
+C++) would make a proof from the phone play otherwise on the PC.
+`--screens FILE` writes that number after every frame and the screen's
+text and colours whenever it changed; `monkey.sh` keeps it as `OUT/seed-N.screens`, and when
+a seed differs, the check shows where the files part.
+
 ## The file
 
 ```
