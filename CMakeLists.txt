@@ -29,6 +29,14 @@ else()
     set(LUCERNA_WARNINGS -Wall -Wextra -Wpedantic)
 endif()
 
+# Every system works out the same numbers, so that a game plays the same on
+# all of them (a proof from a phone, on a computer): a * b + c is two
+# roundings, never fused into one, which Clang does by default where the
+# processor can (ARM: phones, Apple's computers). MSVC does not fuse.
+if(NOT MSVC)
+    add_compile_options(-ffp-contract=off)
+endif()
+
 # The engine and Nox built with AddressSanitizer and UndefinedBehaviorSanitizer
 # (GCC, Clang): memory used wrongly and undefined behaviour stop the run where
 # they happen, named. Slower; for the checks of every change.

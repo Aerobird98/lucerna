@@ -563,7 +563,11 @@ std::vector<std::string> Monkey::frame(int cols, int rows) {
         display.platform = display.touch ? "android" : "linux";
         lines.push_back(tape::display(display));
     } else {
-        lines.push_back(tape::drag(x, y, below(cols), below(rows)));
+        // One roll after the other: the order in which a call's arguments
+        // are worked out is the compiler's (gcc and clang differ).
+        int toX = below(cols);
+        int toY = below(rows);
+        lines.push_back(tape::drag(x, y, toX, toY));
     }
     return lines;
 }
