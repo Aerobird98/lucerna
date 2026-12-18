@@ -58,7 +58,8 @@ def LANGUAGE = "avernus.language";   // The language chosen: a key of texts.LANG
 def MUSIC = "avernus.music";         // Where music plays: a line of sounds.MUSIC.
 def WATCH_STEPS = rules.pace.watch;  // Seconds between two
 // actions of a replay, slowest to fastest;
-def RESTORE_STEPS = rules.pace.restore;  // Actions played again a frame, restoring.
+def RESTORE_STEPS = rules.pace.restore;         // Actions played again a frame, restoring.
+def SNAPSHOT_EVERY = rules.pace.snapshotEvery;  // Actions between two snapshots.
 
 // Lays what it is played with out on a grid of so many cells, the shape
 // of which says where the parts go (ui.arrange), and opens the screen.
@@ -226,16 +227,6 @@ fun classes() {
   return found;
 }
 
-// The game again from a snapshot (see Game.keep), at its action, with the
-// actions so far and the snapshots taken before.
-fun fromSnapshot(snapshot, actions) {
-  var game = clone(snapshot);
-  game->wire();
-  game.loop->restart();
-  game.record = actions[:game.next];
-  return game;
-}
-
 // The saved snapshot, if it goes with the saved game, or nil.
 fun loadSnapshot(saved) {
   var text = store.read(SNAPSHOT);
@@ -245,14 +236,16 @@ fun loadSnapshot(saved) {
   if type(kept) != "map" or kept.version != VERSION or kept.seed != saved.seed or type(kept.at) != "number" or kept.at > #saved.actions or not (kept.game is Game) {
     return nil;
   }
-  var game = fromSnapshot(kept.game, saved.actions);
+  var game = play.fromSnapshot(kept.game, saved.actions);
   game.snapshots["%(kept.at)"] = kept.game;
   return game;
 }
 
 // A replay of a game from its start, to watch.
 fun watchReplay(old) {
-  return watchFrom(old, 0);
+  var replay = watchFrom(old, 0);
+  replay->say(texts.get("message.game.replay"));
+  return replay;
 }
 
 // A replay of a game gone by (see archive), or nil if its file is lost.
@@ -262,7 +255,9 @@ fun watchPast(one) {
   var kept = nil;
   try { kept = json.decode(text); } else e { kept = nil; }
   if type(kept) != "map" or kept.version != VERSION or kept.seed == nil or type(kept.actions) != "list" { return nil; }
-  return watchFrom([watching = true, replay = kept.actions, snapshots = [=], seed = kept.seed, start = kept.start, speed = WATCH_SPEED], 0);
+  var replay = watchFrom([watching = true, replay = kept.actions, snapshots = [=], seed = kept.seed, start = kept.start, speed = WATCH_SPEED], 0);
+  replay->say(texts.get("message.game.replay"));
+  return replay;
 }
 
 // Before a new game takes the place of one that was left: that one is
@@ -293,13 +288,12 @@ fun snapshotBefore(old, action) {
 fun watchFrom(old, action) {
   var tape = if old.watching { old.replay } else { old.record };
   var at = snapshotBefore(old, action);
-  var replay = if at > 0 { fromSnapshot(old.snapshots["%(at)"], tape) } else { Game(old.seed, old.start) };
+  var replay = if at > 0 { play.fromSnapshot(old.snapshots["%(at)"], tape) } else { Game(old.seed, old.start) };
   replay.snapshots = old.snapshots;
   replay.replay = tape;
   replay.watching = true;
   replay.speed = old.speed;
   replay.hero.ready = false;  // Not even the first action before its time.
-  replay->say(texts.get("message.game.replay"));
   return replay;
 }
 
@@ -312,7 +306,7 @@ fun back() {
   if game.watching or game.restoring or #game.record == 0 { return false; }
   var tape = game.record[:#game.record - 1];
   var at = snapshotBefore(game, #tape);
-  var again = if at > 0 { fromSnapshot(game.snapshots["%(at)"], tape) } else { Game(game.seed, game.start) };
+  var again = if at > 0 { play.fromSnapshot(game.snapshots["%(at)"], tape) } else { Game(game.seed, game.start) };
   again.snapshots = game.snapshots;
   again.replay = tape;
   again.restoring = true;
@@ -333,6 +327,7 @@ fun seekTo(action) {
     game.speed = speed;
   }
   game.seek = action;
+  game.seekFrom = game.next;
   game.paused = true;
   game.hero.ready = false;
 }
@@ -357,6 +352,7 @@ fun replayKey(name) {
     "pagedown", "shift+period" {
       game.seekDepth = game.level.depth + 1;
       game.seek = #game.replay;
+      game.seekFrom = game.next;
       game.paused = true;
     }
     "pageup", "shift+comma" {
@@ -1253,17 +1249,23 @@ fun update(seconds) {
   if game.watching {
     if game.seek != nil {
       // Seeking: as fast as restoring, until the action, or the depth.
-      for i in range(RESTORE_STEPS) {
+      // A step or so is done in one frame (from a snapshot it is never
+      // more than SNAPSHOT_EVERY), so the map does not blink.
+      var near = game.seekDepth == nil and game.seek - game.next <= SNAPSHOT_EVERY;
+      for i in range(if near { SNAPSHOT_EVERY + 1 } else { RESTORE_STEPS }) {
         if game.next >= game.seek or replayDone() or game.over or game.won { break; }
         if game.seekDepth != nil and game.level.depth >= game.seekDepth { break; }
         game->step(10, true);
+      }
+      // There, the effects of the last action end, in the same frame.
+      for i in range(if near { 100 } else { 1 }) {
+        if game.seekDepth != nil or game.next < game.seek or game.loop->waiting() or game.over or game.won { break; }
+        game->step(10, false);
       }
       var depthReached = game.seekDepth != nil and game.level.depth >= game.seekDepth;
       if depthReached or (game.next >= game.seek and game.loop->waiting()) or replayDone() or game.over or game.won {
         game.seek = nil;
         game.seekDepth = nil;
-      } else if game.next >= game.seek {
-        game->step(10, false);  // The effects of the last action end.
       }
       return;
     }
@@ -1284,7 +1286,10 @@ fun draw() {
   var map = game.level;
   var camera = game.camera;
   var hero = game.hero;
-  view.draw(game, shape.sidebar, shape.top, shape.width, shape.height, camera, math.floor(shimmer * 5));
+  // While the game is caught up with (restoring, or a replay going to a
+  // step), the map would only flicker by: the wait shows instead.
+  var catching = game.restoring or game.seek != nil;
+  if catching { pointer = nil; } else { view.draw(game, shape.sidebar, shape.top, shape.width, shape.height, camera, math.floor(shimmer * 5)); }
   fun put(x, y, glyph, color, background) {
     var at = game->onScreen(x, y);
     screen.put(at[0], at[1], glyph, color, background);
@@ -1315,7 +1320,7 @@ fun draw() {
     }
   }
   if pointer != nil and not aiming { put(pointer.x, pointer.y, nil, nil, palette.indigo0); }
-  game.loop->draw();
+  if not catching { game.loop->draw(); }
   game.log.rows = shape.log;
   game.log->draw(shape.sidebar + 1, 0, shape.width - 2);
   var description = if pointer != nil { describe(pointer.x, pointer.y) } else { "" };
@@ -1346,6 +1351,11 @@ fun draw() {
     // Over the map alone: behind the title it is done before it is read.
     ui.waiting(texts.fill("screen.restoring", [at = game.next, all = #game.replay]), shape.sidebar, shape.top + shape.height \ 2, shape.width, game.next, #game.replay);
   } else if game.watching {
+    if game.seek != nil and mode == nil {
+      var text = if game.seekDepth != nil { texts.fill("screen.seekingDepth", [depth = game.seekDepth]) } else { texts.fill("screen.seeking", [at = game.seek]) };
+      var all = if game.seekDepth != nil { #game.replay - game.seekFrom } else { game.seek - game.seekFrom };
+      ui.waiting(text, shape.sidebar, shape.top + shape.height \ 2, shape.width, math.max(0, game.next - game.seekFrom), math.max(1, all));
+    }
     ui.replayBar(game, shape.sidebar, shape.rows - 1, shape.width, WATCH_STEPS[WATCH_SPEED] / WATCH_STEPS[game.speed]);
   }
   ui.focusDraw();

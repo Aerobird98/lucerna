@@ -235,8 +235,9 @@ class Game {
   var watching = false;     // Playing them again slowly, to watch: then
   var paused = false;       // it may stand still,
   var speed = WATCH_SPEED;  // go at one of WATCH_STEPS,
-  var seek;                 // or run at once to an action, or a depth:
-  var seekDepth;            // see seekTo.
+  var seek;                 // or run at once to an action, or a depth
+  var seekDepth;            // (see seekTo),
+  var seekFrom;             // from the action it began at.
   var levelStarts = [=];    // The action each depth began at.
   var tally = [=];          // How often what came up (see count), to measure by,
   var arrived = [=];        // and the hero's turn each depth began at.
@@ -1740,16 +1741,17 @@ class Game {
   }
 
   // The next action to play again, or nil when there are no more; a
-  // replay that does not fit stops.
+  // replay that does not fit ends where it stops fitting.
   fun replayed(self) {
     if self.next >= #self.replay { return nil; }
     var saved = self.replay[self.next];
     var action = if saved[0] == "move" { moves.Make(saved[1], saved[2], saved[3]) } else if saved[0] == "slot" { moves.Slot(saved[1]) } else { actions.load(saved, self.hero) };
-    self.next += 1;
     if action == nil {
-      self->say(texts.get("message.game.cutShort"));
-      self.replay = nil;
+      self->say(texts.get(if self.watching { "message.game.replayCut" } else { "message.game.cutShort" }));
+      self.replay = self.replay[:self.next];
+      return nil;
     }
+    self.next += 1;
     return action;
   }
 
@@ -2079,6 +2081,25 @@ fun unwatched(seed, start) {
   return game;
 }
 
+// The game again from a snapshot (see Game.keep), at its action, with the
+// actions so far. How it was played when the snapshot was taken
+// (restored, watched, sought in) is not the game's: the caller says how
+// it goes on. (A snapshot taken while a saved game was restored, once
+// watched, restored itself and lost the replay's actions.)
+fun fromSnapshot(snapshot, actions) {
+  var game = clone(snapshot);
+  game->wire();
+  game.loop->restart();
+  game.record = actions[:game.next];
+  game.restoring = false;
+  game.watching = false;
+  game.paused = false;
+  game.seek = nil;
+  game.seekDepth = nil;
+  game.seekFrom = nil;
+  return game;
+}
+
 // A game played again unwatched from its recorded actions (a saved game),
 // as far as they go: how a saved game is loaded, and what a test of a
 // kept game plays (tools/bug.py).
@@ -2094,6 +2115,6 @@ fun again(seed, start, actions) {
 }
 
 return [
-  Game = Game, unwatched = unwatched, again = again, Hero = Hero, Played = Played, past = past, archive = archive,
+  Game = Game, unwatched = unwatched, again = again, fromSnapshot = fromSnapshot, Hero = Hero, Played = Played, past = past, archive = archive,
   VERSION = VERSION, SAVE = SAVE, SNAPSHOT = SNAPSHOT, GAME = GAME, THROW_RANGE = THROW_RANGE, WATCH_SPEED = WATCH_SPEED
 ];
