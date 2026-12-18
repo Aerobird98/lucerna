@@ -24,10 +24,22 @@ finger can press them too):
 - **Quit (Esc)**.
 
 The proof is kept in the store's `.proofs` folder either way (the last
-ten), named by the game and the time. When the program itself stops
-without quitting (the system killed it, or the engine crashed), the box is
-still there the next time the game starts, and becomes
-`.proofs/<game>-before.proof`.
+ten), named by the game and the time. Besides the error it holds Nox's
+report of it (a `report` line, see `nox_set_report`): the function the
+error was raised in and every one that called it, each with the values of
+its variables at that moment, so a proof says what the game saw even where
+it does not play the same way again.
+
+When the program itself stops without quitting, the box is still there
+the next time the game starts, and becomes `.proofs/<game>-before.proof`.
+If the system only closed it (a phone does that to programs in the
+background), nothing more is said. If the engine crashed (a bug in C++ or
+in C: a bad memory access, an abort), the box ends with an error that
+says so, with the lines the game's scripts were at, and the game shows it
+when it starts, on the error screen: **Save the proof** saves that box,
+from a phone too, and **Load again** goes on with the game. Played on a
+computer, the proof leads to the crash, under a debugger or a build with
+sanitizers if need be.
 
 ## Playing a proof again
 

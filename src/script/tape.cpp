@@ -2,9 +2,18 @@
 
 #include <algorithm>
 #include <charconv>
+#include <csignal>
 #include <cstdio>
+#include <cstring>
 #include <sstream>
 
+#ifdef _WIN32
+    #include <io.h>
+#else
+    #include <unistd.h>
+#endif
+
+#include "nox.h"
 #include "script.hpp"
 
 namespace lucerna {
@@ -101,6 +110,10 @@ namespace {
 constexpr std::string_view kHeader = "lucerna proof 1";
 constexpr char kAlphabet[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 
+// The box a crash ends, and the scripts it names (Recorder::catchCrashes).
+Recorder *crashBox = nullptr;
+NoxVM *crashVM = nullptr;
+
 std::string escaped(std::string_view text) {
     std::string out;
     for (char c : text) {
@@ -186,6 +199,7 @@ std::string Proof::write() const {
     out += "\nversion " + version + "\ngame " + game + "\nentropy " + std::to_string(entropy) + "\n";
     for (const auto &[name, bytes] : files) out += "file " + name + " " + toBase64(bytes) + "\n";
     if (!error.empty()) out += "error " + escaped(error) + "\n";
+    if (!report.empty()) out += "report " + escaped(report) + "\n";
     out += "tape\n";
     for (size_t i = 0; i < tape.size();) {
         size_t same = i + 1;
@@ -199,6 +213,7 @@ std::string Proof::write() const {
 }
 
 Recorder::~Recorder() {
+    if (crashBox == this) crashBox = nullptr;
     if (file_ != nullptr) std::fclose(file_);
 }
 
@@ -270,7 +285,7 @@ void Recorder::flush() {
     since_ = 0;
 }
 
-bool Recorder::proof(const std::string &error, const std::filesystem::path &to) {
+bool Recorder::proof(const std::string &error, const std::string &report, const std::filesystem::path &to) {
     if (file_ == nullptr) return false;
     flush();
     std::error_code failure;
@@ -280,11 +295,109 @@ bool Recorder::proof(const std::string &error, const std::filesystem::path &to) 
     std::FILE *out = std::fopen(to.string().c_str(), "ab");
     if (out == nullptr) return false;
     std::string line = "error " + escaped(error) + "\n";
+    if (!report.empty()) line += "report " + escaped(report) + "\n";
     std::fwrite(line.data(), 1, line.size(), out);
     return std::fclose(out) == 0;
 }
 
+namespace {
+
+// What a crash handler may use: no allocation, no locks but the box's own.
+void writeAll(int file, const char *text, size_t length) {
+    while (length > 0) {
+#ifdef _WIN32
+        int wrote = _write(file, text, static_cast<unsigned>(length));
+#else
+        auto wrote = write(file, text, length);
+#endif
+        if (wrote <= 0) return;
+        text += wrote;
+        length -= static_cast<size_t>(wrote);
+    }
+}
+
+void writeText(int file, const char *text) { writeAll(file, text, std::strlen(text)); }
+
+void writeNumber(int file, long number) {
+    char digits[24];
+    int at = sizeof digits;
+    do {
+        digits[--at] = static_cast<char>('0' + number % 10);
+        number /= 10;
+    } while (number > 0);
+    writeAll(file, digits + at, sizeof digits - static_cast<size_t>(at));
+}
+
+// [text] as escaped() writes it.
+void writeEscaped(int file, const char *text, size_t length) {
+    for (size_t i = 0; i < length; i++) {
+        writeAll(file, text[i] == '\n' ? "\\n" : text[i] == '\\' ? "\\\\" : text + i, text[i] == '\n' || text[i] == '\\' ? 2 : 1);
+    }
+}
+
+const char *signalName(int signal) {
+    switch (signal) {
+        case SIGSEGV: return "SIGSEGV, a bad memory access";
+        case SIGFPE: return "SIGFPE, an arithmetic fault";
+        case SIGILL: return "SIGILL, an illegal instruction";
+        case SIGABRT: return "SIGABRT, an abort";
+#ifdef SIGBUS
+        case SIGBUS: return "SIGBUS, a bad memory access";
+#endif
+        default: return "a signal";
+    }
+}
+
+const int kCrashSignals[] = {SIGSEGV, SIGFPE, SIGILL, SIGABRT,
+#ifdef SIGBUS
+                             SIGBUS
+#endif
+};
+
+}  // namespace
+
+void Recorder::crashed(int signal) {
+    Recorder *box = crashBox;
+    if (box != nullptr && box->file_ != nullptr) {
+        // What the box held back, then the error.
+        std::fflush(box->file_);
+#ifdef _WIN32
+        int file = _fileno(box->file_);
+#else
+        int file = fileno(box->file_);
+#endif
+        if (box->frames_ > 0) {
+            writeAll(file, box->frame_.data(), box->frame_.size());
+            if (box->frames_ > 1) {
+                writeText(file, " x");
+                writeNumber(file, box->frames_);
+            }
+            writeText(file, "\n");
+        }
+        writeText(file, "error The program crashed (");
+        writeText(file, signalName(signal));
+        writeText(file, ")");
+        static char where[4096];
+        size_t length = crashVM != nullptr ? nox_where(crashVM, where, sizeof where) : 0;
+        if (length > 0) {
+            writeText(file, " while the scripts ran:\\n");
+            writeEscaped(file, where, length);
+        }
+        writeText(file, "\n");
+    }
+    std::signal(signal, SIG_DFL);
+    std::raise(signal);
+}
+
+void Recorder::catchCrashes() {
+    crashBox = this;
+    for (int signal : kCrashSignals) std::signal(signal, [](int caught) { Recorder::crashed(caught); });
+}
+
+void Recorder::scripts(NoxVM *vm) { crashVM = vm; }
+
 void Recorder::end() {
+    if (crashBox == this) crashBox = nullptr;
     if (file_ == nullptr) return;
     std::fclose(file_);
     file_ = nullptr;
@@ -314,6 +427,10 @@ std::optional<Proof> Proof::read(std::string_view text, std::string &why) {
         }
         if (taped && line.rfind("error ", 0) == 0) {
             proof.error = unescaped(line.substr(6));  // A box ends with it (Recorder::proof).
+            continue;
+        }
+        if (taped && line.rfind("report ", 0) == 0) {
+            proof.report = unescaped(line.substr(7));
             continue;
         }
         if (taped) {
@@ -352,6 +469,8 @@ std::optional<Proof> Proof::read(std::string_view text, std::string &why) {
             proof.files.emplace_back(std::string(rest.substr(0, gap)), std::move(*bytes));
         } else if (word == "error") {
             proof.error = unescaped(rest);
+        } else if (word == "report") {
+            proof.report = unescaped(rest);
         } else if (word == "tape") {
             taped = true;
         } else {

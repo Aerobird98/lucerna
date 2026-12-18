@@ -5,6 +5,12 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.127.0 (2026-12-18)
+
+- A proof holds Nox's report of its error (`report` line; Nox 0.96.0's `nox_set_report`): the function the error was raised in and every one that called it, with the values of their variables then, for a failure that does not play the same way again.
+- A crash of the program (a signal: a bug in C++ or C) ends the black box with an error that names it and the lines the scripts were at (`nox_where`). The next time the game starts, it shows that error on the error screen, whose Save the proof saves the box: a crash on a phone leaves a proof that can be taken off it.
+- Nox 0.96.0 (also `nox -r`, `nox -R` and the crash lines of the `nox` command).
+
 ## 0.126.0 (2026-12-18)
 
 - `LUCERNA_COVERAGE=FILE`: every run of the program (games, `--test`, proofs, the monkey) adds the lines its scripts ran to one file. `tests/coverage.nox` (run with Nox) adds them up for each file of the engine's library and the games and holds each to the least share of its lines in `tests/coverage.txt`; a fall of more than half a point fails. CI runs the tests and the monkey's seeds 1-3 with it and shows the shares in the summary. Today: 82.6% of 6638 lines.
