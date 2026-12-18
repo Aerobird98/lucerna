@@ -39,12 +39,20 @@ fun drops(game, x0, y0, color) {
   if game.seen->get(x0, y0) != 1 { return; }
   var pace = rules.pace.splash;
   for i in range(pace.count) {
-    var theta = game.sparks->int(0, 627) / 100;
+    // A way picked evenly from all around: a point in a circle. Square
+    // roots are the same on every system, sines and cosines are not.
+    var dx = 0;
+    var dy = 0;
+    for dx * dx + dy * dy == 0 or dx * dx + dy * dy > 10000 {
+      dx = game.sparks->int(-100, 100);
+      dy = game.sparks->int(-100, 100);
+    }
+    var length = math.sqrt(dx * dx + dy * dy);
     var speed = game.sparks->int(math.round(pace.speed[0] * 100), math.round(pace.speed[1] * 100)) / 100;
     var path = [];
     for frame in range(1, game.sparks->int(pace.frames[0], pace.frames[1]) + 1) {
-      var x = math.floor(x0 + 0.5 + math.cos(theta) * speed * frame);
-      var y = math.floor(y0 + 0.5 + math.sin(theta) * speed * frame);
+      var x = math.floor(x0 + 0.5 + dx / length * speed * frame);
+      var y = math.floor(y0 + 0.5 + dy / length * speed * frame);
       // A drop stops at what stops a look, and out of sight.
       if x < 0 or y < 0 or x >= game.level.width or y >= game.level.height { break; }
       if level.solid(game.level->tile(x, y)) or game.seen->get(x, y) != 1 { break; }

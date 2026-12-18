@@ -740,10 +740,10 @@ static void testTape() {
     // same, and a run of frames too long for memory is refused.
     {
         std::optional<Proof> odd = Proof::read("lucerna proof 1\ntape\nkey a\r\r\nframe 0.1 x167 x1\nframe 1 x3abc\n"
-                                               "frame 1 x\nframe 1 x\nframe 0.5 x2\n",
+                                               "frame 1 x\nframe 1 x\nframe 0.5 x2\nframe 7\r x1\n",
                                                why);
         CHECK(odd && odd->tape == std::vector<std::string>({"key a", "frame 0.1 x167 x1", "frame 1 x3abc", "frame 1 x",
-                                                             "frame 1 x", "frame 0.5", "frame 0.5"}));
+                                                             "frame 1 x", "frame 0.5", "frame 0.5", "frame 7"}));
         std::optional<Proof> again = odd ? Proof::read(odd->write(), why) : std::nullopt;
         CHECK(again && odd && again->tape == odd->tape);
         CHECK(!Proof::read("lucerna proof 1\ntape\nframe 0.1 x999999999\n", why) && why.find("longer") != std::string::npos);
@@ -802,6 +802,23 @@ static void testTape() {
         text = grid.text();
     }
     CHECK(texts[0] == texts[1]);
+
+    // Put away, the program asks the game to keep what it must (close), and
+    // the game goes on.
+    {
+        std::ofstream(dir / "main.nox") << "import screen;\nvar closed = 0;\n"
+                                           "screen.run([close = fun() { closed += 1; return [=]; }, "
+                                           "draw = fun() { screen.print(0, 0, \"%(closed)\"); }]);\n";
+    }
+    {
+        Grid grid;
+        Script script(grid);
+        script.setEcho(false);
+        script.load(dir / "main.nox");
+        for (std::string_view line : {"frame 0.1", "away", "frame 0.1"}) CHECK(tape::feed(script, line));
+        CHECK(!script.failed());
+        CHECK(grid.text() == "1\n");
+    }
 
     // A script that fails has Nox's report of it, with its variables.
     {

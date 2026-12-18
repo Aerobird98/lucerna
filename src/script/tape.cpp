@@ -55,6 +55,8 @@ std::string reload() { return "reload"; }
 
 std::string restart() { return "restart"; }
 
+std::string away() { return "away"; }
+
 bool feed(Script &script, std::string_view line) {
     std::istringstream words{std::string(line)};
     std::string word;
@@ -98,6 +100,8 @@ bool feed(Script &script, std::string_view line) {
         script.reload();
     } else if (word == "restart") {
         script.restart();
+    } else if (word == "away") {
+        script.closing();  // What it returns is for a reload; this one goes on.
     } else {
         return false;
     }
@@ -455,7 +459,10 @@ std::optional<Proof> Proof::read(std::string_view text, std::string &why) {
                     why = "line " + std::to_string(number) + ": the tape is longer than a proof can be";
                     return std::nullopt;
                 }
-                for (long i = 0; i < count; i++) proof.tape.emplace_back(line.substr(0, times));
+                // A line ends without its \r, so the frame of a run does too.
+                std::string_view base = line.substr(0, times);
+                while (!base.empty() && base.back() == '\r') base.remove_suffix(1);
+                for (long i = 0; i < count; i++) proof.tape.emplace_back(base);
             } else {
                 proof.tape.emplace_back(line);
             }
@@ -544,6 +551,10 @@ std::vector<std::string> Monkey::frame(int cols, int rows) {
         lines.push_back(tape::hover(x, y));
     } else if (roll < 96) {
         lines.push_back(tape::hold(x, y));
+    } else if (roll == 96 && below(2) == 0) {
+        // Put away, as a phone puts a program away for another (and may
+        // never bring it back): the game keeps what it must, and goes on.
+        lines.push_back(tape::away());
     } else if (roll < 97) {
         // Another window, a phone or a tablet: the game lays itself out
         // anew, and every screen of it is drawn on more sizes of grid.
@@ -555,7 +566,11 @@ std::vector<std::string> Monkey::frame(int cols, int rows) {
         display.platform = display.touch ? "android" : "linux";
         lines.push_back(tape::display(display));
     } else {
-        lines.push_back(tape::drag(x, y, below(cols), below(rows)));
+        // One roll after the other: the order in which a call's arguments
+        // are worked out is the compiler's (gcc and clang differ).
+        int toX = below(cols);
+        int toY = below(rows);
+        lines.push_back(tape::drag(x, y, toX, toY));
     }
     return lines;
 }

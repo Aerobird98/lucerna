@@ -10,7 +10,7 @@
 # finds it (MSYS2 has mingw-w64-ucrt-x86_64-sdl3) and downloaded and built
 # otherwise.
 cmake_minimum_required(VERSION 3.24)
-project(lucerna VERSION 0.128.1 LANGUAGES C CXX)
+project(lucerna VERSION 0.129.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -27,6 +27,14 @@ if(MSVC)
     set(LUCERNA_WARNINGS /W4)
 else()
     set(LUCERNA_WARNINGS -Wall -Wextra -Wpedantic)
+endif()
+
+# Every system works out the same numbers, so that a game plays the same on
+# all of them (a proof from a phone, on a computer): a * b + c is two
+# roundings, never fused into one, which Clang does by default where the
+# processor can (ARM: phones, Apple's computers). MSVC does not fuse.
+if(NOT MSVC)
+    add_compile_options(-ffp-contract=off)
 endif()
 
 # The engine and Nox built with AddressSanitizer and UndefinedBehaviorSanitizer

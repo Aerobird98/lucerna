@@ -24,7 +24,7 @@ without the window and SDL, which is all the core's tests need.
 
 ```
 lucerna [game] [--frames N] [--store DIR] [--profile] [--coverage FILE] [--debug]
-        [--replay PROOF | --proof PROOF | --monkey SEED]
+        [--replay PROOF | --proof PROOF | --monkey SEED] [--screens FILE]
 lucerna --dap
 lucerna --test FILE[:NAME]...
 lucerna check GAME
