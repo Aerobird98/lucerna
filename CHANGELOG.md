@@ -5,6 +5,10 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.135.1 (2026-12-19)
+
+- Avernus sights: a sign about someone ("!" when a monster notices, "‼" when a condition comes over it, the "!" of a howl, a trap's "^" under whoever set it off) shows on the cell above it, so it no longer hides the one it is about. What the hero takes up rises above it for a moment in its own sign and colour (the `pickup` event carries `glyph` and `color`). Only to be seen: games are the same.
+
 ## 0.135.0 (2026-12-18)
 
 - `tests/screens.txt` keeps what the checks' monkey seeds showed, and the checks fail where a seed shows otherwise: a change that makes the game play or look otherwise writes the new numbers in the same commit, so the history says which changes did (docs/proofs.md, "As it played").
