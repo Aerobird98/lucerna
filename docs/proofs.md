@@ -101,6 +101,18 @@ C++) would make a proof from the phone play otherwise on the PC.
 text and colours whenever it changed; `monkey.sh` keeps it as `OUT/seed-N.screens`, and when
 a seed differs, the check shows where the files part.
 
+## Saved games of old
+
+A game may keep saved games in its folder `saves`, one folder each, as
+the store holds them (`saves/current/avernus.save`, ...). ctest starts the
+game from a fresh copy of each (`save_avernus_current`) and plays 400
+frames: a game saved by an older version, or broken, must be taken up or
+turned down, never fail. Avernus keeps one of the current version, one from
+before its tables were written by name (`before-known`), one of another
+version and a broken one. When a change of the game makes a save of the
+current version old, keep it under a new name and save a new `current`.
+The folder stays out of the package.
+
 ## The file
 
 ```
