@@ -2081,6 +2081,32 @@ fun unwatched(seed, start) {
   return game;
 }
 
+// Every class a snapshot may hold an object of, by name (see serial):
+// this module's own, and those of the modules it plays with. The
+// engine's (turn) come first, and a class of the game may take the name
+// of the one it builds on (stats.Actor of turn.Actor): no bare object
+// of that is ever held. Two classes of the game must not share a name.
+fun classes() {
+  var engine = [=];
+  for value in turn->values() {
+    if value is "class" { engine[str(value)[6:]] = value; }
+  }
+  var found = [Game = Game, Hero = Hero, Played = Played];
+  for module in [level, actions, autopilot, monsters, items, stats, magic, runics, terrain, moves, ui] {
+    for value in module->values() {
+      if value is "class" {
+        var name = str(value)[6:];
+        assert(found[name] == nil or found[name] == value, "two classes are named %(name): a snapshot could not tell them apart");
+        found[name] = value;
+      }
+    }
+  }
+  for name, value in engine {
+    if found[name] == nil { found[name] = value; }
+  }
+  return found;
+}
+
 // The game again from a snapshot (see Game.keep), at its action, with the
 // actions so far. How it was played when the snapshot was taken
 // (restored, watched, sought in) is not the game's: the caller says how
@@ -2115,6 +2141,6 @@ fun again(seed, start, actions) {
 }
 
 return [
-  Game = Game, unwatched = unwatched, again = again, fromSnapshot = fromSnapshot, Hero = Hero, Played = Played, past = past, archive = archive,
+  Game = Game, unwatched = unwatched, again = again, fromSnapshot = fromSnapshot, classes = classes, Hero = Hero, Played = Played, past = past, archive = archive,
   VERSION = VERSION, SAVE = SAVE, SNAPSHOT = SNAPSHOT, GAME = GAME, THROW_RANGE = THROW_RANGE, WATCH_SPEED = WATCH_SPEED
 ];

@@ -4,7 +4,7 @@
     python3 games/avernus/tools/classes.py
 
 A snapshot of a game names the class of each object in it, and
-`classes()` in main.nox finds a class by that name among what the
+`classes()` in play.nox finds a class by that name among what the
 modules it lists give out. So a class defined in one of those modules
 and not in the map the module returns would break loading, and only
 when a game holding such an object is loaded. This reads the sources
@@ -16,9 +16,9 @@ GAME = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
 def main():
-    source = open(os.path.join(GAME, "main.nox"), encoding="utf-8").read()
+    source = open(os.path.join(GAME, "play.nox"), encoding="utf-8").read()
     found = re.search(r"fun classes\(\) \{.*?for module in \[(.*?)\]", source, re.S)
-    assert found, "main.nox: the list of modules in classes() not found"
+    assert found, "play.nox: the list of modules in classes() not found"
     modules = [name.strip() for name in found.group(1).split(",")]
     problems, seen = [], {}
     for name in modules:
