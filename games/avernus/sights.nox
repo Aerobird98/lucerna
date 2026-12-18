@@ -27,6 +27,13 @@ fun sign(game, x, y, glyph, color, wait, seconds) {
   game.loop->show(one);
 }
 
+// A sign about someone: on the cell above it, so as not to hide it (on
+// its own cell only where the one above is off the screen).
+fun above(game, actor, glyph, color) {
+  var y = if game->shown(actor.x, actor.y - 1) != nil { actor.y - 1 } else { actor.y };
+  sign(game, actor.x, y, glyph, color, 0, PACE.sign);
+}
+
 // A cell lights up in a colour for a moment, after a wait.
 fun flash(game, x, y, color, wait) {
   var one = turn.Flash(x, y, color, rules.pace.flash);
@@ -87,14 +94,19 @@ def SIGHTS = [
       if game.seen->get(cell[0], cell[1]) == 1 { flash(game, cell[0], cell[1], about.color, about.wait + step * i); }
     }
   },
-  // A monster notices the hero: "!" in its place.
+  // A monster notices the hero: "!" above it.
   notices = fun(game, actor, about) {
-    if game->sees(actor) { sign(game, actor.x, actor.y, "!", palette.white, 0, PACE.sign); }
+    if game->sees(actor) { above(game, actor, "!", palette.white); }
   },
-  // A condition comes over someone: "‼" in its colour, the first turn
-  // only.
+  // A condition comes over someone: "‼" above it in its colour, the
+  // first turn only.
   afflicted = fun(game, actor, about) {
-    if about.fresh and game->sees(actor) { sign(game, actor.x, actor.y, "‼", stats.CONDITIONS[about.condition].color, 0, PACE.sign); }
+    if about.fresh and game->sees(actor) { above(game, actor, "‼", stats.CONDITIONS[about.condition].color); }
+  },
+  // The hero takes something up: its sign rises from above the hero.
+  pickup = fun(game, actor, about) {
+    if game->shown(actor.x, actor.y - 2) == nil { return; }
+    game.loop->show(turn.Missile([[actor.x, actor.y - 1], [actor.x, actor.y - 2]], about.glyph, about.color, PACE.sign / 2));
   },
   // Someone goes into deep water or comes out, or under it or up: a ring
   // of ripples.
@@ -106,9 +118,12 @@ def SIGHTS = [
       }
     }
   },
-  // A trap goes off: its sign flashes where it was.
+  // A trap goes off: its sign flashes where it was, or above whoever
+  // stands there.
   trap = fun(game, actor, about) {
-    if about != nil and game.seen->get(about.x, about.y) == 1 { sign(game, about.x, about.y, "^", level.LOOKS[level.TRAP][1], 0, PACE.sign); }
+    if about == nil or game.seen->get(about.x, about.y) != 1 { return; }
+    var color = level.LOOKS[level.TRAP][1];
+    if actor != nil and actor.x == about.x and actor.y == about.y { above(game, actor, "^", color); } else { sign(game, about.x, about.y, "^", color, 0, PACE.sign); }
   },
   // A pod bursts: drops in its colour.
   pod = fun(game, actor, about) {
@@ -155,10 +170,10 @@ def SIGHTS = [
     }
     if #cells > 0 { game.loop->show(turn.Curtain(cells)); }
   },
-  // A howl: ">!<" where it comes from.
+  // A howl: "!" above where it comes from, ">" and "<" beside.
   makes = fun(game, actor, about) {
     if about.move != "howl" or not game->sees(actor) { return; }
-    sign(game, actor.x, actor.y, "!", palette.sky3, 0, PACE.sign);
+    above(game, actor, "!", palette.sky3);
     sign(game, actor.x - 1, actor.y, ">", palette.sky3, 0, PACE.sign);
     sign(game, actor.x + 1, actor.y, "<", palette.sky3, 0, PACE.sign);
   },
