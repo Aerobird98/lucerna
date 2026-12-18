@@ -66,7 +66,12 @@ many as the window has room for), and F5 loads the game's scripts again.
 
 The game saves itself as it goes and when it is left, and goes on from
 there the next time. A game that has ended can be watched again from its
-start (`replay`), at any speed, forward and back.
+start (`replay`), at any speed, forward and back: a step is one action of
+the hero (step + and step -), and a level goes to where the next depth
+began or this one did (level + and level -). While the game is caught up
+with (a saved game restored, or a jump of the replay), the map waits
+behind how far it has got. A replay that stops fitting the game (another
+version of its rules) ends there, with a message.
 
 ## What is in the dungeon
 

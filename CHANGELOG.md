@@ -5,6 +5,13 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.122.1 (2026-12-18)
+
+- Avernus replays: a jump in the replay of a game that had been saved and continued failed (`field 'replay' is nil` in the replay bar). The snapshot it went back to was taken while the saved game was restored, and kept that mode: the replay restored itself ("Restoring" over it), then dropped its actions. `play.fromSnapshot` (moved from main.nox) now makes a game that is neither restored nor watched nor seeking; the caller says how it goes on. Test `testAGameFromASnapshotIsNotRestoredNorWatched`.
+- A replay that stops fitting the game no longer loses its actions either: it ends where it stops, and says so (`message.game.replayCut`); a restored game is cut the same way. Test `testAReplayThatDoesNotFitEndsWhereItStops`.
+- The replay bar says what it counts: `step 120 of 840  depth 2  turn 310  paused`, and the hand layout's buttons are `step +` and `step -`, like `level +` and `level -`.
+- A step back or on (from a snapshot, at most 500 actions) is played in one frame; a longer jump (a level, a click on the bar) and restoring a saved game show how far they have got instead of a map that jumps about. "A replay of your game." is said once, not at every step back.
+
 ## 0.122.0 (2026-12-18)
 
 - Avernus: creatures that fly or swim for good. A breed's `innate` conditions are its own until something puts them out (turns nil): the eels and the marsh troll are gilled (`swims` is gone), the bloats float, and a new bat floats and flits about by the confused stumble rule (caves, depth 2). A negated eel comes up and stays up; a negated or weighed-down flier over a chasm falls (`Game.ground`, one rule for every end of floating).
