@@ -10,7 +10,7 @@
 # finds it (MSYS2 has mingw-w64-ucrt-x86_64-sdl3) and downloaded and built
 # otherwise.
 cmake_minimum_required(VERSION 3.24)
-project(lucerna VERSION 0.122.2 LANGUAGES C CXX)
+project(lucerna VERSION 0.123.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -59,7 +59,7 @@ add_custom_command(
     DEPENDS ${LUCERNA_LIBRARY} ${CMAKE_CURRENT_SOURCE_DIR}/cmake/library.cmake
     COMMENT "Building lib/*.nox into the program"
     VERBATIM)
-add_library(lucerna_script STATIC src/script/script.cpp src/script/rl.cpp
+add_library(lucerna_script STATIC src/script/script.cpp src/script/rl.cpp src/script/tape.cpp
     ${CMAKE_CURRENT_BINARY_DIR}/library.cpp)
 target_include_directories(lucerna_script PRIVATE src)
 target_link_libraries(lucerna_script PUBLIC lucerna_core PRIVATE nox::nox)
@@ -173,6 +173,19 @@ if(LUCERNA_BUILD_TESTS)
             get_filename_component(name ${test} NAME_WE)
             add_test(NAME nox_${name} COMMAND lucerna --test ${test})
         endforeach()
+        # Proofs (docs/proofs.md): each one in a game's proofs/ folder is
+        # played again and must now run to its end.
+        file(GLOB LUCERNA_PROOFS CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/games/*/proofs/*.proof
+             ${CMAKE_CURRENT_SOURCE_DIR}/tests/*/proofs/*.proof)
+        set(LUCERNA_PROOF_TESTS)
+        foreach(proof ${LUCERNA_PROOFS})
+            get_filename_component(folder ${proof} DIRECTORY)
+            get_filename_component(game ${folder} DIRECTORY)
+            get_filename_component(gameName ${game} NAME)
+            get_filename_component(name ${proof} NAME_WE)
+            add_test(NAME proof_${gameName}_${name} COMMAND lucerna ${game} --proof ${proof})
+            list(APPEND LUCERNA_PROOF_TESTS proof_${gameName}_${name})
+        endforeach()
         add_test(NAME pack_avernus COMMAND lucerna pack ${CMAKE_CURRENT_SOURCE_DIR}/games/avernus ${CMAKE_CURRENT_BINARY_DIR}/avernus.lucerna)
         add_test(NAME smoke_package COMMAND lucerna ${CMAKE_CURRENT_BINARY_DIR}/avernus.lucerna --frames 5 --store ${CMAKE_CURRENT_BINARY_DIR}/store)
         add_test(NAME fuse_avernus COMMAND lucerna fuse ${CMAKE_CURRENT_BINARY_DIR}/avernus.lucerna ${CMAKE_CURRENT_BINARY_DIR}/avernus${CMAKE_EXECUTABLE_SUFFIX})
@@ -184,6 +197,6 @@ if(LUCERNA_BUILD_TESTS)
         set_tests_properties(fuse_avernus PROPERTIES FIXTURES_SETUP fused FIXTURES_REQUIRED package)
         set_tests_properties(smoke_package PROPERTIES FIXTURES_REQUIRED package)
         set_tests_properties(smoke_fused PROPERTIES FIXTURES_REQUIRED fused)
-        set_tests_properties(smoke_avernus smoke_font smoke_lantern smoke_sound smoke_package smoke_fused smoke_launcher PROPERTIES ENVIRONMENT "SDL_VIDEO_DRIVER=dummy;SDL_RENDER_DRIVER=software;SDL_AUDIO_DRIVER=dummy")
+        set_tests_properties(smoke_avernus smoke_font smoke_lantern smoke_sound smoke_package smoke_fused smoke_launcher ${LUCERNA_PROOF_TESTS} PROPERTIES ENVIRONMENT "SDL_VIDEO_DRIVER=dummy;SDL_RENDER_DRIVER=software;SDL_AUDIO_DRIVER=dummy")
     endif()
 endif()

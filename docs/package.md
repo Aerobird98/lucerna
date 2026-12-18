@@ -21,14 +21,15 @@ writes the game of the folder as one file, named after the folder if no
 name is given (`games/avernus` gives `avernus.lucerna`). Everything under
 the folder goes in but what begins with a dot, the folder `tools` at
 its top, which is where a game keeps what it is made and measured with,
-and its tests (files named `*_test.nox`, see `lucerna --test`).
+and its tests (files named `*_test.nox`, see `lucerna --test`, and the
+folder `proofs`, see [proofs](proofs.md)).
 The same folder gives the same file, byte for byte.
 
 A package is a zip archive with `main.nox` at its root, so any zip tool can
 open one or make one:
 
 ```
-cd games/avernus && zip -9 -r ../../avernus.lucerna . -x 'tools/*' '.*' '*_test.nox'
+cd games/avernus && zip -9 -r ../../avernus.lucerna . -x 'tools/*' 'proofs/*' '.*' '*_test.nox'
 ```
 
 Names in it are as the scripts write them: `import folder.name;` reads

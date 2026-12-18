@@ -1,4 +1,5 @@
 #include "rl.hpp"
+#include "script.hpp"
 
 #include <chrono>
 #include <cmath>
@@ -208,13 +209,12 @@ int fieldAccess(NoxVM *vm, int) {
     return 1;
 }
 
-// rl.rng(seed): a number or a string; left out, a seed nobody can guess.
+// rl.rng(seed): a number or a string; left out, a seed nobody can guess
+// (Script::entropy: the same again when a recorded run is played again).
 int newRng(NoxVM *vm, int argc) {
     std::uint64_t seed = 0;
     if (argc < 1 || nox_is_nil(vm, 1)) {
-        std::random_device device;
-        seed = (static_cast<std::uint64_t>(device()) << 32) ^ device() ^
-               static_cast<std::uint64_t>(std::chrono::steady_clock::now().time_since_epoch().count());
+        seed = Script::of(vm).entropy();
     } else if (nox_is_string(vm, 1)) {
         size_t length = 0;
         const char *text = nox_to_string(vm, 1, &length);

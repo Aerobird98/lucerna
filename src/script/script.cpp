@@ -1,11 +1,13 @@
 #include "script.hpp"
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <cstdio>
 #include <fstream>
 #include <iostream>
 #include <optional>
+#include <random>
 #include <sstream>
 
 #include "../core/rl.hpp"
@@ -174,7 +176,19 @@ struct VMHooks {
     }
 };
 
-Script::Script(Grid &grid) : grid_(grid) {}
+Script::Script(Grid &grid) : grid_(grid) {
+    std::random_device device;
+    setEntropySeed((static_cast<std::uint64_t>(device()) << 32) ^ device() ^
+                   static_cast<std::uint64_t>(std::chrono::steady_clock::now().time_since_epoch().count()));
+}
+
+std::uint64_t Script::entropy() {
+    // SplitMix64: every number of the stream from the one before.
+    std::uint64_t z = (entropyNext_ += 0x9E3779B97F4A7C15ULL);
+    z = (z ^ (z >> 30)) * 0xBF58476D1CE4E5B9ULL;
+    z = (z ^ (z >> 27)) * 0x94D049BB133111EBULL;
+    return z ^ (z >> 31);
+}
 
 bool Script::read(const std::filesystem::path &path, std::string &out) const {
     return reader_ ? reader_(path, out) : readFile(path, out);

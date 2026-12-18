@@ -6,6 +6,8 @@
 // script the keys pressed, calls update and draw, and shows the grid.
 #pragma once
 
+#include <cstdint>
+
 #include <filesystem>
 #include <functional>
 #include <map>
@@ -112,6 +114,19 @@ class Script {
     // Makes the script fail with [message], as an error of its own would,
     // for what goes wrong outside it (a font that cannot be read).
     void fail(const std::string &message);
+
+    // Where the chance nobody can guess comes from (rl.rng() with no
+    // seed): numbers drawn one after another from a seed, which is new for
+    // every Script unless set, so that a recorded run is played again the
+    // same (see tape.hpp).
+    std::uint64_t entropy();
+    // The Script whose VM that is (the engine's modules find theirs).
+    static Script &of(NoxVM *vm);
+    std::uint64_t entropySeed() const { return entropySeed_; }
+    void setEntropySeed(std::uint64_t seed) {
+        entropySeed_ = seed;
+        entropyNext_ = seed;
+    }
 
     // Most loop turns and calls a callback may take before it is stopped,
     // so that a script stuck in a loop cannot freeze the window. 0: none.
@@ -266,7 +281,6 @@ class Script {
 
     // The VM's error and module callbacks, in script.cpp.
     friend struct VMHooks;
-    static Script &of(NoxVM *vm);
 
     Grid &grid_;
     NoxVM *vm_ = nullptr;
@@ -289,6 +303,8 @@ class Script {
     double volume_ = 1;                    // How loud every sound is, 0 to 1.
     std::string error_;
     long stepLimit_ = 0;
+    std::uint64_t entropySeed_ = 0;  // See entropy(); set in the constructor.
+    std::uint64_t entropyNext_ = 0;
     std::filesystem::path coverage_;            // Where the lines that ran go; empty: nowhere.
     bool coverageWritten_ = false;              // Whether this run wrote coverage_ already.
     std::map<std::string, std::string> files_;  // The file each module was read from, by its name.
