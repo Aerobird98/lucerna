@@ -1,17 +1,21 @@
 #!/bin/sh
-# Plays a game by chance (lucerna --monkey) for so many seconds, a run of
-# FRAMES frames for each seed from FIRST on, each with a store of its own
-# under OUT. A run that fails leaves its proof (docs/proofs.md) in
+# Plays a game by chance (lucerna --monkey): a run of FRAMES frames for
+# each seed from FIRST on, each with a store of its own under OUT; HOW
+# MANY runs, or as many as fit in so many seconds when it ends in "s"
+# (3600s). A run that fails leaves its proof (docs/proofs.md) in
 # OUT/proofs; the script fails if any run did.
 #
-#   tests/monkey.sh LUCERNA GAME SECONDS FIRST OUT [FRAMES]
+#   tests/monkey.sh LUCERNA GAME OUT FIRST HOWMANY [FRAMES]
 set -u
-lucerna=$1 game=$2 seconds=$3 seed=$4 out=$5 frames=${6:-6000}
+lucerna=$1 game=$2 out=$3 seed=$4 many=$5 frames=${6:-6000}
 export SDL_VIDEO_DRIVER=dummy SDL_RENDER_DRIVER=software SDL_AUDIO_DRIVER=dummy
 mkdir -p "$out/proofs"
-end=$(( $(date +%s) + seconds ))
+case $many in
+  *s) end=$(( $(date +%s) + ${many%s} )) runs_wanted=0 ;;
+  *) end=0 runs_wanted=$many ;;
+esac
 runs=0 failed=0
-while [ "$(date +%s)" -lt "$end" ]; do
+while if [ "$end" -gt 0 ]; then [ "$(date +%s)" -lt "$end" ]; else [ "$runs" -lt "$runs_wanted" ]; fi; do
   store="$out/seed-$seed"
   rm -rf "$store"
   if ! "$lucerna" "$game" --monkey "$seed" --frames "$frames" --store "$store"; then

@@ -151,8 +151,12 @@ class Script {
     // on: when the VM is dropped, the lines are written to [file] in the
     // tracefile format of LCOV (nox_profile_coverage), each script named by
     // the file it was read from. The first VM's lines replace what the file
-    // held, a later one's (after a reload) are added. Empty: none.
-    void setCoverage(std::filesystem::path file) { coverage_ = std::move(file); }
+    // held, a later one's (after a reload) are added; with [adding], the
+    // first one's too (many runs into one file). Empty: none.
+    void setCoverage(std::filesystem::path file, bool adding = false) {
+        coverage_ = std::move(file);
+        coverageWritten_ = adding;
+    }
 
     // Runs the scripts in Nox's debugger (nox_debug_attach), from the next
     // load on: it stops at the first line, at breakpoints and at

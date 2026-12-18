@@ -55,6 +55,20 @@ which editors read to mark the lines that never ran). Each script is
 named by the file it was read from, and the engine's own modules by
 where they are in its sources (`lib/turn.nox`). After F5 the lines of the
 game loaded again are added to the file.
+
+### Which lines run
+
+With `LUCERNA_COVERAGE=FILE` in the environment, every run of the
+program adds the lines its scripts ran to FILE, tests (`--test`) as games,
+so one file holds those of a whole `ctest` and of the monkey's runs
+(`--coverage` of a run names its own file instead). `nox
+tests/coverage.nox FILE ROOT` adds them up for each file of the engine's
+library and the games (not their tests) and holds each to the least share
+of its lines that must run, in `tests/coverage.txt`: it fails when a file
+falls more than half a point below it. The checks of every change run it
+after the tests and three of the monkey's seeds, and show the shares. When
+tests are added, or a change leaves fewer lines that can run, `--write`
+after it makes the shares of now the least from now on.
 `--debug` runs the game's scripts in [Nox's debugger](../extern/nox/docs/building.md#the-debugger):
 it stops at the first line, at breakpoints and where a script calls
 `debug.break()`, and takes its commands in the terminal the game was

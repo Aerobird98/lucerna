@@ -41,17 +41,28 @@ jobs:
           key: sdl3-ubuntu22-${{ hashFiles('CMakeLists.txt') }}
       - run: cmake -B build
       - run: cmake --build build -j4
+      # The tests, and then the game played by chance (tests/monkey.sh):
+      # on every change the same three seeds, counting the lines that ran
+      # in all of them (LUCERNA_COVERAGE), each day an hour of the day's
+      # own seeds. A run that fails leaves its proof (docs/proofs.md) as an
+      # artifact.
       - run: ctest --test-dir build --output-on-failure
-      # The game played by chance (tests/monkey.sh): three minutes from the
-      # same seeds on every change, an hour from the day's own each day. A
-      # run that fails leaves its proof (docs/proofs.md) as an artifact.
+        env:
+          LUCERNA_COVERAGE: ${{ github.workspace }}/coverage.info
       - name: Play Avernus by chance
+        env:
+          LUCERNA_COVERAGE: ${{ github.workspace }}/coverage.info
         run: |
           if [ "${{ github.event_name }}" = schedule ]; then
-            tests/monkey.sh build/lucerna games/avernus 3600 $(( $(date +%s) / 86400 * 1000 )) monkey
+            tests/monkey.sh build/lucerna games/avernus monkey $(( $(date +%s) / 86400 * 1000 )) 3600s
           else
-            tests/monkey.sh build/lucerna games/avernus 180 1 monkey
+            tests/monkey.sh build/lucerna games/avernus monkey 1 3
           fi
+      # Each file of the scripts runs as much as tests/coverage.txt says
+      # (tests/coverage.nox).
+      - name: Lines that ran
+        if: github.event_name != 'schedule'
+        run: build/extern/nox/nox tests/coverage.nox coverage.info $PWD | tee -a $GITHUB_STEP_SUMMARY
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
