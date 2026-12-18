@@ -70,11 +70,13 @@ what must hold of it as it goes (Avernus's `invariants.nox`) is found out
 where it breaks, not where it is noticed; and what it draws is checked as
 in any run for a test (see [the screen module](screen.md)).
 
-`tests/monkey.sh LUCERNA GAME SECONDS FIRST OUT [FRAMES]` plays runs of
-6000 frames from the seed FIRST on, for so many seconds, and gathers the
-proofs of those that failed in `OUT/proofs`. The checks of every change
-play Avernus so for three minutes from the same seeds, and each day for an
-hour from the day's own; a proof found is an artifact of the run.
+`tests/monkey.sh LUCERNA GAME OUT FIRST HOWMANY [FRAMES]` plays runs of
+6000 frames from the seed FIRST on, HOWMANY of them or for so many seconds
+(`3600s`), and gathers the proofs of those that failed in `OUT/proofs`.
+The checks of every change play Avernus so from seeds 1 to 3 (and count
+the lines that ran: see [building](building.md#which-lines-run)), and each
+day for an hour from the day's own; a proof found is an artifact of the
+run.
 
 ## The file
 
