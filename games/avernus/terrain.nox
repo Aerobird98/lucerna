@@ -163,7 +163,7 @@ def CASKS = [
 // goes on bleeding at every step: a trail. The hero's own, while fresh,
 // tells a monster that comes upon it that the hero is about
 // (Monster.nextAction); a monster's shows the hero which way it ran.
-fun bleeds(actor) { return actor.breed == nil or actor.breed.flesh == true; }
+fun bleeds(actor) { return actor.breed == nil or actor.breed.flesh; }
 fun bleed(game, actor) {
   if bleeds(actor) and actor->alive() and actor.hp * rules.terrain.blood.at <= actor.maxHp {
     game.level->stain(actor.x, actor.y, actor->heroic(), game.rounds);

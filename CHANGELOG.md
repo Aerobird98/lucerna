@@ -5,6 +5,10 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.121.1 (2026-12-18)
+
+- Avernus: one job, one place (last pass of the review). `tactics.next` is the free next step of a path for the autopilot, monsters and tactics; `items.dealt` the damage of a blow, a throw and a shot; `items.purify` lifts a curse for the vault and the chest; `Game.killedBy` names the killer for the archive and the ending; `Level.floorOf` gives a room's floor to machines and monsters; `level.SIDES` the four sides. What most breeds share is said once (`USUAL` in monsters.nox) and each breed says only where it differs. `Game.burst` stays: runics cannot import terrain. The same games, message by message (seeds 1-40).
+
 ## 0.121.0 (2026-12-18)
 
 - Avernus sights: what flies (thrown, shot, cast, lightning leaping on) is an event (`flies`) shown by sights.nox, like every other sight; `Game.fly` is gone. A game played unwatched no longer waits for it, so a seed gives another game. Save "0.121.0". Measure, seeds 1-160: 75 won / 85 died (47%).
