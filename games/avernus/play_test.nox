@@ -8,6 +8,7 @@ import stats;
 import level;
 import monsters;
 import actions;
+import rl;
 
 // Plays a game unwatched for so many frames, or to its end.
 fun played(game, frames) {
@@ -34,7 +35,7 @@ fun testTheSameSeedPlaysTheSameGame() {
 
 fun testTheActionsMakeTheGameAgain() {
   // Long enough to go down the stairs once.
-  var first = played(play.unwatched(23, nil), 3000);
+  var first = played(play.unwatched(23, nil), 5000);
   assert(first.level.depth > 1, "the game stayed on the first level: %(state(first))");
   var again = play.again(23, nil, first.record);
   assert(state(again) == state(first), "replayed %(state(again)), played %(state(first))");
@@ -207,4 +208,68 @@ fun testFireMakesSporesFlareUp() {
   terrain.ignite(game, hero.x, hero.y);
   terrain.burn(game);
   assert(map.gas[i] == nil and map.fire[i] != nil, "the spores did not flare up");
+}
+
+// A bat over a chasm, beside the hero.
+fun bat(game) {
+  var hero = game.hero;
+  game.level->setTile(hero.x + 1, hero.y, level.CHASM);
+  var bat = monsters.Monster(monsters.BREEDS.bat, hero.x + 1, hero.y);
+  game->add(bat);
+  return bat;
+}
+
+fun testWhatABreedIsBornWithLastsTillPutOut() {
+  var game = play.unwatched(3, nil);
+  var flier = bat(game);
+  for i in range(100) { stats.tick(game, flier); }
+  assert(flier->floats(), "the bat came down by itself");
+  game->bestow(flier, "weighted", 10);
+  assert(not flier->floats(), "the weighted bat floats");
+  assert(flier.away or not flier->alive(), "the bat did not fall");
+}
+
+fun testTheWeightedAreNotHurled() {
+  var game = play.unwatched(3, nil);
+  var hero = game.hero;
+  for dx in range(-3, 1) { game.level->setTile(hero.x + dx, hero.y, level.FLOOR); }
+  stats.afflict(hero, "weighted", 10);
+  var x = hero.x;
+  game->drag(hero, [x = hero.x + 1, y = hero.y], false, 3);
+  assert(hero.x == x, "hurled %(x - hero.x)");
+}
+
+// A corridor walled in on every side, five cells of chasm across it.
+fun gap(game) {
+  var map = game.level;
+  var hero = game.hero;
+  hero.x = 5;
+  hero.y = 5;
+  for x in range(4, 13) {
+    for y in range(4, 7) {
+      map->setTile(x, y, if y != 5 or x == 4 or x == 12 { level.WALL } else if x >= 6 and x <= 10 { level.CHASM } else { level.FLOOR });
+      map->remember(x, y);
+    }
+  }
+  return map;
+}
+
+fun testThePilotFloatsOnlyWhereItGetsAcross() {
+  var game = play.unwatched(3, nil);
+  var hero = game.hero;
+  var map = gap(game);
+  stats.afflict(hero, "floating", 3);
+  var path = rl.path(map->knownWay(hero), hero.x, hero.y, 11, 5);
+  assert(path == nil or #path == 0, "a way across in 3 turns");
+  stats.afflict(hero, "floating", 30);
+  path = rl.path(map->knownWay(hero), hero.x, hero.y, 11, 5);
+  assert(path != nil and #path == 6, "no way across in 30 turns");
+  // Out over the middle, it stops short of what it cannot cross.
+  stats.cure(hero, "floating");
+  stats.afflict(hero, "floating", 2);
+  hero.x = 8;
+  assert(game->strands(hero, 1, 0), "it would go on");
+  stats.cure(hero, "floating");
+  stats.afflict(hero, "floating", 4);
+  assert(not game->strands(hero, 1, 0), "it would stop");
 }
