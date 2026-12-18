@@ -23,7 +23,8 @@ screen.run([
   drag = fun(fromX, fromY, x, y) { ... },  // pressed at one cell, let go at another
   resize = fun() { ... },           // screen.display() changed
   close = fun() { ... },            // the game is left, loaded again or put away: save; what it returns is kept
-  back = fun() { ... }              // the editor's Step Back: go back a step, call debug.break() there; true if it did
+  back = fun() { ... },             // the editor's Step Back: go back a step, call debug.break() there; true if it did
+  monkey = fun() { ... }            // what a player could do now, for lucerna --monkey: key names and [x, y] cells to click; [] while busy
 ]);
 ```
 
