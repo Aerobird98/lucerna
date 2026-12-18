@@ -11,6 +11,7 @@
 //     the script must have failed; without it, it must not have failed.
 #include <algorithm>
 #include <cmath>
+#include <csignal>
 #include <cstdint>
 #include <filesystem>
 #include <fstream>
@@ -21,6 +22,11 @@
 #include <sstream>
 #include <string>
 #include <vector>
+
+#ifndef _WIN32
+    #include <sys/wait.h>
+    #include <unistd.h>
+#endif
 
 #include "core/animation.hpp"
 #include "core/color.hpp"
@@ -705,6 +711,7 @@ static void testTape() {
     proof.entropy = 18446744073709551615ULL;
     proof.files = {{"avernus.save", "{\"a\":1}\n"}, {"empty", ""}};
     proof.error = "Error: x\n  in y\\z";
+    proof.report = "{\"frames\": [{\"locals\": {\"a\": \"b\\nc\"}}]}";
     proof.tape = {tape::display(Display{}), tape::frame(0.5), tape::key("a"), tape::click(1, 2, "left"), tape::frame(0.25)};
     std::string why;
     std::optional<Proof> back = Proof::read(proof.write(), why);
@@ -713,6 +720,7 @@ static void testTape() {
         CHECK(back->version == "1.2.3" && back->game == "avernus" && back->entropy == proof.entropy);
         CHECK(back->files == proof.files);
         CHECK(back->error == proof.error);
+        CHECK(back->report == proof.report);
         CHECK(back->tape == proof.tape);
         CHECK(back->frames() == 2);
     }
@@ -731,17 +739,19 @@ static void testTape() {
         for (int i = 0; i < 3; i++) box.give(tape::frame(1.0 / 60));
         box.give(tape::key("a"));
         box.give(tape::frame(0.5));
-        CHECK(box.proof("Error: no", store / ".proofs" / "one.proof"));
+        CHECK(box.proof("Error: no", "{\"kind\": \"error\"}", store / ".proofs" / "one.proof"));
         std::string text;
         {
             // (Closed before the folder goes: Windows keeps an open file.)
             std::ifstream in(store / ".proofs" / "one.proof");
             std::getline(in, text, '\0');
         }
-        CHECK(text.find("frame 0.0167 x3\nkey a\nframe 0.5000\nerror Error: no\n") != std::string::npos);
+        CHECK(text.find("frame 0.0167 x3\nkey a\nframe 0.5000\nerror Error: no\nreport {\"kind\": \"error\"}\n") !=
+              std::string::npos);
         std::optional<Proof> kept = Proof::read(text, why);
         CHECK(kept && kept->files.size() == 1 && kept->files[0].first == "game.save" && kept->files[0].second == "saved");
         CHECK(kept && kept->tape.size() == 5 && kept->frames() == 4 && kept->error == "Error: no" && kept->entropy == 7);
+        CHECK(kept && kept->report == "{\"kind\": \"error\"}");
         box.end();
         CHECK(!fs::exists(store / ".box"));
         fs::remove_all(store);
@@ -769,6 +779,61 @@ static void testTape() {
         text = grid.text();
     }
     CHECK(texts[0] == texts[1]);
+
+    // A script that fails has Nox's report of it, with its variables.
+    {
+        std::ofstream(dir / "main.nox") << "fun heal(hp) {\n  return hp + nil;\n}\nheal(7);\n";
+    }
+    {
+        Grid grid;
+        Script script(grid);
+        script.setEcho(false);
+        script.load(dir / "main.nox");
+        CHECK(script.failed());
+        CHECK(script.report().find("\"function\": \"heal\", \"module\": \"main.nox\", \"line\": 2, "
+                                   "\"locals\": {\"hp\": \"7\"}") != std::string::npos);
+    }
+
+#ifndef _WIN32
+    // A crash ends the box with an error naming it and the scripts' lines.
+    {
+        std::ofstream(dir / "main.nox") << "import screen;\n"
+                                           "fun crash() {\n  print(\"x\");\n}\n"
+                                           "screen.run([key = fun(k) { crash(); }]);\n";
+    }
+    fs::path store = dir / "store";
+    fs::create_directories(store);
+    pid_t child = fork();
+    if (child == 0) {
+        Grid grid;
+        Script script(grid);
+        script.setEcho(false);
+        // What the script prints goes to C++ that crashes, as a bug would.
+        script.setPrinter([](const char *) { std::raise(SIGSEGV); });
+        Recorder box;
+        box.begin(store / ".box", "1.0.0", "game", 7, store);
+        box.catchCrashes();
+        script.load(dir / "main.nox");
+        box.give(tape::frame(0.5));
+        box.give(tape::frame(0.5));
+        box.give(tape::key("a"));
+        tape::feed(script, "key a");
+        _exit(0);
+    }
+    int status = 0;
+    waitpid(child, &status, 0);
+    CHECK(WIFSIGNALED(status) && WTERMSIG(status) == SIGSEGV);
+    std::string text;
+    {
+        std::ifstream in(store / ".box");
+        std::getline(in, text, '\0');
+    }
+    std::optional<Proof> crashed = Proof::read(text, why);
+    CHECK(crashed && crashed->frames() == 2 && crashed->tape.size() == 3);
+    CHECK(crashed && crashed->error ==
+                         "The program crashed (SIGSEGV, a bad memory access) while the scripts ran:\n"
+                         "crash (main.nox:3), line 3\nanonymous (main.nox:5), line 5\n");
+#endif
     fs::remove_all(dir);
 }
 

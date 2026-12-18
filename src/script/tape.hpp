@@ -17,7 +17,10 @@
 // `version`, `game`, `entropy` (Script::entropySeed), `file NAME BASE64`
 // for each file the game's store held when the run began, `error TEXT`
 // (what the script failed with, if it did: \n for a new line, \\ for \),
-// and `tape` followed by the lines of the tape. Kept text, so that a proof
+// `report JSON` (Nox's report of that error: the variables of every
+// function running when it was raised, see nox_set_report), and `tape`
+// followed by the lines of the tape. A box ends with its `error` and
+// `report` after the tape, as does one of a program that crashed. Kept text, so that a proof
 // can be read and diffed. Frames in a row of the same length are one line
 // there, `frame SECONDS xCOUNT`.
 #pragma once
@@ -30,6 +33,8 @@
 #include <string_view>
 #include <utility>
 #include <vector>
+
+struct NoxVM;
 
 namespace lucerna {
 
@@ -63,6 +68,7 @@ struct Proof {
     std::uint64_t entropy = 0;
     std::vector<std::pair<std::string, std::string>> files;  // The store as the run began: name, bytes.
     std::string error;     // What the script failed with; empty if it did not.
+    std::string report;    // Nox's report of the error (JSON); empty without one.
     std::vector<std::string> tape;
 
     std::string write() const;
@@ -85,14 +91,23 @@ class Recorder {
                std::uint64_t entropy, const std::filesystem::path &store);
     void give(const std::string &line);
     void flush();
-    // The box with the error, as a proof, written to `to`.
-    bool proof(const std::string &error, const std::filesystem::path &to);
+    // The box with the error and Nox's report of it, as a proof, written
+    // to `to`.
+    bool proof(const std::string &error, const std::string &report, const std::filesystem::path &to);
+    // A crash of the program (a signal: a bug in C++ or in C) ends this
+    // box with an error that names it and the lines the scripts of `vm`
+    // were at (see scripts), as a run that failed does, and the program
+    // then ends as the crash would have. Until end() or another box.
+    void catchCrashes();
+    // The scripts whose lines a crash names: the VM that runs, or nullptr.
+    static void scripts(NoxVM *vm);
     // The run ended well: no box is left.
     void end();
     bool recording() const { return file_ != nullptr; }
     ~Recorder();
 
    private:
+    static void crashed(int signal);
     void put(const std::string &line);
     void flushFrames();
     std::filesystem::path path_;
