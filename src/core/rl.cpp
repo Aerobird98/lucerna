@@ -172,10 +172,15 @@ bool canStep(Open isOpen, Point from, Point d) {
     return true;
 }
 
+// Of two entries of the same priority, the one of the lower cell comes
+// first: the order is the same on every system (how a heap orders equal
+// entries is the standard library's own, and libc++ differs from the others).
 struct Entry {
     double priority;
     int index;
-    bool operator>(const Entry &other) const { return priority > other.priority; }
+    bool operator>(const Entry &other) const {
+        return priority != other.priority ? priority > other.priority : index > other.index;
+    }
 };
 using Queue = std::priority_queue<Entry, std::vector<Entry>, std::greater<>>;
 

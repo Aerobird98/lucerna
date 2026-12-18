@@ -261,6 +261,38 @@ static void testFailedCloses() {
     CHECK(script.error().find("second") == std::string::npos);
 }
 
+// A game tells its monkey what a player could do: keys, and cells to
+// click; the monkey does one of those half the time.
+static void testMonkeyOffers() {
+    std::string main = "import screen;\nvar wrong = false;\n"
+                       "screen.run([monkey = fun() { return if wrong { [true] } else { [\"a\", [3, 4]] }; },\n"
+                       "            key = fun(name) { wrong = true; }]);\n";
+    Grid grid;
+    Script script(grid);
+    script.setEcho(false);
+    script.setReader([&main](const std::filesystem::path &, std::string &out) {
+        out = main;
+        return true;
+    });
+    script.load("main.nox");
+    CHECK(script.offers());
+    std::vector<std::vector<std::string>> offers = script.offered();
+    CHECK(offers.size() == 2);
+    CHECK(offers.size() == 2 && offers[0] == std::vector<std::string>{tape::key("a")});
+    CHECK(offers.size() == 2 && offers[1] == (std::vector<std::string>{tape::hover(3, 4), tape::click(3, 4, "left")}));
+    Monkey monkey(1);
+    int offered = 0;
+    for (int i = 0; i < 400; i++) {
+        std::vector<std::string> lines = monkey.frame(10, 10, [&] { return offers; });
+        if (lines == offers[0] || lines == offers[1]) offered++;
+    }
+    CHECK(offered > 30 && offered < 70);  // Half of about a hundred.
+    script.key("b");
+    CHECK(script.offered().empty());
+    CHECK(script.failed());
+    CHECK(script.error().find("monkey must give") != std::string::npos);
+}
+
 static void testColor() {
     CHECK(Color::parse("#ff8000") == Color::fromHex(0xff8000));
     CHECK(Color::parse("#F80") == Color::fromHex(0xff8800));
@@ -1083,6 +1115,7 @@ int main(int argc, char **argv) {
     testLauncher();
     testReloadAndCheck();
     testFailedCloses();
+    testMonkeyOffers();
     testUtf8();
     testGrid();
     testRl();

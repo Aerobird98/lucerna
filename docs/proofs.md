@@ -82,6 +82,18 @@ what must hold of it as it goes (Avernus's `invariants.nox`) is found out
 where it breaks, not where it is noticed; and what it draws is checked as
 in any run for a test (see [the screen module](screen.md)).
 
+Most of what it presses means nothing to the screen it is on, so by
+chance alone it seldom gets far into a game. A game that knows better
+says what a player could do now: `monkey` of `screen.run` gives a list of
+key names and `[x, y]` cells (a click there), and half of what the monkey
+does is one of those, picked by the seed. An empty list says the game is
+busy, and the monkey mostly lets it be (a quarter as often, it breaks
+in). Avernus offers the buttons and lines of
+the screen, and on the map a step every way and every command; while the
+hero walks on its own (explores, travels, rests) or a saved game is
+played again, nothing, so its monkey gets past the menus and down the
+levels.
+
 `tests/monkey.sh LUCERNA GAME OUT FIRST HOWMANY [FRAMES]` plays runs of
 6000 frames from the seed FIRST on, HOWMANY of them or for so many seconds
 (`3600s`), and gathers the proofs of those that failed in `OUT/proofs`.
@@ -108,7 +120,8 @@ the store holds them (`saves/current/avernus.save`, ...). ctest starts the
 game from a fresh copy of each (`save_avernus_current`) and plays 400
 frames: a game saved by an older version, or broken, must be taken up or
 turned down, never fail. Avernus keeps one of the current version, one from
-before its tables were written by name (`before-known`), one of another
+before its tables were written by name (`before-known`), one from before
+paths broke ties the same everywhere (`before-ties`), one of another
 version and a broken one. When a change of the game makes a save of the
 current version old, keep it under a new name and save a new `current`.
 The folder stays out of the package.

@@ -5,6 +5,12 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.133.0 (2026-12-18)
+
+- A game can tell its monkey what a player could do now: `monkey` of `screen.run` gives key names and `[x, y]` cells to click, and half of what `lucerna --monkey` does is one of those; while the game offers nothing (it is busy) the monkey does a quarter as much (docs/proofs.md).
+- Avernus offers the buttons and lines of the screen and, on the map, a step every way and every command; nothing while the hero walks on its own or a saved game is played again. Its monkey now gets down the levels: the lines run by the tests and three seeds rose from 82.6% to 85.9% (`tests/coverage.txt` written anew; monsters.nox and view.nox ran a little less, most files more).
+- What the game-aware monkey found at once: a way found by `rl` (Dijkstra, A*) could differ on macOS and Android, whose standard library orders entries of the same cost in its heap otherwise than Linux's and Windows's; of two the same, the lower cell now comes first everywhere. Avernus's saves are of version "0.133.0", as one of before may go another way now (its old one is kept as `saves/before-ties`).
+
 ## 0.132.0 (2026-12-18)
 
 - `lucerna check` also checks the game's tests (`*_test.nox` beside its main script), and tells what a module of the game exports that no script, test or tool uses (docs/building.md). A module that only returns a table (`palette.nox`), or that a script hands on as a value, is read as a whole.

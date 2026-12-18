@@ -98,6 +98,13 @@ class Script {
     // The editor's Step Back (back of screen.run): true if the game went
     // back a step, and will call debug.break() where it arrives.
     bool back();
+    // Whether the game tells a monkey what it may do (monkey of screen.run).
+    bool offers() const { return callbacks_.monkey != nullptr && !failed(); }
+    // What it may do now, each as tape lines: a key for a name, the
+    // pointer onto a cell and a click there for [x, y]. Empty with nothing
+    // offered (the game is busy), or when the call failed (the script has
+    // failed then).
+    std::vector<std::vector<std::string>> offered();
     bool draw();
     // The mouse or a finger (see core/pointer.hpp): a click with a button
     // ("left", "right", "middle") on a cell, the pointer moving onto
@@ -254,6 +261,7 @@ class Script {
         NoxHandle *resize = nullptr;
         NoxHandle *close = nullptr;
         NoxHandle *back = nullptr;
+        NoxHandle *monkey = nullptr;
     };
 
     void close();

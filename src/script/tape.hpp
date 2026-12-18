@@ -31,6 +31,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <filesystem>
+#include <functional>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -128,12 +129,20 @@ class Recorder {
 // show the grid on a display of another size or kind or put the program
 // away; the lines are
 // tape lines, so its run is recorded, and a failure leaves a proof like any
-// other. The same seed gives the same lines.
+// other. The same seed gives the same lines. A game that knows better
+// says what a player could do (monkey of screen.run), and half the time
+// the monkey does one of those: it gets past the menus and into the game.
+// While the game offers nothing, it mostly waits.
 class Monkey {
    public:
     explicit Monkey(std::uint64_t seed) : state_(seed) {}
+    // What a game offers its monkey: each thing a player could do now, as
+    // tape lines.
+    using Offers = std::function<std::vector<std::vector<std::string>>()>;
     // What it does in a frame of a grid of cols x rows; often nothing.
-    std::vector<std::string> frame(int cols, int rows);
+    // Given [offered], half of what it does is one of those; while nothing
+    // is offered it does a quarter as much.
+    std::vector<std::string> frame(int cols, int rows, const Offers &offered = nullptr);
 
    private:
     std::uint64_t next();
