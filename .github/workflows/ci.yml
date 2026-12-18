@@ -59,6 +59,15 @@ jobs:
           else
             tests/monkey.sh build/lucerna games/avernus monkey 1 3
           fi
+      # The seeds played as tests/screens.txt says they did: a change of
+      # how the game plays or looks is made on purpose, with the numbers.
+      - name: The game played as it did
+        if: github.event_name != 'schedule'
+        run: |
+          if ! diff <(grep -v '^#' tests/screens.txt) monkey/screens.txt; then
+            echo "::error::Avernus played otherwise than tests/screens.txt says. If it was meant to, put these numbers there (docs/proofs.md)."
+            exit 1
+          fi
       # Each file of the scripts runs as much as tests/coverage.txt says
       # (tests/coverage.nox).
       - name: Lines that ran
