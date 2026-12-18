@@ -114,10 +114,10 @@ constexpr char kAlphabet[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwx
 // A frame's line as tape::frame writes it, `frame SECONDS`: those in a row
 // are one line of a proof, `frame SECONDS xCOUNT`. Any other line stays as
 // it is, so that what is read is written back the same.
-// The most lines a tape is read into, about 40 hours of frames at 60 a
+// The most lines a tape is read into, about 10 hours of frames at 60 a
 // second: a proof that says it holds more (a run of frames a billion long)
 // is broken, and the memory it would take is not asked for.
-constexpr long kMostLines = 1L << 23;
+constexpr long kMostLines = 1L << 21;
 
 bool plainFrame(std::string_view line) {
     return line.rfind("frame ", 0) == 0 && line.find(' ', 6) == std::string_view::npos;
