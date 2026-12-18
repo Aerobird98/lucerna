@@ -1100,8 +1100,24 @@ int play(const Options &options) {
                 std::uint64_t shown = grid.hash(14695981039346656037ULL);
                 if (shown != lastShown) {
                     lastShown = shown;
+                    // Each row's text, then its colours: runs of cells of the
+                    // same, as COUNT:FOREGROUND/BACKGROUND.
                     std::istringstream rows(grid.text());
-                    for (std::string row; std::getline(rows, row);) screensFile << "| " << row << "\n";
+                    int y = 0;
+                    for (std::string row; std::getline(rows, row) && y < grid.rows(); y++) {
+                        screensFile << "| " << row << "\n~";
+                        for (int x = 0; x < grid.cols();) {
+                            const Cell &cell = grid.at(x, y);
+                            int run = 1;
+                            while (x + run < grid.cols() && grid.at(x + run, y).fg == cell.fg && grid.at(x + run, y).bg == cell.bg) run++;
+                            char colors[32];
+                            std::snprintf(colors, sizeof colors, " %d:%02x%02x%02x/%02x%02x%02x", run, cell.fg.r, cell.fg.g, cell.fg.b,
+                                          cell.bg.r, cell.bg.g, cell.bg.b);
+                            screensFile << colors;
+                            x += run;
+                        }
+                        screensFile << "\n";
+                    }
                 }
             }
             if (!view.draw(grid, script.animations(), static_cast<double>(SDL_GetTicksNS() - start) / 1e9)) {

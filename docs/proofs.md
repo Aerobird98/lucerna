@@ -98,7 +98,7 @@ fail if one seed showed otherwise anywhere: a game that plays otherwise
 on another system (a sum of floating point numbers, something undefined in
 C++) would make a proof from the phone play otherwise on the PC.
 `--screens FILE` writes that number after every frame and the screen's
-text whenever it changed; `monkey.sh` keeps it as `OUT/seed-N.screens`, and when
+text and colours whenever it changed; `monkey.sh` keeps it as `OUT/seed-N.screens`, and when
 a seed differs, the check shows where the files part.
 
 ## The file
