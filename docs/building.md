@@ -24,7 +24,7 @@ without the window and SDL, which is all the core's tests need.
 
 ```
 lucerna [game] [--frames N] [--store DIR] [--profile] [--coverage FILE] [--debug]
-        [--replay PROOF | --proof PROOF]
+        [--replay PROOF | --proof PROOF | --monkey SEED]
 lucerna --dap
 lucerna --test FILE[:NAME]...
 lucerna check GAME
@@ -40,7 +40,8 @@ program of its own ([packages](package.md)).
 `--frames N` quits after N frames (for tests), and `--store DIR` keeps the
 game's files (see [the store module](store.md)) in DIR instead of
 the user's folder. `--replay PROOF` and `--proof PROOF` play a run of the
-game again from the proof a failure left (see [proofs](proofs.md)). `--profile` tells where the time of the game's scripts
+game again from the proof a failure left, and `--monkey SEED` plays it by
+chance until it fails (see [proofs](proofs.md)). `--profile` tells where the time of the game's scripts
 went: each time a game is dropped (it quits, or F5 loads it again), the
 report of [Nox's profiler](../extern/nox/docs/building.md#finding-where-the-time-goes)
 is written to standard error, the functions and lines that took the most

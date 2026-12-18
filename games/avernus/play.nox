@@ -30,6 +30,7 @@ import deeds as _deeds;  // Only for what it listens to: the deeds count what ha
 import sights;
 import sounds;
 import texts;
+import invariants;
 
 def shape = ui.FRAME;                    // How the screen is laid out: the camera goes by it.
 def LEVEL_WIDTH = rules.levels.width;    // A level can be any size (odd, for the
@@ -385,7 +386,7 @@ class Game {
     self._safety = nil;
     self.items = [];
     machines.build(self);
-    self.level->strew(self.dice);
+    self.level->strew(self.dice, fun(x, y) { return self->actorAt(x, y) != nil; });
     terrain.lay(self);
     for machine in self.level.machines { self->happen("machine", nil, [name = machine.name]); }
     monsters.populate(self);
@@ -1905,6 +1906,7 @@ class Game {
     self.loop->update(seconds);
     if hero.x != x or hero.y != y or self.level.depth != depth { self->look(); }
     self->watch();
+    invariants.check(self);  // A rule broken shows where it broke.
   }
 
   fun auto(self) {

@@ -315,6 +315,12 @@ bool Script::reload() {
     return run(main, closing());
 }
 
+bool Script::restart() {
+    std::filesystem::path main = main_;
+    closing();
+    return run(main, "");
+}
+
 bool Script::run(const std::filesystem::path &main, std::string kept) {
     std::string source;
     if (!open(main, source)) return false;
