@@ -74,7 +74,9 @@ jobs:
         if: github.event_name != 'schedule'
         with:
           name: screens-linux
-          path: monkey/screens.txt
+          path: |
+            monkey/screens.txt
+            monkey/*.screens
       # Every text the game asks for is in texts.nox, with its values.
       - run: python3 games/avernus/tools/texts.py
       # Every class a saved game may name is one its module gives out.
@@ -145,7 +147,9 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: screens-sanitized
-          path: monkey/screens.txt
+          path: |
+            monkey/screens.txt
+            monkey/*.screens
 
   # Each day: how many small changes to the game's code (an operator
   # swapped, tests/mutate.nox) its tests notice, forty minutes of the day's
@@ -229,7 +233,9 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: screens-windows
-          path: monkey/screens.txt
+          path: |
+            monkey/screens.txt
+            monkey/*.screens
       # The program must need nothing of the compiler beside it: only
       # SDL3.dll, which goes with it, and what Windows has.
       - name: Check what the program needs
@@ -272,7 +278,9 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: screens-macos
-          path: monkey/screens.txt
+          path: |
+            monkey/screens.txt
+            monkey/*.screens
 
   # The same seeds of the monkey must show the same on every system and
   # build: a game that plays otherwise elsewhere (a sum of floating point
@@ -292,6 +300,17 @@ jobs:
           different=$(cat screens-*/screens.txt | sort -u | cut -d' ' -f2 | uniq -d)
           if [ -n "$different" ]; then
             echo "These seeds showed otherwise on different systems: $different"
+            # Where they parted: the first frames that differ, and the
+            # screens drawn after it (every 250th frame is kept whole).
+            for seed in $different; do
+              set -- screens-*/seed-$seed.screens
+              first=$1
+              shift
+              for other in "$@"; do
+                echo "== seed $seed: $first / $other"
+                diff "$first" "$other" | head -n 150 || true
+              done
+            done
             exit 1
           fi
 
