@@ -9,6 +9,9 @@ import invariants;
 
 def ACTIONS = 600;  // How far each game is played.
 def SEEDS = [2, 5];
+// The game's static data, each table to true.
+def STATIC = [=];
+for _, value in play.KNOWN { STATIC[value] = true; }
 
 // A game played unwatched to so many actions (its rules looked at after
 // every step, see Game.step), with snapshots taken where `at` asks.
@@ -61,16 +64,16 @@ fun whole(game) {
 }
 
 // Where two values first differ, as a path such as `.hero.backpack[2]`,
-// or nil if they hold the same. Lists, maps and objects are walked, by
-// what they hold (a snapshot holds copies of the kinds of items and
-// breeds, where a game played on holds the tables themselves); anything
-// else must be equal (a userdata: written alike). An object's private
-// fields are skipped.
-fun difference(one, other, path, met) {
+// or nil if they hold the same. The game's static data (play.KNOWN) must
+// be the very same table; other lists, maps and objects are walked, by
+// what they hold; anything else must be equal (a userdata: written
+// alike). An object's private fields are skipped.
+fun difference(one, other, path, met, shared) {
   var kind = type(one);
   if kind != type(other) { return "%(path): %(kind) / %(type(other))"; }
   if kind == "userdata" { return if serial.encode(one) == serial.encode(other) { nil } else { "%(path): %(one) / %(other)" }; }
   if kind not in ["list", "map", "object"] { return if one == other { nil } else { "%(path): %(one) / %(other)" }; }
+  if shared[one] or shared[other] { return if one == other { nil } else { "%(path): not the same static table" }; }
   // Compared once (a game holds itself, through its actors).
   if met[one] == nil { met[one] = [=]; }
   if met[one][other] != nil { return nil; }
@@ -78,7 +81,7 @@ fun difference(one, other, path, met) {
   if #one != #other { return "%(path): %(#one) / %(#other) long"; }
   if kind == "list" {
     for i, item in one {
-      var found = difference(item, other[i], "%(path)[%(i)]", met);
+      var found = difference(item, other[i], "%(path)[%(i)]", met, shared);
       if found != nil { return found; }
     }
     return nil;
@@ -86,14 +89,14 @@ fun difference(one, other, path, met) {
   for key, value in one {
     // A private field is the object's own business (see Loop).
     if kind == "object" and key->find("_") == 0 { continue; }
-    var found = difference(value, other[key], "%(path).%(key)", met);
+    var found = difference(value, other[key], "%(path).%(key)", met, shared);
     if found != nil { return found; }
   }
   return nil;
 }
 
 fun same(one, other, what) {
-  var found = difference(whole(one), whole(other), "", [=]);
+  var found = difference(whole(one), whole(other), "", [=], STATIC);
   assert(found == nil, "%(what) differs at %(found)");
 }
 
@@ -118,9 +121,18 @@ fun testASnapshotGoesOnTheSame() {
 fun testASnapshotWrittenOutGoesOnTheSame() {
   var first = played(SEEDS[0], [300]);
   var snapshot = first.snapshots[0];
-  var read = serial.decode(serial.encode(snapshot), play.classes());
+  var read = serial.decode(serial.encode(snapshot, play.KNOWN), play.KNOWN);
   var again = replayed(play.fromSnapshot(read, first.game.record), first.game.record);
   same(first.game, again, "the snapshot at %(snapshot.next) written out and read in");
+}
+
+// The static data is shared by a game and its copies (see play.KNOWN),
+// so no game may change it.
+fun testAGameLeavesTheStaticDataAsItWas() {
+  var before = clone(play.KNOWN);
+  played(SEEDS[1], []);
+  var found = difference(play.KNOWN, before, "", [=], [=]);
+  assert(found == nil, "a game changed the static data at %(found)");
 }
 
 fun testTheRulesCatchABrokenGame() {
@@ -145,8 +157,8 @@ fun testNoOneStandsWhereALaterThingCame() {
 fun testTheComparisonSeesADifference() {
   var one = play.unwatched(SEEDS[0], nil);
   var other = play.unwatched(SEEDS[0], nil);
-  assert(difference(whole(one), whole(other), "", [=]) == nil, "two new games of one seed differ");
+  assert(difference(whole(one), whole(other), "", [=], STATIC) == nil, "two new games of one seed differ");
   other.hero.backpack[0].count += 1;
-  var found = difference(whole(one), whole(other), "", [=]);
+  var found = difference(whole(one), whole(other), "", [=], STATIC);
   assert(found != nil and found->find("count: 1 / 2") != nil, "found %(found)");
 }
