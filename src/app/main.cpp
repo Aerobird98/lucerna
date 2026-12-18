@@ -1005,6 +1005,9 @@ int play(const Options &options) {
                     tape::feed(script, line);
                     if (line.rfind("frame ", 0) == 0) break;
                 }
+                // A game that quit under the monkey began again at the end
+                // of that frame.
+                if (taped < proof->tape.size() && proof->tape[taped] == tape::restart()) tape::feed(script, proof->tape[taped++]);
                 if (taped >= proof->tape.size() && options.proofOnly) running = false;
             } else {
                 send(pointer.tick(seconds));
