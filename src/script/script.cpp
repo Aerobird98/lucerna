@@ -495,6 +495,50 @@ bool Script::back() {
     return went;
 }
 
+// Pushes list[i] of the list at the top.
+static void pushItem(NoxVM *vm, int i) {
+    nox_push_number(vm, i);
+    nox_get_index(vm, -2);
+}
+
+std::vector<std::vector<std::string>> Script::offered() {
+    std::vector<std::vector<std::string>> found;
+    if (!offers()) return found;
+    nox_push_ref(vm_, callbacks_.monkey);
+    if (nox_call(vm_, 0) != NOX_OK) {
+        if (error_.empty()) error_ = "The script failed\n";
+        return found;
+    }
+    bool wrong = !nox_is_list(vm_, -1);
+    for (int i = 0, count = wrong ? 0 : nox_len(vm_, -1); i < count && !wrong; i++) {
+        pushItem(vm_, i);
+        if (const char *name = nox_to_string(vm_, -1, nullptr); name != nullptr) {
+            found.push_back({tape::key(name)});
+        } else if (nox_is_list(vm_, -1) && nox_len(vm_, -1) == 2) {
+            pushItem(vm_, 0);           // The cell, x...
+            nox_push_value(vm_, -2);
+            pushItem(vm_, 1);           // ...and y, over a copy of the cell.
+            if (nox_is_number(vm_, -3) && nox_is_number(vm_, -1)) {
+                int x = static_cast<int>(nox_to_number(vm_, -3));
+                int y = static_cast<int>(nox_to_number(vm_, -1));
+                found.push_back({tape::hover(x, y), tape::click(x, y, "left")});
+            } else {
+                wrong = true;
+            }
+            nox_pop(vm_, 3);
+        } else {
+            wrong = true;
+        }
+        nox_pop(vm_, 1);
+    }
+    nox_pop(vm_, 1);
+    if (wrong) {
+        error_ = "Error: monkey must give a list of key names and [x, y] cells\n";
+        found.clear();
+    }
+    return found;
+}
+
 bool Script::update(double seconds) {
     if (failed() || callbacks_.update == nullptr) return true;
     nox_push_ref(vm_, callbacks_.update);
@@ -557,7 +601,7 @@ bool Script::setDisplay(const Display &display) {
 void Script::releaseCallbacks() {
     for (NoxHandle *handle : {callbacks_.key, callbacks_.update, callbacks_.draw, callbacks_.click, callbacks_.hover,
                               callbacks_.hold, callbacks_.drag, callbacks_.resize, callbacks_.close,
-                              callbacks_.back}) {
+                              callbacks_.back, callbacks_.monkey}) {
         if (handle != nullptr) nox_unref(vm_, handle);
     }
     callbacks_ = {};
@@ -690,16 +734,17 @@ int Script::screenOpen(NoxVM *vm, int argc) {
 }
 
 // screen.run([key = ..., update = ..., draw = ..., click = ..., hover = ...,
-// hold = ..., drag = ..., resize = ..., close = ..., back = ...]): the
+// hold = ..., drag = ..., resize = ..., close = ..., back = ...,
+// monkey = ...]): the
 // functions the engine calls.
 // Any of them may be left out.
 int Script::screenRun(NoxVM *vm, int) {
     Script &script = of(vm);
     if (!nox_is_map(vm, 1)) return nox_error_kind(vm, "argument", "screen.run takes a map of functions");
 
-    constexpr int kCount = 10;
+    constexpr int kCount = 11;
     NoxHandle *handles[kCount] = {};
-    const char *names[kCount] = {"key", "update", "draw", "click", "hover", "hold", "drag", "resize", "close", "back"};
+    const char *names[kCount] = {"key", "update", "draw", "click", "hover", "hold", "drag", "resize", "close", "back", "monkey"};
     for (int i = 0; i < kCount; i++) {
         NoxType type = nox_get_field(vm, 1, names[i]);
         if (type == NOX_TYPE_FUNCTION) {
@@ -718,7 +763,7 @@ int Script::screenRun(NoxVM *vm, int) {
 
     script.releaseCallbacks();
     script.callbacks_ = {handles[0], handles[1], handles[2], handles[3],
-                         handles[4], handles[5], handles[6], handles[7], handles[8], handles[9]};
+                         handles[4], handles[5], handles[6], handles[7], handles[8], handles[9], handles[10]};
     return 0;
 }
 

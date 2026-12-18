@@ -522,7 +522,7 @@ std::uint64_t Monkey::next() {
     return z ^ (z >> 31);
 }
 
-std::vector<std::string> Monkey::frame(int cols, int rows) {
+std::vector<std::string> Monkey::frame(int cols, int rows, const Offers &offered) {
     static const std::vector<std::string> kKeys = [] {
         std::vector<std::string> keys = {"up", "down", "left", "right", "enter", "escape", "space", "tab",
                                          "backspace", "pageup", "pagedown", "home", "end", ".", ",", "/",
@@ -539,6 +539,16 @@ std::vector<std::string> Monkey::frame(int cols, int rows) {
     // About one thing in four frames: as fast as a game is played, slow
     // enough for it to answer.
     if (below(4) != 0 || cols <= 0 || rows <= 0) return lines;
+    if (offered) {
+        // Nothing offered: the game is busy (walking on its own, say), and
+        // a player mostly lets it be, but now and then breaks in.
+        std::vector<std::vector<std::string>> offers = offered();
+        if (offers.empty()) {
+            if (below(4) != 0) return lines;
+        } else if (below(2) == 0) {
+            return offers[static_cast<std::size_t>(below(static_cast<int>(offers.size())))];
+        }
+    }
     int roll = below(100);
     int x = below(cols);
     int y = below(rows);
