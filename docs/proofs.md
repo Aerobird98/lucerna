@@ -120,7 +120,8 @@ the store holds them (`saves/current/avernus.save`, ...). ctest starts the
 game from a fresh copy of each (`save_avernus_current`) and plays 400
 frames: a game saved by an older version, or broken, must be taken up or
 turned down, never fail. Avernus keeps one of the current version, one from
-before its tables were written by name (`before-known`), one of another
+before its tables were written by name (`before-known`), one from before
+paths broke ties the same everywhere (`before-ties`), one of another
 version and a broken one. When a change of the game makes a save of the
 current version old, keep it under a new name and save a new `current`.
 The folder stays out of the package.
