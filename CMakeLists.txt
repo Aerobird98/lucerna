@@ -10,7 +10,7 @@
 # finds it (MSYS2 has mingw-w64-ucrt-x86_64-sdl3) and downloaded and built
 # otherwise.
 cmake_minimum_required(VERSION 3.24)
-project(lucerna VERSION 0.130.0 LANGUAGES C CXX)
+project(lucerna VERSION 0.131.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -221,6 +221,25 @@ if(LUCERNA_BUILD_TESTS)
             add_test(NAME proof_${gameName}_${name} COMMAND lucerna ${game} --proof ${proof})
             list(APPEND LUCERNA_PROOF_TESTS proof_${gameName}_${name})
         endforeach()
+        # Saved games (a game's saves/ folder, one store in each folder): the
+        # game starts from a copy of each and must take it up or turn it
+        # down without failing, however old or broken it is.
+        file(GLOB LUCERNA_SAVES LIST_DIRECTORIES true ${CMAKE_CURRENT_SOURCE_DIR}/games/*/saves/*)
+        foreach(saved ${LUCERNA_SAVES})
+            if(IS_DIRECTORY ${saved})
+                get_filename_component(folder ${saved} DIRECTORY)
+                get_filename_component(game ${folder} DIRECTORY)
+                get_filename_component(gameName ${game} NAME)
+                get_filename_component(name ${saved} NAME)
+                set(store ${CMAKE_CURRENT_BINARY_DIR}/saves/${gameName}/${name})
+                add_test(NAME save_copy_${gameName}_${name}
+                         COMMAND ${CMAKE_COMMAND} -DFROM=${saved} -DTO=${store} -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/fresh_copy.cmake)
+                set_tests_properties(save_copy_${gameName}_${name} PROPERTIES FIXTURES_SETUP save_${gameName}_${name})
+                add_test(NAME save_${gameName}_${name} COMMAND lucerna ${game} --frames 400 --store ${store})
+                set_tests_properties(save_${gameName}_${name} PROPERTIES FIXTURES_REQUIRED save_${gameName}_${name})
+                list(APPEND LUCERNA_SAVE_TESTS save_${gameName}_${name})
+            endif()
+        endforeach()
         add_test(NAME pack_avernus COMMAND lucerna pack ${CMAKE_CURRENT_SOURCE_DIR}/games/avernus ${CMAKE_CURRENT_BINARY_DIR}/avernus.lucerna)
         add_test(NAME smoke_package COMMAND lucerna ${CMAKE_CURRENT_BINARY_DIR}/avernus.lucerna --frames 5 --store ${CMAKE_CURRENT_BINARY_DIR}/store)
         add_test(NAME fuse_avernus COMMAND lucerna fuse ${CMAKE_CURRENT_BINARY_DIR}/avernus.lucerna ${CMAKE_CURRENT_BINARY_DIR}/avernus${CMAKE_EXECUTABLE_SUFFIX})
@@ -232,6 +251,6 @@ if(LUCERNA_BUILD_TESTS)
         set_tests_properties(fuse_avernus PROPERTIES FIXTURES_SETUP fused FIXTURES_REQUIRED package)
         set_tests_properties(smoke_package PROPERTIES FIXTURES_REQUIRED package)
         set_tests_properties(smoke_fused PROPERTIES FIXTURES_REQUIRED fused)
-        set_tests_properties(smoke_avernus smoke_font smoke_lantern smoke_sound smoke_package smoke_fused smoke_launcher ${LUCERNA_PROOF_TESTS} PROPERTIES ENVIRONMENT "SDL_VIDEO_DRIVER=dummy;SDL_RENDER_DRIVER=software;SDL_AUDIO_DRIVER=dummy")
+        set_tests_properties(smoke_avernus smoke_font smoke_lantern smoke_sound smoke_package smoke_fused smoke_launcher ${LUCERNA_PROOF_TESTS} ${LUCERNA_SAVE_TESTS} PROPERTIES ENVIRONMENT "SDL_VIDEO_DRIVER=dummy;SDL_RENDER_DRIVER=software;SDL_AUDIO_DRIVER=dummy")
     endif()
 endif()
