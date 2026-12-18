@@ -10,15 +10,10 @@ import palette;
 import screen;
 import math;
 import rl;
-import turn;
 import level;
 import actions;
 import autopilot;
-import monsters;
 import items;
-import stats;
-import magic;
-import runics;
 import terrain;
 import moves;
 import ui;
@@ -30,6 +25,7 @@ import rules;
 import sounds;
 import texts;
 import play;
+import invariants;
 import view;
 import backdrop;
 import debug;
@@ -212,27 +208,12 @@ fun resume() {
   return restored;
 }
 
-// Every class a snapshot may hold an object of, by name (see serial).
-fun classes() {
-  var found = [=];
-  for module in [play, turn, level, actions, autopilot, monsters, items, stats, magic, runics, terrain, moves, ui] {
-    for value in module->values() {
-      if value is "class" {
-        var name = str(value)[6:];
-        assert(found[name] == nil or found[name] == value, "two classes are named %(name): a snapshot could not tell them apart");
-        found[name] = value;
-      }
-    }
-  }
-  return found;
-}
-
 // The saved snapshot, if it goes with the saved game, or nil.
 fun loadSnapshot(saved) {
   var text = store.read(SNAPSHOT);
   if text == nil { return nil; }
   var kept = nil;
-  try { kept = serial.decode(text, classes()); } else e { return nil; }
+  try { kept = serial.decode(text, play.classes()); } else e { return nil; }
   if type(kept) != "map" or kept.version != VERSION or kept.seed != saved.seed or type(kept.at) != "number" or kept.at > #saved.actions or not (kept.game is Game) {
     return nil;
   }
@@ -1164,6 +1145,7 @@ fun simulate() {
     }
     if game.hero.pilot == nil { game->auto(); }
     game->step(10, true);
+    invariants.check(game);
   }
 }
 

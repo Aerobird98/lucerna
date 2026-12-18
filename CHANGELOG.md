@@ -5,6 +5,13 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.122.2 (2026-12-18)
+
+- Avernus: a continued game loads its saved snapshot again. Since 0.99.45 the list of classes a snapshot may hold had two named `Actor` (the engine's `turn.Actor` and `stats.Actor`, built on it); its assert failed inside the load's `try`, so every continued game was played again from its start. `play.classes()` (moved from main.nox) takes the engine's classes first and lets a class of the game take the name of the one it builds on.
+- New `invariants.nox`: what must hold between two steps (the hero dead only when the game is over; everyone alive on the level, where it may be by how it goes, one to a cell but under water; hp at most the most; every monster listed once; every item in one place; a game played again has its actions). Games played unwatched (sim.nox, measure.py) check it after every step.
+- New `roundtrip_test.nox`: a game played straight through equals the same game played again from its actions, gone on with from a snapshot, and from a snapshot written out and read in, compared by everything they hold; and the checks find a broken game.
+- `tools/sizes.nox` imports what it uses itself.
+
 ## 0.122.1 (2026-12-18)
 
 - Avernus replays: a jump in the replay of a game that had been saved and continued failed (`field 'replay' is nil` in the replay bar). The snapshot it went back to was taken while the saved game was restored, and kept that mode: the replay restored itself ("Restoring" over it), then dropped its actions. `play.fromSnapshot` (moved from main.nox) now makes a game that is neither restored nor watched nor seeking; the caller says how it goes on. Test `testAGameFromASnapshotIsNotRestoredNorWatched`.
