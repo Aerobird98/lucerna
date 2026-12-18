@@ -1,6 +1,6 @@
 // The Lucerna program: an SDL3 window that runs a game written in Nox.
 //
-//   lucerna [game] [--frames N] [--store DIR] [--replay PROOF | --proof PROOF | --monkey SEED]
+//   lucerna [game] [--frames N] [--store DIR] [--replay PROOF | --proof PROOF | --monkey SEED] [--screens FILE]
 //   lucerna pack FOLDER [FILE.lucerna]
 //   lucerna fuse FILE.lucerna PROGRAM
 //
@@ -23,15 +23,17 @@
 
 #include <algorithm>
 #include <cctype>
+#include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <filesystem>
+#include <fstream>
 #include <functional>
-#include <cstdio>
 #include <iostream>
 #include <map>
 #include <memory>
 #include <optional>
+#include <sstream>
 #include <string>
 #include <utility>
 #include <vector>
@@ -78,6 +80,7 @@ struct Options {
     std::filesystem::path replay;    // A proof to play again (tape.hpp).
     bool proofOnly = false;          // And quit at its end (--proof).
     std::optional<std::uint64_t> monkey;  // Played by chance from this seed (--monkey).
+    std::filesystem::path screens;   // Write what each frame showed there (--screens); empty: don't.
 };
 
 bool parseArgs(int argc, char **argv, Options &options) {
@@ -99,6 +102,8 @@ bool parseArgs(int argc, char **argv, Options &options) {
             options.proofOnly = arg == "--proof";
         } else if (arg == "--monkey" && i + 1 < argc) {
             options.monkey = std::strtoull(argv[++i], nullptr, 10);
+        } else if (arg == "--screens" && i + 1 < argc) {
+            options.screens = argv[++i];
         } else if (arg == "--font-picture" && i + 1 < argc) {
             options.fontPicture = argv[++i];
         } else if (!arg.empty() && arg[0] != '-' && !haveMain) {
@@ -302,7 +307,7 @@ static void setIcon(SDL_Window *window) {
 }
 
 constexpr const char *kUsage =
-    "usage: lucerna [game] [--frames N] [--store DIR] [--replay PROOF | --proof PROOF | --monkey SEED] [--profile] [--coverage FILE] [--debug]\n"
+    "usage: lucerna [game] [--frames N] [--store DIR] [--replay PROOF | --proof PROOF | --monkey SEED] [--screens FILE] [--profile] [--coverage FILE] [--debug]\n"
     "       lucerna --dap\n"
     "       lucerna --test FILE[:NAME]...\n"
     "       lucerna pack FOLDER [FILE.lucerna]\n"
@@ -732,6 +737,10 @@ int play(const Options &options) {
     // should be the same can be compared.
     std::uint64_t screens = 14695981039346656037ULL;
     bool tested = false;
+    // --screens: that number after every frame, and every so many frames
+    // the screen itself, to find where two such runs parted.
+    std::ofstream screensFile;
+    if (!options.screens.empty()) screensFile.open(options.screens, std::ios::binary);
     while (more) {
         more = false;
         std::string error;
@@ -1083,6 +1092,16 @@ int play(const Options &options) {
                 buttons = showError(grid, script.error(), note);
             }
             screens = grid.hash(screens);
+            if (screensFile) {
+                constexpr long kShownEvery = 250;
+                char hex[17];
+                std::snprintf(hex, sizeof hex, "%016llx", static_cast<unsigned long long>(screens));
+                screensFile << frame << " " << hex << "\n";
+                if (frame % kShownEvery == 0) {
+                    std::istringstream rows(grid.text());
+                    for (std::string row; std::getline(rows, row);) screensFile << "| " << row << "\n";
+                }
+            }
             if (!view.draw(grid, script.animations(), static_cast<double>(SDL_GetTicksNS() - start) / 1e9)) {
                 std::cerr << view.error() << "\n";
                 status = 1;
