@@ -70,6 +70,11 @@ jobs:
           name: monkey-proofs
           path: monkey/proofs
           if-no-files-found: ignore
+      - uses: actions/upload-artifact@v4
+        if: github.event_name != 'schedule'
+        with:
+          name: screens-linux
+          path: monkey/screens.txt
       # Every text the game asks for is in texts.nox, with its values.
       - run: python3 games/avernus/tools/texts.py
       # Every class a saved game may name is one its module gives out.
@@ -137,6 +142,10 @@ jobs:
           name: sanitizer-proofs
           path: monkey/proofs
           if-no-files-found: ignore
+      - uses: actions/upload-artifact@v4
+        with:
+          name: screens-sanitized
+          path: monkey/screens.txt
 
   # Each day: how many small changes to the game's code (an operator
   # swapped, tests/mutate.nox) its tests notice, forty minutes of the day's
@@ -215,6 +224,12 @@ jobs:
       - run: cmake -B build -G Ninja
       - run: cmake --build build
       - run: ctest --test-dir build --output-on-failure
+      - name: Play Avernus by chance
+        run: tests/monkey.sh build/lucerna.exe games/avernus monkey 1 3
+      - uses: actions/upload-artifact@v4
+        with:
+          name: screens-windows
+          path: monkey/screens.txt
       # The program must need nothing of the compiler beside it: only
       # SDL3.dll, which goes with it, and what Windows has.
       - name: Check what the program needs
@@ -252,6 +267,33 @@ jobs:
       - run: cmake -B build
       - run: cmake --build build -j4
       - run: ctest --test-dir build --output-on-failure -R lucerna_test
+      - name: Play Avernus by chance
+        run: tests/monkey.sh build/lucerna games/avernus monkey 1 3
+      - uses: actions/upload-artifact@v4
+        with:
+          name: screens-macos
+          path: monkey/screens.txt
+
+  # The same seeds of the monkey must show the same on every system and
+  # build: a game that plays otherwise elsewhere (a sum of floating point
+  # numbers, something undefined in C++) would make a proof from the phone
+  # play otherwise on the PC.
+  determinism:
+    if: github.event_name != 'schedule'
+    needs: [linux, analysis, windows, macos]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: screens-*
+      - name: Compare what the runs showed
+        run: |
+          head -n 100 screens-*/screens.txt
+          different=$(cat screens-*/screens.txt | sort -u | cut -d' ' -f2 | uniq -d)
+          if [ -n "$different" ]; then
+            echo "These seeds showed otherwise on different systems: $different"
+            exit 1
+          fi
 
   # The Android apps, to install on a phone: the engine by itself, which
   # shows the games it is given and opens .lucerna files, and the example

@@ -3,7 +3,9 @@
 # each seed from FIRST on, each with a store of its own under OUT; HOW
 # MANY runs, or as many as fit in so many seconds when it ends in "s"
 # (3600s). A run that fails leaves its proof (docs/proofs.md) in
-# OUT/proofs; the script fails if any run did.
+# OUT/proofs; the script fails if any run did. What each run showed (the
+# screens it drew, as one number) goes in OUT/screens.txt, a line "seed N
+# NUMBER" for each: the same seed must show the same on every system.
 #
 #   tests/monkey.sh LUCERNA GAME OUT FIRST HOWMANY [FRAMES]
 set -u
@@ -18,12 +20,14 @@ runs=0 failed=0
 while if [ "$end" -gt 0 ]; then [ "$(date +%s)" -lt "$end" ]; else [ "$runs" -lt "$runs_wanted" ]; fi; do
   store="$out/seed-$seed"
   rm -rf "$store"
-  if ! "$lucerna" "$game" --monkey "$seed" --frames "$frames" --store "$store"; then
+  if ! "$lucerna" "$game" --monkey "$seed" --frames "$frames" --store "$store" > "$out/run.txt"; then
     failed=$((failed + 1))
     echo "monkey: seed $seed failed"
     for proof in "$store"/.proofs/*.proof; do cp "$proof" "$out/proofs/seed-$seed.proof"; done
   fi
-  rm -rf "$store"
+  cat "$out/run.txt"
+  sed -n "s/^lucerna: .* screens \(.*\)$/seed $seed \1/p" "$out/run.txt" >> "$out/screens.txt"
+  rm -rf "$store" "$out/run.txt"
   runs=$((runs + 1)) seed=$((seed + 1))
 done
 echo "monkey: $runs runs of $frames frames, $failed failed"
