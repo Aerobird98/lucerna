@@ -900,7 +900,9 @@ def focusSteps = [pad_up = [0, -1], pad_down = [0, 1], pad_left = [-1, 0], pad_r
 var pressing = false;  // A button in focus is being pressed.
 
 fun key(name) {
-  if game.restoring { return; }
+  // Restoring, the game takes no keys; the screens over it do (the title,
+  // while the saved game is played again behind it).
+  if game.restoring and menu == nil { return; }
   // On the map and in a replay, a press of the left stick puts the focus
   // of a controller on the buttons of the screen, and takes it off.
   if menu == nil {
@@ -1274,8 +1276,9 @@ fun draw() {
     var at = game->shown(x, y);
     if at != nil { screen.put(at[0], at[1], glyph, color, background); }
   }
-  // The way a click would take, Brogue style; when aiming, the way the
-  // throw would fly instead.
+  // The way a click would take, Brogue style (not under a finger, which
+  // is already on its way, or swiping); when aiming, the way the throw
+  // would fly instead.
   // Looking around, the cursor is the pointer.
   var looking = menu != nil and menu.mode == "target" and menu.look == true;
   if menu != nil and menu.mode == "target" {
@@ -1293,7 +1296,7 @@ fun draw() {
       put(cell[0], cell[1], nil, nil, if blocked or i > THROW_RANGE { palette.red0 } else { palette.green0 });
     }
     put(menu.x, menu.y, nil, nil, palette.green1);
-  } else if pointer != nil and hero.pilot == nil {
+  } else if pointer != nil and hero.pilot == nil and not ui.arranged().touch {
     var path = way(pointer.x, pointer.y);
     if path != nil {
       for step in path { put(step[0], step[1], nil, nil, palette.blue0); }
