@@ -459,7 +459,10 @@ std::optional<Proof> Proof::read(std::string_view text, std::string &why) {
                     why = "line " + std::to_string(number) + ": the tape is longer than a proof can be";
                     return std::nullopt;
                 }
-                for (long i = 0; i < count; i++) proof.tape.emplace_back(line.substr(0, times));
+                // A line ends without its \r, so the frame of a run does too.
+                std::string_view base = line.substr(0, times);
+                while (!base.empty() && base.back() == '\r') base.remove_suffix(1);
+                for (long i = 0; i < count; i++) proof.tape.emplace_back(base);
             } else {
                 proof.tape.emplace_back(line);
             }
