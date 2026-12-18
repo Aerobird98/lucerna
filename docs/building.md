@@ -70,6 +70,17 @@ after the tests and three of the monkey's seeds, and show the shares. When
 tests are added, or a change leaves fewer lines that can run, `--write`
 after it makes the shares of now the least from now on.
 
+### Whether the tests look
+
+A line that runs is not yet a line that is checked. `nox
+tests/mutate.nox LUCERNA GAME WORK SECONDS [SEED]` changes one operator
+of the game's code at a time, in a copy under WORK (a `<` into `<=`, an
+`and` into `or`, `true` into `false`...), and runs the game's tests
+(its `*_test.nox`) on each change for SECONDS: a change none of them
+fails on "survives", and is listed with its line. Which changes, and in
+what order, the SEED picks. It only reports; each day the checks give it
+forty minutes and show what survived in the run's summary.
+
 ### With sanitizers
 
 `cmake -B build-asan -DLUCERNA_SANITIZE=ON` (GCC or Clang) builds the

@@ -5,7 +5,8 @@ on:
     branches: [master]
     tags: ['v*']
   pull_request:
-  # Each day: the game played by chance for an hour (the linux job).
+  # Each day: the game played by chance for an hour (the linux job), and
+  # the tests measured by changing the game's code (the mutation job).
   schedule:
     - cron: '17 3 * * *'
   workflow_dispatch:
@@ -136,6 +137,25 @@ jobs:
           name: sanitizer-proofs
           path: monkey/proofs
           if-no-files-found: ignore
+
+  # Each day: how many small changes to the game's code (an operator
+  # swapped, tests/mutate.nox) its tests notice, forty minutes of the day's
+  # own pick of them. It only reports, in the run's summary.
+  mutation:
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+      - uses: actions/cache@v4
+        with:
+          path: build/_deps
+          key: sdl3-console-${{ hashFiles('CMakeLists.txt') }}
+      - run: cmake -B build -DCMAKE_BUILD_TYPE=Release -DSDL_X11=OFF -DSDL_WAYLAND=OFF -DSDL_UNIX_CONSOLE_BUILD=ON
+      - run: cmake --build build -j4
+      - name: Mutation testing
+        run: build/extern/nox/nox tests/mutate.nox $PWD/build/lucerna games/avernus mutation 2400 $(( $(date +%s) / 86400 )) | tee -a $GITHUB_STEP_SUMMARY
 
   # What the engine reads from files it did not make (packages, proofs,
   # pictures) fed made-up bytes by libFuzzer (tests/fuzz): a minute each on
