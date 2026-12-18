@@ -15,6 +15,10 @@ the version adds its line here.
 - `--screens FILE` writes what a run showed frame by frame (the number after each frame, the screen's text and colours whenever it changed), so the check shows where two systems parted.
 - Nox 0.99.0: a class inherits only from `Name` or `module.Name`, a module is closed (what it gives out cannot be changed), the name an `import` gives is a constant, and `lucerna check` reports a call with the wrong number of arguments.
 
+## 0.128.1 (2026-12-18)
+
+- Avernus: the title takes taps and keys while the saved game is played again behind it (they were all lost until it was done, so `continue` seemed hard to press); the way under the pointer is not drawn in the finger's layout, where a tap is already on its way and a swipe is a step.
+
 ## 0.128.0 (2026-12-18)
 
 - `LUCERNA_SANITIZE`: the engine and Nox built with AddressSanitizer and UndefinedBehaviorSanitizer. The checks of every change run the tests and a game played by chance so, and look at the engine's C++ with clang-tidy (`.clang-tidy`, every warning an error).
