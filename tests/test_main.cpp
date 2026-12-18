@@ -712,8 +712,11 @@ static void testTape() {
         box.give(tape::frame(0.5));
         CHECK(box.proof("Error: no", store / ".proofs" / "one.proof"));
         std::string text;
-        std::ifstream in(store / ".proofs" / "one.proof");
-        std::getline(in, text, '\0');
+        {
+            // (Closed before the folder goes: Windows keeps an open file.)
+            std::ifstream in(store / ".proofs" / "one.proof");
+            std::getline(in, text, '\0');
+        }
         CHECK(text.find("frame 0.0167 x3\nkey a\nframe 0.5000\nerror Error: no\n") != std::string::npos);
         std::optional<Proof> kept = Proof::read(text, why);
         CHECK(kept && kept->files.size() == 1 && kept->files[0].first == "game.save" && kept->files[0].second == "saved");
