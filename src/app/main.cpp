@@ -743,7 +743,11 @@ int play(const Options &options) {
         // A run that checks the game fails on drawing that is likely a mistake.
         script.setStrict(options.frames >= 0 || options.proofOnly || options.monkey.has_value());
         script.setProfile(options.profile);
-        script.setCoverage(options.coverage);
+        if (!options.coverage.empty()) {
+            script.setCoverage(options.coverage);
+        } else if (const char *all = std::getenv("LUCERNA_COVERAGE")) {
+            script.setCoverage(all, true);
+        }
         script.setDebug(options.debug);
         if (options.debugIO != nullptr) script.setDebugIO(options.debugIO);
 #ifdef LUCERNA_DAP
@@ -1128,6 +1132,7 @@ struct Tested {
 NoxVM *openForTest(const char *file, NoxWriteFn write, NoxErrorFn error, void *data) {
     auto &tested = *static_cast<std::unique_ptr<Tested> *>(data);
     tested = std::make_unique<Tested>();
+    if (const char *all = std::getenv("LUCERNA_COVERAGE")) tested->script.setCoverage(all, true);
     NoxVM *vm = tested->script.prepare(std::filesystem::path(std::u8string(file, file + std::strlen(file))));
     tested->script.setErrorHook([vm, error](int type, const char *chunk, int line, const char *message) {
         error(vm, static_cast<NoxErrorType>(type), chunk, line, message);
