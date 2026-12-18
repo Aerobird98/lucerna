@@ -133,6 +133,15 @@ bool Package::read(const std::string &name, std::string &out) const {
     while (plain.rfind("./", 0) == 0) plain.erase(0, 2);
     int index = mz_zip_reader_locate_file(&state_->zip, plain.c_str(), nullptr, 0);
     if (index < 0 || mz_zip_reader_is_file_a_directory(&state_->zip, static_cast<mz_uint>(index))) return false;
+    // A file's packed bytes are in the package, and deflate makes no byte
+    // into more than 1032 (a stored file is as long as it was): a file that
+    // says otherwise of itself is broken or a trap, and the room it asks
+    // for is not given.
+    mz_zip_archive_file_stat stat{};
+    if (!mz_zip_reader_file_stat(&state_->zip, static_cast<mz_uint>(index), &stat) ||
+        stat.m_comp_size > state_->bytes.size() || stat.m_uncomp_size > stat.m_comp_size * 1032 + 64) {
+        return false;
+    }
     std::size_t size = 0;
     void *data = mz_zip_reader_extract_to_heap(&state_->zip, static_cast<mz_uint>(index), &size, 0);
     if (data == nullptr) return false;

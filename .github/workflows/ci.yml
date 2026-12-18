@@ -104,6 +104,75 @@ jobs:
           name: dist-linux
           path: dist/*
 
+  # The engine's C++ looked at by clang-tidy (.clang-tidy), and the engine
+  # and Nox built with AddressSanitizer and UndefinedBehaviorSanitizer
+  # (LUCERNA_SANITIZE): the tests and a game played by chance must do nothing
+  # wrong with memory and nothing undefined. No window is opened, so SDL is
+  # built without X11 and Wayland. The run that fails leaves its proof.
+  analysis:
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    env:
+      CC: clang
+      CXX: clang++
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+      - uses: actions/cache@v4
+        with:
+          path: build/_deps
+          key: sdl3-asan-${{ hashFiles('CMakeLists.txt') }}
+      - run: cmake -B build -DLUCERNA_SANITIZE=ON -DCMAKE_BUILD_TYPE=RelWithDebInfo -DSDL_X11=OFF -DSDL_WAYLAND=OFF -DSDL_UNIX_CONSOLE_BUILD=ON -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
+      - run: cmake --build build -j4
+      - name: Static analysis
+        run: run-clang-tidy -p build -quiet 'src/(core|script|font|pack|app)/.*\.cpp'
+      - run: ctest --test-dir build --output-on-failure
+      - name: Play Avernus by chance
+        run: tests/monkey.sh build/lucerna games/avernus monkey 1 1
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: sanitizer-proofs
+          path: monkey/proofs
+          if-no-files-found: ignore
+
+  # What the engine reads from files it did not make (packages, proofs,
+  # pictures) fed made-up bytes by libFuzzer (tests/fuzz): a minute each on
+  # every change, twenty each day. What it learns to reach is kept from run
+  # to run; a finding is an artifact of the run.
+  fuzz:
+    runs-on: ubuntu-latest
+    env:
+      CC: clang
+      CXX: clang++
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+      - run: cmake -B build-fuzz -DLUCERNA_FUZZ=ON -DLUCERNA_BUILD_APP=OFF -DLUCERNA_BUILD_TESTS=OFF -DCMAKE_BUILD_TYPE=RelWithDebInfo
+      - run: cmake --build build-fuzz -j4
+      - uses: actions/cache@v4
+        with:
+          path: fuzz-corpus
+          key: fuzz-corpus-${{ github.run_id }}
+          restore-keys: fuzz-corpus-
+      - name: Fuzz
+        run: |
+          seconds=60
+          if [ "${{ github.event_name }}" = schedule ]; then seconds=1200; fi
+          mkdir -p findings
+          for reader in pack proof picture; do
+            mkdir -p fuzz-corpus/$reader
+            build-fuzz/fuzz_$reader -max_total_time=$seconds -max_len=70000 -artifact_prefix=findings/$reader- \
+              fuzz-corpus/$reader tests/fuzz/corpus/$reader
+          done
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: fuzz-findings
+          path: findings
+
   windows:
     if: github.event_name != 'schedule'
     runs-on: windows-latest

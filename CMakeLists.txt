@@ -10,7 +10,7 @@
 # finds it (MSYS2 has mingw-w64-ucrt-x86_64-sdl3) and downloaded and built
 # otherwise.
 cmake_minimum_required(VERSION 3.24)
-project(lucerna VERSION 0.127.0 LANGUAGES C CXX)
+project(lucerna VERSION 0.128.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -27,6 +27,23 @@ if(MSVC)
     set(LUCERNA_WARNINGS /W4)
 else()
     set(LUCERNA_WARNINGS -Wall -Wextra -Wpedantic)
+endif()
+
+# The engine and Nox built with AddressSanitizer and UndefinedBehaviorSanitizer
+# (GCC, Clang): memory used wrongly and undefined behaviour stop the run where
+# they happen, named. Slower; for the checks of every change.
+option(LUCERNA_SANITIZE "Build with AddressSanitizer and UndefinedBehaviorSanitizer" OFF)
+if(LUCERNA_SANITIZE)
+    add_compile_options(-fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer)
+    add_link_options(-fsanitize=address,undefined)
+endif()
+
+# The fuzzers of tests/fuzz (Clang only): the engine and Nox built for
+# libFuzzer, with the sanitizers, and a program for each reader fuzzed.
+option(LUCERNA_FUZZ "Build the fuzzers of tests/fuzz with Clang's libFuzzer" OFF)
+if(LUCERNA_FUZZ)
+    add_compile_options(-fsanitize=fuzzer-no-link,address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer)
+    add_link_options(-fsanitize=address,undefined)
 endif()
 
 # Nox, from the submodule.
@@ -137,6 +154,16 @@ if(LUCERNA_BUILD_APP)
             COMMAND ${CMAKE_COMMAND} -E copy_if_different
                 $<TARGET_FILE:SDL3::SDL3-shared> $<TARGET_FILE_DIR:lucerna>)
     endif()
+endif()
+
+if(LUCERNA_FUZZ)
+    foreach(reader pack proof picture)
+        string(TOUPPER ${reader} upper)
+        add_executable(fuzz_${reader} tests/fuzz/fuzz.cpp)
+        target_compile_definitions(fuzz_${reader} PRIVATE LUCERNA_FUZZ_${upper})
+        target_link_libraries(fuzz_${reader} PRIVATE lucerna_script lucerna_font lucerna_pack)
+        target_link_options(fuzz_${reader} PRIVATE -fsanitize=fuzzer)
+    endforeach()
 endif()
 
 if(LUCERNA_BUILD_TESTS)
