@@ -36,6 +36,7 @@
 #include "pack/pack.hpp"
 #include "script/library.hpp"
 #include "script/script.hpp"
+#include "script/tape.hpp"
 
 using namespace lucerna;
 namespace fs = std::filesystem;
@@ -668,6 +669,85 @@ static std::pair<Field, Field> map(const std::vector<std::string> &rows) {
     return {cost, opaque};
 }
 
+static void testTape() {
+    for (const std::string &bytes : std::vector<std::string>{"", "a", "ab", "abc", "abcd", std::string("\0\xff\x10 x", 5)}) {
+        CHECK(fromBase64(toBase64(bytes)) == bytes);
+    }
+    CHECK(toBase64("Man") == "TWFu");
+    CHECK(!fromBase64("abc"));
+    CHECK(!fromBase64("ab!d"));
+    CHECK(tape::frame(1.0 / 60) == "frame 0.0167");
+
+    Proof proof;
+    proof.version = "1.2.3";
+    proof.game = "avernus";
+    proof.entropy = 18446744073709551615ULL;
+    proof.files = {{"avernus.save", "{\"a\":1}\n"}, {"empty", ""}};
+    proof.error = "Error: x\n  in y\\z";
+    proof.tape = {tape::display(Display{}), tape::frame(0.5), tape::key("a"), tape::click(1, 2, "left"), tape::frame(0.25)};
+    std::string why;
+    std::optional<Proof> back = Proof::read(proof.write(), why);
+    CHECK(back.has_value());
+    if (back) {
+        CHECK(back->version == "1.2.3" && back->game == "avernus" && back->entropy == proof.entropy);
+        CHECK(back->files == proof.files);
+        CHECK(back->error == proof.error);
+        CHECK(back->tape == proof.tape);
+        CHECK(back->frames() == 2);
+    }
+    CHECK(!Proof::read("hello\n", why) && why.find("not a proof") == 0);
+    CHECK(!Proof::read("lucerna proof 1\nwhat 1\n", why) && why.find("line 2") == 0);
+
+    // The black box: the store as it was, the lines, runs of frames as one.
+    {
+        fs::path store = fs::temp_directory_path() / "lucerna-test-box";
+        fs::remove_all(store);
+        fs::create_directories(store);
+        std::ofstream(store / "game.save") << "saved";
+        std::ofstream(store / ".hidden") << "not the game's";
+        Recorder box;
+        CHECK(box.begin(store / ".box", "1.0.0", "game", 7, store));
+        for (int i = 0; i < 3; i++) box.give(tape::frame(1.0 / 60));
+        box.give(tape::key("a"));
+        box.give(tape::frame(0.5));
+        CHECK(box.proof("Error: no", store / ".proofs" / "one.proof"));
+        std::string text;
+        std::ifstream in(store / ".proofs" / "one.proof");
+        std::getline(in, text, '\0');
+        CHECK(text.find("frame 0.0167 x3\nkey a\nframe 0.5000\nerror Error: no\n") != std::string::npos);
+        std::optional<Proof> kept = Proof::read(text, why);
+        CHECK(kept && kept->files.size() == 1 && kept->files[0].first == "game.save" && kept->files[0].second == "saved");
+        CHECK(kept && kept->tape.size() == 5 && kept->frames() == 4 && kept->error == "Error: no" && kept->entropy == 7);
+        box.end();
+        CHECK(!fs::exists(store / ".box"));
+        fs::remove_all(store);
+    }
+
+    // A run fed its tape twice from the same entropy is the same run: the
+    // chance nobody can guess comes from the Script's seed.
+    fs::path dir = fs::temp_directory_path() / "lucerna-test-tape";
+    fs::create_directories(dir);
+    {
+        std::ofstream(dir / "main.nox") << "import screen;\nimport rl;\nvar dice = rl.rng();\nvar n = 0;\n"
+                                           "screen.run([key = fun(k) { n += dice->int(1, 1000); }, "
+                                           "draw = fun() { screen.print(0, 0, \"%(n)\"); }]);\n";
+    }
+    std::string texts[2];
+    for (std::string &text : texts) {
+        Grid grid;
+        Script script(grid);
+        script.setEcho(false);
+        script.setEntropySeed(42);
+        script.load(dir / "main.nox");
+        for (std::string_view line : {"key a", "frame 0.1", "key b", "frame 0.1"}) CHECK(tape::feed(script, line));
+        CHECK(!tape::feed(script, "jump 3"));
+        CHECK(!script.failed());
+        text = grid.text();
+    }
+    CHECK(texts[0] == texts[1]);
+    fs::remove_all(dir);
+}
+
 static void testRl() {
     // The same seed, the same numbers; save and restore go on from there.
     Rng a(42);
@@ -820,39 +900,15 @@ static void runScript(const fs::path &path) {
     std::string keys;
     if (readFile(fs::path(path).replace_extension(".keys"), keys)) {
         std::istringstream lines(keys);
-        std::string key;
-        while (std::getline(lines, key)) {
-            if (key.empty()) continue;
-            std::istringstream words(key);
-            std::string word;
-            words >> word;
-            int x = 0;
-            int y = 0;
-            std::string button;
-            if (word == "click" && words >> x >> y >> button) {
-                script.click(x, y, button);
-            } else if (word == "hover" && words >> x >> y) {
-                script.hover(x, y);
-            } else if (word == "leave") {
-                script.leave();
-            } else if (word == "hold" && words >> x >> y) {
-                script.hold(x, y);
-            } else if (word == "drag") {
-                int toX = 0;
-                int toY = 0;
-                if (words >> x >> y >> toX >> toY) script.drag(x, y, toX, toY);
-            } else if (word == "display") {
-                Display display;
-                int touch = 0;
-                if (words >> display.width >> display.height >> display.density >> touch >> display.platform) {
-                    display.touch = touch != 0;
-                    script.setDisplay(display);
-                }
-            } else {
-                script.key(key);
+        std::string line;
+        while (std::getline(lines, line)) {
+            if (line.empty()) continue;
+            // A line of a tape, else a key's name alone; a frame after each.
+            if (!tape::feed(script, line)) script.key(line);
+            if (line.rfind("frame ", 0) != 0) {
+                script.update(kFrame);
+                script.draw();
             }
-            script.update(kFrame);
-            script.draw();
         }
     }
 
@@ -890,6 +946,7 @@ int main(int argc, char **argv) {
     testUtf8();
     testGrid();
     testRl();
+    testTape();
     testDungeon();
     testPointer();
     testPad();

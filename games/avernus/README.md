@@ -393,7 +393,7 @@ much of each file ran: rules that never come into play, or dead code.
 
 `tools/classes.py` reads the sources and fails if a class could not be
 found by a saved game: a snapshot names the class of each object, and
-`classes()` of `main.nox` looks for it in what the modules it lists
+`classes()` of `play.nox` looks for it in what the modules it lists
 return. The checks of every pull request run it, beside `tools/texts.py`.
 
 A game that went wrong becomes a test: `tools/bug.py NAME` writes
@@ -410,6 +410,14 @@ same place once the fix is loaded (F5).
 ```
 python3 games/avernus/tools/bug.py stuck_door
 ```
+
+A failure on a phone, where there is no terminal and the save is out of
+reach, leaves a [proof](../../docs/proofs.md) instead: the error screen's
+Save the proof puts it where it can be sent on. It holds the save the run
+began with and every key and touch since, so on a computer
+`lucerna games/avernus --replay FILE` shows the same run going wrong, and
+`--proof FILE` fails the same way. Put in `proofs/` here, it is a test that
+ctest runs.
 
 ## The pilots
 

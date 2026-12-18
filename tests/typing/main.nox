@@ -1,0 +1,10 @@
+// Played by its proofs: keys that reach it in the wrong order, or not at
+// all, fail it.
+import screen;
+screen.open([cols = 4, rows = 1]);
+var seen = "";
+var frames = 0;
+screen.run([key = fun(k) { seen ..= k; }, update = fun(dt) {
+  frames += 1;
+  if frames == 10 and seen != "abc" { error("typed '" .. seen .. "'"); }
+}, draw = fun() { screen.put(0, 0, "x"); }]);

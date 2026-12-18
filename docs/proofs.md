@@ -1,0 +1,78 @@
+# Proofs
+
+A game that fails far from the computer it is made on (on a phone, say)
+leaves a proof: a small text file that plays the same run again, to the
+same error, wherever the game is. A proof is how a failure seen once
+becomes a test that runs on every change.
+
+## The black box
+
+While a game runs, the engine writes down everything the game is given:
+the size of the window, the keys, the pointer, F5, and how long each frame
+took. Together with the game's files in [the store](store.md) as the run
+began and the seed of `rl.rng()` made without one, that is the whole of
+what the game saw, and a game's scripts can see nothing else, so the same
+tape plays the same game. It goes into `.box` in the store as the game
+runs and is removed when the game quits as it should.
+
+When a script fails, the window shows the error with three buttons (a
+finger can press them too):
+
+- **Load again (F5)** loads the scripts again, as F5 always does.
+- **Save the proof (S)** asks where to save the proof (the system's own
+  dialog: on Android, a place in the phone's files or a cloud folder).
+- **Quit (Esc)**.
+
+The proof is kept in the store's `.proofs` folder either way (the last
+ten), named by the game and the time. When the program itself stops
+without quitting (the system killed it, or the engine crashed), the box is
+still there the next time the game starts, and becomes
+`.proofs/<game>-before.proof`.
+
+## Playing a proof again
+
+```
+lucerna GAME --replay PROOF
+lucerna GAME --proof PROOF
+```
+
+`--replay` plays the proof in the window, as it went, and then the game
+goes on from there with the keys at hand. `--proof` plays it as fast as it
+can, with nothing to wait for, and quits at its end: with status 0 when
+the game ran the whole proof without an error, 1 when it failed again.
+Either way the game's files are those the proof began with, in a folder
+of their own, and the files of the user's store are not touched. A proof
+of another version of the engine is played too, with a warning: it may not
+go the same way.
+
+A proof plays the game's scripts as they are now, so after a fix it shows
+that the failure is gone. A proof put in a game's `proofs` folder
+(`games/avernus/proofs/*.proof`) is a test: ctest plays every one with
+`--proof`, and it must run to its end. A proof plays the game the way it
+was played, so a change of the game's rules that makes the same keys do
+something else can make it fail for no fault; then it is time to write the
+failure as a test in Nox, as a game's other tests are.
+
+## The file
+
+```
+lucerna proof 1
+version 0.123.0
+game avernus
+entropy 4725758810376365839
+file avernus.save U29tZSBzYXZlZCBnYW1l
+tape
+display 1280 544 1 0 linux
+frame 0.0167 x6
+key a
+click 12 7 left
+frame 0.0167
+error Error: boom.\n  main.nox:10 in anonymous\n
+```
+
+One line each: the version of the engine, the game's name, the seed, each
+file of the store in base64, then the tape, as the engine gave it to the
+game. `frame S` is a frame of S seconds (rounded, and given to the game as
+rounded), `xN` N such frames in a row. `error` is how the run ended, if it
+failed. A proof can be written by hand, as the engine's own tests do
+(`tests/typing/proofs/abc.proof`).

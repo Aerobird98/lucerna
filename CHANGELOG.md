@@ -5,6 +5,15 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.123.0 (2026-12-18)
+
+- Proofs ([docs/proofs.md](docs/proofs.md)): the engine writes down everything a game is given (window size, keys, pointer, F5, frame times) with the game's files as the run began and the seed of unseeded `rl.rng()`, into `.box` in the store, removed when the game quits. A failure keeps it as a proof in `.proofs` (the last ten); a program that stopped without quitting leaves `<game>-before.proof` the next time.
+- The error screen has buttons a finger can press: Load again (F5), Save the proof (S; the system's save dialog, on Android the phone's files), Quit (Esc), and says where its proof is kept.
+- `lucerna GAME --replay PROOF` plays a proof again in the window, then the game goes on; `--proof PROOF` plays it at once and quits, status 1 if it fails. Both play in a store of their own, made from the proof's files.
+- ctest plays each `games/*/proofs/*.proof` (and `tests/*/proofs/`) with `--proof`: a proof put there is a test that the failure is gone.
+- A frame's time is given to the game rounded to a ten-thousandth of a second, as the tape keeps it, so a run and its replay see the same numbers. `rl.rng()` without a seed draws its seed from one stream for each run (SplitMix64).
+- The core tests read their `.keys` files through the same tape lines.
+
 ## 0.122.2 (2026-12-18)
 
 - Avernus: a continued game loads its saved snapshot again. Since 0.99.45 the list of classes a snapshot may hold had two named `Actor` (the engine's `turn.Actor` and `stats.Actor`, built on it); its assert failed inside the load's `try`, so every continued game was played again from its start. `play.classes()` (moved from main.nox) takes the engine's classes first and lets a class of the game take the name of the one it builds on.
