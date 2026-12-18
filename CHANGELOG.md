@@ -5,6 +5,14 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.122.0 (2026-12-18)
+
+- Avernus: creatures that fly or swim for good. A breed's `innate` conditions are its own until something puts them out (turns nil): the eels and the marsh troll are gilled (`swims` is gone), the bloats float, and a new bat floats and flits about by the confused stumble rule (caves, depth 2). A negated eel comes up and stays up; a negated or weighed-down flier over a chasm falls (`Game.ground`, one rule for every end of floating).
+- New condition `weighted`, against `floating`: slower, nothing hurls or drags it, the hero will not wade in, and in deep water it sinks (drowning). Given by a new potion of heaviness (thrown, it brings fliers down) and a new herb of the shores, the leadroot, the floatcap's other half.
+- Ways by how one goes (`Actor.way`: walk, swim, float): `Level.open(x, y, way)`, `Level.costOf(way)` with a new `flown` cost, `Game.toHero(way)` keeps one map per way (`toSwimmer` is gone). The autopilot floats over chasms and deep water it knows, only as far as its floating lasts (`Level.knownWay`); a step it could not finish over a chasm or water stops it at the edge (`Game.strands`), and the hero is told when it floats out.
+- A step into what is under the water costs the turn (it may come up) instead of failing: a floating hero over an eel no longer kept trying forever.
+- Save "0.122.0". Measure, seeds 1-160: 87 won / 73 died (54%).
+
 ## 0.121.1 (2026-12-18)
 
 - Avernus: one job, one place (last pass of the review). `tactics.next` is the free next step of a path for the autopilot, monsters and tactics; `items.dealt` the damage of a blow, a throw and a shot; `items.purify` lifts a curse for the vault and the chest; `Game.killedBy` names the killer for the archive and the ending; `Level.floorOf` gives a room's floor to machines and monsters; `level.SIDES` the four sides. What most breeds share is said once (`USUAL` in monsters.nox) and each breed says only where it differs. `Game.burst` stays: runics cannot import terrain. The same games, message by message (seeds 1-40).
