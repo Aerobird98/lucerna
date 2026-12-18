@@ -625,9 +625,9 @@ fun touch(game) {
     if map.fire[i] != nil { catch(game, actor); }
     var tile = map->tile(actor.x, actor.y);
     if watery(tile) { wash(game, actor); }
-    // One that cannot swim for itself in deep water, held or confused,
-    // goes under.
-    if tile == level.DEEP and not actor->swims() and not actor->floats() and (stats.held(actor) or stats.has(actor, "confused")) {
+    // One that cannot swim for itself in deep water, held, confused or
+    // weighted down, goes under.
+    if tile == level.DEEP and not actor->swims() and not actor->floats() and (stats.held(actor) or stats.has(actor, "confused") or stats.has(actor, "weighted")) {
       actor->hurt(game, game.dice->int(rules.terrain.drown[0], rules.terrain.drown[1]), [name = texts.get("killer.drowning")]);
       game->told(actor, "message.water.drown", [=]);
       game->happen("drowns", actor, nil);

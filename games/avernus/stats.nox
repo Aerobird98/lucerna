@@ -104,7 +104,12 @@ def CONDITIONS = [
   // Off the floor (Actor.floats). One whose floating ends over a chasm
   // falls (Game.acted).
   floating = [
-    good = true, color = palette.violet4, mods = [=]
+    good = true, color = palette.violet4, mods = [=], against = "weighted"
+  ],
+  // Heavy: slow, and held to the floor: nothing hurls or drags it
+  // (Game.drag), and in deep water it sinks (terrain.nox).
+  weighted = [
+    good = false, color = palette.slate3, mods = [speed = ["times", 0.75]], against = "floating"
   ],
   // Knows where every mind of the level is (see Game.spots and draw in
   // main.nox): the blind have it taken from them, and it opens their eyes.
@@ -144,12 +149,23 @@ class Actor is turn.Actor {
   // Whether it is a hero: one that monsters are against, played by
   // someone. A monster is not.
   fun heroic(self) { return false; }
-  // Whether deep water is a way for it: by its breed, or with gills
-  // for a while.
-  fun swims(self) { return (self.breed != nil and self.breed.swims == true) or self->under("gilled"); }
+  // Whether deep water is a way for it: with gills, born with them (a
+  // breed's `innate`) or for a while.
+  fun swims(self) { return self->under("gilled"); }
   // Whether it is off the floor: over a chasm and deep water it goes as
   // over the floor, and springs nothing that lies in wait there.
   fun floats(self) { return self->under("floating"); }
+  // How it goes, for the ways and paths (Level.open, Level.costOf):
+  // "float", "swim" or "walk".
+  fun way(self) { return if self->floats() { "float" } else if self->swims() { "swim" } else { "walk" }; }
+  // How many turns a condition has left on it: 0 if none, math.inf if
+  // it has it for good.
+  fun left(self, key) {
+    for condition in self.conditions {
+      if condition.key == key { return if condition.turns == nil { math.inf } else { condition.turns }; }
+    }
+    return 0;
+  }
   // Whether a condition is on it (as `has` below says of any actor).
   fun under(self, key) {
     for condition in self.conditions { if condition.key == key { return true; } }
@@ -185,6 +201,7 @@ class Actor is turn.Actor {
   fun struck(self, game, by) {}
 }
 
+// turns: how many are left; nil for good (a breed's `innate`).
 class Condition {
   var key, kind, turns;
   fun init(self, key, turns) {
@@ -265,7 +282,7 @@ fun afflict(actor, key, turns) {
   turns = math.max(1, math.round(if CONDITIONS[key].good { turns * actor.wisdom } else { turns / actor.wisdom }));
   for condition in actor.conditions {
     if condition.key == key {
-      if turns > condition.turns { condition.turns = turns; }
+      if condition.turns != nil and turns > condition.turns { condition.turns = turns; }
       return nil;
     }
   }
@@ -281,11 +298,13 @@ fun tick(game, actor) {
   for condition in actor.conditions {
     if condition.kind.poison != nil { actor->hurt(game, condition.kind.poison, [name = condition.kind.cause]); }
     if condition.kind.heal != nil { actor->heal(condition.kind.heal); }
+    // (One born with it has it for good: no turns.)
+    if condition.turns == nil { continue; }
     condition.turns -= 1;
     if condition.turns <= 0 { ended->push(condition); }
   }
   if #ended > 0 {
-    actor.conditions = for condition in actor.conditions { if condition.turns > 0 { condition } };
+    actor.conditions = for condition in actor.conditions { if condition.turns == nil or condition.turns > 0 { condition } };
     refresh(actor);
   }
   return ended;
