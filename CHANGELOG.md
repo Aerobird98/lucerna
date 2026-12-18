@@ -9,6 +9,7 @@ the version adds its line here.
 
 - Put away (on a phone, for another app, which may end it without a word), the program asks the game to keep what it must: the script's `close` is called, and the game goes on when it comes back, without the time it was away in a frame. A tape line `away` says it, and the monkey puts the program away now and then.
 - A run for a test ends by saying what it showed (`lucerna: 6000 frames, screens 793e1128fa47297d`), every frame's screen carried into one number; `tests/monkey.sh` keeps it for each seed in `OUT/screens.txt`. The checks play seeds 1 to 3 on Linux, Windows and macOS, and seed 1 with the sanitizers, and fail when a seed showed otherwise on one of them.
+- What the checks of the same seeds found at once: the monkey's drag rolled its end point in an order the compiler picks (GCC one way, Clang the other), so its games went another way on macOS; it rolls one number after the other now. And the engine and Nox are built so that no compiler fuses a multiplication and an addition into one rounding (Clang does where the processor can: phones, Apple's computers), which would give other numbers there.
 - Nox 0.99.0: a class inherits only from `Name` or `module.Name`, a module is closed (what it gives out cannot be changed), the name an `import` gives is a constant, and `lucerna check` reports a call with the wrong number of arguments.
 
 ## 0.128.0 (2026-12-18)
