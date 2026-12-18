@@ -5,6 +5,10 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.128.1 (2026-12-18)
+
+- Avernus: the title takes taps and keys while the saved game is played again behind it (they were all lost until it was done, so `continue` seemed hard to press); the way under the pointer is not drawn in the finger's layout, where a tap is already on its way and a swipe is a step.
+
 ## 0.128.0 (2026-12-18)
 
 - `LUCERNA_SANITIZE`: the engine and Nox built with AddressSanitizer and UndefinedBehaviorSanitizer. The checks of every change run the tests and a game played by chance so, and look at the engine's C++ with clang-tidy (`.clang-tidy`, every warning an error).
