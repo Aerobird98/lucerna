@@ -288,7 +288,7 @@ the version adds its line here.
 
 ## 0.104.0 (2026-12-17)
 
-- `turn.free()`: an action may succeed without ending its actor's turn (catan's "not completed"). No energy is spent, `onAct` is not called, and the same actor is asked again at once; after `turn.FREE` (8) free actions in a row the next one costs a turn, so that no actor can stop time. See `docs/turn.md`
+- `turn.free()`: an action may succeed without ending its actor's turn. No energy is spent, `onAct` is not called, and the same actor is asked again at once; after `turn.FREE` (8) free actions in a row the next one costs a turn, so that no actor can stop time. See `docs/turn.md`
 - Avernus: taking a move into use or out of it is free, for the hero and for monsters alike. Saves of earlier versions do not load (save version 0.104.0)
 
 ## 0.103.0 (2026-12-17)

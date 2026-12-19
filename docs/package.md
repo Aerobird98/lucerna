@@ -73,7 +73,8 @@ one beside it. Fusing a program that has a game already gives it the new
 one in place of the old.
 
 The file is the engine's own bytes, then the package, then 16 bytes: the
-length of the package as 8 bytes, least first, and the word `LUCERNA1`.
+length of the package as an 8-byte little-endian number, and the word
+`LUCERNA1`.
 
 ## The games there are
 

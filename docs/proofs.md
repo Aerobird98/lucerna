@@ -108,7 +108,7 @@ own.
 6000 frames from the seed FIRST on, HOWMANY of them or for so many seconds
 (`3600s`), and gathers the proofs of those that failed in `OUT/proofs`.
 The checks of every change play Avernus so from seeds 1 to 3 (and count
-the lines that ran: see [building](building.md#which-lines-run)), and each
+the lines that ran: see [tools](tools.md#which-lines-run)), and each
 day for an hour from the day's own; a proof found is an artifact of the
 run.
 
@@ -130,8 +130,8 @@ change that was let in, each as the one number of its screens. The checks
 of a change play them again and fail where a seed shows otherwise: the
 game plays or looks otherwise than it did, which a change of its rules or
 its screens does on purpose, and a change of anything else must not. A
-change that means to write the new numbers into the file in the same
-commit (`tests/monkey.sh build/lucerna games/avernus OUT 1 3` gives them
+change that does so on purpose writes the new numbers into the file in
+the same commit (`tests/monkey.sh build/lucerna games/avernus OUT 1 3` gives them
 in `OUT/screens.txt`), so its history says which changes made the game
 play otherwise.
 

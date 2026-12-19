@@ -14,24 +14,36 @@ import screen;
 screen.open([cols = 40, rows = 20, scale = 2, font = "font.png", title = "My game"]);
 
 screen.run([
-  key = fun(name) { ... },          // a key was pressed: "a", "up", "enter", "shift+left"
-  update = fun(seconds) { ... },    // every frame, with the time since the last one
-  draw = fun() { ... },             // every frame, after update
-  click = fun(x, y, button) { ... },// a click on a cell: "left", "right", "middle"
-  hover = fun(x, y) { ... },        // the pointer moved onto another cell; nil, nil: off the grid
-  hold = fun(x, y) { ... },         // a long press on a cell
-  drag = fun(fromX, fromY, x, y) { ... },  // pressed at one cell, let go at another
-  resize = fun() { ... },           // screen.display() changed
-  close = fun() { ... },            // the game is left, loaded again or put away: save; what it returns is kept
-  back = fun() { ... },             // the editor's Step Back: go back a step, call debug.break() there; true if it did
-  monkey = fun() { ... }            // what a player could do now, for lucerna --monkey: key names and [x, y] cells to click; [] while busy
+  key = fun(name) { ... },
+  update = fun(seconds) { ... },
+  draw = fun() { ... }
 ]);
 ```
+
+## Callbacks
+
+`screen.run` takes the functions the engine calls. Any can be left out.
+
+| Callback | When it is called |
+| --- | --- |
+| `key(name)` | A key was pressed: `"a"`, `"up"`, `"enter"`, `"shift+left"` (see [Keys](#keys)). |
+| `update(seconds)` | Every frame, with the time since the last one. |
+| `draw()` | Every frame, after `update`. |
+| `click(x, y, button)` | A click on a cell: `"left"`, `"right"` or `"middle"` (see [The pointer](#the-pointer)). |
+| `hover(x, y)` | The pointer moved onto another cell; `nil, nil` when it left the grid. |
+| `hold(x, y)` | A long press on a cell. |
+| `drag(fromX, fromY, x, y)` | Pressed at one cell, let go at another. |
+| `resize()` | `screen.display()` changed. |
+| `close()` | The game is left, loaded again or put away: save here. What it returns is kept for `screen.kept()`. |
+| `back()` | The editor's debugger asks to step back (see [tools](tools.md#the-debugger)). |
+| `monkey()` | What a player could do now, for `lucerna --monkey` (see [proofs](proofs.md#played-by-chance)). |
+
+## Functions
 
 | Function | What it does |
 | --- | --- |
 | `screen.open(options?)` | Sets the grid size (`cols`, `rows`, 60 by 34 if left out), how many points a pixel of the font takes (`scale`, 1 to 16, 2 if left out), the `font` (a PNG file beside the main script; SDL's built-in one if left out), the `tiles` (a PNG file, see [Tiles](#tiles)) and their side in pixels (`tile`, the font's if left out), or a `sheet` in place of both (one PNG file with the font and the tiles, see [Sheets](#sheets)), and the window `title`, and clears the grid. The window takes the size of the grid unless `window` is `false`: then it is left as it is, for a game that chooses its grid by the window (see `screen.display()`); `least`, `[cols, rows]`, is the fewest cells the window may be made to hold. |
-| `screen.run(callbacks)` | Sets the functions the engine calls; any can be left out. `close` is called after an error too, so that the game saves what led to it: loaded again, it plays to the error again, or on past it once the fix is in. It is called too when the program is put away (on a phone, for another app, which may end it without a word), and the game goes on after it. `back`, called between frames when the editor's debugger asks to step back (`lucerna --dap`), returns `true` if the game went back a step, and calls `debug.break()` where it arrives: the debugger stops there. |
+| `screen.run(callbacks)` | Sets the functions the engine calls (see [Callbacks](#callbacks)). `close` is called after an error too, so that the game saves what led to it: loaded again, it plays to the error again, or past it once the fix is in. It is also called when the program is put away (on a phone, for another app, which may end it without a word), and the game goes on after it. `back` is called between frames; it returns `true` if the game went back a step, and calls `debug.break()` where it arrives, so the debugger stops there. `monkey` gives a list of key names and `[x, y]` cells to click, `[]` while the game is busy. |
 | `screen.quit()` | Closes the window after this frame. |
 | `screen.kept()` | What `close` returned before the scripts were loaded again (F5, or a script saved), as plain data (numbers, strings, lists, maps, as JSON keeps them); `nil` otherwise. Only while the main script runs: a game reads it once, as it starts. |
 | `screen.cols()`, `screen.rows()` | The size of the grid. |
@@ -46,15 +58,19 @@ screen.run([
 | `screen.shade(x, y, width, height, light, lx, ly, mask?, least?)` | Tints the colours of a rectangle of cells by a light from `rl.light`, whose cell `lx, ly` falls on `x, y`: red, green and blue each times the light's, but never less than `least` times (0 if left out). With a field `mask`, only cells where it is not 0. |
 
 Cells are counted from 0, from the top left. A glyph the font does not
-have is drawn as `?`. What falls outside the grid
-is cut off, as a game plays; a run that checks the game (`--frames`,
-`--proof`, `--monkey`, see [proofs](proofs.md)) fails instead on what is
-likely a mistake: anything written off the grid, and text over text drawn
-in the same picture that has no background of its own (an error of kind
-`"screen"`, at the line that drew it). `screen.clear` and `screen.fill`
-take the texts under them away. A colour is `"#rrggbb"`, `"#rgb"` or a number `0xrrggbb`; a
-colour left out (or `nil`) keeps the one the cell has, so a glyph can be
-put on a background painted before.
+have is drawn as `?`.
+
+A colour is `"#rrggbb"`, `"#rgb"` or a number `0xrrggbb`. A colour left
+out (or `nil`) keeps the one the cell has, so a glyph can be put on a
+background painted before.
+
+In play, anything drawn outside the grid is cut off. In a checking run
+(`--frames`, `--proof`, `--monkey`, see [proofs](proofs.md)) what is
+likely a mistake is an error of kind `"screen"`, at the line that drew it:
+
+- anything written outside the grid;
+- text drawn over other text in the same frame, without a background of
+  its own. `screen.clear` and `screen.fill` take the text under them away.
 
 ## The pointer
 
