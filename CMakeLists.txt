@@ -10,7 +10,7 @@
 # finds it (MSYS2 has mingw-w64-ucrt-x86_64-sdl3) and downloaded and built
 # otherwise.
 cmake_minimum_required(VERSION 3.24)
-project(lucerna VERSION 0.136.0 LANGUAGES C CXX)
+project(lucerna VERSION 0.136.1 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -202,6 +202,11 @@ if(LUCERNA_BUILD_TESTS)
         add_test(NAME smoke_font COMMAND lucerna ${CMAKE_CURRENT_SOURCE_DIR}/tests/smoke/font.nox --frames 5 --store ${CMAKE_CURRENT_BINARY_DIR}/store)
         # The small game of the README.
         add_test(NAME smoke_lantern COMMAND lucerna ${CMAKE_CURRENT_SOURCE_DIR}/tests/smoke/lantern.nox --frames 5 --store ${CMAKE_CURRENT_BINARY_DIR}/store)
+        # Sounds whose device is not there at first (tests/audio_test.cpp).
+        add_executable(audio_test tests/audio_test.cpp src/app/audio.cpp src/app/files.cpp)
+        target_link_libraries(audio_test PRIVATE SDL3::SDL3)
+        target_compile_options(audio_test PRIVATE ${LUCERNA_WARNINGS})
+        add_test(NAME audio_test COMMAND audio_test ${CMAKE_CURRENT_SOURCE_DIR}/tests/smoke/blip.wav)
         # Sounds, played on nothing.
         add_test(NAME smoke_sound COMMAND lucerna ${CMAKE_CURRENT_SOURCE_DIR}/tests/smoke/sound.nox --frames 5 --store ${CMAKE_CURRENT_BINARY_DIR}/store)
         # A game as one file, and as the program itself: packed, fused, run.

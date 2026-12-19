@@ -22,7 +22,9 @@ Any WAV that SDL reads will do, of any rate and width. Small ones (mono,
 roguelikes come from.
 
 Where there is nothing to play sounds on (a test run, a machine without
-sound), `sound.play` does nothing: a game need not ask.
+sound), `sound.play` does nothing: a game need not ask. A loop asked for
+then is kept, and plays if a device turns up later (a phone that had none
+to give when the game began).
 
 ```nox
 import sound;
