@@ -152,6 +152,9 @@ program draws never changes a game.
     than "..., as a game plays; in a test run, ...".
   - The common technical word wins over a turn of phrase: "little-endian",
     not "least first".
+- `docs/tutorial.md` shows the steps of `tests/tutorial` and what they
+  draw; ctest's `tutorial` fails when the two differ. A change that
+  changes a step updates both.
 - A table of callbacks, options or the like, whose names are not a
   module's, stands under a `##` heading of its own, so that the editor
   does not take them for the module's names.

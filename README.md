@@ -79,6 +79,7 @@ Windows, Android and the options are in [Building and running](docs/building.md)
 
 Start here:
 
+- [Your first roguelike](docs/tutorial.md) – a small game built step by step, each step a whole game and what it shows.
 - [Writing a game](docs/game.md) – what a game is made of, its modules, and what the engine does while it runs.
 - [Avernus](games/avernus/README.md) – the example game: how to play it, what is in it, how it is laid out, tuned and measured.
 

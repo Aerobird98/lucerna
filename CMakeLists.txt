@@ -179,13 +179,17 @@ if(LUCERNA_BUILD_TESTS)
     add_executable(lucerna_test tests/test_main.cpp)
     target_link_libraries(lucerna_test PRIVATE lucerna_script lucerna_font lucerna_pack)
     target_compile_options(lucerna_test PRIVATE ${LUCERNA_WARNINGS})
-    add_test(NAME lucerna_test COMMAND lucerna_test ${CMAKE_CURRENT_SOURCE_DIR}/tests/scripts)
+    add_test(NAME lucerna_test COMMAND lucerna_test ${CMAKE_CURRENT_SOURCE_DIR}/tests/scripts
+             ${CMAKE_CURRENT_SOURCE_DIR}/tests/tutorial)
 
     # Every Nox script of the repository is written the one way nox -f
     # writes it (Nox's tools/format.py, run with Nox's own command).
     find_package(Python3 COMPONENTS Interpreter)
     if(TARGET nox_cli AND Python3_FOUND)
         add_dependencies(lucerna_test nox_cli)
+        # docs/tutorial.md shows the steps of tests/tutorial as they are.
+        add_test(NAME tutorial COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/tests/tutorial.py
+                 ${CMAKE_CURRENT_SOURCE_DIR})
         add_test(NAME format COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/extern/nox/tools/format.py
                  --check --root ${CMAKE_CURRENT_SOURCE_DIR} $<TARGET_FILE:nox_cli>)
     endif()
