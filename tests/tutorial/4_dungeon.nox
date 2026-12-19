@@ -1,0 +1,47 @@
+import screen;
+import rl;
+
+def COLS = 41;
+def ROWS = 17;
+screen.open([cols = COLS, rows = ROWS, title = "Lantern"]);
+
+// Rooms and corridors: tiles 0 are rock, 1 floor and 2 doors.
+var level = rl.dungeon(COLS, ROWS, rl.rng("wick"));
+var walls = rl.field(COLS, ROWS);
+for y in range(ROWS) {
+  for x in range(COLS) {
+    if level.tiles->get(x, y) == 0 { walls->set(x, y, 1); }
+  }
+}
+// What the hero has seen once stays on the map, dimmer.
+var known = rl.field(COLS, ROWS);
+
+var room = level.rooms[0];
+var hero = [x = room.x + room.width \ 2, y = room.y + room.height \ 2];
+def STEPS = [up = [0, -1], down = [0, 1], left = [-1, 0], right = [1, 0]];
+def GLYPHS = ["#", ".", "+"];
+
+screen.run([
+  key = fun(name) {
+    if name == "escape" { screen.quit(); }
+    var step = STEPS[name];
+    if step != nil and walls->get(hero.x + step[0], hero.y + step[1]) == 0 {
+      hero.x += step[0];
+      hero.y += step[1];
+    }
+  },
+  draw = fun() {
+    screen.clear();
+    var seen = rl.fov(walls, hero.x, hero.y, 8);
+    for y in range(ROWS) {
+      for x in range(COLS) {
+        if seen->get(x, y) == 1 { known->set(x, y, 1); }
+        if known->get(x, y) == 1 {
+          def colour = if seen->get(x, y) == 1 { "#998a71" } else { "#4a443a" };
+          screen.put(x, y, GLYPHS[level.tiles->get(x, y)], colour);
+        }
+      }
+    }
+    screen.put(hero.x, hero.y, "@", "#ffd579");
+  }
+]);

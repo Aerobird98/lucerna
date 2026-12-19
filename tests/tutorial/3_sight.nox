@@ -1,0 +1,41 @@
+import screen;
+import rl;
+
+screen.open([cols = 20, rows = 9, title = "Lantern"]);
+
+var walls = rl.field(20, 9);
+for x in range(20) {
+  walls->set(x, 0, 1);
+  walls->set(x, 8, 1);
+}
+for y in range(9) {
+  walls->set(0, y, 1);
+  walls->set(19, y, 1);
+}
+for y in range(2, 7) { walls->set(10, y, 1); }
+
+var hero = [x = 4, y = 4];
+def STEPS = [up = [0, -1], down = [0, 1], left = [-1, 0], right = [1, 0]];
+
+screen.run([
+  key = fun(name) {
+    if name == "escape" { screen.quit(); }
+    var step = STEPS[name];
+    if step != nil and walls->get(hero.x + step[0], hero.y + step[1]) == 0 {
+      hero.x += step[0];
+      hero.y += step[1];
+    }
+  },
+  draw = fun() {
+    screen.clear();
+    var seen = rl.fov(walls, hero.x, hero.y, 8);
+    for y in range(9) {
+      for x in range(20) {
+        if seen->get(x, y) == 1 {
+          screen.put(x, y, if walls->get(x, y) == 1 { "#" } else { "." }, "#998a71");
+        }
+      }
+    }
+    screen.put(hero.x, hero.y, "@", "#ffd579");
+  }
+]);
