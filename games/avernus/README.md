@@ -4,7 +4,8 @@ The example game of [Lucerna](../../README.md), named after the Roman
 entrance to the underworld: a roguelike of eight levels, after
 [Brogue](https://sites.google.com/site/broguegame/) and
 [Hauberk](https://github.com/munificent/hauberk). Go down the stairs
-eight times to get out.
+eight times to get out. On the screen the game is called Lucerna;
+Avernus is its name in the repository.
 
 It is a whole game, and it is there to be read: everything in this folder
 is the game, written in Nox on what the engine gives
@@ -19,8 +20,7 @@ build/lucerna games/avernus/main.nox
 
 ## Playing
 
-The game opens on its title, which reads Lucerna (Avernus is the name of
-the game in the repository): continue the game that was left, begin a
+The game opens on its title screen: continue the game that was left, begin a
 new one (with a seed if the dungeon is to be a known one: the same seed
 is the same dungeon), watch a game again, or leave. The games to watch
 are the one that was left and the last few gone by, which the store
@@ -75,8 +75,8 @@ version of its rules) ends there, with a message.
 
 ## What is in the dungeon
 
-- **Monsters** of seven kinds (rats, jackals, goblins, gnolls, trolls,
-  bloats and shades), some in several roles: a goblin may be an archer, a
+- **Monsters** of about a dozen kinds, from rats and bats to trolls, eels and
+  shades, some in several roles: a goblin may be an archer, a
   shaman, a mage, a fire-eater or a thief. They sleep, hear and see, hunt
   in packs, run when hurt and come back, pick up what they find and use
   it.
@@ -100,34 +100,28 @@ version of its rules) ends there, with a message.
 - **Machines**: vaults with a key to find, altars, cages and traps.
 - **Barrels** in the corners of rooms: in the way but seen over, broken
   open by walking into them, which is loud. Most are empty; some keep a
-  thing, a gas or water (`CASKS` in `terrain.nox`). A bolt of repulsion
-  rolls one away. What stands about on
-  a level is a line of `STREWN` in `level.nox`; the cobwebs of a cave are
-  one of its mood, and a style has its own (`strewn` in `STYLES`):
-  statues in the corners of halls, cobwebs in caves.
-- **What is only to be seen** (`DECOR` in `level.nox`): bones in a crypt
-  and in a nest, rubble in a ruin, and the scorched floor where something
-  burned down. It lies on bare floor, is in no one's way, and no rule
-  asks about it. Blood stays where one of flesh was struck, as a darker
-  floor, while it is in sight.
+  thing, a gas or water. A bolt of repulsion rolls one away. Statues stand
+  in the corners of halls, cobwebs hang in caves.
+- **What is only to be seen**: bones in a crypt and in a nest, rubble in
+  a ruin, and the scorched floor where something burned down. It is in no
+  one's way, and no rule asks about it. Blood stays where one of flesh was
+  struck, as a darker floor, while it is in sight.
 - **Chests** in the corners of rooms, opened by walking into them, with
-  a thing in each; some have a trap in the lock, and one bound in iron
-  wants a key from elsewhere on the level and keeps more. They are
-  machines (`machines.nox`).
+  a thing in each. Some have a trap in the lock, and one bound in iron
+  wants a key from elsewhere on the level and keeps more.
 - **Styles**: a level is cut into two or three quarters side by side,
-  each built another way: halls, a crypt, a cave or a ruin. A style is a
-  line of `STYLES` in `level.nox`, after the architects of Hauberk.
-  Rooms drawn by hand (`rooms.nox`) may belong to a style, and are
-  furnished: statues, tables, chairs, barrels, cobwebs.
+  each built another way: halls, a crypt, a cave or a ruin, after the
+  architects of Hauberk. Rooms drawn by hand are furnished: statues,
+  tables, chairs, barrels, cobwebs.
 - **Moods**: a level may be flooded (a lake over a good part of it, with
-  stepping stones across), riven (a long chasm with bridges over it), hollow (one cave
-  from end to end, with doors only in its narrows) or overgrown (fields of
-  dry grass and patches of glowing fungus), and says
-  so when the hero comes there. A mood is a
-  line of `MOODS` in `level.nox` that sets, for its level, numbers that
-  are otherwise the same everywhere, and which breeds are likelier there; never the same twice running.
+  stepping stones across), riven (a long chasm with bridges over it),
+  hollow (one cave from end to end, with doors only in its narrows) or
+  overgrown (fields of dry grass and patches of glowing fungus). The game
+  says so when the hero comes there, and no mood comes twice in a row.
 
 ## The files
+
+The rest of this README is for reading and changing the game.
 
 | File | What is in it |
 | --- | --- |
@@ -152,9 +146,19 @@ version of its rules) ends there, with a message.
 | `deeds.nox` | What a game may be remembered for (`DEEDS`): each the event it is done at and a condition. A new deed is an entry and its two texts. |
 | `sounds.nox`, `sounds/` | What is heard for what happens, and the sound files. |
 
-What there is in the dungeon is data of its module (`BREEDS`, `KINDS`,
-`MOVES`, `CONDITIONS`, `BOLTS`, `GASES`, `TRAPS`, `BLUEPRINTS`, `PLANS`, `MOODS`,
-`COMMANDS`, `LAYOUTS`): a new monster, item or room is an entry there.
+What there is in the dungeon is data of its module: a new monster, item
+or room is an entry there.
+
+| Table | Module | What a line of it is |
+| --- | --- | --- |
+| `BREEDS` | `monsters.nox` | A kind of monster. |
+| `KINDS` | `items.nox` | A kind of item. |
+| `MOVES`, `CONDITIONS` | `moves.nox`, `stats.nox` | A move; a condition. |
+| `BOLTS`, `GASES`, `TRAPS`, `CASKS` | `items.nox`, `terrain.nox` | What a staff or wand shoots; a gas; a trap; what a barrel keeps. |
+| `BLUEPRINTS` | `machines.nox` | A machine: a vault, an altar, a cage, a chest. |
+| `PLANS` | `rooms.nox` | A room drawn by hand. |
+| `STYLES`, `MOODS`, `STREWN`, `DECOR` | `level.nox` | How a quarter is built; the numbers a level's mood changes, and which breeds are likelier there; what stands about; what is only to be seen. |
+| `COMMANDS`, `INPUTS` | `ui.nox` | A command; how the screen is laid out for keys, touch or a controller. |
 
 ## Colours and pictures
 

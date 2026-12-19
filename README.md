@@ -77,18 +77,27 @@ Windows, Android and the options are in [Building and running](docs/building.md)
 
 ## Documentation
 
+Start here:
+
 - [Writing a game](docs/game.md) – what a game is made of, its modules, and what the engine does while it runs.
-- [The screen module](docs/screen.md) – the grid, the keys, the pointer and the controller, fonts, tiles and sheets.
-- [The rl module](docs/rl.md) – fields, field of view, light, Dijkstra maps, paths, levels, rooms drawn by hand, random numbers.
-- [The turn module](docs/turn.md) – the turn-based game loop: actors, actions, energy, effects.
-- [The store module](docs/store.md) – the game's own files.
-- [The sound module](docs/sound.md) – short sounds from WAV files.
-- [Packages](docs/package.md) – a game in one file, and a game as a program of its own.
-- [Proofs](docs/proofs.md) – what a failure leaves behind to play it again, and how it becomes a test.
-- [Building and running](docs/building.md) – building on Linux, Windows and Android, the command line, the tests, the source tree.
 - [Avernus](games/avernus/README.md) – the example game: how to play it, what is in it, how it is laid out, tuned and measured.
-- [Changelog](CHANGELOG.md) – what changed in each version.
+
+The modules, a page each:
+
+- [screen](docs/screen.md) – the grid, the keys, the pointer and the controller, fonts, tiles and sheets.
+- [rl](docs/rl.md) – fields, field of view, light, Dijkstra maps, paths, levels, rooms drawn by hand, random numbers.
+- [turn](docs/turn.md) – the turn-based game loop: actors, actions, energy, effects.
+- [store](docs/store.md) – the game's own files.
+- [sound](docs/sound.md) – short sounds from WAV files.
 - [The Nox language](https://github.com/Aerobird98/nox/blob/master/docs/language.md) and its [standard library](https://github.com/Aerobird98/nox/blob/master/docs/stdlib.md) – what the scripts are written in.
+
+Working on a game, and on the engine:
+
+- [Tools](docs/tools.md) – checking a game, the editor, the debugger, tests, profiling and coverage.
+- [Proofs](docs/proofs.md) – what a failure leaves behind to play it again, and how it becomes a test.
+- [Packages](docs/package.md) – a game in one file, and a game as a program of its own.
+- [Building and running](docs/building.md) – building on Linux, Windows and Android, the command line, releases, the source tree.
+- [Changelog](CHANGELOG.md) – what changed in each version.
 
 ## Avernus
 
