@@ -125,6 +125,9 @@ them: they run where the C library is glibc 2.35 or newer.
   the keys in `name.keys`, one frame (1/60 of a second) at a time
   (`click x y button` and `hover x y` lines are the mouse). Its grid must
   then match `name.grid`, and its error `name.error`, if there is one.
+- The steps of [the tutorial](tutorial.md), in `tests/tutorial`, the same
+  way; `tutorial` (`tests/tutorial.py`) checks that the page shows them as
+  they are.
 - The smoke tests (`tests/smoke`): they open the window with no display
   and run a few frames of Avernus, of a game with a font of its own and of
   the small game of the README.
@@ -148,4 +151,4 @@ How a game's own tests are written and run is in [tools](tools.md#tests).
 | `games/avernus` | The example game ([its own README](../games/avernus/README.md)). |
 | `android` | SDL's Android project: the engine by itself, or one game. |
 | `art` | The engine's icon and the script that draws it. |
-| `tests` | The core's tests, the script tests and the smoke tests. |
+| `tests` | The core's tests, the script tests, the steps of [the tutorial](tutorial.md) and the smoke tests. |

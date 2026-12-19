@@ -1,4 +1,5 @@
-// The tests: the core in C++, then the scripts in tests/scripts.
+// The tests: the core in C++, then the scripts in tests/scripts and the
+// steps of the tutorial in tests/tutorial.
 //
 // A script test is name.nox, run as a game's main script. Then the engine
 // runs one frame (update with 1/60 of a second, draw) and, for each line
@@ -1128,9 +1129,11 @@ int main(int argc, char **argv) {
     testAtlas();
 
     int scripts = 0;
-    if (argc > 1) {
+    // Each argument is a folder of script tests: tests/scripts, and the
+    // steps of the tutorial (tests/tutorial, docs/tutorial.md).
+    for (int i = 1; i < argc; i++) {
         std::vector<fs::path> paths;
-        for (const auto &entry : fs::directory_iterator(argv[1])) {
+        for (const auto &entry : fs::directory_iterator(argv[i])) {
             if (entry.path().extension() == ".nox") paths.push_back(entry.path());
         }
         std::sort(paths.begin(), paths.end());

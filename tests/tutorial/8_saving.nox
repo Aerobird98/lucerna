@@ -1,0 +1,202 @@
+import screen;
+import rl;
+import turn;
+import store;
+import json;
+
+def COLS = 41;
+def ROWS = 17;
+screen.open([cols = COLS, rows = ROWS + 1, title = "Lantern"]);  // A row under the map for news.
+
+var level = rl.dungeon(COLS, ROWS, rl.rng("wick"));
+var walls = rl.field(COLS, ROWS);
+var cost = rl.field(COLS, ROWS, 1);  // What a step into a cell costs; 0 is a wall.
+for y in range(ROWS) {
+  for x in range(COLS) {
+    if level.tiles->get(x, y) == 0 {
+      walls->set(x, y, 1);
+      cost->set(x, y, 0);
+    }
+  }
+}
+var known = rl.field(COLS, ROWS);
+def GLYPHS = ["#", ".", "+"];
+
+// Whatever takes turns: the hero and the monsters alike.
+class Creature is turn.Actor {
+  var x, y, glyph, colour, name;
+  var hp = 3;
+
+  fun init(self, x, y, glyph, colour, name) {
+    self.x = x;
+    self.y = y;
+    self.glyph = glyph;
+    self.colour = colour;
+    self.name = name;
+  }
+
+  fun alive(self) { return self.hp > 0; }
+}
+
+// The hero's actions are the player's orders: it waits for a key.
+class Hero is Creature {
+  var order;
+
+  fun ordered(self) { return true; }
+
+  fun nextAction(self, game) {
+    def action = self.order;
+    self.order = nil;
+    return action;
+  }
+}
+
+// A rat is slow, and comes down the Dijkstra map towards the hero.
+class Rat is Creature {
+  fun init(self, x, y) {
+    Creature.init(self, x, y, "r", "#b08a6a", "the rat");
+    self.speed = turn.NORMAL \ 2;
+  }
+
+  fun nextAction(self, game) {
+    var toHero = rl.dijkstra(cost, [[game.hero.x, game.hero.y]]);
+    var step = rl.downhill(toHero, self.x, self.y);
+    if step == nil { return nil; }
+    return Walk(step[0] - self.x, step[1] - self.y);
+  }
+}
+
+// One step, for anyone.
+class Walk {
+  var dx, dy;
+
+  fun init(self, dx, dy) {
+    self.dx = dx;
+    self.dy = dy;
+  }
+
+  fun perform(self, game, actor) {
+    var x = actor.x + self.dx;
+    var y = actor.y + self.dy;
+    if walls->get(x, y) != 0 { return turn.fail("a wall"); }
+    var other = game->at(x, y);
+    if other != nil { return turn.instead(Attack(other)); }
+    actor.x = x;
+    actor.y = y;
+    return turn.succeed();
+  }
+}
+
+// Walking into someone attacks it.
+class Attack {
+  var target;
+
+  fun init(self, target) { self.target = target; }
+
+  fun perform(self, game, actor) {
+    self.target.hp -= 1;
+    var verb = "hit";
+    if not self.target->alive() {
+      verb = "killed";
+      game.creatures->remove(game.creatures->find(self.target));
+    }
+    game->tell("%(actor.name) %(verb) %(self.target.name).");
+    return turn.succeed();
+  }
+}
+
+class Game {
+  var hero, creatures;
+  var news = "";
+
+  fun init(self, hero, creatures) {
+    self.hero = hero;
+    self.creatures = creatures;
+  }
+
+  // A line of news, starting with a capital.
+  fun tell(self, text) { self.news = text[0]->upper() .. text[1:]; }
+
+  fun at(self, x, y) {
+    for creature in self.creatures {
+      if creature.x == x and creature.y == y { return creature; }
+    }
+    return nil;
+  }
+}
+
+// A torch on the wall above the middle of every room.
+var torches = for room in level.rooms { [room.x + room.width \ 2, room.y - 1, 6, "#ff9840"] };
+
+fun middle(room) { return [room.x + room.width \ 2, room.y + room.height \ 2]; }
+
+def start = middle(level.rooms[0]);
+def lair = middle(level.rooms[1]);
+var hero = Hero(start[0], start[1], "@", "#ffd579", "you");
+hero.hp = 10;
+var game = Game(hero, [hero, Rat(lair[0], lair[1])]);
+var loop = turn.Loop(game);
+for creature in game.creatures { loop->add(creature); }
+
+// What is kept of a game: plain data, which JSON can hold.
+fun saved() { return [x = hero.x, y = hero.y, hp = hero.hp]; }
+
+fun restore(data) {
+  hero.x = data.x;
+  hero.y = data.y;
+  hero.hp = data.hp;
+}
+
+// After F5 the scripts start again from the top: go on where they were.
+var kept = screen.kept();
+if kept != nil { restore(kept); }
+
+def STEPS = [up = [0, -1], down = [0, 1], left = [-1, 0], right = [1, 0]];
+
+screen.run([
+  key = fun(name) {
+    if name == "escape" { screen.quit(); }
+    if name == "s" {
+      store.write("lantern.save", json.encode(saved()));
+      game->tell("Saved.");
+    }
+    if name == "l" {
+      var text = store.read("lantern.save");
+      if text != nil {
+        restore(json.decode(text));
+        game->tell("Loaded.");
+      }
+    }
+    var step = STEPS[name];
+    if step != nil { hero.order = Walk(step[0], step[1]); }
+  },
+  update = fun(seconds) { loop->update(seconds); },
+  close = fun() { return saved(); },
+  draw = fun() {
+    screen.clear();
+    // The torches and the hero's own lamp. Far off, the hero sees only
+    // what is lit; the cell next to it, always.
+    var lamp = [hero.x, hero.y, 4, "#ffe8c8"];
+    var light = rl.light(walls, torches->copy()->push(lamp));
+    var seen = rl.fov(walls, hero.x, hero.y, 20, light.brightness, 0.3, 1);
+    for y in range(ROWS) {
+      for x in range(COLS) {
+        if seen->get(x, y) == 1 { known->set(x, y, 1); }
+        if known->get(x, y) == 1 {
+          def colour = if seen->get(x, y) == 1 { "#998a71" } else { "#4a443a" };
+          screen.put(x, y, GLYPHS[level.tiles->get(x, y)], colour);
+        }
+      }
+    }
+    for torch in torches {
+      if seen->get(torch[0], torch[1]) == 1 { screen.put(torch[0], torch[1], "*", "#ffffff"); }
+    }
+    screen.shade(0, 0, COLS, ROWS, light, 0, 0, seen);
+    for creature in game.creatures {
+      if seen->get(creature.x, creature.y) == 1 {
+        screen.put(creature.x, creature.y, creature.glyph, creature.colour);
+      }
+    }
+    screen.print(0, ROWS, game.news, "#d8d0c0");
+  }
+]);
