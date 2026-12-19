@@ -145,7 +145,7 @@ if(LUCERNA_BUILD_APP)
         endif()
         # lucerna --dap: Nox's debug adapter, serving the editor while the
         # game runs, and lucerna --test: Nox's test runner with the engine's
-        # modules (docs/building.md). Only the desktop has an editor.
+        # modules (docs/tools.md). Only the desktop has an editor.
         add_library(lucerna_dap STATIC extern/nox/cli/dap.c extern/nox/cli/protocol.c extern/nox/cli/host.c extern/nox/cli/test.c)
         target_include_directories(lucerna_dap PUBLIC extern/nox/cli)
         target_link_libraries(lucerna_dap PUBLIC nox::nox)
