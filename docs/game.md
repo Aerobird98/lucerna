@@ -7,46 +7,10 @@ to call from then on. Everything the game is, its rules and its turns and
 what it shows, is that script; the engine gives it a grid to draw on, the
 keys and the pointer, and the algorithms that would be slow in a script.
 
-```
-import screen;
-import rl;
-
-screen.open([cols = 40, rows = 20, title = "Lantern"]);
-
-var walls = rl.field(40, 20);
-for x in range(40) { walls->set(x, 0, 1); walls->set(x, 19, 1); }
-for y in range(20) { walls->set(0, y, 1); walls->set(39, y, 1); }
-for y in range(4, 16) { walls->set(20, y, 1); }
-
-var hero = [x = 5, y = 10];
-def STEPS = [up = [0, -1], down = [0, 1], left = [-1, 0], right = [1, 0]];
-
-screen.run([
-  key = fun(name) {
-    if name == "escape" { screen.quit(); }
-    var step = STEPS[name];
-    if step != nil and walls->get(hero.x + step[0], hero.y + step[1]) == 0 {
-      hero.x += step[0];
-      hero.y += step[1];
-    }
-  },
-  draw = fun() {
-    screen.clear();
-    var seen = rl.fov(walls, hero.x, hero.y, 8);
-    for y in range(20) {
-      for x in range(40) {
-        if seen->get(x, y) == 1 {
-          screen.put(x, y, if walls->get(x, y) == 1 { "#" } else { "." }, "#998a71");
-        }
-      }
-    }
-    screen.put(hero.x, hero.y, "@", "#ffd579");
-  }
-]);
-```
-
-That is a whole game (`tests/smoke/lantern.nox`): a room with a wall
-across it, and a hero who sees as far as the walls let it.
+[Your first roguelike](tutorial.md) builds such a game step by step,
+from a window with an `@` in it to a dungeon with torches, a rat and a
+saved game. The [README](../README.md#a-taste) shows a whole game in one
+file (`tests/smoke/lantern.nox`).
 
 ## The modules
 

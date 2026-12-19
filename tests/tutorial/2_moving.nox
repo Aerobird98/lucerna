@@ -1,0 +1,21 @@
+import screen;
+
+screen.open([cols = 20, rows = 5, title = "Lantern"]);
+
+var hero = [x = 4, y = 2];
+def STEPS = [up = [0, -1], down = [0, 1], left = [-1, 0], right = [1, 0]];
+
+screen.run([
+  key = fun(name) {
+    if name == "escape" { screen.quit(); }
+    var step = STEPS[name];
+    if step != nil {
+      hero.x += step[0];
+      hero.y += step[1];
+    }
+  },
+  draw = fun() {
+    screen.clear();
+    screen.put(hero.x, hero.y, "@", "#ffd579");
+  }
+]);
