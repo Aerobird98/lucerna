@@ -5,9 +5,13 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
-## 0.136.0 (2026-12-18)
+## 0.136.0 (2026-12-19)
 
 - Nox 0.101.0: `**` and the `math` functions are Nox's own, so a game that uses them plays out the same bits on Linux, Windows, macOS and Android, not only the same rules. Avernus's checks show the same screens as before.
+
+## 0.135.1 (2026-12-19)
+
+- Avernus sights: a sign about someone ("!" when a monster notices, "‼" when a condition comes over it, the "!" of a howl, a trap's "^" under whoever set it off) shows on the cell above it, so it no longer hides the one it is about. What the hero takes up rises above it for a moment in its own sign and colour (the `pickup` event carries `glyph` and `color`). Only to be seen: games are the same.
 
 ## 0.135.0 (2026-12-18)
 

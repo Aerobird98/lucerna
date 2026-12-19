@@ -723,7 +723,8 @@ class Game {
     if actor == self.hero {
       var burdened = if actor.load > actor.strength { texts.get("message.pickUp.burdened") } else { "" };
       self.log->add(texts.sentences([texts.fill("message.pickUp.you", [item = held->name(self.lore), place = ui.label(actor.backpack->find(held))]), ready, burdened]));
-      self->happen("pickup", actor, [item = held.key]);
+      var look = ui.itemLook(held, self.lore);
+      self->happen("pickup", actor, [item = held.key, glyph = look[0], color = look[1]]);
     } else if self->sees(actor) {
       self->say(texts.fill("message.pickUp.it", [Actor = actor.Name, name = name]));
     }
