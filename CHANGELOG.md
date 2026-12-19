@@ -5,6 +5,10 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.136.0 (2026-12-18)
+
+- Nox 0.101.0: `**` and the `math` functions are Nox's own, so a game that uses them plays out the same bits on Linux, Windows, macOS and Android, not only the same rules. Avernus's checks show the same screens as before.
+
 ## 0.135.0 (2026-12-18)
 
 - `tests/screens.txt` keeps what the checks' monkey seeds showed, and the checks fail where a seed shows otherwise: a change that makes the game play or look otherwise writes the new numbers in the same commit, so the history says which changes did (docs/proofs.md, "As it played").
