@@ -153,50 +153,57 @@ if kept != nil { restore(kept); }
 
 def STEPS = [up = [0, -1], down = [0, 1], left = [-1, 0], right = [1, 0]];
 
-screen.run([
-  key = fun(name) {
-    if name == "escape" { screen.quit(); }
-    if name == "s" {
-      store.write("lantern.save", json.encode(saved()));
-      game->tell("Saved.");
+// A key: an arrow is a step; s saves, l loads.
+fun pressed(name) {
+  if name == "escape" { screen.quit(); }
+  if name == "s" {
+    store.write("lantern.save", json.encode(saved()));
+    game->tell("Saved.");
+  }
+  if name == "l" {
+    var text = store.read("lantern.save");
+    if text != nil {
+      restore(json.decode(text));
+      game->tell("Loaded.");
     }
-    if name == "l" {
-      var text = store.read("lantern.save");
-      if text != nil {
-        restore(json.decode(text));
-        game->tell("Loaded.");
+  }
+  var step = STEPS[name];
+  if step != nil { hero.order = Walk(step[0], step[1]); }
+}
+
+// Draws what the hero sees and remembers, in the light there is.
+fun draw() {
+  screen.clear();
+  // The torches and the hero's own lamp. Far off, the hero sees only
+  // what is lit; the cell next to it, always.
+  var lamp = [hero.x, hero.y, 4, "#ffe8c8"];
+  var light = rl.light(walls, torches->copy()->push(lamp));
+  var seen = rl.fov(walls, hero.x, hero.y, 20, light.brightness, 0.3, 1);
+  for y in range(ROWS) {
+    for x in range(COLS) {
+      if seen->get(x, y) == 1 { known->set(x, y, 1); }
+      if known->get(x, y) == 1 {
+        def colour = if seen->get(x, y) == 1 { "#998a71" } else { "#4a443a" };
+        screen.put(x, y, GLYPHS[level.tiles->get(x, y)], colour);
       }
     }
-    var step = STEPS[name];
-    if step != nil { hero.order = Walk(step[0], step[1]); }
-  },
+  }
+  for torch in torches {
+    if seen->get(torch[0], torch[1]) == 1 { screen.put(torch[0], torch[1], "*", "#ffffff"); }
+  }
+  screen.shade(0, 0, COLS, ROWS, light, 0, 0, seen);
+  for creature in game.creatures {
+    if seen->get(creature.x, creature.y) == 1 {
+      screen.put(creature.x, creature.y, creature.glyph, creature.colour);
+    }
+  }
+  screen.print(0, ROWS, game.news, "#d8d0c0");
+
+}
+
+screen.run([
+  key = pressed,
   update = fun(seconds) { loop->update(seconds); },
   close = fun() { return saved(); },
-  draw = fun() {
-    screen.clear();
-    // The torches and the hero's own lamp. Far off, the hero sees only
-    // what is lit; the cell next to it, always.
-    var lamp = [hero.x, hero.y, 4, "#ffe8c8"];
-    var light = rl.light(walls, torches->copy()->push(lamp));
-    var seen = rl.fov(walls, hero.x, hero.y, 20, light.brightness, 0.3, 1);
-    for y in range(ROWS) {
-      for x in range(COLS) {
-        if seen->get(x, y) == 1 { known->set(x, y, 1); }
-        if known->get(x, y) == 1 {
-          def colour = if seen->get(x, y) == 1 { "#998a71" } else { "#4a443a" };
-          screen.put(x, y, GLYPHS[level.tiles->get(x, y)], colour);
-        }
-      }
-    }
-    for torch in torches {
-      if seen->get(torch[0], torch[1]) == 1 { screen.put(torch[0], torch[1], "*", "#ffffff"); }
-    }
-    screen.shade(0, 0, COLS, ROWS, light, 0, 0, seen);
-    for creature in game.creatures {
-      if seen->get(creature.x, creature.y) == 1 {
-        screen.put(creature.x, creature.y, creature.glyph, creature.colour);
-      }
-    }
-    screen.print(0, ROWS, game.news, "#d8d0c0");
-  }
+  draw = draw
 ]);
