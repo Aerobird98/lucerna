@@ -33,7 +33,7 @@ screen.open([cols = 20, rows = 5, title = "Lantern"]);
 screen.run([
   draw = fun() {
     screen.clear();
-    screen.print(1, 1, "Hello, night.", "#998a71");
+    screen.print(1, 1, "Hello, darkness.", "#998a71");
     screen.put(4, 3, "@", "#ffd579");
   }
 ]);
@@ -44,7 +44,7 @@ writes one character, `print` a line of them, each in a colour.
 
 ```
 
- Hello, night.
+ Hello, darkness.
 
     @
 ```
