@@ -77,8 +77,9 @@ fun roll(sides) { return dice->int(1, sides); }
 return [roll = roll];
 ```
 
-The engine's modules written in Nox (`turn`) are found when the game has
-no module of that name, so a game can bring its own in their place.
+The engine's modules written in Nox, such as `turn`, are used when the
+game has no module of that name. So a game can bring its own `turn.nox`
+in their place.
 
 ## While it runs
 
@@ -88,7 +89,7 @@ no module of that name, so a game can bring its own in their place.
   anew find in `screen.kept()`, to go on where they were (see
   [the screen module](screen.md)). Without one the game starts over.
 - `lucerna check GAME` finds mistakes without running the game (see
-  [building](building.md#checking-a-game)).
+  [tools](tools.md#checking-a-game)).
 - When a script fails, the window shows the error until the next F5,
   and a [proof](proofs.md) of the run is kept that plays it again, on a
   phone as on a computer.

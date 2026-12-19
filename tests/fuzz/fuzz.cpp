@@ -4,7 +4,7 @@
 // is built from this file as its own program (LUCERNA_FUZZ in
 // CMakeLists.txt), fed bytes made up to find what reads them wrongly; the
 // sanitizers it is built with stop it where memory is misused. See
-// docs/building.md.
+// docs/tools.md.
 
 #include <cstddef>
 #include <cstdint>

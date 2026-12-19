@@ -7,7 +7,7 @@ folder given with `--store DIR`). A name is letters, digits, `_`, `-` and
 
 | Function | What it does |
 | --- | --- |
-| `store.write(name, text)` | Writes the file (to a new file first, then in place of the old one), `true` if it worked. |
+| `store.write(name, text)` | Writes the file, `true` if it worked. It writes a new file first, then replaces the old one with it, so a crash never leaves half a file. |
 | `store.read(name)` | The text of the file, `nil` if there is none. |
 | `store.remove(name)` | Removes the file, `true` if there was one. |
 

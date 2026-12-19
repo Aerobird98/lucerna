@@ -130,7 +130,7 @@ program draws never changes a game.
   a Nox test beside the game's scripts, or its proof in the game's
   `proofs` folder ([proofs](docs/proofs.md)).
 - No file of the scripts may run fewer of its lines than
-  `tests/coverage.txt` says ([which lines run](docs/building.md#which-lines-run));
+  `tests/coverage.txt` says ([which lines run](docs/tools.md#which-lines-run));
   a change that adds tests or takes lines away writes it anew (`--write`).
 
 ## Documentation
@@ -144,7 +144,17 @@ program draws never changes a game.
   example, but never depend on it. The same goes for the code: nothing
   under `src/` or `lib/` knows of a game.
 - The documentation follows the style of Nox's: plain sentences, a table
-  for the functions of a module, an example that runs.
+  for the functions of a module, an example that runs. Three rules keep it
+  easy to read, also for those whose first language is not English:
+  - One sentence says one thing. A sentence over about 25 words is
+    split.
+  - What the reader looks for comes first: "In a test run, ..." rather
+    than "..., as a game plays; in a test run, ...".
+  - The common technical word wins over a turn of phrase: "little-endian",
+    not "least first".
+- A table of callbacks, options or the like, whose names are not a
+  module's, stands under a `##` heading of its own, so that the editor
+  does not take them for the module's names.
 - The editor reads those tables too (the help and completion of
   `nox --lsp`), so every name a module gives scripts has a row of its own
   kind: its first cell names it in backquotes, `screen.put(x, y, glyph,
