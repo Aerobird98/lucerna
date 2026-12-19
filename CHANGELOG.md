@@ -5,6 +5,10 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.136.1 (2026-12-20)
+
+- Sounds no longer stay off for good when there was no device to play them on at the first sound (seen on a phone started muted: no sound later either, whatever the game's switch said). The device is asked for again about once a second, and a loop asked for meanwhile is kept and plays once the device is there. What was wrong is said once on stderr. `tests/audio_test.cpp` checks it with a driver that is not there, then one that is.
+
 ## 0.136.0 (2026-12-19)
 
 - Nox 0.101.0: `**` and the `math` functions are Nox's own, so a game that uses them plays out the same bits on Linux, Windows, macOS and Android, not only the same rules. Avernus's checks show the same screens as before.

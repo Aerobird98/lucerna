@@ -1,7 +1,9 @@
 // Sounds: short WAV files, played over one another through SDL.
 //
-// The device is opened at the first sound; where there is none (a test
-// run, a machine without sound) every sound is silently left out.
+// The device is opened at the first sound. Where there is none (a test
+// run, a machine without sound, a phone that gives none just now) a sound
+// is silently left out, a loop is kept in mind, and the device is asked
+// for again about once a second: once it is there, the loops play.
 #pragma once
 
 #include <SDL3/SDL.h>
@@ -33,6 +35,10 @@ class Audio {
     // Every frame: lets go of the sounds that have ended, and keeps the
     // loops fed and fading.
     void update();
+    // How many loops have a device to play on, of how many there are: for
+    // the tests.
+    size_t sounding() const;
+    size_t looping() const { return loops_.size(); }
 
    private:
     Reader read_;
@@ -43,7 +49,7 @@ class Audio {
     };
 
     struct Loop {
-        SDL_AudioStream *stream = nullptr;
+        SDL_AudioStream *stream = nullptr;  // None while there is no device.
         const Clip *clip = nullptr;
         double gain = 0;    // As loud as it is now,
         double target = 0;  // as loud as it is to be,
@@ -52,10 +58,14 @@ class Audio {
 
     bool open();
     const Clip *clip(const std::string &file);
+    // Gives a loop its stream, if there is a device; false if not yet.
+    bool attach(Loop &loop);
     void feed(Loop &loop);
 
     SDL_AudioDeviceID device_ = 0;
-    bool tried_ = false;
+    bool started_ = false;  // Whether SDL's audio is, to be quit at the end.
+    bool told_ = false;     // Whether the lack of a device was said.
+    Uint64 next_ = 0;       // When to ask for the device again, in milliseconds.
     std::unordered_map<std::string, Clip> clips_;
     std::vector<SDL_AudioStream *> playing_;
     std::unordered_map<std::string, Loop> loops_;

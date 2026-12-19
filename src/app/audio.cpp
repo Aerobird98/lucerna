@@ -12,23 +12,51 @@ namespace {
 constexpr size_t kVoices = 16;
 // A loop is fed its file at the most this many times a frame.
 constexpr int kRefills = 64;
+// How long until a device that was not there is asked for again, in
+// milliseconds.
+constexpr Uint64 kRetry = 1000;
 
 }  // namespace
 
 Audio::~Audio() {
     for (SDL_AudioStream *stream : playing_) SDL_DestroyAudioStream(stream);
-    for (auto &[name, loop] : loops_) SDL_DestroyAudioStream(loop.stream);
+    for (auto &[name, loop] : loops_) {
+        if (loop.stream != nullptr) SDL_DestroyAudioStream(loop.stream);
+    }
     if (device_ != 0) SDL_CloseAudioDevice(device_);
     for (auto &[name, clip] : clips_) SDL_free(clip.data);
-    if (tried_) SDL_QuitSubSystem(SDL_INIT_AUDIO);
+    if (started_) SDL_QuitSubSystem(SDL_INIT_AUDIO);
 }
 
 bool Audio::open() {
-    if (tried_) return device_ != 0;
-    tried_ = true;
-    if (!SDL_InitSubSystem(SDL_INIT_AUDIO)) return false;
-    device_ = SDL_OpenAudioDevice(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, nullptr);
+    if (device_ != 0) return true;
+    // Not for ever given up on: a phone may have no device to give when
+    // the game starts and one a moment later. Asked again, but not every
+    // frame.
+    Uint64 now = SDL_GetTicks();
+    if (now < next_) return false;
+    next_ = now + kRetry;
+    if (!started_) started_ = SDL_InitSubSystem(SDL_INIT_AUDIO);
+    if (started_) device_ = SDL_OpenAudioDevice(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, nullptr);
+    if (device_ == 0 && !told_) {
+        told_ = true;
+        std::cerr << "sound: " << SDL_GetError() << "\n";
+    }
     return device_ != 0;
+}
+
+bool Audio::attach(Loop &loop) {
+    if (loop.stream != nullptr) return true;
+    if (!open()) return false;
+    loop.stream = SDL_CreateAudioStream(&loop.clip->spec, nullptr);
+    if (loop.stream == nullptr) return false;
+    SDL_SetAudioStreamGain(loop.stream, static_cast<float>(loop.gain));
+    if (!SDL_BindAudioStream(device_, loop.stream)) {
+        SDL_DestroyAudioStream(loop.stream);
+        loop.stream = nullptr;
+        return false;
+    }
+    return true;
 }
 
 const Audio::Clip *Audio::clip(const std::string &file) {
@@ -92,25 +120,25 @@ void Audio::loop(const std::string &file, double volume, double fade) {
     }
     auto found = loops_.find(file);
     if (found == loops_.end()) {
-        if (volume <= 0 || !open()) return;
+        if (volume <= 0) return;
         const Clip *known = clip(file);
         if (known == nullptr) return;
+        // Kept even with no device to play it on: update gives it its
+        // stream once there is one.
         Loop loop;
         loop.clip = known;
-        loop.stream = SDL_CreateAudioStream(&known->spec, nullptr);
-        if (loop.stream == nullptr) return;
         loop.gain = fade > 0 ? 0 : volume;
-        SDL_SetAudioStreamGain(loop.stream, static_cast<float>(loop.gain));
-        if (!SDL_BindAudioStream(device_, loop.stream)) {
-            SDL_DestroyAudioStream(loop.stream);
-            return;
-        }
-        feed(loop);
+        if (attach(loop)) feed(loop);
         found = loops_.emplace(file, loop).first;
     }
     Loop &loop = found->second;
     loop.target = volume;
     loop.speed = fade > 0 ? std::abs(loop.target - loop.gain) / fade : 0;
+}
+
+size_t Audio::sounding() const {
+    return static_cast<size_t>(
+        std::count_if(loops_.begin(), loops_.end(), [](const auto &entry) { return entry.second.stream != nullptr; }));
 }
 
 void Audio::update() {
@@ -122,13 +150,13 @@ void Audio::update() {
         if (loop.gain != loop.target) {
             double step = loop.speed > 0 ? loop.speed * seconds : 1;
             loop.gain = loop.gain < loop.target ? std::min(loop.target, loop.gain + step) : std::max(loop.target, loop.gain - step);
-            SDL_SetAudioStreamGain(loop.stream, static_cast<float>(loop.gain));
+            if (loop.stream != nullptr) SDL_SetAudioStreamGain(loop.stream, static_cast<float>(loop.gain));
         }
         if (loop.gain <= 0 && loop.target <= 0) {
-            SDL_DestroyAudioStream(loop.stream);
+            if (loop.stream != nullptr) SDL_DestroyAudioStream(loop.stream);
             return true;
         }
-        feed(loop);
+        if (attach(loop)) feed(loop);
         return false;
     });
     std::erase_if(playing_, [](SDL_AudioStream *stream) {
