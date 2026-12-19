@@ -403,6 +403,15 @@ what happened.
 
 ```nox
 // tests/tutorial/6_fighting.nox, in part
+// One step, for anyone.
+class Walk {
+  var dx, dy;
+
+  fun init(self, dx, dy) {
+    self.dx = dx;
+    self.dy = dy;
+  }
+
   fun perform(self, game, actor) {
     var x = actor.x + self.dx;
     var y = actor.y + self.dy;
@@ -414,7 +423,10 @@ what happened.
     return turn.succeed();
   }
 }
+```
 
+```nox
+// tests/tutorial/6_fighting.nox, in part
 // Walking into someone attacks it.
 class Attack {
   var target;
@@ -432,15 +444,31 @@ class Attack {
     return turn.succeed();
   }
 }
-
 ```
 
 The game keeps the news, with a capital at the start:
 
 ```nox
 // tests/tutorial/6_fighting.nox, in part
+class Game {
+  var hero, creatures;
+  var news = "";
+
+  fun init(self, hero, creatures) {
+    self.hero = hero;
+    self.creatures = creatures;
+  }
+
   // A line of news, starting with a capital.
   fun tell(self, text) { self.news = text[0]->upper() .. text[1:]; }
+
+  fun at(self, x, y) {
+    for creature in self.creatures {
+      if creature.x == x and creature.y == y { return creature; }
+    }
+    return nil;
+  }
+}
 ```
 
 The whole step is [6_fighting.nox](../tests/tutorial/6_fighting.nox).
@@ -472,7 +500,8 @@ You killed the rat.
 A torch hangs over every room, and the hero carries a lamp. `rl.light`
 spreads coloured light from each, stopped by walls. `rl.fov` with that
 light sees far only what is lit. `screen.shade` then tints every cell by
-the light that falls on it.
+the light that falls on it. Drawing has grown, so it moves into a
+function of its own.
 
 ```nox
 // tests/tutorial/7_light.nox, in part
@@ -482,26 +511,35 @@ var torches = for room in level.rooms { [room.x + room.width \ 2, room.y - 1, 6,
 
 ```nox
 // tests/tutorial/7_light.nox, in part
-  draw = fun() {
-    screen.clear();
-    // The torches and the hero's own lamp. Far off, the hero sees only
-    // what is lit; the cell next to it, always.
-    var lamp = [hero.x, hero.y, 4, "#ffe8c8"];
-    var light = rl.light(walls, torches->copy()->push(lamp));
-    var seen = rl.fov(walls, hero.x, hero.y, 20, light.brightness, 0.3, 1);
-    for y in range(ROWS) {
-      for x in range(COLS) {
-        if seen->get(x, y) == 1 { known->set(x, y, 1); }
-        if known->get(x, y) == 1 {
-          def colour = if seen->get(x, y) == 1 { "#998a71" } else { "#4a443a" };
-          screen.put(x, y, GLYPHS[level.tiles->get(x, y)], colour);
-        }
+// Draws what the hero sees and remembers, in the light there is.
+fun draw() {
+  screen.clear();
+  // The torches and the hero's own lamp. Far off, the hero sees only
+  // what is lit; the cell next to it, always.
+  var lamp = [hero.x, hero.y, 4, "#ffe8c8"];
+  var light = rl.light(walls, torches->copy()->push(lamp));
+  var seen = rl.fov(walls, hero.x, hero.y, 20, light.brightness, 0.3, 1);
+  for y in range(ROWS) {
+    for x in range(COLS) {
+      if seen->get(x, y) == 1 { known->set(x, y, 1); }
+      if known->get(x, y) == 1 {
+        def colour = if seen->get(x, y) == 1 { "#998a71" } else { "#4a443a" };
+        screen.put(x, y, GLYPHS[level.tiles->get(x, y)], colour);
       }
     }
-    for torch in torches {
-      if seen->get(torch[0], torch[1]) == 1 { screen.put(torch[0], torch[1], "*", "#ffffff"); }
+  }
+  for torch in torches {
+    if seen->get(torch[0], torch[1]) == 1 { screen.put(torch[0], torch[1], "*", "#ffffff"); }
+  }
+  screen.shade(0, 0, COLS, ROWS, light, 0, 0, seen);
+  for creature in game.creatures {
+    if seen->get(creature.x, creature.y) == 1 {
+      screen.put(creature.x, creature.y, creature.glyph, creature.colour);
     }
-    screen.shade(0, 0, COLS, ROWS, light, 0, 0, seen);
+  }
+  screen.print(0, ROWS, game.news, "#d8d0c0");
+
+}
 ```
 
 Dark corners now stay dark, and torches show from afar
@@ -550,29 +588,39 @@ fun restore(data) {
 // After F5 the scripts start again from the top: go on where they were.
 var kept = screen.kept();
 if kept != nil { restore(kept); }
+
+def STEPS = [up = [0, -1], down = [0, 1], left = [-1, 0], right = [1, 0]];
+```
+
+```nox
+// tests/tutorial/8_saving.nox, in part
+// A key: an arrow is a step; s saves, l loads.
+fun pressed(name) {
+  if name == "escape" { screen.quit(); }
+  if name == "s" {
+    store.write("lantern.save", json.encode(saved()));
+    game->tell("Saved.");
+  }
+  if name == "l" {
+    var text = store.read("lantern.save");
+    if text != nil {
+      restore(json.decode(text));
+      game->tell("Loaded.");
+    }
+  }
+  var step = STEPS[name];
+  if step != nil { hero.order = Walk(step[0], step[1]); }
+}
 ```
 
 ```nox
 // tests/tutorial/8_saving.nox, in part
 screen.run([
-  key = fun(name) {
-    if name == "escape" { screen.quit(); }
-    if name == "s" {
-      store.write("lantern.save", json.encode(saved()));
-      game->tell("Saved.");
-    }
-    if name == "l" {
-      var text = store.read("lantern.save");
-      if text != nil {
-        restore(json.decode(text));
-        game->tell("Loaded.");
-      }
-    }
-    var step = STEPS[name];
-    if step != nil { hero.order = Walk(step[0], step[1]); }
-  },
+  key = pressed,
   update = fun(seconds) { loop->update(seconds); },
   close = fun() { return saved(); },
+  draw = draw
+]);
 ```
 
 After saving, three steps right, and loading
