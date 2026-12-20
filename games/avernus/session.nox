@@ -255,6 +255,11 @@ class Session {
   fun send(self, name, values) { return self.known.world->send(name, values); }
   // The world of the game as it is now.
   fun now(self) { return self.known->update(self.game); }
+  // The game is left as it stands: nothing in it goes on by itself when
+  // it is come back to.
+  fun still(self) {
+    if self->mine() { self.game->obey("stop", []); }
+  }
   // Whether the game is the player's to play.
   fun mine(self) {
     var game = self.game;

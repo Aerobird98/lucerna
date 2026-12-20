@@ -5,6 +5,10 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.160.1 (2026-12-20)
+
+- Avernus, fixed: the game went on under the title. Every frame took the turns of the game whatever screen was in front, and only a press on the map stopped a hero that went by itself, so one exploring could go on behind the title. The title and the screens it leads to (the seed, the replays, the deeds) are a scene `apart` now (`SCREENS` of `main.nox`): the game takes no commands and no turns under them, only a saved one is caught up with as before, and every way to the title leaves the game as it stands (`Session.still`). What is quiet and what plays the music of the title go by the same mark, so the deeds no longer sound like the dungeon.
+
 ## 0.160.0 (2026-12-20)
 
 - Avernus: how loud the game is, in percent. "Sound" in the menu has a line for all of it, for the sounds (what happens and what a place sounds like) and for the music; a line chosen is ten quieter, off at nought, and full again after that, the same on every device. One of a group is as loud as its own loudness times its group times all (`sounds.LOUD`, `sounds.quieter`; `sound.volume` of the engine is all). The screen's last line chooses where music plays, on the screens or everywhere; music is off at nought, so that choice has no "off". F4 and F6 of the menu and `sounds.set` are gone. The choice is kept as `volume` with the others; one of before to have no sound is not taken over. The menu is a line shorter, so `tests/screens.txt` is written anew; `proofs/inputs.proof` goes through the new screen.
