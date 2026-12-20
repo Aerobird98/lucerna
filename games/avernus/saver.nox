@@ -106,10 +106,16 @@ fun archive(seed, start, actions, what, turns) {
 
 // The deeds ever done, in any game, which the title's list of deeds
 // reads.
-fun deeds() {
+fun done() {
   var list = read(DEEDS);
   if type(list) != "list" { return []; }
   return for key in list { if feats.DEEDS[key] != nil { key } };
+}
+// Every deed there is, in their order, for whoever lists them: [key,
+// name, about, done].
+fun deeds() {
+  var list = done();
+  return for key in feats.ORDER { [key = key, name = feats.DEEDS[key].name, about = feats.DEEDS[key].about, done = key in list] };
 }
 
 // The games ever ended, in numbers: [games, won, deepest, killers =
@@ -155,7 +161,7 @@ def KEEPS = [
   // and no ended game.
   deed = fun(game, about) {
     if game.simulated or game.restoring or game.watching or game.seek != nil { return; }
-    var list = deeds();
+    var list = done();
     if about.deed in list { return; }
     list->push(about.deed);
     store.write(DEEDS, json.encode(list));

@@ -16,9 +16,12 @@ import screen;
 import palette;
 import looks;
 import rules;
-import ui;
 
-def FRAME = ui.FRAME;        // How the screen is laid out.
+// How the screen is laid out: where the map goes on it and how many
+// cells of the level it shows (sidebar, top, width, height). Whoever
+// lays the screen out says so (`fit`).
+var FRAME = nil;
+fun fit(frame) { FRAME = frame; }
 def DARK = rules.pace.dark;  // How bright a cell in sight shows at the least.
 // What a hero who sees things sees, and what one sees from under the water.
 def RAINBOW = [palette.red2, palette.gold3, palette.yellow4, palette.green3, palette.sky3, palette.violet2, palette.magenta2];
@@ -27,7 +30,7 @@ def flicker = rl.rng();
 def WAVES = [palette.blue1, palette.blue2, palette.blue3, palette.blue2];
 
 // The level cell at the top left of what the layout shows of a world
-// (ui.FRAME): the hero is in the middle, but the view does not go past
+// (see fit): the hero is in the middle, but the view does not go past
 // the level's edge. A world with no hero shows from its corner.
 fun camera(world) {
   var hero = world.facts.hero;
@@ -145,4 +148,4 @@ fun draw(world, left, top, width, height, camera, beat) {
   screen.shade(left, top, width, height, [red = world->layer("red"), green = world->layer("green"), blue = world->layer("blue")], camera.x, camera.y, seen, DARK);
 }
 
-return [draw = draw, camera = camera, shown = shown, onLevel = onLevel];
+return [fit = fit, draw = draw, camera = camera, shown = shown, onLevel = onLevel];

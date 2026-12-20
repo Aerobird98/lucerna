@@ -32,6 +32,7 @@ import debug;
 
 // The screen, as the layout in use has it (see ui.INPUTS and arrange).
 def shape = ui.FRAME;  // How the screen is laid out (set by arrange).
+view.fit(shape);
 // What the play gives: the game and the hero, and what both sides name.
 def Game = play.Game;
 def Hero = play.Hero;
@@ -452,10 +453,7 @@ fun go(mx, my) {
 // The creatures in sight, as the world lists them; and whether the hero
 // stands on the stairs.
 fun sighted() { return for thing in now().things { if thing.kind == "monster" and thing.seen { thing } }; }
-fun onStairs() {
-  var w = now();
-  return w->name(w->layer("tile")->get(game.hero.x, game.hero.y)) == level.TILES[level.STAIRS].key;
-}
+fun onStairs() { return now().facts.place.onStairs; }
 
 // Aims at the nearest monster in sight, the awake ones first; at the hero
 // when there is none.
@@ -766,7 +764,7 @@ def SCREENS = [
   // What the hero knows of the kinds of things, and one of them.
   known = [key = fun(name) {
     var i = ui.picked(name);
-    if i != nil { menu = [mode = "kind", kind = ui.kinds()[i], page = menu.page]; }
+    if i != nil and i < #now().facts.kinds { menu = [mode = "kind", kind = i, page = menu.page]; }
   }, draw = fun(at) { ui.known(now(), menu, at.left, at.top, at.width); }],
   kind = [back = "known", key = fun(name) { return; }, draw = fun(at) { ui.known(now(), menu, at.left, at.top, at.width); }],
   moves = [key = fun(name) {
@@ -1110,39 +1108,6 @@ fun simulate() {
   }
 }
 
-// What is heard over the ambience, by what is near the hero: fire, deep
-// water, and its own heart when little life is left (rules.pace.heard).
-// Worked out again when the hero's turn or place has changed.
-var listened = nil;
-fun listen(quiet) {
-  if quiet or game.over or game.won {
-    if listened != nil {
-      for name in ["fire", "lapping", "heart"] { sounds.layer(name, 0); }
-      listened = nil;
-    }
-    return;
-  }
-  var hero = game.hero;
-  var map = game.level;
-  var key = "%(hero.turns),%(hero.x),%(hero.y),%(hero.hp),%(map.depth)";
-  if key == listened { return; }
-  listened = key;
-  var heard = rules.pace.heard;
-  var fire = math.inf;
-  var water = math.inf;
-  var reach = math.max(heard.fire, heard.water);
-  for y in range(math.max(0, hero.y - reach), math.min(map.height, hero.y + reach + 1)) {
-    for x in range(math.max(0, hero.x - reach), math.min(map.width, hero.x + reach + 1)) {
-      var far = level.steps(hero.x, hero.y, x, y);
-      if far < fire and map.fire[y * map.width + x] != nil { fire = far; }
-      if far < water and map->tile(x, y) == level.DEEP { water = far; }
-    }
-  }
-  sounds.layer("fire", 1 - fire / heard.fire);
-  sounds.layer("lapping", 1 - water / heard.water);
-  sounds.layer("heart", if hero.hp <= hero.maxHp * heard.heart { 1 } else { 0 });
-}
-
 fun update(seconds) {
   shimmer += seconds;
   if simulation != nil {
@@ -1160,8 +1125,9 @@ fun update(seconds) {
   // What the place sounds like: by the mood of the level, but not on the
   // title screen, at the end, or while a saved game is caught up with.
   var quiet = game.restoring or (menu != nil and menu.mode in ["title", "seed", "replays", "ending"]);
-  sounds.ambience(if quiet { nil } else { level.MOODS[game.level.mood].ambience });
-  listen(quiet);
+  sounds.ambience(if quiet { nil } else { now().facts.place.ambience });
+  // And what is near the hero, over it.
+  sounds.near(if quiet or game.over or game.won { nil } else { now() });
   // And the music of the screens that have one.
   // and, for who chose it, of the dungeon by its depth.
   if menu != nil and menu.mode == "ending" {
@@ -1169,7 +1135,7 @@ fun update(seconds) {
   } else if menu != nil and menu.mode in ["title", "seed", "replays"] {
     sounds.music("title", false);
   } else {
-    sounds.music(if quiet { nil } else { sounds.under(game.level.depth) }, true);
+    sounds.music(if quiet { nil } else { sounds.under(now().facts.place.depth) }, true);
   }
   // The end of a game is a screen like the others.
   if (game.over or game.won) and not game.watching and not game.restoring and menu == nil { menu = [mode = "ending"]; }

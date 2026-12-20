@@ -3,11 +3,8 @@
 import palette;
 import screen;
 import math;
-import items;
 import looks;
-import moves as movesData;
 import texts;
-import deeds;
 
 // Text broken into lines of at most width.
 fun wrap(text, width) {
@@ -934,35 +931,22 @@ fun pack(world, menu, x, y, width) {
   box(x, y, width, lines, menu, nil);
 }
 
-// What there is to learn of: the kinds of items one has to try to know,
-// in the order of items.KINDS.
-def LEARNED = ["potion", "scroll", "staff", "wand", "ring"];
-fun kinds() { return for key, kind in items.KINDS { if kind.category in LEARNED { key } }; }
-// A kind by its full name, as one who knows it calls it.
-fun kindName(key) {
-  var kind = items.KINDS[key];
-  return match kind.category {
-    "potion" { texts.fill("naming.potion.known", [kind = kind.name]) }
-    "scroll" { texts.fill("naming.scroll.known", [kind = kind.name]) }
-    "staff" { texts.fill("naming.staff.known", [kind = kind.name]) }
-    "wand" { texts.fill("naming.wand.known", [kind = kind.name]) }
-  } else { texts.fill("naming.ring.known", [kind = kind.name]) };
-}
 // What the hero knows of them: the kinds, those known bright;
-// or one of them (menu.kind) and what it does, if that is known.
+// or one of them (menu.kind, its place among them) and what it does, if
+// that is known.
 fun known(world, menu, x, y, width) {
-  var learned = world.facts.learned;
+  var all = world.facts.kinds;
   var lines = [];
   if menu.mode == "kind" {
-    lines->push([texts.capital(kindName(menu.kind)), palette.white]);
+    var one = all[menu.kind];
+    lines->push([texts.capital(one.name), palette.white]);
     lines->push(["", nil]);
-    for line in wrap(if menu.kind in learned { items.KINDS[menu.kind].about } else { texts.get("known.not") }, width) { lines->push([line, palette.grey2]); }
+    for line in wrap(if one.known { one.about } else { texts.get("known.not") }, width) { lines->push([line, palette.grey2]); }
   } else {
-    var all = kinds();
-    var count = #(for key in all { if key in learned { key } });
+    var count = #(for one in all { if one.known { one } });
     lines->push([texts.fill("known.title", [known = count, all = #all]), palette.white]);
     lines->push(["", nil]);
-    for key in all { lines->push([kindName(key), if key in learned { palette.grey4 } else { palette.grey2 }, LETTER, nil, true]); }
+    for one in all { lines->push([one.name, if one.known { palette.grey4 } else { palette.grey2 }, LETTER, nil, true]); }
   }
   box(x, y, width, lines, menu, nil);
 }
@@ -972,18 +956,17 @@ fun known(world, menu, x, y, width) {
 fun moves(world, menu, x, y, width) {
   var known = world.facts.moves;
   var lines = [[texts.get("moves.title"), palette.white], [texts.get("moves.hint"), palette.grey3]];
-  lines->push([texts.fill("moves.slots", [used = #known.slots, slots = movesData.SLOTS]), palette.indigo2]);
+  lines->push([texts.fill("moves.slots", [used = #known.slots, slots = known.places]), palette.indigo2]);
   lines->push(["", nil]);
   if #known.known == 0 { lines->push([texts.get("moves.none"), palette.grey2]); }
   for one in known.known {
-    var move = movesData.MOVES[one.key];
     var slot = known.slots->find(one.key);
     var used = if slot != nil { texts.fill("moves.inUse", [slot = slot + 1]) } else { "" };
-    var name = texts.sentences([move.name, used]);
-    var line = if one.wait == 0 { texts.fill("moves.line", [name = name, about = move.yours]) } else { texts.fill("moves.waiting", [name = name, turns = one.wait, about = move.yours]) };
+    var name = texts.sentences([one.name, used]);
+    var line = if one.wait == 0 { texts.fill("moves.line", [name = name, about = one.about]) } else { texts.fill("moves.waiting", [name = name, turns = one.wait, about = one.about]) };
     lines->push([line, if slot != nil { palette.white } else { palette.grey3 }, LETTER]);
   }
-  var seen = for one in known.watched { texts.fill("moves.watched", [name = movesData.MOVES[one.key].name, seen = one.seen, learn = movesData.MOVES[one.key].learn]) };
+  var seen = for one in known.watched { texts.fill("moves.watched", [name = one.name, seen = one.seen, learn = one.learn]) };
   if #seen > 0 {
     lines->push(["", nil]);
     lines->push([texts.fill("moves.seen", [list = seen->join(", ")]), palette.slate2]);
@@ -1057,15 +1040,14 @@ fun replays(menu, cols, rows, saved, gone) {
   box((cols - width) \ 2, math.max(1, (rows - tall) \ 2), width, lines, menu, nil);
 }
 
-// The deeds there are: those ever done (`done`) bright, the others dim;
-// and the games ever ended in numbers (`all`: see saver.record).
-fun deedsScreen(menu, cols, rows, done, all) {
+// The deeds there are (`feats`: see saver.deeds): those ever done bright,
+// the others dim; and the games ever ended in numbers (`all`: see
+// saver.record).
+fun deedsScreen(menu, cols, rows, feats, all) {
   cover(cols, rows);
-  var lines = [[texts.fill("title.deedsDone", [done = #done, all = #deeds.ORDER]), palette.white], ["", nil]];
-  for key in deeds.ORDER {
-    var deed = deeds.DEEDS[key];
-    lines->push([texts.fill("title.deed", [name = deed.name, about = deed.about]), if key in done { palette.gold3 } else { palette.grey2 }]);
-  }
+  var done = #(for deed in feats { if deed.done { deed } });
+  var lines = [[texts.fill("title.deedsDone", [done = done, all = #feats]), palette.white], ["", nil]];
+  for deed in feats { lines->push([texts.fill("title.deed", [name = deed.name, about = deed.about]), if deed.done { palette.gold3 } else { palette.grey2 }]); }
   // And the games ever ended, in numbers.
   if all.games > 0 {
     lines ..= [["", nil], [texts.fill("title.games", [games = all.games, won = all.won]), palette.grey3], [texts.fill("title.deepest", [depth = all.deepest]), palette.grey3]];
@@ -1287,7 +1269,7 @@ fun ending(world, menu, x, y) {
   }
   if #end.deeds > 0 {
     lines ..= [["", nil], [texts.get("ending.deeds"), palette.grey3]];
-    for key in end.deeds { lines->push([deeds.DEEDS[key].name, palette.gold3]); }
+    for deed in end.deeds { lines->push([deed.name, palette.gold3]); }
   }
   // No way back from here: the box ends in what to do next instead.
   var next = if menu != nil { [[texts.get("ending.again"), palette.indigo2, "n", signed("n", ">")], [texts.get("common.replay"), palette.indigo2, "r", signed("r", "«")], [texts.get("common.leave"), palette.indigo2, "q", signed("q", "←")]] } else { false };
@@ -1298,7 +1280,7 @@ fun ending(world, menu, x, y) {
 }
 
 return [
-  FRAME = FRAME, arrange = arrange, arranged = arranged, INPUTS = INPUTS, fits = fits, replayCommands = replayCommands, aimCommands = aimCommands, moves = moves, pause = pause, title = title, replays = replays, seed = seed, focused = focused, focusOn = focusOn, focusOff = focusOff, focusKey = focusKey, focusMove = focusMove, focusDraw = focusDraw, used = used, played = played, kind = kind, PAD = PAD, cover = cover, height = height, helpScreen = helpScreen, pointed = pointed, choice = choice, choices = choices, scrolled = scrolled, paged = paged, picked = picked, kinds = kinds,
+  FRAME = FRAME, arrange = arrange, arranged = arranged, INPUTS = INPUTS, fits = fits, replayCommands = replayCommands, aimCommands = aimCommands, moves = moves, pause = pause, title = title, replays = replays, seed = seed, focused = focused, focusOn = focusOn, focusOff = focusOff, focusKey = focusKey, focusMove = focusMove, focusDraw = focusDraw, used = used, played = played, kind = kind, PAD = PAD, cover = cover, height = height, helpScreen = helpScreen, pointed = pointed, choice = choice, choices = choices, scrolled = scrolled, paged = paged, picked = picked,
   COMMANDS = COMMANDS, targets = targets, sideCommands = sideCommands, waiting = waiting, replayBar = replayBar,
   begin = begin, hit = hit,
   LISTED = LISTED, latest = latest, parts = parts, least = least, pack = pack, aiming = aiming, messages = messages, ending = ending, sheet = sheet, deedsScreen = deedsScreen, known = known];
