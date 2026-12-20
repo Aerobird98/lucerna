@@ -340,10 +340,8 @@ class Game {
     self.hero = Hero();
     self.heroes = [self.hero];
     self.hero.lore = self.lore;
-    self.hero.weapon = self->give(self.hero, items.Item("dagger"));
-    self.hero.armour = self->give(self.hero, items.Item("leather"));
-    self.hero.weapon.revealed = true;  // The hero's own: plain, and known.
-    self.hero.armour.revealed = true;
+    self->outfit(self.hero, rules.hero.starts);
+    for item in self.hero.backpack { item.revealed = true; }  // The hero's own: plain, and known.
     if start != nil and type(start.items) == "list" {
       for key in start.items {
         if items.KINDS[key] != nil {
@@ -585,6 +583,43 @@ class Game {
     return item;
   }
 
+  // A thing in an actor's pack goes to its place if that is empty: the
+  // hand ("hold"), the body ("wear"), what one shoots with ("shoot"), the
+  // quiver ("quiver"). Says which, or nil if to none. (A ring is put on
+  // by choice.)
+  fun ready(self, actor, held) {
+    var place = nil;
+    if held.kind.shoots != nil {
+      if actor.ranged == nil {
+        actor.ranged = held;
+        place = "shoot";
+      }
+    } else if held.kind.category == "weapon" and held.kind.thrown == nil and actor.weapon == nil {
+      actor.weapon = held;
+      place = "hold";
+    } else if held.kind.category == "armour" and actor.armour == nil {
+      actor.armour = held;
+      place = "wear";
+    } else if held.kind.category == "ammo" and actor.quiver == nil and (actor.ranged == nil or items.fits(held, actor.ranged)) {
+      actor.quiver = held;
+      place = "quiver";
+    }
+    if place != nil { stats.refresh(actor); }
+    return place;
+  }
+
+  // What an actor sets out with (`starts`: each a key of items.KINDS, or
+  // a list of keys to take one of by chance, and how many): in its pack,
+  // and ready where there is a place for it. The hero's is in the rules
+  // (rules.hero.starts), a monster's with its breed (monsters.BREEDS).
+  fun outfit(self, actor, starts) {
+    for start in starts {
+      var own = items.Item(if type(start[0]) == "list" { self.dice->pick(start[0]) } else { start[0] });
+      if own.kind.count != nil { own.count = start[1]; }
+      self->ready(actor, self->give(actor, own));
+    }
+  }
+
   fun take(self, actor, item) {
     actor.backpack = for other in actor.backpack { if other != item { other } };
     if actor.quiver == item { actor.quiver = nil; }
@@ -699,28 +734,9 @@ class Game {
     }
     var held = self->give(actor, item);
     self.items = for other in self.items { if other != item { other } };
-    // It goes to its place if that is empty: the hand, the body, what
-    // one shoots with, the quiver. (A ring is put on by choice.)
-    var ready = "";
-    if held.kind.shoots != nil {
-      if actor.ranged == nil {
-        actor.ranged = held;
-        ready = texts.get("message.pickUp.shoot");
-      }
-    } else if held.kind.category == "weapon" and held.kind.thrown == nil and actor.weapon == nil {
-      actor.weapon = held;
-      ready = texts.get("message.pickUp.hold");
-    } else if held.kind.category == "armour" and actor.armour == nil {
-      actor.armour = held;
-      ready = texts.get("message.pickUp.wear");
-    } else if held.kind.category == "ammo" and actor.quiver == nil and (actor.ranged == nil or items.fits(held, actor.ranged)) {
-      actor.quiver = held;
-      ready = texts.get("message.pickUp.quiver");
-    }
-    if ready != "" {
-      stats.refresh(actor);
-      self->wear(actor, held);
-    }
+    var place = self->ready(actor, held);
+    var ready = if place == nil { "" } else { texts.get("message.pickUp.%(place)") };
+    if place != nil { self->wear(actor, held); }
     if actor == self.hero {
       var burdened = if actor.load > actor.strength { texts.get("message.pickUp.burdened") } else { "" };
       self.log->add(texts.sentences([texts.fill("message.pickUp.you", [item = held->name(self.lore), place = ui.label(actor.backpack->find(held))]), ready, burdened]));
