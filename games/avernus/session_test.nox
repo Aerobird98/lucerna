@@ -96,6 +96,24 @@ fun testAStepBackIsTheGameBeforeTheLastAction() {
   assert(not played(0)->back(), "a way back in a game not begun");
 }
 
+fun testAGameLeftStandsStill() {
+  var table = played(0);
+  table->offer();
+  table->send("explore", []);
+  table->obey();
+  assert(table.game.hero.pilot != nil, "no exploring");
+  table->still();
+  assert(table.game.hero.pilot == nil, "a game left goes on exploring");
+  var turns = table.game.hero.turns;
+  for i in range(5) { table->advance(10); }
+  assert(table.game.hero.turns == turns, "a game left went on by itself");
+  // One watched is not the player's to stop.
+  var watched = played(3);
+  watched->watchReplay();
+  watched->still();
+  assert(watched.game.watching, "a replay left was no replay any more");
+}
+
 fun testWhatHappensIsToldOnlyOfTheGamePlayed() {
   var table = played(0);
   var other = played(0);

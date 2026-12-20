@@ -1100,7 +1100,7 @@ fun deedsScreen(menu, cols, rows, feats, all) {
   if all.games > 0 {
     lines ..= [["", nil], [texts.fill("title.games", [games = all.games, won = all.won]), palette.grey3], [texts.fill("title.deepest", [depth = all.deepest]), palette.grey3]];
     var worst = nil;
-    for cause in all.causes { if worst == nil or cause.count > worst.count { worst = cause; } }
+    for key, cause in all.causes { if worst == nil or cause.count > worst.count { worst = cause; } }
     if worst != nil { lines->push([texts.fill("title.killer", [killer = worst.by, count = worst.count]), palette.grey3]); }
   }
   // Where they do not all fit, the empty lines go.

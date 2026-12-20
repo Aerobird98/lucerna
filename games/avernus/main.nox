@@ -356,7 +356,8 @@ def FOCUS_STICK = [pad_left = [-1, 0], pad_right = [1, 0]];
 // same as its key) unless `list` is false, in pages where it is long,
 // and back leaves it: for the map, for the screen `back` names, or as
 // the function `back` is says (one that `quits` leaves the game: the
-// mouse does not). `key` gets what is left: the key of a line, as it
+// mouse does not). One that is `apart` is no screen of the game:
+// the title and what it leads to, under which the game does not go on. `key` gets what is left: the key of a line, as it
 // is written; `command` the commands a screen has of its own. `draw` puts it on the
 // screen, given where a screen goes (`at`: left, top, width, middle,
 // and the description of what the pointer is on); one that is `small`
@@ -367,7 +368,7 @@ def FOCUS_STICK = [pad_left = [-1, 0], pad_right = [1, 0]];
 def SCREENS = [
   // A new game: digits are its seed, and enter begins it; with no seed
   // given, any dungeon.
-  seed = [list = false, back = fun() {
+  seed = [apart = true, list = false, back = fun() {
     ui.focusOff();
     toTitle();
   }, key = fun(name) {
@@ -443,7 +444,7 @@ def SCREENS = [
     }
     return;
   }, small = true, map = true, draw = fun(at) { ui.ending(now(), menu, shape.sidebar + shape.width \ 2, shape.top + shape.height \ 2); }],
-  title = [quits = true, back = leave, key = fun(name) {
+  title = [apart = true, quits = true, back = leave, key = fun(name) {
     match name {
       "c" { if saved { menu = nil; } }
       "n" {
@@ -464,9 +465,9 @@ def SCREENS = [
     ui.title(menu, shape.cols, shape.rows, saved, saved or #gone > 0);
   }],
   // The deeds there are, and which were ever done.
-  deeds = [back = fun() { toTitle(); }, key = fun(name) { return; }, draw = fun(at) { ui.deedsScreen(menu, shape.cols, shape.rows, saver.deeds(), saver.record()); }],
+  deeds = [apart = true, back = fun() { toTitle(); }, key = fun(name) { return; }, draw = fun(at) { ui.deedsScreen(menu, shape.cols, shape.rows, saver.deeds(), saver.record()); }],
   // Which game to watch: the one that was left, or one gone by.
-  replays = [back = fun() { toTitle(); }, key = fun(name) {
+  replays = [apart = true, back = fun() { toTitle(); }, key = fun(name) {
     var at = if #name == 1 { "abcdefghijklmnopqrstuvwxyz"->find(name) } else { nil };
     if at == nil { return; }
     if saved {
@@ -488,7 +489,7 @@ def SCREENS = [
         current.game->save();
         saved = true;
         gone = saver.past();
-        menu = [mode = "title", cursor = 0];
+        toTitle();
       }
       "h" { menu = [mode = "help", page = 0]; }
       "c" { menu = [mode = "controls", page = 0, cursor = 0]; }
@@ -683,8 +684,11 @@ fun menuKey(name) {
 var pressing = false;  // A button in focus is being pressed.
 
 // Back to the title: with the game that was left to go on with, if
-// there is one.
-toTitle = fun() { menu = [mode = "title", cursor = 0]; };
+// there is one, as it stands.
+toTitle = fun() {
+  current->still();
+  menu = [mode = "title", cursor = 0];
+};
 
 fun key(name) {
   // Restoring, the game takes no keys; the screens over it do (the title,
@@ -958,10 +962,14 @@ fun update(seconds) {
   if titled { backdrop.update(seconds); }
   wasTitled = titled;
   current->attend();
-  current->obey();
-  // What the place sounds like: by the mood of the level, but not on the
-  // title screen, at the end, or while a saved game is caught up with.
-  var quiet = current.game.restoring or (menu != nil and menu.mode in ["title", "seed", "replays", "ending"]);
+  // The title and the screens of it are a scene apart: the game does not
+  // go on under them, only a saved one is caught up with.
+  var apart = menu != nil and SCREENS[menu.mode].apart == true;
+  var live = not apart or current.game.restoring;
+  if live { current->obey(); }
+  // What the place sounds like: by the mood of the level, but not apart
+  // from the game, at its end, or while a saved game is caught up with.
+  var quiet = current.game.restoring or apart or (menu != nil and menu.mode == "ending");
   sounds.ambience(if quiet { nil } else { now().facts.place.ambience });
   // And what is near the hero, over it.
   sounds.near(if quiet or current.game.over or current.game.won { nil } else { now() });
@@ -969,7 +977,7 @@ fun update(seconds) {
   // and, for who chose it, of the dungeon by its depth.
   if menu != nil and menu.mode == "ending" {
     sounds.music(if current.game.won { "win" } else { "death" }, false);
-  } else if menu != nil and menu.mode in ["title", "seed", "replays"] {
+  } else if apart {
     sounds.music("title", false);
   } else {
     sounds.music(if quiet { nil } else { sounds.under(now().facts.place.depth) }, true);
@@ -977,7 +985,7 @@ fun update(seconds) {
   // The end of a game is a screen like the others.
   if (current.game.over or current.game.won) and not current.game.watching and not current.game.restoring and menu == nil { menu = [mode = "ending"]; }
   // Where Step Back went: before the hero's last action.
-  if current->advance(seconds) { debug.break(); }
+  if live and current->advance(seconds) { debug.break(); }
 }
 
 fun draw() {

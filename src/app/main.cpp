@@ -175,52 +175,65 @@ Keys keysLaidOut() {
     return keys;
 }
 
-// A button of the error screen: the columns of its row it takes, and
-// what it does ("reload", "save", "quit").
+// A button of the error screen: the cells it takes (columns from `from`
+// up to `to`, rows from `top` up to `bottom`), and what it does
+// ("reload", "save", "quit").
 struct ErrorButton {
-    int from, to;
+    int from, to, top, bottom;
     std::string action;
 };
-constexpr int kErrorButtons = 2;  // The row of the buttons.
 
-// Fills the grid with the script's error, a line of it per row, under
-// the buttons of what can be done (for a finger as for keys) and a note
-// on where its proof is; gives the buttons.
-std::vector<ErrorButton> showError(Grid &grid, const std::string &error, const std::string &note) {
+// Fills the grid with the script's error, under the buttons of what can
+// be done and a note on where its proof is; gives the buttons. Whatever
+// the grid is, nothing is cut: a button that has no room beside the last
+// goes under it, and a line longer than the grid goes on in the next row.
+// For a finger a button is three rows high, as a game's are.
+std::vector<ErrorButton> showError(Grid &grid, const std::string &error, const std::string &note, bool touch) {
     Color red = Color::fromHex(0xff6060);
     Color text = Color::fromHex(0xe0e0e0);
     Color button = Color::fromHex(0x402020);
     grid.clear(Color::fromHex(0x200808));
-    grid.print(1, 0, decodeUtf8("The script failed."), red);
+    int row = 0;
+    // A text from the row on, a line of it a row, wrapped to the grid.
+    auto write = [&](const std::string &words, Color color) {
+        std::size_t width = static_cast<std::size_t>(std::max(grid.cols() - 2, 1));
+        std::size_t start = 0;
+        while (start <= words.size() && row < grid.rows()) {
+            std::size_t end = words.find('\n', start);
+            if (end == std::string::npos) end = words.size();
+            std::u32string line = decodeUtf8(std::string_view(words).substr(start, end - start));
+            for (std::size_t at = 0; at < line.size() || at == 0; at += width) {
+                if (row >= grid.rows()) break;
+                grid.print(1, row++, std::u32string_view(line).substr(at, width), color);
+                if (line.empty()) break;
+            }
+            start = end + 1;
+        }
+    };
+    write("The script failed.", red);
+    row++;
     std::vector<ErrorButton> buttons;
+    int high = touch ? 3 : 1;
     int x = 1;
     for (auto [label, action] : {std::pair{" Load again (F5) ", "reload"}, std::pair{" Save the proof (S) ", "save"},
                                  std::pair{" Quit (Esc) ", "quit"}}) {
         std::u32string shown = decodeUtf8(label);
         int width = static_cast<int>(shown.size());
-        grid.print(x, kErrorButtons, shown, red, button);
-        buttons.push_back({x, x + width, action});
+        if (x > 1 && x + width > grid.cols() - 1) {
+            x = 1;
+            row += high + 1;
+        }
+        for (int y = row; y < row + high; y++) grid.print(x, y, std::u32string(shown.size(), U' '), red, button);
+        grid.print(x, row + high / 2, shown, red, button);
+        buttons.push_back({x, x + width, row, row + high, action});
         x += width + 2;
     }
-    int row = 4;
+    row += high + 1;
     if (!note.empty()) {
-        grid.print(1, row, decodeUtf8(note), red);
-        row += 2;
+        write(note, red);
+        row++;
     }
-    std::size_t start = 0;
-    while (start < error.size() && row < grid.rows()) {
-        std::size_t end = error.find('\n', start);
-        if (end == std::string::npos) end = error.size();
-        std::u32string line = decodeUtf8(std::string_view(error).substr(start, end - start));
-        // Wrap what does not fit.
-        std::size_t width = static_cast<std::size_t>(std::max(grid.cols() - 2, 1));
-        for (std::size_t at = 0; at < line.size() || at == 0; at += width) {
-            if (row >= grid.rows()) break;
-            grid.print(1, row++, std::u32string_view(line).substr(at, width), text);
-            if (line.empty()) break;
-        }
-        start = end + 1;
-    }
+    write(error, text);
     return buttons;
 }
 
@@ -995,6 +1008,7 @@ int play(const Options &options) {
         std::vector<ErrorButton> buttons;  // Of the error screen, while it shows.
         std::filesystem::path proved = crashed;  // The proof of the failure shown, if it was kept.
         bool failedBefore = !crashed.empty();     // (The crash's proof is kept already.)
+        int failedCell = 0;  // The side of a cell of the error screen, in pixels: 0 with no error shown.
         // What the error screen's buttons and keys do.
         auto act = [&](const std::string &action) {
             if (action == "reload") {
@@ -1060,9 +1074,13 @@ int play(const Options &options) {
                     if (finger) display.touch = true;
                     if (script.failed()) {
                         // The error screen's buttons, on letting go.
-                        if (cell && event.type == SDL_EVENT_MOUSE_BUTTON_UP && cell->second == kErrorButtons) {
+                        if (cell && event.type == SDL_EVENT_MOUSE_BUTTON_UP) {
                             for (const ErrorButton &b : buttons) {
-                                if (cell->first >= b.from && cell->first < b.to) act(b.action);
+                                bool on = cell->first >= b.from && cell->first < b.to && cell->second >= b.top && cell->second < b.bottom;
+                                if (on) {
+                                    act(b.action);
+                                    break;
+                                }
                             }
                         }
                     } else if (button != nullptr && event.type == SDL_EVENT_MOUSE_BUTTON_DOWN) {
@@ -1135,7 +1153,20 @@ int play(const Options &options) {
             failedBefore = script.failed();
             if (script.failed()) {
                 std::string note = proved.empty() ? "" : "Its proof is kept: " + (kProofs / proved.filename()).string();
-                buttons = showError(grid, script.error(), note);
+                // The script lays the grid out no more: it takes the room
+                // there is, with cells as large as they were, so that the
+                // screen is whole however the window is turned or sized.
+                view.measure();
+                // (Once it has been drawn: before, there is no size to keep.)
+                if (failedCell == 0) failedCell = view.cellSize();
+                if (failedCell > 0) {
+                    int cols = std::max(view.width() / failedCell, 20);
+                    int rows = std::max(view.height() / failedCell, 8);
+                    if (cols != grid.cols() || rows != grid.rows()) grid.resize(cols, rows);
+                }
+                buttons = showError(grid, script.error(), note, display.touch);
+            } else {
+                failedCell = 0;
             }
             screens = grid.hash(screens);
             if (screensFile) {
