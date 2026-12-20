@@ -1,0 +1,211 @@
+// What a press is for. The game is played with keys, the buttons of a
+// controller and those of a mouse, and all of them come here as a press,
+// a name the engine gives ("w", "pad_a", "mouse_right"); what leaves is a
+// command, by its name ("north", "explore", "confirm"): the Command
+// pattern. Nothing else in the game knows a key.
+//
+// A press is for a command only where it comes (a `context`): on the map,
+// in a screen, while aiming, in a replay; the steps of walking are a
+// context of their own, as the map and aiming both have them. A device
+// has one press for a command there and no more, and no press is for two
+// commands that may meet (MEET).
+//
+// The layout of a device is data (DEFAULTS), and the player's own is what
+// differs from it, kept with the other choices (settings.nox). A key is
+// kept by its place on the keyboard, as a US one names it, so that w, a,
+// s and d are beside each other on every keyboard; what is shown is the
+// key that is there (screen.keyAt).
+import screen;
+import settings;
+
+// The steps of the commands that walk.
+def WAYS = [
+  north = [0, -1], west = [-1, 0], south = [0, 1], east = [1, 0],
+  northwest = [-1, -1], northeast = [1, -1], southwest = [-1, 1], southeast = [1, 1], wait = [0, 0]
+];
+
+// The layouts as they come. Every command is here under the keys, in the
+// order it is listed in; the other devices have a press for some.
+def DEFAULTS = [
+  keys = [
+    ways = [
+      north = "w", west = "a", south = "s", east = "d",
+      northwest = "q", northeast = "e", southwest = "z", southeast = "c", wait = "x"
+    ],
+    map = [
+      auto = "p", explore = "space", stairs = "g", rest = "r", pack = "i", throw = "t", moves = "f", move1 = "1", move2 = "2",
+      act = "enter", look = "v", next = "tab", messages = "m", sheet = "h", known = "k", help = "f1", menu = "escape"
+    ],
+    screen = [confirm = "enter", back = "escape", up = "up", down = "down", previous = "left", following = "right"],
+    aim = [confirm = "enter", next = "tab", back = "escape"],
+    replay = [
+      pause = "space", stepOn = "right", stepBack = "left", faster = "up", slower = "down",
+      start = "home", end = "end", levelBack = "pageup", levelOn = "pagedown", leave = "escape"
+    ]
+  ],
+  pad = [
+    ways = [
+      north = "pad_up", west = "pad_left", south = "pad_down", east = "pad_right",
+      northwest = "pad_upleft", northeast = "pad_upright", southwest = "pad_downleft", southeast = "pad_downright"
+    ],
+    map = [
+      explore = "pad_x", pack = "pad_y", move1 = "pad_lt", move2 = "pad_rt", act = "pad_a", next = "pad_rb",
+      messages = "pad_view", menu = "pad_start"
+    ],
+    screen = [confirm = "pad_a", back = "pad_b", up = "pad_up", down = "pad_down", previous = "pad_lb", following = "pad_rb"],
+    aim = [confirm = "pad_a", next = "pad_rb", back = "pad_b"],
+    replay = [
+      pause = "pad_a", stepOn = "pad_rb", stepBack = "pad_lb", faster = "pad_up", slower = "pad_down",
+      levelBack = "pad_lt", levelOn = "pad_rt", leave = "pad_b"
+    ]
+  ],
+  mouse = [ways = [=], map = [=], screen = [back = "mouse_right"], aim = [back = "mouse_right"], replay = [=]]
+];
+
+// Where a press is looked up, for where it comes; and which contexts may
+// meet there, so that a press is for one command only in all of them.
+def READ = [map = ["map", "ways"], screen = ["screen"], aim = ["aim", "ways"], replay = ["replay"]];
+def MEET = [ways = ["ways", "map", "aim"], map = ["map", "ways"], screen = ["screen"], aim = ["aim", "ways"], replay = ["replay"]];
+
+// The lines of a list have a letter each and the seed is typed in digits:
+// in a screen those stay what they write.
+def LABELS = "abcdefghijklmnopqrstuvwxyz0123456789";
+def HELD = ["ctrl+", "alt+", "shift+"];
+def NONE = "";  // Kept for a command whose press went to another.
+
+var laid = nil;  // The layouts as they are now, once put together,
+var from = nil;  // and the player's changes they were put together of.
+
+// The device a press comes from.
+fun device(name) {
+  if name->find("pad") == 0 { return "pad"; }
+  return if name->find("mouse_") == 0 { "mouse" } else { "keys" };
+}
+
+// A stick of a controller, and the D-pad, which the engine names as the
+// stick: they stay what they are.
+fun fixed(press) {
+  if press == nil { return false; }
+  for stick in ["pad_up", "pad_down", "pad_left", "pad_right", "pad2_", "pad_ls", "pad_rs"] {
+    if press->find(stick) == 0 { return true; }
+  }
+  return false;
+}
+
+// A press as it is kept: a key by its place.
+fun placed(name) { return if device(name) == "keys" { screen.placeOf(name) } else { name }; }
+
+// What the player changed: [device = [context = [command = press]]].
+fun changes() {
+  var kept = settings.get("bindings");
+  return if type(kept) == "map" { kept } else { [=] };
+}
+
+// The layouts as they are: the player's presses over those that come.
+fun layouts() {
+  if laid != nil and from == settings.get("bindings") { return laid; }
+  var changed = changes();
+  from = settings.get("bindings");
+  laid = [=];
+  for name, layout in DEFAULTS {
+    laid[name] = [=];
+    for context, commands in DEFAULTS.keys {
+      var own = if type(changed[name]) == "map" and type(changed[name][context]) == "map" { changed[name][context] } else { [=] };
+      laid[name][context] = [=];
+      for command, press in commands {
+        var now = if type(own[command]) == "string" { own[command] } else { layout[context][command] };
+        if now != nil and now != NONE { laid[name][context][command] = now; }
+      }
+    }
+  }
+  return laid;
+}
+
+// The press of a command on a device, as it is kept; nil if it has none.
+fun press(name, context, command) { return layouts()[name][context][command]; }
+
+// The same as the player finds it: a key as the keyboard names it.
+fun shown(name, context, command) {
+  var kept = press(name, context, command);
+  return if kept != nil and name == "keys" { screen.keyAt(kept) } else { kept };
+}
+
+// The command a press is for where it comes ("map", "screen", "aim",
+// "replay"), or nil.
+fun command(name, where) {
+  var at = placed(name);
+  var layout = layouts()[device(name)];
+  for context in READ[where] {
+    for id, kept in layout[context] {
+      if kept == at { return id; }
+    }
+  }
+  return nil;
+}
+
+// Whether a command of a context is one the player may give another
+// press on this device: not what a stick does.
+fun free(name, context, command) { return not fixed(DEFAULTS[name][context][command]); }
+
+// The command of the contexts that meet `context` that has the press
+// now, but for `but`: [context, command], or nil.
+fun holder(name, context, at, but) {
+  var layout = layouts()[name];
+  for other in MEET[context] {
+    for id, kept in layout[other] {
+      if kept == at and not (other == but[0] and id == but[1]) { return [other, id]; }
+    }
+  }
+  return nil;
+}
+
+// Keeps a press for a command, or forgets it where it is the one that
+// comes.
+fun keep(name, context, command, at) {
+  var changed = clone(changes());  // (A choice is kept when it is another than before.)
+  if changed[name] == nil { changed[name] = [=]; }
+  if changed[name][context] == nil { changed[name][context] = [=]; }
+  var comes = DEFAULTS[name][context][command];
+  changed[name][context][command] = if at == comes { nil } else if at == nil { NONE } else { at };
+  if #changed[name][context] == 0 { changed[name][context] = nil; }
+  if #changed[name] == 0 { changed[name] = nil; }
+  settings.set("bindings", if #changed == 0 { nil } else { changed });
+  laid = nil;
+}
+
+// Gives a command the press `name`, on the device it comes from. A
+// command that had the press takes the one this had, so that neither is
+// left without. Returns nil, or why not: "held" (with ctrl, alt or shift:
+// shift and a step runs), "fixed" (a stick), "label" (a letter or a digit
+// in a screen), "taken" (the two cannot change places: the other would
+// meet a third with that press).
+fun take(context, command, name) {
+  for held in HELD {
+    if name->find(held) == 0 { return "held"; }
+  }
+  if fixed(name) { return "fixed"; }
+  var from = device(name);
+  if not free(from, context, command) { return "fixed"; }
+  if context == "screen" and from == "keys" and #name == 1 and LABELS->find(name) != nil { return "label"; }
+  var at = placed(name);
+  var before = press(from, context, command);
+  if before == at { return nil; }
+  var other = holder(from, context, at, [context, command]);
+  if other != nil {
+    if before != nil and holder(from, other[0], before, [context, command]) != nil { return "taken"; }
+    keep(from, other[0], other[1], before);
+  }
+  keep(from, context, command, at);
+  return nil;
+}
+
+// The layouts as they come, again.
+fun reset() {
+  settings.set("bindings", nil);
+  laid = nil;
+}
+
+return [
+  WAYS = WAYS, DEFAULTS = DEFAULTS, MEET = MEET, device = device, press = press, shown = shown, command = command, free = free,
+  take = take, reset = reset
+];

@@ -45,20 +45,23 @@ def SCENES = [
         if about.category == "scroll" or about.category == "potion" { current.game->give(current.game.hero, items.Item(kind)); }
       }
     }
-    key("i");
+    key("do:pack");
   }],
   ["item", fun() { key("enter"); held = menu.slot; }],
-  ["sheet", fun() { key("escape"); key("escape"); key("c"); }],
+  ["sheet", fun() { key("escape"); key("escape"); key("do:sheet"); }],
   ["level", fun() { key("escape"); menu = [mode = "sheet", who = nil]; }],
-  ["moves", fun() { key("escape"); key("a"); }],
-  ["known", fun() { key("escape"); key("shift+d"); }],
+  ["moves", fun() { key("escape"); key("do:moves"); }],
+  ["known", fun() { key("escape"); key("do:known"); }],
   ["kind", fun() { key("enter"); }],
   ["throw", fun() { key("escape"); key("escape"); menu = [mode = "throw", page = 0]; }],
   ["target", fun() { key("escape"); menu = aim(held); }],
-  ["help", fun() { key("escape"); key("shift+/"); }],
-  ["log", fun() { key("escape"); key("m"); }],
-  ["look", fun() { key("escape"); key("v"); }],
+  ["help", fun() { key("escape"); key("do:help"); }],
+  ["log", fun() { key("escape"); key("do:messages"); }],
+  ["look", fun() { key("escape"); key("do:look"); }],
   ["pause", fun() { key("escape"); key("escape"); }],
+  ["controls", fun() { key("c"); }],
+  ["taking", fun() { key("enter"); }],
+  ["taken", fun() { key("escape"); key("escape"); }],
   ["ending", fun() { key("escape"); current.game.hero.hp = 0; current.game.hero.killer = current.game.hero; current.game.over = true; }],
   ["ended", fun() {}],
   ["replays", fun() { gone = saver.past(); menu = [mode = "replays", cursor = 0]; }]

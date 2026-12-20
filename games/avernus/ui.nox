@@ -5,6 +5,7 @@ import screen;
 import math;
 import looks;
 import texts;
+import bindings;
 
 // Text broken into lines of at most width.
 fun wrap(text, width) {
@@ -30,32 +31,31 @@ fun sign(icon) {
   return if type(icon) == "string" { [icon, palette.white] } else { icon };
 }
 
-// The commands of the game, each once: its keys (the first is the one
-// shown, as `show` spells it), its name (and a `short` one where that is
-// too long for a button), what the help says of it, whether the sidebar
-// of the desk has a button for it (`side`) and the column of the hand
-// (`hand`), its picture among the icons of the sheet, and the buttons of
-// a controller that are its keys on the map (`pad`, the first is the one
-// shown). The keys of the game, the buttons and the help all come from
-// here: a new command is a line here and its case in main.nox.
+// The commands of the map, each once: its name (texts under "command"
+// by its id, with a `short` one where that is too long for a button and
+// what the help says of it), whether the sidebar of the desk has a button
+// for it (`side`) and the column of the hand (`hand`), and its picture
+// among the icons of the sheet. What is pressed for it is the layout's
+// (bindings.nox). The buttons and the help come from here: a new command
+// is a line here, its press there and its case in main.nox.
 def COMMANDS = [
-  [id = "auto", keys = ["shift+a"], show = "A", side = true, icon = "»", hand = true],
-  [id = "explore", keys = ["x"], pad = ["pad_x"], show = "x", side = true, icon = "÷", hand = true],
-  [id = "stairs", keys = ["d", ">", "shift+period", "shift+."], show = "d", side = true, icon = ">", hand = true],
-  [id = "rest", keys = ["z"], show = "z", side = true, icon = "@", hand = true],
-  [id = "pack", keys = ["i"], pad = ["pad_y"], show = "i", side = true, icon = ["⌡", palette.orange2], hand = true],
-  [id = "throw", keys = ["t"], show = "t", side = true, icon = "á", hand = false],
-  [id = "moves", keys = ["a"], show = "a", side = true, icon = ["½", palette.yellow4], hand = true],
-  [id = "move1", keys = ["1"], pad = ["pad_lt"], show = "1", side = false, hand = false],
-  [id = "move2", keys = ["2"], pad = ["pad_rt"], show = "2", side = false, hand = false],
-  [id = "act", keys = ["enter", "keypad_enter"], pad = ["pad_a"], show = "enter", side = false, hand = false],
-  [id = "look", keys = ["v"], show = "v", side = true, icon = "!", hand = true],
-  [id = "next", keys = ["tab"], pad = ["pad_rb", "pad_lb"], show = "tab", side = false, hand = false],
-  [id = "messages", keys = ["m"], pad = ["pad_view"], show = "m", side = true, icon = "ä", hand = false],
-  [id = "sheet", keys = ["c"], show = "c", side = false, hand = false],
-  [id = "known", keys = ["shift+d"], show = "D", side = false, hand = false],
-  [id = "help", keys = ["shift+/", "shift+slash", "?", "f1"], show = "?", side = false, hand = false],
-  [id = "menu", keys = ["escape"], pad = ["pad_start"], show = "esc", side = true, icon = "≡", hand = true]
+  [id = "auto", side = true, icon = "»", hand = true],
+  [id = "explore", side = true, icon = "÷", hand = true],
+  [id = "stairs", side = true, icon = ">", hand = true],
+  [id = "rest", side = true, icon = "@", hand = true],
+  [id = "pack", side = true, icon = ["⌡", palette.orange2], hand = true],
+  [id = "throw", side = true, icon = "á", hand = false],
+  [id = "moves", side = true, icon = ["½", palette.yellow4], hand = true],
+  [id = "move1", side = false, hand = false],
+  [id = "move2", side = false, hand = false],
+  [id = "act", side = false, hand = false],
+  [id = "look", side = true, icon = "!", hand = true],
+  [id = "next", side = false, hand = false],
+  [id = "messages", side = true, icon = "ä", hand = false],
+  [id = "sheet", side = false, hand = false],
+  [id = "known", side = false, hand = false],
+  [id = "help", side = false, hand = false],
+  [id = "menu", side = true, icon = "≡", hand = true]
 ];
 
 // How the screen is laid out is two questions. What it is played with
@@ -227,37 +227,34 @@ fun kind(name) {
 }
 def PAD_BUTTONS = ["pad_a", "pad_b", "pad_x", "pad_y", "pad_lb", "pad_rb", "pad_lt", "pad_rt", "pad_up", "pad_down", "pad_left", "pad_right", "pad_ls", "pad_rs", "pad_start", "pad_view"];
 
-// Off the map a controller's buttons stand for keys: in a screen, while
-// aiming or looking around, and in a replay. (On the map the commands
-// have them, and the left stick and the D-pad walk; the right stick
-// looks around.)
-def PAD = [
-  screen = [pad_up = "up", pad_down = "down", pad_left = "left", pad_right = "right", pad_a = "enter", pad_b = "escape", pad_start = "escape", pad_lb = "left", pad_rb = "right"],
-  aim = [pad_a = "enter", pad_b = "escape", pad_start = "escape", pad_rb = "tab", pad_lb = "tab"],
-  replay = [pad_a = "space", pad_b = "escape", pad_start = "escape", pad_left = "left", pad_right = "right", pad_lb = "left", pad_rb = "right", pad_up = "up", pad_down = "down", pad_lt = "pageup", pad_rt = "pagedown"]
-];
+// A press that is a command itself, as a button of the screen gives it:
+// DO and the command's name.
+def DO = "do:";
+fun does(command) { return DO .. command; }
 
-// How a hint shows a key that is not a command's, and which button of a
-// controller it shows for it.
+// A hint is what to press for a line or a button: [the key as the
+// keyboard shows it, the button of a controller, a sign for it (see
+// sign), which a finger sees instead]. That of a command of a context
+// is the layout's (bindings.nox).
 def SHOWN = [escape = "esc", pageup = "pgup", pagedown = "pgdn"];
-def PAD_SHOWN = [enter = "pad_a", space = "pad_a", escape = "pad_b", left = "pad_lb", right = "pad_rb", tab = "pad_rb", up = "pad_up", down = "pad_down", pageup = "pad_lt", pagedown = "pad_rt"];
-
-// The hint of a key: [as the keyboard shows it, the controller's button].
-fun shown(key) { return [if SHOWN[key] != nil { SHOWN[key] } else { key }, PAD_SHOWN[key]]; }
-// The same with a sign for it (see sign), which a finger sees instead.
-fun signed(key, icon) { return shown(key) .. [icon]; }
-fun shownCommand(command) { return [command.show, if command.pad != nil { command.pad[0] } else { nil }]; }
+fun hinted(context, command, icon) {
+  var key = bindings.shown("keys", context, command);
+  return [if key == nil { "" } else if SHOWN[key] != nil { SHOWN[key] } else { key }, bindings.press("pad", context, command), icon];
+}
+// That of a line with a key of its own, which is what it writes on
+// every keyboard.
+fun signed(key, icon) { return [key, nil, icon]; }
 
 // How many columns the hints of a list take, and one of them drawn.
 def BLANK = "            ";
 fun hintColumn(hints) {
   if device == "touch" {
-    for hint in hints { if #hint > 2 { return 2; } }
+    for hint in hints { if hint[2] != nil { return 2; } }
     return 0;
   }
   if device == "pad" { return 2; }
   var most = 1;
-  for hint in hints { most = math.max(most, #hint[0]); }
+  for hint in hints { most = math.max(most, texts.wide(hint[0])); }
   return most + 2;
 }
 fun drawHint(x, y, hint, color) {
@@ -265,7 +262,7 @@ fun drawHint(x, y, hint, color) {
     screen.print(x, y, hint[0], color);
   } else if device == "pad" and hint[1] != nil {
     screen.put(x, y, screen.tile(GLYPHS + marks + PAD_BUTTONS->find(hint[1])), palette.white, nil);
-  } else if device == "touch" and #hint > 2 {
+  } else if device == "touch" and hint[2] != nil {
     var look = sign(hint[2]);
     screen.put(x, y, look[0], look[1], nil);
   }
@@ -285,19 +282,18 @@ fun sideCommands() {
   var out = [];
   for command in COMMANDS {
     if (if layout.touch { command.hand } else { command.side }) {
-      out->push([commandLabel(command), command.keys[0], command.icon, commandShort(command), shownCommand(command)]);
+      out->push([commandLabel(command), does(command.id), command.icon, commandShort(command), hinted("map", command.id, nil)]);
     }
   }
   return out;
 }
 
-// The controls of a replay, instead of the commands: [id, key, icon].
-// Their names are texts under "replay"; those with a short name are the
+// The controls of a replay, instead of the commands: [id, icon]. Their
+// names are texts under "replay"; those with a short name are the
 // hand's. Their icons are signs of the font.
 def REPLAY_COMMANDS = [
-  ["pause", "space", "►"], ["stepOn", "right", ">"], ["stepBack", "left", "<"],
-  ["faster", "up", "+"], ["slower", "down", "-"], ["start", "home", "«"], ["end", "end", nil],
-  ["levelBack", "pageup", "↑"], ["levelOn", "pagedown", "↓"], ["leave", "escape", "←"]
+  ["pause", "►"], ["stepOn", ">"], ["stepBack", "<"], ["faster", "+"], ["slower", "-"], ["start", "«"], ["end", nil],
+  ["levelBack", "↑"], ["levelOn", "↓"], ["leave", "←"]
 ];
 
 // [name, key, icon, short name, hint], as sideCommands gives them.
@@ -305,7 +301,7 @@ fun replayCommands() {
   var out = [];
   for command in REPLAY_COMMANDS {
     var short = if texts.has("replay.%(command[0]).short") { texts.get("replay.%(command[0]).short") } else { nil };
-    if not layout.touch or short != nil { out->push([texts.get("replay.%(command[0]).label"), command[1], command[2], short, shown(command[1])]); }
+    if not layout.touch or short != nil { out->push([texts.get("replay.%(command[0]).label"), does(command[0]), command[1], short, hinted("replay", command[0], nil)]); }
   }
   return out;
 }
@@ -636,7 +632,10 @@ fun listed(x, y, width, per, commands) {
   for i, command in commands {
     var left = x + (i % per) * each;
     var row = y + i \ per;
-    button(left, row, each - (if per > 1 { 1 } else { 0 }), BLANK[:column] .. command[0], palette.slate2, command[1]);
+    // (The shorter name where the whole one has no room beside its key.)
+    var room = each - (if per > 1 { 1 } else { 0 });
+    var name = if texts.wide(command[0]) > room - column and command[3] != nil { command[3] } else { command[0] };
+    button(left, row, room, BLANK[:column] .. name, palette.slate2, command[1]);
     drawHint(left, row, command[4], if over(left, row, each) { palette.white } else { palette.slate2 });
   }
 }
@@ -718,13 +717,13 @@ fun box(x, y, width, lines, menu, back) {
   // Never off the grid: no wider than it, and moved onto it.
   width = math.min(width, FRAME.cols - 2);
   x = math.max(1, math.min(x, FRAME.cols - 1 - width));
-  var foot = if menu == nil or back == false { [] } else if type(back) == "list" { [["", nil]] .. back } else { [["", nil], [texts.get("common.back"), palette.indigo2, "escape"]] };
+  var foot = if menu == nil or back == false { [] } else if type(back) == "list" { [["", nil]] .. back } else { [["", nil], [texts.get("common.back"), palette.indigo2, does("back"), hinted("screen", "back", nil)]] };
   var pager = fun(page, pages) {
-    return [["", nil], [texts.fill("screen.next", [page = page + 1, pages = pages]), palette.indigo2, "right"]];
+    return [["", nil], [texts.fill("screen.next", [page = page + 1, pages = pages]), palette.indigo2, does("following"), hinted("screen", "following", nil)]];
   };
   // The hint of a choice: that of its key, or the one the line has.
   var hint = fun(line) {
-    return if #line < 3 { nil } else if #line > 3 and line[3] != nil { line[3] } else { shown(if line[2] == LETTER { LETTERS[0] } else { line[2] }) };
+    return if #line < 3 { nil } else if #line > 3 and line[3] != nil { line[3] } else { signed(if line[2] == LETTER { LETTERS[0] } else { line[2] }, nil) };
   };
   var column = hintColumn(for line in lines .. pager(0, 1) .. foot { if hint(line) != nil { hint(line) } });
   // The rows of a line's text. One of a list keeps to its place: what
@@ -1087,8 +1086,8 @@ fun seed(menu, cols, rows) {
     screen.print(kx, ky + (tall - 1) \ 2, one[0], if over(kx, ky + (tall - 1) \ 2, wide) { palette.white } else { palette.grey4 });
   }
   var under = y + 4 + lines * tall;
-  box(x, under + 1, width, [[texts.get("title.begin"), palette.grey4, "enter"]], nil, nil);
-  for row in range(tall) { area(x, under + 2 + tall + row, width, "escape"); }
+  box(x, under + 1, width, [[texts.get("title.begin"), palette.grey4, does("confirm"), hinted("screen", "confirm", nil)]], nil, nil);
+  for row in range(tall) { area(x, under + 2 + tall + row, width, does("back")); }
   screen.print(x, under + 2 + tall + (tall - 1) \ 2, texts.get("common.back"), palette.indigo2);
 }
 
@@ -1096,9 +1095,10 @@ fun seed(menu, cols, rows) {
 fun pause(menu, x, y, width, loud, music, size) {
   var lines = [
     [texts.get("menu.title"), palette.white], ["", nil],
-    [texts.get("menu.help"), palette.grey4, "?", signed("?", "?")],
+    [texts.get("menu.help"), palette.grey4, "h", signed("h", "?")],
     [texts.get("menu.messages"), palette.grey4, "m", signed("m", "ä")],
     [texts.get("menu.known"), palette.grey4, "k", signed("k", "ç")],
+    [texts.get("menu.controls"), palette.grey4, "c", signed("c", "÷")],
     [texts.fill("menu.layout", [name = texts.get("layout.%(layout.name)")]), palette.grey4, "f3", signed("f3", "≡")],
     [texts.fill("menu.size", [size = if size == nil { texts.get("menu.suited") } else { texts.fill("menu.times", [times = size]) }]), palette.grey4, "f8", signed("f8", "+")],
     [texts.fill("menu.sound", [state = texts.get(if loud { "common.on" } else { "common.off" })]), palette.grey4, "f4", signed("f4", "≈")],
@@ -1115,11 +1115,58 @@ fun pause(menu, x, y, width, loud, music, size) {
 // chosen to do it.
 fun helpScreen(menu, x, y, width) {
   var lines = [[texts.get("help.title"), palette.white], ["", nil]];
-  for text in texts.get("help.%(device)") { lines->push([text, palette.grey3]); }
+  // How to play names the keys that walk and choose, as the keyboard has
+  // them now.
+  var keys = [=];
+  for context in ["ways", "screen"] {
+    for command, press in bindings.DEFAULTS.keys[context] { keys[command] = hinted(context, command, nil)[0]; }
+  }
+  for text in texts.get("help.%(device)") {
+    for name, key in keys { text = text->replace("{" .. name .. "}", key); }
+    lines->push([text, palette.grey3]);
+  }
   lines->push(["", nil]);
   for command in COMMANDS {
-    lines->push([texts.fill("help.line", [name = commandShort(command), about = commandAbout(command)]), palette.grey4, command.keys[0], shownCommand(command)]);
+    lines->push([texts.fill("help.line", [name = commandShort(command), about = commandAbout(command)]), palette.grey4, does(command.id), hinted("map", command.id, nil)]);
   }
+  box(x, y, width, lines, menu, nil);
+}
+
+// The name of a command of a context: the map's and the replay's have
+// theirs, the others are texts under "controls".
+fun commandName(context, command) {
+  if context == "map" { return texts.get("command.%(command).label"); }
+  return if context == "replay" { texts.get("replay.%(command).label") } else { texts.get("controls.%(context).%(command)") };
+}
+
+// What is pressed for what (bindings.nox), on what the game is played
+// with: a line for every command, by where it is pressed, with its key
+// or button as its hint. A line chosen takes the next press for its own
+// (menu.taking, [context, command]): then the screen asks for it, and
+// says why the last one would not do (menu.why). CONTROL and a line's
+// context and command is its key, and CONTROL alone that of the line
+// that brings back the layout as it came.
+def CONTROL = "control:";
+fun controls(menu, x, y, width) {
+  var with = if device == "pad" { "pad" } else { "keys" };
+  if menu.taking != nil {
+    var lines = [[texts.fill("controls.press", [name = commandName(menu.taking[0], menu.taking[1])]), palette.white]];
+    if menu.why != nil { lines ..= [["", nil], [texts.get("controls.why.%(menu.why)"), palette.orange2]]; }
+    box(x, y, width, lines, menu, nil);
+    return;
+  }
+  var lines = [[texts.get("controls.title"), palette.white], ["", nil]];
+  for context, commands in bindings.DEFAULTS.keys {
+    lines ..= [["", nil], [texts.get("controls.%(context).title"), palette.grey2]];
+    for command, press in commands {
+      if not bindings.free(with, context, command) { continue; }
+      var name = commandName(context, command);
+      var mouse = bindings.press("mouse", context, command);
+      if mouse != nil and with == "keys" { name = texts.fill("controls.also", [name = name, press = texts.get("controls.%(mouse)")]); }
+      lines->push([name, palette.grey4, "%(CONTROL)%(context).%(command)", hinted(context, command, nil), true]);
+    }
+  }
+  lines ..= [["", nil], [texts.get("controls.reset"), palette.grey4, CONTROL, ["", nil, nil]]];
   box(x, y, width, lines, menu, nil);
 }
 
@@ -1132,7 +1179,7 @@ fun aimVerb(menu) {
 
 // The buttons of the hand while it does, in place of the commands.
 fun aimCommands(menu) {
-  return [["", "enter", if menu.look == true { ">" } else { "á" }, aimVerb(menu)[1]], ["", "tab", "!", texts.get("aim.next")], ["", "escape", "←", texts.get("common.back")]];
+  return [["", does("confirm"), if menu.look == true { ">" } else { "á" }, aimVerb(menu)[1]], ["", does("next"), "!", texts.get("aim.next")], ["", does("back"), "←", texts.get("common.back")]];
 }
 
 // The lines over the map while the hero aims a throw, or looks around;
@@ -1147,7 +1194,7 @@ fun aiming(world, menu, x, y, width, seen) {
   var lines = [[text, palette.grey4]];
   if not layout.touch {
     var enter = if menu.look == true { texts.get("aim.goThere") } else { verb[1] };
-    lines ..= [[enter, palette.indigo2, "enter"], [texts.get("aim.nextMonster"), palette.indigo2, "tab"], [texts.get("common.back"), palette.indigo2, "escape"]];
+    lines ..= [[enter, palette.indigo2, does("confirm"), hinted("aim", "confirm", nil)], [texts.get("aim.nextMonster"), palette.indigo2, does("next"), hinted("aim", "next", nil)], [texts.get("common.back"), palette.indigo2, does("back"), hinted("aim", "back", nil)]];
   }
   box(x, y + 1, width, lines, nil, nil);
 }
@@ -1280,7 +1327,7 @@ fun ending(world, menu, x, y) {
 }
 
 return [
-  FRAME = FRAME, arrange = arrange, arranged = arranged, INPUTS = INPUTS, fits = fits, replayCommands = replayCommands, aimCommands = aimCommands, moves = moves, pause = pause, title = title, replays = replays, seed = seed, focused = focused, focusOn = focusOn, focusOff = focusOff, focusKey = focusKey, focusMove = focusMove, focusDraw = focusDraw, used = used, played = played, kind = kind, PAD = PAD, cover = cover, height = height, helpScreen = helpScreen, pointed = pointed, choice = choice, choices = choices, scrolled = scrolled, paged = paged, picked = picked,
-  COMMANDS = COMMANDS, targets = targets, sideCommands = sideCommands, waiting = waiting, replayBar = replayBar,
+  FRAME = FRAME, arrange = arrange, arranged = arranged, INPUTS = INPUTS, fits = fits, replayCommands = replayCommands, aimCommands = aimCommands, moves = moves, pause = pause, title = title, replays = replays, seed = seed, focused = focused, focusOn = focusOn, focusOff = focusOff, focusKey = focusKey, focusMove = focusMove, focusDraw = focusDraw, used = used, played = played, kind = kind, DO = DO, CONTROL = CONTROL, controls = controls, cover = cover, height = height, helpScreen = helpScreen, pointed = pointed, choice = choice, choices = choices, scrolled = scrolled, paged = paged, picked = picked,
+  targets = targets, sideCommands = sideCommands, waiting = waiting, replayBar = replayBar,
   begin = begin, hit = hit,
   LISTED = LISTED, latest = latest, parts = parts, least = least, pack = pack, aiming = aiming, messages = messages, ending = ending, sheet = sheet, deedsScreen = deedsScreen, known = known];

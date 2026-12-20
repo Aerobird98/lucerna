@@ -14,6 +14,7 @@ import level;
 import looks;
 import moves;
 import ui;
+import bindings;
 import store;
 import json;
 import sim;
@@ -132,21 +133,6 @@ for one in looks.MOVING { screen.animate(screen.tile(one[0]), one[1], one[2], tr
 var wasTitled = false;  // Whether the title was up at the last update.
 var shimmer = 0;        // Seconds gone by, for what a hero who sees things sees.
 
-def directions = [
-  up = [0, -1], down = [0, 1], left = [-1, 0], right = [1, 0],
-  k = [0, -1], j = [0, 1], h = [-1, 0], l = [1, 0],
-  y = [-1, -1], u = [1, -1], b = [-1, 1], n = [1, 1],
-  keypad_8 = [0, -1], keypad_2 = [0, 1], keypad_4 = [-1, 0], keypad_6 = [1, 0],
-  keypad_7 = [-1, -1], keypad_9 = [1, -1], keypad_1 = [-1, 1], keypad_3 = [1, 1],
-  keypad_5 = [0, 0], period = [0, 0],
-  // A controller: the left stick and the D-pad, and the right stick,
-  // which moves the cursor that looks around.
-  pad_up = [0, -1], pad_down = [0, 1], pad_left = [-1, 0], pad_right = [1, 0],
-  pad_upleft = [-1, -1], pad_upright = [1, -1], pad_downleft = [-1, 1], pad_downright = [1, 1],
-  pad2_up = [0, -1], pad2_down = [0, 1], pad2_left = [-1, 0], pad2_right = [1, 0],
-  pad2_upleft = [-1, -1], pad2_upright = [1, -1], pad2_downleft = [-1, 1], pad2_downright = [1, 1]
-];
-
 // The language chosen before (the menu of the game), or English. Games
 // played unwatched are always in English: what they count goes by name.
 if sim.plan(store.read(SIM)) == nil { texts.use(settings.get("language") or "en"); }
@@ -171,23 +157,25 @@ fun send(name, values) { current->send(name, values); }
 // names it.
 fun now() { return current->now(); }
 fun pack() { return now().facts.pack; }
-// The controls of a replay (see session.nox).
-fun replayKey(name) {
-  // A click on the replay bar.
-  if name->find("seek:") == 0 {
-    current->seekTo(num(name[5:]));
-    return;
-  }
-  match name {
-    "space", "p" { current->pause(); }
-    "right", "l", "keypad_6" { current->step(1); }
-    "left", "h", "keypad_4" { current->step(-1); }
-    "up", "k", "keypad_8" { current->pace(1); }
-    "down", "j", "keypad_2" { current->pace(-1); }
-    "home" { current->seekTo(0); }
+// The command a press is where it comes ("map", "screen", "aim",
+// "replay"): the one a button of the screen names itself (ui.DO), or
+// what the layout has for it (bindings.nox).
+fun commandOf(name, where) {
+  return if name->find(ui.DO) == 0 { name[#ui.DO:] } else { bindings.command(name, where) };
+}
+
+// The controls of a replay (see session.nox), by their command.
+fun replayDo(command) {
+  match command {
+    "pause" { current->pause(); }
+    "stepOn" { current->step(1); }
+    "stepBack" { current->step(-1); }
+    "faster" { current->pace(1); }
+    "slower" { current->pace(-1); }
+    "start" { current->seekTo(0); }
     "end" { current->toEnd(); }
-    "pagedown", "shift+period" { current->deeper(); }
-    "pageup", "shift+comma" { current->levelStart(); }
+    "levelOn" { current->deeper(); }
+    "levelBack" { current->levelStart(); }
   }
 }
 
@@ -213,17 +201,10 @@ var gone = saver.past();   // The games gone by, to watch again.
 var kept = screen.kept();  // What close (below) kept over a reload.
 if simulation == nil and not (kept != nil and kept.playing) { menu = [mode = "title", cursor = 0]; }
 
-// Which command a key is, or a button of a controller (ui.COMMANDS).
-var commandOf = [=];
 // The cell the player was last warned of, and the turn: [x, y, turn].
 var warned = nil;
-for command in ui.COMMANDS {
-  for name in command.keys { commandOf[name] = command.id; }
-  if command.pad != nil {
-    for name in command.pad { commandOf[name] = command.id; }
-  }
-}
-var press = nil;  // key(), for the screens before it that press one.
+var press = nil;    // key(), for the screens before it that press one.
+var toTitle = nil;  // Back to the title (below), for the screens before it.
 
 // Saves the game and closes the window.
 fun leave() {
@@ -338,10 +319,6 @@ fun useMove(key) {
 fun movesKey(name) {
   var hero = current.game.hero;
   var known = hero.moves;
-  if name == "escape" {
-    menu = nil;
-    return;
-  }
   var i = ui.picked(name);
   if i == nil { return; }
   var key = known[i];
@@ -373,12 +350,31 @@ fun fromPack(name, take) {
   if i != nil and i < #pack() { take(i, pack()[i]); }
 }
 
+// The step of the focus over the buttons of the screen (see ui.focusOn)
+// that a command of the screens is: up and down, and left and right as
+// its pages turn.
+fun focusStep(command) {
+  match command {
+    "up" { return [0, -1]; }
+    "down" { return [0, 1]; }
+    "previous" { return [-1, 0]; }
+    "following" { return [1, 0]; }
+  }
+  return nil;
+}
+// The stick goes left and right too.
+def FOCUS_STICK = [pad_left = [-1, 0], pad_right = [1, 0]];
+
 // The screens over the map, by the mode of `menu`, which holds what the
 // screen in front keeps (its cursor, its page, the item it is about):
-// what a key does on each. A screen is a list of lines to choose from
-// (up and down choose one, enter takes it, which is the same as its
-// key) unless `list` is false; `back` is the screen escape leaves it
-// for, where that is not what its own keys say. `draw` puts it on the
+// what a press does on each. One that is a command of the screens
+// (bindings.nox) is the same on all of them: a screen is a list of lines
+// to choose from (up and down choose one, confirm takes it, which is the
+// same as its key) unless `list` is false, in pages where it is long,
+// and back leaves it: for the map, for the screen `back` names, or as
+// the function `back` is says (one that `quits` leaves the game: the
+// mouse does not). `key` gets what is left: the key of a line, as it
+// is written; `command` the commands a screen has of its own. `draw` puts it on the
 // screen, given where a screen goes (`at`: left, top, width, middle,
 // and the description of what the pointer is on); one that is `small`
 // leaves the map to be seen around it (held upright only if it is about
@@ -388,50 +384,47 @@ fun fromPack(name, take) {
 def SCREENS = [
   // A new game: digits are its seed, and enter begins it; with no seed
   // given, any dungeon.
-  seed = [list = false, key = fun(name) {
+  seed = [list = false, back = fun() {
+    ui.focusOff();
+    toTitle();
+  }, key = fun(name) {
     if #name == 1 and "0123456789"->find(name) != nil {
       if #menu.text < 9 { menu.text ..= name; }
     } else if name->find("keypad_") == 0 and #name == 8 and "0123456789"->find(name[7]) != nil {
       if #menu.text < 9 { menu.text ..= name[7]; }
-    } else {
-      match name {
-        "backspace", "delete" { menu.text = menu.text[:math.max(0, #menu.text - 1)]; }
-        "escape" {
-          ui.focusOff();
-          menu = [mode = "title", cursor = 0];
-        }
-        // The focus steps over the digits and the lines, for a controller.
-        "up", "keypad_8" { ui.focusMove(0, -1); }
-        "down", "keypad_2" { ui.focusMove(0, 1); }
-        "left", "keypad_4" { ui.focusMove(-1, 0); }
-        "right", "keypad_6" { ui.focusMove(1, 0); }
-        "enter", "keypad_enter" {
-          var pressed = ui.focusKey();
-          if pressed != nil and pressed != "enter" {
-            menuKey(pressed);
-            return;
-          }
-          ui.focusOff();
-          if saved { current->leaveBehind(); }
-          current->begin(if #menu.text > 0 { num(menu.text) } else { nil });
-          current.game->watch();
-          saved = false;
-          menu = nil;
-        }
-      }
+    } else if name in ["backspace", "delete"] {
+      menu.text = menu.text[:math.max(0, #menu.text - 1)];
     }
     return;
+  }, command = fun(command) {
+    // The focus steps over the digits and the lines, for a controller.
+    var step = focusStep(command);
+    if step != nil {
+      ui.focusMove(step[0], step[1]);
+      return;
+    }
+    if command != "confirm" { return; }
+    var pressed = ui.focusKey();
+    if pressed != nil and pressed != ui.DO .. "confirm" {
+      press(pressed);
+      return;
+    }
+    ui.focusOff();
+    if saved { current->leaveBehind(); }
+    current->begin(if #menu.text > 0 { num(menu.text) } else { nil });
+    current.game->watch();
+    saved = false;
+    menu = nil;
   }, draw = fun(at) { ui.seed(menu, shape.cols, shape.rows); }],
-  target = [list = false, key = fun(name) {
-    var move = directions[name];
+  target = [list = false, key = fun(name) { return; }, command = fun(command) {
+    var move = bindings.WAYS[command];
     if move != nil {
       menu.x = math.max(0, math.min(current.game.level.width - 1, menu.x + move[0]));
       menu.y = math.max(0, math.min(current.game.level.height - 1, menu.y + move[1]));
       return;
     }
-    match name {
-      "escape" { menu = nil; }
-      "tab" {
+    match command {
+      "next" {
         if #menu.targets > 0 {
           var target = menu.targets[menu.next % #menu.targets];
           menu.next += 1;
@@ -439,7 +432,7 @@ def SCREENS = [
           menu.y = target.y;
         }
       }
-      "enter", "keypad_enter", "t" {
+      "confirm" {
         if menu.look == true {
           var x = menu.x;
           var y = menu.y;
@@ -452,7 +445,7 @@ def SCREENS = [
     }
     return;
   }, small = true, map = true, draw = fun(at) { ui.aiming(now(), menu, shape.sidebar + 1, shape.top, math.min(58, shape.width - 2), at.description); }],
-  ending = [key = fun(name) {
+  ending = [quits = true, back = leave, key = fun(name) {
     match name {
       "n" {
         current->begin(nil);
@@ -463,23 +456,23 @@ def SCREENS = [
         current->watchReplay();
         menu = nil;
       }
-      "q", "escape" { leave(); }
+      "q" { leave(); }
     }
     return;
   }, small = true, map = true, draw = fun(at) { ui.ending(now(), menu, shape.sidebar + shape.width \ 2, shape.top + shape.height \ 2); }],
-  title = [key = fun(name) {
+  title = [quits = true, back = leave, key = fun(name) {
     match name {
       "c" { if saved { menu = nil; } }
       "n" {
         menu = [mode = "seed", text = ""];
-        ui.focusOn("enter");
+        ui.focusOn(ui.DO .. "confirm");
       }
       "r" {
         gone = saver.past();
         if saved or #gone > 0 { menu = [mode = "replays", cursor = 0]; }
       }
       "d" { menu = [mode = "deeds", cursor = 0]; }
-      "q", "escape" { leave(); }
+      "q" { leave(); }
     }
     return;
   }, draw = fun(at) {
@@ -488,15 +481,9 @@ def SCREENS = [
     ui.title(menu, shape.cols, shape.rows, saved, saved or #gone > 0);
   }],
   // The deeds there are, and which were ever done.
-  deeds = [key = fun(name) {
-    if name == "escape" { menu = [mode = "title", cursor = 0]; }
-  }, draw = fun(at) { ui.deedsScreen(menu, shape.cols, shape.rows, saver.deeds(), saver.record()); }],
+  deeds = [back = fun() { toTitle(); }, key = fun(name) { return; }, draw = fun(at) { ui.deedsScreen(menu, shape.cols, shape.rows, saver.deeds(), saver.record()); }],
   // Which game to watch: the one that was left, or one gone by.
-  replays = [key = fun(name) {
-    if name == "escape" {
-      menu = [mode = "title", cursor = 0];
-      return;
-    }
+  replays = [back = fun() { toTitle(); }, key = fun(name) {
     var at = if #name == 1 { "abcdefghijklmnopqrstuvwxyz"->find(name) } else { nil };
     if at == nil { return; }
     if saved {
@@ -514,14 +501,14 @@ def SCREENS = [
   }, draw = fun(at) { ui.replays(menu, shape.cols, shape.rows, saved, gone); }],
   pause = [key = fun(name) {
     match name {
-      "escape" { menu = nil; }
       "t" {
         current.game->save();
         saved = true;
         gone = saver.past();
         menu = [mode = "title", cursor = 0];
       }
-      "?", "shift+/", "shift+slash", "f1", "h" { menu = [mode = "help", page = 0]; }
+      "h" { menu = [mode = "help", page = 0]; }
+      "c" { menu = [mode = "controls", page = 0, cursor = 0]; }
       "m" { menu = [mode = "log", page = 0]; }
       "k" { menu = [mode = "known", page = 0]; }
       "f3" { relay(); }
@@ -545,7 +532,6 @@ def SCREENS = [
     return;
   }, small = true, draw = fun(at) { ui.pause(menu, at.middle - 12, math.max(1, (shape.rows - ui.height(2, if #texts.ORDER > 1 { 9 } else { 8 })) \ 2), 24, sounds.enabled(), sounds.tunes(), sizeChosen()); }],
   sheet = [key = fun(name) {
-    if name == "escape" or name == "c" { menu = nil; }
     // A monster's has a line that fights it, while it is there to fight.
     if name == "f" and type(menu.who) == "number" {
       var list = sighted();
@@ -555,20 +541,22 @@ def SCREENS = [
     }
     return;
   }, draw = fun(at) { ui.sheet(now(), menu, at.left, at.top, at.width); }],
-  log = [key = fun(name) {
-    if name == "escape" or name == "m" { menu = nil; }
-    return;
-  }, draw = fun(at) { ui.messages(now(), menu, at.left, at.top, at.width); }],
-  help = [key = fun(name) {
-    // A command chosen from the list is done, as its key does it.
-    if name == "escape" {
-      menu = nil;
-    } else if commandOf[name] != nil {
-      menu = nil;
-      press(name);
-    }
-    return;
+  log = [key = fun(name) { return; }, draw = fun(at) { ui.messages(now(), menu, at.left, at.top, at.width); }],
+  // A command chosen from the list is done.
+  help = [key = fun(name) { return; }, command = fun(command) {
+    menu = nil;
+    press(ui.DO .. command);
   }, draw = fun(at) { ui.helpScreen(menu, at.left, at.top, at.width); }],
+  // What is pressed for what: a line chosen takes the next press (see
+  // key, below), and the last line brings back the layout as it came.
+  controls = [back = "pause", key = fun(name) {
+    if name == ui.CONTROL {
+      bindings.reset();
+    } else if name->find(ui.CONTROL) == 0 {
+      menu.taking = name[#ui.CONTROL:]->split(".");
+      menu.why = nil;
+    }
+  }, draw = fun(at) { ui.controls(menu, at.left, at.top, at.width); }],
   // What the hero knows of the kinds of things, and one of them.
   known = [key = fun(name) {
     var i = ui.picked(name);
@@ -628,46 +616,69 @@ def SCREENS = [
 
 fun menuKey(name) {
   var front = SCREENS[menu.mode];
+  var command = commandOf(name, if menu.mode == "target" { "aim" } else { "screen" });
   if front.list != false {
-    match name {
-      "up", "keypad_8" {
+    match command {
+      "up" {
         menu.cursor = ((menu.cursor or 0) + ui.choices() - 1) % math.max(1, ui.choices());
         return;
       }
-      "down", "keypad_2" {
+      "down" {
         menu.cursor = ((menu.cursor or 0) + 1) % math.max(1, ui.choices());
         return;
       }
-      "enter", "keypad_enter" {
+      "confirm" {
+        // The line chosen: its key, or the command it is.
         name = ui.choice(menu.cursor or 0);
         if name == nil { return; }
+        command = commandOf(name, "screen");
       }
     }
+    // A screen too tall for the grid goes by pages (ui.box), every one
+    // the same way.
+    var pages = ui.paged();
+    if pages > 1 and command in ["previous", "following"] {
+      menu.page = ((menu.page or 0) % pages + if command == "previous" { pages - 1 } else { 1 }) % pages;
+      menu.cursor = 0;
+      return;
+    }
   }
-  // A screen too tall for the grid goes by pages (ui.box), every one
-  // by the same keys.
-  var pages = ui.paged();
-  if pages > 1 and name in ["pagedown", "right", "space", "pageup", "left"] {
-    menu.page = ((menu.page or 0) % pages + if name in ["pageup", "left"] { pages - 1 } else { 1 }) % pages;
-    menu.cursor = 0;
+  if command == "back" {
+    if type(front.back) == "function" {
+      front.back();
+    } else {
+      menu = if front.back != nil { [mode = front.back, page = menu.page] } else { nil };
+    }
     return;
   }
-  // Escape leaves the pack and what is asked of it.
-  if name == "escape" and (front.back != nil or menu.mode in ["pack", "throw", "identify", "enchanting", "known"]) {
-    menu = if front.back != nil { [mode = front.back, page = menu.page] } else { nil };
-    return;
+  if command == nil {
+    front.key(name);
+  } else if front.command != nil {
+    front.command(command);
   }
-  front.key(name);
 }
 
-// The steps of the focus over the buttons of the screen (see ui.focusOn).
-def focusSteps = [pad_up = [0, -1], pad_down = [0, 1], pad_left = [-1, 0], pad_right = [1, 0]];
 var pressing = false;  // A button in focus is being pressed.
+
+// Back to the title: with the game that was left to go on with, if
+// there is one.
+toTitle = fun() { menu = [mode = "title", cursor = 0]; };
 
 fun key(name) {
   // Restoring, the game takes no keys; the screens over it do (the title,
   // while the saved game is played again behind it).
   if current.game.restoring and menu == nil { return; }
+  // A line of the controls takes the next press, unless that goes back.
+  if menu != nil and menu.mode == "controls" and menu.taking != nil {
+    if commandOf(name, "screen") == "back" {
+      menu.taking = nil;
+      menu.why = nil;
+      return;
+    }
+    menu.why = bindings.take(menu.taking[0], menu.taking[1], name);
+    if menu.why == nil { menu.taking = nil; }
+    return;
+  }
   // On the map and in a replay, a press of the left stick puts the focus
   // of a controller on the buttons of the screen, and takes it off.
   if menu == nil {
@@ -676,15 +687,17 @@ fun key(name) {
       return;
     }
     if ui.focused() {
-      if focusSteps[name] != nil {
-        ui.focusMove(focusSteps[name][0], focusSteps[name][1]);
+      var command = commandOf(name, "screen");
+      var step = focusStep(command) or FOCUS_STICK[name];
+      if step != nil {
+        ui.focusMove(step[0], step[1]);
         return;
       }
-      if name == "pad_b" {
+      if command == "back" {
         ui.focusOff();
         return;
       }
-      if name == "pad_a" {
+      if command == "confirm" {
         // The focus stays, to press again, unless a screen came up.
         var pressed = ui.focusKey();
         if pressed != nil {
@@ -694,32 +707,46 @@ fun key(name) {
         }
         return;
       }
-      if name->find("pad") != 0 and not pressing { ui.focusOff(); }
+      if bindings.device(name) != "pad" and not pressing { ui.focusOff(); }
     }
   } else if menu.mode != "seed" {
     ui.focusOff();
   }
-  // Off the map, the buttons of a controller stand for keys.
-  var where = if current.game.watching { "replay" } else if menu == nil { nil } else if menu.mode == "target" { "aim" } else { "screen" };
-  if where != nil and ui.PAD[where][name] != nil { name = ui.PAD[where][name]; }
   if current.game.watching {
+    // A click on the replay bar.
+    if name->find("seek:") == 0 {
+      current->seekTo(num(name[5:]));
+      return;
+    }
     // Out of a replay: back to the title, with the game that was left
-    // to go on with, if there is one.
-    if name == "escape" or (name == "enter" and (current->replayDone() or current.game.over or current.game.won)) {
+    // to go on with, if there is one. One that is over has nothing left
+    // to pause.
+    var command = commandOf(name, "replay");
+    if command == "leave" or (command == "pause" and (current->replayDone() or current.game.over or current.game.won)) {
       current->resume();
       saved = current.game.restoring;
       if not saved { current.game->watch(); }
       gone = saver.past();
-      menu = [mode = "title", cursor = 0];
+      toTitle();
       return;
     }
-    replayKey(name);
+    replayDo(command);
     return;
   }
-  if menu != nil { menuKey(name); return; }
+  if menu != nil {
+    // The right stick moves the cursor that looks around as the left does.
+    if menu.mode == "target" and name->find("pad2_") == 0 { name = "pad_" .. name[5:]; }
+    // In the seed, the stick steps the focus left and right as well.
+    if menu.mode == "seed" and FOCUS_STICK[name] != nil {
+      ui.focusMove(FOCUS_STICK[name][0], FOCUS_STICK[name][1]);
+      return;
+    }
+    menuKey(name);
+    return;
+  }
   var hero = current.game.hero;
   if current.game.won or not hero->alive() { return; }
-  send("stop", []);  // A key stops any autopilot.
+  send("stop", []);  // A press stops any autopilot.
   // A click on one of the sidebar: its sheet.
   if name->find("sheet:") == 0 {
     var list = sighted()[:ui.LISTED];
@@ -733,13 +760,15 @@ fun key(name) {
     }
     return;
   }
-  var move = directions[name];
-  // The right stick looks around: the cursor, a step that way.
-  if move != nil and name->find("pad2_") == 0 {
+  // The right stick looks around: the cursor, a step that way, as the
+  // left one then moves it.
+  if name->find("pad2_") == 0 {
     menu = look(hero.x, hero.y);
-    menuKey(name);
+    key(name);
     return;
   }
+  var command = commandOf(name, "map");
+  var move = bindings.WAYS[command];
   if move != nil {
     // A step by hand into harm that is known is asked about once: the
     // same step again takes it.
@@ -755,22 +784,12 @@ fun key(name) {
     return;
   }
   // Shift and a direction runs that way.
-  if name->find("shift+") == 0 {
-    var run = directions[name[6:]];
-    if run != nil and (run[0] != 0 or run[1] != 0) {
-      send("run", [run[0], run[1]]);
-      return;
-    }
-  }
-  if name == "f3" {
-    relay();
+  if command == nil and name->find("shift+") == 0 {
+    var run = bindings.WAYS[commandOf(name[6:], "map")];
+    if run != nil and (run[0] != 0 or run[1] != 0) { send("run", [run[0], run[1]]); }
     return;
   }
-  if name == "f8" {
-    resized();
-    return;
-  }
-  match commandOf[name] {
+  match command {
     "menu" { menu = [mode = "pause"]; }
     "help" { menu = [mode = "help", page = 0]; }
     "known" { menu = [mode = "known", page = 0]; }
@@ -797,7 +816,7 @@ fun key(name) {
       }
     }
     "next" {
-      // The nearest monster in sight; tab again goes on to the next.
+      // The nearest monster in sight; again goes on to the next.
       menu = look(hero.x, hero.y);
       if #menu.targets > 0 {
         menu.x = menu.targets[0].x;
@@ -813,11 +832,18 @@ press = key;
 
 // The mouse plays as the keys do: a click on a button or a line of a
 // screen is its key; on the map, it walks or travels there, attacks a
-// monster next to the hero, or steps towards one farther off. A right
-// click is escape, short of quitting.
+// monster next to the hero, or steps towards one farther off. Its other
+// buttons are presses as the keys are (bindings.nox), short of leaving
+// the game.
 fun click(x, y, button) {
-  if button == "right" {
-    if menu != nil and menu.mode != "ending" and menu.mode != "title" { key("escape"); }
+  var quits = menu != nil and SCREENS[menu.mode].quits == true;
+  if button != "left" {
+    if not quits or commandOf("mouse_" .. button, "screen") != "back" { key("mouse_" .. button); }
+    return;
+  }
+  // A line of the controls that waits for its press is left as it was.
+  if menu != nil and menu.mode == "controls" and menu.taking != nil {
+    menu.taking = nil;
     return;
   }
   var pressed = ui.hit(x, y);
@@ -837,9 +863,9 @@ fun click(x, y, button) {
     }
     return;
   }
-  // Beside a screen, a click goes back, as escape does.
+  // Beside a screen, a click goes back.
   if menu != nil {
-    if menu.mode != "ending" and menu.mode != "title" { key("escape"); }
+    if not quits { key(ui.DO .. "back"); }
     return;
   }
   if at != nil { go(at.x, at.y); }
@@ -867,9 +893,9 @@ fun drag(fromX, fromY, x, y) {
   var dy = y - fromY;
   var across = if math.abs(dx) * 2 >= math.abs(dy) { math.sign(dx) } else { 0 };
   var down = if math.abs(dy) * 2 >= math.abs(dx) { math.sign(dy) } else { 0 };
-  for name, way in directions {
-    if way[0] == across and way[1] == down and name->find("keypad") == 0 {
-      key(name);
+  for command, way in bindings.WAYS {
+    if way[0] == across and way[1] == down {
+      key(ui.DO .. command);
       return;
     }
   }
@@ -1026,7 +1052,7 @@ ui.used(if ui.arranged().touch { "touch" } else { "keys" });
 // of these, so its games go deep, not only round the title screen. While
 // the hero walks on its own, or a saved game is played again, nothing: a
 // player would wait.
-def MONKEY_KEYS = (for i in range(1, 10) { "keypad_%(i)" }) .. (for command in ui.COMMANDS { command.keys[0] });
+def MONKEY_KEYS = (for command, press in bindings.DEFAULTS.keys.ways { press }) .. (for command, press in bindings.DEFAULTS.keys.map { press });
 fun monkey() {
   if menu == nil and (current.game.restoring or current.game.hero.pilot != nil) { return []; }
   var out = for target in ui.targets() { [target.x, target.top] };
@@ -1035,7 +1061,7 @@ fun monkey() {
 
 screen.run([
   key = fun(name) {
-    ui.used(if name->find("pad") == 0 { "pad" } else { "keys" });
+    ui.used(bindings.device(name));
     // Played with keys, the pointer and its way are gone until the mouse
     // moves again.
     mouse = nil;
