@@ -1,0 +1,46 @@
+// The effects of lib/stage.nox: how long each plays, and that a stage
+// plays them all at once. Run with lucerna --test.
+import stage;
+
+fun testAStageIsBusyUntilItsLastEffectIsOver() {
+  var shown = stage.Stage();
+  assert(not shown->busy(), "an empty stage is busy");
+  shown->show(stage.Flash(1, 1, "#ff0000", 0.1));
+  shown->show(stage.Flash(2, 1, "#ff0000", 0.3));
+  shown->update(0.2);
+  assert(shown->busy() and #shown.effects == 1, "the short effect did not end alone");
+  shown->update(0.2);
+  assert(not shown->busy(), "the long effect did not end");
+}
+
+fun testAnEffectWaitsBeforeItPlays() {
+  var flash = stage.Flash(1, 1, "#ff0000", 0.1);
+  flash.wait = 0.2;
+  assert(flash->update(0.25), "it ended while it waited");
+  assert(not flash->update(0.1), "it did not end after its time");
+}
+
+fun testAMissileTakesAStepForEachCellOfItsPath() {
+  var missile = stage.Missile([[1, 1], [2, 1], [3, 1]], "*", "#ffffff", 0.1);
+  assert(missile->update(0.1) and missile->update(0.1), "it ended before its path did");
+  assert(not missile->update(0.1), "it flew past its path");
+}
+
+fun testACurtainLastsAsLongAsItsLastCell() {
+  var curtain = stage.Curtain([[1, 1, 0.1], [2, 1, 0.3]]);
+  assert(curtain->update(0.2), "it ended before its last cell showed");
+  assert(not curtain->update(0.2), "it did not end");
+}
+
+fun testClearEndsEverything() {
+  var shown = stage.Stage();
+  shown->show(stage.Flash(1, 1, "#ff0000", 1));
+  shown->clear();
+  assert(not shown->busy(), "an effect played on");
+}
+
+fun testACellGoesThroughThePlaceGiven() {
+  assert(stage.placed(nil, 3, 4)[0] == 3, "without a place the cell is not itself");
+  assert(stage.placed(fun(x, y) { return [x + 10, y]; }, 3, 4)[0] == 13, "the place was not asked");
+  assert(stage.placed(fun(x, y) { return nil; }, 3, 4) == nil, "a cell not shown has a place");
+}

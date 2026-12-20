@@ -284,12 +284,12 @@ fun tint(key, category, seems) {
   if category == "scroll" { return SCROLL; }
   return if category == "potion" { SEEMS.potion[seems][1] } else { SEEMS[category][seems] };
 }
-fun color(item, lore) { return tint(item.key, item.kind.category, lore.looks[item.key]); }
-// The colour of cells that light up, by what the event says of them (see
-// events.nox): a bolt's, an item's that bursts there, or a flash by name.
-fun flash(about, lore) {
+// The colour of cells that light up, by what the event says of them (as
+// percept.nox tells it): a bolt's, an item's that bursts there, or a
+// flash by name.
+fun flash(about) {
   if about.bolt != nil { return BOLTS[about.bolt]; }
-  if about.item != nil { return color(about.item, lore); }
+  if about.item != nil { return tint(about.item.key, about.item.category, about.item.seems); }
   return FLASHES[about.flash];
 }
 // [sign, colour] of a kind of item: its own sign, or its category's in
@@ -304,10 +304,11 @@ fun item(item, lore) { return kind(item.key, item.kind.category, lore.looks[item
 // [sign, colour] of what flies along a path (see events.nox): a bolt, or
 // an item thrown or shot. What a bow shoots flies as a line the way it
 // goes, from the cell `from`.
-fun flight(about, lore) {
+fun flight(about) {
   if about.bolt != nil { return ["*", BOLTS[about.bolt]]; }
-  var look = item(about.item, lore);
-  if about.from == nil or (about.item.kind.fits == nil and about.item.key != "arrows") { return look; }
+  var item = about.item;
+  var look = kind(item.key, item.category, item.seems);
+  if about.from == nil or (item.fits == nil and item.key != "arrows") { return look; }
   var dx = about.path[-1][0] - about.from[0];
   var dy = about.path[-1][1] - about.from[1];
   var line = if math.abs(dx) >= 2 * math.abs(dy) { "-" } else if math.abs(dy) >= 2 * math.abs(dx) { "|" } else if dx * dy > 0 { "\\" } else { "/" };

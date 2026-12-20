@@ -28,7 +28,6 @@ import serial;
 import rules;
 import events;
 import deeds as _deeds;  // Only for what it listens to: the deeds count what happens.
-import sights;
 import sounds;
 import texts;
 import invariants;
@@ -48,7 +47,7 @@ def GAME = "avernus.game.";                     // and the actions of each, by i
 def KEPT = rules.pace.kept;                     // How many of them are kept.
 def SNAPSHOT_EVERY = rules.pace.snapshotEvery;  // Actions between two copies of the game, to go
 // back to in a replay and to load from.
-def VERSION = "0.141.0";  // A game saved by another version is not
+def VERSION = "0.142.0";  // A game saved by another version is not
 // played again: the same actions may not do the
 // same there.
 def SAVE_EVERY = rules.pace.saveEvery;    // Actions between two saves, besides on quitting.
@@ -85,7 +84,6 @@ def TABLES = [
   "magic.SUFFIXES" = magic.SUFFIXES,
   "monsters.BREEDS" = monsters.BREEDS,
   "moves.MOVES" = moves.MOVES,
-  "sights.SIGHTS" = sights.SIGHTS,
   "sounds.LOOPS" = sounds.LOOPS,
   "sounds.MUSIC" = sounds.MUSIC,
   "sounds.SOUNDS" = sounds.SOUNDS,
@@ -421,8 +419,14 @@ class Game {
     };
     self->happen("mood", nil, [mood = mood]);
     self.level = level.Level(depth, LEVEL_WIDTH, LEVEL_HEIGHT, self.dice, depth == DEPTHS, mood);
-    if self.loop != nil { self.loop->stop(); }
+    // Whoever held the old loop holds the new one (see main.nox).
+    var old = self.loop;
+    if old != nil { old->stop(); }
     self.loop = turn.Loop(self);
+    if old != nil {
+      self.loop.held = old.held;
+      self.loop.waited = old.waited;
+    }
     self->wire();
     for hero in self.heroes {
       hero.x = self.level.start[0];

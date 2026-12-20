@@ -1,7 +1,8 @@
 # The turn module
 
 A turn-based game loop: actors take turns by their speed, each turn is an
-action, and the loop waits while effects play. It is the game loop of Bob
+action, and the loop waits while it is held (for effects that play, say).
+It keeps the time of a game and draws nothing. It is the game loop of Bob
 Nystrom's roguelike Hauberk ([A Turn-Based Game Loop](https://journal.stuffwithstuff.com/2014/07/15/a-turn-based-game-loop/)),
 written in Nox ([lib/turn.nox](../lib/turn.nox)). `games/avernus` uses it.
 
@@ -18,7 +19,7 @@ loop->add(Rat());
 
 screen.run([
   update = fun(seconds) { loop->update(seconds); },
-  draw = fun() { ...; loop->draw(); }
+  draw = fun() { ... }
 ]);
 ```
 
@@ -55,10 +56,9 @@ of these:
 | --- | --- |
 | `turn.Loop(game)` | A loop. `game` is handed to every `nextAction` and `perform`. |
 | `loop->add(actor)` | Adds an actor. |
-| `loop->update(seconds)` | Every frame: plays the effects, or, when there are none, runs turns until an actor waits or an action shows an effect. |
-| `loop->draw()` | Draws the effects playing; call it after the game's own drawing. |
+| `loop->update(seconds)` | Every frame: waits while the loop is held, or else runs turns until an actor waits or an action leaves the loop held. |
 | `loop->stop()` | Ends the loop after the action going on, for a new level. |
-| `loop->busy()` | Whether effects are playing. |
+| `loop->busy()` | Whether the loop is held (see [The hold](#the-hold)). |
 | `loop->waiting()` | Whether the loop waits for an actor's (the player's) next action. |
 | `loop->led()` | Whether any actor in the loop takes orders. |
 | `loop.onFail` | A `fun(actor, why)`, called when an action fails. |
@@ -67,36 +67,36 @@ of these:
 | `loop.rounds` | How many rounds there have been: the time of the loop. |
 | `loop.acts` | How many actions were performed, whatever came of them. With `rounds`, it tells whoever shows the game that there may be something new to show. |
 | `loop.current` | The place in the list of the actor whose turn it is. |
-| `loop.place` | A `fun(x, y)` that gives the screen cell where a level cell is shown, or `nil` when it is not shown (see [Effects](#effects)). |
+| `loop.held` | A `fun()` that says whether something asks the loop to wait (see [The hold](#the-hold)). |
+| `loop.waited` | A `fun(seconds)`, called at each `update` the loop waited, with the time gone by. |
 
 An actor of ordinary speed acts once a round. A loop in which no actor
 takes orders has nobody to wait for: it runs by itself, one round at each
 `update`.
 
-## Effects
+## The hold
 
-An effect is any object with `update(seconds)`, which gives false once it
-is over, and `draw(place)`. `loop->show(effect)` plays one. The loop stops
-after the action that showed it, and goes on when every effect is over, so
-the rules never depend on the frame rate.
+What shows an action may need time for it: a missile in flight, a flash.
+The loop draws nothing itself, but it waits for whoever does. While
+`loop.held()` gives true, no turn runs, and `loop.waited(seconds)` is
+called at each `update` instead. The loop stops after the action that left
+it held and goes on when it is let go, so the rules never depend on the
+frame rate.
 
-| Name | What it shows |
-| --- | --- |
-| `loop->show(effect)` | Plays the effect. |
-| `turn.Flash(x, y, colour, seconds)` | Colours a cell's background for a moment. |
-| `turn.Missile(path, glyph, colour, step)` | Flies a glyph along a list of `[x, y]` cells, `step` seconds a cell. Its `wait` field delays the start by that many seconds. |
-| `turn.Curtain(cells)` | Keeps cells dark, each for its own time: `cells` is a list of `[x, y, seconds]` (a map drawing itself outward, say). |
+The effects themselves are in the [stage](stage.md) module:
 
-Without `loop.place`, an effect's cells are screen cells. With it, they
-are cells of the level, and `place` gives the screen cell each is shown
-on. Then an effect stays where it belongs while the view moves or the grid
-is laid out anew.
+```
+var shown = stage.Stage();
+loop.held = fun() { return shown->busy(); };
+loop.waited = fun(seconds) { shown->update(seconds); };
+```
 
 ## Snapshots
 
 Nox's `clone` and `serial` cannot copy the fiber the turns run in, nor
 functions. Before a snapshot, `loop->detach()` lets go of the fiber,
-`onFail`, `onAct`, `onRound` and `place`; the loop then stands still.
+`onFail`, `onAct`, `onRound`, `held` and `waited`; the loop then stands
+still.
 `loop->restart()` goes on from the actor whose turn it was
 (`loop.current`). Give the restarted loop its `onFail`, `onAct`,
 `onRound` and `place` again.

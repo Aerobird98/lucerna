@@ -8,9 +8,7 @@
 // what is in the world is what the hero knows (percept.nox), by names
 // whose signs and colours are in looks.nox. Another view of the same
 // world would need no change to the game (the Ports and Adapters
-// pattern). Only where the camera is still comes from the game's hero,
-// and the chance its flames flicker by from the game, until what happens
-// comes through the world too.
+// pattern). Only the chance its flames flicker by is still the game's.
 
 import math;
 import screen;
@@ -25,31 +23,29 @@ def DARK = rules.pace.dark;  // How bright a cell in sight shows at the least.
 def RAINBOW = [palette.red2, palette.gold3, palette.yellow4, palette.green3, palette.sky3, palette.violet2, palette.magenta2];
 def WAVES = [palette.blue1, palette.blue2, palette.blue3, palette.blue2];
 
-// The level cell at the top left of what the layout shows of a game
+// The level cell at the top left of what the layout shows of a world
 // (ui.FRAME): the hero is in the middle, but the view does not go past
-// the level's edge. A game with no hero shows from its corner. The game
-// knows nothing of it: it is worked out from where the hero is.
-fun camera(game) {
-  var hero = game.hero;
+// the level's edge. A world with no hero shows from its corner.
+fun camera(world) {
+  var hero = world.facts.hero;
   if hero == nil { return [x = 0, y = 0]; }
-  var map = game.level;
   return [
-    x = math.max(0, math.min(map.width - FRAME.width, hero.x - FRAME.width \ 2)),
-    y = math.max(0, math.min(map.height - FRAME.height, hero.y - FRAME.height \ 2))
+    x = math.max(0, math.min(world.width - FRAME.width, hero.x - FRAME.width \ 2)),
+    y = math.max(0, math.min(world.height - FRAME.height, hero.y - FRAME.height \ 2))
   ];
 }
 // From the level to the screen and back: the cell of the screen a cell
-// of a game's level is shown on, nil when the view does not show it;
+// of a world's level is shown on, nil when the view does not show it;
 // and the cell of the level under a cell of the screen, or nil.
-fun shown(game, x, y) {
-  var from = camera(game);
+fun shown(world, x, y) {
+  var from = camera(world);
   var lx = x - from.x;
   var ly = y - from.y;
   if lx < 0 or ly < 0 or lx >= FRAME.width or ly >= FRAME.height { return nil; }
   return [FRAME.sidebar + lx, FRAME.top + ly];
 }
-fun onLevel(game, x, y) {
-  var from = camera(game);
+fun onLevel(world, x, y) {
+  var from = camera(world);
   var lx = x - FRAME.sidebar;
   var ly = y - FRAME.top;
   if lx < 0 or ly < 0 or lx >= FRAME.width or ly >= FRAME.height { return nil; }

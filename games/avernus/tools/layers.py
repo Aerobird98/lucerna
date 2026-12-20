@@ -31,11 +31,10 @@ ALLOWED = {
 }
 # What shows only the world: it imports nothing of the game but its numbers
 # and its texts.
-READERS = {"view"}
+READERS = {"view", "sights"}
 PLAIN = {"rules", "texts"}
 DEBTS = {
     ("play", "ui"): "M2 (the camera) and M8 (the interface reads the world)",
-    ("play", "sights"): "M5 (events through the world)",
     ("play", "sounds"): "M5 (events through the world)",
     ("events", "sounds"): "M5 (events through the world)",
     ("play", "store"): "M6 (the saver is an output)",

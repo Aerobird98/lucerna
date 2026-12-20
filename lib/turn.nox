@@ -1,6 +1,6 @@
 // turn: the turn-based game loop, after the loop of Bob Nystrom's roguelike
-// Hauberk ("A Turn-Based Game Loop", journal.stuffwithstuff.com), and the
-// effects the frame loop plays between turns.
+// Hauberk ("A Turn-Based Game Loop", journal.stuffwithstuff.com). It
+// keeps the time of a game and nothing else: it draws nothing.
 //
 //   import turn;
 //   class Rat is turn.Actor { fun nextAction(self, game) { ... } }
@@ -19,12 +19,10 @@
 // - The loop does not wait for the player: when an actor's nextAction gives
 //   nil, the loop stops and asks again on the next frame. With no actor
 //   that takes orders it runs by itself, a round at each update.
-// - An action can show an effect (a flash, a missile in flight) with
-//   loop->show(effect). The loop stops after that action, and the turns go
-//   on only when every effect has finished, so the game's rules never
-//   depend on the frame rate.
-
-import screen;
+// - Whatever shows what an action did (a flash, a missile in flight: see
+//   lib/stage.nox) can hold the loop, through `held`. The loop stops after
+//   that action, and the turns go on only when nothing holds it, so the
+//   game's rules never depend on the frame rate.
 
 // The energy an action costs.
 def COST = 12;
@@ -55,100 +53,18 @@ class Actor {
   fun ordered(self) { return false; }
 }
 
-// Where an effect's cell is drawn: through the loop's `place` (a cell of
-// the level to one of the screen, nil when it is not shown), or as it is
-// without one.
-fun placed(place, x, y) { return if place == nil { [x, y] } else { place(x, y) }; }
-
-// An effect that colours the background of a cell for a moment, after
-// waiting `wait` seconds (to go with a missile, say).
-class Flash {
-  var x, y, color, seconds;
-  var wait = 0;
-  fun init(self, x, y, color, seconds) {
-    self.x = x;
-    self.y = y;
-    self.color = color;
-    self.seconds = seconds;
-  }
-  fun update(self, seconds) {
-    if self.wait > 0 {
-      self.wait -= seconds;
-      return true;
-    }
-    self.seconds -= seconds;
-    return self.seconds > 0;
-  }
-  fun draw(self, place) {
-    var at = if self.wait <= 0 { placed(place, self.x, self.y) } else { nil };
-    if at != nil { screen.put(at[0], at[1], nil, nil, self.color); }
-  }
-}
-
-// An effect that flies a glyph along a list of [x, y] cells, one cell
-// every step seconds, after waiting `wait` seconds.
-class Missile {
-  var path, glyph, color, step;
-  var time = 0;
-  var wait = 0;
-  fun init(self, path, glyph, color, step) {
-    self.path = path;
-    self.glyph = glyph;
-    self.color = color;
-    self.step = step;
-  }
-  fun update(self, seconds) {
-    if self.wait > 0 {
-      self.wait -= seconds;
-      return true;
-    }
-    self.time += seconds;
-    return self.time < self.step * #self.path;
-  }
-  fun draw(self, place) {
-    if self.wait > 0 { return; }
-    var i = (self.time / self.step)->floor();
-    var cell = self.path[if i < #self.path { i } else { -1 }];
-    var at = placed(place, cell[0], cell[1]);
-    if at != nil { screen.put(at[0], at[1], self.glyph, self.color); }
-  }
-}
-
-// An effect that keeps cells dark at first and lets each be seen after
-// its own time: cells is a list of [x, y, seconds], cells and how long
-// each stays covered (a map drawing itself outward, say).
-class Curtain {
-  var cells, seconds;
-  var time = 0;
-  fun init(self, cells) {
-    self.cells = cells;
-    self.seconds = 0;
-    for cell in cells { if cell[2] > self.seconds { self.seconds = cell[2]; } }
-  }
-  fun update(self, seconds) {
-    self.time += seconds;
-    return self.time < self.seconds;
-  }
-  fun draw(self, place) {
-    for cell in self.cells {
-      var at = if cell[2] > self.time { placed(place, cell[0], cell[1]) } else { nil };
-      if at != nil { screen.put(at[0], at[1], " ", "#000000", "#000000"); }
-    }
-  }
-}
-
 class Loop {
   var game;  // Handed to every nextAction and perform.
   var actors = [];
-  var onFail;        // fun(actor, why), called when an action fails.
-  var onAct;         // fun(actor), called after an actor's turn is spent.
-  var onRound;       // fun(), called when every actor has had its go.
-  var place;         // fun(x, y): where the effects' cells are drawn (see placed).
-  var rounds = 0;    // How many times that was: the time of the loop.
-  var acts = 0;      // How many actions were performed, whatever came of them.
-  var effects = [];  // Playing now, all at once.
-  var current = 0;   // The actor whose turn it is.
-  var frees = 0;     // Its free actions so far this turn (see FREE).
+  var onFail;       // fun(actor, why), called when an action fails.
+  var onAct;        // fun(actor), called after an actor's turn is spent.
+  var onRound;      // fun(), called when every actor has had its go.
+  var held;         // fun(): whether something asks the loop to wait.
+  var waited;       // fun(seconds), called each update the loop waited.
+  var rounds = 0;   // How many times that was: the time of the loop.
+  var acts = 0;     // How many actions were performed, whatever came of them.
+  var current = 0;  // The actor whose turn it is.
+  var frees = 0;    // Its free actions so far this turn (see FREE).
   var _fiber;
   var _waiting = false;
   var _stopped = false;
@@ -162,17 +78,20 @@ class Loop {
 
   // For a snapshot of a game (Nox's clone or serial), which cannot hold
   // the fiber the turns run in, nor functions: lets go of the fiber, onFail,
-  // onAct and onRound. The loop then stands still until restart.
+  // onAct, onRound, held and waited. The loop then stands still until
+  // restart.
   fun detach(self) {
     self._fiber = nil;
     self.onFail = nil;
     self.onAct = nil;
     self.onRound = nil;
-    self.place = nil;
+    self.held = nil;
+    self.waited = nil;
   }
 
   // Goes on from where the loop is, as if it had just been made: after
-  // detach, or in a copy. Give it its onFail, onAct, onRound and place again.
+  // detach, or in a copy. Give it its onFail, onAct, onRound, held and waited
+  // again.
   fun restart(self) {
     self._waiting = false;
     self._fiber = fiber(fun() { self->_run(); });
@@ -180,29 +99,21 @@ class Loop {
   // No more turns, from the end of the action going on: for a new level.
   fun stop(self) { self._stopped = true; }
 
-  // An effect has update(seconds), which gives false once it is over, and
-  // draw(place), called every frame after the game's own drawing until
-  // then, with the loop's place.
-  fun show(self, effect) { self.effects->push(effect); }
-  fun busy(self) { return #self.effects > 0; }
+  // Whether something holds the loop: what shows the last action is not
+  // done showing it (see `held`).
+  fun busy(self) { return self.held != nil and self.held(); }
   // Whether the loop is waiting for an actor's (the player's) next action.
   fun waiting(self) { return self._waiting and not self->busy(); }
 
-  // Every frame: plays the effects, or, when there are none, runs the
-  // turns until an actor waits or an action shows an effect.
+  // Every frame: waits while the loop is held (and says so to `waited`,
+  // with the time gone by), or else runs the turns until an actor waits
+  // or an action leaves the loop held.
   fun update(self, seconds) {
     if self->busy() {
-      self.effects = for effect in self.effects { if effect->update(seconds) { effect } };
+      if self.waited != nil { self.waited(seconds); }
       return;
     }
     if self._fiber != nil and not self._fiber->done() { self._fiber(); }
-  }
-
-  // Draws the effects playing; their cells through `place` if the game
-  // gave one (see placed), so that they stay where they belong when the
-  // view moves.
-  fun draw(self) {
-    for effect in self.effects { effect->draw(self.place); }
   }
 
   // Whether any actor in the loop takes orders.
@@ -275,5 +186,5 @@ class Loop {
 return [
   COST = COST, NORMAL = NORMAL, FREE = FREE,
   succeed = succeed, fail = fail, instead = instead, free = free,
-  Actor = Actor, Flash = Flash, Missile = Missile, Curtain = Curtain, Loop = Loop
+  Actor = Actor, Loop = Loop
 ];

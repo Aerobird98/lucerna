@@ -250,7 +250,7 @@ fun pod(game, actor) {
   var herb = level.podOf(map->tile(x, y));
   if herb == nil { return; }
   map->setTile(x, y, level.FLOOR);
-  game->happen("pod", actor, [herb = herb.key]);
+  game->happen("pod", actor, [herb = herb.key, pod = level.TILES[herb.pod].key]);
   game->told(actor, "message.herb.burst", [herb = herb.name]);
   for other in game.heroes .. game.monsters {
     if not other->alive() or level.steps(x, y, other.x, other.y) > 1 { continue; }

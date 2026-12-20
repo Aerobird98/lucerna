@@ -30,17 +30,83 @@
 //            [kind = "monster", breed, asleep, seen]: a creature in sight,
 //            or one felt from afar (`seen` false)
 //            [kind = "hero", hp, maxHp]: the hero, while alive
+//            solid   1 where the tile known stops a look
 //   facts    dreaming   the hero sees things
 //            swimming   the hero is under the water
+//            hero       [x, y] of the hero, or nil with none
+//
+// What happens in the game (events.nox) is told to the world as it
+// happens (Percept.tell), with the same care: the event's own name, and
+// a map of what its `about` holds, where an item is what it seems
+// ([key, category, seems, fits]) and an actor is one the hero knows of
+// ([x, y, kind, breed, flesh]: the hero, or a creature in sight in the
+// shape it has) or is left out. The map also has
+//   who      the actor the event is of, as above, if the hero knows of it
+//   at       [x, y] of that actor, if the hero sees the cell (one under
+//            the water is not seen, the ripples are)
+//   unknown  true where the event is of an actor the hero does not know of
+// The events are delivered at once: a listener hears each as it happens.
 
 import level;
 import stats;
+import items;
 import world;
 
 class Percept {
   var world;  // What is known, for the outputs to read.
   var tiles;  // The number in the world of each tile's key, by the tile.
   var marks;  // What the world was last made of: see stale.
+  var sight;  // The game's field of what is in sight that the world's is a copy of.
+
+  fun init(self, width, height) {
+    self.world = world.World(width, height);
+    self.tiles = [=];
+    for kind, tile in level.TILES { self.tiles[kind] = self.world->number(tile.key); }
+  }
+
+  // An item as the hero knows it: by what it seems made of.
+  fun item(self, game, item) { return [key = item.key, category = item.kind.category, seems = game.lore.looks[item.key], fits = item.kind.fits]; }
+  // An actor as the hero knows it, in the shape it has; nil for one the
+  // hero does not know of.
+  fun actor(self, game, actor) {
+    if actor == game.hero { return [x = actor.x, y = actor.y, kind = "hero", hp = actor.hp, maxHp = actor.maxHp]; }
+    if actor.breed == nil or not game->sees(actor) { return nil; }
+    var breed = actor->seems();
+    return [x = actor.x, y = actor.y, kind = "monster", breed = breed.key, flesh = breed.flesh == true, asleep = actor.asleep];
+  }
+
+  // Where the hero is, is known at once, with the world as it was last
+  // made: the view may have to follow before the rest is made anew.
+  fun locate(self, game) {
+    var hero = game.hero;
+    self.world.facts.hero = if hero == nil { nil } else { [x = hero.x, y = hero.y] };
+    return self.world;
+  }
+
+  // Something happened in the game: the world is told what the hero
+  // knows of it, and those who listen to the world hear it at once.
+  fun tell(self, game, what, actor, about) {
+    var w = self->locate(game);
+    var hero = game.hero;
+    // And what is in sight, where the hero has looked again since.
+    if game.seen != nil and game.seen != self.sight {
+      self.sight = game.seen;
+      w->lay("seen", game.seen->copy());
+    }
+    var told = [=];
+    if about != nil {
+      for name, value in about {
+        told[name] = if value is items.Item { self->item(game, value) } else if value is stats.Actor { self->actor(game, value) } else { value };
+      }
+    }
+    if actor != nil {
+      told.who = self->actor(game, actor);
+      if told.who == nil { told.unknown = true; }
+      if actor == hero or (game.seen != nil and game.seen->get(actor.x, actor.y) == 1) { told.at = [x = actor.x, y = actor.y]; }
+    }
+    w->tell(what, told);
+    w->deliver();
+  }
 
   // The world of the game as it is now, made anew if the game changed.
   fun update(self, game) {
@@ -66,12 +132,6 @@ class Percept {
   fun fill(self, game) {
     var map = game.level;
     var w = self.world;
-    if w == nil or w.width != map.width or w.height != map.height {
-      w = world.World(map.width, map.height);
-      self.world = w;
-      self.tiles = [=];
-      for kind, tile in level.TILES { self.tiles[kind] = w->number(tile.key); }
-    }
     w->renew();
     var seen = game.seen;
     var hero = game.hero;
@@ -83,6 +143,7 @@ class Percept {
     var fire = w->layer("fire");
     var gas = w->layer("gas");
     var volume = w->layer("volume");
+    var solid = w->layer("solid");
     var remembered = map.remembered;
     var kinds = map.tiles;
     var width = map.width;
@@ -91,6 +152,7 @@ class Percept {
         if remembered->get(x, y) != 1 { continue; }
         var kind = kinds->get(x, y);
         tile->set(x, y, numbers[kind]);
+        if level.solid(kind) { solid->set(x, y, 1); }
         var i = y * width + x;
         if kind == level.TRAP {
           if map.traps[i] != nil { trap->set(x, y, w->number(map.traps[i])); }
@@ -108,23 +170,34 @@ class Percept {
       }
     }
     w->lay("seen", seen->copy());
+    self.sight = seen;
     w->lay("red", game.light.red->copy());
     w->lay("green", game.light.green->copy());
     w->lay("blue", game.light.blue->copy());
     for item in game.items {
       if item.seen {
-        w->add([x = item.x, y = item.y, kind = "item", key = item.key, category = item.kind.category, seems = game.lore.looks[item.key], seen = seen->get(item.x, item.y) == 1]);
+        var thing = self->item(game, item);
+        thing.x = item.x;
+        thing.y = item.y;
+        thing.kind = "item";
+        thing.seen = seen->get(item.x, item.y) == 1;
+        w->add(thing);
       }
     }
+    // The creatures in sight, and with telepathy those felt from afar.
     var telepathic = hero != nil and stats.has(hero, "telepathic");
     for monster in game.monsters {
-      var sees = game->sees(monster);
-      if sees or telepathic {
-        w->add([x = monster.x, y = monster.y, kind = "monster", breed = monster->seems().key, asleep = monster.asleep, seen = sees]);
+      var known = self->actor(game, monster);
+      if known != nil {
+        known.seen = true;
+        w->add(known);
+      } else if telepathic {
+        w->add([x = monster.x, y = monster.y, kind = "monster", breed = monster->seems().key, asleep = monster.asleep, seen = false]);
       }
     }
     var living = hero != nil and hero->alive();
-    if living { w->add([x = hero.x, y = hero.y, kind = "hero", hp = hero.hp, maxHp = hero.maxHp]); }
+    if living { w->add(self->actor(game, hero)); }
+    self->locate(game);
     w.facts.dreaming = hero != nil and stats.has(hero, "hallucinating");
     w.facts.swimming = living and map->tile(hero.x, hero.y) == level.DEEP;
   }

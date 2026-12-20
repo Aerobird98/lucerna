@@ -88,6 +88,7 @@ The modules, a page each:
 - [screen](docs/screen.md) – the grid, the keys, the pointer and the controller, fonts, tiles and sheets.
 - [rl](docs/rl.md) – fields, field of view, light, Dijkstra maps, paths, levels, rooms drawn by hand, random numbers.
 - [turn](docs/turn.md) – the turn-based game loop: actors, actions, energy, effects.
+- [stage](docs/stage.md) – effects that play over the grid for a moment: a flash, a missile, a curtain.
 - [world](docs/world.md) – what a game says to its outputs and hears from its inputs: state, events, commands.
 - [store](docs/store.md) – the game's own files.
 - [sound](docs/sound.md) – short sounds from WAV files.
