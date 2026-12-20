@@ -1076,7 +1076,7 @@ fun click(x, y, button) {
     return;
   }
   if game.restoring or game.watching { return; }
-  var at = game->onLevel(x, y);
+  var at = view.onLevel(game, x, y);
   if menu != nil and menu.mode == "target" {
     if at == nil { return; }
     if menu.look == true {
@@ -1098,7 +1098,7 @@ fun click(x, y, button) {
 // A long press on the map looks at the cell, as the mouse over it does.
 fun hold(x, y) {
   if game.restoring or game.watching or game.over or game.won { return; }
-  var at = game->onLevel(x, y);
+  var at = view.onLevel(game, x, y);
   if at == nil or (menu != nil and menu.mode != "target") { return; }
   if menu == nil {
     game.hero.pilot = nil;
@@ -1112,7 +1112,7 @@ fun hold(x, y) {
 // A swipe over the map is a step that way, as its key is: one of eight,
 // a slant only when it is nearly as far across as up or down.
 fun drag(fromX, fromY, x, y) {
-  if menu != nil or game.watching or ui.hit(fromX, fromY) != nil or game->onLevel(fromX, fromY) == nil { return; }
+  if menu != nil or game.watching or ui.hit(fromX, fromY) != nil or view.onLevel(game, fromX, fromY) == nil { return; }
   var dx = x - fromX;
   var dy = y - fromY;
   var across = if math.abs(dx) * 2 >= math.abs(dy) { math.sign(dx) } else { 0 };
@@ -1265,16 +1265,16 @@ fun draw() {
   screen.clear();
   ui.begin(mouse);
   // The camera may have moved under a still mouse.
-  pointer = if mouse != nil { game->onLevel(mouse[0], mouse[1]) } else { nil };
+  pointer = if mouse != nil { view.onLevel(game, mouse[0], mouse[1]) } else { nil };
   var map = game.level;
-  var camera = game.camera;
+  var camera = view.camera(game);
   var hero = game.hero;
   // While the game is caught up with (restoring, or a replay going to a
   // step), the map would only flicker by: the wait shows instead.
   var catching = game.restoring or game.seek != nil;
   if catching { pointer = nil; } else { view.draw(game, shape.sidebar, shape.top, shape.width, shape.height, camera, math.floor(shimmer * 5)); }
   fun put(x, y, glyph, color, background) {
-    var at = game->shown(x, y);
+    var at = view.shown(game, x, y);
     if at != nil { screen.put(at[0], at[1], glyph, color, background); }
   }
   // The way a click would take, Brogue style (not under a finger, which
@@ -1304,6 +1304,8 @@ fun draw() {
     }
   }
   if pointer != nil and not aiming { put(pointer.x, pointer.y, nil, nil, palette.indigo0); }
+  // The effects of the turn loop show where the view has their cells.
+  game.loop.place = fun(x, y) { return view.shown(game, x, y); };
   if not catching { game.loop->draw(); }
   ui.latest(game.log, shape.sidebar + 1, 0, shape.width - 2, shape.log);
   var description = if pointer != nil { describe(pointer.x, pointer.y) } else { "" };
@@ -1380,7 +1382,7 @@ screen.run([
     }
     mouse = [x, y];
     ui.pointed();
-    var at = game->onLevel(x, y);
+    var at = view.onLevel(game, x, y);
     if at != nil and menu != nil and menu.mode == "target" {
       menu.x = at.x;
       menu.y = at.y;

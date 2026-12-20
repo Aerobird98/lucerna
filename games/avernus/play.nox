@@ -33,7 +33,6 @@ import sounds;
 import texts;
 import invariants;
 
-def shape = ui.FRAME;                    // How the screen is laid out: the camera goes by it.
 def LEVEL_WIDTH = rules.levels.width;    // A level can be any size (odd, for the
 def LEVEL_HEIGHT = rules.levels.height;  // generator); the view follows the hero
 // over it. This is about four screens.
@@ -49,7 +48,7 @@ def GAME = "avernus.game.";                     // and the actions of each, by i
 def KEPT = rules.pace.kept;                     // How many of them are kept.
 def SNAPSHOT_EVERY = rules.pace.snapshotEvery;  // Actions between two copies of the game, to go
 // back to in a replay and to load from.
-def VERSION = "0.138.0";  // A game saved by another version is not
+def VERSION = "0.139.0";  // A game saved by another version is not
 // played again: the same actions may not do the
 // same there.
 def SAVE_EVERY = rules.pace.saveEvery;    // Actions between two saves, besides on quitting.
@@ -259,14 +258,13 @@ fun holds(item) { return item.kind.category == "potion" and (item.kind.gas != ni
 // Game is what they run: its rules are told as events (Observer).
 class Game {
   var dice, depths, level, hero, loop, log, seen;
-  var heroes = [];              // The heroes in the game, whom monsters are against: the
-                                // one it is seen through and played by (`hero`) is
-                                // among them. With none, the monsters live by themselves.
-  var view;                     // Where the hero's line of sight reaches, lit or not.
-  var light;                    // The light on every cell (rl.light), as of the last look.
-  var gloomy = false;           // Whether the hero stood in a dark room then.
-  var camera = [x = 0, y = 0];  // The level cell at the top left of the view.
-  var tongue;                   // The language its names are in (see named).
+  var heroes = [];     // The heroes in the game, whom monsters are against: the
+                       // one it is seen through and played by (`hero`) is
+                       // among them. With none, the monsters live by themselves.
+  var view;            // Where the hero's line of sight reaches, lit or not.
+  var light;           // The light on every cell (rl.light), as of the last look.
+  var gloomy = false;  // Whether the hero stood in a dark room then.
+  var tongue;          // The language its names are in (see named).
   var monsters = [];
   var exiles = [];  // Monsters gone down ahead of the hero: [depth, monster].
   var won = false;
@@ -507,7 +505,6 @@ class Game {
     self.loop.onFail = fun(actor, why) { if actor == self.hero { self->say(why); } };
     self.loop.onAct = fun(actor) { self->acted(actor); };
     self.loop.onRound = fun() { self->round(); };
-    self.loop.place = fun(x, y) { return self->shown(x, y); };
   }
 
   // The number of the hero's next action.
@@ -2037,10 +2034,6 @@ class Game {
         item.revealed = true;
       }
     }
-    // The view keeps the hero in the middle, but not past the level's edge.
-    var map = self.level;
-    self.camera.x = math.max(0, math.min(map.width - shape.width, self.hero.x - shape.width \ 2));
-    self.camera.y = math.max(0, math.min(map.height - shape.height, self.hero.y - shape.height \ 2));
   }
 
   // A game with no hero is seen through all its creatures at once: in
@@ -2065,22 +2058,6 @@ class Game {
     for item in self.items {
       if self.seen->get(item.x, item.y) == 1 { item.seen = true; }
     }
-  }
-
-  // From the level to the screen and back.
-  // The cell of the screen a cell of the level is shown on; nil when the
-  // view does not show it.
-  fun shown(self, x, y) {
-    var lx = x - self.camera.x;
-    var ly = y - self.camera.y;
-    if lx < 0 or ly < 0 or lx >= shape.width or ly >= shape.height { return nil; }
-    return [shape.sidebar + lx, shape.top + ly];
-  }
-  fun onLevel(self, x, y) {
-    var lx = x - shape.sidebar;
-    var ly = y - shape.top;
-    if lx < 0 or ly < 0 or lx >= shape.width or ly >= shape.height { return nil; }
-    return [x = lx + self.camera.x, y = ly + self.camera.y];
   }
 
   // Once a turn of the hero's: slow healing, fading messages.

@@ -12,11 +12,44 @@ import looks;
 import terrain;
 import stats;
 import rules;
+import ui;
 
+def FRAME = ui.FRAME;        // How the screen is laid out.
 def DARK = rules.pace.dark;  // How bright a cell in sight shows at the least.
 // What a hero who sees things sees, and what one sees from under the water.
 def RAINBOW = [palette.red2, palette.gold3, palette.yellow4, palette.green3, palette.sky3, palette.violet2, palette.magenta2];
 def WAVES = [palette.blue1, palette.blue2, palette.blue3, palette.blue2];
+
+// The level cell at the top left of what the layout shows of a game
+// (ui.FRAME): the hero is in the middle, but the view does not go past
+// the level's edge. A game with no hero shows from its corner. The game
+// knows nothing of it: it is worked out from where the hero is.
+fun camera(game) {
+  var hero = game.hero;
+  if hero == nil { return [x = 0, y = 0]; }
+  var map = game.level;
+  return [
+    x = math.max(0, math.min(map.width - FRAME.width, hero.x - FRAME.width \ 2)),
+    y = math.max(0, math.min(map.height - FRAME.height, hero.y - FRAME.height \ 2))
+  ];
+}
+// From the level to the screen and back: the cell of the screen a cell
+// of a game's level is shown on, nil when the view does not show it;
+// and the cell of the level under a cell of the screen, or nil.
+fun shown(game, x, y) {
+  var from = camera(game);
+  var lx = x - from.x;
+  var ly = y - from.y;
+  if lx < 0 or ly < 0 or lx >= FRAME.width or ly >= FRAME.height { return nil; }
+  return [FRAME.sidebar + lx, FRAME.top + ly];
+}
+fun onLevel(game, x, y) {
+  var from = camera(game);
+  var lx = x - FRAME.sidebar;
+  var ly = y - FRAME.top;
+  if lx < 0 or ly < 0 or lx >= FRAME.width or ly >= FRAME.height { return nil; }
+  return [x = lx + from.x, y = ly + from.y];
+}
 
 // Draws the part of the level that begins at the cell `camera`, `width`
 // by `height` cells, with its top left at `left`, `top` of the grid.
@@ -96,4 +129,4 @@ fun draw(game, left, top, width, height, camera, beat) {
   screen.shade(left, top, width, height, game.light, camera.x, camera.y, seen, DARK);
 }
 
-return [draw = draw];
+return [draw = draw, camera = camera, shown = shown, onLevel = onLevel];
