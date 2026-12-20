@@ -39,17 +39,7 @@ def REPORT = "avernus.report";  // and what came of them.
 // Lays what it is played with out on a grid of so many cells, the shape
 // of which says where the parts go (ui.arrange), and opens the screen.
 fun lay(input, cols, rows, scale, own) {
-  var layout = ui.arrange(input, cols, rows);
-  // Never fewer cells than the layout has; sideways no taller than wide.
-  shape.cols = math.max(layout.cols, cols);
-  shape.rows = math.max(layout.rows, if layout.shape == "wide" { math.min(shape.cols, rows) } else { rows });
-  shape.sidebar = layout.left;
-  shape.right = layout.right;
-  shape.log = layout.log;
-  shape.top = layout.log + layout.head;
-  shape.foot = layout.foot;
-  shape.width = shape.cols - shape.sidebar - shape.right;
-  shape.height = shape.rows - shape.top - shape.foot;
+  ui.lay(input, cols, rows);
   screen.open([cols = shape.cols, rows = shape.rows, scale = scale, window = own, least = ui.least(input), sheet = "sheet.png", title = "Lucerna: Avernus"]);
 }
 
@@ -1044,16 +1034,14 @@ fun draw() {
   var commands = if current.game.watching { ui.replayCommands() } else if mode == "target" and layout.touch { ui.aimCommands(menu) } else { ui.sideCommands(now()) };
   ui.parts(now(), description, commands);
   // The screens: over the map, or over everything.
-  var left = if layout.wide { 2 } else { shape.sidebar + 2 };
-  var top = if layout.wide { 1 } else { shape.log + 1 };
-  var width = if layout.wide { shape.cols - 4 } else { shape.width - 4 };
-  var middle = if layout.wide { shape.cols \ 2 } else { shape.sidebar + shape.width \ 2 };
   if mode != nil {
     var front = SCREENS[mode];
     // Held upright there is no room beside a box: only one that is about
     // the `map` leaves it to be seen.
     if layout.wide and (front.small != true or (layout.foot > 0 and front.map != true)) { ui.cover(shape.cols, shape.rows); }
-    front.draw([left = left, top = top, width = width, middle = middle, description = description]);
+    var at = ui.room();
+    at.description = description;
+    front.draw(at);
   }
   // The end of a game that is watched again has no choices of its own.
   if (current.game.over or current.game.won) and menu == nil { ui.ending(now(), nil, shape.sidebar + shape.width \ 2, shape.top + shape.height \ 2); }

@@ -2,24 +2,12 @@
 // given to another command, and the layout as it came again.
 import bindings;
 import settings;
+import store;
 
-// What stands for the store (the tests have none): its files in a map.
-var held = [=];
-def store = [
-  read = fun(name) { return held[name]; },
-  write = fun(name, text) {
-    held[name] = text;
-    return true;
-  },
-  remove = fun(name) {
-    var was = held[name] != nil;
-    held[name] = nil;
-    return was;
-  }
-];
+// A store with nothing kept in it.
 fun clear() {
-  held = [=];
-  settings.keep(store);
+  for name in [settings.FILE] .. (for choice, file in settings.OLD { file }) { store.remove(name); }
+  settings.renew();
 }
 
 // No press of a device is for two commands that may meet.
@@ -81,7 +69,7 @@ fun testAPressTakenChangesPlacesWithItsCommand() {
   assert(bindings.command("o", "aim") == "north", "the step is another while aiming");
   alone();
   // It is kept, and read back.
-  settings.keep(store);
+  settings.renew();
   assert(bindings.command("w", "map") == "explore" and bindings.press("keys", "ways", "north") == "o", "the layout is not kept");
   // The same key again changes nothing.
   assert(bindings.take("map", "explore", "w") == nil and bindings.command("w", "map") == "explore", "the same key again is not the same");

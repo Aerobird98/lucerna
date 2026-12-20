@@ -130,6 +130,12 @@ but in a VM made as a game's is, so `screen`, `rl`, the store and the
 engine's library are there, and a test can import the game's modules. Not
 on Android.
 
+A test can draw: the grid is there with no window (`screen.open` gives it
+its size, `screen.get` reads a cell back), and it is looked at as a proof's
+is, so drawing off the grid or a text over another text fails the test
+(a picture begins at `screen.clear`). Each file of tests has a store of
+its own, empty when its tests begin and gone after them.
+
 In VS Code the Testing view runs them with it when `nox.testCommand` names
 the lucerna program (extension 0.9.0). Debug Test runs one in the editor's
 debugger, with its breakpoints (extension 0.10.0).

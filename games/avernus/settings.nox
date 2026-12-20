@@ -15,8 +15,7 @@ def OLD = [
   layout = "avernus.layout", size = "avernus.size", sound = "avernus.sound", language = "avernus.language", music = "avernus.music"
 ];
 
-var kept = nil;     // The choices, once read.
-var files = store;  // Where they are kept: the store, or what stands for it (see keep).
+var kept = nil;  // The choices, once read.
 
 // A text of the store as a map, or nil where it is none.
 fun map(text) {
@@ -26,22 +25,22 @@ fun map(text) {
   return if type(value) == "map" { value } else { nil };
 }
 
-fun write() { files.write(FILE, json.encode(kept)); }
+fun write() { store.write(FILE, json.encode(kept)); }
 
 // The choices as they are kept: read once, from the file or, where there
 // is none yet, from the files of before.
 fun all() {
   if kept != nil { return kept; }
-  kept = map(files.read(FILE));
+  kept = map(store.read(FILE));
   if kept != nil { return kept; }
   kept = [=];
   var found = false;
   for name, file in OLD {
-    var text = files.read(file);
+    var text = store.read(file);
     if text == nil { continue; }
     found = true;
     kept[name] = if name == "size" { num(text) } else { text };
-    files.remove(file);
+    store.remove(file);
   }
   if found { write(); }
   return kept;
@@ -58,12 +57,8 @@ fun set(name, value) {
   write();
 }
 
-// Keeps the choices somewhere else than the store from now on, and reads
-// them again from there: `other` has the store's read, write and remove
-// (the tests have no store).
-fun keep(other) {
-  files = other;
-  kept = nil;
-}
+// Reads the choices again from the store when next asked: for whoever
+// changed its files by hand (the tests).
+fun renew() { kept = nil; }
 
-return [FILE = FILE, OLD = OLD, get = get, set = set, keep = keep];
+return [FILE = FILE, OLD = OLD, get = get, set = set, renew = renew];

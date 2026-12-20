@@ -1,6 +1,17 @@
 // The layout of the screen for each way of playing (ui.INPUTS): never
 // on less than the least grid, and a bigger grid only adds to it.
 import ui;
+import screen;
+import session;
+import items;
+import moves;
+
+// The grids, for both inputs: the smallest of each shape, a cell more
+// and a cell fewer, squares, and the wide and tall ones of real screens.
+def GRIDS = [
+  keys = [[80, 34], [81, 35], [79, 34], [80, 33], [40, 42], [41, 43], [40, 41], [39, 60], [60, 60], [100, 40], [120, 67], [160, 45], [240, 67], [45, 80], [67, 120], [50, 50]],
+  finger = [[60, 27], [61, 28], [59, 27], [60, 26], [33, 48], [34, 49], [33, 47], [32, 70], [40, 40], [73, 33], [80, 45], [97, 45], [128, 60], [33, 73], [45, 80], [60, 100]]
+];
 
 // No shape fits a grid narrower or lower than the least.
 fun testNothingFitsUnderTheLeastGrid() {
@@ -48,4 +59,76 @@ fun testABoxIsAsHighAsWhatItHolds() {
   assert(tall >= 1, "a choice takes no room");
   assert(ui.height(0, 0) == tall + 1, "a box of nothing is %(ui.height(0, 0)) high");
   assert(ui.height(5, 2) == 5 + 3 * tall + 1, "a box of 5 lines and 2 choices is %(ui.height(5, 2)) high");
+}
+
+// A game with a pack of more than a page and moves to list, and its
+// world: what the screens are drawn from.
+fun table() {
+  var played = session.Session();
+  played->begin(7);
+  var hero = played.game.hero;
+  for kind, about in items.KINDS {
+    if about.category == "scroll" or about.category == "potion" { played.game->give(hero, items.Item(kind)); }
+  }
+  for name, move in moves.MOVES {
+    if #hero.moves < 3 { hero.moves->push(name); } else { hero.watched[name] = 1; }
+  }
+  hero.slots = hero.moves[:2];
+  played.game.loop.acts += 1;
+  return played;
+}
+
+// The screens that are a list or a card, each as it is first come to.
+def PICTURES = [
+  pack = fun(world, at) { ui.pack(world, [mode = "pack", page = 0], at.left, at.top, at.width); },
+  item = fun(world, at) { ui.pack(world, [mode = "item", slot = 0, page = 0], at.left, at.top, at.width); },
+  known = fun(world, at) { ui.known(world, [mode = "known", page = 0], at.left, at.top, at.width); },
+  kind = fun(world, at) { ui.known(world, [mode = "kind", kind = 0, page = 0], at.left, at.top, at.width); },
+  moves = fun(world, at) { ui.moves(world, [mode = "moves", page = 0], at.left, at.top, at.width); },
+  move = fun(world, at) { ui.moves(world, [mode = "move", move = world.facts.moves.all[0].key, page = 0], at.left, at.top, at.width); },
+  sheet = fun(world, at) { ui.sheet(world, [mode = "sheet", who = "hero"], at.left, at.top, at.width); },
+  level = fun(world, at) { ui.sheet(world, [mode = "sheet", who = nil], at.left, at.top, at.width); },
+  log = fun(world, at) { ui.messages(world, [mode = "log", page = 0], at.left, at.top, at.width); },
+  help = fun(world, at) { ui.helpScreen([mode = "help", page = 0], at.left, at.top, at.width); },
+  controls = fun(world, at) { ui.controls([mode = "controls", page = 0, cursor = 0], at.left, at.top, at.width); }
+];
+
+// Every such screen on grids of many sizes, for both inputs: the engine
+// fails a test that draws off the grid or a text over another, and a
+// page of a list is never taller than the grid.
+fun testEveryScreenFitsEveryGrid() {
+  var played = table();
+  var world = played->now();
+  for input, sizes in GRIDS {
+    for size in sizes {
+      var frame = ui.lay(input, size[0], size[1]);
+      screen.open([cols = frame.cols, rows = frame.rows]);
+      for name, picture in PICTURES {
+        screen.clear();
+        ui.begin(nil);
+        ui.parts(world, "", ui.sideCommands(world));
+        if ui.arranged().wide { ui.cover(frame.cols, frame.rows); }
+        picture(world, ui.room());
+        assert(not ui.scrolled(), "%(name) for %(input) on %(size): a page of the list is taller than the grid");
+      }
+    }
+  }
+}
+
+// The deeds with the games ever ended in numbers: what most of them
+// ended by is one of the causes kept, each by its key.
+fun testTheDeedsNameWhatEndedMostGames() {
+  var frame = ui.FRAME;
+  screen.open([cols = frame.cols, rows = frame.rows]);
+  screen.clear();
+  var feats = [[key = "feast", name = "Feast", about = "Eat well.", done = true], [key = "halfway", name = "Halfway", about = "Get halfway.", done = false]];
+  var jackal = [key = "monster.jackal.name", values = [=], form = "a"];
+  var eel = [key = "monster.eel.name", values = [=], form = "a"];
+  var all = [games = 3, won = 0, deepest = 2, causes = ["monster.jackal.name" = [count = 2, by = jackal], "monster.eel.name" = [count = 1, by = eel]]];
+  ui.deedsScreen([mode = "deeds", cursor = 0], frame.cols, frame.rows, feats, all);
+  var shown = "";
+  for y in range(frame.rows) {
+    for x in range(frame.cols) { shown ..= screen.get(x, y) or " "; }
+  }
+  assert(shown->find("jackal") != nil and shown->find("eel") == nil, "the deeds do not name what ended most games");
 }
