@@ -88,6 +88,7 @@ The modules, a page each:
 - [screen](docs/screen.md) – the grid, the keys, the pointer and the controller, fonts, tiles and sheets.
 - [rl](docs/rl.md) – fields, field of view, light, Dijkstra maps, paths, levels, rooms drawn by hand, random numbers.
 - [turn](docs/turn.md) – the turn-based game loop: actors, actions, energy, effects.
+- [world](docs/world.md) – what a game says to its outputs and hears from its inputs: state, events, commands.
 - [store](docs/store.md) – the game's own files.
 - [sound](docs/sound.md) – short sounds from WAV files.
 - [The Nox language](https://github.com/Aerobird98/nox/blob/master/docs/language.md) and its [standard library](https://github.com/Aerobird98/nox/blob/master/docs/stdlib.md) – what the scripts are written in.

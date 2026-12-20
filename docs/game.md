@@ -19,6 +19,7 @@ file (`tests/smoke/lantern.nox`).
 | [screen](screen.md) | The grid: opening it, drawing into it, the keys, the pointer and the controller, fonts, tiles and sheets. |
 | [rl](rl.md) | The algorithms of a roguelike: fields, field of view, light, Dijkstra maps, paths, levels, random numbers. |
 | [turn](turn.md) | A turn-based game loop: actors, actions, energy and effects. |
+| [world](world.md) | What a game says to whatever shows it and hears from whoever plays it: state, events and commands. |
 | [store](store.md) | The game's own files, such as a saved game. |
 | [sound](sound.md) | Short sounds from WAV files. |
 | [games](package.md#the-games-there-are) | The games there are beside this one, and running one of them: what the engine's own first screen is made with. |

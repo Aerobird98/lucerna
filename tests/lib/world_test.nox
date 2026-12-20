@@ -1,0 +1,157 @@
+// The world of lib/world.nox: names, the state, the events, the hold and
+// the commands, and that a world can be told apart from another and
+// written as text. Run with lucerna --test.
+import world;
+import json;
+
+fun testNamesGetNumbersInTheOrderTheyAreUsed() {
+  var w = world.World(3, 2);
+  assert(w->number("wall") == 1, "the first name is not 1");
+  assert(w->number("floor") == 2, "the second name is not 2");
+  assert(w->number("wall") == 1, "a name got a second number");
+  assert(w->name(2) == "floor", "the number does not give its name");
+  assert(w->name(0) == nil, "0 is a name");
+}
+
+fun testALayerHoldsNamesOnCells() {
+  var w = world.World(3, 2);
+  assert(w->at("tiles", 1, 1) == nil, "a layer never made holds something");
+  w->put("tiles", 1, 1, "wall");
+  assert(w->at("tiles", 1, 1) == "wall", "the name put is not there");
+  assert(w->at("tiles", 0, 1) == nil, "a cell never put holds something");
+  w->put("tiles", 1, 1, nil);
+  assert(w->at("tiles", 1, 1) == nil, "the name was not taken off");
+  w->layer("light")->set(2, 0, 7);
+  assert(w->layer("light")->get(2, 0) == 7, "a layer keeps no number of the game's own");
+}
+
+fun testThingsAreFoundOnTheirCell() {
+  var w = world.World(3, 2);
+  w->add([x = 1, y = 0, kind = "rat"]);
+  w->add([x = 1, y = 0, kind = "dagger"]);
+  w->add([x = 2, y = 1, kind = "hero"]);
+  var there = w->on(1, 0);
+  assert(#there == 2 and there[0].kind == "rat" and there[1].kind == "dagger", "the things of a cell are not those added");
+  assert(#w->on(0, 0) == 0, "an empty cell has things");
+}
+
+fun testRenewEmptiesTheStateAndCountsOn() {
+  var w = world.World(3, 2);
+  w->put("tiles", 1, 1, "wall");
+  w->add([x = 1, y = 1, kind = "rat"]);
+  w.facts.depth = 3;
+  w->renew();
+  assert(w.changes == 1, "the change was not counted");
+  assert(w->at("tiles", 1, 1) == nil, "a layer kept a cell");
+  assert(#w.things == 0, "the things stayed");
+  assert(w.facts.depth == 3, "a fact was lost");
+  assert(w->number("wall") == 1, "a name lost its number");
+}
+
+fun testEventsAreDeliveredOnceInOrderToEveryListener() {
+  var w = world.World(3, 2);
+  var first = [];
+  var second = [];
+  w->listen(fun(name, about) { first->push(name .. ":" .. about); });
+  w->listen(fun(name, about) { second->push(name); });
+  w->tell("hit", "rat");
+  w->tell("dies", "rat");
+  assert(#first == 0, "an event went out before deliver");
+  w->deliver();
+  assert(#first == 2 and first[0] == "hit:rat" and first[1] == "dies:rat", "the events did not come in order");
+  assert(#second == 2, "the second listener heard other than the first");
+  w->deliver();
+  assert(#first == 2, "an event was delivered twice");
+}
+
+fun testAnEventToldWhileDeliveringWaitsForTheNextDeliver() {
+  var w = world.World(3, 2);
+  var heard = [];
+  w->listen(fun(name, about) {
+    heard->push(name);
+    if name == "hit" { w->tell("echo", nil); }
+  });
+  w->tell("hit", nil);
+  w->deliver();
+  assert(#heard == 1, "the event told meanwhile went out at once");
+  w->deliver();
+  assert(#heard == 2 and heard[1] == "echo", "the event told meanwhile was lost");
+}
+
+fun testTheGameIsHeldWhileAnyoneHoldsIt() {
+  var w = world.World(3, 2);
+  assert(not w->held(), "a new world is held");
+  w->hold("sights");
+  w->hold("sounds");
+  w->hold("sights");
+  w->release("sights");
+  assert(w->held(), "one let go and the other's hold was lost");
+  w->release("sounds");
+  assert(not w->held(), "all let go and it is still held");
+  w->release("sounds");
+  assert(not w->held(), "letting go twice holds");
+}
+
+fun testOnlyAnOpenCommandWithItsValuesIsSent() {
+  var w = world.World(3, 2);
+  w->describe("move", ["direction"]);
+  w->describe("rest", []);
+  assert(not w->send("rest", []), "a command not open was sent");
+  w->open(["move"]);
+  assert(w->send("move", ["e"]), "an open command was not sent");
+  assert(not w->send("move", []), "a command went without its value");
+  assert(not w->send("rest", []), "a command not open was sent");
+  assert(not w->send("fly", []), "a command there is not was sent");
+  w->open(["rest"]);
+  assert(not w->send("move", ["w"]), "a command stayed open");
+  assert(w->send("rest", []), "the command opened was not sent");
+  var taken = w->take();
+  assert(#taken == 2, "not the two sent were taken");
+  assert(taken[0].name == "move" and taken[0].values[0] == "e" and taken[1].name == "rest", "the commands are not those sent, in order");
+  assert(#w->take() == 0, "a command was taken twice");
+}
+
+// A world of two cells' worth of state, the same every time.
+fun small(tile) {
+  var w = world.World(3, 2);
+  w->put("tiles", 0, 0, tile);
+  w->add([x = 2, y = 1, kind = "hero"]);
+  w.facts.depth = 1;
+  w->describe("move", ["direction"]);
+  w->open(["move"]);
+  return w;
+}
+
+fun testWorldsThatSayTheSameHashTheSame() {
+  assert(small("wall")->hash() == small("wall")->hash(), "two worlds alike differ");
+  assert(small("wall")->hash() != small("door")->hash(), "a name does not tell");
+  var w = small("wall");
+  var before = w->hash();
+  w->add([x = 0, y = 0, kind = "rat"]);
+  assert(w->hash() != before, "a thing does not tell");
+  before = w->hash();
+  w->tell("hit", "rat");
+  assert(w->hash() != before, "an event does not tell");
+  before = w->hash();
+  w->send("move", ["e"]);
+  assert(w->hash() != before, "a command does not tell");
+  before = w->hash();
+  w->listen(fun(name, about) {});
+  assert(w->hash() == before, "a listener tells");
+}
+
+fun testTheTextIsJsonOfTheWhole() {
+  var read = json.decode(small("wall")->json());
+  assert(read.width == 3 and read.height == 2, "the size is not in the text");
+  assert(read.names[read.layers.tiles[0][0]] == "wall", "the cell's name is not in the text");
+  assert(read.layers.tiles[1][2] == 0, "an empty cell is not 0 in the text");
+  assert(read.things[0].kind == "hero", "the thing is not in the text");
+  assert(read.facts.depth == 1, "the fact is not in the text");
+  assert(read.commands.move.open and read.commands.move.params[0] == "direction", "the command is not in the text");
+}
+
+fun testTheDigestIsFnv1a() {
+  assert(world.digest("") == "811c9dc5", "the hash of nothing is wrong");
+  assert(world.digest("a") == "e40c292c", "the hash of a is wrong");
+  assert(world.digest("foobar") == "bf9cf968", "the hash of foobar is wrong");
+}

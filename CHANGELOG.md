@@ -5,6 +5,12 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.140.0 (2026-12-20)
+
+- The `world` module (`lib/world.nox`, [docs/world.md](docs/world.md)): what a game says of itself to whatever shows it, and what those who play it say back. A world has the state (layers of cells in `rl` fields, names kept as numbers, the things on the cells, facts; `changes` counts each time it is made anew), the events (`tell`, `listen`, `deliver`, and `hold` for an output that needs the game to wait) and the commands (`describe`, `open`, `send`, `take`). It knows no game, and all it holds is plain data, so it has a `hash` and can be written as `json`. No game uses it yet; Avernus's view, sights and sounds will read it in place of the game.
+
+- Nox 0.101.1: `serial.decode` refuses an object whose fields are not those its class has now. Such an object made later reads of a field give a neighbouring one, in objects that had nothing to do with it (seen in Avernus after a field of the game was taken away with no new save version).
+
 ## 0.139.0 (2026-12-20)
 
 - Avernus: the camera is the view's, not the game's. Which part of the level shows is worked out from where the hero is whenever it is asked (`view.camera`, `view.shown`, `view.onLevel`), so the game keeps no camera, knows no layout of the screen (`play.nox` no longer reads `ui.FRAME`) and tells the turn loop no place for its effects: `main.nox` does, as it draws. Every frame of the checks' runs is the same as before, and so are 24 unwatched games. Saves are of version "0.139.0", as a game has a field less (the old one is kept as `saves/before-camera`).
