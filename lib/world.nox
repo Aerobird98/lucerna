@@ -1,0 +1,170 @@
+// The world: what a game says of itself to whatever shows it, and what
+// those who play it say back. It is the one boundary between a game's
+// rules and its inputs and outputs (the Ports and Adapters pattern): a
+// view, the sounds, a text of the game or a program that plays it reads
+// the world and knows nothing of the rules, and the rules know nothing of
+// them. It has three channels:
+//
+//   state     what there is to know now, by names: layers of cells, the
+//             things on them, and facts of any other kind. The game (or
+//             what perceives for its hero) fills it when something has
+//             changed, and `changes` counts on, so a reader does its work
+//             again only then (the Dirty Flag pattern).
+//   events    what happened, in order (the Event Queue pattern): the game
+//             tells them, `deliver` hands each to every listener (the
+//             Observer pattern).
+//   commands  what a player may ask of the game, each a finished decision
+//             in plain data (the Command pattern): the game describes
+//             them and says which are open now, an input sends one, the
+//             game takes them.
+//
+// A world knows no game: the names are the game's own, and mean nothing
+// here. All it holds but its listeners is plain data, so it can be told
+// apart from another by one number (`hash`) and written as text (`json`).
+// The layers of cells are fields of `rl`, which the engine can read with
+// no copy made.
+
+import rl;
+import json;
+
+// The FNV-1a hash of a string's bytes, as eight hex digits. (The product
+// is taken in two halves: whole numbers are exact only up to 2**53.)
+fun digest(text) {
+  var hash = 0x811c9dc5;
+  for i in range(#text) {
+    hash ^= text->byte(i);
+    var low = (hash & 0xffff) * 0x01000193;
+    var high = ((hash >> 16) & 0xffff) * 0x01000193 & 0xffff;
+    hash = (low + high * 0x10000) % 0x100000000;
+  }
+  var digits = "0123456789abcdef";
+  var out = "";
+  for i in range(8) {
+    out = digits[hash % 16] .. out;
+    hash \= 16;
+  }
+  return out;
+}
+
+class World {
+  var width, height;
+  var names = [""];    // A name by its number; 0 is nothing.
+  var numbers = [=];   // And its number by the name.
+  var layers = [=];    // Fields of cells by name, in the order they were made.
+  var things = [];     // What is on the cells: maps of plain data, each with x and y.
+  var facts = [=];     // Whatever else there is to know, plain data by name.
+  var changes = 0;     // Counts the times the state was made anew.
+  var events = [];     // What happened and has not been delivered: [name, about].
+  var listeners = [];  // Whom the events are delivered to.
+  var commands = [=];  // The commands there are, by name: [params, open].
+  var sent = [];       // Those sent and not yet taken.
+  var holding = [=];   // Who asks the game to wait, by name.
+
+  fun init(self, width, height) {
+    self.width = width;
+    self.height = height;
+  }
+
+  // -- Names. A cell of a layer holds a number, so every name a game
+  // puts in a layer has one, from the first time it is used on.
+  fun number(self, name) {
+    var known = self.numbers[name];
+    if known != nil { return known; }
+    self.names->push(name);
+    self.numbers[name] = #self.names - 1;
+    return #self.names - 1;
+  }
+  fun name(self, number) { return if number == nil or number == 0 { nil } else { self.names[number] }; }
+
+  // -- State.
+  // The field of a layer, made (all 0) when first asked for. A layer
+  // holds names by their numbers (see put and at), or numbers of the
+  // game's own, such as how much light falls on a cell.
+  fun layer(self, name) {
+    if self.layers[name] == nil { self.layers[name] = rl.field(self.width, self.height); }
+    return self.layers[name];
+  }
+  // A name on a cell of a layer (nil for nothing), and the name there.
+  fun put(self, layer, x, y, name) { self->layer(layer)->set(x, y, if name == nil { 0 } else { self->number(name) }); }
+  fun at(self, layer, x, y) {
+    var field = self.layers[layer];
+    return if field == nil { nil } else { self->name(field->get(x, y)) };
+  }
+  // A thing on a cell: plain data with at least x and y.
+  fun add(self, thing) { self.things->push(thing); }
+  // The things on a cell.
+  fun on(self, x, y) { return for thing in self.things { if thing.x == x and thing.y == y { thing } }; }
+  // The state begins anew: the layers are empty and there are no things;
+  // the facts stay until they are set again. Whoever fills the world
+  // calls this first, and a reader sees by `changes` that it did.
+  fun renew(self) {
+    for name, field in self.layers { field->fill(0); }
+    self.things = [];
+    self.changes += 1;
+  }
+
+  // -- Events.
+  // Something happened; `about` is plain data of it, or nil.
+  fun tell(self, name, about) { self.events->push([name = name, about = about]); }
+  // A listener is a fun(name, about).
+  fun listen(self, listener) { self.listeners->push(listener); }
+  // Hands the events told so far to every listener, oldest first, and
+  // forgets them.
+  fun deliver(self) {
+    var events = self.events;
+    self.events = [];
+    for event in events {
+      for listener in self.listeners { listener(event.name, event.about); }
+    }
+  }
+  // An output that still shows what happened may ask the game to wait
+  // for it, under a name of its own, and lets it go on when it is done.
+  // One that shows nothing in time (a text, a game played unwatched)
+  // never asks.
+  fun hold(self, who) { self.holding[who] = true; }
+  fun release(self, who) { self.holding[who] = nil; }
+  fun held(self) { return #self.holding > 0; }
+
+  // -- Commands.
+  // There is such a command: `params` names what it takes, in order.
+  fun describe(self, name, params) { self.commands[name] = [params = params, open = false]; }
+  // Which of the commands can be sent now: those named, and no other.
+  fun open(self, names) {
+    for name, command in self.commands { command.open = name in names; }
+  }
+  // An input sends a command: its name and the values of its params, in
+  // order. One that is not open, or has not the values it takes, is not
+  // sent, and the answer is false.
+  fun send(self, name, values) {
+    var command = self.commands[name];
+    if command == nil or not command.open or #values != #command.params { return false; }
+    self.sent->push([name = name, values = values]);
+    return true;
+  }
+  // The game takes the commands sent so far, oldest first.
+  fun take(self) {
+    var sent = self.sent;
+    self.sent = [];
+    return sent;
+  }
+
+  // -- The whole of it.
+  // As plain data: the layers as rows of numbers.
+  fun data(self) {
+    var layers = [=];
+    for name, field in self.layers {
+      layers[name] = for y in range(self.height) { for x in range(self.width) { field->get(x, y) } };
+    }
+    return [
+      width = self.width, height = self.height, names = self.names, layers = layers, things = self.things, facts = self.facts,
+      changes = self.changes, events = self.events, commands = self.commands, sent = self.sent, holding = self.holding
+    ];
+  }
+  // As JSON text, for an output that is no part of the program.
+  fun json(self) { return json.encode(self->data()); }
+  // As one number, eight hex digits: two worlds that say the same have
+  // the same.
+  fun hash(self) { return digest(self->json()); }
+}
+
+return [World = World, digest = digest];
