@@ -445,7 +445,7 @@ fun testAThingOfSlayingNamesItsBreed() {
   blade.slays = "archer";
   blade.revealed = true;
   assert(blade->name(game.lore)->find("goblin archer slaying") != nil, "the blade is called %(blade->name(game.lore))");
-  assert(blade->describe(game.lore, 12)->find("a goblin archer") != nil, "the blade is said to be: %(blade->describe(game.lore, 12))");
+  assert(texts.say(blade->describe(game.lore, 12))->find("a goblin archer") != nil, "the blade is said to be: %(texts.say(blade->describe(game.lore, 12)))");
 }
 
 // A step into what stands there: not taken, with the reason, or another
@@ -526,4 +526,26 @@ fun testATextNamesTheFormOfAValue() {
   assert(texts.fill("seen.monster", [name = bat]) == "A bat.", "the text does not give its value the form it names: %(texts.fill("seen.monster", [name = bat]))");
   assert(texts.fill("seen.monster", [name = texts.line("monster.eel.name", [=])]) == "An eel.");
   assert(texts.form("goblin", "the") == "the goblin" and texts.form("goblin", "many") == "goblins" and texts.form("goblin", "accusative") == "goblin");
+}
+
+// A tree of facts is put into words whole: every line in it, however
+// deep, and nothing else of it changes.
+fun testFactsArePutIntoWordsWhole() {
+  var bat = texts.name(monsters.BREEDS.bat);
+  var facts = [seen = [[name = bat, hp = 3], [name = texts.the(bat), hp = 4]], depth = 2, said = texts.chain([texts.line("seen.monster", [name = bat]), nil, texts.line("seen.monster", [name = bat])])];
+  var read = texts.words(facts);
+  assert(read.seen[0].name == "bat" and read.seen[1].name == "the bat" and read.seen[1].hp == 4 and read.depth == 2, "the names are not in words: %(read)");
+  assert(read.said == "A bat. A bat.", "lines said in one breath are not: %(read.said)");
+  assert(facts.seen[0].name == bat, "the facts themselves changed");
+  assert(texts.chain([nil]) == nil, "nothing said is a line");
+}
+
+// A thing of immunity names the breed that cannot hurt.
+fun testAThingOfImmunityNamesItsBreed() {
+  var game = play.unwatched(3, nil);
+  var mail = items.Item("leather");
+  mail.suffix = "immunity";
+  mail.slays = "eel";
+  mail.revealed = true;
+  assert(texts.say(mail->describe(game.lore, 12))->find("An eel cannot hurt you.") != nil, "the mail is said to be: %(texts.say(mail->describe(game.lore, 12)))");
 }

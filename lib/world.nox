@@ -59,6 +59,7 @@ class World {
   var commands = [=];  // The commands there are, by name: [params, open].
   var sent = [];       // Those sent and not yet taken.
   var holding = [=];   // Who asks the game to wait, by name.
+  var kept = [=];      // What readers made of the state, by name: [changes, what].
 
   fun init(self, width, height) {
     self.width = width;
@@ -104,6 +105,19 @@ class World {
     for name, field in self.layers { field->fill(0); }
     self.things = [];
     self.changes += 1;
+  }
+
+  // What a reader makes of the state and reads often (`make`, given the
+  // world), made once for each state and kept under a name of the
+  // reader's until the state is made anew: the facts put into the words
+  // of a language, say.
+  fun read(self, name, make) {
+    var had = self.kept[name];
+    if had == nil or had[0] != self.changes {
+      had = [self.changes, make(self)];
+      self.kept[name] = had;
+    }
+    return had[1];
   }
 
   // -- Events.

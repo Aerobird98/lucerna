@@ -499,12 +499,12 @@ class Monster is stats.Actor {
   fun toward(self, x, y) { return actions.Walk(x - self.x, y - self.y); }
 
   fun describe(self) {
-    var state = texts.get(if self.asleep { "seen.asleep" } else if self.fleeing { "seen.fleeing" } else if self.target != nil { "seen.hunting" } else { "seen.wandering" });
-    var carries = if items.keyOf(self) != nil { texts.get("seen.key") } else if #self.backpack == 1 { texts.get("seen.item") } else if #self.backpack > 1 { texts.fill("seen.items", [count = #self.backpack]) } else { "" };
+    var state = texts.line(if self.asleep { "seen.asleep" } else if self.fleeing { "seen.fleeing" } else if self.target != nil { "seen.hunting" } else { "seen.wandering" }, [=]);
+    var carries = if items.keyOf(self) != nil { texts.line("seen.key", [=]) } else if #self.backpack == 1 { texts.line("seen.item", [=]) } else if #self.backpack > 1 { texts.line("seen.items", [count = #self.backpack]) } else { nil };
     var breed = self->seems();
-    var said = [texts.fill("seen.monster", [name = texts.name(breed)]), state];
-    for condition in self.conditions { said->push(texts.fill("seen.condition", [name = condition.kind.name])); }
-    return texts.sentences(said .. [carries, breed.about, moves.about(self)]);
+    var said = [texts.line("seen.monster", [name = texts.name(breed)]), state];
+    for condition in self.conditions { said->push(texts.line("seen.condition", [name = texts.name(condition.kind)])); }
+    return texts.chain(said .. [carries, texts.word(breed, "about"), moves.about(self)]);
   }
 }
 

@@ -133,6 +133,21 @@ fun small(tile) {
   return w;
 }
 
+// What a reader makes of the state is made once for each state.
+fun testWhatAReaderMakesIsKeptWhileTheStateStands() {
+  var w = world.World(4, 3);
+  var made = 0;
+  var make = fun(known) {
+    made += 1;
+    return #known.things;
+  };
+  w->add([x = 1, y = 1]);
+  assert(w->read("count", make) == 1 and w->read("count", make) == 1 and made == 1, "it was made again for the same state");
+  assert(w->read("other", make) == 1 and made == 2, "another name read the first's");
+  w->renew();
+  assert(w->read("count", make) == 0 and made == 3, "it was kept past the state");
+}
+
 fun testWorldsThatSayTheSameHashTheSame() {
   assert(small("wall")->hash() == small("wall")->hash(), "two worlds alike differ");
   assert(small("wall")->hash() != small("door")->hash(), "a name does not tell");

@@ -446,7 +446,7 @@ fun hit(game, attacker, target) {
 }
 
 // What an actor's moves are, in words, for its description.
-fun about(actor) { return (for key in actor.slots { MOVES[key].about })->join(" "); }
+fun about(actor) { return texts.chain(for key in actor.slots { texts.word(MOVES[key], "about") }); }
 
 return [
   MOVES = MOVES, SLOTS = SLOTS, Make = Make, choose = choose, hit = hit, about = about,

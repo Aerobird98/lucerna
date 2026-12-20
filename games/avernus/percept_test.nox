@@ -206,7 +206,7 @@ fun testTheWorldSaysWhatTheSidebarShows() {
   assert(self.hp == hero.hp and self.maxHp == hero.maxHp and not self.burdened and self.pilot == nil, "the hero is not as it is");
   assert(#self.conditions == 1 and self.conditions[0].key == "hasted" and self.conditions[0].turns == 7, "the hero's condition is not said");
   var seen = for thing in w.things { if thing.kind == "monster" { thing } };
-  assert(#seen == 1 and seen[0].name == "rat" and seen[0].hp == 1 and seen[0].maxHp == near.maxHp and not seen[0].fleeing, "the rat is not as it shows");
+  assert(#seen == 1 and texts.say(seen[0].name) == "rat" and seen[0].hp == 1 and seen[0].maxHp == near.maxHp and not seen[0].fleeing, "the rat is not as it shows");
 }
 
 fun testTheWorldSaysWhatThePackHolds() {
@@ -217,7 +217,7 @@ fun testTheWorldSaysWhatThePackHolds() {
   var pack = w.facts.pack;
   assert(#pack == #hero.backpack, "not every thing of the pack is said");
   for slot, item in hero.backpack {
-    assert(pack[slot].name == item->name(g.lore), "a thing is not in its place: %(pack[slot].name)");
+    assert(texts.say(pack[slot].name) == item->name(g.lore), "a thing is not in its place: %(pack[slot].name)");
     assert(pack[slot].worn == items.inUse(hero, item), "%(pack[slot].name) is in use otherwise");
   }
   var hand = pack[hero.backpack->find(hero.weapon)];
@@ -230,7 +230,7 @@ fun testTheWorldSaysWhatThePackHolds() {
   g.lore->learn("enchanting");
   g.loop.acts += 1;
   var learned = kind(percept.Percept(g.level.width, g.level.height)->update(g), "enchanting");
-  assert(learned.known and learned.about == items.KINDS.enchanting.about and #learned.name > 0, "a kind learned is not known");
+  assert(learned.known and texts.say(learned.about) == items.KINDS.enchanting.about and #texts.say(learned.name) > 0, "a kind learned is not known");
 }
 
 fun testEveryUseOfAThingIsSaid() {
@@ -315,18 +315,18 @@ fun testTheWorldSaysWhatTheSheetsShow() {
   g->say("message.hiss", [=]);
   var w = percept.Percept(g.level.width, g.level.height)->update(g);
   var sheet = w.facts.sheet;
-  assert(sheet.weapon == hero.weapon->name(g.lore) and sheet.damage[1] == hero.damage[1], "the weapon is not said");
-  assert(sheet.ranged.name == hero.ranged->name(g.lore) and sheet.quiver == hero.quiver->name(g.lore), "the bow and its arrows are not said");
+  assert(texts.say(sheet.weapon) == hero.weapon->name(g.lore) and sheet.damage[1] == hero.damage[1], "the weapon is not said");
+  assert(texts.say(sheet.ranged.name) == hero.ranged->name(g.lore) and texts.say(sheet.quiver) == hero.quiver->name(g.lore), "the bow and its arrows are not said");
   assert(#sheet.rings == 1 and sheet.strength == hero.strength and sheet.armour == hero.defense \ 10 and sheet.noise == g->noise(hero), "the sheet is not the hero's");
   var known = w.facts.moves;
   var ready = known.all[0];
   assert("%(known.slots)" == "%([first])" and ready.key == first and ready.wait == 5 and ready.slot == 0 and ready.known, "the move in use is not said");
-  assert(known.places == moves.SLOTS and ready.name == moves.MOVES[first].name and ready.about == moves.MOVES[first].yours, "the move is not named");
+  assert(known.places == moves.SLOTS and texts.say(ready.name) == moves.MOVES[first].name and texts.say(ready.about) == moves.MOVES[first].yours, "the move is not named");
   assert(ready.active == (moves.MOVES[first].when == "sees") and ready.aims == (moves.MOVES[first].aim != nil) and ready.asks == nil, "how the move is made is not said");
   var seen = known.all[1];
   assert(#known.all == #moves.MOVES and not seen.known and seen.seen == 2 and seen.key != first, "the moves seen are not said");
-  assert(seen.learn == moves.MOVES[seen.key].learn and #seen.name > 0 and #seen.about > 0, "a move seen is not named");
-  assert(w.facts.said[-1].text == texts.get("message.hiss") and w.facts.said[-1].count == 1, "the log is not said");
+  assert(seen.learn == moves.MOVES[seen.key].learn and #texts.say(seen.name) > 0 and #texts.say(seen.about) > 0, "a move seen is not named");
+  assert(texts.say(w.facts.said[-1].text) == texts.get("message.hiss") and w.facts.said[-1].count == 1, "the log is not said");
   assert(w.facts.end == nil, "a game that goes on has ended");
   assert(w.facts.place.traps == 0 and type(w.facts.place.stairs) == "bool", "the level's sheet is not said");
   assert(w.facts.place.ambience == level.MOODS[g.level.mood].ambience and not w.facts.place.onStairs, "the place is not said as it sounds");
@@ -340,13 +340,17 @@ fun testTheWorldSaysWhatTheSheetsShow() {
   assert(after.facts.sheet.weapon == nil and after.facts.sheet.ranged != nil, "bare hands hold something");
   assert(after.facts.end != nil and not after.facts.end.won and #after.facts.end.by > 0, "the end is not said");
   var deed = after.facts.deeds[0];
-  assert(deed.key == deeds.ORDER[0] and deed.name == deeds.DEEDS[deeds.ORDER[0]].name and deed.now and not after.facts.deeds[1].now, "the deeds done are not named");
+  assert(deed.key == deeds.ORDER[0] and texts.say(deed.name) == deeds.DEEDS[deeds.ORDER[0]].name and deed.now and not after.facts.deeds[1].now, "the deeds done are not named");
   assert(#after.facts.deeds == #deeds.ORDER and #deed.about > 0, "the deeds there are are not all said");
   var counted = for deed in after.facts.deeds { if deed.progress != nil { deed } };
   assert(#counted > 0 and counted[0].progress.count == 0 and counted[0].progress.of > 0, "how far a deed of some number is is not said");
   assert(type(after.facts.end.sum) == "list", "the end has no numbers");
   assert(after.facts.self != nil and after.facts.self.hp == 0, "the dead hero is not said as it is");
 }
+
+// What a percept says of a cell and of its ground, in words.
+fun told(one, g, x, y) { return texts.say(one->describe(g, x, y)); }
+fun laid(one, g, x, y) { return texts.say(one->ground(g, x, y)); }
 
 // A cell is called what the hero knows of it: the ground with what is
 // over it and on it, a creature in sight, or nothing where it never saw.
@@ -358,18 +362,18 @@ fun testACellIsDescribedAsTheHeroKnowsIt() {
   var x = hero.x + 1;
   var y = hero.y;
   var i = y * map.width + x;
-  var floor = level.NAMES[level.FLOOR];
+  var floor = texts.get("tile.%(level.TILES[level.FLOOR].key)");
   var far = unseen(g);
-  assert(one->describe(g, far[0], far[1]) == texts.get("message.look.unseen"), "a cell never seen is described");
-  assert(one->describe(g, hero.x, hero.y) == texts.fill("message.look.standing", [ground = floor]), "the hero's own cell is not where it stands");
-  assert(one->describe(g, x, y) == texts.fill("message.look.see", [name = floor]), "bare floor is not floor");
+  assert(told(one, g, far[0], far[1]) == texts.get("message.look.unseen"), "a cell never seen is described");
+  assert(told(one, g, hero.x, hero.y) == texts.fill("message.look.standing", [ground = floor]), "the hero's own cell is not where it stands");
+  assert(told(one, g, x, y) == texts.fill("message.look.see", [name = floor]), "bare floor is not floor");
   map.marks[i] = "bones";
-  assert(one->ground(g, x, y) == level.DECOR.bones.name, "what lies on the floor is not named");
+  assert(laid(one, g, x, y) == level.DECOR.bones.name, "what lies on the floor is not named");
   map.marks[i] = nil;
   map->stain(x, y, false, g.rounds);
-  assert(one->ground(g, x, y) == texts.fill("describe.bleeding", [ground = floor]), "fresh blood is not said");
+  assert(laid(one, g, x, y) == texts.fill("describe.bleeding", [ground = floor]), "fresh blood is not said");
   map->stain(x, y, false, g.rounds - rules.terrain.blood.fresh - 1);
-  assert(one->ground(g, x, y) == texts.fill("describe.stained", [ground = floor]), "old blood is not said");
+  assert(laid(one, g, x, y) == texts.fill("describe.stained", [ground = floor]), "old blood is not said");
   map.stains[i] = nil;
   // Fire over it and a thing on it; then only remembered.
   map.fire[i] = 3;
@@ -377,18 +381,18 @@ fun testACellIsDescribedAsTheHeroKnowsIt() {
   g->place(dagger, x, y);
   g->look();
   var name = dagger->name(g.lore);
-  assert(one->describe(g, x, y) == texts.fill("message.look.see", [name = name .. " on fire over " .. floor]), "the fire and the thing are not said");
+  assert(told(one, g, x, y) == texts.fill("message.look.see", [name = name .. " on fire over " .. floor]), "the fire and the thing are not said");
   g.seen->set(x, y, 0);
-  assert(one->describe(g, x, y) == texts.fill("message.look.remember", [name = name .. " on " .. floor]), "a cell out of sight is not remembered without its fire");
+  assert(told(one, g, x, y) == texts.fill("message.look.remember", [name = name .. " on " .. floor]), "a cell out of sight is not remembered without its fire");
   g->look();
   map.fire[i] = nil;
   // A creature in sight is described itself; a trap found has its name.
   var rat = monsters.Monster(monsters.BREEDS.rat, hero.x, hero.y + 1);
   g->add(rat);
-  assert(one->describe(g, rat.x, rat.y) == rat->describe(), "a creature in sight is not described");
+  assert(told(one, g, rat.x, rat.y) == texts.say(rat->describe()), "a creature in sight is not described");
   map->setTile(hero.x - 1, hero.y, level.TRAP);
   map.traps[hero.y * map.width + hero.x - 1] = "fire";
-  assert(one->ground(g, hero.x - 1, hero.y) == terrain.TRAPS.fire.name, "a trap found is not named");
+  assert(laid(one, g, hero.x - 1, hero.y) == terrain.TRAPS.fire.name, "a trap found is not named");
 }
 
 // The hero is warned of harm it knows before it steps in by hand.
