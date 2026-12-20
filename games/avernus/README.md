@@ -49,7 +49,7 @@ click, and a button of a controller or of the phone's screen:
 | `a` | The moves you know and keep ready; `1` and `2` make them. |
 | `enter` | Take the stairs you stand on, or fight the nearest monster. |
 | `v` | Look around with a cursor; `tab` looks at the next monster. |
-| `m` | All the messages so far. |
+| `m` | The messages so far, newest first, in pages. |
 | `?` | Help: every command, as a list to choose from. |
 | `D` | What you know: the kinds of things there are, and what those known do. |
 | `escape` | The menu: help, what you know, the layout, sound, saving and leaving. |
@@ -139,6 +139,7 @@ The rest of this README is for reading and changing the game.
 | `autopilot.nox`, `sim.nox` | The pilots that play for the hero; many games played unwatched, to measure. |
 | `view.nox` | How the level of a game shows on the screen, in any part of the grid: in sight in its colours and its light, remembered in grey. |
 | `backdrop.nox` | What is behind the title: a game with no hero in it, seen through all its creatures at once. |
+| `log.nox` | The messages of a game: the game keeps them, as many as `rules.pace.messages` says, and the interface shows them. |
 | `ui.nox` | The sidebar, the messages, the screens, the layouts, the commands and their hints. |
 | `sheet.png`, `art/` | The font and the tiles in one picture, and what draws it. |
 | `events.nox` | What happens, told once to whoever listens (`Game.happen`, `events.listen`): the sound of it and the count of it are listeners, and another thing to do when something happens is another one. |

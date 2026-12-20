@@ -525,46 +525,24 @@ def TONES = [
   deed = [palette.gold4, palette.gold3, palette.gold2]
 ];
 
-class Log {
-  var lines = [];
-  var rows;
-  fun init(self, rows) { self.rows = rows; }
+// The text of a line of the log (log.nox): how many times it was said is
+// said with it.
+fun said(line) {
+  return if line.count > 1 { texts.fill("screen.times", [text = line.text, count = line.count]) } else { line.text };
+}
 
-  // A message of the plain kind: one that cries out ("!") is of danger,
-  // by the rule of the texts (texts.md).
-  fun add(self, text) { self->note(text, if #text > 0 and text[-1] == "!" { "danger" } else { nil }); }
-
-  // A message of a kind (a key of TONES, or nil for a plain one).
-  fun note(self, text, kind) {
-    if #self.lines > 0 and self.lines[-1].text == text {
-      self.lines[-1].count += 1;
-      self.lines[-1].age = 0;
-      return;
-    }
-    self.lines->push([text = text, count = 1, age = 0, kind = kind]);
-    if #self.lines > 100 { self.lines->remove(0); }
+// The newest messages of a log, each broken into lines of the width, as
+// many lines as there are rows; a click shows them all.
+fun latest(log, x, y, width, rows) {
+  var all = [];
+  for line in log.lines[math.max(0, #log.lines - rows):] {
+    var tone = TONES[line.kind or "plain"];
+    var bright = if line.age == 0 { tone[0] } else if line.age < 3 { tone[1] } else { tone[2] };
+    for part in wrap(said(line), width) { all->push([part, bright]); }
   }
-
-  // Called once a turn of the hero's: older messages fade.
-  fun age(self) {
-    for line in self.lines { line.age += 1; }
-  }
-
-  // The newest messages, each broken into lines of the width, as many
-  // lines as there are rows; a click shows them all.
-  fun draw(self, x, y, width) {
-    var rows = [];
-    for line in self.lines[math.max(0, #self.lines - self.rows):] {
-      var text = line.text;
-      if line.count > 1 { text = texts.fill("screen.times", [text = text, count = line.count]); }
-      var tone = TONES[line.kind or "plain"];
-      var bright = if line.age == 0 { tone[0] } else if line.age < 3 { tone[1] } else { tone[2] };
-      for part in wrap(text, width) { rows->push([part, bright]); }
-    }
-    var shown = rows[math.max(0, #rows - self.rows):];
-    for i, row in shown { screen.print(x, y + self.rows - #shown + i, row[0], row[1]); }
-    for i in range(self.rows) { area(x, y + i, width, "m"); }
-  }
+  var shown = all[math.max(0, #all - rows):];
+  for i, row in shown { screen.print(x, y + rows - #shown + i, row[0], row[1]); }
+  for i in range(rows) { area(x, y + i, width, "m"); }
 }
 
 // A bar Brogue style: the label on a background filled in proportion.
@@ -1249,16 +1227,14 @@ fun aiming(game, menu, x, y, width, seen) {
   box(x, y + 1, width, lines, nil, nil);
 }
 
-// The whole message log, newest last, as far as it fits in the rows.
-fun messages(game, menu, x, y, width, rows) {
-  var all = [];
-  for line in game.log.lines {
-    var text = line.text;
-    if line.count > 1 { text = texts.fill("screen.times", [text = text, count = line.count]); }
-    for part in wrap(text, width) { all->push([part, TONES[line.kind or "plain"][1]]); }
-  }
+// The whole message log, newest first, in pages (see box).
+fun messages(game, menu, x, y, width) {
   var lines = [[texts.get("log.title"), palette.white], ["", nil]];
-  box(x, y, width, lines .. all[math.max(0, #all - (rows - 3 - layout.tall)):], menu, nil);
+  for i in range(#game.log.lines) {
+    var line = game.log.lines[#game.log.lines - 1 - i];
+    for part in wrap(said(line), width) { lines->push([part, TONES[line.kind or "plain"][1]]); }
+  }
+  box(x, y, width, lines, menu, nil);
 }
 
 // A bar of how far something has got.
@@ -1385,4 +1361,4 @@ return [
   FRAME = FRAME, arrange = arrange, arranged = arranged, INPUTS = INPUTS, fits = fits, replayCommands = replayCommands, aimCommands = aimCommands, moves = moves, pause = pause, title = title, replays = replays, seed = seed, focused = focused, focusOn = focusOn, focusOff = focusOff, focusKey = focusKey, focusMove = focusMove, focusDraw = focusDraw, used = used, played = played, heroLook = heroLook, breedLook = breedLook, itemLook = itemLook, trapLook = trapLook, kind = kind, PAD = PAD, cover = cover, height = height, helpScreen = helpScreen, pointed = pointed, choice = choice, choices = choices, label = label, scrolled = scrolled, paged = paged, picked = picked, kinds = kinds,
   COMMANDS = COMMANDS, targets = targets, sideCommands = sideCommands, REPLAY_COMMANDS = REPLAY_COMMANDS, waiting = waiting, replayBar = replayBar,
   begin = begin, hit = hit,
-  LISTED = LISTED, Log = Log, parts = parts, least = least, pack = pack, aiming = aiming, messages = messages, ending = ending, sheet = sheet, deedsScreen = deedsScreen, known = known];
+  LISTED = LISTED, latest = latest, parts = parts, least = least, pack = pack, aiming = aiming, messages = messages, ending = ending, sheet = sheet, deedsScreen = deedsScreen, known = known];

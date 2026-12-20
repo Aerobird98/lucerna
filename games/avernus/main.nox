@@ -740,7 +740,7 @@ def SCREENS = [
         menu = [mode = "title", cursor = 0];
       }
       "?", "shift+/", "shift+slash", "f1", "h" { menu = [mode = "help", page = 0]; }
-      "m" { menu = [mode = "log"]; }
+      "m" { menu = [mode = "log", page = 0]; }
       "k" { menu = [mode = "known", page = 0]; }
       "f3" { relay(); }
       "f8" { resized(); }
@@ -775,7 +775,7 @@ def SCREENS = [
   log = [key = fun(name) {
     if name == "escape" or name == "m" { menu = nil; }
     return;
-  }, draw = fun(at) { ui.messages(game, menu, at.left, at.top, at.width, shape.rows - at.top - 1); }],
+  }, draw = fun(at) { ui.messages(game, menu, at.left, at.top, at.width); }],
   help = [key = fun(name) {
     // A command chosen from the list is done, as its key does it.
     if name == "escape" {
@@ -1020,7 +1020,7 @@ fun key(name) {
     "rest" { game->autopilot(autopilot.Rest()); }
     "pack" { menu = [mode = "pack", page = 0]; }
     "throw" { menu = [mode = "throw", page = 0]; }
-    "messages" { menu = [mode = "log"]; }
+    "messages" { menu = [mode = "log", page = 0]; }
     "sheet" { menu = [mode = "sheet", who = hero]; }
     "moves" { menu = [mode = "moves", page = 0]; }
     "move1" { useMove(if #hero.slots > 0 { hero.slots[0] } else { nil }); }
@@ -1304,8 +1304,7 @@ fun draw() {
   }
   if pointer != nil and not aiming { put(pointer.x, pointer.y, nil, nil, palette.indigo0); }
   if not catching { game.loop->draw(); }
-  game.log.rows = shape.log;
-  game.log->draw(shape.sidebar + 1, 0, shape.width - 2);
+  ui.latest(game.log, shape.sidebar + 1, 0, shape.width - 2, shape.log);
   var description = if pointer != nil { describe(pointer.x, pointer.y) } else { "" };
   var mode = if menu != nil { menu.mode } else { nil };
   // The commands: lines at the bottom of the sidebar on the desk, big

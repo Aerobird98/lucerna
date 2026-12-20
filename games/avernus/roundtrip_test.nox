@@ -20,6 +20,7 @@ import runics;
 import terrain;
 import moves;
 import ui;
+import log;
 import rules;
 import events;
 import sights;
@@ -156,7 +157,7 @@ fun testAGameLeavesTheStaticDataAsItWas() {
 // Every table of a module (a list or map named in capitals) is static
 // data, and play.TABLES names each, or a copy of a game would copy it.
 fun testEveryTableIsKnown() {
-  for name, module in [level = level, actions = actions, autopilot = autopilot, tactics = tactics, monsters = monsters, machines = machines, items = items, effects = effects, stats = stats, magic = magic, runics = runics, terrain = terrain, moves = moves, ui = ui, rules = rules, events = events, sights = sights, sounds = sounds] {
+  for name, module in [level = level, log = log, actions = actions, autopilot = autopilot, tactics = tactics, monsters = monsters, machines = machines, items = items, effects = effects, stats = stats, magic = magic, runics = runics, terrain = terrain, moves = moves, ui = ui, rules = rules, events = events, sights = sights, sounds = sounds] {
     for key, value in module {
       if key != key->upper() or type(value) not in ["list", "map"] { continue; }
       assert(play.TABLES["%(name).%(key)"] == value, "play.TABLES leaves out %(name).%(key)");

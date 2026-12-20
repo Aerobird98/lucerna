@@ -1,0 +1,35 @@
+// The messages of a game: what it has told the hero, oldest first. The
+// game keeps them and knows nothing of how they show; the interface reads
+// the lines (ui.latest, ui.messages).
+
+import rules;
+
+def KEPT = rules.pace.messages;  // How many are kept to read again.
+
+class Log {
+  var lines = [];
+
+  // A message of the plain kind: one that cries out ("!") is of danger,
+  // by the rule of the texts (texts.md).
+  fun add(self, text) { self->note(text, if #text > 0 and text[-1] == "!" { "danger" } else { nil }); }
+
+  // A message of a kind (a key of ui.TONES, or nil for a plain one). The
+  // same again counts on the last line; the oldest goes when there are
+  // more than are kept.
+  fun note(self, text, kind) {
+    if #self.lines > 0 and self.lines[-1].text == text {
+      self.lines[-1].count += 1;
+      self.lines[-1].age = 0;
+      return;
+    }
+    self.lines->push([text = text, count = 1, age = 0, kind = kind]);
+    if #self.lines > KEPT { self.lines->remove(0); }
+  }
+
+  // Called once a turn of the hero's: older messages fade.
+  fun age(self) {
+    for line in self.lines { line.age += 1; }
+  }
+}
+
+return [Log = Log];

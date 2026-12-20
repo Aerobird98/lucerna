@@ -5,6 +5,10 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.137.0 (2026-12-20)
+
+- Avernus: the messages screen (`m`) shows every message the log keeps, newest first, in pages turned like those of every other screen (`ui.box`); it showed only as many as fitted before. How many the log keeps is a number of the rules (`rules.pace.messages`, 100 as before). The log is the game's own now (`log.nox`): the game keeps the lines and the interface draws them (`ui.latest`, `ui.messages`), so the rules no longer make a thing of the interface to keep their messages in. Games play the same (24 unwatched games counted the same as before); the screens of the checks are written anew for the new messages screen. Saves are of version "0.137.0", as a copy of a game names the log's class by its module (the old one is kept as `saves/before-log`).
+
 ## 0.136.1 (2026-12-20)
 
 - Sounds no longer stay off for good when there was no device to play them on at the first sound (seen on a phone started muted: no sound later either, whatever the game's switch said). The device is asked for again about once a second, and a loop asked for meanwhile is kept and plays once the device is there. What was wrong is said once on stderr. `tests/audio_test.cpp` checks it with a driver that is not there, then one that is.
