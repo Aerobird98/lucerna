@@ -5,6 +5,12 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.166.0 (2026-12-20)
+
+- Avernus: the screens and `main.nox` read no field of the game any more. The session says how the game stands (`Session.state`: restoring, watching, over, won, whether the hero can be told what to do or goes by itself, and how far the game is caught up with), gives the world with where the hero is (`place`), what the hero knows of a cell (`describe`, `harm`, `way`), and does what was done on the game (`save`, `look`, `watch`, `say`, `voice`). The check of the layers fails on a `current.game` or `current.known` in either (`tools/layers.py`). Nothing plays or looks otherwise (`tests/screens.txt` is the same).
+- Avernus: the line of an aim is red behind what the hero knows to stop it (the world's `solid`), not behind what the level has there: it told of walls not yet seen.
+- Avernus: a frame of a run of games played unwatched is `sim.frame`; `main.nox` only writes its report.
+
 ## 0.165.0 (2026-12-20)
 
 - Avernus: the deeds are a list and the card of one, as the pack is: a deed chosen says what it is done by, whether it was ever done, and, in a game, whether it is done in this one or how far it is ("3 of 5 in this game"). They are in the menu of a game and at its end too, not only on the title.

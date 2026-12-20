@@ -6,8 +6,9 @@
 The game's own modules (the rules and the content) know nothing of how the
 game is shown, heard or kept: they import none of the outputs. The outputs
 and the inputs read the game, and main.nox, backdrop.nox, sim.nox and session.nox
-put the two together (the Ports and Adapters pattern). main.nox plays a
-game through its session (PLAYERS), and imports nothing of the game. An output that already
+put the two together (the Ports and Adapters pattern). main.nox and screens.nox play a
+game through its session (PLAYERS): they import nothing of the game and read none of its
+fields, nor the session's own (`.game`, `.known`). An output that already
 shows only the game's world (READERS) imports nothing of the game at all. A module in no list
 here fails the check, so a new one is given its place.
 
@@ -63,6 +64,12 @@ def main():
                 found.add((module, other))
                 if (module, other) not in DEBTS:
                     faults.append("%s imports %s: it plays the game through its session" % (name, other))
+            # Nor does it reach through the session for the game or for what
+            # the hero knows of it: the session says how the game stands.
+            for number, line in enumerate(source.split("\n"), 1):
+                reached = re.search(r"\bcurrent\.(game|known)\b", line.split("//")[0])
+                if reached:
+                    faults.append("%s:%d reaches for the session's .%s: it asks the session (Session.state and its like)" % (name, number, reached.group(1)))
         if module not in CORE:
             continue
         for other in re.findall(r"^import (\w+)", source, re.M):

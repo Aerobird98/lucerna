@@ -129,3 +129,26 @@ fun testWhatHappensIsToldOnlyOfTheGamePlayed() {
   unwatched.game->step(10, true);
   assert(heard > -1000, "a game played unwatched was told of");
 }
+
+// How the game stands is said by the session: who shows the game reads
+// no field of it.
+fun testTheSessionSaysHowTheGameStands() {
+  var table = played(3);
+  var stands = table->state();
+  assert(not stands.restoring and not stands.watching and not stands.over and not stands.won, "a game begun is neither watched nor over");
+  assert(stands.able and not stands.piloted and stands.catching == nil, "the hero of a game begun cannot be told what to do");
+  var hero = table->place().facts.hero;
+  assert(hero.x == table.game.hero.x and hero.y == table.game.hero.y, "the world does not say where the hero is");
+  assert(#table->describe(hero.x, hero.y) > 0, "the hero's own cell is not described");
+  // Watched again, it is a replay, caught up with while it goes to a step.
+  table->watchReplay();
+  assert(table->state().watching and not table->mine(), "a replay is not said to be watched");
+  table->seekTo(2);
+  var catching = table->state().catching;
+  assert(catching != nil and not catching.restoring and catching.at == 2 and catching.all >= 1, "a replay going to a step is not said to be caught up with: %(catching)");
+  // The end.
+  var ended = played(0);
+  ended.game.hero.hp = 0;
+  ended.game.over = true;
+  assert(ended->state().over and not ended->state().able, "a dead hero can be told what to do");
+}
