@@ -245,13 +245,16 @@ def MENUS = [
       gone = saver.past();
       if saved or #gone > 0 { menu = [mode = "replays", cursor = 0]; }
     }],
-    [key = "d", sign = "*", text = fun() { return texts.get("title.deeds"); }, act = fun() { menu = [mode = "deeds", cursor = 0]; }],
+    [key = "d", sign = "*", text = fun() { return texts.get("title.deeds"); }, act = fun() { menu = [mode = "deeds", from = "title", page = 0]; }],
+    [key = "u", sign = "#", text = fun() { return texts.get("title.numbers"); }, act = fun() { menu = [mode = "numbers", from = "title", page = 0]; }],
     [key = "q", sign = "←", text = fun() { return texts.get("common.leave"); }, act = fun() { leave(); }]
   ],
   pause = [
     [key = "h", sign = "?", text = fun() { return texts.get("menu.help"); }, act = fun() { menu = [mode = "help", page = 0]; }],
     [key = "m", sign = "ä", text = fun() { return texts.get("menu.messages"); }, act = fun() { menu = [mode = "log", page = 0]; }],
     [key = "k", sign = "ç", text = fun() { return texts.get("menu.known"); }, act = fun() { menu = [mode = "known", page = 0]; }],
+    [key = "d", sign = "*", text = fun() { return texts.get("menu.deeds"); }, act = fun() { menu = [mode = "deeds", from = "pause", page = 0]; }],
+    [key = "u", sign = "#", text = fun() { return texts.get("menu.numbers"); }, act = fun() { menu = [mode = "numbers", from = "pause", page = 0]; }],
     [key = "c", sign = "÷", text = fun() { return texts.get("menu.controls"); }, act = fun() { menu = [mode = "controls", page = 0, cursor = 0]; }],
     [key = "f3", sign = "≡", text = fun() { return texts.fill("menu.layout", [name = texts.get("layout.%(ui.arranged().name)")]); }, act = fun() { relay(); }],
     [key = "f8", sign = "+", text = fun() {
@@ -282,6 +285,8 @@ def MENUS = [
       current->watchReplay();
       menu = nil;
     }],
+    [key = "d", sign = "*", text = fun() { return texts.get("ending.seeDeeds"); }, act = fun() { menu = [mode = "deeds", from = "ending", page = 0]; }],
+    [key = "u", sign = "#", text = fun() { return texts.get("ending.numbers"); }, act = fun() { menu = [mode = "numbers", from = "ending", page = 0]; }],
     [key = "q", sign = "←", text = fun() { return texts.get("common.leave"); }, act = fun() { leave(); }]
   ]
 ];
@@ -310,6 +315,24 @@ fun choosing() {
       }
     });
   }, draw = fun(at) { ui.pack(now(), menu, at.left, at.top, at.width); }];
+}
+
+// Back from a screen come to from more than one place (menu.from): the
+// title, or the screen it was.
+fun whence() {
+  if menu.from == "title" {
+    toTitle();
+  } else {
+    menu = [mode = menu.from, cursor = 0];
+  }
+}
+// Where such a screen goes: where a screen of the game does, or, with no
+// game under it, in the middle of the grid it covers.
+fun spot(at) {
+  if menu.from != "title" { return [x = at.left, y = at.top, width = at.width]; }
+  ui.cover(shape.cols, shape.rows);
+  var width = math.min(shape.cols - 4, 60);
+  return [x = (shape.cols - width) \ 2, y = 1, width = width];
 }
 
 // The screens over the map, by the mode of `menu`, which holds what the
@@ -399,8 +422,25 @@ def SCREENS = [
     backdrop.draw(shape.cols, shape.rows);
     ui.title(menu, shape.cols, shape.rows, lines("title"));
   }],
-  // The deeds there are, and which were ever done.
-  deeds = [apart = true, back = fun() { toTitle(); }, key = fun(name) { return; }, draw = fun(at) { ui.deedsScreen(menu, shape.cols, shape.rows, saver.deeds(), saver.record()); }],
+  // The deeds there are, one of them, and the numbers: come to from the
+  // title, from the menu of a game and from its end (menu.from), where
+  // back leads again. From the title they are apart, as it is, and show
+  // no game.
+  deeds = [back = whence, key = fun(name) {
+    var i = ui.picked(name);
+    if i != nil and i < #saver.deeds() { menu = [mode = "deed", deed = i, from = menu.from, page = menu.page]; }
+  }, draw = fun(at) {
+    var where = spot(at);
+    ui.deeds(menu, where.x, where.y, where.width, saver.deeds(), if menu.from == "title" { nil } else { now().facts.deeds });
+  }],
+  deed = [back = fun() { menu = [mode = "deeds", from = menu.from, page = menu.page]; }, key = fun(name) { return; }, draw = fun(at) {
+    var where = spot(at);
+    ui.deeds(menu, where.x, where.y, where.width, saver.deeds(), if menu.from == "title" { nil } else { now().facts.deeds });
+  }],
+  numbers = [back = whence, key = fun(name) { return; }, draw = fun(at) {
+    var where = spot(at);
+    ui.numbers(menu, where.x, where.y, where.width, current->numbers(menu.from != "title"), menu.from != "title");
+  }],
   // Which game to watch: the one that was left, or one gone by.
   replays = [apart = true, back = fun() { toTitle(); }, key = fun(name) {
     var at = if #name == 1 { "abcdefghijklmnopqrstuvwxyz"->find(name) } else { nil };
@@ -934,7 +974,7 @@ fun show(next) { menu = next; }
 // What the frame goes by: whether the screen in front is one `apart`
 // from the game (the title and what it leads to), whether it is the
 // title itself, or the end of a game.
-fun apart() { return menu != nil and SCREENS[menu.mode].apart == true; }
+fun apart() { return menu != nil and (SCREENS[menu.mode].apart == true or menu.from == "title"); }
 fun titled() { return menu != nil and menu.mode == "title"; }
 fun ended() { return menu != nil and menu.mode == "ending"; }
 // The end of a game is a screen like the others: it comes up by itself.

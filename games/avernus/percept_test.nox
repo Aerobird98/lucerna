@@ -339,7 +339,12 @@ fun testTheWorldSaysWhatTheSheetsShow() {
   var after = percept.Percept(g.level.width, g.level.height)->update(g);
   assert(after.facts.sheet.weapon == nil and after.facts.sheet.ranged != nil, "bare hands hold something");
   assert(after.facts.end != nil and not after.facts.end.won and #after.facts.end.by > 0, "the end is not said");
-  assert(after.facts.end.deeds[0].key == deeds.ORDER[0] and after.facts.end.deeds[0].name == deeds.DEEDS[deeds.ORDER[0]].name, "the deeds done are not named");
+  var deed = after.facts.deeds[0];
+  assert(deed.key == deeds.ORDER[0] and deed.name == deeds.DEEDS[deeds.ORDER[0]].name and deed.now and not after.facts.deeds[1].now, "the deeds done are not named");
+  assert(#after.facts.deeds == #deeds.ORDER and #deed.about > 0, "the deeds there are are not all said");
+  var counted = for deed in after.facts.deeds { if deed.progress != nil { deed } };
+  assert(#counted > 0 and counted[0].progress.count == 0 and counted[0].progress.of > 0, "how far a deed of some number is is not said");
+  assert(type(after.facts.end.sum) == "list", "the end has no numbers");
   assert(after.facts.self != nil and after.facts.self.hp == 0, "the dead hero is not said as it is");
 }
 

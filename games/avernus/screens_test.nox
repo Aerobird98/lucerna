@@ -59,6 +59,8 @@ fun press(keys) {
 def SCENES = [
   ["title", "title", fun(played) { screens.show([mode = "title", cursor = 0]); }],
   ["deeds", "deeds", fun(played) { press(["d"]); }],
+  ["deed", "deed", fun(played) { press(["enter"]); }],
+  ["numbers", "numbers", fun(played) { press(["escape", "escape", "u"]); }],
   ["seed", "seed", fun(played) { press(["escape", "n"]); }],
   ["map", nil, fun(played) { screens.show(nil); }],
   ["restoring", nil, fun(played) {
@@ -93,6 +95,16 @@ def SCENES = [
   ["controls", "controls", fun(played) { press(["escape", "c"]); }],
   ["taking", "controls", fun(played) { press(["enter"]); }],
   ["taken", "controls", fun(played) { press(["escape"]); }],
+  // The deeds and the numbers of a game: one done, one on its way.
+  ["deeds in a game", "deeds", fun(played) {
+    played.game.deeds->push("halfway");
+    played.game->count("pod/bloodwort/hero");
+    played.game->count("dies/rat/hero");
+    played.game.loop.acts += 1;
+    press(["escape", "d"]);
+  }],
+  ["deed in a game", "deed", fun(played) { press(["enter"]); }],
+  ["numbers in a game", "numbers", fun(played) { press(["escape", "escape", "u"]); }],
   ["replays", "replays", fun(played) { screens.show([mode = "replays", cursor = 0]); }],
   ["ending", "ending", fun(played) {
     screens.show(nil);
@@ -101,7 +113,9 @@ def SCENES = [
     played.game.over = true;
     played.game.loop.acts += 1;
     screens.settle();
-  }]
+  }],
+  ["deeds at the end", "deeds", fun(played) { press(["d"]); }],
+  ["numbers at the end", "numbers", fun(played) { press(["escape", "u"]); }]
 ];
 
 fun testEveryScreenFitsEveryGrid() {
