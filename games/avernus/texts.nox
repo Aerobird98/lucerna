@@ -1393,6 +1393,25 @@ fun sentences(list) {
   return said->join(" ");
 }
 
+// A line to say: a text by its path and the values that go into it,
+// and the line said after it in the same breath, if any (`then`). The
+// game says what it has to say so, and the words are found when it is
+// read.
+fun line(path, values) { return [key = path, values = values, then = nil]; }
+
+// The lines one after another as one (those that are nil are left out).
+fun chain(lines) {
+  var said = for one in lines { if one != nil { one } };
+  for i in range(#said - 1) { said[i].then = said[i + 1]; }
+  return said[0];
+}
+
+// A line in words.
+fun say(line) {
+  var text = fill(line.key, line.values);
+  return if line.then == nil { text } else { sentences([text, say(line.then)]) };
+}
+
 // A name as that of the one already spoken of: "the goblin".
 fun definite(name) { return "the " .. name; }
 
@@ -1409,4 +1428,4 @@ fun third(verb) {
   return if space == nil { verb .. "s" } else { verb[:space] .. "s" .. verb[space:] };
 }
 
-return [wide = wide, cut = cut, capital = capital, article = article, definite = definite, unmet = unmet, plural = plural, third = third, sentences = sentences, bind = bind, ORDER = ORDER, following = following, use = use, used = used, has = has, get = get, fill = fill, dress = dress];
+return [wide = wide, cut = cut, capital = capital, article = article, definite = definite, unmet = unmet, plural = plural, third = third, sentences = sentences, bind = bind, ORDER = ORDER, following = following, use = use, used = used, has = has, get = get, fill = fill, dress = dress, line = line, chain = chain, say = say];

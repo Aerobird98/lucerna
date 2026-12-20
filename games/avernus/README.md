@@ -340,6 +340,12 @@ differently), and the words of the content (`item`, `monster`, `move`,
 `KINDS.healing.name`, so a new potion is an entry in `items.KINDS` and
 its `name` and `about` in `texts.nox` under the same key.
 
+What the game tells the hero it says by path and values too, never in
+words of its own: `game->say("message.find.door", [=])`, `game->told(actor,
+"message.dive.under", [=])` for the `you` or the `it` of it, and
+`turn.fail(texts.line("message.item.noCharge", [=]))` for why an action
+cannot be done. One place (`Game.put`) makes the line of the log of it.
+
 What a language does to a word is in functions of the same file:
 `article` ("an archer"), `definite` ("the goblin"), `plural`, `third`
 ("calls the dark"), `capital`. A language is one more table of the

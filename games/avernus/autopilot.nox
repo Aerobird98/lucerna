@@ -224,14 +224,14 @@ class Explore is Pilot {
     if self.known != nil {
       for place, what in found {
         if self.known[place] == nil {
-          game->say(texts.fill("message.find.thing", [what = what]));
+          game->say("message.find.thing", [what = what]);
           return nil;
         }
       }
     }
     self.known = found;
     var step = explore(game, false, game.level->knownWay(game.hero));
-    if step == nil { game->say(texts.get("message.pilot.explored")); }
+    if step == nil { game->say("message.pilot.explored", [=]); }
     return step;
   }
 }
@@ -315,7 +315,7 @@ class Fight is Pilot {
       if not (monster in self.known) { return nil; }  // "You see ..." tells.
     }
     if hero.hp * rules.pilot.healAt <= hero.maxHp {
-      game->say(texts.get("message.pilot.hurt"));
+      game->say("message.pilot.hurt", [=]);
       return nil;
     }
     if game->sees(target) {
@@ -329,7 +329,7 @@ class Fight is Pilot {
       var next = tactics.next(game, path);
       if next != nil { return stepTo(hero, next[0], next[1]); }
     }
-    game->say(texts.fill("message.pilot.lost", [target = target.name]));
+    game->say("message.pilot.lost", [target = target.name]);
     return nil;
   }
 }

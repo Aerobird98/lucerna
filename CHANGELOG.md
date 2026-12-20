@@ -5,6 +5,10 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.155.0 (2026-12-20)
+
+- Avernus: the game says every line of the log by the path of its text and the values that go into it, never in words made where it is said. `Game.say`, `mention`, `cheer` and `note` take a path and values; a line handed on (why an action fails, what stands in the way of an autopilot, a harm warned of) is a `texts.line(path, values)`, and `texts.chain` puts lines after one another in one breath (a ring put on and known at once). `Game.put` is the one place that makes the words of a line. The 36 reasons of `turn.fail` and the lines of blows (`Game.tell`) go the same way; the moods' and the conditions' own lines are named by their paths. `tools/texts.py` checks these calls as it checks `texts.fill`. The log reads the same word for word: every frame of the checks' runs is the same as before.
+
 ## 0.154.0 (2026-12-20)
 
 - Avernus: a game as it is played is one thing, `session.nox` (the Facade pattern). Its `Session` holds the game, what the hero knows of it (the world), the commands it takes, and its life: begun, taken up again from what was saved, watched again, sought in, gone back in, and stepped on by a frame (`advance`). `main.nox` has one and asks it; it no longer imports `play`, `percept` or `events`, and `tools/layers.py` holds it to that (two imports are left as debts, for the moves screen). The test of the game in words plays through a session too, where it had a copy of what `main.nox` did. The world is told only of the session's own game. `saver.start()` reads the developer's start file; `ui.replayBar` takes the pace with the rest of the replay. Every frame of the checks' runs is the same as before.

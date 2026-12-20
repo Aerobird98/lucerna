@@ -148,9 +148,22 @@ def main():
     for file in sorted(glob.glob(os.path.join(GAME, "*.nox"))):
         source = open(file).read()
         where = os.path.basename(file)
-        for match in re.finditer(r"texts\.(get|fill|has)\(", source):
+        # A text is asked for by its path: of texts.nox itself, or of the
+        # game, which says a line by its path and its values (Game.say and
+        # the like; a blow's after who strikes and who is struck).
+        for match in re.finditer(r"texts\.(get|fill|has|line)\(|->(say|mention|cheer|note|tell)\(", source):
+            # (Not the log's own note, nor a line said to the game in words.)
+            if match.group(2) and re.search(r"\b(log|table|spoken)$", source[:match.start()]):
+                continue
             line = source.count("\n", 0, match.start()) + 1
-            end, strings = argument(source, match.end())
+            start = match.end()
+            if match.group(2) == "tell":
+                if source[:match.start()].endswith(("known", "world", "w")):
+                    continue
+                start, _ = argument(source, start)
+                start, _ = argument(source, start + 2)
+                start += 2
+            end, strings = argument(source, start)
             for parts in strings:
                 if any(not isinstance(p, str) for p in parts):
                     # A whole group named by a value ("%(felt).you") may be any
@@ -173,7 +186,7 @@ def main():
                 if isinstance(english[path], list):
                     continue
                 wanted = set(re.findall(r"\{(\w+)\}", english[path]))
-                given = set(names(source, source.index("[", end))) if match.group(1) == "fill" else set()
+                given = set(names(source, source.index("[", end))) if match.group(1) not in ("get", "has") else set()
                 if wanted - given:
                     problems.append(f"{where}:{line}: {path} is given no {', '.join(sorted(wanted - given))}")
         # A line told by Game.told or cheered: its group must have both
@@ -181,7 +194,7 @@ def main():
         # the actor's names and `verbs` from Game.forms.
         # The key may be chosen (`if`) or name a group by a value
         # ("message.barrel.%(what)"): every group that fits is checked.
-        for match in re.finditer(r"->(?:told|cheered|forms)\(", source):
+        for match in re.finditer(r"->(?:told|toldThen|cheered|forms)\(", source):
             line = source.count("\n", 0, match.start()) + 1
             end, _ = argument(source, match.end())
             end, keys = argument(source, end + 2)

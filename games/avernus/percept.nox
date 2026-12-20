@@ -250,8 +250,8 @@ class Percept {
     var map = game.level;
     var hero = game.hero;
     if x < 0 or y < 0 or x >= map.width or y >= map.height or game->actorAt(x, y) != nil { return nil; }
-    if map->tile(x, y) == level.TRAP { return texts.get("message.walk.trap"); }
-    if game.seen->get(x, y) == 1 and terrain.harmful(map, x, y) and not terrain.harmful(map, hero.x, hero.y) { return texts.get("message.walk.harm"); }
+    if map->tile(x, y) == level.TRAP { return texts.line("message.walk.trap", [=]); }
+    if game.seen->get(x, y) == 1 and terrain.harmful(map, x, y) and not terrain.harmful(map, hero.x, hero.y) { return texts.line("message.walk.harm", [=]); }
     return nil;
   }
 

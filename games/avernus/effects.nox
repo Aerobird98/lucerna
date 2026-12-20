@@ -86,7 +86,7 @@ def EFFECTS = [
         var news = not game.lore->knows(target.key);
         game.lore->learn(target.key);
         if news { game->happen("identified", actor, [item = target.key]); }
-        game->cheer(texts.fill("message.identified", [Before = texts.capital(before), item = target->name(game.lore)]));
+        game->cheer("message.identified", [Before = texts.capital(before), item = target->name(game.lore)]);
       } else {
         game->told(actor, "message.magic.studies", [item = target->name(game.lore)]);
       }
@@ -100,7 +100,7 @@ def EFFECTS = [
       }
       game.level->reveal();
       game->happen("mapped", actor, [cells = for cell in hidden { if game.level->known(cell[0], cell[1]) { cell } }]);
-      game->say(texts.get("message.magic.map"));
+      game->say("message.magic.map", [=]);
     }
   }
 ];
