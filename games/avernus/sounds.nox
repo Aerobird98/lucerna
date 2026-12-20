@@ -1,7 +1,8 @@
 // The sounds of the game: what is heard for what happens. Each is a
 // file of sounds/ (made by art/sounds.py) and how loud it plays, 0 to 1.
-// The game asks for one by its name here (Game.sound), so another sound
-// for a thing is another line, and a thing with no line is silent.
+// What happens in the game is heard by its name here (`hear`, a listener
+// of the game's world), so another sound for a thing is another line,
+// and a thing with no line is silent.
 import sound;
 import math;
 
@@ -112,5 +113,11 @@ fun play(name) {
   if not on or one == nil { return; }
   sound.play("sounds/%(one[0]).wav", one[1]);
 }
+// A listener of the game's world (lib/world.nox): an event that has a
+// sound is heard, unless it is of someone the hero does not know of
+// (percept.nox).
+fun hear(name, about) {
+  if about.unknown != true { play(name); }
+}
 
-return [SOUNDS = SOUNDS, LOOPS = LOOPS, ambience = ambience, music = music, MUSIC = MUSIC, tunes = tunes, setTunes = setTunes, under = under, layer = layer, play = play, set = set, enabled = enabled];
+return [ambience = ambience, music = music, MUSIC = MUSIC, tunes = tunes, setTunes = setTunes, under = under, layer = layer, hear = hear, set = set, enabled = enabled];

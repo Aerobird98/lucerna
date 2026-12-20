@@ -11,6 +11,7 @@
 // knows of it (percept.nox), the world's layers what is in sight. While
 // an effect plays, they hold the world, and whoever runs the game waits.
 import stage;
+import rl;
 import palette;
 import rules;
 import math;
@@ -30,12 +31,12 @@ var SIGHTS = nil;
 class Sights {
   var world;   // Whose events show, and where they are seen.
   var acts;    // The effects playing.
-  var sparks;  // The chance of the looks.
+  var sparks;  // The chance of the looks: their own, no game's.
 
-  fun init(self, world, sparks) {
+  fun init(self, world) {
     self.world = world;
     self.acts = stage.Stage();
-    self.sparks = sparks;
+    self.sparks = rl.rng();
     world->listen(fun(name, about) {
       if SIGHTS[name] == nil { return; }
       SIGHTS[name](self, about);

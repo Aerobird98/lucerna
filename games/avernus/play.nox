@@ -28,7 +28,6 @@ import serial;
 import rules;
 import events;
 import deeds as _deeds;  // Only for what it listens to: the deeds count what happens.
-import sounds;
 import texts;
 import invariants;
 
@@ -84,9 +83,6 @@ def TABLES = [
   "magic.SUFFIXES" = magic.SUFFIXES,
   "monsters.BREEDS" = monsters.BREEDS,
   "moves.MOVES" = moves.MOVES,
-  "sounds.LOOPS" = sounds.LOOPS,
-  "sounds.MUSIC" = sounds.MUSIC,
-  "sounds.SOUNDS" = sounds.SOUNDS,
   "stats.CONDITIONS" = stats.CONDITIONS,
   "terrain.CASKS" = terrain.CASKS,
   "terrain.GASES" = terrain.GASES,
@@ -648,17 +644,6 @@ class Game {
     if seen or self->sees(actor) { self->told(actor, if under { "message.dive.under" } else { "message.dive.up" }, [=]); }
   }
 
-  // Says what an actor did, if the hero is there to see it: "You drink",
-  // "The goblin drinks".
-  // What happens is heard (sounds.SOUNDS), if it is the hero's doing or
-  // in sight (`actor` nil: wherever it is); not in a game played
-  // unwatched, nor while one is played again at once.
-  fun sound(self, name, actor) {
-    if self.simulated or self.restoring or self.seek != nil { return; }
-    if actor != nil and actor != self.hero and not self->sees(actor) { return; }
-    sounds.play(name);
-  }
-
   // Good news of an actor: the hero's in the colour of it.
   fun cheer(self, text) {
     self.log->note(text, "good");
@@ -668,6 +653,8 @@ class Game {
     if actor == self.hero { self->cheer(you); } else if self->sees(actor) { self->say(it); }
   }
 
+  // Says what an actor did, if the hero is there to see it: "You drink",
+  // "The goblin drinks".
   fun report(self, actor, you, it) {
     if actor == self.hero { self->say(you); } else if self->sees(actor) { self->say(it); }
   }

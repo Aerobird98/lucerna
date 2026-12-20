@@ -8,9 +8,10 @@
 // what is in the world is what the hero knows (percept.nox), by names
 // whose signs and colours are in looks.nox. Another view of the same
 // world would need no change to the game (the Ports and Adapters
-// pattern). Only the chance its flames flicker by is still the game's.
+// pattern).
 
 import math;
+import rl;
 import screen;
 import palette;
 import looks;
@@ -21,6 +22,8 @@ def FRAME = ui.FRAME;        // How the screen is laid out.
 def DARK = rules.pace.dark;  // How bright a cell in sight shows at the least.
 // What a hero who sees things sees, and what one sees from under the water.
 def RAINBOW = [palette.red2, palette.gold3, palette.yellow4, palette.green3, palette.sky3, palette.violet2, palette.magenta2];
+// The flames flicker by a chance of the view's own: no game's.
+def flicker = rl.rng();
 def WAVES = [palette.blue1, palette.blue2, palette.blue3, palette.blue2];
 
 // The level cell at the top left of what the layout shows of a world
@@ -55,8 +58,8 @@ fun onLevel(world, x, y) {
 // Draws the part of a world (as percept.nox fills it) that begins at the
 // cell `camera`, `width` by `height` cells, with its top left at `left`,
 // `top` of the grid. `beat` counts on a few times a second, for what
-// moves by itself, and `sparks` is the chance the flames flicker by.
-fun draw(world, left, top, width, height, camera, beat, sparks) {
+// moves by itself.
+fun draw(world, left, top, width, height, camera, beat) {
   var names = world.names;
   var tile = world->layer("tile");
   var trap = world->layer("trap");
@@ -94,7 +97,7 @@ fun draw(world, left, top, width, height, camera, beat, sparks) {
         screen.put(left + vx, top + vy, look[0], color, if under { palette.blue0 } else { look[2] });
         // What is on it: a flame over the tile, or a gas's colour behind it.
         if fire->get(x, y) == 1 {
-          screen.put(left + vx, top + vy, looks.FIRE, looks.flame(sparks), nil);
+          screen.put(left + vx, top + vy, looks.FIRE, looks.flame(flicker), nil);
         } else if gas->get(x, y) != 0 {
           screen.put(left + vx, top + vy, nil, nil, looks.gas(names[gas->get(x, y)], volume->get(x, y)));
         }
