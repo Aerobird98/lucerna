@@ -554,19 +554,8 @@ fun spawn(game, breed, cells, asleep, size) {
       var monster = Monster(breed, cell[0], cell[1]);
       monster.submerged = breed.submerges == true;
       monster.lore = game.lore->mind(breed.knows, breed.learns.items);
-      // What its breed starts with (a key of items.KINDS and how many),
-      // ready to shoot.
-      if breed.starts != nil {
-        for start in breed.starts {
-          var own = items.Item(if type(start[0]) == "list" { dice->pick(start[0]) } else { start[0] });
-          if own.kind.count != nil { own.count = start[1]; }
-          own = game->give(monster, own);
-          if own.kind.shoots != nil { monster.ranged = own; }
-          if own.kind.category == "ammo" { monster.quiver = own; }
-          if own.kind.category == "armour" { monster.armour = own; }
-        }
-        stats.refresh(monster);
-      }
+      // What its breed starts with, ready to shoot (Game.outfit).
+      if breed.starts != nil { game->outfit(monster, breed.starts); }
       // Some start with an item of their own.
       if breed.carries and dice->chance(rules.levels.carries) { game->give(monster, items.random(dice, game.level.depth, BREEDS->keys(), nil)); }
       monster.asleep = asleep;

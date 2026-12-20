@@ -9,6 +9,7 @@ import level;
 import monsters;
 import actions;
 import rl;
+import rules;
 
 // Plays a game unwatched for so many frames, or to its end.
 fun played(game, frames) {
@@ -310,4 +311,31 @@ fun testAGameFromASnapshotIsNotRestoredNorWatched() {
   var again = play.fromSnapshot(game->snapshot(), first.record);
   assert(not again.restoring and not again.watching and again.seek == nil, "restoring %(again.restoring), watching %(again.watching)");
   assert(again.next == game.next and #again.record == game.next, "next %(again.next) of %(game.next)");
+}
+
+// The log keeps as many messages as the rules say (rules.pace.messages),
+// the newest of them; the same again counts on the last.
+fun testTheLogKeepsAsManyAsTheRulesSay() {
+  var log = play.unwatched(3, nil).log;
+  var kept = rules.pace.messages;
+  for i in range(kept + 5) { log->add("message %(i)"); }
+  assert(#log.lines == kept, "the log keeps %(#log.lines) messages of %(kept)");
+  assert(log.lines[-1].text == "message %(kept + 4)", "the newest message is %(log.lines[-1].text)");
+  log->add("message %(kept + 4)");
+  assert(#log.lines == kept and log.lines[-1].count == 2, "a message said again is a line of its own");
+}
+
+// What an actor sets out with goes to its place (Game.outfit): the hero's
+// is what the rules say, a bow is ready with its arrows in the quiver.
+fun testWhatAnActorSetsOutWithIsReady() {
+  var game = play.unwatched(3, nil);
+  var hero = game.hero;
+  assert(#hero.backpack == #rules.hero.starts, "the hero sets out with %(#hero.backpack) things");
+  for i, start in rules.hero.starts { assert(hero.backpack[i].key == start[0], "the hero sets out with %(hero.backpack[i].key)"); }
+  assert(hero.weapon != nil and hero.armour != nil, "the hero's weapon and armour are not on");
+  for item in hero.backpack { assert(item.revealed == true, "the hero does not know its own %(item.key)"); }
+  game->outfit(hero, [["shortbow", 1], ["arrows", 8]]);
+  assert(hero.ranged != nil and hero.ranged.key == "shortbow", "the bow is not ready");
+  assert(hero.quiver != nil and hero.quiver.count == 8, "the arrows are not in the quiver");
+  assert(hero.weapon.key == rules.hero.starts[0][0], "the bow took the hand");
 }

@@ -122,10 +122,10 @@ def main():
     shutil.copytree(GAME, game)
     if args.log:
         # Every message the log is given is printed as well.
-        path = os.path.join(game, "ui.nox")
+        path = os.path.join(game, "log.nox")
         source = open(path, encoding="utf-8").read()
         mark = "  fun add(self, text) {"
-        assert mark in source, "ui.nox: Log.add not found"
+        assert mark in source, "log.nox: Log.add not found"
         open(path, "w", encoding="utf-8").write(source.replace(mark, mark + '\n    print("LOG " .. text);', 1))
     each = -(-args.games // args.jobs)
     env = dict(os.environ, SDL_VIDEO_DRIVER="dummy", SDL_AUDIO_DRIVER="dummy", SDL_RENDER_DRIVER="software")
