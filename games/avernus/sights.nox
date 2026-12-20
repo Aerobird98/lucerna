@@ -14,13 +14,14 @@ import rules;
 import math;
 import level;
 import looks;
+import view;
 
 def PACE = rules.pace.sight;
 
 // A sign on a cell of the level for a while, after a wait; nothing where
 // the cell is not on the screen.
 fun sign(game, x, y, glyph, color, wait, seconds) {
-  if game->shown(x, y) == nil { return; }
+  if view.shown(game, x, y) == nil { return; }
   var one = turn.Missile([[x, y]], glyph, color, seconds);
   one.wait = wait;
   game.loop->show(one);
@@ -29,7 +30,7 @@ fun sign(game, x, y, glyph, color, wait, seconds) {
 // A sign about someone: on the cell above it, so as not to hide it (on
 // its own cell only where the one above is off the screen).
 fun above(game, actor, glyph, color) {
-  var y = if game->shown(actor.x, actor.y - 1) != nil { actor.y - 1 } else { actor.y };
+  var y = if view.shown(game, actor.x, actor.y - 1) != nil { actor.y - 1 } else { actor.y };
   sign(game, actor.x, y, glyph, color, 0, PACE.sign);
 }
 
@@ -106,7 +107,7 @@ def SIGHTS = [
   },
   // The hero takes something up: its sign rises from above the hero.
   pickup = fun(game, actor, about) {
-    if game->shown(actor.x, actor.y - 2) == nil { return; }
+    if view.shown(game, actor.x, actor.y - 2) == nil { return; }
     var look = looks.item(about.item, game.lore);
     game.loop->show(turn.Missile([[actor.x, actor.y - 1], [actor.x, actor.y - 2]], look[0], look[1], PACE.sign / 2));
   },
@@ -153,7 +154,7 @@ def SIGHTS = [
   teleported = fun(game, actor, about) {
     var from = about.from;
     if actor != game.hero and game.seen->get(from[0], from[1]) != 1 and not game->sees(actor) { return; }
-    var path = for cell in line(from[0], from[1], actor.x, actor.y) { if game->shown(cell[0], cell[1]) != nil { cell } };
+    var path = for cell in line(from[0], from[1], actor.x, actor.y) { if view.shown(game, cell[0], cell[1]) != nil { cell } };
     if #path == 0 { return; }
     var colors = [palette.sky3, palette.blue3, palette.violet3, palette.grey4];
     for i, color in colors {
@@ -166,7 +167,7 @@ def SIGHTS = [
   mapped = fun(game, actor, about) {
     var cells = [];
     for cell in about.cells {
-      if game->shown(cell[0], cell[1]) == nil { continue; }
+      if view.shown(game, cell[0], cell[1]) == nil { continue; }
       var far = level.steps(actor.x, actor.y, cell[0], cell[1]);
       cells->push([cell[0], cell[1], math.min(PACE.map, far * PACE.mapStep)]);
     }
