@@ -90,8 +90,7 @@ class Script {
     // every module they import, running none of them, with the engine's
     // modules there as when it runs (nox_check); and for what a module of
     // the game exports that no script uses. The [tools] are pieces of
-    // scripts that use the game's modules too (tools/sizes.nox is put into
-    // main.nox): what they use counts, their mistakes are not told. True
+    // scripts that use the game's modules too: what they use counts, their mistakes are not told. True
     // if there was nothing to report; error() has what there was.
     bool check(const std::filesystem::path &main, const std::vector<std::filesystem::path> &tests = {},
                const std::vector<std::filesystem::path> &tools = {});
