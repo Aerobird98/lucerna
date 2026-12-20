@@ -138,12 +138,15 @@ bool isModifier(SDL_Keycode key) {
 // The name a script gets for a key: SDL's name in lower case with spaces
 // as underscores ("a", "up", "keypad_8", "f1"), "enter" for Return, and
 // "ctrl+", "alt+" and "shift+" in front while those are held.
-std::string keyName(const SDL_KeyboardEvent &event) {
-    std::string name = SDL_GetKeyName(event.key);
+std::string keyName(std::string name) {
     for (char &c : name) {
         c = c == ' ' ? '_' : static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
     }
-    if (name == "return") name = "enter";
+    return name == "return" ? "enter" : name;
+}
+
+std::string keyName(const SDL_KeyboardEvent &event) {
+    std::string name = keyName(SDL_GetKeyName(event.key));
     // Android's back button goes back, as escape does.
     if (event.key == SDLK_AC_BACK) name = "escape";
     std::string prefix;
@@ -151,6 +154,25 @@ std::string keyName(const SDL_KeyboardEvent &event) {
     if (event.mod & SDL_KMOD_ALT) prefix += "alt+";
     if (event.mod & SDL_KMOD_SHIFT) prefix += "shift+";
     return prefix + name;
+}
+
+// The keys of this keyboard that are not where a US keyboard has them
+// (Keys): of those that write a letter, a digit or a mark, as the others
+// are in one place on every keyboard.
+Keys keysLaidOut() {
+    Keys keys;
+    auto look = [&](int from, int to) {
+        for (int code = from; code <= to; code++) {
+            auto scancode = static_cast<SDL_Scancode>(code);
+            std::string place = keyName(SDL_GetScancodeName(scancode));
+            std::string name = keyName(SDL_GetKeyName(SDL_GetKeyFromScancode(scancode, SDL_KMOD_NONE, false)));
+            if (!place.empty() && !name.empty() && name != place) keys[place] = name;
+        }
+    };
+    look(SDL_SCANCODE_A, SDL_SCANCODE_0);
+    look(SDL_SCANCODE_MINUS, SDL_SCANCODE_SLASH);
+    look(SDL_SCANCODE_NONUSBACKSLASH, SDL_SCANCODE_NONUSBACKSLASH);
+    return keys;
 }
 
 // A button of the error screen: the columns of its row it takes, and
@@ -902,6 +924,9 @@ int play(const Options &options) {
         } else {
             give(tape::display(given));
         }
+        // A proof has the keyboard it was made on, on its tape.
+        Keys laid = proof ? Keys{} : keysLaidOut();
+        if (!laid.empty()) give(tape::keys(laid));
         if (source.refusal.empty()) {
             script.load(source.main);
             if (!crashed.empty()) script.fail("The last time the game ran, it ended so:\n" + crash);
@@ -1004,6 +1029,11 @@ int play(const Options &options) {
                         if (event.key.key == SDLK_S) act("save");
                     } else if (!isModifier(event.key.key)) {
                         give(tape::key(keyName(event.key)));
+                    }
+                } else if (event.type == SDL_EVENT_KEYMAP_CHANGED) {
+                    if (Keys now = keysLaidOut(); now != laid) {
+                        laid = now;
+                        give(tape::keys(laid));
                     }
                 } else if (event.type == SDL_EVENT_GAMEPAD_ADDED) {
                     SDL_OpenGamepad(event.gdevice.which);

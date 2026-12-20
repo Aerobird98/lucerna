@@ -45,6 +45,12 @@ std::string display(const Display &display) {
            (display.touch ? "1" : "0") + " " + (display.platform.empty() ? "-" : display.platform);
 }
 
+std::string keys(const Keys &keys) {
+    std::string line = "keys";
+    for (const auto &[place, name] : keys) line += " " + place + " " + name;
+    return line;
+}
+
 std::string frame(double seconds) {
     char text[32];
     std::snprintf(text, sizeof text, "%.4f", seconds);
@@ -91,6 +97,15 @@ bool feed(Script &script, std::string_view line) {
         display.touch = touch != 0;
         if (display.platform == "-") display.platform.clear();
         script.setDisplay(display);
+    } else if (word == "keys") {
+        Keys keys;
+        std::string place;
+        std::string name;
+        while (words >> place) {
+            if (!(words >> name)) return false;
+            keys[place] = name;
+        }
+        script.setKeys(keys);
     } else if (word == "frame") {
         double seconds = 0;
         if (!(words >> seconds)) return false;
