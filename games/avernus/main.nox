@@ -294,11 +294,6 @@ fun look(x, y) {
 }
 
 fun throwAt(x, y) {
-  var hero = current.game.hero;
-  if x == hero.x and y == hero.y {
-    current.game->say("message.command.where", [=]);
-    return;
-  }
   if menu.move != nil {
     send("move", [menu.move, x, y]);
   } else if menu.cast {
@@ -306,7 +301,10 @@ fun throwAt(x, y) {
   } else {
     send("throw", [menu.slot, x, y]);
   }
-  menu = nil;
+  // (The hero's own cell is no aim, as the game then says: the aiming
+  // goes on.)
+  var hero = now().facts.hero;
+  if x != hero.x or y != hero.y { menu = nil; }
 }
 
 // Makes a move in use: at once, or after aiming. A move that works by
@@ -593,24 +591,14 @@ def SCREENS = [
           menu = [mode = item.asks, scroll = menu.slot, page = 0];
           return;
         }
-        if item.using == "inQuiver" {
-          current.game->say("message.item.inUse", [=]);
-        } else {
-          send("use", [menu.slot, item.target]);
-        }
+        send("use", [menu.slot, item.target]);
         menu = nil;
       }
       "d" {
         send("drop", [menu.slot]);
         menu = nil;
       }
-      "t" {
-        if item.worn {
-          current.game->say("message.item.throwInUse", [=]);
-        } else {
-          menu = aim(menu.slot);
-        }
-      }
+      "t" { menu = aim(menu.slot); }
     }
     return;
   }, draw = fun(at) { ui.pack(now(), menu, at.left, at.top, at.width); }],
@@ -618,13 +606,7 @@ def SCREENS = [
     fromPack(name, fun(slot, item) { menu = [mode = "item", slot = slot, page = menu.page]; });
   }, draw = fun(at) { ui.pack(now(), menu, at.left, at.top, at.width); }],
   throw = [key = fun(name) {
-    fromPack(name, fun(slot, item) {
-      if item.worn {
-        current.game->say("message.item.throwInUse", [=]);
-      } else {
-        menu = aim(slot);
-      }
-    });
+    fromPack(name, fun(slot, item) { menu = aim(slot); });
   }, draw = fun(at) { ui.pack(now(), menu, at.left, at.top, at.width); }],
   identify = [key = fun(name) {
     fromPack(name, fun(slot, item) {
