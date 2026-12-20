@@ -129,8 +129,7 @@ texts.dress(CONDITIONS, "condition");
 // of; the hero has none.
 class Actor is turn.Actor {
   var breed, x, y, hp, maxHp;
-  var name, Name, accuracy, defense, damage;
-  var hitVerb, missVerb, killVerb;
+  var accuracy, defense, damage;
   var base, lore, curiosity;
   var strength, stealth, regen, awareness, wisdom, sight, darkvision, light, glow, load;  // See refresh.
   var weapon, armour;                                                                     // Items of the pack, or nil.
@@ -296,7 +295,7 @@ fun afflict(actor, key, turns) {
 fun tick(game, actor) {
   var ended = [];
   for condition in actor.conditions {
-    if condition.kind.poison != nil { actor->hurt(game, condition.kind.poison, [name = condition.kind.cause]); }
+    if condition.kind.poison != nil { actor->hurt(game, condition.kind.poison, texts.word(condition.kind, "cause")); }
     if condition.kind.heal != nil { actor->heal(condition.kind.heal); }
     // (One born with it has it for good: no turns.)
     if condition.turns == nil { continue; }

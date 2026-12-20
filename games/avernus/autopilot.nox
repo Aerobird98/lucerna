@@ -156,12 +156,12 @@ fun finds(game) {
   var map = game.level;
   var found = [=];
   for item in game.items {
-    if item.seen { found["%(item.x),%(item.y)"] = item->name(game.lore); }
+    if item.seen { found["%(item.x),%(item.y)"] = item->named(game.lore); }
   }
-  if map->known(map.stairs[0], map.stairs[1]) { found["stairs"] = texts.get("message.find.stairs"); }
+  if map->known(map.stairs[0], map.stairs[1]) { found["stairs"] = texts.line("message.find.stairs", [=]); }
   for machine in map.machines {
     var gate = machine.gate;
-    if machine.vault == true and map->tile(gate[0], gate[1]) == level.LOCKED and map->known(gate[0], gate[1]) { found["%(gate[0]),%(gate[1])"] = texts.get("message.find.lockedDoor"); }
+    if machine.vault == true and map->tile(gate[0], gate[1]) == level.LOCKED and map->known(gate[0], gate[1]) { found["%(gate[0]),%(gate[1])"] = texts.line("message.find.lockedDoor", [=]); }
   }
   return found;
 }
@@ -329,7 +329,7 @@ class Fight is Pilot {
       var next = tactics.next(game, path);
       if next != nil { return stepTo(hero, next[0], next[1]); }
     }
-    game->say("message.pilot.lost", [target = target.name]);
+    game->say("message.pilot.lost", [target = target->named()]);
     return nil;
   }
 }

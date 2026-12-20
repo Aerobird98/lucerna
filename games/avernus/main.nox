@@ -317,7 +317,7 @@ fun useMove(key) {
   }
   var move = moves.MOVES[key];
   if move.when != "sees" {
-    current.game->say("message.move.byItself", [Move = texts.capital(move.name)]);
+    current.game->say("message.move.byItself", [move = move.name]);
     return;
   }
   if not moves.ready(hero, key) {
@@ -909,7 +909,6 @@ fun update(seconds) {
   if titled and not wasTitled { backdrop.make(); }
   if titled { backdrop.update(seconds); }
   wasTitled = titled;
-  if current.game.tongue != texts.used() { current.game->named(); }
   current->attend();
   current->obey();
   // What the place sounds like: by the mood of the level, but not on the

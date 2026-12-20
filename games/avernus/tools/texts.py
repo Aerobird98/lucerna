@@ -187,6 +187,8 @@ def main():
                     continue
                 wanted = set(re.findall(r"\{(\w+)\}", english[path]))
                 given = set(names(source, source.index("[", end))) if match.group(1) not in ("get", "has") else set()
+                # (A {Name} with a capital is the value `name`: texts.fill.)
+                given |= {name[:1].upper() + name[1:] for name in given}
                 if wanted - given:
                     problems.append(f"{where}:{line}: {path} is given no {', '.join(sorted(wanted - given))}")
         # A line told by Game.told or cheered: its group must have both
@@ -199,6 +201,7 @@ def main():
             end, _ = argument(source, match.end())
             end, keys = argument(source, end + 2)
             given = set(names(source, source.index("[", end)))
+            given |= {name[:1].upper() + name[1:] for name in given}
             for parts in keys:
                 shape = "".join(re.escape(p) if isinstance(p, str) else r"\w+" for p in parts)
                 # (A `heard` is said of one out of sight, where there is one.)

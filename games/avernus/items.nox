@@ -538,7 +538,7 @@ class Item {
   var revealed = false;  // Its suffix and a ring's enchantment, to the hero.
   var uses = 0;          // Turns the hero has used it.
   var strength;          // What a weapon or armour asks of its user.
-  var slays;             // The kind of monster of a suffix of slaying or immunity.
+  var slays;             // The breed (its key) of a suffix of slaying or immunity.
   var seen = false;      // By the hero, on the floor.
   var vault;             // One of a vault's things: the place of the vault in
                          // the level's machines, plus 1.
@@ -571,50 +571,59 @@ class Item {
     return self.revealed;
   }
 
-  fun name(self, lore) {
+  // The name of the item to one who knows of it what `lore` does, in
+  // words; `named` is the same as it is said (a line of lines, see
+  // texts.line), which the log keeps and whoever reads it words.
+  fun name(self, lore) { return texts.say(self->named(lore)); }
+  fun named(self, lore) { return self->called(lore, true); }
+
+  // `whole`: with the charges it shows in brackets, which what the log
+  // says of a thing used leaves out.
+  fun called(self, lore, whole) {
     var kind = self.kind;
     var known = lore->knows(self.key);
+    var its = texts.name(kind);
     // What it looks like to one who does not know it: "an oak", "a pink".
-    var look = fun() { return texts.article(texts.get("look.%(lore.looks[self.key])")); };
+    var look = texts.line("look.%(lore.looks[self.key])", [=]);
     var many = self.count > 1;
     match kind.category {
       "potion" {
-        if many { return if known { texts.fill("naming.potion.knownMany", [count = self.count, kind = kind.name]) } else { texts.fill("naming.potion.unknownMany", [count = self.count, look = texts.get("look.%(lore.looks[self.key])")]) }; }
-        return if known { texts.fill("naming.potion.known", [kind = kind.name]) } else { texts.fill("naming.potion.unknown", [look = look()]) };
+        if many { return if known { texts.line("naming.potion.knownMany", [count = self.count, kind = its]) } else { texts.line("naming.potion.unknownMany", [count = self.count, look = look]) }; }
+        return if known { texts.line("naming.potion.known", [kind = its]) } else { texts.line("naming.potion.unknown", [look = texts.a(look)]) };
       }
       "scroll" {
-        if many { return if known { texts.fill("naming.scroll.knownMany", [count = self.count, kind = kind.name]) } else { texts.fill("naming.scroll.unknownMany", [count = self.count, title = lore.looks[self.key]]) }; }
-        return if known { texts.fill("naming.scroll.known", [kind = kind.name]) } else { texts.fill("naming.scroll.unknown", [title = lore.looks[self.key]]) };
+        if many { return if known { texts.line("naming.scroll.knownMany", [count = self.count, kind = its]) } else { texts.line("naming.scroll.unknownMany", [count = self.count, title = lore.looks[self.key]]) }; }
+        return if known { texts.line("naming.scroll.known", [kind = its]) } else { texts.line("naming.scroll.unknown", [title = lore.looks[self.key]]) };
       }
       "staff" {
         // Its charges now, of those it has at its best.
-        var what = if known { texts.fill("naming.staff.known", [kind = kind.name]) } else { texts.fill("naming.staff.unknown", [look = look()]) };
-        return texts.fill("naming.staff.charges", [what = what, now = self.charges, most = self.enchant]);
+        var what = if known { texts.line("naming.staff.known", [kind = its]) } else { texts.line("naming.staff.unknown", [look = texts.a(look)]) };
+        return if whole { texts.line("naming.staff.charges", [what = what, now = self.charges, most = self.enchant]) } else { what };
       }
       "wand" {
-        var what = if known { texts.fill("naming.wand.known", [kind = kind.name]) } else { texts.fill("naming.wand.unknown", [look = look()]) };
+        var what = if known { texts.line("naming.wand.known", [kind = its]) } else { texts.line("naming.wand.unknown", [look = texts.a(look)]) };
         // What is left in one shows once it is known what it is.
-        return if known { texts.fill("naming.wand.left", [what = what, count = self.charges]) } else { what };
+        return if known and whole { texts.line("naming.wand.left", [what = what, count = self.charges]) } else { what };
       }
       "ring" {
-        if not known { return texts.fill("naming.ring.unknown", [look = look()]); }
-        if not self.revealed { return texts.fill("naming.ring.known", [kind = kind.name]); }
+        if not known { return texts.line("naming.ring.unknown", [look = texts.a(look)]); }
+        if not self.revealed { return texts.line("naming.ring.known", [kind = its]); }
         var sign = if self.enchant >= 0 { "+" } else { "" };
-        return texts.fill("naming.ring.revealed", [enchant = "%(sign)%(self.enchant)", kind = kind.name]);
+        return texts.line("naming.ring.revealed", [enchant = "%(sign)%(self.enchant)", kind = its]);
       }
     }
     if stacks(kind) {
-      if self.count == 1 { return texts.article(kind.name); }
-      return texts.fill("naming.many", [count = self.count, names = if kind.plural != nil { kind.plural } else { texts.plural(kind.name) }]);
+      if self.count == 1 { return texts.a(its); }
+      return texts.line("naming.many", [count = self.count, names = if kind.plural != nil { texts.word(kind, "plural") } else { texts.many(its) }]);
     }
-    var name = kind.name;
-    if self.prefix != nil { name = texts.fill("naming.prefixed", [prefix = magic.PREFIXES[self.prefix].name, name = name]); }
+    var name = its;
+    if self.prefix != nil { name = texts.line("naming.prefixed", [prefix = texts.name(magic.PREFIXES[self.prefix]), name = name]); }
     if self.enchant != 0 {
       var sign = if self.enchant > 0 { "+" } else { "" };
-      name = texts.fill("naming.enchanted", [enchant = "%(sign)%(self.enchant)", name = name]);
+      name = texts.line("naming.enchanted", [enchant = "%(sign)%(self.enchant)", name = name]);
     }
-    if self.suffix != nil and self.revealed { name = texts.fill("naming.suffixed", [name = name, suffix = magic.suffixName(self)]); }
-    return if kind.article == "" { name } else { texts.article(name) };
+    if self.suffix != nil and self.revealed { name = texts.line("naming.suffixed", [name = name, suffix = magic.suffixNamed(self)]); }
+    return if kind.article == "" { name } else { texts.a(name) };
   }
 
   // strength: the reader's, for how well a weapon or armour would serve.
@@ -640,7 +649,7 @@ class Item {
     if self.prefix != nil { said->push(magic.PREFIXES[self.prefix].about); }
     if self.suffix != nil and self.revealed {
       var about = magic.SUFFIXES[self.suffix].about;
-      if self.slays != nil { about = about->replace(texts.get("describe.oneKind"), texts.article(self.slays)); }
+      if self.slays != nil { about = about->replace(texts.get("describe.oneKind"), texts.say(texts.a(texts.line("monster.%(self.slays).name", [=])))); }
       said->push(texts.fill("describe.suffix", [suffix = magic.suffixName(self), about = about]));
     }
     if not self.revealed { said->push(texts.get("describe.hidden")); }

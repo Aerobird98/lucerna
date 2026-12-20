@@ -11,6 +11,7 @@
 // it alone, and dampens(game, actor), whether fire does. A runic shows itself the first time the hero sees it
 // work (game.reveal).
 import math;
+import texts;
 import turn;
 import magic;
 import stats;
@@ -73,7 +74,7 @@ fun hit(game, attacker, target, with) {
         }
       }
       "slaying" {
-        if target.breed != nil and target.breed.name == item.slays {
+        if target.breed != nil and target.breed.key == item.slays {
           game->told(target, "message.runic.slain", [=]);
           target->hurt(game, target.hp, attacker);
           worked = true;
@@ -111,7 +112,7 @@ fun hurt(game, defender, attacker, damage) {
     var worked = false;
     match item.suffix {
       "immunity" {
-        if attacker.breed != nil and attacker.breed.name == item.slays {
+        if attacker.breed != nil and attacker.breed.key == item.slays {
           damage = 0;
           worked = true;
         }
@@ -143,7 +144,7 @@ fun hurt(game, defender, attacker, damage) {
       "vulnerability" { worked = true; }  // See exposed.
       "immolation" {
         if dice->chance(BAD_CHANCE) {
-          game->told(defender, "message.runic.burn", [name = item.kind.name]);
+          game->told(defender, "message.runic.burn", [name = texts.name(item.kind)]);
           game->burst(defender.x, defender.y);
           worked = true;
         }
@@ -152,7 +153,7 @@ fun hurt(game, defender, attacker, damage) {
         if dice->chance(rules.items.burden) {
           item.strength += 1;
           stats.refresh(defender);
-          game->told(defender, "message.runic.burden", [name = item.kind.name]);
+          game->told(defender, "message.runic.burden", [name = texts.name(item.kind)]);
           worked = true;
         }
       }

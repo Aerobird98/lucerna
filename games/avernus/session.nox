@@ -134,7 +134,7 @@ class Session {
     var kept = saver.saved();
     if kept == nil or kept == false or #kept.actions == 0 { return; }
     var known = not old.restoring and not old.watching;
-    saver.archive(kept.seed, kept.start, kept.actions, if known { texts.fill("message.archive.left", [depth = old.level.depth]) } else { texts.get("message.archive.unfinished") }, if known { old.hero.turns } else { nil });
+    saver.archive(kept.seed, kept.start, kept.actions, if known { texts.line("message.archive.left", [depth = old.level.depth]) } else { texts.line("message.archive.unfinished", [=]) }, if known { old.hero.turns } else { nil });
     saver.forget();
   }
 

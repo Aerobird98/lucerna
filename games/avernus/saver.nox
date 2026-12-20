@@ -21,7 +21,6 @@ import serial;
 import math;
 import deeds as feats;
 import rules;
-import texts;
 
 def VERSION = play.VERSION;
 def SAVE = "avernus.save";
@@ -130,11 +129,15 @@ fun deeds() {
   return for key in feats.ORDER { [key = key, name = feats.DEEDS[key].name, about = feats.DEEDS[key].about, done = key in list] };
 }
 
-// The games ever ended, in numbers: [games, won, deepest, killers =
-// [name = how often]].
+// The games ever ended, in numbers: [games, won, deepest, causes = [the
+// path of a text = [count, by]]], `by` what ended a game as the game
+// said it (a line: see texts.line). (A tally kept in words, as it was
+// before, is let go.)
 fun record() {
   var all = read(RECORD);
-  if type(all) != "map" or type(all.killers) != "map" { all = [games = 0, won = 0, deepest = 0, killers = [=]]; }
+  if type(all) != "map" { all = [games = 0, won = 0, deepest = 0]; }
+  if type(all.causes) != "map" { all.causes = [=]; }
+  all.killers = nil;
   return all;
 }
 
@@ -147,8 +150,10 @@ fun ended(game, about, won) {
   if won {
     all.won = (all.won or 0) + 1;
   } else {
-    var by = if about.by == nil { texts.get("ending.something") } else if about.by == game.hero { texts.get("ending.ownHand") } else { texts.unmet(about.by.name) };
-    all.killers[by] = (all.killers[by] or 0) + 1;
+    // What it was, as the game said it (a line), under the path of its
+    // text: it is put into words when the numbers are read.
+    var cause = all.causes[about.by.key] or [count = 0];
+    all.causes[about.by.key] = [count = cause.count + 1, by = about.by];
   }
   store.write(RECORD, json.encode(all));
 }

@@ -148,7 +148,8 @@ log was the game's own (`before-log`), one from before the looks left
 the content (`before-looks`), one from before the camera left the game
 (`before-camera`), one from before the turn loop counted its actions
 (`before-acts`), one from before the effects left the turn loop
-(`before-stage`), one of another
+(`before-stage`), one from before the log kept what was said and not its
+words (`before-lines`), one of another
 version and a broken one. When a change of the game makes a save of the
 current version old, keep it under a new name and save a new `current`.
 The folder stays out of the package.

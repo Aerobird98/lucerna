@@ -64,7 +64,7 @@ def EFFECTS = [
       if target.kind.category == "wand" { target.charges += rules.items.wand.enchanted; } else { target.enchant += 1; }
       if target.kind.category == "staff" { target.charges += 1; }
       stats.refresh(actor);
-      game->told(actor, "message.magic.enchant", [name = target.kind.name]);
+      game->told(actor, "message.magic.enchant", [name = texts.name(target.kind)]);
     }
   },
   life = fun(game, actor, item, target) {
@@ -79,16 +79,16 @@ def EFFECTS = [
   },
   identify = fun(game, actor, item, target) {
     if target != nil {
-      var before = target->name(actor.lore);
+      var before = target->named(actor.lore);
       actor.lore->learn(target.key);
       target.revealed = true;
       if actor->heroic() {
         var news = not game.lore->knows(target.key);
         game.lore->learn(target.key);
         if news { game->happen("identified", actor, [item = target.key]); }
-        game->cheer("message.identified", [Before = texts.capital(before), item = target->name(game.lore)]);
+        game->cheer("message.identified", [before = before, item = target->named(game.lore)]);
       } else {
-        game->told(actor, "message.magic.studies", [item = target->name(game.lore)]);
+        game->told(actor, "message.magic.studies", [item = target->named(game.lore)]);
       }
     }
   },
