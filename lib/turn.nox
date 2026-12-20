@@ -145,6 +145,7 @@ class Loop {
   var onRound;       // fun(), called when every actor has had its go.
   var place;         // fun(x, y): where the effects' cells are drawn (see placed).
   var rounds = 0;    // How many times that was: the time of the loop.
+  var acts = 0;      // How many actions were performed, whatever came of them.
   var effects = [];  // Playing now, all at once.
   var current = 0;   // The actor whose turn it is.
   var frees = 0;     // Its free actions so far this turn (see FREE).
@@ -248,6 +249,7 @@ class Loop {
       }
 
       var result = action->perform(self.game, actor);
+      self.acts += 1;
       for result.instead != nil { result = result.instead->perform(self.game, actor); }
       if not result.ok {
         if self.onFail != nil { self.onFail(actor, result.why); }

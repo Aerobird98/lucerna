@@ -44,6 +44,7 @@ work again only when `changes` has moved (the Dirty Flag pattern).
 | `world.World(width, height)` | A world of that many cells, with nothing in it. |
 | `w.width`, `w.height` | Its size. |
 | `w->layer(name)` | The layer of that name: a field of `rl`, one number a cell, made (all 0) when first asked for. |
+| `w->lay(name, field)` | A layer given whole: a field of the world's size, the world's own from then on. Hand over a copy of a field the game goes on using. |
 | `w->put(layer, x, y, name)` | Puts a name on a cell of a layer; `nil` takes it off. |
 | `w->at(layer, x, y)` | The name on a cell of a layer, or `nil`. |
 | `w->add(thing)` | A thing on a cell: a map with at least `x` and `y`. |

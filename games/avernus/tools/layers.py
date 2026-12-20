@@ -6,7 +6,8 @@
 The game's own modules (the rules and the content) know nothing of how the
 game is shown, heard or kept: they import none of the outputs. The outputs
 and the inputs read the game, and main.nox, backdrop.nox and sim.nox put
-the two together (the Ports and Adapters pattern). A module in no list
+the two together (the Ports and Adapters pattern). An output that already
+shows only the game's world (READERS) imports nothing of the game at all. A module in no list
 here fails the check, so a new one is given its place.
 
 DEBTS are the imports that still break the rule, each with the step of the
@@ -19,7 +20,7 @@ GAME = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 # The game itself: content and rules.
 CORE = {"actions", "autopilot", "deeds", "effects", "events", "invariants", "items", "level", "lights", "log", "machines",
-        "magic", "monsters", "moves", "play", "rooms", "rules", "runics", "stats", "tactics", "terrain", "texts"}
+        "magic", "monsters", "moves", "percept", "play", "rooms", "rules", "runics", "stats", "tactics", "terrain", "texts"}
 # What shows the game, sounds it or keeps it, and the engine's modules for those.
 OUTPUTS = {"palette", "looks", "view", "ui", "sights", "sounds", "screen", "sound", "store"}
 # What puts the game and its outputs together.
@@ -28,6 +29,10 @@ COMPOSITION = {"main", "backdrop", "sim"}
 ALLOWED = {
     ("lights", "palette"): "the colours of the lights are content",
 }
+# What shows only the world: it imports nothing of the game but its numbers
+# and its texts.
+READERS = {"view"}
+PLAIN = {"rules", "texts"}
 DEBTS = {
     ("play", "ui"): "M2 (the camera) and M8 (the interface reads the world)",
     ("play", "sights"): "M5 (events through the world)",
@@ -47,9 +52,13 @@ def main():
         if module not in CORE | OUTPUTS | COMPOSITION:
             faults.append("%s is in no layer: give it its place in tools/layers.py" % name)
             continue
+        source = open(os.path.join(GAME, name), encoding="utf-8").read()
+        if module in READERS:
+            for other in re.findall(r"^import (\w+)", source, re.M):
+                if other in CORE - PLAIN:
+                    faults.append("%s imports %s: it shows the world, and reads nothing of the game" % (name, other))
         if module not in CORE:
             continue
-        source = open(os.path.join(GAME, name), encoding="utf-8").read()
         for other in re.findall(r"^import (\w+)", source, re.M):
             pair = (module, other)
             if other not in OUTPUTS or pair in ALLOWED:

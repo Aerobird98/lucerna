@@ -276,16 +276,15 @@ fun dim(name, f) {
 // The colour of a gas behind a tile, by how much of it there is.
 fun gas(key, volume) { return dim(GASES[key], math.min(1, volume / 8)); }
 
-// The colour an item is told by: its kind's own, or that of what it seems
-// made of in this game (lore.looks has the name of that).
-fun color(item, lore) {
-  if TINTS[item.key] != nil { return TINTS[item.key]; }
-  var category = item.kind.category;
-  var seems = lore.looks[item.key];
+// The colour a kind of item is told by: its own, or that of what it seems
+// made of in this game (`seems`, a name of SEEMS; lore.looks has it).
+fun tint(key, category, seems) {
+  if TINTS[key] != nil { return TINTS[key]; }
   if seems == nil { return PLAIN; }
   if category == "scroll" { return SCROLL; }
   return if category == "potion" { SEEMS.potion[seems][1] } else { SEEMS[category][seems] };
 }
+fun color(item, lore) { return tint(item.key, item.kind.category, lore.looks[item.key]); }
 // The colour of cells that light up, by what the event says of them (see
 // events.nox): a bolt's, an item's that bursts there, or a flash by name.
 fun flash(about, lore) {
@@ -293,16 +292,15 @@ fun flash(about, lore) {
   if about.item != nil { return color(about.item, lore); }
   return FLASHES[about.flash];
 }
-// [sign, colour] of an item: its kind's own sign, or its category's in
-// the colour of the item, or the flask or the scroll it seems.
-fun item(item, lore) {
-  if ITEMS[item.key] != nil { return ITEMS[item.key]; }
-  var category = item.kind.category;
-  if CATEGORIES[category] != nil { return [CATEGORIES[category], color(item, lore)]; }
-  var seems = lore.looks[item.key];
-  if category == "potion" { return [SEEMS.potion[seems][0], color(item, lore)]; }
+// [sign, colour] of a kind of item: its own sign, or its category's in
+// the colour of the kind, or the flask or the scroll it seems.
+fun kind(key, category, seems) {
+  if ITEMS[key] != nil { return ITEMS[key]; }
+  if CATEGORIES[category] != nil { return [CATEGORIES[category], tint(key, category, seems)]; }
+  if category == "potion" { return [SEEMS.potion[seems][0], tint(key, category, seems)]; }
   return [SCROLLS[#seems % #SCROLLS], SCROLL];
 }
+fun item(item, lore) { return kind(item.key, item.kind.category, lore.looks[item.key]); }
 // [sign, colour] of what flies along a path (see events.nox): a bolt, or
 // an item thrown or shot. What a bow shoots flies as a line the way it
 // goes, from the cell `from`.
@@ -319,5 +317,5 @@ fun flight(about, lore) {
 return [
   TILES = TILES, FIRE = FIRE, MOVING = MOVING, DECOR = DECOR, TRAPS = TRAPS, GASES = GASES, BREEDS = BREEDS, CONDITIONS = CONDITIONS, ITEMS = ITEMS,
   CATEGORIES = CATEGORIES, TINTS = TINTS, SEEMS = SEEMS, tile = tile, decor = decor, trap = trap, breed = breed, health = health, hero = hero,
-  condition = condition, flame = flame, gas = gas, item = item, BOLTS = BOLTS, FLASHES = FLASHES, flash = flash, flight = flight
+  condition = condition, flame = flame, gas = gas, item = item, kind = kind, BOLTS = BOLTS, FLASHES = FLASHES, flash = flash, flight = flight
 ];

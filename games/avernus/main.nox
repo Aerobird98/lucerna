@@ -26,6 +26,7 @@ import rules;
 import sounds;
 import texts;
 import play;
+import percept;
 import view;
 import backdrop;
 import debug;
@@ -352,8 +353,9 @@ fun simulated() { return play.unwatched(sim.seed(simulation), simulation.start);
 
 var game = if simulation != nil { simulated() } else { resume() };
 game->watch();
-var mouse = nil;    // The screen cell under the mouse.
-var pointer = nil;  // The level cell under it, if it is on the map.
+def known = percept.Percept();  // What the hero knows of the game: what the view shows.
+var mouse = nil;                // The screen cell under the mouse.
+var pointer = nil;              // The level cell under it, if it is on the map.
 
 // What a cell of the level is called: its tile, or the kind of its trap.
 fun ground(x, y) {
@@ -1272,7 +1274,7 @@ fun draw() {
   // While the game is caught up with (restoring, or a replay going to a
   // step), the map would only flicker by: the wait shows instead.
   var catching = game.restoring or game.seek != nil;
-  if catching { pointer = nil; } else { view.draw(game, shape.sidebar, shape.top, shape.width, shape.height, camera, math.floor(shimmer * 5)); }
+  if catching { pointer = nil; } else { view.draw(known->update(game), shape.sidebar, shape.top, shape.width, shape.height, camera, math.floor(shimmer * 5), game.sparks); }
   fun put(x, y, glyph, color, background) {
     var at = view.shown(game, x, y);
     if at != nil { screen.put(at[0], at[1], glyph, color, background); }
