@@ -5,6 +5,10 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.144.0 (2026-12-20)
+
+- Avernus: keeping the game is an output of it, as showing and sounding it are. The new `saver.nox` hears what happens (`saves`, `kept`, `ends`, `deed`, `death`, `win`) and writes the files of the store, and reads them for `main.nox` (`saved`, `snapshot`, `past`, `gone`, `archive`, `forget`, `deeds`, `record`). `play.nox` and `deeds.nox` know of no file and import no `store` (the last two such debts in `tools/layers.py`); `play.past`, `play.archive`, `deeds.kept` and `deeds.record` are the saver's, and `ui.deedsScreen` is given what it lists. The files are the same byte for byte: four long runs leave the same store and show the same frames, and 24 unwatched games count the same.
+
 ## 0.143.0 (2026-12-20)
 
 - Avernus: what is heard comes from the game's world too. `sounds.hear` listens to the world's events and plays the sound of each that has one, unless it is of someone the hero does not know of; `Game.sound` is gone, and `events.nox` and `play.nox` import no `sounds` (two debts less in `tools/layers.py`). Nothing is told to the world while a saved game is taken up again, so its sights no longer play unseen then. The view and the sights have a chance of their own for the flames and the drops: they took the game's (`game.sparks`), which also picks the shapes a hero who sees things sees, so a game looked at was not quite the game unseen. The screens of the checks and the shares of lines run (`tests/screens.txt`, `tests/coverage.txt`) are written anew for that: the monkey's keys meet the game at other moments. 24 unwatched games count the same.

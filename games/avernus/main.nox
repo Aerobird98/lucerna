@@ -20,7 +20,6 @@ import moves;
 import ui;
 import store;
 import json;
-import serial;
 import sim;
 import rules;
 import sounds;
@@ -28,6 +27,7 @@ import texts;
 import play;
 import events;
 import percept;
+import saver;
 import sights;
 import view;
 import backdrop;
@@ -38,12 +38,9 @@ def shape = ui.FRAME;  // How the screen is laid out (set by arrange).
 // What the play gives: the game and the hero, and what both sides name.
 def Game = play.Game;
 def Hero = play.Hero;
-def past = play.past;
-def archive = play.archive;
+def past = saver.past;
+def archive = saver.archive;
 def VERSION = play.VERSION;
-def SAVE = play.SAVE;
-def SNAPSHOT = play.SNAPSHOT;
-def GAME = play.GAME;
 def THROW_RANGE = play.THROW_RANGE;
 def WATCH_SPEED = play.WATCH_SPEED;
 def UNIT = 8;                        // Pixels of a cell of the sheet.
@@ -195,11 +192,9 @@ fun begin() {
 }
 
 fun resume() {
-  var text = store.read(SAVE);
-  if text == nil { return begin(); }
-  var saved = nil;
-  try { saved = json.decode(text); } else e { saved = nil; }
-  if saved == nil or type(saved) != "map" or saved.version != VERSION or saved.seed == nil or type(saved.actions) != "list" {
+  var saved = saver.saved();
+  if saved == nil { return begin(); }
+  if saved == false {
     var fresh = begin();
     fresh->say(texts.get("message.game.otherVersion"));
     return fresh;
@@ -211,15 +206,10 @@ fun resume() {
   return restored;
 }
 
-// The saved snapshot, if it goes with the saved game, or nil.
+// A game from the saved snapshot, if it goes with the saved game, or nil.
 fun loadSnapshot(saved) {
-  var text = store.read(SNAPSHOT);
-  if text == nil { return nil; }
-  var kept = nil;
-  try { kept = serial.decode(text, play.KNOWN); } else e { return nil; }
-  if type(kept) != "map" or kept.version != VERSION or kept.seed != saved.seed or type(kept.at) != "number" or kept.at > #saved.actions or not (kept.game is Game) {
-    return nil;
-  }
+  var kept = saver.snapshot(saved);
+  if kept == nil { return nil; }
   var game = play.fromSnapshot(kept.game, saved.actions);
   game.snapshots["%(kept.at)"] = kept.game;
   return game;
@@ -232,13 +222,11 @@ fun watchReplay(old) {
   return replay;
 }
 
-// A replay of a game gone by (see archive), or nil if its file is lost.
+// A replay of a game gone by (see saver.archive), or nil if its file is
+// lost.
 fun watchPast(one) {
-  var text = store.read(GAME .. one.id);
-  if text == nil { return nil; }
-  var kept = nil;
-  try { kept = json.decode(text); } else e { kept = nil; }
-  if type(kept) != "map" or kept.version != VERSION or kept.seed == nil or type(kept.actions) != "list" { return nil; }
+  var kept = saver.gone(one.id);
+  if kept == nil { return nil; }
   var replay = watchFrom([watching = true, replay = kept.actions, snapshots = [=], seed = kept.seed, start = kept.start, speed = WATCH_SPEED], 0);
   replay->say(texts.get("message.game.replay"));
   return replay;
@@ -247,15 +235,11 @@ fun watchPast(one) {
 // Before a new game takes the place of one that was left: that one is
 // kept to watch again.
 fun leaveBehind(old) {
-  var text = store.read(SAVE);
-  if text == nil { return; }
-  var kept = nil;
-  try { kept = json.decode(text); } else e { kept = nil; }
-  if type(kept) != "map" or kept.version != VERSION or kept.seed == nil or type(kept.actions) != "list" or #kept.actions == 0 { return; }
+  var kept = saver.saved();
+  if kept == nil or kept == false or #kept.actions == 0 { return; }
   var known = not old.restoring and not old.watching;
   archive(kept.seed, kept.start, kept.actions, if known { texts.fill("message.archive.left", [depth = old.level.depth]) } else { texts.get("message.archive.unfinished") }, if known { old.hero.turns } else { nil });
-  store.remove(SAVE);
-  store.remove(SNAPSHOT);
+  saver.forget();
 }
 
 // The action of the last snapshot of a game at or before an action, or 0.
@@ -734,7 +718,7 @@ def SCREENS = [
   // The deeds there are, and which were ever done.
   deeds = [key = fun(name) {
     if name == "escape" { menu = [mode = "title", cursor = 0]; }
-  }, draw = fun(at) { ui.deedsScreen(menu, shape.cols, shape.rows); }],
+  }, draw = fun(at) { ui.deedsScreen(menu, shape.cols, shape.rows, saver.deeds(), saver.record()); }],
   // Which game to watch: the one that was left, or one gone by.
   replays = [key = fun(name) {
     if name == "escape" {
