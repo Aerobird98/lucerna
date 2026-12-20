@@ -57,7 +57,8 @@ void View::measure() {
     }
 }
 
-bool View::draw(const Grid &grid, const Animations &animations, double time) {
+bool View::draw(const Grid &grid, const Animations &animations, const std::unordered_map<char32_t, char32_t> &letters,
+                double time) {
     measure();
     int width = width_;
     int height = height_;
@@ -105,6 +106,10 @@ bool View::draw(const Grid &grid, const Animations &animations, double time) {
             const Cell &cell = grid.at(x, y);
             if (cell.glyph == U' ') continue;
             char32_t glyph = animations.empty() ? cell.glyph : animations.frame(cell.glyph, x, y, time);
+            if (!letters.empty()) {
+                auto drawn = letters.find(glyph);
+                if (drawn != letters.end()) glyph = drawn->second;
+            }
             quad(x, y, atlas.slot(glyph), cell.fg);
         }
     }

@@ -15,6 +15,7 @@
 #include <set>
 #include <string>
 #include <string_view>
+#include <unordered_map>
 #include <vector>
 
 #include "../core/animation.hpp"
@@ -127,6 +128,9 @@ class Script {
     const ScreenConfig &config() const { return config_; }
     // The animated tiles, as screen.animate set them.
     const Animations &animations() const { return animations_; }
+    // The characters drawn with the glyph of another, as screen.letter set
+    // them.
+    const std::unordered_map<char32_t, char32_t> &letters() const { return letters_; }
     // The script called screen.quit().
     bool quitRequested() const { return quit_; }
     // The script failed, to load or in a callback; it stays failed until it
@@ -315,6 +319,7 @@ class Script {
     bool soundFile(NoxVM *vm, int at, std::string &name);
     void openSound();
     static int screenAnimate(NoxVM *vm, int argc);
+    static int screenLetter(NoxVM *vm, int argc);
 
     // The VM's error and module callbacks, in script.cpp.
     friend struct VMHooks;
@@ -326,6 +331,7 @@ class Script {
     Display display_;
     Keys keys_;
     Animations animations_;
+    std::unordered_map<char32_t, char32_t> letters_;
     std::filesystem::path storeDir_;
     std::filesystem::path main_;
     FileReader reader_;

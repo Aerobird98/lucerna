@@ -509,3 +509,12 @@ fun testWhatIsInUseMakesWay() {
   assert(game->use(hero, last, rings[0]).ok, "a ring did not go on in the place of another");
   assert(last in hero.rings and not (rings[0] in hero.rings) and #hero.rings == rules.load.rings and rings[0] in hero.backpack, "the rings did not change places");
 }
+
+// A letter of a language is itself in a text: what counts, cuts and
+// capitals a text sees it as it is written (the screen draws it with a
+// cell of the font: looks.LETTERS).
+fun testALetterWithAnAccentIsOneLetter() {
+  assert(texts.wide("őrző") == 4, "an accented letter is not one cell wide");
+  assert(texts.capital("árnyék") == "Árnyék" and texts.capital("űr") == "Űr" and texts.capital("rat") == "Rat", "the capital of an accented letter is not its own");
+  assert(texts.cut("kő és víz", 2) == "kő");
+}

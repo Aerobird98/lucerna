@@ -1293,30 +1293,6 @@ def EN = [
 // The languages there are, and the one in use.
 def LANGUAGES = [en = EN];
 
-// The letters the font has no cell of its own for, and the character
-// of the cell each is drawn into (art/tiles.py SIGNS): the texts of a
-// language are written with the letter, and shown by the other.
-def LETTERS = [
-  ["á", "σ"], ["é", "τ"], ["í", "Φ"], ["ó", "Θ"], ["ú", "Ω"], ["ö", "δ"], ["ü", "∞"], ["ő", "ⁿ"], ["ű", "²"],
-  ["Á", "◘"], ["É", "♫"], ["Í", "☼"], ["Ó", "¶"], ["Ú", "§"], ["Ő", "▬"], ["Ű", "ÿ"]
-];
-
-// A text as the font shows it.
-fun spell(text) {
-  for pair in LETTERS { text = text->replace(pair[0], pair[1]); }
-  return text;
-}
-
-// Every text of a table spelt so, once: the tables within it too.
-var spelt = [en = true];
-fun respell(table) {
-  var keys = if type(table) == "map" { for key, value in table { key } } else { for i in range(#table) { i } };
-  for key in keys {
-    var value = table[key];
-    if type(value) == "string" { table[key] = spell(value); } else { respell(value); }
-  }
-}
-
 // The order the menu of the game steps through them. A language is
 // added by a table of its own (def HU = [...], holding what it has: the
 // rest stays English), a line in LANGUAGES and its key here.
@@ -1364,10 +1340,6 @@ fun bind(again) {
 fun use(name) {
   if LANGUAGES[name] == nil or name == language { return; }
   language = name;
-  if spelt[name] == nil {
-    spelt[name] = true;
-    respell(LANGUAGES[name]);
-  }
   found = [=];
   for pair in dressed { clothe(pair[0], pair[1]); }
   for again in bound { again(); }
@@ -1402,12 +1374,8 @@ fun find(path) {
 
 fun has(path) { return find(path) != nil; }
 
-// The capital of each letter that `upper` does not know, both as the
-// font shows them.
-def CAPITALS = [=];
-for pair in [["á", "Á"], ["é", "É"], ["í", "Í"], ["ó", "Ó"], ["ú", "Ú"], ["ö", "Ö"], ["ü", "Ü"], ["ő", "Ő"], ["ű", "Ű"]] {
-  CAPITALS[spell(pair[0])] = spell(pair[1]);
-}
+// The capital of each letter that `upper` does not know.
+def CAPITALS = ["á" = "Á", "é" = "É", "í" = "Í", "ó" = "Ó", "ú" = "Ú", "ö" = "Ö", "ü" = "Ü", "ő" = "Ő", "ű" = "Ű"];
 
 // A text with its first letter made a capital: a name that begins a
 // sentence.
