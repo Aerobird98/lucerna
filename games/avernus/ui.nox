@@ -272,6 +272,10 @@ fun hinted(context, command, icon) {
 // That of a line with a key of its own, which is what it writes on
 // every keyboard.
 fun signed(key, icon) { return [key, nil, icon]; }
+// The lines of a menu as a box takes them: each of `entries` has its
+// `text`, the `key` that chooses it and the `sign` a finger sees for it.
+// What a line does is its owner's, who lists them once (main.nox).
+fun offered(entries, color) { return for one in entries { [one.text, color, one.key, signed(one.key, one.sign)] }; }
 
 // How many columns the hints of a list take, and one of them drawn.
 def BLANK = "            ";
@@ -926,6 +930,34 @@ fun cover(cols, rows) {
   clicks.areas = [];
 }
 
+// The two elements of the screens about things (the pack, what is known,
+// the moves): a list to choose one from, and the card of one.
+//
+// A list: what it is called, a line `under` that ([text, colour]) or
+// none, and its `entries`, each [its line, whether it can be chosen now]:
+// a line with a letter, bright or dim. `none` is what an empty one says.
+fun list(menu, x, y, width, title, under, entries, none) {
+  var lines = [[title, palette.white]];
+  if under != nil { lines->push(under); }
+  lines->push(["", nil]);
+  for one in entries { lines->push([one[0], if one[1] { palette.grey4 } else { palette.grey2 }, LETTER, nil, true]); }
+  if #entries == 0 and none != nil { lines->push([none, palette.grey2]); }
+  box(x, y, width, lines, menu, nil);
+}
+// A card: what it is, what there is to read of it (`parts`, each [text,
+// colour], a blank line before each), and what can be done with it
+// (`actions`, each [text, key]).
+fun card(menu, x, y, width, title, parts, actions) {
+  var lines = [[title, palette.white]];
+  for part in parts {
+    lines->push(["", nil]);
+    for line in wrap(part[0], width) { lines->push([line, part[1]]); }
+  }
+  if #actions > 0 { lines->push(["", nil]); }
+  for action in actions { lines->push([action[0], palette.indigo2, action[1]]); }
+  box(x, y, width, lines, menu, nil);
+}
+
 // A thing of the pack in a line: its name and how it is in use.
 fun packLine(item) {
   return texts.sentences([item.name, if item.using == nil { "" } else { texts.get("pack.%(item.using)") }]);
@@ -936,44 +968,25 @@ fun packLine(item) {
 // can work on. All of it is what the world says of the pack.
 fun pack(world, menu, x, y, width) {
   var carried = world.facts.pack;
-  var lines = [];
   if menu.mode == "item" {
     var item = carried[menu.slot];
-    lines->push([packLine(item), palette.white]);
-    lines->push(["", nil]);
-    for line in wrap(item.about, width) { lines->push([line, palette.grey2]); }
-    // And what is in its place now, to read against it.
-    if item.beside != "" {
-      lines->push(["", nil]);
-      for line in wrap(item.beside, width) { lines->push([line, palette.grey3]); }
-    }
-    lines->push(["", nil]);
-    lines->push([texts.get("pack.%(item.use)"), palette.indigo2, "u"]);
-    lines->push([texts.get("pack.throw"), palette.indigo2, "t"]);
-    lines->push([texts.get("pack.drop"), palette.indigo2, "d"]);
-  } else {
-    var title = match menu.mode {
-      "pack" { texts.get("pack.title") }
-      "throw" { texts.get("pack.throwWhat") }
-      "replacing" { texts.get("pack.insteadOf") }
-      "identify" { texts.get("pack.identifyWhat") }
-    } else { texts.get("pack.enchantWhat") };
-    lines->push([title, palette.white]);
-    var weight = world.facts.load;
-    var burdened = weight.load > weight.strength;
-    lines->push([texts.fill(if burdened { "common.loadBurdened" } else { "common.load" }, [load = load(weight)]), if burdened { palette.gold3 } else { palette.indigo2 }]);
-    lines->push(["", nil]);
-    for slot, item in carried {
-      var usable = match menu.mode {
-        "pack", "throw" { true }
-        "replacing" { item.using == "onFinger" }
-        "identify" { slot != menu.scroll and not item.known }
-      } else { item.category == "weapon" or item.category == "armour" };
-      lines->push([packLine(item), if usable { palette.grey4 } else { palette.grey2 }, LETTER, nil, true]);
-    }
-    if #carried == 0 { lines->push([texts.get("pack.empty"), palette.grey2]); }
+    // What it is, and what is in its place now, to read against it.
+    var parts = [[item.about, palette.grey2]] .. (if item.beside != "" { [[item.beside, palette.grey3]] } else { [] });
+    card(menu, x, y, width, packLine(item), parts, [[texts.get("pack.%(item.use)"), "u"], [texts.get("pack.throw"), "t"], [texts.get("pack.drop"), "d"]]);
+    return;
   }
-  box(x, y, width, lines, menu, nil);
+  var title = match menu.mode {
+    "pack" { texts.get("pack.title") }
+    "throw" { texts.get("pack.throwWhat") }
+    "replacing" { texts.get("pack.insteadOf") }
+    "identify" { texts.get("pack.identifyWhat") }
+  } else { texts.get("pack.enchantWhat") };
+  var weight = world.facts.load;
+  var burdened = weight.load > weight.strength;
+  var under = [texts.fill(if burdened { "common.loadBurdened" } else { "common.load" }, [load = load(weight)]), if burdened { palette.gold3 } else { palette.indigo2 }];
+  // One to choose for another works with it (fits, of the world).
+  var entries = for slot, item in carried { [packLine(item), menu.scroll == nil or slot in carried[menu.scroll].fits] };
+  list(menu, x, y, width, title, under, entries, texts.get("pack.empty"));
 }
 
 // What the hero knows of them: the kinds, those known bright;
@@ -981,19 +994,13 @@ fun pack(world, menu, x, y, width) {
 // that is known.
 fun known(world, menu, x, y, width) {
   var all = world.facts.kinds;
-  var lines = [];
   if menu.mode == "kind" {
     var one = all[menu.kind];
-    lines->push([texts.capital(one.name), palette.white]);
-    lines->push(["", nil]);
-    for line in wrap(if one.known { one.about } else { texts.get("known.not") }, width) { lines->push([line, palette.grey2]); }
-  } else {
-    var count = #(for one in all { if one.known { one } });
-    lines->push([texts.fill("known.title", [known = count, all = #all]), palette.white]);
-    lines->push(["", nil]);
-    for one in all { lines->push([one.name, if one.known { palette.grey4 } else { palette.grey2 }, LETTER, nil, true]); }
+    card(menu, x, y, width, texts.capital(one.name), [[if one.known { one.about } else { texts.get("known.not") }, palette.grey2]], []);
+    return;
   }
-  box(x, y, width, lines, menu, nil);
+  var count = #(for one in all { if one.known { one } });
+  list(menu, x, y, width, texts.fill("known.title", [known = count, all = #all]), nil, for one in all { [one.name, one.known] }, nil);
 }
 
 // A move as a line of their list: its name, and whether it is kept
@@ -1017,36 +1024,25 @@ fun moveLine(one) {
 // of those a move can go in the place of ("instead").
 fun moves(world, menu, x, y, width) {
   var known = world.facts.moves;
-  var lines = [];
   if menu.mode == "move" {
     var one = nil;
     for other in known.all { if other.key == menu.move { one = other; } }
-    lines->push([moveLine(one), palette.white]);
-    lines->push(["", nil]);
-    for line in wrap(one.about, width) { lines->push([line, palette.grey2]); }
-    lines->push(["", nil]);
+    var parts = [[one.about, palette.grey2]];
+    var actions = [];
     if not one.known {
-      lines->push([texts.fill("moves.unknown", [seen = one.seen, learn = one.learn]), palette.grey3]);
+      parts->push([texts.fill("moves.unknown", [seen = one.seen, learn = one.learn]), palette.grey3]);
     } else {
-      var how = if one.active { texts.get("moves.active") } else { texts.get("moves.passive") };
-      lines->push([how, palette.grey3]);
-      lines->push(["", nil]);
-      if one.slot != nil and one.active { lines->push([texts.get("moves.make"), palette.indigo2, "u"]); }
-      var keep = if one.slot != nil { texts.get("moves.away") } else { texts.get("moves.keep") };
-      lines->push([keep, palette.indigo2, "r"]);
+      parts->push([if one.active { texts.get("moves.active") } else { texts.get("moves.passive") }, palette.grey3]);
+      if one.slot != nil and one.active { actions->push([texts.get("moves.make"), "u"]); }
+      actions->push([if one.slot != nil { texts.get("moves.away") } else { texts.get("moves.keep") }, "r"]);
     }
-  } else {
-    var title = if menu.mode == "instead" { texts.get("moves.insteadOf") } else { texts.get("moves.title") };
-    lines->push([title, palette.white]);
-    lines->push([texts.fill("moves.slots", [used = #known.slots, slots = known.places]), palette.indigo2]);
-    lines->push(["", nil]);
-    for one in known.all {
-      var usable = if menu.mode == "instead" { one.slot != nil } else { one.known };
-      lines->push([moveLine(one), if usable { palette.grey4 } else { palette.grey2 }, LETTER, nil, true]);
-    }
-    if #known.all == 0 { lines->push([texts.get("moves.none"), palette.grey2]); }
+    card(menu, x, y, width, moveLine(one), parts, actions);
+    return;
   }
-  box(x, y, width, lines, menu, nil);
+  var title = if menu.mode == "instead" { texts.get("moves.insteadOf") } else { texts.get("moves.title") };
+  var under = [texts.fill("moves.slots", [used = #known.slots, slots = known.places]), palette.indigo2];
+  var entries = for one in known.all { [moveLine(one), if menu.mode == "instead" { one.slot != nil } else { one.known }] };
+  list(menu, x, y, width, title, under, entries, texts.get("moves.none"));
 }
 
 // How many rows a box of so many lines of text and so many choices takes,
@@ -1069,15 +1065,9 @@ def TITLE = [
 ];
 def TITLE_FILL = [palette.red1, palette.red1, palette.red1, palette.red2, palette.red2, palette.orange2, palette.orange3, palette.gold3, palette.gold4];
 def TITLE_LINE = palette.slate2;
-// The first screen: the title and what to do. `saved` says whether there
-// is a game to go on with, or to watch again.
-fun title(menu, cols, rows, saved, replays) {
-  var lines = [];
-  if saved { lines->push([texts.get("title.resume"), palette.grey4, "c", signed("c", "►")]); }
-  lines->push([texts.get("title.newGame"), palette.grey4, "n", signed("n", ">")]);
-  if replays { lines->push([texts.get("common.replay"), palette.grey4, "r", signed("r", "«")]); }
-  lines->push([texts.get("title.deeds"), palette.grey4, "d", signed("d", "*")]);
-  lines->push([texts.get("common.leave"), palette.grey4, "q", signed("q", "←")]);
+// The first screen: the title and what to do (`entries`: see offered).
+fun title(menu, cols, rows, entries) {
+  var lines = offered(entries, palette.grey4);
   var width = 28;
   var tall = #TITLE;
   var all = tall + 2 + height(0, #lines - 1);
@@ -1167,22 +1157,9 @@ fun seed(menu, cols, rows) {
   screen.print(x, under + 2 + tall + (tall - 1) \ 2, texts.get("common.back"), palette.indigo2);
 }
 
-// The menu of the game itself.
-fun pause(menu, x, y, width, size) {
-  var lines = [
-    [texts.get("menu.title"), palette.white], ["", nil],
-    [texts.get("menu.help"), palette.grey4, "h", signed("h", "?")],
-    [texts.get("menu.messages"), palette.grey4, "m", signed("m", "ä")],
-    [texts.get("menu.known"), palette.grey4, "k", signed("k", "ç")],
-    [texts.get("menu.controls"), palette.grey4, "c", signed("c", "÷")],
-    [texts.fill("menu.layout", [name = texts.get("layout.%(layout.name)")]), palette.grey4, "f3", signed("f3", "≡")],
-    [texts.fill("menu.size", [size = if size == nil { texts.get("menu.suited") } else { texts.fill("menu.times", [times = size]) }]), palette.grey4, "f8", signed("f8", "+")],
-    [texts.get("menu.sound"), palette.grey4, "s", signed("s", "≈")]
-  ];
-  // The language can be chosen where there is more than one.
-  if #texts.ORDER > 1 { lines->push([texts.fill("menu.language", [name = texts.get("language")]), palette.grey4, "f7", signed("f7", "A")]); }
-  lines->push([texts.get("menu.toTitle"), palette.grey4, "t", signed("t", "«")]);
-  lines->push([texts.get("menu.save"), palette.grey4, "q", signed("q", "←")]);
+// The menu of the game itself: its lines (`entries`: see offered).
+fun pause(menu, x, y, width, entries) {
+  var lines = [[texts.get("menu.title"), palette.white], ["", nil]] .. offered(entries, palette.grey4);
   box(x, y, width, lines, menu, nil);
 }
 
@@ -1388,8 +1365,9 @@ fun sheet(world, menu, x, y, width) {
 
 // The end of a game, won or lost, as the world says it ended.
 // A game watched again has no choices here (`menu` is nil): the replay
-// has controls of its own.
-fun ending(world, menu, x, y) {
+// has controls of its own. Else it ends in what to do next (`entries`:
+// see offered).
+fun ending(world, menu, x, y, entries) {
   var end = world.facts.end;
   var turns = world.facts.sheet.turns;
   var lines = if end.won {
@@ -1406,7 +1384,7 @@ fun ending(world, menu, x, y) {
     for deed in end.deeds { lines->push([deed.name, palette.gold3]); }
   }
   // No way back from here: the box ends in what to do next instead.
-  var next = if menu != nil { [[texts.get("ending.again"), palette.indigo2, "n", signed("n", ">")], [texts.get("common.replay"), palette.indigo2, "r", signed("r", "«")], [texts.get("common.leave"), palette.indigo2, "q", signed("q", "←")]] } else { false };
+  var next = if menu != nil { offered(entries, palette.indigo2) } else { false };
   var width = 0;
   for line in lines .. (next or []) { width = math.max(width, texts.wide(line[0]) + 3); }
   var tall = math.min(FRAME.rows - 2, #lines + if menu != nil { 1 + 3 * layout.tall } else { 0 });

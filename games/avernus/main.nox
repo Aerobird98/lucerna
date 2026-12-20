@@ -338,6 +338,89 @@ fun focusStep(command) {
 // The stick goes left and right too.
 def FOCUS_STICK = [pad_left = [-1, 0], pad_right = [1, 0]];
 
+// The lines of the menus, each listed once: the `key` that chooses it,
+// the `sign` a finger sees for it, its `text` as it reads now, what it
+// does (`act`), and `when` it is there, if not always. The interface
+// draws them (ui.offered) and a press finds its line here (choose).
+fun speak() {
+  texts.use(texts.following());
+  settings.set("language", texts.used());
+}
+def MENUS = [
+  title = [
+    [key = "c", sign = "►", text = fun() { return texts.get("title.resume"); }, when = fun() { return saved; }, act = fun() { menu = nil; }],
+    [key = "n", sign = ">", text = fun() { return texts.get("title.newGame"); }, act = fun() {
+      menu = [mode = "seed", text = ""];
+      ui.focusOn(ui.DO .. "confirm");
+    }],
+    [key = "r", sign = "«", text = fun() { return texts.get("common.replay"); }, when = fun() { return saved or #gone > 0; }, act = fun() {
+      gone = saver.past();
+      if saved or #gone > 0 { menu = [mode = "replays", cursor = 0]; }
+    }],
+    [key = "d", sign = "*", text = fun() { return texts.get("title.deeds"); }, act = fun() { menu = [mode = "deeds", cursor = 0]; }],
+    [key = "q", sign = "←", text = fun() { return texts.get("common.leave"); }, act = fun() { leave(); }]
+  ],
+  pause = [
+    [key = "h", sign = "?", text = fun() { return texts.get("menu.help"); }, act = fun() { menu = [mode = "help", page = 0]; }],
+    [key = "m", sign = "ä", text = fun() { return texts.get("menu.messages"); }, act = fun() { menu = [mode = "log", page = 0]; }],
+    [key = "k", sign = "ç", text = fun() { return texts.get("menu.known"); }, act = fun() { menu = [mode = "known", page = 0]; }],
+    [key = "c", sign = "÷", text = fun() { return texts.get("menu.controls"); }, act = fun() { menu = [mode = "controls", page = 0, cursor = 0]; }],
+    [key = "f3", sign = "≡", text = fun() { return texts.fill("menu.layout", [name = texts.get("layout.%(ui.arranged().name)")]); }, act = fun() { relay(); }],
+    [key = "f8", sign = "+", text = fun() {
+      var size = sizeChosen();
+      return texts.fill("menu.size", [size = if size == nil { texts.get("menu.suited") } else { texts.fill("menu.times", [times = size]) }]);
+    }, act = fun() { resized(); }],
+    [key = "s", sign = "≈", text = fun() { return texts.get("menu.sound"); }, act = fun() { menu = [mode = "sound", page = 0]; }],
+    // The language can be chosen where there is more than one.
+    [key = "f7", sign = "A", text = fun() { return texts.fill("menu.language", [name = texts.get("language")]); }, when = fun() { return #texts.ORDER > 1; }, act = speak],
+    [key = "t", sign = "«", text = fun() { return texts.get("menu.toTitle"); }, act = fun() {
+      current.game->save();
+      saved = true;
+      gone = saver.past();
+      toTitle();
+    }],
+    [key = "q", sign = "←", text = fun() { return texts.get("menu.save"); }, act = fun() { leave(); }]
+  ],
+  ending = [
+    [key = "n", sign = ">", text = fun() { return texts.get("ending.again"); }, act = fun() {
+      current->begin(nil);
+      current.game->watch();
+      menu = nil;
+    }],
+    [key = "r", sign = "«", text = fun() { return texts.get("common.replay"); }, act = fun() {
+      current->watchReplay();
+      menu = nil;
+    }],
+    [key = "q", sign = "←", text = fun() { return texts.get("common.leave"); }, act = fun() { leave(); }]
+  ]
+];
+// The lines of a menu that are there now, as they read now.
+fun lines(name) {
+  return for one in MENUS[name] { if one.when == nil or one.when() { [key = one.key, sign = one.sign, text = one.text(), act = one.act] } };
+}
+// A press on a menu: what the line of that key does.
+fun choose(name, key) {
+  for one in lines(name) {
+    if one.key == key {
+      one.act();
+      return;
+    }
+  }
+}
+
+// A screen that asks which thing of the pack another is used on
+// (menu.scroll, its place): one it works with (its `fits`, of the world).
+fun choosing() {
+  return [key = fun(name) {
+    fromPack(name, fun(slot, item) {
+      if slot in pack()[menu.scroll].fits {
+        send("use", [menu.scroll, ["item", slot]]);
+        menu = nil;
+      }
+    });
+  }, draw = fun(at) { ui.pack(now(), menu, at.left, at.top, at.width); }];
+}
+
 // The screens over the map, by the mode of `menu`, which holds what the
 // screen in front keeps (its cursor, its page, the item it is about):
 // what a press does on each. One that is a command of the screens
@@ -419,40 +502,11 @@ def SCREENS = [
     }
     return;
   }, small = true, map = true, draw = fun(at) { ui.aiming(now(), menu, shape.sidebar + 1, shape.top, math.min(58, shape.width - 2), at.description); }],
-  ending = [quits = true, back = leave, key = fun(name) {
-    match name {
-      "n" {
-        current->begin(nil);
-        current.game->watch();
-        menu = nil;
-      }
-      "r" {
-        current->watchReplay();
-        menu = nil;
-      }
-      "q" { leave(); }
-    }
-    return;
-  }, small = true, map = true, draw = fun(at) { ui.ending(now(), menu, shape.sidebar + shape.width \ 2, shape.top + shape.height \ 2); }],
-  title = [apart = true, quits = true, back = leave, key = fun(name) {
-    match name {
-      "c" { if saved { menu = nil; } }
-      "n" {
-        menu = [mode = "seed", text = ""];
-        ui.focusOn(ui.DO .. "confirm");
-      }
-      "r" {
-        gone = saver.past();
-        if saved or #gone > 0 { menu = [mode = "replays", cursor = 0]; }
-      }
-      "d" { menu = [mode = "deeds", cursor = 0]; }
-      "q" { leave(); }
-    }
-    return;
-  }, draw = fun(at) {
+  ending = [quits = true, back = leave, key = fun(name) { choose("ending", name); }, small = true, map = true, draw = fun(at) { ui.ending(now(), menu, shape.sidebar + shape.width \ 2, shape.top + shape.height \ 2, lines("ending")); }],
+  title = [apart = true, quits = true, back = leave, key = fun(name) { choose("title", name); }, draw = fun(at) {
     ui.cover(shape.cols, shape.rows);
     backdrop.draw(shape.cols, shape.rows);
-    ui.title(menu, shape.cols, shape.rows, saved, saved or #gone > 0);
+    ui.title(menu, shape.cols, shape.rows, lines("title"));
   }],
   // The deeds there are, and which were ever done.
   deeds = [apart = true, back = fun() { toTitle(); }, key = fun(name) { return; }, draw = fun(at) { ui.deedsScreen(menu, shape.cols, shape.rows, saver.deeds(), saver.record()); }],
@@ -473,31 +527,10 @@ def SCREENS = [
     }
     return;
   }, draw = fun(at) { ui.replays(menu, shape.cols, shape.rows, saved, gone); }],
-  pause = [key = fun(name) {
-    match name {
-      "t" {
-        current.game->save();
-        saved = true;
-        gone = saver.past();
-        toTitle();
-      }
-      "h" { menu = [mode = "help", page = 0]; }
-      "c" { menu = [mode = "controls", page = 0, cursor = 0]; }
-      "m" { menu = [mode = "log", page = 0]; }
-      "k" { menu = [mode = "known", page = 0]; }
-      "f3" { relay(); }
-      "f8" { resized(); }
-      "s" { menu = [mode = "sound", page = 0]; }
-      "f7" {
-        if #texts.ORDER > 1 {
-          texts.use(texts.following());
-          settings.set("language", texts.used());
-        }
-      }
-      "q" { leave(); }
-    }
-    return;
-  }, small = true, draw = fun(at) { ui.pause(menu, at.middle - 12, math.max(1, (shape.rows - ui.height(2, if #texts.ORDER > 1 { 8 } else { 7 })) \ 2), 24, sizeChosen()); }],
+  pause = [key = fun(name) { choose("pause", name); }, small = true, draw = fun(at) {
+    var all = lines("pause");
+    ui.pause(menu, at.middle - 12, math.max(1, (shape.rows - ui.height(2, #all - 2)) \ 2), 24, all);
+  }],
   // How loud: a line chosen is a step quieter, and after off, full again.
   sound = [back = "pause", small = true, key = fun(name) {
     var i = ui.picked(name);
@@ -600,31 +633,9 @@ def SCREENS = [
   throw = [key = fun(name) {
     fromPack(name, fun(slot, item) { menu = aim(slot); });
   }, draw = fun(at) { ui.pack(now(), menu, at.left, at.top, at.width); }],
-  // A ring, with no finger free: which one it goes in the place of.
-  replacing = [key = fun(name) {
-    fromPack(name, fun(slot, item) {
-      if item.using == "onFinger" {
-        send("use", [menu.scroll, ["item", slot]]);
-        menu = nil;
-      }
-    });
-  }, draw = fun(at) { ui.pack(now(), menu, at.left, at.top, at.width); }],
-  identify = [key = fun(name) {
-    fromPack(name, fun(slot, item) {
-      if slot != menu.scroll and not item.known {
-        send("use", [menu.scroll, ["item", slot]]);
-        menu = nil;
-      }
-    });
-  }, draw = fun(at) { ui.pack(now(), menu, at.left, at.top, at.width); }],
-  enchanting = [key = fun(name) {
-    fromPack(name, fun(slot, item) {
-      if item.category in ["weapon", "armour", "staff", "wand"] {
-        send("use", [menu.scroll, ["item", slot]]);
-        menu = nil;
-      }
-    });
-  }, draw = fun(at) { ui.pack(now(), menu, at.left, at.top, at.width); }]
+  // One thing of the pack for another: a ring with no finger free
+  // (which it goes in the place of), a scroll that works on one.
+  replacing = choosing(), identify = choosing(), enchanting = choosing()
 ];
 
 fun menuKey(name) {
@@ -1044,7 +1055,7 @@ fun draw() {
     front.draw(at);
   }
   // The end of a game that is watched again has no choices of its own.
-  if (current.game.over or current.game.won) and menu == nil { ui.ending(now(), nil, shape.sidebar + shape.width \ 2, shape.top + shape.height \ 2); }
+  if (current.game.over or current.game.won) and menu == nil { ui.ending(now(), nil, shape.sidebar + shape.width \ 2, shape.top + shape.height \ 2, []); }
   if simulation != nil {
     ui.waiting(texts.fill("screen.unwatched", [game = #simulation.played + 1, games = simulation.games]), shape.sidebar, shape.top + shape.height \ 2, shape.width, #simulation.played, simulation.games);
   } else if current.game.restoring and mode == nil {

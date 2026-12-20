@@ -253,6 +253,38 @@ fun testEveryUseOfAThingIsSaid() {
   assert(said(read).asks == "identify" and said(read).target != nil, "the scroll does not ask what to identify");
 }
 
+fun testAThingThatAsksForAnotherSaysWhichItWorksOn() {
+  var g = game();
+  var hero = g.hero;
+  hero.backpack = [];
+  hero.rings = [];
+  var sword = g->give(hero, items.Item("sword"));
+  var staff = g->give(hero, items.Item("firestaff"));
+  var potion = g->give(hero, items.Item("healing"));
+  var enchant = g->give(hero, items.Item("enchanting"));
+  var identify = g->give(hero, items.Item("identify"));
+  g.lore->learn("identify");
+  g.lore->learn("healing");
+  var worn = [];
+  for i in range(rules.load.rings) {
+    var ring = g->give(hero, items.Item("stealth"));
+    hero.rings->push(ring);
+    worn->push(ring);
+  }
+  var spare = g->give(hero, items.Item("awareness"));
+  var pack = percept.Percept(g.level.width, g.level.height)->update(g).facts.pack;
+  var at = fun(item) { return hero.backpack->find(item); };
+  var said = fun(item) { return pack[at(item)]; };
+  // Enchanting works on what has a level or charges, not on a potion.
+  assert(at(sword) in said(enchant).fits and at(staff) in said(enchant).fits and not (at(potion) in said(enchant).fits), "enchanting: %(said(enchant).fits)");
+  // Identifying works on what is not known, and never on itself.
+  assert(not (at(identify) in said(identify).fits) and not (at(potion) in said(identify).fits) and at(staff) in said(identify).fits, "identify: %(said(identify).fits)");
+  // A ring with no finger free goes in the place of one that is worn.
+  assert(said(spare).asks == "replacing" and #said(spare).fits == #worn and at(worn[0]) in said(spare).fits, "replacing: %(said(spare).fits)");
+  // What asks for nothing of the pack works on none of it.
+  assert(#said(sword).fits == 0 and #said(staff).fits == 0, "a sword works on things of the pack");
+}
+
 fun testACreatureInAGuiseShowsTheHealthOfWhatItSeems() {
   var g = game();
   var one = monsters.Monster(monsters.BREEDS.rat, g.hero.x + 2, g.hero.y);
