@@ -98,6 +98,42 @@ fun known() {
 }
 def KNOWN = known();
 
+// What the hero may be asked to do, each a finished decision in plain
+// data (the Command pattern): a name and the values of its params, in
+// order. It is the one form of an order outside the game: an input sends
+// it through the game's world (lib/world.nox), a saved game is a list of
+// them (see saver.nox), and a replay plays them again. `slot` is a place
+// in the backpack; the `target` of `use` is nil, ["cell", x, y] or
+// ["item", slot].
+def COMMANDS = [
+  walk = ["dx", "dy", "careful"],
+  rest = [],
+  search = ["strength"],
+  descend = [],
+  open = ["x", "y"],
+  drop = ["slot"],
+  throw = ["slot", "x", "y"],
+  use = ["slot", "target"],
+  move = ["key", "x", "y"],
+  slot = ["key"]
+];
+
+// The action a command stands for: [name, values...]; nil if it does not
+// fit the game.
+fun order(command, hero) {
+  if COMMANDS[command[0]] == nil or #command != #COMMANDS[command[0]] + 1 { return nil; }
+  if command[0] == "move" { return moves.Make(command[1], command[2], command[3]); }
+  if command[0] == "slot" { return moves.Slot(command[1]); }
+  return actions.load(command, hero);
+}
+
+// And the command of an action, as it is recorded.
+fun commandOf(action, hero) {
+  if action is moves.Make { return ["move", action.key, action.x, action.y]; }
+  if action is moves.Slot { return ["slot", action.key]; }
+  return actions.save(action, hero) or ["rest"];
+}
+
 // The hero acts on orders: a key, or what the autopilot gives.
 // Where a hero's actions come from is its control: anything with
 // give(action), which takes an order from outside, and next(game, hero),
@@ -153,6 +189,13 @@ class Hero is stats.Actor {
   fun ordered(self) { return true; }
   // An order from outside, for its control.
   fun command(self, action) { self.control->give(action); }
+  // The same as a command (see COMMANDS): false if it does not fit.
+  fun obey(self, name, values) {
+    var action = order([name] .. values, self);
+    if action == nil { return false; }
+    self.control->give(action);
+    return true;
+  }
 
   // (The breed stays nil: the hero is no kind of monster.)
   fun init(self) {
@@ -1759,7 +1802,7 @@ class Game {
   fun replayed(self) {
     if self.next >= #self.replay { return nil; }
     var saved = self.replay[self.next];
-    var action = if saved[0] == "move" { moves.Make(saved[1], saved[2], saved[3]) } else if saved[0] == "slot" { moves.Slot(saved[1]) } else { actions.load(saved, self.hero) };
+    var action = order(saved, self.hero);
     if action == nil {
       self->say(texts.get(if self.watching { "message.game.replayCut" } else { "message.game.cutShort" }));
       self.replay = self.replay[:self.next];
@@ -1770,9 +1813,7 @@ class Game {
   }
 
   fun recorded(self, action) {
-    var saved = if action is moves.Make { ["move", action.key, action.x, action.y] } else if action is moves.Slot { ["slot", action.key] } else { actions.save(action, self.hero) };
-    if saved == nil { saved = ["rest"]; }
-    self.record->push(saved);
+    self.record->push(commandOf(action, self.hero));
     if self.replay == nil and #self.record % SAVE_EVERY == 0 { self->save(); }
   }
 
@@ -2115,5 +2156,5 @@ fun again(seed, start, actions) {
 
 return [
   Game = Game, unwatched = unwatched, again = again, fromSnapshot = fromSnapshot, KNOWN = KNOWN, TABLES = TABLES, Hero = Hero,
-  VERSION = VERSION, THROW_RANGE = THROW_RANGE, WATCH_SPEED = WATCH_SPEED
+  VERSION = VERSION, COMMANDS = COMMANDS, order = order, commandOf = commandOf, THROW_RANGE = THROW_RANGE, WATCH_SPEED = WATCH_SPEED
 ];
