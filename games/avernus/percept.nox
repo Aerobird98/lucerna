@@ -54,6 +54,10 @@ import world;
 import texts;
 import moves;
 import deeds;
+import terrain;
+import rules;
+import rl;
+import math;
 
 // How a thing of the pack is in use, if it is: the word the pack has
 // for it (a text of `pack`).
@@ -140,10 +144,12 @@ class Percept {
   var tiles;  // The number in the world of each tile's key, by the tile.
   var marks;  // What the world was last made of: see stale.
   var sight;  // The game's field of what is in sight that the world's is a copy of.
+  var route;  // The way last found: see way.
 
   fun init(self, width, height) {
     self.world = world.World(width, height);
     self.tiles = [=];
+    self.route = [at = nil, path = nil];
     for kind, tile in level.TILES { self.tiles[kind] = self.world->number(tile.key); }
   }
 
@@ -168,6 +174,80 @@ class Percept {
       x = actor.x, y = actor.y, kind = "monster", breed = breed.key, name = breed.name, flesh = breed.flesh == true, asleep = actor.asleep,
       fleeing = actor.fleeing == true, hp = health[0], maxHp = health[1], conditions = conditions(actor), about = actor->describe()
     ];
+  }
+
+  // What the hero calls a cell of the level: its tile, or the kind of
+  // its trap; with the blood on it where the hero sees it, as on the map.
+  fun ground(self, game, x, y) {
+    var map = game.level;
+    var tile = map->tile(x, y);
+    if tile == level.TRAP { return terrain.TRAPS[map.traps[terrain.index(map, x, y)]].name; }
+    var mark = map->mark(x, y);
+    var name = if mark != nil { mark.name } else { level.NAMES[tile] };
+    var blood = if game.seen->get(x, y) == 1 { map->blood(x, y) } else { nil };
+    if blood != nil and game.rounds - blood[1] <= rules.terrain.blood.fresh { return texts.fill("describe.bleeding", [ground = name]); }
+    if blood != nil { return texts.fill("describe.stained", [ground = name]); }
+    return name;
+  }
+
+  // What the hero knows of a cell, in a sentence: where it stands, a
+  // creature in sight, or the ground with what is over it and what lies
+  // on it; seen now or only remembered.
+  fun describe(self, game, x, y) {
+    var map = game.level;
+    var sees = game.seen->get(x, y) == 1;
+    if x == game.hero.x and y == game.hero.y { return texts.fill("message.look.standing", [ground = self->ground(game, x, y)]); }
+    if not map->known(x, y) { return texts.get("message.look.unseen"); }
+    var monster = game->actorAt(x, y);
+    if monster != nil and game->sees(monster) { return monster->describe(); }
+    var name = self->ground(game, x, y);
+    var on = if sees { terrain.describe(game, x, y) } else { nil };
+    if on != nil { name = on .. " over " .. name; }
+    var item = game->itemAt(x, y);
+    if item != nil and item.seen { name = item->name(game.lore) .. " on " .. name; }
+    return texts.fill(if sees { "message.look.see" } else { "message.look.remember" }, [name = name]);
+  }
+
+  // What to say before the hero steps by hand into a cell of known harm
+  // (a trap found, fire or bad air in sight), or nil: no one in the way
+  // there to fight, and the hero not in the same harm already.
+  fun harm(self, game, x, y) {
+    var map = game.level;
+    var hero = game.hero;
+    if x < 0 or y < 0 or x >= map.width or y >= map.height or game->actorAt(x, y) != nil { return nil; }
+    if map->tile(x, y) == level.TRAP { return texts.get("message.walk.trap"); }
+    if game.seen->get(x, y) == 1 and terrain.harmful(map, x, y) and not terrain.harmful(map, hero.x, hero.y) { return texts.get("message.walk.harm"); }
+    return nil;
+  }
+
+  // The way the hero knows to x, y: there, or where no known way goes (a
+  // cell not seen yet, deep water, a chasm), to the cell the hero can get
+  // to that is nearest to it (the fewer steps of two as near), from where
+  // a step goes in; nil if that is where the hero stands.
+  // (Kept while the cell, the hero and the turn stay the same.)
+  fun way(self, game, x, y) {
+    var map = game.level;
+    var hero = game.hero;
+    var path = if map->known(x, y) { rl.path(map->knownWay(hero), hero.x, hero.y, x, y) } else { nil };
+    if path != nil { return path; }
+    var at = "%(x) %(y) %(hero.x) %(hero.y) %(hero.turns) %(map.depth)";
+    if at == self.route.at { return self.route.path; }
+    var from = rl.dijkstra(map->knownWay(hero), [[hero.x, hero.y]]);
+    var best = [hero.x, hero.y];
+    var least = [math.max(math.abs(x - hero.x), math.abs(y - hero.y)), 0];
+    for cy in range(map.height) {
+      for cx in range(map.width) {
+        var steps = from->get(cx, cy);
+        if steps == nil or steps == math.inf or map.knownCost->get(cx, cy) == 0 or not map->known(cx, cy) { continue; }
+        var far = math.max(math.abs(x - cx), math.abs(y - cy));
+        if far < least[0] or (far == least[0] and steps < least[1]) {
+          least = [far, steps];
+          best = [cx, cy];
+        }
+      }
+    }
+    self.route = [at = at, path = if best[0] == hero.x and best[1] == hero.y { nil } else { rl.path(map->knownWay(hero), hero.x, hero.y, best[0], best[1]) }];
+    return self.route.path;
   }
 
   // Where the hero is, is known at once, with the world as it was last
