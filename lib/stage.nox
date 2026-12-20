@@ -1,0 +1,120 @@
+// stage: what plays over the grid for a moment to show what happened: a
+// cell that lights up, a sign that flies along a path, cells that come
+// to be seen one after the other. A Stage plays its effects all at once,
+// frame by frame, and says whether any is still playing, so that a
+// turn-based game can wait for them (turn.Loop's `held` and `waited`):
+//
+//   import stage;
+//   var shown = stage.Stage();
+//   loop.held = fun() { return shown->busy(); };
+//   loop.waited = fun(seconds) { shown->update(seconds); };
+//   ... shown->show(stage.Flash(x, y, "#ff0000", 0.1)); ...   // as things happen
+//   ... shown->draw(nil); ...                                  // after the game's own drawing
+//
+// An effect is any object with update(seconds), which gives false once
+// it is over, and draw(place).
+
+import screen;
+
+// Where an effect's cell is drawn: through `place` (a fun(x, y): a cell of
+// the level to one of the screen, nil when it is not shown), or as it is
+// without one.
+fun placed(place, x, y) { return if place == nil { [x, y] } else { place(x, y) }; }
+
+// An effect that colours the background of a cell for a moment, after
+// waiting `wait` seconds (to go with a missile, say).
+class Flash {
+  var x, y, color, seconds;
+  var wait = 0;
+  fun init(self, x, y, color, seconds) {
+    self.x = x;
+    self.y = y;
+    self.color = color;
+    self.seconds = seconds;
+  }
+  fun update(self, seconds) {
+    if self.wait > 0 {
+      self.wait -= seconds;
+      return true;
+    }
+    self.seconds -= seconds;
+    return self.seconds > 0;
+  }
+  fun draw(self, place) {
+    var at = if self.wait <= 0 { placed(place, self.x, self.y) } else { nil };
+    if at != nil { screen.put(at[0], at[1], nil, nil, self.color); }
+  }
+}
+
+// An effect that flies a glyph along a list of [x, y] cells, one cell
+// every step seconds, after waiting `wait` seconds.
+class Missile {
+  var path, glyph, color, step;
+  var time = 0;
+  var wait = 0;
+  fun init(self, path, glyph, color, step) {
+    self.path = path;
+    self.glyph = glyph;
+    self.color = color;
+    self.step = step;
+  }
+  fun update(self, seconds) {
+    if self.wait > 0 {
+      self.wait -= seconds;
+      return true;
+    }
+    self.time += seconds;
+    return self.time < self.step * #self.path;
+  }
+  fun draw(self, place) {
+    if self.wait > 0 { return; }
+    var i = (self.time / self.step)->floor();
+    var cell = self.path[if i < #self.path { i } else { -1 }];
+    var at = placed(place, cell[0], cell[1]);
+    if at != nil { screen.put(at[0], at[1], self.glyph, self.color); }
+  }
+}
+
+// An effect that keeps cells dark at first and lets each be seen after
+// its own time: cells is a list of [x, y, seconds], cells and how long
+// each stays covered (a map drawing itself outward, say).
+class Curtain {
+  var cells, seconds;
+  var time = 0;
+  fun init(self, cells) {
+    self.cells = cells;
+    self.seconds = 0;
+    for cell in cells { if cell[2] > self.seconds { self.seconds = cell[2]; } }
+  }
+  fun update(self, seconds) {
+    self.time += seconds;
+    return self.time < self.seconds;
+  }
+  fun draw(self, place) {
+    for cell in self.cells {
+      var at = if cell[2] > self.time { placed(place, cell[0], cell[1]) } else { nil };
+      if at != nil { screen.put(at[0], at[1], " ", "#000000", "#000000"); }
+    }
+  }
+}
+
+class Stage {
+  var effects = [];  // Playing now, all at once.
+
+  fun show(self, effect) { self.effects->push(effect); }
+  fun busy(self) { return #self.effects > 0; }
+  // So much time went by: the effects that are over are gone.
+  fun update(self, seconds) {
+    self.effects = for effect in self.effects { if effect->update(seconds) { effect } };
+  }
+  // Draws the effects playing; their cells through `place` if there is
+  // one (see placed), so that they stay where they belong when the view
+  // moves.
+  fun draw(self, place) {
+    for effect in self.effects { effect->draw(place); }
+  }
+  // Nothing plays any more.
+  fun clear(self) { self.effects = []; }
+}
+
+return [Flash = Flash, Missile = Missile, Curtain = Curtain, Stage = Stage, placed = placed];

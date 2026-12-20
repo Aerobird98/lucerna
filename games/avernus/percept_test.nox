@@ -29,11 +29,12 @@ fun unseen(g) {
     }
   }
 }
+fun eye(g) { return percept.Percept(g.level.width, g.level.height); }
 fun things(w, kind) { return for thing in w.things { if thing.kind == kind { thing } }; }
 
 fun testACellNeverSeenIsEmpty() {
   var g = game();
-  var w = percept.Percept()->update(g);
+  var w = eye(g)->update(g);
   var far = unseen(g);
   assert(w->at("tile", far[0], far[1]) == nil, "a cell never seen has a tile");
   assert(w->at("tile", g.hero.x + 1, g.hero.y) == "floor", "the floor beside the hero is not known");
@@ -47,13 +48,13 @@ fun testACellNeverSeenIsEmpty() {
 
 fun testTheHeroIsAThingWhileAlive() {
   var g = game();
-  var eye = percept.Percept();
-  var heroes = things(eye->update(g), "hero");
+  var one = eye(g);
+  var heroes = things(one->update(g), "hero");
   assert(#heroes == 1 and heroes[0].x == g.hero.x and heroes[0].y == g.hero.y, "the hero is not where it is");
   assert(heroes[0].hp == g.hero.hp and heroes[0].maxHp == g.hero.maxHp, "the hero's health is not told");
   g.hero.hp = 0;
   g->look();
-  assert(#things(eye->update(g), "hero") == 0, "a dead hero is still there");
+  assert(#things(one->update(g), "hero") == 0, "a dead hero is still there");
 }
 
 fun testACreatureOutOfSightIsNotThere() {
@@ -62,7 +63,7 @@ fun testACreatureOutOfSightIsNotThere() {
   g->add(monsters.Monster(monsters.BREEDS.jackal, far[0], far[1]));
   g->add(monsters.Monster(monsters.BREEDS.rat, g.hero.x + 2, g.hero.y));
   g->look();
-  var seen = things(percept.Percept()->update(g), "monster");
+  var seen = things(eye(g)->update(g), "monster");
   assert(#seen == 1 and seen[0].breed == "rat" and seen[0].seen, "not the one creature in sight is known");
 }
 
@@ -72,7 +73,7 @@ fun testACreatureFeltFromAfarIsThereUnseen() {
   g->add(monsters.Monster(monsters.BREEDS.jackal, far[0], far[1]));
   stats.afflict(g.hero, "telepathic", 10);
   g->look();
-  var felt = things(percept.Percept()->update(g), "monster");
+  var felt = things(eye(g)->update(g), "monster");
   assert(#felt == 1 and felt[0].breed == "jackal" and not felt[0].seen, "the creature felt is not known as felt");
 }
 
@@ -82,7 +83,7 @@ fun testACreatureInAnothersShapeIsThatOther() {
   one->disguise("jackal");
   g->add(one);
   g->look();
-  var seen = things(percept.Percept()->update(g), "monster");
+  var seen = things(eye(g)->update(g), "monster");
   assert(seen[0].breed == "jackal", "the world tells what the creature is under its shape");
 }
 
@@ -94,7 +95,7 @@ fun testAnItemIsKnownOnceSeenAndByWhatItSeems() {
   var near = items.Item("healing");
   g->place(near, g.hero.x + 1, g.hero.y);
   g->look();
-  var known = things(percept.Percept()->update(g), "item");
+  var known = things(eye(g)->update(g), "item");
   assert(#known == 1 and known[0].x == g.hero.x + 1, "not the one item seen is known");
   assert(known[0].key == "healing" and known[0].category == "potion", "the item's kind is not told");
   assert(known[0].seems == g.lore.looks.healing and known[0].seen, "what the item seems made of is not told");
@@ -102,21 +103,81 @@ fun testAnItemIsKnownOnceSeenAndByWhatItSeems() {
 
 fun testTheWorldIsMadeAnewOnlyWhenTheGameChanged() {
   var g = game();
-  var eye = percept.Percept();
-  var w = eye->update(g);
+  var one = eye(g);
+  var w = one->update(g);
   var made = w.changes;
-  eye->update(g);
-  eye->update(g);
+  one->update(g);
+  one->update(g);
   assert(w.changes == made, "the world was made anew with nothing changed");
   g->look();
-  eye->update(g);
+  one->update(g);
   assert(w.changes == made + 1, "a new look did not make the world anew");
   g.loop.acts += 1;
-  eye->update(g);
+  one->update(g);
   assert(w.changes == made + 2, "an action did not make the world anew");
   g.loop.rounds += 1;
-  eye->update(g);
+  one->update(g);
   assert(w.changes == made + 3, "a round did not make the world anew");
-  eye->update(game());
-  assert(eye.world.changes == made + 4, "another game did not make the world anew");
+  one->update(game());
+  assert(one.world.changes == made + 4, "another game did not make the world anew");
+}
+
+// What a listener of the world hears when the game tells of something.
+fun heard(g, what, actor, about) {
+  var one = eye(g);
+  one->update(g);
+  var events = [];
+  one.world->listen(fun(name, told) { events->push([name = name, told = told]); });
+  one->tell(g, what, actor, about);
+  assert(#events == 1 and events[0].name == what, "the event was not heard at once");
+  return events[0].told;
+}
+
+fun testAnEventOfACreatureOutOfSightDoesNotSayWho() {
+  var g = game();
+  var far = unseen(g);
+  var hidden = monsters.Monster(monsters.BREEDS.jackal, far[0], far[1]);
+  g->add(hidden);
+  g->look();
+  var told = heard(g, "makes", hidden, [move = "howl"]);
+  assert(told.who == nil and told.at == nil and told.unknown == true, "the world says who and where the unseen creature is");
+  assert(told.move == "howl", "what the event is about was lost");
+}
+
+fun testAnEventOfACreatureInSightSaysWhoInTheShapeItHas() {
+  var g = game();
+  var one = monsters.Monster(monsters.BREEDS.rat, g.hero.x + 2, g.hero.y);
+  one->disguise("jackal");
+  g->add(one);
+  g->look();
+  var told = heard(g, "notices", one, nil);
+  assert(told.who.breed == "jackal" and told.who.x == one.x and told.unknown == nil, "the creature in sight is not told as it seems");
+  assert(told.at.x == one.x and told.at.y == one.y, "the cell in sight is not told");
+}
+
+fun testAnEventOfTheHeroSaysSo() {
+  var g = game();
+  var told = heard(g, "heals", g.hero, nil);
+  assert(told.who.kind == "hero" and told.at.x == g.hero.x, "the hero's own event does not say who");
+}
+
+fun testAnItemOfAnEventIsWhatItSeemsAndAnActorOnlyIfKnown() {
+  var g = game();
+  var far = unseen(g);
+  var hidden = monsters.Monster(monsters.BREEDS.jackal, far[0], far[1]);
+  g->add(hidden);
+  g->look();
+  var told = heard(g, "pickup", g.hero, [item = items.Item("healing"), by = hidden, count = 2]);
+  assert(told.item.key == "healing" and told.item.seems == g.lore.looks.healing, "the item is not told by what it seems");
+  assert(told.by == nil, "an actor the hero does not know of is told");
+  assert(told.count == 2, "plain data of the event was lost");
+}
+
+fun testTheHeroIsLocatedAtOnce() {
+  var g = game();
+  var one = eye(g);
+  one->update(g);
+  g.hero.x += 1;
+  one->tell(g, "heals", g.hero, nil);
+  assert(one.world.facts.hero.x == g.hero.x, "the world did not follow the hero");
 }

@@ -1,5 +1,5 @@
 // The turn loop of lib/turn.nox: energy, orders, failures, actions done
-// instead, free actions and effects. Run with lucerna --test.
+// instead, free actions and the hold. Run with lucerna --test.
 import turn;
 
 // An actor that does what its plan says, one action a turn, and notes
@@ -130,34 +130,30 @@ fun testFreeActionsKeepTheTurnUpToALimit() {
   assert(count(log, "other") > 0, "the other never acted");
 }
 
-// An effect that lasts some updates.
-class Pause {
-  var left;
-  fun init(self, left) { self.left = left; }
-  fun update(self, seconds) {
-    self.left -= 1;
-    return self.left > 0;
-  }
-  fun draw(self) {}
-}
-
-fun testAnEffectHoldsTheTurnsUntilItEnds() {
+fun testTheTurnsWaitWhileTheLoopIsHeld() {
   var log = [];
+  var left = 0;    // Updates the loop is still held for.
+  var waited = 0;  // The time the loop was told it waited.
   var loop;
   var showing = Doer("showing", fun(actor) {
-    loop->show(Pause(3));
+    left = 3;
     return Note(turn.succeed());
   }, log);
   showing.energy = turn.COST;
   loop = loopOf([showing]);
-  loop->update(0);
+  loop.held = fun() { return left > 0; };
+  loop.waited = fun(seconds) {
+    left -= 1;
+    waited += seconds;
+  };
+  loop->update(1);
   var acted = #log;
-  assert(acted == 1 and loop->busy(), "it went on past the effect");
-  loop->update(0);
-  loop->update(0);
-  assert(#log == acted, "turns ran while the effect played");
-  loop->update(0);
-  assert(not loop->busy());
+  assert(acted == 1 and loop->busy(), "it went on though held");
+  loop->update(1);
+  loop->update(1);
+  assert(#log == acted, "turns ran while the loop was held");
+  loop->update(1);
+  assert(not loop->busy() and waited == 3, "the loop was not told the time it waited");
   // It earns the energy for its next turn, a round at an update.
   for i in range(3) { loop->update(0); }
   assert(#log > acted, "the turns did not go on after the effect");

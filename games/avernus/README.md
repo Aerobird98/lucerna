@@ -145,7 +145,7 @@ The rest of this README is for reading and changing the game.
 | `ui.nox` | The sidebar, the messages, the screens, the layouts, the commands and their hints. |
 | `sheet.png`, `art/` | The font and the tiles in one picture, and what draws it. |
 | `events.nox` | What happens, told once to whoever listens (`Game.happen`, `events.listen`): the sound of it and the count of it are listeners, and another thing to do when something happens is another one. |
-| `sights.nox` | What is to be seen of an event for a moment (`SIGHTS`, after Hauberk): a "!" over a monster that notices the hero, a "‼" over one that takes fright, green lines at a healing, drops from where one left to where it is, a map coming to be seen. Only looks: no rule asks, none shows unwatched. Another sight is an entry under its event. |
+| `sights.nox` | What is to be seen of an event for a moment (`SIGHTS`, after Hauberk): a "!" over a monster that notices the hero, a "‼" over one that takes fright, green lines at a healing, drops from where one left to where it is, a map coming to be seen. Only looks: no rule asks, none shows unwatched. They hear the events of the game's world and read nothing of the game. Another sight is an entry under its event. |
 | `deeds.nox` | What a game may be remembered for (`DEEDS`): each the event it is done at and a condition. A new deed is an entry and its two texts. |
 | `sounds.nox`, `sounds/` | What is heard for what happens, and the sound files. |
 | `lights.nox` | The colour of each light, by the name of what gives it. |

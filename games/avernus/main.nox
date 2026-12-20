@@ -26,7 +26,9 @@ import rules;
 import sounds;
 import texts;
 import play;
+import events;
 import percept;
+import sights;
 import view;
 import backdrop;
 import debug;
@@ -353,9 +355,34 @@ fun simulated() { return play.unwatched(sim.seed(simulation), simulation.start);
 
 var game = if simulation != nil { simulated() } else { resume() };
 game->watch();
-def known = percept.Percept();  // What the hero knows of the game: what the view shows.
-var mouse = nil;                // The screen cell under the mouse.
-var pointer = nil;              // The level cell under it, if it is on the map.
+def known = percept.Percept(rules.levels.width, rules.levels.height);  // What the hero knows of the game: what the view shows.
+// What happens in it shows over the view (sights.nox). Any game with a
+// hero that is not played unwatched or sought in is told of, the one
+// being made too, whose first level may already have something to show.
+def shown = sights.Sights(known.world, nil);
+var attended = nil;  // The game the sights are of.
+events.listen(fun(told, what, actor, about) {
+  if what == nil or told.hero == nil or told.simulated or told.seek != nil { return; }
+  known->tell(told, what, actor, about);
+  // A game's first level clears the stage (see sights.nox): the sights
+  // are its own from then on.
+  if what == "level" { attended = told; }
+});
+// The turns of the game wait while the world is held: for the sights.
+// (A loop is a new one on every level and after a snapshot.)
+fun attend() {
+  // Another game, not a new one (a copy from a snapshot): what played
+  // over the last one is gone.
+  if game != attended {
+    attended = game;
+    shown->clear();
+  }
+  shown.sparks = game.sparks;
+  game.loop.held = fun() { return known.world->held(); };
+  game.loop.waited = fun(seconds) { shown->update(seconds); };
+}
+var mouse = nil;    // The screen cell under the mouse.
+var pointer = nil;  // The level cell under it, if it is on the map.
 
 // What a cell of the level is called: its tile, or the kind of its trap.
 fun ground(x, y) {
@@ -1078,7 +1105,7 @@ fun click(x, y, button) {
     return;
   }
   if game.restoring or game.watching { return; }
-  var at = view.onLevel(game, x, y);
+  var at = view.onLevel(known->locate(game), x, y);
   if menu != nil and menu.mode == "target" {
     if at == nil { return; }
     if menu.look == true {
@@ -1100,7 +1127,7 @@ fun click(x, y, button) {
 // A long press on the map looks at the cell, as the mouse over it does.
 fun hold(x, y) {
   if game.restoring or game.watching or game.over or game.won { return; }
-  var at = view.onLevel(game, x, y);
+  var at = view.onLevel(known->locate(game), x, y);
   if at == nil or (menu != nil and menu.mode != "target") { return; }
   if menu == nil {
     game.hero.pilot = nil;
@@ -1114,7 +1141,7 @@ fun hold(x, y) {
 // A swipe over the map is a step that way, as its key is: one of eight,
 // a slant only when it is nearly as far across as up or down.
 fun drag(fromX, fromY, x, y) {
-  if menu != nil or game.watching or ui.hit(fromX, fromY) != nil or view.onLevel(game, fromX, fromY) == nil { return; }
+  if menu != nil or game.watching or ui.hit(fromX, fromY) != nil or view.onLevel(known->locate(game), fromX, fromY) == nil { return; }
   var dx = x - fromX;
   var dy = y - fromY;
   var across = if math.abs(dx) * 2 >= math.abs(dy) { math.sign(dx) } else { 0 };
@@ -1197,6 +1224,7 @@ fun update(seconds) {
   if titled { backdrop.update(seconds); }
   wasTitled = titled;
   if game.tongue != texts.used() { game->named(); }
+  attend();
   // What the place sounds like: by the mood of the level, but not on the
   // title screen, at the end, or while a saved game is caught up with.
   var quiet = game.restoring or (menu != nil and menu.mode in ["title", "seed", "replays", "ending"]);
@@ -1267,16 +1295,16 @@ fun draw() {
   screen.clear();
   ui.begin(mouse);
   // The camera may have moved under a still mouse.
-  pointer = if mouse != nil { view.onLevel(game, mouse[0], mouse[1]) } else { nil };
+  pointer = if mouse != nil { view.onLevel(known->locate(game), mouse[0], mouse[1]) } else { nil };
   var map = game.level;
-  var camera = view.camera(game);
+  var camera = view.camera(known->locate(game));
   var hero = game.hero;
   // While the game is caught up with (restoring, or a replay going to a
   // step), the map would only flicker by: the wait shows instead.
   var catching = game.restoring or game.seek != nil;
   if catching { pointer = nil; } else { view.draw(known->update(game), shape.sidebar, shape.top, shape.width, shape.height, camera, math.floor(shimmer * 5), game.sparks); }
   fun put(x, y, glyph, color, background) {
-    var at = view.shown(game, x, y);
+    var at = view.shown(known.world, x, y);
     if at != nil { screen.put(at[0], at[1], glyph, color, background); }
   }
   // The way a click would take, Brogue style (not under a finger, which
@@ -1307,8 +1335,7 @@ fun draw() {
   }
   if pointer != nil and not aiming { put(pointer.x, pointer.y, nil, nil, palette.indigo0); }
   // The effects of the turn loop show where the view has their cells.
-  game.loop.place = fun(x, y) { return view.shown(game, x, y); };
-  if not catching { game.loop->draw(); }
+  if not catching { shown->draw(); }
   ui.latest(game.log, shape.sidebar + 1, 0, shape.width - 2, shape.log);
   var description = if pointer != nil { describe(pointer.x, pointer.y) } else { "" };
   var mode = if menu != nil { menu.mode } else { nil };
@@ -1384,7 +1411,7 @@ screen.run([
     }
     mouse = [x, y];
     ui.pointed();
-    var at = view.onLevel(game, x, y);
+    var at = view.onLevel(known->locate(game), x, y);
     if at != nil and menu != nil and menu.mode == "target" {
       menu.x = at.x;
       menu.y = at.y;

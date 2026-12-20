@@ -1,6 +1,7 @@
 // The turn loop: a fast hero, a slow rat, failed orders, effects.
 import screen;
 import turn;
+import stage;
 
 screen.open([cols = 20, rows = 3]);
 
@@ -80,10 +81,13 @@ hero.order = Walk(0);
 loop->update(0.016);
 assert(log[-1] == "hero rests");
 
-// An effect stops the loop until it is over.
+// An effect on a stage that holds the loop stops it until it is over.
+var shown = stage.Stage();
+loop.held = fun() { return shown->busy(); };
+loop.waited = fun(seconds) { shown->update(seconds); };
 class Shout {
   fun perform(self, game, actor) {
-    loop->show(turn.Flash(1, 1, "#ff0000", 0.1));
+    shown->show(stage.Flash(1, 1, "#ff0000", 0.1));
     return turn.succeed();
   }
 }
@@ -91,7 +95,7 @@ hero.order = Shout();
 var before = rat.x;
 loop->update(0.016);
 assert(loop->busy() and not loop->waiting());
-loop->draw();
+shown->draw(nil);
 screen.put(0, 0, "x");
 loop->update(0.05);
 assert(loop->busy() and rat.x == before);
