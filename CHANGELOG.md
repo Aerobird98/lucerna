@@ -5,6 +5,14 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.164.0 (2026-12-20)
+
+- Avernus: what is counted of a game is one counter under keys (`events.COUNTS`, `Game.tally`): the event and what a count of it is kept apart by, as `uses/hero/potion/healing` or `dies/bat/hero`. It was two before: counts under English sentences made to measure the game by ("hero uses potion healing"), which the numbers at the end of a game then read back by how a sentence begins, and counters of their own the deeds kept (pods, kills, doors, moves, vaults, meals). The deeds and the numbers of the end read the one counter (`events.counted`); the deeds note only what is no count (the turn of the last throw, who the thief was). The counts of 24 games by the auto pilot are the same as before, read through the old names.
+- Avernus: events tell of things by their keys, not by English words: a secret found is a `door` or a `trap`, a chest is `locked` or `plain`, a thing used is its kind's key, who did it the key of its breed (a kind of item knows its key, as a breed does).
+- Avernus: the counts of every game played to its end are kept across games, with the games ended in numbers (`counts` of `saver.record`). A game watched again adds none. Nothing shows them yet.
+- Avernus: deeds have tests (`deeds_test.nox`); they had none of their own.
+- Avernus: a game saved by an older version is not taken up (the counts kept in it are under the old names).
+
 ## 0.163.0 (2026-12-20)
 
 - Avernus: the screens of the game are a module of their own (`screens.nox`): the map with its pointer, every screen over it, the menus, and what a press, a click, a hold and a swipe do. `main.nox` is what puts the game in a window: the size of the grid, the session, the sounds and the frame; it hands the presses over. Nothing plays or looks otherwise (`tests/screens.txt` is the same).

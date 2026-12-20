@@ -37,7 +37,7 @@ def FLIGHT = rules.pace.flight;                 // and how many seconds each ste
 def STEP_TIME = rules.pace.step;                // Seconds between two steps of the autopilot.
 def SNAPSHOT_EVERY = rules.pace.snapshotEvery;  // Actions between two copies of the game, to go
 // back to in a replay and to load from.
-def VERSION = "0.159.0";  // A game saved by another version is not
+def VERSION = "0.164.0";  // A game saved by another version is not
 // played again: the same actions may not do the
 // same there.
 def SAVE_EVERY = rules.pace.saveEvery;    // Actions between two saves, besides on quitting.
@@ -347,7 +347,7 @@ class Game {
   var seekDepth;            // (see seekTo),
   var seekFrom;             // from the action it began at.
   var levelStarts = [=];    // The action each depth began at.
-  var tally = [=];          // How often what came up (see count), to measure by,
+  var tally = [=];          // How often what came up (events.COUNTS), for the deeds, the numbers and to measure by,
   var arrived = [=];        // and the hero's turn each depth began at.
   var simulated = false;    // Played unwatched (sim.nox): it is not saved.
   var snapshots = [=];      // Copies of the game, by action (see keep).
@@ -418,7 +418,7 @@ class Game {
   // actor is whom it is about, or nil; `about` is what else there is to
   // know of it, or nil.
   fun happen(self, what, actor, about) { events.tell(self, what, actor, about); }
-  fun who(self, actor) { return if actor == self.hero { "hero" } else { actor.breed.name }; }
+  fun who(self, actor) { return if actor == self.hero { "hero" } else { actor.breed.key }; }
 
   // Puts a condition on an actor (stats.afflict), and counts it.
   fun afflict(self, actor, key, turns) {
@@ -818,12 +818,12 @@ class Game {
         var trap = self.level.traps[terrain.index(self.level, x, y)];
         if trap != nil and self.level->tile(x, y) == level.FLOOR and self.seen->get(x, y) == 1 and self.dice->chance(chance) {
           self.level->setTile(x, y, level.TRAP);
-          self->happen("found", nil, [what = "floor trap"]);
+          self->happen("found", nil, [what = "trap"]);
           self->say("message.find.trap", [trap = texts.name(terrain.TRAPS[trap])]);
         }
         if self.level->tile(x, y) == level.SECRET_DOOR and self.seen->get(x, y) == 1 and self.dice->chance(chance) {
           self.level->setTile(x, y, level.DOOR);
-          self->happen("found", nil, [what = "secret door"]);
+          self->happen("found", nil, [what = "door"]);
           self->say("message.find.door", [=]);
         }
       }
@@ -920,8 +920,8 @@ class Game {
     var locked = self.level->tile(x, y) == level.LOCKED_CHEST;
     if locked { self->take(actor, items.keyOf(actor)); }
     self.level->setTile(x, y, level.OPEN_CHEST);
-    self->happen(if locked { "unlock" } else { "door" }, actor, nil);
-    self->happen("chest", actor, [chest = if locked { "chest: locked" } else { "chest" }]);
+    self->happen(if locked { "unlock" } else { "door" }, actor, [what = "chest"]);
+    self->happen("chest", actor, [lock = if locked { "locked" } else { "plain" }]);
     for n in range(if locked { rules.terrain.chest.locked } else { 1 }) {
       var item = items.random(self.dice, self.level.depth, monsters.BREEDS->keys(), nil);
       if locked { items.purify(item); }
@@ -1010,7 +1010,7 @@ class Game {
       self->doff(actor, item);
       return turn.succeed();
     }
-    self->happen("uses", actor, [category = kind.category, name = kind.name or item.key]);
+    self->happen("uses", actor, [category = kind.category, kind = item.key]);
     match kind.category {
       "key" { return turn.fail(texts.line("message.item.key", [=])); }
       "food" {
@@ -1165,7 +1165,7 @@ class Game {
   fun inflict(self, attacker, target, kind) {
     if kind.gives == nil and kind.fire != true { return; }
     if kind.chance != nil and not self.dice->chance(kind.chance) { return; }
-    self->happen("inflicts", attacker, [kind = kind.name]);
+    self->happen("inflicts", attacker, [kind = kind.key]);
     self->befall(target, kind);
   }
 
