@@ -52,6 +52,8 @@ import stats;
 import items;
 import world;
 import texts;
+import moves;
+import deeds;
 
 // How a thing of the pack is in use, if it is: the word the pack has
 // for it (a text of `pack`).
@@ -99,6 +101,35 @@ fun packed(game, item) {
   ];
 }
 
+// The hero's sheet: what it fights with and wears, as the hero knows
+// its things.
+fun sheet(game, hero) {
+  var lore = game.lore;
+  var shot = if hero.ranged == nil { nil } else { items.shotOf(hero.ranged, hero.strength) };
+  return [
+    weapon = if hero.weapon == nil { nil } else { hero.weapon->name(lore) },
+    damage = [hero.damage[0], hero.damage[1]],
+    ranged = if shot == nil { nil } else { [name = hero.ranged->name(lore), damage = [shot[0], shot[1]]] },
+    quiver = if hero.quiver == nil { nil } else { hero.quiver->name(lore) },
+    armour = hero.defense \ 10,
+    strength = hero.strength,
+    noise = game->noise(hero),
+    rings = for ring in hero.rings { ring->name(lore) },
+    turns = hero.turns
+  ];
+}
+
+// The moves of the hero: those in use, in their places; those it knows,
+// each with the turns until it can be made again (0: now); and those it
+// has seen made but not learned, with how often.
+fun skills(hero) {
+  return [
+    slots = hero.slots[:],
+    known = for key in hero.moves { [key = key, wait = if moves.ready(hero, key) { 0 } else { hero.cooldowns[key] - hero.turns }] },
+    watched = for key, count in hero.watched { if not (key in hero.moves) { [key = key, seen = count] } }
+  ];
+}
+
 // What is on an actor now: each [key, name, turns].
 fun conditions(actor) {
   return for condition in actor.conditions { [key = condition.key, name = condition.kind.name, turns = condition.turns] };
@@ -135,7 +166,7 @@ class Percept {
     var health = actor->shownHealth();
     return [
       x = actor.x, y = actor.y, kind = "monster", breed = breed.key, name = breed.name, flesh = breed.flesh == true, asleep = actor.asleep,
-      fleeing = actor.fleeing == true, hp = health[0], maxHp = health[1], conditions = conditions(actor)
+      fleeing = actor.fleeing == true, hp = health[0], maxHp = health[1], conditions = conditions(actor), about = actor->describe()
     ];
   }
 
@@ -183,7 +214,9 @@ class Percept {
   // leave a mark, and so do another game, another level and another loop.
   fun stale(self, game) {
     var loop = game.loop;
-    var marks = [game, game.level, loop, loop.acts, loop.rounds, game.seen, if game.hero == nil { nil } else { game.hero.pilot }, texts.used()];
+    var marks = [game, game.level, loop, loop.acts, loop.rounds, game.seen, if game.hero == nil { nil } else { game.hero.pilot }, texts.used(), #game.log.lines,
+      if #game.log.lines == 0 { nil } else { game.log.lines[-1] }, if #game.log.lines == 0 { nil } else { game.log.lines[-1].count }, game.over, game.won
+    ];
     var old = self.marks;
     self.marks = marks;
     if old == nil { return true; }
@@ -268,10 +301,27 @@ class Percept {
     w.facts.learned = for key, kind in items.KINDS { if game.lore->knows(key) { key } };
     // The hero as it is, also when it is no more among the living.
     w.facts.self = if hero == nil { nil } else { self->actor(game, hero) };
+    w.facts.sheet = if hero == nil { nil } else { sheet(game, hero) };
+    w.facts.moves = if hero == nil { nil } else { skills(hero) };
+    // What the game has told the hero, oldest first.
+    w.facts.said = for line in game.log.lines { [text = line.text, count = line.count, age = line.age, kind = line.kind] };
+    // How the game ended, once it has.
+    w.facts.end = if hero == nil or not (game.over or game.won) {
+      nil
+    } else {
+      [won = game.won == true, by = game->killedBy(), sum = deeds.sum(game), deeds = for key in deeds.ORDER { if key in game.deeds { key } }]
+    };
     if living { w->add(w.facts.self); }
     self->locate(game);
     // Where this is: how deep of how many, and what the place is like.
-    w.facts.place = [depth = map.depth, depths = game.depths, mood = map.mood, style = if hero == nil { nil } else { map->styleAt(hero.x, hero.y) }];
+    var found = 0;
+    for index, kind in map.traps {
+      if map->tile(index % map.width, index \ map.width) == level.TRAP { found += 1; }
+    }
+    w.facts.place = [
+      depth = map.depth, depths = game.depths, mood = map.mood, style = if hero == nil { nil } else { map->styleAt(hero.x, hero.y) },
+      stairs = map.stairs != nil and map->known(map.stairs[0], map.stairs[1]), traps = found
+    ];
     w.facts.dreaming = hero != nil and stats.has(hero, "hallucinating");
     w.facts.swimming = living and map->tile(hero.x, hero.y) == level.DEEP;
   }

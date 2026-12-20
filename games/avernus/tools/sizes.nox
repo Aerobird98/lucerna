@@ -49,7 +49,7 @@ def SCENES = [
   }],
   ["item", fun() { key("enter"); held = menu.slot; }],
   ["sheet", fun() { key("escape"); key("escape"); key("c"); }],
-  ["level", fun() { key("escape"); menu = [mode = "sheet", who = nil, traps = 3]; }],
+  ["level", fun() { key("escape"); menu = [mode = "sheet", who = nil]; }],
   ["moves", fun() { key("escape"); key("a"); }],
   ["known", fun() { key("escape"); key("shift+d"); }],
   ["kind", fun() { key("enter"); }],
@@ -103,4 +103,6 @@ fun sized() {
     lay(at[0], at[1], at[2], 1, true);
   }
   SCENES[scene][1]();
+  // A scene may have changed the game by hand: the world is made anew.
+  game.loop.acts += 1;
 }

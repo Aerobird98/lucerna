@@ -334,7 +334,7 @@ fun label(i) {
 }
 
 // What an actor carries, against what it can carry without slowing down.
-fun load(actor) { return "%(math.round(actor.load * 10) / 10)/%(actor.strength)"; }
+fun load(weight) { return "%(math.round(weight.load * 10) / 10)/%(weight.strength)"; }
 
 // What the mouse can click this frame: areas of the screen, each standing
 // for a key, so that everything the keys do the mouse does too. The game
@@ -490,9 +490,10 @@ fun said(line) {
 
 // The newest messages of a log, each broken into lines of the width, as
 // many lines as there are rows; a click shows them all.
-fun latest(log, x, y, width, rows) {
+fun latest(world, x, y, width, rows) {
+  var log = world.facts.said;
   var all = [];
-  for line in log.lines[math.max(0, #log.lines - rows):] {
+  for line in log[math.max(0, #log - rows):] {
     var tone = TONES[line.kind or "plain"];
     var bright = if line.age == 0 { tone[0] } else if line.age < 3 { tone[1] } else { tone[2] };
     for part in wrap(said(line), width) { all->push([part, bright]); }
@@ -595,12 +596,14 @@ fun heroPart(world, pen) {
   if hero.pilot != nil { say(pen, texts.fill("side.pilot", [name = hero.pilot]), palette.indigo2); }
 }
 
+// The monsters in sight, in the order the world has them.
+fun sightedIn(world) { return for thing in world.things { if thing.kind == "monster" and thing.seen { thing } }; }
+
 // The monsters in sight, as Brogue lists them: as many as fit above the
 // row `under`, each with its conditions in the row under its health.
 fun sighted(world, pen, under) {
   var fits = math.max(0, (under - pen.y) \ 3);
-  var seen = for thing in world.things { if thing.kind == "monster" and thing.seen { thing } };
-  for i, monster in seen[:math.min(LISTED, fits)] {
+  for i, monster in sightedIn(world)[:math.min(LISTED, fits)] {
     var name = texts.fill(if monster.asleep { "side.asleep" } else if monster.fleeing { "side.fleeing" } else { "side.monster" }, [Name = texts.capital(monster.name)]);
     entry(pen, looks.breed(monster.breed), name, monster.hp, monster.maxHp, palette.orange1, palette.orange0, "sheet:%(i)");
     var x = pen.x;
@@ -965,21 +968,21 @@ fun known(world, menu, x, y, width) {
 
 // The moves the hero knows, and those it has seen made
 // but not learned yet.
-fun moves(game, menu, x, y, width) {
-  var hero = game.hero;
+fun moves(world, menu, x, y, width) {
+  var known = world.facts.moves;
   var lines = [[texts.get("moves.title"), palette.white], [texts.get("moves.hint"), palette.grey3]];
-  lines->push([texts.fill("moves.slots", [used = #hero.slots, slots = movesData.SLOTS]), palette.indigo2]);
+  lines->push([texts.fill("moves.slots", [used = #known.slots, slots = movesData.SLOTS]), palette.indigo2]);
   lines->push(["", nil]);
-  if #hero.moves == 0 { lines->push([texts.get("moves.none"), palette.grey2]); }
-  for key in hero.moves {
-    var move = movesData.MOVES[key];
-    var slot = hero.slots->find(key);
+  if #known.known == 0 { lines->push([texts.get("moves.none"), palette.grey2]); }
+  for one in known.known {
+    var move = movesData.MOVES[one.key];
+    var slot = known.slots->find(one.key);
     var used = if slot != nil { texts.fill("moves.inUse", [slot = slot + 1]) } else { "" };
     var name = texts.sentences([move.name, used]);
-    var line = if movesData.ready(hero, key) { texts.fill("moves.line", [name = name, about = move.yours]) } else { texts.fill("moves.waiting", [name = name, turns = hero.cooldowns[key] - hero.turns, about = move.yours]) };
+    var line = if one.wait == 0 { texts.fill("moves.line", [name = name, about = move.yours]) } else { texts.fill("moves.waiting", [name = name, turns = one.wait, about = move.yours]) };
     lines->push([line, if slot != nil { palette.white } else { palette.grey3 }, LETTER]);
   }
-  var seen = for key, count in hero.watched { if not (key in hero.moves) { texts.fill("moves.watched", [name = movesData.MOVES[key].name, seen = count, learn = movesData.MOVES[key].learn]) } };
+  var seen = for one in known.watched { texts.fill("moves.watched", [name = movesData.MOVES[one.key].name, seen = one.seen, learn = movesData.MOVES[one.key].learn]) };
   if #seen > 0 {
     lines->push(["", nil]);
     lines->push([texts.fill("moves.seen", [list = seen->join(", ")]), palette.slate2]);
@@ -1107,7 +1110,7 @@ fun seed(menu, cols, rows) {
 }
 
 // The menu of the game itself.
-fun pause(game, menu, x, y, width, loud, music, size) {
+fun pause(menu, x, y, width, loud, music, size) {
   var lines = [
     [texts.get("menu.title"), palette.white], ["", nil],
     [texts.get("menu.help"), palette.grey4, "?", signed("?", "?")],
@@ -1167,10 +1170,11 @@ fun aiming(world, menu, x, y, width, seen) {
 }
 
 // The whole message log, newest first, in pages (see box).
-fun messages(game, menu, x, y, width) {
+fun messages(world, menu, x, y, width) {
+  var log = world.facts.said;
   var lines = [[texts.get("log.title"), palette.white], ["", nil]];
-  for i in range(#game.log.lines) {
-    var line = game.log.lines[#game.log.lines - 1 - i];
+  for i in range(#log) {
+    var line = log[#log - 1 - i];
     for part in wrap(said(line), width) { lines->push([part, TONES[line.kind or "plain"][1]]); }
   }
   box(x, y, width, lines, menu, nil);
@@ -1200,93 +1204,89 @@ fun waiting(text, x, y, width, done, all) {
 
 // The line under the map while a replay plays: where it is, of how many
 // actions, and how; a click on the bar goes to that point.
-fun replayBar(game, x, y, width, speed) {
-  var all = #game.replay;
-  var state = if game.seekDepth != nil { texts.fill("replay.seekingDepth", [depth = game.seekDepth]) } else if game.seek != nil { texts.fill("replay.seeking", [at = game.seek]) } else if game.paused { texts.get("replay.paused") } else { texts.fill("replay.speed", [speed = speed]) };
-  var text = " " .. texts.fill("replay.bar", [at = game.next, all = all, depth = game.level.depth, turn = game.hero.turns, state = state]) .. " ";
+fun replayBar(replay, x, y, width, speed) {
+  var all = replay.all;
+  var state = if replay.seekDepth != nil { texts.fill("replay.seekingDepth", [depth = replay.seekDepth]) } else if replay.seek != nil { texts.fill("replay.seeking", [at = replay.seek]) } else if replay.paused { texts.get("replay.paused") } else { texts.fill("replay.speed", [speed = speed]) };
+  var text = " " .. texts.fill("replay.bar", [at = replay.next, all = all, depth = replay.depth, turn = replay.turns, state = state]) .. " ";
   screen.print(x + 1, y, texts.cut(text, width - 2), palette.black, palette.grey3);
   var bar = width - 2 - texts.wide(text);
   if bar < 4 { return; }
   var bx = x + 1 + texts.wide(text);
-  progress(bx, y, bar, game.next, all);
+  progress(bx, y, bar, replay.next, all);
   for i in range(bar) { clicks.areas->push([x = bx + i, y = y, width = 1, key = "seek:%(math.round(all * (i + 0.5) / bar))"]); }
 }
 
-// The sheet of one that lives, the hero or a monster in sight (`who`):
-// what it is, and all that the sidebar has no room for. A monster's has
-// a line that fights it. With no one, the sheet of the level (`traps`:
-// how many of its traps are found).
-fun sheet(game, menu, x, y, width) {
-  var hero = game.hero;
+// The sheet of one that lives (menu.who): the hero ("hero") or a monster
+// in sight (its place among those the world lists): what it is, and all
+// that the sidebar has no room for. A monster's has a line that fights
+// it. With no one, the sheet of the level.
+fun sheet(world, menu, x, y, width) {
   var who = menu.who;
   var lines = [];
   if who == nil {
     // The level: where it is, what it is like, and what is known of it.
-    var map = game.level;
-    lines ..= [[texts.fill("side.depth", [depth = map.depth, depths = game.depths]), palette.white], ["", nil]];
+    var where = world.facts.place;
+    lines ..= [[texts.fill("side.depth", [depth = where.depth, depths = where.depths]), palette.white], ["", nil]];
     var said = [];
-    if map.mood != "plain" { said->push(texts.get("mood.%(map.mood).says")); }
-    var style = map->styleAt(hero.x, hero.y);
-    if style != nil { said->push(texts.get("style.%(style).about")); }
+    if where.mood != "plain" { said->push(texts.get("mood.%(where.mood).says")); }
+    if where.style != nil { said->push(texts.get("style.%(where.style).about")); }
     if #said == 0 { said->push(texts.get("sheet.plain")); }
     for line in wrap(said->join(" "), width) { lines->push([line, palette.grey2]); }
     lines->push(["", nil]);
-    var stairs = map.stairs != nil and map->known(map.stairs[0], map.stairs[1]);
-    lines->push([texts.get(if map.depth == game.depths { "sheet.last" } else if stairs { "sheet.stairs" } else { "sheet.noStairs" }), palette.grey4]);
-    lines->push([texts.fill("sheet.traps", [count = menu.traps]), palette.grey4]);
-  } else if who == hero {
+    lines->push([texts.get(if where.depth == where.depths { "sheet.last" } else if where.stairs { "sheet.stairs" } else { "sheet.noStairs" }), palette.grey4]);
+    lines->push([texts.fill("sheet.traps", [count = where.traps]), palette.grey4]);
+  } else if who == "hero" {
+    var hero = world.facts.self;
+    var has = world.facts.sheet;
     lines ..= [[texts.get("side.you"), palette.white], ["", nil]];
     for line in wrap(texts.get("sheet.hero"), width) { lines->push([line, palette.grey2]); }
     lines->push(["", nil]);
     var said = [texts.fill("sheet.health", [hp = hero.hp, most = hero.maxHp])];
-    var weapon = if hero.weapon != nil { hero.weapon->name(game.lore) } else { texts.get("side.bareHands") };
-    said->push(texts.fill("side.weapon", [name = weapon, least = hero.damage[0], most = hero.damage[1]]));
-    if hero.ranged != nil {
-      var shot = items.shotOf(hero.ranged, hero.strength);
-      said->push(texts.fill("side.weapon", [name = hero.ranged->name(game.lore), least = shot[0], most = shot[1]]));
-    }
-    if hero.quiver != nil { said->push(texts.capital(hero.quiver->name(game.lore))); }
-    said->push(texts.fill("side.armour", [armour = hero.defense \ 10]));
-    said->push(texts.fill("sheet.strength", [strength = hero.strength]));
-    said->push(texts.fill("side.stealth", [noise = game->noise(game.hero)]));
-    said->push(texts.fill(if hero.load > hero.strength { "common.loadBurdened" } else { "common.load" }, [load = load(hero)]));
+    said->push(texts.fill("side.weapon", [name = has.weapon or texts.get("side.bareHands"), least = has.damage[0], most = has.damage[1]]));
+    if has.ranged != nil { said->push(texts.fill("side.weapon", [name = has.ranged.name, least = has.ranged.damage[0], most = has.ranged.damage[1]])); }
+    if has.quiver != nil { said->push(texts.capital(has.quiver)); }
+    said->push(texts.fill("side.armour", [armour = has.armour]));
+    said->push(texts.fill("sheet.strength", [strength = has.strength]));
+    said->push(texts.fill("side.stealth", [noise = has.noise]));
+    said->push(texts.fill(if hero.burdened { "common.loadBurdened" } else { "common.load" }, [load = load(world.facts.load)]));
     for line in said { lines->push([texts.capital(line), palette.grey4]); }
-    for ring in hero.rings { lines->push([texts.capital(ring->name(game.lore)), palette.grey4]); }
+    for ring in has.rings { lines->push([texts.capital(ring), palette.grey4]); }
     for condition in hero.conditions {
-      lines->push([texts.fill("side.condition", [name = texts.capital(condition.kind.name), turns = condition.turns]), looks.condition(condition.key)]);
+      lines->push([texts.fill("side.condition", [name = texts.capital(condition.name), turns = condition.turns]), looks.condition(condition.key)]);
     }
-    if #hero.slots > 0 { lines->push([texts.fill("sheet.ready", [moves = hero.slots->join(", ")]), palette.grey4]); }
+    var ready = world.facts.moves.slots;
+    if #ready > 0 { lines->push([texts.fill("sheet.ready", [moves = ready->join(", ")]), palette.grey4]); }
   } else {
-    var breed = who->seems();
-    var health = who->shownHealth();
-    lines ..= [[texts.capital(breed.name), palette.white], ["", nil]];
-    for line in wrap(who->describe(), width) { lines->push([line, palette.grey2]); }
-    lines ..= [["", nil], [texts.fill("sheet.health", [hp = health[0], most = health[1]]), palette.grey4]];
-    lines ..= [["", nil], [texts.get("sheet.fight"), palette.indigo2, "f"]];
+    var seen = sightedIn(world);
+    if who < #seen {
+      var one = seen[who];
+      lines ..= [[texts.capital(one.name), palette.white], ["", nil]];
+      for line in wrap(one.about, width) { lines->push([line, palette.grey2]); }
+      lines ..= [["", nil], [texts.fill("sheet.health", [hp = one.hp, most = one.maxHp]), palette.grey4]];
+      lines ..= [["", nil], [texts.get("sheet.fight"), palette.indigo2, "f"]];
+    }
   }
   box(x, y, width, lines, menu, nil);
 }
 
-// The end of a game, won or lost.
+// The end of a game, won or lost, as the world says it ended.
 // A game watched again has no choices here (`menu` is nil): the replay
 // has controls of its own.
-fun ending(game, menu, x, y) {
-  var hero = game.hero;
-  var by = game->killedBy();
-  var lines = if game.won {
-    [[texts.get("ending.won"), palette.white], [texts.fill("ending.wonAfter", [turns = hero.turns]), palette.white]]
+fun ending(world, menu, x, y) {
+  var end = world.facts.end;
+  var turns = world.facts.sheet.turns;
+  var lines = if end.won {
+    [[texts.get("ending.won"), palette.white], [texts.fill("ending.wonAfter", [turns = turns]), palette.white]]
   } else {
-    [[texts.fill("ending.died", [depth = game.level.depth]), palette.white], [texts.fill("ending.diedBy", [killer = by, turns = hero.turns]), palette.white]]
+    [[texts.fill("ending.died", [depth = world.facts.place.depth]), palette.white], [texts.fill("ending.diedBy", [killer = end.by, turns = turns]), palette.white]]
   };
-  var sum = deeds.sum(game);
-  if #sum > 0 {
+  if #end.sum > 0 {
     lines->push(["", nil]);
-    for line in sum { lines->push([line, palette.grey3]); }
+    for line in end.sum { lines->push([line, palette.grey3]); }
   }
-  var done = for key in deeds.ORDER { if key in game.deeds { key } };
-  if #done > 0 {
+  if #end.deeds > 0 {
     lines ..= [["", nil], [texts.get("ending.deeds"), palette.grey3]];
-    for key in done { lines->push([deeds.DEEDS[key].name, palette.gold3]); }
+    for key in end.deeds { lines->push([deeds.DEEDS[key].name, palette.gold3]); }
   }
   // No way back from here: the box ends in what to do next instead.
   var next = if menu != nil { [[texts.get("ending.again"), palette.indigo2, "n", signed("n", ">")], [texts.get("common.replay"), palette.indigo2, "r", signed("r", "«")], [texts.get("common.leave"), palette.indigo2, "q", signed("q", "←")]] } else { false };

@@ -6,6 +6,7 @@ import monsters;
 import stats;
 import items;
 import level;
+import moves;
 import percept;
 
 // A game with the hero alone in a room of bare floor, and what is known
@@ -253,4 +254,39 @@ fun testACreatureInAGuiseShowsTheHealthOfWhatItSeems() {
   var seen = for thing in w.things { if thing.kind == "monster" { thing } };
   assert(#seen == 1 and seen[0].breed == "troll" and seen[0].maxHp == monsters.BREEDS.troll.hp, "the rat does not seem a troll: %(seen)");
   assert(seen[0].hp > 0 and seen[0].hp <= seen[0].maxHp \ 2 + 1, "its health is not on the troll's scale: %(seen[0].hp)");
+}
+
+fun testTheWorldSaysWhatTheSheetsShow() {
+  var g = game();
+  var hero = g.hero;
+  g->outfit(hero, [["shortbow", 1], ["arrows", 8]]);
+  hero.rings->push(g->give(hero, items.Item("stealth")));
+  var first = nil;
+  for key, move in moves.MOVES { if first == nil { first = key; } }
+  hero.moves->push(first);
+  hero.slots->push(first);
+  hero.cooldowns[first] = hero.turns + 5;
+  hero.watched = [=];
+  for key, move in moves.MOVES { if key != first { hero.watched[key] = 2; } }
+  g->say("A line.");
+  var w = percept.Percept(g.level.width, g.level.height)->update(g);
+  var sheet = w.facts.sheet;
+  assert(sheet.weapon == hero.weapon->name(g.lore) and sheet.damage[1] == hero.damage[1], "the weapon is not said");
+  assert(sheet.ranged.name == hero.ranged->name(g.lore) and sheet.quiver == hero.quiver->name(g.lore), "the bow and its arrows are not said");
+  assert(#sheet.rings == 1 and sheet.strength == hero.strength and sheet.armour == hero.defense \ 10 and sheet.noise == g->noise(hero), "the sheet is not the hero's");
+  var known = w.facts.moves;
+  assert("%(known.slots)" == "%([first])" and known.known[0].key == first and known.known[0].wait == 5, "the move in use is not said");
+  assert(#known.watched > 0 and known.watched[0].seen == 2 and known.watched[0].key != first, "the moves seen are not said");
+  assert(w.facts.said[-1].text == "A line." and w.facts.said[-1].count == 1, "the log is not said");
+  assert(w.facts.end == nil, "a game that goes on has ended");
+  assert(w.facts.place.traps == 0 and type(w.facts.place.stairs) == "bool", "the level's sheet is not said");
+  // Bare hands, and the end.
+  hero.weapon = nil;
+  hero.hp = 0;
+  hero.killer = hero;
+  g.over = true;
+  var after = percept.Percept(g.level.width, g.level.height)->update(g);
+  assert(after.facts.sheet.weapon == nil and after.facts.sheet.ranged != nil, "bare hands hold something");
+  assert(after.facts.end != nil and not after.facts.end.won and #after.facts.end.by > 0, "the end is not said");
+  assert(after.facts.self != nil and after.facts.self.hp == 0, "the dead hero is not said as it is");
 }
