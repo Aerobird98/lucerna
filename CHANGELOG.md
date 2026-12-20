@@ -5,6 +5,14 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.165.0 (2026-12-20)
+
+- Avernus: the deeds are a list and the card of one, as the pack is: a deed chosen says what it is done by, whether it was ever done, and, in a game, whether it is done in this one or how far it is ("3 of 5 in this game"). They are in the menu of a game and at its end too, not only on the title.
+- Avernus: the end of a game says what each deed done in it was done by, under its name.
+- Avernus: a screen of numbers (title, menu, end of a game): the games ended, and how often what was done (monsters killed, each breed of them, potions drunk, secrets found and so on), in this game and ever. The numbers of the games ended are there now, off the list of deeds. They are data (`numbers.nox`): a number is an entry and its text; the few read at the end of a game are of the same table.
+- Avernus: a deed of some number is data too: how much its count must come to (`of`), with the count (`count`) or the condition that must hold so many times (`when`). Before, five of them had the number inside their condition, where nothing could show how far they were.
+- Avernus: a screen may be come to from more than one place and goes back where it was opened from (`menu.from`).
+
 ## 0.164.0 (2026-12-20)
 
 - Avernus: what is counted of a game is one counter under keys (`events.COUNTS`, `Game.tally`): the event and what a count of it is kept apart by, as `uses/hero/potion/healing` or `dies/bat/hero`. It was two before: counts under English sentences made to measure the game by ("hero uses potion healing"), which the numbers at the end of a game then read back by how a sentence begins, and counters of their own the deeds kept (pods, kills, doors, moves, vaults, meals). The deeds and the numbers of the end read the one counter (`events.counted`); the deeds note only what is no count (the turn of the last throw, who the thief was). The counts of 24 games by the auto pilot are the same as before, read through the old names.

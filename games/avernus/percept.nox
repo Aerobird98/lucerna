@@ -55,6 +55,7 @@ import world;
 import texts;
 import moves;
 import deeds;
+import numbers;
 import terrain;
 import rules;
 import rl;
@@ -393,7 +394,7 @@ class Percept {
     w->renew();
     var seen = game.seen;
     var hero = game.hero;
-    var numbers = self.tiles;
+    var tiled = self.tiles;
     var tile = w->layer("tile");
     var trap = w->layer("trap");
     var decor = w->layer("decor");
@@ -409,7 +410,7 @@ class Percept {
       for x in range(width) {
         if remembered->get(x, y) != 1 { continue; }
         var kind = kinds->get(x, y);
-        tile->set(x, y, numbers[kind]);
+        tile->set(x, y, tiled[kind]);
         if level.solid(kind) { solid->set(x, y, 1); }
         var i = y * width + x;
         if kind == level.TRAP {
@@ -466,11 +467,18 @@ class Percept {
     w.facts.moves = if hero == nil { nil } else { skills(hero) };
     // What the game has told the hero, oldest first.
     w.facts.said = for line in game.log.lines { [text = self->worded(line.line), count = line.count, age = line.age, kind = line.kind, place = line.place] };
+    // The deeds there are: which are done in this game, and how far those
+    // of some number are ([count, of]).
+    w.facts.deeds = if hero == nil {
+      nil
+    } else {
+      for key in deeds.ORDER { [key = key, name = deeds.DEEDS[key].name, about = deeds.DEEDS[key].about, now = key in game.deeds, progress = deeds.progress(game, key)] }
+    };
     // How the game ended, once it has.
     w.facts.end = if hero == nil or not (game.over or game.won) {
       nil
     } else {
-      [won = game.won == true, by = texts.say(game->killedBy()), sum = deeds.sum(game), deeds = for key in deeds.ORDER { if key in game.deeds { [key = key, name = deeds.DEEDS[key].name] } }]
+      [won = game.won == true, by = texts.say(game->killedBy()), sum = for one in numbers.brief(game.tally) { [name = texts.say(one.name), count = one.count] }, lowest = game.noted.lowest]
     };
     if living { w->add(w.facts.self); }
     self->locate(game);

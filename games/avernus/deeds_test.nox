@@ -4,6 +4,7 @@ import play;
 import deeds;
 import events;
 import saver;
+import numbers;
 import texts;
 
 fun game() {
@@ -34,7 +35,7 @@ fun testACountNamesWhoAndWhatByKey() {
   g->happen("dies", one, [by = texts.line("killer.fall", [=])]);
   assert(g.tally["dies/%(one.breed.key)/hero"] == 1, "%(g.tally->keys())");
   assert(g.tally["dies/%(one.breed.key)/killer.fall"] == 1, "%(g.tally->keys())");
-  assert(deeds.kills(g) == 1, "the fall is the hero's kill, or its own is none");
+  assert(numbers.kills(g.tally) == 1, "the fall is the hero's kill, or its own is none");
 }
 
 fun testNoCountOfAGamePlayedIsInWords() {
@@ -80,8 +81,39 @@ fun testAGameInNumbersIsWhatWasCounted() {
   g->happen("uses", g.hero, [category = "potion", kind = "healing"]);
   g->happen("found", nil, [what = "door"]);
   g->happen("found", nil, [what = "trap"]);
-  var lines = deeds.sum(g);
-  assert(#lines == 2, "a potion and two secrets are two lines: %(lines)");
+  var said = numbers.brief(g.tally);
+  assert(#said == 2 and said[0].count == 1 and said[1].count == 2, "a potion and two secrets are two numbers: %(said)");
+  assert(texts.say(said[1].name) == texts.get("numbers.secrets"));
+}
+
+// The numbers to read are of the game and of all games beside each
+// other, and a breed is listed once one of it was killed.
+fun testTheNumbersAreOfThisGameAndOfAll() {
+  var g = game();
+  var one = g.monsters[0];
+  g->happen("dies", one, [by = g.hero]);
+  var before = [=];
+  before["dies/%(one.breed.key)/hero"] = 4;
+  var groups = numbers.groups(g.tally, numbers.both(before, g.tally), [games = 3, won = 1, deepest = 5, causes = [=]]);
+  var kills = nil;
+  for row in groups[1].rows { if row.name.key == "numbers.kills" { kills = row; } }
+  assert(kills.now == 1 and kills.all == 5, "the kills are not 1 of this game and 5 of all: %(kills)");
+  assert(groups[0].rows[0].all == 3 and groups[0].rows[0].now == nil, "the games ended are not said");
+  var last = groups[#groups - 1];
+  assert(#last.rows == 1 and last.rows[0].all == 5 and texts.say(last.rows[0].name) == one.breed.name, "the breed killed is not listed");
+  // With no game at hand there is nothing of now.
+  assert(numbers.groups(nil, before, [games = 0, causes = [=]])[1].rows[0].now == nil);
+}
+
+// A deed of some number says how far it is.
+fun testADeedOfSomeNumberSaysHowFarItIs() {
+  var g = game();
+  assert(deeds.progress(g, "escaped") == nil, "a deed done at once has no number");
+  g->happen("pod", g.hero, [herb = "bloodwort", pod = "pod"]);
+  g->happen("chest", g.hero, [lock = "locked"]);
+  assert(deeds.progress(g, "gardener").count == 1 and deeds.progress(g, "gardener").of == 5);
+  assert(deeds.progress(g, "herbalist").count == 1);
+  assert(deeds.progress(g, "locksmith").count == 1 and deeds.progress(g, "locksmith").of == 2);
 }
 
 // The counts of a game are added to those of all when it ends, and only

@@ -1,6 +1,7 @@
 // The layout of the screen for each way of playing (ui.INPUTS): never
 // on less than the least grid, and a bigger grid only adds to it.
 import ui;
+import numbers;
 import screen;
 
 // No shape fits a grid narrower or lower than the least.
@@ -51,20 +52,19 @@ fun testABoxIsAsHighAsWhatItHolds() {
   assert(ui.height(5, 2) == 5 + 3 * tall + 1, "a box of 5 lines and 2 choices is %(ui.height(5, 2)) high");
 }
 
-// The deeds with the games ever ended in numbers: what most of them
-// ended by is one of the causes kept, each by its key.
-fun testTheDeedsNameWhatEndedMostGames() {
+// The numbers of the games ever ended: what most of them ended by is
+// one of the causes kept, each by its key.
+fun testTheNumbersNameWhatEndedMostGames() {
   var frame = ui.FRAME;
   screen.open([cols = frame.cols, rows = frame.rows]);
   screen.clear();
-  var feats = [[key = "feast", name = "Feast", about = "Eat well.", done = true], [key = "halfway", name = "Halfway", about = "Get halfway.", done = false]];
   var jackal = [key = "monster.jackal.name", values = [=], form = "a"];
   var eel = [key = "monster.eel.name", values = [=], form = "a"];
-  var all = [games = 3, won = 0, deepest = 2, causes = ["monster.jackal.name" = [count = 2, by = jackal], "monster.eel.name" = [count = 1, by = eel]]];
-  ui.deedsScreen([mode = "deeds", cursor = 0], frame.cols, frame.rows, feats, all);
+  var ended = [games = 3, won = 0, deepest = 2, causes = ["monster.jackal.name" = [count = 2, by = jackal], "monster.eel.name" = [count = 1, by = eel]]];
+  ui.numbers([mode = "numbers", page = 0], 2, 1, frame.cols - 4, numbers.groups(nil, [=], ended), false);
   var shown = "";
   for y in range(frame.rows) {
     for x in range(frame.cols) { shown ..= screen.get(x, y) or " "; }
   }
-  assert(shown->find("jackal") != nil and shown->find("eel") == nil, "the deeds do not name what ended most games");
+  assert(shown->find("jackal") != nil and shown->find("eel") == nil, "the numbers do not name what ended most games");
 }

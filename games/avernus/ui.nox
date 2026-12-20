@@ -11,15 +11,16 @@ import rules;
 // Text broken into lines of at most width.
 fun wrap(text, width) {
   var lines = [];
-  var line = "";
+  var line = nil;
   for word in text->split(" ") {
-    if texts.wide(line) + texts.wide(word) + 1 > width and #line > 0 {
+    if line != nil and #line > 0 and texts.wide(line) + texts.wide(word) + 1 > width {
       lines->push(line);
-      line = "";
+      line = nil;
     }
-    line = if #line == 0 { word } else { line .. " " .. word };
+    // (Spaces a line begins with are kept: numbers in a column.)
+    line = if line == nil { word } else { line .. " " .. word };
   }
-  if #line > 0 { lines->push(line); }
+  if line != nil and #line > 0 { lines->push(line); }
   return lines;
 }
 
@@ -1105,25 +1106,61 @@ fun replays(menu, cols, rows, saved, gone) {
   box((cols - width) \ 2, math.max(1, (rows - tall) \ 2), width, lines, menu, nil);
 }
 
-// The deeds there are (`feats`: see saver.deeds): those ever done bright,
-// the others dim; and the games ever ended in numbers (`all`: see
-// saver.record).
-fun deedsScreen(menu, cols, rows, feats, all) {
-  cover(cols, rows);
-  var done = #(for deed in feats { if deed.done { deed } });
-  var lines = [[texts.fill("title.deedsDone", [done = done, all = #feats]), palette.white], ["", nil]];
-  for deed in feats { lines->push([texts.fill("title.deed", [name = deed.name, about = deed.about]), if deed.done { palette.gold3 } else { palette.grey2 }]); }
-  // And the games ever ended, in numbers.
-  if all.games > 0 {
-    lines ..= [["", nil], [texts.fill("title.games", [games = all.games, won = all.won]), palette.grey3], [texts.fill("title.deepest", [depth = all.deepest]), palette.grey3]];
-    var worst = nil;
-    for key, cause in all.causes { if worst == nil or cause.count > worst.count { worst = cause; } }
-    if worst != nil { lines->push([texts.fill("title.killer", [killer = worst.by, count = worst.count]), palette.grey3]); }
+// The deeds' screens, as the pack's are: their list, and one of them
+// (menu.deed, its place in the list). `feats` is every deed with
+// whether it was ever done ([key, name, about, done]: saver.deeds);
+// `mine`, of a game at hand, the same deeds as that game has them (the
+// world's facts.deeds: done in it, and how far one of some number is),
+// or nil where there is no game.
+fun deeds(menu, x, y, width, feats, mine) {
+  // How a deed stands in the game at hand: done in it, or how far.
+  var state = fun(i) {
+    var one = if mine == nil { nil } else { mine[i] };
+    return if one == nil {
+      ""
+    } else if one.now {
+      texts.get("deeds.now")
+    } else if one.progress != nil and one.progress.count > 0 {
+      texts.fill("deeds.progress", [count = one.progress.count, of = one.progress.of])
+    } else {
+      ""
+    };
+  };
+  if menu.mode == "deed" {
+    var deed = feats[menu.deed];
+    var now = mine != nil and mine[menu.deed].now;
+    var parts = [[deed.about, palette.grey2]];
+    if not now { parts->push([texts.get(if deed.done { "deeds.done" } else { "deeds.not" }), if deed.done { palette.gold3 } else { palette.grey3 }]); }
+    if state(menu.deed) != "" { parts->push([texts.capital(state(menu.deed)) .. ".", if now { palette.gold3 } else { palette.grey3 }]); }
+    card(menu, x, y, width, texts.capital(deed.name), parts, []);
+    return;
   }
-  // Where they do not all fit, the empty lines go.
-  if #lines + 2 + layout.tall > rows { lines = for line in lines { if line[0] != "" { line } }; }
-  var width = math.min(cols - 4, 60);
-  box((cols - width) \ 2, math.max(0, (rows - #lines - 1 - layout.tall) \ 2), width, lines, menu, nil);
+  var done = #(for deed in feats { if deed.done { deed } });
+  var entries = [];
+  for i, deed in feats { entries->push([texts.sentences([deed.name, if state(i) == "" { "" } else { "(" .. state(i) .. ")" }]), deed.done or (mine != nil and mine[i].now)]); }
+  list(menu, x, y, width, texts.fill("title.deedsDone", [done = done, all = #feats]), nil, entries, nil);
+}
+
+// Numbers: `groups` of rows (numbers.groups), a row [name, now, all]
+// with the name a line and a number that is nil left out; `game` says
+// whether there is a game at hand, whose numbers are a column of their
+// own before those of all games. The numbers stand first, so that a
+// long name goes on under itself.
+fun numbers(menu, x, y, width, groups, game) {
+  var padded = fun(value, room) {
+    var text = if value == nil { "" } else { "%(value)" };
+    for texts.wide(text) < room { text = " " .. text; }
+    return text;
+  };
+  var now = if game { math.max(5, texts.wide(texts.get("numbers.now"))) } else { 0 };
+  var all = math.max(6, texts.wide(texts.get("numbers.all")) + 1);
+  var row = fun(first, second, name) { return (if game { padded(first, now) } else { "" }) .. padded(second, all) .. "  " .. name; };
+  var lines = [[texts.get("numbers.title"), palette.white], [row(texts.get("numbers.now"), texts.get("numbers.all"), ""), palette.grey2]];
+  for group in groups {
+    lines ..= [["", nil], [texts.say(group.title), palette.grey4]];
+    for one in group.rows { lines->push([row(one.now, one.all, texts.say(one.name)), palette.grey3]); }
+  }
+  box(x, y, width, lines, menu, nil);
 }
 
 // A new game: its seed, typed or tapped, if it is to be a dungeon known
@@ -1375,13 +1412,18 @@ fun ending(world, menu, x, y, entries) {
   } else {
     [[texts.fill("ending.died", [depth = world.facts.place.depth]), palette.white], [texts.fill("ending.diedBy", [killer = end.by, turns = turns]), palette.white]]
   };
-  if #end.sum > 0 {
-    lines->push(["", nil]);
-    for line in end.sum { lines->push([line, palette.grey3]); }
-  }
-  if #end.deeds > 0 {
+  var sum = for one in end.sum { [texts.fill("numbers.line", [name = one.name, count = one.count]), palette.grey3] };
+  if end.lowest != nil { sum->push([texts.fill("ending.lowest", [count = end.lowest]), palette.grey3]); }
+  if #sum > 0 { lines ..= [["", nil]] .. sum; }
+  // The deeds done in this game, and what each was done by.
+  var done = for deed in world.facts.deeds { if deed.now { deed } };
+  if #done > 0 {
     lines ..= [["", nil], [texts.get("ending.deeds"), palette.grey3]];
-    for deed in end.deeds { lines->push([deed.name, palette.gold3]); }
+    var room = math.min(FRAME.cols - 6, 44);
+    for deed in done {
+      lines->push([texts.capital(deed.name), palette.gold3]);
+      for part in wrap(deed.about, room) { lines->push([part, palette.grey2]); }
+    }
   }
   // No way back from here: the box ends in what to do next instead.
   var next = if menu != nil { offered(entries, palette.indigo2) } else { false };
@@ -1397,4 +1439,4 @@ return [
   FRAME = FRAME, arrange = arrange, arranged = arranged, INPUTS = INPUTS, fits = fits, replayCommands = replayCommands, aimCommands = aimCommands, moves = moves, pause = pause, sound = sound, title = title, replays = replays, seed = seed, focused = focused, focusOn = focusOn, focusOff = focusOff, focusKey = focusKey, focusMove = focusMove, focusDraw = focusDraw, used = used, played = played, kind = kind, DO = DO, CONTROL = CONTROL, controls = controls, cover = cover, height = height, helpScreen = helpScreen, pointed = pointed, choice = choice, choices = choices, scrolled = scrolled, paged = paged, picked = picked,
   targets = targets, sideCommands = sideCommands, waiting = waiting, replayBar = replayBar,
   begin = begin, hit = hit,
-  LISTED = LISTED, latest = latest, parts = parts, least = least, pack = pack, aiming = aiming, messages = messages, ending = ending, sheet = sheet, deedsScreen = deedsScreen, known = known];
+  LISTED = LISTED, latest = latest, parts = parts, least = least, pack = pack, aiming = aiming, messages = messages, ending = ending, sheet = sheet, deeds = deeds, numbers = numbers, known = known];
