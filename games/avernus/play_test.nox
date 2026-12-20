@@ -518,3 +518,12 @@ fun testALetterWithAnAccentIsOneLetter() {
   assert(texts.capital("árnyék") == "Árnyék" and texts.capital("űr") == "Űr" and texts.capital("rat") == "Rat", "the capital of an accented letter is not its own");
   assert(texts.cut("kő és víz", 2) == "kő");
 }
+
+// A text may name the form a value takes, by the grammar of the
+// language; a form the language has no rule for leaves the text as it is.
+fun testATextNamesTheFormOfAValue() {
+  var bat = texts.line("monster.bat.name", [=]);
+  assert(texts.fill("seen.monster", [name = bat]) == "A bat.", "the text does not give its value the form it names: %(texts.fill("seen.monster", [name = bat]))");
+  assert(texts.fill("seen.monster", [name = texts.line("monster.eel.name", [=])]) == "An eel.");
+  assert(texts.form("goblin", "the") == "the goblin" and texts.form("goblin", "many") == "goblins" and texts.form("goblin", "accusative") == "goblin");
+}

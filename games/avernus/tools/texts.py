@@ -63,7 +63,7 @@ def tables(source):
     found = {}
     for match in re.finditer(r"^def (\w+) = \[", source, re.M):
         name = match.group(1)
-        if name in ("LANGUAGES", "ORDER", "CAPITALS"):
+        if name in ("LANGUAGES", "ORDER", "CAPITALS", "ENGLISH", "GRAMMARS"):
             continue
         paths, stack, i = {}, [], match.end()
         while True:
@@ -186,7 +186,7 @@ def main():
                 used.add(path)
                 if isinstance(english[path], list):
                     continue
-                wanted = set(re.findall(r"\{(\w+)\}", english[path]))
+                wanted = set(re.findall(r"\{(?:\w+ )*(\w+)\}", english[path]))
                 given = set(names(source, source.index("[", end))) if match.group(1) not in ("get", "has") else set()
                 # (A {Name} with a capital is the value `name`: texts.fill.)
                 given |= {name[:1].upper() + name[1:] for name in given}
@@ -213,7 +213,7 @@ def main():
                         problems.append(f"{where}:{line}: no text fits {shape + form}")
                     for path in hits:
                         used.add(path)
-                        wanted = set(re.findall(r"\{(\w+)\}", english[path]))
+                        wanted = set(re.findall(r"\{(?:\w+ )*(\w+)\}", english[path]))
                         if wanted - given - more:
                             problems.append(f"{where}:{line}: {path} is given no {', '.join(sorted(wanted - given - more))}")
         for match in re.finditer(r'texts\.dress\(\w+, "(\w+)"\)', source):
@@ -231,7 +231,7 @@ def main():
         for path, text in paths.items():
             if path not in english:
                 problems.append(f"texts.nox: {name} has {path}, which English lacks")
-            elif isinstance(text, str) and set(re.findall(r"\{(\w+)\}", text)) - set(re.findall(r"\{(\w+)\}", english[path])):
+            elif isinstance(text, str) and set(re.findall(r"\{(?:\w+ )*(\w+)\}", text)) - set(re.findall(r"\{(?:\w+ )*(\w+)\}", english[path])):
                 problems.append(f"texts.nox: {name} {path} has a name the English text lacks")
         for path, text in paths.items():
             odd = {c for one in (text if isinstance(text, list) else [text]) for c in one if ord(c) > 126 and c not in letters}
@@ -246,7 +246,7 @@ def main():
         for one in text if isinstance(text, list) else [text]:
             if one != one.strip():
                 problems.append(f"texts.nox: {path} begins or ends with a space")
-            if british.search(re.sub(r"\{\w+\}", "", one)):
+            if british.search(re.sub(r"\{[\w ]+\}", "", one)):
                 problems.append(f"texts.nox: {path} is not in American spelling")
             if re.search(r"\(?\b[a-z0-9]: ", one) or re.search(r"\b(f[0-9]+|esc|enter|tab)\b", one) and not path.startswith("help."):
                 problems.append(f"texts.nox: {path} names a key")
@@ -258,7 +258,7 @@ def main():
         group = groups.setdefault(path.split(".")[0], [0, 0])
         for one in text if isinstance(text, list) else [text]:
             group[0] += 1
-            group[1] += len(re.sub(r"\{\w+\}", "", one).split())
+            group[1] += len(re.sub(r"\{[\w ]+\}", "", one).split())
     for group, (count, words) in sorted(groups.items(), key=lambda item: -item[1][1]):
         print(f"{group:10} {count:4} texts {words:5} words")
     print(f"{'all':10} {sum(g[0] for g in groups.values()):4} texts {sum(g[1] for g in groups.values()):5} words")

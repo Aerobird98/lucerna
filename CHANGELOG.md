@@ -5,6 +5,12 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.168.0 (2026-12-21)
+
+- Avernus: a language brings its grammar (`texts.GRAMMARS`): what each form does to a text of it. The forms the game names (`a`, `the`, `many`, `does`) were English functions in the middle of the texts' own code; now they are English's rules, and a language is free in what a form does (one it has no rule for leaves the text as it is).
+- Avernus: a text may name the form a value takes, with the forms before the name: `{a Name}`, and for a language with cases something like `{the accusative target}`. So a text of another language chooses the forms its own sentence needs, where the code cannot know them. A text is filled in one pass.
+- Nothing reads otherwise in English (`tests/screens.txt` and the counts of 24 games are the same).
+
 ## 0.167.0 (2026-12-21)
 
 - Engine: `screen.letter(character, drawn)`: a cell with the character is drawn with the glyph of the other, for a letter a font keeps in the cell of another character. The grid holds the letter itself.
