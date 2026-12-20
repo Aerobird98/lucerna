@@ -719,7 +719,7 @@ def SCREENS = [
       "q", "escape" { leave(); }
     }
     return;
-  }, small = true, map = true, draw = fun(at) { ui.ending(game, menu, shape.sidebar + shape.width \ 2, shape.top + shape.height \ 2); }],
+  }, small = true, map = true, draw = fun(at) { ui.ending(now(), menu, shape.sidebar + shape.width \ 2, shape.top + shape.height \ 2); }],
   title = [key = fun(name) {
     match name {
       "c" { if saved { menu = nil; } }
@@ -800,21 +800,22 @@ def SCREENS = [
       "q" { leave(); }
     }
     return;
-  }, small = true, draw = fun(at) { ui.pause(game, menu, at.middle - 12, math.max(1, (shape.rows - ui.height(2, if #texts.ORDER > 1 { 9 } else { 8 })) \ 2), 24, sounds.enabled(), sounds.tunes(), sizeChosen()); }],
+  }, small = true, draw = fun(at) { ui.pause(menu, at.middle - 12, math.max(1, (shape.rows - ui.height(2, if #texts.ORDER > 1 { 9 } else { 8 })) \ 2), 24, sounds.enabled(), sounds.tunes(), sizeChosen()); }],
   sheet = [key = fun(name) {
-    var who = menu.who;
     if name == "escape" or name == "c" { menu = nil; }
     // A monster's has a line that fights it, while it is there to fight.
-    if name == "f" and who != nil and who != game.hero {
+    if name == "f" and type(menu.who) == "number" {
+      var list = game->visible();
+      var who = if menu.who < #list { list[menu.who] } else { nil };
       menu = nil;
-      if who->alive() and game->sees(who) { game->fight(who); }
+      if who != nil { game->fight(who); }
     }
     return;
-  }, draw = fun(at) { ui.sheet(game, menu, at.left, at.top, at.width); }],
+  }, draw = fun(at) { ui.sheet(now(), menu, at.left, at.top, at.width); }],
   log = [key = fun(name) {
     if name == "escape" or name == "m" { menu = nil; }
     return;
-  }, draw = fun(at) { ui.messages(game, menu, at.left, at.top, at.width); }],
+  }, draw = fun(at) { ui.messages(now(), menu, at.left, at.top, at.width); }],
   help = [key = fun(name) {
     // A command chosen from the list is done, as its key does it.
     if name == "escape" {
@@ -834,7 +835,7 @@ def SCREENS = [
   moves = [key = fun(name) {
     movesKey(name);
     return;
-  }, draw = fun(at) { ui.moves(game, menu, at.left, at.top, at.width); }],
+  }, draw = fun(at) { ui.moves(now(), menu, at.left, at.top, at.width); }],
   item = [back = "pack", key = fun(name) {
     var item = pack()[menu.slot];
     match name {
@@ -997,17 +998,11 @@ fun key(name) {
     var list = game->visible()[:ui.LISTED];
     var which = name[6:];
     if which == "level" {
-      // The traps found are counted once, as the sheet opens.
-      var map = game.level;
-      var traps = 0;
-      for index, kind in map.traps {
-        if map->tile(index % map.width, index \ map.width) == level.TRAP { traps += 1; }
-      }
-      menu = [mode = "sheet", who = nil, traps = traps];
+      menu = [mode = "sheet", who = nil];
     } else if which == "hero" {
-      menu = [mode = "sheet", who = hero];
+      menu = [mode = "sheet", who = "hero"];
     } else if num(which) < #list {
-      menu = [mode = "sheet", who = list[num(which)]];
+      menu = [mode = "sheet", who = num(which)];
     }
     return;
   }
@@ -1058,7 +1053,7 @@ fun key(name) {
     "pack" { menu = [mode = "pack", page = 0]; }
     "throw" { menu = [mode = "throw", page = 0]; }
     "messages" { menu = [mode = "log", page = 0]; }
-    "sheet" { menu = [mode = "sheet", who = hero]; }
+    "sheet" { menu = [mode = "sheet", who = "hero"]; }
     "moves" { menu = [mode = "moves", page = 0]; }
     "move1" { useMove(if #hero.slots > 0 { hero.slots[0] } else { nil }); }
     "move2" { useMove(if #hero.slots > 1 { hero.slots[1] } else { nil }); }
@@ -1345,7 +1340,7 @@ fun draw() {
   if pointer != nil and not aiming { put(pointer.x, pointer.y, nil, nil, palette.indigo0); }
   // The effects of the turn loop show where the view has their cells.
   if not catching { shown->draw(); }
-  ui.latest(game.log, shape.sidebar + 1, 0, shape.width - 2, shape.log);
+  ui.latest(now(), shape.sidebar + 1, 0, shape.width - 2, shape.log);
   var description = if pointer != nil { describe(pointer.x, pointer.y) } else { "" };
   var mode = if menu != nil { menu.mode } else { nil };
   // The commands: lines at the bottom of the sidebar on the desk, big
@@ -1367,7 +1362,7 @@ fun draw() {
     front.draw([left = left, top = top, width = width, middle = middle, description = description]);
   }
   // The end of a game that is watched again has no choices of its own.
-  if (game.over or game.won) and menu == nil { ui.ending(game, nil, shape.sidebar + shape.width \ 2, shape.top + shape.height \ 2); }
+  if (game.over or game.won) and menu == nil { ui.ending(now(), nil, shape.sidebar + shape.width \ 2, shape.top + shape.height \ 2); }
   if simulation != nil {
     ui.waiting(texts.fill("screen.unwatched", [game = #simulation.played + 1, games = simulation.games]), shape.sidebar, shape.top + shape.height \ 2, shape.width, #simulation.played, simulation.games);
   } else if game.restoring and mode == nil {
@@ -1379,7 +1374,7 @@ fun draw() {
       var all = if game.seekDepth != nil { #game.replay - game.seekFrom } else { game.seek - game.seekFrom };
       ui.waiting(text, shape.sidebar, shape.top + shape.height \ 2, shape.width, math.max(0, game.next - game.seekFrom), math.max(1, all));
     }
-    ui.replayBar(game, shape.sidebar, shape.rows - 1, shape.width, WATCH_STEPS[WATCH_SPEED] / WATCH_STEPS[game.speed]);
+    ui.replayBar([all = #game.replay, next = game.next, seek = game.seek, seekDepth = game.seekDepth, paused = game.paused, depth = game.level.depth, turns = game.hero.turns], shape.sidebar, shape.rows - 1, shape.width, WATCH_STEPS[WATCH_SPEED] / WATCH_STEPS[game.speed]);
   }
   ui.focusDraw();
 }
