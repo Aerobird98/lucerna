@@ -35,22 +35,47 @@
 // event is in sounds.nox), and a trap sprung or
 // an alarm rung says where: x, y.
 
-// What is counted, to measure the game by (see sim.nox): the event, and
-// the line it is counted under. {who} is the hero or the actor's breed,
-// {side} the hero or any monster, the rest is what the event tells.
+// What is counted (Game.tally), for the deeds, for the numbers of a game
+// and to measure the game by (see sim.nox): the event, and what of it a
+// count is kept apart by, in order. `who` is the hero or the key of the
+// actor's breed, `side` the hero or any monster, the rest is what the
+// event tells: an actor there is counted as `who` is, a line (see
+// texts.line) by the path of its text. A count is kept under the event
+// and these, a "/" between: "uses/hero/potion/healing". They are keys,
+// never words: whoever shows a count puts it into words.
 def COUNTS = [
-  level = "level {depth}", mood = "mood {mood}", machine = "machine {name}",
-  search = "hero searches", found = "{what} found",
-  uses = "{who} uses {category} {name}", throw = "{who} throws {category}", shoot = "{who} shoots {ammo}",
-  makes = "{who} makes {move}", afflicted = "{who} is {condition}", inflicts = "{who} inflicts with {kind}",
-  strikes = "{who} strikes with {suffix}", works = "{who} has {suffix} work", pricks = "{who} pricks with spikes",
-  deed = "deed {deed}", dies = "{who} dies", changed = "{who} is changed", sinks = "{who} goes down", robbed = "{who} loses to the water",
-  barrel = "barrel: {holds}", chest = "{chest}", chestTrap = "chest trap: {trap}",
-  sprung = "trap springs: {trap}", stepped = "floor trap springs: {trap} ({side})", pod = "{herb} pod bursts ({side})",
-  clears = "barricade cleared ({side})", corrodes = "{who} has its {category} corrode", scorched = "fire ends a {category} on the floor",
-  singed = "{who} loses a {category} to fire", conducts = "lightning runs through water", scalded = "{who} is scalded",
-  washed = "{who} is washed of {condition}", drowns = "{who} goes under in deep water"
+  level = ["depth"], mood = ["mood"], machine = ["name"],
+  search = ["who"], found = ["what"], unlock = ["who", "what"], learns = ["who", "move"], eat = ["who"],
+  uses = ["who", "category", "kind"], throw = ["who", "category"], shoot = ["who", "ammo"],
+  makes = ["who", "move"], afflicted = ["who", "condition"], inflicts = ["who", "kind"],
+  strikes = ["who", "suffix"], works = ["who", "suffix"], pricks = ["who"],
+  deed = ["deed"], dies = ["who", "by"], changed = ["who"], sinks = ["who"], robbed = ["who"],
+  barrel = ["holds"], chest = ["lock"], chestTrap = ["trap"],
+  sprung = ["trap"], stepped = ["trap", "side"], pod = ["herb", "side"],
+  clears = ["side"], corrodes = ["who", "category"], scorched = ["category"],
+  singed = ["who", "category"], conducts = [], scalded = ["who"],
+  washed = ["who", "condition"], drowns = ["who"]
 ];
+def BETWEEN = "/";
+
+// How many there are in a tally of an event, of those only whose parts
+// are as `wanted` says ([who = "hero"]; nil: of all).
+fun counted(tally, what, wanted) {
+  var parts = COUNTS[what];
+  var all = 0;
+  for key, count in tally {
+    var values = key->split(BETWEEN);
+    if values[0] != what { continue; }
+    var fits = true;
+    if wanted != nil {
+      for at, part in parts {
+        if wanted[part] != nil and wanted[part] != values[at + 1] { fits = false; }
+      }
+    }
+    if fits { all += count; }
+  }
+  return all;
+}
 
 def LISTENERS = [];
 
@@ -65,15 +90,26 @@ fun tell(game, what, actor, about) {
 
 // The count of it, if it is counted.
 listen(fun(game, what, actor, about) {
-  var line = if what != nil { COUNTS[what] } else { nil };
-  if line == nil { return; }
-  if actor != nil {
-    line = line->replace("{who}", game->who(actor))->replace("{side}", if actor->heroic() { "hero" } else { "monster" });
+  var parts = if what != nil { COUNTS[what] } else { nil };
+  if parts == nil { return; }
+  var key = what;
+  for part in parts {
+    var value = if part == "who" {
+      actor
+    } else if part == "side" {
+      if actor != nil and actor->heroic() { "hero" } else { "monster" }
+    } else if about != nil {
+      about[part]
+    } else {
+      nil
+    };
+    key ..= BETWEEN .. match type(value) {
+      "object" { game->who(value) }
+      "map" { value.words or value.key }
+      "nil" { "none" }
+    } else { "%(value)" };
   }
-  if about != nil {
-    for name, value in about { line = line->replace("{" .. name .. "}", "%(value)"); }
-  }
-  game->count(line);
+  game->count(key);
 });
 
-return [COUNTS = COUNTS, listen = listen, tell = tell];
+return [COUNTS = COUNTS, counted = counted, listen = listen, tell = tell];

@@ -130,13 +130,15 @@ fun deeds() {
 }
 
 // The games ever ended, in numbers: [games, won, deepest, causes = [the
-// path of a text = [count, by]]], `by` what ended a game as the game
-// said it (a line: see texts.line). (A tally kept in words, as it was
+// path of a text = [count, by]], counts = how often what came up in
+// them all, as a game's tally has it (events.COUNTS)], `by` what ended a
+// game as the game said it (a line: see texts.line). (A tally kept in words, as it was
 // before, is let go.)
 fun record() {
   var all = read(RECORD);
   if type(all) != "map" { all = [games = 0, won = 0, deepest = 0]; }
   if type(all.causes) != "map" { all.causes = [=]; }
+  if type(all.counts) != "map" { all.counts = [=]; }
   all.killers = nil;
   return all;
 }
@@ -147,6 +149,7 @@ fun ended(game, about, won) {
   var all = record();
   all.games = (all.games or 0) + 1;
   all.deepest = math.max(all.deepest or 0, game.level.depth);
+  for what, count in game.tally { all.counts[what] = (all.counts[what] or 0) + count; }
   if won {
     all.won = (all.won or 0) + 1;
   } else {

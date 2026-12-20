@@ -12,43 +12,38 @@ import events;
 import math;
 import items;
 import level;
-import monsters;
 import texts;
 
-// The key of an actor's breed, or nil for the hero.
-fun kin(actor) {
-  for key, breed in monsters.BREEDS { if breed == actor.breed { return key; } }
-  return nil;
-}
-
 // What is noted for the deeds, by event: fun(game, actor, about, noted).
+// (How often a thing came up is not noted: it is counted, for all who
+// ask, in the game's tally. See events.COUNTS and `count` below.)
 def NOTES = [
   throw = fun(game, actor, about, noted) { if actor == game.hero { noted.loosed = game.hero.turns; } },
   shoot = fun(game, actor, about, noted) { if actor == game.hero { noted.loosed = game.hero.turns; } },
-  uses = fun(game, actor, about, noted) { if actor == game.hero and about.name == items.KINDS.healing.name { noted.healed = true; } },
   pod = fun(game, actor, about, noted) {
     if actor != game.hero { return; }
-    noted.pods = (noted.pods or 0) + 1;
     if noted.herbs == nil { noted.herbs = []; }
     if not (about.herb in noted.herbs) { noted.herbs->push(about.herb); }
   },
-  dies = fun(game, actor, about, noted) { if about.by == game.hero and not actor->heroic() { noted.kills = (noted.kills or 0) + 1; } },
   wounded = fun(game, actor, about, noted) {
     if actor != game.hero { return; }
     noted.hurtAt = game.level.depth;
     if actor.hp > 0 { noted.lowest = math.min(noted.lowest or actor.hp, actor.hp); }
   },
-  unlock = fun(game, actor, about, noted) { if actor == game.hero and about != nil and about.door == true { noted.vaults = (noted.vaults or 0) + 1; } },
   makes = fun(game, actor, about, noted) { if actor == game.hero { noted.made = game.hero.turns; } },
   stepped = fun(game, actor, about, noted) { if actor != game.hero and game->sees(actor) { noted.sprang = game.hero.turns; } },
-  learns = fun(game, actor, about, noted) { if actor == game.hero { noted.moves = (noted.moves or 0) + 1; } },
-  found = fun(game, actor, about, noted) { if about.what == "secret door" { noted.doors = (noted.doors or 0) + 1; } },
   reflects = fun(game, actor, about, noted) { if actor == game.hero { noted.mirrored = about.caster; } },
   shatter = fun(game, actor, about, noted) { if about.by == game.hero { noted.shattered = game.hero.turns; } },
   notices = fun(game, actor, about, noted) { noted.noticedAt = game.level.depth; },
-  eat = fun(game, actor, about, noted) { if actor == game.hero { noted.eaten = (noted.eaten or 0) + 1; } },
   steals = fun(game, actor, about, noted) { if about.target == game.hero { noted.thief = actor; } }
 ];
+
+// How often the hero did a thing this game: the count of an event with
+// the hero in it, of those as `wanted` says.
+fun count(game, what, wanted) { return events.counted(game.tally, what, wanted); }
+
+// The monsters the hero killed.
+fun kills(game) { return count(game, "dies", [by = "hero"]) - count(game, "dies", [who = "hero", by = "hero"]); }
 
 // In the order they are listed to the player.
 def ORDER = ["halfway", "bottom", "escaped", "unmended", "trollslayer", "longarm", "fireworks", "thread", "gardener", "herbalist", "thinair", "fish", "locksmith", "seeker", "student", "taster", "scholar", "sage", "medicine", "vault", "unscathed", "trapper", "mirror", "stormcaller", "overboard", "alchemist", "unseen", "feast", "recovered", "conductor", "cooling"];
@@ -69,9 +64,9 @@ def DEEDS = [
   halfway = [on = "stairs", when = fun(game, actor, about, noted) { return about.depth >= 4; }],
   bottom = [on = "stairs", when = fun(game, actor, about, noted) { return about.depth >= 8; }],
   escaped = [on = "win", when = fun(game, actor, about, noted) { return true; }],
-  unmended = [on = "win", when = fun(game, actor, about, noted) { return noted.healed != true; }],
+  unmended = [on = "win", when = fun(game, actor, about, noted) { return count(game, "uses", [who = "hero", kind = "healing"]) == 0; }],
   trollslayer = [on = "dies", times = 5, when = fun(game, actor, about, noted) {
-    return about.by == game.hero and kin(actor) in ["troll", "marshtroll"];
+    return about.by == game.hero and not actor->heroic() and actor.breed.key in ["troll", "marshtroll"];
   }],
   longarm = [on = "dies", times = 5, when = fun(game, actor, about, noted) {
     return not actor->heroic() and about.by == game.hero and noted.loosed == game.hero.turns;
@@ -82,20 +77,20 @@ def DEEDS = [
   thread = [on = "wounded", when = fun(game, actor, about, noted) {
     return actor == game.hero and actor.hp > 0 and actor.hp <= 3;
   }],
-  gardener = [on = "pod", when = fun(game, actor, about, noted) { return (noted.pods or 0) >= 5; }],
+  gardener = [on = "pod", when = fun(game, actor, about, noted) { return count(game, "pod", [side = "hero"]) >= 5; }],
   herbalist = [on = "pod", when = fun(game, actor, about, noted) { return noted.herbs != nil and #noted.herbs >= #level.HERBS; }],
   thinair = [on = "hovers", when = fun(game, actor, about, noted) { return actor == game.hero and about.over == level.CHASM; }],
   fish = [on = "dives", when = fun(game, actor, about, noted) { return actor == game.hero; }],
-  locksmith = [on = "chest", times = 2, when = fun(game, actor, about, noted) { return actor == game.hero and about.chest == "chest: locked"; }],
-  seeker = [on = "found", when = fun(game, actor, about, noted) { return (noted.doors or 0) >= 10; }],
-  student = [on = "learns", when = fun(game, actor, about, noted) { return (noted.moves or 0) >= 3; }],
+  locksmith = [on = "chest", times = 2, when = fun(game, actor, about, noted) { return actor == game.hero and about.lock == "locked"; }],
+  seeker = [on = "found", when = fun(game, actor, about, noted) { return count(game, "found", [what = "door"]) >= 10; }],
+  student = [on = "learns", when = fun(game, actor, about, noted) { return count(game, "learns", [who = "hero"]) >= 3; }],
   taster = [on = "identified", when = fun(game, actor, about, noted) { return learned(game, ["potion"]); }],
   scholar = [on = "identified", when = fun(game, actor, about, noted) { return learned(game, ["scroll"]); }],
   sage = [on = "identified", when = fun(game, actor, about, noted) { return learned(game, ["potion", "scroll", "staff", "wand", "ring"]); }],
   medicine = [on = "dies", times = 3, when = fun(game, actor, about, noted) {
     return not actor->heroic() and about.by == game.hero and noted.made == game.hero.turns;
   }],
-  vault = [on = "unlock", when = fun(game, actor, about, noted) { return (noted.vaults or 0) >= 6; }],
+  vault = [on = "unlock", when = fun(game, actor, about, noted) { return count(game, "unlock", [who = "hero", what = "door"]) >= 6; }],
   // (The stairs are told of on the level they lead to.)
   unscathed = [on = "stairs", when = fun(game, actor, about, noted) {
     return about.depth - 1 >= 3 and noted.hurtAt != about.depth - 1;
@@ -120,7 +115,7 @@ def DEEDS = [
   unseen = [on = "stairs", when = fun(game, actor, about, noted) {
     return about.depth - 1 >= 3 and noted.noticedAt != about.depth - 1;
   }],
-  feast = [on = "eat", when = fun(game, actor, about, noted) { return (noted.eaten or 0) >= 5; }],
+  feast = [on = "eat", when = fun(game, actor, about, noted) { return count(game, "eat", [who = "hero"]) >= 5; }],
   recovered = [on = "dies", times = 2, when = fun(game, actor, about, noted) { return actor == noted.thief and about.by == game.hero; }]
 ];
 texts.dress(DEEDS, "deed");
@@ -158,22 +153,17 @@ events.listen(fun(game, what, actor, about) {
 });
 
 // A game in a few numbers, for its end: the lines to read, those that
-// are nothing left out. They come from what was
-// noted and from the counts the measuring keeps (Game.tally).
+// are nothing left out. They come from what was counted (Game.tally)
+// and, the one that is no count, from what was noted.
 fun sum(game) {
-  var counted = fun(start) {
-    var all = 0;
-    for name, count in game.tally { if name->starts(start) { all += count; } }
-    return all;
-  };
   var lines = [];
   var line = fun(count, text) { if count > 0 { lines->push(text); } };
-  var kills = game.noted.kills or 0;
-  var potions = counted("hero uses potion ");
-  var scrolls = counted("hero uses scroll ");
-  var secrets = counted("secret door found") + counted("floor trap found");
+  var slain = kills(game);
+  var potions = count(game, "uses", [who = "hero", category = "potion"]);
+  var scrolls = count(game, "uses", [who = "hero", category = "scroll"]);
+  var secrets = count(game, "found", nil);
   var lowest = game.noted.lowest or 0;
-  line(kills, texts.fill("ending.sum.kills", [count = kills]));
+  line(slain, texts.fill("ending.sum.kills", [count = slain]));
   line(potions, texts.fill("ending.sum.potions", [count = potions]));
   line(scrolls, texts.fill("ending.sum.scrolls", [count = scrolls]));
   line(secrets, texts.fill("ending.sum.secrets", [count = secrets]));
@@ -181,4 +171,4 @@ fun sum(game) {
   return lines;
 }
 
-return [DEEDS = DEEDS, ORDER = ORDER, sum = sum];
+return [DEEDS = DEEDS, ORDER = ORDER, kills = kills, sum = sum];
