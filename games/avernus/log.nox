@@ -6,12 +6,12 @@ import rules;
 
 def KEPT = rules.pace.messages;  // How many are kept to read again.
 
+// The kind of a message that names none: one that cries out ("!") is of
+// danger, by the rule of the texts (texts.md).
+fun tone(text) { return if #text > 0 and text[-1] == "!" { "danger" } else { nil }; }
+
 class Log {
   var lines = [];
-
-  // A message of the plain kind: one that cries out ("!") is of danger,
-  // by the rule of the texts (texts.md).
-  fun add(self, text) { self->note(text, if #text > 0 and text[-1] == "!" { "danger" } else { nil }); }
 
   // A message of a kind (a key of ui.TONES, or nil for a plain one). The
   // same again counts on the last line; the oldest goes when there are
@@ -32,4 +32,4 @@ class Log {
   }
 }
 
-return [Log = Log];
+return [Log = Log, tone = tone];

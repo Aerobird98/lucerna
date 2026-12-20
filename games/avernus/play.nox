@@ -645,7 +645,7 @@ class Game {
 
   // Good news of an actor: the hero's in the colour of it.
   fun cheer(self, text) {
-    self.log->note(text, "good");
+    self->note(text, "good");
     self->disturb();
   }
   fun glad(self, actor, you, it) {
@@ -703,17 +703,17 @@ class Game {
     // What lies on an altar is taken by a step of one's own, never in
     // passing by an autopilot or a monster.
     if careful and self.level->tile(item.x, item.y) == level.ALTAR {
-      if actor == self.hero { self.log->add(texts.fill("message.pickUp.altar", [name = name])); }
+      if actor == self.hero { self->mention(texts.fill("message.pickUp.altar", [name = name])); }
       return;
     }
     if not items.canCarry(actor, item) {
-      if actor == self.hero { self.log->add(texts.fill("message.pickUp.heavy", [name = name])); }
+      if actor == self.hero { self->mention(texts.fill("message.pickUp.heavy", [name = name])); }
       return;
     }
     // A careful step leaves what would slow the actor down; the player may
     // come back for it.
     if careful and items.burdens(actor, item) {
-      if actor == self.hero { self.log->add(texts.fill("message.pickUp.slow", [name = name])); }
+      if actor == self.hero { self->mention(texts.fill("message.pickUp.slow", [name = name])); }
       return;
     }
     var held = self->give(actor, item);
@@ -723,7 +723,7 @@ class Game {
     if place != nil { self->wear(actor, held); }
     if actor == self.hero {
       var burdened = if actor.load > actor.strength { texts.get("message.pickUp.burdened") } else { "" };
-      self.log->add(texts.sentences([texts.fill("message.pickUp.you", [item = held->name(self.lore), place = ui.label(actor.backpack->find(held))]), ready, burdened]));
+      self->mention(texts.sentences([texts.fill("message.pickUp.you", [item = held->name(self.lore), place = ui.label(actor.backpack->find(held))]), ready, burdened]));
       self->happen("pickup", actor, [item = held]);
     } else if self->sees(actor) {
       self->say(texts.fill("message.pickUp.it", [Actor = actor.Name, name = name]));
@@ -1871,7 +1871,7 @@ class Game {
     if self.level.depth == DEPTHS {
       self.won = true;
       self->finish();
-      self.log->note(texts.get("message.game.win"), "deed");
+      self->note(texts.get("message.game.win"), "deed");
       self.hero.pilot = nil;
       self->happen("win", nil, [turns = self.hero.turns]);
       return;
@@ -1924,8 +1924,19 @@ class Game {
   }
 
   fun say(self, text) {
-    self.log->add(text);
+    self->mention(text);
     self->disturb();
+  }
+
+  // The same, with no stop of the autopilot for it.
+  fun mention(self, text) { self->note(text, log.tone(text)); }
+
+  // A line for the hero to read, of a kind (see log.Log.note): the log
+  // keeps it, and it is told as it is said (`says`), for whoever shows
+  // or reads the game some other way.
+  fun note(self, text, kind) {
+    self.log->note(text, kind);
+    self->happen("says", nil, [text = text, kind = kind]);
   }
 
   // Anything worth the player's notice stops the autopilot, unless it is
@@ -2002,7 +2013,7 @@ class Game {
     var sight = math.max(1, math.ceil(hero.sight));
     // Word of a darkness walked into, once each time.
     var gloomy = self.level.dark->get(hero.x, hero.y) == 1;
-    if gloomy and not self.gloomy { self.log->add(texts.get("message.gloom")); }
+    if gloomy and not self.gloomy { self->mention(texts.get("message.gloom")); }
     self.gloomy = gloomy;
     self.light = self->lighting();
     self.view = rl.fov(self.level.opaque, hero.x, hero.y, FAR);

@@ -5,6 +5,11 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.145.0 (2026-12-20)
+
+- Avernus: the game can be played in words. `prose.nox` is a view with no picture and an input with no keys: it reads the game's world alone (`tools/layers.py` checks that it imports nothing of the rules), gives what was said since it last asked (`heard`), where the hero is and what it knows of around it in sentences (`look`), the commands open now (`offers`), and asks a command written as a line (`ask`: `walk e`, `rest`, `throw 2 12 4`, `use 2 at 12 4`, `use 2 on 3`), answering in a sentence why a line was not taken. It is no way to play yet: `prose_test.nox` plays in it, to prove that the world says all of the game (a line does what its action does, every command of the game has its line, a game of 300 lines plays the same twice and all its log was heard).
+- For that, what the game tells the hero is told as it is said: every line of the log goes through `Game.note(text, kind)` (`say`, `mention`, `cheer`), which also tells the event `says`. `Log.add` is gone (`log.tone(text)` gives the kind of a plain line). The things of the world have a `name`, as the hero knows them. Every frame of the checks' runs is the same as before.
+
 ## 0.144.0 (2026-12-20)
 
 - Avernus: keeping the game is an output of it, as showing and sounding it are. The new `saver.nox` hears what happens (`saves`, `kept`, `ends`, `deed`, `death`, `win`) and writes the files of the store, and reads them for `main.nox` (`saved`, `snapshot`, `past`, `gone`, `archive`, `forget`, `deeds`, `record`). `play.nox` and `deeds.nox` know of no file and import no `store` (the last two such debts in `tools/layers.py`); `play.past`, `play.archive`, `deeds.kept` and `deeds.record` are the saver's, and `ui.deedsScreen` is given what it lists. The files are the same byte for byte: four long runs leave the same store and show the same frames, and 24 unwatched games count the same.
