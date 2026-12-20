@@ -369,3 +369,16 @@ fun testTheHeroObeysOnlyWhatFits() {
   assert(hero->obey("walk", [1, 0, false]), "a step was refused");
   assert(hero.control.order is actions.Walk, "the order is not the step");
 }
+
+fun testWhatCannotBeDoneSaysWhy() {
+  var game = play.unwatched(3, nil);
+  var hero = game.hero;
+  game->outfit(hero, [["shortbow", 1], ["arrows", 8], ["firebolt", 1]]);
+  var why = fun(result) { return if result.ok { nil } else { result.why.key }; };
+  assert(why(game->use(hero, hero.quiver, nil)) == "message.item.inUse", "the arrows in the quiver were put there again");
+  assert(why(game->throw(hero, hero.weapon, hero.x + 1, hero.y)) == "message.item.throwInUse", "the weapon in hand was thrown");
+  assert(why(game->throw(hero, hero.backpack[-1], hero.x, hero.y)) == "message.command.where", "a thing was thrown at the hero's own cell");
+  var charges = hero.backpack[-1].charges;
+  assert(why(game->use(hero, hero.backpack[-1], [hero.x, hero.y])) == "message.command.where", "a staff was aimed at the hero's own cell");
+  assert(hero.backpack[-1].charges == charges and hero.backpack[-1].key == "firebolt", "a use refused cost a charge");
+}

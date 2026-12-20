@@ -278,7 +278,7 @@ fun testTheWorldSaysWhatTheSheetsShow() {
   hero.cooldowns[first] = hero.turns + 5;
   hero.watched = [=];
   for key, move in moves.MOVES { if key != first { hero.watched[key] = 2; } }
-  g->say("A line.");
+  g->say("message.hiss", [=]);
   var w = percept.Percept(g.level.width, g.level.height)->update(g);
   var sheet = w.facts.sheet;
   assert(sheet.weapon == hero.weapon->name(g.lore) and sheet.damage[1] == hero.damage[1], "the weapon is not said");
@@ -289,7 +289,7 @@ fun testTheWorldSaysWhatTheSheetsShow() {
   assert(known.places == moves.SLOTS and known.known[0].name == moves.MOVES[first].name and known.known[0].about == moves.MOVES[first].yours, "the move is not named");
   assert(#known.watched > 0 and known.watched[0].seen == 2 and known.watched[0].key != first, "the moves seen are not said");
   assert(known.watched[0].learn == moves.MOVES[known.watched[0].key].learn and #known.watched[0].name > 0, "a move seen is not named");
-  assert(w.facts.said[-1].text == "A line." and w.facts.said[-1].count == 1, "the log is not said");
+  assert(w.facts.said[-1].text == texts.get("message.hiss") and w.facts.said[-1].count == 1, "the log is not said");
   assert(w.facts.end == nil, "a game that goes on has ended");
   assert(w.facts.place.traps == 0 and type(w.facts.place.stairs) == "bool", "the level's sheet is not said");
   assert(w.facts.place.ambience == level.MOODS[g.level.mood].ambience and not w.facts.place.onStairs, "the place is not said as it sounds");
@@ -358,9 +358,9 @@ fun testKnownHarmIsSaidBeforeAStep() {
   assert(one->harm(g, hero.x + 1, hero.y) == nil and one->harm(g, -1, 0) == nil, "bare floor or no cell harms");
   map->setTile(hero.x - 1, hero.y, level.TRAP);
   map.traps[hero.y * map.width + hero.x - 1] = "fire";
-  assert(one->harm(g, hero.x - 1, hero.y) == texts.get("message.walk.trap"), "a trap found is not warned of");
+  assert(one->harm(g, hero.x - 1, hero.y).key == "message.walk.trap", "a trap found is not warned of");
   map.fire[hero.y * map.width + hero.x + 1] = 3;
-  assert(one->harm(g, hero.x + 1, hero.y) == texts.get("message.walk.harm"), "fire in sight is not warned of");
+  assert(one->harm(g, hero.x + 1, hero.y).key == "message.walk.harm", "fire in sight is not warned of");
   // Not from within the same harm, nor where one stands to fight.
   map.fire[hero.y * map.width + hero.x] = 3;
   assert(one->harm(g, hero.x + 1, hero.y) == nil, "a hero in the fire is warned of fire");

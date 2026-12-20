@@ -7,6 +7,7 @@ import actions;
 import monsters;
 import level;
 import rules;
+import texts;
 
 // A game played as main.nox plays it, through its session, and its world
 // in words.
@@ -119,9 +120,9 @@ fun testALineThatDoesNotFitSaysWhy() {
 fun testWhatIsSaidIsHeard() {
   var table = Table(room());
   table.told->heard();
-  table.game->say("A line.");
-  table.game->cheer("Good news.");
-  assert("%(table.told->heard())" == "%(["A line.", "Good news."])", "not heard as said");
+  table.game->say("message.hiss", [=]);
+  table.game->cheer("message.game.back", [=]);
+  assert("%(table.told->heard())" == "%([texts.get("message.hiss"), texts.get("message.game.back")])", "not heard as said");
   assert(#table.told->heard() == 0, "heard twice");
 }
 
@@ -192,10 +193,10 @@ fun testAGameIsPlayedByLinesAlone() {
 fun testAPlaceInThePackIsCalledByItsNumber() {
   var table = Table(room());
   table.told->heard();
-  table.game->placed("You now have a thing ({place}).", nil, 2);
-  assert("%(table.told->heard())" == "%(["You now have a thing (2)."])", "the place is not called by its number");
+  table.game->put(texts.line("message.pickUp.you", [item = "a thing", place = "{place}"]), nil, 2);
+  assert("%(table.told->heard())" == "%([texts.fill("message.pickUp.you", [item = "a thing", place = 2])])", "the place is not called by its number");
   // The log keeps the line as it was said, and two places are two lines.
-  table.game->placed("You now have a thing ({place}).", nil, 3);
+  table.game->put(texts.line("message.pickUp.you", [item = "a thing", place = "{place}"]), nil, 3);
   var lines = table.game.log.lines;
   assert(lines[-1].place == 3 and lines[-2].place == 2 and lines[-1].count == 1, "two places were counted as one line");
 }

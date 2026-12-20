@@ -35,7 +35,6 @@ import monsters;
 import items;
 import terrain;
 import rules;
-import texts;
 
 // The Type Object pattern: a machine is data, build works for every one.
 def BLUEPRINTS = [
@@ -474,10 +473,10 @@ fun spring(game, item) {
   if #near == 0 { return; }
   if trap.fire == true {
     for cell in near { terrain.ignite(game, cell[0], cell[1]); }
-    game->say(texts.get("message.altar.fire"));
+    game->say("message.altar.fire", [=]);
   } else {
     for cell in near { terrain.release(game, trap.gas, cell[0], cell[1], trap.volume / #near); }
-    game->say(texts.fill("message.altar.gas", [gas = terrain.GASES[trap.gas].name]));
+    game->say("message.altar.gas", [gas = terrain.GASES[trap.gas].name]);
   }
 }
 

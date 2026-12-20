@@ -65,7 +65,10 @@ check of them, `tools/texts.py` checks.
    is: `{item}`, `{depth}`.
 4. Ask for it with `texts.get(path)` or `texts.fill(path, [name =
    value])`, the path written out where it is asked for, so that the
-   check finds it.
+   check finds it. A line of the log is not put into words where it is
+   said: the game says its path and its values (`game->say(path,
+   [name = value])`, or `texts.line(path, values)` for a line handed
+   on, as the reason an action fails with).
 5. Run `python3 games/avernus/tools/texts.py`.
 
 ## Colours of the messages

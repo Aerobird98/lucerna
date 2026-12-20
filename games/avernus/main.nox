@@ -294,11 +294,6 @@ fun look(x, y) {
 }
 
 fun throwAt(x, y) {
-  var hero = current.game.hero;
-  if x == hero.x and y == hero.y {
-    current.game->say(texts.get("message.command.where"));
-    return;
-  }
   if menu.move != nil {
     send("move", [menu.move, x, y]);
   } else if menu.cast {
@@ -306,7 +301,10 @@ fun throwAt(x, y) {
   } else {
     send("throw", [menu.slot, x, y]);
   }
-  menu = nil;
+  // (The hero's own cell is no aim, as the game then says: the aiming
+  // goes on.)
+  var hero = now().facts.hero;
+  if x != hero.x or y != hero.y { menu = nil; }
 }
 
 // Makes a move in use: at once, or after aiming. A move that works by
@@ -314,16 +312,16 @@ fun throwAt(x, y) {
 fun useMove(key) {
   var hero = current.game.hero;
   if key == nil {
-    current.game->say(texts.get("message.move.emptySlot"));
+    current.game->say("message.move.emptySlot", [=]);
     return;
   }
   var move = moves.MOVES[key];
   if move.when != "sees" {
-    current.game->say(texts.fill("message.move.byItself", [Move = texts.capital(move.name)]));
+    current.game->say("message.move.byItself", [Move = texts.capital(move.name)]);
     return;
   }
   if not moves.ready(hero, key) {
-    current.game->say(texts.fill("message.move.notYet", [verb = move.verb]));
+    current.game->say("message.move.notYet", [verb = move.verb]);
     return;
   }
   if move.aim == nil {
@@ -349,7 +347,7 @@ fun movesKey(name) {
   var key = known[i];
   // (An action like any other: a saved game plays it again.)
   if not (key in hero.slots) and #hero.slots >= moves.SLOTS {
-    current.game->say(texts.fill("message.move.full", [slots = moves.SLOTS]));
+    current.game->say("message.move.full", [slots = moves.SLOTS]);
   } else {
     send("slot", [key]);
   }
@@ -593,24 +591,14 @@ def SCREENS = [
           menu = [mode = item.asks, scroll = menu.slot, page = 0];
           return;
         }
-        if item.using == "inQuiver" {
-          current.game->say(texts.get("message.item.inUse"));
-        } else {
-          send("use", [menu.slot, item.target]);
-        }
+        send("use", [menu.slot, item.target]);
         menu = nil;
       }
       "d" {
         send("drop", [menu.slot]);
         menu = nil;
       }
-      "t" {
-        if item.worn {
-          current.game->say(texts.get("message.item.throwInUse"));
-        } else {
-          menu = aim(menu.slot);
-        }
-      }
+      "t" { menu = aim(menu.slot); }
     }
     return;
   }, draw = fun(at) { ui.pack(now(), menu, at.left, at.top, at.width); }],
@@ -618,13 +606,7 @@ def SCREENS = [
     fromPack(name, fun(slot, item) { menu = [mode = "item", slot = slot, page = menu.page]; });
   }, draw = fun(at) { ui.pack(now(), menu, at.left, at.top, at.width); }],
   throw = [key = fun(name) {
-    fromPack(name, fun(slot, item) {
-      if item.worn {
-        current.game->say(texts.get("message.item.throwInUse"));
-      } else {
-        menu = aim(slot);
-      }
-    });
+    fromPack(name, fun(slot, item) { menu = aim(slot); });
   }, draw = fun(at) { ui.pack(now(), menu, at.left, at.top, at.width); }],
   identify = [key = fun(name) {
     fromPack(name, fun(slot, item) {
@@ -766,7 +748,7 @@ fun key(name) {
     var harm = current.known->harm(current.game, x, y);
     if harm != nil and (warned == nil or warned[0] != x or warned[1] != y or warned[2] != hero.turns) {
       warned = [x, y, hero.turns];
-      current.game->say(harm);
+      current.game->voice(harm);
       return;
     }
     send("walk", [move[0], move[1], false]);
@@ -811,7 +793,7 @@ fun key(name) {
       } else if #near > 0 {
         send("fight", [near[0].x, near[0].y]);
       } else {
-        current.game->say(texts.get("message.command.nothing"));
+        current.game->say("message.command.nothing", [=]);
       }
     }
     "next" {

@@ -274,15 +274,15 @@ class Slot {
   fun init(self, key) { self.key = key; }
   fun perform(self, game, actor) {
     var move = MOVES[self.key];
-    if move == nil or not (self.key in actor.moves) { return turn.fail(texts.get("message.move.unknown")); }
+    if move == nil or not (self.key in actor.moves) { return turn.fail(texts.line("message.move.unknown", [=])); }
     if self.key in actor.slots {
       actor.slots = for other in actor.slots { if other != self.key { other } };
-      if actor->heroic() { game->say(texts.fill("message.move.off", [move = move.name])); }
+      if actor->heroic() { game->say("message.move.off", [move = move.name]); }
     } else if #actor.slots >= SLOTS {
-      return turn.fail(texts.fill("message.move.full", [slots = SLOTS]));
+      return turn.fail(texts.line("message.move.full", [slots = SLOTS]));
     } else {
       actor.slots->push(self.key);
-      if actor->heroic() { game->say(texts.fill("message.move.on", [move = move.name])); }
+      if actor->heroic() { game->say("message.move.on", [move = move.name]); }
     }
     return turn.free();
   }
@@ -333,11 +333,11 @@ class Make {
   }
   fun perform(self, game, actor) {
     var move = MOVES[self.key];
-    if move == nil or not (self.key in actor.slots) or move.when != "sees" { return turn.fail(texts.get("message.move.cannot")); }
-    if not ready(actor, self.key) { return turn.fail(texts.fill("message.move.notYet", [verb = move.verb])); }
+    if move == nil or not (self.key in actor.slots) or move.when != "sees" { return turn.fail(texts.line("message.move.cannot", [=])); }
+    if not ready(actor, self.key) { return turn.fail(texts.line("message.move.notYet", [verb = move.verb])); }
     var action = nil;
-    if move.shoots == true and items.loaded(actor) == nil { return turn.fail(texts.get("message.item.noBow")); }
-    if move.staff == true and items.staffOf(actor) == nil { return turn.fail(texts.get("message.move.noStaff")); }
+    if move.shoots == true and items.loaded(actor) == nil { return turn.fail(texts.line("message.item.noBow", [=])); }
+    if move.staff == true and items.staffOf(actor) == nil { return turn.fail(texts.line("message.move.noStaff", [=])); }
     if move.aim == "far" {
       if level.steps(actor.x, actor.y, self.x, self.y) >= 2 and game->clearShot(actor, self.x, self.y) and (move.reach == nil or level.steps(actor.x, actor.y, self.x, self.y) <= move.reach) {
         action = if move.shoots == true { Shoot(self.x, self.y) } else if move.staff == true { Overcharge(self.x, self.y) } else if move.gas != nil { Breathe(self.key, self.x, self.y) } else { Cast(self.key, self.x, self.y) };
@@ -354,7 +354,7 @@ class Make {
       // the hero.
       action = if actor->heroic() { Howl(actor.x, actor.y) } else { Howl(self.x, self.y) };
     }
-    if action == nil { return turn.fail(texts.fill("message.move.notThere", [verb = move.verb])); }
+    if action == nil { return turn.fail(texts.line("message.move.notThere", [verb = move.verb])); }
     if move.wait != nil { actor.cooldowns[self.key] = actor.turns + move.wait; }
     witness(game, actor, self.key);
     return turn.instead(action);

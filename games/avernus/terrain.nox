@@ -377,7 +377,7 @@ fun explode(game, i) {
   // Whom it lives through it hurls a step away from where it began:
   // into a chasm, water or fire as well.
   for actor in hurled { game->drag(actor, [x = origin[0], y = origin[1]], false, rules.terrain.blastPush); }
-  game->say(if #lit > 0 { texts.get("message.explosion.seen") } else { texts.get("message.explosion.heard") });
+  game->say(if #lit > 0 { "message.explosion.seen" } else { "message.explosion.heard" }, [=]);
   game->happen("explode", nil, [cells = lit]);
 }
 
@@ -410,7 +410,7 @@ fun scorch(game, x, y) {
     game->shatter(nil, one, x, y, 0);
     return;
   }
-  if game.seen->get(x, y) == 1 { game->say(texts.fill("message.item.burnsUp", [Item = texts.capital(one->name(game.lore))])); }
+  if game.seen->get(x, y) == 1 { game->say("message.item.burnsUp", [Item = texts.capital(one->name(game.lore))]); }
 }
 
 // Fire on an actor reaches its backpack: now and then one thing there

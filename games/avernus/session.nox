@@ -91,7 +91,7 @@ class Session {
     if saved == nil { return self->begin(nil); }
     if saved == false {
       var fresh = self->begin(nil);
-      fresh->say(texts.get("message.game.otherVersion"));
+      fresh->say("message.game.otherVersion", [=]);
       return fresh;
     }
     return self->made(fun() {
@@ -113,7 +113,7 @@ class Session {
   // A replay of the game from its start, to watch.
   fun watchReplay(self) {
     var replay = self->watchFrom(self.game, 0);
-    replay->say(texts.get("message.game.replay"));
+    replay->say("message.game.replay", [=]);
     return replay;
   }
 
@@ -123,7 +123,7 @@ class Session {
     var kept = saver.gone(one.id);
     if kept == nil { return false; }
     var replay = self->watchFrom([watching = true, replay = kept.actions, snapshots = [=], seed = kept.seed, start = kept.start, speed = WATCH_SPEED], 0);
-    replay->say(texts.get("message.game.replay"));
+    replay->say("message.game.replay", [=]);
     return true;
   }
 
@@ -283,7 +283,7 @@ class Session {
       if self->replayDone() or game.over or game.won {
         game.restoring = false;
         game.replay = nil;
-        game->say(texts.get("message.game.back"));
+        game->say("message.game.back", [=]);
         if self.backed {
           self.backed = false;
           return true;
