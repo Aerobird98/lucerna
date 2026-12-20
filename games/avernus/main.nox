@@ -24,6 +24,7 @@ import play;
 import events;
 import percept;
 import saver;
+import settings;
 import sights;
 import view;
 import backdrop;
@@ -40,14 +41,9 @@ def VERSION = play.VERSION;
 def THROW_RANGE = play.THROW_RANGE;
 def WATCH_SPEED = play.WATCH_SPEED;
 def UNIT = 8;                        // Pixels of a cell of the sheet.
-def LAYOUT = "avernus.layout";       // The layout chosen, kept between games.
-def SIZE = "avernus.size";           // How large the cells are, where the player chose (see sizes).
 def START = "avernus.start";         // How a game to try things out begins (see begin).
 def SIM = "avernus.sim";             // Asks for games played unwatched (see sim.nox),
 def REPORT = "avernus.report";       // and what came of them.
-def SOUND = "avernus.sound";         // "off" where the player wants no sounds.
-def LANGUAGE = "avernus.language";   // The language chosen: a key of texts.LANGUAGES.
-def MUSIC = "avernus.music";         // Where music plays: a line of sounds.MUSIC.
 def WATCH_STEPS = rules.pace.watch;  // Seconds between two
 // actions of a replay, slowest to fastest;
 def RESTORE_STEPS = rules.pace.restore;         // Actions played again a frame, restoring.
@@ -72,9 +68,7 @@ fun lay(input, cols, rows, scale, own) {
 
 // The size chosen, a whole number, or nil.
 fun sizeChosen() {
-  var text = store.read(SIZE);
-  var size = nil;
-  if text != nil { try { size = json.decode(text); } else e { size = nil; } }
+  var size = settings.get("size");
   return if type(size) == "number" and size >= 1 { math.floor(size) } else { nil };
 }
 
@@ -127,19 +121,19 @@ fun resized() {
   var all = sizes();
   var at = all->find(sizeChosen());
   var next = all[((if at == nil { 0 } else { at }) + 1) % #all];
-  if next == nil { store.remove(SIZE); } else { store.write(SIZE, "%(next)"); }
+  settings.set("size", next);
   arrange(ui.arranged().name, false);
   game->look();
   if menu != nil and menu.page != nil { menu.page = 0; }
 }
 
 // Sounds play unless the player turned them off (the menu of the game).
-sounds.set(store.read(SOUND) != "off");
-sounds.setTunes(store.read(MUSIC));
+sounds.set(settings.get("sound") != "off");
+sounds.setTunes(settings.get("music"));
 
 // The input chosen before, or the one that suits what the game runs on.
 fun chosen() {
-  var name = store.read(LAYOUT);
+  var name = settings.get("layout");
   if name != nil and name in ui.INPUTS { return name; }
   return if screen.display().platform == "android" { "finger" } else { "keys" };
 }
@@ -167,7 +161,7 @@ def directions = [
 
 // The language chosen before (the menu of the game), or English. Games
 // played unwatched are always in English: what they count goes by name.
-if sim.plan(store.read(SIM)) == nil { texts.use(store.read(LANGUAGE) or "en"); }
+if sim.plan(store.read(SIM)) == nil { texts.use(settings.get("language") or "en"); }
 
 // The saved game, played again at once if there is one; a new game if not.
 // A new game. A file "avernus.start" in the game's store begins it another
@@ -553,7 +547,7 @@ fun movesKey(name) {
 // keys' on a phone that has keys.
 fun relay() {
   var name = if ui.arranged().name == "keys" { "finger" } else { "keys" };
-  store.write(LAYOUT, name);
+  settings.set("layout", name);
   arrange(name, true);
   // The hints go with the layout at once: a finger's in the hand, the
   // keys' on the desk; a controller's stay.
@@ -728,16 +722,16 @@ def SCREENS = [
       "f8" { resized(); }
       "f4" {
         sounds.set(not sounds.enabled());
-        store.write(SOUND, if sounds.enabled() { "on" } else { "off" });
+        settings.set("sound", if sounds.enabled() { "on" } else { "off" });
       }
       "f6" {
         sounds.setTunes(sounds.MUSIC[(sounds.MUSIC->find(sounds.tunes()) + 1) % #sounds.MUSIC]);
-        store.write(MUSIC, sounds.tunes());
+        settings.set("music", sounds.tunes());
       }
       "f7" {
         if #texts.ORDER > 1 {
           texts.use(texts.following());
-          store.write(LANGUAGE, texts.used());
+          settings.set("language", texts.used());
         }
       }
       "q" { leave(); }

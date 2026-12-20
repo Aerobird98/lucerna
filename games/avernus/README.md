@@ -150,6 +150,7 @@ The rest of this README is for reading and changing the game.
 | `sounds.nox`, `sounds/` | What is heard for what happens, and the sound files. |
 | `prose.nox` | The game in words: what was said and what the hero knows of around it as sentences, and the commands as lines (`walk e`, `use 2 at 12 4`). It reads the game's world alone; the tests play in it, to prove that the world says all of the game. |
 | `saver.nox` | What keeps the game between two runs: it hears what happens and writes the files of the store (the saved game, the games gone by, the deeds and the numbers). |
+| `settings.nox` | The player's choices (layout, size, sound, music, language), kept between runs in one file of the store, `avernus.settings`. |
 | `lights.nox` | The colour of each light, by the name of what gives it. |
 
 The modules stand in layers (the Ports and Adapters pattern). The game
@@ -345,7 +346,7 @@ at all shows itself on the screen.
 To add a language, write its table (`def HU = [language = "Magyar",
 ...]`), name it in `LANGUAGES` and put its key into `ORDER`. With more
 than one in `ORDER` the menu of the game gets a line that steps through
-them (F7); the choice is kept in the store file `avernus.language`, and
+them (F7); the choice is kept with the others (`settings.nox`), and
 the monsters and the hero of a game under way are named anew at once.
 Games played unwatched are always in English.
 
