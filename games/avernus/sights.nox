@@ -12,9 +12,8 @@ import turn;
 import palette;
 import rules;
 import math;
-import stats;
 import level;
-import terrain;
+import looks;
 
 def PACE = rules.pace.sight;
 
@@ -101,7 +100,7 @@ def SIGHTS = [
   // A condition comes over someone: "‼" above it in its colour, the
   // first turn only.
   afflicted = fun(game, actor, about) {
-    if about.fresh and game->sees(actor) { above(game, actor, "‼", stats.CONDITIONS[about.condition].color); }
+    if about.fresh and game->sees(actor) { above(game, actor, "‼", looks.condition(about.condition)); }
   },
   // The hero takes something up: its sign rises from above the hero.
   pickup = fun(game, actor, about) {
@@ -122,22 +121,22 @@ def SIGHTS = [
   // stands there.
   trap = fun(game, actor, about) {
     if about == nil or game.seen->get(about.x, about.y) != 1 { return; }
-    var color = level.LOOKS[level.TRAP][1];
+    var color = looks.tile("trap")[1];
     if actor != nil and actor.x == about.x and actor.y == about.y { above(game, actor, "^", color); } else { sign(game, about.x, about.y, "^", color, 0, PACE.sign); }
   },
   // A pod bursts: drops in its colour.
   pod = fun(game, actor, about) {
-    drops(game, actor.x, actor.y, level.LOOKS[level.HERBS[about.herb].pod][1]);
+    drops(game, actor.x, actor.y, looks.tile(level.TILES[level.HERBS[about.herb].pod].key)[1]);
   },
   // Swamp gas explodes: the cells it burns in, where the hero sees them,
   // flash in the colours of fire.
   explode = fun(game, actor, about) {
-    for cell in about.cells { flash(game, cell[0], cell[1], game.sparks->pick(terrain.FLAMES), 0); }
+    for cell in about.cells { flash(game, cell[0], cell[1], looks.flame(game.sparks), 0); }
   },
   // A monster dies in sight: drops fly apart, red from one of flesh, its
   // own colour from another.
   dies = fun(game, actor, about) {
-    if game->sees(actor) { drops(game, actor.x, actor.y, if actor.breed == nil or actor.breed.flesh { palette.red2 } else { actor.breed.color }); }
+    if game->sees(actor) { drops(game, actor.x, actor.y, if actor.breed == nil or actor.breed.flesh { palette.red2 } else { looks.breed(actor.breed.key)[1] }); }
   },
   // Someone is healed: green lines around it.
   heals = fun(game, actor, about) {

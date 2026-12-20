@@ -137,6 +137,7 @@ The rest of this README is for reading and changing the game.
 | `actions.nox`, `terrain.nox` | What actors do; gas, fire and traps. |
 | `invariants.nox` | What must hold of a game between two steps; every step checks it (`Game.step`), so a broken rule fails where it broke and leaves a proof. |
 | `autopilot.nox`, `sim.nox` | The pilots that play for the hero; many games played unwatched, to measure. |
+| `looks.nox` | How each thing looks in the tile view: its sign and its colour, by its name. |
 | `view.nox` | How the level of a game shows on the screen, in any part of the grid: in sight in its colours and its light, remembered in grey. |
 | `backdrop.nox` | What is behind the title: a game with no hero in it, seen through all its creatures at once. |
 | `log.nox` | The messages of a game: the game keeps them, as many as `rules.pace.messages` says, and the interface shows them. |
@@ -174,9 +175,13 @@ The game draws with one sheet, `sheet.png`: the font and, 8 pixels a
 side, the buttons of a controller. The
 level, the items and the traps are drawn with the signs the font has for
 them (a wall, a door, a flask, a sword), in the colours of the palette:
-`TILES` in `level.nox` and the `sign` of a kind in `items.nox` say which. `TILES` holds
-all there is to say of a tile (its name, look, whether it blocks, burns
-or shines), so a new tile is one line there. The hero and
+`looks.nox` says which, by the name of each thing (a tile's key, a breed's,
+a kind's of item, a condition's). The content and the rules know the names
+only, so another view of the game would bring a looks file of its own;
+`looks_test.nox` fails when a thing of the content has no look. `TILES` in
+`level.nox` holds all the rules have to say of a tile (its name, whether it
+blocks, burns or shines), so a new tile is one line there and one in
+`looks.nox`. The hero and
 the monsters stay the characters they are, as roguelikes have them. A
 potion is one of four flasks and a scroll one of four, by its look, never
 by what it does. The tiles stand still, though a tile can move: list it in

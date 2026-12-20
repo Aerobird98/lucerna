@@ -5,52 +5,10 @@ import screen;
 import math;
 import items;
 import level;
+import looks;
 import moves as movesData;
 import texts;
 import deeds;
-
-// The font has four flasks and four scrolls. Which one a potion or a
-// scroll is goes by its look (the colour of the one, the title of the
-// other), never by what it does, so the shape tells no more than the
-// look.
-def FLASKS = ["ç", "ê", "ë", "è"];
-def SCROLLS = ["â", "ä", "à", "å"];
-var flasks = [=];
-for i, colour in items.COLOURS { flasks[colour[0]] = FLASKS[i % #FLASKS]; }
-def TRAP_SIGNS = [
-  caustic = ["▲", palette.lime2], confusion = ["▲", palette.violet2], fire = ["▲", palette.red2],
-  smoke = ["▲", palette.grey2], paralysis = ["▲", palette.yellow2], spores = ["▲", palette.magenta2],
-  alarm = ["▲", palette.gold3], trapdoor = ["♂", palette.orange1]
-];
-// How the hero's health shows, from whole to nearly gone: down to which
-// share of it, and the colours of the hero's sign, of the bar and of
-// what the bar has lost.
-def HEALTH = [
-  [0.8, palette.green3, palette.green1, palette.green0],
-  [0.6, palette.lime3, palette.lime1, palette.lime0],
-  [0.4, palette.yellow3, palette.yellow1, palette.yellow0],
-  [0.2, palette.orange2, palette.orange1, palette.orange0],
-  [0, palette.red2, palette.red1, palette.red0]
-];
-fun healthLook(hero) {
-  for look in HEALTH { if hero.hp > hero.maxHp * look[0] { return look; } }
-  return HEALTH[-1];
-}
-fun heroLook(hero) { return ["@", healthLook(hero)[1]]; }
-fun breedLook(breed) { return [breed.glyph, breed.color]; }
-fun itemLook(item, lore) {
-  // Its kind's own sign, or its category's in the colour of the item, by
-  // which rings, staffs and wands are told apart.
-  if item.kind.sign != nil { return item.kind.sign; }
-  var sign = items.CATEGORIES[item.kind.category].sign;
-  if sign != nil { return [sign, item->color(lore)]; }
-  var look = lore.looks[item.key];
-  if item.kind.category == "potion" { return [flasks[look[0]], item->color(lore)]; }
-  return [SCROLLS[#look[0] % #SCROLLS], palette.stone4];
-}
-fun trapLook(key) {
-  return TRAP_SIGNS[key];
-}
 
 // Text broken into lines of at most width.
 fun wrap(text, width) {
@@ -628,10 +586,10 @@ fun status(game, pen) {
 // now. The rest of what it is and wears is on its sheet.
 fun heroPart(game, pen) {
   var hero = game.hero;
-  var health = healthLook(hero);
-  entry(pen, heroLook(hero), texts.get("side.you"), hero.hp, hero.maxHp, health[2], health[3], "sheet:hero");
+  var health = looks.health(hero);
+  entry(pen, looks.hero(hero), texts.get("side.you"), hero.hp, hero.maxHp, health[2], health[3], "sheet:hero");
   for condition in hero.conditions {
-    say(pen, texts.fill("side.condition", [name = texts.capital(condition.kind.name), turns = condition.turns]), condition.kind.color);
+    say(pen, texts.fill("side.condition", [name = texts.capital(condition.kind.name), turns = condition.turns]), looks.condition(condition.key));
   }
   if hero.load > hero.strength { say(pen, texts.get("side.burdened"), palette.gold3); }
   if game.level->tile(hero.x, hero.y) == level.DEEP { say(pen, texts.get("side.swimming"), palette.blue2); }
@@ -654,12 +612,12 @@ fun sighted(game, pen, under) {
     var breed = monster->seems();
     var name = texts.fill(if monster.asleep { "side.asleep" } else if monster.fleeing { "side.fleeing" } else { "side.monster" }, [Name = texts.capital(breed.name)]);
     var health = shownHealth(monster);
-    entry(pen, breedLook(breed), name, health[0], health[1], palette.orange1, palette.orange0, "sheet:%(i)");
+    entry(pen, looks.breed(breed.key), name, health[0], health[1], palette.orange1, palette.orange0, "sheet:%(i)");
     var x = pen.x;
     for condition in monster.conditions {
       var word = texts.capital(condition.kind.name);
       if x + texts.wide(word) > pen.x + pen.inner { break; }
-      screen.print(x, pen.y, word, condition.kind.color);
+      screen.print(x, pen.y, word, looks.condition(condition.key));
       x += texts.wide(word) + 1;
     }
     pen.y += 1;
@@ -1314,7 +1272,7 @@ fun sheet(game, menu, x, y, width) {
     for line in said { lines->push([texts.capital(line), palette.grey4]); }
     for ring in hero.rings { lines->push([texts.capital(ring->name(game.lore)), palette.grey4]); }
     for condition in hero.conditions {
-      lines->push([texts.fill("side.condition", [name = texts.capital(condition.kind.name), turns = condition.turns]), condition.kind.color]);
+      lines->push([texts.fill("side.condition", [name = texts.capital(condition.kind.name), turns = condition.turns]), looks.condition(condition.key)]);
     }
     if #hero.slots > 0 { lines->push([texts.fill("sheet.ready", [moves = hero.slots->join(", ")]), palette.grey4]); }
   } else {
@@ -1358,7 +1316,7 @@ fun ending(game, menu, x, y) {
 }
 
 return [
-  FRAME = FRAME, arrange = arrange, arranged = arranged, INPUTS = INPUTS, fits = fits, replayCommands = replayCommands, aimCommands = aimCommands, moves = moves, pause = pause, title = title, replays = replays, seed = seed, focused = focused, focusOn = focusOn, focusOff = focusOff, focusKey = focusKey, focusMove = focusMove, focusDraw = focusDraw, used = used, played = played, heroLook = heroLook, breedLook = breedLook, itemLook = itemLook, trapLook = trapLook, kind = kind, PAD = PAD, cover = cover, height = height, helpScreen = helpScreen, pointed = pointed, choice = choice, choices = choices, label = label, scrolled = scrolled, paged = paged, picked = picked, kinds = kinds,
+  FRAME = FRAME, arrange = arrange, arranged = arranged, INPUTS = INPUTS, fits = fits, replayCommands = replayCommands, aimCommands = aimCommands, moves = moves, pause = pause, title = title, replays = replays, seed = seed, focused = focused, focusOn = focusOn, focusOff = focusOff, focusKey = focusKey, focusMove = focusMove, focusDraw = focusDraw, used = used, played = played, kind = kind, PAD = PAD, cover = cover, height = height, helpScreen = helpScreen, pointed = pointed, choice = choice, choices = choices, label = label, scrolled = scrolled, paged = paged, picked = picked, kinds = kinds,
   COMMANDS = COMMANDS, targets = targets, sideCommands = sideCommands, REPLAY_COMMANDS = REPLAY_COMMANDS, waiting = waiting, replayBar = replayBar,
   begin = begin, hit = hit,
   LISTED = LISTED, latest = latest, parts = parts, least = least, pack = pack, aiming = aiming, messages = messages, ending = ending, sheet = sheet, deedsScreen = deedsScreen, known = known];

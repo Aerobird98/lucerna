@@ -33,88 +33,88 @@ def DEFAULTS = [
 // The Type Object pattern: a condition is data, Game.afflict gives any of them.
 def CONDITIONS = [
   poisoned = [
-    good = false, color = palette.green3, mods = [=], poison = 1, against = "mending"
+    good = false, mods = [=], poison = 1, against = "mending"
   ],
   hasted = [
-    good = true, color = palette.sky3, mods = [speed = ["times", 2]], against = "slowed",
+    good = true, mods = [speed = ["times", 2]], against = "slowed",
 
   ],
   slowed = [
-    good = false, color = palette.slate2, mods = [speed = ["times", 0.5]], against = "hasted"
+    good = false, mods = [speed = ["times", 0.5]], against = "hasted"
   ],
   confused = [
-    good = false, color = palette.violet3, mods = [=]
+    good = false, mods = [=]
   ],
   paralysed = [
-    good = false, color = palette.grey4, mods = [=], holds = true
+    good = false, mods = [=], holds = true
   ],
   burning = [
-    good = false, color = palette.orange2, mods = [light = ["plus", 3]], glow = palette.orange2, poison = 3, washes = "message.water.douse", steams = true
+    good = false, mods = [light = ["plus", 3]], glow = palette.orange2, poison = 3, washes = "message.water.douse", steams = true
   ],
   // Out of the water: fire does not catch, lightning strikes harder
   // (terrain.catch, Game.harm).
   wet = [
-    good = false, color = palette.blue3, mods = [=]
+    good = false, mods = [=]
   ],
   // Acid on the skin, where nothing was between (terrain.acid).
   corroded = [
-    good = false, color = palette.green2, mods = [=], poison = 1, washes = "message.water.rinse"
+    good = false, mods = [=], poison = 1, washes = "message.water.rinse"
   ],
   blinded = [
-    good = false, color = palette.grey2, mods = [sight = ["times", 0], darkvision = ["times", 0]], against = "telepathic",
+    good = false, mods = [sight = ["times", 0], darkvision = ["times", 0]], against = "telepathic",
 
   ],
   darkened = [
-    good = true, color = palette.indigo2, mods = [light = ["times", 0], darkvision = ["plus", 2]], against = "radiant",
+    good = true, mods = [light = ["times", 0], darkvision = ["plus", 2]], against = "radiant",
 
   ],
   // Only what it looks like changes (see Game.dream and draw in main.nox).
   hallucinating = [
-    good = false, color = palette.magenta3, mods = [=],
+    good = false, mods = [=],
 
   ],
   brave = [
-    good = true, color = palette.orange3, mods = [curiosity = ["plus", 1]], against = "frightened",
+    good = true, mods = [curiosity = ["plus", 1]], against = "frightened",
 
   ],
   // The four below are each against one above: what one of a pair does,
   // the other undoes. The frightened strike no blow (actions.Attack) and
   // run if they can (monsters.nox, autopilot.nox).
   frightened = [
-    good = false, color = palette.yellow3, mods = [curiosity = ["plus", -1]], against = "brave",
+    good = false, mods = [curiosity = ["plus", -1]], against = "brave",
 
   ],
   radiant = [
-    good = false, color = palette.yellow4, mods = [light = ["plus", 4], stealth = ["times", 2]], glow = palette.gold4, against = "darkened",
+    good = false, mods = [light = ["plus", 4], stealth = ["times", 2]], glow = palette.gold4, against = "darkened",
 
   ],
   mending = [
-    good = true, color = palette.green4, mods = [=], heal = 1, against = "poisoned",
+    good = true, mods = [=], heal = 1, against = "poisoned",
 
   ],
   weakened = [
-    good = false, color = palette.stone2, mods = [strength = ["plus", -2]],
+    good = false, mods = [strength = ["plus", -2]],
 
   ],
   // Swims (Actor.swims): deep water is a way like any other, and takes
   // nothing of what is carried.
   gilled = [
-    good = true, color = palette.sky4, mods = [=]
+    good = true, mods = [=]
   ],
   // Off the floor (Actor.floats). One whose floating ends over a chasm
   // falls (Game.acted).
   floating = [
-    good = true, color = palette.violet4, mods = [=], against = "weighted"
+    good = true, mods = [=], against = "weighted"
   ],
   // Heavy: slow, and held to the floor: nothing hurls or drags it
   // (Game.drag), and in deep water it sinks (terrain.nox).
   weighted = [
-    good = false, color = palette.slate3, mods = [speed = ["times", 0.75]], against = "floating"
+    good = false, mods = [speed = ["times", 0.75]], against = "floating"
   ],
   // Knows where every mind of the level is (see Game.spots and draw in
   // main.nox): the blind have it taken from them, and it opens their eyes.
   telepathic = [
-    good = true, color = palette.magenta2, mods = [=], against = "blinded",
+    good = true, mods = [=], against = "blinded",
 
   ]
 ];

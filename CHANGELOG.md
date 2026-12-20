@@ -5,6 +5,10 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.138.0 (2026-12-20)
+
+- Avernus: how a thing looks is no longer said with what it is. The signs and colours of the tiles, the decor, the traps, the gases, the breeds, the conditions and the items are in `looks.nox`, the tile view's own file, each by the thing's name (a tile's key, a breed's `key`, a kind's, a condition's); `level.nox`, `monsters.nox`, `items.nox`, `stats.nox` and `terrain.nox` keep the names and the rules only. `ui.itemLook` and the like are `looks.item`, `looks.breed`, `looks.hero`, `looks.trap`; the flame and the gas over a cell are drawn by `view.nox` (`terrain.look` is gone). What a potion, a ring, a staff or a wand seems made of is a name in the game (`Lore.looks`), its colour in `looks.SEEMS`. Whether blood stays on a tile is a rule of its own now (`awash`), not read off its ground colour. `looks_test.nox` fails when a thing of the content has no look, or a look no thing. Every frame of the checks' runs is the same as before, and so are 24 unwatched games. Saves are of version "0.138.0", as a copy of a game no longer points at colours (the old one is kept as `saves/before-looks`).
+
 ## 0.137.1 (2026-12-20)
 
 - Avernus: what the hero sets out with is data of the rules (`rules.hero.starts`, a dagger and leather armour as before), in the form a breed's `starts` has in `monsters.nox`, and one function outfits both (`Game.outfit`). A thing goes to its place by one rule whether it is picked up or set out with (`Game.ready`: the hand, the body, what one shoots with, the quiver). Games play the same (24 unwatched games counted the same as before).

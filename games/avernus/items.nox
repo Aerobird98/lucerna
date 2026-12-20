@@ -17,9 +17,7 @@ def WEIGHTS = rules.load.weights;
 def IMMOBILE = rules.load.immobile;
 
 // What goes for every item of a category. `use`: what the pack calls
-// using one (a text under "pack"). `sign`: the font's sign for those
-// whose kinds have none of their own (a potion and a scroll take one of
-// several by their look: ui.itemLook). Of what is used up or let off:
+// using one (a text under "pack"). Of what is used up or let off:
 // `verb` (a text under "verb"), `sound`, and `spent` when using one is
 // the end of it. `stacks`: those of one kind lie in one heap and take
 // one place in the backpack (see stacks). `burns`: fire puts an end to
@@ -27,23 +25,24 @@ def IMMOBILE = rules.load.immobile;
 def CATEGORIES = [
   potion = [use = "drink", verb = "drink", sound = "drink", spent = true, stacks = true],
   scroll = [use = "read", verb = "read", sound = "read", spent = true, stacks = true, burns = true],
-  staff = [use = "cast", verb = "raise", sound = "zap", sign = "º"],
-  wand = [use = "cast", verb = "point", sound = "zap", sign = "î"],
+  staff = [use = "cast", verb = "raise", sound = "zap"],
+  wand = [use = "cast", verb = "point", sound = "zap"],
   weapon = [use = "wield"],
   armour = [use = "wear"],
-  ring = [use = "putOn", sign = "ï"],
-  key = [use = "use", sign = "Σ"],
+  ring = [use = "putOn"],
+  key = [use = "use"],
   ammo = [use = "quiver", stacks = true],
   food = [use = "eat", spent = true, stacks = true, burns = true]
 ];
 
-// A kind may have a `sign` of its own, [sign, colour].
+// How a kind shows is not here: a view finds its look by its key
+// (looks.nox has the tile view's).
 // The Type Object pattern: a kind is data, every item of it shares it.
 def KINDS = [
   // Never found by chance: machines.nox puts one on a level for each
   // locked door, and it does not leave the level.
   key = [
-    category = "key", frequency = 0, tint = palette.gold4
+    category = "key", frequency = 0
   ],
   healing = [
     category = "potion", frequency = 14, heals = true, heal = "all"
@@ -214,49 +213,49 @@ def KINDS = [
   reflection = [category = "ring", frequency = 4],
   curiosity = [category = "ring", frequency = 5],
   dagger = [
-    category = "weapon", sign = ["Ñ", palette.slate4], strength = 12, weight = 1, article = "a ", frequency = 2,
+    category = "weapon", strength = 12, weight = 1, article = "a ", frequency = 2,
     damage = [3, 4], accuracy = 100
   ],
   sword = [
-    category = "weapon", sign = ["ª", palette.slate4], strength = 14, weight = 2, article = "a ", frequency = 8,
+    category = "weapon", strength = 14, weight = 2, article = "a ", frequency = 8,
     damage = [6, 10], accuracy = 95
   ],
   axe = [
-    category = "weapon", sign = ["¿", palette.slate4], strength = 16, weight = 3, article = "a ", frequency = 4,
+    category = "weapon", strength = 16, weight = 3, article = "a ", frequency = 4,
     damage = [9, 15], accuracy = 80
   ],
   // clears: walked into a barricade with it in hand, it breaks the
   // barricade down, a turn's work.
   pick = [
-    category = "weapon", sign = ["ó", palette.slate4], strength = 15, weight = 4, article = "a ", frequency = 2, depth = 2,
+    category = "weapon", strength = 15, weight = 4, article = "a ", frequency = 2, depth = 2,
     damage = [4, 8], accuracy = 75, clears = true
   ],
   mace = [
-    category = "weapon", sign = ["ú", palette.slate4], strength = 15, weight = 3, article = "a ", frequency = 2,
+    category = "weapon", strength = 15, weight = 3, article = "a ", frequency = 2,
     damage = [5, 9], accuracy = 85
   ],
   // A torch is on fire: its blow may set alight (see game.inflict; fire,
   // and chance, how often), by the same fields as what is shot. Magic
   // that does such things is a runic (magic.nox), on any weapon.
   // light: how far it shines, in the hand (added to one's own light) and
-  // where it lies.
+  // where it lies; glow: the colour of that light.
   torch = [
-    category = "weapon", sign = ["¬", palette.orange3], strength = 8, weight = 1, article = "a ", frequency = 4,
-    damage = [1, 3], accuracy = 90, fire = true, chance = 0.3, light = 4, tint = palette.orange3
+    category = "weapon", strength = 8, weight = 1, article = "a ", frequency = 4,
+    damage = [1, 3], accuracy = 90, fire = true, chance = 0.3, light = 4, glow = palette.orange3
   ],
   // Weapons made to be thrown: they come in numbers (count), do their
   // `thrown` damage when thrown and lie where they land, and carry no
   // magic. In the hand they are poor.
   knives = [
-    category = "weapon", sign = ["á", palette.slate4], strength = 10, weight = 0.1, article = "a ", frequency = 3,
+    category = "weapon", strength = 10, weight = 0.1, article = "a ", frequency = 3,
     damage = [1, 3], accuracy = 100, thrown = [2, 4], count = [3, 6]
   ],
   spears = [
-    category = "weapon", sign = ["í", palette.slate4], strength = 12, weight = 0.3, article = "a ", frequency = 2,
+    category = "weapon", strength = 12, weight = 0.3, article = "a ", frequency = 2,
     damage = [2, 4], accuracy = 90, thrown = [3, 6], count = [2, 4]
   ],
   javelins = [
-    category = "weapon", sign = ["í", palette.orange1], strength = 13, weight = 1.5, article = "a ", frequency = 1,
+    category = "weapon", strength = 13, weight = 1.5, article = "a ", frequency = 1,
     damage = [2, 5], accuracy = 85, thrown = [5, 9], count = [1, 2]
   ],
   // What shoots (see loaded and game.shoot): a weapon poor in the hand,
@@ -264,19 +263,19 @@ def KINDS = [
   // its own place and not the hand; with something to shoot in the
   // quiver, it is what the move "shot" needs.
   shortbow = [
-    category = "weapon", sign = ["⌐", palette.orange1], depth = 4, strength = 12, weight = 1, article = "a ", frequency = 3,
+    category = "weapon", depth = 4, strength = 12, weight = 1, article = "a ", frequency = 3,
     damage = [1, 2], accuracy = 90, shoots = "arrows", shot = [2, 5]
   ],
   longbow = [
-    category = "weapon", sign = ["⌐", palette.orange1], depth = 4, strength = 14, weight = 2, article = "a ", frequency = 2,
+    category = "weapon", depth = 4, strength = 14, weight = 2, article = "a ", frequency = 2,
     damage = [1, 2], accuracy = 85, shoots = "arrows", shot = [3, 8]
   ],
   crossbow = [
-    category = "weapon", sign = ["⌐", palette.slate3], depth = 4, strength = 13, weight = 3, article = "a ", frequency = 1,
+    category = "weapon", depth = 4, strength = 13, weight = 3, article = "a ", frequency = 1,
     damage = [1, 3], accuracy = 100, shoots = "arrows", shot = [4, 6]
   ],
   sling = [
-    category = "weapon", sign = ["ñ", palette.stone2], strength = 8, weight = 1, article = "a ", frequency = 3,
+    category = "weapon", strength = 8, weight = 1, article = "a ", frequency = 3,
     damage = [1, 1], accuracy = 80, shoots = "stones", shot = [1, 4]
   ],
   // What is shot: one item is a number of them (count: how many are
@@ -284,40 +283,40 @@ def KINDS = [
   // breaks: the chance one is lost when shot. gives and turns: the
   // condition it leaves on whom it hits; fire: it sets alight.
   arrows = [
-    category = "ammo", sign = ["/", palette.slate4], depth = 4, frequency = 6, count = [6, 12], breaks = 0.5
+    category = "ammo", depth = 4, frequency = 6, count = [6, 12], breaks = 0.5
   ],
   firearrows = [
-    category = "ammo", sign = ["/", palette.orange3], depth = 4, fits = "arrows", frequency = 2, count = [3, 6], breaks = 1, fire = true, tint = palette.orange2
+    category = "ammo", depth = 4, fits = "arrows", frequency = 2, count = [3, 6], breaks = 1, fire = true
   ],
   poisonarrows = [
-    category = "ammo", sign = ["/", palette.green3], depth = 4, fits = "arrows", frequency = 2, count = [3, 6], breaks = 0.5, gives = "poisoned", turns = 6, tint = palette.green3
+    category = "ammo", depth = 4, fits = "arrows", frequency = 2, count = [3, 6], breaks = 0.5, gives = "poisoned", turns = 6
   ],
   slowarrows = [
-    category = "ammo", sign = ["/", palette.sky3], depth = 4, fits = "arrows", frequency = 2, count = [3, 6], breaks = 0.5, gives = "slowed", turns = 10, tint = palette.indigo2
+    category = "ammo", depth = 4, fits = "arrows", frequency = 2, count = [3, 6], breaks = 0.5, gives = "slowed", turns = 10
   ],
   stones = [
-    category = "ammo", sign = ["Ç", palette.grey3], frequency = 4, count = [5, 10], breaks = 0.2
+    category = "ammo", frequency = 4, count = [5, 10], breaks = 0.2
   ],
   // What is eaten: never found by chance, but left by monsters of flesh
   // that die (a breed's `flesh`). One item is a number of pieces.
   meat = [
-    category = "food", sign = ["¼", palette.red2], frequency = 0, count = [1, 1], tint = palette.red2,
+    category = "food", frequency = 0, count = [1, 1],
     heal = rules.items.meat.heal, felt = "message.item.eat"
   ],
   robe = [
-    category = "armour", sign = ["ô", palette.violet3], strength = 8, weight = 1, article = "a ", frequency = 4,
+    category = "armour", strength = 8, weight = 1, article = "a ", frequency = 4,
     armour = 1
   ],
   leather = [
-    category = "armour", sign = ["ö", palette.orange2], strength = 10, weight = 2, article = "", frequency = 0,
+    category = "armour", strength = 10, weight = 2, article = "", frequency = 0,
     armour = 3
   ],
   scale = [
-    category = "armour", sign = ["ò", palette.slate4], strength = 13, weight = 4, article = "", frequency = 6,
+    category = "armour", strength = 13, weight = 4, article = "", frequency = 6,
     armour = 4
   ],
   banded = [
-    category = "armour", sign = ["û", palette.slate4], strength = 15, weight = 6, article = "", frequency = 3,
+    category = "armour", strength = 15, weight = 6, article = "", frequency = 3,
     armour = 7
   ]
 ];
@@ -365,23 +364,11 @@ def BOLTS = [
 texts.dress(BOLTS, "bolt");
 
 // What staffs are made of and wands, to one who does not know them yet.
-def WOODS = [["oak", palette.stone2], ["yew", palette.gold2], ["ash", palette.stone3], ["elm", palette.orange1], ["birch", palette.stone4], ["ebony", palette.slate1], ["willow", palette.lime3], ["rowan", palette.red1]];
-def METALS = [["copper", palette.orange2], ["silver", palette.grey4], ["iron", palette.grey2], ["brass", palette.yellow3], ["tin", palette.grey3], ["bone", palette.stone4], ["glass", palette.sky4], ["bronze", palette.gold2]];
+def WOODS = ["oak", "yew", "ash", "elm", "birch", "ebony", "willow", "rowan"];
+def METALS = ["copper", "silver", "iron", "brass", "tin", "bone", "glass", "bronze"];
 
-def COLOURS = [
-  ["pink", palette.pink3], ["turquoise", palette.teal4], ["murky", palette.yellow1],
-  ["golden", palette.gold4], ["violet", palette.violet2], ["crimson", palette.red1],
-  ["milky", palette.grey4], ["azure", palette.blue2], ["smoky", palette.grey1],
-  ["olive", palette.lime2], ["scarlet", palette.red2], ["inky", palette.indigo1],
-  ["amber", palette.gold3], ["pale", palette.green4], ["rusty", palette.orange1], ["leaden", palette.slate2],
-  ["cloudy", palette.slate3], ["mossy", palette.green1], ["emerald", palette.green3], ["lilac", palette.violet4],
-  ["silver", palette.slate4], ["tawny", palette.gold2]
-];
-def GEMS = [
-  ["jade", palette.teal2], ["ruby", palette.red2], ["opal", palette.slate4], ["garnet", palette.pink1],
-  ["amber", palette.gold3], ["onyx", palette.grey1], ["topaz", palette.yellow4], ["sapphire", palette.blue1],
-  ["pearl", palette.white], ["emerald", palette.green3], ["amethyst", palette.violet2], ["diamond", palette.sky4]
-];
+def COLOURS = ["pink", "turquoise", "murky", "golden", "violet", "crimson", "milky", "azure", "smoky", "olive", "scarlet", "inky", "amber", "pale", "rusty", "leaden", "cloudy", "mossy", "emerald", "lilac", "silver", "tawny"];
+def GEMS = ["jade", "ruby", "opal", "garnet", "amber", "onyx", "topaz", "sapphire", "pearl", "emerald", "amethyst", "diamond"];
 def SYLLABLES = ["xu", "ba", "zot", "mir", "eth", "ka", "lo", "vex", "rah", "uno"];
 
 // What an actor knows about kinds of items. The looks of potions and
@@ -422,7 +409,7 @@ class Lore {
             title = dice->pick(SYLLABLES) .. dice->pick(SYLLABLES) .. " " .. dice->pick(SYLLABLES) .. dice->pick(SYLLABLES);
           }
           titles[title] = true;
-          self.looks[key] = [title, palette.stone4];
+          self.looks[key] = title;
         }
         "ring" {
           self.looks[key] = gems[j];
@@ -583,26 +570,20 @@ class Item {
     return self.revealed;
   }
 
-  fun color(self, lore) {
-    var look = lore.looks[self.key];
-    if self.kind.tint != nil { return self.kind.tint; }
-    return if look != nil { look[1] } else { palette.grey4 };
-  }
-
   fun name(self, lore) {
     var kind = self.kind;
     var known = lore->knows(self.key);
     // What it looks like to one who does not know it: "an oak", "a pink".
-    var look = fun() { return texts.article(texts.get("look.%(lore.looks[self.key][0])")); };
+    var look = fun() { return texts.article(texts.get("look.%(lore.looks[self.key])")); };
     var many = self.count > 1;
     match kind.category {
       "potion" {
-        if many { return if known { texts.fill("naming.potion.knownMany", [count = self.count, kind = kind.name]) } else { texts.fill("naming.potion.unknownMany", [count = self.count, look = texts.get("look.%(lore.looks[self.key][0])")]) }; }
+        if many { return if known { texts.fill("naming.potion.knownMany", [count = self.count, kind = kind.name]) } else { texts.fill("naming.potion.unknownMany", [count = self.count, look = texts.get("look.%(lore.looks[self.key])")]) }; }
         return if known { texts.fill("naming.potion.known", [kind = kind.name]) } else { texts.fill("naming.potion.unknown", [look = look()]) };
       }
       "scroll" {
-        if many { return if known { texts.fill("naming.scroll.knownMany", [count = self.count, kind = kind.name]) } else { texts.fill("naming.scroll.unknownMany", [count = self.count, title = lore.looks[self.key][0]]) }; }
-        return if known { texts.fill("naming.scroll.known", [kind = kind.name]) } else { texts.fill("naming.scroll.unknown", [title = lore.looks[self.key][0]]) };
+        if many { return if known { texts.fill("naming.scroll.knownMany", [count = self.count, kind = kind.name]) } else { texts.fill("naming.scroll.unknownMany", [count = self.count, title = lore.looks[self.key]]) }; }
+        return if known { texts.fill("naming.scroll.known", [kind = kind.name]) } else { texts.fill("naming.scroll.unknown", [title = lore.looks[self.key]]) };
       }
       "staff" {
         // Its charges now, of those it has at its best.
@@ -965,7 +946,7 @@ fun random(dice, depth, kinds, only) {
 }
 
 return [
-  against = against, breakerOf = breakerOf, CATEGORIES = CATEGORIES, KINDS = KINDS, COLOURS = COLOURS, Item = Item, Lore = Lore, random = random, purify = purify, keyOf = keyOf, choose = choose, gamble = gamble, prize = prize, missile = missile,
+  against = against, breakerOf = breakerOf, CATEGORIES = CATEGORIES, KINDS = KINDS, COLOURS = COLOURS, GEMS = GEMS, WOODS = WOODS, METALS = METALS, Item = Item, Lore = Lore, random = random, purify = purify, keyOf = keyOf, choose = choose, gamble = gamble, prize = prize, missile = missile,
   BOLTS = BOLTS, boltOf = boltOf, staffOf = staffOf, getaway = getaway, rout = rout, recharge = recharge, target = target, inUse = inUse, weightOf = weightOf, stacks = stacks, load = load,
   fits = fits, loaded = loaded, shotOf = shotOf, thrownOf = thrownOf,
   canCarry = canCarry, burdens = burdens, immobile = immobile, damageOf = damageOf, accuracyOf = accuracyOf, armourOf = armourOf

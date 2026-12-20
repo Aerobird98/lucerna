@@ -144,7 +144,8 @@ frames: a game saved by an older version, or broken, must be taken up or
 turned down, never fail. Avernus keeps one of the current version, one from
 before its tables were written by name (`before-known`), one from before
 paths broke ties the same everywhere (`before-ties`), one from before the
-log was the game's own (`before-log`), one of another
+log was the game's own (`before-log`), one from before the looks left
+the content (`before-looks`), one of another
 version and a broken one. When a change of the game makes a save of the
 current version old, keep it under a new name and save a new `current`.
 The folder stays out of the package.

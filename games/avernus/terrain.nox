@@ -39,18 +39,18 @@ import events;
 // and no longer.
 // The Type Object pattern: a gas is data, spread and touch work for every one.
 def GASES = [
-  caustic = [condition = "poisoned", fade = 0.03, color = palette.lime1],
-  confusion = [condition = "confused", fade = 0.03, color = palette.violet1],
-  paralysis = [condition = "paralysed", turns = 3, fade = 0.15, color = palette.yellow1],
-  smoke = [condition = "darkened", turns = 2, fade = 0.04, color = palette.grey1],
+  caustic = [condition = "poisoned", fade = 0.03],
+  confusion = [condition = "confused", fade = 0.03],
+  paralysis = [condition = "paralysed", turns = 3, fade = 0.15],
+  smoke = [condition = "darkened", turns = 2, fade = 0.04],
   // It flares up where fire touches it, and sets alight where it is.
-  spores = [condition = "hallucinating", fade = 0.05, flares = true, color = palette.magenta1],
-  methane = [explodes = true, fade = 0.01, color = palette.stone1],
+  spores = [condition = "hallucinating", fade = 0.05, flares = true],
+  methane = [explodes = true, fade = 0.01],
   // It eats at the armour of whoever stands in it (terrain.corrode).
-  acid = [corrodes = true, fade = 0.05, color = palette.green1],
+  acid = [corrodes = true, fade = 0.05],
   // Where fire meets water: it scalds whoever stands in it (not those
   // fire does not catch on) and blinds a moment.
-  steam = [condition = "blinded", turns = 2, scalds = [1, 3], fade = 0.25, color = palette.grey4]
+  steam = [condition = "blinded", turns = 2, scalds = [1, 3], fade = 0.25]
 ];
 // The words of these are texts ("gas" of texts.nox), put on them here
 // and again whenever the language changes.
@@ -89,7 +89,6 @@ def PUFF = rules.terrain.puff;
 def BLAST = rules.terrain.blast;
 def STEAM = rules.terrain.steam;
 def FIRE_LIGHT = [radius = 3, color = palette.orange2];
-def FLAMES = [palette.red2, palette.orange3, palette.gold3];
 
 fun index(map, x, y) { return y * map.width + x; }
 fun cell(map, i) { return [i % map.width, i \ map.width]; }
@@ -664,26 +663,6 @@ fun lights(game) {
   return for i, turns in map.fire { [i % map.width, i \ map.width, FIRE_LIGHT.radius, FIRE_LIGHT.color] };
 }
 
-// A colour of the palette times f, as the number 0xrrggbb.
-fun dim(name, f) {
-  var color = num("0x" .. name[1:]);
-  var r = math.round((color \ 65536) * f);
-  var g = math.round((color \ 256 % 256) * f);
-  var b = math.round((color % 256) * f);
-  return r * 65536 + g * 256 + b;
-}
-
-// How a cell looks with what is on it: a flame, or the gas's colour behind
-// the tile; nil for neither.
-fun look(game, x, y) {
-  var map = game.level;
-  var i = index(map, x, y);
-  if map.fire[i] != nil { return ["^", game.sparks->pick(FLAMES), nil]; }
-  var gas = map.gas[i];
-  if gas != nil { return [nil, nil, dim(GASES[gas.kind].color, math.min(1, gas.volume / 8))]; }
-  return nil;
-}
-
 // Words for the pointer.
 fun describe(game, x, y) {
   var map = game.level;
@@ -696,6 +675,6 @@ fun describe(game, x, y) {
 
 return [
   scorch = scorch, touched = touched, wash = wash, corrode = corrode, blaze = blaze, conduct = conduct, spark = spark, discharge = discharge,
-  GASES = GASES, TRAPS = TRAPS, FLAMES = FLAMES, CASKS = CASKS, lay = lay, spring = spring, scented = scented, trip = trip, index = index, harmful = harmful, release = release, burns = burns, watery = watery, explode = explode, burn = burn, ignite = ignite, burst = burst, catch = catch, touch = touch,
-  update = update, lights = lights, look = look, describe = describe
+  GASES = GASES, TRAPS = TRAPS, CASKS = CASKS, lay = lay, spring = spring, scented = scented, trip = trip, index = index, harmful = harmful, release = release, burns = burns, watery = watery, explode = explode, burn = burn, ignite = ignite, burst = burst, catch = catch, touch = touch,
+  update = update, lights = lights, describe = describe
 ];
