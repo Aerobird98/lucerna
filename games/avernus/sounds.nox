@@ -5,6 +5,7 @@
 // and a thing with no line is silent.
 import sound;
 import math;
+import rules;
 
 // The Observer pattern: one sound for each event that is heard.
 def SOUNDS = [
@@ -94,6 +95,18 @@ fun layer(name, volume) {
   if volume > 0 { sound.loop(file(one), volume * one[1], 0.5); } else { sound.stop(file(one), 0.5); }
 }
 
+// What is heard over the ambience by what is near the hero, as the
+// game's world says it: fire, deep water, and its own heart when little
+// life is left (rules.pace.heard). With no world (nil), none of them.
+fun near(world) {
+  var heard = rules.pace.heard;
+  var about = if world == nil { nil } else { world.facts.near };
+  var hero = if world == nil { nil } else { world.facts.self };
+  layer("fire", if about == nil or about.fire == nil { 0 } else { 1 - about.fire / heard.fire });
+  layer("lapping", if about == nil or about.water == nil { 0 } else { 1 - about.water / heard.water });
+  layer("heart", if about != nil and hero != nil and hero.hp <= hero.maxHp * heard.heart { 1 } else { 0 });
+}
+
 fun set(value) {
   if on == value { return; }
   on = value;
@@ -120,4 +133,4 @@ fun hear(name, about) {
   if about.unknown != true { play(name); }
 }
 
-return [ambience = ambience, music = music, MUSIC = MUSIC, tunes = tunes, setTunes = setTunes, under = under, layer = layer, hear = hear, set = set, enabled = enabled];
+return [ambience = ambience, music = music, MUSIC = MUSIC, tunes = tunes, setTunes = setTunes, under = under, near = near, hear = hear, set = set, enabled = enabled];

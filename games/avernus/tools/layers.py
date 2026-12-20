@@ -31,7 +31,7 @@ ALLOWED = {
 }
 # What shows only the world: it imports nothing of the game but its numbers
 # and its texts.
-READERS = {"view", "sights", "prose"}
+READERS = {"view", "sights", "prose", "ui"}
 PLAIN = {"rules", "texts"}
 DEBTS = {
 }

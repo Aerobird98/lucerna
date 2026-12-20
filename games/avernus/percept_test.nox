@@ -8,6 +8,7 @@ import items;
 import level;
 import moves;
 import percept;
+import deeds;
 import texts;
 import terrain;
 import rules;
@@ -35,6 +36,10 @@ fun unseen(g) {
   }
 }
 fun eye(g) { return percept.Percept(g.level.width, g.level.height); }
+// A kind of thing to learn of, as the world lists it.
+fun kind(w, key) {
+  for one in w.facts.kinds { if one.key == key { return one; } }
+}
 fun things(w, kind) { return for thing in w.things { if thing.kind == kind { thing } }; }
 
 fun testACellNeverSeenIsEmpty() {
@@ -221,10 +226,11 @@ fun testTheWorldSaysWhatThePackHolds() {
   assert(read.asks == "enchanting" and read.use == "read", "the scroll does not ask what to enchant");
   assert("%(read.target)" == "%(["item", hero.backpack->find(hero.weapon)])", "the scroll works on something else by itself");
   assert(w.facts.load.strength == hero.strength and w.facts.load.load == hero.load, "the load is not said");
-  assert(not ("enchanting" in w.facts.learned), "a kind is known untried");
+  assert(not kind(w, "enchanting").known and kind(w, "enchanting").about == nil, "a kind is known untried");
   g.lore->learn("enchanting");
   g.loop.acts += 1;
-  assert("enchanting" in percept.Percept(g.level.width, g.level.height)->update(g).facts.learned, "a kind learned is not known");
+  var learned = kind(percept.Percept(g.level.width, g.level.height)->update(g), "enchanting");
+  assert(learned.known and learned.about == items.KINDS.enchanting.about and #learned.name > 0, "a kind learned is not known");
 }
 
 fun testEveryUseOfAThingIsSaid() {
@@ -280,18 +286,23 @@ fun testTheWorldSaysWhatTheSheetsShow() {
   assert(#sheet.rings == 1 and sheet.strength == hero.strength and sheet.armour == hero.defense \ 10 and sheet.noise == g->noise(hero), "the sheet is not the hero's");
   var known = w.facts.moves;
   assert("%(known.slots)" == "%([first])" and known.known[0].key == first and known.known[0].wait == 5, "the move in use is not said");
+  assert(known.places == moves.SLOTS and known.known[0].name == moves.MOVES[first].name and known.known[0].about == moves.MOVES[first].yours, "the move is not named");
   assert(#known.watched > 0 and known.watched[0].seen == 2 and known.watched[0].key != first, "the moves seen are not said");
+  assert(known.watched[0].learn == moves.MOVES[known.watched[0].key].learn and #known.watched[0].name > 0, "a move seen is not named");
   assert(w.facts.said[-1].text == "A line." and w.facts.said[-1].count == 1, "the log is not said");
   assert(w.facts.end == nil, "a game that goes on has ended");
   assert(w.facts.place.traps == 0 and type(w.facts.place.stairs) == "bool", "the level's sheet is not said");
+  assert(w.facts.place.ambience == level.MOODS[g.level.mood].ambience and not w.facts.place.onStairs, "the place is not said as it sounds");
   // Bare hands, and the end.
   hero.weapon = nil;
   hero.hp = 0;
   hero.killer = hero;
   g.over = true;
+  g.deeds->push(deeds.ORDER[0]);
   var after = percept.Percept(g.level.width, g.level.height)->update(g);
   assert(after.facts.sheet.weapon == nil and after.facts.sheet.ranged != nil, "bare hands hold something");
   assert(after.facts.end != nil and not after.facts.end.won and #after.facts.end.by > 0, "the end is not said");
+  assert(after.facts.end.deeds[0].key == deeds.ORDER[0] and after.facts.end.deeds[0].name == deeds.DEEDS[deeds.ORDER[0]].name, "the deeds done are not named");
   assert(after.facts.self != nil and after.facts.self.hp == 0, "the dead hero is not said as it is");
 }
 
@@ -374,4 +385,28 @@ fun testTheWayGoesAsFarAsTheHeroKnows() {
   var away = math.max(math.abs(far[0] - hero.x), math.abs(far[1] - hero.y));
   assert(math.max(math.abs(far[0] - end[0]), math.abs(far[1] - end[1])) < away, "the way does not get nearer");
   assert(one->way(g, far[0], far[1]) == path, "the way is found again though nothing changed");
+}
+
+// Fire and deep water are heard as far as the rules say, by their steps.
+fun testWhatIsNearIsHeardByItsSteps() {
+  var g = game();
+  var hero = g.hero;
+  var map = g.level;
+  var one = eye(g);
+  var near = one->update(g).facts.near;
+  assert(near.fire == nil, "fire is heard where none burns");
+  map.fire[hero.y * map.width + hero.x + 2] = 3;
+  map.fire[hero.y * map.width + hero.x + 3] = 3;
+  map->setTile(hero.x, hero.y + 1, level.DEEP);
+  g->look();
+  near = one->update(g).facts.near;
+  assert(near.fire == 2 and near.water == 1, "the nearest fire and water are not as far as they are");
+  map->setTile(hero.x, hero.y + 1, level.FLOOR);
+  for dy in range(-rules.pace.heard.water, rules.pace.heard.water + 1) {
+    for dx in range(-rules.pace.heard.water, rules.pace.heard.water + 1) {
+      if map->tile(hero.x + dx, hero.y + dy) == level.DEEP { map->setTile(hero.x + dx, hero.y + dy, level.FLOOR); }
+    }
+  }
+  g->look();
+  assert(one->update(g).facts.near.water == nil, "water is heard where there is none near");
 }

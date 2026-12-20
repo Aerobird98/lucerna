@@ -34,6 +34,7 @@
 //   facts    dreaming   the hero sees things
 //            swimming   the hero is under the water
 //            hero       [x, y] of the hero, or nil with none
+//            near       [fire, water]: steps to the nearest the hero hears
 //
 // What happens in the game (events.nox) is told to the world as it
 // happens (Percept.tell), with the same care: the event's own name, and
@@ -123,15 +124,49 @@ fun sheet(game, hero) {
   ];
 }
 
-// The moves of the hero: those in use, in their places; those it knows,
-// each with the turns until it can be made again (0: now); and those it
-// has seen made but not learned, with how often.
+// The moves of the hero: those in use, in their places, and how many
+// places there are; those it knows, each with its name, what it does and
+// the turns until it can be made again (0: now); and those it has seen
+// made but not learned, with how often of how many times it takes.
 fun skills(hero) {
   return [
     slots = hero.slots[:],
-    known = for key in hero.moves { [key = key, wait = if moves.ready(hero, key) { 0 } else { hero.cooldowns[key] - hero.turns }] },
-    watched = for key, count in hero.watched { if not (key in hero.moves) { [key = key, seen = count] } }
+    places = moves.SLOTS,
+    known = for key in hero.moves {
+      [key = key, name = moves.MOVES[key].name, about = moves.MOVES[key].yours, wait = if moves.ready(hero, key) { 0 } else { hero.cooldowns[key] - hero.turns }]
+    },
+    watched = for key, count in hero.watched { if not (key in hero.moves) { [key = key, name = moves.MOVES[key].name, seen = count, learn = moves.MOVES[key].learn] } }
   ];
+}
+
+// What there is to learn of: the kinds of items one has to try to know,
+// in the order of items.KINDS. Each with the name one who knows it calls
+// it by, whether the hero knows it, and what it does if so.
+def LEARNED = [potion = "naming.potion.known", scroll = "naming.scroll.known", staff = "naming.staff.known", wand = "naming.wand.known", ring = "naming.ring.known"];
+fun learnable(lore) {
+  return for key, kind in items.KINDS {
+    if LEARNED[kind.category] != nil {
+      [key = key, name = texts.fill(LEARNED[kind.category], [kind = kind.name]), known = lore->knows(key), about = if lore->knows(key) { kind.about } else { nil }]
+    }
+  };
+}
+
+// What the hero hears to be near: how many steps off the nearest fire
+// and the nearest deep water are, each nil where there is none as far
+// as it is heard (rules.pace.heard).
+fun near(map, hero) {
+  var heard = rules.pace.heard;
+  var fire = nil;
+  var water = nil;
+  var reach = math.max(heard.fire, heard.water);
+  for y in range(math.max(0, hero.y - reach), math.min(map.height, hero.y + reach + 1)) {
+    for x in range(math.max(0, hero.x - reach), math.min(map.width, hero.x + reach + 1)) {
+      var far = level.steps(hero.x, hero.y, x, y);
+      if far < heard.fire and (fire == nil or far < fire) and map.fire[y * map.width + x] != nil { fire = far; }
+      if far < heard.water and (water == nil or far < water) and map->tile(x, y) == level.DEEP { water = far; }
+    }
+  }
+  return [fire = fire, water = water];
 }
 
 // What is on an actor now: each [key, name, turns].
@@ -377,8 +412,8 @@ class Percept {
     // is against what the hero can carry.
     w.facts.pack = if hero == nil { [] } else { for item in hero.backpack { packed(game, item) } };
     w.facts.load = if hero == nil { nil } else { [load = hero.load, strength = hero.strength] };
-    // The kinds of things the hero has learned to know.
-    w.facts.learned = for key, kind in items.KINDS { if game.lore->knows(key) { key } };
+    // The kinds of things there are to learn of, and which the hero knows.
+    w.facts.kinds = learnable(game.lore);
     // The hero as it is, also when it is no more among the living.
     w.facts.self = if hero == nil { nil } else { self->actor(game, hero) };
     w.facts.sheet = if hero == nil { nil } else { sheet(game, hero) };
@@ -389,7 +424,7 @@ class Percept {
     w.facts.end = if hero == nil or not (game.over or game.won) {
       nil
     } else {
-      [won = game.won == true, by = game->killedBy(), sum = deeds.sum(game), deeds = for key in deeds.ORDER { if key in game.deeds { key } }]
+      [won = game.won == true, by = game->killedBy(), sum = deeds.sum(game), deeds = for key in deeds.ORDER { if key in game.deeds { [key = key, name = deeds.DEEDS[key].name] } }]
     };
     if living { w->add(w.facts.self); }
     self->locate(game);
@@ -400,8 +435,11 @@ class Percept {
     }
     w.facts.place = [
       depth = map.depth, depths = game.depths, mood = map.mood, style = if hero == nil { nil } else { map->styleAt(hero.x, hero.y) },
-      stairs = map.stairs != nil and map->known(map.stairs[0], map.stairs[1]), traps = found
+      stairs = map.stairs != nil and map->known(map.stairs[0], map.stairs[1]), traps = found,
+      // What it sounds like, and whether the hero stands on the stairs.
+      ambience = level.MOODS[map.mood].ambience, onStairs = living and map->tile(hero.x, hero.y) == level.STAIRS
     ];
+    w.facts.near = if hero == nil { nil } else { near(map, hero) };
     w.facts.dreaming = hero != nil and stats.has(hero, "hallucinating");
     w.facts.swimming = living and map->tile(hero.x, hero.y) == level.DEEP;
   }
