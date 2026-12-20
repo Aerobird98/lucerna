@@ -5,6 +5,10 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.147.0 (2026-12-20)
+
+- Avernus: the pack's screens read the game's world, not the game. The world says what the hero carries, in the order of the pack (`facts.pack`: of each thing its name, how it is in use, what it is, how it stands against what is in its place, what the pack calls using it, what a use asks first and what it works on by itself), how heavy it is (`facts.load`) and which kinds the hero has learned (`facts.learned`). `ui.pack`, `ui.known` and `ui.aiming` take the world, and the screens of `main.nox` name a thing by its place in the pack (`menu.slot`), as a command does: `main.nox` reads no item of the game. Every frame of the checks' runs and of six longer ones is the same as before, and a run takes as long.
+
 ## 0.146.0 (2026-12-20)
 
 - Avernus: the sidebar reads the game's world, not the game. The world says where the hero is (`facts.place`: the depth of how many, the mood and the style of the place), the hero as it is (`facts.self`: its health, what is on it, whether it is burdened, the autopilot at work) and of each creature in sight its health as it shows, whether it flees and what is on it; `ui.parts` takes the world. The name of a creature in the world is its plain one ("goblin"). `Monster.shownHealth` is the one place that scales the health of a guise. Every frame of the checks' runs and of six longer ones is the same as before.

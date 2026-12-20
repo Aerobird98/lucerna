@@ -881,38 +881,29 @@ fun cover(cols, rows) {
   clicks.areas = [];
 }
 
-// How an item of the pack is in use, if it is.
-fun using(hero, item) {
-  if item == hero.weapon { return texts.get("pack.inHand"); }
-  if item == hero.armour { return texts.get("pack.worn"); }
-  if item in hero.rings { return texts.get("pack.onFinger"); }
-  if item == hero.ranged { return texts.get("pack.toShoot"); }
-  if item == hero.quiver { return texts.get("pack.inQuiver"); }
-  return "";
+// A thing of the pack in a line: its name and how it is in use.
+fun packLine(item) {
+  return texts.sentences([item.name, if item.using == nil { "" } else { texts.get("pack.%(item.using)") }]);
 }
 
-// The pack's screens: its list, one item with what can be done with it,
-// or the list of what a scroll of enchanting can work on.
-fun pack(game, menu, x, y, width) {
-  var hero = game.hero;
+// The pack's screens: its list, one item (menu.slot) with what can be
+// done with it, or the list of what a scroll (menu.scroll, a slot too)
+// can work on. All of it is what the world says of the pack.
+fun pack(world, menu, x, y, width) {
+  var carried = world.facts.pack;
   var lines = [];
   if menu.mode == "item" {
-    var item = menu.item;
-    lines->push([texts.sentences([item->name(game.lore), using(hero, item)]), palette.white]);
+    var item = carried[menu.slot];
+    lines->push([packLine(item), palette.white]);
     lines->push(["", nil]);
-    for line in wrap(item->describe(game.lore, hero.strength), width) { lines->push([line, palette.grey2]); }
+    for line in wrap(item.about, width) { lines->push([line, palette.grey2]); }
     // And what is in its place now, to read against it.
-    var other = if item.kind.category == "armour" { hero.armour } else if item.kind.shoots != nil { hero.ranged } else if item.kind.thrown == nil { hero.weapon } else { nil };
-    var beside = items.against(item, other, game.lore, hero.strength);
-    if beside != "" {
+    if item.beside != "" {
       lines->push(["", nil]);
-      for line in wrap(beside, width) { lines->push([line, palette.grey3]); }
+      for line in wrap(item.beside, width) { lines->push([line, palette.grey3]); }
     }
     lines->push(["", nil]);
-    // What the pack calls using it: its category's word, but what is in
-    // use is taken off, and a weapon that shoots has its own.
-    var use = if items.inUse(hero, item) or item == hero.ranged { texts.get("pack.takeOff") } else if item.kind.shoots != nil { texts.get("pack.shoot") } else { texts.get("pack.%(items.CATEGORIES[item.kind.category].use)") };
-    lines->push([use, palette.indigo2, "u"]);
+    lines->push([texts.get("pack.%(item.use)"), palette.indigo2, "u"]);
     lines->push([texts.get("pack.throw"), palette.indigo2, "t"]);
     lines->push([texts.get("pack.drop"), palette.indigo2, "d"]);
   } else {
@@ -922,18 +913,19 @@ fun pack(game, menu, x, y, width) {
       "identify" { texts.get("pack.identifyWhat") }
     } else { texts.get("pack.enchantWhat") };
     lines->push([title, palette.white]);
-    var burdened = hero.load > hero.strength;
-    lines->push([texts.fill(if burdened { "common.loadBurdened" } else { "common.load" }, [load = load(hero)]), if burdened { palette.gold3 } else { palette.indigo2 }]);
+    var weight = world.facts.load;
+    var burdened = weight.load > weight.strength;
+    lines->push([texts.fill(if burdened { "common.loadBurdened" } else { "common.load" }, [load = load(weight)]), if burdened { palette.gold3 } else { palette.indigo2 }]);
     lines->push(["", nil]);
-    for item in hero.backpack {
+    for slot, item in carried {
       var usable = match menu.mode {
         "pack" { true }
-        "throw" { not items.inUse(hero, item) }
-        "identify" { item != menu.scroll and not item->known(game.lore) }
-      } else { item.kind.category == "weapon" or item.kind.category == "armour" };
-      lines->push([texts.sentences([item->name(game.lore), using(hero, item)]), if usable { palette.grey4 } else { palette.grey2 }, LETTER, nil, true]);
+        "throw" { not item.worn }
+        "identify" { slot != menu.scroll and not item.known }
+      } else { item.category == "weapon" or item.category == "armour" };
+      lines->push([packLine(item), if usable { palette.grey4 } else { palette.grey2 }, LETTER, nil, true]);
     }
-    if #hero.backpack == 0 { lines->push([texts.get("pack.empty"), palette.grey2]); }
+    if #carried == 0 { lines->push([texts.get("pack.empty"), palette.grey2]); }
   }
   box(x, y, width, lines, menu, nil);
 }
@@ -954,19 +946,19 @@ fun kindName(key) {
 }
 // What the hero knows of them: the kinds, those known bright;
 // or one of them (menu.kind) and what it does, if that is known.
-fun known(game, menu, x, y, width) {
+fun known(world, menu, x, y, width) {
+  var learned = world.facts.learned;
   var lines = [];
   if menu.mode == "kind" {
-    var knows = game.lore->knows(menu.kind);
     lines->push([texts.capital(kindName(menu.kind)), palette.white]);
     lines->push(["", nil]);
-    for line in wrap(if knows { items.KINDS[menu.kind].about } else { texts.get("known.not") }, width) { lines->push([line, palette.grey2]); }
+    for line in wrap(if menu.kind in learned { items.KINDS[menu.kind].about } else { texts.get("known.not") }, width) { lines->push([line, palette.grey2]); }
   } else {
     var all = kinds();
-    var count = #(for key in all { if game.lore->knows(key) { key } });
+    var count = #(for key in all { if key in learned { key } });
     lines->push([texts.fill("known.title", [known = count, all = #all]), palette.white]);
     lines->push(["", nil]);
-    for key in all { lines->push([kindName(key), if game.lore->knows(key) { palette.grey4 } else { palette.grey2 }, LETTER, nil, true]); }
+    for key in all { lines->push([kindName(key), if key in learned { palette.grey4 } else { palette.grey2 }, LETTER, nil, true]); }
   }
   box(x, y, width, lines, menu, nil);
 }
@@ -1159,11 +1151,11 @@ fun aimCommands(menu) {
 
 // The lines over the map while the hero aims a throw, or looks around;
 // the hand has its buttons for the choices.
-fun aiming(game, menu, x, y, width, seen) {
+fun aiming(world, menu, x, y, width, seen) {
   var verb = aimVerb(menu);
   var text = if seen == "" { texts.get("aim.around") } else { seen };
   if menu.look != true {
-    var what = if menu.move != nil { texts.fill("aim.yourMove", [move = menu.verb]) } else { menu.item->name(game.lore) };
+    var what = if menu.move != nil { texts.fill("aim.yourMove", [move = menu.verb]) } else { world.facts.pack[menu.slot].name };
     text = texts.fill("aim.how", [verb = verb[0], what = what]);
   }
   var lines = [[text, palette.grey4]];

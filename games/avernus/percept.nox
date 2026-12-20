@@ -53,6 +53,52 @@ import items;
 import world;
 import texts;
 
+// How a thing of the pack is in use, if it is: the word the pack has
+// for it (a text of `pack`).
+fun using(hero, item) {
+  if item == hero.weapon { return "inHand"; }
+  if item == hero.armour { return "worn"; }
+  if item in hero.rings { return "onFinger"; }
+  if item == hero.ranged { return "toShoot"; }
+  if item == hero.quiver { return "inQuiver"; }
+  return nil;
+}
+
+// A thing of the pack as the hero knows it, for whoever lists the pack
+// and asks to use it: its name, what it is and how it stands against
+// what is in its place now, and what using it takes. `target` is what a
+// use of it works on by itself, as the command `use` names it.
+fun packed(game, item) {
+  var hero = game.hero;
+  var lore = game.lore;
+  var kind = item.kind;
+  var other = if kind.category == "armour" { hero.armour } else if kind.shoots != nil { hero.ranged } else if kind.thrown == nil { hero.weapon } else { nil };
+  var aim = items.target(hero, item);
+  return [
+    name = item->name(lore),
+    category = kind.category,
+    using = using(hero, item),
+    worn = items.inUse(hero, item),
+    known = item->known(lore),
+    about = item->describe(lore, hero.strength),
+    beside = items.against(item, other, lore, hero.strength),
+    // What the pack calls using it: its category's word, but what is in
+    // use is taken off, and a weapon that shoots has its own.
+    use = if items.inUse(hero, item) or item == hero.ranged { "takeOff" } else if kind.shoots != nil { "shoot" } else { items.CATEGORIES[kind.category].use },
+    // What a use of it asks first: a cell to aim at ("cell"), a thing of
+    // the pack to work on ("enchanting", "identify"), or nothing.
+    asks = if kind.bolt != nil and kind.around != true and lore->knows(item.key) {
+      "cell"
+    } else if item.key == "enchanting" or (item.key == "identify" and lore->knows("identify")) {
+      item.key
+    } else {
+      nil
+    },
+    bolt = kind.bolt != nil,
+    target = if aim == nil { nil } else { ["item", hero.backpack->find(aim)] }
+  ];
+}
+
 // What is on an actor now: each [key, name, turns].
 fun conditions(actor) {
   return for condition in actor.conditions { [key = condition.key, name = condition.kind.name, turns = condition.turns] };
@@ -214,6 +260,12 @@ class Percept {
       }
     }
     var living = hero != nil and hero->alive();
+    // What the hero carries, in the order of the pack, and how heavy it
+    // is against what the hero can carry.
+    w.facts.pack = if hero == nil { [] } else { for item in hero.backpack { packed(game, item) } };
+    w.facts.load = if hero == nil { nil } else { [load = hero.load, strength = hero.strength] };
+    // The kinds of things the hero has learned to know.
+    w.facts.learned = for key, kind in items.KINDS { if game.lore->knows(key) { key } };
     // The hero as it is, also when it is no more among the living.
     w.facts.self = if hero == nil { nil } else { self->actor(game, hero) };
     if living { w->add(w.facts.self); }

@@ -13,7 +13,6 @@ import rl;
 import level;
 import looks;
 import autopilot;
-import items;
 import terrain;
 import moves;
 import ui;
@@ -370,12 +369,11 @@ fun attend() {
 // game takes the commands at its next update (obey).
 for name, params in play.COMMANDS { known.world->describe(name, params); }
 fun send(name, values) { known.world->send(name, values); }
-// An item as a command names it: its place in the backpack.
-fun slot(item) { return game.hero.backpack->find(item); }
-// What an item is used on, as a command names it.
-fun aimed(target) {
-  return if target == nil { nil } else if type(target) == "list" { ["cell", target[0], target[1]] } else { ["item", slot(target)] };
-}
+// The world of the game as it is now; and what the hero carries, as the
+// world says it: a thing is named by its place in it, as a command
+// names it.
+fun now() { return known->update(game); }
+fun pack() { return now().facts.pack; }
 // The commands are open while the game is the player's to play: said
 // anew with every frame shown (see draw).
 fun offer() {
@@ -524,7 +522,7 @@ fun go(mx, my) {
 
 // Aims at the nearest monster in sight, the awake ones first; at the hero
 // when there is none.
-fun aim(item) {
+fun aim(slot) {
   var hero = game.hero;
   var targets = game->visible();
   targets->sort(fun(a, b) {
@@ -532,7 +530,7 @@ fun aim(item) {
     return level.steps(hero.x, hero.y, a.x, a.y) < level.steps(hero.x, hero.y, b.x, b.y);
   });
   var first = if #targets > 0 { [targets[0].x, targets[0].y] } else { [hero.x, hero.y] };
-  return [mode = "target", item = item, cast = item != nil and item.kind.bolt != nil, targets = targets, next = 1, x = first[0], y = first[1]];
+  return [mode = "target", slot = slot, cast = slot != nil and pack()[slot].bolt, targets = targets, next = 1, x = first[0], y = first[1]];
 }
 
 // Looks around from a cell: the same cursor as aiming, but enter goes
@@ -555,9 +553,9 @@ fun throwAt(x, y) {
   if menu.move != nil {
     send("move", [menu.move, x, y]);
   } else if menu.cast {
-    send("use", [slot(menu.item), ["cell", x, y]]);
+    send("use", [menu.slot, ["cell", x, y]]);
   } else {
-    send("throw", [slot(menu.item), x, y]);
+    send("throw", [menu.slot, x, y]);
   }
   menu = nil;
 }
@@ -625,7 +623,7 @@ fun relay() {
 // picks an item, and `take` has it.
 fun fromPack(name, take) {
   var i = ui.picked(name);
-  if i != nil { take(game.hero.backpack[i]); }
+  if i != nil and i < #pack() { take(i, pack()[i]); }
 }
 
 // The screens over the map, by the mode of `menu`, which holds what the
@@ -706,7 +704,7 @@ def SCREENS = [
       }
     }
     return;
-  }, small = true, map = true, draw = fun(at) { ui.aiming(game, menu, shape.sidebar + 1, shape.top, math.min(58, shape.width - 2), at.description); }],
+  }, small = true, map = true, draw = fun(at) { ui.aiming(now(), menu, shape.sidebar + 1, shape.top, math.min(58, shape.width - 2), at.description); }],
   ending = [key = fun(name) {
     match name {
       "n" {
@@ -831,75 +829,73 @@ def SCREENS = [
   known = [key = fun(name) {
     var i = ui.picked(name);
     if i != nil { menu = [mode = "kind", kind = ui.kinds()[i], page = menu.page]; }
-  }, draw = fun(at) { ui.known(game, menu, at.left, at.top, at.width); }],
-  kind = [back = "known", key = fun(name) { return; }, draw = fun(at) { ui.known(game, menu, at.left, at.top, at.width); }],
+  }, draw = fun(at) { ui.known(now(), menu, at.left, at.top, at.width); }],
+  kind = [back = "known", key = fun(name) { return; }, draw = fun(at) { ui.known(now(), menu, at.left, at.top, at.width); }],
   moves = [key = fun(name) {
     movesKey(name);
     return;
   }, draw = fun(at) { ui.moves(game, menu, at.left, at.top, at.width); }],
   item = [back = "pack", key = fun(name) {
-    var item = menu.item;
+    var item = pack()[menu.slot];
     match name {
       "u" {
-        if item.kind.bolt != nil and item.kind.around != true and game.lore->knows(item.key) {
-          menu = aim(item);
+        if item.asks == "cell" {
+          menu = aim(menu.slot);
           return;
         }
-        if item.key == "enchanting" or item.key == "identify" {
-          if item.key == "enchanting" or game.lore->knows("identify") {
-            menu = [mode = item.key, scroll = item, page = 0];
-            return;
-          }
+        if item.asks != nil {
+          menu = [mode = item.asks, scroll = menu.slot, page = 0];
+          return;
         }
-        if item == game.hero.quiver {
+        if item.using == "inQuiver" {
           game->say(texts.get("message.item.inUse"));
         } else {
-          send("use", [slot(item), aimed(items.target(game.hero, item))]);
+          send("use", [menu.slot, item.target]);
         }
         menu = nil;
       }
       "d" {
-        send("drop", [slot(item)]);
+        send("drop", [menu.slot]);
         menu = nil;
       }
       "t" {
-        if items.inUse(game.hero, item) {
+        if item.worn {
           game->say(texts.get("message.item.throwInUse"));
         } else {
-          menu = aim(item);
+          menu = aim(menu.slot);
         }
       }
     }
     return;
-  }, draw = fun(at) { ui.pack(game, menu, at.left, at.top, at.width); }],
+  }, draw = fun(at) { ui.pack(now(), menu, at.left, at.top, at.width); }],
   pack = [key = fun(name) {
-    fromPack(name, fun(item) { menu = [mode = "item", item = item, page = menu.page]; });
-  }, draw = fun(at) { ui.pack(game, menu, at.left, at.top, at.width); }],
+    fromPack(name, fun(slot, item) { menu = [mode = "item", slot = slot, page = menu.page]; });
+  }, draw = fun(at) { ui.pack(now(), menu, at.left, at.top, at.width); }],
   throw = [key = fun(name) {
-    fromPack(name, fun(item) {
-      if items.inUse(game.hero, item) {
+    fromPack(name, fun(slot, item) {
+      if item.worn {
         game->say(texts.get("message.item.throwInUse"));
       } else {
-        menu = aim(item);
+        menu = aim(slot);
       }
     });
-  }, draw = fun(at) { ui.pack(game, menu, at.left, at.top, at.width); }],
+  }, draw = fun(at) { ui.pack(now(), menu, at.left, at.top, at.width); }],
   identify = [key = fun(name) {
-    fromPack(name, fun(item) {
-      if item != menu.scroll and not item->known(game.lore) {
-        send("use", [slot(menu.scroll), ["item", slot(item)]]);
+    fromPack(name, fun(slot, item) {
+      if slot != menu.scroll and not item.known {
+        send("use", [menu.scroll, ["item", slot]]);
         menu = nil;
       }
     });
-  }, draw = fun(at) { ui.pack(game, menu, at.left, at.top, at.width); }],
+  }, draw = fun(at) { ui.pack(now(), menu, at.left, at.top, at.width); }],
   enchanting = [key = fun(name) {
-    fromPack(name, fun(item) {
-      if item.kind.category in ["weapon", "armour", "staff", "wand"] {
-        send("use", [slot(menu.scroll), ["item", slot(item)]]);
+    fromPack(name, fun(slot, item) {
+      if item.category in ["weapon", "armour", "staff", "wand"] {
+        send("use", [menu.scroll, ["item", slot]]);
         menu = nil;
       }
     });
-  }, draw = fun(at) { ui.pack(game, menu, at.left, at.top, at.width); }]
+  }, draw = fun(at) { ui.pack(now(), menu, at.left, at.top, at.width); }]
 ];
 
 fun menuKey(name) {
@@ -1357,7 +1353,7 @@ fun draw() {
   // the hero is doing.
   var layout = ui.arranged();
   var commands = if game.watching { ui.replayCommands() } else if mode == "target" and layout.touch { ui.aimCommands(menu) } else { ui.sideCommands() };
-  ui.parts(known->update(game), description, commands);
+  ui.parts(now(), description, commands);
   // The screens: over the map, or over everything.
   var left = if layout.wide { 2 } else { shape.sidebar + 2 };
   var top = if layout.wide { 1 } else { shape.log + 1 };

@@ -198,3 +198,26 @@ fun testTheWorldSaysWhatTheSidebarShows() {
   var seen = for thing in w.things { if thing.kind == "monster" { thing } };
   assert(#seen == 1 and seen[0].name == "rat" and seen[0].hp == 1 and seen[0].maxHp == near.maxHp and not seen[0].fleeing, "the rat is not as it shows");
 }
+
+fun testTheWorldSaysWhatThePackHolds() {
+  var g = game();
+  var hero = g.hero;
+  var scroll = g->give(hero, items.Item("enchanting"));
+  var w = percept.Percept(g.level.width, g.level.height)->update(g);
+  var pack = w.facts.pack;
+  assert(#pack == #hero.backpack, "not every thing of the pack is said");
+  for slot, item in hero.backpack {
+    assert(pack[slot].name == item->name(g.lore), "a thing is not in its place: %(pack[slot].name)");
+    assert(pack[slot].worn == items.inUse(hero, item), "%(pack[slot].name) is in use otherwise");
+  }
+  var hand = pack[hero.backpack->find(hero.weapon)];
+  assert(hand.using == "inHand" and hand.use == "takeOff", "the weapon in hand is not said to be");
+  var read = pack[hero.backpack->find(scroll)];
+  assert(read.asks == "enchanting" and read.use == "read", "the scroll does not ask what to enchant");
+  assert("%(read.target)" == "%(["item", hero.backpack->find(hero.weapon)])", "the scroll works on something else by itself");
+  assert(w.facts.load.strength == hero.strength and w.facts.load.load == hero.load, "the load is not said");
+  assert(not ("enchanting" in w.facts.learned), "a kind is known untried");
+  g.lore->learn("enchanting");
+  g.loop.acts += 1;
+  assert("enchanting" in percept.Percept(g.level.width, g.level.height)->update(g).facts.learned, "a kind learned is not known");
+}
