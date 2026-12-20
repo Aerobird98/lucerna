@@ -18,17 +18,20 @@ while [ "$runs" -lt "$many" ]; do
   adb shell am force-stop "$package"
   adb shell pm clear "$package" > /dev/null
   adb logcat -c
-  # An emulator just started may drop the first start of an app: the run
-  # begins when the program is there (or has already written its end).
+  # An emulator just started may drop the first start of an app, and may
+  # leave its process there with nothing on the screen: the run begins
+  # when the program's screen is the one in front (or it has already
+  # written its end).
   tries=0
   while :; do
     adb shell am start -W -n "$package/org.lucerna.app.LucernaActivity" --el monkey "$seed" --ei frames "$frames" > "$out/start-$seed.txt" 2>&1
     sleep 3
     tries=$((tries + 1))
-    [ -n "$(adb shell pidof "$package")" ] && break
+    adb shell dumpsys activity activities | grep 'ResumedActivity' | grep -q "$package" && break
     adb logcat -d | grep -q 'lucerna: ' && break
     [ "$tries" -ge 3 ] && break
     echo "android monkey: seed $seed did not start, trying again"
+    adb shell am force-stop "$package"
     cat "$out/start-$seed.txt"
   done
   log="$out/seed-$seed.log"
