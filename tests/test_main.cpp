@@ -791,6 +791,10 @@ static void testTape() {
         std::optional<Proof> again = odd ? Proof::read(odd->write(), why) : std::nullopt;
         CHECK(again && odd && again->tape == odd->tape);
         CHECK(!Proof::read("lucerna proof 1\ntape\nframe 0.1 x999999999\n", why) && why.find("longer") != std::string::npos);
+        // So is a run short enough in lines of a frame written long.
+        CHECK(!Proof::read("lucerna proof 1\ntape\nframe 0." + std::string(4000, '1') + " x2000000\n", why) &&
+              why.find("longer") != std::string::npos);
+        CHECK(Proof::read("lucerna proof 1\ntape\nframe 0.0167 x2000000\n", why));
     }
     CHECK(!Proof::read("lucerna proof 1\nwhat 1\n", why) && why.find("line 2") == 0);
 

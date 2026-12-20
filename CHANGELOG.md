@@ -8,6 +8,7 @@ the version adds its line here.
 ## 0.160.0 (2026-12-20)
 
 - Avernus: how loud the game is, in percent. "Sound" in the menu has a line for all of it, for the sounds (what happens and what a place sounds like) and for the music; a line chosen is ten quieter, off at nought, and full again after that, the same on every device. One of a group is as loud as its own loudness times its group times all (`sounds.LOUD`, `sounds.quieter`; `sound.volume` of the engine is all). The screen's last line chooses where music plays, on the screens or everywhere; music is off at nought, so that choice has no "off". F4 and F6 of the menu and `sounds.set` are gone. The choice is kept as `volume` with the others; one of before to have no sound is not taken over. The menu is a line shorter, so `tests/screens.txt` is written anew; `proofs/inputs.proof` goes through the new screen.
+- Fixed, found by the fuzzer: a proof with a run of very many frames, each written very long, asked for all the memory it named. A run is refused by its bytes as by its lines.
 
 ## 0.159.0 (2026-12-20)
 

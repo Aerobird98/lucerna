@@ -137,6 +137,9 @@ constexpr char kAlphabet[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwx
 // second: a proof that says it holds more (a run of frames a billion long)
 // is broken, and the memory it would take is not asked for.
 constexpr long kMostLines = 1L << 21;
+// And the most bytes a run of frames is read into: that many lines as
+// frames are written, and no more for a run of a frame written long.
+constexpr size_t kMostRun = static_cast<size_t>(kMostLines) * 16;
 
 bool plainFrame(std::string_view line) {
     return line.rfind("frame ", 0) == 0 && line.find(' ', 6) == std::string_view::npos;
@@ -470,13 +473,14 @@ std::optional<Proof> Proof::read(std::string_view text, std::string &why) {
                 run = read.ec == std::errc{} && read.ptr == end && count > 0;
             }
             if (run) {
-                if (count > kMostLines - static_cast<long>(proof.tape.size())) {
-                    why = "line " + std::to_string(number) + ": the tape is longer than a proof can be";
-                    return std::nullopt;
-                }
                 // A line ends without its \r, so the frame of a run does too.
                 std::string_view base = line.substr(0, times);
                 while (!base.empty() && base.back() == '\r') base.remove_suffix(1);
+                if (count > kMostLines - static_cast<long>(proof.tape.size()) ||
+                    static_cast<size_t>(count) > kMostRun / (base.size() + 1)) {
+                    why = "line " + std::to_string(number) + ": the tape is longer than a proof can be";
+                    return std::nullopt;
+                }
                 for (long i = 0; i < count; i++) proof.tape.emplace_back(base);
             } else {
                 proof.tape.emplace_back(line);
