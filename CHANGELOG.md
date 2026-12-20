@@ -5,6 +5,10 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.152.0 (2026-12-20)
+
+- Avernus: the player's choices are kept in one place. `settings.nox` holds the layout, the size of the cells, the sound, the music and the language in one file of the store, `avernus.settings`; the five files they were in before are taken over the first time and removed. `main.nox` asks `settings.get` and `settings.set` and knows of no file for them.
+
 ## 0.151.0 (2026-12-20)
 
 - Avernus: what the pointer says of a cell, the warning before a step into known harm and the way a click would take are questions to the hero's knowledge: `Percept.describe(game, x, y)`, `Percept.harm(game, x, y)` and `Percept.way(game, x, y)` in `percept.nox`, with tests of their own. `main.nox` asks them and no longer reads the level for them, nor imports `terrain`. Every frame of the checks' runs and of two longer ones is the same as before.

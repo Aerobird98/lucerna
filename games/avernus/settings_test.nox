@@ -1,0 +1,59 @@
+// The player's choices (settings.nox): one file of the store, and the
+// files of before taken over once.
+import settings;
+import json;
+
+// What stands for the store: its files in a map.
+var held = [=];
+def store = [
+  read = fun(name) { return held[name]; },
+  write = fun(name, text) {
+    held[name] = text;
+    return true;
+  },
+  remove = fun(name) {
+    var was = held[name] != nil;
+    held[name] = nil;
+    return was;
+  }
+];
+fun clear() {
+  held = [=];
+  settings.keep(store);
+}
+
+fun testAChoiceIsKeptBetweenRuns() {
+  clear();
+  assert(settings.get("layout") == nil, "a choice is there that no one made");
+  settings.set("layout", "finger");
+  settings.set("size", 3);
+  settings.keep(store);
+  assert(settings.get("layout") == "finger" and settings.get("size") == 3, "the choices are not read back");
+  assert(json.decode(store.read(settings.FILE)).layout == "finger", "the file does not hold the choice");
+  settings.set("size", nil);
+  settings.keep(store);
+  assert(settings.get("size") == nil and settings.get("layout") == "finger", "a choice forgotten is still there");
+  clear();
+}
+
+fun testTheFilesOfBeforeAreTakenOverOnce() {
+  clear();
+  store.write(settings.OLD.sound, "off");
+  store.write(settings.OLD.size, "4");
+  store.write(settings.OLD.music, "everywhere");
+  assert(settings.get("sound") == "off" and settings.get("size") == 4 and settings.get("music") == "everywhere", "the old choices are not taken over");
+  assert(store.read(settings.OLD.sound) == nil and store.read(settings.OLD.size) == nil, "the old files are still there");
+  settings.keep(store);
+  assert(settings.get("sound") == "off" and settings.get("language") == nil, "the choices taken over are not kept");
+  clear();
+}
+
+fun testAFileThatIsNoMapIsNoChoice() {
+  clear();
+  store.write(settings.FILE, "not json");
+  assert(settings.get("layout") == nil, "a broken file gives a choice");
+  settings.set("layout", "keys");
+  settings.keep(store);
+  assert(settings.get("layout") == "keys", "a choice does not mend a broken file");
+  clear();
+}
