@@ -5,6 +5,10 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.149.0 (2026-12-20)
+
+- Avernus: the rules know nothing of the interface. `play.nox` imported `ui.nox` for one thing, the letter of a thing's place in the pack in "You now have a potion (c)." Now the line keeps `{place}` where it names the place and says which it is (`Log.note(text, kind, place)`, `Game.placed`; the event `says` and the world's `facts.said` carry it), and whoever shows the line calls the place its own way: the interface by its letter, as before, the game in words by its number, as its lines name it (`use 2`). The tables of `ui.nox` are no longer among the game's static data (`play.TABLES`): a game holds nothing of theirs. With that `tools/layers.py` has no debt left: no module of the rules imports one of the outputs. Every frame of the checks' runs and of four longer ones is the same as before; 24 unwatched games count the same.
+
 ## 0.148.0 (2026-12-20)
 
 - Avernus: the sheets, the moves, the messages and the end read the game's world, not the game. The world says what the game has told the hero (`facts.said`), the hero's sheet (`facts.sheet`: what it fights with and wears, its strength, its noise, its turns), its moves (`facts.moves`: those in use, those known with the turns until each is ready, those seen made), of the place whether the stairs are known and how many traps are found, of each creature in sight what it is about (`about`), and how the game ended once it has (`facts.end`). `ui.sheet`, `ui.moves`, `ui.messages`, `ui.latest` and `ui.ending` take the world; a sheet names whose it is by `"hero"` or by the creature's place among those in sight; `ui.replayBar` is given where the replay is, and `ui.pause` nothing of the game. Of the game `ui.nox` reads no more. Every frame of the checks' runs and of six longer ones is the same as before, and a run takes as long.

@@ -318,10 +318,10 @@ fun testAGameFromASnapshotIsNotRestoredNorWatched() {
 fun testTheLogKeepsAsManyAsTheRulesSay() {
   var log = play.unwatched(3, nil).log;
   var kept = rules.pace.messages;
-  for i in range(kept + 5) { log->note("message %(i)", nil); }
+  for i in range(kept + 5) { log->note("message %(i)", nil, nil); }
   assert(#log.lines == kept, "the log keeps %(#log.lines) messages of %(kept)");
   assert(log.lines[-1].text == "message %(kept + 4)", "the newest message is %(log.lines[-1].text)");
-  log->note("message %(kept + 4)", nil);
+  log->note("message %(kept + 4)", nil, nil);
   assert(#log.lines == kept and log.lines[-1].count == 2, "a message said again is a line of its own");
 }
 

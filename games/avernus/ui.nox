@@ -483,9 +483,10 @@ def TONES = [
 ];
 
 // The text of a line of the log (log.nox): how many times it was said is
-// said with it.
+// said with it, and a place in the pack is called by its letter.
 fun said(line) {
-  return if line.count > 1 { texts.fill("screen.times", [text = line.text, count = line.count]) } else { line.text };
+  var text = if line.place == nil { line.text } else { line.text->replace("{place}", label(line.place)) };
+  return if line.count > 1 { texts.fill("screen.times", [text = text, count = line.count]) } else { text };
 }
 
 // The newest messages of a log, each broken into lines of the width, as
@@ -1297,7 +1298,7 @@ fun ending(world, menu, x, y) {
 }
 
 return [
-  FRAME = FRAME, arrange = arrange, arranged = arranged, INPUTS = INPUTS, fits = fits, replayCommands = replayCommands, aimCommands = aimCommands, moves = moves, pause = pause, title = title, replays = replays, seed = seed, focused = focused, focusOn = focusOn, focusOff = focusOff, focusKey = focusKey, focusMove = focusMove, focusDraw = focusDraw, used = used, played = played, kind = kind, PAD = PAD, cover = cover, height = height, helpScreen = helpScreen, pointed = pointed, choice = choice, choices = choices, label = label, scrolled = scrolled, paged = paged, picked = picked, kinds = kinds,
-  COMMANDS = COMMANDS, targets = targets, sideCommands = sideCommands, REPLAY_COMMANDS = REPLAY_COMMANDS, waiting = waiting, replayBar = replayBar,
+  FRAME = FRAME, arrange = arrange, arranged = arranged, INPUTS = INPUTS, fits = fits, replayCommands = replayCommands, aimCommands = aimCommands, moves = moves, pause = pause, title = title, replays = replays, seed = seed, focused = focused, focusOn = focusOn, focusOff = focusOff, focusKey = focusKey, focusMove = focusMove, focusDraw = focusDraw, used = used, played = played, kind = kind, PAD = PAD, cover = cover, height = height, helpScreen = helpScreen, pointed = pointed, choice = choice, choices = choices, scrolled = scrolled, paged = paged, picked = picked, kinds = kinds,
+  COMMANDS = COMMANDS, targets = targets, sideCommands = sideCommands, waiting = waiting, replayBar = replayBar,
   begin = begin, hit = hit,
   LISTED = LISTED, latest = latest, parts = parts, least = least, pack = pack, aiming = aiming, messages = messages, ending = ending, sheet = sheet, deedsScreen = deedsScreen, known = known];

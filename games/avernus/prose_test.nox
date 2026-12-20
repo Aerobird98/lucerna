@@ -190,5 +190,16 @@ fun testAGameIsPlayedByLinesAlone() {
   // What the log holds was all heard, in its order.
   var heard = for line in one.script { if line[0] != ">" { line } };
   assert(#one.game.log.lines > one.first and #one.game.log.lines < rules.pace.messages, "the log said nothing, or lost lines");
-  for line in one.game.log.lines[one.first:] { assert(line.text in heard, "a line of the log was never heard: %(line.text)"); }
+  for line in one.game.log.lines[one.first:] { assert((if line.place == nil { line.text } else { line.text->replace("{place}", "%(line.place)") }) in heard, "a line of the log was never heard: %(line.text)"); }
+}
+
+fun testAPlaceInThePackIsCalledByItsNumber() {
+  var table = Table(room());
+  table.told->heard();
+  table.game->placed("You now have a thing ({place}).", nil, 2);
+  assert("%(table.told->heard())" == "%(["You now have a thing (2)."])", "the place is not called by its number");
+  // The log keeps the line as it was said, and two places are two lines.
+  table.game->placed("You now have a thing ({place}).", nil, 3);
+  var lines = table.game.log.lines;
+  assert(lines[-1].place == 3 and lines[-2].place == 2 and lines[-1].count == 1, "two places were counted as one line");
 }

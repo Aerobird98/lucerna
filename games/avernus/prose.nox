@@ -48,7 +48,8 @@ class Prose {
   fun init(self, world) {
     self.world = world;
     world->listen(fun(name, about) {
-      if name == "says" { self.said->push(about.text); }
+      // A place in the pack is called by its number, as a line names it.
+      if name == "says" { self.said->push(if about.place == nil { about.text } else { about.text->replace("{place}", "%(about.place)") }); }
     });
   }
 

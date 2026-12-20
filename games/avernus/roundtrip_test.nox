@@ -19,7 +19,6 @@ import magic;
 import runics;
 import terrain;
 import moves;
-import ui;
 import log;
 import rules;
 import events;
@@ -156,7 +155,7 @@ fun testAGameLeavesTheStaticDataAsItWas() {
 // data, and play.TABLES names each, or a copy of a game would copy it.
 // (The outputs are not among them: a game holds nothing of theirs.)
 fun testEveryTableIsKnown() {
-  for name, module in [level = level, log = log, actions = actions, autopilot = autopilot, tactics = tactics, monsters = monsters, machines = machines, items = items, effects = effects, stats = stats, magic = magic, runics = runics, terrain = terrain, moves = moves, ui = ui, rules = rules, events = events] {
+  for name, module in [level = level, log = log, actions = actions, autopilot = autopilot, tactics = tactics, monsters = monsters, machines = machines, items = items, effects = effects, stats = stats, magic = magic, runics = runics, terrain = terrain, moves = moves, rules = rules, events = events] {
     for key, value in module {
       if key != key->upper() or type(value) not in ["list", "map"] { continue; }
       assert(play.TABLES["%(name).%(key)"] == value, "play.TABLES leaves out %(name).%(key)");
