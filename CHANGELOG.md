@@ -9,6 +9,7 @@ the version adds its line here.
 
 - Avernus: the screens of the game are a module of their own (`screens.nox`): the map with its pointer, every screen over it, the menus, and what a press, a click, a hold and a swipe do. `main.nox` is what puts the game in a window: the size of the grid, the session, the sounds and the frame; it hands the presses over. Nothing plays or looks otherwise (`tests/screens.txt` is the same).
 - Avernus: every screen on every grid is a test now (`screens_test.nox`: 26 screens on 32 grids for both inputs, come to by presses as a player's). It takes the place of `tools/sizes.py`, which ran the game with a piece of script pasted into `main.nox` that reached into its variables; the checks run it with the other tests.
+- Avernus: a scroll of enchanting works on a ring too, worn or not, as on all else that has a level: it could not be chosen for one before.
 
 ## 0.162.0 (2026-12-20)
 
