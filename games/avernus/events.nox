@@ -31,9 +31,9 @@
 //               lightning through water)
 //   flies       a thing in flight: path, wait, and bolt (its key) or item (the
 //               item; shot from the cell `from`, if it was shot)
-// (the last six are there to be seen: sights.nox), and a trap sprung or
+// (the last six are there to be seen: sights.nox; what is heard of an
+// event is in sounds.nox), and a trap sprung or
 // an alarm rung says where: x, y.
-import sounds;
 
 // What is counted, to measure the game by (see sim.nox): the event, and
 // the line it is counted under. {who} is the hero or the actor's breed,
@@ -62,12 +62,6 @@ fun listen(listener) { LISTENERS->push(listener); }
 fun tell(game, what, actor, about) {
   for listener in LISTENERS { listener(game, what, actor, about); }
 }
-
-// The sound of it, if it has one (sounds.SOUNDS), heard if the hero sees
-// the actor or there is none.
-listen(fun(game, what, actor, about) {
-  if what != nil and sounds.SOUNDS[what] != nil { game->sound(what, actor); }
-});
 
 // The count of it, if it is counted.
 listen(fun(game, what, actor, about) {

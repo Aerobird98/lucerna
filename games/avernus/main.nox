@@ -356,13 +356,14 @@ fun simulated() { return play.unwatched(sim.seed(simulation), simulation.start);
 var game = if simulation != nil { simulated() } else { resume() };
 game->watch();
 def known = percept.Percept(rules.levels.width, rules.levels.height);  // What the hero knows of the game: what the view shows.
-// What happens in it shows over the view (sights.nox). Any game with a
-// hero that is not played unwatched or sought in is told of, the one
-// being made too, whose first level may already have something to show.
-def shown = sights.Sights(known.world, nil);
+// What happens in it shows over the view (sights.nox) and is heard
+// (sounds.nox). Any game with a hero that is not played unwatched, taken
+// up again or sought in is told of, the one being made too, whose first level may already have something to show.
+def shown = sights.Sights(known.world);
+known.world->listen(sounds.hear);
 var attended = nil;  // The game the sights are of.
 events.listen(fun(told, what, actor, about) {
-  if what == nil or told.hero == nil or told.simulated or told.seek != nil { return; }
+  if what == nil or told.hero == nil or told.simulated or told.restoring or told.seek != nil { return; }
   known->tell(told, what, actor, about);
   // A game's first level clears the stage (see sights.nox): the sights
   // are its own from then on.
@@ -377,7 +378,6 @@ fun attend() {
     attended = game;
     shown->clear();
   }
-  shown.sparks = game.sparks;
   game.loop.held = fun() { return known.world->held(); };
   game.loop.waited = fun(seconds) { shown->update(seconds); };
 }
@@ -1302,7 +1302,7 @@ fun draw() {
   // While the game is caught up with (restoring, or a replay going to a
   // step), the map would only flicker by: the wait shows instead.
   var catching = game.restoring or game.seek != nil;
-  if catching { pointer = nil; } else { view.draw(known->update(game), shape.sidebar, shape.top, shape.width, shape.height, camera, math.floor(shimmer * 5), game.sparks); }
+  if catching { pointer = nil; } else { view.draw(known->update(game), shape.sidebar, shape.top, shape.width, shape.height, camera, math.floor(shimmer * 5)); }
   fun put(x, y, glyph, color, background) {
     var at = view.shown(known.world, x, y);
     if at != nil { screen.put(at[0], at[1], glyph, color, background); }
