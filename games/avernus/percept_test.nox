@@ -285,10 +285,13 @@ fun testTheWorldSaysWhatTheSheetsShow() {
   assert(sheet.ranged.name == hero.ranged->name(g.lore) and sheet.quiver == hero.quiver->name(g.lore), "the bow and its arrows are not said");
   assert(#sheet.rings == 1 and sheet.strength == hero.strength and sheet.armour == hero.defense \ 10 and sheet.noise == g->noise(hero), "the sheet is not the hero's");
   var known = w.facts.moves;
-  assert("%(known.slots)" == "%([first])" and known.known[0].key == first and known.known[0].wait == 5, "the move in use is not said");
-  assert(known.places == moves.SLOTS and known.known[0].name == moves.MOVES[first].name and known.known[0].about == moves.MOVES[first].yours, "the move is not named");
-  assert(#known.watched > 0 and known.watched[0].seen == 2 and known.watched[0].key != first, "the moves seen are not said");
-  assert(known.watched[0].learn == moves.MOVES[known.watched[0].key].learn and #known.watched[0].name > 0, "a move seen is not named");
+  var ready = known.all[0];
+  assert("%(known.slots)" == "%([first])" and ready.key == first and ready.wait == 5 and ready.slot == 0 and ready.known, "the move in use is not said");
+  assert(known.places == moves.SLOTS and ready.name == moves.MOVES[first].name and ready.about == moves.MOVES[first].yours, "the move is not named");
+  assert(ready.active == (moves.MOVES[first].when == "sees") and ready.aims == (moves.MOVES[first].aim != nil) and ready.asks == nil, "how the move is made is not said");
+  var seen = known.all[1];
+  assert(#known.all == #moves.MOVES and not seen.known and seen.seen == 2 and seen.key != first, "the moves seen are not said");
+  assert(seen.learn == moves.MOVES[seen.key].learn and #seen.name > 0 and #seen.about > 0, "a move seen is not named");
   assert(w.facts.said[-1].text == texts.get("message.hiss") and w.facts.said[-1].count == 1, "the log is not said");
   assert(w.facts.end == nil, "a game that goes on has ended");
   assert(w.facts.place.traps == 0 and type(w.facts.place.stairs) == "bool", "the level's sheet is not said");

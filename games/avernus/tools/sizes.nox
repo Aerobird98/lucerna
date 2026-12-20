@@ -6,6 +6,7 @@
 // before every update.
 import stats;  // What main.nox itself does not need.
 import items;
+import moves as learned;
 import ui as laid;  // main.nox imports ui too: named apart here.
 
 // The grids, for both inputs: the smallest of each shape, a cell more
@@ -50,7 +51,21 @@ def SCENES = [
   ["item", fun() { key("enter"); held = menu.slot; }],
   ["sheet", fun() { key("escape"); key("escape"); key("do:sheet"); }],
   ["level", fun() { key("escape"); menu = [mode = "sheet", who = nil]; }],
-  ["moves", fun() { key("escape"); key("do:moves"); }],
+  ["moves", fun() {
+    key("escape");
+    // Moves to list: two kept ready, one more known, the others seen.
+    var hero = current.game.hero;
+    if #hero.moves == 0 {
+      for name, move in learned.MOVES {
+        if #hero.moves < 3 { hero.moves->push(name); } else { hero.watched[name] = 1; }
+      }
+      hero.slots = hero.moves[:2];
+      current.game.loop.acts += 1;
+    }
+    key("do:moves");
+  }],
+  ["move", fun() { key("enter"); }],
+  ["instead", fun() { key("escape"); key("c"); key("r"); }],
   ["known", fun() { key("escape"); key("do:known"); }],
   ["kind", fun() { key("enter"); }],
   ["throw", fun() { key("escape"); key("escape"); menu = [mode = "throw", page = 0]; }],

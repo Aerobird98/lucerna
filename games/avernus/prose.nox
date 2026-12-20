@@ -143,6 +143,9 @@ class Prose {
         } else {
           return texts.fill("prose.takes", [line = ([words[0]] .. command.params)->join(" ")]);
         }
+      } else if param == "instead" and at >= #words {
+        // What it goes in place of may be left unsaid.
+        values ..= [nil];
       } else {
         if at >= #words { return texts.fill("prose.takes", [line = ([words[0]] .. command.params)->join(" ")]); }
         values ..= [value(words[at])];

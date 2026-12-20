@@ -37,7 +37,7 @@ def FLIGHT = rules.pace.flight;                 // and how many seconds each ste
 def STEP_TIME = rules.pace.step;                // Seconds between two steps of the autopilot.
 def SNAPSHOT_EVERY = rules.pace.snapshotEvery;  // Actions between two copies of the game, to go
 // back to in a replay and to load from.
-def VERSION = "0.157.0";  // A game saved by another version is not
+def VERSION = "0.159.0";  // A game saved by another version is not
 // played again: the same actions may not do the
 // same there.
 def SAVE_EVERY = rules.pace.saveEvery;    // Actions between two saves, besides on quitting.
@@ -109,7 +109,7 @@ def COMMANDS = [
   throw = ["slot", "x", "y"],
   use = ["slot", "target"],
   move = ["key", "x", "y"],
-  slot = ["key"],
+  slot = ["key", "instead"],
   // And what sets the hero to act by itself, a step a turn until it is
   // done or disturbed (autopilot.nox): these are not recorded, the steps
   // they lead to are.
@@ -189,14 +189,14 @@ def PILOTS = [
 fun order(command, hero) {
   if COMMANDS[command[0]] == nil or PILOTS[command[0]] != nil or #command != #COMMANDS[command[0]] + 1 { return nil; }
   if command[0] == "move" { return moves.Make(command[1], command[2], command[3]); }
-  if command[0] == "slot" { return moves.Slot(command[1]); }
+  if command[0] == "slot" { return moves.Slot(command[1], command[2]); }
   return actions.load(command, hero);
 }
 
 // And the command of an action, as it is recorded.
 fun commandOf(action, hero) {
   if action is moves.Make { return ["move", action.key, action.x, action.y]; }
-  if action is moves.Slot { return ["slot", action.key]; }
+  if action is moves.Slot { return ["slot", action.key, action.instead]; }
   return actions.save(action, hero) or ["rest"];
 }
 
@@ -384,7 +384,8 @@ class Game {
   }
 
   // The hero of the game, with what a hero sets out with, and what a
-  // game to try things out gives it besides (start.items).
+  // game to try things out gives it besides (start.items), and the
+  // moves it knows from the first (start.moves).
   fun people(self, start) {
     self.hero = Hero();
     self.heroes = [self.hero];
@@ -398,6 +399,11 @@ class Game {
           if item.kind.count != nil { item.count = item.kind.count[1]; }
           self->give(self.hero, item);
         }
+      }
+    }
+    if start != nil and type(start.moves) == "list" {
+      for key in start.moves {
+        if moves.MOVES[key] != nil and moves.learns(self.hero, key) { self.hero.moves->push(key); }
       }
     }
     stats.refresh(self.hero);
@@ -955,14 +961,34 @@ class Game {
     stats.refresh(actor);
   }
 
+  // What an actor has in use, out of it: a weapon (the hands are bare
+  // then: stats.refresh), armour, a bow, what is in the quiver, a ring.
+  fun doff(self, actor, item) {
+    if item == actor.weapon { actor.weapon = nil; }
+    if item == actor.armour { actor.armour = nil; }
+    if item == actor.ranged { actor.ranged = nil; }
+    if item == actor.quiver { actor.quiver = nil; }
+    actor.rings = for ring in actor.rings { if ring != item { ring } };
+    stats.refresh(actor);
+    self->told(actor, "message.item.takeOff", [name = item->called(self.lore, false)]);
+  }
+
+  // (What is in use is taken off first, in the same turn.)
   fun drop(self, actor, item) {
-    if items.inUse(actor, item) { return turn.fail(texts.line("message.item.dropInUse", [=])); }
+    var used = items.inUse(actor, item);
+    var ranged = actor.ranged;
+    var quiver = actor.quiver;
     self->take(actor, item);
     // (Where something lies already, it slides off next to it.)
     if not self->place(item, actor.x, actor.y) {
+      // (With no room it stays as it was, in use too.)
       self->give(actor, item);
+      actor.ranged = ranged;
+      actor.quiver = quiver;
+      stats.refresh(actor);
       return turn.fail(texts.line("message.item.noRoom", [=]));
     }
+    if used { self->doff(actor, item); }
     self->told(actor, "message.item.drop", [item = item->named(self.lore)]);
     return turn.succeed();
   }
@@ -975,21 +1001,13 @@ class Game {
     var sort = items.CATEGORIES[kind.category];
     // No one eats who has no wound.
     if kind.category == "food" and actor->whole() { return turn.fail(texts.line("message.item.whole", [=])); }
-    // Nor is what waits in the quiver put there again.
-    if item == actor.quiver { return turn.fail(texts.line("message.item.inUse", [=])); }
     if type(target) == "list" and self->nowhere(actor, target[0], target[1]) { return turn.fail(texts.line("message.command.where", [=])); }
     // What is used up is one of its heap.
     if sort.spent == true { item = self->part(actor, item); }
     var name = item->called(self.lore, false);
-    // What is in use, used again, is taken off: a weapon (the hands are
-    // bare then: stats.refresh), armour, a bow, a ring.
-    if items.inUse(actor, item) or item == actor.ranged {
-      if item == actor.weapon { actor.weapon = nil; }
-      if item == actor.armour { actor.armour = nil; }
-      if item == actor.ranged { actor.ranged = nil; }
-      actor.rings = for ring in actor.rings { if ring != item { ring } };
-      stats.refresh(actor);
-      self->told(actor, "message.item.takeOff", [name = name]);
+    // What is in use, used again, is taken off (doff).
+    if items.inUse(actor, item) or item == actor.ranged or item == actor.quiver {
+      self->doff(actor, item);
       return turn.succeed();
     }
     self->happen("uses", actor, [category = kind.category, name = kind.name or item.key]);
@@ -1027,7 +1045,13 @@ class Game {
         return turn.succeed();
       }
       "ring" {
-        if #actor.rings >= rules.load.rings { return turn.fail(texts.line("message.item.twoRings", [=])); }
+        // No finger free: the ring goes on in place of the one named
+        // (`target`), or of the only one there is room for.
+        if #actor.rings >= rules.load.rings {
+          var off = if target in actor.rings { target } else if #actor.rings == 1 { actor.rings[0] } else { nil };
+          if off == nil { return turn.fail(texts.line("message.item.twoRings", [=])); }
+          self->doff(actor, off);
+        }
         actor.rings->push(item);
         stats.refresh(actor);
         // A ring shows what it is, and how strong, once on a finger.
@@ -1549,12 +1573,13 @@ class Game {
   // where it stops and splashes everyone next to it as if they drank it;
   // anything else falls there.
   fun throw(self, actor, item, x, y) {
-    if items.inUse(actor, item) { return turn.fail(texts.line("message.item.throwInUse", [=])); }
     if self->nowhere(actor, x, y) { return turn.fail(texts.line("message.command.where", [=])); }
     var flight = self->flight(actor, x, y, false, nil);
     var path = flight.path;
     var hit = if #flight.hits > 0 { flight.hits[0] } else { nil };
     if #path == 0 { return turn.fail(texts.line("message.item.noThrow", [=])); }
+    // (What is in use is taken off first, in the same turn.)
+    if items.inUse(actor, item) { self->doff(actor, item); }
     item = self->part(actor, item);
     var name = item->named(self.lore);
     self->told(actor, "message.item.throw", [name = name]);

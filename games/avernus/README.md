@@ -47,7 +47,7 @@ click, and a button of a controller or of the phone's screen:
 | `r` | Rest: search for secret doors and traps for five turns, then rest until healed or disturbed. |
 | `i` | The pack: use, throw, drop. |
 | `t` | Throw something from the pack. |
-| `f` | The moves you know and keep ready; `1` and `2` make them. |
+| `f` | The moves: those you know and those you have seen. One chosen says what it is; `u` makes it, `r` keeps it ready or puts it away. `1` and `2` make the two kept ready, which are buttons of the screen too. |
 | `enter` | Take the stairs you stand on, or fight the nearest monster. |
 | `v` | Look around with a cursor; `tab` looks at the next monster. |
 | `m` | The messages so far, newest first, in pages. |
@@ -100,7 +100,12 @@ version of its rules) ends there, with a message.
   beside it, and grow again.
 - **Meat** that monsters of flesh may leave, eaten to close wounds; there
   is no hunger.
-- **Moves**, which the hero learns by seeing monsters make them.
+- **Moves**, which the hero learns by seeing monsters make them. Two
+  are kept ready, and only those can be made; some work by themselves
+  when a blow lands.
+- **Nothing stuck in its place**: a thing in use that is thrown or put
+  down comes off first, arrows used again leave the quiver, and a third
+  ring or a third move asks which of the two it goes in place of.
 - **Conditions** that last some turns, many with an opposite that ends
   them (haste and slowness, bravery and fear).
 - **Terrain** that spreads: gas that drifts and burns, fire that eats
@@ -324,11 +329,12 @@ the folder) begins every
 new game another way, to try things out:
 
 ```
-{"seed": 7, "depth": 3, "items": ["healing", "sword", "firebolt"]}
+{"seed": 7, "depth": 3, "items": ["healing", "sword", "firebolt"], "moves": ["lunge"]}
 ```
 
-Any of the three can be left out: the same dungeon every time, a deeper
-level to start on, and things in the pack (keys of `items.KINDS`). A
+Any of them can be left out: the same dungeon every time, a deeper
+level to start on, things in the pack (keys of `items.KINDS`), and moves
+the hero knows from the first (keys of `moves.MOVES`). A
 `"mood"` (a key of `level.MOODS`) sets what the first level is like. A
 game begun so is saved and played again like any other.
 

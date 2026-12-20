@@ -377,8 +377,6 @@ fun testWhatCannotBeDoneSaysWhy() {
   var hero = game.hero;
   game->outfit(hero, [["shortbow", 1], ["arrows", 8], ["firebolt", 1]]);
   var why = fun(result) { return if result.ok { nil } else { result.why.key }; };
-  assert(why(game->use(hero, hero.quiver, nil)) == "message.item.inUse", "the arrows in the quiver were put there again");
-  assert(why(game->throw(hero, hero.weapon, hero.x + 1, hero.y)) == "message.item.throwInUse", "the weapon in hand was thrown");
   assert(why(game->throw(hero, hero.backpack[-1], hero.x, hero.y)) == "message.command.where", "a thing was thrown at the hero's own cell");
   var charges = hero.backpack[-1].charges;
   assert(why(game->use(hero, hero.backpack[-1], [hero.x, hero.y])) == "message.command.where", "a staff was aimed at the hero's own cell");
@@ -485,4 +483,29 @@ fun testAStepMeetsWhatStandsInItsWay() {
   assert(over.ok and over.instead != nil and hero.x == x, "the step over the edge is not a fall");
   over.instead->perform(game, hero);
   assert(game.level.depth == depth + 1 or not hero->alive(), "the hero fell nowhere");
+}
+
+// What is in use and is thrown, dropped or used again comes off first;
+// and where every place is taken, a new thing goes in the place of one.
+fun testWhatIsInUseMakesWay() {
+  var game = play.unwatched(3, nil);
+  var hero = game.hero;
+  game->outfit(hero, [["shortbow", 1], ["arrows", 8]]);
+  var arrows = hero.quiver;
+  assert(arrows != nil and game->use(hero, arrows, nil).ok and hero.quiver == nil, "the arrows did not come out of the quiver");
+  assert(game->use(hero, arrows, nil).ok and hero.quiver == arrows, "the arrows did not go back");
+  var blade = hero.weapon;
+  assert(blade != nil and game->throw(hero, blade, hero.x + 1, hero.y).ok, "the weapon in hand was not thrown");
+  assert(hero.weapon == nil and not (blade in hero.backpack), "the weapon thrown is still held");
+  var worn = hero.armour;
+  assert(worn != nil and game->drop(hero, worn).ok and hero.armour == nil and not (worn in hero.backpack), "the armour worn was not dropped");
+  // Rings: as many as there are fingers for, then one for another.
+  game->outfit(hero, for i in range(rules.load.rings + 1) { ["regeneration", 1] });
+  var rings = for item in hero.backpack { if item.kind.category == "ring" { item } };
+  for ring in rings[:rules.load.rings] { assert(game->use(hero, ring, nil).ok, "a ring did not go on"); }
+  var last = rings[rules.load.rings];
+  var none = game->use(hero, last, nil);
+  assert(not none.ok and none.why.key == "message.item.twoRings", "a ring went on with no finger free");
+  assert(game->use(hero, last, rings[0]).ok, "a ring did not go on in the place of another");
+  assert(last in hero.rings and not (rings[0] in hero.rings) and #hero.rings == rules.load.rings and rings[0] in hero.backpack, "the rings did not change places");
 }

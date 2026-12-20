@@ -6,6 +6,7 @@ import math;
 import looks;
 import texts;
 import bindings;
+import rules;
 
 // Text broken into lines of at most width.
 fun wrap(text, width) {
@@ -118,7 +119,7 @@ fun needs(name, kind, per) {
   if name == "told" { return [2, 4]; }
   var count = 0;
   for command in COMMANDS {
-    if (if kind.touch { command.hand } else { command.side }) { count += 1; }
+    if (if kind.touch { command.hand } else { command.side }) { count += if command.id == "moves" { 1 + rules.moves.slots } else { 1 }; }
   }
   var rows = (count + per - 1) \ per * kind.press;
   return [rows, rows];
@@ -278,11 +279,27 @@ fun commandAbout(command) { return texts.get("command.%(command.id).about"); }
 
 // The buttons of the layout: [name, key, icon, short name, hint]. The desk
 // shows the text, a line each; the hand the icon and the short name.
-fun sideCommands() {
+// The moves kept ready have theirs after the button of the moves, one
+// for each place there is: its move's name, which makes it (dim while it
+// is not ready; one that works by itself is only shown), or nothing
+// while the place is empty.
+fun sideCommands(world) {
   var out = [];
   for command in COMMANDS {
-    if (if layout.touch { command.hand } else { command.side }) {
-      out->push([commandLabel(command), does(command.id), command.icon, commandShort(command), hinted("map", command.id, nil)]);
+    if not (if layout.touch { command.hand } else { command.side }) { continue; }
+    out->push([commandLabel(command), does(command.id), command.icon, commandShort(command), hinted("map", command.id, nil), false]);
+    if command.id != "moves" { continue; }
+    var ready = world.facts.moves;
+    for place in range(rules.moves.slots) {
+      var one = nil;
+      if ready != nil {
+        for other in ready.all { if other.slot == place { one = other; } }
+      }
+      if one == nil {
+        out->push(["", "none", nil, "", ["", nil, nil], true]);
+      } else {
+        out->push([one.name, if one.active { does("move%(place + 1)") } else { "none" }, command.icon, one.name, hinted("map", "move%(place + 1)", nil), one.wait > 0 or not one.active]);
+      }
     }
   }
   return out;
@@ -521,7 +538,7 @@ fun buttons(x, y, width, tall, per, commands) {
     }
     if lit { screen.fill(left, top, width, tall, " ", nil, palette.slate0); }
     var middle = top + tall \ 2;
-    var color = if lit { palette.white } else { palette.slate2 };
+    var color = if #command > 5 and command[5] { palette.slate1 } else if lit { palette.white } else { palette.slate2 };
     if command[2] == nil {
       screen.print(left + 1, middle, texts.cut(command[3], width - 1), color);
     } else {
@@ -635,8 +652,9 @@ fun listed(x, y, width, per, commands) {
     // (The shorter name where the whole one has no room beside its key.)
     var room = each - (if per > 1 { 1 } else { 0 });
     var name = if texts.wide(command[0]) > room - column and command[3] != nil { command[3] } else { command[0] };
-    button(left, row, room, BLANK[:column] .. name, palette.slate2, command[1]);
-    drawHint(left, row, command[4], if over(left, row, each) { palette.white } else { palette.slate2 });
+    var color = if #command > 5 and command[5] { palette.slate1 } else { palette.slate2 };
+    button(left, row, room, BLANK[:column] .. name, color, command[1]);
+    drawHint(left, row, command[4], if over(left, row, each) and command[1] != "none" { palette.white } else { color });
   }
 }
 
@@ -910,6 +928,7 @@ fun pack(world, menu, x, y, width) {
     var title = match menu.mode {
       "pack" { texts.get("pack.title") }
       "throw" { texts.get("pack.throwWhat") }
+      "replacing" { texts.get("pack.insteadOf") }
       "identify" { texts.get("pack.identifyWhat") }
     } else { texts.get("pack.enchantWhat") };
     lines->push([title, palette.white]);
@@ -919,8 +938,8 @@ fun pack(world, menu, x, y, width) {
     lines->push(["", nil]);
     for slot, item in carried {
       var usable = match menu.mode {
-        "pack" { true }
-        "throw" { not item.worn }
+        "pack", "throw" { true }
+        "replacing" { item.using == "onFinger" }
         "identify" { slot != menu.scroll and not item.known }
       } else { item.category == "weapon" or item.category == "armour" };
       lines->push([packLine(item), if usable { palette.grey4 } else { palette.grey2 }, LETTER, nil, true]);
@@ -950,25 +969,55 @@ fun known(world, menu, x, y, width) {
   box(x, y, width, lines, menu, nil);
 }
 
-// The moves the hero knows, and those it has seen made
-// but not learned yet.
+// A move as a line of their list: its name, and whether it is kept
+// ready, how long until it is, or how often it was seen.
+fun moveLine(one) {
+  var state = if not one.known {
+    texts.fill("moves.seen", [seen = one.seen, learn = one.learn])
+  } else if one.slot == nil {
+    ""
+  } else if one.wait > 0 {
+    texts.fill("moves.waiting", [turns = one.wait])
+  } else {
+    texts.get("moves.ready")
+  };
+  return texts.sentences([one.name, state]);
+}
+
+// The moves' screens, as the pack's are: their list (those kept ready
+// first, then the others the hero knows, then those only seen, dim), one
+// of them (menu.move, its key) with what can be done with it, or the list
+// of those a move can go in the place of ("instead").
 fun moves(world, menu, x, y, width) {
   var known = world.facts.moves;
-  var lines = [[texts.get("moves.title"), palette.white], [texts.get("moves.hint"), palette.grey3]];
-  lines->push([texts.fill("moves.slots", [used = #known.slots, slots = known.places]), palette.indigo2]);
-  lines->push(["", nil]);
-  if #known.known == 0 { lines->push([texts.get("moves.none"), palette.grey2]); }
-  for one in known.known {
-    var slot = known.slots->find(one.key);
-    var used = if slot != nil { texts.fill("moves.inUse", [slot = slot + 1]) } else { "" };
-    var name = texts.sentences([one.name, used]);
-    var line = if one.wait == 0 { texts.fill("moves.line", [name = name, about = one.about]) } else { texts.fill("moves.waiting", [name = name, turns = one.wait, about = one.about]) };
-    lines->push([line, if slot != nil { palette.white } else { palette.grey3 }, LETTER]);
-  }
-  var seen = for one in known.watched { texts.fill("moves.watched", [name = one.name, seen = one.seen, learn = one.learn]) };
-  if #seen > 0 {
+  var lines = [];
+  if menu.mode == "move" {
+    var one = nil;
+    for other in known.all { if other.key == menu.move { one = other; } }
+    lines->push([moveLine(one), palette.white]);
     lines->push(["", nil]);
-    lines->push([texts.fill("moves.seen", [list = seen->join(", ")]), palette.slate2]);
+    for line in wrap(one.about, width) { lines->push([line, palette.grey2]); }
+    lines->push(["", nil]);
+    if not one.known {
+      lines->push([texts.fill("moves.unknown", [seen = one.seen, learn = one.learn]), palette.grey3]);
+    } else {
+      var how = if one.active { texts.get("moves.active") } else { texts.get("moves.passive") };
+      lines->push([how, palette.grey3]);
+      lines->push(["", nil]);
+      if one.slot != nil and one.active { lines->push([texts.get("moves.make"), palette.indigo2, "u"]); }
+      var keep = if one.slot != nil { texts.get("moves.away") } else { texts.get("moves.keep") };
+      lines->push([keep, palette.indigo2, "r"]);
+    }
+  } else {
+    var title = if menu.mode == "instead" { texts.get("moves.insteadOf") } else { texts.get("moves.title") };
+    lines->push([title, palette.white]);
+    lines->push([texts.fill("moves.slots", [used = #known.slots, slots = known.places]), palette.indigo2]);
+    lines->push(["", nil]);
+    for one in known.all {
+      var usable = if menu.mode == "instead" { one.slot != nil } else { one.known };
+      lines->push([moveLine(one), if usable { palette.grey4 } else { palette.grey2 }, LETTER, nil, true]);
+    }
+    if #known.all == 0 { lines->push([texts.get("moves.none"), palette.grey2]); }
   }
   box(x, y, width, lines, menu, nil);
 }
@@ -1284,7 +1333,7 @@ fun sheet(world, menu, x, y, width) {
     for condition in hero.conditions {
       lines->push([texts.fill("side.condition", [name = texts.capital(condition.name), turns = condition.turns]), looks.condition(condition.key)]);
     }
-    var ready = world.facts.moves.slots;
+    var ready = for one in world.facts.moves.all { if one.slot != nil { one.name } };
     if #ready > 0 { lines->push([texts.fill("sheet.ready", [moves = ready->join(", ")]), palette.grey4]); }
   } else {
     var seen = sightedIn(world);

@@ -269,9 +269,14 @@ fun learn(game, actor, key) {
 
 // Taking a move into use, or out of it: free (it takes no turn), and what the
 // hero's saved game keeps.
+// With every place taken, it goes in the place of the one named
+// (`instead`), or of the only one there is room for.
 class Slot {
-  var key;
-  fun init(self, key) { self.key = key; }
+  var key, instead;
+  fun init(self, key, instead) {
+    self.key = key;
+    self.instead = instead;
+  }
   fun perform(self, game, actor) {
     var move = MOVES[self.key];
     if move == nil or not (self.key in actor.moves) { return turn.fail(texts.line("message.move.unknown", [=])); }
@@ -279,7 +284,10 @@ class Slot {
       actor.slots = for other in actor.slots { if other != self.key { other } };
       if actor->heroic() { game->say("message.move.off", [move = texts.name(move)]); }
     } else if #actor.slots >= SLOTS {
-      return turn.fail(texts.line("message.move.full", [slots = SLOTS]));
+      var out = if self.instead in actor.slots { self.instead } else if #actor.slots == 1 { actor.slots[0] } else { nil };
+      if out == nil { return turn.fail(texts.line("message.move.full", [slots = SLOTS])); }
+      actor.slots[actor.slots->find(out)] = self.key;
+      if actor->heroic() { game->say("message.move.instead", [move = texts.name(move), other = texts.name(MOVES[out])]); }
     } else {
       actor.slots->push(self.key);
       if actor->heroic() { game->say("message.move.on", [move = texts.name(move)]); }
@@ -333,7 +341,9 @@ class Make {
   }
   fun perform(self, game, actor) {
     var move = MOVES[self.key];
-    if move == nil or not (self.key in actor.slots) or move.when != "sees" { return turn.fail(texts.line("message.move.cannot", [=])); }
+    if self.key == nil { return turn.fail(texts.line("message.move.emptySlot", [=])); }
+    if move == nil or not (self.key in actor.slots) { return turn.fail(texts.line("message.move.cannot", [=])); }
+    if move.when != "sees" { return turn.fail(texts.line("message.move.byItself", [move = texts.name(move)])); }
     if not ready(actor, self.key) { return turn.fail(texts.line("message.move.notYet", [verb = texts.word(move, "verb")])); }
     var action = nil;
     if move.shoots == true and items.loaded(actor) == nil { return turn.fail(texts.line("message.item.noBow", [=])); }
@@ -440,5 +450,5 @@ fun about(actor) { return (for key in actor.slots { MOVES[key].about })->join(" 
 
 return [
   MOVES = MOVES, SLOTS = SLOTS, Make = Make, choose = choose, hit = hit, about = about,
-  ready = ready, Slot = Slot, better = better
+  ready = ready, Slot = Slot, better = better, learns = learns
 ];

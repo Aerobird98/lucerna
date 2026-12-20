@@ -5,6 +5,15 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.159.0 (2026-12-20)
+
+- Avernus: the moves screen works as the pack does. Its list has every move the hero knows or has seen, each with a letter: those kept ready first, then the others known, then those only seen (dim, with how often of how many). A move chosen says what it is, whether it is made or works by itself when a blow lands, and what can be done: `u` makes it (it must be kept ready), `r` keeps it ready or puts it away. The moves kept ready are buttons beside the commands on every device, dim while they wait. The percept gives all of it (`facts.moves.all`), and `main.nox` reads no move and no level: the last two debts of `tools/layers.py` are paid.
+- Avernus: one rule for a place that is full. With one place the new thing goes in place of the old; with several the game asks which (the pack's pick-one screen, the moves' own list). A third ring goes on in place of one worn (`use` with the ring as its target) and a third move in place of one kept ready (`slot` has a value `instead`), where both were refused before.
+- Avernus: a thing in use makes way and is not refused (`Game.doff`): thrown or put down, it comes off first; arrows in the quiver that are used again leave it, as a weapon in hand does. The lines "take it off first" are gone.
+- The game in words may leave unsaid what a move goes in place of (`slot lunge`).
+- Avernus: a game to try things out may begin with moves known (`"moves"` in `avernus.start`, keys of `moves.MOVES`). `games/avernus/proofs/moves.proof` is such a game on a tape: every screen of the moves, a third move and a third ring in place of another, arrows out of the quiver, armour thrown as worn and a dagger put down from the hand.
+- Saved games of before are not taken up (save version 0.159.0); `saves/before-instead` keeps one. The screens have new buttons, so `tests/screens.txt` is written anew; 24 unwatched games play the same as before.
+
 ## 0.158.0 (2026-12-20)
 
 - A script can ask where a key is: `screen.placeOf(name)` is the place of a key as the name of the key a US keyboard has there, and `screen.keyAt(place)` the key the player's keyboard has at a place. A game binds its keys by place (w, a, s and d are beside each other on every keyboard) and shows the key that is there. The keyboard is on the tape of a proof (`keys PLACE NAME...`, for a keyboard that is not laid out as a US one), so a run plays again the same on another keyboard.
