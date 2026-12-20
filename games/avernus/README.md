@@ -138,6 +138,7 @@ The rest of this README is for reading and changing the game.
 | `invariants.nox` | What must hold of a game between two steps; every step checks it (`Game.step`), so a broken rule fails where it broke and leaves a proof. |
 | `autopilot.nox`, `sim.nox` | The pilots that play for the hero; many games played unwatched, to measure. |
 | `looks.nox` | How each thing looks in the tile view: its sign and its colour, by its name. |
+| `percept.nox` | What the hero knows of a game, said to the game's world (`lib/world.nox`): the one thing the view reads. |
 | `view.nox` | How the level of a game shows on the screen, in any part of the grid: in sight in its colours and its light, remembered in grey. |
 | `backdrop.nox` | What is behind the title: a game with no hero in it, seen through all its creatures at once. |
 | `log.nox` | The messages of a game: the game keeps them, as many as `rules.pace.messages` says, and the interface shows them. |

@@ -84,6 +84,9 @@ class World {
     if self.layers[name] == nil { self.layers[name] = rl.field(self.width, self.height); }
     return self.layers[name];
   }
+  // A layer given whole: a field of the world's size, the world's own from
+  // now on (so hand over a copy of a field the game goes on using).
+  fun lay(self, name, field) { self.layers[name] = field; }
   // A name on a cell of a layer (nil for nothing), and the name there.
   fun put(self, layer, x, y, name) { self->layer(layer)->set(x, y, if name == nil { 0 } else { self->number(name) }); }
   fun at(self, layer, x, y) {

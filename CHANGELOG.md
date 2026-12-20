@@ -5,6 +5,12 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.141.0 (2026-12-20)
+
+- Avernus: the view draws the game's world, not the game. `percept.nox` says to a world (`lib/world.nox`) what the hero knows: the tiles of the cells known, the traps found, what lies there to be seen, what is in sight and the blood, fire and gas seen there, the light, the things seen on the floor by what they seem, the creatures in sight or felt from afar by the shape they have, and the hero. `view.nox` reads that and `looks.nox` only, and imports no module of the rules (`tools/layers.py` fails if it does); where the camera is still comes from the hero. The world is made anew only when the game changed: a turn, a round, a new look, another game. Every frame of the checks' runs is the same as before, and a run takes as long. 24 unwatched games count the same. `percept_test.nox` checks that the world tells nothing the hero does not know. Saves are of version "0.141.0", as the turn loop has a field more (the old one is kept as `saves/before-acts`).
+
+- `world`: `lay(name, field)` gives a layer whole. `turn`: `loop.acts` counts the actions performed.
+
 ## 0.140.0 (2026-12-20)
 
 - The `world` module (`lib/world.nox`, [docs/world.md](docs/world.md)): what a game says of itself to whatever shows it, and what those who play it say back. A world has the state (layers of cells in `rl` fields, names kept as numbers, the things on the cells, facts; `changes` counts each time it is made anew), the events (`tell`, `listen`, `deliver`, and `hold` for an output that needs the game to wait) and the commands (`describe`, `open`, `send`, `take`). It knows no game, and all it holds is plain data, so it has a `hash` and can be written as `json`. No game uses it yet; Avernus's view, sights and sounds will read it in place of the game.

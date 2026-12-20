@@ -65,6 +65,7 @@ of these:
 | `loop.onAct` | A `fun(actor)`, called after every turn spent: for what happens once a turn, such as healing. |
 | `loop.onRound` | A `fun()`, called when every actor has had its go: for what the world does by itself. |
 | `loop.rounds` | How many rounds there have been: the time of the loop. |
+| `loop.acts` | How many actions were performed, whatever came of them. With `rounds`, it tells whoever shows the game that there may be something new to show. |
 | `loop.current` | The place in the list of the actor whose turn it is. |
 | `loop.place` | A `fun(x, y)` that gives the screen cell where a level cell is shown, or `nil` when it is not shown (see [Effects](#effects)). |
 

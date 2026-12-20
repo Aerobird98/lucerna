@@ -1,0 +1,122 @@
+// What the hero knows of a game (percept.nox): nothing gets into the
+// world that the hero does not know, and the world is made anew only
+// when the game has changed.
+import play;
+import monsters;
+import stats;
+import items;
+import level;
+import percept;
+
+// A game with the hero alone in a room of bare floor, and what is known
+// of it.
+fun game() {
+  var made = play.unwatched(3, nil);
+  made.monsters = [];
+  made.items = [];
+  var hero = made.hero;
+  for dy in range(-3, 4) {
+    for dx in range(-3, 4) { made.level->setTile(hero.x + dx, hero.y + dy, level.FLOOR); }
+  }
+  made->look();
+  return made;
+}
+// A cell of the level the hero does not see.
+fun unseen(g) {
+  for y in range(g.level.height) {
+    for x in range(g.level.width) {
+      if g.seen->get(x, y) != 1 and not g.level->known(x, y) { return [x, y]; }
+    }
+  }
+}
+fun things(w, kind) { return for thing in w.things { if thing.kind == kind { thing } }; }
+
+fun testACellNeverSeenIsEmpty() {
+  var g = game();
+  var w = percept.Percept()->update(g);
+  var far = unseen(g);
+  assert(w->at("tile", far[0], far[1]) == nil, "a cell never seen has a tile");
+  assert(w->at("tile", g.hero.x + 1, g.hero.y) == "floor", "the floor beside the hero is not known");
+  assert(w->layer("seen")->get(g.hero.x + 1, g.hero.y) == 1, "the cell beside the hero is not in sight");
+  for y in range(w.height) {
+    for x in range(w.width) {
+      assert((w->at("tile", x, y) != nil) == g.level->known(x, y), "the world knows other cells than the hero");
+    }
+  }
+}
+
+fun testTheHeroIsAThingWhileAlive() {
+  var g = game();
+  var eye = percept.Percept();
+  var heroes = things(eye->update(g), "hero");
+  assert(#heroes == 1 and heroes[0].x == g.hero.x and heroes[0].y == g.hero.y, "the hero is not where it is");
+  assert(heroes[0].hp == g.hero.hp and heroes[0].maxHp == g.hero.maxHp, "the hero's health is not told");
+  g.hero.hp = 0;
+  g->look();
+  assert(#things(eye->update(g), "hero") == 0, "a dead hero is still there");
+}
+
+fun testACreatureOutOfSightIsNotThere() {
+  var g = game();
+  var far = unseen(g);
+  g->add(monsters.Monster(monsters.BREEDS.jackal, far[0], far[1]));
+  g->add(monsters.Monster(monsters.BREEDS.rat, g.hero.x + 2, g.hero.y));
+  g->look();
+  var seen = things(percept.Percept()->update(g), "monster");
+  assert(#seen == 1 and seen[0].breed == "rat" and seen[0].seen, "not the one creature in sight is known");
+}
+
+fun testACreatureFeltFromAfarIsThereUnseen() {
+  var g = game();
+  var far = unseen(g);
+  g->add(monsters.Monster(monsters.BREEDS.jackal, far[0], far[1]));
+  stats.afflict(g.hero, "telepathic", 10);
+  g->look();
+  var felt = things(percept.Percept()->update(g), "monster");
+  assert(#felt == 1 and felt[0].breed == "jackal" and not felt[0].seen, "the creature felt is not known as felt");
+}
+
+fun testACreatureInAnothersShapeIsThatOther() {
+  var g = game();
+  var one = monsters.Monster(monsters.BREEDS.rat, g.hero.x + 2, g.hero.y);
+  one->disguise("jackal");
+  g->add(one);
+  g->look();
+  var seen = things(percept.Percept()->update(g), "monster");
+  assert(seen[0].breed == "jackal", "the world tells what the creature is under its shape");
+}
+
+fun testAnItemIsKnownOnceSeenAndByWhatItSeems() {
+  var g = game();
+  var far = unseen(g);
+  var hidden = items.Item("healing");
+  g->place(hidden, far[0], far[1]);
+  var near = items.Item("healing");
+  g->place(near, g.hero.x + 1, g.hero.y);
+  g->look();
+  var known = things(percept.Percept()->update(g), "item");
+  assert(#known == 1 and known[0].x == g.hero.x + 1, "not the one item seen is known");
+  assert(known[0].key == "healing" and known[0].category == "potion", "the item's kind is not told");
+  assert(known[0].seems == g.lore.looks.healing and known[0].seen, "what the item seems made of is not told");
+}
+
+fun testTheWorldIsMadeAnewOnlyWhenTheGameChanged() {
+  var g = game();
+  var eye = percept.Percept();
+  var w = eye->update(g);
+  var made = w.changes;
+  eye->update(g);
+  eye->update(g);
+  assert(w.changes == made, "the world was made anew with nothing changed");
+  g->look();
+  eye->update(g);
+  assert(w.changes == made + 1, "a new look did not make the world anew");
+  g.loop.acts += 1;
+  eye->update(g);
+  assert(w.changes == made + 2, "an action did not make the world anew");
+  g.loop.rounds += 1;
+  eye->update(g);
+  assert(w.changes == made + 3, "a round did not make the world anew");
+  eye->update(game());
+  assert(eye.world.changes == made + 4, "another game did not make the world anew");
+}

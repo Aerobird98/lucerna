@@ -10,11 +10,13 @@ import math;
 import rl;
 import rules;
 import play;
+import percept;
 import view;
 
 def TURN = 0.3;  // Seconds a round of the level takes.
 
 var game = nil;
+def known = percept.Percept();  // What its creatures know of it: what shows.
 var dice = rl.rng();
 var wait = 0;
 
@@ -40,7 +42,7 @@ fun draw(cols, rows) {
   if game == nil { make(); }
   var map = game.level;
   var camera = [x = math.max(0, (map.width - cols) \ 2), y = math.max(0, (map.height - rows) \ 2)];
-  view.draw(game, 0, 0, cols, rows, camera, 0);
+  view.draw(known->update(game), 0, 0, cols, rows, camera, 0, game.sparks);
 }
 
 return [make = make, update = update, draw = draw];

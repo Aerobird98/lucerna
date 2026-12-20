@@ -3,6 +3,7 @@
 // written as text. Run with lucerna --test.
 import world;
 import json;
+import rl;
 
 fun testNamesGetNumbersInTheOrderTheyAreUsed() {
   var w = world.World(3, 2);
@@ -23,6 +24,16 @@ fun testALayerHoldsNamesOnCells() {
   assert(w->at("tiles", 1, 1) == nil, "the name was not taken off");
   w->layer("light")->set(2, 0, 7);
   assert(w->layer("light")->get(2, 0) == 7, "a layer keeps no number of the game's own");
+}
+
+fun testALayerCanBeGivenWhole() {
+  var w = world.World(3, 2);
+  var field = rl.field(3, 2, 0);
+  field->set(1, 1, 4);
+  w->lay("light", field);
+  assert(w->layer("light")->get(1, 1) == 4, "the layer is not the field given");
+  w->renew();
+  assert(w->layer("light")->get(1, 1) == 0, "a layer given whole is not emptied with the rest");
 }
 
 fun testThingsAreFoundOnTheirCell() {
