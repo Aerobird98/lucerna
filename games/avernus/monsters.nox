@@ -38,7 +38,7 @@
 //   marsh troll).
 // - Each makes the moves of its breed (moves.nox), and learns those its
 //   breed lists in learns.moves by seeing them made, as the hero does.
-import palette;
+import lights;
 import turn;
 import rl;
 import math;
@@ -81,7 +81,7 @@ def BREEDS = [
   ],
   shaman = [
     hp = 10, strength = 10, accuracy = 60, defense = 5, damage = [1, 3], speed = turn.NORMAL,
-    depth = 5, asleep = 0.6, sight = 12, light = 2, glow = palette.violet2,
+    depth = 5, asleep = 0.6, sight = 12, light = 2,
     starts = [["robe", 1]],
     carries = true, knows = ["healing", "firebolt", "slowness"], learns = [items = true, moves = ["howl", "lunge"]], curiosity = 0.3,
     moves = ["firebolt", "quicken"]
@@ -89,7 +89,7 @@ def BREEDS = [
   // Fire does not catch on one whose breed is `fireproof`.
   fireeater = [
     hp = 14, strength = 12, accuracy = 65, defense = 8, damage = [2, 4], speed = turn.NORMAL,
-    depth = 5, asleep = 0.6, sight = 12, light = 2, glow = palette.orange2,
+    depth = 5, asleep = 0.6, sight = 12, light = 2,
     fireproof = true,
     carries = true, throws = true, knows = ["healing", "incineration", "flamestaff"], learns = [items = true, moves = ["lunge"]], curiosity = 0.2,
     moves = ["flames"]
@@ -97,7 +97,7 @@ def BREEDS = [
   // The staff it starts with is one of those named, by chance.
   mage = [
     hp = 12, strength = 10, accuracy = 60, defense = 5, damage = [1, 3], speed = turn.NORMAL,
-    depth = 7, asleep = 0.6, sight = 12, light = 2, glow = palette.pink2,
+    depth = 7, asleep = 0.6, sight = 12, light = 2,
     starts = [[["firestaff", "lightningstaff", "poisonstaff", "confusionstaff"], 1], ["robe", 1]],
     carries = true, knows = ["healing", "firestaff", "lightningstaff", "poisonstaff", "confusionstaff"], learns = [items = true, moves = []], curiosity = 0.3,
     moves = ["overcharge", "slowness"]
@@ -147,7 +147,7 @@ def BREEDS = [
   fireelemental = [
     flesh = false,
     hp = 18, strength = 12, accuracy = 75, defense = 8, damage = [2, 5], speed = turn.NORMAL,
-    depth = 6, asleep = 0.4, sight = 10, darkvision = 4, light = 3, glow = palette.orange2,
+    depth = 6, asleep = 0.4, sight = 10, darkvision = 4, light = 3,
     fireproof = true, touch = "fire"
   ],
   // Slow and weak, but it ruins what touches it, and leaves acid behind:
@@ -262,7 +262,7 @@ class Monster is stats.Actor {
       accuracy = breed.accuracy, damage = breed.damage, defense = breed.defense,
       speed = breed.speed, curiosity = breed.curiosity, regen = breed.regen,
       strength = breed.strength, sight = breed.sight, darkvision = breed.darkvision,
-      light = breed.light, glow = breed.glow
+      light = breed.light, glow = lights.BREEDS[breed.key]
     ];
     self.moves = breed.moves[:];
     self.slots = breed.moves[:moves.SLOTS];

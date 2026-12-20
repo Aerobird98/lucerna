@@ -147,6 +147,16 @@ The rest of this README is for reading and changing the game.
 | `sights.nox` | What is to be seen of an event for a moment (`SIGHTS`, after Hauberk): a "!" over a monster that notices the hero, a "‼" over one that takes fright, green lines at a healing, drops from where one left to where it is, a map coming to be seen. Only looks: no rule asks, none shows unwatched. Another sight is an entry under its event. |
 | `deeds.nox` | What a game may be remembered for (`DEEDS`): each the event it is done at and a condition. A new deed is an entry and its two texts. |
 | `sounds.nox`, `sounds/` | What is heard for what happens, and the sound files. |
+| `lights.nox` | The colour of each light, by the name of what gives it. |
+
+The modules stand in layers (the Ports and Adapters pattern). The game
+itself, its content and its rules, imports none of its outputs: not the
+palette, the looks, the view, the interface, the sights, the sounds, the
+screen or the store. The outputs read the game, and `main.nox`,
+`backdrop.nox` and `sim.nox` put the two together. `python3
+games/avernus/tools/layers.py` checks it; the imports that still break the
+rule are listed there as debts, each with the step that ends it, and the
+check fails on any other.
 
 What there is in the dungeon is data of its module: a new monster, item
 or room is an entry there.

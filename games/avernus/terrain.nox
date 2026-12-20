@@ -21,7 +21,7 @@
 // does to what lies and what is carried (scorch, singe, blaze), acid
 // (acid, corrode), water (wash) and lightning (spark, conduct,
 // discharge), and what a touch of them does (touched).
-import palette;
+import lights as glows;
 import math;
 import level;
 import items;
@@ -88,7 +88,7 @@ def SPREAD = rules.terrain.spread;
 def PUFF = rules.terrain.puff;
 def BLAST = rules.terrain.blast;
 def STEAM = rules.terrain.steam;
-def FIRE_LIGHT = [radius = 3, color = palette.orange2];
+def FIRE_LIGHT = 3;  // How far the light of a cell on fire shines.
 
 fun index(map, x, y) { return y * map.width + x; }
 fun cell(map, i) { return [i % map.width, i \ map.width]; }
@@ -511,7 +511,7 @@ fun conduct(game, caster, x, y, bolt, wait, struck) {
   var shocked = 0;
   for step in range(rules.combat.conduct + 1) {
     var next = [];
-    game->happen("flashes", caster, [cells = ring, color = palette.yellow4, wait = wait + rules.pace.flight * step]);
+    game->happen("flashes", caster, [cells = ring, flash = "current", wait = wait + rules.pace.flight * step]);
     for cell in ring {
       var other = game->actorAt(cell[0], cell[1]);
       if other != nil and not (other in struck) {
@@ -550,7 +550,7 @@ fun spark(game, x, y, lands) {
 fun discharge(game, actor, x, y, wait) {
   var bolt = items.BOLTS.lightning;
   var struck = [];
-  game->happen("flashes", actor, [cells = level.around(x, y, 1), color = bolt.color, wait = wait]);
+  game->happen("flashes", actor, [cells = level.around(x, y, 1), bolt = bolt.key, wait = wait]);
   spark(game, x, y, true);
   for other in game.heroes .. game.monsters {
     if other->alive() and level.steps(x, y, other.x, other.y) <= 1 {
@@ -660,7 +660,7 @@ fun update(game) {
 // The light of the fires, as rl.light takes it.
 fun lights(game) {
   var map = game.level;
-  return for i, turns in map.fire { [i % map.width, i \ map.width, FIRE_LIGHT.radius, FIRE_LIGHT.color] };
+  return for i, turns in map.fire { [i % map.width, i \ map.width, FIRE_LIGHT, glows.FIRE] };
 }
 
 // Words for the pointer.

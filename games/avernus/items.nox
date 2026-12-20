@@ -3,7 +3,6 @@
 // numbers, which a scroll of enchanting raises, and in the magic they may
 // carry (see magic.nox). What a kind of item is lives in data (KINDS); an
 // item is a kind, an enchantment, and maybe a prefix and a suffix.
-import palette;
 import math;
 import magic;
 import rules;
@@ -241,7 +240,7 @@ def KINDS = [
   // where it lies; glow: the colour of that light.
   torch = [
     category = "weapon", strength = 8, weight = 1, article = "a ", frequency = 4,
-    damage = [1, 3], accuracy = 90, fire = true, chance = 0.3, light = 4, glow = palette.orange3
+    damage = [1, 3], accuracy = 90, fire = true, chance = 0.3, light = 4
   ],
   // Weapons made to be thrown: they come in numbers (count), do their
   // `thrown` damage when thrown and lie where they land, and carry no
@@ -342,23 +341,25 @@ texts.dress(KINDS, "item");
 // (Game.harm and terrain.conduct), and swamp gas explodes at (terrain.spark).
 // The Type Object pattern: what a bolt does is data, whoever lets it fly.
 def BOLTS = [
-  firebolt = [damage = [4, 10], fire = true, color = palette.orange2],
-  lightning = [damage = [3, 9], chains = rules.combat.links, shocks = true, color = palette.indigo4],
+  firebolt = [damage = [4, 10], fire = true],
+  lightning = [damage = [3, 9], chains = rules.combat.links, shocks = true],
   // What one of lightning gives whoever touches it (terrain.touched).
-  jolt = [damage = [2, 5], shocks = true, color = palette.yellow4],
-  flames = [damage = [2, 6], fire = true, pierces = true, reach = 4, color = palette.orange3],
-  fireball = [damage = [3, 8], fire = true, blast = 1, color = palette.red2],
-  slowness = [gives = "slowed", turns = rules.turns.slowed, color = palette.indigo2],
-  negation = [negates = true, color = palette.white],
-  confusion = [gives = "confused", turns = rules.turns.runic, color = palette.violet2],
-  venom = [gives = "poisoned", turns = rules.turns.venom, color = palette.green3],
-  smoke = [gas = "smoke", volume = rules.terrain.boltGas, color = palette.slate1],
-  blink = [blinks = true, color = palette.sky4],
-  beckon = [pulls = true, color = palette.violet3],
-  repel = [pushes = true, color = palette.orange4],
-  banish = [banishes = true, color = palette.violet1],
-  polymorph = [changes = true, color = palette.magenta3]
+  jolt = [damage = [2, 5], shocks = true],
+  flames = [damage = [2, 6], fire = true, pierces = true, reach = 4],
+  fireball = [damage = [3, 8], fire = true, blast = 1],
+  slowness = [gives = "slowed", turns = rules.turns.slowed],
+  negation = [negates = true],
+  confusion = [gives = "confused", turns = rules.turns.runic],
+  venom = [gives = "poisoned", turns = rules.turns.venom],
+  smoke = [gas = "smoke", volume = rules.terrain.boltGas],
+  blink = [blinks = true],
+  beckon = [pulls = true],
+  repel = [pushes = true],
+  banish = [banishes = true],
+  polymorph = [changes = true]
 ];
+// A bolt knows its own key, by which whatever shows it finds its look.
+for key, bolt in BOLTS { bolt.key = key; }
 // The words of these are texts ("bolt" of texts.nox), put on them here
 // and again whenever the language changes.
 texts.dress(BOLTS, "bolt");

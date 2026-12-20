@@ -8,7 +8,7 @@
 // sight, darkvision, light, glow, load);
 // refresh() works them out again whenever something that changes them
 // comes or goes.
-import palette;
+import lights;
 import turn;
 import items;
 import magic;
@@ -21,7 +21,7 @@ import texts;
 // far one's own light shines, in the colour glow.
 def DEFAULTS = [
   strength = 12, stealth = 1, regen = 9, awareness = 1, wisdom = 1,
-  sight = 20, darkvision = 1, light = 0, glow = palette.white
+  sight = 20, darkvision = 1, light = 0, glow = lights.PLAIN
 ];
 
 // Kinds of conditions. mods: what each adds to (or, as times, multiplies)
@@ -49,7 +49,7 @@ def CONDITIONS = [
     good = false, mods = [=], holds = true
   ],
   burning = [
-    good = false, mods = [light = ["plus", 3]], glow = palette.orange2, poison = 3, washes = "message.water.douse", steams = true
+    good = false, mods = [light = ["plus", 3]], poison = 3, washes = "message.water.douse", steams = true
   ],
   // Out of the water: fire does not catch, lightning strikes harder
   // (terrain.catch, Game.harm).
@@ -85,7 +85,7 @@ def CONDITIONS = [
 
   ],
   radiant = [
-    good = false, mods = [light = ["plus", 4], stealth = ["times", 2]], glow = palette.gold4, against = "darkened",
+    good = false, mods = [light = ["plus", 4], stealth = ["times", 2]], against = "darkened",
 
   ],
   mending = [
@@ -244,7 +244,7 @@ fun refresh(actor) {
     }
   }
   for condition in actor.conditions {
-    if condition.kind.glow != nil { actor.glow = condition.kind.glow; }
+    if lights.CONDITIONS[condition.key] != nil { actor.glow = lights.CONDITIONS[condition.key]; }
   }
   // A load over the actor's strength slows it down and makes it louder,
   // the more the heavier.

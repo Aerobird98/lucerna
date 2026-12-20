@@ -1,6 +1,6 @@
 // A level of the dungeon: its tiles, the fields the algorithms read, and
 // what the hero remembers of it.
-import palette;
+import lights;
 import rl;
 import math;
 import rooms;
@@ -75,7 +75,7 @@ def LEADPODS = 51;      // a pod of it: those about grow heavy for a while.
 //     there is a way round.
 //   run: open ground, which one who runs runs on over.
 //   awash: water runs over it, so blood does not stay on it.
-//   light: [radius, color] of the light it gives.
+//   light: how far the light it gives shines (lights.nox has its colour).
 //   ash: it burns, and this is the tile it leaves; stout: how much less
 //     readily it catches (1 if left out).
 // The Type Object pattern and the Flyweight pattern: the grid holds a tile's number,
@@ -87,8 +87,8 @@ def TILES = [
   (OPEN_DOOR) = [key = "openDoor", run = true],
   (STAIRS) = [key = "stairs", run = true],
   (SECRET_DOOR) = [key = "secretDoor", solid = true],
-  (TORCH) = [key = "torch", solid = true, blocked = true, light = [radius = 7, color = palette.orange3]],
-  (FUNGUS) = [key = "fungus", run = true, light = [radius = 2.5, color = palette.teal2]],
+  (TORCH) = [key = "torch", solid = true, blocked = true, light = 7],
+  (FUNGUS) = [key = "fungus", run = true, light = 2.5],
   (GRASS) = [key = "grass", run = true, ash = FLOOR],
   (VENT) = [key = "vent"],
   (LOCKED) = [key = "locked", solid = true, blocked = true],
@@ -511,7 +511,7 @@ class Level {
         var meaning = MARKS[mark[2]];
         assert(meaning != nil, "the room \"" .. room.name .. "\" has a mark that level.MARKS does not: " .. mark[2]);
         self->setTile(mark[0], mark[1], meaning.tile);
-        if TILES[meaning.tile].light != nil { self->shine(mark[0], mark[1], TILES[meaning.tile].light); }
+        if TILES[meaning.tile].light != nil { self->shine(mark[0], mark[1], meaning.tile); }
         if meaning.cache == true { self.caches->push([mark[0], mark[1]]); }
       }
     }
@@ -651,7 +651,7 @@ class Level {
       if not whole { continue; }
       for cell in cells {
         self->setTile(cell[0], cell[1], cell[2]);
-        if TILES[cell[2]].light != nil { self->shine(cell[0], cell[1], TILES[cell[2]].light); }
+        if TILES[cell[2]].light != nil { self->shine(cell[0], cell[1], cell[2]); }
       }
       return true;
     }
@@ -824,7 +824,8 @@ class Level {
   }
 
   // A light at x, y: [radius, color].
-  fun shine(self, x, y, light) { self.lights->push([x, y, light.radius, light.color]); }
+  // The light of a tile that shines, from a cell.
+  fun shine(self, x, y, tile) { self.lights->push([x, y, TILES[tile].light, lights.TILES[TILES[tile].key]]); }
 
   fun setTile(self, x, y, tile) {
     self.tiles->set(x, y, tile);

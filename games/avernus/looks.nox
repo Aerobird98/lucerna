@@ -224,6 +224,28 @@ def SEEMS = [
   staff = [oak = palette.stone2, yew = palette.gold2, ash = palette.stone3, elm = palette.orange1, birch = palette.stone4, ebony = palette.slate1, willow = palette.lime3, rowan = palette.red1],
   wand = [copper = palette.orange2, silver = palette.grey4, iron = palette.grey2, brass = palette.yellow3, tin = palette.grey3, bone = palette.stone4, glass = palette.sky4, bronze = palette.gold2]
 ];
+// The bolts (items.BOLTS): the colour of one in flight, of the cells it
+// lights up and of where it bursts.
+def BOLTS = [
+  firebolt = palette.orange2,
+  lightning = palette.indigo4,
+  jolt = palette.yellow4,
+  flames = palette.orange3,
+  fireball = palette.red2,
+  slowness = palette.indigo2,
+  negation = palette.white,
+  confusion = palette.violet2,
+  venom = palette.green3,
+  smoke = palette.slate1,
+  blink = palette.sky4,
+  beckon = palette.violet3,
+  repel = palette.orange4,
+  banish = palette.violet1,
+  polymorph = palette.magenta3
+];
+// What else lights cells up for a moment: a blow that lands on the hero
+// and on another, and the current that runs through water.
+def FLASHES = [hurt = palette.red1, hit = palette.orange2, current = palette.yellow4];
 def SCROLLS = ["â", "ä", "à", "å"];
 def SCROLL = palette.stone4;  // The colour of every scroll.
 def PLAIN = palette.grey4;    // The colour of an item with no other.
@@ -264,6 +286,13 @@ fun color(item, lore) {
   if category == "scroll" { return SCROLL; }
   return if category == "potion" { SEEMS.potion[seems][1] } else { SEEMS[category][seems] };
 }
+// The colour of cells that light up, by what the event says of them (see
+// events.nox): a bolt's, an item's that bursts there, or a flash by name.
+fun flash(about, lore) {
+  if about.bolt != nil { return BOLTS[about.bolt]; }
+  if about.item != nil { return color(about.item, lore); }
+  return FLASHES[about.flash];
+}
 // [sign, colour] of an item: its kind's own sign, or its category's in
 // the colour of the item, or the flask or the scroll it seems.
 fun item(item, lore) {
@@ -274,9 +303,21 @@ fun item(item, lore) {
   if category == "potion" { return [SEEMS.potion[seems][0], color(item, lore)]; }
   return [SCROLLS[#seems % #SCROLLS], SCROLL];
 }
+// [sign, colour] of what flies along a path (see events.nox): a bolt, or
+// an item thrown or shot. What a bow shoots flies as a line the way it
+// goes, from the cell `from`.
+fun flight(about, lore) {
+  if about.bolt != nil { return ["*", BOLTS[about.bolt]]; }
+  var look = item(about.item, lore);
+  if about.from == nil or (about.item.kind.fits == nil and about.item.key != "arrows") { return look; }
+  var dx = about.path[-1][0] - about.from[0];
+  var dy = about.path[-1][1] - about.from[1];
+  var line = if math.abs(dx) >= 2 * math.abs(dy) { "-" } else if math.abs(dy) >= 2 * math.abs(dx) { "|" } else if dx * dy > 0 { "\\" } else { "/" };
+  return [line, look[1]];
+}
 
 return [
   TILES = TILES, FIRE = FIRE, MOVING = MOVING, DECOR = DECOR, TRAPS = TRAPS, GASES = GASES, BREEDS = BREEDS, CONDITIONS = CONDITIONS, ITEMS = ITEMS,
   CATEGORIES = CATEGORIES, TINTS = TINTS, SEEMS = SEEMS, tile = tile, decor = decor, trap = trap, breed = breed, health = health, hero = hero,
-  condition = condition, flame = flame, gas = gas, color = color, item = item
+  condition = condition, flame = flame, gas = gas, item = item, BOLTS = BOLTS, FLASHES = FLASHES, flash = flash, flight = flight
 ];

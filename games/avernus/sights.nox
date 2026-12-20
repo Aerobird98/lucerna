@@ -80,17 +80,19 @@ def SIGHTS = [
   // cast): its sign goes along the cells of a path, one every
   // rules.pace.flight seconds, after waiting `wait` seconds.
   flies = fun(game, actor, about) {
-    var missile = turn.Missile(about.path, about.glyph, about.color, rules.pace.flight);
+    var look = looks.flight(about, game.lore);
+    var missile = turn.Missile(about.path, look[0], look[1], rules.pace.flight);
     missile.wait = about.wait;
     game.loop->show(missile);
   },
   // Cells light up in a colour where the hero sees them: a blow, a bolt
-  // and where it bursts, lightning, a flask that shatters. [cells, color, wait, step]: each cell `step` seconds after
+  // and where it bursts, lightning, a flask that shatters. [cells, wait, step, and what they are of: bolt, item or flash]: each cell `step` seconds after
   // the one before (0 if left out).
   flashes = fun(game, actor, about) {
     var step = about.step or 0;
+    var color = looks.flash(about, game.lore);
     for i, cell in about.cells {
-      if game.seen->get(cell[0], cell[1]) == 1 { flash(game, cell[0], cell[1], about.color, about.wait + step * i); }
+      if game.seen->get(cell[0], cell[1]) == 1 { flash(game, cell[0], cell[1], color, about.wait + step * i); }
     }
   },
   // A monster notices the hero: "!" above it.
@@ -105,7 +107,8 @@ def SIGHTS = [
   // The hero takes something up: its sign rises from above the hero.
   pickup = fun(game, actor, about) {
     if game->shown(actor.x, actor.y - 2) == nil { return; }
-    game.loop->show(turn.Missile([[actor.x, actor.y - 1], [actor.x, actor.y - 2]], about.glyph, about.color, PACE.sign / 2));
+    var look = looks.item(about.item, game.lore);
+    game.loop->show(turn.Missile([[actor.x, actor.y - 1], [actor.x, actor.y - 2]], look[0], look[1], PACE.sign / 2));
   },
   // Someone goes into deep water or comes out, or under it or up: a ring
   // of ripples.
@@ -188,14 +191,4 @@ events.listen(fun(game, what, actor, about) {
   SIGHTS[what](game, actor, about);
 });
 
-// The sign of something shot, by the way it flies from one cell to
-// another: a line that way.
-fun flying(x0, y0, x1, y1) {
-  var dx = x1 - x0;
-  var dy = y1 - y0;
-  if math.abs(dx) >= 2 * math.abs(dy) { return "-"; }
-  if math.abs(dy) >= 2 * math.abs(dx) { return "|"; }
-  return if dx * dy > 0 { "\\" } else { "/" };
-}
-
-return [SIGHTS = SIGHTS, flying = flying];
+return [SIGHTS = SIGHTS];
