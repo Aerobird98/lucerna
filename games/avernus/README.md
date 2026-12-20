@@ -31,8 +31,9 @@ With a controller, a press of the left stick puts a focus on the buttons
 of the screen: the D-pad steps over them, A presses the one in focus and
 B leaves them.
 
-Move with the arrows, the number pad or `hjkl` and `yubn`; into a monster
-to attack it. Shift and a direction runs. A click walks there or attacks
+Move with `w`, `a`, `s` and `d`, aslant with `q`, `e`, `z` and `c` around
+them, and wait a turn with `x`; into a monster to attack it. Shift and a
+direction runs. A click walks there or attacks
 (where no known way goes, as near as one does, and a click next to the
 hero steps in: into a chasm or deep water too), a swipe over the map is
 a step that way, and a long press looks. Every command is a key, a line of the sidebar to
@@ -40,19 +41,28 @@ click, and a button of a controller or of the phone's screen:
 
 | Key | Command |
 | --- | --- |
-| `A` | Auto: plays by itself until any key or click. |
-| `x` | Explore: walks to what you have not seen yet, and stops at what it finds. |
-| `d` | To the stairs, or down them. |
-| `z` | Rest: search for secret doors and traps for five turns, then rest until healed or disturbed. |
+| `p` | Auto: plays by itself until any key or click. |
+| `space` | Explore: walks to what you have not seen yet, and stops at what it finds. |
+| `g` | To the stairs, or down them. |
+| `r` | Rest: search for secret doors and traps for five turns, then rest until healed or disturbed. |
 | `i` | The pack: use, throw, drop. |
 | `t` | Throw something from the pack. |
-| `a` | The moves you know and keep ready; `1` and `2` make them. |
+| `f` | The moves you know and keep ready; `1` and `2` make them. |
 | `enter` | Take the stairs you stand on, or fight the nearest monster. |
 | `v` | Look around with a cursor; `tab` looks at the next monster. |
 | `m` | The messages so far, newest first, in pages. |
-| `?` | Help: every command, as a list to choose from. |
-| `D` | What you know: the kinds of things there are, and what those known do. |
-| `escape` | The menu: help, what you know, the layout, sound, saving and leaving. |
+| `h` | Yourself: what you are, wear and carry on you. |
+| `k` | What you know: the kinds of things there are, and what those known do. |
+| `F1` | Help: every command, as a list to choose from. |
+| `escape` | The menu: help, what you know, the keys and buttons, the layout, sound, saving and leaving. |
+
+The keys are where a US keyboard has them, whatever the keyboard writes:
+on another one the hints show the key that is there. Every one of them,
+and the buttons of a controller and of the mouse, can be another: "keys
+and buttons" in the menu lists every command by where it is pressed, a
+line chosen takes the next press, and its last line brings them all back
+as they came. A command has one press on a device; a press that was
+another command's changes places with it.
 
 The sounds (F4 turns them off) are short effects and, under them, what the
 level sounds like by its mood, with fire, deep water and the hero's own
@@ -143,6 +153,7 @@ The rest of this README is for reading and changing the game.
 | `backdrop.nox` | What is behind the title: a game with no hero in it, seen through all its creatures at once. |
 | `log.nox` | The messages of a game: the game keeps them, as many as `rules.pace.messages` says, and the interface shows them. |
 | `ui.nox` | The sidebar, the messages, the screens, the layouts, the commands and their hints. |
+| `bindings.nox` | What a press is for: the layout of the keys, of a controller and of the mouse, by where a press comes (the map, a screen, aiming, a replay), and the player's changes to it. The one place that knows a key. |
 | `sheet.png`, `art/` | The font and the tiles in one picture, and what draws it. |
 | `events.nox` | What happens, told once to whoever listens (`Game.happen`, `events.listen`): the sound of it and the count of it are listeners, and another thing to do when something happens is another one. |
 | `sights.nox` | What is to be seen of an event for a moment (`SIGHTS`, after Hauberk): a "!" over a monster that notices the hero, a "‼" over one that takes fright, green lines at a healing, drops from where one left to where it is, a map coming to be seen. Only looks: no rule asks, none shows unwatched. They hear the events of the game's world and read nothing of the game. Another sight is an entry under its event. |
@@ -151,7 +162,7 @@ The rest of this README is for reading and changing the game.
 | `prose.nox` | The game in words: what was said and what the hero knows of around it as sentences, and the commands as lines (`walk e`, `use 2 at 12 4`). It reads the game's world alone; the tests play in it, to prove that the world says all of the game. |
 | `saver.nox` | What keeps the game between two runs: it hears what happens and writes the files of the store (the saved game, the games gone by, the deeds and the numbers). |
 | `session.nox` | A game as it is played: the game, what the hero knows of it, the commands it takes, and its life (begun, taken up again, watched again, gone back in). `main.nox` and the tests of the game in words each have one. |
-| `settings.nox` | The player's choices (layout, size, sound, music, language), kept between runs in one file of the store, `avernus.settings`. |
+| `settings.nox` | The player's choices (layout, size, sound, music, language, keys and buttons), kept between runs in one file of the store, `avernus.settings`. |
 | `lights.nox` | The colour of each light, by the name of what gives it. |
 
 The modules stand in layers (the Ports and Adapters pattern). The game
@@ -177,7 +188,8 @@ or room is an entry there.
 | `BLUEPRINTS` | `machines.nox` | A machine: a vault, an altar, a cage, a chest. |
 | `PLANS` | `rooms.nox` | A room drawn by hand. |
 | `STYLES`, `MOODS`, `STREWN`, `DECOR` | `level.nox` | How a quarter is built; the numbers a level's mood changes, and which breeds are likelier there; what stands about; what is only to be seen. |
-| `COMMANDS`, `INPUTS` | `ui.nox` | A command; how the screen is laid out for keys, touch or a controller. |
+| `COMMANDS`, `INPUTS` | `ui.nox` | A command of the map; how the screen is laid out for keys, touch or a controller. |
+| `DEFAULTS` | `bindings.nox` | What is pressed for a command, on each device and where the press comes. |
 | `COMMANDS`, `PILOTS` | `play.nox` | What the hero may be asked to do, each a name and its values in plain data: what an input sends through the game's world, what a saved game is a list of, and what a replay plays again. `PILOTS` says what those do that set the hero to act by itself (explore, travel, run, fight). |
 
 ## Colours and pictures
@@ -278,10 +290,11 @@ anywhere, and the choice is kept.
 
 A controller plays all of it. On the map the left stick and the D-pad
 walk, the right stick looks around, and the commands have their buttons
-(`pad` in `ui.COMMANDS`: A acts, X explores, Y is the pack, LB and RB the
+(`pad` in `bindings.DEFAULTS`: A acts, X explores, Y is the pack, RB the
 next monster, LT and RT the moves kept ready, Start the menu, View the
-messages); in the screens the buttons stand for keys (`ui.PAD`: A takes a
-line, B goes back). The help lists every command as a line to choose, so
+messages); in the screens A takes a line, B goes back, and LB and RB turn
+the pages. The buttons can be others, as the keys can; the sticks stay
+what they are. The help lists every command as a line to choose, so
 those without a button are two presses away. The hints beside the lines
 follow what was used last: the key, the picture of the controller's
 button (tiles of the sheet, `ui.GLYPHS`), or nothing after a tap.

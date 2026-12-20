@@ -847,6 +847,30 @@ static void testTape() {
     }
     CHECK(texts[0] == texts[1]);
 
+    // The keyboard is on the tape: a key is found by its place, and a place
+    // is shown as its key, on the keyboard the run was made on.
+    {
+        std::ofstream(dir / "main.nox") << "import screen;\nvar said = \"\";\n"
+                                           "screen.run([key = fun(k) { said = said .. screen.placeOf(k) .. \" \"; }, "
+                                           "draw = fun() { screen.print(0, 0, said .. screen.keyAt(\"shift+y\")); }]);\n";
+    }
+    {
+        Grid grid;
+        Script script(grid);
+        script.setEcho(false);
+        script.load(dir / "main.nox");
+        CHECK(tape::keys({{"y", "z"}, {"z", "y"}}) == "keys y z z y");
+        for (std::string_view line : {"key z", "keys y z z y", "key z", "key ctrl+shift+y", "key up", "frame 0.1"}) {
+            CHECK(tape::feed(script, line));
+        }
+        CHECK(!tape::feed(script, "keys y"));
+        CHECK(!script.failed());
+        CHECK(grid.text() == "z y ctrl+shift+z up shift+z\n");
+        CHECK(tape::feed(script, "keys"));
+        script.draw();
+        CHECK(grid.text() == "z y ctrl+shift+z up shift+y\n");
+    }
+
     // Put away, the program asks the game to keep what it must (close), and
     // the game goes on.
     {

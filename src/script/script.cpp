@@ -631,6 +631,8 @@ void Script::openScreen() {
         {"shade", screenShade, 7, 9},
         {"tile", screenTile, 1, 1},
         {"display", screenDisplay, 0, 0},
+        {"keyAt", screenKeyAt, 1, 1},
+        {"placeOf", screenPlaceOf, 1, 1},
         {"kept", screenKept, 0, 0},
         {"animate", screenAnimate, 3, 4},
         {nullptr, nullptr, 0, 0},
@@ -784,6 +786,53 @@ int Script::screenDisplay(NoxVM *vm, int) {
     nox_set_field(vm, -2, "touch");
     nox_push_string(vm, display.platform.c_str());
     nox_set_field(vm, -2, "platform");
+    return 1;
+}
+
+namespace {
+
+// A key's name without what is held with it ("ctrl+", "alt+", "shift+"),
+// which is given back as the prefix.
+std::string_view bareKey(std::string_view name, std::string_view &prefix) {
+    std::size_t at = 0;
+    for (std::string_view held : {"ctrl+", "alt+", "shift+"}) {
+        if (name.substr(at).rfind(held, 0) == 0) at += held.size();
+    }
+    prefix = name.substr(0, at);
+    return name.substr(at);
+}
+
+}  // namespace
+
+// screen.keyAt(place): the name of the key that is where a US keyboard has
+// the key `place`, on the keyboard of the player ("z" for "y" on a German
+// one). What is held with it stays in front ("shift+y" gives "shift+z").
+int Script::screenKeyAt(NoxVM *vm, int) {
+    if (!nox_is_string(vm, 1)) return nox_error_kind(vm, "argument", "screen.keyAt takes the name of a key");
+    std::string_view prefix;
+    std::string_view place = bareKey(nox_to_string(vm, 1, nullptr), prefix);
+    const Keys &keys = of(vm).keys_;
+    auto found = keys.find(std::string(place));
+    std::string name = std::string(prefix) + (found == keys.end() ? std::string(place) : found->second);
+    nox_push_lstring(vm, name.data(), name.size());
+    return 1;
+}
+
+// screen.placeOf(name): where the key `name` is, as the name of the key a
+// US keyboard has there: the other way of screen.keyAt.
+int Script::screenPlaceOf(NoxVM *vm, int) {
+    if (!nox_is_string(vm, 1)) return nox_error_kind(vm, "argument", "screen.placeOf takes the name of a key");
+    std::string_view prefix;
+    std::string_view name = bareKey(nox_to_string(vm, 1, nullptr), prefix);
+    std::string place(name);
+    for (const auto &[at, key] : of(vm).keys_) {
+        if (key == name) {
+            place = at;
+            break;
+        }
+    }
+    place.insert(0, prefix);
+    nox_push_lstring(vm, place.data(), place.size());
     return 1;
 }
 

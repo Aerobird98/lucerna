@@ -55,6 +55,7 @@ screen.run([
 | `screen.tile(n)` | The character that stands for tile `n` (from 0) of the tiles: put it into a cell like any other. |
 | `screen.animate(glyph, frames, seconds, scatter?)` | From now on, a cell with `glyph` shows it and the `frames - 1` characters after it in turn, each for `seconds`; with `scatter`, cells start at different frames, so a room of them does not flicker in step. `frames` 1 makes it still again. |
 | `screen.display()` | Where the grid is shown: `[width, height, density, touch, platform]`. The room for the grid in pixels (less what the rounded corners and the camera of a phone cut out), how many pixels a point is (1 is about 160 an inch, so `width / density / 160` is the width in inches), whether there is a touch screen, and the system (`"windows"`, `"linux"`, `"macos"`, `"android"`). A game can choose its grid by it, and call `screen.open` again from `resize` when it changes. |
+| `screen.keyAt(place)`, `screen.placeOf(name)` | The key that is where a US keyboard has the key `place`, and the place of the key `name` (see [Keys](#keys)). |
 | `screen.shade(x, y, width, height, light, lx, ly, mask?, least?)` | Tints the colours of a rectangle of cells by a light from `rl.light`, whose cell `lx, ly` falls on `x, y`: red, green and blue each times the light's, but never less than `least` times (0 if left out). With a field `mask`, only cells where it is not 0. |
 
 Cells are counted from 0, from the top left. A glyph the font does not
@@ -88,6 +89,14 @@ lifted leaves the grid: `hover(nil, nil)`.
 Key names are SDL's in lower case, with spaces as underscores: `a`, `up`,
 `escape`, `space`, `keypad_8`, `f1`, and `enter` for Return. `ctrl+`,
 `alt+` and `shift+` come first while those keys are held.
+
+A key is named by what it writes, so on a German keyboard the key right
+of `t` is `z`. A game that binds a key for where it is (`w`, `a`, `s`,
+`d` to move) asks for its place: `screen.placeOf(name)` is the name of the
+key a US keyboard has there (`"y"` for that `z`), and `screen.keyAt(place)`
+is the other way, for showing the player which key to press. Both keep
+what is held in front (`shift+z` is at `shift+y`). The keyboard is part of
+a [proof](proofs.md), so a run plays again the same on another one.
 
 ## Controllers
 

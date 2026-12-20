@@ -24,6 +24,8 @@ CORE = {"actions", "autopilot", "deeds", "effects", "events", "invariants", "ite
         "magic", "monsters", "moves", "percept", "play", "rooms", "rules", "runics", "stats", "tactics", "terrain", "texts"}
 # What shows the game, sounds it or keeps it, and the engine's modules for those.
 OUTPUTS = {"palette", "looks", "view", "prose", "ui", "sights", "sounds", "saver", "settings", "screen", "sound", "store"}
+# What turns a press into a command.
+INPUTS = {"bindings"}
 # What puts the game and its outputs together.
 COMPOSITION = {"main", "backdrop", "sim", "session"}
 # What plays a game through its session (session.nox): it imports nothing
@@ -49,7 +51,7 @@ def main():
         if not name.endswith(".nox") or name.endswith("_test.nox"):
             continue
         module = name[:-4]
-        if module not in CORE | OUTPUTS | COMPOSITION:
+        if module not in CORE | OUTPUTS | INPUTS | COMPOSITION:
             faults.append("%s is in no layer: give it its place in tools/layers.py" % name)
             continue
         source = open(os.path.join(GAME, name), encoding="utf-8").read()
@@ -68,7 +70,7 @@ def main():
             continue
         for other in re.findall(r"^import (\w+)", source, re.M):
             pair = (module, other)
-            if other not in OUTPUTS or pair in ALLOWED:
+            if other not in OUTPUTS | INPUTS or pair in ALLOWED:
                 continue
             found.add(pair)
             if pair not in DEBTS:

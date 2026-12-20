@@ -8,6 +8,8 @@
 //   click X Y BUTTON         the mouse or a finger (core/pointer.hpp)
 //   hover X Y | leave | hold X Y | drag FROMX FROMY X Y
 //   display W H DENSITY TOUCH PLATFORM   where the grid is shown
+//   keys [PLACE NAME]...     the keys that are not where a US keyboard has
+//                            them (Keys); none of it on a tape is none
 //   frame SECONDS            a frame: update(SECONDS), then draw(); the
 //                            seconds to 1/10000, live too (see frame())
 //   reload                   the scripts loaded again (F5)
@@ -32,6 +34,7 @@
 #include <cstdio>
 #include <filesystem>
 #include <functional>
+#include <map>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -54,6 +57,7 @@ std::string leave();
 std::string hold(int x, int y);
 std::string drag(int fromX, int fromY, int x, int y);
 std::string display(const Display &display);
+std::string keys(const std::map<std::string, std::string> &keys);  // Keys.
 // A frame's line. The seconds are rounded to what the line can say, and a
 // run feeds the script the line, not the seconds, so that the script gets
 // the same number whether it runs or is played again.

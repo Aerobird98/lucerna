@@ -449,3 +449,40 @@ fun testAThingOfSlayingNamesItsBreed() {
   assert(blade->name(game.lore)->find("goblin archer slaying") != nil, "the blade is called %(blade->name(game.lore))");
   assert(blade->describe(game.lore, 12)->find("a goblin archer") != nil, "the blade is said to be: %(blade->describe(game.lore, 12))");
 }
+
+// A step into what stands there: not taken, with the reason, or another
+// action in its place (a barricade broken down, a fall).
+fun testAStepMeetsWhatStandsInItsWay() {
+  var game = play.unwatched(3, nil);
+  var hero = game.hero;
+  var x = hero.x + 1;
+  var y = hero.y;
+  var walk = fun(careful) {
+    var step = actions.Walk(1, 0);
+    step.careful = careful;
+    return step->perform(game, hero);
+  };
+  for pair in [
+    [level.STATUE, "message.walk.statue"], [level.SHRUB, "message.walk.shrub"], [level.TABLE, "message.walk.table"],
+    [level.OPEN_CHEST, "message.walk.chest"], [level.BARRICADE, "message.walk.barricade"]
+  ] {
+    game.level->setTile(x, y, pair[0]);
+    var result = walk(false);
+    assert(not result.ok and result.why.key == pair[1], "a step into %(pair[1]) is taken");
+  }
+  // With what breaks it down in the pack, the barricade goes instead.
+  game->outfit(hero, [["pick", 1]]);
+  var broken = walk(false);
+  assert(broken.ok and broken.instead != nil, "the barricade is not broken down");
+  assert(broken.instead->perform(game, hero).ok and game.level->tile(x, y) == level.FLOOR, "the barricade still stands");
+  // A careful step stops at the edge of a chasm; any other goes over it,
+  // and down.
+  game.level->setTile(x, y, level.CHASM);
+  var edge = walk(true);
+  assert(not edge.ok and edge.why.key == "message.walk.chasm", "a careful step went over the edge");
+  var depth = game.level.depth;
+  var over = walk(false);
+  assert(over.ok and over.instead != nil and hero.x == x, "the step over the edge is not a fall");
+  over.instead->perform(game, hero);
+  assert(game.level.depth == depth + 1 or not hero->alive(), "the hero fell nowhere");
+}

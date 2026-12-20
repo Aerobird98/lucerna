@@ -55,6 +55,11 @@ struct Display {
     friend bool operator==(const Display &, const Display &) = default;
 };
 
+// The keys of the keyboard that are not where a US keyboard has them: the
+// place of each (the name of the key a US keyboard has there) and the name
+// of the key that is there (screen.keyAt, screen.placeOf).
+using Keys = std::map<std::string, std::string>;
+
 class Script {
    public:
     explicit Script(Grid &grid);
@@ -117,6 +122,8 @@ class Script {
     bool drag(int fromX, int fromY, int x, int y);
     // Where the grid is shown; a change calls the script's resize.
     bool setDisplay(const Display &display);
+    // How the keyboard is laid out.
+    void setKeys(const Keys &keys) { keys_ = keys; }
 
     const ScreenConfig &config() const { return config_; }
     // The animated tiles, as screen.animate set them.
@@ -290,6 +297,8 @@ class Script {
     static int screenShade(NoxVM *vm, int argc);
     static int screenTile(NoxVM *vm, int argc);
     static int screenDisplay(NoxVM *vm, int argc);
+    static int screenKeyAt(NoxVM *vm, int argc);
+    static int screenPlaceOf(NoxVM *vm, int argc);
     static int screenKept(NoxVM *vm, int argc);
     static int storeWrite(NoxVM *vm, int argc);
     static int storeRead(NoxVM *vm, int argc);
@@ -316,6 +325,7 @@ class Script {
     Callbacks callbacks_;
     ScreenConfig config_;
     Display display_;
+    Keys keys_;
     Animations animations_;
     std::filesystem::path storeDir_;
     std::filesystem::path main_;
