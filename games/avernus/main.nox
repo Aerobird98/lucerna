@@ -96,7 +96,7 @@ fun resized() {
   var next = all[((if at == nil { 0 } else { at }) + 1) % #all];
   settings.set("size", next);
   arrange(ui.arranged().name, false);
-  current.game->look();
+  current->look();
 }
 
 // Sounds play unless the player turned them off (the menu of the game).
@@ -127,11 +127,11 @@ var simulation = sim.plan(store.read(SIM));
 // at once if there is one; a new game if not.
 def current = session.Session();
 if simulation != nil { current->unwatched(sim.seed(simulation), simulation.start); } else { current->resume(); }
-current.game->watch();
+current->watch();
 // What happens in it shows over the view (sights.nox) and is heard
 // (sounds.nox).
-def shown = sights.Sights(current.known.world);
-current.known.world->listen(sounds.hear);
+def shown = sights.Sights(current->place());
+current->place()->listen(sounds.hear);
 current.waited = fun(seconds) { shown->update(seconds); };
 current.cleared = fun() { shown->clear(); };
 // The screens of the game and what a press does on them (screens.nox).
@@ -143,22 +143,12 @@ screens.begin(current, shown, [arrange = arrange, resized = resized, size = size
 // A frame of a run of unwatched games: many actions of the auto pilot,
 // each a long frame of its own so that its effects are over at once.
 fun simulate() {
-  for i in range(session.RESTORE_STEPS) {
-    if current.game.over or current.game.won or current.game.hero.turns >= simulation.turns {
-      sim.record(simulation, current.game);
-      if sim.done(simulation) {
-        store.write(REPORT, json.encode(sim.summary(simulation)));
-        store.write(REPORT .. ".txt", sim.report(simulation));
-        print(sim.report(simulation));
-        simulation = nil;
-        screen.quit();
-        return;
-      }
-      current->unwatched(sim.seed(simulation), simulation.start);
-    }
-    if current.game.hero.pilot == nil { current.game->auto(); }
-    current.game->step(10, true);
-  }
+  if not sim.frame(simulation, current, session.RESTORE_STEPS) { return; }
+  store.write(REPORT, json.encode(sim.summary(simulation)));
+  store.write(REPORT .. ".txt", sim.report(simulation));
+  print(sim.report(simulation));
+  simulation = nil;
+  screen.quit();
 }
 
 fun update(seconds) {
@@ -176,18 +166,19 @@ fun update(seconds) {
   // The title and the screens of it are a scene apart: the game does not
   // go on under them, only a saved one is caught up with.
   var apart = screens.apart();
-  var live = not apart or current.game.restoring;
+  var live = not apart or current->state().restoring;
   if live { current->obey(); }
+  var state = current->state();
   // What the place sounds like: by the mood of the level, but not apart
   // from the game, at its end, or while a saved game is caught up with.
-  var quiet = current.game.restoring or apart or screens.ended();
+  var quiet = state.restoring or apart or screens.ended();
   sounds.ambience(if quiet { nil } else { current->now().facts.place.ambience });
   // And what is near the hero, over it.
-  sounds.near(if quiet or current.game.over or current.game.won { nil } else { current->now() });
+  sounds.near(if quiet or state.over or state.won { nil } else { current->now() });
   // And the music of the screens that have one.
   // and, for who chose it, of the dungeon by its depth.
   if screens.ended() {
-    sounds.music(if current.game.won { "win" } else { "death" }, false);
+    sounds.music(if state.won { "win" } else { "death" }, false);
   } else if apart {
     sounds.music("title", false);
   } else {
@@ -222,7 +213,7 @@ screen.run([
   // The screen has changed, as when a phone is turned: laid out again.
   resize = fun() {
     arrange(ui.arranged().name, false);
-    current.game->look();
+    current->look();
   },
   // The game is left, or its scripts are loaded again (F5, or a script
   // changed): saved, and told whether a game was being played, which
@@ -235,7 +226,7 @@ screen.run([
     return true;
   },
   close = fun() {
-    current.game->save();
+    current->save();
     return [playing = screens.playing()];
   }
 ]);

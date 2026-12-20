@@ -45,6 +45,24 @@ fun record(run, game) {
   ]);
 }
 
+// A frame of a run: so many actions of the auto pilot, each a long frame
+// of its own so that its effects are over at once; a game that is over,
+// or as long as the run lets one be, is noted and the next begun in the
+// session. True once the run is done.
+fun frame(run, session, actions) {
+  var game = session.game;
+  for i in range(actions) {
+    if game.over or game.won or game.hero.turns >= run.turns {
+      record(run, game);
+      if done(run) { return true; }
+      game = session->unwatched(seed(run), run.start);
+    }
+    if game.hero.pilot == nil { game->auto(); }
+    game->step(10, true);
+  }
+  return false;
+}
+
 fun padded(text, width) {
   text = "%(text)";
   for #text < width { text ..= " "; }
@@ -101,4 +119,4 @@ fun report(run) {
   return lines->join("\n") .. "\n";
 }
 
-return [plan = plan, seed = seed, done = done, record = record, summary = summary, report = report];
+return [plan = plan, seed = seed, frame = frame, summary = summary, report = report];

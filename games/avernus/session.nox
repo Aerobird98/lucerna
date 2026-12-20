@@ -261,6 +261,43 @@ class Session {
   fun still(self) {
     if self->mine() { self.game->obey("stop", []); }
   }
+  // How the game stands, for those who show it and take its presses
+  // (they read nothing of the game itself): whether it is `restoring` (a
+  // saved game played again to where it was left), `watching` (a replay),
+  // `over`, `won`, `able` (its hero can be told what to do), `piloted`
+  // (the hero goes by itself), and `catching`, while it is caught up
+  // with (restoring, or a replay going to a step): how far, [done, all],
+  // and for a replay where to, the `depth` or the action `at`.
+  fun state(self) {
+    var game = self.game;
+    var hero = game.hero;
+    var catching = nil;
+    if game.restoring {
+      catching = [restoring = true, done = game.next, all = #game.replay];
+    } else if game.seek != nil {
+      var all = (if game.seekDepth != nil { #game.replay } else { game.seek }) - game.seekFrom;
+      catching = [restoring = false, depth = game.seekDepth, at = game.seek, done = math.max(0, game.next - game.seekFrom), all = math.max(1, all)];
+    }
+    return [
+      restoring = game.restoring == true, watching = game.watching == true, over = game.over == true, won = game.won == true,
+      able = hero != nil and hero->alive() and game.won != true, piloted = hero != nil and hero.pilot != nil, catching = catching
+    ];
+  }
+  // The world, with where the hero is (facts.hero) as of now.
+  fun place(self) { return self.known->locate(self.game); }
+  // What the hero knows of a cell: in words, the harm it knows a step
+  // there to be (a line, or nil), and the way there by what it knows.
+  fun describe(self, x, y) { return self.known->describe(self.game, x, y); }
+  fun harm(self, x, y) { return self.known->harm(self.game, x, y); }
+  fun way(self, x, y) { return self.known->way(self.game, x, y); }
+  // The game is saved, looked at anew (its sight, after the grid
+  // changed), and watched from now (what is in sight is news).
+  fun save(self) { self.game->save(); }
+  fun look(self) { self.game->look(); }
+  fun watch(self) { self.game->watch(); }
+  // Word to the player that is the interface's own, not the game's.
+  fun say(self, key) { self.game->say(key, [=]); }
+  fun voice(self, line) { self.game->voice(line); }
   // Whether the game is the player's to play.
   fun mine(self) {
     var game = self.game;
