@@ -1357,7 +1357,7 @@ fun draw() {
   // the hero is doing.
   var layout = ui.arranged();
   var commands = if game.watching { ui.replayCommands() } else if mode == "target" and layout.touch { ui.aimCommands(menu) } else { ui.sideCommands() };
-  ui.parts(game, description, commands);
+  ui.parts(known->update(game), description, commands);
   // The screens: over the map, or over everything.
   var left = if layout.wide { 2 } else { shape.sidebar + 2 };
   var top = if layout.wide { 1 } else { shape.log + 1 };

@@ -5,6 +5,10 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.146.0 (2026-12-20)
+
+- Avernus: the sidebar reads the game's world, not the game. The world says where the hero is (`facts.place`: the depth of how many, the mood and the style of the place), the hero as it is (`facts.self`: its health, what is on it, whether it is burdened, the autopilot at work) and of each creature in sight its health as it shows, whether it flees and what is on it; `ui.parts` takes the world. The name of a creature in the world is its plain one ("goblin"). `Monster.shownHealth` is the one place that scales the health of a guise. Every frame of the checks' runs and of six longer ones is the same as before.
+
 ## 0.145.0 (2026-12-20)
 
 - Avernus: the game can be played in words. `prose.nox` is a view with no picture and an input with no keys: it reads the game's world alone (`tools/layers.py` checks that it imports nothing of the rules), gives what was said since it last asked (`heard`), where the hero is and what it knows of around it in sentences (`look`), the commands open now (`offers`), and asks a command written as a line (`ask`: `walk e`, `rest`, `throw 2 12 4`, `use 2 at 12 4`, `use 2 on 3`), answering in a sentence why a line was not taken. It is no way to play yet: `prose_test.nox` plays in it, to prove that the world says all of the game (a line does what its action does, every command of the game has its line, a game of 300 lines plays the same twice and all its log was heard).

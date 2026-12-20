@@ -4,7 +4,6 @@ import palette;
 import screen;
 import math;
 import items;
-import level;
 import looks;
 import moves as movesData;
 import texts;
@@ -563,59 +562,50 @@ fun entry(pen, look, name, hp, most, fill, empty, key) {
 
 // What the place is like where the hero stands: the mood of the level,
 // unless it is a plain one, and the style of this part of it.
-fun place(game) {
-  var map = game.level;
+fun place(world) {
+  var where = world.facts.place;
   var words = [];
-  if map.mood != "plain" { words->push(texts.get("mood.%(map.mood).name")); }
-  var style = map->styleAt(game.hero.x, game.hero.y);
-  if style != nil { words->push(texts.get("style.%(style).name")); }
+  if where.mood != "plain" { words->push(texts.get("mood.%(where.mood).name")); }
+  if where.style != nil { words->push(texts.get("style.%(where.style).name")); }
   return words->join(" ");
 }
 
 // Where the hero is: the depth, and what the place is like. A click on
 // it opens the sheet of the level.
-fun status(game, pen) {
+fun status(world, pen) {
   var top = pen.y;
-  say(pen, texts.fill("side.depth", [depth = game.level.depth, depths = game.depths]), palette.grey3);
-  var where = place(game);
+  say(pen, texts.fill("side.depth", [depth = world.facts.place.depth, depths = world.facts.place.depths]), palette.grey3);
+  var where = place(world);
   if where != "" { say(pen, texts.capital(where), palette.grey2); }
   for row in range(top, pen.y) { area(pen.x, row, pen.inner, "sheet:level"); }
 }
 
 // The hero: its entry and, under it as under a monster's, what is on it
 // now. The rest of what it is and wears is on its sheet.
-fun heroPart(game, pen) {
-  var hero = game.hero;
+fun heroPart(world, pen) {
+  var hero = world.facts.self;
+  if hero == nil { return; }
   var health = looks.health(hero);
   entry(pen, looks.hero(hero), texts.get("side.you"), hero.hp, hero.maxHp, health[2], health[3], "sheet:hero");
   for condition in hero.conditions {
-    say(pen, texts.fill("side.condition", [name = texts.capital(condition.kind.name), turns = condition.turns]), looks.condition(condition.key));
+    say(pen, texts.fill("side.condition", [name = texts.capital(condition.name), turns = condition.turns]), looks.condition(condition.key));
   }
-  if hero.load > hero.strength { say(pen, texts.get("side.burdened"), palette.gold3); }
-  if game.level->tile(hero.x, hero.y) == level.DEEP { say(pen, texts.get("side.swimming"), palette.blue2); }
-  if hero.pilot != nil { say(pen, texts.fill("side.pilot", [name = hero.pilot.name]), palette.indigo2); }
-}
-
-// The health of a monster as it shows: in a guise, on the scale of what
-// it seems to be. [health, the most].
-fun shownHealth(monster) {
-  if monster.guise == nil { return [monster.hp, monster.maxHp]; }
-  var most = monster->seems().hp;
-  return [math.max(1, math.round(monster.hp * most / monster.maxHp)), most];
+  if hero.burdened { say(pen, texts.get("side.burdened"), palette.gold3); }
+  if world.facts.swimming { say(pen, texts.get("side.swimming"), palette.blue2); }
+  if hero.pilot != nil { say(pen, texts.fill("side.pilot", [name = hero.pilot]), palette.indigo2); }
 }
 
 // The monsters in sight, as Brogue lists them: as many as fit above the
 // row `under`, each with its conditions in the row under its health.
-fun sighted(game, pen, under) {
+fun sighted(world, pen, under) {
   var fits = math.max(0, (under - pen.y) \ 3);
-  for i, monster in game->visible()[:math.min(LISTED, fits)] {
-    var breed = monster->seems();
-    var name = texts.fill(if monster.asleep { "side.asleep" } else if monster.fleeing { "side.fleeing" } else { "side.monster" }, [Name = texts.capital(breed.name)]);
-    var health = shownHealth(monster);
-    entry(pen, looks.breed(breed.key), name, health[0], health[1], palette.orange1, palette.orange0, "sheet:%(i)");
+  var seen = for thing in world.things { if thing.kind == "monster" and thing.seen { thing } };
+  for i, monster in seen[:math.min(LISTED, fits)] {
+    var name = texts.fill(if monster.asleep { "side.asleep" } else if monster.fleeing { "side.fleeing" } else { "side.monster" }, [Name = texts.capital(monster.name)]);
+    entry(pen, looks.breed(monster.breed), name, monster.hp, monster.maxHp, palette.orange1, palette.orange0, "sheet:%(i)");
     var x = pen.x;
     for condition in monster.conditions {
-      var word = texts.capital(condition.kind.name);
+      var word = texts.capital(condition.name);
       if x + texts.wide(word) > pen.x + pen.inner { break; }
       screen.print(x, pen.y, word, looks.condition(condition.key));
       x += texts.wide(word) + 1;
@@ -655,7 +645,7 @@ fun listed(x, y, width, per, commands) {
 // (in one of their own, from its top): buttons for a finger, lines for
 // keys, `per` in a row. The monsters in sight leave the parts after them
 // the rows they need, and what is under the pointer takes what is left.
-fun column(game, names, pen, under, per, describe, commands) {
+fun column(world, names, pen, under, per, describe, commands) {
   if "commands" in names {
     var deep = math.min((#commands + per - 1) \ per * layout.press, under - pen.y);
     var top = if #names == 1 { pen.y } else { under - deep };
@@ -672,15 +662,15 @@ fun column(game, names, pen, under, per, describe, commands) {
     if drawn { pen.y += 1; }
     var start = pen.y;
     if name == "status" {
-      status(game, pen);
+      status(world, pen);
     } else if name == "hero" {
-      heroPart(game, pen);
+      heroPart(world, pen);
     } else if name == "sighted" {
       var kept = 0;
       for later in names[n + 1:] {
         if later != "commands" { kept += needs(later, layout, per)[0] + 1; }
       }
-      sighted(game, pen, under - kept);
+      sighted(world, pen, under - kept);
     } else if name == "told" {
       told(describe, pen, under);
       pen.y = math.max(pen.y, under);
@@ -692,17 +682,17 @@ fun column(game, names, pen, under, per, describe, commands) {
 // The parts of the screen around the map, each where the shape has it:
 // what is under the pointer is `describe`, and `commands` are those of
 // what the hero is doing.
-fun parts(game, describe, commands) {
+fun parts(world, describe, commands) {
   var place = layout.place;
   var frame = FRAME;
-  if #place.left > 0 { column(game, place.left, [x = 1, y = 1, inner = frame.sidebar - 2], frame.rows - 1, 1, describe, commands); }
-  if #place.right > 0 { column(game, place.right, [x = frame.cols - frame.right + 1, y = 0, inner = frame.right - 2], frame.rows, 1, describe, commands); }
+  if #place.left > 0 { column(world, place.left, [x = 1, y = 1, inner = frame.sidebar - 2], frame.rows - 1, 1, describe, commands); }
+  if #place.right > 0 { column(world, place.right, [x = frame.cols - frame.right + 1, y = 0, inner = frame.right - 2], frame.rows, 1, describe, commands); }
   for i, names in place.head {
     var left = frame.cols * i \ #place.head;
     var right = frame.cols * (i + 1) \ #place.head;
-    column(game, names, [x = left + 1, y = frame.log + 1, inner = right - left - 2], frame.top, 1, describe, commands);
+    column(world, names, [x = left + 1, y = frame.log + 1, inner = right - left - 2], frame.top, 1, describe, commands);
   }
-  if #place.foot > 0 { column(game, place.foot, [x = 1, y = frame.rows - frame.foot, inner = frame.cols - 2], frame.rows, layout.per, describe, commands); }
+  if #place.foot > 0 { column(world, place.foot, [x = 1, y = frame.rows - frame.foot, inner = frame.cols - 2], frame.rows, layout.per, describe, commands); }
 }
 
 // A box of lines over the map, on black: every screen of the game is one.
@@ -1276,7 +1266,7 @@ fun sheet(game, menu, x, y, width) {
     if #hero.slots > 0 { lines->push([texts.fill("sheet.ready", [moves = hero.slots->join(", ")]), palette.grey4]); }
   } else {
     var breed = who->seems();
-    var health = shownHealth(who);
+    var health = who->shownHealth();
     lines ..= [[texts.capital(breed.name), palette.white], ["", nil]];
     for line in wrap(who->describe(), width) { lines->push([line, palette.grey2]); }
     lines ..= [["", nil], [texts.fill("sheet.health", [hp = health[0], most = health[1]]), palette.grey4]];

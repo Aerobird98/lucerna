@@ -74,7 +74,7 @@ class Prose {
       var dx = thing.x - hero.x;
       var dy = thing.y - hero.y;
       var far = if (if dx < 0 { -dx } else { dx }) > (if dy < 0 { -dy } else { dy }) { if dx < 0 { -dx } else { dx } } else { if dy < 0 { -dy } else { dy } };
-      var Name = texts.capital(thing.name);
+      var Name = texts.capital(if thing.kind == "monster" { texts.definite(thing.name) } else { thing.name });
       if far == 0 {
         lines->push(texts.fill("prose.under", [Name = Name]));
       } else {
