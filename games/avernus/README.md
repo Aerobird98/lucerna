@@ -174,7 +174,7 @@ or room is an entry there.
 | `PLANS` | `rooms.nox` | A room drawn by hand. |
 | `STYLES`, `MOODS`, `STREWN`, `DECOR` | `level.nox` | How a quarter is built; the numbers a level's mood changes, and which breeds are likelier there; what stands about; what is only to be seen. |
 | `COMMANDS`, `INPUTS` | `ui.nox` | A command; how the screen is laid out for keys, touch or a controller. |
-| `COMMANDS` | `play.nox` | What the hero may be asked to do, each a name and its values in plain data: what an input sends through the game's world, what a saved game is a list of, and what a replay plays again. |
+| `COMMANDS`, `PILOTS` | `play.nox` | What the hero may be asked to do, each a name and its values in plain data: what an input sends through the game's world, what a saved game is a list of, and what a replay plays again. `PILOTS` says what those do that set the hero to act by itself (explore, travel, run, fight). |
 
 ## Colours and pictures
 

@@ -5,6 +5,10 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.150.0 (2026-12-20)
+
+- Avernus: what sets the hero to act by itself is a command too. `play.COMMANDS` has `explore`, `auto`, `recover` (rest until healed), `run dx dy`, `travel x y` (by the way the hero knows; a step at a time with an enemy in sight), `stairs` (down them, or to them), `fight x y` (the creature in sight there) and `stop`; `play.PILOTS` says what each does, and `Game.obey(name, values)` takes any command. These are not recorded: the steps they lead to are, so a saved game is as it was. `main.nox` sends them as it sends a step, and no longer imports `autopilot`; whom the hero can fight and whether it stands on the stairs it reads from the world. The game in words has them with no change of its own (`explore`, `travel 12 4`, `run e`). Every frame of the checks' runs and of five longer ones is the same as before.
+
 ## 0.149.0 (2026-12-20)
 
 - Avernus: the rules know nothing of the interface. `play.nox` imported `ui.nox` for one thing, the letter of a thing's place in the pack in "You now have a potion (c)." Now the line keeps `{place}` where it names the place and says which it is (`Log.note(text, kind, place)`, `Game.placed`; the event `says` and the world's `facts.said` carry it), and whoever shows the line calls the place its own way: the interface by its letter, as before, the game in words by its number, as its lines name it (`use 2`). The tables of `ui.nox` are no longer among the game's static data (`play.TABLES`): a game holds nothing of theirs. With that `tools/layers.py` has no debt left: no module of the rules imports one of the outputs. Every frame of the checks' runs and of four longer ones is the same as before; 24 unwatched games count the same.

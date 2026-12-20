@@ -109,13 +109,85 @@ def COMMANDS = [
   throw = ["slot", "x", "y"],
   use = ["slot", "target"],
   move = ["key", "x", "y"],
-  slot = ["key"]
+  slot = ["key"],
+  // And what sets the hero to act by itself, a step a turn until it is
+  // done or disturbed (autopilot.nox): these are not recorded, the steps
+  // they lead to are.
+  stop = [],
+  explore = [],
+  auto = [],
+  recover = [],
+  run = ["dx", "dy"],
+  travel = ["x", "y"],
+  stairs = [],
+  fight = ["x", "y"]
+];
+
+// What each of the commands that are no single action does: given the
+// game and the values, it says whether it fits. Another is an entry here
+// and a line of COMMANDS.
+def PILOTS = [
+  stop = fun(game, values) {
+    game.hero.pilot = nil;
+    return true;
+  },
+  explore = fun(game, values) {
+    game->autopilot(autopilot.Explore());
+    return true;
+  },
+  auto = fun(game, values) {
+    game->auto();
+    return true;
+  },
+  // Rests until it is healed.
+  recover = fun(game, values) {
+    game->autopilot(autopilot.Rest());
+    return true;
+  },
+  run = fun(game, values) {
+    game->autopilot(autopilot.Run(values[0], values[1]));
+    return true;
+  },
+  // Walks to a cell by the way the hero knows. With an enemy in sight
+  // there is no travelling: a step at a time.
+  travel = fun(game, values) {
+    var hero = game.hero;
+    var map = game.level;
+    if type(values[0]) != "number" or type(values[1]) != "number" or not map->known(values[0], values[1]) { return false; }
+    var path = rl.path(map->knownWay(hero), hero.x, hero.y, values[0], values[1]);
+    if path == nil or #path == 0 { return false; }
+    if game->threat() != nil {
+      hero->command(actions.Walk(path[0][0] - hero.x, path[0][1] - hero.y));
+    } else {
+      game->autopilot(autopilot.Travel(path));
+    }
+    return true;
+  },
+  // Takes the stairs: down them where the hero stands on them, to them
+  // where it knows the way.
+  stairs = fun(game, values) {
+    var hero = game.hero;
+    if game.level->tile(hero.x, hero.y) == level.STAIRS {
+      hero->command(actions.Descend());
+      return true;
+    }
+    var pilot = autopilot.toStairs(game);
+    if pilot == nil { game->say(texts.get("message.command.noStairs")); } else { game->autopilot(pilot); }
+    return true;
+  },
+  // Fights the creature in sight on a cell.
+  fight = fun(game, values) {
+    var other = game->actorAt(values[0], values[1]);
+    if other == nil or other == game.hero or not game->sees(other) { return false; }
+    game->fight(other);
+    return true;
+  }
 ];
 
 // The action a command stands for: [name, values...]; nil if it does not
 // fit the game.
 fun order(command, hero) {
-  if COMMANDS[command[0]] == nil or #command != #COMMANDS[command[0]] + 1 { return nil; }
+  if COMMANDS[command[0]] == nil or PILOTS[command[0]] != nil or #command != #COMMANDS[command[0]] + 1 { return nil; }
   if command[0] == "move" { return moves.Make(command[1], command[2], command[3]); }
   if command[0] == "slot" { return moves.Slot(command[1]); }
   return actions.load(command, hero);
@@ -183,7 +255,8 @@ class Hero is stats.Actor {
   fun ordered(self) { return true; }
   // An order from outside, for its control.
   fun command(self, action) { self.control->give(action); }
-  // The same as a command (see COMMANDS): false if it does not fit.
+  // The same as a command of a single action (see COMMANDS): false if it
+  // does not fit.
   fun obey(self, name, values) {
     var action = order([name] .. values, self);
     if action == nil { return false; }
@@ -1974,6 +2047,14 @@ class Game {
   fun auto(self) {
     self.hero.pilot = autopilot.Auto();
     self.hero.clock = STEP_TIME;
+  }
+
+  // Takes a command (see COMMANDS): the hero's next action, or what
+  // sets it to act by itself. False if it does not fit the game.
+  fun obey(self, name, values) {
+    if COMMANDS[name] == nil or #values != #COMMANDS[name] { return false; }
+    if PILOTS[name] != nil { return PILOTS[name](self, values); }
+    return self.hero->obey(name, values);
   }
 
   fun autopilot(self, pilot) {
