@@ -5,6 +5,10 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.151.0 (2026-12-20)
+
+- Avernus: what the pointer says of a cell, the warning before a step into known harm and the way a click would take are questions to the hero's knowledge: `Percept.describe(game, x, y)`, `Percept.harm(game, x, y)` and `Percept.way(game, x, y)` in `percept.nox`, with tests of their own. `main.nox` asks them and no longer reads the level for them, nor imports `terrain`. Every frame of the checks' runs and of two longer ones is the same as before.
+
 ## 0.150.0 (2026-12-20)
 
 - Avernus: what sets the hero to act by itself is a command too. `play.COMMANDS` has `explore`, `auto`, `recover` (rest until healed), `run dx dy`, `travel x y` (by the way the hero knows; a step at a time with an enemy in sight), `stairs` (down them, or to them), `fight x y` (the creature in sight there) and `stop`; `play.PILOTS` says what each does, and `Game.obey(name, values)` takes any command. These are not recorded: the steps they lead to are, so a saved game is as it was. `main.nox` sends them as it sends a step, and no longer imports `autopilot`; whom the hero can fight and whether it stands on the stairs it reads from the world. The game in words has them with no change of its own (`explore`, `travel 12 4`, `run e`). Every frame of the checks' runs and of five longer ones is the same as before.

@@ -8,6 +8,10 @@ import items;
 import level;
 import moves;
 import percept;
+import texts;
+import terrain;
+import rules;
+import math;
 
 // A game with the hero alone in a room of bare floor, and what is known
 // of it.
@@ -289,4 +293,85 @@ fun testTheWorldSaysWhatTheSheetsShow() {
   assert(after.facts.sheet.weapon == nil and after.facts.sheet.ranged != nil, "bare hands hold something");
   assert(after.facts.end != nil and not after.facts.end.won and #after.facts.end.by > 0, "the end is not said");
   assert(after.facts.self != nil and after.facts.self.hp == 0, "the dead hero is not said as it is");
+}
+
+// A cell is called what the hero knows of it: the ground with what is
+// over it and on it, a creature in sight, or nothing where it never saw.
+fun testACellIsDescribedAsTheHeroKnowsIt() {
+  var g = game();
+  var hero = g.hero;
+  var map = g.level;
+  var one = eye(g);
+  var x = hero.x + 1;
+  var y = hero.y;
+  var i = y * map.width + x;
+  var floor = level.NAMES[level.FLOOR];
+  var far = unseen(g);
+  assert(one->describe(g, far[0], far[1]) == texts.get("message.look.unseen"), "a cell never seen is described");
+  assert(one->describe(g, hero.x, hero.y) == texts.fill("message.look.standing", [ground = floor]), "the hero's own cell is not where it stands");
+  assert(one->describe(g, x, y) == texts.fill("message.look.see", [name = floor]), "bare floor is not floor");
+  map.marks[i] = "bones";
+  assert(one->ground(g, x, y) == level.DECOR.bones.name, "what lies on the floor is not named");
+  map.marks[i] = nil;
+  map->stain(x, y, false, g.rounds);
+  assert(one->ground(g, x, y) == texts.fill("describe.bleeding", [ground = floor]), "fresh blood is not said");
+  map->stain(x, y, false, g.rounds - rules.terrain.blood.fresh - 1);
+  assert(one->ground(g, x, y) == texts.fill("describe.stained", [ground = floor]), "old blood is not said");
+  map.stains[i] = nil;
+  // Fire over it and a thing on it; then only remembered.
+  map.fire[i] = 3;
+  var dagger = items.Item("dagger");
+  g->place(dagger, x, y);
+  g->look();
+  var name = dagger->name(g.lore);
+  assert(one->describe(g, x, y) == texts.fill("message.look.see", [name = name .. " on fire over " .. floor]), "the fire and the thing are not said");
+  g.seen->set(x, y, 0);
+  assert(one->describe(g, x, y) == texts.fill("message.look.remember", [name = name .. " on " .. floor]), "a cell out of sight is not remembered without its fire");
+  g->look();
+  map.fire[i] = nil;
+  // A creature in sight is described itself; a trap found has its name.
+  var rat = monsters.Monster(monsters.BREEDS.rat, hero.x, hero.y + 1);
+  g->add(rat);
+  assert(one->describe(g, rat.x, rat.y) == rat->describe(), "a creature in sight is not described");
+  map->setTile(hero.x - 1, hero.y, level.TRAP);
+  map.traps[hero.y * map.width + hero.x - 1] = "fire";
+  assert(one->ground(g, hero.x - 1, hero.y) == terrain.TRAPS.fire.name, "a trap found is not named");
+}
+
+// The hero is warned of harm it knows before it steps in by hand.
+fun testKnownHarmIsSaidBeforeAStep() {
+  var g = game();
+  var hero = g.hero;
+  var map = g.level;
+  var one = eye(g);
+  assert(one->harm(g, hero.x + 1, hero.y) == nil and one->harm(g, -1, 0) == nil, "bare floor or no cell harms");
+  map->setTile(hero.x - 1, hero.y, level.TRAP);
+  map.traps[hero.y * map.width + hero.x - 1] = "fire";
+  assert(one->harm(g, hero.x - 1, hero.y) == texts.get("message.walk.trap"), "a trap found is not warned of");
+  map.fire[hero.y * map.width + hero.x + 1] = 3;
+  assert(one->harm(g, hero.x + 1, hero.y) == texts.get("message.walk.harm"), "fire in sight is not warned of");
+  // Not from within the same harm, nor where one stands to fight.
+  map.fire[hero.y * map.width + hero.x] = 3;
+  assert(one->harm(g, hero.x + 1, hero.y) == nil, "a hero in the fire is warned of fire");
+  map.fire[hero.y * map.width + hero.x] = nil;
+  g->add(monsters.Monster(monsters.BREEDS.rat, hero.x + 1, hero.y));
+  assert(one->harm(g, hero.x + 1, hero.y) == nil, "a creature in the way is taken for harm");
+}
+
+// The way shown goes where the hero knows a way; to a cell it does not
+// know, as near as it can get.
+fun testTheWayGoesAsFarAsTheHeroKnows() {
+  var g = game();
+  var hero = g.hero;
+  var one = eye(g);
+  var near = one->way(g, hero.x + 2, hero.y);
+  assert(near != nil and near[-1][0] == hero.x + 2 and near[-1][1] == hero.y, "no way to a cell in sight");
+  var far = unseen(g);
+  var path = one->way(g, far[0], far[1]);
+  assert(path != nil and #path > 0, "no way toward a cell never seen");
+  var end = path[-1];
+  assert(g.level->known(end[0], end[1]) and not (end[0] == far[0] and end[1] == far[1]), "the way ends in a cell the hero does not know");
+  var away = math.max(math.abs(far[0] - hero.x), math.abs(far[1] - hero.y));
+  assert(math.max(math.abs(far[0] - end[0]), math.abs(far[1] - end[1])) < away, "the way does not get nearer");
+  assert(one->way(g, far[0], far[1]) == path, "the way is found again though nothing changed");
 }

@@ -12,7 +12,6 @@ import math;
 import rl;
 import level;
 import looks;
-import terrain;
 import moves;
 import ui;
 import store;
@@ -386,32 +385,10 @@ fun obey() {
 var mouse = nil;    // The screen cell under the mouse.
 var pointer = nil;  // The level cell under it, if it is on the map.
 
-// What a cell of the level is called: its tile, or the kind of its trap.
-fun ground(x, y) {
-  var tile = game.level->tile(x, y);
-  if tile == level.TRAP { return terrain.TRAPS[game.level.traps[terrain.index(game.level, x, y)]].name; }
-  var mark = game.level->mark(x, y);
-  var name = if mark != nil { mark.name } else { level.NAMES[tile] };
-  // Blood shows where the hero sees it, as on the map.
-  var blood = if game.seen->get(x, y) == 1 { game.level->blood(x, y) } else { nil };
-  if blood != nil and game.rounds - blood[1] <= rules.terrain.blood.fresh { return texts.fill("describe.bleeding", [ground = name]); }
-  if blood != nil { return texts.fill("describe.stained", [ground = name]); }
-  return name;
-}
-
+// What the hero knows of the cell under the pointer, in words.
 fun describe(x, y) {
   if pointer == nil { return ""; }
-  if x == game.hero.x and y == game.hero.y { return texts.fill("message.look.standing", [ground = ground(x, y)]); }
-  if not game.level->known(x, y) { return texts.get("message.look.unseen"); }
-  var monster = game->actorAt(x, y);
-  if monster != nil and game->sees(monster) { return monster->describe(); }
-  var name = ground(x, y);
-  var on = if game.seen->get(x, y) == 1 { terrain.describe(game, x, y) } else { nil };
-  if on != nil { name = on .. " over " .. name; }
-  var item = game->itemAt(x, y);
-  if item != nil and item.seen { name = item->name(game.lore) .. " on " .. name; }
-  if game.seen->get(x, y) == 1 { return texts.fill("message.look.see", [name = name]); }
-  return texts.fill("message.look.remember", [name = name]);
+  return known->describe(game, x, y);
 }
 
 // The screen over the map, if any: the pack ("pack"), one item ("item"),
@@ -431,17 +408,6 @@ if simulation == nil and not (kept != nil and kept.playing) { menu = [mode = "ti
 var commandOf = [=];
 // The cell the player was last warned of, and the turn: [x, y, turn].
 var warned = nil;
-// What to say before the hero steps by hand into a cell of known harm
-// (a trap found, fire or bad air in sight), or nil: no one in the way
-// there to fight, and the hero not in the same harm already.
-fun harmAt(x, y) {
-  var map = game.level;
-  var hero = game.hero;
-  if x < 0 or y < 0 or x >= map.width or y >= map.height or game->actorAt(x, y) != nil { return nil; }
-  if map->tile(x, y) == level.TRAP { return texts.get("message.walk.trap"); }
-  if game.seen->get(x, y) == 1 and terrain.harmful(map, x, y) and not terrain.harmful(map, hero.x, hero.y) { return texts.get("message.walk.harm"); }
-  return nil;
-}
 for command in ui.COMMANDS {
   for name in command.keys { commandOf[name] = command.id; }
   if command.pad != nil {
@@ -456,36 +422,9 @@ fun leave() {
   screen.quit();
 }
 
-// The way a click on x, y takes: there, or where no known way goes (a
-// cell not seen yet, deep water, a chasm), to the cell the hero can get
-// to that is nearest to it (the fewer steps of two as near), from where
-// a tap steps in; nil if that is where the hero stands.
-// (Kept for the frames the pointer, the hero and the turn stay the same.)
-var wayKept = [at = nil, path = nil];
-fun way(x, y) {
-  var map = game.level;
-  var hero = game.hero;
-  var path = if map->known(x, y) { rl.path(map->knownWay(hero), hero.x, hero.y, x, y) } else { nil };
-  if path != nil { return path; }
-  var at = "%(x) %(y) %(hero.x) %(hero.y) %(hero.turns) %(map.depth)";
-  if at == wayKept.at { return wayKept.path; }
-  var from = rl.dijkstra(map->knownWay(hero), [[hero.x, hero.y]]);
-  var best = [hero.x, hero.y];
-  var least = [math.max(math.abs(x - hero.x), math.abs(y - hero.y)), 0];
-  for cy in range(map.height) {
-    for cx in range(map.width) {
-      var steps = from->get(cx, cy);
-      if steps == nil or steps == math.inf or map.knownCost->get(cx, cy) == 0 or not map->known(cx, cy) { continue; }
-      var far = math.max(math.abs(x - cx), math.abs(y - cy));
-      if far < least[0] or (far == least[0] and steps < least[1]) {
-        least = [far, steps];
-        best = [cx, cy];
-      }
-    }
-  }
-  wayKept = [at = at, path = if best[0] == hero.x and best[1] == hero.y { nil } else { rl.path(map->knownWay(hero), hero.x, hero.y, best[0], best[1]) }];
-  return wayKept.path;
-}
+// The way a click on x, y takes, as the hero knows the level
+// (Percept.way).
+fun way(x, y) { return known->way(game, x, y); }
 
 // What a click on a cell of the level does, and enter when looking at
 // it: a step, an attack, a fight or a walk there.
@@ -1022,7 +961,7 @@ fun key(name) {
     // same step again takes it.
     var x = hero.x + move[0];
     var y = hero.y + move[1];
-    var harm = harmAt(x, y);
+    var harm = known->harm(game, x, y);
     if harm != nil and (warned == nil or warned[0] != x or warned[1] != y or warned[2] != hero.turns) {
       warned = [x, y, hero.turns];
       game->say(harm);
