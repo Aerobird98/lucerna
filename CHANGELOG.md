@@ -5,6 +5,11 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.161.0 (2026-12-20)
+
+- Tests can check what is drawn and what is kept. A file of tests (`lucerna --test`) has the grid looked at as a proof's is, so drawing off the grid or a text over another text fails the test, and it has a store of its own, empty when its tests begin and gone after them. Before, a test had no place to store files.
+- Avernus: the screens that are a list or a card (the pack, a thing, what is known, the moves, the sheets, the messages, the help, the keys) are drawn in a test on 32 grids for both inputs (`ui_test.nox`), and the deeds with a record of games that ended. Where the parts go on a grid (`ui.lay`) and where a screen goes (`ui.room`) are the interface's own now, not `main.nox`'s. The tests of the choices and of the presses use the store itself: `settings.keep`, which put a stand-in under it, is `settings.renew`.
+
 ## 0.160.1 (2026-12-20)
 
 - Avernus, fixed: the game went on under the title. Every frame took the turns of the game whatever screen was in front, and only a press on the map stopped a hero that went by itself, so one exploring could go on behind the title. The title and the screens it leads to (the seed, the replays, the deeds) are a scene `apart` now (`SCREENS` of `main.nox`): the game takes no commands and no turns under them, only a saved one is caught up with as before, and every way to the title leaves the game as it stands (`Session.still`). What is quiet and what plays the music of the title go by the same mark, so the deeds no longer sound like the dungeon.

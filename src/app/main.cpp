@@ -34,6 +34,7 @@
 #include <memory>
 #include <optional>
 #include <sstream>
+#include <random>
 #include <string>
 #include <utility>
 #include <vector>
@@ -1272,12 +1273,35 @@ int runForEditor(const char *program, char **, int, const NoxDebugIO *io, DapPri
 struct Tested {
     Grid grid;
     Script script{grid};
+    // A store of the file's own: empty when its tests begin, gone after.
+    std::filesystem::path store;
+    ~Tested() {
+        std::error_code failed;
+        if (!store.empty()) std::filesystem::remove_all(store, failed);
+    }
 };
+
+// A folder of the system's temporary ones that is not there yet, made.
+std::filesystem::path storeForTest() {
+    std::error_code failed;
+    std::filesystem::path base = std::filesystem::temp_directory_path(failed);
+    if (failed) return {};
+    std::random_device random;
+    for (int i = 0; i < 16; ++i) {
+        std::filesystem::path dir = base / ("lucerna-test-" + std::to_string(random()));
+        if (std::filesystem::create_directory(dir, failed) && !failed) return dir;
+    }
+    return {};
+}
 
 NoxVM *openForTest(const char *file, NoxWriteFn write, NoxErrorFn error, void *data) {
     auto &tested = *static_cast<std::unique_ptr<Tested> *>(data);
     tested = std::make_unique<Tested>();
     if (const char *all = std::getenv("LUCERNA_COVERAGE")) tested->script.setCoverage(all, true);
+    // A test that draws has the grid looked at as it is drawn on.
+    tested->script.setStrict(true);
+    tested->store = storeForTest();
+    tested->script.setStoreDir(tested->store);
     NoxVM *vm = tested->script.prepare(std::filesystem::path(std::u8string(file, file + std::strlen(file))));
     tested->script.setErrorHook([vm, error](int type, const char *chunk, int line, const char *message) {
         error(vm, static_cast<NoxErrorType>(type), chunk, line, message);

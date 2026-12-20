@@ -198,13 +198,40 @@ var layout = laidOut("keys", 80, 34);
 // `cols` and `rows` of cells, the `sidebar` left of the map and the
 // buttons `right` of it, the rows of the `log`, the row the map begins
 // at (`top`) and the rows under it (`foot`), and what is left for the
-// map, `width` by `height`. main.nox sets it (arrange).
+// map, `width` by `height`. `lay` sets it.
 def FRAME = [cols = 80, rows = 34, sidebar = 20, right = 0, log = 3, top = 3, foot = 0, width = 60, height = 31];
 fun arrange(input, cols, rows) {
   layout = laidOut(input, cols, rows);
   return layout;
 }
 fun arranged() { return layout; }
+
+// Lays the screen out for an input on a grid of so many cells: FRAME as
+// it is from then on, never of fewer cells than the layout has, and
+// sideways no taller than wide.
+fun lay(input, cols, rows) {
+  arrange(input, cols, rows);
+  FRAME.cols = math.max(layout.cols, cols);
+  FRAME.rows = math.max(layout.rows, if layout.shape == "wide" { math.min(FRAME.cols, rows) } else { rows });
+  FRAME.sidebar = layout.left;
+  FRAME.right = layout.right;
+  FRAME.log = layout.log;
+  FRAME.top = layout.log + layout.head;
+  FRAME.foot = layout.foot;
+  FRAME.width = FRAME.cols - FRAME.sidebar - FRAME.right;
+  FRAME.height = FRAME.rows - FRAME.top - FRAME.foot;
+  return FRAME;
+}
+
+// Where a screen goes: over the map, or over everything where the grid
+// is held upright (`left`, `top`, `width`, and the `middle` column).
+fun room() {
+  return if layout.wide {
+    [left = 2, top = 1, width = FRAME.cols - 4, middle = FRAME.cols \ 2]
+  } else {
+    [left = FRAME.sidebar + 2, top = FRAME.log + 1, width = FRAME.width - 4, middle = FRAME.sidebar + FRAME.width \ 2]
+  };
+}
 
 // What the game was played with last: "keys", "pad" (a controller) or
 // "touch". The hints beside what can be chosen follow it: the key, the
@@ -1387,6 +1414,8 @@ fun ending(world, menu, x, y) {
 }
 
 return [
+  lay = lay,
+  room = room,
   FRAME = FRAME, arrange = arrange, arranged = arranged, INPUTS = INPUTS, fits = fits, replayCommands = replayCommands, aimCommands = aimCommands, moves = moves, pause = pause, sound = sound, title = title, replays = replays, seed = seed, focused = focused, focusOn = focusOn, focusOff = focusOff, focusKey = focusKey, focusMove = focusMove, focusDraw = focusDraw, used = used, played = played, kind = kind, DO = DO, CONTROL = CONTROL, controls = controls, cover = cover, height = height, helpScreen = helpScreen, pointed = pointed, choice = choice, choices = choices, scrolled = scrolled, paged = paged, picked = picked,
   targets = targets, sideCommands = sideCommands, waiting = waiting, replayBar = replayBar,
   begin = begin, hit = hit,
