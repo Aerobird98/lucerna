@@ -115,7 +115,7 @@ fun resized() {
 }
 
 // Sounds play unless the player turned them off (the menu of the game).
-sounds.set(settings.get("sound") != "off");
+sounds.setVolumes(settings.get("volume"));
 sounds.setTunes(settings.get("music"));
 
 // The input chosen before, or the one that suits what the game runs on.
@@ -496,14 +496,7 @@ def SCREENS = [
       "k" { menu = [mode = "known", page = 0]; }
       "f3" { relay(); }
       "f8" { resized(); }
-      "f4" {
-        sounds.set(not sounds.enabled());
-        settings.set("sound", if sounds.enabled() { "on" } else { "off" });
-      }
-      "f6" {
-        sounds.setTunes(sounds.MUSIC[(sounds.MUSIC->find(sounds.tunes()) + 1) % #sounds.MUSIC]);
-        settings.set("music", sounds.tunes());
-      }
+      "s" { menu = [mode = "sound", page = 0]; }
       "f7" {
         if #texts.ORDER > 1 {
           texts.use(texts.following());
@@ -513,7 +506,20 @@ def SCREENS = [
       "q" { leave(); }
     }
     return;
-  }, small = true, draw = fun(at) { ui.pause(menu, at.middle - 12, math.max(1, (shape.rows - ui.height(2, if #texts.ORDER > 1 { 9 } else { 8 })) \ 2), 24, sounds.enabled(), sounds.tunes(), sizeChosen()); }],
+  }, small = true, draw = fun(at) { ui.pause(menu, at.middle - 12, math.max(1, (shape.rows - ui.height(2, if #texts.ORDER > 1 { 8 } else { 7 })) \ 2), 24, sizeChosen()); }],
+  // How loud: a line chosen is a step quieter, and after off, full again.
+  sound = [back = "pause", small = true, key = fun(name) {
+    var i = ui.picked(name);
+    if i == nil { return; }
+    var groups = for group, percent in sounds.LOUD { group };
+    if i < #groups {
+      sounds.quieter(groups[i]);
+      settings.set("volume", sounds.volumes());
+    } else if i == #groups {
+      sounds.setTunes(sounds.MUSIC[(sounds.MUSIC->find(sounds.tunes()) + 1) % #sounds.MUSIC]);
+      settings.set("music", sounds.tunes());
+    }
+  }, draw = fun(at) { ui.sound(menu, at.middle - 14, math.max(1, (shape.rows - ui.height(2, 4)) \ 2), 28, sounds.volumes(), sounds.tunes()); }],
   sheet = [key = fun(name) {
     // A monster's has a line that fights it, while it is there to fight.
     if name == "f" and type(menu.who) == "number" {

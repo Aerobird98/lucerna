@@ -5,6 +5,10 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.160.0 (2026-12-20)
+
+- Avernus: how loud the game is, in percent. "Sound" in the menu has a line for all of it, for the sounds (what happens and what a place sounds like) and for the music; a line chosen is ten quieter, off at nought, and full again after that, the same on every device. One of a group is as loud as its own loudness times its group times all (`sounds.LOUD`, `sounds.quieter`; `sound.volume` of the engine is all). The screen's last line chooses where music plays, on the screens or everywhere; music is off at nought, so that choice has no "off". F4 and F6 of the menu and `sounds.set` are gone. The choice is kept as `volume` with the others; one of before to have no sound is not taken over. The menu is a line shorter, so `tests/screens.txt` is written anew; `proofs/inputs.proof` goes through the new screen.
+
 ## 0.159.0 (2026-12-20)
 
 - Avernus: the moves screen works as the pack does. Its list has every move the hero knows or has seen, each with a letter: those kept ready first, then the others known, then those only seen (dim, with how often of how many). A move chosen says what it is, whether it is made or works by itself when a blow lands, and what can be done: `u` makes it (it must be kept ready), `r` keeps it ready or puts it away. The moves kept ready are buttons beside the commands on every device, dim while they wait. The percept gives all of it (`facts.moves.all`), and `main.nox` reads no move and no level: the last two debts of `tools/layers.py` are paid.

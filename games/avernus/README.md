@@ -64,11 +64,13 @@ line chosen takes the next press, and its last line brings them all back
 as they came. A command has one press on a device; a press that was
 another command's changes places with it.
 
-The sounds (F4 turns them off) are short effects and, under them, what the
-level sounds like by its mood, with fire, deep water and the hero's own
-heart over it when they are near. The title screen and the end of a game
-have a tune; F6 chooses where music plays: on those screens, everywhere
-(a quiet tune under the dungeon too), or nowhere.
+The sounds are short effects and, under them, what the level sounds like
+by its mood, with fire, deep water and the hero's own heart over it when
+they are near. The title screen and the end of a game have a tune.
+"Sound" in the menu says how loud, in percent: all of it, the sounds, and
+the music. A line chosen is ten quieter, off at nought, and full again
+after that. Its last line chooses where music plays: on those screens, or
+everywhere (a quiet tune under the dungeon too).
 
 F3 changes between keys and touch, F8 chooses how large the cells are
 (as suits the screen, or the font's pixels a whole number of times, as
@@ -241,8 +243,8 @@ a secret found, a deed done, the end. `SOUNDS` of `sounds.nox` names
 each (`hit`, `door`, `alarm`...) with its file in `sounds/` and how loud
 it plays. An event of that name plays it (`game->happen("door", actor,
 nil)`, see `events.nox`), so a silent event gets a sound by a line in
-`SOUNDS` under its name; it plays if it is the hero's doing or in sight. The menu of the game turns sounds off and on,
-and the choice is kept.
+`SOUNDS` under its name; it plays if it is the hero's doing or in sight. How loud they are is the player's choice (`sounds.LOUD`: all, the sounds, the music, in percent),
+kept with the others.
 
 The files are made by a script, not recorded: each sound is a few lines
 of square waves, triangle waves and noise in `art/sounds.py`, as an old
