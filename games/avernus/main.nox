@@ -20,10 +20,8 @@ import sim;
 import rules;
 import sounds;
 import texts;
-import play;
-import events;
-import percept;
 import saver;
+import session;
 import settings;
 import sights;
 import view;
@@ -34,21 +32,10 @@ import debug;
 def shape = ui.FRAME;  // How the screen is laid out (set by arrange).
 view.fit(shape);
 // What the play gives: the game and the hero, and what both sides name.
-def Game = play.Game;
-def Hero = play.Hero;
-def past = saver.past;
-def archive = saver.archive;
-def VERSION = play.VERSION;
-def THROW_RANGE = play.THROW_RANGE;
-def WATCH_SPEED = play.WATCH_SPEED;
-def UNIT = 8;                        // Pixels of a cell of the sheet.
-def START = "avernus.start";         // How a game to try things out begins (see begin).
-def SIM = "avernus.sim";             // Asks for games played unwatched (see sim.nox),
-def REPORT = "avernus.report";       // and what came of them.
-def WATCH_STEPS = rules.pace.watch;  // Seconds between two
-// actions of a replay, slowest to fastest;
-def RESTORE_STEPS = rules.pace.restore;         // Actions played again a frame, restoring.
-def SNAPSHOT_EVERY = rules.pace.snapshotEvery;  // Actions between two snapshots.
+def THROW_RANGE = rules.combat.throwRange;
+def UNIT = 8;                   // Pixels of a cell of the sheet.
+def SIM = "avernus.sim";        // Asks for games played unwatched (see sim.nox),
+def REPORT = "avernus.report";  // and what came of them.
 
 // Lays what it is played with out on a grid of so many cells, the shape
 // of which says where the parts go (ui.arrange), and opens the screen.
@@ -124,7 +111,7 @@ fun resized() {
   var next = all[((if at == nil { 0 } else { at }) + 1) % #all];
   settings.set("size", next);
   arrange(ui.arranged().name, false);
-  game->look();
+  current.game->look();
   if menu != nil and menu.page != nil { menu.page = 0; }
 }
 
@@ -164,226 +151,53 @@ def directions = [
 // played unwatched are always in English: what they count goes by name.
 if sim.plan(store.read(SIM)) == nil { texts.use(settings.get("language") or "en"); }
 
-// The saved game, played again at once if there is one; a new game if not.
-// A new game. A file "avernus.start" in the game's store begins it another
-// way, to try things out: JSON such as
-//   {"seed": 7, "depth": 3, "items": ["healing", "sword", "firebolt"]}
-// with any of the three: the same dungeon every time, a deeper level to
-// start on, and things in the pack (keys of items.KINDS); and "mood", what
-// the first level is like (a key of level.MOODS).
-fun begin() {
-  var start = nil;
-  var text = store.read(START);
-  if text != nil {
-    try { start = json.decode(text); } else e { start = nil; }
-    if type(start) != "map" { start = nil; }
-  }
-  var seed = if start != nil and type(start.seed) == "number" { math.floor(start.seed) } else { nil };
-  return Game(seed, start);
-}
-
-fun resume() {
-  var saved = saver.saved();
-  if saved == nil { return begin(); }
-  if saved == false {
-    var fresh = begin();
-    fresh->say(texts.get("message.game.otherVersion"));
-    return fresh;
-  }
-  var restored = loadSnapshot(saved);
-  if restored == nil { restored = Game(saved.seed, saved.start); }
-  restored.replay = saved.actions;
-  restored.restoring = true;
-  return restored;
-}
-
-// A game from the saved snapshot, if it goes with the saved game, or nil.
-fun loadSnapshot(saved) {
-  var kept = saver.snapshot(saved);
-  if kept == nil { return nil; }
-  var game = play.fromSnapshot(kept.game, saved.actions);
-  game.snapshots["%(kept.at)"] = kept.game;
-  return game;
-}
-
-// A replay of a game from its start, to watch.
-fun watchReplay(old) {
-  var replay = watchFrom(old, 0);
-  replay->say(texts.get("message.game.replay"));
-  return replay;
-}
-
-// A replay of a game gone by (see saver.archive), or nil if its file is
-// lost.
-fun watchPast(one) {
-  var kept = saver.gone(one.id);
-  if kept == nil { return nil; }
-  var replay = watchFrom([watching = true, replay = kept.actions, snapshots = [=], seed = kept.seed, start = kept.start, speed = WATCH_SPEED], 0);
-  replay->say(texts.get("message.game.replay"));
-  return replay;
-}
-
-// Before a new game takes the place of one that was left: that one is
-// kept to watch again.
-fun leaveBehind(old) {
-  var kept = saver.saved();
-  if kept == nil or kept == false or #kept.actions == 0 { return; }
-  var known = not old.restoring and not old.watching;
-  archive(kept.seed, kept.start, kept.actions, if known { texts.fill("message.archive.left", [depth = old.level.depth]) } else { texts.get("message.archive.unfinished") }, if known { old.hero.turns } else { nil });
-  saver.forget();
-}
-
-// The action of the last snapshot of a game at or before an action, or 0.
-fun snapshotBefore(old, action) {
-  var tape = if old.watching { old.replay } else { old.record };
-  var at = 0;
-  for key in old.snapshots->keys() {
-    if num(key) <= action and num(key) > at and num(key) <= #tape { at = num(key); }
-  }
-  return at;
-}
-
-// A replay of the game to watch from the snapshot nearest before an action.
-fun watchFrom(old, action) {
-  var tape = if old.watching { old.replay } else { old.record };
-  var at = snapshotBefore(old, action);
-  var replay = if at > 0 { play.fromSnapshot(old.snapshots["%(at)"], tape) } else { Game(old.seed, old.start) };
-  replay.snapshots = old.snapshots;
-  replay.replay = tape;
-  replay.watching = true;
-  replay.speed = old.speed;
-  replay.hero.ready = false;  // Not even the first action before its time.
-  return replay;
-}
-
-// The editor's Step Back (back of screen.run): the game as it was before
-// the hero's last action, played again at once (restoring) from the last
-// snapshot before it; the debugger stops when it is there (see update).
-// False for a game only watched, being restored, or not begun.
-var backed = false;
-fun back() {
-  if game.watching or game.restoring or #game.record == 0 { return false; }
-  var tape = game.record[:#game.record - 1];
-  var at = snapshotBefore(game, #tape);
-  var again = if at > 0 { play.fromSnapshot(game.snapshots["%(at)"], tape) } else { Game(game.seed, game.start) };
-  again.snapshots = game.snapshots;
-  again.replay = tape;
-  again.restoring = true;
-  game = again;
-  menu = nil;
-  backed = true;
-  return true;
-}
-
-// The controls of a replay: it plays the game again, as fast as it can,
-// to the action, from here or from the last snapshot before it (see
-// Game.keep) when that is nearer, or else from its start.
-fun seekTo(action) {
-  action = math.max(0, math.min(#game.replay, action));
-  if action < game.next or snapshotBefore(game, action) > game.next {
-    var speed = game.speed;
-    game = watchFrom(game, action);
-    game.speed = speed;
-  }
-  game.seek = action;
-  game.seekFrom = game.next;
-  game.paused = true;
-  game.hero.ready = false;
-}
-
-fun replayKey(name) {
-  // A click on the replay bar.
-  if name->find("seek:") == 0 {
-    seekTo(num(name[5:]));
-    return;
-  }
-  match name {
-    "space", "p" {
-      game.paused = not game.paused;
-      game.hero.ready = false;
-    }
-    "right", "l", "keypad_6" { seekTo(game.next + 1); }
-    "left", "h", "keypad_4" { seekTo(game.next - 1); }
-    "up", "k", "keypad_8" { game.speed = math.min(#WATCH_STEPS - 1, game.speed + 1); }
-    "down", "j", "keypad_2" { game.speed = math.max(0, game.speed - 1); }
-    "home" { seekTo(0); }
-    "end" { seekTo(#game.replay); }
-    "pagedown", "shift+period" {
-      game.seekDepth = game.level.depth + 1;
-      game.seek = #game.replay;
-      game.seekFrom = game.next;
-      game.paused = true;
-    }
-    "pageup", "shift+comma" {
-      // To the start of this level, or of the one before when already there.
-      var depth = game.level.depth;
-      var start = game.levelStarts["%(depth)"];
-      if game.next - start <= 1 and depth > 1 { start = game.levelStarts["%(depth - 1)"]; }
-      seekTo(start);
-    }
-  }
-}
-
 // A run of games played unwatched, if one is asked for (sim.nox).
 var simulation = sim.plan(store.read(SIM));
-fun simulated() { return play.unwatched(sim.seed(simulation), simulation.start); }
 
-var game = if simulation != nil { simulated() } else { resume() };
-game->watch();
-def known = percept.Percept(rules.levels.width, rules.levels.height);  // What the hero knows of the game: what the view shows.
+// The game as it is played (session.nox): the saved one, taken up again
+// at once if there is one; a new game if not.
+def current = session.Session();
+if simulation != nil { current->unwatched(sim.seed(simulation), simulation.start); } else { current->resume(); }
+current.game->watch();
 // What happens in it shows over the view (sights.nox) and is heard
-// (sounds.nox). Any game with a hero that is not played unwatched, taken
-// up again or sought in is told of, the one being made too, whose first level may already have something to show.
-def shown = sights.Sights(known.world);
-known.world->listen(sounds.hear);
-var attended = nil;  // The game the sights are of.
-events.listen(fun(told, what, actor, about) {
-  if what == nil or told.hero == nil or told.simulated or told.restoring or told.seek != nil { return; }
-  known->tell(told, what, actor, about);
-  // A game's first level clears the stage (see sights.nox): the sights
-  // are its own from then on.
-  if what == "level" { attended = told; }
-});
-// The turns of the game wait while the world is held: for the sights.
-// (A loop is a new one on every level and after a snapshot.)
-fun attend() {
-  // Another game, not a new one (a copy from a snapshot): what played
-  // over the last one is gone.
-  if game != attended {
-    attended = game;
-    shown->clear();
-  }
-  game.loop.held = fun() { return known.world->held(); };
-  game.loop.waited = fun(seconds) { shown->update(seconds); };
-}
-
-// What the player asks of the hero goes to the game's world as a command
-// (the Command pattern: play.COMMANDS), as any other input's would; the
-// game takes the commands at its next update (obey).
-for name, params in play.COMMANDS { known.world->describe(name, params); }
-fun send(name, values) { known.world->send(name, values); }
+// (sounds.nox).
+def shown = sights.Sights(current.known.world);
+current.known.world->listen(sounds.hear);
+current.waited = fun(seconds) { shown->update(seconds); };
+current.cleared = fun() { shown->clear(); };
+fun send(name, values) { current->send(name, values); }
 // The world of the game as it is now; and what the hero carries, as the
 // world says it: a thing is named by its place in it, as a command
 // names it.
-fun now() { return known->update(game); }
+fun now() { return current->now(); }
 fun pack() { return now().facts.pack; }
-// The commands are open while the game is the player's to play: said
-// anew with every frame shown (see draw).
-fun offer() {
-  var mine = not game.restoring and not game.watching and not game.over and not game.won;
-  known.world->open(if mine { for name, params in play.COMMANDS { name } } else { [] });
+// The controls of a replay (see session.nox).
+fun replayKey(name) {
+  // A click on the replay bar.
+  if name->find("seek:") == 0 {
+    current->seekTo(num(name[5:]));
+    return;
+  }
+  match name {
+    "space", "p" { current->pause(); }
+    "right", "l", "keypad_6" { current->step(1); }
+    "left", "h", "keypad_4" { current->step(-1); }
+    "up", "k", "keypad_8" { current->pace(1); }
+    "down", "j", "keypad_2" { current->pace(-1); }
+    "home" { current->seekTo(0); }
+    "end" { current->toEnd(); }
+    "pagedown", "shift+period" { current->deeper(); }
+    "pageup", "shift+comma" { current->levelStart(); }
+  }
 }
-// The game takes the commands sent since its last update.
-fun obey() {
-  for sent in known.world->take() { game->obey(sent.name, sent.values); }
-}
+
 var mouse = nil;    // The screen cell under the mouse.
 var pointer = nil;  // The level cell under it, if it is on the map.
 
 // What the hero knows of the cell under the pointer, in words.
 fun describe(x, y) {
   if pointer == nil { return ""; }
-  return known->describe(game, x, y);
+  return current.known->describe(current.game, x, y);
 }
 
 // The screen over the map, if any: the pack ("pack"), one item ("item"),
@@ -394,8 +208,8 @@ var menu = nil;
 // the scripts are loaded again in the middle of a game. `saved`
 // is whether there is a game to go on with: one came back from the store,
 // or one was left for the title.
-var saved = game.restoring;
-var gone = past();         // The games gone by, to watch again.
+var saved = current.game.restoring;
+var gone = saver.past();   // The games gone by, to watch again.
 var kept = screen.kept();  // What close (below) kept over a reload.
 if simulation == nil and not (kept != nil and kept.playing) { menu = [mode = "title", cursor = 0]; }
 
@@ -413,19 +227,19 @@ var press = nil;  // key(), for the screens before it that press one.
 
 // Saves the game and closes the window.
 fun leave() {
-  game->save();
+  current.game->save();
   screen.quit();
 }
 
 // The way a click on x, y takes, as the hero knows the level
 // (Percept.way).
-fun way(x, y) { return known->way(game, x, y); }
+fun way(x, y) { return current.known->way(current.game, x, y); }
 
 // What a click on a cell of the level does, and enter when looking at
 // it: a step, an attack, a fight or a walk there.
 fun go(mx, my) {
-  var hero = game.hero;
-  if game.won or not hero->alive() { return; }
+  var hero = current.game.hero;
+  if current.game.won or not hero->alive() { return; }
   send("stop", []);  // It stops any autopilot.
   if mx == hero.x and my == hero.y {
     send(if onStairs() { "descend" } else { "rest" }, []);
@@ -458,7 +272,7 @@ fun onStairs() { return now().facts.place.onStairs; }
 // Aims at the nearest monster in sight, the awake ones first; at the hero
 // when there is none.
 fun aim(slot) {
-  var hero = game.hero;
+  var hero = current.game.hero;
   var targets = sighted();
   targets->sort(fun(a, b) {
     if a.asleep != b.asleep { return b.asleep; }
@@ -480,9 +294,9 @@ fun look(x, y) {
 }
 
 fun throwAt(x, y) {
-  var hero = game.hero;
+  var hero = current.game.hero;
   if x == hero.x and y == hero.y {
-    game->say(texts.get("message.command.where"));
+    current.game->say(texts.get("message.command.where"));
     return;
   }
   if menu.move != nil {
@@ -498,18 +312,18 @@ fun throwAt(x, y) {
 // Makes a move in use: at once, or after aiming. A move that works by
 // itself only says so.
 fun useMove(key) {
-  var hero = game.hero;
+  var hero = current.game.hero;
   if key == nil {
-    game->say(texts.get("message.move.emptySlot"));
+    current.game->say(texts.get("message.move.emptySlot"));
     return;
   }
   var move = moves.MOVES[key];
   if move.when != "sees" {
-    game->say(texts.fill("message.move.byItself", [Move = texts.capital(move.name)]));
+    current.game->say(texts.fill("message.move.byItself", [Move = texts.capital(move.name)]));
     return;
   }
   if not moves.ready(hero, key) {
-    game->say(texts.fill("message.move.notYet", [verb = move.verb]));
+    current.game->say(texts.fill("message.move.notYet", [verb = move.verb]));
     return;
   }
   if move.aim == nil {
@@ -524,7 +338,7 @@ fun useMove(key) {
 
 // The moves screen: a letter puts a known move to use, or takes it off.
 fun movesKey(name) {
-  var hero = game.hero;
+  var hero = current.game.hero;
   var known = hero.moves;
   if name == "escape" {
     menu = nil;
@@ -535,7 +349,7 @@ fun movesKey(name) {
   var key = known[i];
   // (An action like any other: a saved game plays it again.)
   if not (key in hero.slots) and #hero.slots >= moves.SLOTS {
-    game->say(texts.fill("message.move.full", [slots = moves.SLOTS]));
+    current.game->say(texts.fill("message.move.full", [slots = moves.SLOTS]));
   } else {
     send("slot", [key]);
   }
@@ -550,7 +364,7 @@ fun relay() {
   // The hints go with the layout at once: a finger's in the hand, the
   // keys' on the desk; a controller's stay.
   if ui.played() != "pad" { ui.used(if name == "finger" { "touch" } else { "keys" }); }
-  game->look();
+  current.game->look();
   if menu != nil and menu.page != nil { menu.page = 0; }
 }
 
@@ -600,9 +414,9 @@ def SCREENS = [
             return;
           }
           ui.focusOff();
-          if saved { leaveBehind(game); }
-          game = if #menu.text > 0 { Game(num(menu.text), nil) } else { begin() };
-          game->watch();
+          if saved { current->leaveBehind(); }
+          current->begin(if #menu.text > 0 { num(menu.text) } else { nil });
+          current.game->watch();
           saved = false;
           menu = nil;
         }
@@ -613,8 +427,8 @@ def SCREENS = [
   target = [list = false, key = fun(name) {
     var move = directions[name];
     if move != nil {
-      menu.x = math.max(0, math.min(game.level.width - 1, menu.x + move[0]));
-      menu.y = math.max(0, math.min(game.level.height - 1, menu.y + move[1]));
+      menu.x = math.max(0, math.min(current.game.level.width - 1, menu.x + move[0]));
+      menu.y = math.max(0, math.min(current.game.level.height - 1, menu.y + move[1]));
       return;
     }
     match name {
@@ -643,12 +457,12 @@ def SCREENS = [
   ending = [key = fun(name) {
     match name {
       "n" {
-        game = begin();
-        game->watch();
+        current->begin(nil);
+        current.game->watch();
         menu = nil;
       }
       "r" {
-        game = watchReplay(game);
+        current->watchReplay();
         menu = nil;
       }
       "q", "escape" { leave(); }
@@ -663,7 +477,7 @@ def SCREENS = [
         ui.focusOn("enter");
       }
       "r" {
-        gone = past();
+        gone = saver.past();
         if saved or #gone > 0 { menu = [mode = "replays", cursor = 0]; }
       }
       "d" { menu = [mode = "deeds", cursor = 0]; }
@@ -689,18 +503,14 @@ def SCREENS = [
     if at == nil { return; }
     if saved {
       if at == 0 {
-        game = watchReplay(game);
+        current->watchReplay();
         menu = nil;
         return;
       }
       at -= 1;
     }
     if at < #gone {
-      var replay = watchPast(gone[at]);
-      if replay != nil {
-        game = replay;
-        menu = nil;
-      }
+      if current->watchPast(gone[at]) { menu = nil; }
     }
     return;
   }, draw = fun(at) { ui.replays(menu, shape.cols, shape.rows, saved, gone); }],
@@ -708,9 +518,9 @@ def SCREENS = [
     match name {
       "escape" { menu = nil; }
       "t" {
-        game->save();
+        current.game->save();
         saved = true;
-        gone = past();
+        gone = saver.past();
         menu = [mode = "title", cursor = 0];
       }
       "?", "shift+/", "shift+slash", "f1", "h" { menu = [mode = "help", page = 0]; }
@@ -784,7 +594,7 @@ def SCREENS = [
           return;
         }
         if item.using == "inQuiver" {
-          game->say(texts.get("message.item.inUse"));
+          current.game->say(texts.get("message.item.inUse"));
         } else {
           send("use", [menu.slot, item.target]);
         }
@@ -796,7 +606,7 @@ def SCREENS = [
       }
       "t" {
         if item.worn {
-          game->say(texts.get("message.item.throwInUse"));
+          current.game->say(texts.get("message.item.throwInUse"));
         } else {
           menu = aim(menu.slot);
         }
@@ -810,7 +620,7 @@ def SCREENS = [
   throw = [key = fun(name) {
     fromPack(name, fun(slot, item) {
       if item.worn {
-        game->say(texts.get("message.item.throwInUse"));
+        current.game->say(texts.get("message.item.throwInUse"));
       } else {
         menu = aim(slot);
       }
@@ -875,7 +685,7 @@ var pressing = false;  // A button in focus is being pressed.
 fun key(name) {
   // Restoring, the game takes no keys; the screens over it do (the title,
   // while the saved game is played again behind it).
-  if game.restoring and menu == nil { return; }
+  if current.game.restoring and menu == nil { return; }
   // On the map and in a replay, a press of the left stick puts the focus
   // of a controller on the buttons of the screen, and takes it off.
   if menu == nil {
@@ -908,16 +718,16 @@ fun key(name) {
     ui.focusOff();
   }
   // Off the map, the buttons of a controller stand for keys.
-  var where = if game.watching { "replay" } else if menu == nil { nil } else if menu.mode == "target" { "aim" } else { "screen" };
+  var where = if current.game.watching { "replay" } else if menu == nil { nil } else if menu.mode == "target" { "aim" } else { "screen" };
   if where != nil and ui.PAD[where][name] != nil { name = ui.PAD[where][name]; }
-  if game.watching {
+  if current.game.watching {
     // Out of a replay: back to the title, with the game that was left
     // to go on with, if there is one.
-    if name == "escape" or (name == "enter" and (replayDone() or game.over or game.won)) {
-      game = resume();
-      saved = game.restoring;
-      if not saved { game->watch(); }
-      gone = past();
+    if name == "escape" or (name == "enter" and (current->replayDone() or current.game.over or current.game.won)) {
+      current->resume();
+      saved = current.game.restoring;
+      if not saved { current.game->watch(); }
+      gone = saver.past();
       menu = [mode = "title", cursor = 0];
       return;
     }
@@ -925,8 +735,8 @@ fun key(name) {
     return;
   }
   if menu != nil { menuKey(name); return; }
-  var hero = game.hero;
-  if game.won or not hero->alive() { return; }
+  var hero = current.game.hero;
+  if current.game.won or not hero->alive() { return; }
   send("stop", []);  // A key stops any autopilot.
   // A click on one of the sidebar: its sheet.
   if name->find("sheet:") == 0 {
@@ -953,10 +763,10 @@ fun key(name) {
     // same step again takes it.
     var x = hero.x + move[0];
     var y = hero.y + move[1];
-    var harm = known->harm(game, x, y);
+    var harm = current.known->harm(current.game, x, y);
     if harm != nil and (warned == nil or warned[0] != x or warned[1] != y or warned[2] != hero.turns) {
       warned = [x, y, hero.turns];
-      game->say(harm);
+      current.game->say(harm);
       return;
     }
     send("walk", [move[0], move[1], false]);
@@ -1001,7 +811,7 @@ fun key(name) {
       } else if #near > 0 {
         send("fight", [near[0].x, near[0].y]);
       } else {
-        game->say(texts.get("message.command.nothing"));
+        current.game->say(texts.get("message.command.nothing"));
       }
     }
     "next" {
@@ -1033,8 +843,8 @@ fun click(x, y, button) {
     if pressed != "none" { key(pressed); }
     return;
   }
-  if game.restoring or game.watching { return; }
-  var at = view.onLevel(known->locate(game), x, y);
+  if current.game.restoring or current.game.watching { return; }
+  var at = view.onLevel(current.known->locate(current.game), x, y);
   if menu != nil and menu.mode == "target" {
     if at == nil { return; }
     if menu.look == true {
@@ -1055,8 +865,8 @@ fun click(x, y, button) {
 
 // A long press on the map looks at the cell, as the mouse over it does.
 fun hold(x, y) {
-  if game.restoring or game.watching or game.over or game.won { return; }
-  var at = view.onLevel(known->locate(game), x, y);
+  if current.game.restoring or current.game.watching or current.game.over or current.game.won { return; }
+  var at = view.onLevel(current.known->locate(current.game), x, y);
   if at == nil or (menu != nil and menu.mode != "target") { return; }
   if menu == nil {
     send("stop", []);
@@ -1070,7 +880,7 @@ fun hold(x, y) {
 // A swipe over the map is a step that way, as its key is: one of eight,
 // a slant only when it is nearly as far across as up or down.
 fun drag(fromX, fromY, x, y) {
-  if menu != nil or game.watching or ui.hit(fromX, fromY) != nil or view.onLevel(known->locate(game), fromX, fromY) == nil { return; }
+  if menu != nil or current.game.watching or ui.hit(fromX, fromY) != nil or view.onLevel(current.known->locate(current.game), fromX, fromY) == nil { return; }
   var dx = x - fromX;
   var dy = y - fromY;
   var across = if math.abs(dx) * 2 >= math.abs(dy) { math.sign(dx) } else { 0 };
@@ -1084,15 +894,13 @@ fun drag(fromX, fromY, x, y) {
 }
 
 // A frame of the game: the hero may act once.
-// Whether a replay has no more actions and the game waits for the next.
-fun replayDone() { return game.replay == nil or (game.next >= #game.replay and game.loop->waiting()); }
 
 // A frame of a run of unwatched games: many actions of the auto pilot,
 // each a long frame of its own so that its effects are over at once.
 fun simulate() {
-  for i in range(RESTORE_STEPS) {
-    if game.over or game.won or game.hero.turns >= simulation.turns {
-      sim.record(simulation, game);
+  for i in range(session.RESTORE_STEPS) {
+    if current.game.over or current.game.won or current.game.hero.turns >= simulation.turns {
+      sim.record(simulation, current.game);
       if sim.done(simulation) {
         store.write(REPORT, json.encode(sim.summary(simulation)));
         store.write(REPORT .. ".txt", sim.report(simulation));
@@ -1101,10 +909,10 @@ fun simulate() {
         screen.quit();
         return;
       }
-      game = simulated();
+      current->unwatched(sim.seed(simulation), simulation.start);
     }
-    if game.hero.pilot == nil { game->auto(); }
-    game->step(10, true);
+    if current.game.hero.pilot == nil { current.game->auto(); }
+    current.game->step(10, true);
   }
 }
 
@@ -1119,91 +927,45 @@ fun update(seconds) {
   if titled and not wasTitled { backdrop.make(); }
   if titled { backdrop.update(seconds); }
   wasTitled = titled;
-  if game.tongue != texts.used() { game->named(); }
-  attend();
-  obey();
+  if current.game.tongue != texts.used() { current.game->named(); }
+  current->attend();
+  current->obey();
   // What the place sounds like: by the mood of the level, but not on the
   // title screen, at the end, or while a saved game is caught up with.
-  var quiet = game.restoring or (menu != nil and menu.mode in ["title", "seed", "replays", "ending"]);
+  var quiet = current.game.restoring or (menu != nil and menu.mode in ["title", "seed", "replays", "ending"]);
   sounds.ambience(if quiet { nil } else { now().facts.place.ambience });
   // And what is near the hero, over it.
-  sounds.near(if quiet or game.over or game.won { nil } else { now() });
+  sounds.near(if quiet or current.game.over or current.game.won { nil } else { now() });
   // And the music of the screens that have one.
   // and, for who chose it, of the dungeon by its depth.
   if menu != nil and menu.mode == "ending" {
-    sounds.music(if game.won { "win" } else { "death" }, false);
+    sounds.music(if current.game.won { "win" } else { "death" }, false);
   } else if menu != nil and menu.mode in ["title", "seed", "replays"] {
     sounds.music("title", false);
   } else {
     sounds.music(if quiet { nil } else { sounds.under(now().facts.place.depth) }, true);
   }
   // The end of a game is a screen like the others.
-  if (game.over or game.won) and not game.watching and not game.restoring and menu == nil { menu = [mode = "ending"]; }
-  if game.restoring {
-    // Plays the saved game again, a long frame an action, so that every
-    // effect is over at once; then the player goes on.
-    for i in range(RESTORE_STEPS) {
-      if replayDone() or game.over or game.won { break; }
-      game->step(10, true);
-    }
-    if replayDone() or game.over or game.won {
-      game.restoring = false;
-      game.replay = nil;
-      game->say(texts.get("message.game.back"));
-      if backed {
-        backed = false;
-        debug.break();  // Where Step Back went: before the hero's last action.
-      }
-    }
-    return;
-  }
-  if game.watching {
-    if game.seek != nil {
-      // Seeking: as fast as restoring, until the action, or the depth.
-      // A step or so is done in one frame (from a snapshot it is never
-      // more than SNAPSHOT_EVERY), so the map does not blink.
-      var near = game.seekDepth == nil and game.seek - game.next <= SNAPSHOT_EVERY;
-      for i in range(if near { SNAPSHOT_EVERY + 1 } else { RESTORE_STEPS }) {
-        if game.next >= game.seek or replayDone() or game.over or game.won { break; }
-        if game.seekDepth != nil and game.level.depth >= game.seekDepth { break; }
-        game->step(10, true);
-      }
-      // There, the effects of the last action end, in the same frame.
-      for i in range(if near { 100 } else { 1 }) {
-        if game.seekDepth != nil or game.next < game.seek or game.loop->waiting() or game.over or game.won { break; }
-        game->step(10, false);
-      }
-      var depthReached = game.seekDepth != nil and game.level.depth >= game.seekDepth;
-      if depthReached or (game.next >= game.seek and game.loop->waiting()) or replayDone() or game.over or game.won {
-        game.seek = nil;
-        game.seekDepth = nil;
-      }
-      return;
-    }
-    game.clock += seconds;
-    var ready = not game.paused and game.clock >= WATCH_STEPS[game.speed];
-    if ready { game.clock = 0; }
-    game->step(seconds, ready);
-    return;
-  }
-  game->step(seconds, true);
+  if (current.game.over or current.game.won) and not current.game.watching and not current.game.restoring and menu == nil { menu = [mode = "ending"]; }
+  // Where Step Back went: before the hero's last action.
+  if current->advance(seconds) { debug.break(); }
 }
 
 fun draw() {
-  offer();
+  current->offer();
   screen.clear();
   ui.begin(mouse);
   // The camera may have moved under a still mouse.
-  pointer = if mouse != nil { view.onLevel(known->locate(game), mouse[0], mouse[1]) } else { nil };
-  var map = game.level;
-  var camera = view.camera(known->locate(game));
-  var hero = game.hero;
+  pointer = if mouse != nil { view.onLevel(current.known->locate(current.game), mouse[0], mouse[1]) } else { nil };
+  var map = current.game.level;
+  var camera = view.camera(current.known->locate(current.game));
+  var hero = current.game.hero;
   // While the game is caught up with (restoring, or a replay going to a
   // step), the map would only flicker by: the wait shows instead.
-  var catching = game.restoring or game.seek != nil;
-  if catching { pointer = nil; } else { view.draw(known->update(game), shape.sidebar, shape.top, shape.width, shape.height, camera, math.floor(shimmer * 5)); }
+  var catching = current.game.restoring or current.game.seek != nil;
+  if catching { pointer = nil; } else { view.draw(current.known->update(current.game), shape.sidebar, shape.top, shape.width, shape.height, camera, math.floor(shimmer * 5)); }
   fun put(x, y, glyph, color, background) {
-    var at = view.shown(known.world, x, y);
+    var at = view.shown(current.known.world, x, y);
     if at != nil { screen.put(at[0], at[1], glyph, color, background); }
   }
   // The way a click would take, Brogue style (not under a finger, which
@@ -1242,7 +1004,7 @@ fun draw() {
   // buttons right of the map in the hand; there they are those of what
   // the hero is doing.
   var layout = ui.arranged();
-  var commands = if game.watching { ui.replayCommands() } else if mode == "target" and layout.touch { ui.aimCommands(menu) } else { ui.sideCommands() };
+  var commands = if current.game.watching { ui.replayCommands() } else if mode == "target" and layout.touch { ui.aimCommands(menu) } else { ui.sideCommands() };
   ui.parts(now(), description, commands);
   // The screens: over the map, or over everything.
   var left = if layout.wide { 2 } else { shape.sidebar + 2 };
@@ -1257,19 +1019,19 @@ fun draw() {
     front.draw([left = left, top = top, width = width, middle = middle, description = description]);
   }
   // The end of a game that is watched again has no choices of its own.
-  if (game.over or game.won) and menu == nil { ui.ending(now(), nil, shape.sidebar + shape.width \ 2, shape.top + shape.height \ 2); }
+  if (current.game.over or current.game.won) and menu == nil { ui.ending(now(), nil, shape.sidebar + shape.width \ 2, shape.top + shape.height \ 2); }
   if simulation != nil {
     ui.waiting(texts.fill("screen.unwatched", [game = #simulation.played + 1, games = simulation.games]), shape.sidebar, shape.top + shape.height \ 2, shape.width, #simulation.played, simulation.games);
-  } else if game.restoring and mode == nil {
+  } else if current.game.restoring and mode == nil {
     // Over the map alone: behind the title it is done before it is read.
-    ui.waiting(texts.fill("screen.restoring", [at = game.next, all = #game.replay]), shape.sidebar, shape.top + shape.height \ 2, shape.width, game.next, #game.replay);
-  } else if game.watching {
-    if game.seek != nil and mode == nil {
-      var text = if game.seekDepth != nil { texts.fill("screen.seekingDepth", [depth = game.seekDepth]) } else { texts.fill("screen.seeking", [at = game.seek]) };
-      var all = if game.seekDepth != nil { #game.replay - game.seekFrom } else { game.seek - game.seekFrom };
-      ui.waiting(text, shape.sidebar, shape.top + shape.height \ 2, shape.width, math.max(0, game.next - game.seekFrom), math.max(1, all));
+    ui.waiting(texts.fill("screen.restoring", [at = current.game.next, all = #current.game.replay]), shape.sidebar, shape.top + shape.height \ 2, shape.width, current.game.next, #current.game.replay);
+  } else if current.game.watching {
+    if current.game.seek != nil and mode == nil {
+      var text = if current.game.seekDepth != nil { texts.fill("screen.seekingDepth", [depth = current.game.seekDepth]) } else { texts.fill("screen.seeking", [at = current.game.seek]) };
+      var all = if current.game.seekDepth != nil { #current.game.replay - current.game.seekFrom } else { current.game.seek - current.game.seekFrom };
+      ui.waiting(text, shape.sidebar, shape.top + shape.height \ 2, shape.width, math.max(0, current.game.next - current.game.seekFrom), math.max(1, all));
     }
-    ui.replayBar([all = #game.replay, next = game.next, seek = game.seek, seekDepth = game.seekDepth, paused = game.paused, depth = game.level.depth, turns = game.hero.turns], shape.sidebar, shape.rows - 1, shape.width, WATCH_STEPS[WATCH_SPEED] / WATCH_STEPS[game.speed]);
+    ui.replayBar(current->replaying(), shape.sidebar, shape.rows - 1, shape.width);
   }
   ui.focusDraw();
 }
@@ -1285,7 +1047,7 @@ ui.used(if ui.arranged().touch { "touch" } else { "keys" });
 // player would wait.
 def MONKEY_KEYS = (for i in range(1, 10) { "keypad_%(i)" }) .. (for command in ui.COMMANDS { command.keys[0] });
 fun monkey() {
-  if menu == nil and (game.restoring or game.hero.pilot != nil) { return []; }
+  if menu == nil and (current.game.restoring or current.game.hero.pilot != nil) { return []; }
   var out = for target in ui.targets() { [target.x, target.top] };
   return if menu == nil { out .. MONKEY_KEYS } else { out };
 }
@@ -1310,7 +1072,7 @@ screen.run([
     }
     mouse = [x, y];
     ui.pointed();
-    var at = view.onLevel(known->locate(game), x, y);
+    var at = view.onLevel(current.known->locate(current.game), x, y);
     if at != nil and menu != nil and menu.mode == "target" {
       menu.x = at.x;
       menu.y = at.y;
@@ -1325,14 +1087,20 @@ screen.run([
   // The screen has changed, as when a phone is turned: laid out again.
   resize = fun() {
     arrange(ui.arranged().name, false);
-    game->look();
+    current.game->look();
   },
   // The game is left, or its scripts are loaded again (F5, or a script
   // changed): saved, and told whether a game was being played, which
   // then goes on at once (see the title above).
-  back = back,
+  // The editor's Step Back: the game as it was before the hero's last
+  // action (see Session.back); the debugger stops when it is there.
+  back = fun() {
+    if not current->back() { return false; }
+    menu = nil;
+    return true;
+  },
   close = fun() {
-    game->save();
-    return [playing = menu == nil and not game.watching and not game.over and not game.won];
+    current.game->save();
+    return [playing = menu == nil and not current.game.watching and not current.game.over and not current.game.won];
   }
 ]);

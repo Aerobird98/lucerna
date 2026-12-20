@@ -5,8 +5,9 @@
 
 The game's own modules (the rules and the content) know nothing of how the
 game is shown, heard or kept: they import none of the outputs. The outputs
-and the inputs read the game, and main.nox, backdrop.nox and sim.nox put
-the two together (the Ports and Adapters pattern). An output that already
+and the inputs read the game, and main.nox, backdrop.nox, sim.nox and session.nox
+put the two together (the Ports and Adapters pattern). main.nox plays a
+game through its session (PLAYERS), and imports nothing of the game. An output that already
 shows only the game's world (READERS) imports nothing of the game at all. A module in no list
 here fails the check, so a new one is given its place.
 
@@ -24,7 +25,10 @@ CORE = {"actions", "autopilot", "deeds", "effects", "events", "invariants", "ite
 # What shows the game, sounds it or keeps it, and the engine's modules for those.
 OUTPUTS = {"palette", "looks", "view", "prose", "ui", "sights", "sounds", "saver", "settings", "screen", "sound", "store"}
 # What puts the game and its outputs together.
-COMPOSITION = {"main", "backdrop", "sim"}
+COMPOSITION = {"main", "backdrop", "sim", "session"}
+# What plays a game through its session (session.nox): it imports nothing
+# of the game either.
+PLAYERS = {"main"}
 
 ALLOWED = {
     ("lights", "palette"): "the colours of the lights are content",
@@ -34,6 +38,8 @@ ALLOWED = {
 READERS = {"view", "sights", "prose", "ui"}
 PLAIN = {"rules", "texts"}
 DEBTS = {
+    ("main", "level"): "how far two cells are: with the moves screen",
+    ("main", "moves"): "the moves screen",
 }
 
 
@@ -51,6 +57,13 @@ def main():
             for other in re.findall(r"^import (\w+)", source, re.M):
                 if other in CORE - PLAIN:
                     faults.append("%s imports %s: it shows the world, and reads nothing of the game" % (name, other))
+        if module in PLAYERS:
+            for other in re.findall(r"^import (\w+)", source, re.M):
+                if other not in CORE - PLAIN:
+                    continue
+                found.add((module, other))
+                if (module, other) not in DEBTS:
+                    faults.append("%s imports %s: it plays the game through its session" % (name, other))
         if module not in CORE:
             continue
         for other in re.findall(r"^import (\w+)", source, re.M):

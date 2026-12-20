@@ -1,38 +1,33 @@
 // The game in words (prose.nox): a game can be played by lines alone and
 // read in sentences alone, through the game's world and nothing else.
 import play;
-import events;
-import percept;
+import session;
 import prose;
 import actions;
 import monsters;
 import level;
 import rules;
 
-// A game and its world put together as main.nox does it: what happens is
-// told to the world, the commands are described and open, and those sent
-// are taken before the game goes on.
+// A game played as main.nox plays it, through its session, and its world
+// in words.
 class Table {
+  var session;
   var game;
   var known;
   var told;
 
   fun init(self, game) {
-    self.game = game;
-    self.known = percept.Percept(rules.levels.width, rules.levels.height);
+    self.session = session.Session();
+    self.game = self.session->adopt(game);
+    self.known = self.session.known;
     self.told = prose.Prose(self.known.world);
-    for name, params in play.COMMANDS { self.known.world->describe(name, params); }
-    events.listen(fun(game, what, actor, about) {
-      if game == self.game and what != nil { self.known->tell(game, what, actor, about); }
-    });
     self->show();
   }
 
   // A frame shown: the world as the game is now, and its commands open.
   fun show(self) {
-    var game = self.game;
-    self.known->update(game);
-    self.known.world->open(if game.over or game.won { [] } else { for name, params in play.COMMANDS { name } });
+    self.session->now();
+    self.session->offer();
   }
 
   // A line asked, and the game played until the hero has done it.
@@ -41,7 +36,7 @@ class Table {
     var why = self.told->ask(line);
     if why != nil { return why; }
     var before = #game.record;
-    for sent in self.known.world->take() { game->obey(sent.name, sent.values); }
+    self.session->obey();
     for i in range(50) {
       if #game.record > before or game.over or game.won { break; }
       game->step(10, true);
