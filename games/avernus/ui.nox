@@ -1141,7 +1141,7 @@ fun seed(menu, cols, rows) {
 }
 
 // The menu of the game itself.
-fun pause(menu, x, y, width, loud, music, size) {
+fun pause(menu, x, y, width, size) {
   var lines = [
     [texts.get("menu.title"), palette.white], ["", nil],
     [texts.get("menu.help"), palette.grey4, "h", signed("h", "?")],
@@ -1150,13 +1150,24 @@ fun pause(menu, x, y, width, loud, music, size) {
     [texts.get("menu.controls"), palette.grey4, "c", signed("c", "÷")],
     [texts.fill("menu.layout", [name = texts.get("layout.%(layout.name)")]), palette.grey4, "f3", signed("f3", "≡")],
     [texts.fill("menu.size", [size = if size == nil { texts.get("menu.suited") } else { texts.fill("menu.times", [times = size]) }]), palette.grey4, "f8", signed("f8", "+")],
-    [texts.fill("menu.sound", [state = texts.get(if loud { "common.on" } else { "common.off" })]), palette.grey4, "f4", signed("f4", "≈")],
-    [texts.fill("menu.music", [where = texts.get("music.%(music)")]), palette.grey4, "f6", signed("f6", "~")]
+    [texts.get("menu.sound"), palette.grey4, "s", signed("s", "≈")]
   ];
   // The language can be chosen where there is more than one.
   if #texts.ORDER > 1 { lines->push([texts.fill("menu.language", [name = texts.get("language")]), palette.grey4, "f7", signed("f7", "A")]); }
   lines->push([texts.get("menu.toTitle"), palette.grey4, "t", signed("t", "«")]);
   lines->push([texts.get("menu.save"), palette.grey4, "q", signed("q", "←")]);
+  box(x, y, width, lines, menu, nil);
+}
+
+// How loud the game is: each group of sounds in percent (`loud`, see
+// sounds.LOUD), and where music plays. A line has a letter, as a list's.
+fun sound(menu, x, y, width, loud, music) {
+  var lines = [[texts.get("sound.title"), palette.white], ["", nil]];
+  for group, percent in loud {
+    var state = if percent > 0 { texts.fill("sound.percent", [percent = percent]) } else { texts.get("common.off") };
+    lines->push([texts.fill("sound.%(group)", [state = state]), palette.grey4, LETTER, nil, true]);
+  }
+  lines->push([texts.fill("sound.plays", [where = texts.get("music.%(music)")]), palette.grey4, LETTER, nil, true]);
   box(x, y, width, lines, menu, nil);
 }
 
@@ -1376,7 +1387,7 @@ fun ending(world, menu, x, y) {
 }
 
 return [
-  FRAME = FRAME, arrange = arrange, arranged = arranged, INPUTS = INPUTS, fits = fits, replayCommands = replayCommands, aimCommands = aimCommands, moves = moves, pause = pause, title = title, replays = replays, seed = seed, focused = focused, focusOn = focusOn, focusOff = focusOff, focusKey = focusKey, focusMove = focusMove, focusDraw = focusDraw, used = used, played = played, kind = kind, DO = DO, CONTROL = CONTROL, controls = controls, cover = cover, height = height, helpScreen = helpScreen, pointed = pointed, choice = choice, choices = choices, scrolled = scrolled, paged = paged, picked = picked,
+  FRAME = FRAME, arrange = arrange, arranged = arranged, INPUTS = INPUTS, fits = fits, replayCommands = replayCommands, aimCommands = aimCommands, moves = moves, pause = pause, sound = sound, title = title, replays = replays, seed = seed, focused = focused, focusOn = focusOn, focusOff = focusOff, focusKey = focusKey, focusMove = focusMove, focusDraw = focusDraw, used = used, played = played, kind = kind, DO = DO, CONTROL = CONTROL, controls = controls, cover = cover, height = height, helpScreen = helpScreen, pointed = pointed, choice = choice, choices = choices, scrolled = scrolled, paged = paged, picked = picked,
   targets = targets, sideCommands = sideCommands, waiting = waiting, replayBar = replayBar,
   begin = begin, hit = hit,
   LISTED = LISTED, latest = latest, parts = parts, least = least, pack = pack, aiming = aiming, messages = messages, ending = ending, sheet = sheet, deedsScreen = deedsScreen, known = known];

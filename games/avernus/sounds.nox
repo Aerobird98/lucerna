@@ -37,15 +37,48 @@ def TUNES = [
 ];
 def UNDER = [[3, "upper"], [6, "middle"], [99, "lower"]];
 // Where music plays: the player's choice, "screens" as the game comes.
-def MUSIC = ["screens", "everywhere", "off"];
+def MUSIC = ["screens", "everywhere"];
 def FADE = 2;  // Seconds one ambience takes to give way to another.
 
-// Whether sounds play at all: the player's choice.
-var on = true;
+// How loud the game is, in percent: the player's choice. `all` is
+// everything, `sounds` what happens and what a place sounds like, `music`
+// the tunes; one of a group is as loud as all times its group. At 0 a
+// group is off.
+def LOUD = [all = 100, sounds = 100, music = 100];
+def QUIETER = 10;  // A step of the choice, in percent.
+var loud = clone(LOUD);
 var ambient = nil;  // The ambience asked for, a key of LOOPS.
-fun enabled() { return on; }
+var tune = nil;     // The tune asked for, a key of TUNES.
+var layers = [=];   // How loud each layer was asked to be.
 
 fun file(one) { return "sounds/%(one[0]).wav"; }
+
+// A loop of a group from now on, `share` of its own loudness (0: none).
+fun sounding(one, group, share, fade) {
+  var volume = share * one[1] * loud[group] / 100;
+  if volume > 0 { sound.loop(file(one), volume, fade); } else { sound.stop(file(one), fade); }
+}
+
+// How loud a group is from now on: what plays follows at once.
+fun setVolume(group, percent) {
+  if LOUD[group] == nil or type(percent) != "number" { return; }
+  loud[group] = math.max(0, math.min(100, math.round(percent)));
+  if group == "all" {
+    sound.volume(loud.all / 100);
+  } else if group == "music" {
+    if tune != nil { sounding(TUNES[tune], "music", 1, 0.3); }
+  } else {
+    if ambient != nil { sounding(LOOPS[ambient], "sounds", 1, 0.3); }
+    for name, share in layers { sounding(LOOPS[name], "sounds", share, 0.3); }
+  }
+}
+// The next choice of a group: a step quieter, and after off, full again.
+fun quieter(group) { setVolume(group, if loud[group] <= 0 { 100 } else { loud[group] - QUIETER }); }
+// The choices as they are kept, and taken up again.
+fun volumes() { return clone(loud); }
+fun setVolumes(kept) {
+  for group, percent in LOUD { setVolume(group, if type(kept) == "map" and type(kept[group]) == "number" { kept[group] } else { percent }); }
+}
 
 // The ambience from now on (nil: none); asked for every frame, it only
 // does something when it changes.
@@ -54,11 +87,10 @@ fun ambience(name) {
   if name == ambient { return; }
   if ambient != nil { sound.stop(file(LOOPS[ambient]), FADE); }
   ambient = name;
-  if on and name != nil { sound.loop(file(LOOPS[name]), LOOPS[name][1], FADE); }
+  if name != nil { sounding(LOOPS[name], "sounds", 1, FADE); }
 }
 
 // The tune from now on (nil: none), asked for like the ambience.
-var tune = nil;
 var musical = "screens";
 fun tunes() { return musical; }
 fun setTunes(where) { musical = if where in MUSIC { where } else { "screens" }; }
@@ -73,17 +105,16 @@ fun under(depth) {
 // `deep`: it is the dungeon that asks, not a screen.
 fun music(name, deep) {
   if name != nil and TUNES[name] == nil { name = nil; }
-  if musical == "off" or (deep and musical != "everywhere") { name = nil; }
+  if deep and musical != "everywhere" { name = nil; }
   if name == tune { return; }
   if tune != nil { sound.stop(file(TUNES[tune]), 1); }
   tune = name;
-  if on and name != nil { sound.loop(file(TUNES[name]), TUNES[name][1], 1); }
+  if name != nil { sounding(TUNES[name], "music", 1, 1); }
 }
 
 // A layer over the ambience, as loud as `volume` of its own loudness (0
 // to 1; 0 is none): asked for as often as one likes, it only does
 // something when the answer changes by a step.
-var layers = [=];  // How loud each layer was asked to be.
 def STEP = 0.1;
 fun layer(name, volume) {
   var one = LOOPS[name];
@@ -91,8 +122,7 @@ fun layer(name, volume) {
   volume = math.round(math.max(0, math.min(1, volume)) / STEP) * STEP;
   if (layers[name] or 0) == volume { return; }
   layers[name] = volume;
-  if not on { return; }
-  if volume > 0 { sound.loop(file(one), volume * one[1], 0.5); } else { sound.stop(file(one), 0.5); }
+  sounding(one, "sounds", volume, 0.5);
 }
 
 // What is heard over the ambience by what is near the hero, as the
@@ -107,24 +137,10 @@ fun near(world) {
   layer("heart", if about != nil and hero != nil and hero.hp <= hero.maxHp * heard.heart { 1 } else { 0 });
 }
 
-fun set(value) {
-  if on == value { return; }
-  on = value;
-  if not on {
-    sound.stop(nil, 0.3);
-    return;
-  }
-  if ambient != nil { sound.loop(file(LOOPS[ambient]), LOOPS[ambient][1], 0.3); }
-  if tune != nil { sound.loop(file(TUNES[tune]), TUNES[tune][1], 0.3); }
-  for name, volume in layers {
-    if volume > 0 { sound.loop(file(LOOPS[name]), volume * LOOPS[name][1], 0.3); }
-  }
-}
-
 fun play(name) {
   var one = SOUNDS[name];
-  if not on or one == nil { return; }
-  sound.play("sounds/%(one[0]).wav", one[1]);
+  if one == nil or loud.sounds <= 0 { return; }
+  sound.play(file(one), one[1] * loud.sounds / 100);
 }
 // A listener of the game's world (lib/world.nox): an event that has a
 // sound is heard, unless it is of someone the hero does not know of
@@ -133,4 +149,4 @@ fun hear(name, about) {
   if about.unknown != true { play(name); }
 }
 
-return [ambience = ambience, music = music, MUSIC = MUSIC, tunes = tunes, setTunes = setTunes, under = under, near = near, hear = hear, set = set, enabled = enabled];
+return [ambience = ambience, music = music, MUSIC = MUSIC, tunes = tunes, setTunes = setTunes, under = under, near = near, hear = hear, LOUD = LOUD, quieter = quieter, volumes = volumes, setVolumes = setVolumes];
