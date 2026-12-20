@@ -91,13 +91,16 @@ fun packed(game, item) {
     beside = items.against(item, other, lore, hero.strength),
     // What the pack calls using it: its category's word, but what is in
     // use is taken off, and a weapon that shoots has its own.
-    use = if items.inUse(hero, item) or item == hero.ranged { "takeOff" } else if kind.shoots != nil { "shoot" } else { items.CATEGORIES[kind.category].use },
+    use = if items.inUse(hero, item) or item == hero.ranged or item == hero.quiver { "takeOff" } else if kind.shoots != nil { "shoot" } else { items.CATEGORIES[kind.category].use },
     // What a use of it asks first: a cell to aim at ("cell"), a thing of
     // the pack to work on ("enchanting", "identify"), or nothing.
     asks = if kind.bolt != nil and kind.around != true and lore->knows(item.key) {
       "cell"
     } else if item.key == "enchanting" or (item.key == "identify" and lore->knows("identify")) {
       item.key
+    } else if kind.category == "ring" and not (item in hero.rings) and #hero.rings >= rules.load.rings and rules.load.rings > 1 {
+      // Which of those in use it goes in the place of.
+      "replacing"
     } else {
       nil
     },
@@ -129,14 +132,25 @@ fun sheet(game, hero) {
 // the turns until it can be made again (0: now); and those it has seen
 // made but not learned, with how often of how many times it takes.
 fun skills(hero) {
-  return [
-    slots = hero.slots[:],
-    places = moves.SLOTS,
-    known = for key in hero.moves {
-      [key = key, name = moves.MOVES[key].name, about = moves.MOVES[key].yours, wait = if moves.ready(hero, key) { 0 } else { hero.cooldowns[key] - hero.turns }]
-    },
-    watched = for key, count in hero.watched { if not (key in hero.moves) { [key = key, name = moves.MOVES[key].name, seen = count, learn = moves.MOVES[key].learn] } }
-  ];
+  var full = #hero.slots >= moves.SLOTS and moves.SLOTS > 1;
+  var known = fun(key) {
+    var move = moves.MOVES[key];
+    return [
+      key = key, name = move.name, about = move.yours, known = true, slot = hero.slots->find(key),
+      wait = if moves.ready(hero, key) { 0 } else { hero.cooldowns[key] - hero.turns },
+      // One the hero makes itself, at a cell it aims at or at once; the
+      // others work by themselves.
+      active = move.when == "sees", aims = move.aim != nil,
+      // Which of those kept ready it goes in the place of.
+      asks = if full and not (key in hero.slots) { "replacing" } else { nil }
+    ];
+  };
+  var all = for key in hero.slots { known(key) };
+  all ..= for key in hero.moves { if not (key in hero.slots) { known(key) } };
+  all ..= for key, count in hero.watched {
+    if not (key in hero.moves) { [key = key, name = moves.MOVES[key].name, about = moves.MOVES[key].yours, known = false, seen = count, learn = moves.MOVES[key].learn] }
+  };
+  return [slots = hero.slots[:], places = moves.SLOTS, all = all];
 }
 
 // What there is to learn of: the kinds of items one has to try to know,

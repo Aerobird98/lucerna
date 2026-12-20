@@ -10,9 +10,7 @@ import palette;
 import screen;
 import math;
 import rl;
-import level;
 import looks;
-import moves;
 import ui;
 import bindings;
 import store;
@@ -212,6 +210,9 @@ fun leave() {
   screen.quit();
 }
 
+// How many steps one cell is from another.
+fun steps(x0, y0, x1, y1) { return math.max(math.abs(x1 - x0), math.abs(y1 - y0)); }
+
 // The way a click on x, y takes, as the hero knows the level
 // (Percept.way).
 fun way(x, y) { return current.known->way(current.game, x, y); }
@@ -227,7 +228,7 @@ fun go(mx, my) {
     return;
   }
   // Next to the hero, a step: into a monster, an attack.
-  if level.steps(hero.x, hero.y, mx, my) <= 1 {
+  if steps(hero.x, hero.y, mx, my) <= 1 {
     send("walk", [mx - hero.x, my - hero.y, false]);
     return;
   }
@@ -257,7 +258,7 @@ fun aim(slot) {
   var targets = sighted();
   targets->sort(fun(a, b) {
     if a.asleep != b.asleep { return b.asleep; }
-    return level.steps(hero.x, hero.y, a.x, a.y) < level.steps(hero.x, hero.y, b.x, b.y);
+    return steps(hero.x, hero.y, a.x, a.y) < steps(hero.x, hero.y, b.x, b.y);
   });
   var first = if #targets > 0 { [targets[0].x, targets[0].y] } else { [hero.x, hero.y] };
   return [mode = "target", slot = slot, cast = slot != nil and pack()[slot].bolt, targets = targets, next = 1, x = first[0], y = first[1]];
@@ -288,46 +289,28 @@ fun throwAt(x, y) {
   if x != hero.x or y != hero.y { menu = nil; }
 }
 
-// Makes a move in use: at once, or after aiming. A move that works by
-// itself only says so.
-fun useMove(key) {
-  var hero = current.game.hero;
-  if key == nil {
-    current.game->say("message.move.emptySlot", [=]);
-    return;
-  }
-  var move = moves.MOVES[key];
-  if move.when != "sees" {
-    current.game->say("message.move.byItself", [move = move.name]);
-    return;
-  }
-  if not moves.ready(hero, key) {
-    current.game->say("message.move.notYet", [verb = move.verb]);
-    return;
-  }
-  if move.aim == nil {
-    send("move", [key, hero.x, hero.y]);
+// Makes the move kept ready in a place: after aiming, where it is
+// ready and asks for a cell; at once if not, and the game says what
+// comes of it (no move there, not ready yet, one that works by itself).
+fun useMove(place) {
+  var hero = now().facts.hero;
+  var one = nil;
+  for other in now().facts.moves.all { if other.slot == place { one = other; } }
+  if one == nil or not one.active or one.wait > 0 or not one.aims {
+    send("move", [if one == nil { nil } else { one.key }, hero.x, hero.y]);
     return;
   }
   menu = aim(nil);
-  menu.move = key;
+  menu.move = one.key;
   menu.cast = true;
-  menu.verb = move.name;
+  menu.verb = one.name;
 }
 
-// The moves screen: a letter puts a known move to use, or takes it off.
-fun movesKey(name) {
-  var hero = current.game.hero;
-  var known = hero.moves;
+// A move of the list by its letter, for `take`.
+fun fromMoves(name, take) {
   var i = ui.picked(name);
-  if i == nil { return; }
-  var key = known[i];
-  // (An action like any other: a saved game plays it again.)
-  if not (key in hero.slots) and #hero.slots >= moves.SLOTS {
-    current.game->say("message.move.full", [slots = moves.SLOTS]);
-  } else {
-    send("slot", [key]);
-  }
+  var all = now().facts.moves.all;
+  if i != nil and i < #all { take(all[i]); }
 }
 
 // The other input: for trying the finger's layouts at a desk, or the
@@ -563,9 +546,33 @@ def SCREENS = [
     if i != nil and i < #now().facts.kinds { menu = [mode = "kind", kind = i, page = menu.page]; }
   }, draw = fun(at) { ui.known(now(), menu, at.left, at.top, at.width); }],
   kind = [back = "known", key = fun(name) { return; }, draw = fun(at) { ui.known(now(), menu, at.left, at.top, at.width); }],
+  // The moves, as the pack: the list, one of them, and those one can go
+  // in the place of.
   moves = [key = fun(name) {
-    movesKey(name);
-    return;
+    fromMoves(name, fun(one) { menu = [mode = "move", move = one.key, page = menu.page]; });
+  }, draw = fun(at) { ui.moves(now(), menu, at.left, at.top, at.width); }],
+  move = [back = "moves", key = fun(name) {
+    var one = nil;
+    for other in now().facts.moves.all { if other.key == menu.move { one = other; } }
+    if one == nil or not one.known { return; }
+    if name == "u" and one.slot != nil and one.active {
+      menu = nil;
+      useMove(one.slot);
+    } else if name == "r" {
+      if one.asks != nil {
+        menu = [mode = "instead", move = one.key, page = 0];
+      } else {
+        send("slot", [one.key, nil]);
+      }
+    }
+  }, draw = fun(at) { ui.moves(now(), menu, at.left, at.top, at.width); }],
+  instead = [back = "moves", key = fun(name) {
+    fromMoves(name, fun(one) {
+      if one.slot != nil {
+        send("slot", [menu.move, one.key]);
+        menu = [mode = "move", move = menu.move, page = 0];
+      }
+    });
   }, draw = fun(at) { ui.moves(now(), menu, at.left, at.top, at.width); }],
   item = [back = "pack", key = fun(name) {
     var item = pack()[menu.slot];
@@ -595,6 +602,15 @@ def SCREENS = [
   }, draw = fun(at) { ui.pack(now(), menu, at.left, at.top, at.width); }],
   throw = [key = fun(name) {
     fromPack(name, fun(slot, item) { menu = aim(slot); });
+  }, draw = fun(at) { ui.pack(now(), menu, at.left, at.top, at.width); }],
+  // A ring, with no finger free: which one it goes in the place of.
+  replacing = [key = fun(name) {
+    fromPack(name, fun(slot, item) {
+      if item.using == "onFinger" {
+        send("use", [menu.scroll, ["item", slot]]);
+        menu = nil;
+      }
+    });
   }, draw = fun(at) { ui.pack(now(), menu, at.left, at.top, at.width); }],
   identify = [key = fun(name) {
     fromPack(name, fun(slot, item) {
@@ -801,8 +817,8 @@ fun key(name) {
     "messages" { menu = [mode = "log", page = 0]; }
     "sheet" { menu = [mode = "sheet", who = "hero"]; }
     "moves" { menu = [mode = "moves", page = 0]; }
-    "move1" { useMove(if #hero.slots > 0 { hero.slots[0] } else { nil }); }
-    "move2" { useMove(if #hero.slots > 1 { hero.slots[1] } else { nil }); }
+    "move1" { useMove(0); }
+    "move2" { useMove(1); }
     "look" { menu = look(hero.x, hero.y); }
     "act" {
       // What there is to do here: the stairs, or the nearest monster.
@@ -1011,7 +1027,7 @@ fun draw() {
   // buttons right of the map in the hand; there they are those of what
   // the hero is doing.
   var layout = ui.arranged();
-  var commands = if current.game.watching { ui.replayCommands() } else if mode == "target" and layout.touch { ui.aimCommands(menu) } else { ui.sideCommands() };
+  var commands = if current.game.watching { ui.replayCommands() } else if mode == "target" and layout.touch { ui.aimCommands(menu) } else { ui.sideCommands(now()) };
   ui.parts(now(), description, commands);
   // The screens: over the map, or over everything.
   var left = if layout.wide { 2 } else { shape.sidebar + 2 };

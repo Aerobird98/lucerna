@@ -39,10 +39,7 @@ ALLOWED = {
 # and its texts.
 READERS = {"view", "sights", "prose", "ui"}
 PLAIN = {"rules", "texts"}
-DEBTS = {
-    ("main", "level"): "how far two cells are: with the moves screen",
-    ("main", "moves"): "the moves screen",
-}
+DEBTS = {}
 
 
 def main():
