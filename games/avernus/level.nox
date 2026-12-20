@@ -1,6 +1,6 @@
 // A level of the dungeon: its tiles, the fields the algorithms read, and
 // what the hero remembers of it.
-import palette;
+import lights;
 import rl;
 import math;
 import rooms;
@@ -67,75 +67,72 @@ def LEADROOT = 50;      // A leadroot, a herb of the shores, and
 def LEADPODS = 51;      // a pod of it: those about grow heavy for a while.
 // All there is to say of a tile, in one place: a new tile is a number
 // above and a line here.
-//   key: its name, a text under "tile".
-//   sign, color, ground: how it looks, bright in sight and dim in memory.
-//     The signs are those the font has, after Hauberk's, in our colours
-//     (the vent is a sign of our own, which art/tiles.py draws into the
-//     font). What stands on the floor has no ground of its own.
-//   other: a second sign, for every other of them.
+//   key: its name: a text under "tile", and what a view finds its look
+//     by (looks.nox has the tile view's).
 //   solid: a wall to see; the hero takes it for one.
 //   blocked: no one walks on it.
 //   shunned: a step onto it costs a path more, so all go round it where
 //     there is a way round.
 //   run: open ground, which one who runs runs on over.
-//   light: [radius, color] of the light it gives.
+//   awash: water runs over it, so blood does not stay on it.
+//   light: how far the light it gives shines (lights.nox has its colour).
 //   ash: it burns, and this is the tile it leaves; stout: how much less
 //     readily it catches (1 if left out).
 // The Type Object pattern and the Flyweight pattern: the grid holds a tile's number,
 // this table everything it is.
 def TILES = [
-  (WALL) = [key = "wall", sign = "▒", color = palette.stone2, ground = palette.stone0, solid = true, blocked = true],
-  (FLOOR) = [key = "floor", sign = "·", color = palette.grey1, run = true],
-  (DOOR) = [key = "door", sign = "◙", color = palette.orange1],
-  (OPEN_DOOR) = [key = "openDoor", sign = "○", color = palette.orange1, run = true],
-  (STAIRS) = [key = "stairs", sign = ">", color = palette.white, run = true],
-  (SECRET_DOOR) = [key = "secretDoor", sign = "▒", color = palette.stone2, ground = palette.stone0, solid = true],
-  (TORCH) = [key = "torch", sign = "≤", color = palette.gold4, ground = palette.stone0, solid = true, blocked = true, light = [radius = 7, color = palette.orange3]],
-  (FUNGUS) = [key = "fungus", sign = "√", color = palette.teal3, run = true, light = [radius = 2.5, color = palette.teal2]],
-  (GRASS) = [key = "grass", sign = "░", color = palette.lime2, run = true, ash = FLOOR],
-  (VENT) = [key = "vent", sign = "α", color = palette.stone2],
-  (LOCKED) = [key = "locked", sign = "◙", color = palette.slate4, solid = true, blocked = true],
-  (ALTAR) = [key = "altar", sign = "╥", color = palette.stone3],
-  (CAGE) = [key = "cage", sign = "#", color = palette.slate2],
-  (BARRICADE) = [key = "barricade", sign = "♪", color = palette.orange1, solid = true, blocked = true, ash = FLOOR],
-  (WATER) = [key = "water", sign = "≈", color = palette.blue3],
-  (DEEP) = [key = "deep", sign = "≈", color = palette.blue2, ground = palette.blue0, blocked = true],
-  (CHASM) = [key = "chasm", sign = "▓", color = palette.slate1, blocked = true],
-  (BRIDGE) = [key = "bridge", sign = "≡", color = palette.orange1, ash = CHASM],
-  (TRAP) = [key = "trap", sign = "▲", color = palette.red2, shunned = true],
-  (BARREL) = [key = "barrel", sign = "°", color = palette.orange1, blocked = true, ash = FLOOR, stout = 0.3],
-  (BROKEN) = [key = "broken", sign = "∙", color = palette.orange1, run = true, ash = FLOOR, stout = 0.3],
-  (WEB) = [key = "web", sign = "÷", color = palette.grey2, run = true, ash = FLOOR],
-  (CHEST) = [key = "chest", sign = "⌡", color = palette.orange1, blocked = true],
-  (LOCKED_CHEST) = [key = "lockedChest", sign = "⌡", color = palette.slate4, blocked = true],
-  (OPEN_CHEST) = [key = "openChest", sign = "⌠", color = palette.orange1, blocked = true],
-  (STATUE) = [key = "statue", sign = "P", color = palette.stone3, blocked = true],
-  (TABLE) = [key = "table", sign = "╤", color = palette.orange1, blocked = true, ash = FLOOR, stout = 0.3],
-  (CHAIR) = [key = "chair", sign = "π", color = palette.orange1, run = true, ash = FLOOR, stout = 0.3],
-  (STONES) = [key = "stones", sign = "•", color = palette.grey3, ground = palette.blue0, run = true],
-  (BLOODWORT) = [key = "bloodwort", sign = "♣", color = palette.magenta2, blocked = true, ash = FLOOR],
-  (PODS) = [key = "pods", sign = "*", color = palette.red3, shunned = true, ash = FLOOR],
-  (GILLWORT) = [key = "gillwort", sign = "↕", color = palette.teal3, blocked = true, ash = FLOOR],
-  (GILLPODS) = [key = "gillpods", sign = "*", color = palette.sky4, shunned = true, ash = FLOOR],
-  (FLOATCAP) = [key = "floatcap", sign = "↑", color = palette.violet3, blocked = true, ash = FLOOR],
-  (FLOATPODS) = [key = "floatpods", sign = "*", color = palette.violet4, shunned = true, ash = FLOOR],
-  (PUFFBALL) = [key = "puffball", sign = "±", color = palette.gold3, blocked = true, ash = FLOOR],
-  (PUFFPODS) = [key = "puffpods", sign = "*", color = palette.gold4, shunned = true, ash = FLOOR],
-  (HEMLOCK) = [key = "hemlock", sign = "¥", color = palette.green3, blocked = true, ash = FLOOR],
-  (HEMPODS) = [key = "hempods", sign = "*", color = palette.green4, shunned = true, ash = FLOOR],
-  (SHRUB) = [key = "shrub", sign = "♠", color = palette.green2, blocked = true, ash = FLOOR],
-  (SHADEWORT) = [key = "shadewort", sign = "Å", color = palette.indigo3, blocked = true, ash = FLOOR],
-  (SHADEPODS) = [key = "shadepods", sign = "*", color = palette.indigo4, shunned = true, ash = FLOOR],
-  (GLOWCAP) = [key = "glowcap", sign = "∩", color = palette.yellow4, blocked = true, ash = FLOOR],
-  (GLOWPODS) = [key = "glowpods", sign = "*", color = palette.yellow3, shunned = true, ash = FLOOR],
-  (NETTLE) = [key = "nettle", sign = "é", color = palette.lime3, blocked = true, ash = FLOOR],
-  (NETTLEPODS) = [key = "nettlepods", sign = "*", color = palette.lime4, shunned = true, ash = FLOOR],
-  (SLEEPCAP) = [key = "sleepcap", sign = "⌂", color = palette.pink3, blocked = true, ash = FLOOR],
-  (SLEEPPODS) = [key = "sleeppods", sign = "*", color = palette.pink4, shunned = true, ash = FLOOR],
-  (SWIFTROOT) = [key = "swiftroot", sign = "ì", color = palette.sky3, blocked = true, ash = FLOOR],
-  (SWIFTPODS) = [key = "swiftpods", sign = "*", color = palette.sky4, shunned = true, ash = FLOOR],
-  (LEADROOT) = [key = "leadroot", sign = "↓", color = palette.slate3, blocked = true, ash = FLOOR],
-  (LEADPODS) = [key = "leadpods", sign = "*", color = palette.slate4, shunned = true, ash = FLOOR]
+  (WALL) = [key = "wall", solid = true, blocked = true],
+  (FLOOR) = [key = "floor", run = true],
+  (DOOR) = [key = "door"],
+  (OPEN_DOOR) = [key = "openDoor", run = true],
+  (STAIRS) = [key = "stairs", run = true],
+  (SECRET_DOOR) = [key = "secretDoor", solid = true],
+  (TORCH) = [key = "torch", solid = true, blocked = true, light = 7],
+  (FUNGUS) = [key = "fungus", run = true, light = 2.5],
+  (GRASS) = [key = "grass", run = true, ash = FLOOR],
+  (VENT) = [key = "vent"],
+  (LOCKED) = [key = "locked", solid = true, blocked = true],
+  (ALTAR) = [key = "altar"],
+  (CAGE) = [key = "cage"],
+  (BARRICADE) = [key = "barricade", solid = true, blocked = true, ash = FLOOR],
+  (WATER) = [key = "water"],
+  (DEEP) = [key = "deep", blocked = true],
+  (CHASM) = [key = "chasm", blocked = true],
+  (BRIDGE) = [key = "bridge", ash = CHASM],
+  (TRAP) = [key = "trap", shunned = true],
+  (BARREL) = [key = "barrel", blocked = true, ash = FLOOR, stout = 0.3],
+  (BROKEN) = [key = "broken", run = true, ash = FLOOR, stout = 0.3],
+  (WEB) = [key = "web", run = true, ash = FLOOR],
+  (CHEST) = [key = "chest", blocked = true],
+  (LOCKED_CHEST) = [key = "lockedChest", blocked = true],
+  (OPEN_CHEST) = [key = "openChest", blocked = true],
+  (STATUE) = [key = "statue", blocked = true],
+  (TABLE) = [key = "table", blocked = true, ash = FLOOR, stout = 0.3],
+  (CHAIR) = [key = "chair", run = true, ash = FLOOR, stout = 0.3],
+  (STONES) = [key = "stones", run = true, awash = true],
+  (BLOODWORT) = [key = "bloodwort", blocked = true, ash = FLOOR],
+  (PODS) = [key = "pods", shunned = true, ash = FLOOR],
+  (GILLWORT) = [key = "gillwort", blocked = true, ash = FLOOR],
+  (GILLPODS) = [key = "gillpods", shunned = true, ash = FLOOR],
+  (FLOATCAP) = [key = "floatcap", blocked = true, ash = FLOOR],
+  (FLOATPODS) = [key = "floatpods", shunned = true, ash = FLOOR],
+  (PUFFBALL) = [key = "puffball", blocked = true, ash = FLOOR],
+  (PUFFPODS) = [key = "puffpods", shunned = true, ash = FLOOR],
+  (HEMLOCK) = [key = "hemlock", blocked = true, ash = FLOOR],
+  (HEMPODS) = [key = "hempods", shunned = true, ash = FLOOR],
+  (SHRUB) = [key = "shrub", blocked = true, ash = FLOOR],
+  (SHADEWORT) = [key = "shadewort", blocked = true, ash = FLOOR],
+  (SHADEPODS) = [key = "shadepods", shunned = true, ash = FLOOR],
+  (GLOWCAP) = [key = "glowcap", blocked = true, ash = FLOOR],
+  (GLOWPODS) = [key = "glowpods", shunned = true, ash = FLOOR],
+  (NETTLE) = [key = "nettle", blocked = true, ash = FLOOR],
+  (NETTLEPODS) = [key = "nettlepods", shunned = true, ash = FLOOR],
+  (SLEEPCAP) = [key = "sleepcap", blocked = true, ash = FLOOR],
+  (SLEEPPODS) = [key = "sleeppods", shunned = true, ash = FLOOR],
+  (SWIFTROOT) = [key = "swiftroot", blocked = true, ash = FLOOR],
+  (SWIFTPODS) = [key = "swiftpods", shunned = true, ash = FLOOR],
+  (LEADROOT) = [key = "leadroot", blocked = true, ash = FLOOR],
+  (LEADPODS) = [key = "leadpods", shunned = true, ash = FLOOR]
 ];
 // The herbs: plants that stay where they grew. Each is a stalk, a tile in
 // the way, that grows pods on the bare floor around it (terrain.grow),
@@ -253,13 +250,13 @@ def MOODS = [
 // and again whenever the language changes.
 texts.dress(MOODS, "mood");
 
-// What lies on bare floor only to be seen (Level.marks): a sign and its
-// colour over the floor's own. It is in no one's way and no rule asks
-// about it. A new one is a line here and its name in texts.nox.
+// What lies on bare floor only to be seen (Level.marks), over the floor's
+// own look. It is in no one's way and no rule asks about it. A new one is
+// a line here, its name in texts.nox and its look in looks.nox.
 def DECOR = [
-  scorch = [sign = "φ", color = palette.grey1],
-  bones = [sign = "ü", color = palette.grey3],
-  rubble = [sign = "ε", color = palette.stone2]
+  scorch = [key = "scorch"],
+  bones = [key = "bones"],
+  rubble = [key = "rubble"]
 ];
 texts.dress(DECOR, "decor");
 
@@ -369,7 +366,7 @@ fun blocked(tile) { return tile != nil and TILES[tile].blocked == true; }
 // on a pod without meaning to, as on a trap that is known.)
 // Whether blood stays on a tile: where one walks dry with nothing under
 // the feet but the floor's own colour.
-fun holds(tile) { return TILES[tile].run == true and TILES[tile].ground == nil; }
+fun holds(tile) { return TILES[tile].run == true and TILES[tile].awash != true; }
 fun walked(tile) { return if blocked(tile) { 0 } else if TILES[tile].shunned == true { SHUNNED } else { 1 }; }
 
 class Level {
@@ -514,7 +511,7 @@ class Level {
         var meaning = MARKS[mark[2]];
         assert(meaning != nil, "the room \"" .. room.name .. "\" has a mark that level.MARKS does not: " .. mark[2]);
         self->setTile(mark[0], mark[1], meaning.tile);
-        if TILES[meaning.tile].light != nil { self->shine(mark[0], mark[1], TILES[meaning.tile].light); }
+        if TILES[meaning.tile].light != nil { self->shine(mark[0], mark[1], meaning.tile); }
         if meaning.cache == true { self.caches->push([mark[0], mark[1]]); }
       }
     }
@@ -654,7 +651,7 @@ class Level {
       if not whole { continue; }
       for cell in cells {
         self->setTile(cell[0], cell[1], cell[2]);
-        if TILES[cell[2]].light != nil { self->shine(cell[0], cell[1], TILES[cell[2]].light); }
+        if TILES[cell[2]].light != nil { self->shine(cell[0], cell[1], cell[2]); }
       }
       return true;
     }
@@ -827,7 +824,8 @@ class Level {
   }
 
   // A light at x, y: [radius, color].
-  fun shine(self, x, y, light) { self.lights->push([x, y, light.radius, light.color]); }
+  // The light of a tile that shines, from a cell.
+  fun shine(self, x, y, tile) { self.lights->push([x, y, TILES[tile].light, lights.TILES[TILES[tile].key]]); }
 
   fun setTile(self, x, y, tile) {
     self.tiles->set(x, y, tile);
@@ -922,19 +920,6 @@ class Level {
   }
 }
 
-def FIRE_TILE = ["Æ", palette.orange3, nil];
-// The looks of the tiles as the screen wants them, [sign, colour,
-// ground], and the second looks of those that have one: made of TILES.
-def LOOKS = [=];
-def OTHERS = [=];
-for tile, kind in TILES {
-  LOOKS[tile] = [kind.sign, kind.color, kind.ground];
-  if kind.other != nil { OTHERS[tile] = [kind.other, kind.color, kind.ground]; }
-}
-// The tiles that move: [tile, frames, seconds a frame], the frames
-// following the tile on the sheet. None does now.
-def MOVING = [];
-
 def NAMES = [=];
 texts.bind(fun() { for tile, kind in TILES { NAMES[tile] = texts.get("tile.%(kind.key)"); } });
 
@@ -943,5 +928,5 @@ return [
   WALL = WALL, FLOOR = FLOOR, DOOR = DOOR, OPEN_DOOR = OPEN_DOOR, STAIRS = STAIRS, SECRET_DOOR = SECRET_DOOR,
   TORCH = TORCH, FUNGUS = FUNGUS, GRASS = GRASS, VENT = VENT, LOCKED = LOCKED, ALTAR = ALTAR, CAGE = CAGE, BARRICADE = BARRICADE, WATER = WATER, DEEP = DEEP, CHASM = CHASM, SHRUB = SHRUB, TRAP = TRAP, BARREL = BARREL, BROKEN = BROKEN, CHEST = CHEST, LOCKED_CHEST = LOCKED_CHEST, OPEN_CHEST = OPEN_CHEST, STATUE = STATUE, TABLE = TABLE, STYLES = STYLES,
   solid = solid, MARKS = MARKS, MOODS = MOODS, moodFor = moodFor,
-  DECOR = DECOR, NAMES = NAMES, TILES = TILES, LOOKS = LOOKS, FIRE_TILE = FIRE_TILE, OTHERS = OTHERS, MOVING = MOVING, HERBS = HERBS, stalkOf = stalkOf, podOf = podOf, Level = Level
+  DECOR = DECOR, NAMES = NAMES, TILES = TILES, HERBS = HERBS, stalkOf = stalkOf, podOf = podOf, Level = Level
 ];

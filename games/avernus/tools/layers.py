@@ -1,0 +1,70 @@
+#!/usr/bin/env python3
+"""Checks which module of Avernus imports which: the layers of the game.
+
+    python3 games/avernus/tools/layers.py
+
+The game's own modules (the rules and the content) know nothing of how the
+game is shown, heard or kept: they import none of the outputs. The outputs
+and the inputs read the game, and main.nox, backdrop.nox and sim.nox put
+the two together (the Ports and Adapters pattern). A module in no list
+here fails the check, so a new one is given its place.
+
+DEBTS are the imports that still break the rule, each with the step of the
+plan that ends it. The check fails on any other, and on a debt that is no
+longer there, so the list stays true as it shrinks.
+"""
+import os, re, sys
+
+GAME = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+# The game itself: content and rules.
+CORE = {"actions", "autopilot", "deeds", "effects", "events", "invariants", "items", "level", "lights", "log", "machines",
+        "magic", "monsters", "moves", "play", "rooms", "rules", "runics", "stats", "tactics", "terrain", "texts"}
+# What shows the game, sounds it or keeps it, and the engine's modules for those.
+OUTPUTS = {"palette", "looks", "view", "ui", "sights", "sounds", "screen", "sound", "store"}
+# What puts the game and its outputs together.
+COMPOSITION = {"main", "backdrop", "sim"}
+
+ALLOWED = {
+    ("lights", "palette"): "the colours of the lights are content",
+}
+DEBTS = {
+    ("play", "ui"): "M2 (the camera) and M8 (the interface reads the world)",
+    ("play", "sights"): "M5 (events through the world)",
+    ("play", "sounds"): "M5 (events through the world)",
+    ("events", "sounds"): "M5 (events through the world)",
+    ("play", "store"): "M6 (the saver is an output)",
+    ("deeds", "store"): "M6 (the saver is an output)",
+}
+
+
+def main():
+    faults, found = [], set()
+    for name in sorted(os.listdir(GAME)):
+        if not name.endswith(".nox") or name.endswith("_test.nox"):
+            continue
+        module = name[:-4]
+        if module not in CORE | OUTPUTS | COMPOSITION:
+            faults.append("%s is in no layer: give it its place in tools/layers.py" % name)
+            continue
+        if module not in CORE:
+            continue
+        source = open(os.path.join(GAME, name), encoding="utf-8").read()
+        for other in re.findall(r"^import (\w+)", source, re.M):
+            pair = (module, other)
+            if other not in OUTPUTS or pair in ALLOWED:
+                continue
+            found.add(pair)
+            if pair not in DEBTS:
+                faults.append("%s imports %s: the game knows none of its outputs" % (name, other))
+    for pair, step in sorted(DEBTS.items()):
+        if pair not in found:
+            faults.append("%s.nox no longer imports %s: take it off DEBTS in tools/layers.py" % pair)
+    for fault in faults:
+        print(fault)
+    print("%d modules of the game, %d debts, %d faults" % (len(CORE), len(DEBTS), len(faults)))
+    sys.exit(1 if faults else 0)
+
+
+if __name__ == "__main__":
+    main()

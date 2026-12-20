@@ -8,10 +8,10 @@ import math;
 import screen;
 import palette;
 import level;
+import looks;
 import terrain;
 import stats;
 import rules;
-import ui;
 
 def DARK = rules.pace.dark;  // How bright a cell in sight shows at the least.
 // What a hero who sees things sees, and what one sees from under the water.
@@ -34,16 +34,15 @@ fun draw(game, left, top, width, height, camera, beat) {
       var y = camera.y + vy;
       if not map->known(x, y) { continue; }
       var tile = map->tile(x, y);
-      var look = level.LOOKS[tile];
-      if level.OTHERS[tile] != nil and (x * 7 + y * 13) % 2 == 1 { look = level.OTHERS[tile]; }
+      var look = looks.tile(level.TILES[tile].key);
       // A trap found shows what it is, where it has a sign.
       if tile == level.TRAP {
-        var trap = ui.trapLook(map.traps[terrain.index(map, x, y)]);
+        var trap = looks.trap(map.traps[terrain.index(map, x, y)]);
         if trap != nil { look = [trap[0], trap[1], nil]; }
       }
       // What lies on the floor only to be seen, and blood.
       var mark = map->mark(x, y);
-      if mark != nil { look = [mark.sign, mark.color, nil]; }
+      if mark != nil { look = looks.decor(mark.key) .. [nil]; }
       if seen->get(x, y) == 1 {
         // (Blood shows only in sight: what is remembered is grey.)
         if look[2] == nil and map->stained(x, y) { look = [look[0], look[1], palette.blood]; }
@@ -51,9 +50,13 @@ fun draw(game, left, top, width, height, camera, beat) {
         // a second.
         var color = if dreaming and (x * 7 + y * 13 + beat) % 3 == 0 { RAINBOW[(x * 31 + y * 17 + beat * 5) % #RAINBOW] } else if under { WAVES[(x * 3 + y * 5 + beat) % #WAVES] } else { look[1] };
         screen.put(left + vx, top + vy, look[0], color, if under { palette.blue0 } else { look[2] });
-        var on = terrain.look(game, x, y);
-        if on != nil and on[0] != nil { on = [level.FIRE_TILE[0], on[1], nil]; }
-        if on != nil { screen.put(left + vx, top + vy, on[0], on[1], on[2]); }
+        // What is on it: a flame over the tile, or a gas's colour behind it.
+        var i = terrain.index(map, x, y);
+        if map.fire[i] != nil {
+          screen.put(left + vx, top + vy, looks.FIRE, looks.flame(game.sparks), nil);
+        } else if map.gas[i] != nil {
+          screen.put(left + vx, top + vy, nil, nil, looks.gas(map.gas[i].kind, map.gas[i].volume));
+        }
       } else {
         // Remembered: the same, darker and grey.
         screen.put(left + vx, top + vy, look[0], palette.memory, if look[2] != nil { palette.shade } else { nil });
@@ -65,7 +68,7 @@ fun draw(game, left, top, width, height, camera, beat) {
   fun put(x, y, glyph, color) { screen.put(left + x - camera.x, top + y - camera.y, glyph, color, nil); }
   for item in game.items {
     if not item.seen or not shown(item.x, item.y) { continue; }
-    var look = ui.itemLook(item, game.lore);
+    var look = looks.item(item, game.lore);
     var color = if seen->get(item.x, item.y) != 1 {
       palette.grey1
     } else if dreaming {
@@ -79,14 +82,14 @@ fun draw(game, left, top, width, height, camera, beat) {
     if not shown(monster.x, monster.y) { continue; }
     var breed = monster->seems();
     if game->sees(monster) {
-      var look = ui.breedLook(breed);
+      var look = looks.breed(breed.key);
       put(monster.x, monster.y, look[0], if dreaming { RAINBOW[(monster.x * 31 + monster.y * 17 + beat) % #RAINBOW] } else if monster.asleep { palette.grey1 } else { look[1] });
     } else if hero != nil and stats.has(hero, "telepathic") {
-      put(monster.x, monster.y, ui.breedLook(breed)[0], palette.magenta2);
+      put(monster.x, monster.y, looks.breed(breed.key)[0], palette.magenta2);
     }
   }
   if hero != nil and hero->alive() and shown(hero.x, hero.y) {
-    var you = ui.heroLook(hero);
+    var you = looks.hero(hero);
     put(hero.x, hero.y, you[0], you[1]);
   }
   // The light falls on what is in sight; memory stays grey.

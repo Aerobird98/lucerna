@@ -9,7 +9,7 @@
 // - A feature is a tile, a pack of monsters or an item, and where in the
 //   site it goes (PLACES): "any" free cell, the one "far"thest from the
 //   hero's start, a "patch" or a "trail" of cells, or a "wall" that faces
-//   the site, or a "corner" of it. A tile may come with a light, and a
+//   the site, or a "corner" of it. A tile that shines lights the site, and a
 //   chest with a trap (`rigged`, the chance of one).
 // - A blueprint that claims its site keeps it to itself: no other one
 //   that claims is built over it. What a level has is in its machines
@@ -36,9 +36,6 @@ import items;
 import terrain;
 import rules;
 import texts;
-
-def TORCH_LIGHT = level.TILES[level.TORCH].light;
-def FUNGUS_LIGHT = level.TILES[level.FUNGUS].light;
 
 // The Type Object pattern: a machine is data, build works for every one.
 def BLUEPRINTS = [
@@ -83,7 +80,7 @@ def BLUEPRINTS = [
       [item = true, where = "spread", count = 1],
       [tile = level.CHEST, where = "corner"],
       [tile = level.BARREL, where = "corner", count = 2],
-      [tile = level.TORCH, where = "wall", light = TORCH_LIGHT],
+      [tile = level.TORCH, where = "wall"],
       // Last, so that no goblin stands where a chest comes.
       [pack = true, breed = "goblin", size = [2, 3], where = "any"]
     ]
@@ -98,7 +95,7 @@ def BLUEPRINTS = [
   [
     name = "torchlit room", site = "room",
     count = fun(map, sites) { return sites * math.max(0.15, 0.6 - 0.06 * map.depth); },
-    features = [[tile = level.TORCH, where = "wall", light = TORCH_LIGHT]]
+    features = [[tile = level.TORCH, where = "wall"]]
   ],
   // A room of deep darkness, with something in it: more the deeper.
   // The light one carries reaches a few steps there; a torch thrown in,
@@ -124,7 +121,7 @@ def BLUEPRINTS = [
   [
     name = "fungus", site = "corridor",
     count = fun(map, sites) { return map.width * map.height \ 400; },
-    features = [[tile = level.FUNGUS, where = "trail", size = [2, 5], light = FUNGUS_LIGHT]]
+    features = [[tile = level.FUNGUS, where = "trail", size = [2, 5]]]
   ]
 ];
 
@@ -346,9 +343,9 @@ fun place(plan, site, feature, machine) {
         var kinds = for key, trap in terrain.TRAPS { if trap.falls != true and (trap.depth == nil or map.depth >= trap.depth) { key } };
         map.traps[terrain.index(map, spot[0], spot[1])] = plan.dice->pick(kinds);
       }
-      if feature.light != nil {
+      if level.TILES[feature.tile].light != nil {
         var from = if #spot == 4 { [spot[2], spot[3]] } else { spot };
-        map->shine(from[0], from[1], feature.light);
+        map->shine(from[0], from[1], feature.tile);
       }
     }
     if feature.item == nil and feature.key == nil { continue; }

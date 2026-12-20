@@ -38,7 +38,7 @@
 //   marsh troll).
 // - Each makes the moves of its breed (moves.nox), and learns those its
 //   breed lists in learns.moves by seeing them made, as the hero does.
-import palette;
+import lights;
 import turn;
 import rl;
 import math;
@@ -55,14 +55,12 @@ import texts;
 // The Type Object pattern: a breed is data, every monster of it shares it.
 def BREEDS = [
   rat = [
-    glyph = "r", color = palette.stone2,
     hp = 6, strength = 4, accuracy = 70, defense = 0, damage = [1, 2], speed = turn.NORMAL,
     depth = 1, group = [2, 3], asleep = 0.7, sight = 7, darkvision = 3,
     flees = true, regen = 4,
     moves = ["poison"]
   ],
   jackal = [
-    glyph = "j", color = palette.gold2,
     hp = 8, strength = 8, accuracy = 70, defense = 3, damage = [2, 4], speed = 20,
     depth = 2, group = [1, 2], asleep = 0.3, sight = 10, darkvision = 2,
     learns = [items = false, moves = ["lunge"]],
@@ -71,46 +69,40 @@ def BREEDS = [
   // Flies: floats for good (over chasms and deep water), and flits about
   // as the confused stumble (actions.Walk).
   bat = [
-    glyph = "b", color = palette.stone3,
     hp = 7, strength = 6, accuracy = 70, defense = 20, damage = [1, 3], speed = 20,
     depth = 2, group = [1, 3], asleep = 0.3, sight = 10, darkvision = 6,
     innate = ["floating"], flits = true
   ],
   goblin = [
-    glyph = "g", color = palette.lime2,
     hp = 15, strength = 14, accuracy = 70, defense = 10, damage = [2, 5], speed = 10,
     depth = 3, asleep = 0.6, sight = 12,
     carries = true, throws = true, knows = ["healing"], learns = [items = true, moves = ["howl", "firebolt", "slowness", "shot", "overcharge", "flames"]], curiosity = 0.3,
     moves = ["lunge"]
   ],
   shaman = [
-    glyph = "g", color = palette.violet2,
     hp = 10, strength = 10, accuracy = 60, defense = 5, damage = [1, 3], speed = turn.NORMAL,
-    depth = 5, asleep = 0.6, sight = 12, light = 2, glow = palette.violet2,
+    depth = 5, asleep = 0.6, sight = 12, light = 2,
     starts = [["robe", 1]],
     carries = true, knows = ["healing", "firebolt", "slowness"], learns = [items = true, moves = ["howl", "lunge"]], curiosity = 0.3,
     moves = ["firebolt", "quicken"]
   ],
   // Fire does not catch on one whose breed is `fireproof`.
   fireeater = [
-    glyph = "g", color = palette.orange3,
     hp = 14, strength = 12, accuracy = 65, defense = 8, damage = [2, 4], speed = turn.NORMAL,
-    depth = 5, asleep = 0.6, sight = 12, light = 2, glow = palette.orange2,
+    depth = 5, asleep = 0.6, sight = 12, light = 2,
     fireproof = true,
     carries = true, throws = true, knows = ["healing", "incineration", "flamestaff"], learns = [items = true, moves = ["lunge"]], curiosity = 0.2,
     moves = ["flames"]
   ],
   // The staff it starts with is one of those named, by chance.
   mage = [
-    glyph = "g", color = palette.pink2,
     hp = 12, strength = 10, accuracy = 60, defense = 5, damage = [1, 3], speed = turn.NORMAL,
-    depth = 7, asleep = 0.6, sight = 12, light = 2, glow = palette.pink2,
+    depth = 7, asleep = 0.6, sight = 12, light = 2,
     starts = [[["firestaff", "lightningstaff", "poisonstaff", "confusionstaff"], 1], ["robe", 1]],
     carries = true, knows = ["healing", "firestaff", "lightningstaff", "poisonstaff", "confusionstaff"], learns = [items = true, moves = []], curiosity = 0.3,
     moves = ["overcharge", "slowness"]
   ],
   archer = [
-    glyph = "g", color = palette.yellow3,
     hp = 12, strength = 12, accuracy = 70, defense = 5, damage = [1, 3], speed = turn.NORMAL,
     depth = 5, group = [1, 2], asleep = 0.5, sight = 12,
     keeps = 4, starts = [["shortbow", 1], ["arrows", 8]],
@@ -118,7 +110,6 @@ def BREEDS = [
     moves = ["shot"]
   ],
   thief = [
-    glyph = "g", color = palette.stone3,
     hp = 10, strength = 10, accuracy = 80, defense = 12, damage = [1, 2], speed = turn.NORMAL,
     depth = 3, asleep = 0.3, sight = 12,
     carries = true, knows = ["healing"], learns = [items = true, moves = []],
@@ -127,14 +118,12 @@ def BREEDS = [
   // The gnolls are kin of the jackals that walk upright: they hunt in
   // packs and howl as jackals do, and carry and use things as goblins do.
   gnoll = [
-    glyph = "G", color = palette.gold3,
     hp = 12, strength = 12, accuracy = 70, defense = 6, damage = [2, 5], speed = 14,
     depth = 4, group = [2, 3], asleep = 0.4, sight = 10, darkvision = 2,
     carries = true, throws = true, knows = ["healing"], learns = [items = true, moves = ["lunge", "shot"]], curiosity = 0.2,
     moves = ["howl"]
   ],
   gnollquack = [
-    glyph = "G", color = palette.magenta2,
     hp = 10, strength = 10, accuracy = 65, defense = 5, damage = [1, 4], speed = 14,
     depth = 6, asleep = 0.4, sight = 10, darkvision = 2,
     breathes = true,
@@ -142,14 +131,12 @@ def BREEDS = [
     moves = ["daze", "mend"]
   ],
   troll = [
-    glyph = "T", color = palette.slate2,
     hp = 35, strength = 18, accuracy = 70, defense = 5, damage = [5, 9], speed = 8,
     depth = 4, asleep = 0.7, sight = 8, darkvision = 4,
     regen = 6,
     moves = ["stagger"]
   ],
   marshtroll = [
-    glyph = "T", color = palette.green2,
     hp = 24, strength = 16, accuracy = 70, defense = 4, damage = [3, 6], speed = 8,
     depth = 5, asleep = 0.5, sight = 8, darkvision = 4,
     regen = 6, breathes = true, innate = ["gilled"],
@@ -159,16 +146,14 @@ def BREEDS = [
   // or skin it touches (terrain.touched); what is between is not harmed.
   fireelemental = [
     flesh = false,
-    glyph = "E", color = palette.orange2,
     hp = 18, strength = 12, accuracy = 75, defense = 8, damage = [2, 5], speed = turn.NORMAL,
-    depth = 6, asleep = 0.4, sight = 10, darkvision = 4, light = 3, glow = palette.orange2,
+    depth = 6, asleep = 0.4, sight = 10, darkvision = 4, light = 3,
     fireproof = true, touch = "fire"
   ],
   // Slow and weak, but it ruins what touches it, and leaves acid behind:
   // better fought from afar, or with bare hands.
   acidmound = [
     flesh = false,
-    glyph = "a", color = palette.green2,
     hp = 15, strength = 8, accuracy = 70, defense = 10, damage = [1, 3], speed = 8,
     depth = 5, asleep = 0.5, sight = 8, darkvision = 3,
     touch = "acid", bursts = [gas = "acid", volume = 60]
@@ -177,7 +162,6 @@ def BREEDS = [
   // they are not seen and nothing reaches them; they come up to bite
   // whoever is at the water's edge, and go under again (Game.dive).
   eel = [
-    glyph = "e", color = palette.teal3,
     hp = 18, strength = 12, accuracy = 85, defense = 12, damage = [3, 7], speed = turn.NORMAL,
     depth = 3, asleep = 0, sight = 7, darkvision = 7,
     regen = 3, innate = ["gilled"], submerges = true
@@ -186,7 +170,6 @@ def BREEDS = [
   // (terrain.touched), and the jolt runs on through the water; lightning
   // does it no harm.
   electriceel = [
-    glyph = "e", color = palette.yellow3,
     hp = 20, strength = 12, accuracy = 85, defense = 12, damage = [2, 5], speed = turn.NORMAL,
     depth = 7, asleep = 0, sight = 7, darkvision = 7,
     regen = 3, innate = ["gilled"], submerges = true, touch = "shock"
@@ -195,35 +178,30 @@ def BREEDS = [
   // close); what they are full of does, when they burst.
   bloat = [
     flesh = false,
-    glyph = "b", color = palette.lime3,
     hp = 4, strength = 1, accuracy = 0, defense = 0, damage = [0, 0], speed = 6,
     depth = 4, group = [1, 2], asleep = 0.2, sight = 10, darkvision = 3,
     regen = 20, bursts = [gas = "caustic", volume = 150], innate = ["floating"]
   ],
   giddy = [
     flesh = false,
-    glyph = "b", color = palette.pink3,
     hp = 4, strength = 1, accuracy = 0, defense = 0, damage = [0, 0], speed = 6,
     depth = 5, asleep = 0.2, sight = 10, darkvision = 3,
     regen = 20, bursts = [gas = "confusion", volume = 150], innate = ["floating"]
   ],
   marsh = [
     flesh = false,
-    glyph = "b", color = palette.yellow2,
     hp = 4, strength = 1, accuracy = 0, defense = 0, damage = [0, 0], speed = 6,
     depth = 6, asleep = 0.2, sight = 10, darkvision = 3,
     regen = 20, bursts = [gas = "methane", volume = 100], innate = ["floating"]
   ],
   spore = [
     flesh = false,
-    glyph = "b", color = palette.violet3,
     hp = 4, strength = 1, accuracy = 0, defense = 0, damage = [0, 0], speed = 6,
     depth = 4, asleep = 0.2, sight = 10, darkvision = 3,
     regen = 20, bursts = [gas = "spores", volume = 150], innate = ["floating"]
   ],
   smokeshade = [
     flesh = false,
-    glyph = "S", color = palette.grey2,
     hp = 20, strength = 10, accuracy = 80, defense = 6, damage = [3, 6], speed = turn.NORMAL,
     depth = 6, asleep = 0.2, sight = 12, darkvision = 12,
     regen = 8, breathes = true,
@@ -231,7 +209,6 @@ def BREEDS = [
   ],
   shade = [
     flesh = false,
-    glyph = "S", color = palette.violet1,
     hp = 30, strength = 12, accuracy = 80, defense = 8, damage = [4, 7], speed = turn.NORMAL,
     depth = 7, asleep = 0.35, sight = 12, darkvision = 12,
     regen = 8,
@@ -250,6 +227,8 @@ for _, breed in BREEDS {
     if breed[key] == nil { breed[key] = clone(value); }
   }
 }
+// A breed knows its own key, by which whatever shows it finds its look.
+for key, breed in BREEDS { breed.key = key; }
 // The words of these are texts ("monster" of texts.nox), put on them here
 // and again whenever the language changes.
 texts.dress(BREEDS, "monster");
@@ -283,7 +262,7 @@ class Monster is stats.Actor {
       accuracy = breed.accuracy, damage = breed.damage, defense = breed.defense,
       speed = breed.speed, curiosity = breed.curiosity, regen = breed.regen,
       strength = breed.strength, sight = breed.sight, darkvision = breed.darkvision,
-      light = breed.light, glow = breed.glow
+      light = breed.light, glow = lights.BREEDS[breed.key]
     ];
     self.moves = breed.moves[:];
     self.slots = breed.moves[:moves.SLOTS];
