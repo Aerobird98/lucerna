@@ -12,6 +12,7 @@
 
 #include <optional>
 #include <string>
+#include <unordered_map>
 #include <utility>
 #include <vector>
 
@@ -35,9 +36,11 @@ class View {
     // The unit of the cells: the font's, or the tiles' if larger.
     int unit() const;
 
-    // Draws the frame of every animated cell that shows [time] seconds in.
-    // False, with error() set, if the atlas could not be uploaded.
-    bool draw(const Grid &grid, const Animations &animations, double time);
+    // Draws the frame of every animated cell that shows [time] seconds in;
+    // a character of [letters] with the glyph of the one it names. False,
+    // with error() set, if the atlas could not be uploaded.
+    bool draw(const Grid &grid, const Animations &animations, const std::unordered_map<char32_t, char32_t> &letters,
+              double time);
     // The cell under a point in render coordinates, if it is on the grid.
     std::optional<std::pair<int, int>> cellAt(float x, float y) const;
 

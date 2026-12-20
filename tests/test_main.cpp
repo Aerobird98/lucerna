@@ -240,6 +240,35 @@ static void testReloadAndCheck() {
     CHECK(script.check("loose.nox"));
 }
 
+// A letter the font keeps in the cell of another character: the grid
+// holds the letter, and the script says what draws it.
+static void testLetters() {
+    std::map<std::string, std::string> files = {
+        {"main.nox",
+         "import screen;\n"
+         "screen.letter(\"\xc5\x91\", \"n\");\n"
+         "screen.run([draw = fun() { screen.print(0, 0, \"\xc5\x91\"); }]);\n"},
+        {"bad.nox", "import screen;\nscreen.letter(\"ab\", \"n\");\n"},
+    };
+    Grid grid;
+    Script script(grid);
+    script.setEcho(false);
+    script.setReader([&files](const std::filesystem::path &path, std::string &out) {
+        auto found = files.find(path.generic_string());
+        if (found == files.end()) return false;
+        out = found->second;
+        return true;
+    });
+    script.load("main.nox");
+    script.draw();
+    CHECK(grid.at(0, 0).glyph == U'\u0151');
+    CHECK(script.letters().size() == 1 && script.letters().at(U'\u0151') == U'n');
+    // A load of its own starts afresh, and only one character is a letter.
+    script.load("bad.nox");
+    CHECK(script.failed());
+    CHECK(script.letters().empty());
+}
+
 // A script that fails is still asked to close, as a game saves what led
 // to its error; the first error stands, the close's is told only.
 static void testFailedCloses() {
@@ -1143,6 +1172,7 @@ int main(int argc, char **argv) {
     testPack();
     testLauncher();
     testReloadAndCheck();
+    testLetters();
     testFailedCloses();
     testMonkeyOffers();
     testUtf8();

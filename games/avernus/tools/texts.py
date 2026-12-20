@@ -63,7 +63,7 @@ def tables(source):
     found = {}
     for match in re.finditer(r"^def (\w+) = \[", source, re.M):
         name = match.group(1)
-        if name in ("LANGUAGES", "ORDER", "LETTERS", "CAPITALS"):
+        if name in ("LANGUAGES", "ORDER", "CAPITALS"):
             continue
         paths, stack, i = {}, [], match.end()
         while True:
@@ -142,8 +142,9 @@ def main():
     languages = tables(source)
     english = languages["EN"]
     # The letters a language may be written with beside the plain ones:
-    # those of LETTERS, and the two the font has in their own cells.
-    letters = set(re.findall(r'\["(.)", ".+?"\]', source[source.index("def LETTERS"):source.index("fun spell")])) | set("ÖÜ")
+    # those of LETTERS (looks.nox), and the two the font has in their own cells.
+    looks = open(os.path.join(GAME, "looks.nox")).read()
+    letters = set(re.findall(r'\["(.)", ".+?"\]', looks[looks.index("def LETTERS"):looks.index("def SCROLLS")])) | set("ÖÜ")
     problems, used = [], set()
     for file in sorted(glob.glob(os.path.join(GAME, "*.nox"))):
         source = open(file).read()

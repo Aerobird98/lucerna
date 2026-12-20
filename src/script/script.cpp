@@ -264,6 +264,7 @@ bool Script::open(const std::filesystem::path &main, std::string &source) {
     run_.clear();
     config_ = ScreenConfig{};
     animations_.clear();
+    letters_.clear();
     grid_.resize(config_.cols, config_.rows);
 
     if (!read(main, source)) {
@@ -635,6 +636,7 @@ void Script::openScreen() {
         {"placeOf", screenPlaceOf, 1, 1},
         {"kept", screenKept, 0, 0},
         {"animate", screenAnimate, 3, 4},
+        {"letter", screenLetter, 2, 2},
         {nullptr, nullptr, 0, 0},
     };
     nox_new_library(vm_, "screen", functions);
@@ -1030,6 +1032,17 @@ int Script::screenAnimate(NoxVM *vm, int argc) {
     if (frames < 1 || frames > 256) return nox_error_kind(vm, "argument", "an animation has 1 to 256 frames, not %d", frames);
     if (!(seconds > 0)) return nox_error_kind(vm, "argument", "a frame lasts more than 0 seconds");
     of(vm).animations_.set(glyph, {frames, seconds, scatter});
+    return 0;
+}
+
+// screen.letter(character, drawn): a cell with [character] is drawn with
+// the glyph of [drawn] from now on, for a letter the font keeps in the
+// cell of another character. The grid holds the letter itself.
+int Script::screenLetter(NoxVM *vm, int) {
+    char32_t character = glyphArg(vm, 1);
+    char32_t drawn = glyphArg(vm, 2);
+    if (nox_has_error(vm)) return 0;
+    of(vm).letters_[character] = drawn;
     return 0;
 }
 

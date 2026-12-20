@@ -5,6 +5,11 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.167.0 (2026-12-21)
+
+- Engine: `screen.letter(character, drawn)`: a cell with the character is drawn with the glyph of the other, for a letter a font keeps in the cell of another character. The grid holds the letter itself.
+- Avernus: a text of a language keeps its letters as they are written. Before, a language taken into use had every accented letter of its texts swapped for the character of the cell that draws it, so all that read a text (the text view, a test, the rules of a grammar to come) saw the font's characters. The table of which cell draws which letter is with the looks (`looks.LETTERS`), and the screen is told once.
+
 ## 0.166.0 (2026-12-20)
 
 - Avernus: the screens and `main.nox` read no field of the game any more. The session says how the game stands (`Session.state`: restoring, watching, over, won, whether the hero can be told what to do or goes by itself, and how far the game is caught up with), gives the world with where the hero is (`place`), what the hero knows of a cell (`describe`, `harm`, `way`), and does what was done on the game (`save`, `look`, `watch`, `say`, `voice`). The check of the layers fails on a `current.game` or `current.known` in either (`tools/layers.py`). Nothing plays or looks otherwise (`tests/screens.txt` is the same).

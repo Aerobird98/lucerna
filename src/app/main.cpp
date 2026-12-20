@@ -1197,7 +1197,7 @@ int play(const Options &options) {
                     }
                 }
             }
-            if (!view.draw(grid, script.animations(), static_cast<double>(SDL_GetTicksNS() - start) / 1e9)) {
+            if (!view.draw(grid, script.animations(), script.letters(), static_cast<double>(SDL_GetTicksNS() - start) / 1e9)) {
                 std::cerr << view.error() << "\n";
                 status = 1;
                 running = false;
