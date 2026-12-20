@@ -22,7 +22,7 @@ GAME = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CORE = {"actions", "autopilot", "deeds", "effects", "events", "invariants", "items", "level", "lights", "log", "machines",
         "magic", "monsters", "moves", "percept", "play", "rooms", "rules", "runics", "stats", "tactics", "terrain", "texts"}
 # What shows the game, sounds it or keeps it, and the engine's modules for those.
-OUTPUTS = {"palette", "looks", "view", "ui", "sights", "sounds", "screen", "sound", "store"}
+OUTPUTS = {"palette", "looks", "view", "ui", "sights", "sounds", "saver", "screen", "sound", "store"}
 # What puts the game and its outputs together.
 COMPOSITION = {"main", "backdrop", "sim"}
 
@@ -35,8 +35,6 @@ READERS = {"view", "sights"}
 PLAIN = {"rules", "texts"}
 DEBTS = {
     ("play", "ui"): "M2 (the camera) and M8 (the interface reads the world)",
-    ("play", "store"): "M6 (the saver is an output)",
-    ("deeds", "store"): "M6 (the saver is an output)",
 }
 
 

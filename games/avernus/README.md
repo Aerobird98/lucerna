@@ -148,6 +148,7 @@ The rest of this README is for reading and changing the game.
 | `sights.nox` | What is to be seen of an event for a moment (`SIGHTS`, after Hauberk): a "!" over a monster that notices the hero, a "‼" over one that takes fright, green lines at a healing, drops from where one left to where it is, a map coming to be seen. Only looks: no rule asks, none shows unwatched. They hear the events of the game's world and read nothing of the game. Another sight is an entry under its event. |
 | `deeds.nox` | What a game may be remembered for (`DEEDS`): each the event it is done at and a condition. A new deed is an entry and its two texts. |
 | `sounds.nox`, `sounds/` | What is heard for what happens, and the sound files. |
+| `saver.nox` | What keeps the game between two runs: it hears what happens and writes the files of the store (the saved game, the games gone by, the deeds and the numbers). |
 | `lights.nox` | The colour of each light, by the name of what gives it. |
 
 The modules stand in layers (the Ports and Adapters pattern). The game
@@ -172,6 +173,7 @@ or room is an entry there.
 | `PLANS` | `rooms.nox` | A room drawn by hand. |
 | `STYLES`, `MOODS`, `STREWN`, `DECOR` | `level.nox` | How a quarter is built; the numbers a level's mood changes, and which breeds are likelier there; what stands about; what is only to be seen. |
 | `COMMANDS`, `INPUTS` | `ui.nox` | A command; how the screen is laid out for keys, touch or a controller. |
+| `COMMANDS` | `play.nox` | What the hero may be asked to do, each a name and its values in plain data: what an input sends through the game's world, what a saved game is a list of, and what a replay plays again. |
 
 ## Colours and pictures
 
