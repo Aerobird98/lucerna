@@ -5,6 +5,12 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.162.0 (2026-12-20)
+
+- Avernus: the screens about things are made of two elements, a list to choose one from and the card of one (`ui.list`, `ui.card`): the pack, what is known and the moves were each written out as both. Nothing looks otherwise.
+- Avernus: what a thing that asks for another of the pack may work on is one rule, said by the world (`fits` of a thing of the pack, `percept.WORKS`): the ring to take off for another, what a scroll identifies or enchants. The three screens that ask are one (`choosing` in `main.nox`). Fixed by it: the list for a scroll of enchanting showed staffs and wands dim though they could be chosen, since the screen and the press each had the rule, not the same.
+- Avernus: the lines of the title, of the menu and of the end of a game are listed once each (`MENUS` in `main.nox`: the key, the sign, the text, what it does and when it is there). The interface draws them (`ui.offered`) and a press finds its line there; before, each was written where it is drawn and again where it is pressed.
+
 ## 0.161.0 (2026-12-20)
 
 - Tests can check what is drawn and what is kept. A file of tests (`lucerna --test`) has the grid looked at as a proof's is, so drawing off the grid or a text over another text fails the test, and it has a store of its own, empty when its tests begin and gone after them. Before, a test had no place to store files.

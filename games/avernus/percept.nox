@@ -71,6 +71,20 @@ fun using(hero, item) {
   return nil;
 }
 
+// Whether a use of a thing that asks for one of the pack may work on
+// `other`: the one rule of it, for whoever lists the pack to choose from.
+def WORKS = [
+  replacing = fun(game, item, other) { return other in game.hero.rings; },
+  identify = fun(game, item, other) { return other != item and not other->known(game.lore); },
+  enchanting = fun(game, item, other) { return other.kind.category in ["weapon", "armour", "staff", "wand"]; }
+];
+// The places of the pack that are so, by what the thing asks (see asks).
+fun worksOn(game, item, asks) {
+  var works = if asks == nil { nil } else { WORKS[asks] };
+  if works == nil { return []; }
+  return for slot, other in game.hero.backpack { if works(game, item, other) { slot } };
+}
+
 // A thing of the pack as the hero knows it, for whoever lists the pack
 // and asks to use it: its name, what it is and how it stands against
 // what is in its place now, and what using it takes. `target` is what a
@@ -81,6 +95,19 @@ fun packed(game, item) {
   var kind = item.kind;
   var other = if kind.category == "armour" { hero.armour } else if kind.shoots != nil { hero.ranged } else if kind.thrown == nil { hero.weapon } else { nil };
   var aim = items.target(hero, item);
+  // What a use of it asks first: a cell to aim at ("cell"), a thing of
+  // the pack to work on ("enchanting", "identify", "replacing"), or
+  // nothing.
+  var asks = if kind.bolt != nil and kind.around != true and lore->knows(item.key) {
+    "cell"
+  } else if item.key == "enchanting" or (item.key == "identify" and lore->knows("identify")) {
+    item.key
+  } else if kind.category == "ring" and not (item in hero.rings) and #hero.rings >= rules.load.rings and rules.load.rings > 1 {
+    // Which of those in use it goes in the place of.
+    "replacing"
+  } else {
+    nil
+  };
   return [
     name = item->name(lore),
     category = kind.category,
@@ -92,18 +119,9 @@ fun packed(game, item) {
     // What the pack calls using it: its category's word, but what is in
     // use is taken off, and a weapon that shoots has its own.
     use = if items.inUse(hero, item) or item == hero.ranged or item == hero.quiver { "takeOff" } else if kind.shoots != nil { "shoot" } else { items.CATEGORIES[kind.category].use },
-    // What a use of it asks first: a cell to aim at ("cell"), a thing of
-    // the pack to work on ("enchanting", "identify"), or nothing.
-    asks = if kind.bolt != nil and kind.around != true and lore->knows(item.key) {
-      "cell"
-    } else if item.key == "enchanting" or (item.key == "identify" and lore->knows("identify")) {
-      item.key
-    } else if kind.category == "ring" and not (item in hero.rings) and #hero.rings >= rules.load.rings and rules.load.rings > 1 {
-      // Which of those in use it goes in the place of.
-      "replacing"
-    } else {
-      nil
-    },
+    asks = asks,
+    // The places of the pack it may work on, where it asks for one.
+    fits = worksOn(game, item, asks),
     bolt = kind.bolt != nil,
     target = if aim == nil { nil } else { ["item", hero.backpack->find(aim)] }
   ];
