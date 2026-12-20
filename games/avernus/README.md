@@ -344,7 +344,14 @@ What the game tells the hero it says by path and values too, never in
 words of its own: `game->say("message.find.door", [=])`, `game->told(actor,
 "message.dive.under", [=])` for the `you` or the `it` of it, and
 `turn.fail(texts.line("message.item.noCharge", [=]))` for why an action
-cannot be done. One place (`Game.put`) makes the line of the log of it.
+cannot be done. The log keeps what was said, not its words: a line is
+its path and its values (`texts.line`), and whoever reads it puts it
+into words (`texts.say`), so a game reads in the language it is read in.
+A name among the values is a line too: an actor's (`actor->named()`), an
+item's (`item->named(lore)`), that of a kind of the content
+(`texts.name(entry)`), in the form the sentence needs (`texts.a`,
+`texts.the`, `texts.many`). A `{Name}` with a capital in a text is the
+value `name` as it begins a sentence.
 
 What a language does to a word is in functions of the same file:
 `article` ("an archer"), `definite` ("the goblin"), `plural`, `third`

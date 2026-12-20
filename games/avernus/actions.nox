@@ -119,7 +119,7 @@ class Attack {
     var target = self.target;
     // The frightened cannot bring themselves to strike.
     if stats.has(actor, "frightened") {
-      game->tell(actor, target, if actor->heroic() { "message.flinch.you" } else { "message.flinch.it" }, [Actor = actor.Name, target = target.name]);
+      game->tell(actor, target, if actor->heroic() { "message.flinch.you" } else { "message.flinch.it" }, [actor = actor->named(), target = target->named()]);
       return turn.succeed();
     }
     // From under the water, it comes up to strike.
@@ -215,7 +215,7 @@ class Walk {
     var gap = map->tile(x, y) == level.CHASM;
     if other == nil {
       var stalk = level.stalkOf(map->tile(x, y));
-      if stalk != nil { return turn.fail(texts.line("message.walk.herb", [herb = stalk.name])); }
+      if stalk != nil { return turn.fail(texts.line("message.walk.herb", [herb = texts.name(stalk)])); }
       match map->tile(x, y) {
         level.WALL, nil { return turn.fail(texts.line("message.walk.wall", [=])); }
         level.SECRET_DOOR {

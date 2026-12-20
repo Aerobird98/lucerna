@@ -156,8 +156,8 @@ class Cast {
   }
   fun perform(self, game, actor) {
     var bolt = items.BOLTS[self.key];
-    var verb = texts.get(if MOVES[self.key].gas == nil and bolt.reach != nil { "verb.breathe" } else { "verb.cast" });
-    game->told(actor, "message.move.bolt", [verb = verb, bolt = bolt.name]);
+    var verb = texts.line(if MOVES[self.key].gas == nil and bolt.reach != nil { "verb.breathe" } else { "verb.cast" }, [=]);
+    game->told(actor, "message.move.bolt", [verb = verb, bolt = texts.name(bolt)]);
     game->bolt(actor, bolt, [self.x, self.y]);
     return turn.succeed();
   }
@@ -175,7 +175,7 @@ class Afflict {
   fun perform(self, game, actor) {
     var move = MOVES[self.key];
     var target = game->actorAt(self.x, self.y);
-    game->told(actor, "message.move.done", [verb = move.verb]);
+    game->told(actor, "message.move.done", [verb = texts.word(move, "verb")]);
     if target != nil {
       game->befall(target, move);
     }
@@ -193,7 +193,7 @@ class Breathe {
   }
   fun perform(self, game, actor) {
     var move = MOVES[self.key];
-    game->told(actor, "message.move.done", [verb = move.verb]);
+    game->told(actor, "message.move.done", [verb = texts.word(move, "verb")]);
     terrain.release(game, move.gas, self.x, self.y, move.volume);
     terrain.touch(game);
     return turn.succeed();
@@ -211,7 +211,7 @@ class Overcharge {
   fun perform(self, game, actor) {
     var staff = items.staffOf(actor);
     var bolt = items.boltOf(staff);
-    game->told(actor, "message.move.overcharge", [bolt = bolt.name]);
+    game->told(actor, "message.move.overcharge", [bolt = texts.name(bolt)]);
     game->witnessItem(actor, staff, actor.x, actor.y);
     game->bolt(actor, bolt, [self.x, self.y]);
     return turn.succeed();
@@ -263,7 +263,7 @@ fun learn(game, actor, key) {
   actor.moves->push(key);
   if #actor.slots < SLOTS { actor.slots->push(key); }
   game->happen("learns", actor, [move = key]);
-  var verb = MOVES[key].verb;
+  var verb = texts.word(MOVES[key], "verb");
   game->cheered(actor, "message.move.learn", [verb = verb]);
 }
 
@@ -277,12 +277,12 @@ class Slot {
     if move == nil or not (self.key in actor.moves) { return turn.fail(texts.line("message.move.unknown", [=])); }
     if self.key in actor.slots {
       actor.slots = for other in actor.slots { if other != self.key { other } };
-      if actor->heroic() { game->say("message.move.off", [move = move.name]); }
+      if actor->heroic() { game->say("message.move.off", [move = texts.name(move)]); }
     } else if #actor.slots >= SLOTS {
       return turn.fail(texts.line("message.move.full", [slots = SLOTS]));
     } else {
       actor.slots->push(self.key);
-      if actor->heroic() { game->say("message.move.on", [move = move.name]); }
+      if actor->heroic() { game->say("message.move.on", [move = texts.name(move)]); }
     }
     return turn.free();
   }
@@ -334,7 +334,7 @@ class Make {
   fun perform(self, game, actor) {
     var move = MOVES[self.key];
     if move == nil or not (self.key in actor.slots) or move.when != "sees" { return turn.fail(texts.line("message.move.cannot", [=])); }
-    if not ready(actor, self.key) { return turn.fail(texts.line("message.move.notYet", [verb = move.verb])); }
+    if not ready(actor, self.key) { return turn.fail(texts.line("message.move.notYet", [verb = texts.word(move, "verb")])); }
     var action = nil;
     if move.shoots == true and items.loaded(actor) == nil { return turn.fail(texts.line("message.item.noBow", [=])); }
     if move.staff == true and items.staffOf(actor) == nil { return turn.fail(texts.line("message.move.noStaff", [=])); }
@@ -354,7 +354,7 @@ class Make {
       // the hero.
       action = if actor->heroic() { Howl(actor.x, actor.y) } else { Howl(self.x, self.y) };
     }
-    if action == nil { return turn.fail(texts.line("message.move.notThere", [verb = move.verb])); }
+    if action == nil { return turn.fail(texts.line("message.move.notThere", [verb = texts.word(move, "verb")])); }
     if move.wait != nil { actor.cooldowns[self.key] = actor.turns + move.wait; }
     witness(game, actor, self.key);
     return turn.instead(action);
@@ -415,8 +415,8 @@ fun steal(game, attacker, target) {
   var item = game->part(target, game.dice->pick(loose));
   game->give(attacker, item);
   game->happen("steals", attacker, [target = target]);
-  var name = item->name(game.lore);
-  game->told(target, "message.move.steal", [Attacker = attacker.Name, name = name]);
+  var name = item->named(game.lore);
+  game->told(target, "message.move.steal", [attacker = attacker->named(), name = name]);
   if not attacker->heroic() { attacker.loot = true; }
   return true;
 }

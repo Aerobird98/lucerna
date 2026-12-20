@@ -68,7 +68,11 @@ check of them, `tools/texts.py` checks.
    check finds it. A line of the log is not put into words where it is
    said: the game says its path and its values (`game->say(path,
    [name = value])`, or `texts.line(path, values)` for a line handed
-   on, as the reason an action fails with).
+   on, as the reason an action fails with). A name among the values is
+   a line as well, never words: `actor->named()`, `item->named(lore)`,
+   `texts.name(entry)` for an entry of a table of content, with
+   `texts.a`, `texts.the` or `texts.many` for its form. Write `{Actor}`
+   with a capital where the value `actor` begins a sentence.
 5. Run `python3 games/avernus/tools/texts.py`.
 
 ## Colours of the messages

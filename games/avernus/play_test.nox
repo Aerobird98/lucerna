@@ -8,8 +8,10 @@ import stats;
 import level;
 import monsters;
 import actions;
+import events;
 import rl;
 import rules;
+import texts;
 
 // Plays a game unwatched for so many frames, or to its end.
 fun played(game, frames) {
@@ -318,10 +320,10 @@ fun testAGameFromASnapshotIsNotRestoredNorWatched() {
 fun testTheLogKeepsAsManyAsTheRulesSay() {
   var log = play.unwatched(3, nil).log;
   var kept = rules.pace.messages;
-  for i in range(kept + 5) { log->note("message %(i)", nil, nil); }
+  for i in range(kept + 5) { log->note(texts.line("message.game.descend", [depth = i]), nil, nil); }
   assert(#log.lines == kept, "the log keeps %(#log.lines) messages of %(kept)");
-  assert(log.lines[-1].text == "message %(kept + 4)", "the newest message is %(log.lines[-1].text)");
-  log->note("message %(kept + 4)", nil, nil);
+  assert(log.lines[-1].line.values.depth == kept + 4, "the newest message is %(texts.say(log.lines[-1].line))");
+  log->note(texts.line("message.game.descend", [depth = kept + 4]), nil, nil);
   assert(#log.lines == kept and log.lines[-1].count == 2, "a message said again is a line of its own");
 }
 
@@ -381,4 +383,69 @@ fun testWhatCannotBeDoneSaysWhy() {
   var charges = hero.backpack[-1].charges;
   assert(why(game->use(hero, hero.backpack[-1], [hero.x, hero.y])) == "message.command.where", "a staff was aimed at the hero's own cell");
   assert(hero.backpack[-1].charges == charges and hero.backpack[-1].key == "firebolt", "a use refused cost a charge");
+}
+
+// What is not a word of the language in a line: a number, a sign and a
+// number ("+1"), the place of a thing left to whoever shows it, nothing,
+// and the made-up title of a scroll.
+fun wordless(value, titles) {
+  if type(value) == "number" or value == "" or value == "{place}" or value in titles { return true; }
+  if type(value) != "string" { return false; }
+  var digits = if value[0] == "+" or value[0] == "-" { value[1:] } else { value };
+  return #digits > 0 and #(for c in digits { if c < "0" or c > "9" { c } }) == 0;
+}
+
+// The words a line carries that the language did not give it: a line
+// says paths and values, and a name among the values is a line too.
+fun words(line, titles) {
+  var found = [];
+  for name, value in line.values {
+    if type(value) == "map" and value.key != nil { found ..= words(value, titles); } else if not wordless(value, titles) { found->push("%(line.key) %(name) = %(value)"); }
+  }
+  if line.then != nil { found ..= words(line.then, titles); }
+  return found;
+}
+
+fun testNoLineSaidCarriesWords() {
+  var said = [];
+  events.listen(fun(game, what, actor, about) { if what == "says" { said->push(about.line); } });
+  var found = [=];
+  var keys = [=];
+  for seed in [3, 5, 8] {
+    var game = played(play.unwatched(seed, nil), 4000);
+    var titles = for key, look in game.lore.looks { look };
+    for line in said {
+      keys[line.key] = true;
+      for word in words(line, titles) { found[word] = true; }
+    }
+    said = [];
+  }
+  assert(#keys > 40, "the games said little: %(#keys) kinds of lines");
+  assert(#found == 0, "lines carry words of their own: %(found->keys())");
+}
+
+// The same line reads in the language it is read in: a name in it is
+// said by its path, and takes its form and its capital where it stands.
+fun testALineIsPutIntoWordsWhenRead() {
+  var goblin = texts.line("monster.goblin.name", [=]);
+  assert(texts.say(texts.the(goblin)) == "the goblin" and texts.say(texts.a(goblin)) == "a goblin" and texts.say(texts.many(goblin)) == "goblins", "the forms of a name");
+  assert(texts.say(texts.a(texts.line("monster.archer.name", [=]))) == "a goblin archer" and texts.say(texts.a(texts.line("monster.eel.name", [=]))) == "an eel", "the article of a name");
+  var line = texts.line("message.wakes", [monster = texts.the(goblin)]);
+  assert(texts.say(line) == texts.fill("message.wakes", [Monster = "The goblin"]), "a name that begins a sentence: %(texts.say(line))");
+  var both = texts.chain([texts.line("message.hiss", [=]), nil, texts.line("message.game.back", [=])]);
+  assert(texts.say(both) == texts.sentences([texts.get("message.hiss"), texts.get("message.game.back")]), "lines said in one breath");
+  // And what a table of content wears is said by where its words are.
+  for key, kind in stats.CONDITIONS { if kind.cause != nil { assert(texts.say(texts.word(kind, "cause")) == kind.cause, "the cause of %(key)"); } }
+  assert(texts.tone(texts.line("message.altar.fire", [=])) == "danger" and texts.tone(texts.line("message.hiss", [=])) == nil, "the tone of a line is its text's");
+}
+
+// A thing that slays a breed is named by the breed's name, not its key.
+fun testAThingOfSlayingNamesItsBreed() {
+  var game = play.unwatched(3, nil);
+  var blade = items.Item("sword");
+  blade.suffix = "slaying";
+  blade.slays = "archer";
+  blade.revealed = true;
+  assert(blade->name(game.lore)->find("goblin archer slaying") != nil, "the blade is called %(blade->name(game.lore))");
+  assert(blade->describe(game.lore, 12)->find("a goblin archer") != nil, "the blade is said to be: %(blade->describe(game.lore, 12))");
 }

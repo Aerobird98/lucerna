@@ -1,30 +1,29 @@
 // The messages of a game: what it has told the hero, oldest first. The
 // game keeps them and knows nothing of how they show; the interface reads
-// the lines (ui.latest, ui.messages).
+// the lines (ui.latest, ui.messages). A message is kept as what was said,
+// not in words: the path of its text and the values that go into it
+// (texts.line), so it reads in whatever language it is read in.
 
 import rules;
+import texts;
 
 def KEPT = rules.pace.messages;  // How many are kept to read again.
-
-// The kind of a message that names none: one that cries out ("!") is of
-// danger, by the rule of the texts (texts.md).
-fun tone(text) { return if #text > 0 and text[-1] == "!" { "danger" } else { nil }; }
 
 class Log {
   var lines = [];
 
-  // A message of a kind (a key of ui.TONES, or nil for a plain one). The
+  // A message (a texts.line) of a kind (a key of ui.TONES, or nil for a plain one). The
   // same again counts on the last line; the oldest goes when there are
   // more than are kept. One that speaks of a place in the pack has
   // "{place}" where it names it, and says which (`place`): how a place
   // is called is for whoever shows the line (a letter, a number).
-  fun note(self, text, kind, place) {
-    if #self.lines > 0 and self.lines[-1].text == text and self.lines[-1].place == place {
+  fun note(self, line, kind, place) {
+    if #self.lines > 0 and texts.say(self.lines[-1].line) == texts.say(line) and self.lines[-1].place == place {
       self.lines[-1].count += 1;
       self.lines[-1].age = 0;
       return;
     }
-    self.lines->push([text = text, count = 1, age = 0, kind = kind, place = place]);
+    self.lines->push([line = line, count = 1, age = 0, kind = kind, place = place]);
     if #self.lines > KEPT { self.lines->remove(0); }
   }
 
@@ -34,4 +33,4 @@ class Log {
   }
 }
 
-return [Log = Log, tone = tone];
+return [Log = Log];

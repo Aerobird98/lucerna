@@ -180,12 +180,26 @@ class Percept {
   var marks;  // What the world was last made of: see stale.
   var sight;  // The game's field of what is in sight that the world's is a copy of.
   var route;  // The way last found: see way.
+  var read;   // The lines of the log in words (the Flyweight of a line read once): [tongue, texts by line].
 
   fun init(self, width, height) {
     self.world = world.World(width, height);
     self.tiles = [=];
     self.route = [at = nil, path = nil];
+    self.read = [tongue = nil, texts = [=]];
     for kind, tile in level.TILES { self.tiles[kind] = self.world->number(tile.key); }
+  }
+
+  // A line of the log in words, in the language in use. The words of a
+  // line are made once: the log is read with every look at the world.
+  fun worded(self, line) {
+    var read = self.read;
+    if read.tongue != texts.used() or #read.texts > 4 * rules.pace.messages {
+      read.tongue = texts.used();
+      read.texts = [=];
+    }
+    if read.texts[line] == nil { read.texts[line] = texts.say(line); }
+    return read.texts[line];
   }
 
   // An item as the hero knows it: by what it seems made of, and by the
@@ -419,12 +433,12 @@ class Percept {
     w.facts.sheet = if hero == nil { nil } else { sheet(game, hero) };
     w.facts.moves = if hero == nil { nil } else { skills(hero) };
     // What the game has told the hero, oldest first.
-    w.facts.said = for line in game.log.lines { [text = line.text, count = line.count, age = line.age, kind = line.kind, place = line.place] };
+    w.facts.said = for line in game.log.lines { [text = self->worded(line.line), count = line.count, age = line.age, kind = line.kind, place = line.place] };
     // How the game ended, once it has.
     w.facts.end = if hero == nil or not (game.over or game.won) {
       nil
     } else {
-      [won = game.won == true, by = game->killedBy(), sum = deeds.sum(game), deeds = for key in deeds.ORDER { if key in game.deeds { [key = key, name = deeds.DEEDS[key].name] } }]
+      [won = game.won == true, by = texts.say(game->killedBy()), sum = deeds.sum(game), deeds = for key in deeds.ORDER { if key in game.deeds { [key = key, name = deeds.DEEDS[key].name] } }]
     };
     if living { w->add(w.facts.self); }
     self->locate(game);

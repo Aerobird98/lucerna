@@ -256,8 +256,6 @@ class Monster is stats.Actor {
     self.y = y;
     self.hp = breed.hp;
     self.maxHp = breed.hp;
-    self.name = texts.definite(breed.name);
-    self.Name = texts.capital(self.name);
     self.base = [
       accuracy = breed.accuracy, damage = breed.damage, defense = breed.defense,
       speed = breed.speed, curiosity = breed.curiosity, regen = breed.regen,
@@ -270,9 +268,6 @@ class Monster is stats.Actor {
     // something puts it out (its `against`, a negation).
     self.conditions = for key in breed.innate { stats.Condition(key, nil) };
     stats.refresh(self);
-    self.hitVerb = breed.verb;
-    self.missVerb = texts.get("blow.misses");
-    self.killVerb = texts.get("blow.kills");
   }
 
   // Whether it is running from the fight for now: hurt and fleeing, or
@@ -296,11 +291,15 @@ class Monster is stats.Actor {
   fun seems(self) { return if self.guise != nil { BREEDS[self.guise] } else { self.breed }; }
 
   // Takes the looks of a breed, or with nil its own again.
-  fun disguise(self, key) {
-    self.guise = key;
-    self.name = texts.definite(self->seems().name);
-    self.Name = texts.capital(self.name);
-  }
+  fun disguise(self, key) { self.guise = key; }
+
+  // What it is called, as it is said (a line: see texts.line): by the
+  // breed it seems, "the goblin"; and that breed's name alone.
+  fun named(self) { return texts.the(self->kind()); }
+  fun kind(self) { return texts.name(self->seems()); }
+  // The word for its blow that lands ("hit": its breed's own), one that
+  // does not ("miss") and one that kills ("kill").
+  fun verb(self, how) { return if how == "hit" { texts.word(self.breed, "verb") } else { texts.line("blow.%(how)", [=]) }; }
 
   // A blow it lives through wakes its pack and shows them where it came
   // from (stats.Actor.hurt), if it came from anyone.
@@ -313,7 +312,7 @@ class Monster is stats.Actor {
     for mate in self.pack {
       if mate.asleep and mate->alive() {
         mate.asleep = false;
-        if game->sees(mate) { game->say("message.wakes", [Monster = mate.Name]); }
+        if game->sees(mate) { game->say("message.wakes", [monster = mate->named()]); }
       }
     }
   }

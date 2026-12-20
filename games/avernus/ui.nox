@@ -1031,7 +1031,7 @@ fun replays(menu, cols, rows, saved, gone) {
   }
   // As many as a page holds, the newest.
   for one in gone[:math.max(0, perPage() - n)] {
-    var past = if one.turns == nil { one.what } else { texts.fill("title.past", [what = one.what, turns = one.turns]) };
+    var past = if one.turns == nil { texts.say(one.what) } else { texts.fill("title.past", [what = texts.say(one.what), turns = one.turns]) };
     lines->push([past, palette.grey4, LETTERS[n], signed(LETTERS[n], "«")]);
     n += 1;
   }
@@ -1052,8 +1052,8 @@ fun deedsScreen(menu, cols, rows, feats, all) {
   if all.games > 0 {
     lines ..= [["", nil], [texts.fill("title.games", [games = all.games, won = all.won]), palette.grey3], [texts.fill("title.deepest", [depth = all.deepest]), palette.grey3]];
     var worst = nil;
-    for killer, count in all.killers { if worst == nil or count > all.killers[worst] { worst = killer; } }
-    if worst != nil { lines->push([texts.fill("title.killer", [killer = worst, count = all.killers[worst]]), palette.grey3]); }
+    for cause in all.causes { if worst == nil or cause.count > worst.count { worst = cause; } }
+    if worst != nil { lines->push([texts.fill("title.killer", [killer = worst.by, count = worst.count]), palette.grey3]); }
   }
   // Where they do not all fit, the empty lines go.
   if #lines + 2 + layout.tall > rows { lines = for line in lines { if line[0] != "" { line } }; }

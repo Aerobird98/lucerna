@@ -203,7 +203,7 @@ def EN = [
       slay = [it = "{Actor} falls dead.", you = ""],
       speed = [it = "{Actor} strikes in a blur.", you = "You strike in a blur."]
     ],
-    see = [many = "You see {count} {kinds}.", one = "You see {kind}."],
+    see = [many = "You see {count} {kinds}.", one = "You see {kind}.", asleep = "sleeping {kind}"],
     shatters = "{Item} shatters.",
     threat = "Not now: you can see {monster}.",
     trap = [
@@ -952,8 +952,8 @@ def EN = [
 
   // The hero in a sentence, and the words for its blows; those of a
   // monster that are the same for all (its own is monster.<key>.verb).
-  hero = [name = "you", Name = "You", hit = "hit", miss = "miss", kill = "kill"],
-  blow = [misses = "misses", kills = "kills"],
+  hero = [name = "you", hit = "hit", miss = "miss", kill = "kill"],
+  blow = [hit = "hits", miss = "misses", kill = "kills"],
 
   // What is done with an item or a move, as the hero does it; another
   // does it in the form texts.third gives ("drinks").
@@ -1283,6 +1283,8 @@ fun clothe(table, group) {
     if words == nil { continue; }
     for key, entry in table {
       if words[key] != nil { for field, text in words[key] { entry[field] = text; } }
+      // And the entry knows where its words are (see `name`).
+      entry.words = "%(group).%(key)";
     }
   }
 }
@@ -1346,27 +1348,6 @@ fun find(path) {
 
 fun has(path) { return find(path) != nil; }
 
-// The text at a path as it stands; a path that has none shows itself,
-// so that what is missing is seen at once.
-fun get(path) {
-  var hit = find(path);
-  return if hit == nil { path } else { hit };
-}
-
-// The text at a path with its values in place: every {name} of it
-// becomes values[name].
-fun fill(path, values) {
-  var line = get(path);
-  for name, value in values { line = line->replace("{" .. name .. "}", "%(value)"); }
-  return line;
-}
-
-// How many cells a text takes on the screen, and its first cells: a
-// text is bytes, and a letter beyond the plain ones is several, so what
-// lays texts out counts and cuts with these.
-fun wide(text) { return utf8.len(text); }
-fun cut(text, width) { return utf8.sub(text, 0, math.max(0, width)); }
-
 // The capital of each letter that `upper` does not know, both as the
 // font shows them.
 def CAPITALS = [=];
@@ -1386,6 +1367,55 @@ fun capital(text) {
 // archer". A matter of the language: English here.
 fun article(name) { return (if name[0] in ["a", "e", "i", "o", "u"] { "an " } else { "a " }) .. name; }
 
+// A name as that of the one already spoken of: "the goblin".
+fun definite(name) { return "the " .. name; }
+
+// A name for more than one: "goblins".
+fun plural(name) { return name .. "s"; }
+
+// A verb as another does it: "call the dark" gives "calls the dark".
+fun third(verb) {
+  var space = verb->find(" ");
+  return if space == nil { verb .. "s" } else { verb[:space] .. "s" .. verb[space:] };
+}
+
+// What a form does to a name: a matter of the language, English here.
+def FORMS = [a = article, the = definite, many = plural, does = third];
+
+// The text at a path as it stands; a path that has none shows itself,
+// so that what is missing is seen at once.
+fun get(path) {
+  var hit = find(path);
+  return if hit == nil { path } else { hit };
+}
+
+// The text at a path with its values in place: every {name} of it
+// becomes values[name].
+// A value may be a line itself (a name, see `line`), which is put into
+// words here; and a {Name} with a capital is the value `name` as it
+// begins a sentence ("The goblin", "You").
+fun fill(path, values) {
+  var text = get(path);
+  for name, value in values {
+    // (Nothing is left to fill in most texts before the values are through.)
+    if text->find("{") == nil { break; }
+    var said = "%(value)";
+    if type(value) == "map" and value.key != nil {
+      said = fill(value.key, value.values);
+      if value.form != nil { said = FORMS[value.form](said); }
+    }
+    text = text->replace("{" .. name .. "}", said);
+    if text->find("{") != nil { text = text->replace("{" .. capital(name) .. "}", capital(said)); }
+  }
+  return text;
+}
+
+// How many cells a text takes on the screen, and its first cells: a
+// text is bytes, and a letter beyond the plain ones is several, so what
+// lays texts out counts and cuts with these.
+fun wide(text) { return utf8.len(text); }
+fun cut(text, width) { return utf8.sub(text, 0, math.max(0, width)); }
+
 // Sentences one after another, as one text; the empty ones are left
 // out. How they are joined is a matter of the language too.
 fun sentences(list) {
@@ -1397,7 +1427,23 @@ fun sentences(list) {
 // and the line said after it in the same breath, if any (`then`). The
 // game says what it has to say so, and the words are found when it is
 // read.
-fun line(path, values) { return [key = path, values = values, then = nil]; }
+// A value of a line may be a line too: a name is said as what it is (the
+// path of a kind's name, the lines an item's name is made of), not in
+// words, and takes the form the sentence needs (`form`, see FORMS).
+fun line(path, values) { return [key = path, values = values, then = nil, form = nil]; }
+
+// The name of an entry of a table of content that wears texts (see
+// dress), and another of its texts, as lines.
+fun name(entry) { return line("%(entry.words).name", [=]); }
+fun word(entry, field) { return line("%(entry.words).%(field)", [=]); }
+
+// A line in a form of the language: "a goblin" (a), "the goblin" (the),
+// "goblins" (many), "calls the dark" for "call the dark" (does).
+fun formed(said, form) { return [key = said.key, values = said.values, then = said.then, form = form]; }
+fun a(said) { return formed(said, "a"); }
+fun the(said) { return formed(said, "the"); }
+fun many(said) { return formed(said, "many"); }
+fun does(said) { return formed(said, "does"); }
 
 // The lines one after another as one (those that are nil are left out).
 fun chain(lines) {
@@ -1406,26 +1452,20 @@ fun chain(lines) {
   return said[0];
 }
 
+// The kind of a line that names none: one that cries out ("!") is of
+// danger, by the rule of the texts (texts.md). The English text says so
+// for every language, and of lines said in one breath, the last.
+fun tone(line) {
+  if line.then != nil { return tone(line.then); }
+  var text = under(EN, line.key->split("."));
+  return if type(text) == "string" and #text > 0 and text[-1] == "!" { "danger" } else { nil };
+}
+
 // A line in words.
 fun say(line) {
   var text = fill(line.key, line.values);
+  if line.form != nil { text = FORMS[line.form](text); }
   return if line.then == nil { text } else { sentences([text, say(line.then)]) };
 }
 
-// A name as that of the one already spoken of: "the goblin".
-fun definite(name) { return "the " .. name; }
-
-// The name of one known ("the goblin") as that of one not met before
-// ("a goblin"): what killed the hero, on the end screen.
-fun unmet(name) { return name->replace("the ", "a "); }
-
-// A name for more than one: "goblins".
-fun plural(name) { return name .. "s"; }
-
-// A verb as another does it: "call the dark" gives "calls the dark".
-fun third(verb) {
-  var space = verb->find(" ");
-  return if space == nil { verb .. "s" } else { verb[:space] .. "s" .. verb[space:] };
-}
-
-return [wide = wide, cut = cut, capital = capital, article = article, definite = definite, unmet = unmet, plural = plural, third = third, sentences = sentences, bind = bind, ORDER = ORDER, following = following, use = use, used = used, has = has, get = get, fill = fill, dress = dress, line = line, chain = chain, say = say];
+return [wide = wide, cut = cut, capital = capital, article = article, definite = definite, sentences = sentences, bind = bind, ORDER = ORDER, following = following, use = use, used = used, has = has, get = get, fill = fill, dress = dress, line = line, chain = chain, say = say, tone = tone, name = name, word = word, a = a, the = the, many = many, does = does];

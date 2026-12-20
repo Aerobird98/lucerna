@@ -224,13 +224,13 @@ fun trip(game, actor, key, how) {
   game->happen(if trap.alarm == true { "alarm" } else { "trap" }, if trap.alarm == true { nil } else { actor }, [x = x, y = y]);
   if trap.gas != nil {
     release(game, trap.gas, x, y, rules.terrain.trapGas);
-    game->told(actor, "message.trap.gas.%(how)", [gas = GASES[trap.gas].name]);
+    game->told(actor, "message.trap.gas.%(how)", [gas = texts.name(GASES[trap.gas])]);
   } else if trap.fire == true {
     burst(game, x, y);
     game->told(actor, "message.trap.fire.%(how)", [=]);
   } else if trap.falls == true {
     game->told(actor, "message.trap.fall", [=]);
-    actor->hurt(game, game.dice->int(rules.combat.fall[0], rules.combat.fall[1]), [name = texts.get("killer.fall")]);
+    actor->hurt(game, game.dice->int(rules.combat.fall[0], rules.combat.fall[1]), texts.line("killer.fall", [=]));
     if actor->alive() { game->sink(actor); }
   } else if trap.alarm == true {
     game->told(actor, "message.trap.alarm.%(how)", [=]);
@@ -251,7 +251,7 @@ fun pod(game, actor) {
   if herb == nil { return; }
   map->setTile(x, y, level.FLOOR);
   game->happen("pod", actor, [herb = herb.key, pod = level.TILES[herb.pod].key]);
-  game->told(actor, "message.herb.burst", [herb = herb.name]);
+  game->told(actor, "message.herb.burst", [herb = texts.name(herb)]);
   for other in game.heroes .. game.monsters {
     if not other->alive() or level.steps(x, y, other.x, other.y) > 1 { continue; }
     game->befall(other, herb);
@@ -364,7 +364,7 @@ fun explode(game, i) {
     if game.seen->get(at[0], at[1]) == 1 { lit->push(at); }
     var actor = game->actorAt(at[0], at[1]);
     if actor != nil {
-      actor->hurt(game, game.dice->int(BLAST[0], BLAST[1]), [name = texts.get("killer.explosion")]);
+      actor->hurt(game, game.dice->int(BLAST[0], BLAST[1]), texts.line("killer.explosion", [=]));
       game->told(actor, "message.explosion.caught", [=]);
       if actor->alive() { hurled->push(actor); }
     }
@@ -410,7 +410,7 @@ fun scorch(game, x, y) {
     game->shatter(nil, one, x, y, 0);
     return;
   }
-  if game.seen->get(x, y) == 1 { game->say("message.item.burnsUp", [Item = texts.capital(one->name(game.lore))]); }
+  if game.seen->get(x, y) == 1 { game->say("message.item.burnsUp", [item = one->named(game.lore)]); }
 }
 
 // Fire on an actor reaches its backpack: now and then one thing there
@@ -421,7 +421,7 @@ fun singe(game, actor) {
   if #burning == 0 { return; }
   var one = game->part(actor, game.dice->pick(burning));
   game->happen("singed", actor, [category = one.kind.category]);
-  game->told(actor, "message.item.singed", [Item = texts.capital(one->name(game.lore))]);
+  game->told(actor, "message.item.singed", [item = one->named(game.lore)]);
 }
 
 // Acid eats at a weapon or an armour: it is one weaker, past nothing
@@ -430,7 +430,7 @@ fun corrode(game, actor, item) {
   item.enchant -= 1;
   stats.refresh(actor);
   game->happen("corrodes", actor, [category = item.kind.category]);
-  game->told(actor, "message.item.corrodes", [name = item.kind.name]);
+  game->told(actor, "message.item.corrodes", [name = texts.name(item.kind)]);
 }
 
 // Acid touches an actor: it eats at what is between, a weapon that
@@ -618,7 +618,7 @@ fun touch(game) {
       var most = if GASES[gas.kind].turns != nil { GASES[gas.kind].turns } else { rules.turns.gas };
       game->afflict(actor, condition, math.min(most, math.ceil(gas.volume)));
       if not had {
-        game->told(actor, "message.breathe", [gas = GASES[gas.kind].name]);
+        game->told(actor, "message.breathe", [gas = texts.name(GASES[gas.kind])]);
       }
     }
     if map.fire[i] != nil { catch(game, actor); }
@@ -627,7 +627,7 @@ fun touch(game) {
     // One that cannot swim for itself in deep water, held, confused or
     // weighted down, goes under.
     if tile == level.DEEP and not actor->swims() and not actor->floats() and (stats.held(actor) or stats.has(actor, "confused") or stats.has(actor, "weighted")) {
-      actor->hurt(game, game.dice->int(rules.terrain.drown[0], rules.terrain.drown[1]), [name = texts.get("killer.drowning")]);
+      actor->hurt(game, game.dice->int(rules.terrain.drown[0], rules.terrain.drown[1]), texts.line("killer.drowning", [=]));
       game->told(actor, "message.water.drown", [=]);
       game->happen("drowns", actor, nil);
     }
@@ -636,7 +636,7 @@ fun touch(game) {
     if stats.has(actor, "burning") { singe(game, actor); }
     if gas != nil and gas.volume >= BREATHED and GASES[gas.kind].scalds != nil and not (actor.breed != nil and actor.breed.fireproof == true) {
       var scalds = GASES[gas.kind].scalds;
-      actor->hurt(game, game.dice->int(scalds[0], scalds[1]), [name = texts.get("killer.steam")]);
+      actor->hurt(game, game.dice->int(scalds[0], scalds[1]), texts.line("killer.steam", [=]));
       game->happen("scalded", actor, nil);
     }
     if gas != nil and gas.volume >= BREATHED and GASES[gas.kind].corrodes == true and game.dice->chance(rules.items.acidGas) {

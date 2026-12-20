@@ -4,6 +4,10 @@
 // was noticed, and a failure leaves a proof (docs/proofs.md). Each is a
 // short text: what is wrong, and of whom.
 import level;
+import texts;
+
+// An actor by its name, for what is found wrong.
+fun called(actor) { return texts.say(actor->named()); }
 
 // The faults of a game as it is now; an empty list if there are none.
 fun faults(game) {
@@ -19,7 +23,7 @@ fun faults(game) {
   var actors = [hero] .. game.monsters;
   for actor in actors {
     if not actor->alive() { continue; }
-    var name = "%(actor.name) at %(actor.x),%(actor.y)";
+    var name = "%(called(actor)) at %(actor.x),%(actor.y)";
     if actor.hp > actor.maxHp { found->push("%(name) has %(actor.hp) of %(actor.maxHp) hp"); }
     if map->tile(actor.x, actor.y) == nil {
       found->push("%(name) is off the level");
@@ -32,12 +36,12 @@ fun faults(game) {
     if actor.submerged { continue; }
     var key = "%(actor.x),%(actor.y)";
     if at[key] != nil { found->push("%(name) shares its cell with %(at[key])"); }
-    at[key] = actor.name;
+    at[key] = called(actor);
   }
   // Every monster is in the list once.
   var listed = [=];
   for monster in game.monsters {
-    if listed[monster] != nil { found->push("%(monster.name) is listed twice"); }
+    if listed[monster] != nil { found->push("%(called(monster)) is listed twice"); }
     listed[monster] = true;
   }
   // Every item is in one place: on the floor of the level, or in one pack.
@@ -49,7 +53,7 @@ fun faults(game) {
   }
   for actor in actors {
     for item in actor.backpack {
-      if held[item] != nil { found->push("%(item.key) of %(actor.name)'s pack is somewhere else too"); }
+      if held[item] != nil { found->push("%(item.key) of %(called(actor))'s pack is somewhere else too"); }
       held[item] = true;
     }
   }

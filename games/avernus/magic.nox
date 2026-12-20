@@ -158,13 +158,15 @@ fun bless(item, dice, weak, kinds) {
   if item.suffix == "slaying" or item.suffix == "immunity" { item.slays = dice->pick(kinds); }
 }
 
-// The name of an item's suffix, as in "of rat slaying".
-fun suffixName(item) {
-  if item.slays != nil { return texts.fill("naming.slaying", [breed = item.slays, suffix = SUFFIXES[item.suffix].name]); }
-  return SUFFIXES[item.suffix].name;
+// The name of an item's suffix, as in "of rat slaying": as it is said (a
+// line: see texts.line), and in words.
+fun suffixNamed(item) {
+  if item.slays != nil { return texts.line("naming.slaying", [breed = texts.line("monster.%(item.slays).name", [=]), suffix = texts.name(SUFFIXES[item.suffix])]); }
+  return texts.name(SUFFIXES[item.suffix]);
 }
+fun suffixName(item) { return texts.say(suffixNamed(item)); }
 
 return [
   PREFIXES = PREFIXES, SUFFIXES = SUFFIXES, accuracy = accuracy, damage = damage,
-  armour = armour, weight = weight, prefixOf = prefixOf, mods = mods, bless = bless, suffixName = suffixName
+  armour = armour, weight = weight, prefixOf = prefixOf, mods = mods, bless = bless, suffixName = suffixName, suffixNamed = suffixNamed
 ];
