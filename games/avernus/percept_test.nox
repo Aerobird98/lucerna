@@ -221,3 +221,36 @@ fun testTheWorldSaysWhatThePackHolds() {
   g.loop.acts += 1;
   assert("enchanting" in percept.Percept(g.level.width, g.level.height)->update(g).facts.learned, "a kind learned is not known");
 }
+
+fun testEveryUseOfAThingIsSaid() {
+  var g = game();
+  var hero = g.hero;
+  g->outfit(hero, [["shortbow", 1], ["arrows", 8]]);
+  var ring = g->give(hero, items.Item("stealth"));
+  hero.rings->push(ring);
+  var staff = g->give(hero, items.Item("firestaff"));
+  g.lore->learn("firestaff");
+  var read = g->give(hero, items.Item("identify"));
+  g.lore->learn("identify");
+  var pack = percept.Percept(g.level.width, g.level.height)->update(g).facts.pack;
+  var said = fun(item) { return pack[hero.backpack->find(item)]; };
+  assert(said(hero.ranged).using == "toShoot" and said(hero.ranged).use == "takeOff", "the bow is not ready to shoot");
+  assert(said(hero.quiver).using == "inQuiver", "the arrows are not in the quiver");
+  assert(said(hero.armour).using == "worn" and said(hero.armour).worn, "the armour is not worn");
+  assert(said(ring).using == "onFinger" and said(ring).worn, "the ring is not on a finger");
+  assert(said(staff).asks == "cell" and said(staff).bolt and said(staff).use == "cast", "the staff asks no cell to aim at");
+  assert(said(read).asks == "identify" and said(read).target != nil, "the scroll does not ask what to identify");
+}
+
+fun testACreatureInAGuiseShowsTheHealthOfWhatItSeems() {
+  var g = game();
+  var one = monsters.Monster(monsters.BREEDS.rat, g.hero.x + 2, g.hero.y);
+  one.hp = one.maxHp \ 2;
+  g->add(one);
+  g->look();
+  one->disguise("troll");
+  var w = percept.Percept(g.level.width, g.level.height)->update(g);
+  var seen = for thing in w.things { if thing.kind == "monster" { thing } };
+  assert(#seen == 1 and seen[0].breed == "troll" and seen[0].maxHp == monsters.BREEDS.troll.hp, "the rat does not seem a troll: %(seen)");
+  assert(seen[0].hp > 0 and seen[0].hp <= seen[0].maxHp \ 2 + 1, "its health is not on the troll's scale: %(seen[0].hp)");
+}

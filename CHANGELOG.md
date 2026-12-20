@@ -7,7 +7,7 @@ the version adds its line here.
 
 ## 0.147.0 (2026-12-20)
 
-- Avernus: the pack's screens read the game's world, not the game. The world says what the hero carries, in the order of the pack (`facts.pack`: of each thing its name, how it is in use, what it is, how it stands against what is in its place, what the pack calls using it, what a use asks first and what it works on by itself), how heavy it is (`facts.load`) and which kinds the hero has learned (`facts.learned`). `ui.pack`, `ui.known` and `ui.aiming` take the world, and the screens of `main.nox` name a thing by its place in the pack (`menu.slot`), as a command does: `main.nox` reads no item of the game. Every frame of the checks' runs and of six longer ones is the same as before, and a run takes as long.
+- Avernus: the pack's screens read the game's world, not the game. The world says what the hero carries, in the order of the pack (`facts.pack`: of each thing its name, how it is in use, what it is, how it stands against what is in its place, what the pack calls using it, what a use asks first and what it works on by itself), how heavy it is (`facts.load`) and which kinds the hero has learned (`facts.learned`). `ui.pack`, `ui.known` and `ui.aiming` take the world, and the screens of `main.nox` name a thing by its place in the pack (`menu.slot`), as a command does: `main.nox` reads no item of the game. Every frame of the checks' runs and of six longer ones is the same as before, and a run takes as long. `tools/sizes.nox` imports `items` itself, as `main.nox` no longer does.
 
 ## 0.146.0 (2026-12-20)
 
