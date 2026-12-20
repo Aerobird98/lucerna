@@ -72,7 +72,13 @@ check of them, `tools/texts.py` checks.
    a line as well, never words: `actor->named()`, `item->named(lore)`,
    `texts.name(entry)` for an entry of a table of content, with
    `texts.a`, `texts.the` or `texts.many` for its form. Write `{Actor}`
-   with a capital where the value `actor` begins a sentence.
+   with a capital where the value `actor` begins a sentence. The text
+   itself may name the form a value takes, with the forms before the
+   name, the nearest to the name first: `{a Name}`. A form is a rule of
+   the language's grammar (`texts.GRAMMARS`): the four the game names
+   (`a`, `the`, `many`, `does`), and whatever else a language needs in
+   its own texts, a case, say; one a language has no rule for changes
+   nothing.
 5. Run `python3 games/avernus/tools/texts.py`.
 
 ## Colours of the messages
