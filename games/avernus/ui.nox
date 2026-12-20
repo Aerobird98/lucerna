@@ -1187,9 +1187,9 @@ fun waiting(text, x, y, width, done, all) {
 
 // The line under the map while a replay plays: where it is, of how many
 // actions, and how; a click on the bar goes to that point.
-fun replayBar(replay, x, y, width, speed) {
+fun replayBar(replay, x, y, width) {
   var all = replay.all;
-  var state = if replay.seekDepth != nil { texts.fill("replay.seekingDepth", [depth = replay.seekDepth]) } else if replay.seek != nil { texts.fill("replay.seeking", [at = replay.seek]) } else if replay.paused { texts.get("replay.paused") } else { texts.fill("replay.speed", [speed = speed]) };
+  var state = if replay.seekDepth != nil { texts.fill("replay.seekingDepth", [depth = replay.seekDepth]) } else if replay.seek != nil { texts.fill("replay.seeking", [at = replay.seek]) } else if replay.paused { texts.get("replay.paused") } else { texts.fill("replay.speed", [speed = replay.pace]) };
   var text = " " .. texts.fill("replay.bar", [at = replay.next, all = all, depth = replay.depth, turn = replay.turns, state = state]) .. " ";
   screen.print(x + 1, y, texts.cut(text, width - 2), palette.black, palette.grey3);
   var bar = width - 2 - texts.wide(text);

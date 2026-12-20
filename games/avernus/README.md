@@ -125,7 +125,7 @@ The rest of this README is for reading and changing the game.
 
 | File | What is in it |
 | --- | --- |
-| `main.nox` | What makes a game of the play and puts it on the screen: the layout, saved games and replays, the keys, the mouse and the drawing. |
+| `main.nox` | What puts the game on the screen: the layout, the screens over the map, the keys, the mouse and the drawing. It plays the game through its session. |
 | `play.nox` | The play: the hero, where its actions come from (its control), and the game, which is the state of one descent and all that happens in it. Nothing in it reads a key or draws. A game takes no hero for granted: it keeps a list of them, the monsters are against whoever is in it, time is the turn loop's rounds, and with no hero at all the creatures live by themselves. |
 | `rules.nox` | The numbers the rules count with, in one place. |
 | `texts.nox` | The texts the player reads, in one place: named by a path, with a `{name}` where a value goes. The tables of content take their names and descriptions from it (`texts.dress`). |
@@ -150,6 +150,7 @@ The rest of this README is for reading and changing the game.
 | `sounds.nox`, `sounds/` | What is heard for what happens, and the sound files. |
 | `prose.nox` | The game in words: what was said and what the hero knows of around it as sentences, and the commands as lines (`walk e`, `use 2 at 12 4`). It reads the game's world alone; the tests play in it, to prove that the world says all of the game. |
 | `saver.nox` | What keeps the game between two runs: it hears what happens and writes the files of the store (the saved game, the games gone by, the deeds and the numbers). |
+| `session.nox` | A game as it is played: the game, what the hero knows of it, the commands it takes, and its life (begun, taken up again, watched again, gone back in). `main.nox` and the tests of the game in words each have one. |
 | `settings.nox` | The player's choices (layout, size, sound, music, language), kept between runs in one file of the store, `avernus.settings`. |
 | `lights.nox` | The colour of each light, by the name of what gives it. |
 
@@ -157,7 +158,9 @@ The modules stand in layers (the Ports and Adapters pattern). The game
 itself, its content and its rules, imports none of its outputs: not the
 palette, the looks, the view, the interface, the sights, the sounds, the
 screen or the store. The outputs read the game, and `main.nox`,
-`backdrop.nox` and `sim.nox` put the two together. `python3
+`backdrop.nox`, `sim.nox` and `session.nox` put the two together.
+`main.nox` plays the game through its session (the Facade pattern) and
+is to import nothing of the game itself. `python3
 games/avernus/tools/layers.py` checks it; the imports that still break the
 rule are listed there as debts, each with the step that ends it, and the
 check fails on any other.

@@ -30,6 +30,7 @@ def GAMES = "avernus.games";
 def GAME = "avernus.game.";
 def DEEDS = "avernus.deeds";
 def RECORD = "avernus.record";
+def START = "avernus.start";
 def KEPT = rules.pace.kept;  // How many games gone by are kept.
 
 // What a file of JSON holds, or nil.
@@ -43,6 +44,17 @@ fun read(name) {
 // A game as its file has it, if this version can play it.
 fun playable(kept) {
   return type(kept) == "map" and kept.version == VERSION and kept.seed != nil and type(kept.actions) == "list";
+}
+
+// How a game to try things out begins, or nil: a file "avernus.start" in
+// the store, JSON such as
+//   {"seed": 7, "depth": 3, "items": ["healing", "sword", "firebolt"]}
+// with any of the three: the same dungeon every time, a deeper level to
+// start on, and things in the pack (keys of items.KINDS); and "mood", what
+// the first level is like (a key of level.MOODS).
+fun start() {
+  var how = read(START);
+  return if type(how) == "map" { how } else { nil };
 }
 
 // The saved game: nil if there is none, false if it is of no use to this
@@ -174,4 +186,4 @@ events.listen(fun(game, what, actor, about) {
   if KEEPS[what] != nil { KEEPS[what](game, about); }
 });
 
-return [saved = saved, snapshot = snapshot, forget = forget, past = past, gone = gone, archive = archive, deeds = deeds, record = record];
+return [start = start, saved = saved, snapshot = snapshot, forget = forget, past = past, gone = gone, archive = archive, deeds = deeds, record = record];

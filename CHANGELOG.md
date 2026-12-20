@@ -5,6 +5,10 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.154.0 (2026-12-20)
+
+- Avernus: a game as it is played is one thing, `session.nox` (the Facade pattern). Its `Session` holds the game, what the hero knows of it (the world), the commands it takes, and its life: begun, taken up again from what was saved, watched again, sought in, gone back in, and stepped on by a frame (`advance`). `main.nox` has one and asks it; it no longer imports `play`, `percept` or `events`, and `tools/layers.py` holds it to that (two imports are left as debts, for the moves screen). The test of the game in words plays through a session too, where it had a copy of what `main.nox` did. The world is told only of the session's own game. `saver.start()` reads the developer's start file; `ui.replayBar` takes the pace with the rest of the replay. Every frame of the checks' runs is the same as before.
+
 ## 0.153.0 (2026-12-20)
 
 - Avernus: the interface reads nothing of the game. `ui.nox` imported `items`, `moves` and `deeds` for names; the world says them now: `facts.kinds` (every kind of thing to learn of: key, name, known, about; `facts.learned` is gone), the moves with their names, what they do and how often one has to be seen (`facts.moves`, with `places`), the deeds of an ended game by name, and `saver.deeds()` lists every deed with whether it was ever done. `tools/layers.py` holds `ui.nox` to the rule of the readers. `view.nox` no longer imports `ui.nox`: whoever lays the screen out hands it the frame (`view.fit`). What is heard near the hero is the hero's hearing: `facts.near` (steps to the nearest fire and deep water) in `percept.nox`, and `sounds.near(world)` makes the layers of it; `main.nox` no longer walks the level for it. `facts.place` says what the place sounds like and whether the hero stands on the stairs. Every frame of the checks' runs is the same as before.
