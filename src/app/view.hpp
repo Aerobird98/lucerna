@@ -45,6 +45,8 @@ class View {
     void measure();
     int width() const { return width_; }
     int height() const { return height_; }
+    // The side of a cell as the grid was last drawn, in pixels; 0 before.
+    int cellSize() const { return cellSize_; }
 
     const std::string &error() const { return error_; }
 

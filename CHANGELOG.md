@@ -8,6 +8,8 @@ the version adds its line here.
 ## 0.160.1 (2026-12-20)
 
 - Avernus, fixed: the game went on under the title. Every frame took the turns of the game whatever screen was in front, and only a press on the map stopped a hero that went by itself, so one exploring could go on behind the title. The title and the screens it leads to (the seed, the replays, the deeds) are a scene `apart` now (`SCREENS` of `main.nox`): the game takes no commands and no turns under them, only a saved one is caught up with as before, and every way to the title leaves the game as it stands (`Session.still`). What is quiet and what plays the music of the title go by the same mark, so the deeds no longer sound like the dungeon.
+- Avernus, fixed: the deeds failed to show once a game had ended in a death ("String index must be an integer"): what most games ended by was looked for among the keys of the causes kept, not the causes.
+- Fixed: the error screen was cut on a narrow grid, and stayed as the game had laid it out when a phone was turned. The engine lays it out itself now: the grid takes the room there is with cells as large as they were, a button with no room beside the last goes under it, the note on the proof is wrapped as the error is, and for a finger the buttons are three rows high.
 
 ## 0.160.0 (2026-12-20)
 
