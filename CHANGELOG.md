@@ -9,6 +9,8 @@ the version adds its line here.
 
 - Avernus: what is heard comes from the game's world too. `sounds.hear` listens to the world's events and plays the sound of each that has one, unless it is of someone the hero does not know of; `Game.sound` is gone, and `events.nox` and `play.nox` import no `sounds` (two debts less in `tools/layers.py`). Nothing is told to the world while a saved game is taken up again, so its sights no longer play unseen then. The view and the sights have a chance of their own for the flames and the drops: they took the game's (`game.sparks`), which also picks the shapes a hero who sees things sees, so a game looked at was not quite the game unseen. The screens of the checks and the shares of lines run (`tests/screens.txt`, `tests/coverage.txt`) are written anew for that: the monkey's keys meet the game at other moments. 24 unwatched games count the same.
 
+- Nox 0.101.2: the profiler no longer writes into freed memory when its table of places grows while it looks at the stack. Runs that count the lines run (`LUCERNA_COVERAGE`) crashed of it now and then.
+
 ## 0.142.0 (2026-12-20)
 
 - The turn loop keeps time and draws nothing. The effects (`Flash`, `Missile`, `Curtain`) are in the new `stage` module ([docs/stage.md](docs/stage.md)), played by a `stage.Stage` (`show`, `update`, `draw(place)`, `busy`, `clear`). A loop waits while it is held: `loop.held` says whether, `loop.waited(seconds)` is called while it does. `loop->show`, `loop->draw`, `loop.place` and `turn.Flash`, `turn.Missile`, `turn.Curtain` are gone: make a stage and give the loop its `busy` and `update` (see [docs/turn.md](docs/turn.md#the-hold)).
