@@ -15,14 +15,16 @@ class Log {
 
   // A message of a kind (a key of ui.TONES, or nil for a plain one). The
   // same again counts on the last line; the oldest goes when there are
-  // more than are kept.
-  fun note(self, text, kind) {
-    if #self.lines > 0 and self.lines[-1].text == text {
+  // more than are kept. One that speaks of a place in the pack has
+  // "{place}" where it names it, and says which (`place`): how a place
+  // is called is for whoever shows the line (a letter, a number).
+  fun note(self, text, kind, place) {
+    if #self.lines > 0 and self.lines[-1].text == text and self.lines[-1].place == place {
       self.lines[-1].count += 1;
       self.lines[-1].age = 0;
       return;
     }
-    self.lines->push([text = text, count = 1, age = 0, kind = kind]);
+    self.lines->push([text = text, count = 1, age = 0, kind = kind, place = place]);
     if #self.lines > KEPT { self.lines->remove(0); }
   }
 

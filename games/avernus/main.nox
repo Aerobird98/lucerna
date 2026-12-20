@@ -12,7 +12,6 @@ import math;
 import rl;
 import level;
 import looks;
-import autopilot;
 import terrain;
 import moves;
 import ui;
@@ -382,7 +381,7 @@ fun offer() {
 }
 // The game takes the commands sent since its last update.
 fun obey() {
-  for sent in known.world->take() { game.hero->obey(sent.name, sent.values); }
+  for sent in known.world->take() { game->obey(sent.name, sent.values); }
 }
 var mouse = nil;    // The screen cell under the mouse.
 var pointer = nil;  // The level cell under it, if it is on the map.
@@ -493,9 +492,9 @@ fun way(x, y) {
 fun go(mx, my) {
   var hero = game.hero;
   if game.won or not hero->alive() { return; }
-  hero.pilot = nil;  // It stops any autopilot.
+  send("stop", []);  // It stops any autopilot.
   if mx == hero.x and my == hero.y {
-    send(if game.level->tile(mx, my) == level.STAIRS { "descend" } else { "rest" }, []);
+    send(if onStairs() { "descend" } else { "rest" }, []);
     return;
   }
   // Next to the hero, a step: into a monster, an attack.
@@ -504,27 +503,32 @@ fun go(mx, my) {
     return;
   }
   // A monster in view farther away: a fight with it.
-  var other = game->actorAt(mx, my);
-  if other != nil and game->sees(other) {
-    game->fight(other);
-    return;
+  for other in sighted() {
+    if other.x == mx and other.y == my {
+      send("fight", [mx, my]);
+      return;
+    }
   }
+  // A walk there, by the way shown (with an enemy in sight the game
+  // makes it a step at a time, as with the keys).
   var path = way(mx, my);
   if path == nil or #path == 0 { return; }
-  // With an enemy in sight there is no travelling: a step at a time, as
-  // with the keys.
-  if game->threat() != nil {
-    send("walk", [path[0][0] - hero.x, path[0][1] - hero.y, false]);
-    return;
-  }
-  game->autopilot(autopilot.Travel(path));
+  send("travel", [path[-1][0], path[-1][1]]);
+}
+
+// The creatures in sight, as the world lists them; and whether the hero
+// stands on the stairs.
+fun sighted() { return for thing in now().things { if thing.kind == "monster" and thing.seen { thing } }; }
+fun onStairs() {
+  var w = now();
+  return w->name(w->layer("tile")->get(game.hero.x, game.hero.y)) == level.TILES[level.STAIRS].key;
 }
 
 // Aims at the nearest monster in sight, the awake ones first; at the hero
 // when there is none.
 fun aim(slot) {
   var hero = game.hero;
-  var targets = game->visible();
+  var targets = sighted();
   targets->sort(fun(a, b) {
     if a.asleep != b.asleep { return b.asleep; }
     return level.steps(hero.x, hero.y, a.x, a.y) < level.steps(hero.x, hero.y, b.x, b.y);
@@ -805,10 +809,10 @@ def SCREENS = [
     if name == "escape" or name == "c" { menu = nil; }
     // A monster's has a line that fights it, while it is there to fight.
     if name == "f" and type(menu.who) == "number" {
-      var list = game->visible();
+      var list = sighted();
       var who = if menu.who < #list { list[menu.who] } else { nil };
       menu = nil;
-      if who != nil { game->fight(who); }
+      if who != nil { send("fight", [who.x, who.y]); }
     }
     return;
   }, draw = fun(at) { ui.sheet(now(), menu, at.left, at.top, at.width); }],
@@ -992,10 +996,10 @@ fun key(name) {
   if menu != nil { menuKey(name); return; }
   var hero = game.hero;
   if game.won or not hero->alive() { return; }
-  hero.pilot = nil;  // A key stops any autopilot.
+  send("stop", []);  // A key stops any autopilot.
   // A click on one of the sidebar: its sheet.
   if name->find("sheet:") == 0 {
-    var list = game->visible()[:ui.LISTED];
+    var list = sighted()[:ui.LISTED];
     var which = name[6:];
     if which == "level" {
       menu = [mode = "sheet", who = nil];
@@ -1031,7 +1035,7 @@ fun key(name) {
   if name->find("shift+") == 0 {
     var run = directions[name[6:]];
     if run != nil and (run[0] != 0 or run[1] != 0) {
-      game->autopilot(autopilot.Run(run[0], run[1]));
+      send("run", [run[0], run[1]]);
       return;
     }
   }
@@ -1047,9 +1051,9 @@ fun key(name) {
     "menu" { menu = [mode = "pause"]; }
     "help" { menu = [mode = "help", page = 0]; }
     "known" { menu = [mode = "known", page = 0]; }
-    "explore" { game->autopilot(autopilot.Explore()); }
-    "auto" { game->auto(); }
-    "rest" { game->autopilot(autopilot.Rest()); }
+    "explore" { send("explore", []); }
+    "auto" { send("auto", []); }
+    "rest" { send("recover", []); }
     "pack" { menu = [mode = "pack", page = 0]; }
     "throw" { menu = [mode = "throw", page = 0]; }
     "messages" { menu = [mode = "log", page = 0]; }
@@ -1061,10 +1065,10 @@ fun key(name) {
     "act" {
       // What there is to do here: the stairs, or the nearest monster.
       var near = aim(nil).targets;
-      if game.level->tile(hero.x, hero.y) == level.STAIRS {
+      if onStairs() {
         send("descend", []);
       } else if #near > 0 {
-        game->fight(near[0]);
+        send("fight", [near[0].x, near[0].y]);
       } else {
         game->say(texts.get("message.command.nothing"));
       }
@@ -1078,15 +1082,7 @@ fun key(name) {
         menu.next = 1;
       }
     }
-    "stairs" {
-      var map = game.level;
-      if map->tile(hero.x, hero.y) == level.STAIRS {
-        send("descend", []);
-      } else {
-        var pilot = autopilot.toStairs(game);
-        if pilot == nil { game->say(texts.get("message.command.noStairs")); } else { game->autopilot(pilot); }
-      }
-    }
+    "stairs" { send("stairs", []); }
   }
 }
 
@@ -1132,7 +1128,7 @@ fun hold(x, y) {
   var at = view.onLevel(known->locate(game), x, y);
   if at == nil or (menu != nil and menu.mode != "target") { return; }
   if menu == nil {
-    game.hero.pilot = nil;
+    send("stop", []);
     menu = look(at.x, at.y);
   } else {
     menu.x = at.x;

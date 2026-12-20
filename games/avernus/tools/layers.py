@@ -34,7 +34,6 @@ ALLOWED = {
 READERS = {"view", "sights", "prose"}
 PLAIN = {"rules", "texts"}
 DEBTS = {
-    ("play", "ui"): "M2 (the camera) and M8 (the interface reads the world)",
 }
 
 
