@@ -53,6 +53,11 @@ import items;
 import world;
 import texts;
 
+// What is on an actor now: each [key, name, turns].
+fun conditions(actor) {
+  return for condition in actor.conditions { [key = condition.key, name = condition.kind.name, turns = condition.turns] };
+}
+
 class Percept {
   var world;  // What is known, for the outputs to read.
   var tiles;  // The number in the world of each tile's key, by the tile.
@@ -73,10 +78,19 @@ class Percept {
   // An actor as the hero knows it, in the shape it has; nil for one the
   // hero does not know of.
   fun actor(self, game, actor) {
-    if actor == game.hero { return [x = actor.x, y = actor.y, kind = "hero", hp = actor.hp, maxHp = actor.maxHp]; }
+    if actor == game.hero {
+      return [
+        x = actor.x, y = actor.y, kind = "hero", hp = actor.hp, maxHp = actor.maxHp, conditions = conditions(actor), burdened = actor.load > actor.strength,
+        pilot = if actor.pilot == nil { nil } else { actor.pilot.name }
+      ];
+    }
     if actor.breed == nil or not game->sees(actor) { return nil; }
     var breed = actor->seems();
-    return [x = actor.x, y = actor.y, kind = "monster", breed = breed.key, name = texts.definite(breed.name), flesh = breed.flesh == true, asleep = actor.asleep];
+    var health = actor->shownHealth();
+    return [
+      x = actor.x, y = actor.y, kind = "monster", breed = breed.key, name = breed.name, flesh = breed.flesh == true, asleep = actor.asleep,
+      fleeing = actor.fleeing == true, hp = health[0], maxHp = health[1], conditions = conditions(actor)
+    ];
   }
 
   // Where the hero is, is known at once, with the world as it was last
@@ -123,7 +137,7 @@ class Percept {
   // leave a mark, and so do another game, another level and another loop.
   fun stale(self, game) {
     var loop = game.loop;
-    var marks = [game, game.level, loop, loop.acts, loop.rounds, game.seen];
+    var marks = [game, game.level, loop, loop.acts, loop.rounds, game.seen, if game.hero == nil { nil } else { game.hero.pilot }, texts.used()];
     var old = self.marks;
     self.marks = marks;
     if old == nil { return true; }
@@ -200,8 +214,12 @@ class Percept {
       }
     }
     var living = hero != nil and hero->alive();
-    if living { w->add(self->actor(game, hero)); }
+    // The hero as it is, also when it is no more among the living.
+    w.facts.self = if hero == nil { nil } else { self->actor(game, hero) };
+    if living { w->add(w.facts.self); }
     self->locate(game);
+    // Where this is: how deep of how many, and what the place is like.
+    w.facts.place = [depth = map.depth, depths = game.depths, mood = map.mood, style = if hero == nil { nil } else { map->styleAt(hero.x, hero.y) }];
     w.facts.dreaming = hero != nil and stats.has(hero, "hallucinating");
     w.facts.swimming = living and map->tile(hero.x, hero.y) == level.DEEP;
   }

@@ -284,6 +284,14 @@ class Monster is stats.Actor {
   }
   fun alive(self) { return self.hp > 0 and not self.away; }
 
+  // Its health as it shows: in a guise, on the scale of what it seems
+  // to be. [health, the most].
+  fun shownHealth(self) {
+    if self.guise == nil { return [self.hp, self.maxHp]; }
+    var most = self->seems().hp;
+    return [math.max(1, math.round(self.hp * most / self.maxHp)), most];
+  }
+
   // The breed it looks like to the hero, and takes its name from.
   fun seems(self) { return if self.guise != nil { BREEDS[self.guise] } else { self.breed }; }
 

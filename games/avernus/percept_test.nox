@@ -181,3 +181,20 @@ fun testTheHeroIsLocatedAtOnce() {
   one->tell(g, "heals", g.hero, nil);
   assert(one.world.facts.hero.x == g.hero.x, "the world did not follow the hero");
 }
+
+fun testTheWorldSaysWhatTheSidebarShows() {
+  var g = game();
+  var hero = g.hero;
+  g->afflict(hero, "hasted", 7);
+  var near = monsters.Monster(monsters.BREEDS.rat, hero.x + 2, hero.y);
+  near.hp = 1;
+  g->add(near);
+  g->look();
+  var w = percept.Percept(g.level.width, g.level.height)->update(g);
+  assert(w.facts.place.depth == g.level.depth and w.facts.place.depths == g.depths, "the depth is not said");
+  var self = w.facts.self;
+  assert(self.hp == hero.hp and self.maxHp == hero.maxHp and not self.burdened and self.pilot == nil, "the hero is not as it is");
+  assert(#self.conditions == 1 and self.conditions[0].key == "hasted" and self.conditions[0].turns == 7, "the hero's condition is not said");
+  var seen = for thing in w.things { if thing.kind == "monster" { thing } };
+  assert(#seen == 1 and seen[0].name == "rat" and seen[0].hp == 1 and seen[0].maxHp == near.maxHp and not seen[0].fleeing, "the rat is not as it shows");
+}
