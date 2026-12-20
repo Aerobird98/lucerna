@@ -27,10 +27,10 @@ OUTPUTS = {"palette", "looks", "view", "prose", "ui", "sights", "sounds", "saver
 # What turns a press into a command.
 INPUTS = {"bindings"}
 # What puts the game and its outputs together.
-COMPOSITION = {"main", "backdrop", "sim", "session"}
+COMPOSITION = {"main", "screens", "backdrop", "sim", "session"}
 # What plays a game through its session (session.nox): it imports nothing
 # of the game either.
-PLAYERS = {"main"}
+PLAYERS = {"main", "screens"}
 
 ALLOWED = {
     ("lights", "palette"): "the colours of the lights are content",

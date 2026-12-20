@@ -142,7 +142,8 @@ The rest of this README is for reading and changing the game.
 
 | File | What is in it |
 | --- | --- |
-| `main.nox` | What puts the game on the screen: the layout, the screens over the map, the keys, the mouse and the drawing. It plays the game through its session. |
+| `main.nox` | What puts the game in a window: the size of the grid, the session, the sounds, and the frame. It hands the presses to the screens. |
+| `screens.nox` | The screens of the game and what a press does on them: the map with its pointer, and every screen over it, from the title to the pack. It plays the game through its session. |
 | `play.nox` | The play: the hero, where its actions come from (its control), and the game, which is the state of one descent and all that happens in it. Nothing in it reads a key or draws. A game takes no hero for granted: it keeps a list of them, the monsters are against whoever is in it, time is the turn loop's rounds, and with no hero at all the creatures live by themselves. |
 | `rules.nox` | The numbers the rules count with, in one place. |
 | `texts.nox` | The texts the player reads, in one place: named by a path, with a `{name}` where a value goes. The tables of content take their names and descriptions from it (`texts.dress`). |
@@ -278,12 +279,11 @@ left column and the head take a share (`SHARE`) until they have all they
 have use for, and the map takes the rest. A new part is a name in a
 track, its rows in `needs` and its drawing in `column`.
 
-`python3 games/avernus/tools/sizes.py` proves it on grids of many sizes,
-from the smallest of each shape to the screens of phones and wide
-monitors: it runs the game with no display, draws every screen on each
-grid, and fails if anything is written off the grid or one text over
-another. The checks of every pull request run it; the grids and the
-screens are lists at the top of `tools/sizes.nox`.
+`screens_test.nox` proves it on grids of many sizes, from the smallest of
+each shape to the screens of phones and wide monitors: a test like the
+others, it draws every screen on each grid, and the engine fails it if
+anything is written off the grid or one text over another. The grids and
+the screens are lists at its top.
 
 The grid is counted from the window, or from the screen of a phone, by
 `screen.display()`: as many cells as fit, at the size the input likes or

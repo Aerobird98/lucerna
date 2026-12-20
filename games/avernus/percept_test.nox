@@ -275,8 +275,10 @@ fun testAThingThatAsksForAnotherSaysWhichItWorksOn() {
   var pack = percept.Percept(g.level.width, g.level.height)->update(g).facts.pack;
   var at = fun(item) { return hero.backpack->find(item); };
   var said = fun(item) { return pack[at(item)]; };
-  // Enchanting works on what has a level or charges, not on a potion.
+  // Enchanting works on what has a level or charges (a ring too, worn or
+  // not), not on a potion.
   assert(at(sword) in said(enchant).fits and at(staff) in said(enchant).fits and not (at(potion) in said(enchant).fits), "enchanting: %(said(enchant).fits)");
+  assert(at(spare) in said(enchant).fits and at(worn[0]) in said(enchant).fits, "enchanting a ring: %(said(enchant).fits)");
   // Identifying works on what is not known, and never on itself.
   assert(not (at(identify) in said(identify).fits) and not (at(potion) in said(identify).fits) and at(staff) in said(identify).fits, "identify: %(said(identify).fits)");
   // A ring with no finger free goes in the place of one that is worn.
