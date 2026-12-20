@@ -51,6 +51,7 @@ import level;
 import stats;
 import items;
 import world;
+import texts;
 
 class Percept {
   var world;  // What is known, for the outputs to read.
@@ -64,15 +65,18 @@ class Percept {
     for kind, tile in level.TILES { self.tiles[kind] = self.world->number(tile.key); }
   }
 
-  // An item as the hero knows it: by what it seems made of.
-  fun item(self, game, item) { return [key = item.key, category = item.kind.category, seems = game.lore.looks[item.key], fits = item.kind.fits]; }
+  // An item as the hero knows it: by what it seems made of, and by the
+  // name it has for the hero.
+  fun item(self, game, item) {
+    return [key = item.key, category = item.kind.category, seems = game.lore.looks[item.key], fits = item.kind.fits, name = item->name(game.lore)];
+  }
   // An actor as the hero knows it, in the shape it has; nil for one the
   // hero does not know of.
   fun actor(self, game, actor) {
     if actor == game.hero { return [x = actor.x, y = actor.y, kind = "hero", hp = actor.hp, maxHp = actor.maxHp]; }
     if actor.breed == nil or not game->sees(actor) { return nil; }
     var breed = actor->seems();
-    return [x = actor.x, y = actor.y, kind = "monster", breed = breed.key, flesh = breed.flesh == true, asleep = actor.asleep];
+    return [x = actor.x, y = actor.y, kind = "monster", breed = breed.key, name = texts.definite(breed.name), flesh = breed.flesh == true, asleep = actor.asleep];
   }
 
   // Where the hero is, is known at once, with the world as it was last
