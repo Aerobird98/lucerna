@@ -12,6 +12,7 @@
 // the last one is gone.
 import math;
 import core.play;
+import core.player;
 import core.percept;
 import core.events;
 import outputs.saver;
@@ -39,9 +40,9 @@ class Session {
   fun init(self) {
     self.known = percept.Percept(rules.levels.width, rules.levels.height);
     // What the player asks of the hero goes to the game's world as a
-    // command (the Command pattern: play.COMMANDS), as any other input's
+    // command (the Command pattern: player.COMMANDS), as any other input's
     // would; the game takes the commands at its next update (obey).
-    for name, params in play.COMMANDS { self.known.world->describe(name, params); }
+    for name, params in player.COMMANDS { self.known.world->describe(name, params); }
     // What happens in the game is told to its world. The game's own, and
     // that of one being made, whose first level may already have
     // something to show; but nothing of a game played unwatched, taken
@@ -317,7 +318,7 @@ class Session {
   }
   // The commands are open while the game is the player's to play: said
   // anew with every frame shown.
-  fun offer(self) { self.known.world->open(if self->mine() { for name, params in play.COMMANDS { name } } else { [] }); }
+  fun offer(self) { self.known.world->open(if self->mine() { for name, params in player.COMMANDS { name } } else { [] }); }
   // The game takes the commands sent since its last update.
   fun obey(self) {
     for sent in self.known.world->take() { self.game->obey(sent.name, sent.values); }

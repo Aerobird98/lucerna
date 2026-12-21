@@ -176,7 +176,8 @@ holds the tests and what they go by.
 | --- | --- |
 | `main.nox` | What puts the game in a window: the size of the grid, the session, the sounds, and the frame. It hands the presses to the screens. |
 | `play/screens.nox` | The screens of the game and what a press does on them: the map with its pointer, and every screen over it, from the title to the pack. It plays the game through its session. |
-| `core/play.nox` | The play: the hero, where its actions come from (its control), and the game, which is the state of one descent and all that happens in it. Nothing in it reads a key or draws. A game takes no hero for granted: it keeps a list of them, the monsters are against whoever is in it, time is the turn loop's rounds, and with no hero at all the creatures live by themselves. |
+| `core/player.nox` | The one who plays: the commands the hero may be given, the hero, and where its actions come from (its control). |
+| `core/play.nox` | The play: the game, which is the state of one descent and all that happens in it. It is what the other scripts of the game meet in (the Mediator pattern): each asks the game, and none needs another. Nothing in it reads a key or draws. A game takes no hero for granted: it keeps a list of them, the monsters are against whoever is in it, time is the turn loop's rounds, and with no hero at all the creatures live by themselves. |
 | `core/rules.nox` | The numbers the rules count with, in one place. |
 | `core/texts.nox` | The texts the player reads: named by a path, with a `{name}` where a value goes, found in the language in use and put into words. The tables of content take their names and descriptions from it (`texts.dress`). |
 | `languages/english.nox`, `languages/hungarian.nox` | A language each: every text in it, and its grammar (English: the article, the plural, the verb another does; Hungarian: the endings of names, the article, the forms of verbs, rules with their exceptions as data). |
@@ -233,7 +234,7 @@ or room is an entry there.
 | `STYLES`, `MOODS`, `STREWN`, `DECOR` | `core/level.nox` | How a quarter is built; the numbers a level's mood changes, and which breeds are likelier there; what stands about; what is only to be seen. |
 | `COMMANDS`, `INPUTS` | `outputs/ui.nox` | A command of the map; how the screen is laid out for keys, touch or a controller. |
 | `DEFAULTS` | `inputs/bindings.nox` | What is pressed for a command, on each device and where the press comes. |
-| `COMMANDS`, `PILOTS` | `core/play.nox` | What the hero may be asked to do, each a name and its values in plain data: what an input sends through the game's world, what a saved game is a list of, and what a replay plays again. `PILOTS` says what those do that set the hero to act by itself (explore, travel, run, fight). |
+| `COMMANDS`, `PILOTS` | `core/player.nox` | What the hero may be asked to do, each a name and its values in plain data: what an input sends through the game's world, what a saved game is a list of, and what a replay plays again. `PILOTS` says what those do that set the hero to act by itself (explore, travel, run, fight). |
 
 ## Colours and pictures
 

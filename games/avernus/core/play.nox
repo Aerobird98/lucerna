@@ -1,4 +1,4 @@
-// The play of Avernus: the hero, and the game, which is the state of one
+// The play of Avernus: the game, which is the state of one
 // descent and all that happens in it (what an action does, what a level
 // holds, light and sight, saving and the record that plays it again).
 // main.nox makes a game of this and puts it on the screen; nothing here
@@ -9,7 +9,6 @@ import turn;
 import core.level;
 import core.lights;
 import core.log;
-import core.actions;
 import core.autopilot;
 import core.tactics;
 import core.monsters;
@@ -26,6 +25,7 @@ import core.events;
 import core.deeds as _deeds;  // Only for what it listens to: the deeds count what happens.
 import core.texts;
 import core.invariants;
+import core.player;
 
 def LEVEL_WIDTH = rules.levels.width;    // A level can be any size (odd, for the
 def LEVEL_HEIGHT = rules.levels.height;  // generator); the view follows the hero
@@ -90,219 +90,6 @@ fun known() {
   return found;
 }
 def KNOWN = known();
-
-// What the hero may be asked to do, each a finished decision in plain
-// data (the Command pattern): a name and the values of its params, in
-// order. It is the one form of an order outside the game: an input sends
-// it through the game's world (lib/world.nox), a saved game is a list of
-// them (see saver.nox), and a replay plays them again. `slot` is a place
-// in the backpack; the `target` of `use` is nil, ["cell", x, y] or
-// ["item", slot].
-def COMMANDS = [
-  walk = ["dx", "dy", "careful"],
-  rest = [],
-  search = ["strength"],
-  descend = [],
-  open = ["x", "y"],
-  drop = ["slot"],
-  throw = ["slot", "x", "y"],
-  use = ["slot", "target"],
-  move = ["key", "x", "y"],
-  slot = ["key", "instead"],
-  // And what sets the hero to act by itself, a step a turn until it is
-  // done or disturbed (autopilot.nox): these are not recorded, the steps
-  // they lead to are.
-  stop = [],
-  explore = [],
-  auto = [],
-  recover = [],
-  run = ["dx", "dy"],
-  travel = ["x", "y"],
-  stairs = [],
-  fight = ["x", "y"]
-];
-
-// What each of the commands that are no single action does: given the
-// game and the values, it says whether it fits. Another is an entry here
-// and a line of COMMANDS.
-def PILOTS = [
-  stop = fun(game, values) {
-    game.hero.pilot = nil;
-    return true;
-  },
-  explore = fun(game, values) {
-    game->autopilot(autopilot.Explore());
-    return true;
-  },
-  auto = fun(game, values) {
-    game->auto();
-    return true;
-  },
-  // Rests until it is healed.
-  recover = fun(game, values) {
-    game->autopilot(autopilot.Rest());
-    return true;
-  },
-  run = fun(game, values) {
-    game->autopilot(autopilot.Run(values[0], values[1]));
-    return true;
-  },
-  // Walks to a cell by the way the hero knows. With an enemy in sight
-  // there is no travelling: a step at a time.
-  travel = fun(game, values) {
-    var hero = game.hero;
-    var map = game.level;
-    if type(values[0]) != "number" or type(values[1]) != "number" or not map->known(values[0], values[1]) { return false; }
-    var path = rl.path(map->knownWay(hero), hero.x, hero.y, values[0], values[1]);
-    if path == nil or #path == 0 { return false; }
-    if game->threat() != nil {
-      hero->command(actions.Walk(path[0][0] - hero.x, path[0][1] - hero.y));
-    } else {
-      game->autopilot(autopilot.Travel(path));
-    }
-    return true;
-  },
-  // Takes the stairs: down them where the hero stands on them, to them
-  // where it knows the way.
-  stairs = fun(game, values) {
-    var hero = game.hero;
-    if game.level->tile(hero.x, hero.y) == level.STAIRS {
-      hero->command(actions.Descend());
-      return true;
-    }
-    var pilot = autopilot.toStairs(game);
-    if pilot == nil { game->say("message.command.noStairs", [=]); } else { game->autopilot(pilot); }
-    return true;
-  },
-  // Fights the creature in sight on a cell.
-  fight = fun(game, values) {
-    var other = game->actorAt(values[0], values[1]);
-    if other == nil or other == game.hero or not game->sees(other) { return false; }
-    game->fight(other);
-    return true;
-  }
-];
-
-// The action a command stands for: [name, values...]; nil if it does not
-// fit the game.
-fun order(command, hero) {
-  if COMMANDS[command[0]] == nil or PILOTS[command[0]] != nil or #command != #COMMANDS[command[0]] + 1 { return nil; }
-  if command[0] == "move" { return moves.Make(command[1], command[2], command[3]); }
-  if command[0] == "slot" { return moves.Slot(command[1], command[2]); }
-  return actions.load(command, hero);
-}
-
-// And the command of an action, as it is recorded.
-fun commandOf(action, hero) {
-  if action is moves.Make { return ["move", action.key, action.x, action.y]; }
-  if action is moves.Slot { return ["slot", action.key, action.instead]; }
-  return actions.save(action, hero) or ["rest"];
-}
-
-// The hero acts on orders: a key, or what the autopilot gives.
-// Where a hero's actions come from is its control: anything with
-// give(action), which takes an order from outside, and next(game, hero),
-// which gives the action to take now, or nil to wait. Keys, a pilot, a
-// tape or another machine: the hero and the turn loop do not know which.
-// This one is the player's. A game played again goes by its tape; else
-// the order given last (a key, a click, a button) comes first, then the
-// step of the autopilot.
-class Played {
-  var order;
-
-  fun give(self, action) { self.order = action; }
-
-  fun next(self, game, hero) {
-    if game.replay != nil { return game->replayed(); }
-    if self.order != nil {
-      var action = self.order;
-      self.order = nil;
-      return action;
-    }
-    if hero.pilot == nil or hero.clock < STEP_TIME { return nil; }
-    hero.clock = 0;
-    var pilot = hero.pilot;
-    // The pilot that plays takes care of the hero's things first, and, as
-    // curious as the hero is, tries what it does not know, by the
-    // monsters' rules; the others leave the pack to the player.
-    if pilot.plays {
-      var use = items.choose(hero);
-      if use == nil { use = items.gamble(hero, false, true, game.whims); }
-      if use != nil { return actions.Use(use, items.target(hero, use)); }
-    }
-    var action = pilot->next(game);
-    // No pilot takes the hero out over a chasm or deep water that it
-    // would come down in before it was across: it stops at the edge.
-    if action is actions.Walk and game->strands(hero, action.dx, action.dy) {
-      game->say("message.float.short", [=]);
-      hero.pilot = nil;
-      return nil;
-    }
-    // Done, unless it handed over to another autopilot.
-    if action == nil and hero.pilot == pilot { hero.pilot = nil; }
-    return action;
-  }
-}
-
-class Hero is stats.Actor {
-  var control;  // Where its actions come from (see Played).
-  var pilot;
-  var clock = 0;
-  var ready = true;  // Whether the hero may act this frame: once a frame.
-
-  fun heroic(self) { return true; }
-  // What the hero is called, as it is said (a line: see texts.line), and
-  // the word for its blow that lands ("hit"), one that does not ("miss")
-  // and one that kills ("kill").
-  fun named(self) { return texts.line("hero.name", [=]); }
-  fun verb(self, how) { return texts.line("hero.%(how)", [=]); }
-  fun ordered(self) { return true; }
-  // An order from outside, for its control.
-  fun command(self, action) { self.control->give(action); }
-  // The same as a command of a single action (see COMMANDS): false if it
-  // does not fit.
-  fun obey(self, name, values) {
-    var action = order([name] .. values, self);
-    if action == nil { return false; }
-    self.control->give(action);
-    return true;
-  }
-
-  // (The breed stays nil: the hero is no kind of monster.)
-  fun init(self) {
-    self.x = 0;
-    self.y = 0;
-    self.hp = rules.hero.hp;
-    self.maxHp = rules.hero.hp;
-    self.accuracy = rules.hero.accuracy;
-    self.defense = rules.hero.defense;
-    self.damage = [rules.hero.damage[0], rules.hero.damage[1]];
-    // The hero's lamp: the light it carries everywhere.
-    self.base = [
-      accuracy = rules.hero.accuracy, damage = [rules.hero.damage[0], rules.hero.damage[1]], defense = rules.hero.defense, speed = turn.NORMAL,
-      curiosity = rules.hero.curiosity, strength = rules.hero.strength, light = rules.hero.light, glow = lights.HERO
-    ];
-    self.curiosity = 0;
-    self.moves = [];
-    self.slots = [];
-    self.control = Played();
-  }
-
-  fun nextAction(self, game) {
-    // A game that has ended has no more turns.
-    if game.won or game.over { return nil; }
-    if stats.held(self) { return actions.Rest(); }
-    if not self.ready { return nil; }
-    game->keep();
-    var action = self.control->next(game, self);
-    if action != nil {
-      self.ready = false;
-      game->recorded(action);
-    }
-    return action;
-  }
-
-}
 
 // Whether a potion holds what it lets out where it is opened (gas, fire,
 // a storm), not what it gives whoever drinks it (Game.release).
@@ -386,7 +173,7 @@ class Game {
   // game to try things out gives it besides (start.items), and the
   // moves it knows from the first (start.moves).
   fun people(self, start) {
-    self.hero = Hero();
+    self.hero = player.Hero();
     self.heroes = [self.hero];
     self.hero.lore = self.lore;
     self->outfit(self.hero, rules.hero.starts);
@@ -1895,7 +1682,7 @@ class Game {
   fun replayed(self) {
     if self.next >= #self.replay { return nil; }
     var saved = self.replay[self.next];
-    var action = order(saved, self.hero);
+    var action = player.order(saved, self.hero);
     if action == nil {
       self->say(if self.watching { "message.game.replayCut" } else { "message.game.cutShort" }, [=]);
       self.replay = self.replay[:self.next];
@@ -1906,7 +1693,7 @@ class Game {
   }
 
   fun recorded(self, action) {
-    self.record->push(commandOf(action, self.hero));
+    self.record->push(player.commandOf(action, self.hero));
     if self.replay == nil and #self.record % SAVE_EVERY == 0 { self->save(); }
   }
 
@@ -2090,8 +1877,8 @@ class Game {
   // Takes a command (see COMMANDS): the hero's next action, or what
   // sets it to act by itself. False if it does not fit the game.
   fun obey(self, name, values) {
-    if COMMANDS[name] == nil or #values != #COMMANDS[name] { return false; }
-    if PILOTS[name] != nil { return PILOTS[name](self, values); }
+    if player.COMMANDS[name] == nil or #values != #player.COMMANDS[name] { return false; }
+    if player.PILOTS[name] != nil { return player.PILOTS[name](self, values); }
     return self.hero->obey(name, values);
   }
 
@@ -2263,5 +2050,5 @@ fun again(seed, start, actions) {
 
 return [
   Game = Game, unwatched = unwatched, again = again, fromSnapshot = fromSnapshot, KNOWN = KNOWN, TABLES = TABLES,
-  VERSION = VERSION, COMMANDS = COMMANDS, order = order, commandOf = commandOf, WATCH_SPEED = WATCH_SPEED
+  VERSION = VERSION, WATCH_SPEED = WATCH_SPEED
 ];
