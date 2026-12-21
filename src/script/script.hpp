@@ -372,14 +372,15 @@ class Script {
     bool profile_ = false;
     const NoxDebugIO *debugIO_ = nullptr;  // The debugger's, from the next load on; null: none.
     std::function<void(const char *)> printer_;
-    bool typed_ = false;
-    bool styled_ = false;
     ErrorHook errorHook_;
     // Errors are told but not kept: the editor's console runs (see
     // console), or a failed script closes (see closing).
     bool aside_ = false;
     bool quit_ = false;
     bool echo_ = true;
+    // How the terminal module's lines are met (see setTerminal).
+    bool typed_ = false;
+    bool styled_ = false;
 };
 
 }  // namespace lucerna
