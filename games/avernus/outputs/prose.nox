@@ -31,6 +31,7 @@
 // play in it (prose_test.nox), and a person may (text.nox).
 import math;
 import core.texts;
+import outputs.wording;
 
 // The steps of the eight ways, by how a line names them.
 def WAYS = [n = [0, -1], ne = [1, -1], e = [1, 0], se = [1, 1], s = [0, 1], sw = [-1, 1], w = [-1, 0], nw = [-1, -1]];
@@ -179,8 +180,8 @@ class Prose {
   }
 
   // Where the hero is and what it knows of around it, as it is to be
-  // told: how deep and how it is (`here`, and `state` if anything is on
-  // it), what there is to go to, each with its number (`named`: [key,
+  // told: how deep and how it is (`here`), what else there is to say of
+  // it and the place (`notes`), what there is to go to, each with its number (`named`: [key,
   // line, moves], the key what it is and where, by which it is known
   // again), and how far each way is free (`ways`). Nil with no hero.
   fun around(self) {
@@ -228,7 +229,10 @@ class Prose {
     };
     return [
       here = texts.fill("prose.here", [depth = place.depth, depths = place.depths, hp = hero.hp, maxHp = hero.maxHp]),
-      state = if #state == 0 { nil } else { texts.fill("prose.state", [state = state->join(", ")]) },
+      // What else there is to say of the hero and the place: what is on
+      // it, what the place is like, and what it hears to be near.
+      notes = (if #state == 0 { [] } else { [texts.fill("prose.state", [state = state->join(", ")])] }) .. [wording.place(w).about] ..
+      (for what, steps in w.facts.near { if steps != nil { texts.get("prose.hears.%(what)") } }),
       named = named,
       ways = if #open == 0 { texts.get("prose.shut") } else { texts.fill("prose.ways", [ways = open->join("; ")]) }
     ];
@@ -239,7 +243,7 @@ class Prose {
     var now = self->around();
     self.last = now;
     if now == nil { return [texts.get("prose.nobody")]; }
-    return [now.here] .. (if now.state == nil { [] } else { [now.state] }) .. (for one in now.named { one.line }) .. [now.ways];
+    return [now.here] .. now.notes .. (for one in now.named { one.line }) .. [now.ways];
   }
 
   // What is around that is not as it was last told (by this or by a
@@ -254,7 +258,9 @@ class Prose {
     if now == nil { return [texts.get("prose.nobody")]; }
     var lines = [];
     if now.here != was.here { lines->push(now.here); }
-    if now.state != nil and now.state != was.state { lines->push(now.state); }
+    for note in now.notes {
+      if not (note in was.notes) { lines->push(note); }
+    }
     var same = "%(for one in now.named { one.key })" == "%(for one in was.named { one.key })";
     for i, one in now.named {
       if not same or (one.moves and one.line != was.named[i].line) { lines->push(one.line); }
@@ -263,22 +269,85 @@ class Prose {
     return lines;
   }
 
-  // What the hero carries, each thing by the number of its place.
+  // What the hero carries, each thing by the number of its place, and
+  // how much that is to carry.
   fun pack(self) {
-    var carried = self.world.facts.pack;
+    var carried = wording.worded(self.world).facts.pack;
     if carried == nil or #carried == 0 { return [texts.get("prose.empty")]; }
-    return for slot, item in carried {
-      texts.fill(if item.using == nil { "prose.carried" } else { "prose.inUse" }, [number = slot, name = item.name, using = if item.using == nil { nil } else { texts.line("pack.%(item.using)", [=]) }])
-    };
+    return (for slot, item in carried { texts.fill("prose.keyed", [key = slot, line = wording.packLine(item)]) }) .. [wording.burden(self.world).line];
   }
 
-  // The moves the hero knows, each by the name a line calls it.
-  fun moves(self) {
-    var known = for move in self.world.facts.moves.all { if move.known { move } };
-    if #known == 0 { return [texts.get("prose.noMoves")]; }
-    return for move in known {
-      texts.fill(if move.wait > 0 { "prose.moveWaits" } else { "prose.move" }, [key = move.key, name = move.name, about = move.about, wait = move.wait])
+  // One thing of the pack, by the number of its place: what it is,
+  // what is in its place now to read against it, and how it is used.
+  // Nil where the place holds nothing.
+  fun item(self, slot) {
+    var carried = wording.worded(self.world).facts.pack;
+    if type(slot) != "number" or slot < 0 or slot >= #carried or slot != math.floor(slot) { return nil; }
+    var item = carried[slot];
+    // The line that uses it, with what the use asks for: a cell to aim
+    // at, or another thing of the pack to work on.
+    var asks = if item.asks == nil {
+      []
+    } else if item.asks == "cell" {
+      [texts.get("prose.word.at"), texts.get("prose.takes.x")]
+    } else {
+      [texts.get("prose.word.on"), texts.get("prose.takes.slot")]
     };
+    var use = texts.fill("prose.used", [line = ([texts.get("prose.command.use"), "%(slot)"] .. asks)->join(" "), use = texts.get("pack.%(item.use)")]);
+    return [texts.fill("prose.keyed", [key = slot, line = wording.packLine(item)]), item.about] .. (if item.beside == nil { [] } else { [item.beside] }) .. [use];
+  }
+
+  // What the hero is: where it is, what it has on it and what is on it.
+  fun sheet(self) {
+    var w = self.world;
+    if self->hero() == nil { return [texts.get("prose.nobody")]; }
+    var where = wording.place(w);
+    var conditions = for condition in wording.worded(w).facts.self.conditions { texts.fill("side.condition", [name = texts.capital(condition.name), turns = condition.turns]) };
+    return [where.depth, where.about, where.stairs, where.traps] .. wording.hero(w) .. conditions .. (if wording.ready(w) == nil { [] } else { [wording.ready(w)] });
+  }
+
+  // The moves the hero knows or has seen, each by the name a line calls
+  // it, and how many it keeps ready.
+  fun moves(self) {
+    var all = wording.worded(self.world).facts.moves.all;
+    if #all == 0 { return [texts.get("moves.none")]; }
+    return (for move in all { texts.fill("prose.keyed", [key = move.key, line = wording.moveLine(move)]) }) .. [wording.moveSlots(self.world)];
+  }
+
+  // One move, by that name: what it does and how it is made. Nil where
+  // the hero knows of none so called.
+  fun move(self, key) {
+    for move in wording.worded(self.world).facts.moves.all {
+      if move.key == key { return [texts.fill("prose.keyed", [key = move.key, line = wording.moveLine(move)]), move.about, wording.moveState(move)]; }
+    }
+    return nil;
+  }
+
+  // The kinds of things there are to know, each by its number, those
+  // not known marked; and one of them: what it does, if that is known.
+  fun kinds(self) {
+    var all = wording.worded(self.world).facts.kinds;
+    return [wording.kindsKnown(self.world)] .. (for i, one in all {
+      texts.fill("prose.keyed", [key = i, line = if one.known { one.name } else { texts.fill("prose.dim", [line = one.name]) }])
+    });
+  }
+  fun kind(self, number) {
+    var all = wording.worded(self.world).facts.kinds;
+    if type(number) != "number" or number < 0 or number >= #all or number != math.floor(number) { return nil; }
+    return [texts.capital(all[number].name), wording.kindSays(all[number])];
+  }
+
+  // All that was said in the game, oldest first.
+  fun log(self) {
+    return for line in wording.worded(self.world).facts.said { wording.logLine(line, fun(place) { return "%(place)"; }) };
+  }
+
+  // How the game ended, with its numbers and the deeds done in it.
+  fun ending(self) {
+    var end = wording.end(self.world);
+    var deeds = [];
+    for deed in end.deeds { deeds ..= deed; }
+    return end.head .. end.sum .. (if #deeds == 0 { [] } else { [texts.get("ending.deeds")] .. deeds });
   }
 
   // A command as a line names it, with what it takes.

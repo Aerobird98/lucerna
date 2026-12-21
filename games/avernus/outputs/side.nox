@@ -8,13 +8,7 @@ import core.texts;
 import core.rules;
 import outputs.layout;
 import outputs.widgets;
-
-// The facts and the things of a world as they read: every line in them
-// put into words (the world holds lines, and no words of any language),
-// once for each state of the world and each language.
-fun worded(world) {
-  return world->read("words.%(texts.language())", fun(known) { return [facts = texts.words(known.facts), things = texts.words(known.things)]; });
-}
+import outputs.wording;
 
 // The name of a command, the shorter one where it has one, and what the
 // help says of it: texts under "command" by its id.
@@ -36,7 +30,7 @@ fun sideCommands(world) {
     if not (if layout.arranged().touch { command.hand } else { command.side }) { continue; }
     out->push([commandLabel(command), widgets.does(command.id), command.icon, commandShort(command), widgets.hinted("map", command.id, nil), false]);
     if command.id != "moves" { continue; }
-    var ready = worded(world).facts.moves;
+    var ready = wording.worded(world).facts.moves;
     for place in range(rules.moves.slots) {
       var one = nil;
       if ready != nil {
@@ -83,15 +77,12 @@ def TONES = [
 
 // The text of a line of the log (log.nox): how many times it was said is
 // said with it, and a place in the pack is called by its letter.
-fun said(line) {
-  var text = if line.place == nil { line.text } else { line.text->replace("{place}", widgets.label(line.place)) };
-  return if line.count > 1 { texts.fill("screen.times", [text = text, count = line.count]) } else { text };
-}
+fun said(line) { return wording.logLine(line, widgets.label); }
 
 // The newest messages of a log, each broken into lines of the width, as
 // many lines as there are rows; a click shows them all.
 fun latest(world, x, y, width, rows) {
-  var log = worded(world).facts.said;
+  var log = wording.worded(world).facts.said;
   var all = [];
   for line in log[math.max(0, #log - rows):] {
     var tone = TONES[line.kind or "plain"];
@@ -129,7 +120,7 @@ fun entry(pen, look, name, hp, most, fill, empty, key) {
 // What the place is like where the hero stands: the mood of the level,
 // unless it is a plain one, and the style of this part of it.
 fun place(world) {
-  var where = worded(world).facts.place;
+  var where = wording.worded(world).facts.place;
   var words = [];
   if where.mood != "plain" { words->push(texts.get("mood.%(where.mood).name")); }
   if where.style != nil { words->push(texts.get("style.%(where.style).name")); }
@@ -140,7 +131,7 @@ fun place(world) {
 // it opens the sheet of the level.
 fun status(world, pen) {
   var top = pen.y;
-  say(pen, texts.fill("side.depth", [depth = worded(world).facts.place.depth, depths = worded(world).facts.place.depths]), palette.grey3);
+  say(pen, texts.fill("side.depth", [depth = wording.worded(world).facts.place.depth, depths = wording.worded(world).facts.place.depths]), palette.grey3);
   var where = place(world);
   if where != "" { say(pen, texts.capital(where), palette.grey2); }
   for row in range(top, pen.y) { widgets.area(pen.x, row, pen.inner, "sheet:level"); }
@@ -149,7 +140,7 @@ fun status(world, pen) {
 // The hero: its entry and, under it as under a monster's, what is on it
 // now. The rest of what it is and wears is on its sheet.
 fun heroPart(world, pen) {
-  var hero = worded(world).facts.self;
+  var hero = wording.worded(world).facts.self;
   if hero == nil { return; }
   var health = looks.health(hero);
   entry(pen, looks.hero(hero), texts.get("side.you"), hero.hp, hero.maxHp, health[2], health[3], "sheet:hero");
@@ -157,12 +148,12 @@ fun heroPart(world, pen) {
     say(pen, texts.fill("side.condition", [name = texts.capital(condition.name), turns = condition.turns]), looks.condition(condition.key));
   }
   if hero.burdened { say(pen, texts.get("side.burdened"), palette.gold3); }
-  if worded(world).facts.swimming { say(pen, texts.get("side.swimming"), palette.blue2); }
+  if wording.worded(world).facts.swimming { say(pen, texts.get("side.swimming"), palette.blue2); }
   if hero.pilot != nil { say(pen, texts.fill("side.pilot", [name = hero.pilot]), palette.indigo2); }
 }
 
 // The monsters in sight, in the order the world has them.
-fun sightedIn(world) { return for thing in worded(world).things { if thing.kind == "monster" and thing.seen { thing } }; }
+fun sightedIn(world) { return for thing in wording.worded(world).things { if thing.kind == "monster" and thing.seen { thing } }; }
 
 // The monsters in sight, as Brogue lists them: as many as fit above the
 // row `under`, each with its conditions in the row under its health.
@@ -281,4 +272,4 @@ fun replayBar(replay, x, y, width) {
   for i in range(bar) { widgets.area(bx + i, y, 1, "seek:%(math.round(all * (i + 0.5) / bar))"); }
 }
 
-return [replayCommands = replayCommands, sideCommands = sideCommands, replayBar = replayBar, latest = latest, parts = parts, TONES = TONES, commandAbout = commandAbout, commandShort = commandShort, said = said, sightedIn = sightedIn, worded = worded];
+return [replayCommands = replayCommands, sideCommands = sideCommands, replayBar = replayBar, latest = latest, parts = parts, TONES = TONES, commandAbout = commandAbout, commandShort = commandShort, said = said, sightedIn = sightedIn];
