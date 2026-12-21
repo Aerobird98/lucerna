@@ -323,6 +323,38 @@ fun testACellIsSaidByAWayAndItsSteps() {
   assert(table->say("w") == nil and hero.x == from - 1, "a way alone is no step: %(state(table.game))");
 }
 
+// A way is typed as it is said or by its short name, and with its steps
+// it is a walk that far, where the way is known to be free that far.
+fun testAWayIsTypedAsItIsSaid() {
+  var made = room();
+  made.level->setTile(made.hero.x, made.hero.y - 3, level.WALL);
+  made->look();
+  var table = Table(made);
+  var hero = table.game.hero;
+  var from = hero.x;
+  assert(table.told->ask("east 2") == nil and table.told->ask("walk e 2") == nil, "a way and its steps were not taken");
+  var sent = table.known.world->take();
+  assert(sent[0].name == "travel" and "%(sent[0].values)" == "%([hero.x + 2, hero.y])" and "%(sent[1].values)" == "%(sent[0].values)", "the steps are no walk that far: %(sent)");
+  var far = table.told->ask("north 9");
+  assert(far == "The way is free only 2 north." and #table.known.world->take() == 0, "a walk farther than the way is free was taken: %(far)");
+  texts.use("hu");
+  var said = table.told->ask("eszak 9");
+  texts.use("en");
+  assert(said == "Csak 2 lépés szabad észak felé.", "the way is not typed as it is said in Hungarian: %(said)");
+  assert(table->say("west") == nil and hero.x == from - 1, "the name of a way is no step: %(state(table.game))");
+}
+
+// A door the hero walks into opens, which the screens show and sound:
+// here it is said.
+fun testADoorOpenedIsSaid() {
+  var made = room();
+  made.level->setTile(made.hero.x + 1, made.hero.y, level.DOOR);
+  made->look();
+  var table = Table(made);
+  table.told->heard();
+  assert(table->say("e") == nil and "You open the door." in table.told->heard(), "a door opened with no word of it: %(state(table.game))");
+}
+
 // A look numbers the places worth going to and says how far each way is
 // free, with no cell's numbers in it.
 fun testALookNumbersThePlacesAndSaysHowFarTheWaysAreFree() {
