@@ -10,7 +10,7 @@ replays). Left out, it is avernus.save in the game's folder of the user
 ~/.local/share/Lucerna/avernus on Linux, ~/Library/Application
 Support/Lucerna/avernus on macOS).
 
-It writes games/avernus/bug_NAME_test.nox, whose test plays the game's
+It writes games/avernus/tests/bug_NAME_test.nox, whose test plays the game's
 actions again with play.again and fails on the error the game met, until
 it is fixed. ctest, lucerna --test and the Testing view run it; Debug
 Test stops at its breakpoints. What else should hold at the end can be
@@ -64,7 +64,7 @@ def test(saved, source):
         "// A game kept to play again (tools/bug.py, from %s): it plays to its" % os.path.basename(source),
         "// last action without an error. Asserts below the replay say what else",
         "// must hold at its end.",
-        "import play;",
+        "import core.play;",
         "",
         "def VERSION = %s;" % literal(saved["version"]),
         "def SEED = %s;" % literal(saved["seed"]),
@@ -99,7 +99,7 @@ def main():
     except (OSError, ValueError, KeyError, TypeError) as error:
         print("bug.py: %s: %s" % (source, error), file=sys.stderr)
         return 1
-    target = os.path.join(GAME, "bug_%s_test.nox" % sys.argv[1])
+    target = os.path.join(GAME, "tests", "bug_%s_test.nox" % sys.argv[1])
     with open(target, "w", encoding="utf-8", newline="\n") as file:
         file.write(text)
     print("%s: %d actions, version %s" % (os.path.relpath(target), len(saved["actions"]), saved["version"]))

@@ -32,7 +32,7 @@ is named with an underscore: `import deeds as _deeds;`.
 The scripts of the game's `tools` folder count as users. Their own
 mistakes are not reported, as they are pieces put into another script. A
 module that only returns a table (no variable, no function, such as
-`palette.nox`) counts as used as a whole, and so does one that a script
+`outputs/palette.nox`) counts as used as a whole, and so does one that a script
 hands on as a value. A test that walks a whole module does not count as
 using all of it.
 
@@ -127,16 +127,17 @@ reader of the screen. Avernus has one ([its README](../games/avernus/README.md#i
 
 ## Tests
 
-A game's tests lie beside its scripts, named `*_test.nox`. Each function
+A game's tests are in its `tests` folder (or beside its scripts), named
+`*_test.nox`; one in `tests` imports the game's modules as `main.nox` does. Each function
 whose name starts with `test` is one test. Avernus's are an example:
-`games/avernus/play_test.nox` checks that the same seed plays the same
+`games/avernus/tests/play_test.nox` checks that the same seed plays the same
 game, and that its recorded actions, which a saved game is, play it again.
 The tests of the engine's library are in `tests/lib/`. `lucerna pack`
 leaves tests out, and ctest runs every one of them.
 
 ```
-lucerna --test games/avernus/level_test.nox
-lucerna --test games/avernus/level_test.nox:testTheStairsCanBeReached
+lucerna --test games/avernus/tests/level_test.nox
+lucerna --test games/avernus/tests/level_test.nox:testTheStairsCanBeReached
 ```
 
 runs them as `nox -t` does (see Nox's

@@ -1,0 +1,551 @@
+// A whole game: the same for the same seed, made again by its recorded
+// actions (which is how a saved game is loaded), and the rules of what
+// befalls whom.
+import core.play;
+import core.items;
+import core.terrain;
+import core.stats;
+import core.level;
+import core.monsters;
+import core.actions;
+import core.events;
+import rl;
+import core.rules;
+import core.texts;
+
+// Plays a game unwatched for so many frames, or to its end.
+fun played(game, frames) {
+  for i in range(frames) {
+    if game.over or game.won { break; }
+    if game.hero.pilot == nil { game->auto(); }
+    game->step(10, true);
+  }
+  return game;
+}
+
+// What tells two games apart.
+fun state(game) {
+  var hero = game.hero;
+  return "depth %(game.level.depth) round %(game.loop.rounds) at %(hero.x),%(hero.y) hp %(hero.hp) turns %(hero.turns) monsters %(#game.monsters) actions %(#game.record)" ;
+}
+
+fun testTheSameSeedPlaysTheSameGame() {
+  var one = played(play.unwatched(11, nil), 400);
+  var two = played(play.unwatched(11, nil), 400);
+  assert(#one.record > 20, "the autopilot hardly played: %(state(one))");
+  assert(state(one) == state(two), "%(state(one)) / %(state(two))");
+}
+
+fun testTheActionsMakeTheGameAgain() {
+  // Long enough to go down the stairs once.
+  var first = played(play.unwatched(23, nil), 5000);
+  assert(first.level.depth > 1, "the game stayed on the first level: %(state(first))");
+  var again = play.again(23, nil, first.record);
+  assert(state(again) == state(first), "replayed %(state(again)), played %(state(first))");
+}
+
+fun testAGameToTryThingsOutStartsAsAsked() {
+  var game = play.Game(5, [depth = 3, items = ["healing"]]);
+  game.simulated = true;
+  assert(game.level.depth == 3);
+  var has = false;
+  for item in game.hero.backpack {
+    if item.key == "healing" { has = true; }
+  }
+  assert(has, "no potion of healing in the pack");
+}
+
+fun testHealingHealsOnlyTheHurt() {
+  var game = play.unwatched(3, nil);
+  var hero = game.hero;
+  hero.hp = 10;
+  game->befall(hero, [heal = 5]);
+  assert(hero.hp == 15, "hp %(hero.hp)");
+  game->befall(hero, [heal = "all"]);
+  assert(hero.hp == hero.maxHp, "hp %(hero.hp) of %(hero.maxHp)");
+  game->befall(hero, [heal = 5]);
+  assert(hero.hp == hero.maxHp, "healed past the most");
+}
+
+fun testEveryKindOfItemCanBeMade() {
+  for key, kind in items.KINDS {
+    var item = items.Item(key);
+    assert(item.kind == kind, key);
+  }
+}
+
+fun testPotionsOfAKindStackAndGoOneAtATime() {
+  var game = play.unwatched(3, nil);
+  var hero = game.hero;
+  var before = #hero.backpack;
+  var load = hero.load;
+  var heap = game->give(hero, items.Item("healing"));
+  assert(game->give(hero, items.Item("healing")) == heap, "a second heap");
+  assert(#hero.backpack == before + 1 and heap.count == 2, "count %(heap.count)");
+  assert(hero.load > load + items.weightOf(items.Item("healing")), "weighs as one");
+  var one = game->part(hero, heap);
+  assert(heap.count == 1 and one.count == 1 and heap in hero.backpack, "parted");
+  game->part(hero, heap);
+  assert(not (heap in hero.backpack), "the last is not gone");
+}
+
+fun testAWandsChargesAreNotAHeap() {
+  var game = play.unwatched(3, nil);
+  var first = game->give(game.hero, items.Item("slowwand"));
+  var second = game->give(game.hero, items.Item("slowwand"));
+  assert(first != second, "wands stacked");
+}
+
+fun testFireBurnsAScrollAndBurstsAPotionOneAtATime() {
+  var game = play.unwatched(3, nil);
+  var hero = game.hero;
+  var scroll = items.Item("identify");
+  game->place(scroll, hero.x, hero.y);
+  terrain.scorch(game, scroll.x, scroll.y);
+  assert(not (scroll in game.items), "the scroll lies there still");
+  var potions = items.Item("healing");
+  potions.count = 2;
+  game->place(potions, hero.x, hero.y);
+  terrain.scorch(game, potions.x, potions.y);
+  assert(potions in game.items and potions.count == 1, "count %(potions.count)");
+}
+
+fun testAcidWeakensAndWhatIsInHandComesOff() {
+  var game = play.unwatched(3, nil);
+  var hero = game.hero;
+  var weapon = hero.weapon;
+  var enchant = weapon.enchant;
+  terrain.corrode(game, hero, weapon);
+  assert(weapon.enchant == enchant - 1, "enchant %(weapon.enchant)");
+  game->use(hero, weapon, nil);
+  assert(hero.weapon == nil and weapon in hero.backpack, "still in hand");
+  assert(hero.damage[0] == hero.base.damage[0] and hero.damage[1] == hero.base.damage[1], "not bare hands");
+}
+
+fun testWaterPutsOutFireAndKeepsItOff() {
+  var game = play.unwatched(3, nil);
+  var hero = game.hero;
+  terrain.catch(game, hero);
+  assert(stats.has(hero, "burning"), "the hero did not catch fire");
+  terrain.wash(game, hero);
+  assert(not stats.has(hero, "burning") and stats.has(hero, "wet"), "not put out, or not wet");
+  terrain.catch(game, hero);
+  assert(not stats.has(hero, "burning"), "a wet hero caught fire");
+}
+
+fun testLightningRunsThroughWater() {
+  var game = play.unwatched(3, nil);
+  var hero = game.hero;
+  for dx in range(4) { game.level->setTile(hero.x + dx, hero.y, level.WATER); }
+  var monster = game.monsters[0];
+  monster.x = hero.x + 3;
+  monster.y = hero.y;
+  monster.hp = 100;
+  hero.hp = 100;
+  terrain.discharge(game, nil, hero.x, hero.y, 0);
+  assert(monster.hp < 100, "the water did not carry it");
+  assert(hero.hp < 100, "it spared the hero standing in it");
+}
+
+fun testLightningSetsOffSwampGas() {
+  var game = play.unwatched(3, nil);
+  var hero = game.hero;
+  var i = terrain.index(game.level, hero.x, hero.y);
+  terrain.release(game, "methane", hero.x, hero.y, 100);
+  assert(game.level.gas[i] != nil, "no gas let out");
+  terrain.spark(game, hero.x, hero.y, true);
+  assert(game.level.gas[i] == nil or game.level.gas[i].kind != "methane", "the gas is still there");
+}
+
+// An eel in deep water beside the hero, under it.
+fun eel(game, breed) {
+  var hero = game.hero;
+  game.level->setTile(hero.x + 1, hero.y, level.DEEP);
+  var eel = monsters.Monster(monsters.BREEDS[breed], hero.x + 1, hero.y);
+  eel.submerged = true;
+  game->add(eel);
+  return eel;
+}
+
+fun testAnEelUnderWaterIsNotSeenNorReached() {
+  var game = play.unwatched(3, nil);
+  var hero = game.hero;
+  var under = eel(game, "eel");
+  assert(not game->sees(under), "seen under the water");
+  assert(#game->flight(hero, hero.x + 3, hero.y, false, nil).hits == 0, "a throw met it");
+  actions.Walk(1, 0)->perform(game, hero);
+  assert(under.hp == under.maxHp, "a blow reached it");
+  actions.Attack(hero)->perform(game, under);
+  assert(not under.submerged and game->sees(under), "it did not come up to bite");
+}
+
+fun testLightningDoesNoHarmToAnElectricEel() {
+  var game = play.unwatched(3, nil);
+  var under = eel(game, "electriceel");
+  terrain.discharge(game, nil, under.x, under.y, 0);
+  assert(under.hp == under.maxHp, "hp %(under.hp)");
+}
+
+fun testABlastBreaksBarrelsAndHurlsWhomItHits() {
+  var game = play.unwatched(3, nil);
+  var hero = game.hero;
+  var map = game.level;
+  hero.hp = 100;
+  for dx in range(-2, 3) { map->setTile(hero.x + dx, hero.y, level.FLOOR); }
+  map->setTile(hero.x + 1, hero.y, level.BARREL);
+  terrain.release(game, "methane", hero.x - 1, hero.y, 2);
+  terrain.release(game, "methane", hero.x, hero.y, 2);
+  var x = hero.x;
+  terrain.explode(game, terrain.index(map, hero.x - 1, hero.y));
+  assert(hero.x == x + 1, "not hurled: %(hero.x - x)");
+  assert(map->tile(x + 1, hero.y) != level.BARREL, "the barrel stands");
+}
+
+fun testFireMakesSporesFlareUp() {
+  var game = play.unwatched(3, nil);
+  var hero = game.hero;
+  var map = game.level;
+  map->setTile(hero.x + 1, hero.y, level.FLOOR);
+  var i = terrain.index(map, hero.x + 1, hero.y);
+  terrain.release(game, "spores", hero.x + 1, hero.y, 5);
+  terrain.ignite(game, hero.x, hero.y);
+  terrain.burn(game);
+  assert(map.gas[i] == nil and map.fire[i] != nil, "the spores did not flare up");
+}
+
+// A bat over a chasm, beside the hero.
+fun bat(game) {
+  var hero = game.hero;
+  game.level->setTile(hero.x + 1, hero.y, level.CHASM);
+  var bat = monsters.Monster(monsters.BREEDS.bat, hero.x + 1, hero.y);
+  game->add(bat);
+  return bat;
+}
+
+fun testWhatABreedIsBornWithLastsTillPutOut() {
+  var game = play.unwatched(3, nil);
+  var flier = bat(game);
+  for i in range(100) { stats.tick(game, flier); }
+  assert(flier->floats(), "the bat came down by itself");
+  game->bestow(flier, "weighted", 10);
+  assert(not flier->floats(), "the weighted bat floats");
+  assert(flier.away or not flier->alive(), "the bat did not fall");
+}
+
+fun testTheWeightedAreNotHurled() {
+  var game = play.unwatched(3, nil);
+  var hero = game.hero;
+  for dx in range(-3, 1) { game.level->setTile(hero.x + dx, hero.y, level.FLOOR); }
+  stats.afflict(hero, "weighted", 10);
+  var x = hero.x;
+  game->drag(hero, [x = hero.x + 1, y = hero.y], false, 3);
+  assert(hero.x == x, "hurled %(x - hero.x)");
+}
+
+// A corridor walled in on every side, five cells of chasm across it.
+fun gap(game) {
+  var map = game.level;
+  var hero = game.hero;
+  hero.x = 5;
+  hero.y = 5;
+  for x in range(4, 13) {
+    for y in range(4, 7) {
+      map->setTile(x, y, if y != 5 or x == 4 or x == 12 { level.WALL } else if x >= 6 and x <= 10 { level.CHASM } else { level.FLOOR });
+      map->remember(x, y);
+    }
+  }
+  return map;
+}
+
+fun testThePilotFloatsOnlyWhereItGetsAcross() {
+  var game = play.unwatched(3, nil);
+  var hero = game.hero;
+  var map = gap(game);
+  stats.afflict(hero, "floating", 3);
+  var path = rl.path(map->knownWay(hero), hero.x, hero.y, 11, 5);
+  assert(path == nil or #path == 0, "a way across in 3 turns");
+  stats.afflict(hero, "floating", 30);
+  path = rl.path(map->knownWay(hero), hero.x, hero.y, 11, 5);
+  assert(path != nil and #path == 6, "no way across in 30 turns");
+  // Out over the middle, it stops short of what it cannot cross.
+  stats.cure(hero, "floating");
+  stats.afflict(hero, "floating", 2);
+  hero.x = 8;
+  assert(game->strands(hero, 1, 0), "it would go on");
+  stats.cure(hero, "floating");
+  stats.afflict(hero, "floating", 4);
+  assert(not game->strands(hero, 1, 0), "it would stop");
+}
+
+fun testAReplayThatDoesNotFitEndsWhereItStops() {
+  // A drop of the 99th thing of the pack cannot be: the replay ends
+  // before it, and keeps what was played to be watched and sought in.
+  for watching in [false, true] {
+    var game = play.unwatched(3, nil);
+    game.replay = [["rest"], ["rest"], ["drop", 99], ["rest"]];
+    game.watching = watching;
+    game.restoring = not watching;
+    for i in range(200) {
+      if game.next >= #game.replay and game.loop->waiting() { break; }
+      game->step(10, true);
+    }
+    assert(game.replay != nil and #game.replay == 2, "the replay is %(game.replay)");
+    assert(game.next == 2 and #game.record == 2, "next %(game.next), record %(#game.record)");
+  }
+}
+
+fun testAGameFromASnapshotIsNotRestoredNorWatched() {
+  // A snapshot taken while a saved game was restored: a replay that
+  // went back to it restored itself, and lost its actions.
+  var first = play.unwatched(3, nil);
+  for i in range(400) {
+    if #first.record >= 30 and first.loop->waiting() { break; }
+    if first.hero.pilot == nil { first->auto(); }
+    first->step(10, true);
+  }
+  var game = play.unwatched(3, nil);
+  game.replay = first.record;
+  game.restoring = true;
+  for i in range(400) {
+    if game.next >= 20 and game.loop->waiting() { break; }
+    game->step(10, true);
+  }
+  var again = play.fromSnapshot(game->snapshot(), first.record);
+  assert(not again.restoring and not again.watching and again.seek == nil, "restoring %(again.restoring), watching %(again.watching)");
+  assert(again.next == game.next and #again.record == game.next, "next %(again.next) of %(game.next)");
+}
+
+// The log keeps as many messages as the rules say (rules.pace.messages),
+// the newest of them; the same again counts on the last.
+fun testTheLogKeepsAsManyAsTheRulesSay() {
+  var log = play.unwatched(3, nil).log;
+  var kept = rules.pace.messages;
+  for i in range(kept + 5) { log->note(texts.line("message.game.descend", [depth = i]), nil, nil); }
+  assert(#log.lines == kept, "the log keeps %(#log.lines) messages of %(kept)");
+  assert(log.lines[-1].line.values.depth == kept + 4, "the newest message is %(texts.say(log.lines[-1].line))");
+  log->note(texts.line("message.game.descend", [depth = kept + 4]), nil, nil);
+  assert(#log.lines == kept and log.lines[-1].count == 2, "a message said again is a line of its own");
+}
+
+// What an actor sets out with goes to its place (Game.outfit): the hero's
+// is what the rules say, a bow is ready with its arrows in the quiver.
+fun testWhatAnActorSetsOutWithIsReady() {
+  var game = play.unwatched(3, nil);
+  var hero = game.hero;
+  assert(#hero.backpack == #rules.hero.starts, "the hero sets out with %(#hero.backpack) things");
+  for i, start in rules.hero.starts { assert(hero.backpack[i].key == start[0], "the hero sets out with %(hero.backpack[i].key)"); }
+  assert(hero.weapon != nil and hero.armour != nil, "the hero's weapon and armour are not on");
+  for item in hero.backpack { assert(item.revealed == true, "the hero does not know its own %(item.key)"); }
+  game->outfit(hero, [["shortbow", 1], ["arrows", 8]]);
+  assert(hero.ranged != nil and hero.ranged.key == "shortbow", "the bow is not ready");
+  assert(hero.quiver != nil and hero.quiver.count == 8, "the arrows are not in the quiver");
+  assert(hero.weapon.key == rules.hero.starts[0][0], "the bow took the hand");
+}
+
+fun testACommandIsTheActionAndBack() {
+  var game = play.unwatched(5, nil);
+  var hero = game.hero;
+  // Every action that is recorded is a command the game describes, with
+  // as many values as it says; and the command makes the action again.
+  var item = hero.backpack[0];
+  var all = [
+    actions.Walk(1, 0), actions.Rest(), actions.Search(2), actions.Descend(), actions.Drop(item), actions.Throw(item, 3, 4),
+    actions.Use(item, nil), actions.Use(item, [3, 4]), actions.Use(item, item)
+  ];
+  for action in all {
+    var command = play.commandOf(action, hero);
+    assert(play.COMMANDS[command[0]] != nil, "no such command: %(command[0])");
+    assert(#command == #play.COMMANDS[command[0]] + 1, "%(command[0]) has other values than it says");
+    var again = play.order(command, hero);
+    assert(again != nil, "%(command[0]) makes no action");
+    assert("%(play.commandOf(again, hero))" == "%(command)", "%(command[0]) came back another");
+  }
+}
+
+fun testTheHeroObeysOnlyWhatFits() {
+  var game = play.unwatched(5, nil);
+  var hero = game.hero;
+  assert(not hero->obey("dance", []), "an unknown command was taken");
+  assert(not hero->obey("walk", [1]), "a command short of values was taken");
+  assert(not hero->obey("drop", [99]), "a thing not in the pack was dropped");
+  assert(hero->obey("walk", [1, 0, false]), "a step was refused");
+  assert(hero.control.order is actions.Walk, "the order is not the step");
+}
+
+fun testWhatCannotBeDoneSaysWhy() {
+  var game = play.unwatched(3, nil);
+  var hero = game.hero;
+  game->outfit(hero, [["shortbow", 1], ["arrows", 8], ["firebolt", 1]]);
+  var why = fun(result) { return if result.ok { nil } else { result.why.key }; };
+  assert(why(game->throw(hero, hero.backpack[-1], hero.x, hero.y)) == "message.command.where", "a thing was thrown at the hero's own cell");
+  var charges = hero.backpack[-1].charges;
+  assert(why(game->use(hero, hero.backpack[-1], [hero.x, hero.y])) == "message.command.where", "a staff was aimed at the hero's own cell");
+  assert(hero.backpack[-1].charges == charges and hero.backpack[-1].key == "firebolt", "a use refused cost a charge");
+}
+
+// What is not a word of the language in a line: a number, a sign and a
+// number ("+1"), the place of a thing left to whoever shows it, nothing,
+// and the made-up title of a scroll.
+fun wordless(value, titles) {
+  if type(value) == "number" or value == "" or value == "{place}" or value in titles { return true; }
+  if type(value) != "string" { return false; }
+  var digits = if value[0] == "+" or value[0] == "-" { value[1:] } else { value };
+  return #digits > 0 and #(for c in digits { if c < "0" or c > "9" { c } }) == 0;
+}
+
+// The words a line carries that the language did not give it: a line
+// says paths and values, and a name among the values is a line too.
+fun words(line, titles) {
+  var found = [];
+  for name, value in line.values {
+    if type(value) == "map" and value.key != nil { found ..= words(value, titles); } else if not wordless(value, titles) { found->push("%(line.key) %(name) = %(value)"); }
+  }
+  if line.then != nil { found ..= words(line.then, titles); }
+  return found;
+}
+
+fun testNoLineSaidCarriesWords() {
+  var said = [];
+  events.listen(fun(game, what, actor, about) { if what == "says" { said->push(about.line); } });
+  var found = [=];
+  var keys = [=];
+  for seed in [3, 5, 8] {
+    var game = played(play.unwatched(seed, nil), 4000);
+    var titles = for key, look in game.lore.looks { look };
+    for line in said {
+      keys[line.key] = true;
+      for word in words(line, titles) { found[word] = true; }
+    }
+    said = [];
+  }
+  assert(#keys > 40, "the games said little: %(#keys) kinds of lines");
+  assert(#found == 0, "lines carry words of their own: %(found->keys())");
+}
+
+// The same line reads in the language it is read in: a name in it is
+// said by its path, and takes its form and its capital where it stands.
+fun testALineIsPutIntoWordsWhenRead() {
+  var goblin = texts.line("monster.goblin.name", [=]);
+  assert(texts.say(texts.the(goblin)) == "the goblin" and texts.say(texts.a(goblin)) == "a goblin" and texts.say(texts.many(goblin)) == "goblins", "the forms of a name");
+  assert(texts.say(texts.a(texts.line("monster.archer.name", [=]))) == "a goblin archer" and texts.say(texts.a(texts.line("monster.eel.name", [=]))) == "an eel", "the article of a name");
+  var line = texts.line("message.wakes", [monster = texts.the(goblin)]);
+  assert(texts.say(line) == texts.fill("message.wakes", [Monster = "The goblin"]), "a name that begins a sentence: %(texts.say(line))");
+  var both = texts.chain([texts.line("message.hiss", [=]), nil, texts.line("message.game.back", [=])]);
+  assert(texts.say(both) == texts.sentences([texts.get("message.hiss"), texts.get("message.game.back")]), "lines said in one breath");
+  // And what a table of content wears is said by where its words are.
+  for key, kind in stats.CONDITIONS { if kind.cause != nil { assert(texts.say(texts.word(kind, "cause")) == kind.cause, "the cause of %(key)"); } }
+  assert(texts.tone(texts.line("message.altar.fire", [=])) == "danger" and texts.tone(texts.line("message.hiss", [=])) == nil, "the tone of a line is its text's");
+}
+
+// A thing that slays a breed is named by the breed's name, not its key.
+fun testAThingOfSlayingNamesItsBreed() {
+  var game = play.unwatched(3, nil);
+  var blade = items.Item("sword");
+  blade.suffix = "slaying";
+  blade.slays = "archer";
+  blade.revealed = true;
+  assert(blade->name(game.lore)->find("goblin archer slaying") != nil, "the blade is called %(blade->name(game.lore))");
+  assert(texts.say(blade->describe(game.lore, 12))->find("a goblin archer") != nil, "the blade is said to be: %(texts.say(blade->describe(game.lore, 12)))");
+}
+
+// A step into what stands there: not taken, with the reason, or another
+// action in its place (a barricade broken down, a fall).
+fun testAStepMeetsWhatStandsInItsWay() {
+  var game = play.unwatched(3, nil);
+  var hero = game.hero;
+  var x = hero.x + 1;
+  var y = hero.y;
+  var walk = fun(careful) {
+    var step = actions.Walk(1, 0);
+    step.careful = careful;
+    return step->perform(game, hero);
+  };
+  for pair in [
+    [level.STATUE, "message.walk.statue"], [level.SHRUB, "message.walk.shrub"], [level.TABLE, "message.walk.table"],
+    [level.OPEN_CHEST, "message.walk.chest"], [level.BARRICADE, "message.walk.barricade"]
+  ] {
+    game.level->setTile(x, y, pair[0]);
+    var result = walk(false);
+    assert(not result.ok and result.why.key == pair[1], "a step into %(pair[1]) is taken");
+  }
+  // With what breaks it down in the pack, the barricade goes instead.
+  game->outfit(hero, [["pick", 1]]);
+  var broken = walk(false);
+  assert(broken.ok and broken.instead != nil, "the barricade is not broken down");
+  assert(broken.instead->perform(game, hero).ok and game.level->tile(x, y) == level.FLOOR, "the barricade still stands");
+  // A careful step stops at the edge of a chasm; any other goes over it,
+  // and down.
+  game.level->setTile(x, y, level.CHASM);
+  var edge = walk(true);
+  assert(not edge.ok and edge.why.key == "message.walk.chasm", "a careful step went over the edge");
+  var depth = game.level.depth;
+  var over = walk(false);
+  assert(over.ok and over.instead != nil and hero.x == x, "the step over the edge is not a fall");
+  over.instead->perform(game, hero);
+  assert(game.level.depth == depth + 1 or not hero->alive(), "the hero fell nowhere");
+}
+
+// What is in use and is thrown, dropped or used again comes off first;
+// and where every place is taken, a new thing goes in the place of one.
+fun testWhatIsInUseMakesWay() {
+  var game = play.unwatched(3, nil);
+  var hero = game.hero;
+  game->outfit(hero, [["shortbow", 1], ["arrows", 8]]);
+  var arrows = hero.quiver;
+  assert(arrows != nil and game->use(hero, arrows, nil).ok and hero.quiver == nil, "the arrows did not come out of the quiver");
+  assert(game->use(hero, arrows, nil).ok and hero.quiver == arrows, "the arrows did not go back");
+  var blade = hero.weapon;
+  assert(blade != nil and game->throw(hero, blade, hero.x + 1, hero.y).ok, "the weapon in hand was not thrown");
+  assert(hero.weapon == nil and not (blade in hero.backpack), "the weapon thrown is still held");
+  var worn = hero.armour;
+  assert(worn != nil and game->drop(hero, worn).ok and hero.armour == nil and not (worn in hero.backpack), "the armour worn was not dropped");
+  // Rings: as many as there are fingers for, then one for another.
+  game->outfit(hero, for i in range(rules.load.rings + 1) { ["regeneration", 1] });
+  var rings = for item in hero.backpack { if item.kind.category == "ring" { item } };
+  for ring in rings[:rules.load.rings] { assert(game->use(hero, ring, nil).ok, "a ring did not go on"); }
+  var last = rings[rules.load.rings];
+  var none = game->use(hero, last, nil);
+  assert(not none.ok and none.why.key == "message.item.twoRings", "a ring went on with no finger free");
+  assert(game->use(hero, last, rings[0]).ok, "a ring did not go on in the place of another");
+  assert(last in hero.rings and not (rings[0] in hero.rings) and #hero.rings == rules.load.rings and rings[0] in hero.backpack, "the rings did not change places");
+}
+
+// A letter of a language is itself in a text: what counts, cuts and
+// capitals a text sees it as it is written (the screen draws it with a
+// cell of the font: looks.LETTERS).
+fun testALetterWithAnAccentIsOneLetter() {
+  assert(texts.wide("őrző") == 4, "an accented letter is not one cell wide");
+  assert(texts.capital("árnyék") == "Árnyék" and texts.capital("űr") == "Űr" and texts.capital("rat") == "Rat", "the capital of an accented letter is not its own");
+  assert(texts.cut("kő és víz", 2) == "kő");
+}
+
+// A text may name the form a value takes, by the grammar of the
+// language; a form the language has no rule for leaves the text as it is.
+fun testATextNamesTheFormOfAValue() {
+  var bat = texts.line("monster.bat.name", [=]);
+  assert(texts.fill("seen.monster", [name = bat]) == "A bat.", "the text does not give its value the form it names: %(texts.fill("seen.monster", [name = bat]))");
+  assert(texts.fill("seen.monster", [name = texts.line("monster.eel.name", [=])]) == "An eel.");
+  assert(texts.form("goblin", "the") == "the goblin" and texts.form("goblin", "many") == "goblins" and texts.form("goblin", "accusative") == "goblin");
+}
+
+// A tree of facts is put into words whole: every line in it, however
+// deep, and nothing else of it changes.
+fun testFactsArePutIntoWordsWhole() {
+  var bat = texts.name(monsters.BREEDS.bat);
+  var facts = [seen = [[name = bat, hp = 3], [name = texts.the(bat), hp = 4]], depth = 2, said = texts.chain([texts.line("seen.monster", [name = bat]), nil, texts.line("seen.monster", [name = bat])])];
+  var read = texts.words(facts);
+  assert(read.seen[0].name == "bat" and read.seen[1].name == "the bat" and read.seen[1].hp == 4 and read.depth == 2, "the names are not in words: %(read)");
+  assert(read.said == "A bat. A bat.", "lines said in one breath are not: %(read.said)");
+  assert(facts.seen[0].name == bat, "the facts themselves changed");
+  assert(texts.chain([nil]) == nil, "nothing said is a line");
+}
+
+// A thing of immunity names the breed that cannot hurt.
+fun testAThingOfImmunityNamesItsBreed() {
+  var game = play.unwatched(3, nil);
+  var mail = items.Item("leather");
+  mail.suffix = "immunity";
+  mail.slays = "eel";
+  mail.revealed = true;
+  assert(texts.say(mail->describe(game.lore, 12))->find("An eel cannot hurt you.") != nil, "the mail is said to be: %(texts.say(mail->describe(game.lore, 12)))");
+}

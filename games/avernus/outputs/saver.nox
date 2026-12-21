@@ -1,0 +1,197 @@
+// The saver: what keeps the game between two runs of the program. It is
+// an output of the game, as the view and the sounds are (Ports and
+// Adapters): the game tells what happens (events.nox, the Observer
+// pattern) and knows of no file; this hears it and writes the files of
+// the store. What is kept of a game is its seed and the hero's actions
+// in order, each a finished decision in plain data (the Command pattern:
+// see actions.save), and a late copy of it to load from.
+//
+// The files:
+//   avernus.save      the game being played: [version, seed, start, actions]
+//   avernus.snapshot  a copy of it at a late action
+//   avernus.games     the games gone by, newest first, and
+//   avernus.game.N    the actions of each
+//   avernus.deeds     the deeds ever done, in any game
+//   avernus.record    the games ever ended, in numbers
+import core.events;
+import core.play;
+import store;
+import json;
+import serial;
+import math;
+import core.deeds as feats;
+import core.rules;
+
+def VERSION = play.VERSION;
+def SAVE = "avernus.save";
+def SNAPSHOT = "avernus.snapshot";
+def GAMES = "avernus.games";
+def GAME = "avernus.game.";
+def DEEDS = "avernus.deeds";
+def RECORD = "avernus.record";
+def START = "avernus.start";
+def KEPT = rules.pace.kept;  // How many games gone by are kept.
+
+// What a file of JSON holds, or nil.
+fun read(name) {
+  var text = store.read(name);
+  var held = nil;
+  if text != nil { try { held = json.decode(text); } else e { held = nil; } }
+  return held;
+}
+
+// A game as its file has it, if this version can play it.
+fun playable(kept) {
+  return type(kept) == "map" and kept.version == VERSION and kept.seed != nil and type(kept.actions) == "list";
+}
+
+// How a game to try things out begins, or nil: a file "avernus.start" in
+// the store, JSON such as
+//   {"seed": 7, "depth": 3, "items": ["healing", "sword", "firebolt"]}
+// with any of the three: the same dungeon every time, a deeper level to
+// start on, and things in the pack (keys of items.KINDS); and "mood", what
+// the first level is like (a key of level.MOODS).
+fun start() {
+  var how = read(START);
+  return if type(how) == "map" { how } else { nil };
+}
+
+// The saved game: nil if there is none, false if it is of no use to this
+// version.
+fun saved() {
+  if store.read(SAVE) == nil { return nil; }
+  var kept = read(SAVE);
+  return if playable(kept) { kept } else { false };
+}
+
+// The saved copy of a saved game, if it goes with it: [at, game], or nil.
+fun snapshot(saved) {
+  var text = store.read(SNAPSHOT);
+  if text == nil { return nil; }
+  var kept = nil;
+  try { kept = serial.decode(text, play.KNOWN); } else e { return nil; }
+  if type(kept) != "map" or kept.version != VERSION or kept.seed != saved.seed or type(kept.at) != "number" or kept.at > #saved.actions or not (kept.game is play.Game) {
+    return nil;
+  }
+  return kept;
+}
+
+// No game is saved any more.
+fun forget() {
+  store.remove(SAVE);
+  store.remove(SNAPSHOT);
+}
+
+// The games gone by that this version can play again, newest first: each
+// [id, version, what, turns], its actions in a file of its own.
+fun past() {
+  var list = read(GAMES);
+  if type(list) != "list" { return []; }
+  return for one in list { if type(one) == "map" and one.version == VERSION and type(one.id) == "number" { one } };
+}
+
+// One of them as its file has it, or nil if the file is lost.
+fun gone(id) {
+  var kept = read(GAME .. id);
+  return if playable(kept) { kept } else { nil };
+}
+
+// Keeps a game that is over, or was left for a new one, to watch again.
+// `what` says how it went. The oldest go, and those of other versions.
+fun archive(seed, start, actions, what, turns) {
+  var list = past();
+  var all = read(GAMES);
+  var id = 1;
+  for one in list { id = math.max(id, one.id + 1); }
+  if not store.write(GAME .. id, json.encode([version = VERSION, seed = seed, start = start, actions = actions])) { return; }
+  var kept = [[id = id, version = VERSION, what = what, turns = turns]] .. list[:KEPT - 1];
+  for one in list[KEPT - 1:] { store.remove(GAME .. one.id); }
+  // A file of another version is of no use to anyone.
+  if type(all) == "list" {
+    for one in all {
+      if type(one) == "map" and type(one.id) == "number" and one.version != VERSION { store.remove(GAME .. one.id); }
+    }
+  }
+  store.write(GAMES, json.encode(kept));
+}
+
+// The deeds ever done, in any game, which the title's list of deeds
+// reads.
+fun done() {
+  var list = read(DEEDS);
+  if type(list) != "list" { return []; }
+  return for key in list { if feats.DEEDS[key] != nil { key } };
+}
+// Every deed there is, in their order, for whoever lists them: [key,
+// name, about, done].
+fun deeds() {
+  var list = done();
+  return for key in feats.ORDER { [key = key, name = feats.DEEDS[key].name, about = feats.DEEDS[key].about, done = key in list] };
+}
+
+// The games ever ended, in numbers: [games, won, deepest, causes = [the
+// path of a text = [count, by]], counts = how often what came up in
+// them all, as a game's tally has it (events.COUNTS)], `by` what ended a
+// game as the game said it (a line: see texts.line). (A tally kept in words, as it was
+// before, is let go.)
+fun record() {
+  var all = read(RECORD);
+  if type(all) != "map" { all = [games = 0, won = 0, deepest = 0]; }
+  if type(all.causes) != "map" { all.causes = [=]; }
+  if type(all.counts) != "map" { all.counts = [=]; }
+  all.killers = nil;
+  return all;
+}
+
+// A game has ended: one more in the numbers.
+fun ended(game, about, won) {
+  if game.simulated or game.restoring or game.watching or game.seek != nil { return; }
+  var all = record();
+  all.games = (all.games or 0) + 1;
+  all.deepest = math.max(all.deepest or 0, game.level.depth);
+  for what, count in game.tally { all.counts[what] = (all.counts[what] or 0) + count; }
+  if won {
+    all.won = (all.won or 0) + 1;
+  } else {
+    // What it was, as the game said it (a line), under the path of its
+    // text: it is put into words when the numbers are read.
+    var cause = all.causes[about.by.key] or [count = 0];
+    all.causes[about.by.key] = [count = cause.count + 1, by = about.by];
+  }
+  store.write(RECORD, json.encode(all));
+}
+
+// What the saver does at each event it keeps something of. The game
+// itself says when it is to be saved (`saves`), has a copy of itself
+// (`kept`) and has ended (`ends`): a game played unwatched tells none of
+// the three.
+def KEEPS = [
+  saves = fun(game, about) {
+    store.write(SAVE, json.encode([version = VERSION, seed = game.seed, start = game.start, actions = game.record]));
+  },
+  kept = fun(game, about) {
+    if game.watching { return; }
+    store.write(SNAPSHOT, serial.encode([version = VERSION, seed = game.seed, at = about.at, game = game.snapshots["%(about.at)"]], play.KNOWN));
+  },
+  ends = fun(game, about) {
+    forget();
+    archive(game.seed, game.start, game.record, about.what, about.turns);
+  },
+  // A game played unwatched, played again or being loaded adds no deed
+  // and no ended game.
+  deed = fun(game, about) {
+    if game.simulated or game.restoring or game.watching or game.seek != nil { return; }
+    var list = done();
+    if about.deed in list { return; }
+    list->push(about.deed);
+    store.write(DEEDS, json.encode(list));
+  },
+  death = fun(game, about) { ended(game, about, false); },
+  win = fun(game, about) { ended(game, about, true); }
+];
+
+events.listen(fun(game, what, actor, about) {
+  if KEEPS[what] != nil { KEEPS[what](game, about); }
+});
+
+return [start = start, saved = saved, snapshot = snapshot, forget = forget, past = past, gone = gone, archive = archive, deeds = deeds, record = record];

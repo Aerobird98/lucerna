@@ -122,7 +122,7 @@ def main():
     shutil.copytree(GAME, game)
     if args.log:
         # Every message the log is given is printed as well.
-        path = os.path.join(game, "log.nox")
+        path = os.path.join(game, "core", "log.nox")
         source = open(path, encoding="utf-8").read()
         mark = "  fun add(self, text) {"
         assert mark in source, "log.nox: Log.add not found"

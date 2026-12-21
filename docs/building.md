@@ -134,8 +134,8 @@ them: they run where the C library is glibc 2.35 or newer.
   and run a few frames of Avernus, of a game with a font of its own and of
   the small game of the README.
 - The tests of the engine's library (`tests/lib/`) and of each game
-  (`*_test.nox`), the proofs in a game's `proofs` folder, its old saved
-  games, and `lucerna check` on Avernus.
+  (`*_test.nox`), the proofs and the old saved games in a game's `tests`
+  folder, and `lucerna check` on Avernus.
 
 How a game's own tests are written and run is in [tools](tools.md#tests).
 

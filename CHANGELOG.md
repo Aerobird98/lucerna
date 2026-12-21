@@ -5,6 +5,11 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.172.0 (2026-12-21)
+
+- Engine: a game has a root, the folder of its `main.nox`, and its modules, pictures and sounds are found from there. A test in the game's `tests` folder runs with that root, so it imports the game's modules as `main.nox` does (`lucerna --test games/avernus/tests/level_test.nox`); `lucerna check` looks at the tests there too. `lucerna pack` leaves out `tools` and `tests` (a game's proofs and saved games of tests are in `tests` now).
+- Avernus: a layer is a folder. `core/` is the game itself, `languages/` its texts, `outputs/` what shows, sounds and keeps it, `inputs/` what a press is for, `play/` what plays a game through its session; `main.nox` and `text.nox` stay at the top. The tests, with `screens.txt`, `text.txt`, the proofs and the saved games, are in `tests/`. `tools/layers.py` reads the layer of a module from its folder. Only files moved and imports follow: the game plays the same, frame for frame.
+
 ## 0.171.3 (2026-12-21)
 
 - Avernus: English is a module as Hungarian is (`english.nox`: its texts and its grammar), and `texts.nox` is what finds a text and puts it into words, 260 lines in place of 1580. A language is one line of `texts.LANGUAGES` (its module, with its `texts` and its `grammar`); `texts.GRAMMARS` is gone. Nothing reads otherwise.

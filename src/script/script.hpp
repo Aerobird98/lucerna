@@ -200,7 +200,8 @@ class Script {
     void setErrorHook(ErrorHook hook) { errorHook_ = std::move(hook); }
 
     // A VM for the script [main], made as load() makes it (the engine's
-    // modules, imports beside it) but with nothing run yet: for a test
+    // modules, imports beside it, or beside the game's main.nox for a
+    // script in its folder `tests`) but with nothing run yet: for a test
     // runner (editor.cpp), which runs the script and its tests in it.
     // The Script owns it until the next load or its end. Null if it
     // cannot be made; error() says why.
@@ -334,6 +335,7 @@ class Script {
     std::unordered_map<char32_t, char32_t> letters_;
     std::filesystem::path storeDir_;
     std::filesystem::path main_;
+    std::filesystem::path root_;  // The folder of the game: where its modules and files are found.
     FileReader reader_;
     SoundPlayer player_;
     SoundLooper looper_;

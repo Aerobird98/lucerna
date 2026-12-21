@@ -155,20 +155,20 @@ def names(source, i):
 
 
 def main():
-    source = open(os.path.join(GAME, "texts.nox")).read()
+    source = open(os.path.join(GAME, "core", "texts.nox")).read()
     # A language is a module of its own, named in LANGUAGES (`hu =
     # hungarian`): its table is the one of two capital letters there.
     languages = {}
     named = re.search(r"^def LANGUAGES = \[(.*)\];", source, re.M).group(1)
     for module in re.findall(r"\w+ = (\w+)", named):
-        languages.update(tables(open(os.path.join(GAME, module + ".nox")).read()))
+        languages.update(tables(open(os.path.join(GAME, "languages", module + ".nox")).read()))
     english = languages["EN"]
     # The letters a language may be written with beside the plain ones:
     # those of LETTERS (looks.nox), and the two the font has in their own cells.
-    looks = open(os.path.join(GAME, "looks.nox")).read()
+    looks = open(os.path.join(GAME, "outputs", "looks.nox")).read()
     letters = set(re.findall(r'\["(.)", ".+?"\]', looks[looks.index("def LETTERS"):looks.index("def SCROLLS")])) | set("ÖÜ")
     problems, used = [], set()
-    for file in sorted(glob.glob(os.path.join(GAME, "*.nox"))):
+    for file in sorted(glob.glob(os.path.join(GAME, "*.nox")) + glob.glob(os.path.join(GAME, "*", "*.nox"))):
         source = open(file).read()
         where = os.path.basename(file)
         # A text is asked for by its path: of texts.nox itself, or of the

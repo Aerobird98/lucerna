@@ -158,7 +158,7 @@ struct VMHooks {
             if (c == '.') c = '/';
         }
         std::string source;
-        std::filesystem::path path = script.main_.parent_path() / (relative + ".nox");
+        std::filesystem::path path = script.root_ / (relative + ".nox");
         if (script.read(path, source)) {
             script.files_[name] = path.string();
             nox_push_lstring(vm, source.data(), source.size());
@@ -259,6 +259,7 @@ void Script::fail(const std::string &message) {
 bool Script::open(const std::filesystem::path &main, std::string &source) {
     close();
     main_ = main;
+    root_ = main.parent_path();
     error_.clear();
     quit_ = false;
     run_.clear();
@@ -317,7 +318,13 @@ bool Script::console(bool (*run)(NoxVM *)) {
 
 NoxVM *Script::prepare(const std::filesystem::path &main) {
     std::string source;
-    return open(main, source) ? vm_ : nullptr;
+    if (!open(main, source)) return nullptr;
+    // A test in a game's folder `tests` is of that game: what it imports
+    // and reads is found from where the game's main.nox is.
+    std::filesystem::path above = root_.parent_path();
+    std::error_code failed;
+    if (root_.filename() == "tests" && std::filesystem::exists(above / "main.nox", failed)) root_ = above;
+    return vm_;
 }
 
 bool Script::reload() {
@@ -692,7 +699,7 @@ int Script::screenOpen(NoxVM *vm, int argc) {
             if (type == NOX_TYPE_STRING) {
                 size_t length = 0;
                 const char *name = nox_to_string(vm, -1, &length);
-                std::filesystem::path path = script.main_.parent_path() / std::string(name, length);
+                std::filesystem::path path = script.root_ / std::string(name, length);
                 std::string bytes;
                 if (path.extension() != ".png") {
                     nox_error_kind(vm, "argument", "%s must be a .png file", option);
@@ -1204,7 +1211,7 @@ bool Script::soundFile(NoxVM *vm, int at, std::string &name) {
     size_t length = 0;
     const char *text = nox_check_string(vm, at, &length);
     if (nox_has_error(vm)) return false;
-    std::filesystem::path path = main_.parent_path() / std::string(text, length);
+    std::filesystem::path path = root_ / std::string(text, length);
     std::u8string wide = path.generic_u8string();
     name.assign(reinterpret_cast<const char *>(wide.data()), wide.size());
     if (!sounds_.contains(name)) {

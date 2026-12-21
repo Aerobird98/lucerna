@@ -9,7 +9,7 @@ import os
 from PIL import Image
 
 N = 24
-# The colours are those of games/avernus/palette.nox, and the flame glows
+# The colours are those of games/avernus/outputs/palette.nox, and the flame glows
 # from red to gold as the title of Avernus does. Around the lamp the icon
 # is clear, so it stands on whatever is behind it.
 PALETTE = {

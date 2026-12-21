@@ -1,0 +1,454 @@
+// What an actor can do besides walking and hitting, after Hauberk's
+// moves. Each move is data here: when it may be used, how likely a monster
+// tries it, how many of the user's turns it then waits, and how many times
+// one has to see it to learn it. The moves are made of what everyone
+// already has: actions, conditions, and the bolts of scrolls (game.bolt).
+//
+// Everyone, the hero and monsters alike, knows some moves (`moves`) and
+// uses at most SLOTS of them (`slots`). A monster starts with its breed's;
+// it learns, by seeing them used, only those its breed lists in
+// `learns.moves`, and puts one to use if it has a slot free. The hero
+// learns any it sees used often enough, and picks which to use.
+//
+// when: "sees", made at an enemy in sight (aim: what it needs, "far" a
+// clear shot from two steps or more, "lunge" an enemy two steps away,
+// nil nothing); "hit", made by itself when the user's blow lands.
+// gives: the condition it puts on the enemy, for `turns` turns: at once
+// when it "sees", with the blow when it is a "hit" move. helps: the
+// condition goes on a friend in sight instead, no farther than `reach`
+// steps (the hero has none, and takes it itself).
+// steals: a "hit" move that takes something out of the pack of whom the
+// blow lands on, not what that one has in use, nor a key.
+// gas: the gas it lets out at the cell aimed at, this much (`volume`),
+// from no farther than `reach` steps.
+// shoots: it needs something to shoot with and something to shoot, each
+// in its place (items.loaded).
+import math;
+import turn;
+import core.level;
+import core.actions;
+import core.terrain;
+import core.stats;
+import core.items;
+import core.rules;
+import core.texts;
+
+// worth: how much one that plays by itself makes of the move, next to
+// the others (moves.better): 0, it never takes it into use.
+// The Type Object pattern: a move is data, one class per kind of move does it.
+def MOVES = [
+  howl = [
+    worth = 0, when = "sees", chance = 0.3, wait = 60, learn = 3,
+
+  ],
+  poison = [
+    worth = 3, when = "hit", gives = "poisoned", turns = rules.turns.poisoned, chance = 0.2, learn = 4,
+
+  ],
+  lunge = [
+    worth = 5, when = "sees", aim = "lunge", chance = 0.5, wait = 5, learn = 3,
+
+  ],
+  firebolt = [
+    worth = 6, when = "sees", aim = "far", chance = 0.35, wait = 4, learn = 3,
+
+  ],
+  flames = [
+    worth = 3, when = "sees", aim = "far", reach = 4, chance = 0.4, wait = 12, learn = 3,
+
+  ],
+  slowness = [
+    worth = 4, when = "sees", aim = "far", chance = 0.2, wait = 10, learn = 5,
+
+  ],
+  overcharge = [
+    worth = 5, when = "sees", aim = "far", staff = true, chance = 0.3, wait = 15, learn = 3,
+
+  ],
+  shot = [
+    worth = 5, when = "sees", aim = "far", shoots = true, chance = 0.7, learn = 3,
+
+  ],
+  stagger = [
+    worth = 4, when = "hit", gives = "slowed", turns = 3, chance = 0.15, learn = 4,
+
+  ],
+  steal = [
+    worth = 1, when = "hit", steals = true, chance = 0.6, learn = 4,
+
+  ],
+  daze = [
+    worth = 2, when = "sees", aim = "far", gas = "confusion", volume = 30, reach = 4, chance = 0.5, wait = 30, learn = 3,
+
+  ],
+  quicken = [
+    worth = 4, when = "sees", gives = "hasted", turns = 8, helps = true, reach = 6, chance = 0.4, wait = 40, learn = 3,
+
+  ],
+  mend = [
+    worth = 6, when = "sees", gives = "mending", turns = 8, helps = true, hurt = true, reach = 6, chance = 0.5, wait = 50, learn = 3,
+
+  ],
+  breath = [
+    worth = 2, when = "sees", aim = "far", gas = "caustic", volume = 30, reach = 4, chance = 0.5, wait = 30, learn = 3,
+
+  ],
+  pall = [
+    worth = 1, when = "sees", aim = "far", gas = "smoke", volume = 40, reach = 5, chance = 0.5, wait = 30, learn = 3,
+
+  ],
+  sap = [
+    worth = 2, when = "hit", gives = "weakened", turns = 10, chance = 0.2, learn = 4,
+
+  ],
+  gloom = [
+    worth = 0, when = "sees", gives = "darkened", turns = 25, chance = 0.5, wait = 40, learn = 3,
+
+  ]
+];
+// The words of these are texts ("move" of texts.nox), put on them here
+// and again whenever the language changes.
+texts.dress(MOVES, "move");
+
+def SLOTS = rules.moves.slots;
+
+def HOWL = rules.monsters.howl;
+
+// Everyone that hears it wakes up and comes to (x, y): the hero, for a
+// monster's howl; the howler itself, for the hero's challenge.
+class Howl {
+  var x, y;
+  fun init(self, x, y) {
+    self.x = x;
+    self.y = y;
+  }
+  fun perform(self, game, actor) {
+    game->told(actor, "message.move.howl", [=]);
+    game->rouse(actor, actor.x, actor.y, HOWL, [self.x, self.y]);
+    return turn.succeed();
+  }
+}
+
+// A leap to the cell next to the target, and a blow that cannot miss.
+class Lunge {
+  var target, x, y;
+  fun init(self, target, x, y) {
+    self.target = target;
+    self.x = x;
+    self.y = y;
+  }
+  fun perform(self, game, actor) {
+    game->told(actor, "message.move.lunge", [=]);
+    game->shift(actor, self.x, self.y);
+    var attack = actions.Attack(self.target);
+    attack.sure = true;
+    return turn.instead(attack);
+  }
+}
+
+// A bolt cast without a scroll, the same as one read from it.
+class Cast {
+  var key, x, y;
+  fun init(self, key, x, y) {
+    self.key = key;
+    self.x = x;
+    self.y = y;
+  }
+  fun perform(self, game, actor) {
+    var bolt = items.BOLTS[self.key];
+    var verb = texts.line(if MOVES[self.key].gas == nil and bolt.reach != nil { "verb.breathe" } else { "verb.cast" }, [=]);
+    game->told(actor, "message.move.bolt", [verb = verb, bolt = texts.name(bolt)]);
+    game->bolt(actor, bolt, [self.x, self.y]);
+    return turn.succeed();
+  }
+}
+
+// A condition put on whoever stands at (x, y): the enemy, when a monster
+// makes the move; the hero itself, when the hero does.
+class Afflict {
+  var key, x, y;
+  fun init(self, key, x, y) {
+    self.key = key;
+    self.x = x;
+    self.y = y;
+  }
+  fun perform(self, game, actor) {
+    var move = MOVES[self.key];
+    var target = game->actorAt(self.x, self.y);
+    game->told(actor, "message.move.done", [verb = texts.word(move, "verb")]);
+    if target != nil {
+      game->befall(target, move);
+    }
+    return turn.succeed();
+  }
+}
+
+// A cloud of the move's gas, let out at (x, y).
+class Breathe {
+  var key, x, y;
+  fun init(self, key, x, y) {
+    self.key = key;
+    self.x = x;
+    self.y = y;
+  }
+  fun perform(self, game, actor) {
+    var move = MOVES[self.key];
+    game->told(actor, "message.move.done", [verb = texts.word(move, "verb")]);
+    terrain.release(game, move.gas, self.x, self.y, move.volume);
+    terrain.touch(game);
+    return turn.succeed();
+  }
+}
+
+// A shot with what the actor has ready (game.shoot).
+// The bolt of a staff the actor carries, with no charge of it spent.
+class Overcharge {
+  var x, y;
+  fun init(self, x, y) {
+    self.x = x;
+    self.y = y;
+  }
+  fun perform(self, game, actor) {
+    var staff = items.staffOf(actor);
+    var bolt = items.boltOf(staff);
+    game->told(actor, "message.move.overcharge", [bolt = texts.name(bolt)]);
+    game->witnessItem(actor, staff, actor.x, actor.y);
+    game->bolt(actor, bolt, [self.x, self.y]);
+    return turn.succeed();
+  }
+}
+
+class Shoot {
+  var x, y;
+  fun init(self, x, y) {
+    self.x = x;
+    self.y = y;
+  }
+  fun perform(self, game, actor) { return game->shoot(actor, self.x, self.y); }
+}
+
+fun ready(actor, key) {
+  var until = actor.cooldowns[key];
+  return until == nil or until <= actor.turns;
+}
+
+// Whether a step between two cells next to each other cuts no corner.
+fun square(map, ax, ay, bx, by) {
+  return ax == bx or ay == by or (map->passable(bx, ay) and map->passable(ax, by));
+}
+
+// The cell a lunge from an actor at (x, y) passes, or nil if there is no
+// lunge there: two steps away, on a straight or slanting line, free, and
+// both steps such as anyone may take (a lunge is no way around a corner).
+fun lungeThrough(game, actor, x, y) {
+  if level.steps(actor.x, actor.y, x, y) != 2 or not game->clearShot(actor, x, y) { return nil; }
+  var mx = actor.x + (x - actor.x) \ 2;
+  var my = actor.y + (y - actor.y) \ 2;
+  if math.abs(x - actor.x) == 1 { mx = actor.x; }
+  if math.abs(y - actor.y) == 1 { my = actor.y; }
+  if not game.level->passable(mx, my) or game->actorAt(mx, my) != nil { return nil; }
+  if not square(game.level, actor.x, actor.y, mx, my) or not square(game.level, mx, my, x, y) { return nil; }
+  return [mx, my];
+}
+
+// Whether an actor may learn a move.
+fun learns(actor, key) {
+  if key in actor.moves { return false; }
+  return actor.breed == nil or key in actor.breed.learns.moves;
+}
+
+// An actor knows a move from now on, and uses it if it has a slot free;
+// the hero chooses for itself (the moves screen).
+fun learn(game, actor, key) {
+  actor.moves->push(key);
+  if #actor.slots < SLOTS { actor.slots->push(key); }
+  game->happen("learns", actor, [move = key]);
+  var verb = texts.word(MOVES[key], "verb");
+  game->cheered(actor, "message.move.learn", [verb = verb]);
+}
+
+// Taking a move into use, or out of it: free (it takes no turn), and what the
+// hero's saved game keeps.
+// With every place taken, it goes in the place of the one named
+// (`instead`), or of the only one there is room for.
+class Slot {
+  var key, instead;
+  fun init(self, key, instead) {
+    self.key = key;
+    self.instead = instead;
+  }
+  fun perform(self, game, actor) {
+    var move = MOVES[self.key];
+    if move == nil or not (self.key in actor.moves) { return turn.fail(texts.line("message.move.unknown", [=])); }
+    if self.key in actor.slots {
+      actor.slots = for other in actor.slots { if other != self.key { other } };
+      if actor->heroic() { game->say("message.move.off", [move = texts.name(move)]); }
+    } else if #actor.slots >= SLOTS {
+      var out = if self.instead in actor.slots { self.instead } else if #actor.slots == 1 { actor.slots[0] } else { nil };
+      if out == nil { return turn.fail(texts.line("message.move.full", [slots = SLOTS])); }
+      actor.slots[actor.slots->find(out)] = self.key;
+      if actor->heroic() { game->say("message.move.instead", [move = texts.name(move), other = texts.name(MOVES[out])]); }
+    } else {
+      actor.slots->push(self.key);
+      if actor->heroic() { game->say("message.move.on", [move = texts.name(move)]); }
+    }
+    return turn.free();
+  }
+}
+
+// The move one that plays by itself should take into use or out of it
+// next, or nil: the best it knows and does not use goes in when a place
+// is free; when none is, the worst it uses comes out first if the other
+// is worth more. What is worth nothing never goes in, and comes out.
+fun better(actor) {
+  var best = nil;
+  for key in actor.moves {
+    if not (key in actor.slots) and MOVES[key].worth > 0 and (best == nil or MOVES[key].worth > MOVES[best].worth) { best = key; }
+  }
+  var worst = nil;
+  for key in actor.slots {
+    if worst == nil or MOVES[key].worth < MOVES[worst].worth { worst = key; }
+  }
+  if worst != nil and MOVES[worst].worth <= 0 { return worst; }
+  if best == nil { return nil; }
+  if #actor.slots < SLOTS { return best; }
+  return if MOVES[best].worth > MOVES[worst].worth { worst } else { nil };
+}
+
+// Everyone who sees a move made counts it; seen often enough, it is
+// learned, by the same rule of sight for the hero and monsters.
+fun witness(game, actor, key) {
+  game->happen("makes", actor, [move = key]);
+  var watchers = game.heroes .. game.monsters;
+  for watcher in watchers {
+    if watcher == actor or not watcher->alive() or not learns(watcher, key) { continue; }
+    if not game->beholds(watcher, actor) { continue; }
+    var count = (if watcher.watched[key] == nil { 0 } else { watcher.watched[key] }) + 1;
+    watcher.watched[key] = count;
+    if count >= MOVES[key].learn { learn(game, watcher, key); }
+  }
+}
+
+// Making a move at a cell: the same action for the hero and monsters,
+// and what the hero's saved game keeps. It fails if the move is not in
+// use or not ready, or does not fit the cell.
+class Make {
+  var key, x, y;
+  fun init(self, key, x, y) {
+    self.key = key;
+    self.x = x;
+    self.y = y;
+  }
+  fun perform(self, game, actor) {
+    var move = MOVES[self.key];
+    if self.key == nil { return turn.fail(texts.line("message.move.emptySlot", [=])); }
+    if move == nil or not (self.key in actor.slots) { return turn.fail(texts.line("message.move.cannot", [=])); }
+    if move.when != "sees" { return turn.fail(texts.line("message.move.byItself", [move = texts.name(move)])); }
+    if not ready(actor, self.key) { return turn.fail(texts.line("message.move.notYet", [verb = texts.word(move, "verb")])); }
+    var action = nil;
+    if move.shoots == true and items.loaded(actor) == nil { return turn.fail(texts.line("message.item.noBow", [=])); }
+    if move.staff == true and items.staffOf(actor) == nil { return turn.fail(texts.line("message.move.noStaff", [=])); }
+    if move.aim == "far" {
+      if level.steps(actor.x, actor.y, self.x, self.y) >= 2 and game->clearShot(actor, self.x, self.y) and (move.reach == nil or level.steps(actor.x, actor.y, self.x, self.y) <= move.reach) {
+        action = if move.shoots == true { Shoot(self.x, self.y) } else if move.staff == true { Overcharge(self.x, self.y) } else if move.gas != nil { Breathe(self.key, self.x, self.y) } else { Cast(self.key, self.x, self.y) };
+      }
+    } else if move.aim == "lunge" {
+      var through = lungeThrough(game, actor, self.x, self.y);
+      var target = game->actorAt(self.x, self.y);
+      if through != nil and target != nil { action = Lunge(target, through[0], through[1]); }
+    } else if move.gives != nil {
+      // What the hero makes of these falls on the hero itself.
+      action = if actor->heroic() { Afflict(self.key, actor.x, actor.y) } else { Afflict(self.key, self.x, self.y) };
+    } else {
+      // A monster's howl calls the others to its enemy; the hero's, to
+      // the hero.
+      action = if actor->heroic() { Howl(actor.x, actor.y) } else { Howl(self.x, self.y) };
+    }
+    if action == nil { return turn.fail(texts.line("message.move.notThere", [verb = texts.word(move, "verb")])); }
+    if move.wait != nil { actor.cooldowns[self.key] = actor.turns + move.wait; }
+    witness(game, actor, self.key);
+    return turn.instead(action);
+  }
+}
+
+// The nearest other monster awake that a monster's helping move reaches
+// and that lacks what it gives, or nil.
+fun mate(game, actor, move) {
+  var best = nil;
+  for other in game.monsters {
+    if other == actor or not other->alive() or other.asleep or stats.has(other, move.gives) { continue; }
+    if move.hurt == true and other.hp >= other.maxHp { continue; }
+    var steps = level.steps(actor.x, actor.y, other.x, other.y);
+    if steps > move.reach or not game->inSight(actor.x, actor.y, other.x, other.y) { continue; }
+    if best == nil or steps < level.steps(actor.x, actor.y, best.x, best.y) { best = other; }
+  }
+  return best;
+}
+
+// A move to make now at an enemy in sight, or nil (see tactics.attack).
+fun choose(game, actor, enemy, dice) {
+  for key in actor.slots {
+    var move = MOVES[key];
+    if move.when != "sees" or not ready(actor, key) or not dice->chance(move.chance) { continue; }
+    // A howl brings every monster that hears it, and gloom falls on the
+    // hero itself: no hero chooses those by itself, they are the
+    // player's to make.
+    var fits = move.aim != nil or not actor->heroic();
+    if move.aim == "far" { fits = level.steps(actor.x, actor.y, enemy.x, enemy.y) >= 2 and game->clearShot(actor, enemy.x, enemy.y); }
+    if move.reach != nil and level.steps(actor.x, actor.y, enemy.x, enemy.y) > move.reach { fits = false; }
+    if move.aim == "lunge" { fits = lungeThrough(game, actor, enemy.x, enemy.y) != nil; }
+    if move.shoots == true and items.loaded(actor) == nil { fits = false; }
+    // By itself no one overcharges a staff that harms no one.
+    if move.staff == true and (items.staffOf(actor) == nil or items.staffOf(actor).kind.harmful != true) { fits = false; }
+    if move.helps == true {
+      // The hero helps itself; a monster, the nearest friend awake that
+      // lacks it.
+      var friend = if actor->heroic() { actor } else { mate(game, actor, move) };
+      if friend != nil and move.hurt == true and friend.hp * rules.moves.helpAt > friend.maxHp { friend = nil; }
+      if friend != nil and not stats.has(friend, move.gives) { return Make(key, friend.x, friend.y); }
+      continue;
+    }
+    if move.gives != nil and stats.has(enemy, move.gives) { fits = false; }
+    if fits { return Make(key, enemy.x, enemy.y); }
+  }
+  return nil;
+}
+
+// Takes something out of a target's pack into the attacker's: false if
+// there is nothing to take. A monster that has stolen runs with it
+// (Monster.loot).
+fun steal(game, attacker, target) {
+  var loose = for item in target.backpack {
+    if not items.inUse(target, item) and item != target.ranged and item != target.quiver and item.kind.category != "key" { item }
+  };
+  if #loose == 0 { return false; }
+  var item = game->part(target, game.dice->pick(loose));
+  game->give(attacker, item);
+  game->happen("steals", attacker, [target = target]);
+  var name = item->named(game.lore);
+  game->told(target, "message.move.steal", [attacker = attacker->named(), name = name]);
+  if not attacker->heroic() { attacker.loot = true; }
+  return true;
+}
+
+// After a blow lands: the moves in use that work by themselves.
+fun hit(game, attacker, target) {
+  for key in attacker.slots {
+    var move = MOVES[key];
+    if move.when != "hit" or not game.dice->chance(move.chance) { continue; }
+    if move.steals == true {
+      if not steal(game, attacker, target) { continue; }
+    } else {
+      game->befall(target, move);
+    }
+    witness(game, attacker, key);
+  }
+}
+
+// What an actor's moves are, in words, for its description.
+fun about(actor) { return texts.chain(for key in actor.slots { texts.word(MOVES[key], "about") }); }
+
+return [
+  MOVES = MOVES, SLOTS = SLOTS, Make = Make, choose = choose, hit = hit, about = about,
+  ready = ready, Slot = Slot, better = better, learns = learns
+];

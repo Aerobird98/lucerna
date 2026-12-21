@@ -4,8 +4,8 @@
 # the tiles under it, 8 pixels a side, in rows of 16. What the game
 # shows is a sign of the font in a colour (a few signs of our own are
 # drawn into cells the font leaves empty, see SIGNS); the tiles are only
-# the buttons of a controller, from tile 0 (see GLYPHS in ui.nox). Every
-# colour is one of palette.nox.
+# the buttons of a controller, from tile 0 (see GLYPHS in outputs/ui.nox). Every
+# colour is one of outputs/palette.nox.
 #
 #   python3 games/avernus/art/tiles.py
 import os
@@ -18,7 +18,7 @@ here = os.path.dirname(__file__)
 # The colours are those of the game: palette.nox, read here by name. Its
 # steps must be what it says they are against black (see there).
 COLOURS = {}
-for name, r, g, b in re.findall(r'(\w+) = "#(..)(..)(..)"', open(os.path.join(here, "..", "palette.nox")).read()):
+for name, r, g, b in re.findall(r'(\w+) = "#(..)(..)(..)"', open(os.path.join(here, "..", "outputs", "palette.nox")).read()):
     COLOURS[name] = (int(r, 16), int(g, 16), int(b, 16), 255)
 def contrast(colour, under=(0, 0, 0, 255)):
     def light(c):

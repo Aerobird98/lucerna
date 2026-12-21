@@ -1,0 +1,107 @@
+// What a press is for (bindings.nox): the layouts as they come, a press
+// given to another command, and the layout as it came again.
+import inputs.bindings;
+import outputs.settings;
+import store;
+
+// A store with nothing kept in it.
+fun clear() {
+  for name in [settings.FILE] .. (for choice, file in settings.OLD { file }) { store.remove(name); }
+  settings.renew();
+}
+
+// No press of a device is for two commands that may meet.
+fun alone() {
+  for device, layout in bindings.DEFAULTS {
+    for context, meets in bindings.MEET {
+      for command, kept in bindings.DEFAULTS.keys[context] {
+        var press = bindings.press(device, context, command);
+        if press == nil { continue; }
+        for other in meets {
+          for one, as in bindings.DEFAULTS.keys[other] {
+            var same = other == context and one == command;
+            assert(same or bindings.press(device, other, one) != press, "%(press) of the %(device) is %(context).%(command) and %(other).%(one), which meet");
+          }
+        }
+      }
+    }
+  }
+}
+
+fun testEveryCommandHasItsOwnPress() {
+  clear();
+  alone();
+  for context, commands in bindings.DEFAULTS.keys {
+    for command, press in commands { assert(bindings.press("keys", context, command) == press, "%(context).%(command) has no key"); }
+  }
+  // The other devices have a press for commands there are, and no others.
+  for device, layout in bindings.DEFAULTS {
+    for context, commands in layout {
+      for command, press in commands { assert(bindings.DEFAULTS.keys[context][command] != nil, "the %(device) has a press for %(context).%(command), which there is not"); }
+    }
+  }
+  clear();
+}
+
+fun testAPressIsACommandWhereItComes() {
+  clear();
+  assert(bindings.command("w", "map") == "north" and bindings.command("w", "aim") == "north", "w does not walk north");
+  assert(bindings.command("w", "screen") == nil and bindings.command("w", "replay") == nil, "w walks where there is no walking");
+  assert(bindings.command("escape", "map") == "menu" and bindings.command("escape", "screen") == "back", "escape is not what it is there");
+  assert(bindings.command("escape", "replay") == "leave" and bindings.command("escape", "aim") == "back", "escape is not what it is there");
+  assert(bindings.command("pad_a", "map") == "act" and bindings.command("pad_a", "screen") == "confirm", "A is not what it is there");
+  assert(bindings.command("pad_upleft", "map") == "northwest", "the stick does not walk");
+  assert(bindings.command("mouse_right", "screen") == "back" and bindings.command("mouse_right", "map") == nil, "the right button is not back in a screen only");
+  assert(bindings.command("shift+w", "map") == nil, "a key held with shift is a command");
+  assert(bindings.device("pad_x") == "pad" and bindings.device("mouse_middle") == "mouse" and bindings.device("x") == "keys", "a press is of another device");
+  clear();
+}
+
+fun testAPressTakenChangesPlacesWithItsCommand() {
+  clear();
+  // Free: only this command changes.
+  assert(bindings.take("map", "explore", "o") == nil, "a free key is not taken");
+  assert(bindings.command("o", "map") == "explore" and bindings.command("space", "map") == nil, "the key is not the command's alone");
+  // Another command's: the two change places, across the contexts that
+  // meet as well.
+  assert(bindings.take("map", "explore", "w") == nil, "a key of walking is not taken on the map");
+  assert(bindings.command("w", "map") == "explore" and bindings.command("o", "map") == "north", "the two did not change places");
+  assert(bindings.command("o", "aim") == "north", "the step is another while aiming");
+  alone();
+  // It is kept, and read back.
+  settings.renew();
+  assert(bindings.command("w", "map") == "explore" and bindings.press("keys", "ways", "north") == "o", "the layout is not kept");
+  // The same key again changes nothing.
+  assert(bindings.take("map", "explore", "w") == nil and bindings.command("w", "map") == "explore", "the same key again is not the same");
+  // A controller's button is the controller's, and the keys stay.
+  assert(bindings.take("map", "rest", "pad_b") == nil, "a button is not taken");
+  assert(bindings.command("pad_b", "map") == "rest" and bindings.press("keys", "map", "rest") == "r", "the button changed the keys");
+  assert(bindings.take("map", "rest", "pad_x") == nil, "a button of another command is not taken");
+  assert(bindings.command("pad_x", "map") == "rest" and bindings.command("pad_b", "map") == "explore", "the buttons did not change places");
+  // The mouse has few: the one that had the button is left without.
+  assert(bindings.take("aim", "next", "mouse_right") == nil, "a button of the mouse is not taken");
+  assert(bindings.command("mouse_right", "aim") == "next" and bindings.press("mouse", "aim", "back") == nil, "the button is for two");
+  assert(bindings.command("mouse_right", "screen") == "back", "the button changed where it does not meet");
+  alone();
+  bindings.reset();
+  assert(bindings.command("w", "map") == "north" and bindings.command("space", "map") == "explore", "the layout did not come back");
+  assert(bindings.command("pad_x", "map") == "explore" and bindings.command("mouse_right", "aim") == "back", "the layout did not come back");
+  assert(settings.get("bindings") == nil, "a layout as it came is kept");
+  clear();
+}
+
+fun testWhatCannotBeTakenSaysWhy() {
+  clear();
+  assert(bindings.take("map", "explore", "shift+o") == "held", "a key held with shift is taken");
+  assert(bindings.take("map", "explore", "pad_up") == "fixed", "the stick is taken");
+  assert(bindings.take("ways", "north", "pad_y") == "fixed", "what the stick does is given a button");
+  assert(not bindings.free("pad", "ways", "north") and bindings.free("pad", "map", "pack") and bindings.free("keys", "ways", "north"), "what may be changed is not what it is");
+  assert(bindings.take("screen", "up", "k") == "label" and bindings.take("screen", "up", "7") == "label", "the letter of a line is taken in a screen");
+  assert(bindings.take("map", "known", "j") == nil, "a letter is not taken on the map");
+  // The two cannot change places: the step would get the key of next,
+  // which the map has for its own next.
+  assert(bindings.take("aim", "next", "w") == "taken", "a key is taken whose command would meet another");
+  assert(bindings.command("w", "map") == "north" and bindings.command("tab", "aim") == "next", "a press not taken changed the layout");
+  alone();
+  clear();
+}

@@ -1,0 +1,329 @@
+// How the things of Avernus look in the tile view: the sign of the font
+// and the colour each is drawn with, by its name. The rules and the
+// content know the names only (a tile's key, a breed's, a kind's, a
+// condition's); what stands for a name on the screen is here, and another
+// view of the game would have a file of its own like this one. A new
+// thing of the content is a line here too: looks_test.nox fails until it
+// has one.
+
+import outputs.palette;
+import math;
+
+// The tiles, by their keys (level.TILES): [sign, colour, ground]. The
+// signs are those the font has, after Hauberk's, in our colours (the vent
+// is a sign of our own, which art/tiles.py draws into the font). What
+// stands on the floor has no ground of its own.
+def TILES = [
+  wall = ["▒", palette.stone2, palette.stone0],
+  floor = ["·", palette.grey1, nil],
+  door = ["◙", palette.orange1, nil],
+  openDoor = ["○", palette.orange1, nil],
+  stairs = [">", palette.white, nil],
+  secretDoor = ["▒", palette.stone2, palette.stone0],
+  torch = ["≤", palette.gold4, palette.stone0],
+  fungus = ["√", palette.teal3, nil],
+  grass = ["░", palette.lime2, nil],
+  vent = ["α", palette.stone2, nil],
+  locked = ["◙", palette.slate4, nil],
+  altar = ["╥", palette.stone3, nil],
+  cage = ["#", palette.slate2, nil],
+  barricade = ["♪", palette.orange1, nil],
+  water = ["≈", palette.blue3, nil],
+  deep = ["≈", palette.blue2, palette.blue0],
+  chasm = ["▓", palette.slate1, nil],
+  bridge = ["≡", palette.orange1, nil],
+  trap = ["▲", palette.red2, nil],
+  barrel = ["°", palette.orange1, nil],
+  broken = ["∙", palette.orange1, nil],
+  web = ["÷", palette.grey2, nil],
+  chest = ["⌡", palette.orange1, nil],
+  lockedChest = ["⌡", palette.slate4, nil],
+  openChest = ["⌠", palette.orange1, nil],
+  statue = ["P", palette.stone3, nil],
+  table = ["╤", palette.orange1, nil],
+  chair = ["π", palette.orange1, nil],
+  stones = ["•", palette.grey3, palette.blue0],
+  bloodwort = ["♣", palette.magenta2, nil],
+  pods = ["*", palette.red3, nil],
+  gillwort = ["↕", palette.teal3, nil],
+  gillpods = ["*", palette.sky4, nil],
+  floatcap = ["↑", palette.violet3, nil],
+  floatpods = ["*", palette.violet4, nil],
+  puffball = ["±", palette.gold3, nil],
+  puffpods = ["*", palette.gold4, nil],
+  hemlock = ["¥", palette.green3, nil],
+  hempods = ["*", palette.green4, nil],
+  shrub = ["♠", palette.green2, nil],
+  shadewort = ["Å", palette.indigo3, nil],
+  shadepods = ["*", palette.indigo4, nil],
+  glowcap = ["∩", palette.yellow4, nil],
+  glowpods = ["*", palette.yellow3, nil],
+  nettle = ["é", palette.lime3, nil],
+  nettlepods = ["*", palette.lime4, nil],
+  sleepcap = ["⌂", palette.pink3, nil],
+  sleeppods = ["*", palette.pink4, nil],
+  swiftroot = ["ì", palette.sky3, nil],
+  swiftpods = ["*", palette.sky4, nil],
+  leadroot = ["↓", palette.slate3, nil],
+  leadpods = ["*", palette.slate4, nil]
+];
+// A cell on fire: the sign over its tile, in one of the colours of flames.
+def FIRE = "Æ";
+def FLAMES = [palette.red2, palette.orange3, palette.gold3];
+// The tiles that move: [tile key, frames, seconds a frame], the frames
+// following the tile on the sheet. None does now.
+def MOVING = [];
+// What lies on bare floor only to be seen (level.DECOR): [sign, colour].
+def DECOR = [
+  scorch = ["φ", palette.grey1],
+  bones = ["ü", palette.grey3],
+  rubble = ["ε", palette.stone2]
+];
+// The traps found (terrain.TRAPS); one with no sign here shows as the tile.
+def TRAPS = [
+  caustic = ["▲", palette.lime2], confusion = ["▲", palette.violet2], fire = ["▲", palette.red2],
+  smoke = ["▲", palette.grey2], paralysis = ["▲", palette.yellow2], spores = ["▲", palette.magenta2],
+  alarm = ["▲", palette.gold3], trapdoor = ["♂", palette.orange1]
+];
+// The gases (terrain.GASES): the colour behind the tile, dimmer the
+// thinner the gas.
+def GASES = [
+  caustic = palette.lime1,
+  confusion = palette.violet1,
+  paralysis = palette.yellow1,
+  smoke = palette.grey1,
+  spores = palette.magenta1,
+  methane = palette.stone1,
+  acid = palette.green1,
+  steam = palette.grey4
+];
+
+// The breeds (monsters.BREEDS): [sign, colour].
+def BREEDS = [
+  rat = ["r", palette.stone2],
+  jackal = ["j", palette.gold2],
+  bat = ["b", palette.stone3],
+  goblin = ["g", palette.lime2],
+  shaman = ["g", palette.violet2],
+  fireeater = ["g", palette.orange3],
+  mage = ["g", palette.pink2],
+  archer = ["g", palette.yellow3],
+  thief = ["g", palette.stone3],
+  gnoll = ["G", palette.gold3],
+  gnollquack = ["G", palette.magenta2],
+  troll = ["T", palette.slate2],
+  marshtroll = ["T", palette.green2],
+  fireelemental = ["E", palette.orange2],
+  acidmound = ["a", palette.green2],
+  eel = ["e", palette.teal3],
+  electriceel = ["e", palette.yellow3],
+  bloat = ["b", palette.lime3],
+  giddy = ["b", palette.pink3],
+  marsh = ["b", palette.yellow2],
+  spore = ["b", palette.violet3],
+  smokeshade = ["S", palette.grey2],
+  shade = ["S", palette.violet1]
+];
+// How the hero's health shows, from whole to nearly gone: down to which
+// share of it, and the colours of the hero's sign, of the bar and of
+// what the bar has lost.
+def HEALTH = [
+  [0.8, palette.green3, palette.green1, palette.green0],
+  [0.6, palette.lime3, palette.lime1, palette.lime0],
+  [0.4, palette.yellow3, palette.yellow1, palette.yellow0],
+  [0.2, palette.orange2, palette.orange1, palette.orange0],
+  [0, palette.red2, palette.red1, palette.red0]
+];
+// The conditions (stats.CONDITIONS): the colour of the word and of its sign.
+def CONDITIONS = [
+  poisoned = palette.green3,
+  hasted = palette.sky3,
+  slowed = palette.slate2,
+  confused = palette.violet3,
+  paralysed = palette.grey4,
+  burning = palette.orange2,
+  wet = palette.blue3,
+  corroded = palette.green2,
+  blinded = palette.grey2,
+  darkened = palette.indigo2,
+  hallucinating = palette.magenta3,
+  brave = palette.orange3,
+  frightened = palette.yellow3,
+  radiant = palette.yellow4,
+  mending = palette.green4,
+  weakened = palette.stone2,
+  gilled = palette.sky4,
+  floating = palette.violet4,
+  weighted = palette.slate3,
+  telepathic = palette.magenta2
+];
+
+// The kinds of items that have a sign of their own (items.KINDS):
+// [sign, colour].
+def ITEMS = [
+  dagger = ["Ñ", palette.slate4],
+  sword = ["ª", palette.slate4],
+  axe = ["¿", palette.slate4],
+  pick = ["ó", palette.slate4],
+  mace = ["ú", palette.slate4],
+  torch = ["¬", palette.orange3],
+  knives = ["á", palette.slate4],
+  spears = ["í", palette.slate4],
+  javelins = ["í", palette.orange1],
+  shortbow = ["⌐", palette.orange1],
+  longbow = ["⌐", palette.orange1],
+  crossbow = ["⌐", palette.slate3],
+  sling = ["ñ", palette.stone2],
+  arrows = ["/", palette.slate4],
+  firearrows = ["/", palette.orange3],
+  poisonarrows = ["/", palette.green3],
+  slowarrows = ["/", palette.sky3],
+  stones = ["Ç", palette.grey3],
+  meat = ["¼", palette.red2],
+  robe = ["ô", palette.violet3],
+  leather = ["ö", palette.orange2],
+  scale = ["ò", palette.slate4],
+  banded = ["û", palette.slate4]
+];
+// The sign of a category whose kinds have none of their own; such an item
+// is told from the others by its colour.
+def CATEGORIES = [staff = "º", wand = "î", ring = "ï", key = "Σ"];
+// The colour of a kind that is not that of what it seems made of.
+def TINTS = [key = palette.gold4, torch = palette.orange3, firearrows = palette.orange2, poisonarrows = palette.green3, slowarrows = palette.indigo2, meat = palette.red2];
+// What a kind seems made of to one who does not know it (items.COLOURS,
+// GEMS, WOODS, METALS), by the category: the colour of each, and for a
+// potion its flask. The font has four flasks and four scrolls; which one
+// a potion or a scroll is goes by its look, never by what it does, so
+// the shape tells no more than the look.
+def SEEMS = [
+  potion = [
+    pink = ["ç", palette.pink3],
+    turquoise = ["ê", palette.teal4],
+    murky = ["ë", palette.yellow1],
+    golden = ["è", palette.gold4],
+    violet = ["ç", palette.violet2],
+    crimson = ["ê", palette.red1],
+    milky = ["ë", palette.grey4],
+    azure = ["è", palette.blue2],
+    smoky = ["ç", palette.grey1],
+    olive = ["ê", palette.lime2],
+    scarlet = ["ë", palette.red2],
+    inky = ["è", palette.indigo1],
+    amber = ["ç", palette.gold3],
+    pale = ["ê", palette.green4],
+    rusty = ["ë", palette.orange1],
+    leaden = ["è", palette.slate2],
+    cloudy = ["ç", palette.slate3],
+    mossy = ["ê", palette.green1],
+    emerald = ["ë", palette.green3],
+    lilac = ["è", palette.violet4],
+    silver = ["ç", palette.slate4],
+    tawny = ["ê", palette.gold2]
+  ],
+  ring = [jade = palette.teal2, ruby = palette.red2, opal = palette.slate4, garnet = palette.pink1, amber = palette.gold3, onyx = palette.grey1, topaz = palette.yellow4, sapphire = palette.blue1, pearl = palette.white, emerald = palette.green3, amethyst = palette.violet2, diamond = palette.sky4],
+  staff = [oak = palette.stone2, yew = palette.gold2, ash = palette.stone3, elm = palette.orange1, birch = palette.stone4, ebony = palette.slate1, willow = palette.lime3, rowan = palette.red1],
+  wand = [copper = palette.orange2, silver = palette.grey4, iron = palette.grey2, brass = palette.yellow3, tin = palette.grey3, bone = palette.stone4, glass = palette.sky4, bronze = palette.gold2]
+];
+// The bolts (items.BOLTS): the colour of one in flight, of the cells it
+// lights up and of where it bursts.
+def BOLTS = [
+  firebolt = palette.orange2,
+  lightning = palette.indigo4,
+  jolt = palette.yellow4,
+  flames = palette.orange3,
+  fireball = palette.red2,
+  slowness = palette.indigo2,
+  negation = palette.white,
+  confusion = palette.violet2,
+  venom = palette.green3,
+  smoke = palette.slate1,
+  blink = palette.sky4,
+  beckon = palette.violet3,
+  repel = palette.orange4,
+  banish = palette.violet1,
+  polymorph = palette.magenta3
+];
+// What else lights cells up for a moment: a blow that lands on the hero
+// and on another, and the current that runs through water.
+def FLASHES = [hurt = palette.red1, hit = palette.orange2, current = palette.yellow4];
+// The letters the font has no cell of its own for, and the character
+// of the cell each is drawn into (art/tiles.py SIGNS): a text is written
+// with the letter, and the screen is told what draws it (screen.letter).
+def LETTERS = [
+  ["á", "σ"], ["é", "τ"], ["í", "Φ"], ["ó", "Θ"], ["ú", "Ω"], ["ö", "δ"], ["ü", "∞"], ["ő", "ⁿ"], ["ű", "²"],
+  ["Á", "◘"], ["É", "♫"], ["Í", "☼"], ["Ó", "¶"], ["Ú", "§"], ["Ő", "▬"], ["Ű", "ÿ"]
+];
+def SCROLLS = ["â", "ä", "à", "å"];
+def SCROLL = palette.stone4;  // The colour of every scroll.
+def PLAIN = palette.grey4;    // The colour of an item with no other.
+
+// [sign, colour, ground] of a tile, by the tile's key.
+fun tile(key) { return TILES[key]; }
+// [sign, colour] of what lies there only to be seen, of a trap found (nil
+// if it has no sign), of a breed and of the hero.
+fun decor(key) { return DECOR[key]; }
+fun trap(key) { return TRAPS[key]; }
+fun breed(key) { return BREEDS[key]; }
+fun health(hero) {
+  for look in HEALTH { if hero.hp > hero.maxHp * look[0] { return look; } }
+  return HEALTH[-1];
+}
+fun hero(hero) { return ["@", health(hero)[1]]; }
+fun condition(key) { return CONDITIONS[key]; }
+fun flame(dice) { return dice->pick(FLAMES); }
+
+// A colour of the palette times f, as the number 0xrrggbb.
+fun dim(name, f) {
+  var color = num("0x" .. name[1:]);
+  var r = math.round((color \ 65536) * f);
+  var g = math.round((color \ 256 % 256) * f);
+  var b = math.round((color % 256) * f);
+  return r * 65536 + g * 256 + b;
+}
+// The colour of a gas behind a tile, by how much of it there is.
+fun gas(key, volume) { return dim(GASES[key], math.min(1, volume / 8)); }
+
+// The colour a kind of item is told by: its own, or that of what it seems
+// made of in this game (`seems`, a name of SEEMS; lore.looks has it).
+fun tint(key, category, seems) {
+  if TINTS[key] != nil { return TINTS[key]; }
+  if seems == nil { return PLAIN; }
+  if category == "scroll" { return SCROLL; }
+  return if category == "potion" { SEEMS.potion[seems][1] } else { SEEMS[category][seems] };
+}
+// The colour of cells that light up, by what the event says of them (as
+// percept.nox tells it): a bolt's, an item's that bursts there, or a
+// flash by name.
+fun flash(about) {
+  if about.bolt != nil { return BOLTS[about.bolt]; }
+  if about.item != nil { return tint(about.item.key, about.item.category, about.item.seems); }
+  return FLASHES[about.flash];
+}
+// [sign, colour] of a kind of item: its own sign, or its category's in
+// the colour of the kind, or the flask or the scroll it seems.
+fun kind(key, category, seems) {
+  if ITEMS[key] != nil { return ITEMS[key]; }
+  if CATEGORIES[category] != nil { return [CATEGORIES[category], tint(key, category, seems)]; }
+  if category == "potion" { return [SEEMS.potion[seems][0], tint(key, category, seems)]; }
+  return [SCROLLS[#seems % #SCROLLS], SCROLL];
+}
+fun item(item, lore) { return kind(item.key, item.kind.category, lore.looks[item.key]); }
+// [sign, colour] of what flies along a path (see events.nox): a bolt, or
+// an item thrown or shot. What a bow shoots flies as a line the way it
+// goes, from the cell `from`.
+fun flight(about) {
+  if about.bolt != nil { return ["*", BOLTS[about.bolt]]; }
+  var item = about.item;
+  var look = kind(item.key, item.category, item.seems);
+  if about.from == nil or (item.fits == nil and item.key != "arrows") { return look; }
+  var dx = about.path[-1][0] - about.from[0];
+  var dy = about.path[-1][1] - about.from[1];
+  var line = if math.abs(dx) >= 2 * math.abs(dy) { "-" } else if math.abs(dy) >= 2 * math.abs(dx) { "|" } else if dx * dy > 0 { "\\" } else { "/" };
+  return [line, look[1]];
+}
+
+return [
+  TILES = TILES, FIRE = FIRE, MOVING = MOVING, LETTERS = LETTERS, DECOR = DECOR, TRAPS = TRAPS, GASES = GASES, BREEDS = BREEDS, CONDITIONS = CONDITIONS, ITEMS = ITEMS,
+  CATEGORIES = CATEGORIES, TINTS = TINTS, SEEMS = SEEMS, tile = tile, decor = decor, trap = trap, breed = breed, health = health, hero = hero,
+  condition = condition, flame = flame, gas = gas, item = item, kind = kind, BOLTS = BOLTS, FLASHES = FLASHES, flash = flash, flight = flight
+];
