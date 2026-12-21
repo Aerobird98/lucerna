@@ -9,6 +9,7 @@ the version adds its line here.
 
 - The engine has a `terminal` module for a game in words: `terminal.say(text, style)` prints a line, in a style ("bold", "dim", "red", "green", "yellow", "cyan") where a person reads it at a terminal and plain anywhere else (a pipe, a test, `NO_COLOR` set), and `terminal.hear(prompt)` gives the next line typed, or nil at the end, showing the prompt where a person types.
 - Avernus in words sets its lines apart at a terminal: a prompt before each line typed, how the hero is in bold, danger in red and good news in green as the log of the screens colours them, a deed in yellow, what there is to say of the place dimmed, the free ways in cyan. Every line the view says has a tone (`words.play` gives it with the line; `Prose.sight` and `Prose.voiced`); what a program reads of it is as plain as it was.
+- Fixed in Avernus in words: a hero playing by itself (`auto`) that had stopped to be read was set going anew by the next line, with nothing of what it had in mind, and could go round and round on a level. Now it rests while there is something to read and the same line again goes on with it; any other line stops it first, as a press does on the screens.
 
 ## 0.182.0 (2026-12-21)
 

@@ -150,10 +150,16 @@ fun toned(lines, tone) { return for line in lines { [line, tone] }; }
 fun play(current, hear, say) {
   var told = prose.Prose(current->world());
   var show = fun(lines) { for line in lines { say(line[0], line[1]); } };
-  // What stands now: the game caught up with, its world as it is and
-  // the commands open; what was said meanwhile is given.
+  // A hero that goes by itself is left at it when there is something to
+  // read (Session.through): it rests until it is sent on, by the line
+  // that set it going said again.
+  var rests = false;
+  var resting = fun() { return rests and current->state().piloted; };
+  // What stands now: the game caught up with (one that rests stays as it
+  // is), its world as it is and the commands open; what was said
+  // meanwhile is given.
   var settle = fun() {
-    current->through(fun() { return told->waiting(); });
+    if not resting() { rests = current->through(fun() { return told->waiting(); }); }
     current->now();
     current->offer();
     return told->voiced();
@@ -193,12 +199,19 @@ fun play(current, hear, say) {
       show(if lines != nil { toned(lines, "answer") } else if view.playing { settle() .. told->sight(true) .. ending() } else { toned(title(), "title") });
       continue;
     }
-    var why = told->ask(line);
-    if why != nil {
-      say(why, "refused");
-      continue;
+    if resting() and line == last {
+      // The hero goes on with what it was at.
+      rests = false;
+    } else {
+      // Any other line stops it first, as a press does on the screens.
+      if resting() { current->still(); }
+      var why = told->ask(line);
+      if why != nil {
+        say(why, "refused");
+        continue;
+      }
+      last = line;
     }
-    last = line;
     // With nothing said and nothing new, that is said.
     var lines = settle() .. told->sight(false);
     show((if #lines == 0 { toned([texts.get("prose.same")], "note") } else { lines }) .. ending());

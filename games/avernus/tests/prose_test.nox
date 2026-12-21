@@ -632,15 +632,20 @@ fun testAHeroPlayingByItselfStopsToBeRead() {
   var most = 0;
   var said = 0;
   var taken = [];
+  var pilots = [];
   words.play(played, fun() {
     if at > 1 and said > most { most = said; }
     if at > 0 { taken->push(#played.game.record); }
+    if at > 1 { pilots->push(played.game.hero.pilot); }
     said = 0;
     at += 1;
     return if at > #lines { nil } else { lines[at - 1] };
   }, fun(line, tone) { said += 1; });
   assert(most > 0 and most < 40, "the hero went on and on unread: %(most) lines at once");
   assert(taken[1] > taken[0] and taken[2] > taken[1] and taken[3] > taken[2], "an empty line did not go on with it: %(taken)");
+  // It is the same pilot that goes on, with all it has in mind: one made
+  // anew at every stop would go round and round.
+  assert(pilots[0] != nil and pilots[1] == pilots[0] and pilots[2] == pilots[0], "the hero did not go on with what it was at");
 }
 
 fun testAGameLeftOnAutopilotWaitsWhenTakenUp() {
