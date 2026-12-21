@@ -164,9 +164,9 @@ def main():
         languages.update(tables(open(os.path.join(GAME, "languages", module + ".nox")).read()))
     english = languages["EN"]
     # The letters a language may be written with beside the plain ones:
-    # those of LETTERS (looks.nox), and the two the font has in their own cells.
+    # those of LETTERS (looks.nox), and those the font has in their own cells.
     looks = open(os.path.join(GAME, "outputs", "looks.nox")).read()
-    letters = set(re.findall(r'\["(.)", ".+?"\]', looks[looks.index("def LETTERS"):looks.index("def SCROLLS")])) | set("ÖÜ")
+    letters = set(re.findall(r'\["(.)", ".+?"\]', looks[looks.index("def LETTERS"):looks.index("def SCROLLS")])) | set("áéíóúöüÖÜ")
     problems, used = [], set()
     for file in sorted(glob.glob(os.path.join(GAME, "*.nox")) + glob.glob(os.path.join(GAME, "*", "*.nox"))):
         source = open(file).read()

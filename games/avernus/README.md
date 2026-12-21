@@ -436,10 +436,15 @@ in English (`hungarian_test.nox`), and draw every screen on every grid
 in each (`screens_test.nox`).
 
 The font has the accented letters of Hungarian (á é í ó ö ő ú ü ű and
-their capitals), drawn by `art/tiles.py` into cells it left empty. A
-text is written with the letter itself, and the screen is told which
-character of the font draws it (`looks.LETTERS`, `screen.letter`).
-Another letter needs a cell in `SIGNS` there and a line in `LETTERS`.
+their capitals), drawn by `art/tiles.py`. A text is written with the
+letter itself. A letter the font's code page has a cell for is drawn
+into that cell (a sign the font kept there moves to an empty one,
+`MOVED`); one it has none for goes into an empty cell, and the screen
+is told which character of the font draws it (`looks.LETTERS`,
+`screen.letter`). A sign and a letter never share a character
+(`screens_test.nox` holds every sign to it). Another letter needs a
+cell in `SIGNS` there and, if the code page has none for it, a line in
+`LETTERS`.
 The words typed in the text view are taken without their accents too
 (`texts.bare`).
 
