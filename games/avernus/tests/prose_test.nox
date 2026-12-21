@@ -141,7 +141,7 @@ fun testALookSaysWhatTheHeroKnows() {
   var lines = table.told->look();
   var all = lines->join(" ");
   assert("%(hero.hp) of %(hero.maxHp)" in all, "the hero's life is not said: %(all)");
-  assert("goblin is 2 east" in all or "goblin sleeps 2 east" in all, "the goblin is not where it is: %(all)");
+  assert("goblin is 2 east (" in all or "goblin sleeps 2 east (" in all, "the goblin is not where it is: %(all)");
   assert(not ("rat" in all), "what the hero does not see is said: %(all)");
   assert("north" in all or " n," in all or " n." in all, "no way is open: %(all)");
   for line in lines { assert(line[-1] == ".", "not a sentence: %(line)"); }
@@ -235,7 +235,7 @@ fun testACellIsSaidByTheNumberOfAThingSeen() {
   table.game->look();
   table->show();
   var look = table.told->look();
-  assert(look[1] == "1: The rat sleeps 2 east.", "the rat has no number: %(look)");
+  assert(look[1] == "1: The rat sleeps 2 east (%(rat.hp) of %(rat.maxHp) life).", "the rat has no number: %(look)");
   // A throw at it, and a use at it: the same number.
   assert(table.told->ask("throw 0 1") == nil and table.told->ask("use 0 at 1") == nil, "a thing is not thrown at a number");
   var sent = table.known.world->take();
@@ -341,7 +341,7 @@ fun testOnlyTheNewsAreToldAfterALook() {
   table.game->look();
   table->show();
   var told = table.told->news();
-  assert(told[0] == "1: The rat sleeps 2 east." and #told == #table.told.shown, "the rat is no news: %(told)");
+  assert(told[0]->find("1: The rat sleeps 2 east (") == 0 and #told == #table.told.shown, "the rat is no news: %(told)");
   // And a wound is.
   hero.hp -= 1;
   table.game->look();
@@ -379,4 +379,48 @@ fun testAWorldWithNoHeroHasNoOneToLook() {
   table.told->look();
   table.told.world = told.world;
   assert("%(table.told->news())" == "%([texts.get("prose.nobody")])", "someone had news");
+}
+
+// A step into harm that is known is asked about once, in words as on the
+// screens: the same step again is taken.
+fun testAStepIntoKnownHarmIsAskedAboutOnce() {
+  var made = room();
+  var hero = made.hero;
+  made.level->setTile(hero.x + 1, hero.y, level.TRAP);
+  made.level.traps[hero.y * made.level.width + hero.x + 1] = "alarm";
+  made->look();
+  var table = Table(made);
+  table.told->heard();
+  var from = hero.x;
+  assert(table->say("e") == nil and hero.x == from, "the hero stepped into a trap it knew, unasked: %(state(table.game))");
+  assert("%(table.told->heard())" == "%([texts.get("message.walk.trap")])", "the harm was not said");
+  assert(table->say("e") == nil and hero.x == from + 1, "the same step again was not taken: %(state(table.game))");
+}
+
+// Of every kind of thing in sight that is not everywhere the nearest has
+// a number: what grows, what harms, what lies over the floor.
+fun testTheNearestOfEachKindInSightHasANumber() {
+  var made = room();
+  var hero = made.hero;
+  var map = made.level;
+  map->setTile(hero.x + 2, hero.y, level.DEEP);
+  map->setTile(hero.x + 3, hero.y, level.DEEP);
+  map->setTile(hero.x - 2, hero.y, level.TRAP);
+  map.traps[hero.y * map.width + hero.x - 2] = "fire";
+  map.fire[(hero.y + 2) * map.width + hero.x] = 3;
+  made->look();
+  var table = Table(made);
+  var all = table.told->look()->join(" ");
+  assert("Deep water is 2 east." in all and not ("Deep water is 3 east." in all), "the nearest deep water is not said: %(all)");
+  assert("A fire trap is 2 west." in all and "Fire is 2 south." in all, "the trap and the fire are not said: %(all)");
+  assert(not ("floor is" in all) and not ("wall" in all), "what is everywhere is said: %(all)");
+  // A creature's line says how it is.
+  var rat = monsters.Monster(monsters.BREEDS.rat, hero.x, hero.y - 2);
+  rat.hp -= 1;
+  rat.fleeing = true;
+  made->add(rat);
+  made->look();
+  table->show();
+  var news = table.told->news()->join(" ");
+  assert("(%(rat.hp) of %(rat.maxHp) life, fleeing)" in news, "how the rat is is not said: %(news)");
 }

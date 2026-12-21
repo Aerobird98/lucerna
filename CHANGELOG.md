@@ -5,6 +5,11 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.175.0 (2026-12-21)
+
+- Avernus in words: a creature's line says its life, whether it flees and what is on it; and of every kind of thing in sight that is not everywhere the nearest has a number as well: fire, a gas, a trap found, deep water, a chasm, a barrel, what grows.
+- A step by hand into harm that is known is asked about once whoever sends it: the rule is the session's now (`Session.warns`), so a game in words has it, and so has a step taken by a click on the cell next to the hero.
+
 ## 0.174.0 (2026-12-21)
 
 - Avernus in words is played with no picture, so it says and takes no numbers of cells any more. A look says how deep the hero is and what is on it, numbers what there is to go to (the creatures in sight, the things known to lie about, the stairs once known, and the doors, chests and altars in sight) and says how far each way is free, and where it goes on into the unknown. A cell is typed as such a number or as a way and its steps (`travel e 6`, `open n`); two numbers are no cell now. A way alone is a step, an empty line the last command again; `what` tells of a cell and `moves` lists the moves known. After a command only what is not as it was last told is written.
