@@ -342,8 +342,11 @@ class Percept {
   fun way(self, game, x, y) {
     var map = game.level;
     var hero = game.hero;
-    var path = if map->known(x, y) { rl.path(map->knownWay(hero), hero.x, hero.y, x, y) } else { nil };
-    if path != nil { return path; }
+    // To a cell it knows the way it would walk there (terrain.way); one
+    // that leads only through gas or fire is shown too, and the walk
+    // says why it is the player's to step.
+    var known = terrain.way(map, hero, x, y);
+    if known.path != nil or known.harm != nil { return known.path or known.harm; }
     var at = "%(x) %(y) %(hero.x) %(hero.y) %(hero.turns) %(map.depth)";
     if at == self.route.at { return self.route.path; }
     var from = rl.dijkstra(map->knownWay(hero), [[hero.x, hero.y]]);

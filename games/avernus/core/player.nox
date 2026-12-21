@@ -2,7 +2,6 @@
 // hero, and where its actions come from (its control). The game
 // (play.nox) makes the hero and takes its commands; nothing here reads a
 // key or draws.
-import rl;
 import turn;
 import core.actions;
 import core.autopilot;
@@ -12,6 +11,7 @@ import core.lights;
 import core.moves;
 import core.rules;
 import core.stats;
+import core.terrain;
 import core.texts;
 
 def STEP_TIME = rules.pace.step;  // Seconds between two steps of the autopilot.
@@ -78,10 +78,12 @@ def PILOTS = [
     var hero = game.hero;
     var map = game.level;
     if type(values[0]) != "number" or type(values[1]) != "number" { return false; }
-    var path = if map->known(values[0], values[1]) { rl.path(map->knownWay(hero), hero.x, hero.y, values[0], values[1]) } else { nil };
-    // Nowhere it knows a way to (or where it stands): it says so.
+    var way = terrain.way(map, hero, values[0], values[1]);
+    var path = way.path;
+    // Nowhere it knows a way to (or where it stands), or only through
+    // gas or fire: it says so.
     if path == nil or #path == 0 {
-      if values[0] != hero.x or values[1] != hero.y { game->say("message.command.noWay", [=]); }
+      if values[0] != hero.x or values[1] != hero.y { game->say(if way.harm != nil { "message.command.harmWay" } else { "message.command.noWay" }, [=]); }
       return false;
     }
     var menace = game->menace();

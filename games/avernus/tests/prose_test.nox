@@ -17,6 +17,7 @@ import outputs.wording;
 import core.items;
 import core.moves;
 import world;
+import core.terrain;
 
 // A game played as main.nox plays it, through its session, and its world
 // in words.
@@ -207,11 +208,37 @@ fun testAPlaceInThePackIsCalledByItsNumber() {
   assert(lines[-1].place == 3 and lines[-2].place == 2 and lines[-1].count == 1, "two places were counted as one line");
 }
 
+// A walk the hero is sent on keeps out of the gas and the fire, as its
+// exploring does: around them where there is a way, and where there is
+// none it says so and leaves the steps to the player.
+fun testAWalkKeepsOutOfTheGas() {
+  var table = Table(room());
+  var game = table.game;
+  var hero = game.hero;
+  terrain.release(game, "caustic", hero.x + 1, hero.y, 100);
+  var around = terrain.way(game.level, hero, hero.x + 2, hero.y);
+  assert(around.path != nil and #(for step in around.path { if terrain.harmful(game.level, step[0], step[1]) { step } }) == 0, "the way is not around the gas: %(around)");
+  for y in range(game.level.height) {
+    if game.level->passable(hero.x + 1, y) { terrain.release(game, "caustic", hero.x + 1, y, 100); }
+  }
+  var through = terrain.way(game.level, hero, hero.x + 2, hero.y);
+  assert(through.path == nil and through.harm != nil, "a way through the gas is walked: %(through)");
+  var from = hero.x;
+  table.told->heard();
+  assert(not game->obey("travel", [hero.x + 2, hero.y]) and hero.x == from, "the walk through the gas was taken");
+  assert(texts.get("message.command.harmWay") in table.told->heard(), "why not is not said");
+  // One that stands in it walks out of it.
+  terrain.release(game, "caustic", hero.x, hero.y, 100);
+  assert(terrain.way(game.level, hero, hero.x + 2, hero.y).path != nil, "there is no way out of the gas");
+}
+
 fun testALineSetsTheHeroToActByItself() {
   var table = Table(room());
   var hero = table.game.hero;
   var from = [hero.x, hero.y];
   // A walk to a cell it knows: every step of it is an action of its own.
+  // (One step said with its number is the step itself, whatever is there.)
+  assert(table.told->ask("e 1") == nil and table.known.world->take()[0].name == "walk", "one step with its number is no step");
   assert(table->say("travel se 3") == nil, "the walk was not taken");
   assert(hero.x == from[0] + 3 and hero.y == from[1] + 3, "the hero did not get there: %(state(table.game))");
   assert(#table.game.record == 3 and table.game.record[0][0] == "walk", "the steps of the walk are not what was recorded");

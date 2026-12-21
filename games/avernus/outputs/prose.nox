@@ -317,7 +317,7 @@ class Prose {
       // that what is on the hero is news when it is another thing, not
       // each turn it lasts one less.
       notes = (if #state == 0 { [] } else { [[key = "on %(on->join(" "))", line = texts.fill("prose.state", [state = state->join(", ")])]] }) ..
-      (for line in [wording.place(w).about, if place.room == nil { texts.get("prose.passage") } else { texts.fill("prose.room", [wide = place.room.wide, tall = place.room.tall]) }] ..
+      (for line in wording.place(w).says .. [if place.room == nil { texts.get("prose.passage") } else { texts.fill("prose.room", [wide = place.room.wide, tall = place.room.tall]) }] ..
         (for what, steps in w.facts.near { if steps != nil { texts.get("prose.hears.%(what)") } }) .. under { [key = line, line = line] }),
       // The creatures first, then the rest, each by its number.
       named = (for one in byNumber { if one.moves { one } }) .. (for one in byNumber { if not one.moves { one } }),
@@ -534,6 +534,12 @@ class Prose {
     var name = meant(words[0], "command", names);
     // And a way with its steps is a walk as far as that.
     var where = self->cell(words[1:]);
+    // One step said with its number is the step itself: into a chasm
+    // too, or at whatever stands there.
+    if name == "walk" and where != nil and where[2] == 2 and value(words[2]) == 1 {
+      words = words[:2];
+      where = nil;
+    }
     if name == "walk" and where != nil and where[2] == 2 {
       // No farther than the way is known to be free.
       var way = wayOf(words[1]);

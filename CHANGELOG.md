@@ -5,6 +5,12 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.191.0 (2026-12-21)
+
+- Avernus: a walk the hero is sent on (`travel`, a click on a far cell, `stairs`) keeps out of the gas and the fire it knows, as its exploring does: it goes around them, and where the only way leads through them it says so and leaves the steps to the player. One that stands in them already walks out. A walk under way stops before gas or fire come into it since. The rule is one, `terrain.way`, for the game and for the way shown on the screens (`autopilot.wary` moved to `terrain.wary`).
+- Avernus in words: what was just said is not said again as what is around: on coming to a level its air was told twice, as the game's line and as the first of the look. What a level is like and how it is built are lines of their own.
+- Avernus in words: one step said with its number (`ne 1`) is the step itself, so it goes into a chasm or at whatever stands there as the way alone does (it was refused as a walk with no free step).
+
 ## 0.190.0 (2026-12-21)
 
 - Avernus in words: a way is free only up to a creature in sight (a rat one step north-east no longer leaves "north-east 1" among the free ways); a creature that comes and goes in a way is no news of the ways, a look says them anew.
