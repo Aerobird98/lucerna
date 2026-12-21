@@ -8,6 +8,7 @@ the version adds its line here.
 ## 0.180.0 (2026-12-21)
 
 - Avernus in words: a way is typed as it is said (`south`, in Hungarian `dél`) as well as by its short name, and a way with its steps is a walk that far (`south 3`), refused with how far the way is free where it is not free that far. `help` begins with how a game is played, by example: a step, going to and fighting what a look numbered, exploring and the stairs. In Hungarian the ways are said as they are typed ("5 lépésre van kelet felé", "Szabad út: kelet 5").
+- Avernus in words says what the screens only show and sound: a door that opens. What the hero stands on is said with no number, since it is no place to go to, and a command after which nothing is new says so.
 
 ## 0.179.0 (2026-12-21)
 

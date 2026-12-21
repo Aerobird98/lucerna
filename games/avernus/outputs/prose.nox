@@ -91,6 +91,10 @@ fun wayOf(word) {
   return if way != nil { way } else { meant(word, "short", NAMED) };
 }
 
+// What the screens only show and sound, with no line of the log: here
+// it is said, by who does it.
+def HEARD = ["door"];
+
 class Prose {
   var world;
   var said = [];   // The lines told since they were last read.
@@ -101,6 +105,7 @@ class Prose {
     self.world = world;
     world->listen(fun(name, about) {
       // A place in the pack is called by its number, as a line names it.
+      if name in HEARD and about.unknown != true { self.said->push(texts.get("prose.heard.%(name).%(if about.who.kind == "hero" { "you" } else { "it" })")); }
       if name == "says" { self.said->push(if about.place == nil { texts.say(about.line) } else { texts.say(about.line)->replace("{place}", "%(about.place)") }); }
     });
   }

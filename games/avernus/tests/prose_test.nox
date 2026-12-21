@@ -344,6 +344,17 @@ fun testAWayIsTypedAsItIsSaid() {
   assert(table->say("west") == nil and hero.x == from - 1, "the name of a way is no step: %(state(table.game))");
 }
 
+// A door the hero walks into opens, which the screens show and sound:
+// here it is said.
+fun testADoorOpenedIsSaid() {
+  var made = room();
+  made.level->setTile(made.hero.x + 1, made.hero.y, level.DOOR);
+  made->look();
+  var table = Table(made);
+  table.told->heard();
+  assert(table->say("e") == nil and "You open the door." in table.told->heard(), "a door opened with no word of it: %(state(table.game))");
+}
+
 // A look numbers the places worth going to and says how far each way is
 // free, with no cell's numbers in it.
 fun testALookNumbersThePlacesAndSaysHowFarTheWaysAreFree() {
