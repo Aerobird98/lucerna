@@ -4,7 +4,7 @@
 //
 // A line of a tape is one call of the script:
 //
-//   key NAME                 a key (bare NAME too, as tests/scripts/*.keys)
+//   key NAME                 a key (bare NAME too, as tests/engine/scripts/*.keys)
 //   click X Y BUTTON         the mouse or a finger (core/pointer.hpp)
 //   hover X Y | leave | hold X Y | drag FROMX FROMY X Y
 //   display W H DENSITY TOUCH PLATFORM   where the grid is shown

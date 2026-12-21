@@ -6,7 +6,7 @@
 #include <iostream>
 #include <string>
 
-#include "../src/app/audio.hpp"
+#include "../../src/app/audio.hpp"
 
 using namespace lucerna;
 

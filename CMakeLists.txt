@@ -10,7 +10,7 @@
 # finds it (MSYS2 has mingw-w64-ucrt-x86_64-sdl3) and downloaded and built
 # otherwise.
 cmake_minimum_required(VERSION 3.24)
-project(lucerna VERSION 0.171.0 LANGUAGES C CXX)
+project(lucerna VERSION 0.171.1 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -176,10 +176,10 @@ endif()
 
 if(LUCERNA_BUILD_TESTS)
     enable_testing()
-    add_executable(lucerna_test tests/test_main.cpp)
+    add_executable(lucerna_test tests/engine/test_main.cpp)
     target_link_libraries(lucerna_test PRIVATE lucerna_script lucerna_font lucerna_pack)
     target_compile_options(lucerna_test PRIVATE ${LUCERNA_WARNINGS})
-    add_test(NAME lucerna_test COMMAND lucerna_test ${CMAKE_CURRENT_SOURCE_DIR}/tests/scripts
+    add_test(NAME lucerna_test COMMAND lucerna_test ${CMAKE_CURRENT_SOURCE_DIR}/tests/engine/scripts
              ${CMAKE_CURRENT_SOURCE_DIR}/tests/tutorial)
 
     # Every Nox script of the repository is written the one way nox -f
@@ -188,7 +188,7 @@ if(LUCERNA_BUILD_TESTS)
     if(TARGET nox_cli AND Python3_FOUND)
         add_dependencies(lucerna_test nox_cli)
         # docs/tutorial.md shows the steps of tests/tutorial as they are.
-        add_test(NAME tutorial COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/tests/tutorial.py
+        add_test(NAME tutorial COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/tools/tutorial.py
                  ${CMAKE_CURRENT_SOURCE_DIR})
         add_test(NAME format COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/extern/nox/tools/format.py
                  --check --root ${CMAKE_CURRENT_SOURCE_DIR} $<TARGET_FILE:nox_cli>)
@@ -202,8 +202,8 @@ if(LUCERNA_BUILD_TESTS)
         add_test(NAME smoke_font COMMAND lucerna ${CMAKE_CURRENT_SOURCE_DIR}/tests/smoke/font.nox --frames 5 --store ${CMAKE_CURRENT_BINARY_DIR}/store)
         # The small game of the README.
         add_test(NAME smoke_lantern COMMAND lucerna ${CMAKE_CURRENT_SOURCE_DIR}/tests/smoke/lantern.nox --frames 5 --store ${CMAKE_CURRENT_BINARY_DIR}/store)
-        # Sounds whose device is not there at first (tests/audio_test.cpp).
-        add_executable(audio_test tests/audio_test.cpp src/app/audio.cpp src/app/files.cpp)
+        # Sounds whose device is not there at first (tests/engine/audio_test.cpp).
+        add_executable(audio_test tests/engine/audio_test.cpp src/app/audio.cpp src/app/files.cpp)
         target_link_libraries(audio_test PRIVATE SDL3::SDL3)
         target_compile_options(audio_test PRIVATE ${LUCERNA_WARNINGS})
         add_test(NAME audio_test COMMAND audio_test ${CMAKE_CURRENT_SOURCE_DIR}/tests/smoke/blip.wav)
@@ -242,7 +242,7 @@ if(LUCERNA_BUILD_TESTS)
                 get_filename_component(name ${saved} NAME)
                 set(store ${CMAKE_CURRENT_BINARY_DIR}/saves/${gameName}/${name})
                 add_test(NAME save_copy_${gameName}_${name}
-                         COMMAND ${CMAKE_COMMAND} -DFROM=${saved} -DTO=${store} -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/fresh_copy.cmake)
+                         COMMAND ${CMAKE_COMMAND} -DFROM=${saved} -DTO=${store} -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/fresh_copy.cmake)
                 set_tests_properties(save_copy_${gameName}_${name} PROPERTIES FIXTURES_SETUP save_${gameName}_${name})
                 add_test(NAME save_${gameName}_${name} COMMAND lucerna ${game} --frames 400 --store ${store})
                 set_tests_properties(save_${gameName}_${name} PROPERTIES FIXTURES_REQUIRED save_${gameName}_${name})
@@ -252,8 +252,8 @@ if(LUCERNA_BUILD_TESTS)
         # The game played in words, by the lines of a file (--text).
         add_test(NAME text_avernus
                  COMMAND ${CMAKE_COMMAND} -DLUCERNA=$<TARGET_FILE:lucerna> -DGAME=${CMAKE_CURRENT_SOURCE_DIR}/games/avernus
-                         -DLINES=${CMAKE_CURRENT_SOURCE_DIR}/tests/text/avernus.txt -DSTORE=${CMAKE_CURRENT_BINARY_DIR}/text-store
-                         "-DSAYS=The game is kept." -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/text.cmake)
+                         -DLINES=${CMAKE_CURRENT_SOURCE_DIR}/games/avernus/tests/text.txt -DSTORE=${CMAKE_CURRENT_BINARY_DIR}/text-store
+                         "-DSAYS=The game is kept." -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/text.cmake)
         add_test(NAME pack_avernus COMMAND lucerna pack ${CMAKE_CURRENT_SOURCE_DIR}/games/avernus ${CMAKE_CURRENT_BINARY_DIR}/avernus.lucerna)
         add_test(NAME smoke_package COMMAND lucerna ${CMAKE_CURRENT_BINARY_DIR}/avernus.lucerna --frames 5 --store ${CMAKE_CURRENT_BINARY_DIR}/store)
         add_test(NAME fuse_avernus COMMAND lucerna fuse ${CMAKE_CURRENT_BINARY_DIR}/avernus.lucerna ${CMAKE_CURRENT_BINARY_DIR}/avernus${CMAKE_EXECUTABLE_SUFFIX})

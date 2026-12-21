@@ -123,12 +123,12 @@ them: they run where the C library is glibc 2.35 or newer.
   command the build makes (`build/extern/nox/nox`); without `--check` it
   formats them all.
 - The core's tests.
-- Every script in `tests/scripts`. Each `name.nox` runs as a game and gets
+- Every script in `tests/engine/scripts`. Each `name.nox` runs as a game and gets
   the keys in `name.keys`, one frame (1/60 of a second) at a time
   (`click x y button` and `hover x y` lines are the mouse). Its grid must
   then match `name.grid`, and its error `name.error`, if there is one.
 - The steps of [the tutorial](tutorial.md), in `tests/tutorial`, the same
-  way; `tutorial` (`tests/tutorial.py`) checks that the page shows them as
+  way; `tutorial` (`tools/tutorial.py`) checks that the page shows them as
   they are.
 - The smoke tests (`tests/smoke`): they open the window with no display
   and run a few frames of Avernus, of a game with a font of its own and of

@@ -119,9 +119,9 @@ program draws never changes a game.
 ## Tests
 
 - `ctest --test-dir build` must pass.
-- What the core does is tested in `tests/test_main.cpp`.
+- What the core does is tested in `tests/engine/test_main.cpp`.
 - Every function of a script module, and every fixed bug a script can
-  reach, gets a script test in `tests/scripts`: `name.nox` with the grid
+  reach, gets a script test in `tests/engine/scripts`: `name.nox` with the grid
   it must leave in `name.grid`, the keys it gets in `name.keys` and the
   error it must fail with in `name.error`.
 - A function of a script module gives the number of arguments it takes in
@@ -130,7 +130,7 @@ program draws never changes a game.
   a Nox test beside the game's scripts, or its proof in the game's
   `proofs` folder ([proofs](docs/proofs.md)).
 - No file of the scripts may run fewer of its lines than
-  `tests/coverage.txt` says ([which lines run](docs/tools.md#which-lines-run));
+  `tools/coverage.txt` says ([which lines run](docs/tools.md#which-lines-run));
   a change that adds tests or takes lines away writes it anew (`--write`).
 
 ## Documentation

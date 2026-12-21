@@ -8,7 +8,7 @@
 # NUMBER" for each: the same seed must show the same on every system;
 # OUT/seed-N.screens says it frame by frame (lucerna --screens).
 #
-#   tests/monkey.sh LUCERNA GAME OUT FIRST HOWMANY [FRAMES]
+#   tools/monkey.sh LUCERNA GAME OUT FIRST HOWMANY [FRAMES]
 set -u
 lucerna=$1 game=$2 out=$3 seed=$4 many=$5 frames=${6:-6000}
 export SDL_VIDEO_DRIVER=dummy SDL_RENDER_DRIVER=software SDL_AUDIO_DRIVER=dummy

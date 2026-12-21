@@ -97,14 +97,14 @@ levels.
 On Android it plays the same way when the app is started with the seed
 (`adb shell am start -n PACKAGE/org.lucerna.app.LucernaActivity --el
 monkey SEED --ei frames N`), and what the program writes goes to the
-system's log. `tests/android_monkey.sh APK PACKAGE OUT FIRST HOWMANY
+system's log. `tools/android_monkey.sh APK PACKAGE OUT FIRST HOWMANY
 [FRAMES]` plays runs so through adb, each from a fresh store, and fails
 if one failed or the program died; an app built with `-Pdebuggable` gives
 up its proof. The checks of every change play Avernus so on an emulator,
 seeds 1 and 2: its standard library, maths and life cycle are Android's
 own.
 
-`tests/monkey.sh LUCERNA GAME OUT FIRST HOWMANY [FRAMES]` plays runs of
+`tools/monkey.sh LUCERNA GAME OUT FIRST HOWMANY [FRAMES]` plays runs of
 6000 frames from the seed FIRST on, HOWMANY of them or for so many seconds
 (`3600s`), and gathers the proofs of those that failed in `OUT/proofs`.
 The checks of every change play Avernus so from seeds 1 to 3 (and count
@@ -125,13 +125,13 @@ a seed differs, the check shows where the files part.
 
 ## As it played
 
-`tests/screens.txt` keeps what the checks' three seeds showed on the last
+`games/avernus/tests/screens.txt` keeps what the checks' three seeds showed on the last
 change that was let in, each as the one number of its screens. The checks
 of a change play them again and fail where a seed shows otherwise: the
 game plays or looks otherwise than it did, which a change of its rules or
 its screens does on purpose, and a change of anything else must not. A
 change that does so on purpose writes the new numbers into the file in
-the same commit (`tests/monkey.sh build/lucerna games/avernus OUT 1 3` gives them
+the same commit (`tools/monkey.sh build/lucerna games/avernus OUT 1 3` gives them
 in `OUT/screens.txt`), so its history says which changes made the game
 play otherwise.
 
@@ -141,18 +141,11 @@ A game may keep saved games in its folder `saves`, one folder each, as
 the store holds them (`saves/current/avernus.save`, ...). ctest starts the
 game from a fresh copy of each (`save_avernus_current`) and plays 400
 frames: a game saved by an older version, or broken, must be taken up or
-turned down, never fail. Avernus keeps one of the current version, one from
-before its tables were written by name (`before-known`), one from before
-paths broke ties the same everywhere (`before-ties`), one from before the
-log was the game's own (`before-log`), one from before the looks left
-the content (`before-looks`), one from before the camera left the game
-(`before-camera`), one from before the turn loop counted its actions
-(`before-acts`), one from before the effects left the turn loop
-(`before-stage`), one from before the log kept what was said and not its
-words (`before-lines`), one from before a move could be kept ready in
-place of another (`before-instead`), one of another version and a broken
-one. When a change of the game makes a save of the
-current version old, keep it under a new name and save a new `current`.
+turned down, never fail. Avernus keeps one of the current version, the
+one of the version before it (`older`), one of another version written
+by hand and a broken one. When a change of the game makes a save of the
+current version old, it takes the place of `older` and a new `current`
+is saved.
 The folder stays out of the package.
 
 ## The file

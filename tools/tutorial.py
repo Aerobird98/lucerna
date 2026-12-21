@@ -10,7 +10,7 @@ this check is ctest's `tutorial`.
 - Every NAME.grid of the folder is shown as a plain ``` block.
 - Every step is shown, at least in part.
 
-Usage: tests/tutorial.py [ROOT]
+Usage: tools/tutorial.py [ROOT]
 """
 import pathlib, re, sys
 

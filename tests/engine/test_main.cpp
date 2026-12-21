@@ -1,4 +1,4 @@
-// The tests: the core in C++, then the scripts in tests/scripts and the
+// The tests: the core in C++, then the scripts in tests/engine/scripts and the
 // steps of the tutorial in tests/tutorial.
 //
 // A script test is name.nox, run as a game's main script. Then the engine
@@ -94,7 +94,8 @@ static void testPack() {
         std::filesystem::path folder = std::filesystem::temp_directory_path() / "lucerna_pack_test";
         std::filesystem::remove_all(folder);
         std::filesystem::create_directories(folder / "tools");
-        for (const char *name : {"main.nox", "rules.nox", "rules_test.nox", "tools/measure.nox"}) {
+        std::filesystem::create_directories(folder / "tests");
+        for (const char *name : {"main.nox", "rules.nox", "rules_test.nox", "tools/measure.nox", "tests/screens.txt"}) {
             std::ofstream(folder / name) << "print(1);";
         }
         std::string packed;
@@ -1187,7 +1188,7 @@ int main(int argc, char **argv) {
     testAtlas();
 
     int scripts = 0;
-    // Each argument is a folder of script tests: tests/scripts, and the
+    // Each argument is a folder of script tests: tests/engine/scripts, and the
     // steps of the tutorial (tests/tutorial, docs/tutorial.md).
     for (int i = 1; i < argc; i++) {
         std::vector<fs::path> paths;

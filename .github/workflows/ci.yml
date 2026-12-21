@@ -42,7 +42,7 @@ jobs:
           key: sdl3-ubuntu22-${{ hashFiles('CMakeLists.txt') }}
       - run: cmake -B build
       - run: cmake --build build -j4
-      # The tests, and then the game played by chance (tests/monkey.sh):
+      # The tests, and then the game played by chance (tools/monkey.sh):
       # on every change the same three seeds, counting the lines that ran
       # in all of them (LUCERNA_COVERAGE), each day an hour of the day's
       # own seeds. A run that fails leaves its proof (docs/proofs.md) as an
@@ -55,24 +55,24 @@ jobs:
           LUCERNA_COVERAGE: ${{ github.workspace }}/coverage.info
         run: |
           if [ "${{ github.event_name }}" = schedule ]; then
-            tests/monkey.sh build/lucerna games/avernus monkey $(( $(date +%s) / 86400 * 1000 )) 3600s
+            tools/monkey.sh build/lucerna games/avernus monkey $(( $(date +%s) / 86400 * 1000 )) 3600s
           else
-            tests/monkey.sh build/lucerna games/avernus monkey 1 3
+            tools/monkey.sh build/lucerna games/avernus monkey 1 3
           fi
-      # The seeds played as tests/screens.txt says they did: a change of
+      # The seeds played as games/avernus/tests/screens.txt says they did: a change of
       # how the game plays or looks is made on purpose, with the numbers.
       - name: The game played as it did
         if: github.event_name != 'schedule'
         run: |
-          if ! diff <(grep -v '^#' tests/screens.txt) monkey/screens.txt; then
-            echo "::error::Avernus played otherwise than tests/screens.txt says. If it was meant to, put these numbers there (docs/proofs.md)."
+          if ! diff <(grep -v '^#' games/avernus/tests/screens.txt) monkey/screens.txt; then
+            echo "::error::Avernus played otherwise than games/avernus/tests/screens.txt says. If it was meant to, put these numbers there (docs/proofs.md)."
             exit 1
           fi
-      # Each file of the scripts runs as much as tests/coverage.txt says
-      # (tests/coverage.nox).
+      # Each file of the scripts runs as much as tools/coverage.txt says
+      # (tools/coverage.nox).
       - name: Lines that ran
         if: github.event_name != 'schedule'
-        run: build/extern/nox/nox tests/coverage.nox coverage.info $PWD | tee -a $GITHUB_STEP_SUMMARY
+        run: build/extern/nox/nox tools/coverage.nox coverage.info $PWD | tee -a $GITHUB_STEP_SUMMARY
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
@@ -144,7 +144,7 @@ jobs:
         run: run-clang-tidy -p build -quiet 'src/(core|script|font|pack|app)/.*\.cpp'
       - run: ctest --test-dir build --output-on-failure
       - name: Play Avernus by chance
-        run: tests/monkey.sh build/lucerna games/avernus monkey 1 1
+        run: tools/monkey.sh build/lucerna games/avernus monkey 1 1
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
@@ -159,7 +159,7 @@ jobs:
             monkey/*.screens
 
   # Each day: how many small changes to the game's code (an operator
-  # swapped, tests/mutate.nox) its tests notice, forty minutes of the day's
+  # swapped, tools/mutate.nox) its tests notice, forty minutes of the day's
   # own pick of them. It only reports, in the run's summary.
   mutation:
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
@@ -175,7 +175,7 @@ jobs:
       - run: cmake -B build -DCMAKE_BUILD_TYPE=Release -DSDL_X11=OFF -DSDL_WAYLAND=OFF -DSDL_UNIX_CONSOLE_BUILD=ON
       - run: cmake --build build -j4
       - name: Mutation testing
-        run: build/extern/nox/nox tests/mutate.nox $PWD/build/lucerna games/avernus mutation 2400 $(( $(date +%s) / 86400 )) | tee -a $GITHUB_STEP_SUMMARY
+        run: build/extern/nox/nox tools/mutate.nox $PWD/build/lucerna games/avernus mutation 2400 $(( $(date +%s) / 86400 )) | tee -a $GITHUB_STEP_SUMMARY
 
   # What the engine reads from files it did not make (packages, proofs,
   # pictures) fed made-up bytes by libFuzzer (tests/fuzz): a minute each on
@@ -236,7 +236,7 @@ jobs:
       - run: cmake --build build
       - run: ctest --test-dir build --output-on-failure
       - name: Play Avernus by chance
-        run: tests/monkey.sh build/lucerna.exe games/avernus monkey 1 3
+        run: tools/monkey.sh build/lucerna.exe games/avernus monkey 1 3
       - uses: actions/upload-artifact@v4
         with:
           name: screens-windows
@@ -281,7 +281,7 @@ jobs:
       - run: cmake --build build -j4
       - run: ctest --test-dir build --output-on-failure -R lucerna_test
       - name: Play Avernus by chance
-        run: tests/monkey.sh build/lucerna games/avernus monkey 1 3
+        run: tools/monkey.sh build/lucerna games/avernus monkey 1 3
       - uses: actions/upload-artifact@v4
         with:
           name: screens-macos
@@ -413,7 +413,7 @@ jobs:
           target: google_apis
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
           disable-animations: true
-          script: tests/android_monkey.sh monkey-apk/avernus.apk org.lucerna.avernus monkey-android 1 2
+          script: tools/android_monkey.sh monkey-apk/avernus.apk org.lucerna.avernus monkey-android 1 2
       - if: always()
         uses: actions/upload-artifact@v4
         with:
