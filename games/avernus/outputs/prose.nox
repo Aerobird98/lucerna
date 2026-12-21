@@ -224,6 +224,12 @@ class Prose {
       if thing.kind == "item" { number(thing, "item %(thing.key) %(thing.x) %(thing.y)", thing.name); }
     }
     for place in self->places(hero) { number(place, "place %(place.key)", place.name); }
+    // The ways out of the room the hero stands in that have no number
+    // yet (a door in sight has one as a place).
+    var room = place.room;
+    for exit in if room == nil { [] } else { room.exits } {
+      if #(for thing in self.shown { if thing.x == exit[0] and thing.y == exit[1] { thing } }) == 0 { number([x = exit[0], y = exit[1]], "exit %(exit[0]) %(exit[1])", texts.line("prose.exit", [=])); }
+    }
     var open = for reach in self->reaches(hero) {
       texts.fill(if reach.dark { "prose.dark" } else { "prose.reach" }, [way = texts.line("prose.way.%(reach.way)", [=]), steps = reach.steps])
     };
@@ -231,7 +237,7 @@ class Prose {
       here = texts.fill("prose.here", [depth = place.depth, depths = place.depths, hp = hero.hp, maxHp = hero.maxHp]),
       // What else there is to say of the hero and the place: what is on
       // it, what the place is like, and what it hears to be near.
-      notes = (if #state == 0 { [] } else { [texts.fill("prose.state", [state = state->join(", ")])] }) .. [wording.place(w).about] ..
+      notes = (if #state == 0 { [] } else { [texts.fill("prose.state", [state = state->join(", ")])] }) .. [wording.place(w).about, if place.room == nil { texts.get("prose.passage") } else { texts.fill("prose.room", [wide = place.room.wide, tall = place.room.tall]) }] ..
       (for what, steps in w.facts.near { if steps != nil { texts.get("prose.hears.%(what)") } }),
       named = named,
       ways = if #open == 0 { texts.get("prose.shut") } else { texts.fill("prose.ways", [ways = open->join("; ")]) }
@@ -335,6 +341,23 @@ class Prose {
     var all = wording.worded(self.world).facts.kinds;
     if type(number) != "number" or number < 0 or number >= #all or number != math.floor(number) { return nil; }
     return [texts.capital(all[number].name), wording.kindSays(all[number])];
+  }
+
+  // What a throw or a bolt at a cell would do, in a sentence: whether
+  // it gets there, and whom it meets first on its way.
+  fun shot(self, x, y) {
+    var hero = self->hero();
+    if hero == nil or (x == hero.x and y == hero.y) { return nil; }
+    var shot = wording.shot(self.world, hero.x, hero.y, x, y);
+    for cell in shot.cells[:shot.reached] {
+      for thing in self.world.things {
+        if thing.kind == "monster" and thing.seen == true and thing.x == cell[0] and thing.y == cell[1] and not (thing.x == x and thing.y == y) {
+          return texts.fill("prose.shot.meets", [name = texts.the(thing.name)]);
+        }
+      }
+    }
+    if shot.reached == #shot.cells { return texts.get("prose.shot.clear"); }
+    return texts.get(if self.world->layer("solid")->get(shot.cells[shot.reached][0], shot.cells[shot.reached][1]) == 1 { "prose.shot.stopped" } else { "prose.shot.far" });
   }
 
   // All that was said in the game, oldest first.
