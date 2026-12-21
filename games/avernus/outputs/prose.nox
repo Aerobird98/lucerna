@@ -7,7 +7,7 @@
 //
 //   walk e            a step east (n, ne, e, se, s, sw, w, nw); into a
 //                     creature, a blow. The way alone says it too: e
-//   rest, search 1, descend
+//   wait, rest, descend
 //   drop 2            what is in the pack's third place
 //   throw 2 1         the same, at a cell
 //   use 2, use 2 at 1, use 2 on 3
@@ -93,7 +93,15 @@ fun wayOf(word) {
 
 // What the screens only show and sound, with no line of the log: here
 // it is said, by who does it.
-def HEARD = ["door"];
+def HEARD = [
+  door = fun(about) { return [=]; },
+  // A way gone a step at a time, with someone in sight.
+  wary = fun(about) { return [monster = texts.the(about.by.name)]; }
+];
+
+// What no line asks for, as no screen does: a search of a strength of
+// its own is the resting hero's, a step of its way.
+def UNSAID = ["search"];
 
 // A place in the pack as a line of the log calls it: by its number, as
 // a line typed names it ("place 3": a number alone would read as how
@@ -112,7 +120,9 @@ class Prose {
   fun init(self, world) {
     self.world = world;
     world->listen(fun(name, about) {
-      if name in HEARD and about.unknown != true { self.said->push([texts.get("prose.heard.%(name).%(if about.who.kind == "hero" { "you" } else { "it" })"), "plain"]); }
+      if HEARD[name] != nil and about.unknown != true {
+        self.said->push([texts.fill("prose.heard.%(name).%(if about.who.kind == "hero" { "you" } else { "it" })", HEARD[name](about)), "plain"]);
+      }
       if name == "says" { self.said->push([if about.place == nil { texts.say(about.line) } else { texts.say(about.line)->replace("{place}", placed(about.place)) }, about.kind or "plain"]); }
     });
   }
@@ -215,7 +225,7 @@ class Prose {
     var hero = self->hero();
     if hero == nil { return nil; }
     var place = w.facts.place;
-    var state = for condition in hero.conditions { texts.fill("side.condition", [name = condition.name, turns = condition.turns]) };
+    var state = for condition in hero.conditions { wording.lasts(condition) };
     if hero.burdened { state->push(texts.get("prose.burdened")); }
     if w.facts.swimming { state->push(texts.get("prose.swimming")); }
     self.shown = [];
@@ -236,7 +246,7 @@ class Prose {
         []
       } else {
         [texts.fill("prose.life", [hp = thing.hp, maxHp = thing.maxHp])] .. (if thing.fleeing { [texts.get("prose.flees")] } else { [] }) ..
-            (for condition in thing.conditions { texts.fill("side.condition", [name = condition.name, turns = condition.turns]) })
+            (for condition in thing.conditions { wording.lasts(condition) })
       };
       var more = if #how == 0 { "" } else { " " .. texts.fill("prose.more", [details = how->join(", ")]) };
       var about = texts.line(if thing.asleep == true { "prose.sleeps" } else { "prose.thing" }, [name = name, steps = far(dx, dy), way = texts.line("prose.way.%(toward(dx, dy))", [=]), more = more]);
@@ -334,7 +344,7 @@ class Prose {
     var w = self.world;
     if self->hero() == nil { return [texts.get("prose.nobody")]; }
     var where = wording.place(w);
-    var conditions = for condition in wording.worded(w).facts.self.conditions { texts.fill("side.condition", [name = texts.capital(condition.name), turns = condition.turns]) };
+    var conditions = for condition in wording.worded(w).facts.self.conditions { texts.capital(wording.lasts(condition)) };
     return [where.depth, where.about, where.stairs, where.traps] .. wording.hero(w) .. conditions .. (if wording.ready(w) == nil { [] } else { [wording.ready(w)] });
   }
 
@@ -458,7 +468,7 @@ class Prose {
   fun offers(self) {
     var lines = [];
     for name, command in self.world.commands {
-      if command.open { lines->push(self->shape(name)); }
+      if command.open and not (name in UNSAID) { lines->push(self->shape(name)); }
     }
     lines->sort();
     return lines;
@@ -469,7 +479,7 @@ class Prose {
   fun ask(self, line) {
     var words = for word in line->split(" ") { if word != "" { word } };
     if #words == 0 { return texts.get("prose.nothing"); }
-    var names = for known, command in self.world.commands { known };
+    var names = for known, command in self.world.commands { if not (known in UNSAID) { known } };
     // A way alone is a step that way.
     if meant(words[0], "command", names) == nil and wayOf(words[0]) != nil { words = [texts.get("prose.command.walk")] .. words; }
     var name = meant(words[0], "command", names);
@@ -509,7 +519,9 @@ class Prose {
       } else if param == "careful" {
         values ..= [false];
       } else if param == "x" {
-        // A cell stands for both of its numbers.
+        // A cell stands for both of its numbers, and may be led in as
+        // in a use (`throw 2 at 1`).
+        if at < #words and meant(words[at], "word", ["at"]) == "at" { at += 1; }
         var where = self->cell(words[at:]);
         // A number no look gave is said to be none.
         if where == nil and at < #words and type(value(words[at])) == "number" { return texts.fill("prose.noNumber", [number = words[at]]); }
@@ -562,4 +574,4 @@ class Prose {
   }
 }
 
-return [Prose = Prose, WAYS = WAYS, meant = meant];
+return [Prose = Prose, WAYS = WAYS, UNSAID = UNSAID, meant = meant];

@@ -5,6 +5,13 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.186.0 (2026-12-21)
+
+- Avernus in words lists what is around shorter, the name first: "The rat, 2 east (6 of 6 life)." and "A shadewort, its leaves drinking the light, 3 south." (it read "… the light is 3 south."); what the hero stands on is "Here: an open door."
+- Fixed in Avernus in words: what is on a creature for good was said with an unfilled count ("floating {turns}"). One function words a condition for the screens and for the words.
+- Avernus in words says why a way is gone a step at a time ("One step only: you can see the rat."), where the screens show who is in sight. A throw may be said as a use is: `throw javelin at 1`.
+- Avernus in words calls a thing what the screens call it: `rest` (`pihen`) is the rest of the screens' button (a search of five turns, then rest until healed or disturbed; it was `recover`), a single turn spent is `wait` (`vár`). No line asks for a search of a strength of its own, as no screen does: it was stronger than the rest's.
+
 ## 0.185.0 (2026-12-21)
 
 - Avernus in words, from playing it through with no screen: a thing of the pack is named by its number or by a word of its name (`use staff`, `throw bow 1`; two things of that name are asked apart, by their numbers); a place or a number that names nothing says so; what is aimed is not spent on nothing (with no one in sight `use` asks where to); `known` lists the kinds known and how many more there are, `known all` every kind.

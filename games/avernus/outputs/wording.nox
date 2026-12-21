@@ -164,7 +164,15 @@ fun end(world) {
   ];
 }
 
+// What is on someone, as a list says it: its name and the turns it
+// lasts yet, or the name alone when it lasts for good.
+fun lasts(condition) {
+  var name = texts.words(condition.name);
+  if condition.turns == nil { return name; }
+  return texts.fill("side.condition", [name = name, turns = condition.turns]);
+}
+
 return [
-  worded = worded, burden = burden, packLine = packLine, moveLine = moveLine, moveState = moveState, moveSlots = moveSlots, place = place, hero = hero,
+  worded = worded, lasts = lasts, burden = burden, packLine = packLine, moveLine = moveLine, moveState = moveState, moveSlots = moveSlots, place = place, hero = hero,
   ready = ready, shot = shot, logLine = logLine, deedLine = deedLine, deedSays = deedSays, deedsDone = deedsDone, kindsKnown = kindsKnown, kindSays = kindSays, end = end
 ];

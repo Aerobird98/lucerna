@@ -100,8 +100,8 @@ what is said and what is around is written after it.
 ```
 You see a rat.
 Depth 1 of 8. You have 40 of 40 life.
-1: The rat is 3 west.
-2: A closed door is 5 north.
+1: The rat, 3 west.
+2: A closed door, 5 north.
 Free ways: north 4; south 2; west 6 and on into the unknown.
 fight 1
 You hit the rat.
