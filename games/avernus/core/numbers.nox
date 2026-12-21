@@ -44,12 +44,12 @@ def NUMBERS = [
 // the title and the names lines (texts.line), a number nil where there
 // is none. `now` is the tally of the game at hand (nil: there is none),
 // `all` the counts of all games with this one in them, `ended` the
-// games ended in numbers ([games, won, deepest, causes]: saver.record).
+// games ended in numbers ([games, won, left, deepest, causes]: saver.record).
 // First the games, then the groups above, then the monsters killed,
 // each breed that ever was.
 fun groups(now, all, ended) {
   var read = fun(of, tally) { return if tally == nil { nil } else { of(tally) }; };
-  var games = for key in ["games", "won", "deepest"] { [name = texts.line("numbers.%(key)", [=]), now = nil, all = ended[key] or 0] };
+  var games = for key in ["games", "won", "left", "deepest"] { [name = texts.line("numbers.%(key)", [=]), now = nil, all = ended[key] or 0] };
   var worst = nil;
   for key, cause in ended.causes { if worst == nil or cause.count > worst.count { worst = cause; } }
   if worst != nil { games->push([name = texts.line("numbers.killer", [killer = worst.by, count = worst.count]), now = nil, all = nil]); }

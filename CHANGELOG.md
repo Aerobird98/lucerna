@@ -5,6 +5,11 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.184.0 (2026-12-21)
+
+- Avernus: every game counts among all, however it ends. One given up for a new game is one more of the games ended ("Given up" on the numbers screen), with all it had come to; it used to leave no number behind. A game that waits to be gone on with counts among all at the title as it does while it is played, so the two show the same. For that a saved game keeps its numbers with it (`tally`, `depth` in `avernus.save`; one saved before has none and counts from its next save).
+- Avernus in words: `new` gives up the game that was left as the screens do (it is kept to watch again and counted); it used to drop it.
+
 ## 0.183.0 (2026-12-21)
 
 - The engine has a `terminal` module for a game in words: `terminal.say(text, style)` prints a line, in a style ("bold", "dim", "red", "green", "yellow", "cyan") where a person reads it at a terminal and plain anywhere else (a pipe, a test, `NO_COLOR` set), and `terminal.hear(prompt)` gives the next line typed, or nil at the end, showing the prompt where a person types.

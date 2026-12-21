@@ -132,13 +132,14 @@ class Session {
   }
 
   // Before a new game takes the place of the one that was left: that
-  // one is kept to watch again.
+  // one is kept to watch again, and is one more of the games ended.
   fun leaveBehind(self) {
     var old = self.game;
     var kept = saver.saved();
     if kept == nil or kept == false or #kept.actions == 0 { return; }
-    var known = not old.restoring and not old.watching;
+    var known = old != nil and not old.restoring and not old.watching;
     saver.archive(kept.seed, kept.start, kept.actions, if known { texts.line("message.archive.left", [depth = old.level.depth]) } else { texts.line("message.archive.unfinished", [=]) }, if known { old.hero.turns } else { nil });
+    saver.left(kept);
     saver.forget();
   }
 
@@ -308,14 +309,15 @@ class Session {
     var game = self.game;
     return not game.restoring and not game.watching and not game.over and not game.won;
   }
-  // The numbers to read (numbers.groups): of all games ended, and, if
-  // `mine`, of the game at hand beside them. (The counts of a game are
-  // with those of all once it has ended: one that is still the player's
-  // to play is yet to be added.)
+  // The numbers to read (numbers.groups): of all games, and, if `mine`,
+  // of the game at hand beside them.
   fun numbers(self, mine) {
     var ended = saver.record();
     var now = if mine { self.game.tally } else { nil };
-    return numbers.groups(now, if mine and self->mine() { numbers.both(ended.counts, now) } else { ended.counts }, ended);
+    // The game not yet ended counts among all: the one at hand, or the
+    // one that waits to be gone on with.
+    var going = if mine and self->mine() { now } else { saver.waiting() };
+    return numbers.groups(now, if going == nil { ended.counts } else { numbers.both(ended.counts, going) }, ended);
   }
   // The commands are open while the game is the player's to play: said
   // anew with every frame shown.
