@@ -189,7 +189,7 @@ class Script {
     void setDebug(bool on);
 
     // Runs the scripts in Nox's debugger talking through [io] instead of
-    // the terminal (an editor's, see main.cpp --dap), from the next load on;
+    // the terminal (an editor's, see editor.cpp), from the next load on;
     // [io] must outlive the Script. Null: no debugger.
     void setDebugIO(const NoxDebugIO *io) { debugIO_ = io; }
 
@@ -201,13 +201,13 @@ class Script {
 
     // A VM for the script [main], made as load() makes it (the engine's
     // modules, imports beside it) but with nothing run yet: for a test
-    // runner (main.cpp --test), which runs the script and its tests in it.
+    // runner (editor.cpp), which runs the script and its tests in it.
     // The Script owns it until the next load or its end. Null if it
     // cannot be made; error() says why.
     NoxVM *prepare(const std::filesystem::path &main);
 
     // Runs [run] on the VM between two frames: what is typed in an
-    // editor's console (main.cpp --dap, Nox's runConsole). Its errors are
+    // editor's console (editor.cpp, Nox's runConsole). Its errors are
     // told as the scripts' are, but do not make the game fail. Gives what
     // [run] gives: false when the editor has gone.
     bool console(bool (*run)(NoxVM *));
