@@ -83,7 +83,7 @@ check of them, `tools/texts.py` checks.
 
 ## Colours of the messages
 
-A message has the colour of its kind and fades with its age (`ui.TONES`).
+A message has the colour of its kind and fades with its age (`side.TONES`).
 The kind follows from the rules above, not from a choice made line by
 line: a line that ends in "!" is of danger and is red; good news the game
 tells with `Game.cheer` or `Game.glad` is green (a wound healed, a harm

@@ -176,6 +176,7 @@ holds the tests and what they go by.
 | --- | --- |
 | `main.nox` | What puts the game in a window: the size of the grid, the session, the sounds, and the frame. It hands the presses to the screens. |
 | `play/screens.nox` | The screens of the game and what a press does on them: the map with its pointer, and every screen over it, from the title to the pack. It plays the game through its session. |
+| `play/pointing.nox` | What pointing at the map does: a click on a cell, aiming, looking around, and what is thrown, used or done at the cell aimed at. |
 | `core/player.nox` | The one who plays: the commands the hero may be given, the hero, and where its actions come from (its control). |
 | `core/play.nox` | The play: the game, which is the state of one descent and all that happens in it. It is what the other scripts of the game meet in (the Mediator pattern): each asks the game, and none needs another. Nothing in it reads a key or draws. A game takes no hero for granted: it keeps a list of them, the monsters are against whoever is in it, time is the turn loop's rounds, and with no hero at all the creatures live by themselves. |
 | `core/rules.nox` | The numbers the rules count with, in one place. |
@@ -194,7 +195,10 @@ holds the tests and what they go by.
 | `outputs/view.nox` | How the level of a game shows on the screen, in any part of the grid: in sight in its colours and its light, remembered in grey. |
 | `play/backdrop.nox` | What is behind the title: a game with no hero in it, seen through all its creatures at once. |
 | `core/log.nox` | The messages of a game: the game keeps them, as many as `rules.pace.messages` says, and the interface shows them. |
-| `outputs/ui.nox` | The sidebar, the messages, the screens, the layouts, the commands and their hints. |
+| `outputs/layout.nox` | How the screen is shared out: the shapes each kind of input can be laid out in, what each part needs, and the frame the map and the parts get. |
+| `outputs/widgets.nox` | What the screens are built of: hints, lines to choose, what the mouse is over, the focus of a controller, the box every screen is, a list and a card. |
+| `outputs/side.nox` | The parts around the map: where the hero is, the hero, what is in sight, the messages and the commands. |
+| `outputs/ui.nox` | The screens over the map, every one a box of lines. |
 | `inputs/bindings.nox` | What a press is for: the layout of the keys, of a controller and of the mouse, by where a press comes (the map, a screen, aiming, a replay), and the player's changes to it. The one place that knows a key. |
 | `sheet.png`, `font.COPYRIGHT`, `art/` | The font and the tiles in one picture, the notice of the font, and what draws the picture and makes the sounds (left out of the package). |
 | `core/events.nox` | What happens, told once to whoever listens (`Game.happen`, `events.listen`): the sound of it and the count of it are listeners, and another thing to do when something happens is another one. |
@@ -232,7 +236,7 @@ or room is an entry there.
 | `BLUEPRINTS` | `core/machines.nox` | A machine: a vault, an altar, a cage, a chest. |
 | `PLANS` | `core/rooms.nox` | A room drawn by hand. |
 | `STYLES`, `MOODS`, `STREWN`, `DECOR` | `core/level.nox` | How a quarter is built; the numbers a level's mood changes, and which breeds are likelier there; what stands about; what is only to be seen. |
-| `COMMANDS`, `INPUTS` | `outputs/ui.nox` | A command of the map; how the screen is laid out for keys, touch or a controller. |
+| `COMMANDS`, `INPUTS` | `outputs/layout.nox` | A command of the map; how the screen is laid out for keys, touch or a controller. |
 | `DEFAULTS` | `inputs/bindings.nox` | What is pressed for a command, on each device and where the press comes. |
 | `COMMANDS`, `PILOTS` | `core/player.nox` | What the hero may be asked to do, each a name and its values in plain data: what an input sends through the game's world, what a saved game is a list of, and what a replay plays again. `PILOTS` says what those do that set the hero to act by itself (explore, travel, run, fight). |
 
@@ -294,14 +298,14 @@ python3 games/avernus/art/sounds.py
 ## Layouts and controllers
 
 Avernus lays its screen out by the room there is, and by two things in
-data (`INPUTS` in `outputs/ui.nox`). What it is played with: keys and a mouse, or
+data (`INPUTS` in `outputs/layout.nox`). What it is played with: keys and a mouse, or
 a finger, which has lines three rows tall to choose from, big buttons
 with pictures, and screens that take the whole grid. And the shape of the
 grid: wide, with the hero and the monsters in sight in a column left of
 the map (and the finger's buttons right of it), or upright, with them
 above the map side by side and the commands under it. Every one of the
 four shows the same parts, drawn by the same code (`status`, `heroPart`,
-`sighted`, `told` and the commands in `outputs/ui.nox`).
+`sighted`, `told` and the commands in `outputs/side.nox`).
 
 A shape is a grid of tracks around the map, as a page's grid is in a
 browser, and only says which parts go in which: a column left of the map
@@ -340,7 +344,7 @@ the pages. The buttons can be others, as the keys can; the sticks stay
 what they are. The help lists every command as a line to choose, so
 those without a button are two presses away. The hints beside the lines
 follow what was used last: the key, the picture of the controller's
-button (tiles of the sheet, `ui.GLYPHS`), or nothing after a tap.
+button (tiles of the sheet, `widgets.GLYPHS`), or nothing after a tap.
 
 A controller's buttons show as it marks them: Xbox, PlayStation or
 Nintendo.

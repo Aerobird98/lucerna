@@ -1,43 +1,45 @@
-// The layout of the screen for each way of playing (ui.INPUTS): never
+// The layout of the screen for each way of playing (layout.INPUTS): never
 // on less than the least grid, and a bigger grid only adds to it.
+import outputs.layout;
+import outputs.widgets;
 import outputs.ui;
 import core.numbers;
 import screen;
 
 // No shape fits a grid narrower or lower than the least.
 fun testNothingFitsUnderTheLeastGrid() {
-  for input, kind in ui.INPUTS {
-    var least = ui.least(input);
+  for input, kind in layout.INPUTS {
+    var least = layout.least(input);
     for shape in ["wide", "upright"] {
-      assert(not ui.hasRoom(input, shape, least[0] - 1, 999), "%(input) %(shape) fits narrower than %(least)");
-      assert(not ui.hasRoom(input, shape, 999, least[1] - 1), "%(input) %(shape) fits lower than %(least)");
+      assert(not layout.hasRoom(input, shape, least[0] - 1, 999), "%(input) %(shape) fits narrower than %(least)");
+      assert(not layout.hasRoom(input, shape, 999, least[1] - 1), "%(input) %(shape) fits lower than %(least)");
     }
   }
 }
 
 fun testAWideGridIsLaidOutWide() {
-  for input, kind in ui.INPUTS {
-    var layout = ui.arrange(input, 120, 40);
-    assert(layout.shape == "wide", "%(input) on 120 by 40 is %(layout.shape)");
-    assert(layout.cols <= 120 and layout.rows <= 40, "%(input): %(layout.cols) by %(layout.rows)");
+  for input, kind in layout.INPUTS {
+    var laid = layout.arrange(input, 120, 40);
+    assert(laid.shape == "wide", "%(input) on 120 by 40 is %(laid.shape)");
+    assert(laid.cols <= 120 and laid.rows <= 40, "%(input): %(laid.cols) by %(laid.rows)");
   }
 }
 
 fun testATallGridIsLaidOutUpright() {
-  for input, kind in ui.INPUTS {
-    var least = ui.least(input);
+  for input, kind in layout.INPUTS {
+    var least = layout.least(input);
     var cols = least[0] + 2;
     var rows = cols * 3;
-    if ui.hasRoom(input, "upright", cols, rows) {
-      assert(ui.arrange(input, cols, rows).shape == "upright", "%(input) on %(cols) by %(rows)");
+    if layout.hasRoom(input, "upright", cols, rows) {
+      assert(layout.arrange(input, cols, rows).shape == "upright", "%(input) on %(cols) by %(rows)");
     }
   }
 }
 
 fun testMoreRoomNeverShrinksAPart() {
-  for input, kind in ui.INPUTS {
-    var small = ui.arrange(input, 100, 36);
-    var big = ui.arrange(input, 160, 60);
+  for input, kind in layout.INPUTS {
+    var small = layout.arrange(input, 100, 36);
+    var big = layout.arrange(input, 160, 60);
     assert(big.shape == small.shape, "%(input): %(small.shape) became %(big.shape)");
     assert(big.left >= small.left and big.head >= small.head, "%(input): a part shrank");
   }
@@ -46,16 +48,16 @@ fun testMoreRoomNeverShrinksAPart() {
 // A box is its lines of text, a row (or a tall button) for each choice
 // and for the one that goes back, and its frame.
 fun testABoxIsAsHighAsWhatItHolds() {
-  var tall = ui.height(0, 1) - ui.height(0, 0);
+  var tall = widgets.height(0, 1) - widgets.height(0, 0);
   assert(tall >= 1, "a choice takes no room");
-  assert(ui.height(0, 0) == tall + 1, "a box of nothing is %(ui.height(0, 0)) high");
-  assert(ui.height(5, 2) == 5 + 3 * tall + 1, "a box of 5 lines and 2 choices is %(ui.height(5, 2)) high");
+  assert(widgets.height(0, 0) == tall + 1, "a box of nothing is %(widgets.height(0, 0)) high");
+  assert(widgets.height(5, 2) == 5 + 3 * tall + 1, "a box of 5 lines and 2 choices is %(widgets.height(5, 2)) high");
 }
 
 // The numbers of the games ever ended: what most of them ended by is
 // one of the causes kept, each by its key.
 fun testTheNumbersNameWhatEndedMostGames() {
-  var frame = ui.FRAME;
+  var frame = layout.FRAME;
   screen.open([cols = frame.cols, rows = frame.rows]);
   screen.clear();
   var jackal = [key = "monster.jackal.name", values = [=], form = "a"];

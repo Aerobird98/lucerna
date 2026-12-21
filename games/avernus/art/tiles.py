@@ -4,7 +4,7 @@
 # the tiles under it, 8 pixels a side, in rows of 16. What the game
 # shows is a sign of the font in a colour (a few signs of our own are
 # drawn into cells the font leaves empty, see SIGNS); the tiles are only
-# the buttons of a controller, from tile 0 (see GLYPHS in outputs/ui.nox). Every
+# the buttons of a controller, from tile 0 (see GLYPHS in outputs/widgets.nox). Every
 # colour is one of outputs/palette.nox.
 #
 #   python3 games/avernus/art/tiles.py
@@ -114,7 +114,7 @@ SIGNS = {
 # names these by the character of the new cell (looks.nox).
 MOVED = {129: 236, 130: 231, 160: 229, 161: 232, 162: 233, 163: 234, 148: 235}
 
-# The buttons of a controller, in the order of GLYPHS in ui.nox: a letter
+# The buttons of a controller, in the order of GLYPHS in widgets.nox: a letter
 # of 3 by 5 pixels on a disc or a plate of 7 by 7 (the signs of a
 # PlayStation controller are 5 by 5).
 LETTERS = {
@@ -166,7 +166,7 @@ GLYPHS = {
     "pad_start": on(DISC, "K", ["start"], "e"), "pad_view": on(DISC, "K", ["view"], "e"),
 }
 # The same buttons as other controllers mark them, in the same order: a
-# row of the sheet each (ui.nox PAD_KINDS). The places are the same, so on
+# row of the sheet each (widgets.nox PAD_KINDS). The places are the same, so on
 # a Nintendo controller the lower button of the four, pad_a, shows a B.
 PLAYSTATION = dict(GLYPHS)
 PLAYSTATION.update({
