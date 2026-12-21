@@ -84,7 +84,9 @@ def PILOTS = [
       if values[0] != hero.x or values[1] != hero.y { game->say("message.command.noWay", [=]); }
       return false;
     }
-    if game->threat() != nil {
+    var menace = game->menace();
+    if menace != nil {
+      game->happen("wary", hero, [by = menace]);
       hero->command(actions.Walk(path[0][0] - hero.x, path[0][1] - hero.y));
     } else {
       game->autopilot(autopilot.Travel(path));

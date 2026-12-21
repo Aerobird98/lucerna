@@ -1743,8 +1743,14 @@ class Game {
 
   // A reason not to start an autopilot, or nil.
   fun threat(self) {
+    var monster = self->menace();
+    return if monster == nil { nil } else { texts.line("message.threat", [monster = monster->named()]) };
+  }
+
+  // The one in sight and awake that keeps the hero from going by itself.
+  fun menace(self) {
     for monster in self->visible() {
-      if not monster.asleep { return texts.line("message.threat", [monster = monster->named()]); }
+      if not monster.asleep { return monster; }
     }
     return nil;
   }
