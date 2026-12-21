@@ -5,6 +5,13 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.189.0 (2026-12-21)
+
+- A game in words is typed in the line editor of Nox, the one its REPL has, where a person types at a terminal: the arrows, Home and End move in the line, a word or the line is taken away (Ctrl+W, Ctrl+U), the up and down arrows bring earlier lines back, and Tab completes the word half typed. It is Nox's own `cli/line.c`, built into the program as it is. `terminal.hear(prompt, words)` takes the words a Tab completes among. Ctrl+C and Ctrl+D on an empty line end the input. Lines piped in are read as before. `tools/typed.py` types at a small game on a pseudo-terminal (ctest `typed`).
+- Avernus in words has the prompt of Nox, `×> `, and completes the words of the language spoken: the commands, the ways, what the view is asked.
+- The editor writes only what a key changes (a typed letter alone), since a screen reader speaks whatever is written; `tools/typed.py` compares the bytes written for each key. `--plain` beside `--text` leaves the lines to the terminal, with no editor, for a reader the editor does not suit.
+- Nox 0.101.4: the prompt of the REPL is `×> `, its line editor says whether an input was left with Ctrl+C, and it changes a plain row in place.
+
 ## 0.188.0 (2026-12-21)
 
 - Avernus in words: a thing keeps its number for as long as it is there (a creature in sight, a thing lying about, a place), and what is new takes the least number that is free. After a command only what is new and the creatures that are elsewhere now are said, where the whole list was said again whenever one thing of it came or went. A door keeps its number when it opens, and a way out when its door comes into sight. `look` lists the creatures first, then the rest, each by its number.

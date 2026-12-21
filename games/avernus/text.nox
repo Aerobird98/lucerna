@@ -13,9 +13,11 @@ texts.use(settings.get("language") or "en");
 // tone (words.play): the rest is plain. The colours are the terminal's.
 def STYLES = [here = "bold", title = "bold", danger = "red", good = "green", deed = "yellow", note = "dim", refused = "dim", ways = "cyan"];
 
-// (A line typed is asked for with a prompt; nothing more to read is the
-// end.)
+// (A line typed is asked for with a prompt, the one of the language the
+// game is written in, and where it is typed at a terminal a word half
+// typed is completed among those a line is made of; nothing more to read
+// is the end.)
 words.play(session.Session(), fun() {
-  var line = terminal.hear("> ");
+  var line = terminal.hear("×> ", words.vocabulary());
   return if line == nil { nil } else { line->trim() };
 }, fun(line, tone) { terminal.say(line, STYLES[tone]); });

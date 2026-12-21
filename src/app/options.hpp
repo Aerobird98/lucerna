@@ -30,6 +30,7 @@ struct Options {
     std::optional<std::uint64_t> monkey;  // Played by chance from this seed (--monkey).
     std::filesystem::path screens;   // Write what each frame showed there (--screens); empty: don't.
     bool text = false;               // Play the game in words on the console (--text).
+    bool plain = false;              // And leave its lines to the terminal: no line editor (--plain).
 };
 
 // The arguments read into [options]; false if they are not understood.
@@ -37,7 +38,7 @@ bool parseArgs(int argc, char **argv, Options &options);
 
 inline constexpr const char *kUsage =
     "usage: lucerna [game] [--frames N] [--store DIR] [--replay PROOF | --proof PROOF | --monkey SEED] [--screens FILE] [--profile] [--coverage FILE] [--debug]\n"
-    "       lucerna [game] --text [--store DIR]\n"
+    "       lucerna [game] --text [--plain] [--store DIR]\n"
     "       lucerna --dap\n"
     "       lucerna --test FILE[:NAME]...\n"
     "       lucerna pack FOLDER [FILE.lucerna]\n"

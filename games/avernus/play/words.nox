@@ -240,4 +240,19 @@ fun play(current, hear, say) {
   }
 }
 
-return [play = play];
+// The words a line may be typed of, in the language spoken now: the
+// commands, the ways, what the view is asked and the words between them.
+// A view that completes a word half typed completes it among these.
+fun vocabulary() {
+  var all = [];
+  for group in ["command", "way", "ask", "word"] {
+    for name, word in texts.get("prose.%(group)") {
+      // (What says how a group is typed is a sentence, no word of it.)
+      if type(word) == "string" and word->find(" ") == nil { all->push(word); }
+    }
+  }
+  all->sort();
+  return all;
+}
+
+return [play = play, vocabulary = vocabulary];

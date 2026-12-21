@@ -1181,16 +1181,37 @@ int Script::terminalSay(NoxVM *vm, int argc) {
 // person types the lines.
 int Script::terminalHear(NoxVM *vm, int argc) {
     Script &script = of(vm);
+    std::string prompt;
     if (argc >= 1 && !nox_is_nil(vm, 1)) {
         size_t length = 0;
-        const char *prompt = nox_check_string(vm, 1, &length);
+        const char *given = nox_check_string(vm, 1, &length);
         if (nox_has_error(vm)) return 0;
-        if (script.typed_) {
-            std::fputs(prompt, stdout);
-            std::fflush(stdout);
+        prompt.assign(given, length);
+    }
+    std::vector<std::string> words;
+    if (argc >= 2 && !nox_is_nil(vm, 2)) {
+        // What is no list of words completes nothing.
+        int count = nox_is_list(vm, 2) ? nox_len(vm, 2) : 0;
+        for (int i = 0; i < count; i++) {
+            nox_push_number(vm, i);
+            nox_get_index(vm, 2);
+            size_t length = 0;
+            const char *word = nox_is_string(vm, -1) ? nox_to_string(vm, -1, &length) : nullptr;
+            if (word != nullptr) words.emplace_back(word, length);
+            nox_pop(vm, 1);
         }
     }
     std::string line;
+    // Where a person types, the host's editor takes the line, if it has one.
+    if (script.typed_ && script.editor_) {
+        if (!script.editor_(prompt, words, line)) return 0;
+        nox_push_lstring(vm, line.data(), line.size());
+        return 1;
+    }
+    if (script.typed_ && !prompt.empty()) {
+        std::fputs(prompt.c_str(), stdout);
+        std::fflush(stdout);
+    }
     if (!std::getline(std::cin, line)) return 0;
     if (!line.empty() && line.back() == '\r') line.pop_back();
     nox_push_lstring(vm, line.data(), line.size());
@@ -1200,7 +1221,7 @@ int Script::terminalHear(NoxVM *vm, int argc) {
 void Script::openTerminal() {
     static const NoxFunction functions[] = {
         {"say", terminalSay, 1, 2},
-        {"hear", terminalHear, 0, 1},
+        {"hear", terminalHear, 0, 2},
         {nullptr, nullptr, 0, 0},
     };
     nox_new_library(vm_, "terminal", functions);

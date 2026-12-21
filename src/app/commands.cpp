@@ -16,7 +16,54 @@
 #include "options.hpp"
 #include "source.hpp"
 
+#ifdef LUCERNA_DAP
+extern "C" {
+    #include "line.h"
+}
+#endif
+
 namespace lucerna {
+
+#ifdef LUCERNA_DAP
+namespace {
+
+// Completes the word typed among the words given: the line editor asks
+// with the text and where the cursor is.
+void completeWord(const char *text, size_t position, size_t *wordStart, LineCompletions *completions, void *data) {
+    const auto *words = static_cast<const std::vector<std::string> *>(data);
+    size_t start = position;
+    while (start > 0 && text[start - 1] != ' ') start--;
+    *wordStart = start;
+    std::string typed(text + start, position - start);
+    for (const std::string &word : *words) {
+        if (word.size() >= typed.size() && word.compare(0, typed.size(), typed) == 0) lineAddCompletion(completions, word.c_str());
+    }
+}
+
+// A line typed at the terminal with Nox's own line editor, the one of its
+// REPL: the line is edited, earlier lines come back and Tab completes a
+// word. False at the end of the input, and when the line is left with
+// Ctrl+C, which ends a program here as it does anywhere.
+Script::LineEditor lineEditor(bool styled) {
+    return [styled](const std::string &prompt, const std::vector<std::string> &words, std::string &line) {
+        LineConfig config = {};
+        config.prompt = prompt.c_str();
+        config.continuation = "";
+        config.colors = styled;
+        config.complete = words.empty() ? nullptr : completeWord;
+        config.data = const_cast<std::vector<std::string> *>(&words);
+        char *typed = lineRead(&config);
+        if (typed == nullptr) return false;
+        line = typed;
+        std::free(typed);
+        if (lineAbandoned()) return false;
+        if (line.find_first_not_of(' ') != std::string::npos) lineHistoryAdd(line.c_str());
+        return true;
+    };
+}
+
+}  // namespace
+#endif
 
 // lucerna pack FOLDER [FILE]: the game of a folder as one file.
 int pack(int argc, char **argv) {
@@ -142,7 +189,13 @@ int text(const Options &options) {
         std::fputs(said, stdout);
         std::fflush(stdout);
     });
-    script.setTerminal(consoleTyped(), consoleStyled());
+    bool styled = consoleStyled();
+    script.setTerminal(consoleTyped(), styled);
+#ifdef LUCERNA_DAP
+    // Where the editor cannot drive the terminal, or is not wanted, lines
+    // are read as they come.
+    if (!options.plain && consoleTyped() && lineInteractive()) script.setLineEditor(lineEditor(styled));
+#endif
     std::filesystem::path store = options.store.empty() ? userFolder(source.name) : options.store;
     if (!store.empty()) script.setStoreDir(store);
     if (!options.coverage.empty()) {

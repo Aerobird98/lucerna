@@ -1,0 +1,11 @@
+// What `lucerna tests/typed --text` runs: every line typed is said back,
+// until there are no more. tools/typed.py types them as a person would,
+// to see the line editor at work (docs/terminal.md).
+import terminal;
+
+for {
+  var line = terminal.hear("×> ", ["north", "south", "wait", "walk"]);
+  if line == nil { break; }
+  terminal.say("heard: %(line)", "green");
+}
+terminal.say("the end");
