@@ -5,6 +5,10 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.192.0 (2026-12-21)
+
+- Avernus, a rule of its texts in both languages: a description is whole sentences with what it describes in them, and a colon stands only between a label and its value. What explained a sentence after a colon is a sentence of its own or follows a comma ("You leave the mace. It would slow you down."); the names with a colon and an explanation are sentences ("You are in a cave of rough rooms hung with webs.", "This short blade is weak, but it seldom misses.", "It is keen, so it hits more often."). 120 English and 125 Hungarian texts are written anew, the same on the screens and in words. `texts.md` has the rule and `tools/texts.py` holds every text of every language to it. The frames of the checks are written anew.
+
 ## 0.191.0 (2026-12-21)
 
 - Avernus: a walk the hero is sent on (`travel`, a click on a far cell, `stairs`) keeps out of the gas and the fire it knows, as its exploring does: it goes around them, and where the only way leads through them it says so and leaves the steps to the player. One that stands in them already walks out. A walk under way stops before gas or fire come into it since. The rule is one, `terrain.way`, for the game and for the way shown on the screens (`autopilot.wary` moved to `terrain.wary`).

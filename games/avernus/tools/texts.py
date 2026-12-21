@@ -154,6 +154,11 @@ def names(source, i):
     return found
 
 
+# The texts in which a colon leads in words to say or to press, not a value
+# filled in.
+LISTS = {"command.pack.about", "message.game.trial", "prose.whatTakes", "screen.restoring", "screen.unwatched", "title.noSeed", "help.keys"}
+
+
 def main():
     source = open(os.path.join(GAME, "core", "texts.nox")).read()
     # A language is a module of its own, named in LANGUAGES (`hu =
@@ -289,6 +294,15 @@ def main():
                 problems.append(f"texts: {path} names a key")
             if path.startswith("message.") and re.search(r"^[A-Z{].*[a-z}\])]$", one) and " " in one and not path.startswith("message.archive"):
                 problems.append(f"texts: {path} is a sentence with no full stop")
+
+    # A colon stands only between a label and its value (texts.md, Marks).
+    value = re.compile(r"\{[^}]+\}([.!,)/]| \(| /|-| a | of |\. |$)")
+    for name, paths in languages.items():
+        for path, text in paths.items():
+            for one in text if isinstance(text, list) else [text]:
+                for match in re.finditer(r": ", one):
+                    if not value.match(one, match.end()) and one[match.start() - 1] != "}" and path not in LISTS:
+                        problems.append(f"texts: {name} {path} has a colon that leads in no value")
 
     groups = {}
     for path, text in english.items():
