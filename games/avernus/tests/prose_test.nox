@@ -1,6 +1,7 @@
 // The game in words (prose.nox): a game can be played by lines alone and
 // read in sentences alone, through the game's world and nothing else.
 import core.play;
+import core.player;
 import play.session;
 import outputs.prose;
 import core.actions;
@@ -87,7 +88,7 @@ fun testEveryCommandCanBeSaid() {
     travel = "travel 3 4", stairs = "stairs", fight = "fight 3 4"
   ];
   var table = Table(room());
-  for name, params in play.COMMANDS {
+  for name, params in player.COMMANDS {
     assert(lines[name] != nil, "no line for the command %(name)");
     assert(table.told->ask(lines[name]) == nil, "the line was not taken: %(lines[name])");
     var sent = table.known.world->take();

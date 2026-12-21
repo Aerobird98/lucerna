@@ -5,6 +5,10 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.173.1 (2026-12-21)
+
+- Avernus: the hero, its control and the commands it may be given (`COMMANDS`, `PILOTS`, `order`, `commandOf`) are `core/player.nox`; `core/play.nox` is the game alone. Nothing plays otherwise; a saved game is taken up as before (by its actions).
+
 ## 0.173.0 (2026-12-21)
 
 - `lucerna pack` leaves out the folder `art` at a game's top too: what its pictures and sounds are made with is no part of the game. The notice of Avernus's font goes with the game still: it is `games/avernus/font.COPYRIGHT` now, beside the sheet.

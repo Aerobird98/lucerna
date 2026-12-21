@@ -2,6 +2,7 @@
 // actions (which is how a saved game is loaded), and the rules of what
 // befalls whom.
 import core.play;
+import core.player;
 import core.items;
 import core.terrain;
 import core.stats;
@@ -353,12 +354,12 @@ fun testACommandIsTheActionAndBack() {
     actions.Use(item, nil), actions.Use(item, [3, 4]), actions.Use(item, item)
   ];
   for action in all {
-    var command = play.commandOf(action, hero);
-    assert(play.COMMANDS[command[0]] != nil, "no such command: %(command[0])");
-    assert(#command == #play.COMMANDS[command[0]] + 1, "%(command[0]) has other values than it says");
-    var again = play.order(command, hero);
+    var command = player.commandOf(action, hero);
+    assert(player.COMMANDS[command[0]] != nil, "no such command: %(command[0])");
+    assert(#command == #player.COMMANDS[command[0]] + 1, "%(command[0]) has other values than it says");
+    var again = player.order(command, hero);
     assert(again != nil, "%(command[0]) makes no action");
-    assert("%(play.commandOf(again, hero))" == "%(command)", "%(command[0]) came back another");
+    assert("%(player.commandOf(again, hero))" == "%(command)", "%(command[0]) came back another");
   }
 }
 
