@@ -82,6 +82,7 @@ struct Options {
     bool proofOnly = false;          // And quit at its end (--proof).
     std::optional<std::uint64_t> monkey;  // Played by chance from this seed (--monkey).
     std::filesystem::path screens;   // Write what each frame showed there (--screens); empty: don't.
+    bool text = false;               // Play the game in words on the console (--text).
 };
 
 bool parseArgs(int argc, char **argv, Options &options) {
@@ -103,6 +104,8 @@ bool parseArgs(int argc, char **argv, Options &options) {
             options.proofOnly = arg == "--proof";
         } else if (arg == "--monkey" && i + 1 < argc) {
             options.monkey = std::strtoull(argv[++i], nullptr, 10);
+        } else if (arg == "--text") {
+            options.text = true;
         } else if (arg == "--screens" && i + 1 < argc) {
             options.screens = argv[++i];
         } else if (arg == "--font-picture" && i + 1 < argc) {
@@ -344,6 +347,7 @@ static void setIcon(SDL_Window *window) {
 
 constexpr const char *kUsage =
     "usage: lucerna [game] [--frames N] [--store DIR] [--replay PROOF | --proof PROOF | --monkey SEED] [--screens FILE] [--profile] [--coverage FILE] [--debug]\n"
+    "       lucerna [game] --text [--store DIR]\n"
     "       lucerna --dap\n"
     "       lucerna --test FILE[:NAME]...\n"
     "       lucerna pack FOLDER [FILE.lucerna]\n"
@@ -695,6 +699,8 @@ int check(int argc, char **argv) {
             if (leaf.size() > 9 && leaf.compare(leaf.size() - 9, 9, "_test.nox") == 0) tests.push_back(it->path());
         }
         std::sort(tests.begin(), tests.end());
+        // And what it runs as a text view (--text), if it has one.
+        if (std::filesystem::exists(source.folder / "text.nox", failed)) tests.push_back(source.folder / "text.nox");
         for (std::filesystem::directory_iterator it(source.folder / "tools", failed), end; !failed && it != end; it.increment(failed)) {
             if (it->path().extension() == ".nox") tools.push_back(it->path());
         }
@@ -702,6 +708,46 @@ int check(int argc, char **argv) {
     }
     // What it finds is written as it is found.
     return script.check(source.main, tests, tools) ? 0 : 1;
+}
+
+// lucerna [game] --text: the game in words. No window is opened: the
+// game's text.nox runs in place of its main.nox, reads the lines typed
+// (`read`) and prints what it has to say, until the script ends. What a
+// line means is the game's own.
+int text(const Options &options) {
+    Source source;
+    std::string error;
+    if (!findSource(options, options.named, source, error)) {
+        std::cerr << "lucerna: " << error << "\n";
+        return 1;
+    }
+    if (source.launcher) {
+        std::cerr << "lucerna: --text plays a game: name one\n";
+        return 2;
+    }
+    consoleInUtf8();
+    Grid grid;
+    Script script(grid);
+    script.setReader(scriptReader(source.read));
+    // A line is seen as soon as it is said, also by a program that reads them.
+    script.setPrinter([](const char *said) {
+        std::fputs(said, stdout);
+        std::fflush(stdout);
+    });
+    std::filesystem::path store = options.store.empty() ? userFolder(source.name) : options.store;
+    if (!store.empty()) script.setStoreDir(store);
+    if (!options.coverage.empty()) {
+        script.setCoverage(options.coverage);
+    } else if (const char *all = std::getenv("LUCERNA_COVERAGE")) {
+        script.setCoverage(all, true);
+    }
+    std::filesystem::path main = source.main;
+    main.replace_filename("text.nox");
+    if (!script.load(main)) {
+        std::cerr << script.error() << "\n";
+        return 1;
+    }
+    return 0;
 }
 
 // Runs the game [options] name, and the games it runs after it, until the
@@ -1265,7 +1311,7 @@ int runForEditor(const char *program, char **, int, const NoxDebugIO *io, DapPri
     options.named = true;
     options.debugIO = io;
     options.print = [print, printData](const char *text) { print(text, printData); };
-    return play(options);
+    return options.text ? text(options) : play(options);
 }
 
 // The tests of an editor or a terminal (Nox's test runner, cli/test.c):
@@ -1363,5 +1409,5 @@ int main(int argc, char **argv) {
         std::cerr << kUsage;
         return 2;
     }
-    return play(options);
+    return options.text ? text(options) : play(options);
 }

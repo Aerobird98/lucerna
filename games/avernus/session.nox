@@ -24,6 +24,7 @@ def WATCH_STEPS = rules.pace.watch;  // Seconds between two
 // actions of a replay, slowest to fastest;
 def RESTORE_STEPS = rules.pace.restore;         // Actions played again a frame, restoring.
 def SNAPSHOT_EVERY = rules.pace.snapshotEvery;  // Actions between two snapshots.
+def THROUGH_STEPS = rules.pace.through;         // Frames a line of the text view may take.
 
 class Session {
   var game;            // The game played now.
@@ -253,6 +254,8 @@ class Session {
     game.loop.waited = fun(seconds) { if self.waited != nil { self.waited(seconds); } };
   }
 
+  // The world the game is told in: there before any game is.
+  fun world(self) { return self.known.world; }
   fun send(self, name, values) { return self.known.world->send(name, values); }
   // The world of the game as it is now.
   fun now(self) { return self.known->update(self.game); }
@@ -318,6 +321,19 @@ class Session {
   // The game takes the commands sent since its last update.
   fun obey(self) {
     for sent in self.known.world->take() { self.game->obey(sent.name, sent.values); }
+  }
+
+  // The game takes what was sent and goes on until it waits for the
+  // player again, or has ended: a frame of a player that shows none (the
+  // text view), where what the hero does by itself is done in one.
+  fun through(self) {
+    self->attend();
+    self->obey();
+    for i in range(THROUGH_STEPS) {
+      self->advance(10);
+      var game = self.game;
+      if game.over or game.won or (not game.restoring and game.hero.pilot == nil and game.loop->waiting()) { break; }
+    }
   }
 
   // The game goes on by so many seconds: a saved game is caught up with,

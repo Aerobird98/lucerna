@@ -1229,19 +1229,43 @@ def EN = [
   prose = [
     here = "You are at {x}, {y}, with {hp} of {maxHp} life.",
     nobody = "There is no one to be.",
+    numbered = "{number}: {line}",
     thing = "{Name} is {steps} {way}.",
     sleeps = "{Name} sleeps {steps} {way}.",
     under = "{Name} is here.",
     ways = "The way is open to {ways}.",
     shut = "There is no way out.",
+    empty = "You carry nothing.",
+    carried = "{number}: {name}",
+    inUse = "{number}: {name} {using}",
     nothing = "Say what to do.",
     unknown = "There is no such thing to do as {word}.",
     closed = "Nothing can be done now.",
-    takes = "It is said so: {line}.",
+    said = "It is said so: {line}.",
+    // What a command takes, as a line shows it (a way is both of its
+    // steps, and how careful a step is is not said).
+    takes = [
+      dx = "way", dy = "", careful = "", x = "x", y = "y", slot = "place", key = "name", strength = "strength",
+      target = "[at x y | on place]", instead = "[instead]"
+    ],
     way = [
       n = "north", ne = "north-east", e = "east", se = "south-east", s = "south", sw = "south-west", w = "west", nw = "north-west",
-      which = "Say which way to {word}: n, ne, e, se, s, sw, w or nw."
-    ]
+      which = "Say which way to {word}: {ways}."
+    ],
+    // What is typed: a way, a command, and the words of a line. A
+    // language has its own.
+    short = [n = "n", ne = "ne", e = "e", se = "se", s = "s", sw = "sw", w = "w", nw = "nw"],
+    command = [
+      walk = "walk", rest = "rest", search = "search", descend = "descend", open = "open", drop = "drop", throw = "throw", use = "use", move = "move", slot = "slot",
+      stop = "stop", explore = "explore", auto = "auto", recover = "recover", run = "run", travel = "travel", stairs = "stairs", fight = "fight"
+    ],
+    word = [at = "at", on = "on"],
+    // And what the text view itself is asked (text.nox).
+    ask = [look = "look", pack = "pack", help = "help", quit = "quit"],
+    help = "Say one of: {lines}. A cell is two numbers, or the number of a thing seen.",
+    won = "You have won.",
+    over = "The game is over.",
+    left = "The game is kept."
   ],
 
   // How a game ends.

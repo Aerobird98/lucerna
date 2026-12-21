@@ -23,6 +23,13 @@ Reader diskReader() {
     };
 }
 
+void consoleInUtf8() {
+#if defined(_WIN32)
+    SetConsoleCP(CP_UTF8);
+    SetConsoleOutputCP(CP_UTF8);
+#endif
+}
+
 std::filesystem::path ownProgram() {
 #if defined(_WIN32)
     wchar_t name[32768];

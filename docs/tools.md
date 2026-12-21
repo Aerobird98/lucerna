@@ -110,6 +110,21 @@ ends), so Continue plays the same action again to the same breakpoints. A
 game provides it with the `back` callback of `screen.run` (see
 [the screen module](screen.md)), as Avernus does.
 
+## A game in words
+
+```
+lucerna games/avernus --text [--store DIR]
+```
+
+runs the game's `text.nox` in place of its `main.nox`, and opens no
+window: the script reads the lines typed with `read()` and writes with
+`print`, until it ends. What a line means is the game's own; the engine
+only gives it the console (in UTF-8, on Windows too) and the game's
+store. A game that can be played so can be played by a program, and
+looked at where there is no screen: over a terminal, in a test, by a
+reader of the screen. Avernus has one ([its README](../games/avernus/README.md#in-words)).
+`lucerna check` looks at `text.nox` as it does at the tests.
+
 ## Tests
 
 A game's tests lie beside its scripts, named `*_test.nox`. Each function
