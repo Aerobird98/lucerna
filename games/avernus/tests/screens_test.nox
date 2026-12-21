@@ -1,0 +1,161 @@
+// The screens of the game (screens.nox) on grids of many sizes: every
+// one of them is drawn on each, for both inputs. The engine fails a test
+// that draws off the grid or a text over another text, and a page of a
+// list is never taller than the grid.
+import play.screens;
+import core.texts;
+import play.session;
+import outputs.sights;
+import screen;
+import outputs.ui;
+import core.stats;
+import core.items;
+import core.moves;
+
+// The grids, for both inputs: the smallest of each shape, a cell more
+// and a cell fewer, squares, and the wide and tall ones of real screens.
+def GRIDS = [
+  keys = [[80, 34], [81, 35], [79, 34], [80, 33], [40, 42], [41, 43], [40, 41], [39, 60], [60, 60], [100, 40], [120, 67], [160, 45], [240, 67], [45, 80], [67, 120], [50, 50]],
+  finger = [[60, 27], [61, 28], [59, 27], [60, 26], [33, 48], [34, 49], [33, 47], [32, 70], [40, 40], [73, 33], [80, 45], [97, 45], [128, 60], [33, 73], [45, 80], [60, 100]]
+];
+
+// The grid in use, as the window of a game would have it.
+var grid = [80, 34];
+fun arrange(input, own) {
+  var frame = ui.lay(input, grid[0], grid[1]);
+  screen.open([cols = frame.cols, rows = frame.rows]);
+}
+
+// A game to show: things in the pack of more than a page, with names as
+// long as they come, moves to list (two kept ready, one more known, the
+// others seen), and conditions on the hero.
+fun table() {
+  var played = session.Session();
+  played->begin(7);
+  var game = played.game;
+  var hero = game.hero;
+  for kind in ["mapping", "shortbow", "arrows", "mace"] { game->give(hero, items.Item(kind)); }
+  for kind, about in items.KINDS {
+    if about.category == "scroll" or about.category == "potion" { game->give(hero, items.Item(kind)); }
+  }
+  for name, move in moves.MOVES {
+    if #hero.moves < 3 { hero.moves->push(name); } else { hero.watched[name] = 1; }
+  }
+  hero.slots = hero.moves[:2];
+  for condition in ["poisoned", "slowed", "confused"] { stats.afflict(hero, condition, 20); }
+  game.loop.acts += 1;
+  return played;
+}
+
+// The pictures: what each is called, the screen that is then in front
+// (nil: the map), and what is done before it: presses, as a player's.
+fun press(keys) {
+  for name in keys {
+    screens.key(name);
+    // A player sees the screen between two presses: a letter is the line
+    // it was drawn on.
+    screens.draw(0, nil);
+  }
+}
+def SCENES = [
+  ["title", "title", fun(played) { screens.show([mode = "title", cursor = 0]); }],
+  ["deeds", "deeds", fun(played) { press(["d"]); }],
+  ["deed", "deed", fun(played) { press(["enter"]); }],
+  ["numbers", "numbers", fun(played) { press(["escape", "escape", "u"]); }],
+  ["seed", "seed", fun(played) { press(["escape", "n"]); }],
+  ["map", nil, fun(played) { screens.show(nil); }],
+  ["restoring", nil, fun(played) {
+    // As long a game as the text has room to count.
+    var actions = [];
+    for i in range(99999) { actions->push(nil); }
+    played.game.replay = actions;
+    played.game.next = 88888;
+    played.game.restoring = true;
+  }],
+  ["pack", "pack", fun(played) {
+    played.game.restoring = false;
+    played.game.replay = nil;
+    played.game.next = 0;
+    press(["do:pack"]);
+  }],
+  ["item", "item", fun(played) { press(["enter"]); }],
+  ["target", "target", fun(played) { press(["t"]); }],
+  ["sheet", "sheet", fun(played) { press(["escape", "do:sheet"]); }],
+  ["level", "sheet", fun(played) { screens.show([mode = "sheet", who = nil]); }],
+  ["moves", "moves", fun(played) { press(["escape", "do:moves"]); }],
+  ["move", "move", fun(played) { press(["enter"]); }],
+  ["instead", "instead", fun(played) { press(["escape", "c", "r"]); }],
+  ["known", "known", fun(played) { press(["escape", "escape", "do:known"]); }],
+  ["kind", "kind", fun(played) { press(["enter"]); }],
+  ["throw", "throw", fun(played) { screens.show([mode = "throw", page = 0]); }],
+  ["help", "help", fun(played) { press(["escape", "do:help"]); }],
+  ["log", "log", fun(played) { press(["escape", "do:messages"]); }],
+  ["look", "target", fun(played) { press(["escape", "do:look"]); }],
+  ["pause", "pause", fun(played) { press(["escape", "do:menu"]); }],
+  ["sound", "sound", fun(played) { press(["s"]); }],
+  ["controls", "controls", fun(played) { press(["escape", "c"]); }],
+  ["taking", "controls", fun(played) { press(["enter"]); }],
+  ["taken", "controls", fun(played) { press(["escape"]); }],
+  // The deeds and the numbers of a game: one done, one on its way.
+  ["deeds in a game", "deeds", fun(played) {
+    played.game.deeds->push("halfway");
+    played.game->count("pod/bloodwort/hero");
+    played.game->count("dies/rat/hero");
+    played.game.loop.acts += 1;
+    press(["escape", "d"]);
+  }],
+  ["deed in a game", "deed", fun(played) { press(["enter"]); }],
+  ["numbers in a game", "numbers", fun(played) { press(["escape", "escape", "u"]); }],
+  ["replays", "replays", fun(played) { screens.show([mode = "replays", cursor = 0]); }],
+  ["ending", "ending", fun(played) {
+    screens.show(nil);
+    played.game.hero.hp = 0;
+    played.game.hero.killer = played.game.hero;
+    played.game.over = true;
+    played.game.loop.acts += 1;
+    screens.settle();
+  }],
+  ["deeds at the end", "deeds", fun(played) { press(["d"]); }],
+  ["numbers at the end", "numbers", fun(played) { press(["escape", "u"]); }]
+];
+
+// Every scene on every grid, drawn with the check of the grid on: what
+// does not fit fails.
+fun everyScreen() {
+  var drawn = 0;
+  for input, sizes in GRIDS {
+    for size in sizes {
+      grid = size;
+      arrange(input, true);
+      var played = table();
+      screens.begin(played, sights.Sights(played.known.world), [arrange = arrange, resized = fun() { return; }, size = fun() { return nil; }], true);
+      for scene in SCENES {
+        var name = "%(scene[0]) for %(input) on %(size)";
+        scene[2](played);
+        var front = screens.front();
+        var mode = if front == nil { nil } else { front.mode };
+        assert(mode == scene[1], "%(name): the screen in front is %(mode)");
+        var fault = nil;
+        try { screens.draw(0, nil); } else e { fault = e; }
+        assert(fault == nil, "%(name): %(fault)");
+        assert(not ui.scrolled(), "%(name): a page of the list is taller than the grid");
+        drawn += 1;
+      }
+    }
+  }
+  assert(drawn == 32 * #SCENES, "%(drawn) pictures");
+}
+
+fun testEveryScreenFitsEveryGrid() { everyScreen(); }
+
+// And in every other language there is: its words are of other lengths.
+fun testEveryScreenFitsEveryGridInEveryLanguage() {
+  for name in texts.LANGUAGES {
+    if name == "en" { continue; }
+    texts.use(name);
+    var fault = nil;
+    try { everyScreen(); } else e { fault = e; }
+    texts.use("en");
+    assert(fault == nil, "in %(name): %(fault)");
+  }
+}

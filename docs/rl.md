@@ -81,7 +81,7 @@ A plan has an odd width and height, from 3 to 63. Its floor must be of one
 piece, with the middle of the plan a part of it, and reach each of the
 four sides at an even row or column counted from 0: that is where doors
 can lead on. A plan that does not is an error that names it. Nothing of a
-plan is filled in as a dead end. [games/avernus/rooms.nox](../games/avernus/rooms.nox)
+plan is filled in as a dead end. [games/avernus/core/rooms.nox](../games/avernus/core/rooms.nox)
 is such a list.
 
 ## Quarters

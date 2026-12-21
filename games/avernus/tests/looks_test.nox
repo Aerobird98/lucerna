@@ -1,0 +1,73 @@
+// Whatever the content names has a look in the tile view (looks.nox), and
+// the looks are of nothing else: a thing added to the content with no
+// line there fails here, and so does a line left behind.
+import outputs.looks;
+import core.level;
+import core.monsters;
+import core.items;
+import core.stats;
+import core.terrain;
+import core.play;
+import core.lights;
+
+// The keys of one table are those of the other.
+fun same(what, named, shown) {
+  for key in named { assert(shown[key] != nil, "%(what) '%(key)' has no look in looks.nox"); }
+  for key, look in shown { assert(key in named, "looks.nox has a look for the %(what) '%(key)', which there is not"); }
+}
+
+fun testEveryTileHasALook() {
+  var keys = for tile, kind in level.TILES { kind.key };
+  same("tile", keys, looks.TILES);
+  same("decor", level.DECOR->keys(), looks.DECOR);
+  for one in looks.MOVING { assert(looks.TILES[one[0]] != nil, "the moving tile '%(one[0])' is no tile"); }
+}
+
+fun testEveryBreedHasALook() { same("breed", monsters.BREEDS->keys(), looks.BREEDS); }
+
+fun testEveryConditionAndGasHasALook() {
+  same("condition", stats.CONDITIONS->keys(), looks.CONDITIONS);
+  same("gas", terrain.GASES->keys(), looks.GASES);
+  for key, look in looks.TRAPS { assert(terrain.TRAPS[key] != nil, "looks.nox has a look for the trap '%(key)', which there is not"); }
+}
+
+// A kind has a sign of its own or its category's, or seems something
+// that has one; and whatever a kind can seem has a colour.
+fun testEveryItemHasALook() {
+  for key, kind in items.KINDS {
+    assert(looks.ITEMS[key] != nil or looks.CATEGORIES[kind.category] != nil or kind.category in ["potion", "scroll"], "the kind '%(key)' has no look in looks.nox");
+  }
+  for key, look in looks.ITEMS { assert(items.KINDS[key] != nil, "looks.nox has a look for the kind '%(key)', which there is not"); }
+  for key, tint in looks.TINTS { assert(items.KINDS[key] != nil, "looks.nox has a tint for the kind '%(key)', which there is not"); }
+  same("potion colour", items.COLOURS, looks.SEEMS.potion);
+  same("gem", items.GEMS, looks.SEEMS.ring);
+  same("wood", items.WOODS, looks.SEEMS.staff);
+  same("metal", items.METALS, looks.SEEMS.wand);
+}
+
+// In a game, every item there can be shows as a sign in a colour.
+fun testEveryItemOfAGameShows() {
+  var game = play.unwatched(3, nil);
+  for key, kind in items.KINDS {
+    var look = looks.item(items.Item(key), game.lore);
+    assert(type(look[0]) == "string" and look[1] != nil, "the kind '%(key)' shows as %(look)");
+  }
+}
+
+// Every bolt has a colour, and whatever is said to flash by name.
+fun testEveryBoltAndFlashHasALook() {
+  same("bolt", items.BOLTS->keys(), looks.BOLTS);
+  for name in ["hurt", "hit", "current"] { assert(looks.FLASHES[name] != nil, "the flash '%(name)' has no look in looks.nox"); }
+}
+
+// What shines has the colour of its light in lights.nox, and nothing
+// else has one there: a tile, a kind of item and a breed with `light`
+// (a breed may shine in the plain colour), a condition that adds to it.
+fun testEveryLightHasAColour() {
+  var tiles = for tile, kind in level.TILES { if kind.light != nil { kind.key } };
+  same("shining tile", tiles, lights.TILES);
+  var kinds = for key, kind in items.KINDS { if kind.light != nil { key } };
+  same("shining kind", kinds, lights.ITEMS);
+  for key, colour in lights.BREEDS { assert(monsters.BREEDS[key] != nil and monsters.BREEDS[key].light != nil, "lights.nox has a light for the breed '%(key)', which gives none"); }
+  for key, colour in lights.CONDITIONS { assert(stats.CONDITIONS[key] != nil and stats.CONDITIONS[key].mods.light != nil, "lights.nox has a light for the condition '%(key)', which gives none"); }
+}

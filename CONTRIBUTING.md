@@ -96,7 +96,7 @@ counts it, from 1 to 1 (the same) to 21 to 1 (black and white).
 - What is dim on purpose (what the hero remembers but does not see, a
   cell in the dark) is outside the rule; say so where it is set.
 - A game has one palette, and a colour is written once, there. In Avernus
-  that is `games/avernus/palette.nox`: the digit of a colour's name is
+  that is `games/avernus/outputs/palette.nox`: the digit of a colour's name is
   its step of contrast against black, so the name itself says what the
   colour is fit for (text takes step 2 or more, a glyph step 1 or more,
   step 0 is a background). No colour is written as a number anywhere
@@ -127,8 +127,8 @@ program draws never changes a game.
 - A function of a script module gives the number of arguments it takes in
   its table entry, so a wrong count is an `arity` error and not a quiet nil.
 - A bug found in a game is fixed with a test that failed before the fix:
-  a Nox test beside the game's scripts, or its proof in the game's
-  `proofs` folder ([proofs](docs/proofs.md)).
+  a Nox test in the game's `tests` folder, or its proof in
+  `tests/proofs` there ([proofs](docs/proofs.md)).
 - No file of the scripts may run fewer of its lines than
   `tools/coverage.txt` says ([which lines run](docs/tools.md#which-lines-run));
   a change that adds tests or takes lines away writes it anew (`--write`).

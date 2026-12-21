@@ -94,14 +94,17 @@ int check(int argc, char **argv) {
     Grid grid;
     Script script(grid);
     script.setReader(scriptReader(source.read));
-    // A game in a folder has its tests beside its main script.
+    // A game in a folder has its tests beside its main script, or in its
+    // folder `tests`.
     std::vector<std::filesystem::path> tests;
     std::vector<std::filesystem::path> tools;
     std::error_code failed;
     if (!source.folder.empty()) {
-        for (std::filesystem::directory_iterator it(source.folder, failed), end; !failed && it != end; it.increment(failed)) {
-            std::string leaf = it->path().filename().string();
-            if (leaf.size() > 9 && leaf.compare(leaf.size() - 9, 9, "_test.nox") == 0) tests.push_back(it->path());
+        for (const std::filesystem::path &folder : {source.folder, source.folder / "tests"}) {
+            for (std::filesystem::directory_iterator it(folder, failed), end; !failed && it != end; it.increment(failed)) {
+                std::string leaf = it->path().filename().string();
+                if (leaf.size() > 9 && leaf.compare(leaf.size() - 9, 9, "_test.nox") == 0) tests.push_back(it->path());
+            }
         }
         std::sort(tests.begin(), tests.end());
         // And what it runs as a text view (--text), if it has one.

@@ -10,7 +10,7 @@
 # finds it (MSYS2 has mingw-w64-ucrt-x86_64-sdl3) and downloaded and built
 # otherwise.
 cmake_minimum_required(VERSION 3.24)
-project(lucerna VERSION 0.171.3 LANGUAGES C CXX)
+project(lucerna VERSION 0.172.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -213,32 +213,37 @@ if(LUCERNA_BUILD_TESTS)
         # A game as one file, and as the program itself: packed, fused, run.
         # The tests written in Nox: the engine's library and the game's.
         file(GLOB LUCERNA_NOX_TESTS CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/tests/smoke/*_test.nox
-             ${CMAKE_CURRENT_SOURCE_DIR}/tests/lib/*_test.nox ${CMAKE_CURRENT_SOURCE_DIR}/games/avernus/*_test.nox)
+             ${CMAKE_CURRENT_SOURCE_DIR}/tests/lib/*_test.nox ${CMAKE_CURRENT_SOURCE_DIR}/games/avernus/tests/*_test.nox)
         foreach(test ${LUCERNA_NOX_TESTS})
             get_filename_component(name ${test} NAME_WE)
             add_test(NAME nox_${name} COMMAND lucerna --test ${test})
         endforeach()
-        # Proofs (docs/proofs.md): each one in a game's proofs/ folder is
-        # played again and must now run to its end.
-        file(GLOB LUCERNA_PROOFS CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/games/*/proofs/*.proof
+        # Proofs (docs/proofs.md): each one in a game's tests/proofs/ folder
+        # (proofs/, for the games that are tests themselves) is played again
+        # and must now run to its end.
+        file(GLOB LUCERNA_PROOFS CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/games/*/tests/proofs/*.proof
              ${CMAKE_CURRENT_SOURCE_DIR}/tests/*/proofs/*.proof)
         set(LUCERNA_PROOF_TESTS)
         foreach(proof ${LUCERNA_PROOFS})
             get_filename_component(folder ${proof} DIRECTORY)
             get_filename_component(game ${folder} DIRECTORY)
+            if(NOT EXISTS ${game}/main.nox)
+                get_filename_component(game ${game} DIRECTORY)
+            endif()
             get_filename_component(gameName ${game} NAME)
             get_filename_component(name ${proof} NAME_WE)
             add_test(NAME proof_${gameName}_${name} COMMAND lucerna ${game} --proof ${proof})
             list(APPEND LUCERNA_PROOF_TESTS proof_${gameName}_${name})
         endforeach()
-        # Saved games (a game's saves/ folder, one store in each folder): the
+        # Saved games (a game's tests/saves/ folder, one store in each folder): the
         # game starts from a copy of each and must take it up or turn it
         # down without failing, however old or broken it is.
-        file(GLOB LUCERNA_SAVES LIST_DIRECTORIES true ${CMAKE_CURRENT_SOURCE_DIR}/games/*/saves/*)
+        file(GLOB LUCERNA_SAVES LIST_DIRECTORIES true ${CMAKE_CURRENT_SOURCE_DIR}/games/*/tests/saves/*)
         foreach(saved ${LUCERNA_SAVES})
             if(IS_DIRECTORY ${saved})
                 get_filename_component(folder ${saved} DIRECTORY)
-                get_filename_component(game ${folder} DIRECTORY)
+                get_filename_component(tests ${folder} DIRECTORY)
+                get_filename_component(game ${tests} DIRECTORY)
                 get_filename_component(gameName ${game} NAME)
                 get_filename_component(name ${saved} NAME)
                 set(store ${CMAKE_CURRENT_BINARY_DIR}/saves/${gameName}/${name})

@@ -1,0 +1,108 @@
+// What the items do that is more than a condition, a gas or a bolt: one
+// function for each such kind, by its key in items.KINDS. Game.affect
+// calls it with the game, who used the item, the item, and what it was
+// used on (another item, for some scrolls). A new effect is a function
+// here and a kind there.
+import math;
+import core.level;
+import core.stats;
+import core.terrain;
+import core.rules;
+import core.texts;
+
+// The Type Object pattern's behaviour half: code for a kind, by its key.
+def EFFECTS = [
+  teleport = fun(game, actor, item, target) {
+    // The farthest of a few places picked by chance.
+    var best = nil;
+    var most = 0;
+    for attempt in range(rules.items.teleport) {
+      var room = game.dice->pick(game.level.rooms);
+      var x = game.dice->int(room.x, room.x + room.width - 1);
+      var y = game.dice->int(room.y, room.y + room.height - 1);
+      var gap = level.steps(actor.x, actor.y, x, y);
+      // (Never into what a machine keeps to itself: a vault has no way out.)
+      if gap <= most or not game.level->passable(x, y) or game->actorAt(x, y) != nil or terrain.harmful(game.level, x, y) { continue; }
+      if game.level.claimed->get(x, y) != 0 or game.level.traps[y * game.level.width + x] != nil { continue; }
+      most = gap;
+      best = [x, y];
+    }
+    if best != nil {
+      if not actor->heroic() {
+        game->told(actor, "message.magic.gone", [=]);
+        actor.target = nil;
+      }
+      var from = [actor.x, actor.y];
+      game->shift(actor, best[0], best[1]);
+      game->happen("teleported", actor, [from = from]);
+      game->told(actor, "message.magic.appears", [=]);
+    }
+  },
+  recharging = fun(game, actor, item, target) {
+    // A staff is full again; a wand, which nothing else fills, gets a
+    // charge.
+    var filled = 0;
+    for staff in actor.backpack {
+      if staff.kind.category == "staff" {
+        staff.charges = math.max(staff.charges, staff.enchant);
+        filled += 1;
+      }
+      if staff.kind.category == "wand" {
+        staff.charges += rules.items.wand.recharged;
+        filled += 1;
+      }
+    }
+    game->told(actor, if filled > 0 { "message.magic.recharge" } else { "message.magic.nothing" }, [=]);
+  },
+  descent = fun(game, actor, item, target) {
+    game->told(actor, "message.magic.sink", [=]);
+    game->sink(actor);
+  },
+  enchanting = fun(game, actor, item, target) {
+    if target != nil {
+      // A wand has no level: it gets charges.
+      if target.kind.category == "wand" { target.charges += rules.items.wand.enchanted; } else { target.enchant += 1; }
+      if target.kind.category == "staff" { target.charges += 1; }
+      stats.refresh(actor);
+      game->told(actor, "message.magic.enchant", [name = texts.name(target.kind)]);
+    }
+  },
+  life = fun(game, actor, item, target) {
+    actor.maxHp += rules.items.life.gain;
+    game->befall(actor, [heal = "all", felt = "message.magic.life"]);
+    game->happen("life", actor, nil);
+  },
+  strength = fun(game, actor, item, target) {
+    actor.base.strength += 1;
+    stats.refresh(actor);
+    game->told(actor, "message.magic.strength", [=]);
+  },
+  identify = fun(game, actor, item, target) {
+    if target != nil {
+      var before = target->named(actor.lore);
+      actor.lore->learn(target.key);
+      target.revealed = true;
+      if actor->heroic() {
+        var news = not game.lore->knows(target.key);
+        game.lore->learn(target.key);
+        if news { game->happen("identified", actor, [item = target.key]); }
+        game->cheer("message.identified", [before = before, item = target->named(game.lore)]);
+      } else {
+        game->told(actor, "message.magic.studies", [item = target->named(game.lore)]);
+      }
+    }
+  },
+  mapping = fun(game, actor, item, target) {
+    if actor->heroic() {
+      var hidden = [];
+      for y in range(game.level.height) {
+        for x in range(game.level.width) { if not game.level->known(x, y) { hidden->push([x, y]); } }
+      }
+      game.level->reveal();
+      game->happen("mapped", actor, [cells = for cell in hidden { if game.level->known(cell[0], cell[1]) { cell } }]);
+      game->say("message.magic.map", [=]);
+    }
+  }
+];
+
+return [EFFECTS = EFFECTS];

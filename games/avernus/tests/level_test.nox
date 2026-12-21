@@ -1,0 +1,55 @@
+// The levels: made from the dice alone, the same for the same seed, and
+// every one with a way from where the hero comes in to the stairs down.
+import core.level;
+import rl;
+import core.rules;
+
+fun made(seed, depth) {
+  var dice = rl.rng(seed);
+  var mood = level.moodFor(dice, depth, depth == rules.levels.depths, nil);
+  return level.Level(depth, rules.levels.width, rules.levels.height, dice, depth == rules.levels.depths, mood);
+}
+
+// The tiles of a level as one text, to compare.
+fun drawn(built) {
+  var rows = [];
+  for y in range(built.height) {
+    var row = [];
+    for x in range(built.width) { row->push(built->tile(x, y)); }
+    rows->push(row->join(","));
+  }
+  return rows->join("\n");
+}
+
+fun testTheSameSeedMakesTheSameLevel() {
+  for depth in [1, 4, 8] {
+    assert(drawn(made(42, depth)) == drawn(made(42, depth)), "depth %(depth) differs");
+  }
+}
+
+fun testOtherSeedsMakeOtherLevels() {
+  assert(drawn(made(1, 1)) != drawn(made(2, 1)));
+}
+
+fun testTheStairsCanBeReached() {
+  for seed in range(1, 5) {
+    for depth in range(1, rules.levels.depths) {
+      var built = made(seed * 31 + depth, depth);
+      assert(built.stairs != nil, "seed %(seed) depth %(depth): no stairs");
+      var way = rl.path(built.cost, built.start[0], built.start[1], built.stairs[0], built.stairs[1]);
+      assert(way != nil, "seed %(seed) depth %(depth): the stairs at %(built.stairs) cannot be reached from %(built.start)");
+    }
+  }
+}
+
+fun testEveryTileIsKnown() {
+  for depth in range(1, rules.levels.depths + 1) {
+    var built = made(depth * 7, depth);
+    for y in range(built.height) {
+      for x in range(built.width) {
+        var tile = built->tile(x, y);
+        assert(level.TILES[tile] != nil, "depth %(depth): unknown tile %(tile) at %(x),%(y)");
+      }
+    }
+  }
+}

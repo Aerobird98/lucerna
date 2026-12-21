@@ -1,0 +1,70 @@
+// The layout of the screen for each way of playing (ui.INPUTS): never
+// on less than the least grid, and a bigger grid only adds to it.
+import outputs.ui;
+import core.numbers;
+import screen;
+
+// No shape fits a grid narrower or lower than the least.
+fun testNothingFitsUnderTheLeastGrid() {
+  for input, kind in ui.INPUTS {
+    var least = ui.least(input);
+    for shape in ["wide", "upright"] {
+      assert(not ui.fits(input, shape, least[0] - 1, 999), "%(input) %(shape) fits narrower than %(least)");
+      assert(not ui.fits(input, shape, 999, least[1] - 1), "%(input) %(shape) fits lower than %(least)");
+    }
+  }
+}
+
+fun testAWideGridIsLaidOutWide() {
+  for input, kind in ui.INPUTS {
+    var layout = ui.arrange(input, 120, 40);
+    assert(layout.shape == "wide", "%(input) on 120 by 40 is %(layout.shape)");
+    assert(layout.cols <= 120 and layout.rows <= 40, "%(input): %(layout.cols) by %(layout.rows)");
+  }
+}
+
+fun testATallGridIsLaidOutUpright() {
+  for input, kind in ui.INPUTS {
+    var least = ui.least(input);
+    var cols = least[0] + 2;
+    var rows = cols * 3;
+    if ui.fits(input, "upright", cols, rows) {
+      assert(ui.arrange(input, cols, rows).shape == "upright", "%(input) on %(cols) by %(rows)");
+    }
+  }
+}
+
+fun testMoreRoomNeverShrinksAPart() {
+  for input, kind in ui.INPUTS {
+    var small = ui.arrange(input, 100, 36);
+    var big = ui.arrange(input, 160, 60);
+    assert(big.shape == small.shape, "%(input): %(small.shape) became %(big.shape)");
+    assert(big.left >= small.left and big.head >= small.head, "%(input): a part shrank");
+  }
+}
+
+// A box is its lines of text, a row (or a tall button) for each choice
+// and for the one that goes back, and its frame.
+fun testABoxIsAsHighAsWhatItHolds() {
+  var tall = ui.height(0, 1) - ui.height(0, 0);
+  assert(tall >= 1, "a choice takes no room");
+  assert(ui.height(0, 0) == tall + 1, "a box of nothing is %(ui.height(0, 0)) high");
+  assert(ui.height(5, 2) == 5 + 3 * tall + 1, "a box of 5 lines and 2 choices is %(ui.height(5, 2)) high");
+}
+
+// The numbers of the games ever ended: what most of them ended by is
+// one of the causes kept, each by its key.
+fun testTheNumbersNameWhatEndedMostGames() {
+  var frame = ui.FRAME;
+  screen.open([cols = frame.cols, rows = frame.rows]);
+  screen.clear();
+  var jackal = [key = "monster.jackal.name", values = [=], form = "a"];
+  var eel = [key = "monster.eel.name", values = [=], form = "a"];
+  var ended = [games = 3, won = 0, deepest = 2, causes = ["monster.jackal.name" = [count = 2, by = jackal], "monster.eel.name" = [count = 1, by = eel]]];
+  ui.numbers([mode = "numbers", page = 0], 2, 1, frame.cols - 4, numbers.groups(nil, [=], ended), false);
+  var shown = "";
+  for y in range(frame.rows) {
+    for x in range(frame.cols) { shown ..= screen.get(x, y) or " "; }
+  }
+  assert(shown->find("jackal") != nil and shown->find("eel") == nil, "the numbers do not name what ended most games");
+}

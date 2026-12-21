@@ -1,0 +1,171 @@
+// The magic that weapons, armour and rings carry, after Brogue's runics
+// and Hauberk's affixes. An item has at most one prefix and one suffix:
+//
+// - A prefix is plain to see and changes the item's own numbers (a keen
+//   sword hits more often).
+// - A suffix is hidden until it shows itself. Most change a stat of
+//   whoever uses the item, more the higher its enchantment, the other way
+//   round when that is below zero. A ring is nothing but a suffix, so a
+//   ring of stealth and leather armour of stealth do the same.
+// - A runic is a suffix that works when something happens, after Brogue:
+//   on a blow its user lands ("hit"), or on one its user takes ("hurt").
+//   It shows itself the first time the hero sees it work. runics.nox has
+//   what each does; good: false marks the cursed ones, which come only on
+//   items enchanted for the worse.
+//
+// The stats a suffix may change, besides those of stats.refresh:
+// stealth (times the distance monsters hear from), regen (turns for a
+// point of health), awareness (times the chance to find secrets), wisdom
+// (times how long good conditions last, and the other way round for bad
+// ones), light (how far one's own light shines), darkvision (how far one
+// sees in the dark) and curiosity.
+
+// on: the categories it may come on. accuracy and damage: what it adds to
+// a weapon's, as a plus and a times; armour: what it adds to armour's;
+// strength: what it adds to the strength the item asks for; weight: what
+// it multiplies its weight by; thorns: the damage it does to whoever
+// lands a blow on its wearer; mods: what it does to the user's stats, as
+// for conditions.
+import core.rules;
+import core.texts;
+
+// The Type Object pattern: an affix is data, items carry its key.
+def PREFIXES = [
+  keen = [on = ["weapon"], accuracy = 15, damage = 1],
+  brutal = [on = ["weapon"], accuracy = -10, damage = 1.25],
+  padded = [on = ["armour"], armour = 1],
+  quiet = [on = ["armour"], mods = [stealth = ["times", 0.75]]],
+  light = [on = ["weapon", "armour"], strength = -2, weight = 0.5],
+  heavy = [on = ["weapon"], strength = 2, weight = 1.5, damage = 1.3],
+  glowing = [on = ["weapon", "armour"], mods = [light = ["plus", 2]]],
+  spiked = [on = ["armour"], thorns = [1, 3]]
+];
+texts.dress(PREFIXES, "prefix");
+
+// mod(power): what it does at an enchantment of power, as condition mods.
+def SUFFIXES = [
+  stealth = [
+    on = ["armour", "ring"],
+    mod = fun(power) { return [stealth = ["times", 0.8 ** power]]; }
+  ],
+  regeneration = [
+    on = ["armour", "ring"],
+    mod = fun(power) { return [regen = ["times", 0.75 ** power]]; }
+  ],
+  awareness = [
+    on = ["armour", "ring"],
+    mod = fun(power) { return [awareness = ["times", 1.5 ** power]]; }
+  ],
+  wisdom = [
+    on = ["armour", "ring"],
+    mod = fun(power) { return [wisdom = ["times", 1.3 ** power]]; }
+  ],
+  light = [
+    on = ["ring"],
+    mod = fun(power) { return [light = ["plus", power]]; }
+  ],
+  darkvision = [
+    on = ["armour", "ring"],
+    mod = fun(power) { return [darkvision = ["plus", power]]; }
+  ],
+  curiosity = [
+    on = ["ring"],
+    mod = fun(power) { return [curiosity = ["plus", 0.25 * power]]; }
+  ],
+  clamour = [
+    on = ["armour"], good = false,
+    mod = fun(power) { return [stealth = ["times", 2]]; }
+  ],
+
+  // Runics of weapons. chance: Brogue's p, see runics.chance.
+  speed = [on = ["weapon"], runic = "hit", chance = 0.16],
+  quietus = [on = ["weapon"], runic = "hit", chance = 0.06],
+  paralysis = [on = ["weapon"], runic = "hit", gives = "paralysed", turns = rules.turns.paralysed, chance = 0.07],
+  slowing = [on = ["weapon"], runic = "hit", gives = "slowed", turns = rules.turns.runic, chance = 0.14],
+  confusion = [on = ["weapon"], runic = "hit", gives = "confused", turns = rules.turns.runic, chance = 0.11],
+  blinding = [on = ["weapon"], runic = "hit", gives = "blinded", turns = rules.turns.runic, chance = 0.1],
+  venom = [on = ["weapon"], runic = "hit", gives = "poisoned", turns = 5, chance = 0.2],
+  flame = [on = ["weapon"], runic = "hit", fire = true, chance = 0.12],
+  slaying = [on = ["weapon"], runic = "hit"],
+  mercy = [on = ["weapon"], runic = "hit", good = false],
+  plenty = [on = ["weapon"], runic = "hit", good = false],
+
+  // Runics of armour, and of some rings.
+  mutuality = [on = ["armour"], runic = "hurt"],
+  absorption = [on = ["armour", "ring"], runic = "hurt"],
+  reprisal = [on = ["armour", "ring"], runic = "hurt"],
+  immunity = [on = ["armour"], runic = "hurt"],
+  respiration = [on = ["armour"], runic = "hurt"],
+  dampening = [on = ["armour"], runic = "hurt"],
+  reflection = [on = ["armour", "ring"], runic = "hurt"],
+  vulnerability = [on = ["armour"], runic = "hurt", good = false],
+  burden = [on = ["armour"], runic = "hurt", good = false],
+  immolation = [on = ["armour"], runic = "hurt", good = false]
+];
+texts.dress(SUFFIXES, "suffix");
+
+fun prefixOf(item) { return if item.prefix != nil { PREFIXES[item.prefix] } else { nil }; }
+
+// What an item's prefix makes of its numbers.
+fun accuracy(item, value) {
+  var prefix = prefixOf(item);
+  return if prefix != nil and prefix.accuracy != nil { value + prefix.accuracy } else { value };
+}
+fun damage(item, value) {
+  var prefix = prefixOf(item);
+  return if prefix != nil and prefix.damage != nil { value * prefix.damage } else { value };
+}
+fun armour(item, value) {
+  var prefix = prefixOf(item);
+  return if prefix != nil and prefix.armour != nil { value + prefix.armour } else { value };
+}
+
+fun weight(item, value) {
+  var prefix = prefixOf(item);
+  return if prefix != nil and prefix.weight != nil { value * prefix.weight } else { value };
+}
+
+// What an item in use does to its user's stats: a list of mods maps.
+fun mods(item) {
+  var all = [];
+  var prefix = prefixOf(item);
+  if prefix != nil and prefix.mods != nil { all->push(prefix.mods); }
+  if item.suffix != nil and SUFFIXES[item.suffix].mod != nil { all->push(SUFFIXES[item.suffix].mod(item.enchant)); }
+  return all;
+}
+
+// A prefix and a suffix for a new item, after Brogue: a good suffix only on
+// an item enchanted for the better, more often the weaker the item; a
+// cursed one on a third of those enchanted for the worse. kinds: the kinds
+// of monster a suffix of slaying or immunity may be against.
+fun bless(item, dice, weak, kinds) {
+  var category = item.kind.category;
+  if dice->chance(rules.items.prefix) {
+    var fits = for key, prefix in PREFIXES { if category in prefix.on { key } };
+    if #fits > 0 {
+      item.prefix = dice->pick(fits);
+      var strength = PREFIXES[item.prefix].strength;
+      if strength != nil and item.strength != nil { item.strength += strength; }
+    }
+  }
+  var good = nil;
+  if item.enchant > 0 and dice->chance(weak) { good = true; }
+  if item.enchant < 0 and dice->chance(rules.items.badSuffix) { good = false; }
+  if good == nil { return; }
+  var fits = for key, suffix in SUFFIXES { if category in suffix.on and (suffix.good != false) == good { key } };
+  if #fits == 0 { return; }
+  item.suffix = dice->pick(fits);
+  if item.suffix == "slaying" or item.suffix == "immunity" { item.slays = dice->pick(kinds); }
+}
+
+// The name of an item's suffix, as in "of rat slaying": as it is said (a
+// line: see texts.line), and in words.
+fun suffixNamed(item) {
+  if item.slays != nil { return texts.line("naming.slaying", [breed = texts.line("monster.%(item.slays).name", [=]), suffix = texts.name(SUFFIXES[item.suffix])]); }
+  return texts.name(SUFFIXES[item.suffix]);
+}
+
+return [
+  PREFIXES = PREFIXES, SUFFIXES = SUFFIXES, accuracy = accuracy, damage = damage,
+  armour = armour, weight = weight, prefixOf = prefixOf, mods = mods, bless = bless, suffixNamed = suffixNamed
+];

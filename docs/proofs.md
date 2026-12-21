@@ -58,8 +58,8 @@ of another version of the engine is played too, with a warning: it may not
 go the same way.
 
 A proof plays the game's scripts as they are now, so after a fix it shows
-that the failure is gone. A proof put in a game's `proofs` folder
-(`games/avernus/proofs/*.proof`) is a test: ctest plays every one with
+that the failure is gone. A proof put in the `proofs` folder of a game's tests
+(`games/avernus/tests/proofs/*.proof`) is a test: ctest plays every one with
 `--proof`, and it must run to its end. A proof plays the game the way it
 was played, so a change of the game's rules that makes the same keys do
 something else can make it fail for no fault; then it is time to write the
@@ -78,7 +78,7 @@ of another size, density and kind (a window, a phone), each frame 1/60 of a
 second, as fast as it can. The same seed is the same run, and its seed of
 `rl.rng()` is the seed too. It is recorded like any run, so where the game
 fails, it stops with status 1 and its proof says where. A game that checks
-what must hold of it as it goes (Avernus's `invariants.nox`) is found out
+what must hold of it as it goes (Avernus's `core/invariants.nox`) is found out
 where it breaks, not where it is noticed; and what it draws is checked as
 in any run for a test (see [the screen module](screen.md)).
 
@@ -137,8 +137,8 @@ play otherwise.
 
 ## Saved games of old
 
-A game may keep saved games in its folder `saves`, one folder each, as
-the store holds them (`saves/current/avernus.save`, ...). ctest starts the
+A game may keep saved games in the folder `saves` of its tests, one folder
+each, as the store holds them (`tests/saves/current/avernus.save`, ...). ctest starts the
 game from a fresh copy of each (`save_avernus_current`) and plays 400
 frames: a game saved by an older version, or broken, must be taken up or
 turned down, never fail. Avernus keeps one of the current version, the

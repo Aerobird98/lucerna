@@ -1,0 +1,324 @@
+// What every actor of Avernus is made of, the hero and monsters alike: a
+// base (the hero's own, or a monster's breed) and what changes it: the
+// weapon and armour in use, rings, the magic they carry (magic.nox), and
+// conditions that last some turns.
+//
+// The turn loop and the actions read plain fields (accuracy, defense,
+// damage, speed, curiosity, strength, stealth, regen, awareness, wisdom,
+// sight, darkvision, light, glow, load);
+// refresh() works them out again whenever something that changes them
+// comes or goes.
+import core.lights;
+import turn;
+import core.items;
+import core.magic;
+import math;
+import core.rules;
+import core.texts;
+
+// What a base leaves out is the same for everyone. sight: how far one
+// sees what is lit; darkvision: how far one sees in the dark; light: how
+// far one's own light shines, in the colour glow.
+def DEFAULTS = [
+  strength = 12, stealth = 1, regen = 9, awareness = 1, wisdom = 1,
+  sight = 20, darkvision = 1, light = 0, glow = lights.PLAIN
+];
+
+// Kinds of conditions. mods: what each adds to (or, as times, multiplies)
+// a stat while it lasts; glow: the colour of the light it gives off;
+// poison hurts every turn (cause: what kills, for the end screen); confused walks at
+// random half the time (see actions.Walk). good: whether wisdom makes it
+// last longer, or less long. washes: water ends it, with this text
+// (terrain.wash); steams: and lets out steam as it does.
+// The Type Object pattern: a condition is data, Game.afflict gives any of them.
+def CONDITIONS = [
+  poisoned = [
+    good = false, mods = [=], poison = 1, against = "mending"
+  ],
+  hasted = [
+    good = true, mods = [speed = ["times", 2]], against = "slowed",
+
+  ],
+  slowed = [
+    good = false, mods = [speed = ["times", 0.5]], against = "hasted"
+  ],
+  confused = [
+    good = false, mods = [=]
+  ],
+  paralysed = [
+    good = false, mods = [=], holds = true
+  ],
+  burning = [
+    good = false, mods = [light = ["plus", 3]], poison = 3, washes = "message.water.douse", steams = true
+  ],
+  // Out of the water: fire does not catch, lightning strikes harder
+  // (terrain.catch, Game.harm).
+  wet = [
+    good = false, mods = [=]
+  ],
+  // Acid on the skin, where nothing was between (terrain.acid).
+  corroded = [
+    good = false, mods = [=], poison = 1, washes = "message.water.rinse"
+  ],
+  blinded = [
+    good = false, mods = [sight = ["times", 0], darkvision = ["times", 0]], against = "telepathic",
+
+  ],
+  darkened = [
+    good = true, mods = [light = ["times", 0], darkvision = ["plus", 2]], against = "radiant",
+
+  ],
+  // Only what it looks like changes (see Game.dream and draw in main.nox).
+  hallucinating = [
+    good = false, mods = [=],
+
+  ],
+  brave = [
+    good = true, mods = [curiosity = ["plus", 1]], against = "frightened",
+
+  ],
+  // The four below are each against one above: what one of a pair does,
+  // the other undoes. The frightened strike no blow (actions.Attack) and
+  // run if they can (monsters.nox, autopilot.nox).
+  frightened = [
+    good = false, mods = [curiosity = ["plus", -1]], against = "brave",
+
+  ],
+  radiant = [
+    good = false, mods = [light = ["plus", 4], stealth = ["times", 2]], against = "darkened",
+
+  ],
+  mending = [
+    good = true, mods = [=], heal = 1, against = "poisoned",
+
+  ],
+  weakened = [
+    good = false, mods = [strength = ["plus", -2]],
+
+  ],
+  // Swims (Actor.swims): deep water is a way like any other, and takes
+  // nothing of what is carried.
+  gilled = [
+    good = true, mods = [=]
+  ],
+  // Off the floor (Actor.floats). One whose floating ends over a chasm
+  // falls (Game.acted).
+  floating = [
+    good = true, mods = [=], against = "weighted"
+  ],
+  // Heavy: slow, and held to the floor: nothing hurls or drags it
+  // (Game.drag), and in deep water it sinks (terrain.nox).
+  weighted = [
+    good = false, mods = [speed = ["times", 0.75]], against = "floating"
+  ],
+  // Knows where every mind of the level is (see Game.spots and draw in
+  // main.nox): the blind have it taken from them, and it opens their eyes.
+  telepathic = [
+    good = true, mods = [=], against = "blinded",
+
+  ]
+];
+// The words of these are texts ("condition" of texts.nox), put on them here
+// and again whenever the language changes.
+texts.dress(CONDITIONS, "condition");
+
+// What the hero and a monster are alike in: a place, health, the numbers
+// of a fighter (their own in `base`, as they stand now beside it: see
+// refresh), what they carry and have on, what they know, and the moves
+// they know and have ready (moves.nox). A breed is what a monster is one
+// of; the hero has none.
+class Actor is turn.Actor {
+  var breed, x, y, hp, maxHp;
+  var accuracy, defense, damage;
+  var base, lore, curiosity;
+  var strength, stealth, regen, awareness, wisdom, sight, darkvision, light, glow, load;  // See refresh.
+  var weapon, armour;                                                                     // Items of the pack, or nil.
+  var ranged, quiver;                                                                     // What it shoots with, and what it shoots (items.loaded).
+  var rings = [];
+  var backpack = [];
+  var conditions = [];
+  var moves, slots;     // Known and in use: see moves.nox.
+  var watched = [=];    // How often each move was seen made.
+  var cooldowns = [=];  // Turn by turn of its own, when each move is ready again.
+  var turns = 0;
+  var killer;             // Who or what brought its health to nothing.
+  var submerged = false;  // Under deep water: not seen, not reached (Game.dive).
+
+  fun alive(self) { return self.hp > 0; }
+  // Whether it is a hero: one that monsters are against, played by
+  // someone. A monster is not.
+  fun heroic(self) { return false; }
+  // Whether deep water is a way for it: with gills, born with them (a
+  // breed's `innate`) or for a while.
+  fun swims(self) { return self->under("gilled"); }
+  // Whether it is off the floor: over a chasm and deep water it goes as
+  // over the floor, and springs nothing that lies in wait there.
+  fun floats(self) { return self->under("floating"); }
+  // How it goes, for the ways and paths (Level.open, Level.costOf):
+  // "float", "swim" or "walk".
+  fun way(self) { return if self->floats() { "float" } else if self->swims() { "swim" } else { "walk" }; }
+  // How many turns a condition has left on it: 0 if none, math.inf if
+  // it has it for good.
+  fun left(self, key) {
+    for condition in self.conditions {
+      if condition.key == key { return if condition.turns == nil { math.inf } else { condition.turns }; }
+    }
+    return 0;
+  }
+  // Whether a condition is on it (as `has` below says of any actor).
+  fun under(self, key) {
+    for condition in self.conditions { if condition.key == key { return true; } }
+    return false;
+  }
+  // Whether it has no wound.
+  fun whole(self) { return self.hp >= self.maxHp; }
+  // Closes wounds, as far as there are any. The dead stay dead: a
+  // mending that comes in the same turn as the killing blow does not
+  // raise them.
+  fun heal(self, amount) {
+    if self->alive() { self.hp = math.min(self.maxHp, self.hp + amount); }
+  }
+
+  // A wound, the same for everyone: health goes down, to nothing at the
+  // lowest, and whoever (or whatever: [name = ...]) brings it there is
+  // the killer, and Game.dies tells what follows. One who lives through
+  // it feels it (struck). The dead are hurt no more.
+  fun hurt(self, game, damage, by) {
+    if not self->alive() { return; }
+    self.hp = math.max(0, self.hp - damage);
+    if damage > 0 { game->happen("wounded", self, [damage = damage, by = by]); }
+    if self.hp == 0 {
+      self.killer = by;
+      game->dies(self, by);
+    } else {
+      self->struck(game, by);
+    }
+  }
+
+  // What a blow that did not kill sets off in it (a monster wakes):
+  // nothing here. by: as for hurt.
+  fun struck(self, game, by) {}
+}
+
+// turns: how many are left; nil for good (a breed's `innate`).
+class Condition {
+  var key, kind, turns;
+  fun init(self, key, turns) {
+    self.key = key;
+    self.kind = CONDITIONS[key];
+    self.turns = turns;
+  }
+}
+
+// Whether a condition holds it still (`holds`): it can only rest,
+// whoever it is.
+fun held(actor) {
+  for condition in actor.conditions { if condition.kind.holds == true { return true; } }
+  return false;
+}
+
+fun has(actor, key) {
+  for condition in actor.conditions { if condition.key == key { return true; } }
+  return false;
+}
+
+// Works out an actor's stats from its base, the items it uses and its
+// conditions.
+fun refresh(actor) {
+  var base = actor.base;
+  actor.speed = base.speed;
+  actor.curiosity = base.curiosity;
+  for stat, value in DEFAULTS {
+    actor[stat] = if base[stat] != nil { base[stat] } else { value };
+  }
+  var all = for condition in actor.conditions { condition.kind.mods };
+  for item in [actor.weapon, actor.armour] .. actor.rings {
+    if item != nil { all ..= magic.mods(item); }
+  }
+  // What shines in the hand (a torch) adds to one's light.
+  if actor.weapon != nil and actor.weapon.kind.light != nil { all ..= [[light = ["plus", actor.weapon.kind.light]]]; }
+  for mods in all {
+    for stat, mod in mods {
+      actor[stat] = if mod[0] == "times" { actor[stat] * mod[1] } else { actor[stat] + mod[1] };
+    }
+  }
+  for condition in actor.conditions {
+    if lights.CONDITIONS[condition.key] != nil { actor.glow = lights.CONDITIONS[condition.key]; }
+  }
+  // A load over the actor's strength slows it down and makes it louder,
+  // the more the heavier.
+  var strength = actor.strength;
+  actor.load = items.load(actor);
+  var over = math.max(0, actor.load - strength);
+  if over > 0 {
+    actor.speed *= rules.load.slow ** over;
+    actor.stealth *= 1 + rules.load.loud * over;
+  }
+  // The weapon and armour, as strong as the actor is now.
+  actor.accuracy = if actor.weapon != nil { items.accuracyOf(actor.weapon, strength) } else { base.accuracy };
+  actor.damage = if actor.weapon != nil { items.damageOf(actor.weapon, strength) } else { base.damage };
+  // A point of armour is 10 of defense, as in Brogue.
+  actor.defense = if actor.armour != nil { items.armourOf(actor.armour, strength) * rules.combat.armour } else { base.defense };
+}
+
+// Takes a condition off an actor.
+fun cure(actor, key) {
+  if not has(actor, key) { return; }
+  actor.conditions = for condition in actor.conditions { if condition.key != key { condition } };
+  refresh(actor);
+}
+
+// Gives an actor a condition for some turns; the same again lasts longer.
+// A condition and the one it is `against` put each other out: then
+// neither is left, and the key of the one that ended is given.
+fun afflict(actor, key, turns) {
+  var against = CONDITIONS[key].against;
+  if against != nil and has(actor, against) {
+    cure(actor, against);
+    return against;
+  }
+  // Wisdom stretches the good and shortens the bad.
+  turns = math.max(1, math.round(if CONDITIONS[key].good { turns * actor.wisdom } else { turns / actor.wisdom }));
+  for condition in actor.conditions {
+    if condition.key == key {
+      if condition.turns != nil and turns > condition.turns { condition.turns = turns; }
+      return nil;
+    }
+  }
+  actor.conditions->push(Condition(key, turns));
+  refresh(actor);
+  return nil;
+}
+
+// Once a turn of the actor's: poison hurts, mending heals, conditions wear off. Gives the
+// conditions that ended, for the game to tell.
+fun tick(game, actor) {
+  var ended = [];
+  for condition in actor.conditions {
+    if condition.kind.poison != nil { actor->hurt(game, condition.kind.poison, texts.word(condition.kind, "cause")); }
+    if condition.kind.heal != nil { actor->heal(condition.kind.heal); }
+    // (One born with it has it for good: no turns.)
+    if condition.turns == nil { continue; }
+    condition.turns -= 1;
+    if condition.turns <= 0 { ended->push(condition); }
+  }
+  if #ended > 0 {
+    actor.conditions = for condition in actor.conditions { if condition.turns == nil or condition.turns > 0 { condition } };
+    refresh(actor);
+  }
+  return ended;
+}
+
+// Whether the actor heals by itself now.
+fun heals(actor) { return not has(actor, "poisoned"); }
+
+// Once a turn of the actor's own, after its turns are counted: a wound
+// closes by a point every `regen` turns, for the hero and a monster alike.
+fun mend(actor) {
+  if actor.turns % math.max(1, math.round(actor.regen)) == 0 and not actor->whole() and heals(actor) { actor->heal(1); }
+}
+
+return [
+  CONDITIONS = CONDITIONS, has = has, held = held, refresh = refresh, afflict = afflict, cure = cure,
+  tick = tick, mend = mend, Actor = Actor, Condition = Condition
+];

@@ -113,7 +113,7 @@ fun sitesOf(line) {
 // (os has no listing of folders).
 var listing = work .. "/files.txt";
 os.execute("mkdir -p '" .. work .. "'");
-os.execute("ls '" .. game .. "' > '" .. listing .. "'");
+os.execute("cd '" .. game .. "' && find . -name '*.nox' -not -path './tools/*' | sed 's|^[.]/||' | sort > '" .. listing .. "'");
 var sources = [];
 var tests = [];
 for name in io.lines(listing) {
@@ -125,7 +125,11 @@ os.execute("rm -rf '" .. copy .. "' && cp -r '" .. game .. "' '" .. copy .. "'")
 // Runs the tests on the copy, the file's own test first: whether they
 // all passed. With [env], each runs with it (LUCERNA_COVERAGE=...).
 fun passes(file, env) {
-  var own = file[0:#file - 4] .. "_test.nox";
+  // (items.nox, wherever it is, has tests/items_test.nox or items_test.nox.)
+  var slash = file->split("/");
+  var stem = slash[#slash - 1];
+  stem = stem[0:#stem - 4] .. "_test.nox";
+  var own = if "tests/" .. stem in tests { "tests/" .. stem } else { stem };
   var order = [];
   if own in tests { order->push(own); }
   for test in tests { if test != own { order->push(test); } }

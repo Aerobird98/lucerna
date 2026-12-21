@@ -3,16 +3,21 @@
 
     python3 games/avernus/tools/layers.py
 
-The game's own modules (the rules and the content) know nothing of how the
-game is shown, heard or kept: they import none of the outputs. The outputs
-and the inputs read the game, and main.nox, backdrop.nox, sim.nox and session.nox
-put the two together (the Ports and Adapters pattern). main.nox and screens.nox play a
-game through its session (PLAYERS): they import nothing of the game and read none of its
-fields, nor the session's own (`.game`, `.known`). An output that already
-shows only the game's world (READERS) imports nothing of the game at all. A module in no list
-here fails the check, so a new one is given its place.
+A module's folder is its layer. The game's own modules (`core`: the rules
+and the content, and `languages`: its words) know nothing of how the game
+is shown, heard or kept: they import none of `outputs`, `inputs` or `play`.
+The outputs and the inputs read the game, and `play` with main.nox and
+text.nox puts the two together (the Ports and Adapters pattern). A module
+at the top of the game other than those two fails the check, so a new one
+is given its place.
 
-DEBTS are the imports that still break the rule, each with the step of the
+Two rules are finer than a folder. What plays a game through its session
+(PLAYERS) imports nothing of the game and reads none of the session's own
+fields (`.game`, `.known`). An output that shows only the game's world
+(READERS) imports nothing of the game at all but its numbers and its texts
+(PLAIN).
+
+DEBTS are the imports that still break a rule, each with the step of the
 plan that ends it. The check fails on any other, and on a debt that is no
 longer there, so the list stays true as it shrinks.
 """
@@ -20,47 +25,44 @@ import os, re, sys
 
 GAME = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
-# The game itself: content and rules.
-CORE = {"english", "actions", "autopilot", "deeds", "effects", "events", "invariants", "items", "level", "lights", "log", "machines",
-        "magic", "monsters", "moves", "numbers", "percept", "play", "rooms", "rules", "runics", "stats", "tactics", "terrain", "texts", "hungarian"}
-# What shows the game, sounds it or keeps it, and the engine's modules for those.
-OUTPUTS = {"palette", "looks", "view", "prose", "ui", "sights", "sounds", "saver", "settings", "screen", "sound", "store"}
-# What turns a press into a command.
-INPUTS = {"bindings"}
-# What puts the game and its outputs together.
-COMPOSITION = {"main", "screens", "backdrop", "sim", "session", "text", "telling"}
-# What plays a game through its session (session.nox): it imports nothing
-# of the game either.
-PLAYERS = {"main", "screens", "text", "telling"}
-
+# The game itself, and what shows it, turns a press into a command, and
+# puts them together.
+GAME_ITSELF = {"core", "languages"}
+AROUND = {"outputs", "inputs", "play"}
+TOP = {"main", "text"}
+PLAYERS = {"main", "text", "screens", "telling"}
+READERS = {"view", "sights", "prose", "ui"}
+PLAIN = {"rules", "texts"}
 ALLOWED = {
     ("lights", "palette"): "the colours of the lights are content",
 }
-# What shows only the world: it imports nothing of the game but its numbers
-# and its texts.
-READERS = {"view", "sights", "prose", "ui"}
-PLAIN = {"rules", "texts", "english", "hungarian"}
 DEBTS = {}
 
 
+def modules():
+    """Every module of the game: (layer, name, source); the layer of main and text is ""."""
+    for layer in [""] + sorted(GAME_ITSELF | AROUND):
+        for name in sorted(os.listdir(os.path.join(GAME, layer))):
+            if name.endswith(".nox"):
+                yield layer, name[:-4], open(os.path.join(GAME, layer, name), encoding="utf-8").read()
+
+
 def main():
-    faults, found = [], set()
-    for name in sorted(os.listdir(GAME)):
-        if not name.endswith(".nox") or name.endswith("_test.nox"):
+    faults, found, count = [], set(), 0
+    for layer, module, source in modules():
+        name = module + ".nox"
+        if layer == "" and module not in TOP:
+            faults.append("%s is in no layer: give it its folder" % name)
             continue
-        module = name[:-4]
-        if module not in CORE | OUTPUTS | INPUTS | COMPOSITION:
-            faults.append("%s is in no layer: give it its place in tools/layers.py" % name)
-            continue
-        source = open(os.path.join(GAME, name), encoding="utf-8").read()
+        count += layer in GAME_ITSELF
+        # What it imports of the game: (folder, module).
+        imports = re.findall(r"^import (\w+)\.(\w+)", source, re.M)
+        ofGame = [other for folder, other in imports if folder == "core" and other not in PLAIN]
         if module in READERS:
-            for other in re.findall(r"^import (\w+)", source, re.M):
-                if other in CORE - PLAIN:
-                    faults.append("%s imports %s: it shows the world, and reads nothing of the game" % (name, other))
+            for other in ofGame:
+                faults.append("%s imports %s: it shows the world, and reads nothing of the game" % (name, other))
         if module in PLAYERS:
-            for other in re.findall(r"^import (\w+)", source, re.M):
-                if other not in CORE - PLAIN:
-                    continue
+            for other in ofGame:
                 found.add((module, other))
                 if (module, other) not in DEBTS:
                     faults.append("%s imports %s: it plays the game through its session" % (name, other))
@@ -70,11 +72,11 @@ def main():
                 reached = re.search(r"\bcurrent\.(game|known)\b", line.split("//")[0])
                 if reached:
                     faults.append("%s:%d reaches for the session's .%s: it asks the session (Session.state and its like)" % (name, number, reached.group(1)))
-        if module not in CORE:
+        if layer not in GAME_ITSELF:
             continue
-        for other in re.findall(r"^import (\w+)", source, re.M):
+        for folder, other in imports:
             pair = (module, other)
-            if other not in OUTPUTS | INPUTS or pair in ALLOWED:
+            if folder not in AROUND or pair in ALLOWED:
                 continue
             found.add(pair)
             if pair not in DEBTS:
@@ -84,7 +86,7 @@ def main():
             faults.append("%s.nox no longer imports %s: take it off DEBTS in tools/layers.py" % pair)
     for fault in faults:
         print(fault)
-    print("%d modules of the game, %d debts, %d faults" % (len(CORE), len(DEBTS), len(faults)))
+    print("%d modules of the game, %d debts, %d faults" % (count, len(DEBTS), len(faults)))
     sys.exit(1 if faults else 0)
 
 

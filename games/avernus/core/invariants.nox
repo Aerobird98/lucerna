@@ -1,0 +1,73 @@
+// What must hold of a game between two steps, whatever happened in it:
+// every step looks at it (Game.step), played, watched, tested or
+// simulated, so a rule broken anywhere shows where it broke, not where it
+// was noticed, and a failure leaves a proof (docs/proofs.md). Each is a
+// short text: what is wrong, and of whom.
+import core.level;
+import core.texts;
+
+// An actor by its name, for what is found wrong.
+fun called(actor) { return texts.say(actor->named()); }
+
+// The faults of a game as it is now; an empty list if there are none.
+fun faults(game) {
+  var found = [];
+  var map = game.level;
+  var hero = game.hero;
+  if not hero->alive() and not game.over { found->push("the hero is dead and the game goes on"); }
+  // Everyone alive stands on the level, where it may be: deep water takes
+  // anyone (the hero wades in, others are hurled there, and all swim or
+  // drown), a chasm only one that floats; and no two on one cell (one
+  // under the water is not in the way).
+  var at = [=];
+  var actors = [hero] .. game.monsters;
+  for actor in actors {
+    if not actor->alive() { continue; }
+    var name = "%(called(actor)) at %(actor.x),%(actor.y)";
+    if actor.hp > actor.maxHp { found->push("%(name) has %(actor.hp) of %(actor.maxHp) hp"); }
+    if map->tile(actor.x, actor.y) == nil {
+      found->push("%(name) is off the level");
+      continue;
+    }
+    var tile = map->tile(actor.x, actor.y);
+    if not map->passable(actor.x, actor.y) and tile != level.DEEP and not (tile == level.CHASM and actor->floats()) {
+      found->push("%(name) stands where it cannot be (%(level.TILES[tile].key))");
+    }
+    if actor.submerged { continue; }
+    var key = "%(actor.x),%(actor.y)";
+    if at[key] != nil { found->push("%(name) shares its cell with %(at[key])"); }
+    at[key] = called(actor);
+  }
+  // Every monster is in the list once.
+  var listed = [=];
+  for monster in game.monsters {
+    if listed[monster] != nil { found->push("%(called(monster)) is listed twice"); }
+    listed[monster] = true;
+  }
+  // Every item is in one place: on the floor of the level, or in one pack.
+  var held = [=];
+  for item in game.items {
+    if map->tile(item.x, item.y) == nil { found->push("%(item.key) lies off the level at %(item.x),%(item.y)"); }
+    if held[item] != nil { found->push("%(item.key) lies twice"); }
+    held[item] = true;
+  }
+  for actor in actors {
+    for item in actor.backpack {
+      if held[item] != nil { found->push("%(item.key) of %(called(actor))'s pack is somewhere else too"); }
+      held[item] = true;
+    }
+  }
+  // A game played again has its actions, and is not past their end.
+  if (game.watching or game.restoring) and game.replay == nil { found->push("a game played again has no actions"); }
+  if game.replay != nil and game.next > #game.replay { found->push("action %(game.next) of %(#game.replay)"); }
+  if #game.record != game->action() and game.replay == nil { found->push("%(#game.record) actions recorded, at %(game->action())"); }
+  return found;
+}
+
+// Fails with the faults of a game, if it has any.
+fun check(game) {
+  var found = faults(game);
+  if #found > 0 { error("broken in seed %(game.seed), action %(game->action()): " .. found->join("; ")); }
+}
+
+return [faults = faults, check = check];
