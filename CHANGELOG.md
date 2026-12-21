@@ -5,6 +5,10 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.187.0 (2026-12-21)
+
+- Avernus: a controller waits a turn with a press of the left stick on the map (the stick that walks), as the keys do with `x`; the button can be another, like the rest. The focus on the buttons of the screen, which that press gave, is now on the press of the right stick.
+
 ## 0.186.0 (2026-12-21)
 
 - Avernus in words lists what is around shorter, the name first: "The rat, 2 east (6 of 6 life)." and "A shadewort, its leaves drinking the light, 3 south." (it read "… the light is 3 south."); what the hero stands on is "Here: an open door."

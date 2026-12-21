@@ -27,7 +27,7 @@ are the one that was left and the last few gone by, which the store
 keeps (`avernus.games` lists them, `avernus.game.N` holds each). The menu
 of the game (Escape) goes back to the title.
 
-With a controller, a press of the left stick puts a focus on the buttons
+With a controller, a press of the right stick puts a focus on the buttons
 of the screen: the D-pad steps over them, A presses the one in focus and
 B leaves them.
 
@@ -362,7 +362,7 @@ anywhere, and the choice is kept.
 A controller plays all of it. On the map the left stick and the D-pad
 walk, the right stick looks around, and the commands have their buttons
 (`pad` in `bindings.DEFAULTS`: A acts, X explores, Y is the pack, RB the
-next monster, LT and RT the moves kept ready, Start the menu, View the
+next monster, a press of the left stick waits a turn, LT and RT the moves kept ready, Start the menu, View the
 messages); in the screens A takes a line, B goes back, and LB and RB turn
 the pages. The buttons can be others, as the keys can; the sticks stay
 what they are. The help lists every command as a line to choose, so
