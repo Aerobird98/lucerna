@@ -30,8 +30,8 @@ GAME = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 GAME_ITSELF = {"core", "languages"}
 AROUND = {"outputs", "inputs", "play"}
 TOP = {"main", "text"}
-PLAYERS = {"main", "text", "screens", "words"}
-READERS = {"view", "sights", "prose", "ui"}
+PLAYERS = {"main", "text", "screens", "pointing", "words"}
+READERS = {"view", "sights", "prose", "layout", "widgets", "side", "ui"}
 PLAIN = {"rules", "texts"}
 ALLOWED = {
     ("lights", "palette"): "the colours of the lights are content",

@@ -5,6 +5,10 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.173.2 (2026-12-21)
+
+- Avernus: the interface is four files, each over the ones before it: `outputs/layout.nox` (how the screen is shared out: `INPUTS`, `COMMANDS`, `FRAME`, `lay`, `room`, the device), `outputs/widgets.nox` (hints, lines to choose, the mouse and the focus, `box`, `list`, `card`), `outputs/side.nox` (the parts around the map and the commands) and `outputs/ui.nox` (the screens, 464 lines of 1449). What pointing at the map does (`go`, `aim`, `look`, `throwAt`, `useMove`) is `play/pointing.nox`: it plays by the session it is given and keeps nothing, so `throwAt` says whether the aiming is over and `useMove` gives the aiming it opens. Nothing plays or looks otherwise.
+
 ## 0.173.1 (2026-12-21)
 
 - Avernus: the hero, its control and the commands it may be given (`COMMANDS`, `PILOTS`, `order`, `commandOf`) are `core/player.nox`; `core/play.nox` is the game alone. Nothing plays otherwise; a saved game is taken up as before (by its actions).

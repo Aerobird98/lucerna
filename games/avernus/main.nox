@@ -9,7 +9,8 @@
 import screen;
 import math;
 import outputs.looks;
-import outputs.ui;
+import outputs.layout;
+import outputs.widgets;
 import inputs.bindings;
 import store;
 import json;
@@ -24,8 +25,8 @@ import play.backdrop;
 import play.screens;
 import debug;
 
-// The screen, as the layout in use has it (see ui.INPUTS and arrange).
-def shape = ui.FRAME;  // How the screen is laid out (set by arrange).
+// The screen, as the layout in use has it (see layout.INPUTS and arrange).
+def shape = layout.FRAME;  // How the screen is laid out (set by arrange).
 // What the play gives: the game and the hero, and what both sides name.
 def THROW_RANGE = rules.combat.throwRange;
 def UNIT = 8;                   // Pixels of a cell of the sheet.
@@ -33,10 +34,10 @@ def SIM = "avernus.sim";        // Asks for games played unwatched (see sim.nox)
 def REPORT = "avernus.report";  // and what came of them.
 
 // Lays what it is played with out on a grid of so many cells, the shape
-// of which says where the parts go (ui.arrange), and opens the screen.
+// of which says where the parts go (layout.arrange), and opens the screen.
 fun lay(input, cols, rows, scale, own) {
-  ui.lay(input, cols, rows);
-  screen.open([cols = shape.cols, rows = shape.rows, scale = scale, window = own, least = ui.least(input), sheet = "sheet.png", title = "Lucerna: Avernus"]);
+  layout.lay(input, cols, rows);
+  screen.open([cols = shape.cols, rows = shape.rows, scale = scale, window = own, least = layout.least(input), sheet = "sheet.png", title = "Lucerna: Avernus"]);
 }
 
 // The size chosen, a whole number, or nil.
@@ -45,17 +46,17 @@ fun sizeChosen() {
   return if type(size) == "number" and size >= 1 { math.floor(size) } else { nil };
 }
 
-// Lays the screen out for what it is played with (ui.INPUTS). The grid
+// Lays the screen out for what it is played with (layout.INPUTS). The grid
 // comes of the room there is: the cells as large as the input likes
 // them, or smaller where its smallest layout would not fit else, and as
 // many of them as there is room for; the shape of that grid then says
-// where the parts go (ui.arrange). A phone has the largest cells its
+// where the parts go (layout.arrange). A phone has the largest cells its
 // smallest layout fits with. `own` is for a window the game may size: it
 // takes the size of the input's wide layout, as when the game starts.
 def MOST = 6;  // The largest cells to choose, in pixels of the sheet's one.
 fun arrange(input, own) {
   var display = screen.display();
-  var kind = ui.INPUTS[input];
+  var kind = layout.INPUTS[input];
   var phone = display.platform == "android";
   var cols = kind.open[0];
   var rows = kind.open[1];
@@ -65,7 +66,7 @@ fun arrange(input, own) {
     for scale >= 1 {
       cols = display.width \ (UNIT * scale);
       rows = display.height \ (UNIT * scale);
-      if ui.hasRoom(input, "wide", cols, rows) or ui.hasRoom(input, "upright", cols, rows) { break; }
+      if layout.hasRoom(input, "wide", cols, rows) or layout.hasRoom(input, "upright", cols, rows) { break; }
       scale -= 1;
     }
   }
@@ -80,12 +81,12 @@ fun arrange(input, own) {
 // larger ones.
 fun sizes() {
   var display = screen.display();
-  var input = ui.arranged().name;
+  var input = layout.arranged().name;
   var out = [nil];
   for scale in range(1, MOST + 1) {
     var cols = display.width \ (UNIT * scale);
     var rows = display.height \ (UNIT * scale);
-    if not (ui.hasRoom(input, "wide", cols, rows) or ui.hasRoom(input, "upright", cols, rows)) { break; }
+    if not (layout.hasRoom(input, "wide", cols, rows) or layout.hasRoom(input, "upright", cols, rows)) { break; }
     out->push(scale);
   }
   return out;
@@ -95,7 +96,7 @@ fun resized() {
   var at = all->find(sizeChosen());
   var next = all[((if at == nil { 0 } else { at }) + 1) % #all];
   settings.set("size", next);
-  arrange(ui.arranged().name, false);
+  arrange(layout.arranged().name, false);
   current->look();
 }
 
@@ -106,7 +107,7 @@ sounds.setTunes(settings.get("music"));
 // The input chosen before, or the one that suits what the game runs on.
 fun chosen() {
   var name = settings.get("layout");
-  if name != nil and name in ui.INPUTS { return name; }
+  if name != nil and name in layout.INPUTS { return name; }
   return if screen.display().platform == "android" { "finger" } else { "keys" };
 }
 
@@ -192,14 +193,14 @@ fun update(seconds) {
   if live and current->advance(seconds) { debug.break(); }
 }
 
-// What the game is played with shows in its hints (ui.setDevice): a key or a
+// What the game is played with shows in its hints (layout.setDevice): a key or a
 // button of a controller says so, and a tap where the layout is for one.
-ui.setDevice(if ui.arranged().touch { "touch" } else { "keys" });
+layout.setDevice(if layout.arranged().touch { "touch" } else { "keys" });
 screen.run([
   key = fun(name) {
-    ui.setDevice(bindings.device(name));
+    layout.setDevice(bindings.device(name));
     screens.unpoint();
-    if ui.kind(name) { return; }
+    if widgets.kind(name) { return; }
     screens.key(name);
   },
   update = update,
@@ -207,14 +208,14 @@ screen.run([
   monkey = screens.monkey,
   hover = screens.hover,
   click = fun(x, y, button) {
-    if ui.arranged().touch { ui.setDevice("touch"); }
+    if layout.arranged().touch { layout.setDevice("touch"); }
     screens.click(x, y, button);
   },
   hold = screens.hold,
   drag = screens.drag,
   // The screen has changed, as when a phone is turned: laid out again.
   resize = fun() {
-    arrange(ui.arranged().name, false);
+    arrange(layout.arranged().name, false);
     current->look();
   },
   // The game is left, or its scripts are loaded again (F5, or a script

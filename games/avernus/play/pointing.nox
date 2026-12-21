@@ -1,0 +1,105 @@
+// What pointing at the map does: a click on a cell, aiming, looking
+// around, and what is thrown, used or done at the cell aimed at. It
+// plays only by the session it is given, and keeps nothing itself.
+import math;
+
+// How many steps one cell is from another.
+fun steps(x0, y0, x1, y1) { return math.max(math.abs(x1 - x0), math.abs(y1 - y0)); }
+
+// The creatures in sight, as a world lists them; and whether its hero
+// stands on the stairs.
+fun sighted(world) { return for thing in world.things { if thing.kind == "monster" and thing.seen { thing } }; }
+fun onStairs(world) { return world.facts.place.onStairs; }
+
+// What a click on a cell of the level does, and enter when looking at
+// it: a step, an attack, a fight or a walk there.
+fun go(session, mx, my) {
+  if not session->state().able { return; }
+  var hero = session->place().facts.hero;
+  var send = fun(name, values) { session->send(name, values); };
+  send("stop", []);  // It stops any autopilot.
+  if mx == hero.x and my == hero.y {
+    send(if onStairs(session->now()) { "descend" } else { "rest" }, []);
+    return;
+  }
+  // Next to the hero, a step: into a monster, an attack.
+  if steps(hero.x, hero.y, mx, my) <= 1 {
+    send("walk", [mx - hero.x, my - hero.y, false]);
+    return;
+  }
+  // A monster in view farther away: a fight with it.
+  for other in sighted(session->now()) {
+    if other.x == mx and other.y == my {
+      send("fight", [mx, my]);
+      return;
+    }
+  }
+  // A walk there, by the way shown (with an enemy in sight the game
+  // makes it a step at a time, as with the keys).
+  var path = session->way(mx, my);
+  if path == nil or #path == 0 { return; }
+  send("travel", [path[-1][0], path[-1][1]]);
+}
+
+// Aims at the nearest monster in sight, the awake ones first; at the hero
+// when there is none.
+fun aim(session, slot) {
+  var hero = session->place().facts.hero;
+  var world = session->now();
+  var targets = sighted(world);
+  targets->sort(fun(a, b) {
+    if a.asleep != b.asleep { return b.asleep; }
+    return steps(hero.x, hero.y, a.x, a.y) < steps(hero.x, hero.y, b.x, b.y);
+  });
+  var first = if #targets > 0 { [targets[0].x, targets[0].y] } else { [hero.x, hero.y] };
+  return [mode = "target", slot = slot, cast = slot != nil and world.facts.pack[slot].bolt, targets = targets, next = 1, x = first[0], y = first[1]];
+}
+
+// Looks around from a cell: the same cursor as aiming, but enter goes
+// there, or attacks what is there, as a click would.
+fun look(session, x, y) {
+  var seen = aim(session, nil);
+  seen.look = true;
+  seen.next = 0;
+  seen.x = x;
+  seen.y = y;
+  return seen;
+}
+
+// Does what is being aimed (`aiming`: a move, a thing to use or to throw)
+// at a cell, and says whether the aiming is over.
+fun throwAt(session, aiming, x, y) {
+  if aiming.move != nil {
+    session->send("move", [aiming.move, x, y]);
+  } else if aiming.cast {
+    session->send("use", [aiming.slot, ["cell", x, y]]);
+  } else {
+    session->send("throw", [aiming.slot, x, y]);
+  }
+  // (The hero's own cell is no aim, as the game then says: the aiming
+  // goes on.)
+  var hero = session->now().facts.hero;
+  return x != hero.x or y != hero.y;
+}
+
+// Makes the move kept ready in a place: after aiming, where it is
+// ready and asks for a cell (the aiming is what this gives then); at once
+// if not, and the game says what comes of it (no move there, not ready
+// yet, one that works by itself).
+fun useMove(session, place) {
+  var world = session->now();
+  var hero = world.facts.hero;
+  var one = nil;
+  for other in world.facts.moves.all { if other.slot == place { one = other; } }
+  if one == nil or not one.active or one.wait > 0 or not one.aims {
+    session->send("move", [if one == nil { nil } else { one.key }, hero.x, hero.y]);
+    return nil;
+  }
+  var aiming = aim(session, nil);
+  aiming.move = one.key;
+  aiming.cast = true;
+  aiming.verb = one.name;
+  return aiming;
+}
+
+return [sighted = sighted, onStairs = onStairs, go = go, aim = aim, look = look, throwAt = throwAt, useMove = useMove];
