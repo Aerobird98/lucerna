@@ -8,6 +8,7 @@ the version adds its line here.
 ## 0.172.1 (2026-12-21)
 
 - Avernus in Hungarian: the button of the hand for exploring says "feltár" ("felfedez" was a letter longer than the column beside the map of a phone held on its side, and was cut), and the language calls itself "Magyar" with a capital, as English does. A test holds every language to it: the short name of every command of the hand fits its narrowest button.
+- Engine: a test (`lucerna --test`) and a run counted in frames (`--frames N`) leave nothing to chance: a generator given no seed gets the same numbers every time, as under `--monkey`. A game begun by chance in a test, and the game behind Avernus's title in a check, ran other lines of the scripts each time, so the measure of the lines run moved by itself and failed a pull request that changed none of them. `tools/coverage.txt` is written anew from a run that is the same every time.
 
 ## 0.172.0 (2026-12-21)
 

@@ -43,7 +43,7 @@ The game is a folder with `main.nox` in it, that `main.nox` itself, or a
 
 | Option | What it does |
 | --- | --- |
-| `--frames N` | Quits after N frames (for tests). |
+| `--frames N` | Quits after N frames (for tests). Chance falls the same way in every such run. |
 | `--store DIR` | Keeps the game's files (see [the store module](store.md)) in DIR instead of the user's folder. |
 | `--replay PROOF`, `--proof PROOF` | Play a run again from the proof a failure left (see [proofs](proofs.md)). |
 | `--monkey SEED` | Plays the game by chance until it fails (see [proofs](proofs.md#played-by-chance)). |

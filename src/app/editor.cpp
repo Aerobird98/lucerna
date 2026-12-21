@@ -66,6 +66,9 @@ NoxVM *openForTest(const char *file, NoxWriteFn write, NoxErrorFn error, void *d
     if (const char *all = std::getenv("LUCERNA_COVERAGE")) tested->script.setCoverage(all, true);
     // A test that draws has the grid looked at as it is drawn on.
     tested->script.setStrict(true);
+    // A test goes the same way every time: what it leaves to chance
+    // (a generator given no seed) falls as it fell before.
+    tested->script.setEntropySeed(0);
     tested->store = storeForTest();
     tested->script.setStoreDir(tested->store);
     NoxVM *vm = tested->script.prepare(std::filesystem::path(std::u8string(file, file + std::strlen(file))));
