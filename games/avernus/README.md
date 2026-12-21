@@ -175,6 +175,7 @@ The rest of this README is for reading and changing the game.
 | `play.nox` | The play: the hero, where its actions come from (its control), and the game, which is the state of one descent and all that happens in it. Nothing in it reads a key or draws. A game takes no hero for granted: it keeps a list of them, the monsters are against whoever is in it, time is the turn loop's rounds, and with no hero at all the creatures live by themselves. |
 | `rules.nox` | The numbers the rules count with, in one place. |
 | `texts.nox` | The texts the player reads, in one place: named by a path, with a `{name}` where a value goes. The tables of content take their names and descriptions from it (`texts.dress`). |
+| `hungarian.nox` | Hungarian: its texts and its grammar (the endings of names, the article, the forms of verbs), rules with their exceptions as data. |
 | `palette.nox` | Every colour of the game. |
 | `level.nox`, `rooms.nox`, `machines.nox` | A level and how it looks; rooms drawn by hand; what a level has besides rooms. |
 | `monsters.nox`, `tactics.nox` | The breeds and how a monster thinks; how to fight, the same for everyone. |
@@ -404,25 +405,39 @@ item's (`item->named(lore)`), that of a kind of the content
 `texts.the`, `texts.many`). A `{Name}` with a capital in a text is the
 value `name` as it begins a sentence.
 
-What a language does to a word is in functions of the same file:
-`article` ("an archer"), `definite` ("the goblin"), `plural`, `third`
-("calls the dark"), `capital`. A language is one more table of the
-shape of `EN`; what it lacks is said in English, and a path with no text
-at all shows itself on the screen.
+What a language does to a word is its grammar (`texts.GRAMMARS`): a
+rule for each form a text may ask of a value. English has four (`a`,
+`the`, `many`, `does`); a text names the form before the value (`{a
+Name}`), so each language asks for what its own sentence needs, and a
+form it has no rule for changes nothing. A language is one more table
+of the shape of `EN`; what it lacks is said in English, and a path with
+no text at all shows itself on the screen.
 
-To add a language, write its table (`def HU = [language = "Magyar",
-...]`), name it in `LANGUAGES` and put its key into `ORDER`. With more
-than one in `ORDER` the menu of the game gets a line that steps through
-them (F7); the choice is kept with the others (`settings.nox`), and
-the monsters and the hero of a game under way are named anew at once.
-Games played unwatched are always in English.
+Hungarian is the second language (`hungarian.nox`: its texts and its
+grammar). Its names take endings (`{acc target}` is "patkányt", `{ins
+item}` "karddal", `{on ground}` "padlón"), by rules of the vowels of
+the word with the exceptions listed beside them as data (`OTHERWISE`),
+and its verbs the forms of what another does and of what you do. A
+blow is said in three shapes, of which a language may write each its
+own way: `you` (you strike), `yours` (you are struck), `it` (others).
+
+To add a language, write its module as `hungarian.nox` is, name it in
+`LANGUAGES` and `GRAMMARS` and put its key into `ORDER`. With more than
+one in `ORDER` the menu of the game has a line that steps through them
+(F7); the choice is kept with the others (`settings.nox`), and all that
+is on the screen reads in it at once, the messages already said too.
+Games played unwatched are always in English. The tests play the same
+game in each language and want the same lines said, with nothing left
+in English (`hungarian_test.nox`), and draw every screen on every grid
+in each (`screens_test.nox`).
 
 The font has the accented letters of Hungarian (á é í ó ö ő ú ü ű and
 their capitals), drawn by `art/tiles.py` into cells it left empty. A
-text is written with the letter itself; `texts.LETTERS` says which
-character of the font stands for it, and the texts of a language are
-spelt so when it is first used. Another letter needs a cell in `SIGNS`
-there and a line in `LETTERS`.
+text is written with the letter itself, and the screen is told which
+character of the font draws it (`looks.LETTERS`, `screen.letter`).
+Another letter needs a cell in `SIGNS` there and a line in `LETTERS`.
+The words typed in the text view are taken without their accents too
+(`texts.bare`).
 
 How a text is written (the voice, the marks, where an exclamation mark
 belongs) is in [texts.md](texts.md).

@@ -22,7 +22,7 @@ GAME = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 # The game itself: content and rules.
 CORE = {"actions", "autopilot", "deeds", "effects", "events", "invariants", "items", "level", "lights", "log", "machines",
-        "magic", "monsters", "moves", "numbers", "percept", "play", "rooms", "rules", "runics", "stats", "tactics", "terrain", "texts"}
+        "magic", "monsters", "moves", "numbers", "percept", "play", "rooms", "rules", "runics", "stats", "tactics", "terrain", "texts", "hungarian"}
 # What shows the game, sounds it or keeps it, and the engine's modules for those.
 OUTPUTS = {"palette", "looks", "view", "prose", "ui", "sights", "sounds", "saver", "settings", "screen", "sound", "store"}
 # What turns a press into a command.
@@ -39,7 +39,7 @@ ALLOWED = {
 # What shows only the world: it imports nothing of the game but its numbers
 # and its texts.
 READERS = {"view", "sights", "prose", "ui"}
-PLAIN = {"rules", "texts"}
+PLAIN = {"rules", "texts", "hungarian"}
 DEBTS = {}
 
 

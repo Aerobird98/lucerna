@@ -1,0 +1,1353 @@
+// Hungarian: the texts of the game in it (HU, of the same shape as the
+// English table of texts.nox; what it does not have is said in English)
+// and its grammar (GRAMMAR): what each form a text may name does to a
+// name. A form is a rule with its exceptions, and both are data here.
+//
+// A name takes its endings on its last word ("manó sámán" -> "manó
+// sámánt"), before what stands after it in brackets ("tűznyíl botja
+// [3/5]" -> "tűznyíl botját [3/5]"), so a name is written with its
+// noun last. The ending follows the vowels of that word (back: a á o ó
+// u ú; front: e é ö ő ü ű, and i í alone), a final a or e grows long
+// before it (itala -> italát), and -val/-vel takes the consonant it
+// follows (kard -> karddal, íjász -> íjásszal).
+import utf8;
+
+def VOWELS = ["a", "á", "e", "é", "i", "í", "o", "ó", "ö", "ő", "u", "ú", "ü", "ű"];
+def BACK = ["a", "á", "o", "ó", "u", "ú"];
+def ROUND = ["ö", "ő", "ü", "ű"];
+def LONG = [a = "á", e = "é"];
+// The consonants written with two letters, and each doubled.
+def DOUBLED = [cs = "ccs", dz = "ddz", gy = "ggy", ly = "lly", ny = "nny", sz = "ssz", ty = "tty", zs = "zzs"];
+// After these a -t needs no vowel before it (sakál -> sakált).
+def SMOOTH = ["j", "l", "ly", "n", "ny", "r", "s", "sz", "z", "zs"];
+
+// Words whose endings are of the back vowels though their own are not
+// (íj -> íjjal).
+def BACK_WORDS = ["íj", "számszeríj", "nyíl", "tűznyíl", "cél", "páncél", "bőrpáncél"];
+
+// The words that do not follow the rules, in the forms where they do
+// not. (A word made of two is a word of its own here.)
+def OTHERWISE = [
+  acc = [
+    "te" = "téged", "árny" = "árnyat", "füstárny" = "füstárnyat", "savhalom" = "savhalmot", "nyíl" = "nyilat", "tűznyíl" = "tűznyilat", "íj" = "íjat", "számszeríj" = "számszeríjat",
+    "kő" = "követ", "sav" = "savat", "fal" = "falat", "tűz" = "tüzet", "víz" = "vizet",
+    "sugár" = "sugarat", "lángsugár" = "lángsugarat", "méregsugár" = "méregsugarat", "füstsugár" = "füstsugarat",
+    "méreg" = "mérget", "félelem" = "félelmet", "bürök" = "bürköt", "lángok" = "lángokat", "csontok" = "csontokat", "arany" = "aranyat"
+  ],
+  ins = ["te" = "veled"],
+  dat = ["te" = "neked"],
+  on = ["te" = "rajtad", "savhalom" = "savhalmon", "kő" = "kövön", "méreg" = "mérgen", "félelem" = "félelmen", "bürök" = "bürkön"],
+  onto = ["te" = "rád"],
+  into = ["te" = "beléd"],
+  inside = ["te" = "benned"],
+  from = ["te" = "tőled"],
+  off = ["te" = "rólad"],
+  it = ["megiszik" = "megissza", "kilő" = "kilövi"],
+  you = ["megiszik" = "megiszol"]
+];
+
+// A name as [what is before its last word, the last word, what is
+// after it in brackets].
+fun parts(name) {
+  var tail = "";
+  var bracket = name->find(" [");
+  if bracket != nil {
+    tail = name[bracket:];
+    name = name[:bracket];
+  }
+  var words = name->split(" ");
+  return [(words[:-1] .. [""])->join(" "), words[-1], tail];
+}
+
+// The letters of a word, a consonant of two letters as one.
+fun letters(word) {
+  var chars = utf8.chars(word->lower());
+  var out = [];
+  var i = 0;
+  for i < #chars {
+    var two = if i + 1 < #chars { chars[i] .. chars[i + 1] } else { nil };
+    if two != nil and DOUBLED[two] != nil {
+      out->push(two);
+      i += 2;
+    } else {
+      out->push(chars[i]);
+      i += 1;
+    }
+  }
+  return out;
+}
+
+// Which vowels a word's endings are of: "back", "round" (front, with
+// rounded lips: ö ő ü ű) or "front".
+fun harmony(word) {
+  if word->lower() in BACK_WORDS { return "back"; }
+  var sounds = letters(word);
+  // The last vowel that is not i or í says it; those alone are front.
+  for n in range(#sounds) {
+    var sound = sounds[#sounds - 1 - n];
+    if not (sound in VOWELS) or sound == "i" or sound == "í" { continue; }
+    return if sound in BACK { "back" } else if sound in ROUND { "round" } else { "front" };
+  }
+  return "front";
+}
+
+// A word with a final a or e grown long, as before most endings.
+fun grown(word) {
+  var last = utf8.sub(word, utf8.len(word) - 1);
+  return if LONG[last] == nil { word } else { utf8.sub(word, 0, utf8.len(word) - 1) .. LONG[last] };
+}
+
+// The exception a form has for a word, if it is one.
+fun otherwise(form, word) {
+  var known = OTHERWISE[form];
+  return if known == nil { nil } else { known[word->lower()] };
+}
+
+// A form that changes the last word of a name: `rule(word)` gives the
+// word in it, where the word is no exception.
+fun ending(form, rule) {
+  return fun(name) {
+    var split = parts(name);
+    return split[0] .. (otherwise(form, split[1]) or rule(split[1])) .. split[2];
+  };
+}
+
+// An ending that begins with a consonant and has a back and a front
+// shape (-nak/-nek, -ba/-be).
+fun plain(form, back, front) {
+  return ending(form, fun(word) { return grown(word) .. (if harmony(word) == "back" { back } else { front }); });
+}
+
+// -t: after a vowel and after the smooth consonants as it is, else
+// with the vowel of the word's kind before it (kardot, tekercset,
+// gyümölcsöt).
+fun accusative(word) {
+  var last = letters(word)[-1];
+  if last in VOWELS or last in SMOOTH { return grown(word) .. "t"; }
+  return word .. match harmony(word) { "back" { "ot" } "round" { "öt" } } else { "et" };
+}
+
+// -val/-vel: its v becomes the consonant before it.
+fun instrumental(word) {
+  var sounds = letters(word);
+  var last = sounds[-1];
+  var vowel = if harmony(word) == "back" { "a" } else { "e" };
+  if last in VOWELS { return grown(word) .. "v" .. vowel .. "l"; }
+  // A consonant already doubled is not written a third time (troll ->
+  // trollal).
+  if #sounds > 1 and sounds[-2] == last { return word .. vowel .. "l"; }
+  var doubled = DOUBLED[last] or (last .. last);
+  return word[:#word - #last] .. doubled .. vowel .. "l";
+}
+
+// -on/-en/-ön: after a vowel only its n.
+fun upon(word) {
+  if letters(word)[-1] in VOWELS { return grown(word) .. "n"; }
+  return word .. match harmony(word) { "back" { "on" } "round" { "ön" } } else { "en" };
+}
+
+// "a" or "az": by the sound a name begins with, a number as it is read
+// (az 1, az 5, az 1000; a 2, a 10).
+fun article(name) {
+  var first = utf8.sub(name->lower(), 0, 1);
+  var az = first in VOWELS;
+  if first in ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9"] {
+    var digits = "";
+    for char in utf8.chars(name) {
+      if not (char in ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9"]) { break; }
+      digits ..= char;
+    }
+    // egy, öt (ötven, ötszáz), ezer, egymillió.
+    az = first == "5" or (first == "1" and #digits % 3 == 1);
+  }
+  return (if az { "az " } else { "a " }) .. name;
+}
+
+// A verb said of something known ("megharap" -> "megharapja a manót"):
+// -ja after the back vowels, where s, sz, z and dz take its j (zúz ->
+// zúzza), -i after the front ones.
+fun definite(word) {
+  if harmony(word) != "back" { return word .. "i"; }
+  var last = letters(word)[-1];
+  if last in ["s", "sz", "z", "dz"] { return word[:#word - #last] .. (DOUBLED[last] or (last .. last)) .. "a"; }
+  return word .. "ja";
+}
+
+// What you do to something not known before ("megiszol egy italt"):
+// -sz, after s, sz, z and dz -ol/-el/-öl, and with a vowel before it
+// after two consonants or -ít (elmondasz, meglendítesz).
+fun yours(word) {
+  var sounds = letters(word);
+  var last = sounds[-1];
+  var kind = harmony(word);
+  if last in ["s", "sz", "z", "dz"] { return word .. match kind { "back" { "ol" } "round" { "öl" } } else { "el" }; }
+  var crowded = #sounds > 1 and not (last in VOWELS) and (not (sounds[-2] in VOWELS) or (last == "t" and sounds[-2] == "í"));
+  return word .. (if crowded { if kind == "back" { "asz" } else { "esz" } } else { "sz" });
+}
+
+// A form of a verb: of its first word, where more follow it.
+fun verb(form, rule) {
+  return fun(said) {
+    var space = said->find(" ");
+    var word = if space == nil { said } else { said[:space] };
+    return (otherwise(form, word) or rule(word)) .. (if space == nil { "" } else { said[space:] });
+  };
+}
+
+def GRAMMAR = [
+  the = article,
+  a = fun(name) { return "egy " .. name; },
+  // (After a number a name stays as it is: 3 nyíl. `many` has no rule.)
+  acc = ending("acc", accusative),
+  ins = ending("ins", instrumental),
+  dat = plain("dat", "nak", "nek"),
+  on = ending("on", upon),
+  onto = plain("onto", "ra", "re"),
+  into = plain("into", "ba", "be"),
+  inside = plain("inside", "ban", "ben"),
+  from = plain("from", "tól", "től"),
+  off = plain("off", "ról", "ről"),
+  // And of verbs: what another does to something known (the form the
+  // game asks for by `does`, and a text by `it`), and what you do to
+  // something not known before.
+  does = verb("it", definite),
+  it = verb("it", definite),
+  you = verb("you", yours)
+];
+
+def HU = [
+  language = "magyar",
+
+  monster = [
+    rat = [name = "patkány", verb = "megharap", about = "A patkányok falkában élnek. A sebesült patkány elfut, és vele a falkája is, amíg meg nem gyógyul."],
+    jackal = [name = "sakál", verb = "megharap", about = "A sakál gyors: előle nem lehet elfutni."],
+    bat = [name = "denevér", verb = "megharap", about = "A denevér repül: szakadék és mély víz fölött ugyanúgy, mint a padló fölött. Csapongva jön, fürge és nehéz eltalálni." ],
+    goblin = [
+      name = "manó",
+      verb = "megüt",
+      about = "A manók lassúak, de erősek és nehéz eltalálni őket. Felszedik, amit találnak, használják, és hozzád vágják; a gyógyítás italát megismerik, ha meglátják."
+    ],
+    shaman = [name = "manó sámán", verb = "megüt", about = "Manó, aki ismer néhány varázslatot. Ha van a közelében másik szörny, azt kétszer olyan gyorssá teszi."],
+    fireeater = [
+      name = "manó tűznyelő",
+      verb = "megüt",
+      about = "Manó, aki néhány lépés hosszú lángsugarat fúj mindenkin át, aki az útjában áll, és maga nem ég meg. Megismeri a lángok italát és a lángok botját, ha rájuk talál."
+    ],
+    mage = [
+      name = "manó mágus",
+      verb = "megüt",
+      about = "Manó egy bottal, amelyből több lövést csikar ki, mint amennyi benne van, és lassító sugarakat is szór. A botja a tiéd, ha eljutsz odáig."
+    ],
+    archer = [name = "manó íjász", verb = "megüt", about = "Manó egy íjjal. Távolságot tart és lő; ami a nyilaiból megmarad, a tiéd, ha eljutsz odáig."],
+    thief = [
+      name = "manó tolvaj",
+      verb = "megüt",
+      about = "A fajtájánál fürgébb manó, akinek nem az életed kell, hanem amit cipelsz: az ütése kikap valamit a zsákodból, aztán elfut vele. Öld meg, ha vissza akarod kapni."
+    ],
+    gnoll = [
+      name = "dögfaló",
+      verb = "megüt",
+      about = "A dögfalók két lábon járó sakálok. Falkában vadásznak és úgy üvöltenek, mint a sakálok, és úgy szedik fel, használják és dobják, amit találnak, mint a manók."
+    ],
+    gnollquack = [
+      name = "dögfaló kuruzsló",
+      verb = "megüt",
+      about = "Dögfaló, aki porokkal és füstökkel bánik. Néhány lépésről zavaró gáz felhőjét fújja rád, bármilyen gázon sértetlenül átsétál, és begyógyítja a falkája sebeit."
+    ],
+    troll = [
+      name = "barlangi troll",
+      verb = "összezúz",
+      about = "A barlangi troll lassú és sokat alszik, de az öklének egy csapása négy manóütést ér, és megtántoríthat."
+    ],
+    marshtroll = [
+      name = "mocsári troll",
+      verb = "összezúz",
+      about = "A mocsarak trollja, lassú, mint barlangi rokona. Néhány lépésről maró gázt lehel rád, bármilyen gázon sértetlenül átsétál, és utánad úszik, ahol mély a víz."
+    ],
+    fireelemental = [
+      name = "tűzelementál",
+      verb = "megperzsel",
+      about = "Járó tűz, amely lángra lobbantja a füvet, amerre lép. Az ütése meggyújtja a csupasz bőrt, és ugyanígy jár a csupasz kéz, amely megüti; a fegyvernek és a páncélnak, ami közte van, nem esik baja."
+    ],
+    eel = [
+      name = "angolna",
+      verb = "megharap",
+      about = "Mély vízben él, és soha nem hagyja el. A víz alatt nem látszik és semmi nem éri el; feljön megharapni azt, aki a parton áll, aztán újra alámerül. Gyorsan gyógyul."
+    ],
+    electriceel = [
+      name = "villamos angolna",
+      verb = "megharap",
+      about = "Angolna, amelynek az érintése villám: a harapása, és az ütés, amely éri, megrázhatja azt, akit ér, akár van fegyvere és páncélja, akár nincs, és a rázás továbbfut a vízben. A villám nem árt neki."
+    ],
+    acidmound = [
+      name = "savhalom",
+      verb = "megmar",
+      about = "Lassú savkupac, amely kikezd mindent, ami hozzáér: a fegyvert, amely megüti, vagy a csupasz kezet; a páncélt, amelyet megüt, vagy a csupasz bőrt. Savfelhőt hagy ott, ahol elpusztul. Harcolj vele messziről, vagy válaszd meg, mit veszítesz."
+    ],
+    bloat = [
+      name = "puffancs",
+      verb = "meglök",
+      about = "Maró gázzal teli hólyag, amely lassan sodródik feléd a levegőben, szakadék és víz fölött is. Nem árt, amíg ki nem pukkad: öld meg messziről, vagy ott, ahol a gáznak van helye."
+    ],
+    giddy = [name = "szédítő puffancs", verb = "meglök", about = "Zavaró gázzal teli puffancs: aki belélegzi, összevissza tántorog, legyen barát vagy ellenség."],
+    marsh = [name = "mocsári puffancs", verb = "meglök", about = "Mocsárgázzal teli puffancs, belélegezni ártalmatlan. Tartsd távol a tüzet attól a helytől, ahol kipukkadt."],
+    spore = [name = "spórás puffancs", verb = "meglök", about = "Álomspórával teli puffancs: aki belélegzi, olyat lát, ami nincs ott."],
+    smokeshade = [
+      name = "füstárny",
+      verb = "megkarmol",
+      about = "Kisebb árny, amely néhány lépésről sötét füstöt lehel rád, és azon át jön érted: nem kell neki fény a látáshoz."
+    ],
+    shade = [name = "árny", verb = "megkarmol", about = "A sötétség teremtménye, amelyen úgy lát át, ahogy te a lámpád fényénél."]
+  ],
+
+  item = [
+    key = [name = "kulcs", about = "Egyszer kinyitja ennek a szintnek egy zárt ajtaját: sétálj neki az ajtónak. A szintet nem hagyja el."],
+    healing = [name = "gyógyítás", about = "Minden sebet begyógyít."],
+    strength = [name = "erő", about = "Erősebbé tesz, végleg."],
+    life = [name = "élet", about = "Minden sebet begyógyít, és végleg többet bírsz el belőlük. Az üvegcséjét mindenki ismeri."],
+    telepathy = [name = "telepátia", about = "Egy ideig megmutatja a szint minden szörnyét, akárhol van."],
+    descent = [name = "alászállás", about = "Átsüllyeszt a padlón, a következő szintre."],
+    bravery = [
+      name = "bátorság",
+      about = "Egy ideig kíváncsibbá tesz: ha a hős magától játszik, szívesebben kipróbálja, amit nem ismer, és jobban keresi, ami el van rejtve."
+    ],
+    haste = [name = "sietség", about = "Egy ideig kétszer olyan gyorsan mozogsz és harcolsz."],
+    levitation = [name = "lebegés", about = "Egy ideig a padló fölött lebegsz: szakadék és mély víz fölött, és minden fölött, ami a lábad alatt leselkedik."],
+    caustic = [name = "maró gáz", about = "Méregfelhő tör ki belőle ott, ahol megisszák vagy ahol összetörik."],
+    confusion = [name = "zavar", about = "Gázfelhő tör ki belőle ott, ahol megisszák vagy ahol összetörik: mindenki tántorog, aki benne áll."],
+    paralysis = [
+      name = "bénulás",
+      about = "Gázfelhő tör ki belőle ott, ahol megisszák vagy ahol összetörik: aki belélegzi, nem tud mozdulni, amíg tart, legyen barát vagy ellenség. Gyorsan ritkul."
+    ],
+    smoke = [
+      name = "füst",
+      about = "Sötét füstfelhő tör ki belőle ott, ahol megisszák vagy ahol összetörik: aki benne áll, annak nincs fénye, csak közelre lát, és őt is nehéz látni."
+    ],
+    incineration = [name = "lángok", about = "Lángra lobban ott, ahol megisszák vagy ahol összetörik."],
+    storms = [name = "vihar", about = "Villám csap le ott, ahol megisszák vagy ahol összetörik, körös-körül, és továbbfut az ottani vízben: a vizeset erősebben éri." ],
+    darkness = [
+      name = "sötétség",
+      about = "Egy ideig kioltja a fényedet, és a szemed hozzászokik a sötéthez: csak közelre látsz, a szörnyek pedig alig látnak téged."
+    ],
+    blindness = [name = "vakság", about = "Megvakítja azt, aki megissza, vagy akire ráfröccsen, ha eldobják."],
+    hallucination = [name = "káprázat", about = "Egy ideig semmi sem annak látszik, ami: a színek táncolnak, és minden lény más fajtának tűnik, valahányszor ránézel." ],
+    fear = [name = "félelem", about = "Rettegéssel tölti el azt, aki megissza, vagy akire ráfröccsen, ha eldobják: nem üt, és elfut, ha tud."],
+    radiance = [name = "ragyogás", about = "Egy ideig úgy világít, mint egy lámpa, aki megissza, vagy akire ráfröccsen: messziről látszik, a sötétben is."],
+    mending = [name = "gyógyulás", about = "Egy ideig a sebek maguktól záródnak, körönként egy keveset. Kiűzi a mérget."],
+    weakness = [name = "gyengeség", about = "Egy időre elszívja annak az erejét, aki megissza, vagy akire ráfröccsen, ha eldobják."],
+    heaviness = [name = "elnehezülés", about = "Egy időre lehúzza azt, aki megissza, vagy akire ráfröccsen, ha eldobják: ami lebeg vagy repül, leszáll."],
+    enchanting = [name = "bűvölés", about = "Végleg jobbá tesz egy fegyvert, páncélt, gyűrűt vagy botot, a pálcának pedig két töltetet ad."],
+    mapping = [name = "térkép", about = "Megmutatja az egész szintet."],
+    identify = [name = "azonosítás", about = "Mindent elmond egy tárgyról: hogy mi az, és milyen varázs van rajta."],
+    dread = [name = "rettegés", about = "Minden ellenség megrémül, akit az olvasója lát: egy ideig nem ütnek, és elfutnak."],
+    teleport = [name = "teleportálás", about = "Máshová viszi az olvasóját a szinten, messze innen."],
+    recharging = [name = "feltöltés", about = "Feltölt minden botot, amit az olvasója cipel, és minden pálcának ad egy töltetet."],
+    firebolt = [name = "tűznyíl", about = "Tűznyilat lő minden ellenségre, akit az olvasója lát."],
+    lightning = [
+      name = "villám",
+      about = "Villámot szór minden ellenségre, akit az olvasója lát. Minden csapás továbbugrik arról, akit eltalált, a legközelebbi másikra, és onnan tovább, legyen barátod vagy ellenséged: csak az van biztonságban, aki szórta."
+    ],
+    slowness = [name = "lassítás", about = "Lelassít minden ellenséget, akit az olvasója lát."],
+    negation = [name = "semlegesítés", about = "Megszünteti minden ellenség minden állapotát, akit az olvasója lát, és az olvasójáét is."],
+    firestaff = [name = "tűznyíl", about = "Tűznyilat lő, amely megégeti, akit eltalál."],
+    lightningstaff = [
+      name = "villám",
+      about = "Villámot szór, amely továbbugrik arról, akit eltalált, a legközelebbi másikra, és onnan tovább, legyen barátod vagy ellenséged: csak az van biztonságban, aki szórta."
+    ],
+    poisonstaff = [name = "méreg", about = "Sugarat lő, amely megmérgezi, akit eltalál."],
+    flamestaff = [name = "lángok", about = "Néhány lépés hosszú lángsugarat fúj mindenkin át, aki az útjában áll; a száraz fű meggyullad tőle."],
+    confusionstaff = [name = "zavar", about = "Sugarat lő, amely megzavarja, akit eltalál: minden második lépése rossz felé megy."],
+    smokestaff = [
+      name = "füst",
+      about = "Sugarat lő, amely sötét füstfelhővé robban ott, ahol véget ér: aki benne áll, annak nincs fénye, csak közelre lát, és őt is nehéz látni."
+    ],
+    blinkstaff = [name = "szökkenés", about = "Magával viszi azt, aki felemeli, a kilőtt sugár mentén, ameddig szabad az út."],
+    slowwand = [name = "lassítás", about = "Sugarat lő, amely lelassítja, akit eltalál."],
+    negationwand = [name = "semlegesítés", about = "Sugarat lő, amely megszünteti annak minden állapotát, akit eltalál."],
+    beckonwand = [name = "hívás", about = "Sugarat lő, amely a vonala mentén odahúzza, akit eltalál, egészen ahhoz, aki lőtte."],
+    repelwand = [
+      name = "taszítás",
+      about = "Sugarat lő, amely néhány lépéssel tovább löki a vonala mentén, akit eltalál: bele abba, ami ott leselkedik, vagy le a szakadékba."
+    ],
+    banishwand = [
+      name = "száműzés",
+      about = "Sugarat lő, amely átsüllyeszti a padlón, a következő szintre, akit eltalál. Nem tűnt el: odalent vár."
+    ],
+    fireballwand = [
+      name = "tűzgolyó",
+      about = "Tűzgolyót lő, amely ott robban, ahol véget ér: megéget mindenkit egy lépésnyi körben, és lángra lobbantja ott a padlót. Tarts távolságot."
+    ],
+    polywand = [name = "átváltoztatás", about = "Sugarat lő, amely más fajtájúvá változtatja a szörnyet, akit eltalál, ahogy a véletlen hozza: patkánnyá vagy trollá." ],
+    stealth = [name = "lopakodás", about = "A szörnyek csak közelebbről hallanak meg."],
+    regeneration = [name = "megújulás", about = "Gyorsabban gyógyulsz."],
+    awareness = [name = "éberség", about = "Könnyebben megtalálod a titkos ajtókat és a csapdákat."],
+    wisdom = [name = "bölcsesség", about = "A jó állapotok tovább tartanak rajtad, a rosszak hamarabb elmúlnak."],
+    light = [name = "fény", about = "A fényed messzebbre világít."],
+    darkvision = [name = "sötétlátás", about = "Messzebbre látsz a sötétben."],
+    absorption = [name = "elnyelés", about = "Minden ütés élét elveszi."],
+    reprisal = [name = "megtorlás", about = "Aki megüt, maga is megsérül."],
+    reflection = [name = "visszaverés", about = "Időnként eltéríti, amit rád dobnak vagy lőnek."],
+    curiosity = [
+      name = "kíváncsiság",
+      about = "Kíváncsibbá tesz: ha a hős magától játszik, szívesebben kipróbálja, amit nem ismer, és jobban keresi, ami el van rejtve."
+    ],
+    dagger = [name = "tőr", about = "Rövid penge: gyenge, de ritkán hibáz."],
+    sword = [name = "kard", about = "A jó kard nagyot és gyakran talál."],
+    axe = [name = "harci fejsze", about = "Nehéz fejsze: ez üt a legnagyobbat, ha talál."],
+    pick = [name = "csákány", about = "Bányászcsákány: harcban nehéz és esetlen, de aki ilyet visz, ledönti a torlaszt, ha nekimegy."],
+    mace = [name = "buzogány", about = "Tüskés fej rövid nyélen: nehéz, és nagyot üt."],
+    torch = [
+      name = "fáklya",
+      about = "Égő fáklya. A kezedben növeli a fényedet; eldobva megvilágítja a helyet, ahol fekszik, és lángra lobbantja a száraz füvet, ahová esik. Az ütése meggyújthatja, akit eltalál."
+    ],
+    meat = [name = "húsdarab", plural = "húsdarab", about = "Ami megmaradt valamiből, ami élt. Ha megeszed, begyógyítja a sebeket."],
+    knives = [name = "dobókés", plural = "dobókés", about = "Könnyű, dobásra kiegyensúlyozott kések."],
+    spears = [name = "lándzsa", about = "Rövid dobólándzsák."],
+    javelins = [name = "gerely", about = "Nehéz gerely: erős kar dobja akkorát, mint egy kardcsapás."],
+    shortbow = [name = "rövid íj", about = "Könnyű íj, amely nyilakat lő. Kézben csak hitvány bot."],
+    longbow = [name = "hosszú íj", about = "Akkora íj, mint az íjásza: a nyilai nagyot ütnek, ha erős kéz feszíti."],
+    crossbow = [name = "számszeríj", about = "Nehéz, és egyenesen lő: a vesszői ritkán hibáznak."],
+    sling = [name = "parittya", about = "Bőrszíj, amely köveket hajít. Bárki elég erős hozzá."],
+    arrows = [name = "nyíl", about = "Nyilak íjhoz. Amit kilőttek, újra fel lehet szedni, ha nem tört el."],
+    firearrows = [name = "tüzes nyíl", about = "Szurokba tekert nyilak: akit eltalál, lángra kap, és a száraz fű is, ahová esik."],
+    poisonarrows = [name = "mérgezett nyíl", about = "Méregbe mártott nyilak."],
+    slowarrows = [name = "lassító nyíl", about = "Szakállas, nehéz hegyű nyilak: akit eltalál, egy ideig magával vonszolja."],
+    stones = [name = "kő", about = "Kerek kövek parittyához."],
+    robe = [name = "köntös", about = "Vastag szövetből készült köntös: a legkönnyebb viselet, és ütés ellen alig több a semminél. A varázsló manók hordják." ],
+    leather = [name = "bőrpáncél", about = "Könnyű páncél főzött bőrből."],
+    scale = [name = "pikkelyvért", about = "Egymásra boruló acélpikkelyek."],
+    banded = [name = "pántos vért", about = "Nehéz acélpántok: a legjobb páncél a kazamatában."]
+  ],
+  herb = [
+    bloodwort = [name = "vérfű"],
+    gillwort = [name = "kopoltyúfű"],
+    floatcap = [name = "lebegőgomba"],
+    puffball = [name = "pöfeteg"],
+    hemlock = [name = "bürök"],
+    shadewort = [name = "árnyfű"],
+    glowcap = [name = "fénygomba"],
+    nettle = [name = "csalán"],
+    sleepcap = [name = "álomgomba"],
+    swiftroot = [name = "fürgegyökér"],
+    leadroot = [name = "ólomgyökér"]
+  ],
+  gas = [
+    caustic = [name = "maró gáz"],
+    confusion = [name = "zavaró gáz"],
+    paralysis = [name = "bénító gáz"],
+    smoke = [name = "sötét füst"],
+    spores = [name = "álomspóra"],
+    methane = [name = "mocsárgáz"],
+    acid = [name = "sav"],
+    steam = [name = "forró gőz"]
+  ],
+  trap = [
+    caustic = [name = "marógáz-csapda"],
+    confusion = [name = "zavarcsapda"],
+    fire = [name = "tűzcsapda"],
+    alarm = [name = "riasztócsapda"],
+    smoke = [name = "füstcsapda"],
+    paralysis = [name = "bénítócsapda"],
+    spores = [name = "spóracsapda"],
+    trapdoor = [name = "csapóajtó"]
+  ],
+  bolt = [
+    firebolt = [name = "tűznyíl"],
+    lightning = [name = "villám"],
+    jolt = [name = "áramütés"],
+    flames = [name = "lángsugár"],
+    fireball = [name = "tűzgolyó"],
+    slowness = [name = "lassító sugár"],
+    negation = [name = "semlegesítő sugár"],
+    confusion = [name = "zavaró sugár"],
+    venom = [name = "méregsugár"],
+    smoke = [name = "füstsugár"],
+    blink = [name = "szökkenés"],
+    beckon = [name = "hívó sugár"],
+    repel = [name = "taszító sugár"],
+    banish = [name = "száműző sugár"],
+    polymorph = [name = "átváltoztató sugár"]
+  ],
+  prefix = [
+    keen = [name = "éles", about = "Éles: gyakrabban talál."],
+    brutal = [name = "kegyetlen", about = "Kegyetlen: nagyobbat üt, de ritkábban talál."],
+    padded = [name = "bélelt", about = "Bélelt: eggyel több páncélpont."],
+    quiet = [name = "halk", about = "Halk: a szörnyek háromnegyed akkora távolságból hallanak meg."],
+    light = [name = "könnyű", about = "Könnyű: fele annyit nyom, és kevesebb erő kell hozzá."],
+    heavy = [name = "nehéz", about = "Nehéz: jóval nagyobbat üt, de többet nyom, és több erő kell hozzá."],
+    glowing = [name = "izzó", about = "Izzó: vele messzebbre világít a fényed."],
+    spiked = [name = "tüskés", about = "Tüskés: aki eltalál, azt megszúrja."]
+  ],
+  condition = [
+    poisoned = [name = "mérgezett", cause = "a méreg", about = "A méreg minden körben sebez, és megállít minden gyógyulást."],
+    corroded = [name = "savmarta", cause = "a sav", about = "A sav marja a bőrt: minden körben sebez, amíg el nem fogy, vagy vízben le nem mosódik."],
+    hasted = [name = "felgyorsult", felt = "Érzed, hogy felgyorsulsz.", seen = "felgyorsul", about = "Kétszer olyan gyors."],
+    slowed = [name = "lelassult", about = "Fele olyan gyors."],
+    confused = [name = "zavart", about = "Minden második lépés rossz felé megy."],
+    paralysed = [name = "bénult", about = "Se mozdulni, se cselekedni nem tud."],
+    burning = [name = "lángol", cause = "a tűz", about = "Ég: minden körben sebez, és bevilágít mindent maga körül."],
+    wet = [name = "vizes", about = "Most jött ki a vízből: a tűz nem kap bele, de a villám erősebben éri."],
+    blinded = [name = "vak", felt = "Megvakultál!", seen = "megvakul", about = "Egy lépésnél messzebbre semmit sem lát."],
+    darkened = [
+      name = "elsötétült",
+      felt = "Kialszik a fényed, és a szemed hozzászokik a sötéthez.",
+      seen = "beleolvad a sötétbe",
+      about = "Nincs saját fénye, és a szeme hozzászokott a sötéthez: csak közelre lát, és őt is nehéz látni."
+    ],
+    hallucinating = [
+      name = "káprázik",
+      felt = "Színek kezdenek táncolni a szemed előtt!",
+      seen = "a semmibe bámul",
+      about = "Semmi sem annak látszik, ami: a színek táncolnak, és minden lény más fajtának tűnik minden pillantásra."
+    ],
+    brave = [name = "bátor", felt = "Elég merésznek érzed magad bármihez.", seen = "merészebbnek látszik", about = "Elég kíváncsi, hogy kipróbálja, amit nem ismer."],
+    frightened = [
+      name = "rémült",
+      felt = "Elfog a rettegés!",
+      seen = "rémülten hátrál",
+      about = "Túlságosan fél ahhoz, hogy üssön, vagy hogy kipróbálja, amit nem ismer."
+    ],
+    radiant = [name = "ragyog", felt = "Világítani kezdesz, mint egy lámpa!", seen = "világítani kezd", about = "Messzire világít, és kétszer olyan messziről észreveszik."],
+    mending = [name = "gyógyul", felt = "A sebeid záródni kezdenek.", seen = "gyógyulni kezd", about = "A sebek maguktól záródnak, körönként egy keveset."],
+    weakened = [
+      name = "legyengült",
+      felt = "Elgyengül a karod!",
+      seen = "gyengébbnek látszik",
+      about = "Két ponttal gyengébb: ami eddig elég könnyű volt, most túl nehéz lehet."
+    ],
+    gilled = [name = "kopoltyús", felt = "Kopoltyú nyílik a nyakadon.", seen = "kopoltyút növeszt", about = "Úszik: a mély víz ugyanolyan út, mint bármi más, és semmit nem visz el abból, amit cipel."],
+    floating = [
+      name = "lebeg",
+      felt = "A lábad elhagyja a padlót.",
+      seen = "felemelkedik a padlóról",
+      about = "A padló fölött: szakadék és mély víz fölött ugyanúgy, mint a padló fölött, csapdák és termések fölött is. Ha szakadék fölött ér véget, lezuhan."
+    ],
+    weighted = [
+      name = "elnehezült",
+      felt = "Ólommá válnak a tagjaid.",
+      seen = "elnehezül",
+      about = "Lassú és nehéz: semmi sem löki vagy húzza el, nem tud lebegni, és a mély vízben elsüllyed."
+    ],
+    telepathic = [name = "telepatikus", felt = "Érzed magad körül az elméket.", seen = "a távolba réved", about = "Érzi a szint minden elméjét, akárhol van."]
+  ],
+  // A suffix is a word before the name in Hungarian ("lángoló kard"),
+  // and one of slaying or immunity ends the breed's name ("manóölő").
+  suffix = [
+    stealth = [name = "lopakodó", about = "A szörnyek csak közelebbről hallanak meg."],
+    regeneration = [name = "megújuló", about = "Gyorsabban gyógyulsz."],
+    awareness = [name = "éber", about = "Könnyebben megtalálod a titkos ajtókat és a csapdákat."],
+    wisdom = [name = "bölcs", about = "A jó állapotok tovább tartanak rajtad, a rosszak hamarabb elmúlnak."],
+    light = [name = "fénylő", about = "A fényed messzebbre világít."],
+    darkvision = [name = "sötétlátó", about = "Messzebbre látsz a sötétben."],
+    curiosity = [name = "kíváncsi", about = "Elég kíváncsi vagy, hogy kipróbáld, amit nem ismersz, robotpilótával is."],
+    clamour = [name = "lármás", about = "Csörömpöl: a szörnyek kétszer olyan messziről hallanak meg."],
+    speed = [name = "fürge", about = "Időnként egy ütés semennyi időbe sem kerül."],
+    quietus = [name = "végzetes", about = "Időnként egy ütés azonnal öl."],
+    paralysis = [name = "bénító", about = "Időnként egy ütés megbénítja a célpontját."],
+    slowing = [name = "lassító", about = "Időnként egy ütés lelassítja a célpontját."],
+    confusion = [name = "zavaró", about = "Időnként egy ütés megzavarja a célpontját."],
+    blinding = [name = "vakító", about = "Időnként egy ütés megvakítja a célpontját."],
+    venom = [name = "mérgező", about = "Időnként egy ütés megmérgezi a célpontját."],
+    flame = [name = "lángoló", about = "Időnként egy ütés lángra lobbantja a célpontját, és alatta a száraz füvet."],
+    slaying = [name = "ölő", about = "Azonnal megöli ezt: {kind}."],
+    mercy = [name = "irgalmas", about = "Időnként egy ütés meggyógyítja a célpontját."],
+    plenty = [name = "bőséges", about = "Időnként egy ütés megkettőzi a célpontját."],
+    mutuality = [name = "kölcsönös", about = "A melletted álló szörnyek osztoznak az ütésekben, amiket kapsz."],
+    absorption = [name = "elnyelő", about = "Minden ütés élét elveszi."],
+    reprisal = [name = "megtorló", about = "Aki megüt, maga is megsérül."],
+    immunity = [name = "álló", about = "Nem tud bántani: {kind}."],
+    respiration = [name = "lélegző", about = "A gáz nem árt neked."],
+    dampening = [name = "tompító", about = "A tűz nem kap beléd."],
+    reflection = [name = "visszaverő", about = "Időnként eltéríti, amit rád dobnak vagy lőnek."],
+    vulnerability = [name = "sebezhető", about = "Minden rád mért ütés talál."],
+    burden = [name = "ólmos", about = "Időnként, ha eltalálják, nehezebb lesz."],
+    immolation = [name = "önégető", about = "Időnként, ha eltalálják, lángra lobban."]
+  ],
+  // What a move is done as is its name here: the sentences that say it
+  // (message.move) are written around a name, not a verb.
+  move = [
+    howl = [name = "üvöltés", verb = "üvöltés", about = "Az üvöltése felébreszt minden szörnyet, aki hallja, és utánad küldi őket.", yours = "Kihívóan felüvöltesz: minden szörny, aki hallja, felébred és érted jön."],
+    poison = [name = "méreg", verb = "mérgező ütés", about = "A harapása megmérgezhet.", yours = "Az ütéseid megmérgezhetnek. Magától működik, amíg használatban van."],
+    lunge = [name = "kitörés", verb = "kitörés", about = "Két lépésről kitör, és az az ütés mindig talál.", yours = "Kitörsz egy két lépésre álló szörnyre, és az az ütés mindig talál."],
+    firebolt = [name = "tűznyíl", verb = "tűznyíl", about = "Tűznyilakat lő.", yours = "Tűznyilat lősz, ahogy a tekercs."],
+    flames = [
+      name = "lánglehelet",
+      verb = "lánglehelet",
+      about = "Néhány lépés hosszú lángsugarat fúj mindenkin át, aki az útjában áll.",
+      yours = "Néhány lépés hosszú lángsugarat fújsz mindenkin át, aki az útjában áll, ahogy a bot."
+    ],
+    slowness = [name = "lassítás", verb = "lassító sugár", about = "Lassító sugarakat lő.", yours = "Lassító sugarat lősz, ahogy a tekercs."],
+    overcharge = [
+      name = "túltöltés",
+      verb = "túltöltés",
+      about = "Kicsikar egy lövést a botból, amit cipel, akár van benne töltet, akár nincs.",
+      yours = "Kicsikarsz egy lövést egy botból, amit cipelsz, akár van benne töltet, akár nincs: az elsőből a zsákodban, amelyik árt, különben a legelsőből."
+    ],
+    shot = [
+      name = "lövés",
+      verb = "lövés",
+      about = "Lő, amíg van mivel.",
+      yours = "Rálősz arra, amit megcélzol, a készenlétben tartott íjaddal vagy parittyáddal és azzal, ami a tegezedben van (a zsákodban használd őket a választáshoz)."
+    ],
+    stagger = [
+      name = "megrendítő ütés",
+      verb = "megrendítő ütés",
+      about = "Az ütése megtántoríthat: néhány körig fele olyan gyors leszel.",
+      yours = "Az ütéseid megtántoríthatják, akit eltalálnak: néhány körig fele olyan gyors lesz. Magától működik, amíg használatban van."
+    ],
+    steal = [
+      name = "lopás",
+      verb = "lopás",
+      about = "Az ütése kikaphat valamit a zsákodból; aztán elfut. Öld meg, ha vissza akarod kapni.",
+      yours = "Az ütéseid elcsenhetnek valamit attól, aki cipel valamit. Magától működik, amíg használatban van."
+    ],
+    daze = [
+      name = "zavarfelhő",
+      verb = "zavarfelhő",
+      about = "Néhány lépésről zavaró gáz felhőjét fújja rád.",
+      yours = "Zavaró gáz felhőjét fújod arra, amit megcélzol, néhány lépésre. Te magad maradj ki belőle."
+    ],
+    quicken = [
+      name = "gyorsítás",
+      verb = "gyorsítás",
+      about = "Egy ideig kétszer olyan gyorssá tesz egy másik szörnyet a közelében.",
+      yours = "Idelent nincs barátod: magadat gyorsítod fel, néhány körig kétszer olyan gyors vagy."
+    ],
+    mend = [
+      name = "gyógyítás",
+      verb = "gyógyítás",
+      about = "Egy ideig körönként egy keveset záródnak tőle egy másik szörny sebei a közelében.",
+      yours = "Idelent nincs barátod: magadat gyógyítod, egy ideig körönként egy keveset."
+    ],
+    breath = [
+      name = "maró lehelet",
+      verb = "maró lehelet",
+      about = "Néhány lépésről maró gáz felhőjét leheli rád.",
+      yours = "Maró gáz felhőjét leheled arra, amit megcélzol, néhány lépésre. Te magad maradj ki belőle."
+    ],
+    pall = [
+      name = "füstlehelet",
+      verb = "füstlehelet",
+      about = "Néhány lépésről sötét füstfelhőt lehel rád: a fényed kialszik, amíg benne állsz.",
+      yours = "Sötét füstfelhőt lehelsz arra, amit megcélzol, néhány lépésre: aki benne áll, annak nincs fénye, és nehéz látni."
+    ],
+    sap = [
+      name = "sorvasztó érintés",
+      verb = "sorvasztó érintés",
+      about = "Az érintése egy időre elszívhatja az erődet.",
+      yours = "Az ütéseid egy időre elszívhatják annak az erejét, akit eltalálnak. Magától működik, amíg használatban van."
+    ],
+    gloom = [
+      name = "homály",
+      verb = "homály",
+      about = "Kioltja a fényedet, és a sötétben vadászik rád.",
+      yours = "Egy időre kioltod a saját fényedet: csak közelre látsz, és téged is nehéz látni."
+    ]
+  ],
+
+  deed = [
+    halfway = [name = "Félúton", about = "Érd el a 4. mélységet."],
+    bottom = [name = "Legalul", about = "Érd el a 8. mélységet."],
+    escaped = [name = "Újra kint", about = "Juss ki a kazamatából."],
+    unmended = [name = "Orvosság nélkül", about = "Juss ki a gyógyítás itala nélkül."],
+    trollslayer = [name = "Trollölő", about = "Ölj meg öt trollt."],
+    longarm = [name = "Hosszú kéz", about = "Ölj meg ötöt azzal, amit dobsz vagy lősz."],
+    fireworks = [name = "Tűzijáték", about = "Láss egy szörnyet robbanásban meghalni."],
+    thread = [name = "Hajszálon", about = "Maradj életben 3 vagy kevesebb élettel."],
+    gardener = [name = "Kertész", about = "Pukkassz ki 5 gyógynövénytermést."],
+    herbalist = [name = "Füvesember", about = "Pukkaszd ki minden gyógynövény termését."],
+    thinair = [name = "A levegőben", about = "Lebegj ki egy szakadék fölé."],
+    fish = [name = "Mint a hal", about = "Ússz kopoltyúval."],
+    locksmith = [name = "Lakatos", about = "Nyiss ki két zárt ládát."],
+    seeker = [name = "Kutató", about = "Találj meg 10 titkos ajtót."],
+    student = [name = "Jó tanuló", about = "Tanulj meg 3 fogást úgy, hogy látod őket."],
+    taster = [name = "Kóstoló", about = "Ismerj minden italt."],
+    scholar = [name = "Tudós", about = "Ismerj minden tekercset."],
+    sage = [name = "Bölcs", about = "Ismerj minden italt, tekercset, botot, pálcát és gyűrűt."],
+    medicine = [name = "Saját orvosság", about = "Ölj meg hármat tanult fogásokkal."],
+    vault = [name = "Kincstártörő", about = "Nyiss ki 6 kincstárat."],
+    unscathed = [name = "Sértetlen", about = "Juss át egy szinten a 3. mélységtől lefelé egyetlen seb nélkül."],
+    trapper = [name = "Csapdász", about = "Láss egy szörnyet meghalni a csapdában, amibe belelépett."],
+    mirror = [name = "Tükör", about = "Fordíts vissza egy sugarat arra, aki lőtte, és öld meg vele."],
+    stormcaller = [name = "Viharhívó", about = "Találj el 3 ellenséget egyetlen villámmal."],
+    overboard = [name = "Vízbe vele", about = "Lökj egy szörnyet szakadékba vagy mély vízbe."],
+    alchemist = [name = "Alkimista", about = "Láss három szörnyet meghalni az italoktól, amiket eldobtál."],
+    unseen = [name = "Látatlanul", about = "Juss át egy szinten a 3. mélységtől lefelé úgy, hogy egy szörny sem vesz észre."],
+    feast = [name = "Lakoma", about = "Egyél meg 5 húsdarabot."],
+    recovered = [name = "Visszaszerezve", about = "Ölj meg két tolvajt, aki kirabolt."],
+    conductor = [name = "Villámvezető", about = "Találj el 3 ellenséget egyszerre vízen át futó villámmal."],
+    cooling = [name = "Lehűlés", about = "Oltsd el magadon a tüzet vízben háromszor."]
+  ],
+  // The name of a thing ends in its noun ("gyógyítás itala", "\"XYZ\"
+  // című tekercs"), so that an ending goes on it. After a number a name
+  // stays as it is.
+  naming = [
+    potion = [known = "egy {kind} itala", unknown = "{look} ital", knownMany = "{count} {kind} itala", unknownMany = "{count} {look} ital"],
+    scroll = [known = "egy {kind} tekercse", unknown = "egy \"{title}\" című tekercs", knownMany = "{count} {kind} tekercse", unknownMany = "{count} \"{title}\" című tekercs"],
+    staff = [known = "egy {kind} botja", unknown = "{look} bot", charges = "{what} [{now}/{most}]"],
+    wand = [known = "egy {kind} pálcája", unknown = "{look} pálca", left = "{what} [{count}]"],
+    ring = [known = "egy {kind} gyűrűje", unknown = "{look} gyűrű", revealed = "egy {enchant} {kind} gyűrűje"],
+    many = "{count} {names}",
+    prefixed = "{prefix} {name}",
+    enchanted = "{enchant} {name}",
+    suffixed = "{suffix} {name}",
+    slaying = "{breed}{suffix}"
+  ],
+  describe = [
+    untried = "Nem tudod, mit csinál, amíg ki nem próbálod.",
+    unworn = "Nem tudod, mit csinál, amíg fel nem veszed.",
+    staff = "A bot annyiszor lő, amennyi a szintje, ez {level}, és egy idő után mindegyiket visszakapja magától, annál hamarabb, minél magasabb a szintje. Minél magasabb a szintje, annál erősebb, amit lő. A bűvölés tekercse emeli." ,
+    wand = "A pálca annyiszor lő, ahány töltete van. Csak tekercs adja vissza őket: a feltöltésé egy töltetet, a bűvölésé kettőt." ,
+    ringHidden = "Hogy milyen erős, akkor derül ki, amikor felveszed.",
+    ringCursed = "Ez el van átkozva: az ellenkezőjét teszi.",
+    oneKind = "egyfajta szörny",
+    fire = "tűz",
+    over = "{above} {ground} fölött",
+    on = "{item} {on ground}",
+    stained = "{ground}, vérfoltos",
+    bleeding = "{ground}, friss vértől nedves",
+    suffix = "{Suffix}: {about}",
+    hidden = "Lehet rajta varázs, ami csak akkor mutatkozik meg, ha használod.",
+    needs = "A súlya {weight}, és {strength} erő kell hozzá.",
+    needsMore = "A súlya {weight}, és {strength} erő kell hozzá, {more} ponttal több, mint a tiéd.",
+    shot = "Egy lövés sebzése {least}-{most}.",
+    thrown = "Eldobva a sebzése {least}-{most}.",
+    weapon = "Sebzés {least}-{most}, pontosság {accuracy}%.",
+    armour = "Páncél {armour}.",
+    held = "Most a kezedben: {name}, sebzés {least}-{most}, pontosság {accuracy}%.",
+    shooting = "Most ezzel lősz: {name}, sebzés {least}-{most}.",
+    worn = "Most ezt viseled: {name}, páncél {armour}."
+  ],
+  seen = [
+    monster = "{a Name}.",
+    asleep = "Alszik.",
+    fleeing = "Menekül.",
+    hunting = "Rád vadászik.",
+    wandering = "Kóborol.",
+    key = "Kulcs van nála.",
+    item = "Egy tárgyat cipel.",
+    items = "{count} tárgyat cipel.",
+    condition = "{Name}."
+  ],
+  killer = [fall = "a zuhanás", explosion = "egy robbanás", spikes = "a tüskés páncél", steam = "a forró gőz", drowning = "a fulladás"],
+
+  command = [
+    auto = [label = "robot", about = "magától játszik, amíg meg nem állítod."],
+    explore = [label = "felfedez", about = "odasétál, ahol még nem jártál, és megáll annál, amit talál."],
+    stairs = [label = "a lépcsőhöz", short = "lépcső", about = "a lépcsőhöz sétál, vagy lemegy rajta."],
+    rest = [label = "pihen", about = "öt körig titkos ajtókat és csapdákat keres, aztán pihen, amíg meg nem gyógyul vagy meg nem zavarják."],
+    pack = [label = "zsák", about = "amit cipelsz: használat, dobás, letevés."],
+    throw = [label = "dob", about = "eldob valamit a zsákodból."],
+    moves = [label = "fogások", about = "a fogások, amiket ismersz és készenlétben tartasz."],
+    move1 = [label = "első fogás", about = "beveti az első készenlétben tartott fogást."],
+    move2 = [label = "második fogás", about = "beveti a másodikat."],
+    act = [label = "tesz", about = "lemegy a lépcsőn, amin állsz, vagy megtámadja a legközelebbi szörnyet."],
+    look = [label = "néz", about = "kurzor, amivel körülnézhetsz, és odamehetsz, ahol áll."],
+    next = [label = "következő szörny", about = "a következő látható szörnyre néz."],
+    messages = [label = "üzenetek", about = "az eddigi összes üzenet."],
+    sheet = [label = "te magad", about = "ami vagy, amit viselsz és ami nálad van."],
+    known = [label = "amit ismersz", about = "a létező dolgok fajtái, és amelyeket ismersz közülük."],
+    help = [label = "súgó", about = "ez a lista."],
+    menu = [label = "menü", about = "súgó, irányítás, hang, mentés és kilépés."]
+  ],
+  common = [
+    back = "vissza",
+    leave = "kilépés",
+    replay = "visszajátszás",
+    off = "ki",
+    load = "Teher {load}",
+    loadBurdened = "Teher {load}, túlterhelt"
+  ],
+  decor = [
+    scorch = [name = "megperzselt padló"],
+    bones = [name = "régi csontok"],
+    rubble = [name = "törmelék"]
+  ],
+
+  // What a cell is called ends in its noun too ("egy mélybe nyíló
+  // szakadék"), for the endings of "on it" and the like.
+  tile = [
+    wall = "egy durva kőfal",
+    floor = "a padló",
+    door = "egy csukott ajtó",
+    openDoor = "egy nyitott ajtó",
+    stairs = "egy lefelé vezető lépcső",
+    secretDoor = "egy durva kőfal",
+    torch = "egy fali fáklya",
+    fungus = "világító gomba",
+    grass = "száraz fű",
+    vent = "egy mocsárgázt eresztő hasadék",
+    locked = "egy zárt vasajtó",
+    altar = "egy oltár",
+    cage = "egy lezárt ketrec alatt álló oltár",
+    barricade = "egy száraz fából rakott torlasz",
+    water = "sekély víz",
+    deep = "mély víz",
+    chasm = "egy mélybe nyíló szakadék",
+    bridge = "egy fahíd",
+    trap = "egy csapda",
+    barrel = "egy hordó",
+    broken = "egy törött hordó",
+    web = "régi pókháló",
+    chest = "egy láda",
+    lockedChest = "egy zárt, vasalt láda",
+    openChest = "egy nyitott láda",
+    statue = "egy simára kopott szobor",
+    bloodwort = "egy sötétvörös szárú vérfű",
+    pods = "egy pukkanásig érett vérfűtermés",
+    gillwort = "egy nedves levelű kopoltyúfű",
+    gillpods = "egy síkos, sápadt kopoltyúfű-termés",
+    floatcap = "egy felfelé húzó kalapú lebegőgomba",
+    floatpods = "egy leheletkönnyű lebegőgomba-termés",
+    puffball = "egy duzzadt, sárga pöfeteg",
+    puffpods = "egy spóráktól feszülő pöfetegtermés",
+    hempods = "egy zöld, keserű büröktermés",
+    hemlock = "egy foltos szárú bürök",
+    shadewort = "egy fényt ivó levelű árnyfű",
+    shadepods = "egy hűvös, homályos árnyfűtermés",
+    glowcap = "egy sötétben halványarany fénygomba",
+    glowpods = "egy halványan derengő fénygomba-termés",
+    nettle = "egy tüskéktől meredező csalán",
+    nettlepods = "egy szúrós tapintású csalántermés",
+    sleepcap = "egy rózsaszín, álmos álomgomba",
+    sleeppods = "egy spóráktól nehéz álomgomba-termés",
+    swiftroot = "egy rángó szárú fürgegyökér",
+    swiftpods = "egy fürge, zöld fürgegyökér-termés",
+    leadroot = "egy sárba hajló ólomgyökér",
+    leadpods = "egy fakó, nehéz ólomgyökér-termés",
+    shrub = "egy sötét levelektől sűrű bokor",
+    table = "egy asztal",
+    chair = "egy szék",
+    stones = "átkelőkövek"
+  ],
+  // What an unknown thing looks like: a word before "ital", "bot",
+  // "pálca" or "gyűrű".
+  look = [
+    amber = "borostyánszín", amethyst = "ametiszt", ash = "kőrisfa", azure = "azúrkék", birch = "nyírfa", bone = "csont", brass = "sárgaréz", bronze = "bronz",
+    cloudy = "felhős", copper = "vörösréz", crimson = "karmazsin", diamond = "gyémánt", ebony = "ébenfa", elm = "szilfa", emerald = "smaragd", garnet = "gránát",
+    glass = "üveg", golden = "aranyszín", inky = "tintafekete", iron = "vas", jade = "jáde", leaden = "ólomszürke", lilac = "lila", milky = "tejfehér", mossy = "mohazöld",
+    murky = "zavaros", oak = "tölgyfa", olive = "olajzöld", onyx = "ónix", opal = "opál", pale = "halvány", pearl = "gyöngy", pink = "rózsaszín",
+    rowan = "berkenyefa", ruby = "rubin", rusty = "rozsdás", sapphire = "zafír", scarlet = "skarlát", silver = "ezüst", smoky = "füstszín", tin = "ón",
+    tawny = "cserszín", topaz = "topáz", turquoise = "türkiz", violet = "ibolyaszín", willow = "fűzfa", yew = "tiszafa"
+  ],
+
+  help = [
+    title = "Hogyan játssz",
+    keys = [
+      "Mozogni ezekkel lehet: {north}, {west}, {south} és {east}, átlósan: {northwest}, {northeast}, {southwest} és {southeast}; szörnynek nekimenve megtámadod. {wait}: vársz egy kört. Shift és egy irány: futás." ,
+      "Kattintásra odasétálsz vagy támadsz; hosszú nyomásra körülnézel. Egy képernyőn {up} és {down} választ sort, és {confirm} fogadja el."
+    ],
+    pad = [
+      "Mozogni a bal karral vagy a D-paddal lehet; szörnynek nekimenve megtámadod. A jobb karral körülnézel.",
+      "Egy képernyőn a fel és a le választ sort. Minden parancs benne van ebben a listában, itt is választható.",
+      "A bal kar lenyomása a képernyő gombjain lépked."
+    ],
+    touch = [
+      "Koppints egy helyre, hogy odasétálj, és egy szörnyre, hogy megtámadd. Tartsd az ujjad a térképen, hogy körülnézz.",
+      "Egy képernyőn koppints egy sorra, hogy elfogadd. Az üzenetekre koppintva mind megjelenik."
+    ],
+    line = "{name}: {about}"
+  ],
+  controls = [
+    title = "Billentyűk és gombok",
+    press = "Nyomd meg a billentyűt vagy a gombot ehhez: {name}.",
+    also = "{name} (ez is: {press})",
+    mouse_right = "az egér jobb gombja",
+    mouse_middle = "az egér középső gombja",
+    reset = "minden az eredeti",
+    why = [
+      held = "Shift, ctrl vagy alt nélkül: a shift és egy lépés futás.",
+      fixed = "A karok maradnak, amik.",
+      label = "Egy képernyőn a betűk és a számok a soroké.",
+      taken = "Az egy másik parancsé, és a kettő nem cserélhet helyet."
+    ],
+    ways = [
+      title = "Járás",
+      north = "fel", west = "balra", south = "le", east = "jobbra",
+      northwest = "balra fel", northeast = "jobbra fel", southwest = "balra le", southeast = "jobbra le",
+      wait = "egy kör várakozás"
+    ],
+    map = [title = "A térképen"],
+    screen = [
+      title = "Egy képernyőn",
+      confirm = "a sor elfogadása", back = "vissza", up = "a fenti sor", down = "a lenti sor",
+      previous = "az előző oldal", following = "a következő oldal"
+    ],
+    aim = [title = "Célzás és körülnézés", confirm = "dobás, vagy odamenni", next = "a következő szörny", back = "vissza"],
+    replay = [title = "Visszajátszásban"]
+  ],
+  style = [
+    halls = [name = "csarnokok", about = "Kéz építette csarnokok: tágas termek és egyenes utak, a sarkokban szobrok. Manók tartják őket."],
+    crypt = [name = "kripta", about = "Kripta: apró cellák kanyargó utakon, és régi csontok. Az árnyak és a tolvajok szeretik az ilyen helyet."],
+    cave = [name = "barlang", about = "Barlang: durva termek, tele pókhálóval. Patkányok, sakálok, denevérek és trollok tanyáznak itt."],
+    ruin = [name = "rom", about = "Rom: ledőlt falak és törmelék, a fele újra barlanggá vált. Dögfalók táboroznak itt, és ami a nyirokban megterem."]
+  ],
+  moves = [
+    title = "A fogásaid",
+    insteadOf = "Melyiknek a helyére?",
+    slots = "{used} a {slots}-ből készenlétben",
+    none = "Még nincs: úgy tanulsz meg egy fogást, hogy elégszer látod egy szörnytől.",
+    ready = "(készenlétben)",
+    waiting = "(kész {turns} kör múlva)",
+    seen = "(látva: {seen} / {learn})",
+    unknown = "Még nem tanultad meg: {learn} alkalomból {seen} alkalommal láttad.",
+    active = "Te magad veted be, ha készenlétben tartod.",
+    passive = "Készenlétben tartva magától működik, amikor ütsz.",
+    make = "bevetés",
+    keep = "készenlétbe",
+    away = "eltesz"
+  ],
+  numbers = [
+    title = "Számok", now = "most", all = "összesen", line = "{name}: {count}",
+    group = [games = "Játékok", fights = "Harcok", things = "Dolgok", dungeon = "A kazamata", killed = "Akiket megöltél"],
+    games = "Véget ért játékok", won = "Kijutások", deepest = "Legnagyobb mélység", killer = "Legtöbbször ez végzett veled: {killer} ({count})",
+    kills = "Megölt szörnyek", shots = "Leadott lövések", throws = "Eldobott dolgok", made = "Bevetett fogások", learned = "Megtanult fogások",
+    potions = "Megivott italok", scrolls = "Elolvasott tekercsek", staffs = "Használt botok és pálcák", meals = "Elfogyasztott ételek",
+    levels = "Bejárt szintek", secrets = "Megtalált titkok", searches = "Keresések", doors = "Kinyitott kincstárajtók",
+    chests = "Kinyitott ládák", barrels = "Feltört hordók", pods = "Kipukkasztott termések", traps = "Működésbe hozott csapdák", deeds = "Végrehajtott tettek"
+  ],
+  mood = [
+    flooded = [name = "elárasztott", says = "Idelent nyirkos a levegő, és víz csapkodja a követ."],
+    riven = [name = "hasadt", says = "Itt megrepedt a talaj, és hideg huzat jön alulról."],
+    hollow = [name = "üreges", says = "Ezt a helyet nem kéz építette: egyetlen nagy barlang, amely a sötétbe kanyarog."],
+    overgrown = [name = "benőtt", says = "Itt gyökerek hasították szét a követ: mély fű áll a padlón, és halvány gomba világít benne."]
+  ],
+  sheet = [
+    hero = "Azért jöttél le, ami az Avernus alatt rejlik, és az egyetlen kiút lefelé vezet.",
+    health = "Élet {hp}/{most}",
+    strength = "Erő {strength}",
+    ready = "Készenlétben: {moves}",
+    fight = "megtámad",
+    plain = "Megmunkált kő, száraz és mozdulatlan.",
+    stairs = "Tudod, hol van a lefelé vezető lépcső.",
+    noStairs = "Még nem találtad meg a lefelé vezető lépcsőt.",
+    last = "Ez alatt nincs több szint.",
+    traps = "Megtalált csapdák: {count}."
+  ],
+  pack = [
+    place = "{letter}, {page}. oldal",
+    inHand = "(kézben)",
+    worn = "(viselve)",
+    onFinger = "(ujjon)",
+    toShoot = "(lövéshez)",
+    inQuiver = "(tegezben)",
+    drink = "megiszod",
+    eat = "megeszed",
+    read = "elolvasod",
+    cast = "lősz vele",
+    shoot = "ezzel lősz",
+    wield = "kézbe veszed",
+    use = "használod",
+    quiver = "tegezbe teszed",
+    takeOff = "leveszed",
+    putOn = "felhúzod",
+    wear = "felveszed",
+    throw = "eldobod",
+    drop = "leteszed",
+    title = "A zsákod",
+    throwWhat = "Mit dobsz el?",
+    insteadOf = "Melyiknek a helyére?",
+    identifyWhat = "Mit azonosítasz?",
+    enchantWhat = "Mit bűvölsz meg?",
+    empty = "Még semmi."
+  ],
+  replay = [
+    pause = [label = "szünet", short = "szünet"],
+    stepOn = [label = "lépés előre", short = "lépés +"],
+    stepBack = [label = "lépés vissza", short = "lépés -"],
+    faster = [label = "gyorsabban", short = "gyorsabb"],
+    slower = [label = "lassabban", short = "lassabb"],
+    start = [label = "eleje", short = "eleje"],
+    end = [label = "vége"],
+    levelBack = [label = "szint vissza", short = "szint -"],
+    levelOn = [label = "szint előre", short = "szint +"],
+    leave = [label = "kilépés", short = "kilép"],
+    bar = "{at}. lépés / {all}  mélység {depth}  kör {turn}  {state}",
+    seeking = "a(z) {at}. lépéshez",
+    seekingDepth = "a(z) {depth}. mélységhez",
+    paused = "szünet",
+    speed = "x{speed}"
+  ],
+  title = [
+    resume = "folytatás",
+    newGame = "új játék",
+    replays = "Egy játék újranézése",
+    deeds = "tettek",
+    deedsDone = "Tettek: {done} a {all}-ből",
+    numbers = "számok",
+    left = "az abbahagyott játék",
+    past = "{what}, {turns} kör",
+    seed = "Az új játék magja",
+    noSeed = "nincs: bármilyen kazamata",
+    begin = "kezdés"
+  ],
+  ending = [
+    deeds = "Végrehajtott tettek:",
+    lowest = "Legkevesebb élet: {count}",
+    seeDeeds = "tettek",
+    numbers = "számok",
+    won = "Kijutsz a kazamatából!",
+    wonAfter = "{turns} kör után.",
+    died = "Meghalsz {the depth}. mélységben,",
+    diedBy = "végzett veled {killer}, {turns} kör után.",
+    something = "valami",
+    ownHand = "a saját kezed",
+    again = "új játék"
+  ],
+  menu = [
+    title = "Lucerna",
+    help = "súgó és parancsok",
+    messages = "üzenetek",
+    known = "amit ismersz",
+    controls = "billentyűk és gombok",
+    layout = "elrendezés: {name}",
+    size = "méret: {size}",
+    suited = "auto",
+    times = "{times}x",
+    sound = "hang",
+    language = "nyelv: {name}",
+    deeds = "tettek",
+    numbers = "számok",
+    toTitle = "a főcímhez",
+    save = "mentés és kilépés"
+  ],
+  aim = [
+    looking = "Körülnézés",
+    aiming = "Célzás",
+    casting = "Lövés",
+    throwing = "Dobás",
+    go = "menj",
+    letGo = "elenged",
+    cast = "lő",
+    throw = "dob",
+    next = "következő",
+    around = "Körülnézel.",
+    yourMove = "{move} (fogás)",
+    how = "{verb}: {what}. Válaszd ki, hová.",
+    goThere = "odamegy, vagy támad",
+    nextMonster = "következő szörny"
+  ],
+  screen = [
+    unwatched = "Néző nélküli játék: {game}. a {games}-ből",
+    restoring = "A játékod visszaállítása: {at}. lépés / {all}",
+    seeking = "Ugrás a(z) {at}. lépéshez",
+    seekingDepth = "Ugrás a(z) {depth}. mélységhez",
+    next = "{page}. oldal / {pages}, tovább",
+    times = "{text} (x{count})"
+  ],
+  deeds = [
+    now = "ebben a játékban megvan", progress = "{count} a {of}-ből ebben a játékban",
+    done = "Ezt már megtetted.", not = "Ezt még nem tetted meg."
+  ],
+  side = [
+    depth = "Mélység {depth} / {depths}",
+    you = "Te",
+    health = "Élet",
+    bar = "{label} {value}/{most}",
+    barShort = "{value}/{most}",
+    bareHands = "puszta kéz",
+    weapon = "{name} {least}-{most}",
+    armour = "Páncél {armour}",
+    stealth = "Lopakodás {noise}",
+    condition = "{name} {turns}",
+    burdened = "Túlterhelt",
+    swimming = "Úszik",
+    pilot = "({name})",
+    monster = "{Name}",
+    asleep = "{Name} (alszik)",
+    fleeing = "{Name} (menekül)"
+  ],
+  known = [
+    title = "Amit ismersz: {known} a {all} fajtából",
+    not = "Még nem tudod, mit csinál."
+  ],
+  sound = [
+    title = "Hang", percent = "{percent}%", all = "minden: {state}", sounds = "hangok: {state}", music = "zene: {state}",
+    plays = "zene itt: {where}"
+  ],
+  layout = [keys = "billentyűk", finger = "érintés"],
+  music = [screens = "képernyők", everywhere = "mindenhol"],
+  log = [title = "Üzenetek"],
+
+  // The game in words. What is typed (a way, a command, the words of a
+  // line) may be typed without its accents (prose.meant).
+  prose = [
+    here = "Itt vagy: {x}, {y}; életed {hp} a {maxHp}-ból.",
+    nobody = "Nincs, aki lehetnél.",
+    numbered = "{number}: {line}",
+    thing = "{Name} {steps} lépésre van {way}.",
+    sleeps = "{Name} {steps} lépésre alszik {way}.",
+    under = "{Name} itt van.",
+    ways = "Szabad az út erre: {ways}.",
+    shut = "Nincs kiút.",
+    empty = "Nem cipelsz semmit.",
+    carried = "{number}: {name}",
+    inUse = "{number}: {name} {using}",
+    nothing = "Mondd meg, mit tegyek.",
+    unknown = "Ilyet nem lehet tenni: {word}.",
+    closed = "Most semmit sem lehet tenni.",
+    said = "Így kell mondani: {line}.",
+    takes = [
+      dx = "irány", dy = "", careful = "", x = "x", y = "y", slot = "hely", key = "név", strength = "erő",
+      target = "[ide x y | ezen hely]", instead = "[helyette]"
+    ],
+    way = [
+      n = "északra", ne = "északkeletre", e = "keletre", se = "délkeletre", s = "délre", sw = "délnyugatra", w = "nyugatra", nw = "északnyugatra",
+      which = "Mondd meg, merre ({word}): {ways}."
+    ],
+    short = [n = "é", ne = "ék", e = "k", se = "dk", s = "d", sw = "dny", w = "ny", nw = "ény"],
+    command = [
+      walk = "lép", rest = "pihen", search = "keres", descend = "lemegy", open = "nyit", drop = "letesz", throw = "dob", use = "használ", move = "fogás", slot = "tart",
+      stop = "állj", explore = "felfedez", auto = "robot", recover = "gyógyul", run = "fut", travel = "odamegy", stairs = "lépcső", fight = "harc"
+    ],
+    word = [at = "ide", on = "ezen"],
+    ask = [look = "néz", pack = "zsák", help = "súgó", quit = "kilép"],
+    help = "Ezek egyikét mondhatod: {lines}. Egy hely két szám, vagy egy látott dolog száma.",
+    won = "Győztél.",
+    over = "A játéknak vége.",
+    left = "A játék el van mentve."
+  ],
+
+  // The hero in a sentence, and its blows as you strike them.
+  hero = [name = "te", hit = "megütöd", miss = "elvéted", kill = "megölöd"],
+  blow = [hit = "eltalál", miss = "elvét", kill = "megöl"],
+  verb = [read = "elolvas", drink = "megiszik", raise = "felemel", point = "meglendít", cast = "kilő", breathe = "kilehel"],
+
+  message = [
+    afflicted = [it = "{Actor} {name}.", seen = "{Actor} {seen}.", you = "{Name} vagy.", harmed = "{Name} vagy!"],
+    altar = [
+      cages = "Ketrecek ereszkednek a többi oltárra.",
+      fire = "Kattanás az oltár alatt: lángok csapnak ki az ajtónál!",
+      gas = "Kattanás az oltár alatt: {gas} sziszeg ki az ajtónál!"
+    ],
+    archive = [
+      died = "meghalt {the depth}. mélységben, végzett vele {by}",
+      escaped = "kijutott a kazamatából",
+      left = "abbahagyva {the depth}. mélységben",
+      unfinished = "befejezetlen"
+    ],
+    heal = [it = "{Actor} egészségesebbnek látszik.", you = "A sebeid összezárulnak."],
+    herb = [
+      burst = [it = "{Actor} kipukkaszt egy termést: {herb}.", you = "{the Herb} termése kipukkan a lábad alatt."],
+      heal = [it = "{Actor} jobban néz ki.", you = "A nedve egy kicsit összezárja a sebeidet."]
+    ],
+    barrel = [
+      empty = [it = "{Actor} feltör egy hordót: üres.", you = "Feltöröd a hordót: üres."],
+      gas = [it = "{Actor} feltör egy hordót: {gas} sziszeg ki belőle!", you = "Feltöröd a hordót: {gas} sziszeg ki belőle!"],
+      item = [it = "{Actor} feltör egy hordót: volt benne valami.", you = "Feltöröd a hordót: volt benne valami."],
+      rolls = "A hordó elgurul.",
+      water = [it = "{Actor} feltör egy hordót: víz ömlik szét a padlón.", you = "Feltöröd a hordót: víz ömlik szét a padlón."]
+    ],
+    barricade = [it = "{Actor} ledönt egy torlaszt.", you = "Ledöntöd a torlaszt."],
+    blow = [lands = [it = "{Actor} {it verb} {acc target}.", you = "{Verb} {acc target}.", yours = "{Actor} {verb} téged."]],
+    breathe = [it = "{Actor} belélegzi {the acc gas}.", you = "Belélegzed {the acc gas}."],
+    bursts = "{Monster} kipukkad, és {gas} árad szét belőle!",
+    chasm = [it = "{Actor} a szakadékba zuhan.", you = "A szakadékba zuhansz!"],
+    chest = [
+      locked = "A láda zárva van. A kulcsa valahol ezen a szinten lehet.",
+      open = [it = "{Actor} kinyit egy ládát.", you = "Kinyitod a ládát: ami benne volt, a lábadnál hever."],
+      unlock = [it = "{Actor} kinyit egy ládát.", you = "Kinyitod a láda zárját; a kulcs a zárban marad. Ami benne volt, a lábadnál hever."]
+    ],
+    command = [noStairs = "Még nem találtad meg a lépcsőt.", nothing = "Itt nincs mit tenni.", where = "Hová? Előbb válassz egy helyet."],
+    door = [
+      locked = "Az ajtó zárva van. A kulcsa valahol ezen a szinten lehet.",
+      secret = [it = "{Actor} egy titkos ajtón át érkezik!", you = ""],
+      unlock = [it = "{Actor} kinyitja az ajtó zárját.", you = "Kinyitod az ajtó zárját; a kulcs a zárban marad. Az itteni dolgok közül egyet elvihetsz."]
+    ],
+    explosion = [
+      caught = [it = "{Actor} a robbanásba kerül.", you = "A robbanásba kerülsz!"],
+      heard = "Robbanást hallasz.",
+      seen = "A gáz felrobban!"
+    ],
+    find = [door = "Titkos ajtót találsz.", lockedDoor = "egy zárt ajtó", stairs = "a lefelé vezető lépcső", thing = "Megtaláltad: {what}.", trap = "Csapdát találsz: {trap}."],
+    fire = [it = "{Actor} lángra kap.", you = "Lángra kapsz!"],
+    flinch = [it = "{Actor} visszaretten {from target}.", you = "Visszarettensz {from target}.", yours = "{Actor} visszaretten tőled."],
+    float = [
+      chasm = "Kilebegsz a szakadék fölé.",
+      water = "Kilebegsz a mély víz fölé.",
+      short = "Leérnél, mielőtt átjutsz: megállsz a szélén."
+    ],
+    floatAway = "{Item} elúszik!",
+    deed = "Tett végrehajtva: {name}.",
+    game = [
+      back = "Üdv újra.",
+      cutShort = "A mentett játék többi része nem illik ehhez a verzióhoz: innen folytatod.",
+      replayCut = "A visszajátszás többi része nem illik a játékhoz: itt véget ér.",
+      descend = "Lemész {the depth}. mélységbe.",
+      die = "Meghalsz {the depth}. mélységben.",
+      otherVersion = "A mentett játék a játék egy másik verziójából való; új játék indul.",
+      replay = "A játékod visszajátszása.",
+      trial = "Próbajáték: mag {seed}, {the depth}. mélységtől.",
+      win = "Megtalálod a kiutat a kazamatából. Győztél!"
+    ],
+    gasCloud = "{Gas} gomolyog elő.",
+    gloom = "Az itteni sötétség elnyeli a fényedet.",
+    hiss = "Sziszegést hallasz.",
+    identified = "{Before}: {item}.",
+    item = [
+      drop = [it = "{Actor} letesz {acc item}.", you = "Leteszel {acc item}."],
+      familiar = "Most már jól ismered: {item}.",
+      flames = "Lángok csapnak ki.",
+      hits = [it = "{the Name} {it verb} {acc target}.", you = "{the Name} {it verb} {acc target}.", yours = "{the Name} {verb} téged."],
+      isKnown = "Ez {item}.",
+      key = "A kulcs zárt ajtót nyit: sétálj neki az ajtónak.",
+      misses = [it = "{the Name} elvéti {acc target}.", you = "{the Name} elvéti {acc target}.", yours = "{the Name} elvét téged."],
+      noBow = "Nincs mivel lőnöd.",
+      noCharge = "A botban még nincs töltet.",
+      noRoom = "Itt nincs hely, ahová bármit letehetnél.",
+      noShot = "Oda nincs hely lőni.",
+      noThrow = "Oda nincs hely eldobni.",
+      putOn = [it = "{Actor} felhúz {acc name}.", you = "Felhúzol {acc name}."],
+      quiver = [it = "{Actor} készenlétbe tesz {acc name}.", you = "A tegezedbe teszel {acc name}."],
+      eat = [it = "{Actor} megeszik egy húsdarabot.", you = "Megeszel egy húsdarabot. Jót tesz."],
+      whole = "Nincs sebed, amire ennél.",
+      ready = [it = "{Actor} készenlétbe tesz {acc name}.", you = "Készenlétbe teszel {acc name}."],
+      revealed = "Ez {item}.",
+      shoot = [it = "{Actor} kilő {acc name}.", you = "Kilősz {acc name}."],
+      spent = "A pálca kimerült.",
+      takeOff = [it = "{Actor} levesz {acc name}.", you = "Leveszel {acc name}."],
+      burnsUp = "{Item} elég.",
+      singed = [it = "{Item} elég {actor} zsákjában.", you = "{Item} elég a zsákodban!"],
+      corrodes = [it = "A sav marja {actor} felszerelését: {name}.", you = "A sav marja a felszerelésedet: {name}!"],
+      throw = [it = "{Actor} eldob {acc name}.", you = "Eldobsz {acc name}."],
+      turned = [it = "{Actor} eltérít {acc name}.", you = "Eltérítesz {acc name}."],
+      twoRings = "Már két gyűrűt viselsz: az egyiket le kell venned.",
+      use = [it = "{Actor} {verb} {acc name}.", you = "{you Verb} {acc name}."],
+      wasKnown = "Ez {item} volt.",
+      wear = [it = "{Actor} felvesz {acc name}.", you = "Felveszel {acc name}."],
+      wield = [it = "{Actor} kézbe vesz {acc name}.", you = "Kézbe veszel {acc name}."]
+    ],
+    look = [
+      remember = "Erre emlékszel: {name}.",
+      see = "Ezt látod: {name}.",
+      standing = "{on Ground} állsz.",
+      unseen = "Azt még nem láttad."
+    ],
+    magic = [
+      another = [it = "Megjelenik még egy: {name}!", you = ""],
+      appears = [it = "{Actor} megjelenik a semmiből.", you = "Máshol vagy."],
+      banished = [it = "{Actor} átsüllyed a padlón.", you = "A padló enged alattad."],
+      blinks = [it = "{Actor} elszökken.", you = "Máshol vagy."],
+      cleanse = [it = "{Actor} állapotai elmúltak.", you = "Az állapotaid elmúltak."],
+      dread = [it = "Rettegés hulláma árad szét {from actor}.", you = "Rettegés hulláma árad szét belőled."],
+      enchant = [it = "{Actor} felszerelése felizzik: {name}.", you = "Egy pillanatra felizzik nálad: {name}."],
+      gone = [it = "{Actor} eltűnt.", you = ""],
+      map = "A szint képe kirajzolódik az elmédben.",
+      pull = [it = "{Actor} közelebb rándul.", you = "Lerántanak a lábadról."],
+      push = [it = "{Actor} hátrarepül.", you = "Hátrarepülsz."],
+      unmoved = [it = "{Actor} meg sem moccan.", you = "Meg sem moccansz."],
+      nothing = [it = "{Actor} botja zúg az erőtől.", you = "Semmi sem történik: nincs nálad bot."],
+      recharge = [it = "{Actor} botja zúg az erőtől.", you = "A botod zúg az erőtől."],
+      reflect = [it = "{Actor} visszafordítja a sugarat.", you = "Visszafordítod a sugarat."],
+      sink = [it = "{Actor} átsüllyed a padlón.", you = "Átsüllyedsz a padlón."],
+      life = [it = "{Actor} életerősnek látszik.", you = "Elevenebbnek érzed magad, mint valaha."],
+      strength = [it = "{Actor} erősebbnek látszik.", you = "Erősebbnek érzed magad."],
+      studies = [it = "{Actor} tanulmányoz {acc item}.", you = ""],
+      waver = "Érzed, hogy az alakod megremeg, aztán megmarad."
+    ],
+    move = [
+      bolt = [it = "{Actor} {verb} egy {acc bolt}!", you = "{you Verb} egy {acc bolt}."],
+      byItself = "Ez a fogás magától működik: {move}.",
+      cannot = "Ezt nem tudod megtenni.",
+      done = [it = "{Actor} fogása: {verb}!", you = "Beveted ezt a fogást: {verb}."],
+      emptySlot = "Azon a helyen nincs fogás.",
+      full = "Már {slots} fogást használsz: előbb tegyél le egyet.",
+      howl = [heard = "Üvöltést hallasz.", it = "{Actor} felüvölt!", you = "Felüvöltesz."],
+      learn = [it = "{Actor} megtanulta ezt a fogást: {verb}.", you = "Megtanultad ezt a fogást, mert láttad: {verb}."],
+      lunge = [it = "{Actor} kitör!", you = "Kitörsz."],
+      noStaff = "Nincs botod, amit túltölthetnél.",
+      notThere = "Ott nem megy ez a fogás: {verb}.",
+      notYet = "Még nem megy újra ez a fogás: {verb}.",
+      instead = "Mostantól ezt használod: {move}, e helyett: {other}.",
+      off = "Már nem használod ezt: {move}.",
+      on = "Mostantól használod ezt: {move}.",
+      overcharge = [it = "{Actor} kicsikar a botjából egy {acc bolt}!", you = "Kicsikarsz a botodból egy {acc bolt}."],
+      steal = [it = "Elcsensz {acc name} {from actor}.", you = "{Attacker} kikap {acc name} a zsákodból!"],
+      unknown = "Azt a fogást nem ismered."
+    ],
+    mustBe = [its = "{Owner} tárgya ({kind}) csak ez lehet: {item}.", yours = "A te tárgyad ({kind}) csak ez lehet: {item}."],
+    pickUp = [
+      altar = "Az oltárán hagyod ezt: {name}. Lépj rá magad, ha el akarod venni.",
+      burdened = "Túl vagy terhelve.",
+      heavy = "Ezt már nem bírod el: {name}. Túl nehéz.",
+      hold = "Kézbe veszed.",
+      it = "{Actor} felvesz {acc name}.",
+      quiver = "A tegezedbe kerül.",
+      shoot = "Készenlétbe teszed.",
+      slow = "Otthagyod, mert lelassítana: {name}.",
+      wear = "Felveszed.",
+      you = "Mostantól nálad van: {item} ({place})."
+    ],
+    pilot = [
+      explored = "Itt nincs már mit felfedezni.",
+      hurt = "Súlyosan megsérültél: abbahagyod a harcot.",
+      lost = "Szem elől tévesztetted {acc target}."
+    ],
+    pricked = [
+      it = "{acc Actor} megszúrják a saját tüskéi.",
+      mine = [it = "{acc Actor} megszúrják a tüskéid.", you = ""],
+      you = "{Target} páncéljának tüskéi megszúrnak."
+    ],
+    recovered = [it = "{Actor} állapota elmúlt: {name}.", you = "Elmúlt az állapotod: {name}."],
+    runic = [
+      burden = [it = "", you = "Nehezebbnek érzed ezt: {name}."],
+      burn = [it = "{Actor} felszerelése lángra lobban: {name}!", you = "Lángra lobban rajtad: {name}!"],
+      reflect = [it = "{Actor} maga is megsérül.", you = "Te magad is megsérülsz."],
+      slain = [it = "{Actor} holtan esik össze.", you = ""],
+      slay = [it = "{Actor} holtan esik össze.", you = ""],
+      speed = [it = "{Actor} villámgyorsan üt.", you = "Villámgyorsan ütsz."]
+    ],
+    see = [many = "{count} {acc kinds} látsz.", one = "{acc Kind} látsz.", asleep = "alvó {kind}"],
+    shatters = "{Item} összetörik.",
+    threat = "Most nem: látod {acc monster}.",
+    trap = [
+      alarm = [
+        foot = [heard = "Csengőszót hallasz.", it = "{Actor} csapdába lép: megszólal egy csengő!", you = "Kattanás a lábad alatt: megszólal egy csengő!"],
+        lock = [heard = "Csengőszót hallasz.", it = "Kattanás a zárban: megszólal egy csengő!", you = "Kattanás a zárban: megszólal egy csengő!"]
+      ],
+      fall = [it = "Megnyílik a padló ez alatt: {actor}!", you = "Megnyílik a padló a lábad alatt!"],
+      fire = [
+        foot = [it = "{Actor} csapdába lép: lángok csapnak ki!", you = "Kattanás a lábad alatt: lángok csapnak ki!"],
+        lock = [it = "Kattanás a zárban: lángok csapnak ki!", you = "Kattanás a zárban: lángok csapnak ki!"]
+      ],
+      gas = [
+        foot = [it = "{Actor} csapdába lép: {gas} sziszeg ki!", you = "Kattanás a lábad alatt: {gas} sziszeg ki!"],
+        lock = [it = "Kattanás a zárban: {gas} sziszeg ki!", you = "Kattanás a zárban: {gas} sziszeg ki!"]
+      ]
+    ],
+    turnsInto = "{Monster} átváltozik: {breed} lesz belőle.",
+    wakes = "{Monster} felébred.",
+    walk = [
+      barricade = "Száraz fából rakott torlasz áll az útban: tűz vagy csákány tünteti el.",
+      burdened = "Túl sokat cipelsz ahhoz, hogy mozdulj.",
+      chasm = "Szakadék van az útban.",
+      chest = "Nyitott láda van az útban.",
+      corner = "Nincs hely megkerülni a sarkot.",
+      deep = "A víz túl mély.",
+      noStairs = "Itt nincs lépcső.",
+      something = "Valami van az útban.",
+      statue = "Szobor van az útban.",
+      shrub = "Bokor van az útban.",
+      stirs = "Valami megmozdul a víz alatt.",
+      herb = "Az útban áll egy növény: {herb}.",
+      table = "Asztal van az útban.",
+      trap = "Ott csapda van. Lépj újra arra, ha rá akarsz lépni.",
+      harm = "Ott nem biztonságos. Lépj újra arra, ha mégis mennél.",
+      wall = "Fal van az útban."
+    ],
+    dive = [
+      under = [it = "{Actor} a víz alá merül.", you = "A víz alá merülsz."],
+      up = [it = "{Actor} kiemelkedik a vízből!", you = "Kiemelkedsz a vízből."]
+    ],
+    water = [
+      douse = [it = "A víz eloltja {acc actor}.", you = "A víz elolt téged."],
+      rinse = [it = "A víz lemossa a savat {off actor}.", you = "A víz lemossa rólad a savat."],
+      drown = [it = "{Actor} elmerül a vízben!", you = "Elmerülsz a vízben!"],
+      flounder = [it = "{Actor} kapálózik a vízben.", you = "Úszol."],
+      swim = [it = "{Actor} a vízbe veti magát.", you = "Úszol."]
+    ],
+    welcome = "Üdv! Menj le {times} lépcsőn, hogy kijuss."
+  ]
+];
+
+return [texts = HU, grammar = GRAMMAR];
