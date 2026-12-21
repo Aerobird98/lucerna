@@ -5,6 +5,11 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.174.0 (2026-12-21)
+
+- Avernus in words is played with no picture, so it says and takes no numbers of cells any more. A look says how deep the hero is and what is on it, numbers what there is to go to (the creatures in sight, the things known to lie about, the stairs once known, and the doors, chests and altars in sight) and says how far each way is free, and where it goes on into the unknown. A cell is typed as such a number or as a way and its steps (`travel e 6`, `open n`); two numbers are no cell now. A way alone is a step, an empty line the last command again; `what` tells of a cell and `moves` lists the moves known. After a command only what is not as it was last told is written.
+- The world of Avernus has the layer `shut`: where the tile known takes no step.
+
 ## 0.173.4 (2026-12-21)
 
 - The program builds in Termux, on the phone itself: `CMakeLists.txt` took every Android system for the app's build and made `libmain.so` there, with no `lucerna` to run. The app's build is told by `LUCERNA_APK` now, which Gradle sets (in the code too, in place of the platform's own mark), and Termux builds the program as a desktop does, with its SDL3 package ([building](docs/building.md#in-termux)). A check builds it in Termux's container, for both kinds of processor, and plays a game in words there.

@@ -97,19 +97,27 @@ what is said and what is around is written after it.
 
 ```
 You see a rat.
-You are at 35, 47, with 40 of 40 life.
+Depth 1 of 8. You have 40 of 40 life.
 1: The rat is 3 west.
-The way is open to n, s, w.
+2: A closed door is 5 north.
+Free ways: north 4; south 2; west 6 and on into the unknown.
 fight 1
 You hit the rat.
 ```
 
-A thing seen has a number, by which a line names its cell (`fight 1`,
-`travel 2`, `throw 0 1`, `use 3 at 1`); two numbers are a cell as the
-map counts them. `help` lists what can be said now, `pack` what is
-carried (by the numbers of its places), `look` says what is around again,
-`language` goes on to the next language (and keeps the choice, as the
-menu of the screens does) and `quit` keeps the game and leaves. The words are texts of the language
+It is played with no picture at all, so nothing said and nothing typed
+has the numbers of a cell in it. What there is to go to has a number: the
+creatures in sight, the things known to lie about, the stairs once known
+and the doors, chests and altars in sight. A line names a cell by that
+number (`fight 1`, `travel 2`, `throw 0 1`, `use 3 at 1`) or by a way and
+its steps (`open n`, `travel e 6`). A way alone is a step that way (`e`),
+and an empty line is the last command again. After a command only what is
+not as it was last told is written. `help` lists what can be said now,
+`look` says all that is around again, `what 1` what the hero knows of a
+cell, `pack` what is carried (by the numbers of its places), `moves` the
+moves known, `language` goes on to the next language (and keeps the
+choice, as the menu of the screens does) and `quit` keeps the game and
+leaves. The words are texts of the language
 (`prose` in `languages/english.nox`), so another language types its own. A program
 can play it as well as a person: `words.play` takes the lines from
 anywhere, and the tests do (`prose_test.nox`).
@@ -207,7 +215,7 @@ holds the tests and what they go by.
 | `core/deeds.nox` | What a game may be remembered for (`DEEDS`): each the event it is done at and a condition, or a count and how much it must come to. A new deed is an entry and its two texts. |
 | `core/numbers.nox` | A game and all games in numbers (`NUMBERS`): each read from the counts of what happened (`events.COUNTS`). A new number is an entry and its text. |
 | `outputs/sounds.nox`, `sounds/` | What is heard for what happens, and the sound files. |
-| `outputs/prose.nox` | The game in words: what was said and what the hero knows of around it as sentences, and the commands as lines (`walk e`, `use 2 at 12 4`, `fight 1` for the first thing a look named). It reads the game's world alone; the tests play in it, to prove that the world says all of the game. |
+| `outputs/prose.nox` | The game in words: what was said and what the hero knows of around it as sentences, and the commands as lines (`walk e`, `travel e 6`, `fight 1` for the first thing a look named), with no cell's numbers in either. It reads the game's world alone; the tests play in it, to prove that the world says all of the game. |
 | `play/words.nox`, `text.nox` | The game played in words (`lucerna games/avernus --text`): the lines read are commands as `outputs/prose.nox` takes them, the game plays until it waits again, and what was said and what is around is written. `text.nox` is what the engine runs for it, in place of `main.nox`. |
 | `outputs/saver.nox` | What keeps the game between two runs: it hears what happens and writes the files of the store (the saved game, the games gone by, the deeds and the numbers). |
 | `play/session.nox` | A game as it is played: the game, what the hero knows of it, the commands it takes, and its life (begun, taken up again, watched again, gone back in). `main.nox` and the tests of the game in words each have one. |

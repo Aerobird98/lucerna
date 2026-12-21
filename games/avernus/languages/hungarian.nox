@@ -1072,13 +1072,18 @@ def HU = [
   // The game in words. What is typed (a way, a command, the words of a
   // line) may be typed without its accents (prose.meant).
   prose = [
-    here = "Itt vagy: {x}, {y}; életed {hp} a {maxHp}-ból.",
+    here = "{depth}. szint, összesen {depths}. Életed: {hp}/{maxHp}.",
+    state = "Rajtad: {state}.",
+    burdened = "teher",
+    swimming = "víz",
     nobody = "Nincs, aki lehetnél.",
     numbered = "{number}: {line}",
     thing = "{Name} {steps} lépésre van {way}.",
     sleeps = "{Name} {steps} lépésre alszik {way}.",
     under = "{Name} itt van.",
-    ways = "Szabad az út erre: {ways}.",
+    ways = "Szabad út: {ways}.",
+    reach = "{way} {steps}",
+    dark = "{way} {steps}, azon túl ismeretlen",
     shut = "Nincs kiút.",
     empty = "Nem cipelsz semmit.",
     carried = "{number}: {name}",
@@ -1088,8 +1093,8 @@ def HU = [
     closed = "Most semmit sem lehet tenni.",
     said = "Így kell mondani: {line}.",
     takes = [
-      dx = "irány", dy = "", careful = "", x = "x", y = "y", slot = "hely", key = "név", strength = "erő",
-      target = "[ide x y | ezen hely]", instead = "[helyette]"
+      dx = "irány", dy = "", careful = "", x = "hová", y = "", slot = "hely", key = "név", strength = "erő",
+      target = "[ide hová | ezen hely]", instead = "[helyette]"
     ],
     way = [
       n = "északra", ne = "északkeletre", e = "keletre", se = "délkeletre", s = "délre", sw = "délnyugatra", w = "nyugatra", nw = "északnyugatra",
@@ -1101,8 +1106,12 @@ def HU = [
       stop = "állj", explore = "feltár", auto = "robot", recover = "gyógyul", run = "fut", travel = "odamegy", stairs = "lépcső", fight = "harc"
     ],
     word = [at = "ide", on = "ezen"],
-    ask = [look = "néz", pack = "zsák", help = "súgó", language = "nyelv", quit = "kilép"],
-    help = "Ezek egyikét mondhatod: {lines}. Egy hely két szám, vagy egy látott dolog száma.",
+    ask = [look = "néz", what = "mi", pack = "zsák", moves = "fogások", help = "súgó", language = "nyelv", quit = "kilép"],
+    help = "Ezek egyikét mondhatod: {lines}. A hová annak a száma, amit a néz megnevezett, vagy egy irány és a lépések száma (k 3). Egy irány magában egy lépés, az üres sor pedig megismétli az előzőt." ,
+    whatTakes = "Így kell mondani: mi hová.",
+    move = "{key}: {name}. {about}",
+    moveWaits = "{key}: {name}, {wait} kör múlva kész. {about}",
+    noMoves = "Nem ismersz fogást.",
     won = "Győztél.",
     over = "A játéknak vége.",
     left = "A játék el van mentve."

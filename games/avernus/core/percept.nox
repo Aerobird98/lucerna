@@ -31,6 +31,7 @@
 //            or one felt from afar (`seen` false)
 //            [kind = "hero", hp, maxHp]: the hero, while alive
 //            solid   1 where the tile known stops a look
+//            shut    1 where the tile known takes no step
 //   facts    dreaming   the hero sees things
 //            swimming   the hero is under the water
 //            hero       [x, y] of the hero, or nil with none
@@ -390,6 +391,7 @@ class Percept {
     var gas = w->layer("gas");
     var volume = w->layer("volume");
     var solid = w->layer("solid");
+    var shut = w->layer("shut");
     var remembered = map.remembered;
     var kinds = map.tiles;
     var width = map.width;
@@ -399,6 +401,7 @@ class Percept {
         var kind = kinds->get(x, y);
         tile->set(x, y, tiled[kind]);
         if level.solid(kind) { solid->set(x, y, 1); }
+        if level.solid(kind) or level.blocked(kind) { shut->set(x, y, 1); }
         var i = y * width + x;
         if kind == level.TRAP {
           if map.traps[i] != nil { trap->set(x, y, w->number(map.traps[i])); }
