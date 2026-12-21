@@ -342,7 +342,8 @@ class Make {
   fun perform(self, game, actor) {
     var move = MOVES[self.key];
     if self.key == nil { return turn.fail(texts.line("message.move.emptySlot", [=])); }
-    if move == nil or not (self.key in actor.slots) { return turn.fail(texts.line("message.move.cannot", [=])); }
+    if move == nil { return turn.fail(texts.line("message.move.cannot", [=])); }
+    if not (self.key in actor.slots) { return turn.fail(texts.line("message.move.unready", [move = texts.name(move)])); }
     if move.when != "sees" { return turn.fail(texts.line("message.move.byItself", [move = texts.name(move)])); }
     if not ready(actor, self.key) { return turn.fail(texts.line("message.move.notYet", [verb = texts.word(move, "verb")])); }
     var action = nil;
