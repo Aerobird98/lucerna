@@ -123,10 +123,17 @@ fun title() {
 // the commands open, and what the view is asked.
 ASKED.help = fun(told, current, rest, view) {
   if not view.playing { return title()[1:]; }
+  var way = texts.get("prose.way.s");
+  var look = texts.get("prose.ask.look");
+  var asked = (for name, answer in ASKED { texts.get("prose.ask.%(name)") }) .. [texts.get("prose.ask.quit")];
   return [
+    texts.fill("prose.helpStep", [way = way, short = texts.get("prose.short.s")]),
+    texts.fill("prose.helpGo", [look = look, travel = texts.get("prose.command.travel"), fight = texts.get("prose.command.fight")]),
+    texts.fill("prose.helpOn", [explore = texts.get("prose.command.explore"), stairs = texts.get("prose.command.stairs"), descend = texts.get("prose.command.descend")]),
+    texts.get("prose.helpShort"),
     texts.fill("prose.help", [lines = told->offers()->join(", ")]),
-    texts.fill("prose.helpView", [lines = ((for name, answer in ASKED { texts.get("prose.ask.%(name)") }) .. [texts.get("prose.ask.quit")])->join(", ")]), texts.get("prose.helpWhere"),
-    texts.get("prose.helpShort")
+    texts.fill("prose.helpWhere", [look = look]),
+    texts.fill("prose.helpView", [lines = asked->join(", ")])
   ];
 };
 
@@ -184,9 +191,9 @@ fun play(current, hear, say) {
       continue;
     }
     last = line;
-    // With nothing said and nothing new, how the hero is.
+    // With nothing said and nothing new, that is said.
     var lines = settle() .. told->news();
-    show((if #lines == 0 { told->look()[:1] } else { lines }) .. ending());
+    show((if #lines == 0 { [texts.get("prose.same")] } else { lines }) .. ending());
   }
 }
 

@@ -117,7 +117,7 @@ grows). The room the hero stands in is said by its size, or that it is a
 passage, and the room's ways out have numbers too. A step into harm that is known is asked about once, as on the
 screens: the same step again takes it. A line names a cell by that
 number (`fight 1`, `travel 2`, `throw 0 1`, `use 3 at 1`) or by a way and
-its steps (`open n`, `travel e 6`). A way alone is a step that way (`e`),
+its steps (`open n`, `travel e 6`). A way is typed as a look says it or by its short name (`south`, `s`). A way alone is a step that way, with its steps a walk that far (`south 3`), refused where the way is not known to be free that far,
 and an empty line is the last command again. After a command only what is
 not as it was last told is written; what the place is like and what is
 heard near (fire, water) are said with it. A game that has ended is told
