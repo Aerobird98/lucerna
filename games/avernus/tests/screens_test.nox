@@ -11,6 +11,10 @@ import outputs.ui;
 import core.stats;
 import core.items;
 import core.moves;
+import outputs.looks;
+import languages.english;
+import languages.hungarian;
+import utf8;
 
 // The grids, for both inputs: the smallest of each shape, a cell more
 // and a cell fewer, squares, and the wide and tall ones of real screens.
@@ -173,4 +177,38 @@ fun testEveryCommandOfTheHandHasANameThatFitsItsButton() {
     texts.use("en");
     assert(#long == 0, "in %(name), longer than %(room): %(long)");
   }
+}
+
+// A sign and a letter never share a character: the screen draws a
+// letter the font has no cell for in the cell of another character
+// (looks.LETTERS), and would draw it in the sign's place too. So no sign
+// of the looks or of a command is a letter any language writes with, or
+// one the screen is told to draw otherwise.
+fun testNoSignIsALetter() {
+  var letters = [=];
+  var read = nil;
+  read = fun(entry, found) {
+    if type(entry) == "string" {
+      found(entry);
+    } else if type(entry) == "list" or type(entry) == "map" {
+      for key, inner in entry { read(inner, found); }
+    }
+  };
+  for language in [english, hungarian] {
+    read(language.texts, fun(text) {
+      for letter in utf8.chars(text) { if letter > "~" { letters[letter] = true; } }
+    });
+  }
+  for pair in looks.LETTERS { letters[pair[0]] = true; }
+  var shared = [];
+  var sign = fun(text) {
+    if utf8.len(text) == 1 and letters[text] == true and not (text in shared) { shared->push(text); }
+  };
+  for name in ["TILES", "DECOR", "TRAPS", "BREEDS", "ITEMS", "CATEGORIES", "CONDITIONS", "GASES", "BOLTS"] { read(looks[name], sign); }
+  var played = table();
+  for input in ["keys", "finger"] {
+    ui.lay(input, GRIDS[input][0][0], GRIDS[input][0][1]);
+    for command in ui.sideCommands(played->world()) { read(command[2], sign); }
+  }
+  assert(#shared == 0, "signs that are letters too: %(shared)");
 }

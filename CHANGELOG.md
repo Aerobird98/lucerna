@@ -5,6 +5,10 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.172.3 (2026-12-21)
+
+- Avernus, fixed: since 0.167.0 seven signs were drawn as accented letters, in every language: old bones showed as "ü", a nettle as "é", a pick, a mace, knives, spears and javelins and leather armour as "ó", "ú", "á", "í" and "ö", and the throw command's picture as "á". Those signs stood in the font's cells of these letters, and the screen was told to draw the letters there. Now a letter the code page has a cell for is drawn into that cell and needs no telling, the signs have cells of their own (`art/tiles.py` `MOVED`), and only the letters with no cell (ő, ű and the capitals) are told to the screen. A test holds it: no sign of the looks or of a command is a letter that a language writes with. `tests/screens.txt` is written anew (the signs have other characters).
+
 ## 0.172.2 (2026-12-21)
 
 - Avernus in Hungarian: exploring is "feltár" everywhere, not only on the button of the hand: in the help, as the word typed in the game in words, and in what the game says when nothing is left to explore. One word for one thing.
