@@ -91,8 +91,10 @@ version of its rules) ends there, with a message.
 lucerna games/avernus --text
 ```
 
-plays the game on the console with no window: the saved game is taken up
-(the same one the window plays), a line typed is what the hero does, and
+plays the game on the console with no window. It begins at the title, as
+the window does: `continue` goes on with the saved game (the same one the
+window plays), `new` begins one, and `title` comes back there from a
+game, which is kept. In a game a line typed is what the hero does, and
 what is said and what is around is written after it.
 
 ```
