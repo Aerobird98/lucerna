@@ -190,25 +190,44 @@ fun deeds(menu, x, y, width, feats, mine) {
   widgets.list(menu, x, y, width, texts.fill("title.deedsDone", [done = done, all = #feats]), nil, entries, nil);
 }
 
-// Numbers: `groups` of rows (numbers.groups), a row [name, now, all]
-// with the name a line and a number that is nil left out; `game` says
-// whether there is a game at hand, whose numbers are a column of their
-// own before those of all games. The numbers stand first, so that a
-// long name goes on under itself.
+// Numbers: `groups` of rows (numbers.groups): first the groups, a line
+// each, and one of them opened (menu.group, its place among them) is
+// its rows, a row [name, now, all] with the name a line and a number
+// that is nil left out; `game` says whether there is a game at hand,
+// whose numbers are a column of their own before those of all games. A
+// name stands at the left and its numbers at the right edge, in
+// columns; a name too long for the room left of them goes on under
+// itself, a cell in, so a row reads the same on every grid.
 fun numbers(menu, x, y, width, groups, game) {
-  var padded = fun(value, room) {
-    var text = if value == nil { "" } else { "%(value)" };
+  if menu.group == nil {
+    widgets.list(menu, x, y, width, texts.get("numbers.title"), nil, for group in groups { [texts.say(group.title), true] }, nil);
+    return;
+  }
+  var padded = fun(text, room) {
     for texts.wide(text) < room { text = " " .. text; }
     return text;
   };
-  var now = if game { math.max(5, texts.wide(texts.get("numbers.now"))) } else { 0 };
+  var shown = fun(value) { return if value == nil { "" } else { "%(value)" }; };
+  var now = if game { math.max(5, texts.wide(texts.get("numbers.now")) + 1) } else { 0 };
   var all = math.max(6, texts.wide(texts.get("numbers.all")) + 1);
-  var row = fun(first, second, name) { return (if game { padded(first, now) } else { "" }) .. padded(second, all) .. "  " .. name; };
-  var lines = [[texts.get("numbers.title"), palette.white], [row(texts.get("numbers.now"), texts.get("numbers.all"), ""), palette.grey2]];
-  for group in groups {
-    lines ..= [["", nil], [texts.say(group.title), palette.grey4]];
-    for one in group.rows { lines->push([row(one.now, one.all, texts.say(one.name)), palette.grey3]); }
-  }
+  var room = width - now - all;
+  var lines = [];
+  var row = fun(name, first, second, color) {
+    var parts = if name == "" { [""] } else { widgets.wrap(name, room - 1) };
+    for i, part in parts {
+      var text = if i == 0 { part } else { " " .. part };
+      if i == 0 {
+        for texts.wide(text) < room { text ..= " "; }
+        text ..= (if game { padded(shown(first), now) } else { "" }) .. padded(shown(second), all);
+      }
+      lines->push([text, color]);
+    }
+  };
+  var group = groups[menu.group];
+  lines->push([texts.say(group.title), palette.white]);
+  row("", texts.get("numbers.now"), texts.get("numbers.all"), palette.grey2);
+  lines->push(["", nil]);
+  for one in group.rows { row(texts.capital(texts.say(one.name)), one.now, one.all, palette.grey4); }
   widgets.box(x, y, width, lines, menu, nil);
 }
 
@@ -305,18 +324,24 @@ fun controls(menu, x, y, width) {
     widgets.box(x, y, width, lines, menu, nil);
     return;
   }
-  var lines = [[texts.get("controls.title"), palette.white], ["", nil]];
-  for context, commands in bindings.DEFAULTS.keys {
-    lines ..= [["", nil], [texts.get("controls.%(context).title"), palette.grey2]];
-    for command, press in commands {
-      if not bindings.free(with, context, command) { continue; }
-      var name = commandName(context, command);
-      var mouse = bindings.press("mouse", context, command);
-      if mouse != nil and with == "keys" { name = texts.fill("controls.also", [name = name, press = texts.get("controls.%(mouse)")]); }
-      lines->push([name, palette.grey4, "%(CONTROL)%(context).%(command)", widgets.hinted(context, command, nil), true]);
-    }
+  // Where a press comes: a line each, and one of them opened is the list
+  // of its commands (menu.context).
+  if menu.context == nil {
+    var lines = [[texts.get("controls.title"), palette.white], ["", nil]];
+    for context, commands in bindings.DEFAULTS.keys { lines->push([texts.get("controls.%(context).title"), palette.grey4, CONTROL .. context, ["", nil, nil], true]); }
+    lines ..= [["", nil], [texts.get("controls.reset"), palette.grey4, CONTROL, ["", nil, nil]]];
+    widgets.box(x, y, width, lines, menu, nil);
+    return;
   }
-  lines ..= [["", nil], [texts.get("controls.reset"), palette.grey4, CONTROL, ["", nil, nil]]];
+  var context = menu.context;
+  var lines = [[texts.get("controls.%(context).title"), palette.white], ["", nil]];
+  for command, press in bindings.DEFAULTS.keys[context] {
+    if not bindings.free(with, context, command) { continue; }
+    var name = commandName(context, command);
+    var mouse = bindings.press("mouse", context, command);
+    if mouse != nil and with == "keys" { name = texts.fill("controls.also", [name = name, press = texts.get("controls.%(mouse)")]); }
+    lines->push([name, palette.grey4, "%(CONTROL)%(context).%(command)", widgets.hinted(context, command, nil), true]);
+  }
   widgets.box(x, y, width, lines, menu, nil);
 }
 

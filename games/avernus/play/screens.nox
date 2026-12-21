@@ -349,7 +349,12 @@ def SCREENS = [
     var where = spot(at);
     ui.deeds(menu, where.x, where.y, where.width, saver.deeds(), if menu.from == "title" { nil } else { now().facts.deeds });
   }],
-  numbers = [back = whence, key = fun(name) { return; }, draw = fun(at) {
+  numbers = [back = fun() {
+    if menu.group == nil { whence(); } else { menu = [mode = "numbers", from = menu.from, page = 0]; }
+  }, key = fun(name) {
+    var i = widgets.picked(name);
+    if menu.group == nil and i != nil { menu = [mode = "numbers", from = menu.from, group = i, page = 0]; }
+  }, draw = fun(at) {
     var where = spot(at);
     ui.numbers(menu, where.x, where.y, where.width, current->numbers(menu.from != "title"), menu.from != "title");
   }],
@@ -403,14 +408,21 @@ def SCREENS = [
     menu = nil;
     press(widgets.DO .. command);
   }, draw = fun(at) { ui.helpScreen(menu, at.left, at.top, at.width); }],
-  // What is pressed for what: a line chosen takes the next press (see
-  // key, below), and the last line brings back the layout as it came.
-  controls = [back = "pause", key = fun(name) {
+  // What is pressed for what: first where a press comes, a line each,
+  // and a last line that brings back the layout as it came; one of them
+  // chosen is the list of its commands (menu.context), where a line
+  // chosen takes the next press (see key, below).
+  controls = [back = fun() { menu = if menu.context == nil { [mode = "pause", page = menu.page] } else { [mode = "controls", page = 0] }; }, key = fun(name) {
     if name == ui.CONTROL {
       bindings.reset();
     } else if name->find(ui.CONTROL) == 0 {
-      menu.taking = name[#ui.CONTROL:]->split(".");
-      menu.why = nil;
+      var chosen = name[#ui.CONTROL:]->split(".");
+      if #chosen == 1 {
+        menu = [mode = "controls", context = chosen[0], page = 0];
+      } else {
+        menu.taking = chosen;
+        menu.why = nil;
+      }
     }
   }, draw = fun(at) { ui.controls(menu, at.left, at.top, at.width); }],
   // What the hero knows of the kinds of things, and one of them.

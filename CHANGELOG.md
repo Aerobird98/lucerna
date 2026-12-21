@@ -5,6 +5,11 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.173.3 (2026-12-21)
+
+- Avernus: no screen has titles of groups among its lines any more. The two that had them are a list first, a line for each group, and a line chosen opens the list of that group, as the pack opens a thing: the numbers (games, fights, things, the dungeon, the monsters killed: `menu.group`) and the keys and buttons (walking, on the map, in a screen, aiming, in a replay: `menu.context`); back leads to the list again.
+- Avernus: the numbers read the same on every grid. A name stands at the left and its numbers in columns at the right edge of the screen; a name too long for the room left of them goes on under itself, a cell in. Before, the numbers stood first and a row that did not fit was broken through its name, which on a phone held upright left the columns unreadable. A test holds the columns on every grid, for both inputs, in every language. `tests/screens.txt` is written anew.
+
 ## 0.173.2 (2026-12-21)
 
 - Avernus: the interface is four files, each over the ones before it: `outputs/layout.nox` (how the screen is shared out: `INPUTS`, `COMMANDS`, `FRAME`, `lay`, `room`, the device), `outputs/widgets.nox` (hints, lines to choose, the mouse and the focus, `box`, `list`, `card`), `outputs/side.nox` (the parts around the map and the commands) and `outputs/ui.nox` (the screens, 464 lines of 1449). What pointing at the map does (`go`, `aim`, `look`, `throwAt`, `useMove`) is `play/pointing.nox`: it plays by the session it is given and keeps nothing, so `throwAt` says whether the aiming is over and `useMove` gives the aiming it opens. Nothing plays or looks otherwise.

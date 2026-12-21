@@ -68,7 +68,11 @@ def SCENES = [
   ["deeds", "deeds", fun(played) { press(["d"]); }],
   ["deed", "deed", fun(played) { press(["enter"]); }],
   ["numbers", "numbers", fun(played) { press(["escape", "escape", "u"]); }],
-  ["seed", "seed", fun(played) { press(["escape", "n"]); }],
+  ["numbers of the games", "numbers", fun(played) {
+    press(["a"]);
+    assert(screens.front().group == 0, "the first line is not the first group: %(screens.front())");
+  }],
+  ["seed", "seed", fun(played) { press(["escape", "escape", "n"]); }],
   ["map", nil, fun(played) { screens.show(nil); }],
   ["restoring", nil, fun(played) {
     // As long a game as the text has room to count.
@@ -100,8 +104,16 @@ def SCENES = [
   ["pause", "pause", fun(played) { press(["escape", "do:menu"]); }],
   ["sound", "sound", fun(played) { press(["s"]); }],
   ["controls", "controls", fun(played) { press(["escape", "c"]); }],
+  ["controls of the map", "controls", fun(played) {
+    press(["down", "enter"]);
+    assert(screens.front().context == "map", "the second line is not the map's: %(screens.front())");
+  }],
   ["taking", "controls", fun(played) { press(["enter"]); }],
   ["taken", "controls", fun(played) { press(["escape"]); }],
+  ["controls again", "controls", fun(played) {
+    press(["escape"]);
+    assert(screens.front().context == nil, "back from a list of controls is not the list of them");
+  }],
   // The deeds and the numbers of a game: one done, one on its way.
   ["deeds in a game", "deeds", fun(played) {
     played.game.deeds->push("halfway");
@@ -112,6 +124,11 @@ def SCENES = [
   }],
   ["deed in a game", "deed", fun(played) { press(["enter"]); }],
   ["numbers in a game", "numbers", fun(played) { press(["escape", "escape", "u"]); }],
+  ["numbers of the fights", "numbers", fun(played) { press(["b"]); }],
+  ["numbers again", "numbers", fun(played) {
+    press(["escape"]);
+    assert(screens.front().group == nil, "back from a group of numbers is not the list of them");
+  }],
   ["replays", "replays", fun(played) { screens.show([mode = "replays", cursor = 0]); }],
   ["ending", "ending", fun(played) {
     screens.show(nil);
@@ -213,4 +230,40 @@ fun testNoSignIsALetter() {
     for command in side.sideCommands(played->world()) { read(command[2], sign); }
   }
   assert(#shared == 0, "signs that are letters too: %(shared)");
+}
+
+// The numbers of a group stand in columns at the right edge of their
+// screen on every grid, in every language: each row that has a number
+// ends where the others do, however its name is broken.
+fun testNumbersStandInColumnsOnEveryGrid() {
+  for name in texts.LANGUAGES {
+    texts.use(name);
+    for input, sizes in GRIDS {
+      for size in sizes {
+        grid = size;
+        arrange(input, true);
+        var played = table();
+        screens.begin(played, sights.Sights(played.known.world), [arrange = arrange, resized = fun() { return; }, size = fun() { return nil; }], true);
+        screens.show(nil);
+        played.game->count("dies/rat/hero");
+        played.game.loop.acts += 1;
+        press(["do:menu", "u", "b"]);
+        assert(screens.front() != nil and screens.front().mode == "numbers" and screens.front().group == 1, "the numbers of the fights are not in front");
+        var frame = layout.FRAME;
+        var at = layout.room();
+        var edge = nil;
+        var rows = 0;
+        for y in range(frame.rows) {
+          var last = nil;
+          for x in range(at.left, at.left + at.width) { if (screen.get(x, y) or " ") != " " { last = x; } }
+          if last == nil or "0123456789"->find(screen.get(last, y)) == nil { continue; }
+          rows += 1;
+          if edge == nil { edge = last; }
+          assert(last == edge, "in %(name) for %(input) on %(size): row %(y) ends at %(last), others at %(edge)");
+        }
+        assert(rows > 3, "in %(name) for %(input) on %(size): %(rows) rows of numbers");
+      }
+    }
+  }
+  texts.use("en");
 }
