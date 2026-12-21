@@ -5,6 +5,14 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.170.0 (2026-12-21)
+
+- Engine: `lucerna GAME --text` plays a game in words. It opens no window and runs the game's `text.nox` in place of `main.nox`; the script reads the lines typed (`read`) and prints, until it ends. The console is in UTF-8 on Windows too, and a line printed is seen at once by a program that reads them. `lucerna check` looks at `text.nox` as well.
+- Avernus: it can be played so (`text.nox`, `telling.nox`): the saved game is taken up, a line is a command of the game, and after it what was said and what is around is written. `help`, `pack`, `look` and `quit` are the view's own words.
+- Avernus: a look numbers the things seen, and a line may say a cell by the number of the thing on it (`fight 1`, `travel 2`, `throw 0 1`, `use 3 at 1`). Two numbers are still a cell as the map counts them, which is what the tests say.
+- Avernus: the words typed are texts of the language (`prose.command`, `prose.short` for the ways, `prose.word`, `prose.ask`), and so is how a command is shown to take its values (`walk way`, not `walk dx dy careful`).
+- Avernus: `Session.through` plays the game until it waits for the player again (what the hero does by itself is done in one): a frame of a player that shows none. The tests of the game in words use it in place of a loop of their own. `Session.world` is the world before any game is.
+
 ## 0.169.0 (2026-12-21)
 
 - Avernus: what the game knows carries no words of any language. The facts and the things of its world (names, what a thing is about, what was said, what is on a cell, what ended the game) are lines: the key of a text with its values. A reader puts them into words when it reads: the interface once for each state of the world and each language (`texts.words`, kept by `World.read`), the text view as its own sentences ask. Before, sixteen fields held ready English and a cache of them beside. The world says the same in every language now, so its hash does too, and a language changed in the middle of a game rewords all there is to read.

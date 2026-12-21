@@ -10,7 +10,7 @@
 # finds it (MSYS2 has mingw-w64-ucrt-x86_64-sdl3) and downloaded and built
 # otherwise.
 cmake_minimum_required(VERSION 3.24)
-project(lucerna VERSION 0.169.0 LANGUAGES C CXX)
+project(lucerna VERSION 0.170.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -249,6 +249,11 @@ if(LUCERNA_BUILD_TESTS)
                 list(APPEND LUCERNA_SAVE_TESTS save_${gameName}_${name})
             endif()
         endforeach()
+        # The game played in words, by the lines of a file (--text).
+        add_test(NAME text_avernus
+                 COMMAND ${CMAKE_COMMAND} -DLUCERNA=$<TARGET_FILE:lucerna> -DGAME=${CMAKE_CURRENT_SOURCE_DIR}/games/avernus
+                         -DLINES=${CMAKE_CURRENT_SOURCE_DIR}/tests/text/avernus.txt -DSTORE=${CMAKE_CURRENT_BINARY_DIR}/text-store
+                         "-DSAYS=The game is kept." -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/text.cmake)
         add_test(NAME pack_avernus COMMAND lucerna pack ${CMAKE_CURRENT_SOURCE_DIR}/games/avernus ${CMAKE_CURRENT_BINARY_DIR}/avernus.lucerna)
         add_test(NAME smoke_package COMMAND lucerna ${CMAKE_CURRENT_BINARY_DIR}/avernus.lucerna --frames 5 --store ${CMAKE_CURRENT_BINARY_DIR}/store)
         add_test(NAME fuse_avernus COMMAND lucerna fuse ${CMAKE_CURRENT_BINARY_DIR}/avernus.lucerna ${CMAKE_CURRENT_BINARY_DIR}/avernus${CMAKE_EXECUTABLE_SUFFIX})

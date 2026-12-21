@@ -85,6 +85,34 @@ with (a saved game restored, or a jump of the replay), the map waits
 behind how far it has got. A replay that stops fitting the game (another
 version of its rules) ends there, with a message.
 
+### In words
+
+```
+lucerna games/avernus --text
+```
+
+plays the game on the console with no window: the saved game is taken up
+(the same one the window plays), a line typed is what the hero does, and
+what is said and what is around is written after it.
+
+```
+You see a rat.
+You are at 35, 47, with 40 of 40 life.
+1: The rat is 3 west.
+The way is open to n, s, w.
+fight 1
+You hit the rat.
+```
+
+A thing seen has a number, by which a line names its cell (`fight 1`,
+`travel 2`, `throw 0 1`, `use 3 at 1`); two numbers are a cell as the
+map counts them. `help` lists what can be said now, `pack` what is
+carried (by the numbers of its places), `look` says what is around again
+and `quit` keeps the game and leaves. The words are texts of the language
+(`prose` in `texts.nox`), so another language types its own. A program
+can play it as well as a person: `telling.play` takes the lines from
+anywhere, and the tests do (`prose_test.nox`).
+
 ## What is in the dungeon
 
 - **Monsters** of about a dozen kinds, from rats and bats to trolls, eels and
@@ -168,7 +196,8 @@ The rest of this README is for reading and changing the game.
 | `deeds.nox` | What a game may be remembered for (`DEEDS`): each the event it is done at and a condition, or a count and how much it must come to. A new deed is an entry and its two texts. |
 | `numbers.nox` | A game and all games in numbers (`NUMBERS`): each read from the counts of what happened (`events.COUNTS`). A new number is an entry and its text. |
 | `sounds.nox`, `sounds/` | What is heard for what happens, and the sound files. |
-| `prose.nox` | The game in words: what was said and what the hero knows of around it as sentences, and the commands as lines (`walk e`, `use 2 at 12 4`). It reads the game's world alone; the tests play in it, to prove that the world says all of the game. |
+| `prose.nox` | The game in words: what was said and what the hero knows of around it as sentences, and the commands as lines (`walk e`, `use 2 at 12 4`, `fight 1` for the first thing a look named). It reads the game's world alone; the tests play in it, to prove that the world says all of the game. |
+| `telling.nox`, `text.nox` | The game played in words (`lucerna games/avernus --text`): the lines read are commands as `prose.nox` takes them, the game plays until it waits again, and what was said and what is around is written. `text.nox` is what the engine runs for it, in place of `main.nox`. |
 | `saver.nox` | What keeps the game between two runs: it hears what happens and writes the files of the store (the saved game, the games gone by, the deeds and the numbers). |
 | `session.nox` | A game as it is played: the game, what the hero knows of it, the commands it takes, and its life (begun, taken up again, watched again, gone back in). `main.nox` and the tests of the game in words each have one. |
 | `settings.nox` | The player's choices (layout, size, sound, music, language, keys and buttons), kept between runs in one file of the store, `avernus.settings`. |
