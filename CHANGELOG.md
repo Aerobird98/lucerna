@@ -5,6 +5,10 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.182.0 (2026-12-21)
+
+- Avernus: a press or a click while the hero goes by itself (exploring, the autopilot, a walk, a fight) stops it and does no more. It used to stop it and then do what the press says as well, so the key of the autopilot set it going again at once, and a way pressed to stop took a step. The screens of the monkey's runs are written anew.
+
 ## 0.181.0 (2026-12-21)
 
 - Avernus in words: a hero that plays by itself (`auto`) gives the word back as soon as what was said has gone quiet (a fight is over, a door opened, a creature came into sight) in place of playing on for hundreds of lines; an empty line goes on with it. The rules and the screens are as they were (`Session.through` takes how many lines wait to be read).

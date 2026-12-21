@@ -17,7 +17,11 @@ fun go(session, mx, my) {
   if not session->state().able { return; }
   var hero = session->place().facts.hero;
   var send = fun(name, values) { session->send(name, values); };
-  send("stop", []);  // It stops any autopilot.
+  // While the hero goes by itself it only stops it, as a press does.
+  if session->state().piloted {
+    send("stop", []);
+    return;
+  }
   if mx == hero.x and my == hero.y {
     send(if onStairs(session->now()) { "descend" } else { "rest" }, []);
     return;

@@ -171,6 +171,31 @@ fun everyScreen() {
 
 fun testEveryScreenFitsEveryGrid() { everyScreen(); }
 
+// A press while the hero goes by itself stops it and does no more: the
+// key of the autopilot does not set it going again.
+fun testAPressWhileTheHeroGoesByItselfOnlyStopsIt() {
+  grid = [80, 34];
+  arrange("keys", true);
+  var played = session.Session();
+  played->begin(7);
+  screens.begin(played, sights.Sights(played.known.world), [arrange = arrange, resized = fun() { return; }, size = fun() { return nil; }], false);
+  var hero = played.game.hero;
+  var pressed = fun(name) {
+    played->offer();
+    press([name]);
+    played->obey();
+  };
+  pressed("p");
+  assert(hero.pilot != nil, "the key of the autopilot did not set the hero going");
+  pressed("p");
+  assert(hero.pilot == nil, "the same key again did not stop it");
+  pressed("p");
+  var at = [hero.x, hero.y];
+  pressed("d");
+  played->advance(10);
+  assert(hero.pilot == nil and "%([hero.x, hero.y])" == "%(at)", "a way pressed to stop it took a step as well");
+}
+
 // And in every other language there is: its words are of other lengths.
 fun testEveryScreenFitsEveryGridInEveryLanguage() {
   for name in texts.LANGUAGES {
