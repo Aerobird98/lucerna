@@ -202,10 +202,11 @@ bool packFolder(const std::filesystem::path &folder, const std::string &engine, 
     auto walk = std::filesystem::recursive_directory_iterator(folder, failed);
     for (auto it = std::filesystem::begin(walk); !failed && it != std::filesystem::end(walk); it.increment(failed)) {
         std::string leaf = it->path().filename().string();
-        // Its tools and its tests, with what they go by (proofs, saved
-        // games), stay out of the game.
+        // Its tools, its tests with what they go by (proofs, saved games)
+        // and what its pictures and sounds are made with stay out of the
+        // game.
         bool aside = it->is_directory() && it.depth() == 0 &&
-                     (leaf == "tools" || leaf == "tests");
+                     (leaf == "tools" || leaf == "tests" || leaf == "art");
         if (leaf.rfind('.', 0) == 0 || aside) {
             if (it->is_directory()) it.disable_recursion_pending();
             continue;

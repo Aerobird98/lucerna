@@ -89,13 +89,14 @@ static void testPack() {
         std::string out;
         CHECK(broken && broken->read("main.nox", out) && !broken->read("art/sheet.png", out));
     }
-    // A folder packed: its tools and its tests stay out.
+    // A folder packed: its tools, its tests and its art stay out.
     {
         std::filesystem::path folder = std::filesystem::temp_directory_path() / "lucerna_pack_test";
         std::filesystem::remove_all(folder);
         std::filesystem::create_directories(folder / "tools");
         std::filesystem::create_directories(folder / "tests");
-        for (const char *name : {"main.nox", "rules.nox", "rules_test.nox", "tools/measure.nox", "tests/screens.txt"}) {
+        std::filesystem::create_directories(folder / "art");
+        for (const char *name : {"main.nox", "rules.nox", "rules_test.nox", "tools/measure.nox", "tests/screens.txt", "art/tiles.py"}) {
             std::ofstream(folder / name) << "print(1);";
         }
         std::string packed;

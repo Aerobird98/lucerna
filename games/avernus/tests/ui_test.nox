@@ -9,8 +9,8 @@ fun testNothingFitsUnderTheLeastGrid() {
   for input, kind in ui.INPUTS {
     var least = ui.least(input);
     for shape in ["wide", "upright"] {
-      assert(not ui.fits(input, shape, least[0] - 1, 999), "%(input) %(shape) fits narrower than %(least)");
-      assert(not ui.fits(input, shape, 999, least[1] - 1), "%(input) %(shape) fits lower than %(least)");
+      assert(not ui.hasRoom(input, shape, least[0] - 1, 999), "%(input) %(shape) fits narrower than %(least)");
+      assert(not ui.hasRoom(input, shape, 999, least[1] - 1), "%(input) %(shape) fits lower than %(least)");
     }
   }
 }
@@ -28,7 +28,7 @@ fun testATallGridIsLaidOutUpright() {
     var least = ui.least(input);
     var cols = least[0] + 2;
     var rows = cols * 3;
-    if ui.fits(input, "upright", cols, rows) {
+    if ui.hasRoom(input, "upright", cols, rows) {
       assert(ui.arrange(input, cols, rows).shape == "upright", "%(input) on %(cols) by %(rows)");
     }
   }

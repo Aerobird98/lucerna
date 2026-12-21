@@ -12,7 +12,7 @@ import core.rules;
 // put into words (the world holds lines, and no words of any language),
 // once for each state of the world and each language.
 fun worded(world) {
-  return world->read("words.%(texts.used())", fun(known) { return [facts = texts.words(known.facts), things = texts.words(known.things)]; });
+  return world->read("words.%(texts.language())", fun(known) { return [facts = texts.words(known.facts), things = texts.words(known.things)]; });
 }
 
 // Text broken into lines of at most width.
@@ -164,7 +164,7 @@ fun measured(input, shape) {
 }
 
 // Whether a grid has room for a shape of an input.
-fun fits(input, shape, cols, rows) {
+fun hasRoom(input, shape, cols, rows) {
   var needed = measured(input, shape);
   return cols >= needed.cols and rows >= needed.rows;
 }
@@ -183,9 +183,9 @@ fun least(input) {
 // fewest cells and their share of what the grid has over.
 fun laidOut(input, cols, rows) {
   var kind = INPUTS[input];
-  var shape = if fits(input, "wide", cols, rows) and (cols > rows or not fits(input, "upright", cols, rows)) {
+  var shape = if hasRoom(input, "wide", cols, rows) and (cols > rows or not hasRoom(input, "upright", cols, rows)) {
     "wide"
-  } else if fits(input, "upright", cols, rows) {
+  } else if hasRoom(input, "upright", cols, rows) {
     "upright"
   } else {
     "wide"
@@ -244,9 +244,9 @@ fun room() {
 // What the game was played with last: "keys", "pad" (a controller) or
 // "touch". The hints beside what can be chosen follow it: the key, the
 // picture of the controller's button, or nothing.
-var device = "keys";
-fun used(what) { device = what; }
-fun played() { return device; }
+var playedWith = "keys";
+fun setDevice(what) { playedWith = what; }
+fun device() { return playedWith; }
 
 // The buttons of a controller, in the order of their pictures among the
 // tiles of the sheet, which begin at GLYPHS.
@@ -288,21 +288,21 @@ fun offered(entries, color) { return for one in entries { [one.text, color, one.
 // How many columns the hints of a list take, and one of them drawn.
 def BLANK = "            ";
 fun hintColumn(hints) {
-  if device == "touch" {
+  if playedWith == "touch" {
     for hint in hints { if hint[2] != nil { return 2; } }
     return 0;
   }
-  if device == "pad" { return 2; }
+  if playedWith == "pad" { return 2; }
   var most = 1;
   for hint in hints { most = math.max(most, texts.wide(hint[0])); }
   return most + 2;
 }
 fun drawHint(x, y, hint, color) {
-  if device == "keys" {
+  if playedWith == "keys" {
     screen.print(x, y, hint[0], color);
-  } else if device == "pad" and hint[1] != nil {
+  } else if playedWith == "pad" and hint[1] != nil {
     screen.put(x, y, screen.tile(GLYPHS + marks + PAD_BUTTONS->find(hint[1])), palette.white, nil);
-  } else if device == "touch" and hint[2] != nil {
+  } else if playedWith == "touch" and hint[2] != nil {
     var look = sign(hint[2]);
     screen.put(x, y, look[0], look[1], nil);
   }
@@ -387,7 +387,7 @@ fun load(weight) { return "%(math.round(weight.load * 10) / 10)/%(weight.strengt
 
 // What the mouse can click this frame: areas of the screen, each standing
 // for a key, so that everything the keys do the mouse does too. The game
-// calls begin() before drawing and hit() on a click; the last drawn is on
+// calls begin() before drawing and areaAt() on a click; the last drawn is on
 // top.
 var clicks = [areas = [], mouse = nil, choices = [], moved = false, pending = false, scrolled = false, pages = 1, picks = [=]];
 
@@ -416,7 +416,7 @@ fun over(x, y, width) {
 
 fun area(x, y, width, key) { clicks.areas->push([x = x, y = y, width = width, key = key]); }
 
-fun hit(x, y) {
+fun areaAt(x, y) {
   for i in range(#clicks.areas - 1, -1, -1) {
     var a = clicks.areas[i];
     if y == a.y and x >= a.x and x < a.x + a.width { return a.key; }
@@ -446,7 +446,7 @@ fun targets() {
     }
   }
   // Not what lies under a box.
-  return for t in out { if hit(t.x + t.width \ 2, (t.top + t.bottom) \ 2) == t.key { t } };
+  return for t in out { if areaAt(t.x + t.width \ 2, (t.top + t.bottom) \ 2) == t.key { t } };
 }
 
 fun inFocus() {
@@ -1229,7 +1229,7 @@ fun helpScreen(menu, x, y, width) {
   for context in ["ways", "screen"] {
     for command, press in bindings.DEFAULTS.keys[context] { keys[command] = hinted(context, command, nil)[0]; }
   }
-  for text in texts.get("help.%(device)") {
+  for text in texts.get("help.%(playedWith)") {
     for name, key in keys { text = text->replace("{" .. name .. "}", key); }
     lines->push([text, palette.grey3]);
   }
@@ -1256,7 +1256,7 @@ fun commandName(context, command) {
 // that brings back the layout as it came.
 def CONTROL = "control:";
 fun controls(menu, x, y, width) {
-  var with = if device == "pad" { "pad" } else { "keys" };
+  var with = if playedWith == "pad" { "pad" } else { "keys" };
   if menu.taking != nil {
     var lines = [[texts.fill("controls.press", [name = commandName(menu.taking[0], menu.taking[1])]), palette.white]];
     if menu.why != nil { lines ..= [["", nil], [texts.get("controls.why.%(menu.why)"), palette.orange2]]; }
@@ -1443,7 +1443,7 @@ fun ending(world, menu, x, y, entries) {
 return [
   lay = lay,
   room = room,
-  FRAME = FRAME, arrange = arrange, arranged = arranged, INPUTS = INPUTS, fits = fits, replayCommands = replayCommands, aimCommands = aimCommands, moves = moves, pause = pause, sound = sound, title = title, replays = replays, seed = seed, focused = focused, focusOn = focusOn, focusOff = focusOff, focusKey = focusKey, focusMove = focusMove, focusDraw = focusDraw, used = used, played = played, kind = kind, DO = DO, CONTROL = CONTROL, controls = controls, cover = cover, height = height, helpScreen = helpScreen, pointed = pointed, choice = choice, choices = choices, scrolled = scrolled, paged = paged, picked = picked,
+  FRAME = FRAME, arrange = arrange, arranged = arranged, INPUTS = INPUTS, hasRoom = hasRoom, replayCommands = replayCommands, aimCommands = aimCommands, moves = moves, pause = pause, sound = sound, title = title, replays = replays, seed = seed, focused = focused, focusOn = focusOn, focusOff = focusOff, focusKey = focusKey, focusMove = focusMove, focusDraw = focusDraw, setDevice = setDevice, device = device, kind = kind, DO = DO, CONTROL = CONTROL, controls = controls, cover = cover, height = height, helpScreen = helpScreen, pointed = pointed, choice = choice, choices = choices, scrolled = scrolled, paged = paged, picked = picked,
   targets = targets, sideCommands = sideCommands, waiting = waiting, replayBar = replayBar,
-  begin = begin, hit = hit,
+  begin = begin, areaAt = areaAt,
   LISTED = LISTED, latest = latest, parts = parts, least = least, pack = pack, aiming = aiming, messages = messages, ending = ending, sheet = sheet, deeds = deeds, numbers = numbers, known = known];

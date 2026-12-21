@@ -1,6 +1,6 @@
 # Draws games/avernus/sheet.png, all the game draws with in one picture:
 # the font on top (art/font.png, 16 by 16 glyphs of 8 pixels: the 8 pixel
-# font of Bob Nystrom's Hauberk, see art/font.COPYRIGHT) and
+# font of Bob Nystrom's Hauberk, see font.COPYRIGHT) and
 # the tiles under it, 8 pixels a side, in rows of 16. What the game
 # shows is a sign of the font in a colour (a few signs of our own are
 # drawn into cells the font leaves empty, see SIGNS); the tiles are only

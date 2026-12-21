@@ -110,7 +110,7 @@ map counts them. `help` lists what can be said now, `pack` what is
 carried (by the numbers of its places), `look` says what is around again
 and `quit` keeps the game and leaves. The words are texts of the language
 (`prose` in `languages/english.nox`), so another language types its own. A program
-can play it as well as a person: `telling.play` takes the lines from
+can play it as well as a person: `words.play` takes the lines from
 anywhere, and the tests do (`prose_test.nox`).
 
 ## What is in the dungeon
@@ -195,14 +195,14 @@ holds the tests and what they go by.
 | `core/log.nox` | The messages of a game: the game keeps them, as many as `rules.pace.messages` says, and the interface shows them. |
 | `outputs/ui.nox` | The sidebar, the messages, the screens, the layouts, the commands and their hints. |
 | `inputs/bindings.nox` | What a press is for: the layout of the keys, of a controller and of the mouse, by where a press comes (the map, a screen, aiming, a replay), and the player's changes to it. The one place that knows a key. |
-| `sheet.png`, `art/` | The font and the tiles in one picture, and what draws it. |
+| `sheet.png`, `font.COPYRIGHT`, `art/` | The font and the tiles in one picture, the notice of the font, and what draws the picture and makes the sounds (left out of the package). |
 | `core/events.nox` | What happens, told once to whoever listens (`Game.happen`, `events.listen`): the sound of it and the count of it are listeners, and another thing to do when something happens is another one. |
 | `outputs/sights.nox` | What is to be seen of an event for a moment (`SIGHTS`, after Hauberk): a "!" over a monster that notices the hero, a "‼" over one that takes fright, green lines at a healing, drops from where one left to where it is, a map coming to be seen. Only looks: no rule asks, none shows unwatched. They hear the events of the game's world and read nothing of the game. Another sight is an entry under its event. |
 | `core/deeds.nox` | What a game may be remembered for (`DEEDS`): each the event it is done at and a condition, or a count and how much it must come to. A new deed is an entry and its two texts. |
 | `core/numbers.nox` | A game and all games in numbers (`NUMBERS`): each read from the counts of what happened (`events.COUNTS`). A new number is an entry and its text. |
 | `outputs/sounds.nox`, `sounds/` | What is heard for what happens, and the sound files. |
 | `outputs/prose.nox` | The game in words: what was said and what the hero knows of around it as sentences, and the commands as lines (`walk e`, `use 2 at 12 4`, `fight 1` for the first thing a look named). It reads the game's world alone; the tests play in it, to prove that the world says all of the game. |
-| `play/telling.nox`, `text.nox` | The game played in words (`lucerna games/avernus --text`): the lines read are commands as `outputs/prose.nox` takes them, the game plays until it waits again, and what was said and what is around is written. `text.nox` is what the engine runs for it, in place of `main.nox`. |
+| `play/words.nox`, `text.nox` | The game played in words (`lucerna games/avernus --text`): the lines read are commands as `outputs/prose.nox` takes them, the game plays until it waits again, and what was said and what is around is written. `text.nox` is what the engine runs for it, in place of `main.nox`. |
 | `outputs/saver.nox` | What keeps the game between two runs: it hears what happens and writes the files of the store (the saved game, the games gone by, the deeds and the numbers). |
 | `play/session.nox` | A game as it is played: the game, what the hero knows of it, the commands it takes, and its life (begun, taken up again, watched again, gone back in). `main.nox` and the tests of the game in words each have one. |
 | `outputs/settings.nox` | The player's choices (layout, size, sound, music, language, keys and buttons), kept between runs in one file of the store, `avernus.settings`. |
@@ -261,7 +261,7 @@ by what it does. The tiles stand still, though a tile can move: list it in
 `MOVING` of `core/level.nox`. `art/tiles.py` draws the sheet from
 `art/font.png` (the 8 pixel font of
 [Hauberk](https://github.com/munificent/hauberk), under its MIT license
-in `art/font.COPYRIGHT`) and what is written in it (a few signs of our own, drawn into
+in `font.COPYRIGHT`, which goes with the game) and what is written in it (a few signs of our own, drawn into
 cells the font leaves empty; the buttons of three kinds of controller),
 with the colours of `outputs/palette.nox`:
 
