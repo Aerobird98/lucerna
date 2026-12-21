@@ -304,11 +304,16 @@ class Prose {
     var byNumber = for one in named { one };
     byNumber->sort(fun(a, b) { return a.number < b.number; });
     var reaches = self->reaches(hero);
-    var open = for reach in reaches {
-      if reach.free > 0 {
-        texts.fill(if reach.dark and reach.free == reach.steps { "prose.dark" } else { "prose.reach" }, [way = texts.line("prose.way.%(reach.way)", [=]), steps = reach.free])
-      }
-    };
+    // The ways with an end known, and those that lead on into what the
+    // hero has not seen: a sentence each, so that it is said once.
+    var open = [];
+    var dark = [];
+    for reach in reaches {
+      if reach.free == 0 { continue; }
+      var on = reach.dark and reach.free == reach.steps;
+      (if on { dark } else { open })->push(texts.fill(if on { "prose.dark" } else { "prose.reach" }, [way = texts.line("prose.way.%(reach.way)", [=]), steps = reach.free]));
+    }
+    var said = (if #open == 0 { [] } else { [texts.fill("prose.ways", [ways = open->join(", ")])] }) .. (if #dark == 0 { [] } else { [texts.fill("prose.darks", [ways = dark->join(", ")])] });
     return [
       here = texts.fill("prose.here", [depth = place.depth, depths = place.depths, hp = hero.hp, maxHp = hero.maxHp]),
       // What else there is to say of the hero and the place: what is on
@@ -321,7 +326,7 @@ class Prose {
         (for what, steps in w.facts.near { if steps != nil { texts.get("prose.hears.%(what)") } }) .. under { [key = line, line = line] }),
       // The creatures first, then the rest, each by its number.
       named = (for one in byNumber { if one.moves { one } }) .. (for one in byNumber { if not one.moves { one } }),
-      ways = if #open == 0 { texts.get("prose.shut") } else { texts.fill("prose.ways", [ways = open->join("; ")]) },
+      ways = if #said == 0 { texts.get("prose.shut") } else { said->join(" ") },
       // What the ways are known again by: the ground alone, so that a
       // creature that comes and goes in a way is no news of the ways.
       ground = (for reach in reaches { "%(reach.way) %(reach.steps) %(reach.dark)" })->join(";")

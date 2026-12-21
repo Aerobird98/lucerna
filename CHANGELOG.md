@@ -5,6 +5,10 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.193.0 (2026-12-22)
+
+- Avernus in words: how far the ways are free is a sentence ("The way is free north for 4, south for 2. It is free west for 6 and on into the unknown.": the ways that lead on into what is not known are a sentence of their own, said once), no longer a label and a list.
+
 ## 0.192.0 (2026-12-21)
 
 - Avernus, a rule of its texts in both languages: a description is whole sentences with what it describes in them, and a colon stands only between a label and its value. What explained a sentence after a colon is a sentence of its own or follows a comma ("You leave the mace. It would slow you down."); the names with a colon and an explanation are sentences ("You are in a cave of rough rooms hung with webs.", "This short blade is weak, but it seldom misses.", "It is keen, so it hits more often."). 120 English and 125 Hungarian texts are written anew, the same on the screens and in words. `texts.md` has the rule and `tools/texts.py` holds every text of every language to it. The frames of the checks are written anew.
