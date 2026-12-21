@@ -5,6 +5,12 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.188.0 (2026-12-21)
+
+- Avernus in words: a thing keeps its number for as long as it is there (a creature in sight, a thing lying about, a place), and what is new takes the least number that is free. After a command only what is new and the creatures that are elsewhere now are said, where the whole list was said again whenever one thing of it came or went. A door keeps its number when it opens, and a way out when its door comes into sight. `look` lists the creatures first, then the rest, each by its number.
+- Avernus in words says what is on the hero when it is another thing, not each turn it lasts one less (`look` says how long).
+- Avernus: a creature in sight is known again by the hero while it stays on the level (`id` of a creature in the world of what the hero knows), which is what lets it keep its number.
+
 ## 0.187.0 (2026-12-21)
 
 - Avernus: a controller waits a turn with a press of the left stick on the map (the stick that walks), as the keys do with `x`; the button can be another, like the rest. The focus on the buttons of the screen, which that press gave, is now on the press of the right stick.
