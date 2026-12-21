@@ -5,6 +5,13 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.185.0 (2026-12-21)
+
+- Avernus in words, from playing it through with no screen: a thing of the pack is named by its number or by a word of its name (`use staff`, `throw bow 1`; two things of that name are asked apart, by their numbers); a place or a number that names nothing says so; what is aimed is not spent on nothing (with no one in sight `use` asks where to); `known` lists the kinds known and how many more there are, `known all` every kind.
+- Fixed in Avernus in words: after the autopilot, a fight, a walk or exploring typed was left at its first quiet step, so the line seemed to do nothing. Only the autopilot rests to be read; what has an end of its own is done in one line.
+- Avernus in words tells the end of a game in whole sentences ("You die on depth 6, killed by a goblin after 12368 turns."; a deed with what it is on one line), says no more of what is around once the game has ended (it said "There is no one to be."), and tells the ending again when asked to look. A place in the pack is "place 3" in a line of the log, where the number alone read as how many.
+- Avernus says why a command is not taken where it said nothing: there is no one there to fight, no way is known there, a move is not kept ready.
+
 ## 0.184.0 (2026-12-21)
 
 - Avernus: every game counts among all, however it ends. One given up for a new game is one more of the games ended ("Given up" on the numbers screen), with all it had come to; it used to leave no number behind. A game that waits to be gone on with counts among all at the title as it does while it is played, so the two show the same. For that a saved game keeps its numbers with it (`tally`, `depth` in `avernus.save`; one saved before has none and counts from its next save).

@@ -364,7 +364,9 @@ class Session {
       self->advance(10);
       var game = self.game;
       if game.over or game.won or (not game.restoring and game.hero.pilot == nil and game.loop->waiting()) { break; }
-      if said != nil and not game.restoring and game.hero.turns != turns {
+      // (Only one that would not stop by itself: a fight, a walk and
+      // exploring have their own ends.)
+      if said != nil and not game.restoring and game.hero.pilot != nil and game.hero.pilot.lasting and game.hero.turns != turns {
         turns = game.hero.turns;
         if said() > 0 and said() == lines and game.loop->waiting() { return true; }
         lines = said();

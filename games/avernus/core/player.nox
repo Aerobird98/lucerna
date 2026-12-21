@@ -77,9 +77,13 @@ def PILOTS = [
   travel = fun(game, values) {
     var hero = game.hero;
     var map = game.level;
-    if type(values[0]) != "number" or type(values[1]) != "number" or not map->known(values[0], values[1]) { return false; }
-    var path = rl.path(map->knownWay(hero), hero.x, hero.y, values[0], values[1]);
-    if path == nil or #path == 0 { return false; }
+    if type(values[0]) != "number" or type(values[1]) != "number" { return false; }
+    var path = if map->known(values[0], values[1]) { rl.path(map->knownWay(hero), hero.x, hero.y, values[0], values[1]) } else { nil };
+    // Nowhere it knows a way to (or where it stands): it says so.
+    if path == nil or #path == 0 {
+      if values[0] != hero.x or values[1] != hero.y { game->say("message.command.noWay", [=]); }
+      return false;
+    }
     if game->threat() != nil {
       hero->command(actions.Walk(path[0][0] - hero.x, path[0][1] - hero.y));
     } else {
@@ -102,7 +106,10 @@ def PILOTS = [
   // Fights the creature in sight on a cell.
   fight = fun(game, values) {
     var other = game->actorAt(values[0], values[1]);
-    if other == nil or other == game.hero or not game->sees(other) { return false; }
+    if other == nil or other == game.hero or not game->sees(other) {
+      game->say("message.command.noOne", [=]);
+      return false;
+    }
     game->fight(other);
     return true;
   }

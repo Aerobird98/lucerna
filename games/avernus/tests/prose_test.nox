@@ -191,7 +191,7 @@ fun testAGameIsPlayedByLinesAlone() {
   assert(#one.game.log.lines > one.first and #one.game.log.lines < rules.pace.messages, "the log said nothing, or lost lines");
   for line in one.game.log.lines[one.first:] {
     var text = texts.say(line.line);
-    assert((if line.place == nil { text } else { text->replace("{place}", "%(line.place)") }) in heard, "a line of the log was never heard: %(text)");
+    assert((if line.place == nil { text } else { text->replace("{place}", "place %(line.place)") }) in heard, "a line of the log was never heard: %(text)");
   }
 }
 
@@ -199,7 +199,7 @@ fun testAPlaceInThePackIsCalledByItsNumber() {
   var table = Table(room());
   table.told->heard();
   table.game->put(texts.line("message.pickUp.you", [item = "a thing", place = "{place}"]), nil, 2);
-  assert("%(table.told->heard())" == "%([texts.fill("message.pickUp.you", [item = "a thing", place = 2])])", "the place is not called by its number");
+  assert("%(table.told->heard())" == "%([texts.fill("message.pickUp.you", [item = "a thing", place = "place 2"])])", "the place is not called by its number");
   // The log keeps the line as it was said, and two places are two lines.
   table.game->put(texts.line("message.pickUp.you", [item = "a thing", place = "{place}"]), nil, 3);
   var lines = table.game.log.lines;
@@ -246,7 +246,7 @@ fun testACellIsSaidByTheNumberOfAThingSeen() {
   assert(sent[0].values[1] == rat.x and sent[0].values[2] == rat.y and sent[1].values[1][0] == "cell" and sent[1].values[1][1] == rat.x, "the number is not the rat's cell: %(sent)");
   var hp = rat.hp;
   assert(table->say("fight 1") == nil and (rat.hp < hp or hero.x != rat.x - 2), "the fight was not taken: %(state(table.game))");
-  assert(table->say("fight 9") == table.told->ask("fight"), "a number no thing has was taken");
+  assert(table->say("fight 9") == "Nothing has the number 9: look says what has one.", "a number no thing has was taken: %(table->say("fight 9"))");
   assert(table.told->ask("fight") == "It is said so: fight where.", "how it is said is not: %(table.told->ask("fight"))");
   assert(table.told->ask("use 0 at 7") != nil and table.told->ask("walk x") == "Say which way to walk: n, ne, e, se, s, sw, w, nw.", "what does not fit was taken");
 }
@@ -520,7 +520,7 @@ fun testTheNearestOfEachKindInSightHasANumber() {
 // the deeds, the numbers and all that was said.
 fun testTheOtherScreensAreSaidWhenAskedFor() {
   var said = [];
-  var lines = ["continue", "known", "known 2", "known 999", "deeds", "deeds 0", "numbers", "numbers 1", "log"];
+  var lines = ["continue", "known", "known 2", "known 999", "deeds", "deeds 0", "numbers", "numbers 1", "log", "known all", "help"];
   var at = 0;
   var marks = [];
   words.play(session.Session(), fun() {
@@ -529,7 +529,10 @@ fun testTheOtherScreensAreSaidWhenAskedFor() {
     return if at > #lines { nil } else { lines[at - 1] };
   }, fun(line, tone) { said->push(line); });
   var answer = fun(i) { return said[marks[i + 1]:marks[i + 2]]; };
-  assert(answer(0)[0]->find("What you know: ") == 0 and #answer(0) > 20 and answer(0)[1]->find("0: ") == 0, "the kinds are not said: %(answer(0))");
+  // Those known, and how many more there are; all of them when asked.
+  assert(answer(0)[0]->find("What you know: ") == 0 and #answer(0) < 10 and answer(0)[#answer(0) - 1]->find("known all") != nil, "the kinds are not said: %(answer(0))");
+  var whole = answer(8);
+  assert(#whole > 20 and whole[1]->find("0: ") == 0 and "%(whole)"->find("(not yet)") != nil, "all the kinds are not said: %(whole)");
   assert(#answer(1) == 2 and "%(answer(2))" == "%(answer(0))", "one kind is not said, or one there is not is: %(answer(1))");
   assert(answer(3)[0]->find("Deeds: ") == 0 and answer(3)[1] == "0: Halfway down (not yet)", "the deeds are not said: %(answer(3))");
   assert("%(answer(4))" == "%(["Halfway down", "Reach depth 4.", texts.get("deeds.not")])", "one deed is not said: %(answer(4))");
@@ -556,7 +559,7 @@ fun testAGameEndedIsToldAndAnotherBegun() {
     return if at > #lines { nil } else { lines[at - 1] };
   }, fun(line, tone) { said->push(line); });
   var end = said[marks[2]:marks[3]];
-  assert(end->find("You die on depth 1,") != nil and end[-1] == texts.get("prose.ended"), "the end is not told: %(end)");
+  assert(end[0]->find("You die on depth 1, killed by ") == 0 and end[-1] == texts.get("prose.ended"), "the end is not told: %(end)");
   assert(#(for line in said { if line == texts.get("prose.ended") { line } }) == 1, "the end is told more than once");
   var first = said[marks[4]:marks[5]];
   var second = said[marks[6]:];
@@ -646,6 +649,46 @@ fun testAHeroPlayingByItselfStopsToBeRead() {
   // It is the same pilot that goes on, with all it has in mind: one made
   // anew at every stop would go round and round.
   assert(pilots[0] != nil and pilots[1] == pilots[0] and pilots[2] == pilots[0], "the hero did not go on with what it was at");
+}
+
+// A thing of the pack is named by its number or by a word of its name,
+// and a line that names none, or more than one, says so. What the game
+// does not take is said as well: no one to fight, no way there, a move
+// not kept ready.
+fun testAThingIsNamedByAWordAndWhatIsNotTakenIsSaid() {
+  var made = room();
+  var hero = made.hero;
+  for kind in ["javelins", "healing", "life"] { made->give(hero, items.Item(kind)); }
+  hero.moves->push("lunge");
+  var table = Table(made);
+  var carried = table.known.world.facts.pack;
+  assert(table.told->ask("drop javelin") == nil, "a word of its name does not name a thing");
+  var named = table.known.world->take()[0].values[0];
+  assert("%(carried[named].name)"->find("javelin") != nil, "the word names another thing: %(carried[named].name)");
+  assert(table.told->ask("drop potion")->find("Say which of them by its number: ") == 0, "two things of a name were one: %(table.told->ask("drop potion"))");
+  assert(table.told->ask("drop sword") == "You carry no such thing: sword. Say pack for what you carry." and table.told->ask("use 99")->find("You carry no such thing: 99") == 0, "a thing not carried was named");
+  assert(#table.known.world->take() == 0, "a line not taken was sent");
+  table.told->heard();
+  assert(table->say("fight e 2") == nil and "There is no one there to fight." in table.told->heard(), "a fight with no one says nothing");
+  assert(table->say("move lunge e 2") == nil and "You do not keep lunge ready." in table.told->heard(), "a move not kept ready says nothing of it");
+}
+
+// What has an end of its own is done in one line: a fight is not left
+// half way for a line to be read.
+fun testAFightIsFoughtInOneLine() {
+  var made = room();
+  var foe = monsters.Monster(monsters.BREEDS.goblin, made.hero.x + 2, made.hero.y);
+  foe.pack = [foe];
+  made->add(foe);
+  made->look();
+  var played = session.Session();
+  played->adopt(made);
+  var told = prose.Prose(played->world());
+  played->now();
+  played->offer();
+  played->send("fight", [foe.x, foe.y]);
+  var rests = played->through(fun() { return told->waiting(); });
+  assert(not rests and (not foe->alive() or made.hero.pilot == nil), "the fight was left half way: %(state(made))");
 }
 
 fun testAGameLeftOnAutopilotWaitsWhenTakenUp() {
