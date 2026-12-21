@@ -107,8 +107,9 @@ You hit the rat.
 A thing seen has a number, by which a line names its cell (`fight 1`,
 `travel 2`, `throw 0 1`, `use 3 at 1`); two numbers are a cell as the
 map counts them. `help` lists what can be said now, `pack` what is
-carried (by the numbers of its places), `look` says what is around again
-and `quit` keeps the game and leaves. The words are texts of the language
+carried (by the numbers of its places), `look` says what is around again,
+`language` goes on to the next language (and keeps the choice, as the
+menu of the screens does) and `quit` keeps the game and leaves. The words are texts of the language
 (`prose` in `languages/english.nox`), so another language types its own. A program
 can play it as well as a person: `words.play` takes the lines from
 anywhere, and the tests do (`prose_test.nox`).

@@ -30,8 +30,8 @@
 
 using namespace lucerna;
 
-#ifdef SDL_PLATFORM_ANDROID
-// Android shows no standard output or error: what the program writes there
+#ifdef LUCERNA_APK
+// An Android app shows no standard output or error: what the program writes there
 // (the scripts' errors, a test run's last line) goes to the system's log,
 // a line at a time (adb logcat).
 class LogBuffer : public std::streambuf {
@@ -52,7 +52,7 @@ class LogBuffer : public std::streambuf {
 #endif
 
 int main(int argc, char **argv) {
-#ifdef SDL_PLATFORM_ANDROID
+#ifdef LUCERNA_APK
     static LogBuffer log;
     std::cout.rdbuf(&log);
     std::cerr.rdbuf(&log);

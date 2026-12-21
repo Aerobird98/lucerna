@@ -5,6 +5,11 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.173.4 (2026-12-21)
+
+- The program builds in Termux, on the phone itself: `CMakeLists.txt` took every Android system for the app's build and made `libmain.so` there, with no `lucerna` to run. The app's build is told by `LUCERNA_APK` now, which Gradle sets (in the code too, in place of the platform's own mark), and Termux builds the program as a desktop does, with its SDL3 package ([building](docs/building.md#in-termux)). A check builds it in Termux's container, for both kinds of processor, and plays a game in words there.
+- Avernus in words: `language` goes on to the next language and keeps the choice; in Hungarian the word is `nyelv`.
+
 ## 0.173.3 (2026-12-21)
 
 - Avernus: no screen has titles of groups among its lines any more. The two that had them are a list first, a line for each group, and a line chosen opens the list of that group, as the pack opens a thing: the numbers (games, fights, things, the dungeon, the monsters killed: `menu.group`) and the keys and buttons (walking, on the map, in a screen, aiming, in a replay: `menu.context`); back leads to the list again.

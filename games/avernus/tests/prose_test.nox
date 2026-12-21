@@ -9,6 +9,7 @@ import core.monsters;
 import core.level;
 import core.rules;
 import core.texts;
+import outputs.settings;
 import play.words;
 
 // A game played as main.nox plays it, through its session, and its world
@@ -279,4 +280,9 @@ fun testAGameIsToldAndLeftAndTakenUp() {
   var where = for line in first { if line->find("You are at") != nil { line } };
   var again = tell([]);
   assert(again->find(where[-1]) != nil and again[-1] == texts.get("prose.left"), "the game was not taken up where it was left: %(again) after %(where[-1])");
+  // The view changes the language when asked, in the words of each, and
+  // the choice is kept as the screens keep it.
+  var spoken = tell(["language", "nyelv"]);
+  assert(#(for line in spoken { if line->find("Itt vagy") != nil { line } }) == 1 and spoken[-1] == texts.get("prose.left"), "the language was not changed and changed back: %(spoken)");
+  assert(texts.language() == "en" and settings.get("language") == "en", "the language chosen is not kept");
 }
