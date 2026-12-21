@@ -145,7 +145,7 @@ fun play(current, hear, say) {
   // What stands now: the game caught up with, its world as it is and
   // the commands open; what was said meanwhile is given.
   var settle = fun() {
-    current->through();
+    current->through(fun() { return told->waiting(); });
     current->now();
     current->offer();
     return told->heard();

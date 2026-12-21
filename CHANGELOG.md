@@ -5,6 +5,10 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.181.0 (2026-12-21)
+
+- Avernus in words: a hero that plays by itself (`auto`) gives the word back as soon as what was said has gone quiet (a fight is over, a door opened, a creature came into sight) in place of playing on for hundreds of lines; an empty line goes on with it. The rules and the screens are as they were (`Session.through` takes how many lines wait to be read).
+
 ## 0.180.0 (2026-12-21)
 
 - Avernus in words: a way is typed as it is said (`south`, in Hungarian `dél`) as well as by its short name, and a way with its steps is a walk that far (`south 3`), refused with how far the way is free where it is not free that far. `help` begins with how a game is played, by example: a step, going to and fighting what a look numbered, exploring and the stairs. In Hungarian the ways are said as they are typed ("5 lépésre van kelet felé", "Szabad út: kelet 5").

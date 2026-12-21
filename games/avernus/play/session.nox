@@ -346,14 +346,28 @@ class Session {
 
   // The game takes what was sent and goes on until it waits for the
   // player again, or has ended: a frame of a player that shows none (the
-  // text view), where what the hero does by itself is done in one.
-  fun through(self) {
+  // text view), where what the hero does by itself is done in one. A
+  // hero that goes on and on by itself stops at the first turn of its
+  // own in which nothing is said after some in which something was, so
+  // that what has happened can be read: `said()` is how many lines there
+  // are to read (nil: it stops for none).
+  fun through(self, said) {
     self->attend();
     self->obey();
+    var turns = nil;
+    var lines = 0;
     for i in range(THROUGH_STEPS) {
       self->advance(10);
       var game = self.game;
       if game.over or game.won or (not game.restoring and game.hero.pilot == nil and game.loop->waiting()) { break; }
+      if said != nil and not game.restoring and game.hero.turns != turns {
+        turns = game.hero.turns;
+        if said() > 0 and said() == lines and game.loop->waiting() {
+          self->still();
+          break;
+        }
+        lines = said();
+      }
     }
   }
 
