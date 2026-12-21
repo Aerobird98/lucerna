@@ -44,7 +44,7 @@ class Table {
   fun say(self, line) {
     var why = self.told->ask(line);
     if why != nil { return why; }
-    self.session->through();
+    self.session->through(nil);
     self->show();
     return nil;
   }
@@ -593,10 +593,32 @@ fun testAGameInWordsBeginsAtTheTitle() {
 
 // A game left while the hero went by itself is gone on with by the
 // player: the hero waits to be told.
+// A hero that plays by itself gives the word back as soon as what was
+// said has gone quiet, so that it can be read: the same line again goes
+// on.
+fun testAHeroPlayingByItselfStopsToBeRead() {
+  saver.forget();
+  var played = session.Session();
+  var lines = ["new 3", "auto", "", ""];
+  var at = 0;
+  var most = 0;
+  var said = 0;
+  var taken = [];
+  words.play(played, fun() {
+    if at > 1 and said > most { most = said; }
+    if at > 0 { taken->push(#played.game.record); }
+    said = 0;
+    at += 1;
+    return if at > #lines { nil } else { lines[at - 1] };
+  }, fun(line) { said += 1; });
+  assert(most > 0 and most < 40, "the hero went on and on unread: %(most) lines at once");
+  assert(taken[1] > taken[0] and taken[2] > taken[1] and taken[3] > taken[2], "an empty line did not go on with it: %(taken)");
+}
+
 fun testAGameLeftOnAutopilotWaitsWhenTakenUp() {
   saver.forget();
   var played = session.Session();
-  var lines = ["new 3", "auto"];
+  var lines = ["new 3", "auto", "", "", "", "", "", "", "", "", "", ""];
   var at = 0;
   words.play(played, fun() {
     at += 1;
