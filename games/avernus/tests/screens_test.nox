@@ -159,3 +159,18 @@ fun testEveryScreenFitsEveryGridInEveryLanguage() {
     assert(fault == nil, "in %(name): %(fault)");
   }
 }
+
+// A button of the hand shows its command's short name whole, in every
+// language: the narrowest is the column beside the map of a phone held
+// on its side, less the picture before the name.
+fun testEveryCommandOfTheHandHasANameThatFitsItsButton() {
+  var played = table();
+  ui.lay("finger", GRIDS.finger[0][0], GRIDS.finger[0][1]);
+  var room = ui.INPUTS.finger.wide.edge - 3;
+  for name in texts.LANGUAGES {
+    texts.use(name);
+    var long = for command in ui.sideCommands(played->world()) { if not command[5] and texts.wide(command[3]) > room { command[3] } };
+    texts.use("en");
+    assert(#long == 0, "in %(name), longer than %(room): %(long)");
+  }
+}

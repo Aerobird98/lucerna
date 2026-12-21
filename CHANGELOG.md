@@ -5,6 +5,10 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.172.1 (2026-12-21)
+
+- Avernus in Hungarian: the button of the hand for exploring says "feltár" ("felfedez" was a letter longer than the column beside the map of a phone held on its side, and was cut), and the language calls itself "Magyar" with a capital, as English does. A test holds every language to it: the short name of every command of the hand fits its narrowest button.
+
 ## 0.172.0 (2026-12-21)
 
 - Engine: a game has a root, the folder of its `main.nox`, and its modules, pictures and sounds are found from there. A test in the game's `tests` folder runs with that root, so it imports the game's modules as `main.nox` does (`lucerna --test games/avernus/tests/level_test.nox`); `lucerna check` looks at the tests there too. `lucerna pack` leaves out `tools` and `tests` (a game's proofs and saved games of tests are in `tests` now).
