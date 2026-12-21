@@ -23,6 +23,7 @@
 // discharge), and what a touch of them does (touched).
 import core.lights as glows;
 import math;
+import rl;
 import core.level;
 import core.items;
 import core.stats;
@@ -99,6 +100,38 @@ fun harmful(map, x, y) {
   var gas = map.gas[i];
   if gas != nil and gas.volume >= BREATHED and GASES[gas.kind].condition != nil and not stats.CONDITIONS[GASES[gas.kind].condition].good { return true; }
   return map.fire[i] != nil;
+}
+
+// The cost of walking for one that keeps out of harm: the level's as the
+// hero knows it, with the cells of gas and fire closed.
+fun wary(map, hero) {
+  var cost = map->knownWay(hero);
+  var own = false;
+  for kind in [map.gas, map.fire] {
+    for i, there in kind {
+      var x = i % map.width;
+      var y = i \ map.width;
+      if cost->get(x, y) == 0 or not harmful(map, x, y) { continue; }
+      if not own {
+        cost = cost->copy();
+        own = true;
+      }
+      cost->set(x, y, 0);
+    }
+  }
+  return cost;
+}
+
+// The way the hero walks to a cell it knows when sent there: around the
+// gas and the fire, unless it stands in them already. [path, harm]: with
+// no such way the path is nil, and harm is the way there is through
+// them, which is the player's to step; nil with none.
+fun way(map, hero, x, y) {
+  if not map->known(x, y) { return [path = nil, harm = nil]; }
+  var plain = rl.path(map->knownWay(hero), hero.x, hero.y, x, y);
+  if plain == nil or harmful(map, hero.x, hero.y) { return [path = plain, harm = nil]; }
+  var path = rl.path(wary(map, hero), hero.x, hero.y, x, y);
+  return [path = path, harm = if path == nil { plain } else { nil }];
 }
 
 // Lets a gas out into a cell.
@@ -674,6 +707,7 @@ fun describe(game, x, y) {
 }
 
 return [
+  wary = wary, way = way,
   scorch = scorch, touched = touched, wash = wash, corrode = corrode, blaze = blaze, conduct = conduct, spark = spark, discharge = discharge,
   GASES = GASES, TRAPS = TRAPS, CASKS = CASKS, lay = lay, spring = spring, scented = scented, trip = trip, index = index, harmful = harmful, release = release, burns = burns, watery = watery, explode = explode, burn = burn, ignite = ignite, burst = burst, catch = catch, engulf = engulf,
   update = update, lights = lights, describe = describe

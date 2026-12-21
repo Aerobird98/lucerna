@@ -39,6 +39,11 @@ class Travel is Pilot {
   fun next(self, game) {
     if #self.path == 0 { return nil; }
     var step = self.path->remove(0);
+    // Gas or fire come into the way since it was picked ends the walk.
+    if terrain.harmful(game.level, step[0], step[1]) and not terrain.harmful(game.level, game.hero.x, game.hero.y) {
+      game->say("message.command.harmAhead", [=]);
+      return nil;
+    }
     // The last step is where the player pointed: the hero's own, which
     // takes what lies there, from an altar too.
     if #self.path == 0 { return actions.Walk(step[0] - game.hero.x, step[1] - game.hero.y); }
@@ -53,9 +58,9 @@ fun toStairs(game) {
   var stairs = map.stairs;
   if not map->known(stairs[0], stairs[1]) { return nil; }
   if hero.x == stairs[0] and hero.y == stairs[1] { return nil; }
-  var path = rl.path(map->knownWay(hero), hero.x, hero.y, stairs[0], stairs[1]);
-  if path == nil { return nil; }
-  return Travel(path);
+  var way = terrain.way(map, hero, stairs[0], stairs[1]);
+  if way.path == nil { return nil; }
+  return Travel(way.path);
 }
 
 // A step toward the nearest cell not seen yet; nil when there is none.
@@ -164,27 +169,6 @@ fun finds(game) {
     if machine.vault == true and map->tile(gate[0], gate[1]) == level.LOCKED and map->known(gate[0], gate[1]) { found["%(gate[0]),%(gate[1])"] = texts.line("message.find.lockedDoor", [=]); }
   }
   return found;
-}
-
-// The cost of walking for one that keeps out of harm: the level's as the
-// hero knows it, with the cells of gas and fire closed.
-fun wary(game) {
-  var map = game.level;
-  var cost = map->knownWay(game.hero);
-  var own = false;
-  for kind in [map.gas, map.fire] {
-    for i, there in kind {
-      var x = i % map.width;
-      var y = i \ map.width;
-      if cost->get(x, y) == 0 or not terrain.harmful(map, x, y) { continue; }
-      if not own {
-        cost = cost->copy();
-        own = true;
-      }
-      cost->set(x, y, 0);
-    }
-  }
-  return cost;
 }
 
 // A step out of the gas or the fire the hero stands in, to the nearest
@@ -561,7 +545,7 @@ class Auto is Pilot {
       self.doing = "leaving the gas or the fire";
       return out;
     }
-    var cost = wary(game);
+    var cost = terrain.wary(map, hero);
     // Those that run from the fight are left to run: there is no catching
     // them, and they come back by themselves.
     var threats = for monster in game->visible() {
