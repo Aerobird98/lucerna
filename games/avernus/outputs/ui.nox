@@ -190,25 +190,37 @@ fun deeds(menu, x, y, width, feats, mine) {
   widgets.list(menu, x, y, width, texts.fill("title.deedsDone", [done = done, all = #feats]), nil, entries, nil);
 }
 
-// Numbers: `groups` of rows (numbers.groups), a row [name, now, all]
+// Numbers: `rows` (numbers.rows), a row [name, now, all]
 // with the name a line and a number that is nil left out; `game` says
 // whether there is a game at hand, whose numbers are a column of their
-// own before those of all games. The numbers stand first, so that a
-// long name goes on under itself.
-fun numbers(menu, x, y, width, groups, game) {
-  var padded = fun(value, room) {
-    var text = if value == nil { "" } else { "%(value)" };
+// own before those of all games. A name stands at the left and its
+// numbers at the right edge, in columns; a name too long for the room
+// left of them goes on under itself, a cell in, so a row reads the same
+// on every grid.
+fun numbers(menu, x, y, width, rows, game) {
+  var padded = fun(text, room) {
     for texts.wide(text) < room { text = " " .. text; }
     return text;
   };
-  var now = if game { math.max(5, texts.wide(texts.get("numbers.now"))) } else { 0 };
+  var shown = fun(value) { return if value == nil { "" } else { "%(value)" }; };
+  var now = if game { math.max(5, texts.wide(texts.get("numbers.now")) + 1) } else { 0 };
   var all = math.max(6, texts.wide(texts.get("numbers.all")) + 1);
-  var row = fun(first, second, name) { return (if game { padded(first, now) } else { "" }) .. padded(second, all) .. "  " .. name; };
-  var lines = [[texts.get("numbers.title"), palette.white], [row(texts.get("numbers.now"), texts.get("numbers.all"), ""), palette.grey2]];
-  for group in groups {
-    lines ..= [["", nil], [texts.say(group.title), palette.grey4]];
-    for one in group.rows { lines->push([row(one.now, one.all, texts.say(one.name)), palette.grey3]); }
-  }
+  var room = width - now - all;
+  var lines = [];
+  var row = fun(name, first, second, color) {
+    var parts = if name == "" { [""] } else { widgets.wrap(name, room - 1) };
+    for i, part in parts {
+      var text = if i == 0 { part } else { " " .. part };
+      if i == 0 {
+        for texts.wide(text) < room { text ..= " "; }
+        text ..= (if game { padded(shown(first), now) } else { "" }) .. padded(shown(second), all);
+      }
+      lines->push([text, color]);
+    }
+  };
+  lines->push([texts.get("numbers.title"), palette.white]);
+  row("", texts.get("numbers.now"), texts.get("numbers.all"), palette.grey2);
+  for one in rows { row(texts.capital(texts.say(one.name)), one.now, one.all, palette.grey4); }
   widgets.box(x, y, width, lines, menu, nil);
 }
 

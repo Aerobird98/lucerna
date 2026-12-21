@@ -5,6 +5,10 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.173.3 (2026-12-21)
+
+- Avernus: the numbers read the same on every grid, and are one list. A name stands at the left and its numbers in columns at the right edge of the screen; a name too long for the room left of them goes on under itself, a cell in. Before, the numbers stood first and a row that did not fit was broken through its name, which on a phone held upright left the columns unreadable. The titles of the groups are gone, as no other list has any (`numbers.rows` gives the rows, was `groups`); a breed killed reads "Killed: rat". A test holds the columns on every grid, for both inputs, in every language. `tests/screens.txt` is written anew.
+
 ## 0.173.2 (2026-12-21)
 
 - Avernus: the interface is four files, each over the ones before it: `outputs/layout.nox` (how the screen is shared out: `INPUTS`, `COMMANDS`, `FRAME`, `lay`, `room`, the device), `outputs/widgets.nox` (hints, lines to choose, the mouse and the focus, `box`, `list`, `card`), `outputs/side.nox` (the parts around the map and the commands) and `outputs/ui.nox` (the screens, 464 lines of 1449). What pointing at the map does (`go`, `aim`, `look`, `throwAt`, `useMove`) is `play/pointing.nox`: it plays by the session it is given and keeps nothing, so `throwAt` says whether the aiming is over and `useMove` gives the aiming it opens. Nothing plays or looks otherwise.

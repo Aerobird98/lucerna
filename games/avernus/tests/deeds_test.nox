@@ -94,15 +94,15 @@ fun testTheNumbersAreOfThisGameAndOfAll() {
   g->happen("dies", one, [by = g.hero]);
   var before = [=];
   before["dies/%(one.breed.key)/hero"] = 4;
-  var groups = numbers.groups(g.tally, numbers.both(before, g.tally), [games = 3, won = 1, deepest = 5, causes = [=]]);
+  var rows = numbers.rows(g.tally, numbers.both(before, g.tally), [games = 3, won = 1, deepest = 5, causes = [=]]);
   var kills = nil;
-  for row in groups[1].rows { if row.name.key == "numbers.kills" { kills = row; } }
+  for row in rows { if row.name.key == "numbers.kills" { kills = row; } }
   assert(kills.now == 1 and kills.all == 5, "the kills are not 1 of this game and 5 of all: %(kills)");
-  assert(groups[0].rows[0].all == 3 and groups[0].rows[0].now == nil, "the games ended are not said");
-  var last = groups[#groups - 1];
-  assert(#last.rows == 1 and last.rows[0].all == 5 and texts.say(last.rows[0].name) == one.breed.name, "the breed killed is not listed");
+  assert(rows[0].all == 3 and rows[0].now == nil, "the games ended are not said");
+  var last = rows[#rows - 1];
+  assert(last.all == 5 and last.now == 1 and texts.say(last.name)->find(one.breed.name) != nil, "the breed killed is not listed");
   // With no game at hand there is nothing of now.
-  assert(numbers.groups(nil, before, [games = 0, causes = [=]])[1].rows[0].now == nil);
+  assert(kills.now != nil and numbers.rows(nil, before, [games = 0, causes = [=]])[3].now == nil);
 }
 
 // A deed of some number says how far it is.

@@ -307,14 +307,14 @@ class Session {
     var game = self.game;
     return not game.restoring and not game.watching and not game.over and not game.won;
   }
-  // The numbers to read (numbers.groups): of all games ended, and, if
+  // The numbers to read (numbers.rows): of all games ended, and, if
   // `mine`, of the game at hand beside them. (The counts of a game are
   // with those of all once it has ended: one that is still the player's
   // to play is yet to be added.)
   fun numbers(self, mine) {
     var ended = saver.record();
     var now = if mine { self.game.tally } else { nil };
-    return numbers.groups(now, if mine and self->mine() { numbers.both(ended.counts, now) } else { ended.counts }, ended);
+    return numbers.rows(now, if mine and self->mine() { numbers.both(ended.counts, now) } else { ended.counts }, ended);
   }
   // The commands are open while the game is the player's to play: said
   // anew with every frame shown.

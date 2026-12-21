@@ -214,3 +214,39 @@ fun testNoSignIsALetter() {
   }
   assert(#shared == 0, "signs that are letters too: %(shared)");
 }
+
+// The numbers stand in columns at the right edge of their screen on
+// every grid, in every language: each row that has a number ends where
+// the others do, however its name is broken.
+fun testNumbersStandInColumnsOnEveryGrid() {
+  for name in texts.LANGUAGES {
+    texts.use(name);
+    for input, sizes in GRIDS {
+      for size in sizes {
+        grid = size;
+        arrange(input, true);
+        var played = table();
+        screens.begin(played, sights.Sights(played.known.world), [arrange = arrange, resized = fun() { return; }, size = fun() { return nil; }], true);
+        screens.show(nil);
+        played.game->count("dies/rat/hero");
+        played.game.loop.acts += 1;
+        press(["do:menu", "u"]);
+        assert(screens.front() != nil and screens.front().mode == "numbers", "the numbers are not in front");
+        var frame = layout.FRAME;
+        var at = layout.room();
+        var edge = nil;
+        var rows = 0;
+        for y in range(frame.rows) {
+          var last = nil;
+          for x in range(at.left, at.left + at.width) { if (screen.get(x, y) or " ") != " " { last = x; } }
+          if last == nil or "0123456789"->find(screen.get(last, y)) == nil { continue; }
+          rows += 1;
+          if edge == nil { edge = last; }
+          assert(last == edge, "in %(name) for %(input) on %(size): row %(y) ends at %(last), others at %(edge)");
+        }
+        assert(rows > 5, "in %(name) for %(input) on %(size): %(rows) rows of numbers");
+      }
+    }
+  }
+  texts.use("en");
+}
