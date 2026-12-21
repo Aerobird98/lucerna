@@ -269,7 +269,9 @@ fun testAGameIsToldAndLeftAndTakenUp() {
     return said;
   };
   var first = tell(["help", "pack", "bogus", "", "walk", "explore", "look", "quit"]);
-  assert(first[1]->find("You are at") != nil and first[-1] == texts.get("prose.left"), "the game was not told: %(first)");
+  // A game begun by chance may open with what the hero sees, so the look
+  // is not at a place known beforehand.
+  assert(#(for line in first { if line->find("You are at") != nil { line } }) > 0 and first[-1] == texts.get("prose.left"), "the game was not told: %(first)");
   assert(#(for line in first { if line->find("Say one of:") != nil and line->find("walk way") != nil and line->find("quit") != nil { line } }) == 1, "what can be said is not said: %(first)");
   assert(first->find("There is no such thing to do as bogus.") != nil and first->find(texts.get("prose.nothing")) != nil, "what is not a line is not answered: %(first)");
   // What a look says is where the game stands: the same when taken up.

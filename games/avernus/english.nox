@@ -1,0 +1,1331 @@
+// American English, the language everything is written in first: the
+// texts of the game (EN: every text there is has its place here, and a
+// language that lacks one says this one) and its grammar (GRAMMAR): what
+// each form a text may name does to a name or a verb.
+//   a      "a goblin", "an archer"
+//   the    "the goblin"
+//   many   "goblins"
+//   does   "call the dark" gives "calls the dark"
+
+def EN = [
+  // What the language calls itself: the menu of the game shows it.
+  language = "English",
+
+  // What the game tells in the log, by what it is about. Where a text
+  // has a `you` and an `it`, the first is said when the hero does it and
+  // the second when another is seen to. {Actor} is a name that begins a
+  // sentence ("The goblin"), {actor} one inside it ("the goblin").
+  message = [
+    afflicted = [it = "{Actor} is {name}.", seen = "{Actor} {seen}.", you = "You are {name}.", harmed = "You are {name}!"],
+    altar = [
+      cages = "Cages come down over the other altars.",
+      fire = "A click under the altar: flames burst out by the door!",
+      gas = "A click under the altar: {gas} hisses out by the door!"
+    ],
+    archive = [
+      died = "died on depth {depth} to {by}",
+      escaped = "escaped the dungeon",
+      left = "left on depth {depth}",
+      unfinished = "left unfinished"
+    ],
+    heal = [it = "{Actor} looks healthier.", you = "Your wounds close."],
+    herb = [
+      burst = [it = "{Actor} bursts a pod of {herb}.", you = "A pod of {herb} bursts under your foot."],
+      heal = [it = "{Actor} looks better.", you = "Its sap closes your wounds a little."]
+    ],
+    barrel = [
+      empty = [it = "{Actor} breaks a barrel open: it is empty.", you = "You break the barrel open: it is empty."],
+      gas = [it = "{Actor} breaks a barrel open: {gas} hisses out!", you = "You break the barrel open: {gas} hisses out!"],
+      item = [it = "{Actor} breaks a barrel open: something was kept in it.", you = "You break the barrel open: something was kept in it."],
+      rolls = "The barrel rolls away.",
+      water = [it = "{Actor} breaks a barrel open: water pours out over the floor.", you = "You break the barrel open: water pours out over the floor."]
+    ],
+    barricade = [it = "{Actor} breaks a barricade down.", you = "You break the barricade down."],
+    // A blow is said after who strikes and who is struck (Game.tell):
+    // `you` when the hero strikes, `yours` when the hero is struck, `it`
+    // when the hero only sees it.
+    blow = [lands = [it = "{Actor} {verb} {target}.", you = "You {verb} {target}.", yours = "{Actor} {verb} you."]],
+    breathe = [it = "{Actor} breathes in the {gas}.", you = "You breathe in the {gas}."],
+    bursts = "{Monster} bursts in a cloud of {gas}!",
+    chasm = [it = "{Actor} falls into the chasm.", you = "You fall into the chasm!"],
+    chest = [
+      locked = "The chest is locked. Its key must be somewhere on this level.",
+      open = [it = "{Actor} opens a chest.", you = "You open the chest: what it kept lies at your feet."],
+      unlock = [it = "{Actor} opens a chest.", you = "You unlock the chest; the key stays in the lock. What it kept lies at your feet."]
+    ],
+    command = [noStairs = "You have not found the stairs yet.", nothing = "There is nothing to do here.", where = "Where? Pick a spot first."],
+    door = [
+      locked = "The door is locked. Its key must be somewhere on this level.",
+      secret = [it = "{Actor} comes through a secret door!", you = ""],
+      unlock = [it = "{Actor} unlocks the door.", you = "You unlock the door; the key stays in the lock. One of the things here is yours to take."]
+    ],
+    explosion = [
+      caught = [it = "{Actor} is caught in the explosion.", you = "You are caught in the explosion!"],
+      heard = "You hear an explosion.",
+      seen = "The gas explodes!"
+    ],
+    find = [door = "You find a secret door.", lockedDoor = "a locked door", stairs = "the stairs down", thing = "You find {what}.", trap = "You find {trap}."],
+    fire = [it = "{Actor} catches fire.", you = "You catch fire!"],
+    flinch = [it = "{Actor} flinches from {target}.", you = "You flinch from {target}.", yours = "{Actor} flinches from you."],
+    float = [
+      chasm = "You float out over the chasm.",
+      water = "You float out over the deep water.",
+      short = "You would come down before you were across: you stop at the edge."
+    ],
+    floatAway = "{Item} floats away!",
+    deed = "A deed done: {name}.",
+    game = [
+      back = "Welcome back.",
+      cutShort = "The rest of the saved game does not fit this version: you go on from here.",
+      replayCut = "The rest of this replay does not fit the game: it ends here.",
+      descend = "You go down to depth {depth}.",
+      die = "You die on depth {depth}.",
+      otherVersion = "The saved game is of another version of the game; a new one starts.",
+      replay = "A replay of your game.",
+      trial = "A game to try things out: seed {seed}, from depth {depth}.",
+      win = "You find the way out of the dungeon. You win!"
+    ],
+    gasCloud = "A cloud of {gas} billows out.",
+    gloom = "The darkness here swallows your light.",
+    hiss = "You hear a hiss.",
+    identified = "{Before} is {item}.",
+    item = [
+      drop = [it = "{Actor} drops {item}.", you = "You drop {item}."],
+      familiar = "You know your {name} well now: {item}.",
+      flames = "Flames burst out.",
+      hits = [it = "The {name} {verb} {target}.", you = "The {name} {verb} {target}.", yours = "The {name} {verb} you."],
+      isKnown = "It is {item}.",
+      key = "A key opens a locked door: walk into the door.",
+      misses = [it = "The {name} misses {target}.", you = "The {name} misses {target}.", yours = "The {name} misses you."],
+      noBow = "You have nothing to shoot with.",
+      noCharge = "The staff has no charge yet.",
+      noRoom = "There is no room here to drop anything.",
+      noShot = "There is no room to shoot there.",
+      noThrow = "There is no room to throw it there.",
+      putOn = [it = "{Actor} puts on {name}.", you = "You put on {name}."],
+      quiver = [it = "{Actor} readies {name}.", you = "You put {name} in your quiver."],
+      eat = [it = "{Actor} eats a piece of meat.", you = "You eat a piece of meat. It does you good."],
+      whole = "You have no wound to eat for.",
+      ready = [it = "{Actor} readies {name}.", you = "You ready {name}."],
+      revealed = "It is {item}.",
+      shoot = [it = "{Actor} shoots {name}.", you = "You shoot {name}."],
+      spent = "The wand is spent.",
+      takeOff = [it = "{Actor} takes off {name}.", you = "You take off {name}."],
+      burnsUp = "{Item} burns up.",
+      singed = [it = "{Item} burns up in the pack of {actor}.", you = "{Item} burns up in your pack!"],
+      corrodes = [it = "The {name} of {actor} corrodes.", you = "Your {name} corrodes!"],
+      throw = [it = "{Actor} throws {name}.", you = "You throw {name}."],
+      turned = [it = "{Actor} turns {name} away.", you = "You turn {name} away."],
+      twoRings = "You already wear two rings: one has to come off.",
+      use = [it = "{Actor} {verbs} {name}.", you = "You {verb} {name}."],
+      wasKnown = "It was {item}.",
+      wear = [it = "{Actor} wears {name}.", you = "You wear {name}."],
+      wield = [it = "{Actor} wields {name}.", you = "You wield {name}."]
+    ],
+    look = [
+      remember = "You remember {name}.",
+      see = "You see {name}.",
+      standing = "You are standing on {ground}.",
+      unseen = "You have not seen that yet."
+    ],
+    magic = [
+      another = [it = "Another {name} appears!", you = ""],
+      appears = [it = "{Actor} appears out of nowhere.", you = "You are somewhere else."],
+      banished = [it = "{Actor} sinks through the floor.", you = "The floor gives way under you."],
+      blinks = [it = "{Actor} blinks away.", you = "You are somewhere else."],
+      cleanse = [it = "{Actor}'s conditions are gone.", you = "Your conditions are gone."],
+      dread = [it = "A wave of dread rolls out from {actor}.", you = "A wave of dread rolls out from you."],
+      enchant = [it = "{Actor}'s {name} glows.", you = "Your {name} glows for a moment."],
+      gone = [it = "{Actor} is gone.", you = ""],
+      map = "An image of the level forms in your mind.",
+      pull = [it = "{Actor} is pulled closer.", you = "You are pulled off your feet."],
+      push = [it = "{Actor} is hurled back.", you = "You are hurled back."],
+      unmoved = [it = "{Actor} does not budge.", you = "You do not budge."],
+      nothing = [it = "{Actor}'s staff hums with power.", you = "Nothing happens: you carry no staff."],
+      recharge = [it = "{Actor}'s staff hums with power.", you = "Your staff hums with power."],
+      reflect = [it = "{Actor} turns the bolt back.", you = "You turn the bolt back."],
+      sink = [it = "{Actor} sinks through the floor.", you = "You sink through the floor."],
+      life = [it = "{Actor} looks hale.", you = "You feel more alive than ever."],
+      strength = [it = "{Actor} looks stronger.", you = "You feel stronger."],
+      studies = [it = "{Actor} studies {item}.", you = ""],
+      waver = "You feel your shape waver, and hold."
+    ],
+    move = [
+      bolt = [it = "{Actor} {verbs} a {bolt}!", you = "You {verb} a {bolt}."],
+      byItself = "{Move} works by itself.",
+      cannot = "You cannot do that.",
+      done = [it = "{Actor} {verbs}!", you = "You {verb}."],
+      emptySlot = "No move is in that slot.",
+      full = "You already use {slots} moves: take one off first.",
+      howl = [heard = "You hear a howl.", it = "{Actor} howls!", you = "You howl."],
+      learn = [it = "{Actor} has learned to {verb}.", you = "You have learned to {verb}, from seeing it done."],
+      lunge = [it = "{Actor} lunges!", you = "You lunge."],
+      noStaff = "You have no staff to overcharge.",
+      notThere = "You cannot {verb} there.",
+      notYet = "You cannot {verb} again yet.",
+      instead = "You now use {move} instead of {other}.",
+      off = "You no longer use {move}.",
+      on = "You now use {move}.",
+      overcharge = [it = "{Actor} forces a {bolt} out of its staff!", you = "You force a {bolt} out of your staff."],
+      steal = [it = "You snatch {name} from {actor}.", you = "{Attacker} snatches {name} from your pack!"],
+      unknown = "You do not know that move."
+    ],
+    mustBe = [its = "{Owner}'s {kind} must be {item}.", yours = "Your {kind} must be {item}."],
+    pickUp = [
+      altar = "You leave {name} on its altar: step on it yourself to take it.",
+      burdened = "You are burdened.",
+      heavy = "You cannot carry {name} as well: it is too heavy.",
+      hold = "You wield it.",
+      it = "{Actor} picks up {name}.",
+      quiver = "It goes in your quiver.",
+      shoot = "You ready it.",
+      slow = "You leave {name}: it would slow you down.",
+      wear = "You wear it.",
+      you = "You now have {item} ({place})."
+    ],
+    pilot = [
+      explored = "There is nothing left to explore here.",
+      hurt = "You are badly hurt: you stop fighting.",
+      lost = "You lose sight of {target}."
+    ],
+    pricked = [
+      it = "{Actor} is pricked by its spikes.",
+      mine = [it = "{Actor} is pricked by your spikes.", you = ""],
+      you = "The spikes of {target}'s armor prick you."
+    ],
+    recovered = [it = "{Actor} is no longer {name}.", you = "You are no longer {name}."],
+    runic = [
+      burden = [it = "", you = "Your {name} feels heavier."],
+      burn = [it = "{Actor}'s {name} bursts into flames!", you = "Your {name} bursts into flames!"],
+      reflect = [it = "{Actor} is hurt in turn.", you = "You are hurt in turn."],
+      slain = [it = "{Actor} is slain.", you = ""],
+      slay = [it = "{Actor} falls dead.", you = ""],
+      speed = [it = "{Actor} strikes in a blur.", you = "You strike in a blur."]
+    ],
+    see = [many = "You see {count} {kinds}.", one = "You see {kind}.", asleep = "sleeping {kind}"],
+    shatters = "{Item} shatters.",
+    threat = "Not now: you can see {monster}.",
+    trap = [
+      alarm = [
+        foot = [heard = "You hear a bell ring.", it = "{Actor} steps on a trap: a bell rings out!", you = "A click under your foot: a bell rings out!"],
+        lock = [heard = "You hear a bell ring.", it = "A click in the lock: a bell rings out!", you = "A click in the lock: a bell rings out!"]
+      ],
+      fall = [it = "The floor opens under {actor}!", you = "The floor opens under your feet!"],
+      fire = [
+        foot = [it = "{Actor} steps on a trap: flames burst out!", you = "A click under your foot: flames burst out!"],
+        lock = [it = "A click in the lock: flames burst out!", you = "A click in the lock: flames burst out!"]
+      ],
+      gas = [
+        foot = [it = "{Actor} steps on a trap: {gas} hisses out!", you = "A click under your foot: {gas} hisses out!"],
+        lock = [it = "A click in the lock: {gas} hisses out!", you = "A click in the lock: {gas} hisses out!"]
+      ]
+    ],
+    turnsInto = "{Monster} turns into {breed}.",
+    wakes = "{Monster} wakes up.",
+    walk = [
+      barricade = "A barricade of dry wood is in the way: fire clears it, or a pickaxe.",
+      burdened = "You carry too much to move.",
+      chasm = "There is a chasm in the way.",
+      chest = "An open chest is in the way.",
+      corner = "There is no room to step around the corner.",
+      deep = "The water is too deep.",
+      noStairs = "There are no stairs here.",
+      something = "Something is in the way.",
+      statue = "A statue is in the way.",
+      shrub = "A shrub is in the way.",
+      stirs = "Something stirs under the water.",
+      herb = "A {herb} is in the way.",
+      table = "A table is in the way.",
+      trap = "A trap is there. Step that way again to walk onto it.",
+      harm = "It is not safe there. Step that way again to go all the same.",
+      wall = "There is a wall in the way."
+    ],
+    dive = [
+      under = [it = "{Actor} goes under the water.", you = "You go under the water."],
+      up = [it = "{Actor} rises out of the water!", you = "You rise out of the water."]
+    ],
+    water = [
+      douse = [it = "The water puts {actor} out.", you = "The water puts you out."],
+      rinse = [it = "The water washes the acid off {actor}.", you = "The water washes the acid off you."],
+      drown = [it = "{Actor} goes under the water!", you = "You go under the water!"],
+      flounder = [it = "{Actor} flounders in the water.", you = "You are swimming."],
+      swim = [it = "{Actor} dives into the water.", you = "You are swimming."]
+    ],
+    welcome = "Welcome! Take the stairs down {times} times to get out."
+  ],
+
+  // The kinds of items (items.KINDS): the name, as it stands after "a
+  // potion of" and the like, and what the pack says of it.
+  item = [
+    key = [name = "key", about = "It opens a locked door of this level, once: walk into the door. It does not leave the level."],
+    healing = [name = "healing", about = "It heals every wound."],
+    strength = [name = "strength", about = "It makes you stronger, for good."],
+    life = [name = "life", about = "It heals every wound and lets you bear more of them, for good. Its flask is known to all."],
+    telepathy = [name = "telepathy", about = "For a while, it shows every monster of the level, wherever it is."],
+    descent = [name = "descent", about = "It sinks you through the floor, to the next level."],
+    bravery = [
+      name = "bravery",
+      about = "For a while, it makes you more curious: playing by itself, the hero tries what it does not know more readily and looks harder for what is hidden."
+    ],
+    haste = [name = "haste", about = "For a while, you move and fight twice as fast."],
+    levitation = [name = "levitation", about = "For a while, you float off the floor: over chasms and deep water, and over whatever lies in wait underfoot."],
+    caustic = [name = "caustic gas", about = "A cloud of poison bursts out of it, where it is drunk or where it shatters."],
+    confusion = [
+      name = "confusion",
+      about = "A cloud of gas that makes everyone in it stumble about bursts out of it, where it is drunk or where it shatters."
+    ],
+    paralysis = [
+      name = "paralysis",
+      about = "A cloud of gas bursts out of it, where it is drunk or where it shatters: whoever breathes it cannot move while it lasts, friend or foe. It thins out fast."
+    ],
+    smoke = [
+      name = "smoke",
+      about = "A cloud of dark smoke bursts out of it, where it is drunk or where it shatters: whoever stands in it has no light, sees only close by and is hard to see."
+    ],
+    incineration = [name = "incineration", about = "It bursts into flames, where it is drunk or where it shatters."],
+    storms = [name = "storms", about = "Lightning strikes where it is drunk or where it shatters, all around, and runs on through any water there: the wet it strikes harder." ],
+    darkness = [
+      name = "darkness",
+      about = "For a while, it puts out your light and gets your eyes used to the dark: you see only close by, and the monsters hardly see you."
+    ],
+    blindness = [name = "blindness", about = "It blinds whoever drinks it, or whoever it splashes when thrown."],
+    hallucination = [
+      name = "hallucination",
+      about = "For a while nothing looks like what it is: colors dance, and every creature seems another kind each time you look."
+    ],
+    fear = [
+      name = "fear",
+      about = "It fills whoever drinks it, or whoever it splashes when thrown, with terror: they strike no blow, and run if they can."
+    ],
+    radiance = [
+      name = "radiance",
+      about = "For a while, whoever drinks it or is splashed by it shines like a lamp: seen from afar, even in the dark."
+    ],
+    mending = [name = "mending", about = "For a while, wounds close by themselves, a little every turn. It drives out poison."],
+    weakness = [name = "weakness", about = "It saps the strength of whoever drinks it, or whoever it splashes when thrown, for a while."],
+    heaviness = [name = "heaviness", about = "It weighs down whoever drinks it, or whoever it splashes when thrown, for a while: what floats or flies comes down."],
+    enchanting = [name = "enchanting", about = "It makes a weapon, an armor, a ring or a staff better, for good, and gives a wand two charges."],
+    mapping = [name = "magic mapping", about = "It shows the whole level."],
+    identify = [name = "identify", about = "It tells all about an item: what it is, and what magic it carries."],
+    dread = [name = "fear", about = "Every enemy in sight of its reader takes fright: for a while they strike no blow, and run."],
+    teleport = [name = "teleportation", about = "It takes its reader somewhere else on the level, far from here."],
+    recharging = [
+      name = "recharging",
+      about = "It fills every staff its reader carries, and gives every wand a charge."
+    ],
+    firebolt = [name = "firebolt", about = "It casts a bolt of fire at every enemy its reader has in sight."],
+    lightning = [
+      name = "lightning",
+      about = "It casts lightning at every enemy its reader has in sight. Each stroke leaps on from whoever it hits to the nearest other close by, and on from there, friend or foe of yours: only whoever cast it is safe."
+    ],
+    slowness = [name = "slowness", about = "It slows every enemy its reader has in sight."],
+    negation = [name = "negation", about = "It ends every condition of every enemy its reader has in sight, and of its reader."],
+    firestaff = [name = "firebolt", about = "It casts a bolt of fire that burns whoever it hits."],
+    lightningstaff = [
+      name = "lightning",
+      about = "It casts lightning that leaps on from whoever it hits to the nearest other close by, and on from there, friend or foe of yours: only whoever cast it is safe."
+    ],
+    poisonstaff = [name = "poison", about = "It casts a bolt that poisons whoever it hits."],
+    flamestaff = [
+      name = "flames",
+      about = "It breathes a jet of flame a few steps long, through everyone in its line; dry grass in its way burns."
+    ],
+    confusionstaff = [name = "confusion", about = "It casts a bolt that confuses whoever it hits: half its steps go the wrong way."],
+    smokestaff = [
+      name = "smoke",
+      about = "It casts a bolt that bursts into a cloud of dark smoke where it ends: whoever stands in it has no light, sees only close by and is hard to see."
+    ],
+    blinkstaff = [name = "blinking", about = "It carries whoever raises it along the bolt it casts, as far as the way is free."],
+    slowwand = [name = "slowness", about = "It casts a bolt that slows whoever it hits."],
+    negationwand = [name = "negation", about = "It casts a bolt that ends every condition of whoever it hits."],
+    beckonwand = [name = "beckoning", about = "It casts a bolt that pulls whoever it hits along its line, up to whoever cast it."],
+    repelwand = [
+      name = "repulsion",
+      about = "It casts a bolt that hurls whoever it hits a few steps on along its line: into what lies in wait there, or down a chasm."
+    ],
+    banishwand = [
+      name = "banishment",
+      about = "It casts a bolt that sinks whoever it hits through the floor, to the next level. They are not gone: they wait down there."
+    ],
+    fireballwand = [
+      name = "fireball",
+      about = "It casts a ball of fire that bursts where it ends: it burns everyone a step around, and sets the floor there alight. Keep your distance."
+    ],
+    polywand = [
+      name = "polymorph",
+      about = "It casts a bolt that turns the monster it hits into another kind, by chance: a rat, or a troll."
+    ],
+    stealth = [name = "stealth", about = "Monsters hear you only from closer by."],
+    regeneration = [name = "regeneration", about = "You heal faster."],
+    awareness = [name = "awareness", about = "You find secret doors and traps more easily."],
+    wisdom = [name = "wisdom", about = "Good conditions last longer on you, and bad ones end sooner."],
+    light = [name = "light", about = "Your light shines farther."],
+    darkvision = [name = "darkvision", about = "You see farther in the dark."],
+    absorption = [name = "absorption", about = "It takes the edge off every blow."],
+    reprisal = [name = "reprisal", about = "Whoever hits you is hurt in turn."],
+    reflection = [name = "reflection", about = "Now and then it turns away what is thrown or cast at you."],
+    curiosity = [
+      name = "curiosity",
+      about = "It makes you more curious: playing by itself, the hero tries what it does not know more readily and looks harder for what is hidden."
+    ],
+    dagger = [name = "dagger", about = "A short blade: weak, but it seldom misses."],
+    sword = [name = "sword", about = "A good sword hits hard and often."],
+    axe = [name = "war axe", about = "A heavy axe: it hits hardest, when it hits."],
+    pick = [
+      name = "pickaxe",
+      about = "A miner's pick: heavy and clumsy in a fight, but whoever carries one breaks down a barricade by walking into it."
+    ],
+    mace = [name = "mace", about = "A spiked head on a short haft: heavy, and it lands hard."],
+    torch = [
+      name = "torch",
+      about = "A burning torch. In your hand it adds to your light; thrown, it lights the place where it lies, and sets dry grass alight where it lands. A blow of it may set whoever it hits on fire."
+    ],
+    meat = [name = "piece of meat", plural = "pieces of meat", about = "What is left of something that lived. Eaten, it closes wounds."],
+    knives = [name = "throwing knife", plural = "throwing knives", about = "Light knives balanced for throwing."],
+    spears = [name = "spear", about = "Short spears to throw."],
+    javelins = [name = "javelin", about = "A heavy javelin: thrown by a strong arm, it hits as hard as a sword."],
+    shortbow = [name = "short bow", about = "A light bow that shoots arrows. In the hand it is a poor stick."],
+    longbow = [name = "long bow", about = "A bow as tall as its archer: its arrows hit hard, in strong hands."],
+    crossbow = [name = "crossbow", about = "Heavy, and it shoots straight: its bolts seldom miss."],
+    sling = [name = "sling", about = "A strip of leather that throws stones. Anyone is strong enough for it."],
+    arrows = [name = "arrow", about = "Arrows for a bow. One that is shot may be picked up again, if it did not break."],
+    firearrows = [
+      name = "fire arrow",
+      about = "Arrows wrapped in pitch: whoever one hits catches fire, and so does dry grass where it lands."
+    ],
+    poisonarrows = [name = "poisoned arrow", about = "Arrows dipped in poison."],
+    slowarrows = [name = "slowing arrow", about = "Arrows with a barbed, heavy head: whoever one hits drags it along for a while."],
+    stones = [name = "stone", about = "Round stones for a sling."],
+    robe = [
+      name = "robe",
+      about = "A robe of thick cloth: the lightest thing to wear, and little more than nothing against a blow. Goblins that cast spells wear one."
+    ],
+    leather = [name = "leather armor", about = "Light armor of boiled leather."],
+    scale = [name = "scale mail", about = "Overlapping scales of steel."],
+    banded = [name = "banded mail", about = "Heavy bands of steel: the best armor in the dungeon."]
+  ],
+
+  // What a staff, a wand or a scroll casts (items.BOLTS).
+  bolt = [
+    firebolt = [name = "firebolt"],
+    lightning = [name = "lightning"],
+    jolt = [name = "jolt"],
+    flames = [name = "jet of flame"],
+    fireball = [name = "fireball"],
+    slowness = [name = "bolt of slowness"],
+    negation = [name = "bolt of negation"],
+    confusion = [name = "bolt of confusion"],
+    venom = [name = "bolt of venom"],
+    smoke = [name = "bolt of smoke"],
+    blink = [name = "blink"],
+    beckon = [name = "bolt of beckoning"],
+    repel = [name = "bolt of repulsion"],
+    banish = [name = "bolt of banishment"],
+    polymorph = [name = "bolt of polymorph"]
+  ],
+
+  // The monsters (monsters.BREEDS): the name, the word for its blow, and
+  // what looking at it says.
+  monster = [
+    rat = [name = "rat", verb = "bites", about = "Rats live in packs. A hurt rat runs away, and its pack with it, until it is well again."],
+    jackal = [name = "jackal", verb = "bites", about = "Jackals are fast: there is no running away from one."],
+    bat = [name = "bat", verb = "bites", about = "Bats fly: over chasms and deep water as over the floor. They flit about as they come, quick and hard to hit."],
+    goblin = [
+      name = "goblin",
+      verb = "hits",
+      about = "Goblins are slow, but strong and hard to hit. They pick up what they find, use it, and throw it at you; they know a potion of healing when they see one."
+    ],
+    shaman = [
+      name = "goblin shaman",
+      verb = "hits",
+      about = "A goblin that knows a few spells. With another monster near, it makes that one twice as fast."
+    ],
+    fireeater = [
+      name = "goblin fire-eater",
+      verb = "hits",
+      about = "A goblin that breathes a jet of flame a few steps long, through everyone in its line, and does not burn itself. It knows a potion of incineration and a staff of flames when it finds one."
+    ],
+    mage = [
+      name = "goblin mage",
+      verb = "hits",
+      about = "A goblin with a staff, that forces more bolts out of it than it holds, and casts bolts of slowness besides. Its staff is yours, if you get to it."
+    ],
+    archer = [
+      name = "goblin archer",
+      verb = "hits",
+      about = "A goblin with a bow. It keeps its distance and shoots; what is left of its arrows is yours, if you get to it."
+    ],
+    thief = [
+      name = "goblin thief",
+      verb = "hits",
+      about = "A goblin quicker than its kin, after what you carry and not your life: its blow snatches something out of your pack, and then it runs. Kill it to have it back."
+    ],
+    gnoll = [
+      name = "gnoll",
+      verb = "hits",
+      about = "Gnolls are jackals that walk upright. They hunt in packs and howl as jackals do, and pick up, use and throw what they find as goblins do."
+    ],
+    gnollquack = [
+      name = "gnoll quack",
+      verb = "hits",
+      about = "A gnoll that deals in powders and fumes. It blows a cloud of confusion gas at you from a few steps away, walks through any gas unharmed, and mends the wounds of its pack."
+    ],
+    troll = [
+      name = "cave troll",
+      verb = "smashes",
+      about = "A cave troll is slow and sleeps a lot, but one blow of its fist is worth four of a goblin's, and may leave you staggering."
+    ],
+    marshtroll = [
+      name = "marsh troll",
+      verb = "smashes",
+      about = "A troll of the marshes, slow as its kin of the caves. It breathes caustic gas at you from a few steps away, walks through any gas unharmed, and swims after you where the water is deep."
+    ],
+    fireelemental = [
+      name = "fire elemental",
+      verb = "scorches",
+      about = "Fire that walks, and sets the grass it treads alight. Its blow sets bare skin on fire, and so does a bare hand that strikes it; a weapon or armor between takes no harm."
+    ],
+    eel = [
+      name = "eel",
+      verb = "bites",
+      about = "It lives in deep water and never leaves it. Under the water it is not seen and nothing reaches it; it comes up to bite whoever stands at the edge, and goes under again. It heals fast."
+    ],
+    electriceel = [
+      name = "electric eel",
+      verb = "bites",
+      about = "An eel that is lightning to the touch: its bite, and a blow that strikes it, may jolt whoever it is, weapon and armor or not, and the jolt runs on through the water. Lightning does it no harm."
+    ],
+    acidmound = [
+      name = "acid mound",
+      verb = "smears",
+      about = "A slow heap of acid that eats at whatever touches it: the weapon that strikes it, or the bare hand; the armor it strikes, or the bare skin. It leaves a cloud of acid where it dies. Fight it from afar, or choose what to lose."
+    ],
+    bloat = [
+      name = "bloat",
+      verb = "bumps",
+      about = "A bladder of caustic gas that drifts slowly toward you through the air, over chasms and water too. It does no harm until it bursts: kill it from afar, or where the gas has room."
+    ],
+    giddy = [
+      name = "giddy bloat",
+      verb = "bumps",
+      about = "A bloat full of confusion gas: whoever breathes it staggers about, friend or foe."
+    ],
+    marsh = [
+      name = "marsh bloat",
+      verb = "bumps",
+      about = "A bloat full of marsh gas, harmless to breathe. Keep fire away from where it burst."
+    ],
+    spore = [
+      name = "spore bloat",
+      verb = "bumps",
+      about = "A bloat full of dream spores: whoever breathes them sees things that are not there."
+    ],
+    smokeshade = [
+      name = "smoke shade",
+      verb = "claws",
+      about = "A lesser shade that breathes dark smoke over you from a few steps away, and comes for you through it: it needs no light to see."
+    ],
+    shade = [name = "shade", verb = "claws", about = "A thing of the dark, which it sees through as you see by your lamp."]
+  ],
+
+  // The moves (moves.MOVES): the name, the words after "to" for making
+  // it, what is said of a monster that has it, and what of the hero that
+  // does.
+  move = [
+    howl = [
+      name = "howl",
+      verb = "howl",
+      about = "Its howl wakes every monster that hears it and sends them after you.",
+      yours = "You howl a challenge: every monster that hears it wakes up and comes for you."
+    ],
+    poison = [
+      name = "poison",
+      verb = "poison with a blow",
+      about = "Its bite may poison.",
+      yours = "Your blows may poison. It works by itself while in use."
+    ],
+    lunge = [
+      name = "lunge",
+      verb = "lunge",
+      about = "It lunges from two steps away, and that blow always hits.",
+      yours = "You lunge at a monster two steps away, and that blow always hits."
+    ],
+    firebolt = [
+      name = "firebolt",
+      verb = "cast a firebolt",
+      about = "It casts firebolts.",
+      yours = "You cast a firebolt, as the scroll does."
+    ],
+    flames = [
+      name = "flame breath",
+      verb = "breathe out a jet of flame",
+      about = "It breathes a jet of flame a few steps long, through everyone in its line.",
+      yours = "You breathe a jet of flame a few steps long, through everyone in its line, as the staff does."
+    ],
+    slowness = [
+      name = "slowness",
+      verb = "cast a bolt of slowness",
+      about = "It casts bolts of slowness.",
+      yours = "You cast a bolt of slowness, as the scroll does."
+    ],
+    overcharge = [
+      name = "overcharge",
+      verb = "overcharge a staff",
+      about = "It forces a bolt out of the staff it carries, whether the staff has a charge or not.",
+      yours = "You force a bolt out of a staff you carry, whether it has a charge or not: the first in your pack that harms, or else the first."
+    ],
+    shot = [
+      name = "shot",
+      verb = "shoot",
+      about = "It shoots, while it has something to shoot with.",
+      yours = "You shoot at what you aim at, with the bow or sling you have ready and what is in your quiver (use them in your pack to choose)."
+    ],
+    stagger = [
+      name = "staggering blow",
+      verb = "stagger with a blow",
+      about = "Its blow may leave you staggering, half as fast for a few turns.",
+      yours = "Your blows may leave what they hit staggering, half as fast for a few turns. It works by itself while in use."
+    ],
+    steal = [
+      name = "theft",
+      verb = "steal with a blow",
+      about = "Its blow may snatch something out of your pack; then it runs. Kill it to have it back.",
+      yours = "Your blows may snatch something from one that carries things. It works by itself while in use."
+    ],
+    daze = [
+      name = "cloud of confusion",
+      verb = "blow a cloud of confusion",
+      about = "It blows a cloud of confusion gas at you from a few steps away.",
+      yours = "You blow a cloud of confusion gas at what you aim at, a few steps away. Keep out of it yourself."
+    ],
+    quicken = [
+      name = "quickening",
+      verb = "quicken a friend",
+      about = "It makes another monster near it twice as fast for a while.",
+      yours = "You have no friend down here: you quicken yourself, twice as fast for a few turns."
+    ],
+    mend = [
+      name = "mending",
+      verb = "mend a friend",
+      about = "It closes the wounds of another monster near it, a little every turn for a while.",
+      yours = "You have no friend down here: you mend yourself, a little every turn for a while."
+    ],
+    breath = [
+      name = "caustic breath",
+      verb = "breathe out caustic gas",
+      about = "It breathes a cloud of caustic gas at you from a few steps away.",
+      yours = "You breathe a cloud of caustic gas at what you aim at, a few steps away. Keep out of it yourself."
+    ],
+    pall = [
+      name = "smoke breath",
+      verb = "breathe out dark smoke",
+      about = "It breathes a cloud of dark smoke over you from a few steps away: your light is out while you stand in it.",
+      yours = "You breathe a cloud of dark smoke at what you aim at, a few steps away: whoever stands in it has no light and is hard to see."
+    ],
+    sap = [
+      name = "sapping touch",
+      verb = "sap with a blow",
+      about = "Its touch may sap your strength for a while.",
+      yours = "Your blows may sap the strength of what they hit for a while. It works by itself while in use."
+    ],
+    gloom = [
+      name = "gloom",
+      verb = "call the dark",
+      about = "It puts out your light, and hunts you in the dark.",
+      yours = "You put out your own light for a while: you see only close by, and are hard to see."
+    ]
+  ],
+
+  // The conditions (stats.CONDITIONS): the name, what it does, what the
+  // hero is told when it begins, what another is seen to do, and what it
+  // kills as.
+  condition = [
+    poisoned = [name = "poisoned", cause = "poison", about = "Poison hurts every turn and stops all healing."],
+    corroded = [name = "acid-burned", cause = "acid", about = "Acid eats at the skin: it hurts every turn until it is spent or washed off in water."],
+    hasted = [name = "hasted", felt = "You feel yourself speed up.", seen = "speeds up", about = "Twice as fast."],
+    slowed = [name = "slowed", about = "Half as fast."],
+    confused = [name = "confused", about = "Half the steps go the wrong way."],
+    paralysed = [name = "paralyzed", about = "Cannot move or act at all."],
+    burning = [name = "burning", cause = "fire", about = "On fire: it hurts every turn, and lights up all around."],
+    wet = [name = "wet", about = "Fresh out of the water: fire does not catch on it, but lightning strikes it harder."],
+    blinded = [name = "blinded", felt = "You are blind!", seen = "is blinded", about = "Sees nothing farther than a step away."],
+    darkened = [
+      name = "darkened",
+      felt = "Your light goes out, and your eyes get used to the dark.",
+      seen = "fades into the dark",
+      about = "No light of its own, and eyes used to the dark: it sees only close by, and is hard to see."
+    ],
+    hallucinating = [
+      name = "hallucinating",
+      felt = "Colors begin to dance before your eyes!",
+      seen = "stares at nothing",
+      about = "Nothing looks like what it is: colors dance, and every creature seems another kind at each look."
+    ],
+    brave = [
+      name = "brave",
+      felt = "You feel bold enough to try anything.",
+      seen = "looks bolder",
+      about = "Curious enough to try what is not known."
+    ],
+    frightened = [
+      name = "frightened",
+      felt = "Terror takes hold of you!",
+      seen = "shrinks back in terror",
+      about = "Too frightened to strike a blow, or to try what is not known."
+    ],
+    radiant = [
+      name = "radiant",
+      felt = "You begin to shine like a lamp!",
+      seen = "begins to shine",
+      about = "Shines far, and is noticed from twice as far."
+    ],
+    mending = [
+      name = "mending",
+      felt = "Your wounds begin to close.",
+      seen = "begins to mend",
+      about = "Wounds close by themselves, a little every turn."
+    ],
+    weakened = [
+      name = "weakened",
+      felt = "Your arms grow weak!",
+      seen = "looks weaker",
+      about = "Two points weaker: what was light enough may be too heavy now."
+    ],
+    gilled = [name = "gilled", felt = "Gills open on your neck.", seen = "grows gills", about = "Swims: deep water is a way like any other, and takes nothing carried."],
+    floating = [name = "floating", felt = "Your feet leave the floor.", seen = "rises off the floor", about = "Off the floor: over chasms and deep water as over the floor, and over traps and pods. When it ends over a chasm, down it goes." ],
+    weighted = [
+      name = "weighted",
+      felt = "Your limbs turn to lead.",
+      seen = "grows heavy",
+      about = "Slow and heavy: nothing hurls or drags it, it cannot float, and in deep water it sinks."
+    ],
+    telepathic = [
+      name = "telepathic",
+      felt = "You sense the minds around you.",
+      seen = "looks far away",
+      about = "Senses every mind of the level, wherever it is."
+    ]
+  ],
+
+  // The gases (terrain.GASES).
+  gas = [
+    caustic = [name = "caustic gas"],
+    confusion = [name = "confusion gas"],
+    paralysis = [name = "paralyzing gas"],
+    smoke = [name = "dark smoke"],
+    spores = [name = "dream spores"],
+    methane = [name = "swamp gas"],
+    acid = [name = "acid"],
+    steam = [name = "scalding steam"]
+  ],
+
+  // The traps (terrain.TRAPS), with their article.
+  herb = [
+    bloodwort = [name = "bloodwort"],
+    gillwort = [name = "gillwort"],
+    floatcap = [name = "floatcap"],
+    puffball = [name = "puffball"],
+    hemlock = [name = "hemlock"],
+    shadewort = [name = "shadewort"],
+    glowcap = [name = "glowcap"],
+    nettle = [name = "nettle"],
+    sleepcap = [name = "sleepcap"],
+    swiftroot = [name = "swiftroot"],
+    leadroot = [name = "leadroot"]
+  ],
+  trap = [
+    caustic = [name = "a caustic trap"],
+    confusion = [name = "a confusion trap"],
+    fire = [name = "a fire trap"],
+    alarm = [name = "an alarm trap"],
+    smoke = [name = "a smoke trap"],
+    paralysis = [name = "a paralysis trap"],
+    spores = [name = "a spore trap"],
+    trapdoor = [name = "a trapdoor"]
+  ],
+
+  // What is said on coming to a level of a mood (level.MOODS).
+  mood = [
+    flooded = [name = "flooded", says = "The air is damp down here, and water laps against stone."],
+    riven = [name = "riven", says = "The ground is cracked here, and a cold draught comes from below."],
+    hollow = [name = "hollow", says = "No hand built this place: one great cave, winding away into the dark."],
+    overgrown = [name = "overgrown", says = "Roots have split the stone here: grass stands deep on the floor, and pale fungus glows in it."]
+  ],
+
+  // The styles of the parts of a level (level.STYLES): the word the
+  // sidebar has for where the hero stands, and what the level's sheet
+  // says of it.
+  style = [
+    halls = [name = "halls", about = "Halls that hands built: wide rooms and straight ways, statues in their corners. Goblins keep them."],
+    crypt = [name = "crypt", about = "A crypt: small cells on winding ways, and old bones. Shades and thieves like such places."],
+    cave = [name = "cave", about = "A cave: rough rooms hung with webs. Rats, jackals, bats and trolls den here."],
+    ruin = [name = "ruin", about = "A ruin: fallen walls and rubble, half of it gone back to cave. Gnolls camp here, and things that grow in the damp."]
+  ],
+
+  // What a weapon or armour may be (magic.PREFIXES): the word before its
+  // name, and what its description says.
+  prefix = [
+    keen = [name = "keen", about = "Keen: it hits more often."],
+    brutal = [name = "brutal", about = "Brutal: it hits harder, but less often."],
+    padded = [name = "padded", about = "Padded: one more point of armor."],
+    quiet = [name = "quiet", about = "Quiet: monsters hear you from three quarters as far."],
+    light = [name = "light", about = "Light: it weighs half as much and asks for less strength."],
+    heavy = [name = "heavy", about = "Heavy: it hits a good deal harder, but weighs more and asks for more strength."],
+    glowing = [name = "glowing", about = "Glowing: with it your light shines farther."],
+    spiked = [name = "spiked", about = "Spiked: whoever lands a blow on you is pricked by it."]
+  ],
+
+  // The magic a thing may carry (magic.SUFFIXES): the word after "of", and
+  // what its description says.
+  suffix = [
+    stealth = [name = "stealth", about = "Monsters hear you only from closer by."],
+    regeneration = [name = "regeneration", about = "You heal faster."],
+    awareness = [name = "awareness", about = "You find secret doors and traps more easily."],
+    wisdom = [name = "wisdom", about = "Good conditions last longer on you, and bad ones end sooner."],
+    light = [name = "light", about = "Your light shines farther."],
+    darkvision = [name = "darkvision", about = "You see farther in the dark."],
+    curiosity = [name = "curiosity", about = "You are curious enough to try what you do not know, even on autopilot."],
+    clamour = [name = "clamor", about = "It rattles: monsters hear you from twice as far."],
+    speed = [name = "speed", about = "Now and then a blow takes no time at all."],
+    quietus = [name = "quietus", about = "Now and then a blow kills outright."],
+    paralysis = [name = "paralysis", about = "Now and then a blow leaves its target unable to move."],
+    slowing = [name = "slowing", about = "Now and then a blow slows its target."],
+    confusion = [name = "confusion", about = "Now and then a blow confuses its target."],
+    blinding = [name = "blinding", about = "Now and then a blow blinds its target."],
+    venom = [name = "venom", about = "Now and then a blow poisons its target."],
+    flame = [name = "flame", about = "Now and then a blow sets its target on fire, and dry grass under it."],
+    slaying = [name = "slaying", about = "It kills {kind} outright."],
+    mercy = [name = "mercy", about = "Now and then a blow heals its target."],
+    plenty = [name = "plenty", about = "Now and then a blow makes a copy of its target."],
+    mutuality = [name = "mutuality", about = "The monsters next to you share the blows you take."],
+    absorption = [name = "absorption", about = "It takes the edge off every blow."],
+    reprisal = [name = "reprisal", about = "Whoever hits you is hurt in turn."],
+    immunity = [name = "immunity", about = "{Kind} cannot hurt you."],
+    respiration = [name = "respiration", about = "Gas does not harm you."],
+    dampening = [name = "dampening", about = "Fire does not catch on you."],
+    reflection = [name = "reflection", about = "Now and then it turns away what is thrown or cast at you."],
+    vulnerability = [name = "vulnerability", about = "Every blow at you hits."],
+    burden = [name = "burden", about = "Now and then, when hit, it grows heavier."],
+    immolation = [name = "immolation", about = "Now and then, when hit, it bursts into flames."]
+  ],
+
+  // What a tile is called when it is looked at (the `key` of level.TILES).
+  // What lies on the floor only to be seen (level.DECOR).
+  decor = [
+    scorch = [name = "scorched floor"],
+    bones = [name = "old bones"],
+    rubble = [name = "rubble"]
+  ],
+  tile = [
+    wall = "a wall of rough stone",
+    floor = "the floor",
+    door = "a closed door",
+    openDoor = "an open door",
+    stairs = "stairs going down",
+    secretDoor = "a wall of rough stone",
+    torch = "a torch on the wall",
+    fungus = "glowing fungus",
+    grass = "dry grass",
+    vent = "a vent of swamp gas",
+    locked = "a locked door of iron",
+    altar = "an altar",
+    cage = "an altar under a locked cage",
+    barricade = "a barricade of dry wood",
+    water = "shallow water",
+    deep = "deep water",
+    chasm = "a chasm: a long way down",
+    bridge = "a bridge of wood",
+    trap = "a trap",
+    barrel = "a barrel",
+    broken = "a broken barrel",
+    web = "old cobwebs",
+    chest = "a chest",
+    lockedChest = "a locked chest bound in iron",
+    openChest = "an open chest",
+    statue = "a statue, worn smooth",
+    bloodwort = "a bloodwort, its stalk dark red",
+    pods = "a pod of bloodwort, ripe to burst",
+    gillwort = "a gillwort, its fronds wet",
+    gillpods = "a pod of gillwort, slick and pale",
+    floatcap = "a floatcap, its cap tugging upward",
+    floatpods = "a pod of floatcap, light as breath",
+    puffball = "a puffball, swollen and yellow",
+    puffpods = "a pod of puffball, tight with spores",
+    hempods = "a pod of hemlock, green and bitter",
+    hemlock = "a hemlock, its stem blotched",
+    shadewort = "a shadewort, its leaves drinking the light",
+    shadepods = "a pod of shadewort, cool and dusky",
+    glowcap = "a glowcap, pale gold in the dark",
+    glowpods = "a pod of glowcap, faintly shining",
+    nettle = "a nettle, bristling with stings",
+    nettlepods = "a pod of nettle, prickly to the touch",
+    sleepcap = "a sleepcap, pink and drowsy",
+    sleeppods = "a pod of sleepcap, heavy with spores",
+    swiftroot = "a swiftroot, its stem twitching",
+    swiftpods = "a pod of swiftroot, quick and green",
+    leadroot = "a leadroot, bowed to the mud",
+    leadpods = "a pod of leadroot, dull and heavy",
+    shrub = "a shrub, thick with dark leaves",
+    table = "a table",
+    chair = "a chair",
+    stones = "stepping stones"
+  ],
+
+  // What an unknown potion, staff, wand or ring looks like: its colour,
+  // wood, metal or gem (items.COLOURS, WOODS, METALS, GEMS).
+  look = [
+    amber = "amber", amethyst = "amethyst", ash = "ash", azure = "azure", birch = "birch", bone = "bone", brass = "brass", bronze = "bronze",
+    cloudy = "cloudy", copper = "copper", crimson = "crimson", diamond = "diamond", ebony = "ebony", elm = "elm", emerald = "emerald", garnet = "garnet",
+    glass = "glass", golden = "golden", inky = "inky", iron = "iron", jade = "jade", leaden = "leaden", lilac = "lilac", milky = "milky", mossy = "mossy",
+    murky = "murky", oak = "oak", olive = "olive", onyx = "onyx", opal = "opal", pale = "pale", pearl = "pearl", pink = "pink",
+    rowan = "rowan", ruby = "ruby", rusty = "rusty", sapphire = "sapphire", scarlet = "scarlet", silver = "silver", smoky = "smoky", tin = "tin",
+    tawny = "tawny", topaz = "topaz", turquoise = "turquoise", violet = "violet", willow = "willow", yew = "yew"
+  ],
+
+  // How the full name of an item is put together (Item.name). {look} is
+  // a look with its article ("an oak"), {enchant} a signed number.
+  naming = [
+    potion = [known = "a potion of {kind}", unknown = "{look} potion", knownMany = "{count} potions of {kind}", unknownMany = "{count} {look} potions"],
+    scroll = [known = "a scroll of {kind}", unknown = "a scroll entitled \"{title}\"", knownMany = "{count} scrolls of {kind}", unknownMany = "{count} scrolls entitled \"{title}\""],
+    staff = [known = "a staff of {kind}", unknown = "{look} staff", charges = "{what} [{now}/{most}]"],
+    wand = [known = "a wand of {kind}", unknown = "{look} wand", left = "{what} [{count}]"],
+    ring = [known = "a ring of {kind}", unknown = "{look} ring", revealed = "a {enchant} ring of {kind}"],
+    many = "{count} {names}",
+    prefixed = "{prefix} {name}",
+    enchanted = "{enchant} {name}",
+    suffixed = "{name} of {suffix}",
+    slaying = "{breed} {suffix}"
+  ],
+
+  // What the pack says of an item beyond its own description
+  // (Item.describe).
+  describe = [
+    untried = "You do not know what it does until you try it.",
+    unworn = "You do not know what it does until you put it on.",
+    staff = "A staff casts as many times as its level, {level} for this one, and gets each back by itself after a while, sooner the higher its level. The higher its level, the stronger what it casts. A scroll of enchanting raises it." ,
+    wand = "A wand casts as many times as it has charges. Nothing gives them back but scrolls: one of recharging a charge, one of enchanting two." ,
+    ringHidden = "How strong it is shows when you put it on.",
+    ringCursed = "This one is cursed: it does the opposite.",
+    oneKind = "one kind of monster",
+    fire = "fire",
+    over = "{above} over {ground}",
+    on = "{item} on {ground}",
+    stained = "{ground} stained with blood",
+    bleeding = "{ground} wet with fresh blood",
+    suffix = "Of {suffix}: {about}",
+    hidden = "It may carry magic that shows only once it is used.",
+    needs = "It weighs {weight} and needs a strength of {strength}.",
+    needsMore = "It weighs {weight} and needs a strength of {strength}, {more} more than yours.",
+    shot = "A shot does {least}-{most}.",
+    thrown = "Thrown, it does {least}-{most}.",
+    weapon = "Damage {least}-{most}, accuracy {accuracy}%.",
+    armour = "Armor {armour}.",
+    held = "In your hand now: {name}, damage {least}-{most}, accuracy {accuracy}%.",
+    shooting = "You shoot now with {name}, damage {least}-{most}.",
+    worn = "You wear now: {name}, armor {armour}."
+  ],
+
+  // What looking at a monster says (Monster.describe).
+  // The sheet of the hero or of a monster (ui.sheet).
+  sheet = [
+    hero = "You came down for what lies under Avernus, and the only way out is down.",
+    health = "Health {hp}/{most}",
+    strength = "Strength {strength}",
+    ready = "Ready: {moves}",
+    fight = "fight it",
+    plain = "Worked stone, dry and still.",
+    stairs = "You know where the stairs down are.",
+    noStairs = "You have not found the stairs down yet.",
+    last = "There is no level below this one.",
+    traps = "Traps found: {count}."
+  ],
+
+  seen = [
+    monster = "{a Name}.",
+    asleep = "It is asleep.",
+    fleeing = "It is running away.",
+    hunting = "It is hunting you.",
+    wandering = "It is wandering.",
+    key = "It has a key.",
+    item = "It carries an item.",
+    items = "It carries {count} items.",
+    condition = "It is {name}."
+  ],
+
+  // The hero in a sentence, and the words for its blows; those of a
+  // monster that are the same for all (its own is monster.<key>.verb).
+  hero = [name = "you", hit = "hit", miss = "miss", kill = "kill"],
+  blow = [hit = "hits", miss = "misses", kill = "kills"],
+
+  // What is done with an item or a move, as the hero does it; another
+  // does it in the form `does` ("drinks").
+  verb = [read = "read", drink = "drink", raise = "raise", point = "point", cast = "cast", breathe = "breathe"],
+
+  // What kills, beside monsters and conditions, on the end screen.
+  killer = [fall = "a fall", explosion = "an explosion", spikes = "spiked armor", steam = "scalding steam", drowning = "drowning"],
+
+  // The commands of the game (ui.COMMANDS): the name on the button, a
+  // shorter one where that does not fit, and what the help says of it.
+  command = [
+    auto = [label = "auto", about = "plays by itself until you stop it."],
+    explore = [label = "explore", about = "walks to what you have not seen yet, and stops at what it finds."],
+    stairs = [label = "to the stairs", short = "stairs", about = "walks to the stairs, or takes them."],
+    rest = [label = "rest", about = "looks for secret doors and traps for five turns, then rests until healed or disturbed."],
+    pack = [label = "pack", about = "what you carry: use, throw, drop."],
+    throw = [label = "throw", about = "throws something from your pack."],
+    moves = [label = "moves", about = "the moves you know and keep ready."],
+    move1 = [label = "first move", about = "makes the first move kept ready."],
+    move2 = [label = "second move", about = "makes the second."],
+    act = [label = "act", about = "takes the stairs you stand on, or fights the nearest monster."],
+    look = [label = "look", about = "a cursor to look around, and to go where it stands."],
+    next = [label = "next monster", about = "looks at the next monster in sight."],
+    messages = [label = "messages", about = "all the messages so far."],
+    sheet = [label = "yourself", about = "what you are, wear and carry on you."],
+    known = [label = "what you know", about = "the kinds of things there are, and those you know."],
+    help = [label = "help", about = "this list."],
+    menu = [label = "menu", about = "help, the controls, sound, saving and leaving."]
+  ],
+
+  // The controls of a replay (ui.REPLAY_COMMANDS): the name, and the
+  // one under the button of the hand layout.
+  replay = [
+    pause = [label = "pause", short = "pause"],
+    stepOn = [label = "step on", short = "step +"],
+    stepBack = [label = "step back", short = "step -"],
+    faster = [label = "faster", short = "faster"],
+    slower = [label = "slower", short = "slower"],
+    start = [label = "start", short = "start"],
+    end = [label = "end"],
+    levelBack = [label = "level back", short = "level -"],
+    levelOn = [label = "level on", short = "level +"],
+    leave = [label = "leave", short = "leave"],
+    bar = "step {at} of {all}  depth {depth}  turn {turn}  {state}",
+    seeking = "to step {at}",
+    seekingDepth = "to depth {depth}",
+    paused = "paused",
+    speed = "x{speed}"
+  ],
+
+  // How to play, as the help begins: by what the game is played with.
+  help = [
+    title = "How to play",
+    keys = [
+      "Move with {north}, {west}, {south} and {east}, aslant with {northwest}, {northeast}, {southwest} and {southeast}; into a monster to attack it. {wait} waits a turn. Shift and a direction runs." ,
+      "A click walks there or attacks; a long press looks. In a screen, {up} and {down} choose a line and {confirm} takes it."
+    ],
+    pad = [
+      "Move with the left stick or the D-pad; into a monster to attack it. The right stick looks around.",
+      "In a screen, up and down choose a line. Every command is in this list, to choose here.",
+      "A press of the left stick steps over the buttons of the screen instead."
+    ],
+    touch = [
+      "Tap a place to walk there and a monster to attack it. Hold a finger on the map to look around.",
+      "In a screen, tap a line to take it. A tap on the messages shows them all."
+    ],
+    line = "{name}: {about}"
+  ],
+
+  // Words that stand in more than one place, each once.
+  common = [
+    back = "back",
+    leave = "leave",
+    replay = "replay",
+    off = "off",
+    load = "Load {load}",
+    loadBurdened = "Load {load}, burdened"
+  ],
+
+  // What every screen with choices has.
+  known = [
+    title = "What you know: {known} of {all} kinds",
+    not = "You do not know yet what it does."
+  ],
+  screen = [
+    unwatched = "Playing unwatched: game {game} of {games}",
+    restoring = "Restoring your game: step {at} of {all}",
+    seeking = "Going to step {at}",
+    seekingDepth = "Going to depth {depth}",
+    next = "page {page} of {pages}, next",
+    times = "{text} (x{count})"
+  ],
+
+  // The side of the map: the hero and the monsters in sight.
+  side = [
+    depth = "Depth {depth} of {depths}",
+    you = "You",
+    health = "Health",
+    bar = "{label} {value}/{most}",
+    barShort = "{value}/{most}",
+    bareHands = "bare hands",
+    weapon = "{name} {least}-{most}",
+    armour = "Armor {armour}",
+    stealth = "Stealth {noise}",
+    condition = "{name} {turns}",
+    burdened = "Burdened",
+    swimming = "Swimming",
+    pilot = "({name})",
+    monster = "{Name}",
+    asleep = "{Name} (asleep)",
+    fleeing = "{Name} (fleeing)"
+  ],
+
+  // The pack and what is done with an item.
+  pack = [
+    place = "{letter} on page {page}",
+    inHand = "(in hand)",
+    worn = "(worn)",
+    onFinger = "(on finger)",
+    toShoot = "(to shoot with)",
+    inQuiver = "(in quiver)",
+    drink = "drink",
+    eat = "eat",
+    read = "read",
+    cast = "cast",
+    shoot = "shoot with this",
+    wield = "wield",
+    use = "use",
+    quiver = "put in quiver",
+    takeOff = "take off",
+    putOn = "put on",
+    wear = "wear",
+    throw = "throw",
+    drop = "drop",
+    title = "Your pack",
+    throwWhat = "Throw what?",
+    insteadOf = "In the place of which?",
+    identifyWhat = "Identify what?",
+    enchantWhat = "Enchant what?",
+    empty = "Nothing yet."
+  ],
+
+  // The moves the hero knows.
+  moves = [
+    title = "Your moves",
+    insteadOf = "In the place of which?",
+    slots = "{used} of {slots} kept ready",
+    none = "None yet: you learn a move by seeing a monster make it often enough.",
+    ready = "(kept ready)",
+    waiting = "(ready in {turns})",
+    seen = "(seen {seen} of {learn})",
+    unknown = "You have not learned it yet: you saw it {seen} times of {learn}.",
+    active = "You make it yourself, once it is kept ready.",
+    passive = "Kept ready, it works by itself as you hit.",
+    make = "make it",
+    keep = "keep ready",
+    away = "put away"
+  ],
+
+  // The title and the screens around a game.
+  title = [
+    resume = "continue",
+    newGame = "new game",
+    replays = "Watch a game again",
+    deeds = "deeds",
+    deedsDone = "Deeds: {done} of {all}",
+    numbers = "numbers",
+    left = "the game you left",
+    past = "{what}, {turns} turns",
+    seed = "The seed of the new game",
+    noSeed = "none: any dungeon",
+    begin = "begin"
+  ],
+
+  // The deeds, listed, and one of them.
+  deeds = [
+    now = "done in this game", progress = "{count} of {of} in this game",
+    done = "You have done this.", not = "You have not done this yet."
+  ],
+
+  // A game and all games in numbers (numbers.nox): a number each.
+  numbers = [
+    title = "Numbers", now = "now", all = "ever", line = "{name}: {count}",
+    group = [games = "Games", fights = "Fights", things = "Things", dungeon = "The dungeon", killed = "Killed by you"],
+    games = "Games ended", won = "Escapes", deepest = "Deepest depth", killer = "Ended most often by {killer} ({count})",
+    kills = "Monsters killed", shots = "Shots loosed", throws = "Things thrown", made = "Moves made", learned = "Moves learned",
+    potions = "Potions drunk", scrolls = "Scrolls read", staffs = "Staffs and wands used", meals = "Meals eaten",
+    levels = "Levels entered", secrets = "Secrets found", searches = "Searches", doors = "Vault doors unlocked",
+    chests = "Chests opened", barrels = "Barrels broken", pods = "Pods burst", traps = "Traps sprung", deeds = "Deeds done"
+  ],
+
+  // The menu of a game.
+  menu = [
+    title = "Lucerna",
+    help = "help and commands",
+    messages = "messages",
+    known = "what you know",
+    controls = "keys and buttons",
+    layout = "layout: {name}",
+    size = "size: {size}",
+    suited = "auto",
+    times = "{times}x",
+    sound = "sound",
+    language = "language: {name}",
+    deeds = "deeds",
+    numbers = "numbers",
+    toTitle = "to the title",
+    save = "save and leave"
+  ],
+  layout = [keys = "keys", finger = "touch"],
+
+  // What is pressed for what (ui.controls): the commands by where they
+  // are pressed, those the map and a replay do not name already, and why
+  // a press would not do.
+  controls = [
+    title = "Keys and buttons",
+    press = "Press the key or the button for: {name}.",
+    also = "{name} (also {press})",
+    mouse_right = "the right button of the mouse",
+    mouse_middle = "the middle button of the mouse",
+    reset = "all as they came",
+    why = [
+      held = "Not with shift, ctrl or alt: shift and a step runs.",
+      fixed = "The sticks stay what they are.",
+      label = "In a screen the letters and the digits are the lines'.",
+      taken = "That one is another command's, and the two cannot change places."
+    ],
+    ways = [
+      title = "Walking",
+      north = "up", west = "left", south = "down", east = "right",
+      northwest = "up and left", northeast = "up and right", southwest = "down and left", southeast = "down and right",
+      wait = "wait a turn"
+    ],
+    map = [title = "On the map"],
+    screen = [
+      title = "In a screen",
+      confirm = "take the line", back = "back", up = "the line above", down = "the line below",
+      previous = "the page before", following = "the next page"
+    ],
+    aim = [title = "Aiming and looking around", confirm = "throw, or go there", next = "the next monster", back = "back"],
+    replay = [title = "In a replay"]
+  ],
+  music = [screens = "screens", everywhere = "everywhere"],
+  // How loud (the menu's "sound"): a line each, chosen to change it.
+  sound = [
+    title = "Sound", percent = "{percent}%", all = "all: {state}", sounds = "sounds: {state}", music = "music: {state}",
+    plays = "music in: {where}"
+  ],
+
+  // Aiming and looking around.
+  aim = [
+    looking = "Looking",
+    aiming = "Aiming",
+    casting = "Casting",
+    throwing = "Throwing",
+    go = "go",
+    letGo = "let go",
+    cast = "cast",
+    throw = "throw",
+    next = "next",
+    around = "Looking around.",
+    yourMove = "your {move}",
+    how = "{verb} {what}: choose where.",
+    goThere = "go there, or attack",
+    nextMonster = "next monster"
+  ],
+
+  log = [title = "Messages"],
+
+  // The game in words (prose.nox): what a look says, and why a line was
+  // not taken.
+  prose = [
+    here = "You are at {x}, {y}, with {hp} of {maxHp} life.",
+    nobody = "There is no one to be.",
+    numbered = "{number}: {line}",
+    thing = "{Name} is {steps} {way}.",
+    sleeps = "{Name} sleeps {steps} {way}.",
+    under = "{Name} is here.",
+    ways = "The way is open to {ways}.",
+    shut = "There is no way out.",
+    empty = "You carry nothing.",
+    carried = "{number}: {name}",
+    inUse = "{number}: {name} {using}",
+    nothing = "Say what to do.",
+    unknown = "There is no such thing to do as {word}.",
+    closed = "Nothing can be done now.",
+    said = "It is said so: {line}.",
+    // What a command takes, as a line shows it (a way is both of its
+    // steps, and how careful a step is is not said).
+    takes = [
+      dx = "way", dy = "", careful = "", x = "x", y = "y", slot = "place", key = "name", strength = "strength",
+      target = "[at x y | on place]", instead = "[instead]"
+    ],
+    way = [
+      n = "north", ne = "north-east", e = "east", se = "south-east", s = "south", sw = "south-west", w = "west", nw = "north-west",
+      which = "Say which way to {word}: {ways}."
+    ],
+    // What is typed: a way, a command, and the words of a line. A
+    // language has its own.
+    short = [n = "n", ne = "ne", e = "e", se = "se", s = "s", sw = "sw", w = "w", nw = "nw"],
+    command = [
+      walk = "walk", rest = "rest", search = "search", descend = "descend", open = "open", drop = "drop", throw = "throw", use = "use", move = "move", slot = "slot",
+      stop = "stop", explore = "explore", auto = "auto", recover = "recover", run = "run", travel = "travel", stairs = "stairs", fight = "fight"
+    ],
+    word = [at = "at", on = "on"],
+    // And what the text view itself is asked (text.nox).
+    ask = [look = "look", pack = "pack", help = "help", quit = "quit"],
+    help = "Say one of: {lines}. A cell is two numbers, or the number of a thing seen.",
+    won = "You have won.",
+    over = "The game is over.",
+    left = "The game is kept."
+  ],
+
+  // How a game ends.
+  deed = [
+    halfway = [name = "Halfway down", about = "Reach depth 4."],
+    bottom = [name = "The bottom", about = "Reach depth 8."],
+    escaped = [name = "Out again", about = "Escape the dungeon."],
+    unmended = [name = "No remedy", about = "Escape without a potion of healing."],
+    trollslayer = [name = "Troll slayer", about = "Kill five trolls."],
+    longarm = [name = "A long arm", about = "Kill five with what you throw or shoot."],
+    fireworks = [name = "Fireworks", about = "See a monster die in a blast."],
+    thread = [name = "By a thread", about = "Live on with 3 health or less."],
+    gardener = [name = "Gardener", about = "Burst 5 pods of herbs."],
+    herbalist = [name = "Herbalist", about = "Burst a pod of every herb."],
+    thinair = [name = "On thin air", about = "Float out over a chasm."],
+    fish = [name = "Like a fish", about = "Swim with gills."],
+    locksmith = [name = "Locksmith", about = "Open two locked chests."],
+    seeker = [name = "Seeker", about = "Find 10 secret doors."],
+    student = [name = "Quick study", about = "Learn 3 moves by watching them."],
+    taster = [name = "Taster", about = "Know every potion."],
+    scholar = [name = "Scholar", about = "Know every scroll."],
+    sage = [name = "Sage", about = "Know every potion, scroll, staff, wand and ring."],
+    medicine = [name = "Own medicine", about = "Kill three with moves you learned."],
+    vault = [name = "Vault breaker", about = "Unlock 6 vaults."],
+    unscathed = [name = "Unscathed", about = "Pass a level from depth 3 on without a wound."],
+    trapper = [name = "Trapper", about = "See a monster die of a trap it sprang."],
+    mirror = [name = "Mirror", about = "Turn a bolt back on whoever cast it, and kill it."],
+    stormcaller = [name = "Stormcaller", about = "Strike 3 foes with one bolt of lightning."],
+    overboard = [name = "Overboard", about = "Hurl a monster into a chasm or deep water."],
+    alchemist = [name = "Alchemist", about = "See three monsters die of potions you threw."],
+    unseen = [name = "Unseen", about = "Pass a level from depth 3 on with no monster noticing you."],
+    feast = [name = "Feast", about = "Eat 5 pieces of meat."],
+    recovered = [name = "Recovered", about = "Kill two thieves that robbed you."],
+    conductor = [name = "Conductor", about = "Strike 3 foes at once with lightning through water."],
+    cooling = [name = "Cooling off", about = "Put out the fire on you in water three times."]
+  ],
+  ending = [
+    deeds = "Deeds done:",
+    lowest = "Lowest health: {count}",
+    seeDeeds = "deeds",
+    numbers = "numbers",
+    won = "You escape the dungeon!",
+    wonAfter = "After {turns} turns.",
+    died = "You die on depth {depth},",
+    diedBy = "killed by {killer} after {turns} turns.",
+    something = "something",
+    ownHand = "your own hand",
+    again = "play again"
+  ]
+];
+
+def GRAMMAR = [
+  a = fun(name) { return (if name[0] in ["a", "e", "i", "o", "u"] { "an " } else { "a " }) .. name; },
+  the = fun(name) { return "the " .. name; },
+  many = fun(name) { return name .. "s"; },
+  does = fun(verb) {
+    var space = verb->find(" ");
+    return if space == nil { verb .. "s" } else { verb[:space] .. "s" .. verb[space:] };
+  }
+];
+
+return [texts = EN, grammar = GRAMMAR];

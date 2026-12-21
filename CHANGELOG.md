@@ -5,6 +5,10 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.171.3 (2026-12-21)
+
+- Avernus: English is a module as Hungarian is (`english.nox`: its texts and its grammar), and `texts.nox` is what finds a text and puts it into words, 260 lines in place of 1580. A language is one line of `texts.LANGUAGES` (its module, with its `texts` and its `grammar`); `texts.GRAMMARS` is gone. Nothing reads otherwise.
+
 ## 0.171.2 (2026-12-21)
 
 - Engine: the program's own source is a file for each thing it does, in place of one of 1400 lines, with nothing done otherwise: `main.cpp` reads what was asked and chooses; `options` (the arguments), `source` (where a game is read from), `input` (SDL's keys and controllers by the engine's names), `fault` (the screen of a script that failed), `commands` (pack, fuse, check, the game in words), `play` (the game in its window) and `editor` (the debugger and the tests an editor runs).

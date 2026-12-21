@@ -109,7 +109,7 @@ A thing seen has a number, by which a line names its cell (`fight 1`,
 map counts them. `help` lists what can be said now, `pack` what is
 carried (by the numbers of its places), `look` says what is around again
 and `quit` keeps the game and leaves. The words are texts of the language
-(`prose` in `texts.nox`), so another language types its own. A program
+(`prose` in `english.nox`), so another language types its own. A program
 can play it as well as a person: `telling.play` takes the lines from
 anywhere, and the tests do (`prose_test.nox`).
 
@@ -174,8 +174,8 @@ The rest of this README is for reading and changing the game.
 | `screens.nox` | The screens of the game and what a press does on them: the map with its pointer, and every screen over it, from the title to the pack. It plays the game through its session. |
 | `play.nox` | The play: the hero, where its actions come from (its control), and the game, which is the state of one descent and all that happens in it. Nothing in it reads a key or draws. A game takes no hero for granted: it keeps a list of them, the monsters are against whoever is in it, time is the turn loop's rounds, and with no hero at all the creatures live by themselves. |
 | `rules.nox` | The numbers the rules count with, in one place. |
-| `texts.nox` | The texts the player reads, in one place: named by a path, with a `{name}` where a value goes. The tables of content take their names and descriptions from it (`texts.dress`). |
-| `hungarian.nox` | Hungarian: its texts and its grammar (the endings of names, the article, the forms of verbs), rules with their exceptions as data. |
+| `texts.nox` | The texts the player reads: named by a path, with a `{name}` where a value goes, found in the language in use and put into words. The tables of content take their names and descriptions from it (`texts.dress`). |
+| `english.nox`, `hungarian.nox` | A language each: every text in it, and its grammar (English: the article, the plural, the verb another does; Hungarian: the endings of names, the article, the forms of verbs, rules with their exceptions as data). |
 | `palette.nox` | Every colour of the game. |
 | `level.nox`, `rooms.nox`, `machines.nox` | A level and how it looks; rooms drawn by hand; what a level has besides rooms. |
 | `monsters.nox`, `tactics.nox` | The breeds and how a monster thinks; how to fight, the same for everyone. |
@@ -373,7 +373,7 @@ game begun so is saved and played again like any other.
 
 ## Texts
 
-Every text the player reads is in one file, `texts.nox`, as the numbers
+Every text the player reads is in one file, `english.nox`, as the numbers
 are in `rules.nox`. The code names a text by its path and gives the
 values that go into it; the sentence stands in the file, with a `{name}`
 where a value goes:
@@ -390,7 +390,7 @@ differently), and the words of the content (`item`, `monster`, `move`,
 `condition`, ...). A table of content holds no words of its own:
 `texts.dress(KINDS, "item")` puts `item.healing.name` on
 `KINDS.healing.name`, so a new potion is an entry in `items.KINDS` and
-its `name` and `about` in `texts.nox` under the same key.
+its `name` and `about` in `english.nox` under the same key.
 
 What the game tells the hero it says by path and values too, never in
 words of its own: `game->say("message.find.door", [=])`, `game->told(actor,
@@ -405,12 +405,12 @@ item's (`item->named(lore)`), that of a kind of the content
 `texts.the`, `texts.many`). A `{Name}` with a capital in a text is the
 value `name` as it begins a sentence.
 
-What a language does to a word is its grammar (`texts.GRAMMARS`): a
+What a language does to a word is its grammar (the `grammar` of its module): a
 rule for each form a text may ask of a value. English has four (`a`,
 `the`, `many`, `does`); a text names the form before the value (`{a
 Name}`), so each language asks for what its own sentence needs, and a
 form it has no rule for changes nothing. A language is one more table
-of the shape of `EN`; what it lacks is said in English, and a path with
+of the shape of English's (`english.nox`); what it lacks is said in English, and a path with
 no text at all shows itself on the screen.
 
 Hungarian is the second language (`hungarian.nox`: its texts and its
@@ -422,7 +422,7 @@ blow is said in three shapes, of which a language may write each its
 own way: `you` (you strike), `yours` (you are struck), `it` (others).
 
 To add a language, write its module as `hungarian.nox` is, name it in
-`LANGUAGES` and `GRAMMARS` and put its key into `ORDER`. With more than
+`LANGUAGES` and put its key into `ORDER`. With more than
 one in `ORDER` the menu of the game has a line that steps through them
 (F7); the choice is kept with the others (`settings.nox`), and all that
 is on the screen reads in it at once, the messages already said too.

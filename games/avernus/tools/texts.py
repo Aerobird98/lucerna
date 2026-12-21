@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Checks the texts of Avernus (texts.nox) against the code that uses them.
+"""Checks the texts of Avernus (english.nox, and the other languages) against the code that uses them.
 
     python3 games/avernus/tools/texts.py
 
@@ -76,11 +76,11 @@ def allowed(english, path):
 
 
 def tables(source):
-    """The language tables of texts.nox: {table name: {path: text or list}}."""
+    """The table of texts of a language's module: {table name: {path: text or list}}."""
     found = {}
     for match in re.finditer(r"^def (\w+) = \[", source, re.M):
         name = match.group(1)
-        if name in ("LANGUAGES", "ORDER", "CAPITALS", "ENGLISH", "GRAMMARS", "BARE"):
+        if not re.fullmatch(r"[A-Z]{2}", name):
             continue
         paths, stack, i = {}, [], match.end()
         while True:
@@ -156,13 +156,12 @@ def names(source, i):
 
 def main():
     source = open(os.path.join(GAME, "texts.nox")).read()
-    languages = tables(source)
-    # A language other than English is a module of its own, named in
-    # LANGUAGES (`hu = hungarian.texts`): its table is the one of two
-    # capital letters there.
-    for module in re.findall(r"\b\w+ = (\w+)\.texts\b", source):
-        other = tables(open(os.path.join(GAME, module + ".nox")).read())
-        languages.update({name: paths for name, paths in other.items() if re.fullmatch(r"[A-Z]{2}", name)})
+    # A language is a module of its own, named in LANGUAGES (`hu =
+    # hungarian`): its table is the one of two capital letters there.
+    languages = {}
+    named = re.search(r"^def LANGUAGES = \[(.*)\];", source, re.M).group(1)
+    for module in re.findall(r"\w+ = (\w+)", named):
+        languages.update(tables(open(os.path.join(GAME, module + ".nox")).read()))
     english = languages["EN"]
     # The letters a language may be written with beside the plain ones:
     # those of LETTERS (looks.nox), and the two the font has in their own cells.
@@ -262,19 +261,19 @@ def main():
             used.update(path for path in english if path.startswith(match.group(1) + ".") and path.count(".") == match.group(1).count(".") + 1)
     for path in english:
         if path not in used:
-            problems.append(f"texts.nox: {path} is used nowhere")
+            problems.append(f"texts: {path} is used nowhere")
     for name, paths in languages.items():
         if name == "EN":
             continue
         for path, text in paths.items():
             if path not in english:
-                problems.append(f"texts.nox: {name} has {path}, which English lacks")
+                problems.append(f"texts: {name} has {path}, which English lacks")
             elif isinstance(text, str) and plain(text) - allowed(english, path):
-                problems.append(f"texts.nox: {name} {path} has a name the English text lacks")
+                problems.append(f"texts: {name} {path} has a name the English text lacks")
         for path, text in paths.items():
             odd = {c for one in (text if isinstance(text, list) else [text]) for c in one if ord(c) > 126 and c not in letters}
             if odd:
-                problems.append(f"texts.nox: {name} {path} has {' '.join(sorted(odd))}, which the font cannot show")
+                problems.append(f"texts: {name} {path} has {' '.join(sorted(odd))}, which the font cannot show")
         lacks = [path for path in english if path not in paths]
         print(f"{name} lacks {len(lacks)} of {len(english)} texts")
 
@@ -283,13 +282,13 @@ def main():
     for path, text in english.items():
         for one in text if isinstance(text, list) else [text]:
             if one != one.strip():
-                problems.append(f"texts.nox: {path} begins or ends with a space")
+                problems.append(f"texts: {path} begins or ends with a space")
             if british.search(re.sub(r"\{[\w ]+\}", "", one)):
-                problems.append(f"texts.nox: {path} is not in American spelling")
+                problems.append(f"texts: {path} is not in American spelling")
             if re.search(r"\(?\b[a-z0-9]: ", one) or re.search(r"\b(f[0-9]+|esc|enter|tab)\b", one) and not path.startswith("help."):
-                problems.append(f"texts.nox: {path} names a key")
+                problems.append(f"texts: {path} names a key")
             if path.startswith("message.") and re.search(r"^[A-Z{].*[a-z}\])]$", one) and " " in one and not path.startswith("message.archive"):
-                problems.append(f"texts.nox: {path} is a sentence with no full stop")
+                problems.append(f"texts: {path} is a sentence with no full stop")
 
     groups = {}
     for path, text in english.items():

@@ -1,6 +1,6 @@
 # How the texts of Avernus are written
 
-The rules every text in `texts.nox` keeps, so that the game speaks with
+The rules every text in `english.nox` keeps, so that the game speaks with
 one voice and a new text has a place and a shape. What a machine can
 check of them, `tools/texts.py` checks.
 
@@ -59,7 +59,7 @@ check of them, `tools/texts.py` checks.
 
 ## A new text
 
-1. Find its group in `texts.nox`, or make one beside those like it.
+1. Find its group in `english.nox`, or make one beside those like it.
 2. Name it by what it is about, not by its words: `item.noCharge`.
 3. Write `{name}` where a value goes, and name the value for what it
    is: `{item}`, `{depth}`.
@@ -75,7 +75,7 @@ check of them, `tools/texts.py` checks.
    with a capital where the value `actor` begins a sentence. The text
    itself may name the form a value takes, with the forms before the
    name, the nearest to the name first: `{a Name}`. A form is a rule of
-   the language's grammar (`texts.GRAMMARS`): the four the game names
+   the language's grammar (the `grammar` of its module): the four the game names
    (`a`, `the`, `many`, `does`), and whatever else a language needs in
    its own texts, a case, say; one a language has no rule for changes
    nothing.
