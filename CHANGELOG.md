@@ -5,6 +5,16 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.177.0 (2026-12-21)
+
+- Avernus in words has the rest of what the screens show: `known`, `deeds` and `numbers` list what those screens list and open one of their lines by its number, `log` is all that was said, and a look says what the place is like and what is heard near. A game that has ended is told as the ending screen tells it (how, its numbers, the deeds done in it) and the view goes on answering; `new` begins another game, `new 123` the dungeon of that seed.
+- The wording of the deeds, the kinds known, the log's lines and the ending is in `outputs/wording.nox` with the rest: the screens look as they did.
+
+## 0.176.0 (2026-12-21)
+
+- Avernus in words says what the pack's, the moves' and the hero's screens say: `pack` ends in the load and `pack 2` is one thing of it (what it is, what is in its place now, the line that uses it), `moves` lists those kept ready, known and only seen and `moves lunge` is one of them, `sheet` is where the hero is, what it has on it and what is on it.
+- What those screens say is put together in one place, `outputs/wording.nox`, for the tile view to draw and the game in words to write: the screens look as they did.
+
 ## 0.175.0 (2026-12-21)
 
 - Avernus in words: a creature's line says its life, whether it flees and what is on it; and of every kind of thing in sight that is not everywhere the nearest has a number as well: fire, a gas, a trap found, deep water, a chasm, a barrel, what grows.

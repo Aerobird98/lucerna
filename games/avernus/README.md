@@ -116,10 +116,16 @@ screens: the same step again takes it. A line names a cell by that
 number (`fight 1`, `travel 2`, `throw 0 1`, `use 3 at 1`) or by a way and
 its steps (`open n`, `travel e 6`). A way alone is a step that way (`e`),
 and an empty line is the last command again. After a command only what is
-not as it was last told is written. `help` lists what can be said now,
+not as it was last told is written; what the place is like and what is
+heard near (fire, water) are said with it. A game that has ended is told
+as the ending screen tells it, and the view goes on answering. `help` lists what can be said now,
 `look` says all that is around again, `what 1` what the hero knows of a
-cell, `pack` what is carried (by the numbers of its places), `moves` the
-moves known, `language` goes on to the next language (and keeps the
+cell, `pack` what is carried (by the numbers of its places) and `pack 2` one
+thing of it with the line that uses it, `moves` the moves known or seen
+and `moves lunge` one of them, `sheet` what the hero is and where, `known`, `deeds` and `numbers` what
+those screens list (and with a number one of their lines opened), `log`
+all that was said, `new` begins another game (`new 123` the dungeon of
+that seed), `language` goes on to the next language (and keeps the
 choice, as the menu of the screens does) and `quit` keeps the game and
 leaves. The words are texts of the language
 (`prose` in `languages/english.nox`), so another language types its own. A program
@@ -219,6 +225,7 @@ holds the tests and what they go by.
 | `core/deeds.nox` | What a game may be remembered for (`DEEDS`): each the event it is done at and a condition, or a count and how much it must come to. A new deed is an entry and its two texts. |
 | `core/numbers.nox` | A game and all games in numbers (`NUMBERS`): each read from the counts of what happened (`events.COUNTS`). A new number is an entry and its text. |
 | `outputs/sounds.nox`, `sounds/` | What is heard for what happens, and the sound files. |
+| `outputs/wording.nox` | What the screens say, with nothing of how it is shown: the lines of the pack, the moves, the sheet, the kinds known, the deeds and the ending out of the facts of the world. The tile view draws them and the game in words writes them, so both say the same. |
 | `outputs/prose.nox` | The game in words: what was said and what the hero knows of around it as sentences, and the commands as lines (`walk e`, `travel e 6`, `fight 1` for the first thing a look named), with no cell's numbers in either. It reads the game's world alone; the tests play in it, to prove that the world says all of the game. |
 | `play/words.nox`, `text.nox` | The game played in words (`lucerna games/avernus --text`): the lines read are commands as `outputs/prose.nox` takes them, the game plays until it waits again, and what was said and what is around is written. `text.nox` is what the engine runs for it, in place of `main.nox`. |
 | `outputs/saver.nox` | What keeps the game between two runs: it hears what happens and writes the files of the store (the saved game, the games gone by, the deeds and the numbers). |

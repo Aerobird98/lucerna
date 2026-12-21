@@ -12,6 +12,9 @@ import core.texts;
 import outputs.settings;
 import play.words;
 import core.stats;
+import outputs.wording;
+import core.items;
+import core.moves;
 import world;
 
 // A game played as main.nox plays it, through its session, and its world
@@ -235,7 +238,7 @@ fun testACellIsSaidByTheNumberOfAThingSeen() {
   table.game->look();
   table->show();
   var look = table.told->look();
-  assert(look[1] == "1: The rat sleeps 2 east (%(rat.hp) of %(rat.maxHp) life).", "the rat has no number: %(look)");
+  assert(look->find("1: The rat sleeps 2 east (%(rat.hp) of %(rat.maxHp) life).") != nil, "the rat has no number: %(look)");
   // A throw at it, and a use at it: the same number.
   assert(table.told->ask("throw 0 1") == nil and table.told->ask("use 0 at 1") == nil, "a thing is not thrown at a number");
   var sent = table.known.world->take();
@@ -251,7 +254,20 @@ fun testACellIsSaidByTheNumberOfAThingSeen() {
 fun testThePackIsSaidByItsPlaces() {
   var table = Table(room());
   var pack = table.told->pack();
-  assert(#pack == #table.game.hero.backpack and pack[0] == "0: a dagger (in hand)", "the pack is not said: %(pack)");
+  assert(#pack == #table.game.hero.backpack + 1 and pack[0] == "0: a dagger (in hand)" and pack[-1]->find("Load ") == 0, "the pack is not said: %(pack)");
+  // One thing of it: what it is, and the line that uses it.
+  var dagger = table.told->item(0);
+  assert(dagger[0] == pack[0] and dagger[1]->find("Damage") != nil and dagger[-1] == "Say use 0 to do this with it: take off.", "the dagger is not said: %(dagger)");
+  assert(table.told->item(9) == nil and table.told->item(nil) == nil and table.told->item(0.5) == nil, "a place that holds nothing was said");
+  // What it is to wear is read against what is worn, and what works on
+  // another thing says so.
+  table.game.hero.backpack->push(items.Item("scale"));
+  table.game.hero.backpack->push(items.Item("enchanting"));
+  table.game.loop.acts += 1;
+  table->show();
+  var scale = table.told->item(2);
+  assert(#scale == 4 and scale[2]->find("eather") != nil, "what is worn is not read against it: %(scale)");
+  assert(table.told->item(3)[-1]->find("use 3 on place") != nil, "what a scroll asks for is not said: %(table.told->item(3))");
   table.game.hero.backpack = [];
   table.game.hero.weapon = nil;
   table.game.hero.armour = nil;
@@ -289,8 +305,8 @@ fun testAGameIsToldAndLeftAndTakenUp() {
   assert(texts.language() == "en" and settings.get("language") == "en", "the language chosen is not kept");
   // No line told has the numbers of a cell in it, and what the view is
   // asked of a cell is answered.
-  var asked = tell(["what e", "what", "moves", "e", "", "look"]);
-  assert(asked->find(texts.get("prose.whatTakes")) != nil and asked->find(texts.get("prose.noMoves")) != nil, "what the view is asked is not answered: %(asked)");
+  var asked = tell(["what e", "what", "moves", "moves lunge", "pack 0", "pack 99", "sheet", "e", "", "look"]);
+  assert(asked->find(texts.get("prose.whatTakes")) != nil and asked->find(texts.get("moves.none")) != nil, "what the view is asked is not answered: %(asked)");
   assert(#(for line in asked { if line->find("You see ") == 0 or line->find("You remember ") == 0 or line == texts.get("message.look.unseen") { line } }) > 0, "a cell is not told of: %(asked)");
 }
 
@@ -363,12 +379,26 @@ fun testWhatIsOnTheHeroAndTheMovesItKnowsAreSaid() {
   var table = Table(made);
   var look = table.told->look();
   assert(look[1]->find("On you: ") == 0 and look[1]->find("7") != nil and look[1]->find(texts.get("prose.burdened")) != nil, "what is on the hero is not said: %(look)");
+  // What the place is like, and what is heard near.
+  made.level.fire[(hero.y + 2) * made.level.width + hero.x] = 3;
+  made->look();
+  table->show();
+  var news = table.told->news();
+  assert(look[2] == wording.place(table.known.world).about and news->find(texts.get("prose.hears.fire")) != nil, "the place and what is heard are not said: %(look) %(news)");
   var known = table.told->moves();
-  assert(#known == 2 and known[0]->find("lunge: ") == 0 and known[1]->find("howl: ") == 0 and known[1]->find("ready in 5") != nil, "the moves are not said: %(known)");
+  assert(#known == 3 and known[0]->find("lunge: ") == 0 and known[1]->find("howl: ") == 0 and known[2] == "0 of %(moves.SLOTS) kept ready", "the moves are not said: %(known)");
+  // One of them: what it does and how it is made.
+  var lunge = table.told->move("lunge");
+  assert(#lunge == 3 and lunge[0] == known[0] and lunge[2] == texts.get("moves.active") and table.told->move("dance") == nil, "the lunge is not said: %(lunge)");
+  // The sheet: where the hero is, what it has on it and what is on it.
+  var sheet = table.told->sheet();
+  var all = sheet->join(" ");
+  assert(sheet[0] == "Depth 1 of 8" and "Health %(hero.hp)/%(hero.maxHp)" in all and "A dagger" in all and "Strength %(hero.strength)" in all, "the sheet is not said: %(sheet)");
+  assert("Hasted 7" in all and texts.get("sheet.noStairs") in all, "what is on the hero and where it is are not on its sheet: %(sheet)");
   hero.moves = [];
   made->look();
   table->show();
-  assert(table.told->moves()[0] == texts.get("prose.noMoves"), "no moves are not said");
+  assert(table.told->moves()[0] == texts.get("moves.none"), "no moves are not said");
 }
 
 // A world with no hero in it has no one to look, and no way is a cell.
@@ -423,4 +453,52 @@ fun testTheNearestOfEachKindInSightHasANumber() {
   table->show();
   var news = table.told->news()->join(" ");
   assert("(%(rat.hp) of %(rat.maxHp) life, fleeing)" in news, "how the rat is is not said: %(news)");
+}
+
+// What the other screens say is said when asked for: the kinds known,
+// the deeds, the numbers and all that was said.
+fun testTheOtherScreensAreSaidWhenAskedFor() {
+  var said = [];
+  var lines = ["known", "known 2", "known 999", "deeds", "deeds 0", "numbers", "numbers 1", "log"];
+  var at = 0;
+  var marks = [];
+  words.play(session.Session(), fun() {
+    marks->push(#said);
+    at += 1;
+    return if at > #lines { nil } else { lines[at - 1] };
+  }, fun(line) { said->push(line); });
+  var answer = fun(i) { return said[marks[i]:marks[i + 1]]; };
+  assert(answer(0)[0]->find("What you know: ") == 0 and #answer(0) > 20 and answer(0)[1]->find("0: ") == 0, "the kinds are not said: %(answer(0))");
+  assert(#answer(1) == 2 and "%(answer(2))" == "%(answer(0))", "one kind is not said, or one there is not is: %(answer(1))");
+  assert(answer(3)[0]->find("Deeds: ") == 0 and answer(3)[1] == "0: Halfway down (not yet)", "the deeds are not said: %(answer(3))");
+  assert("%(answer(4))" == "%(["Halfway down", "Reach depth 4.", texts.get("deeds.not")])", "one deed is not said: %(answer(4))");
+  assert(answer(5)[0] == "0: Games" and answer(6)[0] == "Fights: now / ever" and answer(6)[1]->find("Monsters killed: 0 / ") == 0, "the numbers are not said: %(answer(5)) %(answer(6))");
+  assert(#answer(7) > 0 and answer(7)[0] == said[0], "the log is not said: %(answer(7))");
+}
+
+// A game that ends is told as its ending, and another is begun when
+// asked for: of a seed, the same dungeon again.
+fun testAGameEndedIsToldAndAnotherBegun() {
+  var played = session.Session();
+  var said = [];
+  var at = 0;
+  var lines = ["rest", "rest", "new 7", "look", "new 7", "look"];
+  var marks = [];
+  words.play(played, fun() {
+    // The game ends under the second rest.
+    if at == 1 {
+      played.game.over = true;
+      played.game.loop.acts += 1;
+    }
+    marks->push(#said);
+    at += 1;
+    return if at > #lines { nil } else { lines[at - 1] };
+  }, fun(line) { said->push(line); });
+  var end = said[marks[1]:marks[2]];
+  assert(end->find("You die on depth 1,") != nil and end[-1] == texts.get("prose.ended"), "the end is not told: %(end)");
+  assert(#(for line in said { if line == texts.get("prose.ended") { line } }) == 1, "the end is told more than once");
+  var first = said[marks[3]:marks[4]];
+  var second = said[marks[5]:];
+  assert(#first > 1 and "%(first)" == "%(second[:#first])" and first[0]->find("Depth 1 of 8.") == 0, "the same seed is not the same dungeon: %(first) / %(second)");
+  assert(said[-1] == texts.get("prose.left"), "the view was not left");
 }
