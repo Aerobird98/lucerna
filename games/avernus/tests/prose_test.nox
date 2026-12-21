@@ -245,10 +245,15 @@ fun testACellIsSaidByTheNumberOfAThingSeen() {
   assert(table.told->ask("throw 0 1") == nil and table.told->ask("use 0 at 1") == nil, "a thing is not thrown at a number");
   var sent = table.known.world->take();
   assert(sent[0].values[1] == rat.x and sent[0].values[2] == rat.y and sent[1].values[1][0] == "cell" and sent[1].values[1][1] == rat.x, "the number is not the rat's cell: %(sent)");
+  // With no one named it is the first there is to go at, as the key that
+  // acts picks it; a walk still has to be told where.
+  var bare = table.told->ask("fight");
+  var taken = table.known.world->take();
+  assert(bare == nil and "%(taken[0].values)" == "%([rat.x, rat.y])", "a fight with no one named is not with the rat: %(bare) %(taken)");
   var hp = rat.hp;
   assert(table->say("fight 1") == nil and (rat.hp < hp or hero.x != rat.x - 2), "the fight was not taken: %(state(table.game))");
   assert(table->say("fight 9") == "Nothing has the number 9: look says what has one.", "a number no thing has was taken: %(table->say("fight 9"))");
-  assert(table.told->ask("fight") == "It is said so: fight where.", "how it is said is not: %(table.told->ask("fight"))");
+  assert(table.told->ask("travel") == "It is said so: travel where.", "how it is said is not: %(table.told->ask("travel"))");
   assert(table.told->ask("use 0 at 7") != nil and table.told->ask("walk x") == "Say which way to walk: n, ne, e, se, s, sw, w, nw.", "what does not fit was taken");
 }
 
@@ -421,7 +426,10 @@ fun testOnlyTheNewsAreToldAfterALook() {
   table->show();
   var told = table.told->news();
   var before = #(for key, one in table.told.shown { key }) - 1;
+  // The way it stands in is free no farther than up to it, which a look
+  // says and the news do not.
   assert(#told == 1 and told[0]->find("%(before + 1): The rat, asleep, 2 east (") == 0, "the rat is not the news: %(told)");
+  assert("; east 1;" in table.told->look()[-1], "the way the rat stands in is free: %(table.told->look()[-1])");
   // It keeps its number when another comes, and when it is gone the
   // number is free for the next.
   var bat = monsters.Monster(monsters.BREEDS.bat, hero.x - 2, hero.y);

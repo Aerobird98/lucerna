@@ -172,7 +172,24 @@ fun lasts(condition) {
   return texts.fill("side.condition", [name = name, turns = condition.turns]);
 }
 
+// The creatures in sight of the world's hero, in the order they are
+// gone at: those awake before those asleep, the nearer first.
+fun foes(world) {
+  var from = nil;
+  for thing in world.things {
+    if thing.kind == "hero" { from = thing; }
+  }
+  var steps = fun(to) { return math.max(math.abs(to.x - from.x), math.abs(to.y - from.y)); };
+  var seen = for thing in world.things { if thing.kind == "monster" and thing.seen { thing } };
+  if from == nil { return seen; }
+  seen->sort(fun(a, b) {
+    if a.asleep != b.asleep { return b.asleep; }
+    return steps(a) < steps(b);
+  });
+  return seen;
+}
+
 return [
-  worded = worded, lasts = lasts, burden = burden, packLine = packLine, moveLine = moveLine, moveState = moveState, moveSlots = moveSlots, place = place, hero = hero,
+  foes = foes, worded = worded, lasts = lasts, burden = burden, packLine = packLine, moveLine = moveLine, moveState = moveState, moveSlots = moveSlots, place = place, hero = hero,
   ready = ready, shot = shot, logLine = logLine, deedLine = deedLine, deedSays = deedSays, deedsDone = deedsDone, kindsKnown = kindsKnown, kindSays = kindSays, end = end
 ];

@@ -187,17 +187,25 @@ class Prose {
   }
 
   // How far each way is free, the ways in the order of WAYS: each
-  // [way, steps, dark], dark where the way goes on into what the hero
-  // has not seen. A way with no step free is left out.
+  // [way, steps, dark, free], dark where the way goes on into what the
+  // hero has not seen. `steps` is what the ground gives; `free` how many
+  // of them there are up to a creature in sight, which stands in the way
+  // as a wall does while it is there: a step onto it is a blow, and the
+  // list names where it is. A way with no step of ground is left out.
   fun reaches(self, hero) {
     var w = self.world;
     var tile = w->layer("tile");
     var shut = w->layer("shut");
+    var met = [=];
+    for thing in w.things {
+      if thing.kind == "monster" and thing.seen == true { met["%(thing.x) %(thing.y)"] = true; }
+    }
     var all = [];
     for name, step in WAYS {
       var x = hero.x + step[0];
       var y = hero.y + step[1];
       var steps = 0;
+      var free = nil;
       var dark = false;
       for true {
         if x < 0 or y < 0 or x >= w.width or y >= w.height { break; }
@@ -206,11 +214,12 @@ class Prose {
           break;
         }
         if shut->get(x, y) == 1 { break; }
+        if free == nil and met["%(x) %(y)"] == true { free = steps; }
         steps += 1;
         x += step[0];
         y += step[1];
       }
-      if steps > 0 { all->push([way = name, steps = steps, dark = dark]); }
+      if steps > 0 { all->push([way = name, steps = steps, dark = dark, free = free or steps]); }
     }
     return all;
   }
@@ -294,8 +303,11 @@ class Prose {
     }
     var byNumber = for one in named { one };
     byNumber->sort(fun(a, b) { return a.number < b.number; });
-    var open = for reach in self->reaches(hero) {
-      texts.fill(if reach.dark { "prose.dark" } else { "prose.reach" }, [way = texts.line("prose.way.%(reach.way)", [=]), steps = reach.steps])
+    var reaches = self->reaches(hero);
+    var open = for reach in reaches {
+      if reach.free > 0 {
+        texts.fill(if reach.dark and reach.free == reach.steps { "prose.dark" } else { "prose.reach" }, [way = texts.line("prose.way.%(reach.way)", [=]), steps = reach.free])
+      }
     };
     return [
       here = texts.fill("prose.here", [depth = place.depth, depths = place.depths, hp = hero.hp, maxHp = hero.maxHp]),
@@ -309,7 +321,10 @@ class Prose {
         (for what, steps in w.facts.near { if steps != nil { texts.get("prose.hears.%(what)") } }) .. under { [key = line, line = line] }),
       // The creatures first, then the rest, each by its number.
       named = (for one in byNumber { if one.moves { one } }) .. (for one in byNumber { if not one.moves { one } }),
-      ways = if #open == 0 { texts.get("prose.shut") } else { texts.fill("prose.ways", [ways = open->join("; ")]) }
+      ways = if #open == 0 { texts.get("prose.shut") } else { texts.fill("prose.ways", [ways = open->join("; ")]) },
+      // What the ways are known again by: the ground alone, so that a
+      // creature that comes and goes in a way is no news of the ways.
+      ground = (for reach in reaches { "%(reach.way) %(reach.steps) %(reach.dark)" })->join(";")
     ];
   }
 
@@ -337,7 +352,7 @@ class Prose {
     for one in now.named {
       if told[one.key] == nil or (one.moves and one.line != told[one.key]) { lines->push([one.line, "thing"]); }
     }
-    if was == nil or now.ways != was.ways { lines->push([now.ways, "ways"]); }
+    if was == nil or now.ground != was.ground { lines->push([now.ways, "ways"]); }
     return lines;
   }
   // All that is around, and what of it is news, in sentences alone.
@@ -557,6 +572,13 @@ class Prose {
         // in a use (`throw 2 at 1`).
         if at < #words and meant(words[at], "word", ["at"]) == "at" { at += 1; }
         var where = self->cell(words[at:]);
+        // A fight with no one named is with the first there is to go at,
+        // as the key that acts picks it.
+        var foes = wording.foes(self.world);
+        if at >= #words and name == "fight" {
+          if #foes == 0 { return texts.get("message.command.noOne"); }
+          where = [foes[0].x, foes[0].y, 0];
+        }
         // A number no look gave is said to be none.
         if where == nil and at < #words and type(value(words[at])) == "number" { return texts.fill("prose.noNumber", [number = words[at]]); }
         if where == nil { return takes; }
@@ -571,8 +593,7 @@ class Prose {
         var how = if #rest == 0 { nil } else { meant(rest[0], "word", ["at", "on"]) };
         var where = if how == "at" { self->cell(rest[1:]) } else { nil };
         var aimed = (wording.worded(self.world).facts.pack or [])[values[0]].asks == "cell";
-        var foes = #(for thing in self.world.things { if thing.kind == "monster" and thing.seen == true { thing } });
-        if #rest == 0 and aimed and foes == 0 {
+        if #rest == 0 and aimed and #wording.foes(self.world) == 0 {
           // With no one in sight to aim at, what is aimed is not spent on
           // nothing: where to is asked for.
           return texts.fill("prose.said", [line = [words[0], words[1], texts.get("prose.word.at"), texts.get("prose.takes.x")]->join(" ")]);
