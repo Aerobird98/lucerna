@@ -5,6 +5,11 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.183.0 (2026-12-21)
+
+- The engine has a `terminal` module for a game in words: `terminal.say(text, style)` prints a line, in a style ("bold", "dim", "red", "green", "yellow", "cyan") where a person reads it at a terminal and plain anywhere else (a pipe, a test, `NO_COLOR` set), and `terminal.hear(prompt)` gives the next line typed, or nil at the end, showing the prompt where a person types.
+- Avernus in words sets its lines apart at a terminal: a prompt before each line typed, how the hero is in bold, danger in red and good news in green as the log of the screens colours them, a deed in yellow, what there is to say of the place dimmed, the free ways in cyan. Every line the view says has a tone (`words.play` gives it with the line; `Prose.sight` and `Prose.voiced`); what a program reads of it is as plain as it was.
+
 ## 0.182.0 (2026-12-21)
 
 - Avernus: a press or a click while the hero goes by itself (exploring, the autopilot, a walk, a fight) stops it and does no more. It used to stop it and then do what the press says as well, so the key of the autopilot set it going again at once, and a way pressed to stop took a step. The screens of the monkey's runs are written anew.

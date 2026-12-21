@@ -137,18 +137,26 @@ ASKED.help = fun(told, current, rest, view) {
   ];
 };
 
+// Some lines, all of one tone: each [line, tone].
+fun toned(lines, tone) { return for line in lines { [line, tone] }; }
+
 // Plays the session's game: `hear()` gives the next line said, or nil
-// when there is no more, and `say(line)` writes one.
+// when there is no more, and `say(line, tone)` writes one. The tone is
+// what the line is of, for whoever shows the lines to set them apart:
+// what happened by its kind in the log ("plain", "danger", "good",
+// "deed"), what is around ("here", "note", "thing", "ways": see
+// Prose.sight), what was asked for ("answer"), why a line was not taken
+// ("refused"), and the title ("title").
 fun play(current, hear, say) {
   var told = prose.Prose(current->world());
-  var show = fun(lines) { for line in lines { say(line); } };
+  var show = fun(lines) { for line in lines { say(line[0], line[1]); } };
   // What stands now: the game caught up with, its world as it is and
   // the commands open; what was said meanwhile is given.
   var settle = fun() {
     current->through(fun() { return told->waiting(); });
     current->now();
     current->offer();
-    return told->heard();
+    return told->voiced();
   };
   var last = nil;
   // A game that has ended is told so once.
@@ -158,11 +166,11 @@ fun play(current, hear, say) {
     var over = state.over or state.won;
     var lines = if over and not ended { told->ending() .. [texts.get("prose.ended")] } else { [] };
     ended = over;
-    return lines;
+    return toned(lines, "answer");
   };
   // It begins at the title, as the screens do.
   var view = [playing = false];
-  show(title());
+  show(toned(title(), "title"));
   for true {
     var line = hear();
     // Nothing said is the last command said again.
@@ -173,27 +181,27 @@ fun play(current, hear, say) {
     var asked = if first == nil { nil } else { prose.meant(first, "ask", views) };
     if line == nil or asked == "quit" {
       if view.playing { leave(current); }
-      say(texts.get("prose.left"));
+      say(texts.get("prose.left"), "answer");
       return;
     }
     if not view.playing and not (asked in TITLE) {
-      say(texts.get("prose.atTitle"));
+      say(texts.get("prose.atTitle"), "refused");
       continue;
     }
     if asked != nil {
       var lines = ASKED[asked](told, current, words[1:], view);
-      show(if lines != nil { lines } else if view.playing { settle() .. told->look() .. ending() } else { title() });
+      show(if lines != nil { toned(lines, "answer") } else if view.playing { settle() .. told->sight(true) .. ending() } else { toned(title(), "title") });
       continue;
     }
     var why = told->ask(line);
     if why != nil {
-      say(why);
+      say(why, "refused");
       continue;
     }
     last = line;
     // With nothing said and nothing new, that is said.
-    var lines = settle() .. told->news();
-    show((if #lines == 0 { [texts.get("prose.same")] } else { lines }) .. ending());
+    var lines = settle() .. told->sight(false);
+    show((if #lines == 0 { toned([texts.get("prose.same")], "note") } else { lines }) .. ending());
   }
 }
 

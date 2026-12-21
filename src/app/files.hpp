@@ -32,6 +32,11 @@ std::filesystem::path sharedFolder();
 // The program's console reads and writes UTF-8 from here on (a Windows
 // console has a code page of its own otherwise; elsewhere it is so).
 void consoleInUtf8();
+// Whether a person reads and types at a terminal (both ends are one), and
+// whether that terminal shows styles: it takes their codes, and NO_COLOR
+// is not set (https://no-color.org).
+bool consoleTyped();
+bool consoleStyled();
 
 // A stream over bytes read, for SDL's loaders; [bytes] must outlive it.
 SDL_IOStream *streamOf(const std::string &bytes);

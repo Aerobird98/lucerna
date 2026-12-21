@@ -2,9 +2,16 @@
 
 #include <SDL3/SDL.h>
 
+#include <cstdio>
+#include <cstdlib>
+
 #if defined(_WIN32)
+    #include <io.h>
     #include <windows.h>
-#elif defined(__APPLE__)
+#else
+    #include <unistd.h>
+#endif
+#if defined(__APPLE__)
     #include <mach-o/dyld.h>
 
     #include <vector>
@@ -27,6 +34,27 @@ void consoleInUtf8() {
 #if defined(_WIN32)
     SetConsoleCP(CP_UTF8);
     SetConsoleOutputCP(CP_UTF8);
+#endif
+}
+
+bool consoleTyped() {
+#if defined(_WIN32)
+    return _isatty(_fileno(stdin)) && _isatty(_fileno(stdout));
+#else
+    return isatty(STDIN_FILENO) && isatty(STDOUT_FILENO);
+#endif
+}
+
+bool consoleStyled() {
+    const char *plain = std::getenv("NO_COLOR");
+    if (plain != nullptr && plain[0] != '\0') return false;
+#if defined(_WIN32)
+    // A console takes the codes once it is asked to.
+    HANDLE out = GetStdHandle(STD_OUTPUT_HANDLE);
+    DWORD mode = 0;
+    return GetConsoleMode(out, &mode) && SetConsoleMode(out, mode | ENABLE_VIRTUAL_TERMINAL_PROCESSING);
+#else
+    return true;
 #endif
 }
 

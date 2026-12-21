@@ -215,6 +215,13 @@ class Script {
 
     // Where what the scripts print goes; by default standard output.
     void setPrinter(std::function<void(const char *)> printer) { printer_ = std::move(printer); }
+    // How the lines of the `terminal` module are met: `typed` where a
+    // person types them at a terminal (a line asked for shows its prompt),
+    // `styled` where that terminal shows what is said in its style.
+    void setTerminal(bool typed, bool styled) {
+        typed_ = typed;
+        styled_ = typed && styled;
+    }
 
     // The folder the store module keeps the game's files in (its saved
     // games); none: the module fails.
@@ -308,6 +315,9 @@ class Script {
     static int storeRead(NoxVM *vm, int argc);
     static int storeRemove(NoxVM *vm, int argc);
     void openStore();
+    static int terminalSay(NoxVM *vm, int argc);
+    static int terminalHear(NoxVM *vm, int argc);
+    void openTerminal();
     static int gamesList(NoxVM *vm, int argc);
     static int gamesRun(NoxVM *vm, int argc);
     static int gamesFolder(NoxVM *vm, int argc);
@@ -362,6 +372,8 @@ class Script {
     bool profile_ = false;
     const NoxDebugIO *debugIO_ = nullptr;  // The debugger's, from the next load on; null: none.
     std::function<void(const char *)> printer_;
+    bool typed_ = false;
+    bool styled_ = false;
     ErrorHook errorHook_;
     // Errors are told but not kept: the editor's console runs (see
     // console), or a failed script closes (see closing).

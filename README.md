@@ -91,6 +91,7 @@ The modules, a page each:
 - [stage](docs/stage.md) – effects that play over the grid for a moment: a flash, a missile, a curtain.
 - [world](docs/world.md) – what a game says to its outputs and hears from its inputs: state, events, commands.
 - [store](docs/store.md) – the game's own files.
+- [terminal](docs/terminal.md) – the lines of a game in words.
 - [sound](docs/sound.md) – short sounds from WAV files.
 - [The Nox language](https://github.com/Aerobird98/nox/blob/master/docs/language.md) and its [standard library](https://github.com/Aerobird98/nox/blob/master/docs/stdlib.md) – what the scripts are written in.
 

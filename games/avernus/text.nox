@@ -5,11 +5,17 @@ import play.session;
 import outputs.settings;
 import play.words;
 import core.texts;
+import terminal;
 
 texts.use(settings.get("language") or "en");
 
+// How a line is set apart where a person reads it at a terminal, by its
+// tone (words.play): the rest is plain. The colours are the terminal's.
+def STYLES = [here = "bold", title = "bold", danger = "red", good = "green", deed = "yellow", note = "dim", refused = "dim", ways = "cyan"];
+
+// (A line typed is asked for with a prompt; nothing more to read is the
+// end.)
 words.play(session.Session(), fun() {
-  var line = read();
-  // (A line read ends in its line break; nothing read is the end.)
-  return if line == "" { nil } else { line->trim() };
-}, print);
+  var line = terminal.hear("> ");
+  return if line == nil { nil } else { line->trim() };
+}, fun(line, tone) { terminal.say(line, STYLES[tone]); });

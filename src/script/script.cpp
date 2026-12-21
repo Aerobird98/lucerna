@@ -287,6 +287,7 @@ bool Script::open(const std::filesystem::path &main, std::string &source) {
     nox_open_libs(vm_);
     openScreen();
     openStore();
+    openTerminal();
     openGames();
     openSound();
     openRl(vm_);
@@ -1135,6 +1136,75 @@ void Script::openStore() {
     };
     nox_new_library(vm_, "store", functions);
     nox_register_module(vm_, "store");
+}
+
+// The styles a line may be said in, each by the code a terminal takes for
+// it (the colours the terminal has: it is the reader's choice of them).
+static const char *styleCode(const std::string &style) {
+    static const std::pair<const char *, const char *> codes[] = {
+        {"bold", "1"}, {"dim", "90"}, {"red", "31"}, {"green", "32"}, {"yellow", "33"}, {"cyan", "36"},
+    };
+    for (const auto &[name, code] : codes) {
+        if (style == name) return code;
+    }
+    return nullptr;
+}
+
+// terminal.say(text[, style]): prints a line, in that style where it is
+// shown to a person ("bold", "dim", "red", "green", "yellow", "cyan"; any
+// other, or none, is plain).
+int Script::terminalSay(NoxVM *vm, int argc) {
+    size_t length = 0;
+    const char *text = nox_check_string(vm, 1, &length);
+    if (nox_has_error(vm)) return 0;
+    std::string line(text, length);
+    const char *code = nullptr;
+    if (argc >= 2 && !nox_is_nil(vm, 2)) {
+        size_t named = 0;
+        const char *style = nox_check_string(vm, 2, &named);
+        if (nox_has_error(vm)) return 0;
+        code = styleCode(std::string(style, named));
+    }
+    Script &script = of(vm);
+    if (script.styled_ && code != nullptr) line = std::string("\x1b[") + code + "m" + line + "\x1b[0m";
+    line += "\n";
+    if (script.printer_) {
+        script.printer_(line.c_str());
+    } else {
+        std::fputs(line.c_str(), stdout);
+    }
+    return 0;
+}
+
+// terminal.hear([prompt]): the next line typed, without its line break,
+// or nil when there are no more. The prompt is shown before it where a
+// person types the lines.
+int Script::terminalHear(NoxVM *vm, int argc) {
+    Script &script = of(vm);
+    if (argc >= 1 && !nox_is_nil(vm, 1)) {
+        size_t length = 0;
+        const char *prompt = nox_check_string(vm, 1, &length);
+        if (nox_has_error(vm)) return 0;
+        if (script.typed_) {
+            std::fputs(prompt, stdout);
+            std::fflush(stdout);
+        }
+    }
+    std::string line;
+    if (!std::getline(std::cin, line)) return 0;
+    if (!line.empty() && line.back() == '\r') line.pop_back();
+    nox_push_lstring(vm, line.data(), line.size());
+    return 1;
+}
+
+void Script::openTerminal() {
+    static const NoxFunction functions[] = {
+        {"say", terminalSay, 1, 2},
+        {"hear", terminalHear, 0, 1},
+        {nullptr, nullptr, 0, 0},
+    };
+    nox_new_library(vm_, "terminal", functions);
+    nox_register_module(vm_, "terminal");
 }
 
 // The games module: the games there are beside this one, for a script

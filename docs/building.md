@@ -166,7 +166,7 @@ How a game's own tests are written and run is in [tools](tools.md#tests).
 | Folder | What is in it |
 | --- | --- |
 | `src/core` | The grid, the pointer, the controller's keys, animation, and the algorithms of `rl`. No SDL and no Nox. |
-| `src/script` | The Nox VM and the modules it gives a game: `screen`, `rl`, `store`. |
+| `src/script` | The Nox VM and the modules it gives a game: `screen`, `rl`, `store`, `terminal`. |
 | `src/app` | The program: the window, the frame loop, the font, the drawing and the sounds, with SDL3. |
 | `src/pack` | Games in one file: packages, and programs with one fused to them. No SDL and no Nox. |
 | `lib` | The engine's modules written in Nox, built into the program: `turn`, and its own first screen, `launcher`. |
