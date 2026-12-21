@@ -412,14 +412,37 @@ fun testOnlyTheNewsAreToldAfterALook() {
   table.told->look();
   assert(#table.told->news() == 0, "what was told is told again");
   assert(table->say("wait") == nil and #table.told->news() == 0, "a rest in an empty room is news: %(table.told->news())");
-  // A creature that comes into sight is: all that has a number is told anew.
+  // A creature that comes into sight is, and it alone: what had a
+  // number keeps it, and the newcomer takes the next that is free.
   var rat = monsters.Monster(monsters.BREEDS.rat, hero.x + 2, hero.y);
   rat.asleep = true;
   table.game->add(rat);
   table.game->look();
   table->show();
   var told = table.told->news();
-  assert(told[0]->find("1: The rat, asleep, 2 east (") == 0 and #told == #table.told.shown, "the rat is no news: %(told)");
+  var before = #(for key, one in table.told.shown { key }) - 1;
+  assert(#told == 1 and told[0]->find("%(before + 1): The rat, asleep, 2 east (") == 0, "the rat is not the news: %(told)");
+  // It keeps its number when another comes, and when it is gone the
+  // number is free for the next.
+  var bat = monsters.Monster(monsters.BREEDS.bat, hero.x - 2, hero.y);
+  table.game->add(bat);
+  table.game->look();
+  table->show();
+  var more = table.told->news();
+  assert(#more == 1 and more[0]->find("%(before + 2): The bat, 2 west (") == 0, "the bat is not the news: %(more)");
+  assert(table.told->ask("fight %(before + 1)") == nil and "%(table.known.world->take()[0].values)" == "%([rat.x, rat.y])", "the rat's number is not the rat's");
+  table.game.monsters = for one in table.game.monsters { if one != rat { one } };
+  table.game->look();
+  table->show();
+  var gone = table.told->news();
+  var asked = table.told->ask("fight %(before + 1)");
+  assert(#gone == 0 and asked == "Nothing has the number %(before + 1): look says what has one.", "a number of what is gone is taken: %(gone) %(asked)");
+  var other = monsters.Monster(monsters.BREEDS.rat, hero.x, hero.y + 2);
+  table.game->add(other);
+  table.game->look();
+  table->show();
+  var third = table.told->news();
+  assert(#third == 1 and third[0]->find("%(before + 1): The rat, 2 south (") == 0, "the number that was free is not taken: %(third)");
   // And a wound is.
   hero.hp -= 1;
   table.game->look();
@@ -587,8 +610,8 @@ fun testTheRoomItsWaysOutAndTheWayOfAThrowAreSaid() {
   var around = table.known.world.facts.place.room;
   var look = table.told->look();
   assert(around != nil and look->find("A room %(around.wide) wide and %(around.tall) deep.") != nil, "the room is not said: %(look)");
-  assert(#around.exits > 0 and #table.told.shown >= #around.exits, "the ways out have no numbers: %(look)");
-  for exit in around.exits { assert(#(for thing in table.told.shown { if thing.x == exit[0] and thing.y == exit[1] { thing } }) == 1, "a way out has no number, or two: %(look)"); }
+  assert(#around.exits > 0 and #(for key, one in table.told.shown { key }) >= #around.exits, "the ways out have no numbers: %(look)");
+  for exit in around.exits { assert(#(for key, one in table.told.shown { if one.thing.x == exit[0] and one.thing.y == exit[1] { key } }) == 1, "a way out has no number, or two: %(look)"); }
   // A throw: at a cell next to the hero it gets there, a wall stops it,
   // a creature in its way is met first, and what is far is too far.
   assert(table.told->shot(hero.x + 1, hero.y) == texts.get("prose.shot.clear") and table.told->shot(hero.x, hero.y) == nil, "a throw next to the hero does not get there");

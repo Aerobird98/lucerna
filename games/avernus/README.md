@@ -119,7 +119,7 @@ screens: the same step again takes it. A line names a cell by that
 number (`fight 1`, `travel 2`, `throw 0 1`, `use 3 at 1`) or by a way and
 its steps (`open n`, `travel e 6`). A thing of the pack is named by its number or by a word of its name (`use staff`, `throw bow 1`). A way is typed as a look says it or by its short name (`south`, `s`). A way alone is a step that way, with its steps a walk that far (`south 3`), refused where the way is not known to be free that far,
 and an empty line is the last command again. At a terminal the lines are set apart: a prompt, how the hero is in bold, danger in red and good news in green as on the screens, what there is to say of the place dimmed, the free ways in cyan (none of it where a program reads the lines, or with `NO_COLOR` set). A hero that plays by itself (`auto`) stops as soon as what was said has gone quiet, to be read, and the empty line goes on with it. After a command only what is
-not as it was last told is written; what the place is like and what is
+not as it was last told is written: a thing keeps its number for as long as it is there, so only what is new and the creatures that are elsewhere now are said again, and what is on the hero when it is another thing. What the place is like and what is
 heard near (fire, water) are said with it. A game that has ended is told
 as the ending screen tells it, and the view goes on answering. `help` lists what can be said now,
 `look` says all that is around again, `what 1` what the hero knows of a

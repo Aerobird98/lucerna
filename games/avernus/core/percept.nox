@@ -28,7 +28,8 @@
 //            floor that was seen; `seems` is what it seems made of and
 //            `seen` whether it is in sight now
 //            [kind = "monster", breed, asleep, seen]: a creature in sight,
-//            or one felt from afar (`seen` false)
+//            or one felt from afar (`seen` false); one in sight has an
+//            `id`, the same while the hero is on the level
 //            [kind = "hero", hp, maxHp]: the hero, while alive
 //            solid   1 where the tile known stops a look
 //            shut    1 where the tile known takes no step
@@ -241,6 +242,8 @@ class Percept {
   var marks;  // What the world was last made of: see stale.
   var sight;  // The game's field of what is in sight that the world's is a copy of.
   var route;  // The way last found: see way.
+  var met;    // The creatures the hero has seen on this level, each known again: see actor.
+  var where;  // The level they were met on.
 
   fun init(self, width, height) {
     self.world = world.World(width, height);
@@ -264,10 +267,24 @@ class Percept {
       ];
     }
     if actor.breed == nil or not game->sees(actor) { return nil; }
+    // One seen before on this level is known again: `id` is its place
+    // among those met here, the same for as long as the hero is here.
+    if self.where != game.level {
+      self.where = game.level;
+      self.met = [];
+    }
+    var id = nil;
+    for i, one in self.met {
+      if one == actor { id = i; }
+    }
+    if id == nil {
+      id = #self.met;
+      self.met->push(actor);
+    }
     var breed = actor->seems();
     var health = actor->shownHealth();
     return [
-      x = actor.x, y = actor.y, kind = "monster", breed = breed.key, name = texts.name(breed), flesh = breed.flesh == true, asleep = actor.asleep,
+      x = actor.x, y = actor.y, kind = "monster", id = id, breed = breed.key, name = texts.name(breed), flesh = breed.flesh == true, asleep = actor.asleep,
       fleeing = actor.fleeing == true, hp = health[0], maxHp = health[1], conditions = conditions(actor), about = actor->describe()
     ];
   }
