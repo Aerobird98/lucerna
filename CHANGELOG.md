@@ -5,6 +5,10 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.172.2 (2026-12-21)
+
+- Avernus in Hungarian: exploring is "feltár" everywhere, not only on the button of the hand: in the help, as the word typed in the game in words, and in what the game says when nothing is left to explore. One word for one thing.
+
 ## 0.172.1 (2026-12-21)
 
 - Avernus in Hungarian: the button of the hand for exploring says "feltár" ("felfedez" was a letter longer than the column beside the map of a phone held on its side, and was cut), and the language calls itself "Magyar" with a capital, as English does. A test holds every language to it: the short name of every command of the hand fits its narrowest button.
