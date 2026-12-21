@@ -76,11 +76,12 @@ class Prose {
       var dx = thing.x - hero.x;
       var dy = thing.y - hero.y;
       var far = if (if dx < 0 { -dx } else { dx }) > (if dy < 0 { -dy } else { dy }) { if dx < 0 { -dx } else { dx } } else { if dy < 0 { -dy } else { dy } };
-      var Name = texts.capital(if thing.kind == "monster" { texts.form(thing.name, "the") } else { thing.name });
+      // A thing's name is a line, put into words here as the text asks.
+      var name = if thing.kind == "monster" { texts.the(thing.name) } else { thing.name };
       if far == 0 {
-        lines->push(texts.fill("prose.under", [Name = Name]));
+        lines->push(texts.fill("prose.under", [name = name]));
       } else {
-        lines->push(texts.fill(if thing.asleep == true { "prose.sleeps" } else { "prose.thing" }, [Name = Name, steps = far, way = texts.get("prose.way.%(toward(dx, dy))")]));
+        lines->push(texts.fill(if thing.asleep == true { "prose.sleeps" } else { "prose.thing" }, [name = name, steps = far, way = texts.get("prose.way.%(toward(dx, dy))")]));
       }
     }
     // The ways open to a step.

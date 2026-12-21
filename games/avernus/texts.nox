@@ -793,13 +793,13 @@ def EN = [
     blinding = [name = "blinding", about = "Now and then a blow blinds its target."],
     venom = [name = "venom", about = "Now and then a blow poisons its target."],
     flame = [name = "flame", about = "Now and then a blow sets its target on fire, and dry grass under it."],
-    slaying = [name = "slaying", about = "It kills one kind of monster outright."],
+    slaying = [name = "slaying", about = "It kills {kind} outright."],
     mercy = [name = "mercy", about = "Now and then a blow heals its target."],
     plenty = [name = "plenty", about = "Now and then a blow makes a copy of its target."],
     mutuality = [name = "mutuality", about = "The monsters next to you share the blows you take."],
     absorption = [name = "absorption", about = "It takes the edge off every blow."],
     reprisal = [name = "reprisal", about = "Whoever hits you is hurt in turn."],
-    immunity = [name = "immunity", about = "One kind of monster cannot hurt you."],
+    immunity = [name = "immunity", about = "{Kind} cannot hurt you."],
     respiration = [name = "respiration", about = "Gas does not harm you."],
     dampening = [name = "dampening", about = "Fire does not catch on you."],
     reflection = [name = "reflection", about = "Now and then it turns away what is thrown or cast at you."],
@@ -906,6 +906,9 @@ def EN = [
     ringHidden = "How strong it is shows when you put it on.",
     ringCursed = "This one is cursed: it does the opposite.",
     oneKind = "one kind of monster",
+    fire = "fire",
+    over = "{above} over {ground}",
+    on = "{item} on {ground}",
     stained = "{ground} stained with blood",
     bleeding = "{ground} wet with fresh blood",
     suffix = "Of {suffix}: {about}",
@@ -1326,23 +1329,12 @@ fun dress(table, group) {
   clothe(table, group);
 }
 
-// What else follows the language: functions run when it changes.
-var bound = [];
-
-// Runs a function now and again whenever the language changes: for what
-// is made of texts in a way of its own (level.NAMES).
-fun bind(again) {
-  bound->push(again);
-  again();
-}
-
 // Takes a language into use; one there is no table for changes nothing.
 fun use(name) {
   if LANGUAGES[name] == nil or name == language { return; }
   language = name;
   found = [=];
   for pair in dressed { clothe(pair[0], pair[1]); }
-  for again in bound { again(); }
 }
 fun used() { return language; }
 
@@ -1502,8 +1494,38 @@ fun does(said) { return formed(said, "does"); }
 // The lines one after another as one (those that are nil are left out).
 fun chain(lines) {
   var said = for one in lines { if one != nil { one } };
-  for i in range(#said - 1) { said[i].then = said[i + 1]; }
+  if #said == 0 { return nil; }
+  for i in range(#said - 1) {
+    // (After the last of it, where it is a few lines already.)
+    var last = said[i];
+    for last.then != nil { last = last.then; }
+    last.then = said[i + 1];
+  }
   return said[0];
+}
+
+// A line in words.
+fun say(line) {
+  var text = fill(line.key, line.values);
+  if line.form != nil { text = form(text, line.form); }
+  return if line.then == nil { text } else { sentences([text, say(line.then)]) };
+}
+
+// Whether a value is a line.
+fun isLine(value) { return type(value) == "map" and type(value.key) == "string" and type(value.values) == "map"; }
+
+// What something made of maps and lists is with every line in it put
+// into words: what a reader makes of the facts of a world, which holds
+// lines and no words. The rest is as it was (a copy).
+fun words(tree) {
+  if type(tree) == "map" {
+    if isLine(tree) { return say(tree); }
+    var out = [=];
+    for key, value in tree { out[key] = words(value); }
+    return out;
+  }
+  if type(tree) == "list" { return for value in tree { words(value) }; }
+  return tree;
 }
 
 // The kind of a line that names none: one that cries out ("!") is of
@@ -1515,11 +1537,4 @@ fun tone(line) {
   return if type(text) == "string" and #text > 0 and text[-1] == "!" { "danger" } else { nil };
 }
 
-// A line in words.
-fun say(line) {
-  var text = fill(line.key, line.values);
-  if line.form != nil { text = form(text, line.form); }
-  return if line.then == nil { text } else { sentences([text, say(line.then)]) };
-}
-
-return [wide = wide, cut = cut, capital = capital, form = form, sentences = sentences, bind = bind, ORDER = ORDER, following = following, use = use, used = used, has = has, get = get, fill = fill, dress = dress, line = line, chain = chain, say = say, tone = tone, name = name, word = word, a = a, the = the, many = many, does = does];
+return [wide = wide, cut = cut, capital = capital, form = form, sentences = sentences, ORDER = ORDER, following = following, use = use, used = used, has = has, get = get, fill = fill, dress = dress, line = line, chain = chain, say = say, words = words, tone = tone, name = name, word = word, a = a, the = the, many = many, does = does];

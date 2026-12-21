@@ -53,6 +53,7 @@ work again only when `changes` has moved (the Dirty Flag pattern).
 | `w.facts` | Whatever else there is to know, by name. The game sets them as it likes. |
 | `w->renew()` | The state begins anew: every layer is 0 and there are no things. The facts stay. Adds 1 to `changes`. |
 | `w.changes` | How many times the state began anew. |
+| `w->read(name, make)` | What a reader makes of the state (`make(w)`), made once and kept under the name until the state begins anew: for what is read every frame and costs to make, such as the facts put into the words of a language. |
 
 A layer holds numbers. A name put on a cell is kept as its number, so the
 engine can read a layer with no copy made. A layer may also hold numbers

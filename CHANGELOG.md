@@ -5,6 +5,14 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.169.0 (2026-12-21)
+
+- Avernus: what the game knows carries no words of any language. The facts and the things of its world (names, what a thing is about, what was said, what is on a cell, what ended the game) are lines: the key of a text with its values. A reader puts them into words when it reads: the interface once for each state of the world and each language (`texts.words`, kept by `World.read`), the text view as its own sentences ask. Before, sixteen fields held ready English and a cache of them beside. The world says the same in every language now, so its hash does too, and a language changed in the middle of a game rewords all there is to read.
+- `lib/world.nox`: `read(name, make)` keeps what a reader makes of the state until the state is made anew.
+- Avernus: what a thing, a creature, a move and the ground are described by is a line too (`Item.describe`, `Monster.describe`, `moves.about`, `terrain.describe`, `Percept.describe`); what is over or on the ground is a text (`describe.over`, `describe.on`), not English words put between two names.
+- Avernus: a thing of immunity says which breed cannot hurt its wearer. It never did: the breed was written into the text by looking for the words "one kind of monster", which begin that sentence with a capital. The breed is a value of the text now (`{kind}`).
+- Nothing else reads otherwise (`tests/screens.txt` and the counts of 24 games are the same).
+
 ## 0.168.0 (2026-12-21)
 
 - Avernus: a language brings its grammar (`texts.GRAMMARS`): what each form does to a text of it. The forms the game names (`a`, `the`, `many`, `does`) were English functions in the middle of the texts' own code; now they are English's rules, and a language is free in what a form does (one it has no rule for leaves the text as it is).

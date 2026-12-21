@@ -8,6 +8,13 @@ import texts;
 import bindings;
 import rules;
 
+// The facts and the things of a world as they read: every line in them
+// put into words (the world holds lines, and no words of any language),
+// once for each state of the world and each language.
+fun worded(world) {
+  return world->read("words.%(texts.used())", fun(known) { return [facts = texts.words(known.facts), things = texts.words(known.things)]; });
+}
+
 // Text broken into lines of at most width.
 fun wrap(text, width) {
   var lines = [];
@@ -321,7 +328,7 @@ fun sideCommands(world) {
     if not (if layout.touch { command.hand } else { command.side }) { continue; }
     out->push([commandLabel(command), does(command.id), command.icon, commandShort(command), hinted("map", command.id, nil), false]);
     if command.id != "moves" { continue; }
-    var ready = world.facts.moves;
+    var ready = worded(world).facts.moves;
     for place in range(rules.moves.slots) {
       var one = nil;
       if ready != nil {
@@ -534,7 +541,7 @@ fun said(line) {
 // The newest messages of a log, each broken into lines of the width, as
 // many lines as there are rows; a click shows them all.
 fun latest(world, x, y, width, rows) {
-  var log = world.facts.said;
+  var log = worded(world).facts.said;
   var all = [];
   for line in log[math.max(0, #log - rows):] {
     var tone = TONES[line.kind or "plain"];
@@ -607,7 +614,7 @@ fun entry(pen, look, name, hp, most, fill, empty, key) {
 // What the place is like where the hero stands: the mood of the level,
 // unless it is a plain one, and the style of this part of it.
 fun place(world) {
-  var where = world.facts.place;
+  var where = worded(world).facts.place;
   var words = [];
   if where.mood != "plain" { words->push(texts.get("mood.%(where.mood).name")); }
   if where.style != nil { words->push(texts.get("style.%(where.style).name")); }
@@ -618,7 +625,7 @@ fun place(world) {
 // it opens the sheet of the level.
 fun status(world, pen) {
   var top = pen.y;
-  say(pen, texts.fill("side.depth", [depth = world.facts.place.depth, depths = world.facts.place.depths]), palette.grey3);
+  say(pen, texts.fill("side.depth", [depth = worded(world).facts.place.depth, depths = worded(world).facts.place.depths]), palette.grey3);
   var where = place(world);
   if where != "" { say(pen, texts.capital(where), palette.grey2); }
   for row in range(top, pen.y) { area(pen.x, row, pen.inner, "sheet:level"); }
@@ -627,7 +634,7 @@ fun status(world, pen) {
 // The hero: its entry and, under it as under a monster's, what is on it
 // now. The rest of what it is and wears is on its sheet.
 fun heroPart(world, pen) {
-  var hero = world.facts.self;
+  var hero = worded(world).facts.self;
   if hero == nil { return; }
   var health = looks.health(hero);
   entry(pen, looks.hero(hero), texts.get("side.you"), hero.hp, hero.maxHp, health[2], health[3], "sheet:hero");
@@ -635,12 +642,12 @@ fun heroPart(world, pen) {
     say(pen, texts.fill("side.condition", [name = texts.capital(condition.name), turns = condition.turns]), looks.condition(condition.key));
   }
   if hero.burdened { say(pen, texts.get("side.burdened"), palette.gold3); }
-  if world.facts.swimming { say(pen, texts.get("side.swimming"), palette.blue2); }
+  if worded(world).facts.swimming { say(pen, texts.get("side.swimming"), palette.blue2); }
   if hero.pilot != nil { say(pen, texts.fill("side.pilot", [name = hero.pilot]), palette.indigo2); }
 }
 
 // The monsters in sight, in the order the world has them.
-fun sightedIn(world) { return for thing in world.things { if thing.kind == "monster" and thing.seen { thing } }; }
+fun sightedIn(world) { return for thing in worded(world).things { if thing.kind == "monster" and thing.seen { thing } }; }
 
 // The monsters in sight, as Brogue lists them: as many as fit above the
 // row `under`, each with its conditions in the row under its health.
@@ -968,11 +975,11 @@ fun packLine(item) {
 // done with it, or the list of what a scroll (menu.scroll, a slot too)
 // can work on. All of it is what the world says of the pack.
 fun pack(world, menu, x, y, width) {
-  var carried = world.facts.pack;
+  var carried = worded(world).facts.pack;
   if menu.mode == "item" {
     var item = carried[menu.slot];
     // What it is, and what is in its place now, to read against it.
-    var parts = [[item.about, palette.grey2]] .. (if item.beside != "" { [[item.beside, palette.grey3]] } else { [] });
+    var parts = [[item.about, palette.grey2]] .. (if item.beside != nil { [[item.beside, palette.grey3]] } else { [] });
     card(menu, x, y, width, packLine(item), parts, [[texts.get("pack.%(item.use)"), "u"], [texts.get("pack.throw"), "t"], [texts.get("pack.drop"), "d"]]);
     return;
   }
@@ -982,7 +989,7 @@ fun pack(world, menu, x, y, width) {
     "replacing" { texts.get("pack.insteadOf") }
     "identify" { texts.get("pack.identifyWhat") }
   } else { texts.get("pack.enchantWhat") };
-  var weight = world.facts.load;
+  var weight = worded(world).facts.load;
   var burdened = weight.load > weight.strength;
   var under = [texts.fill(if burdened { "common.loadBurdened" } else { "common.load" }, [load = load(weight)]), if burdened { palette.gold3 } else { palette.indigo2 }];
   // One to choose for another works with it (fits, of the world).
@@ -994,7 +1001,7 @@ fun pack(world, menu, x, y, width) {
 // or one of them (menu.kind, its place among them) and what it does, if
 // that is known.
 fun known(world, menu, x, y, width) {
-  var all = world.facts.kinds;
+  var all = worded(world).facts.kinds;
   if menu.mode == "kind" {
     var one = all[menu.kind];
     card(menu, x, y, width, texts.capital(one.name), [[if one.known { one.about } else { texts.get("known.not") }, palette.grey2]], []);
@@ -1024,7 +1031,7 @@ fun moveLine(one) {
 // of them (menu.move, its key) with what can be done with it, or the list
 // of those a move can go in the place of ("instead").
 fun moves(world, menu, x, y, width) {
-  var known = world.facts.moves;
+  var known = worded(world).facts.moves;
   if menu.mode == "move" {
     var one = nil;
     for other in known.all { if other.key == menu.move { one = other; } }
@@ -1289,7 +1296,7 @@ fun aiming(world, menu, x, y, width, seen) {
   var verb = aimVerb(menu);
   var text = if seen == "" { texts.get("aim.around") } else { seen };
   if menu.look != true {
-    var what = if menu.move != nil { texts.fill("aim.yourMove", [move = menu.verb]) } else { world.facts.pack[menu.slot].name };
+    var what = if menu.move != nil { texts.fill("aim.yourMove", [move = menu.verb]) } else { worded(world).facts.pack[menu.slot].name };
     text = texts.fill("aim.how", [verb = verb[0], what = what]);
   }
   var lines = [[text, palette.grey4]];
@@ -1302,7 +1309,7 @@ fun aiming(world, menu, x, y, width, seen) {
 
 // The whole message log, newest first, in pages (see box).
 fun messages(world, menu, x, y, width) {
-  var log = world.facts.said;
+  var log = worded(world).facts.said;
   var lines = [[texts.get("log.title"), palette.white], ["", nil]];
   for i in range(#log) {
     var line = log[#log - 1 - i];
@@ -1356,7 +1363,7 @@ fun sheet(world, menu, x, y, width) {
   var lines = [];
   if who == nil {
     // The level: where it is, what it is like, and what is known of it.
-    var where = world.facts.place;
+    var where = worded(world).facts.place;
     lines ..= [[texts.fill("side.depth", [depth = where.depth, depths = where.depths]), palette.white], ["", nil]];
     var said = [];
     if where.mood != "plain" { said->push(texts.get("mood.%(where.mood).says")); }
@@ -1367,8 +1374,8 @@ fun sheet(world, menu, x, y, width) {
     lines->push([texts.get(if where.depth == where.depths { "sheet.last" } else if where.stairs { "sheet.stairs" } else { "sheet.noStairs" }), palette.grey4]);
     lines->push([texts.fill("sheet.traps", [count = where.traps]), palette.grey4]);
   } else if who == "hero" {
-    var hero = world.facts.self;
-    var has = world.facts.sheet;
+    var hero = worded(world).facts.self;
+    var has = worded(world).facts.sheet;
     lines ..= [[texts.get("side.you"), palette.white], ["", nil]];
     for line in wrap(texts.get("sheet.hero"), width) { lines->push([line, palette.grey2]); }
     lines->push(["", nil]);
@@ -1379,13 +1386,13 @@ fun sheet(world, menu, x, y, width) {
     said->push(texts.fill("side.armour", [armour = has.armour]));
     said->push(texts.fill("sheet.strength", [strength = has.strength]));
     said->push(texts.fill("side.stealth", [noise = has.noise]));
-    said->push(texts.fill(if hero.burdened { "common.loadBurdened" } else { "common.load" }, [load = load(world.facts.load)]));
+    said->push(texts.fill(if hero.burdened { "common.loadBurdened" } else { "common.load" }, [load = load(worded(world).facts.load)]));
     for line in said { lines->push([texts.capital(line), palette.grey4]); }
     for ring in has.rings { lines->push([texts.capital(ring), palette.grey4]); }
     for condition in hero.conditions {
       lines->push([texts.fill("side.condition", [name = texts.capital(condition.name), turns = condition.turns]), looks.condition(condition.key)]);
     }
-    var ready = for one in world.facts.moves.all { if one.slot != nil { one.name } };
+    var ready = for one in worded(world).facts.moves.all { if one.slot != nil { one.name } };
     if #ready > 0 { lines->push([texts.fill("sheet.ready", [moves = ready->join(", ")]), palette.grey4]); }
   } else {
     var seen = sightedIn(world);
@@ -1405,18 +1412,18 @@ fun sheet(world, menu, x, y, width) {
 // has controls of its own. Else it ends in what to do next (`entries`:
 // see offered).
 fun ending(world, menu, x, y, entries) {
-  var end = world.facts.end;
-  var turns = world.facts.sheet.turns;
+  var end = worded(world).facts.end;
+  var turns = worded(world).facts.sheet.turns;
   var lines = if end.won {
     [[texts.get("ending.won"), palette.white], [texts.fill("ending.wonAfter", [turns = turns]), palette.white]]
   } else {
-    [[texts.fill("ending.died", [depth = world.facts.place.depth]), palette.white], [texts.fill("ending.diedBy", [killer = end.by, turns = turns]), palette.white]]
+    [[texts.fill("ending.died", [depth = worded(world).facts.place.depth]), palette.white], [texts.fill("ending.diedBy", [killer = end.by, turns = turns]), palette.white]]
   };
   var sum = for one in end.sum { [texts.fill("numbers.line", [name = one.name, count = one.count]), palette.grey3] };
   if end.lowest != nil { sum->push([texts.fill("ending.lowest", [count = end.lowest]), palette.grey3]); }
   if #sum > 0 { lines ..= [["", nil]] .. sum; }
   // The deeds done in this game, and what each was done by.
-  var done = for deed in world.facts.deeds { if deed.now { deed } };
+  var done = for deed in worded(world).facts.deeds { if deed.now { deed } };
   if #done > 0 {
     lines ..= [["", nil], [texts.get("ending.deeds"), palette.grey3]];
     var room = math.min(FRAME.cols - 6, 44);

@@ -627,70 +627,74 @@ class Item {
     return if kind.article == "" { name } else { texts.a(name) };
   }
 
-  // strength: the reader's, for how well a weapon or armour would serve.
+  // What there is to say of it, as its reader knows it: a line (a few,
+  // said in one breath). strength: the reader's, for how well a weapon
+  // or armour would serve.
   fun describe(self, lore, strength) {
     var kind = self.kind;
-    if kind.category == "key" or kind.category == "ammo" or kind.category == "food" { return kind.about; }
+    var about = texts.word(kind, "about");
+    if kind.category == "key" or kind.category == "ammo" or kind.category == "food" { return about; }
     if kind.category == "potion" or kind.category == "scroll" {
-      if not lore->knows(self.key) { return texts.get("describe.untried"); }
-      return kind.about;
+      if not lore->knows(self.key) { return texts.line("describe.untried", [=]); }
+      return about;
     }
     if kind.category == "staff" {
-      return texts.sentences([if lore->knows(self.key) { kind.about } else { texts.get("describe.untried") }, texts.fill("describe.staff", [level = self.enchant])]);
+      return texts.chain([if lore->knows(self.key) { about } else { texts.line("describe.untried", [=]) }, texts.line("describe.staff", [level = self.enchant])]);
     }
     if kind.category == "wand" {
-      return texts.sentences([if lore->knows(self.key) { kind.about } else { texts.get("describe.untried") }, texts.get("describe.wand")]);
+      return texts.chain([if lore->knows(self.key) { about } else { texts.line("describe.untried", [=]) }, texts.line("describe.wand", [=])]);
     }
     if kind.category == "ring" {
-      if not lore->knows(self.key) { return texts.get("describe.unworn"); }
-      if not self.revealed { return texts.sentences([kind.about, texts.get("describe.ringHidden")]); }
-      return if self.enchant >= 0 { kind.about } else { texts.sentences([kind.about, texts.get("describe.ringCursed")]) };
+      if not lore->knows(self.key) { return texts.line("describe.unworn", [=]); }
+      if not self.revealed { return texts.chain([about, texts.line("describe.ringHidden", [=])]); }
+      return if self.enchant >= 0 { about } else { texts.chain([about, texts.line("describe.ringCursed", [=])]) };
     }
-    var said = [kind.about];
-    if self.prefix != nil { said->push(magic.PREFIXES[self.prefix].about); }
+    var said = [about];
+    if self.prefix != nil { said->push(texts.word(magic.PREFIXES[self.prefix], "about")); }
     if self.suffix != nil and self.revealed {
-      var about = magic.SUFFIXES[self.suffix].about;
-      if self.slays != nil { about = about->replace(texts.get("describe.oneKind"), texts.say(texts.a(texts.line("monster.%(self.slays).name", [=])))); }
-      said->push(texts.fill("describe.suffix", [suffix = magic.suffixName(self), about = about]));
+      // (What one of slaying or of immunity is about is one breed.)
+      var breed = if self.slays != nil { texts.a(texts.line("monster.%(self.slays).name", [=])) } else { texts.line("describe.oneKind", [=]) };
+      var does = texts.line("%(magic.SUFFIXES[self.suffix].words).about", [kind = breed]);
+      said->push(texts.line("describe.suffix", [suffix = magic.suffixNamed(self), about = does]));
     }
-    if not self.revealed { said->push(texts.get("describe.hidden")); }
+    if not self.revealed { said->push(texts.line("describe.hidden", [=])); }
     said->push(if strength < self.strength {
-      texts.fill("describe.needsMore", [weight = weightOf(self), strength = self.strength, more = self.strength - strength])
+      texts.line("describe.needsMore", [weight = weightOf(self), strength = self.strength, more = self.strength - strength])
     } else {
-      texts.fill("describe.needs", [weight = weightOf(self), strength = self.strength])
+      texts.line("describe.needs", [weight = weightOf(self), strength = self.strength])
     });
     if kind.category == "weapon" {
       var damage = damageOf(self, strength);
-      said->push(texts.fill("describe.weapon", [least = damage[0], most = damage[1], accuracy = accuracyOf(self, strength)]));
+      said->push(texts.line("describe.weapon", [least = damage[0], most = damage[1], accuracy = accuracyOf(self, strength)]));
       if kind.thrown != nil {
         var far = thrownOf(self, strength);
-        said->push(texts.fill("describe.thrown", [least = far[0], most = far[1]]));
+        said->push(texts.line("describe.thrown", [least = far[0], most = far[1]]));
       } else if kind.shoots != nil {
         var far = shotOf(self, strength);
-        said->push(texts.fill("describe.shot", [least = far[0], most = far[1]]));
+        said->push(texts.line("describe.shot", [least = far[0], most = far[1]]));
       }
     } else {
-      said->push(texts.fill("describe.armour", [armour = armourOf(self, strength)]));
+      said->push(texts.line("describe.armour", [armour = armourOf(self, strength)]));
     }
-    return texts.sentences(said);
+    return texts.chain(said);
   }
 }
 
 // What an item is next to the one an actor has in its place (`other`):
-// the numbers of that one, to read against the item's own; "" where
-// there is nothing to compare.
+// the numbers of that one, to read against the item's own, as a line;
+// nil where there is nothing to compare.
 fun against(item, other, lore, strength) {
-  if other == nil or other == item or item.kind.category != other.kind.category { return ""; }
+  if other == nil or other == item or item.kind.category != other.kind.category { return nil; }
   if item.kind.category == "armour" {
-    return texts.fill("describe.worn", [name = other->name(lore), armour = armourOf(other, strength)]);
+    return texts.line("describe.worn", [name = other->named(lore), armour = armourOf(other, strength)]);
   }
-  if item.kind.category != "weapon" { return ""; }
+  if item.kind.category != "weapon" { return nil; }
   if other.kind.shoots != nil {
     var far = shotOf(other, strength);
-    return texts.fill("describe.shooting", [name = other->name(lore), least = far[0], most = far[1]]);
+    return texts.line("describe.shooting", [name = other->named(lore), least = far[0], most = far[1]]);
   }
   var damage = damageOf(other, strength);
-  return texts.fill("describe.held", [name = other->name(lore), least = damage[0], most = damage[1], accuracy = accuracyOf(other, strength)]);
+  return texts.line("describe.held", [name = other->named(lore), least = damage[0], most = damage[1], accuracy = accuracyOf(other, strength)]);
 }
 
 // Whether a thing that casts has something left to cast with: a staff a
