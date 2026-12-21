@@ -5,6 +5,11 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.179.0 (2026-12-21)
+
+- Avernus in words begins at the title, as the screens do, in place of taking the saved game up at once: `continue` goes on with the game that was left, `new` begins one, the deeds and the numbers of all games can be asked for there, and `title` comes back to it from a game, which is kept.
+- A game taken up again waits for the player: one saved while the hero went by itself (the autopilot, a walk) went on by itself when it was continued, in words and on the screens. A game left in words stands still before it is kept.
+
 ## 0.178.0 (2026-12-21)
 
 - Avernus in words: a look says the room the hero stands in by its size, or that it is a passage, and numbers the room's ways out; `what` says of a cell what a throw or a bolt at it would do as well (it gets there, it is stopped, it is too far, or whom it meets first); `help` is four short lines.

@@ -12,6 +12,7 @@ import core.texts;
 import outputs.settings;
 import play.words;
 import core.stats;
+import outputs.saver;
 import outputs.wording;
 import core.items;
 import core.moves;
@@ -288,7 +289,7 @@ fun testAGameIsToldAndLeftAndTakenUp() {
     }, fun(line) { said->push(line); });
     return said;
   };
-  var first = tell(["help", "pack", "bogus", "", "walk", "explore", "look", "quit"]);
+  var first = tell(["continue", "help", "pack", "bogus", "", "walk", "explore", "look", "quit"]);
   // A game begun by chance may open with what the hero sees, so the look
   // is not at a place known beforehand.
   assert(#(for line in first { if line->find("Free ways:") != nil { line } }) > 0 and first[-1] == texts.get("prose.left"), "the game was not told: %(first)");
@@ -296,16 +297,16 @@ fun testAGameIsToldAndLeftAndTakenUp() {
   assert(first->find("There is no such thing to do as bogus.") != nil and first->find(texts.get("prose.nothing")) != nil, "what is not a line is not answered: %(first)");
   // What a look says is where the game stands: the same when taken up.
   var where = for line in first { if line->find("Free ways:") != nil { line } };
-  var again = tell([]);
+  var again = tell(["continue"]);
   assert(again->find(where[-1]) != nil and again[-1] == texts.get("prose.left"), "the game was not taken up where it was left: %(again) after %(where[-1])");
   // The view changes the language when asked, in the words of each, and
   // the choice is kept as the screens keep it.
-  var spoken = tell(["language", "nyelv"]);
+  var spoken = tell(["continue", "language", "nyelv"]);
   assert(#(for line in spoken { if line->find("szint") != nil { line } }) == 1 and spoken[-1] == texts.get("prose.left"), "the language was not changed and changed back: %(spoken)");
   assert(texts.language() == "en" and settings.get("language") == "en", "the language chosen is not kept");
   // No line told has the numbers of a cell in it, and what the view is
   // asked of a cell is answered.
-  var asked = tell(["what e", "what", "moves", "moves lunge", "pack 0", "pack 99", "sheet", "e", "", "look"]);
+  var asked = tell(["continue", "what e", "what", "moves", "moves lunge", "pack 0", "pack 99", "sheet", "e", "", "look"]);
   assert(asked->find(texts.get("prose.whatTakes")) != nil and asked->find(texts.get("moves.none")) != nil, "what the view is asked is not answered: %(asked)");
   assert(#(for line in asked { if line->find("You see ") == 0 or line->find("You remember ") == 0 or line == texts.get("message.look.unseen") { line } }) > 0, "a cell is not told of: %(asked)");
 }
@@ -459,7 +460,7 @@ fun testTheNearestOfEachKindInSightHasANumber() {
 // the deeds, the numbers and all that was said.
 fun testTheOtherScreensAreSaidWhenAskedFor() {
   var said = [];
-  var lines = ["known", "known 2", "known 999", "deeds", "deeds 0", "numbers", "numbers 1", "log"];
+  var lines = ["continue", "known", "known 2", "known 999", "deeds", "deeds 0", "numbers", "numbers 1", "log"];
   var at = 0;
   var marks = [];
   words.play(session.Session(), fun() {
@@ -467,13 +468,13 @@ fun testTheOtherScreensAreSaidWhenAskedFor() {
     at += 1;
     return if at > #lines { nil } else { lines[at - 1] };
   }, fun(line) { said->push(line); });
-  var answer = fun(i) { return said[marks[i]:marks[i + 1]]; };
+  var answer = fun(i) { return said[marks[i + 1]:marks[i + 2]]; };
   assert(answer(0)[0]->find("What you know: ") == 0 and #answer(0) > 20 and answer(0)[1]->find("0: ") == 0, "the kinds are not said: %(answer(0))");
   assert(#answer(1) == 2 and "%(answer(2))" == "%(answer(0))", "one kind is not said, or one there is not is: %(answer(1))");
   assert(answer(3)[0]->find("Deeds: ") == 0 and answer(3)[1] == "0: Halfway down (not yet)", "the deeds are not said: %(answer(3))");
   assert("%(answer(4))" == "%(["Halfway down", "Reach depth 4.", texts.get("deeds.not")])", "one deed is not said: %(answer(4))");
   assert(answer(5)[0] == "0: Games" and answer(6)[0] == "Fights: now / ever" and answer(6)[1]->find("Monsters killed: 0 / ") == 0, "the numbers are not said: %(answer(5)) %(answer(6))");
-  assert(#answer(7) > 0 and answer(7)[0] == said[0], "the log is not said: %(answer(7))");
+  assert(#answer(7) > 0 and answer(7)->find(said[marks[0]]) != nil, "the log is not said: %(answer(7))");
 }
 
 // A game that ends is told as its ending, and another is begun when
@@ -482,11 +483,11 @@ fun testAGameEndedIsToldAndAnotherBegun() {
   var played = session.Session();
   var said = [];
   var at = 0;
-  var lines = ["rest", "rest", "new 7", "look", "new 7", "look"];
+  var lines = ["new", "rest", "rest", "new 7", "look", "new 7", "look"];
   var marks = [];
   words.play(played, fun() {
     // The game ends under the second rest.
-    if at == 1 {
+    if at == 2 {
       played.game.over = true;
       played.game.loop.acts += 1;
     }
@@ -494,11 +495,11 @@ fun testAGameEndedIsToldAndAnotherBegun() {
     at += 1;
     return if at > #lines { nil } else { lines[at - 1] };
   }, fun(line) { said->push(line); });
-  var end = said[marks[1]:marks[2]];
+  var end = said[marks[2]:marks[3]];
   assert(end->find("You die on depth 1,") != nil and end[-1] == texts.get("prose.ended"), "the end is not told: %(end)");
   assert(#(for line in said { if line == texts.get("prose.ended") { line } }) == 1, "the end is told more than once");
-  var first = said[marks[3]:marks[4]];
-  var second = said[marks[5]:];
+  var first = said[marks[4]:marks[5]];
+  var second = said[marks[6]:];
   assert(#first > 1 and "%(first)" == "%(second[:#first])" and first[0]->find("Depth 1 of 8.") == 0, "the same seed is not the same dungeon: %(first) / %(second)");
   assert(said[-1] == texts.get("prose.left"), "the view was not left");
 }
@@ -530,4 +531,54 @@ fun testTheRoomItsWaysOutAndTheWayOfAThrowAreSaid() {
   table->show();
   assert(table.told->shot(hero.x + 3, hero.y) == "A throw there meets the rat first." and table.told->shot(hero.x + 1, hero.y) == texts.get("prose.shot.clear"), "the rat in the way is not said");
   assert(table.told->shot(hero.x - 3, hero.y + rules.combat.throwRange + 1) != texts.get("prose.shot.clear"), "what is far is reached");
+}
+
+// A game in words begins at the title, as the screens do: nothing is
+// asked of a game there, a game left is gone on with, and the title is
+// come back to from a game, which is kept.
+fun testAGameInWordsBeginsAtTheTitle() {
+  var tell = fun(lines) {
+    var said = [];
+    var at = 0;
+    words.play(session.Session(), fun() {
+      at += 1;
+      return if at > #lines { nil } else { lines[at - 1] };
+    }, fun(line) { said->push(line); });
+    return said;
+  };
+  // No game was left: there is none to go on with, and a look is refused.
+  saver.forget();
+  var first = tell(["look", "rest", "help", "deeds", "numbers", "new 5", "e", "title", "help", "continue", "look"]);
+  assert(first[0] == "Avernus." and first[1] == "Say one of: new, deeds, numbers, language, help, quit.", "the title is not said: %(first[:2])");
+  assert(first[2] == texts.get("prose.atTitle") and first[3] == texts.get("prose.atTitle") and first[4] == first[1], "a game was asked at the title: %(first[:5])");
+  assert(first->find("Deeds: 0 of 31") != nil and first->find("0: Games") != nil, "the deeds and numbers are not said at the title");
+  // The title again, with a game to go on with; and it goes on where it was.
+  var titles = for i, line in first { if line == "Avernus." { i } };
+  assert(#titles == 2 and first[titles[1] + 1] == "Say one of: continue, new, deeds, numbers, language, help, quit.", "the title was not come back to: %(first)");
+  var ways = for line in first { if line->find("Free ways:") == 0 { line } };
+  assert(#ways >= 3 and ways[-1] == ways[-2] and ways[-1] != ways[0], "the game left was not gone on with where it was: %(ways)");
+}
+
+// A game left while the hero went by itself is gone on with by the
+// player: the hero waits to be told.
+fun testAGameLeftOnAutopilotWaitsWhenTakenUp() {
+  saver.forget();
+  var played = session.Session();
+  var lines = ["new 3", "auto"];
+  var at = 0;
+  words.play(played, fun() {
+    at += 1;
+    return if at > #lines { nil } else { lines[at - 1] };
+  }, fun(line) { return; });
+  var left = #played.game.record;
+  assert(left > 20, "the autopilot did not play: %(left)");
+  var again = session.Session();
+  at = 1;
+  lines = ["continue"];
+  at = 0;
+  words.play(again, fun() {
+    at += 1;
+    return if at > #lines { nil } else { lines[at - 1] };
+  }, fun(line) { return; });
+  assert(again.game.hero.pilot == nil and #again.game.record == left, "the game went on by itself: %(#again.game.record) actions after %(left)");
 }

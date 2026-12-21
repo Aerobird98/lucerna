@@ -2018,7 +2018,8 @@ fun unwatched(seed, start) {
 // The game again from a snapshot (see Game.keep), at its action, with the
 // actions so far. How it was played when the snapshot was taken
 // (restored, watched, sought in) is not the game's: the caller says how
-// it goes on. (A snapshot taken while a saved game was restored, once
+// it goes on, and a hero that went by itself then waits to be told
+// again. (A snapshot taken while a saved game was restored, once
 // watched, restored itself and lost the replay's actions.)
 fun fromSnapshot(snapshot, actions) {
   var game = clone(snapshot, KNOWN);
@@ -2031,6 +2032,7 @@ fun fromSnapshot(snapshot, actions) {
   game.seek = nil;
   game.seekDepth = nil;
   game.seekFrom = nil;
+  if game.hero != nil { game.hero.pilot = nil; }
   return game;
 }
 
