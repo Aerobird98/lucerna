@@ -1865,12 +1865,15 @@ class Game {
   // A message about a blow, if the hero is in it or sees it; one the hero
   // is in makes the hero's turn loud (fighting). The attacker may be
   // none (a flask that a fire burst).
+  // The line is of a group of three, by who is in it: `you` when the
+  // hero strikes, `yours` when it is struck, `it` when it looks on (a
+  // language may say each in a way of its own).
   fun tell(self, attacker, target, key, values) {
     if attacker == self.hero or target == self.hero {
       self.fought = self.rounds;
-      self->say(key, values);
+      self->say("%(key).%(if attacker == self.hero { "you" } else { "yours" })", values);
     } else if (attacker != nil and self->sees(attacker)) or self->sees(target) {
-      self->say(key, values);
+      self->say("%(key).it", values);
     }
   }
 

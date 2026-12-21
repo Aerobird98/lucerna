@@ -49,10 +49,12 @@ fun toward(dx, dy) {
 fun value(word) { return if num(word) == nil { word } else { num(word) }; }
 
 // What a word typed stands for among the names given: the name whose
-// text of the group is that word, or nil.
+// text of the group is that word, or nil. Capitals and accents are not
+// asked for ("lep" is "lép").
 fun meant(word, group, names) {
+  var typed = texts.bare(word);
   for name in names {
-    if texts.get("prose.%(group).%(name)") == word { return name; }
+    if texts.bare(texts.get("prose.%(group).%(name)")) == typed { return name; }
   }
   return nil;
 }

@@ -3,6 +3,7 @@
 // that draws off the grid or a text over another text, and a page of a
 // list is never taller than the grid.
 import screens;
+import texts;
 import session;
 import sights;
 import screen;
@@ -118,7 +119,9 @@ def SCENES = [
   ["numbers at the end", "numbers", fun(played) { press(["escape", "u"]); }]
 ];
 
-fun testEveryScreenFitsEveryGrid() {
+// Every scene on every grid, drawn with the check of the grid on: what
+// does not fit fails.
+fun everyScreen() {
   var drawn = 0;
   for input, sizes in GRIDS {
     for size in sizes {
@@ -141,4 +144,18 @@ fun testEveryScreenFitsEveryGrid() {
     }
   }
   assert(drawn == 32 * #SCENES, "%(drawn) pictures");
+}
+
+fun testEveryScreenFitsEveryGrid() { everyScreen(); }
+
+// And in every other language there is: its words are of other lengths.
+fun testEveryScreenFitsEveryGridInEveryLanguage() {
+  for name in texts.LANGUAGES {
+    if name == "en" { continue; }
+    texts.use(name);
+    var fault = nil;
+    try { everyScreen(); } else e { fault = e; }
+    texts.use("en");
+    assert(fault == nil, "in %(name): %(fault)");
+  }
 }

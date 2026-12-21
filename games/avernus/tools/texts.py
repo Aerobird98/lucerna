@@ -58,12 +58,29 @@ def string(source, i):
             i += 1
 
 
+def plain(text):
+    """The values a text names, a {Name} with a capital as its `name` (texts.fill)."""
+    return {name[:1].lower() + name[1:] for name in re.findall(r"\{(?:\w+ )*(\w+)\}", text)}
+
+
+def allowed(english, path):
+    """The values a text of another language may name: those the English
+    text names, and those of the other shapes of the same line (what is
+    said of you and of another is given the same values)."""
+    group = path.rsplit(".", 1)[0] + "."
+    names = set()
+    for other, text in english.items():
+        if isinstance(text, str) and (other == path or (other.startswith(group) and "." not in other[len(group):])):
+            names |= plain(text)
+    return names
+
+
 def tables(source):
     """The language tables of texts.nox: {table name: {path: text or list}}."""
     found = {}
     for match in re.finditer(r"^def (\w+) = \[", source, re.M):
         name = match.group(1)
-        if name in ("LANGUAGES", "ORDER", "CAPITALS", "ENGLISH", "GRAMMARS"):
+        if name in ("LANGUAGES", "ORDER", "CAPITALS", "ENGLISH", "GRAMMARS", "BARE"):
             continue
         paths, stack, i = {}, [], match.end()
         while True:
@@ -140,6 +157,12 @@ def names(source, i):
 def main():
     source = open(os.path.join(GAME, "texts.nox")).read()
     languages = tables(source)
+    # A language other than English is a module of its own, named in
+    # LANGUAGES (`hu = hungarian.texts`): its table is the one of two
+    # capital letters there.
+    for module in re.findall(r"\b\w+ = (\w+)\.texts\b", source):
+        other = tables(open(os.path.join(GAME, module + ".nox")).read())
+        languages.update({name: paths for name, paths in other.items() if re.fullmatch(r"[A-Z]{2}", name)})
     english = languages["EN"]
     # The letters a language may be written with beside the plain ones:
     # those of LETTERS (looks.nox), and the two the font has in their own cells.
@@ -152,18 +175,12 @@ def main():
         # A text is asked for by its path: of texts.nox itself, or of the
         # game, which says a line by its path and its values (Game.say and
         # the like; a blow's after who strikes and who is struck).
-        for match in re.finditer(r"texts\.(get|fill|has|line)\(|->(say|mention|cheer|note|tell)\(", source):
+        for match in re.finditer(r"texts\.(get|fill|has|line)\(|->(say|mention|cheer|note)\(", source):
             # (Not the log's own note, nor a line said to the game in words.)
             if match.group(2) and re.search(r"\b(log|table|spoken)$", source[:match.start()]):
                 continue
             line = source.count("\n", 0, match.start()) + 1
             start = match.end()
-            if match.group(2) == "tell":
-                if source[:match.start()].endswith(("known", "world", "w")):
-                    continue
-                start, _ = argument(source, start)
-                start, _ = argument(source, start + 2)
-                start += 2
             end, strings = argument(source, start)
             for parts in strings:
                 if any(not isinstance(p, str) for p in parts):
@@ -216,6 +233,27 @@ def main():
                         wanted = set(re.findall(r"\{(?:\w+ )*(\w+)\}", english[path]))
                         if wanted - given - more:
                             problems.append(f"{where}:{line}: {path} is given no {', '.join(sorted(wanted - given - more))}")
+        # A blow told by Game.tell (after who strikes and who is struck):
+        # its group must have the three texts, and the values fill each.
+        for match in re.finditer(r"->tell\(", source):
+            if source[:match.start()].endswith(("known", "world", "w")):
+                continue
+            line = source.count("\n", 0, match.start()) + 1
+            end, _ = argument(source, match.end())
+            end, _ = argument(source, end + 2)
+            end, keys = argument(source, end + 2)
+            given = set(names(source, source.index("[", end)))
+            given |= {name[:1].upper() + name[1:] for name in given}
+            for parts in keys:
+                path = "".join(p for p in parts if isinstance(p, str))
+                for form in (".you", ".yours", ".it"):
+                    if path + form not in english:
+                        problems.append(f"{where}:{line}: no text at {path + form}")
+                        continue
+                    used.add(path + form)
+                    wanted = set(re.findall(r"\{(?:\w+ )*(\w+)\}", english[path + form]))
+                    if wanted - given:
+                        problems.append(f"{where}:{line}: {path + form} is given no {', '.join(sorted(wanted - given))}")
         for match in re.finditer(r'texts\.dress\(\w+, "(\w+)"\)', source):
             used.update(path for path in english if path.startswith(match.group(1) + "."))
         # A group of texts named in full as data (a `felt` of Game.befall:
@@ -231,7 +269,7 @@ def main():
         for path, text in paths.items():
             if path not in english:
                 problems.append(f"texts.nox: {name} has {path}, which English lacks")
-            elif isinstance(text, str) and set(re.findall(r"\{(?:\w+ )*(\w+)\}", text)) - set(re.findall(r"\{(?:\w+ )*(\w+)\}", english[path])):
+            elif isinstance(text, str) and plain(text) - allowed(english, path):
                 problems.append(f"texts.nox: {name} {path} has a name the English text lacks")
         for path, text in paths.items():
             odd = {c for one in (text if isinstance(text, list) else [text]) for c in one if ord(c) > 126 and c not in letters}

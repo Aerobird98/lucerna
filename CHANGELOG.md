@@ -5,6 +5,15 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.171.0 (2026-12-21)
+
+- Avernus: Hungarian. The game reads in a second language, chosen in its menu (F7) and kept with the other choices: every text of it (`hungarian.nox`, 1364 texts), the words typed in the text view too.
+- Avernus: Hungarian brings its grammar: the endings of a name (`acc`, `ins`, `dat`, `on`, `onto`, `into`, `inside`, `from`, `off`), its article by how the name (or the number before it) is read, and the forms of a verb. The rules go by the vowels of the word; what goes otherwise is listed as data.
+- Avernus: a blow is said in three shapes (`you`, `yours`, `it`), chosen where the game tells of it (`Game.tell`), since another language says each its own way. The English sentences are the same.
+- Avernus: a word typed in the text view is taken without its accents as well (`texts.bare`): "lep" is "lép".
+- Avernus: tests play the same game in both languages and want the same lines said with nothing left unsaid or in English, check that the font has a cell for every letter, and draw every screen on every grid in each language.
+- Nothing reads otherwise in English but the menu, which has the line of the language. The monkey presses it too, so its runs are partly in Hungarian now (`tests/screens.txt` is written anew); the counts of 24 games are the same.
+
 ## 0.170.0 (2026-12-21)
 
 - Engine: `lucerna GAME --text` plays a game in words. It opens no window and runs the game's `text.nox` in place of `main.nox`; the script reads the lines typed (`read`) and prints, until it ends. The console is in UTF-8 on Windows too, and a line printed is seen at once by a program that reads them. `lucerna check` looks at `text.nox` as well.

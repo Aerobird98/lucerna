@@ -8,6 +8,7 @@
 // American English, the language everything is written in first.
 import utf8;
 import math;
+import hungarian;
 
 def EN = [
   // What the language calls itself: the menu of the game shows it.
@@ -43,7 +44,10 @@ def EN = [
       water = [it = "{Actor} breaks a barrel open: water pours out over the floor.", you = "You break the barrel open: water pours out over the floor."]
     ],
     barricade = [it = "{Actor} breaks a barricade down.", you = "You break the barricade down."],
-    blow = [lands = "{Actor} {verb} {target}."],
+    // A blow is said after who strikes and who is struck (Game.tell):
+    // `you` when the hero strikes, `yours` when the hero is struck, `it`
+    // when the hero only sees it.
+    blow = [lands = [it = "{Actor} {verb} {target}.", you = "You {verb} {target}.", yours = "{Actor} {verb} you."]],
     breathe = [it = "{Actor} breathes in the {gas}.", you = "You breathe in the {gas}."],
     bursts = "{Monster} bursts in a cloud of {gas}!",
     chasm = [it = "{Actor} falls into the chasm.", you = "You fall into the chasm!"],
@@ -65,7 +69,7 @@ def EN = [
     ],
     find = [door = "You find a secret door.", lockedDoor = "a locked door", stairs = "the stairs down", thing = "You find {what}.", trap = "You find {trap}."],
     fire = [it = "{Actor} catches fire.", you = "You catch fire!"],
-    flinch = [it = "{Actor} flinches from {target}.", you = "You flinch from {target}."],
+    flinch = [it = "{Actor} flinches from {target}.", you = "You flinch from {target}.", yours = "{Actor} flinches from you."],
     float = [
       chasm = "You float out over the chasm.",
       water = "You float out over the deep water.",
@@ -92,10 +96,10 @@ def EN = [
       drop = [it = "{Actor} drops {item}.", you = "You drop {item}."],
       familiar = "You know your {name} well now: {item}.",
       flames = "Flames burst out.",
-      hits = "The {name} {verb} {target}.",
+      hits = [it = "The {name} {verb} {target}.", you = "The {name} {verb} {target}.", yours = "The {name} {verb} you."],
       isKnown = "It is {item}.",
       key = "A key opens a locked door: walk into the door.",
-      misses = "The {name} misses {target}.",
+      misses = [it = "The {name} misses {target}.", you = "The {name} misses {target}.", yours = "The {name} misses you."],
       noBow = "You have nothing to shoot with.",
       noCharge = "The staff has no charge yet.",
       noRoom = "There is no room here to drop anything.",
@@ -1318,12 +1322,12 @@ def EN = [
 ];
 
 // The languages there are, and the one in use.
-def LANGUAGES = [en = EN];
+def LANGUAGES = [en = EN, hu = hungarian.texts];
 
 // The order the menu of the game steps through them. A language is
 // added by a table of its own (def HU = [...], holding what it has: the
 // rest stays English), a line in LANGUAGES and its key here.
-def ORDER = ["en"];
+def ORDER = ["en", "hu"];
 var language = "en";
 
 // What a path was found to be, in the language in use.
@@ -1412,6 +1416,19 @@ fun capital(text) {
 //   the    "the goblin"
 //   many   "goblins"
 //   does   "call the dark" gives "calls the dark"
+// A text without its accents, in small letters: what is typed is
+// compared so, for a keyboard or a console that has no accents.
+def BARE = ["á" = "a", "é" = "e", "í" = "i", "ó" = "o", "ö" = "o", "ő" = "o", "ú" = "u", "ü" = "u", "ű" = "u"];
+fun bare(text) {
+  var out = "";
+  for char in utf8.chars(text) {
+    var small = char->lower();
+    for capital, big in CAPITALS { if big == char { small = capital; } }
+    out ..= BARE[small] or small;
+  }
+  return out;
+}
+
 def ENGLISH = [
   a = fun(name) { return (if name[0] in ["a", "e", "i", "o", "u"] { "an " } else { "a " }) .. name; },
   the = fun(name) { return "the " .. name; },
@@ -1422,7 +1439,7 @@ def ENGLISH = [
   }
 ];
 // A language is added with its grammar here, beside its table (above).
-def GRAMMARS = [en = ENGLISH];
+def GRAMMARS = [en = ENGLISH, hu = hungarian.grammar];
 
 // A text in a form, by the grammar of the language in use.
 fun form(text, name) {
@@ -1561,4 +1578,4 @@ fun tone(line) {
   return if type(text) == "string" and #text > 0 and text[-1] == "!" { "danger" } else { nil };
 }
 
-return [wide = wide, cut = cut, capital = capital, form = form, sentences = sentences, ORDER = ORDER, following = following, use = use, used = used, has = has, get = get, fill = fill, dress = dress, line = line, chain = chain, say = say, words = words, tone = tone, name = name, word = word, a = a, the = the, many = many, does = does];
+return [wide = wide, cut = cut, capital = capital, bare = bare, form = form, sentences = sentences, ORDER = ORDER, LANGUAGES = (for name, table in LANGUAGES { name }), following = following, use = use, used = used, has = has, get = get, fill = fill, dress = dress, line = line, chain = chain, say = say, words = words, tone = tone, name = name, word = word, a = a, the = the, many = many, does = does];
