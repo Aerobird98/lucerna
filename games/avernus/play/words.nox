@@ -5,7 +5,8 @@
 // prose.nox reads it, or one of the few words that are the view's own:
 //
 //   look     all that is around, again
-//   what 1   what the hero knows of a cell
+//   what 1   what the hero knows of a cell, and what a throw at it
+//            would do
 //   pack     what the hero carries; `pack 2` one thing of it
 //   moves    the moves the hero knows; `moves lunge` one of them
 //   sheet    what the hero is, wears and has on it, and where it is
@@ -37,7 +38,9 @@ def ASKED = [
   look = fun(told, current, rest) { return nil; },
   what = fun(told, current, rest) {
     var where = told->cell(rest);
-    return [if where == nil or where[2] != #rest { texts.get("prose.whatTakes") } else { texts.say(current->describe(where[0], where[1])) }];
+    if where == nil or where[2] != #rest { return [texts.get("prose.whatTakes")]; }
+    var shot = told->shot(where[0], where[1]);
+    return [texts.say(current->describe(where[0], where[1]))] .. (if shot == nil { [] } else { [shot] });
   },
   // The whole of a list, or the one of it that is named: where there is
   // no such one, the list.
@@ -85,7 +88,11 @@ def ASKED = [
 ];
 // All that can be said now: the commands open, and these.
 ASKED.help = fun(told, current, rest) {
-  return [texts.fill("prose.help", [lines = (told->offers() .. (for name, answer in ASKED { texts.get("prose.ask.%(name)") }) .. [texts.get("prose.ask.quit")])->join(", ")])];
+  return [
+    texts.fill("prose.help", [lines = told->offers()->join(", ")]),
+    texts.fill("prose.helpView", [lines = ((for name, answer in ASKED { texts.get("prose.ask.%(name)") }) .. [texts.get("prose.ask.quit")])->join(", ")]), texts.get("prose.helpWhere"),
+    texts.get("prose.helpShort")
+  ];
 };
 
 // Plays the session's game: `hear()` gives the next line said, or nil

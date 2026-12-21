@@ -36,6 +36,8 @@
 //            swimming   the hero is under the water
 //            hero       [x, y] of the hero, or nil with none
 //            near       [fire, water]: steps to the nearest the hero hears
+//            place      where it is: how deep, what the place is like, and
+//                       the `room` it stands in ([wide, tall, exits])
 //
 // What happens in the game (events.nox) is told to the world as it
 // happens (Percept.tell), with the same care: the event's own name, and
@@ -201,6 +203,31 @@ fun near(map, hero) {
     }
   }
   return [fire = fire, water = water];
+}
+
+// The room of the level an actor stands in, as far as it is known:
+// [wide, tall, exits], the exits the cells around the room that are
+// known to take a step, or to be a door locked: each [x, y]. Nil in a
+// corridor.
+fun enclosing(map, actor) {
+  for room in map.rooms {
+    if actor.x < room.x or actor.y < room.y or actor.x >= room.x + room.width or actor.y >= room.y + room.height { continue; }
+    var exits = [];
+    var out = fun(x, y) {
+      var tile = map->tile(x, y);
+      if tile != nil and map->known(x, y) and (tile == level.LOCKED or not (level.solid(tile) or level.blocked(tile))) { exits->push([x, y]); }
+    };
+    for x in range(room.x, room.x + room.width) {
+      out(x, room.y - 1);
+      out(x, room.y + room.height);
+    }
+    for y in range(room.y, room.y + room.height) {
+      out(room.x - 1, y);
+      out(room.x + room.width, y);
+    }
+    return [wide = room.width, tall = room.height, exits = exits];
+  }
+  return nil;
 }
 
 // What is on an actor now: each [key, name, turns].
@@ -478,6 +505,7 @@ class Percept {
       if map->tile(index % map.width, index \ map.width) == level.TRAP { found += 1; }
     }
     w.facts.place = [
+      room = if living { enclosing(map, hero) } else { nil },
       depth = map.depth, depths = game.depths, mood = map.mood, style = if hero == nil { nil } else { map->styleAt(hero.x, hero.y) },
       stairs = map.stairs != nil and map->known(map.stairs[0], map.stairs[1]), traps = found,
       // What it sounds like, and whether the hero stands on the stairs.

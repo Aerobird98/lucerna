@@ -8,13 +8,12 @@
 import outputs.palette;
 import screen;
 import math;
-import rl;
 import outputs.layout;
 import outputs.widgets;
 import outputs.side;
+import outputs.wording;
 import outputs.ui;
 import inputs.bindings;
-import core.rules;
 import outputs.sounds;
 import core.texts;
 import outputs.saver;
@@ -25,7 +24,6 @@ import play.pointing;
 
 def shape = layout.FRAME;  // How the screen is laid out (layout.lay).
 view.fit(shape);           // The view of the map goes by it too.
-def THROW_RANGE = rules.combat.throwRange;
 
 // The game as it is played, what shows over the view of it (sights.nox),
 // and what the screens ask of whoever owns the window (`host`): `arrange`
@@ -802,15 +800,9 @@ fun draw(beat, simulation) {
   if looking { pointer = [x = menu.x, y = menu.y]; }
   var aiming = menu != nil and menu.mode == "target" and not looking;
   if aiming {
-    var line = rl.line(hero.x, hero.y, menu.x, menu.y);
-    var blocked = false;
     // (By what the hero knows of the level, as all that is shown.)
-    var solid = now()->layer("solid");
-    for i in range(1, #line) {
-      var cell = line[i];
-      if solid->get(cell[0], cell[1]) == 1 { blocked = true; }
-      put(cell[0], cell[1], nil, nil, if blocked or i > THROW_RANGE { palette.red0 } else { palette.green0 });
-    }
+    var shot = wording.shot(now(), hero.x, hero.y, menu.x, menu.y);
+    for i, cell in shot.cells { put(cell[0], cell[1], nil, nil, if i >= shot.reached { palette.red0 } else { palette.green0 }); }
     put(menu.x, menu.y, nil, nil, palette.green1);
   } else if pointer != nil and not state.piloted and not layout.arranged().touch {
     var path = way(pointer.x, pointer.y);

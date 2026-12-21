@@ -292,7 +292,7 @@ fun testAGameIsToldAndLeftAndTakenUp() {
   // A game begun by chance may open with what the hero sees, so the look
   // is not at a place known beforehand.
   assert(#(for line in first { if line->find("Free ways:") != nil { line } }) > 0 and first[-1] == texts.get("prose.left"), "the game was not told: %(first)");
-  assert(#(for line in first { if line->find("Say one of:") != nil and line->find("walk way") != nil and line->find("quit") != nil { line } }) == 1, "what can be said is not said: %(first)");
+  assert(#(for line in first { if line->find("The hero does:") != nil and line->find("walk way") != nil { line } }) == 1 and #(for line in first { if line->find("You are told:") != nil and line->find("quit") != nil { line } }) == 1, "what can be said is not said: %(first)");
   assert(first->find("There is no such thing to do as bogus.") != nil and first->find(texts.get("prose.nothing")) != nil, "what is not a line is not answered: %(first)");
   // What a look says is where the game stands: the same when taken up.
   var where = for line in first { if line->find("Free ways:") != nil { line } };
@@ -501,4 +501,33 @@ fun testAGameEndedIsToldAndAnotherBegun() {
   var second = said[marks[5]:];
   assert(#first > 1 and "%(first)" == "%(second[:#first])" and first[0]->find("Depth 1 of 8.") == 0, "the same seed is not the same dungeon: %(first) / %(second)");
   assert(said[-1] == texts.get("prose.left"), "the view was not left");
+}
+
+// The room the hero stands in is said, its ways out have numbers, and
+// what a throw at a cell would do is said with what is known of it.
+fun testTheRoomItsWaysOutAndTheWayOfAThrowAreSaid() {
+  var made = play.unwatched(3, nil);
+  made.monsters = [];
+  made.items = [];
+  made->look();
+  var table = Table(made);
+  var hero = made.hero;
+  var around = table.known.world.facts.place.room;
+  var look = table.told->look();
+  assert(around != nil and look->find("A room %(around.wide) wide and %(around.tall) deep.") != nil, "the room is not said: %(look)");
+  assert(#around.exits > 0 and #table.told.shown >= #around.exits, "the ways out have no numbers: %(look)");
+  for exit in around.exits { assert(#(for thing in table.told.shown { if thing.x == exit[0] and thing.y == exit[1] { thing } }) == 1, "a way out has no number, or two: %(look)"); }
+  // A throw: at a cell next to the hero it gets there, a wall stops it,
+  // a creature in its way is met first, and what is far is too far.
+  assert(table.told->shot(hero.x + 1, hero.y) == texts.get("prose.shot.clear") and table.told->shot(hero.x, hero.y) == nil, "a throw next to the hero does not get there");
+  made.level->setTile(hero.x + 2, hero.y, level.WALL);
+  made->look();
+  table->show();
+  assert(table.told->shot(hero.x + 3, hero.y) == texts.get("prose.shot.stopped"), "a wall does not stop a throw");
+  made.level->setTile(hero.x + 2, hero.y, level.FLOOR);
+  made->add(monsters.Monster(monsters.BREEDS.rat, hero.x + 1, hero.y));
+  made->look();
+  table->show();
+  assert(table.told->shot(hero.x + 3, hero.y) == "A throw there meets the rat first." and table.told->shot(hero.x + 1, hero.y) == texts.get("prose.shot.clear"), "the rat in the way is not said");
+  assert(table.told->shot(hero.x - 3, hero.y + rules.combat.throwRange + 1) != texts.get("prose.shot.clear"), "what is far is reached");
 }

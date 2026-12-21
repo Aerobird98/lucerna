@@ -5,6 +5,11 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.178.0 (2026-12-21)
+
+- Avernus in words: a look says the room the hero stands in by its size, or that it is a passage, and numbers the room's ways out; `what` says of a cell what a throw or a bolt at it would do as well (it gets there, it is stopped, it is too far, or whom it meets first); `help` is four short lines.
+- The world of Avernus says the room the hero stands in (`facts.place.room`: how wide, how tall, the ways out it knows), and the way of a shot is one rule (`wording.shot`) that the tile view colours and the words say.
+
 ## 0.177.0 (2026-12-21)
 
 - Avernus in words has the rest of what the screens show: `known`, `deeds` and `numbers` list what those screens list and open one of their lines by its number, `log` is all that was said, and a look says what the place is like and what is heard near. A game that has ended is told as the ending screen tells it (how, its numbers, the deeds done in it) and the view goes on answering; `new` begins another game, `new 123` the dungeon of that seed.

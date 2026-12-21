@@ -111,7 +111,8 @@ creatures in sight (each with its life and what is on it), the things
 known to lie about, the stairs once known, the doors, chests and altars
 in sight, and the nearest of every other kind of thing in sight that is
 not everywhere (fire, a gas, a trap found, deep water, a chasm, what
-grows). A step into harm that is known is asked about once, as on the
+grows). The room the hero stands in is said by its size, or that it is a
+passage, and the room's ways out have numbers too. A step into harm that is known is asked about once, as on the
 screens: the same step again takes it. A line names a cell by that
 number (`fight 1`, `travel 2`, `throw 0 1`, `use 3 at 1`) or by a way and
 its steps (`open n`, `travel e 6`). A way alone is a step that way (`e`),
@@ -120,7 +121,8 @@ not as it was last told is written; what the place is like and what is
 heard near (fire, water) are said with it. A game that has ended is told
 as the ending screen tells it, and the view goes on answering. `help` lists what can be said now,
 `look` says all that is around again, `what 1` what the hero knows of a
-cell, `pack` what is carried (by the numbers of its places) and `pack 2` one
+cell and what a throw at it would do (whether it gets there, and whom it
+meets first), `pack` what is carried (by the numbers of its places) and `pack 2` one
 thing of it with the line that uses it, `moves` the moves known or seen
 and `moves lunge` one of them, `sheet` what the hero is and where, `known`, `deeds` and `numbers` what
 those screens list (and with a number one of their lines opened), `log`
