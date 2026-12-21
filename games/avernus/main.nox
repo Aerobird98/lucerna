@@ -65,7 +65,7 @@ fun arrange(input, own) {
     for scale >= 1 {
       cols = display.width \ (UNIT * scale);
       rows = display.height \ (UNIT * scale);
-      if ui.fits(input, "wide", cols, rows) or ui.fits(input, "upright", cols, rows) { break; }
+      if ui.hasRoom(input, "wide", cols, rows) or ui.hasRoom(input, "upright", cols, rows) { break; }
       scale -= 1;
     }
   }
@@ -85,7 +85,7 @@ fun sizes() {
   for scale in range(1, MOST + 1) {
     var cols = display.width \ (UNIT * scale);
     var rows = display.height \ (UNIT * scale);
-    if not (ui.fits(input, "wide", cols, rows) or ui.fits(input, "upright", cols, rows)) { break; }
+    if not (ui.hasRoom(input, "wide", cols, rows) or ui.hasRoom(input, "upright", cols, rows)) { break; }
     out->push(scale);
   }
   return out;
@@ -192,12 +192,12 @@ fun update(seconds) {
   if live and current->advance(seconds) { debug.break(); }
 }
 
-// What the game is played with shows in its hints (ui.used): a key or a
+// What the game is played with shows in its hints (ui.setDevice): a key or a
 // button of a controller says so, and a tap where the layout is for one.
-ui.used(if ui.arranged().touch { "touch" } else { "keys" });
+ui.setDevice(if ui.arranged().touch { "touch" } else { "keys" });
 screen.run([
   key = fun(name) {
-    ui.used(bindings.device(name));
+    ui.setDevice(bindings.device(name));
     screens.unpoint();
     if ui.kind(name) { return; }
     screens.key(name);
@@ -207,7 +207,7 @@ screen.run([
   monkey = screens.monkey,
   hover = screens.hover,
   click = fun(x, y, button) {
-    if ui.arranged().touch { ui.used("touch"); }
+    if ui.arranged().touch { ui.setDevice("touch"); }
     screens.click(x, y, button);
   },
   hold = screens.hold,

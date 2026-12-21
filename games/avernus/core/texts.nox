@@ -17,7 +17,7 @@ def LANGUAGES = [en = english, hu = hungarian];
 // The order the menu of the game steps through them: a language is added
 // by its module, a line in LANGUAGES and its key here.
 def ORDER = ["en", "hu"];
-var language = "en";
+var tongue = "en";
 
 // What a path was found to be, in the language in use.
 var found = [=];
@@ -29,7 +29,7 @@ var dressed = [];
 // group.key.field becomes table[key][field], in English first and then
 // in the language in use, where it has one.
 fun clothe(table, group) {
-  for words in [english.texts[group], LANGUAGES[language].texts[group]] {
+  for words in [english.texts[group], LANGUAGES[tongue].texts[group]] {
     if words == nil { continue; }
     for key, entry in table {
       if words[key] != nil { for field, text in words[key] { entry[field] = text; } }
@@ -48,16 +48,16 @@ fun dress(table, group) {
 
 // Takes a language into use; one there is no table for changes nothing.
 fun use(name) {
-  if LANGUAGES[name] == nil or name == language { return; }
-  language = name;
+  if LANGUAGES[name] == nil or name == tongue { return; }
+  tongue = name;
   found = [=];
   for pair in dressed { clothe(pair[0], pair[1]); }
 }
-fun used() { return language; }
+fun language() { return tongue; }
 
 // The language after the one in use, as the menu steps: the first
 // again after the last.
-fun following() { return ORDER[(ORDER->find(language) + 1) % #ORDER]; }
+fun following() { return ORDER[(ORDER->find(tongue) + 1) % #ORDER]; }
 
 fun under(table, parts) {
   var at = table;
@@ -74,7 +74,7 @@ fun find(path) {
   var hit = found[path];
   if hit == nil {
     var parts = path->split(".");
-    hit = under(LANGUAGES[language].texts, parts);
+    hit = under(LANGUAGES[tongue].texts, parts);
     if hit == nil { hit = under(english.texts, parts); }
     if hit != nil { found[path] = hit; }
   }
@@ -117,7 +117,7 @@ fun bare(text) {
 
 // A text in a form, by the grammar of the language in use.
 fun form(text, name) {
-  var rule = LANGUAGES[language].grammar[name];
+  var rule = LANGUAGES[tongue].grammar[name];
   return if rule == nil { text } else { rule(text) };
 }
 
@@ -251,4 +251,4 @@ fun tone(line) {
   return if type(text) == "string" and #text > 0 and text[-1] == "!" { "danger" } else { nil };
 }
 
-return [wide = wide, cut = cut, capital = capital, bare = bare, form = form, sentences = sentences, ORDER = ORDER, LANGUAGES = (for name, table in LANGUAGES { name }), following = following, use = use, used = used, has = has, get = get, fill = fill, dress = dress, line = line, chain = chain, say = say, words = words, tone = tone, name = name, word = word, a = a, the = the, many = many, does = does];
+return [wide = wide, cut = cut, capital = capital, bare = bare, form = form, sentences = sentences, ORDER = ORDER, LANGUAGES = (for name, table in LANGUAGES { name }), following = following, use = use, language = language, has = has, get = get, fill = fill, dress = dress, line = line, chain = chain, say = say, words = words, tone = tone, name = name, word = word, a = a, the = the, many = many, does = does];

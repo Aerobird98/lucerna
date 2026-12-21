@@ -199,7 +199,7 @@ fun relay() {
   host.arrange(name, true);
   // The hints go with the layout at once: a finger's in the hand, the
   // keys' on the desk; a controller's stay.
-  if ui.played() != "pad" { ui.used(if name == "finger" { "touch" } else { "keys" }); }
+  if ui.device() != "pad" { ui.setDevice(if name == "finger" { "touch" } else { "keys" }); }
   current->look();
   if menu != nil and menu.page != nil { menu.page = 0; }
 }
@@ -232,7 +232,7 @@ def FOCUS_STICK = [pad_left = [-1, 0], pad_right = [1, 0]];
 // draws them (ui.offered) and a press finds its line here (choose).
 fun speak() {
   texts.use(texts.following());
-  settings.set("language", texts.used());
+  settings.set("language", texts.language());
 }
 def MENUS = [
   title = [
@@ -805,7 +805,7 @@ fun click(x, y, button) {
     menu.taking = nil;
     return;
   }
-  var pressed = ui.hit(x, y);
+  var pressed = ui.areaAt(x, y);
   if pressed != nil {
     if pressed != "none" { key(pressed); }
     return;
@@ -847,7 +847,7 @@ fun hold(x, y) {
 // A swipe over the map is a step that way, as its key is: one of eight,
 // a slant only when it is nearly as far across as up or down.
 fun drag(fromX, fromY, x, y) {
-  if menu != nil or current->state().watching or ui.hit(fromX, fromY) != nil or view.onLevel(current->place(), fromX, fromY) == nil { return; }
+  if menu != nil or current->state().watching or ui.areaAt(fromX, fromY) != nil or view.onLevel(current->place(), fromX, fromY) == nil { return; }
   var dx = x - fromX;
   var dy = y - fromY;
   var across = if math.abs(dx) * 2 >= math.abs(dy) { math.sign(dx) } else { 0 };

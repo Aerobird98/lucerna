@@ -5,6 +5,11 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.173.0 (2026-12-21)
+
+- `lucerna pack` leaves out the folder `art` at a game's top too: what its pictures and sounds are made with is no part of the game. The notice of Avernus's font goes with the game still: it is `games/avernus/font.COPYRIGHT` now, beside the sheet.
+- Avernus, names: the game in words is `play/words.nox` (was `telling.nox`); what the game is played with is `ui.device()` and `ui.setDevice(what)` (were `played`, `used`), and the language in use `texts.language()` (was `used`), as the sounds name theirs; `items.carried` (was `load`, which elsewhere reads a saved thing); `ui.hasRoom` (was `fits`, which of items says what works on what); `ui.areaAt` (was `hit`, a blow elsewhere); `terrain.engulf` (was `touch`, a letter from `touched`). Nothing plays otherwise.
+
 ## 0.172.3 (2026-12-21)
 
 - Avernus, fixed: since 0.167.0 seven signs were drawn as accented letters, in every language: old bones showed as "ü", a nettle as "é", a pick, a mace, knives, spears and javelins and leather armour as "ó", "ú", "á", "í" and "ö", and the throw command's picture as "á". Those signs stood in the font's cells of these letters, and the screen was told to draw the letters there. Now a letter the code page has a cell for is drawn into that cell and needs no telling, the signs have cells of their own (`art/tiles.py` `MOVED`), and only the letters with no cell (ő, ű and the capitals) are told to the screen. A test holds it: no sign of the looks or of a command is a letter that a language writes with. `tests/screens.txt` is written anew (the signs have other characters).
