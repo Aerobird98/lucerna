@@ -8,9 +8,13 @@ check of them, `tools/texts.py` checks.
 
 - The game speaks to the player as **you**, in the present tense: "You
   drop the dagger.", "The goblin picks up a key."
-- A sentence is short and says one thing. What explains it follows a
-  colon in the same sentence: "You leave the mace: it would slow you
-  down."
+- A sentence is short and says one thing. What explains it is a
+  sentence of its own, or follows a comma: "You leave the mace. It would
+  slow you down."
+- A description is whole sentences, and what it describes is part of
+  them: "This short blade is weak, but it seldom misses.", "You are in a
+  cave of rough rooms hung with webs.", never a name, a colon and an
+  explanation.
 - One thing has one word. You **wield** a weapon, **wear** armor, **put
   on** a ring, **ready** a bow or what it shoots. A **level** is the
   place, its **depth** the number. Wounds **close**; another **looks
@@ -51,6 +55,11 @@ check of them, `tools/texts.py` checks.
 
 ## Marks
 
+- A colon stands only between a label and its value: "Traps found: 3",
+  "Free ways: north 4", "rest: rests until healed or disturbed." It joins
+  no two clauses and leads in no explanation, in any language
+  (`tools/texts.py` holds every text to it; the few lines of help that
+  list words to say are named there).
 - Round brackets hold the state of a thing: "(in hand)", "(asleep)",
   "(x3)" for a message said three times.
 - Square brackets hold the numbers of an item: "[2/3]" for the charges

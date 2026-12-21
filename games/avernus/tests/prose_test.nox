@@ -279,7 +279,7 @@ fun testACellIsSaidByTheNumberOfAThingSeen() {
   assert(bare == nil and "%(taken[0].values)" == "%([rat.x, rat.y])", "a fight with no one named is not with the rat: %(bare) %(taken)");
   var hp = rat.hp;
   assert(table->say("fight 1") == nil and (rat.hp < hp or hero.x != rat.x - 2), "the fight was not taken: %(state(table.game))");
-  assert(table->say("fight 9") == "Nothing has the number 9: look says what has one.", "a number no thing has was taken: %(table->say("fight 9"))");
+  assert(table->say("fight 9") == "Nothing has the number 9. Look says what has one.", "a number no thing has was taken: %(table->say("fight 9"))");
   assert(table.told->ask("travel") == "It is said so: travel where.", "how it is said is not: %(table.told->ask("travel"))");
   assert(table.told->ask("use 0 at 7") != nil and table.told->ask("walk x") == "Say which way to walk: n, ne, e, se, s, sw, w, nw.", "what does not fit was taken");
 }
@@ -471,7 +471,7 @@ fun testOnlyTheNewsAreToldAfterALook() {
   table->show();
   var gone = table.told->news();
   var asked = table.told->ask("fight %(before + 1)");
-  assert(#gone == 0 and asked == "Nothing has the number %(before + 1): look says what has one.", "a number of what is gone is taken: %(gone) %(asked)");
+  assert(#gone == 0 and asked == "Nothing has the number %(before + 1). Look says what has one.", "a number of what is gone is taken: %(gone) %(asked)");
   var other = monsters.Monster(monsters.BREEDS.rat, hero.x, hero.y + 2);
   table.game->add(other);
   table.game->look();
@@ -772,7 +772,7 @@ fun testAStepOnlyIsSaidAndAThrowTakesAt() {
   table.told->heard();
   var x = hero.x;
   assert(table->say("west 3") == nil and hero.x == x - 1, "a way with someone in sight is not a step: %(state(made))");
-  assert("One step only: you can see the rat." in table.told->heard(), "why it is a step only is not said");
+  assert("One step only. You can see the rat." in table.told->heard(), "why it is a step only is not said");
   table.told->look();
   assert(table.told->ask("throw javelin at 1") == nil, "a throw does not take at: %(table.told->ask("throw javelin at 1"))");
   var sent = table.known.world->take()[0];
