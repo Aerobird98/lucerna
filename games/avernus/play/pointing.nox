@@ -2,6 +2,7 @@
 // around, and what is thrown, used or done at the cell aimed at. It
 // plays only by the session it is given, and keeps nothing itself.
 import math;
+import outputs.wording;
 
 // How many steps one cell is from another.
 fun steps(x0, y0, x1, y1) { return math.max(math.abs(x1 - x0), math.abs(y1 - y0)); }
@@ -50,11 +51,7 @@ fun go(session, mx, my) {
 fun aim(session, slot) {
   var hero = session->place().facts.hero;
   var world = session->now();
-  var targets = sighted(world);
-  targets->sort(fun(a, b) {
-    if a.asleep != b.asleep { return b.asleep; }
-    return steps(hero.x, hero.y, a.x, a.y) < steps(hero.x, hero.y, b.x, b.y);
-  });
+  var targets = wording.foes(world);
   var first = if #targets > 0 { [targets[0].x, targets[0].y] } else { [hero.x, hero.y] };
   return [mode = "target", slot = slot, cast = slot != nil and world.facts.pack[slot].bolt, targets = targets, next = 1, x = first[0], y = first[1]];
 }

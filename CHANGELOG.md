@@ -5,6 +5,11 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.190.0 (2026-12-21)
+
+- Avernus in words: a way is free only up to a creature in sight (a rat one step north-east no longer leaves "north-east 1" among the free ways); a creature that comes and goes in a way is no news of the ways, a look says them anew.
+- Avernus in words: `fight` with no one named goes at the first there is to go at, as the key that acts picks it on the screens (those awake before those asleep, the nearer first: one order, `wording.foes`, for both views).
+
 ## 0.189.0 (2026-12-21)
 
 - A game in words is typed in the line editor of Nox, the one its REPL has, where a person types at a terminal: the arrows, Home and End move in the line, a word or the line is taken away (Ctrl+W, Ctrl+U), the up and down arrows bring earlier lines back, and Tab completes the word half typed. It is Nox's own `cli/line.c`, built into the program as it is. `terminal.hear(prompt, words)` takes the words a Tab completes among. Ctrl+C and Ctrl+D on an empty line end the input. Lines piped in are read as before. `tools/typed.py` types at a small game on a pseudo-terminal (ctest `typed`).
