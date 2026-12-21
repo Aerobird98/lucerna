@@ -27,6 +27,8 @@ bool parseArgs(int argc, char **argv, Options &options) {
             options.monkey = std::strtoull(argv[++i], nullptr, 10);
         } else if (arg == "--text") {
             options.text = true;
+        } else if (arg == "--plain") {
+            options.plain = true;
         } else if (arg == "--screens" && i + 1 < argc) {
             options.screens = argv[++i];
         } else if (arg == "--font-picture" && i + 1 < argc) {

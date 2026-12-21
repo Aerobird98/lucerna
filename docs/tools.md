@@ -113,7 +113,7 @@ game provides it with the `back` callback of `screen.run` (see
 ## A game in words
 
 ```
-lucerna games/avernus --text [--store DIR]
+lucerna games/avernus --text [--plain] [--store DIR]
 ```
 
 runs the game's `text.nox` in place of its `main.nox`, and opens no

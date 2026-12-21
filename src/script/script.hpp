@@ -222,6 +222,12 @@ class Script {
         typed_ = typed;
         styled_ = typed && styled;
     }
+    // How a line is typed at that terminal, where the host has an editor
+    // for it: given the prompt and the words a Tab may complete, it puts
+    // the line typed in `line`, or says false at the end of the input.
+    // With none, a line is read as it comes.
+    using LineEditor = std::function<bool(const std::string &prompt, const std::vector<std::string> &words, std::string &line)>;
+    void setLineEditor(LineEditor editor) { editor_ = std::move(editor); }
 
     // The folder the store module keeps the game's files in (its saved
     // games); none: the module fails.
@@ -372,6 +378,7 @@ class Script {
     bool profile_ = false;
     const NoxDebugIO *debugIO_ = nullptr;  // The debugger's, from the next load on; null: none.
     std::function<void(const char *)> printer_;
+    LineEditor editor_;  // How a line is typed at a terminal: see setLineEditor.
     ErrorHook errorHook_;
     // Errors are told but not kept: the editor's console runs (see
     // console), or a failed script closes (see closing).

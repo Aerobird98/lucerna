@@ -25,7 +25,7 @@ without the window and SDL. That is all the core's tests need.
 ```
 lucerna [game] [--frames N] [--store DIR] [--profile] [--coverage FILE] [--debug]
         [--replay PROOF | --proof PROOF | --monkey SEED] [--screens FILE]
-lucerna [game] --text [--store DIR]
+lucerna [game] --text [--plain] [--store DIR]
 lucerna --dap
 lucerna --test FILE[:NAME]...
 lucerna check GAME
@@ -48,6 +48,7 @@ The game is a folder with `main.nox` in it, that `main.nox` itself, or a
 | `--replay PROOF`, `--proof PROOF` | Play a run again from the proof a failure left (see [proofs](proofs.md)). |
 | `--monkey SEED` | Plays the game by chance until it fails (see [proofs](proofs.md#played-by-chance)). |
 | `--text` | Plays the game in words on the console, with no window (see [tools](tools.md#a-game-in-words)). |
+| `--plain` | With `--text`: the lines typed are left to the terminal, with no line editor (see [the terminal module](terminal.md)). |
 | `--screens FILE` | Writes what every frame showed (see [proofs](proofs.md#played-by-chance)). |
 | `--profile`, `--coverage FILE`, `--debug`, `--dap`, `--test`, `check` | The tools for writing a game: see [tools](tools.md). |
 | `pack`, `fuse` | Make a game one file, or a program of its own (see [packages](package.md)). |

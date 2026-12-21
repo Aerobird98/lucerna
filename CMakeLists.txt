@@ -10,7 +10,7 @@
 # finds it (MSYS2 has mingw-w64-ucrt-x86_64-sdl3) and downloaded and built
 # otherwise.
 cmake_minimum_required(VERSION 3.24)
-project(lucerna VERSION 0.188.0 LANGUAGES C CXX)
+project(lucerna VERSION 0.189.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -151,7 +151,10 @@ if(LUCERNA_BUILD_APP)
         # lucerna --dap: Nox's debug adapter, serving the editor while the
         # game runs, and lucerna --test: Nox's test runner with the engine's
         # modules (docs/tools.md). Only the desktop has an editor.
-        add_library(lucerna_dap STATIC extern/nox/cli/dap.c extern/nox/cli/protocol.c extern/nox/cli/host.c extern/nox/cli/test.c)
+        # And lucerna --text: Nox's line editor, the one of its REPL, for
+        # the lines typed at a terminal.
+        add_library(lucerna_dap STATIC extern/nox/cli/dap.c extern/nox/cli/protocol.c extern/nox/cli/host.c extern/nox/cli/test.c
+            extern/nox/cli/line.c)
         target_include_directories(lucerna_dap PUBLIC extern/nox/cli)
         target_link_libraries(lucerna_dap PUBLIC nox::nox)
         if(MSVC)
@@ -264,6 +267,11 @@ if(LUCERNA_BUILD_TESTS)
                  COMMAND ${CMAKE_COMMAND} -DLUCERNA=$<TARGET_FILE:lucerna> -DGAME=${CMAKE_CURRENT_SOURCE_DIR}/games/avernus
                          -DLINES=${CMAKE_CURRENT_SOURCE_DIR}/games/avernus/tests/text.txt -DSTORE=${CMAKE_CURRENT_BINARY_DIR}/text-store
                          "-DSAYS=The game is kept." -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/text.cmake)
+        # Lines typed at a terminal, as a person types them (tools/typed.py).
+        if(Python3_FOUND AND NOT WIN32)
+            add_test(NAME typed COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/tools/typed.py $<TARGET_FILE:lucerna>
+                     ${CMAKE_CURRENT_SOURCE_DIR}/tests/typed ${CMAKE_CURRENT_SOURCE_DIR}/extern/nox/tools)
+        endif()
         add_test(NAME pack_avernus COMMAND lucerna pack ${CMAKE_CURRENT_SOURCE_DIR}/games/avernus ${CMAKE_CURRENT_BINARY_DIR}/avernus.lucerna)
         add_test(NAME smoke_package COMMAND lucerna ${CMAKE_CURRENT_BINARY_DIR}/avernus.lucerna --frames 5 --store ${CMAKE_CURRENT_BINARY_DIR}/store)
         add_test(NAME fuse_avernus COMMAND lucerna fuse ${CMAKE_CURRENT_BINARY_DIR}/avernus.lucerna ${CMAKE_CURRENT_BINARY_DIR}/avernus${CMAKE_EXECUTABLE_SUFFIX})
