@@ -6,6 +6,7 @@ import core.events;
 import outputs.saver;
 import core.numbers;
 import core.texts;
+import play.session;
 
 fun game() {
   var made = play.Game(5, nil);
@@ -130,4 +131,41 @@ fun testTheCountsOfEndedGamesAreKept() {
   watched->happen("eat", watched.hero, nil);
   watched->happen("death", nil, [by = texts.line("killer.fall", [=]), depth = 1]);
   assert(saver.record().counts["eat/hero"] == before + 2, "a game watched again was counted");
+}
+
+// A game given up for a new one is one more of the games ended, with all
+// it had come to; and while it waits to be gone on with, it counts among
+// all as the game at hand does.
+fun testAGameGivenUpIsCountedAndOneThatWaitsIsToo() {
+  saver.forget();
+  var before = saver.record();
+  var eaten = before.counts["eat/hero"] or 0;
+  var played = session.Session();
+  // (A game is one once something was done in it.)
+  var begun = fun(seed) {
+    played->begin(seed);
+    played->offer();
+    played->send("rest", []);
+    played->through(nil);
+    played.game->happen("eat", played.game.hero, nil);
+    played->save();
+  };
+  begun(5);
+  assert(saver.waiting()["eat/hero"] == 1, "the game saved does not keep its numbers: %(saver.waiting())");
+  var meals = fun(groups) {
+    for group in groups {
+      for row in group.rows { if "%(row.name)" == "%(texts.line("numbers.meals", [=]))" { return row.all; } }
+    }
+    return nil;
+  };
+  assert(meals(played->numbers(false)) == eaten + 1 and meals(played->numbers(true)) == eaten + 1, "the game that waits is not counted as the one at hand is");
+  played->leaveBehind();
+  var after = saver.record();
+  assert(after.games == (before.games or 0) + 1 and after.left == (before.left or 0) + 1 and after.counts["eat/hero"] == eaten + 1, "a game given up is not one of the games ended: %(after)");
+  assert(saver.waiting() == nil and meals(played->numbers(false)) == eaten + 1, "it is counted twice, or not at all");
+  // With no game at hand yet (the title), a saved one is given up as well.
+  begun(6);
+  var fresh = session.Session();
+  fresh->leaveBehind();
+  assert(saver.record().left == after.left + 1, "a game given up from the title is not counted");
 }

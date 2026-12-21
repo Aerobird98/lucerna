@@ -129,7 +129,8 @@ fun deeds() {
   return for key in feats.ORDER { [key = key, name = feats.DEEDS[key].name, about = feats.DEEDS[key].about, done = key in list] };
 }
 
-// The games ever ended, in numbers: [games, won, deepest, causes = [the
+// The games ever ended, in numbers: [games, won, left (given up for a
+// new one), deepest, causes = [the
 // path of a text = [count, by]], counts = how often what came up in
 // them all, as a game's tally has it (events.COUNTS)], `by` what ended a
 // game as the game said it (a line: see texts.line). (A tally kept in words, as it was
@@ -161,13 +162,36 @@ fun ended(game, about, won) {
   store.write(RECORD, json.encode(all));
 }
 
+// The game that waits to be gone on with, in numbers: its tally as it
+// was saved, or nil where there is none (or it was saved before a game
+// kept its numbers with it).
+fun waiting() {
+  var kept = saved();
+  return if kept == nil or kept == false or type(kept.tally) != "map" { nil } else { kept.tally };
+}
+
+// A saved game was given up for a new one: it is one more of the games
+// ended, with all it had come to.
+fun left(kept) {
+  var all = record();
+  all.games = (all.games or 0) + 1;
+  all.left = (all.left or 0) + 1;
+  if type(kept.depth) == "number" { all.deepest = math.max(all.deepest or 0, kept.depth); }
+  if type(kept.tally) == "map" {
+    for what, count in kept.tally { all.counts[what] = (all.counts[what] or 0) + count; }
+  }
+  store.write(RECORD, json.encode(all));
+}
+
 // What the saver does at each event it keeps something of. The game
 // itself says when it is to be saved (`saves`), has a copy of itself
 // (`kept`) and has ended (`ends`): a game played unwatched tells none of
 // the three.
 def KEEPS = [
   saves = fun(game, about) {
-    store.write(SAVE, json.encode([version = VERSION, seed = game.seed, start = game.start, actions = game.record]));
+    // With it, what it has come to in numbers and how deep: so it counts
+    // among all games while it waits, and when it is given up unplayed.
+    store.write(SAVE, json.encode([version = VERSION, seed = game.seed, start = game.start, actions = game.record, tally = game.tally, depth = game.level.depth]));
   },
   kept = fun(game, about) {
     if game.watching { return; }
@@ -194,4 +218,4 @@ events.listen(fun(game, what, actor, about) {
   if KEEPS[what] != nil { KEEPS[what](game, about); }
 });
 
-return [start = start, saved = saved, snapshot = snapshot, forget = forget, past = past, gone = gone, archive = archive, deeds = deeds, record = record];
+return [start = start, saved = saved, snapshot = snapshot, forget = forget, past = past, gone = gone, archive = archive, deeds = deeds, record = record, waiting = waiting, left = left];

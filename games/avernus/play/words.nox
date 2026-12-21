@@ -93,6 +93,9 @@ def ASKED = [
     return nil;
   },
   new = fun(told, current, rest, view) {
+    // The game that was left is given up for it, as on the screens.
+    if view.playing { leave(current); }
+    current->leaveBehind();
     current->begin(if #rest == 1 and num(rest[0]) != nil { math.floor(num(rest[0])) } else { nil });
     current->watch();
     view.playing = true;
