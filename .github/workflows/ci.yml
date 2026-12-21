@@ -293,6 +293,54 @@ jobs:
   # build: a game that plays otherwise elsewhere (a sum of floating point
   # numbers, something undefined in C++) would make a proof from the phone
   # play otherwise on the PC.
+  # Termux itself, in the container its project publishes: the program
+  # built on the phone's own system, as a player there would, and a game
+  # played in words. (Android's CMake calls the system Android too: the
+  # app is told apart by LUCERNA_APK, which only Gradle sets.) apt is
+  # pointed at the main repository, since `pkg` picks a random mirror.
+  termux:
+    if: github.event_name != 'schedule'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x86_64
+            runner: ubuntu-latest
+          - arch: aarch64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+      - name: Build in Termux and play a game in words
+        run: |
+          docker run --rm -v "$PWD":/source:ro termux/termux-docker:${{ matrix.arch }} bash -c '
+            set -e
+            list=/data/data/com.termux/files/usr/etc/apt
+            echo "deb https://packages-cf.termux.dev/apt/termux-main stable main" > $list/sources.list
+            for try in 1 2 3; do
+              apt-get update >/dev/null && break
+              [ $try = 3 ] && exit 1
+              sleep 20
+            done
+            apt-get -y -o Dpkg::Options::=--force-confnew upgrade >/dev/null
+            apt-get -y install cmake clang ninja x11-repo >/dev/null
+            echo "deb https://packages-cf.termux.dev/apt/termux-x11 x11 main" > $list/sources.list.d/x11.list
+            apt-get update >/dev/null
+            apt-get -y install sdl3 >/dev/null
+            cp -r /source "$HOME/lucerna"
+            cd "$HOME/lucerna"
+            cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DLUCERNA_BUILD_TESTS=OFF
+            cmake --build build --target lucerna
+            ./build/lucerna check games/avernus
+            ./build/lucerna games/avernus --text --store "$HOME/store" < games/avernus/tests/text.txt | tee said.txt
+            grep -q "The game is kept." said.txt
+            for test in games/avernus/tests/prose_test.nox games/avernus/tests/hungarian_test.nox; do
+              ./build/lucerna --test $test
+            done
+          '
+
   determinism:
     if: github.event_name != 'schedule'
     needs: [linux, analysis, windows, macos]

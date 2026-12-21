@@ -29,14 +29,14 @@ android {
         minSdk = 21
         targetSdk = 35
         versionCode = 1
-        versionName = '0.173.3'
+        versionName = '0.173.4'
         resValue 'string', 'app_name', game ? 'Lucerna: ' + game.capitalize() : 'Lucerna'
         // The file of the package among the assets; empty: no game.
         buildConfigField 'String', 'GAME', '"' + (game ? game + '.lucerna' : '') + '"'
         externalNativeBuild {
             cmake {
                 arguments '-DANDROID_PLATFORM=android-21', '-DANDROID_STL=c++_static',
-                    '-DLUCERNA_BUILD_TESTS=OFF'
+                    '-DLUCERNA_BUILD_TESTS=OFF', '-DLUCERNA_APK=ON'
                 targets 'main'
             }
         }

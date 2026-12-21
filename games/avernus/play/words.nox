@@ -7,6 +7,7 @@
 //   look     what is around, again
 //   pack     what the hero carries
 //   help     what can be said now
+//   language the next language there is, kept as the screens keep it
 //   quit     the game is kept and left
 //
 // After a command the game plays until it waits again, and what was said
@@ -14,9 +15,17 @@
 // its session, as the screens do, and reads only its world.
 import outputs.prose;
 import core.texts;
+import outputs.settings;
 
 // What the view is asked itself: the lines of each, given the reader.
-def ASKED = [look = fun(told) { return told->look(); }, pack = fun(told) { return told->pack(); }, help = nil];
+def ASKED = [
+  look = fun(told) { return told->look(); }, pack = fun(told) { return told->pack(); }, help = nil,
+  language = fun(told) {
+    texts.use(texts.following());
+    settings.set("language", texts.language());
+    return told->look();
+  }
+];
 // All that can be said now: the commands open, and these.
 ASKED.help = fun(told) { return [texts.fill("prose.help", [lines = (told->offers() .. (for name, answer in ASKED { texts.get("prose.ask.%(name)") }) .. [texts.get("prose.ask.quit")])->join(", ")])]; };
 

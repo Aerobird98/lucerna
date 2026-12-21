@@ -94,6 +94,28 @@ On the phone:
 - The game's files come from the package (the engine reads them through
   SDL), and its saved games go to the app's own folder.
 
+### In Termux
+
+On the phone itself, in [Termux](https://termux.dev), the same
+`CMakeLists.txt` builds the program `lucerna` as on a desktop, not the
+app (the app is what Gradle builds: it sets `LUCERNA_APK`). Termux has
+SDL3 as a package of its X11 repository:
+
+```sh
+pkg update && pkg upgrade
+pkg install git cmake clang ninja x11-repo
+pkg install sdl3
+git clone --recursive https://github.com/Aerobird98/lucerna
+cd lucerna
+cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DLUCERNA_BUILD_TESTS=OFF
+cmake --build build --target lucerna
+./build/lucerna games/avernus --text
+```
+
+What needs no window runs there: a game [in words](tools.md#a-game-in-words),
+`check`, `--test` and `pack`. A window needs an X server on the phone
+(Termux:X11), which the checks do not try.
+
 ## Releases
 
 Every build of master replaces the files of the

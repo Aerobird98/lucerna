@@ -41,7 +41,7 @@ std::filesystem::path ownProgram() {
     std::vector<char> name(size + 1, '\0');
     return _NSGetExecutablePath(name.data(), &size) == 0 ? std::filesystem::path(name.data())
                                                          : std::filesystem::path();
-#elif defined(__linux__) && !defined(__ANDROID__)
+#elif defined(__linux__) && !defined(LUCERNA_APK)
     std::error_code failed;
     std::filesystem::path program = std::filesystem::read_symlink("/proc/self/exe", failed);
     return failed ? std::filesystem::path() : program;
@@ -51,7 +51,7 @@ std::filesystem::path ownProgram() {
 }
 
 std::filesystem::path userFolder(const std::string &name) {
-#if defined(__ANDROID__)
+#if defined(LUCERNA_APK)
     // SDL's own folder for the app is one for all of it: a folder in it.
     const char *storage = SDL_GetAndroidInternalStoragePath();
     if (storage == nullptr) return {};
@@ -70,7 +70,7 @@ std::filesystem::path userFolder(const std::string &name) {
 }
 
 std::filesystem::path sharedFolder() {
-#if defined(__ANDROID__)
+#if defined(LUCERNA_APK)
     const char *storage = SDL_GetAndroidExternalStoragePath();
     return storage == nullptr ? std::filesystem::path() : std::filesystem::path(storage);
 #else

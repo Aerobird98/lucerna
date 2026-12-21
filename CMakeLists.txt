@@ -10,7 +10,7 @@
 # finds it (MSYS2 has mingw-w64-ucrt-x86_64-sdl3) and downloaded and built
 # otherwise.
 cmake_minimum_required(VERSION 3.24)
-project(lucerna VERSION 0.173.3 LANGUAGES C CXX)
+project(lucerna VERSION 0.173.4 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -21,6 +21,10 @@ if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
 endif()
 
 option(LUCERNA_BUILD_APP "Build the lucerna program (needs SDL3)" ON)
+# The Android package is built by Gradle (android/), which sets this. A
+# build on an Android system itself (Termux on a phone) is the program,
+# as on a desktop.
+option(LUCERNA_APK "Build libmain.so for the Android package, not the program" OFF)
 option(LUCERNA_BUILD_TESTS "Build and register the tests" ON)
 
 if(MSVC)
@@ -58,8 +62,8 @@ endif()
 if(NOT EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/extern/nox/CMakeLists.txt)
     message(FATAL_ERROR "extern/nox is empty: run git submodule update --init")
 endif()
-# The tests format the scripts with the nox command (not on Android).
-if(LUCERNA_BUILD_TESTS AND NOT ANDROID)
+# The tests format the scripts with the nox command (not in the package).
+if(LUCERNA_BUILD_TESTS AND NOT LUCERNA_APK)
     set(NOX_BUILD_CLI ON)
 endif()
 add_subdirectory(extern/nox EXCLUDE_FROM_ALL)
@@ -120,13 +124,13 @@ if(LUCERNA_BUILD_APP)
 
     set(LUCERNA_APP_SOURCES src/app/main.cpp src/app/commands.cpp src/app/editor.cpp src/app/fault.cpp src/app/input.cpp
         src/app/options.cpp src/app/play.cpp src/app/source.cpp src/app/view.cpp src/app/fonts.cpp src/app/audio.cpp src/app/files.cpp)
-    if(ANDROID)
-        # On Android the program is libmain.so, which SDL's Java activity
+    if(LUCERNA_APK)
+        # In the Android package the program is libmain.so, which SDL's Java activity
         # loads and runs (android/, see its README).
         add_library(main SHARED ${LUCERNA_APP_SOURCES})
         target_link_libraries(main PRIVATE lucerna_script lucerna_font lucerna_pack SDL3::SDL3)
         target_compile_options(main PRIVATE ${LUCERNA_WARNINGS})
-        target_compile_definitions(main PRIVATE LUCERNA_VERSION="${PROJECT_VERSION}")
+        target_compile_definitions(main PRIVATE LUCERNA_VERSION="${PROJECT_VERSION}" LUCERNA_APK)
     else()
         add_executable(lucerna ${LUCERNA_APP_SOURCES})
         if(WIN32)
