@@ -36,6 +36,7 @@ class Session {
   var backed = false;  // The game was gone back in (see back), and is not there yet.
   var waited;          // See above.
   var cleared;
+  var warned;  // The cell the player was last warned of, and the turn: [x, y, turn].
 
   fun init(self) {
     self.known = percept.Percept(rules.levels.width, rules.levels.height);
@@ -321,7 +322,26 @@ class Session {
   fun offer(self) { self.known.world->open(if self->mine() { for name, params in player.COMMANDS { name } } else { [] }); }
   // The game takes the commands sent since its last update.
   fun obey(self) {
-    for sent in self.known.world->take() { self.game->obey(sent.name, sent.values); }
+    for sent in self.known.world->take() {
+      if sent.name == "walk" and self->warns(sent.values[0], sent.values[1]) { continue; }
+      self.game->obey(sent.name, sent.values);
+    }
+  }
+
+  // A step by hand into harm that is known is asked about once, whoever
+  // sent it: true when this one was answered with the warning, and the
+  // same step again is taken.
+  fun warns(self, dx, dy) {
+    var hero = self.game.hero;
+    if hero == nil or not self->mine() { return false; }
+    var x = hero.x + dx;
+    var y = hero.y + dy;
+    var harm = self->harm(x, y);
+    var warned = self.warned;
+    if harm == nil or (warned != nil and warned[0] == x and warned[1] == y and warned[2] == hero.turns) { return false; }
+    self.warned = [x, y, hero.turns];
+    self->voice(harm);
+    return true;
   }
 
   // The game takes what was sent and goes on until it waits for the

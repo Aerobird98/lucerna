@@ -107,8 +107,12 @@ You hit the rat.
 
 It is played with no picture at all, so nothing said and nothing typed
 has the numbers of a cell in it. What there is to go to has a number: the
-creatures in sight, the things known to lie about, the stairs once known
-and the doors, chests and altars in sight. A line names a cell by that
+creatures in sight (each with its life and what is on it), the things
+known to lie about, the stairs once known, the doors, chests and altars
+in sight, and the nearest of every other kind of thing in sight that is
+not everywhere (fire, a gas, a trap found, deep water, a chasm, what
+grows). A step into harm that is known is asked about once, as on the
+screens: the same step again takes it. A line names a cell by that
 number (`fight 1`, `travel 2`, `throw 0 1`, `use 3 at 1`) or by a way and
 its steps (`open n`, `travel e 6`). A way alone is a step that way (`e`),
 and an empty line is the last command again. After a command only what is

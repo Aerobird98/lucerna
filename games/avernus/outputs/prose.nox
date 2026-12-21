@@ -38,10 +38,17 @@ def WAYS = [n = [0, -1], ne = [1, -1], e = [1, 0], se = [1, 1], s = [0, 1], sw =
 // The names of the ways.
 def NAMED = for name, step in WAYS { name };
 
-// The places a look numbers, by the key of their tile: true for those
-// said wherever the hero knows them to be, false for those said while
-// in sight.
-def PLACES = [stairs = true, door = false, openDoor = false, locked = false, chest = false, lockedChest = false, altar = false, cage = false];
+// The places a look numbers, by the key of their tile: "known" for
+// those said wherever the hero knows them to be, "each" for those said
+// one by one while in sight. Of any other kind of tile in sight the
+// nearest is said, but for the PLAIN, which are everywhere.
+def PLACES = [stairs = "known", door = "each", openDoor = "each", locked = "each", chest = "each", lockedChest = "each", altar = "each", cage = "each"];
+def PLAIN = ["wall", "floor", "secretDoor", "torch", "fungus", "grass", "stones", "web", "table", "chair", "statue", "shrub", "broken", "openChest", "bridge", "water", "trap"];
+// What lies over the tiles that a look numbers the nearest of, by its
+// layer: the text its name is at, given what the layer names there.
+def OVER = [
+  trap = fun(name) { return "trap.%(name).name"; }, gas = fun(name) { return "gas.%(name).name"; }, fire = fun(name) { return "describe.fire"; }
+];
 
 // How many steps one cell is from another.
 fun far(dx, dy) { return math.max(math.abs(dx), math.abs(dy)); }
@@ -105,22 +112,41 @@ class Prose {
     return nil;
   }
 
-  // The places the hero knows that a look numbers, row by row: each
-  // [x, y, key], the key its tile's.
-  fun places(self) {
+  // The places the hero knows that a look numbers: each [x, y, key,
+  // name], the key what it is known again by and the name a line. Those
+  // said one by one come row by row; then of every other kind of thing in
+  // sight the one nearest to the hero, in the order of their names' texts.
+  fun places(self, hero) {
     var w = self.world;
     var tile = w->layer("tile");
     var seen = w->layer("seen");
-    var wanted = [=];
-    for key, always in PLACES { wanted[w->number(key)] = [key, always]; }
+    var over = for name, text in OVER { [layer = w->layer(name), text = text] };
     var found = [];
+    var nearest = [=];
+    var kind = fun(path, x, y) {
+      var steps = far(x - hero.x, y - hero.y);
+      if nearest[path] == nil or steps < nearest[path].steps { nearest[path] = [x = x, y = y, key = path, name = texts.line(path, [=]), steps = steps]; }
+    };
     for y in range(w.height) {
       for x in range(w.width) {
-        var place = wanted[tile->get(x, y)];
-        if place != nil and (place[1] or seen->get(x, y) == 1) { found->push([x = x, y = y, key = place[0]]); }
+        var key = w->name(tile->get(x, y));
+        if key == nil { continue; }
+        var sees = seen->get(x, y) == 1;
+        if PLACES[key] == "known" or (sees and PLACES[key] == "each") {
+          found->push([x = x, y = y, key = "%(key) %(x) %(y)", name = texts.line("tile.%(key)", [=])]);
+        } else if sees and PLACES[key] == nil and not (key in PLAIN) {
+          kind("tile.%(key)", x, y);
+        }
+        if not sees { continue; }
+        for one in over {
+          var lies = one.layer->get(x, y);
+          if lies != 0 { kind(one.text(w->name(lies)), x, y); }
+        }
       }
     }
-    return found;
+    var paths = for path, place in nearest { path };
+    paths->sort();
+    return found .. (for path in paths { nearest[path] });
   }
 
   // How far each way is free, the ways in the order of WAYS: each
@@ -167,15 +193,23 @@ class Prose {
     if w.facts.swimming { state->push(texts.get("prose.swimming")); }
     self.shown = [];
     var named = [];
-    var number = fun(thing, key, name, asleep) {
+    var number = fun(thing, key, name) {
       var dx = thing.x - hero.x;
       var dy = thing.y - hero.y;
       // Each has a number, by which a line may name its cell.
       self.shown->push(thing);
-      var about = if dx == 0 and dy == 0 {
-        texts.line("prose.under", [name = name])
+      // Of a creature, how it is.
+      var how = if thing.kind != "monster" {
+        []
       } else {
-        texts.line(if asleep { "prose.sleeps" } else { "prose.thing" }, [name = name, steps = far(dx, dy), way = texts.line("prose.way.%(toward(dx, dy))", [=])])
+        [texts.fill("prose.life", [hp = thing.hp, maxHp = thing.maxHp])] .. (if thing.fleeing { [texts.get("prose.flees")] } else { [] }) ..
+            (for condition in thing.conditions { texts.fill("side.condition", [name = condition.name, turns = condition.turns]) })
+      };
+      var more = if #how == 0 { "" } else { " " .. texts.fill("prose.more", [details = how->join(", ")]) };
+      var about = if dx == 0 and dy == 0 {
+        texts.line("prose.under", [name = name, more = more])
+      } else {
+        texts.line(if thing.asleep == true { "prose.sleeps" } else { "prose.thing" }, [name = name, steps = far(dx, dy), way = texts.line("prose.way.%(toward(dx, dy))", [=]), more = more])
       };
       named->push([key = key, line = texts.fill("prose.numbered", [number = #self.shown, line = about]), moves = thing.kind == "monster"]);
     };
@@ -183,12 +217,12 @@ class Prose {
     // places. A thing's name is a line, put into words here as the text
     // asks.
     for thing in w.things {
-      if thing.kind == "monster" and thing.seen == true { number(thing, "monster %(thing.breed)", texts.the(thing.name), thing.asleep == true); }
+      if thing.kind == "monster" and thing.seen == true { number(thing, "monster %(thing.breed)", texts.the(thing.name)); }
     }
     for thing in w.things {
-      if thing.kind == "item" { number(thing, "item %(thing.key) %(thing.x) %(thing.y)", thing.name, false); }
+      if thing.kind == "item" { number(thing, "item %(thing.key) %(thing.x) %(thing.y)", thing.name); }
     }
-    for place in self->places() { number(place, "place %(place.key) %(place.x) %(place.y)", texts.line("tile.%(place.key)", [=]), false); }
+    for place in self->places(hero) { number(place, "place %(place.key)", place.name); }
     var open = for reach in self->reaches(hero) {
       texts.fill(if reach.dark { "prose.dark" } else { "prose.reach" }, [way = texts.line("prose.way.%(reach.way)", [=]), steps = reach.steps])
     };

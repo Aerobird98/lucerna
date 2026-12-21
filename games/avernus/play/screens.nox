@@ -81,8 +81,6 @@ var menu = nil;
 var saved = false;
 var gone = [];
 
-// The cell the player was last warned of, and the turn: [x, y, turn].
-var warned = nil;
 var press = nil;    // key(), for the screens before it that press one.
 var toTitle = nil;  // Back to the title (below), for the screens before it.
 
@@ -652,17 +650,6 @@ fun key(name) {
   var command = commandOf(name, "map");
   var move = bindings.WAYS[command];
   if move != nil {
-    // A step by hand into harm that is known is asked about once: the
-    // same step again takes it.
-    var x = hero.x + move[0];
-    var y = hero.y + move[1];
-    var harm = current->harm(x, y);
-    var turns = now().facts.sheet.turns;
-    if harm != nil and (warned == nil or warned[0] != x or warned[1] != y or warned[2] != turns) {
-      warned = [x, y, turns];
-      current->voice(harm);
-      return;
-    }
     send("walk", [move[0], move[1], false]);
     return;
   }
