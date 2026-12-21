@@ -46,7 +46,7 @@ def DEFAULTS = [
   pad = [
     ways = [
       north = "pad_up", west = "pad_left", south = "pad_down", east = "pad_right",
-      northwest = "pad_upleft", northeast = "pad_upright", southwest = "pad_downleft", southeast = "pad_downright"
+      northwest = "pad_upleft", northeast = "pad_upright", southwest = "pad_downleft", southeast = "pad_downright", wait = "pad_ls"
     ],
     map = [
       explore = "pad_x", pack = "pad_y", move1 = "pad_lt", move2 = "pad_rt", act = "pad_a", next = "pad_rb",
@@ -83,10 +83,11 @@ fun device(name) {
 }
 
 // A stick of a controller, and the D-pad, which the engine names as the
-// stick: they stay what they are.
+// stick: they stay what they are, and so does the press of the right
+// stick, which puts the focus on the buttons of the screen.
 fun fixed(press) {
   if press == nil { return false; }
-  for stick in ["pad_up", "pad_down", "pad_left", "pad_right", "pad2_", "pad_ls", "pad_rs"] {
+  for stick in ["pad_up", "pad_down", "pad_left", "pad_right", "pad2_", "pad_rs"] {
     if press->find(stick) == 0 { return true; }
   }
   return false;
