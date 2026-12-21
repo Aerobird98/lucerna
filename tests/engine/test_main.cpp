@@ -647,6 +647,43 @@ static void testFont() {
     CHECK(kCodePage437['@'] == U'@' && kCodePage437[1] == U'☺' && kCodePage437[219] == U'█');
 }
 
+// The terminal module: a line is said in its style only where a person
+// reads it at a terminal, and plain anywhere else.
+static void testTerminal() {
+    for (bool styled : {false, true}) {
+        Grid grid;
+        Script script(grid);
+        script.setEcho(false);
+        script.setReader([](const std::filesystem::path &path, std::string &out) {
+            if (path != "main.nox") return false;
+            out = "import terminal;\nterminal.say(\"a\");\nterminal.say(\"b\", \"red\");\n"
+                  "terminal.say(\"c\", \"none such\");\nterminal.say(\"d\", nil);\n";
+            return true;
+        });
+        static std::string said;
+        said.clear();
+        script.setPrinter([](const char *text) { said += text; });
+        script.setTerminal(styled, styled);
+        CHECK(script.load("main.nox"));
+        CHECK(said == (styled ? "a\n\x1b[31mb\x1b[0m\nc\nd\n" : "a\nb\nc\nd\n"));
+    }
+    // Styles are for a terminal a person types at: none without one.
+    Grid grid;
+    Script script(grid);
+    script.setTerminal(false, true);
+    script.setEcho(false);
+    script.setReader([](const std::filesystem::path &path, std::string &out) {
+        if (path != "main.nox") return false;
+        out = "import terminal;\nterminal.say(\"b\", \"bold\");\n";
+        return true;
+    });
+    static std::string plain;
+    plain.clear();
+    script.setPrinter([](const char *text) { plain += text; });
+    CHECK(script.load("main.nox"));
+    CHECK(plain == "b\n");
+}
+
 static void testAtlas() {
     std::string error;
     std::vector<std::uint8_t> rgba = picture(2, 3, true);
@@ -1187,6 +1224,7 @@ int main(int argc, char **argv) {
     testPad();
     testFont();
     testAtlas();
+    testTerminal();
 
     int scripts = 0;
     // Each argument is a folder of script tests: tests/engine/scripts, and the

@@ -117,8 +117,8 @@ lucerna games/avernus --text [--store DIR]
 ```
 
 runs the game's `text.nox` in place of its `main.nox`, and opens no
-window: the script reads the lines typed with `read()` and writes with
-`print`, until it ends. What a line means is the game's own; the engine
+window: the script reads the lines typed and writes its own with the
+[terminal module](terminal.md), until it ends. What a line means is the game's own; the engine
 only gives it the console (in UTF-8, on Windows too) and the game's
 store. A game that can be played so can be played by a program, and
 looked at where there is no screen: over a terminal, in a test, by a

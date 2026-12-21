@@ -95,6 +95,9 @@ fun wayOf(word) {
 // it is said, by who does it.
 def HEARD = ["door"];
 
+// The lines alone of some [line, tone].
+fun plain(toned) { return for one in toned { one[0] }; }
+
 class Prose {
   var world;
   var said = [];   // The lines told since they were last read.
@@ -105,20 +108,24 @@ class Prose {
     self.world = world;
     world->listen(fun(name, about) {
       // A place in the pack is called by its number, as a line names it.
-      if name in HEARD and about.unknown != true { self.said->push(texts.get("prose.heard.%(name).%(if about.who.kind == "hero" { "you" } else { "it" })")); }
-      if name == "says" { self.said->push(if about.place == nil { texts.say(about.line) } else { texts.say(about.line)->replace("{place}", "%(about.place)") }); }
+      if name in HEARD and about.unknown != true { self.said->push([texts.get("prose.heard.%(name).%(if about.who.kind == "hero" { "you" } else { "it" })"), "plain"]); }
+      if name == "says" { self.said->push([if about.place == nil { texts.say(about.line) } else { texts.say(about.line)->replace("{place}", "%(about.place)") }, about.kind or "plain"]); }
     });
   }
 
   // How many lines were said since they were last read.
   fun waiting(self) { return #self.said; }
 
-  // What was said since this was last asked, oldest first.
-  fun heard(self) {
+  // What was said since this was last asked, oldest first, each [line,
+  // tone]: the tone is the kind the line has in the log ("plain",
+  // "danger", "good", "deed").
+  fun voiced(self) {
     var lines = self.said;
     self.said = [];
     return lines;
   }
+  // The same in lines alone.
+  fun heard(self) { return plain(self->voiced()); }
 
   // The hero of the world, or nil.
   fun hero(self) {
@@ -261,36 +268,34 @@ class Prose {
     ];
   }
 
-  // All that is around, in sentences.
-  fun look(self) {
+  // What is around, each [line, tone], the tone what the line is of:
+  // "here" (how deep and how the hero is), "note" (what else there is to
+  // say of it and the place), "thing" (what has a number) and "ways".
+  // All of it when `whole`; else only what is not as it was last told
+  // (by this), which is all of it the first time. The numbers stand for
+  // what they were last said to: where what there is to go to is not the
+  // same, all of it is told anew; where it is, only the creatures that
+  // are elsewhere now.
+  fun sight(self, whole) {
+    var was = if whole { nil } else { self.last };
     var now = self->around();
     self.last = now;
-    if now == nil { return [texts.get("prose.nobody")]; }
-    return [now.here] .. now.notes .. (for one in now.named { one.line }) .. [now.ways];
-  }
-
-  // What is around that is not as it was last told (by this or by a
-  // look), in sentences. The numbers stand for what they were last said
-  // to: where what there is to go to is not the same, all of it is told
-  // anew; where it is, only the creatures that are elsewhere now.
-  fun news(self) {
-    var was = self.last;
-    if was == nil { return self->look(); }
-    var now = self->around();
-    self.last = now;
-    if now == nil { return [texts.get("prose.nobody")]; }
+    if now == nil { return [[texts.get("prose.nobody"), "here"]]; }
     var lines = [];
-    if now.here != was.here { lines->push(now.here); }
+    if was == nil or now.here != was.here { lines->push([now.here, "here"]); }
     for note in now.notes {
-      if not (note in was.notes) { lines->push(note); }
+      if was == nil or not (note in was.notes) { lines->push([note, "note"]); }
     }
-    var same = "%(for one in now.named { one.key })" == "%(for one in was.named { one.key })";
+    var same = was != nil and "%(for one in now.named { one.key })" == "%(for one in was.named { one.key })";
     for i, one in now.named {
-      if not same or (one.moves and one.line != was.named[i].line) { lines->push(one.line); }
+      if not same or (one.moves and one.line != was.named[i].line) { lines->push([one.line, "thing"]); }
     }
-    if now.ways != was.ways { lines->push(now.ways); }
+    if was == nil or now.ways != was.ways { lines->push([now.ways, "ways"]); }
     return lines;
   }
+  // All that is around, and what of it is news, in sentences alone.
+  fun look(self) { return plain(self->sight(true)); }
+  fun news(self) { return plain(self->sight(false)); }
 
   // What the hero carries, each thing by the number of its place, and
   // how much that is to carry.

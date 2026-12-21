@@ -142,6 +142,7 @@ int text(const Options &options) {
         std::fputs(said, stdout);
         std::fflush(stdout);
     });
+    script.setTerminal(consoleTyped(), consoleStyled());
     std::filesystem::path store = options.store.empty() ? userFolder(source.name) : options.store;
     if (!store.empty()) script.setStoreDir(store);
     if (!options.coverage.empty()) {
