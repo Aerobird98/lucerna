@@ -301,6 +301,10 @@ int play(const Options &options) {
             script.setEntropySeed(proof->entropy);
         } else if (options.monkey) {
             script.setEntropySeed(*options.monkey);  // The same seed, the same run.
+        } else if (options.frames >= 0) {
+            // A run counted in frames is a check: chance falls the same
+            // way every time, so what it shows and runs can be held to.
+            script.setEntropySeed(0);
         }
         // The box of a run that ended without quitting: a proof. If the
         // program crashed, the box says so, and the game shows it first

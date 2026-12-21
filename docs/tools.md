@@ -132,7 +132,8 @@ A game's tests are in its `tests` folder (or beside its scripts), named
 whose name starts with `test` is one test. Avernus's are an example:
 `games/avernus/tests/play_test.nox` checks that the same seed plays the same
 game, and that its recorded actions, which a saved game is, play it again.
-The tests of the engine's library are in `tests/lib/`. `lucerna pack`
+A test goes the same way every time: a generator it gives no seed
+gets the same numbers in every run. The tests of the engine's library are in `tests/lib/`. `lucerna pack`
 leaves tests out, and ctest runs every one of them.
 
 ```
