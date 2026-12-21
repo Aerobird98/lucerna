@@ -624,7 +624,12 @@ fun key(name) {
   }
   if not current->state().able { return; }
   var hero = current->place().facts.hero;
-  send("stop", []);  // A press stops any autopilot.
+  // A press while the hero goes by itself stops it, and does no more:
+  // the key that set it going stops it as well.
+  if current->state().piloted {
+    send("stop", []);
+    return;
+  }
   // A click on one of the sidebar: its sheet.
   if name->find("sheet:") == 0 {
     var list = pointing.sighted(now())[:layout.LISTED];
