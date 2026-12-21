@@ -10,7 +10,7 @@
 # finds it (MSYS2 has mingw-w64-ucrt-x86_64-sdl3) and downloaded and built
 # otherwise.
 cmake_minimum_required(VERSION 3.24)
-project(lucerna VERSION 0.171.1 LANGUAGES C CXX)
+project(lucerna VERSION 0.171.2 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -118,7 +118,8 @@ if(LUCERNA_BUILD_APP)
         FetchContent_MakeAvailable(SDL3)
     endif()
 
-    set(LUCERNA_APP_SOURCES src/app/main.cpp src/app/view.cpp src/app/fonts.cpp src/app/audio.cpp src/app/files.cpp)
+    set(LUCERNA_APP_SOURCES src/app/main.cpp src/app/commands.cpp src/app/editor.cpp src/app/fault.cpp src/app/input.cpp
+        src/app/options.cpp src/app/play.cpp src/app/source.cpp src/app/view.cpp src/app/fonts.cpp src/app/audio.cpp src/app/files.cpp)
     if(ANDROID)
         # On Android the program is libmain.so, which SDL's Java activity
         # loads and runs (android/, see its README).

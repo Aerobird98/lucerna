@@ -1,0 +1,158 @@
+// The modes of the program that open no window: pack, fuse, check and
+// the game in words (modes.hpp).
+#include <algorithm>
+#include <cstdio>
+#include <cstdlib>
+#include <filesystem>
+#include <iostream>
+#include <string>
+#include <system_error>
+#include <vector>
+
+#include "../pack/pack.hpp"
+#include "../script/script.hpp"
+#include "files.hpp"
+#include "modes.hpp"
+#include "options.hpp"
+#include "source.hpp"
+
+namespace lucerna {
+
+// lucerna pack FOLDER [FILE]: the game of a folder as one file.
+int pack(int argc, char **argv) {
+    if (argc < 3 || argc > 4) {
+        std::cerr << kUsage;
+        return 2;
+    }
+    std::filesystem::path folder = argv[2];
+    std::filesystem::path out;
+    if (argc == 4) {
+        out = argv[3];
+    } else {
+        out = std::filesystem::absolute(folder / "").parent_path().filename();
+        out += kPackageExtension;
+    }
+    std::string bytes;
+    std::string error;
+    if (!packFolder(folder, LUCERNA_VERSION, bytes, error)) {
+        std::cerr << "lucerna pack: " << error << "\n";
+        return 1;
+    }
+    if (!writeWhole(out, bytes)) {
+        std::cerr << "lucerna pack: cannot write " << out.string() << "\n";
+        return 1;
+    }
+    std::cout << out.string() << ": " << bytes.size() << " bytes\n";
+    return 0;
+}
+
+// lucerna fuse FILE PROGRAM: a copy of this program that is the game.
+int fuse(int argc, char **argv) {
+    if (argc != 4) {
+        std::cerr << kUsage;
+        return 2;
+    }
+    std::string package;
+    std::string error;
+    if (!readWhole(argv[2], package) || !Package::open(package, error)) {
+        std::cerr << "lucerna fuse: " << argv[2] << ": " << (error.empty() ? "cannot read it" : error) << "\n";
+        return 1;
+    }
+    std::string program;
+    std::filesystem::path own = ownProgram();
+    if (own.empty() || !readWhole(own, program)) {
+        std::cerr << "lucerna fuse: cannot read the program itself\n";
+        return 1;
+    }
+    std::filesystem::path out = argv[3];
+    if (!writeWhole(out, fused(program, package))) {
+        std::cerr << "lucerna fuse: cannot write " << out.string() << "\n";
+        return 1;
+    }
+    // As the program itself may be run, so may its copy.
+    std::error_code failed;
+    std::filesystem::permissions(out, std::filesystem::status(own, failed).permissions(), failed);
+    std::cout << out.string() << "\n";
+    return 0;
+}
+
+// lucerna check GAME: the mistakes of a game's scripts that can be found
+// without running them, with the engine's modules there as when it runs.
+int check(int argc, char **argv) {
+    if (argc != 3) {
+        std::cerr << kUsage;
+        return 2;
+    }
+    Options options;
+    options.main = argv[2];
+    Source source;
+    std::string error;
+    if (!findSource(options, true, source, error)) {
+        std::cerr << "lucerna check: " << error << "\n";
+        return 1;
+    }
+    Grid grid;
+    Script script(grid);
+    script.setReader(scriptReader(source.read));
+    // A game in a folder has its tests beside its main script.
+    std::vector<std::filesystem::path> tests;
+    std::vector<std::filesystem::path> tools;
+    std::error_code failed;
+    if (!source.folder.empty()) {
+        for (std::filesystem::directory_iterator it(source.folder, failed), end; !failed && it != end; it.increment(failed)) {
+            std::string leaf = it->path().filename().string();
+            if (leaf.size() > 9 && leaf.compare(leaf.size() - 9, 9, "_test.nox") == 0) tests.push_back(it->path());
+        }
+        std::sort(tests.begin(), tests.end());
+        // And what it runs as a text view (--text), if it has one.
+        if (std::filesystem::exists(source.folder / "text.nox", failed)) tests.push_back(source.folder / "text.nox");
+        for (std::filesystem::directory_iterator it(source.folder / "tools", failed), end; !failed && it != end; it.increment(failed)) {
+            if (it->path().extension() == ".nox") tools.push_back(it->path());
+        }
+        std::sort(tools.begin(), tools.end());
+    }
+    // What it finds is written as it is found.
+    return script.check(source.main, tests, tools) ? 0 : 1;
+}
+
+// lucerna [game] --text: the game in words. No window is opened: the
+// game's text.nox runs in place of its main.nox, reads the lines typed
+// (`read`) and prints what it has to say, until the script ends. What a
+// line means is the game's own.
+int text(const Options &options) {
+    Source source;
+    std::string error;
+    if (!findSource(options, options.named, source, error)) {
+        std::cerr << "lucerna: " << error << "\n";
+        return 1;
+    }
+    if (source.launcher) {
+        std::cerr << "lucerna: --text plays a game: name one\n";
+        return 2;
+    }
+    consoleInUtf8();
+    Grid grid;
+    Script script(grid);
+    script.setReader(scriptReader(source.read));
+    // A line is seen as soon as it is said, also by a program that reads them.
+    script.setPrinter([](const char *said) {
+        std::fputs(said, stdout);
+        std::fflush(stdout);
+    });
+    std::filesystem::path store = options.store.empty() ? userFolder(source.name) : options.store;
+    if (!store.empty()) script.setStoreDir(store);
+    if (!options.coverage.empty()) {
+        script.setCoverage(options.coverage);
+    } else if (const char *all = std::getenv("LUCERNA_COVERAGE")) {
+        script.setCoverage(all, true);
+    }
+    std::filesystem::path main = source.main;
+    main.replace_filename("text.nox");
+    if (!script.load(main)) {
+        std::cerr << script.error() << "\n";
+        return 1;
+    }
+    return 0;
+}
+
+}  // namespace lucerna

@@ -5,6 +5,10 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.171.2 (2026-12-21)
+
+- Engine: the program's own source is a file for each thing it does, in place of one of 1400 lines, with nothing done otherwise: `main.cpp` reads what was asked and chooses; `options` (the arguments), `source` (where a game is read from), `input` (SDL's keys and controllers by the engine's names), `fault` (the screen of a script that failed), `commands` (pack, fuse, check, the game in words), `play` (the game in its window) and `editor` (the debugger and the tests an editor runs).
+
 ## 0.171.1 (2026-12-21)
 
 - The repository in order, with nothing played otherwise. What is run by hand or by the checks is in `tools/` (`monkey.sh`, `android_monkey.sh`, `coverage.nox` with `coverage.txt`, `mutate.nox`, `tutorial.py`), what CMake runs for a test in `cmake/`, and `tests/` holds tests alone: the engine's own in `tests/engine` (the C++ tests and their `scripts`). What the tests of Avernus go by is with the game (`games/avernus/tests`: `screens.txt`, `text.txt`).
