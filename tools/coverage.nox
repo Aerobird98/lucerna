@@ -1,9 +1,9 @@
 // Adds up the lines that ran (LCOV tracefiles, as `lucerna --coverage`
 // and LUCERNA_COVERAGE write them, many runs into one file), file by file,
 // and holds each file of the engine's library and the games to the least
-// share of its lines that must run (tests/coverage.txt). Run with Nox:
+// share of its lines that must run (tools/coverage.txt). Run with Nox:
 //
-//   nox tests/coverage.nox LCOV ROOT [--write]
+//   nox tools/coverage.nox LCOV ROOT [--write]
 //
 // LCOV: the tracefile; ROOT: the sources, where a file named in it with no
 // folder of its own (a package's) is not found and left out, and so are
@@ -15,7 +15,7 @@ import io;
 import os;
 import math;
 
-def LEAST = "tests/coverage.txt";
+def LEAST = "tools/coverage.txt";
 // How far below its least a file may fall before it fails: the share
 // moves a little when lines are added to it with their tests.
 def SLACK = 0.5;
@@ -87,7 +87,7 @@ print("%(math.floor(1000 * ran / math.max(1, all)) / 10:6)%  all %(ran) of %(all
 
 if writing {
   var out = ["# The least share of its lines (percent) each file of the scripts must run in",
-    "# the tests and the monkey's seeds (see tests/coverage.nox). Written by it with",
+    "# the tests and the monkey's seeds (see tools/coverage.nox). Written by it with",
     "# --write; a fall of more than %(SLACK) fails the checks."];
   for name in names { out->push("%(shares[name]) %(name)"); }
   io.write(root .. "/" .. LEAST, out->join("\n") .. "\n");

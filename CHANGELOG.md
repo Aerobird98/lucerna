@@ -5,6 +5,12 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.171.1 (2026-12-21)
+
+- The repository in order, with nothing played otherwise. What is run by hand or by the checks is in `tools/` (`monkey.sh`, `android_monkey.sh`, `coverage.nox` with `coverage.txt`, `mutate.nox`, `tutorial.py`), what CMake runs for a test in `cmake/`, and `tests/` holds tests alone: the engine's own in `tests/engine` (the C++ tests and their `scripts`). What the tests of Avernus go by is with the game (`games/avernus/tests`: `screens.txt`, `text.txt`).
+- Avernus: of the saved games of older versions the tests start from, one is kept (`saves/older`) in place of ten: each was turned down the same way, by its version. A file of Python left in the repository by mistake is gone.
+- `lucerna pack` leaves a game's folder `tests` out of its package, as it does `tools`.
+
 ## 0.171.0 (2026-12-21)
 
 - Avernus: Hungarian. The game reads in a second language, chosen in its menu (F7) and kept with the other choices: every text of it (`hungarian.nox`, 1364 texts), the words typed in the text view too.

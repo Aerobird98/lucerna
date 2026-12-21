@@ -185,12 +185,12 @@ file holds those of a whole `ctest` and of the monkey's runs. A run's own
 `--coverage` names its own file instead.
 
 ```
-nox tests/coverage.nox FILE ROOT
+nox tools/coverage.nox FILE ROOT
 ```
 
 adds them up for each file of the engine's library and the games (not
 their tests), and holds each to the least share of its lines that must
-run, in `tests/coverage.txt`. It fails when a file falls more than half a
+run, in `tools/coverage.txt`. It fails when a file falls more than half a
 point below it. The checks of every change run it after the tests and
 three of the monkey's seeds, and show the shares. When tests are added, or
 a change leaves fewer lines that can run, `--write` makes the shares of
@@ -201,7 +201,7 @@ now the least from now on.
 A line that runs is not yet a line that is checked.
 
 ```
-nox tests/mutate.nox LUCERNA GAME WORK SECONDS [SEED]
+nox tools/mutate.nox LUCERNA GAME WORK SECONDS [SEED]
 ```
 
 changes one operator of the game's code at a time, in a copy under WORK

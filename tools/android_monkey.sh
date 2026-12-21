@@ -8,7 +8,7 @@
 # script fails. A run that ends without its last line (the program died)
 # fails too.
 #
-#   tests/android_monkey.sh APK PACKAGE OUT FIRST HOWMANY [FRAMES]
+#   tools/android_monkey.sh APK PACKAGE OUT FIRST HOWMANY [FRAMES]
 set -u
 apk=$1 package=$2 out=$3 seed=$4 many=$5 frames=${6:-6000}
 mkdir -p "$out/proofs"
