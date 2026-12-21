@@ -7,7 +7,8 @@ the version adds its line here.
 
 ## 0.173.3 (2026-12-21)
 
-- Avernus: the numbers read the same on every grid, and are one list. A name stands at the left and its numbers in columns at the right edge of the screen; a name too long for the room left of them goes on under itself, a cell in. Before, the numbers stood first and a row that did not fit was broken through its name, which on a phone held upright left the columns unreadable. The titles of the groups are gone, as no other list has any (`numbers.rows` gives the rows, was `groups`); a breed killed reads "Killed: rat". A test holds the columns on every grid, for both inputs, in every language. `tests/screens.txt` is written anew.
+- Avernus: no screen has titles of groups among its lines any more. The two that had them are a list first, a line for each group, and a line chosen opens the list of that group, as the pack opens a thing: the numbers (games, fights, things, the dungeon, the monsters killed: `menu.group`) and the keys and buttons (walking, on the map, in a screen, aiming, in a replay: `menu.context`); back leads to the list again.
+- Avernus: the numbers read the same on every grid. A name stands at the left and its numbers in columns at the right edge of the screen; a name too long for the room left of them goes on under itself, a cell in. Before, the numbers stood first and a row that did not fit was broken through its name, which on a phone held upright left the columns unreadable. A test holds the columns on every grid, for both inputs, in every language. `tests/screens.txt` is written anew.
 
 ## 0.173.2 (2026-12-21)
 
