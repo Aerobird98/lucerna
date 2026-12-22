@@ -42,7 +42,7 @@ A reader does its work again only when `changes` has moved (the Dirty Flag patte
 | `world.World(width, height)` | A world of that many cells, with nothing in it. |
 | `w.width`, `w.height` | Its size. |
 | `w->layer(name)` | The layer of that name: a field of `rl`, one number a cell, made (all 0) when first asked for. |
-| `w->lay(name, field)` | A layer given whole: a field of the world's size, the world's own from then on. Hand over a copy of a field the game goes on using. |
+| `w->lay(name, field)` | A layer given whole: a field of the world's size, the world's own from then on. |
 | `w->put(layer, x, y, name)` | Puts a name on a cell of a layer; `nil` takes it off. |
 | `w->at(layer, x, y)` | The name on a cell of a layer, or `nil`. |
 | `w->add(thing)` | A thing on a cell: a map with at least `x` and `y`. |
@@ -51,11 +51,12 @@ A reader does its work again only when `changes` has moved (the Dirty Flag patte
 | `w.facts` | Whatever else there is to know, by name. The game sets them as it likes. |
 | `w->renew()` | The state begins anew: every layer is 0 and there are no things. The facts stay. Adds 1 to `changes`. |
 | `w.changes` | How many times the state began anew. |
-| `w->read(name, make)` | What a reader makes of the state (`make(w)`), made once and kept under the name until the state begins anew: for what is read every frame and costs to make, such as the facts put into the words of a language. |
+| `w->read(name, make)` | What a reader makes of the state (`make(w)`), made once and kept under the name until the state begins anew. |
 
 A layer holds numbers.
 A name put on a cell is kept as its number, so the engine can read a layer with no copy made.
-A layer may also hold numbers of the game's own, such as how much light falls on a cell: set them on the field itself (`w->layer("light")->set(x, y, 7)`).
+A layer may also hold numbers of the game's own, such as how much light falls on a cell.
+Set them on the field itself (`w->layer("light")->set(x, y, 7)`).
 
 | Name | What it is |
 | --- | --- |
@@ -97,7 +98,7 @@ So a key, a tap, a line of text and a recorded game all reach the rules the same
 | --- | --- |
 | `w->describe(name, params)` | There is such a command. `params` names the values it takes, in order. |
 | `w->open(names)` | The commands that can be sent now: those named, and no other. |
-| `w->send(name, values)` | Sends a command with the values of its params. False, and nothing is sent, when it is not open or the values are not as many as its params. |
+| `w->send(name, values)` | Sends a command with the values of its params; false, and nothing is sent, when they do not fit or it is not open. |
 | `w->take()` | The commands sent so far, oldest first, each `[name, values]` by name. They are forgotten. |
 | `w.commands` | The commands by name, each with `params` and `open`. |
 

@@ -73,7 +73,9 @@ That screen is a game like any other, written in Nox (`lib/launcher.nox`) with w
 | `games.list()` | The games there are: a list of `[name, file]`, a name to show and what `games.run` takes. |
 | `games.run(file)` | Ends this game once the frame is over and begins that one. |
 | `games.folder()` | The user's folder of games, or `nil` if there is none. |
-| `games.add()` | Asks the user for a package with the system's file dialog; the one chosen is copied into the user's folder of games and is in the list from then on. |
+| `games.add()` | Asks the user for a package with the system's file dialog and copies it into the user's folder of games. |
+
+A package added with `games.add` is in the list from then on.
 
 ### On a phone
 

@@ -30,9 +30,9 @@ It earns its `speed` in `energy` every round, and acts when it has `turn.COST`.
 | Name | What it is |
 | --- | --- |
 | `turn.Actor` | The class a game's actors inherit from. It has `energy` (0) and `speed` (`turn.NORMAL`). |
-| `actor->nextAction(game)` | The actor's next action, or `nil` to wait: the loop stops there and asks again on the next frame. That is how the hero waits for a key. |
+| `actor->nextAction(game)` | The actor's next action, or `nil` to wait: the loop stops there and asks again on the next frame. |
 | `actor->alive()` | False takes the actor out of the loop. |
-| `actor->ordered()` | Whether its actions are orders from outside, a player's (false unless the class says otherwise). An order that fails costs such an actor no time, and the loop ends when the last of them is dead. |
+| `actor->ordered()` | Whether its actions are orders from outside, a player's (false unless the class says otherwise). |
 | `turn.COST` | The energy an action costs: 12. |
 | `turn.NORMAL` | The speed of an ordinary actor, 12: one action a round. |
 
@@ -46,7 +46,7 @@ An action is any object with `perform(game, actor)`, which gives back one of the
 | `turn.fail(why)` | Not done. `loop.onFail` hears about it. |
 | `turn.instead(other)` | Do the action `other` in its place, so that walking into a monster can attack it. |
 | `turn.free()` | Done, and the turn is still the actor's: no energy is spent, `onAct` is not called, and the same actor is asked again at once. |
-| `turn.FREE` | How many free actions in a row an actor may take: 8. The next one costs a turn whatever it gives, so that no actor can stop time. |
+| `turn.FREE` | How many free actions in a row an actor may take: 8. |
 
 ## The loop
 

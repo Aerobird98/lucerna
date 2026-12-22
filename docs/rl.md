@@ -22,22 +22,123 @@ var dice = rl.rng(1234);
 dice->int(1, 6);
 ```
 
-Moves go to all eight neighbours, and a diagonal step costs as much as a straight one, but never cuts the corner of a blocked cell: both cells beside a diagonal step must be open.
+Moves go to all eight neighbours.
+A diagonal step costs as much as a straight one, but never cuts the corner of a blocked cell.
+Both cells beside a diagonal step must be open.
 
 | Function | What it does |
 | --- | --- |
-| `rl.field(width, height, value?)` | A number for every cell (`value`, 0 if left out). `f->get(x, y)` (`nil` outside), `f->set(x, y, value)` (nothing outside), `f->fill(value)`, `f->copy()`, `f.width`, `f.height`. Nox's `clone` copies a field and `serial` writes it, infinities included. |
-| `rl.fov(opaque, x, y, radius, brightness?, least?, darkvision?)` | What can be seen from a cell within `radius`, a circle: a field of 1 (seen) and 0. A cell of `opaque` other than 0 blocks the view but is seen itself. It is symmetric: if A sees B, B sees A. With a field of `brightness` (from `rl.light`), a cell farther than `darkvision` (0 if left out, a circle too) is seen only if it is at least `least` bright (0.5 if left out). |
-| `rl.light(opaque, lights, ambient?)` | Coloured light: each light `[x, y, radius, colour]` shines from its cell as far as `radius`, full in the middle and fading towards the edge, and stops where the view does. Gives `[red = field, green = field, blue = field, brightness = field]`: how much of each colour falls on each cell, the lights added up on top of `ambient` (black if left out), 1 being a colour at full; `brightness` is the most of the three. |
-| `rl.dijkstra(cost, goals)` | A Dijkstra map: for every cell, the cheapest cost of walking to the nearest goal. A goal is `[x, y]` or `[x, y, value]`, the value it starts at (0 if left out). A cell's cost is what entering it costs; 0 or less (or `math.inf`) is a wall. Walls and cells no goal reaches are `math.inf`. `goals` may also be a field of start values: every cell below `math.inf` is a goal starting at its value (Brogue's safety maps rescan a scaled map this way). |
-| `rl.chokes(cost)` | The chokepoints of a map, as a field: for every open cell, how many cells blocking it would cut off from the largest piece left of what it can reach, and 0 where it cuts nothing off. The doorway of a dead-end room is worth the room's size: the places for a locked door, a guard or an ambush. It moves as `rl.dijkstra` does: eight ways, no corner cut. |
+| `rl.field(width, height, value?)` | A field: a number for every cell (`value`, 0 if left out). |
+| `rl.fov(opaque, x, y, radius, brightness?, least?, darkvision?)` | What can be seen from a cell within `radius`: a field of 1 (seen) and 0. |
+| `rl.light(opaque, lights, ambient?)` | Coloured light from a list of lights: a field each for red, green, blue and brightness. |
+| `rl.dijkstra(cost, goals)` | A Dijkstra map: for every cell, the cheapest cost of walking to the nearest goal. |
+| `rl.chokes(cost)` | The chokepoints of a map, as a field: how many cells blocking each open cell would cut off. |
 | `rl.downhill(distances, x, y)` | One step downhill on a Dijkstra map: the `[x, y]` of the lowest neighbour lower than the cell itself, or `nil`. |
-| `rl.path(cost, x1, y1, x2, y2)` | The cheapest path (A*): the cells after the start up to and including the goal, `[]` when they are the same, `nil` when there is none. |
+| `rl.path(cost, x1, y1, x2, y2)` | The cheapest path (A*): the cells after the start up to the goal, or `nil` when there is none. |
 | `rl.line(x1, y1, x2, y2)` | The cells of a straight line, both ends included. |
-| `rl.dungeon(width, height, rng, options?)` | A level by Bob Nystrom's [Rooms and Mazes](https://journal.stuffwithstuff.com/2014/12/21/rooms-and-mazes/): `[tiles = field, rooms = [[x, y, width, height, shape], ...]]`, tiles 0 wall, 1 floor, 2 door. Every floor cell is reachable and no corridor is a dead end. Options: `roomTries` (200), `roomSize` (3, larger gives bigger rooms), `winding` (0.4, how often corridors turn), `extraDoors` (0.05, chance of a second door that makes a loop), `caves` (0, the chance that a room 5 or more a side is a `"cave"` instead of a `"rectangle"`), `plans`, `planned` and `solid` (rooms drawn by hand, see below), `quarters` (parts of the level built another way, see below), `loopLength` (0; above it, loops are made by measure instead of `extraDoors`, as in Brogue and Hauberk: a door wherever the way round is longer than that many steps). |
-| `rl.cavern(width, height, rng, options?)` | A level that is one cave, in the shape of `rl.dungeon`'s result: `tiles` 0 rock and 1 floor (no doors), all of one piece and off the edge, and `rooms` its chambers: squares wholly open, found where the cave is wide (the widest first, a cell apart at the least), with the shape `"cave"`. The noise of `rl.blob` is smoothed the same way, but every piece of 12 cells or more stays, joined to the largest by the shortest tunnel. Options: `open` (0.5, how much of the noise is open: about 0.44 is narrow and winding, 0.5 wide), `chamber` (9, the most cells a side of a chamber), `least` (3, the fewest), `chambers` (40, how many at the most). |
-| `rl.blob(width, height, rng)` | A blob for a lake, a chasm or a cave, as Brogue makes them: a field with 1 inside and 0 outside. Noise is smoothed five times by a cellular automaton and the largest piece that hangs together is kept; it keeps off the field's edge. A small one may come out empty. |
-| `rl.rng(seed?)` | A random number generator (PCG32). The same seed, a number or a string, gives the same numbers; without one it is seeded by chance (by a seed the engine draws once for each run and writes into its [proof](proofs.md), so a proof plays the same numbers again). `r->int(low, high)` (both included), `r->float()` (0 up to 1), `r->chance(p)`, `r->pick(list)`, `r->weighted(weights)` (a key of a list or map of weights, in proportion to them; nil if none is above 0), `r->shuffle(list)`, and `r->save()` / `r->restore(state)` for a saved game. Nox's `clone` copies a generator and `serial` writes it. |
+| `rl.dungeon(width, height, rng, options?)` | A level of rooms and corridors by Bob Nystrom's Rooms and Mazes: its tiles and its rooms. |
+| `rl.cavern(width, height, rng, options?)` | A level that is one cave, in the shape of `rl.dungeon`'s result. |
+| `rl.blob(width, height, rng)` | A blob for a lake, a chasm or a cave, as Brogue makes them: a field with 1 inside and 0 outside. |
+| `rl.rng(seed?)` | A random number generator (PCG32): the same seed, a number or a string, gives the same numbers. |
+
+## The functions in detail
+
+### rl.field
+
+`f->get(x, y)` gives the number of a cell (`nil` outside), and `f->set(x, y, value)` sets it (nothing outside).
+A field also has `f->fill(value)`, `f->copy()`, `f.width` and `f.height`.
+Nox's `clone` copies a field and `serial` writes it, infinities included.
+
+### rl.fov
+
+What is seen is a circle.
+A cell of `opaque` other than 0 blocks the view but is seen itself.
+It is symmetric: if A sees B, B sees A.
+With a field of `brightness` (from `rl.light`), a cell farther than `darkvision` is seen only if it is at least `least` bright.
+`darkvision` is 0 if left out, and a circle too; `least` is 0.5 if left out.
+
+### rl.light
+
+Each light is `[x, y, radius, colour]`.
+It shines from its cell as far as `radius`, full in the middle and fading towards the edge, and stops where the view does.
+The result is `[red = field, green = field, blue = field, brightness = field]`: how much of each colour falls on each cell.
+The lights are added up on top of `ambient` (black if left out), 1 being a colour at full.
+`brightness` is the most of the three.
+
+### rl.dijkstra
+
+A goal is `[x, y]` or `[x, y, value]`, the value it starts at (0 if left out).
+A cell's cost is what entering it costs; 0 or less (or `math.inf`) is a wall.
+Walls and cells no goal reaches are `math.inf`.
+`goals` may also be a field of start values: every cell below `math.inf` is a goal starting at its value.
+Brogue's safety maps rescan a scaled map this way.
+
+### rl.chokes
+
+For every open cell, the field says how many cells blocking it would cut off from the largest piece left of what it can reach.
+It is 0 where it cuts nothing off.
+The doorway of a dead-end room is worth the room's size: the places for a locked door, a guard or an ambush.
+It moves as `rl.dijkstra` does: eight ways, no corner cut.
+
+### rl.path
+
+The path includes the goal.
+It is `[]` when the start and the goal are the same.
+
+### rl.dungeon
+
+The method is Bob Nystrom's [Rooms and Mazes](https://journal.stuffwithstuff.com/2014/12/21/rooms-and-mazes/).
+The result is `[tiles = field, rooms = [[x, y, width, height, shape], ...]]`, with tiles 0 wall, 1 floor, 2 door.
+Every floor cell is reachable and no corridor is a dead end.
+
+| Option | If left out | Meaning |
+| --- | --- | --- |
+| `roomTries` | 200 | How many rooms are tried; most do not fit. |
+| `roomSize` | 3 | Larger gives bigger rooms. |
+| `winding` | 0.4 | How often corridors turn. |
+| `extraDoors` | 0.05 | The chance of a second door that makes a loop. |
+| `caves` | 0 | The chance that a room 5 or more a side is a `"cave"` instead of a `"rectangle"`. |
+| `plans`, `planned`, `solid` | | Rooms drawn by hand; see [below](#rooms-drawn-by-hand). |
+| `quarters` | | Parts of the level built another way; see [Quarters](#quarters). |
+| `loopLength` | 0 | Above 0, loops are made by measure instead of `extraDoors`: a door wherever the way round is longer than that many steps. |
+
+Brogue and Hauberk make their loops by measure.
+
+### rl.cavern
+
+`tiles` is 0 rock and 1 floor (no doors), all of one piece and off the edge.
+`rooms` is its chambers: squares wholly open, found where the cave is wide, with the shape `"cave"`.
+The widest are found first, a cell apart at the least.
+The noise of `rl.blob` is smoothed the same way, but every piece of 12 cells or more stays.
+Each is joined to the largest by the shortest tunnel.
+
+| Option | If left out | Meaning |
+| --- | --- | --- |
+| `open` | 0.5 | How much of the noise is open: about 0.44 is narrow and winding, 0.5 wide. |
+| `chamber` | 9 | The most cells a side of a chamber. |
+| `least` | 3 | The fewest. |
+| `chambers` | 40 | How many chambers at the most. |
+
+### rl.blob
+
+Noise is smoothed five times by a cellular automaton and the largest piece that hangs together is kept; it keeps off the field's edge.
+A small one may come out empty.
+
+### rl.rng
+
+Without a seed it is seeded by chance.
+The engine draws that seed once for each run and writes it into its [proof](proofs.md), so a proof plays the same numbers again.
+Nox's `clone` copies a generator and `serial` writes it.
+
+| On a generator `r` | Gives |
+| --- | --- |
+| `r->int(low, high)` | A whole number, both ends included. |
+| `r->float()` | A number from 0 up to 1. |
+| `r->chance(p)` | True with the chance `p`. |
+| `r->pick(list)` | An item of the list. |
+| `r->weighted(weights)` | A key of a list or map of weights, in proportion to them; `nil` if none is above 0. |
+| `r->shuffle(list)` | The list in a new order. |
+| `r->save()`, `r->restore(state)` | Its state, for a saved game. |
 
 ## Rooms drawn by hand
 
@@ -91,7 +192,8 @@ var made = rl.dungeon(81, 41, dice, [
 ]);
 ```
 
-With any quarters, every room is tried in one of them (the larger the quarter, the more of the tries) and lies wholly in it; `room.quarter` is its place in the list.
+With any quarters, every room is tried in one of them (the larger the quarter, the more of the tries) and lies wholly in it.
+`room.quarter` is its place in the list.
 A quarter may set `roomSize`, `caves`, `planned` and `winding` (the corridors that run in it); what it leaves out is as the level has it.
 A quarter with a `group` draws only the plans of that `group` (a string a plan may have) and those with none.
 Corridors and doors join the quarters as they join rooms, so the level is still of one piece.
