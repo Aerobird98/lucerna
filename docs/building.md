@@ -95,6 +95,25 @@ On the phone:
 - The game's files come from the package (the engine reads them through
   SDL), and its saved games go to the app's own folder.
 
+### With no window
+
+`-DLUCERNA_TEXT_ONLY=ON` builds the program with no SDL in it: nothing
+is looked for or downloaded, and the program asks the system only for
+its C library. It opens no window and plays no sound. What it does is
+all that needs neither: a game [in words](tools.md#a-game-in-words)
+(`lucerna GAME --text`), `check`, `--test`, `pack` and `fuse`. Asked
+for a game in its window, it says that it has none.
+
+```sh
+cmake -B build -DCMAKE_BUILD_TYPE=Release -DLUCERNA_TEXT_ONLY=ON
+cmake --build build --target lucerna
+./build/lucerna games/avernus --text
+```
+
+A game's files are kept where the program with a window keeps them, so
+a game begun in one goes on in the other. The tests of such a build
+(`ctest`) are those that need no window.
+
 ### In Termux
 
 On the phone itself, in [Termux](https://termux.dev), the same
@@ -115,7 +134,9 @@ cmake --build build --target lucerna
 
 What needs no window runs there: a game [in words](tools.md#a-game-in-words),
 `check`, `--test` and `pack`. A window needs an X server on the phone
-(Termux:X11), which the checks do not try.
+(Termux:X11), which the checks do not try. For those alone the program
+[with no window](#with-no-window) is enough, and needs neither `x11-repo`
+nor `sdl3`: add `-DLUCERNA_TEXT_ONLY=ON` to the first `cmake` line.
 
 ## Releases
 

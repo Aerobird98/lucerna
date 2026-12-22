@@ -1,4 +1,6 @@
 // The Lucerna program: an SDL3 window that runs a game written in Nox.
+// Built with LUCERNA_TEXT_ONLY it has no SDL in it and opens no window:
+// it plays a game in words (--text), and checks, tests and packs one.
 //
 //   lucerna [game] [--frames N] [--store DIR] [--replay PROOF | --proof PROOF | --monkey SEED] [--screens FILE]
 //   lucerna pack FOLDER [FILE.lucerna]
@@ -18,8 +20,10 @@
 // and goes on from where it ends; --proof plays it to its end and quits,
 // failing if the script fails (a test that holds until the bug is fixed).
 // --monkey plays the game by chance (tape.hpp's Monkey) until it fails.
-#include <SDL3/SDL.h>
-#include <SDL3/SDL_main.h>
+#if !defined(LUCERNA_TEXT_ONLY)
+    #include <SDL3/SDL.h>
+    #include <SDL3/SDL_main.h>
+#endif
 
 #include <iostream>
 #include <streambuf>

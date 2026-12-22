@@ -1,9 +1,13 @@
 #include "files.hpp"
 
-#include <SDL3/SDL.h>
+#if !defined(LUCERNA_TEXT_ONLY)
+    #include <SDL3/SDL.h>
+#endif
 
 #include <cstdio>
 #include <cstdlib>
+#include <fstream>
+#include <iterator>
 
 #if defined(_WIN32)
     #include <io.h>
@@ -21,12 +25,20 @@ namespace lucerna {
 
 Reader diskReader() {
     return [](const std::string &name, std::string &out) {
+#if defined(LUCERNA_APK)
+        // The files of the app are in its package, which SDL reads.
         size_t size = 0;
         void *data = SDL_LoadFile(name.c_str(), &size);
         if (data == nullptr) return false;
         out.assign(static_cast<const char *>(data), size);
         SDL_free(data);
         return true;
+#else
+        std::ifstream file(std::filesystem::path(reinterpret_cast<const char8_t *>(name.c_str())), std::ios::binary);
+        if (!file) return false;
+        out.assign(std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>());
+        return !file.bad();
+#endif
     };
 }
 
@@ -88,12 +100,28 @@ std::filesystem::path userFolder(const std::string &name) {
     std::filesystem::create_directories(folder, failed);
     return failed ? std::filesystem::path() : folder;
 #else
-    std::filesystem::path folder;
-    if (char *pref = SDL_GetPrefPath("Lucerna", name.c_str())) {
-        folder = std::filesystem::path(reinterpret_cast<const char8_t *>(pref));
-        SDL_free(pref);
+    // Where a system keeps what a program writes for its user.
+    std::filesystem::path base;
+    #if defined(_WIN32)
+    if (const wchar_t *roaming = _wgetenv(L"APPDATA")) base = roaming;
+    #else
+    const char *home = std::getenv("HOME");
+        #if defined(__APPLE__)
+    if (home != nullptr && home[0] != '\0') base = std::filesystem::path(home) / "Library" / "Application Support";
+        #else
+    const char *data = std::getenv("XDG_DATA_HOME");
+    if (data != nullptr && data[0] != '\0') {
+        base = data;
+    } else if (home != nullptr && home[0] != '\0') {
+        base = std::filesystem::path(home) / ".local" / "share";
     }
-    return folder;
+        #endif
+    #endif
+    if (base.empty()) return {};
+    std::filesystem::path folder = base / "Lucerna" / std::filesystem::path(reinterpret_cast<const char8_t *>(name.c_str()));
+    std::error_code failed;
+    std::filesystem::create_directories(folder, failed);
+    return failed ? std::filesystem::path() : folder;
 #endif
 }
 
@@ -106,6 +134,8 @@ std::filesystem::path sharedFolder() {
 #endif
 }
 
+#if !defined(LUCERNA_TEXT_ONLY)
 SDL_IOStream *streamOf(const std::string &bytes) { return SDL_IOFromConstMem(bytes.data(), bytes.size()); }
+#endif
 
 }  // namespace lucerna

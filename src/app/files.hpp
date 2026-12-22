@@ -16,6 +16,8 @@ namespace lucerna {
 using Reader = std::function<bool(const std::string &name, std::string &out)>;
 
 // Files of the disk, and on Android of the package (SDL_LoadFile).
+// (Only what is marked so below needs SDL: the rest of this is there in
+// a program built without it, LUCERNA_TEXT_ONLY.)
 Reader diskReader();
 
 // The file of the program that runs; empty where there is no telling.
@@ -38,7 +40,9 @@ void consoleInUtf8();
 bool consoleTyped();
 bool consoleStyled();
 
+#if !defined(LUCERNA_TEXT_ONLY)
 // A stream over bytes read, for SDL's loaders; [bytes] must outlive it.
 SDL_IOStream *streamOf(const std::string &bytes);
+#endif
 
 }  // namespace lucerna
