@@ -7,7 +7,7 @@ the version adds its line here.
 
 ## 0.197.0 (2026-12-22)
 
-- The program can be built with no SDL in it: `-DLUCERNA_TEXT_ONLY=ON` (docs/building.md). It opens no window and plays no sound; it plays a game in words (`--text`) and checks, tests, packs and fuses one, and asks the system only for its C library. In Termux it needs neither `x11-repo` nor `sdl3`. Its `ctest` runs the tests that need no window, and a CI job builds and tests it on Linux, macOS and Windows.
+- The program can be built with no SDL in it: `-DLUCERNA_TEXT_ONLY=ON` (docs/building.md). It opens no window and plays no sound; it plays a game in words (`--text`) and checks, tests, packs and fuses one, and asks the system only for its C library. In Termux it needs neither `x11-repo` nor `sdl3`. Its `ctest` runs the tests that need no window, and CI jobs build and test it on Linux, macOS and Windows.
 - On a desktop the program reads a game's files and finds the user's folder by itself, the same with a window and without (SDL reads only the files of the Android package). The folder is where it was.
 
 ## 0.196.0 (2026-12-22)

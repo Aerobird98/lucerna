@@ -353,7 +353,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        os: [ubuntu-latest, macos-latest]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -362,9 +362,32 @@ jobs:
       - name: Build with no window
         run: |
           cmake -B build -DCMAKE_BUILD_TYPE=Release -DLUCERNA_TEXT_ONLY=ON
-          cmake --build build --config Release --parallel
+          cmake --build build --parallel
       - name: Test
-        run: ctest --test-dir build -C Release --output-on-failure --parallel 4
+        run: ctest --test-dir build --output-on-failure --parallel 4
+
+  # The same on Windows, with the compiler the program is built with
+  # there (MinGW, as the windows job) and no SDL installed.
+  words-windows:
+    if: github.event_name != 'schedule'
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: msys2 {0}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          install: >-
+            mingw-w64-ucrt-x86_64-gcc
+            mingw-w64-ucrt-x86_64-cmake
+            mingw-w64-ucrt-x86_64-ninja
+      - run: cmake -B build -G Ninja -DLUCERNA_TEXT_ONLY=ON
+      - run: cmake --build build
+      - run: ctest --test-dir build --output-on-failure
 
   determinism:
     if: github.event_name != 'schedule'
