@@ -3,12 +3,6 @@
 // Any game shows this way, in any part of the grid: the one played, in
 // the middle of the layout, and the one behind the title, which has no
 // hero and is seen through all its creatures at once (Game.look).
-//
-// The view draws a world (lib/world.nox) and reads nothing of the game:
-// what is in the world is what the hero knows (percept.nox), by names
-// whose signs and colours are in looks.nox. Another view of the same
-// world would need no change to the game (the Ports and Adapters
-// pattern).
 
 import math;
 import rl;
@@ -57,6 +51,12 @@ fun onLevel(world, x, y) {
   if lx < 0 or ly < 0 or lx >= FRAME.width or ly >= FRAME.height { return nil; }
   return [x = lx + from.x, y = ly + from.y];
 }
+
+// The view draws a world (lib/world.nox) and reads nothing of the game:
+// what is in the world is what the hero knows (percept.nox), by names
+// whose signs and colours are in looks.nox. Another view of the same
+// world would need no change to the game (the Ports and Adapters
+// pattern).
 
 // Draws the part of a world (as percept.nox fills it) that begins at the
 // cell `camera`, `width` by `height` cells, with its top left at `left`,

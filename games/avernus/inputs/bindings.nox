@@ -3,7 +3,16 @@
 // a name the engine gives ("w", "pad_a", "mouse_right"); what leaves is a
 // command, by its name ("north", "explore", "confirm"): the Command
 // pattern. Nothing else in the game knows a key.
-//
+
+import screen;
+import outputs.settings;
+
+// The steps of the commands that walk.
+def WAYS = [
+  north = [0, -1], west = [-1, 0], south = [0, 1], east = [1, 0],
+  northwest = [-1, -1], northeast = [1, -1], southwest = [-1, 1], southeast = [1, 1], wait = [0, 0]
+];
+
 // A press is for a command only where it comes (a `context`): on the map,
 // in a screen, while aiming, in a replay; the steps of walking are a
 // context of their own, as the map and aiming both have them. A device
@@ -15,14 +24,6 @@
 // kept by its place on the keyboard, as a US one names it, so that w, a,
 // s and d are beside each other on every keyboard; what is shown is the
 // key that is there (screen.keyAt).
-import screen;
-import outputs.settings;
-
-// The steps of the commands that walk.
-def WAYS = [
-  north = [0, -1], west = [-1, 0], south = [0, 1], east = [1, 0],
-  northwest = [-1, -1], northeast = [1, -1], southwest = [-1, 1], southeast = [1, 1], wait = [0, 0]
-];
 
 // The layouts as they come. Every command is here under the keys, in the
 // order it is listed in; the other devices have a press for some.

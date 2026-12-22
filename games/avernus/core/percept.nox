@@ -5,52 +5,6 @@
 // in another's shape is that other, and a thing not yet known is what it
 // seems made of. A game with no hero is known through all its creatures
 // at once (Game.look), as it is seen.
-//
-// The world is made anew only when the game has changed (the Dirty Flag
-// pattern): Percept.update is asked every frame and does its work when a
-// turn or a round of the loop went by, the hero looked again, or the
-// game is another.
-//
-// The names in the world are the game's: a tile's key, a trap's, a
-// breed's `key`, an item's kind. What each looks like is for whoever
-// shows the world to say (looks.nox for the tile view).
-//
-//   layers   tile    the key of the tile of each cell known
-//            trap    the trap found there, if it is one
-//            decor   what lies there only to be seen
-//            seen    1 where the cell is in sight now
-//            blood   1 where blood is seen
-//            fire    1 where fire is seen
-//            gas     the gas seen there, and
-//            volume  how much of it
-//            red, green, blue   the light on each cell
-//   things   [kind = "item", key, category, seems, seen]: a thing on the
-//            floor that was seen; `seems` is what it seems made of and
-//            `seen` whether it is in sight now
-//            [kind = "monster", breed, asleep, seen]: a creature in sight,
-//            or one felt from afar (`seen` false); one in sight has an
-//            `id`, the same while the hero is on the level
-//            [kind = "hero", hp, maxHp]: the hero, while alive
-//            solid   1 where the tile known stops a look
-//            shut    1 where the tile known takes no step
-//   facts    dreaming   the hero sees things
-//            swimming   the hero is under the water
-//            hero       [x, y] of the hero, or nil with none
-//            near       [fire, water]: steps to the nearest the hero hears
-//            place      where it is: how deep, what the place is like, and
-//                       the `room` it stands in ([wide, tall, exits])
-//
-// What happens in the game (events.nox) is told to the world as it
-// happens (Percept.tell), with the same care: the event's own name, and
-// a map of what its `about` holds, where an item is what it seems
-// ([key, category, seems, fits]) and an actor is one the hero knows of
-// ([x, y, kind, breed, flesh]: the hero, or a creature in sight in the
-// shape it has) or is left out. The map also has
-//   who      the actor the event is of, as above, if the hero knows of it
-//   at       [x, y] of that actor, if the hero sees the cell (one under
-//            the water is not seen, the ripples are)
-//   unknown  true where the event is of an actor the hero does not know of
-// The events are delivered at once: a listener hears each as it happens.
 
 import core.level;
 import core.stats;
@@ -236,6 +190,51 @@ fun conditions(actor) {
   return for condition in actor.conditions { [key = condition.key, name = texts.name(condition.kind), turns = condition.turns] };
 }
 
+// The world is made anew only when the game has changed (the Dirty Flag
+// pattern): Percept.update is asked every frame and does its work when a
+// turn or a round of the loop went by, the hero looked again, or the
+// game is another.
+//
+// The names in the world are the game's: a tile's key, a trap's, a
+// breed's `key`, an item's kind. What each looks like is for whoever
+// shows the world to say (looks.nox for the tile view).
+//
+//   layers   tile    the key of the tile of each cell known
+//            trap    the trap found there, if it is one
+//            decor   what lies there only to be seen
+//            seen    1 where the cell is in sight now
+//            blood   1 where blood is seen
+//            fire    1 where fire is seen
+//            gas     the gas seen there, and
+//            volume  how much of it
+//            red, green, blue   the light on each cell
+//   things   [kind = "item", key, category, seems, seen]: a thing on the
+//            floor that was seen; `seems` is what it seems made of and
+//            `seen` whether it is in sight now
+//            [kind = "monster", breed, asleep, seen]: a creature in sight,
+//            or one felt from afar (`seen` false); one in sight has an
+//            `id`, the same while the hero is on the level
+//            [kind = "hero", hp, maxHp]: the hero, while alive
+//            solid   1 where the tile known stops a look
+//            shut    1 where the tile known takes no step
+//   facts    dreaming   the hero sees things
+//            swimming   the hero is under the water
+//            hero       [x, y] of the hero, or nil with none
+//            near       [fire, water]: steps to the nearest the hero hears
+//            place      where it is: how deep, what the place is like, and
+//                       the `room` it stands in ([wide, tall, exits])
+//
+// What happens in the game (events.nox) is told to the world as it
+// happens (Percept.tell), with the same care: the event's own name, and
+// a map of what its `about` holds, where an item is what it seems
+// ([key, category, seems, fits]) and an actor is one the hero knows of
+// ([x, y, kind, breed, flesh]: the hero, or a creature in sight in the
+// shape it has) or is left out. The map also has
+//   who      the actor the event is of, as above, if the hero knows of it
+//   at       [x, y] of that actor, if the hero sees the cell (one under
+//            the water is not seen, the ripples are)
+//   unknown  true where the event is of an actor the hero does not know of
+// The events are delivered at once: a listener hears each as it happens.
 class Percept {
   var world;  // What is known, for the outputs to read.
   var tiles;  // The number in the world of each tile's key, by the tile.
