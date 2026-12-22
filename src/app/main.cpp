@@ -1,25 +1,7 @@
 // The Lucerna program: an SDL3 window that runs a game written in Nox.
 // Built with LUCERNA_TEXT_ONLY it has no SDL in it and opens no window:
 // it plays a game in words (--text), and checks, tests and packs one.
-//
-//   lucerna [game] [--frames N] [--store DIR] [--replay PROOF | --proof PROOF | --monkey SEED] [--screens FILE]
-//   lucerna pack FOLDER [FILE.lucerna]
-//   lucerna fuse FILE.lucerna PROGRAM
-//
-// The game is a folder with main.nox in it, that main.nox itself, or a
-// package (pack.hpp); with none named, the package fused to the program
-// if it has one, else main.nox where the program is started.
-//
-// F5 loads the game's scripts again; when a script fails, its error is
-// shown in the window until then.
-//
-// Every run of a game is recorded (script/tape.hpp): a black box in the
-// game's store holds what it began from and everything the game was
-// given. When a script fails, that becomes a proof beside it, and the
-// error screen offers to save it elsewhere. --replay plays a proof again
-// and goes on from where it ends; --proof plays it to its end and quits,
-// failing if the script fails (a test that holds until the bug is fixed).
-// --monkey plays the game by chance (tape.hpp's Monkey) until it fails.
+// What it takes is in options.hpp (kUsage) and docs/cli.md.
 #if !defined(LUCERNA_TEXT_ONLY)
     #include <SDL3/SDL.h>
     #include <SDL3/SDL_main.h>
@@ -55,6 +37,20 @@ class LogBuffer : public std::streambuf {
 };
 #endif
 
+// The game is a folder with main.nox in it, that main.nox itself, or a
+// package (pack.hpp); with none named, the package fused to the program
+// if it has one, else main.nox where the program is started.
+//
+// F5 loads the game's scripts again; when a script fails, its error is
+// shown in the window until then.
+//
+// Every run of a game is recorded (script/tape.hpp): a black box in the
+// game's store holds what it began from and everything the game was
+// given. When a script fails, that becomes a proof beside it, and the
+// error screen offers to save it elsewhere. --replay plays a proof again
+// and goes on from where it ends; --proof plays it to its end and quits,
+// failing if the script fails (a test that holds until the bug is fixed).
+// --monkey plays the game by chance (tape.hpp's Monkey) until it fails.
 int main(int argc, char **argv) {
 #ifdef LUCERNA_APK
     static LogBuffer log;

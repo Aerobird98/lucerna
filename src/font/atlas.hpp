@@ -1,15 +1,6 @@
 // The atlas: every glyph of a pixel font, and every tile, drawn once into a
 // square slot the size of a cell, so that a whole grid is drawn from one
 // texture.
-//
-// A cell is the unit (the font's larger side, or the tiles' side if that is
-// larger) times a whole scale. Each pixel of the font or of a tile becomes
-// a square of whole pixels, centred in the cell: the unit must be a whole
-// multiple of the font's and the tiles' size, which the program checks
-// (fits()). This knows nothing of SDL: what it makes is a plain buffer of
-// RGBA that the program uploads as a texture. Glyphs are white, their alpha
-// the coverage, so that a colour tints them; tiles keep their own colours,
-// which a colour multiplies.
 #pragma once
 
 #include <cstdint>
@@ -21,6 +12,14 @@
 
 namespace lucerna {
 
+// A cell is the unit (the font's larger side, or the tiles' side if that is
+// larger) times a whole scale. Each pixel of the font or of a tile becomes
+// a square of whole pixels, centred in the cell: the unit must be a whole
+// multiple of the font's and the tiles' size, which the program checks
+// (fits()). This knows nothing of SDL: what it makes is a plain buffer of
+// RGBA that the program uploads as a texture. Glyphs are white, their alpha
+// the coverage, so that a colour tints them; tiles keep their own colours,
+// which a colour multiplies.
 class Atlas {
    public:
     // Draws every glyph of [font] and every tile of [tiles], if any, at

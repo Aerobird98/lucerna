@@ -1,28 +1,9 @@
 // turn: the turn-based game loop, after the loop of Bob Nystrom's roguelike
 // Hauberk ("A Turn-Based Game Loop", journal.stuffwithstuff.com). It
 // keeps the time of a game and nothing else: it draws nothing.
-//
-//   import turn;
-//   class Rat is turn.Actor { fun nextAction(self, game) { ... } }
-//   var loop = turn.Loop(game);
-//   loop->add(hero);
-//   screen.run([update = fun(seconds) { loop->update(seconds); }, ...]);
-//
-// - Everything an actor does is an action (the Command pattern): an object
-//   with perform(game, actor) that gives back turn.succeed(), turn.fail(why)
-//   or turn.instead(other), another action to do in its place. Walking into
-//   a door can open it and walking into a monster attack it, so no AI or
-//   key binding has to know. turn.free() is a success that does not end
-//   the actor's turn: it goes again before anyone else.
-// - Actors earn energy at the rate of their speed and spend turn.COST of it
-//   to act, so a fast actor acts more often, in any ratio of speeds.
-// - The loop does not wait for the player: when an actor's nextAction gives
-//   nil, the loop stops and asks again on the next frame. With no actor
-//   that takes orders it runs by itself, a round at each update.
-// - Whatever shows what an action did (a flash, a missile in flight: see
-//   lib/stage.nox) can hold the loop, through `held`. The loop stops after
-//   that action, and the turns go on only when nothing holds it, so the
-//   game's rules never depend on the frame rate.
+
+// Actors earn energy at the rate of their speed and spend turn.COST of it
+// to act, so a fast actor acts more often, in any ratio of speeds.
 
 // The energy an action costs.
 def COST = 12;
@@ -32,6 +13,12 @@ def NORMAL = 12;
 // one costs a turn, so that none can stop time for ever.
 def FREE = 8;
 
+// Everything an actor does is an action (the Command pattern): an object
+// with perform(game, actor) that gives back turn.succeed(), turn.fail(why)
+// or turn.instead(other), another action to do in its place. Walking into
+// a door can open it and walking into a monster attack it, so no AI or
+// key binding has to know. turn.free() is a success that does not end
+// the actor's turn: it goes again before anyone else.
 fun succeed() { return [ok = true, why = nil, instead = nil, free = false]; }
 fun fail(why) { return [ok = false, why = why, instead = nil, free = false]; }
 fun instead(action) { return [ok = true, why = nil, instead = action, free = false]; }
@@ -53,6 +40,22 @@ class Actor {
   fun ordered(self) { return false; }
 }
 
+// The loop, used so:
+//
+//   import turn;
+//   class Rat is turn.Actor { fun nextAction(self, game) { ... } }
+//   var loop = turn.Loop(game);
+//   loop->add(hero);
+//   screen.run([update = fun(seconds) { loop->update(seconds); }, ...]);
+//
+// The loop does not wait for the player: when an actor's nextAction gives
+// nil, the loop stops and asks again on the next frame. With no actor
+// that takes orders it runs by itself, a round at each update.
+//
+// Whatever shows what an action did (a flash, a missile in flight: see
+// lib/stage.nox) can hold the loop, through `held`. The loop stops after
+// that action, and the turns go on only when nothing holds it, so the
+// game's rules never depend on the frame rate.
 class Loop {
   var game;  // Handed to every nextAction and perform.
   var actors = [];

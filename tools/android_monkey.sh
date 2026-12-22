@@ -2,11 +2,8 @@
 # Plays a game by chance (lucerna --monkey) on an Android phone or
 # emulator, through adb: the app APK (built with -Pdebuggable, so its
 # files can be read) is installed, and HOWMANY runs of FRAMES frames are
-# played from the seed FIRST on, each from a fresh store. What a run wrote
-# (the program's output goes to the system's log) is kept in
-# OUT/seed-N.log; a run that fails leaves its proof in OUT/proofs, and the
-# script fails. A run that ends without its last line (the program died)
-# fails too.
+# played from the seed FIRST on, each from a fresh store. A run that
+# fails leaves its proof in OUT/proofs, and the script fails.
 #
 #   tools/android_monkey.sh APK PACKAGE OUT FIRST HOWMANY [FRAMES]
 set -u
@@ -34,6 +31,8 @@ while [ "$runs" -lt "$many" ]; do
     adb shell am force-stop "$package"
     cat "$out/start-$seed.txt"
   done
+  # What a run wrote (the program's output goes to the system's log) is
+  # kept in OUT/seed-N.log.
   log="$out/seed-$seed.log"
   # Until the run's last line, or the program is gone, or 30 minutes.
   end=$(( $(date +%s) + 1800 ))
@@ -48,6 +47,7 @@ while [ "$runs" -lt "$many" ]; do
   adb logcat -d > "$log"
   summary=$(grep -o 'lucerna: [0-9]* frames.*' "$log" | tail -n 1)
   proof=$(grep -o 'lucerna: proof kept in .*' "$log" | tail -n 1 | sed 's/^lucerna: proof kept in //' | tr -d '\r')
+  # A run that ends without its last line (the program died) fails too.
   if [ -z "$summary" ] || [ -n "$proof" ]; then
     failed=$((failed + 1))
     echo "android monkey: seed $seed failed"

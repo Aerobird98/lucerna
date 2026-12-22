@@ -1,14 +1,5 @@
 // What a game controller does, made out of its raw events into the names
-// of keys, so that a game reads it as it reads the keyboard:
-//
-//   - a button going down is its name: "pad_a", "pad_b", "pad_x", "pad_y",
-//     "pad_lb", "pad_rb", "pad_start", "pad_view", "pad_ls", "pad_rs";
-//   - a trigger pulled past half is "pad_lt" or "pad_rt", once;
-//   - the left stick and the D-pad are one of eight directions, "pad_up",
-//     "pad_upright", "pad_right", ... "pad_upleft": when it is taken, and
-//     again and again while it is kept, as a key kept down repeats;
-//   - the right stick the same, as "pad2_up", ... "pad2_upleft".
-//
+// of keys, so that a game reads it as it reads the keyboard.
 // The names are those of an Xbox controller, which SDL makes of the others
 // too. This knows neither SDL nor what a game does with the names.
 #pragma once
@@ -18,6 +9,15 @@
 
 namespace lucerna {
 
+// The names it gives:
+//
+//   - a button going down is its name: "pad_a", "pad_b", "pad_x", "pad_y",
+//     "pad_lb", "pad_rb", "pad_start", "pad_view", "pad_ls", "pad_rs";
+//   - a trigger pulled past half is "pad_lt" or "pad_rt", once;
+//   - the left stick and the D-pad are one of eight directions, "pad_up",
+//     "pad_upright", "pad_right", ... "pad_upleft": when it is taken, and
+//     again and again while it is kept, as a key kept down repeats;
+//   - the right stick the same, as "pad2_up", ... "pad2_upleft".
 class Pad {
    public:
     enum class Button { A,

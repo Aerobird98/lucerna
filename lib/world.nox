@@ -3,26 +3,7 @@
 // rules and its inputs and outputs (the Ports and Adapters pattern): a
 // view, the sounds, a text of the game or a program that plays it reads
 // the world and knows nothing of the rules, and the rules know nothing of
-// them. It has three channels:
-//
-//   state     what there is to know now, by names: layers of cells, the
-//             things on them, and facts of any other kind. The game (or
-//             what perceives for its hero) fills it when something has
-//             changed, and `changes` counts on, so a reader does its work
-//             again only then (the Dirty Flag pattern).
-//   events    what happened, in order (the Event Queue pattern): the game
-//             tells them, `deliver` hands each to every listener (the
-//             Observer pattern).
-//   commands  what a player may ask of the game, each a finished decision
-//             in plain data (the Command pattern): the game describes
-//             them and says which are open now, an input sends one, the
-//             game takes them.
-//
-// A world knows no game: the names are the game's own, and mean nothing
-// here. All it holds but its listeners is plain data, so it can be told
-// apart from another by one number (`hash`) and written as text (`json`).
-// The layers of cells are fields of `rl`, which the engine can read with
-// no copy made.
+// them. Its three channels are state, events and commands (see World).
 
 import rl;
 import json;
@@ -46,6 +27,26 @@ fun digest(text) {
   return out;
 }
 
+// A world has three channels:
+//
+//   state     what there is to know now, by names: layers of cells, the
+//             things on them, and facts of any other kind. The game (or
+//             what perceives for its hero) fills it when something has
+//             changed, and `changes` counts on, so a reader does its work
+//             again only then (the Dirty Flag pattern).
+//   events    what happened, in order (the Event Queue pattern): the game
+//             tells them, `deliver` hands each to every listener (the
+//             Observer pattern).
+//   commands  what a player may ask of the game, each a finished decision
+//             in plain data (the Command pattern): the game describes
+//             them and says which are open now, an input sends one, the
+//             game takes them.
+//
+// A world knows no game: the names are the game's own, and mean nothing
+// here. All it holds but its listeners is plain data, so it can be told
+// apart from another by one number (`hash`) and written as text (`json`).
+// The layers of cells are fields of `rl`, which the engine can read with
+// no copy made.
 class World {
   var width, height;
   var names = [""];    // A name by its number; 0 is nothing.

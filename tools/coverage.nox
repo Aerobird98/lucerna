@@ -4,13 +4,6 @@
 // share of its lines that must run (tools/coverage.txt). Run with Nox:
 //
 //   nox tools/coverage.nox LCOV ROOT [--write]
-//
-// LCOV: the tracefile; ROOT: the sources, where a file named in it with no
-// folder of its own (a package's) is not found and left out, and so are
-// the tests themselves and the engine's own test games. It prints a
-// line for every file and fails if one ran less than it must. --write
-// writes what ran now as what must run from now on (when tests are
-// added, or a change leaves fewer lines that can run).
 import io;
 import os;
 import math;
@@ -20,6 +13,12 @@ def LEAST = "tools/coverage.txt";
 // moves a little when lines are added to it with their tests.
 def SLACK = 0.5;
 
+// LCOV: the tracefile; ROOT: the sources, where a file named in it with no
+// folder of its own (a package's) is not found and left out, and so are
+// the tests themselves and the engine's own test games. It prints a
+// line for every file and fails if one ran less than it must. --write
+// writes what ran now as what must run from now on (when tests are
+// added, or a change leaves fewer lines that can run).
 var lcov = os.args[0];
 var root = os.args[1];
 var writing = #os.args > 2 and os.args[2] == "--write";

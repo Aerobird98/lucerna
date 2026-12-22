@@ -3,16 +3,9 @@
 // `false`...) and runs the game's tests (its *_test.nox files, with
 // `lucerna --test`) against each change. A change no test notices
 // "survives": the tests run its line without looking at what it does.
-// Only lines the tests run are changed (a change to another would only
-// say what the coverage says). Run with Nox:
+// Run with Nox:
 //
 //   nox tools/mutate.nox LUCERNA GAME WORK SECONDS [SEED]
-//
-// LUCERNA: the engine; GAME: the game's folder; WORK: a folder the copy
-// goes in; SECONDS: how long to go on; SEED: which changes, picked by
-// chance among all of them (1 if left out). It prints each change that
-// survived and then a summary, in Markdown. It only reports: it fails
-// only if the tests fail on the game as it is.
 import io;
 import os;
 import math;
@@ -40,6 +33,11 @@ def SWAPS = [
 // (a change can make a loop run for ever).
 def TIMEOUT = 120;
 
+// LUCERNA: the engine; GAME: the game's folder; WORK: a folder the copy
+// goes in; SECONDS: how long to go on; SEED: which changes, picked by
+// chance among all of them (1 if left out). It prints each change that
+// survived and then a summary, in Markdown. It only reports: it fails
+// only if the tests fail on the game as it is.
 var lucerna = os.args[0];
 var game = os.args[1];
 var work = os.args[2];

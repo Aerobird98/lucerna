@@ -2,17 +2,7 @@
 // cell that lights up, a sign that flies along a path, cells that come
 // to be seen one after the other. A Stage plays its effects all at once,
 // frame by frame, and says whether any is still playing, so that a
-// turn-based game can wait for them (turn.Loop's `held` and `waited`):
-//
-//   import stage;
-//   var shown = stage.Stage();
-//   loop.held = fun() { return shown->busy(); };
-//   loop.waited = fun(seconds) { shown->update(seconds); };
-//   ... shown->show(stage.Flash(x, y, "#ff0000", 0.1)); ...   // as things happen
-//   ... shown->draw(nil); ...                                  // after the game's own drawing
-//
-// An effect is any object with update(seconds), which gives false once
-// it is over, and draw(place).
+// turn-based game can wait for them (turn.Loop's `held` and `waited`).
 
 import screen;
 
@@ -98,6 +88,17 @@ class Curtain {
   }
 }
 
+// Plays its effects all at once, for a turn-based game so:
+//
+//   import stage;
+//   var shown = stage.Stage();
+//   loop.held = fun() { return shown->busy(); };
+//   loop.waited = fun(seconds) { shown->update(seconds); };
+//   ... shown->show(stage.Flash(x, y, "#ff0000", 0.1)); ...   // as things happen
+//   ... shown->draw(nil); ...                                  // after the game's own drawing
+//
+// An effect is any object with update(seconds), which gives false once
+// it is over, and draw(place).
 class Stage {
   var effects = [];  // Playing now, all at once.
 
