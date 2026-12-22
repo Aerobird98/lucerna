@@ -1,6 +1,7 @@
 # Your first roguelike
 
-This page builds a small roguelike one step at a time: a hero in a dungeon, a rat that hunts it, a fight, torchlight and a saved game.
+This page builds a small roguelike one step at a time.
+It has a hero in a dungeon, a rat that hunts it, a fight, torchlight and a saved game.
 Each step is a whole game in one file, and under it is what the screen shows after a few keys.
 The steps are in [tests/tutorial](../tests/tutorial), and the tests play every one with those keys, so what you see here is what Lucerna does.
 

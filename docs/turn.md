@@ -1,6 +1,7 @@
 # The turn module
 
-A turn-based game loop: actors take turns by their speed, each turn is an action, and the loop waits while it is held (for effects that play, say).
+A turn-based game loop: actors take turns by their speed, and each turn is an action.
+The loop waits while it is held (for effects that play, say).
 It keeps the time of a game and draws nothing.
 It is the game loop of Bob Nystrom's roguelike Hauberk ([A Turn-Based Game Loop](https://journal.stuffwithstuff.com/2014/07/15/a-turn-based-game-loop/)), written in Nox ([lib/turn.nox](../lib/turn.nox)).
 `games/avernus` uses it.
@@ -76,7 +77,8 @@ A loop in which no actor takes orders has nobody to wait for: it runs by itself,
 What shows an action may need time for it: a missile in flight, a flash.
 The loop draws nothing itself, but it waits for whoever does.
 While `loop.held()` gives true, no turn runs, and `loop.waited(seconds)` is called at each `update` instead.
-The loop stops after the action that left it held and goes on when it is let go, so the rules never depend on the frame rate.
+The loop stops after the action that left it held and goes on when it is let go.
+So the rules never depend on the frame rate.
 
 The effects themselves are in the [stage](stage.md) module:
 

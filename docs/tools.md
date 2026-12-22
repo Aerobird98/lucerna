@@ -40,7 +40,9 @@ The same findings, and syntax errors, show in VS Code as you type.
 That takes the Nox extension (`nox-vscode.vsix` of the Nox release, see [editors](https://github.com/Aerobird98/nox/blob/master/editors/README.md)) and the `nox` command of Nox 0.75.0 or later.
 So do the help on a name, completion, going to where a name is declared, its uses and renaming it.
 
-Tell the extension, in the settings of the workspace (`.vscode/settings.json`), where `nox` is, which modules the engine provides, the pages of `docs/` that describe them, and the folder of the engine's modules written in Nox (`lib`, where `turn` is):
+Tell the extension four things in the settings of the workspace (`.vscode/settings.json`).
+They are where `nox` is, which modules the engine provides, and the pages of `docs/` that describe them.
+The fourth is the folder of the engine's modules written in Nox (`lib`, where `turn` is):
 
 ```json
 {

@@ -15,15 +15,20 @@ For whoever changes the engine itself: what `ctest` runs, the sanitizers and fuz
   `click x y button` and `hover x y` lines are the mouse.
   Its grid must then match `name.grid`, and its error `name.error`, if there is one.
 - The steps of [the tutorial](tutorial.md), in `tests/tutorial`, the same way; `tutorial` (`tools/tutorial.py`) checks that the page shows them as they are.
-- The smoke tests (`tests/smoke`): they open the window with no display and run a few frames of Avernus, of a game with a font of its own and of the small game of the README.
-- The tests of the engine's library (`tests/lib/`) and of each game (`*_test.nox`), the proofs and the old saved games in a game's `tests` folder, and `lucerna check` on Avernus.
+- The smoke tests (`tests/smoke`) open the window with no display and run a few frames of three games.
+  Those are Avernus, a game with a font of its own and the small game of the README.
+- The tests of the engine's library (`tests/lib/`) and of each game (`*_test.nox`).
+- The proofs and the old saved games in a game's `tests` folder.
+- `lucerna check` on Avernus.
 
 How a game's own tests are written and run is in [tools](tools.md#tests).
 
 ## Sanitizers, clang-tidy and fuzzing
 
 `cmake -B build-asan -DLUCERNA_SANITIZE=ON` (GCC or Clang) builds the engine and Nox with AddressSanitizer and UndefinedBehaviorSanitizer.
-Memory used wrongly (out of bounds, after it was freed, leaked) and undefined behaviour (an integer that overflows, a bad shift or cast) stop the run where they happen, with the C++ stack.
+Memory used wrongly (out of bounds, after it was freed, leaked) stops the run where it happens, with the C++ stack.
+So does undefined behaviour (an integer that overflows, a bad shift or cast).
+
 It runs about three times slower.
 The checks of every change run the tests and one of the monkey's seeds so.
 A proof of a crash (see [proofs](proofs.md)) played with such a build says what the crash was.

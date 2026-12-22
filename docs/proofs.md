@@ -8,7 +8,9 @@ A proof is how a failure seen once becomes a test that runs on every change.
 
 While a game runs, the engine writes down everything the game is given.
 That is the size of the window, the keys, the pointer, F5, and how long each frame took.
-Together with the game's files in [the store](store.md) as the run began and the seed of `rl.rng()` made without one, that is the whole of what the game saw.
+
+Add the game's files in [the store](store.md) as the run began and the seed of `rl.rng()` made without one.
+That is the whole of what the game saw.
 A game's scripts can see nothing else, so the same tape plays the same game.
 It goes into `.box` in the store as the game runs and is removed when the game quits as it should.
 
@@ -60,7 +62,14 @@ Then it is time to write the failure as a test in Nox, as a game's other tests a
 lucerna GAME --monkey SEED [--frames N]
 ```
 
-plays the game with nothing that knows it: about every fourth frame a key games commonly read (letters, digits, arrows, the keypad, enter, escape, space, ...), the pointer on a cell of the grid, or now and then a display of another size, density and kind (a window, a phone), each frame 1/60 of a second, as fast as it can.
+plays the game with nothing that knows it.
+About every fourth frame it gives one of three things:
+
+- a key games commonly read (letters, digits, arrows, the keypad, enter, escape, space, ...),
+- the pointer on a cell of the grid,
+- now and then, a display of another size, density and kind (a window, a phone).
+
+Each frame is 1/60 of a second, and the run goes as fast as it can.
 The same seed is the same run, and its seed of `rl.rng()` is the seed too.
 It is recorded like any run, so where the game fails, it stops with status 1 and its proof says where.
 A game that checks what must hold of it as it goes (Avernus's `core/invariants.nox`) is found out where it breaks, not where it is noticed.
@@ -91,7 +100,8 @@ A proof found is an artifact of the run.
 A run for a test ends by saying what it showed, every frame's screen carried into one number (`lucerna: 6000 frames, screens 793e1128fa47297d`).
 `monkey.sh` writes it for each seed in `OUT/screens.txt`.
 The checks play the same seeds on Linux, Windows, macOS and with the sanitizers, and fail if one seed showed otherwise anywhere.
-A game that plays otherwise on another system (a sum of floating point numbers, something undefined in C++) would make a proof from the phone play otherwise on the PC.
+A game may play otherwise on another system (a sum of floating point numbers, something undefined in C++).
+Then a proof from the phone would play otherwise on the PC.
 
 `--screens FILE` writes that number after every frame and the screen's text and colours whenever it changed.
 `monkey.sh` keeps it as `OUT/seed-N.screens`, and when a seed differs, the check shows where the files part.
