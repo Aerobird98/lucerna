@@ -18,7 +18,13 @@ lucerna pack FOLDER [FILE.lucerna]
 ```
 
 writes the game of the folder as one file, named after the folder if no name is given (`games/avernus` gives `avernus.lucerna`).
-Everything under the folder goes in but what begins with a dot, the folders `tools` and `art` at its top, which is where a game keeps what it is made and measured with and what its pictures and sounds are made with, and its tests (the folder `tests`, with its [proofs](proofs.md) and saved games, and files named `*_test.nox`, see `lucerna --test`).
+Everything under the folder goes in, with three exceptions:
+
+- What begins with a dot.
+- The folders `tools` and `art` at its top.
+  A game keeps there what it is made and measured with, and what its pictures and sounds are made with.
+- Its tests: the folder `tests`, with its [proofs](proofs.md) and saved games, and files named `*_test.nox` (see `lucerna --test`).
+
 The same folder gives the same file, byte for byte.
 
 A package is a zip archive with `main.nox` at its root, so any zip tool can open one or make one:

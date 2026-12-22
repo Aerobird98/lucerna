@@ -1,6 +1,7 @@
 # The stage module
 
-What plays over the grid for a moment to show what happened: a cell that lights up, a sign that flies along a path, cells that come to be seen one after the other ([lib/stage.nox](../lib/stage.nox)).
+What plays over the grid for a moment to show what happened ([lib/stage.nox](../lib/stage.nox)).
+That is a cell that lights up, a sign that flies along a path, or cells that come to be seen one after the other.
 A stage plays its effects all at once, frame by frame, and says whether any is still playing.
 So a turn-based game can wait for them ([turn](turn.md#the-hold)).
 
@@ -31,7 +32,8 @@ shown->draw(nil);
 | `shown.effects` | The effects playing. |
 
 Without a `place` (`nil`), an effect's cells are screen cells.
-With one, a `fun(x, y)`, they are cells of the level, and `place` gives the screen cell each is shown on, or `nil` when it is not shown.
+With one, a `fun(x, y)`, they are cells of the level.
+`place` gives the screen cell each is shown on, or `nil` when it is not shown.
 Then an effect stays where it belongs while the view moves or the grid is laid out anew.
 
 ## The effects

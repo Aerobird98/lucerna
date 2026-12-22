@@ -6,7 +6,8 @@ The script opens the screen, sets up its world, and hands the engine the functio
 Everything the game is, its rules and its turns and what it shows, is that script.
 The engine gives it a grid to draw on, the keys and the pointer, and the algorithms that would be slow in a script.
 
-[Your first roguelike](tutorial.md) builds such a game step by step, from a window with an `@` in it to a dungeon with torches, a rat and a saved game.
+[Your first roguelike](tutorial.md) builds such a game step by step.
+It starts from a window with an `@` in it and ends with a dungeon with torches, a rat and a saved game.
 The [README](../README.md#a-taste) shows a whole game in one file (`tests/smoke/lantern.nox`).
 
 ## The modules
@@ -57,6 +58,7 @@ So a game can bring its own `turn.nox` in their place.
 Lucerna keeps to one rule, and its example game with it.
 C++ holds the algorithms, which are fast, dependable and know nothing of any game.
 Nox holds the game, its rules, formulas and behaviour.
+
 What there is in the game (its monsters, items, rooms and numbers) is data in the scripts.
 It can be changed and added to without touching the rules.
 [Avernus](../games/avernus/README.md) is a whole game built that way, to read and to take from.

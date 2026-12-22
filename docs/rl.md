@@ -168,11 +168,17 @@ for room in made.rooms {
 ```
 
 In the rows `.` is floor, `#` is rock, and any other character is a mark: floor, or rock if it is one of `solid`.
-The engine gives a mark no meaning; it puts the plan down turned and mirrored any of the eight ways and reports where each mark came to lie (`room.marks`, `[x, y, character]`) and which plan the room is (`room.plan`, its place in the list), so that the game can make a torch, water or a treasure of it.
+The engine gives a mark no meaning.
+It puts the plan down turned and mirrored any of the eight ways.
+It reports where each mark came to lie (`room.marks`, `[x, y, character]`) and which plan the room is (`room.plan`, its place in the list).
+So the game can make a torch, water or a treasure of it.
+
 `weight` (1) says how often a plan is picked next to the others.
 
 A plan has an odd width and height, from 3 to 63.
-Its floor must be of one piece, with the middle of the plan a part of it, and reach each of the four sides at an even row or column counted from 0: that is where doors can lead on.
+Its floor must be of one piece, with the middle of the plan a part of it.
+It must reach each of the four sides at an even row or column counted from 0: that is where doors can lead on.
+
 A plan that does not is an error that names it.
 Nothing of a plan is filled in as a dead end.
 [games/avernus/core/rooms.nox](../games/avernus/core/rooms.nox) is such a list.
@@ -195,6 +201,7 @@ var made = rl.dungeon(81, 41, dice, [
 With any quarters, every room is tried in one of them (the larger the quarter, the more of the tries) and lies wholly in it.
 `room.quarter` is its place in the list.
 A quarter may set `roomSize`, `caves`, `planned` and `winding` (the corridors that run in it); what it leaves out is as the level has it.
+
 A quarter with a `group` draws only the plans of that `group` (a string a plan may have) and those with none.
 Corridors and doors join the quarters as they join rooms, so the level is still of one piece.
 The quarters should cover the level between them: where none lies, no room is tried.

@@ -2,7 +2,9 @@
 
 The grid the game draws on, and what comes in from the player.
 The grid is drawn in a pixel font: SDL's built-in 8x8 ASCII font, or one the game brings as a PNG picture.
-Cells are square, each glyph in the middle of its cell, and every pixel of the font is drawn as a whole square of screen pixels, so the font stays sharp at any size.
+Cells are square, each glyph in the middle of its cell.
+Every pixel of the font is drawn as a whole square of screen pixels, so the font stays sharp at any size.
+
 A game may also bring tiles, pictures a cell in size, animated or not.
 They go into the same atlas as the font, so text and pictures are drawn alike.
 
@@ -75,7 +77,7 @@ A colour is `"#rrggbb"`, `"#rgb"` or a number `0xrrggbb`.
 A colour left out (or `nil`) keeps the one the cell has, so a glyph can be put on a background painted before.
 
 In play, anything drawn outside the grid is cut off.
-In a checking run (`--frames`, `--proof`, `--monkey`, see [proofs](proofs.md)) what is likely a mistake is an error of kind `"screen"`, at the line that drew it:
+In a checking run (`--frames`, `--proof`, `--monkey`, see [proofs](proofs.md)) a likely mistake is an error of kind `"screen"`, at the line that drew it:
 
 - anything written outside the grid;
 - text drawn over other text in the same frame, without a background of its own.
@@ -135,9 +137,14 @@ With a field `mask`, only cells where it is not 0 are tinted.
 ## The pointer
 
 A mouse and a finger are one pointer.
-The left button, or a finger, clicks when it is let go on the cell it went down on, or one next to it (a finger trembles, and cells are small): the click is on the cell it went down on.
+The left button, or a finger, clicks when it is let go on the cell it went down on, or one next to it.
+A finger trembles, and cells are small.
+The click is on the cell it went down on.
 Kept down there for 0.4 seconds it is a `hold` instead.
-Moved farther while down, it is a `drag` when it is let go, from the cell it went down on to the one it is let go on (a swipe, or a drag and drop); neither clicks.
+
+Moved farther while down, it is a `drag` when it is let go (a swipe, or a drag and drop).
+The drag goes from the cell it went down on to the one it is let go on.
+Neither clicks.
 The other buttons click as they go down.
 A finger that is lifted leaves the grid: `hover(nil, nil)`.
 
@@ -147,7 +154,10 @@ Key names are SDL's in lower case, with spaces as underscores: `a`, `up`, `escap
 `ctrl+`, `alt+` and `shift+` come first while those keys are held.
 
 A key is named by what it writes, so on a German keyboard the key right of `t` is `z`.
-A game that binds a key for where it is (`w`, `a`, `s`, `d` to move) asks for its place: `screen.placeOf(name)` is the name of the key a US keyboard has there (`"y"` for that `z`), and `screen.keyAt(place)` is the other way, for showing the player which key to press.
+A game that binds a key for where it is (`w`, `a`, `s`, `d` to move) asks for its place.
+`screen.placeOf(name)` is the name of the key a US keyboard has there (`"y"` for that `z`).
+`screen.keyAt(place)` is the other way, for showing the player which key to press.
+
 Both keep what is held in front (`shift+z` is at `shift+y`).
 The keyboard is part of a [proof](proofs.md), so a run plays again the same on another one.
 
@@ -156,11 +166,14 @@ The keyboard is part of a [proof](proofs.md), so a run plays again the same on a
 A game controller presses keys too, named as on an Xbox controller, which SDL makes of the others.
 A button is a key as it goes down: `pad_a`, `pad_b`, `pad_x`, `pad_y`, `pad_lb`, `pad_rb`, `pad_start`, `pad_view`, `pad_ls` and `pad_rs` (the sticks pressed).
 A trigger pulled past half is `pad_lt` or `pad_rt`.
-The left stick and the D-pad are one of eight directions, `pad_up`, `pad_upright`, `pad_right`, `pad_downright`, `pad_down`, `pad_downleft`, `pad_left`, `pad_upleft`: once when taken, and again and again while kept, as a key kept down repeats.
+
+The left stick and the D-pad are one of eight directions: `pad_up`, `pad_upright`, `pad_right`, `pad_downright`, `pad_down`, `pad_downleft`, `pad_left`, `pad_upleft`.
+A direction comes once when taken, and again and again while kept, as a key kept down repeats.
 The right stick is the same as `pad2_up` and so on.
 What the keys do is the game's.
 
-Before the first key of a controller, and whenever one of another kind takes over, comes a key that says what its buttons are marked with: `pad_kind_xbox`, `pad_kind_playstation` or `pad_kind_nintendo` (any other kind counts as Xbox).
+A key that says what a controller's buttons are marked with comes before its first key, and whenever one of another kind takes over.
+It is `pad_kind_xbox`, `pad_kind_playstation` or `pad_kind_nintendo` (any other kind counts as Xbox).
 The names of the buttons stay those of their places: `pad_a` is the lower button of the four on every controller.
 
 ## Fonts
@@ -194,7 +207,11 @@ screen.put(x, y, screen.tile(5), "#ffffff");
 
 ## Sheets
 
-A sheet is the font and the tiles in one picture, so that all a game draws with is in one place: 16 square cells wide, its first 16 rows the glyphs of a font and every row after them tiles, numbered from 0 (the sheet's first row of tiles is tiles 0 to 15).
+A sheet is the font and the tiles in one picture, so that all a game draws with is in one place.
+It is 16 square cells wide.
+Its first 16 rows are the glyphs of a font and every row after them is tiles.
+Tiles are numbered from 0 (the sheet's first row of tiles is tiles 0 to 15).
+
 `screen.open([sheet = "sheet.png"])` takes it in place of `font` and `tiles`.
 To start one from the built-in font,
 

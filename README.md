@@ -8,12 +8,15 @@ Lucerna is a small roguelike engine: a grid of glyphs and tiles drawn with SDL3,
 - **The game is a script.** – Rules, turns, monsters, screens: all of it is Nox, loaded again with F5 while the window stays open.
   The engine has no game mechanics in it.
 
-- **The engine is the fast part.** – Field of view, coloured light, Dijkstra maps, paths, level generation and seeded random numbers are C++, called from the script.
+- **The engine is the fast part.** – Field of view, coloured light, Dijkstra maps, paths, level generation and seeded random numbers are C++.
+  The script only calls them.
 
-- **One grid, one atlas.** – Square cells, a pixel font that stays sharp at any size, and tiles in the same picture as the font, animated or not.
+- **One grid, one atlas.** – Square cells and a pixel font that stays sharp at any size.
+  The tiles are in the same picture as the font, animated or not.
   Text and pictures are drawn alike.
 
-- **Keys, mouse, finger, controller.** – One pointer for a mouse and a finger, keys by name, and a controller that presses keys too, so a game is played with whatever is at hand.
+- **Keys, mouse, finger, controller.** – One pointer for a mouse and a finger, keys by name, and a controller that presses keys too.
+  So a game is played with whatever is at hand.
 
 - **It comes with a whole game.** – [Avernus](games/avernus/README.md), a roguelike after Brogue and Hauberk, is there to play, to read and to take from.
 
@@ -77,7 +80,9 @@ ctest --test-dir build                  # runs the tests
 ```
 
 Windows and Android are in [Building](docs/building.md), and the options in [The lucerna command](docs/cli.md).
-The newest master is built for you in the [latest][] prerelease: the engine by itself for Windows, Linux and Android, Avernus as a [package](docs/package.md) any engine runs, and Avernus as a program of its own for Windows, Linux and Android.
+The newest master is built for you in the [latest][] prerelease.
+It holds the engine by itself for Windows, Linux and Android, and Avernus as a [package](docs/package.md) any engine runs.
+It also holds Avernus as a program of its own for Windows, Linux and Android.
 
 ## Documentation
 
@@ -112,18 +117,28 @@ Working on a game, and on the engine:
 
 ## Avernus
 
-The example game is a roguelike of eight levels: monsters that hunt in packs, flee and come back, pick things up and use them; potions, scrolls, staffs and wands not known until tried; moves learned by watching; gas, fire and water that spread; light and dark.
+The example game is a roguelike of eight levels.
+
+- Monsters hunt in packs, flee and come back, pick things up and use them.
+- Potions, scrolls, staffs and wands are not known until tried.
+- Moves are learned by watching.
+- Gas, fire and water spread, and there is light and dark.
+
 The hero and the monsters live by the same rules, and an auto pilot can play for the hero, as in Brogue.
 
-It is played with keys, a mouse, a finger or a controller, and it is all data and script: a new monster is an entry in a list.
+It is played with keys, a mouse, a finger or a controller.
+It is all data and script: a new monster is an entry in a list.
 [Its own README](games/avernus/README.md) has the rest.
 
 ## Origin
 
 Lucerna is Latin for a lamp.
-It started in 2026 as a way to put [Nox][] to work on the kind of game its author likes best, with [Brogue][] as the one to look up to.
+It started in 2026 as a way to put [Nox][] to work on the kind of game its author likes best.
+[Brogue][] is the one it looks up to.
 
-It owes its shape to [Bob Nystrom][]: the levels are his [Rooms and Mazes][], the turns are the game loop of [Hauberk][], and the way a game is put together follows [Game Programming Patterns][].
+It owes its shape to [Bob Nystrom][].
+The levels are his [Rooms and Mazes][] and the turns are the game loop of [Hauberk][].
+The way a game is put together follows [Game Programming Patterns][].
 Lakes, machines, runics, safety maps and the pilots come from [Brogue][] by Brian Walker.
 
 ## Contributing
