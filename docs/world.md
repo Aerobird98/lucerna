@@ -1,11 +1,9 @@
 # The world module
 
-What a game says of itself to whatever shows it, and what those who play it
-say back ([lib/world.nox](../lib/world.nox)). It is the one boundary
-between a game's rules and its inputs and outputs (the Ports and Adapters
-pattern). A view, the sounds, a text of the game or a program that plays it
-reads the world and knows nothing of the rules. The rules know nothing of
-them.
+What a game says of itself to whatever shows it, and what those who play it say back ([lib/world.nox](../lib/world.nox)).
+It is the one boundary between a game's rules and its inputs and outputs (the Ports and Adapters pattern).
+A view, the sounds, a text of the game or a program that plays it reads the world and knows nothing of the rules.
+The rules know nothing of them.
 
 ```
 import world;
@@ -27,17 +25,17 @@ if w.changes != seen { ...; seen = w.changes; }   // draw anew only then
 w->send("move", ["e"]);
 ```
 
-A world knows no game. The names (`"tiles"`, `"wall"`, `"hit"`, `"move"`)
-are the game's own and mean nothing to the module. All a world holds but
-its listeners is plain data: numbers, strings, lists and maps.
+A world knows no game.
+The names (`"tiles"`, `"wall"`, `"hit"`, `"move"`) are the game's own and mean nothing to the module.
+All a world holds but its listeners is plain data: numbers, strings, lists and maps.
 
 It has three channels: the state, the events and the commands.
 
 ## The state
 
-What there is to know now. The game, or the part of it that perceives for
-its hero, fills the state when something has changed. A reader does its
-work again only when `changes` has moved (the Dirty Flag pattern).
+What there is to know now.
+The game, or the part of it that perceives for its hero, fills the state when something has changed.
+A reader does its work again only when `changes` has moved (the Dirty Flag pattern).
 
 | Name | What it is |
 | --- | --- |
@@ -55,10 +53,9 @@ work again only when `changes` has moved (the Dirty Flag pattern).
 | `w.changes` | How many times the state began anew. |
 | `w->read(name, make)` | What a reader makes of the state (`make(w)`), made once and kept under the name until the state begins anew: for what is read every frame and costs to make, such as the facts put into the words of a language. |
 
-A layer holds numbers. A name put on a cell is kept as its number, so the
-engine can read a layer with no copy made. A layer may also hold numbers
-of the game's own, such as how much light falls on a cell: set them on the
-field itself (`w->layer("light")->set(x, y, 7)`).
+A layer holds numbers.
+A name put on a cell is kept as its number, so the engine can read a layer with no copy made.
+A layer may also hold numbers of the game's own, such as how much light falls on a cell: set them on the field itself (`w->layer("light")->set(x, y, 7)`).
 
 | Name | What it is |
 | --- | --- |
@@ -68,8 +65,9 @@ field itself (`w->layer("light")->set(x, y, 7)`).
 
 ## The events
 
-What happened, in order (the Event Queue pattern). The game tells them as
-they happen. `deliver` hands each to every listener (the Observer pattern).
+What happened, in order (the Event Queue pattern).
+The game tells them as they happen.
+`deliver` hands each to every listener (the Observer pattern).
 
 | Name | What it is |
 | --- | --- |
@@ -79,8 +77,7 @@ they happen. `deliver` hands each to every listener (the Observer pattern).
 | `w.events` | The events told and not yet delivered. |
 
 An output that still shows what happened may ask the game to wait for it.
-One that shows nothing in time, such as a text or a game played unwatched,
-never asks.
+One that shows nothing in time, such as a text or a game played unwatched, never asks.
 
 | Name | What it is |
 | --- | --- |
@@ -90,10 +87,11 @@ never asks.
 
 ## The commands
 
-What a player may ask of the game, each a finished decision in plain data
-(the Command pattern). The game describes its commands once and says which
-are open now. An input sends one. The game takes them. So a key, a tap, a
-line of text and a recorded game all reach the rules the same way.
+What a player may ask of the game, each a finished decision in plain data (the Command pattern).
+The game describes its commands once and says which are open now.
+An input sends one.
+The game takes them.
+So a key, a tap, a line of text and a recorded game all reach the rules the same way.
 
 | Name | What it is |
 | --- | --- |
@@ -103,8 +101,7 @@ line of text and a recorded game all reach the rules the same way.
 | `w->take()` | The commands sent so far, oldest first, each `[name, values]` by name. They are forgotten. |
 | `w.commands` | The commands by name, each with `params` and `open`. |
 
-Whether the values make sense (a direction that is one, a cell on the
-level) is for the game to say when it takes the command.
+Whether the values make sense (a direction that is one, a cell on the level) is for the game to say when it takes the command.
 
 ## The whole of it
 
@@ -115,5 +112,4 @@ level) is for the game to say when it takes the command.
 | `w->hash()` | Eight hex digits of the world. Two worlds that say the same have the same. |
 | `world.digest(text)` | The FNV-1a hash of a string, as eight hex digits. |
 
-The listeners are no part of the data: who listens changes nothing of what
-the world says.
+The listeners are no part of the data: who listens changes nothing of what the world says.

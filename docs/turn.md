@@ -1,10 +1,9 @@
 # The turn module
 
-A turn-based game loop: actors take turns by their speed, each turn is an
-action, and the loop waits while it is held (for effects that play, say).
-It keeps the time of a game and draws nothing. It is the game loop of Bob
-Nystrom's roguelike Hauberk ([A Turn-Based Game Loop](https://journal.stuffwithstuff.com/2014/07/15/a-turn-based-game-loop/)),
-written in Nox ([lib/turn.nox](../lib/turn.nox)). `games/avernus` uses it.
+A turn-based game loop: actors take turns by their speed, each turn is an action, and the loop waits while it is held (for effects that play, say).
+It keeps the time of a game and draws nothing.
+It is the game loop of Bob Nystrom's roguelike Hauberk ([A Turn-Based Game Loop](https://journal.stuffwithstuff.com/2014/07/15/a-turn-based-game-loop/)), written in Nox ([lib/turn.nox](../lib/turn.nox)).
+`games/avernus` uses it.
 
 ```
 import turn;
@@ -25,8 +24,8 @@ screen.run([
 
 ## Actors
 
-An actor is a `turn.Actor`. It earns its `speed` in `energy` every round,
-and acts when it has `turn.COST`.
+An actor is a `turn.Actor`.
+It earns its `speed` in `energy` every round, and acts when it has `turn.COST`.
 
 | Name | What it is |
 | --- | --- |
@@ -39,8 +38,7 @@ and acts when it has `turn.COST`.
 
 ## Actions
 
-An action is any object with `perform(game, actor)`, which gives back one
-of these:
+An action is any object with `perform(game, actor)`, which gives back one of these:
 
 | Name | What it means |
 | --- | --- |
@@ -70,18 +68,15 @@ of these:
 | `loop.held` | A `fun()` that says whether something asks the loop to wait (see [The hold](#the-hold)). |
 | `loop.waited` | A `fun(seconds)`, called at each `update` the loop waited, with the time gone by. |
 
-An actor of ordinary speed acts once a round. A loop in which no actor
-takes orders has nobody to wait for: it runs by itself, one round at each
-`update`.
+An actor of ordinary speed acts once a round.
+A loop in which no actor takes orders has nobody to wait for: it runs by itself, one round at each `update`.
 
 ## The hold
 
 What shows an action may need time for it: a missile in flight, a flash.
-The loop draws nothing itself, but it waits for whoever does. While
-`loop.held()` gives true, no turn runs, and `loop.waited(seconds)` is
-called at each `update` instead. The loop stops after the action that left
-it held and goes on when it is let go, so the rules never depend on the
-frame rate.
+The loop draws nothing itself, but it waits for whoever does.
+While `loop.held()` gives true, no turn runs, and `loop.waited(seconds)` is called at each `update` instead.
+The loop stops after the action that left it held and goes on when it is let go, so the rules never depend on the frame rate.
 
 The effects themselves are in the [stage](stage.md) module:
 
@@ -93,10 +88,7 @@ loop.waited = fun(seconds) { shown->update(seconds); };
 
 ## Snapshots
 
-Nox's `clone` and `serial` cannot copy the fiber the turns run in, nor
-functions. Before a snapshot, `loop->detach()` lets go of the fiber,
-`onFail`, `onAct`, `onRound`, `held` and `waited`; the loop then stands
-still.
-`loop->restart()` goes on from the actor whose turn it was
-(`loop.current`). Give the restarted loop its `onFail`, `onAct`,
-`onRound` and `place` again.
+Nox's `clone` and `serial` cannot copy the fiber the turns run in, nor functions.
+Before a snapshot, `loop->detach()` lets go of the fiber, `onFail`, `onAct`, `onRound`, `held` and `waited`; the loop then stands still.
+`loop->restart()` goes on from the actor whose turn it was (`loop.current`).
+Give the restarted loop its `onFail`, `onAct`, `onRound` and `place` again.

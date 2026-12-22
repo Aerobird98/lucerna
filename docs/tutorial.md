@@ -1,28 +1,21 @@
 # Your first roguelike
 
-This page builds a small roguelike one step at a time: a hero in a
-dungeon, a rat that hunts it, a fight, torchlight and a saved game. Each
-step is a whole game in one file, and under it is what the screen shows
-after a few keys. The steps are in [tests/tutorial](../tests/tutorial),
-and the tests play every one with those keys, so what you see here is
-what Lucerna does.
+This page builds a small roguelike one step at a time: a hero in a dungeon, a rat that hunts it, a fight, torchlight and a saved game.
+Each step is a whole game in one file, and under it is what the screen shows after a few keys.
+The steps are in [tests/tutorial](../tests/tutorial), and the tests play every one with those keys, so what you see here is what Lucerna does.
 
-You need the `lucerna` program: build it (see
-[Building and running](building.md)), or take it from the
-[latest](https://github.com/Aerobird98/lucerna/releases/tag/latest)
-prerelease. The scripts are written in [Nox](https://github.com/Aerobird98/nox);
-its own [first hour](https://github.com/Aerobird98/nox/blob/master/docs/tutorial.md)
-teaches the language.
+You need the `lucerna` program: build it (see [Building](building.md)), or take it from the [latest](https://github.com/Aerobird98/lucerna/releases/tag/latest) prerelease.
+The scripts are written in [Nox](https://github.com/Aerobird98/nox); its own [first hour](https://github.com/Aerobird98/nox/blob/master/docs/tutorial.md) teaches the language.
 
-Run a step with `lucerna tests/tutorial/1_hello.nox`. Better still, copy
-it into a folder of your own as `main.nox` and run `lucerna` there. While
-it runs, save the file and the game loads again: change a colour, save,
-and see it at once.
+Run a step with `lucerna tests/tutorial/1_hello.nox`.
+Better still, copy it into a folder of your own as `main.nox` and run `lucerna` there.
+While it runs, save the file and the game loads again: change a colour, save, and see it at once.
 
 ## 1. A window and a hero
 
-A game is a script. It opens the screen, then hands the engine the
-functions to call from then on. `draw` is called every frame.
+A game is a script.
+It opens the screen, then hands the engine the functions to call from then on.
+`draw` is called every frame.
 
 ```nox
 // tests/tutorial/1_hello.nox
@@ -39,8 +32,8 @@ screen.run([
 ]);
 ```
 
-The screen is a grid of cells, counted from 0 at the top left. `put`
-writes one character, `print` a line of them, each in a colour.
+The screen is a grid of cells, counted from 0 at the top left.
+`put` writes one character, `print` a line of them, each in a colour.
 
 ```
 
@@ -51,8 +44,8 @@ writes one character, `print` a line of them, each in a colour.
 
 ## 2. Moving
 
-`key` is called with the name of each key pressed: `"up"`, `"a"`,
-`"enter"`. A map turns the arrows into steps.
+`key` is called with the name of each key pressed: `"up"`, `"a"`, `"enter"`.
+A map turns the arrows into steps.
 
 ```nox
 // tests/tutorial/2_moving.nox
@@ -91,8 +84,9 @@ After right, right, right and down:
 ## 3. Walls and sight
 
 The `rl` module holds the algorithms a roguelike needs, written in C++.
-A field is a number for every cell: here 1 for a wall. `rl.fov` gives
-the field of what can be seen from a cell. Only that is drawn.
+A field is a number for every cell: here 1 for a wall.
+`rl.fov` gives the field of what can be seen from a cell.
+Only that is drawn.
 
 ```nox
 // tests/tutorial/3_sight.nox
@@ -139,8 +133,7 @@ screen.run([
 ]);
 ```
 
-After three steps right, the wall across the room hides what is behind
-it:
+After three steps right, the wall across the room hides what is behind it:
 
 ```
 #############
@@ -156,10 +149,9 @@ it:
 
 ## 4. A dungeon
 
-`rl.dungeon` makes a level of rooms and corridors. The same seed always
-makes the same level, so this one is the same every time it runs. A
-second field, `known`, remembers what the hero has seen: it stays on the
-map, darker.
+`rl.dungeon` makes a level of rooms and corridors.
+The same seed always makes the same level, so this one is the same every time it runs.
+A second field, `known`, remembers what the hero has seen: it stays on the map, darker.
 
 ```nox
 // tests/tutorial/4_dungeon.nox
@@ -230,12 +222,11 @@ After a walk out of the first room:
 
 ## 5. A rat, and turns
 
-Now the dungeon gets a rat, and with it time. The `turn` module runs the
-turns: every creature is a `turn.Actor` that earns its `speed` in energy
-and acts when it has enough. Its `nextAction` gives an action, an object
-with `perform`. The hero gives the player's orders and waits for a key;
-the rat walks down a Dijkstra map towards the hero. Its speed is half the
-hero's, so it moves every second turn.
+Now the dungeon gets a rat, and with it time.
+The `turn` module runs the turns: every creature is a `turn.Actor` that earns its `speed` in energy and acts when it has enough.
+Its `nextAction` gives an action, an object with `perform`.
+The hero gives the player's orders and waits for a key; the rat walks down a Dijkstra map towards the hero.
+Its speed is half the hero's, so it moves every second turn.
 
 ```nox
 // tests/tutorial/5_turns.nox
@@ -376,9 +367,9 @@ screen.run([
 ]);
 ```
 
-Hero and rat move by the same `Walk`. That is the shape of a roguelike
-in Lucerna: one set of rules for everyone, and a loop that asks each
-creature in turn. After ten steps the rat has come to meet the hero:
+Hero and rat move by the same `Walk`.
+That is the shape of a roguelike in Lucerna: one set of rules for everyone, and a loop that asks each creature in turn.
+After ten steps the rat has come to meet the hero:
 
 ```
             ###########
@@ -396,10 +387,9 @@ creature in turn. After ten steps the rat has come to meet the hero:
 
 ## 6. Fighting
 
-Walking into someone attacks it: `Walk` gives back `turn.instead`, and
-the loop performs the `Attack` in its place. Creatures get `hp`, and
-`alive()` takes a dead one out of the loop. A line under the map tells
-what happened.
+Walking into someone attacks it: `Walk` gives back `turn.instead`, and the loop performs the `Attack` in its place.
+Creatures get `hp`, and `alive()` takes a dead one out of the loop.
+A line under the map tells what happened.
 
 ```nox
 // tests/tutorial/6_fighting.nox, in part
@@ -497,11 +487,11 @@ You killed the rat.
 
 ## 7. Light
 
-A torch hangs over every room, and the hero carries a lamp. `rl.light`
-spreads coloured light from each, stopped by walls. `rl.fov` with that
-light sees far only what is lit. `screen.shade` then tints every cell by
-the light that falls on it. Drawing has grown, so it moves into a
-function of its own.
+A torch hangs over every room, and the hero carries a lamp.
+`rl.light` spreads coloured light from each, stopped by walls.
+`rl.fov` with that light sees far only what is lit.
+`screen.shade` then tints every cell by the light that falls on it.
+Drawing has grown, so it moves into a function of its own.
 
 ```nox
 // tests/tutorial/7_light.nox, in part
@@ -542,8 +532,7 @@ fun draw() {
 }
 ```
 
-Dark corners now stay dark, and torches show from afar
-([7_light.nox](../tests/tutorial/7_light.nox)):
+Dark corners now stay dark, and torches show from afar ([7_light.nox](../tests/tutorial/7_light.nox)):
 
 ```
             ##   ###
@@ -568,11 +557,9 @@ You killed the rat.
 
 ## 8. Saving
 
-The `store` module keeps the game's own files. `s` writes where the hero
-is, as JSON, and `l` reads it back. `close` is called when the game is
-left or loaded again with F5; what it returns, `screen.kept()` gives to
-the scripts loaded anew, so that a change to a script does not throw the
-game away.
+The `store` module keeps the game's own files.
+`s` writes where the hero is, as JSON, and `l` reads it back.
+`close` is called when the game is left or loaded again with F5; what it returns, `screen.kept()` gives to the scripts loaded anew, so that a change to a script does not throw the game away.
 
 ```nox
 // tests/tutorial/8_saving.nox, in part
@@ -623,8 +610,7 @@ screen.run([
 ]);
 ```
 
-After saving, three steps right, and loading
-([8_saving.nox](../tests/tutorial/8_saving.nox)):
+After saving, three steps right, and loading ([8_saving.nox](../tests/tutorial/8_saving.nox)):
 
 ```
             ##   ###
@@ -647,14 +633,12 @@ After saving, three steps right, and loading
 Loaded.
 ```
 
-A real game keeps all of itself: Nox's `serial` module writes a whole
-game, objects and all, and `clone` copies one.
+A real game keeps all of itself: Nox's `serial` module writes a whole game, objects and all, and `clone` copies one.
 
 ## 9. Giving it away
 
-A game is a folder with `main.nox` in it. `lucerna pack` makes it one
-file that any Lucerna runs, on a computer or on a phone, and
-`lucerna fuse` makes it a program of its own:
+A game is a folder with `main.nox` in it.
+`lucerna pack` makes it one file that any Lucerna runs, on a computer or on a phone, and `lucerna fuse` makes it a program of its own:
 
 ```
 lucerna pack lantern               # writes lantern.lucerna
@@ -662,17 +646,12 @@ lucerna lantern.lucerna            # plays it
 lucerna fuse lantern.lucerna game  # a program that is the game
 ```
 
-On Android, open `lantern.lucerna` with the Lucerna app
-(`lucerna-android.apk` of the [latest](https://github.com/Aerobird98/lucerna/releases/tag/latest)
-prerelease). [Packages](package.md) has the rest.
+On Android, open `lantern.lucerna` with the Lucerna app (`lucerna-android.apk` of the [latest](https://github.com/Aerobird98/lucerna/releases/tag/latest) prerelease).
+[Packages](package.md) has the rest.
 
 ## Where to go next
 
-- [Writing a game](game.md) says what a game is made of and how to divide
-  it: algorithms in C++, rules in Nox, content as data.
-- The module pages ([screen](screen.md), [rl](rl.md), [turn](turn.md),
-  [stage](stage.md),
-  [world](world.md), [store](store.md), [sound](sound.md)) list everything they give.
+- [Writing a game](game.md) says what a game is made of and how to divide it: algorithms in C++, rules in Nox, content as data.
+- The module pages ([screen](screen.md), [rl](rl.md), [turn](turn.md), [stage](stage.md), [world](world.md), [store](store.md), [sound](sound.md)) list everything they give.
 - [Tools](tools.md) checks a game before it runs, debugs and tests it.
-- [Avernus](../games/avernus/README.md) is a whole game built this way,
-  to play, to read and to take from.
+- [Avernus](../games/avernus/README.md) is a whole game built this way, to play, to read and to take from.
