@@ -541,8 +541,10 @@ jobs:
         run: |
           ls -l dist
           version=$(sed -n 's/^project(lucerna VERSION \([0-9.]*\).*/\1/p' CMakeLists.txt)
-          # The part of the changelog between this version's heading and the next.
-          awk -v v="## $version " 'index($0, v) == 1 { on = 1; next } /^## / { on = 0 } on' CHANGELOG.md > notes.md
+          # The part of each changelog (the engine's, then Avernus's) between
+          # this version's heading and the next.
+          awk -v v="## $version " 'FNR == 1 { on = 0 } index($0, v) == 1 { on = 1; next } /^## / { on = 0 } on' \
+            CHANGELOG.md games/avernus/CHANGELOG.md > notes.md
           if [ "$GITHUB_REF_TYPE" = tag ]; then
             if [ "$GITHUB_REF_NAME" != "v$version" ]; then
               echo "The tag $GITHUB_REF_NAME is not the version of CMakeLists.txt (v$version)"
