@@ -325,11 +325,11 @@ fun testAGameIsToldAndLeftAndTakenUp() {
   var first = tell(["continue", "help", "pack", "bogus", "", "walk", "explore", "look", "quit"]);
   // A game begun by chance may open with what the hero sees, so the look
   // is not at a place known beforehand.
-  assert(#(for line in first { if line->find("Free ways:") != nil { line } }) > 0 and first[-1] == texts.get("prose.left"), "the game was not told: %(first)");
+  assert(#(for line in first { if line->find("The way is free") != nil { line } }) > 0 and first[-1] == texts.get("prose.left"), "the game was not told: %(first)");
   assert(#(for line in first { if line->find("The hero does:") != nil and line->find("walk way") != nil { line } }) == 1 and #(for line in first { if line->find("You are told:") != nil and line->find("quit") != nil { line } }) == 1, "what can be said is not said: %(first)");
   assert(first->find("There is no such thing to do as bogus.") != nil and first->find(texts.get("prose.nothing")) != nil, "what is not a line is not answered: %(first)");
   // What a look says is where the game stands: the same when taken up.
-  var where = for line in first { if line->find("Free ways:") != nil { line } };
+  var where = for line in first { if line->find("The way is free") != nil { line } };
   var again = tell(["continue"]);
   assert(again->find(where[-1]) != nil and again[-1] == texts.get("prose.left"), "the game was not taken up where it was left: %(again) after %(where[-1])");
   // The view changes the language when asked, in the words of each, and
@@ -430,7 +430,7 @@ fun testALookNumbersThePlacesAndSaysHowFarTheWaysAreFree() {
   assert(look[0] == "Depth 1 of 8. You have %(hero.hp) of %(hero.maxHp) life.", "where the hero is is not said so: %(look[0])");
   var door = for line in look { if line->find("A closed door, 3 east.") != nil { line } };
   assert(#door == 1, "the door has no number: %(look)");
-  assert("north 1;" in all and "east " in all and "south 3" in all, "how far the ways are free is not said: %(look[-1])");
+  assert("north for 1," in all and "east for " in all and "south for 3" in all, "how far the ways are free is not said: %(look[-1])");
   assert(not ("%(hero.x)" in all and "%(hero.y)" in all), "a cell's numbers are said: %(all)");
   // The door's number is its cell.
   assert(table.told->ask("travel %(door[0]->split(":")[0])") == nil, "the number of a place was not taken");
@@ -456,7 +456,7 @@ fun testOnlyTheNewsAreToldAfterALook() {
   // The way it stands in is free no farther than up to it, which a look
   // says and the news do not.
   assert(#told == 1 and told[0]->find("%(before + 1): The rat, asleep, 2 east (") == 0, "the rat is not the news: %(told)");
-  assert("; east 1;" in table.told->look()[-1], "the way the rat stands in is free: %(table.told->look()[-1])");
+  assert(", east for 1," in table.told->look()[-1], "the way the rat stands in is free: %(table.told->look()[-1])");
   // It keeps its number when another comes, and when it is gone the
   // number is free for the next.
   var bat = monsters.Monster(monsters.BREEDS.bat, hero.x - 2, hero.y);
@@ -684,7 +684,7 @@ fun testAGameInWordsBeginsAtTheTitle() {
   // The title again, with a game to go on with; and it goes on where it was.
   var titles = for i, line in first { if line == "Avernus." { i } };
   assert(#titles == 2 and first[titles[1] + 1] == "Say one of: continue, new, deeds, numbers, language, help, quit.", "the title was not come back to: %(first)");
-  var ways = for line in first { if line->find("Free ways:") == 0 { line } };
+  var ways = for line in first { if line->find("The way is free") == 0 { line } };
   assert(#ways >= 3 and ways[-1] == ways[-2] and ways[-1] != ways[0], "the game left was not gone on with where it was: %(ways)");
 }
 

@@ -56,7 +56,7 @@ check of them, `tools/texts.py` checks.
 ## Marks
 
 - A colon stands only between a label and its value: "Traps found: 3",
-  "Free ways: north 4", "rest: rests until healed or disturbed." It joins
+  "On you: poisoned 4", "rest: rests until healed or disturbed." It joins
   no two clauses and leads in no explanation, in any language
   (`tools/texts.py` holds every text to it; the few lines of help that
   list words to say are named there).
