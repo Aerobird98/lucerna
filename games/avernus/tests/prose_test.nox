@@ -594,6 +594,20 @@ fun testTheNearestOfEachKindInSightHasANumber() {
   assert("Deep water, 2 east." in all and not ("Deep water, 3 east." in all), "the nearest deep water is not said: %(all)");
   assert("A fire trap, 2 west." in all and "Fire, 2 south." in all, "the trap and the fire are not said: %(all)");
   assert(not ("floor is" in all) and not ("wall" in all), "what is everywhere is said: %(all)");
+  // No free step leads over a trap that is known: the way is free up to it.
+  assert(" west for 1" in all and not (" west for 3" in all), "the way is said free over a trap: %(all)");
+  // What lies on none of the eight ways is said by both parts of its way.
+  map->setTile(hero.x - 2, hero.y, level.FLOOR);
+  map->setTile(hero.x + 1, hero.y - 3, level.TRAP);
+  map.traps[(hero.y - 3) * map.width + hero.x + 1] = "fire";
+  made->look();
+  table->show();
+  var aside = table.told->look()->join(" ");
+  assert("A fire trap, 3 north and 1 east." in aside and " west for 3" in aside, "a place off the ways is not said by both parts: %(aside)");
+  texts.use("hu");
+  var magyar = table.told->look()->join(" ");
+  texts.use("en");
+  assert("3 lépésre észak és 1 lépésre kelet felé." in magyar, "a place off the ways is not said by both parts in Hungarian: %(magyar)");
   // A creature's line says how it is.
   var rat = monsters.Monster(monsters.BREEDS.rat, hero.x, hero.y - 2);
   rat.hp -= 1;

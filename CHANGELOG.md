@@ -5,6 +5,11 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.198.0 (2026-12-22)
+
+- Avernus in words: where a thing lies on none of the eight ways, both parts of its way are said ("A smoke trap, 5 north and 2 east."), so that it is known which steps get there. It was said by the nearest way alone ("5 north").
+- Avernus in words: a way is said free only up to a trap the hero knows, as it is up to a creature.
+
 ## 0.197.0 (2026-12-22)
 
 - The program can be built with no SDL in it: `-DLUCERNA_TEXT_ONLY=ON` (docs/building.md). It opens no window and plays no sound; it plays a game in words (`--text`) and checks, tests, packs and fuses one, and asks the system only for its C library. In Termux it needs neither `x11-repo` nor `sdl3`. Its `ctest` runs the tests that need no window, and CI jobs build and test it on Linux, macOS and Windows.
