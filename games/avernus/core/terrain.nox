@@ -1,21 +1,5 @@
 // What spreads over the level by itself, after Brogue and Hauberk: gas
 // that drifts and thins out, fire that eats grass, and gas that burns.
-// update() runs once a turn of the hero's:
-//
-// - Vents puff out swamp gas now and then.
-// - Gas spreads: every cell shares its gas evenly with the open cells
-//   around it, and some of it fades away. Where two gases meet, the
-//   stronger one takes the cell.
-// - Fire burns down; on grass it spreads to the grass around and leaves
-//   bare floor, and so it does with a barricade of wood. A bridge burns
-//   too and leaves the chasm under it. Nothing burns on water, and
-//   wading into it puts one out. Fire that touches swamp gas makes it explode, the whole
-//   cloud at once.
-// - Whoever stands in gas suffers its condition; whoever stands in fire
-//   catches fire, and whoever burns sets the grass under it alight.
-//
-// The same holds for the hero and monsters. Armour of respiration keeps
-// gas out, armour of dampening keeps fire off (see runics.nox).
 //
 // Here too are the rules of the elements, one place for each: what fire
 // does to what lies and what is carried (scorch, singe, blaze), acid
@@ -703,6 +687,22 @@ fun engulf(game) {
   }
 }
 
+// Runs once a turn of the hero's:
+//
+// - Vents puff out swamp gas now and then.
+// - Gas spreads: every cell shares its gas evenly with the open cells
+//   around it, and some of it fades away. Where two gases meet, the
+//   stronger one takes the cell.
+// - Fire burns down; on grass it spreads to the grass around and leaves
+//   bare floor, and so it does with a barricade of wood. A bridge burns
+//   too and leaves the chasm under it. Nothing burns on water, and
+//   wading into it puts one out. Fire that touches swamp gas makes it explode, the whole
+//   cloud at once.
+// - Whoever stands in gas suffers its condition; whoever stands in fire
+//   catches fire, and whoever burns sets the grass under it alight.
+//
+// The same holds for the hero and monsters. Armour of respiration keeps
+// gas out, armour of dampening keeps fire off (see runics.nox).
 fun update(game) {
   var map = game.level;
   for vent in map.vents {

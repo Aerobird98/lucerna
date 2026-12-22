@@ -4,12 +4,7 @@
 // shows a game and plays it (main.nox, the tests of the game in words)
 // has one of these and asks it; none of them reaches into the game for
 // what is here (the Facade pattern).
-//
-// The outputs hang on the world (Session.known.world): they listen to
-// what happens and read what is. Two things the session asks of whoever
-// shows what happens: `waited(seconds)` while the turns wait for the
-// sights, and `cleared()` when the game is another and what played over
-// the last one is gone.
+
 import math;
 import core.play;
 import core.player;
@@ -27,6 +22,11 @@ def RESTORE_STEPS = rules.pace.restore;         // Actions played again a frame,
 def SNAPSHOT_EVERY = rules.pace.snapshotEvery;  // Actions between two snapshots.
 def THROUGH_STEPS = rules.pace.through;         // Frames a line of the text view may take.
 
+// The outputs hang on the world (Session.known.world): they listen to
+// what happens and read what is. Two things the session asks of whoever
+// shows what happens: `waited(seconds)` while the turns wait for the
+// sights, and `cleared()` when the game is another and what played over
+// the last one is gone.
 class Session {
   var game;            // The game played now.
   var known;           // What the hero knows of it: what the outputs show.

@@ -1,17 +1,17 @@
 // Many games played by the auto pilot with no one watching, to measure
 // the game by: how far it gets, what kills it, and how often each thing
-// of the game comes up. A file "avernus.sim" in the game's store asks for
-// it, JSON such as
+// of the game comes up.
+import math;
+import json;
+import core.texts;
+
+// A file "avernus.sim" in the game's store asks for it, JSON such as
 //   {"games": 100, "seed": 1, "turns": 20000}
 // with any of the three: how many games, the seed of the first (the next
 // has the next seed), and the turns after which a game is given up. A
 // "start" there begins each game as "avernus.start" would. The game then
 // plays them as fast as it can, writes "avernus.report" (the numbers, as
 // JSON) and "avernus.report.txt" (the same to read), and closes.
-import math;
-import json;
-import core.texts;
-
 def DEFAULTS = [games = 100, seed = 1, turns = 20000];
 
 // What a run is to play, from the text of the file; nil if there is none.

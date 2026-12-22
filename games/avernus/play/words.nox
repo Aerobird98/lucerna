@@ -2,41 +2,8 @@
 // (`lucerna games/avernus --text`, text.nox). A line read is what the
 // player says, a line written what the game does: the saved game is
 // taken up, or a new one begun; every line is a command of the game as
-// prose.nox reads it, or one of the few words that are the view's own:
-//
-//   look     all that is around, again
-//   what 1   what the hero knows of a cell, and what a throw at it
-//            would do
-//   pack     what the hero carries; `pack 2` one thing of it
-//   moves    the moves the hero knows; `moves lunge` one of them
-//   sheet    what the hero is, wears and has on it, and where it is
-//   known    the kinds of things there are; `known 3` one of them
-//   deeds    the deeds there are; `deeds 3` one of them
-//   numbers  the groups of numbers; `numbers 1` one of them
-//   log      all that was said
-//   new      another game; `new 123` the dungeon of that seed
-//   title    the game is kept and left for the title
-//   replay   the game played again from its start, to be told as it
-//            went; at the title the games there are to watch, and
-//            `replay 1` one of them
-//
-// A replay is told a few lines at a time: `on` (or an empty line) goes
-// on with it, `deeper` to the next depth, `back` to the start of this
-// one, `start` and `end` to its ends, and `title` leaves it.
-//
-// It begins at the title, as the screens do: there `continue` goes on
-// with the game that was left, `new` begins one, and the deeds and the
-// numbers of all games can be asked for.
-//   help     what can be said now
-//   language the next language there is, kept as the screens keep it
-//   quit     the game is kept and left
-//
-// After a command the game plays until it waits again, and what was said
-// meanwhile is written, and of what is around only what is not as it was
-// last told (Prose.news). An empty line is the last command once more.
-// A game that has ended is told as its ending, and the view goes on
-// answering until it is left or another game is begun. It plays the game through
-// its session, as the screens do, and reads only its world.
+// prose.nox reads it, or one of the few words that are the view's own.
+
 import outputs.prose;
 import core.texts;
 import outputs.settings;
@@ -188,6 +155,42 @@ ASKED.help = fun(told, current, rest, view) {
 
 // Some lines, all of one tone: each [line, tone].
 fun toned(lines, tone) { return for line in lines { [line, tone] }; }
+
+// The words that are the view's own:
+//
+//   look     all that is around, again
+//   what 1   what the hero knows of a cell, and what a throw at it
+//            would do
+//   pack     what the hero carries; `pack 2` one thing of it
+//   moves    the moves the hero knows; `moves lunge` one of them
+//   sheet    what the hero is, wears and has on it, and where it is
+//   known    the kinds of things there are; `known 3` one of them
+//   deeds    the deeds there are; `deeds 3` one of them
+//   numbers  the groups of numbers; `numbers 1` one of them
+//   log      all that was said
+//   new      another game; `new 123` the dungeon of that seed
+//   title    the game is kept and left for the title
+//   replay   the game played again from its start, to be told as it
+//            went; at the title the games there are to watch, and
+//            `replay 1` one of them
+//
+// A replay is told a few lines at a time: `on` (or an empty line) goes
+// on with it, `deeper` to the next depth, `back` to the start of this
+// one, `start` and `end` to its ends, and `title` leaves it.
+//
+// It begins at the title, as the screens do: there `continue` goes on
+// with the game that was left, `new` begins one, and the deeds and the
+// numbers of all games can be asked for.
+//   help     what can be said now
+//   language the next language there is, kept as the screens keep it
+//   quit     the game is kept and left
+//
+// After a command the game plays until it waits again, and what was said
+// meanwhile is written, and of what is around only what is not as it was
+// last told (Prose.news). An empty line is the last command once more.
+// A game that has ended is told as its ending, and the view goes on
+// answering until it is left or another game is begun. It plays the game through
+// its session, as the screens do, and reads only its world.
 
 // Plays the session's game: `hear()` gives the next line said, or nil
 // when there is no more, and `say(line, tone)` writes one. The tone is

@@ -1,15 +1,9 @@
 // What runics do, after Brogue (their data is in magic.nox). Two moments
-// call them, for the hero and monsters alike:
-//
-// - hit(game, attacker, target, with): after a blow lands, for the runics
-//   of the attacker's weapon, or of what it shot with.
-// - hurt(game, defender, attacker, damage): before a blow lands, for the
-//   runics of the defender's armour and rings; gives the damage left.
-//
-// and three questions: reflects(game, actor), whether something thrown or
-// cast at the actor turns away, breathes(game, actor), whether gas leaves
-// it alone, and dampens(game, actor), whether fire does. A runic shows itself the first time the hero sees it
-// work (game.reveal).
+// call them, for the hero and monsters alike, hit and hurt, and three
+// questions: reflects(game, actor), whether something thrown or cast at
+// the actor turns away, breathes(game, actor), whether gas leaves it
+// alone, and dampens(game, actor), whether fire does. A runic shows
+// itself the first time the hero sees it work (game.reveal).
 import math;
 import core.texts;
 import turn;
@@ -42,6 +36,8 @@ fun chance(item, strength) {
   return 1 - (1 - p) ** (enchant * m);
 }
 
+// hit(game, attacker, target, with): after a blow lands, for the runics
+// of the attacker's weapon, or of what it shot with.
 // with: the weapon the blow was struck with, if not the one in the
 // attacker's hand (a shot); nil for that one.
 fun hit(game, attacker, target, with) {
@@ -105,6 +101,8 @@ fun enemiesNear(game, actor) {
   return for hero in game.heroes { if near(hero) { hero } };
 }
 
+// hurt(game, defender, attacker, damage): before a blow lands, for the
+// runics of the defender's armour and rings; gives the damage left.
 fun hurt(game, defender, attacker, damage) {
   var dice = game.dice;
   for item in runicsOf(defender, "hurt") {

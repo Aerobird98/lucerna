@@ -1,11 +1,8 @@
 # Draws games/avernus/sheet.png, all the game draws with in one picture:
 # the font on top (art/font.png, 16 by 16 glyphs of 8 pixels: the 8 pixel
 # font of Bob Nystrom's Hauberk, see font.COPYRIGHT) and
-# the tiles under it, 8 pixels a side, in rows of 16. What the game
-# shows is a sign of the font in a colour (a few signs of our own are
-# drawn into cells the font leaves empty, see SIGNS); the tiles are only
-# the buttons of a controller, from tile 0 (see GLYPHS in outputs/widgets.nox). Every
-# colour is one of outputs/palette.nox.
+# the tiles under it, 8 pixels a side, in rows of 16. Every colour is one
+# of outputs/palette.nox.
 #
 #   python3 games/avernus/art/tiles.py
 import os
@@ -79,6 +76,11 @@ PALETTE = {c: None if name is None else COLOURS[name] for c, name in PALETTE.ite
 for ink, button in ["k1", "k2", "k3", "k4", "Ji", "eK", "75", "85", "65", "15"]:
     assert contrast(PALETTE[ink], PALETTE[button]) >= 4.5, (ink, button, contrast(PALETTE[ink], PALETTE[button]))
 
+# What the game shows is a sign of the font in a colour (a few signs of
+# our own are drawn into cells the font leaves empty, see SIGNS); the
+# tiles are only the buttons of a controller, from tile 0 (see GLYPHS in
+# outputs/widgets.nox).
+#
 # Signs of our own in cells the font leaves empty, drawn as its own are
 # (one colour, 7 by 7 from the top left); the game writes them by the
 # character of the cell (code page 437) and gives them a colour.

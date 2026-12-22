@@ -3,32 +3,8 @@
 // nothing of the game: what was said since it last asked (the `says`
 // events of the world, the Observer pattern), where the hero is and
 // what it knows of around it. It asks of the game what any input asks,
-// a command of the world (the Command pattern), written as a line:
-//
-//   walk e            a step east (n, ne, e, se, s, sw, w, nw); into a
-//                     creature, a blow. The way alone says it too: e
-//   wait, rest, descend
-//   drop 2            what is in the pack's third place
-//   throw 2 1         the same, at a cell
-//   use 2, use 2 at 1, use 2 on 3
-//   move lunge 1, slot lunge
-//   explore, travel 1, run e, recover, stairs, fight 1, stop
-//
-// The values are in the order the game describes them, so another
-// command of the game is another line with no change here, but for its
-// word: a command, a way and the words `at` and `on` are said as the
-// language has them (texts, `prose.command` and so on).
-//
-// No line and no sentence has a cell's numbers in it: one who cannot see
-// the map has no use for them. A cell is said as the number a look gave
-// what is on it (`fight 1`, `travel 3`), or as a way from the hero and
-// the steps that far, one where none are said (`open n`, `travel e 6`).
-// A look numbers the creatures in sight, the things the hero knows to
-// lie about and the places worth going to (PLACES), and says how far
-// each way is free.
-//
-// It is there to prove that the world says all of the game: the tests
-// play in it (prose_test.nox), and a person may (text.nox).
+// a command of the world (the Command pattern), written as a line.
+
 import math;
 import core.texts;
 import outputs.wording;
@@ -128,6 +104,32 @@ fun placed(place) { return texts.fill("prose.placed", [place = place]); }
 // The lines alone of some [line, tone].
 fun plain(toned) { return for one in toned { one[0] }; }
 
+// A command of the world, written as a line:
+//
+//   walk e            a step east (n, ne, e, se, s, sw, w, nw); into a
+//                     creature, a blow. The way alone says it too: e
+//   wait, rest, descend
+//   drop 2            what is in the pack's third place
+//   throw 2 1         the same, at a cell
+//   use 2, use 2 at 1, use 2 on 3
+//   move lunge 1, slot lunge
+//   explore, travel 1, run e, recover, stairs, fight 1, stop
+//
+// The values are in the order the game describes them, so another
+// command of the game is another line with no change here, but for its
+// word: a command, a way and the words `at` and `on` are said as the
+// language has them (texts, `prose.command` and so on).
+//
+// No line and no sentence has a cell's numbers in it: one who cannot see
+// the map has no use for them. A cell is said as the number a look gave
+// what is on it (`fight 1`, `travel 3`), or as a way from the hero and
+// the steps that far, one where none are said (`open n`, `travel e 6`).
+// A look numbers the creatures in sight, the things the hero knows to
+// lie about and the places worth going to (PLACES), and says how far
+// each way is free.
+//
+// It is there to prove that the world says all of the game: the tests
+// play in it (prose_test.nox), and a person may (text.nox).
 class Prose {
   var world;
   var said = [];    // The lines told since they were last read.

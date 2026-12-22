@@ -1,43 +1,6 @@
 // The monsters of Avernus. What a kind of monster is lives in data (BREEDS);
-// how every monster thinks is one class, after Brogue:
-//
-// - A monster sleeps until the hero comes within earshot (a fight is
-//   louder), and then wakes up by chance, with its pack.
-// - Awake, it wanders from room to room with its pack until it notices
-//   the hero: it sees the hero (the hero is lit, or within its
-//   darkvision, and within its sight), or hears the hero fight. Then it
-//   hunts the hero down a Dijkstra map while it sees the hero, and when
-//   it does not, follows
-//   the hero's scent, or goes to where it saw the hero last; with neither,
-//   it gives up and wanders again.
-// - A monster that flees runs down a safety map: the map to the hero
-//   turned upside down and scanned again, so it runs for open space, not
-//   into a corner. It heals as it goes and comes back once well.
-// - A pack sticks together: while one of them flees, the others go to it,
-//   and when it is well again they come back all at once.
-// - Some carry items: they go for an item they see while they wander, and
-//   throw a spare weapon or a potion they know does harm at the hero.
-//   They use them by the same rules as the autopilot
-//   (items.choose), and by two of their own (items.gamble): they try an
-//   unknown item when all is calm, if curious, and drink an unknown potion
-//   when about to die. A breed knows some items from the start, and may
-//   or may not learn the rest by using them (learns.items).
-// - It fights by the rules of tactics.nox, the same as the hero's autopilot.
-// - One whose breed `keeps` a distance steps back from the hero while it
-//   has something to shoot (the archer, which `starts` with a bow).
-// - One whose breed `bursts` lets a gas out when it dies (the bloats).
-// - One whose breed has a `touch` does it to whatever it touches in a
-//   blow, given or taken (terrain.touched): the acid mound's acid eats at
-//   the weapon or the hand that strikes it, the armour or the skin it
-//   strikes; the fire elemental's fire catches on a bare hand or skin.
-// - One whose breed has a condition `innate` has it for good, until
-//   something puts it out: the eels and the marsh troll are gilled
-//   (swim), the bat and the bloats float. One whose breed `flits` goes
-//   astray as the confused do.
-// - One whose breed `breathes` gas as air takes no harm from any (the
-//   marsh troll).
-// - Each makes the moves of its breed (moves.nox), and learns those its
-//   breed lists in learns.moves by seeing them made, as the hero does.
+// how every monster thinks is one class, after Brogue (Monster).
+
 import core.lights;
 import turn;
 import rl;
@@ -238,6 +201,45 @@ def NOISE = rules.senses.noise;
 def SIGHT = rules.senses.itemSight;
 def FLEE_AT = rules.monsters.fleeAt;
 
+// How a monster thinks:
+//
+// - A monster sleeps until the hero comes within earshot (a fight is
+//   louder), and then wakes up by chance, with its pack.
+// - Awake, it wanders from room to room with its pack until it notices
+//   the hero: it sees the hero (the hero is lit, or within its
+//   darkvision, and within its sight), or hears the hero fight. Then it
+//   hunts the hero down a Dijkstra map while it sees the hero, and when
+//   it does not, follows
+//   the hero's scent, or goes to where it saw the hero last; with neither,
+//   it gives up and wanders again.
+// - A monster that flees runs down a safety map: the map to the hero
+//   turned upside down and scanned again, so it runs for open space, not
+//   into a corner. It heals as it goes and comes back once well.
+// - A pack sticks together: while one of them flees, the others go to it,
+//   and when it is well again they come back all at once.
+// - Some carry items: they go for an item they see while they wander, and
+//   throw a spare weapon or a potion they know does harm at the hero.
+//   They use them by the same rules as the autopilot
+//   (items.choose), and by two of their own (items.gamble): they try an
+//   unknown item when all is calm, if curious, and drink an unknown potion
+//   when about to die. A breed knows some items from the start, and may
+//   or may not learn the rest by using them (learns.items).
+// - It fights by the rules of tactics.nox, the same as the hero's autopilot.
+// - One whose breed `keeps` a distance steps back from the hero while it
+//   has something to shoot (the archer, which `starts` with a bow).
+// - One whose breed `bursts` lets a gas out when it dies (the bloats).
+// - One whose breed has a `touch` does it to whatever it touches in a
+//   blow, given or taken (terrain.touched): the acid mound's acid eats at
+//   the weapon or the hand that strikes it, the armour or the skin it
+//   strikes; the fire elemental's fire catches on a bare hand or skin.
+// - One whose breed has a condition `innate` has it for good, until
+//   something puts it out: the eels and the marsh troll are gilled
+//   (swim), the bat and the bloats float. One whose breed `flits` goes
+//   astray as the confused do.
+// - One whose breed `breathes` gas as air takes no harm from any (the
+//   marsh troll).
+// - Each makes the moves of its breed (moves.nox), and learns those its
+//   breed lists in learns.moves by seeing them made, as the hero does.
 class Monster is stats.Actor {
   var asleep = false;
   var fleeing = false;
