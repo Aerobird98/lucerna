@@ -1,14 +1,19 @@
 # What is in the dungeon
 
-- **Monsters** of about a dozen kinds, from rats and bats to trolls, eels and shades, some in several roles: a goblin may be an archer, a shaman, a mage, a fire-eater or a thief.
+- **Monsters** of about a dozen kinds, from rats and bats to trolls, eels and shades.
+  Some come in several roles: a goblin may be an archer, a shaman, a mage, a fire-eater or a thief.
   They sleep, hear and see, hunt in packs, run when hurt and come back, pick up what they find and use it.
-- **Items** that are not known until tried: potions, scrolls, rings, staffs and wands; weapons and armour with a strength they ask for, an enchantment, and magic of their own (a prefix plain to see, a runic hidden until it works); bows with arrows, and weapons to throw.
+- **Items** that are not known until tried: potions, scrolls, rings, staffs and wands.
+  Weapons and armour have a strength they ask for, an enchantment, and magic of their own.
+  The magic is a prefix plain to see or a runic hidden until it works.
+  There are bows with arrows, and weapons to throw.
   A potion of life, found on every second level, raises the hero's health for good.
 - **Bloodwort**, whose pods heal whoever bursts one underfoot and those beside it, and grow again.
 - **Meat** that monsters of flesh may leave, eaten to close wounds; there is no hunger.
 - **Moves**, which the hero learns by seeing monsters make them.
   Two are kept ready, and only those can be made; some work by themselves when a blow lands.
-- **Nothing stuck in its place**: a thing in use that is thrown or put down comes off first, arrows used again leave the quiver, and a third ring or a third move asks which of the two it goes in place of.
+- **Nothing stuck in its place**: a thing in use that is thrown or put down comes off first, and arrows used again leave the quiver.
+  A third ring or a third move asks which of the two it goes in place of.
 - **Conditions** that last some turns, many with an opposite that ends them (haste and slowness, bravery and fear).
 - **Terrain** that spreads: gas that drifts and burns, fire that eats grass, water to swim in that sweeps things away, chasms to fall down.
 - **Light and dark**: torches, the hero's lamp, dark rooms, and monsters that see farther in the dark than the hero does.
@@ -17,12 +22,19 @@
   Most are empty; some keep a thing, a gas or water.
   A bolt of repulsion rolls one away.
   Statues stand in the corners of halls, cobwebs hang in caves.
-- **What is only to be seen**: bones in a crypt and in a nest, rubble in a ruin, and the scorched floor where something burned down.
+- **What is only to be seen**: bones in a crypt and a nest, rubble in a ruin, and the scorched floor where something burned down.
   It is in no one's way, and no rule asks about it.
   Blood stays where one of flesh was struck, as a darker floor, while it is in sight.
 - **Chests** in the corners of rooms, opened by walking into them, with a thing in each.
   Some have a trap in the lock, and one bound in iron wants a key from elsewhere on the level and keeps more.
-- **Styles**: a level is cut into two or three quarters side by side, each built another way: halls, a crypt, a cave or a ruin, after the architects of Hauberk.
+- **Styles**: a level is cut into two or three quarters side by side, each built another way.
+  The ways are halls, a crypt, a cave or a ruin, after the architects of Hauberk.
   Rooms drawn by hand are furnished: statues, tables, chairs, barrels, cobwebs.
-- **Moods**: a level may be flooded (a lake over a good part of it, with stepping stones across), riven (a long chasm with bridges over it), hollow (one cave from end to end, with doors only in its narrows) or overgrown (fields of dry grass and patches of glowing fungus).
+- **Moods**: a level may have one of four.
+
+  - Flooded: a lake over a good part of it, with stepping stones across.
+  - Riven: a long chasm with bridges over it.
+  - Hollow: one cave from end to end, with doors only in its narrows.
+  - Overgrown: fields of dry grass and patches of glowing fungus.
+
   The game says so when the hero comes there, and no mood comes twice in a row.

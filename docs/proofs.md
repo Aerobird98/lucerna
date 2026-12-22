@@ -53,7 +53,9 @@ A proof of another version of the engine is played too, with a warning: it may n
 A proof plays the game's scripts as they are now, so after a fix it shows that the failure is gone.
 A proof put in the `proofs` folder of a game's tests (`games/avernus/tests/proofs/*.proof`) is a test.
 `ctest` plays every one with `--proof`, and it must run to its end.
-A proof plays the game the way it was played, so a change of the game's rules that makes the same keys do something else can make it fail for no fault.
+
+A proof plays the game the way it was played.
+So a change of the game's rules that makes the same keys do something else can make it fail for no fault.
 Then it is time to write the failure as a test in Nox, as a game's other tests are.
 
 ## Played by chance
