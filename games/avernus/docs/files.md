@@ -1,7 +1,14 @@
 # The files of Avernus
 
 This page is for reading and changing the game.
-A folder is a layer (see below the table): `core/` is the game itself, `languages/` its texts, `outputs/` what shows, sounds and keeps it, `inputs/` what a press is for, `play/` what plays a game through its session; `tests/` holds the tests and what they go by.
+A folder is a layer (see below the table).
+
+- `core/` is the game itself.
+- `languages/` is its texts.
+- `outputs/` is what shows, sounds and keeps it.
+- `inputs/` is what a press is for.
+- `play/` is what plays a game through its session.
+- `tests/` holds the tests and what they go by.
 
 | File | What is in it |
 | --- | --- |
@@ -46,10 +53,15 @@ A folder is a layer (see below the table): `core/` is the game itself, `language
 | `core/lights.nox` | The colour of each light, by the name of what gives it. |
 
 The modules stand in layers (the Ports and Adapters pattern).
-The game itself, its content and its rules, imports none of its outputs: not the palette, the looks, the view, the interface, the sights, the sounds, the screen or the store.
+The game itself, its content and its rules, imports none of its outputs.
+Those are the palette, the looks, the view, the interface, the sights, the sounds, the screen and the store.
+
 The outputs read the game, and the scripts of `play/` with `main.nox` and `text.nox` put the two together.
 `main.nox` plays the game through its session (the Facade pattern) and is to import nothing of the game itself.
-`python3 games/avernus/tools/layers.py` checks it; the imports that still break the rule are listed there as debts, each with the step that ends it, and the check fails on any other.
+
+`python3 games/avernus/tools/layers.py` checks it.
+The imports that still break the rule are listed there as debts, each with the step that ends it.
+The check fails on any other.
 
 What there is in the dungeon is data of its module: a new monster, item or room is an entry there.
 

@@ -1,7 +1,8 @@
 # The terminal module
 
 What a game in words (`lucerna GAME --text`, see [tools](tools.md#a-game-in-words)) says and is told with.
-Where a person reads and types at a terminal, a line may be set apart by a style and a line asked for shows a prompt.
+Where a person reads and types at a terminal, a line may be set apart by a style.
+A line asked for shows a prompt there.
 Anywhere else (a pipe, a file, a test, another program) the same lines are plain text.
 So what reads them needs to know of neither.
 

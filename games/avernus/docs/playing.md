@@ -1,14 +1,22 @@
 # Playing Avernus
 
-The game opens on its title screen: continue the game that was left, begin a new one (with a seed if the dungeon is to be a known one: the same seed is the same dungeon), watch a game again, or leave.
-The games to watch are the one that was left and the last few gone by, which the store keeps (`avernus.games` lists them, `avernus.game.N` holds each).
+The game opens on its title screen: continue the game that was left, begin a new one, watch a game again, or leave.
+A new game may take a seed if the dungeon is to be a known one: the same seed is the same dungeon.
+The games to watch are the one that was left and the last few gone by, which the store keeps.
+`avernus.games` lists them and `avernus.game.N` holds each.
 The menu of the game (Escape) goes back to the title.
 
-With a controller, a press of the right stick puts a focus on the buttons of the screen: the D-pad steps over them, A presses the one in focus and B leaves them.
+With a controller, a press of the right stick puts a focus on the buttons of the screen.
+The D-pad steps over them, A presses the one in focus and B leaves them.
 
-Move with `w`, `a`, `s` and `d`, aslant with `q`, `e`, `z` and `c` around them, and wait a turn with `x`; into a monster to attack it.
+Move with `w`, `a`, `s` and `d`, aslant with `q`, `e`, `z` and `c` around them, and wait a turn with `x`.
+Move into a monster to attack it.
 Shift and a direction runs.
-A click walks there or attacks (where no known way goes, as near as one does, and a click next to the hero steps in: into a chasm or deep water too), a swipe over the map is a step that way, and a long press looks.
+
+A click walks there or attacks.
+Where no known way goes, it walks as near as one does.
+A click next to the hero steps in, into a chasm or deep water too.
+A swipe over the map is a step that way, and a long press looks.
 Every command is a key, a line of the sidebar to click, and a button of a controller or of the phone's screen:
 
 | Key | Command |
@@ -29,18 +37,28 @@ Every command is a key, a line of the sidebar to click, and a button of a contro
 | `escape` | The menu: help, what you know, the keys and buttons, the layout, sound, saving and leaving. |
 
 The keys are where a US keyboard has them, whatever the keyboard writes: on another one the hints show the key that is there.
-Every one of them, and the buttons of a controller and of the mouse, can be another: "keys and buttons" in the menu lists every command by where it is pressed, a line chosen takes the next press, and its last line brings them all back as they came.
+Every one of them, and the buttons of a controller and of the mouse, can be another.
+The line "keys and buttons" in the menu lists every command by where it is pressed.
+A line chosen takes the next press, and its last line brings them all back as they came.
 A command has one press on a device; a press that was another command's changes places with it.
 
-The sounds are short effects and, under them, what the level sounds like by its mood, with fire, deep water and the hero's own heart over it when they are near.
+The sounds are short effects and, under them, what the level sounds like by its mood.
+Fire, deep water and the hero's own heart sound over it when they are near.
 The title screen and the end of a game have a tune.
+
 "Sound" in the menu says how loud, in percent: all of it, the sounds, and the music.
 A line chosen is ten quieter, off at nought, and full again after that.
 Its last line chooses where music plays: on those screens, or everywhere (a quiet tune under the dungeon too).
 
-F3 changes between keys and touch, F8 chooses how large the cells are (as suits the screen, or the font's pixels a whole number of times, as many as the window has room for), and F5 loads the game's scripts again.
+F3 changes between keys and touch.
+F8 chooses how large the cells are.
+They are as suits the screen, or the font's pixels a whole number of times, as many as the window has room for.
+F5 loads the game's scripts again.
 
 The game saves itself as it goes and when it is left, and goes on from there the next time.
-A game that has ended can be watched again from its start (`replay`), at any speed, forward and back: a step is one action of the hero (step + and step -), and a level goes to where the next depth began or this one did (level + and level -).
-While the game is caught up with (a saved game restored, or a jump of the replay), the map waits behind how far it has got.
+A game that has ended can be watched again from its start (`replay`), at any speed, forward and back.
+A step is one action of the hero (step + and step -).
+A level goes to where the next depth began or this one did (level + and level -).
+
+While the game catches up (a saved game restored, or a jump of the replay), the map waits behind how far it has got.
 A replay that stops fitting the game (another version of its rules) ends there, with a message.

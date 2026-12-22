@@ -4,8 +4,11 @@ The example game of [Lucerna](../../README.md), named after the Roman entrance t
 Go down the stairs eight times to get out.
 On the screen the game is called Lucerna; Avernus is its name in the repository.
 
-It is a whole game, and it is there to be read: everything in this folder is the game, written in Nox on what the engine gives ([docs](../../docs/game.md)), and nothing of it is in the engine.
-The hero and the monsters live by the same rules: they are made of the same numbers, carry and use the same things, learn the same moves and fight by the same tactics.
+It is a whole game, and it is there to be read.
+Everything in this folder is the game, written in Nox on what the engine gives ([docs](../../docs/game.md)).
+Nothing of it is in the engine.
+The hero and the monsters live by the same rules.
+They are made of the same numbers, carry and use the same things, learn the same moves and fight by the same tactics.
 
 ```
 build/lucerna games/avernus/main.nox
