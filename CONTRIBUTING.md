@@ -112,7 +112,7 @@ A page may only get better: `python3 extern/nox/tools/docs.py --root . --write` 
 | An option of the `lucerna` command | The table of `docs/cli.md` | What it does is in `docs/tools.md`, `docs/debugging.md`, `docs/proofs.md` or `docs/package.md`. |
 | How to build the program | `docs/building.md` | The commands of a first build, in `README.md`. |
 | A test or check of the engine | `docs/internals.md` | A link. |
-| What is Avernus's own | `games/avernus/README.md`, and nowhere in `docs/` | The engine's pages may point to the game as an example, but never depend on it. |
+| What is Avernus's own | `games/avernus/README.md` and `games/avernus/docs/`, and nowhere in `docs/` | The engine's pages may point to the game as an example, but never depend on it. |
 | What changed in a version | `CHANGELOG.md` | Nowhere. |
 
 A change to what a module gives scripts updates its page in the same pull request.

@@ -68,7 +68,7 @@ What a line means is the game's own; the engine only gives it the console (in UT
 
 A game that can be played so can be played by a program.
 It can be looked at where there is no screen: over a terminal, in a test, by a reader of the screen.
-Avernus has one ([its README](../games/avernus/README.md#in-words)).
+Avernus has one ([its own page](../games/avernus/docs/words.md)).
 `lucerna check` looks at `text.nox` as it does at the tests.
 
 ## Tests
