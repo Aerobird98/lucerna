@@ -27,7 +27,7 @@ Every command is a key, a line of the sidebar to click, and a button of a contro
 | `r` | Rest: search for secret doors and traps for five turns, then rest until healed or disturbed. |
 | `i` | The pack: use, throw, drop. |
 | `t` | Throw something from the pack. |
-| `f` | The moves: those you know and those you have seen. One chosen says what it is; `u` makes it, `r` keeps it ready or puts it away. `1` and `2` make the two kept ready, which are buttons of the screen too. |
+| `f` | The moves you know and those you have seen. `u` makes one, `r` keeps it ready or puts it away, `1` and `2` make the two kept ready. |
 | `enter` | Take the stairs you stand on, or fight the nearest monster. |
 | `v` | Look around with a cursor; `tab` looks at the next monster. |
 | `m` | The messages so far, newest first, in pages. |
