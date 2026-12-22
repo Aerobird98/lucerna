@@ -273,7 +273,12 @@ class Prose {
     // (A room open in many places is said to be so: its ways out one by
     // one would be a list longer than all else there is to say.)
     var airy = room != nil and #room.exits > EXITS;
-    for exit in if room == nil or airy { [] } else { room.exits } { list([x = exit[0], y = exit[1]], "at %(exit[0]) %(exit[1])", texts.line("prose.exit", [=])); }
+    // A way out that is known to be a door is called the door it is.
+    var tile = w->layer("tile");
+    for exit in if room == nil or airy { [] } else { room.exits } {
+      var kind = w->name(tile->get(exit[0], exit[1]));
+      list([x = exit[0], y = exit[1]], "at %(exit[0]) %(exit[1])", texts.line(if PLACES[kind] == nil { "prose.exit" } else { "tile.%(kind)" }, [=]));
+    }
     // A thing keeps its number for as long as it is there, so that the
     // number names it from one line to the next; what is new takes the
     // least number that is free.
