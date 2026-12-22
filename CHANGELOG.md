@@ -5,6 +5,10 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.196.0 (2026-12-22)
+
+- Avernus in words: a game can be watched again, as on the screens. In a game `replay` plays it again from its start; at the title it lists the game that was left and those gone by, and `replay 1` watches one. A replay is told a few lines at a time: `on` or an empty line goes on with it, `deeper` goes to the next depth, `back` to the start of this one, `start` and `end` to its ends, and `title` leaves it. The view's words that tell (look, pack, sheet, log) answer in it as in a game.
+
 ## 0.195.0 (2026-12-22)
 
 - Avernus in words: a way out of the room that the hero knows to be a door is called the door it is ("A closed door, 5 east."), in sight or not. Out of sight it was "a way out".
