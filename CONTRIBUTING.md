@@ -37,7 +37,11 @@ A commit that does nothing but change the version is `Bump version to 0.2.0`.
 - From 1.0.0 on, the **major** number goes up only when a game that worked may stop working.
 - Changes to documentation, tests and tools alone leave the version as it is.
 
-A commit that changes the version also adds a line to `CHANGELOG.md`, under a heading of the new version: what changed, said for someone who writes a game with Lucerna.
+A commit that changes the version also adds an entry under a heading of the new version.
+What changed in the engine goes in `CHANGELOG.md`, said for someone who writes a game with Lucerna.
+What changed in Avernus goes in `games/avernus/CHANGELOG.md`, said for someone who plays it or reads it.
+An entry is one sentence of at most 30 words, and one change is one entry.
+The `docs` test holds every version after 0.199.0 to that.
 
 ### Body
 
@@ -113,7 +117,7 @@ A page may only get better: `python3 extern/nox/tools/docs.py --root . --write` 
 | How to build the program | `docs/building.md` | The commands of a first build, in `README.md`. |
 | A test or check of the engine | `docs/internals.md` | A link. |
 | What is Avernus's own | `games/avernus/README.md` and `games/avernus/docs/`, and nowhere in `docs/` | The engine's pages may point to the game as an example, but never depend on it. |
-| What changed in a version | `CHANGELOG.md` | Nowhere. |
+| What changed in a version | `CHANGELOG.md` for the engine, `games/avernus/CHANGELOG.md` for Avernus | Nowhere. |
 
 A change to what a module gives scripts updates its page in the same pull request.
 The same goes for the code as for the pages: nothing under `src/` or `lib/` knows of a game.

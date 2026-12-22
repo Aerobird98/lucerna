@@ -1,9 +1,9 @@
 # Changelog
 
-What changed in each version of Lucerna, newest first. A version is the one
-in `project()` of `CMakeLists.txt`; what its three numbers mean is in
-[CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
-the version adds its line here.
+What changed in each version of Lucerna, newest first.
+A version is the one in `project()` of `CMakeLists.txt`; what its three numbers mean is in [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers).
+Every commit that changes the version adds its entry here.
+What changed in Avernus after 0.199.0 is in [its own changelog](games/avernus/CHANGELOG.md); up to 0.199.0 it is here.
 
 ## 0.199.0 (2026-12-22)
 
