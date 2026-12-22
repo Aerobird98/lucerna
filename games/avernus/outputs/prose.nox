@@ -73,6 +73,17 @@ fun toward(dx, dy) {
   return nil;
 }
 
+// Where a cell is from another, as a line says it: so many steps a way
+// when it lies on one of the eight, or else how far up or down and how
+// far to the side, so that it is known which steps get there.
+fun whereabouts(dx, dy) {
+  var straight = dx == 0 or dy == 0 or math.abs(dx) == math.abs(dy);
+  if straight { return texts.line("prose.where", [steps = far(dx, dy), way = texts.line("prose.way.%(toward(dx, dy))", [=])]); }
+  return texts.line("prose.whereBoth", [
+    steps = math.abs(dy), way = texts.line("prose.way.%(toward(0, dy))", [=]), beside = math.abs(dx), side = texts.line("prose.way.%(toward(dx, 0))", [=])
+  ]);
+}
+
 // A word of a line as a value: a number where it spells one.
 fun value(word) { return if num(word) == nil { word } else { num(word) }; }
 
@@ -194,11 +205,14 @@ class Prose {
   // hero has not seen. `steps` is what the ground gives; `free` how many
   // of them there are up to a creature in sight, which stands in the way
   // as a wall does while it is there: a step onto it is a blow, and the
-  // list names where it is. A way with no step of ground is left out.
+  // list names where it is. A trap the hero knows stands in the way so
+  // too: the ground goes on, but no free step leads over it. A way with
+  // no step of ground is left out.
   fun reaches(self, hero) {
     var w = self.world;
     var tile = w->layer("tile");
     var shut = w->layer("shut");
+    var trap = w->layer("trap");
     var met = [=];
     for thing in w.things {
       if thing.kind == "monster" and thing.seen == true { met["%(thing.x) %(thing.y)"] = true; }
@@ -217,7 +231,7 @@ class Prose {
           break;
         }
         if shut->get(x, y) == 1 { break; }
-        if free == nil and met["%(x) %(y)"] == true { free = steps; }
+        if free == nil and (met["%(x) %(y)"] == true or trap->get(x, y) != 0) { free = steps; }
         steps += 1;
         x += step[0];
         y += step[1];
@@ -309,7 +323,7 @@ class Prose {
       var more = if #how == 0 { "" } else { " " .. texts.fill("prose.more", [details = how->join(", ")]) };
       var dx = thing.x - hero.x;
       var dy = thing.y - hero.y;
-      var about = texts.line(if thing.asleep == true { "prose.sleeps" } else { "prose.thing" }, [name = one.name, steps = far(dx, dy), way = texts.line("prose.way.%(toward(dx, dy))", [=]), more = more]);
+      var about = texts.line(if thing.asleep == true { "prose.sleeps" } else { "prose.thing" }, [name = one.name, where = whereabouts(dx, dy), more = more]);
       named->push([key = one.key, number = its, line = texts.fill("prose.numbered", [number = its, line = about]), moves = thing.kind == "monster"]);
     }
     var byNumber = for one in named { one };
