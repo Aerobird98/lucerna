@@ -16,8 +16,9 @@ namespace lucerna {
 using Reader = std::function<bool(const std::string &name, std::string &out)>;
 
 // Files of the disk, and on Android of the package (SDL_LoadFile).
-// (Only what is marked so below needs SDL: the rest of this is there in
-// a program built without it, LUCERNA_TEXT_ONLY.)
+// A program with a window reads and finds its files through SDL on
+// every system; one built without SDL (LUCERNA_TEXT_ONLY) does the same
+// with the standard library, in the same places.
 Reader diskReader();
 
 // The file of the program that runs; empty where there is no telling.

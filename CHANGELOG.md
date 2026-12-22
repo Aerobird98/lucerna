@@ -5,6 +5,10 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.198.1 (2026-12-22)
+
+- The program with a window reads a game's files and finds the user's folder through SDL again on every system, as it did before 0.197.0. Only the program built with no SDL (`LUCERNA_TEXT_ONLY`) does so by itself, in the same places.
+
 ## 0.198.0 (2026-12-22)
 
 - Avernus in words: where a thing lies on none of the eight ways, both parts of its way are said ("A smoke trap, 5 north and 2 east."), so that it is known which steps get there. It was said by the nearest way alone ("5 north").

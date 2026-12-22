@@ -25,8 +25,9 @@ namespace lucerna {
 
 Reader diskReader() {
     return [](const std::string &name, std::string &out) {
-#if defined(LUCERNA_APK)
-        // The files of the app are in its package, which SDL reads.
+#if !defined(LUCERNA_TEXT_ONLY)
+        // SDL reads them, the same on every system: on Android the files
+        // of the app are in its package, which only SDL opens.
         size_t size = 0;
         void *data = SDL_LoadFile(name.c_str(), &size);
         if (data == nullptr) return false;
@@ -34,6 +35,7 @@ Reader diskReader() {
         SDL_free(data);
         return true;
 #else
+        // With no SDL in the program, the standard library does.
         std::ifstream file(std::filesystem::path(reinterpret_cast<const char8_t *>(name.c_str())), std::ios::binary);
         if (!file) return false;
         out.assign(std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>());
@@ -99,8 +101,16 @@ std::filesystem::path userFolder(const std::string &name) {
     std::error_code failed;
     std::filesystem::create_directories(folder, failed);
     return failed ? std::filesystem::path() : folder;
+#elif !defined(LUCERNA_TEXT_ONLY)
+    std::filesystem::path folder;
+    if (char *pref = SDL_GetPrefPath("Lucerna", name.c_str())) {
+        folder = std::filesystem::path(reinterpret_cast<const char8_t *>(pref));
+        SDL_free(pref);
+    }
+    return folder;
 #else
-    // Where a system keeps what a program writes for its user.
+    // With no SDL in the program: where a system keeps what a program
+    // writes for its user, the same folder SDL gives.
     std::filesystem::path base;
     #if defined(_WIN32)
     if (const wchar_t *roaming = _wgetenv(L"APPDATA")) base = roaming;
