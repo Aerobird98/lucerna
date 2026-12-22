@@ -654,5 +654,6 @@ On Android, open `lantern.lucerna` with the Lucerna app (`lucerna-android.apk` o
 
 - [Writing a game](game.md) says what a game is made of and how to divide it: algorithms in C++, rules in Nox, content as data.
 - The module pages ([screen](screen.md), [rl](rl.md), [turn](turn.md), [stage](stage.md), [world](world.md), [store](store.md), [sound](sound.md)) list everything they give.
-- [Tools](tools.md) checks a game before it runs, debugs and tests it.
+- [Checking and testing a game](tools.md) checks a game before it runs and tests it.
+- [Profiling and debugging a game](debugging.md) debugs it and tells where its time goes.
 - [Avernus](../games/avernus/README.md) is a whole game built this way, to play, to read and to take from.

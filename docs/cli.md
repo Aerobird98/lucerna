@@ -1,7 +1,7 @@
 # The lucerna command
 
 For whoever runs a game or writes one: what the `lucerna` program is started with.
-What the tools behind the options do is in [Tools](tools.md), and building the program is in [Building](building.md).
+What the tools behind the options do is in [Checking and testing a game](tools.md) and [Profiling and debugging a game](debugging.md), and building the program is in [Building](building.md).
 
 ```
 lucerna [game] [--frames N] [--store DIR] [--profile] [--coverage FILE] [--debug]
@@ -33,7 +33,8 @@ With no game named, the program runs:
 | `--text` | Plays the game in words on the console, with no window (see [tools](tools.md#a-game-in-words)). |
 | `--plain` | With `--text`: the lines typed are left to the terminal, with no line editor (see [the terminal module](terminal.md)). |
 | `--screens FILE` | Writes what every frame showed (see [proofs](proofs.md#played-by-chance)). |
-| `--profile`, `--coverage FILE`, `--debug`, `--dap`, `--test`, `check` | The tools for writing a game: see [tools](tools.md). |
+| `--test`, `check` | Test and check a game: see [checking and testing](tools.md). |
+| `--profile`, `--coverage FILE`, `--debug`, `--dap` | Profile and debug a game: see [profiling and debugging](debugging.md). |
 | `pack`, `fuse` | Make a game one file, or a program of its own (see [packages](package.md)). |
 | `--font-picture FILE.png` | Writes the built-in font as a picture and quits (see [sheets](screen.md#sheets)). |
 
