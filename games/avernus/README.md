@@ -129,7 +129,11 @@ thing of it with the line that uses it, `moves` the moves known or seen
 and `moves lunge` one of them, `sheet` what the hero is and where, `known`, `deeds` and `numbers` what
 those screens list (and with a number one of their lines opened), `log`
 all that was said, `new` begins another game (`new 123` the dungeon of
-that seed), `language` goes on to the next language (and keeps the
+that seed), `replay` plays the game again from its start to be told as
+it went (at the title it lists the games there are to watch, and
+`replay 1` is one of them: there `on` or an empty line goes on with it
+a few lines at a time, `deeper` and `back` go by its depths, `start`
+and `end` to its ends, and `title` leaves it), `language` goes on to the next language (and keeps the
 choice, as the menu of the screens does) and `quit` keeps the game and
 leaves. The words are texts of the language
 (`prose` in `languages/english.nox`), so another language types its own. A program

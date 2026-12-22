@@ -310,6 +310,36 @@ fun testThePackIsSaidByItsPlaces() {
   assert(table.told->pack()[0] == texts.get("prose.empty"), "an empty pack is not said");
 }
 
+// A game is watched again in words: in it from its start, a few lines
+// at a time, to its ends and by its depths; at the title the game that
+// was left has a number. Leaving the replay leaves the game as it was.
+fun testAGameIsWatchedAgainInWords() {
+  var tell = fun(lines) {
+    var said = [];
+    var at = 0;
+    words.play(session.Session(), fun() {
+      at += 1;
+      return if at > #lines { nil } else { lines[at - 1] };
+    }, fun(line, tone) { said->push(line); });
+    return said;
+  };
+  var bar = fun(at) { return "A replay, at step %(at) of "; };
+  var count = fun(lines, part) { return #(for line in lines { if line->find(part) != nil { line } }); };
+  // Nothing to watch is said so.
+  saver.forget();
+  var none = tell(["replay"]);
+  assert(#saver.past() > 0 or none->find(texts.get("prose.noReplay")) != nil, "no game to watch is not said: %(none)");
+  var first = tell(["new 3", "explore", "explore", "explore", "look", "replay", "bogus", "", "on", "end", "pack", "start", "title", "replay", "replay 0", "end", "title", "continue", "look"]);
+  assert(count(first, bar(0)) == 4 and first->find("A replay, at step 0 of 6. Say one of: on, deeper, back, start, end, title.") != nil, "the replay is not told by its steps: %(for line in first { if line->find("eplay") != nil { line } })");
+  assert(count(first, "The replay is over.") == 4, "the replay does not come to its end: %(first)");
+  assert(first->find("0: The game you left.") != nil, "the game that was left has no number at the title: %(first)");
+  // What the replay tells is what the game told, and the game taken up
+  // after it stands where it was left.
+  var before = first[:first->find("A replay, at step 0 of 6. Say one of: on, deeper, back, start, end, title.")];
+  var ways = fun(lines) { return for line in lines { if line->find("The way is free") == 0 { line } }; };
+  assert(count(first, "You see a rat.") == 2 and ways(first)[-1] == ways(before)[-2], "the game is not as it was left after its replay: %(first)");
+}
+
 // The game is played in words from its start to where it is left, and
 // taken up again where it was.
 fun testAGameIsToldAndLeftAndTakenUp() {
@@ -697,12 +727,12 @@ fun testAGameInWordsBeginsAtTheTitle() {
   // No game was left: there is none to go on with, and a look is refused.
   saver.forget();
   var first = tell(["look", "wait", "help", "deeds", "numbers", "new 5", "e", "title", "help", "continue", "look"]);
-  assert(first[0] == "Avernus." and first[1] == "Say one of: new, deeds, numbers, language, help, quit.", "the title is not said: %(first[:2])");
+  assert(first[0] == "Avernus." and first[1] == "Say one of: new, %(if #saver.past() > 0 { "replay, " } else { "" })deeds, numbers, language, help, quit.", "the title is not said: %(first[:2])");
   assert(first[2] == texts.get("prose.atTitle") and first[3] == texts.get("prose.atTitle") and first[4] == first[1], "a game was asked at the title: %(first[:5])");
   assert(first->find("Deeds: 0 of 31") != nil and first->find("0: Games") != nil, "the deeds and numbers are not said at the title");
   // The title again, with a game to go on with; and it goes on where it was.
   var titles = for i, line in first { if line == "Avernus." { i } };
-  assert(#titles == 2 and first[titles[1] + 1] == "Say one of: continue, new, deeds, numbers, language, help, quit.", "the title was not come back to: %(first)");
+  assert(#titles == 2 and first[titles[1] + 1] == "Say one of: continue, new, replay, deeds, numbers, language, help, quit.", "the title was not come back to: %(first)");
   var ways = for line in first { if line->find("The way is free") == 0 { line } };
   assert(#ways >= 3 and ways[-1] == ways[-2] and ways[-1] != ways[0], "the game left was not gone on with where it was: %(ways)");
 }

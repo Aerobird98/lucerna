@@ -16,6 +16,13 @@
 //   log      all that was said
 //   new      another game; `new 123` the dungeon of that seed
 //   title    the game is kept and left for the title
+//   replay   the game played again from its start, to be told as it
+//            went; at the title the games there are to watch, and
+//            `replay 1` one of them
+//
+// A replay is told a few lines at a time: `on` (or an empty line) goes
+// on with it, `deeper` to the next depth, `back` to the start of this
+// one, `start` and `end` to its ends, and `title` leaves it.
 //
 // It begins at the title, as the screens do: there `continue` goes on
 // with the game that was left, `new` begins one, and the deeds and the
@@ -36,6 +43,7 @@ import outputs.settings;
 import outputs.saver;
 import outputs.wording;
 import math;
+import play.session;
 
 // A game is left: it stands still, and is kept if it is the player's.
 fun leave(current) {
@@ -104,6 +112,36 @@ def ASKED = [
     view.playing = true;
     return nil;
   },
+  // A game to watch again, as the screens offer it: in a game that
+  // game, at the title the one that was left and those gone by, each
+  // by its number.
+  replay = fun(told, current, rest, view) {
+    if view.playing {
+      if not current->state().watching {
+        leave(current);
+        current->watchReplay();
+      }
+      return nil;
+    }
+    var gone = saver.past();
+    var left = saver.saved();
+    var has = left != nil and left != false and #left.actions > 0;
+    var list = (if has { [texts.get("title.left")] } else { [] }) ..
+        (for one in gone { if one.turns == nil { texts.say(one.what) } else { texts.fill("title.past", [what = texts.say(one.what), turns = one.turns]) } });
+    if #list == 0 { return [texts.get("prose.noReplay")]; }
+    var one = if #rest == 1 { num(rest[0]) } else { nil };
+    if one == nil or one < 0 or one >= #list or one != math.floor(one) { return for i, line in list { texts.fill("prose.past", [key = i, line = texts.capital(line)]) }; }
+    if has and one == 0 {
+      // The game that was left is caught up with, and played again.
+      current->resume();
+      current->through(nil);
+      current->watchReplay();
+    } else if not current->watchPast(gone[one - (if has { 1 } else { 0 })]) {
+      return [texts.get("prose.noReplay")];
+    }
+    view.playing = true;
+    return nil;
+  },
   title = fun(told, current, rest, view) {
     if view.playing { leave(current); }
     view.playing = false;
@@ -118,11 +156,16 @@ def ASKED = [
 ];
 // What is asked at the title, where no game is played: the rest is
 // asked of a game.
-def TITLE = ["continue", "new", "deeds", "numbers", "language", "help", "quit"];
+def TITLE = ["continue", "new", "replay", "deeds", "numbers", "language", "help", "quit"];
+// What a replay is told to do (prose.watch), and how many lines of it
+// are read at a time.
+def WATCH = ["on", "deeper", "back", "start", "end"];
+def READ = 8;
 // The title: the game's name, and what can be said there (to go on only
 // where a game was left).
 fun title() {
-  var open = for name in TITLE { if name != "continue" or saver.saved() { texts.get("prose.ask.%(name)") } };
+  var left = saver.saved();
+  var open = for name in TITLE { if (name != "continue" or left) and (name != "replay" or left or #saver.past() > 0) { texts.get("prose.ask.%(name)") } };
   return [texts.get("prose.title"), texts.fill("prose.titleSays", [lines = open->join(", ")])];
 }
 // All that can be said now: at the title what is asked there; in a game
@@ -165,7 +208,9 @@ fun play(current, hear, say) {
   // is), its world as it is and the commands open; what was said
   // meanwhile is given.
   var settle = fun() {
-    if not resting() { rests = current->through(fun() { return told->waiting(); }); }
+    if current->state().watching {
+      // (A replay goes on only as it is told to.)
+    } else if not resting() { rests = current->through(fun() { return told->waiting(); }); }
     current->now();
     current->offer();
     return told->voiced();
@@ -180,13 +225,61 @@ fun play(current, hear, say) {
     ended = over;
     return toned(lines, "answer");
   };
+  // A replay: where it is, and what it can be told. It goes to where
+  // it was sent at once; told to go on, it plays action by action until
+  // there is enough to read.
+  var watched = fun() {
+    var state = current->state();
+    return current->replayDone() or state.over or state.won;
+  };
+  var bar = fun() {
+    var replay = current->replaying();
+    return toned([
+      if watched() { texts.get("prose.watched") } else { texts.fill("prose.watching", [at = replay.next, all = replay.all, lines = (for name in WATCH { texts.get("prose.watch.%(name)") })->join(", ")]) }
+    ], "answer");
+  };
+  var arrive = fun() {
+    for i in range(session.RESTORE_STEPS) {
+      if current->replaying().seek == nil { break; }
+      current->advance(10);
+    }
+    current->now();
+  };
+  var watch = fun(word) {
+    match word {
+      "on" {
+        // (At its pace, not sent anywhere: so it is told as it goes.)
+        if current->replaying().paused { current->pause(); }
+        for i in range(session.RESTORE_STEPS) {
+          if watched() or told->waiting() >= READ { break; }
+          current->advance(10);
+          current->now();
+        }
+        if not current->replaying().paused { current->pause(); }
+        var state = current->state();
+        return settle() .. (if state.over or state.won { toned(told->ending(), "answer") } else { told->sight(false) }) .. bar();
+      }
+      "deeper" { current->deeper(); }
+      "back" { current->levelStart(); }
+      "start" { current->seekTo(0); }
+      "end" { current->toEnd(); }
+      // (Or where it is: a look.)
+    }
+    // Where it was sent, it is told as a place come to: all of it, and
+    // nothing of the way there.
+    arrive();
+    settle();
+    var state = current->state();
+    return (if state.over or state.won { toned(told->ending(), "answer") } else { told->sight(true) }) .. bar();
+  };
   // It begins at the title, as the screens do.
   var view = [playing = false];
   show(toned(title(), "title"));
   for true {
     var line = hear();
     // Nothing said is the last command said again.
-    if line == "" and last != nil and view.playing { line = last; }
+    // (In a replay it goes on with it.)
+    if line == "" and last != nil and view.playing and not current->state().watching { line = last; }
     var words = if line == nil { [] } else { for word in line->split(" ") { if word != "" { word } } };
     var first = if #words == 0 { nil } else { words[0] };
     var views = ["quit"] .. (for name, answer in ASKED { name });
@@ -207,6 +300,8 @@ fun play(current, hear, say) {
       show(
         if lines != nil {
           toned(lines, "answer")
+        } else if view.playing and current->state().watching {
+          watch(if lines == nil and asked == "replay" { "start" } else { "here" })
         } else if over {
           settle() .. toned(told->ending() .. [texts.get("prose.ended")], "answer")
         } else if view.playing {
@@ -215,6 +310,11 @@ fun play(current, hear, say) {
           toned(title(), "title")
         }
       );
+      continue;
+    }
+    if current->state().watching {
+      var word = if first == nil { "on" } else { prose.meant(first, "watch", WATCH) };
+      if word == nil { say(bar()[0][0], "refused"); } else { show(watch(word)); }
       continue;
     }
     if resting() and line == last {
@@ -248,7 +348,7 @@ fun play(current, hear, say) {
 // A view that completes a word half typed completes it among these.
 fun vocabulary() {
   var all = [];
-  for group in ["command", "way", "ask", "word"] {
+  for group in ["command", "way", "ask", "word", "watch"] {
     for name, word in texts.get("prose.%(group)") {
       // (What says how a group is typed is a sentence, no word of it.)
       if type(word) == "string" and word->find(" ") == nil { all->push(word); }
