@@ -1,0 +1,67 @@
+# Colours, sounds and layouts
+
+What the game looks and sounds like, and how it lies on a screen.
+
+## Colours and pictures
+
+`outputs/palette.nox` holds every colour of the game: sixteen families in five steps of contrast against the black the game is drawn on.
+The digit of a name is its step, and says what the colour is fit for: 0 a background, 1 a glyph or a picture (3.6 to 1), 2 text (6.2 to 1), 3 and 4 brighter.
+No colour is written anywhere else (see the rule of colours and contrast in [CONTRIBUTING.md](../../../CONTRIBUTING.md)).
+
+The game draws with one sheet, `sheet.png`: the font and, 8 pixels a side, the buttons of a controller.
+The level, the items and the traps are drawn with the signs the font has for them (a wall, a door, a flask, a sword), in the colours of the palette: `outputs/looks.nox` says which, by the name of each thing (a tile's key, a breed's, a kind's of item, a condition's).
+The content and the rules know the names only, so another view of the game would bring a looks file of its own; `looks_test.nox` fails when a thing of the content has no look.
+`TILES` in `core/level.nox` holds all the rules have to say of a tile (its name, whether it blocks, burns or shines), so a new tile is one line there and one in `outputs/looks.nox`.
+The hero and the monsters stay the characters they are, as roguelikes have them.
+A potion is one of four flasks and a scroll one of four, by its look, never by what it does.
+The tiles stand still, though a tile can move: list it in `MOVING` of `core/level.nox`.
+`art/tiles.py` draws the sheet from `art/font.png` (the 8 pixel font of [Hauberk](https://github.com/munificent/hauberk), under its MIT license in `font.COPYRIGHT`, which goes with the game) and what is written in it (a few signs of our own, drawn into cells the font leaves empty; the buttons of three kinds of controller), with the colours of `outputs/palette.nox`:
+
+```
+python3 games/avernus/art/tiles.py
+```
+
+A new item or trap gets its picture by being drawn there under its key; without one it stays the character it is in text.
+
+## Sounds
+
+What happens is heard: blows, doors, potions, bolts, traps, the stairs, a secret found, a deed done, the end.
+`SOUNDS` of `outputs/sounds.nox` names each (`hit`, `door`, `alarm`...) with its file in `sounds/` and how loud it plays.
+An event of that name plays it (`game->happen("door", actor, nil)`, see `core/events.nox`), so a silent event gets a sound by a line in `SOUNDS` under its name; it plays if it is the hero's doing or in sight.
+How loud they are is the player's choice (`sounds.LOUD`: all, the sounds, the music, in percent), kept with the others.
+
+The files are made by a script, not recorded: each sound is a few lines of square waves, triangle waves and noise in `art/sounds.py`, as an old sound chip would play them.
+After a change there:
+
+```
+python3 games/avernus/art/sounds.py
+```
+
+## Layouts and controllers
+
+Avernus lays its screen out by the room there is, and by two things in data (`INPUTS` in `outputs/layout.nox`).
+What it is played with: keys and a mouse, or a finger, which has lines three rows tall to choose from, big buttons with pictures, and screens that take the whole grid.
+And the shape of the grid: wide, with the hero and the monsters in sight in a column left of the map (and the finger's buttons right of it), or upright, with them above the map side by side and the commands under it.
+Every one of the four shows the same parts, drawn by the same code (`status`, `heroPart`, `sighted`, `told` and the commands in `outputs/side.nox`).
+
+A shape is a grid of tracks around the map, as a page's grid is in a browser, and only says which parts go in which: a column left of the map and one right of it, columns in the head above it, the foot under it.
+No size of a layout is set by hand.
+A part says the fewest rows it looks right in and the most it has use for (`needs`), the map the fewest cells it is worth showing in, and from these come the rows of every track and the smallest grid a shape can be laid out on (`measured`), which is the smallest the window can be made.
+Of the cells a grid has over that, the left column and the head take a share (`SHARE`) until they have all they have use for, and the map takes the rest.
+A new part is a name in a track, its rows in `needs` and its drawing in `column`.
+
+`screens_test.nox` proves it on grids of many sizes, from the smallest of each shape to the screens of phones and wide monitors: a test like the others, it draws every screen on each grid, and the engine fails it if anything is written off the grid or one text over another.
+The grids and the screens are lists at its top.
+
+The grid is counted from the window, or from the screen of a phone, by `screen.display()`: as many cells as fit, at the size the input likes or smaller where its smallest layout would not fit else.
+Making the window another size, or turning the phone, lays everything out again, and the shape follows: wider than tall is wide, else upright.
+Nothing is ever off the grid: a screen is moved onto it, a list has pages of as many lines as there are rows, and a screen taller than the grid follows the line chosen.
+F3, or the line of the menu, changes what it is played with anywhere, and the choice is kept.
+
+A controller plays all of it.
+On the map the left stick and the D-pad walk, the right stick looks around, and the commands have their buttons (`pad` in `bindings.DEFAULTS`: A acts, X explores, Y is the pack, RB the next monster, a press of the left stick waits a turn, LT and RT the moves kept ready, Start the menu, View the messages); in the screens A takes a line, B goes back, and LB and RB turn the pages.
+The buttons can be others, as the keys can; the sticks stay what they are.
+The help lists every command as a line to choose, so those without a button are two presses away.
+The hints beside the lines follow what was used last: the key, the picture of the controller's button (tiles of the sheet, `widgets.GLYPHS`), or nothing after a tap.
+
+A controller's buttons show as it marks them: Xbox, PlayStation or Nintendo.
