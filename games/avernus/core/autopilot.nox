@@ -39,8 +39,9 @@ class Travel is Pilot {
   fun next(self, game) {
     if #self.path == 0 { return nil; }
     var step = self.path->remove(0);
-    // Gas or fire come into the way since it was picked ends the walk.
-    if terrain.harmful(game.level, step[0], step[1]) and not terrain.harmful(game.level, game.hero.x, game.hero.y) {
+    // Gas or fire come into the way since it was picked ends the walk,
+    // and so does a trap found there or a pod grown.
+    if terrain.shunned(game.level, step[0], step[1]) and not terrain.harmful(game.level, game.hero.x, game.hero.y) {
       game->say("message.command.harmAhead", [=]);
       return nil;
     }
@@ -51,7 +52,8 @@ class Travel is Pilot {
   }
 }
 
-// To the stairs if they have been seen; nil if not.
+// To the stairs if they have been seen; nil if not, and false where the
+// only way there is the player's to step (terrain.way).
 fun toStairs(game) {
   var map = game.level;
   var hero = game.hero;
@@ -59,7 +61,7 @@ fun toStairs(game) {
   if not map->known(stairs[0], stairs[1]) { return nil; }
   if hero.x == stairs[0] and hero.y == stairs[1] { return nil; }
   var way = terrain.way(map, hero, stairs[0], stairs[1]);
-  if way.path == nil { return nil; }
+  if way.path == nil { return if way.harm == nil { nil } else { false }; }
   return Travel(way.path);
 }
 
@@ -214,8 +216,9 @@ class Explore is Pilot {
       }
     }
     self.known = found;
-    var step = explore(game, false, game.level->knownWay(game.hero));
-    if step == nil { game->say("message.pilot.explored", [=]); }
+    // What is left beyond a trap or a pod is the player's to go for.
+    var step = explore(game, false, terrain.heedful(game.level, game.hero));
+    if step == nil { game->say(if explore(game, false, game.level->knownWay(game.hero)) == nil { "message.pilot.explored" } else { "message.pilot.exploredSafe" }, [=]); }
     return step;
   }
 }

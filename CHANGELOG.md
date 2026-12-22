@@ -5,6 +5,14 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.199.0 (2026-12-22)
+
+- Avernus: a walk the player sends the hero on (to a cell, to the stairs, exploring) never steps on a trap it has found or on a pod.
+- It goes round them, and where the only way leads over one it stops and says so, as with gas and fire: that step is the player's.
+- The auto pilot still takes such a step where it must.
+- Avernus in words: `look` names the creatures and the eight nearest of the other things, and says how many more are farther off.
+- `look all` names every one, and each keeps its number either way.
+
 ## 0.198.2 (2026-12-22)
 
 - Avernus in words: a game that is taken up no longer says the welcome of a new game again before "Welcome back.".

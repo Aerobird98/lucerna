@@ -257,7 +257,7 @@ fun play(current, hear, say) {
         }
         if not current->replaying().paused { current->pause(); }
         var state = current->state();
-        return settle() .. (if state.over or state.won { toned(told->ending(), "answer") } else { told->sight(false) }) .. bar();
+        return settle() .. (if state.over or state.won { toned(told->ending(), "answer") } else { told->sight(false, false) }) .. bar();
       }
       "deeper" { current->deeper(); }
       "back" { current->levelStart(); }
@@ -270,7 +270,7 @@ fun play(current, hear, say) {
     arrive();
     settle();
     var state = current->state();
-    return (if state.over or state.won { toned(told->ending(), "answer") } else { told->sight(true) }) .. bar();
+    return (if state.over or state.won { toned(told->ending(), "answer") } else { told->sight(true, false) }) .. bar();
   };
   // It begins at the title, as the screens do.
   var view = [playing = false];
@@ -305,7 +305,8 @@ fun play(current, hear, say) {
         } else if over {
           settle() .. toned(told->ending() .. [texts.get("prose.ended")], "answer")
         } else if view.playing {
-          settle() .. told->sight(true) .. ending()
+          // (A look with "all" after it names what is farther off too.)
+          settle() .. told->sight(true, asked == "look" and #words == 2 and prose.meant(words[1], "word", ["all"]) != nil) .. ending()
         } else {
           toned(title(), "title")
         }
@@ -337,7 +338,7 @@ fun play(current, hear, say) {
     // What was just said is not said again as what is around (the air
     // of a level is, on coming to it).
     var heard = for one in said { one[0] };
-    var lines = said .. (if state.over or state.won { [] } else { for one in told->sight(false) { if not (one[0] in heard) { one } } });
+    var lines = said .. (if state.over or state.won { [] } else { for one in told->sight(false, false) { if not (one[0] in heard) { one } } });
     var end = ending();
     show((if #lines == 0 and #end == 0 { toned([texts.get("prose.same")], "note") } else { lines }) .. end);
   }

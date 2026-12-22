@@ -104,7 +104,13 @@ def PILOTS = [
       return true;
     }
     var pilot = autopilot.toStairs(game);
-    if pilot == nil { game->say("message.command.noStairs", [=]); } else { game->autopilot(pilot); }
+    if pilot == nil {
+      game->say("message.command.noStairs", [=]);
+    } else if pilot == false {
+      game->say("message.command.harmWay", [=]);
+    } else {
+      game->autopilot(pilot);
+    }
     return true;
   },
   // Fights the creature in sight on a cell.

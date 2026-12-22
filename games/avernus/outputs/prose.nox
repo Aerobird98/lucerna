@@ -35,6 +35,9 @@ import outputs.wording;
 
 // How many ways out of a room are told one by one, each with its number.
 def EXITS = 4;
+// How many of what stands still a look names, the nearest: more of it is
+// a long list to hear, and is asked for.
+def NEAR = 8;
 
 // The steps of the eight ways, by how a line names them.
 def WAYS = [n = [0, -1], ne = [1, -1], e = [1, 0], se = [1, 1], s = [0, 1], sw = [-1, 1], w = [-1, 0], nw = [-1, -1]];
@@ -324,7 +327,7 @@ class Prose {
       var dx = thing.x - hero.x;
       var dy = thing.y - hero.y;
       var about = texts.line(if thing.asleep == true { "prose.sleeps" } else { "prose.thing" }, [name = one.name, where = whereabouts(dx, dy), more = more]);
-      named->push([key = one.key, number = its, line = texts.fill("prose.numbered", [number = its, line = about]), moves = thing.kind == "monster"]);
+      named->push([key = one.key, number = its, line = texts.fill("prose.numbered", [number = its, line = about]), moves = thing.kind == "monster", steps = far(dx, dy)]);
     }
     var byNumber = for one in named { one };
     byNumber->sort(fun(a, b) { return a.number < b.number; });
@@ -365,8 +368,10 @@ class Prose {
   // (by this), which is all of it the first time. The numbers stand for
   // what they were last said to: where what there is to go to is not the
   // same, all of it is told anew; where it is, only the creatures that
-  // are elsewhere now.
-  fun sight(self, whole) {
+  // are elsewhere now. A look names the creatures and the NEAR nearest
+  // of the rest, and says how many more there are; with `all`, every one.
+  // (Each keeps its number, said or not.)
+  fun sight(self, whole, all) {
     var was = if whole { nil } else { self.last };
     var now = self->around();
     self.last = now;
@@ -379,15 +384,24 @@ class Prose {
     }
     var told = [=];
     for one in if was == nil { [] } else { was.named } { told[one.key] = one.line; }
+    var still = for one in now.named { if not one.moves { one.steps } };
+    still->sort(fun(a, b) { return a < b; });
+    var reach = if whole and all != true and #still > NEAR { still[NEAR - 1] } else { nil };
+    var far = 0;
     for one in now.named {
+      if reach != nil and not one.moves and one.steps > reach {
+        far += 1;
+        continue;
+      }
       if told[one.key] == nil or (one.moves and one.line != told[one.key]) { lines->push([one.line, "thing"]); }
     }
+    if far > 0 { lines->push([texts.fill("prose.farther", [count = far, look = texts.get("prose.ask.look"), all = texts.get("prose.word.all")]), "note"]); }
     if was == nil or now.ground != was.ground { lines->push([now.ways, "ways"]); }
     return lines;
   }
   // All that is around, and what of it is news, in sentences alone.
-  fun look(self) { return plain(self->sight(true)); }
-  fun news(self) { return plain(self->sight(false)); }
+  fun look(self) { return plain(self->sight(true, false)); }
+  fun news(self) { return plain(self->sight(false, false)); }
 
   // What the hero carries, each thing by the number of its place, and
   // how much that is to carry.

@@ -122,15 +122,40 @@ fun wary(map, hero) {
   return cost;
 }
 
+// The cost of walking for a walk the player sends the hero on (to a
+// cell, to the stairs, exploring): wary's, with the cells closed that all
+// shun as well, a trap that is found and a pod. Such a walk goes round
+// them or not at all: the step onto one is the player's own. (One that
+// plays for the player, the autopilot, takes that step where it must.)
+fun heedful(map, hero) {
+  var cost = wary(map, hero);
+  var own = false;
+  for y in range(map.height) {
+    for x in range(map.width) {
+      if cost->get(x, y) != level.SHUNNED { continue; }
+      if not own {
+        cost = cost->copy();
+        own = true;
+      }
+      cost->set(x, y, 0);
+    }
+  }
+  return cost;
+}
+
+// Whether a cell is one such a walk does not step on.
+fun shunned(map, x, y) { return harmful(map, x, y) or (map->known(x, y) and level.TILES[map->tile(x, y)].shunned == true); }
+
 // The way the hero walks to a cell it knows when sent there: around the
-// gas and the fire, unless it stands in them already. [path, harm]: with
-// no such way the path is nil, and harm is the way there is through
-// them, which is the player's to step; nil with none.
+// gas and the fire, the traps it has found and the pods, unless it
+// stands in gas or fire already. [path, harm]: with no such way the path
+// is nil, and harm is the way there is through them, which is the
+// player's to step; nil with none.
 fun way(map, hero, x, y) {
   if not map->known(x, y) { return [path = nil, harm = nil]; }
   var plain = rl.path(map->knownWay(hero), hero.x, hero.y, x, y);
   if plain == nil or harmful(map, hero.x, hero.y) { return [path = plain, harm = nil]; }
-  var path = rl.path(wary(map, hero), hero.x, hero.y, x, y);
+  var path = rl.path(heedful(map, hero), hero.x, hero.y, x, y);
   return [path = path, harm = if path == nil { plain } else { nil }];
 }
 
@@ -707,7 +732,7 @@ fun describe(game, x, y) {
 }
 
 return [
-  wary = wary, way = way,
+  wary = wary, heedful = heedful, shunned = shunned, way = way,
   scorch = scorch, touched = touched, wash = wash, corrode = corrode, blaze = blaze, conduct = conduct, spark = spark, discharge = discharge,
   GASES = GASES, TRAPS = TRAPS, CASKS = CASKS, lay = lay, spring = spring, scented = scented, trip = trip, index = index, harmful = harmful, release = release, burns = burns, watery = watery, explode = explode, burn = burn, ignite = ignite, burst = burst, catch = catch, engulf = engulf,
   update = update, lights = lights, describe = describe
