@@ -559,7 +559,8 @@ You killed the rat.
 
 The `store` module keeps the game's own files.
 `s` writes where the hero is, as JSON, and `l` reads it back.
-`close` is called when the game is left or loaded again with F5; what it returns, `screen.kept()` gives to the scripts loaded anew, so that a change to a script does not throw the game away.
+`close` is called when the game is left or loaded again with F5.
+What it returns, `screen.kept()` gives to the scripts loaded anew, so that a change to a script does not throw the game away.
 
 ```nox
 // tests/tutorial/8_saving.nox, in part

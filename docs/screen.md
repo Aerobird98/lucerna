@@ -3,7 +3,8 @@
 The grid the game draws on, and what comes in from the player.
 The grid is drawn in a pixel font: SDL's built-in 8x8 ASCII font, or one the game brings as a PNG picture.
 Cells are square, each glyph in the middle of its cell, and every pixel of the font is drawn as a whole square of screen pixels, so the font stays sharp at any size.
-A game may also bring tiles, pictures a cell in size, animated or not; they go into the same atlas as the font, so text and pictures are drawn alike.
+A game may also bring tiles, pictures a cell in size, animated or not.
+They go into the same atlas as the font, so text and pictures are drawn alike.
 
 ```
 import screen;
@@ -36,14 +37,24 @@ Any can be left out.
 | `back()` | The editor's debugger asks to step back (see [tools](tools.md#the-debugger)). |
 | `monkey()` | What a player could do now, for `lucerna --monkey` (see [proofs](proofs.md#played-by-chance)). |
 
+`close` is called after an error too, so that the game saves what led to it.
+Loaded again, it plays to the error again, or past it once the fix is in.
+It is also called when the program is put away, and the game goes on after it.
+On a phone that is for another app, which may end it without a word.
+
+`back` is called between frames.
+It returns `true` if the game went back a step, and calls `debug.break()` where it arrives, so the debugger stops there.
+
+`monkey` gives a list of key names and `[x, y]` cells to click, `[]` while the game is busy.
+
 ## Functions
 
 | Function | What it does |
 | --- | --- |
-| `screen.open(options?)` | Sets the grid size (`cols`, `rows`, 60 by 34 if left out), how many points a pixel of the font takes (`scale`, 1 to 16, 2 if left out), the `font` (a PNG file beside the main script; SDL's built-in one if left out), the `tiles` (a PNG file, see [Tiles](#tiles)) and their side in pixels (`tile`, the font's if left out), or a `sheet` in place of both (one PNG file with the font and the tiles, see [Sheets](#sheets)), and the window `title`, and clears the grid. The window takes the size of the grid unless `window` is `false`: then it is left as it is, for a game that chooses its grid by the window (see `screen.display()`); `least`, `[cols, rows]`, is the fewest cells the window may be made to hold. |
-| `screen.run(callbacks)` | Sets the functions the engine calls (see [Callbacks](#callbacks)). `close` is called after an error too, so that the game saves what led to it: loaded again, it plays to the error again, or past it once the fix is in. It is also called when the program is put away (on a phone, for another app, which may end it without a word), and the game goes on after it. `back` is called between frames; it returns `true` if the game went back a step, and calls `debug.break()` where it arrives, so the debugger stops there. `monkey` gives a list of key names and `[x, y]` cells to click, `[]` while the game is busy. |
+| `screen.open(options?)` | Sets the grid, the font, the tiles and the window, and clears the grid. |
+| `screen.run(callbacks)` | Sets the functions the engine calls (see [Callbacks](#callbacks)). |
 | `screen.quit()` | Closes the window after this frame. |
-| `screen.kept()` | What `close` returned before the scripts were loaded again (F5, or a script saved), as plain data (numbers, strings, lists, maps, as JSON keeps them); `nil` otherwise. Only while the main script runs: a game reads it once, as it starts. |
+| `screen.kept()` | What `close` returned before the scripts were loaded again, as plain data; `nil` otherwise. |
 | `screen.cols()`, `screen.rows()` | The size of the grid. |
 | `screen.clear(bg?)` | Every cell becomes a space on `bg` (black if left out). |
 | `screen.put(x, y, glyph, fg?, bg?)` | Writes one character; a `nil` glyph keeps the cell's own, to colour it. |
@@ -51,11 +62,11 @@ Any can be left out.
 | `screen.fill(x, y, width, height, glyph, fg?, bg?)` | Writes the character into every cell of the rectangle. |
 | `screen.get(x, y)` | The character of a cell, `nil` outside the grid. |
 | `screen.tile(n)` | The character that stands for tile `n` (from 0) of the tiles: put it into a cell like any other. |
-| `screen.animate(glyph, frames, seconds, scatter?)` | From now on, a cell with `glyph` shows it and the `frames - 1` characters after it in turn, each for `seconds`; with `scatter`, cells start at different frames, so a room of them does not flicker in step. `frames` 1 makes it still again. |
-| `screen.letter(character, drawn)` | From now on, a cell with `character` is drawn with the glyph of `drawn`: for a letter a font keeps in the cell of another character (an `ő` where code page 437 has none). The grid holds the letter itself, so `screen.get` and everything that reads a text see it as it is written. |
-| `screen.display()` | Where the grid is shown: `[width, height, density, touch, platform]`. The room for the grid in pixels (less what the rounded corners and the camera of a phone cut out), how many pixels a point is (1 is about 160 an inch, so `width / density / 160` is the width in inches), whether there is a touch screen, and the system (`"windows"`, `"linux"`, `"macos"`, `"android"`). A game can choose its grid by it, and call `screen.open` again from `resize` when it changes. |
+| `screen.animate(glyph, frames, seconds, scatter?)` | From now on, a cell with `glyph` shows it and the `frames - 1` characters after it in turn, each for `seconds`. |
+| `screen.letter(character, drawn)` | From now on, a cell with `character` is drawn with the glyph of `drawn`. |
+| `screen.display()` | Where the grid is shown: `[width, height, density, touch, platform]`. |
 | `screen.keyAt(place)`, `screen.placeOf(name)` | The key that is where a US keyboard has the key `place`, and the place of the key `name` (see [Keys](#keys)). |
-| `screen.shade(x, y, width, height, light, lx, ly, mask?, least?)` | Tints the colours of a rectangle of cells by a light from `rl.light`, whose cell `lx, ly` falls on `x, y`: red, green and blue each times the light's, but never less than `least` times (0 if left out). With a field `mask`, only cells where it is not 0. |
+| `screen.shade(x, y, width, height, light, lx, ly, mask?, least?)` | Tints the colours of a rectangle of cells by a light from `rl.light`. |
 
 Cells are counted from 0, from the top left.
 A glyph the font does not have is drawn as `?`.
@@ -69,6 +80,57 @@ In a checking run (`--frames`, `--proof`, `--monkey`, see [proofs](proofs.md)) w
 - anything written outside the grid;
 - text drawn over other text in the same frame, without a background of its own.
   `screen.clear` and `screen.fill` take the text under them away.
+
+## The functions in detail
+
+### screen.open
+
+The window takes the size of the grid unless `window` is `false`.
+
+| Option | If left out | Meaning |
+| --- | --- | --- |
+| `cols`, `rows` | 60 by 34 | The grid size. |
+| `scale` | 2 | How many points a pixel of the font takes, 1 to 16. |
+| `font` | SDL's built-in one | A PNG file beside the main script. |
+| `tiles` | | A PNG file; see [Tiles](#tiles). |
+| `tile` | The font's | The side of a tile in pixels. |
+| `sheet` | | One PNG file with the font and the tiles, in place of both; see [Sheets](#sheets). |
+| `title` | | The title of the window. |
+| `window` | | `false` leaves the window as it is, for a game that chooses its grid by the window (see `screen.display()`). |
+| `least` | | `[cols, rows]`, the fewest cells the window may be made to hold. |
+
+### screen.kept
+
+The scripts are loaded again with F5, or when a script is saved.
+Plain data is numbers, strings, lists and maps, as JSON keeps them.
+It is there only while the main script runs: a game reads it once, as it starts.
+
+### screen.animate
+
+With `scatter`, cells start at different frames, so a room of them does not flicker in step.
+`frames` 1 makes it still again.
+
+### screen.letter
+
+It is for a letter a font keeps in the cell of another character (an `ő` where code page 437 has none).
+The grid holds the letter itself, so `screen.get` and everything that reads a text see it as it is written.
+
+### screen.display
+
+| Value | Meaning |
+| --- | --- |
+| `width`, `height` | The room for the grid in pixels, less what the rounded corners and the camera of a phone cut out. |
+| `density` | How many pixels a point is: 1 is about 160 an inch, so `width / density / 160` is the width in inches. |
+| `touch` | Whether there is a touch screen. |
+| `platform` | The system: `"windows"`, `"linux"`, `"macos"` or `"android"`. |
+
+A game can choose its grid by it, and call `screen.open` again from `resize` when it changes.
+
+### screen.shade
+
+The light's cell `lx, ly` falls on `x, y`.
+Red, green and blue are each taken times the light's, but never less than `least` times (0 if left out).
+With a field `mask`, only cells where it is not 0 are tinted.
 
 ## The pointer
 
@@ -92,7 +154,8 @@ The keyboard is part of a [proof](proofs.md), so a run plays again the same on a
 ## Controllers
 
 A game controller presses keys too, named as on an Xbox controller, which SDL makes of the others.
-A button is a key as it goes down: `pad_a`, `pad_b`, `pad_x`, `pad_y`, `pad_lb`, `pad_rb`, `pad_start`, `pad_view`, `pad_ls` and `pad_rs` (the sticks pressed); a trigger pulled past half is `pad_lt` or `pad_rt`.
+A button is a key as it goes down: `pad_a`, `pad_b`, `pad_x`, `pad_y`, `pad_lb`, `pad_rb`, `pad_start`, `pad_view`, `pad_ls` and `pad_rs` (the sticks pressed).
+A trigger pulled past half is `pad_lt` or `pad_rt`.
 The left stick and the D-pad are one of eight directions, `pad_up`, `pad_upright`, `pad_right`, `pad_downright`, `pad_down`, `pad_downleft`, `pad_left`, `pad_upleft`: once when taken, and again and again while kept, as a key kept down repeats.
 The right stick is the same as `pad2_up` and so on.
 What the keys do is the game's.
@@ -102,8 +165,10 @@ The names of the buttons stay those of their places: `pad_a` is the lower button
 
 ## Fonts
 
-A font is a PNG picture of 16 by 16 glyphs in the order of [code page 437](https://en.wikipedia.org/wiki/Code_page_437), the layout of most roguelike tilesets: ASCII sits in its usual place, and the rest of the picture gives the code page's other characters (`☺`, `♥`, `░`, `═`, ...).
-The glyphs can be any size, as long as the picture divides into 16 by 16 of them; a glyph that is not square sits in the middle of a square cell.
+A font is a PNG picture of 16 by 16 glyphs in the order of [code page 437](https://en.wikipedia.org/wiki/Code_page_437), the layout of most roguelike tilesets.
+ASCII sits in its usual place, and the rest of the picture gives the code page's other characters (`☺`, `♥`, `░`, `═`, ...).
+The glyphs can be any size, as long as the picture divides into 16 by 16 of them.
+A glyph that is not square sits in the middle of a square cell.
 
 In a picture with transparency, a glyph is its pixels' alpha; in one without, their brightness, with magenta (`#ff00ff`) counted as empty.
 The `fg` colour of a cell tints the glyph, so draw it in white.
@@ -111,11 +176,14 @@ An empty glyph is one the font does not have (the space aside), and is drawn as 
 
 ## Tiles
 
-Tiles are a PNG picture of square tiles, left to right and then top to bottom, numbered from 0; `screen.tile(n)` gives the character of tile `n` (`0xE000 + n`, in Unicode's private use area).
-A tile keeps its own colours, which the `fg` colour of its cell multiplies: white shows it as drawn, and `screen.shade` lights tiles as it lights glyphs.
+Tiles are a PNG picture of square tiles, left to right and then top to bottom, numbered from 0.
+`screen.tile(n)` gives the character of tile `n` (`0xE000 + n`, in Unicode's private use area).
+A tile keeps its own colours, which the `fg` colour of its cell multiplies.
+White shows it as drawn, and `screen.shade` lights tiles as it lights glyphs.
 Transparent pixels show the cell's background.
 
-Cells are as big as the larger of a glyph and a tile, so one must be a whole multiple of the other: tiles of 16 pixels with an 8x8 font draw the font twice as big.
+Cells are as big as the larger of a glyph and a tile, so one must be a whole multiple of the other.
+Tiles of 16 pixels with an 8x8 font draw the font twice as big.
 The frames of an animation are tiles side by side; `screen.animate` says how many and how fast:
 
 ```
