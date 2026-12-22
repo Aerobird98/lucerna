@@ -5,6 +5,10 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.195.0 (2026-12-22)
+
+- Avernus in words: a way out of the room that the hero knows to be a door is called the door it is ("A closed door, 5 east."), in sight or not. Out of sight it was "a way out".
+
 ## 0.194.0 (2026-12-22)
 
 - Avernus in words: a room with more than four ways out is said to be open in so many places ("A room 3 wide and 3 deep, open in 7 places."), its ways out no longer numbered one by one: in a cave or a ruin they were a list longer than all else. The doors in sight keep their numbers.

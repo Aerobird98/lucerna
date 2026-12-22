@@ -668,6 +668,17 @@ fun testTheRoomItsWaysOutAndTheWayOfAThrowAreSaid() {
   table->show();
   assert(table.told->shot(hero.x + 3, hero.y) == "A throw there meets the rat first." and table.told->shot(hero.x + 1, hero.y) == texts.get("prose.shot.clear"), "the rat in the way is not said");
   assert(table.told->shot(hero.x - 3, hero.y + rules.combat.throwRange + 1) != texts.get("prose.shot.clear"), "what is far is reached");
+  // A way out known to be a door is called a door, in sight or not.
+  var gate = around.exits[0];
+  made.level->setTile(gate[0], gate[1], level.DOOR);
+  made.level->remember(gate[0], gate[1]);
+  made.seen = made.seen->copy();
+  made.seen->set(gate[0], gate[1], 0);
+  table->show();
+  var doors = table.told->look();
+  var numbers = for key, one in table.told.shown { if one.thing.x == gate[0] and one.thing.y == gate[1] { one.number } };
+  assert(table.known.world->layer("seen")->get(gate[0], gate[1]) == 0, "the door is still in sight");
+  assert(#numbers == 1 and #(for line in doors { if line->find("%(numbers[0]): A closed door") == 0 { line } }) == 1, "a known door is not called a door: %(doors)");
 }
 
 // A game in words begins at the title, as the screens do: nothing is
