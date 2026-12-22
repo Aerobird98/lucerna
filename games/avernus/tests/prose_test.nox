@@ -362,6 +362,8 @@ fun testAGameIsToldAndLeftAndTakenUp() {
   var where = for line in first { if line->find("The way is free") != nil { line } };
   var again = tell(["continue"]);
   assert(again->find(where[-1]) != nil and again[-1] == texts.get("prose.left"), "the game was not taken up where it was left: %(again) after %(where[-1])");
+  // What it said when it began is not said again.
+  assert(#(for line in again { if line->find("Welcome!") == 0 { line } }) == 0 and again->find("Welcome back.") != nil, "a game taken up is welcomed as a new one: %(again)");
   // The view changes the language when asked, in the words of each, and
   // the choice is kept as the screens keep it.
   var spoken = tell(["continue", "language", "nyelv"]);
