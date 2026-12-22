@@ -12,7 +12,8 @@ int fuse(int argc, char **argv);
 int check(int argc, char **argv);
 // lucerna [game] --text.
 int text(const Options &options);
-// lucerna [game]: the game in its window (play.cpp).
+// lucerna [game]: the game in its window (play.cpp); in a program built
+// with no window only a word that there is none (windowless.cpp).
 int play(const Options &options);
 #ifdef LUCERNA_DAP
 // For an editor: its debugger (--dap), and the tests of files (--test).

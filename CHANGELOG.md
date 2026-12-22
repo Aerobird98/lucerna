@@ -5,6 +5,11 @@ in `project()` of `CMakeLists.txt`; what its three numbers mean is in
 [CONTRIBUTING.md](CONTRIBUTING.md#version-numbers). Every commit that changes
 the version adds its line here.
 
+## 0.197.0 (2026-12-22)
+
+- The program can be built with no SDL in it: `-DLUCERNA_TEXT_ONLY=ON` (docs/building.md). It opens no window and plays no sound; it plays a game in words (`--text`) and checks, tests, packs and fuses one, and asks the system only for its C library. In Termux it needs neither `x11-repo` nor `sdl3`. Its `ctest` runs the tests that need no window, and a CI job builds and tests it on Linux, macOS and Windows.
+- On a desktop the program reads a game's files and finds the user's folder by itself, the same with a window and without (SDL reads only the files of the Android package). The folder is where it was.
+
 ## 0.196.0 (2026-12-22)
 
 - Avernus in words: a game can be watched again, as on the screens. In a game `replay` plays it again from its start; at the title it lists the game that was left and those gone by, and `replay 1` watches one. A replay is told a few lines at a time: `on` or an empty line goes on with it, `deeper` goes to the next depth, `back` to the start of this one, `start` and `end` to its ends, and `title` leaves it. The view's words that tell (look, pack, sheet, log) answer in it as in a game.

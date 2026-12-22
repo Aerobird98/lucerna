@@ -10,7 +10,7 @@
 # finds it (MSYS2 has mingw-w64-ucrt-x86_64-sdl3) and downloaded and built
 # otherwise.
 cmake_minimum_required(VERSION 3.24)
-project(lucerna VERSION 0.196.0 LANGUAGES C CXX)
+project(lucerna VERSION 0.197.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -24,6 +24,7 @@ option(LUCERNA_BUILD_APP "Build the lucerna program (needs SDL3)" ON)
 # The Android package is built by Gradle (android/), which sets this. A
 # build on an Android system itself (Termux on a phone) is the program,
 # as on a desktop.
+option(LUCERNA_TEXT_ONLY "Build the lucerna program with no SDL in it: it plays in words only (--text)" OFF)
 option(LUCERNA_APK "Build libmain.so for the Android package, not the program" OFF)
 option(LUCERNA_BUILD_TESTS "Build and register the tests" ON)
 
@@ -107,8 +108,10 @@ target_compile_definitions(lucerna_pack PRIVATE MINIZ_NO_STDIO MINIZ_NO_TIME)
 set_source_files_properties(src/pack/pack.cpp PROPERTIES COMPILE_OPTIONS "${LUCERNA_WARNINGS}")
 
 if(LUCERNA_BUILD_APP)
-    find_package(SDL3 3.4 CONFIG QUIET)
-    if(NOT SDL3_FOUND)
+    if(NOT LUCERNA_TEXT_ONLY)
+        find_package(SDL3 3.4 CONFIG QUIET)
+    endif()
+    if(NOT LUCERNA_TEXT_ONLY AND NOT SDL3_FOUND)
         message(STATUS "SDL3 not found: downloading it")
         include(FetchContent)
         set(SDL_SHARED OFF CACHE BOOL "" FORCE)
@@ -122,8 +125,18 @@ if(LUCERNA_BUILD_APP)
         FetchContent_MakeAvailable(SDL3)
     endif()
 
-    set(LUCERNA_APP_SOURCES src/app/main.cpp src/app/commands.cpp src/app/editor.cpp src/app/fault.cpp src/app/input.cpp
-        src/app/options.cpp src/app/play.cpp src/app/source.cpp src/app/view.cpp src/app/fonts.cpp src/app/audio.cpp src/app/files.cpp)
+    # What a window takes is what needs SDL: a program that plays in words
+    # only (LUCERNA_TEXT_ONLY) is built of the rest.
+    set(LUCERNA_APP_SOURCES src/app/main.cpp src/app/commands.cpp src/app/editor.cpp src/app/options.cpp src/app/source.cpp
+        src/app/files.cpp)
+    set(LUCERNA_SDL)
+    if(NOT LUCERNA_TEXT_ONLY)
+        list(APPEND LUCERNA_APP_SOURCES src/app/fault.cpp src/app/input.cpp src/app/play.cpp src/app/view.cpp src/app/fonts.cpp
+            src/app/audio.cpp)
+        set(LUCERNA_SDL SDL3::SDL3)
+    else()
+        list(APPEND LUCERNA_APP_SOURCES src/app/windowless.cpp)
+    endif()
     if(LUCERNA_APK)
         # In the Android package the program is libmain.so, which SDL's Java activity
         # loads and runs (android/, see its README).
@@ -160,9 +173,12 @@ if(LUCERNA_BUILD_APP)
         if(MSVC)
             target_compile_definitions(lucerna_dap PRIVATE _CRT_SECURE_NO_WARNINGS)
         endif()
-        target_link_libraries(lucerna PRIVATE lucerna_script lucerna_font lucerna_pack lucerna_dap SDL3::SDL3)
+        target_link_libraries(lucerna PRIVATE lucerna_script lucerna_font lucerna_pack lucerna_dap ${LUCERNA_SDL})
         target_compile_options(lucerna PRIVATE ${LUCERNA_WARNINGS})
         target_compile_definitions(lucerna PRIVATE LUCERNA_VERSION="${PROJECT_VERSION}" LUCERNA_DAP)
+        if(LUCERNA_TEXT_ONLY)
+            target_compile_definitions(lucerna PRIVATE LUCERNA_TEXT_ONLY)
+        endif()
     endif()
     if(WIN32 AND TARGET SDL3::SDL3-shared)
         # Keep SDL3.dll beside the program, where Windows looks for it.
@@ -203,21 +219,28 @@ if(LUCERNA_BUILD_TESTS)
     endif()
 
     if(LUCERNA_BUILD_APP)
-        # Opens the window with no display and runs a few frames.
+        # The checks a program built with no window runs too come first in
+        # each part; those of the window are left out of it (LUCERNA_TEXT_ONLY).
         add_test(NAME check_avernus COMMAND lucerna check ${CMAKE_CURRENT_SOURCE_DIR}/games/avernus)
-        add_test(NAME smoke_avernus COMMAND lucerna ${CMAKE_CURRENT_SOURCE_DIR}/games/avernus/main.nox --frames 5 --store ${CMAKE_CURRENT_BINARY_DIR}/store)
-        # The same with a font from a PNG file.
-        add_test(NAME smoke_font COMMAND lucerna ${CMAKE_CURRENT_SOURCE_DIR}/tests/smoke/font.nox --frames 5 --store ${CMAKE_CURRENT_BINARY_DIR}/store)
-        # The small game of the README.
-        add_test(NAME smoke_lantern COMMAND lucerna ${CMAKE_CURRENT_SOURCE_DIR}/tests/smoke/lantern.nox --frames 5 --store ${CMAKE_CURRENT_BINARY_DIR}/store)
-        # Sounds whose device is not there at first (tests/engine/audio_test.cpp).
-        add_executable(audio_test tests/engine/audio_test.cpp src/app/audio.cpp src/app/files.cpp)
-        target_link_libraries(audio_test PRIVATE SDL3::SDL3)
-        target_compile_options(audio_test PRIVATE ${LUCERNA_WARNINGS})
-        add_test(NAME audio_test COMMAND audio_test ${CMAKE_CURRENT_SOURCE_DIR}/tests/smoke/blip.wav)
-        # Sounds, played on nothing.
-        add_test(NAME smoke_sound COMMAND lucerna ${CMAKE_CURRENT_SOURCE_DIR}/tests/smoke/sound.nox --frames 5 --store ${CMAKE_CURRENT_BINARY_DIR}/store)
-        # A game as one file, and as the program itself: packed, fused, run.
+        if(NOT LUCERNA_TEXT_ONLY)
+            # Opens the window with no display and runs a few frames.
+            add_test(NAME smoke_avernus COMMAND lucerna ${CMAKE_CURRENT_SOURCE_DIR}/games/avernus/main.nox --frames 5 --store ${CMAKE_CURRENT_BINARY_DIR}/store)
+            # The same with a font from a PNG file.
+            add_test(NAME smoke_font COMMAND lucerna ${CMAKE_CURRENT_SOURCE_DIR}/tests/smoke/font.nox --frames 5 --store ${CMAKE_CURRENT_BINARY_DIR}/store)
+            # The small game of the README.
+            add_test(NAME smoke_lantern COMMAND lucerna ${CMAKE_CURRENT_SOURCE_DIR}/tests/smoke/lantern.nox --frames 5 --store ${CMAKE_CURRENT_BINARY_DIR}/store)
+            # Sounds whose device is not there at first (tests/engine/audio_test.cpp).
+            add_executable(audio_test tests/engine/audio_test.cpp src/app/audio.cpp src/app/files.cpp)
+            target_link_libraries(audio_test PRIVATE SDL3::SDL3)
+            target_compile_options(audio_test PRIVATE ${LUCERNA_WARNINGS})
+            add_test(NAME audio_test COMMAND audio_test ${CMAKE_CURRENT_SOURCE_DIR}/tests/smoke/blip.wav)
+            # Sounds, played on nothing.
+            add_test(NAME smoke_sound COMMAND lucerna ${CMAKE_CURRENT_SOURCE_DIR}/tests/smoke/sound.nox --frames 5 --store ${CMAKE_CURRENT_BINARY_DIR}/store)
+        else()
+            # With no window, a game is not played in one, and that is said.
+            add_test(NAME windowless COMMAND lucerna ${CMAKE_CURRENT_SOURCE_DIR}/games/avernus)
+            set_tests_properties(windowless PROPERTIES PASS_REGULAR_EXPRESSION "built with no window")
+        endif()
         # The tests written in Nox: the engine's library and the game's.
         file(GLOB LUCERNA_NOX_TESTS CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/tests/smoke/*_test.nox
              ${CMAKE_CURRENT_SOURCE_DIR}/tests/lib/*_test.nox ${CMAKE_CURRENT_SOURCE_DIR}/games/avernus/tests/*_test.nox)
@@ -225,43 +248,45 @@ if(LUCERNA_BUILD_TESTS)
             get_filename_component(name ${test} NAME_WE)
             add_test(NAME nox_${name} COMMAND lucerna --test ${test})
         endforeach()
-        # Proofs (docs/proofs.md): each one in a game's tests/proofs/ folder
-        # (proofs/, for the games that are tests themselves) is played again
-        # and must now run to its end.
-        file(GLOB LUCERNA_PROOFS CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/games/*/tests/proofs/*.proof
-             ${CMAKE_CURRENT_SOURCE_DIR}/tests/*/proofs/*.proof)
-        set(LUCERNA_PROOF_TESTS)
-        foreach(proof ${LUCERNA_PROOFS})
-            get_filename_component(folder ${proof} DIRECTORY)
-            get_filename_component(game ${folder} DIRECTORY)
-            if(NOT EXISTS ${game}/main.nox)
-                get_filename_component(game ${game} DIRECTORY)
-            endif()
-            get_filename_component(gameName ${game} NAME)
-            get_filename_component(name ${proof} NAME_WE)
-            add_test(NAME proof_${gameName}_${name} COMMAND lucerna ${game} --proof ${proof})
-            list(APPEND LUCERNA_PROOF_TESTS proof_${gameName}_${name})
-        endforeach()
-        # Saved games (a game's tests/saves/ folder, one store in each folder): the
-        # game starts from a copy of each and must take it up or turn it
-        # down without failing, however old or broken it is.
-        file(GLOB LUCERNA_SAVES LIST_DIRECTORIES true ${CMAKE_CURRENT_SOURCE_DIR}/games/*/tests/saves/*)
-        foreach(saved ${LUCERNA_SAVES})
-            if(IS_DIRECTORY ${saved})
-                get_filename_component(folder ${saved} DIRECTORY)
-                get_filename_component(tests ${folder} DIRECTORY)
-                get_filename_component(game ${tests} DIRECTORY)
+        if(NOT LUCERNA_TEXT_ONLY)
+            # Proofs (docs/proofs.md): each one in a game's tests/proofs/ folder
+            # (proofs/, for the games that are tests themselves) is played again
+            # and must now run to its end.
+            file(GLOB LUCERNA_PROOFS CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/games/*/tests/proofs/*.proof
+                 ${CMAKE_CURRENT_SOURCE_DIR}/tests/*/proofs/*.proof)
+            set(LUCERNA_PROOF_TESTS)
+            foreach(proof ${LUCERNA_PROOFS})
+                get_filename_component(folder ${proof} DIRECTORY)
+                get_filename_component(game ${folder} DIRECTORY)
+                if(NOT EXISTS ${game}/main.nox)
+                    get_filename_component(game ${game} DIRECTORY)
+                endif()
                 get_filename_component(gameName ${game} NAME)
-                get_filename_component(name ${saved} NAME)
-                set(store ${CMAKE_CURRENT_BINARY_DIR}/saves/${gameName}/${name})
-                add_test(NAME save_copy_${gameName}_${name}
-                         COMMAND ${CMAKE_COMMAND} -DFROM=${saved} -DTO=${store} -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/fresh_copy.cmake)
-                set_tests_properties(save_copy_${gameName}_${name} PROPERTIES FIXTURES_SETUP save_${gameName}_${name})
-                add_test(NAME save_${gameName}_${name} COMMAND lucerna ${game} --frames 400 --store ${store})
-                set_tests_properties(save_${gameName}_${name} PROPERTIES FIXTURES_REQUIRED save_${gameName}_${name})
-                list(APPEND LUCERNA_SAVE_TESTS save_${gameName}_${name})
-            endif()
-        endforeach()
+                get_filename_component(name ${proof} NAME_WE)
+                add_test(NAME proof_${gameName}_${name} COMMAND lucerna ${game} --proof ${proof})
+                list(APPEND LUCERNA_PROOF_TESTS proof_${gameName}_${name})
+            endforeach()
+            # Saved games (a game's tests/saves/ folder, one store in each folder): the
+            # game starts from a copy of each and must take it up or turn it
+            # down without failing, however old or broken it is.
+            file(GLOB LUCERNA_SAVES LIST_DIRECTORIES true ${CMAKE_CURRENT_SOURCE_DIR}/games/*/tests/saves/*)
+            foreach(saved ${LUCERNA_SAVES})
+                if(IS_DIRECTORY ${saved})
+                    get_filename_component(folder ${saved} DIRECTORY)
+                    get_filename_component(tests ${folder} DIRECTORY)
+                    get_filename_component(game ${tests} DIRECTORY)
+                    get_filename_component(gameName ${game} NAME)
+                    get_filename_component(name ${saved} NAME)
+                    set(store ${CMAKE_CURRENT_BINARY_DIR}/saves/${gameName}/${name})
+                    add_test(NAME save_copy_${gameName}_${name}
+                             COMMAND ${CMAKE_COMMAND} -DFROM=${saved} -DTO=${store} -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/fresh_copy.cmake)
+                    set_tests_properties(save_copy_${gameName}_${name} PROPERTIES FIXTURES_SETUP save_${gameName}_${name})
+                    add_test(NAME save_${gameName}_${name} COMMAND lucerna ${game} --frames 400 --store ${store})
+                    set_tests_properties(save_${gameName}_${name} PROPERTIES FIXTURES_REQUIRED save_${gameName}_${name})
+                    list(APPEND LUCERNA_SAVE_TESTS save_${gameName}_${name})
+                endif()
+            endforeach()
+        endif()
         # The game played in words, by the lines of a file (--text).
         add_test(NAME text_avernus
                  COMMAND ${CMAKE_COMMAND} -DLUCERNA=$<TARGET_FILE:lucerna> -DGAME=${CMAKE_CURRENT_SOURCE_DIR}/games/avernus
@@ -272,17 +297,26 @@ if(LUCERNA_BUILD_TESTS)
             add_test(NAME typed COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/tools/typed.py $<TARGET_FILE:lucerna>
                      ${CMAKE_CURRENT_SOURCE_DIR}/tests/typed ${CMAKE_CURRENT_SOURCE_DIR}/extern/nox/tools)
         endif()
+        # A game as one file, and as the program itself: packed, fused, run.
         add_test(NAME pack_avernus COMMAND lucerna pack ${CMAKE_CURRENT_SOURCE_DIR}/games/avernus ${CMAKE_CURRENT_BINARY_DIR}/avernus.lucerna)
-        add_test(NAME smoke_package COMMAND lucerna ${CMAKE_CURRENT_BINARY_DIR}/avernus.lucerna --frames 5 --store ${CMAKE_CURRENT_BINARY_DIR}/store)
+        if(NOT LUCERNA_TEXT_ONLY)
+            add_test(NAME smoke_package COMMAND lucerna ${CMAKE_CURRENT_BINARY_DIR}/avernus.lucerna --frames 5 --store ${CMAKE_CURRENT_BINARY_DIR}/store)
+        endif()
         add_test(NAME fuse_avernus COMMAND lucerna fuse ${CMAKE_CURRENT_BINARY_DIR}/avernus.lucerna ${CMAKE_CURRENT_BINARY_DIR}/avernus${CMAKE_EXECUTABLE_SUFFIX})
-        add_test(NAME smoke_fused COMMAND ${CMAKE_CURRENT_BINARY_DIR}/avernus${CMAKE_EXECUTABLE_SUFFIX} --frames 5 --store ${CMAKE_CURRENT_BINARY_DIR}/store)
-        # With no game named and none where it is started, the engine's own
-        # screen of games.
-        add_test(NAME smoke_launcher COMMAND lucerna --frames 5 WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
+        if(NOT LUCERNA_TEXT_ONLY)
+            add_test(NAME smoke_fused COMMAND ${CMAKE_CURRENT_BINARY_DIR}/avernus${CMAKE_EXECUTABLE_SUFFIX} --frames 5 --store ${CMAKE_CURRENT_BINARY_DIR}/store)
+        endif()
+        if(NOT LUCERNA_TEXT_ONLY)
+            # With no game named and none where it is started, the engine's own
+            # screen of games.
+            add_test(NAME smoke_launcher COMMAND lucerna --frames 5 WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
+        endif()
         set_tests_properties(pack_avernus PROPERTIES FIXTURES_SETUP package)
         set_tests_properties(fuse_avernus PROPERTIES FIXTURES_SETUP fused FIXTURES_REQUIRED package)
-        set_tests_properties(smoke_package PROPERTIES FIXTURES_REQUIRED package)
-        set_tests_properties(smoke_fused PROPERTIES FIXTURES_REQUIRED fused)
-        set_tests_properties(smoke_avernus smoke_font smoke_lantern smoke_sound smoke_package smoke_fused smoke_launcher ${LUCERNA_PROOF_TESTS} ${LUCERNA_SAVE_TESTS} PROPERTIES ENVIRONMENT "SDL_VIDEO_DRIVER=dummy;SDL_RENDER_DRIVER=software;SDL_AUDIO_DRIVER=dummy")
+        if(NOT LUCERNA_TEXT_ONLY)
+            set_tests_properties(smoke_package PROPERTIES FIXTURES_REQUIRED package)
+            set_tests_properties(smoke_fused PROPERTIES FIXTURES_REQUIRED fused)
+            set_tests_properties(smoke_avernus smoke_font smoke_lantern smoke_sound smoke_package smoke_fused smoke_launcher ${LUCERNA_PROOF_TESTS} ${LUCERNA_SAVE_TESTS} PROPERTIES ENVIRONMENT "SDL_VIDEO_DRIVER=dummy;SDL_RENDER_DRIVER=software;SDL_AUDIO_DRIVER=dummy")
+        endif()
     endif()
 endif()

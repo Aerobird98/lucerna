@@ -325,12 +325,17 @@ jobs:
               sleep 20
             done
             apt-get -y -o Dpkg::Options::=--force-confnew upgrade >/dev/null
-            apt-get -y install cmake clang ninja x11-repo >/dev/null
+            apt-get -y install cmake clang ninja >/dev/null
+            cp -r /source "$HOME/lucerna"
+            cd "$HOME/lucerna"
+            # With no window first: no SDL is there yet.
+            cmake -B words -G Ninja -DCMAKE_BUILD_TYPE=Release -DLUCERNA_BUILD_TESTS=OFF -DLUCERNA_TEXT_ONLY=ON
+            cmake --build words --target lucerna
+            ./words/lucerna games/avernus --text --store "$HOME/words-store" < games/avernus/tests/text.txt | grep -q "The game is kept."
+            apt-get -y install x11-repo >/dev/null
             echo "deb https://packages-cf.termux.dev/apt/termux-x11 x11 main" > $list/sources.list.d/x11.list
             apt-get update >/dev/null
             apt-get -y install sdl3 >/dev/null
-            cp -r /source "$HOME/lucerna"
-            cd "$HOME/lucerna"
             cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DLUCERNA_BUILD_TESTS=OFF
             cmake --build build --target lucerna
             ./build/lucerna check games/avernus
@@ -340,6 +345,26 @@ jobs:
               ./build/lucerna --test $test
             done
           '
+
+  # The program with no SDL in it (LUCERNA_TEXT_ONLY, docs/building.md):
+  # built where no SDL is installed, with the tests that need no window.
+  words:
+    if: github.event_name != 'schedule'
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+      - name: Build with no window
+        run: |
+          cmake -B build -DCMAKE_BUILD_TYPE=Release -DLUCERNA_TEXT_ONLY=ON
+          cmake --build build --config Release --parallel
+      - name: Test
+        run: ctest --test-dir build -C Release --output-on-failure --parallel 4
 
   determinism:
     if: github.event_name != 'schedule'
