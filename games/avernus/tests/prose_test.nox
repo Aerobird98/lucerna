@@ -647,6 +647,14 @@ fun testTheRoomItsWaysOutAndTheWayOfAThrowAreSaid() {
   assert(around != nil and look->find("A room %(around.wide) wide and %(around.tall) deep.") != nil, "the room is not said: %(look)");
   assert(#around.exits > 0 and #(for key, one in table.told.shown { key }) >= #around.exits, "the ways out have no numbers: %(look)");
   for exit in around.exits { assert(#(for key, one in table.told.shown { if one.thing.x == exit[0] and one.thing.y == exit[1] { key } }) == 1, "a way out has no number, or two: %(look)"); }
+  // A room open in many places is said to be so, its ways out not one
+  // by one.
+  var few = around.exits;
+  around.exits = few .. (for i in range(5) { [hero.x + 20 + i, hero.y] });
+  var airy = table.told->look();
+  assert(airy->find("A room %(around.wide) wide and %(around.tall) deep, open in %(#around.exits) places.") != nil and #(for line in airy { if "way out" in line { line } }) == 0, "a room open in many places is not said so: %(airy)");
+  around.exits = few;
+  table.told->look();
   // A throw: at a cell next to the hero it gets there, a wall stops it,
   // a creature in its way is met first, and what is far is too far.
   assert(table.told->shot(hero.x + 1, hero.y) == texts.get("prose.shot.clear") and table.told->shot(hero.x, hero.y) == nil, "a throw next to the hero does not get there");

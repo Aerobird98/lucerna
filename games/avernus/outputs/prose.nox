@@ -33,6 +33,9 @@ import math;
 import core.texts;
 import outputs.wording;
 
+// How many ways out of a room are told one by one, each with its number.
+def EXITS = 4;
+
 // The steps of the eight ways, by how a line names them.
 def WAYS = [n = [0, -1], ne = [1, -1], e = [1, 0], se = [1, 1], s = [0, 1], sw = [-1, 1], w = [-1, 0], nw = [-1, -1]];
 
@@ -267,7 +270,10 @@ class Prose {
     // The ways out of the room the hero stands in that have no number
     // yet (a door in sight has one as a place).
     var room = place.room;
-    for exit in if room == nil { [] } else { room.exits } { list([x = exit[0], y = exit[1]], "at %(exit[0]) %(exit[1])", texts.line("prose.exit", [=])); }
+    // (A room open in many places is said to be so: its ways out one by
+    // one would be a list longer than all else there is to say.)
+    var airy = room != nil and #room.exits > EXITS;
+    for exit in if room == nil or airy { [] } else { room.exits } { list([x = exit[0], y = exit[1]], "at %(exit[0]) %(exit[1])", texts.line("prose.exit", [=])); }
     // A thing keeps its number for as long as it is there, so that the
     // number names it from one line to the next; what is new takes the
     // least number that is free.
@@ -322,7 +328,7 @@ class Prose {
       // that what is on the hero is news when it is another thing, not
       // each turn it lasts one less.
       notes = (if #state == 0 { [] } else { [[key = "on %(on->join(" "))", line = texts.fill("prose.state", [state = state->join(", ")])]] }) ..
-      (for line in wording.place(w).says .. [if place.room == nil { texts.get("prose.passage") } else { texts.fill("prose.room", [wide = place.room.wide, tall = place.room.tall]) }] ..
+      (for line in wording.place(w).says .. [if place.room == nil { texts.get("prose.passage") } else { texts.fill(if airy { "prose.open" } else { "prose.room" }, [wide = place.room.wide, tall = place.room.tall, count = #place.room.exits]) }] ..
         (for what, steps in w.facts.near { if steps != nil { texts.get("prose.hears.%(what)") } }) .. under { [key = line, line = line] }),
       // The creatures first, then the rest, each by its number.
       named = (for one in byNumber { if one.moves { one } }) .. (for one in byNumber { if not one.moves { one } }),
