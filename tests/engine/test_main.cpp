@@ -1,15 +1,5 @@
 // The tests: the core in C++, then the scripts in tests/engine/scripts and the
 // steps of the tutorial in tests/tutorial.
-//
-// A script test is name.nox, run as a game's main script. Then the engine
-// runs one frame (update with 1/60 of a second, draw) and, for each line
-// of name.keys if there is one, gives the script that key ("click x y
-// button", "hover x y", "leave", "hold x y" and "drag fromX fromY x y" are
-// the mouse or a finger, "display width height density touch platform" is
-// where the grid is shown) and runs another frame. Afterwards:
-//   - name.grid, if present, must equal the glyphs of the grid;
-//   - name.error, if present, must be found in the script's error, and
-//     the script must have failed; without it, it must not have failed.
 #include <algorithm>
 #include <cmath>
 #include <csignal>
@@ -1154,6 +1144,15 @@ static bool readFile(const fs::path &path, std::string &out) {
 
 constexpr double kFrame = 1.0 / 60;
 
+// A script test is name.nox, run as a game's main script. Then the engine
+// runs one frame (update with 1/60 of a second, draw) and, for each line
+// of name.keys if there is one, gives the script that key ("click x y
+// button", "hover x y", "leave", "hold x y" and "drag fromX fromY x y" are
+// the mouse or a finger, "display width height density touch platform" is
+// where the grid is shown) and runs another frame. Afterwards:
+//   - name.grid, if present, must equal the glyphs of the grid;
+//   - name.error, if present, must be found in the script's error, and
+//     the script must have failed; without it, it must not have failed.
 static void runScript(const fs::path &path) {
     Grid grid;
     Script script(grid);

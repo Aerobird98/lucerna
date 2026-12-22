@@ -1,33 +1,6 @@
 // A tape: everything a script was given, line by line, so that a run can
 // be played again exactly (the game itself is deterministic from it), and
 // a proof: a tape with what the run began from and how it failed.
-//
-// A line of a tape is one call of the script:
-//
-//   key NAME                 a key (bare NAME too, as tests/engine/scripts/*.keys)
-//   click X Y BUTTON         the mouse or a finger (core/pointer.hpp)
-//   hover X Y | leave | hold X Y | drag FROMX FROMY X Y
-//   display W H DENSITY TOUCH PLATFORM   where the grid is shown
-//   keys [PLACE NAME]...     the keys that are not where a US keyboard has
-//                            them (Keys); none of it on a tape is none
-//   frame SECONDS            a frame: update(SECONDS), then draw(); the
-//                            seconds to 1/10000, live too (see frame())
-//   reload                   the scripts loaded again (F5)
-//   restart                  the game quit and started anew (Script::restart)
-//   away                     the program put away (another app, on a phone:
-//                            it may never come back): the script's close
-//                            is called, and the game goes on
-//
-// A proof is a text file of lines too: a header (`lucerna proof 1`), then
-// `version`, `game`, `entropy` (Script::entropySeed), `file NAME BASE64`
-// for each file the game's store held when the run began, `error TEXT`
-// (what the script failed with, if it did: \n for a new line, \\ for \),
-// `report JSON` (Nox's report of that error: the variables of every
-// function running when it was raised, see nox_set_report), and `tape`
-// followed by the lines of the tape. A box ends with its `error` and
-// `report` after the tape, as does one of a program that crashed. Kept text, so that a proof
-// can be read and diffed. Frames in a row of the same length are one line
-// there, `frame SECONDS xCOUNT`.
 #pragma once
 
 #include <cstdint>
@@ -48,6 +21,21 @@ namespace lucerna {
 class Script;
 struct Display;
 
+// A line of a tape is one call of the script:
+//
+//   key NAME                 a key (bare NAME too, as tests/engine/scripts/*.keys)
+//   click X Y BUTTON         the mouse or a finger (core/pointer.hpp)
+//   hover X Y | leave | hold X Y | drag FROMX FROMY X Y
+//   display W H DENSITY TOUCH PLATFORM   where the grid is shown
+//   keys [PLACE NAME]...     the keys that are not where a US keyboard has
+//                            them (Keys); none of it on a tape is none
+//   frame SECONDS            a frame: update(SECONDS), then draw(); the
+//                            seconds to 1/10000, live too (see frame())
+//   reload                   the scripts loaded again (F5)
+//   restart                  the game quit and started anew (Script::restart)
+//   away                     the program put away (another app, on a phone:
+//                            it may never come back): the script's close
+//                            is called, and the game goes on
 namespace tape {
 
 std::string key(std::string_view name);
@@ -71,6 +59,16 @@ bool feed(Script &script, std::string_view line);
 
 }  // namespace tape
 
+// A proof is a text file of lines too: a header (`lucerna proof 1`), then
+// `version`, `game`, `entropy` (Script::entropySeed), `file NAME BASE64`
+// for each file the game's store held when the run began, `error TEXT`
+// (what the script failed with, if it did: \n for a new line, \\ for \),
+// `report JSON` (Nox's report of that error: the variables of every
+// function running when it was raised, see nox_set_report), and `tape`
+// followed by the lines of the tape. A box ends with its `error` and
+// `report` after the tape, as does one of a program that crashed. Kept text, so that a proof
+// can be read and diffed. Frames in a row of the same length are one line
+// there, `frame SECONDS xCOUNT`.
 struct Proof {
     std::string version;   // Of the engine that recorded it.
     std::string game;      // Its name, as the store is named.

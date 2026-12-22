@@ -2,13 +2,6 @@
 // a click, a hold (a long press), a drag from one cell to another, and
 // the cell it is over. The same for both, so that a game played by touch
 // needs nothing of its own.
-//
-// The left button (a finger is one) clicks when it is let go near the
-// cell it went down on: no farther than `slop` cells, as a finger
-// trembles and cells are small. Kept down there for holdSeconds it is a
-// hold instead, and moved farther while down and let go it is a drag,
-// from the cell it went down on to the one it is let go on; neither
-// clicks. The other buttons click as they go down.
 #pragma once
 
 #include <optional>
@@ -34,6 +27,12 @@ struct PointerEvent {
     friend bool operator==(const PointerEvent &, const PointerEvent &) = default;
 };
 
+// The left button (a finger is one) clicks when it is let go near the
+// cell it went down on: no farther than `slop` cells, as a finger
+// trembles and cells are small. Kept down there for holdSeconds it is a
+// hold instead, and moved farther while down and let go it is a drag,
+// from the cell it went down on to the one it is let go on; neither
+// clicks. The other buttons click as they go down.
 class Pointer {
    public:
     using Cell = std::optional<std::pair<int, int>>;
