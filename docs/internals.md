@@ -1,6 +1,6 @@
 # Inside Lucerna
 
-For whoever changes the engine itself: what `ctest` runs, and where the source is.
+For whoever changes the engine itself: what `ctest` runs, the sanitizers and fuzzing, and where the source is.
 [CONTRIBUTING.md](../CONTRIBUTING.md) says what a change brings with it.
 
 ## Tests
@@ -11,13 +11,47 @@ For whoever changes the engine itself: what `ctest` runs, and where the source i
   Nox's `tools/format.py` checks it with the nox command the build makes (`build/extern/nox/nox`); without `--check` it formats them all.
 - The core's tests.
 - Every script in `tests/engine/scripts`.
-  Each `name.nox` runs as a game and gets the keys in `name.keys`, one frame (1/60 of a second) at a time (`click x y button` and `hover x y` lines are the mouse).
+  Each `name.nox` runs as a game and gets the keys in `name.keys`, one frame (1/60 of a second) at a time.
+  `click x y button` and `hover x y` lines are the mouse.
   Its grid must then match `name.grid`, and its error `name.error`, if there is one.
 - The steps of [the tutorial](tutorial.md), in `tests/tutorial`, the same way; `tutorial` (`tools/tutorial.py`) checks that the page shows them as they are.
 - The smoke tests (`tests/smoke`): they open the window with no display and run a few frames of Avernus, of a game with a font of its own and of the small game of the README.
 - The tests of the engine's library (`tests/lib/`) and of each game (`*_test.nox`), the proofs and the old saved games in a game's `tests` folder, and `lucerna check` on Avernus.
 
 How a game's own tests are written and run is in [tools](tools.md#tests).
+
+## Sanitizers, clang-tidy and fuzzing
+
+`cmake -B build-asan -DLUCERNA_SANITIZE=ON` (GCC or Clang) builds the engine and Nox with AddressSanitizer and UndefinedBehaviorSanitizer.
+Memory used wrongly (out of bounds, after it was freed, leaked) and undefined behaviour (an integer that overflows, a bad shift or cast) stop the run where they happen, with the C++ stack.
+It runs about three times slower.
+The checks of every change run the tests and one of the monkey's seeds so.
+A proof of a crash (see [proofs](proofs.md)) played with such a build says what the crash was.
+
+clang-tidy looks at the engine's C++ with the checks in `.clang-tidy`.
+They are bugs it can see without running, such as a use after a move, a suspicious comparison, or what the Clang static analyzer finds.
+Every warning is an error:
+
+```
+cmake -B build -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
+run-clang-tidy -p build 'src/(core|script|font|pack|app)/.*\.cpp'
+```
+
+What the engine reads from files it did not make (a package, a proof, the pictures of a font, a sheet or tiles) is fuzzed.
+Clang's libFuzzer feeds it made-up bytes under the sanitizers, to find what reads them wrongly (`tests/fuzz/fuzz.cpp`).
+With Clang,
+
+```
+cmake -B build-fuzz -DLUCERNA_FUZZ=ON -DLUCERNA_BUILD_APP=OFF -DLUCERNA_BUILD_TESTS=OFF
+cmake --build build-fuzz
+build-fuzz/fuzz_proof -max_total_time=60 corpus tests/fuzz/corpus/proof
+```
+
+builds `fuzz_pack`, `fuzz_proof` and `fuzz_picture`.
+Each is run with a folder to keep what it learns, and the seeds in `tests/fuzz/corpus`.
+A proof is also written back and read again, and must come back the same.
+The checks of every change fuzz each for a minute, the daily ones for twenty.
+What it finds is fixed with a test beside the others.
 
 ## The source tree
 

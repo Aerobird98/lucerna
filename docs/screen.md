@@ -34,7 +34,7 @@ Any can be left out.
 | `drag(fromX, fromY, x, y)` | Pressed at one cell, let go at another. |
 | `resize()` | `screen.display()` changed. |
 | `close()` | The game is left, loaded again or put away: save here. What it returns is kept for `screen.kept()`. |
-| `back()` | The editor's debugger asks to step back (see [tools](tools.md#the-debugger)). |
+| `back()` | The editor's debugger asks to step back (see [tools](debugging.md#the-debugger)). |
 | `monkey()` | What a player could do now, for `lucerna --monkey` (see [proofs](proofs.md#played-by-chance)). |
 
 `close` is called after an error too, so that the game saves what led to it.

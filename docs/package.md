@@ -2,7 +2,8 @@
 
 A game is a folder with `main.nox` in it.
 To give it to someone, it can be one file, and it can be the program itself.
-The engine reads all three the same way: the scripts, the pictures and the sounds of a game come through one reader, and the game cannot tell what stands behind it.
+The engine reads all three the same way.
+The scripts, the pictures and the sounds of a game come through one reader, and the game cannot tell what stands behind it.
 
 | The game as | Made by | Run by |
 | --- | --- | --- |
@@ -46,7 +47,8 @@ engine: 0.99.40
 
 A package made by hand without the file is called after its own file, and any engine tries it.
 
-The game's own files (see [the store module](store.md)) are not in the package: they are kept in the user's folder for the game, by the package's name (`avernus.lucerna` keeps them where `games/avernus` does).
+The game's own files (see [the store module](store.md)) are not in the package.
+They are kept in the user's folder for the game, by the package's name (`avernus.lucerna` keeps them where `games/avernus` does).
 
 ## A program
 
@@ -54,15 +56,19 @@ The game's own files (see [the store module](store.md)) are not in the package: 
 lucerna fuse FILE.lucerna PROGRAM
 ```
 
-writes a copy of the engine with the package after it: a program that is the game, and runs it when started with no game named.
+writes a copy of the engine with the package after it.
+That is a program that is the game, and runs it when started with no game named.
 On Windows give it a name that ends in `.exe`, and keep `SDL3.dll` beside it if the engine has one beside it.
 Fusing a program that has a game already gives it the new one in place of the old.
 
-The file is the engine's own bytes, then the package, then 16 bytes: the length of the package as an 8-byte little-endian number, and the word `LUCERNA1`.
+The file is the engine's own bytes, then the package, then 16 bytes.
+Those are the length of the package as an 8-byte little-endian number, and the word `LUCERNA1`.
 
 ## The games there are
 
-Started with no game named, with none fused to it and no `main.nox` where it is started, the engine shows its own first screen: the packages it finds beside the program, in the folder it is started in, and in the user's folder of games (which that screen names when it finds none).
+Started with no game named, with none fused to it and no `main.nox` where it is started, the engine shows its own first screen.
+It lists the packages it finds beside the program, in the folder it is started in, and in the user's folder of games.
+That screen names the user's folder when it finds none.
 Of two packages of one name it shows the first.
 The game chosen runs, and comes back to that screen when it quits.
 
@@ -80,9 +86,11 @@ A package added with `games.add` is in the list from then on.
 ### On a phone
 
 The Android app of the engine by itself (`lucerna-android.apk` of a release) opens with that screen.
-A `.lucerna` file opened with it, from a file manager or a download, is copied among its games and run; the line that adds a game from a file does the same from inside.
+A `.lucerna` file opened with it, from a file manager or a download, is copied among its games and run.
+The line that adds a game from a file does the same from inside.
 A computer that sees the phone over a cable can also put packages into the app's folder there (`Android/data/org.lucerna.player/files`).
 
 ## What is not there yet
 
-F5 loads the scripts of a package again from the package as it was read when the game started: to work on a game, run its folder.
+F5 loads the scripts of a package again from the package as it was read when the game started.
+To work on a game, run its folder.

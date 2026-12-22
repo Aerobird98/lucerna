@@ -52,7 +52,8 @@ On the phone:
 
 ## With no window
 
-`-DLUCERNA_TEXT_ONLY=ON` builds the program with no SDL in it: nothing is looked for or downloaded, and the program asks the system only for its C library.
+`-DLUCERNA_TEXT_ONLY=ON` builds the program with no SDL in it.
+Nothing is looked for or downloaded, and the program asks the system only for its C library.
 It opens no window and plays no sound.
 What it does is all that needs neither: a game [in words](tools.md#a-game-in-words) (`lucerna GAME --text`), `check`, `--test`, `pack` and `fuse`.
 Asked for a game in its window, it says that it has none.
@@ -68,7 +69,8 @@ The tests of such a build (`ctest`) are those that need no window.
 
 ## In Termux
 
-On the phone itself, in [Termux](https://termux.dev), the same `CMakeLists.txt` builds the program `lucerna` as on a desktop, not the app (the app is what Gradle builds: it sets `LUCERNA_APK`).
+On the phone itself, in [Termux](https://termux.dev), the same `CMakeLists.txt` builds the program `lucerna` as on a desktop, not the app.
+The app is what Gradle builds: it sets `LUCERNA_APK`.
 Termux has SDL3 as a package of its X11 repository:
 
 ```sh

@@ -70,7 +70,8 @@ What a game of this repository shows has to be easy to read, and it is measured:
 - Text is 4.5 to 1 or more against what is behind it: the messages, the sidebar, the screens, the hints, what is written on a button.
 - A glyph on the level and a picture of the interface (an icon, a controller's button) is 3 to 1 or more.
 - The tiles of a level and the pictures of what is on it are drawings, not interface, so for them this is an aim and not a rule: keep a picture's main shape 3 to 1 against black where the drawing allows.
-- What is dim on purpose (what the hero remembers but does not see, a cell in the dark) is outside the rule; say so where it is set.
+- What is dim on purpose (what the hero remembers but does not see, a cell in the dark) is outside the rule.
+  Say so where it is set.
 - A game has one palette, and a colour is written once, there.
   In Avernus that is `games/avernus/outputs/palette.nox`: the digit of a colour's name is its step of contrast against black, so the name itself says what the colour is fit for (text takes step 2 or more, a glyph step 1 or more, step 0 is a background).
   No colour is written as a number anywhere else, in the scripts or in `art/tiles.py`, which checks the steps and the letters on the buttons every time it draws the sheet.
@@ -92,7 +93,8 @@ A game sees only what the script modules give it, so a change to how the program
 - Every function of a script module, and every fixed bug a script can reach, gets a script test in `tests/engine/scripts`: `name.nox` with the grid it must leave in `name.grid`, the keys it gets in `name.keys` and the error it must fail with in `name.error`.
 - A function of a script module gives the number of arguments it takes in its table entry, so a wrong count is an `arity` error and not a quiet nil.
 - A bug found in a game is fixed with a test that failed before the fix: a Nox test in the game's `tests` folder, or its proof in `tests/proofs` there ([proofs](docs/proofs.md)).
-- No file of the scripts may run fewer of its lines than `tools/coverage.txt` says ([which lines run](docs/tools.md#which-lines-run)); a change that adds tests or takes lines away writes it anew (`--write`).
+- No file of the scripts may run fewer of its lines than `tools/coverage.txt` says ([which lines run](docs/debugging.md#which-lines-run)).
+  A change that adds tests or takes lines away writes it anew (`--write`).
 
 ## Documentation
 
@@ -107,7 +109,7 @@ A page may only get better: `python3 extern/nox/tools/docs.py --root . --write` 
 | --- | --- | --- |
 | What the engine is | `README.md`, which explains no module | A link. |
 | What a module gives scripts | Its page in `docs/` | A link. |
-| An option of the `lucerna` command | The table of `docs/cli.md` | What it does is in `docs/tools.md`, `docs/proofs.md` or `docs/package.md`. |
+| An option of the `lucerna` command | The table of `docs/cli.md` | What it does is in `docs/tools.md`, `docs/debugging.md`, `docs/proofs.md` or `docs/package.md`. |
 | How to build the program | `docs/building.md` | The commands of a first build, in `README.md`. |
 | A test or check of the engine | `docs/internals.md` | A link. |
 | What is Avernus's own | `games/avernus/README.md`, and nowhere in `docs/` | The engine's pages may point to the game as an example, but never depend on it. |

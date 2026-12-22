@@ -101,7 +101,8 @@ The modules, a page each:
 
 Working on a game, and on the engine:
 
-- [Tools](docs/tools.md) – checking a game, the editor, the debugger, tests, profiling and coverage.
+- [Checking and testing a game](docs/tools.md) – checking a game, the editor, a game in words, tests.
+- [Profiling and debugging a game](docs/debugging.md) – the debugger, the profile and coverage.
 - [Proofs](docs/proofs.md) – what a failure leaves behind to play it again, and how it becomes a test.
 - [Packages](docs/package.md) – a game in one file, and a game as a program of its own.
 - [Building](docs/building.md) – building on Linux, Windows and Android, with no window, and the releases.
