@@ -214,6 +214,10 @@ if(LUCERNA_BUILD_TESTS)
         # docs/tutorial.md shows the steps of tests/tutorial as they are.
         add_test(NAME tutorial COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/tools/tutorial.py
                  ${CMAKE_CURRENT_SOURCE_DIR})
+        # The documents keep the rules of CONTRIBUTING.md that can be counted
+        # (Nox's tools/docs.py, against tools/docs.txt).
+        add_test(NAME docs COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/extern/nox/tools/docs.py
+                 --root ${CMAKE_CURRENT_SOURCE_DIR})
         add_test(NAME format COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/extern/nox/tools/format.py
                  --check --root ${CMAKE_CURRENT_SOURCE_DIR} $<TARGET_FILE:nox_cli>)
     endif()

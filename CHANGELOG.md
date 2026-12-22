@@ -672,12 +672,12 @@ the version adds its line here.
 
 ## 0.106.0 (2026-12-17)
 
-- `lucerna --test FILE[:NAME]...` runs the `test...` functions of Nox scripts (Nox 0.88.0's test runner, through `TestRunner`) in VMs made as a game's, with the engine's modules and library there; the VS Code Testing view uses it when `nox.testCommand` names lucerna (see [building](docs/building.md#running-a-game)). `Script::prepare` and `Script::setErrorHook` serve it. Not on Android
+- `lucerna --test FILE[:NAME]...` runs the `test...` functions of Nox scripts (Nox 0.88.0's test runner, through `TestRunner`) in VMs made as a game's, with the engine's modules and library there; the VS Code Testing view uses it when `nox.testCommand` names lucerna (see [building](docs/cli.md)). `Script::prepare` and `Script::setErrorHook` serve it. Not on Android
 - Nox 0.84.0 to 0.88.0 in `lucerna --dap`: the debugger stops where an uncaught error is raised, breakpoints take conditions, hit counts and log messages, Set Value changes a variable while stopped; the editor folds code and finds declarations in every file (Ctrl+T)
 
 ## 0.105.0 (2026-12-17)
 
-- `lucerna --dap` serves an editor's debugger (Nox 0.82.0's debug adapter, run by the engine through `DapRunner`): F5 in VS Code plays the game with its breakpoints, stack, variables, pause button and console, and the game loaded again by F5 in the window keeps them. `"runtime"` in `launch.json` names the lucerna program (see [building](docs/building.md#running-a-game)). Not on Android
+- `lucerna --dap` serves an editor's debugger (Nox 0.82.0's debug adapter, run by the engine through `DapRunner`): F5 in VS Code plays the game with its breakpoints, stack, variables, pause button and console, and the game loaded again by F5 in the window keeps them. `"runtime"` in `launch.json` names the lucerna program (see [building](docs/cli.md)). Not on Android
 - Nox 0.81.0 to 0.83.0: a list, a map or an object opens in the debugger's variables, the pause button stops a running script, a step limit stops operators that call one another, and the editor offers quick fixes (an unused variable, unreachable code, a misspelt name)
 
 ## 0.104.1 (2026-12-17)
@@ -692,23 +692,23 @@ the version adds its line here.
 
 ## 0.103.0 (2026-12-17)
 
-- `lucerna --coverage FILE` writes which lines of a game's scripts ran, and how often, to FILE in LCOV's format (Nox 0.79.0's coverage), and `measure.py --coverage` adds them up over all the games of the sim into `lcov.info`, naming the real files, so an editor can mark the lines no game reached (see [building](docs/building.md#running-a-game))
+- `lucerna --coverage FILE` writes which lines of a game's scripts ran, and how often, to FILE in LCOV's format (Nox 0.79.0's coverage), and `measure.py --coverage` adds them up over all the games of the sim into `lcov.info`, naming the real files, so an editor can mark the lines no game reached (see [building](docs/cli.md))
 
 ## 0.102.0 (2026-12-17)
 
-- `lucerna --debug` runs the game's scripts in Nox 0.77.0's debugger: it stops at the first line, at breakpoints and at `debug.break()`, and takes its commands in the terminal (see [building](docs/building.md#running-a-game))
+- `lucerna --debug` runs the game's scripts in Nox 0.77.0's debugger: it stops at the first line, at breakpoints and at `debug.break()`, and takes its commands in the terminal (see [building](docs/cli.md))
 
 ## 0.101.0 (2026-12-16)
 
-- `lucerna --profile` tells where the time of a game's scripts went, each time the game is dropped (Nox 0.76.0's profiler), and `measure.py --profile` does it for the first run of the sim (see [building](docs/building.md#running-a-game))
+- `lucerna --profile` tells where the time of a game's scripts went, each time the game is dropped (Nox 0.76.0's profiler), and `measure.py --profile` does it for the first run of the sim (see [building](docs/cli.md))
 
 ## 0.100.2 (2026-12-16)
 
-- Nox 0.75.0: the editor knows the engine's modules from their documents (help and completion on `screen.`, `store.`, `sound.`, `rl.`, ...) and finds `lib/turn.nox` as a module of the game (see [building](docs/building.md#errors-marked-in-the-editor) for the settings)
+- Nox 0.75.0: the editor knows the engine's modules from their documents (help and completion on `screen.`, `store.`, `sound.`, `rl.`, ...) and finds `lib/turn.nox` as a module of the game (see [building](docs/tools.md#errors-marked-in-the-editor) for the settings)
 
 ## 0.100.1 (2026-12-16)
 
-- Nox 0.72.1: `nox --lsp` marks errors in the editor as you type (see [building](docs/building.md#errors-marked-in-the-editor)), and broken code with several `a, b = ...` no longer takes seconds to report
+- Nox 0.72.1: `nox --lsp` marks errors in the editor as you type (see [building](docs/tools.md#errors-marked-in-the-editor)), and broken code with several `a, b = ...` no longer takes seconds to report
 
 ## 0.100.0 (2026-12-16)
 

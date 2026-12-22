@@ -5,11 +5,13 @@
 
 Lucerna is a small roguelike engine: a grid of glyphs and tiles drawn with SDL3, with the game itself written in [Nox][].
 
-- **The game is a script.** – Rules, turns, monsters, screens: all of it is Nox, loaded again with F5 while the window stays open. The engine has no game mechanics in it.
+- **The game is a script.** – Rules, turns, monsters, screens: all of it is Nox, loaded again with F5 while the window stays open.
+  The engine has no game mechanics in it.
 
 - **The engine is the fast part.** – Field of view, coloured light, Dijkstra maps, paths, level generation and seeded random numbers are C++, called from the script.
 
-- **One grid, one atlas.** – Square cells, a pixel font that stays sharp at any size, and tiles in the same picture as the font, animated or not. Text and pictures are drawn alike.
+- **One grid, one atlas.** – Square cells, a pixel font that stays sharp at any size, and tiles in the same picture as the font, animated or not.
+  Text and pictures are drawn alike.
 
 - **Keys, mouse, finger, controller.** – One pointer for a mouse and a finger, keys by name, and a controller that presses keys too, so a game is played with whatever is at hand.
 
@@ -61,7 +63,8 @@ A room with a wall across it, and a hero who sees as far as the walls let it: a 
 
 ## Getting started
 
-Lucerna lives on [GitHub][]. It needs CMake 3.24 or newer and a C++20 compiler; SDL3 is used from the system when CMake finds it, and downloaded and built otherwise.
+Lucerna lives on [GitHub][].
+It needs CMake 3.24 or newer and a C++20 compiler; SDL3 is used from the system when CMake finds it, and downloaded and built otherwise.
 
 ```
 git clone --recurse-submodules https://github.com/Aerobird98/lucerna
@@ -73,7 +76,8 @@ build/lucerna path/to/main.nox          # runs a game of your own
 ctest --test-dir build                  # runs the tests
 ```
 
-Windows, Android and the options are in [Building and running](docs/building.md). The newest master is built for you in the [latest][] prerelease: the engine by itself for Windows, Linux and Android, Avernus as a [package](docs/package.md) any engine runs, and Avernus as a program of its own for Windows, Linux and Android.
+Windows and Android are in [Building](docs/building.md), and the options in [The lucerna command](docs/cli.md).
+The newest master is built for you in the [latest][] prerelease: the engine by itself for Windows, Linux and Android, Avernus as a [package](docs/package.md) any engine runs, and Avernus as a program of its own for Windows, Linux and Android.
 
 ## Documentation
 
@@ -100,24 +104,31 @@ Working on a game, and on the engine:
 - [Tools](docs/tools.md) – checking a game, the editor, the debugger, tests, profiling and coverage.
 - [Proofs](docs/proofs.md) – what a failure leaves behind to play it again, and how it becomes a test.
 - [Packages](docs/package.md) – a game in one file, and a game as a program of its own.
-- [Building and running](docs/building.md) – building on Linux, Windows and Android, the command line, releases, the source tree.
+- [Building](docs/building.md) – building on Linux, Windows and Android, with no window, and the releases.
+- [The lucerna command](docs/cli.md) – what the program is started with.
+- [Inside Lucerna](docs/internals.md) – the tests and the source tree.
 - [Changelog](CHANGELOG.md) – what changed in each version.
 
 ## Avernus
 
-The example game is a roguelike of eight levels: monsters that hunt in packs, flee and come back, pick things up and use them; potions, scrolls, staffs and wands not known until tried; moves learned by watching; gas, fire and water that spread; light and dark. The hero and the monsters live by the same rules, and an auto pilot can play for the hero, as in Brogue.
+The example game is a roguelike of eight levels: monsters that hunt in packs, flee and come back, pick things up and use them; potions, scrolls, staffs and wands not known until tried; moves learned by watching; gas, fire and water that spread; light and dark.
+The hero and the monsters live by the same rules, and an auto pilot can play for the hero, as in Brogue.
 
-It is played with keys, a mouse, a finger or a controller, and it is all data and script: a new monster is an entry in a list. [Its own README](games/avernus/README.md) has the rest.
+It is played with keys, a mouse, a finger or a controller, and it is all data and script: a new monster is an entry in a list.
+[Its own README](games/avernus/README.md) has the rest.
 
 ## Origin
 
-Lucerna is Latin for a lamp. It started in 2026 as a way to put [Nox][] to work on the kind of game its author likes best, with [Brogue][] as the one to look up to.
+Lucerna is Latin for a lamp.
+It started in 2026 as a way to put [Nox][] to work on the kind of game its author likes best, with [Brogue][] as the one to look up to.
 
-It owes its shape to [Bob Nystrom][]: the levels are his [Rooms and Mazes][], the turns are the game loop of [Hauberk][], and the way a game is put together follows [Game Programming Patterns][]. Lakes, machines, runics, safety maps and the pilots come from [Brogue][] by Brian Walker.
+It owes its shape to [Bob Nystrom][]: the levels are his [Rooms and Mazes][], the turns are the game loop of [Hauberk][], and the way a game is put together follows [Game Programming Patterns][].
+Lakes, machines, runics, safety maps and the pilots come from [Brogue][] by Brian Walker.
 
 ## Contributing
 
-Issues and pull requests are welcome. How commits, code, colours and tests are written is in [CONTRIBUTING.md](CONTRIBUTING.md).
+Issues and pull requests are welcome.
+How commits, code, colours and tests are written is in [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## License
 
