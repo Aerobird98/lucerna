@@ -102,7 +102,7 @@ So a key, a tap, a line of text and a recorded game all reach the rules the same
 | `w->take()` | The commands sent so far, oldest first, each `[name, values]` by name. They are forgotten. |
 | `w.commands` | The commands by name, each with `params` and `open`. |
 
-Whether the values make sense is for the game to say when it takes the command (a direction that is one, a cell on the level).
+The game says whether the values make sense when it takes the command (a direction that is one, a cell on the level).
 
 ## The whole of it
 
