@@ -191,7 +191,7 @@ class Walk {
     if items.immobile(actor) { return turn.fail(texts.line("message.walk.burdened", [=])); }
     // Confused, half the steps go anywhere; so do those of one that
     // flits (a bat).
-    var flits = actor.breed != nil and actor.breed.flits == true;
+    var flits = actor.breed.flits == true;
     if not self.stumbled and (flits or stats.has(actor, "confused")) and game.dice->chance(rules.combat.stumble) {
       var step = game.dice->pick(level.STEPS);
       var stumble = Walk(step[0], step[1]);
@@ -204,7 +204,7 @@ class Walk {
     var map = game.level;
     var swims = wades(game, actor, self.careful);
     // One of deep water keeps to it.
-    if actor.breed != nil and actor.breed.submerges == true and game->actorAt(x, y) == nil and game.level->tile(x, y) != level.DEEP {
+    if actor.breed.submerges == true and game->actorAt(x, y) == nil and game.level->tile(x, y) != level.DEEP {
       return turn.fail(texts.line("message.walk.deep", [=]));
     }
     var floats = actor->floats();
@@ -289,7 +289,7 @@ class Walk {
     // (Out of deep water it splashes as going in: Game.swim.)
     if not dry and not floats { game->happen("splashes", actor, nil); }
     // Monsters, as the autopilot, leave what would slow them down.
-    if actor->heroic() or actor.breed.carries { game->pickUp(actor, self.careful or not actor->heroic()); }
+    if actor.breed.carries { game->pickUp(actor, self.careful or not actor->heroic()); }
     terrain.spring(game, actor);
     return turn.succeed();
   }

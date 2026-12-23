@@ -203,7 +203,7 @@ def CASKS = [
 // goes on bleeding at every step: a trail. The hero's own, while fresh,
 // tells a monster that comes upon it that the hero is about
 // (Monster.nextAction); a monster's shows the hero which way it ran.
-fun bleeds(actor) { return actor.breed == nil or actor.breed.flesh; }
+fun bleeds(actor) { return actor.breed.flesh; }
 fun bleed(game, actor) {
   if bleeds(actor) and actor->alive() and actor.hp * rules.terrain.blood.at <= actor.maxHp {
     game.level->stain(actor.x, actor.y, actor->heroic(), game.rounds);
@@ -426,7 +426,7 @@ fun explode(game, i) {
 
 // An actor catches fire, unless its armour keeps fire off.
 fun catch(game, actor) {
-  if runics.dampens(game, actor) or (actor.breed != nil and actor.breed.fireproof == true) or stats.has(actor, "wet") { return; }
+  if runics.dampens(game, actor) or actor.breed.fireproof == true or stats.has(actor, "wet") { return; }
   var had = stats.has(actor, "burning");
   game->afflict(actor, "burning", rules.turns.burning);
   if not had {
@@ -480,7 +480,7 @@ fun corrode(game, actor, item) {
 // strikes it or an armour it strikes (corrode), or else at the skin
 // (the condition `corroded`). One of acid takes no harm from it.
 fun acid(game, actor, item) {
-  if (actor.breed != nil and actor.breed.touch == "acid") or not game.dice->chance(rules.items.acid) { return; }
+  if actor.breed.touch == "acid" or not game.dice->chance(rules.items.acid) { return; }
   if item != nil {
     corrode(game, actor, item);
   } else {
@@ -654,7 +654,7 @@ fun engulf(game) {
     var gas = if actor.submerged { nil } else { map.gas[i] };
     // Armour of respiration keeps gas out, and some breeds breathe it
     // as air.
-    var immune = actor.breed != nil and actor.breed.breathes == true;
+    var immune = actor.breed.breathes == true;
     if gas != nil and gas.volume >= BREATHED and GASES[gas.kind].condition != nil and not immune and not runics.breathes(game, actor) {
       var condition = GASES[gas.kind].condition;
       var had = stats.has(actor, condition);
@@ -674,10 +674,10 @@ fun engulf(game) {
       game->told(actor, "message.water.drown", [=]);
       game->happen("drowns", actor, nil);
     }
-    var fiery = stats.has(actor, "burning") or (actor.breed != nil and actor.breed.touch == "fire");
+    var fiery = stats.has(actor, "burning") or actor.breed.touch == "fire";
     if fiery and map->tile(actor.x, actor.y) == level.GRASS { ignite(game, actor.x, actor.y); }
     if stats.has(actor, "burning") { singe(game, actor); }
-    if gas != nil and gas.volume >= BREATHED and GASES[gas.kind].scalds != nil and not (actor.breed != nil and actor.breed.fireproof == true) {
+    if gas != nil and gas.volume >= BREATHED and GASES[gas.kind].scalds != nil and actor.breed.fireproof != true {
       var scalds = GASES[gas.kind].scalds;
       actor->hurt(game, game.dice->int(scalds[0], scalds[1]), texts.line("killer.steam", [=]));
       game->happen("scalded", actor, nil);

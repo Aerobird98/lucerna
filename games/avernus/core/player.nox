@@ -125,6 +125,12 @@ def PILOTS = [
   }
 ];
 
+// What the hero is, as a monster is its breed (the Type Object pattern):
+// whatever the rules ask of anyone's kind they ask of the hero's too,
+// with no word of who it is. It is of flesh, throws what it has, takes
+// up what it steps on, and may learn any move.
+def KINDS = [hero = [key = "hero", flesh = true, throws = true, carries = true, learns = [items = true, moves = moves.MOVES->keys()]]];
+
 // The action a command stands for: [name, values...]; nil if it does not
 // fit the game.
 fun order(command, hero) {
@@ -210,8 +216,8 @@ class Hero is stats.Actor {
     return true;
   }
 
-  // (The breed stays nil: the hero is no kind of monster.)
   fun init(self) {
+    self.breed = KINDS.hero;
     self.x = 0;
     self.y = 0;
     self.hp = rules.hero.hp;
@@ -245,4 +251,4 @@ class Hero is stats.Actor {
 
 }
 
-return [COMMANDS = COMMANDS, PILOTS = PILOTS, order = order, commandOf = commandOf, Hero = Hero];
+return [KINDS = KINDS, COMMANDS = COMMANDS, PILOTS = PILOTS, order = order, commandOf = commandOf, Hero = Hero];

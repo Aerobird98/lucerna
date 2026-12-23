@@ -783,7 +783,7 @@ fun choose(actor) {
         var given = for condition in actor.conditions { if condition.key == item.kind.gives { condition } };
         if item.kind.heals == true and #given == 0 and actor.lore->knows(item.key) and actor.hp * rules.pilot.healAt <= actor.maxHp { return item; }
         // What is for good is the hero's to drink, as soon as it is known.
-        if item.kind.lasting == true and actor.breed == nil and actor.lore->knows(item.key) { return item; }
+        if item.kind.lasting == true and actor->heroic() and actor.lore->knows(item.key) { return item; }
       }
       "food" {
         // Eaten when none of it would be wasted.
