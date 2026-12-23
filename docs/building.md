@@ -41,7 +41,23 @@ The two are separate apps (`org.lucerna.player`, and `org.lucerna.` followed by 
 
 CI builds both on every push.
 Each master build puts them into the [latest](https://github.com/Aerobird98/lucerna/releases/tag/latest) prerelease as `lucerna-android.apk` and `avernus-android.apk`, which a phone can download directly.
-They are signed with the debug key, so they install as they are (allow installing from that source when asked).
+Allow installing from that source when asked.
+
+A phone installs a build over the one it has only if both have the same key and the version is not older.
+The saves stay then; uninstalling the app deletes them.
+Gradle signs with the key in the file `LUCERNA_KEYSTORE` names, opened with `LUCERNA_KEYSTORE_PASSWORD`; without them it takes the debug key of the computer.
+CI has the key from two secrets of the repository, and uses it only for what master and tags release:
+
+| Secret | What it holds |
+|---|---|
+| `ANDROID_KEYSTORE` | the key file as text: `base64 -w0 lucerna.p12` |
+| `ANDROID_KEYSTORE_PASSWORD` | its password |
+
+The key is made once, and a copy of it is kept outside the repository, for nothing can replace a lost one:
+
+```
+keytool -genkeypair -keystore lucerna.p12 -storetype PKCS12 -alias lucerna -keyalg RSA -keysize 4096 -validity 36500 -dname CN=Lucerna
+```
 
 On the phone:
 

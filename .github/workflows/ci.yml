@@ -453,10 +453,21 @@ jobs:
         with:
           name: dist-linux
           path: packed
+      # What master and tags release is signed with the permanent key, kept
+      # among the repository's secrets (docs/building.md), so that a phone
+      # installs it over the last one. All else, and all of it while there
+      # is no such secret, is signed with a key made for the build.
       - name: Build the apps
         working-directory: android
+        env:
+          KEYSTORE: ${{ github.event_name == 'push' && secrets.ANDROID_KEYSTORE || '' }}
+          LUCERNA_KEYSTORE_PASSWORD: ${{ github.event_name == 'push' && secrets.ANDROID_KEYSTORE_PASSWORD || '' }}
         run: |
           mkdir ../dist
+          if [ -n "$KEYSTORE" ]; then
+            export LUCERNA_KEYSTORE=$RUNNER_TEMP/lucerna.p12
+            echo "$KEYSTORE" | base64 -d > "$LUCERNA_KEYSTORE"
+          fi
           gradle assembleRelease -PcmakeVersion=$CMAKE_VERSION --no-daemon
           cp app/build/outputs/apk/release/app-release.apk ../dist/lucerna-android.apk
           gradle assembleRelease -PcmakeVersion=$CMAKE_VERSION --no-daemon \
