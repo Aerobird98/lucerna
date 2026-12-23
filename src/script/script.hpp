@@ -8,6 +8,7 @@
 
 #include <array>
 #include <cstdint>
+
 #include <filesystem>
 #include <functional>
 #include <initializer_list>
@@ -288,20 +289,9 @@ class Script {
    private:
     // The callbacks given to screen.run, each by its place in the names of
     // them (kCallbacks): the one list there is of them.
-    enum Callback { kKey,
-                    kUpdate,
-                    kDraw,
-                    kClick,
-                    kHover,
-                    kHold,
-                    kDrag,
-                    kResize,
-                    kClose,
-                    kBack,
-                    kMonkey,
-                    kCallbackCount };
-    static constexpr const char *kCallbacks[kCallbackCount] = {"key", "update", "draw", "click", "hover", "hold",
-                                                               "drag", "resize", "close", "back", "monkey"};
+    enum Callback { kKey, kUpdate, kDraw, kClick, kHover, kHold, kDrag, kResize, kClose, kBack, kMonkey, kCallbackCount };
+    static constexpr const char *kCallbacks[kCallbackCount] = {"key",    "update", "draw",  "click", "hover", "hold",
+                                                               "drag",   "resize", "close", "back",  "monkey"};
     // What a callback is told: numbers, texts, and nothing (nil).
     using Told = std::variant<std::monostate, double, std::string_view>;
     // Calls a callback with what it is told. It does nothing once the
@@ -404,6 +394,7 @@ class Script {
     std::map<std::string, std::string> files_;  // The file each module was read from, by its name.
     bool profile_ = false;
     const NoxDebugIO *debugIO_ = nullptr;  // The debugger's, from the next load on; null: none.
+    std::set<std::string> *found_ = nullptr;  // While check() runs: what it has told.
     std::function<void(const char *)> printer_;
     LineEditor editor_;  // How a line is typed at a terminal: see setLineEditor.
     LineSource source_;  // The lines of a run played again: see setLineSource.
@@ -412,7 +403,6 @@ class Script {
     // Errors are told but not kept: the editor's console runs (see
     // console), or a failed script closes (see closing).
     bool aside_ = false;
-    std::set<std::string> *found_ = nullptr;  // While check() runs: what it has told.
     bool quit_ = false;
     bool echo_ = true;
     // How the terminal module's lines are met (see setTerminal).
