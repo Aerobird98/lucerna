@@ -126,11 +126,11 @@ fun testWaterPutsOutFireAndKeepsItOff() {
   var game = play.unwatched(3, nil);
   var hero = game.hero;
   terrain.catch(game, hero);
-  assert(stats.has(hero, "burning"), "the hero did not catch fire");
+  assert(hero->under("burning"), "the hero did not catch fire");
   terrain.wash(game, hero);
-  assert(not stats.has(hero, "burning") and stats.has(hero, "wet"), "not put out, or not wet");
+  assert(not hero->under("burning") and hero->under("wet"), "not put out, or not wet");
   terrain.catch(game, hero);
-  assert(not stats.has(hero, "burning"), "a wet hero caught fire");
+  assert(not hero->under("burning"), "a wet hero caught fire");
 }
 
 fun testLightningRunsThroughWater() {

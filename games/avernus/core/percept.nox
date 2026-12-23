@@ -480,7 +480,7 @@ class Percept {
       }
     }
     // The creatures in sight, and with telepathy those felt from afar.
-    var telepathic = hero != nil and stats.has(hero, "telepathic");
+    var telepathic = hero != nil and hero->under("telepathic");
     for monster in game.monsters {
       var known = self->actor(game, monster);
       if known != nil {
@@ -531,7 +531,7 @@ class Percept {
       ambience = level.MOODS[map.mood].ambience, onStairs = living and map->tile(hero.x, hero.y) == level.STAIRS
     ];
     w.facts.near = if hero == nil { nil } else { near(map, hero) };
-    w.facts.dreaming = hero != nil and stats.has(hero, "hallucinating");
+    w.facts.dreaming = hero != nil and hero->under("hallucinating");
     w.facts.swimming = living and map->tile(hero.x, hero.y) == level.DEEP;
   }
 }

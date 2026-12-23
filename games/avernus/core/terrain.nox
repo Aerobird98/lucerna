@@ -426,8 +426,8 @@ fun explode(game, i) {
 
 // An actor catches fire, unless its armour keeps fire off.
 fun catch(game, actor) {
-  if runics.dampens(game, actor) or actor.breed.fireproof == true or stats.has(actor, "wet") { return; }
-  var had = stats.has(actor, "burning");
+  if runics.dampens(game, actor) or actor.breed.fireproof == true or actor->under("wet") { return; }
+  var had = actor->under("burning");
   game->afflict(actor, "burning", rules.turns.burning);
   if not had {
     game->told(actor, "message.fire", [=]);
@@ -493,14 +493,14 @@ fun acid(game, actor, item) {
 // Whoever comes out of it is wet a while.
 fun wash(game, actor) {
   for key, kind in stats.CONDITIONS {
-    if kind.washes != nil and stats.has(actor, key) {
+    if kind.washes != nil and actor->under(key) {
       stats.cure(actor, key);
       game->told(actor, kind.washes, [=]);
       game->happen("washed", actor, [condition = key]);
       if kind.steams == true { release(game, "steam", actor.x, actor.y, rules.terrain.steam); }
     }
   }
-  if stats.has(actor, "wet") { stats.afflict(actor, "wet", rules.turns.wet); } else { game->afflict(actor, "wet", rules.turns.wet); }
+  if actor->under("wet") { stats.afflict(actor, "wet", rules.turns.wet); } else { game->afflict(actor, "wet", rules.turns.wet); }
 }
 
 // What a breed's `touch` does to an actor, through the item between,
@@ -657,7 +657,7 @@ fun engulf(game) {
     var immune = actor.breed.breathes == true;
     if gas != nil and gas.volume >= BREATHED and GASES[gas.kind].condition != nil and not immune and not runics.breathes(game, actor) {
       var condition = GASES[gas.kind].condition;
-      var had = stats.has(actor, condition);
+      var had = actor->under(condition);
       var most = if GASES[gas.kind].turns != nil { GASES[gas.kind].turns } else { rules.turns.gas };
       game->afflict(actor, condition, math.min(most, math.ceil(gas.volume)));
       if not had {
@@ -669,14 +669,14 @@ fun engulf(game) {
     if watery(tile) { wash(game, actor); }
     // One that cannot swim for itself in deep water, held, confused or
     // weighted down, goes under.
-    if tile == level.DEEP and not actor->swims() and not actor->floats() and (stats.held(actor) or stats.has(actor, "confused") or stats.has(actor, "weighted")) {
+    if tile == level.DEEP and not actor->swims() and not actor->floats() and (stats.held(actor) or actor->under("confused") or actor->under("weighted")) {
       actor->hurt(game, game.dice->int(rules.terrain.drown[0], rules.terrain.drown[1]), texts.line("killer.drowning", [=]));
       game->told(actor, "message.water.drown", [=]);
       game->happen("drowns", actor, nil);
     }
-    var fiery = stats.has(actor, "burning") or actor.breed.touch == "fire";
+    var fiery = actor->under("burning") or actor.breed.touch == "fire";
     if fiery and map->tile(actor.x, actor.y) == level.GRASS { ignite(game, actor.x, actor.y); }
-    if stats.has(actor, "burning") { singe(game, actor); }
+    if actor->under("burning") { singe(game, actor); }
     if gas != nil and gas.volume >= BREATHED and GASES[gas.kind].scalds != nil and actor.breed.fireproof != true {
       var scalds = GASES[gas.kind].scalds;
       actor->hurt(game, game.dice->int(scalds[0], scalds[1]), texts.line("killer.steam", [=]));

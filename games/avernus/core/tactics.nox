@@ -7,7 +7,6 @@ import core.actions;
 import core.items;
 import core.moves;
 import core.rules;
-import core.stats;
 import core.terrain;
 import core.level;
 
@@ -174,7 +173,7 @@ fun slip(game, actor, enemy) {
   // First a scroll that turns the enemy back, or one that takes the
   // actor away.
   var rout = items.rout(actor);
-  if rout != nil and not stats.has(enemy, "frightened") and game->beholds(actor, enemy) { return actions.Use(rout, nil); }
+  if rout != nil and not enemy->under("frightened") and game->beholds(actor, enemy) { return actions.Use(rout, nil); }
   var item = items.getaway(actor);
   if item == nil { return nil; }
   if item.kind.bolt == nil { return actions.Use(item, nil); }
@@ -193,7 +192,7 @@ fun slip(game, actor, enemy) {
     }
     return if best != nil { actions.Use(item, best) } else { nil };
   }
-  if stats.has(enemy, "darkened") or gap(actor.x, actor.y) < 2 or not game->clearShot(actor, enemy.x, enemy.y) { return nil; }
+  if enemy->under("darkened") or gap(actor.x, actor.y) < 2 or not game->clearShot(actor, enemy.x, enemy.y) { return nil; }
   return actions.Use(item, [enemy.x, enemy.y]);
 }
 
