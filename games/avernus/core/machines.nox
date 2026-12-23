@@ -363,7 +363,7 @@ fun place(plan, site, feature, machine) {
     if feature.key != nil and machine.trap != nil { item.trap = #map.machines; }
     // What another machine left on this very spot slides off it.
     var there = game->itemAt(spot[0], spot[1]);
-    if there != nil { game.items = for other in game.items { if other != there { other } }; }
+    if there != nil { game->lift(there); }
     game->lay(item, spot[0], spot[1]);
     if there != nil {
       game->place(there, spot[0], spot[1]);

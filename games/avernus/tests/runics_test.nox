@@ -126,11 +126,11 @@ fun testVulnerabilityIsAlwaysHit() {
 
 fun testTheArmoursThatKeepThingsOff() {
   var f = fight();
-  assert(not runics.breathes(f.game, f.hero) and not runics.dampens(f.game, f.hero) and not runics.reflects(f.game, f.hero), "kept off without a runic");
+  assert(not runics.wards(f.game, f.hero, "respiration") and not runics.wards(f.game, f.hero, "dampening") and not runics.reflects(f.game, f.hero), "kept off without a runic");
   f.hero.armour = runic("leather", "respiration", 0);
-  assert(runics.breathes(f.game, f.hero), "respiration lets gas in");
+  assert(runics.wards(f.game, f.hero, "respiration"), "respiration lets gas in");
   f.hero.armour = runic("leather", "dampening", 0);
-  assert(runics.dampens(f.game, f.hero), "dampening lets fire in");
+  assert(runics.wards(f.game, f.hero, "dampening"), "dampening lets fire in");
   f.hero.armour = runic("leather", "reflection", SURE);
   assert(runics.reflects(f.game, f.hero), "reflection lets a bolt in");
   f.hero.armour = runic("leather", "reflection", 0);

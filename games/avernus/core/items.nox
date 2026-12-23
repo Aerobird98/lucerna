@@ -697,8 +697,6 @@ fun against(item, other, lore, strength) {
   return texts.line("describe.held", [name = other->named(lore), least = damage[0], most = damage[1], accuracy = accuracyOf(other, strength)]);
 }
 
-// Whether a thing that casts has something left to cast with: a staff a
-// charge, a wand one of its count; anything else always.
 // The staff an actor forces a bolt out of (the move overcharge): the
 // first it carries that harms, or else the first; nil with none.
 fun staffOf(actor) {
@@ -727,6 +725,8 @@ fun boltOf(item) {
   return own;
 }
 
+// Whether a thing that casts has something left to cast with: a staff a
+// charge, a wand one of its count; anything else always.
 fun charged(item) {
   match item.kind.category {
     "staff" { return item.charges > 0; }
@@ -771,9 +771,10 @@ fun target(actor, scroll) {
 
 // What a sensible actor does with its backpack, if anything: it drinks a
 // potion it knows heals when badly hurt, takes up a better weapon or
-// armour, readies what it can shoot with and something to shoot, puts on a good ring and takes off a cursed one, and reads a
-// scroll of identify when it has something to learn about. The pilot that
-// plays asks this for the hero, and so can a monster.
+// armour, readies what it can shoot with and something to shoot, puts on
+// a good ring and takes off a cursed one, and reads a scroll of identify
+// when it has something to learn about. The pilot that plays asks this
+// for the hero, and so can a monster.
 // Gives the item to use (see target for what on), or nil.
 fun choose(actor) {
   for item in actor.backpack {
@@ -820,8 +821,7 @@ fun choose(actor) {
         // Recharging, when a staff is spent.
         if item.key == "recharging" and actor.lore->knows("recharging") {
           for staff in actor.backpack {
-            if staff.kind.category == "staff" and staff.charges <= 0 { return item; }
-            if staff.kind.category == "wand" and staff.charges <= 0 { return item; }
+            if staff.kind.category in ["staff", "wand"] and staff.charges <= 0 { return item; }
           }
         }
       }
@@ -850,9 +850,6 @@ fun prize(actor, choices) {
   return best;
 }
 
-// What an actor would throw or cast at an enemy, if anything: a potion or
-// scroll it knows does harm, else a weapon made to be thrown, else one it
-// does not hold.
 // What an actor that runs gets away with, if it knows it has such a
 // thing and it has a charge: something that blinks, or else something
 // that hides it in smoke. Gives the item, or nil.
@@ -878,6 +875,9 @@ fun rout(actor) {
   return nil;
 }
 
+// What an actor would throw or cast at an enemy, if anything: a potion or
+// scroll it knows does harm, else a weapon made to be thrown, else one it
+// does not hold.
 fun missile(actor) {
   for item in actor.backpack {
     if item.kind.harmful and actor.lore->knows(item.key) and charged(item) { return item; }

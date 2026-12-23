@@ -415,7 +415,7 @@ fun explode(game, i) {
 
 // An actor catches fire, unless its armour keeps fire off.
 fun catch(game, actor) {
-  if runics.dampens(game, actor) or actor.breed.fireproof or actor->under("wet") { return; }
+  if runics.wards(game, actor, "dampening") or actor.breed.fireproof or actor->under("wet") { return; }
   var had = actor->under("burning");
   game->afflict(actor, "burning", rules.turns.burning);
   if not had {
@@ -644,7 +644,7 @@ fun engulf(game) {
     // Armour of respiration keeps gas out, and some breeds breathe it
     // as air.
     var immune = actor.breed.breathes == true;
-    if gas != nil and gas.volume >= BREATHED and GASES[gas.kind].condition != nil and not immune and not runics.breathes(game, actor) {
+    if gas != nil and gas.volume >= BREATHED and GASES[gas.kind].condition != nil and not immune and not runics.wards(game, actor, "respiration") {
       var condition = GASES[gas.kind].condition;
       var had = actor->under(condition);
       var most = if GASES[gas.kind].turns != nil { GASES[gas.kind].turns } else { rules.turns.gas };

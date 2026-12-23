@@ -5,12 +5,17 @@ A version is the one in `project()` of `CMakeLists.txt`; what its three numbers 
 Every commit that changes the version adds its entry here.
 What changed in Avernus after 0.199.0 is in [its own changelog](games/avernus/CHANGELOG.md); up to 0.199.0 it is here.
 
-## 0.200.7 (2026-12-24)
+## 0.200.15 (2026-12-23)
 
-- The Android apps are signed with a permanent key and their version code grows with the version, so a new one installs over the last.
+- The text options of screen.open are read in one way, and a few repetitions and misplaced comments of Avernus are gone; the play is the same.
+
 ## 0.200.12 (2026-12-23)
 
 - Nox is 0.103.1: a parameter may have a default value, and the check tells a method call of a name that nothing has.
+
+## 0.200.7 (2026-12-24)
+
+- The Android apps are signed with a permanent key and their version code grows with the version, so a new one installs over the last.
 
 ## 0.200.5 (2026-12-23)
 

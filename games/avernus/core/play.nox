@@ -270,7 +270,7 @@ class Game {
     };
     self->happen("mood", nil, [mood = mood]);
     self.level = level.Level(depth, LEVEL_WIDTH, LEVEL_HEIGHT, self.dice, depth == DEPTHS, mood);
-    // Whoever held the old loop holds the new one (see main.nox).
+    // Whoever held the old loop holds the new one (see play/session.nox).
     var old = self.loop;
     if old != nil { old->stop(); }
     self.loop = turn.Loop(self);
@@ -403,7 +403,7 @@ class Game {
   // (actor nil: a heap on the floor.)
   fun part(self, actor, item) {
     if item.count <= 1 {
-      if actor != nil { self->take(actor, item); } else { self.items = for other in self.items { if other != item { other } }; }
+      if actor != nil { self->take(actor, item); } else { self->lift(item); }
       return item;
     }
     item.count -= 1;
@@ -490,7 +490,7 @@ class Game {
       return;
     }
     var held = self->give(actor, item);
-    self.items = for other in self.items { if other != item { other } };
+    self->lift(item);
     var place = self->ready(actor, held);
     var ready = if place == nil { nil } else { texts.line("message.pickUp.%(place)") };
     if place != nil { self->wear(actor, held); }
@@ -578,6 +578,9 @@ class Game {
     self.items->push(item);
   }
 
+  // And no more.
+  fun lift(self, item) { self.items = for other in self.items { if other != item { other } }; }
+
   // Puts an item down where spot says. False when there is no room.
   fun place(self, item, x, y) {
     var at = self->spot(item, x, y);
@@ -656,7 +659,6 @@ class Game {
     }
   }
 
-  // A dead monster's items fall around where it was.
   // The end of an actor, the hero or a monster (stats.Actor.hurt): it is
   // news, what it carried falls where it was, one of flesh may leave
   // meat, and what it was full of comes out. (Without its last hero the
@@ -674,6 +676,7 @@ class Game {
     }
   }
 
+  // What an actor carries falls around where it is.
   fun scatter(self, actor) {
     for item in actor.backpack { self->place(item, actor.x, actor.y); }
     actor.backpack = [];
