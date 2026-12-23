@@ -114,6 +114,8 @@ jobs:
           cp extern/miniz/LICENSE avernus-linux-x64/LICENSE-miniz.txt
           tar czf dist/lucerna-linux-x64.tar.gz lucerna-linux-x64
           tar czf dist/avernus-linux-x64.tar.gz avernus-linux-x64
+          # The launcher that reads kiln.json unpacks zip files only.
+          zip -9 -r dist/lucerna-linux-x64.zip lucerna-linux-x64
       - uses: actions/upload-artifact@v4
         with:
           name: dist-linux
@@ -535,6 +537,11 @@ jobs:
           pattern: dist-*
           path: dist
           merge-multiple: true
+      - name: Check that kiln.json names files of the release
+        run: |
+          jq -r '.games[].downloads[].asset' kiln.json | sort -u | while read -r file; do
+            [ -f "dist/$file" ] || { echo "No $file in the release"; exit 1; }
+          done
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
