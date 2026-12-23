@@ -85,6 +85,9 @@ int intField(NoxVM *vm, int index, const char *name, int fallback, int min, int 
 
 }  // namespace
 
+// The callbacks screen.run takes, named in the order of Script::Callback.
+constexpr const char *kCallbacks[] = {"key", "update", "draw", "click", "hover", "hold", "drag", "resize", "close", "back", "monkey"};
+
 // The VM's callbacks, which reach the Script through the config's userData.
 struct VMHooks {
     static void reportError(NoxVM *vm, NoxErrorType type, const char *chunk, int line, const char *message) {
@@ -352,19 +355,16 @@ bool Script::run(const std::filesystem::path &main, std::string kept) {
 }
 
 std::string Script::closing() {
-    if (vm_ == nullptr || callbacks_.close == nullptr) return "";
+    if (vm_ == nullptr || callbacks_[kClose] == nullptr) return "";
     // A script that failed is asked too, so that a game saves what led to
     // its error and plays it again (a saved game turned into a test, or
     // the game going on once the fix is loaded). Its first error stands.
     bool failedBefore = failed();
     aside_ = failedBefore;
-    nox_push_ref(vm_, callbacks_.close);
-    NoxResult result = nox_call(vm_, 0);
+    nox_push_ref(vm_, callbacks_[kClose]);
+    bool closed = call(0, true);
     aside_ = false;
-    if (result != NOX_OK) {
-        if (error_.empty()) error_ = "The script failed\n";
-        return "";
-    }
+    if (!closed) return "";
     std::string text;
     if (nox_type(vm_, -1) != NOX_TYPE_NIL) {
         nox_get_module(vm_, "json");
@@ -476,29 +476,36 @@ bool Script::check(const std::filesystem::path &main, const std::vector<std::fil
     return clean && !failed();
 }
 
-bool Script::call(int argc) {
+bool Script::call(int argc, bool keep) {
     if (nox_call(vm_, argc) != NOX_OK) {
         if (error_.empty()) error_ = "The script failed\n";
         return false;
     }
-    nox_pop(vm_, 1);
+    if (!keep) nox_pop(vm_, 1);
     return true;
 }
 
-bool Script::key(std::string_view name) {
-    if (failed() || callbacks_.key == nullptr) return true;
-    nox_push_ref(vm_, callbacks_.key);
-    nox_push_lstring(vm_, name.data(), name.size());
-    return call(1);
+bool Script::tell(Callback which, std::initializer_list<Told> told) {
+    if (failed() || callbacks_[which] == nullptr) return true;
+    nox_push_ref(vm_, callbacks_[which]);
+    for (const Told &one : told) {
+        if (const double *number = std::get_if<double>(&one)) {
+            nox_push_number(vm_, *number);
+        } else if (const std::string_view *text = std::get_if<std::string_view>(&one)) {
+            nox_push_lstring(vm_, text->data(), text->size());
+        } else {
+            nox_push_nil(vm_);
+        }
+    }
+    return call(static_cast<int>(told.size()));
 }
 
+bool Script::key(std::string_view name) { return tell(kKey, {name}); }
+
 bool Script::back() {
-    if (failed() || callbacks_.back == nullptr) return false;
-    nox_push_ref(vm_, callbacks_.back);
-    if (nox_call(vm_, 0) != NOX_OK) {
-        if (error_.empty()) error_ = "The script failed\n";
-        return false;
-    }
+    if (failed() || callbacks_[kBack] == nullptr) return false;
+    nox_push_ref(vm_, callbacks_[kBack]);
+    if (!call(0, true)) return false;
     bool went = nox_to_bool(vm_, -1);
     nox_pop(vm_, 1);
     return went;
@@ -513,11 +520,8 @@ static void pushItem(NoxVM *vm, int i) {
 std::vector<std::vector<std::string>> Script::offered() {
     std::vector<std::vector<std::string>> found;
     if (!offers()) return found;
-    nox_push_ref(vm_, callbacks_.monkey);
-    if (nox_call(vm_, 0) != NOX_OK) {
-        if (error_.empty()) error_ = "The script failed\n";
-        return found;
-    }
+    nox_push_ref(vm_, callbacks_[kMonkey]);
+    if (!call(0, true)) return found;
     bool wrong = !nox_is_list(vm_, -1);
     for (int i = 0, count = wrong ? 0 : nox_len(vm_, -1); i < count && !wrong; i++) {
         pushItem(vm_, i);
@@ -548,79 +552,33 @@ std::vector<std::vector<std::string>> Script::offered() {
     return found;
 }
 
-bool Script::update(double seconds) {
-    if (failed() || callbacks_.update == nullptr) return true;
-    nox_push_ref(vm_, callbacks_.update);
-    nox_push_number(vm_, seconds);
-    return call(1);
-}
+bool Script::update(double seconds) { return tell(kUpdate, {seconds}); }
 
-bool Script::click(int x, int y, std::string_view button) {
-    if (failed() || callbacks_.click == nullptr) return true;
-    nox_push_ref(vm_, callbacks_.click);
-    nox_push_number(vm_, x);
-    nox_push_number(vm_, y);
-    nox_push_lstring(vm_, button.data(), button.size());
-    return call(3);
-}
-
-bool Script::hover(int x, int y) {
-    if (failed() || callbacks_.hover == nullptr) return true;
-    nox_push_ref(vm_, callbacks_.hover);
-    nox_push_number(vm_, x);
-    nox_push_number(vm_, y);
-    return call(2);
-}
-
+// The mouse or a finger: cells are numbers, a button its name.
+bool Script::click(int x, int y, std::string_view button) { return tell(kClick, {1.0 * x, 1.0 * y, button}); }
+bool Script::hover(int x, int y) { return tell(kHover, {1.0 * x, 1.0 * y}); }
 // The pointer is over no cell: hover(nil, nil).
-bool Script::leave() {
-    if (failed() || callbacks_.hover == nullptr) return true;
-    nox_push_ref(vm_, callbacks_.hover);
-    nox_push_nil(vm_);
-    nox_push_nil(vm_);
-    return call(2);
-}
-
-bool Script::hold(int x, int y) {
-    if (failed() || callbacks_.hold == nullptr) return true;
-    nox_push_ref(vm_, callbacks_.hold);
-    nox_push_number(vm_, x);
-    nox_push_number(vm_, y);
-    return call(2);
-}
-
-bool Script::drag(int fromX, int fromY, int x, int y) {
-    if (failed() || callbacks_.drag == nullptr) return true;
-    nox_push_ref(vm_, callbacks_.drag);
-    nox_push_number(vm_, fromX);
-    nox_push_number(vm_, fromY);
-    nox_push_number(vm_, x);
-    nox_push_number(vm_, y);
-    return call(4);
-}
+bool Script::leave() { return tell(kHover, {std::monostate{}, std::monostate{}}); }
+bool Script::hold(int x, int y) { return tell(kHold, {1.0 * x, 1.0 * y}); }
+bool Script::drag(int fromX, int fromY, int x, int y) { return tell(kDrag, {1.0 * fromX, 1.0 * fromY, 1.0 * x, 1.0 * y}); }
 
 bool Script::setDisplay(const Display &display) {
     if (display == display_) return true;
     display_ = display;
-    if (failed() || callbacks_.resize == nullptr) return true;
-    nox_push_ref(vm_, callbacks_.resize);
-    return call(0);
+    return tell(kResize);
 }
 
 void Script::releaseCallbacks() {
-    for (NoxHandle *handle : {callbacks_.key, callbacks_.update, callbacks_.draw, callbacks_.click, callbacks_.hover,
-                              callbacks_.hold, callbacks_.drag, callbacks_.resize, callbacks_.close,
-                              callbacks_.back, callbacks_.monkey}) {
+    for (NoxHandle *&handle : callbacks_) {
         if (handle != nullptr) nox_unref(vm_, handle);
+        handle = nullptr;
     }
-    callbacks_ = {};
 }
 
 bool Script::draw() {
-    if (failed() || callbacks_.draw == nullptr) return true;
+    if (failed() || callbacks_[kDraw] == nullptr) return true;
     overdraw_.begin(grid_.cols(), grid_.rows());
-    nox_push_ref(vm_, callbacks_.draw);
-    return call(0);
+    return tell(kDraw);
 }
 
 // The screen module.
@@ -754,15 +712,13 @@ int Script::screenRun(NoxVM *vm, int) {
     Script &script = of(vm);
     if (!nox_is_map(vm, 1)) return nox_error_kind(vm, "argument", "screen.run takes a map of functions");
 
-    constexpr int kCount = 11;
-    NoxHandle *handles[kCount] = {};
-    const char *names[kCount] = {"key", "update", "draw", "click", "hover", "hold", "drag", "resize", "close", "back", "monkey"};
-    for (int i = 0; i < kCount; i++) {
-        NoxType type = nox_get_field(vm, 1, names[i]);
+    std::array<NoxHandle *, kCallbackCount> handles{};
+    for (int i = 0; i < kCallbackCount; i++) {
+        NoxType type = nox_get_field(vm, 1, kCallbacks[i]);
         if (type == NOX_TYPE_FUNCTION) {
             handles[i] = nox_ref(vm, -1);
         } else if (type != NOX_TYPE_NIL) {
-            nox_error_kind(vm, "argument", "%s must be a function", names[i]);
+            nox_error_kind(vm, "argument", "%s must be a function", kCallbacks[i]);
         }
         nox_pop(vm, 1);
     }
@@ -774,8 +730,7 @@ int Script::screenRun(NoxVM *vm, int) {
     }
 
     script.releaseCallbacks();
-    script.callbacks_ = {handles[0], handles[1], handles[2], handles[3],
-                         handles[4], handles[5], handles[6], handles[7], handles[8], handles[9], handles[10]};
+    script.callbacks_ = handles;
     return 0;
 }
 
