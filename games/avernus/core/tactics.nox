@@ -17,7 +17,7 @@ import core.level;
 // on it; nil if not.
 fun next(game, path) { return if path != nil and #path > 0 and game->actorAt(path[0][0], path[0][1]) == nil { path[0] } else { nil }; }
 
-fun throws(actor) { return actor.breed == nil or actor.breed.throws; }
+fun throws(actor) { return actor.breed.throws; }
 
 // A step to the lowest free neighbour lower than here, or nil. The enemy's
 // cell counts as free: a step there is a blow. No cutting corners.
@@ -38,7 +38,7 @@ fun downhill(game, actor, distances, enemy) {
       if dx != 0 and dy != 0 and (not map->open(actor.x + dx, actor.y, by) or not map->open(actor.x, actor.y + dy, by)) { continue; }
       if other != nil and other != enemy { continue; }
       // One of deep water keeps to it.
-      if actor.breed != nil and actor.breed.submerges == true and other != enemy and map->tile(x, y) != level.DEEP { continue; }
+      if actor.breed.submerges == true and other != enemy and map->tile(x, y) != level.DEEP { continue; }
       best = value;
       step = [dx, dy];
     }

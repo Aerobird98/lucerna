@@ -70,7 +70,7 @@ fun hit(game, attacker, target, with) {
         }
       }
       "slaying" {
-        if target.breed != nil and target.breed.key == item.slays {
+        if target.breed.key == item.slays {
           game->told(target, "message.runic.slain", [=]);
           target->hurt(game, target.hp, attacker);
           worked = true;
@@ -83,7 +83,7 @@ fun hit(game, attacker, target, with) {
         }
       }
       "plenty" {
-        if target.breed != nil and dice->chance(BAD_CHANCE) { worked = game->clone(target); }
+        if not target->heroic() and dice->chance(BAD_CHANCE) { worked = game->clone(target); }
       }
     }
     if worked {
@@ -110,7 +110,7 @@ fun hurt(game, defender, attacker, damage) {
     var worked = false;
     match item.suffix {
       "immunity" {
-        if attacker.breed != nil and attacker.breed.key == item.slays {
+        if attacker.breed.key == item.slays {
           damage = 0;
           worked = true;
         }

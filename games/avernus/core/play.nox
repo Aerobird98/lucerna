@@ -35,7 +35,7 @@ def FAMILIAR = rules.combat.familiar;       // Turns of use until a weapon or ar
 def THROW_RANGE = rules.combat.throwRange;  // How far, in steps, an item flies,
 def FLIGHT = rules.pace.flight;             // and how many seconds each step takes.
 def STEP_TIME = rules.pace.step;            // Seconds between two steps of the autopilot.
-def VERSION = "0.199.3";                    // A game saved by another version is not
+def VERSION = "0.199.4";                    // A game saved by another version is not
 // played again: the same actions may not do the
 // same there.
 def SAVE_EVERY = rules.pace.saveEvery;  // Actions between two saves, besides on quitting.
@@ -70,6 +70,7 @@ def TABLES = [
   "magic.SUFFIXES" = magic.SUFFIXES,
   "monsters.BREEDS" = monsters.BREEDS,
   "moves.MOVES" = moves.MOVES,
+  "player.KINDS" = player.KINDS,
   "stats.CONDITIONS" = stats.CONDITIONS,
   "terrain.CASKS" = terrain.CASKS,
   "terrain.GASES" = terrain.GASES,
@@ -206,7 +207,7 @@ class Game {
   // fun(game, what, actor, about). It hears this game and no other; a
   // copy of the game (snapshot) is heard by nobody.
   fun listen(self, listener) { self.listeners->push(listener); }
-  fun who(self, actor) { return if actor == self.hero { "hero" } else { actor.breed.key }; }
+  fun who(self, actor) { return actor.breed.key; }
 
   // Puts a condition on an actor (stats.afflict), and counts it.
   fun afflict(self, actor, key, turns) {
@@ -714,8 +715,8 @@ class Game {
   fun dies(self, actor, by) {
     self->happen("dies", actor, [by = by]);
     self->scatter(actor);
+    if actor->heroic() { return; }
     var breed = actor.breed;
-    if breed == nil { return; }
     if breed.flesh and self.dice->chance(rules.items.meat.chance) { self->place(items.Item("meat"), actor.x, actor.y); }
     var bursts = breed.bursts;
     if bursts != nil {
@@ -895,8 +896,8 @@ class Game {
     // does it to the weapon or the hand that strikes it, the armour or
     // the skin it strikes.
     if thing == nil {
-      if target.breed != nil and target.breed.touch != nil { terrain.touched(self, attacker, attacker.weapon, target); }
-      if attacker.breed != nil and attacker.breed.touch != nil { terrain.touched(self, target, target.armour, attacker); }
+      if target.breed.touch != nil { terrain.touched(self, attacker, attacker.weapon, target); }
+      if attacker.breed.touch != nil { terrain.touched(self, target, target.armour, attacker); }
     }
     if thing == nil {
       self->tell(attacker, target, "message.blow.lands", [actor = attacker->named(), verb = attacker->verb(if alive { "hit" } else { "kill" }), target = target->named()]);
@@ -1197,7 +1198,7 @@ class Game {
   // lightning strikes the wet harder (rules.combat.soaked).
   fun harm(self, caster, victim, bolt) {
     // One of lightning takes no harm from it.
-    if bolt.shocks == true and victim.breed != nil and victim.breed.touch == "shock" { return; }
+    if bolt.shocks == true and victim.breed.touch == "shock" { return; }
     var damage = self.dice->int(bolt.damage[0], bolt.damage[1]);
     if bolt.shocks == true and stats.has(victim, "wet") { damage = math.round(damage * rules.combat.soaked); }
     victim->hurt(self, damage, caster);
