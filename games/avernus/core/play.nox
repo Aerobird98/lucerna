@@ -13,6 +13,7 @@ import core.log;
 import core.autopilot;
 import core.tactics;
 import core.monsters;
+import core.furnish;
 import core.machines;
 import core.items;
 import core.effects;
@@ -292,66 +293,7 @@ class Game {
     self._toHero = nil;
     self._safety = nil;
     self.items = [];
-    machines.build(self);
-    self.level->strew(self.dice, fun(x, y) { return self->actorAt(x, y) != nil; });
-    terrain.lay(self);
-    for machine in self.level.machines { self->happen("machine", nil, [name = machine.name]); }
-    monsters.populate(self);
-    // Those that went down ahead of the hero are here, awake, in a room
-    // of their own choosing.
-    var later = [];
-    for exile in self.exiles {
-      if exile[0] != depth {
-        later->push(exile);
-        continue;
-      }
-      var monster = exile[1];
-      for attempt in range(rules.levels.spawnTries * 4) {
-        var room = self.dice->pick(self.level.rooms);
-        var x = self.dice->int(room.x, room.x + room.width - 1);
-        var y = self.dice->int(room.y, room.y + room.height - 1);
-        if not self.level->passable(x, y) or self->actorAt(x, y) != nil or (x == self.hero.x and y == self.hero.y) { continue; }
-        // (Not into what a machine keeps to itself: a vault has no way out.)
-        if self.level.claimed->get(x, y) != 0 { continue; }
-        monster.x = x;
-        monster.y = y;
-        monster.away = false;
-        monster.asleep = false;
-        monster.submerged = false;  // (On dry land.)
-        self->add(monster);
-        break;
-      }
-    }
-    self.exiles = later;
-    for i in range(#self.level.rooms \ rules.levels.items.rooms + rules.levels.items.more) {
-      var room = self.dice->pick(self.level.rooms);
-      var item = items.random(self.dice, depth, monsters.BREEDS->keys(), nil);
-      item.x = self.dice->int(room.x, room.x + room.width - 1);
-      item.y = self.dice->int(room.y, room.y + room.height - 1);
-      if self.level->tile(item.x, item.y) == level.FLOOR and self->itemAt(item.x, item.y) == nil { self.items->push(item); }
-    }
-    // A potion of life surely lies on every so many levels.
-    if depth % rules.items.life.every == 0 {
-      for attempt in range(rules.items.life.tries) {
-        var room = self.dice->pick(self.level.rooms);
-        var x = self.dice->int(room.x, room.x + room.width - 1);
-        var y = self.dice->int(room.y, room.y + room.height - 1);
-        if self.level->tile(x, y) != level.FLOOR or self->itemAt(x, y) != nil { continue; }
-        var item = items.Item("life");
-        item.x = x;
-        item.y = y;
-        self.items->push(item);
-        break;
-      }
-    }
-    // What the rooms drawn by hand keep.
-    for cache in self.level.caches {
-      if self.level->tile(cache[0], cache[1]) != level.FLOOR or self->itemAt(cache[0], cache[1]) != nil { continue; }
-      var item = items.random(self.dice, depth, monsters.BREEDS->keys(), nil);
-      item.x = cache[0];
-      item.y = cache[1];
-      self.items->push(item);
-    }
+    furnish.furnish(self);
     self->look();
   }
 
@@ -631,6 +573,13 @@ class Game {
     return nil;
   }
 
+  // An item lies on a cell from now on.
+  fun lay(self, item, x, y) {
+    item.x = x;
+    item.y = y;
+    self.items->push(item);
+  }
+
   // Puts an item down where spot says. False when there is no room.
   fun place(self, item, x, y) {
     var at = self->spot(item, x, y);
@@ -640,10 +589,8 @@ class Game {
       there.count += item.count;
       return true;
     }
-    item.x = at[0];
-    item.y = at[1];
+    self->lay(item, at[0], at[1]);
     item.seen = self.seen != nil and self.seen->get(item.x, item.y) == 1;
-    self.items->push(item);
     return true;
   }
 
