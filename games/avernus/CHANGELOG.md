@@ -4,6 +4,10 @@ What changed in Avernus in each version of Lucerna, newest first.
 The game has the engine's version ([CONTRIBUTING.md](../../CONTRIBUTING.md#version-numbers)).
 What changed up to 0.199.0 is in [Lucerna's changelog](../../CHANGELOG.md).
 
+## 0.199.7 (2026-12-23)
+
+- A monster's turn is written state by state: asleep, fleeing, hunting or wandering, each a method of its own.
+
 ## 0.199.6 (2026-12-23)
 
 - Whether a condition is on an actor is asked in one way, of the actor.
