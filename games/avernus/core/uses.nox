@@ -1,0 +1,102 @@
+// What using an item does, by its category (items.CATEGORIES): the hero or
+// a monster, it is the same. A function each, use(game, actor, item, name,
+// target), that gives back how it went (lib/turn.nox). name: what the item
+// was called before the use, which may tell what it is.
+import math;
+import turn;
+import core.items;
+import core.stats;
+import core.rules;
+import core.texts;
+
+// Something has gone to its place on the actor.
+fun worn(game, actor, item, key, name) {
+  stats.refresh(actor);
+  game->told(actor, key, [name = name]);
+  game->wear(actor, item);
+  return turn.succeed();
+}
+
+// What is in an item let out: a potion drunk, a scroll read, a staff or a
+// wand with a charge the less.
+fun letOut(game, actor, item, name, target) {
+  var kind = item.kind;
+  var sort = items.CATEGORIES[kind.category];
+  var news = game->witnessItem(actor, item, actor.x, actor.y);
+  var known = if news { texts.line("message.item.isKnown", [item = item->called(game.lore, false)]) } else { nil };
+  game->toldThen(actor, "message.item.use", [verb = texts.line("verb.%(sort.verb)", [=]), name = name], known);
+  game->happen(sort.sound, actor, nil);
+  if kind.bolt == nil {
+    game->affect(actor, item, target);
+  } else if kind.around {
+    // A scroll's bolt goes at every enemy in sight, and none is aimed.
+    var bolt = items.boltOf(item);
+    for enemy in game->enemies(actor) {
+      if enemy->alive() { game->bolt(actor, bolt, [enemy.x, enemy.y]); }
+    }
+    if kind.reader and bolt.negates { game->negate(actor); }
+  } else {
+    game->bolt(actor, items.boltOf(item), target);
+  }
+  return turn.succeed();
+}
+
+def USES = [
+  potion = letOut,
+  scroll = letOut,
+  staff = fun(game, actor, item, name, target) {
+    if item.charges <= 0 { return turn.fail(texts.line("message.item.noCharge", [=])); }
+    // It begins to get the charge back.
+    if item.charges == item.enchant { item.wait = rules.items.recharge \ math.max(1, item.enchant); }
+    item.charges -= 1;
+    return letOut(game, actor, item, name, target);
+  },
+  wand = fun(game, actor, item, name, target) {
+    if item.charges <= 0 { return turn.fail(texts.line("message.item.spent", [=])); }
+    item.charges -= 1;
+    return letOut(game, actor, item, name, target);
+  },
+  weapon = fun(game, actor, item, name, target) {
+    // What shoots goes to its own place, not the hand.
+    if item.kind.shoots != nil {
+      actor.ranged = item;
+      return worn(game, actor, item, "message.item.ready", name);
+    }
+    actor.weapon = item;
+    return worn(game, actor, item, "message.item.wield", name);
+  },
+  armour = fun(game, actor, item, name, target) {
+    actor.armour = item;
+    return worn(game, actor, item, "message.item.wear", name);
+  },
+  ring = fun(game, actor, item, name, target) {
+    // No finger free: the ring goes on in place of the one named
+    // (`target`), or of the only one there is room for.
+    if #actor.rings >= rules.load.rings {
+      var off = if target in actor.rings { target } else if #actor.rings == 1 { actor.rings[0] } else { nil };
+      if off == nil { return turn.fail(texts.line("message.item.twoRings", [=])); }
+      game->doff(actor, off);
+    }
+    actor.rings->push(item);
+    stats.refresh(actor);
+    // A ring shows what it is, and how strong, once on a finger.
+    var news = game->witnessItem(actor, item, actor.x, actor.y);
+    item.revealed = true;
+    var known = if news { texts.line("message.item.isKnown", [item = item->named(game.lore)]) } else { nil };
+    game->toldThen(actor, "message.item.putOn", [name = name], known);
+    return turn.succeed();
+  },
+  ammo = fun(game, actor, item, name, target) {
+    actor.quiver = item;
+    game->told(actor, "message.item.quiver", [name = name]);
+    return turn.succeed();
+  },
+  food = fun(game, actor, item, name, target) {
+    game->befall(actor, item.kind);
+    game->happen("eat", actor, nil);
+    return turn.succeed();
+  },
+  key = fun(game, actor, item, name, target) { return turn.fail(texts.line("message.item.key", [=])); }
+];
+
+return [USES = USES];
