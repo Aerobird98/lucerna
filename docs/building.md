@@ -101,5 +101,8 @@ Every build of master replaces the files of the [latest](https://github.com/Aero
 A tag `vX.Y.Z` on a commit whose version in `CMakeLists.txt` is X.Y.Z makes a release of its own with the same files, which stays.
 Its notes are that version's part of the changelog.
 
+The file `kiln.json` at the root says what of a tagged release the Kiln launcher offers: the engine, and Avernus run by it.
+That launcher takes zip files only, so the Linux engine is there as `lucerna-linux-x64.zip` too.
+
 The Windows program needs only the `SDL3.dll` beside it.
 The Linux programs are built on Ubuntu 22.04 with the compiler's libraries inside them: they run where the C library is glibc 2.35 or newer.
