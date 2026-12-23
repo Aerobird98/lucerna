@@ -89,20 +89,14 @@ fun harmful(map, x, y) {
 // hero knows it, with the cells of gas and fire closed.
 fun wary(map, hero) {
   var cost = map->knownWay(hero);
-  var own = false;
+  var shut = [];
   for kind in [map.gas, map.fire] {
     for i, there in kind {
-      var x = i % map.width;
-      var y = i \ map.width;
-      if cost->get(x, y) == 0 or not harmful(map, x, y) { continue; }
-      if not own {
-        cost = cost->copy();
-        own = true;
-      }
-      cost->set(x, y, 0);
+      var at = cell(map, i);
+      if cost->get(at[0], at[1]) != 0 and harmful(map, at[0], at[1]) { shut->push(at); }
     }
   }
-  return cost;
+  return level.priced(cost, shut, 0);
 }
 
 // The cost of walking for a walk the player sends the hero on (to a
@@ -112,18 +106,13 @@ fun wary(map, hero) {
 // plays for the player, the autopilot, takes that step where it must.)
 fun heedful(map, hero) {
   var cost = wary(map, hero);
-  var own = false;
+  var shut = [];
   for y in range(map.height) {
     for x in range(map.width) {
-      if cost->get(x, y) != level.SHUNNED { continue; }
-      if not own {
-        cost = cost->copy();
-        own = true;
-      }
-      cost->set(x, y, 0);
+      if cost->get(x, y) == level.SHUNNED { shut->push([x, y]); }
     }
   }
-  return cost;
+  return level.priced(cost, shut, 0);
 }
 
 // Whether a cell is one such a walk does not step on.

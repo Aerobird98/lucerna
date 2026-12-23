@@ -352,6 +352,15 @@ fun steps(x0, y0, x1, y1) { return math.max(math.abs(x1 - x0), math.abs(y1 - y0)
 // A random cell of a room.
 fun within(dice, room) { return [dice->int(room.x, room.x + room.width - 1), dice->int(room.y, room.y + room.height - 1)]; }
 
+// A cost of walking with a price of its own on some cells: a copy, or the
+// very same when there are none, as there mostly are.
+fun priced(cost, cells, price) {
+  if #cells == 0 { return cost; }
+  var own = cost->copy();
+  for cell in cells { own->set(cell[0], cell[1], price); }
+  return own;
+}
+
 // The cells around one, row by row, out to `reach` steps; the cell
 // itself among them.
 fun around(x, y, reach) {
@@ -924,7 +933,7 @@ class Level {
 }
 
 return [
-  SIDES = SIDES, STEPS = STEPS, steps = steps, within = within, around = around,
+  SIDES = SIDES, STEPS = STEPS, steps = steps, within = within, priced = priced, around = around,
   WALL = WALL, FLOOR = FLOOR, DOOR = DOOR, OPEN_DOOR = OPEN_DOOR, STAIRS = STAIRS, SECRET_DOOR = SECRET_DOOR,
   TORCH = TORCH, FUNGUS = FUNGUS, GRASS = GRASS, VENT = VENT, LOCKED = LOCKED, ALTAR = ALTAR, CAGE = CAGE, BARRICADE = BARRICADE, WATER = WATER, DEEP = DEEP, CHASM = CHASM, SHRUB = SHRUB, TRAP = TRAP, BARREL = BARREL, BROKEN = BROKEN, CHEST = CHEST, LOCKED_CHEST = LOCKED_CHEST, OPEN_CHEST = OPEN_CHEST, STATUE = STATUE, TABLE = TABLE, STYLES = STYLES,
   solid = solid, blocked = blocked, MARKS = MARKS, MOODS = MOODS, moodFor = moodFor,
