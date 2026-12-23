@@ -36,7 +36,8 @@ bool fromFile(const std::filesystem::path &file, Source &source, std::string &er
 Source launcher();
 // The games there are to choose from, for the launcher.
 std::vector<Script::GameFile> gamesThere();
-// The source of the game the options name; false with the reason in [error].
-bool findSource(const Options &options, bool named, Source &source, std::string &error);
+// The source of the game the options name; false with the reason written
+// to standard error.
+bool findSource(const Options &options, bool named, Source &source);
 
 }  // namespace lucerna

@@ -5,6 +5,10 @@ A version is the one in `project()` of `CMakeLists.txt`; what its three numbers 
 Every commit that changes the version adds its entry here.
 What changed in Avernus after 0.199.0 is in [its own changelog](games/avernus/CHANGELOG.md); up to 0.199.0 it is here.
 
+## 0.200.5 (2026-12-23)
+
+- `lucerna check` tells a mistake in a module once, not again for every test script that uses it.
+
 ## 0.200.4 (2026-12-23)
 
 - A level of rooms and corridors is dug stage by stage, and all caves grow from the same noise; every seed makes the level it made before.

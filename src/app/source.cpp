@@ -1,6 +1,7 @@
 // Where a game is read from (source.hpp).
 #include <algorithm>
 #include <filesystem>
+#include <iostream>
 #include <map>
 #include <optional>
 #include <string>
@@ -151,7 +152,9 @@ std::vector<Script::GameFile> gamesThere() {
     return games;
 }
 
-bool findSource(const Options &options, bool named, Source &source, std::string &error) {
+namespace {
+
+bool lookForSource(const Options &options, bool named, Source &source, std::string &error) {
     std::error_code failed;
     if (!named) {
         // The game fused to the program is the program.
@@ -175,6 +178,15 @@ bool findSource(const Options &options, bool named, Source &source, std::string 
     source.name = std::filesystem::absolute(main).parent_path().filename().string();
     source.folder = std::filesystem::absolute(main).parent_path();
     return true;
+}
+
+}  // namespace
+
+bool findSource(const Options &options, bool named, Source &source) {
+    std::string error;
+    bool found = lookForSource(options, named, source, error);
+    if (!found) std::cerr << "lucerna: " << error << "\n";
+    return found;
 }
 
 }  // namespace lucerna

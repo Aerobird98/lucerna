@@ -1,5 +1,4 @@
 #include "rl.hpp"
-#include "script.hpp"
 
 #include <chrono>
 #include <cmath>
@@ -10,6 +9,7 @@
 
 #include "../core/rl.hpp"
 #include "nox.h"
+#include "script.hpp"
 
 namespace lucerna {
 
@@ -59,6 +59,23 @@ bool intItem(NoxVM *vm, int index, int i, int &out) {
     nox_pop(vm, 1);
     if (ok) out = static_cast<int>(value);
     return ok;
+}
+
+// Reads the list at [index] (not a negative one): read(i, at) for each
+// item, which is at [at] of the stack, and gone after with whatever was
+// left above it. False, and no more are read, once [read] says so.
+template <typename Read>
+bool readList(NoxVM *vm, int index, Read read) {
+    int count = nox_len(vm, index);
+    for (int i = 0; i < count; i++) {
+        nox_push_number(vm, i);
+        nox_get_index(vm, index);
+        int at = nox_get_top(vm);
+        bool fine = read(i, at);
+        nox_set_top(vm, at - 1);
+        if (!fine) return false;
+    }
+    return true;
 }
 
 // rl.field(width, height, value = 0)
@@ -428,11 +445,7 @@ int light(NoxVM *vm, int argc) {
         return nox_error_kind(vm, "argument", "the ambient light is not a colour");
     }
     std::vector<Light> lights;
-    int count = nox_len(vm, 2);
-    for (int i = 0; i < count; i++) {
-        nox_push_number(vm, i);
-        nox_get_index(vm, 2);
-        int at = nox_get_top(vm);
+    bool fine = readList(vm, 2, [&](int i, int at) {
         Light light;
         bool ok = nox_is_list(vm, at) && nox_len(vm, at) == 4 && intItem(vm, at, 0, light.at.x) &&
                   intItem(vm, at, 1, light.at.y);
@@ -444,12 +457,12 @@ int light(NoxVM *vm, int argc) {
             nox_push_number(vm, 3);
             nox_get_index(vm, at);
             ok = ok && colorAt(vm, -1, light.color);
-            nox_pop(vm, 2);
         }
-        nox_pop(vm, 1);
-        if (!ok) return nox_error_kind(vm, "argument", "light %d is not [x, y, radius, colour]", i);
+        if (!ok) nox_error_kind(vm, "argument", "light %d is not [x, y, radius, colour]", i);
         lights.push_back(light);
-    }
+        return ok;
+    });
+    if (!fine) return 0;
     Lighting lit = lighting(*opaque, lights, ambient);
     nox_new_map(vm);
     std::pair<const char *, Field *> fields[] = {
@@ -476,26 +489,21 @@ int dijkstraMap(NoxVM *vm, int) {
     }
     if (!nox_is_list(vm, 2)) return nox_error_kind(vm, "argument", "rl.dijkstra takes a list of goals or a field");
     std::vector<Goal> goals;
-    int count = nox_len(vm, 2);
-    for (int i = 0; i < count; i++) {
-        nox_push_number(vm, i);
-        nox_get_index(vm, 2);
-        int at = nox_get_top(vm);  // The goal, by an index that stays put.
-        int item = nox_len(vm, at);
+    bool fine = readList(vm, 2, [&](int i, int at) {
+        int parts = nox_is_list(vm, at) ? nox_len(vm, at) : 0;
         Goal goal;
-        bool ok = nox_is_list(vm, at) && (item == 2 || item == 3) && intItem(vm, at, 0, goal.at.x) &&
-                  intItem(vm, at, 1, goal.at.y);
-        if (ok && item == 3) {
+        bool ok = (parts == 2 || parts == 3) && intItem(vm, at, 0, goal.at.x) && intItem(vm, at, 1, goal.at.y);
+        if (ok && parts == 3) {
             nox_push_number(vm, 2);
             nox_get_index(vm, at);
             ok = nox_is_number(vm, -1);
             goal.value = nox_to_number(vm, -1);
-            nox_pop(vm, 1);
         }
-        nox_pop(vm, 1);
-        if (!ok) return nox_error_kind(vm, "argument", "goal %d is not [x, y] or [x, y, value]", i);
+        if (!ok) nox_error_kind(vm, "argument", "goal %d is not [x, y] or [x, y, value]", i);
         goals.push_back(goal);
-    }
+        return ok;
+    });
+    if (!fine) return 0;
     push(vm, new Field(dijkstra(*cost, goals)), kFieldTag);
     return 1;
 }
@@ -508,16 +516,29 @@ int chokeMap(NoxVM *vm, int) {
     return 1;
 }
 
+// What everything that is grown or dug takes first: width, height, rng.
+// [rng] is null, with the error raised, if they are not such.
+struct Ground {
+    int width;
+    int height;
+    Rng *rng;
+};
+Ground groundArgs(NoxVM *vm, const char *what, int least) {
+    Ground ground{nox_check_integer(vm, 1), nox_check_integer(vm, 2), rngArg(vm, 3)};
+    if (nox_has_error(vm)) {
+        ground.rng = nullptr;
+    } else if (ground.width < least || ground.height < least || static_cast<long long>(ground.width) * ground.height > kMaxCells) {
+        nox_error_kind(vm, "argument", "%s is at least %d by %d and at most %d cells", what, least, least, kMaxCells);
+        ground.rng = nullptr;
+    }
+    return ground;
+}
+
 // rl.blob(width, height, rng): a field with 1 inside a blob, 0 outside.
 int newBlob(NoxVM *vm, int) {
-    int width = nox_check_integer(vm, 1);
-    int height = nox_check_integer(vm, 2);
-    Rng *rng = rngArg(vm, 3);
-    if (nox_has_error(vm)) return 0;
-    if (width < 1 || height < 1 || static_cast<long long>(width) * height > kMaxCells) {
-        return nox_error_kind(vm, "argument", "a blob is at least 1 by 1 and at most %d cells", kMaxCells);
-    }
-    push(vm, new Field(blob(width, height, *rng)), kFieldTag);
+    Ground ground = groundArgs(vm, "a blob", 1);
+    if (ground.rng == nullptr) return 0;
+    push(vm, new Field(blob(ground.width, ground.height, *ground.rng)), kFieldTag);
     return 1;
 }
 
@@ -627,17 +648,74 @@ int pushDungeon(NoxVM *vm, Dungeon result) {
     return 1;
 }
 
+// The option [name] of the map at [index], a list, each item read as
+// readList does; none is no items. False with the error raised.
+template <typename Read>
+bool listOption(NoxVM *vm, int index, const char *name, Read read) {
+    NoxType type = nox_get_field(vm, index, name);
+    bool fine = type == NOX_TYPE_NIL;
+    if (type == NOX_TYPE_LIST) {
+        fine = readList(vm, nox_get_top(vm), read);
+    } else if (!fine) {
+        nox_error_kind(vm, "argument", "%s must be a list", name);
+    }
+    nox_pop(vm, 1);
+    return fine;
+}
+
+// The text option [name] of the map at [index]; empty for none.
+std::string textOption(NoxVM *vm, int index, const char *name) {
+    std::string text;
+    if (nox_get_field(vm, index, name) == NOX_TYPE_STRING) text = nox_to_string(vm, -1, nullptr);
+    nox_pop(vm, 1);
+    return text;
+}
+
+// Plan [i], the map at [at]: false with the error raised.
+bool readPlan(NoxVM *vm, int i, int at, const std::string &solid, DungeonPlan &plan) {
+    bool fine = nox_is_map(vm, at);
+    if (fine) {
+        plan.weight = numberOption(vm, at, "weight", 1, 0, 1e9);
+        plan.group = textOption(vm, at, "group");
+        fine = nox_get_field(vm, at, "rows") == NOX_TYPE_LIST && readList(vm, nox_get_top(vm), [&](int, int row) {
+                   if (nox_is_string(vm, row)) plan.rows.emplace_back(nox_to_string(vm, row, nullptr));
+                   return nox_is_string(vm, row);
+               });
+    }
+    if (nox_has_error(vm)) return false;
+    if (!fine) {
+        nox_error_kind(vm, "argument", "plan %d must be [rows = [text, ...], weight = number]", i);
+        return false;
+    }
+    std::string problem = planProblem(plan, solid);
+    if (!problem.empty()) nox_error_kind(vm, "argument", "plan %d: %s", i, problem.c_str());
+    return problem.empty();
+}
+
+// Quarter [i], the map at [at]: false with the error raised.
+bool readQuarter(NoxVM *vm, int i, int at, DungeonQuarter &quarter) {
+    if (!nox_is_map(vm, at)) {
+        nox_error_kind(vm, "argument", "quarter %d must be a map", i);
+        return false;
+    }
+    quarter.x = static_cast<int>(numberOption(vm, at, "x", 0, 0, kMaxCells));
+    quarter.y = static_cast<int>(numberOption(vm, at, "y", 0, 0, kMaxCells));
+    quarter.width = static_cast<int>(numberOption(vm, at, "width", 0, 0, kMaxCells));
+    quarter.height = static_cast<int>(numberOption(vm, at, "height", 0, 0, kMaxCells));
+    quarter.roomSize = static_cast<int>(numberOption(vm, at, "roomSize", -1, 0, 100));
+    quarter.winding = numberOption(vm, at, "winding", -1, 0, 1);
+    quarter.caves = numberOption(vm, at, "caves", -1, 0, 1);
+    quarter.planned = numberOption(vm, at, "planned", -1, 0, 1);
+    quarter.group = textOption(vm, at, "group");
+    return !nox_has_error(vm);
+}
+
 // rl.dungeon(width, height, rng, options?): [tiles = field, rooms = [...]];
 // a room is [x, y, width, height, shape], and one from a plan has its
 // plan (the place in the list given) and marks ([x, y, character]) too.
 int newDungeon(NoxVM *vm, int argc) {
-    int width = nox_check_integer(vm, 1);
-    int height = nox_check_integer(vm, 2);
-    Rng *rng = rngArg(vm, 3);
-    if (nox_has_error(vm)) return 0;
-    if (width < 5 || height < 5 || static_cast<long long>(width) * height > kMaxCells) {
-        return nox_error_kind(vm, "argument", "a dungeon is at least 5 by 5 and at most %d cells", kMaxCells);
-    }
+    Ground ground = groundArgs(vm, "a dungeon", 5);
+    if (ground.rng == nullptr) return 0;
     DungeonOptions options;
     if (argc >= 4 && !nox_is_nil(vm, 4)) {
         if (!nox_is_map(vm, 4)) return nox_error_kind(vm, "argument", "rl.dungeon takes a map of options");
@@ -647,6 +725,7 @@ int newDungeon(NoxVM *vm, int argc) {
         options.extraDoors = numberOption(vm, 4, "extraDoors", options.extraDoors, 0, 1);
         options.caves = numberOption(vm, 4, "caves", options.caves, 0, 1);
         options.planned = numberOption(vm, 4, "planned", options.planned, 0, 1);
+        options.loopLength = static_cast<int>(numberOption(vm, 4, "loopLength", options.loopLength, 0, 100000));
         if (nox_get_field(vm, 4, "solid") == NOX_TYPE_STRING) {
             options.solid = nox_to_string(vm, -1, nullptr);
             if (options.solid.find('#') == std::string::npos) options.solid += '#';
@@ -656,81 +735,22 @@ int newDungeon(NoxVM *vm, int argc) {
         }
         nox_pop(vm, 1);
         if (nox_has_error(vm)) return 0;
-        NoxType plans = nox_get_field(vm, 4, "plans");
-        if (plans == NOX_TYPE_LIST) {
-            int count = nox_len(vm, -1);
-            for (int i = 0; i < count; i++) {
-                DungeonPlan plan;
-                nox_push_number(vm, i);
-                nox_get_index(vm, -2);
-                bool fine = nox_is_map(vm, -1);
-                if (fine) {
-                    plan.weight = numberOption(vm, -1, "weight", 1, 0, 1e9);
-                    if (nox_get_field(vm, -1, "group") == NOX_TYPE_STRING) plan.group = nox_to_string(vm, -1, nullptr);
-                    nox_pop(vm, 1);
-                    fine = nox_get_field(vm, -1, "rows") == NOX_TYPE_LIST;
-                    int rows = fine ? nox_len(vm, -1) : 0;
-                    for (int row = 0; fine && row < rows; row++) {
-                        nox_push_number(vm, row);
-                        nox_get_index(vm, -2);
-                        fine = nox_is_string(vm, -1);
-                        if (fine) plan.rows.emplace_back(nox_to_string(vm, -1, nullptr));
-                        nox_pop(vm, 1);
-                    }
-                    nox_pop(vm, 1);
-                }
-                nox_pop(vm, 1);
-                if (nox_has_error(vm)) return 0;
-                if (!fine) return nox_error_kind(vm, "argument", "plan %d must be [rows = [text, ...], weight = number]", i);
-                std::string problem = planProblem(plan, options.solid);
-                if (!problem.empty()) return nox_error_kind(vm, "argument", "plan %d: %s", i, problem.c_str());
-                options.plans.push_back(std::move(plan));
-            }
-        } else if (plans != NOX_TYPE_NIL) {
-            return nox_error_kind(vm, "argument", "plans must be a list");
-        }
-        nox_pop(vm, 1);
-        NoxType quarters = nox_get_field(vm, 4, "quarters");
-        if (quarters == NOX_TYPE_LIST) {
-            int count = nox_len(vm, -1);
-            for (int i = 0; i < count; i++) {
-                DungeonQuarter quarter;
-                nox_push_number(vm, i);
-                nox_get_index(vm, -2);
-                if (!nox_is_map(vm, -1)) return nox_error_kind(vm, "argument", "quarter %d must be a map", i);
-                quarter.x = static_cast<int>(numberOption(vm, -1, "x", 0, 0, kMaxCells));
-                quarter.y = static_cast<int>(numberOption(vm, -1, "y", 0, 0, kMaxCells));
-                quarter.width = static_cast<int>(numberOption(vm, -1, "width", 0, 0, kMaxCells));
-                quarter.height = static_cast<int>(numberOption(vm, -1, "height", 0, 0, kMaxCells));
-                quarter.roomSize = static_cast<int>(numberOption(vm, -1, "roomSize", -1, 0, 100));
-                quarter.winding = numberOption(vm, -1, "winding", -1, 0, 1);
-                quarter.caves = numberOption(vm, -1, "caves", -1, 0, 1);
-                quarter.planned = numberOption(vm, -1, "planned", -1, 0, 1);
-                if (nox_get_field(vm, -1, "group") == NOX_TYPE_STRING) quarter.group = nox_to_string(vm, -1, nullptr);
-                nox_pop(vm, 2);
-                if (nox_has_error(vm)) return 0;
-                options.quarters.push_back(std::move(quarter));
-            }
-        } else if (quarters != NOX_TYPE_NIL) {
-            return nox_error_kind(vm, "argument", "quarters must be a list");
-        }
-        nox_pop(vm, 1);
-        options.loopLength = static_cast<int>(numberOption(vm, 4, "loopLength", options.loopLength, 0, 100000));
-        if (nox_has_error(vm)) return 0;
+        bool fine = listOption(vm, 4, "plans", [&](int i, int at) {
+            return readPlan(vm, i, at, options.solid, options.plans.emplace_back());
+        });
+        fine = fine && listOption(vm, 4, "quarters", [&](int i, int at) {
+                   return readQuarter(vm, i, at, options.quarters.emplace_back());
+               });
+        if (!fine) return 0;
     }
-    return pushDungeon(vm, dungeon(width, height, *rng, options));
+    return pushDungeon(vm, dungeon(ground.width, ground.height, *ground.rng, options));
 }
 
 // rl.cavern(width, height, rng, options?): the same of a level that is one
 // cave.
 int newCavern(NoxVM *vm, int argc) {
-    int width = nox_check_integer(vm, 1);
-    int height = nox_check_integer(vm, 2);
-    Rng *rng = rngArg(vm, 3);
-    if (nox_has_error(vm)) return 0;
-    if (width < 5 || height < 5 || static_cast<long long>(width) * height > kMaxCells) {
-        return nox_error_kind(vm, "argument", "a cavern is at least 5 by 5 and at most %d cells", kMaxCells);
-    }
+    Ground ground = groundArgs(vm, "a cavern", 5);
+    if (ground.rng == nullptr) return 0;
     CavernOptions options;
     if (argc >= 4 && !nox_is_nil(vm, 4)) {
         if (!nox_is_map(vm, 4)) return nox_error_kind(vm, "argument", "rl.cavern takes a map of options");
@@ -740,7 +760,7 @@ int newCavern(NoxVM *vm, int argc) {
         options.chambers = static_cast<int>(numberOption(vm, 4, "chambers", options.chambers, 0, 10000));
         if (nox_has_error(vm)) return 0;
     }
-    return pushDungeon(vm, cavern(width, height, *rng, options));
+    return pushDungeon(vm, cavern(ground.width, ground.height, *ground.rng, options));
 }
 
 struct Method {

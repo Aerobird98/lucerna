@@ -394,6 +394,7 @@ class Script {
     std::map<std::string, std::string> files_;  // The file each module was read from, by its name.
     bool profile_ = false;
     const NoxDebugIO *debugIO_ = nullptr;  // The debugger's, from the next load on; null: none.
+    std::set<std::string> *found_ = nullptr;  // While check() runs: what it has told.
     std::function<void(const char *)> printer_;
     LineEditor editor_;  // How a line is typed at a terminal: see setLineEditor.
     LineSource source_;  // The lines of a run played again: see setLineSource.

@@ -1,5 +1,4 @@
 #include "script.hpp"
-#include "tape.hpp"
 
 #include <algorithm>
 #include <chrono>
@@ -17,6 +16,7 @@
 #include "library.hpp"
 #include "nox.h"
 #include "rl.hpp"
+#include "tape.hpp"
 
 namespace lucerna {
 
@@ -57,6 +57,8 @@ struct VMHooks {
                 }
                 break;
         }
+        // A mistake in a module is told once, however many scripts use it.
+        if (script.found_ != nullptr && !script.found_->insert(text.str()).second) return;
         // Told, not kept (see aside_): the game goes on, or its first
         // error stands.
         if (!script.aside_) {
@@ -371,6 +373,8 @@ bool Script::check(const std::filesystem::path &main, const std::vector<std::fil
     // A check reports what it finds through the error callback, so a
     // clean check leaves error_ empty.
     Uses uses;
+    std::set<std::string> found;
+    found_ = &found;
     bool clean = nox_check_names(vm_, chunk.c_str(), source.c_str(), Uses::tell, &uses);
     for (const std::filesystem::path &test : tests) {
         std::string text;
@@ -414,6 +418,7 @@ bool Script::check(const std::filesystem::path &main, const std::vector<std::fil
                               "', which no script uses.";
         VMHooks::reportError(vm_, NOX_ERROR_WARNING, place.first.c_str(), name.line, message.c_str());
     }
+    found_ = nullptr;
     return clean && !failed();
 }
 
@@ -469,9 +474,9 @@ std::vector<std::vector<std::string>> Script::offered() {
         if (const char *name = nox_to_string(vm_, -1, nullptr); name != nullptr) {
             found.push_back({tape::key(name)});
         } else if (nox_is_list(vm_, -1) && nox_len(vm_, -1) == 2) {
-            pushItem(vm_, 0);           // The cell, x...
+            pushItem(vm_, 0);  // The cell, x...
             nox_push_value(vm_, -2);
-            pushItem(vm_, 1);           // ...and y, over a copy of the cell.
+            pushItem(vm_, 1);  // ...and y, over a copy of the cell.
             if (nox_is_number(vm_, -3) && nox_is_number(vm_, -1)) {
                 int x = static_cast<int>(nox_to_number(vm_, -3));
                 int y = static_cast<int>(nox_to_number(vm_, -1));

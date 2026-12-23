@@ -135,11 +135,7 @@ int check(int argc, char **argv) {
     Options options;
     options.main = argv[2];
     Source source;
-    std::string error;
-    if (!findSource(options, true, source, error)) {
-        std::cerr << "lucerna check: " << error << "\n";
-        return 1;
-    }
+    if (!findSource(options, true, source)) return 1;
     Grid grid;
     Script script(grid);
     script.setReader(scriptReader(source.read));
@@ -173,23 +169,14 @@ int check(int argc, char **argv) {
 // line means is the game's own.
 int text(const Options &options) {
     Source source;
-    std::string error;
-    if (!findSource(options, options.named, source, error)) {
-        std::cerr << "lucerna: " << error << "\n";
-        return 1;
-    }
+    if (!findSource(options, options.named, source)) return 1;
     if (source.launcher) {
         std::cerr << "lucerna: --text plays a game: name one\n";
         return 2;
     }
-    // A proof to play again: its store, as the run began, in a folder of
-    // its own.
-    std::optional<Proof> proof;
-    std::filesystem::path replayStore;
-    if (!options.replay.empty()) {
-        proof = proofToReplay(options, replayStore);
-        if (!proof) return 1;
-    }
+    Replay replay;
+    if (!replay.open(options)) return 1;
+    const std::optional<Proof> &proof = replay.proof;
     consoleInUtf8();
     Grid grid;
     Script script(grid);
@@ -207,7 +194,8 @@ int text(const Options &options) {
     // are read as they come.
     if (!options.plain && consoleTyped() && lineInteractive()) script.setLineEditor(lineEditor(styled));
 #endif
-    std::filesystem::path store = proof ? replayStore : options.store.empty() ? userFolder(source.name) : options.store;
+    std::filesystem::path store = proof ? replay.store : options.store.empty() ? userFolder(source.name)
+                                                                               : options.store;
     if (!store.empty()) script.setStoreDir(store);
     // The black box of this run, as the window keeps one (play.cpp): what
     // the run began from and every line typed. The box a run that ended
@@ -235,7 +223,8 @@ int text(const Options &options) {
         std::string crash;
         std::filesystem::path crashed = boxLeft(store, source.name, crash);
         if (!crashed.empty()) {
-            std::cerr << "lucerna: the last time the game ran, it ended so:\n" << crash << "\nlucerna: proof kept in "
+            std::cerr << "lucerna: the last time the game ran, it ended so:\n"
+                      << crash << "\nlucerna: proof kept in "
                       << crashed.string() << "\n";
         }
         if (box.begin(store / kBox, LUCERNA_VERSION, source.name, script.entropySeed(), store)) box.catchCrashes();
@@ -255,10 +244,6 @@ int text(const Options &options) {
         }
     }
     box.end();
-    if (!replayStore.empty()) {
-        std::error_code failed;
-        std::filesystem::remove_all(replayStore, failed);
-    }
     return played ? 0 : 1;
 }
 
