@@ -288,8 +288,10 @@ class Script {
 
    private:
     // The callbacks given to screen.run, each by its place in the names of
-    // them (kCallbacks in script.cpp): the one list there is of them.
+    // them (kCallbacks): the one list there is of them.
     enum Callback { kKey, kUpdate, kDraw, kClick, kHover, kHold, kDrag, kResize, kClose, kBack, kMonkey, kCallbackCount };
+    static constexpr const char *kCallbacks[kCallbackCount] = {"key",    "update", "draw",  "click", "hover", "hold",
+                                                               "drag",   "resize", "close", "back",  "monkey"};
     // What a callback is told: numbers, texts, and nothing (nil).
     using Told = std::variant<std::monostate, double, std::string_view>;
     // Calls a callback with what it is told. It does nothing once the
@@ -307,12 +309,15 @@ class Script {
     bool open(const std::filesystem::path &main, std::string &source);
     // Runs the main script in a fresh VM, [kept] there for screen.kept().
     bool run(const std::filesystem::path &main, std::string kept);
+    // A file of the disk, whole: false if it cannot be read.
+    static bool readFile(const std::filesystem::path &path, std::string &out);
     bool read(const std::filesystem::path &path, std::string &out) const;
     void releaseCallbacks();
     void writeCoverage();
     void openScreen();
 
-    // The functions of the screen module.
+    // The functions of the modules, each module in a file of its name
+    // (screen.cpp, store.cpp, terminal.cpp, games.cpp, sound.cpp).
     static int screenOpen(NoxVM *vm, int argc);
     static int screenRun(NoxVM *vm, int argc);
     static int screenQuit(NoxVM *vm, int argc);
