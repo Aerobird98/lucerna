@@ -5,6 +5,14 @@ A version is the one in `project()` of `CMakeLists.txt`; what its three numbers 
 Every commit that changes the version adds its entry here.
 What changed in Avernus after 0.199.0 is in [its own changelog](games/avernus/CHANGELOG.md); up to 0.199.0 it is here.
 
+## 0.200.0 (2026-12-23)
+
+- A game in words (`--text`) has a black box as one in the window has: the lines typed are recorded, and a script that fails leaves a proof.
+- `--text --proof PROOF` and `--text --replay PROOF` say a proof's lines again.
+- A script in words that never asks for the next line is stopped, as one that never ends a frame is.
+- The error of a script in words is said once, not twice.
+- What the modes set of a script the same way, and where proofs are kept, is written once (`src/app/proofs.cpp`).
+
 ## 0.199.0 (2026-12-22)
 
 - Avernus: a walk the player sends the hero on (to a cell, to the stairs, exploring) never steps on a trap it has found or on a pod.

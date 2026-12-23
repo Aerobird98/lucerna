@@ -5,6 +5,7 @@
 #include <cstdlib>
 #include <filesystem>
 #include <iostream>
+#include <optional>
 #include <string>
 #include <system_error>
 #include <vector>
@@ -14,6 +15,7 @@
 #include "files.hpp"
 #include "modes.hpp"
 #include "options.hpp"
+#include "proofs.hpp"
 #include "source.hpp"
 
 #ifdef LUCERNA_DAP
@@ -180,9 +182,18 @@ int text(const Options &options) {
         std::cerr << "lucerna: --text plays a game: name one\n";
         return 2;
     }
+    // A proof to play again: its store, as the run began, in a folder of
+    // its own.
+    std::optional<Proof> proof;
+    std::filesystem::path replayStore;
+    if (!options.replay.empty()) {
+        proof = proofToReplay(options, replayStore);
+        if (!proof) return 1;
+    }
     consoleInUtf8();
     Grid grid;
     Script script(grid);
+    configure(script, options);
     script.setReader(scriptReader(source.read));
     // A line is seen as soon as it is said, also by a program that reads them.
     script.setPrinter([](const char *said) {
@@ -196,20 +207,59 @@ int text(const Options &options) {
     // are read as they come.
     if (!options.plain && consoleTyped() && lineInteractive()) script.setLineEditor(lineEditor(styled));
 #endif
-    std::filesystem::path store = options.store.empty() ? userFolder(source.name) : options.store;
+    std::filesystem::path store = proof ? replayStore : options.store.empty() ? userFolder(source.name) : options.store;
     if (!store.empty()) script.setStoreDir(store);
-    if (!options.coverage.empty()) {
-        script.setCoverage(options.coverage);
-    } else if (const char *all = std::getenv("LUCERNA_COVERAGE")) {
-        script.setCoverage(all, true);
+    // The black box of this run, as the window keeps one (play.cpp): what
+    // the run began from and every line typed. The box a run that ended
+    // without quitting left is kept as a proof, and a crash is told.
+    Recorder box;
+    if (proof) {
+        script.setEntropySeed(proof->entropy);
+        // The lines of its tape are heard first; --proof ends with them,
+        // --replay goes on with what is typed.
+        std::size_t taped = 0;
+        script.setLineSource([&proof, &options, taped](std::string &line, bool &more) mutable {
+            for (; taped < proof->tape.size(); taped++) {
+                if (std::optional<std::string> text = tape::heard(proof->tape[taped])) {
+                    line = *text;
+                    more = true;
+                    taped++;
+                    return true;
+                }
+                if (proof->tape[taped] == tape::end()) break;
+            }
+            more = false;
+            return options.proofOnly || taped < proof->tape.size();
+        });
+    } else if (!store.empty()) {
+        std::string crash;
+        std::filesystem::path crashed = boxLeft(store, source.name, crash);
+        if (!crashed.empty()) {
+            std::cerr << "lucerna: the last time the game ran, it ended so:\n" << crash << "\nlucerna: proof kept in "
+                      << crashed.string() << "\n";
+        }
+        if (box.begin(store / kBox, LUCERNA_VERSION, source.name, script.entropySeed(), store)) box.catchCrashes();
+        script.setLineTap([&box](const std::string *line) {
+            box.give(line != nullptr ? tape::line(*line) : tape::end());
+            box.flush();
+        });
     }
     std::filesystem::path main = source.main;
     main.replace_filename("text.nox");
-    if (!script.load(main)) {
-        std::cerr << script.error() << "\n";
-        return 1;
+    bool played = script.load(main);
+    if (!played) {
+        // (The script's error is told as it happens.)
+        if (box.recording()) {
+            std::filesystem::path proved = keepProof(box, store, source.name, script.error(), script.report());
+            if (!proved.empty()) std::cerr << "lucerna: proof kept in " << proved.string() << "\n";
+        }
     }
-    return 0;
+    box.end();
+    if (!replayStore.empty()) {
+        std::error_code failed;
+        std::filesystem::remove_all(replayStore, failed);
+    }
+    return played ? 0 : 1;
 }
 
 }  // namespace lucerna

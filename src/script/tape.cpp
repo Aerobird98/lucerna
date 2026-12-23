@@ -63,6 +63,14 @@ std::string restart() { return "restart"; }
 
 std::string away() { return "away"; }
 
+std::string line(std::string_view text) { return "line " + std::string(text); }
+std::string end() { return "end"; }
+
+std::optional<std::string> heard(std::string_view line) {
+    if (line.rfind("line ", 0) != 0) return std::nullopt;
+    return std::string(line.substr(5));
+}
+
 bool feed(Script &script, std::string_view line) {
     std::istringstream words{std::string(line)};
     std::string word;

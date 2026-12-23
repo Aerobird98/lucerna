@@ -38,7 +38,7 @@ bool parseArgs(int argc, char **argv, Options &options);
 
 inline constexpr const char *kUsage =
     "usage: lucerna [game] [--frames N] [--store DIR] [--replay PROOF | --proof PROOF | --monkey SEED] [--screens FILE] [--profile] [--coverage FILE] [--debug]\n"
-    "       lucerna [game] --text [--plain] [--store DIR]\n"
+    "       lucerna [game] --text [--plain] [--store DIR] [--replay PROOF | --proof PROOF]\n"
     "       lucerna --dap\n"
     "       lucerna --test FILE[:NAME]...\n"
     "       lucerna pack FOLDER [FILE.lucerna]\n"

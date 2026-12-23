@@ -33,6 +33,8 @@ struct Display;
 //                            seconds to 1/10000, live too (see frame())
 //   reload                   the scripts loaded again (F5)
 //   restart                  the game quit and started anew (Script::restart)
+//   line TEXT                a line typed at a terminal (terminal.hear)
+//   end                      and the end of what was typed
 //   away                     the program put away (another app, on a phone:
 //                            it may never come back): the script's close
 //                            is called, and the game goes on
@@ -53,6 +55,13 @@ std::string frame(double seconds);
 std::string reload();
 std::string restart();
 std::string away();
+// A line typed at a terminal (the game in words), and the end of what
+// was typed. These a script asks for itself (terminal.hear), so feed()
+// gives none of them: heard() reads them back.
+std::string line(std::string_view text);
+std::string end();
+// The text of a `line` of a tape; nullopt for any other line.
+std::optional<std::string> heard(std::string_view line);
 
 // Gives the script one line of a tape. False for a line that is none.
 bool feed(Script &script, std::string_view line);

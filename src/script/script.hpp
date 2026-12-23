@@ -228,6 +228,16 @@ class Script {
     // With none, a line is read as it comes.
     using LineEditor = std::function<bool(const std::string &prompt, const std::vector<std::string> &words, std::string &line)>;
     void setLineEditor(LineEditor editor) { editor_ = std::move(editor); }
+    // The lines of a run played again (a proof's tape), heard in place of
+    // those typed: true if it had this one, with `line` and whether there
+    // was a line at all (`more`: false is the end of the input); false
+    // once it has no more to say, and lines are typed again.
+    using LineSource = std::function<bool(std::string &line, bool &more)>;
+    void setLineSource(LineSource source) { source_ = std::move(source); }
+    // Who is told every line that was typed (null at the end of the
+    // input), so that the run can be recorded.
+    using LineTap = std::function<void(const std::string *line)>;
+    void setLineTap(LineTap tap) { tap_ = std::move(tap); }
 
     // The folder the store module keeps the game's files in (its saved
     // games); none: the module fails.
@@ -379,6 +389,8 @@ class Script {
     const NoxDebugIO *debugIO_ = nullptr;  // The debugger's, from the next load on; null: none.
     std::function<void(const char *)> printer_;
     LineEditor editor_;  // How a line is typed at a terminal: see setLineEditor.
+    LineSource source_;  // The lines of a run played again: see setLineSource.
+    LineTap tap_;        // Who is told the lines typed: see setLineTap.
     ErrorHook errorHook_;
     // Errors are told but not kept: the editor's console runs (see
     // console), or a failed script closes (see closing).

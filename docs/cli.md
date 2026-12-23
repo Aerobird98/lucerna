@@ -6,7 +6,7 @@ What the tools behind the options do is in [Checking and testing a game](tools.m
 ```
 lucerna [game] [--frames N] [--store DIR] [--profile] [--coverage FILE] [--debug]
         [--replay PROOF | --proof PROOF | --monkey SEED] [--screens FILE]
-lucerna [game] --text [--plain] [--store DIR]
+lucerna [game] --text [--plain] [--store DIR] [--replay PROOF | --proof PROOF]
 lucerna --dap
 lucerna --test FILE[:NAME]...
 lucerna check GAME
