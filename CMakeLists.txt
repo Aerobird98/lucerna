@@ -10,7 +10,7 @@
 # finds it (MSYS2 has mingw-w64-ucrt-x86_64-sdl3) and downloaded and built
 # otherwise.
 cmake_minimum_required(VERSION 3.24)
-project(lucerna VERSION 0.200.2 LANGUAGES C CXX)
+project(lucerna VERSION 0.200.3 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -89,7 +89,8 @@ add_custom_command(
     DEPENDS ${LUCERNA_LIBRARY} ${CMAKE_CURRENT_SOURCE_DIR}/cmake/library.cmake
     COMMENT "Building lib/*.nox into the program"
     VERBATIM)
-add_library(lucerna_script STATIC src/script/script.cpp src/script/rl.cpp src/script/tape.cpp
+add_library(lucerna_script STATIC src/script/script.cpp src/script/screen.cpp src/script/store.cpp
+    src/script/terminal.cpp src/script/games.cpp src/script/sound.cpp src/script/rl.cpp src/script/tape.cpp
     ${CMAKE_CURRENT_BINARY_DIR}/library.cpp)
 target_include_directories(lucerna_script PRIVATE src)
 target_link_libraries(lucerna_script PUBLIC lucerna_core PRIVATE nox::nox lucerna_pack)
