@@ -139,7 +139,7 @@ class Prose {
   fun init(self, world) {
     self.world = world;
     world->listen(fun(name, about) {
-      if HEARD[name] != nil and about.unknown != true {
+      if HEARD[name] != nil and not about.unknown {
         self.said->push([texts.fill("prose.heard.%(name).%(if about.who.kind == "hero" { "you" } else { "it" })", HEARD[name](about)), "plain"]);
       }
       if name == "says" { self.said->push([if about.place == nil { texts.say(about.line) } else { texts.say(about.line)->replace("{place}", placed(about.place)) }, about.kind or "plain"]); }
@@ -220,7 +220,7 @@ class Prose {
     var trap = w->layer("trap");
     var met = [=];
     for thing in w.things {
-      if thing.kind == "monster" and thing.seen == true { met["%(thing.x) %(thing.y)"] = true; }
+      if thing.kind == "monster" and thing.seen { met["%(thing.x) %(thing.y)"] = true; }
     }
     var all = [];
     for name, step in WAYS {
@@ -236,7 +236,7 @@ class Prose {
           break;
         }
         if shut->get(x, y) == 1 { break; }
-        if free == nil and (met["%(x) %(y)"] == true or trap->get(x, y) != 0) { free = steps; }
+        if free == nil and (met["%(x) %(y)"] or trap->get(x, y) != 0) { free = steps; }
         steps += 1;
         x += step[0];
         y += step[1];
@@ -280,7 +280,7 @@ class Prose {
     };
     // A thing's name is a line, put into words here as the text asks.
     for thing in w.things {
-      if thing.kind == "monster" and thing.seen == true { list(thing, "monster %(thing.id)", texts.the(thing.name)); }
+      if thing.kind == "monster" and thing.seen { list(thing, "monster %(thing.id)", texts.the(thing.name)); }
     }
     for thing in w.things {
       if thing.kind == "item" { list(thing, "item %(thing.key) %(thing.x) %(thing.y)", thing.name); }
@@ -328,7 +328,7 @@ class Prose {
       var more = if #how == 0 { "" } else { " " .. texts.fill("prose.more", [details = how->join(", ")]) };
       var dx = thing.x - hero.x;
       var dy = thing.y - hero.y;
-      var about = texts.line(if thing.asleep == true { "prose.sleeps" } else { "prose.thing" }, [name = one.name, where = whereabouts(dx, dy), more = more]);
+      var about = texts.line(if thing.asleep { "prose.sleeps" } else { "prose.thing" }, [name = one.name, where = whereabouts(dx, dy), more = more]);
       named->push([key = one.key, number = its, line = texts.fill("prose.numbered", [number = its, line = about]), moves = thing.kind == "monster", steps = far(dx, dy)]);
     }
     var byNumber = for one in named { one };
@@ -388,7 +388,7 @@ class Prose {
     for one in if was == nil { [] } else { was.named } { told[one.key] = one.line; }
     var still = for one in now.named { if not one.moves { one.steps } };
     still->sort(fun(a, b) { return a < b; });
-    var reach = if whole and all != true and #still > NEAR { still[NEAR - 1] } else { nil };
+    var reach = if whole and not all and #still > NEAR { still[NEAR - 1] } else { nil };
     var far = 0;
     for one in now.named {
       if reach != nil and not one.moves and one.steps > reach {
@@ -492,7 +492,7 @@ class Prose {
     var shot = wording.shot(self.world, hero.x, hero.y, x, y);
     for cell in shot.cells[:shot.reached] {
       for thing in self.world.things {
-        if thing.kind == "monster" and thing.seen == true and thing.x == cell[0] and thing.y == cell[1] and not (thing.x == x and thing.y == y) {
+        if thing.kind == "monster" and thing.seen and thing.x == cell[0] and thing.y == cell[1] and not (thing.x == x and thing.y == y) {
           return texts.fill("prose.shot.meets", [name = texts.the(thing.name)]);
         }
       }

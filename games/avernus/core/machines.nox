@@ -327,7 +327,7 @@ fun place(plan, site, feature, machine) {
   if feature.pack != nil {
     var breed = if feature.breed != nil { monsters.BREEDS[feature.breed] } else { monsters.BREEDS[plan.dice->weighted(monsters.kinds(map.depth, map.mood, if #site.cells > 0 { map->styleAt(site.cells[0][0], site.cells[0][1]) } else { nil }))] };
     var pack = monsters.spawn(game, breed, site.cells, feature.asleep == true, feature.size);
-    if feature.keeper == true {
+    if feature.keeper {
       if #pack == 0 { return false; }
       game->give(pack[0], items.Item(plan.holding));
     }
@@ -341,7 +341,7 @@ fun place(plan, site, feature, machine) {
       map->setTile(spot[0], spot[1], feature.tile);
       // A trap in it, of those that need no floor to open.
       if feature.rigged != nil and plan.dice->chance(feature.rigged) {
-        var kinds = for key, trap in terrain.TRAPS { if trap.falls != true and (trap.depth == nil or map.depth >= trap.depth) { key } };
+        var kinds = for key, trap in terrain.TRAPS { if not trap.falls and (trap.depth == nil or map.depth >= trap.depth) { key } };
         map.traps[terrain.index(map, spot[0], spot[1])] = plan.dice->pick(kinds);
       }
       if level.TILES[feature.tile].light != nil {
@@ -355,7 +355,7 @@ fun place(plan, site, feature, machine) {
     } else {
       items.random(plan.dice, map.depth, monsters.BREEDS->keys(), machine.only)
     };
-    if machine.vault == true {
+    if machine.vault {
       item.vault = #map.machines;
       // What a vault holds is never for the worse.
       items.purify(item);
@@ -387,9 +387,9 @@ fun construct(plan, blueprint, site) {
     for cell in site.cells { map.claimed->set(cell[0], cell[1], #map.machines); }
     if site.gate != nil { map.claimed->set(site.gate[0], site.gate[1], #map.machines); }
   }
-  if blueprint.vault == true { machine.vault = true; }
+  if blueprint.vault { machine.vault = true; }
   if blueprint.trap != nil { machine.trap = blueprint.trap; }
-  if blueprint.dark == true {
+  if blueprint.dark {
     for cell in site.cells { map.dark->set(cell[0], cell[1], 1); }
   }
   if blueprint.gate != nil { map->setTile(site.gate[0], site.gate[1], blueprint.gate); }
@@ -467,13 +467,13 @@ fun spring(game, item) {
   var machine = map.machines[item.trap - 1];
   item.trap = nil;
   var trap = machine.trap;
-  game->happen("sprung", nil, [trap = if trap.fire == true { "fire" } else { trap.gas }]);
+  game->happen("sprung", nil, [trap = if trap.fire { "fire" } else { trap.gas }]);
   var gate = machine.gate;
   var near = for cell in machine.cells {
     if level.steps(gate[0], gate[1], cell[0], cell[1]) <= 1 { cell }
   };
   if #near == 0 { return; }
-  if trap.fire == true {
+  if trap.fire {
     for cell in near { terrain.ignite(game, cell[0], cell[1]); }
     game->say("message.altar.fire", [=]);
   } else {

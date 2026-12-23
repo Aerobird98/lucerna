@@ -367,7 +367,7 @@ fun blocked(tile) { return tile != nil and TILES[tile].blocked == true; }
 // Whether blood stays on a tile: where one walks dry with nothing under
 // the feet but the floor's own colour.
 fun holds(tile) { return TILES[tile].run == true and TILES[tile].awash != true; }
-fun walked(tile) { return if blocked(tile) { 0 } else if TILES[tile].shunned == true { SHUNNED } else { 1 }; }
+fun walked(tile) { return if blocked(tile) { 0 } else if TILES[tile].shunned { SHUNNED } else { 1 }; }
 
 class Level {
   var depth, width, height;
@@ -512,7 +512,7 @@ class Level {
         assert(meaning != nil, "the room \"" .. room.name .. "\" has a mark that level.MARKS does not: " .. mark[2]);
         self->setTile(mark[0], mark[1], meaning.tile);
         if TILES[meaning.tile].light != nil { self->shine(mark[0], mark[1], meaning.tile); }
-        if meaning.cache == true { self.caches->push([mark[0], mark[1]]); }
+        if meaning.cache { self.caches->push([mark[0], mark[1]]); }
       }
     }
 
@@ -661,7 +661,7 @@ class Level {
   // Whether a thing may stand on a cell as `what` (a line of STREWN)
   // wants it; with `claimed` also where a machine keeps the cell.
   fun nook(self, x, y, what) {
-    if self->tile(x, y) != (what.on or FLOOR) or (self.claimed->get(x, y) != 0 and what.claimed != true) or (x == self.start[0] and y == self.start[1]) { return false; }
+    if self->tile(x, y) != (what.on or FLOOR) or (self.claimed->get(x, y) != 0 and not what.claimed) or (x == self.start[0] and y == self.start[1]) { return false; }
     // On a ground of its own (a shrub in the grass), with that or bare
     // floor all around, so that it stands in no one's only way.
     if what.on != nil {
@@ -671,7 +671,7 @@ class Level {
       }
       return true;
     }
-    if what.open == true {
+    if what.open {
       for at in around(x, y, 1) {
         if self->tile(at[0], at[1]) != FLOOR { return false; }
       }
@@ -685,7 +685,7 @@ class Level {
       }
       return beside;
     }
-    if what.corner == true {
+    if what.corner {
       for sy in [-1, 1] {
         for sx in [-1, 1] {
           var fits = true;
@@ -754,7 +754,7 @@ class Level {
             for at in around[:herb.pods] { self->setTile(at[0], at[1], herb.pod); }
             // It grows out of a patch of grass, as a shrub does: thick by
             // the stalk, ragged farther off. A mushroom keeps to the stone.
-            if herb.fungus == true { continue; }
+            if herb.fungus { continue; }
             for dy in range(-TUFT.reach, TUFT.reach + 1) {
               for dx in range(-TUFT.reach, TUFT.reach + 1) {
                 var x = cell[0] + dx;

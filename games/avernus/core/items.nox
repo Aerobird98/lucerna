@@ -502,7 +502,7 @@ fun keyOf(actor) {
 // it need not be in hand.
 fun breakerOf(actor) {
   for item in actor.backpack {
-    if item.kind.clears == true { return item; }
+    if item.kind.clears { return item; }
   }
   return nil;
 }
@@ -705,7 +705,7 @@ fun staffOf(actor) {
   var first = nil;
   for item in actor.backpack {
     if item.kind.category != "staff" { continue; }
-    if item.kind.harmful == true { return item; }
+    if item.kind.harmful { return item; }
     if first == nil { first = item; }
   }
   return first;
@@ -781,9 +781,9 @@ fun choose(actor) {
       "potion" {
         // What heals, when it is needed (and not while it is at work already).
         var given = for condition in actor.conditions { if condition.key == item.kind.gives { condition } };
-        if item.kind.heals == true and #given == 0 and actor.lore->knows(item.key) and actor.hp * rules.pilot.healAt <= actor.maxHp { return item; }
+        if item.kind.heals and #given == 0 and actor.lore->knows(item.key) and actor.hp * rules.pilot.healAt <= actor.maxHp { return item; }
         // What is for good is the hero's to drink, as soon as it is known.
-        if item.kind.lasting == true and actor->heroic() and actor.lore->knows(item.key) { return item; }
+        if item.kind.lasting and actor->heroic() and actor.lore->knows(item.key) { return item; }
       }
       "food" {
         // Eaten when none of it would be wasted.
@@ -864,7 +864,7 @@ fun getaway(actor) {
   for item in actor.backpack {
     if item.kind.bolt == nil or not actor.lore->knows(item.key) or not charged(item) { continue; }
     var bolt = BOLTS[item.kind.bolt];
-    if bolt.blinks == true { return item; }
+    if bolt.blinks { return item; }
     if bolt.gas == "smoke" and smoke == nil { smoke = item; }
   }
   return smoke;
@@ -873,14 +873,14 @@ fun getaway(actor) {
 // A scroll an actor knows that sends its enemies running, or nil.
 fun rout(actor) {
   for item in actor.backpack {
-    if item.kind.around == true and item.kind.gives == "frightened" and actor.lore->knows(item.key) { return item; }
+    if item.kind.around and item.kind.gives == "frightened" and actor.lore->knows(item.key) { return item; }
   }
   return nil;
 }
 
 fun missile(actor) {
   for item in actor.backpack {
-    if item.kind.harmful == true and actor.lore->knows(item.key) and charged(item) { return item; }
+    if item.kind.harmful and actor.lore->knows(item.key) and charged(item) { return item; }
   }
   for item in actor.backpack {
     if item.kind.thrown != nil and item != actor.weapon { return item; }
