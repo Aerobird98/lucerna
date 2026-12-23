@@ -4,6 +4,10 @@ What changed in Avernus in each version of Lucerna, newest first.
 The game has the engine's version ([CONTRIBUTING.md](../../CONTRIBUTING.md#version-numbers)).
 What changed up to 0.199.0 is in [Lucerna's changelog](../../CHANGELOG.md).
 
+## 0.199.6 (2026-12-23)
+
+- Whether a condition is on an actor is asked in one way, of the actor.
+
 ## 0.199.5 (2026-12-23)
 
 - The command `open` opens only a closed door beside the hero; it made an open door of any cell, a wall far away too.

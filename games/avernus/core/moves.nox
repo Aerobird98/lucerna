@@ -9,7 +9,6 @@ import turn;
 import core.level;
 import core.actions;
 import core.terrain;
-import core.stats;
 import core.items;
 import core.rules;
 import core.texts;
@@ -380,7 +379,7 @@ class Make {
 fun mate(game, actor, move) {
   var best = nil;
   for other in game.monsters {
-    if other == actor or not other->alive() or other.asleep or stats.has(other, move.gives) { continue; }
+    if other == actor or not other->alive() or other.asleep or other->under(move.gives) { continue; }
     if move.hurt == true and other.hp >= other.maxHp { continue; }
     var steps = level.steps(actor.x, actor.y, other.x, other.y);
     if steps > move.reach or not game->inSight(actor.x, actor.y, other.x, other.y) { continue; }
@@ -409,10 +408,10 @@ fun choose(game, actor, enemy, dice) {
       // lacks it.
       var friend = if actor->heroic() { actor } else { mate(game, actor, move) };
       if friend != nil and move.hurt == true and friend.hp * rules.moves.helpAt > friend.maxHp { friend = nil; }
-      if friend != nil and not stats.has(friend, move.gives) { return Make(key, friend.x, friend.y); }
+      if friend != nil and not friend->under(move.gives) { return Make(key, friend.x, friend.y); }
       continue;
     }
-    if move.gives != nil and stats.has(enemy, move.gives) { fits = false; }
+    if move.gives != nil and enemy->under(move.gives) { fits = false; }
     if fits { return Make(key, enemy.x, enemy.y); }
   }
   return nil;

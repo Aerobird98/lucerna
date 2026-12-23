@@ -9,7 +9,6 @@
 import core.items;
 import turn;
 import core.level;
-import core.stats;
 import core.terrain;
 import core.rules;
 import core.texts;
@@ -136,7 +135,7 @@ class Attack {
   fun perform(self, game, actor) {
     var target = self.target;
     // The frightened cannot bring themselves to strike.
-    if stats.has(actor, "frightened") {
+    if actor->under("frightened") {
       game->tell(actor, target, "message.flinch", [actor = actor->named(), target = target->named()]);
       return turn.succeed();
     }
@@ -219,7 +218,7 @@ class Walk {
     // Confused, half the steps go anywhere; so do those of one that
     // flits (a bat).
     var flits = actor.breed.flits == true;
-    if not self.stumbled and (flits or stats.has(actor, "confused")) and game.dice->chance(rules.combat.stumble) {
+    if not self.stumbled and (flits or actor->under("confused")) and game.dice->chance(rules.combat.stumble) {
       var step = game.dice->pick(level.STEPS);
       var stumble = Walk(step[0], step[1]);
       stumble.stumbled = true;

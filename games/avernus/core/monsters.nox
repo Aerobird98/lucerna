@@ -275,7 +275,7 @@ class Monster is stats.Actor {
   // Whether it is running from the fight for now: hurt and fleeing, or
   // gone to one of its pack that is (who looks at it sees as much).
   fun retreating(self) {
-    if self.fleeing or stats.has(self, "frightened") { return true; }
+    if self.fleeing or self->under("frightened") { return true; }
     for mate in self.pack { if mate != self and mate->alive() and mate.fleeing { return true; } }
     return false;
   }
@@ -378,7 +378,7 @@ class Monster is stats.Actor {
     // A thief with what it stole runs for good.
     if self.loot { self.fleeing = true; }
     // The frightened run while the fright lasts.
-    if self.fleeing or stats.has(self, "frightened") {
+    if self.fleeing or self->under("frightened") {
       // Hurt, it makes for a pod of bloodwort that is near.
       var pod = if self.hp < self.maxHp { game.level->pod(self.x, self.y, game.level.cost, false) } else { nil };
       if pod != nil and game->actorAt(pod[0], pod[1]) == nil { return self->toward(pod[0], pod[1]); }

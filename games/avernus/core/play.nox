@@ -214,7 +214,7 @@ class Game {
 
   // Puts a condition on an actor (stats.afflict), and counts it.
   fun afflict(self, actor, key, turns) {
-    self->happen("afflicted", actor, [condition = key, fresh = not stats.has(actor, key)]);
+    self->happen("afflicted", actor, [condition = key, fresh = not actor->under(key)]);
     return stats.afflict(actor, key, turns);
   }
 
@@ -1203,7 +1203,7 @@ class Game {
     // One of lightning takes no harm from it.
     if bolt.shocks == true and victim.breed.touch == "shock" { return; }
     var damage = self.dice->int(bolt.damage[0], bolt.damage[1]);
-    if bolt.shocks == true and stats.has(victim, "wet") { damage = math.round(damage * rules.combat.soaked); }
+    if bolt.shocks == true and victim->under("wet") { damage = math.round(damage * rules.combat.soaked); }
     victim->hurt(self, damage, caster);
     var verb = texts.line(if victim->alive() { "blow.hit" } else { "blow.kill" }, [=]);
     self->tell(caster, victim, "message.item.hits", [name = texts.name(bolt), verb = verb, target = victim->named()]);
@@ -1474,7 +1474,7 @@ class Game {
 
   // Whether a monster sees the hero: as it sees any cell (seesCell),
   // unless it is telepathic, which needs no eyes but must be awake.
-  fun spots(self, monster, hero) { return not monster.asleep and (stats.has(monster, "telepathic") or self->seesCell(monster, hero.x, hero.y)); }
+  fun spots(self, monster, hero) { return not monster.asleep and (monster->under("telepathic") or self->seesCell(monster, hero.x, hero.y)); }
 
   // Whether an actor sees a cell, by one rule for everyone: in its line of
   // sight, and either in its darkvision or lit, as far as its sight. The
@@ -1990,7 +1990,7 @@ class Game {
   // each turn, by name and by looks; after, itself again. Only what is
   // shown changes, by the chance of the looks.
   fun dream(self) {
-    var dreaming = stats.has(self.hero, "hallucinating") and self.hero->alive();
+    var dreaming = self.hero->under("hallucinating") and self.hero->alive();
     var breeds = monsters.BREEDS->keys();
     for monster in self.monsters {
       if dreaming {
