@@ -4,6 +4,14 @@ What changed in Avernus in each version of Lucerna, newest first.
 The game has the engine's version ([CONTRIBUTING.md](../../CONTRIBUTING.md#version-numbers)).
 What changed up to 0.199.0 is in [Lucerna's changelog](../../CHANGELOG.md).
 
+## 0.201.0 (2026-12-23)
+
+- The hero starts with 25 life, not 40.
+- The autopilot uses each thing it knows when it helps, tries unknown wands on enemies, flees from faster ones by magic, and burns barricades.
+- What an altar offers for a barricade or a lock is known to the hero who takes it.
+- Only monsters that carry things open locked doors and chests.
+- A blow reaches past a corner of deep water, for the hero and monsters alike.
+
 ## 0.200.14 (2026-12-23)
 
 - The making of a level, a step, and the gathering of what the hero knows are each in named parts; the play is the same.

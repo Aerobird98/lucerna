@@ -169,6 +169,7 @@ class Played {
     // monsters' rules; the others leave the pack to the player.
     if pilot.plays {
       var use = items.choose(hero);
+      if use == nil and game->menace() == nil { use = items.timely(hero); }
       if use == nil { use = items.gamble(hero, false, true, game.whims); }
       if use != nil { return actions.Use(use, items.target(hero, use)); }
     }

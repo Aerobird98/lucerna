@@ -30,6 +30,18 @@ fun testWornArmourStaysOnOverWorse() {
   assert(items.choose(hero) == nil, "a robe goes on over enchanted leather");
 }
 
+fun testWhatIsForGoodIsUsedOnceKnown() {
+  for key in ["strength", "enchanting", "life"] {
+    var hero = bare();
+    hero.weapon = items.Item("dagger");
+    var item = items.Item(key);
+    hero.backpack->push(item);
+    if not item.kind.plain { assert(items.timely(hero) == nil, "what is not known yet is used on purpose: %(key)"); }
+    hero.lore->learn(key);
+    assert(items.timely(hero) == item, "a thing for good is left in the pack: %(key)");
+  }
+}
+
 fun testWhatIsThrownIsNotTheWeaponInHand() {
   var hero = bare();
   var spears = items.Item("spears");

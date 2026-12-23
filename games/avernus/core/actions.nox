@@ -210,6 +210,9 @@ fun wades(game, actor, careful) {
 // tile itself says (level.TILES: refuses).
 def INTO = [(level.DOOR) = OpenDoor, (level.LOCKED) = Unlock, (level.BARREL) = Smash, (level.CHEST) = Open, (level.LOCKED_CHEST) = Open];
 
+// What only those open that carry things.
+def HANDS = [level.LOCKED, level.CHEST, level.LOCKED_CHEST];
+
 // A step, or what comes of one: a stumble, a blow, a door opened, a fall.
 class Walk {
   var dx, dy;
@@ -239,8 +242,8 @@ class Walk {
     var met = if other == nil { self->ground(game, actor, x, y) } else { nil };
     if met != nil { return met; }
     // No cutting corners, as the paths do not. (A chasm is a way for one
-    // that floats, as deep water is for one in it.)
-    var way = if actor->floats() { "float" } else if wades(game, actor, self.careful) or map->tile(x, y) == level.DEEP { "swim" } else { "walk" };
+    // that floats, as deep water is for one in it, and for a blow.)
+    var way = if actor->floats() { "float" } else if other != nil or wades(game, actor, self.careful) or map->tile(x, y) == level.DEEP { "swim" } else { "walk" };
     if self.dx != 0 and self.dy != 0 and (not map->open(actor.x + self.dx, actor.y, way) or not map->open(actor.x, actor.y + self.dy, way)) {
       return turn.fail(texts.line("message.walk.corner"));
     }
@@ -256,7 +259,8 @@ class Walk {
     if actor.breed.submerges and tile != level.DEEP { return turn.fail(texts.line("message.walk.deep")); }
     var stalk = level.stalkOf(tile);
     if stalk != nil { return turn.fail(texts.line("message.walk.herb", [herb = texts.name(stalk)])); }
-    if INTO[tile] != nil { return turn.instead(INTO[tile](x, y)); }
+    // (What asks for hands, a beast that flits into it leaves shut.)
+    if INTO[tile] != nil and (actor.breed.carries or not (tile in HANDS)) { return turn.instead(INTO[tile](x, y)); }
     match tile {
       level.SECRET_DOOR {
         // The hero takes it for a wall; monsters know better.

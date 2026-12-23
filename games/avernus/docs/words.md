@@ -12,7 +12,7 @@ In a game a line typed is what the hero does, and what is said and what is aroun
 
 ```
 You see a rat.
-Depth 1 of 8. You have 40 of 40 life.
+Depth 1 of 8. You have 25 of 25 life.
 1: The rat, 3 west.
 2: A closed door, 5 north.
 The way is free north for 4, south for 2. It is free west for 6 and on into the unknown.
