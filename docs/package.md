@@ -94,7 +94,7 @@ A package added with `games.add` is in the list from then on.
 The Android app of the engine by itself (`lucerna-android.apk` of a release) opens with that screen.
 A `.lucerna` file opened with it, from a file manager or a download, is copied among its games and run.
 The line that adds a game from a file does the same from inside.
-A computer that sees the phone over a cable can also put packages into the app's folder there (`Android/data/org.lucerna.player/files`).
+A computer that sees the phone over a cable can also put packages into the app's folder there (`Android/data/io.github.aerobird98.lucerna/files`).
 
 ## What is not there yet
 

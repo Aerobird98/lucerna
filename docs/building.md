@@ -34,7 +34,7 @@ gradle assembleRelease -Ppackage=../avernus.lucerna      # the game of a package
 adb install app/build/outputs/apk/release/app-release.apk
 ```
 
-The two are separate apps (`org.lucerna.player`, and `org.lucerna.` followed by the package's name), so one phone can hold both.
+The two are separate apps (`io.github.aerobird98.lucerna`, and `io.github.aerobird98.` followed by the package's name), so one phone can hold both.
 
 `-Pabi=x86_64` builds for one processor only (the emulator's).
 `-Pdebuggable` lets adb read the app's files, for a test on the emulator (see [proofs](proofs.md#played-by-chance)).
