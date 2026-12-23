@@ -317,7 +317,7 @@ fun box(x, y, width, lines, menu, back) {
     if line[0] == "" { return [""]; }
     var room = if #line > 2 { width - column } else { width };
     var parts = wrap(line[0], room);
-    if #line > 4 and line[4] == true and #parts > layout.arranged().tall {
+    if #line > 4 and line[4] and #parts > layout.arranged().tall {
       parts = parts[:layout.arranged().tall];
       var end = parts[layout.arranged().tall - 1];
       for texts.wide(end) + #CUT > room { end = end[:#end - 1]; }

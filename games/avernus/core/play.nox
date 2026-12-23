@@ -252,7 +252,7 @@ class Game {
       self->cheered(target, felt, [=]);
     }
     if what.gives != nil { self->bestow(target, what.gives, what.turns); }
-    if what.fire == true {
+    if what.fire {
       terrain.catch(self, target);
       if self.level->tile(target.x, target.y) == level.GRASS { terrain.ignite(self, target.x, target.y); }
     }
@@ -656,19 +656,19 @@ class Game {
     for cask in terrain.CASKS { weights->push(cask.frequency); }
     var held = terrain.CASKS[self.dice->weighted(weights)];
     var what = "empty";
-    if held.item == true {
+    if held.item {
       what = "item";
       self->place(items.random(self.dice, self.level.depth, monsters.BREEDS->keys(), nil), x, y);
     } else if held.gas != nil {
       what = "gas";
       terrain.release(self, held.gas, x, y, rules.terrain.cask.gas);
-    } else if held.water == true {
+    } else if held.water {
       what = "water";
       for at in level.around(x, y, 1) {
         if self.level->tile(at[0], at[1]) == level.FLOOR { self.level->setTile(at[0], at[1], level.WATER); }
       }
     }
-    self->happen("barrel", actor, [holds = if held.item == true { "item" } else if held.gas != nil { held.gas } else if held.water == true { "water" } else { "empty" }]);
+    self->happen("barrel", actor, [holds = if held.item { "item" } else if held.gas != nil { held.gas } else if held.water { "water" } else { "empty" }]);
     var gas = if held.gas != nil { texts.name(terrain.GASES[held.gas]) } else { "" };
     // (One a blast broke open has no one to tell of.)
     if actor != nil { self->told(actor, "message.barrel.%(what)", [gas = gas]); }
@@ -776,7 +776,7 @@ class Game {
     if kind.category == "food" and actor->whole() { return turn.fail(texts.line("message.item.whole", [=])); }
     if type(target) == "list" and self->nowhere(actor, target[0], target[1]) { return turn.fail(texts.line("message.command.where", [=])); }
     // What is used up is one of its heap.
-    if sort.spent == true { item = self->part(actor, item); }
+    if sort.spent { item = self->part(actor, item); }
     var name = item->called(self.lore, false);
     // What is in use, used again, is taken off (doff).
     if items.inUse(actor, item) or item == actor.ranged or item == actor.quiver {
@@ -855,13 +855,13 @@ class Game {
     self->happen(sort.sound, actor, nil);
     if kind.bolt == nil {
       self->affect(actor, item, target);
-    } else if kind.around == true {
+    } else if kind.around {
       // A scroll's bolt goes at every enemy in sight, and none is aimed.
       var bolt = items.boltOf(item);
       for enemy in self->enemies(actor) {
         if enemy->alive() { self->bolt(actor, bolt, [enemy.x, enemy.y]); }
       }
-      if kind.reader == true and bolt.negates == true { self->negate(actor); }
+      if kind.reader and bolt.negates { self->negate(actor); }
     } else {
       self->bolt(actor, items.boltOf(item), target);
     }
@@ -875,8 +875,6 @@ class Game {
     self->say("message.item.revealed", [item = item->named(self.lore)]);
   }
 
-  // After a blow lands on a target still alive: what the attacker's
-  // weapon runics and its moves do.
   // One blow, however it is struck: by hand, or with a thing thrown or
   // shot (`thing`, its kind, and `with`, the weapon whose runic it
   // carries). how: [accuracy, damage = [least, most], sure (it cannot
@@ -886,7 +884,7 @@ class Game {
   // Whoever lives through a blow by hand gets what follows it (landed);
   // through a thing, its weapon's runic and what the thing does.
   fun blow(self, attacker, target, how) {
-    var chance = if how.sure == true or runics.exposed(target) { 1 } else { how.accuracy * rules.combat.dodge ** target.defense / 100 };
+    var chance = if how.sure or runics.exposed(target) { 1 } else { how.accuracy * rules.combat.dodge ** target.defense / 100 };
     var thing = how.thing;
     if not self.dice->chance(chance) {
       if thing == nil { self->tell(attacker, target, "message.blow.lands", [actor = attacker->named(), verb = attacker->verb("miss"), target = target->named()]); } else { self->tell(attacker, target, "message.item.misses", [name = texts.name(thing), target = target->named()]); }
@@ -918,6 +916,8 @@ class Game {
     if target->alive() { self->inflict(attacker, target, thing); }
   }
 
+  // After a blow lands on a target still alive: what the attacker's
+  // weapon runics and its moves do.
   fun landed(self, attacker, target) {
     // Spiked armour pricks whoever strikes its wearer.
     var worn = if target.armour != nil { magic.prefixOf(target.armour) } else { nil };
@@ -936,7 +936,7 @@ class Game {
   // What a kind of weapon, or of a thing shot, leaves on whom it hits:
   // a condition (gives, turns), fire, each by the kind's chance.
   fun inflict(self, attacker, target, kind) {
-    if kind.gives == nil and kind.fire != true { return; }
+    if kind.gives == nil and not kind.fire { return; }
     if kind.chance != nil and not self.dice->chance(kind.chance) { return; }
     self->happen("inflicts", attacker, [kind = kind.key]);
     self->befall(target, kind);
@@ -1007,7 +1007,7 @@ class Game {
   // enchanting works on.
   fun affect(self, actor, item, target) {
     // Most potions only give a condition (see items.KINDS).
-    if item.kind.around == true {
+    if item.kind.around {
       self->told(actor, "message.magic.dread", [=]);
       for enemy in self->enemies(actor) { self->bestow(enemy, item.kind.gives, item.kind.turns); }
       return;
@@ -1071,7 +1071,7 @@ class Game {
       target = if #enemies > 0 { [enemies[0].x, enemies[0].y] } else { [actor.x + step[0] * THROW_RANGE, actor.y + step[1] * THROW_RANGE] };
     }
     // What goes through everyone goes on to the end of its reach.
-    if bolt.pierces == true and (target[0] != actor.x or target[1] != actor.y) {
+    if bolt.pierces and (target[0] != actor.x or target[1] != actor.y) {
       var most = if bolt.reach == nil { THROW_RANGE } else { bolt.reach };
       var gap = level.steps(actor.x, actor.y, target[0], target[1]);
       var times = math.ceil(most / gap);
@@ -1081,12 +1081,12 @@ class Game {
     if #flight.path > 0 {
       self->happen("flies", nil, [path = flight.path, bolt = bolt.key, wait = 0]);
     }
-    if bolt.pushes == true { self->roll(actor, flight.path); }
+    if bolt.pushes { self->roll(actor, flight.path); }
     var wait = FLIGHT * #flight.path;
     // What goes through everyone leaves its whole line lit behind it.
-    if bolt.pierces == true { self->happen("flashes", actor, [cells = flight.path, bolt = bolt.key, wait = 0, step = FLIGHT]); }
-    if bolt.fire == true { terrain.blaze(self, flight.path); }
-    if bolt.shocks == true {
+    if bolt.pierces { self->happen("flashes", actor, [cells = flight.path, bolt = bolt.key, wait = 0, step = FLIGHT]); }
+    if bolt.fire { terrain.blaze(self, flight.path); }
+    if bolt.shocks {
       for cell in flight.path { terrain.spark(self, cell[0], cell[1], false); }
     }
     if bolt.gas != nil and #flight.path > 0 {
@@ -1095,7 +1095,7 @@ class Game {
     }
     // A blink harms no one: its caster goes as far along it as the way is
     // free.
-    if bolt.blinks == true {
+    if bolt.blinks {
       var to = self->blinkEnd(actor, target[0], target[1]);
       if to != nil {
         var from = [actor.x, actor.y];
@@ -1126,7 +1126,7 @@ class Game {
         if not other->alive() or level.steps(end[0], end[1], other.x, other.y) > bolt.blast { continue; }
         if self->inSight(end[0], end[1], other.x, other.y) { self->strike(actor, other, bolt, wait); }
       }
-      if bolt.fire == true { self->burst(end[0], end[1]); }
+      if bolt.fire { self->burst(end[0], end[1]); }
     }
     // It leaps on from the last it struck to the nearest other within
     // reach and in its sight, but never back to its caster.
@@ -1181,17 +1181,17 @@ class Game {
   fun strike(self, caster, victim, bolt, wait) {
     if victim != self.hero { victim->hurt(self, 0, caster); }  // It notices.
     if bolt.damage != nil { self->harm(caster, victim, bolt); }
-    if bolt.shocks == true {
+    if bolt.shocks {
       terrain.spark(self, victim.x, victim.y, true);
       terrain.conduct(self, caster, victim.x, victim.y, bolt, wait, [victim]);
     }
     if victim->alive() { self->befall(victim, bolt); }
-    if victim->alive() and bolt.negates == true { self->negate(victim); }
+    if victim->alive() and bolt.negates { self->negate(victim); }
     self->happen("flashes", victim, [cells = [[victim.x, victim.y]], bolt = bolt.key, wait = wait]);
-    if victim->alive() and bolt.pulls == true { self->drag(victim, caster, true, nil); }
-    if victim->alive() and bolt.pushes == true { self->drag(victim, caster, false, rules.combat.shove); }
-    if victim->alive() and bolt.changes == true { self->change(victim); }
-    if victim->alive() and bolt.banishes == true {
+    if victim->alive() and bolt.pulls { self->drag(victim, caster, true, nil); }
+    if victim->alive() and bolt.pushes { self->drag(victim, caster, false, rules.combat.shove); }
+    if victim->alive() and bolt.changes { self->change(victim); }
+    if victim->alive() and bolt.banishes {
       self->told(victim, "message.magic.banished", [=]);
       self->sink(victim);
     }
@@ -1201,9 +1201,9 @@ class Game {
   // lightning strikes the wet harder (rules.combat.soaked).
   fun harm(self, caster, victim, bolt) {
     // One of lightning takes no harm from it.
-    if bolt.shocks == true and victim.breed.touch == "shock" { return; }
+    if bolt.shocks and victim.breed.touch == "shock" { return; }
     var damage = self.dice->int(bolt.damage[0], bolt.damage[1]);
-    if bolt.shocks == true and victim->under("wet") { damage = math.round(damage * rules.combat.soaked); }
+    if bolt.shocks and victim->under("wet") { damage = math.round(damage * rules.combat.soaked); }
     victim->hurt(self, damage, caster);
     var verb = texts.line(if victim->alive() { "blow.hit" } else { "blow.kill" }, [=]);
     self->tell(caster, victim, "message.item.hits", [name = texts.name(bolt), verb = verb, target = victim->named()]);
@@ -1373,7 +1373,7 @@ class Game {
     } else if hit != nil {
       hit->hurt(self, 0, actor);  // Harmless, but it gets noticed.
     }
-    if item.kind.fire == true { terrain.blaze(self, path); }
+    if item.kind.fire { terrain.blaze(self, path); }
     self->place(item, end[0], end[1]);
     return turn.succeed();
   }
@@ -1403,7 +1403,7 @@ class Game {
     } else if hit != nil {
       self->blow(actor, hit, [accuracy = items.accuracyOf(weapon, actor.strength), damage = items.shotOf(weapon, actor.strength), wait = FLIGHT * #path, thing = kind, with = weapon]);
     }
-    if kind.fire == true { terrain.blaze(self, path); }
+    if kind.fire { terrain.blaze(self, path); }
     if not self.dice->chance(kind.breaks) { self->place(one, end[0], end[1]); }
     return turn.succeed();
   }
@@ -1434,7 +1434,7 @@ class Game {
   // the item holds none of them.
   fun release(self, actor, item, x, y, wait) {
     if not holds(item) { return false; }
-    if item.kind.shocks == true {
+    if item.kind.shocks {
       terrain.discharge(self, actor, x, y, wait);
       return true;
     }
@@ -1937,7 +1937,6 @@ class Game {
     }
   }
 
-  // Once a turn of the hero's: slow healing, fading messages.
   // After every turn of every actor: conditions wear off.
   fun acted(self, actor) {
     for condition in stats.tick(self, actor) {
@@ -1961,6 +1960,7 @@ class Game {
     self->look();
   }
 
+  // Once a turn of the hero's: slow healing, fading messages.
   fun heroActed(self) {
     var hero = self.hero;
     // (The turn that ends the game is its last: the ending and the game

@@ -312,7 +312,7 @@ def SCREENS = [
         }
       }
       "confirm" {
-        if menu.look == true {
+        if menu.look {
           var x = menu.x;
           var y = menu.y;
           menu = nil;
@@ -728,7 +728,7 @@ fun click(x, y, button) {
   var at = view.onLevel(current->place(), x, y);
   if menu != nil and menu.mode == "target" {
     if at == nil { return; }
-    if menu.look == true {
+    if menu.look {
       menu = nil;
       pointing.go(current, at.x, at.y);
     } else {
@@ -832,7 +832,7 @@ fun draw(beat, simulation) {
     var front = SCREENS[mode];
     // Held upright there is no room beside a box: only one that is about
     // the `map` leaves it to be seen.
-    if laid.wide and (front.small != true or (laid.foot > 0 and front.map != true)) { widgets.cover(shape.cols, shape.rows); }
+    if laid.wide and (not front.small or (laid.foot > 0 and not front.map)) { widgets.cover(shape.cols, shape.rows); }
     var at = layout.room();
     at.description = description;
     front.draw(at);

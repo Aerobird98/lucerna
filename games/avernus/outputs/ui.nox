@@ -305,13 +305,13 @@ fun controls(menu, x, y, width) {
 // What the hero is doing while it aims or looks around: the word for it,
 // and the name of the button that does it.
 fun aimVerb(menu) {
-  if menu.look == true { return [texts.get("aim.looking"), texts.get("aim.go")]; }
+  if menu.look { return [texts.get("aim.looking"), texts.get("aim.go")]; }
   return if menu.move != nil { [texts.get("aim.aiming"), texts.get("aim.letGo")] } else if menu.cast { [texts.get("aim.casting"), texts.get("aim.cast")] } else { [texts.get("aim.throwing"), texts.get("aim.throw")] };
 }
 
 // The buttons of the hand while it does, in place of the commands.
 fun aimCommands(menu) {
-  return [["", widgets.does("confirm"), if menu.look == true { ">" } else { "σ" }, aimVerb(menu)[1]], ["", widgets.does("next"), "!", texts.get("aim.next")], ["", widgets.does("back"), "←", texts.get("common.back")]];
+  return [["", widgets.does("confirm"), if menu.look { ">" } else { "σ" }, aimVerb(menu)[1]], ["", widgets.does("next"), "!", texts.get("aim.next")], ["", widgets.does("back"), "←", texts.get("common.back")]];
 }
 
 // The lines over the map while the hero aims a throw, or looks around;
@@ -319,13 +319,13 @@ fun aimCommands(menu) {
 fun aiming(world, menu, x, y, width, seen) {
   var verb = aimVerb(menu);
   var text = if seen == "" { texts.get("aim.around") } else { seen };
-  if menu.look != true {
+  if not menu.look {
     var what = if menu.move != nil { texts.fill("aim.yourMove", [move = menu.verb]) } else { wording.worded(world).facts.pack[menu.slot].name };
     text = texts.fill("aim.how", [verb = verb[0], what = what]);
   }
   var lines = [[text, palette.grey4]];
   if not layout.arranged().touch {
-    var enter = if menu.look == true { texts.get("aim.goThere") } else { verb[1] };
+    var enter = if menu.look { texts.get("aim.goThere") } else { verb[1] };
     lines ..= [[enter, palette.indigo2, widgets.does("confirm"), widgets.hinted("aim", "confirm", nil)], [texts.get("aim.nextMonster"), palette.indigo2, widgets.does("next"), widgets.hinted("aim", "next", nil)], [texts.get("common.back"), palette.indigo2, widgets.does("back"), widgets.hinted("aim", "back", nil)]];
   }
   widgets.box(x, y + 1, width, lines, nil, nil);

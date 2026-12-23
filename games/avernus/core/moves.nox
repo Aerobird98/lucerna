@@ -200,7 +200,6 @@ class Breathe {
   }
 }
 
-// A shot with what the actor has ready (game.shoot).
 // The bolt of a staff the actor carries, with no charge of it spent.
 class Overcharge {
   var x, y;
@@ -218,6 +217,7 @@ class Overcharge {
   }
 }
 
+// A shot with what the actor has ready (game.shoot).
 class Shoot {
   var x, y;
   fun init(self, x, y) {
@@ -349,11 +349,11 @@ class Make {
     if move.when != "sees" { return turn.fail(texts.line("message.move.byItself", [move = texts.name(move)])); }
     if not ready(actor, self.key) { return turn.fail(texts.line("message.move.notYet", [verb = texts.word(move, "verb")])); }
     var action = nil;
-    if move.shoots == true and items.loaded(actor) == nil { return turn.fail(texts.line("message.item.noBow", [=])); }
-    if move.staff == true and items.staffOf(actor) == nil { return turn.fail(texts.line("message.move.noStaff", [=])); }
+    if move.shoots and items.loaded(actor) == nil { return turn.fail(texts.line("message.item.noBow", [=])); }
+    if move.staff and items.staffOf(actor) == nil { return turn.fail(texts.line("message.move.noStaff", [=])); }
     if move.aim == "far" {
       if level.steps(actor.x, actor.y, self.x, self.y) >= 2 and game->clearShot(actor, self.x, self.y) and (move.reach == nil or level.steps(actor.x, actor.y, self.x, self.y) <= move.reach) {
-        action = if move.shoots == true { Shoot(self.x, self.y) } else if move.staff == true { Overcharge(self.x, self.y) } else if move.gas != nil { Breathe(self.key, self.x, self.y) } else { Cast(self.key, self.x, self.y) };
+        action = if move.shoots { Shoot(self.x, self.y) } else if move.staff { Overcharge(self.x, self.y) } else if move.gas != nil { Breathe(self.key, self.x, self.y) } else { Cast(self.key, self.x, self.y) };
       }
     } else if move.aim == "lunge" {
       var through = lungeThrough(game, actor, self.x, self.y);
@@ -380,7 +380,7 @@ fun mate(game, actor, move) {
   var best = nil;
   for other in game.monsters {
     if other == actor or not other->alive() or other.asleep or other->under(move.gives) { continue; }
-    if move.hurt == true and other.hp >= other.maxHp { continue; }
+    if move.hurt and other.hp >= other.maxHp { continue; }
     var steps = level.steps(actor.x, actor.y, other.x, other.y);
     if steps > move.reach or not game->inSight(actor.x, actor.y, other.x, other.y) { continue; }
     if best == nil or steps < level.steps(actor.x, actor.y, best.x, best.y) { best = other; }
@@ -400,14 +400,14 @@ fun choose(game, actor, enemy, dice) {
     if move.aim == "far" { fits = level.steps(actor.x, actor.y, enemy.x, enemy.y) >= 2 and game->clearShot(actor, enemy.x, enemy.y); }
     if move.reach != nil and level.steps(actor.x, actor.y, enemy.x, enemy.y) > move.reach { fits = false; }
     if move.aim == "lunge" { fits = lungeThrough(game, actor, enemy.x, enemy.y) != nil; }
-    if move.shoots == true and items.loaded(actor) == nil { fits = false; }
+    if move.shoots and items.loaded(actor) == nil { fits = false; }
     // By itself no one overcharges a staff that harms no one.
-    if move.staff == true and (items.staffOf(actor) == nil or items.staffOf(actor).kind.harmful != true) { fits = false; }
-    if move.helps == true {
+    if move.staff and (items.staffOf(actor) == nil or not items.staffOf(actor).kind.harmful) { fits = false; }
+    if move.helps {
       // The hero helps itself; a monster, the nearest friend awake that
       // lacks it.
       var friend = if actor->heroic() { actor } else { mate(game, actor, move) };
-      if friend != nil and move.hurt == true and friend.hp * rules.moves.helpAt > friend.maxHp { friend = nil; }
+      if friend != nil and move.hurt and friend.hp * rules.moves.helpAt > friend.maxHp { friend = nil; }
       if friend != nil and not friend->under(move.gives) { return Make(key, friend.x, friend.y); }
       continue;
     }
@@ -439,7 +439,7 @@ fun hit(game, attacker, target) {
   for key in attacker.slots {
     var move = MOVES[key];
     if move.when != "hit" or not game.dice->chance(move.chance) { continue; }
-    if move.steals == true {
+    if move.steals {
       if not steal(game, attacker, target) { continue; }
     } else {
       game->befall(target, move);

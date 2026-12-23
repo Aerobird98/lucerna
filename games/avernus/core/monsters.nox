@@ -365,7 +365,7 @@ class Monster is stats.Actor {
     // (Only deep water hides it: put out of it, it is in plain sight.)
     var deep = game.level->tile(self.x, self.y) == level.DEEP;
     if self.submerged and not deep { game->dive(self, false); }
-    if self.breed.submerges == true and self->swims() and deep and not self.submerged and (not close or game.dice->chance(rules.monsters.dive)) { return actions.Dive(); }
+    if self.breed.submerges and self->swims() and deep and not self.submerged and (not close or game.dice->chance(rules.monsters.dive)) { return actions.Dive(); }
 
     var item = items.choose(self);
     if item == nil { item = items.gamble(self, sees, not sees and self.target == nil, game.dice); }
@@ -481,7 +481,7 @@ class Monster is stats.Actor {
   // the pack; there, the first picks another. An item in sight comes first.
   fun wander(self, game) {
     // One of deep water drifts about in it.
-    if self.breed.submerges == true {
+    if self.breed.submerges {
       var dx = game.dice->int(-1, 1);
       var dy = game.dice->int(-1, 1);
       if game.level->tile(self.x + dx, self.y + dy) == level.DEEP and game->actorAt(self.x + dx, self.y + dy) == nil { return actions.Walk(dx, dy); }
@@ -531,7 +531,7 @@ fun kinds(depth, mood, style) {
   var found = [=];
   for name, breed in BREEDS {
     // (Those of deep water live in no room: see populate.)
-    if breed.depth > depth or breed.submerges == true { continue; }
+    if breed.depth > depth or breed.submerges { continue; }
     found[name] = (if weights[name] != nil { weights[name] } else { 1 }) * (if local[name] != nil { local[name] } else { 1 });
   }
   return found;
@@ -597,7 +597,7 @@ fun populate(game) {
     }
   }
   if #deep < rules.levels.eels.water or not dice->chance(rules.levels.eels.chance) { return; }
-  var dwellers = for name, breed in BREEDS { if breed.submerges == true and breed.depth <= map.depth { breed } };
+  var dwellers = for name, breed in BREEDS { if breed.submerges and breed.depth <= map.depth { breed } };
   if #dwellers == 0 { return; }
   var breed = dwellers[0];
   for other in dwellers { if other.depth > breed.depth { breed = other; } }
