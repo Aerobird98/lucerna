@@ -4,6 +4,12 @@ What changed in Avernus in each version of Lucerna, newest first.
 The game has the engine's version ([CONTRIBUTING.md](../../CONTRIBUTING.md#version-numbers)).
 What changed up to 0.199.0 is in [Lucerna's changelog](../../CHANGELOG.md).
 
+## 0.199.5 (2026-12-23)
+
+- The command `open` opens only a closed door beside the hero; it made an open door of any cell, a wall far away too.
+- Each action the hero may be ordered writes its own command, and each runic's work is an entry of a table.
+- A game saved by an older version is not taken up.
+
 ## 0.199.4 (2026-12-23)
 
 - The hero has a kind as every monster has a breed, so no rule asks first whether an actor has one.
