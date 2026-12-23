@@ -273,9 +273,36 @@ fun testThePilotFloatsOnlyWhereItGetsAcross() {
   stats.afflict(hero, "floating", 2);
   hero.x = 8;
   assert(game->strands(hero, 1, 0), "it would go on");
+  // A blow at one that is there is no step out.
+  var eel = monsters.Monster(monsters.BREEDS.eel, 9, hero.y);
+  game.monsters->push(eel);
+  assert(not game->strands(hero, 1, 0), "it would not strike an eel over the water");
+  game.monsters->pop();
   stats.cure(hero, "floating");
   stats.afflict(hero, "floating", 4);
   assert(not game->strands(hero, 1, 0), "it would stop");
+}
+
+// What the hero sees follows the world, not the hero's steps: a wall
+// that comes to be beside a hero standing still hides what is behind it
+// from the hero's next turn on.
+fun testAHeroThatStandsStillSeesTheWorldChange() {
+  var game = play.unwatched(3, nil);
+  var hero = game.hero;
+  var tried = false;
+  for step in level.SIDES {
+    var near = [hero.x + step[0], hero.y + step[1]];
+    var far = [hero.x + step[0] * 2, hero.y + step[1] * 2];
+    if not game.level->passable(near[0], near[1]) or game.seen->get(far[0], far[1]) != 1 or game->actorAt(near[0], near[1]) != nil { continue; }
+    tried = true;
+    game.level->setTile(near[0], near[1], level.WALL);
+    assert(game->obey("rest", []));
+    game->step(10, true);
+    assert(hero.x == near[0] - step[0] and hero.y == near[1] - step[1], "the hero did not stand still");
+    assert(game.seen->get(far[0], far[1]) != 1, "the hero sees through a wall that came to be while it stood");
+    break;
+  }
+  assert(tried, "no open way beside the hero of this seed to try it on");
 }
 
 fun testAReplayThatDoesNotFitEndsWhereItStops() {

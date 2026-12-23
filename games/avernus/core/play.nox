@@ -37,7 +37,7 @@ def FLIGHT = rules.pace.flight;                 // and how many seconds each ste
 def STEP_TIME = rules.pace.step;                // Seconds between two steps of the autopilot.
 def SNAPSHOT_EVERY = rules.pace.snapshotEvery;  // Actions between two copies of the game, to go
 // back to in a replay and to load from.
-def VERSION = "0.164.0";  // A game saved by another version is not
+def VERSION = "0.199.1";  // A game saved by another version is not
 // played again: the same actions may not do the
 // same there.
 def SAVE_EVERY = rules.pace.saveEvery;    // Actions between two saves, besides on quitting.
@@ -1779,13 +1779,14 @@ class Game {
 
   // Whether a step out over a chasm or deep water would leave one that
   // floats there when its floating ends: no dry cell it knows is near
-  // enough to get to in the turns it has left.
+  // enough to get to in the turns it has left. (Where someone stands it
+  // is no step but a blow, and strands no one.)
   fun strands(self, actor, dx, dy) {
     var map = self.level;
     var x = actor.x + dx;
     var y = actor.y + dy;
     var over = fun(tile) { return tile == level.DEEP or tile == level.CHASM; };
-    if not actor->floats() or not over(map->tile(x, y)) { return false; }
+    if not actor->floats() or not over(map->tile(x, y)) or self->actorAt(x, y) != nil { return false; }
     var left = actor->left("floating") - 1;
     var from = rl.dijkstra(map->knownWay(actor), [[x, y]]);
     for at in level.around(x, y, math.min(left, map.width)) {
@@ -1858,23 +1859,19 @@ class Game {
     self.hero.clock = STEP_TIME;
   }
 
-  // Plays on its own until a key or a click (see autopilot.Auto).
-  // A frame of the game: the turns run for so many seconds, the hero may
-  // act once if [ready], and the world looks again when the hero has
-  // moved.
+  // A frame of the game: the turns run for so many seconds, and the hero
+  // may act once if [ready]. (What the hero sees is the rules' to say,
+  // not the frame's: see look.)
   fun step(self, seconds, ready) {
     var hero = self.hero;
     hero.clock += seconds;
     if ready { hero.ready = true; }
-    var x = hero.x;
-    var y = hero.y;
-    var depth = self.level.depth;
     self.loop->update(seconds);
-    if hero.x != x or hero.y != y or self.level.depth != depth { self->look(); }
     self->watch();
     invariants.check(self);  // A rule broken shows where it broke.
   }
 
+  // Plays on its own until a key or a click (see autopilot.Auto).
   fun auto(self) {
     self.hero.pilot = autopilot.Auto();
     self.hero.clock = STEP_TIME;
@@ -1898,6 +1895,11 @@ class Game {
     self.hero.clock = STEP_TIME;
   }
 
+  // The light there is and what the hero sees by it, made anew. Both
+  // come of where everyone stands, what burns and what is in the way, so
+  // the game looks whenever those may have changed: after every action
+  // of the hero (heroActed), when everyone has had a go (round), and on
+  // a new level (enter). A hero that stands still sees the world go on.
   fun look(self) {
     var hero = self.hero;
     if hero == nil { return self->oversee(); }
@@ -1963,12 +1965,12 @@ class Game {
   // and wherever they lie.
   fun round(self) {
     self.rounds += 1;
-    if self.hero == nil { self->look(); }
     terrain.update(self);
     for item in self.items { items.recharge(item); }
     for actor in self.heroes .. self.monsters {
       for item in actor.backpack { items.recharge(item); }
     }
+    self->look();
   }
 
   fun heroActed(self) {
@@ -1993,6 +1995,7 @@ class Game {
     self->search(rules.senses.glance.radius, rules.senses.glance.chance);
     self->dream();
     self.log->age();
+    self->look();
   }
 
   // While the hero hallucinates, every monster seems another breed at
