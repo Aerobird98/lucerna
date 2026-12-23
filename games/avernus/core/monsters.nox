@@ -328,6 +328,14 @@ class Monster is stats.Actor {
     }
   }
 
+  // What it is about (the State pattern, in its lightest form: the state
+  // is read of what the monster holds, and each has its own method
+  // below): asleep, fleeing, hunting the hero it knows of, or wandering.
+  fun state(self) { return if self.asleep { "asleep" } else if self.fleeing { "fleeing" } else if self.target != nil { "hunting" } else { "wandering" }; }
+
+  // Its turn: what holds for every state first (it mends, stands if it
+  // cannot move, makes for the shore, senses the hero, uses what it
+  // carries, takes fright or heart), then the turn of its state.
   fun nextAction(self, game) {
     // The hero it is against. With every hero dead the game is over;
     // where there never was one, it lives by itself and wanders.
@@ -337,26 +345,16 @@ class Monster is stats.Actor {
     stats.mend(self);
     // Who cannot move stands: paralysed, or loaded beyond its strength.
     if stats.held(self) or items.immobile(self) { return actions.Rest(); }
-    if hero == nil {
-      if self.asleep { return actions.Rest(); }
-      if not self->swims() and game.level->tile(self.x, self.y) == level.DEEP {
-        var shore = tactics.ashore(game, self);
-        return if shore != nil { shore } else { actions.Rest() };
-      }
-      return self->wander(game);
-    }
-    var toHero = game->toHero(self->way());
-    var near = toHero->get(self.x, self.y);
-    if self.asleep {
-      if near <= game->noise(hero) and game.dice->chance(rules.senses.wake) { self->wake(game); }
-      return actions.Rest();
-    }
+    if self.asleep { return self->doze(game, hero); }
     // Hurled into deep water, one that does not swim only makes for the
     // shore.
     if not self->swims() and game.level->tile(self.x, self.y) == level.DEEP {
-      var out = tactics.ashore(game, self);
-      return if out != nil { out } else { actions.Rest() };
+      var shore = tactics.ashore(game, self);
+      return if shore != nil { shore } else { actions.Rest() };
     }
+    if hero == nil { return self->wander(game); }
+    var toHero = game->toHero(self->way());
+    var near = toHero->get(self.x, self.y);
     // What it sees depends on the light, as the hero's does; a fight it
     // hears.
     var sees = game->spots(self, hero);
@@ -378,29 +376,9 @@ class Monster is stats.Actor {
     // A thief with what it stole runs for good.
     if self.loot { self.fleeing = true; }
     // The frightened run while the fright lasts.
-    if self.fleeing or self->under("frightened") {
-      // Hurt, it makes for a pod of bloodwort that is near.
-      var pod = if self.hp < self.maxHp { game.level->pod(self.x, self.y, game.level.cost, false) } else { nil };
-      if pod != nil and game->actorAt(pod[0], pod[1]) == nil { return self->toward(pod[0], pod[1]); }
-      var out = if sees { tactics.slip(game, self, hero) } else { nil };
-      if out != nil { return out; }
-      var away = tactics.downhill(game, self, game->safety(), hero);
-      if away != nil { return away; }
-      // Cornered: it fights.
-      if close { return self->toward(hero.x, hero.y); }
-      return actions.Rest();
-    }
-
-    var hurt = for mate in self.pack { if mate != self and mate->alive() and mate.fleeing { [mate.x, mate.y] } };
-    if #hurt > 0 and not close {
-      var toMates = rl.dijkstra(game.level.cost, hurt);
-      if toMates->get(self.x, self.y) > rules.monsters.rally {
-        var step = tactics.downhill(game, self, toMates, hero);
-        if step != nil { return step; }
-      }
-      return actions.Rest();
-    }
-
+    if self.fleeing or self->under("frightened") { return self->flee(game, hero, sees, close); }
+    var rally = if close { nil } else { self->rally(game, hero) };
+    if rally != nil { return rally; }
     // One that can do no harm only comes close.
     if close and self.damage[1] <= 0 { return actions.Rest(); }
     // One that comes upon the hero's fresh blood knows it is about, and
@@ -409,17 +387,49 @@ class Monster is stats.Actor {
       var blood = terrain.scented(game, self.x, self.y);
       if blood != nil { self->spot(game, blood[0], blood[1]); }
     }
-    if self.target == nil { return self->wander(game); }
+    return if self.target == nil { self->wander(game) } else { self->hunt(game, hero, toHero, sees) };
+  }
+
+  // Asleep: the noise the hero makes near may wake it and its pack.
+  fun doze(self, game, hero) {
+    if hero != nil and game->toHero(self->way())->get(self.x, self.y) <= game->noise(hero) and game.dice->chance(rules.senses.wake) { self->wake(game); }
+    return actions.Rest();
+  }
+
+  // Fleeing: to a pod of bloodwort that is near if it is hurt, or away
+  // from the hero; cornered, it fights.
+  fun flee(self, game, hero, sees, close) {
+    var pod = if self.hp < self.maxHp { game.level->pod(self.x, self.y, game.level.cost, false) } else { nil };
+    if pod != nil and game->actorAt(pod[0], pod[1]) == nil { return self->toward(pod[0], pod[1]); }
+    var out = if sees { tactics.slip(game, self, hero) } else { nil };
+    if out != nil { return out; }
+    var away = tactics.downhill(game, self, game->safety(), hero);
+    if away != nil { return away; }
+    return if close { self->toward(hero.x, hero.y) } else { actions.Rest() };
+  }
+
+  // Goes to those of its pack that flee, and stays by them; nil if none
+  // does.
+  fun rally(self, game, hero) {
+    var hurt = for mate in self.pack { if mate != self and mate->alive() and mate.fleeing { [mate.x, mate.y] } };
+    if #hurt == 0 { return nil; }
+    var toMates = rl.dijkstra(game.level.cost, hurt);
+    var step = if toMates->get(self.x, self.y) > rules.monsters.rally { tactics.downhill(game, self, toMates, hero) } else { nil };
+    return if step != nil { step } else { actions.Rest() };
+  }
+
+  // Hunting: it fights the hero it sees, and follows one it does not,
+  // by scent and then to where it saw it last.
+  fun hunt(self, game, hero, toHero, sees) {
     // One that keeps its distance steps back now and then from an enemy
     // nearer than that, while it has something to shoot.
     var keeps = self.breed.keeps;
-    if sees and keeps != nil and not close and near < keeps and items.loaded(self) != nil and game.dice->chance(rules.monsters.keeps) {
+    var near = toHero->get(self.x, self.y);
+    if sees and keeps != nil and near > 1 and near < keeps and items.loaded(self) != nil and game.dice->chance(rules.monsters.keeps) {
       var back = tactics.downhill(game, self, game->safety(), hero);
       if back != nil { return back; }
     }
-    if sees {
-      return tactics.attack(game, self, hero, toHero, self.pack, game.dice);
-    }
+    if sees { return tactics.attack(game, self, hero, toHero, self.pack, game.dice); }
     // Out of sight: up the hero's scent, the freshest neighbour first.
     var trail = tactics.downhill(game, self, game->trail(), hero);
     if trail != nil { return trail; }
@@ -501,7 +511,7 @@ class Monster is stats.Actor {
   fun toward(self, x, y) { return actions.Walk(x - self.x, y - self.y); }
 
   fun describe(self) {
-    var state = texts.line(if self.asleep { "seen.asleep" } else if self.fleeing { "seen.fleeing" } else if self.target != nil { "seen.hunting" } else { "seen.wandering" }, [=]);
+    var state = texts.line("seen.%(self->state())", [=]);
     var carries = if items.keyOf(self) != nil { texts.line("seen.key", [=]) } else if #self.backpack == 1 { texts.line("seen.item", [=]) } else if #self.backpack > 1 { texts.line("seen.items", [count = #self.backpack]) } else { nil };
     var breed = self->seems();
     var said = [texts.line("seen.monster", [name = texts.name(breed)]), state];
