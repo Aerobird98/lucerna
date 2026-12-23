@@ -260,9 +260,14 @@ def main():
                         problems.append(f"{where}:{line}: {path + form} is given no {', '.join(sorted(wanted - given))}")
         for match in re.finditer(r'texts\.dress\(\w+, "(\w+)"\)', source):
             used.update(path for path in english if path.startswith(match.group(1) + "."))
-        # A group of texts named in full as data (a `felt` of Game.befall:
-        # "message.herb.heal" for its .you and .it) is used.
+        # A text named in full as data (what a tile `refuses` with), or a
+        # group of them (a `felt` of Game.befall: "message.herb.heal" for
+        # its .you and .it), is used, and must be there.
         for match in re.finditer(r'"([a-z]\w*(?:\.\w+)+)"', source):
+            used.update({match.group(1)} & set(english))
+            if match.group(1).startswith("message.") and not any(path == match.group(1) or path.startswith(match.group(1) + ".") for path in english):
+                line = source.count("\n", 0, match.start()) + 1
+                problems.append(f"{where}:{line}: no text at {match.group(1)}")
             used.update(path for path in english if path.startswith(match.group(1) + ".") and path.count(".") == match.group(1).count(".") + 1)
     for path in english:
         if path not in used:
