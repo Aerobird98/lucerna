@@ -38,14 +38,14 @@ fun runic(kind, suffix, enchant) {
 fun testAWeaponsRunicGivesItsCondition() {
   var f = fight();
   f.hero.weapon = runic("sword", "slowing", SURE);
-  runics.hit(f.game, f.hero, f.rat, nil);
+  runics.hit(f.game, f.hero, f.rat);
   assert(f.rat->under("slowed"), "the rat is not slowed");
 }
 
 fun testANoEnchantmentRunicNeverWorks() {
   var f = fight();
   f.hero.weapon = runic("sword", "paralysis", 0);
-  for i in range(50) { runics.hit(f.game, f.hero, f.rat, nil); }
+  for i in range(50) { runics.hit(f.game, f.hero, f.rat); }
   assert(not f.rat->under("paralysed"), "a runic of no enchantment worked");
 }
 
@@ -54,17 +54,17 @@ fun testSlayingKillsOnlyItsBreed() {
   var blade = runic("sword", "slaying", 1);
   blade.slays = "jackal";
   f.hero.weapon = blade;
-  runics.hit(f.game, f.hero, f.rat, nil);
+  runics.hit(f.game, f.hero, f.rat);
   assert(f.rat->alive(), "slaying killed another breed");
   blade.slays = "rat";
-  runics.hit(f.game, f.hero, f.rat, nil);
+  runics.hit(f.game, f.hero, f.rat);
   assert(not f.rat->alive(), "slaying spared its breed");
 }
 
 fun testQuietusKills() {
   var f = fight();
   f.hero.weapon = runic("sword", "quietus", SURE);
-  runics.hit(f.game, f.hero, f.rat, nil);
+  runics.hit(f.game, f.hero, f.rat);
   assert(not f.rat->alive(), "quietus spared it");
 }
 
@@ -72,7 +72,7 @@ fun testSpeedGivesBackTheTurn() {
   var f = fight();
   f.hero.weapon = runic("sword", "speed", SURE);
   var energy = f.hero.energy;
-  runics.hit(f.game, f.hero, f.rat, nil);
+  runics.hit(f.game, f.hero, f.rat);
   assert(f.hero.energy > energy, "no energy given");
 }
 
@@ -150,7 +150,7 @@ fun testARunicShowsItselfWhenItWorks() {
   var f = fight();
   var blade = runic("sword", "slowing", SURE);
   f.hero.weapon = blade;
-  runics.hit(f.game, f.hero, f.rat, nil);
+  runics.hit(f.game, f.hero, f.rat);
   assert(blade.revealed, "not revealed");
 }
 
@@ -159,14 +159,14 @@ fun testMercyHealsTheTarget() {
   var f = fight();
   f.hero.weapon = runic("sword", "mercy", 0);
   f.rat.hp = 10;
-  for i in range(200) { runics.hit(f.game, f.hero, f.rat, nil); }
+  for i in range(200) { runics.hit(f.game, f.hero, f.rat); }
   assert(f.rat.hp > 10, "mercy never healed");
 }
 
 fun testPlentyMakesAnother() {
   var f = fight();
   f.hero.weapon = runic("sword", "plenty", 0);
-  for i in range(200) { runics.hit(f.game, f.hero, f.rat, nil); }
+  for i in range(200) { runics.hit(f.game, f.hero, f.rat); }
   assert(#f.game.monsters > 1, "plenty never made another");
 }
 

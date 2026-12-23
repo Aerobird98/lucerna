@@ -296,7 +296,7 @@ class Percept {
     var tile = map->tile(x, y);
     if tile == level.TRAP { return texts.name(terrain.TRAPS[map.traps[terrain.index(map, x, y)]]); }
     var mark = map->mark(x, y);
-    var name = if mark != nil { texts.name(mark) } else { texts.line("tile.%(level.TILES[tile].key)", [=]) };
+    var name = if mark != nil { texts.name(mark) } else { texts.line("tile.%(level.TILES[tile].key)") };
     var blood = if game.seen->get(x, y) == 1 { map->blood(x, y) } else { nil };
     if blood != nil and game.rounds - blood[1] <= rules.terrain.blood.fresh { return texts.line("describe.bleeding", [ground = name]); }
     if blood != nil { return texts.line("describe.stained", [ground = name]); }
@@ -310,7 +310,7 @@ class Percept {
     var map = game.level;
     var sees = game.seen->get(x, y) == 1;
     if x == game.hero.x and y == game.hero.y { return texts.line("message.look.standing", [ground = self->ground(game, x, y)]); }
-    if not map->known(x, y) { return texts.line("message.look.unseen", [=]); }
+    if not map->known(x, y) { return texts.line("message.look.unseen"); }
     var monster = game->actorAt(x, y);
     if monster != nil and game->sees(monster) { return monster->describe(); }
     var name = self->ground(game, x, y);
@@ -328,8 +328,8 @@ class Percept {
     var map = game.level;
     var hero = game.hero;
     if x < 0 or y < 0 or x >= map.width or y >= map.height or game->actorAt(x, y) != nil { return nil; }
-    if map->tile(x, y) == level.TRAP { return texts.line("message.walk.trap", [=]); }
-    if game.seen->get(x, y) == 1 and terrain.harmful(map, x, y) and not terrain.harmful(map, hero.x, hero.y) { return texts.line("message.walk.harm", [=]); }
+    if map->tile(x, y) == level.TRAP { return texts.line("message.walk.trap"); }
+    if game.seen->get(x, y) == 1 and terrain.harmful(map, x, y) and not terrain.harmful(map, hero.x, hero.y) { return texts.line("message.walk.harm"); }
     return nil;
   }
 

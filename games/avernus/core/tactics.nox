@@ -173,10 +173,10 @@ fun slip(game, actor, enemy) {
   // First a scroll that turns the enemy back, or one that takes the
   // actor away.
   var rout = items.rout(actor);
-  if rout != nil and not enemy->under("frightened") and game->beholds(actor, enemy) { return actions.Use(rout, nil); }
+  if rout != nil and not enemy->under("frightened") and game->beholds(actor, enemy) { return actions.Use(rout); }
   var item = items.getaway(actor);
   if item == nil { return nil; }
-  if item.kind.bolt == nil { return actions.Use(item, nil); }
+  if item.kind.bolt == nil { return actions.Use(item); }
   var gap = fun(x, y) { return level.steps(enemy.x, enemy.y, x, y); };
   if items.BOLTS[item.kind.bolt].blinks {
     var best = nil;

@@ -124,8 +124,8 @@ fun testALineThatDoesNotFitSaysWhy() {
 fun testWhatIsSaidIsHeard() {
   var table = Table(room());
   table.told->heard();
-  table.game->say("message.hiss", [=]);
-  table.game->cheer("message.game.back", [=]);
+  table.game->say("message.hiss");
+  table.game->say("message.game.back", [=], "good");
   assert("%(table.told->heard())" == "%([texts.get("message.hiss"), texts.get("message.game.back")])", "not heard as said");
   assert(#table.told->heard() == 0, "heard twice");
 }
@@ -486,7 +486,7 @@ fun testEveryLineHasATone() {
   assert(tones[0] == "here" and tones[#tones - 1] == "ways" and "note" in tones and "thing" in tones, "what is around is not told by what it is of: %(sight)");
   assert("%(table.told->look())" == "%(for one in sight { one[0] })", "a look is not the lines of the sight");
   assert(#table.told->sight(false, false) == 0, "what was told is news");
-  table.game->cheer("message.welcome", [times = 8]);
+  table.game->say("message.welcome", [times = 8], "good");
   table.game->say("message.welcome", [times = 8]);
   var voiced = table.told->voiced();
   assert(voiced[0][1] == "good" and voiced[1][1] == "plain" and voiced[0][0] == voiced[1][0], "a line said has not the tone of its kind: %(voiced)");

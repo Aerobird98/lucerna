@@ -54,13 +54,13 @@ fun does(command) { return DO .. command; }
 // sign), which a finger sees instead]. That of a command of a context
 // is the layout's (bindings.nox).
 def SHOWN = [escape = "esc", pageup = "pgup", pagedown = "pgdn"];
-fun hinted(context, command, icon) {
+fun hinted(context, command, icon = nil) {
   var key = bindings.shown("keys", context, command);
   return [if key == nil { "" } else if SHOWN[key] != nil { SHOWN[key] } else { key }, bindings.press("pad", context, command), icon];
 }
 // That of a line with a key of its own, which is what it writes on
 // every keyboard.
-fun signed(key, icon) { return [key, nil, icon]; }
+fun signed(key, icon = nil) { return [key, nil, icon]; }
 // The lines of a menu as a box takes them: each of `entries` has its
 // `text`, the `key` that chooses it and the `sign` a finger sees for it.
 // What a line does is its owner's, who lists them once (main.nox).
@@ -82,10 +82,10 @@ fun drawHint(x, y, hint, color) {
   if layout.device() == "keys" {
     screen.print(x, y, hint[0], color);
   } else if layout.device() == "pad" and hint[1] != nil {
-    screen.put(x, y, screen.tile(GLYPHS + marks + PAD_BUTTONS->find(hint[1])), palette.white, nil);
+    screen.put(x, y, screen.tile(GLYPHS + marks + PAD_BUTTONS->find(hint[1])), palette.white);
   } else if layout.device() == "touch" and hint[2] != nil {
     var look = sign(hint[2]);
-    screen.put(x, y, look[0], look[1], nil);
+    screen.put(x, y, look[0], look[1]);
   }
 }
 
@@ -273,7 +273,7 @@ fun buttons(x, y, width, tall, per, commands) {
       screen.print(left + 1, middle, texts.cut(command[3], width - 1), color);
     } else {
       var icon = sign(command[2]);
-      screen.put(left + 1, middle, icon[0], icon[1], nil);
+      screen.put(left + 1, middle, icon[0], icon[1]);
       screen.print(left + 3, middle, texts.cut(command[3], width - 3), color);
     }
   }
@@ -287,12 +287,12 @@ fun empty(line) { return line[0] == "" and #line < 3; }
 
 // The hint of a choice: that of its key, or the one the line has.
 fun hintOf(line) {
-  return if #line < 3 { nil } else if #line > 3 and line[3] != nil { line[3] } else { signed(if line[2] == LETTER { LETTERS[0] } else { line[2] }, nil) };
+  return if #line < 3 { nil } else if #line > 3 and line[3] != nil { line[3] } else { signed(if line[2] == LETTER { LETTERS[0] } else { line[2] }) };
 }
 
 // The lines that turn the page: which one it is, and to the next.
 fun pager(page, pages) {
-  return [["", nil], [texts.fill("screen.next", [page = page + 1, pages = pages]), palette.indigo2, does("following"), hinted("screen", "following", nil)]];
+  return [["", nil], [texts.fill("screen.next", [page = page + 1, pages = pages]), palette.indigo2, does("following"), hinted("screen", "following")]];
 }
 
 // How the lines of a box are set: in its width, with a column before a
@@ -455,12 +455,12 @@ fun show(x, y, width, rows, menu) {
 // empty line is the heading, there on every page, as the foot is; a
 // line between them says which page it is and turns to the next, the
 // last to the first (right, or left back, page up and down).
-fun box(x, y, width, lines, menu, back) {
+fun box(x, y, width, lines, menu = nil, back = nil) {
   // Never off the grid: no wider than it, and moved onto it.
   width = math.min(width, layout.FRAME.cols - 2);
   x = math.max(1, math.min(x, layout.FRAME.cols - 1 - width));
   var room = layout.FRAME.rows - 2;
-  var foot = if menu == nil or back == false { [] } else if type(back) == "list" { [["", nil]] .. back } else { [["", nil], [texts.get("common.back"), palette.indigo2, does("back"), hinted("screen", "back", nil)]] };
+  var foot = if menu == nil or back == false { [] } else if type(back) == "list" { [["", nil]] .. back } else { [["", nil], [texts.get("common.back"), palette.indigo2, does("back"), hinted("screen", "back")]] };
   var setting = Setting(width, lines .. pager(0, 1) .. foot);
   var parts = headed(lines);
   // The lines that turn the page are counted in, so a page holds the same
@@ -506,13 +506,13 @@ fun cover(cols, rows) {
 // A list: what it is called, a line `under` that ([text, colour]) or
 // none, and its `entries`, each [its line, whether it can be chosen now]:
 // a line with a letter, bright or dim. `none` is what an empty one says.
-fun list(menu, x, y, width, title, under, entries, none) {
+fun list(menu, x, y, width, title, under, entries, none = nil) {
   var lines = [[title, palette.white]];
   if under != nil { lines->push(under); }
   lines->push(["", nil]);
   for one in entries { lines->push([one[0], if one[1] { palette.grey4 } else { palette.grey2 }, LETTER, nil, true]); }
   if #entries == 0 and none != nil { lines->push([none, palette.grey2]); }
-  box(x, y, width, lines, menu, nil);
+  box(x, y, width, lines, menu);
 }
 // A card: what it is, what there is to read of it (`parts`, each [text,
 // colour], a blank line before each), and what can be done with it
@@ -525,7 +525,7 @@ fun card(menu, x, y, width, title, parts, actions) {
   }
   if #actions > 0 { lines->push(["", nil]); }
   for action in actions { lines->push([action[0], palette.indigo2, action[1]]); }
-  box(x, y, width, lines, menu, nil);
+  box(x, y, width, lines, menu);
 }
 
 // How many rows a box of so many lines of text and so many choices takes,

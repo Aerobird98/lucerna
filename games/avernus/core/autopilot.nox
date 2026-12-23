@@ -48,7 +48,7 @@ class Travel is Pilot {
     // Gas or fire come into the way since it was picked ends the walk,
     // and so does a trap found there or a pod grown.
     if terrain.shunned(game.level, step[0], step[1]) and not terrain.harmful(game.level, game.hero.x, game.hero.y) {
-      game->say("message.command.harmAhead", [=]);
+      game->say("message.command.harmAhead");
       return nil;
     }
     // The last step is where the player pointed: the hero's own, which
@@ -152,10 +152,10 @@ fun finds(game) {
   for item in game.items {
     if item.seen { found["%(item.x),%(item.y)"] = item->named(game.lore); }
   }
-  if map->known(map.stairs[0], map.stairs[1]) { found["stairs"] = texts.line("message.find.stairs", [=]); }
+  if map->known(map.stairs[0], map.stairs[1]) { found["stairs"] = texts.line("message.find.stairs"); }
   for machine in map.machines {
     var gate = machine.gate;
-    if machine.vault and map->tile(gate[0], gate[1]) == level.LOCKED and map->known(gate[0], gate[1]) { found["%(gate[0]),%(gate[1])"] = texts.line("message.find.lockedDoor", [=]); }
+    if machine.vault and map->tile(gate[0], gate[1]) == level.LOCKED and map->known(gate[0], gate[1]) { found["%(gate[0]),%(gate[1])"] = texts.line("message.find.lockedDoor"); }
   }
   return found;
 }
@@ -205,7 +205,7 @@ class Explore is Pilot {
     self.known = found;
     // What is left beyond a trap or a pod is the player's to go for.
     var step = explore(game, false, terrain.heedful(game.level, game.hero));
-    if step == nil { game->say(if explore(game, false, game.level->knownWay(game.hero)) == nil { "message.pilot.explored" } else { "message.pilot.exploredSafe" }, [=]); }
+    if step == nil { game->say(if explore(game, false, game.level->knownWay(game.hero)) == nil { "message.pilot.explored" } else { "message.pilot.exploredSafe" }); }
     return step;
   }
 }
@@ -289,7 +289,7 @@ class Fight is Pilot {
       if not (monster in self.known) { return nil; }  // "You see ..." tells.
     }
     if hero.hp * rules.pilot.healAt <= hero.maxHp {
-      game->say("message.pilot.hurt", [=]);
+      game->say("message.pilot.hurt");
       return nil;
     }
     if game->sees(target) {
@@ -520,7 +520,7 @@ fun swim(auto, game, cost) {
 fun swap(auto, game, cost) {
   if #game->visible() > 0 { return nil; }
   var better = moves.better(game.hero);
-  return if better == nil { nil } else { moves.Slot(better, nil) };
+  return if better == nil { nil } else { moves.Slot(better) };
 }
 
 // Badly hurt or frightened it runs, unless one of them is faster.

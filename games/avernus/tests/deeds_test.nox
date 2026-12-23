@@ -31,7 +31,7 @@ fun testACountNamesWhoAndWhatByKey() {
   var g = game();
   var one = g.monsters[0];
   g->happen("dies", one, [by = g.hero]);
-  g->happen("dies", one, [by = texts.line("killer.fall", [=])]);
+  g->happen("dies", one, [by = texts.line("killer.fall")]);
   assert(g.tally["dies/%(one.breed.key)/hero"] == 1, "%(g.tally->keys())");
   assert(g.tally["dies/%(one.breed.key)/killer.fall"] == 1, "%(g.tally->keys())");
   assert(numbers.kills(g.tally) == 1, "the fall is the hero's kill, or its own is none");
@@ -121,13 +121,13 @@ fun testTheCountsOfEndedGamesAreKept() {
   var before = saver.record().counts["eat/hero"] or 0;
   var played = session.Session();
   var g = played->begin(5);
-  g->happen("eat", g.hero, nil);
-  g->happen("eat", g.hero, nil);
-  g->happen("death", nil, [by = texts.line("killer.fall", [=]), depth = 1]);
+  g->happen("eat", g.hero);
+  g->happen("eat", g.hero);
+  g->happen("death", nil, [by = texts.line("killer.fall"), depth = 1]);
   assert(saver.record().counts["eat/hero"] == before + 2, "the counts of the game are not with those of all");
   var watched = played->watchReplay();
-  watched->happen("eat", watched.hero, nil);
-  watched->happen("death", nil, [by = texts.line("killer.fall", [=]), depth = 1]);
+  watched->happen("eat", watched.hero);
+  watched->happen("death", nil, [by = texts.line("killer.fall"), depth = 1]);
   assert(saver.record().counts["eat/hero"] == before + 2, "a game watched again was counted");
 }
 
@@ -145,14 +145,14 @@ fun testAGameGivenUpIsCountedAndOneThatWaitsIsToo() {
     played->offer();
     played->send("rest", []);
     played->through(nil);
-    played.game->happen("eat", played.game.hero, nil);
+    played.game->happen("eat", played.game.hero);
     played->save();
   };
   begun(5);
   assert(saver.waiting()["eat/hero"] == 1, "the game saved does not keep its numbers: %(saver.waiting())");
   var meals = fun(groups) {
     for group in groups {
-      for row in group.rows { if "%(row.name)" == "%(texts.line("numbers.meals", [=]))" { return row.all; } }
+      for row in group.rows { if "%(row.name)" == "%(texts.line("numbers.meals"))" { return row.all; } }
     }
     return nil;
   };

@@ -57,9 +57,9 @@ fun toward(dx, dy) {
 // far to the side, so that it is known which steps get there.
 fun whereabouts(dx, dy) {
   var straight = dx == 0 or dy == 0 or math.abs(dx) == math.abs(dy);
-  if straight { return texts.line("prose.where", [steps = far(dx, dy), way = texts.line("prose.way.%(toward(dx, dy))", [=])]); }
+  if straight { return texts.line("prose.where", [steps = far(dx, dy), way = texts.line("prose.way.%(toward(dx, dy))")]); }
   return texts.line("prose.whereBoth", [
-    steps = math.abs(dy), way = texts.line("prose.way.%(toward(0, dy))", [=]), beside = math.abs(dx), side = texts.line("prose.way.%(toward(dx, 0))", [=])
+    steps = math.abs(dy), way = texts.line("prose.way.%(toward(0, dy))"), beside = math.abs(dx), side = texts.line("prose.way.%(toward(dx, 0))")
   ]);
 }
 
@@ -181,7 +181,7 @@ class Prose {
     var nearest = [=];
     var kind = fun(path, x, y) {
       var steps = far(x - hero.x, y - hero.y);
-      if nearest[path] == nil or steps < nearest[path].steps { nearest[path] = [x = x, y = y, key = path, name = texts.line(path, [=]), steps = steps]; }
+      if nearest[path] == nil or steps < nearest[path].steps { nearest[path] = [x = x, y = y, key = path, name = texts.line(path), steps = steps]; }
     };
     for y in range(w.height) {
       for x in range(w.width) {
@@ -189,7 +189,7 @@ class Prose {
         if key == nil { continue; }
         var sees = seen->get(x, y) == 1;
         if PLACES[key] == "known" or (sees and PLACES[key] == "each") {
-          found->push([x = x, y = y, key = "at %(x) %(y)", name = texts.line("tile.%(key)", [=])]);
+          found->push([x = x, y = y, key = "at %(x) %(y)", name = texts.line("tile.%(key)")]);
         } else if sees and PLACES[key] == nil and not (key in PLAIN) {
           kind("tile.%(key)", x, y);
         }
@@ -296,7 +296,7 @@ class Prose {
     var tile = w->layer("tile");
     for exit in if room == nil or airy { [] } else { room.exits } {
       var kind = w->name(tile->get(exit[0], exit[1]));
-      list([x = exit[0], y = exit[1]], "at %(exit[0]) %(exit[1])", texts.line(if PLACES[kind] == nil { "prose.exit" } else { "tile.%(kind)" }, [=]));
+      list([x = exit[0], y = exit[1]], "at %(exit[0]) %(exit[1])", texts.line(if PLACES[kind] == nil { "prose.exit" } else { "tile.%(kind)" }));
     }
     // A thing keeps its number for as long as it is there, so that the
     // number names it from one line to the next; what is new takes the
@@ -341,7 +341,7 @@ class Prose {
     for reach in reaches {
       if reach.free == 0 { continue; }
       var on = reach.dark and reach.free == reach.steps;
-      (if on { dark } else { open })->push(texts.fill(if on { "prose.dark" } else { "prose.reach" }, [way = texts.line("prose.way.%(reach.way)", [=]), steps = reach.free]));
+      (if on { dark } else { open })->push(texts.fill(if on { "prose.dark" } else { "prose.reach" }, [way = texts.line("prose.way.%(reach.way)"), steps = reach.free]));
     }
     var said = (if #open == 0 { [] } else { [texts.fill("prose.ways", [ways = open->join(", ")])] }) .. (if #dark == 0 { [] } else { [texts.fill("prose.darks", [ways = dark->join(", ")])] });
     return [

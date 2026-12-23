@@ -48,7 +48,7 @@ fun go(session, mx, my) {
 
 // Aims at the nearest monster in sight, the awake ones first; at the hero
 // when there is none.
-fun aim(session, slot) {
+fun aim(session, slot = nil) {
   var hero = session->place().facts.hero;
   var world = session->now();
   var targets = wording.foes(world);
@@ -59,7 +59,7 @@ fun aim(session, slot) {
 // Looks around from a cell: the same cursor as aiming, but enter goes
 // there, or attacks what is there, as a click would.
 fun look(session, x, y) {
-  var seen = aim(session, nil);
+  var seen = aim(session);
   seen.look = true;
   seen.next = 0;
   seen.x = x;
@@ -96,7 +96,7 @@ fun useMove(session, place) {
     session->send("move", [if one == nil { nil } else { one.key }, hero.x, hero.y]);
     return nil;
   }
-  var aiming = aim(session, nil);
+  var aiming = aim(session);
   aiming.move = one.key;
   aiming.cast = true;
   aiming.verb = one.name;

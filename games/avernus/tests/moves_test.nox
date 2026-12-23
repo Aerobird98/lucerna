@@ -59,17 +59,17 @@ fun testTheSlotsHoldSoManyMoves() {
   var hero = g.hero;
   var keys = moves.MOVES->keys();
   for key in keys[:SLOTS + 1] { hero.moves->push(key); }
-  for key in keys[:SLOTS] { assert(moves.Slot(key, nil)->perform(g, hero).ok, "%(key) did not go in"); }
+  for key in keys[:SLOTS] { assert(moves.Slot(key)->perform(g, hero).ok, "%(key) did not go in"); }
   var outside = keys[SLOTS];
-  assert(not moves.Slot(outside, nil)->perform(g, hero).ok, "a move went into a full row");
+  assert(not moves.Slot(outside)->perform(g, hero).ok, "a move went into a full row");
   // In the place of one that is named, it does.
   assert(moves.Slot(outside, keys[1])->perform(g, hero).ok, "a move did not go in instead of another");
   assert(hero.slots[1] == outside and not (keys[1] in hero.slots) and #hero.slots == SLOTS, "the move is not where the other was");
-  moves.Slot(keys[0], nil)->perform(g, hero);
+  moves.Slot(keys[0])->perform(g, hero);
   assert(not (keys[0] in hero.slots), "a move did not come out");
-  moves.Slot(keys[1], nil)->perform(g, hero);
+  moves.Slot(keys[1])->perform(g, hero);
   assert(keys[1] in hero.slots, "a move did not go in");
-  assert(not moves.Slot("nothing", nil)->perform(g, hero).ok, "an unknown move went in");
+  assert(not moves.Slot("nothing")->perform(g, hero).ok, "an unknown move went in");
 }
 
 fun testOneThatPlaysByItselfUsesItsBestMoves() {
@@ -80,7 +80,7 @@ fun testOneThatPlaysByItselfUsesItsBestMoves() {
   for i in range(#keys * 2) {
     var next = moves.better(hero);
     if next == nil { break; }
-    moves.Slot(next, nil)->perform(g, hero);
+    moves.Slot(next)->perform(g, hero);
   }
   for key in hero.slots { assert(moves.MOVES[key].worth > 0, "%(key) is worth nothing and in use"); }
   for key in hero.moves {

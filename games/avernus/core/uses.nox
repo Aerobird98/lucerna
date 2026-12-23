@@ -24,8 +24,8 @@ fun letOut(game, actor, item, name, target) {
   var sort = items.CATEGORIES[kind.category];
   var news = game->witnessItem(actor, item, actor.x, actor.y);
   var known = if news { texts.line("message.item.isKnown", [item = item->called(game.lore, false)]) } else { nil };
-  game->toldThen(actor, "message.item.use", [verb = texts.line("verb.%(sort.verb)", [=]), name = name], known);
-  game->happen(sort.sound, actor, nil);
+  game->told(actor, "message.item.use", [verb = texts.line("verb.%(sort.verb)"), name = name], known);
+  game->happen(sort.sound, actor);
   if kind.bolt == nil {
     game->affect(actor, item, target);
   } else if kind.around {
@@ -45,14 +45,14 @@ def USES = [
   potion = letOut,
   scroll = letOut,
   staff = fun(game, actor, item, name, target) {
-    if item.charges <= 0 { return turn.fail(texts.line("message.item.noCharge", [=])); }
+    if item.charges <= 0 { return turn.fail(texts.line("message.item.noCharge")); }
     // It begins to get the charge back.
     if item.charges == item.enchant { item.wait = rules.items.recharge \ math.max(1, item.enchant); }
     item.charges -= 1;
     return letOut(game, actor, item, name, target);
   },
   wand = fun(game, actor, item, name, target) {
-    if item.charges <= 0 { return turn.fail(texts.line("message.item.spent", [=])); }
+    if item.charges <= 0 { return turn.fail(texts.line("message.item.spent")); }
     item.charges -= 1;
     return letOut(game, actor, item, name, target);
   },
@@ -74,7 +74,7 @@ def USES = [
     // (`target`), or of the only one there is room for.
     if #actor.rings >= rules.load.rings {
       var off = if target in actor.rings { target } else if #actor.rings == 1 { actor.rings[0] } else { nil };
-      if off == nil { return turn.fail(texts.line("message.item.twoRings", [=])); }
+      if off == nil { return turn.fail(texts.line("message.item.twoRings")); }
       game->doff(actor, off);
     }
     actor.rings->push(item);
@@ -83,7 +83,7 @@ def USES = [
     var news = game->witnessItem(actor, item, actor.x, actor.y);
     item.revealed = true;
     var known = if news { texts.line("message.item.isKnown", [item = item->named(game.lore)]) } else { nil };
-    game->toldThen(actor, "message.item.putOn", [name = name], known);
+    game->told(actor, "message.item.putOn", [name = name], known);
     return turn.succeed();
   },
   ammo = fun(game, actor, item, name, target) {
@@ -93,10 +93,10 @@ def USES = [
   },
   food = fun(game, actor, item, name, target) {
     game->befall(actor, item.kind);
-    game->happen("eat", actor, nil);
+    game->happen("eat", actor);
     return turn.succeed();
   },
-  key = fun(game, actor, item, name, target) { return turn.fail(texts.line("message.item.key", [=])); }
+  key = fun(game, actor, item, name, target) { return turn.fail(texts.line("message.item.key")); }
 ];
 
 return [USES = USES];

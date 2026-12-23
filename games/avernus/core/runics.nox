@@ -45,18 +45,18 @@ def HITS = [
   speed = fun(game, item, attacker, target) {
     if not game.dice->chance(chance(item, attacker.strength)) { return false; }
     attacker.energy += turn.COST;
-    game->told(attacker, "message.runic.speed", [=]);
+    game->told(attacker, "message.runic.speed");
     return true;
   },
   quietus = fun(game, item, attacker, target) {
     if not game.dice->chance(chance(item, attacker.strength)) { return false; }
-    game->told(target, "message.runic.slay", [=]);
+    game->told(target, "message.runic.slay");
     target->hurt(game, target.hp, attacker);
     return true;
   },
   slaying = fun(game, item, attacker, target) {
     if target.breed.key != item.slays { return false; }
-    game->told(target, "message.runic.slain", [=]);
+    game->told(target, "message.runic.slain");
     target->hurt(game, target.hp, attacker);
     return true;
   },
@@ -72,7 +72,7 @@ def HITS = [
 // of the attacker's weapon, or of what it shot with.
 // with: the weapon the blow was struck with, if not the one in the
 // attacker's hand (a shot); nil for that one.
-fun hit(game, attacker, target, with) {
+fun hit(game, attacker, target, with = nil) {
   var all = runicsOf(attacker, "hit");
   if with != nil { all = if with.suffix != nil and magic.SUFFIXES[with.suffix].runic == "hit" { [with] } else { [] }; }
   for item in all {
@@ -124,7 +124,7 @@ def HURTS = [
     var enchant = math.max(0, item.enchant);
     if enchant <= 0 or level.steps(defender.x, defender.y, attacker.x, attacker.y) > 1 { return nil; }
     attacker->hurt(game, math.max(1, math.round(damage * enchant / rules.items.thorns)), defender);
-    game->told(attacker, "message.runic.reflect", [=]);
+    game->told(attacker, "message.runic.reflect");
     return damage;
   },
   vulnerability = fun(game, item, defender, attacker, damage) { return damage; },  // See exposed.

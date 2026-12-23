@@ -585,7 +585,7 @@ class Item {
     var known = lore->knows(self.key);
     var its = texts.name(kind);
     // What it looks like to one who does not know it: "an oak", "a pink".
-    var look = texts.line("look.%(lore.looks[self.key])", [=]);
+    var look = texts.line("look.%(lore.looks[self.key])");
     var many = self.count > 1;
     match kind.category {
       "potion" {
@@ -635,29 +635,29 @@ class Item {
     var about = texts.word(kind, "about");
     if kind.category == "key" or kind.category == "ammo" or kind.category == "food" { return about; }
     if kind.category == "potion" or kind.category == "scroll" {
-      if not lore->knows(self.key) { return texts.line("describe.untried", [=]); }
+      if not lore->knows(self.key) { return texts.line("describe.untried"); }
       return about;
     }
     if kind.category == "staff" {
-      return texts.chain([if lore->knows(self.key) { about } else { texts.line("describe.untried", [=]) }, texts.line("describe.staff", [level = self.enchant])]);
+      return texts.chain([if lore->knows(self.key) { about } else { texts.line("describe.untried") }, texts.line("describe.staff", [level = self.enchant])]);
     }
     if kind.category == "wand" {
-      return texts.chain([if lore->knows(self.key) { about } else { texts.line("describe.untried", [=]) }, texts.line("describe.wand", [=])]);
+      return texts.chain([if lore->knows(self.key) { about } else { texts.line("describe.untried") }, texts.line("describe.wand")]);
     }
     if kind.category == "ring" {
-      if not lore->knows(self.key) { return texts.line("describe.unworn", [=]); }
-      if not self.revealed { return texts.chain([about, texts.line("describe.ringHidden", [=])]); }
-      return if self.enchant >= 0 { about } else { texts.chain([about, texts.line("describe.ringCursed", [=])]) };
+      if not lore->knows(self.key) { return texts.line("describe.unworn"); }
+      if not self.revealed { return texts.chain([about, texts.line("describe.ringHidden")]); }
+      return if self.enchant >= 0 { about } else { texts.chain([about, texts.line("describe.ringCursed")]) };
     }
     var said = [about];
     if self.prefix != nil { said->push(texts.word(magic.PREFIXES[self.prefix], "about")); }
     if self.suffix != nil and self.revealed {
       // (What one of slaying or of immunity is about is one breed.)
-      var breed = if self.slays != nil { texts.a(texts.line("monster.%(self.slays).name", [=])) } else { texts.line("describe.oneKind", [=]) };
+      var breed = if self.slays != nil { texts.a(texts.line("monster.%(self.slays).name")) } else { texts.line("describe.oneKind") };
       var does = texts.line("%(magic.SUFFIXES[self.suffix].words).about", [kind = breed]);
       said->push(texts.line("describe.suffix", [suffix = magic.suffixNamed(self), about = does]));
     }
-    if not self.revealed { said->push(texts.line("describe.hidden", [=])); }
+    if not self.revealed { said->push(texts.line("describe.hidden")); }
     said->push(if strength < self.strength {
       texts.line("describe.needsMore", [weight = weightOf(self), strength = self.strength, more = self.strength - strength])
     } else {
@@ -927,7 +927,7 @@ fun purify(item) {
 // others may carry a suffix, more likely the weaker they are. A ring is
 // cursed (below zero) one time in three. only: the categories to pick
 // from, or nil for any.
-fun random(dice, depth, kinds, only) {
+fun random(dice, depth, kinds, only = nil) {
   // (A kind with a depth is found from that depth on.)
   var fits = fun(kind) { return (only == nil or kind.category in only) and (kind.depth == nil or depth >= kind.depth); };
   var weights = [=];
