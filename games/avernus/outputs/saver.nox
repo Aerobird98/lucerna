@@ -145,7 +145,6 @@ fun record() {
 
 // A game has ended: one more in the numbers.
 fun ended(game, about, won) {
-  if game.restoring or game.watching or game.seek != nil { return; }
   var all = record();
   all.games = (all.games or 0) + 1;
   all.deepest = math.max(all.deepest or 0, game.level.depth);
@@ -182,28 +181,26 @@ fun left(kept) {
   store.write(RECORD, json.encode(all));
 }
 
+// A copy of a game before its action `at` (Game.snapshot), to load the
+// saved game from.
+fun keep(game, at, copy) { store.write(SNAPSHOT, serial.encode([version = VERSION, seed = game.seed, at = at, game = copy], play.KNOWN)); }
+
 // What the saver does at each event it keeps something of. The game
-// itself says when it is to be saved (`saves`), has a copy of itself
-// (`kept`) and has ended (`ends`): a game played unwatched tells none of
-// the three.
+// itself says when it is to be saved (`saves`) and has ended (`ends`).
+// Whoever plays the game has the saver hear it only while it is the
+// player's own: one played again or watched adds no deed and no ended
+// game, and is not saved.
 def KEEPS = [
   saves = fun(game, about) {
     // With it, what it has come to in numbers and how deep: so it counts
     // among all games while it waits, and when it is given up unplayed.
     store.write(SAVE, json.encode([version = VERSION, seed = game.seed, start = game.start, actions = game.record, tally = game.tally, depth = game.level.depth]));
   },
-  kept = fun(game, about) {
-    if game.watching { return; }
-    store.write(SNAPSHOT, serial.encode([version = VERSION, seed = game.seed, at = about.at, game = game.snapshots["%(about.at)"]], play.KNOWN));
-  },
   ends = fun(game, about) {
     forget();
     archive(game.seed, game.start, game.record, about.what, about.turns);
   },
-  // A game played again or being loaded adds no deed
-  // and no ended game.
   deed = fun(game, about) {
-    if game.restoring or game.watching or game.seek != nil { return; }
     var list = done();
     if about.deed in list { return; }
     list->push(about.deed);
@@ -214,9 +211,9 @@ def KEEPS = [
 ];
 
 // What the saver does with what happens in a game: whoever plays a game
-// that is to be kept has the game hear it (Game.listen).
+// that is to be kept has it hear the game (see KEEPS).
 fun heard(game, what, actor, about) {
   if KEEPS[what] != nil { KEEPS[what](game, about); }
 }
 
-return [start = start, saved = saved, snapshot = snapshot, forget = forget, past = past, gone = gone, archive = archive, deeds = deeds, record = record, waiting = waiting, left = left, heard = heard];
+return [start = start, saved = saved, snapshot = snapshot, forget = forget, past = past, gone = gone, archive = archive, deeds = deeds, record = record, waiting = waiting, left = left, heard = heard, keep = keep];

@@ -306,23 +306,22 @@ fun testAHeroThatStandsStillSeesTheWorldChange() {
 fun testAReplayThatDoesNotFitEndsWhereItStops() {
   // A drop of the 99th thing of the pack cannot be: the replay ends
   // before it, and keeps what was played to be watched and sought in.
-  for watching in [false, true] {
-    var game = play.unwatched(3, nil);
-    game.replay = [["rest"], ["rest"], ["drop", 99], ["rest"]];
-    game.watching = watching;
-    game.restoring = not watching;
-    for i in range(200) {
-      if game.next >= #game.replay and game.loop->waiting() { break; }
-      game->step(10, true);
-    }
-    assert(game.replay != nil and #game.replay == 2, "the replay is %(game.replay)");
-    assert(game.next == 2 and #game.record == 2, "next %(game.next), record %(#game.record)");
+  var game = play.unwatched(3, nil);
+  var cuts = 0;
+  game->listen(fun(told, what, actor, about) { if what == "cut" { cuts += 1; } });
+  game.replay = [["rest"], ["rest"], ["drop", 99], ["rest"]];
+  for i in range(200) {
+    if game.next >= #game.replay and game.loop->waiting() { break; }
+    game->step(10, true);
   }
+  assert(game.replay != nil and #game.replay == 2, "the replay is %(game.replay)");
+  assert(game.next == 2 and #game.record == 2, "next %(game.next), record %(#game.record)");
+  assert(cuts == 1, "a replay cut short was told %(cuts) times");
 }
 
-fun testAGameFromASnapshotIsNotRestoredNorWatched() {
-  // A snapshot taken while a saved game was restored: a replay that
-  // went back to it restored itself, and lost its actions.
+fun testAGameFromASnapshotHasItsActionsAndNoneToPlayAgain() {
+  // A snapshot taken while a game was played again: the game from it
+  // has the actions up to its own, and how it goes on is the caller's.
   var first = play.unwatched(3, nil);
   for i in range(400) {
     if #first.record >= 30 and first.loop->waiting() { break; }
@@ -331,13 +330,12 @@ fun testAGameFromASnapshotIsNotRestoredNorWatched() {
   }
   var game = play.unwatched(3, nil);
   game.replay = first.record;
-  game.restoring = true;
   for i in range(400) {
     if game.next >= 20 and game.loop->waiting() { break; }
     game->step(10, true);
   }
   var again = play.fromSnapshot(game->snapshot(), first.record, []);
-  assert(not again.restoring and not again.watching and again.seek == nil, "restoring %(again.restoring), watching %(again.watching)");
+  assert(again.replay == nil, "a game from a snapshot plays actions again by itself");
   assert(again.next == game.next and #again.record == game.next, "next %(again.next) of %(game.next)");
 }
 

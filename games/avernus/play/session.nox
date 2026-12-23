@@ -14,12 +14,19 @@ import core.numbers;
 import core.rules;
 import core.texts;
 
-def WATCH_SPEED = play.WATCH_SPEED;
-def WATCH_STEPS = rules.pace.watch;  // Seconds between two
-// actions of a replay, slowest to fastest;
+def WATCH_SPEED = rules.pace.watchSpeed;        // The pace a replay starts with, one of
+def WATCH_STEPS = rules.pace.watch;             // these: seconds between two actions of a replay, slowest to fastest.
 def RESTORE_STEPS = rules.pace.restore;         // Actions played again a frame, restoring.
 def SNAPSHOT_EVERY = rules.pace.snapshotEvery;  // Actions between two snapshots.
 def THROUGH_STEPS = rules.pace.through;         // Frames a line of the text view may take.
+
+// How a game is played, one of three at a time (the State pattern):
+// the player's own to play; its actions played again at once, to go on
+// with after (a saved game taken up, a game gone back in); or played
+// again slowly, to watch.
+def OWN = "own";
+def RESTORING = "restoring";
+def WATCHING = "watching";
 
 // The outputs hang on the world (Session.known.world): they listen to
 // what happens and read what is. Two things the session asks of whoever
@@ -30,11 +37,24 @@ class Session {
   var game;            // The game played now.
   var known;           // What the hero knows of it: what the outputs show.
   var attended;        // The game the sights are of.
-  var heard;           // What the session does with what happens in a game (see ears).
+  var heard;           // What the session does with what happens in the game (see init).
   var backed = false;  // The game was gone back in (see back), and is not there yet.
   var waited;          // See above.
   var cleared;
   var warned;  // The cell the player was last warned of, and the turn: [x, y, turn].
+  // How the game is played (see OWN), and of one watched:
+  var playing = OWN;
+  var paused = false;       // whether it stands still,
+  var speed = WATCH_SPEED;  // which of WATCH_STEPS it goes at,
+  var clock = 0;            // the seconds since its last action,
+  var seek;                 // the action it runs to at once, or nil,
+  var seekDepth;            // or the depth (see deeper),
+  var seekFrom;             // and the action that run began at.
+  // What is kept of the course of the game, however often it is gone
+  // back in or watched again:
+  var snapshots = [=];    // copies of it by action (see keep),
+  var levelStarts = [=];  // and the action each depth began at.
+  var saved = true;       // Whether the game is the saver's to keep.
 
   fun init(self) {
     self.known = percept.Percept(rules.levels.width, rules.levels.height);
@@ -42,10 +62,19 @@ class Session {
     // command (the Command pattern: player.COMMANDS), as any other input's
     // would; the game takes the commands at its next update (obey).
     for name, params in player.COMMANDS { self.known.world->describe(name, params); }
-    // What happens in a game the session plays is told to its world,
-    // but while the game is taken up again or sought in.
+    // What the session does with what happens in the game it plays (the
+    // Observer pattern: Game.listen). It keeps what a replay goes by,
+    // has the saver hear a game that is the player's own, and tells the
+    // game's world, but while the game is caught up with.
     self.heard = fun(told, what, actor, about) {
-      if what == nil or told.restoring or told.seek != nil { return; }
+      match what {
+        nil { return; }
+        "acts" { return self->keep(told, about.at); }
+        "cut" { return told->say(if self.playing == WATCHING { "message.game.replayCut" } else { "message.game.cutShort" }, [=]); }
+        "level" { self.levelStarts["%(about.depth)"] = told.next; }
+      }
+      if self.saved and self.playing == OWN { saver.heard(told, what, actor, about); }
+      if self.playing == RESTORING or self.seek != nil { return; }
       self.known->tell(told, what, actor, about);
       // A game's first level clears the stage (see sights.nox): the
       // sights are its own from then on.
@@ -53,31 +82,62 @@ class Session {
     };
   }
 
-  // Who hears a game the session plays: the saver, which keeps it, then
-  // the session, which tells its world. A game is given them when it is
-  // made (play.Game), so that its first level is heard too, or later
-  // (Game.listen) when what it says as it is made is nobody's to hear.
-  fun ears(self) { return [saver.heard, self.heard]; }
-  // Plays a game from now on.
-  fun take(self, game) {
+  // Who hears a game the session plays: the session. A game is given
+  // them when it is made (play.Game), so that its first level is heard
+  // too, or later (Game.listen) when what it says as it is made is
+  // nobody's to hear.
+  fun ears(self) { return [self.heard]; }
+  // Plays a game from now on, in one of the three ways.
+  fun take(self, game, playing) {
     self.game = game;
+    self.playing = playing;
+    self.paused = false;
+    self.clock = 0;
+    self.seek = nil;
+    self.seekDepth = nil;
+    self.seekFrom = nil;
     return game;
+  }
+  // Another game is to come, not the one played so far over again:
+  // nothing is kept of that one's course. (Before the game is made: its
+  // first level is of its course.)
+  fun fresh(self, saved) {
+    self.snapshots = [=];
+    self.levelStarts = [=];
+    self.speed = WATCH_SPEED;
+    self.saved = saved;
   }
   // Plays a game made elsewhere, which the session hears from now on;
   // it is not the saver's to keep.
   fun adopt(self, game) {
+    self->fresh(false);
     game->listen(self.heard);
-    return self->take(game);
+    return self->take(game, OWN);
   }
   // A game played unwatched (sim.nox): nobody hears it.
-  fun unwatched(self, seed, start) { return self->take(play.unwatched(seed, start)); }
+  fun unwatched(self, seed, start) {
+    self->fresh(false);
+    return self->take(play.unwatched(seed, start), OWN);
+  }
+
+  // Before every SNAPSHOT_EVERY-th action of the hero, a copy of the game
+  // (Game.snapshot), once. A replay goes back to the last one before
+  // where it goes, and a game is loaded from the last one (see resume)
+  // instead of being played again from its start.
+  fun keep(self, game, at) {
+    if at == 0 or at % SNAPSHOT_EVERY != 0 or self.snapshots["%(at)"] != nil { return; }
+    var copy = game->snapshot();
+    self.snapshots["%(at)"] = copy;
+    if self.saved and self.playing != WATCHING { saver.keep(game, at, copy); }
+  }
 
   // A new game: of a seed, or as the store's start says (saver.start),
   // to try things out.
   fun begin(self, seed) {
-    if seed != nil { return self->take(play.Game(seed, nil, self->ears())); }
+    self->fresh(true);
+    if seed != nil { return self->take(play.Game(seed, nil, self->ears()), OWN); }
     var start = saver.start();
-    return self->take(play.Game(if start != nil and type(start.seed) == "number" { math.floor(start.seed) } else { nil }, start, self->ears()));
+    return self->take(play.Game(if start != nil and type(start.seed) == "number" { math.floor(start.seed) } else { nil }, start, self->ears()), OWN);
   }
 
   // The saved game, played again at once if there is one; a new game if
@@ -90,12 +150,13 @@ class Session {
       fresh->say("message.game.otherVersion", [=]);
       return fresh;
     }
+    self->fresh(true);
     // From the saved snapshot, if it goes with the saved game.
     var kept = saver.snapshot(saved);
     var restored = nil;
     if kept != nil {
       restored = play.fromSnapshot(kept.game, saved.actions, self->ears());
-      restored.snapshots["%(kept.at)"] = kept.game;
+      self.snapshots["%(kept.at)"] = kept.game;
     } else {
       // (What a game says as it is made was said when it began: it is
       // not heard again of one that is taken up.)
@@ -103,13 +164,13 @@ class Session {
       for ear in self->ears() { restored->listen(ear); }
     }
     restored.replay = saved.actions;
-    restored.restoring = true;
-    return self->take(restored);
+    return self->take(restored, RESTORING);
   }
 
   // A replay of the game from its start, to watch.
   fun watchReplay(self) {
-    var replay = self->watchFrom(self.game, 0);
+    var game = self.game;
+    var replay = self->watchFrom(game.seed, game.start, if self.playing == WATCHING { game.replay } else { game.record }, 0);
     replay->say("message.game.replay", [=]);
     return replay;
   }
@@ -119,7 +180,8 @@ class Session {
   fun watchPast(self, one) {
     var kept = saver.gone(one.id);
     if kept == nil { return false; }
-    var replay = self->watchFrom([watching = true, replay = kept.actions, snapshots = [=], seed = kept.seed, start = kept.start, speed = WATCH_SPEED], 0);
+    self->fresh(false);
+    var replay = self->watchFrom(kept.seed, kept.start, kept.actions, 0);
     replay->say("message.game.replay", [=]);
     return true;
   }
@@ -130,34 +192,37 @@ class Session {
     var old = self.game;
     var kept = saver.saved();
     if kept == nil or kept == false or #kept.actions == 0 { return; }
-    var known = old != nil and not old.restoring and not old.watching;
+    var known = old != nil and self.playing == OWN;
     saver.archive(kept.seed, kept.start, kept.actions, if known { texts.line("message.archive.left", [depth = old.level.depth]) } else { texts.line("message.archive.unfinished", [=]) }, if known { old.hero.turns } else { nil });
     saver.left(kept);
     saver.forget();
   }
 
-  // The action of the last snapshot of a game at or before an action, or 0.
-  fun snapshotBefore(self, old, action) {
-    var tape = if old.watching { old.replay } else { old.record };
+  // The action of the last snapshot kept at or before an action of a
+  // course of so many actions, or 0.
+  fun snapshotBefore(self, actions, action) {
     var at = 0;
-    for key in old.snapshots->keys() {
-      if num(key) <= action and num(key) > at and num(key) <= #tape { at = num(key); }
+    for key in self.snapshots->keys() {
+      if num(key) <= action and num(key) > at and num(key) <= #actions { at = num(key); }
     }
     return at;
   }
 
+  // The game of a seed and its actions again, from the snapshot nearest
+  // before an action, to go on from there by the actions.
+  fun from(self, seed, start, actions, action) {
+    var at = self->snapshotBefore(actions, action);
+    var game = if at > 0 { play.fromSnapshot(self.snapshots["%(at)"], actions, self->ears()) } else { play.Game(seed, start, self->ears()) };
+    game.replay = actions;
+    return game;
+  }
+
   // A replay of a game to watch from the snapshot nearest before an
   // action: the game played from now on.
-  fun watchFrom(self, old, action) {
-    var tape = if old.watching { old.replay } else { old.record };
-    var at = self->snapshotBefore(old, action);
-    var replay = if at > 0 { play.fromSnapshot(old.snapshots["%(at)"], tape, self->ears()) } else { play.Game(old.seed, old.start, self->ears()) };
-    replay.snapshots = old.snapshots;
-    replay.replay = tape;
-    replay.watching = true;
-    replay.speed = old.speed;
+  fun watchFrom(self, seed, start, actions, action) {
+    var replay = self->take(self->from(seed, start, actions, action), WATCHING);
     replay.hero.ready = false;  // Not even the first action before its time.
-    return self->take(replay);
+    return replay;
   }
 
   // The editor's Step Back: the game as it was before the hero's last
@@ -166,56 +231,50 @@ class Session {
   // watched, being restored, or not begun.
   fun back(self) {
     var game = self.game;
-    if game.watching or game.restoring or #game.record == 0 { return false; }
-    var tape = game.record[:#game.record - 1];
-    var at = self->snapshotBefore(game, #tape);
-    var again = if at > 0 { play.fromSnapshot(game.snapshots["%(at)"], tape, self->ears()) } else { play.Game(game.seed, game.start, self->ears()) };
-    again.snapshots = game.snapshots;
-    again.replay = tape;
-    again.restoring = true;
-    self->take(again);
+    if self.playing != OWN or #game.record == 0 { return false; }
+    var actions = game.record[:#game.record - 1];
+    // What was kept of the course from there on is of another course
+    // now: the game may go on otherwise.
+    for key in self.snapshots->keys() { if num(key) > #actions { self.snapshots[key] = nil; } }
+    self->take(self->from(game.seed, game.start, actions, #actions), RESTORING);
     self.backed = true;
     return true;
   }
 
   // The controls of a replay. It plays the game again, as fast as it
   // can, to the action, from here or from the last snapshot before it
-  // (see Game.keep) when that is nearer, or else from its start.
+  // (see keep) when that is nearer, or else from its start.
   fun seekTo(self, action) {
     var game = self.game;
     action = math.max(0, math.min(#game.replay, action));
-    if action < game.next or self->snapshotBefore(game, action) > game.next {
-      var speed = game.speed;
-      game = self->watchFrom(game, action);
-      game.speed = speed;
-    }
-    game.seek = action;
-    game.seekFrom = game.next;
-    game.paused = true;
+    if action < game.next or self->snapshotBefore(game.replay, action) > game.next { game = self->watchFrom(game.seed, game.start, game.replay, action); }
+    self.seek = action;
+    self.seekFrom = game.next;
+    self.paused = true;
     game.hero.ready = false;
   }
   fun pause(self) {
-    self.game.paused = not self.game.paused;
+    self.paused = not self.paused;
     self.game.hero.ready = false;
   }
   // A step on (1) or back (-1) of the replay; faster (1) or slower (-1).
   fun step(self, by) { self->seekTo(self.game.next + by); }
-  fun pace(self, by) { self.game.speed = math.max(0, math.min(#WATCH_STEPS - 1, self.game.speed + by)); }
+  fun pace(self, by) { self.speed = math.max(0, math.min(#WATCH_STEPS - 1, self.speed + by)); }
   fun toEnd(self) { self->seekTo(#self.game.replay); }
   // On to the next level.
   fun deeper(self) {
     var game = self.game;
-    game.seekDepth = game.level.depth + 1;
-    game.seek = #game.replay;
-    game.seekFrom = game.next;
-    game.paused = true;
+    self.seekDepth = game.level.depth + 1;
+    self.seek = #game.replay;
+    self.seekFrom = game.next;
+    self.paused = true;
   }
   // To the start of this level, or of the one before when already there.
   fun levelStart(self) {
     var game = self.game;
     var depth = game.level.depth;
-    var start = game.levelStarts["%(depth)"];
-    if game.next - start <= 1 and depth > 1 { start = game.levelStarts["%(depth - 1)"]; }
+    var start = self.levelStarts["%(depth)"];
+    if game.next - start <= 1 and depth > 1 { start = self.levelStarts["%(depth - 1)"]; }
     self->seekTo(start);
   }
   // What a replay's bar shows: how far it is, and how fast against the
@@ -223,8 +282,8 @@ class Session {
   fun replaying(self) {
     var game = self.game;
     return [
-      all = #game.replay, next = game.next, seek = game.seek, seekDepth = game.seekDepth, seekFrom = game.seekFrom, paused = game.paused, depth = game.level.depth,
-      turns = game.hero.turns, pace = WATCH_STEPS[WATCH_SPEED] / WATCH_STEPS[game.speed]
+      all = #game.replay, next = game.next, seek = self.seek, seekDepth = self.seekDepth, seekFrom = self.seekFrom, paused = self.paused, depth = game.level.depth,
+      turns = game.hero.turns, pace = WATCH_STEPS[WATCH_SPEED] / WATCH_STEPS[self.speed]
     ];
   }
   fun replayDone(self) {
@@ -267,14 +326,14 @@ class Session {
     var game = self.game;
     var hero = game.hero;
     var catching = nil;
-    if game.restoring {
+    if self.playing == RESTORING {
       catching = [restoring = true, done = game.next, all = #game.replay];
-    } else if game.seek != nil {
-      var all = (if game.seekDepth != nil { #game.replay } else { game.seek }) - game.seekFrom;
-      catching = [restoring = false, depth = game.seekDepth, at = game.seek, done = math.max(0, game.next - game.seekFrom), all = math.max(1, all)];
+    } else if self.seek != nil {
+      var all = (if self.seekDepth != nil { #game.replay } else { self.seek }) - self.seekFrom;
+      catching = [restoring = false, depth = self.seekDepth, at = self.seek, done = math.max(0, game.next - self.seekFrom), all = math.max(1, all)];
     }
     return [
-      restoring = game.restoring == true, watching = game.watching == true, over = game.over == true, won = game.won == true,
+      restoring = self.playing == RESTORING, watching = self.playing == WATCHING, over = game.over == true, won = game.won == true,
       able = hero != nil and hero->alive() and game.won != true, piloted = hero != nil and hero.pilot != nil, catching = catching
     ];
   }
@@ -296,7 +355,7 @@ class Session {
   // Whether the game is the player's to play.
   fun mine(self) {
     var game = self.game;
-    return not game.restoring and not game.watching and not game.over and not game.won;
+    return self.playing == OWN and not game.over and not game.won;
   }
   // The numbers to read (numbers.groups): of all games, and, if `mine`,
   // of the game at hand beside them.
@@ -352,10 +411,10 @@ class Session {
     for i in range(THROUGH_STEPS) {
       self->advance(10);
       var game = self.game;
-      if game.over or game.won or (not game.restoring and game.hero.pilot == nil and game.loop->waiting()) { break; }
+      if game.over or game.won or (self.playing != RESTORING and game.hero.pilot == nil and game.loop->waiting()) { break; }
       // (Only one that would not stop by itself: a fight, a walk and
       // exploring have their own ends.)
-      if said != nil and not game.restoring and game.hero.pilot != nil and game.hero.pilot.lasting and game.hero.turns != turns {
+      if said != nil and self.playing != RESTORING and game.hero.pilot != nil and game.hero.pilot.lasting and game.hero.turns != turns {
         turns = game.hero.turns;
         if said() > 0 and said() == lines and game.loop->waiting() { return true; }
         lines = said();
@@ -369,7 +428,7 @@ class Session {
   // True when a game gone back in (see back) has just arrived.
   fun advance(self, seconds) {
     var game = self.game;
-    if game.restoring {
+    if self.playing == RESTORING {
       // Plays the saved game again, a long frame an action, so that every
       // effect is over at once; then the player goes on.
       for i in range(RESTORE_STEPS) {
@@ -377,7 +436,7 @@ class Session {
         game->step(10, true);
       }
       if self->replayDone() or game.over or game.won {
-        game.restoring = false;
+        self.playing = OWN;
         game.replay = nil;
         game->say("message.game.back", [=]);
         if self.backed {
@@ -387,32 +446,32 @@ class Session {
       }
       return false;
     }
-    if game.watching {
-      if game.seek != nil {
+    if self.playing == WATCHING {
+      if self.seek != nil {
         // Seeking: as fast as restoring, until the action, or the depth.
         // A step or so is done in one frame (from a snapshot it is never
         // more than SNAPSHOT_EVERY), so the map does not blink.
-        var near = game.seekDepth == nil and game.seek - game.next <= SNAPSHOT_EVERY;
+        var near = self.seekDepth == nil and self.seek - game.next <= SNAPSHOT_EVERY;
         for i in range(if near { SNAPSHOT_EVERY + 1 } else { RESTORE_STEPS }) {
-          if game.next >= game.seek or self->replayDone() or game.over or game.won { break; }
-          if game.seekDepth != nil and game.level.depth >= game.seekDepth { break; }
+          if game.next >= self.seek or self->replayDone() or game.over or game.won { break; }
+          if self.seekDepth != nil and game.level.depth >= self.seekDepth { break; }
           game->step(10, true);
         }
         // There, the effects of the last action end, in the same frame.
         for i in range(if near { 100 } else { 1 }) {
-          if game.seekDepth != nil or game.next < game.seek or game.loop->waiting() or game.over or game.won { break; }
+          if self.seekDepth != nil or game.next < self.seek or game.loop->waiting() or game.over or game.won { break; }
           game->step(10, false);
         }
-        var depthReached = game.seekDepth != nil and game.level.depth >= game.seekDepth;
-        if depthReached or (game.next >= game.seek and game.loop->waiting()) or self->replayDone() or game.over or game.won {
-          game.seek = nil;
-          game.seekDepth = nil;
+        var depthReached = self.seekDepth != nil and game.level.depth >= self.seekDepth;
+        if depthReached or (game.next >= self.seek and game.loop->waiting()) or self->replayDone() or game.over or game.won {
+          self.seek = nil;
+          self.seekDepth = nil;
         }
         return false;
       }
-      game.clock += seconds;
-      var ready = not game.paused and game.clock >= WATCH_STEPS[game.speed];
-      if ready { game.clock = 0; }
+      self.clock += seconds;
+      var ready = not self.paused and self.clock >= WATCH_STEPS[self.speed];
+      if ready { self.clock = 0; }
       game->step(seconds, ready);
       return false;
     }
@@ -421,4 +480,4 @@ class Session {
   }
 }
 
-return [Session = Session, RESTORE_STEPS = RESTORE_STEPS];
+return [Session = Session, RESTORE_STEPS = RESTORE_STEPS, OWN = OWN, RESTORING = RESTORING];
