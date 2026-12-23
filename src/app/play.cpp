@@ -218,13 +218,13 @@ class Screens {
 class Run {
    public:
     Run(const Options &options, Window &window, Grid &grid, const Source &source, const Font &builtin,
-        std::optional<Proof> &proof, const std::filesystem::path &replayStore)
+        Replay &replay)
         : options_(options),
           window_(window),
           grid_(grid),
           source_(source),
           builtin_(builtin),
-          proof_(proof),
+          proof_(replay.proof),
           view_(window.renderer, builtin),
           script_(grid),
           read_(source.read),
@@ -252,11 +252,11 @@ class Run {
             [this](const std::string &file, double volume, double fade) { audio_.loop(file, volume, fade); });
         // The game's files go into the user's folder for it, named after
         // the game (games/avernus or avernus.lucerna: .../Lucerna/avernus).
-        store_ = proof ? replayStore : options.store;
+        store_ = proof_ ? replay.store : options.store;
         if (store_.empty() && !source.launcher) store_ = userFolder(source.name);
         if (!store_.empty()) script_.setStoreDir(store_);
-        if (proof) {
-            script_.setEntropySeed(proof->entropy);
+        if (proof_) {
+            script_.setEntropySeed(proof_->entropy);
         } else if (options.monkey) {
             script_.setEntropySeed(*options.monkey);  // The same seed, the same run.
             monkey_.emplace(*options.monkey);
@@ -270,7 +270,7 @@ class Run {
         // if the program crashed, the game shows it first, so that its
         // proof can be saved from a phone too.
         std::string crash;
-        if (!proof && !store_.empty() && !source.launcher) {
+        if (!proof_ && !store_.empty() && !source.launcher) {
             proved_ = boxLeft(store_, source.name, crash);
             if (box_.begin(store_ / kBox, LUCERNA_VERSION, source.name, script_.entropySeed(), store_)) box_.catchCrashes();
         }
@@ -283,13 +283,13 @@ class Run {
         display_.touch = touches > 0;
         view_.measure();
         given_ = shownOn();
-        if (proof && !proof->tape.empty() && proof->tape[0].rfind("display ", 0) == 0) {
-            tape::feed(script_, proof->tape[taped_++]);
+        if (proof_ && !proof_->tape.empty() && proof_->tape[0].rfind("display ", 0) == 0) {
+            tape::feed(script_, proof_->tape[taped_++]);
         } else {
             give(tape::display(given_));
         }
         // A proof has the keyboard it was made on, on its tape.
-        laid_ = proof ? Keys{} : keysLaidOut();
+        laid_ = proof_ ? Keys{} : keysLaidOut();
         if (!laid_.empty()) give(tape::keys(laid_));
         if (source.refusal.empty()) {
             script_.load(source.main);
@@ -636,13 +636,7 @@ class Run {
 // window is closed; gives the code the program ends with.
 int play(const Options &options) {
     Source source;
-    {
-        std::string error;
-        if (!findSource(options, options.named, source, error)) {
-            std::cerr << "lucerna: " << error << "\n";
-            return 1;
-        }
-    }
+    if (!findSource(options, options.named, source)) return 1;
     // The built-in font as a picture, to draw a font or a sheet from.
     if (!options.fontPicture.empty()) {
         std::string error;
@@ -660,14 +654,8 @@ int play(const Options &options) {
     // they run as fast as they can.
     SDL_SetRenderVSync(window.renderer, options.proofOnly || options.monkey ? 0 : 1);
 
-    // A proof to play again: its store, as the run began, in a folder of
-    // its own (the user's saves stay as they are).
-    std::optional<Proof> proof;
-    std::filesystem::path replayStore;
-    if (!options.replay.empty()) {
-        proof = proofToReplay(options, replayStore);
-        if (!proof) return 1;
-    }
+    Replay replay;
+    if (!replay.open(options)) return 1;
 
     Grid grid;
     int status = 0;
@@ -688,11 +676,11 @@ int play(const Options &options) {
         std::string asked;
         bool closed = false;
         {
-            Run run(options, window, grid, source, *builtin, proof, replayStore);
+            Run run(options, window, grid, source, *builtin, replay);
             run.play(frame, screens);
             status = std::max(status, run.status());
             tested = tested || run.testRun();
-            if (options.proofOnly && run.tapedTo() < proof->tape.size()) {
+            if (options.proofOnly && run.tapedTo() < replay.proof->tape.size()) {
                 std::cerr << "lucerna: the proof stopped at line " << run.tapedTo() << " of its tape\n";
                 status = 1;
             }
@@ -700,7 +688,7 @@ int play(const Options &options) {
             closed = run.closed();
         }
         if (options.proofOnly) break;
-        proof.reset();  // Played: what comes after it is the user's.
+        replay.proof.reset();  // Played: what comes after it is the user's.
         if (closed || frame == options.frames) break;
         if (!asked.empty()) {
             // The game chosen; one that cannot be read leaves the launcher up.
@@ -720,10 +708,6 @@ int play(const Options &options) {
         }
     }
 
-    if (!replayStore.empty()) {
-        std::error_code failed;
-        std::filesystem::remove_all(replayStore, failed);
-    }
     if (tested) std::cout << "lucerna: " << frame << " frames, screens " << screens.all() << "\n";
     return status;
 }

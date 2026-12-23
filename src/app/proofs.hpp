@@ -22,10 +22,23 @@ extern const std::filesystem::path kProofs;
 // LUCERNA_COVERAGE for many runs into one file).
 void configure(Script &script, const Options &options);
 
-// The proof to play again (--replay, --proof), read; nullopt with a word
-// to standard error if it cannot be. Its store, as the run began, is put
-// in a folder of its own, [store] (the user's saves stay as they are).
-std::optional<Proof> proofToReplay(const Options &options, std::filesystem::path &store);
+// The proof to play again (--replay, --proof), if there is one. Its store,
+// as the run began, is in a folder of its own (the user's saves stay as
+// they are), which goes when this does.
+class Replay {
+   public:
+    Replay() = default;
+    ~Replay();
+    Replay(const Replay &) = delete;
+    Replay &operator=(const Replay &) = delete;
+
+    // Reads the proof the options name, if any; false with a word to
+    // standard error if it cannot be read.
+    bool open(const Options &options);
+
+    std::optional<Proof> proof;
+    std::filesystem::path store;
+};
 
 // The box the run before left in [store], if it ended without quitting,
 // kept as a proof; gives that proof and what the program crashed with in

@@ -195,6 +195,8 @@ static void testReloadAndCheck() {
         {"kit_test.nox", "import kit;\nfun testB() { kit.b(); }\n"},
         {"table.nox", "return [x = 1, y = 2];\n"},
         {"loose.nox", "import kit;\nprint(kit);\n"},
+        {"typo.nox", "import screen;\nfun f() { screen.opne(); }\nreturn [f = f];\n"},
+        {"typed.nox", "import typo;\ntypo.f();\n"},
     };
     Grid grid;
     Script script(grid);
@@ -230,6 +232,9 @@ static void testReloadAndCheck() {
     CHECK(!script.check("use.nox", {"kit_test.nox"}));
     CHECK(script.error() == "kit:4: Module 'kit' exports 'c', which no script uses.\n");
     CHECK(script.check("loose.nox"));
+    // A mistake in a module is told once, however many scripts import it.
+    CHECK(!script.check("typed.nox", {"typed.nox", "typed.nox"}));
+    CHECK(script.error() == "typo:2: Module 'screen' has no 'opne'.\n");
 }
 
 // A letter the font keeps in the cell of another character: the grid

@@ -26,14 +26,19 @@ void configure(Script &script, const Options &options) {
     }
 }
 
-std::optional<Proof> proofToReplay(const Options &options, std::filesystem::path &store) {
+Replay::~Replay() {
+    std::error_code failed;
+    if (!store.empty()) std::filesystem::remove_all(store, failed);
+}
+
+bool Replay::open(const Options &options) {
+    if (options.replay.empty()) return true;
     std::string text;
     std::string why = "cannot read it";
-    std::optional<Proof> proof;
     if (readWhole(options.replay, text)) proof = Proof::read(text, why);
     if (!proof) {
         std::cerr << "lucerna: " << options.replay.string() << ": " << why << "\n";
-        return proof;
+        return false;
     }
     if (proof->version != LUCERNA_VERSION) {
         std::cerr << "lucerna: the proof is of " << proof->version << ", this is " << LUCERNA_VERSION
@@ -44,7 +49,7 @@ std::optional<Proof> proofToReplay(const Options &options, std::filesystem::path
     std::error_code failed;
     std::filesystem::create_directories(store, failed);
     for (const auto &[name, bytes] : proof->files) writeWhole(store / name, bytes);
-    return proof;
+    return true;
 }
 
 std::filesystem::path boxLeft(const std::filesystem::path &store, const std::string &game, std::string &crash) {
