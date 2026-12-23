@@ -1,9 +1,10 @@
 // What happens in a game is told once, as an event, and whoever listens
-// does its part: a sound plays, the count of it is kept. The game tells
-// (Game.happen) and knows no listener; a listener is added with `listen`
-// and knows no one who tells. So another thing to do when something
-// happens (a deed to remember, a flash on the screen) is another
-// listener here or anywhere, with no line changed where it happens.
+// to that game does its part: a sound plays, the count of it is kept.
+// The game tells (Game.happen) and knows no listener by name; one is
+// given to the game it is to hear (Game.listen) and knows no one who
+// tells. So another thing to do when something happens (a deed to
+// remember, a flash on the screen) is another listener, with no line
+// changed where it happens.
 
 // An event is a name, the actor it is about or nil, and a map of what
 // else there is to know of it (or nil): happen("uses", actor, [category =
@@ -77,19 +78,9 @@ fun counted(tally, what, wanted) {
   return all;
 }
 
-def LISTENERS = [];
-
-// Adds one who listens: fun(game, what, actor, about).
-// The Observer pattern (and an Event Queue of one: told at once).
-fun listen(listener) { LISTENERS->push(listener); }
-
-// Tells them all, in the order they were added.
-fun tell(game, what, actor, about) {
-  for listener in LISTENERS { listener(game, what, actor, about); }
-}
-
-// The count of it, if it is counted.
-listen(fun(game, what, actor, about) {
+// The count of it, if it is counted: the first thing every game does
+// with what happens in it (see play.HEEDS).
+fun count(game, what, actor, about) {
   var parts = if what != nil { COUNTS[what] } else { nil };
   if parts == nil { return; }
   var key = what;
@@ -110,6 +101,6 @@ listen(fun(game, what, actor, about) {
     } else { "%(value)" };
   }
   game->count(key);
-});
+}
 
-return [COUNTS = COUNTS, counted = counted, listen = listen, tell = tell];
+return [COUNTS = COUNTS, counted = counted, count = count];

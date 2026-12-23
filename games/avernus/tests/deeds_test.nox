@@ -9,9 +9,7 @@ import core.texts;
 import play.session;
 
 fun game() {
-  var made = play.Game(5, nil);
-  made.simulated = true;
-  return made;
+  return play.Game(5, nil, []);
 }
 
 fun testACountIsKeptUnderKeys() {
@@ -121,12 +119,12 @@ fun testADeedOfSomeNumberSaysHowFarItIs() {
 // of a game that was played: one watched again adds none.
 fun testTheCountsOfEndedGamesAreKept() {
   var before = saver.record().counts["eat/hero"] or 0;
-  var g = play.Game(5, nil);
+  var g = play.Game(5, nil, [saver.heard]);
   g->happen("eat", g.hero, nil);
   g->happen("eat", g.hero, nil);
   g->happen("death", nil, [by = texts.line("killer.fall", [=]), depth = 1]);
   assert(saver.record().counts["eat/hero"] == before + 2, "the counts of the game are not with those of all");
-  var watched = play.Game(5, nil);
+  var watched = play.Game(5, nil, [saver.heard]);
   watched.watching = true;
   watched->happen("eat", watched.hero, nil);
   watched->happen("death", nil, [by = texts.line("killer.fall", [=]), depth = 1]);

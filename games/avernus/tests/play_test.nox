@@ -9,7 +9,6 @@ import core.stats;
 import core.level;
 import core.monsters;
 import core.actions;
-import core.events;
 import rl;
 import core.rules;
 import core.texts;
@@ -46,8 +45,7 @@ fun testTheActionsMakeTheGameAgain() {
 }
 
 fun testAGameToTryThingsOutStartsAsAsked() {
-  var game = play.Game(5, [depth = 3, items = ["healing"]]);
-  game.simulated = true;
+  var game = play.Game(5, [depth = 3, items = ["healing"]], []);
   assert(game.level.depth == 3);
   var has = false;
   for item in game.hero.backpack {
@@ -338,7 +336,7 @@ fun testAGameFromASnapshotIsNotRestoredNorWatched() {
     if game.next >= 20 and game.loop->waiting() { break; }
     game->step(10, true);
   }
-  var again = play.fromSnapshot(game->snapshot(), first.record);
+  var again = play.fromSnapshot(game->snapshot(), first.record, []);
   assert(not again.restoring and not again.watching and again.seek == nil, "restoring %(again.restoring), watching %(again.watching)");
   assert(again.next == game.next and #again.record == game.next, "next %(again.next) of %(game.next)");
 }
@@ -434,11 +432,12 @@ fun words(line, titles) {
 
 fun testNoLineSaidCarriesWords() {
   var said = [];
-  events.listen(fun(game, what, actor, about) { if what == "says" { said->push(about.line); } });
   var found = [=];
   var keys = [=];
   for seed in [3, 5, 8] {
-    var game = played(play.unwatched(seed, nil), 4000);
+    var game = play.unwatched(seed, nil);
+    game->listen(fun(told, what, actor, about) { if what == "says" { said->push(about.line); } });
+    played(game, 4000);
     var titles = for key, look in game.lore.looks { look };
     for line in said {
       keys[line.key] = true;
