@@ -4,6 +4,10 @@ What changed in Avernus in each version of Lucerna, newest first.
 The game has the engine's version ([CONTRIBUTING.md](../../CONTRIBUTING.md#version-numbers)).
 What changed up to 0.199.0 is in [Lucerna's changelog](../../CHANGELOG.md).
 
+## 0.200.11 (2026-12-23)
+
+- What a press does, the game in words and a box of lines are each written in parts of their own.
+
 ## 0.200.10 (2026-12-23)
 
 - The autopilot that plays has a list of behaviours, and does the first that has something to do.

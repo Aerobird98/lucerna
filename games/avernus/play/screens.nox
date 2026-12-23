@@ -489,7 +489,15 @@ def SCREENS = [
   replacing = choosing(), identify = choosing(), enchanting = choosing()
 ];
 
+// A press with a screen in front.
 fun menuKey(name) {
+  // The right stick moves the cursor that looks around as the left does.
+  if menu.mode == "target" and name->find("pad2_") == 0 { name = "pad_" .. name[5:]; }
+  // In the seed, the stick steps the focus left and right as well.
+  if menu.mode == "seed" and FOCUS_STICK[name] != nil {
+    widgets.focusMove(FOCUS_STICK[name][0], FOCUS_STICK[name][1]);
+    return;
+  }
   var front = SCREENS[menu.mode];
   var command = commandOf(name, if menu.mode == "target" { "aim" } else { "screen" });
   if front.list != false {
@@ -542,112 +550,94 @@ toTitle = fun() {
   menu = [mode = "title", cursor = 0];
 };
 
-fun key(name) {
-  // Restoring, the game takes no keys; the screens over it do (the title,
-  // while the saved game is played again behind it).
-  if current->state().restoring and menu == nil { return; }
-  // A line of the controls takes the next press, unless that goes back.
-  if menu != nil and menu.mode == "controls" and menu.taking != nil {
-    if commandOf(name, "screen") == "back" {
-      menu.taking = nil;
-      menu.why = nil;
-      return;
-    }
-    menu.why = bindings.take(menu.taking[0], menu.taking[1], name);
-    if menu.why == nil { menu.taking = nil; }
-    return;
+// A line of the controls takes the next press, unless that goes back.
+fun takeKey(name) {
+  menu.why = if commandOf(name, "screen") == "back" { nil } else { bindings.take(menu.taking[0], menu.taking[1], name) };
+  if menu.why == nil { menu.taking = nil; }
+}
+
+// On the map and in a replay, a press of the right stick puts the focus
+// of a controller on the buttons of the screen, and takes it off. Whether
+// the press was the focus's.
+fun focusKey(name) {
+  if name == "pad_rs" {
+    if widgets.focused() { widgets.focusOff(); } else { widgets.focusOn(nil); }
+    return true;
   }
-  // On the map and in a replay, a press of the right stick puts the focus
-  // of a controller on the buttons of the screen, and takes it off.
-  if menu == nil {
-    if name == "pad_rs" {
-      if widgets.focused() { widgets.focusOff(); } else { widgets.focusOn(nil); }
-      return;
-    }
-    if widgets.focused() {
-      var command = commandOf(name, "screen");
-      var step = focusStep(command) or FOCUS_STICK[name];
-      if step != nil {
-        widgets.focusMove(step[0], step[1]);
-        return;
-      }
-      if command == "back" {
-        widgets.focusOff();
-        return;
-      }
-      if command == "confirm" {
-        // The focus stays, to press again, unless a screen came up.
-        var pressed = widgets.focusKey();
-        if pressed != nil {
-          pressing = true;
-          key(pressed);
-          pressing = false;
-        }
-        return;
-      }
-      if bindings.device(name) != "pad" and not pressing { widgets.focusOff(); }
-    }
-  } else if menu.mode != "seed" {
+  if not widgets.focused() { return false; }
+  var command = commandOf(name, "screen");
+  var step = focusStep(command) or FOCUS_STICK[name];
+  if step != nil {
+    widgets.focusMove(step[0], step[1]);
+    return true;
+  }
+  if command == "back" {
     widgets.focusOff();
+    return true;
   }
-  if current->state().watching {
-    // A click on the replay bar.
-    if name->find("seek:") == 0 {
-      current->seekTo(num(name[5:]));
-      return;
+  if command == "confirm" {
+    // The focus stays, to press again, unless a screen came up.
+    var pressed = widgets.focusKey();
+    if pressed != nil {
+      pressing = true;
+      press(pressed);
+      pressing = false;
     }
-    // Out of a replay: back to the title, with the game that was left
-    // to go on with, if there is one. One that is over has nothing left
-    // to pause.
-    var command = commandOf(name, "replay");
-    if command == "leave" or (command == "pause" and (current->replayDone() or current->state().over or current->state().won)) {
-      current->resume();
-      saved = current->state().restoring;
-      if not saved { current->watch(); }
-      gone = saver.past();
-      toTitle();
-      return;
-    }
-    replayDo(command);
+    return true;
+  }
+  if bindings.device(name) != "pad" and not pressing { widgets.focusOff(); }
+  return false;
+}
+
+fun replayKey(name) {
+  // A click on the replay bar.
+  if name->find("seek:") == 0 {
+    current->seekTo(num(name[5:]));
     return;
   }
-  if menu != nil {
-    // The right stick moves the cursor that looks around as the left does.
-    if menu.mode == "target" and name->find("pad2_") == 0 { name = "pad_" .. name[5:]; }
-    // In the seed, the stick steps the focus left and right as well.
-    if menu.mode == "seed" and FOCUS_STICK[name] != nil {
-      widgets.focusMove(FOCUS_STICK[name][0], FOCUS_STICK[name][1]);
-      return;
-    }
-    menuKey(name);
+  // Out of a replay: back to the title, with the game that was left to go
+  // on with, if there is one. One that is over has nothing left to pause.
+  var command = commandOf(name, "replay");
+  if command == "leave" or (command == "pause" and (current->replayDone() or current->state().over or current->state().won)) {
+    current->resume();
+    saved = current->state().restoring;
+    if not saved { current->watch(); }
+    gone = saver.past();
+    toTitle();
     return;
   }
-  if not current->state().able { return; }
-  var hero = current->place().facts.hero;
+  replayDo(command);
+}
+
+// The sheet of one of the sidebar: the level, the hero, or a creature by
+// its line.
+fun openSheet(which) {
+  if which == "level" {
+    menu = [mode = "sheet", who = nil];
+  } else if which == "hero" {
+    menu = [mode = "sheet", who = "hero"];
+  } else if num(which) < #pointing.sighted(now())[:layout.LISTED] {
+    menu = [mode = "sheet", who = num(which)];
+  }
+}
+
+fun mapKey(name) {
   // A press while the hero goes by itself stops it, and does no more:
   // the key that set it going stops it as well.
   if current->state().piloted {
     send("stop", []);
     return;
   }
-  // A click on one of the sidebar: its sheet.
   if name->find("sheet:") == 0 {
-    var list = pointing.sighted(now())[:layout.LISTED];
-    var which = name[6:];
-    if which == "level" {
-      menu = [mode = "sheet", who = nil];
-    } else if which == "hero" {
-      menu = [mode = "sheet", who = "hero"];
-    } else if num(which) < #list {
-      menu = [mode = "sheet", who = num(which)];
-    }
+    openSheet(name[6:]);
     return;
   }
+  var hero = current->place().facts.hero;
   // The right stick looks around: the cursor, a step that way, as the
   // left one then moves it.
   if name->find("pad2_") == 0 {
     menu = pointing.look(current, hero.x, hero.y);
-    key(name);
+    press(name);
     return;
   }
   var command = commandOf(name, "map");
@@ -698,6 +688,30 @@ fun key(name) {
       }
     }
     "stairs" { send("stairs", []); }
+  }
+}
+
+// A press goes to what is in front: a line that waits for one, the
+// buttons in focus, a replay, a screen, or the map.
+fun key(name) {
+  // Restoring, the game takes no keys; the screens over it do (the title,
+  // while the saved game is played again behind it).
+  if current->state().restoring and menu == nil { return; }
+  if menu != nil and menu.mode == "controls" and menu.taking != nil {
+    takeKey(name);
+    return;
+  }
+  if menu == nil {
+    if focusKey(name) { return; }
+  } else if menu.mode != "seed" {
+    widgets.focusOff();
+  }
+  if current->state().watching {
+    replayKey(name);
+  } else if menu != nil {
+    menuKey(name);
+  } else if current->state().able {
+    mapKey(name);
   }
 }
 

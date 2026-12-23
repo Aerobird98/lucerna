@@ -279,9 +279,167 @@ fun buttons(x, y, width, tall, per, commands) {
   }
 }
 
-// A box of lines over the map, on black: every screen of the game is one.
 // What ends a line that was cut short.
 def CUT = "..";
+
+// A line of a box that is only a gap.
+fun empty(line) { return line[0] == "" and #line < 3; }
+
+// The hint of a choice: that of its key, or the one the line has.
+fun hintOf(line) {
+  return if #line < 3 { nil } else if #line > 3 and line[3] != nil { line[3] } else { signed(if line[2] == LETTER { LETTERS[0] } else { line[2] }, nil) };
+}
+
+// The lines that turn the page: which one it is, and to the next.
+fun pager(page, pages) {
+  return [["", nil], [texts.fill("screen.next", [page = page + 1, pages = pages]), palette.indigo2, does("following"), hinted("screen", "following", nil)]];
+}
+
+// How the lines of a box are set: in its width, with a column before a
+// choice for its hint.
+class Setting {
+  var width, column;
+  fun init(self, width, lines) {
+    self.width = width;
+    self.column = hintColumn(for line in lines { if hintOf(line) != nil { hintOf(line) } });
+  }
+  // The rows of a line's text. One of a list keeps to its place: what
+  // does not fit there is cut, so that a page is as tall whatever is on
+  // it.
+  fun parted(self, line) {
+    if line[0] == "" { return [""]; }
+    var room = if #line > 2 { self.width - self.column } else { self.width };
+    var tall = layout.arranged().tall;
+    var parts = wrap(line[0], room);
+    if #line > 4 and line[4] and #parts > tall {
+      parts = parts[:tall];
+      var end = parts[tall - 1];
+      for texts.wide(end) + #CUT > room { end = end[:#end - 1]; }
+      parts[tall - 1] = end .. CUT;
+    }
+    return parts;
+  }
+  // A line to choose is as tall as the layout has it, or as its text if
+  // that is more.
+  fun high(self, line) { return if #line > 2 { math.max(layout.arranged().tall, #self->parted(line)) } else { #self->parted(line) }; }
+  // The rows of some lines, [text, colour, key, which choice, hint]; what
+  // can be chosen of them is noted.
+  fun rows(self, lines) {
+    var rows = [];
+    var last = nil;
+    for line in lines {
+      var key = if #line > 2 { line[2] } else { nil };
+      var parts = self->parted(line);
+      if key != nil and key != last { clicks.choices->push(key); }
+      last = key;
+      // Its text is in the middle of a line to choose.
+      var tall = self->high(line);
+      var above = (tall - #parts) \ 2;
+      for i in range(above) { rows->push(["", line[1], key, #clicks.choices - 1, nil]); }
+      for i, part in parts { rows->push([if key == nil { part } else { BLANK[:self.column] .. part }, line[1], key, #clicks.choices - 1, if i == 0 { hintOf(line) } else { nil }]); }
+      for i in range(tall - #parts - above) { rows->push(["", line[1], key, #clicks.choices - 1, nil]); }
+    }
+    return rows;
+  }
+}
+
+// The heading of a box, what is above the first empty line and that line,
+// and the lines under it.
+fun headed(lines) {
+  for i, line in lines {
+    if #line > 2 { break; }
+    if empty(line) { return [lines[:i + 1], lines[i + 1:]]; }
+  }
+  return [[], lines];
+}
+
+// Lines by pages, as much on each as `left` rows hold and as there are
+// letters for.
+fun paginate(lines, left, setting) {
+  var pages = [];
+  var page = [];
+  var used = 0;
+  var letters = 0;
+  for line in lines {
+    var tall = setting->high(line);
+    var lettered = #line > 2 and line[2] == LETTER;
+    if #page > 0 and (used + tall > left or (lettered and letters == #LETTERS)) {
+      pages->push(page);
+      page = [];
+      used = 0;
+      letters = 0;
+    }
+    // (No page begins with an empty line.)
+    if #page == 0 and empty(line) { continue; }
+    page->push(line);
+    used += tall;
+    if lettered { letters += 1; }
+  }
+  if #page > 0 or #pages == 0 { pages->push(page); }
+  return pages;
+}
+
+// Gives the page shown its letters, and notes which line of the whole
+// list each is.
+fun letter(pages, at) {
+  clicks.picks = [=];
+  var nth = 0;
+  for n, page in pages {
+    var k = 0;
+    for line in page {
+      if #line < 3 or line[2] != LETTER { continue; }
+      if n == at {
+        line[2] = LETTERS[k];
+        clicks.picks[LETTERS[k]] = nth;
+      }
+      k += 1;
+      nth += 1;
+    }
+  }
+}
+
+// Of more rows than the grid has, those around the line chosen. (Of a
+// box with no menu to turn its pages by, or with a line taller than a
+// page.)
+fun around(rows, room, menu) {
+  if #rows <= room { return rows; }
+  clicks.scrolled = true;
+  var chosen = 0;
+  if menu != nil {
+    for i, row in rows {
+      if row[2] != nil and row[3] == menu.cursor {
+        chosen = i;
+        break;
+      }
+    }
+  }
+  var first = math.max(0, math.min(#rows - room, chosen - room \ 2));
+  return rows[first:first + room];
+}
+
+// Draws the rows of a box.
+fun show(x, y, width, rows, menu) {
+  y = math.max(1, math.min(y, layout.FRAME.rows - 1 - #rows));
+  screen.fill(x - 1, y - 1, width + 2, #rows + 2, " ", nil, palette.black);
+  // The box itself takes the clicks under it, so they do not reach the map.
+  for i in range(-1, #rows + 1) { area(x - 1, y + i, width + 2, "none"); }
+  if menu != nil and clicks.moved {
+    for i, row in rows {
+      if row[2] != nil and over(x, y + i, width) { menu.cursor = row[3]; }
+    }
+  }
+  for i, row in rows {
+    if row[2] == nil {
+      screen.print(x, y + i, row[0], row[1]);
+      continue;
+    }
+    var lit = if menu != nil { row[3] == menu.cursor } else { over(x, y + i, width) };
+    line(x, y + i, width, row[0], row[1], row[2], lit);
+    if row[4] != nil { drawHint(x, y + i, row[4], if lit { palette.white } else { row[1] }); }
+  }
+}
+
+// A box of lines over the map, on black: every screen of the game is one.
 // A line is [text, colour] or [text, colour, key]: one with a key can be
 // chosen, by a click or with up, down and enter (lines after each other
 // with the same key are one choice), and then works as that key. The
@@ -301,147 +459,24 @@ fun box(x, y, width, lines, menu, back) {
   // Never off the grid: no wider than it, and moved onto it.
   width = math.min(width, layout.FRAME.cols - 2);
   x = math.max(1, math.min(x, layout.FRAME.cols - 1 - width));
-  var foot = if menu == nil or back == false { [] } else if type(back) == "list" { [["", nil]] .. back } else { [["", nil], [texts.get("common.back"), palette.indigo2, does("back"), hinted("screen", "back", nil)]] };
-  var pager = fun(page, pages) {
-    return [["", nil], [texts.fill("screen.next", [page = page + 1, pages = pages]), palette.indigo2, does("following"), hinted("screen", "following", nil)]];
-  };
-  // The hint of a choice: that of its key, or the one the line has.
-  var hint = fun(line) {
-    return if #line < 3 { nil } else if #line > 3 and line[3] != nil { line[3] } else { signed(if line[2] == LETTER { LETTERS[0] } else { line[2] }, nil) };
-  };
-  var column = hintColumn(for line in lines .. pager(0, 1) .. foot { if hint(line) != nil { hint(line) } });
-  // The rows of a line's text. One of a list keeps to its place: what
-  // does not fit there is cut, so that a page is as tall whatever is on
-  // it.
-  var parted = fun(line) {
-    if line[0] == "" { return [""]; }
-    var room = if #line > 2 { width - column } else { width };
-    var parts = wrap(line[0], room);
-    if #line > 4 and line[4] and #parts > layout.arranged().tall {
-      parts = parts[:layout.arranged().tall];
-      var end = parts[layout.arranged().tall - 1];
-      for texts.wide(end) + #CUT > room { end = end[:#end - 1]; }
-      parts[layout.arranged().tall - 1] = end .. CUT;
-    }
-    return parts;
-  };
-  // A line to choose is as tall as the layout has it, or as its text if
-  // that is more.
-  var high = fun(line) { return if #line > 2 { math.max(layout.arranged().tall, #parted(line)) } else { #parted(line) }; };
-  var empty = fun(line) { return line[0] == "" and #line < 3; };
-  // The heading: what is above the first empty line, and that line.
-  var head = [];
-  var body = lines;
-  for i, line in lines {
-    if #line > 2 { break; }
-    if empty(line) {
-      head = lines[:i + 1];
-      body = lines[i + 1:];
-      break;
-    }
-  }
-  // The pages: as much on each as the grid has rows for between the
-  // heading and the foot, with the lines that turn the page counted in
-  // (so a page holds the same whether there are more or not).
   var room = layout.FRAME.rows - 2;
+  var foot = if menu == nil or back == false { [] } else if type(back) == "list" { [["", nil]] .. back } else { [["", nil], [texts.get("common.back"), palette.indigo2, does("back"), hinted("screen", "back", nil)]] };
+  var setting = Setting(width, lines .. pager(0, 1) .. foot);
+  var parts = headed(lines);
+  // The lines that turn the page are counted in, so a page holds the same
+  // whether there are more or not.
   var left = room;
-  for line in head .. pager(0, 1) .. foot { left -= high(line); }
-  var pages = [];
-  var page = [];
-  var used = 0;
-  var letters = 0;
-  for line in body {
-    var tall = high(line);
-    var lettered = #line > 2 and line[2] == LETTER;
-    if #page > 0 and (used + tall > left or (lettered and letters == #LETTERS)) {
-      pages->push(page);
-      page = [];
-      used = 0;
-      letters = 0;
-    }
-    // (No page begins with an empty line.)
-    if #page == 0 and empty(line) { continue; }
-    page->push(line);
-    used += tall;
-    if lettered { letters += 1; }
-  }
-  if #page > 0 or #pages == 0 { pages->push(page); }
-  clicks.pages = if menu == nil { 1 } else { #pages };
+  for line in parts[0] .. pager(0, 1) .. foot { left -= setting->high(line); }
+  var pages = paginate(parts[1], left, setting);
   var at = if menu == nil { 0 } else { (menu.page or 0) % #pages };
-  // The letters of the page shown, and which line of the list each is.
-  clicks.picks = [=];
-  var nth = 0;
-  for n, one in pages {
-    var k = 0;
-    for line in one {
-      if #line < 3 or line[2] != LETTER { continue; }
-      if n == at {
-        line[2] = LETTERS[k];
-        clicks.picks[LETTERS[k]] = nth;
-      }
-      k += 1;
-      nth += 1;
-    }
-  }
-  lines = head .. pages[at];
+  clicks.pages = if menu == nil { 1 } else { #pages };
+  letter(pages, at);
+  lines = parts[0] .. pages[at];
   for #lines > 0 and empty(lines[#lines - 1]) { lines = lines[:#lines - 1]; }
   if clicks.pages > 1 { lines ..= pager(at, #pages); }
-  lines ..= foot;
-  var rows = [];
-  var last = nil;
-  for line in lines {
-    var key = if #line > 2 { line[2] } else { nil };
-    var parts = parted(line);
-    if key != nil and key != last { clicks.choices->push(key); }
-    last = key;
-    // Its text is in the middle of a line to choose.
-    var tall = high(line);
-    var above = (tall - #parts) \ 2;
-    for i in range(above) { rows->push(["", line[1], key, #clicks.choices - 1, nil]); }
-    for i, part in parts { rows->push([if key == nil { part } else { BLANK[:column] .. part }, line[1], key, #clicks.choices - 1, if i == 0 { hint(line) } else { nil }]); }
-    for i in range(tall - #parts - above) { rows->push(["", line[1], key, #clicks.choices - 1, nil]); }
-  }
-  if menu != nil {
-    if menu.cursor == nil { menu.cursor = 0; }
-    menu.cursor = math.max(0, math.min(#clicks.choices - 1, menu.cursor));
-  }
-  // (One with no menu to turn its pages by, or a line taller than a
-  // page: of more rows than the grid has, those around the line chosen
-  // show.)
-  if #rows > room {
-    clicks.scrolled = true;
-    var chosen = 0;
-    if menu != nil {
-      for i, row in rows {
-        if row[2] != nil and row[3] == menu.cursor {
-          chosen = i;
-          break;
-        }
-      }
-    }
-    var first = math.max(0, math.min(#rows - room, chosen - room \ 2));
-    rows = rows[first:first + room];
-  }
-  y = math.max(1, math.min(y, layout.FRAME.rows - 1 - #rows));
-  screen.fill(x - 1, y - 1, width + 2, #rows + 2, " ", nil, palette.black);
-  // The box itself takes the clicks under it, so they do not reach the map.
-  for i in range(-1, #rows + 1) { area(x - 1, y + i, width + 2, "none"); }
-  if menu != nil {
-    if clicks.moved {
-      for i, row in rows {
-        if row[2] != nil and over(x, y + i, width) { menu.cursor = row[3]; }
-      }
-    }
-  }
-  for i, row in rows {
-    if row[2] == nil {
-      screen.print(x, y + i, row[0], row[1]);
-      continue;
-    }
-    var lit = if menu != nil { row[3] == menu.cursor } else { over(x, y + i, width) };
-    line(x, y + i, width, row[0], row[1], row[2], lit);
-    if row[4] != nil { drawHint(x, y + i, row[4], if lit { palette.white } else { row[1] }); }
-  }
+  var rows = setting->rows(lines .. foot);
+  if menu != nil { menu.cursor = math.max(0, math.min(#clicks.choices - 1, menu.cursor or 0)); }
+  show(x, y, width, around(rows, room, menu), menu);
 }
 
 // How many pages the box drawn last goes by (see box): 1 if it fits.
