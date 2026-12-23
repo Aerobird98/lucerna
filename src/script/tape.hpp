@@ -20,6 +20,7 @@ namespace lucerna {
 
 class Script;
 struct Display;
+struct PointerEvent;
 
 // A line of a tape is one call of the script:
 //
@@ -46,6 +47,8 @@ std::string hover(int x, int y);
 std::string leave();
 std::string hold(int x, int y);
 std::string drag(int fromX, int fromY, int x, int y);
+// What the pointer did (core/pointer.hpp), as the line of it.
+std::string pointer(const PointerEvent &event);
 std::string display(const Display &display);
 std::string keys(const std::map<std::string, std::string> &keys);  // Keys.
 // A frame's line. The seconds are rounded to what the line can say, and a

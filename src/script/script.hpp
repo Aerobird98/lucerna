@@ -6,16 +6,19 @@
 // script the keys pressed, calls update and draw, and shows the grid.
 #pragma once
 
+#include <array>
 #include <cstdint>
 
 #include <filesystem>
 #include <functional>
+#include <initializer_list>
 #include <map>
 #include <optional>
 #include <set>
 #include <string>
 #include <string_view>
 #include <unordered_map>
+#include <variant>
 #include <vector>
 
 #include "../core/animation.hpp"
@@ -104,7 +107,7 @@ class Script {
     // back a step, and will call debug.break() where it arrives.
     bool back();
     // Whether the game tells a monkey what it may do (monkey of screen.run).
-    bool offers() const { return callbacks_.monkey != nullptr && !failed(); }
+    bool offers() const { return callbacks_[kMonkey] != nullptr && !failed(); }
     // What it may do now, each as tape lines: a key for a name, the
     // pointer onto a cell and a click there for [x, y]. Empty with nothing
     // offered (the game is busy), or when the call failed (the script has
@@ -284,19 +287,19 @@ class Script {
     void setEcho(bool echo) { echo_ = echo; }
 
    private:
-    struct Callbacks {
-        NoxHandle *key = nullptr;
-        NoxHandle *update = nullptr;
-        NoxHandle *draw = nullptr;
-        NoxHandle *click = nullptr;
-        NoxHandle *hover = nullptr;
-        NoxHandle *hold = nullptr;
-        NoxHandle *drag = nullptr;
-        NoxHandle *resize = nullptr;
-        NoxHandle *close = nullptr;
-        NoxHandle *back = nullptr;
-        NoxHandle *monkey = nullptr;
-    };
+    // The callbacks given to screen.run, each by its place in the names of
+    // them (kCallbacks in script.cpp): the one list there is of them.
+    enum Callback { kKey, kUpdate, kDraw, kClick, kHover, kHold, kDrag, kResize, kClose, kBack, kMonkey, kCallbackCount };
+    // What a callback is told: numbers, texts, and nothing (nil).
+    using Told = std::variant<std::monostate, double, std::string_view>;
+    // Calls a callback with what it is told. It does nothing once the
+    // script has failed or where the script gave none, and returns false
+    // when this call made the script fail.
+    bool tell(Callback which, std::initializer_list<Told> told = {});
+    // Calls the function at the top with its [argc] arguments under it;
+    // false, with the error kept, if it failed. Its result is dropped, or
+    // with [keep] left at the top.
+    bool call(int argc, bool keep = false);
 
     void close();
     // A fresh VM with the engine's modules, for the main script [main],
@@ -307,7 +310,6 @@ class Script {
     bool read(const std::filesystem::path &path, std::string &out) const;
     void releaseCallbacks();
     void writeCoverage();
-    bool call(int argc);
     void openScreen();
 
     // The functions of the screen module.
@@ -353,7 +355,7 @@ class Script {
 
     Grid &grid_;
     NoxVM *vm_ = nullptr;
-    Callbacks callbacks_;
+    std::array<NoxHandle *, kCallbackCount> callbacks_{};
     ScreenConfig config_;
     Display display_;
     Keys keys_;

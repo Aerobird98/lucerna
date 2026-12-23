@@ -352,25 +352,7 @@ int play(const Options &options) {
 
         Pointer pointer;
         auto send = [&](const std::vector<PointerEvent> &events) {
-            for (const PointerEvent &e : events) {
-                switch (e.kind) {
-                    case PointerEvent::Kind::Hover:
-                        give(tape::hover(e.x, e.y));
-                        break;
-                    case PointerEvent::Kind::Leave:
-                        give(tape::leave());
-                        break;
-                    case PointerEvent::Kind::Click:
-                        give(tape::click(e.x, e.y, e.button));
-                        break;
-                    case PointerEvent::Kind::Hold:
-                        give(tape::hold(e.x, e.y));
-                        break;
-                    case PointerEvent::Kind::Drag:
-                        give(tape::drag(e.fromX, e.fromY, e.x, e.y));
-                        break;
-                }
-            }
+            for (const PointerEvent &event : events) give(tape::pointer(event));
         };
         // Controllers: all that are plugged in play as one. A game is played
         // without one too, so having none of that is no error.

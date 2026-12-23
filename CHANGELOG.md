@@ -5,6 +5,10 @@ A version is the one in `project()` of `CMakeLists.txt`; what its three numbers 
 Every commit that changes the version adds its entry here.
 What changed in Avernus after 0.199.0 is in [its own changelog](games/avernus/CHANGELOG.md); up to 0.199.0 it is here.
 
+## 0.200.1 (2026-12-23)
+
+- The callbacks a script gives `screen.run` are listed once in the engine, and all are called one way.
+
 ## 0.200.0 (2026-12-23)
 
 - A game in words (`--text`) has a black box as one in the window has: the lines typed are recorded, and a script that fails leaves a proof.
