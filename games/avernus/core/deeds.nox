@@ -136,10 +136,12 @@ fun progress(game, key) {
   return [count = math.min(deed.of, if deed.count != nil { deed.count(game) } else { times[key] or 0 }), of = deed.of];
 }
 
-// Listens: notes what is to be remembered, then looks whether a deed
-// was done by this: one that counts (`count`) when its count is there,
-// another when `when` holds, the last of its times if it is one of some.
-events.listen(fun(game, what, actor, about) {
+// What every game does with what happens in it, after the count of it
+// is kept (see play.HEEDS): notes what is to be remembered, then looks
+// whether a deed was done by this: one that counts (`count`) when its
+// count is there, another when `when` holds, the last of its times if
+// it is one of some.
+fun heed(game, what, actor, about) {
   // (Deeds are a hero's: a game with none has none.)
   if what == nil or game.hero == nil { return; }
   var note = NOTES[what];
@@ -164,6 +166,6 @@ events.listen(fun(game, what, actor, about) {
     game->happen("deed", nil, [deed = key]);
     game->note("message.deed", [name = texts.name(deed)], "deed");
   }
-});
+}
 
-return [DEEDS = DEEDS, ORDER = ORDER, progress = progress];
+return [DEEDS = DEEDS, ORDER = ORDER, progress = progress, heed = heed];

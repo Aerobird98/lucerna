@@ -22,7 +22,7 @@ import core.terrain;
 import core.moves;
 import core.rules;
 import core.events;
-import core.deeds as _deeds;  // Only for what it listens to: the deeds count what happens.
+import core.deeds as feats;
 import core.texts;
 import core.invariants;
 import core.player;
@@ -37,7 +37,7 @@ def FLIGHT = rules.pace.flight;                 // and how many seconds each ste
 def STEP_TIME = rules.pace.step;                // Seconds between two steps of the autopilot.
 def SNAPSHOT_EVERY = rules.pace.snapshotEvery;  // Actions between two copies of the game, to go
 // back to in a replay and to load from.
-def VERSION = "0.199.1";  // A game saved by another version is not
+def VERSION = "0.199.2";  // A game saved by another version is not
 // played again: the same actions may not do the
 // same there.
 def SAVE_EVERY = rules.pace.saveEvery;    // Actions between two saves, besides on quitting.
@@ -95,6 +95,12 @@ def KNOWN = known();
 // a storm), not what it gives whoever drinks it (Game.release).
 fun holds(item) { return item.kind.category == "potion" and (item.kind.gas != nil or item.kind.fire != nil or item.kind.shocks == true); }
 
+// What every game does itself with what happens in it, in this order:
+// the count of it is kept, a wound leaves its blood, and the deeds look
+// at it (which read the counts). The rest is done by those who listen
+// to the game (Game.listen).
+def HEEDS = [events.count, terrain.bled, feats.heed];
+
 // The Game Loop and Update Method patterns live in lib/turn.nox; the
 // Game is what they run: its rules are told as events (Observer).
 class Game {
@@ -105,6 +111,8 @@ class Game {
   var view;            // Where the hero's line of sight reaches, lit or not.
   var light;           // The light on every cell (rl.light), as of the last look.
   var gloomy = false;  // Whether the hero stood in a dark room then.
+  var listeners = [];  // Who hears what happens in this game: each a
+                       // fun(game, what, actor, about) (see happen).
   var monsters = [];
   var exiles = [];  // Monsters gone down ahead of the hero: [depth, monster].
   var won = false;
@@ -145,8 +153,11 @@ class Game {
 
   // start: where a game begins other than as usual, to try things out
   // (see begin): [depth = 3, items = ["healing", "sword"]].
-  fun init(self, seed, start) {
+  // listeners: who hears the game from its first level on (see listen);
+  // an empty list for a game nobody is to hear.
+  fun init(self, seed, start, listeners) {
     if seed == nil { seed = rl.rng()->int(1, 2147483647); }
+    self.listeners = listeners[:];
     self.seed = seed;
     self.start = start;
     self.sparks = rl.rng();
@@ -199,11 +210,19 @@ class Game {
   // "machine vault", "hero uses healing", "goblin dies", ...
   fun count(self, what) { self.tally[what] = (self.tally[what] or 0) + 1; }
 
-  // Something happened: those who listen are told (events.nox has who
-  // they are; the sound of it and the count of it are two of them). The
-  // actor is whom it is about, or nil; `about` is what else there is to
-  // know of it, or nil.
-  fun happen(self, what, actor, about) { events.tell(self, what, actor, about); }
+  // Something happened: the game does its own part (HEEDS), then those
+  // who listen to it are told, in the order they came (the Observer
+  // pattern, and an Event Queue of one: told at once). The actor is whom
+  // it is about, or nil; `about` is what else there is to know of it, or
+  // nil.
+  fun happen(self, what, actor, about) {
+    for heed in HEEDS { heed(self, what, actor, about); }
+    for listener in self.listeners { listener(self, what, actor, about); }
+  }
+  // One more who hears what happens in this game from now on: a
+  // fun(game, what, actor, about). It hears this game and no other; a
+  // copy of the game (snapshot) is heard by nobody.
+  fun listen(self, listener) { self.listeners->push(listener); }
   fun who(self, actor) { return if actor == self.hero { "hero" } else { actor.breed.key }; }
 
   // Puts a condition on an actor (stats.afflict), and counts it.
@@ -389,6 +408,7 @@ class Game {
     self._safety = nil;
     var copy = clone(self, KNOWN);
     copy.loop->detach();
+    copy.listeners = [];
     self.record = kept.record;
     self.replay = kept.replay;
     self.snapshots = kept.snapshots;
@@ -2018,7 +2038,7 @@ class Game {
 // saved, and the same game for the same seed every time, the hero's
 // choices too.
 fun unwatched(seed, start) {
-  var game = Game(seed, start);
+  var game = Game(seed, start, []);
   game.simulated = true;
   game.whims = rl.rng(seed + 1);
   return game;
@@ -2027,11 +2047,12 @@ fun unwatched(seed, start) {
 // The game again from a snapshot (see Game.keep), at its action, with the
 // actions so far. How it was played when the snapshot was taken
 // (restored, watched, sought in) is not the game's: the caller says how
-// it goes on, and a hero that went by itself then waits to be told
-// again. (A snapshot taken while a saved game was restored, once
+// it goes on and who hears it (`listeners`), and a hero that went by
+// itself then waits to be told again. (A snapshot taken while a saved game was restored, once
 // watched, restored itself and lost the replay's actions.)
-fun fromSnapshot(snapshot, actions) {
+fun fromSnapshot(snapshot, actions, listeners) {
   var game = clone(snapshot, KNOWN);
+  game.listeners = listeners[:];
   game->wire();
   game.loop->restart();
   game.record = actions[:game.next];

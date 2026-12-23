@@ -9,7 +9,6 @@ import math;
 import core.play;
 import core.player;
 import core.percept;
-import core.events;
 import outputs.saver;
 import core.numbers;
 import core.rules;
@@ -31,8 +30,7 @@ class Session {
   var game;            // The game played now.
   var known;           // What the hero knows of it: what the outputs show.
   var attended;        // The game the sights are of.
-  var making = false;  // A game is being made: what happens in it is its own.
-  var unseen = false;  // The game is played unwatched: nothing of it is told.
+  var heard;           // What the session does with what happens in a game (see ears).
   var backed = false;  // The game was gone back in (see back), and is not there yet.
   var waited;          // See above.
   var cleared;
@@ -44,48 +42,42 @@ class Session {
     // command (the Command pattern: player.COMMANDS), as any other input's
     // would; the game takes the commands at its next update (obey).
     for name, params in player.COMMANDS { self.known.world->describe(name, params); }
-    // What happens in the game is told to its world. The game's own, and
-    // that of one being made, whose first level may already have
-    // something to show; but nothing of a game played unwatched, taken
-    // up again or sought in, nor of any other game there is.
-    events.listen(fun(told, what, actor, about) {
-      if what == nil or told.hero == nil or self.unseen or told.restoring or told.seek != nil { return; }
-      if told != self.game and not self.making { return; }
+    // What happens in a game the session plays is told to its world,
+    // but while the game is taken up again or sought in.
+    self.heard = fun(told, what, actor, about) {
+      if what == nil or told.restoring or told.seek != nil { return; }
       self.known->tell(told, what, actor, about);
       // A game's first level clears the stage (see sights.nox): the
       // sights are its own from then on.
       if what == "level" { self.attended = told; }
-    });
+    };
   }
 
-  // Makes a game (`make` gives it) and plays it from now on.
-  fun made(self, make) {
-    self.making = true;
-    var game = make();
-    self.making = false;
-    return self->adopt(game);
-  }
-  // Plays a game made elsewhere.
-  fun adopt(self, game) {
+  // Who hears a game the session plays: the saver, which keeps it, then
+  // the session, which tells its world. A game is given them when it is
+  // made (play.Game), so that its first level is heard too, or later
+  // (Game.listen) when what it says as it is made is nobody's to hear.
+  fun ears(self) { return [saver.heard, self.heard]; }
+  // Plays a game from now on.
+  fun take(self, game) {
     self.game = game;
-    self.unseen = false;
     return game;
   }
-  // A game played unwatched (sim.nox): nothing of it is told.
-  fun unwatched(self, seed, start) {
-    self->adopt(play.unwatched(seed, start));
-    self.unseen = true;
-    return self.game;
+  // Plays a game made elsewhere, which the session hears from now on;
+  // it is not the saver's to keep.
+  fun adopt(self, game) {
+    game->listen(self.heard);
+    return self->take(game);
   }
+  // A game played unwatched (sim.nox): nobody hears it.
+  fun unwatched(self, seed, start) { return self->take(play.unwatched(seed, start)); }
 
   // A new game: of a seed, or as the store's start says (saver.start),
   // to try things out.
   fun begin(self, seed) {
-    return self->made(fun() {
-      if seed != nil { return play.Game(seed, nil); }
-      var start = saver.start();
-      return play.Game(if start != nil and type(start.seed) == "number" { math.floor(start.seed) } else { nil }, start);
-    });
+    if seed != nil { return self->take(play.Game(seed, nil, self->ears())); }
+    var start = saver.start();
+    return self->take(play.Game(if start != nil and type(start.seed) == "number" { math.floor(start.seed) } else { nil }, start, self->ears()));
   }
 
   // The saved game, played again at once if there is one; a new game if
@@ -98,23 +90,21 @@ class Session {
       fresh->say("message.game.otherVersion", [=]);
       return fresh;
     }
-    // (What a game says as it is made was said when it began: it is not
-    // told again of one that is taken up.)
-    self.unseen = true;
-    return self->made(fun() {
-      // From the saved snapshot, if it goes with the saved game.
-      var kept = saver.snapshot(saved);
-      var restored = nil;
-      if kept != nil {
-        restored = play.fromSnapshot(kept.game, saved.actions);
-        restored.snapshots["%(kept.at)"] = kept.game;
-      } else {
-        restored = play.Game(saved.seed, saved.start);
-      }
-      restored.replay = saved.actions;
-      restored.restoring = true;
-      return restored;
-    });
+    // From the saved snapshot, if it goes with the saved game.
+    var kept = saver.snapshot(saved);
+    var restored = nil;
+    if kept != nil {
+      restored = play.fromSnapshot(kept.game, saved.actions, self->ears());
+      restored.snapshots["%(kept.at)"] = kept.game;
+    } else {
+      // (What a game says as it is made was said when it began: it is
+      // not heard again of one that is taken up.)
+      restored = play.Game(saved.seed, saved.start, []);
+      for ear in self->ears() { restored->listen(ear); }
+    }
+    restored.replay = saved.actions;
+    restored.restoring = true;
+    return self->take(restored);
   }
 
   // A replay of the game from its start, to watch.
@@ -161,15 +151,13 @@ class Session {
   fun watchFrom(self, old, action) {
     var tape = if old.watching { old.replay } else { old.record };
     var at = self->snapshotBefore(old, action);
-    return self->made(fun() {
-      var replay = if at > 0 { play.fromSnapshot(old.snapshots["%(at)"], tape) } else { play.Game(old.seed, old.start) };
-      replay.snapshots = old.snapshots;
-      replay.replay = tape;
-      replay.watching = true;
-      replay.speed = old.speed;
-      replay.hero.ready = false;  // Not even the first action before its time.
-      return replay;
-    });
+    var replay = if at > 0 { play.fromSnapshot(old.snapshots["%(at)"], tape, self->ears()) } else { play.Game(old.seed, old.start, self->ears()) };
+    replay.snapshots = old.snapshots;
+    replay.replay = tape;
+    replay.watching = true;
+    replay.speed = old.speed;
+    replay.hero.ready = false;  // Not even the first action before its time.
+    return self->take(replay);
   }
 
   // The editor's Step Back: the game as it was before the hero's last
@@ -181,13 +169,11 @@ class Session {
     if game.watching or game.restoring or #game.record == 0 { return false; }
     var tape = game.record[:#game.record - 1];
     var at = self->snapshotBefore(game, #tape);
-    self->made(fun() {
-      var again = if at > 0 { play.fromSnapshot(game.snapshots["%(at)"], tape) } else { play.Game(game.seed, game.start) };
-      again.snapshots = game.snapshots;
-      again.replay = tape;
-      again.restoring = true;
-      return again;
-    });
+    var again = if at > 0 { play.fromSnapshot(game.snapshots["%(at)"], tape, self->ears()) } else { play.Game(game.seed, game.start, self->ears()) };
+    again.snapshots = game.snapshots;
+    again.replay = tape;
+    again.restoring = true;
+    self->take(again);
     self.backed = true;
     return true;
   }

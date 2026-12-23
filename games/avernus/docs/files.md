@@ -39,7 +39,7 @@ A folder is a layer (see below the table).
 | `outputs/ui.nox` | The screens over the map, every one a box of lines. |
 | `inputs/bindings.nox` | What a press is for: the layout of the keys, of a controller and of the mouse, and the player's changes to it. |
 | `sheet.png`, `font.COPYRIGHT`, `art/` | The font and the tiles in one picture, the notice of the font, and what makes the picture and the sounds (not packed). |
-| `core/events.nox` | What happens, told once to whoever listens (`Game.happen`, `events.listen`). |
+| `core/events.nox` | What happens, told once to whoever listens to that game (`Game.happen`, `Game.listen`). |
 | `outputs/sights.nox` | What is to be seen of an event for a moment (`SIGHTS`, after Hauberk). |
 | `core/deeds.nox` | What a game may be remembered for (`DEEDS`). |
 | `core/numbers.nox` | A game and all games in numbers (`NUMBERS`), each read from the counts of what happened (`events.COUNTS`). |

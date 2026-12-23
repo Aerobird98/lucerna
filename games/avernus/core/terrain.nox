@@ -14,7 +14,6 @@ import core.stats;
 import core.runics;
 import core.rules;
 import core.texts;
-import core.events;
 
 // condition: what it does to whoever breathes it, for as many turns as
 // there is gas, `turns` at the most (rules.turns.gas if it says none);
@@ -210,10 +209,12 @@ fun bleed(game, actor) {
     game.level->stain(actor.x, actor.y, actor->heroic(), game.rounds);
   }
 }
-events.listen(fun(game, what, actor, about) {
+// A wound that someone gave leaves blood where it was taken: what every
+// game does with a `wounded` (see play.HEEDS).
+fun bled(game, what, actor, about) {
   if what != "wounded" or about.by == nil or type(about.by) == "map" { return; }
   if bleeds(actor) { game.level->stain(actor.x, actor.y, actor->heroic(), game.rounds); }
-});
+}
 
 // The hero's fresh blood on a cell or beside it, [x, y], or nil.
 fun scented(game, x, y) {
@@ -735,5 +736,5 @@ return [
   wary = wary, heedful = heedful, shunned = shunned, way = way,
   scorch = scorch, touched = touched, wash = wash, corrode = corrode, blaze = blaze, conduct = conduct, spark = spark, discharge = discharge,
   GASES = GASES, TRAPS = TRAPS, CASKS = CASKS, lay = lay, spring = spring, scented = scented, trip = trip, index = index, harmful = harmful, release = release, burns = burns, watery = watery, explode = explode, burn = burn, ignite = ignite, burst = burst, catch = catch, engulf = engulf,
-  update = update, lights = lights, describe = describe
+  update = update, lights = lights, describe = describe, bled = bled
 ];
