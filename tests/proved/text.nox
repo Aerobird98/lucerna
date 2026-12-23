@@ -1,0 +1,19 @@
+// Says a number by chance, then every line typed back, until it is told
+// "fail" (a mistake of the script) or "spin" (a loop that never ends).
+import terminal;
+import rl;
+
+terminal.say("chance %(rl.rng()->int(1, 1000000))");
+for true {
+  var line = terminal.hear("> ");
+  if line == nil { break; }
+  if line == "fail" {
+    var nothing = nil;
+    nothing.field = 1;
+  }
+  if line == "spin" {
+    for true {}
+  }
+  terminal.say("heard [%(line)]");
+}
+terminal.say("The end.");

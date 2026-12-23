@@ -32,6 +32,7 @@
 #include "input.hpp"
 #include "modes.hpp"
 #include "options.hpp"
+#include "proofs.hpp"
 #include "source.hpp"
 #include "view.hpp"
 
@@ -98,12 +99,6 @@ void addChosen(void *, const char *const *files, int) {
     }
 }
 
-// Where the black box and the proofs are, in a game's store: names a
-// game cannot give its own files (they begin with a dot).
-const std::filesystem::path kBox = ".box";
-const std::filesystem::path kProofs = ".proofs";
-constexpr std::size_t kProofsKept = 10;
-
 // A proof the user chose a place for in the system's dialog is written
 // there (on Android, a place of the storage framework: SDL_IOFromFile
 // reads its content URI). SDL may call this on a thread of its own; it
@@ -124,32 +119,6 @@ void askWhereToSave(SDL_Window *window, const std::filesystem::path &proof) {
     static const SDL_DialogFileFilter filters[] = {{"Lucerna proofs", "proof"}};
     std::string name = proof.filename().string();
     SDL_ShowSaveFileDialog(saveChosen, new std::string(std::move(bytes)), window, filters, 1, name.c_str());
-}
-
-// The black box of a run that failed, as a proof among the store's,
-// named for the game and the time; the oldest go past kProofsKept.
-// Empty if it could not be written.
-std::filesystem::path keepProof(Recorder &box, const std::filesystem::path &store, const std::string &game,
-                                const std::string &error, const std::string &report) {
-    SDL_Time now = 0;
-    SDL_DateTime at{};
-    char stamp[32] = "";
-    if (SDL_GetCurrentTime(&now) && SDL_TimeToDateTime(now, &at, true)) {
-        std::snprintf(stamp, sizeof stamp, "%04d%02d%02d-%02d%02d%02d", at.year, at.month, at.day, at.hour, at.minute,
-                      at.second);
-    }
-    std::filesystem::path file = store / kProofs / (game + "-" + stamp + ".proof");
-    if (!box.proof(error, report, file)) return {};
-    std::error_code failed;
-    std::vector<std::filesystem::path> kept;
-    for (const auto &entry : std::filesystem::directory_iterator(store / kProofs, failed)) {
-        if (entry.path().extension() == ".proof" && entry.path().stem().string().rfind(game + "-2", 0) == 0) {
-            kept.push_back(entry.path());
-        }
-    }
-    std::sort(kept.begin(), kept.end());
-    for (std::size_t i = 0; i + kProofsKept < kept.size(); i++) std::filesystem::remove(kept[i], failed);
-    return file;
 }
 
 void askForGame(SDL_Window *window) {
@@ -209,24 +178,13 @@ int play(const Options &options) {
     std::optional<Proof> proof;
     std::filesystem::path replayStore;
     if (!options.replay.empty()) {
-        std::string text;
-        std::string why = "cannot read it";
-        if (readWhole(options.replay, text)) proof = Proof::read(text, why);
+        proof = proofToReplay(options, replayStore);
         if (!proof) {
-            std::cerr << "lucerna: " << options.replay.string() << ": " << why << "\n";
             SDL_DestroyRenderer(renderer);
             SDL_DestroyWindow(window);
             SDL_Quit();
             return 1;
         }
-        if (proof->version != LUCERNA_VERSION) {
-            std::cerr << "lucerna: the proof is of " << proof->version << ", this is " << LUCERNA_VERSION
-                      << ": it may not go the same way\n";
-        }
-        replayStore = std::filesystem::temp_directory_path() / ("lucerna-replay-" + std::to_string(SDL_GetTicksNS()));
-        std::error_code failed;
-        std::filesystem::create_directories(replayStore, failed);
-        for (const auto &[name, bytes] : proof->files) writeWhole(replayStore / name, bytes);
     }
 
     Grid grid;
@@ -259,15 +217,12 @@ int play(const Options &options) {
         }
         View view(renderer, *builtin);
         Script script(grid);
-        script.setStepLimit(kStepLimit);
-        // A run that checks the game fails on drawing that is likely a mistake.
-        script.setStrict(options.frames >= 0 || options.proofOnly || options.monkey.has_value());
+        configure(script, options);
+        // A run for a test: it leaves nothing behind and fails when the
+        // script does, and on drawing that is likely a mistake.
+        const bool testRun = options.frames >= 0 || options.proofOnly || options.monkey.has_value();
+        script.setStrict(testRun);
         script.setProfile(options.profile);
-        if (!options.coverage.empty()) {
-            script.setCoverage(options.coverage);
-        } else if (const char *all = std::getenv("LUCERNA_COVERAGE")) {
-            script.setCoverage(all, true);
-        }
         script.setDebug(options.debug);
         if (options.debugIO != nullptr) script.setDebugIO(options.debugIO);
 #ifdef LUCERNA_DAP
@@ -294,8 +249,6 @@ int play(const Options &options) {
         // The black box of this run; a proof played again is not recorded.
         // What the run before left is kept, however it ended: a crash of
         // the program leaves its box.
-        // A run for a test: it leaves nothing behind and fails when the script does.
-        const bool testRun = options.frames >= 0 || options.proofOnly || options.monkey.has_value();
         Recorder box;
         if (proof) {
             script.setEntropySeed(proof->entropy);
@@ -312,18 +265,7 @@ int play(const Options &options) {
         std::filesystem::path crashed;
         std::string crash;
         if (!proof && !store.empty() && !source.launcher) {
-            std::error_code failed;
-            if (std::filesystem::exists(store / kBox, failed)) {
-                std::filesystem::path before = store / kProofs / (source.name + "-before.proof");
-                std::filesystem::create_directories(store / kProofs, failed);
-                std::filesystem::rename(store / kBox, before, failed);
-                std::string bytes, why;
-                std::optional<Proof> left = readWhole(before, bytes) ? Proof::read(bytes, why) : std::nullopt;
-                if (left && !left->error.empty()) {
-                    crashed = before;
-                    crash = left->error;
-                }
-            }
+            crashed = boxLeft(store, source.name, crash);
             if (box.begin(store / kBox, LUCERNA_VERSION, source.name, script.entropySeed(), store)) box.catchCrashes();
         }
         // Everything the script is given goes through here: recorded, then fed.

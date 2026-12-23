@@ -10,7 +10,7 @@
 # finds it (MSYS2 has mingw-w64-ucrt-x86_64-sdl3) and downloaded and built
 # otherwise.
 cmake_minimum_required(VERSION 3.24)
-project(lucerna VERSION 0.199.7 LANGUAGES C CXX)
+project(lucerna VERSION 0.200.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -128,7 +128,7 @@ if(LUCERNA_BUILD_APP)
     # What a window takes is what needs SDL: a program that plays in words
     # only (LUCERNA_TEXT_ONLY) is built of the rest.
     set(LUCERNA_APP_SOURCES src/app/main.cpp src/app/commands.cpp src/app/editor.cpp src/app/options.cpp src/app/source.cpp
-        src/app/files.cpp)
+        src/app/files.cpp src/app/proofs.cpp)
     set(LUCERNA_SDL)
     if(NOT LUCERNA_TEXT_ONLY)
         list(APPEND LUCERNA_APP_SOURCES src/app/fault.cpp src/app/input.cpp src/app/play.cpp src/app/view.cpp src/app/fonts.cpp
@@ -296,6 +296,14 @@ if(LUCERNA_BUILD_TESTS)
                  COMMAND ${CMAKE_COMMAND} -DLUCERNA=$<TARGET_FILE:lucerna> -DGAME=${CMAKE_CURRENT_SOURCE_DIR}/games/avernus
                          -DLINES=${CMAKE_CURRENT_SOURCE_DIR}/games/avernus/tests/text.txt -DSTORE=${CMAKE_CURRENT_BINARY_DIR}/text-store
                          "-DSAYS=The game is kept." -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/text.cmake)
+        # A game in words that fails leaves a proof that plays again to the
+        # same end: a mistake of the script, and a loop that never ends.
+        foreach(how fail spin)
+            add_test(NAME proved_${how}
+                     COMMAND ${CMAKE_COMMAND} -DLUCERNA=$<TARGET_FILE:lucerna> -DGAME=${CMAKE_CURRENT_SOURCE_DIR}/tests/proved
+                             -DLINES=${CMAKE_CURRENT_SOURCE_DIR}/tests/proved/${how}.txt -DSTORE=${CMAKE_CURRENT_BINARY_DIR}/proved-${how}
+                             "-DSAYS=Error (" -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/proved.cmake)
+        endforeach()
         # Lines typed at a terminal, as a person types them (tools/typed.py).
         if(Python3_FOUND AND NOT WIN32)
             add_test(NAME typed COMMAND Python3::Interpreter ${CMAKE_CURRENT_SOURCE_DIR}/tools/typed.py $<TARGET_FILE:lucerna>

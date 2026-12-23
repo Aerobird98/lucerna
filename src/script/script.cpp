@@ -1201,19 +1201,26 @@ int Script::terminalHear(NoxVM *vm, int argc) {
             nox_pop(vm, 1);
         }
     }
+    // Every line heard is a new go for the script: it has its steps anew,
+    // as a frame of the window has (setStepLimit).
+    if (script.stepLimit_ > 0) nox_set_step_limit(vm, script.stepLimit_);
     std::string line;
-    // Where a person types, the host's editor takes the line, if it has one.
-    if (script.typed_ && script.editor_) {
-        if (!script.editor_(prompt, words, line)) return 0;
-        nox_push_lstring(vm, line.data(), line.size());
-        return 1;
+    bool more = true;
+    if (!script.source_ || !script.source_(line, more)) {
+        if (script.typed_ && script.editor_) {
+            // Where a person types, the host's editor takes the line, if it has one.
+            more = script.editor_(prompt, words, line);
+        } else {
+            if (script.typed_ && !prompt.empty()) {
+                std::fputs(prompt.c_str(), stdout);
+                std::fflush(stdout);
+            }
+            more = static_cast<bool>(std::getline(std::cin, line));
+            if (more && !line.empty() && line.back() == '\r') line.pop_back();
+        }
+        if (script.tap_) script.tap_(more ? &line : nullptr);
     }
-    if (script.typed_ && !prompt.empty()) {
-        std::fputs(prompt.c_str(), stdout);
-        std::fflush(stdout);
-    }
-    if (!std::getline(std::cin, line)) return 0;
-    if (!line.empty() && line.back() == '\r') line.pop_back();
+    if (!more) return 0;
     nox_push_lstring(vm, line.data(), line.size());
     return 1;
 }

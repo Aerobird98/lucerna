@@ -61,12 +61,18 @@ The debugger stops at breakpoints in `lib` too, as `nox.libraries` names it (Nox
 ## A game in words
 
 ```
-lucerna games/avernus --text [--plain] [--store DIR]
+lucerna games/avernus --text [--plain] [--store DIR] [--replay PROOF | --proof PROOF]
 ```
 
 runs the game's `text.nox` in place of its `main.nox`, and opens no window.
 The script reads the lines typed and writes its own with the [terminal module](terminal.md), until it ends.
 What a line means is the game's own; the engine only gives it the console (in UTF-8, on Windows too) and the game's store.
+
+A game in words has a [black box](proofs.md#the-black-box) as one in the window has.
+What it is given is the lines typed: `line TEXT` on the tape, and `end` where they end.
+When the script fails, its proof is kept in the store, and the program says where.
+`--proof PROOF` says the lines again to the same end, and `--replay PROOF` goes on with what is typed after them.
+A script that never asks for the next line is stopped, as one that never ends a frame is.
 
 A game that can be played so can be played by a program.
 It can be looked at where there is no screen: over a terminal, in a test, by a reader of the screen.
