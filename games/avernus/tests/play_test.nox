@@ -590,3 +590,51 @@ fun testAThingOfImmunityNamesItsBreed() {
   mail.revealed = true;
   assert(texts.say(mail->describe(game.lore, 12))->find("An eel cannot hurt you.") != nil, "the mail is said to be: %(texts.say(mail->describe(game.lore, 12)))");
 }
+
+// Who is off its guard (asleep, not aware of an enemy, paralysed) is
+// always hit, and several times as hard; who is on it, as ever.
+fun testABlowOnOneOffItsGuard() {
+  var game = play.unwatched(5, nil);
+  var hero = game.hero;
+  var troll = monsters.Monster(monsters.BREEDS.troll, hero.x + 1, hero.y);
+  troll.pack = [troll];
+  var how = [accuracy = 0, damage = [2, 2], sure = false, wait = 0];
+  var after = fun(ready) {
+    troll.hp = troll.maxHp;
+    troll.asleep = false;
+    troll.target = [hero.x, hero.y];
+    troll.conditions = [];
+    ready();
+    game->blow(hero, troll, how);
+    return troll.maxHp - troll.hp;
+  };
+  assert(after(fun() {}) == 0, "a blow of no accuracy lands on one on its guard");
+  var hard = 2 * rules.combat.unguarded;
+  assert(after(fun() { troll.asleep = true; }) == hard, "one asleep is not hit hard");
+  assert(after(fun() { troll.target = nil; }) == hard, "one not aware of the hero is not hit hard");
+  assert(after(fun() { troll.conditions = [stats.Condition("paralysed", 5)]; }) == hard, "one paralysed is not hit hard");
+  hero.conditions = [stats.Condition("paralysed", 5)];
+  var hp = hero.hp;
+  game->blow(troll, hero, how);
+  assert(hp - hero.hp == hard, "the paralysed hero is not hit hard");
+}
+
+// What is thrown is heard where it lands: a monster that hunts no one goes
+// there, one asleep sleeps on.
+fun testAThrownThingIsHeard() {
+  var game = play.unwatched(5, nil);
+  var hero = game.hero;
+  for at in level.around(hero.x, hero.y, 4) { game.level->setTile(at[0], at[1], level.FLOOR); }
+  var asleep = monsters.Monster(monsters.BREEDS.goblin, hero.x + 3, hero.y + 2);
+  var awake = monsters.Monster(monsters.BREEDS.goblin, hero.x + 3, hero.y - 2);
+  asleep.pack = [asleep];
+  asleep.asleep = true;
+  awake.pack = [awake];
+  game.monsters = [asleep, awake];
+  var knife = items.Item("knives");
+  hero.backpack = [knife];
+  game->throw(hero, knife, hero.x + 3, hero.y);
+  assert(asleep.asleep, "a knife that lands wakes one asleep");
+  assert(awake.goal != nil and awake.goal[0] == hero.x + 3 and awake.goal[1] == hero.y, "no one goes to look");
+  assert(awake->unguarded(), "one that goes to look is on its guard");
+}

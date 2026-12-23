@@ -113,6 +113,13 @@ texts.dress(CONDITIONS, "condition");
 // refresh() works them out again whenever something that changes them
 // comes or goes.
 
+// Whether a condition holds it still (`holds`): it can only rest,
+// whoever it is.
+fun held(actor) {
+  for condition in actor.conditions { if condition.kind.holds { return true; } }
+  return false;
+}
+
 // What the hero and a monster are alike in: a place, health, the numbers
 // of a fighter (their own in `base`, as they stand now beside it: see
 // refresh), what they carry and have on, what they know, and the moves
@@ -161,6 +168,9 @@ class Actor is turn.Actor {
     for condition in self.conditions { if condition.key == key { return true; } }
     return false;
   }
+  // Whether it cannot help being hit, and hard (Game.blow): the
+  // paralysed are off their guard.
+  fun unguarded(self) { return held(self); }
   // Whether it has no wound.
   fun whole(self) { return self.hp >= self.maxHp; }
   // Closes wounds, as far as there are any. The dead stay dead: a
@@ -199,13 +209,6 @@ class Condition {
     self.kind = CONDITIONS[key];
     self.turns = turns;
   }
-}
-
-// Whether a condition holds it still (`holds`): it can only rest,
-// whoever it is.
-fun held(actor) {
-  for condition in actor.conditions { if condition.kind.holds { return true; } }
-  return false;
 }
 
 // Works out an actor's stats from its base, the items it uses and its

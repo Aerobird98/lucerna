@@ -330,6 +330,28 @@ fun escape(game, enemies) {
   return tactics.downhill(game, hero, tactics.safety(map->knownWay(hero), from), nil);
 }
 
+// One asleep in sight that it would surely kill with a blow, off its guard
+// as it is: it goes and strikes it before it wakes.
+fun ambush(auto, game, cost) {
+  var hero = game.hero;
+  var reach = rl.dijkstra(cost, [[hero.x, hero.y]]);
+  var easy = nil;
+  var least = math.inf;
+  for monster in game->visible() {
+    if not monster.asleep or monster.hp > hero.damage[0] * rules.combat.unguarded { continue; }
+    var steps = reach->get(monster.x, monster.y) or math.inf;
+    if steps < least {
+      least = steps;
+      easy = monster;
+    }
+  }
+  if easy == nil { return nil; }
+  // (And goes on to it should a corner hide it on the way: see follow.)
+  auto.quarry = [easy.x, easy.y, game.level.depth];
+  var next = ahead(cost, hero, easy.x, easy.y);
+  return if next != nil { stepTo(hero, next[0], next[1]) } else { nil };
+}
+
 // The curious look every room over once, as they come into it and
 // before they cross it: a search of five turns, for traps in the floor
 // and doors in the walls. Gives the next action of that, or nil.
@@ -499,10 +521,57 @@ fun shed(auto, game, cost) {
   return if heaviest != nil and game->spot(heaviest, hero.x, hero.y) != nil { actions.Drop(heaviest) } else { actions.Rest() };
 }
 
-// Hurled into deep water, it makes for the shore: no autopilot swims.
+// What walking and swimming cost as far as the hero knows.
+fun wetWay(map) {
+  var cost = map.knownCost->copy();
+  for y in range(map.height) {
+    for x in range(map.width) {
+      if map->tile(x, y) == level.DEEP and map->known(x, y) { cost->set(x, y, 1); }
+    }
+  }
+  return cost;
+}
+
+// Where swimming would take it that walking does not: the stairs, or
+// else the nearest dry cell. [x, y, depth], or nil.
+fun across(game) {
+  var hero = game.hero;
+  var map = game.level;
+  var swum = rl.dijkstra(wetWay(map), [[hero.x, hero.y]]);
+  var walked = rl.dijkstra(map.knownCost, [[hero.x, hero.y]]);
+  var stairs = map.stairs;
+  if map->known(stairs[0], stairs[1]) and swum->get(stairs[0], stairs[1]) != math.inf { return [stairs[0], stairs[1], map.depth]; }
+  var shore = nil;
+  var least = math.inf;
+  for y in range(map.height) {
+    for x in range(map.width) {
+      if map.knownCost->get(x, y) == 0 or walked->get(x, y) != math.inf or swum->get(x, y) >= least { continue; }
+      least = swum->get(x, y);
+      shore = [x, y, map.depth];
+    }
+  }
+  return shore;
+}
+
+// A step on the way across to a shore (see across), nil if there is none.
+fun cross(game, shore) {
+  var hero = game.hero;
+  if shore == nil or shore[2] != game.level.depth { return nil; }
+  var next = ahead(wetWay(game.level), hero, shore[0], shore[1]);
+  return if next == nil or game->actorAt(next[0], next[1]) != nil { nil } else { actions.Walk(next[0] - hero.x, next[1] - hero.y) };
+}
+
+// In deep water it makes for the shore, the nearest if it was hurled in:
+// no autopilot swims but to get across.
 fun swim(auto, game, cost) {
   var hero = game.hero;
-  if game.level->tile(hero.x, hero.y) != level.DEEP { return nil; }
+  if game.level->tile(hero.x, hero.y) != level.DEEP {
+    auto.shore = nil;
+    return nil;
+  }
+  auto.searches = 0;
+  var over = cross(game, auto.shore);
+  if over != nil { return over; }
   var dry = tactics.ashore(game, hero);
   if dry != nil { return dry; }
   // Someone stands in the way out: it strikes at whoever is beside it
@@ -627,7 +696,7 @@ fun heal(auto, game, cost) {
 
 fun rest(auto, game, cost) { return if unwell(auto, game.hero) { actions.Rest() } else { nil }; }
 
-// The one it fought is out of sight: on to where it was.
+// The one it went for is out of sight: on to where it was.
 fun follow(auto, game, cost) {
   var held = auto.quarry;
   if held == nil { return nil; }
@@ -708,8 +777,14 @@ fun jump(auto, game, cost) {
 }
 
 // Nowhere left to go: a secret door somewhere. Five searches, each surer
-// than the one before, then a look around again.
+// than the one before, then a look around again; and with those in vain,
+// a swim to where it cannot walk, if it knows of such a place.
 fun search(auto, game, cost) {
+  if auto.searches == rules.senses.search.turns {
+    auto.shore = across(game);
+    var over = cross(game, auto.shore);
+    if over != nil { return over; }
+  }
   auto.searches = auto.searches % rules.senses.search.turns + 1;
   return actions.Search(auto.searches / rules.senses.search.turns);
 }
@@ -727,6 +802,7 @@ def BEHAVIOURS = [
   "going for bloodwort" = heal,
   "resting" = rest,
   "following" = follow,
+  "striking one asleep" = ambush,
   "looking a room over" = lookOver,
   "burning a barricade" = burn,
   "exploring" = wander,
@@ -752,6 +828,7 @@ class Auto is Pilot {
   var name = "auto";
   var resting = false;
   var searches = 0;
+  var shore;         // Where it swims to, [x, y, depth], when it cannot walk on.
   var waited = 0;    // Turns it has waited in a narrow place for its enemies,
   var chased = 0;    // and gone after those in sight with none next to it.
   var depth;         // The level its hunt is on,
@@ -760,7 +837,7 @@ class Auto is Pilot {
   var turns = 0;     // and the turns of a search it has left.
   var tried = [=];   // The barricades it is done with, by level and place in its machines.
   var doing = "";    // What it is about, for those who measure (sim.nox).
-  var quarry;        // Where it last saw the one it fights, [x, y, depth].
+  var quarry;        // Where it last saw the one it goes for, [x, y, depth].
   var lookedOn;      // The level whose rooms it looks over,
   var looked = [=];  // those it has, by their place in the level's rooms,
   var looking = 0;   // and the turns of such a search it has left.

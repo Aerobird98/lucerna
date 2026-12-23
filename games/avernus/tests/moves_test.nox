@@ -114,3 +114,22 @@ fun testALungeGoesOnlyStraightAndThroughFreeCells() {
   one.x = hero.x + 3;
   assert(not lunge(), "a lunge three away");
 }
+
+// A troll's blow may hurl one a step back, over an edge if one is there.
+fun testAHurlingBlow() {
+  var game = play.unwatched(5, nil);
+  var hero = game.hero;
+  var map = game.level;
+  for at in level.around(hero.x, hero.y, 3) { map->setTile(at[0], at[1], level.FLOOR); }
+  game.monsters = [];
+  var troll = monsters.Monster(monsters.BREEDS.troll, hero.x + 1, hero.y);
+  troll.pack = [troll];
+  game.monsters->push(troll);
+  var x = troll.x;
+  hero.slots = ["hurl"];
+  for blow in range(100) { if troll.x == x { moves.hit(game, hero, troll); } }
+  assert(troll.x == x + 1 and troll.y == hero.y, "the blow does not hurl one step");
+  map->setTile(x + 2, hero.y, level.CHASM);
+  for blow in range(100) { if not troll.away { moves.hit(game, hero, troll); } }
+  assert(troll.away, "the blow does not hurl over the edge");
+}

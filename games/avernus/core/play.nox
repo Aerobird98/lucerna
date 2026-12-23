@@ -38,7 +38,7 @@ def FAMILIAR = rules.combat.familiar;       // Turns of use until a weapon or ar
 def THROW_RANGE = rules.combat.throwRange;  // How far, in steps, an item flies,
 def FLIGHT = rules.pace.flight;             // and how many seconds each step takes.
 def STEP_TIME = rules.pace.step;            // Seconds between two steps of the autopilot.
-def VERSION = "0.201.0";                    // A game saved by another version is not
+def VERSION = "0.202.0";                    // A game saved by another version is not
 // played again: the same actions may not do the
 // same there.
 def SAVE_EVERY = rules.pace.saveEvery;  // Actions between two saves, besides on quitting.
@@ -636,6 +636,19 @@ class Game {
     }
   }
 
+  // A small noise at a cell, of a thing thrown there: it wakes no one, but
+  // a pack within reach that hunts no one goes to look what it was, as
+  // little on its guard as before.
+  fun lure(self, actor, cell) {
+    for monster in self.monsters {
+      if monster == actor or not monster->alive() or monster->state() != "wandering" or level.steps(cell[0], cell[1], monster.x, monster.y) > rules.senses.clatter { continue; }
+      var leader = monster->leader();
+      if leader.goal == cell { continue; }
+      leader.goal = cell;
+      if self->sees(monster) { self->say("message.lured", [monster = monster->named()]); }
+    }
+  }
+
   // A chest is opened by an actor: what it kept lies about it. A locked
   // one takes the key, and what it kept is never for the worse, as in a
   // vault; a trap in the lock goes off where the opener stands.
@@ -747,18 +760,21 @@ class Game {
   // carries). how: [accuracy, damage = [least, most], sure (it cannot
   // miss), wait (until its flash, after a flight), thing, with]. The
   // chance to hit is the accuracy, less 1.4% for every point of the
-  // target's defense; one with a runic of vulnerability is always hit.
+  // target's defense; one with a runic of vulnerability is always hit, and
+  // so is one off its guard (stats.Actor.unguarded), several times as hard.
   // Whoever lives through a blow by hand gets what follows it (landed);
   // through a thing, its weapon's runic and what the thing does.
   fun blow(self, attacker, target, how) {
-    var chance = if how.sure or runics.exposed(target) { 1 } else { how.accuracy * rules.combat.dodge ** target.defense / 100 };
+    var open = target->unguarded();
+    var chance = if how.sure or open or runics.exposed(target) { 1 } else { how.accuracy * rules.combat.dodge ** target.defense / 100 };
     var thing = how.thing;
     if not self.dice->chance(chance) {
       if thing == nil { self->tell(attacker, target, "message.blow.lands", [actor = attacker->named(), verb = attacker->verb("miss"), target = target->named()]); } else { self->tell(attacker, target, "message.item.misses", [name = texts.name(thing), target = target->named()]); }
       self->happen("miss", if target->heroic() { target } else { attacker });
       return;
     }
-    target->hurt(self, runics.hurt(self, target, attacker, self.dice->int(how.damage[0], how.damage[1])), attacker);
+    var damage = self.dice->int(how.damage[0], how.damage[1]) * (if open { rules.combat.unguarded } else { 1 });
+    target->hurt(self, runics.hurt(self, target, attacker, damage), attacker);
     var alive = target->alive();
     // A blow from hand to hand touches: one with a `touch` of its breed
     // does it to the weapon or the hand that strikes it, the armour or
@@ -771,6 +787,10 @@ class Game {
       self->tell(attacker, target, "message.blow.lands", [actor = attacker->named(), verb = attacker->verb(if alive { "hit" } else { "kill" }), target = target->named()]);
     } else {
       self->tell(attacker, target, "message.item.hits", [name = texts.name(thing), verb = texts.line(if alive { "blow.hit" } else { "blow.kill" }), target = target->named()]);
+    }
+    if open {
+      self->told(target, "message.unguarded");
+      self->happen("surprises", attacker, [target = target]);
     }
     self->happen("flashes", target, [cells = [[target.x, target.y]], flash = if target->heroic() { "hurt" } else { "hit" }, wait = how.wait]);
     self->happen(if target->heroic() { "hurt" } else if alive { "hit" } else { "kill" }, target);
@@ -972,7 +992,7 @@ class Game {
 
   // What a bolt does to the cells it flies over.
   fun boltTrail(self, actor, bolt, path) {
-    if bolt.pushes { self->roll(actor, path); }
+    if bolt.pushes { self->roll(actor, path, bolt.pushes); }
     // What goes through everyone leaves its whole line lit behind it.
     if bolt.pierces { self->happen("flashes", actor, [cells = path, bolt = bolt.key, wait = 0, step = FLIGHT]); }
     if bolt.fire { terrain.blaze(self, path); }
@@ -1072,7 +1092,7 @@ class Game {
     if victim->alive() and bolt.negates { self->negate(victim); }
     self->happen("flashes", victim, [cells = [[victim.x, victim.y]], bolt = bolt.key, wait = wait]);
     if victim->alive() and bolt.pulls { self->drag(victim, caster, true); }
-    if victim->alive() and bolt.pushes { self->drag(victim, caster, false, rules.combat.shove); }
+    if victim->alive() and bolt.pushes { self->drag(victim, caster, false, bolt.pushes); }
     if victim->alive() and bolt.changes { self->change(victim); }
     if victim->alive() and bolt.banishes {
       self->told(victim, "message.magic.banished");
@@ -1108,16 +1128,15 @@ class Game {
   }
 
   // What hurls goes over a barrel and takes it along: the first one on
-  // its way rolls on, rules.combat.shove cells at the most, over bare
-  // floor with nothing and no one on it.
-  fun roll(self, actor, path) {
+  // its way rolls on, `far` cells at the most, over bare floor with
+  // nothing and no one on it.
+  fun roll(self, actor, path, far) {
     var from = [actor.x, actor.y];
     for cell in path {
       if self.level->tile(cell[0], cell[1]) != level.BARREL {
         from = cell;
         continue;
       }
-      var far = rules.combat.shove;
       var to = self->slide(rl.line(cell[0], cell[1], cell[0] + (cell[0] - from[0]) * far, cell[1] + (cell[1] - from[1]) * far)[1:], fun(x, y) {
         return if self.level->tile(x, y) != level.FLOOR or self->actorAt(x, y) != nil or self->itemAt(x, y) != nil or self.level.traps[terrain.index(self.level, x, y)] != nil { "before" } else { nil };
       });
@@ -1130,17 +1149,12 @@ class Game {
     }
   }
 
-  // Moves an actor along the line between it and another (or a cell,
-  // [x, y] by name): up to that one, or away from it, `far` steps at the
-  // most. It stops at
-  // what no one walks through and at whoever is in the way; hurled over
-  // the edge of a chasm, it falls.
-  fun drag(self, actor, other, toward, far = nil) {
-    if actor == other or (actor.x == other.x and actor.y == other.y) { return; }
-    if actor->under("weighted") {
-      self->told(actor, "message.magic.unmoved");
-      return;
-    }
+  // Where an actor would get to along the line between it and another (or
+  // a cell, [x, y] by name), nil if nowhere: up to that one, or away from
+  // it, `far` steps at the most. It stops at what no one walks through, at
+  // whoever is in the way, and over a chasm.
+  fun dragged(self, actor, other, toward, far = nil) {
+    if actor == other or (actor.x == other.x and actor.y == other.y) or actor->under("weighted") { return nil; }
     var cells = [];
     if toward {
       var line = rl.line(actor.x, actor.y, other.x, other.y);
@@ -1149,13 +1163,21 @@ class Game {
       var line = rl.line(actor.x, actor.y, actor.x + (actor.x - other.x) * far, actor.y + (actor.y - other.y) * far);
       cells = line[1:math.min(#line, far + 1)];
     }
-    var to = self->slide(cells, fun(x, y) {
+    return self->slide(cells, fun(x, y) {
       if self->actorAt(x, y) != nil { return "before"; }
       if self.level->tile(x, y) == level.CHASM { return "on"; }
       // (Deep water is no wall: whoever is hurled in is in it.)
       return if self.level->open(x, y, "swim") { nil } else { "before" };
     });
-    if to == nil { return; }
+  }
+
+  // Moves an actor so; hurled over the edge of a chasm, it falls.
+  fun drag(self, actor, other, toward, far = nil) {
+    var to = self->dragged(actor, other, toward, far);
+    if to == nil {
+      if actor->under("weighted") { self->told(actor, "message.magic.unmoved"); }
+      return;
+    }
     var over = self.level->tile(to[0], to[1]) == level.CHASM;
     if toward {
       self->told(actor, "message.magic.pull");
@@ -1242,6 +1264,7 @@ class Game {
     self->happen("throw", actor, [category = item.kind.category]);
     self->happen("flies", nil, [path = path, item = item, wait = 0]);
     var end = path[-1];
+    self->lure(actor, end);
     if hit != nil and runics.reflects(self, hit) {
       self->told(hit, "message.item.turned", [name = name]);
       self->place(item, end[0], end[1]);

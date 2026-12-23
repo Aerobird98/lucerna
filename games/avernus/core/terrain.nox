@@ -224,6 +224,25 @@ fun burns(tile) { return tile != nil and level.TILES[tile].ash != nil; }
 // carries lightning.
 fun watery(tile) { return tile == level.WATER or tile == level.DEEP; }
 
+// Whether the ground helps what one would cast or throw at another (a bolt
+// or an item's kind): fire where it burns or in gas that fire sets off,
+// lightning on the wet, and what hurls one off over an edge or into deep
+// water.
+fun helps(game, actor, target, what) {
+  var map = game.level;
+  var tile = map->tile(target.x, target.y);
+  if what.fire and not target.breed.fireproof {
+    var gas = map.gas[index(map, target.x, target.y)];
+    if burns(tile) or (gas != nil and (GASES[gas.kind].explodes or GASES[gas.kind].flares)) { return true; }
+  }
+  if what.shocks and target.breed.touch != "shock" and (watery(tile) or target->under("wet")) { return true; }
+  if what.pushes and not target->floats() {
+    var to = game->dragged(target, actor, false, what.pushes);
+    if to != nil and (map->tile(to[0], to[1]) == level.CHASM or (map->tile(to[0], to[1]) == level.DEEP and not target->swims())) { return true; }
+  }
+  return false;
+}
+
 // Sets a cell alight, if it can burn: grass and wood burn longer.
 fun ignite(game, x, y) {
   var map = game.level;
@@ -724,6 +743,6 @@ fun describe(game, x, y) {
 return [
   wary = wary, heedful = heedful, shunned = shunned, way = way,
   scorch = scorch, touched = touched, wash = wash, corrode = corrode, blaze = blaze, conduct = conduct, spark = spark, discharge = discharge,
-  GASES = GASES, TRAPS = TRAPS, CASKS = CASKS, lay = lay, spring = spring, scented = scented, trip = trip, index = index, harmful = harmful, release = release, burns = burns, watery = watery, explode = explode, burn = burn, ignite = ignite, burst = burst, catch = catch, engulf = engulf,
+  GASES = GASES, TRAPS = TRAPS, CASKS = CASKS, lay = lay, spring = spring, scented = scented, trip = trip, index = index, harmful = harmful, release = release, burns = burns, helps = helps, watery = watery, explode = explode, burn = burn, ignite = ignite, burst = burst, catch = catch, engulf = engulf,
   update = update, lights = lights, describe = describe, bled = bled
 ];

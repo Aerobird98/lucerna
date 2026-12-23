@@ -6,6 +6,7 @@ import core.actions;
 import core.autopilot;
 import core.level;
 import core.monsters;
+import core.tactics;
 import core.terrain;
 import rl;
 
@@ -142,4 +143,81 @@ fun testABlowPastACornerOfWater() {
   step.careful = true;
   var gone = step->perform(game, hero);
   assert(gone.instead != nil, "a blow past a corner of water is refused: %(gone)");
+}
+
+// The ground counts in what is cast or thrown: lightning at the wet, fire
+// at what burns, a shove at an edge, every time, before anything else.
+fun testTheGroundChoosesWhatIsCast() {
+  var game = play.unwatched(5, nil);
+  var hero = game.hero;
+  var map = game.level;
+  var step = if hero.x * 2 < map.width { 1 } else { -1 };
+  game.monsters = [];
+  var troll = monsters.Monster(monsters.BREEDS.troll, hero.x + step * 4, hero.y);
+  troll.pack = [troll];
+  troll.target = [hero.x, hero.y];
+  game.monsters->push(troll);
+  hero.backpack = [];
+  for key in ["poisonstaff", "firestaff", "lightningstaff", "repelwand"] {
+    hero.backpack->push(items.Item(key));
+    hero.backpack[-1].charges = 3;
+    hero.lore->learn(key);
+  }
+  for at in level.around(hero.x, hero.y, 5) { map->setTile(at[0], at[1], level.FLOOR); }
+  var chosen = fun() {
+    var action = tactics.shoot(game, hero, troll, [], rl.rng(1));
+    return if action != nil and action.item != nil { action.item.key } else { nil };
+  };
+  map->setTile(troll.x, troll.y, level.GRASS);
+  assert(chosen() == "firestaff", "fire is not cast at one in the grass");
+  map->setTile(troll.x, troll.y, level.WATER);
+  assert(chosen() == "lightningstaff", "lightning is not cast at one in water");
+  map->setTile(troll.x, troll.y, level.FLOOR);
+  map->setTile(troll.x + step, troll.y, level.CHASM);
+  assert(chosen() == "repelwand", "one at the edge is not shoved over it");
+}
+
+// One asleep that a corner hides on the way is gone for all the same: a
+// step that loses sight of it is not taken back.
+fun testOneAsleepIsNotForgottenBehindACorner() {
+  var game = play.unwatched(5, nil);
+  var hero = game.hero;
+  var map = game.level;
+  for at in level.around(hero.x, hero.y, 5) { map->setTile(at[0], at[1], level.FLOOR); }
+  var step = if hero.x * 2 < map.width { 1 } else { -1 };
+  var rat = monsters.Monster(monsters.BREEDS.rat, hero.x + step * 4, hero.y);
+  rat.pack = [rat];
+  rat.asleep = true;
+  game.monsters = [rat];
+  game.items = [];
+  game->look();
+  var auto = autopilot.Auto();
+  auto->next(game);
+  assert(auto.doing == "striking one asleep", "one asleep is left alone: %(auto.doing)");
+  for dy in range(-1, 2) { map->setTile(hero.x + step * 2, hero.y + dy, level.WALL); }
+  game->look();
+  assert(not game->sees(rat), "the wall hides nothing");
+  assert(auto->next(game) != nil and auto.doing == "following", "one asleep is forgotten behind a corner: %(auto.doing)");
+}
+
+// On a bank with deep water all around it the autopilot searches first,
+// and then swims to where it cannot walk.
+fun testItSwimsAcrossWhenItCannotWalkOn() {
+  var game = play.unwatched(5, nil);
+  var hero = game.hero;
+  var map = game.level;
+  for at in level.around(hero.x, hero.y, 5) {
+    var far = level.steps(hero.x, hero.y, at[0], at[1]);
+    map->setTile(at[0], at[1], if far == 5 { level.WALL } else if far in [2, 3] { level.DEEP } else { level.FLOOR });
+  }
+  game.monsters = [];
+  game.items = [];
+  game->look();
+  var from = [hero.x, hero.y];
+  for i in range(400) {
+    if hero.pilot == nil { game->auto(); }
+    game->step(10, true);
+    if level.steps(from[0], from[1], hero.x, hero.y) == 4 { return; }
+  }
+  assert(false, "it stays on its bank: %(hero.pilot.doing) at %(hero.x - from[0]), %(hero.y - from[1])");
 }

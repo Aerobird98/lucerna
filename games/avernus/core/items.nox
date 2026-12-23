@@ -341,7 +341,8 @@ texts.dress(KINDS, "item");
 // around; negates: it ends every condition of whom it hits; gas and
 // volume: a cloud of it bursts out where the bolt ends; blinks: it harms
 // no one, and carries its caster as far as the way is free. pulls and
-// pushes: whom it hits goes along its line, up to the caster or on away;
+// pushes: whom it hits goes along its line, up to the caster or on away
+// (as many steps as `pushes` says);
 // banishes: down to the next level; changes: into another kind of monster.
 // shocks: it is lightning, which water carries on and the wet feel more
 // (Game.harm and terrain.conduct), and swamp gas explodes at (terrain.spark).
@@ -360,7 +361,7 @@ def BOLTS = [
   smoke = [gas = "smoke", volume = rules.terrain.boltGas],
   blink = [blinks = true],
   beckon = [pulls = true],
-  repel = [pushes = true],
+  repel = [pushes = rules.combat.shove],
   banish = [banishes = true],
   polymorph = [changes = true]
 ];
@@ -721,6 +722,7 @@ fun staffOf(actor) {
 // gas it lets out alike (rules.items.staffPower for every level above
 // the one staffs are found at).
 fun boltOf(item) {
+  if item.kind.bolt == nil { return nil; }
   var bolt = BOLTS[item.kind.bolt];
   if item.kind.category != "staff" { return bolt; }
   var times = 1 + rules.items.staffPower * (item.enchant - rules.items.staff);
@@ -883,8 +885,8 @@ fun booster(actor) {
 // potion of fire, or what casts it.
 fun kindler(actor) {
   for item in actor.backpack {
-    var bolt = if item.kind.bolt != nil and not item.kind.around { BOLTS[item.kind.bolt] } else { nil };
-    if (item.kind.category == "potion" and item.kind.fire) or (bolt != nil and bolt.fire) {
+    var bolt = boltOf(item);
+    if (item.kind.category == "potion" and item.kind.fire) or (bolt != nil and bolt.fire and not item.kind.around) {
       if actor.lore->knows(item.key) and charged(item) { return item; }
     }
   }
@@ -901,13 +903,18 @@ fun untried(actor) {
   return nil;
 }
 
-// What an actor would throw or cast at an enemy, if anything: a potion or
-// scroll it knows does harm, else a weapon made to be thrown, else one it
-// does not hold.
+// What does harm to an enemy afar, as an actor knows: what it may throw or
+// cast at one.
+fun harmful(actor) {
+  return for item in actor.backpack { if item.kind.harmful and actor.lore->knows(item.key) and charged(item) { item } };
+}
+
+// What an actor would throw or cast at an enemy, if anything: what it
+// knows does harm, else a weapon made to be thrown, else one it does not
+// hold.
 fun missile(actor) {
-  for item in actor.backpack {
-    if item.kind.harmful and actor.lore->knows(item.key) and charged(item) { return item; }
-  }
+  var known = harmful(actor);
+  if #known > 0 { return known[0]; }
   for item in actor.backpack {
     if item.kind.thrown != nil and item != actor.weapon { return item; }
   }
@@ -987,7 +994,7 @@ fun random(dice, depth, kinds, only = nil) {
 }
 
 return [
-  against = against, breakerOf = breakerOf, CATEGORIES = CATEGORIES, KINDS = KINDS, COLOURS = COLOURS, GEMS = GEMS, WOODS = WOODS, METALS = METALS, Item = Item, Lore = Lore, random = random, purify = purify, keyOf = keyOf, choose = choose, gamble = gamble, prize = prize, missile = missile,
+  against = against, breakerOf = breakerOf, CATEGORIES = CATEGORIES, KINDS = KINDS, COLOURS = COLOURS, GEMS = GEMS, WOODS = WOODS, METALS = METALS, Item = Item, Lore = Lore, random = random, purify = purify, keyOf = keyOf, choose = choose, gamble = gamble, prize = prize, harmful = harmful, missile = missile,
   BOLTS = BOLTS, boltOf = boltOf, staffOf = staffOf, getaways = getaways, timely = timely, booster = booster, kindler = kindler, untried = untried, recharge = recharge, target = target, inUse = inUse, weightOf = weightOf, stacks = stacks, carried = carried,
   fits = fits, loaded = loaded, shotOf = shotOf, thrownOf = thrownOf,
   canCarry = canCarry, burdens = burdens, immobile = immobile, damageOf = damageOf, accuracyOf = accuracyOf, armourOf = armourOf

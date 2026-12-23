@@ -115,16 +115,11 @@ fun tinder(game, actor) {
   return false;
 }
 
-// Now and then (one time in two), a throw or a bolt at an enemy two or
-// more steps away, when nothing is in the way and no friend would be
-// splashed.
-fun shoot(game, actor, enemy, friends, dice) {
-  if not throws(actor) or not dice->chance(rules.monsters.throws) { return nil; }
-  var item = items.untried(actor) or items.missile(actor);
-  if item == nil or not game->clearShot(actor, enemy.x, enemy.y) { return nil; }
-  if level.steps(enemy.x, enemy.y, actor.x, actor.y) < 2 { return nil; }
+// A throw or a bolt of an item at an enemy, or nil if it does not reach
+// that far or would come back on the actor or on a friend.
+fun loose(game, actor, enemy, friends, item) {
   var gap = level.steps(enemy.x, enemy.y, actor.x, actor.y);
-  var bolt = if item.kind.bolt != nil { items.BOLTS[item.kind.bolt] } else { nil };
+  var bolt = items.boltOf(item);
   if bolt != nil and bolt.reach != nil and gap > bolt.reach { return nil; }
   // How far around the enemy it would catch a friend: a potion and what
   // bursts splash, and lightning leaps on.
@@ -136,8 +131,23 @@ fun shoot(game, actor, enemy, friends, dice) {
   for friend in friends {
     if friend != actor and friend->alive() and math.abs(friend.x - enemy.x) <= wide and math.abs(friend.y - enemy.y) <= wide { return nil; }
   }
-  if item.kind.bolt != nil { return actions.Use(item, [enemy.x, enemy.y]); }
+  if bolt != nil { return actions.Use(item, [enemy.x, enemy.y]); }
   return actions.Throw(item, enemy.x, enemy.y);
+}
+
+// A shot at an enemy two or more steps away with nothing in the way: what
+// the ground helps whenever there is such a thing, and else one time in
+// two.
+fun shoot(game, actor, enemy, friends, dice) {
+  if not throws(actor) or level.steps(enemy.x, enemy.y, actor.x, actor.y) < 2 or not game->clearShot(actor, enemy.x, enemy.y) { return nil; }
+  for item in items.harmful(actor) {
+    if not terrain.helps(game, actor, enemy, items.boltOf(item) or item.kind) { continue; }
+    var shot = loose(game, actor, enemy, friends, item);
+    if shot != nil { return shot; }
+  }
+  if not dice->chance(rules.monsters.throws) { return nil; }
+  var item = items.untried(actor) or items.missile(actor);
+  return if item != nil { loose(game, actor, enemy, friends, item) } else { nil };
 }
 
 // The step toward the nearest dry cell for one in deep water that does
@@ -216,4 +226,4 @@ fun attack(game, actor, enemy, toEnemy, friends, dice) {
   return actions.Rest();
 }
 
-return [next = next, downhill = downhill, safety = safety, outrun = outrun, tinder = tinder, openAround = openAround, stand = stand, slip = slip, attack = attack, ashore = ashore];
+return [next = next, downhill = downhill, safety = safety, outrun = outrun, tinder = tinder, openAround = openAround, stand = stand, slip = slip, shoot = shoot, attack = attack, ashore = ashore];
