@@ -133,18 +133,12 @@ def KINDS = [hero = [key = "hero", flesh = true, throws = true, carries = true, 
 
 // The action a command stands for: [name, values...]; nil if it does not
 // fit the game.
+// Every action the hero may be ordered to do writes itself as its command
+// (`command`), and is made again of it here (READS).
+def READS = actions.READS .. moves.READS;
 fun order(command, hero) {
   if COMMANDS[command[0]] == nil or PILOTS[command[0]] != nil or #command != #COMMANDS[command[0]] + 1 { return nil; }
-  if command[0] == "move" { return moves.Make(command[1], command[2], command[3]); }
-  if command[0] == "slot" { return moves.Slot(command[1], command[2]); }
-  return actions.load(command, hero);
-}
-
-// And the command of an action, as it is recorded.
-fun commandOf(action, hero) {
-  if action is moves.Make { return ["move", action.key, action.x, action.y]; }
-  if action is moves.Slot { return ["slot", action.key, action.instead]; }
-  return actions.save(action, hero) or ["rest"];
+  return READS[command[0]](command, hero);
 }
 
 // The hero acts on orders: a key, or what the autopilot gives.
@@ -251,4 +245,4 @@ class Hero is stats.Actor {
 
 }
 
-return [KINDS = KINDS, COMMANDS = COMMANDS, PILOTS = PILOTS, order = order, commandOf = commandOf, Hero = Hero];
+return [KINDS = KINDS, COMMANDS = COMMANDS, PILOTS = PILOTS, order = order, Hero = Hero];

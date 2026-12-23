@@ -36,12 +36,43 @@ fun chance(item, strength) {
   return 1 - (1 - p) ** (enchant * m);
 }
 
+// What the runics of a weapon do when its blow lands that is more than
+// a condition or fire (those are in their data, magic.SUFFIXES): one
+// function for each, by its key there (the Type Object pattern's
+// behaviour half, as effects.EFFECTS is for the kinds of items). Given
+// the game, the weapon, who struck and whom, it says whether it worked.
+def HITS = [
+  speed = fun(game, item, attacker, target) {
+    if not game.dice->chance(chance(item, attacker.strength)) { return false; }
+    attacker.energy += turn.COST;
+    game->told(attacker, "message.runic.speed", [=]);
+    return true;
+  },
+  quietus = fun(game, item, attacker, target) {
+    if not game.dice->chance(chance(item, attacker.strength)) { return false; }
+    game->told(target, "message.runic.slay", [=]);
+    target->hurt(game, target.hp, attacker);
+    return true;
+  },
+  slaying = fun(game, item, attacker, target) {
+    if target.breed.key != item.slays { return false; }
+    game->told(target, "message.runic.slain", [=]);
+    target->hurt(game, target.hp, attacker);
+    return true;
+  },
+  mercy = fun(game, item, attacker, target) {
+    if not game.dice->chance(BAD_CHANCE) { return false; }
+    game->befall(target, [heal = math.floor(target.maxHp * rules.items.mercy)]);
+    return true;
+  },
+  plenty = fun(game, item, attacker, target) { return not target->heroic() and game.dice->chance(BAD_CHANCE) and game->clone(target); }
+];
+
 // hit(game, attacker, target, with): after a blow lands, for the runics
 // of the attacker's weapon, or of what it shot with.
 // with: the weapon the blow was struck with, if not the one in the
 // attacker's hand (a shot); nil for that one.
 fun hit(game, attacker, target, with) {
-  var dice = game.dice;
   var all = runicsOf(attacker, "hit");
   if with != nil { all = if with.suffix != nil and magic.SUFFIXES[with.suffix].runic == "hit" { [with] } else { [] }; }
   for item in all {
@@ -50,42 +81,12 @@ fun hit(game, attacker, target, with) {
     var worked = false;
     // The runics that leave a condition or fire say which in their data.
     var data = magic.SUFFIXES[item.suffix];
-    if (data.gives != nil or data.fire == true) and dice->chance(chance(item, attacker.strength)) {
+    if (data.gives != nil or data.fire == true) and game.dice->chance(chance(item, attacker.strength)) {
       game->befall(target, data);
       worked = true;
     }
-    match item.suffix {
-      "speed" {
-        if dice->chance(chance(item, attacker.strength)) {
-          attacker.energy += turn.COST;
-          game->told(attacker, "message.runic.speed", [=]);
-          worked = true;
-        }
-      }
-      "quietus" {
-        if dice->chance(chance(item, attacker.strength)) {
-          game->told(target, "message.runic.slay", [=]);
-          target->hurt(game, target.hp, attacker);
-          worked = true;
-        }
-      }
-      "slaying" {
-        if target.breed.key == item.slays {
-          game->told(target, "message.runic.slain", [=]);
-          target->hurt(game, target.hp, attacker);
-          worked = true;
-        }
-      }
-      "mercy" {
-        if dice->chance(BAD_CHANCE) {
-          game->befall(target, [heal = math.floor(target.maxHp * rules.items.mercy)]);
-          worked = true;
-        }
-      }
-      "plenty" {
-        if not target->heroic() and dice->chance(BAD_CHANCE) { worked = game->clone(target); }
-      }
-    }
+    var works = HITS[item.suffix];
+    if works != nil and works(game, item, attacker, target) { worked = true; }
     if worked {
       game->happen("works", attacker, [suffix = item.suffix]);
       game->reveal(attacker, item);
@@ -101,65 +102,57 @@ fun enemiesNear(game, actor) {
   return for hero in game.heroes { if near(hero) { hero } };
 }
 
+// What the runics of armour and rings do before a blow lands on their
+// wearer, each by its key in magic.SUFFIXES (as HITS). Given the game,
+// the item, who wears it, who strikes and the damage of the blow, it
+// gives the damage left, or nil if it did not work.
+def HURTS = [
+  immunity = fun(game, item, defender, attacker, damage) { return if attacker.breed.key == item.slays { 0 } else { nil }; },
+  absorption = fun(game, item, defender, attacker, damage) {
+    var absorbed = math.min(damage, game.dice->int(0, math.max(0, item.enchant)));
+    return if absorbed > 0 { damage - absorbed } else { nil };
+  },
+  mutuality = fun(game, item, defender, attacker, damage) {
+    var others = for enemy in enemiesNear(game, defender) { if enemy != attacker { enemy } };
+    others = others[:math.max(0, item.enchant)];
+    if #others == 0 or damage <= 1 { return nil; }
+    var share = damage \ (#others + 1);
+    for other in others { other->hurt(game, share, defender); }
+    return if share > 0 { damage - share * #others } else { nil };
+  },
+  reprisal = fun(game, item, defender, attacker, damage) {
+    var enchant = math.max(0, item.enchant);
+    if enchant <= 0 or level.steps(defender.x, defender.y, attacker.x, attacker.y) > 1 { return nil; }
+    attacker->hurt(game, math.max(1, math.round(damage * enchant / rules.items.thorns)), defender);
+    game->told(attacker, "message.runic.reflect", [=]);
+    return damage;
+  },
+  vulnerability = fun(game, item, defender, attacker, damage) { return damage; },  // See exposed.
+  immolation = fun(game, item, defender, attacker, damage) {
+    if not game.dice->chance(BAD_CHANCE) { return nil; }
+    game->told(defender, "message.runic.burn", [name = texts.name(item.kind)]);
+    game->burst(defender.x, defender.y);
+    return damage;
+  },
+  burden = fun(game, item, defender, attacker, damage) {
+    if not game.dice->chance(rules.items.burden) { return nil; }
+    item.strength += 1;
+    stats.refresh(defender);
+    game->told(defender, "message.runic.burden", [name = texts.name(item.kind)]);
+    return damage;
+  }
+];
+
 // hurt(game, defender, attacker, damage): before a blow lands, for the
 // runics of the defender's armour and rings; gives the damage left.
 fun hurt(game, defender, attacker, damage) {
-  var dice = game.dice;
   for item in runicsOf(defender, "hurt") {
-    var enchant = math.max(0, item.enchant);
-    var worked = false;
-    match item.suffix {
-      "immunity" {
-        if attacker.breed.key == item.slays {
-          damage = 0;
-          worked = true;
-        }
-      }
-      "absorption" {
-        var absorbed = math.min(damage, dice->int(0, enchant));
-        if absorbed > 0 {
-          damage -= absorbed;
-          worked = true;
-        }
-      }
-      "mutuality" {
-        var others = for enemy in enemiesNear(game, defender) { if enemy != attacker { enemy } };
-        others = others[:enchant];
-        if #others > 0 and damage > 1 {
-          var share = damage \ (#others + 1);
-          for other in others { other->hurt(game, share, defender); }
-          damage -= share * #others;
-          worked = share > 0;
-        }
-      }
-      "reprisal" {
-        if enchant > 0 and level.steps(defender.x, defender.y, attacker.x, attacker.y) <= 1 {
-          attacker->hurt(game, math.max(1, math.round(damage * enchant / rules.items.thorns)), defender);
-          game->told(attacker, "message.runic.reflect", [=]);
-          worked = true;
-        }
-      }
-      "vulnerability" { worked = true; }  // See exposed.
-      "immolation" {
-        if dice->chance(BAD_CHANCE) {
-          game->told(defender, "message.runic.burn", [name = texts.name(item.kind)]);
-          game->burst(defender.x, defender.y);
-          worked = true;
-        }
-      }
-      "burden" {
-        if dice->chance(rules.items.burden) {
-          item.strength += 1;
-          stats.refresh(defender);
-          game->told(defender, "message.runic.burden", [name = texts.name(item.kind)]);
-          worked = true;
-        }
-      }
-    }
-    if worked {
-      game->happen("works", defender, [suffix = item.suffix]);
-      game->reveal(defender, item);
-    }
+    var works = HURTS[item.suffix];
+    var left = if works != nil { works(game, item, defender, attacker, damage) } else { nil };
+    if left == nil { continue; }
+    damage = left;
+    game->happen("works", defender, [suffix = item.suffix]);
+    game->reveal(defender, item);
   }
   return damage;
 }

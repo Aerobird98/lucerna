@@ -278,6 +278,7 @@ class Slot {
     self.key = key;
     self.instead = instead;
   }
+  fun command(self, actor) { return ["slot", self.key, self.instead]; }
   fun perform(self, game, actor) {
     var move = MOVES[self.key];
     if move == nil or not (self.key in actor.moves) { return turn.fail(texts.line("message.move.unknown", [=])); }
@@ -340,6 +341,7 @@ class Make {
     self.x = x;
     self.y = y;
   }
+  fun command(self, actor) { return ["move", self.key, self.x, self.y]; }
   fun perform(self, game, actor) {
     var move = MOVES[self.key];
     if self.key == nil { return turn.fail(texts.line("message.move.emptySlot", [=])); }
@@ -450,7 +452,11 @@ fun hit(game, attacker, target) {
 // What an actor's moves are, in words, for its description.
 fun about(actor) { return texts.chain(for key in actor.slots { texts.word(MOVES[key], "about") }); }
 
+// The two the hero may be ordered to do, made again of their commands
+// (as actions.READS).
+def READS = [move = fun(saved, actor) { return Make(saved[1], saved[2], saved[3]); }, slot = fun(saved, actor) { return Slot(saved[1], saved[2]); }];
+
 return [
   MOVES = MOVES, SLOTS = SLOTS, Make = Make, choose = choose, hit = hit, about = about,
-  ready = ready, Slot = Slot, better = better, learns = learns
+  ready = ready, Slot = Slot, better = better, learns = learns, READS = READS
 ];

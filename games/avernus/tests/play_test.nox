@@ -9,6 +9,7 @@ import core.stats;
 import core.level;
 import core.monsters;
 import core.actions;
+import core.moves;
 import rl;
 import core.rules;
 import core.texts;
@@ -374,15 +375,16 @@ fun testACommandIsTheActionAndBack() {
   var item = hero.backpack[0];
   var all = [
     actions.Walk(1, 0), actions.Rest(), actions.Search(2), actions.Descend(), actions.Drop(item), actions.Throw(item, 3, 4),
-    actions.Use(item, nil), actions.Use(item, [3, 4]), actions.Use(item, item)
+    actions.Use(item, nil), actions.Use(item, [3, 4]), actions.Use(item, item), actions.OpenDoor(3, 4), moves.Make("lunge", 3, 4),
+    moves.Slot("lunge", nil)
   ];
   for action in all {
-    var command = player.commandOf(action, hero);
+    var command = action->command(hero);
     assert(player.COMMANDS[command[0]] != nil, "no such command: %(command[0])");
     assert(#command == #player.COMMANDS[command[0]] + 1, "%(command[0]) has other values than it says");
     var again = player.order(command, hero);
     assert(again != nil, "%(command[0]) makes no action");
-    assert("%(player.commandOf(again, hero))" == "%(command)", "%(command[0]) came back another");
+    assert("%(again->command(hero))" == "%(command)", "%(command[0]) came back another");
   }
 }
 
@@ -394,6 +396,20 @@ fun testTheHeroObeysOnlyWhatFits() {
   assert(not hero->obey("drop", [99]), "a thing not in the pack was dropped");
   assert(hero->obey("walk", [1, 0, false]), "a step was refused");
   assert(hero.control.order is actions.Walk, "the order is not the step");
+}
+
+fun testOnlyAClosedDoorBesideTheHeroOpens() {
+  var game = play.unwatched(5, nil);
+  var hero = game.hero;
+  var x = hero.x + 1;
+  game.level->setTile(x, hero.y, level.WALL);
+  assert(not actions.OpenDoor(x, hero.y)->perform(game, hero).ok and game.level->tile(x, hero.y) == level.WALL, "a wall opened as a door");
+  game.level->setTile(x, hero.y, level.SECRET_DOOR);
+  assert(not actions.OpenDoor(x, hero.y)->perform(game, hero).ok, "the hero opened a door it takes for a wall");
+  game.level->setTile(x + 2, hero.y, level.DOOR);
+  assert(not actions.OpenDoor(x + 2, hero.y)->perform(game, hero).ok, "a door three steps away opened");
+  game.level->setTile(x, hero.y, level.DOOR);
+  assert(actions.OpenDoor(x, hero.y)->perform(game, hero).ok and game.level->tile(x, hero.y) == level.OPEN_DOOR, "the door beside the hero stayed shut");
 }
 
 fun testWhatCannotBeDoneSaysWhy() {

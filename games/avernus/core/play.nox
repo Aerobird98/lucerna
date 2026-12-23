@@ -6,6 +6,7 @@
 import math;
 import rl;
 import turn;
+import core.actions;
 import core.level;
 import core.lights;
 import core.log;
@@ -35,7 +36,7 @@ def FAMILIAR = rules.combat.familiar;       // Turns of use until a weapon or ar
 def THROW_RANGE = rules.combat.throwRange;  // How far, in steps, an item flies,
 def FLIGHT = rules.pace.flight;             // and how many seconds each step takes.
 def STEP_TIME = rules.pace.step;            // Seconds between two steps of the autopilot.
-def VERSION = "0.199.4";                    // A game saved by another version is not
+def VERSION = "0.199.5";                    // A game saved by another version is not
 // played again: the same actions may not do the
 // same there.
 def SAVE_EVERY = rules.pace.saveEvery;  // Actions between two saves, besides on quitting.
@@ -49,6 +50,7 @@ def SPILL = rules.terrain.spill;        // How much gas a potion lets out.
 // monster in a snapshot still points at its breed itself. A table added
 // to a module goes here too; the round-trip test finds one left out.
 def TABLES = [
+  "actions.READS" = actions.READS,
   "effects.EFFECTS" = effects.EFFECTS,
   "events.COUNTS" = events.COUNTS,
   "items.BOLTS" = items.BOLTS,
@@ -70,6 +72,7 @@ def TABLES = [
   "magic.SUFFIXES" = magic.SUFFIXES,
   "monsters.BREEDS" = monsters.BREEDS,
   "moves.MOVES" = moves.MOVES,
+  "moves.READS" = moves.READS,
   "player.KINDS" = player.KINDS,
   "stats.CONDITIONS" = stats.CONDITIONS,
   "terrain.CASKS" = terrain.CASKS,
@@ -130,7 +133,7 @@ class Game {
   // knows (session.nox).
   var seed;
   var start;          // How it began, if not as usual (see init).
-  var record = [];    // The hero's actions so far (actions.save).
+  var record = [];    // The hero's actions so far, as commands (actions.nox).
   var next = 0;       // How many they are: the number of the next.
   var replay;         // Actions to play again from there, or nil.
   var tally = [=];    // How often what came up (events.COUNTS), for the deeds, the numbers and to measure by,
@@ -1679,7 +1682,7 @@ class Game {
   // is one more of the game's.
   fun recorded(self, action) {
     self->happen("acts", nil, [at = self.next]);
-    self.record->push(player.commandOf(action, self.hero));
+    self.record->push(action->command(self.hero));
     self.next += 1;
     if self.replay == nil and #self.record % SAVE_EVERY == 0 { self->save(); }
   }
