@@ -48,10 +48,10 @@ fun testAGameWatchedAgainEndsWhereItWas() {
   var was = state(table.game);
   var first = table.game;
   table->watchReplay();
-  assert(table.game != first and table.game.watching and not table->mine(), "the replay is not another game, only watched");
+  assert(table.game != first and table->state().watching and not table->mine(), "the replay is not another game, only watched");
   table->toEnd();
   for i in range(200) {
-    if table.game.seek == nil { break; }
+    if table.seek == nil { break; }
     table->advance(0.016);
   }
   assert(table->replayDone(), "the replay did not get to its end");
@@ -63,13 +63,13 @@ fun testAReplaySeeksToAnAction() {
   table->watchReplay();
   table->seekTo(2);
   for i in range(200) {
-    if table.game.seek == nil { break; }
+    if table.seek == nil { break; }
     table->advance(0.016);
   }
   assert(table->replaying().next == 2 and table->replaying().all == 5, "at %(table->replaying().next) of %(table->replaying().all)");
   table->step(-1);
   for i in range(200) {
-    if table.game.seek == nil { break; }
+    if table.seek == nil { break; }
     table->advance(0.016);
   }
   assert(table->replaying().next == 1, "a step back went to %(table->replaying().next)");
@@ -111,7 +111,7 @@ fun testAGameLeftStandsStill() {
   var watched = played(3);
   watched->watchReplay();
   watched->still();
-  assert(watched.game.watching, "a replay left was no replay any more");
+  assert(watched->state().watching, "a replay left was no replay any more");
 }
 
 fun testWhatHappensIsToldOnlyOfTheGamePlayed() {

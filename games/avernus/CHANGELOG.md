@@ -4,6 +4,12 @@ What changed in Avernus in each version of Lucerna, newest first.
 The game has the engine's version ([CONTRIBUTING.md](../../CONTRIBUTING.md#version-numbers)).
 What changed up to 0.199.0 is in [Lucerna's changelog](../../CHANGELOG.md).
 
+## 0.199.3 (2026-12-23)
+
+- A game holds its rules and the hero's actions; how it is watched, taken up or played again is the session's.
+- A replay stepped back keeps no copy of the game from after that step.
+- A game saved by an older version is not taken up.
+
 ## 0.199.2 (2026-12-23)
 
 - Who listens to what happens in a game listens to that game, not to every game there is: its own rules first, then those that joined it.

@@ -58,16 +58,15 @@ fun faults(game) {
     }
   }
   // A game played again has its actions, and is not past their end.
-  if (game.watching or game.restoring) and game.replay == nil { found->push("a game played again has no actions"); }
   if game.replay != nil and game.next > #game.replay { found->push("action %(game.next) of %(#game.replay)"); }
-  if #game.record != game->action() and game.replay == nil { found->push("%(#game.record) actions recorded, at %(game->action())"); }
+  if #game.record != game.next { found->push("%(#game.record) actions recorded, at %(game.next)"); }
   return found;
 }
 
 // Fails with the faults of a game, if it has any.
 fun check(game) {
   var found = faults(game);
-  if #found > 0 { error("broken in seed %(game.seed), action %(game->action()): " .. found->join("; ")); }
+  if #found > 0 { error("broken in seed %(game.seed), action %(game.next): " .. found->join("; ")); }
 }
 
 return [faults = faults, check = check];

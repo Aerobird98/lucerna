@@ -48,14 +48,11 @@ fun played(seed, at) {
 // Plays a game again to the end of the actions.
 fun replayed(game, actions) {
   game.replay = actions;
-  game.restoring = true;
-  game.simulated = true;
   for {
     if game.replay == nil or game.over or game.won or (game.next >= #game.replay and game.loop->waiting()) { break; }
     game->step(10, true);
   }
-  // Done, as a restored game is (see update in main.nox).
-  game.restoring = false;
+  // Done, as a restored game is (see Session.advance).
   game.replay = nil;
   return game;
 }
