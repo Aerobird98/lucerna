@@ -3,3 +3,10 @@
 What changed in Avernus in each version of Lucerna, newest first.
 The game has the engine's version ([CONTRIBUTING.md](../../CONTRIBUTING.md#version-numbers)).
 What changed up to 0.199.0 is in [Lucerna's changelog](../../CHANGELOG.md).
+
+## 0.199.1 (2026-12-23)
+
+- A hero that stands still sees the world change: the light and its sight are made anew after its every action and every round, not only when it steps.
+- The autopilot of a hero that floats strikes an enemy standing in deep water; it took the blow for a step out over the water, and stopped.
+- A measured game whose pilot takes no turn any more is given up, so that a measure always ends.
+- A game saved by an older version is not taken up.

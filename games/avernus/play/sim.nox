@@ -13,6 +13,7 @@ import core.texts;
 // plays them as fast as it can, writes "avernus.report" (the numbers, as
 // JSON) and "avernus.report.txt" (the same to read), and closes.
 def DEFAULTS = [games = 100, seed = 1, turns = 20000];
+def IDLE = 1000;  // Actions of the pilot in a row that take no turn before a game is given up.
 
 // What a run is to play, from the text of the file; nil if there is none.
 fun plan(text) {
@@ -20,7 +21,7 @@ fun plan(text) {
   var asked = nil;
   try { asked = json.decode(text); } else e { asked = nil; }
   if type(asked) != "map" { return nil; }
-  var run = [played = [], start = if type(asked.start) == "map" { asked.start } else { nil }];
+  var run = [played = [], start = if type(asked.start) == "map" { asked.start } else { nil }, idle = 0, last = -1];
   for key, value in DEFAULTS { run[key] = if type(asked[key]) == "number" { math.max(1, math.floor(asked[key])) } else { value }; }
   return run;
 }
@@ -52,7 +53,11 @@ fun record(run, game) {
 fun frame(run, session, actions) {
   var game = session.game;
   for i in range(actions) {
-    if game.over or game.won or game.hero.turns >= run.turns {
+    // (A pilot that does nothing would never use the game's turns up:
+    // after so many actions with no turn the game is given up too.)
+    run.idle = if game.hero.turns == run.last { run.idle + 1 } else { 0 };
+    run.last = game.hero.turns;
+    if game.over or game.won or game.hero.turns >= run.turns or run.idle > IDLE {
       record(run, game);
       if done(run) { return true; }
       game = session->unwatched(seed(run), run.start);
