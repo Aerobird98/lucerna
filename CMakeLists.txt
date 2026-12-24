@@ -196,7 +196,7 @@ if(LUCERNA_BUILD_APP)
 endif()
 
 if(LUCERNA_FUZZ)
-    foreach(reader pack proof picture)
+    foreach(reader pack proof picture model)
         string(TOUPPER ${reader} upper)
         add_executable(fuzz_${reader} tests/fuzz/fuzz.cpp)
         target_compile_definitions(fuzz_${reader} PRIVATE LUCERNA_FUZZ_${upper})

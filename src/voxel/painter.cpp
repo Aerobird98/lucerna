@@ -20,6 +20,9 @@ constexpr int kReach = 20;
 // The sides toward which the three faces look.
 constexpr int kToward[3][3] = {{0, 0, 1}, {0, 1, 0}, {1, 0, 0}};
 
+// A place in a list, worked out of whole numbers.
+std::size_t place(int index) { return static_cast<std::size_t>(index); }
+
 int brightness(int r, int g, int b) { return (r * 77 + g * 151 + b * 28) >> 8; }
 
 // The pixels of the three faces of a voxel, from the top corner of its top
@@ -70,17 +73,17 @@ Stamp stampOf(int scale, bool half) {
 Painter::Sprite Painter::draw(const Model &model, int frame, int turn) const {
     constexpr int kHigh = 64;
     constexpr int kSide = kCellVoxels;
-    auto place = [](int x, int y, int z) { return static_cast<std::size_t>((z * kSide + y) * kSide + x); };
+    auto spot = [](int x, int y, int z) { return place((z * kSide + y) * kSide + x); };
     // 0 for nothing, else the colour's number; and the voxels turned.
     std::vector<std::uint8_t> body(static_cast<std::size_t>(kSide) * kSide * kHigh, 0);
     std::vector<Voxel> voxels = model.voxels(frame);
     for (Voxel &voxel : voxels) {
         for (int i = 0; i < turn; i++) voxel = {static_cast<std::uint8_t>(kSide - 1 - voxel.y), voxel.x, voxel.z, voxel.color};
-        body[place(voxel.x, voxel.y, voxel.z)] = voxel.color;
+        body[spot(voxel.x, voxel.y, voxel.z)] = voxel.color;
     }
     auto at = [&](int x, int y, int z) -> int {
         if (x < 0 || y < 0 || z < 0 || x >= kSide || y >= kSide || z >= kHigh) return 0;
-        return body[place(x, y, z)];
+        return body[spot(x, y, z)];
     };
 
     Sprite sprite;
@@ -89,10 +92,10 @@ Painter::Sprite Painter::draw(const Model &model, int frame, int turn) const {
     std::vector<bool> air(body.size(), false);
     std::vector<std::array<int, 3>> open;
     auto visit = [&](int x, int y, int z) {
-        if (x < 0 || y < 0 || z < 0 || x >= kSide || y >= kSide || z >= kHigh || air[place(x, y, z)]) return;
+        if (x < 0 || y < 0 || z < 0 || x >= kSide || y >= kSide || z >= kHigh || air[spot(x, y, z)]) return;
         int color = at(x, y, z);
         if (color != 0 && (model.paint(static_cast<std::uint8_t>(color)).matter & (kGlass | kCloud)) == 0) return;
-        air[place(x, y, z)] = true;
+        air[spot(x, y, z)] = true;
         open.push_back({x, y, z});
     };
     for (int z = 0; z < kHigh; z++) {
@@ -116,8 +119,8 @@ Painter::Sprite Painter::draw(const Model &model, int frame, int turn) const {
     for (int z = 0; z < kHigh; z++) {
         for (int y = 0; y < kSide; y++) {
             for (int x = 0; x < kSide; x++) {
-                if (air[place(x, y, z)]) continue;
-                sprite.solid[static_cast<std::size_t>((z / kBlockVoxels * kCellBlocks + y / kBlockVoxels) * kCellBlocks + x / kBlockVoxels)]++;
+                if (air[spot(x, y, z)]) continue;
+                sprite.solid[place((z / kBlockVoxels * kCellBlocks + y / kBlockVoxels) * kCellBlocks + x / kBlockVoxels)]++;
             }
         }
     }
@@ -142,7 +145,7 @@ Painter::Sprite Painter::draw(const Model &model, int frame, int turn) const {
             if (beside != 0 && (through || (model.paint(static_cast<std::uint8_t>(beside)).matter & (kGlass | kCloud)) == 0)) continue;
             auto depth = static_cast<std::uint16_t>((voxel.x + voxel.y + voxel.z) * 4 + face + 1);
             for (auto [dx, dy] : stamps[twice & 1].pixels[face]) {
-                Dot &dot = nearest[through ? 1 : 0][static_cast<std::size_t>((py + dy + above) * wide + px + dx + left)];
+                Dot &dot = nearest[through ? 1 : 0][place((py + dy + above) * wide + px + dx + left)];
                 if (dot.depth >= depth) continue;
                 dot = {static_cast<std::int16_t>(px + dx), static_cast<std::int16_t>(py + dy), depth, paint.r, paint.g, paint.b, paint.matter,
                        static_cast<std::uint8_t>(voxel.y / kBlockVoxels * kCellBlocks + voxel.x / kBlockVoxels),
@@ -194,9 +197,9 @@ void Painter::shade(const Scene &scene) {
         if (thing.look == Look::kFelt) continue;
         const Sprite &body = sprite(scene, thing.model, frames_[i], thing.turn);
         int lift = (thing.z + kUnder) / kBlockVoxels;
-        std::size_t corner = static_cast<std::size_t>(((thing.y - cellsY_) * kCellBlocks + 1) * wide + (thing.x - cellsX_) * kCellBlocks + 1);
+        std::size_t corner = place(((thing.y - cellsY_) * kCellBlocks + 1) * wide + (thing.x - cellsX_) * kCellBlocks + 1);
         for (int layer = std::max(0, -lift); layer < kLayers && layer + lift < kLayers; layer++) {
-            std::uint8_t *row = full.data() + flat * static_cast<std::size_t>(layer + lift) + corner;
+            std::uint8_t *row = full.data() + flat * place(layer + lift) + corner;
             const std::uint8_t *from = body.solid.data() + layer * kFlat;
             for (int y = 0; y < kCellBlocks; y++, row += wide, from += kCellBlocks) {
                 for (int x = 0; x < kCellBlocks; x++) row[x] = static_cast<std::uint8_t>(std::min(64, row[x] + from[x]));
@@ -206,15 +209,17 @@ void Painter::shade(const Scene &scene) {
 
     auto lit = [&](int x, int y) -> const std::array<float, 3> * {
         if (scene.light.empty() || x < scene.lightX || y < scene.lightY || x >= scene.lightX + scene.lightWidth || y >= scene.lightY + scene.lightHeight) return nullptr;
-        return &scene.light[static_cast<std::size_t>((y - scene.lightY) * scene.lightWidth + x - scene.lightX)];
+        return &scene.light[place((y - scene.lightY) * scene.lightWidth + x - scene.lightX)];
     };
     for (int cy = 0; cy < cellsHigh_; cy++) {
         for (int cx = 0; cx < cellsWide_; cx++) {
-            Shade &shade = shades_[static_cast<std::size_t>(cy * cellsWide_ + cx)];
+            Shade &shade = shades_[place(cy * cellsWide_ + cx)];
             for (int spot = 0; spot < kFlat; spot++) {
                 // Between the middles of the four cells around the block.
-                double x = cx + cellsX_ + (spot % kCellBlocks + 0.5) / kCellBlocks - 0.5;
-                double y = cy + cellsY_ + (spot / kCellBlocks + 0.5) / kCellBlocks - 0.5;
+                int column = spot % kCellBlocks;
+                int row = spot / kCellBlocks;
+                double x = cx + cellsX_ + (column + 0.5) / kCellBlocks - 0.5;
+                double y = cy + cellsY_ + (row + 0.5) / kCellBlocks - 0.5;
                 int x0 = static_cast<int>(std::floor(x));
                 int y0 = static_cast<int>(std::floor(y));
                 double sum[3] = {0, 0, 0};
@@ -240,7 +245,7 @@ void Painter::shade(const Scene &scene) {
                 }
             }
             for (int layer = 0; layer < kLayers; layer++) {
-                const std::uint8_t *over = full.data() + flat * static_cast<std::size_t>(layer + 1);
+                const std::uint8_t *over = full.data() + flat * place(layer + 1);
                 for (int spot = 0; spot < kFlat; spot++) {
                     int x = cx * kCellBlocks + spot % kCellBlocks + 1;
                     int y = cy * kCellBlocks + spot / kCellBlocks + 1;
@@ -253,7 +258,7 @@ void Painter::shade(const Scene &scene) {
                         }
                         open = static_cast<int>(std::lround(8 * (1 - std::min(about / 576.0, 0.55) * 0.75)));
                     }
-                    shade.open[static_cast<std::size_t>(layer * kFlat + spot)] = static_cast<std::uint8_t>(open * 32 - 1);
+                    shade.open[place(layer * kFlat + spot)] = static_cast<std::uint8_t>(open * 32 - 1);
                 }
             }
         }
@@ -311,7 +316,7 @@ void Painter::blit(const Sprite &sprite, const Placed &thing, const Shade &shade
             // Lamps are carried low: the higher, the less light, so that the
             // tops of walls do not outshine the ground.
             bright = bright * (kReach - std::max(0, layer - kUnder / kBlockVoxels)) / kReach;
-            bright = bright * (shade.open[static_cast<std::size_t>(layer * kFlat + dot.spot)] + 1) / 100;
+            bright = bright * (shade.open[place(layer * kFlat + dot.spot)] + 1) / 100;
             r = std::min(255, (dot.r * lr * bright) >> 16);
             g = std::min(255, (dot.g * lg * bright) >> 16);
             b = std::min(255, (dot.b * lb * bright) >> 16);
@@ -365,7 +370,7 @@ bool Painter::paint(const Scene &scene, int width, int height, int scale, long t
         for (const Mark &one : marks_) {
             if (one.x == thing.x && one.y == thing.y) mark = &one.color;
         }
-        const Shade &shade = shades_[static_cast<std::size_t>((thing.y - cellsY_) * cellsWide_ + thing.x - cellsX_)];
+        const Shade &shade = shades_[place((thing.y - cellsY_) * cellsWide_ + thing.x - cellsX_)];
         blit(sprite(scene, thing.model, frames_[i], thing.turn), thing, shade, mark, left, top);
     }
     for (std::size_t i = 0; i < count; i++) {
