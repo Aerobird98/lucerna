@@ -1914,7 +1914,7 @@ def stones(seed=0):
 
 def scorch(seed=0):
     """What burned: the stone blackened in a patch that runs on to every side where more of it did, with charred stubs in it. Of a
-    field they stand where its tufts did; one thing alone has a heap of pale ash among them, and an ember in that."""
+    field they stand where its tufts did; of one thing alone in the middle, in its pale ash."""
     t = Tile(seed)
     alone = not any(map(goes, SIDES))
     for x in range(N):
@@ -1923,15 +1923,12 @@ def scorch(seed=0):
             deep += h(x // 2 + seed, y // 2, 88) * 5
             if deep > 0:
                 e = edge(x, y)
-                tone = 1.5 - 0.1 * min(deep, 8.5) + patches(x, y, seed, 12) * 0.6
-                t.put(x, y, G - 1 - (e == 0), tone - 0.4 * (e == 0) + 0.35 * (e == 1), "loam", 0)
-    stubs = (((20, 18), (9, 23), (24, 7)), ((21, 23), (11, 12), (26, 11)))[seed]
-    if alone:
-        dome(t, 15, 15, 0, 4.2, 2, 1.7, "slate", light=0.5)
-        t.put(16 - 3 * seed, 15, G + 1, 2.2 if beat(2) % 2 else 1.5, "rust", 0, True)
-        stubs = (((21, 10), (8, 19), (20, 22)), ((10, 9), (22, 17), (12, 23)))[seed]
+                tone = 1.5 - 0.1 * min(deep, 8.5) + patches(x, y, seed, 12) * 0.6 - 0.4 * (e == 0) + 0.35 * (e == 1)
+                ash = max(0, deep - 5) * 0.3 if alone else 0
+                t.put(x, y, G - 1 - (e == 0), tone + ash, "loam", 0)
+    stubs = ((15, 15),) if alone else (((20, 18), (9, 23), (24, 7)), ((21, 23), (11, 12), (26, 11)))[seed]
     for i, (cx, cy) in enumerate(stubs):
-        for k, (dx, dy) in enumerate(((0, 0), (3, -1), (-2, 3), (-3, -2), (1, 4))[: 5 - i - 2 * alone]):
+        for k, (dx, dy) in enumerate(((0, 0), (3, -1), (-2, 3), (-3, -2), (1, 4))[: 5 - i]):
             if alone or spread(cx + dx, cy + dy, seed) > 3:
                 for x, y, z in np.ndindex(2, 2, (4, 2, 1, 3, 2)[k] - i // 2):
                     t.put(cx + dx + x, cy + dy + y, G + z, 0.5 + 0.35 * z, "slate", 0.05)
