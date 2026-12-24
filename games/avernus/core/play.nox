@@ -41,7 +41,7 @@ def FAMILIAR = rules.combat.familiar;       // Turns of use until a weapon or ar
 def THROW_RANGE = rules.combat.throwRange;  // How far, in steps, an item flies,
 def FLIGHT = rules.pace.flight;             // and how many seconds each step takes.
 def STEP_TIME = rules.pace.step;            // Seconds between two steps of the autopilot.
-def VERSION = "0.204.0";                    // A game saved by another version is not
+def VERSION = "0.204.1";                    // A game saved by another version is not
 // played again: the same actions may not do the
 // same there.
 def SAVE_EVERY = rules.pace.saveEvery;  // Actions between two saves, besides on quitting.
@@ -553,34 +553,36 @@ class Game {
     }
   }
 
-  // Where an item put down on a cell comes to lie: that cell, or the
-  // nearest with room, since no two things lie on one cell and what lands
-  // on another slides off it (not onto the stairs, nor onto an altar that
-  // is not where it was meant to go, nor under anyone while there is
-  // another: what comes out of a chest is to be seen). What comes in
-  // numbers lies where its kind already lies. [x, y], or nil when there is
-  // no room within rules.items.slide steps. Changes nothing, so a choice
-  // may ask first.
+  // Where an item put down on a cell comes to lie: that cell, or, since no
+  // two things lie on one cell, the nearest it can slide to over floor,
+  // water and chasms (not onto the stairs, nor onto an altar that is not
+  // where it was meant to go, nor under anyone: it is to be seen). What
+  // comes in numbers lies where its kind already lies. [x, y], or nil when
+  // no cell it gets to has room. Changes nothing, so a choice may ask
+  // first.
   fun spot(self, item, x, y) {
+    var map = self.level;
     var there = self->itemAt(x, y);
     if there != nil and items.stacks(item.kind) and there.key == item.key { return [x, y]; }
     // What falls into deep water stays in it (and floats: see drift).
-    var wet = self.level->tile(x, y) == level.DEEP;
-    var under = nil;
-    for far in range(rules.items.slide + 1) {
-      for at in level.around(x, y, far) {
-        if level.steps(x, y, at[0], at[1]) != far { continue; }
-        var tile = self.level->tile(at[0], at[1]);
-        if not self.level->open(at[0], at[1], if wet { "swim" } else { "walk" }) or tile == level.STAIRS or self->itemAt(at[0], at[1]) != nil { continue; }
-        if far > 0 and (tile == level.ALTAR or tile == level.CAGE or not senses.inSight(self, x, y, at[0], at[1])) { continue; }
-        if far > 0 and self->actorAt(at[0], at[1]) != nil {
-          under = under or at;
-          continue;
-        }
-        return at;
+    var way = if map->tile(x, y) == level.DEEP { "swim" } else { "walk" };
+    fun holds(x, y) { return map->open(x, y, way) and map->tile(x, y) != level.STAIRS and self->itemAt(x, y) == nil; }
+    if holds(x, y) { return [x, y]; }
+    // (Out of a chest as well, where no one walks.)
+    var cost = map->costOf("float")->copy();
+    cost->set(x, y, 1);
+    var from = rl.dijkstra(cost, [[x, y]]);
+    var nearest = nil;
+    var least = math.inf;
+    for cy in range(map.height) {
+      for cx in range(map.width) {
+        var far = from->get(cx, cy);
+        if far >= least or not holds(cx, cy) or map->tile(cx, cy) in [level.ALTAR, level.CAGE] or self->actorAt(cx, cy) != nil { continue; }
+        nearest = [cx, cy];
+        least = far;
       }
     }
-    return under;
+    return nearest;
   }
 
   // An item lies on a cell from now on.

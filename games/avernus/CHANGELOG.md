@@ -6,9 +6,13 @@ What changed up to 0.199.0 is in [Lucerna's changelog](../../CHANGELOG.md).
 
 ## 0.205.0 (2026-12-24)
 
-- The level can be shown built of voxels instead of signs, chosen in the menu or with F6: an experiment beside the tile view.
+- The level can be shown built of voxels instead of signs, chosen in the menu or with F6; the tile view stays the one it starts with.
 - The map is moved with the mouse or two fingers, and follows the cursor that looks around or aims.
 - The wheel, two fingers, or `=` and `-` bring the voxels nearer or farther.
+
+## 0.204.1 (2026-12-24)
+
+- A thing that finds no room where it falls slides on to the nearest free cell, however far, so it never lies under anyone and is never lost.
 
 ## 0.204.0 (2026-12-24)
 

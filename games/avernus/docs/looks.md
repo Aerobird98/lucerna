@@ -36,7 +36,7 @@ A new item or trap gets its picture by being drawn there under its key; without 
 ## The voxel view
 
 The level can also be shown built of small cubes ([the voxel module](../../../docs/voxel.md)), chosen in the menu or with F6.
-It is an experiment, and stands beside the tile view: both answer the same calls, and `outputs/views.nox` holds the one in use.
+It stands beside the tile view: both answer the same calls, and `outputs/views.nox` holds the one in use.
 
 `outputs/forms.nox` says which model of `voxels/` stands for a name, as `outputs/looks.nox` does for the signs.
 A model is a file under the name of its thing, so a new thing brings a file and mostly no line.
