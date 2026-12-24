@@ -10,6 +10,7 @@ import outputs.moments;
 import outputs.passing;
 import outputs.poses;
 import outputs.wounds;
+import rl;
 
 def PACE = rules.pace;
 def OVER = 2;  // So many voxels over a head a sign stands.
@@ -27,7 +28,7 @@ fun burst(world, middle, cells, wait) {
   if seen(world, middle[0], middle[1]) { passing.plays(forms.air("burst"), middle[0], middle[1], 0, 0, "lit", wait); }
   for cell in cells {
     if not seen(world, cell[0], cell[1]) { continue; }
-    var far = math.max(math.abs(cell[0] - middle[0]), math.abs(cell[1] - middle[1]));
+    var far = rl.steps(cell[0], cell[1], middle[0], middle[1]);
     passing.plays(forms.fire(cell[0], cell[1]), cell[0], cell[1], 0, 0, "lit", wait + far * moments.POSE);
   }
 }
@@ -107,7 +108,7 @@ def HAPPENS = [
   // A map is read: what it shows comes to be seen outward from the hero.
   mapped = fun(world, about) {
     for cell in about.cells {
-      var far = math.max(math.abs(cell[0] - about.at.x), math.abs(cell[1] - about.at.y));
+      var far = rl.steps(cell[0], cell[1], about.at.x, about.at.y);
       passing.hides(cell[0], cell[1], math.min(PACE.sight.map, far * PACE.sight.mapStep));
     }
   },

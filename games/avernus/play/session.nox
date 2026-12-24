@@ -283,8 +283,9 @@ class Session {
   // The game takes the commands sent since its last update.
   fun obey(self) {
     for sent in self.known.world->take() {
-      if sent.name == "walk" and self->warns(sent.values[0], sent.values[1]) { continue; }
-      self.game->obey(sent.name, sent.values);
+      var means = player.meant(self.game, sent.name, sent.values);
+      if means == nil or (means[0] == "walk" and self->warns(means[1], means[2])) { continue; }
+      self.game->obey(means[0], means[1:]);
     }
   }
 

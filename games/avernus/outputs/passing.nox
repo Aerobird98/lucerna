@@ -6,6 +6,7 @@
 import math;
 import voxel;
 import outputs.moments;
+import rl;
 
 var passing = [];  // What shows: [since, for how many seconds, how it is drawn], a fun(seconds, part of them).
 var dark = [=];    // When the cells that are kept dark come to be seen: by [x, y] as text.
@@ -31,7 +32,7 @@ fun flies(flight, from, to, wait, seconds) {
     var y = from[1] + (to[1] - from[1]) * part;
     var tick = math.floor(time / moments.POSE);
     voxel.put(flight.model, x, y, flight.rise, flight.turn, "lit", 0, tick);
-    var gone = math.max(math.abs(x - from[0]), math.abs(y - from[1]));
+    var gone = rl.steps(x, y, from[0], from[1]);
     if flight.tail != nil and gone >= 1 { voxel.put(flight.tail, x - way[0], y - way[1], flight.rise, flight.turn, "lit", 0, tick); }
   });
 }

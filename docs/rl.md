@@ -36,6 +36,7 @@ Both cells beside a diagonal step must be open.
 | `rl.downhill(distances, x, y)` | One step downhill on a Dijkstra map: the `[x, y]` of the lowest neighbour lower than the cell itself, or `nil`. |
 | `rl.path(cost, x1, y1, x2, y2)` | The cheapest path (A*): the cells after the start up to the goal, or `nil` when there is none. |
 | `rl.line(x1, y1, x2, y2)` | The cells of a straight line, both ends included. |
+| `rl.steps(x1, y1, x2, y2)` | How many steps one cell is from another, with nothing in the way. |
 | `rl.dungeon(width, height, rng, options?)` | A level of rooms and corridors by Bob Nystrom's Rooms and Mazes: its tiles and its rooms. |
 | `rl.cavern(width, height, rng, options?)` | A level that is one cave, in the shape of `rl.dungeon`'s result. |
 | `rl.blob(width, height, rng)` | A blob for a lake, a chasm or a cave, as Brogue makes them: a field with 1 inside and 0 outside. |

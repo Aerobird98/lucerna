@@ -30,12 +30,8 @@ fun sideCommands(world) {
     if not (if layout.arranged().touch { command.hand } else { command.side }) { continue; }
     out->push([commandLabel(command), widgets.does(command.id), command.icon, commandShort(command), widgets.hinted("map", command.id), false]);
     if command.id != "moves" { continue; }
-    var ready = wording.worded(world).facts.moves;
     for place in range(rules.moves.slots) {
-      var one = nil;
-      if ready != nil {
-        for other in ready.all { if other.slot == place { one = other; } }
-      }
+      var one = if world.facts.moves == nil { nil } else { wording.move(world, "slot", place) };
       if one == nil {
         out->push(["", "none", nil, "", ["", nil, nil], true]);
       } else {

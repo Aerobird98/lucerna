@@ -44,6 +44,7 @@ void openRl(NoxVM *vm) {
         {"downhill", downhillStep, 3, 3},
         {"path", findPath, 5, 5},
         {"line", straightLine, 4, 4},
+        {"steps", stepsBetween, 4, 4},
         {"dungeon", newDungeon, 3, 4},
         {"blob", newBlob, 3, 3},
         {"cavern", newCavern, 3, 4},

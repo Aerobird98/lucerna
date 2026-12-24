@@ -22,7 +22,7 @@ fun next(game, path) { return if path != nil and #path > 0 and game->actorAt(pat
 fun throws(actor) { return actor.breed.throws; }
 
 // A step to the lowest free neighbour lower than here, or nil. The enemy's
-// cell counts as free: a step there is a blow. No cutting corners.
+// cell counts as free: a step there is a blow.
 fun downhill(game, actor, distances, enemy) {
   var map = game.level;
   var way = actor->way();
@@ -36,7 +36,7 @@ fun downhill(game, actor, distances, enemy) {
     var other = game->actorAt(x, y);
     // (An enemy in deep water is within reach from the shore.)
     var by = if other != nil and other == enemy and way == "walk" { "swim" } else { way };
-    if not map->open(x, y, by) or (x != actor.x and y != actor.y and not (map->open(x, actor.y, by) and map->open(actor.x, y, by))) { continue; }
+    if not map->open(x, y, by) or not map->clear(actor.x, actor.y, x, y, by) { continue; }
     if other != nil and other != enemy { continue; }
     // One of deep water keeps to it.
     if actor.breed.submerges and other != enemy and map->tile(x, y) != level.DEEP { continue; }
@@ -112,7 +112,7 @@ fun tinder(game, actor) {
 // A throw or a bolt of an item at an enemy, or nil if it does not reach
 // that far or would come back on the actor or on a friend.
 fun loose(game, actor, enemy, friends, item) {
-  var gap = level.steps(enemy.x, enemy.y, actor.x, actor.y);
+  var gap = rl.steps(enemy.x, enemy.y, actor.x, actor.y);
   var bolt = items.boltOf(item);
   if bolt != nil and bolt.reach != nil and gap > bolt.reach { return nil; }
   // How far around the enemy it would catch a friend: a potion and what
@@ -133,7 +133,7 @@ fun loose(game, actor, enemy, friends, item) {
 // the ground helps whenever there is such a thing, and else one time in
 // two.
 fun shoot(game, actor, enemy, friends, dice) {
-  if not throws(actor) or level.steps(enemy.x, enemy.y, actor.x, actor.y) < 2 or not game->clearShot(actor, enemy.x, enemy.y) { return nil; }
+  if not throws(actor) or rl.steps(enemy.x, enemy.y, actor.x, actor.y) < 2 or not game->clearShot(actor, enemy.x, enemy.y) { return nil; }
   for item in choices.harmful(actor) {
     if not terrain.helps(game, actor, enemy, items.boltOf(item) or item.kind) { continue; }
     var shot = loose(game, actor, enemy, friends, item);
@@ -176,7 +176,7 @@ fun ashore(game, actor) {
 fun usedToSlip(game, actor, enemy, item) {
   if item.kind.around { return if not enemy->under(item.kind.gives) and senses.beholds(game, actor, enemy) { actions.Use(item) } else { nil }; }
   if item.kind.bolt == nil { return actions.Use(item); }
-  var gap = fun(x, y) { return level.steps(enemy.x, enemy.y, x, y); };
+  var gap = fun(x, y) { return rl.steps(enemy.x, enemy.y, x, y); };
   if items.BOLTS[item.kind.bolt].blinks {
     var best = nil;
     var most = gap(actor.x, actor.y) + rules.pilot.blink;

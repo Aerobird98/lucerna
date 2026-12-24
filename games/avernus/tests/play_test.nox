@@ -451,6 +451,40 @@ fun testOnlyAClosedDoorBesideTheHeroOpens() {
   assert(actions.OpenDoor(x, hero.y)->perform(game, hero).ok and game.level->tile(x, hero.y) == level.OPEN_DOOR, "the door beside the hero stayed shut");
 }
 
+// The frightened cannot bring themselves to strike, and one of deep water
+// goes under it, out of reach.
+fun testTheFrightenedFlinchAndAnEelGoesUnder() {
+  var game = play.unwatched(3, nil);
+  var hero = game.hero;
+  var rat = monsters.Monster(monsters.BREEDS.rat, hero.x + 1, hero.y);
+  game.monsters = [rat];
+  stats.afflict(hero, "frightened", 5);
+  assert(actions.Attack(rat)->perform(game, hero).ok and rat.hp == rat.maxHp and game.log.lines[-1].line.key->find("message.flinch") == 0, "the frightened strikes");
+  game.level->setTile(rat.x, rat.y, level.DEEP);
+  var eel = monsters.Monster(monsters.BREEDS.eel, rat.x, rat.y);
+  game.monsters = [eel];
+  assert(actions.Dive()->perform(game, eel).ok and eel.submerged, "the eel stays up");
+}
+
+// A monster sees another as it sees any cell: with its eyes open and
+// nothing between them.
+fun testAMonsterSeesAnotherWithItsOwnEyes() {
+  var game = play.unwatched(3, nil);
+  var hero = game.hero;
+  for at in level.around(hero.x, hero.y, 3) { game.level->setTile(at[0], at[1], level.FLOOR); }
+  var goblin = monsters.Monster(monsters.BREEDS.goblin, hero.x - 1, hero.y + 1);
+  var rat = monsters.Monster(monsters.BREEDS.rat, hero.x + 1, hero.y + 1);
+  game.monsters = [goblin, rat];
+  game->look();
+  assert(senses.beholds(game, goblin, rat), "the goblin does not see the rat");
+  goblin.asleep = true;
+  assert(not senses.beholds(game, goblin, rat), "the goblin sees asleep");
+  goblin.asleep = false;
+  game.level->setTile(hero.x, hero.y + 1, level.WALL);
+  game->look();
+  assert(not senses.beholds(game, goblin, rat), "the goblin sees through a wall");
+}
+
 fun testWhatCannotBeDoneSaysWhy() {
   var game = play.unwatched(3, nil);
   var hero = game.hero;
@@ -561,7 +595,7 @@ fun testAStepMeetsWhatStandsInItsWay() {
   assert(not edge.ok and edge.why.key == "message.walk.chasm", "a careful step went over the edge");
   var depth = game.level.depth;
   var over = walk(false);
-  assert(over.ok and over.instead != nil and hero.x == x, "the step over the edge is not a fall");
+  assert(over.ok and over.instead != nil and game.level.depth == depth, "the step over the edge is not a fall");
   over.instead->perform(game, hero);
   assert(game.level.depth == depth + 1 or not hero->alive(), "the hero fell nowhere");
 }

@@ -7,12 +7,14 @@ import turn;
 import core.actions;
 import core.autopilot;
 import core.choices;
+import core.items;
 import core.level;
 import core.lights;
 import core.moves;
 import core.rules;
 import core.stats;
 import core.texts;
+import rl;
 
 def STEP_TIME = rules.pace.step;  // Seconds between two steps of the autopilot.
 
@@ -42,10 +44,25 @@ def COMMANDS = [
   auto = [],
   recover = [],
   run = ["dx", "dy"],
+  // What a cell pointed at asks for, and what is at hand (see MEANS).
   travel = ["x", "y"],
+  act = [],
   stairs = [],
   fight = ["x", "y"]
 ];
+
+// Sends the hero on its way with a pilot, whose first step is dx, dy: with
+// an enemy in sight there is no travelling, and that step is all.
+fun setOut(game, dx, dy, pilot) {
+  var menace = game->menace();
+  if menace == nil {
+    game->autopilot(pilot);
+  } else {
+    game->happen("wary", game.hero, [by = menace]);
+    game.hero->command(actions.Walk(dx, dy));
+  }
+  return true;
+}
 
 // What each of the commands that are no single action does: given the
 // game and the values, it says whether it fits. Another is an entry here
@@ -68,33 +85,18 @@ def PILOTS = [
     game->autopilot(autopilot.Rest());
     return true;
   },
-  run = fun(game, values) {
-    game->autopilot(autopilot.Run(values[0], values[1]));
-    return true;
-  },
+  run = fun(game, values) { return setOut(game, values[0], values[1], autopilot.Run(values[0], values[1])); },
   // Walks to a cell by the way the hero knows, and does there what a
-  // step into it does (actions.way). With an enemy in sight there is no
-  // travelling: a step at a time.
+  // step into it does (actions.way).
   travel = fun(game, values) {
     var hero = game.hero;
-    var map = game.level;
-    if type(values[0]) != "number" or type(values[1]) != "number" { return false; }
-    var way = actions.way(map, hero, values[0], values[1]);
-    var path = way.path;
-    // Nowhere it knows a way to (or where it stands), or only through
-    // gas or fire: it says so.
-    if path == nil or #path == 0 {
-      if values[0] != hero.x or values[1] != hero.y { game->say(if way.harm != nil { "message.command.harmWay" } else { "message.command.noWay" }); }
+    var way = actions.way(game.level, hero, values[0], values[1]);
+    // Nowhere it knows a way to, or only through gas or fire: it says so.
+    if way.path == nil or #way.path == 0 {
+      game->say(if way.harm != nil { "message.command.harmWay" } else { "message.command.noWay" });
       return false;
     }
-    var menace = game->menace();
-    if menace != nil {
-      game->happen("wary", hero, [by = menace]);
-      hero->command(actions.Walk(path[0][0] - hero.x, path[0][1] - hero.y));
-    } else {
-      game->autopilot(autopilot.Travel(path));
-    }
-    return true;
+    return setOut(game, way.path[0][0] - hero.x, way.path[0][1] - hero.y, autopilot.Travel(way.path));
   },
   // Takes the stairs: down them where the hero stands on them, to them
   // where it knows the way.
@@ -125,6 +127,58 @@ def PILOTS = [
     return true;
   }
 ];
+
+// What a cell pointed at asks for, wherever it is pointed at (a click, the
+// cursor that looks around, a line of the text view): the stairs taken or a
+// rest where the hero stands, a blow or a fight where it sees an enemy, the
+// step to a cell beside it, and to any other a walk.
+fun pointed(game, x, y) {
+  var hero = game.hero;
+  if x == hero.x and y == hero.y { return [if game.level->tile(x, y) == level.STAIRS { "descend" } else { "rest" }]; }
+  var step = ["walk", x - hero.x, y - hero.y, false];
+  var beside = rl.steps(hero.x, hero.y, x, y) == 1;
+  var other = game->actorAt(x, y);
+  if other != nil and senses.sees(game, other) { return if beside { step } else { ["fight", x, y] }; }
+  if beside {
+    // With no more to it than the step: warned of harm, refused with its
+    // reason, or off the edge, as by hand. Around a corner it is a walk.
+    var way = actions.way(game.level, hero, x, y);
+    var path = way.path or way.harm;
+    if path == nil or #path <= 1 { return step; }
+  }
+  return ["travel", x, y];
+}
+
+// What is at hand, the first of these: the stairs underfoot, the nearest
+// enemy awake, what a step beside the hero would do (open, break, take off
+// an altar), one asleep. Of more than one thing beside it none is picked:
+// the way to it is asked for, and a step that way does it.
+fun atHand(game) {
+  var hero = game.hero;
+  var map = game.level;
+  if map->tile(hero.x, hero.y) == level.STAIRS { return ["descend"]; }
+  var seen = senses.visible(game);
+  seen->sort(fun(a, b) { return rl.steps(hero.x, hero.y, a.x, a.y) < rl.steps(hero.x, hero.y, b.x, b.y); });
+  var awake = items.first(seen, fun(monster) { return not monster.asleep; });
+  if awake != nil { return ["fight", awake.x, awake.y]; }
+  var does = fun(x, y) { return actions.does(hero, map->tile(x, y)) or (map->tile(x, y) == level.ALTAR and game->itemAt(x, y) != nil); };
+  var beside = for at in level.around(hero.x, hero.y, 1, false) {
+    if map->known(at[0], at[1]) and game->actorAt(at[0], at[1]) == nil and does(at[0], at[1]) { at }
+  };
+  if #beside == 1 { return pointed(game, beside[0][0], beside[0][1]); }
+  if #beside == 0 and #seen > 0 { return ["fight", seen[0].x, seen[0].y]; }
+  game->say(if #beside > 0 { "message.command.which" } else { "message.command.nothing" });
+  return nil;
+}
+
+// The commands that go by what is there, each with the command it comes to
+// in the game as it stands, [name, values...], or nil where it has said
+// that there is none.
+def MEANS = [
+  travel = fun(game, values) { return if type(values[0]) == "number" and type(values[1]) == "number" { pointed(game, values[0], values[1]) } else { nil }; },
+  act = fun(game, values) { return atHand(game); }
+];
+fun meant(game, name, values) { return if MEANS[name] == nil { [name] .. values } else { MEANS[name](game, values) }; }
 
 // What the hero is, as a monster is its breed (the Type Object pattern):
 // whatever the rules ask of anyone's kind they ask of the hero's too,
@@ -247,4 +301,4 @@ class Hero is stats.Actor {
 
 }
 
-return [KINDS = KINDS, COMMANDS = COMMANDS, PILOTS = PILOTS, order = order, Hero = Hero];
+return [KINDS = KINDS, COMMANDS = COMMANDS, PILOTS = PILOTS, meant = meant, order = order, Hero = Hero];

@@ -454,7 +454,7 @@ class Monster is stats.Actor {
     var far = SIGHT + 1;
     for item in game.items {
       if items.burdens(self, item) or game.level->tile(item.x, item.y) == level.ALTAR { continue; }
-      var d = level.steps(self.x, self.y, item.x, item.y);
+      var d = rl.steps(self.x, self.y, item.x, item.y);
       if d < far and senses.seesCell(game, self, item.x, item.y) {
         best = item;
         far = d;
@@ -463,14 +463,10 @@ class Monster is stats.Actor {
     // A chest in sight is as good: it goes up to it and opens it.
     for chest in game.level.chests {
       if game.level->tile(chest[0], chest[1]) != level.CHEST { continue; }
-      var d = level.steps(self.x, self.y, chest[0], chest[1]);
+      var d = rl.steps(self.x, self.y, chest[0], chest[1]);
       if d >= far or not senses.seesCell(game, self, chest[0], chest[1]) { continue; }
-      if d == 1 { return self->toward(chest[0], chest[1]); }
-      for at in level.around(chest[0], chest[1], 1) {
-        if not game.level->passable(at[0], at[1]) { continue; }
-        var way = rl.path(game.level.cost, self.x, self.y, at[0], at[1]);
-        if way != nil and #way > 0 and game->actorAt(way[0][0], way[0][1]) == nil { return self->toward(way[0][0], way[0][1]); }
-      }
+      var way = tactics.next(game, rl.path(level.priced(game.level.cost, [chest], 1), self.x, self.y, chest[0], chest[1]));
+      if way != nil { return self->toward(way[0], way[1]); }
     }
     if best == nil { return nil; }
     var path = rl.path(game.level.cost, self.x, self.y, best.x, best.y);

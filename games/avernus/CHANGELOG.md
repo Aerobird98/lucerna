@@ -4,6 +4,20 @@ What changed in Avernus in each version of Lucerna, newest first.
 The game has the engine's version ([CONTRIBUTING.md](../../CONTRIBUTING.md#version-numbers)).
 What changed up to 0.199.0 is in [Lucerna's changelog](../../CHANGELOG.md).
 
+## 0.208.0 (2026-12-24)
+
+- Enter does what is at hand: beside a chest, a door, a barrel or a full altar it opens, breaks or takes, in the text view too (`act`).
+- Pointing at a cell means the same everywhere: `travel` of the text view attacks, steps, walks as near as it gets and gives its reasons as a click does.
+- A run begins with whatever a step there does, says what is in the way, crosses bridges, and stops at what it picks up.
+- No corner is cut by anyone: a door, a chest, a barrel or a chasm around one is a step farther.
+- The autopilot no longer stands still for good in deep water beside someone around a corner, nor goes to and fro over water while it floats.
+- Exploring stops for a chest that comes into view.
+- An empty staff or wand says so before it is aimed, and the aiming goes on where nothing would fly.
+- A use that was refused is no longer counted among the numbers.
+- A walk to what no way leads to ends straight beside it.
+- The views of the level are called "glyph" and "voxel".
+- A game saved by an earlier version cannot be gone on with.
+
 ## 0.207.0 (2026-12-24)
 
 - A click on a chest, a barrel or a locked door walks there and opens it, in the text view too: a walk ends with what its last step does.

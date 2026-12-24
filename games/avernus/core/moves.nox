@@ -8,13 +8,13 @@ import core.senses;
 import math;
 import turn;
 import core.bolts;
-import core.level;
 import core.actions;
 import core.terrain;
 import core.choices;
 import core.items;
 import core.rules;
 import core.texts;
+import rl;
 
 // Whether a step between two cells next to each other cuts no corner.
 fun square(map, ax, ay, bx, by) {
@@ -25,7 +25,7 @@ fun square(map, ax, ay, bx, by) {
 // lunge there: two steps away, on a straight or slanting line, free, and
 // both steps such as anyone may take (a lunge is no way around a corner).
 fun lungeThrough(game, actor, x, y) {
-  if level.steps(actor.x, actor.y, x, y) != 2 or not game->clearShot(actor, x, y) { return nil; }
+  if rl.steps(actor.x, actor.y, x, y) != 2 or not game->clearShot(actor, x, y) { return nil; }
   var mx = actor.x + (x - actor.x) \ 2;
   var my = actor.y + (y - actor.y) \ 2;
   if math.abs(x - actor.x) == 1 { mx = actor.x; }
@@ -192,7 +192,7 @@ fun ready(actor, key) {
 fun refusal(game, actor, move, x, y) {
   if move.shoots and items.loaded(actor) == nil { return texts.line("message.item.noBow"); }
   if move.staff and choices.staff(actor) == nil { return texts.line("message.move.noStaff"); }
-  var steps = level.steps(actor.x, actor.y, x, y);
+  var steps = rl.steps(actor.x, actor.y, x, y);
   var there = match move.aim {
     "far" { steps >= 2 and steps <= (move.reach or steps) and game->clearShot(actor, x, y) }
     "lunge" { lungeThrough(game, actor, x, y) != nil and game->actorAt(x, y) != nil }
@@ -312,9 +312,9 @@ fun mate(game, actor, move) {
   for other in game.monsters {
     if other == actor or not other->alive() or other.asleep or other->under(move.gives) { continue; }
     if move.hurt and other.hp >= other.maxHp { continue; }
-    var steps = level.steps(actor.x, actor.y, other.x, other.y);
+    var steps = rl.steps(actor.x, actor.y, other.x, other.y);
     if steps > move.reach or not senses.inSight(game, actor.x, actor.y, other.x, other.y) { continue; }
-    if best == nil or steps < level.steps(actor.x, actor.y, best.x, best.y) { best = other; }
+    if best == nil or steps < rl.steps(actor.x, actor.y, best.x, best.y) { best = other; }
   }
   return best;
 }

@@ -1,5 +1,7 @@
 #include "../../core/ways.hpp"
 
+#include <algorithm>
+#include <cmath>
 #include <cstdlib>
 #include <optional>
 #include <vector>
@@ -81,6 +83,16 @@ int straightLine(NoxVM *vm, int) {
         return nox_error_kind(vm, "argument", "the line is too long");
     }
     return pushPoints(vm, line(from, to));
+}
+
+// rl.steps(x1, y1, x2, y2): how many steps one cell is from another, with
+// nothing in the way.
+int stepsBetween(NoxVM *vm, int) {
+    double across = nox_check_number(vm, 3) - nox_check_number(vm, 1);
+    double down = nox_check_number(vm, 4) - nox_check_number(vm, 2);
+    if (nox_has_error(vm)) return 0;
+    nox_push_number(vm, std::max(std::abs(across), std::abs(down)));
+    return 1;
 }
 
 }  // namespace lucerna
