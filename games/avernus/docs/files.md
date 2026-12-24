@@ -27,6 +27,7 @@ A folder is a layer (see below the table).
 | `core/items.nox`, `core/effects.nox`, `core/magic.nox`, `core/runics.nox`, `core/uses.nox` | The kinds of items, what an item does, its prefixes and suffixes, what runics do, and what using an item does. |
 | `core/stats.nox`, `core/moves.nox` | What the hero and a monster have in common (`Actor`), what an actor is made of and the conditions; the moves. |
 | `core/actions.nox`, `core/bolts.nox`, `core/terrain.nox` | What actors do; how a bolt flies; gas, fire and traps. |
+| `core/senses.nox` | What is lit, who sees what, how far the hero is heard and where its scent lies. |
 | `core/invariants.nox` | What must hold of a game between two steps; every step checks it (`Game.step`). |
 | `core/autopilot.nox`, `play/sim.nox` | The pilots that play for the hero; many games played unwatched, to measure. |
 | `outputs/looks.nox` | How each thing looks in the tile view: its sign and its colour, by its name. |
@@ -52,7 +53,7 @@ A folder is a layer (see below the table).
 | `outputs/prose.nox` | The game in words: what was said and what the hero knows as sentences, and the commands as lines. |
 | `play/words.nox`, `text.nox` | The game played in words (`lucerna games/avernus --text`). |
 | `outputs/saver.nox` | What keeps the game between two runs: it hears what happens and writes the files of the store. |
-| `play/session.nox` | A game as it is played: the game, what the hero knows of it, the commands it takes, and its life. |
+| `play/session.nox`, `play/replay.nox` | A game as it is played: the game, what the hero knows of it, the commands it takes; and a game watched again. |
 | `outputs/settings.nox` | The player's choices (layout, size, sound, music, language, keys and buttons), kept between runs in one file of the store, `avernus.settings`. |
 | `core/lights.nox` | The colour of each light, by the name of what gives it. |
 

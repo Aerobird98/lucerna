@@ -1,6 +1,7 @@
 // What the hero knows of a game (percept.nox): nothing gets into the
 // world that the hero does not know, and the world is made anew only
 // when the game has changed.
+import core.senses;
 import core.architect;
 import core.play;
 import core.monsters;
@@ -318,7 +319,7 @@ fun testTheWorldSaysWhatTheSheetsShow() {
   var sheet = w.facts.sheet;
   assert(texts.say(sheet.weapon) == hero.weapon->name(g.lore) and sheet.damage[1] == hero.damage[1], "the weapon is not said");
   assert(texts.say(sheet.ranged.name) == hero.ranged->name(g.lore) and texts.say(sheet.quiver) == hero.quiver->name(g.lore), "the bow and its arrows are not said");
-  assert(#sheet.rings == 1 and sheet.strength == hero.strength and sheet.armour == hero.defense \ 10 and sheet.noise == g->noise(hero), "the sheet is not the hero's");
+  assert(#sheet.rings == 1 and sheet.strength == hero.strength and sheet.armour == hero.defense \ 10 and sheet.noise == senses.noise(g, hero), "the sheet is not the hero's");
   var known = w.facts.moves;
   var ready = known.all[0];
   assert("%(known.slots)" == "%([first])" and ready.key == first and ready.wait == 5 and ready.slot == 0 and ready.known, "the move in use is not said");

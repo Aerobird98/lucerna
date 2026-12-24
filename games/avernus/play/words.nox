@@ -209,10 +209,7 @@ class Telling {
   }
 
   fun resting(self) { return self.rests and self.current->state().piloted; }
-  fun over(self) {
-    var state = self.current->state();
-    return state.over or state.won;
-  }
+  fun over(self) { return self.current->state().ended; }
 
   // What stands now: the game caught up with (one that rests stays as it
   // is, and a replay goes on only as it is told to), its world as it is
@@ -232,7 +229,7 @@ class Telling {
   }
 
   // A replay: where it is, and what it can be told.
-  fun watched(self) { return self.current->replayDone() or self->over(); }
+  fun watched(self) { return self.current->replayDone(); }
   fun bar(self) {
     var replay = self.current->replaying();
     return toned([
@@ -243,13 +240,13 @@ class Telling {
   // Told to go on, a replay plays action by action until there is enough
   // to read. (At its pace, not sent anywhere: so it is told as it goes.)
   fun watchOn(self) {
-    if self.current->replaying().paused { self.current->pause(); }
+    if self.current->replaying().paused { self.current->control("pause"); }
     for i in range(session.RESTORE_STEPS) {
       if self->watched() or self.told->waiting() >= READ { break; }
       self.current->advance(10);
       self.current->now();
     }
-    if not self.current->replaying().paused { self.current->pause(); }
+    if not self.current->replaying().paused { self.current->control("pause"); }
     return self->settle() .. (if self->over() { toned(self.told->ending(), "answer") } else { self.told->sight(false, false) }) .. self->bar();
   }
 
@@ -258,10 +255,9 @@ class Telling {
   fun watch(self, word) {
     match word {
       "on" { return self->watchOn(); }
-      "deeper" { self.current->deeper(); }
-      "back" { self.current->levelStart(); }
-      "start" { self.current->seekTo(0); }
-      "end" { self.current->toEnd(); }
+      "deeper" { self.current->control("levelOn"); }
+      "back" { self.current->control("levelBack"); }
+      "start", "end" { self.current->control(word); }
       // (Or where it is: a look.)
     }
     for i in range(session.RESTORE_STEPS) {

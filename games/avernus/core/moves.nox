@@ -4,6 +4,7 @@
 // one has to see it to learn it. The moves are made of what everyone
 // already has: actions, conditions, and the bolts of scrolls (game.bolt).
 
+import core.senses;
 import math;
 import turn;
 import core.bolts;
@@ -70,7 +71,7 @@ fun overcharge(game, actor, move, x, y) {
   var staff = choices.staff(actor);
   var bolt = items.boltOf(staff);
   game->told(actor, "message.move.overcharge", [bolt = texts.name(bolt)]);
-  game->witnessItem(actor, staff, actor.x, actor.y);
+  senses.witnessItem(game, actor, staff, actor.x, actor.y);
   bolts.cast(game, actor, bolt, [x, y]);
   return turn.succeed();
 }
@@ -271,7 +272,7 @@ fun witness(game, actor, key) {
   var watchers = game.heroes .. game.monsters;
   for watcher in watchers {
     if watcher == actor or not watcher->alive() or not learns(watcher, key) { continue; }
-    if not game->beholds(watcher, actor) { continue; }
+    if not senses.beholds(game, watcher, actor) { continue; }
     var count = (watcher.watched[key] or 0) + 1;
     watcher.watched[key] = count;
     if count >= MOVES[key].learn { learn(game, watcher, key); }
@@ -312,7 +313,7 @@ fun mate(game, actor, move) {
     if other == actor or not other->alive() or other.asleep or other->under(move.gives) { continue; }
     if move.hurt and other.hp >= other.maxHp { continue; }
     var steps = level.steps(actor.x, actor.y, other.x, other.y);
-    if steps > move.reach or not game->inSight(actor.x, actor.y, other.x, other.y) { continue; }
+    if steps > move.reach or not senses.inSight(game, actor.x, actor.y, other.x, other.y) { continue; }
     if best == nil or steps < level.steps(actor.x, actor.y, best.x, best.y) { best = other; }
   }
   return best;

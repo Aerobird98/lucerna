@@ -199,9 +199,8 @@ int text(const Options &options) {
                                                                                : options.store;
     if (!store.empty()) script.setStoreDir(store);
     // The black box of this run, as the window keeps one (play.cpp): what
-    // the run began from and every line typed. The box a run that ended
-    // without quitting left is kept as a proof, and a crash is told.
-    Recorder box;
+    // the run began from and every line typed.
+    BlackBox box;
     if (proof) {
         script.setEntropySeed(proof->entropy);
         // The lines of its tape are heard first; --proof ends with them,
@@ -221,14 +220,12 @@ int text(const Options &options) {
             return options.proofOnly || taped < proof->tape.size();
         });
     } else if (!store.empty()) {
-        std::string crash;
-        std::filesystem::path crashed = boxLeft(store, source.name, crash);
-        if (!crashed.empty()) {
+        box.begin(store, source.name, script);
+        if (!box.crash().empty()) {
             std::cerr << "lucerna: the last time the game ran, it ended so:\n"
-                      << crash << "\nlucerna: proof kept in "
-                      << crashed.string() << "\n";
+                      << box.crash() << "\nlucerna: proof kept in "
+                      << box.proof().string() << "\n";
         }
-        if (box.begin(store / kBox, LUCERNA_VERSION, source.name, script.entropySeed(), store)) box.catchCrashes();
         script.setLineTap([&box](const std::string *line) {
             box.give(line != nullptr ? tape::line(*line) : tape::end());
             box.flush();
@@ -239,10 +236,8 @@ int text(const Options &options) {
     bool played = script.load(main);
     if (!played) {
         // (The script's error is told as it happens.)
-        if (box.recording()) {
-            std::filesystem::path proved = keepProof(box, store, source.name, script.error(), script.report());
-            if (!proved.empty()) std::cerr << "lucerna: proof kept in " << proved.string() << "\n";
-        }
+        box.failed(script);
+        if (!box.proof().empty()) std::cerr << "lucerna: proof kept in " << box.proof().string() << "\n";
     }
     box.end();
     return played ? 0 : 1;

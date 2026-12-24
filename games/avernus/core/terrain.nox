@@ -5,7 +5,7 @@
 // does to what lies and what is carried (scorch, singe, blaze), acid
 // (acid, corrode), water (wash) and lightning (spark, conduct,
 // discharge), and what a touch of them does (touched).
-import core.lights as glows;
+import core.senses;
 import math;
 import rl;
 import core.chance;
@@ -74,14 +74,10 @@ def SPREAD = rules.terrain.spread;
 def PUFF = rules.terrain.puff;
 def BLAST = rules.terrain.blast;
 def STEAM = rules.terrain.steam;
-def FIRE_LIGHT = 3;  // How far the light of a cell on fire shines.
-
-fun index(map, x, y) { return y * map.width + x; }
-fun cell(map, i) { return [i % map.width, i \ map.width]; }
 
 // Whether to be in a cell harms: a gas there to breathe, or fire.
 fun harmful(map, x, y) {
-  var i = index(map, x, y);
+  var i = map->index(x, y);
   var gas = map.gas[i];
   if gas != nil and gas.volume >= BREATHED and GASES[gas.kind].condition != nil and not stats.CONDITIONS[GASES[gas.kind].condition].good { return true; }
   return map.fire[i] != nil;
@@ -94,7 +90,7 @@ fun wary(map, hero) {
   var shut = [];
   for kind in [map.gas, map.fire] {
     for i, there in kind {
-      var at = cell(map, i);
+      var at = map->cell(i);
       if cost->get(at[0], at[1]) != 0 and harmful(map, at[0], at[1]) { shut->push(at); }
     }
   }
@@ -130,7 +126,7 @@ fun way(map, hero, x, y) {
 // Lets a gas out into a cell.
 fun release(game, key, x, y, volume) {
   var map = game.level;
-  var i = index(map, x, y);
+  var i = map->index(x, y);
   var there = map.gas[i];
   if there == nil or there.kind == key {
     map.gas[i] = [kind = key, volume = volume + (if there == nil { 0 } else { there.volume })];
@@ -158,9 +154,9 @@ fun lay(game) {
       if level.steps(map.start[0], map.start[1], x, y) < rules.levels.trapFar { continue; }
       var open = true;
       for at in level.around(x, y, 1) { if map->tile(at[0], at[1]) != level.FLOOR or map.claimed->get(at[0], at[1]) != 0 { open = false; } }
-      for at in level.around(x, y, 2) { if map.traps[index(map, at[0], at[1])] != nil { open = false; } }
+      for at in level.around(x, y, 2) { if map.traps[map->index(at[0], at[1])] != nil { open = false; } }
       if not open { continue; }
-      map.traps[index(map, x, y)] = chance.pick(game.dice, kinds);
+      map.traps[map->index(x, y)] = chance.pick(game.dice, kinds);
       break;
     }
   }
@@ -222,7 +218,7 @@ fun helps(game, actor, target, what) {
   var map = game.level;
   var tile = map->tile(target.x, target.y);
   if what.fire and not target.breed.fireproof {
-    var gas = map.gas[index(map, target.x, target.y)];
+    var gas = map.gas[map->index(target.x, target.y)];
     if burns(tile) or (gas != nil and (GASES[gas.kind].explodes or GASES[gas.kind].flares)) { return true; }
   }
   if what.shocks and target.breed.touch != "shock" and (watery(tile) or target->under("wet")) { return true; }
@@ -243,8 +239,8 @@ fun ignite(game, x, y) {
   }
   if not map->passable(x, y) and not burns(map->tile(x, y)) { return; }
   var turns = if burns(map->tile(x, y)) { GRASS_FIRE } else { FLOOR_FIRE };
-  var i = index(map, x, y);
-  var burn = game.dice->int(turns[0], turns[1]);
+  var i = map->index(x, y);
+  var burn = chance.within(game.dice, turns);
   if map.fire[i] == nil or map.fire[i] < burn { map.fire[i] = burn; }
 }
 
@@ -271,8 +267,7 @@ fun trip(game, actor, key, how) {
     game->told(actor, "message.trap.fire.%(how)");
   } else if trap.falls {
     game->told(actor, "message.trap.fall");
-    actor->hurt(game, game.dice->int(rules.combat.fall[0], rules.combat.fall[1]), texts.line("killer.fall"));
-    if actor->alive() { game->sink(actor); }
+    game->tumble(actor);
   } else if trap.alarm {
     game->told(actor, "message.trap.alarm.%(how)");
     // They come for the hero who rang it; a monster's own misstep tells
@@ -312,7 +307,7 @@ fun grow(game) {
       var y = at[1];
       var tile = map->tile(x, y);
       if tile == herb.pod { pods += 1; }
-      if (tile == level.FLOOR or tile == level.GRASS) and map.traps[index(map, x, y)] == nil and map.fire[index(map, x, y)] == nil and game->actorAt(x, y) == nil { free->push([x, y]); }
+      if (tile == level.FLOOR or tile == level.GRASS) and map.traps[map->index(x, y)] == nil and map.fire[map->index(x, y)] == nil and game->actorAt(x, y) == nil { free->push([x, y]); }
     }
     if pods >= herb.pods or #free == 0 {
       wort[2] = 0;
@@ -336,11 +331,11 @@ fun spring(game, actor) {
   if actor->floats() { return; }
   pod(game, actor);
   bleed(game, actor);
-  var key = map.traps[index(map, x, y)];
+  var key = map.traps[map->index(x, y)];
   if key == nil or (map->tile(x, y) != level.FLOOR and map->tile(x, y) != level.TRAP) { return; }
   var hero = actor->heroic();
   game->happen("stepped", actor, [trap = key]);
-  if hero or game->sees(actor) { map->setTile(x, y, level.TRAP); }
+  if hero or senses.sees(game, actor) { map->setTile(x, y, level.TRAP); }
   trip(game, actor, key, "foot");
 }
 
@@ -349,8 +344,8 @@ fun spread(game) {
   var next = [=];
   var open = fun(x, y) { return map.opaque->get(x, y) == 0 and map->passable(x, y); };
   for i, gas in map.gas {
-    var at = cell(map, i);
-    var cells = [i] .. (for by in level.around(at[0], at[1], 1, false) { if open(by[0], by[1]) { index(map, by[0], by[1]) } });
+    var at = map->cell(i);
+    var cells = [i] .. (for by in level.around(at[0], at[1], 1, false) { if open(by[0], by[1]) { map->index(by[0], by[1]) } });
     // (Over water it thins out faster.)
     var fade = GASES[gas.kind].fade + (if watery(map->tile(at[0], at[1])) { rules.terrain.waterFade } else { 0 });
     var share = gas.volume * (1 - fade) / #cells;
@@ -382,22 +377,22 @@ fun explode(game, i) {
     if gas == nil or not GASES[gas.kind].explodes { continue; }
     map.gas[c] = nil;
     blown->push(c);
-    var at = cell(map, c);
+    var at = map->cell(c);
     for cell in level.around(at[0], at[1], 1) {
-      if map->passable(cell[0], cell[1]) { queue->push(index(map, cell[0], cell[1])); }
+      if map->passable(cell[0], cell[1]) { queue->push(map->index(cell[0], cell[1])); }
     }
   }
   if #blown == 0 { return; }
   var lit = [];
-  var origin = cell(map, i);
+  var origin = map->cell(i);
   var hurled = [];
   for c in blown {
-    var at = cell(map, c);
+    var at = map->cell(c);
     ignite(game, at[0], at[1]);
     if game.seen->get(at[0], at[1]) == 1 { lit->push(at); }
     var actor = game->actorAt(at[0], at[1]);
     if actor != nil {
-      actor->hurt(game, game.dice->int(BLAST[0], BLAST[1]), texts.line("killer.explosion"));
+      actor->hurt(game, chance.within(game.dice, BLAST), texts.line("killer.explosion"));
       game->told(actor, "message.explosion.caught");
       if actor->alive() { hurled->push(actor); }
     }
@@ -535,7 +530,7 @@ fun conduct(game, caster, x, y, bolt, wait, struck) {
   var water = fun(cx, cy) { return watery(map->tile(cx, cy)); };
   if not water(x, y) { return; }
   var seen = [=];
-  seen[index(map, x, y)] = true;
+  seen[map->index(x, y)] = true;
   var ring = [[x, y]];
   var shocked = 0;
   for step in range(rules.combat.conduct + 1) {
@@ -550,7 +545,7 @@ fun conduct(game, caster, x, y, bolt, wait, struck) {
         game->harm(caster, other, bolt);
       }
       for at in level.around(cell[0], cell[1], 1) {
-        var i = index(map, at[0], at[1]);
+        var i = map->index(at[0], at[1]);
         if seen[i] == nil and water(at[0], at[1]) {
           seen[i] = true;
           next->push(at);
@@ -565,7 +560,7 @@ fun conduct(game, caster, x, y, bolt, wait, struck) {
 // Lightning sets off the swamp gas where it strikes.
 // Where it lands (`lands`), it sets dry grass alight too.
 fun spark(game, x, y, lands) {
-  var i = index(game.level, x, y);
+  var i = game.level->index(x, y);
   var gas = game.level.gas[i];
   if gas != nil and GASES[gas.kind].explodes { explode(game, i); }
   if lands and game.level->tile(x, y) == level.GRASS { ignite(game, x, y); }
@@ -593,14 +588,14 @@ fun burn(game) {
   var fires = for i, turns in map.fire { [i, turns] };
   for pair in fires {
     var i = pair[0];
-    var at = cell(map, i);
+    var at = map->cell(i);
     scorch(game, at[0], at[1]);
     // What burns of grass and wood smokes.
     if burns(map->tile(at[0], at[1])) and dice->chance(rules.terrain.smoke.chance) { release(game, "smoke", at[0], at[1], rules.terrain.smoke.volume); }
     for cell in level.around(at[0], at[1], 1) {
       var x = cell[0];
       var y = cell[1];
-      var near = index(map, x, y);
+      var near = map->index(x, y);
       if map.gas[near] != nil and GASES[map.gas[near].kind].explodes { explode(game, near); }
       if map.gas[near] != nil and GASES[map.gas[near].kind].flares and map.fire[near] == nil {
         map.gas[near] = nil;
@@ -643,7 +638,7 @@ fun breathe(game, actor, gas) {
 fun sting(game, actor, gas) {
   var kind = GASES[gas.kind];
   if kind.scalds != nil and not actor.breed.fireproof {
-    actor->hurt(game, game.dice->int(kind.scalds[0], kind.scalds[1]), texts.line("killer.steam"));
+    actor->hurt(game, chance.within(game.dice, kind.scalds), texts.line("killer.steam"));
     game->happen("scalded", actor);
   }
   if kind.corrodes and game.dice->chance(rules.items.acidGas) { acid(game, actor, actor.armour); }
@@ -656,7 +651,7 @@ fun soak(game, actor) {
   var tile = game.level->tile(actor.x, actor.y);
   if watery(tile) { wash(game, actor); }
   if tile == level.DEEP and not actor->swims() and not actor->floats() and (stats.held(actor) or actor->under("confused") or actor->under("weighted")) {
-    actor->hurt(game, game.dice->int(rules.terrain.drown[0], rules.terrain.drown[1]), texts.line("killer.drowning"));
+    actor->hurt(game, chance.within(game.dice, rules.terrain.drown), texts.line("killer.drowning"));
     game->told(actor, "message.water.drown");
     game->happen("drowns", actor);
   }
@@ -675,7 +670,7 @@ fun engulf(game) {
   var map = game.level;
   for actor in game.heroes .. game.monsters {
     if not actor->alive() { continue; }
-    var i = index(map, actor.x, actor.y);
+    var i = map->index(actor.x, actor.y);
     // (No gas reaches under the water.)
     var gas = if actor.submerged { nil } else { map.gas[i] };
     if thick(gas) { breathe(game, actor, gas); }
@@ -714,16 +709,10 @@ fun update(game) {
   game->drift();
 }
 
-// The light of the fires, as rl.light takes it.
-fun lights(game) {
-  var map = game.level;
-  return for i, turns in map.fire { [i % map.width, i \ map.width, FIRE_LIGHT, glows.FIRE] };
-}
-
 // Words for the pointer.
 fun describe(game, x, y) {
   var map = game.level;
-  var i = index(map, x, y);
+  var i = map->index(x, y);
   if map.fire[i] != nil { return texts.line("describe.fire"); }
   var gas = map.gas[i];
   if gas != nil and gas.volume >= BREATHED { return texts.name(GASES[gas.kind]); }
@@ -733,6 +722,6 @@ fun describe(game, x, y) {
 return [
   wary = wary, heedful = heedful, shunned = shunned, way = way,
   scorch = scorch, touched = touched, wash = wash, corrode = corrode, blaze = blaze, conduct = conduct, spark = spark, discharge = discharge,
-  GASES = GASES, TRAPS = TRAPS, CASKS = CASKS, lay = lay, spring = spring, scented = scented, trip = trip, index = index, harmful = harmful, release = release, burns = burns, helps = helps, watery = watery, explode = explode, burn = burn, ignite = ignite, burst = burst, catch = catch, engulf = engulf,
-  update = update, lights = lights, describe = describe, bled = bled
+  GASES = GASES, TRAPS = TRAPS, CASKS = CASKS, lay = lay, spring = spring, scented = scented, trip = trip, harmful = harmful, release = release, burns = burns, helps = helps, watery = watery, explode = explode, burn = burn, ignite = ignite, burst = burst, catch = catch, engulf = engulf,
+  update = update, describe = describe, bled = bled
 ];

@@ -8,6 +8,10 @@ What changed up to 0.199.0 is in [Lucerna's changelog](../../CHANGELOG.md).
 
 - The level can be shown built of voxels instead of signs, chosen in the menu or with F6: an experiment beside the tile view.
 
+## 0.203.7 (2026-12-24)
+
+- A replay, and what is lit, seen, heard and smelled, have files of their own, and rules told in several places are told in one; the play is the same.
+
 ## 0.203.4 (2026-12-24)
 
 - Digging a level and what flies have files of their own, and the autopilot keeps what it knows of a level in one place; the play is the same.

@@ -267,15 +267,10 @@ class Run {
             script_.setEntropySeed(0);
         }
         // The black box of this run; a proof played again is not recorded.
-        // The box of a run that ended without quitting is kept as a proof:
-        // if the program crashed, the game shows it first, so that its
-        // proof can be saved from a phone too.
-        std::string crash;
-        if (!proof_ && !store_.empty() && !source.launcher) {
-            proved_ = boxLeft(store_, source.name, crash);
-            if (box_.begin(store_ / kBox, LUCERNA_VERSION, source.name, script_.entropySeed(), store_)) box_.catchCrashes();
-        }
-        failedBefore_ = !proved_.empty();  // (The crash's proof is kept already.)
+        // If the program crashed the last time, the game shows that first,
+        // so that its proof can be saved from a phone too.
+        if (!proof_ && !store_.empty() && !source.launcher) box_.begin(store_, source.name, script_);
+        failedBefore_ = !box_.crash().empty();  // (The crash's proof is kept already.)
         // Where the grid is shown: the script may ask as it loads.
         display_.platform = SDL_GetPlatform();
         for (char &c : display_.platform) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
@@ -294,7 +289,7 @@ class Run {
         if (!laid_.empty()) give(tape::keys(laid_));
         if (source.refusal.empty()) {
             script_.load(source.main);
-            if (!proved_.empty()) script_.fail("The last time the game ran, it ended so:\n" + crash);
+            if (!box_.crash().empty()) script_.fail("The last time the game ran, it ended so:\n" + box_.crash());
         } else {
             grid.resize(60, 34);
             script_.fail(source.refusal);
@@ -401,8 +396,8 @@ class Run {
     void act(const std::string &action) {
         if (action == "reload") {
             reload();
-        } else if (action == "save" && !proved_.empty()) {
-            askWhereToSave(window_.window, proved_);
+        } else if (action == "save" && !box_.proof().empty()) {
+            askWhereToSave(window_.window, box_.proof());
         } else if (action == "quit") {
             running_ = false;
         }
@@ -568,19 +563,19 @@ class Run {
     // A script that failed: its proof is kept, and its error shown in
     // place of the game until the scripts are loaded again.
     void failure() {
-        if (script_.failed() && !failedBefore_ && box_.recording()) {
-            proved_ = keepProof(box_, store_, source_.name, script_.error(), script_.report());
-            if (testRun_ && !proved_.empty()) std::cerr << "lucerna: proof kept in " << proved_.string() << "\n";
+        const std::filesystem::path &proved = box_.proof();
+        if (script_.failed() && !failedBefore_) {
+            box_.failed(script_);
+            if (testRun_ && !proved.empty()) std::cerr << "lucerna: proof kept in " << proved.string() << "\n";
         }
         // A monkey's run ends where it fails.
         if (monkey_ && script_.failed()) running_ = false;
-        if (!script_.failed()) proved_.clear();
         failedBefore_ = script_.failed();
         if (!script_.failed()) {
             failedCell_ = 0;
             return;
         }
-        std::string note = proved_.empty() ? "" : "Its proof is kept: " + (kProofs / proved_.filename()).string();
+        std::string note = proved.empty() ? "" : "Its proof is kept: " + proved.lexically_relative(store_).string();
         // The script lays the grid out no more: it takes the room there
         // is, with cells as large as they were, so that the screen is
         // whole however the window is turned or sized.
@@ -607,7 +602,7 @@ class Run {
     Audio audio_;
     const bool testRun_;
     std::filesystem::path store_;
-    Recorder box_;
+    BlackBox box_;
     std::size_t taped_ = 0;  // The proof's next line.
     std::optional<Monkey> monkey_;
     bool fontFailed_ = false;
@@ -626,7 +621,6 @@ class Run {
     bool closed_ = false;  // The window was closed: no game follows.
     int status_ = 0;
     std::vector<ErrorButton> buttons_;  // Of the error screen, while it shows.
-    std::filesystem::path proved_;      // The proof of the failure shown, if it was kept.
     bool failedBefore_ = false;
     int failedCell_ = 0;  // The side of a cell of the error screen, in pixels: 0 with no error shown.
 };

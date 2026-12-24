@@ -1,7 +1,9 @@
 #include "tape.hpp"
 
+#include <charconv>
 #include <cstdio>
 #include <sstream>
+#include <system_error>
 
 #include "core/pointer.hpp"
 #include "script.hpp"
@@ -131,8 +133,25 @@ bool feed(Script &script, std::string_view line) {
     return true;
 }
 
+bool isFrame(std::string_view line) {
+    return line.rfind("frame ", 0) == 0 && line.find(' ', 6) == std::string_view::npos;
+}
+
 std::string times(const std::string &line, std::size_t count) {
     return count > 1 ? line + " x" + std::to_string(count) : line;
+}
+
+Run run(std::string_view line) {
+    std::size_t times = line.rfind(" x");
+    if (times == std::string_view::npos || !isFrame(line.substr(0, times))) return {line};
+    std::size_t count = 0;
+    const char *end = line.data() + line.size();
+    std::from_chars_result read = std::from_chars(line.data() + times + 2, end, count);
+    if (read.ec != std::errc{} || read.ptr != end || count == 0) return {line};
+    // A line ends without its \r, so the frame of a run does too.
+    std::string_view frame = line.substr(0, times);
+    while (!frame.empty() && frame.back() == '\r') frame.remove_suffix(1);
+    return {frame, count};
 }
 
 }  // namespace tape

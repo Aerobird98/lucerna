@@ -2,6 +2,7 @@
 // corridors. A machine is data (BLUEPRINTS): a kind of site it is built
 // on, how many of it a level gets, and the features it puts there.
 
+import core.chance;
 import core.architect;
 import rl;
 import core.texts;
@@ -200,7 +201,7 @@ def PLACES = [
   // The floor around one cell, ragged at the edge.
   patch = fun(plan, site, feature) {
     var middle = plan.dice->pick(site.cells);
-    var reach = plan.dice->int(feature.size[0], feature.size[1]);
+    var reach = chance.within(plan.dice, feature.size);
     var spots = [];
     for cell in site.cells {
       var far = math.abs(cell[0] - middle[0]) + math.abs(cell[1] - middle[1]);
@@ -214,7 +215,7 @@ def PLACES = [
     var at = plan.dice->pick(site.cells);
     var spots = [];
     var taken = [=];
-    for i in range(plan.dice->int(feature.size[0], feature.size[1])) {
+    for i in range(chance.within(plan.dice, feature.size)) {
       var key = "%(at[0]),%(at[1])";
       if plan.map->tile(at[0], at[1]) == level.FLOOR and taken[key] == nil {
         taken[key] = true;
@@ -336,7 +337,7 @@ fun place(plan, site, feature, machine) {
       // A trap in it, of those that need no floor to open.
       if feature.rigged != nil and plan.dice->chance(feature.rigged) {
         var kinds = for key, trap in terrain.TRAPS { if not trap.falls and (trap.depth == nil or map.depth >= trap.depth) { key } };
-        map.traps[terrain.index(map, spot[0], spot[1])] = plan.dice->pick(kinds);
+        map.traps[map->index(spot[0], spot[1])] = plan.dice->pick(kinds);
       }
       if level.TILES[feature.tile].light != nil {
         var from = if #spot == 4 { [spot[2], spot[3]] } else { spot };

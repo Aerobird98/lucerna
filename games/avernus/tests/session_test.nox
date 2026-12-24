@@ -19,7 +19,7 @@ fun act(table, name) {
   table->send(name, []);
   table->obey();
   for i in range(50) {
-    if #game.record > before or game.over or game.won { break; }
+    if #game.record > before or game->ended() { break; }
     table->advance(10);
   }
   table->advance(10);
@@ -49,9 +49,9 @@ fun testAGameWatchedAgainEndsWhereItWas() {
   var first = table.game;
   table->watchReplay();
   assert(table.game != first and table->state().watching and not table->mine(), "the replay is not another game, only watched");
-  table->toEnd();
+  table->control("end");
   for i in range(200) {
-    if table.seek == nil { break; }
+    if table->replaying().seek == nil { break; }
     table->advance(0.016);
   }
   assert(table->replayDone(), "the replay did not get to its end");
@@ -61,22 +61,22 @@ fun testAGameWatchedAgainEndsWhereItWas() {
 fun testAReplaySeeksToAnAction() {
   var table = played(5);
   table->watchReplay();
-  table->seekTo(2);
+  table->control("seek", 2);
   for i in range(200) {
-    if table.seek == nil { break; }
+    if table->replaying().seek == nil { break; }
     table->advance(0.016);
   }
   assert(table->replaying().next == 2 and table->replaying().all == 5, "at %(table->replaying().next) of %(table->replaying().all)");
-  table->step(-1);
+  table->control("stepBack");
   for i in range(200) {
-    if table.seek == nil { break; }
+    if table->replaying().seek == nil { break; }
     table->advance(0.016);
   }
   assert(table->replaying().next == 1, "a step back went to %(table->replaying().next)");
   var pace = table->replaying().pace;
-  table->pace(1);
+  table->control("faster");
   assert(table->replaying().pace > pace, "faster is not faster");
-  table->pause();
+  table->control("pause");
   assert(not table->replaying().paused, "a pause of a paused replay did not let it go");
 }
 
@@ -135,7 +135,7 @@ fun testWhatHappensIsToldOnlyOfTheGamePlayed() {
 fun testTheSessionSaysHowTheGameStands() {
   var table = played(3);
   var stands = table->state();
-  assert(not stands.restoring and not stands.watching and not stands.over and not stands.won, "a game begun is neither watched nor over");
+  assert(not stands.restoring and not stands.watching and not stands.ended, "a game begun is neither watched nor over");
   assert(stands.able and not stands.piloted and stands.catching == nil, "the hero of a game begun cannot be told what to do");
   var hero = table->place().facts.hero;
   assert(hero.x == table.game.hero.x and hero.y == table.game.hero.y, "the world does not say where the hero is");
@@ -143,12 +143,12 @@ fun testTheSessionSaysHowTheGameStands() {
   // Watched again, it is a replay, caught up with while it goes to a step.
   table->watchReplay();
   assert(table->state().watching and not table->mine(), "a replay is not said to be watched");
-  table->seekTo(2);
+  table->control("seek", 2);
   var catching = table->state().catching;
   assert(catching != nil and not catching.restoring and catching.at == 2 and catching.all >= 1, "a replay going to a step is not said to be caught up with: %(catching)");
   // The end.
   var ended = played(0);
   ended.game.hero.hp = 0;
   ended.game.over = true;
-  assert(ended->state().over and not ended->state().able, "a dead hero can be told what to do");
+  assert(ended->state().ended and not ended->state().able, "a dead hero can be told what to do");
 }

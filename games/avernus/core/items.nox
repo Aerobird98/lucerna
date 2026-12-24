@@ -749,11 +749,11 @@ fun random(dice, depth, kinds, only = nil) {
   match kind.category {
     "weapon", "armour" {
       if kind.count != nil {
-        item.count = dice->int(kind.count[0], kind.count[1]);
+        item.count = chance.within(dice, kind.count);
         return item;
       }
       if dice->chance(rules.items.enchanted) {
-        item.enchant = dice->int(rules.items.enchant[0], rules.items.enchant[1]) * (if dice->chance(rules.items.cursed) { -1 } else { 1 });
+        item.enchant = chance.within(dice, rules.items.enchant) * (if dice->chance(rules.items.cursed) { -1 } else { 1 });
       }
       var weak = if kind.category == "weapon" {
         1 - math.min(rules.items.weakWeapon.most, (kind.damage[0] + kind.damage[1]) / rules.items.weakWeapon.damage)
@@ -763,10 +763,10 @@ fun random(dice, depth, kinds, only = nil) {
       magic.bless(item, dice, weak, kinds);
     }
     "ring" {
-      item.enchant = dice->int(rules.items.enchant[0], rules.items.enchant[1]) * (if dice->chance(rules.items.ringCursed) { -1 } else { 1 });
+      item.enchant = chance.within(dice, rules.items.enchant) * (if dice->chance(rules.items.ringCursed) { -1 } else { 1 });
     }
-    "ammo" { item.count = dice->int(kind.count[0], kind.count[1]); }
-    "wand" { item.charges = dice->int(kind.charges[0], kind.charges[1]); }
+    "ammo" { item.count = chance.within(dice, kind.count); }
+    "wand" { item.charges = chance.within(dice, kind.charges); }
   }
   return item;
 }

@@ -173,7 +173,7 @@ fun plansFor(depth, last) {
 // rl.dungeon is to know of each.
 fun divide(map, dice, like) {
   var parts = [];
-  var count = dice->int(rules.levels.quarters[0], rules.levels.quarters[1]);
+  var count = chance.within(dice, rules.levels.quarters);
   var from = 0;
   var before = nil;
   for n in range(count) {
@@ -478,7 +478,7 @@ fun strew(map, dice, taken) {
     for what in pair[0] {
       var fits = fun(x, y) {
         if quarter != nil and (x < quarter[0] or x >= quarter[0] + quarter[1]) { return false; }
-        return nook(map, x, y, what) and (what.mark == nil or map.marks[y * map.width + x] == nil) and not taken(x, y);
+        return nook(map, x, y, what) and (what.mark == nil or map.marks[map->index(x, y)] == nil) and not taken(x, y);
       };
       var cells = [];
       for y in range(1, map.height - 1) {
@@ -486,13 +486,13 @@ fun strew(map, dice, taken) {
           if fits(x, y) { cells->push([x, y]); }
         }
       }
-      var left = dice->int(what.count[0], what.count[1]);
+      var left = chance.within(dice, what.count);
       for cell in dice->shuffle(cells) {
         if left <= 0 { break; }
         if not fits(cell[0], cell[1]) { continue; }
         left -= 1;
         if what.mark != nil {
-          map.marks[cell[1] * map.width + cell[0]] = what.mark;
+          map.marks[map->index(cell[0], cell[1])] = what.mark;
           continue;
         }
         map->setTile(cell[0], cell[1], what.tile);
