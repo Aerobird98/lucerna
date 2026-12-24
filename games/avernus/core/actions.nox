@@ -213,6 +213,21 @@ def INTO = [(level.DOOR) = OpenDoor, (level.LOCKED) = Unlock, (level.BARREL) = S
 // What only those open that carry things.
 def HANDS = [level.LOCKED, level.CHEST, level.LOCKED_CHEST];
 
+// What a step into a tile is for an actor in place of the step: the
+// action to make with the cell, nil where it is a step or a refusal.
+fun met(actor, tile) {
+  // (What asks for hands, a beast that flits into it leaves shut.)
+  if INTO[tile] != nil and (actor.breed.carries or not (tile in HANDS)) { return INTO[tile]; }
+  if tile == level.BARRICADE and items.breakerOf(actor) != nil { return Clear; }
+  return nil;
+}
+
+// The way the hero walks to a cell when sent there (terrain.way), and
+// where a step into the cell does something (a chest, a barrel, a locked
+// door), the way to beside it and that step: the walk hands over to what
+// is done there.
+fun way(map, hero, x, y) { return terrain.way(map, hero, x, y, map->known(x, y) and met(hero, map->tile(x, y)) != nil); }
+
 // A step, or what comes of one: a stumble, a blow, a door opened, a fall.
 class Walk {
   var dx, dy;
@@ -259,8 +274,8 @@ class Walk {
     if actor.breed.submerges and tile != level.DEEP { return turn.fail(texts.line("message.walk.deep")); }
     var stalk = level.stalkOf(tile);
     if stalk != nil { return turn.fail(texts.line("message.walk.herb", [herb = texts.name(stalk)])); }
-    // (What asks for hands, a beast that flits into it leaves shut.)
-    if INTO[tile] != nil and (actor.breed.carries or not (tile in HANDS)) { return turn.instead(INTO[tile](x, y)); }
+    var instead = met(actor, tile);
+    if instead != nil { return turn.instead(instead(x, y)); }
     match tile {
       level.SECRET_DOOR {
         // The hero takes it for a wall; monsters know better.
@@ -269,7 +284,6 @@ class Walk {
           return turn.instead(OpenDoor(x, y));
         }
       }
-      level.BARRICADE { if items.breakerOf(actor) != nil { return turn.instead(Clear(x, y)); } }
       level.DEEP {
         // Whoever swims or floats goes in; no one else does but the hero
         // by its own will (no autopilot swims).
@@ -361,5 +375,5 @@ def READS = [
 
 return [
   Walk = Walk, Attack = Attack, Search = Search, Use = Use, Throw = Throw, Drop = Drop,
-  Rest = Rest, Descend = Descend, OpenDoor = OpenDoor, READS = READS, Dive = Dive
+  Rest = Rest, Descend = Descend, OpenDoor = OpenDoor, READS = READS, Dive = Dive, met = met, way = way
 ];

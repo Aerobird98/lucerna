@@ -4,6 +4,12 @@ What changed in Avernus in each version of Lucerna, newest first.
 The game has the engine's version ([CONTRIBUTING.md](../../CONTRIBUTING.md#version-numbers)).
 What changed up to 0.199.0 is in [Lucerna's changelog](../../CHANGELOG.md).
 
+## 0.207.0 (2026-12-24)
+
+- A click on a chest, a barrel or a locked door walks there and opens it, in the text view too: a walk ends with what its last step does.
+- A click on a cell beside the hero that a corner keeps a step from walks around the corner.
+- A walk through a closed door opens it and goes on a cell at a time, where it leapt two cells and could leave its way.
+
 ## 0.206.0 (2026-12-24)
 
 - Each level has about one more pack of monsters: of 160 games played unwatched, 80 are won and 80 lost, where 101 were won before.

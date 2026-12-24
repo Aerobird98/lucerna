@@ -7,6 +7,7 @@
 // at once (Game.look), as it is seen.
 
 import core.senses;
+import core.actions;
 import core.architect;
 import core.level;
 import core.stats;
@@ -348,10 +349,10 @@ class Percept {
   fun way(self, game, x, y) {
     var map = game.level;
     var hero = game.hero;
-    // To a cell it knows the way it would walk there (terrain.way); one
+    // To a cell it knows the way it would walk there (actions.way); one
     // that leads only through gas or fire is shown too, and the walk
     // says why it is the player's to step.
-    var known = terrain.way(map, hero, x, y);
+    var known = actions.way(map, hero, x, y);
     if known.path != nil or known.harm != nil { return known.path or known.harm; }
     var at = "%(x) %(y) %(hero.x) %(hero.y) %(hero.turns) %(map.depth)";
     if at == self.route.at { return self.route.path; }

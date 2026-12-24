@@ -12,7 +12,6 @@ import core.lights;
 import core.moves;
 import core.rules;
 import core.stats;
-import core.terrain;
 import core.texts;
 
 def STEP_TIME = rules.pace.step;  // Seconds between two steps of the autopilot.
@@ -73,13 +72,14 @@ def PILOTS = [
     game->autopilot(autopilot.Run(values[0], values[1]));
     return true;
   },
-  // Walks to a cell by the way the hero knows. With an enemy in sight
-  // there is no travelling: a step at a time.
+  // Walks to a cell by the way the hero knows, and does there what a
+  // step into it does (actions.way). With an enemy in sight there is no
+  // travelling: a step at a time.
   travel = fun(game, values) {
     var hero = game.hero;
     var map = game.level;
     if type(values[0]) != "number" or type(values[1]) != "number" { return false; }
-    var way = terrain.way(map, hero, values[0], values[1]);
+    var way = actions.way(map, hero, values[0], values[1]);
     var path = way.path;
     // Nowhere it knows a way to (or where it stands), or only through
     // gas or fire: it says so.

@@ -114,12 +114,15 @@ fun shunned(map, x, y) { return harmful(map, x, y) or (map->known(x, y) and leve
 // gas and the fire, the traps it has found and the pods, unless it
 // stands in gas or fire already. [path, harm]: with no such way the path
 // is nil, and harm is the way there is through them, which is the
-// player's to step; nil with none.
-fun way(map, hero, x, y) {
+// player's to step; nil with none. `into`: the cell is one no one walks
+// on, but a step into it does something (actions.way): the way ends
+// with that step.
+fun way(map, hero, x, y, into = false) {
   if not map->known(x, y) { return [path = nil, harm = nil]; }
-  var plain = rl.path(map->knownWay(hero), hero.x, hero.y, x, y);
+  var last = if into { [[x, y]] } else { [] };
+  var plain = rl.path(level.priced(map->knownWay(hero), last, 1), hero.x, hero.y, x, y);
   if plain == nil or harmful(map, hero.x, hero.y) { return [path = plain, harm = nil]; }
-  var path = rl.path(heedful(map, hero), hero.x, hero.y, x, y);
+  var path = rl.path(level.priced(heedful(map, hero), last, 1), hero.x, hero.y, x, y);
   return [path = path, harm = if path == nil { plain } else { nil }];
 }
 
