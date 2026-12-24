@@ -46,17 +46,27 @@ class Travel is Pilot {
   fun init(self, path) { self.path = path; }
   fun next(self, game) {
     if #self.path == 0 { return nil; }
-    var step = self.path->remove(0);
+    var hero = game.hero;
+    var step = self.path[0];
+    // Off its way (a stumble, a blast), the walk is over.
+    if level.steps(hero.x, hero.y, step[0], step[1]) != 1 { return nil; }
     // Gas or fire come into the way since it was picked ends the walk,
     // and so does a trap found there or a pod grown.
-    if terrain.shunned(game.level, step[0], step[1]) and not terrain.harmful(game.level, game.hero.x, game.hero.y) {
+    if terrain.shunned(game.level, step[0], step[1]) and not terrain.harmful(game.level, hero.x, hero.y) {
       game->say("message.command.harmAhead");
       return nil;
     }
     // The last step is where the player pointed: the hero's own, which
-    // takes what lies there, from an altar too.
-    if #self.path == 0 { return actions.Walk(step[0] - game.hero.x, step[1] - game.hero.y); }
-    return stepTo(game.hero, step[0], step[1]);
+    // takes what lies there, from an altar too, and is whatever a step
+    // there is (a chest opened).
+    if #self.path == 1 {
+      self.path = [];
+      return actions.Walk(step[0] - hero.x, step[1] - hero.y);
+    }
+    // A step on the way that is something else (a door opened) leaves
+    // the cell still ahead.
+    if actions.met(hero, game.level->tile(step[0], step[1])) == nil { self.path->remove(0); }
+    return stepTo(hero, step[0], step[1]);
   }
 }
 

@@ -155,6 +155,115 @@ fun testAClickFartherAwayIsAFightOrAWalk() {
   assert(sent(played)->join() == "stop", "it is not stopped");
 }
 
+// A table with nothing around the hero but floor, seven cells each way.
+fun cleared() {
+  var played = table();
+  var game = played.game;
+  game.monsters = [];
+  game.items = [];
+  for at in level.around(game.hero.x, game.hero.y, 7) { game.level->setTile(at[0], at[1], level.FLOOR); }
+  return played;
+}
+// The game is looked at anew, the click made, and played until the hero
+// stands.
+fun clicked(played, x, y) {
+  played.game->look();
+  played->look();
+  played->offer();
+  pointing.go(played, x, y);
+  played->obey();
+  for i in range(20) { played->advance(10); }
+}
+
+// A walk hands over to what a step into the cell pointed at does: the
+// same from afar, from beside it and around a corner.
+fun testAWalkEndsWithWhatAStepThereDoes() {
+  for far in [4, 1] {
+    for tile in [level.CHEST, level.BARREL, level.DOOR] {
+      var played = cleared();
+      var hero = played.game.hero;
+      var map = played.game.level;
+      var x = hero.x + far;
+      var y = hero.y;
+      map->setTile(x, y, tile);
+      clicked(played, x, y);
+      assert(map->tile(x, y) != tile and hero.x == x - 1 and hero.y == y, "%(far) away, a click on %(level.TILES[tile].key) does nothing to it");
+      assert(hero.pilot == nil, "the walk goes on");
+    }
+  }
+  // A locked chest says what it lacks, and with the key it opens.
+  var played = cleared();
+  var game = played.game;
+  var hero = game.hero;
+  game.level->setTile(hero.x + 3, hero.y, level.LOCKED_CHEST);
+  clicked(played, hero.x + 3, hero.y);
+  assert(hero.x == played->place().facts.hero.x and game.level->tile(hero.x + 1, hero.y) == level.LOCKED_CHEST and game.log.lines[-1].line.key == "message.chest.locked", "a locked chest is not said to be locked");
+  game->give(hero, items.Item("key"));
+  clicked(played, hero.x + 1, hero.y);
+  assert(game.level->tile(hero.x + 1, hero.y) == level.OPEN_CHEST, "the key does not open it");
+  // What only stands in the way is walked up to, as before.
+  played = cleared();
+  hero = played.game.hero;
+  played.game.level->setTile(hero.x + 4, hero.y, level.STATUE);
+  var before = #played.game.log.lines;
+  var x = hero.x;
+  clicked(played, x + 4, hero.y);
+  assert(hero.x == x + 3 and #played.game.log.lines == before, "a statue is walked into");
+}
+
+// A click on a cell beside the hero that no step goes to, for a corner in
+// the way, walks around the corner; one a step goes to is the step.
+fun testAClickAroundACornerWalksAroundIt() {
+  var played = cleared();
+  var game = played.game;
+  var hero = game.hero;
+  var x = hero.x;
+  var y = hero.y;
+  game.level->setTile(x + 1, y, level.OPEN_CHEST);
+  var potion = items.Item("healing");
+  game->lay(potion, x + 1, y + 1);
+  clicked(played, x + 1, y + 1);
+  assert(hero.x == x + 1 and hero.y == y + 1 and potion in hero.backpack, "the thing around the corner is not taken");
+  played->offer();
+  pointing.go(played, hero.x - 1, hero.y + 1);
+  assert(sent(played)->join() == "walk", "a free step aslant is no step");
+  // A thing on an altar is taken by the last step of a walk there.
+  played = cleared();
+  game = played.game;
+  hero = game.hero;
+  game.level->setTile(hero.x + 3, hero.y, level.ALTAR);
+  var prize = items.Item("healing");
+  game->lay(prize, hero.x + 3, hero.y);
+  clicked(played, hero.x + 3, hero.y);
+  assert(prize in hero.backpack, "the thing on the altar is left");
+}
+
+// A door on the way is opened and walked through, a step at a time: the
+// hero ends where the way shown ends.
+fun testAWalkGoesThroughADoorByItsWay() {
+  var played = cleared();
+  var game = played.game;
+  var hero = game.hero;
+  var map = game.level;
+  var x = hero.x;
+  var y = hero.y;
+  for dy in range(-7, 8) { map->setTile(x + 2, y + dy, level.WALL); }
+  map->setTile(x + 2, y, level.DOOR);
+  for dx in range(3, 7) { map->remember(x + dx, y); }
+  var trail = [];
+  played.game->look();
+  played->look();
+  played->offer();
+  pointing.go(played, x + 5, y);
+  played->obey();
+  for i in range(20) {
+    played->advance(10);
+    if #trail == 0 or trail[-1] != hero.x { trail->push(hero.x); }
+  }
+  assert(hero.x == x + 5 and hero.y == y, "the hero stops at %(hero.x - x), %(hero.y - y)");
+  assert(trail->join() == (for dx in range(1, 6) { x + dx })->join(), "it does not go cell by cell: %(trail)");
+}
+
 // A trap found shows its sign in the tile view.
 fun testATrapFoundIsSeen() {
   var played = table();

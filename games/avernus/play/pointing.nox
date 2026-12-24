@@ -27,21 +27,26 @@ fun go(session, mx, my) {
     send(if onStairs(session->now()) { "descend" } else { "rest" }, []);
     return;
   }
-  // Next to the hero, a step: into a monster, an attack.
-  if steps(hero.x, hero.y, mx, my) <= 1 {
-    send("walk", [mx - hero.x, my - hero.y, false]);
-    return;
-  }
-  // A monster in view farther away: a fight with it.
+  var beside = steps(hero.x, hero.y, mx, my) <= 1;
+  // A monster in view: next to the hero an attack, farther away a fight
+  // with it.
   for other in sighted(session->now()) {
     if other.x == mx and other.y == my {
-      send("fight", [mx, my]);
+      if beside { send("walk", [mx - hero.x, my - hero.y, false]); } else { send("fight", [mx, my]); }
       return;
     }
   }
-  // A walk there, by the way shown (with an enemy in sight the game
-  // makes it a step at a time, as with the keys).
+  // The way shown, which ends with what a step into the cell does (a
+  // chest opened, a thing taken off an altar). Next to the hero with no
+  // more to it than the step, the step itself, as a key's: warned of
+  // harm, refused with its reason, or off the edge.
   var path = session->way(mx, my);
+  if beside and (path == nil or #path <= 1) {
+    send("walk", [mx - hero.x, my - hero.y, false]);
+    return;
+  }
+  // A walk there (with an enemy in sight the game makes it a step at a
+  // time, as with the keys): around a corner too, where no step goes.
   if path == nil or #path == 0 { return; }
   send("travel", [path[-1][0], path[-1][1]]);
 }
