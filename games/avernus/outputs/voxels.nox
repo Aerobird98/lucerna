@@ -91,8 +91,20 @@ fun wall(world, x, y, look) {
     voxel.put(forms.tile(key, nil, x, y), x, y, UNDER, if 1 in sides { 0 } else { 3 }, look, x * 5 + y * 3);
     return;
   }
-  var form = forms.wall(if hides { "lowwall" } else if damp(world, x, y) { "dampwall" } else { "wall" }, sides, x, y);
+  var form = forms.sided(if hides { "lowwall" } else if damp(world, x, y) { "dampwall" } else { "wall" }, sides, x, y);
   voxel.put(form[0], x, y, UNDER, form[1], look);
+}
+
+// Whether a bridge leads on to a cell; nil where nothing is known yet.
+fun leads(world, x, y) {
+  var key = known(world, x, y);
+  return if key == nil { nil } else { key != "chasm" and forms.kin(key) != "wall" };
+}
+// The sides a bridge leads to: an unknown one if the one across from it does.
+fun ways(world, x, y) {
+  return for i, side in SIDES {
+    if leads(world, x + side[0], y + side[1]) or (leads(world, x + side[0], y + side[1]) == nil and leads(world, x - side[0], y - side[1])) { i }
+  };
 }
 
 // The tile of a cell and what lies on it only to be seen.
@@ -103,15 +115,16 @@ fun ground(world, x, y, look, trodden) {
     wall(world, x, y, look);
     return;
   }
+  if key == "bridge" {
+    var form = forms.sided(key, ways(world, x, y), x, y);
+    voxel.put(form[0], x, y, UNDER, form[1], look);
+    return;
+  }
   var decor = world->at("decor", x, y);
   if decor != nil { key = decor; }
   var turn = 0;
-  // A door stands in the wall it is of; a bridge leads to where it goes on.
-  if key in ["door", "openDoor", "locked"] { turn = if open(world, x - 1, y) or open(world, x + 1, y) { 1 } else { 0 }; }
-  if key == "bridge" {
-    var across = known(world, x - 1, y) != "chasm" and known(world, x + 1, y) != "chasm";
-    turn = if across { 0 } else { 1 };
-  }
+  // What shuts a way stands in the wall it is of.
+  if key in ["door", "openDoor", "locked", "barricade"] { turn = if open(world, x - 1, y) or open(world, x + 1, y) { 1 } else { 0 }; }
   // Whoever stands in the grass treads it down, or would not be seen.
   if key == "floor" and damp(world, x, y) or key == "grass" and trodden { key = "dampfloor"; }
   var late = if forms.grows(key) { x + y \ 2 } else { 0 };

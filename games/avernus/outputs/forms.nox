@@ -12,7 +12,7 @@ import voxel;
 def MANY = [floor = 6, dampfloor = 3, grass = 3, water = 3, deep = 3];
 // The tiles that are their own ground; all others stand on a floor.
 def GROUND = [
-  "floor", "dampfloor", "door", "openDoor", "locked", "stairs", "grass", "vent", "water", "deep", "bridge", "trap", "stones", "scorch", "bones", "shrub",
+  "floor", "dampfloor", "door", "openDoor", "locked", "stairs", "grass", "vent", "water", "deep", "trap", "stones", "scorch", "bones", "shrub",
   "bloodwort", "pods", "gillwort", "gillpods", "floatcap", "floatpods", "puffball", "puffpods", "hemlock", "hempods", "shadewort", "shadepods",
   "glowcap", "glowpods", "nettle", "nettlepods", "sleepcap", "sleeppods", "swiftroot", "swiftpods", "leadroot", "leadpods"
 ];
@@ -24,9 +24,10 @@ def KIN = [
 ];
 // What grows bends in a gust, which crosses the level.
 def GROWS = ["grass", "shrub", "bloodwort", "gillwort", "hemlock", "shadewort", "nettle", "swiftroot", "leadroot"];
-// The walls by the sides that look on open ground, beginning with the one
-// the model shows toward x: [name, how many models].
-def WALLS = [
+// What is made by its sides (the open ones of a wall, those a bridge leads
+// to), beginning with the one the model shows toward x: [name, how many
+// models a plain wall has].
+def SIDED = [
   [sides = [], name = "none", many = 1], [sides = [0], name = "one", many = 3], [sides = [0, 1], name = "two", many = 2],
   [sides = [0, 2], name = "across", many = 2], [sides = [0, 1, 2], name = "three", many = 2], [sides = [0, 1, 2, 3], name = "all", many = 1]
 ];
@@ -49,13 +50,13 @@ fun tile(key, trap, x, y) {
 // What gathers along the edge of a floor beside a tile of a kin.
 fun edge(beside, x, y) { return model("edges/%(beside)%(pick(x, y, 2))"); }
 
-// The wall whose sides `open` (0 toward x, 1 toward y, 2 and 3 against
-// them) look on open ground: [model, how many quarters it is turned].
-// `kind` is "wall", "dampwall" by water or grass, or "lowwall" for one
-// cut low before what is behind it.
-fun wall(kind, open, x, y) {
+// The model of a kind made by its sides, for `open` ones (0 toward x, 1
+// toward y, 2 and 3 against them): [model, how many quarters it is turned].
+// `kind` is "wall", "dampwall" by water or grass, "lowwall" for one cut low
+// before what is behind it, or "bridge".
+fun sided(kind, open, x, y) {
   for turn in range(4) {
-    for form in WALLS {
+    for form in SIDED {
       if #form.sides != #open { continue; }
       var fits = true;
       for side in form.sides { if not ((side + turn) % 4 in open) { fits = false; } }
@@ -80,4 +81,4 @@ fun kind(key, category, seems) {
   return model("items/%(key)");
 }
 
-return [kin = kin, grounded = grounded, grows = grows, tile = tile, edge = edge, wall = wall, figure = figure, fire = fire, blood = blood, gas = gas, kind = kind];
+return [kin = kin, grounded = grounded, grows = grows, tile = tile, edge = edge, sided = sided, figure = figure, fire = fire, blood = blood, gas = gas, kind = kind];

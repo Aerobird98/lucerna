@@ -38,7 +38,7 @@ fun around(ask) {
 }
 
 fun testEveryTileHasAModel() {
-  var keys = for tile, kind in level.TILES { if not (kind.key in ["wall", "secretDoor", "chasm", "trap"]) { kind.key } };
+  var keys = for tile, kind in level.TILES { if not (kind.key in ["wall", "secretDoor", "chasm", "trap", "bridge"]) { kind.key } };
   every("tile", keys, fun(key) { around(fun(x, y) { forms.tile(key, nil, x, y); }); });
   every("tile", ["dampfloor"], fun(key) { around(fun(x, y) { forms.tile(key, nil, x, y); }); });
   every("decor", level.DECOR->keys(), fun(key) { around(fun(x, y) { forms.tile(key, nil, x, y); }); });
@@ -46,14 +46,14 @@ fun testEveryTileHasAModel() {
   every("edge", ["wall", "water", "grass", "chasm"], fun(key) { around(fun(x, y) { forms.edge(key, x, y); }); });
 }
 
-// A wall has a model whichever of its sides are open, turned so that the
-// sides of the model are those of the wall.
-fun testEveryWallHasAModel() {
-  for kind in ["wall", "lowwall", "dampwall"] {
+// A wall has a model whichever of its sides are open and a bridge whichever
+// it leads to, turned so that the sides of the model are those.
+fun testEveryWallAndBridgeHasAModel() {
+  for kind in ["wall", "lowwall", "dampwall", "bridge"] {
     // (A damp wall has an open side at least: the one it is damp from.)
     every(kind, for bits in range(if kind == "dampwall" { 1 } else { 0 }, 16) { bits }, fun(bits) {
       var open = for side in range(4) { if bits \ [1, 2, 4, 8][side] % 2 == 1 { side } };
-      around(fun(x, y) { assert(forms.wall(kind, open, x, y) != nil); });
+      around(fun(x, y) { assert(forms.sided(kind, open, x, y) != nil); });
     });
   }
 }
