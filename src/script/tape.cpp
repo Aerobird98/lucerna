@@ -249,6 +249,11 @@ std::optional<std::string> fromBase64(std::string_view text) {
     return out;
 }
 
+// A line of the tape given so many times in a row.
+static std::string times(const std::string &line, std::size_t count) {
+    return count > 1 ? line + " x" + std::to_string(count) : line;
+}
+
 std::string Proof::write() const {
     std::string out(kHeader);
     out += "\nversion " + version + "\ngame " + game + "\nentropy " + std::to_string(entropy) + "\n";
@@ -261,7 +266,7 @@ std::string Proof::write() const {
         if (plainFrame(tape[i])) {
             while (same < tape.size() && tape[same] == tape[i]) same++;
         }
-        out += tape[i] + (same - i > 1 ? " x" + std::to_string(same - i) : "") + "\n";
+        out += times(tape[i], same - i) + "\n";
         i = same;
     }
     return out;
@@ -323,7 +328,7 @@ void Recorder::give(const std::string &line) {
 }
 
 void Recorder::flushFrames() {
-    if (frames_ > 0) put(frame_ + (frames_ > 1 ? " x" + std::to_string(frames_) : ""));
+    if (frames_ > 0) put(times(frame_, static_cast<std::size_t>(frames_)));
     frame_.clear();
     frames_ = 0;
 }
@@ -551,14 +556,6 @@ long Proof::frames() const {
     long count = 0;
     for (const std::string &line : tape) count += line.rfind("frame ", 0) == 0;
     return count;
-}
-
-std::uint64_t Monkey::next() {
-    // SplitMix64, as Script::entropy.
-    std::uint64_t z = (state_ += 0x9E3779B97F4A7C15ULL);
-    z = (z ^ (z >> 30)) * 0xBF58476D1CE4E5B9ULL;
-    z = (z ^ (z >> 27)) * 0x94D049BB133111EBULL;
-    return z ^ (z >> 31);
 }
 
 std::vector<std::string> Monkey::frame(int cols, int rows, const Offers &offered) {

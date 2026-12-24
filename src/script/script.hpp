@@ -24,6 +24,7 @@
 #include "../core/animation.hpp"
 #include "../core/grid.hpp"
 #include "../core/overdraw.hpp"
+#include "../core/splitmix.hpp"
 
 struct NoxVM;
 struct NoxHandle;
@@ -151,13 +152,13 @@ class Script {
     // seed): numbers drawn one after another from a seed, which is new for
     // every Script unless set, so that a recorded run is played again the
     // same (see tape.hpp).
-    std::uint64_t entropy();
+    std::uint64_t entropy() { return entropy_.next(); }
     // The Script whose VM that is (the engine's modules find theirs).
     static Script &of(NoxVM *vm);
     std::uint64_t entropySeed() const { return entropySeed_; }
     void setEntropySeed(std::uint64_t seed) {
         entropySeed_ = seed;
-        entropyNext_ = seed;
+        entropy_ = {seed};
     }
 
     // Drawing that is likely a mistake (off the grid, text over text: see
@@ -313,7 +314,6 @@ class Script {
     static bool readFile(const std::filesystem::path &path, std::string &out);
     bool read(const std::filesystem::path &path, std::string &out) const;
     void releaseCallbacks();
-    void writeCoverage();
     void openScreen();
 
     // The functions of the modules, each module in a file of its name
@@ -388,7 +388,7 @@ class Script {
     static bool drawnWrong(NoxVM *vm, const std::string &fault);
     Overdraw &drawn();
     std::uint64_t entropySeed_ = 0;  // See entropy(); set in the constructor.
-    std::uint64_t entropyNext_ = 0;
+    SplitMix entropy_;
     std::filesystem::path coverage_;            // Where the lines that ran go; empty: nowhere.
     bool coverageWritten_ = false;              // Whether this run wrote coverage_ already.
     std::map<std::string, std::string> files_;  // The file each module was read from, by its name.

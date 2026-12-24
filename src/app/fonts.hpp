@@ -7,20 +7,20 @@
 
 #include "../font/font.hpp"
 #include "../font/sheet.hpp"
-#include "../font/tiles.hpp"
+#include "../script/script.hpp"
 #include "files.hpp"
 
 namespace lucerna {
 
 // SDL's 8x8 debug font, ASCII only.
 std::optional<Font> builtinFont(std::string &error);
-// A PNG picture of 16 by 16 glyphs (see font.hpp).
-std::optional<Font> loadFont(const Reader &read, const std::string &path, std::string &error);
-// A PNG picture of tiles [size] pixels a side (see tiles.hpp).
-std::optional<Tileset> loadTiles(const Reader &read, const std::string &path, int size, std::string &error);
 
-// A PNG picture of a font with tiles under it (see sheet.hpp).
-std::optional<Sheet> loadSheet(const Reader &read, const std::string &path, std::string &error);
+// What a grid is drawn with: the font (16 by 16 glyphs, see font.hpp) and the tiles (tiles.hpp) that
+// a script asks for, or both in one sheet (sheet.hpp), out of PNG files.
+// Where one cannot be used, [error] says why, and what is built in stands
+// in its place.
+Sheet loadLooks(const Reader &read, const ScreenConfig &config, const Font &builtin, std::string &error);
+
 // Writes the built-in font as a PNG picture, white on nothing: a font or
 // a sheet of one's own to start from.
 bool saveBuiltinFont(const std::string &path, std::string &error);

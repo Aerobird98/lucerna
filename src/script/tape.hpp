@@ -14,6 +14,8 @@
 #include <utility>
 #include <vector>
 
+#include "../core/splitmix.hpp"
+
 struct NoxVM;
 
 namespace lucerna {
@@ -149,7 +151,7 @@ class Recorder {
 // While the game offers nothing, it mostly waits.
 class Monkey {
    public:
-    explicit Monkey(std::uint64_t seed) : state_(seed) {}
+    explicit Monkey(std::uint64_t seed) : random_{seed} {}
     // What a game offers its monkey: each thing a player could do now, as
     // tape lines.
     using Offers = std::function<std::vector<std::vector<std::string>>()>;
@@ -159,9 +161,8 @@ class Monkey {
     std::vector<std::string> frame(int cols, int rows, const Offers &offered = nullptr);
 
    private:
-    std::uint64_t next();
-    int below(int n) { return static_cast<int>(next() % static_cast<std::uint64_t>(n)); }
-    std::uint64_t state_;
+    int below(int n) { return static_cast<int>(random_.next() % static_cast<std::uint64_t>(n)); }
+    SplitMix random_;
 };
 
 // Base64, for the bytes of a file on one line.

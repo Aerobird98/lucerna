@@ -4,37 +4,36 @@
 
 #include <cstdint>
 #include <cstring>
+#include <utility>
 #include <vector>
+
+#include "../font/atlas.hpp"
 
 namespace lucerna {
 
 namespace {
 
-// The pixels of a surface as RGBA, row by row with no padding.
-bool pixelsOf(SDL_Surface *surface, std::vector<std::uint8_t> &pixels, int &width, int &height, std::string &error) {
+// A picture's pixels as RGBA, row by row with no padding.
+struct Pixels {
+    std::vector<std::uint8_t> bytes;
+    int width = 0;
+    int height = 0;
+};
+
+std::optional<Pixels> pixelsOf(SDL_Surface *surface, std::string &error) {
     SDL_Surface *rgba = SDL_ConvertSurface(surface, SDL_PIXELFORMAT_RGBA32);
     if (rgba == nullptr) {
         error = SDL_GetError();
-        return false;
+        return std::nullopt;
     }
-    width = rgba->w;
-    height = rgba->h;
-    pixels.resize(static_cast<std::size_t>(rgba->w) * rgba->h * 4);
+    Pixels pixels{{}, rgba->w, rgba->h};
+    std::size_t row = static_cast<std::size_t>(rgba->w) * 4;
+    pixels.bytes.resize(row * rgba->h);
     for (int y = 0; y < rgba->h; y++) {
-        std::memcpy(&pixels[static_cast<std::size_t>(y) * rgba->w * 4],
-                    static_cast<const std::uint8_t *>(rgba->pixels) + static_cast<std::size_t>(y) * rgba->pitch,
-                    static_cast<std::size_t>(rgba->w) * 4);
+        std::memcpy(&pixels.bytes[y * row], static_cast<const std::uint8_t *>(rgba->pixels) + static_cast<std::size_t>(y) * rgba->pitch, row);
     }
     SDL_DestroySurface(rgba);
-    return true;
-}
-
-std::optional<Font> fromSurface(SDL_Surface *surface, std::string &error) {
-    std::vector<std::uint8_t> pixels;
-    int width = 0;
-    int height = 0;
-    if (!pixelsOf(surface, pixels, width, height, error)) return std::nullopt;
-    return Font::fromPixels(pixels.data(), width, height, error);
+    return pixels;
 }
 
 // ASCII in white, on black or on nothing, each character in its place in
@@ -67,9 +66,10 @@ SDL_Surface *drawBuiltin(bool transparent, std::string &error) {
 std::optional<Font> builtinFont(std::string &error) {
     SDL_Surface *surface = drawBuiltin(false, error);
     if (surface == nullptr) return std::nullopt;
-    std::optional<Font> font = fromSurface(surface, error);
+    std::optional<Pixels> pixels = pixelsOf(surface, error);
     SDL_DestroySurface(surface);
-    return font;
+    if (!pixels) return std::nullopt;
+    return Font::fromPixels(pixels->bytes.data(), pixels->width, pixels->height, error);
 }
 
 bool saveBuiltinFont(const std::string &path, std::string &error) {
@@ -81,60 +81,57 @@ bool saveBuiltinFont(const std::string &path, std::string &error) {
     return saved;
 }
 
-// The picture of a PNG file, read through the game's reader.
-static SDL_Surface *picture(const Reader &read, const std::string &path) {
+// What [make] makes of the pixels of a PNG file, read through the game's
+// reader: [what] says in an error what the file was to be.
+template <typename Make>
+static auto load(const Reader &read, const char *what, const std::string &path, std::string &error, Make make)
+    -> decltype(make(Pixels{})) {
     std::string bytes;
-    if (!read(path, bytes)) {
+    SDL_Surface *surface = nullptr;
+    if (read(path, bytes)) {
+        surface = SDL_LoadPNG_IO(streamOf(bytes), true);
+    } else {
         SDL_SetError("no such file");
-        return nullptr;
     }
-    return SDL_LoadPNG_IO(streamOf(bytes), true);
-}
-
-std::optional<Sheet> loadSheet(const Reader &read, const std::string &path, std::string &error) {
-    SDL_Surface *surface = picture(read, path);
     if (surface == nullptr) {
-        error = "Cannot read the sheet " + path + ": " + SDL_GetError();
+        error = std::string("Cannot read the ") + what + " " + path + ": " + SDL_GetError();
         return std::nullopt;
     }
-    std::vector<std::uint8_t> pixels;
-    int width = 0;
-    int height = 0;
-    std::optional<Sheet> sheet;
-    if (pixelsOf(surface, pixels, width, height, error)) sheet = cutSheet(pixels.data(), width, height, error);
-    if (!sheet) error = "Cannot use the sheet " + path + ": " + error;
+    std::optional<Pixels> pixels = pixelsOf(surface, error);
     SDL_DestroySurface(surface);
-    return sheet;
+    auto made = pixels ? make(*pixels) : std::nullopt;
+    if (!made) error = std::string("Cannot use the ") + what + " " + path + ": " + error;
+    return made;
 }
 
-std::optional<Font> loadFont(const Reader &read, const std::string &path, std::string &error) {
-    SDL_Surface *surface = picture(read, path);
-    if (surface == nullptr) {
-        error = "Cannot read the font " + path + ": " + SDL_GetError();
-        return std::nullopt;
+Sheet loadLooks(const Reader &read, const ScreenConfig &config, const Font &builtin, std::string &error) {
+    Sheet looks{builtin, std::nullopt};
+    if (!config.sheet.empty()) {
+        auto sheet = load(read, "sheet", config.sheet, error, [&](const Pixels &pixels) {
+            return cutSheet(pixels.bytes.data(), pixels.width, pixels.height, error);
+        });
+        return sheet ? std::move(*sheet) : looks;
     }
-    std::optional<Font> font = fromSurface(surface, error);
-    if (!font) error = "Cannot use the font " + path + ": " + error;
-    SDL_DestroySurface(surface);
-    return font;
-}
-
-std::optional<Tileset> loadTiles(const Reader &read, const std::string &path, int size, std::string &error) {
-    SDL_Surface *surface = picture(read, path);
-    if (surface == nullptr) {
-        error = "Cannot read the tiles " + path + ": " + SDL_GetError();
-        return std::nullopt;
+    if (!config.font.empty()) {
+        auto font = load(read, "font", config.font, error, [&](const Pixels &pixels) {
+            return Font::fromPixels(pixels.bytes.data(), pixels.width, pixels.height, error);
+        });
+        if (!font) return looks;
+        looks.font = std::move(*font);
     }
-    std::vector<std::uint8_t> pixels;
-    int width = 0;
-    int height = 0;
-    std::optional<Tileset> tiles;
-    if (pixelsOf(surface, pixels, width, height, error)) {
-        tiles = Tileset::fromPixels(pixels.data(), width, height, size, error);
+    if (!config.tiles.empty()) {
+        int size = config.tileSize > 0 ? config.tileSize : looks.font.unit();
+        looks.tiles = load(read, "tiles", config.tiles, error, [&](const Pixels &pixels) {
+            return Tileset::fromPixels(pixels.bytes.data(), pixels.width, pixels.height, size, error);
+        });
+        if (looks.tiles && !Atlas::fits(looks.font, *looks.tiles)) {
+            error = "Cannot use the tiles " + config.tiles + ": tiles of " + std::to_string(looks.tiles->size()) +
+                    " pixels do not fit a font of " + std::to_string(looks.font.unit()) +
+                    " (one must be a whole multiple of the other)";
+            looks.tiles.reset();
+        }
     }
-    if (!tiles) error = "Cannot use the tiles " + path + ": " + error;
-    SDL_DestroySurface(surface);
-    return tiles;
+    return looks;
 }
 
 }  // namespace lucerna
