@@ -67,6 +67,7 @@ python3 games/avernus/art/voxels/make.py goblin
 
 That makes those with the word in their name, and with no word all.
 `art/voxels/look.nox` shows some as the game draws them.
+How a creature, an item and a tile are drawn is in the [skills](../art/voxels/.claude/skills/voxel-creature-art/SKILL.md) beside them, which Claude Code reads too.
 
 ## Sounds
 
