@@ -13,6 +13,7 @@ What changed up to 0.199.0 is in [Lucerna's changelog](../../CHANGELOG.md).
 - In the voxel view, whoever strikes throws itself at its foe, the eel swims stretched out, and the shades glide head first.
 - In the voxel view, one arrow, knife, spear or stone on the floor is seen as one, and things in water lie on its bed or float.
 - In the voxel view, a thrown potion or scroll no longer flies as the bolt that has its name.
+- In the voxel view, the hero's cloak is red, so that it shows in tall grass too.
 - The dining hall has benches along its tables.
 
 ## 0.207.0 (2026-12-24)

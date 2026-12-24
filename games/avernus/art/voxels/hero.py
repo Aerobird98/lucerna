@@ -295,7 +295,7 @@ class Gear:
         self.glow = getattr(clothed, "glow", np.zeros(self.occ.shape, bool)) & self.occ
 
 
-def hero(pose, cloak="moss", cloth="dusk", weapon="sword", armour=None, ranged=None):
+def hero(pose, cloak="blood", cloth="dusk", weapon="sword", armour=None, ranged=None):
     """`weapon` is in its hand, `ranged` on its back; when it shoots (a pose of SHOT) that is in its hand."""
     lift, lean, drop, nfoot, ffoot, (ndx, ndz), sword, swing = pose[:8]
     shoots = len(pose) > 8
