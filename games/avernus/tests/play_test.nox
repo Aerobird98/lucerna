@@ -470,6 +470,7 @@ fun testALineIsPutIntoWordsWhenRead() {
   var goblin = texts.line("monster.goblin.name");
   assert(texts.say(texts.the(goblin)) == "the goblin" and texts.say(texts.a(goblin)) == "a goblin" and texts.say(texts.many(goblin)) == "goblins", "the forms of a name");
   assert(texts.say(texts.a(texts.line("monster.archer.name"))) == "a goblin archer" and texts.say(texts.a(texts.line("monster.eel.name"))) == "an eel", "the article of a name");
+  assert(texts.say(texts.does(texts.line("move.gloom.verb"))) == "calls the dark", "the verb of one that is not you: %(texts.say(texts.does(texts.line("move.gloom.verb"))))");
   var line = texts.line("message.wakes", [monster = texts.the(goblin)]);
   assert(texts.say(line) == texts.fill("message.wakes", [Monster = "The goblin"]), "a name that begins a sentence: %(texts.say(line))");
   var both = texts.chain([texts.line("message.hiss"), nil, texts.line("message.game.back")]);

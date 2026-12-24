@@ -73,6 +73,8 @@ jobs:
       # (tools/coverage.nox).
       - name: Lines that ran
         if: github.event_name != 'schedule'
+        # (A bash named here fails with the first program of a pipe too.)
+        shell: bash
         run: build/extern/nox/nox tools/coverage.nox coverage.info $PWD | tee -a $GITHUB_STEP_SUMMARY
       - uses: actions/upload-artifact@v4
         if: failure()
