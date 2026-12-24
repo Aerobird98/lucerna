@@ -56,8 +56,11 @@ def HAPPENS = [
     from = to;
   },
   flashes = fun(world, about) {
-    if about.who != nil and about.by != nil { wounds.hurts(about.who, about.by, about.wait); }
-    if about.flash in ["hit", "hurt"] { return; }
+    // Whoever is hit blazes itself, and the ground under it does not.
+    if about.by != nil {
+      if about.who != nil { wounds.hurts(about.who, about.by, about.wait); }
+      return;
+    }
     var middle = about.cells[#about.cells \ 2];
     if about.flash == "current" {
       for i, cell in about.cells {
@@ -66,7 +69,7 @@ def HAPPENS = [
       return;
     }
     lights(world, about.cells, looks.flash(about), about.wait, about.step or 0);
-    if about.bolt == "fireball" and about.by == nil { burst(world, middle, about.cells, about.wait); }
+    if about.bolt == "fireball" { burst(world, middle, about.cells, about.wait); }
     // A flask: what was in it flies to all sides.
     if about.item != nil and seen(world, middle[0], middle[1]) { wounds.bursts("flask", middle[0], middle[1], looks.flash(about), about.wait); }
   },
