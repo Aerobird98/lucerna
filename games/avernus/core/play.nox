@@ -41,7 +41,7 @@ def FAMILIAR = rules.combat.familiar;       // Turns of use until a weapon or ar
 def THROW_RANGE = rules.combat.throwRange;  // How far, in steps, an item flies,
 def FLIGHT = rules.pace.flight;             // and how many seconds each step takes.
 def STEP_TIME = rules.pace.step;            // Seconds between two steps of the autopilot.
-def VERSION = "0.204.1";                    // A game saved by another version is not
+def VERSION = "0.206.0";                    // A game saved by another version is not
 // played again: the same actions may not do the
 // same there.
 def SAVE_EVERY = rules.pace.saveEvery;  // Actions between two saves, besides on quitting.
@@ -1460,22 +1460,13 @@ class Game {
   }
 
   // Whether a step out over a chasm or deep water would leave one that
-  // floats there when its floating ends: no dry cell it knows is near
-  // enough to get to in the turns it has left. (Where someone stands it
-  // is no step but a blow, and strands no one.)
+  // floats there when its floating ends (see Level.knownWay). Where
+  // someone stands it is no step but a blow, and strands no one.
   fun strands(self, actor, dx, dy) {
-    var map = self.level;
     var x = actor.x + dx;
     var y = actor.y + dy;
-    var over = fun(tile) { return tile == level.DEEP or tile == level.CHASM; };
-    if not actor->floats() or not over(map->tile(x, y)) or self->actorAt(x, y) != nil { return false; }
-    var left = actor->left("floating") - 1;
-    var from = rl.dijkstra(map->knownWay(actor), [[x, y]]);
-    for at in level.around(x, y, math.min(left, map.width)) {
-      if over(map->tile(at[0], at[1])) or not map->passable(at[0], at[1]) or not map->known(at[0], at[1]) { continue; }
-      if from->get(at[0], at[1]) <= left { return false; }
-    }
-    return true;
+    if not actor->floats() or not level.hollow(self.level->tile(x, y)) or self->actorAt(x, y) != nil { return false; }
+    return self.level->knownWay(actor)->get(x, y) == 0;
   }
 
   // One whose floating has ended (worn off, put out by its `against`, or
