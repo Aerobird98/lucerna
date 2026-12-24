@@ -14,7 +14,8 @@ def WAYS = [
 ];
 
 // A press is for a command only where it comes (a `context`): on the map,
-// in a screen, while aiming, in a replay; the steps of walking are a
+// in a screen, while aiming, in a replay, and on the view of the level in
+// all of these but a screen; the steps of walking are a
 // context of their own, as the map and aiming both have them. A device
 // has one press for a command there and no more, and no press is for two
 // commands that may meet (MEET).
@@ -39,6 +40,7 @@ def DEFAULTS = [
     ],
     screen = [confirm = "enter", back = "escape", up = "up", down = "down", previous = "left", following = "right"],
     aim = [confirm = "enter", next = "tab", back = "escape"],
+    view = [nearer = "=", farther = "-"],
     replay = [
       pause = "space", stepOn = "right", stepBack = "left", faster = "up", slower = "down",
       start = "home", end = "end", levelBack = "pageup", levelOn = "pagedown", leave = "escape"
@@ -55,18 +57,25 @@ def DEFAULTS = [
     ],
     screen = [confirm = "pad_a", back = "pad_b", up = "pad_up", down = "pad_down", previous = "pad_lb", following = "pad_rb"],
     aim = [confirm = "pad_a", next = "pad_rb", back = "pad_b"],
+    view = [=],
     replay = [
       pause = "pad_a", stepOn = "pad_rb", stepBack = "pad_lb", faster = "pad_up", slower = "pad_down",
       levelBack = "pad_lt", levelOn = "pad_rt", leave = "pad_b"
     ]
   ],
-  mouse = [ways = [=], map = [=], screen = [back = "mouse_right"], aim = [back = "mouse_right"], replay = [=]]
+  mouse = [
+    ways = [=], map = [=], screen = [back = "mouse_right", previous = "mouse_wheel_up", following = "mouse_wheel_down"], aim = [back = "mouse_right"],
+    view = [nearer = "mouse_wheel_up", farther = "mouse_wheel_down"], replay = [=]
+  ]
 ];
 
 // Where a press is looked up, for where it comes; and which contexts may
 // meet there, so that a press is for one command only in all of them.
-def READ = [map = ["map", "ways"], screen = ["screen"], aim = ["aim", "ways"], replay = ["replay"]];
-def MEET = [ways = ["ways", "map", "aim"], map = ["map", "ways"], screen = ["screen"], aim = ["aim", "ways"], replay = ["replay"]];
+def READ = [map = ["map", "ways"], screen = ["screen"], aim = ["aim", "ways"], view = ["view"], replay = ["replay"]];
+def MEET = [
+  ways = ["ways", "map", "aim", "view"], map = ["map", "ways", "view"], screen = ["screen"], aim = ["aim", "ways", "view"],
+  view = ["view", "map", "ways", "aim", "replay"], replay = ["replay", "view"]
+];
 
 // The lines of a list have a letter each and the seed is typed in digits:
 // in a screen those stay what they write.

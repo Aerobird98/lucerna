@@ -1,0 +1,70 @@
+# The voxel module
+
+A picture of a level built of small cubes, under the grid.
+The script says which models stand on which cell and in what light; the engine paints them and moves what moves.
+The grid stays on top: a cell with a glyph or a background colour hides the picture, one left clear shows it.
+
+```
+import voxel;
+
+var wall = voxel.model("voxels/wall.vox");
+var rat = voxel.model("voxels/rat.vox");
+
+// When the level has changed:
+voxel.clear();
+voxel.light(light, "#7e8ab0");
+voxel.put(wall, 3, 4);
+voxel.put(rat, 5, 4, 0, 1);
+
+// Every frame:
+voxel.show(20, 0, 60, 34, hero.x, hero.y, 8);
+```
+
+## The functions
+
+| Function | What it does |
+| --- | --- |
+| `voxel.model(file)` | The number of a model, read from the game's files the first time. |
+| `voxel.clear()` | No model stands anywhere any more. |
+| `voxel.ticks(model)` | How many ticks a model moves for until it begins again, 1 for one that does not. |
+| `voxel.put(model, x, y, z?, turn?, look?, late?, still?)` | Stands a model on a cell of the level, its foot `z` voxels above the ground, turned by `turn` quarters from x to y. |
+| `voxel.stain(model, x, y, turn?)` | The colours of a flat model lie on what was put on the cell so far: on what is highest there, seen from above. |
+| `voxel.light(light, dark?)` | The light on the cells, as [`rl.light`](rl.md) gives it, and the colour `dark` everything has where none falls. |
+| `voxel.show(left, top, width, height, x, y, wide)` | Shows the picture in this part of the grid, with the cell `x`, `y` in its middle (or a voxel beside it, by a fraction). |
+| `voxel.mark(x, y, colour)` | The ground of a cell takes a colour, until `show` is called again. |
+| `voxel.shown(x, y)` | The `[column, row]` of the grid over the middle of a cell of the level, `nil` outside the picture. |
+| `voxel.under(column, row)` | The cell of the level under one of the grid, `nil` outside the picture. |
+| `voxel.cells(width, height)` | The cells of a level of this size of which anything can be in the picture, each as `[x, y]`. |
+
+A cell is 32 voxels wide.
+A fraction of `x` or `y` stands a model so far beside its cell: at `5.25` it is 8 voxels on.
+
+A model shows in one of these looks:
+
+- `"lit"`, the one it has if none is said: in the light that falls on it.
+- `"memory"`: grey, with no light on it, and still.
+- `"felt"`: a figure of violet light, for what is known to be there and not seen.
+- `"struck"`: blazing pale in any light, for the moment something hits it.
+- A colour, `"#rrggbb"`: lit, and tinted in it, each part as bright as it is.
+
+`late` is by how many ticks a model moves after the others, so that they do not all move as one.
+`still` holds it at one tick of its round instead: whoever shows a step or a blow by its own clock says which.
+
+The eye looks down on the corner where x and y are largest, with no perspective.
+A cell is `wide` cells of the grid wide and half as high, rounded so that every voxel is a whole number of pixels.
+Only the parts of the picture where something changed or moved are painted anew.
+So a big level costs no more than a small one, if only `voxel.cells` are put, after `show` has said where the picture is.
+
+## The models
+
+A model is a `.vox` file, as [MagicaVoxel](https://ephtracy.github.io) writes it.
+It is at most 32 by 32 voxels, a cell of the level, and 64 high.
+
+- The models of the file are its frames.
+  Each shows from the tick its keyframe says, and a tick is 150 milliseconds.
+  The last keyframe is the last tick of the round.
+- A material that emits keeps its own colour in any light.
+- Glass and clouds (`_glass`, `_media`) are seen through.
+
+Only the voxels that can be seen have to be in the file: what they close in is solid.
+A model that reaches under the ground, such as a floor, is put at a `z` below 0.

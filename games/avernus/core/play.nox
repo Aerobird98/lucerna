@@ -779,6 +779,7 @@ class Game {
     var open = target->unguarded();
     var odds = if how.sure or open or runics.exposed(target) { 1 } else { how.accuracy * rules.combat.dodge ** target.defense / 100 };
     var thing = how.thing;
+    if thing == nil { self->happen("aims", attacker, [x = target.x, y = target.y]); }
     if not self.dice->chance(odds) {
       if thing == nil { self->tell(attacker, target, "message.blow.lands", [actor = attacker->named(), verb = attacker->verb("miss"), target = target->named()]); } else { self->tell(attacker, target, "message.item.misses", [name = texts.name(thing), target = target->named()]); }
       self->happen("miss", if target->heroic() { target } else { attacker });
@@ -803,7 +804,7 @@ class Game {
       self->told(target, "message.unguarded");
       self->happen("surprises", attacker, [target = target]);
     }
-    self->happen("flashes", target, [cells = [[target.x, target.y]], flash = if target->heroic() { "hurt" } else { "hit" }, wait = how.wait]);
+    self->happen("flashes", target, [cells = [[target.x, target.y]], flash = if target->heroic() { "hurt" } else { "hit" }, wait = how.wait, by = attacker]);
     self->happen(if target->heroic() { "hurt" } else if alive { "hit" } else { "kill" }, target);
     if not alive { return; }
     if thing == nil {
@@ -983,7 +984,7 @@ class Game {
       terrain.spark(self, victim.x, victim.y, true);
       terrain.conduct(self, caster, victim.x, victim.y, bolt, wait, [victim]);
     }
-    self->happen("flashes", victim, [cells = [[victim.x, victim.y]], bolt = bolt.key, wait = wait]);
+    self->happen("flashes", victim, [cells = [[victim.x, victim.y]], bolt = bolt.key, wait = wait, by = caster]);
     if victim->alive() { self->befall(victim, bolt, caster); }
   }
 
@@ -1152,6 +1153,7 @@ class Game {
     // (What is in use is taken off first, in the same turn.)
     if items.inUse(actor, item) { self->doff(actor, item); }
     self->happen("throw", actor, [category = item.kind.category]);
+    self->happen("aims", actor, [x = x, y = y]);
     item = self->fling(actor, item, "message.item.throw", path);
     var end = path[-1];
     self->lure(actor, end);
@@ -1186,6 +1188,7 @@ class Game {
     var path = flight.path;
     if #path == 0 { return turn.fail(texts.line("message.item.noShot")); }
     self->happen("shoot", actor, [ammo = ammo.key]);
+    self->happen("aims", actor, [x = x, y = y, shot = true]);
     var kind = ammo.kind;
     var one = self->fling(actor, ammo, "message.item.shoot", path, [actor.x, actor.y]);
     var end = path[-1];

@@ -29,6 +29,12 @@ std::string drag(int fromX, int fromY, int x, int y) {
            std::to_string(y);
 }
 
+std::string slide(double x, double y) {
+    char text[64];
+    std::snprintf(text, sizeof text, "slide %.3f %.3f", x, y);
+    return text;
+}
+
 std::string display(const Display &display) {
     char density[32];
     std::snprintf(density, sizeof density, "%.17g", display.density);
@@ -100,6 +106,11 @@ bool feed(Script &script, std::string_view line) {
         int toY = 0;
         if (!(words >> x >> y >> toX >> toY)) return false;
         script.drag(x, y, toX, toY);
+    } else if (word == "slide") {
+        double byX = 0;
+        double byY = 0;
+        if (!(words >> byX >> byY)) return false;
+        script.slide(byX, byY);
     } else if (word == "display") {
         Display display;
         int touch = 0;

@@ -5,6 +5,12 @@ A version is the one in `project()` of `CMakeLists.txt`; what its three numbers 
 Every commit that changes the version adds its entry here.
 What changed in Avernus after 0.199.0 is in [its own changelog](games/avernus/CHANGELOG.md); up to 0.199.0 it is here.
 
+## 0.205.0 (2026-12-24)
+
+- The `voxel` module shows a level built of small cubes under the grid, from `.vox` models that move and in the level's light.
+- `--picture FILE.png` writes the last frame of a run as a picture.
+- `slide(dx, dy)` tells a game that a mouse or two fingers move what is under them, and the wheel, or two fingers apart, is the key `mouse_wheel_up`.
+
 ## 0.203.6 (2026-12-24)
 
 - The window and the text mode keep the black box of a run by one class, a proof is read in parts, and Nox is 0.103.4.

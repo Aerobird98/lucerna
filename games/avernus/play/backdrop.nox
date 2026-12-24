@@ -3,15 +3,14 @@
 // rules they always do: they wander in their packs, open doors, pick
 // things up, step into traps, and the fire and the gas of the place go
 // their way. A game with no hero is seen through all its creatures at
-// once (Game.look), and shows as any game does (view.nox). Nothing of it
+// once (Game.look), and shows as any game does (views.nox). Nothing of it
 // is heard, counted or kept.
 
-import math;
 import rl;
 import core.rules;
 import core.play;
 import core.percept;
-import outputs.view;
+import outputs.views;
 
 def TURN = 0.3;  // Seconds a round of the level takes.
 
@@ -20,6 +19,7 @@ var game = nil;
 def known = percept.Percept(rules.levels.width, rules.levels.height);
 var dice = rl.rng();
 var wait = 0;
+var time = 0;
 
 // A new game on a level of its own. The creatures are awake, since
 // nobody will come to wake them.
@@ -33,6 +33,7 @@ fun make() {
 fun update(seconds) {
   if game == nil { make(); }
   wait += seconds;
+  time += seconds;
   if wait < TURN { return; }
   wait = 0;
   game.loop->update(TURN);
@@ -41,9 +42,7 @@ fun update(seconds) {
 // On the whole grid: the middle of the level, and it stays.
 fun draw(cols, rows) {
   if game == nil { make(); }
-  var map = game.level;
-  var camera = [x = math.max(0, (map.width - cols) \ 2), y = math.max(0, (map.height - rows) \ 2)];
-  view.draw(known->update(game), 0, 0, cols, rows, camera, 0);
+  views.now().draw(known->update(game), 0, 0, cols, rows, time);
 }
 
 return [make = make, update = update, draw = draw];

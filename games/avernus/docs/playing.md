@@ -16,7 +16,10 @@ Shift and a direction runs.
 A click walks there or attacks.
 Where no known way goes, it walks as near as one does.
 A click next to the hero steps in, into a chasm or deep water too.
-A swipe over the map is a step that way, and a long press looks.
+A finger's swipe over the map is a step that way, and a long press looks.
+
+What the mouse drags is moved, as two fingers move it, until the hero goes on.
+In voxels the wheel of the mouse, two fingers apart or together, or `=` and `-` bring the level nearer or farther.
 Every command is a key, a line of the sidebar to click, and a button of a controller or of the phone's screen:
 
 | Key | Command |

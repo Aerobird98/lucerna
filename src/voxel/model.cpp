@@ -1,0 +1,161 @@
+#include "model.hpp"
+
+#include <algorithm>
+#include <cstdlib>
+#include <map>
+
+namespace lucerna {
+
+namespace {
+
+constexpr int kMostHigh = 64;
+constexpr int kMostTicks = 1 << 16;
+
+// The bytes of a chunk, read from the front. What is not there reads as
+// nothing and leaves the reader failed.
+class Bytes {
+   public:
+    explicit Bytes(std::string_view bytes) : left_(bytes) {}
+    bool failed() const { return failed_; }
+    bool atEnd() const { return left_.empty() || failed_; }
+    std::string_view take(std::size_t count) {
+        if (failed_ || count > left_.size()) {
+            failed_ = true;
+            return {};
+        }
+        std::string_view taken = left_.substr(0, count);
+        left_.remove_prefix(count);
+        return taken;
+    }
+    std::uint8_t byte() {
+        std::string_view taken = take(1);
+        return taken.empty() ? std::uint8_t{0} : static_cast<std::uint8_t>(taken[0]);
+    }
+    // A number of four bytes, the lowest first.
+    std::int32_t number() {
+        std::uint32_t value = 0;
+        for (int i = 0; i < 4; i++) value |= static_cast<std::uint32_t>(byte()) << (8 * i);
+        return static_cast<std::int32_t>(value);
+    }
+    std::size_t count() {
+        std::int32_t value = number();
+        if (value < 0) failed_ = true;
+        return failed_ ? 0 : static_cast<std::size_t>(value);
+    }
+    std::string text() { return std::string(take(count())); }
+    // Names with values, as the chunks of a scene have them.
+    std::map<std::string, std::string> named() {
+        std::map<std::string, std::string> out;
+        for (std::size_t left = count(); left > 0 && !failed_; left--) {
+            std::string name = text();
+            out[name] = text();
+        }
+        return out;
+    }
+
+   private:
+    std::string_view left_;
+    bool failed_ = false;
+};
+
+std::uint8_t matterOf(const std::map<std::string, std::string> &material) {
+    auto type = material.find("_type");
+    if (type == material.end()) return kSolid;
+    if (type->second == "_media") return kCloud;
+    if (type->second == "_emit") return kGlow;
+    if (type->second == "_glass") return material.contains("_emit") ? kGlass | kGlow : kGlass;
+    return kSolid;
+}
+
+}  // namespace
+
+std::optional<Model> Model::read(std::string_view bytes, std::string &error) {
+    Bytes file(bytes);
+    if (file.take(4) != "VOX ") {
+        error = "it is not a file of MagicaVoxel";
+        return std::nullopt;
+    }
+    file.number();  // The version of the format.
+    Model model;
+    int size[3] = {0, 0, 0};
+    // The file is one chunk, MAIN, with all others in it, one after another.
+    file.take(12);
+    while (!file.atEnd()) {
+        std::string_view name = file.take(4);
+        std::size_t length = file.count();
+        std::size_t inner = file.count();
+        Bytes chunk(file.take(length));
+        file.take(inner);
+        if (name == "SIZE") {
+            for (int &side : size) side = chunk.number();
+            if (size[0] > kCellVoxels || size[1] > kCellVoxels || size[2] > kMostHigh) {
+                error = "it is larger than a cell, 32 by 32 voxels and 64 high";
+                return std::nullopt;
+            }
+        } else if (name == "XYZI") {
+            std::vector<Voxel> &frame = model.frames_.emplace_back();
+            for (std::size_t left = chunk.count(); left > 0 && !chunk.failed(); left--) {
+                Voxel voxel{chunk.byte(), chunk.byte(), chunk.byte(), chunk.byte()};
+                if (voxel.x >= size[0] || voxel.y >= size[1] || voxel.z >= size[2]) {
+                    error = "it has a voxel outside its size";
+                    return std::nullopt;
+                }
+                frame.push_back(voxel);
+            }
+        } else if (name == "RGBA") {
+            // (The palette's first colour is number 1: 0 is no voxel.)
+            for (std::size_t i = 1; i < 256; i++) {
+                Paint &paint = model.palette_[i];
+                paint.r = chunk.byte();
+                paint.g = chunk.byte();
+                paint.b = chunk.byte();
+                chunk.byte();
+            }
+        } else if (name == "MATL") {
+            std::int32_t color = chunk.number();
+            std::uint8_t matter = matterOf(chunk.named());
+            if (color > 0 && color < 256) model.palette_[static_cast<std::size_t>(color)].matter = matter;
+        } else if (name == "nSHP" && model.order_.empty()) {
+            chunk.number();
+            chunk.named();
+            for (std::size_t left = chunk.count(); left > 0 && !chunk.failed(); left--) {
+                model.order_.push_back(chunk.number());
+                std::map<std::string, std::string> about = chunk.named();
+                auto from = about.find("_f");
+                model.starts_.push_back(from == about.end() ? 0 : std::atoi(from->second.c_str()));
+            }
+        }
+        if (chunk.failed()) file.take(bytes.size());  // A chunk cut short fails the file.
+    }
+    if (file.failed() || model.frames_.empty()) {
+        error = "it is broken or empty";
+        return std::nullopt;
+    }
+    // A file with no scene shows its models one after another, a tick each.
+    if (model.order_.empty()) {
+        for (std::size_t i = 0; i < model.frames_.size(); i++) {
+            model.order_.push_back(static_cast<int>(i));
+            model.starts_.push_back(static_cast<int>(i));
+        }
+    }
+    for (std::size_t i = 0; i < model.order_.size(); i++) {
+        bool known = model.order_[i] >= 0 && static_cast<std::size_t>(model.order_[i]) < model.frames_.size();
+        bool later = i == 0 ? model.starts_[0] >= 0 : model.starts_[i] > model.starts_[i - 1];
+        if (!known || !later || model.starts_[i] >= kMostTicks) {
+            error = "its frames are out of order";
+            return std::nullopt;
+        }
+    }
+    model.starts_[0] = 0;
+    model.round_ = model.starts_.back() + 1;
+    return model;
+}
+
+int Model::frameAt(long tick) const {
+    if (!moves()) return order_[0];
+    int at = static_cast<int>(((tick % round_) + round_) % round_);
+    auto next = std::upper_bound(starts_.begin(), starts_.end(), at);
+    return order_[static_cast<std::size_t>(next - starts_.begin() - 1)];
+}
+
+}  // namespace lucerna

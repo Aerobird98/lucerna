@@ -1,0 +1,65 @@
+// The picture of voxels under the grid: which cell of the level lies where
+// on it, that the grid shows it only where nothing is drawn, and that its
+// arguments are checked.
+import screen;
+import voxel;
+
+fun fails(call) {
+  try { call(); } else e {
+    assert(e.kind == "argument", e.message);
+    return;
+  }
+  assert(false, "no error");
+}
+
+fun same(one, other) { assert(one[0] == other[0] and one[1] == other[1], "%(one), not %(other)"); }
+
+screen.open([cols = 20, rows = 10]);
+var cube = voxel.model("cube.vox");
+assert(voxel.model("cube.vox") == cube);
+fails(fun() { voxel.model("none.vox"); });
+fails(fun() { voxel.model("voxel.nox"); });
+
+voxel.put(cube, 5, 5);
+voxel.put(cube, 6, 5, -12, 3, "memory", 2);
+voxel.put(cube, 5, 6, 0, 0, "felt");
+voxel.put(cube, 6.25, 5.5, 0, 0, "struck");
+voxel.put(cube, 6, 5, 0, 0, "#40c060");
+assert(voxel.ticks(cube) > 1);
+voxel.put(cube, 7, 5, 0, 0, "lit", 0, voxel.ticks(cube) - 1);
+voxel.stain(cube, 7, 5);
+voxel.stain(cube, 7, 5, 3);
+fails(fun() { voxel.stain(cube + 1, 7, 5); });
+fails(fun() { voxel.ticks(cube + 1); });
+fails(fun() { voxel.put(cube + 1, 0, 0); });
+fails(fun() { voxel.put(cube, 0, 0, 0, 0, "bright"); });
+fails(fun() { voxel.put(cube, 1 / 0, 0); });
+fails(fun() { voxel.light([red = 1]); });
+fails(fun() { voxel.mark(1, 1, nil); });
+
+// Nothing shows anywhere until the picture does.
+assert(voxel.shown(5, 5) == nil and voxel.under(10, 5) == nil);
+voxel.show(0, 0, 20, 10, 5, 5, 4);
+voxel.mark(5, 5, "#ff0000");
+// The eye's cell is in the middle; x goes right and down, y left and down.
+same(voxel.shown(5, 5), [10, 5]);
+same(voxel.shown(6, 5), [12, 6]);
+same(voxel.shown(5, 6), [8, 6]);
+assert(voxel.shown(30, 5) == nil);
+for y in range(4, 7) {
+  for x in range(4, 7) {
+    var at = voxel.shown(x, y);
+    same(voxel.under(at[0], at[1]), [x, y]);
+  }
+}
+// Each cell of a level that can be in the picture, and none far from it.
+var cells = voxel.cells(100, 100);
+assert(#cells > 20 and #cells < 400 and #voxel.cells(0, 0) == 0);
+var there = false;
+for cell in cells {
+  if cell[0] == 5 and cell[1] == 5 { there = true; }
+  assert(cell[0] < 40 and cell[1] < 40);
+}
+assert(there);
+voxel.clear();
+screen.print(0, 0, "ok");

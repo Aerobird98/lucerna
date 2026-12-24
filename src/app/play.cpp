@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <cmath>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
@@ -339,7 +340,8 @@ class Run {
             }
             failure();
             screens.frame(frame, grid_);
-            if (!view_.draw(grid_, script_.animations(), script_.letters(), static_cast<double>(SDL_GetTicksNS() - start_) / 1e9)) {
+            if (!options_.picture.empty() && (frame + 1 == options_.frames || !running_)) view_.keepNext(options_.picture.string());
+            if (!view_.draw(grid_, script_.animations(), script_.letters(), script_.scene(), static_cast<double>(SDL_GetTicksNS() - start_) / 1e9)) {
                 std::cerr << view_.error() << "\n";
                 status_ = 1;
                 running_ = false;
@@ -472,7 +474,18 @@ class Run {
                 break;
             case SDL_EVENT_MOUSE_MOTION:
                 SDL_ConvertEventToRenderCoordinates(window_.renderer, &event);
-                send(pointer_.move(view_.cellAt(event.motion.x, event.motion.y)));
+                mouseMotion(event.motion);
+                break;
+            case SDL_EVENT_MOUSE_WHEEL:
+                wheel_ += event.wheel.direction == SDL_MOUSEWHEEL_FLIPPED ? -event.wheel.y : event.wheel.y;
+                turned(static_cast<int>(std::exchange(wheel_, wheel_ - std::trunc(wheel_))));
+                break;
+            case SDL_EVENT_FINGER_DOWN:
+            case SDL_EVENT_FINGER_MOTION:
+            case SDL_EVENT_FINGER_UP:
+            case SDL_EVENT_FINGER_CANCELED:
+                SDL_ConvertEventToRenderCoordinates(window_.renderer, &event);
+                finger(event.tfinger);
                 break;
             case SDL_EVENT_WINDOW_MOUSE_LEAVE:
                 send(pointer_.move(std::nullopt));
@@ -496,6 +509,41 @@ class Run {
             give(tape::key(keyName(key)));
         }
     }
+    // The wheel turned up so many times, or down below 0: a key each time.
+    void turned(int times) {
+        if (script_.failed()) return;
+        for (int i = 0; i < std::abs(times); i++) give(tape::key(times > 0 ? "mouse_wheel_up" : "mouse_wheel_down"));
+    }
+    void slid(double x, double y) {
+        if ((x != 0 || y != 0) && !script_.failed()) give(tape::slide(x, y));
+    }
+    void mouseMotion(const SDL_MouseMotionEvent &mouse) {
+        // (SDL makes a mouse of the first finger.)
+        bool touch = mouse.which == SDL_TOUCH_MOUSEID;
+        if (touch && fingers_.two()) return;
+        send(pointer_.move(view_.cellAt(mouse.x, mouse.y)));
+        // What a mouse drags moves with it, where the script has it so; a
+        // finger's drag is a swipe, and it takes two to slide.
+        auto [x, y] = view_.placeAt(mouse.x, mouse.y);
+        if (!touch && pointer_.dragging() && script_.slides()) slid(x - slideX_, y - slideY_);
+        if (pointer_.dragging() || (mouse.state & SDL_BUTTON_LMASK) == 0) {
+            slideX_ = x;
+            slideY_ = y;
+        }
+    }
+    void finger(const SDL_TouchFingerEvent &touch) {
+        auto [x, y] = view_.placeAt(touch.x, touch.y);
+        if (touch.type == SDL_EVENT_FINGER_DOWN) {
+            fingers_.down(touch.fingerID, x, y);
+            if (fingers_.two()) pointer_.drop();
+        } else if (touch.type == SDL_EVENT_FINGER_MOTION) {
+            Fingers::Done done = fingers_.move(touch.fingerID, x, y);
+            slid(done.x, done.y);
+            turned(done.nearer);
+        } else {
+            fingers_.up(touch.fingerID);
+        }
+    }
     void mouseButton(const SDL_MouseButtonEvent &mouse) {
         auto cell = view_.cellAt(mouse.x, mouse.y);
         // A finger is a left button that is gone once it is up.
@@ -510,6 +558,8 @@ class Run {
                              : mouse.button == SDL_BUTTON_MIDDLE ? "middle"
                                                                  : nullptr;
         if (button == nullptr) return;
+        if (!finger && pointer_.dragging() && script_.slides()) pointer_.drop();
+        if (finger && fingers_.two() && mouse.down) return;
         send(mouse.down ? pointer_.down(cell, button) : pointer_.up(cell, button, finger));
     }
     // The error screen's buttons answer on letting go.
@@ -610,6 +660,9 @@ class Run {
     Keys laid_;
     ScreenConfig shown_;
     Pointer pointer_;
+    Fingers fingers_;
+    double slideX_ = 0, slideY_ = 0;  // Where the mouse last was, or went down.
+    float wheel_ = 0;                 // How far the wheel turned, short of a whole turn.
     Pad pad_;
     std::string kind_;  // The kind of the controller that pressed last.
     Uint64 last_ = 0;

@@ -34,6 +34,7 @@ Any can be left out.
 | `hover(x, y)` | The pointer moved onto another cell; `nil, nil` when it left the grid. |
 | `hold(x, y)` | A long press on a cell. |
 | `drag(fromX, fromY, x, y)` | Pressed at one cell, let go at another. |
+| `slide(dx, dy)` | What is under the pointer was moved by so many cells, or parts of them. |
 | `resize()` | `screen.display()` changed. |
 | `close()` | The game is left, loaded again or put away: save here. What it returns is kept for `screen.kept()`. |
 | `back()` | The editor's debugger asks to step back (see [tools](debugging.md#the-debugger)). |
@@ -147,6 +148,11 @@ The drag goes from the cell it went down on to the one it is let go on.
 Neither clicks.
 The other buttons click as they go down.
 A finger that is lifted leaves the grid: `hover(nil, nil)`.
+
+Two fingers move what is under them: a `slide`, again and again, by the cells they went since the last one.
+A mouse does so with the left button down in a game that has a `slide`, which gets no `drag` from it then.
+The wheel of the mouse is a key, `mouse_wheel_up` or `mouse_wheel_down`, once for each step of it.
+Two fingers going apart or together press the same ones.
 
 ## Keys
 

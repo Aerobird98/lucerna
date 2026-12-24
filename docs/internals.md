@@ -39,10 +39,10 @@ Every warning is an error:
 
 ```
 cmake -B build -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
-run-clang-tidy -p build 'src/(core|script|font|pack|app)/.*\.cpp'
+run-clang-tidy -p build 'src/(core|script|voxel|font|pack|app)/.*\.cpp'
 ```
 
-What the engine reads from files it did not make (a package, a proof, the pictures of a font, a sheet or tiles) is fuzzed.
+What the engine reads from files it did not make is fuzzed: packages, proofs, the pictures of fonts and tiles, and models of voxels.
 Clang's libFuzzer feeds it made-up bytes under the sanitizers, to find what reads them wrongly (`tests/fuzz/fuzz.cpp`).
 With Clang,
 
@@ -52,7 +52,7 @@ cmake --build build-fuzz
 build-fuzz/fuzz_proof -max_total_time=60 corpus tests/fuzz/corpus/proof
 ```
 
-builds `fuzz_pack`, `fuzz_proof` and `fuzz_picture`.
+builds `fuzz_pack`, `fuzz_proof`, `fuzz_picture` and `fuzz_model`.
 Each is run with a folder to keep what it learns, and the seeds in `tests/fuzz/corpus`.
 A proof is also written back and read again, and must come back the same.
 The checks of every change fuzz each for a minute, the daily ones for twenty.

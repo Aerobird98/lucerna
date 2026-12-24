@@ -18,6 +18,8 @@ struct PointerEvent;
 //   key NAME                 a key (bare NAME too, as tests/engine/scripts/*.keys)
 //   click X Y BUTTON         the mouse or a finger (core/pointer.hpp)
 //   hover X Y | leave | hold X Y | drag FROMX FROMY X Y
+//   slide X Y                what is under the pointer moved, by cells and
+//                            parts of them
 //   display W H DENSITY TOUCH PLATFORM   where the grid is shown
 //   keys [PLACE NAME]...     the keys that are not where a US keyboard has
 //                            them (Keys); none of it on a tape is none
@@ -38,6 +40,7 @@ std::string hover(int x, int y);
 std::string leave();
 std::string hold(int x, int y);
 std::string drag(int fromX, int fromY, int x, int y);
+std::string slide(double x, double y);
 // What the pointer did (core/pointer.hpp), as the line of it.
 std::string pointer(const PointerEvent &event);
 std::string display(const Display &display);

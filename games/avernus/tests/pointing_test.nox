@@ -1,0 +1,126 @@
+// What a click on the map asks of the game (pointing.nox), and a few presses
+// on the screens over it (screens.nox).
+import screen;
+import core.actions;
+import core.autopilot;
+import core.items;
+import core.level;
+import core.monsters;
+import core.percept;
+import core.terrain;
+import outputs.layout;
+import outputs.looks;
+import outputs.settings;
+import outputs.sights;
+import outputs.sounds;
+import outputs.view;
+import play.pointing;
+import play.screens;
+import play.session;
+
+fun table() {
+  var frame = layout.lay("keys", 80, 34);
+  screen.open([cols = frame.cols, rows = frame.rows]);
+  var played = session.Session();
+  played->begin(7);
+  screens.begin(played, sights.Sights(played->place()), [=], false);
+  played->offer();
+  return played;
+}
+// The commands sent since the last time, by name.
+fun sent(played) { return for command in played->place()->take() { command.name }; }
+
+fun testAClickBesideTheHeroIsAStepAndOnItARest() {
+  var played = table();
+  var hero = played->place().facts.hero;
+  pointing.go(played, hero.x, hero.y);
+  assert(sent(played)->join() == "rest", "a click on the hero is no rest");
+  pointing.go(played, hero.x + 1, hero.y);
+  assert(sent(played)->join() == "walk", "a click beside it is no step");
+}
+
+// A staff is cast at a cell, for a charge that comes back; an empty one does
+// nothing, and a key opens nothing by itself.
+fun testAStaffIsCastAtACell() {
+  var played = table();
+  var game = played.game;
+  var hero = game.hero;
+  var staff = game->give(hero, items.Item("firestaff"));
+  var at = hero.backpack->find(staff);
+  played->look();
+  played->offer();
+  assert(not pointing.throwAt(played, [slot = at, cast = true], hero.x, hero.y) and sent(played)->join() == "use", "it is not cast");
+  staff.charges = staff.enchant;
+  var charges = staff.charges;
+  assert(actions.Use(staff, [hero.x + 1, hero.y])->perform(game, hero).ok and staff.charges == charges - 1 and staff.wait > 0, "it takes no charge");
+  staff.charges = 0;
+  assert(not actions.Use(staff, [hero.x + 1, hero.y])->perform(game, hero).ok, "an empty staff is cast");
+  var key = game->give(hero, items.Item("key"));
+  assert(not actions.Use(key)->perform(game, hero).ok, "a key is used by itself");
+}
+
+fun testABadlyHurtHeroFightsOnByHandOnly() {
+  var played = table();
+  var game = played.game;
+  var rat = monsters.Monster(monsters.BREEDS.rat, game.hero.x + 1, game.hero.y);
+  game.monsters = [rat];
+  game.hero.hp = 1;
+  assert(autopilot.Fight(rat, [rat])->next(game) == nil, "the autopilot fights to the death");
+}
+
+fun testEverySoundIsMadeQuieter() {
+  table();
+  var before = clone(sounds.volumes());
+  var tunes = sounds.tunes();
+  screens.show([mode = "sound"]);
+  screens.draw(0, nil);
+  screens.key("a");
+  screens.draw(0, nil);
+  var changed = false;
+  for group, percent in sounds.volumes() { if percent != before[group] { changed = true; } }
+  assert(changed, "a line of the sounds does nothing");
+  screens.key("abcdefgh"[#before]);
+  assert(sounds.tunes() != tunes, "the last line does not say where music plays");
+  sounds.setVolumes(before);
+  sounds.setTunes(tunes);
+  settings.set("volume", nil);
+  settings.set("music", nil);
+  screens.hover(3, 3);
+  screens.hover(nil, nil);
+}
+
+// The sheet of a monster has a line that fights it.
+fun testAMonsterIsFoughtFromItsSheet() {
+  var played = table();
+  var game = played.game;
+  var hero = game.hero;
+  game.level->setTile(hero.x + 1, hero.y, level.FLOOR);
+  game.monsters = [];
+  game->add(monsters.Monster(monsters.BREEDS.rat, hero.x + 1, hero.y));
+  game->look();
+  played->look();
+  played->offer();
+  screens.show([mode = "sheet", who = 0]);
+  screens.draw(0, nil);
+  screens.key("f");
+  assert(screens.front() == nil and sent(played)->join() == "fight", "it is not fought");
+}
+
+// A trap found shows its sign in the tile view.
+fun testATrapFoundIsSeen() {
+  var played = table();
+  var game = played.game;
+  var hero = game.hero;
+  for key, trap in terrain.TRAPS {
+    if looks.trap(key) == nil { continue; }
+    game.level->setTile(hero.x - 1, hero.y, level.TRAP);
+    game.level.traps[hero.y * game.level.width + hero.x - 1] = key;
+    game->look();
+    var world = percept.Percept(game.level.width, game.level.height)->update(game);
+    screen.clear();
+    var frame = layout.FRAME;
+    view.draw(world, frame.sidebar, frame.top, frame.width, frame.height, 0);
+    var at = view.shown(world, hero.x - 1, hero.y);
+    assert(screen.get(at[0], at[1]) == looks.trap(key)[0], "no sign of %(key)");
+  }
+}

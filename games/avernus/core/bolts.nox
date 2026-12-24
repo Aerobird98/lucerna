@@ -110,6 +110,7 @@ fun blink(game, actor, at) {
 fun cast(game, actor, bolt, target) {
   var at = aimed(game, actor, bolt, target);
   var flight = game->flight(actor, at[0], at[1], bolt.pierces == true, bolt.reach);
+  game->happen("aims", actor, [x = at[0], y = at[1]]);
   if #flight.path > 0 { game->happen("flies", nil, [path = flight.path, bolt = bolt.key, wait = 0]); }
   trail(game, actor, bolt, flight.path);
   // A blink harms no one: it only takes its caster along.

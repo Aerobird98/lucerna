@@ -1,0 +1,117 @@
+// What the figures of the voxel view do for a moment: a step or a blow. A
+// figure is on its cell at once, as the game moves by whole cells; the step
+// is made there, half a round of its walk, one foot after the other, as it
+// slides over from the cell it was on; and a blow is one round of its strike.
+// Only to be seen: no turn waits for it.
+
+import math;
+import voxel;
+import outputs.forms;
+
+def POSE = 0.05;     // Seconds a pose stays,
+def SLIDE = 0.15;    // and a step takes at the most.
+def TREMOR = 0.1;    // How long one that flees is a voxel aside.
+var turned = 1;      // Which way the hero last went or struck.
+var stood = [=];     // Where each figure was last seen: [x, y, foot, since], the foot it goes on with.
+var slides = [=];    // Who is still on the way there: [dx, dy, since, seconds], from its cell.
+var doing = [=];     // What each does now (see begin).
+var trembles = 0;    // Which way who flees trembles now, and
+var afraid = false;  // whether any does.
+var clock = 0;       // The seconds gone by.
+var struck = false;  // Whether someone struck since the last pose.
+
+// The turn that looks from a cell toward another. Each of the four ways
+// aslant has one of its own, as they are up, right, down and left on the
+// screen.
+fun toward(dx, dy) {
+  var across = math.abs(dx) > math.abs(dy) or (math.abs(dx) == math.abs(dy) and dx * dy < 0);
+  return if across { if dx > 0 { 0 } else { 2 } } else if dy > 0 { 1 } else { 3 };
+}
+
+// The way the hero looks.
+fun facing() { return turned; }
+
+// A figure in the world, by a name that stays its own on the level.
+fun named(one) { return one.id or "hero"; }
+
+// A figure begins to do something: `what` with the poses from `first` on,
+// `count` of them. What it did before, it leaves off.
+fun begin(one, what, first, count) {
+  doing[named(one)] = [what = what, first = first, since = clock, until = clock + count * POSE, pose = 0];
+}
+// It strikes at a cell, by hand or from afar. (The hero shoots in poses of its
+// own; a breed strikes the way it does.)
+fun strikes(one, x, y, shot = false) {
+  if one.kind == "hero" and (x != one.x or y != one.y) { turned = toward(x - one.x, y - one.y); }
+  var what = if shot and one.kind == "hero" { "shoot" } else { "strike" };
+  begin(one, what, 0, voxel.ticks(forms.figure(forms.looksOf(one), what)));
+  struck = true;
+}
+// It is seen where it is now: a step from where it was, it begins to walk;
+// one that is walking walks on.
+fun sees(one) {
+  var name = named(one);
+  var from = stood[name];
+  if from != nil and from[0] == one.x and from[1] == one.y { return; }
+  var foot = if from == nil { 0 } else { 1 - from[2] };
+  stood[name] = [one.x, one.y, foot, clock];
+  slides[name] = nil;
+  if from == nil or math.max(math.abs(one.x - from[0]), math.abs(one.y - from[1])) != 1 { return; }
+  if one.kind == "hero" { turned = toward(one.x - from[0], one.y - from[1]); }
+  // (The next step may come sooner than this one takes: it is over by then.)
+  slides[name] = [from[0] - one.x, from[1] - one.y, clock, math.min(SLIDE, clock - from[3])];
+  var model = forms.figure(forms.looksOf(one), "move");
+  var half = voxel.ticks(model) \ 2;
+  var now = doing[name];
+  if now != nil and now.what == "move" { now.until = clock + half * POSE; } else { begin(one, "move", foot * half, half); }
+}
+// It is so many seconds: the poses go on, and what is done is over. Whether
+// any figure shows another than before.
+fun goes(time) {
+  clock = time;
+  var changed = struck or #slides > 0;
+  struck = false;
+  var side = math.floor(clock / TREMOR) % 2;
+  if afraid and side != trembles { changed = true; }
+  trembles = side;
+  afraid = false;
+  for name in slides->keys() { if clock - slides[name][2] >= slides[name][3] { slides[name] = nil; } }
+  for name in doing->keys() {
+    var act = doing[name];
+    var pose = math.floor((clock - act.since) / POSE + 0.001);
+    if clock >= act.until { doing[name] = nil; }
+    if pose != act.pose or clock >= act.until { changed = true; }
+    act.pose = pose;
+  }
+  return changed;
+}
+// Where a figure is seen: on its cell, or on the way to it, by two voxels at
+// a time.
+fun stands(one) {
+  var aside = 0;
+  if one.fleeing == true {
+    afraid = true;
+    aside = trembles / 32;
+  }
+  var slide = slides[named(one)];
+  var left = if slide == nil or slide[3] <= 0 { 0 } else { math.ceil((1 - (clock - slide[2]) / slide[3]) * 16) / 16 };
+  if left == 0 { slide = [0, 0]; }
+  return [one.x + slide[0] * left + aside, one.y + slide[1] * left - aside];
+}
+// The model of a figure, the tick it is held at (of what it does, or as it
+// stands, with none) and what that is.
+fun posed(one) {
+  var act = doing[named(one)];
+  var what = if act != nil { act.what } else if one.asleep == true { "asleep" } else { "idle" };
+  var model = forms.figure(forms.looksOf(one), what);
+  return [model, if act == nil { nil } else { (act.first + act.pose) % voxel.ticks(model) }, what];
+}
+
+// Another world, with others in it.
+fun forget() {
+  stood = [=];
+  slides = [=];
+  doing = [=];
+}
+
+return [POSE = POSE, TREMOR = TREMOR, named = named, toward = toward, facing = facing, strikes = strikes, sees = sees, goes = goes, stands = stands, posed = posed, forget = forget];

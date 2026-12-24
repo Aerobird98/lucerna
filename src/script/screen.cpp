@@ -12,10 +12,6 @@
 
 namespace lucerna {
 
-namespace {
-
-// A colour argument: nil or left out (nothing), "#rrggbb", "#rgb" or a
-// number 0xRRGGBB. Reports an error and gives nothing for anything else.
 std::optional<Color> colorArg(NoxVM *vm, int arg, int argc) {
     if (arg > argc || nox_is_nil(vm, arg)) return std::nullopt;
     std::optional<Color> color = colorAt(vm, arg);
@@ -25,6 +21,8 @@ std::optional<Color> colorArg(NoxVM *vm, int arg, int argc) {
     }
     return color;
 }
+
+namespace {
 
 // A glyph argument: a string of one character, or its code point.
 char32_t glyphArg(NoxVM *vm, int arg) {
@@ -149,7 +147,7 @@ int Script::screenOpen(NoxVM *vm, int argc) {
 }
 
 // screen.run([key = ..., update = ..., draw = ..., click = ..., hover = ...,
-// hold = ..., drag = ..., resize = ..., close = ..., back = ...,
+// hold = ..., drag = ..., slide = ..., resize = ..., close = ..., back = ...,
 // monkey = ...]): the
 // functions the engine calls.
 // Any of them may be left out.

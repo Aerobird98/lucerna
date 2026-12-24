@@ -41,6 +41,9 @@
 #include "script/recorder.hpp"
 #include "script/script.hpp"
 #include "script/tape.hpp"
+#include "voxel/model.hpp"
+#include "voxel/painter.hpp"
+#include "voxel/scene.hpp"
 
 using namespace lucerna;
 namespace fs = std::filesystem;
@@ -580,6 +583,34 @@ static void testPointer() {
         // Off the grid nothing clicks.
         CHECK(pointer.down(std::nullopt, "left").empty());
         CHECK(pointer.up(std::nullopt, "left", true).empty());
+    }
+    {
+        // Dropped, a drag is none.
+        Pointer pointer;
+        pointer.down(at(3, 4), "left");
+        CHECK(!pointer.dragging());
+        pointer.move(at(8, 4));
+        CHECK(pointer.dragging());
+        pointer.drop();
+        CHECK(!pointer.dragging() && pointer.up(at(8, 4), "left", false).empty());
+    }
+    {
+        // One finger slides nothing, two what is between them; farther
+        // apart they are turns of the wheel.
+        Fingers fingers;
+        fingers.down(1, 10, 10);
+        CHECK(!fingers.two() && fingers.move(1, 12, 10).x == 0);
+        fingers.down(2, 22, 10);
+        CHECK(fingers.two());
+        Fingers::Done done = fingers.move(1, 12, 14);
+        CHECK(done.x == 0 && done.y == 2 && done.nearer == 0);
+        CHECK(fingers.move(2, 32, 14).nearer == 2);
+        CHECK(fingers.move(2, 21, 14).nearer == -2);
+        // The one that is left points at nothing until it is up too.
+        fingers.up(1);
+        CHECK(fingers.two() && fingers.move(2, 40, 14).x == 0);
+        fingers.up(2);
+        CHECK(!fingers.two());
     }
 }
 
@@ -1158,7 +1189,7 @@ constexpr double kFrame = 1.0 / 60;
 // A script test is name.nox, run as a game's main script. Then the engine
 // runs one frame (update with 1/60 of a second, draw) and, for each line
 // of name.keys if there is one, gives the script that key ("click x y
-// button", "hover x y", "leave", "hold x y" and "drag fromX fromY x y" are
+// button", "hover x y", "leave", "hold x y", "drag fromX fromY x y" and "slide x y" are
 // the mouse or a finger, "display width height density touch platform" is
 // where the grid is shown) and runs another frame. Afterwards:
 //   - name.grid, if present, must equal the glyphs of the grid;
@@ -1216,6 +1247,161 @@ static void runScript(const fs::path &path) {
     }
 }
 
+// Models of voxels are read from .vox files, move by their ticks, and are
+// painted where the scene has them, in the light that falls there. (The
+// model is the one of scripts/voxel.nox: a cube of 4 voxels for one tick,
+// then of 8 for three, of the colour 200, 100, 50.)
+static void testVoxels(const fs::path &folder) {
+    std::ifstream in(folder / "cube.vox", std::ios::binary);
+    std::stringstream bytes;
+    bytes << in.rdbuf();
+    std::string error;
+    std::optional<Model> cube = Model::read(bytes.str(), error);
+    CHECK(cube.has_value());
+    if (!cube) return;
+    CHECK(cube->moves() && cube->voxels(0).size() == 64 && cube->voxels(1).size() == 512);
+    CHECK(cube->frameAt(0) == 0 && cube->frameAt(1) == 1 && cube->frameAt(3) == 1 && cube->frameAt(4) == 0 && cube->frameAt(-1) == 1);
+    // A file cut anywhere, or of something else, is refused or read, and never harms.
+    CHECK(!Model::read("", error) && !Model::read("not a model", error) && !error.empty());
+    for (std::size_t size = 0; size < bytes.str().size(); size += 7) Model::read(std::string_view(bytes.str()).substr(0, size), error);
+
+    Scene scene;
+    scene.models.push_back(*cube);
+    scene.things.push_back({0, 2, 3, 0, 0, 0, Look::kLit, -1});
+    scene.width = 20;
+    scene.height = 10;
+    scene.eyeX = 2;
+    scene.eyeY = 3;
+    scene.changes = 1;
+    Painter painter;
+    CHECK(painter.paint(scene, 160, 80, 1, 0));
+    CHECK(painter.picture().width == 160 && painter.picture().pixels().size() == 160 * 80);
+    // Every pixel is of a voxel, brightest on the top, or of nothing: a cube
+    // of 4 has 4 by 4 tops and as many of each side, and no gaps.
+    auto painted = [&] {
+        std::map<std::uint32_t, int> count;
+        for (std::uint32_t pixel : painter.picture().pixels()) count[pixel]++;
+        count.erase(0);
+        return count;
+    };
+    std::map<std::uint32_t, int> small = painted();
+    CHECK(small.size() == 3 && small.count(0xffc86432) == 1);
+    int pixels = 0;
+    for (const auto &[color, count] : small) pixels += count;
+    CHECK(pixels >= 48 && pixels <= 56);
+    // It is painted again only when something is other than it was.
+    CHECK(!painter.paint(scene, 160, 80, 1, 0) && !painter.paint(scene, 160, 80, 1, 4));
+    CHECK(painter.paint(scene, 160, 80, 1, 1));
+    CHECK(painted() != small);
+    // Held at a tick of its round, it stays there.
+    scene.things[0].still = 0;
+    scene.changes++;
+    CHECK(cube->round() == 4 && painter.paint(scene, 160, 80, 1, 1) && painted() == small);
+    CHECK(!painter.paint(scene, 160, 80, 1, 2));
+    scene.things[0].still = -1;
+    scene.changes++;
+    scene.marks.push_back({2, 3, *Color::parse("#00ff00")});
+    CHECK(painter.paint(scene, 160, 80, 1, 0));
+    // A memory is grey, whatever the light; a thing in no light is black.
+    scene.marks.clear();
+    scene.things[0].look = Look::kMemory;
+    scene.changes++;
+    CHECK(painter.paint(scene, 160, 80, 1, 0) && painted().count(0xffc86432) == 0);
+    std::map<std::uint32_t, int> memory = painted();
+    CHECK(!painter.paint(scene, 160, 80, 1, 1));  // And it stands still.
+    scene.lightWidth = scene.lightHeight = 6;
+    scene.light.assign(36, {0, 0, 0});
+    scene.changes++;
+    CHECK(!painter.paint(scene, 160, 80, 1, 0) && painted() == memory);
+    scene.things[0].look = Look::kLit;
+    scene.changes++;
+    CHECK(painter.paint(scene, 160, 80, 1, 0) && painted().size() == 1 && painted().count(0xff000000) == 1);
+    // Beside its cell it is the same, elsewhere; struck, it blazes in any light.
+    scene.light.clear();
+    scene.changes++;
+    CHECK(painter.paint(scene, 160, 80, 1, 0) && painted() == small);
+    std::vector<std::uint32_t> before = painter.picture().pixels();
+    scene.things[0].dx = 4;
+    scene.changes++;
+    CHECK(painter.paint(scene, 160, 80, 1, 0) && painted() == small);
+    std::size_t moved = 0;
+    for (std::size_t i = 0; i < before.size(); i++) moved += before[i] != 0 && painter.picture().pixels()[i + 2 * 160 + 4] == before[i];
+    CHECK(static_cast<int>(moved) == pixels);
+    scene.things[0].dx = 0;
+    scene.things[0].look = Look::kStruck;
+    scene.changes++;
+    CHECK(painter.paint(scene, 160, 80, 1, 0) && painted().size() == 3 && painted().count(0xffc86432) == 0);
+    // Tinted, it takes the hue and keeps how bright it is.
+    scene.things[0].look = Look::kLit;
+    scene.things[0].tint = Color{0, 0, 255};
+    scene.changes++;
+    CHECK(painter.paint(scene, 160, 80, 1, 0) && painted().size() == 3 && painted().count(0xffc86432) == 0);
+    bool blue = true;
+    for (const auto &[color, count] : painted()) blue = blue && (color & 0xff) > (color >> 16 & 0xff);
+    CHECK(blue);
+    scene.things[0].tint.reset();
+    // A stain colours what is highest, and leaves the sides under it.
+    std::string dyed = bytes.str();
+    std::size_t paint = dyed.find("\xc8\x64\x32");
+    CHECK(paint != std::string::npos);
+    if (paint == std::string::npos) return;
+    dyed.replace(paint, 3, {0, 0, '\xc8'});
+    std::optional<Model> dye = Model::read(dyed, error);
+    CHECK(dye.has_value());
+    if (!dye) return;
+    scene.models.push_back(*dye);
+    scene.things[0].stain = 1;
+    scene.changes++;
+    CHECK(painter.paint(scene, 160, 80, 1, 0) && painted()[0xff0000c8] == small[0xffc86432] && painted().count(0xffc86432) == 0);
+    CHECK(painted().size() == 5);
+    // What is nearer hides what is behind it.
+    scene.things = {{0, 2, 3, 0, 0, 0, Look::kLit, -1}, {0, 2, 3, 0, 2, 0, Look::kLit, -1}};
+    scene.changes++;
+    CHECK(painter.paint(scene, 160, 80, 2, 0) && painted().count(0xffc86432) == 1);
+
+    // Painted by the patches that changed, a picture is the one painted anew.
+    std::uint32_t dice = 7;
+    auto roll = [&](std::uint32_t sides) {
+        dice = dice * 1664525 + 1013904223;
+        return static_cast<int>((dice >> 8) % sides);
+    };
+    scene.things.clear();
+    for (int i = 0; i < 40; i++) scene.things.push_back({0, roll(8) - 2, roll(8) - 1, roll(9) - 4, roll(4), roll(4), static_cast<Look>(roll(4)), -1});
+    scene.light.assign(36, {0.5F, 0.7F, 1.0F});
+    for (int step = 0; step < 60; step++) {
+        Placed &one = scene.things[static_cast<std::size_t>(roll(40))];
+        scene.marks.clear();
+        if (roll(4) == 0) scene.marks.push_back({roll(6), roll(6), *Color::parse("#00ff00")});
+        if (roll(3) == 0) one.dx = roll(32) - 16;
+        if (roll(3) == 0) one.x = roll(8) - 2;
+        if (roll(3) == 0) one.stain = roll(3) - 1;
+        if (roll(5) == 0) scene.light[static_cast<std::size_t>(roll(36))] = {1.0F, 0.2F, 0.1F};
+        if (roll(3) == 0) scene.eyeX = roll(128) / 32.0;
+        if (roll(9) == 0) scene.eyeY = roll(6);
+        scene.changes++;
+        painter.paint(scene, 170, 90, 1, step / 4);
+        Painter fresh;
+        fresh.paint(scene, 170, 90, 1, step / 4);
+        CHECK(painter.picture().pixels() == fresh.picture().pixels());
+    }
+    scene.eyeX = 2;
+    scene.eyeY = 3;
+
+    // Every cell of the level in the picture is found again from where it shows,
+    // and reaches into it.
+    int found = 0;
+    for (int y = -4; y < 10; y++) {
+        for (int x = -4; x < 10; x++) {
+            std::optional<std::pair<int, int>> at = scene.shown(x, y);
+            if (!at) continue;
+            found++;
+            CHECK(scene.reaches(x, y));
+            CHECK(scene.under(at->first, at->second) == std::make_pair(x, y));
+        }
+    }
+    CHECK(found > 20 && !scene.reaches(200, 0) && !scene.shown(200, 0) && !scene.under(20, 0));
+}
+
 int main(int argc, char **argv) {
     testColor();
     testPack();
@@ -1235,6 +1421,7 @@ int main(int argc, char **argv) {
     testFont();
     testAtlas();
     testTerminal();
+    if (argc > 1) testVoxels(argv[1]);
 
     int scripts = 0;
     // Each argument is a folder of script tests: tests/engine/scripts, and the

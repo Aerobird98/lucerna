@@ -5,7 +5,7 @@ What the tools behind the options do is in [Checking and testing a game](tools.m
 
 ```
 lucerna [game] [--frames N] [--store DIR] [--profile] [--coverage FILE] [--debug]
-        [--replay PROOF | --proof PROOF | --monkey SEED] [--screens FILE]
+        [--replay PROOF | --proof PROOF | --monkey SEED] [--screens FILE] [--picture FILE.png]
 lucerna [game] --text [--plain] [--store DIR] [--replay PROOF | --proof PROOF]
 lucerna --dap
 lucerna --test FILE[:NAME]...
@@ -33,6 +33,7 @@ With no game named, the program runs:
 | `--text` | Plays the game in words on the console, with no window (see [tools](tools.md#a-game-in-words)). |
 | `--plain` | With `--text`: the lines typed are left to the terminal, with no line editor (see [the terminal module](terminal.md)). |
 | `--screens FILE` | Writes what every frame showed (see [proofs](proofs.md#played-by-chance)). |
+| `--picture FILE.png` | Writes the last frame of the run as a picture, with `--frames`, `--proof` or `--monkey`. |
 | `--test`, `check` | Test and check a game: see [checking and testing](tools.md). |
 | `--profile`, `--coverage FILE`, `--debug`, `--dap` | Profile and debug a game: see [profiling and debugging](debugging.md). |
 | `pack`, `fuse` | Make a game one file, or a program of its own (see [packages](package.md)). |

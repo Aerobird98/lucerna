@@ -18,6 +18,7 @@ The [README](../README.md#a-taste) shows a whole game in one file (`tests/smoke/
 | [rl](rl.md) | The algorithms of a roguelike: fields, field of view, light, Dijkstra maps, paths, levels, random numbers. |
 | [turn](turn.md) | A turn-based game loop: actors, actions, energy and effects. |
 | [stage](stage.md) | Effects that play over the grid for a moment, which a turn-based game waits for. |
+| [voxel](voxel.md) | A picture of the level built of small cubes, under the grid. |
 | [world](world.md) | What a game says to whatever shows it and hears from whoever plays it: state, events and commands. |
 | [store](store.md) | The game's own files, such as a saved game. |
 | [sound](sound.md) | Short sounds from WAV files. |

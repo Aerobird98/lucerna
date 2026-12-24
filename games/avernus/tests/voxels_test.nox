@@ -1,0 +1,440 @@
+// Whatever the content names has a model in the voxel view (forms.nox): a
+// thing added to the content with none fails here. All that is missing is
+// told at once, for whoever makes the models.
+import screen;
+import voxel;
+import inputs.bindings;
+import math;
+import play.pointing;
+import play.screens;
+import play.session;
+import outputs.forms;
+import outputs.layout;
+import outputs.sights;
+import outputs.voxels;
+import outputs.poses;
+import outputs.wounds;
+import outputs.happens;
+import outputs.passing;
+import outputs.views;
+import outputs.view;
+import outputs.settings;
+import core.play;
+import core.percept;
+import core.level;
+import core.monsters;
+import core.items;
+import core.stats;
+import core.terrain;
+
+// Asks for a model for each of `keys`, and fails with all there are not.
+fun every(what, keys, ask) {
+  var missing = [];
+  for key in keys {
+    try { ask(key); } else e { missing->add(key); }
+  }
+  assert(#missing == 0, "no model in the folder voxels for the %(what) %(missing)");
+}
+
+// On every cell of a square, so that all models of each are asked for.
+fun around(ask) {
+  for y in range(6) {
+    for x in range(6) { ask(x, y); }
+  }
+}
+
+fun testEveryTileHasAModel() {
+  var keys = for tile, kind in level.TILES { if not (kind.key in ["wall", "secretDoor", "chasm", "trap", "bridge"]) { kind.key } };
+  every("tile", keys, fun(key) { around(fun(x, y) { forms.tile(key, nil, x, y); }); });
+  every("tile", ["dampfloor"], fun(key) { around(fun(x, y) { forms.tile(key, nil, x, y); }); });
+  every("decor", level.DECOR->keys(), fun(key) { around(fun(x, y) { forms.tile(key, nil, x, y); }); });
+  every("trap", terrain.TRAPS->keys(), fun(key) { forms.tile("trap", key, 0, 0); });
+  every("edge", ["wall", "water", "grass", "chasm"], fun(key) { around(fun(x, y) { forms.edge(key, x, y); }); });
+}
+
+// What flies off someone struck, and off a pod that bursts.
+fun testAllThatIsStruckHasASpray() {
+  every("spray", for key, breed in monsters.BREEDS { if not breed.flesh { key } }, fun(key) { forms.spray(key); });
+  every("spray", for herb, kind in level.HERBS { level.TILES[kind.pod].key } .. ["blood"], fun(key) { forms.spray(key); });
+}
+
+// What is on a tile is seen: what would hide it is cut low, and it stands
+// on what is left. Only a cage stays whole about a thing.
+fun testWhatIsOnATileIsSeen() {
+  var hides = ["door", "openDoor", "locked", "broken", "chair", "cage", "grass"];
+  for on in ["someone", "broad", "item"] {
+    every("tile under %(on)", hides, fun(key) { forms.tile(forms.low(key, on), nil, 0, 0); });
+    for key in hides { assert((forms.low(key, on) == key) == (key == "cage" and on == "item"), "%(key) under %(on)"); }
+    around(fun(x, y) { forms.tile(forms.low("grass", on), nil, x, y); });
+  }
+  for breed in ["jackal", "troll", "marshtroll", "acidmound"] { assert(breed in monsters.BREEDS->keys() and forms.size([breed = breed]) == "broad", breed); }
+  for key in ["altar", "chair", "broken", "cage"] { assert(forms.rise(forms.low(key, "someone")) > 0, key); }
+  for key in ["water", "deep"] { assert(forms.rise(forms.low(key, "someone")) < 0, key); }
+}
+
+// A wall has a model whichever of its sides are open and a bridge whichever
+// it leads to, turned so that the sides of the model are those.
+fun testEveryWallAndBridgeHasAModel() {
+  for kind in ["wall", "lowwall", "dampwall", "bridge"] {
+    // (A damp wall has an open side at least: the one it is damp from.)
+    every(kind, for bits in range(if kind == "dampwall" { 1 } else { 0 }, 16) { bits }, fun(bits) {
+      var open = for side in range(4) { if bits \ [1, 2, 4, 8][side] % 2 == 1 { side } };
+      around(fun(x, y) { assert(forms.sided(kind, open, x, y) != nil); });
+    });
+  }
+}
+
+fun testEveryBreedHasAModel() {
+  for what in ["idle", "move", "strike", "asleep", "fall"] { every("breed (%(what))", monsters.BREEDS->keys(), fun(key) { forms.figure(key, what); }); }
+  for what in ["idle", "move", "strike", "shoot", "fall"] { forms.figure("hero", what); }
+  // A bat that cannot fly crawls.
+  var bat = [kind = "monster", breed = "bat", conditions = [[key = "floating"]]];
+  assert(forms.looksOf(bat) == "bat");
+  bat.conditions = [[key = "weighted"]];
+  for what in ["idle", "move", "strike"] { assert(forms.figure(forms.looksOf(bat), what) != forms.figure("bat", what), what); }
+}
+
+// Whatever the hero can wear or hold is seen on it, in all it does.
+fun testAllGearHasAModel() {
+  for what in ["idle", "move", "strike", "shoot", "fall"] {
+    // (What the other hand strikes with is put away to shoot.)
+    every("gear (%(what))", for key, kind in items.KINDS { if kind.category == "armour" or (kind.category == "weapon" and (kind.shoots != nil or what != "shoot")) { key } }, fun(key) { assert(voxel.ticks(forms.gear(key, what)) <= voxel.ticks(forms.figure("hero", what))); });
+  }
+}
+
+fun testEveryGasHasAModel() {
+  every("gas", terrain.GASES->keys(), fun(key) {
+    for volume in [1, 5, 9] { forms.gas(key, volume); }
+  });
+  around(fun(x, y) { forms.fire(x, y); });
+  around(fun(x, y) { forms.blood(x, y); });
+}
+
+fun testEveryItemHasAModel() {
+  var told = ["potion", "scroll", "staff", "wand", "ring"];
+  every("kind", for key, kind in items.KINDS { if not (kind.category in told) { key } }, fun(key) { forms.kind(key, items.KINDS[key].category, nil); });
+  for category, looks in [potion = items.COLOURS, ring = items.GEMS, staff = items.WOODS, wand = items.METALS] {
+    every(category, looks, fun(seems) { forms.kind(nil, category, seems); });
+  }
+  for seems in ["a", "ab", "abc", "abcd"] { forms.kind(nil, "scroll", seems); }
+}
+
+// A game with something of all there is about the hero: a wall whose every
+// face is seen, water and grass, a bridge, a trap, a door, a torch, gas,
+// fire, blood, and creatures awake, asleep and only felt.
+fun testALevelShows() {
+  var g = play.unwatched(3, nil);
+  var hero = g.hero;
+  for dy in range(-4, 5) {
+    for dx in range(-4, 5) { g.level->setTile(hero.x + dx, hero.y + dy, level.FLOOR); }
+  }
+  var around = [[2, 0, "wall"], [0, 2, "water"], [1, 2, "deep"], [-2, 0, "grass"], [-2, 1, "grass"], [2, 2, "chasm"], [3, 2, "bridge"], [0, -3, "torch"], [1, -3, "door"], [-1, -3, "statue"], [3, -2, "wall"], [3, -1, "wall"]];
+  for one in around {
+    for tile, kind in level.TILES { if kind.key == one[2] { g.level->setTile(hero.x + one[0], hero.y + one[1], tile); } }
+  }
+  g.monsters = [];
+  for i, place in [[1, 1], [-1, 1], [-2, 0]] {
+    var rat = monsters.Monster(monsters.BREEDS[["rat", "bat", "goblin"][i]], hero.x + place[0], hero.y + place[1]);
+    rat.asleep = i == 0;
+    g->add(rat);
+  }
+  g->look();
+  var world = percept.Percept(g.level.width, g.level.height)->update(g);
+  world->layer("fire")->set(hero.x + 1, hero.y, 1);
+  world->layer("blood")->set(hero.x, hero.y + 1, 1);
+  // One only felt from afar, as the telepathic know it.
+  world->add([x = hero.x + 2, y = hero.y, kind = "monster", breed = "bat", asleep = false, seen = false]);
+  var eye = world.facts.hero;
+  for changed in range(2) {
+    voxels.draw(world, 10, 0, 60, 34, 0);
+    var at = voxels.shown(world, eye.x, eye.y);
+    assert(at[0] == 40 and at[1] == 17, "the hero shows at %(at)");
+    var cell = voxels.onLevel(world, at[0], at[1]);
+    assert(cell.x == eye.x and cell.y == eye.y, "and %(cell) is there");
+    voxels.mark(world, eye.x, eye.y, "#ff0000");
+    // Outside the picture no cell shows.
+    assert(voxels.shown(world, eye.x + 40, eye.y) == nil and voxels.onLevel(world, 5, 5) == nil);
+    // Seen from elsewhere, dreaming and afloat.
+    world.facts.dreaming = true;
+    eye.x += 1;
+    world.changes += 1;
+  }
+}
+
+// Someone struck is thrown back from the blow and stands again, and one
+// that dies is seen a moment more.
+fun testABlowIsSeenOnWhoIsStruck() {
+  var by = [kind = "hero", x = 4, y = 7];
+  var rat = [kind = "monster", id = 0, breed = "rat", flesh = true, x = 5, y = 7];
+  wounds.forget();
+  wounds.goes(10);
+  wounds.hurts(rat, by, 0.2);
+  assert(wounds.stands(rat)[0] == 5 and not wounds.stands(rat)[2], "it is struck before the blow comes");
+  assert(wounds.goes(10.21));
+  var at = wounds.stands(rat);
+  assert(at[0] > 5 and at[1] == 7 and at[2], "nothing is seen of the blow: %(at)");
+  wounds.goes(11);
+  assert(wounds.stands(rat)[0] == 5 and not wounds.goes(11.5), "it is not over");
+  wounds.falls(rat);
+  wounds.hurts(rat, by, 0.5);
+  wounds.goes(11.9);
+  assert(#wounds.gone() == 1 and wounds.dies(rat) == nil, "it is gone before the blow comes");
+  // It falls first, then sinks.
+  wounds.goes(12.16);
+  assert(wounds.dies(rat)[0] == 3 and wounds.dies(rat)[1] == 0, "it is %(wounds.dies(rat))");
+  wounds.goes(12.46);
+  assert(wounds.dies(rat)[0] == 3 and wounds.dies(rat)[1] > 0, "it is %(wounds.dies(rat))");
+  wounds.goes(13);
+  assert(#wounds.gone() == 0);
+}
+
+// One that flees trembles where it stands.
+fun testWhoFleesTrembles() {
+  var rat = [kind = "monster", id = 0, breed = "rat", fleeing = true, x = 5, y = 7];
+  poses.forget();
+  var places = [];
+  for beat in range(2) {
+    poses.goes(20.05 + beat * poses.TREMOR);
+    places->push(poses.stands(rat)[0]);
+  }
+  assert(places[0] != places[1] and poses.goes(20.05), "it stands still at %(places)");
+  rat.fleeing = false;
+  assert(poses.stands(rat)[0] == 5);
+}
+
+// A step is made in poses of the walk, one foot after the other, and a blow
+// in those of the strike; then the figure stands again.
+fun testStepsAndBlowsAreMadeInPoses() {
+  var g = play.unwatched(3, nil);
+  var known = percept.Percept(g.level.width, g.level.height);
+  g->look();
+  var world = known->update(g);
+  var hero = nil;
+  for one in world.things { if one.kind == "hero" { hero = one; } }
+  var model = fun(what) { return forms.figure("hero", what); };
+  var time = 0;
+  var drawn = fun(seconds) {
+    time += seconds;
+    voxels.draw(world, 10, 0, 60, 34, time);
+    return poses.posed(hero);
+  };
+  assert(drawn(0)[0] == model("idle") and drawn(1)[0] == model("idle"));
+  var first = [];
+  for step in range(2) {
+    hero.x += 1;
+    world.changes += 1;
+    var pose = drawn(0);
+    assert(pose[0] == model("move"), "no step is made");
+    first->push(pose[1]);
+    // It slides over from the cell it was on, a voxel at the least.
+    assert(poses.stands(hero)[0] == hero.x - 1, "it is there at once");
+    assert(drawn(0.06)[1] == pose[1] + 1, "the step does not go on");
+    var on = poses.stands(hero)[0];
+    assert(on > hero.x - 1 and on < hero.x and on * 16 == math.floor(on * 16), "it is at %(on)");
+    assert(drawn(1)[0] == model("idle") and poses.stands(hero)[0] == hero.x, "the step does not end");
+  }
+  assert(first[0] != first[1], "both steps are made with one foot");
+  voxels.happens(world, "aims", [who = hero, x = hero.x, y = hero.y + 1]);
+  var pose = drawn(0);
+  assert(pose[0] == model("strike") and pose[1] == 0);
+  assert(drawn(0.06)[1] == 1 and drawn(1)[0] == model("idle"));
+  voxels.happens(world, "aims", [who = hero, x = hero.x, y = hero.y + 1, shot = true]);
+  assert(drawn(0)[0] == model("shoot") and drawn(1)[0] == model("idle"));
+  // Elsewhere at once, no step is made.
+  hero.x += 5;
+  world.changes += 1;
+  assert(drawn(0)[0] == model("idle"));
+}
+
+// How a level looks has no say in how it is played: a press asks the game
+// for the same, and moves the cursor the same way, in both views.
+fun testAPressDoesTheSameInBothViews() {
+  var frame = layout.lay("keys", 80, 34);
+  screen.open([cols = frame.cols, rows = frame.rows]);
+  var asked = [];
+  for view in ["tiles", "voxels"] {
+    settings.set("view", view);
+    var played = session.Session();
+    played->begin(7);
+    screens.begin(played, sights.Sights(played->place()), [=], false);
+    var at = played->place().facts.hero;
+    var all = [];
+    for name, key in bindings.DEFAULTS.keys.ways {
+      for press in [key, "shift+%(key)"] {
+        screens.show(nil);
+        screens.draw(0, nil);
+        screens.key(press);
+        for command in played->place()->take() { all->push("%(name) %(command.name) %(command.values)"); }
+      }
+      screens.show(pointing.look(played, at.x, at.y));
+      screens.key(key);
+      screens.draw(0, nil);
+      all->push("%(name) looks %(screens.front().x - at.x) %(screens.front().y - at.y)");
+    }
+    asked->push(all);
+  }
+  settings.set("view", nil);
+  assert(#asked[0] == 26, "%(#asked[0]) presses: %(asked[0])");
+  assert(asked[0]->join() == asked[1]->join(), "in tiles %(asked[0]), in voxels %(asked[1])");
+}
+
+// Both views look where the eye does: moved by hand what they show goes with
+// the hand, a cursor brings what it is on into sight, and both are back at the
+// hero in the end.
+fun testTheViewIsMoved() {
+  var frame = layout.lay("keys", 80, 34);
+  screen.open([cols = frame.cols, rows = frame.rows]);
+  for name in ["tiles", "voxels"] {
+    settings.set("view", name);
+    var played = session.Session();
+    played->begin(7);
+    screens.begin(played, sights.Sights(played->place()), [=], false);
+    var world = played->now();
+    var hero = world.facts.hero;
+    var view = views.now();
+    screens.draw(0, nil);
+    var before = view.shown(world, hero.x, hero.y);
+    // To the side where there is more of the level.
+    var way = if hero.x * 2 < world.width { -8 } else { 8 };
+    screens.slide(way, 0);
+    screens.draw(1, nil);
+    var after = view.shown(world, hero.x, hero.y);
+    assert(math.abs(after[0] - before[0] - way) <= 1 and after[1] == before[1], "in %(name) %(before) is moved to %(after)");
+    // Looking around from here, a cursor out of sight comes into it.
+    var far = [x = if way < 0 { world.width - 1 } else { 0 }, y = hero.y];
+    screens.show(pointing.look(played, far.x, far.y));
+    for frame in range(world.width) { screens.draw(1, nil); }
+    assert(view.shown(world, far.x, far.y) != nil and screens.front().x == far.x, "in %(name) the cursor is not seen");
+    screens.show(nil);
+    screens.draw(1, nil);
+    var last = view.shown(world, hero.x, hero.y);
+    assert(last[0] == before[0] and last[1] == before[1], "in %(name) the view is not back");
+  }
+  settings.set("view", nil);
+}
+
+// The voxels are seen nearer and farther, from as near as makes sense to as
+// far as there are whole pixels.
+fun testTheVoxelsAreSeenNearer() {
+  var world = play.unwatched(3, nil);
+  world->look();
+  var known = percept.Percept(world.level.width, world.level.height)->update(world);
+  var hero = known.facts.hero;
+  var apart = fun() {
+    voxels.draw(known, 0, 0, 80, 34, 0);
+    return voxels.shown(known, hero.x + 1, hero.y)[0] - voxels.shown(known, hero.x, hero.y)[0];
+  };
+  settings.set("zoom", nil);
+  var suits = apart();
+  for i in range(20) { voxels.nearer(1); }
+  var near = apart();
+  for i in range(20) { voxels.nearer(-1); }
+  assert(near > suits and apart() < near, "%(suits), nearer %(near), farther %(apart())");
+  settings.set("zoom", nil);
+}
+
+// Whatever flies has a model for every way it can go, and a bolt its tail.
+fun testAllThatFliesHasAModel() {
+  for dy in range(-2, 3) {
+    for dx in range(-2, 3) {
+      every("bolt", items.BOLTS->keys(), fun(key) { assert(forms.flight([key = key], dx, dy).tail != nil); });
+      every("missile", for key, kind in items.KINDS { if kind.thrown != nil or kind.category == "ammo" { key } }, fun(key) {
+        var flight = forms.flight([key = key, category = items.KINDS[key].category], dx, dy);
+        assert(flight.model != nil and flight.tail == nil and flight.rise == 0, key);
+      });
+    }
+  }
+  assert(forms.flight([key = "sword", category = "weapon"], 1, 0).model == forms.kind("sword", "weapon", nil));
+}
+
+// Everyone has a head to wear things on, and every condition shows: worn, on
+// the skin, or as fire.
+fun testEveryConditionShowsOnEveryone() {
+  for key in monsters.BREEDS->keys() .. ["hero"] {
+    var one = if key == "hero" { [kind = "hero"] } else { [kind = "monster", breed = key] };
+    assert(forms.top(one) > 0, key);
+    every("condition", stats.CONDITIONS->keys(), fun(condition) {
+      for turn in range(4) { assert(forms.wears(one, condition, turn) != nil or forms.skin(condition) or condition == "burning"); }
+    });
+  }
+}
+
+// What the signs of the tile view show, this view shows by itself, and
+// nothing is left of it in the end.
+fun testEverySightShowsInVoxels() {
+  for name, sight in sights.SIGHTS { assert(happens.HAPPENS[name] != nil, "the voxel view does not show '%(name)'"); }
+  var g = play.unwatched(3, nil);
+  g->look();
+  var world = percept.Percept(g.level.width, g.level.height)->update(g);
+  var hero = nil;
+  for one in world.things { if one.kind == "hero" { hero = one; } }
+  var x = hero.x;
+  var y = hero.y;
+  var item = [key = "healing", category = "potion", seems = "crimson"];
+  var around = level.around(x, y, 1);
+  var told = [
+    ["aims", [who = hero, x = x + 1, y = y]], ["flies", [path = [[x + 1, y], [x + 2, y]], bolt = "firebolt", wait = 0]], ["flies", [path = [[x + 1, y]], item = [key = "sword", category = "weapon"], wait = 0.1]],
+    ["flashes", [cells = around, bolt = "fireball", wait = 0]], ["flashes", [cells = around, item = item, wait = 0]], ["flashes", [cells = around, flash = "current", wait = 0]],
+    ["flashes", [cells = [[x, y]], flash = "hurt", who = hero, by = [x = x + 1, y = y], wait = 0]], ["explode", [cells = around]], ["explode", [cells = []]], ["notices", [who = hero]], ["afflicted", [who = hero, condition = "wet", fresh = true]],
+    ["pickup", [who = hero, at = [x = x, y = y], item = item]], ["splashes", [at = [x = x, y = y]]], ["trap", [x = x, y = y]], ["pod", [at = [x = x, y = y], pod = "pods"]], ["heals", [who = hero]],
+    ["teleported", [who = hero, from = [x + 3, y]]], ["mapped", [at = [x = x, y = y], cells = around]], ["makes", [who = hero, move = "howl"]], ["alarm", [x = x, y = y]], ["level", [depth = 2]]
+  ];
+  var time = 0;
+  for event in told {
+    voxels.draw(world, 10, 0, 60, 34, time);
+    assert(voxels.happens(world, event[0], event[1]), event[0]);
+    // Nobody the hero knows of: nothing to see, and no harm.
+    if event[1].who != nil {
+      var nobody = [=];
+      for key, value in event[1] { if not (key in ["who", "at"]) or event[0] == "mapped" { nobody[key] = value; } }
+      voxels.happens(world, event[0], nobody);
+    }
+    for step in range(12) {
+      time += 0.1;
+      voxels.draw(world, 10, 0, 60, 34, time);
+    }
+    assert(not passing.goes(time + 0.1), "%(event[0]) does not end");
+  }
+  assert(not voxels.happens(world, "chains", [=]));
+}
+
+// The turns wait for a sight as long in both views.
+fun testBothViewsHoldTheTurnsAsLong() {
+  var held = [];
+  for name in ["tiles", "voxels"] {
+    settings.set("view", name);
+    var g = play.unwatched(3, nil);
+    g->look();
+    var world = percept.Percept(g.level.width, g.level.height)->update(g);
+    var hero = nil;
+    for one in world.things { if one.kind == "hero" { hero = one; } }
+    views.now().fit([sidebar = 10, top = 0, width = 60, height = 34]);
+    views.now().draw(world, 10, 0, 60, 34, 0);
+    var shown = sights.Sights(world);
+    var steps = [];
+    for event in [["notices", [who = hero]], ["flashes", [cells = [[hero.x, hero.y]], flash = "hit", who = hero, by = [x = hero.x + 1, y = hero.y], wait = 0.1]], ["flies", [path = [[hero.x + 1, hero.y], [hero.x + 2, hero.y]], bolt = "venom", wait = 0]]] {
+      world->tell(event[0], event[1]);
+      world->deliver();
+      var count = 0;
+      for world->held() {
+        shown->update(0.01);
+        count += 1;
+      }
+      steps->push(count);
+    }
+    held->push(steps);
+  }
+  settings.set("view", nil);
+  assert(held[0]->join() == held[1]->join() and held[0][0] > 0, "tiles %(held[0]), voxels %(held[1])");
+}
+
+// The two views answer the same calls, and the one chosen is the one used.
+fun testTheViewsAnswerTheSameCalls() {
+  for name, call in view { assert(voxels[name] != nil, "the voxel view has no '%(name)'"); }
+  for name, call in voxels { assert(view[name] != nil, "the tile view has no '%(name)'"); }
+  assert(views.chosen() == "tiles" and views.now() == view);
+  views.following();
+  assert(settings.get("view") == "voxels" and views.now() == voxels);
+  views.following();
+  assert(views.now() == view);
+}

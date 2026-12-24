@@ -1,10 +1,10 @@
 // Fuzzers (Clang's libFuzzer) for what the engine reads from files it is
 // given and did not make: a package (a .lucerna file, or the one fused to
-// a program), a proof, and the pictures of a font, a sheet or tiles. Each
-// is built from this file as its own program (LUCERNA_FUZZ in
-// CMakeLists.txt), fed bytes made up to find what reads them wrongly; the
-// sanitizers it is built with stop it where memory is misused. See
-// docs/tools.md.
+// a program), a proof, the pictures of a font, a sheet or tiles, and a
+// model of voxels. Each is built from this file as its own program
+// (LUCERNA_FUZZ in CMakeLists.txt), fed bytes made up to find what reads
+// them wrongly; the sanitizers it is built with stop it where memory is
+// misused. See docs/tools.md.
 
 #include <cstddef>
 #include <cstdint>
@@ -18,6 +18,7 @@
 #include "font/tiles.hpp"
 #include "pack/pack.hpp"
 #include "script/proof.hpp"
+#include "voxel/model.hpp"
 
 using namespace lucerna;
 
@@ -51,6 +52,22 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t *data, std::size_t size
         again->entropy != proof->entropy || again->files != proof->files || again->error != proof->error ||
         again->report != proof->report || again->tape != proof->tape) {
         std::abort();
+    }
+    return 0;
+}
+
+#elif defined(LUCERNA_FUZZ_MODEL)
+
+// A model: read, and at any tick it shows one of the frames it has, each
+// voxel within a cell.
+extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t *data, std::size_t size) {
+    std::string error;
+    std::optional<Model> model = Model::read(std::string_view(reinterpret_cast<const char *>(data), size), error);
+    if (!model) return 0;
+    for (long tick : {-1L, 0L, 1L, 77L, 1L << 20}) {
+        for (const Voxel &voxel : model->voxels(model->frameAt(tick))) {
+            if (voxel.x >= kCellVoxels || voxel.y >= kCellVoxels || voxel.z >= 64) std::abort();
+        }
     }
     return 0;
 }

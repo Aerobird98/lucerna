@@ -98,6 +98,7 @@ The modules, a page each:
 - [rl](docs/rl.md) – fields, field of view, light, Dijkstra maps, paths, levels, rooms drawn by hand, random numbers.
 - [turn](docs/turn.md) – the turn-based game loop: actors, actions, energy, effects.
 - [stage](docs/stage.md) – effects that play over the grid for a moment: a flash, a missile, a curtain.
+- [voxel](docs/voxel.md) – a picture of the level built of small cubes, under the grid.
 - [world](docs/world.md) – what a game says to its outputs and hears from its inputs: state, events, commands.
 - [store](docs/store.md) – the game's own files.
 - [terminal](docs/terminal.md) – the lines of a game in words.

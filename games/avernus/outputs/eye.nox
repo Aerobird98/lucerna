@@ -1,0 +1,38 @@
+// Where on the level a view looks: at the hero, until it is moved, by hand
+// or after a cursor. Each view (views.nox) keeps what it shows within its own
+// bounds, and all of them look at the same place.
+
+import math;
+
+var moved = nil;  // Where to, if it is: [world, home, x, y, lent].
+
+// Where it looks by itself: at the hero, or at the middle of a world that has
+// none.
+fun home(world) { return world.facts.hero or [x = world.width \ 2, y = world.height \ 2]; }
+
+// Whether it is moved. Once the hero is elsewhere it is back.
+fun away(world) {
+  if moved == nil or moved.world != world { return false; }
+  var at = home(world);
+  return moved.home.x == at.x and moved.home.y == at.y;
+}
+fun at(world) { return if away(world) { moved } else { home(world) }; }
+fun moves(world, x, y, lent = false) {
+  var from = home(world);
+  moved = [world = world, home = [x = from.x, y = from.y], x = x, y = y, lent = lent];
+}
+
+// A cursor on the level is followed, a cell a frame, until the view shows it;
+// with no cursor any more (nil), the view is back where it belongs.
+fun follows(world, view, cursor) {
+  if cursor == nil {
+    if moved != nil and moved.lent { moved = nil; }
+    return;
+  }
+  if view.shown(world, cursor.x, cursor.y) != nil { return; }
+  var from = view.centre(world);
+  var step = fun(from, to) { return from + math.max(-1, math.min(1, to - from)); };
+  moves(world, step(from.x, cursor.x), step(from.y, cursor.y), true);
+}
+
+return [home = home, away = away, at = at, moves = moves, follows = follows];

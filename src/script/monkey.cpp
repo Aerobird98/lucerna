@@ -58,6 +58,10 @@ std::vector<std::string> Monkey::frame(int cols, int rows, const Offers &offered
         display.touch = below(2) == 0;
         display.platform = display.touch ? "android" : "linux";
         lines.push_back(tape::display(display));
+    } else if (roll == 97) {
+        int byX = below(cols) - cols / 2;
+        int byY = below(rows) - rows / 2;
+        lines.push_back(tape::slide(byX / 3.0, byY / 3.0));
     } else {
         // One roll after the other: the order in which a call's arguments
         // are worked out is the compiler's (gcc and clang differ).

@@ -1,0 +1,68 @@
+// The models of the voxel view: small bodies of coloured cubes, read from
+// files of MagicaVoxel (.vox), with the frames they move by. Knows nothing
+// of SDL or Nox.
+//
+// A model is loaded once and shown in as many places as it stands in (the
+// Flyweight pattern): a scene (scene.hpp) says where, the painter
+// (painter.hpp) draws it.
+#pragma once
+
+#include <cstdint>
+#include <memory>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace lucerna {
+
+// A level's cell is so many voxels wide and deep, and light falls on
+// blocks of so many voxels.
+constexpr int kCellVoxels = 32;
+constexpr int kBlockVoxels = 4;
+constexpr int kCellBlocks = kCellVoxels / kBlockVoxels;
+
+// What a voxel is made of: a solid stops the look, glass and a cloud are
+// seen through, and what glows gives its own colour whatever light falls
+// on it. The bits of one number.
+enum Matter : std::uint8_t { kSolid = 0,
+                             kGlow = 1,
+                             kGlass = 2,
+                             kCloud = 4 };
+
+struct Voxel {
+    std::uint8_t x = 0, y = 0, z = 0;
+    std::uint8_t color = 0;  // Its place in the model's palette.
+};
+
+struct Paint {
+    std::uint8_t r = 0, g = 0, b = 0;
+    std::uint8_t matter = kSolid;
+};
+
+class Model {
+   public:
+    // Reads a .vox file: its models are the frames, the shape of its scene
+    // says from which tick each shows, its palette and materials what they
+    // are made of. Nothing, with why in [error], if it is not one, or is
+    // larger than a cell (32 by 32, and 64 high).
+    static std::optional<Model> read(std::string_view bytes, std::string &error);
+
+    // The frame that shows at a tick, counted from any time.
+    int frameAt(long tick) const;
+    // How many ticks go by until all begins again.
+    int round() const { return round_; }
+    bool moves() const { return starts_.size() > 1; }
+
+    const std::vector<Voxel> &voxels(int frame) const { return frames_[static_cast<std::size_t>(frame)]; }
+    const Paint &paint(std::uint8_t color) const { return palette_[color]; }
+
+   private:
+    std::vector<std::vector<Voxel>> frames_;
+    std::vector<int> starts_;  // From which tick of the round each entry of order_ shows,
+    std::vector<int> order_;   // and which frame that is.
+    int round_ = 1;
+    std::vector<Paint> palette_ = std::vector<Paint>(256);
+};
+
+}  // namespace lucerna

@@ -12,7 +12,7 @@ import outputs.palette;
 import core.rules;
 import math;
 import outputs.looks;
-import outputs.view;
+import outputs.views;
 
 def PACE = rules.pace.sight;
 
@@ -28,19 +28,26 @@ var SIGHTS = nil;
 // pattern) and read nothing of the game: an event says what the hero
 // knows of it (percept.nox), the world's layers what is in sight. While
 // an effect plays, they hold the world, and whoever runs the game waits.
+// A view may have a way of its own to show an event (`happens`): then its
+// signs are not drawn, but the turns wait as long as they would show, so
+// that a game goes the same whatever it looks like.
 class Sights {
   var world;   // Whose events show, and where they are seen.
   var acts;    // The effects playing.
+  var hidden;  // And those the view shows in its own way: only their time counts.
+  var own;     // Whether what happens now is one of these.
   var sparks;  // The chance of the looks: their own, no game's.
 
   fun init(self, world) {
     self.world = world;
     self.acts = stage.Stage();
+    self.hidden = stage.Stage();
     self.sparks = rl.rng();
     world->listen(fun(name, about) {
+      self.own = views.now().happens(world, name, about);
       if SIGHTS[name] == nil { return; }
       SIGHTS[name](self, about);
-      if self.acts->busy() { world->hold("sights"); }
+      if self->busy() { world->hold("sights"); }
     });
   }
 
@@ -48,22 +55,27 @@ class Sights {
   // the world is let go.
   fun update(self, seconds) {
     self.acts->update(seconds);
-    if not self.acts->busy() { self.world->release("sights"); }
+    self.hidden->update(seconds);
+    if not self->busy() { self.world->release("sights"); }
   }
+  fun busy(self) { return self.acts->busy() or self.hidden->busy(); }
+  // An effect of what happens now begins.
+  fun show(self, effect) { (if self.own { self.hidden } else { self.acts })->show(effect); }
   // Draws the effects playing, where the view has their cells.
   fun draw(self) {
     var world = self.world;
-    self.acts->draw(fun(x, y) { return view.shown(world, x, y); });
+    self.acts->draw(fun(x, y) { return views.now().shown(world, x, y); });
   }
   // Nothing plays any more: the game is elsewhere.
   fun clear(self) {
     self.acts->clear();
+    self.hidden->clear();
     self.world->release("sights");
   }
 
   // Whether a cell is in sight, and whether the view shows it.
   fun seen(self, x, y) { return self.world->layer("seen")->get(x, y) == 1; }
-  fun shown(self, x, y) { return view.shown(self.world, x, y) != nil; }
+  fun shown(self, x, y) { return views.now().shown(self.world, x, y) != nil; }
 
   // A sign on a cell of the level for a while, after a wait; nothing where
   // the cell is not on the screen.
@@ -71,7 +83,7 @@ class Sights {
     if not self->shown(x, y) { return; }
     var one = stage.Missile([[x, y]], glyph, color, seconds);
     one.wait = wait;
-    self.acts->show(one);
+    self->show(one);
   }
 
   // A sign about someone at a cell: on the cell above, so as not to hide
@@ -84,13 +96,13 @@ class Sights {
   fun flash(self, x, y, color, wait) {
     var one = stage.Flash(x, y, color, rules.pace.flash);
     one.wait = wait;
-    self.acts->show(one);
+    self->show(one);
   }
 
   // Drops of a colour fly apart from a cell in sight, as in Hauberk.
   fun drops(self, x0, y0, color) {
-    if not self->seen(x0, y0) { return; }
     var world = self.world;
+    if not self->seen(x0, y0) { return; }
     var solid = world->layer("solid");
     var sparks = self.sparks;
     var pace = rules.pace.splash;
@@ -114,7 +126,7 @@ class Sights {
         if solid->get(x, y) == 1 or not self->seen(x, y) { break; }
         path->push([x, y]);
       }
-      if #path > 0 { self.acts->show(stage.Missile(path, "•", color, pace.frame)); }
+      if #path > 0 { self->show(stage.Missile(path, "•", color, pace.frame)); }
     }
   }
 }
@@ -130,7 +142,7 @@ SIGHTS = [
     var look = looks.flight(about);
     var missile = stage.Missile(about.path, look[0], look[1], rules.pace.flight);
     missile.wait = about.wait;
-    sights.acts->show(missile);
+    sights->show(missile);
   },
   // Cells light up in a colour where the hero sees them: a blow, a bolt
   // and where it bursts, lightning, a flask that shatters. [cells, wait,
@@ -157,7 +169,7 @@ SIGHTS = [
     var at = about.at;
     if at == nil or not sights->shown(at.x, at.y - 2) { return; }
     var look = looks.kind(about.item.key, about.item.category, about.item.seems);
-    sights.acts->show(stage.Missile([[at.x, at.y - 1], [at.x, at.y - 2]], look[0], look[1], PACE.sign / 2));
+    sights->show(stage.Missile([[at.x, at.y - 1], [at.x, at.y - 2]], look[0], look[1], PACE.sign / 2));
   },
   // Someone goes into deep water or comes out, or under it or up: a ring
   // of ripples.
@@ -191,7 +203,9 @@ SIGHTS = [
   // own colour from another.
   dies = fun(sights, about) {
     var who = about.who;
-    if who != nil { sights->drops(who.x, who.y, if who.breed == nil or who.flesh { palette.red2 } else { looks.breed(who.breed)[1] }); }
+    if who == nil { return; }
+    var bleeds = who.breed == nil or who.flesh;
+    sights->drops(who.x, who.y, if bleeds { palette.red2 } else { looks.breed(who.breed)[1] });
   },
   // Someone is healed: green lines around it.
   heals = fun(sights, about) {
@@ -213,7 +227,7 @@ SIGHTS = [
     for i, color in colors {
       var drop = stage.Missile(path, "•", color, PACE.flight / #path);
       drop.wait = i * PACE.flight / 8;
-      sights.acts->show(drop);
+      sights->show(drop);
     }
   },
   // A map is read: what it shows comes to be seen outward from the hero.
@@ -225,7 +239,7 @@ SIGHTS = [
       var far = math.max(math.abs(cell[0] - at.x), math.abs(cell[1] - at.y));
       cells->push([cell[0], cell[1], math.min(PACE.map, far * PACE.mapStep)]);
     }
-    if #cells > 0 { sights.acts->show(stage.Curtain(cells)); }
+    if #cells > 0 { sights->show(stage.Curtain(cells)); }
   },
   // A howl: "!" above where it comes from, ">" and "<" beside.
   makes = fun(sights, about) {
@@ -242,4 +256,4 @@ SIGHTS = [
   }
 ];
 
-return [Sights = Sights];
+return [Sights = Sights, SIGHTS = SIGHTS];
