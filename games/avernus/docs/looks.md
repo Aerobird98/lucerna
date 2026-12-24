@@ -47,6 +47,7 @@ A model is a file under the name of its thing, so a new thing brings a file and 
 - whoever strikes, throws, shoots or casts (the event `aims`) makes its strike;
 - whoever is hit blazes, is thrown back and bleeds away from the blow (`outputs/wounds.nox`);
 - what hides whoever is on it is cut low, by `LOW` of `outputs/forms.nox`: a door, a chair, a barrel, a cage;
+- one too big for that (`BROAD`) shoves the chair into a corner, and presses the barrel apart;
 - whoever is on a chair or an altar stands on top, and in water sinks in, by `RISES` of `outputs/forms.nox`;
 - a wall shows its faces where the ground beside it is open;
 - a wall before open ground is cut low, so that it hides nobody, and so is a door with someone behind it;

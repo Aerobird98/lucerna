@@ -24,7 +24,7 @@ def DREAM = "#a45ad0";
 def LIFT = 8;  // How many voxels one who floats is above the ground.
 
 var made = [nil, nil];  // What the picture was last made of: [world, changes].
-var held = [=];         // On which cells is "someone", or an "item" alone.
+var held = [=];         // On which cells is someone (forms.size), or an "item" alone.
 
 // How many cells of the grid a cell of the level is wide in a picture of
 // `width` by `height` of them: a voxel is as many whole pixels as leave a
@@ -180,7 +180,7 @@ fun has(one, key) {
 // hero looks the way it last went or struck.
 fun thing(world, one) {
   var key = known(world, one.x, one.y);
-  var on = held[one.y * world.width + one.x] or "someone";
+  var on = held[one.y * world.width + one.x] or forms.size(one);
   var rise = if key == nil { 0 } else { forms.rise(forms.low(key, on)) };
   // (Things float, and whoever is off the floor does not wade.)
   if one.kind == "item" or has(one, "floating") { rise = math.max(rise, if one.kind == "hero" { LIFT } else { 0 }); }
@@ -219,7 +219,7 @@ fun make(world) {
   held = [=];
   for one in things {
     var place = one.y * world.width + one.x;
-    if one.kind != "item" { held[place] = "someone"; } else if held[place] == nil { held[place] = "item"; }
+    if one.kind != "item" { held[place] = forms.size(one); } else if held[place] == nil { held[place] = "item"; }
   }
   for y in range(world.height) {
     for x in range(world.width) {

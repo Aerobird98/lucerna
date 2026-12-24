@@ -26,9 +26,13 @@ def KIN = [
 // hide or run into, and what it is then. The bars of a cage are cut only
 // for someone: what they shut away is lost.
 def LOW = [door = "lowdoor", openDoor = "lowopenDoor", locked = "lowlocked", broken = "lowbroken", chair = "lowchair", cage = "lowcage", grass = "dampfloor"];
+// Who is too broad to stand on a seat or in a barrel, and what those are
+// then: the chair is shoved into a corner, the staves lie pressed apart.
+def BROAD = ["jackal", "troll", "marshtroll", "acidmound", "eel", "electriceel"];
+def SHOVED = [chair = "asidechair", broken = "flatbroken"];
 // What is on a tile is so many voxels above the floor, or under it: one
 // wades through water, and swims where it is deep.
-def RISES = [altar = 10, cage = 10, lowcage = 10, lowbroken = 3, lowchair = 8, water = -4, deep = -8];
+def RISES = [altar = 10, cage = 10, lowcage = 10, lowbroken = 3, lowchair = 8, flatbroken = 2, water = -4, deep = -8];
 // What grows bends in a gust, which crosses the level.
 def GROWS = ["grass", "shrub", "bloodwort", "gillwort", "hemlock", "shadewort", "nettle", "swiftroot", "leadroot"];
 // What is made by its sides (the open ones of a wall, those a bridge leads
@@ -82,8 +86,14 @@ fun blood(x, y) { return model("air/blood%(pick(x, y, 4))"); }
 // none, or of the tile whose pods burst.
 fun spray(what) { return model("air/spray-%(what)"); }
 fun rise(key) { return RISES[key] or 0; }
-// What a tile is with "someone" on it, or an "item" alone.
-fun low(key, on) { return if key == "cage" and on == "item" { key } else { LOW[key] or key }; }
+// What someone is to the tile it is on: "broad", or "someone".
+fun size(one) { return if one.breed in BROAD { "broad" } else { "someone" }; }
+// What a tile is with "someone" on it, one that is "broad", or an "item"
+// alone.
+fun low(key, on) {
+  if key == "cage" and on == "item" { return key; }
+  return (if on == "broad" { SHOVED[key] } else { nil }) or LOW[key] or key;
+}
 // A gas is as many clouds as there is of it.
 fun gas(key, volume) { return model("air/%(key)%(if volume <= 3 { 1 } else if volume <= 6 { 2 } else { 3 })"); }
 
@@ -94,4 +104,4 @@ fun kind(key, category, seems) {
   return model("items/%(key)");
 }
 
-return [kin = kin, grounded = grounded, grows = grows, tile = tile, edge = edge, sided = sided, figure = figure, fire = fire, blood = blood, spray = spray, rise = rise, low = low, gas = gas, kind = kind];
+return [kin = kin, grounded = grounded, grows = grows, tile = tile, edge = edge, sided = sided, figure = figure, fire = fire, blood = blood, spray = spray, rise = rise, size = size, low = low, gas = gas, kind = kind];
