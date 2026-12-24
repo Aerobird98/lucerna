@@ -226,12 +226,17 @@ void Painter::shade(const Scene &scene) {
                     for (int c = 0; c < 3; c++) sum[c] += (*light)[static_cast<std::size_t>(c)] * part;
                     weight += part;
                 }
-                for (int c = 0; c < 3; c++) {
-                    double value = weight > 0 ? sum[c] / weight : scene.light.empty() ? 1
-                                                                                      : 0;
-                    // In steps, so that the light too is on the grid.
-                    shade.light[static_cast<std::size_t>(spot)][static_cast<std::size_t>(c)] =
-                        static_cast<std::uint16_t>(std::clamp(std::round(value * 12) / 12 * 256, 0.0, 1024.0));
+                double most = 0;
+                for (double &value : sum) {
+                    value = weight > 0 ? value / weight : scene.light.empty() ? 1
+                                                                              : 0;
+                    most = std::max(most, value);
+                }
+                // How bright it is goes in steps, so that the light too is on
+                // the grid; its hue does not, or the steps would be motley.
+                double step = most > 0 ? std::round(most * 12) / 12 / most : 0;
+                for (std::size_t c = 0; c < 3; c++) {
+                    shade.light[static_cast<std::size_t>(spot)][c] = static_cast<std::uint16_t>(std::clamp(std::round(sum[c] * step * 256), 0.0, 1024.0));
                 }
             }
             for (int layer = 0; layer < kLayers; layer++) {
