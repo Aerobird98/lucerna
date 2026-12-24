@@ -1233,7 +1233,7 @@ static void testVoxels(const fs::path &folder) {
 
     Scene scene;
     scene.models.push_back(*cube);
-    scene.things.push_back({0, 2, 3, 0, 0, 0, Look::kLit});
+    scene.things.push_back({0, 2, 3, 0, 0, 0, Look::kLit, -1});
     scene.width = 20;
     scene.height = 10;
     scene.eyeX = 2;
@@ -1259,6 +1259,13 @@ static void testVoxels(const fs::path &folder) {
     CHECK(!painter.paint(scene, 160, 80, 1, 0) && !painter.paint(scene, 160, 80, 1, 4));
     CHECK(painter.paint(scene, 160, 80, 1, 1));
     CHECK(painted() != small);
+    // Held at a tick of its round, it stays there.
+    scene.things[0].still = 0;
+    scene.changes++;
+    CHECK(cube->round() == 4 && painter.paint(scene, 160, 80, 1, 1) && painted() == small);
+    CHECK(!painter.paint(scene, 160, 80, 1, 2));
+    scene.things[0].still = -1;
+    scene.changes++;
     scene.marks.push_back({2, 3, *Color::parse("#00ff00")});
     CHECK(painter.paint(scene, 160, 80, 1, 0));
     // A memory is grey, whatever the light; a thing in no light is black.
@@ -1277,7 +1284,7 @@ static void testVoxels(const fs::path &folder) {
     CHECK(painter.paint(scene, 160, 80, 1, 0) && painted().size() == 1 && painted().count(0xff000000) == 1);
     // What is nearer hides what is behind it.
     scene.light.clear();
-    scene.things = {{0, 2, 3, 0, 0, 0, Look::kLit}, {0, 2, 3, 0, 2, 0, Look::kLit}};
+    scene.things = {{0, 2, 3, 0, 0, 0, Look::kLit, -1}, {0, 2, 3, 0, 2, 0, Look::kLit, -1}};
     scene.changes++;
     CHECK(painter.paint(scene, 160, 80, 2, 0) && painted().count(0xffc86432) == 1);
 

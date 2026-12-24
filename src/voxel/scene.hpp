@@ -31,6 +31,7 @@ struct Placed {
     int turn = 0;      // By how many quarters it is turned, from x to y.
     int late = 0;      // By how many ticks it moves after the others.
     Look look = Look::kLit;
+    int still = -1;  // The tick of its round it is held at, below 0 if it moves.
 };
 
 // A cell of the level that stands out in a colour.

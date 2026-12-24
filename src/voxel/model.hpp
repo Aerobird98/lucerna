@@ -50,6 +50,8 @@ class Model {
 
     // The frame that shows at a tick, counted from any time.
     int frameAt(long tick) const;
+    // How many ticks go by until all begins again.
+    int round() const { return round_; }
     bool moves() const { return starts_.size() > 1; }
 
     const std::vector<Voxel> &voxels(int frame) const { return frames_[static_cast<std::size_t>(frame)]; }
@@ -59,7 +61,7 @@ class Model {
     std::vector<std::vector<Voxel>> frames_;
     std::vector<int> starts_;  // From which tick of the round each entry of order_ shows,
     std::vector<int> order_;   // and which frame that is.
-    int round_ = 1;            // How many ticks go by until all begins again.
+    int round_ = 1;
     std::vector<Paint> palette_ = std::vector<Paint>(256);
 };
 

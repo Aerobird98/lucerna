@@ -60,6 +60,8 @@ fun within(world, x, y) {
 }
 // The step on the level that is a step (dx, dy) on the screen: the same.
 fun way(dx, dy) { return [dx, dy]; }
+// Someone does something: here the sights alone show it.
+fun acts(one, x, y) {}
 // A cell stands out in a colour behind what is on it.
 fun mark(world, x, y, color) {
   var at = shown(world, x, y);
@@ -73,9 +75,10 @@ fun mark(world, x, y, color) {
 // pattern).
 
 // Draws a world (as percept.nox fills it) in a part of the grid, `width`
-// by `height` cells from `left`, `top` (see camera). `beat` counts on a
-// few times a second, for what moves by itself.
-fun draw(world, left, top, width, height, beat) {
+// by `height` cells from `left`, `top` (see camera). `time` is
+// the seconds gone by, for what moves by itself.
+fun draw(world, left, top, width, height, time) {
+  var beat = math.floor(time * 5);
   var from = camera(world, width, height);
   var names = world.names;
   var tile = world->layer("tile");
@@ -162,4 +165,4 @@ fun draw(world, left, top, width, height, beat) {
   screen.shade(left, top, width, height, [red = world->layer("red"), green = world->layer("green"), blue = world->layer("blue")], from.x, from.y, seen, DARK);
 }
 
-return [fit = fit, draw = draw, shown = shown, onLevel = onLevel, within = within, way = way, mark = mark];
+return [fit = fit, draw = draw, shown = shown, onLevel = onLevel, within = within, way = way, acts = acts, mark = mark];

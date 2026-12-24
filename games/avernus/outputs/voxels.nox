@@ -8,6 +8,7 @@ import math;
 import screen;
 import voxel;
 import outputs.forms;
+import outputs.poses;
 
 fun fit(frame) {}  // (The picture has the shape it is drawn in.)
 
@@ -21,8 +22,7 @@ def WATER = "#3a78e0";
 def DREAM = "#a45ad0";
 def LIFT = 8;  // How many voxels one who floats is above the ground.
 
-var made = nil;                       // What the picture was last made of: [world, changes].
-var went = [x = 0, y = 0, turn = 1];  // Where the hero last stood, and which way it went from there.
+var made = [nil, nil];  // What the picture was last made of: [world, changes].
 
 // How many cells of the grid a cell of the level is wide in a picture of
 // `width` by `height` of them: a voxel is as many whole pixels as leave a
@@ -62,6 +62,8 @@ fun within(world, x, y) {
 // The step on the level that is a step (dx, dy) on the screen: the level
 // stands on its corner there, an eighth of a turn from how it is kept.
 fun way(dx, dy) { return [math.sign(dx + dy), math.sign(dy - dx)]; }
+// Someone strikes at a cell, by hand or from afar.
+fun acts(one, x, y) { poses.strikes(one, x, y); }
 // A cell stands out in a colour.
 fun mark(world, x, y, color) { voxel.mark(x, y, color); }
 
@@ -131,13 +133,8 @@ fun has(one, key) {
   return false;
 }
 
-// The turn that looks from a cell toward another.
-fun toward(dx, dy) {
-  return if math.abs(dx) >= math.abs(dy) { if dx > 0 { 0 } else { 2 } } else if dy > 0 { 1 } else { 3 };
-}
-
 // Whoever is awake looks at the hero, or away from it when it flees; the
-// hero looks the way it last went.
+// hero looks the way it last went or struck.
 fun thing(world, one) {
   var x = one.x;
   var y = one.y;
@@ -145,12 +142,15 @@ fun thing(world, one) {
     voxel.put(forms.kind(one.key, one.category, one.seems), x, y, 0, 0, if one.seen { "lit" } else { "memory" });
   } else if one.kind == "monster" {
     var hero = eye(world);
-    var turn = toward(hero.x - x, hero.y - y);
+    var turn = poses.toward(hero.x - x, hero.y - y);
     if one.fleeing { turn += 2; }
-    voxel.put(forms.breed(one.breed, if one.asleep { "asleep" } else { "idle" }), x, y, 0, if one.asleep { 1 } else { turn }, if one.seen { "lit" } else { "felt" }, x * 5 + y * 3);
+    if one.seen { poses.sees(one); }
+    var form = poses.posed(one);
+    voxel.put(form[0], x, y, 0, if one.asleep { 1 } else { turn }, if one.seen { "lit" } else { "felt" }, x * 5 + y * 3, form[1]);
   } else {
-    if x != went.x or y != went.y { went = [x = x, y = y, turn = toward(x - went.x, y - went.y)]; }
-    voxel.put(forms.hero("idle"), x, y, if has(one, "floating") { LIFT } else { 0 }, went.turn);
+    poses.sees(one);
+    var form = poses.posed(one);
+    voxel.put(form[0], x, y, if has(one, "floating") { LIFT } else { 0 }, poses.facing(), "lit", 0, form[1]);
   }
   if one.kind != "item" and one.seen != false and has(one, "burning") { voxel.put(forms.fire(x, y), x, y, 0, 0, "lit", x + y); }
 }
@@ -185,15 +185,19 @@ fun make(world) {
 }
 
 // Draws a world in a part of the grid. The picture is made anew only when
-// the world has changed (the Dirty Flag pattern); the engine moves what
-// moves by itself.
-fun draw(world, left, top, width, height, beat) {
-  if made == nil or made[0] != world or made[1] != world.changes {
+// the world has changed or a figure its pose (the Dirty Flag pattern); the
+// engine moves what moves by itself. `time` is the seconds gone by.
+fun draw(world, left, top, width, height, time) {
+  if made[0] != world {
+    made = [world, nil];
+    poses.forget();
+  }
+  if poses.goes(time) or made[1] != world.changes {
     make(world);
-    made = [world, world.changes];
+    made[1] = world.changes;
   }
   var at = eye(world);
   voxel.show(left, top, width, height, at.x, at.y, wide(width, height));
 }
 
-return [fit = fit, draw = draw, shown = shown, onLevel = onLevel, within = within, way = way, mark = mark];
+return [fit = fit, draw = draw, shown = shown, onLevel = onLevel, within = within, way = way, acts = acts, mark = mark];

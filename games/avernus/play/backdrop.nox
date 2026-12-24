@@ -19,6 +19,7 @@ var game = nil;
 def known = percept.Percept(rules.levels.width, rules.levels.height);
 var dice = rl.rng();
 var wait = 0;
+var time = 0;
 
 // A new game on a level of its own. The creatures are awake, since
 // nobody will come to wake them.
@@ -32,6 +33,7 @@ fun make() {
 fun update(seconds) {
   if game == nil { make(); }
   wait += seconds;
+  time += seconds;
   if wait < TURN { return; }
   wait = 0;
   game.loop->update(TURN);
@@ -40,7 +42,7 @@ fun update(seconds) {
 // On the whole grid: the middle of the level, and it stays.
 fun draw(cols, rows) {
   if game == nil { make(); }
-  views.now().draw(known->update(game), 0, 0, cols, rows, 0);
+  views.now().draw(known->update(game), 0, 0, cols, rows, time);
 }
 
 return [make = make, update = update, draw = draw];

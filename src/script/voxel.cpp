@@ -28,6 +28,15 @@ int within(NoxVM *vm, int arg, int most) {
     return value;
 }
 
+// The number of a model there is, the first argument, or an error.
+int modelArg(NoxVM *vm, const Scene &scene) {
+    int model = nox_check_integer(vm, 1);
+    if (!nox_has_error(vm) && (model < 0 || static_cast<std::size_t>(model) >= scene.models.size())) {
+        nox_error_kind(vm, "argument", "no model %d: voxel.model gives their numbers", model);
+    }
+    return model;
+}
+
 int pushCell(NoxVM *vm, const std::optional<std::pair<int, int>> &cell) {
     if (!cell) return 0;
     nox_new_list(vm);
@@ -64,6 +73,15 @@ int Script::voxelModel(NoxVM *vm, int) {
     return 1;
 }
 
+// voxel.ticks(model): how many ticks the round of a model has, 1 for one
+// that does not move.
+int Script::voxelTicks(NoxVM *vm, int) {
+    int model = modelArg(vm, of(vm).scene_);
+    if (nox_has_error(vm)) return 0;
+    nox_push_number(vm, of(vm).scene_.models[static_cast<std::size_t>(model)].round());
+    return 1;
+}
+
 // voxel.clear(): nothing stands anywhere any more.
 int Script::voxelClear(NoxVM *vm, int) {
     Scene &scene = of(vm).scene_;
@@ -72,15 +90,16 @@ int Script::voxelClear(NoxVM *vm, int) {
     return 0;
 }
 
-// voxel.put(model, x, y, z?, turn?, look?, late?): a model on a cell of the
+// voxel.put(model, x, y, z?, turn?, look?, late?, still?): a model on a cell of the
 // level, its foot z voxels above the ground (0 if left out), turned by so
 // many quarters from x to y. It shows in the light on the cell ("lit"), as
-// a "memory" or as one only "felt"; and moves `late` ticks after others.
+// a "memory" or as one only "felt"; and moves `late` ticks after others, or
+// is held at the tick `still` of its round.
 int Script::voxelPut(NoxVM *vm, int argc) {
     static constexpr int kFar = 1 << 20;
     Scene &scene = of(vm).scene_;
     Placed thing;
-    thing.model = nox_check_integer(vm, 1);
+    thing.model = modelArg(vm, scene);
     thing.x = within(vm, 2, kFar);
     thing.y = within(vm, 3, kFar);
     if (argc >= 4 && !nox_is_nil(vm, 4)) thing.z = within(vm, 4, 64);
@@ -99,10 +118,8 @@ int Script::voxelPut(NoxVM *vm, int argc) {
         }
     }
     if (argc >= 7 && !nox_is_nil(vm, 7)) thing.late = within(vm, 7, kFar);
+    if (argc >= 8 && !nox_is_nil(vm, 8)) thing.still = std::max(0, within(vm, 8, kFar));
     if (nox_has_error(vm)) return 0;
-    if (thing.model < 0 || static_cast<std::size_t>(thing.model) >= scene.models.size()) {
-        return nox_error_kind(vm, "argument", "no model %d: voxel.model gives their numbers", thing.model);
-    }
     scene.things.push_back(thing);
     scene.changes++;
     return 0;
@@ -212,8 +229,9 @@ int Script::voxelUnder(NoxVM *vm, int) {
 void Script::openVoxel() {
     static const NoxFunction functions[] = {
         {"model", voxelModel, 1, 1},
+        {"ticks", voxelTicks, 1, 1},
         {"clear", voxelClear, 0, 0},
-        {"put", voxelPut, 3, 7},
+        {"put", voxelPut, 3, 8},
         {"mark", voxelMark, 3, 3},
         {"light", voxelLight, 1, 2},
         {"show", voxelShow, 7, 7},

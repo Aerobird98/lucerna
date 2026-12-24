@@ -768,6 +768,7 @@ class Game {
     var open = target->unguarded();
     var chance = if how.sure or open or runics.exposed(target) { 1 } else { how.accuracy * rules.combat.dodge ** target.defense / 100 };
     var thing = how.thing;
+    if thing == nil { self->happen("aims", attacker, [x = target.x, y = target.y]); }
     if not self.dice->chance(chance) {
       if thing == nil { self->tell(attacker, target, "message.blow.lands", [actor = attacker->named(), verb = attacker->verb("miss"), target = target->named()]); } else { self->tell(attacker, target, "message.item.misses", [name = texts.name(thing), target = target->named()]); }
       self->happen("miss", if target->heroic() { target } else { attacker });
@@ -954,6 +955,7 @@ class Game {
   fun bolt(self, actor, bolt, target) {
     var at = self->boltEnd(actor, bolt, target);
     var flight = self->flight(actor, at[0], at[1], bolt.pierces == true, bolt.reach);
+    self->happen("aims", actor, [x = at[0], y = at[1]]);
     if #flight.path > 0 { self->happen("flies", nil, [path = flight.path, bolt = bolt.key, wait = 0]); }
     self->boltTrail(actor, bolt, flight.path);
     // A blink harms no one: it only takes its caster along.
@@ -1262,6 +1264,7 @@ class Game {
     var name = item->named(self.lore);
     self->told(actor, "message.item.throw", [name = name]);
     self->happen("throw", actor, [category = item.kind.category]);
+    self->happen("aims", actor, [x = x, y = y]);
     self->happen("flies", nil, [path = path, item = item, wait = 0]);
     var end = path[-1];
     self->lure(actor, end);
@@ -1297,6 +1300,7 @@ class Game {
     var path = flight.path;
     if #path == 0 { return turn.fail(texts.line("message.item.noShot")); }
     self->happen("shoot", actor, [ammo = ammo.key]);
+    self->happen("aims", actor, [x = x, y = y]);
     var kind = ammo.kind;
     var one = self->part(actor, ammo);
     var name = one->named(self.lore);

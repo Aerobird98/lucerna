@@ -351,6 +351,7 @@ class Script {
     static int terminalHear(NoxVM *vm, int argc);
     void openTerminal();
     static int voxelModel(NoxVM *vm, int argc);
+    static int voxelTicks(NoxVM *vm, int argc);
     static int voxelClear(NoxVM *vm, int argc);
     static int voxelPut(NoxVM *vm, int argc);
     static int voxelMark(NoxVM *vm, int argc);

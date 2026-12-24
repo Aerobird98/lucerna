@@ -117,7 +117,7 @@ for one in looks.MOVING { screen.animate(screen.tile(one[0]), one[1], one[2], tr
 // And the letters the font keeps in cells of other characters.
 for pair in looks.LETTERS { screen.letter(pair[0], pair[1]); }
 var wasTitled = false;  // Whether the title was up at the last update.
-var shimmer = 0;        // Seconds gone by, for what a hero who sees things sees.
+var shimmer = 0;        // Seconds gone by, for what moves in the view of the level.
 
 // The language chosen before (the menu of the game), or English. Games
 // played unwatched are always in English: what they count goes by name.
@@ -204,7 +204,7 @@ screen.run([
     screens.key(name);
   },
   update = update,
-  draw = fun() { screens.draw(math.floor(shimmer * 5), simulation); },
+  draw = fun() { screens.draw(shimmer, simulation); },
   monkey = screens.monkey,
   hover = screens.hover,
   click = fun(x, y, button) {

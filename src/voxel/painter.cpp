@@ -321,11 +321,13 @@ void Painter::blit(const Sprite &sprite, const Placed &thing, const Shade &shade
             g = std::min(255, (dot.g * lg * bright) >> 16);
             b = std::min(255, (dot.b * lb * bright) >> 16);
         }
-        // The ground of a marked cell takes the colour of the mark.
+        // The ground of a marked cell takes the hue of the mark, as bright
+        // whether the mark is a dark or a light one of it.
         if (mark != nullptr && face == 0 && thing.z < 0) {
-            r = std::min(255, (r + mark->r * 6) * 2 / 5);
-            g = std::min(255, (g + mark->g * 6) * 2 / 5);
-            b = std::min(255, (b + mark->b * 6) * 2 / 5);
+            int most = std::max({1, static_cast<int>(mark->r), static_cast<int>(mark->g), static_cast<int>(mark->b)});
+            r = (r + mark->r * 230 / most) / 2;
+            g = (g + mark->g * 230 / most) / 2;
+            b = (b + mark->b * 230 / most) / 2;
         }
         std::uint32_t color = 0xff000000U | static_cast<std::uint32_t>(r << 16 | g << 8 | b);
         (through ? film_ : picture_.pixels)[at] = color;
@@ -341,7 +343,8 @@ bool Painter::paint(const Scene &scene, int width, int height, int scale, long t
     frames.reserve(scene.things.size());
     for (const Placed &thing : scene.things) {
         // A memory does not move.
-        frames.push_back(scene.models[static_cast<std::size_t>(thing.model)].frameAt(thing.look == Look::kMemory ? 0 : tick - thing.late));
+        long at = thing.look == Look::kMemory ? 0 : thing.still >= 0 ? thing.still : tick - thing.late;
+        frames.push_back(scene.models[static_cast<std::size_t>(thing.model)].frameAt(at));
     }
     if (!changed && frames == frames_ && scene.marks == marks_) return false;
     frames_ = std::move(frames);

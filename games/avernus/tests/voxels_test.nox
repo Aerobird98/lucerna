@@ -5,6 +5,7 @@ import math;
 import inputs.bindings;
 import outputs.forms;
 import outputs.voxels;
+import outputs.poses;
 import outputs.views;
 import outputs.view;
 import outputs.settings;
@@ -53,9 +54,8 @@ fun testEveryWallHasAModel() {
 }
 
 fun testEveryBreedHasAModel() {
-  every("breed", monsters.BREEDS->keys(), fun(key) { forms.breed(key, "idle"); });
-  every("sleeping breed", monsters.BREEDS->keys(), fun(key) { forms.breed(key, "asleep"); });
-  forms.hero("idle");
+  for what in ["idle", "move", "strike", "asleep"] { every("breed (%(what))", monsters.BREEDS->keys(), fun(key) { forms.figure(key, what); }); }
+  for what in ["idle", "move", "strike"] { forms.figure("hero", what); }
 }
 
 fun testEveryGasHasAModel() {
@@ -121,6 +121,44 @@ fun testALevelShows() {
     eye.x += 1;
     world.changes += 1;
   }
+}
+
+// A step is made in poses of the walk, one foot after the other, and a blow
+// in those of the strike; then the figure stands again.
+fun testStepsAndBlowsAreMadeInPoses() {
+  var g = play.unwatched(3, nil);
+  var known = percept.Percept(g.level.width, g.level.height);
+  g->look();
+  var world = known->update(g);
+  var hero = nil;
+  for one in world.things { if one.kind == "hero" { hero = one; } }
+  var model = fun(what) { return forms.figure("hero", what); };
+  var time = 0;
+  var drawn = fun(seconds) {
+    time += seconds;
+    voxels.draw(world, 10, 0, 60, 34, time);
+    return poses.posed(hero);
+  };
+  assert(drawn(0)[0] == model("idle"));
+  var first = [];
+  for step in range(2) {
+    hero.x += 1;
+    world.changes += 1;
+    var pose = drawn(0);
+    assert(pose[0] == model("move"), "no step is made");
+    first->push(pose[1]);
+    assert(drawn(0.06)[1] == pose[1] + 1, "the step does not go on");
+    assert(drawn(1)[0] == model("idle"), "the step does not end");
+  }
+  assert(first[0] != first[1], "both steps are made with one foot");
+  voxels.acts(hero, hero.x, hero.y + 1);
+  var pose = drawn(0);
+  assert(pose[0] == model("strike") and pose[1] == 0);
+  assert(drawn(0.06)[1] == 1 and drawn(1)[0] == model("idle"));
+  // Elsewhere at once, no step is made.
+  hero.x += 5;
+  world.changes += 1;
+  assert(drawn(0)[0] == model("idle"));
 }
 
 // The two views answer the same calls, and the one chosen is the one used.

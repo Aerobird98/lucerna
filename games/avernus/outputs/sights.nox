@@ -24,6 +24,14 @@ fun line(x0, y0, x1, y1) {
 
 var SIGHTS = nil;
 
+// A cell of a world that lights up, as the view of the level does it.
+class Lit is stage.Flash {
+  var world;
+  fun draw(self, place) {
+    if self.wait <= 0 { views.now().mark(self.world, self.x, self.y, self.color); }
+  }
+}
+
 // Sights hear the events of a world (lib/world.nox, the Observer
 // pattern) and read nothing of the game: an event says what the hero
 // knows of it (percept.nox), the world's layers what is in sight. While
@@ -82,7 +90,8 @@ class Sights {
 
   // A cell lights up in a colour for a moment, after a wait.
   fun flash(self, x, y, color, wait) {
-    var one = stage.Flash(x, y, color, rules.pace.flash);
+    var one = Lit(x, y, color, rules.pace.flash);
+    one.world = self.world;
     one.wait = wait;
     self.acts->show(one);
   }
@@ -123,6 +132,10 @@ class Sights {
 SIGHTS = [
   // A new level: what played on the old one is gone.
   level = fun(sights, about) { sights->clear(); },
+  // Someone strikes, throws, shoots or casts: the view moves its figure.
+  aims = fun(sights, about) {
+    if about.who != nil { views.now().acts(about.who, about.x, about.y); }
+  },
   // A thing in flight, the same for whatever flies (thrown, shot or
   // cast): its sign goes along the cells of a path, one every
   // rules.pace.flight seconds, after waiting `wait` seconds.

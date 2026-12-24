@@ -26,7 +26,8 @@ voxel.show(20, 0, 60, 34, hero.x, hero.y, 8);
 | --- | --- |
 | `voxel.model(file)` | The number of a model, read from the game's files the first time. |
 | `voxel.clear()` | No model stands anywhere any more. |
-| `voxel.put(model, x, y, z?, turn?, look?, late?)` | Stands a model on a cell of the level, its foot `z` voxels above the ground, turned by `turn` quarters from x to y. |
+| `voxel.ticks(model)` | How many ticks a model moves for until it begins again, 1 for one that does not. |
+| `voxel.put(model, x, y, z?, turn?, look?, late?, still?)` | Stands a model on a cell of the level, its foot `z` voxels above the ground, turned by `turn` quarters from x to y. |
 | `voxel.light(light, dark?)` | The light on the cells, as [`rl.light`](rl.md) gives it, and the colour `dark` everything has where none falls. |
 | `voxel.show(left, top, width, height, x, y, wide)` | Shows the picture in this part of the grid, with the cell `x`, `y` in its middle. |
 | `voxel.mark(x, y, colour)` | The ground of a cell takes a colour, until `show` is called again. |
@@ -40,6 +41,7 @@ A model shows in one of three looks:
 - `"felt"`: a figure of violet light, for what is known to be there and not seen.
 
 `late` is by how many ticks a model moves after the others, so that they do not all move as one.
+`still` holds it at one tick of its round instead: whoever shows a step or a blow by its own clock says which.
 
 The eye looks down on the corner where x and y are largest, with no perspective.
 A cell is `wide` cells of the grid wide and half as high, rounded so that every voxel is a whole number of pixels.
