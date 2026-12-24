@@ -48,7 +48,8 @@ def HAND = 8;  // How high anything else flies.
 def HEADS = [
   hero = [0, 21, 25], rat = [4, 4, 13], jackal = [11, 20, 26], bat = [0, 18, 25], goblin = [3, 15, 18], shaman = [3, 15, 22], fireeater = [3, 15, 18], mage = [2, 16, 20], archer = [3, 15, 18], thief = [2, 16, 20],
   gnoll = [8, 20, 25], gnollquack = [8, 20, 24], troll = [0, 19, 23], marshtroll = [0, 19, 23], fireelemental = [-2, 25, 30], acidmound = [-1, 4, 8], eel = [3, 20, 24], electriceel = [3, 20, 25],
-  bloat = [-1, 17, 21], giddy = [-1, 17, 20], marsh = [-1, 17, 25], spore = [-2, 22, 25], smokeshade = [-1, 23, 30], shade = [-1, 23, 30]
+  bloat = [-1, 17, 21], giddy = [-1, 17, 20], marsh = [-1, 17, 25], spore = [-2, 22, 25], smokeshade = [-1, 23, 30], shade = [-1, 23, 30],
+  "bat-down" = [2, 3, 10]
 ];
 // The conditions that are worn, as a model of the same name: about the
 // "head", along the "body" or at the "feet". And those that colour the skin.
@@ -100,8 +101,8 @@ fun sided(kind, open, x, y) {
   }
 }
 
-// Someone by its breed or "hero", and what it does: "idle", "move",
-// "strike", or "asleep".
+// Someone by how it looks (looksOf), and what it does: "idle", "move",
+// "strike", "asleep" or "fall" as it dies; the hero can "shoot" too.
 fun figure(key, what) { return model("creatures/%(key)-%(what)"); }
 // What the hero wears, holds or has on its back, by its key, laid over its
 // figure as it does `what`.
@@ -141,7 +142,17 @@ fun flight(item, dx, dy) {
 // that runs out ("splash", "trap", "howl", "alarm").
 fun air(name) { return model("air/%(name)"); }
 
-fun looksOf(one) { return if one.kind == "hero" { "hero" } else { one.breed }; }
+// Whether someone has a condition.
+fun has(one, key) {
+  for condition in one.conditions { if condition.key == key { return true; } }
+  return false;
+}
+// Whose figure someone has: that of its breed, or another for a bat that is
+// held to the floor and crawls there.
+fun looksOf(one) {
+  if one.kind == "hero" { return "hero"; }
+  return if one.breed == "bat" and one.asleep != true and one.conditions != nil and not has(one, "floating") { "bat-down" } else { one.breed };
+}
 // How high someone is.
 fun top(one) { return HEADS[looksOf(one)][2]; }
 // What shows a condition on someone: [model, x, y, z], beside its cell by
@@ -160,4 +171,4 @@ fun skin(key) { return key in SKIN; }
 // A gas is as many clouds as there is of it.
 fun gas(key, volume) { return model("air/%(key)%(if volume <= 3 { 1 } else if volume <= 6 { 2 } else { 3 })"); }
 
-return [kin = kin, grounded = grounded, grows = grows, tile = tile, edge = edge, sided = sided, figure = figure, fire = fire, blood = blood, spray = spray, rise = rise, size = size, low = low, gas = gas, kind = kind, flight = flight, air = air, top = top, worn = worn, wears = wears, skin = skin, looksOf = looksOf, gear = gear];
+return [kin = kin, grounded = grounded, grows = grows, tile = tile, edge = edge, sided = sided, figure = figure, fire = fire, blood = blood, spray = spray, rise = rise, size = size, low = low, gas = gas, kind = kind, flight = flight, air = air, top = top, worn = worn, wears = wears, skin = skin, has = has, looksOf = looksOf, gear = gear];

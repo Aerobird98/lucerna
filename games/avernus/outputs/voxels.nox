@@ -175,12 +175,6 @@ fun ground(world, x, y, look) {
   }
 }
 
-// Whether someone has a condition.
-fun has(one, key) {
-  for condition in one.conditions { if condition.key == key { return true; } }
-  return false;
-}
-
 // In what light someone shows: in the colour of a condition of its skin; one
 // struck blazes.
 fun light(one, struck) {
@@ -201,17 +195,18 @@ fun thing(world, one) {
     return;
   }
   // (Whoever is off the floor does not wade.)
-  if has(one, "floating") { rise = math.max(rise, if one.kind == "hero" { LIFT } else { 0 }); }
-  rise -= wounds.sunk(one);
+  if forms.has(one, "floating") { rise = math.max(rise, if one.kind == "hero" { LIFT } else { 0 }); }
+  var dies = wounds.dies(one);
+  if dies != nil { rise -= dies[1]; }
   var turn = poses.facing();
   if one.kind == "monster" {
     var hero = eye.home(world);
     turn = if one.asleep { 1 } else { (poses.toward(hero.x - one.x, hero.y - one.y) + if one.fleeing { 2 } else { 0 }) % 4 };
   }
   var at = wounds.stands(one);
-  var form = poses.posed(one);
+  var form = if dies == nil { poses.posed(one) } else { [forms.figure(one.breed or "hero", "fall"), dies[0], "fall"] };
   // (One that cannot move does not breathe either.)
-  var still = if has(one, "paralysed") { 0 } else { form[1] };
+  var still = if forms.has(one, "paralysed") { 0 } else { form[1] };
   var look = light(one, at[2]);
   voxel.put(form[0], at[0], at[1], rise, turn, look, if one.kind == "hero" { 0 } else { one.x * 5 + one.y * 3 }, still);
   // (The hero alone is seen in what it has on: a breed looks as it is.)
@@ -219,8 +214,8 @@ fun thing(world, one) {
     // (One that shoots has put its weapon away.)
     if key != nil and (place != "weapon" or form[2] != "shoot") { voxel.put(forms.gear(key, form[2]), at[0], at[1], rise, turn, look, 0, still); }
   }
-  if one.seen == false { return; }
-  if has(one, "burning") { voxel.put(forms.fire(one.x, one.y), at[0], at[1], rise, 0, "lit", one.x + one.y); }
+  if one.seen == false or dies != nil { return; }
+  if forms.has(one, "burning") { voxel.put(forms.fire(one.x, one.y), at[0], at[1], rise, 0, "lit", one.x + one.y); }
   // What it is under for a while it wears.
   for condition in one.conditions {
     var worn = if condition.turns == nil { nil } else { forms.wears(one, condition.key, turn) };

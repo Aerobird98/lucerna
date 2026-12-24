@@ -10,10 +10,13 @@ import outputs.forms;
 
 def POSE = 0.05;     // Seconds a pose stays,
 def SLIDE = 0.15;    // and a step takes at the most.
+def TREMOR = 0.1;    // How long one that flees is a voxel aside.
 var turned = 1;      // Which way the hero last went or struck.
 var stood = [=];     // Where each figure was last seen: [x, y, foot, since], the foot it goes on with.
 var slides = [=];    // Who is still on the way there: [dx, dy, since, seconds], from its cell.
 var doing = [=];     // What each does now (see begin).
+var trembles = 0;    // Which way who flees trembles now, and
+var afraid = false;  // whether any does.
 var clock = 0;       // The seconds gone by.
 var struck = false;  // Whether someone struck since the last pose.
 
@@ -68,6 +71,10 @@ fun goes(time) {
   clock = time;
   var changed = struck or #slides > 0;
   struck = false;
+  var side = math.floor(clock / TREMOR) % 2;
+  if afraid and side != trembles { changed = true; }
+  trembles = side;
+  afraid = false;
   for name in slides->keys() { if clock - slides[name][2] >= slides[name][3] { slides[name] = nil; } }
   for name in doing->keys() {
     var act = doing[name];
@@ -81,10 +88,15 @@ fun goes(time) {
 // Where a figure is seen: on its cell, or on the way to it, by two voxels at
 // a time.
 fun stands(one) {
+  var aside = 0;
+  if one.fleeing == true {
+    afraid = true;
+    aside = trembles / 32;
+  }
   var slide = slides[named(one)];
-  if slide == nil or slide[3] <= 0 { return [one.x, one.y]; }
-  var left = math.ceil((1 - (clock - slide[2]) / slide[3]) * 16) / 16;
-  return [one.x + slide[0] * left, one.y + slide[1] * left];
+  var left = if slide == nil or slide[3] <= 0 { 0 } else { math.ceil((1 - (clock - slide[2]) / slide[3]) * 16) / 16 };
+  if left == 0 { slide = [0, 0]; }
+  return [one.x + slide[0] * left + aside, one.y + slide[1] * left - aside];
 }
 // The model of a figure, the tick it is held at (of what it does, or as it
 // stands, with none) and what that is.
@@ -102,4 +114,4 @@ fun forget() {
   doing = [=];
 }
 
-return [POSE = POSE, named = named, toward = toward, facing = facing, strikes = strikes, sees = sees, goes = goes, stands = stands, posed = posed, forget = forget];
+return [POSE = POSE, TREMOR = TREMOR, named = named, toward = toward, facing = facing, strikes = strikes, sees = sees, goes = goes, stands = stands, posed = posed, forget = forget];

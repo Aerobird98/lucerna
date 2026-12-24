@@ -84,13 +84,18 @@ fun testEveryWallAndBridgeHasAModel() {
 }
 
 fun testEveryBreedHasAModel() {
-  for what in ["idle", "move", "strike", "asleep"] { every("breed (%(what))", monsters.BREEDS->keys(), fun(key) { forms.figure(key, what); }); }
-  for what in ["idle", "move", "strike", "shoot"] { forms.figure("hero", what); }
+  for what in ["idle", "move", "strike", "asleep", "fall"] { every("breed (%(what))", monsters.BREEDS->keys(), fun(key) { forms.figure(key, what); }); }
+  for what in ["idle", "move", "strike", "shoot", "fall"] { forms.figure("hero", what); }
+  // A bat that cannot fly crawls.
+  var bat = [kind = "monster", breed = "bat", conditions = [[key = "floating"]]];
+  assert(forms.looksOf(bat) == "bat");
+  bat.conditions = [[key = "weighted"]];
+  for what in ["idle", "move", "strike"] { assert(forms.figure(forms.looksOf(bat), what) != forms.figure("bat", what), what); }
 }
 
 // Whatever the hero can wear or hold is seen on it, in all it does.
 fun testAllGearHasAModel() {
-  for what in ["idle", "move", "strike", "shoot"] {
+  for what in ["idle", "move", "strike", "shoot", "fall"] {
     // (What the other hand strikes with is put away to shoot.)
     every("gear (%(what))", for key, kind in items.KINDS { if kind.category == "armour" or (kind.category == "weapon" and (kind.shoots != nil or what != "shoot")) { key } }, fun(key) { assert(voxel.ticks(forms.gear(key, what)) <= voxel.ticks(forms.figure("hero", what))); });
   }
@@ -170,9 +175,28 @@ fun testABlowIsSeenOnWhoIsStruck() {
   wounds.falls(rat);
   wounds.hurts(rat, by, 0.5);
   wounds.goes(11.9);
-  assert(#wounds.gone() == 1, "it is gone before the blow comes");
+  assert(#wounds.gone() == 1 and wounds.dies(rat) == nil, "it is gone before the blow comes");
+  // It falls first, then sinks.
+  wounds.goes(12.16);
+  assert(wounds.dies(rat)[0] == 3 and wounds.dies(rat)[1] == 0, "it is %(wounds.dies(rat))");
+  wounds.goes(12.46);
+  assert(wounds.dies(rat)[0] == 3 and wounds.dies(rat)[1] > 0, "it is %(wounds.dies(rat))");
   wounds.goes(13);
   assert(#wounds.gone() == 0);
+}
+
+// One that flees trembles where it stands.
+fun testWhoFleesTrembles() {
+  var rat = [kind = "monster", id = 0, breed = "rat", fleeing = true, x = 5, y = 7];
+  poses.forget();
+  var places = [];
+  for beat in range(2) {
+    poses.goes(20.05 + beat * poses.TREMOR);
+    places->push(poses.stands(rat)[0]);
+  }
+  assert(places[0] != places[1] and poses.goes(20.05), "it stands still at %(places)");
+  rat.fleeing = false;
+  assert(poses.stands(rat)[0] == 5);
 }
 
 // A step is made in poses of the walk, one foot after the other, and a blow
