@@ -1,0 +1,59 @@
+"""Everyone there is by the names the game has for them: (figure of a pose, the poses it stands in, those it moves by, those it
+strikes by)."""
+
+import bat
+import blobs
+import eel
+import gnoll
+import goblin
+import hero
+import jackal
+import rat
+import shade
+import troll
+
+
+def kin(tool, cloth):
+    return lambda p: goblin.goblin(p, tool, cloth), goblin.IDLE, goblin.WALK, goblin.ATTACK.get(tool, goblin.HIT)
+
+
+def bloat(kind, fam, gas):
+    return lambda p: blobs.bloat(p, fam, gas, kind), blobs.BLOAT_IDLE, blobs.BLOAT_MOVE, blobs.BLOAT_BURST
+
+
+def swimmer(**colours):
+    return lambda p: eel.eel(p, **colours), range(6), range(6), eel.STRIKE
+
+
+BREEDS = {
+    "hero": (lambda p: hero.hero(p, weapon=None), hero.IDLE, hero.WALK, hero.SLASH),  # its gear is laid over it
+    "rat": (rat.rat, rat.IDLE, rat.MOVE, rat.BITE),
+    "jackal": (
+        lambda p: jackal.jackal(*p),
+        *([(f, gait) for f in range(n)] for gait, n in (("idle", 4), ("run", 6), ("bite", 6))),
+    ),
+    "bat": (bat.bat, bat.FLY, bat.MOVE, bat.BITE),
+    "bat-down": (bat.grounded, bat.GROUND, bat.CRAWL, bat.SNAP),
+    "goblin": kin("club", ("dusk", 0.9)),
+    "shaman": kin("staff", ("plum", 1.2)),
+    "fireeater": kin("torch", ("rust", 1.6)),
+    "mage": kin("orb", ("plum", 2.6)),
+    "archer": kin("bow", ("gold", 2.0)),
+    "thief": kin("dagger", ("slate", 1.2)),
+    "gnoll": (gnoll.gnoll, gnoll.IDLE, gnoll.WALK, gnoll.STAB),
+    "gnollquack": (lambda p: gnoll.gnoll(p, "bone", "plum", True), gnoll.IDLE, gnoll.WALK, gnoll.SHAKE),
+    "troll": (troll.troll, troll.IDLE, troll.WALK, troll.HIT),
+    "marshtroll": (lambda p: troll.troll(p, "marsh", "plum"), troll.IDLE, troll.WALK, troll.HIT),
+    "fireelemental": (blobs.fire, blobs.FIRE_IDLE, blobs.FIRE_MOVE, blobs.FIRE_LASH),
+    "acidmound": (blobs.acid, blobs.ACID_IDLE, blobs.ACID_MOVE, blobs.ACID_SLAM),
+    "eel": swimmer(),
+    "electriceel": swimmer(body="dusk", ends="dusk", fin="gold", spark="gold"),
+    "bloat": bloat("caustic", "acid", "acid"),
+    "giddy": bloat("giddy", "plum", "gold"),
+    "marsh": bloat("marsh", "marsh", "rust"),
+    "spore": bloat("spore", "dusk", "plum"),
+    "smokeshade": (lambda p: shade.shade(p, "slate", True), shade.IDLE, shade.MOVE, shade.CLAW),
+    "shade": (shade.shade, shade.IDLE, shade.MOVE, shade.CLAW),
+}
+# Those with no legs to fall off spread as they die.
+MELTS = ("fireelemental", "acidmound", "eel", "electriceel", "bloat", "giddy", "marsh", "spore", "smokeshade", "shade")

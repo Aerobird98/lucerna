@@ -1,0 +1,130 @@
+"""What every model is made with: the families of colours, one value of chance a voxel, and a body to build in.
+
+A family is five colours from dark to light that turn in hue: the dark is cool, the light is warm. A colour is a family
+and a step from 0 to 4, in quarters."""
+
+import functools
+
+import numpy as np
+
+N = 32  # a cell is so many voxels wide, deep and high
+FAMILIES = {
+    "bone": ("3b2f3a", "6e5a5c", "a38f7f", "d4c4a4", "f4ecd0"),
+    "moss": ("1f2d33", "2f5148", "4f7d52", "8fb061", "d3d98a"),
+    "rust": ("3a1f2e", "7a3038", "b8523a", "e58a4a", "f7c873"),
+    "dusk": ("1c1b33", "33365e", "4f5f96", "7d98c4", "b9d4e4"),
+    "plum": ("2a1a33", "56306a", "8a4c9a", "c07cc0", "eab8dc"),
+    "slate": ("1d1c2b", "3a3d52", "5f6b78", "93a39a", "d0d8b8"),
+    "marsh": ("1b2630", "2c4a44", "55713f", "9c9a4c", "e0d28c"),
+    "gold": ("2e1f2b", "6b4636", "b07a3c", "dfb45a", "f6e3a0"),
+    "blood": ("240f20", "57152c", "96222f", "cf4a3e", "f0957a"),
+    "acid": ("1c2b2a", "2f5a3a", "5f9a3a", "b4d44a", "f0f39a"),
+    "stone": ("171c22", "3a4146", "6e7570", "a3a590", "d6d2b0"),  # what is turned to stone
+    "teal": ("17283a", "1d5560", "2f9690", "74d2b4", "d2f5d6"),  # what glows cold
+    "pool": ("14202e", "1f4660", "2f7896", "6fb3c2", "c8e6e0"),  # water
+}
+
+
+def colour(fam, t):
+    return shown(fam, round(min(4, max(0, t)) * 4))
+
+
+@functools.lru_cache(None)
+def shown(fam, quarters):
+    a = [tuple(int(c[i : i + 2], 16) for i in (0, 2, 4)) for c in FAMILIES[fam]]
+    i = min(3, quarters // 4)
+    f = quarters / 4 - i
+    return tuple(int(round(a[i][k] * (1 - f) + a[i + 1][k] * f)) for k in range(3))
+
+
+def h(x, y, z):
+    """Chance that is always the same at one place: -0.5 to 0.5."""
+    v = (int(x) * 73856093) ^ (int(y) * 19349663) ^ (int(z) * 83492791)
+    v = ((v ^ (v >> 13)) * 1274126177) & 0xFFFFFFFF
+    return ((v ^ (v >> 16)) & 0xFF) / 255.0 - 0.5
+
+
+class Body:
+    """A 32 cell to build in. `fam` is the creature's own family."""
+
+    def __init__(self, fam, jitter=0.3):
+        self.fam = fam
+        self.jitter = jitter
+        self.rgb = np.zeros((N, N, N, 3), dtype=np.uint8)
+        self.occ = np.zeros((N, N, N), dtype=bool)
+
+    def put(self, x, y, z, c):
+        x, y, z = int(round(x)), int(round(y)), int(round(z))
+        if 0 <= x < N and 0 <= y < N and 0 <= z < N:
+            self.occ[x, y, z] = True
+            self.rgb[x, y, z] = c
+
+    def skin(self, x, y, z, t, fam=None):
+        return colour(fam or self.fam, t + h(int(x), int(y), int(z)) * self.jitter)
+
+    def dot(self, x, y, z, t, fam=None):
+        self.put(x, y, z, self.skin(x, y, z, t, fam))
+
+    def box(self, xs, ys, zs, tone, cut=2, fam=None):
+        """A box with its edges cut: a voxel on `cut` or more outer faces is left out.
+        `tone` is a step or a function of (x, y, z)."""
+        for x in range(xs[0], xs[1] + 1):
+            for y in range(ys[0], ys[1] + 1):
+                for z in range(zs[0], zs[1] + 1):
+                    edge = (x in xs) + (y in ys) + (z in zs)
+                    if cut and edge >= cut and (xs[1] - xs[0] > 1 and ys[1] - ys[0] > 1):
+                        continue
+                    self.dot(x, y, z, tone(x, y, z) if callable(tone) else tone, fam)
+
+    def limb(self, points, ys, tone, thick=2, fam=None):
+        """A limb through (x, z) points, `thick` along x, on the rows `ys`; no diagonal steps."""
+        for (xa, za), (xb, zb) in zip(points, points[1:]):
+            steps = int(2 * max(abs(xb - xa), abs(zb - za))) + 1
+            for i in range(steps + 1):
+                t = i / steps
+                x = xa + (xb - xa) * t
+                z = za + (zb - za) * t
+                for dx in range(thick):
+                    for y in ys:
+                        self.dot(x + dx, y, z, tone(x, y, z) if callable(tone) else tone, fam)
+
+
+def loose(occ):
+    """The pieces of a tile that are not joined face to face to its biggest piece, as lists of voxels."""
+    seen = np.zeros(occ.shape, bool)
+    out = []
+    for p in map(tuple, np.argwhere(occ)):
+        if seen[p]:
+            continue
+        st = [p]
+        seen[p] = True
+        c = []
+        while st:
+            q = st.pop()
+            c.append(q)
+            for a in range(3):
+                for d in (-1, 1):
+                    r = list(q)
+                    r[a] += d
+                    r = tuple(r)
+                    if 0 <= r[a] < occ.shape[a] and occ[r] and not seen[r]:
+                        seen[r] = True
+                        st.append(r)
+        out.append(c)
+    out.sort(key=len)
+    return out[:-1]
+
+
+def trim(body):
+    """Drops what is not joined to the biggest piece: a rag or a crumb that hangs from nothing."""
+    for part in loose(body.occ):
+        for voxel in part:
+            body.occ[voxel] = False
+    return body
+
+
+def solid(occ, rgb):
+    """A body of what is already built."""
+    body = Body("slate")
+    body.occ, body.rgb = occ, rgb
+    return body
