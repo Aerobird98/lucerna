@@ -10,10 +10,10 @@ import voxel;
 
 // How many models there are of a tile that has more than one: they vary by
 // where the tile lies, never by what it does.
-def MANY = [floor = 6, dampfloor = 3, grass = 3, water = 3, deep = 3];
+def MANY = [floor = 6, dampfloor = 3, grass = 3, lowgrass = 3, water = 3, deep = 3];
 // The tiles that are their own ground; all others stand on a floor.
 def GROUND = [
-  "floor", "dampfloor", "stairs", "grass", "vent", "water", "deep", "trap", "stones", "scorch", "bones", "shrub",
+  "floor", "dampfloor", "stairs", "grass", "lowgrass", "vent", "water", "deep", "trap", "stones", "scorch", "bones", "shrub",
   "bloodwort", "pods", "gillwort", "gillpods", "floatcap", "floatpods", "puffball", "puffpods", "hemlock", "hempods", "shadewort", "shadepods",
   "glowcap", "glowpods", "nettle", "nettlepods", "sleepcap", "sleeppods", "swiftroot", "swiftpods", "leadroot", "leadpods"
 ];
@@ -21,12 +21,12 @@ def GROUND = [
 // along one, a shore has reeds. A tile not named is a floor to them.
 def KIN = [
   wall = "wall", secretDoor = "wall", torch = "wall", door = "wall", openDoor = "wall", locked = "wall", water = "water", deep = "water", stones = "water",
-  grass = "grass", shrub = "grass", chasm = "chasm", bridge = "chasm"
+  grass = "grass", lowgrass = "grass", shrub = "grass", chasm = "chasm", bridge = "chasm"
 ];
 // What is cut low, or trodden down, when something is on it that it would
 // hide or run into, and what it is then. The bars of a cage are cut only
 // for someone: what they shut away is lost.
-def LOW = [door = "lowdoor", openDoor = "lowopenDoor", locked = "lowlocked", broken = "lowbroken", chair = "lowchair", cage = "lowcage", grass = "dampfloor"];
+def LOW = [door = "lowdoor", openDoor = "lowopenDoor", locked = "lowlocked", broken = "lowbroken", chair = "lowchair", cage = "lowcage", grass = "lowgrass"];
 // Who is too broad to stand on a seat or in a barrel, and what those are
 // then: the chair is shoved into a corner, the staves lie pressed apart.
 def BROAD = ["jackal", "troll", "marshtroll", "acidmound", "eel", "electriceel"];
@@ -35,7 +35,7 @@ def SHOVED = [chair = "asidechair", broken = "flatbroken"];
 // wades through water, and swims where it is deep.
 def RISES = [altar = 10, cage = 10, lowcage = 10, lowbroken = 3, lowchair = 8, flatbroken = 2, water = -4, deep = -8];
 // What grows bends in a gust, which crosses the level.
-def GROWS = ["grass", "shrub", "bloodwort", "gillwort", "hemlock", "shadewort", "nettle", "swiftroot", "leadroot"];
+def GROWS = ["grass", "lowgrass", "shrub", "bloodwort", "gillwort", "hemlock", "shadewort", "nettle", "swiftroot", "leadroot"];
 // What flies as a model of its own, aslant too: the bolts, and what is made
 // to be thrown or shot. Anything else flies as it lies on the floor.
 def FLIES = [

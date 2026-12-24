@@ -248,8 +248,8 @@ fun make(world) {
     var sees = seen->get(x, y) == 1;
     ground(world, x, y, if sees { "lit" } else { "memory" });
     if not sees { continue; }
-    // (Down the stairs it does not lie.)
-    if blood->get(x, y) == 1 and known(world, x, y) != "stairs" { voxel.put(forms.blood(x, y), x, y, 0, x * 3 + y); }
+    // (Blood lies on whatever the tile is.)
+    if blood->get(x, y) == 1 { voxel.stain(forms.blood(x, y), x, y, x * 3 + y); }
     if fire->get(x, y) == 1 {
       voxel.put(forms.fire(x, y), x, y, 0, 0, "lit", x * 5 + y * 3);
     } else if world->at("gas", x, y) != nil {

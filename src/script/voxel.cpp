@@ -146,6 +146,25 @@ int Script::voxelPut(NoxVM *vm, int argc) {
     return 0;
 }
 
+// voxel.stain(model, x, y, turn?): the colours of a flat model lie on what was
+// put on this cell so far, turned by so many quarters: on its highest voxels
+// seen from above, whatever their heights are.
+int Script::voxelStain(NoxVM *vm, int argc) {
+    Scene &scene = of(vm).scene_;
+    int model = modelArg(vm, scene);
+    int x = nox_check_integer(vm, 2);
+    int y = nox_check_integer(vm, 3);
+    int turn = argc >= 4 && !nox_is_nil(vm, 4) ? nox_check_integer(vm, 4) & 3 : 0;
+    if (nox_has_error(vm)) return 0;
+    for (Placed &thing : scene.things) {
+        if (thing.x != x || thing.y != y) continue;
+        thing.stain = model;
+        thing.stainTurn = turn;
+    }
+    scene.changes++;
+    return 0;
+}
+
 // voxel.mark(x, y, color): a cell of the level stands out in a colour, until
 // the picture is shown the next time.
 int Script::voxelMark(NoxVM *vm, int argc) {
@@ -276,6 +295,7 @@ void Script::openVoxel() {
         {"ticks", voxelTicks, 1, 1},
         {"clear", voxelClear, 0, 0},
         {"put", voxelPut, 3, 8},
+        {"stain", voxelStain, 3, 4},
         {"mark", voxelMark, 3, 3},
         {"light", voxelLight, 1, 2},
         {"show", voxelShow, 7, 7},

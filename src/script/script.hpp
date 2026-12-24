@@ -358,6 +358,7 @@ class Script {
     static int voxelTicks(NoxVM *vm, int argc);
     static int voxelClear(NoxVM *vm, int argc);
     static int voxelPut(NoxVM *vm, int argc);
+    static int voxelStain(NoxVM *vm, int argc);
     static int voxelMark(NoxVM *vm, int argc);
     static int voxelLight(NoxVM *vm, int argc);
     static int voxelShow(NoxVM *vm, int argc);

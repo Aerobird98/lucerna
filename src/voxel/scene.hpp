@@ -36,6 +36,8 @@ struct Placed {
     int still = -1;      // The tick of its round it is held at, below 0 if it moves.
     int dx = 0, dy = 0;  // How many voxels beside its cell it stands.
     std::optional<Color> tint = std::nullopt;  // What colours it, each part as bright as it is.
+    int stain = -1;                            // The model whose colours lie on it, seen from above, below 0 for none,
+    int stainTurn = 0;                         // and by how many quarters that is turned.
 };
 
 // A cell of the level that stands out in a colour.

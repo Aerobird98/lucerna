@@ -1340,6 +1340,20 @@ static void testVoxels(const fs::path &folder) {
     for (const auto &[color, count] : painted()) blue = blue && (color & 0xff) > (color >> 16 & 0xff);
     CHECK(blue);
     scene.things[0].tint.reset();
+    // A stain colours what is highest, and leaves the sides under it.
+    std::string dyed = bytes.str();
+    std::size_t paint = dyed.find("\xc8\x64\x32");
+    CHECK(paint != std::string::npos);
+    if (paint == std::string::npos) return;
+    dyed.replace(paint, 3, {0, 0, '\xc8'});
+    std::optional<Model> dye = Model::read(dyed, error);
+    CHECK(dye.has_value());
+    if (!dye) return;
+    scene.models.push_back(*dye);
+    scene.things[0].stain = 1;
+    scene.changes++;
+    CHECK(painter.paint(scene, 160, 80, 1, 0) && painted()[0xff0000c8] == small[0xffc86432] && painted().count(0xffc86432) == 0);
+    CHECK(painted().size() == 5);
     // What is nearer hides what is behind it.
     scene.things = {{0, 2, 3, 0, 0, 0, Look::kLit, -1}, {0, 2, 3, 0, 2, 0, Look::kLit, -1}};
     scene.changes++;
@@ -1360,6 +1374,7 @@ static void testVoxels(const fs::path &folder) {
         if (roll(4) == 0) scene.marks.push_back({roll(6), roll(6), *Color::parse("#00ff00")});
         if (roll(3) == 0) one.dx = roll(32) - 16;
         if (roll(3) == 0) one.x = roll(8) - 2;
+        if (roll(3) == 0) one.stain = roll(3) - 1;
         if (roll(5) == 0) scene.light[static_cast<std::size_t>(roll(36))] = {1.0F, 0.2F, 0.1F};
         if (roll(3) == 0) scene.eyeX = roll(128) / 32.0;
         if (roll(9) == 0) scene.eyeY = roll(6);

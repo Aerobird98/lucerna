@@ -67,8 +67,8 @@ class Painter {
         std::uint64_t sum = 0;                                    // Of all of it: another for another light.
     };
 
-    const Sprite &sprite(const Scene &scene, int model, int frame, int turn);
-    Sprite draw(const Model &model, int frame, int turn) const;
+    const Sprite &sprite(const Scene &scene, const Placed &thing, int frame);
+    Sprite draw(const Model &model, int frame, int turn, const Model *stain, int stainTurn) const;
     void shade(const Scene &scene);
     void follow(int width, int height, int left, int top);
     void blit(const Sprite &sprite, const Placed &thing, const Shade &shade, const Color *mark, int left, int top);

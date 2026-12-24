@@ -65,6 +65,7 @@ fun testWhatIsOnATileIsSeen() {
   for on in ["someone", "broad", "item"] {
     every("tile under %(on)", hides, fun(key) { forms.tile(forms.low(key, on), nil, 0, 0); });
     for key in hides { assert((forms.low(key, on) == key) == (key == "cage" and on == "item"), "%(key) under %(on)"); }
+    around(fun(x, y) { forms.tile(forms.low("grass", on), nil, x, y); });
   }
   for breed in ["jackal", "troll", "marshtroll", "acidmound"] { assert(breed in monsters.BREEDS->keys() and forms.size([breed = breed]) == "broad", breed); }
   for key in ["altar", "chair", "broken", "cage"] { assert(forms.rise(forms.low(key, "someone")) > 0, key); }

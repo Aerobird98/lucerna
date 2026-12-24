@@ -28,6 +28,7 @@ voxel.show(20, 0, 60, 34, hero.x, hero.y, 8);
 | `voxel.clear()` | No model stands anywhere any more. |
 | `voxel.ticks(model)` | How many ticks a model moves for until it begins again, 1 for one that does not. |
 | `voxel.put(model, x, y, z?, turn?, look?, late?, still?)` | Stands a model on a cell of the level, its foot `z` voxels above the ground, turned by `turn` quarters from x to y. |
+| `voxel.stain(model, x, y, turn?)` | The colours of a flat model lie on what was put on the cell so far: on what is highest there, seen from above. |
 | `voxel.light(light, dark?)` | The light on the cells, as [`rl.light`](rl.md) gives it, and the colour `dark` everything has where none falls. |
 | `voxel.show(left, top, width, height, x, y, wide)` | Shows the picture in this part of the grid, with the cell `x`, `y` in its middle (or a voxel beside it, by a fraction). |
 | `voxel.mark(x, y, colour)` | The ground of a cell takes a colour, until `show` is called again. |
