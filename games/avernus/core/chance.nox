@@ -1,0 +1,16 @@
+// What comes up by chance out of a table: a kind of thing, a trap, a
+// mood, a style.
+
+// The key of one of `kinds` (a map or a list), each as likely as its
+// `frequency` says beside the others', or as `weigh`, a fun(key, kind),
+// does: nil for one that cannot be. Nil when none can.
+fun pick(dice, kinds, weigh = fun(key, kind) { return kind.frequency; }) {
+  var weights = [=];
+  for key, kind in kinds {
+    var weight = weigh(key, kind);
+    if weight != nil { weights[key] = weight; }
+  }
+  return dice->weighted(weights);
+}
+
+return [pick = pick];

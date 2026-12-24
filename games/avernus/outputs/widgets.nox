@@ -56,7 +56,7 @@ fun does(command) { return DO .. command; }
 def SHOWN = [escape = "esc", pageup = "pgup", pagedown = "pgdn"];
 fun hinted(context, command, icon = nil) {
   var key = bindings.shown("keys", context, command);
-  return [if key == nil { "" } else if SHOWN[key] != nil { SHOWN[key] } else { key }, bindings.press("pad", context, command), icon];
+  return [if key == nil { "" } else { SHOWN[key] or key }, bindings.press("pad", context, command), icon];
 }
 // That of a line with a key of its own, which is what it writes on
 // every keyboard.

@@ -1,0 +1,20 @@
+// What is worked out from the level and asked for again and again: the
+// ways to somewhere from everywhere (Dijkstra maps). Each is kept under
+// its name with the stamp of what it was made from, and made again only
+// when it is asked for and the stamp is another (the Dirty Flag pattern).
+// A new level has new ways, and a snapshot of the game has none.
+class Ways {
+  var kept = [=];
+
+  // The way of this name for a stamp; `make` gives it anew.
+  fun get(self, name, stamp, make) {
+    var way = self.kept[name];
+    if way == nil or way.stamp != stamp {
+      way = [stamp = stamp, map = make()];
+      self.kept[name] = way;
+    }
+    return way.map;
+  }
+}
+
+return [Ways = Ways];

@@ -2,6 +2,7 @@
 // throws; and what an item's prefix is. Each test holds a change the
 // mutation testing (tools/mutate.nox) found no test to notice.
 import core.play;
+import core.choices;
 import core.items;
 import core.magic;
 
@@ -19,7 +20,7 @@ fun testWithNoArmourAnyArmourGoesOn() {
   var hero = bare();
   var robe = items.Item("robe");
   hero.backpack->push(robe);
-  assert(items.choose(hero) == robe, "a hero with no armour leaves a robe in the pack");
+  assert(choices.choose(hero) == robe, "a hero with no armour leaves a robe in the pack");
 }
 
 fun testWornArmourStaysOnOverWorse() {
@@ -27,7 +28,7 @@ fun testWornArmourStaysOnOverWorse() {
   hero.armour = items.Item("leather");
   hero.armour.enchant = 5;
   hero.backpack->push(items.Item("robe"));
-  assert(items.choose(hero) == nil, "a robe goes on over enchanted leather");
+  assert(choices.choose(hero) == nil, "a robe goes on over enchanted leather");
 }
 
 fun testWhatIsForGoodIsUsedOnceKnown() {
@@ -36,9 +37,9 @@ fun testWhatIsForGoodIsUsedOnceKnown() {
     hero.weapon = items.Item("dagger");
     var item = items.Item(key);
     hero.backpack->push(item);
-    if not item.kind.plain { assert(items.timely(hero) == nil, "what is not known yet is used on purpose: %(key)"); }
+    if not item.kind.plain { assert(choices.timely(hero) == nil, "what is not known yet is used on purpose: %(key)"); }
     hero.lore->learn(key);
-    assert(items.timely(hero) == item, "a thing for good is left in the pack: %(key)");
+    assert(choices.timely(hero) == item, "a thing for good is left in the pack: %(key)");
   }
 }
 
@@ -48,9 +49,9 @@ fun testWhatIsThrownIsNotTheWeaponInHand() {
   var knives = items.Item("knives");
   hero.weapon = spears;
   hero.backpack = [spears, knives];
-  assert(items.missile(hero) == knives, "the spears in hand are thrown, not the knives");
+  assert(choices.missile(hero) == knives, "the spears in hand are thrown, not the knives");
   hero.backpack = [spears];
-  assert(items.missile(hero) == nil, "the weapon in hand is thrown");
+  assert(choices.missile(hero) == nil, "the weapon in hand is thrown");
 }
 
 fun testAPrefixIsItsMagic() {

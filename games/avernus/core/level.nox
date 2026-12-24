@@ -1,5 +1,6 @@
 // A level of the dungeon: its tiles, the fields the algorithms read, and
 // what the hero remembers of it.
+import core.chance;
 import core.lights;
 import rl;
 import math;
@@ -306,14 +307,11 @@ def STREWN = [
 // The mood of a level of a depth (its key in MOODS), after one of the
 // mood `before` (nil: none).
 fun moodFor(dice, depth, last, before) {
-  var weights = [=];
-  for key, mood in MOODS {
-    if mood.depth != nil and (depth < mood.depth[0] or depth > mood.depth[1]) { continue; }
-    if last and mood.last == false { continue; }
-    if key == before and key != "plain" { continue; }
-    weights[key] = mood.frequency;
-  }
-  return dice->weighted(weights) or "plain";
+  return chance.pick(dice, MOODS, fun(key, mood) {
+    if mood.depth != nil and (depth < mood.depth[0] or depth > mood.depth[1]) { return nil; }
+    if last and mood.last == false { return nil; }
+    return if key == before and key != "plain" { nil } else { mood.frequency };
+  }) or "plain";
 }
 
 // What the marks of a room drawn by hand (rooms.nox) are: the tile, and
@@ -364,11 +362,13 @@ fun priced(cost, cells, price) {
 }
 
 // The cells around one, row by row, out to `reach` steps; the cell
-// itself among them.
-fun around(x, y, reach) {
+// itself among them, unless `own` is false.
+fun around(x, y, reach, own = true) {
   var cells = [];
   for dy in range(-reach, reach + 1) {
-    for dx in range(-reach, reach + 1) { cells->push([x + dx, y + dy]); }
+    for dx in range(-reach, reach + 1) {
+      if own or dx != 0 or dy != 0 { cells->push([x + dx, y + dy]); }
+    }
   }
   return cells;
 }
@@ -464,7 +464,7 @@ class Level {
     var parts = if like.cavern == nil { self->divide(dice, like) } else { [] };
     // (A level that is one cave has no rooms but its chambers.)
     var made = if like.cavern != nil { rl.cavern(width, height, dice, like.cavern) } else { rl.dungeon(width, height, dice, [
-      roomTries = width * height \ rules.levels.roomTries, roomSize = rules.levels.roomSize, caves = if like.caves != nil { like.caves } else { CAVES }, plans = plans, planned = PLANNED, solid = rock,
+      roomTries = width * height \ rules.levels.roomTries, roomSize = rules.levels.roomSize, caves = like.caves or CAVES, plans = plans, planned = PLANNED, solid = rock,
       loopLength = LOOP, quarters = parts
     ]) };
     self.tiles = made.tiles;
@@ -484,11 +484,7 @@ class Level {
     for n in range(count) {
       // (Cut at an even column, a little off where an even share ends.)
       var to = if n == count - 1 { self.width } else { (self.width * (n + 1) \ count + dice->int(-rules.levels.cut, rules.levels.cut)) \ 2 * 2 };
-      var shares = [=];
-      for key, style in STYLES {
-        if key != before { shares[key] = style.frequency * (if like.styles != nil and like.styles[key] != nil { like.styles[key] } else { 1 }); }
-      }
-      before = dice->weighted(shares);
+      before = chance.pick(dice, STYLES, fun(key, style) { return if key == before { nil } else { style.frequency * ((like.styles or [=])[key] or 1) }; });
       var style = STYLES[before];
       self.quarters->push([from, to - from, before]);
       parts->push([x = from, y = 0, width = to - from, height = self.height, roomSize = style.roomSize, winding = style.winding, caves = style.caves, planned = style.planned, group = before]);
@@ -746,12 +742,9 @@ class Level {
       for sy in [-1, 1] {
         for sx in [-1, 1] {
           var fits = true;
-          for dy in range(-1, 2) {
-            for dx in range(-1, 2) {
-              if dx == 0 and dy == 0 { continue; }
-              var before = (dx == sx or dx == 0) and (dy == sy or dy == 0);
-              if self->tile(x + dx, y + dy) != (if before { FLOOR } else { WALL }) { fits = false; }
-            }
+          for at in around(x, y, 1, false) {
+            var before = at[0] != x - sx and at[1] != y - sy;
+            if self->tile(at[0], at[1]) != (if before { FLOOR } else { WALL }) { fits = false; }
           }
           if fits { return true; }
         }
@@ -801,25 +794,14 @@ class Level {
           // A herb stands there with its pods ripe.
           var herb = stalkOf(what.tile);
           if herb != nil {
-            var around = [];
-            for dy in range(-1, 2) {
-              for dx in range(-1, 2) {
-                if (dx != 0 or dy != 0) and self->tile(cell[0] + dx, cell[1] + dy) == FLOOR { around->push([cell[0] + dx, cell[1] + dy]); }
-              }
-            }
-            around = dice->shuffle(around);
-            for at in around[:herb.pods] { self->setTile(at[0], at[1], herb.pod); }
+            var free = for at in around(cell[0], cell[1], 1, false) { if self->tile(at[0], at[1]) == FLOOR { at } };
+            for at in dice->shuffle(free)[:herb.pods] { self->setTile(at[0], at[1], herb.pod); }
             // It grows out of a patch of grass, as a shrub does: thick by
             // the stalk, ragged farther off. A mushroom keeps to the stone.
             if herb.fungus { continue; }
-            for dy in range(-TUFT.reach, TUFT.reach + 1) {
-              for dx in range(-TUFT.reach, TUFT.reach + 1) {
-                var x = cell[0] + dx;
-                var y = cell[1] + dy;
-                if self->tile(x, y) != FLOOR or self.claimed->get(x, y) != 0 { continue; }
-                var far = math.max(math.abs(dx), math.abs(dy));
-                if far <= 1 or dice->chance(TUFT.thin) { self->setTile(x, y, GRASS); }
-              }
+            for at in around(cell[0], cell[1], TUFT.reach) {
+              if self->tile(at[0], at[1]) != FLOOR or self.claimed->get(at[0], at[1]) != 0 { continue; }
+              if steps(at[0], at[1], cell[0], cell[1]) <= 1 or dice->chance(TUFT.thin) { self->setTile(at[0], at[1], GRASS); }
             }
           }
         }
