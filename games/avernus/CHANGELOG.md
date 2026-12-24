@@ -4,6 +4,10 @@ What changed in Avernus in each version of Lucerna, newest first.
 The game has the engine's version ([CONTRIBUTING.md](../../CONTRIBUTING.md#version-numbers)).
 What changed up to 0.199.0 is in [Lucerna's changelog](../../CHANGELOG.md).
 
+## 0.204.0 (2026-12-24)
+
+- What comes out of a chest or a barrel, or slides off another thing, lies beside whoever stands there, not under them.
+
 ## 0.203.7 (2026-12-24)
 
 - A replay, and what is lit, seen, heard and smelled, have files of their own, and rules told in several places are told in one; the play is the same.

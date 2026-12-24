@@ -223,3 +223,33 @@ fun testItSwimsAcrossWhenItCannotWalkOn() {
   }
   assert(false, "it stays on its bank: %(hero.pilot.doing) at %(hero.x - from[0]), %(hero.y - from[1])");
 }
+
+// The autopilot is done with a place it was going to search when a trap
+// is found there, or when no way leads there any more.
+fun testItLeavesAPlaceItCannotSearch() {
+  var game = play.unwatched(5, nil);
+  var hero = game.hero;
+  var map = game.level;
+  for at in level.around(hero.x, hero.y, 4) {
+    var far = level.steps(hero.x, hero.y, at[0], at[1]);
+    map->setTile(at[0], at[1], if far == 4 { level.WALL } else { level.FLOOR });
+  }
+  game.monsters = [];
+  game.items = [];
+  hero.curiosity = 1;
+  game->look();
+  var auto = autopilot.Auto();
+  // It looks the room over first.
+  for i in range(100) {
+    if auto.doing != "looking for what is hidden" { auto->next(game); }
+  }
+  for tile in [level.TRAP, level.WALL] {
+    var goal = [hero.x + 2, hero.y];
+    auto.here.goal = goal;
+    auto.here.turns = 0;
+    map->setTile(goal[0], goal[1], tile);
+    var action = auto->next(game);
+    assert(action is actions.Rest and auto.here.goal == nil, "it goes on to search there: %(auto.doing)");
+    assert(goal in auto.here.spots, "it does not remember the place as searched");
+  }
+}

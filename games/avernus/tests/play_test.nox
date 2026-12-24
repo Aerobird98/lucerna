@@ -202,6 +202,33 @@ fun testABlastBreaksBarrelsAndHurlsWhomItHits() {
   assert(map->tile(x + 1, hero.y) != level.BARREL, "the barrel stands");
 }
 
+// What a chest kept, and what slides off another thing, comes to lie
+// beside whoever stands there, not under them; only where there is no
+// other cell does it lie under one.
+fun testWhatComesOutOfAChestLiesBesideTheHero() {
+  for seed in range(1, 6) {
+    var game = play.unwatched(seed, nil);
+    var hero = game.hero;
+    var map = game.level;
+    game.monsters = [];
+    game.items = [];
+    for at in level.around(hero.x, hero.y, 1) { map->setTile(at[0], at[1], level.FLOOR); }
+    // The hero is the first cell looked at from there.
+    map->setTile(hero.x + 1, hero.y + 1, level.CHEST);
+    game->open(hero, hero.x + 1, hero.y + 1);
+    assert(#game.items == 1 and game->itemAt(hero.x, hero.y) == nil, "seed %(seed): the hero stands on what the chest kept");
+    game.items = [];
+    game->place(items.Item("healing"), hero.x + 1, hero.y);
+    game->place(items.Item("identify"), hero.x + 1, hero.y);
+    assert(#game.items == 2 and game->itemAt(hero.x, hero.y) == nil, "seed %(seed): the hero stands on what slid");
+    // No cell but the hero's.
+    for at in level.around(hero.x, hero.y, 2) { if at[0] != hero.x or at[1] != hero.y { map->setTile(at[0], at[1], level.WALL); } }
+    map->setTile(hero.x + 1, hero.y, level.OPEN_CHEST);
+    game.items = [];
+    assert(game->place(items.Item("healing"), hero.x + 1, hero.y) and game->itemAt(hero.x, hero.y) != nil, "seed %(seed): what had one cell to go to is lost");
+  }
+}
+
 fun testFireMakesSporesFlareUp() {
   var game = play.unwatched(3, nil);
   var hero = game.hero;
