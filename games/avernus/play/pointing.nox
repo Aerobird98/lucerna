@@ -1,54 +1,17 @@
 // What pointing at the map does: a click on a cell, aiming, looking
 // around, and what is thrown, used or done at the cell aimed at. It
 // plays only by the session it is given, and keeps nothing itself.
-import math;
 import outputs.wording;
 
-// How many steps one cell is from another.
-fun steps(x0, y0, x1, y1) { return math.max(math.abs(x1 - x0), math.abs(y1 - y0)); }
-
-// The creatures in sight, as a world lists them; and whether its hero
-// stands on the stairs.
+// The creatures in sight, as a world lists them.
 fun sighted(world) { return for thing in world.things { if thing.kind == "monster" and thing.seen { thing } }; }
-fun onStairs(world) { return world.facts.place.onStairs; }
 
 // What a click on a cell of the level does, and enter when looking at
-// it: a step, an attack, a fight or a walk there.
-fun go(session, mx, my) {
-  if not session->state().able { return; }
-  var hero = session->place().facts.hero;
-  var send = fun(name, values) { session->send(name, values); };
-  // While the hero goes by itself it only stops it, as a press does.
-  if session->state().piloted {
-    send("stop", []);
-    return;
-  }
-  if mx == hero.x and my == hero.y {
-    send(if onStairs(session->now()) { "descend" } else { "rest" }, []);
-    return;
-  }
-  var beside = steps(hero.x, hero.y, mx, my) <= 1;
-  // A monster in view: next to the hero an attack, farther away a fight
-  // with it.
-  for other in sighted(session->now()) {
-    if other.x == mx and other.y == my {
-      if beside { send("walk", [mx - hero.x, my - hero.y, false]); } else { send("fight", [mx, my]); }
-      return;
-    }
-  }
-  // The way shown, which ends with what a step into the cell does (a
-  // chest opened, a thing taken off an altar). Next to the hero with no
-  // more to it than the step, the step itself, as a key's: warned of
-  // harm, refused with its reason, or off the edge.
-  var path = session->way(mx, my);
-  if beside and (path == nil or #path <= 1) {
-    send("walk", [mx - hero.x, my - hero.y, false]);
-    return;
-  }
-  // A walk there (with an enemy in sight the game makes it a step at a
-  // time, as with the keys): around a corner too, where no step goes.
-  if path == nil or #path == 0 { return; }
-  send("travel", [path[-1][0], path[-1][1]]);
+// it: the game knows what the cell asks for (player.pointed). While the
+// hero goes by itself it only stops it, as a press does.
+fun go(session, x, y) {
+  var state = session->state();
+  if state.piloted { session->send("stop", []); } else if state.able { session->send("travel", [x, y]); }
 }
 
 // Aims at the nearest monster in sight, the awake ones first; at the hero
@@ -82,10 +45,11 @@ fun throwAt(session, aiming, x, y) {
   } else {
     session->send("throw", [aiming.slot, x, y]);
   }
-  // (The hero's own cell is no aim, as the game then says: the aiming
-  // goes on.)
-  var hero = session->now().facts.hero;
-  return x != hero.x or y != hero.y;
+  // (Where nothing flies, at the hero's own cell or a wall beside it, the
+  // game says so and the aiming goes on.)
+  var world = session->now();
+  var hero = world.facts.hero;
+  return wording.shot(world, hero.x, hero.y, x, y).reached > 0;
 }
 
 // Makes the move kept ready in a place: after aiming, where it is
@@ -108,4 +72,4 @@ fun useMove(session, place) {
   return aiming;
 }
 
-return [sighted = sighted, onStairs = onStairs, go = go, aim = aim, look = look, throwAt = throwAt, useMove = useMove];
+return [sighted = sighted, go = go, aim = aim, look = look, throwAt = throwAt, useMove = useMove];

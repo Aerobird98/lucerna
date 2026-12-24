@@ -28,6 +28,8 @@ class OpenDoor {
     var beside = type(self.x) == "number" and type(self.y) == "number" and level.steps(actor.x, actor.y, self.x, self.y) == 1;
     var tile = if beside { game.level->tile(self.x, self.y) } else { nil };
     if tile != level.DOOR and (tile != level.SECRET_DOOR or actor->heroic()) { return turn.fail(texts.line("message.door.none")); }
+    if not game.level->clear(actor.x, actor.y, self.x, self.y, "swim") { return turn.fail(texts.line("message.walk.corner")); }
+    if tile == level.SECRET_DOOR { game->told(actor, "message.door.secret"); }
     game.level->setTile(self.x, self.y, level.OPEN_DOOR);
     game->happen("door", actor);
     return turn.succeed();
@@ -94,7 +96,11 @@ class Unlock {
 
 // Into a chasm: down to the next level, the hard way (see Game.fall).
 class Fall {
+  var x, y;
+  fun init(self, x, y) { self.x = x; self.y = y; }
   fun perform(self, game, actor) {
+    actor.x = self.x;
+    actor.y = self.y;
     game->fall(actor);
     return turn.succeed();
   }
@@ -222,11 +228,19 @@ fun met(actor, tile) {
   return nil;
 }
 
-// The way the hero walks to a cell when sent there (terrain.way), and
-// where a step into the cell does something (a chest, a barrel, a locked
-// door), the way to beside it and that step: the walk hands over to what
-// is done there.
-fun way(map, hero, x, y) { return terrain.way(map, hero, x, y, map->known(x, y) and met(hero, map->tile(x, y)) != nil); }
+// Whether a step into a tile does something here and now: a lock asks for
+// its key first.
+fun does(actor, tile) { return met(actor, tile) != nil and (not (tile in [level.LOCKED, level.LOCKED_CHEST]) or items.keyOf(actor) != nil); }
+
+// The way the hero walks to a cell when sent there: [path, harm], as
+// terrain.way has it. Where a step into the cell does something (a chest,
+// a barrel, a locked door), that step ends it: the walk hands over to what
+// is done there. To where no known way goes (a cell not seen yet, a wall,
+// deep water, a chasm), as near as one gets.
+fun way(map, hero, x, y) {
+  var known = terrain.way(map, hero, x, y, map->known(x, y) and met(hero, map->tile(x, y)) != nil);
+  return if known.path != nil or known.harm != nil { known } else { [path = terrain.near(map, hero, x, y), harm = nil] };
+}
 
 // A step, or what comes of one: a stumble, a blow, a door opened, a fall.
 class Walk {
@@ -255,14 +269,13 @@ class Walk {
     // ground matters only to one who would step there.
     var other = game->actorAt(x, y);
     var met = if other == nil { self->ground(game, actor, x, y) } else { nil };
-    if met != nil { return met; }
-    // No cutting corners, as the paths do not. (A chasm is a way for one
-    // that floats, as deep water is for one in it, and for a blow.)
+    if met != nil and not met.ok { return met; }
+    // Whatever comes of the step, no corner is cut. (A chasm is a way for
+    // one that floats, as deep water is for one in it, and for a blow.)
     var way = if actor->floats() { "float" } else if other != nil or wades(game, actor, self.careful) or map->tile(x, y) == level.DEEP { "swim" } else { "walk" };
-    if self.dx != 0 and self.dy != 0 and (not map->open(actor.x + self.dx, actor.y, way) or not map->open(actor.x, actor.y + self.dy, way)) {
-      return turn.fail(texts.line("message.walk.corner"));
-    }
-    return if other != nil { self->bump(game, actor, other) } else { self->enter(game, actor, x, y) };
+    if not map->clear(actor.x, actor.y, x, y, way) { return turn.fail(texts.line("message.walk.corner")); }
+    if other != nil { return self->bump(game, actor, other); }
+    return met or self->enter(game, actor, x, y);
   }
 
   // What the ground of a cell makes of a step onto it: something else to
@@ -279,10 +292,7 @@ class Walk {
     match tile {
       level.SECRET_DOOR {
         // The hero takes it for a wall; monsters know better.
-        if not actor->heroic() {
-          game->told(actor, "message.door.secret");
-          return turn.instead(OpenDoor(x, y));
-        }
+        if not actor->heroic() { return turn.instead(OpenDoor(x, y)); }
       }
       level.DEEP {
         // Whoever swims or floats goes in; no one else does but the hero
@@ -292,11 +302,7 @@ class Walk {
       level.CHASM {
         // Whoever floats goes on over it. No autopilot steps off the edge.
         if actor->floats() { return nil; }
-        if not (self.careful and actor->heroic()) {
-          actor.x = x;
-          actor.y = y;
-          return turn.instead(Fall());
-        }
+        if not (self.careful and actor->heroic()) { return turn.instead(Fall(x, y)); }
       }
     }
     if tile != level.SECRET_DOOR and map->passable(x, y) { return nil; }
@@ -346,6 +352,8 @@ class Walk {
 // the list and who is to do it.
 def READS = [
   walk = fun(saved, actor) {
+    // (A step is to a cell beside, or none.)
+    if not (saved[1] in [-1, 0, 1] and saved[2] in [-1, 0, 1]) { return nil; }
     var walk = Walk(saved[1], saved[2]);
     walk.careful = saved[3] == true;
     return walk;
@@ -375,5 +383,5 @@ def READS = [
 
 return [
   Walk = Walk, Attack = Attack, Search = Search, Use = Use, Throw = Throw, Drop = Drop,
-  Rest = Rest, Descend = Descend, OpenDoor = OpenDoor, READS = READS, Dive = Dive, met = met, way = way
+  Rest = Rest, Descend = Descend, OpenDoor = OpenDoor, READS = READS, Dive = Dive, met = met, does = does, way = way
 ];

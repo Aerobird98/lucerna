@@ -32,7 +32,7 @@ Every command is a key, a line of the sidebar to click, and a button of a contro
 | `i` | The pack: use, throw, drop. |
 | `t` | Throw something from the pack. |
 | `f` | The moves you know and those you have seen. `u` makes one, `r` keeps it ready, `1` and `2` make the two kept ready. |
-| `enter` | Take the stairs you stand on, or fight the nearest monster. |
+| `enter` | What is at hand: the stairs you stand on, the nearest monster, or the one chest, door, barrel or altar beside you. |
 | `v` | Look around with a cursor; `tab` looks at the next monster. |
 | `m` | The messages so far, newest first, in pages. |
 | `h` | Yourself: what you are, wear and carry on you. |

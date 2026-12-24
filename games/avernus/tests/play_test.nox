@@ -561,7 +561,7 @@ fun testAStepMeetsWhatStandsInItsWay() {
   assert(not edge.ok and edge.why.key == "message.walk.chasm", "a careful step went over the edge");
   var depth = game.level.depth;
   var over = walk(false);
-  assert(over.ok and over.instead != nil and hero.x == x, "the step over the edge is not a fall");
+  assert(over.ok and over.instead != nil and game.level.depth == depth, "the step over the edge is not a fall");
   over.instead->perform(game, hero);
   assert(game.level.depth == depth + 1 or not hero->alive(), "the hero fell nowhere");
 }

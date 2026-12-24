@@ -39,6 +39,14 @@ fun ahead(cost, hero, x, y) {
   return if path == nil or #path == 0 { nil } else { path[0] };
 }
 
+// Whether a walk stops short of a cell, and says so: for gas or fire come
+// into the way, a trap found there or a pod grown.
+fun harmAhead(game, x, y) {
+  if not terrain.shunned(game.level, x, y) or terrain.harmful(game.level, game.hero.x, game.hero.y) { return false; }
+  game->say("message.command.harmAhead");
+  return true;
+}
+
 // Walks a path of [x, y] cells, from a click or to the stairs.
 class Travel is Pilot {
   var name = "travelling";
@@ -50,12 +58,7 @@ class Travel is Pilot {
     var step = self.path[0];
     // Off its way (a stumble, a blast), the walk is over.
     if level.steps(hero.x, hero.y, step[0], step[1]) != 1 { return nil; }
-    // Gas or fire come into the way since it was picked ends the walk,
-    // and so does a trap found there or a pod grown.
-    if terrain.shunned(game.level, step[0], step[1]) and not terrain.harmful(game.level, hero.x, hero.y) {
-      game->say("message.command.harmAhead");
-      return nil;
-    }
+    if harmAhead(game, step[0], step[1]) { return nil; }
     // The last step is where the player pointed: the hero's own, which
     // takes what lies there, from an altar too, and is whatever a step
     // there is (a chest opened).
@@ -162,7 +165,7 @@ fun explore(game, gather, cost) {
 }
 
 // What the hero knows of that is worth a stop when it comes into view:
-// the things lying about, the stairs, a locked door. By place, with what
+// the things lying about, the stairs, a chest, a locked door. By place, with what
 // to call it.
 fun finds(game) {
   var map = game.level;
@@ -171,6 +174,10 @@ fun finds(game) {
     if item.seen { found["%(item.x),%(item.y)"] = item->named(game.lore); }
   }
   if map->known(map.stairs[0], map.stairs[1]) { found["stairs"] = texts.line("message.find.stairs"); }
+  for chest in map.chests {
+    var tile = map->tile(chest[0], chest[1]);
+    if map->known(chest[0], chest[1]) and tile in [level.CHEST, level.LOCKED_CHEST] { found["%(chest[0]),%(chest[1])"] = texts.line("tile.%(level.TILES[tile].key)"); }
+  }
   for machine in map.machines {
     var gate = machine.gate;
     if locked(map, machine) { found["%(gate[0]),%(gate[1])"] = texts.line("message.find.lockedDoor"); }
@@ -229,20 +236,26 @@ class Explore is Pilot {
 }
 
 // Runs one way (Hauberk's and Brogue's shift + direction) until something
-// is worth stopping for: a wall or a door ahead, something to pick up, or
-// a change in the walls around, such as a side passage or a room's edge.
+// is worth stopping for: other ground ahead, something to pick up, the
+// stairs, or a change in the walls around, such as a side passage or a
+// room's edge. The first step is made whatever is ahead: a door opens, and
+// what is in the way says so.
 class Run is Pilot {
   var name = "running";
   var dx, dy;
   var around;  // Which neighbours were open at the step before.
   var steps = 0;
+  var there = false;  // It has stepped onto what it stops at.
   fun init(self, dx, dy) {
     self.dx = dx;
     self.dy = dy;
   }
   fun next(self, game) {
+    if self.there { return nil; }
     var map = game.level;
     var hero = game.hero;
+    var x = hero.x + self.dx;
+    var y = hero.y + self.dy;
     var shape = "";
     for step in level.STEPS {
       shape ..= if map->passable(hero.x + step[0], hero.y + step[1]) and map->tile(hero.x + step[0], hero.y + step[1]) != level.SECRET_DOOR { "." } else { "#" };
@@ -250,10 +263,10 @@ class Run is Pilot {
     // Compared from the second step on, so leaving a wall is no stop.
     if self.steps >= 2 and shape != self.around { return nil; }
     self.around = shape;
-    // Stairs or an item underfoot are worth a stop, after the first step.
-    if self.steps > 0 and (map->tile(hero.x, hero.y) == level.STAIRS or game->itemAt(hero.x, hero.y) != nil) { return nil; }
-    var ahead = map->tile(hero.x + self.dx, hero.y + self.dy);
-    if ahead == nil or not level.TILES[ahead].run { return nil; }
+    var ahead = map->tile(x, y);
+    if self.steps > 0 and (ahead == nil or (not level.TILES[ahead].run and ahead != map->tile(hero.x, hero.y))) { return nil; }
+    if harmAhead(game, x, y) { return nil; }
+    self.there = ahead == level.STAIRS or game->itemAt(x, y) != nil;
     self.steps += 1;
     return careful(self.dx, self.dy);
   }
@@ -276,11 +289,8 @@ class Rest is Pilot {
 }
 
 // Whether a blow from one lands on the other: next to each other, and
-// no corner cut (as Walk has it; one in deep water is within reach).
-fun beside(map, a, b) {
-  if level.steps(b.x, b.y, a.x, a.y) > 1 { return false; }
-  return a.x == b.x or a.y == b.y or (map->open(b.x, a.y, "swim") and map->open(a.x, b.y, "swim"));
-}
+// no corner between (one in deep water is within reach).
+fun beside(map, a, b) { return level.steps(b.x, b.y, a.x, a.y) <= 1 and map->clear(a.x, a.y, b.x, b.y, "swim"); }
 
 // Fights one monster, by the rules the monsters fight by (tactics.nox):
 // moves, throws and blows, and what the hero takes care of first on any

@@ -20,6 +20,7 @@ import core.deeds;
 import core.numbers;
 import core.terrain;
 import core.rules;
+import core.uses;
 import rl;
 import math;
 
@@ -61,7 +62,8 @@ fun packed(game, item) {
   // What a use of it asks first: a cell to aim at ("cell"), a thing of
   // the pack to work on ("enchanting", "identify", "replacing"), or
   // nothing.
-  var asks = if kind.bolt != nil and not kind.around and lore->knows(item.key) {
+  // (One with no charge left is not aimed: used, it says so.)
+  var asks = if kind.bolt != nil and not kind.around and lore->knows(item.key) and uses.refusal(hero, item, nil) == nil {
     "cell"
   } else if item.key == "enchanting" or (item.key == "identify" and lore->knows("identify")) {
     item.key
@@ -341,36 +343,17 @@ class Percept {
     return nil;
   }
 
-  // The way the hero knows to x, y: there, or where no known way goes (a
-  // cell not seen yet, deep water, a chasm), to the cell the hero can get
-  // to that is nearest to it (the fewer steps of two as near), from where
-  // a step goes in; nil if that is where the hero stands.
+  // The way the hero takes when sent to x, y (actions.way); one that
+  // leads only through gas or fire is shown too, and the walk says why it
+  // is the player's to step. Nil where there is none.
   // (Kept while the cell, the hero and the turn stay the same.)
   fun way(self, game, x, y) {
-    var map = game.level;
     var hero = game.hero;
-    // To a cell it knows the way it would walk there (actions.way); one
-    // that leads only through gas or fire is shown too, and the walk
-    // says why it is the player's to step.
-    var known = actions.way(map, hero, x, y);
-    if known.path != nil or known.harm != nil { return known.path or known.harm; }
-    var at = "%(x) %(y) %(hero.x) %(hero.y) %(hero.turns) %(map.depth)";
-    if at == self.route.at { return self.route.path; }
-    var from = rl.dijkstra(map->knownWay(hero), [[hero.x, hero.y]]);
-    var best = [hero.x, hero.y];
-    var least = [math.max(math.abs(x - hero.x), math.abs(y - hero.y)), 0];
-    for cy in range(map.height) {
-      for cx in range(map.width) {
-        var steps = from->get(cx, cy);
-        if steps == nil or steps == math.inf or map.knownCost->get(cx, cy) == 0 or not map->known(cx, cy) { continue; }
-        var far = math.max(math.abs(x - cx), math.abs(y - cy));
-        if far < least[0] or (far == least[0] and steps < least[1]) {
-          least = [far, steps];
-          best = [cx, cy];
-        }
-      }
+    var at = "%(x) %(y) %(hero.x) %(hero.y) %(hero.turns) %(game.level.depth)";
+    if at != self.route.at {
+      var way = actions.way(game.level, hero, x, y);
+      self.route = [at = at, path = way.path or way.harm];
     }
-    self.route = [at = at, path = if best[0] == hero.x and best[1] == hero.y { nil } else { rl.path(map->knownWay(hero), hero.x, hero.y, best[0], best[1]) }];
     return self.route.path;
   }
 
@@ -565,7 +548,7 @@ class Percept {
       depth = map.depth, depths = game.depths, mood = map.mood, style = if hero == nil { nil } else { map->styleAt(hero.x, hero.y) },
       stairs = map.stairs != nil and map->known(map.stairs[0], map.stairs[1]), traps = found,
       // What it sounds like, and whether the hero stands on the stairs.
-      ambience = architect.MOODS[map.mood].ambience, onStairs = living and map->tile(hero.x, hero.y) == level.STAIRS
+      ambience = architect.MOODS[map.mood].ambience
     ];
     w.facts.near = if hero == nil { nil } else { near(map, hero) };
     w.facts.dreaming = hero != nil and hero->under("hallucinating");

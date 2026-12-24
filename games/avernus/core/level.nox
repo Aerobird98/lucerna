@@ -409,6 +409,11 @@ class Level {
     return self->passable(x, y) or (way != "walk" and tile == DEEP) or (way == "float" and tile == CHASM);
   }
 
+  // Whether no corner is in the way from a cell to one beside it: aslant, a
+  // step, a blow or a hand goes only where both cells beside the way are
+  // open. (The paths of rl.path keep to the same rule.)
+  fun clear(self, x, y, toX, toY, way) { return x == toX or y == toY or (self->open(toX, y, way) and self->open(x, toY, way)); }
+
   // The cost of walking as far as the hero knows, for how `actor` goes
   // now: one that floats goes over the chasms and deep water it knows as
   // well, but only where it gets to and on to dry ground from before its

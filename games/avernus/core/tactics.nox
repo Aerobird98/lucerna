@@ -22,7 +22,7 @@ fun next(game, path) { return if path != nil and #path > 0 and game->actorAt(pat
 fun throws(actor) { return actor.breed.throws; }
 
 // A step to the lowest free neighbour lower than here, or nil. The enemy's
-// cell counts as free: a step there is a blow. No cutting corners.
+// cell counts as free: a step there is a blow.
 fun downhill(game, actor, distances, enemy) {
   var map = game.level;
   var way = actor->way();
@@ -36,7 +36,7 @@ fun downhill(game, actor, distances, enemy) {
     var other = game->actorAt(x, y);
     // (An enemy in deep water is within reach from the shore.)
     var by = if other != nil and other == enemy and way == "walk" { "swim" } else { way };
-    if not map->open(x, y, by) or (x != actor.x and y != actor.y and not (map->open(x, actor.y, by) and map->open(actor.x, y, by))) { continue; }
+    if not map->open(x, y, by) or not map->clear(actor.x, actor.y, x, y, by) { continue; }
     if other != nil and other != enemy { continue; }
     // One of deep water keeps to it.
     if actor.breed.submerges and other != enemy and map->tile(x, y) != level.DEEP { continue; }
