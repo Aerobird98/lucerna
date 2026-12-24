@@ -9,6 +9,7 @@ What changed in Avernus after 0.199.0 is in [its own changelog](games/avernus/CH
 
 - The `voxel` module shows a level built of small cubes under the grid, from `.vox` models that move and in the level's light.
 - `--picture FILE.png` writes the last frame of a run as a picture.
+- `slide(dx, dy)` tells a game that a mouse or two fingers move what is under them, and the wheel, or two fingers apart, is the key `mouse_wheel_up`.
 
 ## 0.203.6 (2026-12-24)
 

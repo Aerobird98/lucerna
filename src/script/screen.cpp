@@ -147,7 +147,7 @@ int Script::screenOpen(NoxVM *vm, int argc) {
 }
 
 // screen.run([key = ..., update = ..., draw = ..., click = ..., hover = ...,
-// hold = ..., drag = ..., resize = ..., close = ..., back = ...,
+// hold = ..., drag = ..., slide = ..., resize = ..., close = ..., back = ...,
 // monkey = ...]): the
 // functions the engine calls.
 // Any of them may be left out.

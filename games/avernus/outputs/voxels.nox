@@ -7,11 +7,13 @@
 import math;
 import screen;
 import voxel;
+import outputs.eye;
 import outputs.forms;
 import outputs.happens;
 import outputs.looks;
 import outputs.passing;
 import outputs.poses;
+import outputs.settings;
 import outputs.wounds;
 
 fun fit(frame) {}  // (The picture has the shape it is drawn in.)
@@ -26,26 +28,48 @@ def WATER = "#3a78e0";
 def DREAM = "#a45ad0";
 def LIFT = 8;  // How many voxels one who floats is above the ground.
 
-var made = [nil];  // What the picture was last made of: [world, changes, width, height].
+var made = [nil];  // What the picture was last made of (see draw).
 var held = [=];    // On which cells is someone (forms.size), or an "item" alone.
 
-// How many cells of the grid a cell of the level is wide in a picture of
-// `width` by `height` of them: a voxel is as many whole pixels as leave a
-// dozen cells or so of the level in sight across it.
+// A voxel is as many whole pixels as leave a dozen cells or so of the level
+// in sight across the picture, or as many more or fewer as the player chose
+// (the setting "zoom").
 def SPAN = 32;  // Voxels along a cell: it is twice as many pixels wide as high.
 def ACROSS = 12;
 def DOWN = 14;
-fun wide(width, height) {
+def LEAST = 4;            // Cells in sight across it at the nearest.
+var suits = 2;            // The pixels of a voxel that leave as many as should be,
+var most = 2;             // and at the nearest.
+var wideness = 2 * SPAN;  // How many cells of the grid a cell of the level is wide.
+fun pixels() {
+  var own = settings.get("zoom");
+  return math.max(1, math.min(most, suits + if type(own) == "number" { math.floor(own) } else { 0 }));
+}
+// Finds them for a picture of so many cells of the grid.
+fun measure(width, height) {
   var display = screen.display();
   var cell = UNIT * math.max(1, math.min(display.width \ (screen.cols() * UNIT), display.height \ (screen.rows() * UNIT)));
-  var pixels = math.max(1, math.min(width * cell \ (2 * SPAN * ACROSS), height * cell \ (SPAN * DOWN)));
-  return pixels * 2 * SPAN / cell;
+  suits = math.max(1, math.min(width * cell \ (2 * SPAN * ACROSS), height * cell \ (SPAN * DOWN)));
+  most = math.max(1, width * cell \ (2 * SPAN * LEAST));
+  wideness = pixels() * 2 * SPAN / cell;
 }
+fun nearer(by) { settings.set("zoom", math.max(1, math.min(most, pixels() + by)) - suits); }
 
-// The cell of the level in the middle of the picture.
-fun eye(world) {
-  var hero = world.facts.hero;
-  return if hero == nil { [x = world.width \ 2, y = world.height \ 2] } else { hero };
+// The place of the level in the middle of the picture: where the eye is
+// (eye.nox), which goes with the hero as it steps.
+fun centre(world) {
+  var at = eye.at(world);
+  if not eye.away(world) {
+    var hero = poses.stands([kind = "hero", x = at.x, y = at.y]);
+    at = [x = hero[0], y = hero[1]];
+  }
+  return [x = math.max(0, math.min(world.width - 1, at.x)), y = math.max(0, math.min(world.height - 1, at.y))];
+}
+// What it shows is moved by so many cells of the grid, or parts of them: the
+// level lies aslant in it.
+fun slide(world, dx, dy) {
+  var at = centre(world);
+  eye.moves(world, at.x - (2 * dy + dx) / wideness, at.y - (2 * dy - dx) / wideness);
 }
 
 // From the level to the screen and back, as in the tile view.
@@ -54,15 +78,6 @@ fun onLevel(world, x, y) {
   var at = voxel.under(x, y);
   if at == nil or at[0] < 0 or at[1] < 0 or at[0] >= world.width or at[1] >= world.height { return nil; }
   return [x = at[0], y = at[1]];
-}
-// The cell itself, or the last on the way to it that is in the picture.
-fun within(world, x, y) {
-  var from = eye(world);
-  for voxel.shown(x, y) == nil and not (x == from.x and y == from.y) {
-    x -= math.sign(x - from.x);
-    y -= math.sign(y - from.y);
-  }
-  return [x = x, y = y];
 }
 // A cell stands out in a colour.
 fun mark(world, x, y, color) { voxel.mark(x, y, color); }
@@ -188,10 +203,9 @@ fun thing(world, one) {
   // (Whoever is off the floor does not wade.)
   if has(one, "floating") { rise = math.max(rise, if one.kind == "hero" { LIFT } else { 0 }); }
   rise -= wounds.sunk(one);
-  if one.seen != false { poses.sees(one); }
   var turn = poses.facing();
   if one.kind == "monster" {
-    var hero = eye(world);
+    var hero = eye.home(world);
     turn = if one.asleep { 1 } else { (poses.toward(hero.x - one.x, hero.y - one.y) + if one.fleeing { 2 } else { 0 }) % 4 };
   }
   var at = wounds.stands(one);
@@ -256,7 +270,7 @@ fun make(world) {
 // engine moves what moves by itself. `time` is the seconds gone by.
 fun draw(world, left, top, width, height, time) {
   if made[0] != world {
-    made = [world, nil, nil, nil];
+    made = [world, nil, nil, nil, nil, nil, nil];
     poses.forget();
     wounds.forget();
     passing.forget();
@@ -264,12 +278,17 @@ fun draw(world, left, top, width, height, time) {
   var steps = poses.goes(time);
   var bleeds = wounds.goes(time);
   var passes = passing.goes(time);
-  var at = eye(world);
-  voxel.show(left, top, width, height, at.x, at.y, wide(width, height));
-  if steps or bleeds or passes or made[1] != world.changes or made[2] != width or made[3] != height {
-    make(world);
-    made = [world, world.changes, width, height];
-  }
+  if made[1] != world.changes { for one in world.things { if one.kind != "item" and one.seen != false { poses.sees(one); } } }
+  // (By two voxels at a time, which are whole pixels both ways.)
+  var at = centre(world);
+  var whole = fun(value) { return math.round(value * SPAN / 2) * 2 / SPAN; };
+  measure(width, height);
+  var now = [world, world.changes, width, height, whole(at.x), whole(at.y), wideness];
+  voxel.show(left, top, width, height, now[4], now[5], wideness);
+  var changed = steps or bleeds or passes;
+  for i, one in now { if one != made[i] { changed = true; } }
+  if changed { make(world); }
+  made = now;
 }
 
-return [fit = fit, draw = draw, shown = shown, onLevel = onLevel, within = within, happens = happens.happens, mark = mark];
+return [fit = fit, draw = draw, centre = centre, slide = slide, nearer = nearer, shown = shown, onLevel = onLevel, happens = happens.happens, mark = mark];

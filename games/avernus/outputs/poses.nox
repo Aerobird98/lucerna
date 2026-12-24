@@ -1,15 +1,18 @@
 // What the figures of the voxel view do for a moment: a step or a blow. A
 // figure is on its cell at once, as the game moves by whole cells; the step
-// is made there, half a round of its walk, one foot after the other, and a
-// blow is one round of its strike. Only to be seen: no turn waits for it.
+// is made there, half a round of its walk, one foot after the other, as it
+// slides over from the cell it was on; and a blow is one round of its strike.
+// Only to be seen: no turn waits for it.
 
 import math;
 import voxel;
 import outputs.forms;
 
-def POSE = 0.05;     // Seconds a pose stays.
+def POSE = 0.05;     // Seconds a pose stays,
+def SLIDE = 0.15;    // and a step takes at the most.
 var turned = 1;      // Which way the hero last went or struck.
-var stood = [=];     // Where each figure was last seen: [x, y, foot], the foot it goes on with.
+var stood = [=];     // Where each figure was last seen: [x, y, foot, since], the foot it goes on with.
+var slides = [=];    // Who is still on the way there: [dx, dy, since, seconds], from its cell.
 var doing = [=];     // What each does now (see begin).
 var clock = 0;       // The seconds gone by.
 var struck = false;  // Whether someone struck since the last pose.
@@ -48,9 +51,12 @@ fun sees(one) {
   var from = stood[name];
   if from != nil and from[0] == one.x and from[1] == one.y { return; }
   var foot = if from == nil { 0 } else { 1 - from[2] };
-  stood[name] = [one.x, one.y, foot];
+  stood[name] = [one.x, one.y, foot, clock];
+  slides[name] = nil;
   if from == nil or math.max(math.abs(one.x - from[0]), math.abs(one.y - from[1])) != 1 { return; }
   if one.kind == "hero" { turned = toward(one.x - from[0], one.y - from[1]); }
+  // (The next step may come sooner than this one takes: it is over by then.)
+  slides[name] = [from[0] - one.x, from[1] - one.y, clock, math.min(SLIDE, clock - from[3])];
   var model = forms.figure(forms.looksOf(one), "move");
   var half = voxel.ticks(model) \ 2;
   var now = doing[name];
@@ -60,8 +66,9 @@ fun sees(one) {
 // any figure shows another than before.
 fun goes(time) {
   clock = time;
-  var changed = struck;
+  var changed = struck or #slides > 0;
   struck = false;
+  for name in slides->keys() { if clock - slides[name][2] >= slides[name][3] { slides[name] = nil; } }
   for name in doing->keys() {
     var act = doing[name];
     var pose = math.floor((clock - act.since) / POSE + 0.001);
@@ -70,6 +77,14 @@ fun goes(time) {
     act.pose = pose;
   }
   return changed;
+}
+// Where a figure is seen: on its cell, or on the way to it, by two voxels at
+// a time.
+fun stands(one) {
+  var slide = slides[named(one)];
+  if slide == nil or slide[3] <= 0 { return [one.x, one.y]; }
+  var left = math.ceil((1 - (clock - slide[2]) / slide[3]) * 16) / 16;
+  return [one.x + slide[0] * left, one.y + slide[1] * left];
 }
 // The model of a figure, the tick it is held at (of what it does, or as it
 // stands, with none) and what that is.
@@ -83,7 +98,8 @@ fun posed(one) {
 // Another world, with others in it.
 fun forget() {
   stood = [=];
+  slides = [=];
   doing = [=];
 }
 
-return [POSE = POSE, named = named, toward = toward, facing = facing, strikes = strikes, sees = sees, goes = goes, posed = posed, forget = forget];
+return [POSE = POSE, named = named, toward = toward, facing = facing, strikes = strikes, sees = sees, goes = goes, stands = stands, posed = posed, forget = forget];

@@ -296,9 +296,9 @@ void Painter::blit(const Sprite &sprite, const Placed &thing, const Shade &shade
     for (const Dot &dot : sprite.dots) {
         int x = left + dot.x;
         int y = top + dot.y;
-        if (x < 0 || y < 0 || x >= picture_.width || y >= picture_.height) continue;
+        if (x < 0 || y < 0 || x >= wide_ || y >= high_) continue;
         if (!stale_[place(y / kPatch * patchesWide_ + x / kPatch)]) continue;
-        std::size_t at = static_cast<std::size_t>(y) * picture_.width + x;
+        std::size_t at = static_cast<std::size_t>(y) * wide_ + x;
         std::int32_t depth = base + dot.depth;
         bool felt = thing.look == Look::kFelt;
         bool through = felt || (dot.matter & (kGlass | kCloud)) != 0;
@@ -371,7 +371,7 @@ void Painter::blit(const Sprite &sprite, const Placed &thing, const Shade &shade
             b = (b + mark->b * 230 / most) / 2;
         }
         std::uint32_t color = 0xff000000U | static_cast<std::uint32_t>(r << 16 | g << 8 | b);
-        (through ? film_ : picture_.pixels)[at] = color;
+        (through ? film_ : pixels_)[at] = color;
     }
 }
 
@@ -380,13 +380,72 @@ template <typename Visit>
 void Painter::eachRow(std::size_t patch, Visit visit) const {
     int left = static_cast<int>(patch) % patchesWide_ * kPatch;
     int top = static_cast<int>(patch) / patchesWide_ * kPatch;
-    int bottom = std::min(picture_.height, top + kPatch);
-    for (int y = top; y < bottom; y++) visit(static_cast<std::size_t>(y) * picture_.width + left, place(std::min(kPatch, picture_.width - left)));
+    for (int y = top; y < top + kPatch; y++) visit(static_cast<std::size_t>(y) * wide_ + left, std::size_t{kPatch});
+}
+
+std::vector<std::uint32_t> Picture::pixels() const {
+    std::vector<std::uint32_t> all;
+    all.reserve(static_cast<std::size_t>(width) * height);
+    for (int y = 0; y < height; y++) all.insert(all.end(), first + static_cast<std::ptrdiff_t>(y) * stride, first + static_cast<std::ptrdiff_t>(y) * stride + width);
+    return all;
+}
+
+Picture Painter::picture() const {
+    std::size_t first = static_cast<std::size_t>(top_ - firstY_ * kPatch) * wide_ + place(left_ - firstX_ * kPatch);
+    return {width_, height_, wide_, pixels_.data() + first};
+}
+
+// The picture is so wide and high and begins at `left`, `top` from the
+// level's corner: the patches that are in it still move along the canvas, and
+// the others are to be painted.
+void Painter::follow(int width, int height, int left, int top) {
+    auto patch = [](int at) { return (at - ((at % kPatch) + kPatch) % kPatch) / kPatch; };
+    int firstX = patch(left);
+    int firstY = patch(top);
+    // (One more than fits, and one for where the first begins before it.)
+    int patchesWide = width / kPatch + 2;
+    int patchesHigh = height / kPatch + 2;
+    left_ = left;
+    top_ = top;
+    width_ = width;
+    height_ = height;
+    int wide = patchesWide * kPatch;
+    int high = patchesHigh * kPatch;
+    if (wide == wide_ && high == high_ && firstX == firstX_ && firstY == firstY_) return;
+    std::vector<std::uint32_t> pixels(static_cast<std::size_t>(wide) * high, 0);
+    std::vector<std::uint64_t> patches(place(patchesWide * patchesHigh), 0);
+    int from = std::max(firstX, firstX_);
+    int to = std::min(firstX + patchesWide, firstX_ + patchesWide_);
+    for (int row = std::max(firstY, firstY_); from < to && row < std::min(firstY + patchesHigh, firstY_ + high_ / kPatch); row++) {
+        std::copy_n(patches_.begin() + ((row - firstY_) * patchesWide_ + from - firstX_), to - from, patches.begin() + ((row - firstY) * patchesWide + from - firstX));
+        for (int y = 0; y < kPatch; y++) {
+            std::copy_n(pixels_.begin() + static_cast<std::ptrdiff_t>((row - firstY_) * kPatch + y) * wide_ + (from - firstX_) * kPatch, (to - from) * kPatch,
+                        pixels.begin() + static_cast<std::ptrdiff_t>((row - firstY) * kPatch + y) * wide + (from - firstX) * kPatch);
+        }
+    }
+    pixels_ = std::move(pixels);
+    patches_ = std::move(patches);
+    patchesWide_ = patchesWide;
+    firstX_ = firstX;
+    firstY_ = firstY;
+    wide_ = wide;
+    high_ = high;
+    depth_.resize(pixels_.size());
+    veil_.resize(pixels_.size());
+    film_.resize(pixels_.size());
 }
 
 bool Painter::paint(const Scene &scene, int width, int height, int scale, long tick) {
-    bool anew = width != picture_.width || height != picture_.height || scale != scale_ || scene.set != set_;
-    if (scale != scale_ || scene.set != set_) sprites_.clear();
+    bool anew = scale != scale_ || scene.set != set_;
+    // Where the picture begins, from the far corner of the level's first cell.
+    int half = kCellVoxels * scale;
+    int left = static_cast<int>(std::lround((scene.eyeX - scene.eyeY) * half)) - width / 2;
+    int top = static_cast<int>(std::lround((scene.eyeX + scene.eyeY + 1) * half / 2)) - height / 2;
+    bool moved = anew || width != width_ || height != height_ || left != left_ || top != top_;
+    if (anew) {
+        sprites_.clear();
+        std::fill(patches_.begin(), patches_.end(), 0);
+    }
     scale_ = scale;
     set_ = scene.set;
     std::vector<int> frames;
@@ -398,22 +457,12 @@ bool Painter::paint(const Scene &scene, int width, int height, int scale, long t
         frames.push_back(scene.models[static_cast<std::size_t>(thing.model)].frameAt(at));
     }
     bool changed = anew || scene.changes != changes_;
-    if (!changed && frames == frames_ && scene.marks == marks_) return false;
+    if (!changed && !moved && frames == frames_ && scene.marks == marks_) return false;
     frames_ = std::move(frames);
     marks_ = scene.marks;
     if (changed) shade(scene);
     changes_ = scene.changes;
-    if (anew) {
-        picture_.width = width;
-        picture_.height = height;
-        std::size_t count = static_cast<std::size_t>(width) * height;
-        picture_.pixels.assign(count, 0);
-        depth_.assign(count, 0);
-        veil_.assign(count, 0);
-        film_.assign(count, 0);
-        patchesWide_ = (width + kPatch - 1) / kPatch;
-        patches_.assign(place(patchesWide_ * ((height + kPatch - 1) / kPatch)), 0);
-    }
+    follow(width, height, left, top);
 
     // What shows in the picture, and the sum of it all in every patch.
     struct Shown {
@@ -427,8 +476,8 @@ bool Painter::paint(const Scene &scene, int width, int height, int scale, long t
     std::vector<std::uint64_t> sums(patches_.size(), 1);
     // The patches a thing is on, each given to `visit` until that is true.
     auto anyPatch = [&](const Shown &one, auto visit) {
-        int right = std::min(width - 1, one.left + one.sprite->right) / kPatch;
-        int bottom = std::min(height - 1, one.top + one.sprite->bottom) / kPatch;
+        int right = std::min(wide_ - 1, one.left + one.sprite->right) / kPatch;
+        int bottom = std::min(high_ - 1, one.top + one.sprite->bottom) / kPatch;
         for (int row = std::max(0, one.top + one.sprite->top) / kPatch; row <= bottom; row++) {
             for (int column = std::max(0, one.left + one.sprite->left) / kPatch; column <= right; column++) {
                 if (visit(place(row * patchesWide_ + column))) return true;
@@ -436,24 +485,23 @@ bool Painter::paint(const Scene &scene, int width, int height, int scale, long t
         }
         return false;
     };
-    // Where the far corner of the eye's cell is.
-    int half = kCellVoxels * scale;
     for (std::size_t i = 0; i < scene.things.size(); i++) {
         const Placed &thing = scene.things[i];
-        double across = (thing.x - scene.eyeX) - (thing.y - scene.eyeY);
-        double down = (thing.x - scene.eyeX) + (thing.y - scene.eyeY) - 1;
-        int left = width / 2 + static_cast<int>(std::lround(across * half)) + (thing.dx - thing.dy) * scale;
-        int top = height / 2 + static_cast<int>(std::lround(down * half / 2)) + ((thing.dx + thing.dy) * scale >> 1) - thing.z * scale;
+        // From the level's corner, and on the canvas.
+        int fromX = (thing.x - thing.y) * half + (thing.dx - thing.dy) * scale;
+        int fromY = (thing.x + thing.y) * half / 2 + ((thing.dx + thing.dy) * scale >> 1) - thing.z * scale;
+        int x = fromX - firstX_ * kPatch;
+        int y = fromY - firstY_ * kPatch;
         const Sprite &body = sprite(scene, thing.model, frames_[i], thing.turn);
-        if (body.dots.empty() || left + body.right < 0 || left + body.left >= width || top + body.bottom < 0 || top + body.top >= height) continue;
+        if (body.dots.empty() || x + body.right < 0 || x + body.left >= wide_ || y + body.bottom < 0 || y + body.top >= high_) continue;
         const Color *mark = nullptr;
         for (const Mark &one : marks_) {
             if (one.x == thing.x && one.y == thing.y) mark = &one.color;
         }
         const Shade &shade = shades_[place((thing.y - cellsY_) * cellsWide_ + thing.x - cellsX_)];
-        shown.push_back({&thing, &body, &shade, mark, left, top});
+        shown.push_back({&thing, &body, &shade, mark, x, y});
         std::uint64_t sum = mixed(static_cast<std::uint64_t>(thing.model) << 32 | static_cast<std::uint32_t>(frames_[i]), static_cast<std::uint32_t>(thing.turn * 4 + static_cast<int>(thing.look)));
-        sum = mixed(sum, static_cast<std::uint64_t>(static_cast<std::uint32_t>(left)) << 32 | static_cast<std::uint32_t>(top));
+        sum = mixed(sum, static_cast<std::uint64_t>(static_cast<std::uint32_t>(fromX)) << 32 | static_cast<std::uint32_t>(fromY));
         sum = mixed(sum, static_cast<std::uint32_t>(thing.z));
         if (thing.look == Look::kLit) sum = mixed(sum, shade.sum);
         if (thing.tint) sum = mixed(sum, 1U << 25 | static_cast<std::uint32_t>(thing.tint->r << 16 | thing.tint->g << 8 | thing.tint->b));
@@ -472,12 +520,12 @@ bool Painter::paint(const Scene &scene, int width, int height, int scale, long t
         any = true;
         stale_[patch] = 1;
         eachRow(patch, [&](std::size_t at, std::size_t wide) {
-            std::fill_n(picture_.pixels.begin() + static_cast<std::ptrdiff_t>(at), wide, 0);
+            std::fill_n(pixels_.begin() + static_cast<std::ptrdiff_t>(at), wide, 0);
             std::fill_n(depth_.begin() + static_cast<std::ptrdiff_t>(at), wide, 0);
             std::fill_n(veil_.begin() + static_cast<std::ptrdiff_t>(at), wide, 0);
         });
     }
-    if (!any) return false;
+    if (!any) return moved;
     patches_ = std::move(sums);
     // From the last to the first, which is mostly from near to far: a dot
     // behind another then costs no more than a look at it.
@@ -496,7 +544,7 @@ bool Painter::paint(const Scene &scene, int width, int height, int scale, long t
 void Painter::veil(std::size_t at, std::size_t wide) {
     for (std::size_t i = at; i < at + wide; i++) {
         if (veil_[i] <= depth_[i]) continue;
-        std::uint32_t behind = picture_.pixels[i];
+        std::uint32_t behind = pixels_[i];
         std::uint32_t over = film_[i];
         std::uint32_t both = 0xff000000U;
         for (int shift = 0; shift < 24; shift += 8) {
@@ -504,7 +552,7 @@ void Painter::veil(std::size_t at, std::size_t wide) {
             std::uint32_t b = (over >> shift) & 0xff;
             both |= ((a * (256 - kVeil) + b * kVeil) >> 8) << shift;
         }
-        picture_.pixels[i] = both;
+        pixels_[i] = both;
     }
 }
 

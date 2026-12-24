@@ -130,6 +130,10 @@ class Script {
     bool leave();
     bool hold(int x, int y);
     bool drag(int fromX, int fromY, int x, int y);
+    // What is under the pointer is moved by so many cells: two fingers do
+    // that, and a mouse where the script takes it (slides).
+    bool slide(double x, double y);
+    bool slides() const { return callbacks_[kSlide] != nullptr; }
     // Where the grid is shown; a change calls the script's resize.
     bool setDisplay(const Display &display);
     // How the keyboard is laid out.
@@ -298,9 +302,9 @@ class Script {
    private:
     // The callbacks given to screen.run, each by its place in the names of
     // them (kCallbacks): the one list there is of them.
-    enum Callback { kKey, kUpdate, kDraw, kClick, kHover, kHold, kDrag, kResize, kClose, kBack, kMonkey, kCallbackCount };
+    enum Callback { kKey, kUpdate, kDraw, kClick, kHover, kHold, kDrag, kSlide, kResize, kClose, kBack, kMonkey, kCallbackCount };
     static constexpr const char *kCallbacks[kCallbackCount] = {"key",    "update", "draw",  "click", "hover", "hold",
-                                                               "drag",   "resize", "close", "back",  "monkey"};
+                                                               "drag",   "slide",  "resize", "close", "back", "monkey"};
     // What a callback is told: numbers, texts, and nothing (nil).
     using Told = std::variant<std::monostate, double, std::string_view>;
     // Calls a callback with what it is told. It does nothing once the

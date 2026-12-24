@@ -394,6 +394,7 @@ bool Script::hover(int x, int y) { return tell(kHover, {1.0 * x, 1.0 * y}); }
 bool Script::leave() { return tell(kHover, {std::monostate{}, std::monostate{}}); }
 bool Script::hold(int x, int y) { return tell(kHold, {1.0 * x, 1.0 * y}); }
 bool Script::drag(int fromX, int fromY, int x, int y) { return tell(kDrag, {1.0 * fromX, 1.0 * fromY, 1.0 * x, 1.0 * y}); }
+bool Script::slide(double x, double y) { return tell(kSlide, {x, y}); }
 
 bool Script::setDisplay(const Display &display) {
     if (display == display_) return true;

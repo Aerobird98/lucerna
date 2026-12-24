@@ -81,7 +81,8 @@ bool View::picture(const Scene &scene, double time) {
         underWidth_ = width;
         underHeight_ = height;
     }
-    SDL_UpdateTexture(under_, nullptr, painter_.picture().pixels.data(), width * 4);
+    Picture painted = painter_.picture();
+    SDL_UpdateTexture(under_, nullptr, painted.first, painted.stride * 4);
     return true;
 }
 
@@ -171,10 +172,14 @@ bool View::draw(const Grid &grid, const Animations &animations, const std::unord
 
 std::optional<std::pair<int, int>> View::cellAt(float x, float y) const {
     if (cellSize_ == 0) return std::nullopt;
-    float column = (x - left_) / cellSize_;
-    float row = (y - top_) / cellSize_;
+    auto [column, row] = placeAt(x, y);
     if (column < 0 || row < 0 || column >= cols_ || row >= rows_) return std::nullopt;
     return std::make_pair(static_cast<int>(column), static_cast<int>(row));
+}
+
+std::pair<double, double> View::placeAt(float x, float y) const {
+    double side = std::max(1, cellSize_);
+    return {(x - left_) / side, (y - top_) / side};
 }
 
 }  // namespace lucerna

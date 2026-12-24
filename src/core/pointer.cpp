@@ -1,10 +1,18 @@
 #include "pointer.hpp"
 
+#include <algorithm>
+#include <cmath>
 #include <cstdlib>
+#include <utility>
 
 namespace lucerna {
 
 namespace {
+
+// How much farther apart two fingers are to go for a turn of the wheel, and
+// how far apart they are at the least, in cells, to tell it.
+constexpr double kTurn = 1.3;
+constexpr double kApart = 2;
 
 PointerEvent event(PointerEvent::Kind kind, int x = 0, int y = 0, int fromX = 0, int fromY = 0,
                    const std::string &button = "") {
@@ -77,6 +85,39 @@ std::vector<PointerEvent> Pointer::tick(double seconds) {
         out.push_back(event(PointerEvent::Kind::Hold, pressed_.first, pressed_.second));
     }
     return out;
+}
+
+double Fingers::apart() const {
+    if (down_.size() != 2) return 0;
+    const auto &[x, y] = down_.begin()->second;
+    const auto &[toX, toY] = down_.rbegin()->second;
+    return std::max(kApart, std::hypot(toX - x, toY - y));
+}
+
+void Fingers::down(std::uint64_t finger, double x, double y) {
+    down_[finger] = {x, y};
+    if (down_.size() == 2) two_ = true;
+    from_ = apart();
+}
+
+Fingers::Done Fingers::move(std::uint64_t finger, double x, double y) {
+    Done done;
+    auto found = down_.find(finger);
+    if (found == down_.end()) return done;
+    auto [fromX, fromY] = std::exchange(found->second, {x, y});
+    if (down_.size() != 2) return done;
+    // The middle between them goes half as far as one of them.
+    done.x = (x - fromX) / 2;
+    done.y = (y - fromY) / 2;
+    for (double now = apart(); now >= from_ * kTurn; from_ *= kTurn) done.nearer++;
+    for (double now = apart(); now <= from_ / kTurn; from_ /= kTurn) done.nearer--;
+    return done;
+}
+
+void Fingers::up(std::uint64_t finger) {
+    down_.erase(finger);
+    if (down_.empty()) two_ = false;
+    from_ = apart();
 }
 
 }  // namespace lucerna

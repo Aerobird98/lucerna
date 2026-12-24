@@ -47,6 +47,8 @@ class View {
     void keepNext(std::string file) { keep_ = std::move(file); }
     // The cell under a point in render coordinates, if it is on the grid.
     std::optional<std::pair<int, int>> cellAt(float x, float y) const;
+    // The same place in cells and parts of them, on the grid or off it.
+    std::pair<double, double> placeAt(float x, float y) const;
 
     // Finds the room there is for the grid, in pixels; draw does it too.
     void measure();

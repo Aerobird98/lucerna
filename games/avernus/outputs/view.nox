@@ -7,6 +7,7 @@
 import math;
 import rl;
 import screen;
+import outputs.eye;
 import outputs.palette;
 import outputs.looks;
 import core.rules;
@@ -23,18 +24,31 @@ def RAINBOW = [palette.red2, palette.gold3, palette.yellow4, palette.green3, pal
 def flicker = rl.rng();
 def WAVES = [palette.blue1, palette.blue2, palette.blue3, palette.blue2];
 
-// The level cell at the top left of `width` by `height` cells of a world
-// (what the layout shows, if left out: see fit): the hero is in the
-// middle, but the view does not go past the level's edge. A world with no
-// hero shows its own middle.
+// The place in the middle of `width` by `height` cells of a world (what the
+// layout shows, if left out: see fit): where the eye is (eye.nox), but the
+// view does not go past the level's edge.
+fun centre(world, width = nil, height = nil) {
+  width = width or FRAME.width;
+  height = height or FRAME.height;
+  var at = eye.at(world);
+  return [
+    x = math.max(width \ 2, math.min(world.width - width + width \ 2, at.x)),
+    y = math.max(height \ 2, math.min(world.height - height + height \ 2, at.y))
+  ];
+}
+// What it shows is moved by so many cells of the screen, or parts of them.
+fun slide(world, dx, dy) {
+  var at = centre(world);
+  eye.moves(world, at.x - dx, at.y - dy);
+}
+// (A sign has one size.)
+fun nearer(by) {}
+// The level cell at the top left of it.
 fun camera(world, width = nil, height = nil) {
   width = width or FRAME.width;
   height = height or FRAME.height;
-  var hero = world.facts.hero or [x = world.width \ 2, y = world.height \ 2];
-  return [
-    x = math.max(0, math.min(world.width - width, hero.x - width \ 2)),
-    y = math.max(0, math.min(world.height - height, hero.y - height \ 2))
-  ];
+  var at = centre(world, width, height);
+  return [x = math.round(at.x) - width \ 2, y = math.round(at.y) - height \ 2];
 }
 // From the level to the screen and back: the cell of the screen a cell
 // of a world's level is shown on, nil when the view does not show it;
@@ -52,11 +66,6 @@ fun onLevel(world, x, y) {
   var ly = y - FRAME.top;
   if lx < 0 or ly < 0 or lx >= FRAME.width or ly >= FRAME.height { return nil; }
   return [x = lx + from.x, y = ly + from.y];
-}
-// The cell itself, or the nearest one the view shows.
-fun within(world, x, y) {
-  var from = camera(world);
-  return [x = math.max(from.x, math.min(from.x + FRAME.width - 1, x)), y = math.max(from.y, math.min(from.y + FRAME.height - 1, y))];
 }
 // Something happened (an event of the world): the signs of sights.nox alone
 // show it here.
@@ -164,4 +173,4 @@ fun draw(world, left, top, width, height, time) {
   screen.shade(left, top, width, height, [red = world->layer("red"), green = world->layer("green"), blue = world->layer("blue")], from.x, from.y, seen, DARK);
 }
 
-return [fit = fit, draw = draw, shown = shown, onLevel = onLevel, within = within, happens = happens, mark = mark];
+return [fit = fit, draw = draw, centre = centre, slide = slide, nearer = nearer, shown = shown, onLevel = onLevel, happens = happens, mark = mark];

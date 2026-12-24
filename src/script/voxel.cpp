@@ -203,27 +203,27 @@ int Script::voxelLight(NoxVM *vm, int argc) {
 
 // voxel.show(left, top, width, height, x, y, wide): the picture is in this
 // part of the grid until it is cleared or drawn over, the cell x, y of the
-// level in its middle and a cell of the level `wide` cells of the grid wide.
+// level (or a voxel beside its middle) in its middle and a cell of the level `wide` cells of the grid wide.
 int Script::voxelShow(NoxVM *vm, int) {
     static constexpr int kFar = 1 << 20;
     int left = within(vm, 1, 1000);
     int top = within(vm, 2, 1000);
     int width = within(vm, 3, 1000);
     int height = within(vm, 4, 1000);
-    int x = within(vm, 5, kFar);
-    int y = within(vm, 6, kFar);
+    // (The eye is over a voxel, never between two.)
+    auto [cellX, besideX] = beside(vm, 5, kFar);
+    auto [cellY, besideY] = beside(vm, 6, kFar);
     double zoom = nox_check_number(vm, 7);
     if (nox_has_error(vm)) return 0;
     if (!(zoom > 0 && zoom <= 1000)) return nox_error_kind(vm, "argument", "a cell of the level is wider than nothing");
     Script &script = of(vm);
     Scene &scene = script.scene_;
-    if (x != scene.eyeX || y != scene.eyeY) scene.changes++;
     scene.left = left;
     scene.top = top;
     scene.width = std::max(0, width);
     scene.height = std::max(0, height);
-    scene.eyeX = x;
-    scene.eyeY = y;
+    scene.eyeX = cellX + static_cast<double>(besideX) / kCellVoxels;
+    scene.eyeY = cellY + static_cast<double>(besideY) / kCellVoxels;
     scene.zoom = zoom;
     scene.marks.clear();
     script.grid_.open(left, top, width, height);

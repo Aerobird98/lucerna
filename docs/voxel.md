@@ -29,7 +29,7 @@ voxel.show(20, 0, 60, 34, hero.x, hero.y, 8);
 | `voxel.ticks(model)` | How many ticks a model moves for until it begins again, 1 for one that does not. |
 | `voxel.put(model, x, y, z?, turn?, look?, late?, still?)` | Stands a model on a cell of the level, its foot `z` voxels above the ground, turned by `turn` quarters from x to y. |
 | `voxel.light(light, dark?)` | The light on the cells, as [`rl.light`](rl.md) gives it, and the colour `dark` everything has where none falls. |
-| `voxel.show(left, top, width, height, x, y, wide)` | Shows the picture in this part of the grid, with the cell `x`, `y` in its middle. |
+| `voxel.show(left, top, width, height, x, y, wide)` | Shows the picture in this part of the grid, with the cell `x`, `y` in its middle (or a voxel beside it, by a fraction). |
 | `voxel.mark(x, y, colour)` | The ground of a cell takes a colour, until `show` is called again. |
 | `voxel.shown(x, y)` | The `[column, row]` of the grid over the middle of a cell of the level, `nil` outside the picture. |
 | `voxel.under(column, row)` | The cell of the level under one of the grid, `nil` outside the picture. |

@@ -3,7 +3,6 @@
 // the other choices. Whoever draws a level, or asks where a cell of it
 // shows, asks here (the Strategy pattern): both views answer the same calls.
 
-import screen;
 import outputs.settings;
 import outputs.view;
 import outputs.voxels;
@@ -11,16 +10,14 @@ import outputs.voxels;
 def VIEWS = [tiles = view, voxels = voxels];
 def ORDER = ["tiles", "voxels"];
 
-// Whether there is a choice: a phone has the first only.
-fun offered() { return screen.display().platform != "android"; }
 // The view chosen, by its name.
 fun chosen() {
   var name = settings.get("view");
-  return if name != nil and VIEWS[name] != nil and offered() { name } else { ORDER[0] };
+  return if name != nil and VIEWS[name] != nil { name } else { ORDER[0] };
 }
 fun following() { settings.set("view", ORDER[(ORDER->find(chosen()) + 1) % #ORDER]); }
 
 fun now() { return VIEWS[chosen()]; }
 fun fit(frame) { for name, one in VIEWS { one.fit(frame); } }
 
-return [now = now, fit = fit, chosen = chosen, offered = offered, following = following];
+return [now = now, fit = fit, chosen = chosen, following = following];

@@ -195,8 +195,11 @@ fun update(seconds) {
 layout.setDevice(if layout.arranged().touch { "touch" } else { "keys" });
 screen.run([
   key = fun(name) {
-    layout.setDevice(bindings.device(name));
-    screens.unpoint();
+    // (The wheel of a mouse is a press too.)
+    if bindings.device(name) != "mouse" {
+      layout.setDevice(bindings.device(name));
+      screens.unpoint();
+    }
     if widgets.kind(name) { return; }
     screens.key(name);
   },
@@ -210,6 +213,7 @@ screen.run([
   },
   hold = screens.hold,
   drag = screens.drag,
+  slide = screens.slide,
   // The screen has changed, as when a phone is turned: laid out again.
   resize = fun() {
     arrange(layout.arranged().name, false);

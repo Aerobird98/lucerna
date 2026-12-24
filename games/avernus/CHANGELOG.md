@@ -7,6 +7,8 @@ What changed up to 0.199.0 is in [Lucerna's changelog](../../CHANGELOG.md).
 ## 0.204.0 (2026-12-24)
 
 - The level can be shown built of voxels instead of signs, chosen in the menu or with F6: an experiment beside the tile view.
+- The map is moved with the mouse or two fingers, and follows the cursor that looks around or aims.
+- The wheel, two fingers, or `=` and `-` bring the voxels nearer or farther.
 
 ## 0.203.7 (2026-12-24)
 

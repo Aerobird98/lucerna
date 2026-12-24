@@ -4,6 +4,7 @@
 import screen;
 import voxel;
 import inputs.bindings;
+import math;
 import play.pointing;
 import play.screens;
 import play.session;
@@ -143,10 +144,8 @@ fun testALevelShows() {
     var cell = voxels.onLevel(world, at[0], at[1]);
     assert(cell.x == eye.x and cell.y == eye.y, "and %(cell) is there");
     voxels.mark(world, eye.x, eye.y, "#ff0000");
-    // Outside the picture no cell shows, and the last on the way is within.
+    // Outside the picture no cell shows.
     assert(voxels.shown(world, eye.x + 40, eye.y) == nil and voxels.onLevel(world, 5, 5) == nil);
-    var last = voxels.within(world, eye.x + 40, eye.y);
-    assert(last.x > eye.x and last.y == eye.y and voxels.shown(world, last.x, last.y) != nil);
     // Seen from elsewhere, dreaming and afloat.
     world.facts.dreaming = true;
     eye.x += 1;
@@ -192,7 +191,7 @@ fun testStepsAndBlowsAreMadeInPoses() {
     voxels.draw(world, 10, 0, 60, 34, time);
     return poses.posed(hero);
   };
-  assert(drawn(0)[0] == model("idle"));
+  assert(drawn(0)[0] == model("idle") and drawn(1)[0] == model("idle"));
   var first = [];
   for step in range(2) {
     hero.x += 1;
@@ -200,8 +199,12 @@ fun testStepsAndBlowsAreMadeInPoses() {
     var pose = drawn(0);
     assert(pose[0] == model("move"), "no step is made");
     first->push(pose[1]);
+    // It slides over from the cell it was on, a voxel at the least.
+    assert(poses.stands(hero)[0] == hero.x - 1, "it is there at once");
     assert(drawn(0.06)[1] == pose[1] + 1, "the step does not go on");
-    assert(drawn(1)[0] == model("idle"), "the step does not end");
+    var on = poses.stands(hero)[0];
+    assert(on > hero.x - 1 and on < hero.x and on * 16 == math.floor(on * 16), "it is at %(on)");
+    assert(drawn(1)[0] == model("idle") and poses.stands(hero)[0] == hero.x, "the step does not end");
   }
   assert(first[0] != first[1], "both steps are made with one foot");
   voxels.happens(world, "aims", [who = hero, x = hero.x, y = hero.y + 1]);
@@ -246,6 +249,61 @@ fun testAPressDoesTheSameInBothViews() {
   settings.set("view", nil);
   assert(#asked[0] == 26, "%(#asked[0]) presses: %(asked[0])");
   assert(asked[0]->join() == asked[1]->join(), "in tiles %(asked[0]), in voxels %(asked[1])");
+}
+
+// Both views look where the eye does: moved by hand what they show goes with
+// the hand, a cursor brings what it is on into sight, and both are back at the
+// hero in the end.
+fun testTheViewIsMoved() {
+  var frame = layout.lay("keys", 80, 34);
+  screen.open([cols = frame.cols, rows = frame.rows]);
+  for name in ["tiles", "voxels"] {
+    settings.set("view", name);
+    var played = session.Session();
+    played->begin(7);
+    screens.begin(played, sights.Sights(played->place()), [=], false);
+    var world = played->now();
+    var hero = world.facts.hero;
+    var view = views.now();
+    screens.draw(0, nil);
+    var before = view.shown(world, hero.x, hero.y);
+    // To the side where there is more of the level.
+    var way = if hero.x * 2 < world.width { -8 } else { 8 };
+    screens.slide(way, 0);
+    screens.draw(1, nil);
+    var after = view.shown(world, hero.x, hero.y);
+    assert(math.abs(after[0] - before[0] - way) <= 1 and after[1] == before[1], "in %(name) %(before) is moved to %(after)");
+    // Looking around from here, a cursor out of sight comes into it.
+    var far = [x = if way < 0 { world.width - 1 } else { 0 }, y = hero.y];
+    screens.show(pointing.look(played, far.x, far.y));
+    for frame in range(world.width) { screens.draw(1, nil); }
+    assert(view.shown(world, far.x, far.y) != nil and screens.front().x == far.x, "in %(name) the cursor is not seen");
+    screens.show(nil);
+    screens.draw(1, nil);
+    var last = view.shown(world, hero.x, hero.y);
+    assert(last[0] == before[0] and last[1] == before[1], "in %(name) the view is not back");
+  }
+  settings.set("view", nil);
+}
+
+// The voxels are seen nearer and farther, from as near as makes sense to as
+// far as there are whole pixels.
+fun testTheVoxelsAreSeenNearer() {
+  var world = play.unwatched(3, nil);
+  world->look();
+  var known = percept.Percept(world.level.width, world.level.height)->update(world);
+  var hero = known.facts.hero;
+  var apart = fun() {
+    voxels.draw(known, 0, 0, 80, 34, 0);
+    return voxels.shown(known, hero.x + 1, hero.y)[0] - voxels.shown(known, hero.x, hero.y)[0];
+  };
+  settings.set("zoom", nil);
+  var suits = apart();
+  for i in range(20) { voxels.nearer(1); }
+  var near = apart();
+  for i in range(20) { voxels.nearer(-1); }
+  assert(near > suits and apart() < near, "%(suits), nearer %(near), farther %(apart())");
+  settings.set("zoom", nil);
 }
 
 // Whatever flies has a model for every way it can go, and a bolt its tail.

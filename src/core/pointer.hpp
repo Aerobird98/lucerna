@@ -4,6 +4,8 @@
 // needs nothing of its own.
 #pragma once
 
+#include <cstdint>
+#include <map>
 #include <optional>
 #include <string>
 #include <utility>
@@ -49,6 +51,11 @@ class Pointer {
     // Time passed.
     std::vector<PointerEvent> tick(double seconds);
 
+    // Whether what is down has moved too far to click; and the press is
+    // over, with nothing come of it.
+    bool dragging() const { return state_ == State::Dragging; }
+    void drop() { state_ = State::Up; }
+
    private:
     enum class State { Up,
                        Pressed,
@@ -61,6 +68,30 @@ class Pointer {
     State state_ = State::Up;
     std::pair<int, int> pressed_{0, 0};
     double time_ = 0;
+};
+
+// What two fingers do together: moved, they slide what is under them, and
+// apart or together they bring it nearer or farther, as the wheel of a mouse
+// does. Places are in cells of the grid, and parts of them.
+class Fingers {
+   public:
+    struct Done {
+        double x = 0, y = 0;  // How far it slid.
+        int nearer = 0;       // How many turns of the wheel up, or down below 0.
+    };
+
+    void down(std::uint64_t finger, double x, double y);
+    Done move(std::uint64_t finger, double x, double y);
+    void up(std::uint64_t finger);
+    // Whether two are down, or were and one still is: it points at nothing.
+    bool two() const { return two_; }
+
+   private:
+    double apart() const;
+
+    std::map<std::uint64_t, std::pair<double, double>> down_;
+    bool two_ = false;
+    double from_ = 0;  // How far apart they were at the last turn.
 };
 
 }  // namespace lucerna

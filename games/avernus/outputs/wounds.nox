@@ -65,8 +65,9 @@ fun goes(time) {
 fun stands(one) {
   var hit = struck[poses.named(one)];
   var at = if hit == nil { -1 } else { after(hit[0]) };
-  if at < 0 or at >= #THROWN { return [one.x, one.y, false]; }
-  return [one.x + hit[1] * THROWN[at] * VOXEL, one.y + hit[2] * THROWN[at] * VOXEL, at < BLAZES];
+  var place = poses.stands(one);
+  if at < 0 or at >= #THROWN { return place .. [false]; }
+  return [place[0] + hit[1] * THROWN[at] * VOXEL, place[1] + hit[2] * THROWN[at] * VOXEL, at < BLAZES];
 }
 fun sunk(one) {
   for each in fallen { if each[1] == one { return SINKS[math.max(0, math.min(#SINKS - 1, after(each[0])))]; } }

@@ -584,6 +584,34 @@ static void testPointer() {
         CHECK(pointer.down(std::nullopt, "left").empty());
         CHECK(pointer.up(std::nullopt, "left", true).empty());
     }
+    {
+        // Dropped, a drag is none.
+        Pointer pointer;
+        pointer.down(at(3, 4), "left");
+        CHECK(!pointer.dragging());
+        pointer.move(at(8, 4));
+        CHECK(pointer.dragging());
+        pointer.drop();
+        CHECK(!pointer.dragging() && pointer.up(at(8, 4), "left", false).empty());
+    }
+    {
+        // One finger slides nothing, two what is between them; farther
+        // apart they are turns of the wheel.
+        Fingers fingers;
+        fingers.down(1, 10, 10);
+        CHECK(!fingers.two() && fingers.move(1, 12, 10).x == 0);
+        fingers.down(2, 22, 10);
+        CHECK(fingers.two());
+        Fingers::Done done = fingers.move(1, 12, 14);
+        CHECK(done.x == 0 && done.y == 2 && done.nearer == 0);
+        CHECK(fingers.move(2, 32, 14).nearer == 2);
+        CHECK(fingers.move(2, 21, 14).nearer == -2);
+        // The one that is left points at nothing until it is up too.
+        fingers.up(1);
+        CHECK(fingers.two() && fingers.move(2, 40, 14).x == 0);
+        fingers.up(2);
+        CHECK(!fingers.two());
+    }
 }
 
 static void testPad() {
@@ -1161,7 +1189,7 @@ constexpr double kFrame = 1.0 / 60;
 // A script test is name.nox, run as a game's main script. Then the engine
 // runs one frame (update with 1/60 of a second, draw) and, for each line
 // of name.keys if there is one, gives the script that key ("click x y
-// button", "hover x y", "leave", "hold x y" and "drag fromX fromY x y" are
+// button", "hover x y", "leave", "hold x y", "drag fromX fromY x y" and "slide x y" are
 // the mouse or a finger, "display width height density touch platform" is
 // where the grid is shown) and runs another frame. Afterwards:
 //   - name.grid, if present, must equal the glyphs of the grid;
@@ -1247,12 +1275,12 @@ static void testVoxels(const fs::path &folder) {
     scene.changes = 1;
     Painter painter;
     CHECK(painter.paint(scene, 160, 80, 1, 0));
-    CHECK(painter.picture().width == 160 && painter.picture().pixels.size() == 160 * 80);
+    CHECK(painter.picture().width == 160 && painter.picture().pixels().size() == 160 * 80);
     // Every pixel is of a voxel, brightest on the top, or of nothing: a cube
     // of 4 has 4 by 4 tops and as many of each side, and no gaps.
     auto painted = [&] {
         std::map<std::uint32_t, int> count;
-        for (std::uint32_t pixel : painter.picture().pixels) count[pixel]++;
+        for (std::uint32_t pixel : painter.picture().pixels()) count[pixel]++;
         count.erase(0);
         return count;
     };
@@ -1292,12 +1320,12 @@ static void testVoxels(const fs::path &folder) {
     scene.light.clear();
     scene.changes++;
     CHECK(painter.paint(scene, 160, 80, 1, 0) && painted() == small);
-    std::vector<std::uint32_t> before = painter.picture().pixels;
+    std::vector<std::uint32_t> before = painter.picture().pixels();
     scene.things[0].dx = 4;
     scene.changes++;
     CHECK(painter.paint(scene, 160, 80, 1, 0) && painted() == small);
     std::size_t moved = 0;
-    for (std::size_t i = 0; i < before.size(); i++) moved += before[i] != 0 && painter.picture().pixels[i + 2 * 160 + 4] == before[i];
+    for (std::size_t i = 0; i < before.size(); i++) moved += before[i] != 0 && painter.picture().pixels()[i + 2 * 160 + 4] == before[i];
     CHECK(static_cast<int>(moved) == pixels);
     scene.things[0].dx = 0;
     scene.things[0].look = Look::kStruck;
@@ -1333,14 +1361,16 @@ static void testVoxels(const fs::path &folder) {
         if (roll(3) == 0) one.dx = roll(32) - 16;
         if (roll(3) == 0) one.x = roll(8) - 2;
         if (roll(5) == 0) scene.light[static_cast<std::size_t>(roll(36))] = {1.0F, 0.2F, 0.1F};
-        if (roll(9) == 0) scene.eyeX = roll(4);
+        if (roll(3) == 0) scene.eyeX = roll(128) / 32.0;
+        if (roll(9) == 0) scene.eyeY = roll(6);
         scene.changes++;
         painter.paint(scene, 170, 90, 1, step / 4);
         Painter fresh;
         fresh.paint(scene, 170, 90, 1, step / 4);
-        CHECK(painter.picture().pixels == fresh.picture().pixels);
+        CHECK(painter.picture().pixels() == fresh.picture().pixels());
     }
     scene.eyeX = 2;
+    scene.eyeY = 3;
 
     // Every cell of the level in the picture is found again from where it shows,
     // and reaches into it.
