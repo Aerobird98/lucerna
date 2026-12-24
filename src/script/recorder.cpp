@@ -67,7 +67,7 @@ void Recorder::put(const std::string &line) {
 
 void Recorder::give(const std::string &line) {
     if (file_ == nullptr) return;
-    if (line.rfind("frame ", 0) == 0) {
+    if (tape::isFrame(line)) {
         if (line == frame_) {
             frames_++;
         } else {

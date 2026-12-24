@@ -15,17 +15,10 @@ constexpr char kAlphabet[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwx
 // The most lines a tape is read into, about 10 hours of frames at 60 a
 // second: a proof that says it holds more (a run of frames a billion long)
 // is broken, and the memory it would take is not asked for.
-constexpr long kMostLines = 1L << 21;
+constexpr std::size_t kMostLines = std::size_t{1} << 21;
 // And the most bytes a run of frames is read into: that many lines as
 // frames are written, and no more for a run of a frame written long.
-constexpr size_t kMostRun = static_cast<size_t>(kMostLines) * 16;
-
-// A frame's line as tape::frame writes it, `frame SECONDS`: those in a row
-// are one line of a proof, `frame SECONDS xCOUNT`. Any other line stays as
-// it is, so that what is read is written back the same.
-bool plainFrame(std::string_view line) {
-    return line.rfind("frame ", 0) == 0 && line.find(' ', 6) == std::string_view::npos;
-}
+constexpr std::size_t kMostRun = kMostLines * 16;
 
 std::string unescaped(std::string_view text) {
     std::string out;
@@ -39,6 +32,39 @@ std::string unescaped(std::string_view text) {
         }
     }
     return out;
+}
+
+// A line of what a run began from, read into the proof; what is wrong with
+// it, or nothing.
+std::string readHead(std::string_view word, std::string_view rest, Proof &proof) {
+    if (word == "version") {
+        proof.version = rest;
+    } else if (word == "game") {
+        proof.game = rest;
+    } else if (word == "entropy") {
+        auto [at, failure] = std::from_chars(rest.data(), rest.data() + rest.size(), proof.entropy);
+        if (failure != std::errc{}) return "the entropy is no number";
+    } else if (word == "file") {
+        size_t gap = rest.find(' ');
+        std::optional<std::string> bytes =
+            gap == std::string_view::npos ? std::optional<std::string>("") : fromBase64(rest.substr(gap + 1));
+        if (!bytes) return "the file is not base64";
+        proof.files.emplace_back(std::string(rest.substr(0, gap)), std::move(*bytes));
+    } else {
+        return "\"" + std::string(word) + "\" is not part of a proof";
+    }
+    return {};
+}
+
+// A line of the tape, as often as it was given; what is wrong with it, or
+// nothing.
+std::string readTaped(std::string_view line, std::vector<std::string> &tape) {
+    tape::Run run = tape::run(line);
+    if (run.count > 1 && (tape.size() + run.count > kMostLines || run.count > kMostRun / (run.line.size() + 1))) {
+        return "the tape is longer than a proof can be";
+    }
+    tape.insert(tape.end(), run.count, std::string(run.line));
+    return {};
 }
 
 }  // namespace
@@ -117,7 +143,7 @@ std::string Proof::write() const {
     out += "tape\n";
     for (size_t i = 0; i < tape.size();) {
         size_t same = i + 1;
-        if (plainFrame(tape[i])) {
+        if (tape::isFrame(tape[i])) {
             while (same < tape.size() && tape[same] == tape[i]) same++;
         }
         out += tape::times(tape[i], same - i) + "\n";
@@ -146,68 +172,24 @@ std::optional<Proof> Proof::read(std::string_view text, std::string &why) {
             header = true;
             continue;
         }
-        if (taped && line.rfind("error ", 0) == 0) {
-            proof.error = unescaped(line.substr(6));  // A box ends with it (Recorder::proof).
-            continue;
-        }
-        if (taped && line.rfind("report ", 0) == 0) {
-            proof.report = unescaped(line.substr(7));
-            continue;
-        }
-        if (taped) {
-            size_t times = line.rfind(" x");
-            long count = 0;
-            bool run = times != std::string_view::npos && plainFrame(line.substr(0, times));
-            if (run) {
-                const char *end = line.data() + line.size();
-                std::from_chars_result read = std::from_chars(line.data() + times + 2, end, count);
-                run = read.ec == std::errc{} && read.ptr == end && count > 0;
-            }
-            if (run) {
-                // A line ends without its \r, so the frame of a run does too.
-                std::string_view base = line.substr(0, times);
-                while (!base.empty() && base.back() == '\r') base.remove_suffix(1);
-                if (count > kMostLines - static_cast<long>(proof.tape.size()) ||
-                    static_cast<size_t>(count) > kMostRun / (base.size() + 1)) {
-                    why = "line " + std::to_string(number) + ": the tape is longer than a proof can be";
-                    return std::nullopt;
-                }
-                for (long i = 0; i < count; i++) proof.tape.emplace_back(base);
-            } else {
-                proof.tape.emplace_back(line);
-            }
-            continue;
-        }
         size_t space = line.find(' ');
         std::string_view word = line.substr(0, space);
         std::string_view rest = space == std::string_view::npos ? std::string_view{} : line.substr(space + 1);
-        if (word == "version") {
-            proof.version = rest;
-        } else if (word == "game") {
-            proof.game = rest;
-        } else if (word == "entropy") {
-            auto [at, failure] = std::from_chars(rest.data(), rest.data() + rest.size(), proof.entropy);
-            if (failure != std::errc{}) {
-                why = "line " + std::to_string(number) + ": the entropy is no number";
-                return std::nullopt;
-            }
-        } else if (word == "file") {
-            size_t gap = rest.find(' ');
-            std::optional<std::string> bytes =
-                gap == std::string_view::npos ? std::optional<std::string>("") : fromBase64(rest.substr(gap + 1));
-            if (!bytes) {
-                why = "line " + std::to_string(number) + ": the file is not base64";
-                return std::nullopt;
-            }
-            proof.files.emplace_back(std::string(rest.substr(0, gap)), std::move(*bytes));
-        } else if (word == "error") {
+        std::string problem;
+        // A box ends with its error, after the tape (Recorder::proof).
+        if (word == "error") {
             proof.error = unescaped(rest);
         } else if (word == "report") {
             proof.report = unescaped(rest);
+        } else if (taped) {
+            problem = readTaped(line, proof.tape);
         } else if (word == "tape") {
             taped = true;
         } else {
-            why = "line " + std::to_string(number) + ": \"" + std::string(word) + "\" is not part of a proof";
+            problem = readHead(word, rest, proof);
+        }
+        if (!problem.empty()) {
+            why = "line " + std::to_string(number) + ": " + problem;
             return std::nullopt;
         }
     }
