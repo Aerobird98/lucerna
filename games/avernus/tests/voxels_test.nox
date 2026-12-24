@@ -1,6 +1,8 @@
 // Whatever the content names has a model in the voxel view (forms.nox): a
 // thing added to the content with none fails here. All that is missing is
 // told at once, for whoever makes the models.
+import math;
+import inputs.bindings;
 import outputs.forms;
 import outputs.voxels;
 import outputs.views;
@@ -103,6 +105,12 @@ fun testALevelShows() {
     assert(at[0] == 40 and at[1] == 17, "the hero shows at %(at)");
     var cell = voxels.onLevel(world, at[0], at[1]);
     assert(cell.x == eye.x and cell.y == eye.y, "and %(cell) is there");
+    // A step on the screen goes that way on it, whichever of the eight.
+    for command, step in bindings.WAYS {
+      var to = voxels.way(step[0], step[1]);
+      var there = voxels.shown(world, eye.x + to[0], eye.y + to[1]);
+      assert(math.sign(there[0] - at[0]) == step[0] and math.sign(there[1] - at[1]) == step[1], "%(command) goes to %(there) from %(at)");
+    }
     voxels.mark(world, eye.x, eye.y, "#ff0000");
     // Outside the picture no cell shows, and the last on the way is within.
     assert(voxels.shown(world, eye.x + 40, eye.y) == nil and voxels.onLevel(world, 5, 5) == nil);

@@ -43,6 +43,7 @@ A model is a file under the name of its thing, so a new thing brings a file and 
 `voxels_test.nox` fails when a thing of the content has no model.
 `outputs/voxels.nox` says what depends on what is around:
 
+- a step goes by the screen, so up is up there, though the level stands on its corner;
 - a wall shows its faces where the ground beside it is open;
 - a wall before open ground is cut low, so that it hides nobody;
 - moss, reeds and foam gather along the edge of a floor by what is beside it.

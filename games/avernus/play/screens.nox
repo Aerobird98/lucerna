@@ -46,6 +46,13 @@ fun commandOf(name, where) {
   return if name->find(widgets.DO) == 0 { name[#widgets.DO:] } else { bindings.command(name, where) };
 }
 
+// The step of a command that walks, on the level: up is up on the screen,
+// however the view turns the level. Nil for any other command.
+fun wayOf(command) {
+  var step = bindings.WAYS[command];
+  return if step == nil { nil } else { views.now().way(step[0], step[1]) };
+}
+
 // The controls of a replay (see session.nox), by their command.
 fun replayDo(command) {
   match command {
@@ -297,7 +304,7 @@ def SCREENS = [
     menu = nil;
   }, draw = fun(at) { ui.seed(menu, shape.cols, shape.rows); }],
   target = [list = false, key = fun(name) { return; }, command = fun(command) {
-    var move = bindings.WAYS[command];
+    var move = wayOf(command);
     if move != nil {
       menu.x = math.max(0, math.min(now().width - 1, menu.x + move[0]));
       menu.y = math.max(0, math.min(now().height - 1, menu.y + move[1]));
@@ -642,14 +649,14 @@ fun mapKey(name) {
     return;
   }
   var command = commandOf(name, "map");
-  var move = bindings.WAYS[command];
+  var move = wayOf(command);
   if move != nil {
     send("walk", [move[0], move[1], false]);
     return;
   }
   // Shift and a direction runs that way.
   if command == nil and name->find("shift+") == 0 {
-    var run = bindings.WAYS[commandOf(name[6:], "map")];
+    var run = wayOf(commandOf(name[6:], "map"));
     if run != nil and (run[0] != 0 or run[1] != 0) { send("run", [run[0], run[1]]); }
     return;
   }

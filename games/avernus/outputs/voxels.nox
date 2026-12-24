@@ -59,6 +59,9 @@ fun within(world, x, y) {
   }
   return [x = x, y = y];
 }
+// The step on the level that is a step (dx, dy) on the screen: the level
+// stands on its corner there, an eighth of a turn from how it is kept.
+fun way(dx, dy) { return [math.sign(dx + dy), math.sign(dy - dx)]; }
 // A cell stands out in a colour.
 fun mark(world, x, y, color) { voxel.mark(x, y, color); }
 
@@ -193,4 +196,4 @@ fun draw(world, left, top, width, height, beat) {
   voxel.show(left, top, width, height, at.x, at.y, wide(width, height));
 }
 
-return [fit = fit, draw = draw, shown = shown, onLevel = onLevel, within = within, mark = mark];
+return [fit = fit, draw = draw, shown = shown, onLevel = onLevel, within = within, way = way, mark = mark];
