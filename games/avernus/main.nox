@@ -15,7 +15,6 @@ import inputs.bindings;
 import store;
 import json;
 import play.sim;
-import core.rules;
 import outputs.sounds;
 import core.texts;
 import play.session;
@@ -26,9 +25,7 @@ import play.screens;
 import debug;
 
 // The screen, as the layout in use has it (see layout.INPUTS and arrange).
-def shape = layout.FRAME;  // How the screen is laid out (set by arrange).
-// What the play gives: the game and the hero, and what both sides name.
-def THROW_RANGE = rules.combat.throwRange;
+def shape = layout.FRAME;       // How the screen is laid out (set by arrange).
 def UNIT = 8;                   // Pixels of a cell of the sheet.
 def SIM = "avernus.sim";        // Asks for games played unwatched (see sim.nox),
 def REPORT = "avernus.report";  // and what came of them.
@@ -177,9 +174,9 @@ fun update(seconds) {
   var quiet = state.restoring or apart or screens.ended();
   sounds.ambience(if quiet { nil } else { current->now().facts.place.ambience });
   // And what is near the hero, over it.
-  sounds.near(if quiet or state.over or state.won { nil } else { current->now() });
-  // And the music of the screens that have one.
-  // and, for who chose it, of the dungeon by its depth.
+  sounds.near(if quiet or state.ended { nil } else { current->now() });
+  // And the music of the screens that have one, and, for who chose it, of
+  // the dungeon by its depth.
   if screens.ended() {
     sounds.music(if state.won { "win" } else { "death" }, false);
   } else if apart {
@@ -218,9 +215,6 @@ screen.run([
     arrange(layout.arranged().name, false);
     current->look();
   },
-  // The game is left, or its scripts are loaded again (F5, or a script
-  // changed): saved, and told whether a game was being played, which
-  // then goes on at once (see the title above).
   // The editor's Step Back: the game as it was before the hero's last
   // action (see Session.back); the debugger stops when it is there.
   back = fun() {
@@ -228,6 +222,9 @@ screen.run([
     screens.show(nil);
     return true;
   },
+  // The game is left, or its scripts are loaded again (F5, or a script
+  // changed): saved, and told whether a game was being played, which
+  // then goes on at once (see the title above).
   close = fun() {
     current->save();
     return [playing = screens.playing()];

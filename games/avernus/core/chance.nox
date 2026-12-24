@@ -13,4 +13,7 @@ fun pick(dice, kinds, weigh = fun(key, kind) { return kind.frequency; }) {
   return dice->weighted(weights);
 }
 
-return [pick = pick];
+// A whole number of a range [least, most], each as likely.
+fun within(dice, span) { return dice->int(span[0], span[1]); }
+
+return [pick = pick, within = within];

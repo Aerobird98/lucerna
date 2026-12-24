@@ -1,6 +1,7 @@
 // A whole game: the same for the same seed, made again by its recorded
 // actions (which is how a saved game is loaded), and the rules of what
 // befalls whom.
+import core.senses;
 import core.play;
 import core.player;
 import core.items;
@@ -17,7 +18,7 @@ import core.texts;
 // Plays a game unwatched for so many frames, or to its end.
 fun played(game, frames) {
   for i in range(frames) {
-    if game.over or game.won { break; }
+    if game->ended() { break; }
     if game.hero.pilot == nil { game->auto(); }
     game->step(10, true);
   }
@@ -150,7 +151,7 @@ fun testLightningRunsThroughWater() {
 fun testLightningSetsOffSwampGas() {
   var game = play.unwatched(3, nil);
   var hero = game.hero;
-  var i = terrain.index(game.level, hero.x, hero.y);
+  var i = game.level->index(hero.x, hero.y);
   terrain.release(game, "methane", hero.x, hero.y, 100);
   assert(game.level.gas[i] != nil, "no gas let out");
   terrain.spark(game, hero.x, hero.y, true);
@@ -171,12 +172,12 @@ fun testAnEelUnderWaterIsNotSeenNorReached() {
   var game = play.unwatched(3, nil);
   var hero = game.hero;
   var under = eel(game, "eel");
-  assert(not game->sees(under), "seen under the water");
+  assert(not senses.sees(game, under), "seen under the water");
   assert(#game->flight(hero, hero.x + 3, hero.y).hits == 0, "a throw met it");
   actions.Walk(1, 0)->perform(game, hero);
   assert(under.hp == under.maxHp, "a blow reached it");
   actions.Attack(hero)->perform(game, under);
-  assert(not under.submerged and game->sees(under), "it did not come up to bite");
+  assert(not under.submerged and senses.sees(game, under), "it did not come up to bite");
 }
 
 fun testLightningDoesNoHarmToAnElectricEel() {
@@ -196,7 +197,7 @@ fun testABlastBreaksBarrelsAndHurlsWhomItHits() {
   terrain.release(game, "methane", hero.x - 1, hero.y, 2);
   terrain.release(game, "methane", hero.x, hero.y, 2);
   var x = hero.x;
-  terrain.explode(game, terrain.index(map, hero.x - 1, hero.y));
+  terrain.explode(game, map->index(hero.x - 1, hero.y));
   assert(hero.x == x + 1, "not hurled: %(hero.x - x)");
   assert(map->tile(x + 1, hero.y) != level.BARREL, "the barrel stands");
 }
@@ -206,7 +207,7 @@ fun testFireMakesSporesFlareUp() {
   var hero = game.hero;
   var map = game.level;
   map->setTile(hero.x + 1, hero.y, level.FLOOR);
-  var i = terrain.index(map, hero.x + 1, hero.y);
+  var i = map->index(hero.x + 1, hero.y);
   terrain.release(game, "spores", hero.x + 1, hero.y, 5);
   terrain.ignite(game, hero.x, hero.y);
   terrain.burn(game);

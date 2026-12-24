@@ -1,6 +1,7 @@
 // How to fight, the same for everyone: the monsters (monsters.nox) and the
 // hero's autopilot (autopilot.Fight) choose by these rules, each with its
 // own dice (a monster rolls the game's, the hero's autopilot its whims).
+import core.senses;
 import math;
 import rl;
 import core.actions;
@@ -173,7 +174,7 @@ fun ashore(game, actor) {
 // its light; turns back one that is not running yet. What only takes the
 // actor away is always of use.
 fun usedToSlip(game, actor, enemy, item) {
-  if item.kind.around { return if not enemy->under(item.kind.gives) and game->beholds(actor, enemy) { actions.Use(item) } else { nil }; }
+  if item.kind.around { return if not enemy->under(item.kind.gives) and senses.beholds(game, actor, enemy) { actions.Use(item) } else { nil }; }
   if item.kind.bolt == nil { return actions.Use(item); }
   var gap = fun(x, y) { return level.steps(enemy.x, enemy.y, x, y); };
   if items.BOLTS[item.kind.bolt].blinks {

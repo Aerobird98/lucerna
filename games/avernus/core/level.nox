@@ -245,7 +245,7 @@ class Level {
   var dark;           // 1 where a darkness lies that swallows most of the
                       // light of whoever stands in it (machines.nox).
   var lights = [];    // [x, y, radius, colour], for rl.light.
-  var gas = [=];      // By cell index (y * width + x): [kind, volume].
+  var gas = [=];      // By cell (see index): [kind, volume].
   var fire = [=];     // By cell index: turns left to burn.
   var vents = [];     // [x, y] of every vent.
   var chests = [];    // [x, y] wherever a chest was put, open by now or not,
@@ -290,6 +290,11 @@ class Level {
     self.dark = rl.field(width, height, 0);
   }
 
+  // The index a cell is kept by in what only some cells have (gas, fire,
+  // traps, marks, stains), and the cell of an index.
+  fun index(self, x, y) { return y * self.width + x; }
+  fun cell(self, i) { return [i % self.width, i \ self.width]; }
+
   // The tiles and the rooms dug, and the fields as they have them.
   fun dug(self, tiles, rooms) {
     self.tiles = tiles;
@@ -319,7 +324,7 @@ class Level {
   // shows on bare floor.
   fun mark(self, x, y) {
     if self.tiles->get(x, y) != FLOOR { return nil; }
-    var key = self.marks[y * self.width + x];
+    var key = self.marks[self->index(x, y)];
     return if key == nil { nil } else { DECOR[key] };
   }
   // Blood on a cell: it stays where one walks dry with nothing under
@@ -327,12 +332,12 @@ class Level {
   // It is the hero's or another's (`own`), shed in a turn of the hero's;
   // water over it and fire wash it off (setTile, terrain.nox).
   fun stain(self, x, y, own, turn) {
-    if holds(self.tiles->get(x, y)) { self.stains[y * self.width + x] = [own, turn]; }
+    if holds(self.tiles->get(x, y)) { self.stains[self->index(x, y)] = [own, turn]; }
   }
-  fun stained(self, x, y) { return self.stains[y * self.width + x] != nil; }
+  fun stained(self, x, y) { return self.stains[self->index(x, y)] != nil; }
   // The blood on a cell, [own, turn], or nil.
-  fun blood(self, x, y) { return self.stains[y * self.width + x]; }
-  fun clean(self, x, y) { self.stains[y * self.width + x] = nil; }
+  fun blood(self, x, y) { return self.stains[self->index(x, y)]; }
+  fun clean(self, x, y) { self.stains[self->index(x, y)] = nil; }
 
   // The cell of the pod that heals nearest to x, y by the steps a cost
   // field gives, no more than rules.terrain.podReach off; nil with none.
@@ -363,7 +368,7 @@ class Level {
   fun setTile(self, x, y, tile) {
     self.tiles->set(x, y, tile);
     self.version += 1;
-    if not holds(tile) { self.stains[y * self.width + x] = nil; }
+    if not holds(tile) { self.stains[self->index(x, y)] = nil; }
     if tile == VENT { self.vents->push([x, y]); }
     if tile == CHEST or tile == LOCKED_CHEST { self.chests->push([x, y]); }
     if tile == BARREL { self.barrels->push([x, y]); }
