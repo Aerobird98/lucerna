@@ -1,6 +1,7 @@
 // The moves (moves.nox): learned by watching, taken into use and out of
 // it in a few places, and made at a cell.
 import core.play;
+import core.items;
 import core.monsters;
 import core.moves;
 import core.level;
@@ -132,4 +133,69 @@ fun testAHurlingBlow() {
   map->setTile(x + 2, hero.y, level.CHASM);
   for blow in range(100) { if not troll.away { moves.hit(game, hero, troll); } }
   assert(troll.away, "the blow does not hurl over the edge");
+}
+
+// A thief takes a thing that is not in use, and runs with it.
+fun testAThiefTakesWhatIsNotInUse() {
+  var g = game();
+  var hero = g.hero;
+  hero.backpack = [];
+  var thief = monsters.Monster(monsters.BREEDS.thief, hero.x + 1, hero.y);
+  g->add(thief);
+  for blow in range(100) { moves.hit(g, thief, hero); }
+  assert(not thief.loot, "it stole nothing at all");
+  var sword = g->give(hero, items.Item("sword"));
+  hero.weapon = sword;
+  g->give(hero, items.Item("healing"));
+  for blow in range(100) { if not thief.loot { moves.hit(g, thief, hero); } }
+  assert(thief.loot and #hero.backpack == 1 and hero.backpack[0] == sword, "not the loose thing was stolen");
+}
+
+// A move that helps goes to the nearest friend in sight that lacks what it
+// gives, and one that mends only to one badly hurt.
+fun testAFriendIsHelped() {
+  var g = game();
+  var hero = g.hero;
+  var near = jackal(g, "howl");
+  var far = monsters.Monster(monsters.BREEDS.jackal, hero.x - 2, hero.y + 2);
+  var shaman = monsters.Monster(monsters.BREEDS.jackal, hero.x + 2, hero.y + 2);
+  for one in [far, shaman] { g->add(one); }
+  for one in g.monsters { one.asleep = false; }
+  shaman.slots = ["mend"];
+  g->look();
+  var chosen = fun() {
+    for i in range(50) {
+      var action = moves.choose(g, shaman, hero, g.dice);
+      if action != nil { return action; }
+    }
+  };
+  assert(chosen() == nil, "it mends one that is whole");
+  far.hp = 1;
+  var action = chosen();
+  assert(action.x == far.x and action.y == far.y, "it does not mend the one that is hurt");
+  assert(action->perform(g, shaman).ok and far->under("mending") and not near->under("mending"), "it is not mended");
+  assert(chosen() == nil, "it mends one that mends");
+}
+
+// Every move that is aimed is made at a cell it reaches: a bolt cast, a
+// cloud let out, a staff overcharged with no charge of it spent.
+fun testEveryAimedMoveIsMade() {
+  for key, move in moves.MOVES {
+    if move.aim != "far" or move.shoots { continue; }
+    var g = game();
+    var hero = g.hero;
+    var one = monsters.Monster(monsters.BREEDS.goblin, hero.x + 2, hero.y);
+    one.slots = [key];
+    one.lore = g.lore->mind(one.breed.knows, one.breed.learns.items);
+    g->add(one);
+    g->look();
+    var staff = nil;
+    if move.staff { staff = g->give(one, items.Item("firestaff")); }
+    var charges = if staff == nil { 0 } else { staff.charges };
+    var made = moves.Make(key, hero.x, hero.y)->perform(g, one);
+    assert(made.ok, "%(key) is not made");
+    assert(not moves.ready(one, key), "%(key) is ready at once");
+    if staff != nil { assert(staff.charges == charges, "a charge was spent"); }
+    if move.gas != nil { assert(g.level.gas[hero.y * g.level.width + hero.x].kind == move.gas, "no cloud of %(key)"); }
+  }
 }

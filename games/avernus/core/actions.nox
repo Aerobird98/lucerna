@@ -310,7 +310,7 @@ class Walk {
     var dry = from != level.DEEP;
     actor.x = x;
     actor.y = y;
-    if floats and (tile == level.DEEP or tile == level.CHASM) {
+    if floats and level.hollow(tile) {
       game->happen("hovers", actor, [over = tile]);
       // Out from the edge, the hero is told where it floats.
       if actor->heroic() and dry and from != level.CHASM { game->say(if tile == level.CHASM { "message.float.chasm" } else { "message.float.water" }); }

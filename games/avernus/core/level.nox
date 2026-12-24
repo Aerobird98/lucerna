@@ -210,6 +210,9 @@ fun priced(cost, cells, price) {
   return own;
 }
 
+// Tiles one that floats is out over, and comes down into when it stops.
+fun hollow(tile) { return tile == DEEP or tile == CHASM; }
+
 // The cells around one, row by row, out to `reach` steps; the cell
 // itself among them, unless `own` is false.
 fun around(x, y, reach, own = true) {
@@ -377,7 +380,7 @@ class Level {
     if self.cost->get(x, y) != cost { self.walking += 1; }
     self.cost->set(x, y, cost);
     self.swum->set(x, y, if tile == DEEP { rules.levels.swum } else { cost });
-    self.flown->set(x, y, if tile == DEEP or tile == CHASM { 1 } else { cost });
+    self.flown->set(x, y, if hollow(tile) { 1 } else { cost });
     self.opaque->set(x, y, if solid(tile) or tile == DOOR { 1 } else { 0 });
     // A secret door found: the hero may walk there now.
     if self->known(x, y) { self.knownCost->set(x, y, if solid(tile) { 0 } else { cost }); }
@@ -408,17 +411,23 @@ class Level {
 
   // The cost of walking as far as the hero knows, for how `actor` goes
   // now: one that floats goes over the chasms and deep water it knows as
-  // well, those it gets to while it still floats (the autopilot does not
-  // come down over them: see Played.action).
+  // well, but only where it gets to and on to dry ground from before its
+  // floating ends.
   fun knownWay(self, actor) {
     var left = actor->left("floating");
     if left <= 1 { return self.knownCost; }
-    var cost = self.knownCost->copy();
-    for at in around(actor.x, actor.y, math.min(left - 1, self.width)) {
-      var tile = self->tile(at[0], at[1]);
-      if (tile == DEEP or tile == CHASM) and self->known(at[0], at[1]) { cost->set(at[0], at[1], 1); }
+    var over = [];
+    var dry = [];
+    for at in around(actor.x, actor.y, math.min(left, self.width)) {
+      if not self->known(at[0], at[1]) { continue; }
+      if hollow(self->tile(at[0], at[1])) { over->push(at); } else if self.knownCost->get(at[0], at[1]) != 0 { dry->push(at); }
     }
-    return cost;
+    if #over == 0 { return self.knownCost; }
+    var cost = priced(self.knownCost, over, 1);
+    var out = rl.dijkstra(cost, [[actor.x, actor.y]]);
+    var back = rl.dijkstra(cost, dry);
+    var safe = for at in over { if out->get(at[0], at[1]) + back->get(at[0], at[1]) <= left { at } };
+    return priced(self.knownCost, safe, 1);
   }
 
   // What a step costs one that goes `way` (Actor.way).
@@ -459,7 +468,7 @@ class Level {
 }
 
 return [
-  SIDES = SIDES, STEPS = STEPS, steps = steps, inside = inside, middle = middle, within = within, priced = priced, around = around,
+  SIDES = SIDES, STEPS = STEPS, steps = steps, inside = inside, middle = middle, within = within, priced = priced, hollow = hollow, around = around,
   WALL = WALL, FLOOR = FLOOR, DOOR = DOOR, OPEN_DOOR = OPEN_DOOR, STAIRS = STAIRS, SECRET_DOOR = SECRET_DOOR,
   BRIDGE = BRIDGE, STONES = STONES, WEB = WEB, CHAIR = CHAIR, BLOODWORT = BLOODWORT, GILLWORT = GILLWORT, FLOATCAP = FLOATCAP, PUFFBALL = PUFFBALL, HEMLOCK = HEMLOCK, SHADEWORT = SHADEWORT, GLOWCAP = GLOWCAP, NETTLE = NETTLE, SLEEPCAP = SLEEPCAP, SWIFTROOT = SWIFTROOT, LEADROOT = LEADROOT,
   TORCH = TORCH, FUNGUS = FUNGUS, GRASS = GRASS, VENT = VENT, LOCKED = LOCKED, ALTAR = ALTAR, CAGE = CAGE, BARRICADE = BARRICADE, WATER = WATER, DEEP = DEEP, CHASM = CHASM, SHRUB = SHRUB, TRAP = TRAP, BARREL = BARREL, BROKEN = BROKEN, CHEST = CHEST, LOCKED_CHEST = LOCKED_CHEST, OPEN_CHEST = OPEN_CHEST, STATUE = STATUE, TABLE = TABLE,

@@ -299,6 +299,10 @@ fun testThePilotFloatsOnlyWhereItGetsAcross() {
   stats.afflict(hero, "floating", 3);
   var path = rl.path(map->knownWay(hero), hero.x, hero.y, 11, 5);
   assert(path == nil or #path == 0, "a way across in 3 turns");
+  // Open is only what it gets back from as well: no way leads to a step
+  // that strands it, which the pilot would ask for and refuse forever.
+  assert(map->knownWay(hero)->get(6, 5) == 1 and not game->strands(hero, 1, 0), "it would not go out and back");
+  assert(map->knownWay(hero)->get(7, 5) == 0, "it would go out too far");
   stats.afflict(hero, "floating", 30);
   path = rl.path(map->knownWay(hero), hero.x, hero.y, 11, 5);
   assert(path != nil and #path == 6, "no way across in 30 turns");

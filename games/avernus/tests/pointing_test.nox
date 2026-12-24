@@ -106,6 +106,55 @@ fun testAMonsterIsFoughtFromItsSheet() {
   assert(screens.front() == nil and sent(played)->join() == "fight", "it is not fought");
 }
 
+// A move ready in its place that needs a cell is aimed first, at the nearest
+// foe; one that needs none, or an empty place, is asked for at once.
+fun testAMoveInItsPlaceIsAimedOrMade() {
+  var played = table();
+  var game = played.game;
+  var hero = game.hero;
+  for dx in range(1, 4) { game.level->setTile(hero.x + dx, hero.y, level.FLOOR); }
+  game.monsters = [];
+  game->add(monsters.Monster(monsters.BREEDS.rat, hero.x + 3, hero.y));
+  hero.moves = ["firebolt", "howl"];
+  hero.slots = ["firebolt", "howl"];
+  game->look();
+  played->look();
+  played->offer();
+  var places = [=];
+  for one in played->now().facts.moves.all { places[one.key] = one.slot; }
+  var aiming = pointing.useMove(played, places.firebolt);
+  assert(aiming.move == "firebolt" and aiming.x == hero.x + 3 and #sent(played) == 0, "it is not aimed at the rat");
+  assert(pointing.throwAt(played, aiming, aiming.x, aiming.y) and sent(played)->join() == "move", "it is not made");
+  assert(pointing.useMove(played, 99) == nil and sent(played)->join() == "move", "an empty place is aimed");
+  var looking = pointing.look(played, hero.x, hero.y);
+  assert(looking.look and looking.x == hero.x and looking.next == 0, "it does not look around");
+  // What is thrown at the hero's own cell is still aimed.
+  assert(not pointing.throwAt(played, [slot = 0], hero.x, hero.y) and sent(played)->join() == "throw", "it is not thrown");
+}
+
+// A click farther away is a fight with who is there, or a walk.
+fun testAClickFartherAwayIsAFightOrAWalk() {
+  var played = table();
+  var game = played.game;
+  var hero = game.hero;
+  for dx in range(1, 4) { game.level->setTile(hero.x + dx, hero.y, level.FLOOR); }
+  game.monsters = [];
+  var rat = monsters.Monster(monsters.BREEDS.rat, hero.x + 3, hero.y);
+  game->add(rat);
+  game->look();
+  played->look();
+  played->offer();
+  pointing.go(played, rat.x, rat.y);
+  assert(sent(played)->join() == "fight", "no fight");
+  pointing.go(played, hero.x + 2, hero.y);
+  assert(sent(played)->join() == "travel", "no walk");
+  // While the hero goes by itself, any click only stops it.
+  played.game->auto();
+  played->offer();
+  pointing.go(played, rat.x, rat.y);
+  assert(sent(played)->join() == "stop", "it is not stopped");
+}
+
 // A trap found shows its sign in the tile view.
 fun testATrapFoundIsSeen() {
   var played = table();

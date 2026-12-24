@@ -4,6 +4,11 @@ What changed in Avernus in each version of Lucerna, newest first.
 The game has the engine's version ([CONTRIBUTING.md](../../CONTRIBUTING.md#version-numbers)).
 What changed up to 0.199.0 is in [Lucerna's changelog](../../CHANGELOG.md).
 
+## 0.206.0 (2026-12-24)
+
+- Each level has about one more pack of monsters: of 160 games played unwatched, 80 are won and 80 lost, where 101 were won before.
+- The autopilot no longer stands still for good at the edge of a chasm it cannot float across.
+
 ## 0.205.4 (2026-12-24)
 
 - The voxel view is quicker: a step or a blow no longer lays the whole level anew.
