@@ -4,9 +4,9 @@
 #include <cmath>
 #include <optional>
 
-#include "../core/rl.hpp"
 #include "../core/utf8.hpp"
 #include "../font/tiles.hpp"
+#include "args.hpp"
 #include "nox.h"
 #include "rl.hpp"
 
@@ -18,19 +18,12 @@ namespace {
 // number 0xRRGGBB. Reports an error and gives nothing for anything else.
 std::optional<Color> colorArg(NoxVM *vm, int arg, int argc) {
     if (arg > argc || nox_is_nil(vm, arg)) return std::nullopt;
-    if (nox_is_number(vm, arg)) {
-        double value = nox_to_number(vm, arg);
-        if (value >= 0 && value <= 0xffffff && value == std::floor(value)) {
-            return Color::fromHex(static_cast<std::uint32_t>(value));
-        }
-    } else if (nox_is_string(vm, arg)) {
-        size_t length = 0;
-        const char *text = nox_to_string(vm, arg, &length);
-        if (auto color = Color::parse(std::string_view(text, length))) return color;
+    std::optional<Color> color = colorAt(vm, arg);
+    if (!color) {
+        nox_error_kind(vm, "argument", "argument %d is not a colour: give \"#rrggbb\", \"#rgb\" or a number 0xrrggbb",
+                       arg);
     }
-    nox_error_kind(vm, "argument", "argument %d is not a colour: give \"#rrggbb\", \"#rgb\" or a number 0xrrggbb",
-                   arg);
-    return std::nullopt;
+    return color;
 }
 
 // A glyph argument: a string of one character, or its code point.
@@ -39,46 +32,11 @@ char32_t glyphArg(NoxVM *vm, int arg) {
         double value = nox_to_number(vm, arg);
         if (value >= 0 && value <= 0x10ffff && value == std::floor(value)) return static_cast<char32_t>(value);
     } else if (nox_is_string(vm, arg)) {
-        size_t length = 0;
-        const char *text = nox_to_string(vm, arg, &length);
-        std::u32string glyphs = decodeUtf8(std::string_view(text, length));
+        std::u32string glyphs = decodeUtf8(textAt(vm, arg));
         if (glyphs.size() == 1) return glyphs[0];
     }
     nox_error_kind(vm, "argument", "argument %d is not one character", arg);
     return U' ';
-}
-
-// An integer field of the options map at [index], or [fallback].
-int intField(NoxVM *vm, int index, const char *name, int fallback, int min, int max) {
-    NoxType type = nox_get_field(vm, index, name);
-    int value = fallback;
-    if (type == NOX_TYPE_NUMBER) {
-        double number = nox_to_number(vm, -1);
-        if (number >= min && number <= max && number == std::floor(number)) {
-            value = static_cast<int>(number);
-        } else {
-            nox_error_kind(vm, "argument", "%s must be a whole number from %d to %d", name, min, max);
-        }
-    } else if (type != NOX_TYPE_NIL) {
-        nox_error_kind(vm, "argument", "%s must be a number", name);
-    }
-    nox_pop(vm, 1);
-    return value;
-}
-
-// Its text field [name], if it is there.
-std::optional<std::string> stringField(NoxVM *vm, int index, const char *name) {
-    std::optional<std::string> value;
-    NoxType type = nox_get_field(vm, index, name);
-    if (type == NOX_TYPE_STRING) {
-        size_t length = 0;
-        const char *text = nox_to_string(vm, -1, &length);
-        value.emplace(text, length);
-    } else if (type != NOX_TYPE_NIL) {
-        nox_error_kind(vm, "argument", "%s must be a string", name);
-    }
-    nox_pop(vm, 1);
-    return value;
 }
 
 }  // namespace
@@ -123,9 +81,9 @@ int Script::screenOpen(NoxVM *vm, int argc) {
     ScreenConfig config;
     if (argc >= 1 && !nox_is_nil(vm, 1)) {
         if (!nox_is_map(vm, 1)) return nox_error_kind(vm, "argument", "screen.open takes a map of options");
-        config.cols = intField(vm, 1, "cols", config.cols, 1, 1000);
-        config.rows = intField(vm, 1, "rows", config.rows, 1, 1000);
-        config.scale = intField(vm, 1, "scale", config.scale, 1, 16);
+        numberOption(vm, 1, "cols", config.cols, 1, 1000);
+        numberOption(vm, 1, "rows", config.rows, 1, 1000);
+        numberOption(vm, 1, "scale", config.scale, 1, 16);
         // Whether the window follows the grid, and the fewest cells it may
         // be made to hold: [cols, rows].
         NoxType follows = nox_get_field(vm, 1, "window");
@@ -156,7 +114,7 @@ int Script::screenOpen(NoxVM *vm, int argc) {
         if (nox_has_error(vm)) return 0;
         // A PNG file beside the main script.
         auto picture = [&](const char *option, std::string &out) {
-            std::optional<std::string> name = stringField(vm, 1, option);
+            std::optional<std::string> name = textOption(vm, 1, option);
             if (!name) return;
             std::filesystem::path path = script.root_ / *name;
             std::string bytes;
@@ -175,14 +133,14 @@ int Script::screenOpen(NoxVM *vm, int argc) {
         if (nox_has_error(vm)) return 0;
         picture("tiles", config.tiles);
         if (nox_has_error(vm)) return 0;
-        config.tileSize = intField(vm, 1, "tile", 0, 1, 256);
+        numberOption(vm, 1, "tile", config.tileSize, 1, 256);
         if (nox_has_error(vm)) return 0;
         picture("sheet", config.sheet);
         if (nox_has_error(vm)) return 0;
         if (!config.sheet.empty() && (!config.font.empty() || !config.tiles.empty())) {
             return nox_error_kind(vm, "argument", "a sheet has the font and the tiles: give no font or tiles with it");
         }
-        config.title = stringField(vm, 1, "title").value_or(config.title);
+        config.title = textOption(vm, 1, "title").value_or(config.title);
         if (nox_has_error(vm)) return 0;
     }
     script.config_ = config;
@@ -363,13 +321,12 @@ int Script::screenPut(NoxVM *vm, int argc) {
 int Script::screenPrint(NoxVM *vm, int argc) {
     int x = nox_check_integer(vm, 1);
     int y = nox_check_integer(vm, 2);
-    size_t length = 0;
-    const char *text = nox_check_string(vm, 3, &length);
+    std::string_view text = textArg(vm, 3);
     std::optional<Color> fg = colorArg(vm, 4, argc);
     std::optional<Color> bg = colorArg(vm, 5, argc);
     if (nox_has_error(vm)) return 0;
     Script &script = of(vm);
-    std::u32string decoded = decodeUtf8(std::string_view(text, length));
+    std::u32string decoded = decodeUtf8(text);
     if (script.strict_ && drawnWrong(vm, script.drawn().print(x, y, decoded, bg.has_value()))) return 0;
     int written = script.grid_.print(x, y, decoded, fg, bg);
     nox_push_number(vm, written);

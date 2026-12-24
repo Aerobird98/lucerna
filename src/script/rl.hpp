@@ -1,11 +1,11 @@
-// The `rl` module: the roguelike algorithms of src/core/rl.hpp for scripts.
+// The `rl` module: the roguelike algorithms of src/core for scripts.
 #pragma once
+
+#include "../core/cells.hpp"
 
 struct NoxVM;
 
 namespace lucerna {
-
-class Field;
 
 // The field at [index] of the stack, if a field is there.
 Field *toField(NoxVM *vm, int index);

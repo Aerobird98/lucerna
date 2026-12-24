@@ -108,13 +108,7 @@ fun wary(map, hero) {
 // plays for the player, the autopilot, takes that step where it must.)
 fun heedful(map, hero) {
   var cost = wary(map, hero);
-  var shut = [];
-  for y in range(map.height) {
-    for x in range(map.width) {
-      if cost->get(x, y) == level.SHUNNED { shut->push([x, y]); }
-    }
-  }
-  return level.priced(cost, shut, 0);
+  return level.priced(cost, cost->cells(level.SHUNNED), 0);
 }
 
 // Whether a cell is one such a walk does not step on.
@@ -299,10 +293,7 @@ fun pod(game, actor) {
   map->setTile(x, y, level.FLOOR);
   game->happen("pod", actor, [herb = herb.key, pod = level.TILES[herb.pod].key]);
   game->told(actor, "message.herb.burst", [herb = texts.name(herb)]);
-  for other in game.heroes .. game.monsters {
-    if not other->alive() or level.steps(x, y, other.x, other.y) > 1 { continue; }
-    game->befall(other, herb);
-  }
+  game->near(x, y, 1, fun(other) { game->befall(other, herb); });
   if herb.gas != nil { release(game, herb.gas, x, y, herb.volume); }
 }
 
@@ -555,7 +546,7 @@ fun conduct(game, caster, x, y, bolt, wait, struck) {
       if other != nil and not (other in struck) {
         struck->push(other);
         if other != caster { shocked += 1; }
-        if other != game.hero { other->hurt(game, 0, caster); }
+        other->hurt(game, 0, caster);  // It notices.
         game->harm(caster, other, bolt);
       }
       for at in level.around(cell[0], cell[1], 1) {
@@ -588,13 +579,11 @@ fun discharge(game, actor, x, y, wait) {
   var struck = [];
   game->happen("flashes", actor, [cells = level.around(x, y, 1), bolt = bolt.key, wait = wait]);
   spark(game, x, y, true);
-  for other in game.heroes .. game.monsters {
-    if other->alive() and level.steps(x, y, other.x, other.y) <= 1 {
-      struck->push(other);
-      if actor != nil and other != game.hero { other->hurt(game, 0, actor); }
-      game->harm(actor, other, bolt);
-    }
-  }
+  game->near(x, y, 1, fun(other) {
+    struck->push(other);
+    if actor != nil { other->hurt(game, 0, actor); }  // It notices.
+    game->harm(actor, other, bolt);
+  });
   conduct(game, actor, x, y, bolt, wait, struck);
 }
 

@@ -3,6 +3,7 @@
 // holds, light and sight, saving and the record that plays it again).
 // main.nox makes a game of this and puts it on the screen; nothing here
 // reads a key or draws.
+import core.architect;
 import math;
 import rl;
 import turn;
@@ -55,6 +56,9 @@ def SPILL = rules.terrain.spill;        // How much gas a potion lets out.
 // to a module goes here too; the round-trip test finds one left out.
 def TABLES = [
   "actions.READS" = actions.READS,
+  "architect.MARKS" = architect.MARKS,
+  "architect.MOODS" = architect.MOODS,
+  "architect.STYLES" = architect.STYLES,
   "effects.EFFECTS" = effects.EFFECTS,
   "events.COUNTS" = events.COUNTS,
   "items.BOLTS" = items.BOLTS,
@@ -66,11 +70,8 @@ def TABLES = [
   "items.WOODS" = items.WOODS,
   "level.DECOR" = level.DECOR,
   "level.HERBS" = level.HERBS,
-  "level.MARKS" = level.MARKS,
-  "level.MOODS" = level.MOODS,
   "level.SIDES" = level.SIDES,
   "level.STEPS" = level.STEPS,
-  "level.STYLES" = level.STYLES,
   "level.TILES" = level.TILES,
   "magic.PREFIXES" = magic.PREFIXES,
   "magic.SUFFIXES" = magic.SUFFIXES,
@@ -279,13 +280,13 @@ class Game {
     self->happen("level", nil, [depth = depth]);
     if self.hero != nil { self.arrived["%(depth)"] = self.hero.turns; }
     // (A game to try things out may name the mood of its first level.)
-    var mood = if self.level == nil and self.start != nil and type(self.start.mood) == "string" and level.MOODS[self.start.mood] != nil {
+    var mood = if self.level == nil and self.start != nil and type(self.start.mood) == "string" and architect.MOODS[self.start.mood] != nil {
       self.start.mood
     } else {
-      level.moodFor(self.dice, depth, depth == DEPTHS, if self.level != nil { self.level.mood } else { nil })
+      architect.moodFor(self.dice, depth, depth == DEPTHS, if self.level != nil { self.level.mood } else { nil })
     };
     self->happen("mood", nil, [mood = mood]);
-    self.level = level.Level(depth, LEVEL_WIDTH, LEVEL_HEIGHT, self.dice, depth == DEPTHS, mood);
+    self.level = architect.build(depth, LEVEL_WIDTH, LEVEL_HEIGHT, self.dice, depth == DEPTHS, mood);
     // Whoever held the old loop holds the new one (see play/session.nox).
     var old = self.loop;
     if old != nil { old->stop(); }
@@ -931,7 +932,8 @@ class Game {
   // The way something thrown or cast from an actor at a cell goes: straight,
   // no farther than THROW_RANGE, and not past a wall or a closed door. It
   // stops at the first actor in the way, unless it goes through them.
-  // Gives the cells it passes and the actors it meets.
+  // Gives the cells it passes and the actors it meets, and the first of
+  // them (`hit`), if any.
   // reach: no farther than this, if not nil.
   fun flight(self, actor, x, y, through = false, reach = nil) {
     var most = reach or THROW_RANGE;
@@ -948,130 +950,15 @@ class Game {
         if not through { break; }
       }
     }
-    return [path = path, hits = hits];
+    return [path = path, hits = hits, hit = if #hits > 0 { hits[0] } else { nil }];
   }
 
-  // A bolt cast (see items.BOLTS) at a cell, or, with none, at the nearest
-  // enemy in sight, or anywhere: it flies, leaves what it leaves on its
-  // way, strikes whom it meets, and then bursts or leaps on.
-  fun bolt(self, actor, bolt, target) {
-    var at = self->boltEnd(actor, bolt, target);
-    var flight = self->flight(actor, at[0], at[1], bolt.pierces == true, bolt.reach);
-    if #flight.path > 0 { self->happen("flies", nil, [path = flight.path, bolt = bolt.key, wait = 0]); }
-    self->boltTrail(actor, bolt, flight.path);
-    // A blink harms no one: it only takes its caster along.
-    if bolt.blinks {
-      self->blink(actor, at);
-      return;
-    }
-    var wait = FLIGHT * #flight.path;
-    var struck = [];
-    for hit in flight.hits {
-      var victim = self->boltMeets(actor, hit);
-      struck->push(victim);
-      // (What bursts strikes it with the others, below.)
-      if bolt.blast == nil { self->strike(actor, victim, bolt, wait); }
-    }
-    // It bursts where it ends, or on whoever turned it back.
-    if bolt.blast != nil and #flight.path > 0 {
-      self->boltBursts(actor, bolt, if #struck > 0 { [struck[0].x, struck[0].y] } else { flight.path[-1] }, wait);
-    }
-    if bolt.chains != nil and #struck > 0 { self->boltLeaps(actor, bolt, struck, wait); }
-  }
-
-  // The cell a bolt is cast at. What goes through everyone goes on to the
-  // end of its reach.
-  fun boltEnd(self, actor, bolt, target) {
-    if type(target) != "list" {
-      var enemies = if actor->heroic() { self->visible() } else { self.heroes };
-      var step = self.dice->pick(level.STEPS);
-      target = if #enemies > 0 { [enemies[0].x, enemies[0].y] } else { [actor.x + step[0] * THROW_RANGE, actor.y + step[1] * THROW_RANGE] };
-    }
-    if not bolt.pierces or (target[0] == actor.x and target[1] == actor.y) { return target; }
-    var most = bolt.reach or THROW_RANGE;
-    var times = math.ceil(most / level.steps(actor.x, actor.y, target[0], target[1]));
-    return [actor.x + (target[0] - actor.x) * times, actor.y + (target[1] - actor.y) * times];
-  }
-
-  // What a bolt does to the cells it flies over.
-  fun boltTrail(self, actor, bolt, path) {
-    if bolt.pushes { self->roll(actor, path, bolt.pushes); }
-    // What goes through everyone leaves its whole line lit behind it.
-    if bolt.pierces { self->happen("flashes", actor, [cells = path, bolt = bolt.key, wait = 0, step = FLIGHT]); }
-    if bolt.fire { terrain.blaze(self, path); }
-    if bolt.shocks {
-      for cell in path { terrain.spark(self, cell[0], cell[1], false); }
-    }
-    if bolt.gas != nil and #path > 0 { terrain.release(self, bolt.gas, path[-1][0], path[-1][1], bolt.volume); }
-  }
-
-  // Whom a bolt that meets an actor strikes: it, or the caster if it turns
-  // the bolt back.
-  fun boltMeets(self, caster, actor) {
-    if not runics.reflects(self, actor) { return actor; }
-    self->told(actor, "message.magic.reflect");
-    self->happen("reflects", actor, [caster = caster]);
-    return caster;
-  }
-
-  // A bolt bursts on everyone around a cell that no wall shields, the
-  // caster too, and the floor burns.
-  fun boltBursts(self, actor, bolt, at, wait) {
-    self->happen("flashes", actor, [cells = level.around(at[0], at[1], bolt.blast), bolt = bolt.key, wait = wait]);
+  // Does something to everyone alive within `reach` steps of a cell, the
+  // heroes first: act(other).
+  fun near(self, x, y, reach, act) {
     for other in self.heroes .. self.monsters {
-      if not other->alive() or level.steps(at[0], at[1], other.x, other.y) > bolt.blast { continue; }
-      if self->inSight(at[0], at[1], other.x, other.y) { self->strike(actor, other, bolt, wait); }
+      if other->alive() and level.steps(x, y, other.x, other.y) <= reach { act(other); }
     }
-    if bolt.fire { self->burst(at[0], at[1]); }
-  }
-
-  // A bolt leaps on from the last it struck to the nearest other within
-  // reach and in its sight, but never back to its caster.
-  fun boltLeaps(self, actor, bolt, struck, wait) {
-    var from = struck[-1];
-    for link in range(bolt.chains) {
-      var next = nil;
-      var least = rules.combat.leap + 1;
-      for other in self.heroes .. self.monsters {
-        if not other->alive() or other == actor or other in struck { continue; }
-        var gap = level.steps(from.x, from.y, other.x, other.y);
-        if gap < least and self->inSight(from.x, from.y, other.x, other.y) {
-          least = gap;
-          next = other;
-        }
-      }
-      if next == nil { break; }
-      var leap = rl.line(from.x, from.y, next.x, next.y);
-      if self.seen->get(next.x, next.y) == 1 or self.seen->get(from.x, from.y) == 1 {
-        self->happen("flies", nil, [path = leap[1:], bolt = bolt.key, wait = wait]);
-      }
-      wait += FLIGHT * (#leap - 1);
-      struck->push(next);
-      self->strike(actor, next, bolt, wait);
-      from = next;
-    }
-    self->happen("chains", actor, [count = #struck]);
-  }
-
-  // A blink takes its caster as far towards a cell as the way is free.
-  fun blink(self, actor, at) {
-    var to = self->blinkEnd(actor, at[0], at[1]);
-    if to == nil { return; }
-    var from = [actor.x, actor.y];
-    self->shift(actor, to[0], to[1]);
-    self->happen("teleported", actor, [from = from]);
-    self->told(actor, "message.magic.blinks");
-  }
-
-  // Where a blink of an actor at a cell would put it: as far along the
-  // line as the way is free, or nil if that is nowhere.
-  fun blinkEnd(self, actor, x, y) {
-    var to = nil;
-    for cell in self->flight(actor, x, y).path {
-      if not self.level->passable(cell[0], cell[1]) or self->actorAt(cell[0], cell[1]) != nil { break; }
-      to = cell;
-    }
-    return to;
   }
 
   // Puts an actor on another cell at once (a lunge, a blink): what lies
@@ -1085,7 +972,7 @@ class Game {
 
   // What a bolt does to whoever it meets.
   fun strike(self, caster, victim, bolt, wait) {
-    if victim != self.hero { victim->hurt(self, 0, caster); }  // It notices.
+    victim->hurt(self, 0, caster);  // It notices.
     if bolt.damage != nil { self->harm(caster, victim, bolt); }
     if bolt.shocks {
       terrain.spark(self, victim.x, victim.y, true);
@@ -1235,6 +1122,22 @@ class Game {
   // An actor's own cell is nowhere to aim at.
   fun nowhere(self, actor, x, y) { return x == actor.x and y == actor.y; }
 
+  // One of an item leaves an actor's hands, and is told (`key`) and seen
+  // to fly along a path: gives that one.
+  fun fling(self, actor, item, key, path, from = nil) {
+    var one = self->part(actor, item);
+    self->told(actor, key, [name = one->named(self.lore)]);
+    self->happen("flies", nil, [path = path, item = one, from = from, wait = 0]);
+    return one;
+  }
+
+  // Whether the one an item flies at (nil: no one) turns it back.
+  fun turned(self, hit, item) {
+    if hit == nil or not runics.reflects(self, hit) { return false; }
+    self->told(hit, "message.item.turned", [name = item->named(self.lore)]);
+    return true;
+  }
+
   // An item thrown at a cell flies straight there, no farther than
   // THROW_RANGE: it stops at the first actor in the way, or before a wall
   // or a closed door. A thrown weapon may hit that actor; a potion shatters
@@ -1244,19 +1147,15 @@ class Game {
     if self->nowhere(actor, x, y) { return turn.fail(texts.line("message.command.where")); }
     var flight = self->flight(actor, x, y);
     var path = flight.path;
-    var hit = if #flight.hits > 0 { flight.hits[0] } else { nil };
+    var hit = flight.hit;
     if #path == 0 { return turn.fail(texts.line("message.item.noThrow")); }
     // (What is in use is taken off first, in the same turn.)
     if items.inUse(actor, item) { self->doff(actor, item); }
-    item = self->part(actor, item);
-    var name = item->named(self.lore);
-    self->told(actor, "message.item.throw", [name = name]);
     self->happen("throw", actor, [category = item.kind.category]);
-    self->happen("flies", nil, [path = path, item = item, wait = 0]);
+    item = self->fling(actor, item, "message.item.throw", path);
     var end = path[-1];
     self->lure(actor, end);
-    if hit != nil and runics.reflects(self, hit) {
-      self->told(hit, "message.item.turned", [name = name]);
+    if self->turned(hit, item) {
       self->place(item, end[0], end[1]);
       return turn.succeed();
     }
@@ -1288,16 +1187,10 @@ class Game {
     if #path == 0 { return turn.fail(texts.line("message.item.noShot")); }
     self->happen("shoot", actor, [ammo = ammo.key]);
     var kind = ammo.kind;
-    var one = self->part(actor, ammo);
-    var name = one->named(self.lore);
-    self->told(actor, "message.item.shoot", [name = name]);
+    var one = self->fling(actor, ammo, "message.item.shoot", path, [actor.x, actor.y]);
     var end = path[-1];
-    self->happen("flies", nil, [path = path, item = one, from = [actor.x, actor.y], wait = 0]);
-    var hit = if #flight.hits > 0 { flight.hits[0] } else { nil };
-    if hit != nil and runics.reflects(self, hit) {
-      self->told(hit, "message.item.turned", [name = name]);
-    } else if hit != nil {
-      self->blow(actor, hit, [accuracy = items.accuracyOf(weapon, actor.strength), damage = items.shotOf(weapon, actor.strength), wait = FLIGHT * #path, thing = kind, with = weapon]);
+    if flight.hit != nil and not self->turned(flight.hit, one) {
+      self->blow(actor, flight.hit, [accuracy = items.accuracyOf(weapon, actor.strength), damage = items.shotOf(weapon, actor.strength), wait = FLIGHT * #path, thing = kind, with = weapon]);
     }
     if kind.fire { terrain.blaze(self, path); }
     if not self.dice->chance(kind.breaks) { self->place(one, end[0], end[1]); }
@@ -1316,12 +1209,10 @@ class Game {
       self->happen("shatter", nil, [by = actor]);
     }
     self->happen("flashes", actor, [cells = level.around(x, y, 1), item = item, wait = wait]);
-    for other in self.heroes .. self.monsters {
-      if other->alive() and level.steps(x, y, other.x, other.y) <= 1 {
-        if actor != nil and actor->heroic() and not other->heroic() { other->hurt(self, 0, actor); }
-        if not holds(item) { self->affect(other, item); }
-      }
-    }
+    self->near(x, y, 1, fun(other) {
+      if actor != nil and actor->heroic() { other->hurt(self, 0, actor); }  // It notices.
+      if not holds(item) { self->affect(other, item); }
+    });
     self->release(actor, item, x, y, wait);
   }
 
@@ -1646,7 +1537,7 @@ class Game {
     }
     self->enter(self.level.depth + 1);
     self->say("message.game.descend", [depth = self.level.depth]);
-    if level.MOODS[self.level.mood].says != nil { self->say("mood.%(self.level.mood).says"); }
+    if architect.MOODS[self.level.mood].says != nil { self->say("mood.%(self.level.mood).says"); }
     self->happen("stairs", nil, [depth = self.level.depth]);
     self->watch();
   }

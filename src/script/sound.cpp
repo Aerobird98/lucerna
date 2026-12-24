@@ -2,6 +2,7 @@
 
 #include <algorithm>
 
+#include "args.hpp"
 #include "nox.h"
 
 namespace lucerna {
@@ -9,14 +10,11 @@ namespace lucerna {
 // The sound module: short sounds, WAV files beside the main script. The
 // host plays them (see setSoundPlayer); here a name is checked once.
 
-// sound.play(name, volume?): plays the file, as loud as volume (0 to 1,
-// 1 if left out) of the volume of all.
 // The file an argument names, checked to be there; false with an error.
 bool Script::soundFile(NoxVM *vm, int at, std::string &name) {
-    size_t length = 0;
-    const char *text = nox_check_string(vm, at, &length);
+    std::string_view text = textArg(vm, at);
     if (nox_has_error(vm)) return false;
-    std::filesystem::path path = root_ / std::string(text, length);
+    std::filesystem::path path = root_ / std::string(text);
     std::u8string wide = path.generic_u8string();
     name.assign(reinterpret_cast<const char *>(wide.data()), wide.size());
     if (!sounds_.contains(name)) {
@@ -34,6 +32,8 @@ bool Script::soundFile(NoxVM *vm, int at, std::string &name) {
     return true;
 }
 
+// sound.play(name, volume?): plays the file, as loud as volume (0 to 1,
+// 1 if left out) of the volume of all.
 int Script::soundPlay(NoxVM *vm, int) {
     Script &script = of(vm);
     std::string name;

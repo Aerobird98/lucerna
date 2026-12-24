@@ -2,6 +2,7 @@
 // corridors. A machine is data (BLUEPRINTS): a kind of site it is built
 // on, how many of it a level gets, and the features it puts there.
 
+import core.architect;
 import rl;
 import core.texts;
 import math;
@@ -171,9 +172,9 @@ def PLACES = [
     }
     return if best == nil { [] } else { [best] };
   },
-  // A corner of the site: two walls behind, floor before (Level.nook).
+  // A corner of the site: two walls behind, floor before (architect.nook).
   corner = fun(plan, site, feature) {
-    var free = for cell in site.cells { if plan.map->nook(cell[0], cell[1], [corner = true, claimed = true]) { cell } };
+    var free = for cell in site.cells { if architect.nook(plan.map, cell[0], cell[1], [corner = true, claimed = true]) { cell } };
     plan.dice->shuffle(free);
     return free[:math.min(#free, feature.count or 1)];
   },
@@ -250,23 +251,14 @@ fun rooms(plan) {
   var found = [];
   for room in plan.map.rooms {
     var cells = plan.map->floorOf(room);
-    var start = plan.map.start;
-    found->push([
-      cells = cells,
-      start = start[0] >= room.x and start[0] < room.x + room.width and start[1] >= room.y and start[1] < room.y + room.height
-    ]);
+    found->push([cells = cells, start = level.inside(room, plan.map.start[0], plan.map.start[1])]);
   }
   return found;
 }
 
 fun corridors(plan) {
   var map = plan.map;
-  var cells = [];
-  for y in range(map.height) {
-    for x in range(map.width) {
-      if map->tile(x, y) == level.FLOOR and plan.inRoom->get(x, y) == 0 { cells->push([x, y]); }
-    }
-  }
+  var cells = for cell in map.tiles->cells(level.FLOOR) { if plan.inRoom->get(cell[0], cell[1]) == 0 { cell } };
   return if #cells == 0 { [] } else { [[cells = cells]] };
 }
 
@@ -432,7 +424,7 @@ fun build(game) {
     // A count with a fraction is one more by that chance.
     var count = blueprint.count(map, #sites);
     // (The mood of the level may have more or fewer of a machine.)
-    var share = level.MOODS[map.mood].machines;
+    var share = architect.MOODS[map.mood].machines;
     if share != nil and share[blueprint.name] != nil { count *= share[blueprint.name]; }
     var whole = math.floor(count);
     if dice->chance(count - whole) { whole += 1; }

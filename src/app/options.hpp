@@ -25,7 +25,7 @@ struct Options {
     std::function<void(const char *)> print;      // Where the scripts print; none: standard output.
     std::filesystem::path store;     // Where the game keeps its files; empty: the user's.
     std::string fontPicture;         // Write the built-in font there and quit.
-    std::filesystem::path replay;    // A proof to play again (tape.hpp).
+    std::filesystem::path replay;    // A proof to play again (script/proof.hpp).
     bool proofOnly = false;          // And quit at its end (--proof).
     std::optional<std::uint64_t> monkey;  // Played by chance from this seed (--monkey).
     std::filesystem::path screens;   // Write what each frame showed there (--screens); empty: don't.

@@ -10,7 +10,7 @@
 # finds it (MSYS2 has mingw-w64-ucrt-x86_64-sdl3) and downloaded and built
 # otherwise.
 cmake_minimum_required(VERSION 3.24)
-project(lucerna VERSION 0.203.3 LANGUAGES C CXX)
+project(lucerna VERSION 0.203.5 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -70,9 +70,8 @@ endif()
 add_subdirectory(extern/nox EXCLUDE_FROM_ALL)
 
 # The core: the grid and what goes with it. Knows nothing of SDL or Nox.
-add_library(lucerna_core STATIC src/core/core.cpp src/core/rl.cpp src/core/animation.cpp src/core/overdraw.cpp
-    src/core/pad.cpp
-    src/core/pointer.cpp)
+add_library(lucerna_core STATIC src/core/core.cpp src/core/animation.cpp src/core/overdraw.cpp src/core/pad.cpp
+    src/core/pointer.cpp src/core/rng.cpp src/core/sight.cpp src/core/ways.cpp src/core/dungeon.cpp)
 target_include_directories(lucerna_core PUBLIC src)
 target_compile_options(lucerna_core PRIVATE ${LUCERNA_WARNINGS})
 
@@ -89,8 +88,11 @@ add_custom_command(
     DEPENDS ${LUCERNA_LIBRARY} ${CMAKE_CURRENT_SOURCE_DIR}/cmake/library.cmake
     COMMENT "Building lib/*.nox into the program"
     VERBATIM)
-add_library(lucerna_script STATIC src/script/script.cpp src/script/screen.cpp src/script/store.cpp
-    src/script/terminal.cpp src/script/games.cpp src/script/sound.cpp src/script/rl.cpp src/script/tape.cpp
+add_library(lucerna_script STATIC src/script/script.cpp src/script/check.cpp src/script/args.cpp
+    src/script/screen.cpp src/script/store.cpp src/script/terminal.cpp src/script/games.cpp src/script/sound.cpp
+    src/script/tape.cpp src/script/proof.cpp src/script/recorder.cpp src/script/monkey.cpp
+    src/script/rl/rl.cpp src/script/rl/field.cpp src/script/rl/rng.cpp src/script/rl/sight.cpp
+    src/script/rl/ways.cpp src/script/rl/dungeon.cpp
     ${CMAKE_CURRENT_BINARY_DIR}/library.cpp)
 target_include_directories(lucerna_script PRIVATE src)
 target_link_libraries(lucerna_script PUBLIC lucerna_core PRIVATE nox::nox lucerna_pack)

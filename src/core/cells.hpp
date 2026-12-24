@@ -1,0 +1,45 @@
+// A map as the roguelike algorithms see it: a value for every cell.
+#pragma once
+
+#include <algorithm>
+#include <cstddef>
+#include <vector>
+
+namespace lucerna {
+
+struct Point {
+    int x = 0;
+    int y = 0;
+    friend bool operator==(const Point &, const Point &) = default;
+};
+
+// A value for every cell of a width by height map.
+template <typename Value>
+class Cells {
+   public:
+    Cells(int width, int height, Value value = 0)
+        : width_(std::max(width, 0)), height_(std::max(height, 0)), values_(static_cast<std::size_t>(width_) * height_, value) {}
+
+    int width() const { return width_; }
+    int height() const { return height_; }
+    bool inside(int x, int y) const { return x >= 0 && y >= 0 && x < width_ && y < height_; }
+    bool inside(Point p) const { return inside(p.x, p.y); }
+    Value at(int x, int y) const { return values_[static_cast<std::size_t>(y) * width_ + x]; }
+    Value &at(int x, int y) { return values_[static_cast<std::size_t>(y) * width_ + x]; }
+    Value at(Point p) const { return at(p.x, p.y); }
+    Value &at(Point p) { return at(p.x, p.y); }
+    void fill(Value value) { std::fill(values_.begin(), values_.end(), value); }
+
+   private:
+    int width_;
+    int height_;
+    std::vector<Value> values_;
+};
+
+// What scripts hold: a number for every cell.
+using Field = Cells<double>;
+
+// The eight neighbours of a cell, the straight ones first.
+inline constexpr Point kNeighbours[8] = {{0, -1}, {1, 0}, {0, 1}, {-1, 0}, {1, -1}, {1, 1}, {-1, 1}, {-1, -1}};
+
+}  // namespace lucerna

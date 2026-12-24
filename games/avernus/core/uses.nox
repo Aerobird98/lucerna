@@ -4,6 +4,7 @@
 // was called before the use, which may tell what it is.
 import math;
 import turn;
+import core.bolts;
 import core.items;
 import core.stats;
 import core.rules;
@@ -32,11 +33,11 @@ fun letOut(game, actor, item, name, target) {
     // A scroll's bolt goes at every enemy in sight, and none is aimed.
     var bolt = items.boltOf(item);
     for enemy in game->enemies(actor) {
-      if enemy->alive() { game->bolt(actor, bolt, [enemy.x, enemy.y]); }
+      if enemy->alive() { bolts.cast(game, actor, bolt, [enemy.x, enemy.y]); }
     }
     if kind.reader and bolt.negates { game->negate(actor); }
   } else {
-    game->bolt(actor, items.boltOf(item), target);
+    bolts.cast(game, actor, items.boltOf(item), target);
   }
   return turn.succeed();
 }

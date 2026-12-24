@@ -2,6 +2,7 @@
 
 #include <fstream>
 
+#include "args.hpp"
 #include "nox.h"
 
 namespace lucerna {
@@ -13,10 +14,8 @@ namespace lucerna {
 namespace {
 
 std::optional<std::filesystem::path> storePath(NoxVM *vm, const std::filesystem::path &dir) {
-    size_t length = 0;
-    const char *text = nox_check_string(vm, 1, &length);
+    std::string name(textArg(vm, 1));
     if (nox_has_error(vm)) return std::nullopt;
-    std::string name(text, length);
     bool ok = !name.empty() && name.size() <= 64 && name[0] != '.';
     for (char c : name) {
         ok = ok && ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_' ||
@@ -39,8 +38,7 @@ std::optional<std::filesystem::path> storePath(NoxVM *vm, const std::filesystem:
 // store.write(name, text): true if it was written.
 int Script::storeWrite(NoxVM *vm, int) {
     std::optional<std::filesystem::path> path = storePath(vm, of(vm).storeDir_);
-    size_t length = 0;
-    const char *text = nox_check_string(vm, 2, &length);
+    std::string_view text = textArg(vm, 2);
     if (!path || nox_has_error(vm)) return 0;
     std::error_code error;
     std::filesystem::create_directories(path->parent_path(), error);
@@ -50,7 +48,7 @@ int Script::storeWrite(NoxVM *vm, int) {
     bool ok = false;
     {
         std::ofstream file(temporary, std::ios::binary | std::ios::trunc);
-        ok = static_cast<bool>(file.write(text, static_cast<std::streamsize>(length)));
+        ok = static_cast<bool>(file.write(text.data(), static_cast<std::streamsize>(text.size())));
     }
     if (ok) {
         std::filesystem::rename(temporary, *path, error);

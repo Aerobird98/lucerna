@@ -17,7 +17,7 @@
 #include "font/sheet.hpp"
 #include "font/tiles.hpp"
 #include "pack/pack.hpp"
-#include "script/tape.hpp"
+#include "script/proof.hpp"
 
 using namespace lucerna;
 
