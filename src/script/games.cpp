@@ -1,5 +1,6 @@
 #include "script.hpp"
 
+#include "args.hpp"
 #include "nox.h"
 
 namespace lucerna {
@@ -28,10 +29,9 @@ int Script::gamesList(NoxVM *vm, int) {
 // games.run(file): this game ends once the frame is over, and that one
 // begins.
 int Script::gamesRun(NoxVM *vm, int) {
-    size_t length = 0;
-    const char *text = nox_check_string(vm, 1, &length);
+    std::string_view file = textArg(vm, 1);
     if (nox_has_error(vm)) return 0;
-    of(vm).run_.assign(text, length);
+    of(vm).run_ = file;
     return 0;
 }
 

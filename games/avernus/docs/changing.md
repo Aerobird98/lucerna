@@ -28,7 +28,7 @@ A file `avernus.start` in the game's store (see [the store module](../../../docs
 Any of them can be left out.
 They are the same dungeon every time, a deeper level to start on, things in the pack and moves the hero knows from the first.
 The things are keys of `items.KINDS`, the moves keys of `moves.MOVES`.
-A `"mood"` (a key of `level.MOODS`) sets what the first level is like.
+A `"mood"` (a key of `architect.MOODS`) sets what the first level is like.
 A game begun so is saved and played again like any other.
 
 ## Texts

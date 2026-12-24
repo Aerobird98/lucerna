@@ -1,13 +1,14 @@
 // The levels: made from the dice alone, the same for the same seed, and
 // every one with a way from where the hero comes in to the stairs down.
+import core.architect;
 import core.level;
 import rl;
 import core.rules;
 
 fun made(seed, depth) {
   var dice = rl.rng(seed);
-  var mood = level.moodFor(dice, depth, depth == rules.levels.depths, nil);
-  return level.Level(depth, rules.levels.width, rules.levels.height, dice, depth == rules.levels.depths, mood);
+  var mood = architect.moodFor(dice, depth, depth == rules.levels.depths, nil);
+  return architect.build(depth, rules.levels.width, rules.levels.height, dice, depth == rules.levels.depths, mood);
 }
 
 // The tiles of a level as one text, to compare.

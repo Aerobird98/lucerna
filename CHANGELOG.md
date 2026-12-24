@@ -10,6 +10,14 @@ What changed in Avernus after 0.199.0 is in [its own changelog](games/avernus/CH
 - The `voxel` module shows a level built of small cubes under the grid, from `.vox` models that move and in the level's light.
 - `--picture FILE.png` writes the last frame of a run as a picture.
 
+## 0.203.5 (2026-12-24)
+
+- `rl.dungeon` and `rl.cavern` refuse a fraction for an option that is a whole number, and Nox is 0.103.3; the engine's code is in smaller files.
+
+## 0.203.4 (2026-12-24)
+
+- A field lists the cells that hold a value: `field->cells(value)`.
+
 ## 0.203.3 (2026-12-24)
 
 - The Linux program made on GitHub plays sound: it is built with ALSA and PulseAudio, and the CI checks that it is.

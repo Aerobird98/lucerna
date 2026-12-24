@@ -44,13 +44,13 @@ class LogBuffer : public std::streambuf {
 // F5 loads the game's scripts again; when a script fails, its error is
 // shown in the window until then.
 //
-// Every run of a game is recorded (script/tape.hpp): a black box in the
+// Every run of a game is recorded (script/recorder.hpp): a black box in the
 // game's store holds what it began from and everything the game was
 // given. When a script fails, that becomes a proof beside it, and the
 // error screen offers to save it elsewhere. --replay plays a proof again
 // and goes on from where it ends; --proof plays it to its end and quits,
 // failing if the script fails (a test that holds until the bug is fixed).
-// --monkey plays the game by chance (tape.hpp's Monkey) until it fails.
+// --monkey plays the game by chance (script/monkey.hpp) until it fails.
 int main(int argc, char **argv) {
 #ifdef LUCERNA_APK
     static LogBuffer log;

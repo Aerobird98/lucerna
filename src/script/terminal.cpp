@@ -3,6 +3,7 @@
 #include <cstdio>
 #include <iostream>
 
+#include "args.hpp"
 #include "nox.h"
 
 namespace lucerna {
@@ -23,16 +24,13 @@ static const char *styleCode(const std::string &style) {
 // shown to a person ("bold", "dim", "red", "green", "yellow", "cyan"; any
 // other, or none, is plain).
 int Script::terminalSay(NoxVM *vm, int argc) {
-    size_t length = 0;
-    const char *text = nox_check_string(vm, 1, &length);
+    std::string line(textArg(vm, 1));
     if (nox_has_error(vm)) return 0;
-    std::string line(text, length);
     const char *code = nullptr;
     if (argc >= 2 && !nox_is_nil(vm, 2)) {
-        size_t named = 0;
-        const char *style = nox_check_string(vm, 2, &named);
+        std::string style(textArg(vm, 2));
         if (nox_has_error(vm)) return 0;
-        code = styleCode(std::string(style, named));
+        code = styleCode(style);
     }
     Script &script = of(vm);
     if (script.styled_ && code != nullptr) line = std::string("\x1b[") + code + "m" + line + "\x1b[0m";
@@ -52,22 +50,17 @@ int Script::terminalHear(NoxVM *vm, int argc) {
     Script &script = of(vm);
     std::string prompt;
     if (argc >= 1 && !nox_is_nil(vm, 1)) {
-        size_t length = 0;
-        const char *given = nox_check_string(vm, 1, &length);
+        prompt = textArg(vm, 1);
         if (nox_has_error(vm)) return 0;
-        prompt.assign(given, length);
     }
     std::vector<std::string> words;
     if (argc >= 2 && !nox_is_nil(vm, 2)) {
         // What is no list of words completes nothing.
-        int count = nox_is_list(vm, 2) ? nox_len(vm, 2) : 0;
-        for (int i = 0; i < count; i++) {
-            nox_push_number(vm, i);
-            nox_get_index(vm, 2);
-            size_t length = 0;
-            const char *word = nox_is_string(vm, -1) ? nox_to_string(vm, -1, &length) : nullptr;
-            if (word != nullptr) words.emplace_back(word, length);
-            nox_pop(vm, 1);
+        if (nox_is_list(vm, 2)) {
+            readList(vm, 2, [&](int, int at) {
+                if (nox_is_string(vm, at)) words.emplace_back(textAt(vm, at));
+                return true;
+            });
         }
     }
     // Every line heard is a new go for the script: it has its steps anew,

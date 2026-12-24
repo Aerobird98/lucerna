@@ -21,18 +21,20 @@ A folder is a layer (see below the table).
 | `core/texts.nox` | The texts the player reads, named by a path and found in the language in use. |
 | `languages/english.nox`, `languages/hungarian.nox` | A language each: every text in it, and its grammar. |
 | `outputs/palette.nox` | Every colour of the game. |
-| `core/level.nox`, `core/rooms.nox`, `core/machines.nox`, `core/furnish.nox` | A level and how it looks; rooms drawn by hand; what a level has besides rooms; what a new one is given. |
+| `core/level.nox`, `core/architect.nox`, `core/rooms.nox` | A level: its tiles, its fields and what is known of it; how one is built; rooms drawn by hand. |
+| `core/machines.nox`, `core/furnish.nox` | What a level has besides rooms; what a new one is given. |
 | `core/monsters.nox`, `core/tactics.nox` | The breeds and how a monster thinks; how to fight, the same for everyone. |
 | `core/items.nox`, `core/effects.nox`, `core/magic.nox`, `core/runics.nox`, `core/uses.nox` | The kinds of items, what an item does, its prefixes and suffixes, what runics do, and what using an item does. |
 | `core/stats.nox`, `core/moves.nox` | What the hero and a monster have in common (`Actor`), what an actor is made of and the conditions; the moves. |
-| `core/actions.nox`, `core/terrain.nox` | What actors do; gas, fire and traps. |
+| `core/actions.nox`, `core/bolts.nox`, `core/terrain.nox` | What actors do; how a bolt flies; gas, fire and traps. |
 | `core/invariants.nox` | What must hold of a game between two steps; every step checks it (`Game.step`). |
 | `core/autopilot.nox`, `play/sim.nox` | The pilots that play for the hero; many games played unwatched, to measure. |
 | `outputs/looks.nox` | How each thing looks in the tile view: its sign and its colour, by its name. |
 | `core/percept.nox` | What the hero knows of a game, said to the game's world (`lib/world.nox`): the one thing the view reads. |
 | `outputs/view.nox` | The tile view: how a level shows in signs of the font, in any part of the grid. |
 | `outputs/views.nox` | The views a level can be shown in, and which one the player chose. |
-| `outputs/voxels.nox`, `outputs/poses.nox`, `outputs/wounds.nox`, `outputs/happens.nox`, `outputs/passing.nox`, `outputs/forms.nox`, `voxels/` | The voxel view of a level: its figures' steps and blows, what a blow leaves, what shows of an event for a moment, which model stands for a thing, the models. |
+| `outputs/voxels.nox`, `outputs/poses.nox`, `outputs/wounds.nox`, `outputs/forms.nox`, `voxels/` | The voxel view of a level: its figures' steps and blows, what a blow leaves, which model stands for a thing, the models. |
+| `outputs/happens.nox`, `outputs/passing.nox` | What the voxel view shows of an event, and what of it is in the air for a moment. |
 | `play/backdrop.nox` | What is behind the title: a game with no hero in it, seen through all its creatures at once. |
 | `core/log.nox` | The messages of a game: the game keeps them, as many as `rules.pace.messages` says, and the interface shows them. |
 | `outputs/layout.nox` | How the screen is shared out among the map and the parts, for each kind of input. |
@@ -75,7 +77,7 @@ What there is in the dungeon is data of its module: a new monster, item or room 
 | `BOLTS`, `GASES`, `TRAPS`, `CASKS` | `core/items.nox`, `core/terrain.nox` | What a staff or wand shoots; a gas; a trap; what a barrel keeps. |
 | `BLUEPRINTS` | `core/machines.nox` | A machine: a vault, an altar, a cage, a chest. |
 | `PLANS` | `core/rooms.nox` | A room drawn by hand. |
-| `STYLES`, `MOODS`, `STREWN`, `DECOR` | `core/level.nox` | How a quarter is built, what a level's mood changes, what stands about and what is only to be seen. |
+| `STYLES`, `MOODS`, `STREWN`; `DECOR` | `core/architect.nox`; `core/level.nox` | How a quarter is built, what a level's mood changes, what stands about and what is only to be seen. |
 | `COMMANDS`, `INPUTS` | `outputs/layout.nox` | A command of the map; how the screen is laid out for keys, touch or a controller. |
 | `DEFAULTS` | `inputs/bindings.nox` | What is pressed for a command, on each device and where the press comes. |
 | `COMMANDS`, `PILOTS` | `core/player.nox` | What the hero may be asked to do, and what sets the hero to act by itself. |

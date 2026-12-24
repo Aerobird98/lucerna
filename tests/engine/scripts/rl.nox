@@ -26,6 +26,9 @@ for y in range(5) {
 assert(cost->get(0, 0) == 0 and cost->get(1, 1) == 1);
 assert(cost->get(-1, 0) == nil and cost->get(9, 0) == nil);
 cost->set(99, 99, 5);  // outside: nothing
+var walls = opaque->cells(1);
+assert(#cost->cells(5) == 0 and #walls == #cost->cells(0));
+assert(walls[1][0] == 1 and walls[1][1] == 0);  // Row by row.
 
 // What @ at (2, 2) sees: the pillar hides the cell behind it.
 var seen = rl.fov(opaque, 2, 2, 8);

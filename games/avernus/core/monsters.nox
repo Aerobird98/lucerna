@@ -1,6 +1,7 @@
 // The monsters of Avernus. What a kind of monster is lives in data (BREEDS);
 // how every monster thinks is one class, after Brogue (Monster).
 
+import core.architect;
 import core.lights;
 import turn;
 import rl;
@@ -491,8 +492,7 @@ class Monster is stats.Actor {
     var leader = self->leader();
     var map = game.level;
     if leader.goal == nil or (leader == self and self.x == leader.goal[0] and self.y == leader.goal[1]) {
-      var room = game.dice->pick(map.rooms);
-      leader.goal = [room.x + room.width \ 2, room.y + room.height \ 2];
+      leader.goal = level.middle(game.dice->pick(map.rooms));
     }
     var goal = leader.goal;
     // The rest of the pack keeps near the first.
@@ -519,11 +519,11 @@ class Monster is stats.Actor {
 // The breeds that live at a depth, by their keys, with how likely each is
 // (for rng->weighted). On a level with a mood, a breed weighs what the
 // mood's `breeds` has for it (1 if it says nothing): more of one kind
-// there, or none. The style of the place (level.STYLES) has its own
+// there, or none. The style of the place (architect.STYLES) has its own
 // `breeds`, and the two multiply.
 fun kinds(depth, mood, style) {
-  var weights = (level.MOODS[mood] or [=]).breeds or [=];
-  var local = (level.STYLES[style] or [=]).breeds or [=];
+  var weights = (architect.MOODS[mood] or [=]).breeds or [=];
+  var local = (architect.STYLES[style] or [=]).breeds or [=];
   var found = [=];
   for name, breed in BREEDS {
     // (Those of deep water live in no room: see populate.)
@@ -570,28 +570,23 @@ fun populate(game) {
   var breeds = [=];  // By the style of the room: who lives in such a place.
   // (The mood of a level may thin them: a cave has less floor to hold them.)
   var packs = #map.rooms \ rules.levels.packs.rooms + map.depth * rules.levels.packs.depth;
-  var thinned = level.MOODS[map.mood].packs;
+  var thinned = architect.MOODS[map.mood].packs;
   if thinned != nil { packs = math.round(packs * thinned); }
   for i in range(packs) {
     var room = dice->pick(map.rooms);
     var style = room.style or "";
     if breeds[style] == nil { breeds[style] = kinds(map.depth, map.mood, room.style); }
     var breed = BREEDS[dice->weighted(breeds[style])];
-    if map.start[0] >= room.x and map.start[0] < room.x + room.width and
-        map.start[1] >= room.y and map.start[1] < room.y + room.height { continue; }
+    if level.inside(room, map.start[0], map.start[1]) { continue; }
     // A machine that keeps its place to itself has its own, if any.
-    if map.claimed->get(room.x + room.width \ 2, room.y + room.height \ 2) != 0 { continue; }
+    var middle = level.middle(room);
+    if map.claimed->get(middle[0], middle[1]) != 0 { continue; }
     var cells = map->floorOf(room);
     spawn(game, breed, cells, dice->chance(breed.asleep));
   }
   // Deep water wide enough may hide one of those that live in it, the
   // deepest that may be there the likelier.
-  var deep = [];
-  for y in range(map.height) {
-    for x in range(map.width) {
-      if map->tile(x, y) == level.DEEP { deep->push([x, y]); }
-    }
-  }
+  var deep = map.tiles->cells(level.DEEP);
   if #deep < rules.levels.eels.water or not dice->chance(rules.levels.eels.chance) { return; }
   var dwellers = for name, breed in BREEDS { if breed.submerges and breed.depth <= map.depth { breed } };
   if #dwellers == 0 { return; }

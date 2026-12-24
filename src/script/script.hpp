@@ -377,6 +377,8 @@ class Script {
 
     // The VM's error and module callbacks, in script.cpp.
     friend struct VMHooks;
+    // Tells of an error or a warning, as Nox reports it.
+    void tell(int type, const char *chunk, int line, const char *message);
 
     Grid &grid_;
     NoxVM *vm_ = nullptr;

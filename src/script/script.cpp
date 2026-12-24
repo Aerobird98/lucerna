@@ -10,11 +10,12 @@
 #include <random>
 #include <sstream>
 
-#include "../core/rl.hpp"
 #include "../core/utf8.hpp"
 #include "../font/tiles.hpp"
+#include "args.hpp"
 #include "library.hpp"
 #include "nox.h"
+#include "recorder.hpp"
 #include "rl.hpp"
 #include "tape.hpp"
 
@@ -32,49 +33,9 @@ bool Script::readFile(const std::filesystem::path &path, std::string &out) {
 // The VM's callbacks, which reach the Script through the config's userData.
 struct VMHooks {
     static void reportError(NoxVM *vm, NoxErrorType type, const char *chunk, int line, const char *message) {
-        Script &script = Script::of(vm);
-        std::string &out = script.error_;
-        std::ostringstream text;
-        switch (type) {
-            case NOX_ERROR_SYNTAX:
-            case NOX_ERROR_WARNING:
-                text << chunk << ":" << line << ": " << message;
-                break;
-            case NOX_ERROR_RUNTIME:
-                text << "Error";
-                if (chunk != nullptr && std::string_view(chunk) != "error") text << " (" << chunk << ")";
-                text << ": " << message;
-                break;
-            case NOX_ERROR_TRACE:
-                if (line < 0) {
-                    text << "  " << message;
-                } else if (line == 0) {
-                    text << "  in " << chunk;
-                } else if (std::string_view(chunk) == message) {
-                    text << "  " << message << ":" << line;
-                } else {
-                    text << "  " << message << ":" << line << " in " << chunk;
-                }
-                break;
-        }
-        // A mistake in a module is told once, however many scripts use it.
-        if (script.found_ != nullptr && !script.found_->insert(text.str()).second) return;
-        // Told, not kept (see aside_): the game goes on, or its first
-        // error stands.
-        if (!script.aside_) {
-            out += text.str();
-            out += '\n';
-        }
-        if (script.errorHook_) {
-            script.errorHook_(type, chunk, line, message);
-        } else if (script.echo_ && script.printer_) {
-            script.printer_((text.str() + "\n").c_str());  // Beside what it prints (an editor's console).
-        } else if (script.echo_) {
-            std::cerr << text.str() << '\n';
-        }
+        Script::of(vm).tell(type, chunk, line, message);
     }
 
-    // `import a.b;` reads a/b.nox beside the main script.
     // The debugger's commands, typed into the terminal after a prompt.
     static bool readDebugCommand(NoxVM *, char *line, size_t size, void *) {
         std::cout << "(debug) " << std::flush;
@@ -97,6 +58,7 @@ struct VMHooks {
         }
     }
 
+    // `import a.b;` reads a/b.nox beside the main script.
     static bool loadModule(NoxVM *vm, const char *name) {
         Script &script = Script::of(vm);
         std::string relative = name;
@@ -123,6 +85,49 @@ struct VMHooks {
     }
 };
 
+void Script::tell(int type, const char *chunk, int line, const char *message) {
+    std::ostringstream text;
+    switch (type) {
+        case NOX_ERROR_SYNTAX:
+        case NOX_ERROR_WARNING:
+            text << chunk << ":" << line << ": " << message;
+            break;
+        case NOX_ERROR_RUNTIME:
+            text << "Error";
+            if (chunk != nullptr && std::string_view(chunk) != "error") text << " (" << chunk << ")";
+            text << ": " << message;
+            break;
+        case NOX_ERROR_TRACE:
+            if (line < 0) {
+                text << "  " << message;
+            } else if (line == 0) {
+                text << "  in " << chunk;
+            } else if (std::string_view(chunk) == message) {
+                text << "  " << message << ":" << line;
+            } else {
+                text << "  " << message << ":" << line << " in " << chunk;
+            }
+            break;
+        default:
+            break;
+    }
+    // A mistake in a module is told once, however many scripts use it.
+    if (found_ != nullptr && !found_->insert(text.str()).second) return;
+    // Told, not kept (see aside_): the game goes on, or its first
+    // error stands.
+    if (!aside_) {
+        error_ += text.str();
+        error_ += '\n';
+    }
+    if (errorHook_) {
+        errorHook_(type, chunk, line, message);
+    } else if (echo_ && printer_) {
+        printer_((text.str() + "\n").c_str());  // Beside what it prints (an editor's console).
+    } else if (echo_) {
+        std::cerr << text.str() << '\n';
+    }
+}
+
 Script::Script(Grid &grid) : grid_(grid) {
     std::random_device device;
     setEntropySeed((static_cast<std::uint64_t>(device()) << 32) ^ device() ^
@@ -139,9 +144,7 @@ Script &Script::of(NoxVM *vm) { return *static_cast<Script *>(nox_get_userdata(v
 
 // The text on top of the stack, taken off it.
 static std::string popText(NoxVM *vm) {
-    size_t length = 0;
-    const char *text = nox_to_string(vm, -1, &length);
-    std::string taken(text, length);
+    std::string taken(textAt(vm, -1));
     nox_pop(vm, 1);
     return taken;
 }
@@ -299,113 +302,11 @@ std::string Script::closing() {
         nox_get_module(vm_, "json");
         nox_get_field(vm_, -1, "encode");
         nox_push_value(vm_, -3);
-        if (nox_call(vm_, 1) == NOX_OK) {
-            size_t length = 0;
-            if (const char *chars = nox_to_string(vm_, -1, &length)) text.assign(chars, length);
-        }
+        if (nox_call(vm_, 1) == NOX_OK) text = textAt(vm_, -1);
         nox_pop(vm_, 2);  // The text (or the error's nil) and the module.
     }
     nox_pop(vm_, 1);
     return text;
-}
-
-namespace {
-
-using Place = std::pair<std::string, int>;  // A chunk, and a byte in it.
-
-// What a check learns of the names of the scripts it compiled, to tell
-// what a module exports that no script uses.
-struct Uses {
-    std::map<Place, NoxName> exports;           // The keys of the maps modules return.
-    std::set<Place> used;                       // The declarations names stand for.
-    std::set<Place> fields;                     // Where a field of a module is named.
-    std::map<Place, std::string> imports;       // Each import's declaration, and its module.
-    std::vector<std::pair<Place, Place>> bare;  // Where a variable's name ends, and its declaration.
-    std::set<std::string> tests;                // Their walks over a module are no uses of it all.
-    std::set<std::string> declaring;            // Chunks that declare a variable: not a bare table.
-
-    static void tell(NoxVM *, const NoxName *name, void *data) {
-        Uses &uses = *static_cast<Uses *>(data);
-        bool declares = name->declChunk != nullptr && std::string_view(name->chunk) == name->declChunk &&
-                        name->offset == name->declOffset;
-        if (name->kind == NOX_NAME_VARIABLE && declares) {
-            uses.declaring.insert(name->chunk);
-            if (name->module != nullptr) uses.imports.emplace(Place{name->chunk, name->offset}, name->module);
-        }
-        if (name->kind == NOX_NAME_FIELD) {
-            if (declares) {
-                uses.exports.emplace(Place{name->chunk, name->offset}, *name);
-                return;
-            }
-            uses.fields.insert({name->chunk, name->offset});
-            if (name->declChunk != nullptr) uses.used.insert({name->declChunk, name->declOffset});
-        } else if (name->kind == NOX_NAME_VARIABLE && name->declChunk != nullptr && !declares &&
-                   uses.tests.count(name->chunk) == 0) {
-            // Of an import, a field named right after it (`items.KINDS`)
-            // is all of the module that is used; else the module itself
-            // goes somewhere, and any of its fields may be read there.
-            uses.bare.push_back({{name->chunk, name->offset + name->length + 1}, {name->declChunk, name->declOffset}});
-        }
-    }
-};
-
-}  // namespace
-
-bool Script::check(const std::filesystem::path &main, const std::vector<std::filesystem::path> &tests,
-                   const std::vector<std::filesystem::path> &tools) {
-    std::string source;
-    if (!open(main, source)) return false;
-    std::string chunk = main.filename().string();
-    // A check reports what it finds through the error callback, so a
-    // clean check leaves error_ empty.
-    Uses uses;
-    std::set<std::string> found;
-    found_ = &found;
-    bool clean = nox_check_names(vm_, chunk.c_str(), source.c_str(), Uses::tell, &uses);
-    for (const std::filesystem::path &test : tests) {
-        std::string text;
-        std::string name = test.filename().string();
-        if (!read(test, text)) {
-            error_ += "Cannot read " + test.string() + "\n";
-            clean = false;
-            continue;
-        }
-        uses.tests.insert(name);
-        clean = nox_check_names(vm_, name.c_str(), text.c_str(), Uses::tell, &uses) && clean;
-    }
-    for (const std::filesystem::path &tool : tools) {
-        std::string text;
-        std::string name = tool.filename().string();
-        if (!read(tool, text)) continue;
-        uses.tests.insert(name);
-        bool echo = echo_;
-        echo_ = false;
-        aside_ = true;
-        nox_check_names(vm_, name.c_str(), text.c_str(), Uses::tell, &uses);
-        aside_ = false;
-        echo_ = echo;
-    }
-    std::set<std::string> escaped;
-    for (const auto &[end, declared] : uses.bare) {
-        auto module = uses.imports.find(declared);
-        if (module != uses.imports.end() && uses.fields.count(end) == 0) escaped.insert(module->second);
-    }
-    // Only the game's own modules: the engine's serve every game. A module
-    // that is no more than the table it returns (palette.nox: no variable,
-    // no function) is read as a whole, like a file of data.
-    for (const auto &[place, name] : uses.exports) {
-        auto file = files_.find(place.first);
-        if (file == files_.end() || file->second.rfind("lib/", 0) == 0 || place.first == chunk) continue;
-        if (uses.declaring.count(place.first) == 0) continue;
-        if (escaped.count(place.first) != 0 || uses.used.count(place) != 0) continue;
-        std::string text;
-        if (!read(file->second, text)) continue;
-        std::string message = "Module '" + place.first + "' exports '" + text.substr(name.offset, name.length) +
-                              "', which no script uses.";
-        VMHooks::reportError(vm_, NOX_ERROR_WARNING, place.first.c_str(), name.line, message.c_str());
-    }
-    found_ = nullptr;
-    return clean && !failed();
 }
 
 bool Script::call(int argc, bool keep) {
