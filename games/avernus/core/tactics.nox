@@ -4,6 +4,7 @@
 import math;
 import rl;
 import core.actions;
+import core.choices;
 import core.items;
 import core.moves;
 import core.rules;
@@ -25,25 +26,22 @@ fun downhill(game, actor, distances, enemy) {
   var way = actor->way();
   var best = distances->get(actor.x, actor.y);
   var step = nil;
-  for dy in range(-1, 2) {
-    for dx in range(-1, 2) {
-      var x = actor.x + dx;
-      var y = actor.y + dy;
-      var value = distances->get(x, y);
-      var other = game->actorAt(x, y);
-      // (An enemy in deep water is within reach from the shore.)
-      var by = if other != nil and other == enemy and way == "walk" { "swim" } else { way };
-      if value == nil or value >= best or not map->open(x, y, by) { continue; }
-      if dx != 0 and dy != 0 and (not map->open(actor.x + dx, actor.y, by) or not map->open(actor.x, actor.y + dy, by)) { continue; }
-      if other != nil and other != enemy { continue; }
-      // One of deep water keeps to it.
-      if actor.breed.submerges and other != enemy and map->tile(x, y) != level.DEEP { continue; }
-      best = value;
-      step = [dx, dy];
-    }
+  for at in level.around(actor.x, actor.y, 1) {
+    var x = at[0];
+    var y = at[1];
+    var value = distances->get(x, y);
+    if value == nil or value >= best { continue; }
+    var other = game->actorAt(x, y);
+    // (An enemy in deep water is within reach from the shore.)
+    var by = if other != nil and other == enemy and way == "walk" { "swim" } else { way };
+    if not map->open(x, y, by) or (x != actor.x and y != actor.y and not (map->open(x, actor.y, by) and map->open(actor.x, y, by))) { continue; }
+    if other != nil and other != enemy { continue; }
+    // One of deep water keeps to it.
+    if actor.breed.submerges and other != enemy and map->tile(x, y) != level.DEEP { continue; }
+    best = value;
+    step = at;
   }
-  if step == nil { return nil; }
-  return actions.Walk(step[0], step[1]);
+  return if step == nil { nil } else { actions.Walk(step[0] - actor.x, step[1] - actor.y) };
 }
 
 // Brogue's safety map: distances from what to run from, times -1.2,
@@ -70,13 +68,7 @@ fun outrun(actor, enemies) {
 // How many of the cells around one can be walked on: two or fewer is a
 // narrow place, where enemies come one at a time.
 fun openAround(map, x, y) {
-  var open = 0;
-  for dy in range(-1, 2) {
-    for dx in range(-1, 2) {
-      if (dx != 0 or dy != 0) and map->passable(x + dx, y + dy) { open += 1; }
-    }
-  }
-  return open;
+  return #(for at in level.around(x, y, 1, false) { if map->passable(at[0], at[1]) { at } });
 }
 
 // Against more than one enemy, a step toward the nearest narrow place
@@ -140,13 +132,13 @@ fun loose(game, actor, enemy, friends, item) {
 // two.
 fun shoot(game, actor, enemy, friends, dice) {
   if not throws(actor) or level.steps(enemy.x, enemy.y, actor.x, actor.y) < 2 or not game->clearShot(actor, enemy.x, enemy.y) { return nil; }
-  for item in items.harmful(actor) {
+  for item in choices.harmful(actor) {
     if not terrain.helps(game, actor, enemy, items.boltOf(item) or item.kind) { continue; }
     var shot = loose(game, actor, enemy, friends, item);
     if shot != nil { return shot; }
   }
   if not dice->chance(rules.monsters.throws) { return nil; }
-  var item = items.untried(actor) or items.missile(actor);
+  var item = choices.untried(actor) or choices.missile(actor);
   return if item != nil { loose(game, actor, enemy, friends, item) } else { nil };
 }
 
@@ -202,10 +194,10 @@ fun usedToSlip(game, actor, enemy, item) {
 }
 
 // What one that runs from an enemy in sight does with what it has to get
-// away (items.getaways), the best that is of use here. Gives the action,
+// away (choices.getaways), the best that is of use here. Gives the action,
 // or nil.
 fun slip(game, actor, enemy) {
-  for item in items.getaways(actor) {
+  for item in choices.getaways(actor) {
     var out = usedToSlip(game, actor, enemy, item);
     if out != nil { return out; }
   }
@@ -215,7 +207,7 @@ fun slip(game, actor, enemy) {
 // One action against an enemy in sight: something to be the stronger by,
 // if it is hurt, a move, a shot, or a step down toEnemy (the way to it from everywhere), which next to it is a blow.
 fun attack(game, actor, enemy, toEnemy, friends, dice) {
-  var boost = if actor.hp * rules.pilot.boostAt <= actor.maxHp { items.booster(actor) } else { nil };
+  var boost = if actor.hp * rules.pilot.boostAt <= actor.maxHp { choices.booster(actor) } else { nil };
   if boost != nil { return actions.Use(boost); }
   var move = moves.choose(game, actor, enemy, dice);
   if move != nil { return move; }

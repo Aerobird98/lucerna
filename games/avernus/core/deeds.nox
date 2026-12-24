@@ -47,10 +47,11 @@ fun count(game, what, wanted) { return events.counted(game.tally, what, wanted);
 // In the order they are listed to the player.
 def ORDER = ["halfway", "bottom", "escaped", "unmended", "trollslayer", "longarm", "fireworks", "thread", "gardener", "herbalist", "thinair", "fish", "locksmith", "seeker", "student", "taster", "scholar", "sage", "medicine", "vault", "unscathed", "trapper", "mirror", "stormcaller", "overboard", "alchemist", "unseen", "feast", "recovered", "conductor", "cooling"];
 
-// Whether the hero knows every kind of these categories.
-fun learned(game, categories) {
+// Whether the hero knows every kind there is to learn of a category, or
+// of all (nil).
+fun learned(game, category) {
   for key, kind in items.KINDS {
-    if kind.category in categories and not game.lore->knows(key) { return false; }
+    if items.CATEGORIES[kind.category].looks != nil and category in [nil, kind.category] and not game.lore->knows(key) { return false; }
   }
   return true;
 }
@@ -83,9 +84,9 @@ def DEEDS = [
   locksmith = [on = "chest", of = 2, when = fun(game, actor, about, noted) { return actor == game.hero and about.lock == "locked"; }],
   seeker = [on = "found", of = 10, count = fun(game) { return count(game, "found", [what = "door"]); }],
   student = [on = "learns", of = 3, count = fun(game) { return count(game, "learns", [who = "hero"]); }],
-  taster = [on = "identified", when = fun(game, actor, about, noted) { return learned(game, ["potion"]); }],
-  scholar = [on = "identified", when = fun(game, actor, about, noted) { return learned(game, ["scroll"]); }],
-  sage = [on = "identified", when = fun(game, actor, about, noted) { return learned(game, ["potion", "scroll", "staff", "wand", "ring"]); }],
+  taster = [on = "identified", when = fun(game, actor, about, noted) { return learned(game, "potion"); }],
+  scholar = [on = "identified", when = fun(game, actor, about, noted) { return learned(game, "scroll"); }],
+  sage = [on = "identified", when = fun(game, actor, about, noted) { return learned(game, nil); }],
   medicine = [on = "dies", of = 3, when = fun(game, actor, about, noted) {
     return not actor->heroic() and about.by == game.hero and noted.made == game.hero.turns;
   }],

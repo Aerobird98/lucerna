@@ -7,6 +7,7 @@ import math;
 import rl;
 import turn;
 import core.actions;
+import core.chance;
 import core.level;
 import core.lights;
 import core.log;
@@ -21,6 +22,7 @@ import core.stats;
 import core.magic;
 import core.runics;
 import core.uses;
+import core.ways;
 import core.terrain;
 import core.moves;
 import core.rules;
@@ -120,15 +122,13 @@ class Game {
   var exiles = [];  // Monsters gone down ahead of the hero: [depth, monster].
   var won = false;
   var over = false;
-  var fought = -9;       // The round of the hero's last blow.
-  var lore;              // Which potions and scrolls are known, and their looks.
-  var items = [];        // The items on the floor of the level.
-  var quiet = false;     // Whether the hero's last turn was a rest or a search.
-  var waypoints = [=];   // Dijkstra maps to the rooms monsters wander to,
-  var waypointsFor = 0;  // for this cost of walking (Level.walking).
-  var _toHero, _safety;
-  var deeds = [];   // The deeds done in this game (keys of deeds.DEEDS), and
-  var noted = [=];  // what is remembered for those to come (deeds.NOTES).
+  var fought = -9;    // The round of the hero's last blow.
+  var lore;           // Which potions and scrolls are known, and their looks.
+  var items = [];     // The items on the floor of the level.
+  var quiet = false;  // Whether the hero's last turn was a rest or a search.
+  var ways;           // The ways of this level (ways.nox).
+  var deeds = [];     // The deeds done in this game (keys of deeds.DEEDS), and
+  var noted = [=];    // what is remembered for those to come (deeds.NOTES).
   // A game is its seed and the hero's actions: played again, they make the
   // same game (a saved game, a replay). How it is played again (at once
   // or to watch, how fast, to where) is not the game's: whoever plays it
@@ -243,8 +243,14 @@ class Game {
   //   heal: hit points it gives back ("all" for every one), told in
   //     the words `felt` (the key of a text; "message.heal" if none);
   //   gives: a condition, for `turns`;
-  //   fire: it sets whom it touches on fire.
-  fun befall(self, target, what) {
+  //   fire: it sets whom it touches on fire;
+  //   negates: it ends every condition;
+  //   steals: something of the pack goes to whoever did this (`by`);
+  //   pulls, pushes: up to that one, or so many steps away;
+  //   changes: into another kind of monster;
+  //   banishes: down to the next level.
+  // Gives whether it came to anything (a thief may find nothing).
+  fun befall(self, target, what, by = nil) {
     if what.heal != nil and not target->whole() {
       target->heal(if what.heal == "all" { target.maxHp } else { what.heal });
       self->happen("heals", target);
@@ -256,6 +262,16 @@ class Game {
       terrain.catch(self, target);
       if self.level->tile(target.x, target.y) == level.GRASS { terrain.ignite(self, target.x, target.y); }
     }
+    if what.negates { self->negate(target); }
+    if what.steals and not moves.steal(self, by, target) { return false; }
+    if what.pulls { self->drag(target, by, true); }
+    if what.pushes { self->drag(target, by, false, what.pushes); }
+    if what.changes { self->change(target); }
+    if what.banishes {
+      self->told(target, "message.magic.banished");
+      self->sink(target);
+    }
+    return true;
   }
 
   // A new level, with a new loop for whoever lives on it.
@@ -286,10 +302,7 @@ class Game {
       self.loop->add(hero);
     }
     self.monsters = [];
-    self.waypoints = [=];
-    self.waypointsFor = self.level.walking;
-    self._toHero = nil;
-    self._safety = nil;
+    self.ways = ways.Ways();
     self.items = [];
     furnish.furnish(self);
     self->look();
@@ -310,20 +323,16 @@ class Game {
   fun snapshot(self) {
     // Left out too, to keep it small: the ways monsters go, which depend
     // only on where the hero is and on the level, and are worked out again.
-    var kept = [record = self.record, replay = self.replay, waypoints = self.waypoints, toHero = self._toHero, safety = self._safety];
+    var kept = [record = self.record, replay = self.replay, ways = self.ways];
     self.record = [];
     self.replay = nil;
-    self.waypoints = [=];
-    self._toHero = nil;
-    self._safety = nil;
+    self.ways = ways.Ways();
     var copy = clone(self, KNOWN);
     copy.loop->detach();
     copy.listeners = [];
     self.record = kept.record;
     self.replay = kept.replay;
-    self.waypoints = kept.waypoints;
-    self._toHero = kept.toHero;
-    self._safety = kept.safety;
+    self.ways = kept.ways;
     return copy;
   }
 
@@ -557,16 +566,12 @@ class Game {
     // What falls into deep water stays in it (and floats: see drift).
     var wet = self.level->tile(x, y) == level.DEEP;
     for far in range(rules.items.slide + 1) {
-      for dy in range(-far, far + 1) {
-        for dx in range(-far, far + 1) {
-          if math.max(math.abs(dx), math.abs(dy)) != far { continue; }
-          var px = x + dx;
-          var py = y + dy;
-          var tile = self.level->tile(px, py);
-          if not self.level->open(px, py, if wet { "swim" } else { "walk" }) or tile == level.STAIRS or self->itemAt(px, py) != nil { continue; }
-          if far > 0 and (tile == level.ALTAR or tile == level.CAGE or not self->inSight(x, y, px, py)) { continue; }
-          return [px, py];
-        }
+      for at in level.around(x, y, far) {
+        if level.steps(x, y, at[0], at[1]) != far { continue; }
+        var tile = self.level->tile(at[0], at[1]);
+        if not self.level->open(at[0], at[1], if wet { "swim" } else { "walk" }) or tile == level.STAIRS or self->itemAt(at[0], at[1]) != nil { continue; }
+        if far > 0 and (tile == level.ALTAR or tile == level.CAGE or not self->inSight(x, y, at[0], at[1])) { continue; }
+        return at;
       }
     }
     return nil;
@@ -602,9 +607,7 @@ class Game {
   fun smash(self, actor, x, y) {
     self.level->setTile(x, y, level.BROKEN);
     self->happen("smash", actor);
-    var weights = [];
-    for cask in terrain.CASKS { weights->push(cask.frequency); }
-    var held = terrain.CASKS[self.dice->weighted(weights)];
+    var held = terrain.CASKS[chance.pick(self.dice, terrain.CASKS)];
     var what = "empty";
     if held.item {
       what = "item";
@@ -931,7 +934,7 @@ class Game {
   // Gives the cells it passes and the actors it meets.
   // reach: no farther than this, if not nil.
   fun flight(self, actor, x, y, through = false, reach = nil) {
-    var most = if reach == nil { THROW_RANGE } else { reach };
+    var most = reach or THROW_RANGE;
     var line = rl.line(actor.x, actor.y, x, y);
     var path = [];
     var hits = [];
@@ -985,7 +988,7 @@ class Game {
       target = if #enemies > 0 { [enemies[0].x, enemies[0].y] } else { [actor.x + step[0] * THROW_RANGE, actor.y + step[1] * THROW_RANGE] };
     }
     if not bolt.pierces or (target[0] == actor.x and target[1] == actor.y) { return target; }
-    var most = if bolt.reach == nil { THROW_RANGE } else { bolt.reach };
+    var most = bolt.reach or THROW_RANGE;
     var times = math.ceil(most / level.steps(actor.x, actor.y, target[0], target[1]));
     return [actor.x + (target[0] - actor.x) * times, actor.y + (target[1] - actor.y) * times];
   }
@@ -1088,16 +1091,8 @@ class Game {
       terrain.spark(self, victim.x, victim.y, true);
       terrain.conduct(self, caster, victim.x, victim.y, bolt, wait, [victim]);
     }
-    if victim->alive() { self->befall(victim, bolt); }
-    if victim->alive() and bolt.negates { self->negate(victim); }
     self->happen("flashes", victim, [cells = [[victim.x, victim.y]], bolt = bolt.key, wait = wait]);
-    if victim->alive() and bolt.pulls { self->drag(victim, caster, true); }
-    if victim->alive() and bolt.pushes { self->drag(victim, caster, false, bolt.pushes); }
-    if victim->alive() and bolt.changes { self->change(victim); }
-    if victim->alive() and bolt.banishes {
-      self->told(victim, "message.magic.banished");
-      self->sink(victim);
-    }
+    if victim->alive() { self->befall(victim, bolt, caster); }
   }
 
   // The damage of a bolt to whom it strikes, and what is seen of it;
@@ -1178,15 +1173,10 @@ class Game {
       if actor->under("weighted") { self->told(actor, "message.magic.unmoved"); }
       return;
     }
-    var over = self.level->tile(to[0], to[1]) == level.CHASM;
-    if toward {
-      self->told(actor, "message.magic.pull");
-    } else {
-      self->told(actor, "message.magic.push");
-    }
     var into = self.level->tile(to[0], to[1]);
+    self->told(actor, if toward { "message.magic.pull" } else { "message.magic.push" });
     if not toward { self->happen("hurled", actor, [by = other, into = into]); }
-    if over {
+    if into == level.CHASM {
       actor.x = to[0];
       actor.y = to[1];
       self->fall(actor);
@@ -1413,13 +1403,20 @@ class Game {
   // what kind it is, if it can (items.Lore): the user, the hero, monsters
   // alike. Gives whether it is news to the hero.
   fun witnessItem(self, user, item, x, y) {
-    var news = self.hero != nil and self->seesCell(self.hero, x, y) and not self.lore->knows(item.key);
+    var news = self.hero != nil and self->seesCell(self.hero, x, y) and self->identify(item);
     if user != nil { user.lore->learn(item.key); }
     for watcher in self.heroes .. self.monsters {
       if watcher != user and watcher->alive() and self->seesCell(watcher, x, y) { watcher.lore->learn(item.key); }
     }
-    if news { self->happen("identified", self.hero, [item = item.key]); }
     return news;
+  }
+
+  // The hero learns what kind an item is. Gives whether it is news.
+  fun identify(self, item) {
+    if self.lore->knows(item.key) { return false; }
+    self.lore->learn(item.key);
+    self->happen("identified", self.hero, [item = item.key]);
+    return true;
   }
 
   // The light on the level now: its own, and that of whoever carries one.
@@ -1446,13 +1443,7 @@ class Game {
   // (Actor.way), made again only when the hero moves or a door opens.
   fun toHero(self, way) {
     var from = for hero in self.heroes { if hero->alive() { [hero.x, hero.y] } };
-    var key = "%(from),%(self.level.version)";
-    if self._toHero == nil or self._toHero.key != key {
-      self._toHero = [key = key, maps = [=]];
-      self._safety = nil;
-    }
-    if self._toHero.maps[way] == nil { self._toHero.maps[way] = rl.dijkstra(self.level->costOf(way), from); }
-    return self._toHero.maps[way];
+    return self.ways->get(way, "%(from),%(self.level.version)", fun() { return rl.dijkstra(self.level->costOf(way), from); });
   }
 
   // An actor is in deep water after a step. Now and then the water takes
@@ -1498,8 +1489,7 @@ class Game {
   // Brogue's safety map: the way to the hero times -1.2, scanned again.
   fun safety(self) {
     var toHero = self->toHero("walk");
-    if self._safety == nil { self._safety = tactics.safety(self.level.cost, toHero); }
-    return self._safety;
+    return self.ways->get("safety", toHero, fun() { return tactics.safety(self.level.cost, toHero); });
   }
 
   // How far a sleeping monster hears the hero; a fight is louder.
@@ -1520,26 +1510,16 @@ class Game {
     var hero = self.hero;
     var map = self.level;
     var reach = rules.senses.scent;
-    for dy in range(-reach, reach + 1) {
-      for dx in range(-reach, reach + 1) {
-        var x = hero.x + dx;
-        var y = hero.y + dy;
-        var fresh = -(self.rounds * rules.senses.scentAge - math.max(math.abs(dx), math.abs(dy)));
-        if map->passable(x, y) and map.scent->get(x, y) > fresh { map.scent->set(x, y, fresh); }
-      }
+    for at in level.around(hero.x, hero.y, reach) {
+      var fresh = level.steps(hero.x, hero.y, at[0], at[1]) - self.rounds * rules.senses.scentAge;
+      if map->passable(at[0], at[1]) and map.scent->get(at[0], at[1]) > fresh { map.scent->set(at[0], at[1], fresh); }
     }
   }
 
   // The way to a room's middle from everywhere, made again only when the
   // cost of walking changes (a secret door found).
   fun waypoint(self, goal) {
-    if self.waypointsFor != self.level.walking {
-      self.waypoints = [=];
-      self.waypointsFor = self.level.walking;
-    }
-    var key = "%(goal[0]),%(goal[1])";
-    if self.waypoints[key] == nil { self.waypoints[key] = rl.dijkstra(self.level.cost, [goal]); }
-    return self.waypoints[key];
+    return self.ways->get("%(goal)", self.level.walking, fun() { return rl.dijkstra(self.level.cost, [goal]); });
   }
 
   // A message about a blow, if the hero is in it or sees it; one the hero
@@ -1738,12 +1718,15 @@ class Game {
     self.hero.pilot = nil;
   }
 
-  // Fights a monster in view on autopilot, the other monsters in view or
-  // not (see autopilot.Fight).
-  fun fight(self, monster) {
-    self.hero.pilot = autopilot.Fight(monster, self->visible());
+  // Leaves the hero to a pilot, or to nobody (nil), from this moment on.
+  fun leave(self, pilot) {
+    self.hero.pilot = pilot;
     self.hero.clock = STEP_TIME;
   }
+
+  // Fights a monster in view on autopilot, the other monsters in view or
+  // not (see autopilot.Fight).
+  fun fight(self, monster) { self->leave(autopilot.Fight(monster, self->visible())); }
 
   // A frame of the game: the turns run for so many seconds, and the hero
   // may act once if [ready]. (What the hero sees is the rules' to say,
@@ -1758,10 +1741,7 @@ class Game {
   }
 
   // Plays on its own until a key or a click (see autopilot.Auto).
-  fun auto(self) {
-    self.hero.pilot = autopilot.Auto();
-    self.hero.clock = STEP_TIME;
-  }
+  fun auto(self) { self->leave(autopilot.Auto()); }
 
   // Takes a command (see COMMANDS): the hero's next action, or what
   // sets it to act by itself. False if it does not fit the game.
@@ -1777,8 +1757,7 @@ class Game {
       self->voice(why);
       return;
     }
-    self.hero.pilot = pilot;
-    self.hero.clock = STEP_TIME;
+    self->leave(pilot);
   }
 
   // The light there is and what the hero sees by it, made anew. Both
@@ -1803,9 +1782,7 @@ class Game {
       item.seen = true;
       // What lies on an altar is known at sight.
       if self.level->tile(item.x, item.y) == level.ALTAR {
-        var news = not self.lore->knows(item.key);
-        self.lore->learn(item.key);
-        if news { self->happen("identified", self.hero, [item = item.key]); }
+        self->identify(item);
         item.revealed = true;
       }
     }

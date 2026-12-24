@@ -8,6 +8,7 @@
 import core.lights as glows;
 import math;
 import rl;
+import core.chance;
 import core.level;
 import core.items;
 import core.stats;
@@ -17,6 +18,8 @@ import core.texts;
 
 // condition: what it does to whoever breathes it, for as many turns as
 // there is gas, `turns` at the most (rules.turns.gas if it says none);
+// scalds and corrodes: what it does to whoever stands in it, breathed or
+// not: a wound of so much, and harm to the armour (see corrode);
 // fade: how much of it goes each turn; color: 0xrrggbb, shown on the
 // cells it fills. Paralysing gas thins out fast, and a breath of it does
 // not hold long; dark smoke puts out the light of whoever stands in it,
@@ -30,10 +33,9 @@ def GASES = [
   // It flares up where fire touches it, and sets alight where it is.
   spores = [condition = "hallucinating", fade = 0.05, flares = true],
   methane = [explodes = true, fade = 0.01],
-  // It eats at the armour of whoever stands in it (terrain.corrode).
   acid = [corrodes = true, fade = 0.05],
-  // Where fire meets water: it scalds whoever stands in it (not those
-  // fire does not catch on) and blinds a moment.
+  // Where fire meets water (it does not scald those fire does not catch
+  // on).
   steam = [condition = "blinded", turns = 2, scalds = [1, 3], fade = 0.25]
 ];
 // The words of these are texts ("gas" of texts.nox), put on them here
@@ -137,7 +139,7 @@ fun release(game, key, x, y, volume) {
   var i = index(map, x, y);
   var there = map.gas[i];
   if there == nil or there.kind == key {
-    map.gas[i] = [kind = key, volume = volume + (if there != nil { there.volume } else { 0 })];
+    map.gas[i] = [kind = key, volume = volume + (if there == nil { 0 } else { there.volume })];
   } else if volume > there.volume {
     map.gas[i] = [kind = key, volume = volume];
   }
@@ -151,26 +153,20 @@ fun lay(game) {
   var map = game.level;
   var span = rules.levels.traps;
   var count = span[0] + (span[1] - span[0]) * (map.depth - 1) \ math.max(1, rules.levels.depths - 1);
-  var kinds = for key, trap in TRAPS {
-    if (trap.depth == nil or map.depth >= trap.depth) and (trap.last != false or map.depth < rules.levels.depths) { key }
-  };
+  var kinds = [=];
+  for key, trap in TRAPS {
+    if map.depth >= (trap.depth or 1) and (trap.last != false or map.depth < rules.levels.depths) { kinds[key] = trap; }
+  }
   for n in range(count) {
     for attempt in range(rules.levels.trapTries) {
       var x = game.dice->int(1, map.width - 2);
       var y = game.dice->int(1, map.height - 2);
       if level.steps(map.start[0], map.start[1], x, y) < rules.levels.trapFar { continue; }
       var open = true;
-      for dy in range(-2, 3) {
-        for dx in range(-2, 3) {
-          var inner = math.abs(dx) <= 1 and math.abs(dy) <= 1;
-          if inner and (map->tile(x + dx, y + dy) != level.FLOOR or map.claimed->get(x + dx, y + dy) != 0) { open = false; }
-          if map.traps[index(map, x + dx, y + dy)] != nil { open = false; }
-        }
-      }
+      for at in level.around(x, y, 1) { if map->tile(at[0], at[1]) != level.FLOOR or map.claimed->get(at[0], at[1]) != 0 { open = false; } }
+      for at in level.around(x, y, 2) { if map.traps[index(map, at[0], at[1])] != nil { open = false; } }
       if not open { continue; }
-      var weights = [=];
-      for key in kinds { weights[key] = TRAPS[key].frequency; }
-      map.traps[index(map, x, y)] = game.dice->weighted(weights);
+      map.traps[index(map, x, y)] = chance.pick(game.dice, kinds);
       break;
     }
   }
@@ -363,12 +359,7 @@ fun spread(game) {
   var open = fun(x, y) { return map.opaque->get(x, y) == 0 and map->passable(x, y); };
   for i, gas in map.gas {
     var at = cell(map, i);
-    var cells = [i];
-    for dy in range(-1, 2) {
-      for dx in range(-1, 2) {
-        if (dx != 0 or dy != 0) and open(at[0] + dx, at[1] + dy) { cells->push(index(map, at[0] + dx, at[1] + dy)); }
-      }
-    }
+    var cells = [i] .. (for by in level.around(at[0], at[1], 1, false) { if open(by[0], by[1]) { index(map, by[0], by[1]) } });
     // (Over water it thins out faster.)
     var fade = GASES[gas.kind].fade + (if watery(map->tile(at[0], at[1])) { rules.terrain.waterFade } else { 0 });
     var share = gas.volume * (1 - fade) / #cells;
@@ -378,7 +369,7 @@ fun spread(game) {
         next[c] = [kind = gas.kind, volume = share, strength = [(gas.kind) = share]];
       } else {
         there.volume += share;
-        there.strength[gas.kind] = (if there.strength[gas.kind] != nil { there.strength[gas.kind] } else { 0 }) + share;
+        there.strength[gas.kind] = (there.strength[gas.kind] or 0) + share;
         if there.strength[gas.kind] > there.strength[there.kind] { there.kind = gas.kind; }
       }
     }
@@ -538,13 +529,9 @@ fun blaze(game, path) {
     if over == level.GRASS or over == level.BARREL or watery(over) { ignite(game, cell[0], cell[1]); }
   }
   var end = path[-1];
-  for dy in range(-1, 2) {
-    for dx in range(-1, 2) {
-      var tile = game.level->tile(end[0] + dx, end[1] + dy);
-      if (dx == 0 and dy == 0) or tile == level.BARRICADE or tile == level.BARREL {
-        ignite(game, end[0] + dx, end[1] + dy);
-      }
-    }
+  for at in level.around(end[0], end[1], 1) {
+    var tile = game.level->tile(at[0], at[1]);
+    if (at[0] == end[0] and at[1] == end[1]) or tile == level.BARRICADE or tile == level.BARREL { ignite(game, at[0], at[1]); }
   }
 }
 
@@ -571,13 +558,11 @@ fun conduct(game, caster, x, y, bolt, wait, struck) {
         if other != game.hero { other->hurt(game, 0, caster); }
         game->harm(caster, other, bolt);
       }
-      for dy in range(-1, 2) {
-        for dx in range(-1, 2) {
-          var i = index(map, cell[0] + dx, cell[1] + dy);
-          if seen[i] == nil and water(cell[0] + dx, cell[1] + dy) {
-            seen[i] = true;
-            next->push([cell[0] + dx, cell[1] + dy]);
-          }
+      for at in level.around(cell[0], cell[1], 1) {
+        var i = index(map, at[0], at[1]);
+        if seen[i] == nil and water(at[0], at[1]) {
+          seen[i] = true;
+          next->push(at);
         }
       }
     }
@@ -651,8 +636,52 @@ fun burn(game) {
   }
 }
 
-// What gas and fire do to whoever is in them, and what the burning do to
-// the grass.
+// Whether there is enough of a gas (one of a level's `gas`, or nil) to
+// feel it.
+fun thick(gas) { return gas != nil and gas.volume >= BREATHED; }
+
+// What a gas does to whoever breathes it. Armour of respiration keeps it
+// out, and some breeds breathe it as air.
+fun breathe(game, actor, gas) {
+  var kind = GASES[gas.kind];
+  if kind.condition == nil or actor.breed.breathes == true or runics.wards(game, actor, "respiration") { return; }
+  var had = actor->under(kind.condition);
+  game->afflict(actor, kind.condition, math.min(kind.turns or rules.turns.gas, math.ceil(gas.volume)));
+  if not had { game->told(actor, "message.breathe", [gas = texts.name(kind)]); }
+}
+
+// What a gas does to the skin and the armour, breathed or not.
+fun sting(game, actor, gas) {
+  var kind = GASES[gas.kind];
+  if kind.scalds != nil and not actor.breed.fireproof {
+    actor->hurt(game, game.dice->int(kind.scalds[0], kind.scalds[1]), texts.line("killer.steam"));
+    game->happen("scalded", actor);
+  }
+  if kind.corrodes and game.dice->chance(rules.items.acidGas) { acid(game, actor, actor.armour); }
+}
+
+// What water does to whoever stands in it: it washes, and one that cannot
+// swim for itself in deep water, held, confused or weighted down, goes
+// under.
+fun soak(game, actor) {
+  var tile = game.level->tile(actor.x, actor.y);
+  if watery(tile) { wash(game, actor); }
+  if tile == level.DEEP and not actor->swims() and not actor->floats() and (stats.held(actor) or actor->under("confused") or actor->under("weighted")) {
+    actor->hurt(game, game.dice->int(rules.terrain.drown[0], rules.terrain.drown[1]), texts.line("killer.drowning"));
+    game->told(actor, "message.water.drown");
+    game->happen("drowns", actor);
+  }
+}
+
+// What the burning, and those of fire, do to the grass they stand on, and
+// fire to what the burning carry.
+fun smoulder(game, actor) {
+  var burning = actor->under("burning");
+  if (burning or actor.breed.touch == "fire") and game.level->tile(actor.x, actor.y) == level.GRASS { ignite(game, actor.x, actor.y); }
+  if burning { singe(game, actor); }
+}
+
+// What the gas, the fire and the water everyone is in do to them.
 fun engulf(game) {
   var map = game.level;
   for actor in game.heroes .. game.monsters {
@@ -660,39 +689,11 @@ fun engulf(game) {
     var i = index(map, actor.x, actor.y);
     // (No gas reaches under the water.)
     var gas = if actor.submerged { nil } else { map.gas[i] };
-    // Armour of respiration keeps gas out, and some breeds breathe it
-    // as air.
-    var immune = actor.breed.breathes == true;
-    if gas != nil and gas.volume >= BREATHED and GASES[gas.kind].condition != nil and not immune and not runics.wards(game, actor, "respiration") {
-      var condition = GASES[gas.kind].condition;
-      var had = actor->under(condition);
-      var most = if GASES[gas.kind].turns != nil { GASES[gas.kind].turns } else { rules.turns.gas };
-      game->afflict(actor, condition, math.min(most, math.ceil(gas.volume)));
-      if not had {
-        game->told(actor, "message.breathe", [gas = texts.name(GASES[gas.kind])]);
-      }
-    }
+    if thick(gas) { breathe(game, actor, gas); }
     if map.fire[i] != nil { catch(game, actor); }
-    var tile = map->tile(actor.x, actor.y);
-    if watery(tile) { wash(game, actor); }
-    // One that cannot swim for itself in deep water, held, confused or
-    // weighted down, goes under.
-    if tile == level.DEEP and not actor->swims() and not actor->floats() and (stats.held(actor) or actor->under("confused") or actor->under("weighted")) {
-      actor->hurt(game, game.dice->int(rules.terrain.drown[0], rules.terrain.drown[1]), texts.line("killer.drowning"));
-      game->told(actor, "message.water.drown");
-      game->happen("drowns", actor);
-    }
-    var fiery = actor->under("burning") or actor.breed.touch == "fire";
-    if fiery and map->tile(actor.x, actor.y) == level.GRASS { ignite(game, actor.x, actor.y); }
-    if actor->under("burning") { singe(game, actor); }
-    if gas != nil and gas.volume >= BREATHED and GASES[gas.kind].scalds != nil and not actor.breed.fireproof {
-      var scalds = GASES[gas.kind].scalds;
-      actor->hurt(game, game.dice->int(scalds[0], scalds[1]), texts.line("killer.steam"));
-      game->happen("scalded", actor);
-    }
-    if gas != nil and gas.volume >= BREATHED and GASES[gas.kind].corrodes and game.dice->chance(rules.items.acidGas) {
-      acid(game, actor, actor.armour);
-    }
+    soak(game, actor);
+    smoulder(game, actor);
+    if thick(gas) { sting(game, actor, gas); }
   }
 }
 

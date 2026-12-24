@@ -5,7 +5,7 @@
 import turn;
 import core.actions;
 import core.autopilot;
-import core.items;
+import core.choices;
 import core.level;
 import core.lights;
 import core.moves;
@@ -168,10 +168,10 @@ class Played {
     // curious as the hero is, tries what it does not know, by the
     // monsters' rules; the others leave the pack to the player.
     if pilot.plays {
-      var use = items.choose(hero);
-      if use == nil and game->menace() == nil { use = items.timely(hero); }
-      if use == nil { use = items.gamble(hero, false, true, game.whims); }
-      if use != nil { return actions.Use(use, items.target(hero, use)); }
+      var use = choices.choose(hero);
+      if use == nil and game->menace() == nil { use = choices.timely(hero); }
+      if use == nil { use = choices.gamble(hero, false, true, game.whims); }
+      if use != nil { return actions.Use(use, choices.target(hero, use)); }
     }
     var action = pilot->next(game);
     // No pilot takes the hero out over a chasm or deep water that it

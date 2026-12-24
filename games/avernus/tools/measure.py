@@ -124,9 +124,9 @@ def main():
         # Every message the log is given is printed as well.
         path = os.path.join(game, "core", "log.nox")
         source = open(path, encoding="utf-8").read()
-        mark = "  fun add(self, text) {"
-        assert mark in source, "log.nox: Log.add not found"
-        open(path, "w", encoding="utf-8").write(source.replace(mark, mark + '\n    print("LOG " .. text);', 1))
+        mark = "  fun note(self, line, kind = nil, place = nil) {"
+        assert mark in source, "log.nox: Log.note not found"
+        open(path, "w", encoding="utf-8").write(source.replace(mark, mark + '\n    print("LOG %(line)");', 1))
     each = -(-args.games // args.jobs)
     env = dict(os.environ, SDL_VIDEO_DRIVER="dummy", SDL_AUDIO_DRIVER="dummy", SDL_RENDER_DRIVER="software")
     runs, seed = [], args.first
