@@ -115,6 +115,7 @@ Every build of master replaces the files of the [latest](https://github.com/Aero
 | `avernus-windows-x64.zip`, `avernus-linux-x64.tar.gz`, `avernus-android.apk` | The example game as a program of its own. |
 
 A tag `vX.Y.Z` on a commit whose version in `CMakeLists.txt` is X.Y.Z makes a release of its own with the same files, which stays.
+The tag may be pushed, or made with a new release on GitHub, which the build then fills.
 Its notes are that version's part of the changelog.
 
 The file `kiln.json` at the root says what of a tagged release the Kiln launcher offers: the engine, and Avernus run by it.
