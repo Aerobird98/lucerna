@@ -33,6 +33,7 @@ voxel.show(20, 0, 60, 34, hero.x, hero.y, 8);
 | `voxel.mark(x, y, colour)` | The ground of a cell takes a colour, until `show` is called again. |
 | `voxel.shown(x, y)` | The `[column, row]` of the grid over the middle of a cell of the level, `nil` outside the picture. |
 | `voxel.under(column, row)` | The cell of the level under one of the grid, `nil` outside the picture. |
+| `voxel.cells(width, height)` | The cells of a level of this size of which anything can be in the picture, each as `[x, y]`. |
 
 A cell is 32 voxels wide.
 A fraction of `x` or `y` stands a model so far beside its cell: at `5.25` it is 8 voxels on.
@@ -49,7 +50,8 @@ A model shows in one of four looks:
 
 The eye looks down on the corner where x and y are largest, with no perspective.
 A cell is `wide` cells of the grid wide and half as high, rounded so that every voxel is a whole number of pixels.
-The picture is painted anew only when something in it changed or moved.
+Only the parts of the picture where something changed or moved are painted anew.
+So a big level costs no more than a small one, if only `voxel.cells` are put, after `show` has said where the picture is.
 
 ## The models
 

@@ -1278,7 +1278,7 @@ static void testVoxels(const fs::path &folder) {
     scene.lightWidth = scene.lightHeight = 6;
     scene.light.assign(36, {0, 0, 0});
     scene.changes++;
-    CHECK(painter.paint(scene, 160, 80, 1, 0) && painted() == memory);
+    CHECK(!painter.paint(scene, 160, 80, 1, 0) && painted() == memory);
     scene.things[0].look = Look::kLit;
     scene.changes++;
     CHECK(painter.paint(scene, 160, 80, 1, 0) && painted().size() == 1 && painted().count(0xff000000) == 1);
@@ -1302,17 +1302,44 @@ static void testVoxels(const fs::path &folder) {
     scene.changes++;
     CHECK(painter.paint(scene, 160, 80, 2, 0) && painted().count(0xffc86432) == 1);
 
-    // Every cell of the level in the picture is found again from where it shows.
+    // Painted by the patches that changed, a picture is the one painted anew.
+    std::uint32_t dice = 7;
+    auto roll = [&](std::uint32_t sides) {
+        dice = dice * 1664525 + 1013904223;
+        return static_cast<int>((dice >> 8) % sides);
+    };
+    scene.things.clear();
+    for (int i = 0; i < 40; i++) scene.things.push_back({0, roll(8) - 2, roll(8) - 1, roll(9) - 4, roll(4), roll(4), static_cast<Look>(roll(4)), -1});
+    scene.light.assign(36, {0.5F, 0.7F, 1.0F});
+    for (int step = 0; step < 60; step++) {
+        Placed &one = scene.things[static_cast<std::size_t>(roll(40))];
+        scene.marks.clear();
+        if (roll(4) == 0) scene.marks.push_back({roll(6), roll(6), *Color::parse("#00ff00")});
+        if (roll(3) == 0) one.dx = roll(32) - 16;
+        if (roll(3) == 0) one.x = roll(8) - 2;
+        if (roll(5) == 0) scene.light[static_cast<std::size_t>(roll(36))] = {1.0F, 0.2F, 0.1F};
+        if (roll(9) == 0) scene.eyeX = roll(4);
+        scene.changes++;
+        painter.paint(scene, 170, 90, 1, step / 4);
+        Painter fresh;
+        fresh.paint(scene, 170, 90, 1, step / 4);
+        CHECK(painter.picture().pixels == fresh.picture().pixels);
+    }
+    scene.eyeX = 2;
+
+    // Every cell of the level in the picture is found again from where it shows,
+    // and reaches into it.
     int found = 0;
     for (int y = -4; y < 10; y++) {
         for (int x = -4; x < 10; x++) {
             std::optional<std::pair<int, int>> at = scene.shown(x, y);
             if (!at) continue;
             found++;
+            CHECK(scene.reaches(x, y));
             CHECK(scene.under(at->first, at->second) == std::make_pair(x, y));
         }
     }
-    CHECK(found > 20 && !scene.shown(200, 0) && !scene.under(20, 0));
+    CHECK(found > 20 && !scene.reaches(200, 0) && !scene.shown(200, 0) && !scene.under(20, 0));
 }
 
 int main(int argc, char **argv) {

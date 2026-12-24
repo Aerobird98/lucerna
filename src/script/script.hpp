@@ -359,6 +359,7 @@ class Script {
     static int voxelShow(NoxVM *vm, int argc);
     static int voxelShown(NoxVM *vm, int argc);
     static int voxelUnder(NoxVM *vm, int argc);
+    static int voxelCells(NoxVM *vm, int argc);
     void openVoxel();
     static int gamesList(NoxVM *vm, int argc);
     static int gamesRun(NoxVM *vm, int argc);

@@ -1,11 +1,10 @@
 // Paints a scene of voxels (scene.hpp) as pixels, on the processor: every
-// voxel in whole pixels and strictly on its grid, the same picture on
-// every system. Knows nothing of SDL or Nox.
+// voxel in whole pixels, strictly on its grid, and the same on every system.
 //
 // A model seen from one side, turned one way, is always the same dots: they
 // are worked out once and kept (the Flyweight pattern), each knowing its
-// depth and the block of voxels it is in, so that the light, which falls on
-// blocks, colours it where it stands.
+// depth and its block of voxels, which the light falls on. And only the
+// patches of the picture that show something else than before are painted.
 #pragma once
 
 #include <array>
@@ -36,6 +35,8 @@ class Painter {
     static constexpr int kLayers = 16;
     static constexpr int kUnder = 12;
     static constexpr int kFlat = kCellBlocks * kCellBlocks;
+    // The picture is painted by patches, so many pixels wide and high.
+    static constexpr int kPatch = 32;
 
     // A pixel of a model seen from the eye.
     struct Dot {
@@ -50,17 +51,23 @@ class Painter {
         std::vector<Dot> dots;
         // How many voxels of each block are solid.
         std::array<std::uint8_t, kLayers * kFlat> solid{};
+        // The first and last column and row it has a dot in.
+        int left = 0, top = 0, right = 0, bottom = 0;
     };
     // What the light does to the blocks of a cell.
     struct Shade {
         std::array<std::array<std::uint16_t, 3>, kFlat> light{};  // 256 for a colour as it is.
         std::array<std::uint8_t, kLayers * kFlat> open{};         // 255 where nothing stands about.
+        std::uint64_t sum = 0;                                    // Of all of it: another for another light.
     };
 
     const Sprite &sprite(const Scene &scene, int model, int frame, int turn);
     Sprite draw(const Model &model, int frame, int turn) const;
     void shade(const Scene &scene);
     void blit(const Sprite &sprite, const Placed &thing, const Shade &shade, const Color *mark, int left, int top);
+    void veil(std::size_t at, std::size_t wide);
+    template <typename Visit>
+    void eachRow(std::size_t patch, Visit visit) const;
 
     Picture picture_;
     int scale_ = 0;
@@ -73,6 +80,13 @@ class Painter {
     // The cells anything stands on, a rectangle, and the light on each.
     int cellsX_ = 0, cellsY_ = 0, cellsWide_ = 0, cellsHigh_ = 0;
     std::vector<Shade> shades_;
+
+    // What each patch shows, as one sum: it is painted again only when that
+    // is another (the Dirty Flag pattern, for every patch its own); and
+    // which are to be painted now.
+    int patchesWide_ = 0;
+    std::vector<std::uint64_t> patches_;
+    std::vector<std::uint8_t> stale_;
 
     // How near what each pixel shows is: solid, and seen through.
     std::vector<std::int32_t> depth_;

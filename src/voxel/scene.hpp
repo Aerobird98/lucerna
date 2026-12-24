@@ -77,6 +77,9 @@ class Scene {
     // outside the picture.
     std::optional<std::pair<int, int>> shown(int x, int y) const;
     std::optional<std::pair<int, int>> under(int column, int row) const;
+
+    // Whether anything on a cell can be in the picture, however high it is.
+    bool reaches(int x, int y) const;
 };
 
 }  // namespace lucerna

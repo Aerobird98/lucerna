@@ -21,4 +21,13 @@ std::optional<std::pair<int, int>> Scene::under(int column, int row) const {
                           static_cast<int>(std::floor(eyeY + (down - across) / 2 + 0.5)));
 }
 
+bool Scene::reaches(int x, int y) const {
+    // A cell is two halves wide and one high, and what stands on it one
+    // or two of those high, or deep.
+    double half = zoom / 2;
+    double across = ((x - eyeX) - (y - eyeY)) * half;
+    double down = ((x - eyeX) + (y - eyeY) - 1) * half / 2;
+    return std::abs(across) <= width / 2.0 + half && std::abs(down) <= height / 2.0 + 2 * half;
+}
+
 }  // namespace lucerna

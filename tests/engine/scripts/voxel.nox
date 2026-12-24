@@ -48,5 +48,14 @@ for y in range(4, 7) {
     same(voxel.under(at[0], at[1]), [x, y]);
   }
 }
+// Each cell of a level that can be in the picture, and none far from it.
+var cells = voxel.cells(100, 100);
+assert(#cells > 20 and #cells < 400 and #voxel.cells(0, 0) == 0);
+var there = false;
+for cell in cells {
+  if cell[0] == 5 and cell[1] == 5 { there = true; }
+  assert(cell[0] < 40 and cell[1] < 40);
+}
+assert(there);
 voxel.clear();
 screen.print(0, 0, "ok");

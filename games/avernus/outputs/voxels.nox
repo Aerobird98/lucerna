@@ -23,8 +23,8 @@ def WATER = "#3a78e0";
 def DREAM = "#a45ad0";
 def LIFT = 8;  // How many voxels one who floats is above the ground.
 
-var made = [nil, nil];  // What the picture was last made of: [world, changes].
-var held = [=];         // On which cells is someone (forms.size), or an "item" alone.
+var made = [nil];  // What the picture was last made of: [world, changes, width, height].
+var held = [=];    // On which cells is someone (forms.size), or an "item" alone.
 
 // How many cells of the grid a cell of the level is wide in a picture of
 // `width` by `height` of them: a voxel is as many whole pixels as leave a
@@ -205,7 +205,7 @@ fun thing(world, one) {
   if one.kind != "item" and one.seen != false and has(one, "burning") { voxel.put(forms.fire(one.x, one.y), x, y, rise, 0, "lit", one.x + one.y); }
 }
 
-// The picture made anew: every cell known, and what is on it.
+// The picture made anew: the cells known, and what is on them.
 fun make(world) {
   voxel.clear();
   var facts = world.facts;
@@ -221,19 +221,21 @@ fun make(world) {
     var place = one.y * world.width + one.x;
     if one.kind != "item" { held[place] = forms.size(one); } else if held[place] == nil { held[place] = "item"; }
   }
-  for y in range(world.height) {
-    for x in range(world.width) {
-      if tile->get(x, y) == 0 { continue; }
-      var sees = seen->get(x, y) == 1;
-      ground(world, x, y, if sees { "lit" } else { "memory" });
-      if not sees { continue; }
-      // (Down the stairs it does not lie.)
-      if blood->get(x, y) == 1 and known(world, x, y) != "stairs" { voxel.put(forms.blood(x, y), x, y, 0, x * 3 + y); }
-      if fire->get(x, y) == 1 {
-        voxel.put(forms.fire(x, y), x, y, 0, 0, "lit", x * 5 + y * 3);
-      } else if world->at("gas", x, y) != nil {
-        voxel.put(forms.gas(world->at("gas", x, y), volume->get(x, y)), x, y, 0, 0, "lit", x * 3 + y);
-      }
+  // (Only what can be in the picture: however much is known, it costs the
+  // same.)
+  for cell in voxel.cells(world.width, world.height) {
+    var x = cell[0];
+    var y = cell[1];
+    if tile->get(x, y) == 0 { continue; }
+    var sees = seen->get(x, y) == 1;
+    ground(world, x, y, if sees { "lit" } else { "memory" });
+    if not sees { continue; }
+    // (Down the stairs it does not lie.)
+    if blood->get(x, y) == 1 and known(world, x, y) != "stairs" { voxel.put(forms.blood(x, y), x, y, 0, x * 3 + y); }
+    if fire->get(x, y) == 1 {
+      voxel.put(forms.fire(x, y), x, y, 0, 0, "lit", x * 5 + y * 3);
+    } else if world->at("gas", x, y) != nil {
+      voxel.put(forms.gas(world->at("gas", x, y), volume->get(x, y)), x, y, 0, 0, "lit", x * 3 + y);
     }
   }
   for one in things { thing(world, one); }
@@ -245,18 +247,18 @@ fun make(world) {
 // engine moves what moves by itself. `time` is the seconds gone by.
 fun draw(world, left, top, width, height, time) {
   if made[0] != world {
-    made = [world, nil];
+    made = [world, nil, nil, nil];
     poses.forget();
     wounds.forget();
   }
   var steps = poses.goes(time);
   var bleeds = wounds.goes(time);
-  if steps or bleeds or made[1] != world.changes {
-    make(world);
-    made[1] = world.changes;
-  }
   var at = eye(world);
   voxel.show(left, top, width, height, at.x, at.y, wide(width, height));
+  if steps or bleeds or made[1] != world.changes or made[2] != width or made[3] != height {
+    make(world);
+    made = [world, world.changes, width, height];
+  }
 }
 
 return [fit = fit, draw = draw, shown = shown, onLevel = onLevel, within = within, acts = acts, hurts = hurts, dies = dies, bursts = bursts, mark = mark];

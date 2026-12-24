@@ -244,6 +244,29 @@ int Script::voxelUnder(NoxVM *vm, int) {
     return pushCell(vm, of(vm).scene_.under(column, row));
 }
 
+// voxel.cells(width, height): the cells of a level of this size of which
+// anything can be in the picture, each as [x, y], row by row: what stands
+// elsewhere need not be put.
+int Script::voxelCells(NoxVM *vm, int) {
+    const Scene &scene = of(vm).scene_;
+    int width = nox_check_integer(vm, 1);
+    int height = nox_check_integer(vm, 2);
+    if (nox_has_error(vm)) return 0;
+    // (Along a side of the level it is no farther than across and down.)
+    int far = static_cast<int>((scene.width + 2.0 * scene.height) / scene.zoom) + 4;
+    int eyeX = static_cast<int>(scene.eyeX);
+    int eyeY = static_cast<int>(scene.eyeY);
+    nox_new_list(vm);
+    for (int y = std::max(0, eyeY - far); y < std::min(height, eyeY + far + 1); y++) {
+        for (int x = std::max(0, eyeX - far); x < std::min(width, eyeX + far + 1); x++) {
+            if (!scene.reaches(x, y)) continue;
+            pushCell(vm, std::make_pair(x, y));
+            nox_append(vm, -2);
+        }
+    }
+    return 1;
+}
+
 void Script::openVoxel() {
     static const NoxFunction functions[] = {
         {"model", voxelModel, 1, 1},
@@ -255,6 +278,7 @@ void Script::openVoxel() {
         {"show", voxelShow, 7, 7},
         {"shown", voxelShown, 2, 2},
         {"under", voxelUnder, 2, 2},
+        {"cells", voxelCells, 2, 2},
         {nullptr, nullptr, 0, 0},
     };
     nox_new_library(vm_, "voxel", functions);
