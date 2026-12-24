@@ -11,11 +11,12 @@ import math;
 import core.rules;
 import core.texts;
 
-// What a base leaves out is the same for everyone. sight: how far one
-// sees what is lit; darkvision: how far one sees in the dark; light: how
-// far one's own light shines, in the colour glow.
+// What a base leaves out is the same for everyone. aim: how sure the hand
+// is, times its accuracy; sight: how far one sees what is lit;
+// darkvision: how far one sees in the dark; light: how far one's own
+// light shines, in the colour glow.
 def DEFAULTS = [
-  strength = 12, stealth = 1, regen = 9, awareness = 1, wisdom = 1,
+  strength = 12, aim = 1, stealth = 1, regen = 9, awareness = 1, wisdom = 1,
   sight = 20, darkvision = 1, light = 0, glow = lights.PLAIN
 ];
 
@@ -28,16 +29,16 @@ def DEFAULTS = [
 // The Type Object pattern: a condition is data, Game.afflict gives any of them.
 def CONDITIONS = [
   poisoned = [
-    good = false, mods = [=], poison = 1, against = "mending"
+    good = false, mods = [=], poison = 1, against = ["mending"]
   ],
   hasted = [
-    good = true, mods = [speed = ["times", 2]], against = "slowed"
+    good = true, mods = [speed = ["times", 2]], against = ["slowed"]
   ],
   slowed = [
-    good = false, mods = [speed = ["times", 0.5]], against = "hasted"
+    good = false, mods = [speed = ["times", 0.5]], against = ["hasted"]
   ],
   confused = [
-    good = false, mods = [=]
+    good = false, mods = [=], against = ["brave"]
   ],
   paralysed = [
     good = false, mods = [=], holds = true
@@ -55,32 +56,35 @@ def CONDITIONS = [
     good = false, mods = [=], poison = 1, washes = "message.water.rinse"
   ],
   blinded = [
-    good = false, mods = [sight = ["times", 0], darkvision = ["times", 0]], against = "telepathic"
+    good = false, mods = [sight = ["times", 0], darkvision = ["times", 0]], against = ["telepathic"]
   ],
   darkened = [
-    good = true, mods = [light = ["times", 0], darkvision = ["plus", 2]], against = "radiant"
+    good = true, mods = [light = ["times", 0], darkvision = ["plus", 2]], against = ["radiant"]
   ],
   // Only what it looks like changes (see Game.dream).
   hallucinating = [
     good = false, mods = [=]
   ],
   brave = [
-    good = true, mods = [curiosity = ["plus", 1]], against = "frightened"
+    good = true, mods = [curiosity = ["plus", 1], aim = ["times", 1.2]], against = ["frightened", "confused"]
   ],
-  // The four below are each against one above: what one of a pair does,
-  // the other undoes. The frightened strike no blow (actions.Attack) and
+  // Most have others they are against: what one of a pair does, the other
+  // undoes. The frightened strike no blow (actions.Attack) and
   // run if they can (monsters.nox, autopilot.nox).
   frightened = [
-    good = false, mods = [curiosity = ["plus", -1]], against = "brave"
+    good = false, mods = [curiosity = ["plus", -1]], against = ["brave"]
   ],
   radiant = [
-    good = false, mods = [light = ["plus", 4], stealth = ["times", 2]], against = "darkened"
+    good = false, mods = [light = ["plus", 4], stealth = ["times", 2]], against = ["darkened"]
   ],
   mending = [
-    good = true, mods = [=], heal = 1, against = "poisoned"
+    good = true, mods = [=], heal = 1, against = ["poisoned"]
   ],
   weakened = [
-    good = false, mods = [strength = ["plus", -2]]
+    good = false, mods = [strength = ["plus", -2]], against = ["strengthened"]
+  ],
+  strengthened = [
+    good = true, mods = [strength = ["plus", 2]], against = ["weakened"]
   ],
   // Swims (Actor.swims): deep water is a way like any other, and takes
   // nothing of what is carried.
@@ -90,17 +94,17 @@ def CONDITIONS = [
   // Off the floor (Actor.floats). One whose floating ends over a chasm
   // falls (Game.acted).
   floating = [
-    good = true, mods = [=], against = "weighted"
+    good = true, mods = [=], against = ["weighted"]
   ],
   // Heavy: slow, and held to the floor: nothing hurls or drags it
   // (Game.drag), and in deep water it sinks (terrain.nox).
   weighted = [
-    good = false, mods = [speed = ["times", 0.75]], against = "floating"
+    good = false, mods = [speed = ["times", 0.75]], against = ["floating"]
   ],
   // Knows where every mind of the level is (see Game.spots): the
   // blind have it taken from them, and it opens their eyes.
   telepathic = [
-    good = true, mods = [=], against = "blinded"
+    good = true, mods = [=], against = ["blinded"]
   ]
 ];
 // The words of these are texts ("condition" of texts.nox), put on them here
@@ -129,9 +133,9 @@ class Actor is turn.Actor {
   var breed, x, y, hp, maxHp;
   var accuracy, defense, damage;
   var base, lore, curiosity;
-  var strength, stealth, regen, awareness, wisdom, sight, darkvision, light, glow, load;  // See refresh.
-  var weapon, armour;                                                                     // Items of the pack, or nil.
-  var ranged, quiver;                                                                     // What it shoots with, and what it shoots (items.loaded).
+  var strength, aim, stealth, regen, awareness, wisdom, sight, darkvision, light, glow, load;  // See refresh.
+  var weapon, armour;                                                                          // Items of the pack, or nil.
+  var ranged, quiver;                                                                          // What it shoots with, and what it shoots (items.loaded).
   var rings = [];
   var backpack = [];
   var conditions = [];
@@ -246,6 +250,7 @@ fun refresh(actor) {
   // The weapon and armour, as strong as the actor is now.
   actor.accuracy = if actor.weapon != nil { items.accuracyOf(actor.weapon, strength) } else { base.accuracy };
   actor.damage = if actor.weapon != nil { items.damageOf(actor.weapon, strength) } else { base.damage };
+  actor.accuracy *= actor.aim;
   // A point of armour is 10 of defense, as in Brogue.
   actor.defense = if actor.armour != nil { items.armourOf(actor.armour, strength) * rules.combat.armour } else { base.defense };
 }
@@ -258,13 +263,14 @@ fun cure(actor, key) {
 }
 
 // Gives an actor a condition for some turns; the same again lasts longer.
-// A condition and the one it is `against` put each other out: then
-// neither is left, and the key of the one that ended is given.
+// A condition and one it is `against` put each other out: then neither is
+// left, and the key of the one that ended is given.
 fun afflict(actor, key, turns) {
-  var against = CONDITIONS[key].against;
-  if against != nil and actor->under(against) {
-    cure(actor, against);
-    return against;
+  for other in CONDITIONS[key].against or [] {
+    if actor->under(other) {
+      cure(actor, other);
+      return other;
+    }
   }
   // Wisdom stretches the good and shortens the bad.
   turns = math.max(1, math.round(if CONDITIONS[key].good { turns * actor.wisdom } else { turns / actor.wisdom }));

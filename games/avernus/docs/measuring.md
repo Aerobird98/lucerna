@@ -83,7 +83,7 @@ That may be a thing on the floor, the stairs, a locked door or a monster.
 Auto (`A`) plays: it fights, keeps out of gas and fire, rests, gathers, uses the hero's things and goes down.
 It fights more than one enemy from a narrow place, if one is near, and lets those that run away run.
 
-The hero's curiosity is a number like a monster's (`rules.hero.curiosity`, 0 never does; a potion or a ring raises it).
+The hero's curiosity is a number like a monster's (`rules.hero.curiosity`, 0 never does; a potion raises it).
 It says how readily the pilot tries what it does not know.
 It says whether it takes a thing from a vault or a key from an altar.
 It also says how long it searches for a hidden door when the stairs or a key are missing.
