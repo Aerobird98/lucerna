@@ -4,7 +4,6 @@
 // them (prose.nox), so both say the same.
 import math;
 import core.texts;
-import core.rules;
 import rl;
 
 // The facts and the things of a world as they read: every line in them
@@ -102,21 +101,6 @@ fun ready(world) {
   return if #kept == 0 { nil } else { texts.fill("sheet.ready", [moves = kept->join(", ")]) };
 }
 
-// The way of a throw or a bolt from one cell to another, by what the
-// hero knows of the level: the cells of the line after the first, and
-// how many of them it reaches (it stops at what stops a look, and goes
-// no farther than a throw does).
-fun shot(world, x1, y1, x2, y2) {
-  var cells = rl.line(x1, y1, x2, y2)[1:];
-  var solid = world->layer("solid");
-  var reached = 0;
-  for cell in cells {
-    if solid->get(cell[0], cell[1]) == 1 or reached >= rules.combat.throwRange { break; }
-    reached += 1;
-  }
-  return [cells = cells, reached = reached];
-}
-
 // A message of the log as it reads: a place of the pack in it called as
 // `label` gives it, and how often it was said if more than once.
 fun logLine(line, label) {
@@ -200,5 +184,5 @@ fun foes(world) {
 
 return [
   foes = foes, worded = worded, lasts = lasts, burden = burden, packLine = packLine, moveLine = moveLine, moveState = moveState, moveSlots = moveSlots, place = place, hero = hero,
-  move = move, ready = ready, shot = shot, logLine = logLine, deedLine = deedLine, deedSays = deedSays, deedsDone = deedsDone, kindsKnown = kindsKnown, kindSays = kindSays, end = end
+  move = move, ready = ready, logLine = logLine, deedLine = deedLine, deedSays = deedSays, deedsDone = deedsDone, kindsKnown = kindsKnown, kindSays = kindSays, end = end
 ];

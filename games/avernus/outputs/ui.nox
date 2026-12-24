@@ -301,30 +301,22 @@ fun controls(menu, x, y, width) {
   widgets.box(x, y, width, lines, menu);
 }
 
-// What the hero is doing while it aims or looks around: the word for it,
-// and the name of the button that does it.
-fun aimVerb(menu) {
-  if menu.look { return [texts.get("aim.looking"), texts.get("aim.go")]; }
-  return if menu.move != nil { [texts.get("aim.aiming"), texts.get("aim.letGo")] } else if menu.cast { [texts.get("aim.casting"), texts.get("aim.cast")] } else { [texts.get("aim.throwing"), texts.get("aim.throw")] };
-}
-
-// The buttons of the hand while it does, in place of the commands.
+// The buttons of the hand while the hero aims or looks around, in place of
+// the commands.
 fun aimCommands(menu) {
-  return [["", widgets.does("confirm"), if menu.look { ">" } else { "σ" }, aimVerb(menu)[1]], ["", widgets.does("next"), "!", texts.get("aim.next")], ["", widgets.does("back"), "←", texts.get("common.back")]];
+  return [["", widgets.does("confirm"), if menu.does == "look" { ">" } else { "σ" }, texts.get("aim.%(menu.does).go")], ["", widgets.does("next"), "!", texts.get("aim.next")], ["", widgets.does("back"), "←", texts.get("common.back")]];
 }
 
 // The lines over the map while the hero aims a throw, or looks around;
 // the hand has its buttons for the choices.
 fun aiming(world, menu, x, y, width, seen) {
-  var verb = aimVerb(menu);
-  var text = if seen == "" { texts.get("aim.around") } else { seen };
-  if not menu.look {
-    var what = if menu.move != nil { texts.fill("aim.yourMove", [move = menu.verb]) } else { wording.worded(world).facts.pack[menu.slot].name };
-    text = texts.fill("aim.how", [verb = verb[0], what = what]);
-  }
-  var lines = [[text, palette.grey4]];
+  var what = match menu.does {
+    "look" { nil }
+    "move" { wording.move(world, "key", menu.what).name }
+  } else { wording.worded(world).facts.pack[menu.what].name };
+  var lines = [[if menu.does == "look" and seen != "" { seen } else { texts.fill("aim.%(menu.does).how", [what = what]) }, palette.grey4]];
   if not layout.arranged().touch {
-    var enter = if menu.look { texts.get("aim.goThere") } else { verb[1] };
+    var enter = if menu.does == "look" { texts.get("aim.goThere") } else { texts.get("aim.%(menu.does).go") };
     lines ..= [[enter, palette.indigo2, widgets.does("confirm"), widgets.hinted("aim", "confirm")], [texts.get("aim.nextMonster"), palette.indigo2, widgets.does("next"), widgets.hinted("aim", "next")], [texts.get("common.back"), palette.indigo2, widgets.does("back"), widgets.hinted("aim", "back")]];
   }
   widgets.box(x, y + 1, width, lines);

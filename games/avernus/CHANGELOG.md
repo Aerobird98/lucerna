@@ -4,6 +4,27 @@ What changed in Avernus in each version of Lucerna, newest first.
 The game has the engine's version ([CONTRIBUTING.md](../../CONTRIBUTING.md#version-numbers)).
 What changed up to 0.199.0 is in [Lucerna's changelog](../../CHANGELOG.md).
 
+## 0.210.0 (2026-12-25)
+
+- A walk keeps to the ground the hero has seen: the way shown no longer cuts through what is unexplored, where a wall stopped every seventh long walk.
+- A walk, a rest and exploring go on when a condition that harmed the hero is over: drying off no longer stops them.
+- The key for the stairs does what a click on them does.
+- The line of what is aimed shows how it flies: green to the first creature or to the end of its reach, red beyond, and `what` says the same.
+- What the game refuses stays aimed, and a move that lacks its bow or staff says so before it is aimed.
+- Harm is judged by who steps: one that floats walks over traps and pods, and a pod that would do harm is warned of.
+- A fight keeps out of gas, fire and traps as a walk does, strikes what is in deep water, and ends where it cannot get at its enemy.
+- A walk and exploring go round whoever the hero sees, where they struck one asleep on the way; with no way round they say so.
+- A fight strikes whoever stands in the way to its enemy, where the hero stood still under the blows.
+- An order given while the hero cannot move is forgotten, not done later.
+- A step the game refuses an autopilot takes a turn, so that the world does not stand still.
+- `throw` throws a staff or a wand too, and one not known yet asks for a cell when it is used.
+- With an enemy in sight a click far off is one step, and the log says why.
+- What works on another thing of the pack is refused with none named, or one it does not work on: the text view wasted the scroll, or crashed.
+- A scroll of identify counts for the deeds of knowing things.
+- What is refused for want of room to drop it keeps its place in the pack.
+- The command `open` is gone from the text view: a step into a door opens it.
+- A game saved by an earlier version cannot be gone on with.
+
 ## 0.208.0 (2026-12-24)
 
 - Enter does what is at hand: beside a chest, a door, a barrel or a full altar it opens, breaks or takes, in the text view too (`act`).

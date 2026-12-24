@@ -11,7 +11,6 @@ import core.actions;
 import core.architect;
 import core.level;
 import core.stats;
-import core.choices;
 import core.items;
 import world;
 import core.texts;
@@ -35,44 +34,14 @@ fun using(hero, item) {
   return nil;
 }
 
-// Whether a use of a thing that asks for one of the pack may work on
-// `other`: the one rule of it, for whoever lists the pack to choose from.
-def WORKS = [
-  replacing = fun(game, item, other) { return other in game.hero.rings; },
-  identify = fun(game, item, other) { return other != item and not other->known(game.lore); },
-  enchanting = fun(game, item, other) { return other.kind.category in ["weapon", "armour", "staff", "wand", "ring"]; }
-];
-// The places of the pack that are so, by what the thing asks (see asks).
-fun worksOn(game, item, asks) {
-  var works = if asks == nil { nil } else { WORKS[asks] };
-  if works == nil { return []; }
-  return for slot, other in game.hero.backpack { if works(game, item, other) { slot } };
-}
-
 // A thing of the pack as the hero knows it, for whoever lists the pack
 // and asks to use it: its name, what it is and how it stands against
-// what is in its place now, and what using it takes. `target` is what a
-// use of it works on by itself, as the command `use` names it.
+// what is in its place now, and what using it takes.
 fun packed(game, item) {
   var hero = game.hero;
   var lore = game.lore;
   var kind = item.kind;
   var other = if kind.category == "armour" { hero.armour } else if kind.shoots != nil { hero.ranged } else if kind.thrown == nil { hero.weapon } else { nil };
-  var aim = choices.target(hero, item);
-  // What a use of it asks first: a cell to aim at ("cell"), a thing of
-  // the pack to work on ("enchanting", "identify", "replacing"), or
-  // nothing.
-  // (One with no charge left is not aimed: used, it says so.)
-  var asks = if kind.bolt != nil and not kind.around and lore->knows(item.key) and uses.refusal(hero, item, nil) == nil {
-    "cell"
-  } else if item.key == "enchanting" or (item.key == "identify" and lore->knows("identify")) {
-    item.key
-  } else if kind.category == "ring" and not (item in hero.rings) and #hero.rings >= rules.load.rings and rules.load.rings > 1 {
-    // Which of those in use it goes in the place of.
-    "replacing"
-  } else {
-    nil
-  };
   return [
     name = item->named(lore),
     category = kind.category,
@@ -84,11 +53,10 @@ fun packed(game, item) {
     // What the pack calls using it: its category's word, but what is in
     // use is taken off, and a weapon that shoots has its own.
     use = if items.inUse(hero, item) or item == hero.ranged or item == hero.quiver { "takeOff" } else if kind.shoots != nil { "shoot" } else { items.CATEGORIES[kind.category].use },
-    asks = asks,
-    // The places of the pack it may work on, where it asks for one.
-    fits = worksOn(game, item, asks),
-    bolt = kind.bolt != nil,
-    target = if aim == nil { nil } else { ["item", hero.backpack->find(aim)] }
+    // What a use of it asks for first (uses.asks), and the places of the
+    // pack it may work on, where it asks for one.
+    asks = uses.asks(hero, item),
+    fits = for slot, one in hero.backpack { if uses.works(hero, item, one) { slot } }
   ];
 }
 
@@ -121,9 +89,10 @@ fun skills(hero) {
     return [
       key = key, name = texts.name(move), about = texts.word(move, "yours"), known = true, slot = hero.slots->find(key),
       wait = if moves.ready(hero, key) { 0 } else { hero.cooldowns[key] - hero.turns },
-      // One the hero makes itself, at a cell it aims at or at once; the
-      // others work by themselves.
-      active = move.when == "sees", aims = move.aim != nil,
+      // One the hero makes itself; the others work by themselves. And
+      // whether it asks for a cell to aim at now: one the hero cannot make
+      // is not aimed, and says so.
+      active = move.when == "sees", aims = move.when == "sees" and move.aim != nil and moves.ready(hero, key) and moves.lacks(hero, move) == nil,
       // Which of those kept ready it goes in the place of.
       asks = if full and not (key in hero.slots) { "replacing" } else { nil }
     ];
@@ -332,15 +301,11 @@ class Percept {
   }
 
   // What to say before the hero steps by hand into a cell of known harm
-  // (a trap found, fire or bad air in sight), or nil: no one in the way
-  // there to fight, and the hero not in the same harm already.
+  // (terrain.awaits), or nil; a blow at one there is no step.
   fun harm(self, game, x, y) {
-    var map = game.level;
-    var hero = game.hero;
-    if x < 0 or y < 0 or x >= map.width or y >= map.height or game->actorAt(x, y) != nil { return nil; }
-    if map->tile(x, y) == level.TRAP { return texts.line("message.walk.trap"); }
-    if game.seen->get(x, y) == 1 and terrain.harmful(map, x, y) and not terrain.harmful(map, hero.x, hero.y) { return texts.line("message.walk.harm"); }
-    return nil;
+    var what = terrain.awaits(game, game.hero, x, y);
+    var there = game->actorAt(x, y);
+    return if what in [nil, "boon"] or (there != nil and senses.sees(game, there)) { nil } else { texts.line("message.walk.%(what)") };
   }
 
   // The way the hero takes when sent to x, y (actions.way); one that
@@ -351,10 +316,28 @@ class Percept {
     var hero = game.hero;
     var at = "%(x) %(y) %(hero.x) %(hero.y) %(hero.turns) %(game.level.depth)";
     if at != self.route.at {
-      var way = actions.way(game.level, hero, x, y);
+      var way = actions.way(game, hero, x, y);
       self.route = [at = at, path = way.path or way.harm];
     }
     return self.route.path;
+  }
+
+  // The way of what the hero lets fly at a cell, as far as it knows
+  // (Game.flight): what it does is a command ("throw", "use" or "move"),
+  // and `what` its place in the pack or the move's key. [cells, reached,
+  // met, fits]: the cells of its way and of the line on to the cell, how
+  // many of them it gets to, the creature it meets first, if any, and
+  // whether the game would take it.
+  fun shot(self, game, x, y, does, what = nil) {
+    var hero = game.hero;
+    var move = if does == "move" { moves.MOVES[what] } else { nil };
+    var flies = if move != nil { moves.flies(hero, move) } else if does == "use" { items.flies(hero, hero.backpack[what]) } else { [=] };
+    var flight = game->flight(hero, x, y, flies, true);
+    return [
+      cells = flight.path .. rl.line(hero.x, hero.y, x, y)[1 + #flight.path:], reached = #flight.path,
+      met = if flight.hit == nil { nil } else { self->actor(game, flight.hit) },
+      fits = (if move != nil { moves.refusal(game, hero, move, x, y) } else { game->barred(hero, x, y, flies) }) == nil
+    ];
   }
 
   // Where the hero is, is known at once, with the world as it was last
@@ -447,7 +430,7 @@ class Percept {
         if remembered->get(x, y) != 1 { continue; }
         var kind = kinds->get(x, y);
         tile->set(x, y, tiled[kind]);
-        if level.solid(kind) { solid->set(x, y, 1); }
+        if level.opaque(kind) { solid->set(x, y, 1); }
         if level.solid(kind) or level.blocked(kind) { shut->set(x, y, 1); }
         var i = y * width + x;
         if kind == level.TRAP {

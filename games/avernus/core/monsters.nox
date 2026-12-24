@@ -461,8 +461,7 @@ class Monster is stats.Actor {
       }
     }
     // A chest in sight is as good: it goes up to it and opens it.
-    for chest in game.level.chests {
-      if game.level->tile(chest[0], chest[1]) != level.CHEST { continue; }
+    for chest in game.level.tiles->cells(level.CHEST) {
       var d = rl.steps(self.x, self.y, chest[0], chest[1]);
       if d >= far or not senses.seesCell(game, self, chest[0], chest[1]) { continue; }
       var way = tactics.next(game, rl.path(level.priced(game.level.cost, [chest], 1), self.x, self.y, chest[0], chest[1]));

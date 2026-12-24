@@ -63,6 +63,15 @@ var menu = nil;
 
 // Whether the screen in front aims at a cell, or looks around with it.
 fun aims() { return menu != nil and menu.mode == "target"; }
+// What is aimed is let go at a cell; looking around, the hero goes there.
+// (The aiming ends once it has flown: see settle.)
+fun letGo(x, y) {
+  menu.x = x;
+  menu.y = y;
+  if menu.does != "look" { return pointing.letGo(current, menu, x, y); }
+  menu = nil;
+  pointing.go(current, x, y);
+}
 
 // Whether there is a game to go on with: one came back from the store,
 // or one was left for the title. And the games gone by, to watch again.
@@ -300,6 +309,7 @@ def SCREENS = [
     saved = false;
     menu = nil;
   }, draw = fun(at) { ui.seed(menu, shape.cols, shape.rows); }],
+  // Aiming, or looking around (pointing.aim).
   target = [list = false, command = fun(command) {
     var move = bindings.WAYS[command];
     if move != nil {
@@ -316,16 +326,7 @@ def SCREENS = [
           menu.y = target.y;
         }
       }
-      "confirm" {
-        if menu.look {
-          var x = menu.x;
-          var y = menu.y;
-          menu = nil;
-          pointing.go(current, x, y);
-        } else {
-          if pointing.throwAt(current, menu, menu.x, menu.y) { menu = nil; }
-        }
-      }
+      "confirm" { letGo(menu.x, menu.y); }
     }
   }, small = true, map = true, draw = fun(at) { ui.aiming(now(), menu, shape.sidebar + 1, shape.top, math.min(58, shape.width - 2), at.description); }],
   ending = [quits = true, back = leave, key = fun(name) { choose("ending", name); }, small = true, map = true, draw = fun(at) { ui.ending(now(), menu, shape.sidebar + shape.width \ 2, shape.top + shape.height \ 2, lines("ending")); }],
@@ -453,28 +454,28 @@ def SCREENS = [
     match name {
       "u" {
         if item.asks == "cell" {
-          menu = pointing.aim(current, menu.slot);
+          menu = pointing.aim(current, "use", menu.slot);
           return;
         }
         if item.asks != nil {
           open(item.asks, [scroll = menu.slot]);
           return;
         }
-        send("use", [menu.slot, item.target]);
+        send("use", [menu.slot, nil]);
         menu = nil;
       }
       "d" {
         send("drop", [menu.slot]);
         menu = nil;
       }
-      "t" { menu = pointing.aim(current, menu.slot); }
+      "t" { menu = pointing.aim(current, "throw", menu.slot); }
     }
   }, draw = drawPack],
   pack = [key = fun(name) {
     pick(name, pack(), fun(slot, item) { open("item", [slot = slot, page = menu.page]); });
   }, draw = drawPack],
   throw = [key = fun(name) {
-    pick(name, pack(), fun(slot, item) { menu = pointing.aim(current, slot); });
+    pick(name, pack(), fun(slot, item) { menu = pointing.aim(current, "throw", slot); });
   }, draw = drawPack],
   // One thing of the pack for another: a ring with no finger free
   // (which it goes in the place of), a scroll that works on one.
@@ -732,13 +733,7 @@ fun click(x, y, button) {
   if current->state().restoring or current->state().watching { return; }
   var at = views.now().onLevel(current->place(), x, y);
   if aims() {
-    if at == nil { return; }
-    if menu.look {
-      menu = nil;
-      pointing.go(current, at.x, at.y);
-    } else {
-      if pointing.throwAt(current, menu, at.x, at.y) { menu = nil; }
-    }
+    if at != nil { letGo(at.x, at.y); }
     return;
   }
   // Beside a screen, a click goes back.
@@ -785,18 +780,14 @@ fun drag(fromX, fromY, x, y) {
 // around, the cursor is the pointer.
 fun drawPointer(view, state) {
   fun mark(x, y, color) { view.mark(current->place(), x, y, color); }
-  if aims() {
-    if menu.look {
-      pointer = [x = menu.x, y = menu.y];
-    } else {
-      // (By what the hero knows of the level, as all that is shown.)
-      var from = hero();
-      var shot = wording.shot(now(), from.x, from.y, menu.x, menu.y);
-      for i, cell in shot.cells { mark(cell[0], cell[1], if i >= shot.reached { palette.red0 } else { palette.green0 }); }
-      mark(menu.x, menu.y, palette.green1);
-      return;
-    }
+  if aims() and menu.does != "look" {
+    // (By what the hero knows, as all that is shown: Percept.shot.)
+    var shot = current->shot(menu.x, menu.y, menu.does, menu.what);
+    for i, cell in shot.cells { mark(cell[0], cell[1], if i < shot.reached { palette.green0 } else { palette.red0 }); }
+    mark(menu.x, menu.y, if shot.fits { palette.green1 } else { palette.red1 });
+    return;
   }
+  if aims() { pointer = [x = menu.x, y = menu.y]; }
   if pointer == nil { return; }
   if not state.piloted and not layout.arranged().touch {
     for step in way(pointer.x, pointer.y) or [] { mark(step[0], step[1], palette.blue0); }
@@ -901,9 +892,12 @@ fun show(next) { menu = next; }
 fun apart() { return menu != nil and (SCREENS[menu.mode].apart == true or menu.from == "title"); }
 fun titled() { return menu != nil and menu.mode == "title"; }
 fun ended() { return menu != nil and menu.mode == "ending"; }
-// The end of a game is a screen like the others: it comes up by itself.
+// What comes of the frame gone by: the aiming is over with the turn it
+// waited in (pointing.aim), and looking around with the game. The end of a
+// game is a screen like the others: it comes up by itself.
 fun settle() {
   var state = current->state();
+  if aims() and (state.ended or (menu.turn != nil and menu.turn != now().facts.sheet.turns)) { menu = nil; }
   if state.ended and not state.watching and not state.restoring and menu == nil { open("ending"); }
 }
 // Whether a game is being played, with no screen over it.

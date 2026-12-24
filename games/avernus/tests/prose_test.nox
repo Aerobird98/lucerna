@@ -93,7 +93,7 @@ fun testEveryCommandCanBeSaid() {
   // A line for each command of the game: a new command with no line
   // here fails, so that none is left that words cannot ask.
   var lines = [
-    walk = "walk e", rest = "wait", descend = "descend", open = "open n", drop = "drop 0", throw = "throw 0 e 2",
+    walk = "walk e", rest = "wait", descend = "descend", drop = "drop 0", throw = "throw 0 e 2",
     use = "use 0 at se", move = "move lunge w 3", slot = "slot lunge", stop = "stop", explore = "explore", auto = "auto", recover = "rest", run = "run e",
     travel = "travel s 2", stairs = "stairs", fight = "fight ne", act = "act"
   ];
@@ -218,12 +218,12 @@ fun testAWalkKeepsOutOfTheGas() {
   var game = table.game;
   var hero = game.hero;
   terrain.release(game, "caustic", hero.x + 1, hero.y, 100);
-  var around = terrain.way(game.level, hero, hero.x + 2, hero.y);
-  assert(around.path != nil and #(for step in around.path { if terrain.harmful(game.level, step[0], step[1]) { step } }) == 0, "the way is not around the gas: %(around)");
+  var around = terrain.way(game, hero, hero.x + 2, hero.y);
+  assert(around.path != nil and #(for step in around.path { if terrain.harmful(game.level, hero, step[0], step[1]) { step } }) == 0, "the way is not around the gas: %(around)");
   for y in range(game.level.height) {
     if game.level->passable(hero.x + 1, y) { terrain.release(game, "caustic", hero.x + 1, y, 100); }
   }
-  var through = terrain.way(game.level, hero, hero.x + 2, hero.y);
+  var through = terrain.way(game, hero, hero.x + 2, hero.y);
   assert(through.path == nil and through.harm != nil, "a way through the gas is walked: %(through)");
   var from = hero.x;
   table.told->heard();
@@ -231,7 +231,7 @@ fun testAWalkKeepsOutOfTheGas() {
   assert(texts.get("message.command.harmWay") in table.told->heard(), "why not is not said");
   // One that stands in it walks out of it.
   terrain.release(game, "caustic", hero.x, hero.y, 100);
-  assert(terrain.way(game.level, hero, hero.x + 2, hero.y).path != nil, "there is no way out of the gas");
+  assert(terrain.way(game, hero, hero.x + 2, hero.y).path != nil, "there is no way out of the gas");
 }
 
 // And it keeps off the traps the hero has found and the pods: around
@@ -244,8 +244,8 @@ fun testAWalkKeepsOffTheTrapsAndThePods() {
   var map = game.level;
   map->setTile(hero.x + 1, hero.y, level.TRAP);
   game->look();
-  var around = terrain.way(map, hero, hero.x + 2, hero.y);
-  assert(around.path != nil and #(for step in around.path { if terrain.shunned(map, step[0], step[1]) { step } }) == 0, "the way is not around the trap: %(around)");
+  var around = terrain.way(game, hero, hero.x + 2, hero.y);
+  assert(around.path != nil and #(for step in around.path { if terrain.awaits(game, hero, step[0], step[1]) != nil { step } }) == 0, "the way is not around the trap: %(around)");
   // Walled in but for the trap: the only way there is over it.
   for dy in [-1, 0, 1] {
     for dx in [1, 2, 3] {
@@ -254,7 +254,7 @@ fun testAWalkKeepsOffTheTrapsAndThePods() {
   }
   map->setTile(hero.x + 1, hero.y, level.TRAP);
   game->look();
-  var over = terrain.way(map, hero, hero.x + 2, hero.y);
+  var over = terrain.way(game, hero, hero.x + 2, hero.y);
   assert(over.path == nil and over.harm != nil, "a way over the trap is walked: %(over)");
   var from = hero.x;
   table.told->heard();
@@ -263,6 +263,13 @@ fun testAWalkKeepsOffTheTrapsAndThePods() {
   // The trap itself is no place to be sent to either: the step is the player's.
   assert(table->say("travel e 1") == nil and hero.x == from, "the hero was sent onto the trap");
   assert(texts.get("message.walk.trap") in table.told->heard(), "the trap is not warned of");
+  // One that floats touches nothing on the floor: the walk goes over it.
+  stats.afflict(hero, "floating", 9);
+  assert(game->obey("travel", [hero.x + 2, hero.y]), "one that floats is not sent over the trap");
+  for i in range(3) { game->step(10, true); }
+  assert(hero.x == from + 2 and hero.pilot == nil and not hero->under("burning"), "it does not float over the trap");
+  stats.cure(hero, "floating");
+  hero.x = from;
   // The stairs beyond it are known, and not walked to.
   map.stairs = [hero.x + 2, hero.y];
   map->setTile(hero.x + 2, hero.y, level.STAIRS);
@@ -271,6 +278,14 @@ fun testAWalkKeepsOffTheTrapsAndThePods() {
   game->obey("stairs", []);
   table->show();
   assert(hero.x == from and texts.get("message.command.harmWay") in table.told->heard(), "the way to the stairs over the trap is not said so");
+  // On the stairs the same word takes them.
+  hero.x = map.stairs[0];
+  var depth = map.depth;
+  game->obey("stairs", []);
+  game->step(10, true);
+  assert(game.level.depth == depth + 1, "on the stairs it does not go down");
+  game->obey("stairs", []);
+  assert(texts.get("message.command.noStairs") in table.told->heard(), "stairs never seen are not said so");
 }
 
 // A look names the creatures and the nearest of the rest, and says how
@@ -448,7 +463,7 @@ fun testAGameIsToldAndLeftAndTakenUp() {
 fun testACellIsSaidByAWayAndItsSteps() {
   var table = Table(room());
   var hero = table.game.hero;
-  assert(table.told->ask("travel e 2") == nil and table.told->ask("open n") == nil and table.told->ask("use 0 at sw 3") == nil, "a way was not taken for a cell");
+  assert(table.told->ask("travel e 2") == nil and table.told->ask("travel n") == nil and table.told->ask("use 0 at sw 3") == nil, "a way was not taken for a cell");
   var sent = table.known.world->take();
   assert("%(sent[0].values)" == "%([hero.x + 2, hero.y])" and "%(sent[1].values)" == "%([hero.x, hero.y - 1])", "the way is not the cell: %(sent)");
   assert("%(sent[2].values[1])" == "%(["cell", hero.x - 3, hero.y + 3])", "the way is not the cell of the use: %(sent)");
@@ -775,17 +790,18 @@ fun testTheRoomItsWaysOutAndTheWayOfAThrowAreSaid() {
   table.told->look();
   // A throw: at a cell next to the hero it gets there, a wall stops it,
   // a creature in its way is met first, and what is far is too far.
-  assert(table.told->shot(hero.x + 1, hero.y) == texts.get("prose.shot.clear") and table.told->shot(hero.x, hero.y) == nil, "a throw next to the hero does not get there");
+  var shot = fun(x, y) { return table.told->shot(table.known->shot(made, x, y, "throw")); };
+  assert(shot(hero.x + 1, hero.y) == texts.get("prose.shot.clear") and shot(hero.x, hero.y) == nil, "a throw next to the hero does not get there");
   made.level->setTile(hero.x + 2, hero.y, level.WALL);
   made->look();
   table->show();
-  assert(table.told->shot(hero.x + 3, hero.y) == texts.get("prose.shot.stopped"), "a wall does not stop a throw");
+  assert(shot(hero.x + 3, hero.y) == texts.get("prose.shot.stopped"), "a wall does not stop a throw");
   made.level->setTile(hero.x + 2, hero.y, level.FLOOR);
   made->add(monsters.Monster(monsters.BREEDS.rat, hero.x + 1, hero.y));
   made->look();
   table->show();
-  assert(table.told->shot(hero.x + 3, hero.y) == "A throw there meets the rat first." and table.told->shot(hero.x + 1, hero.y) == texts.get("prose.shot.clear"), "the rat in the way is not said");
-  assert(table.told->shot(hero.x - 3, hero.y + rules.combat.throwRange + 1) != texts.get("prose.shot.clear"), "what is far is reached");
+  assert(shot(hero.x + 3, hero.y) == "A throw there meets the rat first." and shot(hero.x + 1, hero.y) == texts.get("prose.shot.clear"), "the rat in the way is not said");
+  assert(shot(hero.x - 3, hero.y + rules.combat.throwRange + 1) != texts.get("prose.shot.clear"), "what is far is reached");
   // A way out known to be a door is called a door, in sight or not.
   var gate = around.exits[0];
   made.level->setTile(gate[0], gate[1], level.DOOR);
@@ -894,8 +910,8 @@ fun testAFightIsFoughtInOneLine() {
   assert(not rests and (not foe->alive() or made.hero.pilot == nil), "the fight was left half way: %(state(made))");
 }
 
-// With someone in sight a way is gone a step at a time: the screens
-// show why, here it is said. And a throw may say `at` as a use does.
+// With someone in sight a way is gone a step at a time, and why is said.
+// And a throw may say `at` as a use does.
 fun testAStepOnlyIsSaidAndAThrowTakesAt() {
   var made = room();
   var hero = made.hero;
@@ -914,6 +930,45 @@ fun testAStepOnlyIsSaidAndAThrowTakesAt() {
   assert(table.told->ask("throw javelin at 1") == nil, "a throw does not take at: %(table.told->ask("throw javelin at 1"))");
   var sent = table.known.world->take()[0];
   assert(sent.name == "throw" and sent.values[1] == foe.x and sent.values[2] == foe.y, "the throw goes elsewhere: %(sent)");
+}
+
+// A thing that works on another of the pack is used on one it may work on,
+// or not at all: with none named, or another, or a cell, it is refused
+// and kept.
+fun testAThingIsUsedOnlyOnWhatItWorksOn() {
+  for key, asks in [enchanting = ["sword", "pack.enchantWhat"], identify = ["healing", "pack.identifyWhat"]] {
+    var made = room();
+    var hero = made.hero;
+    hero.backpack = for name in [key, "descent", "sword", "healing"] { items.Item(name) };
+    hero.weapon = nil;
+    hero.armour = nil;
+    for known in [key, "descent"] { made.lore->learn(known); }
+    var table = Table(made);
+    var on = hero.backpack->find(items.first(hero.backpack, fun(item) { return item.key == asks[0]; }));
+    for line in ["use 0", "use 0 at e 1", "use 0 on 0", "use 0 on 1"] {
+      assert(table->say(line) == nil and #hero.backpack == 4 and hero.turns == 0, "%(key), '%(line)': it is used up");
+      assert(texts.get(asks[1]) in table.told->heard(), "%(key), '%(line)': why not is not said");
+    }
+    assert(table->say("use 0 on %(on)") == nil and #hero.backpack == 3, "%(key) does not work on a thing it should");
+  }
+}
+
+// What asks for a cell goes at the first there is to go at when none is
+// named; with no one in sight, where to is asked for.
+fun testAStaffUsedGoesAtTheFirstInSight() {
+  var made = room();
+  var hero = made.hero;
+  hero.backpack = [items.Item("firestaff")];
+  made.lore->learn("firestaff");
+  var table = Table(made);
+  assert(texts.get("prose.takes.x") in table->say("use 0"), "with no one in sight, where to is not asked for");
+  var foe = monsters.Monster(monsters.BREEDS.rat, hero.x + 3, hero.y);
+  made->add(foe);
+  made->look();
+  table->show();
+  assert(table.told->ask("use 0") == nil, "with someone in sight it is refused");
+  var sent = table.known.world->take()[0];
+  assert(sent.name == "use" and "%(sent.values)" == "%([0, ["cell", foe.x, foe.y]])", "it goes elsewhere: %(sent)");
 }
 
 fun testAGameLeftOnAutopilotWaitsWhenTakenUp() {

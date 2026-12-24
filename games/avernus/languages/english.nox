@@ -54,10 +54,9 @@ def EN = [
       open = [it = "{Actor} opens a chest.", you = "You open the chest. What it kept lies at your feet."],
       unlock = [it = "{Actor} opens a chest.", you = "You unlock the chest; the key stays in the lock. What it kept lies at your feet."]
     ],
-    command = [noWay = "You know no way there.", harmWay = "The only way you know there leads over a trap or a pod, or through gas or fire.", harmAhead = "You stop. A trap, a pod, gas or fire is in the way.", noOne = "There is no one there to fight.", noStairs = "You have not found the stairs yet.", nothing = "There is nothing to do here.", where = "Where? Pick a spot first.", which = "There is more than one thing to do here. Which way?"],
+    command = [noWay = "You know no way there.", harmWay = "The only way you know there leads over a trap or a pod, or through gas, fire or someone.", harmAhead = "You stop. A trap, a pod, gas or fire is in the way.", noOne = "There is no one there to fight.", noStairs = "You have not found the stairs yet.", nothing = "There is nothing to do here.", wary = "One step only. You can see {monster}.", where = "Where? Pick a spot first.", which = "There is more than one thing to do here. Which way?"],
     door = [
       locked = "The door is locked. Its key must be somewhere on this level.",
-      none = "There is no closed door there beside you.",
       secret = [it = "{Actor} comes through a secret door!", you = ""],
       unlock = [it = "{Actor} unlocks the door.", you = "You unlock the door; the key stays in the lock. One of the things here is yours to take."]
     ],
@@ -66,7 +65,7 @@ def EN = [
       heard = "You hear an explosion.",
       seen = "The gas explodes!"
     ],
-    find = [door = "You find a secret door.", lockedDoor = "a locked door", stairs = "the stairs down", thing = "You find {what}.", trap = "You find {trap}."],
+    find = [door = "You find a secret door.", thing = "You find {what}.", trap = "You find {trap}."],
     fire = [it = "{Actor} catches fire.", you = "You catch fire!"],
     flinch = [it = "{Actor} flinches from {target}.", you = "You flinch from {target}.", yours = "{Actor} flinches from you."],
     float = [
@@ -102,8 +101,7 @@ def EN = [
       noBow = "You have nothing to shoot with.",
       noCharge = "The staff has no charge yet.",
       noRoom = "There is no room here to drop anything.",
-      noShot = "There is no room to shoot there.",
-      noThrow = "There is no room to throw it there.",
+      noShot = "There is no room for it to fly there.",
       putOn = [it = "{Actor} puts on {name}.", you = "You put on {name}."],
       quiver = [it = "{Actor} readies {name}.", you = "You put {name} in your quiver."],
       eat = [it = "{Actor} eats a piece of meat.", you = "You eat a piece of meat. It does you good."],
@@ -188,7 +186,7 @@ def EN = [
     ],
     pilot = [
       explored = "There is nothing left to explore here.",
-      exploredSafe = "What is left to explore lies beyond a trap, a pod, gas or fire.",
+      exploredSafe = "What is left to explore lies beyond a trap, a pod, gas, fire or someone.",
       hurt = "You are badly hurt. You stop fighting.",
       lost = "You lose sight of {target}."
     ],
@@ -242,6 +240,7 @@ def EN = [
       herb = "A {herb} is in the way.",
       table = "A table is in the way.",
       trap = "A trap is there. Step that way again to walk onto it.",
+      pod = "The pod there would do you harm. Step that way again to burst it.",
       harm = "It is not safe there. Step that way again to go all the same.",
       wall = "There is a wall in the way."
     ],
@@ -1216,18 +1215,11 @@ def EN = [
 
   // Aiming and looking around.
   aim = [
-    looking = "Looking",
-    aiming = "Aiming",
-    casting = "Casting",
-    throwing = "Throwing",
-    go = "go",
-    letGo = "let go",
-    cast = "cast",
-    throw = "throw",
+    look = [how = "Looking around.", go = "go"],
+    move = [how = "Aiming your {what}. Choose where.", go = "let go"],
+    use = [how = "Casting {what}. Choose where.", go = "cast"],
+    throw = [how = "Throwing {what}. Choose where.", go = "throw"],
     next = "next",
-    around = "Looking around.",
-    yourMove = "your {move}",
-    how = "{verb} {what}. Choose where.",
     goThere = "go there, or attack",
     nextMonster = "next monster"
   ],
@@ -1297,7 +1289,7 @@ def EN = [
     // language has its own.
     short = [n = "n", ne = "ne", e = "e", se = "se", s = "s", sw = "sw", w = "w", nw = "nw"],
     command = [
-      walk = "walk", rest = "wait", descend = "descend", open = "open", drop = "drop", throw = "throw", use = "use", move = "move", slot = "slot",
+      walk = "walk", rest = "wait", descend = "descend", drop = "drop", throw = "throw", use = "use", move = "move", slot = "slot",
       stop = "stop", explore = "explore", auto = "auto", recover = "rest", run = "run", travel = "travel", stairs = "stairs", fight = "fight", act = "act"
     ],
     word = [at = "at", on = "on", all = "all"],
@@ -1305,7 +1297,7 @@ def EN = [
     ask = [look = "look", replay = "replay", what = "what", pack = "pack", moves = "moves", sheet = "sheet", known = "known", deeds = "deeds", numbers = "numbers", log = "log", continue = "continue", new = "new", title = "title", help = "help", language = "language", quit = "quit"],
     help = "The hero does: {lines}.",
     helpView = "You are told: {lines}.",
-    heard = [door = [it = "A door opens.", you = "You open the door."], wary = [it = "", you = "One step only. You can see {monster}."]],
+    heard = [door = [it = "A door opens.", you = "You open the door."]],
     farther = "Farther off {count} more can be gone to, {look} {all} lists them too.",
     kindsMore = "{count} more are not known yet, {known} {all} lists them too.",
     noNumber = "Nothing has the number {number}. Look says what has one.",

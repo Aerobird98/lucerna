@@ -41,7 +41,7 @@ def FAMILIAR = rules.combat.familiar;       // Turns of use until a weapon or ar
 def THROW_RANGE = rules.combat.throwRange;  // How far, in steps, an item flies,
 def FLIGHT = rules.pace.flight;             // and how many seconds each step takes.
 def STEP_TIME = rules.pace.step;            // Seconds between two steps of the autopilot.
-def VERSION = "0.208.0";                    // A game saved by another version is not
+def VERSION = "0.210.0";                    // A game saved by another version is not
 // played again: the same actions may not do the
 // same there.
 def SAVE_EVERY = rules.pace.saveEvery;  // Actions between two saves, besides on quitting.
@@ -297,7 +297,7 @@ class Game {
     for hero in self.heroes {
       hero.x = self.level.start[0];
       hero.y = self.level.start[1];
-      if hero.pilot != nil and not hero.pilot.lasting { hero.pilot = nil; }
+      hero->halt();
       self.loop->add(hero);
     }
     self.monsters = [];
@@ -310,7 +310,13 @@ class Game {
   // What the turn loop calls back: a game made from a snapshot needs its
   // own.
   fun wire(self) {
-    self.loop.onFail = fun(actor, why) { if actor == self.hero { self->voice(why); } };
+    self.loop.onFail = fun(actor, why) {
+      if actor != self.hero { return; }
+      self->voice(why);
+      // The player picks something else, at no cost; one that still goes by
+      // itself lets the turn go by, or it would try the same for ever.
+      if actor.pilot != nil { actor->command(actions.Rest()); }
+    };
     self.loop.onAct = fun(actor) { self->acted(actor); };
     self.loop.onRound = fun() { self->round(); };
   }
@@ -458,9 +464,12 @@ class Game {
     self->report(actor, lines[0], lines[1], "good");
   }
 
-  // A condition of an actor is over: rid of what harmed it is good news.
+  // A condition of an actor is over. That the hero is rid of what harmed
+  // it is good news, and keeps it from nothing it is at.
   fun recovered(self, actor, kind) {
-    if kind.good { self->told(actor, "message.recovered", [name = texts.name(kind)]); } else { self->cheered(actor, "message.recovered", [name = texts.name(kind)]); }
+    if kind.good or actor != self.hero {
+      self->told(actor, "message.recovered", [name = texts.name(kind)]);
+    } else { self->mention("message.recovered.you", [name = texts.name(kind)], "good"); }
   }
 
   fun forms(self, actor, key, values) {
@@ -571,18 +580,7 @@ class Game {
     // (Out of a chest as well, where no one walks.)
     var cost = map->costOf("float")->copy();
     cost->set(x, y, 1);
-    var from = rl.dijkstra(cost, [[x, y]]);
-    var nearest = nil;
-    var least = math.inf;
-    for cy in range(map.height) {
-      for cx in range(map.width) {
-        var far = from->get(cx, cy);
-        if far >= least or not holds(cx, cy) or map->tile(cx, cy) in [level.ALTAR, level.CAGE] or self->actorAt(cx, cy) != nil { continue; }
-        nearest = [cx, cy];
-        least = far;
-      }
-    }
-    return nearest;
+    return level.nearest(rl.dijkstra(cost, [[x, y]]), fun(cx, cy) { return holds(cx, cy) and not (map->tile(cx, cy) in [level.ALTAR, level.CAGE]) and self->actorAt(cx, cy) == nil; });
   }
 
   // An item lies on a cell from now on.
@@ -722,19 +720,11 @@ class Game {
 
   // (What is in use is taken off first, in the same turn.)
   fun drop(self, actor, item) {
-    var used = items.inUse(actor, item);
-    var ranged = actor.ranged;
-    var quiver = actor.quiver;
-    self->take(actor, item);
     // (Where something lies already, it slides off next to it.)
-    if not self->place(item, actor.x, actor.y) {
-      // (With no room it stays as it was, in use too.)
-      self->give(actor, item);
-      actor.ranged = ranged;
-      actor.quiver = quiver;
-      stats.refresh(actor);
-      return turn.fail(texts.line("message.item.noRoom"));
-    }
+    if self->spot(item, actor.x, actor.y) == nil { return turn.fail(texts.line("message.item.noRoom")); }
+    var used = items.inUse(actor, item);
+    self->take(actor, item);
+    self->place(item, actor.x, actor.y);
     if used { self->doff(actor, item); }
     self->told(actor, "message.item.drop", [item = item->named(self.lore)]);
     return turn.succeed();
@@ -744,13 +734,14 @@ class Game {
   // (uses.nox); the actor learns what it was, if it can (see items.Lore).
   fun use(self, actor, item, target) {
     var kind = item.kind;
-    if type(target) == "list" and self->nowhere(actor, target[0], target[1]) { return turn.fail(texts.line("message.command.where")); }
     // What is in use, used again, is taken off (doff).
     if items.inUse(actor, item) or item == actor.ranged or item == actor.quiver {
       self->doff(actor, item);
       return turn.succeed();
     }
     var why = uses.refusal(actor, item, target);
+    // What has charges lets them fly at a cell.
+    if why == nil and items.charges(kind) { why = self->barred(actor, target[0], target[1], items.flies(actor, item)); }
     if why != nil { return turn.fail(texts.line(why)); }
     // What is used up is one of its heap.
     if items.CATEGORIES[kind.category].spent { item = self->part(actor, item); }
@@ -923,40 +914,51 @@ class Game {
     if effect != nil { effect(self, actor, item, target); }
   }
 
-  // Whether a throw from an actor would reach a cell: in range, with no
-  // wall and no other actor in the way (but under water).
-  fun clearShot(self, actor, x, y) {
-    var line = rl.line(actor.x, actor.y, x, y);
-    if #line - 1 > THROW_RANGE { return false; }
-    for cell in line[1:-1] {
-      var other = self->actorAt(cell[0], cell[1]);
-      if self.level.opaque->get(cell[0], cell[1]) == 1 or (other != nil and not other.submerged) { return false; }
-    }
-    return true;
-  }
-
-  // The way something thrown or cast from an actor at a cell goes: straight,
-  // no farther than THROW_RANGE, and not past a wall or a closed door. It
-  // stops at the first actor in the way, unless it goes through them.
-  // Gives the cells it passes and the actors it meets, and the first of
-  // them (`hit`), if any.
-  // reach: no farther than this, if not nil.
-  fun flight(self, actor, x, y, through = false, reach = nil) {
-    var most = reach or THROW_RANGE;
-    var line = rl.line(actor.x, actor.y, x, y);
+  // The way of what an actor lets fly at a cell: straight, no farther than
+  // THROW_RANGE, and not past a wall or a closed door. It stops at the
+  // first actor in the way. Gives the cells it passes and the actors it
+  // meets, and the first of them (`hit`), if any.
+  // what: a bolt (items.BOLTS), or anything else with its `reach`. What
+  // `pierces` goes through everyone, and on past the cell to the end of its
+  // reach; what `blinks` keeps to cells one can stand on.
+  // known: by what the hero knows alone: what it has not seen stops
+  // nothing.
+  fun flight(self, actor, x, y, what = [=], known = false) {
+    var map = self.level;
+    var most = what.reach or THROW_RANGE;
+    var on = if what.pierces { math.ceil(most / math.max(1, rl.steps(actor.x, actor.y, x, y))) } else { 1 };
+    var line = rl.line(actor.x, actor.y, actor.x + (x - actor.x) * on, actor.y + (y - actor.y) * on);
     var path = [];
     var hits = [];
     for cell in line[1:math.min(#line, most + 1)] {
-      if self.level.opaque->get(cell[0], cell[1]) == 1 { break; }
-      path->push(cell);
+      var shut = map.opaque->get(cell[0], cell[1]);
+      if shut == nil or (shut == 1 and (not known or map->known(cell[0], cell[1]))) { break; }
       var other = self->actorAt(cell[0], cell[1]);
       // (It flies over one under the water.)
-      if other != nil and not other.submerged {
-        hits->push(other);
-        if not through { break; }
-      }
+      if other != nil and (other.submerged or (known and not senses.sees(self, other))) { other = nil; }
+      if what.blinks and (other != nil or not map->passable(cell[0], cell[1])) { break; }
+      path->push(cell);
+      if other == nil { continue; }
+      hits->push(other);
+      if not what.pierces { break; }
     }
     return [path = path, hits = hits, hit = if #hits > 0 { hits[0] } else { nil }];
+  }
+
+  // Whether what an actor throws would get to a cell with no wall and no
+  // other actor in its way; the hero goes by what it knows.
+  fun clearShot(self, actor, x, y) {
+    var steps = rl.steps(actor.x, actor.y, x, y);
+    var flight = self->flight(actor, x, y, [=], actor->heroic());
+    return steps <= THROW_RANGE and #flight.path >= steps - 1 and (flight.hit == nil or #flight.path == steps);
+  }
+
+  // Why an actor can let nothing (`what`: see flight) fly at a cell, the
+  // key of a text, or nil where it can: its own cell is nowhere to aim at,
+  // and beside a wall there is no room.
+  fun barred(self, actor, x, y, what = [=]) {
+    if x == actor.x and y == actor.y { return "message.command.where"; }
+    return if #self->flight(actor, x, y, what).path == 0 { "message.item.noShot" } else { nil };
   }
 
   // Does something to everyone alive within `reach` steps of a cell, the
@@ -1120,9 +1122,6 @@ class Game {
     if self.level.depth < DEPTHS { self.exiles->push([self.level.depth + 1, actor]); }
   }
 
-  // An actor's own cell is nowhere to aim at.
-  fun nowhere(self, actor, x, y) { return x == actor.x and y == actor.y; }
-
   // One of an item leaves an actor's hands, and is told (`key`) and seen
   // to fly along a path, `shot` or thrown: gives that one.
   fun fling(self, actor, item, key, path, shot = false) {
@@ -1145,11 +1144,11 @@ class Game {
   // where it stops and splashes everyone next to it as if they drank it;
   // anything else falls there.
   fun throw(self, actor, item, x, y) {
-    if self->nowhere(actor, x, y) { return turn.fail(texts.line("message.command.where")); }
+    var why = self->barred(actor, x, y);
+    if why != nil { return turn.fail(texts.line(why)); }
     var flight = self->flight(actor, x, y);
     var path = flight.path;
     var hit = flight.hit;
-    if #path == 0 { return turn.fail(texts.line("message.item.noThrow")); }
     // (What is in use is taken off first, in the same turn.)
     if items.inUse(actor, item) { self->doff(actor, item); }
     self->happen("throw", actor, [category = item.kind.category]);
@@ -1182,11 +1181,12 @@ class Game {
   fun shoot(self, actor, x, y) {
     var loaded = items.loaded(actor);
     if loaded == nil { return turn.fail(texts.line("message.item.noBow")); }
+    var why = self->barred(actor, x, y);
+    if why != nil { return turn.fail(texts.line(why)); }
     var weapon = loaded[0];
     var ammo = loaded[1];
     var flight = self->flight(actor, x, y);
     var path = flight.path;
-    if #path == 0 { return turn.fail(texts.line("message.item.noShot")); }
     self->happen("shoot", actor, [ammo = ammo.key]);
     self->happen("aims", actor, [x = x, y = y, shot = true]);
     var kind = ammo.kind;
@@ -1457,16 +1457,6 @@ class Game {
     if architect.MOODS[self.level.mood].says != nil { self->say("mood.%(self.level.mood).says"); }
     self->happen("stairs", nil, [depth = self.level.depth]);
     self->watch();
-  }
-
-  // Whether a step out over a chasm or deep water would leave one that
-  // floats there when its floating ends (see Level.knownWay). Where
-  // someone stands it is no step but a blow, and strands no one.
-  fun strands(self, actor, dx, dy) {
-    var x = actor.x + dx;
-    var y = actor.y + dy;
-    if not actor->floats() or not level.hollow(self.level->tile(x, y)) or self->actorAt(x, y) != nil { return false; }
-    return self.level->knownWay(actor)->get(x, y) == 0;
   }
 
   // One whose floating has ended (worn off, put out by its `against`, or

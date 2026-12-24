@@ -3,26 +3,11 @@
 // it strikes is the game's (Game.strike): lightning strikes the same way
 // with no bolt cast.
 import core.senses;
-import math;
 import rl;
 import core.level;
 import core.rules;
 import core.runics;
 import core.terrain;
-
-// The cell a bolt is cast at. What goes through everyone goes on to the
-// end of its reach.
-fun aimed(game, actor, bolt, target) {
-  if type(target) != "list" {
-    var enemies = if actor->heroic() { senses.visible(game) } else { game.heroes };
-    var step = game.dice->pick(level.STEPS);
-    target = if #enemies > 0 { [enemies[0].x, enemies[0].y] } else { [actor.x + step[0] * rules.combat.throwRange, actor.y + step[1] * rules.combat.throwRange] };
-  }
-  if not bolt.pierces or (target[0] == actor.x and target[1] == actor.y) { return target; }
-  var most = bolt.reach or rules.combat.throwRange;
-  var times = math.ceil(most / rl.steps(actor.x, actor.y, target[0], target[1]));
-  return [actor.x + (target[0] - actor.x) * times, actor.y + (target[1] - actor.y) * times];
-}
 
 // What a bolt does to the cells it flies over.
 fun trail(game, actor, bolt, path) {
@@ -83,39 +68,26 @@ fun leaps(game, actor, bolt, struck, wait) {
   game->happen("chains", actor, [count = #struck]);
 }
 
-// Where a blink of an actor at a cell would put it: as far along the
-// line as the way is free, or nil if that is nowhere.
-fun blinkEnd(game, actor, x, y) {
-  var to = nil;
-  for cell in game->flight(actor, x, y).path {
-    if not game.level->passable(cell[0], cell[1]) or game->actorAt(cell[0], cell[1]) != nil { break; }
-    to = cell;
-  }
-  return to;
-}
-
-// A blink takes its caster as far towards a cell as the way is free.
-fun blink(game, actor, at) {
-  var to = blinkEnd(game, actor, at[0], at[1]);
-  if to == nil { return; }
+// A blink takes its caster along its way, as far as that is free.
+fun blink(game, actor, path) {
+  if #path == 0 { return; }
   var from = [actor.x, actor.y];
-  game->shift(actor, to[0], to[1]);
+  game->shift(actor, path[-1][0], path[-1][1]);
   game->happen("teleported", actor, [from = from]);
   game->told(actor, "message.magic.blinks");
 }
 
-// A bolt cast (see items.BOLTS) at a cell, or, with none, at the nearest
-// enemy in sight, or anywhere: it flies, leaves what it leaves on its
-// way, strikes whom it meets, and then bursts or leaps on.
-fun cast(game, actor, bolt, target) {
-  var at = aimed(game, actor, bolt, target);
-  var flight = game->flight(actor, at[0], at[1], bolt.pierces == true, bolt.reach);
+// A bolt cast (see items.BOLTS) at a cell: it flies (Game.flight), leaves
+// what it leaves on its way, strikes whom it meets, and then bursts or
+// leaps on.
+fun cast(game, actor, bolt, at) {
+  var flight = game->flight(actor, at[0], at[1], bolt);
   game->happen("aims", actor, [x = at[0], y = at[1]]);
   if #flight.path > 0 { game->happen("flies", nil, [from = [actor.x, actor.y], path = flight.path, bolt = bolt.key, wait = 0]); }
   trail(game, actor, bolt, flight.path);
   // A blink harms no one: it only takes its caster along.
   if bolt.blinks {
-    blink(game, actor, at);
+    blink(game, actor, flight.path);
     return;
   }
   var wait = rules.pace.flight * #flight.path;
@@ -133,4 +105,4 @@ fun cast(game, actor, bolt, target) {
   if bolt.chains != nil and #struck > 0 { leaps(game, actor, bolt, struck, wait); }
 }
 
-return [cast = cast, blinkEnd = blinkEnd];
+return [cast = cast];

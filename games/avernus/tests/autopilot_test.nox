@@ -265,6 +265,16 @@ fun bare() {
   return game;
 }
 
+// A rat asleep on a cell, in the hero's sight.
+fun asleep(game, x, y) {
+  var rat = monsters.Monster(monsters.BREEDS.rat, x, y);
+  rat.pack = [rat];
+  rat.asleep = true;
+  game->add(rat);
+  game->look();
+  return rat;
+}
+
 // In deep water with its way out taken, it strikes at whom it reaches, and
 // not at one around a corner: a blow no one can strike takes no turn, and
 // it would try that for ever.
@@ -316,6 +326,117 @@ fun testAWayOutIsUsedWhereItHelps() {
   assert(tactics.slip(game, hero, goblin) == nil, "it casts smoke at one in the dark");
 }
 
+// A step of a pilot that the game refuses is a turn of rest: the world does
+// not stand still while it tries again.
+fun testARefusedStepOfAPilotTakesItsTurn() {
+  var game = bare();
+  var hero = game.hero;
+  var rat = asleep(game, hero.x + 4, hero.y);
+  hero.strength = 0;
+  game->fight(rat);
+  var turns = hero.turns;
+  var x = hero.x;
+  for i in range(10) { game->step(10, true); }
+  assert(hero.turns > turns + 3 and hero.x == x, "too loaded to move, it stands for ever: %(hero.turns - turns) turns");
+  // The player's own is asked for again, at no cost.
+  hero.pilot = nil;
+  turns = hero.turns;
+  game->obey("walk", [1, 0, false]);
+  for i in range(3) { game->step(10, true); }
+  assert(hero.turns == turns, "a step the player cannot make takes a turn");
+}
+
+// A hero that is held still takes no order and keeps none for later, and
+// what it did by itself is over; the pilot that plays goes on.
+fun testNoOrderIsKeptWhileTheHeroIsHeld() {
+  var game = bare();
+  var hero = game.hero;
+  var x = hero.x;
+  game->fight(asleep(game, hero.x + 4, hero.y));
+  stats.afflict(hero, "paralysed", 4);
+  game->obey("walk", [-1, 0, false]);
+  for i in range(8) { game->step(10, true); }
+  assert(not hero->under("paralysed") and hero.x == x and hero.pilot == nil, "what was asked of it while held is done after: %(hero.x - x)");
+  game->auto();
+  stats.afflict(hero, "paralysed", 2);
+  for i in range(2) { game->step(10, true); }
+  assert(hero.pilot is autopilot.Auto, "the pilot that plays is over");
+}
+
+// A fight goes at its enemy as any walk goes: not through a fire, and where
+// there is no other way it is over. One in deep water is struck from the
+// shore.
+fun testAFightKeepsOutOfTheFire() {
+  var game = bare();
+  var hero = game.hero;
+  var map = game.level;
+  var x = hero.x;
+  for dy in [-1, 1] { for dx in range(5) { map->setTile(x + dx, hero.y + dy, level.WALL); } }
+  var rat = asleep(game, x + 4, hero.y);
+  hero.backpack = [];
+  map.fire[map->index(x + 2, hero.y)] = 50;
+  game->fight(rat);
+  for i in range(6) { game->step(10, true); }
+  var said = for line in game.log.lines { line.line.key };
+  assert(hero.x == x and hero.pilot == nil and "message.command.harmWay" in said, "the fight leads into the fire: %(hero.x - x) %(said)");
+  map.fire = [=];
+  map->setTile(x + 4, hero.y, level.DEEP);
+  rat.maxHp = 500;
+  rat.hp = 500;
+  game->fight(rat);
+  for i in range(8) { game->step(10, true); }
+  assert(hero.x == x + 3 and rat.hp < 500, "one in deep water is not struck: %(hero.x - x)");
+}
+
+// Whoever stands in the way to its enemy is struck, where there is no way
+// round as short.
+fun testAFightStrikesWhoIsInTheWay() {
+  for narrow in [true, false] {
+    var game = bare();
+    var hero = game.hero;
+    var x = hero.x;
+    for dy in [-1, 1] { for dx in range(5) { game.level->setTile(x + dx, hero.y + dy, if narrow { level.WALL } else { level.FLOOR }); } }
+    var near = asleep(game, x + 1, hero.y);
+    var far = asleep(game, x + 4, hero.y);
+    for one in [near, far] {
+      one.maxHp = 500;
+      one.hp = 500;
+    }
+    game->fight(far);
+    for i in range(3) { game->step(10, true); }
+    assert((near.hp < 500) == narrow and (hero.x == x) == narrow, "in a narrow place (%(narrow)) it walks %(hero.x - x), the near one has %(near.hp)");
+  }
+}
+
+// A walk the hero is sent on, and exploring, strikes nobody: it goes round
+// whoever the hero sees, and where there is no way round it says so.
+fun testAWalkGoesRoundWhoeverIsSeen() {
+  for order, refusal in [travel = "message.command.harmWay", explore = "message.pilot.exploredSafe"] {
+    for narrow in [true, false] {
+      var game = bare();
+      var hero = game.hero;
+      var map = game.level;
+      var x = hero.x;
+      var y = hero.y;
+      // A door at the end, with what is behind it to explore.
+      for dy in [-1, 1] { for dx in range(-1, 5) { map->setTile(x + dx, y + dy, if narrow { level.WALL } else { level.FLOOR }); } }
+      map->setTile(x + 5, y, level.DOOR);
+      if narrow { map->setTile(x - 1, y, level.WALL); }
+      var rat = asleep(game, x + 1, y);
+      game.loop.actors = [hero];
+      game.loop.current = 0;
+      for i in range(8) {
+        // (The first look at the rat stops it.)
+        if hero.pilot == nil and hero.x < x + 4 { game->obey(order, if order == "travel" { [x + 4, y] } else { [] }); }
+        game->step(10, true);
+      }
+      var said = for line in game.log.lines { line.line.key };
+      assert(rat.hp == rat.maxHp, "%(order), narrow %(narrow): one asleep on the way is struck");
+      assert((hero.x == x) == narrow and (refusal in said) == narrow, "%(order), narrow %(narrow): the hero is %(hero.x - x) on, it says %(said)");
+    }
+  }
+}
+
 // One that floats goes on over deep water: it is not in it, and does not
 // make for the shore it came from.
 fun testOneThatFloatsGoesOnOverTheWater() {
@@ -346,7 +467,6 @@ fun testAMonsterGoesRoundACornerToAChest() {
   var y = game.hero.y;
   map->setTile(x + 1, y, level.WALL);
   map->setTile(x + 1, y + 1, level.CHEST);
-  map.chests = [[x + 1, y + 1]];
   var goblin = monsters.Monster(monsters.BREEDS.goblin, x, y);
   game.hero.x = x - 4;
   game.hero.y = y - 4;
