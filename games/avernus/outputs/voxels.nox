@@ -8,6 +8,9 @@ import math;
 import screen;
 import voxel;
 import outputs.forms;
+import outputs.happens;
+import outputs.looks;
+import outputs.passing;
 import outputs.poses;
 import outputs.wounds;
 
@@ -60,19 +63,6 @@ fun within(world, x, y) {
     y -= math.sign(y - from.y);
   }
   return [x = x, y = y];
-}
-// Someone strikes at a cell, by hand or from afar.
-fun acts(one, x, y) { poses.strikes(one, x, y); }
-// Someone is hit from the cell of another so many seconds from now; dies;
-// and something flies apart on a cell. This view shows it by itself.
-fun hurts(one, by, wait) {
-  wounds.hurts(one, by, wait);
-  return true;
-}
-fun dies(one) { wounds.falls(one); }
-fun bursts(world, what, x, y) {
-  wounds.bursts(what, x, y);
-  return true;
 }
 // A cell stands out in a colour.
 fun mark(world, x, y, color) { voxel.mark(x, y, color); }
@@ -176,33 +166,46 @@ fun has(one, key) {
   return false;
 }
 
+// In what light someone shows: in the colour of a condition of its skin; one
+// struck blazes.
+fun light(one, struck) {
+  if struck { return "struck"; }
+  if one.seen == false { return "felt"; }
+  for condition in one.conditions { if condition.turns != nil and forms.skin(condition.key) { return looks.condition(condition.key); } }
+  return "lit";
+}
+
 // Whoever is awake looks at the hero, or away from it when it flees; the
 // hero looks the way it last went or struck.
 fun thing(world, one) {
   var key = known(world, one.x, one.y);
   var on = held[one.y * world.width + one.x] or forms.size(one);
   var rise = if key == nil { 0 } else { forms.rise(forms.low(key, on)) };
-  // (Things float, and whoever is off the floor does not wade.)
-  if one.kind == "item" or has(one, "floating") { rise = math.max(rise, if one.kind == "hero" { LIFT } else { 0 }); }
-  rise -= wounds.sunk(one);
-  var at = wounds.stands(one);
-  var x = at[0];
-  var y = at[1];
   if one.kind == "item" {
-    voxel.put(forms.kind(one.key, one.category, one.seems), x, y, rise, 0, if one.seen { "lit" } else { "memory" });
-  } else if one.kind == "monster" {
-    var hero = eye(world);
-    var turn = poses.toward(hero.x - one.x, hero.y - one.y);
-    if one.fleeing { turn += 2; }
-    if one.seen { poses.sees(one); }
-    var form = poses.posed(one);
-    voxel.put(form[0], x, y, rise, if one.asleep { 1 } else { turn }, if at[2] { "struck" } else if one.seen != false { "lit" } else { "felt" }, one.x * 5 + one.y * 3, form[1]);
-  } else {
-    poses.sees(one);
-    var form = poses.posed(one);
-    voxel.put(form[0], x, y, rise, poses.facing(), if at[2] { "struck" } else { "lit" }, 0, form[1]);
+    voxel.put(forms.kind(one.key, one.category, one.seems), one.x, one.y, math.max(0, rise), 0, if one.seen { "lit" } else { "memory" });
+    return;
   }
-  if one.kind != "item" and one.seen != false and has(one, "burning") { voxel.put(forms.fire(one.x, one.y), x, y, rise, 0, "lit", one.x + one.y); }
+  // (Whoever is off the floor does not wade.)
+  if has(one, "floating") { rise = math.max(rise, if one.kind == "hero" { LIFT } else { 0 }); }
+  rise -= wounds.sunk(one);
+  if one.seen != false { poses.sees(one); }
+  var turn = poses.facing();
+  if one.kind == "monster" {
+    var hero = eye(world);
+    turn = if one.asleep { 1 } else { (poses.toward(hero.x - one.x, hero.y - one.y) + if one.fleeing { 2 } else { 0 }) % 4 };
+  }
+  var at = wounds.stands(one);
+  var form = poses.posed(one);
+  // (One that cannot move does not breathe either.)
+  var still = if has(one, "paralysed") { 0 } else { form[1] };
+  voxel.put(form[0], at[0], at[1], rise, turn, light(one, at[2]), if one.kind == "hero" { 0 } else { one.x * 5 + one.y * 3 }, still);
+  if one.seen == false { return; }
+  if has(one, "burning") { voxel.put(forms.fire(one.x, one.y), at[0], at[1], rise, 0, "lit", one.x + one.y); }
+  // What it is under for a while it wears.
+  for condition in one.conditions {
+    var worn = if condition.turns == nil { nil } else { forms.wears(one, condition.key, turn) };
+    if worn != nil { voxel.put(worn[0], at[0] + worn[1], at[1] + worn[2], rise + worn[3], turn); }
+  }
 }
 
 // The picture made anew: the cells known, and what is on them.
@@ -226,7 +229,7 @@ fun make(world) {
   for cell in voxel.cells(world.width, world.height) {
     var x = cell[0];
     var y = cell[1];
-    if tile->get(x, y) == 0 { continue; }
+    if tile->get(x, y) == 0 or passing.hidden(x, y) { continue; }
     var sees = seen->get(x, y) == 1;
     ground(world, x, y, if sees { "lit" } else { "memory" });
     if not sees { continue; }
@@ -239,7 +242,7 @@ fun make(world) {
     }
   }
   for one in things { thing(world, one); }
-  wounds.put();
+  passing.put();
 }
 
 // Draws a world in a part of the grid. The picture is made anew only when
@@ -250,15 +253,17 @@ fun draw(world, left, top, width, height, time) {
     made = [world, nil, nil, nil];
     poses.forget();
     wounds.forget();
+    passing.forget();
   }
   var steps = poses.goes(time);
   var bleeds = wounds.goes(time);
+  var passes = passing.goes(time);
   var at = eye(world);
   voxel.show(left, top, width, height, at.x, at.y, wide(width, height));
-  if steps or bleeds or made[1] != world.changes or made[2] != width or made[3] != height {
+  if steps or bleeds or passes or made[1] != world.changes or made[2] != width or made[3] != height {
     make(world);
     made = [world, world.changes, width, height];
   }
 }
 
-return [fit = fit, draw = draw, shown = shown, onLevel = onLevel, within = within, acts = acts, hurts = hurts, dies = dies, bursts = bursts, mark = mark];
+return [fit = fit, draw = draw, shown = shown, onLevel = onLevel, within = within, happens = happens.happens, mark = mark];

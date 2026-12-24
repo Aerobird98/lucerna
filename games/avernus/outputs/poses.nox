@@ -27,7 +27,6 @@ fun facing() { return turned; }
 
 // A figure in the world, by a name that stays its own on the level.
 fun named(one) { return one.id or "hero"; }
-fun looksOf(one) { return if one.kind == "hero" { "hero" } else { one.breed }; }
 
 // A figure begins to do something: `what` with the poses from `first` on,
 // `count` of them. What it did before, it leaves off.
@@ -37,7 +36,7 @@ fun begin(one, what, first, count) {
 // It strikes at a cell, by hand or from afar.
 fun strikes(one, x, y) {
   if one.kind == "hero" and (x != one.x or y != one.y) { turned = toward(x - one.x, y - one.y); }
-  begin(one, "strike", 0, voxel.ticks(forms.figure(looksOf(one), "strike")));
+  begin(one, "strike", 0, voxel.ticks(forms.figure(forms.looksOf(one), "strike")));
   struck = true;
 }
 // It is seen where it is now: a step from where it was, it begins to walk;
@@ -50,7 +49,7 @@ fun sees(one) {
   stood[name] = [one.x, one.y, foot];
   if from == nil or math.max(math.abs(one.x - from[0]), math.abs(one.y - from[1])) != 1 { return; }
   if one.kind == "hero" { turned = toward(one.x - from[0], one.y - from[1]); }
-  var model = forms.figure(looksOf(one), "move");
+  var model = forms.figure(forms.looksOf(one), "move");
   var half = voxel.ticks(model) \ 2;
   var now = doing[name];
   if now != nil and now.what == "move" { now.until = clock + half * POSE; } else { begin(one, "move", foot * half, half); }
@@ -74,8 +73,8 @@ fun goes(time) {
 // as it stands, with none.
 fun posed(one) {
   var act = doing[named(one)];
-  if act == nil { return [forms.figure(looksOf(one), if one.asleep == true { "asleep" } else { "idle" }), nil]; }
-  var model = forms.figure(looksOf(one), act.what);
+  if act == nil { return [forms.figure(forms.looksOf(one), if one.asleep == true { "asleep" } else { "idle" }), nil]; }
+  var model = forms.figure(forms.looksOf(one), act.what);
   return [model, (act.first + act.pose) % voxel.ticks(model)];
 }
 

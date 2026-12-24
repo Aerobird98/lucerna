@@ -35,6 +35,7 @@ struct Placed {
     Look look = Look::kLit;
     int still = -1;      // The tick of its round it is held at, below 0 if it moves.
     int dx = 0, dy = 0;  // How many voxels beside its cell it stands.
+    std::optional<Color> tint = std::nullopt;  // What colours it, each part as bright as it is.
 };
 
 // A cell of the level that stands out in a colour.

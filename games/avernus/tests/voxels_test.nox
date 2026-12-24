@@ -12,6 +12,8 @@ import outputs.sights;
 import outputs.voxels;
 import outputs.poses;
 import outputs.wounds;
+import outputs.happens;
+import outputs.passing;
 import outputs.views;
 import outputs.view;
 import outputs.settings;
@@ -20,6 +22,7 @@ import core.percept;
 import core.level;
 import core.monsters;
 import core.items;
+import core.stats;
 import core.terrain;
 
 // Asks for a model for each of `keys`, and fails with all there are not.
@@ -157,7 +160,6 @@ fun testABlowIsSeenOnWhoIsStruck() {
   wounds.goes(11);
   assert(wounds.stands(rat)[0] == 5 and not wounds.goes(11.5), "it is not over");
   wounds.falls(rat);
-  wounds.bursts("blood", 5, 7);
   wounds.hurts(rat, by, 0.5);
   wounds.goes(11.9);
   assert(#wounds.gone() == 1, "it is gone before the blow comes");
@@ -193,7 +195,7 @@ fun testStepsAndBlowsAreMadeInPoses() {
     assert(drawn(1)[0] == model("idle"), "the step does not end");
   }
   assert(first[0] != first[1], "both steps are made with one foot");
-  voxels.acts(hero, hero.x, hero.y + 1);
+  voxels.happens(world, "aims", [who = hero, x = hero.x, y = hero.y + 1]);
   var pose = drawn(0);
   assert(pose[0] == model("strike") and pose[1] == 0);
   assert(drawn(0.06)[1] == 1 and drawn(1)[0] == model("idle"));
@@ -233,6 +235,101 @@ fun testAPressDoesTheSameInBothViews() {
   settings.set("view", nil);
   assert(#asked[0] == 26, "%(#asked[0]) presses: %(asked[0])");
   assert(asked[0]->join() == asked[1]->join(), "in tiles %(asked[0]), in voxels %(asked[1])");
+}
+
+// Whatever flies has a model for every way it can go, and a bolt its tail.
+fun testAllThatFliesHasAModel() {
+  for dy in range(-2, 3) {
+    for dx in range(-2, 3) {
+      every("bolt", items.BOLTS->keys(), fun(key) { assert(forms.flight([key = key], dx, dy).tail != nil); });
+      every("missile", for key, kind in items.KINDS { if kind.thrown != nil or kind.category == "ammo" { key } }, fun(key) {
+        var flight = forms.flight([key = key, category = items.KINDS[key].category], dx, dy);
+        assert(flight.model != nil and flight.tail == nil and flight.rise == 0, key);
+      });
+    }
+  }
+  assert(forms.flight([key = "sword", category = "weapon"], 1, 0).model == forms.kind("sword", "weapon", nil));
+}
+
+// Everyone has a head to wear things on, and every condition shows: worn, on
+// the skin, or as fire.
+fun testEveryConditionShowsOnEveryone() {
+  for key in monsters.BREEDS->keys() .. ["hero"] {
+    var one = if key == "hero" { [kind = "hero"] } else { [kind = "monster", breed = key] };
+    assert(forms.top(one) > 0, key);
+    every("condition", stats.CONDITIONS->keys(), fun(condition) {
+      for turn in range(4) { assert(forms.wears(one, condition, turn) != nil or forms.skin(condition) or condition == "burning"); }
+    });
+  }
+}
+
+// What the signs of the tile view show, this view shows by itself, and
+// nothing is left of it in the end.
+fun testEverySightShowsInVoxels() {
+  for name, sight in sights.SIGHTS { assert(happens.HAPPENS[name] != nil, "the voxel view does not show '%(name)'"); }
+  var g = play.unwatched(3, nil);
+  g->look();
+  var world = percept.Percept(g.level.width, g.level.height)->update(g);
+  var hero = nil;
+  for one in world.things { if one.kind == "hero" { hero = one; } }
+  var x = hero.x;
+  var y = hero.y;
+  var item = [key = "healing", category = "potion", seems = "crimson"];
+  var around = level.around(x, y, 1);
+  var told = [
+    ["aims", [who = hero, x = x + 1, y = y]], ["flies", [path = [[x + 1, y], [x + 2, y]], bolt = "firebolt", wait = 0]], ["flies", [path = [[x + 1, y]], item = [key = "sword", category = "weapon"], wait = 0.1]],
+    ["flashes", [cells = around, bolt = "fireball", wait = 0]], ["flashes", [cells = around, item = item, wait = 0]], ["flashes", [cells = around, flash = "current", wait = 0]],
+    ["flashes", [cells = [[x, y]], flash = "hurt", who = hero, by = [x = x + 1, y = y], wait = 0]], ["explode", [cells = around]], ["explode", [cells = []]], ["notices", [who = hero]], ["afflicted", [who = hero, condition = "wet", fresh = true]],
+    ["pickup", [who = hero, at = [x = x, y = y], item = item]], ["splashes", [at = [x = x, y = y]]], ["trap", [x = x, y = y]], ["pod", [at = [x = x, y = y], pod = "pods"]], ["heals", [who = hero]],
+    ["teleported", [who = hero, from = [x + 3, y]]], ["mapped", [at = [x = x, y = y], cells = around]], ["makes", [who = hero, move = "howl"]], ["alarm", [x = x, y = y]], ["level", [depth = 2]]
+  ];
+  var time = 0;
+  for event in told {
+    voxels.draw(world, 10, 0, 60, 34, time);
+    assert(voxels.happens(world, event[0], event[1]), event[0]);
+    // Nobody the hero knows of: nothing to see, and no harm.
+    if event[1].who != nil {
+      var nobody = [=];
+      for key, value in event[1] { if not (key in ["who", "at"]) or event[0] == "mapped" { nobody[key] = value; } }
+      voxels.happens(world, event[0], nobody);
+    }
+    for step in range(12) {
+      time += 0.1;
+      voxels.draw(world, 10, 0, 60, 34, time);
+    }
+    assert(not passing.goes(time + 0.1), "%(event[0]) does not end");
+  }
+  assert(not voxels.happens(world, "chains", [=]));
+}
+
+// The turns wait for a sight as long in both views.
+fun testBothViewsHoldTheTurnsAsLong() {
+  var held = [];
+  for name in ["tiles", "voxels"] {
+    settings.set("view", name);
+    var g = play.unwatched(3, nil);
+    g->look();
+    var world = percept.Percept(g.level.width, g.level.height)->update(g);
+    var hero = nil;
+    for one in world.things { if one.kind == "hero" { hero = one; } }
+    views.now().fit([sidebar = 10, top = 0, width = 60, height = 34]);
+    views.now().draw(world, 10, 0, 60, 34, 0);
+    var shown = sights.Sights(world);
+    var steps = [];
+    for event in [["notices", [who = hero]], ["flashes", [cells = [[hero.x, hero.y]], flash = "hit", who = hero, by = [x = hero.x + 1, y = hero.y], wait = 0.1]], ["flies", [path = [[hero.x + 1, hero.y], [hero.x + 2, hero.y]], bolt = "venom", wait = 0]]] {
+      world->tell(event[0], event[1]);
+      world->deliver();
+      var count = 0;
+      for world->held() {
+        shown->update(0.01);
+        count += 1;
+      }
+      steps->push(count);
+    }
+    held->push(steps);
+  }
+  settings.set("view", nil);
+  assert(held[0]->join() == held[1]->join() and held[0][0] > 0, "tiles %(held[0]), voxels %(held[1])");
 }
 
 // The two views answer the same calls, and the one chosen is the one used.

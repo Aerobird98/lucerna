@@ -109,7 +109,8 @@ int Script::voxelClear(NoxVM *vm, int) {
 // level, or beside it by the voxels that a fraction of x or y comes to; its
 // foot z voxels above the ground (0 if left out), turned by so many quarters
 // from x to y. It shows in the light on the cell ("lit"), as a "memory", as
-// one only "felt" or as one "struck"; and moves `late` ticks after others,
+// one only "felt" or as one "struck", or in the light and tinted in a colour
+// ("#rrggbb"); and moves `late` ticks after others,
 // or is held at the tick `still` of its round.
 int Script::voxelPut(NoxVM *vm, int argc) {
     static constexpr int kFar = 1 << 20;
@@ -131,8 +132,10 @@ int Script::voxelPut(NoxVM *vm, int argc) {
             thing.look = Look::kFelt;
         } else if (look == "struck") {
             thing.look = Look::kStruck;
+        } else if (look.starts_with('#')) {
+            thing.tint = colorArg(vm, 6, argc);
         } else if (look != "lit") {
-            return nox_error_kind(vm, "argument", "a thing is \"lit\", a \"memory\", \"felt\" or \"struck\", not \"%s\"", text);
+            return nox_error_kind(vm, "argument", "a thing is \"lit\", a \"memory\", \"felt\", \"struck\" or of a colour, not \"%s\"", text);
         }
     }
     if (argc >= 7 && !nox_is_nil(vm, 7)) thing.late = within(vm, 7, kFar);

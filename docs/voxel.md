@@ -38,12 +38,13 @@ voxel.show(20, 0, 60, 34, hero.x, hero.y, 8);
 A cell is 32 voxels wide.
 A fraction of `x` or `y` stands a model so far beside its cell: at `5.25` it is 8 voxels on.
 
-A model shows in one of four looks:
+A model shows in one of these looks:
 
 - `"lit"`, the one it has if none is said: in the light that falls on it.
 - `"memory"`: grey, with no light on it, and still.
 - `"felt"`: a figure of violet light, for what is known to be there and not seen.
 - `"struck"`: blazing pale in any light, for the moment something hits it.
+- A colour, `"#rrggbb"`: lit, and tinted in it, each part as bright as it is.
 
 `late` is by how many ticks a model moves after the others, so that they do not all move as one.
 `still` holds it at one tick of its round instead: whoever shows a step or a blow by its own clock says which.

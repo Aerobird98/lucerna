@@ -308,6 +308,14 @@ void Painter::blit(const Sprite &sprite, const Placed &thing, const Shade &shade
         if (depth <= nearest) continue;
         nearest = depth;
         int face = (dot.depth - 1) & 3;
+        int own[3] = {dot.r, dot.g, dot.b};
+        if (thing.tint) {
+            // Two parts of the tint to one of its own, as bright as it was.
+            int bright = brightness(dot.r, dot.g, dot.b);
+            int full = std::max(40, brightness(thing.tint->r, thing.tint->g, thing.tint->b));
+            const int tint[3] = {thing.tint->r, thing.tint->g, thing.tint->b};
+            for (int c = 0; c < 3; c++) own[c] = (own[c] + 2 * std::min(255, tint[c] * bright / full)) / 3;
+        }
         int r, g, b;
         if (felt) {
             int bright = 60 + brightness(dot.r, dot.g, dot.b);
@@ -327,9 +335,9 @@ void Painter::blit(const Sprite &sprite, const Placed &thing, const Shade &shade
             g = std::min(255, bright) * kSoftFaces[face] / 100;
             b = bright * 4 / 5 * kSoftFaces[face] / 100;
         } else if ((dot.matter & kGlow) != 0) {
-            r = dot.r * kSoftFaces[face] / 100;
-            g = dot.g * kSoftFaces[face] / 100;
-            b = dot.b * kSoftFaces[face] / 100;
+            r = own[0] * kSoftFaces[face] / 100;
+            g = own[1] * kSoftFaces[face] / 100;
+            b = own[2] * kSoftFaces[face] / 100;
         } else {
             const std::array<std::uint16_t, 3> &light = shade.light[dot.spot];
             int lr = light[0];
@@ -349,9 +357,9 @@ void Painter::blit(const Sprite &sprite, const Placed &thing, const Shade &shade
             // tops of walls do not outshine the ground.
             bright = bright * (kReach - std::max(0, layer - kUnder / kBlockVoxels)) / kReach;
             bright = bright * (shade.open[place(layer * kFlat + dot.spot)] + 1) / 100;
-            r = std::min(255, (dot.r * lr * bright) >> 16);
-            g = std::min(255, (dot.g * lg * bright) >> 16);
-            b = std::min(255, (dot.b * lb * bright) >> 16);
+            r = std::min(255, (own[0] * lr * bright) >> 16);
+            g = std::min(255, (own[1] * lg * bright) >> 16);
+            b = std::min(255, (own[2] * lb * bright) >> 16);
         }
         // The ground of a marked cell takes the hue of the mark, as bright
         // whether the mark is a dark or a light one of it.
@@ -447,6 +455,7 @@ bool Painter::paint(const Scene &scene, int width, int height, int scale, long t
         sum = mixed(sum, static_cast<std::uint64_t>(static_cast<std::uint32_t>(left)) << 32 | static_cast<std::uint32_t>(top));
         sum = mixed(sum, static_cast<std::uint32_t>(thing.z));
         if (thing.look == Look::kLit) sum = mixed(sum, shade.sum);
+        if (thing.tint) sum = mixed(sum, 1U << 25 | static_cast<std::uint32_t>(thing.tint->r << 16 | thing.tint->g << 8 | thing.tint->b));
         if (mark != nullptr) sum = mixed(sum, 1U << 24 | static_cast<std::uint32_t>(mark->r << 16 | mark->g << 8 | mark->b));
         anyPatch(shown.back(), [&](std::size_t patch) {
             sums[patch] = mixed(sums[patch], sum);

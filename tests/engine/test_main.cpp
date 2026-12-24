@@ -1297,6 +1297,15 @@ static void testVoxels(const fs::path &folder) {
     scene.things[0].look = Look::kStruck;
     scene.changes++;
     CHECK(painter.paint(scene, 160, 80, 1, 0) && painted().size() == 3 && painted().count(0xffc86432) == 0);
+    // Tinted, it takes the hue and keeps how bright it is.
+    scene.things[0].look = Look::kLit;
+    scene.things[0].tint = Color{0, 0, 255};
+    scene.changes++;
+    CHECK(painter.paint(scene, 160, 80, 1, 0) && painted().size() == 3 && painted().count(0xffc86432) == 0);
+    bool blue = true;
+    for (const auto &[color, count] : painted()) blue = blue && (color & 0xff) > (color >> 16 & 0xff);
+    CHECK(blue);
+    scene.things[0].tint.reset();
     // What is nearer hides what is behind it.
     scene.things = {{0, 2, 3, 0, 0, 0, Look::kLit, -1}, {0, 2, 3, 0, 2, 0, Look::kLit, -1}};
     scene.changes++;

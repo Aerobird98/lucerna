@@ -46,6 +46,9 @@ A model is a file under the name of its thing, so a new thing brings a file and 
 - a figure is on its cell at once and makes the step there (`outputs/poses.nox`);
 - whoever strikes, throws, shoots or casts (the event `aims`) makes its strike;
 - whoever is hit blazes, is thrown back and bleeds away from the blow (`outputs/wounds.nox`);
+- what flies, bursts, howls or is noticed shows as models for a moment (`outputs/happens.nox`, kept in the air by `outputs/passing.nox`);
+- the turns wait as long as the signs of the tile view would show, so a game goes the same in both;
+- whoever has a condition for a while wears it, by `WORN` and `SKIN` of `outputs/forms.nox`: about the head, along the body, at the feet, or on the skin in the colour of the condition;
 - what hides whoever is on it is cut low, by `LOW` of `outputs/forms.nox`: a door, a chair, a barrel, a cage;
 - one too big for that (`BROAD`) shoves the chair into a corner, and presses the barrel apart;
 - whoever is on a chair or an altar stands on top, and in water sinks in, by `RISES` of `outputs/forms.nox`;
