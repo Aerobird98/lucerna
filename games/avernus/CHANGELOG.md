@@ -4,6 +4,10 @@ What changed in Avernus in each version of Lucerna, newest first.
 The game has the engine's version ([CONTRIBUTING.md](../../CONTRIBUTING.md#version-numbers)).
 What changed up to 0.199.0 is in [Lucerna's changelog](../../CHANGELOG.md).
 
+## 0.204.1 (2026-12-24)
+
+- A thing that finds no room where it falls slides on to the nearest free cell, however far, so it never lies under anyone and is never lost.
+
 ## 0.204.0 (2026-12-24)
 
 - What comes out of a chest or a barrel, or slides off another thing, lies beside whoever stands there, not under them.

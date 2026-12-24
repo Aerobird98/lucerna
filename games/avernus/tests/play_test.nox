@@ -203,8 +203,8 @@ fun testABlastBreaksBarrelsAndHurlsWhomItHits() {
 }
 
 // What a chest kept, and what slides off another thing, comes to lie
-// beside whoever stands there, not under them; only where there is no
-// other cell does it lie under one.
+// beside whoever stands there, not under them, however far the nearest
+// free cell is.
 fun testWhatComesOutOfAChestLiesBesideTheHero() {
   for seed in range(1, 6) {
     var game = play.unwatched(seed, nil);
@@ -221,11 +221,17 @@ fun testWhatComesOutOfAChestLiesBesideTheHero() {
     game->place(items.Item("healing"), hero.x + 1, hero.y);
     game->place(items.Item("identify"), hero.x + 1, hero.y);
     assert(#game.items == 2 and game->itemAt(hero.x, hero.y) == nil, "seed %(seed): the hero stands on what slid");
-    // No cell but the hero's.
-    for at in level.around(hero.x, hero.y, 2) { if at[0] != hero.x or at[1] != hero.y { map->setTile(at[0], at[1], level.WALL); } }
+    // A chest at the end of a bent passage, the hero before it and things
+    // on the four cells behind: the fifth is out of sight.
+    for at in level.around(hero.x, hero.y, 6) { map->setTile(at[0], at[1], level.WALL); }
     map->setTile(hero.x + 1, hero.y, level.OPEN_CHEST);
     game.items = [];
-    assert(game->place(items.Item("healing"), hero.x + 1, hero.y) and game->itemAt(hero.x, hero.y) != nil, "seed %(seed): what had one cell to go to is lost");
+    for step in [[0, 0], [-1, 0], [-2, 0], [-3, 0], [-3, 1], [-3, 2]] { map->setTile(hero.x + step[0], hero.y + step[1], level.FLOOR); }
+    for step in [[-1, 0], [-2, 0], [-3, 0], [-3, 1]] { game->lay(items.Item("identify"), hero.x + step[0], hero.y + step[1]); }
+    var potion = items.Item("healing");
+    assert(game->place(potion, hero.x + 1, hero.y) and potion.x == hero.x - 3 and potion.y == hero.y + 2, "seed %(seed): it does not slide to the free cell");
+    // With no room left nothing lies under the hero either.
+    assert(not game->place(items.Item("haste"), hero.x + 1, hero.y) and game->itemAt(hero.x, hero.y) == nil, "seed %(seed): the hero stands on what had no room");
   }
 }
 
