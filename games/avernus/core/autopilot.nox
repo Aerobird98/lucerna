@@ -523,15 +523,17 @@ fun swap(auto, game, cost) {
   return if better == nil { nil } else { moves.Slot(better) };
 }
 
-// Badly hurt or frightened it runs, unless one of them is faster.
+// Badly hurt or frightened it gets away with what it has for that, or
+// runs, unless one of them is faster.
 fun flee(auto, game, cost) {
   var hero = game.hero;
   if not hero->under("frightened") and hero.hp * rules.pilot.fleeAt > hero.maxHp { return nil; }
   var threats = foes(game, cost);
-  if #threats == 0 or tactics.outrun(hero, threats) { return nil; }
+  if #threats == 0 { return nil; }
   auto.resting = false;
   var out = tactics.slip(game, hero, threats[0]);
-  return if out != nil { out } else { escape(game, threats) };
+  if out != nil { return out; }
+  return if tactics.outrun(hero, threats) { nil } else { escape(game, threats) };
 }
 
 // Whom it goes for of those that are not next to it: the one it went for
@@ -575,7 +577,10 @@ fun fight(auto, game, cost) {
   var hero = game.hero;
   var map = game.level;
   var threats = foes(game, cost);
-  if #threats == 0 { return nil; }
+  if #threats == 0 {
+    auto.chased = 0;
+    return nil;
+  }
   auto.resting = false;
   // The nearest by the steps to it, not as the crow flies: one around a
   // corner cannot be struck, and one next to it can.
@@ -593,7 +598,12 @@ fun fight(auto, game, cost) {
   if near {
     auto.quarry = [target.x, target.y, map.depth];
     auto.waited = 0;
+    auto.chased = 0;
   } else {
+    // Those it never gets to (two that drift about, each in sight from
+    // elsewhere) it leaves in the end, and goes on.
+    if auto.chased >= rules.pilot.chase { return nil; }
+    auto.chased += 1;
     target = pursued(auto, game, threats, steps, target);
     var ground = hold(auto, game, threats, cost);
     if ground != nil { return ground; }
@@ -628,6 +638,44 @@ fun follow(auto, game, cost) {
     if next != nil and game.level->passable(next[0], next[1]) and game->actorAt(next[0], next[1]) == nil { return stepTo(game.hero, next[0], next[1]); }
   }
   auto.quarry = nil;
+  return nil;
+}
+
+// Where one would let fire fly at to burn a gate down from where it
+// stands: a bolt at the gate itself, a potion at a cell beside it, far
+// enough off for the fire not to catch the thrower. Nil for nowhere.
+fun litFrom(game, hero, gate, fire) {
+  if tactics.tinder(game, hero) { return nil; }
+  var clear = fun(x, y) { return level.steps(hero.x, hero.y, x, y) >= rules.pilot.kindle and game->clearShot(hero, x, y); };
+  if fire.kind.bolt != nil { return if clear(gate[0], gate[1]) { gate } else { nil }; }
+  for step in level.STEPS {
+    var x = gate[0] + step[0];
+    var y = gate[1] + step[1];
+    if game.level->known(x, y) and game.level->passable(x, y) and clear(x, y) { return [x, y]; }
+  }
+  return nil;
+}
+
+// A barricade it knows of, and something to set it alight with: it goes
+// that way until it can let fly at it. One it let fly at, or got near
+// with no clear way, it leaves be.
+fun burn(auto, game, cost) {
+  var hero = game.hero;
+  var map = game.level;
+  var fire = items.kindler(hero);
+  if fire == nil { return nil; }
+  for i, machine in map.machines {
+    var gate = machine.gate;
+    var key = "%(map.depth) %(i)";
+    if gate == nil or auto.tried[key] or map->tile(gate[0], gate[1]) != level.BARRICADE or not map->known(gate[0], gate[1]) { continue; }
+    var at = litFrom(game, hero, gate, fire);
+    if at == nil and level.steps(hero.x, hero.y, gate[0], gate[1]) > 1 {
+      var next = ahead(level.priced(cost, [gate], 1), hero, gate[0], gate[1]);
+      if next != nil { return stepTo(hero, next[0], next[1]); }
+    }
+    auto.tried[key] = true;
+    if at != nil { return if fire.kind.bolt != nil { actions.Use(fire, at) } else { actions.Throw(fire, at[0], at[1]) }; }
+  }
   return nil;
 }
 
@@ -680,6 +728,7 @@ def BEHAVIOURS = [
   "resting" = rest,
   "following" = follow,
   "looking a room over" = lookOver,
+  "burning a barricade" = burn,
   "exploring" = wander,
   "looking for what is hidden" = hunt,
   "going to the stairs" = descend,
@@ -703,11 +752,13 @@ class Auto is Pilot {
   var name = "auto";
   var resting = false;
   var searches = 0;
-  var waited = 0;    // Turns it has waited in a narrow place for its enemies.
+  var waited = 0;    // Turns it has waited in a narrow place for its enemies,
+  var chased = 0;    // and gone after those in sight with none next to it.
   var depth;         // The level its hunt is on,
   var spots = [];    // where it has searched there,
   var goal;          // where it goes to search next,
   var turns = 0;     // and the turns of a search it has left.
+  var tried = [=];   // The barricades it is done with, by level and place in its machines.
   var doing = "";    // What it is about, for those who measure (sim.nox).
   var quarry;        // Where it last saw the one it fights, [x, y, depth].
   var lookedOn;      // The level whose rooms it looks over,
@@ -731,5 +782,5 @@ class Auto is Pilot {
   }
 }
 
-return [Travel = Travel, Explore = Explore, Rest = Rest, Run = Run, Fight = Fight, Auto = Auto, toStairs = toStairs
+return [Travel = Travel, Explore = Explore, Rest = Rest, Run = Run, Fight = Fight, Auto = Auto, toStairs = toStairs, burn = burn
 ];

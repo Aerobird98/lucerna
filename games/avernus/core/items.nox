@@ -46,26 +46,32 @@ def KINDS = [
   healing = [
     category = "potion", frequency = 14, heals = true, heal = "all"
   ],
+  // When one that chooses for itself uses it, once it knows what it is:
+  //   once: as soon as all is calm. Only the one that plays for the hero
+  //     does: it is for good, or shows the hero the level.
+  //   fights: against an enemy in sight, when hurt (rules.pilot.boostAt).
+  //   away: to get away from one; of two such, by the greater number.
+  // What heals, harms, names things or fills a staff has a rule of its
+  // own (choose, missile).
   strength = [
-    category = "potion", frequency = 20
+    category = "potion", frequency = 20, once = true
   ],
   // More health for good: rare by chance, but sure to lie on some levels
-  // (rules.items.life). `lasting`: the hero drinks one it knows at once;
-  // no other does so on purpose.
+  // (rules.items.life).
   life = [
-    category = "potion", frequency = 3, lasting = true, plain = true
+    category = "potion", frequency = 3, once = true, plain = true
   ],
   telepathy = [
-    category = "potion", frequency = 15, gives = "telepathic", turns = rules.turns.telepathic
+    category = "potion", frequency = 15, once = true, gives = "telepathic", turns = rules.turns.telepathic
   ],
   descent = [
-    category = "potion", frequency = 15
+    category = "potion", frequency = 15, away = 1
   ],
   bravery = [
-    category = "potion", frequency = 10, gives = "brave", turns = rules.turns.brave
+    category = "potion", frequency = 10, fights = true, gives = "brave", turns = rules.turns.brave
   ],
   haste = [
-    category = "potion", frequency = 10, gives = "hasted", turns = rules.turns.hasted
+    category = "potion", frequency = 10, fights = true, gives = "hasted", turns = rules.turns.hasted
   ],
   levitation = [
     category = "potion", frequency = 8, gives = "floating", turns = rules.turns.floating
@@ -120,10 +126,10 @@ def KINDS = [
     category = "potion", frequency = 6, harmful = true, gives = "weighted", turns = rules.turns.weighted
   ],
   enchanting = [
-    category = "scroll", frequency = 25
+    category = "scroll", frequency = 25, once = true
   ],
   mapping = [
-    category = "scroll", frequency = 10
+    category = "scroll", frequency = 10, once = true
   ],
   identify = [
     category = "scroll", frequency = 20
@@ -131,10 +137,10 @@ def KINDS = [
   // around: what it gives falls on every enemy of the reader that the
   // reader has in sight.
   dread = [
-    category = "scroll", frequency = 8, gives = "frightened", turns = rules.turns.frightened, around = true
+    category = "scroll", frequency = 8, away = 5, gives = "frightened", turns = rules.turns.frightened, around = true
   ],
   teleport = [
-    category = "scroll", frequency = 8
+    category = "scroll", frequency = 8, away = 4
   ],
   recharging = [
     category = "scroll", frequency = 6
@@ -174,10 +180,10 @@ def KINDS = [
     category = "staff", frequency = 2, bolt = "confusion", harmful = true
   ],
   smokestaff = [
-    category = "staff", frequency = 2, bolt = "smoke"
+    category = "staff", frequency = 2, away = 2, bolt = "smoke"
   ],
   blinkstaff = [
-    category = "staff", frequency = 2, bolt = "blink"
+    category = "staff", frequency = 2, away = 3, bolt = "blink"
   ],
   slowwand = [
     category = "wand", frequency = 3, bolt = "slowness", harmful = true, charges = [3, 5]
@@ -544,6 +550,7 @@ class Item {
   var vault;             // One of a vault's things: the place of the vault in
                          // the level's machines, plus 1.
   var trap;              // The same of the machine whose trap taking it springs.
+  var told = false;      // Whoever takes it knows what it is (what clears a barricade).
   var count = 1;         // How many of them it is, of what stacks.
   var charges = 0;       // Of a wand, the charges it has left. Of a staff:
                          // those it has now, of as many as its level (its
@@ -783,8 +790,6 @@ fun choose(actor) {
         // What heals, when it is needed (and not while it is at work already).
         var given = for condition in actor.conditions { if condition.key == item.kind.gives { condition } };
         if item.kind.heals and #given == 0 and actor.lore->knows(item.key) and actor.hp * rules.pilot.healAt <= actor.maxHp { return item; }
-        // What is for good is the hero's to drink, as soon as it is known.
-        if item.kind.lasting and actor->heroic() and actor.lore->knows(item.key) { return item; }
       }
       "food" {
         // Eaten when none of it would be wasted.
@@ -850,27 +855,48 @@ fun prize(actor, choices) {
   return best;
 }
 
-// What an actor that runs gets away with, if it knows it has such a
-// thing and it has a charge: something that blinks, or else something
-// that hides it in smoke. Gives the item, or nil.
-fun getaway(actor) {
-  var smoke = nil;
-  for item in actor.backpack {
-    if item.key == "teleport" and actor.lore->knows(item.key) { return item; }
-  }
-  for item in actor.backpack {
-    if item.kind.bolt == nil or not actor.lore->knows(item.key) or not charged(item) { continue; }
-    var bolt = BOLTS[item.kind.bolt];
-    if bolt.blinks { return item; }
-    if bolt.gas == "smoke" and smoke == nil { smoke = item; }
-  }
-  return smoke;
+// What an actor that runs may get away with (a kind's `away`), of what it
+// knows and can use now, the best first. How each is used is
+// tactics.slip's.
+fun getaways(actor) {
+  var all = for item in actor.backpack { if item.kind.away != nil and actor.lore->knows(item.key) and charged(item) { item } };
+  all->sort(fun(a, b) { return a.kind.away > b.kind.away; });
+  return all;
 }
 
-// A scroll an actor knows that sends its enemies running, or nil.
-fun rout(actor) {
+// What an actor knows it had best use at once (a kind's `once`), or nil.
+fun timely(actor) {
+  for item in actor.backpack { if item.kind.once and actor.lore->knows(item.key) { return item; } }
+  return nil;
+}
+
+// What makes an actor stronger for a fight (a kind's `fights`), if it
+// knows it has such a thing and is not under it already; or nil.
+fun booster(actor) {
   for item in actor.backpack {
-    if item.kind.around and item.kind.gives == "frightened" and actor.lore->knows(item.key) { return item; }
+    if item.kind.fights and actor.lore->knows(item.key) and not actor->under(item.kind.gives) { return item; }
+  }
+  return nil;
+}
+
+// What an actor knows it has to set something afar alight with, or nil: a
+// potion of fire, or what casts it.
+fun kindler(actor) {
+  for item in actor.backpack {
+    var bolt = if item.kind.bolt != nil and not item.kind.around { BOLTS[item.kind.bolt] } else { nil };
+    if (item.kind.category == "potion" and item.kind.fire) or (bolt != nil and bolt.fire) {
+      if actor.lore->knows(item.key) and charged(item) { return item; }
+    }
+  }
+  return nil;
+}
+
+// A staff or a wand a curious actor does not know yet: tried on an enemy,
+// not on the air.
+fun untried(actor) {
+  if actor.curiosity <= 0 { return nil; }
+  for item in actor.backpack {
+    if item.kind.category in ["staff", "wand"] and charged(item) and not actor.lore->knows(item.key) { return item; }
   }
   return nil;
 }
@@ -894,13 +920,13 @@ fun missile(actor) {
 // The rules for what an actor does not know, the same for all, and only
 // for the curious: a curiosity of 0 (a rat's) never gambles. In danger
 // and about to die it drinks an unknown potion; when
-// calm and well it tries an unknown item, more often the more curious (a
-// ring only while a finger is free).
+// calm and well it tries an unknown potion, scroll or ring, more often
+// the more curious (a ring only while a finger is free; a staff or a
+// wand is for an enemy: see untried).
 fun gamble(actor, danger, calm, dice) {
   if actor.curiosity <= 0 { return nil; }
   var unknown = for item in actor.backpack {
     if item.kind.category in ["potion", "scroll"] and not actor.lore->knows(item.key) { item }
-    else if item.kind.category in ["staff", "wand"] and charged(item) and not actor.lore->knows(item.key) { item }
     else if item.kind.category == "ring" and #actor.rings < rules.load.rings and not actor.lore->knows(item.key) { item }
   };
   if #unknown == 0 { return nil; }
@@ -962,7 +988,7 @@ fun random(dice, depth, kinds, only = nil) {
 
 return [
   against = against, breakerOf = breakerOf, CATEGORIES = CATEGORIES, KINDS = KINDS, COLOURS = COLOURS, GEMS = GEMS, WOODS = WOODS, METALS = METALS, Item = Item, Lore = Lore, random = random, purify = purify, keyOf = keyOf, choose = choose, gamble = gamble, prize = prize, missile = missile,
-  BOLTS = BOLTS, boltOf = boltOf, staffOf = staffOf, getaway = getaway, rout = rout, recharge = recharge, target = target, inUse = inUse, weightOf = weightOf, stacks = stacks, carried = carried,
+  BOLTS = BOLTS, boltOf = boltOf, staffOf = staffOf, getaways = getaways, timely = timely, booster = booster, kindler = kindler, untried = untried, recharge = recharge, target = target, inUse = inUse, weightOf = weightOf, stacks = stacks, carried = carried,
   fits = fits, loaded = loaded, shotOf = shotOf, thrownOf = thrownOf,
   canCarry = canCarry, burdens = burdens, immobile = immobile, damageOf = damageOf, accuracyOf = accuracyOf, armourOf = armourOf
 ];

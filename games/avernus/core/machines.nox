@@ -329,7 +329,9 @@ fun place(plan, site, feature, machine) {
     var pack = monsters.spawn(game, breed, site.cells, feature.asleep == true, feature.size);
     if feature.keeper {
       if #pack == 0 { return false; }
-      game->give(pack[0], items.Item(plan.holding));
+      var held = items.Item(plan.holding);
+      held.told = plan.holding != "key";
+      game->give(pack[0], held);
     }
     return true;
   }
@@ -360,6 +362,7 @@ fun place(plan, site, feature, machine) {
       // What a vault holds is never for the worse.
       items.purify(item);
     }
+    if feature.key != nil { item.told = plan.holding != "key"; }
     if feature.key != nil and machine.trap != nil { item.trap = #map.machines; }
     // What another machine left on this very spot slides off it.
     var there = game->itemAt(spot[0], spot[1]);

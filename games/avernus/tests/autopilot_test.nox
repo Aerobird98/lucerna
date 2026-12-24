@@ -1,0 +1,145 @@
+// What the autopilot that plays does when it is badly hurt
+// (autopilot.nox).
+import core.play;
+import core.items;
+import core.actions;
+import core.autopilot;
+import core.level;
+import core.monsters;
+import core.terrain;
+import rl;
+
+// A game with the hero badly hurt and one creature of a breed in sight,
+// two steps away.
+fun hunted(breed) {
+  var game = play.unwatched(3, nil);
+  var hero = game.hero;
+  hero.hp = 5;
+  hero.backpack = [];
+  game.monsters = [];
+  for step in level.STEPS {
+    var x = hero.x + step[0] * 2;
+    var y = hero.y + step[1] * 2;
+    if #game.monsters == 0 and game.level->passable(x, y) and game->clearShot(hero, x, y) {
+      var enemy = monsters.Monster(monsters.BREEDS[breed], x, y);
+      enemy.pack = [enemy];
+      game.monsters->push(enemy);
+    }
+  }
+  assert(#game.monsters == 1, "there is no room for an enemy");
+  game->look();
+  return game;
+}
+
+fun testAWayOutIsUsedAgainstAnyone() {
+  // A jackal is faster than the hero, a goblin is not.
+  for breed in ["goblin", "jackal"] {
+    var game = hunted(breed);
+    var scroll = items.Item("teleport");
+    game.hero.backpack->push(scroll);
+    var action = autopilot.Auto()->next(game);
+    assert(not (action is actions.Use), "a scroll it does not know is its way out");
+    game.hero.lore->learn("teleport");
+    action = autopilot.Auto()->next(game);
+    assert(action is actions.Use and action.item == scroll, "the hurt hero stays, a scroll of teleportation in its pack, by a %(breed)");
+  }
+}
+
+fun testNoOneRunsFromTheFaster() {
+  var auto = autopilot.Auto();
+  auto->next(hunted("jackal"));
+  assert(auto.doing != "fleeing", "it runs from a jackal, which is faster");
+}
+
+fun testWhatMakesOneStrongerIsForAFight() {
+  var game = hunted("goblin");
+  var hero = game.hero;
+  var potion = items.Item("haste");
+  hero.backpack->push(potion);
+  hero.lore->learn("haste");
+  hero.hp = hero.maxHp;
+  assert(items.booster(hero) == potion, "haste is of no use in a fight");
+  var action = autopilot.Auto()->next(game);
+  assert(not (action is actions.Use), "a hero that is whole drinks it");
+  hero.hp = hero.maxHp \ 2;
+  action = autopilot.Auto()->next(game);
+  assert(action is actions.Use and action.item == potion, "a hurt hero fights on without its haste");
+}
+
+fun testAnUnknownWandIsForAnEnemy() {
+  var hero = hunted("goblin").hero;
+  hero.hp = hero.maxHp;
+  hero.backpack->push(items.Item("polywand"));
+  hero.backpack[0].charges = 3;
+  for n in range(200) { assert(items.gamble(hero, false, true, rl.rng(n)) == nil, "it is tried on the air"); }
+  assert(items.untried(hero) == hero.backpack[0], "it is not tried on an enemy");
+  hero.lore->learn("polywand");
+  assert(items.untried(hero) == nil, "it is tried again once known");
+}
+
+// On the levels that have a barricade, with nobody about: the hero has
+// fire, and goes to use it.
+fun testABarricadeIsBurned() {
+  var burned = 0;
+  for seed in range(1, 12) {
+    var game = play.unwatched(seed, nil);
+    var gates = for machine in game.level.machines { if machine.gate != nil and game.level->tile(machine.gate[0], machine.gate[1]) == level.BARRICADE { machine.gate } };
+    if #gates == 0 { continue; }
+    game.monsters = [];
+    game.level->reveal();
+    var hero = game.hero;
+    hero.backpack = [items.Item("incineration")];
+    var auto = autopilot.Auto();
+    assert(autopilot.burn(auto, game, game.level->knownWay(hero)) == nil, "a potion it does not know is thrown");
+    hero.lore->learn("incineration");
+    for n in range(200) {
+      var action = autopilot.burn(auto, game, game.level->knownWay(hero));
+      // (With grass by the way, or no clear way, it leaves it be.)
+      if action == nil { break; }
+      if action is actions.Throw {
+        action->perform(game, hero);
+        for turns in range(5) { terrain.update(game); }
+        assert(game.level->tile(gates[0][0], gates[0][1]) != level.BARRICADE, "the barricade stands after the fire");
+        assert(autopilot.burn(auto, game, game.level->knownWay(hero)) == nil, "it goes on with no fire left");
+        burned += 1;
+        break;
+      }
+      // (A step into a door opens it, as in a game.)
+      if game.level->tile(hero.x + action.dx, hero.y + action.dy) == level.DOOR {
+        game.level->setTile(hero.x + action.dx, hero.y + action.dy, level.OPEN_DOOR);
+      } else {
+        hero.x += action.dx;
+        hero.y += action.dy;
+      }
+      game->look();
+    }
+  }
+  assert(burned >= 5, "%(burned) barricades burned");
+}
+
+fun testABeastOpensNoLock() {
+  var game = hunted("bat");
+  var bat = game.monsters[0];
+  bat.backpack->push(items.Item("key"));
+  game.level->setTile(bat.x, bat.y - 1, level.LOCKED);
+  var walk = actions.Walk(0, -1);
+  walk.stumbled = true;
+  walk->perform(game, bat);
+  assert(game.level->tile(bat.x, bat.y - 1) == level.LOCKED, "a bat unlocks a vault");
+}
+
+// A blow slantwise past a corner of deep water lands: an arm reaches over
+// it, where a careful step would not go round it.
+fun testABlowPastACornerOfWater() {
+  var game = play.unwatched(5, nil);
+  var hero = game.hero;
+  for at in level.around(hero.x, hero.y, 2) { game.level->setTile(at[0], at[1], level.FLOOR); }
+  var troll = monsters.Monster(monsters.BREEDS.troll, hero.x - 1, hero.y + 1);
+  troll.pack = [troll];
+  game.monsters = [troll];
+  game.level->setTile(hero.x - 1, hero.y, level.DEEP);
+  var step = actions.Walk(-1, 1);
+  step.careful = true;
+  var gone = step->perform(game, hero);
+  assert(gone.instead != nil, "a blow past a corner of water is refused: %(gone)");
+}
