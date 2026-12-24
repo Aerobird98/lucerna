@@ -27,7 +27,8 @@ def WATER = "#3a78e0";
 def DREAM = "#a45ad0";
 def LIFT = 8;  // How many voxels one who floats is above the ground.
 
-var made = [nil];  // What the picture was last made of (see draw).
+var made = [nil];  // What the level was last laid of (see draw),
+var laid = 0;      // and how many models that took.
 var held = [=];    // On which cells is someone (forms.size), or an "item" alone.
 
 // A voxel is as many whole pixels as leave a dozen cells or so of the level
@@ -221,8 +222,8 @@ fun thing(world, one) {
   }
 }
 
-// The picture made anew: the cells known, and what is on them.
-fun make(world) {
+// The level laid anew: the light on it and the cells known.
+fun lay(world) {
   voxel.clear();
   var facts = world.facts;
   voxel.light([red = world->layer("red"), green = world->layer("green"), blue = world->layer("blue")], if facts.swimming { WATER } else if facts.dreaming { DREAM } else { DARK });
@@ -231,9 +232,8 @@ fun make(world) {
   var blood = world->layer("blood");
   var fire = world->layer("fire");
   var volume = world->layer("volume");
-  var things = world.things .. wounds.gone();
   held = [=];
-  for one in things {
+  for one in world.things .. wounds.gone() {
     var place = one.y * world.width + one.x;
     if one.kind != "item" { held[place] = forms.size(one); } else if held[place] == nil { held[place] = "item"; }
   }
@@ -254,29 +254,40 @@ fun make(world) {
       voxel.put(forms.gas(world->at("gas", x, y), volume->get(x, y)), x, y, 0, 0, "lit", x * 3 + y);
     }
   }
-  for one in things { thing(world, one); }
+  laid = voxel.count();
+}
+// Whoever and whatever is on it, and what is in the air.
+fun stand(world) {
+  voxel.clear(laid);
+  for one in world.things .. wounds.gone() { thing(world, one); }
   passing.put();
 }
 
-// Draws a world in a part of the grid. The picture is made anew only when
-// the world has changed or a figure its pose (the Dirty Flag pattern); the
-// engine moves what moves by itself. `time` is the seconds gone by.
+// Draws a world in a part of the grid. The level is laid anew only when the
+// world has changed or the eye is on another cell of it, and those on it stand
+// anew when one changes its pose too (the Dirty Flag pattern); the engine moves
+// what moves by itself. `time` is the seconds gone by.
 fun draw(world, left, top, width, height, time) {
   if made[0] != world {
-    made = [world, nil, nil, nil, nil, nil, nil];
+    made = [world, nil, nil, nil, nil, nil, nil, nil, nil];
     moments.forget();
   }
   var changed = moments.goes(time);
   if made[1] != world.changes { poses.sees(world.things); }
-  // (By two voxels at a time, which are whole pixels both ways.)
+  measure(width, height);
+  // (The eye goes by two voxels at a time, which are whole pixels both ways.)
   var at = centre(world);
   var whole = fun(value) { return math.round(value * SPAN / 2) * 2 / SPAN; };
-  measure(width, height);
-  var now = [world, world.changes, width, height, whole(at.x), whole(at.y), wideness];
-  voxel.show(left, top, width, height, now[4], now[5], wideness);
-  for i, one in now { if one != made[i] { changed = true; } }
-  if changed { make(world); }
-  made = now;
+  voxel.show(left, top, width, height, whole(at.x), whole(at.y), wideness);
+  var over = eye.at(world);
+  var now = [world, world.changes, width, height, math.round(over.x), math.round(over.y), wideness, #wounds.gone(), passing.hiding()];
+  var other = false;
+  for i, one in now { if one != made[i] { other = true; } }
+  if other {
+    lay(world);
+    made = now;
+  }
+  if other or changed { stand(world); }
 }
 
 return [fit = fit, draw = draw, centre = centre, slide = slide, nearer = nearer, shown = shown, onLevel = onLevel, happens = happens.happens, mark = mark];

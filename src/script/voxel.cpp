@@ -100,10 +100,20 @@ int Script::voxelTicks(NoxVM *vm, int) {
     return 1;
 }
 
-// voxel.clear(): nothing stands anywhere any more.
-int Script::voxelClear(NoxVM *vm, int) {
+// voxel.count(): how many models stand on the level.
+int Script::voxelCount(NoxVM *vm, int) {
+    nox_push_number(vm, static_cast<double>(of(vm).scene_.things.size()));
+    return 1;
+}
+
+// voxel.clear(count?): only the first so many that were put still stand, or
+// none, if left out.
+int Script::voxelClear(NoxVM *vm, int argc) {
     Scene &scene = of(vm).scene_;
-    scene.things.clear();
+    int count = argc >= 1 && !nox_is_nil(vm, 1) ? nox_check_integer(vm, 1) : 0;
+    if (nox_has_error(vm)) return 0;
+    if (count < 0 || static_cast<std::size_t>(count) > scene.things.size()) return nox_error_kind(vm, "argument", "there are not so many models to keep");
+    scene.things.resize(static_cast<std::size_t>(count));
     scene.changes++;
     return 0;
 }
@@ -268,8 +278,8 @@ int Script::voxelUnder(NoxVM *vm, int) {
 }
 
 // voxel.cells(width, height): the cells of a level of this size of which
-// anything can be in the picture, each as [x, y], row by row: what stands
-// elsewhere need not be put.
+// anything can be in the picture, now or once the eye has moved by a cell, each
+// as [x, y], row by row: what stands elsewhere need not be put.
 int Script::voxelCells(NoxVM *vm, int) {
     const Scene &scene = of(vm).scene_;
     int width = within(vm, 1, kFar);
@@ -294,7 +304,8 @@ void Script::openVoxel() {
     static const NoxFunction functions[] = {
         {"model", voxelModel, 1, 1},
         {"ticks", voxelTicks, 1, 1},
-        {"clear", voxelClear, 0, 0},
+        {"clear", voxelClear, 0, 1},
+        {"count", voxelCount, 0, 0},
         {"put", voxelPut, 3, 8},
         {"stain", voxelStain, 3, 4},
         {"mark", voxelMark, 3, 3},

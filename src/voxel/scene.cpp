@@ -27,7 +27,9 @@ bool Scene::reaches(int x, int y) const {
     double half = zoom / 2;
     double across = ((x - eyeX) - (y - eyeY)) * half;
     double down = ((x - eyeX) + (y - eyeY) - 1) * half / 2;
-    return std::abs(across) <= width / 2.0 + half && std::abs(down) <= height / 2.0 + 2 * half;
+    // (Moved by a cell both ways, the eye goes two of the halves across, or one
+    // down.)
+    return std::abs(across) <= width / 2.0 + 3 * half && std::abs(down) <= height / 2.0 + 3 * half;
 }
 
 }  // namespace lucerna

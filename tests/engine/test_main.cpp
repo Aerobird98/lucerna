@@ -1335,17 +1335,20 @@ static void testVoxels(const fs::path &folder) {
     CHECK(!painter.paint(scene, 160, 80, 1, 0) && !painter.paint(scene, 160, 80, 1, 4));
     CHECK(painter.paint(scene, 160, 80, 1, 1));
     CHECK(painted() != small);
-    // However many models have shown since, it looks as it did.
-    for (int i = 0; i < 1100; i++) {
-        if (scene.models.size() < 1000) scene.models.push_back(*cube);
-        scene.things[0].model = i % 1000;
-        scene.changes++;
-        painter.paint(scene, 160, 80, 1, 0);
-    }
-    scene.things[0].model = 0;
-    scene.changes++;
-    CHECK(painter.paint(scene, 160, 80, 1, 0) && painted() == small);
     CHECK(cellSide(1280, 544, 160, 68, 8) == 8 && cellSide(1280, 544, 60, 34, 8) == 16 && cellSide(10, 10, 60, 34, 8) == 8);
+    {
+        // However many models have shown since, it looks as it did.
+        Scene many = scene;
+        Painter other;
+        for (int i = 1; i <= 1100; i++) {
+            many.models.push_back(*cube);
+            many.things[0].model = i % 1100;
+            many.changes++;
+            other.paint(many, 160, 80, 1, 0);
+        }
+        CHECK(!painter.paint(scene, 160, 80, 1, 1) && painter.paint(scene, 160, 80, 1, 0) && other.picture().pixels() == painter.picture().pixels());
+        painter.paint(scene, 160, 80, 1, 1);
+    }
     // Held at a tick of its round, it stays there.
     scene.things[0].still = 0;
     scene.changes++;

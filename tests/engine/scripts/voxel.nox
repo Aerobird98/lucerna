@@ -27,6 +27,14 @@ voxel.put(cube, 6.25, 5.5, 0, 0, "struck");
 voxel.put(cube, 6, 5, 0, 0, "#40c060");
 assert(voxel.ticks(cube) > 1);
 voxel.put(cube, 7, 5, 0, 0, "lit", 0, voxel.ticks(cube) - 1);
+// What was put first can be kept, and the rest put again.
+var count = voxel.count();
+voxel.put(cube, 9, 5);
+assert(voxel.count() == count + 1);
+voxel.clear(count);
+assert(voxel.count() == count);
+fails(fun() { voxel.clear(count + 1); });
+fails(fun() { voxel.clear(-1); });
 voxel.stain(cube, 7, 5);
 voxel.stain(cube, 7, 5, 3);
 fails(fun() { voxel.stain(cube + 1, 7, 5); });

@@ -5,6 +5,10 @@ A version is the one in `project()` of `CMakeLists.txt`; what its three numbers 
 Every commit that changes the version adds its entry here.
 What changed in Avernus after 0.199.0 is in [its own changelog](games/avernus/CHANGELOG.md); up to 0.199.0 it is here.
 
+## 0.205.4 (2026-12-24)
+
+- `voxel.count()` tells how many models stand, and `voxel.clear(count)` keeps the first so many, so that only what moves is put again.
+
 ## 0.205.3 (2026-12-24)
 
 - `screen.display()` tells how many pixels a `cell` is wide.

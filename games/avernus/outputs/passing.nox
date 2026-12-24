@@ -42,6 +42,13 @@ fun hides(x, y, seconds) {
   dark["%(x),%(y)"] = moments.now() + seconds;
   shows(0, seconds, fun(time, part) {});
 }
+// How many cells are dark now.
+fun hiding() {
+  var now = moments.now();
+  var cells = 0;
+  for cell, until in dark { if until > now { cells += 1; } }
+  return cells;
+}
 fun hidden(x, y) { return #dark > 0 and (dark["%(x),%(y)"] or 0) > moments.now(); }
 
 // What is over is gone. Whether anything shows other than before.
@@ -66,4 +73,4 @@ fun forget() {
 }
 moments.keeps(goes, forget);
 
-return [plays = plays, rises = rises, flies = flies, lights = lights, hides = hides, hidden = hidden, put = put];
+return [plays = plays, rises = rises, flies = flies, lights = lights, hides = hides, hidden = hidden, hiding = hiding, put = put];
