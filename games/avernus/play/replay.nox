@@ -1,0 +1,171 @@
+// What is kept of the course of a game, to go back in it, and a replay:
+// the game played again from its actions, to watch (see session.nox).
+
+import math;
+import core.play;
+import core.rules;
+
+def WATCH_SPEED = rules.pace.watchSpeed;        // The pace a replay starts with, one of
+def WATCH_STEPS = rules.pace.watch;             // these: seconds between two actions of a replay, slowest to fastest.
+def SEEK_STEPS = rules.pace.restore;            // Actions played again a frame, seeking.
+def SNAPSHOT_EVERY = rules.pace.snapshotEvery;  // Actions between two snapshots.
+
+// What is kept of the course of a game, however often it is gone back in
+// or watched again.
+class Course {
+  var snapshots = [=];  // Copies of the game by action (see keep),
+  var levels = [=];     // and the action each depth began at.
+  var ears;             // Who hears the games made of it (Game.listen).
+
+  fun init(self, ears) { self.ears = ears; }
+
+  // Before every SNAPSHOT_EVERY-th action of the hero, a copy of the game
+  // (Game.snapshot), once: given when it is a new one. A replay goes back
+  // to the last one before where it goes, and a game is loaded from the
+  // last one (see Session.resume) instead of being played again from its
+  // start.
+  fun keep(self, game, at) {
+    if at == 0 or at % SNAPSHOT_EVERY != 0 or self.snapshots["%(at)"] != nil { return nil; }
+    self.snapshots["%(at)"] = game->snapshot();
+    return self.snapshots["%(at)"];
+  }
+
+  // The action of the last snapshot kept at or before an action, of the
+  // actions of the course, or 0.
+  fun before(self, actions, action) {
+    var at = 0;
+    for key in self.snapshots->keys() {
+      if num(key) <= action and num(key) > at and num(key) <= #actions { at = num(key); }
+    }
+    return at;
+  }
+
+  // The game of a seed and its actions again, from the snapshot nearest
+  // before an action, to go on from there by the actions.
+  fun again(self, seed, start, actions, action) {
+    var at = self->before(actions, action);
+    var game = if at > 0 { play.fromSnapshot(self.snapshots["%(at)"], actions, self.ears) } else { play.Game(seed, start, self.ears) };
+    game.replay = actions;
+    return game;
+  }
+
+  // The course ends after so many actions: the game may go on otherwise.
+  fun cut(self, count) {
+    for key in self.snapshots->keys() { if num(key) > count { self.snapshots[key] = nil; } }
+  }
+}
+
+// A game of a course watched again. It goes at its pace, stands still, or
+// runs to an action or a depth at once.
+class Replay {
+  var course;
+  var game;                 // The game as it is watched: another after going back.
+  var speed = WATCH_SPEED;  // Which of WATCH_STEPS it goes at.
+  var paused = false;       // Whether it stands still.
+  var clock = 0;            // The seconds since its last action.
+  var seek;                 // The action it runs to at once, or nil,
+  var seekDepth;            // or the depth (see deeper),
+  var seekFrom;             // and the action that run began at.
+
+  fun init(self, course, game) {
+    self.course = course;
+    self->show(game);
+  }
+  fun show(self, game) {
+    self.game = game;
+    self.clock = 0;
+    game.hero.ready = false;  // Not even the first action before its time.
+  }
+
+  // It plays the game again, as fast as it can, to the action, or to the
+  // depth if that comes first, and stands still there.
+  fun run(self, action, depth = nil) {
+    self.seek = action;
+    self.seekDepth = depth;
+    self.seekFrom = self.game.next;
+    self.paused = true;
+    self.game.hero.ready = false;
+  }
+  // From here or from the last snapshot before the action when that is
+  // nearer, or else from the start of the game.
+  fun seekTo(self, action) {
+    var game = self.game;
+    action = math.max(0, math.min(#game.replay, action));
+    if action < game.next or self.course->before(game.replay, action) > game.next { self->show(self.course->again(game.seed, game.start, game.replay, action)); }
+    self->run(action);
+  }
+  fun pause(self) {
+    self.paused = not self.paused;
+    self.game.hero.ready = false;
+  }
+  // Faster (1) or slower (-1).
+  fun pace(self, by) { self.speed = math.max(0, math.min(#WATCH_STEPS - 1, self.speed + by)); }
+  // On to the next level.
+  fun deeper(self) { self->run(#self.game.replay, self.game.level.depth + 1); }
+  // To the start of this level, or of the one before when already there.
+  fun levelStart(self) {
+    var game = self.game;
+    var depth = game.level.depth;
+    var start = self.course.levels["%(depth)"];
+    if game.next - start <= 1 and depth > 1 { start = self.course.levels["%(depth - 1)"]; }
+    self->seekTo(start);
+  }
+
+  // What its bar shows: how far it is, and how fast against the pace it
+  // begins with.
+  fun shows(self) {
+    var game = self.game;
+    return [
+      all = #game.replay, next = game.next, seek = self.seek, seekDepth = self.seekDepth, seekFrom = self.seekFrom, paused = self.paused, depth = game.level.depth,
+      turns = game.hero.turns, pace = WATCH_STEPS[WATCH_SPEED] / WATCH_STEPS[self.speed]
+    ];
+  }
+
+  // It goes on by so many seconds.
+  fun advance(self, seconds) {
+    if self.seek != nil { return self->catchUp(); }
+    self.clock += seconds;
+    var ready = not self.paused and self.clock >= WATCH_STEPS[self.speed];
+    if ready { self.clock = 0; }
+    self.game->step(seconds, ready);
+  }
+
+  // Seeking: until the action, or the depth. A step or so is done in one
+  // frame (from a snapshot it is never more than SNAPSHOT_EVERY), so the
+  // map does not blink.
+  fun catchUp(self) {
+    var game = self.game;
+    var deep = fun() { return self.seekDepth != nil and game.level.depth >= self.seekDepth; };
+    var near = self.seekDepth == nil and self.seek - game.next <= SNAPSHOT_EVERY;
+    for i in range(if near { SNAPSHOT_EVERY + 1 } else { SEEK_STEPS }) {
+      if game.next >= self.seek or game->caughtUp() or deep() { break; }
+      game->step(10, true);
+    }
+    // There, the effects of the last action end, in the same frame.
+    for i in range(if near { 100 } else { 1 }) {
+      if self.seekDepth != nil or game.next < self.seek or game.loop->waiting() or game->ended() { break; }
+      game->step(10, false);
+    }
+    if deep() or (game.next >= self.seek and game.loop->waiting()) or game->caughtUp() {
+      self.seek = nil;
+      self.seekDepth = nil;
+    }
+  }
+}
+
+// The controls of a replay, by their command (bindings.nox): `seek` goes
+// to the action given with it.
+def CONTROLS = [
+  pause = fun(replay, at) { replay->pause(); },
+  stepOn = fun(replay, at) { replay->seekTo(replay.game.next + 1); },
+  stepBack = fun(replay, at) { replay->seekTo(replay.game.next - 1); },
+  faster = fun(replay, at) { replay->pace(1); },
+  slower = fun(replay, at) { replay->pace(-1); },
+  start = fun(replay, at) { replay->seekTo(0); },
+  end = fun(replay, at) { replay->seekTo(#replay.game.replay); },
+  levelOn = fun(replay, at) { replay->deeper(); },
+  levelBack = fun(replay, at) { replay->levelStart(); },
+  seek = fun(replay, at) { replay->seekTo(at); }
+];
+
+return [Course = Course, Replay = Replay, CONTROLS = CONTROLS];

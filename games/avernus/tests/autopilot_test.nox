@@ -1,5 +1,6 @@
 // What the autopilot that plays does when it is badly hurt
 // (autopilot.nox).
+import core.senses;
 import core.play;
 import core.choices;
 import core.items;
@@ -197,7 +198,7 @@ fun testOneAsleepIsNotForgottenBehindACorner() {
   assert(auto.doing == "striking one asleep", "one asleep is left alone: %(auto.doing)");
   for dy in range(-1, 2) { map->setTile(hero.x + step * 2, hero.y + dy, level.WALL); }
   game->look();
-  assert(not game->sees(rat), "the wall hides nothing");
+  assert(not senses.sees(game, rat), "the wall hides nothing");
   assert(auto->next(game) != nil and auto.doing == "following", "one asleep is forgotten behind a corner: %(auto.doing)");
 }
 

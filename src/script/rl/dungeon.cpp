@@ -72,6 +72,16 @@ int pushDungeon(NoxVM *vm, Dungeon result) {
     return 1;
 }
 
+// How the rooms and corridors are, of a whole level or of a quarter of it:
+// the options both have, of the map at [at].
+template <typename Options>
+void readBuild(NoxVM *vm, int at, Options &options) {
+    numberOption(vm, at, "roomSize", options.roomSize, 0, 100);
+    numberOption(vm, at, "winding", options.winding, 0, 1);
+    numberOption(vm, at, "caves", options.caves, 0, 1);
+    numberOption(vm, at, "planned", options.planned, 0, 1);
+}
+
 // Plan [i], the map at [at]: false with the error raised.
 bool readPlan(NoxVM *vm, int i, int at, const std::string &solid, DungeonPlan &plan) {
     bool fine = nox_is_map(vm, at);
@@ -103,10 +113,7 @@ bool readQuarter(NoxVM *vm, int i, int at, DungeonQuarter &quarter) {
     numberOption(vm, at, "y", quarter.y, 0, kMaxCells);
     numberOption(vm, at, "width", quarter.width, 0, kMaxCells);
     numberOption(vm, at, "height", quarter.height, 0, kMaxCells);
-    numberOption(vm, at, "roomSize", quarter.roomSize, 0, 100);
-    numberOption(vm, at, "winding", quarter.winding, 0, 1);
-    numberOption(vm, at, "caves", quarter.caves, 0, 1);
-    numberOption(vm, at, "planned", quarter.planned, 0, 1);
+    readBuild(vm, at, quarter);
     quarter.group = textOption(vm, at, "group").value_or("");
     return !nox_has_error(vm);
 }
@@ -131,11 +138,8 @@ int newDungeon(NoxVM *vm, int argc) {
     if (argc >= 4 && !nox_is_nil(vm, 4)) {
         if (!nox_is_map(vm, 4)) return nox_error_kind(vm, "argument", "rl.dungeon takes a map of options");
         numberOption(vm, 4, "roomTries", options.roomTries, 0, 100000);
-        numberOption(vm, 4, "roomSize", options.roomSize, 0, 100);
-        numberOption(vm, 4, "winding", options.winding, 0, 1);
+        readBuild(vm, 4, options);
         numberOption(vm, 4, "extraDoors", options.extraDoors, 0, 1);
-        numberOption(vm, 4, "caves", options.caves, 0, 1);
-        numberOption(vm, 4, "planned", options.planned, 0, 1);
         numberOption(vm, 4, "loopLength", options.loopLength, 0, 100000);
         options.solid = textOption(vm, 4, "solid").value_or(options.solid);
         if (options.solid.find('#') == std::string::npos) options.solid += '#';

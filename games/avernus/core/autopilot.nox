@@ -1,6 +1,7 @@
 // The hero's autopilot, after Brogue: each is a source of actions that the
 // hero takes one a step until it runs out or something disturbs it.
 // next(game) gives the next action, or nil when it is done.
+import core.senses;
 import math;
 import rl;
 import core.actions;
@@ -59,6 +60,12 @@ class Travel is Pilot {
   }
 }
 
+// Whether a machine is a vault whose gate the hero has seen, still locked.
+fun locked(map, machine) {
+  var gate = machine.gate;
+  return machine.vault and map->tile(gate[0], gate[1]) == level.LOCKED and map->known(gate[0], gate[1]);
+}
+
 // To the stairs if they have been seen; nil if not, and false where the
 // only way there is the player's to step (terrain.way).
 fun toStairs(game) {
@@ -109,7 +116,7 @@ fun explore(game, gather, cost) {
     var shut = if gate != nil and map->known(gate[0], gate[1]) { map->tile(gate[0], gate[1]) } else { nil };
     // A barricade is a way in for one who carries a pickaxe, a vault's
     // locked door for one with a key.
-    if gather and ((shut == level.BARRICADE and items.breakerOf(hero) != nil) or (machine.vault and shut == level.LOCKED and key != nil)) { open(gate); }
+    if gather and ((shut == level.BARRICADE and items.breakerOf(hero) != nil) or (locked(map, machine) and key != nil)) { open(gate); }
     if not machine.vault or machine.chosen { continue; }
     for cell in machine.cells { goals->set(cell[0], cell[1], math.inf); }
     if gather and hero.curiosity > 0 and map->tile(gate[0], gate[1]) != level.LOCKED {
@@ -156,7 +163,7 @@ fun finds(game) {
   if map->known(map.stairs[0], map.stairs[1]) { found["stairs"] = texts.line("message.find.stairs"); }
   for machine in map.machines {
     var gate = machine.gate;
-    if machine.vault and map->tile(gate[0], gate[1]) == level.LOCKED and map->known(gate[0], gate[1]) { found["%(gate[0]),%(gate[1])"] = texts.line("message.find.lockedDoor"); }
+    if locked(map, machine) { found["%(gate[0]),%(gate[1])"] = texts.line("message.find.lockedDoor"); }
   }
   return found;
 }
@@ -286,14 +293,14 @@ class Fight is Pilot {
     var hero = game.hero;
     var target = self.target;
     if not target->alive() { return nil; }
-    for monster in game->visible() {
+    for monster in senses.visible(game) {
       if not (monster in self.known) { return nil; }  // "You see ..." tells.
     }
     if hero.hp * rules.pilot.healAt <= hero.maxHp {
       game->say("message.pilot.hurt");
       return nil;
     }
-    if game->sees(target) {
+    if senses.sees(game, target) {
       self.last = [target.x, target.y];
       var toTarget = rl.dijkstra(game.level->knownWay(game.hero), [[target.x, target.y]]);
       return tactics.attack(game, hero, target, toTarget, [], game.whims);
@@ -338,7 +345,7 @@ fun ambush(auto, game, cost) {
   var reach = rl.dijkstra(cost, [[hero.x, hero.y]]);
   var easy = nil;
   var least = math.inf;
-  for monster in game->visible() {
+  for monster in senses.visible(game) {
     if not monster.asleep or monster.hp > hero.damage[0] * rules.combat.unguarded { continue; }
     var steps = reach->get(monster.x, monster.y) or math.inf;
     if steps < least {
@@ -410,8 +417,7 @@ fun missing(game) {
     if item.kind.category == "key" and item.seen and items.burdens(game.hero, item) { return false; }
   }
   for machine in map.machines {
-    var gate = machine.gate;
-    if machine.vault and map->tile(gate[0], gate[1]) == level.LOCKED and map->known(gate[0], gate[1]) { return true; }
+    if locked(map, machine) { return true; }
   }
   return false;
 }
@@ -480,7 +486,7 @@ fun hunt(auto, game, cost) {
 // between: there a blow lands.
 fun foes(game, cost) {
   var hero = game.hero;
-  var awake = for monster in game->visible() {
+  var awake = for monster in senses.visible(game) {
     if not monster.asleep and (not monster->retreating() or level.steps(hero.x, hero.y, monster.x, monster.y) <= 1) { monster }
   };
   if #awake == 0 { return awake; }
@@ -576,7 +582,7 @@ fun swim(auto, game, cost) {
 // What it has learned and would do better with than with a move it uses,
 // it takes into use (moves.better), when nothing is in sight.
 fun swap(auto, game, cost) {
-  if #game->visible() > 0 { return nil; }
+  if #senses.visible(game) > 0 { return nil; }
   var better = moves.better(game.hero);
   return if better == nil { nil } else { moves.Slot(better) };
 }

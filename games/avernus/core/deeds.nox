@@ -7,6 +7,7 @@
 // once a game, is told of when it is done, and changes nothing in play. A new deed is an entry
 // here and its two texts.
 
+import core.senses;
 import core.events;
 import math;
 import core.items;
@@ -33,7 +34,7 @@ def NOTES = [
     if actor.hp > 0 { noted.lowest = math.min(noted.lowest or actor.hp, actor.hp); }
   },
   makes = fun(game, actor, about, noted) { if actor == game.hero { noted.made = game.hero.turns; } },
-  stepped = fun(game, actor, about, noted) { if actor != game.hero and game->sees(actor) { noted.sprang = game.hero.turns; } },
+  stepped = fun(game, actor, about, noted) { if actor != game.hero and senses.sees(game, actor) { noted.sprang = game.hero.turns; } },
   reflects = fun(game, actor, about, noted) { if actor == game.hero { noted.mirrored = about.caster; } },
   shatter = fun(game, actor, about, noted) { if about.by == game.hero { noted.shattered = game.hero.turns; } },
   notices = fun(game, actor, about, noted) { noted.noticedAt = game.level.depth; },
@@ -72,7 +73,7 @@ def DEEDS = [
     return not actor->heroic() and about.by == game.hero and noted.loosed == game.hero.turns;
   }],
   fireworks = [on = "dies", when = fun(game, actor, about, noted) {
-    return not actor->heroic() and about.by != nil and type(about.by) == "map" and about.by.key == "killer.explosion" and game->sees(actor);
+    return not actor->heroic() and about.by != nil and type(about.by) == "map" and about.by.key == "killer.explosion" and senses.sees(game, actor);
   }],
   thread = [on = "wounded", when = fun(game, actor, about, noted) {
     return actor == game.hero and actor.hp > 0 and actor.hp <= 3;
@@ -97,7 +98,7 @@ def DEEDS = [
   }],
   // What no one did: the fire, the poison of a trap.
   trapper = [on = "dies", when = fun(game, actor, about, noted) {
-    return not actor->heroic() and type(about.by) == "map" and noted.sprang != nil and game.hero.turns - noted.sprang <= TRAPPED and game->sees(actor);
+    return not actor->heroic() and type(about.by) == "map" and noted.sprang != nil and game.hero.turns - noted.sprang <= TRAPPED and senses.sees(game, actor);
   }],
   // Its own bolt, turned back by the hero, killed it.
   mirror = [on = "dies", when = fun(game, actor, about, noted) { return actor == noted.mirrored and about.by == actor; }],
@@ -109,7 +110,7 @@ def DEEDS = [
   }],
   // What a potion the hero threw let out (gas, fire) killed it.
   alchemist = [on = "dies", of = 3, when = fun(game, actor, about, noted) {
-    return not actor->heroic() and type(about.by) == "map" and noted.shattered != nil and game.hero.turns - noted.shattered <= TRAPPED and game->sees(actor);
+    return not actor->heroic() and type(about.by) == "map" and noted.shattered != nil and game.hero.turns - noted.shattered <= TRAPPED and senses.sees(game, actor);
   }],
   // (The stairs are told of on the level they lead to.)
   unseen = [on = "stairs", when = fun(game, actor, about, noted) {

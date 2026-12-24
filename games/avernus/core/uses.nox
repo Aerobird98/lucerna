@@ -2,6 +2,7 @@
 // a monster, it is the same. A function each, use(game, actor, item, name,
 // target), that gives back how it went (lib/turn.nox). name: what the item
 // was called before the use, which may tell what it is.
+import core.senses;
 import math;
 import turn;
 import core.bolts;
@@ -23,7 +24,7 @@ fun worn(game, actor, item, key, name) {
 fun letOut(game, actor, item, name, target) {
   var kind = item.kind;
   var sort = items.CATEGORIES[kind.category];
-  var news = game->witnessItem(actor, item, actor.x, actor.y);
+  var news = senses.witnessItem(game, actor, item, actor.x, actor.y);
   var known = if news { texts.line("message.item.isKnown", [item = item->called(game.lore, false)]) } else { nil };
   game->told(actor, "message.item.use", [verb = texts.line("verb.%(sort.verb)"), name = name], known);
   game->happen(sort.sound, actor);
@@ -81,7 +82,7 @@ def USES = [
     actor.rings->push(item);
     stats.refresh(actor);
     // A ring shows what it is, and how strong, once on a finger.
-    var news = game->witnessItem(actor, item, actor.x, actor.y);
+    var news = senses.witnessItem(game, actor, item, actor.x, actor.y);
     item.revealed = true;
     var known = if news { texts.line("message.item.isKnown", [item = item->named(game.lore)]) } else { nil };
     game->told(actor, "message.item.putOn", [name = name], known);

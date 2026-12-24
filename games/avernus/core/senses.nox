@@ -1,0 +1,166 @@
+// The senses: what is lit, who sees what, how far the hero is heard and
+// where its scent lies. What comes of a look is kept in the game
+// (Game.light, Game.view, Game.seen).
+import math;
+import rl;
+import core.level;
+import core.lights;
+import core.rules;
+
+def LIT = rules.senses.lit;  // How bright a cell must be to be seen from afar.
+def FAR = rules.senses.far;  // No one sees farther than this.
+def FIRE_LIGHT = 3;          // How far the light of a cell on fire shines.
+
+// Whether nothing blocks the sight from one cell to another.
+fun inSight(game, x1, y1, x2, y2) {
+  for cell in rl.line(x1, y1, x2, y2) {
+    if game.level.opaque->get(cell[0], cell[1]) == 1 { return false; }
+  }
+  return true;
+}
+
+// Whether the hero sees a monster: not one under the water.
+fun sees(game, monster) { return game.seen->get(monster.x, monster.y) == 1 and not monster.submerged; }
+
+// Whether an actor sees a cell, by one rule for everyone: in its line of
+// sight, and either in its darkvision or lit, as far as its sight. The
+// hero's is worked out once a look (seen); asleep, nobody sees anything.
+fun seesCell(game, watcher, x, y) {
+  if watcher == game.hero { return game.seen->get(x, y) == 1; }
+  if watcher.asleep { return false; }
+  // (A line of sight is the same both ways: to where the hero stands,
+  // it is the hero's own view.)
+  var hero = game.hero;
+  var line = if hero != nil and x == hero.x and y == hero.y { game.view->get(watcher.x, watcher.y) == 1 } else { inSight(game, watcher.x, watcher.y, x, y) };
+  if not line { return false; }
+  var dx = watcher.x - x;
+  var dy = watcher.y - y;
+  var far = dx * dx + dy * dy;
+  var dark = watcher.darkvision;
+  if far <= dark * dark + dark { return true; }
+  return far <= watcher.sight * watcher.sight + watcher.sight and game.light.brightness->get(x, y) >= LIT;
+}
+
+// Whether a monster sees the hero: as it sees any cell (seesCell),
+// unless it is telepathic, which needs no eyes but must be awake.
+fun spots(game, monster, hero) { return not monster.asleep and (monster->under("telepathic") or seesCell(game, monster, hero.x, hero.y)); }
+
+// Whether one actor sees another: the hero's sight, a monster's of the
+// hero (spots), or seesCell.
+fun beholds(game, watcher, other) {
+  if watcher == game.hero { return sees(game, other); }
+  if other->heroic() { return spots(game, watcher, other); }
+  return seesCell(game, watcher, other.x, other.y);
+}
+
+// The monsters the hero sees.
+fun visible(game) {
+  return for monster in game.monsters { if monster->alive() and sees(game, monster) { monster } };
+}
+
+// Everyone who sees an item used, or a potion shatter, at a cell learns
+// what kind it is, if it can (items.Lore): the user, the hero, monsters
+// alike. Gives whether it is news to the hero.
+fun witnessItem(game, user, item, x, y) {
+  var news = game.hero != nil and seesCell(game, game.hero, x, y) and game->identify(item);
+  if user != nil { user.lore->learn(item.key); }
+  for watcher in game.heroes .. game.monsters {
+    if watcher != user and watcher->alive() and seesCell(game, watcher, x, y) { watcher.lore->learn(item.key); }
+  }
+  return news;
+}
+
+// Whether a hero fought this round or the last.
+fun fighting(game) { return game.rounds - game.fought <= 1; }
+
+// How far a sleeping monster hears the hero; a fight is louder.
+fun noise(game, hero) {
+  var noise = rules.senses.noise * (if fighting(game) { rules.senses.fighting } else if game.quiet { rules.senses.resting } else { 1 });
+  return math.max(1, math.round(noise * hero.stealth));
+}
+
+// Leaves the hero's scent around it, as Brogue does: the fresher and the
+// nearer the hero, the lower.
+fun smell(game) {
+  var hero = game.hero;
+  var map = game.level;
+  var reach = rules.senses.scent;
+  for at in level.around(hero.x, hero.y, reach) {
+    var fresh = level.steps(hero.x, hero.y, at[0], at[1]) - game.rounds * rules.senses.scentAge;
+    if map->passable(at[0], at[1]) and map.scent->get(at[0], at[1]) > fresh { map.scent->set(at[0], at[1], fresh); }
+  }
+}
+
+// The light on the level now: its own, and that of whoever carries one.
+fun lighting(game) {
+  // A dark room swallows most of the light of whoever stands in it;
+  // what lies on the floor and shines (a torch) does so anywhere.
+  var map = game.level;
+  var fires = for i, turns in map.fire { map->cell(i) .. [FIRE_LIGHT, lights.FIRE] };
+  var sources = map.lights .. fires .. for actor in game.heroes .. game.monsters {
+    if actor->alive() and actor.light > 0 {
+      [actor.x, actor.y, actor.light * (if map.dark->get(actor.x, actor.y) == 1 { rules.senses.swallowed } else { 1 }), actor.glow]
+    }
+  };
+  for item in game.items {
+    if item.kind.light != nil { sources->push([item.x, item.y, item.kind.light, lights.ITEMS[item.key]]); }
+  }
+  return rl.light(map.opaque, sources, lights.AMBIENT);
+}
+
+// A game with no hero is seen through all its creatures at once: in
+// sight is what any of them that is awake sees, each by its own eyes
+// and the light there is, and what any of them has seen is remembered.
+fun oversee(game) {
+  var map = game.level;
+  game.light = lighting(game);
+  game.seen = rl.field(map.width, map.height, 0);
+  game.view = game.seen;
+  for one in game.monsters {
+    if not one->alive() or one.asleep { continue; }
+    var sight = math.max(1, math.ceil(one.sight));
+    var sees = rl.fov(map.opaque, one.x, one.y, sight, game.light.brightness, LIT, math.max(1, one.darkvision));
+    for y in range(math.max(0, one.y - sight), math.min(map.height, one.y + sight + 1)) {
+      for x in range(math.max(0, one.x - sight), math.min(map.width, one.x + sight + 1)) {
+        if sees->get(x, y) == 1 { game.seen->set(x, y, 1); }
+      }
+    }
+    map->see(sees, one.x, one.y, sight);
+  }
+  for item in game.items {
+    if game.seen->get(item.x, item.y) == 1 { item.seen = true; }
+  }
+}
+
+// The light there is (Game.light) and what the hero sees by it (Game.seen,
+// Game.view), made anew. Both come of where everyone stands, what burns and what is in the way, so
+// the game looks whenever those may have changed: after every action
+// of the hero (heroActed), when everyone has had a go (round), and on
+// a new level (enter). A hero that stands still sees the world go on.
+fun look(game) {
+  var hero = game.hero;
+  if hero == nil { return oversee(game); }
+  var sight = math.max(1, math.ceil(hero.sight));
+  // Word of a darkness walked into, once each time.
+  var gloomy = game.level.dark->get(hero.x, hero.y) == 1;
+  if gloomy and not game.gloomy { game->mention("message.gloom"); }
+  game.gloomy = gloomy;
+  game.light = lighting(game);
+  game.view = rl.fov(game.level.opaque, hero.x, hero.y, FAR);
+  game.seen = rl.fov(game.level.opaque, hero.x, hero.y, sight, game.light.brightness, LIT, math.max(1, hero.darkvision));
+  game.level->see(game.seen, hero.x, hero.y, sight);
+  for item in game.items {
+    if game.seen->get(item.x, item.y) != 1 or item.seen { continue; }
+    item.seen = true;
+    // What lies on an altar is known at sight.
+    if game.level->tile(item.x, item.y) == level.ALTAR {
+      game->identify(item);
+      item.revealed = true;
+    }
+  }
+}
+
+return [
+  inSight = inSight, sees = sees, seesCell = seesCell, spots = spots, beholds = beholds, visible = visible, witnessItem = witnessItem,
+  fighting = fighting, noise = noise, smell = smell, look = look
+];

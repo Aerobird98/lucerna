@@ -5,6 +5,10 @@ A version is the one in `project()` of `CMakeLists.txt`; what its three numbers 
 Every commit that changes the version adds its entry here.
 What changed in Avernus after 0.199.0 is in [its own changelog](games/avernus/CHANGELOG.md); up to 0.199.0 it is here.
 
+## 0.203.6 (2026-12-24)
+
+- The window and the text mode keep the black box of a run by one class, a proof is read in parts, and Nox is 0.103.4.
+
 ## 0.203.5 (2026-12-24)
 
 - `rl.dungeon` and `rl.cavern` refuse a fraction for an option that is a whole number, and Nox is 0.103.3; the engine's code is in smaller files.

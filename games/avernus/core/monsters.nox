@@ -1,6 +1,8 @@
 // The monsters of Avernus. What a kind of monster is lives in data (BREEDS);
 // how every monster thinks is one class, after Brogue (Monster).
 
+import core.senses;
+import core.chance;
 import core.architect;
 import core.lights;
 import turn;
@@ -187,7 +189,6 @@ for key, breed in BREEDS { breed.key = key; }
 texts.dress(BREEDS, "monster");
 
 // The numbers of what monsters do are in rules.nox.
-def NOISE = rules.senses.noise;
 def SIGHT = rules.senses.itemSight;
 def FLEE_AT = rules.monsters.fleeAt;
 
@@ -304,7 +305,7 @@ class Monster is stats.Actor {
     for mate in self.pack {
       if mate.asleep and mate->alive() {
         mate.asleep = false;
-        if game->sees(mate) { game->say("message.wakes", [monster = mate->named()]); }
+        if senses.sees(game, mate) { game->say("message.wakes", [monster = mate->named()]); }
       }
     }
   }
@@ -351,8 +352,8 @@ class Monster is stats.Actor {
     var near = toHero->get(self.x, self.y);
     // What it sees depends on the light, as the hero's does; a fight it
     // hears.
-    var sees = game->spots(self, hero);
-    if sees or (game->fighting() and near <= game->noise(hero)) { self->spot(game, hero.x, hero.y); }
+    var sees = senses.spots(game, self, hero);
+    if sees or (senses.fighting(game) and near <= senses.noise(game, hero)) { self->spot(game, hero.x, hero.y); }
     var close = near <= 1;
     // One of deep water that is up goes under again when no one is
     // near to bite, and now and then after a bite.
@@ -386,7 +387,7 @@ class Monster is stats.Actor {
 
   // Asleep: the noise the hero makes near may wake it and its pack.
   fun doze(self, game, hero) {
-    if hero != nil and game->toHero(self->way())->get(self.x, self.y) <= game->noise(hero) and game.dice->chance(rules.senses.wake) { self->wake(game); }
+    if hero != nil and game->toHero(self->way())->get(self.x, self.y) <= senses.noise(game, hero) and game.dice->chance(rules.senses.wake) { self->wake(game); }
     return actions.Rest();
   }
 
@@ -431,7 +432,7 @@ class Monster is stats.Actor {
     }
     if sees { return tactics.attack(game, self, hero, toHero, self.pack, game.dice); }
     // Out of sight: up the hero's scent, the freshest neighbour first.
-    var trail = tactics.downhill(game, self, game->trail(), hero);
+    var trail = tactics.downhill(game, self, game.level.scent, hero);
     if trail != nil { return trail; }
     if self.target[0] != self.x or self.target[1] != self.y {
       var path = rl.path(game.level->costOf(self->way()), self.x, self.y, self.target[0], self.target[1]);
@@ -454,7 +455,7 @@ class Monster is stats.Actor {
     for item in game.items {
       if items.burdens(self, item) or game.level->tile(item.x, item.y) == level.ALTAR { continue; }
       var d = level.steps(self.x, self.y, item.x, item.y);
-      if d < far and game->seesCell(self, item.x, item.y) {
+      if d < far and senses.seesCell(game, self, item.x, item.y) {
         best = item;
         far = d;
       }
@@ -463,7 +464,7 @@ class Monster is stats.Actor {
     for chest in game.level.chests {
       if game.level->tile(chest[0], chest[1]) != level.CHEST { continue; }
       var d = level.steps(self.x, self.y, chest[0], chest[1]);
-      if d >= far or not game->seesCell(self, chest[0], chest[1]) { continue; }
+      if d >= far or not senses.seesCell(game, self, chest[0], chest[1]) { continue; }
       if d == 1 { return self->toward(chest[0], chest[1]); }
       for at in level.around(chest[0], chest[1], 1) {
         if not game.level->passable(at[0], at[1]) { continue; }
@@ -540,7 +541,7 @@ fun spawn(game, breed, cells, asleep, size = nil) {
   var pack = [];
   if #cells == 0 { return pack; }
   if size == nil { size = breed.group; }
-  for j in range(dice->int(size[0], size[1])) {
+  for j in range(chance.within(dice, size)) {
     // A few tries at a free cell.
     for attempt in range(rules.levels.spawnTries) {
       var cell = dice->pick(cells);
@@ -595,4 +596,4 @@ fun populate(game) {
   spawn(game, breed, deep, false);
 }
 
-return [BREEDS = BREEDS, NOISE = NOISE, Monster = Monster, kinds = kinds, spawn = spawn, populate = populate];
+return [BREEDS = BREEDS, Monster = Monster, kinds = kinds, spawn = spawn, populate = populate];

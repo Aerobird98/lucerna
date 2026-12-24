@@ -6,6 +6,7 @@
 // seems made of. A game with no hero is known through all its creatures
 // at once (Game.look), as it is seen.
 
+import core.senses;
 import core.architect;
 import core.level;
 import core.stats;
@@ -100,7 +101,7 @@ fun sheet(game, hero) {
     quiver = if hero.quiver == nil { nil } else { hero.quiver->named(lore) },
     armour = hero.defense \ 10,
     strength = hero.strength,
-    noise = game->noise(hero),
+    noise = senses.noise(game, hero),
     rings = for ring in hero.rings { ring->named(lore) },
     turns = hero.turns
   ];
@@ -155,7 +156,7 @@ fun near(map, hero) {
   for y in range(math.max(0, hero.y - reach), math.min(map.height, hero.y + reach + 1)) {
     for x in range(math.max(0, hero.x - reach), math.min(map.width, hero.x + reach + 1)) {
       var far = level.steps(hero.x, hero.y, x, y);
-      if far < heard.fire and (fire == nil or far < fire) and map.fire[y * map.width + x] != nil { fire = far; }
+      if far < heard.fire and (fire == nil or far < fire) and map.fire[map->index(x, y)] != nil { fire = far; }
       if far < heard.water and (water == nil or far < water) and map->tile(x, y) == level.DEEP { water = far; }
     }
   }
@@ -267,7 +268,7 @@ class Percept {
         pilot = if actor.pilot == nil { nil } else { actor.pilot.name }
       ];
     }
-    if actor->heroic() or not game->sees(actor) { return nil; }
+    if actor->heroic() or not senses.sees(game, actor) { return nil; }
     // One seen before on this level is known again: `id` is its place
     // among those met here, the same for as long as the hero is here.
     if self.where != game.level {
@@ -296,7 +297,7 @@ class Percept {
   fun ground(self, game, x, y) {
     var map = game.level;
     var tile = map->tile(x, y);
-    if tile == level.TRAP { return texts.name(terrain.TRAPS[map.traps[terrain.index(map, x, y)]]); }
+    if tile == level.TRAP { return texts.name(terrain.TRAPS[map.traps[map->index(x, y)]]); }
     var mark = map->mark(x, y);
     var name = if mark != nil { texts.name(mark) } else { texts.line("tile.%(level.TILES[tile].key)") };
     var blood = if game.seen->get(x, y) == 1 { map->blood(x, y) } else { nil };
@@ -314,7 +315,7 @@ class Percept {
     if x == game.hero.x and y == game.hero.y { return texts.line("message.look.standing", [ground = self->ground(game, x, y)]); }
     if not map->known(x, y) { return texts.line("message.look.unseen"); }
     var monster = game->actorAt(x, y);
-    if monster != nil and game->sees(monster) { return monster->describe(); }
+    if monster != nil and senses.sees(game, monster) { return monster->describe(); }
     var name = self->ground(game, x, y);
     var on = if sees { terrain.describe(game, x, y) } else { nil };
     if on != nil { name = texts.line("describe.over", [above = on, ground = name]); }
@@ -413,7 +414,7 @@ class Percept {
   fun stale(self, game) {
     var loop = game.loop;
     var marks = [game, game.level, loop, loop.acts, loop.rounds, game.seen, if game.hero == nil { nil } else { game.hero.pilot }, #game.log.lines,
-      if #game.log.lines == 0 { nil } else { game.log.lines[-1] }, if #game.log.lines == 0 { nil } else { game.log.lines[-1].count }, game.over, game.won
+      if #game.log.lines == 0 { nil } else { game.log.lines[-1] }, if #game.log.lines == 0 { nil } else { game.log.lines[-1].count }, game->ended()
     ];
     var old = self.marks;
     self.marks = marks;
@@ -536,7 +537,7 @@ class Percept {
       for key in deeds.ORDER { [key = key, name = texts.name(deeds.DEEDS[key]), about = texts.word(deeds.DEEDS[key], "about"), now = key in game.deeds, progress = deeds.progress(game, key)] }
     };
     // How the game ended, once it has.
-    w.facts.end = if hero == nil or not (game.over or game.won) {
+    w.facts.end = if hero == nil or not game->ended() {
       nil
     } else {
       [won = game.won == true, by = game->killedBy(), sum = numbers.brief(game.tally), lowest = game.noted.lowest]

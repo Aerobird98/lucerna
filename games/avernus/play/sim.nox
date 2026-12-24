@@ -57,7 +57,7 @@ fun frame(run, session, actions) {
     // after so many actions with no turn the game is given up too.)
     run.idle = if game.hero.turns == run.last { run.idle + 1 } else { 0 };
     run.last = game.hero.turns;
-    if game.over or game.won or game.hero.turns >= run.turns or run.idle > IDLE {
+    if game->ended() or game.hero.turns >= run.turns or run.idle > IDLE {
       record(run, game);
       if done(run) { return true; }
       game = session->unwatched(seed(run), run.start);

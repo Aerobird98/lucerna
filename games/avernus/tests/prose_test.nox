@@ -163,7 +163,7 @@ fun spoken(seed, turns) {
   var script = [];
   var chance = seed;
   for i in range(turns) {
-    if table.game.over or table.game.won { break; }
+    if table.game->ended() { break; }
     var ways = [];
     for line in table.told->offers() { if line == "wait" { ways->push("wait"); } }
     var w = table.known.world;
@@ -602,7 +602,7 @@ fun testWhatIsOnTheHeroAndTheMovesItKnowsAreSaid() {
   var look = table.told->look();
   assert(look[1]->find("On you: ") == 0 and look[1]->find("7") != nil and look[1]->find(texts.get("prose.burdened")) != nil, "what is on the hero is not said: %(look)");
   // What the place is like, and what is heard near.
-  made.level.fire[(hero.y + 2) * made.level.width + hero.x] = 3;
+  made.level.fire[made.level->index(hero.x, hero.y + 2)] = 3;
   made->look();
   table->show();
   var news = table.told->news();
@@ -639,7 +639,7 @@ fun testAStepIntoKnownHarmIsAskedAboutOnce() {
   var made = room();
   var hero = made.hero;
   made.level->setTile(hero.x + 1, hero.y, level.TRAP);
-  made.level.traps[hero.y * made.level.width + hero.x + 1] = "alarm";
+  made.level.traps[made.level->index(hero.x + 1, hero.y)] = "alarm";
   made->look();
   var table = Table(made);
   table.told->heard();
@@ -658,8 +658,8 @@ fun testTheNearestOfEachKindInSightHasANumber() {
   map->setTile(hero.x + 2, hero.y, level.DEEP);
   map->setTile(hero.x + 3, hero.y, level.DEEP);
   map->setTile(hero.x - 2, hero.y, level.TRAP);
-  map.traps[hero.y * map.width + hero.x - 2] = "fire";
-  map.fire[(hero.y + 2) * map.width + hero.x] = 3;
+  map.traps[map->index(hero.x - 2, hero.y)] = "fire";
+  map.fire[map->index(hero.x, hero.y + 2)] = 3;
   made->look();
   var table = Table(made);
   var all = table.told->look()->join(" ");
@@ -671,7 +671,7 @@ fun testTheNearestOfEachKindInSightHasANumber() {
   // What lies on none of the eight ways is said by both parts of its way.
   map->setTile(hero.x - 2, hero.y, level.FLOOR);
   map->setTile(hero.x + 1, hero.y - 3, level.TRAP);
-  map.traps[(hero.y - 3) * map.width + hero.x + 1] = "fire";
+  map.traps[map->index(hero.x + 1, hero.y - 3)] = "fire";
   made->look();
   table->show();
   var aside = table.told->look()->join(" ");

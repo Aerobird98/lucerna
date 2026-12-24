@@ -35,7 +35,7 @@ fun played(seed, at) {
   var game = play.unwatched(seed, nil);
   var snapshots = [];
   for i in range(ACTIONS * 20) {
-    if game.over or game.won or #game.record >= ACTIONS { break; }
+    if game->ended() or #game.record >= ACTIONS { break; }
     if game.loop->waiting() and #game.record in at and #snapshots < #at and #game.record > (if #snapshots > 0 { snapshots[-1].next } else { -1 }) {
       snapshots->push(game->snapshot());
     }
@@ -49,7 +49,7 @@ fun played(seed, at) {
 fun replayed(game, actions) {
   game.replay = actions;
   for {
-    if game.replay == nil or game.over or game.won or (game.next >= #game.replay and game.loop->waiting()) { break; }
+    if game->caughtUp() { break; }
     game->step(10, true);
   }
   // Done, as a restored game is (see Session.advance).

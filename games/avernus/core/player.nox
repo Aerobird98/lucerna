@@ -2,6 +2,7 @@
 // hero, and where its actions come from (its control). The game
 // (play.nox) makes the hero and takes its commands; nothing here reads a
 // key or draws.
+import core.senses;
 import turn;
 import core.actions;
 import core.autopilot;
@@ -116,7 +117,7 @@ def PILOTS = [
   // Fights the creature in sight on a cell.
   fight = fun(game, values) {
     var other = game->actorAt(values[0], values[1]);
-    if other == nil or other == game.hero or not game->sees(other) {
+    if other == nil or other == game.hero or not senses.sees(game, other) {
       game->say("message.command.noOne");
       return false;
     }
@@ -233,7 +234,7 @@ class Hero is stats.Actor {
 
   fun nextAction(self, game) {
     // A game that has ended has no more turns.
-    if game.won or game.over { return nil; }
+    if game->ended() { return nil; }
     if stats.held(self) { return actions.Rest(); }
     if not self.ready { return nil; }
     var action = self.control->next(game, self);

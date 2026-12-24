@@ -2,6 +2,7 @@
 // where it is aimed to where it bursts or leaps on. What one does to whom
 // it strikes is the game's (Game.strike): lightning strikes the same way
 // with no bolt cast.
+import core.senses;
 import math;
 import rl;
 import core.level;
@@ -13,7 +14,7 @@ import core.terrain;
 // end of its reach.
 fun aimed(game, actor, bolt, target) {
   if type(target) != "list" {
-    var enemies = if actor->heroic() { game->visible() } else { game.heroes };
+    var enemies = if actor->heroic() { senses.visible(game) } else { game.heroes };
     var step = game.dice->pick(level.STEPS);
     target = if #enemies > 0 { [enemies[0].x, enemies[0].y] } else { [actor.x + step[0] * rules.combat.throwRange, actor.y + step[1] * rules.combat.throwRange] };
   }
@@ -49,7 +50,7 @@ fun meets(game, caster, actor) {
 fun bursts(game, actor, bolt, at, wait) {
   game->happen("flashes", actor, [cells = level.around(at[0], at[1], bolt.blast), bolt = bolt.key, wait = wait]);
   game->near(at[0], at[1], bolt.blast, fun(other) {
-    if game->inSight(at[0], at[1], other.x, other.y) { game->strike(actor, other, bolt, wait); }
+    if senses.inSight(game, at[0], at[1], other.x, other.y) { game->strike(actor, other, bolt, wait); }
   });
   if bolt.fire { terrain.burst(game, at[0], at[1]); }
 }
@@ -64,7 +65,7 @@ fun leaps(game, actor, bolt, struck, wait) {
     for other in game.heroes .. game.monsters {
       if not other->alive() or other == actor or other in struck { continue; }
       var gap = level.steps(from.x, from.y, other.x, other.y);
-      if gap < least and game->inSight(from.x, from.y, other.x, other.y) {
+      if gap < least and senses.inSight(game, from.x, from.y, other.x, other.y) {
         least = gap;
         next = other;
       }

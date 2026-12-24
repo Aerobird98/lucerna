@@ -1,5 +1,5 @@
-// Where a game's black box and its proofs are kept (script/recorder.hpp),
-// for every mode that plays a game: the window and the words.
+// A game's black box, the proofs it leaves and the proof that is played
+// again, for every mode that plays a game: the window and the words.
 #pragma once
 
 #include <filesystem>
@@ -12,11 +12,6 @@
 #include "options.hpp"
 
 namespace lucerna {
-
-// In a game's store, under names a game cannot give its own files (they
-// begin with a dot).
-extern const std::filesystem::path kBox;
-extern const std::filesystem::path kProofs;
 
 // What every mode sets of a script the same way: the most steps a call
 // may take, and where the lines that ran are counted (--coverage, or
@@ -41,15 +36,32 @@ class Replay {
     std::filesystem::path store;
 };
 
-// The box the run before left in [store], if it ended without quitting,
-// kept as a proof; gives that proof and what the program crashed with in
-// [crash], or nothing if it did not crash.
-std::filesystem::path boxLeft(const std::filesystem::path &store, const std::string &game, std::string &crash);
+// The black box of a run (script/recorder.hpp) in the store of its game,
+// and the proofs that come of it. With no store there is none: begin() is
+// not called then, and the rest does nothing.
+class BlackBox {
+   public:
+    // Begins the box of the run [script] is about to begin. The box of a
+    // run that ended without quitting is kept as a proof; if the program
+    // crashed, crash() is what with, and proof() that proof.
+    void begin(const std::filesystem::path &store, const std::string &game, const Script &script);
+    void give(const std::string &line) { recorder_.give(line); }
+    void flush() { recorder_.flush(); }
+    // The script failed: the box as a proof, named for the game and the
+    // time. The oldest go past ten.
+    void failed(const Script &script);
+    void end() { recorder_.end(); }
 
-// The black box of a run that failed, as a proof among the store's,
-// named for the game and the time; the oldest go past ten. Empty if it
-// could not be written.
-std::filesystem::path keepProof(Recorder &box, const std::filesystem::path &store, const std::string &game,
-                                const std::string &error, const std::string &report);
+    const std::string &crash() const { return crash_; }
+    // The last proof kept; empty if there is none or it could not be written.
+    const std::filesystem::path &proof() const { return proof_; }
+
+   private:
+    Recorder recorder_;
+    std::filesystem::path store_;
+    std::string game_;
+    std::string crash_;
+    std::filesystem::path proof_;
+};
 
 }  // namespace lucerna

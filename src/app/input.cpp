@@ -71,7 +71,6 @@ Keys keysLaidOut() {
 }
 
 // SDL's buttons and axes of a controller as Pad's, those it has.
-// What SDL calls the buttons and the axes, and what the engine does.
 template <typename Ours, std::size_t N>
 static std::optional<Ours> named(const std::pair<int, Ours> (&names)[N], int theirs) {
     for (const auto &[name, ours] : names) {

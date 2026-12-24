@@ -46,21 +46,6 @@ fun commandOf(name, where) {
   return if name->find(widgets.DO) == 0 { name[#widgets.DO:] } else { bindings.command(name, where) };
 }
 
-// The controls of a replay (see session.nox), by their command.
-fun replayDo(command) {
-  match command {
-    "pause" { current->pause(); }
-    "stepOn" { current->step(1); }
-    "stepBack" { current->step(-1); }
-    "faster" { current->pace(1); }
-    "slower" { current->pace(-1); }
-    "start" { current->seekTo(0); }
-    "end" { current->toEnd(); }
-    "levelOn" { current->deeper(); }
-    "levelBack" { current->levelStart(); }
-  }
-}
-
 var mouse = nil;    // The screen cell under the mouse.
 var pointer = nil;  // The level cell under it, if it is on the map.
 
@@ -598,13 +583,13 @@ fun focusKey(name) {
 fun replayKey(name) {
   // A click on the replay bar.
   if name->find("seek:") == 0 {
-    current->seekTo(num(name[5:]));
+    current->control("seek", num(name[5:]));
     return;
   }
   // Out of a replay: back to the title, with the game that was left to go
   // on with, if there is one. One that is over has nothing left to pause.
   var command = commandOf(name, "replay");
-  if command == "leave" or (command == "pause" and (current->replayDone() or current->state().over or current->state().won)) {
+  if command == "leave" or (command == "pause" and current->replayDone()) {
     current->resume();
     saved = current->state().restoring;
     if not saved { current->watch(); }
@@ -612,7 +597,7 @@ fun replayKey(name) {
     toTitle();
     return;
   }
-  replayDo(command);
+  current->control(command);
 }
 
 // The sheet of one of the sidebar: the level, the hero, or a creature by
@@ -880,7 +865,7 @@ fun draw(beat, simulation) {
   side.parts(now(), description, commands);
   if menu != nil { drawFront(description); }
   // The end of a game that is watched again has no choices of its own.
-  if (state.over or state.won) and menu == nil { ui.ending(now(), nil, shape.sidebar + shape.width \ 2, shape.top + shape.height \ 2, []); }
+  if state.ended and menu == nil { ui.ending(now(), nil, shape.sidebar + shape.width \ 2, shape.top + shape.height \ 2, []); }
   drawWait(state, simulation);
   widgets.focusDraw();
 }
@@ -921,12 +906,12 @@ fun ended() { return menu != nil and menu.mode == "ending"; }
 // The end of a game is a screen like the others: it comes up by itself.
 fun settle() {
   var state = current->state();
-  if (state.over or state.won) and not state.watching and not state.restoring and menu == nil { open("ending"); }
+  if state.ended and not state.watching and not state.restoring and menu == nil { open("ending"); }
 }
 // Whether a game is being played, with no screen over it.
 fun playing() {
   var state = current->state();
-  return menu == nil and not state.watching and not state.over and not state.won;
+  return menu == nil and not state.watching and not state.ended;
 }
 
 // The mouse over a cell of the screen, or off it (x nil): the pointer,

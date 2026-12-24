@@ -49,9 +49,19 @@ std::string frame(double seconds);
 std::string reload();
 std::string restart();
 std::string away();
+// Whether a line is a frame as frame() writes it: those in a row are one
+// line of a proof. Any other line stays as it is there, so that what is
+// read is written back the same.
+bool isFrame(std::string_view line);
 // A line given so many times in a row, as a proof has them: with ` xCOUNT`
 // after it, if it is more than once.
 std::string times(const std::string &line, std::size_t count);
+// And what times() wrote, read back; a line it did not is there once.
+struct Run {
+    std::string_view line;
+    std::size_t count = 1;
+};
+Run run(std::string_view line);
 // A line typed at a terminal (the game in words), and the end of what
 // was typed. These a script asks for itself (terminal.hear), so feed()
 // gives none of them: heard() reads them back.
