@@ -1,0 +1,88 @@
+// What a blow leaves to be seen in the voxel view for a moment: who is
+// struck blazes, is thrown back a few voxels and stands again, and what it
+// is made of flies off, away from the blow; one that dies sinks down in
+// a moment. Only to be seen: no turn waits for it.
+
+import math;
+import voxel;
+import outputs.forms;
+import outputs.poses;
+
+def POSE = poses.POSE;
+def VOXEL = 1 / 32;            // Of a cell.
+def THROWN = [5, 4, 3, 2, 1];  // How many voxels one struck is thrown back, pose by pose.
+def BLAZES = 2;                // For how many poses it blazes.
+def SINKS = [0, 0, 1, 3, 6, 10, 15];  // How deep one that dies has sunk down.
+var struck = [=];              // Who was: [since, x and y of the way it is thrown], by its name.
+var fallen = [];               // Who died: [since, who].
+var sprays = [];               // What flies: [since, the model, x, y, turn].
+var clock = 0;
+var pose = 0;                  // Of all of them together: which was last shown.
+
+fun after(since) { return math.floor((clock - since) / POSE + 0.001); }
+fun way(from, to) { return if to > from { 1 } else if to < from { -1 } else { 0 }; }
+
+// What someone is made of, or a pod that bursts holds, flies off a cell to
+// the side `turn` looks to.
+fun flies(what, x, y, turn, since) {
+  var side = [[1, 0], [0, 1], [-1, 0], [0, -1]][turn];
+  sprays->push([since, forms.spray(what), x + side[0] * 0.55, y + side[1] * 0.55, turn]);
+}
+fun made(one) { return if one.kind == "hero" or one.flesh { "blood" } else { one.breed }; }
+
+// Someone is hit from the cell of another, `wait` seconds from now.
+fun hurts(one, by, wait) {
+  struck[poses.named(one)] = [clock + wait, way(by.x, one.x), way(by.y, one.y)];
+  for each in fallen {
+    // It died of this: all of it waits for what hits it.
+    if poses.named(each[1]) != poses.named(one) { continue; }
+    each[0] = clock + wait;
+    for spray in sprays { if spray[0] == clock { spray[0] = clock + wait; } }
+    return;
+  }
+  flies(made(one), one.x, one.y, poses.toward(one.x - by.x, one.y - by.y), clock + wait);
+}
+// Someone dies, and is gone from the world.
+fun falls(one) { fallen->push([clock, one]); }
+// To all sides at once.
+fun bursts(what, x, y) { for turn in range(4) { flies(what, x, y, turn, clock); } }
+
+// It is so many seconds: what is over is gone. Whether anything shows other
+// than before.
+fun goes(time) {
+  clock = time;
+  if #struck + #fallen + #sprays == 0 { return false; }
+  for name in struck->keys() { if after(struck[name][0]) >= #THROWN { struck[name] = nil; } }
+  fallen = for each in fallen { if after(each[0]) < #SINKS { each } };
+  sprays = for each in sprays { if after(each[0]) < voxel.ticks(each[1]) { each } };
+  var last = pose;
+  pose = math.floor(time / POSE * 2);
+  return pose != last;
+}
+// How someone stands: [x, y, whether it blazes].
+fun stands(one) {
+  var hit = struck[poses.named(one)];
+  var at = if hit == nil { -1 } else { after(hit[0]) };
+  if at < 0 or at >= #THROWN { return [one.x, one.y, false]; }
+  return [one.x + hit[1] * THROWN[at] * VOXEL, one.y + hit[2] * THROWN[at] * VOXEL, at < BLAZES];
+}
+fun sunk(one) {
+  for each in fallen { if each[1] == one { return SINKS[math.max(0, math.min(#SINKS - 1, after(each[0])))]; } }
+  return 0;
+}
+fun gone() { return for each in fallen { each[1] }; }
+// Puts what flies into the picture.
+fun put() {
+  for each in sprays {
+    var at = after(each[0]);
+    if at >= 0 and at < voxel.ticks(each[1]) { voxel.put(each[1], each[2], each[3], 0, each[4], "lit", 0, at); }
+  }
+}
+
+fun forget() {
+  struck = [=];
+  fallen = [];
+  sprays = [];
+}
+
+return [hurts = hurts, falls = falls, bursts = bursts, goes = goes, stands = stands, sunk = sunk, gone = gone, put = put, forget = forget];

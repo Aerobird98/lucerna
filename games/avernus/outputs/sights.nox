@@ -96,10 +96,12 @@ class Sights {
     self.acts->show(one);
   }
 
-  // Drops of a colour fly apart from a cell in sight, as in Hauberk.
-  fun drops(self, x0, y0, color) {
-    if not self->seen(x0, y0) { return; }
+  // Drops of something fly apart from a cell in sight, as in Hauberk:
+  // "blood", or what has the key of a breed or a tile. A view may have a way
+  // of its own to show it.
+  fun drops(self, x0, y0, what, color) {
     var world = self.world;
+    if not self->seen(x0, y0) or views.now().bursts(world, what, x0, y0) { return; }
     var solid = world->layer("solid");
     var sparks = self.sparks;
     var pace = rules.pace.splash;
@@ -150,6 +152,8 @@ SIGHTS = [
   // step, and what they are of: bolt, item or flash]: each cell `step`
   // seconds after the one before (0 if left out).
   flashes = fun(sights, about) {
+    // A blow on someone the view may show by itself.
+    if about.who != nil and about.by != nil and views.now().hurts(about.who, about.by, about.wait) and about.flash != nil { return; }
     var step = about.step or 0;
     var color = looks.flash(about);
     for i, cell in about.cells {
@@ -193,7 +197,7 @@ SIGHTS = [
   },
   // A pod bursts: drops in its colour.
   pod = fun(sights, about) {
-    if about.at != nil { sights->drops(about.at.x, about.at.y, looks.tile(about.pod)[1]); }
+    if about.at != nil { sights->drops(about.at.x, about.at.y, about.pod, looks.tile(about.pod)[1]); }
   },
   // Swamp gas explodes: the cells it burns in flash in the colours of
   // fire.
@@ -204,7 +208,10 @@ SIGHTS = [
   // own colour from another.
   dies = fun(sights, about) {
     var who = about.who;
-    if who != nil { sights->drops(who.x, who.y, if who.breed == nil or who.flesh { palette.red2 } else { looks.breed(who.breed)[1] }); }
+    if who == nil { return; }
+    views.now().dies(who);
+    var bleeds = who.breed == nil or who.flesh;
+    sights->drops(who.x, who.y, if bleeds { "blood" } else { who.breed }, if bleeds { palette.red2 } else { looks.breed(who.breed)[1] });
   },
   // Someone is healed: green lines around it.
   heals = fun(sights, about) {

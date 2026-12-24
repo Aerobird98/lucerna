@@ -19,10 +19,12 @@
 namespace lucerna {
 
 // How a thing shows: in the light that falls on it; as a memory, grey,
-// unlit and still; or only felt, a figure of violet light.
+// unlit and still; only felt, a figure of violet light; or struck, blazing
+// pale for a moment.
 enum class Look : std::uint8_t { kLit,
                                  kMemory,
-                                 kFelt };
+                                 kFelt,
+                                 kStruck };
 
 struct Placed {
     int model = 0;
@@ -31,7 +33,8 @@ struct Placed {
     int turn = 0;      // By how many quarters it is turned, from x to y.
     int late = 0;      // By how many ticks it moves after the others.
     Look look = Look::kLit;
-    int still = -1;  // The tick of its round it is held at, below 0 if it moves.
+    int still = -1;      // The tick of its round it is held at, below 0 if it moves.
+    int dx = 0, dy = 0;  // How many voxels beside its cell it stands.
 };
 
 // A cell of the level that stands out in a colour.

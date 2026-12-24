@@ -11,6 +11,7 @@ import outputs.layout;
 import outputs.sights;
 import outputs.voxels;
 import outputs.poses;
+import outputs.wounds;
 import outputs.views;
 import outputs.view;
 import outputs.settings;
@@ -46,6 +47,14 @@ fun testEveryTileHasAModel() {
   every("edge", ["wall", "water", "grass", "chasm"], fun(key) { around(fun(x, y) { forms.edge(key, x, y); }); });
 }
 
+// What flies off someone struck, and off a pod that bursts; and a door cut
+// low.
+fun testAllThatIsStruckHasASpray() {
+  every("spray", for key, breed in monsters.BREEDS { if not breed.flesh { key } }, fun(key) { forms.spray(key); });
+  every("spray", for herb, kind in level.HERBS { level.TILES[kind.pod].key } .. ["blood"], fun(key) { forms.spray(key); });
+  every("low door", ["door", "openDoor", "locked"], fun(key) { forms.tile("low%(key)", nil, 0, 0); });
+}
+
 // A wall has a model whichever of its sides are open and a bridge whichever
 // it leads to, turned so that the sides of the model are those.
 fun testEveryWallAndBridgeHasAModel() {
@@ -68,7 +77,7 @@ fun testEveryGasHasAModel() {
     for volume in [1, 5, 9] { forms.gas(key, volume); }
   });
   around(fun(x, y) { forms.fire(x, y); });
-  forms.blood();
+  around(fun(x, y) { forms.blood(x, y); });
 }
 
 fun testEveryItemHasAModel() {
@@ -120,6 +129,29 @@ fun testALevelShows() {
     eye.x += 1;
     world.changes += 1;
   }
+}
+
+// Someone struck is thrown back from the blow and stands again, and one
+// that dies is seen a moment more.
+fun testABlowIsSeenOnWhoIsStruck() {
+  var by = [kind = "hero", x = 4, y = 7];
+  var rat = [kind = "monster", id = 0, breed = "rat", flesh = true, x = 5, y = 7];
+  wounds.forget();
+  wounds.goes(10);
+  wounds.hurts(rat, by, 0.2);
+  assert(wounds.stands(rat)[0] == 5 and not wounds.stands(rat)[2], "it is struck before the blow comes");
+  assert(wounds.goes(10.21));
+  var at = wounds.stands(rat);
+  assert(at[0] > 5 and at[1] == 7 and at[2], "nothing is seen of the blow: %(at)");
+  wounds.goes(11);
+  assert(wounds.stands(rat)[0] == 5 and not wounds.goes(11.5), "it is not over");
+  wounds.falls(rat);
+  wounds.bursts("blood", 5, 7);
+  wounds.hurts(rat, by, 0.5);
+  wounds.goes(11.9);
+  assert(#wounds.gone() == 1, "it is gone before the blow comes");
+  wounds.goes(13);
+  assert(#wounds.gone() == 0);
 }
 
 // A step is made in poses of the walk, one foot after the other, and a blow

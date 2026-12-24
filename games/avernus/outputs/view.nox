@@ -60,6 +60,9 @@ fun within(world, x, y) {
 }
 // Someone does something: here the sights alone show it.
 fun acts(one, x, y) {}
+fun hurts(one, by, wait) { return false; }
+fun dies(one) {}
+fun bursts(world, what, x, y) { return false; }
 // A cell stands out in a colour behind what is on it.
 fun mark(world, x, y, color) {
   var at = shown(world, x, y);
@@ -163,4 +166,4 @@ fun draw(world, left, top, width, height, time) {
   screen.shade(left, top, width, height, [red = world->layer("red"), green = world->layer("green"), blue = world->layer("blue")], from.x, from.y, seen, DARK);
 }
 
-return [fit = fit, draw = draw, shown = shown, onLevel = onLevel, within = within, acts = acts, mark = mark];
+return [fit = fit, draw = draw, shown = shown, onLevel = onLevel, within = within, acts = acts, hurts = hurts, dies = dies, bursts = bursts, mark = mark];

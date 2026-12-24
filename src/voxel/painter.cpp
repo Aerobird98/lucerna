@@ -268,7 +268,8 @@ void Painter::shade(const Scene &scene) {
 // Draws the dots of a thing over what is there, where they are nearer.
 void Painter::blit(const Sprite &sprite, const Placed &thing, const Shade &shade, const Color *mark, int left, int top) {
     int lift = (thing.z + kUnder) / kBlockVoxels;
-    std::int32_t base = ((thing.x - cellsX_ + thing.y - cellsY_) * kCellVoxels + thing.z + kUnder) * 4;
+    // (Two cells more, so that one beside its cell is still nearer than nothing.)
+    std::int32_t base = ((2 + thing.x - cellsX_ + thing.y - cellsY_) * kCellVoxels + thing.dx + thing.dy + thing.z + kUnder) * 4;
     for (const Dot &dot : sprite.dots) {
         int x = left + dot.x;
         int y = top + dot.y;
@@ -294,6 +295,12 @@ void Painter::blit(const Sprite &sprite, const Placed &thing, const Shade &shade
             r = (9 + step * 98 / 9) * kFaces[face] / 100;
             g = (10 + step * 104 / 9) * kFaces[face] / 100;
             b = (16 + step * 128 / 9) * kFaces[face] / 100;
+        } else if (thing.look == Look::kStruck) {
+            // Its forms are still told apart, its colours are not.
+            int bright = 150 + brightness(dot.r, dot.g, dot.b) / 3;
+            r = std::min(255, bright * 5 / 4) * kSoftFaces[face] / 100;
+            g = std::min(255, bright) * kSoftFaces[face] / 100;
+            b = bright * 4 / 5 * kSoftFaces[face] / 100;
         } else if ((dot.matter & kGlow) != 0) {
             r = dot.r * kSoftFaces[face] / 100;
             g = dot.g * kSoftFaces[face] / 100;
@@ -365,8 +372,8 @@ bool Painter::paint(const Scene &scene, int width, int height, int scale, long t
         const Placed &thing = scene.things[i];
         double across = (thing.x - scene.eyeX) - (thing.y - scene.eyeY);
         double down = (thing.x - scene.eyeX) + (thing.y - scene.eyeY) - 1;
-        int left = width / 2 + static_cast<int>(std::lround(across * half));
-        int top = height / 2 + static_cast<int>(std::lround(down * half / 2)) - thing.z * scale;
+        int left = width / 2 + static_cast<int>(std::lround(across * half)) + (thing.dx - thing.dy) * scale;
+        int top = height / 2 + static_cast<int>(std::lround(down * half / 2)) + ((thing.dx + thing.dy) * scale >> 1) - thing.z * scale;
         // (No model reaches farther than this from there.)
         if (left < -half || left > width + half || top > height + 64 * scale || top < -2 * half) continue;
         const Color *mark = nullptr;

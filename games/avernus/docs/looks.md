@@ -45,8 +45,11 @@ A model is a file under the name of its thing, so a new thing brings a file and 
 
 - a figure is on its cell at once and makes the step there (`outputs/poses.nox`);
 - whoever strikes, throws, shoots or casts (the event `aims`) makes its strike;
+- whoever is hit blazes, is thrown back and bleeds away from the blow (`outputs/wounds.nox`);
+- what lies on an altar, in a cage or in a barrel lies as high as `RISES` of `outputs/forms.nox` says;
 - a wall shows its faces where the ground beside it is open;
-- a wall before open ground is cut low, so that it hides nobody;
+- a wall before open ground is cut low, so that it hides nobody, and so is a door with someone in it or behind it;
+- a bridge leads to where there is ground to walk on;
 - moss, reeds and foam gather along the edge of a floor by what is beside it.
 
 ## Sounds

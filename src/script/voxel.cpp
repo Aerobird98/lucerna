@@ -1,5 +1,7 @@
 #include <algorithm>
 #include <cmath>
+#include <tuple>
+#include <utility>
 
 #include "../core/rl.hpp"
 #include "nox.h"
@@ -26,6 +28,19 @@ int within(NoxVM *vm, int arg, int most) {
     int value = nox_check_integer(vm, arg);
     if (!nox_has_error(vm) && (value < -most || value > most)) nox_error_kind(vm, "argument", "argument %d is out of range", arg);
     return value;
+}
+
+// A place along a side of the level no farther from 0 than [most]: the cell
+// nearest to it and how many voxels beside that, or an error.
+std::pair<int, int> beside(NoxVM *vm, int arg, int most) {
+    double value = nox_check_number(vm, arg);
+    if (nox_has_error(vm)) return {0, 0};
+    if (!(value >= -most && value <= most)) {
+        nox_error_kind(vm, "argument", "argument %d is out of range", arg);
+        return {0, 0};
+    }
+    int cell = static_cast<int>(std::lround(value));
+    return {cell, static_cast<int>(std::lround((value - cell) * kCellVoxels))};
 }
 
 // The number of a model there is, the first argument, or an error.
@@ -91,17 +106,18 @@ int Script::voxelClear(NoxVM *vm, int) {
 }
 
 // voxel.put(model, x, y, z?, turn?, look?, late?, still?): a model on a cell of the
-// level, its foot z voxels above the ground (0 if left out), turned by so
-// many quarters from x to y. It shows in the light on the cell ("lit"), as
-// a "memory" or as one only "felt"; and moves `late` ticks after others, or
-// is held at the tick `still` of its round.
+// level, or beside it by the voxels that a fraction of x or y comes to; its
+// foot z voxels above the ground (0 if left out), turned by so many quarters
+// from x to y. It shows in the light on the cell ("lit"), as a "memory", as
+// one only "felt" or as one "struck"; and moves `late` ticks after others,
+// or is held at the tick `still` of its round.
 int Script::voxelPut(NoxVM *vm, int argc) {
     static constexpr int kFar = 1 << 20;
     Scene &scene = of(vm).scene_;
     Placed thing;
     thing.model = modelArg(vm, scene);
-    thing.x = within(vm, 2, kFar);
-    thing.y = within(vm, 3, kFar);
+    std::tie(thing.x, thing.dx) = beside(vm, 2, kFar);
+    std::tie(thing.y, thing.dy) = beside(vm, 3, kFar);
     if (argc >= 4 && !nox_is_nil(vm, 4)) thing.z = within(vm, 4, 64);
     if (argc >= 5 && !nox_is_nil(vm, 5)) thing.turn = within(vm, 5, kFar) & 3;
     if (argc >= 6 && !nox_is_nil(vm, 6)) {
@@ -113,8 +129,10 @@ int Script::voxelPut(NoxVM *vm, int argc) {
             thing.look = Look::kMemory;
         } else if (look == "felt") {
             thing.look = Look::kFelt;
+        } else if (look == "struck") {
+            thing.look = Look::kStruck;
         } else if (look != "lit") {
-            return nox_error_kind(vm, "argument", "a thing is \"lit\", a \"memory\" or \"felt\", not \"%s\"", text);
+            return nox_error_kind(vm, "argument", "a thing is \"lit\", a \"memory\", \"felt\" or \"struck\", not \"%s\"", text);
         }
     }
     if (argc >= 7 && !nox_is_nil(vm, 7)) thing.late = within(vm, 7, kFar);

@@ -12,7 +12,7 @@ import voxel;
 def MANY = [floor = 6, dampfloor = 3, grass = 3, water = 3, deep = 3];
 // The tiles that are their own ground; all others stand on a floor.
 def GROUND = [
-  "floor", "dampfloor", "door", "openDoor", "locked", "stairs", "grass", "vent", "water", "deep", "trap", "stones", "scorch", "bones", "shrub",
+  "floor", "dampfloor", "stairs", "grass", "vent", "water", "deep", "trap", "stones", "scorch", "bones", "shrub",
   "bloodwort", "pods", "gillwort", "gillpods", "floatcap", "floatpods", "puffball", "puffpods", "hemlock", "hempods", "shadewort", "shadepods",
   "glowcap", "glowpods", "nettle", "nettlepods", "sleepcap", "sleeppods", "swiftroot", "swiftpods", "leadroot", "leadpods"
 ];
@@ -22,6 +22,8 @@ def KIN = [
   wall = "wall", secretDoor = "wall", torch = "wall", door = "wall", openDoor = "wall", locked = "wall", water = "water", deep = "water", stones = "water",
   grass = "grass", shrub = "grass", chasm = "chasm", bridge = "chasm"
 ];
+// What lies on a thing lies so many voxels above the floor.
+def RISES = [altar = 10, cage = 10, broken = 16, chair = 8];
 // What grows bends in a gust, which crosses the level.
 def GROWS = ["grass", "shrub", "bloodwort", "gillwort", "hemlock", "shadewort", "nettle", "swiftroot", "leadroot"];
 // What is made by its sides (the open ones of a wall, those a bridge leads
@@ -70,7 +72,14 @@ fun sided(kind, open, x, y) {
 // "strike", or "asleep".
 fun figure(key, what) { return model("creatures/%(key)-%(what)"); }
 fun fire(x, y) { return model("air/fire%(pick(x, y, 2))"); }
-fun blood() { return model("air/blood"); }
+fun blood(x, y) { return model("air/blood%(pick(x, y, 4))"); }
+// What flies off someone or something: "blood", the key of a breed that has
+// none, or of the tile whose pods burst.
+fun spray(what) { return model("air/spray-%(what)"); }
+fun rise(key) { return RISES[key] or 0; }
+// Whether a thing gives way to what is on it, or that would not be seen:
+// grass to all, what stands about to someone.
+fun yields(key, to) { return key == "grass" or (to == "someone" and key in ["broken", "chair"]); }
 // A gas is as many clouds as there is of it.
 fun gas(key, volume) { return model("air/%(key)%(if volume <= 3 { 1 } else if volume <= 6 { 2 } else { 3 })"); }
 
@@ -81,4 +90,4 @@ fun kind(key, category, seems) {
   return model("items/%(key)");
 }
 
-return [kin = kin, grounded = grounded, grows = grows, tile = tile, edge = edge, sided = sided, figure = figure, fire = fire, blood = blood, gas = gas, kind = kind];
+return [kin = kin, grounded = grounded, grows = grows, tile = tile, edge = edge, sided = sided, figure = figure, fire = fire, blood = blood, spray = spray, rise = rise, yields = yields, gas = gas, kind = kind];

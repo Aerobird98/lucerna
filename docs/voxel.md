@@ -34,11 +34,15 @@ voxel.show(20, 0, 60, 34, hero.x, hero.y, 8);
 | `voxel.shown(x, y)` | The `[column, row]` of the grid over the middle of a cell of the level, `nil` outside the picture. |
 | `voxel.under(column, row)` | The cell of the level under one of the grid, `nil` outside the picture. |
 
-A model shows in one of three looks:
+A cell is 32 voxels wide.
+A fraction of `x` or `y` stands a model so far beside its cell: at `5.25` it is 8 voxels on.
+
+A model shows in one of four looks:
 
 - `"lit"`, the one it has if none is said: in the light that falls on it.
 - `"memory"`: grey, with no light on it, and still.
 - `"felt"`: a figure of violet light, for what is known to be there and not seen.
+- `"struck"`: blazing pale in any light, for the moment something hits it.
 
 `late` is by how many ticks a model moves after the others, so that they do not all move as one.
 `still` holds it at one tick of its round instead: whoever shows a step or a blow by its own clock says which.

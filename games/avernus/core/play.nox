@@ -796,7 +796,7 @@ class Game {
       self->told(target, "message.unguarded");
       self->happen("surprises", attacker, [target = target]);
     }
-    self->happen("flashes", target, [cells = [[target.x, target.y]], flash = if target->heroic() { "hurt" } else { "hit" }, wait = how.wait]);
+    self->happen("flashes", target, [cells = [[target.x, target.y]], flash = if target->heroic() { "hurt" } else { "hit" }, wait = how.wait, by = attacker]);
     self->happen(if target->heroic() { "hurt" } else if alive { "hit" } else { "kill" }, target);
     if not alive { return; }
     if thing == nil {
@@ -1093,7 +1093,7 @@ class Game {
       terrain.spark(self, victim.x, victim.y, true);
       terrain.conduct(self, caster, victim.x, victim.y, bolt, wait, [victim]);
     }
-    self->happen("flashes", victim, [cells = [[victim.x, victim.y]], bolt = bolt.key, wait = wait]);
+    self->happen("flashes", victim, [cells = [[victim.x, victim.y]], bolt = bolt.key, wait = wait, by = caster]);
     if victim->alive() { self->befall(victim, bolt, caster); }
   }
 

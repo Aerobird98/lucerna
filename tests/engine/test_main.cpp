@@ -1282,8 +1282,22 @@ static void testVoxels(const fs::path &folder) {
     scene.things[0].look = Look::kLit;
     scene.changes++;
     CHECK(painter.paint(scene, 160, 80, 1, 0) && painted().size() == 1 && painted().count(0xff000000) == 1);
-    // What is nearer hides what is behind it.
+    // Beside its cell it is the same, elsewhere; struck, it blazes in any light.
     scene.light.clear();
+    scene.changes++;
+    CHECK(painter.paint(scene, 160, 80, 1, 0) && painted() == small);
+    std::vector<std::uint32_t> before = painter.picture().pixels;
+    scene.things[0].dx = 4;
+    scene.changes++;
+    CHECK(painter.paint(scene, 160, 80, 1, 0) && painted() == small);
+    std::size_t moved = 0;
+    for (std::size_t i = 0; i < before.size(); i++) moved += before[i] != 0 && painter.picture().pixels[i + 2 * 160 + 4] == before[i];
+    CHECK(static_cast<int>(moved) == pixels);
+    scene.things[0].dx = 0;
+    scene.things[0].look = Look::kStruck;
+    scene.changes++;
+    CHECK(painter.paint(scene, 160, 80, 1, 0) && painted().size() == 3 && painted().count(0xffc86432) == 0);
+    // What is nearer hides what is behind it.
     scene.things = {{0, 2, 3, 0, 0, 0, Look::kLit, -1}, {0, 2, 3, 0, 2, 0, Look::kLit, -1}};
     scene.changes++;
     CHECK(painter.paint(scene, 160, 80, 2, 0) && painted().count(0xffc86432) == 1);
