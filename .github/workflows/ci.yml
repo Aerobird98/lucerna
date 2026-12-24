@@ -574,8 +574,11 @@ jobs:
               echo "The tag $GITHUB_REF_NAME is not the version of CMakeLists.txt (v$version)"
               exit 1
             fi
-            gh release create "$GITHUB_REF_NAME" dist/* --verify-tag --prerelease \
-              --title "Lucerna $version" --notes-file notes.md
+            # A tag made on GitHub's page of releases has its release already.
+            gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1 ||
+              gh release create "$GITHUB_REF_NAME" --verify-tag --prerelease --notes ""
+            gh release upload "$GITHUB_REF_NAME" dist/* --clobber
+            gh release edit "$GITHUB_REF_NAME" --title "Lucerna $version" --notes-file notes.md
           else
             {
               echo "Lucerna $version, built from $GITHUB_SHA: the newest master. These files are replaced by every build."
