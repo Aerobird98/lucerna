@@ -12,6 +12,7 @@ import core.level;
 import core.terrain;
 import core.rules;
 import core.texts;
+import rl;
 
 // The place of an item in an actor's backpack, and the item in a place
 // (nil if there is none).
@@ -25,7 +26,7 @@ class OpenDoor {
   fun init(self, x, y) { self.x = x; self.y = y; }
   fun command(self, actor) { return ["open", self.x, self.y]; }
   fun perform(self, game, actor) {
-    var beside = type(self.x) == "number" and type(self.y) == "number" and level.steps(actor.x, actor.y, self.x, self.y) == 1;
+    var beside = type(self.x) == "number" and type(self.y) == "number" and rl.steps(actor.x, actor.y, self.x, self.y) == 1;
     var tile = if beside { game.level->tile(self.x, self.y) } else { nil };
     if tile != level.DOOR and (tile != level.SECRET_DOOR or actor->heroic()) { return turn.fail(texts.line("message.door.none")); }
     if not game.level->clear(actor.x, actor.y, self.x, self.y, "swim") { return turn.fail(texts.line("message.walk.corner")); }

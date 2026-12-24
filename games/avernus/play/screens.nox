@@ -427,8 +427,7 @@ def SCREENS = [
     pick(name, now().facts.moves.all, fun(i, one) { open("move", [move = one.key, page = menu.page]); });
   }, draw = drawMoves],
   move = [back = "moves", key = fun(name) {
-    var one = nil;
-    for other in now().facts.moves.all { if other.key == menu.move { one = other; } }
+    var one = wording.move(now(), "key", menu.move);
     if one == nil or not one.known { return; }
     if name == "u" and one.slot != nil and one.active {
       menu = nil;

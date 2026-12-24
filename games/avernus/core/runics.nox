@@ -9,8 +9,8 @@ import core.texts;
 import turn;
 import core.magic;
 import core.stats;
-import core.level;
 import core.rules;
+import rl;
 
 def BAD_CHANCE = rules.items.badRunic;
 
@@ -97,7 +97,7 @@ fun hit(game, attacker, target, with = nil) {
 // The enemies next to an actor: the monsters for the hero, the hero for a
 // monster.
 fun enemiesNear(game, actor) {
-  var near = fun(other) { return other->alive() and level.steps(actor.x, actor.y, other.x, other.y) <= 1; };
+  var near = fun(other) { return other->alive() and rl.steps(actor.x, actor.y, other.x, other.y) <= 1; };
   if actor->heroic() { return for monster in game.monsters { if near(monster) { monster } }; }
   return for hero in game.heroes { if near(hero) { hero } };
 }
@@ -122,7 +122,7 @@ def HURTS = [
   },
   reprisal = fun(game, item, defender, attacker, damage) {
     var enchant = math.max(0, item.enchant);
-    if enchant <= 0 or level.steps(defender.x, defender.y, attacker.x, attacker.y) > 1 { return nil; }
+    if enchant <= 0 or rl.steps(defender.x, defender.y, attacker.x, attacker.y) > 1 { return nil; }
     attacker->hurt(game, math.max(1, math.round(damage * enchant / rules.items.thorns)), defender);
     game->told(attacker, "message.runic.reflect");
     return damage;

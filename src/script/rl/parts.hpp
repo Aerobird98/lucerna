@@ -60,6 +60,7 @@ int chokeMap(NoxVM *vm, int argc);
 int downhillStep(NoxVM *vm, int argc);
 int findPath(NoxVM *vm, int argc);
 int straightLine(NoxVM *vm, int argc);
+int stepsBetween(NoxVM *vm, int argc);
 int newBlob(NoxVM *vm, int argc);  // dungeon.cpp
 int newDungeon(NoxVM *vm, int argc);
 int newCavern(NoxVM *vm, int argc);

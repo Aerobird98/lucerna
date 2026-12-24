@@ -59,8 +59,7 @@ fun throwAt(session, aiming, x, y) {
 fun useMove(session, place) {
   var world = session->now();
   var hero = world.facts.hero;
-  var one = nil;
-  for other in world.facts.moves.all { if other.slot == place { one = other; } }
+  var one = wording.move(world, "slot", place);
   if one == nil or not one.active or one.wait > 0 or not one.aims {
     session->send("move", [if one == nil { nil } else { one.key }, hero.x, hero.y]);
     return nil;

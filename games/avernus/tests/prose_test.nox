@@ -18,6 +18,7 @@ import core.items;
 import core.moves;
 import world;
 import core.terrain;
+import rl;
 
 // A game played as main.nox plays it, through its session, and its world
 // in words.
@@ -59,7 +60,7 @@ fun room() {
   made.items = [];
   var hero = made.hero;
   for at in level.around(hero.x, hero.y, 4) {
-    made.level->setTile(at[0], at[1], if level.steps(hero.x, hero.y, at[0], at[1]) == 4 { level.WALL } else { level.FLOOR });
+    made.level->setTile(at[0], at[1], if rl.steps(hero.x, hero.y, at[0], at[1]) == 4 { level.WALL } else { level.FLOOR });
   }
   made->look();
   return made;

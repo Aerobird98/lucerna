@@ -158,7 +158,7 @@ fun near(map, hero) {
   var reach = math.max(heard.fire, heard.water);
   for y in range(math.max(0, hero.y - reach), math.min(map.height, hero.y + reach + 1)) {
     for x in range(math.max(0, hero.x - reach), math.min(map.width, hero.x + reach + 1)) {
-      var far = level.steps(hero.x, hero.y, x, y);
+      var far = rl.steps(hero.x, hero.y, x, y);
       if far < heard.fire and (fire == nil or far < fire) and map.fire[map->index(x, y)] != nil { fire = far; }
       if far < heard.water and (water == nil or far < water) and map->tile(x, y) == level.DEEP { water = far; }
     }

@@ -176,7 +176,7 @@ fun lay(game) {
     for attempt in range(rules.levels.trapTries) {
       var x = game.dice->int(1, map.width - 2);
       var y = game.dice->int(1, map.height - 2);
-      if level.steps(map.start[0], map.start[1], x, y) < rules.levels.trapFar { continue; }
+      if rl.steps(map.start[0], map.start[1], x, y) < rules.levels.trapFar { continue; }
       var open = true;
       for at in level.around(x, y, 1) { if map->tile(at[0], at[1]) != level.FLOOR or map.claimed->get(at[0], at[1]) != 0 { open = false; } }
       for at in level.around(x, y, 2) { if map.traps[map->index(at[0], at[1])] != nil { open = false; } }

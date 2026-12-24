@@ -209,7 +209,7 @@ fun testItSwimsAcrossWhenItCannotWalkOn() {
   var hero = game.hero;
   var map = game.level;
   for at in level.around(hero.x, hero.y, 5) {
-    var far = level.steps(hero.x, hero.y, at[0], at[1]);
+    var far = rl.steps(hero.x, hero.y, at[0], at[1]);
     map->setTile(at[0], at[1], if far == 5 { level.WALL } else if far in [2, 3] { level.DEEP } else { level.FLOOR });
   }
   game.monsters = [];
@@ -219,7 +219,7 @@ fun testItSwimsAcrossWhenItCannotWalkOn() {
   for i in range(400) {
     if hero.pilot == nil { game->auto(); }
     game->step(10, true);
-    if level.steps(from[0], from[1], hero.x, hero.y) == 4 { return; }
+    if rl.steps(from[0], from[1], hero.x, hero.y) == 4 { return; }
   }
   assert(false, "it stays on its bank: %(hero.pilot.doing) at %(hero.x - from[0]), %(hero.y - from[1])");
 }
@@ -231,7 +231,7 @@ fun testItLeavesAPlaceItCannotSearch() {
   var hero = game.hero;
   var map = game.level;
   for at in level.around(hero.x, hero.y, 4) {
-    var far = level.steps(hero.x, hero.y, at[0], at[1]);
+    var far = rl.steps(hero.x, hero.y, at[0], at[1]);
     map->setTile(at[0], at[1], if far == 4 { level.WALL } else { level.FLOOR });
   }
   game.monsters = [];

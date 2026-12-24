@@ -8,6 +8,7 @@ import math;
 import voxel;
 import outputs.forms;
 import outputs.moments;
+import rl;
 
 def SLIDE = 0.15;    // Seconds a step takes at the most.
 def TREMOR = 0.1;    // How long one that flees is a voxel aside.
@@ -48,7 +49,7 @@ fun places(one) {
   var foot = if from == nil { 0 } else { 1 - from[2] };
   stood[name] = [one.x, one.y, foot, clock];
   slides[name] = nil;
-  if from == nil or math.max(math.abs(one.x - from[0]), math.abs(one.y - from[1])) != 1 { return; }
+  if from == nil or rl.steps(one.x, one.y, from[0], from[1]) != 1 { return; }
   if one.kind == "hero" { turned = forms.toward(one.x - from[0], one.y - from[1]); }
   // (The next step may come sooner than this one takes: it is over by then.)
   slides[name] = [from[0] - one.x, from[1] - one.y, clock, math.min(SLIDE, clock - from[3])];

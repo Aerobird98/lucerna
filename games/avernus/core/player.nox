@@ -14,6 +14,7 @@ import core.moves;
 import core.rules;
 import core.stats;
 import core.texts;
+import rl;
 
 def STEP_TIME = rules.pace.step;  // Seconds between two steps of the autopilot.
 
@@ -89,7 +90,6 @@ def PILOTS = [
   // step into it does (actions.way).
   travel = fun(game, values) {
     var hero = game.hero;
-    if type(values[0]) != "number" or type(values[1]) != "number" { return false; }
     var way = actions.way(game.level, hero, values[0], values[1]);
     // Nowhere it knows a way to, or only through gas or fire: it says so.
     if way.path == nil or #way.path == 0 {
@@ -136,7 +136,7 @@ fun pointed(game, x, y) {
   var hero = game.hero;
   if x == hero.x and y == hero.y { return [if game.level->tile(x, y) == level.STAIRS { "descend" } else { "rest" }]; }
   var step = ["walk", x - hero.x, y - hero.y, false];
-  var beside = level.steps(hero.x, hero.y, x, y) == 1;
+  var beside = rl.steps(hero.x, hero.y, x, y) == 1;
   var other = game->actorAt(x, y);
   if other != nil and senses.sees(game, other) { return if beside { step } else { ["fight", x, y] }; }
   if beside {
@@ -158,7 +158,7 @@ fun atHand(game) {
   var map = game.level;
   if map->tile(hero.x, hero.y) == level.STAIRS { return ["descend"]; }
   var seen = senses.visible(game);
-  seen->sort(fun(a, b) { return level.steps(hero.x, hero.y, a.x, a.y) < level.steps(hero.x, hero.y, b.x, b.y); });
+  seen->sort(fun(a, b) { return rl.steps(hero.x, hero.y, a.x, a.y) < rl.steps(hero.x, hero.y, b.x, b.y); });
   var awake = items.first(seen, fun(monster) { return not monster.asleep; });
   if awake != nil { return ["fight", awake.x, awake.y]; }
   var does = fun(x, y) { return actions.does(hero, map->tile(x, y)) or (map->tile(x, y) == level.ALTAR and game->itemAt(x, y) != nil); };

@@ -9,6 +9,7 @@ import core.stats;
 import core.terrain;
 import core.rules;
 import core.texts;
+import rl;
 
 // The Type Object pattern's behaviour half: code for a kind, by its key.
 def EFFECTS = [
@@ -20,7 +21,7 @@ def EFFECTS = [
       var at = level.within(game.dice, game.dice->pick(game.level.rooms));
       var x = at[0];
       var y = at[1];
-      var gap = level.steps(actor.x, actor.y, x, y);
+      var gap = rl.steps(actor.x, actor.y, x, y);
       // (Never into what a machine keeps to itself: a vault has no way out.)
       if gap <= most or not game.level->passable(x, y) or game->actorAt(x, y) != nil or terrain.harmful(game.level, x, y) { continue; }
       if game.level.claimed->get(x, y) != 0 or game.level.traps[game.level->index(x, y)] != nil { continue; }

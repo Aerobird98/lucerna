@@ -16,12 +16,6 @@ import outputs.views;
 
 def PACE = rules.pace.sight;
 
-// The cells of a straight line from one cell to another, without the first.
-fun line(x0, y0, x1, y1) {
-  var steps = math.max(math.abs(x1 - x0), math.abs(y1 - y0));
-  return for i in range(1, steps + 1) { [math.round(x0 + (x1 - x0) * i / steps), math.round(y0 + (y1 - y0) * i / steps)] };
-}
-
 var SIGHTS = nil;
 
 // Sights hear the events of a world (lib/world.nox, the Observer
@@ -221,7 +215,7 @@ SIGHTS = [
     var who = about.who;
     if who == nil { return; }
     var from = about.from;
-    var path = for cell in line(from[0], from[1], who.x, who.y) { if sights->shown(cell[0], cell[1]) { cell } };
+    var path = for cell in rl.line(from[0], from[1], who.x, who.y)[1:] { if sights->shown(cell[0], cell[1]) { cell } };
     if #path == 0 { return; }
     var colors = [palette.sky3, palette.blue3, palette.violet3, palette.grey4];
     for i, color in colors {
@@ -236,7 +230,7 @@ SIGHTS = [
     var cells = [];
     for cell in about.cells {
       if not sights->shown(cell[0], cell[1]) { continue; }
-      var far = math.max(math.abs(cell[0] - at.x), math.abs(cell[1] - at.y));
+      var far = rl.steps(cell[0], cell[1], at.x, at.y);
       cells->push([cell[0], cell[1], math.min(PACE.map, far * PACE.mapStep)]);
     }
     if #cells > 0 { sights->show(stage.Curtain(cells)); }

@@ -641,7 +641,7 @@ class Game {
   // not nil. One rule for a howl, a bell and a barrel that breaks.
   fun rouse(self, actor, x, y, reach, come) {
     for monster in self.monsters {
-      if monster == actor or not monster->alive() or level.steps(x, y, monster.x, monster.y) > reach { continue; }
+      if monster == actor or not monster->alive() or rl.steps(x, y, monster.x, monster.y) > reach { continue; }
       if monster.asleep { monster->wake(self); }
       if come != nil { monster->spot(self, come[0], come[1]); }
     }
@@ -652,7 +652,7 @@ class Game {
   // little on its guard as before.
   fun lure(self, actor, cell) {
     for monster in self.monsters {
-      if monster == actor or not monster->alive() or monster->state() != "wandering" or level.steps(cell[0], cell[1], monster.x, monster.y) > rules.senses.clatter { continue; }
+      if monster == actor or not monster->alive() or monster->state() != "wandering" or rl.steps(cell[0], cell[1], monster.x, monster.y) > rules.senses.clatter { continue; }
       var leader = monster->leader();
       if leader.goal == cell { continue; }
       leader.goal = cell;
@@ -887,7 +887,7 @@ class Game {
     var far = nil;
     for hero in self.heroes {
       if not hero->alive() { continue; }
-      var d = level.steps(monster.x, monster.y, hero.x, hero.y);
+      var d = rl.steps(monster.x, monster.y, hero.x, hero.y);
       if best == nil or d < far {
         best = hero;
         far = d;
@@ -963,7 +963,7 @@ class Game {
   // heroes first: act(other).
   fun near(self, x, y, reach, act) {
     for other in self.heroes .. self.monsters {
-      if other->alive() and level.steps(x, y, other.x, other.y) <= reach { act(other); }
+      if other->alive() and rl.steps(x, y, other.x, other.y) <= reach { act(other); }
     }
   }
 

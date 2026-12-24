@@ -20,7 +20,7 @@ fun aimed(game, actor, bolt, target) {
   }
   if not bolt.pierces or (target[0] == actor.x and target[1] == actor.y) { return target; }
   var most = bolt.reach or rules.combat.throwRange;
-  var times = math.ceil(most / level.steps(actor.x, actor.y, target[0], target[1]));
+  var times = math.ceil(most / rl.steps(actor.x, actor.y, target[0], target[1]));
   return [actor.x + (target[0] - actor.x) * times, actor.y + (target[1] - actor.y) * times];
 }
 
@@ -64,7 +64,7 @@ fun leaps(game, actor, bolt, struck, wait) {
     var least = rules.combat.leap + 1;
     for other in game.heroes .. game.monsters {
       if not other->alive() or other == actor or other in struck { continue; }
-      var gap = level.steps(from.x, from.y, other.x, other.y);
+      var gap = rl.steps(from.x, from.y, other.x, other.y);
       if gap < least and senses.inSight(game, from.x, from.y, other.x, other.y) {
         least = gap;
         next = other;
