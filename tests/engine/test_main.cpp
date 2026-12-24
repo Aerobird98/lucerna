@@ -1309,7 +1309,8 @@ static void testVoxels(const fs::path &folder) {
 
     Scene scene;
     scene.models.push_back(*cube);
-    scene.things.push_back({0, 2, 3, 0, 0, 0, Look::kLit, -1});
+    // (As deep as a ground is, it does not stand out: see the end.)
+    scene.things.push_back({0, 2, 3, -12, 0, 0, Look::kLit, -1});
     scene.width = 20;
     scene.height = 10;
     scene.eyeX = 2;
@@ -1411,9 +1412,20 @@ static void testVoxels(const fs::path &folder) {
     CHECK(painter.paint(scene, 160, 80, 1, 0) && painted()[0xff0000c8] == small[0xffc86432] && painted().count(0xffc86432) == 0);
     CHECK(painted().size() == 5);
     // What is nearer hides what is behind it.
-    scene.things = {{0, 2, 3, 0, 0, 0, Look::kLit, -1}, {0, 2, 3, 0, 2, 0, Look::kLit, -1}};
+    scene.things = {{0, 2, 3, -12, 0, 0, Look::kLit, -1}, {0, 2, 3, -12, 2, 0, Look::kLit, -1}};
     scene.changes++;
     CHECK(painter.paint(scene, 160, 80, 2, 0) && painted().count(0xffc86432) == 1);
+    // What stands on the ground stands out: the edge of its top is lit, and a
+    // dark film is around it that hides none of it.
+    scene.things = {{0, 2, 3, 0, 0, 0, Look::kLit, -1}};
+    scene.changes++;
+    CHECK(painter.paint(scene, 160, 80, 1, 0));
+    std::map<std::uint32_t, int> standing = painted();
+    CHECK(standing[0xffff964b] > 0 && standing[0xffc86432] + standing[0xffff964b] == small[0xffc86432]);
+    int film = standing[0xff050509];
+    int own = 0;
+    for (const auto &[color, count] : standing) own += count;
+    CHECK(film > 16 && own == pixels + film);
 
     // Painted by the patches that changed, a picture is the one painted anew.
     std::uint32_t dice = 7;

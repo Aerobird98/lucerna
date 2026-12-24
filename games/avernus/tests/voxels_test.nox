@@ -44,12 +44,25 @@ fun around(ask) {
 }
 
 fun testEveryTileHasAModel() {
-  var keys = for tile, kind in level.TILES { if not (kind.key in ["wall", "secretDoor", "chasm", "trap", "bridge"]) { kind.key } };
-  every("tile", keys, fun(key) { around(fun(x, y) { forms.tile(key, nil, x, y); }); });
-  every("tile", ["dampfloor"], fun(key) { around(fun(x, y) { forms.tile(key, nil, x, y); }); });
-  every("decor", level.DECOR->keys(), fun(key) { around(fun(x, y) { forms.tile(key, nil, x, y); }); });
+  var shows = fun(what, keys) { every(what, keys, fun(key) { around(fun(x, y) { forms.tile(key, nil, x, y); }); }); };
+  // (What goes by its sides alone has a test of its own, and in beside_test.)
+  var keys = for tile, kind in level.TILES { if not (kind.key in ["wall", "secretDoor", "trap", "bridge", "stones"]) { kind.key } };
+  shows("tile", keys);
+  // What it names as lying under it or on it, or as what it is with someone there.
+  var named = [];
+  for key in keys {
+    var about = forms.about(key);
+    for other in [about.on, about.low, about.shoved, if about.bears == nil { nil } else { about.bears[0] }] { if other != nil { named->push(other); } }
+  }
+  assert(#named > 20, "%(named)");
+  shows("tile", named .. ["puddle", "lowtorch"]);
+  shows("decor", level.DECOR->keys());
   every("trap", terrain.TRAPS->keys(), fun(key) { forms.tile("trap", key, 0, 0); });
-  every("edge", ["wall", "water", "grass", "chasm"], fun(key) { around(fun(x, y) { forms.edge(key, x, y); }); });
+  var gathers = 0;
+  for ground in ["floor", "water", "deep", "chasm"] {
+    every("edge of the %(ground)", ["wall", "torch", "water", "grass", "chasm", "floor"], fun(key) { around(fun(x, y) { gathers += if forms.edge(ground, key, x, y) == nil { 0 } else { 1 }; }); });
+  }
+  assert(gathers > 100 and gathers < 800, "something gathers on %(gathers) sides of 864");
 }
 
 // What flies off someone struck, and off a pod that bursts.
@@ -106,7 +119,7 @@ fun testEveryGasHasAModel() {
   every("gas", terrain.GASES->keys(), fun(key) {
     for volume in [1, 5, 9] { forms.gas(key, volume); }
   });
-  around(fun(x, y) { forms.fire(x, y); });
+  around(fun(x, y) { assert(forms.fire(x, y) != forms.blaze(x, y)); });
   around(fun(x, y) { forms.blood(x, y); });
 }
 
@@ -117,6 +130,31 @@ fun testEveryItemHasAModel() {
     every(category, looks, fun(seems) { forms.kind(nil, category, seems); });
   }
   for seems in ["a", "ab", "abc", "abcd"] { forms.kind(nil, "scroll", seems); }
+}
+
+// A thing of each kind, so many of it, and whether it is made to be thrown or
+// shot.
+fun thing(key, count) {
+  var kind = items.KINDS[key];
+  var looks = items.CATEGORIES[kind.category].looks;
+  return [key = key, category = kind.category, seems = if looks == nil { nil } else { looks[0] }, count = count];
+}
+fun missile(key) { return items.KINDS[key].thrown != nil or items.KINDS[key].category == "ammo"; }
+
+// One arrow is seen as one, whichever way it lies, and a few are a bundle. All
+// else is what it is, a scroll with the name of a bolt too.
+fun testOneOfManyLiesAlone() {
+  every("kind", items.KINDS->keys(), fun(key) {
+    var turns = [=];
+    around(fun(x, y) {
+      var alone = forms.lies(thing(key, 1), x, y);
+      var many = forms.lies(thing(key, 2), x, y);
+      var one = thing(key, 2);
+      assert((alone[0] != many[0]) == missile(key) and many[0] == forms.kind(one.key, one.category, one.seems) and many[1] == 0, key);
+      turns[alone[1]] = true;
+    });
+    assert(#turns == if missile(key) { 4 } else { 1 }, "%(key) lies %(turns->keys())");
+  });
 }
 
 // A game with something of all there is about the hero: a wall whose every
@@ -203,6 +241,32 @@ fun testWhoFleesTrembles() {
   assert(places[0] != places[1] and moments.goes(20.05), "it stands still at %(places)");
   rat.fleeing = false;
   assert(poses.stands(rat)[0] == 5);
+}
+
+// Whoever strikes at one beside it draws back, throws itself at it and is back
+// on its cell; the blow is felt on the way. One that strikes from afar stays.
+fun testWhoStrikesLunges() {
+  var rat = [kind = "monster", id = 0, breed = "rat", x = 5, y = 7];
+  moments.forget();
+  moments.goes(30);
+  poses.sees([rat]);
+  assert(poses.hits(rat) == 0);
+  poses.strikes(rat, 5, 8);
+  var wait = poses.hits(rat);
+  var places = [];
+  for pose in range(voxel.ticks(forms.figure("rat", "strike"))) {
+    moments.goes(30.01 + pose * moments.POSE);
+    assert(poses.stands(rat)[0] == 5);
+    places->push(poses.stands(rat)[1]);
+  }
+  assert(places[0] < 7 and places[2] > 7.2 and places[2] < 8, "it goes %(places)");
+  assert(wait > 0 and wait < 3 * moments.POSE, "it is felt after %(wait)");
+  moments.goes(31);
+  assert(poses.stands(rat)[1] == 7 and poses.hits(rat) == 0);
+  poses.strikes(rat, 5, 11);
+  moments.goes(31.11);
+  assert(poses.stands(rat)[1] == 7, "it goes for one far away");
+  moments.goes(32);
 }
 
 // A step is made in poses of the walk, one foot after the other, and a blow
@@ -341,13 +405,13 @@ fun testAllThatFliesHasAModel() {
   for dy in range(-2, 3) {
     for dx in range(-2, 3) {
       every("bolt", items.BOLTS->keys(), fun(key) { assert(forms.flight([key = key], dx, dy).tail != nil); });
-      every("missile", for key, kind in items.KINDS { if kind.thrown != nil or kind.category == "ammo" { key } }, fun(key) {
-        var flight = forms.flight([key = key, category = items.KINDS[key].category], dx, dy);
-        assert(flight.model != nil and flight.tail == nil and flight.rise == 0, key);
+      every("kind", items.KINDS->keys(), fun(key) {
+        var one = thing(key, 1);
+        var flight = forms.flight(one, dx, dy);
+        assert(flight.tail == nil and (flight.model != forms.kind(one.key, one.category, one.seems)) == missile(key) and (flight.rise == 0) == missile(key), key);
       });
     }
   }
-  assert(forms.flight([key = "sword", category = "weapon"], 1, 0).model == forms.kind("sword", "weapon", nil));
 }
 
 // Everyone has a head to wear things on, and every condition shows: worn, on

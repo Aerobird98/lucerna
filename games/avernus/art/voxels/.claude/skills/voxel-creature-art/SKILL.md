@@ -38,8 +38,10 @@ A model seen elsewhere may be measured for its proportions, but it is never copi
   A second family may come as growth, rags or bone, in small patches.
 - Every top face is graded, lighter toward the front.
   A flat dark top and a big pale slab on the back both look wrong.
-- No light or shadow is painted, for the engine lights the model.
+- No light, shadow or outline is painted.
+  The engine lights the upper edges of what stands on the ground and lays a film of shade around it.
 - The far leg is darker than the near one, so the two read apart.
+- The hero has a family that no ground has: a green hood was lost in tall grass.
 
 ## Form
 
@@ -73,8 +75,14 @@ The difference must show from above and on the back, which is what the camera se
 - The idle breathes: the body lifts, the head dips, a hand or a tail sways.
 - The big mass moves first, what is beside it a pose later and the thin ends last.
 - In a walk the trunk leans and rises with the step by about 3 voxels, and opposite limbs go together.
-- A strike winds up back and high, lands far forward and low, and recovers.
-  The limb that strikes shows against the ground, not against the body.
+- A strike is drawn back, on its way, there, and back again in one or two poses.
+  The third pose is the one that hits, and `make.py` holds it for two ticks.
+- One pose to draw back is enough: with more, the wound is seen before the blow.
+- In the pose that hits, the body is stretched as far as it goes.
+  The game throws the figure at its foe meanwhile (`LUNGE` in `outputs/poses.nox`), so no model leaves its cell for it.
+- The limb that strikes shows against the ground, not against the body.
+- What glides leads with its head and hands, and its lower half and rags trail behind.
+- One with no limbs lies coiled at rest, and stretched out with a wave running to its tail when it moves.
 - A flyer has a second figure for the ground, for flight can be taken from it.
 - A creature that dies tips over in whole voxels and ends in a clean quarter turn.
   One with no legs spreads out flat (`MELTS`).

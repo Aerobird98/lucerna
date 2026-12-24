@@ -3,8 +3,8 @@
   python3 games/avernus/art/voxels/make.py [part of a name]      (all of them take about a minute)
 
 Every model is made by a rule, never by hand, and always the same, so git tells what a change to a rule changed. A tile is 32 by
-32 voxels and 44 high with the top of the floor at 12; everything else is a cell of 32 and stands on 0. One that only stands on
-a plain floor is written without it. How a file tells its frames is in docs/voxel.md."""
+32 voxels and 44 high with the top of the floor at 12: a ground fills it, and all else that lies on one is written alone.
+Everything else is a cell of 32 and stands on 0. How a file tells its frames is in docs/voxel.md."""
 
 import os
 import struct
@@ -40,10 +40,6 @@ class Shape:
     def key(self):
         parts = (self.occ, self.rgb * self.occ[..., None], self.wet, self.glow)
         return b"".join(np.ascontiguousarray(part).tobytes() for part in parts)
-
-    def above(self):
-        """What stands on the floor of a tile."""
-        return Shape(*(part[:, :, G:] for part in (self.occ, self.rgb, self.wet, self.glow)))
 
 
 def shape(body):
@@ -95,7 +91,7 @@ def write(name, frames, starts, order):
     shown = b"".join(number(m) + (table(_f=start) if moves else table()) for start, m in zip(starts, order))
     body += chunk(b"nSHP", number(3) + (table(_loop=1) if moves else table()) + number(len(order)) + shown)
     # What is in the air is a cloud where it is seen through, all else glass.
-    cloud = name.startswith("air/") and "blood" not in name and "fire" not in name
+    cloud = name.startswith("air/") and not any(solid in name for solid in ("blood", "fire", "blaze"))
     palette = np.zeros((256, 4), np.uint8)
     palette[:, 3] = 255
     for (r, g, b, wet, glow), i in colours.items():
@@ -138,17 +134,40 @@ def edge(beside, seed):
     return Shape(new.occ & other, new.rgb, new.wet, new.glow)
 
 
+def lights(seed):
+    """What gathers on a floor beside a torch, which is at the side toward x: moss, and small lights in the air."""
+    s = edge("wall", 0)
+    t = tiles.gleam(tiles.Tile(), seed)
+    s.occ, s.rgb[t.occ], s.glow = s.occ | t.occ, t.rgb[t.occ], s.glow | t.glow
+    return s
+
+
+def shore(seed, deep):
+    """The shallows along the side of a water toward x: laid over the water, a voxel over its face so that it is seen."""
+    build = lambda side: built(lambda s: tiles.water(s, deep), seed, {**all_round("water"), "+x": side}, 0.5)
+    new, old = build("floor"), build("water")
+    other = (new.rgb != old.rgb).any(-1) | (new.wet != old.wet)
+    return Shape(new.occ & other, new.rgb, new.wet, new.glow)
+
+
 def cut_low(sides):
     """A wall cut low, so that what is behind it shows. The cut has no pattern: its facing is a light rim along the open ground,
-    which draws the room's outline, and what it is filled with is dark, a voxel lower."""
+    which draws the room's outline, and what it is filled with is dark, a voxel lower. Of a pillar stands the foot and a stump of
+    the shaft, high enough to be known for one; its cut is stone, or it would be a well."""
     s = built(tiles.wall, 0, sides)
-    s.occ[:, :, G + 3 :] = False
+    alone = "wall" not in sides.values()
+    s.occ[:, :, G + (12 if alone else 3) :] = False
     far = {"+x": lambda x, y: N - 1 - x, "-x": lambda x, y: x, "+y": lambda x, y: N - 1 - y, "-y": lambda x, y: y}
     for x, y in np.ndindex(N, N):
         rim = any(sides[side] != "wall" and far[side](x, y) < 4 for side in SIDES)
+        if alone:
+            if s.occ[x, y, G + 11]:
+                d = np.hypot(x - 15.5, y - 15.5)
+                s.rgb[x, y, G + 11] = colour("crypt", 2.4 if d > 10.4 else 1.5 if d > 9.4 or d % 4 > 1 else 1.25)
+            continue
         if not rim:
             s.occ[x, y, G + 2] = False
-        s.rgb[x, y, G + 2 if rim else G + 1] = colour("slate", 1.8 if rim else 0.45)
+        s.rgb[x, y, G + 2 if rim else G + 1] = colour("crypt", 2.3 if rim else 0.5)
     return s
 
 
@@ -185,51 +204,87 @@ def fall(body, t, wearer=None, melts=False):
     return out
 
 
+def lying(s):
+    """What flies, on the floor: as low as its thickest part lets it lie, or a voxel lower."""
+    down = effects.Z - 2
+    for part in (s.occ, s.rgb):
+        part[:, :, : N - down] = part[:, :, down:]
+    s.occ[:, :, N - down :] = False
+    return s
+
+
 # ---- all there is
 
 
 def ground(add):
     """The tiles. The game turns a model to where its sides are."""
-    for i, seed in enumerate(SEEDS):
+    for seed, i in tiles.SEEDED.items():
         add("tiles/floor%d" % (i + 1), 1, lambda t, s=seed: built(tiles.floor, s))
     for i, seed in enumerate(SEEDS[:3]):
-        add("tiles/dampfloor%d" % (i + 1), 1, lambda t, s=seed: built(tiles.floor, s, None, 0.85))
-        for name, beside in (("water", "water"), ("deep", "water"), ("grass", "grass"), ("lowgrass", "grass")):
+        for name in ("water", "deep", "sward"):
             add(
                 "tiles/%s%d" % (name, i + 1),
                 ROUND,
-                lambda t, s=seed, n=name, b=beside: built(tiles.TILES[n], s, all_round(b), 0.5),
+                lambda t, s=seed, n=name: built(tiles.TILES[n], s, all_round("water"), 0.5),
             )
+        for name in ("grass", "lowgrass"):
+            add("tiles/%s%d" % (name, i + 1), ROUND, lambda t, s=seed, n=name: built(tiles.TILES[n], s))
     for i, seed in enumerate(SEEDS[:2]):
+        for deep in (False, True):  # the shallows of a water beside a shore
+            add(
+                "edges/%s%d" % ("shelf" if deep else "shore", i + 1),
+                ROUND,
+                lambda t, s=seed, d=deep: shore(s, d),
+            )
         for beside in ("wall", "water", "grass", "chasm"):
             add("edges/%s%d" % (beside, i + 1), ROUND, lambda t, s=seed, b=beside: edge(b, s))
-    # Walls by which of their sides look on open ground, and bridges by those they lead to: how many of a kind, and the sides.
+        add("edges/torch%d" % (i + 1), tiles.DRIFT, lambda t, i=i: lights(i))
+    # Walls by which of their sides look on open ground, bridges by those they lead to, and what goes on where more of it lies
+    # beside: how many walls of a kind, and the sides.
     forms = dict(
         none=(1, ""), one=(3, "+x"), two=(2, "+x+y"), across=(2, "+x-x"), three=(2, "+x-x+y"), all=(1, "+x-x+y-y")
     )
     for name, (many, open_) in forms.items():
-        at = {side: "floor" if side in open_ else "wall" for side in SIDES}
+        beside = lambda more, else_: {side: more if side in open_ else else_ for side in SIDES}
+        at = beside("floor", "wall")
         for i, seed in enumerate(SEEDS[:many]):
             add("tiles/wall-%s%d" % (name, i + 1), 1, lambda t, s=seed, at=at: built(tiles.wall, s, at, 0.3))
         if open_:
             add("tiles/dampwall-%s1" % name, 1, lambda t, at=at: built(tiles.wall, 5, at, 0.9))
         add("tiles/lowwall-%s1" % name, 1, lambda t, at=at: cut_low(at))
-        over = {side: "chasm" if what == "wall" else what for side, what in at.items()}
-        add("tiles/bridge-%s1" % name, 1, lambda t, at=over: built(tiles.TILES["bridge"], 0, at))
+        add("tiles/bridge-%s1" % name, 1, lambda t, at=beside("floor", "chasm"): built(tiles.TILES["bridge"], 0, at))
+        for kind, many in tiles.JOINED.items():
+            # (Only the walls behind it stand high enough for a web, and what need lead nowhere has a model of its own.)
+            for i in range(many) if (kind != "web" or name in ("one", "two")) and (open_ or kind == "stones") else ():
+                add(
+                    "tiles/%s-%s%d" % (kind, name, i + 1),
+                    tiles.SLOW if kind == "puddle" else ROUND,
+                    lambda t, k=kind, s=i, at=beside("more", "floor"): built(tiles.TILES[k], s, at),
+                )
     row = {"+x": "wall", "-x": "wall", "+y": "floor", "-y": "floor"}  # what stands in a wall that runs along x
     in_walls = ("torch", "door", "openDoor", "locked", "lowdoor", "lowopenDoor", "lowlocked")
     for name, build in tiles.TILES.items():
-        if name in ("floor", "water", "deep", "grass", "lowgrass", "bridge"):
+        if name in ("floor", "water", "deep", "sward", "grass", "lowgrass", "bridge", "stones"):
             continue  # they are above
-        sides = row if name in in_walls else all_round("water") if name == "stones" else None
-        add("tiles/" + name, ROUND, lambda t, b=build, at=sides: built(b, 0, at))
+        for i in range(tiles.MANY.get(name, 1)):
+            number = i + 1 if name in tiles.MANY else ""
+            add(
+                "tiles/%s%s" % (name, number),
+                tiles.SLOW if name in ("school", "puddle", "mist") else ROUND,
+                lambda t, b=build, s=i, at=row if name in in_walls else None: built(b, s, at),
+            )
+
+
+def blow(poses):
+    """A strike tick by tick: the pose in which it hits, the third, stays for two."""
+    return (*poses[:3], *poses[2:])
 
 
 def figures(add):
     """The creatures, and what the hero has on: laid over it, so it has the hero's poses."""
     for name, (figure, *sets) in BREEDS.items():
         idle = sets[0][0]
-        for what, poses in zip(("idle", "move", "strike"), sets):
+        for what, poses in zip(("idle", "move", "strike"), (*sets[:2], blow(sets[2]))):
             every = 1 if what != "idle" else 2 if name.endswith("eel") else 4  # ticks a pose
             add(
                 "creatures/%s-%s" % (name, what),
@@ -253,7 +308,12 @@ def figures(add):
     ):
         for key in keys:
             on = {place: key}
-            for what, poses in (("idle", hero.IDLE), ("move", hero.WALK), ("strike", hero.SLASH), ("shoot", hero.SHOT)):
+            for what, poses in (
+                ("idle", hero.IDLE),
+                ("move", hero.WALK),
+                ("strike", blow(hero.SLASH)),
+                ("shoot", hero.SHOT),
+            ):
                 if place == "weapon" and what == "shoot":
                     continue  # it is put away then
                 every = 4 if what == "idle" else 1
@@ -269,6 +329,8 @@ def things(add):
     """What is carried."""
     for name, build in items.THINGS.items():
         add("items/" + name, ROUND, lambda t, b=build: shape(b()))
+    for name, (form, *look) in effects.MISSILES.items():
+        add("items/%s-one" % name, 1, lambda t, f=form, l=look: lying(shape(effects.missile(f, 1, 0, *l))))
     for form, names in items.FLASKS.items():
         for name in names.split():
             add(
@@ -290,6 +352,7 @@ def sights(add):
     """What stands in the air of a cell or passes through it, lies spilled on it, or is worn by whoever is under a condition."""
     for i in range(2):
         add("air/fire%d" % (i + 1), 4, lambda t, i=i: shape(air.fire(i * 7)))
+        add("air/blaze%d" % (i + 1), 4, lambda t, i=i: shape(air.fire(i * 7, air.BLAZE)))
     for name in air.GASES:
         for i, volume in enumerate((2, 5, 8)):
             add("air/%s%d" % (name, i + 1), ROUND, lambda t, n=name, v=volume: shape(air.gas(n, v)))
@@ -326,17 +389,10 @@ def make(name):
     """Builds a model at every tick of its round, and writes the frames that differ."""
     ticks, build = MODELS[name]
     seen, frames, starts, order = {}, [], [], []
-    bare = False  # Whether it only stands on a plain floor.
     for t in range(ticks):
         tiles.FRAME = t
         tiles.CTX = tiles.Ctx(all_round("floor"), 0.0)
         s = build(t)
-        if name.startswith("tiles/") and "floor" not in name:
-            if t == 0:
-                plain = built(tiles.floor)
-                same = lambda a, b: np.array_equal(a[:, :, :G], b[:, :, :G])
-                bare = same(s.occ, plain.occ) and same(s.rgb * s.occ[..., None], plain.rgb * plain.occ[..., None])
-            s = s.above() if bare else s
         key = s.key()
         if key not in seen:
             seen[key] = len(frames)

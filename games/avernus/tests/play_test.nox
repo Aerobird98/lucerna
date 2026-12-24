@@ -787,3 +787,31 @@ fun testWhatConditionsEnd() {
   stats.afflict(hero, "brave", 5);
   assert(hero.accuracy > sure, "the brave have no surer hand");
 }
+
+// One of deep water goes under it again once nobody is near to bite, and
+// the frightened cannot bring themselves to strike.
+fun testAnEelDivesAndTheFrightenedFlinch() {
+  var game = play.unwatched(3, nil);
+  var up = eel(game, "eel");
+  up.submerged = false;
+  actions.Dive()->perform(game, up);
+  assert(up.submerged, "it stayed up");
+  up.submerged = false;
+  stats.afflict(up, "frightened", 5);
+  var hp = game.hero.hp;
+  actions.Attack(game.hero)->perform(game, up);
+  assert(game.hero.hp == hp and not up.submerged, "the frightened bit");
+}
+
+// A monster learns a move from another as the hero does: by seeing it made.
+fun testAMonsterSeesAnother() {
+  var game = play.unwatched(3, nil);
+  var one = eel(game, "eel");
+  one.submerged = false;
+  var other = monsters.Monster(monsters.BREEDS.rat, one.x + 1, one.y);
+  game.level->setTile(other.x, other.y, level.FLOOR);
+  game->add(other);
+  assert(senses.beholds(game, other, one), "one beside it is not seen");
+  other.asleep = true;
+  assert(not senses.beholds(game, other, one), "seen in its sleep");
+}

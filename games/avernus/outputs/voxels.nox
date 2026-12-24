@@ -7,6 +7,7 @@
 import math;
 import screen;
 import voxel;
+import outputs.beside;
 import outputs.eye;
 import outputs.forms;
 import outputs.happens;
@@ -29,7 +30,6 @@ def LIFT = 8;  // How many voxels one who floats is above the ground.
 
 var made = [nil];  // What the level was last laid of (see draw),
 var laid = 0;      // and how many models that took.
-var held = [=];    // On which cells is someone (forms.size), or an "item" alone.
 
 // A voxel is as many whole pixels as leave a dozen cells or so of the level
 // in sight across the picture, or as many more or fewer as the player chose
@@ -81,99 +81,6 @@ fun onLevel(world, x, y) {
 // A cell stands out in a colour.
 fun mark(world, x, y, color) { voxel.mark(x, y, color); }
 
-// The key of the tile known on a cell, nil for none.
-fun known(world, x, y) { return if x < 0 or y < 0 or x >= world.width or y >= world.height { nil } else { world->at("tile", x, y) }; }
-// Whether open ground is known on a cell, and whether it joins a wall.
-fun open(world, x, y) {
-  var key = known(world, x, y);
-  return key != nil and forms.kin(key) != "wall";
-}
-
-// Whether a cell lies beside water or grass, and so in the damp.
-fun damp(world, x, y) {
-  for side in forms.SIDES {
-    var key = known(world, x + side[0], y + side[1]);
-    if key != nil and forms.kin(key) in ["water", "grass"] { return true; }
-  }
-  return false;
-}
-
-// Whether a wall would hide open ground that is known.
-fun hides(world, x, y) { return open(world, x - 1, y) or open(world, x, y - 1) or open(world, x - 1, y - 1); }
-
-// A wall, turned so that its faces look on the open ground beside it, and
-// cut low where it stands before some.
-fun wall(world, x, y, look) {
-  var sides = for i, side in forms.SIDES { if open(world, x + side[0], y + side[1]) { i } };
-  var low = hides(world, x, y);
-  var key = known(world, x, y);
-  if key == "torch" and not low {
-    voxel.put(forms.tile(key, nil, x, y), x, y, UNDER, if 1 in sides { 0 } else { 3 }, look, x * 5 + y * 3);
-    return;
-  }
-  var form = forms.sided(if low { "lowwall" } else if damp(world, x, y) { "dampwall" } else { "wall" }, sides, x, y);
-  voxel.put(form[0], x, y, UNDER, form[1], look);
-}
-
-// Whether a bridge leads on to a cell; nil where nothing is known yet.
-fun leads(world, x, y) {
-  var key = known(world, x, y);
-  return if key == nil { nil } else { key != "chasm" and forms.kin(key) != "wall" };
-}
-// The sides a bridge leads to: an unknown one if the one across from it
-// does, or if none is known to.
-fun ways(world, x, y) {
-  var known = for side in forms.SIDES { [leads(world, x + side[0], y + side[1])] };
-  var lost = true;
-  for one in known { if one[0] { lost = false; } }
-  return for i, one in known { if one[0] or (one[0] == nil and (lost or known[(i + 2) % 4][0])) { i } };
-}
-
-// How what shuts a way is turned, in the wall it is of.
-fun across(world, x, y) { return if open(world, x - 1, y) or open(world, x + 1, y) { 1 } else { 0 }; }
-
-// A door is cut low as that is, and where someone or something is in it or
-// right behind it.
-fun door(world, key, x, y, look) {
-  var turn = across(world, x, y);
-  var low = if turn == 0 { hides(world, x - 1, y) and hides(world, x + 1, y) } else { hides(world, x, y - 1) and hides(world, x, y + 1) };
-  for at in [[x, y], [x - 1, y], [x, y - 1], [x - 1, y - 1]] { if held[at[1] * world.width + at[0]] != nil { low = true; } }
-  voxel.put(forms.tile(if low { forms.low(key, "someone") } else { key }, nil, x, y), x, y, UNDER, turn, look);
-}
-
-// The tile of a cell and what lies on it only to be seen.
-fun ground(world, x, y, look) {
-  var key = known(world, x, y);
-  if key == "chasm" { return; }
-  if key in ["wall", "secretDoor", "torch"] {
-    wall(world, x, y, look);
-    return;
-  }
-  if key in ["door", "openDoor", "locked"] {
-    door(world, key, x, y, look);
-    return;
-  }
-  if key == "bridge" {
-    var form = forms.sided(key, ways(world, x, y), x, y);
-    voxel.put(form[0], x, y, UNDER, form[1], look);
-    return;
-  }
-  var decor = world->at("decor", x, y);
-  if decor != nil { key = decor; }
-  var turn = if key == "barricade" { across(world, x, y) } else { 0 };
-  var on = held[y * world.width + x];
-  if on != nil { key = forms.low(key, on); }
-  if key == "floor" and damp(world, x, y) { key = "dampfloor"; }
-  var late = if forms.grows(key) { x + y \ 2 } else { 0 };
-  if not forms.grounded(key) { voxel.put(forms.tile("floor", nil, x, y), x, y, UNDER, 0, look); }
-  voxel.put(forms.tile(key, world->at("trap", x, y), x, y), x, y, if forms.grounded(key) { UNDER } else { 0 }, turn, look, late);
-  if forms.kin(key) != "floor" { return; }
-  for i, side in forms.SIDES {
-    var beside = known(world, x + side[0], y + side[1]);
-    if beside != nil and forms.kin(beside) != "floor" { voxel.put(forms.edge(forms.kin(beside), x, y), x, y, UNDER, i, look, late); }
-  }
-}
-
 // In what light someone shows: in the colour of a condition of its skin; one
 // struck blazes.
 fun light(one, struck) {
@@ -186,11 +93,11 @@ fun light(one, struck) {
 // Whoever is awake looks at the hero, or away from it when it flees; the
 // hero looks the way it last went or struck.
 fun thing(world, one) {
-  var key = known(world, one.x, one.y);
-  var on = held[one.y * world.width + one.x] or forms.size(one);
-  var rise = if key == nil { 0 } else { forms.rise(forms.low(key, on)) };
+  var rise = beside.rise(world, one);
   if one.kind == "item" {
-    voxel.put(forms.kind(one.key, one.category, one.seems), one.x, one.y, math.max(0, rise), 0, if one.seen { "lit" } else { "memory" });
+    // (In deep water it floats, as deep as one wades.)
+    var lies = forms.lies(one, one.x, one.y);
+    voxel.put(lies[0], one.x, one.y, math.max(forms.rise("water"), rise), lies[1], if one.seen { "lit" } else { "memory" });
     return;
   }
   // (Whoever is off the floor does not wade.)
@@ -232,11 +139,7 @@ fun lay(world) {
   var blood = world->layer("blood");
   var fire = world->layer("fire");
   var volume = world->layer("volume");
-  held = [=];
-  for one in world.things .. wounds.gone() {
-    var place = one.y * world.width + one.x;
-    if one.kind != "item" { held[place] = forms.size(one); } else if held[place] == nil { held[place] = "item"; }
-  }
+  beside.begin(world, world.things .. wounds.gone());
   // (Only what can be in the picture: however much is known, it costs the
   // same.)
   for cell in voxel.cells(world.width, world.height) {
@@ -244,12 +147,14 @@ fun lay(world) {
     var y = cell[1];
     if tile->get(x, y) == 0 or passing.hidden(x, y) { continue; }
     var sees = seen->get(x, y) == 1;
-    ground(world, x, y, if sees { "lit" } else { "memory" });
+    for one in beside.lies(world, x, y) { voxel.put(one[0], x, y, UNDER, one[1], if sees { "lit" } else { "memory" }, one[2]); }
     if not sees { continue; }
     // (Blood lies on whatever the tile is.)
     if blood->get(x, y) == 1 { voxel.stain(forms.blood(x, y), x, y, x * 3 + y); }
     if fire->get(x, y) == 1 {
-      voxel.put(forms.fire(x, y), x, y, 0, 0, "lit", x * 5 + y * 3);
+      var burns = 0;
+      for side in forms.SIDES { burns += fire->get(x + side[0], y + side[1]) or 0; }
+      voxel.put(if burns > 2 { forms.blaze(x, y) } else { forms.fire(x, y) }, x, y, 0, 0, "lit", x * 5 + y * 3);
     } else if world->at("gas", x, y) != nil {
       voxel.put(forms.gas(world->at("gas", x, y), volume->get(x, y)), x, y, 0, 0, "lit", x * 3 + y);
     }

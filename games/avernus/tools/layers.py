@@ -31,7 +31,7 @@ GAME_ITSELF = {"core", "languages"}
 AROUND = {"outputs", "inputs", "play"}
 TOP = {"main", "text"}
 PLAYERS = {"main", "text", "screens", "pointing", "words"}
-READERS = {"tiles", "voxels", "views", "eye", "forms", "looks", "happens", "moments", "poses", "wounds", "passing", "sights", "prose", "layout", "widgets", "side", "wording", "ui"}
+READERS = {"tiles", "voxels", "views", "eye", "forms", "beside", "looks", "happens", "moments", "poses", "wounds", "passing", "sights", "prose", "layout", "widgets", "side", "wording", "ui"}
 PLAIN = {"rules", "texts"}
 ALLOWED = {
     ("lights", "palette"): "the colours of the lights are content",
