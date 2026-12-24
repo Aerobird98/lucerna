@@ -12,6 +12,7 @@
 
 #include "../pack/pack.hpp"
 #include "../script/script.hpp"
+#include "../script/tape.hpp"
 #include "files.hpp"
 #include "modes.hpp"
 #include "options.hpp"

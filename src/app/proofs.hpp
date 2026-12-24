@@ -1,4 +1,4 @@
-// Where a game's black box and its proofs are kept (script/tape.hpp),
+// Where a game's black box and its proofs are kept (script/recorder.hpp),
 // for every mode that plays a game: the window and the words.
 #pragma once
 
@@ -7,7 +7,8 @@
 #include <string>
 
 #include "../script/script.hpp"
-#include "../script/tape.hpp"
+#include "../script/proof.hpp"
+#include "../script/recorder.hpp"
 #include "options.hpp"
 
 namespace lucerna {

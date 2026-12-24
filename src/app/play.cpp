@@ -22,6 +22,7 @@
 #include "../core/pad.hpp"
 #include "../core/pointer.hpp"
 #include "../pack/pack.hpp"
+#include "../script/monkey.hpp"
 #include "../script/script.hpp"
 #include "../script/tape.hpp"
 #include "audio.hpp"
