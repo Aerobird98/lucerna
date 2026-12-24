@@ -25,7 +25,8 @@ jobs:
         with:
           submodules: true
       # SDL3 is not packaged for this Ubuntu, so CMake builds it; these are
-      # the headers it needs for X11 and Wayland.
+      # the headers it needs for X11, Wayland and sound: what it does not
+      # find it leaves out.
       - name: Install SDL's build dependencies
         run: |
           # Only Ubuntu's own archive is needed; a third-party source of the
@@ -35,11 +36,11 @@ jobs:
           sudo apt-get install -y libx11-dev libxext-dev libxcursor-dev libxi-dev \
             libxrandr-dev libxss-dev libxtst-dev libxfixes-dev libxinerama-dev \
             libxkbcommon-dev libwayland-dev wayland-protocols libegl-dev libgl-dev \
-            libdrm-dev libgbm-dev libdecor-0-dev
+            libdrm-dev libgbm-dev libdecor-0-dev libasound2-dev libpulse-dev
       - uses: actions/cache@v4
         with:
           path: build/_deps
-          key: sdl3-ubuntu22-${{ hashFiles('CMakeLists.txt') }}
+          key: sdl3-ubuntu22-sound-${{ hashFiles('CMakeLists.txt') }}
       - run: cmake -B build
       - run: cmake --build build -j4
       # The tests, and then the game played by chance (tools/monkey.sh):
@@ -94,6 +95,10 @@ jobs:
       # none newer than this runner's.
       - name: Check what the program needs of the system
         run: |
+          # (It loads the libraries of sound by itself, where there are any.)
+          for library in libasound.so.2 libpulse.so.0; do
+            grep -q "$library" build/lucerna || { echo "lucerna cannot play sound: it knows no $library"; exit 1; }
+          done
           if ldd build/lucerna | grep -E 'libstdc\+\+|libgcc_s'; then
             echo "lucerna needs a library of the compiler"
             exit 1

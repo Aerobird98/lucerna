@@ -350,7 +350,8 @@ bool Painter::paint(const Scene &scene, int width, int height, int scale, long t
     frames.reserve(scene.things.size());
     for (const Placed &thing : scene.things) {
         // A memory does not move.
-        long at = thing.look == Look::kMemory ? 0 : thing.still >= 0 ? thing.still : tick - thing.late;
+        long at = thing.look == Look::kMemory ? 0 : thing.still >= 0 ? thing.still
+                                                                     : tick - thing.late;
         frames.push_back(scene.models[static_cast<std::size_t>(thing.model)].frameAt(at));
     }
     if (!changed && frames == frames_ && scene.marks == marks_) return false;
