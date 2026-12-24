@@ -10,6 +10,10 @@ What changed in Avernus after 0.199.0 is in [its own changelog](games/avernus/CH
 - The `voxel` module shows a level built of small cubes under the grid, from `.vox` models that move and in the level's light.
 - `--picture FILE.png` writes the last frame of a run as a picture.
 
+## 0.203.2 (2026-12-24)
+
+- What the window tells of, the pictures a screen is drawn with and the options of `rl` are each read in one place, and Nox is 0.103.2; nothing else changes.
+
 ## 0.200.15 (2026-12-23)
 
 - The text options of screen.open are read in one way, and a few repetitions and misplaced comments of Avernus are gone; the play is the same.

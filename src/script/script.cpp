@@ -129,14 +129,6 @@ Script::Script(Grid &grid) : grid_(grid) {
                    static_cast<std::uint64_t>(std::chrono::steady_clock::now().time_since_epoch().count()));
 }
 
-std::uint64_t Script::entropy() {
-    // SplitMix64: every number of the stream from the one before.
-    std::uint64_t z = (entropyNext_ += 0x9E3779B97F4A7C15ULL);
-    z = (z ^ (z >> 30)) * 0xBF58476D1CE4E5B9ULL;
-    z = (z ^ (z >> 27)) * 0x94D049BB133111EBULL;
-    return z ^ (z >> 31);
-}
-
 bool Script::read(const std::filesystem::path &path, std::string &out) const {
     return reader_ ? reader_(path, out) : readFile(path, out);
 }
@@ -145,45 +137,38 @@ Script::~Script() { close(); }
 
 Script &Script::of(NoxVM *vm) { return *static_cast<Script *>(nox_get_userdata(vm)); }
 
+// The text on top of the stack, taken off it.
+static std::string popText(NoxVM *vm) {
+    size_t length = 0;
+    const char *text = nox_to_string(vm, -1, &length);
+    std::string taken(text, length);
+    nox_pop(vm, 1);
+    return taken;
+}
+
 void Script::close() {
     if (vm_ == nullptr) return;
     releaseCallbacks();
     if (!coverage_.empty() && nox_profile_coverage(vm_, VMHooks::fileOf, nullptr)) {
-        writeCoverage();
+        std::ofstream out(coverage_, coverageWritten_ ? std::ios::app | std::ios::binary : std::ios::binary);
+        out << popText(vm_);
+        if (!out) std::cerr << "Cannot write " << coverage_.string() << '\n';
+        coverageWritten_ = true;
     }
     // The time of each line, for an editor to show beside the lines (Nox's
     // VS Code extension reads it): the last run's.
     if (profile_ && nox_profile_lines(vm_, VMHooks::fileOf, nullptr)) {
-        size_t length = 0;
-        const char *lines = nox_to_string(vm_, -1, &length);
         std::ofstream out("nox-profile.json", std::ios::binary);
-        out.write(lines, static_cast<std::streamsize>(length));
+        out << popText(vm_);
         if (!out) std::cerr << "Cannot write nox-profile.json\n";
-        nox_pop(vm_, 1);
     }
     if (nox_profile_stop(vm_, 0)) {
-        size_t length = 0;
-        const char *report = nox_to_string(vm_, -1, &length);
-        if (profile_) {
-            std::cerr << '\n';
-            std::cerr.write(report, static_cast<std::streamsize>(length));
-        }
-        nox_pop(vm_, 1);
+        std::string report = popText(vm_);
+        if (profile_) std::cerr << '\n' << report;
     }
     Recorder::scripts(nullptr);
     nox_free(vm_);
     vm_ = nullptr;
-}
-
-// Writes the coverage on top of the stack to coverage_, and pops it.
-void Script::writeCoverage() {
-    size_t length = 0;
-    const char *lines = nox_to_string(vm_, -1, &length);
-    std::ofstream out(coverage_, coverageWritten_ ? std::ios::app | std::ios::binary : std::ios::binary);
-    out.write(lines, static_cast<std::streamsize>(length));
-    if (!out) std::cerr << "Cannot write " << coverage_.string() << '\n';
-    coverageWritten_ = true;
-    nox_pop(vm_, 1);
 }
 
 void Script::setStepLimit(long steps) {

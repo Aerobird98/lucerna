@@ -418,112 +418,111 @@ class Run {
     // for; the built-in font if its own cannot be read, and no tiles if
     // they cannot.
     void apply(const ScreenConfig &config) {
-        std::optional<Font> font;
         std::string failure;
-        if (!config.font.empty()) {
-            font = loadFont(read_, config.font, failure);
-            if (!font) script_.fail(failure);
-        }
-        std::optional<Tileset> tiles;
-        if (!config.tiles.empty()) {
-            const Font &shown = font ? *font : builtin_;
-            tiles = loadTiles(read_, config.tiles, config.tileSize > 0 ? config.tileSize : shown.unit(), failure);
-            if (!tiles) {
-                script_.fail(failure);
-            } else if (!Atlas::fits(shown, *tiles)) {
-                script_.fail("Cannot use the tiles " + config.tiles + ": tiles of " + std::to_string(tiles->size()) +
-                             " pixels do not fit a font of " + std::to_string(shown.unit()) +
-                             " (one must be a whole multiple of the other)");
-                tiles.reset();
-            }
-        }
-        bool sheetFailed = false;
-        if (!config.sheet.empty()) {
-            std::optional<Sheet> sheet = loadSheet(read_, config.sheet, failure);
-            if (!sheet) {
-                script_.fail(failure);
-                sheetFailed = true;
-            } else {
-                font = std::move(sheet->font);
-                tiles = std::move(sheet->tiles);
-            }
-        }
-        fontFailed_ = (!config.font.empty() && !font) || (!config.tiles.empty() && !tiles) || sheetFailed;
-        view_.setFont(font ? std::move(*font) : builtin_);
-        view_.setTiles(std::move(tiles));
+        Sheet looks = loadLooks(read_, config, builtin_, failure);
+        fontFailed_ = !failure.empty();
+        if (fontFailed_) script_.fail(failure);
+        view_.setFont(std::move(looks.font));
+        view_.setTiles(std::move(looks.tiles));
         applyConfig(window_.window, config, view_.unit());
     }
 
     // What the system tells of since the last frame: of it, the game is
     // given what a player did; while a proof plays, that waits.
     void events(bool replaying) {
-        SDL_Renderer *renderer = window_.renderer;
         SDL_Event event;
         while (SDL_PollEvent(&event)) {
-            if (event.type == SDL_EVENT_QUIT) {
-                running_ = false;
-                closed_ = true;
-            } else if (event.type == SDL_EVENT_DID_ENTER_FOREGROUND) {
-                last_ = SDL_GetTicksNS();  // The time it was away is no frame's.
-            } else if (replaying) {
-                continue;
-            } else if (event.type == SDL_EVENT_WILL_ENTER_BACKGROUND || event.type == SDL_EVENT_TERMINATING) {
+            switch (event.type) {
+                case SDL_EVENT_QUIT:
+                    running_ = false;
+                    closed_ = true;
+                    break;
+                case SDL_EVENT_DID_ENTER_FOREGROUND:
+                    last_ = SDL_GetTicksNS();  // The time it was away is no frame's.
+                    break;
+                default:
+                    if (!replaying) played(event);
+            }
+        }
+    }
+    void played(SDL_Event &event) {
+        switch (event.type) {
+            case SDL_EVENT_WILL_ENTER_BACKGROUND:
+            case SDL_EVENT_TERMINATING:
                 // A phone may end a program it put away without a word:
                 // the game keeps what it must now.
                 if (!script_.failed()) give(tape::away());
-            } else if (event.type == SDL_EVENT_KEY_DOWN) {
-                if (event.key.key == SDLK_F5) {
-                    reload();
-                } else if (script_.failed()) {
-                    if (event.key.key == SDLK_ESCAPE || event.key.key == SDLK_AC_BACK) act("quit");
-                    if (event.key.key == SDLK_S) act("save");
-                } else if (!isModifier(event.key.key)) {
-                    give(tape::key(keyName(event.key)));
-                }
-            } else if (event.type == SDL_EVENT_KEYMAP_CHANGED) {
+                break;
+            case SDL_EVENT_KEY_DOWN:
+                keyDown(event.key);
+                break;
+            case SDL_EVENT_KEYMAP_CHANGED:
                 if (Keys now = keysLaidOut(); now != laid_) {
                     laid_ = now;
                     give(tape::keys(laid_));
                 }
-            } else if (event.type == SDL_EVENT_GAMEPAD_ADDED) {
+                break;
+            case SDL_EVENT_GAMEPAD_ADDED:
                 SDL_OpenGamepad(event.gdevice.which);
-            } else if (event.type == SDL_EVENT_GAMEPAD_REMOVED) {
+                break;
+            case SDL_EVENT_GAMEPAD_REMOVED:
                 if (SDL_Gamepad *gone = SDL_GetGamepadFromID(event.gdevice.which)) SDL_CloseGamepad(gone);
-            } else if (event.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN || event.type == SDL_EVENT_GAMEPAD_BUTTON_UP) {
+                break;
+            case SDL_EVENT_GAMEPAD_BUTTON_DOWN:
+            case SDL_EVENT_GAMEPAD_BUTTON_UP:
                 if (auto button = padButton(event.gbutton.button)) pressFrom(event.gbutton.which, pad_.button(*button, event.gbutton.down));
-            } else if (event.type == SDL_EVENT_GAMEPAD_AXIS_MOTION) {
+                break;
+            case SDL_EVENT_GAMEPAD_AXIS_MOTION:
                 if (auto axis = padAxis(event.gaxis.axis)) pressFrom(event.gaxis.which, pad_.axis(*axis, event.gaxis.value / 32767.0));
-            } else if (event.type == SDL_EVENT_MOUSE_MOTION) {
-                SDL_ConvertEventToRenderCoordinates(renderer, &event);
+                break;
+            case SDL_EVENT_MOUSE_MOTION:
+                SDL_ConvertEventToRenderCoordinates(window_.renderer, &event);
                 send(pointer_.move(view_.cellAt(event.motion.x, event.motion.y)));
-            } else if (event.type == SDL_EVENT_WINDOW_MOUSE_LEAVE) {
+                break;
+            case SDL_EVENT_WINDOW_MOUSE_LEAVE:
                 send(pointer_.move(std::nullopt));
-            } else if (event.type == SDL_EVENT_MOUSE_BUTTON_DOWN || event.type == SDL_EVENT_MOUSE_BUTTON_UP) {
-                SDL_ConvertEventToRenderCoordinates(renderer, &event);
-                auto cell = view_.cellAt(event.button.x, event.button.y);
-                const char *button = event.button.button == SDL_BUTTON_LEFT     ? "left"
-                                     : event.button.button == SDL_BUTTON_RIGHT  ? "right"
-                                     : event.button.button == SDL_BUTTON_MIDDLE ? "middle"
-                                                                                : nullptr;
-                // A finger is a left button that is gone once it is up.
-                bool finger = event.button.which == SDL_TOUCH_MOUSEID;
-                if (finger) display_.touch = true;
-                if (script_.failed()) {
-                    // The error screen's buttons, on letting go.
-                    if (cell && event.type == SDL_EVENT_MOUSE_BUTTON_UP) {
-                        for (const ErrorButton &b : buttons_) {
-                            bool on = cell->first >= b.from && cell->first < b.to && cell->second >= b.top && cell->second < b.bottom;
-                            if (on) {
-                                act(b.action);
-                                break;
-                            }
-                        }
-                    }
-                } else if (button != nullptr && event.type == SDL_EVENT_MOUSE_BUTTON_DOWN) {
-                    send(pointer_.down(cell, button));
-                } else if (button != nullptr) {
-                    send(pointer_.up(cell, button, finger));
-                }
+                break;
+            case SDL_EVENT_MOUSE_BUTTON_DOWN:
+            case SDL_EVENT_MOUSE_BUTTON_UP:
+                SDL_ConvertEventToRenderCoordinates(window_.renderer, &event);
+                mouseButton(event.button);
+                break;
+            default:
+                break;
+        }
+    }
+    void keyDown(const SDL_KeyboardEvent &key) {
+        if (key.key == SDLK_F5) {
+            reload();
+        } else if (script_.failed()) {
+            if (key.key == SDLK_ESCAPE || key.key == SDLK_AC_BACK) act("quit");
+            if (key.key == SDLK_S) act("save");
+        } else if (!isModifier(key.key)) {
+            give(tape::key(keyName(key)));
+        }
+    }
+    void mouseButton(const SDL_MouseButtonEvent &mouse) {
+        auto cell = view_.cellAt(mouse.x, mouse.y);
+        // A finger is a left button that is gone once it is up.
+        bool finger = mouse.which == SDL_TOUCH_MOUSEID;
+        if (finger) display_.touch = true;
+        if (script_.failed()) {
+            if (cell && !mouse.down) letGoOnError(cell->first, cell->second);
+            return;
+        }
+        const char *button = mouse.button == SDL_BUTTON_LEFT     ? "left"
+                             : mouse.button == SDL_BUTTON_RIGHT  ? "right"
+                             : mouse.button == SDL_BUTTON_MIDDLE ? "middle"
+                                                                 : nullptr;
+        if (button == nullptr) return;
+        send(mouse.down ? pointer_.down(cell, button) : pointer_.up(cell, button, finger));
+    }
+    // The error screen's buttons answer on letting go.
+    void letGoOnError(int x, int y) {
+        for (const ErrorButton &b : buttons_) {
+            if (x >= b.from && x < b.to && y >= b.top && y < b.bottom) {
+                act(b.action);
+                return;
             }
         }
     }
