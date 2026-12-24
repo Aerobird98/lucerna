@@ -272,10 +272,9 @@ static void testLetters() {
 // A script that fails is still asked to close, as a game saves what led
 // to its error; the first error stands, the close's is told only.
 static void testFailedCloses() {
-    std::string main =
-        "import screen;\nvar times = 0;\n"
-        "screen.run([key = fun(name) { error(\"first\"); },\n"
-        "            close = fun() { times += 1; if times > 1 { error(\"second\"); } return [times = times]; }]);\n";
+    std::string main = "import screen;\nvar times = 0;\n"
+                       "screen.run([key = fun(name) { error(\"first\"); },\n"
+                       "            close = fun() { times += 1; if times > 1 { error(\"second\"); } return [times = times]; }]);\n";
     Grid grid;
     Script script(grid);
     script.setEcho(false);
@@ -295,10 +294,9 @@ static void testFailedCloses() {
 // A game tells its monkey what a player could do: keys, and cells to
 // click; the monkey does one of those half the time.
 static void testMonkeyOffers() {
-    std::string main =
-        "import screen;\nvar wrong = false;\n"
-        "screen.run([monkey = fun() { return if wrong { [true] } else { [\"a\", [3, 4]] }; },\n"
-        "            key = fun(name) { wrong = true; }]);\n";
+    std::string main = "import screen;\nvar wrong = false;\n"
+                       "screen.run([monkey = fun() { return if wrong { [true] } else { [\"a\", [3, 4]] }; },\n"
+                       "            key = fun(name) { wrong = true; }]);\n";
     Grid grid;
     Script script(grid);
     script.setEcho(false);
@@ -656,9 +654,8 @@ static void testTerminal() {
         script.setEcho(false);
         script.setReader([](const std::filesystem::path &path, std::string &out) {
             if (path != "main.nox") return false;
-            out =
-                "import terminal;\nterminal.say(\"a\");\nterminal.say(\"b\", \"red\");\n"
-                "terminal.say(\"c\", \"none such\");\nterminal.say(\"d\", nil);\n";
+            out = "import terminal;\nterminal.say(\"a\");\nterminal.say(\"b\", \"red\");\n"
+                  "terminal.say(\"c\", \"none such\");\nterminal.say(\"d\", nil);\n";
             return true;
         });
         static std::string said;
@@ -852,12 +849,11 @@ static void testTape() {
     // Found by the fuzzer (tests/fuzz): what is read is written back the
     // same, and a run of frames too long for memory is refused.
     {
-        std::optional<Proof> odd = Proof::read(
-            "lucerna proof 1\ntape\nkey a\r\r\nframe 0.1 x167 x1\nframe 1 x3abc\n"
-            "frame 1 x\nframe 1 x\nframe 0.5 x2\nframe 7\r x1\n",
-            why);
+        std::optional<Proof> odd = Proof::read("lucerna proof 1\ntape\nkey a\r\r\nframe 0.1 x167 x1\nframe 1 x3abc\n"
+                                               "frame 1 x\nframe 1 x\nframe 0.5 x2\nframe 7\r x1\n",
+                                               why);
         CHECK(odd && odd->tape == std::vector<std::string>({"key a", "frame 0.1 x167 x1", "frame 1 x3abc", "frame 1 x",
-                                                            "frame 1 x", "frame 0.5", "frame 0.5", "frame 7"}));
+                                                             "frame 1 x", "frame 0.5", "frame 0.5", "frame 7"}));
         std::optional<Proof> again = odd ? Proof::read(odd->write(), why) : std::nullopt;
         CHECK(again && odd && again->tape == odd->tape);
         CHECK(!Proof::read("lucerna proof 1\ntape\nframe 0.1 x999999999\n", why) && why.find("longer") != std::string::npos);
