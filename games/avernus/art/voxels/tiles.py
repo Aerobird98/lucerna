@@ -1514,7 +1514,7 @@ def dome(t, cx, cy, z0, r, hgt, tone, fam, glow=False, light=1.0, cut=lambda x, 
 def grass(seed=0, low=False):
     """Tall grass in a few tufts of unequal size, with the ground bare between them and along the seams. No stalk is higher than it
     stands from the two far sides of its tile: so it never hides the seam behind it, and one can count the tiles in a meadow. The
-    gust crosses it with FRAME."""
+    gust crosses it with FRAME. Trodden it is low and pale, so that whoever stands in it shows."""
     t = Tile(seed)
     way = {0: 0, 11: 1, 23: 2}[seed]
     tufts = (
@@ -1532,8 +1532,8 @@ def grass(seed=0, low=False):
             r,
             max(2, hgt // 3) if low else hgt,
             "moss",
-            0.6,
-            2.6 + q(5) * 0.5,
+            1.9 if low else 0.6,
+            2.7 if low else 2.6 + q(5) * 0.5,
             seed + i,
             lean,
             2 if low else 3,
@@ -1913,8 +1913,8 @@ def stones(seed=0):
 
 
 def scorch(seed=0):
-    """What burned: the stone blackened in a patch that runs on to every side where more of it did. One thing alone leaves a low
-    heap of ash with embers in it and two charred sticks; of a field that burned the stubs of its tufts are left."""
+    """What burned: the stone blackened in a patch that runs on to every side where more of it did, with charred stubs in it. Of a
+    field they stand where its tufts did; one thing alone has a heap of pale ash among them, and an ember in that."""
     t = Tile(seed)
     alone = not any(map(goes, SIDES))
     for x in range(N):
@@ -1923,26 +1923,16 @@ def scorch(seed=0):
             deep += h(x // 2 + seed, y // 2, 88) * 5
             if deep > 0:
                 e = edge(x, y)
-                tone = (
-                    1.5
-                    - 0.1 * min(deep, 8.5)
-                    + patches(x, y, seed, 12) * 0.6
-                    + (-0.4 if e == 0 else 0.35 if e == 1 else 0)
-                )
-                t.put(x, y, G - 1 - (e == 0), tone, "loam", 0)
+                tone = 1.5 - 0.1 * min(deep, 8.5) + patches(x, y, seed, 12) * 0.6
+                t.put(x, y, G - 1 - (e == 0), tone - 0.4 * (e == 0) + 0.35 * (e == 1), "loam", 0)
+    stubs = (((20, 18), (9, 23), (24, 7)), ((21, 23), (11, 12), (26, 11)))[seed]
     if alone:
-        dome(t, 16, 15, 0, 4.2, 2, 0.7, "slate", light=0.6)
-        for a, b, long_, along in ((8, 11, 8, 0), (20, 14, 9, 1)):
-            for q in range(long_):
-                for d in (0, 1):
-                    x, y = (a + q, b + d) if along == seed else (a + d, b + q)
-                    t.put(x, y, G, 0.4 + 0.5 * (q in (0, long_ - 1)) + 0.2 * d, "slate", 0.05)
-        for x, y, k in ((17, 15, 0), (14, 17, 2)):
-            t.put(x, y, G + 1, 2.0 if beat(2, k) % 2 else 1.4, "rust", 0, True)
-        return t
-    for i, (cx, cy) in enumerate((((20, 18), (9, 23), (24, 7)), ((21, 23), (11, 12), (26, 11)))[seed]):
-        for k, (dx, dy) in enumerate(((0, 0), (3, -1), (-2, 3), (-3, -2), (1, 4))[: 5 - i]):
-            if spread(cx + dx, cy + dy, seed) > 3:
+        dome(t, 15, 15, 0, 4.2, 2, 1.7, "slate", light=0.5)
+        t.put(16 - 3 * seed, 15, G + 1, 2.2 if beat(2) % 2 else 1.5, "rust", 0, True)
+        stubs = (((21, 10), (8, 19), (20, 22)), ((10, 9), (22, 17), (12, 23)))[seed]
+    for i, (cx, cy) in enumerate(stubs):
+        for k, (dx, dy) in enumerate(((0, 0), (3, -1), (-2, 3), (-3, -2), (1, 4))[: 5 - i - 2 * alone]):
+            if alone or spread(cx + dx, cy + dy, seed) > 3:
                 for x, y, z in np.ndindex(2, 2, (4, 2, 1, 3, 2)[k] - i // 2):
                     t.put(cx + dx + x, cy + dy + y, G + z, 0.5 + 0.35 * z, "slate", 0.05)
     return t

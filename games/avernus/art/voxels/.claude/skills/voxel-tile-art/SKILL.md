@@ -102,7 +102,7 @@ Age is a form placed by a rule, never a voxel by chance:
 - Whoever or whatever is on a tile is seen (`voxels_test.nox` counts it).
 - An altar or a table keeps its middle empty.
 - What would hide someone is made a second time, cut low: a door, a barrel, a chair, a cage.
-- Grass does not vanish under a foot: it is the same tufts, trodden outward.
+- Grass does not vanish under a foot: it is the same tufts, trodden outward, and paler, so that who stands in it shows.
 - What is spilled is never a second version of the tile.
   A flat stain is laid over whatever is there, by [`voxel.stain`](../../../../../../../docs/voxel.md).
 
