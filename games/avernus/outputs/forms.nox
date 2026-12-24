@@ -142,9 +142,9 @@ fun flight(item, dx, dy) {
 // that runs out ("splash", "trap", "howl", "alarm").
 fun air(name) { return model("air/%(name)"); }
 
-// Whether someone has a condition.
+// Whether someone is known to have a condition (of one only felt nothing is).
 fun has(one, key) {
-  for condition in one.conditions { if condition.key == key { return true; } }
+  for condition in one.conditions or [] { if condition.key == key { return true; } }
   return false;
 }
 // Whose figure someone has: that of its breed, or another for a bat that is

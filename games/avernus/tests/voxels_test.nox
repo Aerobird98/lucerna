@@ -141,6 +141,8 @@ fun testALevelShows() {
   var world = percept.Percept(g.level.width, g.level.height)->update(g);
   world->layer("fire")->set(hero.x + 1, hero.y, 1);
   world->layer("blood")->set(hero.x, hero.y + 1, 1);
+  // One only felt from afar, as the telepathic know it.
+  world->add([x = hero.x + 2, y = hero.y, kind = "monster", breed = "bat", asleep = false, seen = false]);
   var eye = world.facts.hero;
   for changed in range(2) {
     voxels.draw(world, 10, 0, 60, 34, 0);
