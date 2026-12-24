@@ -8,6 +8,10 @@ What changed up to 0.199.0 is in [Lucerna's changelog](../../CHANGELOG.md).
 
 - The level can be shown built of voxels instead of signs, chosen in the menu or with F6: an experiment beside the tile view.
 
+## 0.203.1 (2026-12-24)
+
+- The rules, the screens and the text mode are simpler inside: each effect, move, screen and value typed has one place; the play is the same.
+
 ## 0.203.0 (2026-12-24)
 
 - A potion of might strengthens whoever drinks it for a while, and weakness and it end each other.

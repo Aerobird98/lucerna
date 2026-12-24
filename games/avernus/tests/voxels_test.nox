@@ -1,9 +1,14 @@
 // Whatever the content names has a model in the voxel view (forms.nox): a
 // thing added to the content with none fails here. All that is missing is
 // told at once, for whoever makes the models.
-import math;
+import screen;
 import inputs.bindings;
+import play.pointing;
+import play.screens;
+import play.session;
 import outputs.forms;
+import outputs.layout;
+import outputs.sights;
 import outputs.voxels;
 import outputs.poses;
 import outputs.views;
@@ -105,12 +110,6 @@ fun testALevelShows() {
     assert(at[0] == 40 and at[1] == 17, "the hero shows at %(at)");
     var cell = voxels.onLevel(world, at[0], at[1]);
     assert(cell.x == eye.x and cell.y == eye.y, "and %(cell) is there");
-    // A step on the screen goes that way on it, whichever of the eight.
-    for command, step in bindings.WAYS {
-      var to = voxels.way(step[0], step[1]);
-      var there = voxels.shown(world, eye.x + to[0], eye.y + to[1]);
-      assert(math.sign(there[0] - at[0]) == step[0] and math.sign(there[1] - at[1]) == step[1], "%(command) goes to %(there) from %(at)");
-    }
     voxels.mark(world, eye.x, eye.y, "#ff0000");
     // Outside the picture no cell shows, and the last on the way is within.
     assert(voxels.shown(world, eye.x + 40, eye.y) == nil and voxels.onLevel(world, 5, 5) == nil);
@@ -159,6 +158,38 @@ fun testStepsAndBlowsAreMadeInPoses() {
   hero.x += 5;
   world.changes += 1;
   assert(drawn(0)[0] == model("idle"));
+}
+
+// How a level looks has no say in how it is played: a press asks the game
+// for the same, and moves the cursor the same way, in both views.
+fun testAPressDoesTheSameInBothViews() {
+  var frame = layout.lay("keys", 80, 34);
+  screen.open([cols = frame.cols, rows = frame.rows]);
+  var asked = [];
+  for view in ["tiles", "voxels"] {
+    settings.set("view", view);
+    var played = session.Session();
+    played->begin(7);
+    screens.begin(played, sights.Sights(played->place()), [=], false);
+    var at = played->place().facts.hero;
+    var all = [];
+    for name, key in bindings.DEFAULTS.keys.ways {
+      for press in [key, "shift+%(key)"] {
+        screens.show(nil);
+        screens.draw(0, nil);
+        screens.key(press);
+        for command in played->place()->take() { all->push("%(name) %(command.name) %(command.values)"); }
+      }
+      screens.show(pointing.look(played, at.x, at.y));
+      screens.key(key);
+      screens.draw(0, nil);
+      all->push("%(name) looks %(screens.front().x - at.x) %(screens.front().y - at.y)");
+    }
+    asked->push(all);
+  }
+  settings.set("view", nil);
+  assert(#asked[0] == 26, "%(#asked[0]) presses: %(asked[0])");
+  assert(asked[0]->join() == asked[1]->join(), "in tiles %(asked[0]), in voxels %(asked[1])");
 }
 
 // The two views answer the same calls, and the one chosen is the one used.

@@ -459,6 +459,7 @@ fun testACellIsSaidByAWayAndItsSteps() {
 fun testAWayIsTypedAsItIsSaid() {
   var made = room();
   made.level->setTile(made.hero.x, made.hero.y - 3, level.WALL);
+  made.level->setTile(made.hero.x - 1, made.hero.y + 1, level.WALL);
   made->look();
   var table = Table(made);
   var hero = table.game.hero;
@@ -468,6 +469,9 @@ fun testAWayIsTypedAsItIsSaid() {
   assert(sent[0].name == "travel" and "%(sent[0].values)" == "%([hero.x + 2, hero.y])" and "%(sent[1].values)" == "%(sent[0].values)", "the steps are no walk that far: %(sent)");
   var far = table.told->ask("north 9");
   assert(far == "The way is free only 2 north." and #table.known.world->take() == 0, "a walk farther than the way is free was taken: %(far)");
+  // One that is shut is no walk at all.
+  var shut = table.told->ask("sw 2");
+  assert(shut == texts.fill("prose.noStep", [way = texts.get("prose.way.sw"), steps = 0]) and #table.known.world->take() == 0, "a shut way was walked: %(shut)");
   texts.use("hu");
   var said = table.told->ask("eszak 9");
   texts.use("en");

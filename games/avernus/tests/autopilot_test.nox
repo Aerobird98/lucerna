@@ -1,6 +1,7 @@
 // What the autopilot that plays does when it is badly hurt
 // (autopilot.nox).
 import core.play;
+import core.choices;
 import core.items;
 import core.actions;
 import core.autopilot;
@@ -59,7 +60,7 @@ fun testWhatMakesOneStrongerIsForAFight() {
   hero.backpack->push(potion);
   hero.lore->learn("haste");
   hero.hp = hero.maxHp;
-  assert(items.booster(hero) == potion, "haste is of no use in a fight");
+  assert(choices.booster(hero) == potion, "haste is of no use in a fight");
   var action = autopilot.Auto()->next(game);
   assert(not (action is actions.Use), "a hero that is whole drinks it");
   hero.hp = hero.maxHp \ 2;
@@ -72,10 +73,10 @@ fun testAnUnknownWandIsForAnEnemy() {
   hero.hp = hero.maxHp;
   hero.backpack->push(items.Item("polywand"));
   hero.backpack[0].charges = 3;
-  for n in range(200) { assert(items.gamble(hero, false, true, rl.rng(n)) == nil, "it is tried on the air"); }
-  assert(items.untried(hero) == hero.backpack[0], "it is not tried on an enemy");
+  for n in range(200) { assert(choices.gamble(hero, false, true, rl.rng(n)) == nil, "it is tried on the air"); }
+  assert(choices.untried(hero) == hero.backpack[0], "it is not tried on an enemy");
   hero.lore->learn("polywand");
-  assert(items.untried(hero) == nil, "it is tried again once known");
+  assert(choices.untried(hero) == nil, "it is tried again once known");
 }
 
 // On the levels that have a barricade, with nobody about: the hero has

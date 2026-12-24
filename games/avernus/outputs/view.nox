@@ -58,8 +58,6 @@ fun within(world, x, y) {
   var from = camera(world);
   return [x = math.max(from.x, math.min(from.x + FRAME.width - 1, x)), y = math.max(from.y, math.min(from.y + FRAME.height - 1, y))];
 }
-// The step on the level that is a step (dx, dy) on the screen: the same.
-fun way(dx, dy) { return [dx, dy]; }
 // Someone does something: here the sights alone show it.
 fun acts(one, x, y) {}
 // A cell stands out in a colour behind what is on it.
@@ -165,4 +163,4 @@ fun draw(world, left, top, width, height, time) {
   screen.shade(left, top, width, height, [red = world->layer("red"), green = world->layer("green"), blue = world->layer("blue")], from.x, from.y, seen, DARK);
 }
 
-return [fit = fit, draw = draw, shown = shown, onLevel = onLevel, within = within, way = way, acts = acts, mark = mark];
+return [fit = fit, draw = draw, shown = shown, onLevel = onLevel, within = within, acts = acts, mark = mark];

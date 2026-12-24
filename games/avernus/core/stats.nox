@@ -163,7 +163,7 @@ class Actor is turn.Actor {
   // it has it for good.
   fun left(self, key) {
     for condition in self.conditions {
-      if condition.key == key { return if condition.turns == nil { math.inf } else { condition.turns }; }
+      if condition.key == key { return condition.turns or math.inf; }
     }
     return 0;
   }
@@ -222,7 +222,7 @@ fun refresh(actor) {
   actor.speed = base.speed;
   actor.curiosity = base.curiosity;
   for stat, value in DEFAULTS {
-    actor[stat] = if base[stat] != nil { base[stat] } else { value };
+    actor[stat] = base[stat] or value;
   }
   var all = for condition in actor.conditions { condition.kind.mods };
   for item in [actor.weapon, actor.armour] .. actor.rings {

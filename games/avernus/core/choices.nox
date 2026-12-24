@@ -1,0 +1,177 @@
+// What a sensible actor does with the things it has: which it uses, and
+// when. The pilot that plays asks this for the hero, and so do the
+// monsters: one rule for all, of what each knows itself (its Lore). What
+// a thing is and does is in items.nox.
+import core.items;
+import core.rules;
+
+// Whether an actor knows what a thing does, and there is something left
+// in it to do it with.
+fun ready(actor, item) { return actor.lore->knows(item.key) and items.charged(item); }
+
+// Whether a thing is better than an actor's own in its place, or there
+// is none there. worth: how good one is (items.worth, ...).
+fun better(actor, item, own, worth) { return own == nil or worth(item, actor.strength) > worth(own, actor.strength); }
+
+// What a use of a thing by an actor works on: the weapon or armour to
+// enchant, or an item of the backpack to identify: a potion, scroll or
+// ring first, then a weapon or armour, those in use last. nil for others.
+fun target(actor, scroll) {
+  match scroll.key {
+    "enchanting" { return actor.weapon or actor.armour; }
+    "identify" {
+      var unknown = for item in actor.backpack { if item != scroll and not item->known(actor.lore) { item } };
+      return items.first(unknown, fun(item) { return items.tried(item.kind); }) or items.first(unknown, fun(item) { return not items.inUse(actor, item); }) or items.first(unknown);
+    }
+  }
+  return nil;
+}
+
+// When a thing of a category is used with no enemy to think of (see
+// choose): each a fun(actor, item).
+def WANTS = [
+  // What heals, when it is needed (and not while it is at work already).
+  potion = fun(actor, item) {
+    return item.kind.heals and not actor->under(item.kind.gives) and ready(actor, item) and actor.hp * rules.pilot.healAt <= actor.maxHp;
+  },
+  // Eaten when none of it would be wasted.
+  food = fun(actor, item) { return actor.hp + rules.items.meat.heal <= actor.maxHp; },
+  // What shoots has its own place, and the best goes there. (What is made
+  // to be thrown stays in the pack.)
+  weapon = fun(actor, item) {
+    if item.kind.shoots != nil { return item != actor.ranged and better(actor, item, actor.ranged, items.shotWorth); }
+    return item.kind.thrown == nil and better(actor, item, actor.weapon, items.worth);
+  },
+  // Something to shoot goes in the quiver when what is there is gone, or
+  // does not fit what the actor shoots with.
+  ammo = fun(actor, item) {
+    return actor.ranged != nil and items.fits(item, actor.ranged) and items.loaded(actor) == nil;
+  },
+  armour = fun(actor, item) { return better(actor, item, actor.armour, items.armourOf); },
+  // A cursed ring comes off; a good one goes on while a finger is free.
+  ring = fun(actor, item) {
+    if not item->known(actor.lore) { return false; }
+    return if item in actor.rings { item.enchant < 0 } else { item.enchant > 0 and #actor.rings < rules.load.rings };
+  },
+  // One of identify when there is something to learn about, one of
+  // recharging when a staff is spent.
+  scroll = fun(actor, item) {
+    if not ready(actor, item) { return false; }
+    return match item.key {
+      "identify" { target(actor, item) != nil }
+      "recharging" { items.first(actor.backpack, fun(other) { return not items.charged(other); }) != nil }
+    } else { false };
+  }
+];
+
+// What a sensible actor does with its backpack, if anything: it drinks a
+// potion it knows heals when badly hurt, takes up a better weapon or
+// armour, readies what it can shoot with and something to shoot, puts on
+// a good ring and takes off a cursed one, and reads a scroll of identify
+// when it has something to learn about.
+// Gives the item to use (see target for what on), or nil.
+fun choose(actor) {
+  return items.first(actor.backpack, fun(item) {
+    var wants = WANTS[item.kind.category];
+    return wants != nil and wants(actor, item);
+  });
+}
+
+// Which of the things to choose from an actor would have, as of a vault:
+// a weapon or an armour better than its own first, then a ring, then the
+// first of the others.
+fun prize(actor, choices) {
+  var values = rules.pilot.prize;
+  var best = nil;
+  var most = 0;
+  for item in choices {
+    var value = match item.kind.category {
+      "weapon" { if better(actor, item, actor.weapon, items.worth) { values.better } else { values.worse } }
+      "armour" { if better(actor, item, actor.armour, items.armourOf) { values.better } else { values.worse } }
+      "ring" { values.ring }
+    } else { values.other };
+    if value > most {
+      most = value;
+      best = item;
+    }
+  }
+  return best;
+}
+
+// What an actor that runs may get away with (a kind's `away`), of what it
+// knows and can use now, the best first. How each is used is
+// tactics.slip's.
+fun getaways(actor) {
+  var all = for item in actor.backpack { if item.kind.away != nil and ready(actor, item) { item } };
+  all->sort(fun(a, b) { return a.kind.away > b.kind.away; });
+  return all;
+}
+
+// What an actor knows it had best use at once (a kind's `once`), or nil.
+fun timely(actor) { return items.first(actor.backpack, fun(item) { return item.kind.once and ready(actor, item); }); }
+
+// What makes an actor stronger for a fight (a kind's `fights`), if it
+// knows it has such a thing and is not under it already; or nil.
+fun booster(actor) {
+  return items.first(actor.backpack, fun(item) { return item.kind.fights and ready(actor, item) and not actor->under(item.kind.gives); });
+}
+
+// What an actor knows it has to set something afar alight with, or nil: a
+// potion of fire, or what casts it.
+fun kindler(actor) {
+  return items.first(actor.backpack, fun(item) {
+    var bolt = items.boltOf(item);
+    return ready(actor, item) and if bolt != nil { bolt.fire and not item.kind.around } else { item.kind.category == "potion" and item.kind.fire };
+  });
+}
+
+// A staff or a wand a curious actor does not know yet: tried on an enemy,
+// not on the air.
+fun untried(actor) {
+  if actor.curiosity <= 0 { return nil; }
+  return items.first(actor.backpack, fun(item) { return items.charges(item.kind) and items.charged(item) and not actor.lore->knows(item.key); });
+}
+
+// What does harm to an enemy afar, as an actor knows: what it may throw or
+// cast at one.
+fun harmful(actor) { return for item in actor.backpack { if item.kind.harmful and ready(actor, item) { item } }; }
+
+// What an actor would throw or cast at an enemy, if anything: what it
+// knows does harm, else a weapon made to be thrown, else one it does not
+// hold.
+fun missile(actor) {
+  var spare = for item in actor.backpack { if item.kind.category == "weapon" and item != actor.weapon and item.kind.shoots == nil { item } };
+  return items.first(harmful(actor)) or items.first(spare, fun(item) { return item.kind.thrown != nil; }) or items.first(spare);
+}
+
+// The staff an actor forces a bolt out of (the move overcharge): the
+// first it carries that harms, or else the first; nil with none.
+fun staff(actor) {
+  var staffs = for item in actor.backpack { if item.kind.category == "staff" { item } };
+  return items.first(staffs, fun(item) { return item.kind.harmful; }) or items.first(staffs);
+}
+
+// The rules for what an actor does not know, the same for all, and only
+// for the curious: a curiosity of 0 (a rat's) never gambles. In danger
+// and about to die it drinks an unknown potion; when
+// calm and well it tries an unknown potion, scroll or ring, more often
+// the more curious (a ring only while a finger is free; a staff or a
+// wand is for an enemy: see untried).
+fun gamble(actor, danger, calm, dice) {
+  if actor.curiosity <= 0 { return nil; }
+  var unknown = for item in actor.backpack {
+    if items.tried(item.kind) and not actor.lore->knows(item.key) and (item.kind.category != "ring" or #actor.rings < rules.load.rings) { item }
+  };
+  if #unknown == 0 { return nil; }
+  if danger and actor.hp * rules.pilot.fleeAt <= actor.maxHp {
+    var potion = items.first(unknown, fun(item) { return item.kind.category == "potion"; });
+    if potion != nil { return potion; }
+  }
+  if calm and not danger and actor.hp == actor.maxHp and dice->chance(actor.curiosity / rules.pilot.gamble) { return unknown[0]; }
+  return nil;
+}
+
+return [
+  target = target, choose = choose, prize = prize, getaways = getaways, timely = timely, booster = booster,
+  kindler = kindler, untried = untried, harmful = harmful, missile = missile, staff = staff, gamble = gamble
+];

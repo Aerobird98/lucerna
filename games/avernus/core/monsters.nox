@@ -7,6 +7,7 @@ import rl;
 import math;
 import core.actions;
 import core.level;
+import core.choices;
 import core.items;
 import core.stats;
 import core.moves;
@@ -145,24 +146,9 @@ def BREEDS = [
     depth = 4, group = [1, 2], asleep = 0.2, sight = 10, darkvision = 3,
     regen = 20, bursts = [gas = "caustic", volume = 150], innate = ["floating"]
   ],
-  giddy = [
-    flesh = false,
-    hp = 4, strength = 1, accuracy = 0, defense = 0, damage = [0, 0], speed = 6,
-    depth = 5, asleep = 0.2, sight = 10, darkvision = 3,
-    regen = 20, bursts = [gas = "confusion", volume = 150], innate = ["floating"]
-  ],
-  marsh = [
-    flesh = false,
-    hp = 4, strength = 1, accuracy = 0, defense = 0, damage = [0, 0], speed = 6,
-    depth = 6, asleep = 0.2, sight = 10, darkvision = 3,
-    regen = 20, bursts = [gas = "methane", volume = 100], innate = ["floating"]
-  ],
-  spore = [
-    flesh = false,
-    hp = 4, strength = 1, accuracy = 0, defense = 0, damage = [0, 0], speed = 6,
-    depth = 4, asleep = 0.2, sight = 10, darkvision = 3,
-    regen = 20, bursts = [gas = "spores", volume = 150], innate = ["floating"]
-  ],
+  giddy = [like = "bloat", depth = 5, group = [1, 1], bursts = [gas = "confusion", volume = 150]],
+  marsh = [like = "bloat", depth = 6, group = [1, 1], bursts = [gas = "methane", volume = 100]],
+  spore = [like = "bloat", group = [1, 1], bursts = [gas = "spores", volume = 150]],
   smokeshade = [
     flesh = false,
     hp = 20, strength = 10, accuracy = 80, defense = 6, damage = [3, 6], speed = turn.NORMAL,
@@ -178,16 +164,19 @@ def BREEDS = [
     moves = ["gloom", "sap"]
   ]
 ];
-// What a breed leaves out, it has as most breeds do (each its own copy
-// of a list).
+// What a breed leaves out, it has as the one it is `like` does, if it
+// names one, and else as most breeds do (each its own copy of a list):
+// the Prototype pattern.
 def USUAL = [
   flesh = true, group = [1, 1], flees = false, regen = 10, innate = [],
   carries = false, throws = false, knows = [], learns = [items = false, moves = []], curiosity = 0,
   moves = []
 ];
 for _, breed in BREEDS {
-  for key, value in USUAL {
-    if breed[key] == nil { breed[key] = clone(value); }
+  for from in [BREEDS[breed.like] or [=], USUAL] {
+    for key, value in from {
+      if breed[key] == nil { breed[key] = clone(value); }
+    }
   }
 }
 // A breed knows its own key, by which whatever shows it finds its look.
@@ -220,7 +209,7 @@ def FLEE_AT = rules.monsters.fleeAt;
 // - Some carry items: they go for an item they see while they wander, and
 //   throw a spare weapon or a potion they know does harm at the hero.
 //   They use them by the same rules as the autopilot
-//   (items.choose), and by two of their own (items.gamble): they try an
+//   (choices.choose), and by two of their own (choices.gamble): they try an
 //   unknown item when all is calm, if curious, and drink an unknown potion
 //   when about to die. A breed knows some items from the start, and may
 //   or may not learn the rest by using them (learns.items).
@@ -354,7 +343,7 @@ class Monster is stats.Actor {
     // shore.
     if not self->swims() and game.level->tile(self.x, self.y) == level.DEEP {
       var shore = tactics.ashore(game, self);
-      return if shore != nil { shore } else { actions.Rest() };
+      return shore or actions.Rest();
     }
     if hero == nil { return self->wander(game); }
     var toHero = game->toHero(self->way());
@@ -371,9 +360,9 @@ class Monster is stats.Actor {
     if self.submerged and not deep { game->dive(self, false); }
     if self.breed.submerges and self->swims() and deep and not self.submerged and (not close or game.dice->chance(rules.monsters.dive)) { return actions.Dive(); }
 
-    var item = items.choose(self);
-    if item == nil { item = items.gamble(self, sees, not sees and self.target == nil, game.dice); }
-    if item != nil { return actions.Use(item, items.target(self, item)); }
+    var item = choices.choose(self);
+    if item == nil { item = choices.gamble(self, sees, not sees and self.target == nil, game.dice); }
+    if item != nil { return actions.Use(item, choices.target(self, item)); }
 
     if self.breed.flees and self.hp * FLEE_AT <= self.maxHp { self.fleeing = true; }
     if self.fleeing and self.hp >= self.maxHp { self.fleeing = false; }
@@ -419,7 +408,7 @@ class Monster is stats.Actor {
     if #hurt == 0 { return nil; }
     var toMates = rl.dijkstra(game.level.cost, hurt);
     var step = if toMates->get(self.x, self.y) > rules.monsters.rally { tactics.downhill(game, self, toMates, hero) } else { nil };
-    return if step != nil { step } else { actions.Rest() };
+    return step or actions.Rest();
   }
 
   // The first of its pack alive, whose way the others go.
@@ -512,7 +501,7 @@ class Monster is stats.Actor {
     }
     var step = tactics.downhill(game, self, game->waypoint(goal), game->foe(self));
     if step == nil and leader == self { leader.goal = nil; }
-    return if step != nil { step } else { actions.Rest() };
+    return step or actions.Rest();
   }
 
   fun toward(self, x, y) { return actions.Walk(x - self.x, y - self.y); }
@@ -533,13 +522,13 @@ class Monster is stats.Actor {
 // there, or none. The style of the place (level.STYLES) has its own
 // `breeds`, and the two multiply.
 fun kinds(depth, mood, style) {
-  var weights = if mood != nil and level.MOODS[mood].breeds != nil { level.MOODS[mood].breeds } else { [=] };
-  var local = if style != nil and level.STYLES[style].breeds != nil { level.STYLES[style].breeds } else { [=] };
+  var weights = (level.MOODS[mood] or [=]).breeds or [=];
+  var local = (level.STYLES[style] or [=]).breeds or [=];
   var found = [=];
   for name, breed in BREEDS {
     // (Those of deep water live in no room: see populate.)
     if breed.depth > depth or breed.submerges { continue; }
-    found[name] = (if weights[name] != nil { weights[name] } else { 1 }) * (if local[name] != nil { local[name] } else { 1 });
+    found[name] = (weights[name] or 1) * (local[name] or 1);
   }
   return found;
 }

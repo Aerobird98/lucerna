@@ -43,7 +43,6 @@ A model is a file under the name of its thing, so a new thing brings a file and 
 `voxels_test.nox` fails when a thing of the content has no model.
 `outputs/voxels.nox` says what depends on what is around:
 
-- a step goes by the screen, so up is up there, though the level stands on its corner;
 - a figure is on its cell at once and makes the step there (`outputs/poses.nox`);
 - whoever strikes, throws, shoots or casts (the event `aims`) makes its strike;
 - a wall shows its faces where the ground beside it is open;

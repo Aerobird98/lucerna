@@ -46,13 +46,6 @@ fun commandOf(name, where) {
   return if name->find(widgets.DO) == 0 { name[#widgets.DO:] } else { bindings.command(name, where) };
 }
 
-// The step of a command that walks, on the level: up is up on the screen,
-// however the view turns the level. Nil for any other command.
-fun wayOf(command) {
-  var step = bindings.WAYS[command];
-  return if step == nil { nil } else { views.now().way(step[0], step[1]) };
-}
-
 // The controls of a replay (see session.nox), by their command.
 fun replayDo(command) {
   match command {
@@ -81,10 +74,26 @@ fun describe(x, y) {
 // what to throw, enchant or identify ("throw", "enchanting", "identify"),
 // aiming ("target"), the moves ("moves") or the messages ("log").
 var menu = nil;
+
+// Whether the screen in front aims at a cell, or looks around with it.
+fun aims() { return menu != nil and menu.mode == "target"; }
+
 // Whether there is a game to go on with: one came back from the store,
 // or one was left for the title. And the games gone by, to watch again.
 var saved = false;
 var gone = [];
+
+// Puts a screen up at its first page; about: what it is about, by name,
+// and its page if it is another. opens: that as something to do, for the
+// tables of what a press does.
+fun open(mode, about = [=]) {
+  menu = [mode = mode, page = 0];
+  for name, value in about { menu[name] = value; }
+}
+fun opens(mode, about = [=]) { return fun() { open(mode, about); }; }
+fun close() { menu = nil; }
+// A command to the game as something to do.
+fun sends(name) { return fun() { send(name, []); }; }
 
 var press = nil;    // key(), for the screens before it that press one.
 var toTitle = nil;  // Back to the title (below), for the screens before it.
@@ -99,11 +108,10 @@ fun leave() {
 // (Percept.way).
 fun way(x, y) { return current->way(x, y); }
 
-// A move of the list by its letter, for `take`.
-fun fromMoves(name, take) {
+// The line of a list that a letter picks, for `take`, a fun(place, one).
+fun pick(name, all, take) {
   var i = widgets.picked(name);
-  var all = now().facts.moves.all;
-  if i != nil and i < #all { take(all[i]); }
+  if i != nil and i < #all { take(i, all[i]); }
 }
 
 // The other input: for trying the finger's layouts at a desk, or the
@@ -117,13 +125,6 @@ fun relay() {
   if layout.device() != "pad" { layout.setDevice(if name == "finger" { "touch" } else { "keys" }); }
   current->look();
   if menu != nil and menu.page != nil { menu.page = 0; }
-}
-
-// The pack, on the screens that ask for one of its things: a letter
-// picks an item, and `take` has it.
-fun fromPack(name, take) {
-  var i = widgets.picked(name);
-  if i != nil and i < #pack() { take(i, pack()[i]); }
 }
 
 // The step of the focus over the buttons of the screen (see widgets.focusOn)
@@ -142,7 +143,8 @@ fun focusStep(command) {
 def FOCUS_STICK = [pad_left = [-1, 0], pad_right = [1, 0]];
 
 // The lines of the menus, each listed once: the `key` that chooses it,
-// the `sign` a finger sees for it, its `text` as it reads now, what it
+// the `sign` a finger sees for it, its `text` (or what gives it as it
+// reads now), what it
 // does (`act`), and `when` it is there, if not always. The interface
 // draws them (widgets.offered) and a press finds its line here (choose).
 fun speak() {
@@ -151,27 +153,27 @@ fun speak() {
 }
 def MENUS = [
   title = [
-    [key = "c", sign = "►", text = fun() { return texts.get("title.resume"); }, when = fun() { return saved; }, act = fun() { menu = nil; }],
-    [key = "n", sign = ">", text = fun() { return texts.get("title.newGame"); }, act = fun() {
-      menu = [mode = "seed", text = ""];
+    [key = "c", sign = "►", text = "title.resume", when = fun() { return saved; }, act = close],
+    [key = "n", sign = ">", text = "title.newGame", act = fun() {
+      open("seed", [text = ""]);
       widgets.focusOn(widgets.DO .. "confirm");
     }],
-    [key = "r", sign = "«", text = fun() { return texts.get("common.replay"); }, when = fun() { return saved or #gone > 0; }, act = fun() {
+    [key = "r", sign = "«", text = "common.replay", when = fun() { return saved or #gone > 0; }, act = fun() {
       gone = saver.past();
-      if saved or #gone > 0 { menu = [mode = "replays", cursor = 0]; }
+      if saved or #gone > 0 { open("replays"); }
     }],
-    [key = "d", sign = "*", text = fun() { return texts.get("title.deeds"); }, act = fun() { menu = [mode = "deeds", from = "title", page = 0]; }],
-    [key = "u", sign = "#", text = fun() { return texts.get("title.numbers"); }, act = fun() { menu = [mode = "numbers", from = "title", page = 0]; }],
-    [key = "q", sign = "←", text = fun() { return texts.get("common.leave"); }, act = fun() { leave(); }]
+    [key = "d", sign = "*", text = "title.deeds", act = opens("deeds", [from = "title"])],
+    [key = "u", sign = "#", text = "title.numbers", act = opens("numbers", [from = "title"])],
+    [key = "q", sign = "←", text = "common.leave", act = leave]
   ],
   pause = [
-    [key = "h", sign = "?", text = fun() { return texts.get("menu.help"); }, act = fun() { menu = [mode = "help", page = 0]; }],
-    [key = "m", sign = "ä", text = fun() { return texts.get("menu.messages"); }, act = fun() { menu = [mode = "log", page = 0]; }],
-    [key = "k", sign = "ç", text = fun() { return texts.get("menu.known"); }, act = fun() { menu = [mode = "known", page = 0]; }],
-    [key = "d", sign = "*", text = fun() { return texts.get("menu.deeds"); }, act = fun() { menu = [mode = "deeds", from = "pause", page = 0]; }],
-    [key = "u", sign = "#", text = fun() { return texts.get("menu.numbers"); }, act = fun() { menu = [mode = "numbers", from = "pause", page = 0]; }],
-    [key = "c", sign = "÷", text = fun() { return texts.get("menu.controls"); }, act = fun() { menu = [mode = "controls", page = 0, cursor = 0]; }],
-    [key = "f3", sign = "≡", text = fun() { return texts.fill("menu.layout", [name = texts.get("layout.%(layout.arranged().name)")]); }, act = fun() { relay(); }],
+    [key = "h", sign = "?", text = "menu.help", act = opens("help")],
+    [key = "m", sign = "ä", text = "menu.messages", act = opens("log")],
+    [key = "k", sign = "ç", text = "menu.known", act = opens("known")],
+    [key = "d", sign = "*", text = "menu.deeds", act = opens("deeds", [from = "pause"])],
+    [key = "u", sign = "#", text = "menu.numbers", act = opens("numbers", [from = "pause"])],
+    [key = "c", sign = "÷", text = "menu.controls", act = opens("controls")],
+    [key = "f3", sign = "≡", text = fun() { return texts.fill("menu.layout", [name = texts.get("layout.%(layout.arranged().name)")]); }, act = relay],
     [key = "f8", sign = "+", text = fun() {
       var size = host.size();
       return texts.fill("menu.size", [size = if size == nil { texts.get("menu.suited") } else { texts.fill("menu.times", [times = size]) }]);
@@ -180,35 +182,35 @@ def MENUS = [
       if menu != nil and menu.page != nil { menu.page = 0; }
     }],
     [key = "f6", sign = "▒", text = fun() { return texts.fill("menu.view", [name = texts.get("view.%(views.chosen())")]); }, when = views.offered, act = views.following],
-    [key = "s", sign = "≈", text = fun() { return texts.get("menu.sound"); }, act = fun() { menu = [mode = "sound", page = 0]; }],
+    [key = "s", sign = "≈", text = "menu.sound", act = opens("sound")],
     // The language can be chosen where there is more than one.
     [key = "f7", sign = "A", text = fun() { return texts.fill("menu.language", [name = texts.get("language")]); }, when = fun() { return #texts.ORDER > 1; }, act = speak],
-    [key = "t", sign = "«", text = fun() { return texts.get("menu.toTitle"); }, act = fun() {
+    [key = "t", sign = "«", text = "menu.toTitle", act = fun() {
       current->save();
       saved = true;
       gone = saver.past();
       toTitle();
     }],
-    [key = "q", sign = "←", text = fun() { return texts.get("menu.save"); }, act = fun() { leave(); }]
+    [key = "q", sign = "←", text = "menu.save", act = leave]
   ],
   ending = [
-    [key = "n", sign = ">", text = fun() { return texts.get("ending.again"); }, act = fun() {
+    [key = "n", sign = ">", text = "ending.again", act = fun() {
       current->begin(nil);
       current->watch();
       menu = nil;
     }],
-    [key = "r", sign = "«", text = fun() { return texts.get("common.replay"); }, act = fun() {
+    [key = "r", sign = "«", text = "common.replay", act = fun() {
       current->watchReplay();
       menu = nil;
     }],
-    [key = "d", sign = "*", text = fun() { return texts.get("ending.seeDeeds"); }, act = fun() { menu = [mode = "deeds", from = "ending", page = 0]; }],
-    [key = "u", sign = "#", text = fun() { return texts.get("ending.numbers"); }, act = fun() { menu = [mode = "numbers", from = "ending", page = 0]; }],
-    [key = "q", sign = "←", text = fun() { return texts.get("common.leave"); }, act = fun() { leave(); }]
+    [key = "d", sign = "*", text = "ending.seeDeeds", act = opens("deeds", [from = "ending"])],
+    [key = "u", sign = "#", text = "ending.numbers", act = opens("numbers", [from = "ending"])],
+    [key = "q", sign = "←", text = "common.leave", act = leave]
   ]
 ];
 // The lines of a menu that are there now, as they read now.
 fun lines(name) {
-  return for one in MENUS[name] { if one.when == nil or one.when() { [key = one.key, sign = one.sign, text = one.text(), act = one.act] } };
+  return for one in MENUS[name] { if one.when == nil or one.when() { [key = one.key, sign = one.sign, text = if type(one.text) == "function" { one.text() } else { texts.get(one.text) }, act = one.act] } };
 }
 // A press on a menu: what the line of that key does.
 fun choose(name, key) {
@@ -220,17 +222,22 @@ fun choose(name, key) {
   }
 }
 
+// What more than one screen is drawn with.
+fun drawPack(at) { ui.pack(now(), menu, at.left, at.top, at.width); }
+fun drawMoves(at) { ui.moves(now(), menu, at.left, at.top, at.width); }
+fun drawKnown(at) { ui.known(now(), menu, at.left, at.top, at.width); }
+
 // A screen that asks which thing of the pack another is used on
 // (menu.scroll, its place): one it works with (its `fits`, of the world).
 fun choosing() {
   return [key = fun(name) {
-    fromPack(name, fun(slot, item) {
+    pick(name, pack(), fun(slot, item) {
       if slot in pack()[menu.scroll].fits {
         send("use", [menu.scroll, ["item", slot]]);
         menu = nil;
       }
     });
-  }, draw = fun(at) { ui.pack(now(), menu, at.left, at.top, at.width); }];
+  }, draw = drawPack];
 }
 
 // Back from a screen come to from more than one place (menu.from): the
@@ -239,7 +246,7 @@ fun whence() {
   if menu.from == "title" {
     toTitle();
   } else {
-    menu = [mode = menu.from, cursor = 0];
+    open(menu.from);
   }
 }
 // Where such a screen goes: where a screen of the game does, or, with no
@@ -251,6 +258,11 @@ fun spot(at) {
   return [x = (shape.cols - width) \ 2, y = 1, width = width];
 }
 
+fun drawDeeds(at) {
+  var where = spot(at);
+  ui.deeds(menu, where.x, where.y, where.width, saver.deeds(), if menu.from == "title" { nil } else { now().facts.deeds });
+}
+
 // The screens over the map, by the mode of `menu`, which holds what the
 // screen in front keeps (its cursor, its page, the item it is about):
 // what a press does on each. One that is a command of the screens
@@ -260,7 +272,7 @@ fun spot(at) {
 // and back leaves it: for the map, for the screen `back` names, or as
 // the function `back` is says (one that `quits` leaves the game: the
 // mouse does not). One that is `apart` is no screen of the game:
-// the title and what it leads to, under which the game does not go on. `key` gets what is left: the key of a line, as it
+// the title and what it leads to, under which the game does not go on. `key` gets what is left, if there is anything: the key of a line, as it
 // is written; `command` the commands a screen has of its own. `draw` puts it on the
 // screen, given where a screen goes (`at`: left, top, width, middle,
 // and the description of what the pointer is on); one that is `small`
@@ -282,7 +294,6 @@ def SCREENS = [
     } else if name in ["backspace", "delete"] {
       menu.text = menu.text[:math.max(0, #menu.text - 1)];
     }
-    return;
   }, command = fun(command) {
     // The focus steps over the digits and the lines, for a controller.
     var step = focusStep(command);
@@ -303,8 +314,8 @@ def SCREENS = [
     saved = false;
     menu = nil;
   }, draw = fun(at) { ui.seed(menu, shape.cols, shape.rows); }],
-  target = [list = false, key = fun(name) { return; }, command = fun(command) {
-    var move = wayOf(command);
+  target = [list = false, command = fun(command) {
+    var move = bindings.WAYS[command];
     if move != nil {
       menu.x = math.max(0, math.min(now().width - 1, menu.x + move[0]));
       menu.y = math.max(0, math.min(now().height - 1, menu.y + move[1]));
@@ -330,7 +341,6 @@ def SCREENS = [
         }
       }
     }
-    return;
   }, small = true, map = true, draw = fun(at) { ui.aiming(now(), menu, shape.sidebar + 1, shape.top, math.min(58, shape.width - 2), at.description); }],
   ending = [quits = true, back = leave, key = fun(name) { choose("ending", name); }, small = true, map = true, draw = fun(at) { ui.ending(now(), menu, shape.sidebar + shape.width \ 2, shape.top + shape.height \ 2, lines("ending")); }],
   title = [apart = true, quits = true, back = leave, key = fun(name) { choose("title", name); }, draw = fun(at) {
@@ -343,21 +353,14 @@ def SCREENS = [
   // back leads again. From the title they are apart, as it is, and show
   // no game.
   deeds = [back = whence, key = fun(name) {
-    var i = widgets.picked(name);
-    if i != nil and i < #saver.deeds() { menu = [mode = "deed", deed = i, from = menu.from, page = menu.page]; }
-  }, draw = fun(at) {
-    var where = spot(at);
-    ui.deeds(menu, where.x, where.y, where.width, saver.deeds(), if menu.from == "title" { nil } else { now().facts.deeds });
-  }],
-  deed = [back = fun() { menu = [mode = "deeds", from = menu.from, page = menu.page]; }, key = fun(name) { return; }, draw = fun(at) {
-    var where = spot(at);
-    ui.deeds(menu, where.x, where.y, where.width, saver.deeds(), if menu.from == "title" { nil } else { now().facts.deeds });
-  }],
+    pick(name, saver.deeds(), fun(i, one) { open("deed", [deed = i, from = menu.from, page = menu.page]); });
+  }, draw = drawDeeds],
+  deed = [back = fun() { open("deeds", [from = menu.from, page = menu.page]); }, draw = drawDeeds],
   numbers = [back = fun() {
-    if menu.group == nil { whence(); } else { menu = [mode = "numbers", from = menu.from, page = 0]; }
+    if menu.group == nil { whence(); } else { open("numbers", [from = menu.from]); }
   }, key = fun(name) {
     var i = widgets.picked(name);
-    if menu.group == nil and i != nil { menu = [mode = "numbers", from = menu.from, group = i, page = 0]; }
+    if menu.group == nil and i != nil { open("numbers", [from = menu.from, group = i]); }
   }, draw = fun(at) {
     var where = spot(at);
     ui.numbers(menu, where.x, where.y, where.width, current->numbers(menu.from != "title"), menu.from != "title");
@@ -377,7 +380,6 @@ def SCREENS = [
     if at < #gone {
       if current->watchPast(gone[at]) { menu = nil; }
     }
-    return;
   }, draw = fun(at) { ui.replays(menu, shape.cols, shape.rows, saved, gone); }],
   pause = [key = fun(name) { choose("pause", name); }, small = true, draw = fun(at) {
     var all = lines("pause");
@@ -404,11 +406,10 @@ def SCREENS = [
       menu = nil;
       if who != nil { send("fight", [who.x, who.y]); }
     }
-    return;
   }, draw = fun(at) { ui.sheet(now(), menu, at.left, at.top, at.width); }],
-  log = [key = fun(name) { return; }, draw = fun(at) { ui.messages(now(), menu, at.left, at.top, at.width); }],
+  log = [draw = fun(at) { ui.messages(now(), menu, at.left, at.top, at.width); }],
   // A command chosen from the list is done.
-  help = [key = fun(name) { return; }, command = fun(command) {
+  help = [command = fun(command) {
     menu = nil;
     press(widgets.DO .. command);
   }, draw = fun(at) { ui.helpScreen(menu, at.left, at.top, at.width); }],
@@ -431,15 +432,14 @@ def SCREENS = [
   }, draw = fun(at) { ui.controls(menu, at.left, at.top, at.width); }],
   // What the hero knows of the kinds of things, and one of them.
   known = [key = fun(name) {
-    var i = widgets.picked(name);
-    if i != nil and i < #now().facts.kinds { menu = [mode = "kind", kind = i, page = menu.page]; }
-  }, draw = fun(at) { ui.known(now(), menu, at.left, at.top, at.width); }],
-  kind = [back = "known", key = fun(name) { return; }, draw = fun(at) { ui.known(now(), menu, at.left, at.top, at.width); }],
+    pick(name, now().facts.kinds, fun(i, one) { open("kind", [kind = i, page = menu.page]); });
+  }, draw = drawKnown],
+  kind = [back = "known", draw = drawKnown],
   // The moves, as the pack: the list, one of them, and those one can go
   // in the place of.
   moves = [key = fun(name) {
-    fromMoves(name, fun(one) { menu = [mode = "move", move = one.key, page = menu.page]; });
-  }, draw = fun(at) { ui.moves(now(), menu, at.left, at.top, at.width); }],
+    pick(name, now().facts.moves.all, fun(i, one) { open("move", [move = one.key, page = menu.page]); });
+  }, draw = drawMoves],
   move = [back = "moves", key = fun(name) {
     var one = nil;
     for other in now().facts.moves.all { if other.key == menu.move { one = other; } }
@@ -449,20 +449,20 @@ def SCREENS = [
       menu = pointing.useMove(current, one.slot) or menu;
     } else if name == "r" {
       if one.asks != nil {
-        menu = [mode = "instead", move = one.key, page = 0];
+        open("instead", [move = one.key]);
       } else {
         send("slot", [one.key, nil]);
       }
     }
-  }, draw = fun(at) { ui.moves(now(), menu, at.left, at.top, at.width); }],
+  }, draw = drawMoves],
   instead = [back = "moves", key = fun(name) {
-    fromMoves(name, fun(one) {
+    pick(name, now().facts.moves.all, fun(i, one) {
       if one.slot != nil {
         send("slot", [menu.move, one.key]);
-        menu = [mode = "move", move = menu.move, page = 0];
+        open("move", [move = menu.move]);
       }
     });
-  }, draw = fun(at) { ui.moves(now(), menu, at.left, at.top, at.width); }],
+  }, draw = drawMoves],
   item = [back = "pack", key = fun(name) {
     var item = pack()[menu.slot];
     match name {
@@ -472,7 +472,7 @@ def SCREENS = [
           return;
         }
         if item.asks != nil {
-          menu = [mode = item.asks, scroll = menu.slot, page = 0];
+          open(item.asks, [scroll = menu.slot]);
           return;
         }
         send("use", [menu.slot, item.target]);
@@ -484,14 +484,13 @@ def SCREENS = [
       }
       "t" { menu = pointing.aim(current, menu.slot); }
     }
-    return;
-  }, draw = fun(at) { ui.pack(now(), menu, at.left, at.top, at.width); }],
+  }, draw = drawPack],
   pack = [key = fun(name) {
-    fromPack(name, fun(slot, item) { menu = [mode = "item", slot = slot, page = menu.page]; });
-  }, draw = fun(at) { ui.pack(now(), menu, at.left, at.top, at.width); }],
+    pick(name, pack(), fun(slot, item) { open("item", [slot = slot, page = menu.page]); });
+  }, draw = drawPack],
   throw = [key = fun(name) {
-    fromPack(name, fun(slot, item) { menu = pointing.aim(current, slot); });
-  }, draw = fun(at) { ui.pack(now(), menu, at.left, at.top, at.width); }],
+    pick(name, pack(), fun(slot, item) { menu = pointing.aim(current, slot); });
+  }, draw = drawPack],
   // One thing of the pack for another: a ring with no finger free
   // (which it goes in the place of), a scroll that works on one.
   replacing = choosing(), identify = choosing(), enchanting = choosing()
@@ -543,7 +542,7 @@ fun menuKey(name) {
     return;
   }
   if command == nil {
-    front.key(name);
+    if front.key != nil { front.key(name); }
   } else if front.command != nil {
     front.command(command);
   }
@@ -555,7 +554,7 @@ var pressing = false;  // A button in focus is being pressed.
 // there is one, as it stands.
 toTitle = fun() {
   current->still();
-  menu = [mode = "title", cursor = 0];
+  open("title");
 };
 
 // A line of the controls takes the next press, unless that goes back.
@@ -621,13 +620,48 @@ fun replayKey(name) {
 // its line.
 fun openSheet(which) {
   if which == "level" {
-    menu = [mode = "sheet", who = nil];
+    open("sheet", [who = nil]);
   } else if which == "hero" {
-    menu = [mode = "sheet", who = "hero"];
+    open("sheet", [who = "hero"]);
   } else if num(which) < #pointing.sighted(now())[:layout.LISTED] {
-    menu = [mode = "sheet", who = num(which)];
+    open("sheet", [who = num(which)]);
   }
 }
+
+// Where the hero is; and to look around from a cell.
+fun hero() { return current->place().facts.hero; }
+fun look(at) { menu = pointing.look(current, at.x, at.y); }
+// Makes the move of a place, or aims it.
+fun makes(slot) { return fun() { menu = pointing.useMove(current, slot) or menu; }; }
+
+// What a command (bindings.nox) does on the map. A new command is a line
+// here (the Command pattern).
+def ON_MAP = [
+  menu = opens("pause"), help = opens("help"), known = opens("known"), pack = opens("pack"), throw = opens("throw"),
+  messages = opens("log"), sheet = opens("sheet", [who = "hero"]), moves = opens("moves"),
+  explore = sends("explore"), auto = sends("auto"), rest = sends("recover"), stairs = sends("stairs"),
+  move1 = makes(0), move2 = makes(1), look = fun() { look(hero()); },
+  // What there is to do here: the stairs, or the nearest monster.
+  act = fun() {
+    var near = pointing.aim(current).targets;
+    if pointing.onStairs(now()) {
+      send("descend", []);
+    } else if #near > 0 {
+      send("fight", [near[0].x, near[0].y]);
+    } else {
+      current->say("message.command.nothing");
+    }
+  },
+  // The nearest monster in sight; again goes on to the next.
+  next = fun() {
+    look(hero());
+    if #menu.targets > 0 {
+      menu.x = menu.targets[0].x;
+      menu.y = menu.targets[0].y;
+      menu.next = 1;
+    }
+  }
+];
 
 fun mapKey(name) {
   // A press while the hero goes by itself stops it, and does no more:
@@ -640,63 +674,26 @@ fun mapKey(name) {
     openSheet(name[6:]);
     return;
   }
-  var hero = current->place().facts.hero;
   // The right stick looks around: the cursor, a step that way, as the
   // left one then moves it.
   if name->find("pad2_") == 0 {
-    menu = pointing.look(current, hero.x, hero.y);
+    look(hero());
     press(name);
     return;
   }
   var command = commandOf(name, "map");
-  var move = wayOf(command);
+  var move = bindings.WAYS[command];
   if move != nil {
     send("walk", [move[0], move[1], false]);
     return;
   }
   // Shift and a direction runs that way.
   if command == nil and name->find("shift+") == 0 {
-    var run = wayOf(commandOf(name[6:], "map"));
+    var run = bindings.WAYS[commandOf(name[6:], "map")];
     if run != nil and (run[0] != 0 or run[1] != 0) { send("run", [run[0], run[1]]); }
     return;
   }
-  match command {
-    "menu" { menu = [mode = "pause"]; }
-    "help" { menu = [mode = "help", page = 0]; }
-    "known" { menu = [mode = "known", page = 0]; }
-    "explore" { send("explore", []); }
-    "auto" { send("auto", []); }
-    "rest" { send("recover", []); }
-    "pack" { menu = [mode = "pack", page = 0]; }
-    "throw" { menu = [mode = "throw", page = 0]; }
-    "messages" { menu = [mode = "log", page = 0]; }
-    "sheet" { menu = [mode = "sheet", who = "hero"]; }
-    "moves" { menu = [mode = "moves", page = 0]; }
-    "move1" { menu = pointing.useMove(current, 0) or menu; }
-    "move2" { menu = pointing.useMove(current, 1) or menu; }
-    "look" { menu = pointing.look(current, hero.x, hero.y); }
-    "act" {
-      // What there is to do here: the stairs, or the nearest monster.
-      var near = pointing.aim(current).targets;
-      if pointing.onStairs(now()) {
-        send("descend", []);
-      } else if #near > 0 {
-        send("fight", [near[0].x, near[0].y]);
-      } else {
-        current->say("message.command.nothing");
-      }
-    }
-    "next" {
-      // The nearest monster in sight; again goes on to the next.
-      menu = pointing.look(current, hero.x, hero.y);
-      if #menu.targets > 0 {
-        menu.x = menu.targets[0].x;
-        menu.y = menu.targets[0].y;
-        menu.next = 1;
-      }
-    }
-    "stairs" { send("stairs", []); }
-  }
+  if ON_MAP[command] != nil { ON_MAP[command](); }
 }
 
 // A press goes to what is in front: a line that waits for one, the
@@ -748,7 +745,7 @@ fun click(x, y, button) {
   }
   if current->state().restoring or current->state().watching { return; }
   var at = views.now().onLevel(current->place(), x, y);
-  if menu != nil and menu.mode == "target" {
+  if aims() {
     if at == nil { return; }
     if menu.look {
       menu = nil;
@@ -770,10 +767,10 @@ fun click(x, y, button) {
 fun hold(x, y) {
   if not current->mine() { return; }
   var at = views.now().onLevel(current->place(), x, y);
-  if at == nil or (menu != nil and menu.mode != "target") { return; }
+  if at == nil or (menu != nil and not aims()) { return; }
   if menu == nil {
     send("stop", []);
-    menu = pointing.look(current, at.x, at.y);
+    look(at);
   } else {
     menu.x = at.x;
     menu.y = at.y;
@@ -796,80 +793,94 @@ fun drag(fromX, fromY, x, y) {
   }
 }
 
-// A frame of the game: the hero may act once.
+// What the pointer shows on the map: when aiming, the way the throw would
+// fly; else the way a click would take, Brogue style (not under a finger,
+// which is already on its way, or swiping), and the cell itself. Looking
+// around, the cursor is the pointer.
+fun drawPointer(view, state) {
+  fun mark(x, y, color) { view.mark(current->place(), x, y, color); }
+  if aims() {
+    var at = view.within(current->place(), menu.x, menu.y);
+    menu.x = at.x;
+    menu.y = at.y;
+    if menu.look {
+      pointer = [x = menu.x, y = menu.y];
+    } else {
+      // (By what the hero knows of the level, as all that is shown.)
+      var from = hero();
+      var shot = wording.shot(now(), from.x, from.y, menu.x, menu.y);
+      for i, cell in shot.cells { mark(cell[0], cell[1], if i >= shot.reached { palette.red0 } else { palette.green0 }); }
+      mark(menu.x, menu.y, palette.green1);
+      return;
+    }
+  }
+  if pointer == nil { return; }
+  if not state.piloted and not layout.arranged().touch {
+    for step in way(pointer.x, pointer.y) or [] { mark(step[0], step[1], palette.blue0); }
+  }
+  mark(pointer.x, pointer.y, palette.indigo0);
+}
 
+// The screen in front: over the map, or over everything.
+fun drawFront(description) {
+  var front = SCREENS[menu.mode];
+  var laid = layout.arranged();
+  // Held upright there is no room beside a box: only one that is about
+  // the `map` leaves it to be seen.
+  if laid.wide and (not front.small or (laid.foot > 0 and not front.map)) { widgets.cover(shape.cols, shape.rows); }
+  var at = layout.room();
+  at.description = description;
+  front.draw(at);
+}
+
+// What is waited for, in the middle of the map: games played unwatched, a
+// saved game played again, a replay on its way to a step.
+fun drawWait(state, simulation) {
+  fun waiting(text, done, all) { ui.waiting(text, shape.sidebar, shape.top + shape.height \ 2, shape.width, done, all); }
+  var catching = state.catching;
+  if simulation != nil {
+    waiting(texts.fill("screen.unwatched", [game = #simulation.played + 1, games = simulation.games]), #simulation.played, simulation.games);
+  } else if state.restoring and menu == nil {
+    // Over the map alone: behind the title it is done before it is read.
+    waiting(texts.fill("screen.restoring", [at = catching.done, all = catching.all]), catching.done, catching.all);
+  } else if state.watching {
+    if catching != nil and menu == nil {
+      waiting(if catching.depth != nil { texts.fill("screen.seekingDepth", [depth = catching.depth]) } else { texts.fill("screen.seeking", [at = catching.at]) }, catching.done, catching.all);
+    }
+    side.replayBar(current->replaying(), shape.sidebar, shape.rows - 1, shape.width);
+  }
+}
+
+// A frame of the game: the hero may act once.
 fun draw(time, simulation) {
   current->offer();
   screen.clear();
   var view = views.now();
   widgets.begin(mouse);
-  // The camera may have moved under a still mouse.
-  pointer = if mouse != nil { views.now().onLevel(current->place(), mouse[0], mouse[1]) } else { nil };
-  var hero = current->place().facts.hero;
+  var state = current->state();
   // While the game is caught up with (restoring, or a replay going to a
   // step), the map would only flicker by: the wait shows instead.
-  var state = current->state();
-  var catching = state.catching;
-  if catching != nil { pointer = nil; } else { view.draw(now(), shape.sidebar, shape.top, shape.width, shape.height, time); }
-  // The way a click would take, Brogue style (not under a finger, which
-  // is already on its way, or swiping); when aiming, the way the throw
-  // would fly instead.
-  // Looking around, the cursor is the pointer.
-  var looking = menu != nil and menu.mode == "target" and menu.look == true;
-  if menu != nil and menu.mode == "target" {
-    var at = view.within(current->place(), menu.x, menu.y);
-    menu.x = at.x;
-    menu.y = at.y;
+  // (The camera may have moved under a still mouse.)
+  if state.catching != nil {
+    pointer = nil;
+  } else {
+    pointer = if mouse != nil { view.onLevel(current->place(), mouse[0], mouse[1]) } else { nil };
+    view.draw(now(), shape.sidebar, shape.top, shape.width, shape.height, time);
   }
-  if looking { pointer = [x = menu.x, y = menu.y]; }
-  var aiming = menu != nil and menu.mode == "target" and not looking;
-  if aiming {
-    // (By what the hero knows of the level, as all that is shown.)
-    var shot = wording.shot(now(), hero.x, hero.y, menu.x, menu.y);
-    for i, cell in shot.cells { view.mark(current->place(), cell[0], cell[1], if i >= shot.reached { palette.red0 } else { palette.green0 }); }
-    view.mark(current->place(), menu.x, menu.y, palette.green1);
-  } else if pointer != nil and not state.piloted and not layout.arranged().touch {
-    var path = way(pointer.x, pointer.y);
-    if path != nil {
-      for step in path { view.mark(current->place(), step[0], step[1], palette.blue0); }
-    }
-  }
-  if pointer != nil and not aiming { view.mark(current->place(), pointer.x, pointer.y, palette.indigo0); }
+  drawPointer(view, state);
   // The effects of the turn loop show where the view has their cells.
-  if not catching { shown->draw(); }
+  if state.catching == nil { shown->draw(); }
   side.latest(now(), shape.sidebar + 1, 0, shape.width - 2, shape.log);
   var description = if pointer != nil { describe(pointer.x, pointer.y) } else { "" };
-  var mode = if menu != nil { menu.mode } else { nil };
   // The commands: lines at the bottom of the sidebar on the desk, big
   // buttons right of the map in the hand; there they are those of what
   // the hero is doing.
-  var laid = layout.arranged();
-  var commands = if state.watching { side.replayCommands() } else if mode == "target" and laid.touch { ui.aimCommands(menu) } else { side.sideCommands(now()) };
+  var commands = if state.watching { side.replayCommands() } else if aims() and layout.arranged().touch { ui.aimCommands(menu) } else { side.sideCommands(now()) };
   side.parts(now(), description, commands);
-  // The screens: over the map, or over everything.
-  if mode != nil {
-    var front = SCREENS[mode];
-    // Held upright there is no room beside a box: only one that is about
-    // the `map` leaves it to be seen.
-    if laid.wide and (not front.small or (laid.foot > 0 and not front.map)) { widgets.cover(shape.cols, shape.rows); }
-    var at = layout.room();
-    at.description = description;
-    front.draw(at);
-  }
+  if menu != nil { drawFront(description); }
   // The end of a game that is watched again has no choices of its own.
   if (state.over or state.won) and menu == nil { ui.ending(now(), nil, shape.sidebar + shape.width \ 2, shape.top + shape.height \ 2, []); }
-  if simulation != nil {
-    ui.waiting(texts.fill("screen.unwatched", [game = #simulation.played + 1, games = simulation.games]), shape.sidebar, shape.top + shape.height \ 2, shape.width, #simulation.played, simulation.games);
-  } else if state.restoring and mode == nil {
-    // Over the map alone: behind the title it is done before it is read.
-    ui.waiting(texts.fill("screen.restoring", [at = catching.done, all = catching.all]), shape.sidebar, shape.top + shape.height \ 2, shape.width, catching.done, catching.all);
-  } else if state.watching {
-    if catching != nil and mode == nil {
-      var text = if catching.depth != nil { texts.fill("screen.seekingDepth", [depth = catching.depth]) } else { texts.fill("screen.seeking", [at = catching.at]) };
-      ui.waiting(text, shape.sidebar, shape.top + shape.height \ 2, shape.width, catching.done, catching.all);
-    }
-    side.replayBar(current->replaying(), shape.sidebar, shape.rows - 1, shape.width);
-  }
+  drawWait(state, simulation);
   widgets.focusDraw();
 }
 
@@ -909,7 +920,7 @@ fun ended() { return menu != nil and menu.mode == "ending"; }
 // The end of a game is a screen like the others: it comes up by itself.
 fun settle() {
   var state = current->state();
-  if (state.over or state.won) and not state.watching and not state.restoring and menu == nil { menu = [mode = "ending"]; }
+  if (state.over or state.won) and not state.watching and not state.restoring and menu == nil { open("ending"); }
 }
 // Whether a game is being played, with no screen over it.
 fun playing() {
@@ -927,7 +938,7 @@ fun hover(x, y) {
   mouse = [x, y];
   widgets.pointed();
   var at = views.now().onLevel(current->place(), x, y);
-  if at != nil and menu != nil and menu.mode == "target" {
+  if at != nil and aims() {
     menu.x = at.x;
     menu.y = at.y;
   }

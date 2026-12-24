@@ -5,6 +5,7 @@ import math;
 import rl;
 import core.actions;
 import core.level;
+import core.choices;
 import core.items;
 import core.tactics;
 import core.moves;
@@ -77,7 +78,7 @@ fun toStairs(game) {
 // key a locked door the hero has seen. What lies on an altar is the
 // player's to take, and so is all of a vault; but a curious hero that
 // gathers takes what lies on an altar by itself (a key, most often, and
-// a trap with it), and of a vault the thing it would have (items.prize).
+// a trap with it), and of a vault the thing it would have (choices.prize).
 // cost: what the walking costs (the level's knownCost, or wary's).
 fun explore(game, gather, cost) {
   var map = game.level;
@@ -112,8 +113,8 @@ fun explore(game, gather, cost) {
     if not machine.vault or machine.chosen { continue; }
     for cell in machine.cells { goals->set(cell[0], cell[1], math.inf); }
     if gather and hero.curiosity > 0 and map->tile(gate[0], gate[1]) != level.LOCKED {
-      var choices = for item in game.items { if item.vault == i + 1 and item.seen and items.canCarry(hero, item) { item } };
-      var prize = items.prize(hero, choices);
+      var offered = for item in game.items { if item.vault == i + 1 and item.seen and items.canCarry(hero, item) { item } };
+      var prize = choices.prize(hero, offered);
       if prize != nil {
         goals->set(prize.x, prize.y, 0);
         prizes->push(prize);
@@ -731,7 +732,7 @@ fun litFrom(game, hero, gate, fire) {
 fun burn(auto, game, cost) {
   var hero = game.hero;
   var map = game.level;
-  var fire = items.kindler(hero);
+  var fire = choices.kindler(hero);
   if fire == nil { return nil; }
   for i, machine in map.machines {
     var gate = machine.gate;
