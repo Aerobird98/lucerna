@@ -88,6 +88,14 @@ fun hero(world) {
   lines->push(burden(world).line);
   return for line in lines .. has.rings { texts.capital(line) };
 }
+// The one of the moves the hero knows of that is so by name: of this `key`,
+// or in this `slot`; nil if none is.
+fun move(world, name, value) {
+  for one in worded(world).facts.moves.all {
+    if one[name] == value { return one; }
+  }
+  return nil;
+}
 // The moves it keeps ready, in a line, or nil with none.
 fun ready(world) {
   var kept = for one in worded(world).facts.moves.all { if one.slot != nil { one.name } };
@@ -180,7 +188,7 @@ fun foes(world) {
   for thing in world.things {
     if thing.kind == "hero" { from = thing; }
   }
-  var steps = fun(to) { return math.max(math.abs(to.x - from.x), math.abs(to.y - from.y)); };
+  var steps = fun(to) { return rl.steps(from.x, from.y, to.x, to.y); };
   var seen = for thing in world.things { if thing.kind == "monster" and thing.seen { thing } };
   if from == nil { return seen; }
   seen->sort(fun(a, b) {
@@ -192,5 +200,5 @@ fun foes(world) {
 
 return [
   foes = foes, worded = worded, lasts = lasts, burden = burden, packLine = packLine, moveLine = moveLine, moveState = moveState, moveSlots = moveSlots, place = place, hero = hero,
-  ready = ready, shot = shot, logLine = logLine, deedLine = deedLine, deedSays = deedSays, deedsDone = deedsDone, kindsKnown = kindsKnown, kindSays = kindSays, end = end
+  move = move, ready = ready, shot = shot, logLine = logLine, deedLine = deedLine, deedSays = deedSays, deedsDone = deedsDone, kindsKnown = kindsKnown, kindSays = kindSays, end = end
 ];

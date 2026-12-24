@@ -5,28 +5,22 @@
 #include <algorithm>
 #include <cctype>
 #include <cmath>
-#include <cstdint>
-#include <cstdio>
 #include <cstdlib>
 #include <filesystem>
-#include <fstream>
 #include <iostream>
-#include <memory>
 #include <optional>
-#include <sstream>
 #include <string>
-#include <system_error>
 #include <utility>
 #include <vector>
 
 #include "../core/grid.hpp"
 #include "../core/pad.hpp"
 #include "../core/pointer.hpp"
-#include "../pack/pack.hpp"
 #include "../script/monkey.hpp"
 #include "../script/script.hpp"
 #include "../script/tape.hpp"
 #include "audio.hpp"
+#include "dialogs.hpp"
 #include "fault.hpp"
 #include "files.hpp"
 #include "fonts.hpp"
@@ -35,6 +29,7 @@
 #include "modes.hpp"
 #include "options.hpp"
 #include "proofs.hpp"
+#include "screens.hpp"
 #include "source.hpp"
 #include "view.hpp"
 
@@ -75,59 +70,6 @@ static void setIcon(SDL_Window *window) {
     SDL_DestroySurface(small);
 }
 
-// A package the user chose in the system's file dialog joins the games:
-// it is copied into the user's folder of them, under its own name (or
-// its file's, if it tells none). SDL may call this on a thread of its own;
-// it touches nothing but files.
-void addChosen(void *, const char *const *files, int) {
-    if (files == nullptr) {
-        std::cerr << "lucerna: " << SDL_GetError() << "\n";
-        return;
-    }
-    for (; *files != nullptr; files++) {
-        std::string bytes;
-        std::string error;
-        if (!diskReader()(*files, bytes)) continue;
-        std::optional<Package> package = Package::open(bytes, error);
-        if (!package) {
-            std::cerr << "lucerna: " << *files << ": " << error << "\n";
-            continue;
-        }
-        std::string name = package->info().name;
-        if (name.empty()) name = parseInfo("name: " + std::filesystem::path(*files).stem().string()).name;
-        if (name.empty()) name = "game";
-        std::filesystem::path folder = gamesFolder();
-        if (!folder.empty()) writeWhole(folder / (name + kPackageExtension), bytes);
-    }
-}
-
-// A proof the user chose a place for in the system's dialog is written
-// there (on Android, a place of the storage framework: SDL_IOFromFile
-// reads its content URI). SDL may call this on a thread of its own; it
-// touches nothing but the proof it was given.
-void saveChosen(void *bytes, const char *const *files, int) {
-    std::unique_ptr<std::string> proof(static_cast<std::string *>(bytes));
-    if (files == nullptr || *files == nullptr) return;  // Not chosen.
-    SDL_IOStream *out = SDL_IOFromFile(*files, "wb");
-    if (out == nullptr || SDL_WriteIO(out, proof->data(), proof->size()) != proof->size()) {
-        std::cerr << "lucerna: cannot save the proof: " << SDL_GetError() << "\n";
-    }
-    if (out != nullptr) SDL_CloseIO(out);
-}
-
-void askWhereToSave(SDL_Window *window, const std::filesystem::path &proof) {
-    std::string bytes;
-    if (!readWhole(proof, bytes)) return;
-    static const SDL_DialogFileFilter filters[] = {{"Lucerna proofs", "proof"}};
-    std::string name = proof.filename().string();
-    SDL_ShowSaveFileDialog(saveChosen, new std::string(std::move(bytes)), window, filters, 1, name.c_str());
-}
-
-void askForGame(SDL_Window *window) {
-    static const SDL_DialogFileFilter filters[] = {{"Lucerna games", "lucerna"}, {"All files", "*"}};
-    SDL_ShowOpenFileDialog(addChosen, nullptr, window, filters, 2, nullptr, true);
-}
-
 #ifdef LUCERNA_DAP
 // The game the editor debugs, for its Step Back: asked between frames
 // (runConsole, from Script::console), while it is there.
@@ -137,8 +79,6 @@ bool backForEditor(void *) { return debugged != nullptr && debugged->back(); }
 #endif
 
 namespace {
-
-constexpr std::uint64_t kNoScreens = 14695981039346656037ULL;  // Where Grid::hash begins.
 
 // The window and what draws in it: SDL's, gone with this.
 struct Window {
@@ -163,54 +103,6 @@ struct Window {
         if (window != nullptr) SDL_DestroyWindow(window);
         SDL_Quit();
     }
-};
-
-// What every frame showed, carried on from one to the next (Grid::hash): a
-// test run says it at its end, so that runs on two systems that should be
-// the same can be compared. --screens: that number after every frame, and
-// the screen's text whenever it changed, to find where two such runs parted.
-class Screens {
-   public:
-    explicit Screens(const std::filesystem::path &file) {
-        if (!file.empty()) file_.open(file, std::ios::binary);
-    }
-    std::string all() const { return hex(all_); }
-    void frame(long frame, const Grid &grid) {
-        all_ = grid.hash(all_);
-        if (!file_) return;
-        file_ << frame << " " << hex(all_) << "\n";
-        std::uint64_t shown = grid.hash(kNoScreens);
-        if (shown == last_) return;
-        last_ = shown;
-        // Each row's text, then its colours: runs of cells of the same, as
-        // COUNT:FOREGROUND/BACKGROUND.
-        std::istringstream rows(grid.text());
-        int y = 0;
-        for (std::string row; std::getline(rows, row) && y < grid.rows(); y++) {
-            file_ << "| " << row << "\n~";
-            for (int x = 0; x < grid.cols();) {
-                const Cell &cell = grid.at(x, y);
-                int run = 1;
-                while (x + run < grid.cols() && grid.at(x + run, y).fg == cell.fg && grid.at(x + run, y).bg == cell.bg) run++;
-                char colors[32];
-                std::snprintf(colors, sizeof colors, " %d:%02x%02x%02x/%02x%02x%02x", run, cell.fg.r, cell.fg.g, cell.fg.b,
-                              cell.bg.r, cell.bg.g, cell.bg.b);
-                file_ << colors;
-                x += run;
-            }
-            file_ << "\n";
-        }
-    }
-
-   private:
-    static std::string hex(std::uint64_t number) {
-        char text[17];
-        std::snprintf(text, sizeof text, "%016llx", static_cast<unsigned long long>(number));
-        return text;
-    }
-    std::uint64_t all_ = kNoScreens;
-    std::uint64_t last_ = 0;  // The last screen written whole.
-    std::ofstream file_;
 };
 
 // One game in the window, from its scripts' load to its end: what it is

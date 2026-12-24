@@ -8,6 +8,7 @@ import core.actions;
 import core.autopilot;
 import core.level;
 import core.monsters;
+import core.stats;
 import core.tactics;
 import core.terrain;
 import rl;
@@ -209,7 +210,7 @@ fun testItSwimsAcrossWhenItCannotWalkOn() {
   var hero = game.hero;
   var map = game.level;
   for at in level.around(hero.x, hero.y, 5) {
-    var far = level.steps(hero.x, hero.y, at[0], at[1]);
+    var far = rl.steps(hero.x, hero.y, at[0], at[1]);
     map->setTile(at[0], at[1], if far == 5 { level.WALL } else if far in [2, 3] { level.DEEP } else { level.FLOOR });
   }
   game.monsters = [];
@@ -219,7 +220,7 @@ fun testItSwimsAcrossWhenItCannotWalkOn() {
   for i in range(400) {
     if hero.pilot == nil { game->auto(); }
     game->step(10, true);
-    if level.steps(from[0], from[1], hero.x, hero.y) == 4 { return; }
+    if rl.steps(from[0], from[1], hero.x, hero.y) == 4 { return; }
   }
   assert(false, "it stays on its bank: %(hero.pilot.doing) at %(hero.x - from[0]), %(hero.y - from[1])");
 }
@@ -231,7 +232,7 @@ fun testItLeavesAPlaceItCannotSearch() {
   var hero = game.hero;
   var map = game.level;
   for at in level.around(hero.x, hero.y, 4) {
-    var far = level.steps(hero.x, hero.y, at[0], at[1]);
+    var far = rl.steps(hero.x, hero.y, at[0], at[1]);
     map->setTile(at[0], at[1], if far == 4 { level.WALL } else { level.FLOOR });
   }
   game.monsters = [];
@@ -252,4 +253,107 @@ fun testItLeavesAPlaceItCannotSearch() {
     assert(action is actions.Rest and auto.here.goal == nil, "it goes on to search there: %(auto.doing)");
     assert(goal in auto.here.spots, "it does not remember the place as searched");
   }
+}
+
+// A room of floor, walled in, with nothing in it but the hero.
+fun bare() {
+  var game = play.unwatched(5, nil);
+  var hero = game.hero;
+  for at in level.around(hero.x, hero.y, 5) { game.level->setTile(at[0], at[1], if rl.steps(hero.x, hero.y, at[0], at[1]) == 5 { level.WALL } else { level.FLOOR }); }
+  game.monsters = [];
+  game.items = [];
+  return game;
+}
+
+// In deep water with its way out taken, it strikes at whom it reaches, and
+// not at one around a corner: a blow no one can strike takes no turn, and
+// it would try that for ever.
+fun testItStrikesNoOneAroundACornerInTheWater() {
+  var game = bare();
+  var hero = game.hero;
+  var map = game.level;
+  for at in level.around(hero.x, hero.y, 4) { map->setTile(at[0], at[1], level.WALL); }
+  for x in [0, 1] { map->setTile(hero.x + x, hero.y, level.DEEP); }
+  map->setTile(hero.x + 1, hero.y + 1, level.FLOOR);
+  for at in [[1, 1], [1, 0]] {
+    var troll = monsters.Monster(monsters.BREEDS.troll, hero.x + at[0], hero.y + at[1]);
+    troll.pack = [troll];
+    troll.asleep = true;
+    game->add(troll);
+  }
+  game->look();
+  var turns = hero.turns;
+  for i in range(20) {
+    if hero.pilot == nil { game->auto(); }
+    game->step(10, true);
+  }
+  assert(hero.turns > turns + 3, "it stands in the water for ever: %(hero.turns - turns) turns");
+}
+
+// One that runs blinks to where it is farther from its enemy, and where
+// there is no such place casts smoke over the eyes of one some way off.
+fun testAWayOutIsUsedWhereItHelps() {
+  var game = bare();
+  var hero = game.hero;
+  var goblin = monsters.Monster(monsters.BREEDS.goblin, hero.x + 3, hero.y);
+  goblin.pack = [goblin];
+  game->add(goblin);
+  hero.backpack = [];
+  for key in ["blinkstaff", "smokestaff"] {
+    var staff = game->give(hero, items.Item(key));
+    staff.charges = 2;
+    hero.lore->learn(key);
+  }
+  game->look();
+  var out = tactics.slip(game, hero, goblin);
+  assert(out.item.key == "blinkstaff" and out.target[0] < hero.x, "it does not blink away: %(out.item.key) %(out.target)");
+  // In a corner, with nowhere to blink to.
+  for at in level.around(hero.x, hero.y, 1, false) { if at[0] <= hero.x { game.level->setTile(at[0], at[1], level.WALL); } }
+  game->look();
+  out = tactics.slip(game, hero, goblin);
+  assert(out.item.key == "smokestaff" and "%(out.target)" == "%([goblin.x, goblin.y])", "it casts no smoke at the goblin: %(out.item.key) %(out.target)");
+  stats.afflict(goblin, "darkened", 9);
+  assert(tactics.slip(game, hero, goblin) == nil, "it casts smoke at one in the dark");
+}
+
+// One that floats goes on over deep water: it is not in it, and does not
+// make for the shore it came from.
+fun testOneThatFloatsGoesOnOverTheWater() {
+  var game = bare();
+  var hero = game.hero;
+  var map = game.level;
+  var x = hero.x;
+  for at in level.around(x, hero.y, 4) { map->setTile(at[0], at[1], if at[0] > x and at[0] < x + 4 { level.DEEP } else { level.FLOOR }); }
+  map.stairs = [x + 4, hero.y];
+  map->setTile(x + 4, hero.y, level.STAIRS);
+  map->reveal();
+  game->look();
+  var depth = map.depth;
+  hero.base.curiosity = 0;
+  stats.afflict(hero, "floating", 20);
+  for i in range(8) {
+    if hero.pilot == nil { game->auto(); }
+    game->step(10, true);
+  }
+  assert(game.level.depth == depth + 1, "it goes to and fro at the water: %([hero.x - x, hero.pilot.doing])");
+}
+
+// A monster that carries goes round the corner to a chest it is beside.
+fun testAMonsterGoesRoundACornerToAChest() {
+  var game = bare();
+  var map = game.level;
+  var x = game.hero.x;
+  var y = game.hero.y;
+  map->setTile(x + 1, y, level.WALL);
+  map->setTile(x + 1, y + 1, level.CHEST);
+  map.chests = [[x + 1, y + 1]];
+  var goblin = monsters.Monster(monsters.BREEDS.goblin, x, y);
+  game.hero.x = x - 4;
+  game.hero.y = y - 4;
+  game->look();
+  var step = goblin->seek(game);
+  assert(step != nil and step.dx == 0 and step.dy == 1, "it goes for a chest behind a corner: %(if step == nil { "not" } else { [step.dx, step.dy] })");
+  goblin.y += 1;
+  step = goblin->seek(game);
+  assert(step != nil and step.dx == 1 and step.dy == 0, "it does not open the chest beside it");
 }

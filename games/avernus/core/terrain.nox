@@ -126,6 +126,28 @@ fun way(map, hero, x, y, into = false) {
   return [path = path, harm = if path == nil { plain } else { nil }];
 }
 
+// The way to the cell nearest to x, y of those the hero gets to, as the
+// crow flies, and of two as near the one with fewer steps to it; nil where
+// it stands there already.
+fun near(map, hero, x, y) {
+  var cost = map->knownWay(hero);
+  var from = rl.dijkstra(cost, [[hero.x, hero.y]]);
+  var best = nil;
+  var least = [(x - hero.x) ** 2 + (y - hero.y) ** 2, 0];
+  for cy in range(map.height) {
+    for cx in range(map.width) {
+      var steps = from->get(cx, cy);
+      if steps == nil or steps == math.inf or map.knownCost->get(cx, cy) == 0 or not map->known(cx, cy) { continue; }
+      var far = (x - cx) ** 2 + (y - cy) ** 2;
+      if far < least[0] or (far == least[0] and steps < least[1]) {
+        least = [far, steps];
+        best = [cx, cy];
+      }
+    }
+  }
+  return if best == nil { nil } else { rl.path(cost, hero.x, hero.y, best[0], best[1]) };
+}
+
 // Lets a gas out into a cell.
 fun release(game, key, x, y, volume) {
   var map = game.level;
@@ -154,7 +176,7 @@ fun lay(game) {
     for attempt in range(rules.levels.trapTries) {
       var x = game.dice->int(1, map.width - 2);
       var y = game.dice->int(1, map.height - 2);
-      if level.steps(map.start[0], map.start[1], x, y) < rules.levels.trapFar { continue; }
+      if rl.steps(map.start[0], map.start[1], x, y) < rules.levels.trapFar { continue; }
       var open = true;
       for at in level.around(x, y, 1) { if map->tile(at[0], at[1]) != level.FLOOR or map.claimed->get(at[0], at[1]) != 0 { open = false; } }
       for at in level.around(x, y, 2) { if map.traps[map->index(at[0], at[1])] != nil { open = false; } }
@@ -723,7 +745,7 @@ fun describe(game, x, y) {
 }
 
 return [
-  wary = wary, heedful = heedful, shunned = shunned, way = way,
+  wary = wary, heedful = heedful, shunned = shunned, way = way, near = near,
   scorch = scorch, touched = touched, wash = wash, corrode = corrode, blaze = blaze, conduct = conduct, spark = spark, discharge = discharge,
   GASES = GASES, TRAPS = TRAPS, CASKS = CASKS, lay = lay, spring = spring, scented = scented, trip = trip, harmful = harmful, release = release, burns = burns, helps = helps, watery = watery, explode = explode, burn = burn, ignite = ignite, burst = burst, catch = catch, engulf = engulf,
   update = update, describe = describe, bled = bled

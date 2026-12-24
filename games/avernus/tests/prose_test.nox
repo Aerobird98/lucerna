@@ -18,6 +18,7 @@ import core.items;
 import core.moves;
 import world;
 import core.terrain;
+import rl;
 
 // A game played as main.nox plays it, through its session, and its world
 // in words.
@@ -59,7 +60,7 @@ fun room() {
   made.items = [];
   var hero = made.hero;
   for at in level.around(hero.x, hero.y, 4) {
-    made.level->setTile(at[0], at[1], if level.steps(hero.x, hero.y, at[0], at[1]) == 4 { level.WALL } else { level.FLOOR });
+    made.level->setTile(at[0], at[1], if rl.steps(hero.x, hero.y, at[0], at[1]) == 4 { level.WALL } else { level.FLOOR });
   }
   made->look();
   return made;
@@ -94,7 +95,7 @@ fun testEveryCommandCanBeSaid() {
   var lines = [
     walk = "walk e", rest = "wait", descend = "descend", open = "open n", drop = "drop 0", throw = "throw 0 e 2",
     use = "use 0 at se", move = "move lunge w 3", slot = "slot lunge", stop = "stop", explore = "explore", auto = "auto", recover = "rest", run = "run e",
-    travel = "travel s 2", stairs = "stairs", fight = "fight ne"
+    travel = "travel s 2", stairs = "stairs", fight = "fight ne", act = "act"
   ];
   var table = Table(room());
   for name, params in player.COMMANDS {
@@ -260,7 +261,8 @@ fun testAWalkKeepsOffTheTrapsAndThePods() {
   assert(not game->obey("travel", [hero.x + 2, hero.y]) and hero.x == from, "the walk over the trap was taken");
   assert(texts.get("message.command.harmWay") in table.told->heard(), "why not is not said");
   // The trap itself is no place to be sent to either: the step is the player's.
-  assert(not game->obey("travel", [hero.x + 1, hero.y]) and hero.x == from, "the hero was sent onto the trap");
+  assert(table->say("travel e 1") == nil and hero.x == from, "the hero was sent onto the trap");
+  assert(texts.get("message.walk.trap") in table.told->heard(), "the trap is not warned of");
   // The stairs beyond it are known, and not walked to.
   map.stairs = [hero.x + 2, hero.y];
   map->setTile(hero.x + 2, hero.y, level.STAIRS);
@@ -314,7 +316,7 @@ fun testALineSetsTheHeroToActByItself() {
   assert(table->say("run w") == nil and hero.x < before and hero.pilot == nil, "the run was not taken to its end: %(state(table.game))");
   assert(table->say("stop") == nil and hero.pilot == nil, "the hero did not stop");
   // What does not fit the game is not obeyed.
-  assert(not table.game->obey("travel", [-5, -5]), "a walk to nowhere was taken");
+  assert(not table.game->obey("travel", ["e", nil]), "a walk to nowhere was taken");
   assert(not table.game->obey("fight", [hero.x + 1, hero.y]), "a fight with no one was taken");
   assert(not table.game->obey("explore", [1]), "a command with a value too many was taken");
   // A creature in sight is fought where it stands.

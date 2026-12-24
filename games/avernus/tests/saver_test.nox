@@ -1,0 +1,62 @@
+// What is kept of the games between two runs of the program (saver.nox).
+import core.play;
+import core.rules;
+import core.texts;
+import outputs.saver;
+import store;
+
+// A game that plays itself for so many actions, and is the saver's to keep.
+fun played(seed, actions) {
+  var game = play.Game(seed, nil, [saver.heard]);
+  for game.next < actions and not game->ended() {
+    if game.hero.pilot == nil { game->auto(); }
+    game->step(10, true);
+  }
+  return game;
+}
+
+// The copy a saved game is loaded from is that of this game and of an action
+// it has; any other is of no use, and so is a file that holds none.
+fun testACopyGoesWithItsGameAlone() {
+  var game = played(3, 30);
+  var saved = [seed = game.seed, actions = game.record];
+  saver.keep(game, game.next, game->snapshot());
+  var kept = saver.snapshot(saved);
+  assert(kept != nil and kept.at == game.next and kept.game.hero.turns == game.hero.turns, "the copy is not the game's");
+  assert(saver.snapshot([seed = game.seed + 1, actions = game.record]) == nil, "the copy of another game is taken");
+  assert(saver.snapshot([seed = game.seed, actions = game.record[:10]]) == nil, "the copy is of an action the game has not come to");
+  store.write("avernus.snapshot", "no copy");
+  assert(saver.snapshot(saved) == nil, "what is no copy is taken for one");
+  saver.forget();
+  assert(saver.snapshot(saved) == nil, "a copy is there with no file");
+}
+
+// A game won is one more of those won, is saved no more, and can be watched.
+fun testAGameThatHasEndedIsKeptToWatch() {
+  var game = played(4, 20);
+  game->save();
+  assert(#saver.saved().actions == #game.record, "the game is not saved");
+  var before = saver.record();
+  saver.heard(game, "win", nil, [turns = game.hero.turns]);
+  saver.heard(game, "ends", nil, [what = texts.line("message.archive.escaped"), turns = game.hero.turns]);
+  var after = saver.record();
+  assert(after.won == (before.won or 0) + 1 and after.games == before.games + 1, "it is not counted: %(after)");
+  assert(saver.saved() == nil, "it is saved yet");
+  var last = saver.past()[0];
+  assert(texts.say(last.what) == texts.get("message.archive.escaped") and last.turns == game.hero.turns, "it is not told of: %(last)");
+  assert("%(saver.gone(last.id).actions)" == "%(game.record)", "it is not played as it was");
+}
+
+// The last few games alone are kept, and none of another version.
+fun testOldGamesAreLetGo() {
+  store.write("avernus.games", "[{\"id\": 99, \"version\": \"0.1\", \"what\": \"\", \"turns\": 1}]");
+  store.write("avernus.game.99", "{}");
+  var archived = fun(turns) { saver.archive(1, nil, [["rest"]], "game %(turns)", turns); };
+  archived(0);
+  assert(store.read("avernus.game.99") == nil, "a game of another version is kept");
+  var first = saver.past()[0].id;
+  for turns in range(1, rules.pace.kept + 1) { archived(turns); }
+  var past = saver.past();
+  assert((for one in past { one.turns })->join() == (for i in range(rules.pace.kept) { rules.pace.kept - i })->join(), "not the last ones: %(past)");
+  assert(saver.gone(first) == nil and saver.gone(past[-1].id) != nil, "the wrong game is let go");
+}

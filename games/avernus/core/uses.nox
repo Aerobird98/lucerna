@@ -47,14 +47,12 @@ def USES = [
   potion = letOut,
   scroll = letOut,
   staff = fun(game, actor, item, name, target) {
-    if item.charges <= 0 { return turn.fail(texts.line("message.item.noCharge")); }
     // It begins to get the charge back.
     if item.charges == item.enchant { item.wait = rules.items.recharge \ math.max(1, item.enchant); }
     item.charges -= 1;
     return letOut(game, actor, item, name, target);
   },
   wand = fun(game, actor, item, name, target) {
-    if item.charges <= 0 { return turn.fail(texts.line("message.item.spent")); }
     item.charges -= 1;
     return letOut(game, actor, item, name, target);
   },
@@ -75,9 +73,7 @@ def USES = [
     // No finger free: the ring goes on in place of the one named
     // (`target`), or of the only one there is room for.
     if #actor.rings >= rules.load.rings {
-      var off = if target in actor.rings { target } else if #actor.rings == 1 { actor.rings[0] } else { nil };
-      if off == nil { return turn.fail(texts.line("message.item.twoRings")); }
-      game->doff(actor, off);
+      game->doff(actor, if target in actor.rings { target } else { actor.rings[0] });
     }
     actor.rings->push(item);
     stats.refresh(actor);
@@ -97,8 +93,23 @@ def USES = [
     game->befall(actor, item.kind);
     game->happen("eat", actor);
     return turn.succeed();
-  },
-  key = fun(game, actor, item, name, target) { return turn.fail(texts.line("message.item.key")); }
+  }
 ];
 
-return [USES = USES];
+// Why a thing of the pack cannot be used now (a text), or nil where it can:
+// asked before it is used, and before it is aimed.
+fun refusal(actor, item, target) {
+  match item.kind.category {
+    "staff" { return if item.charges <= 0 { "message.item.noCharge" } else { nil }; }
+    "wand" { return if item.charges <= 0 { "message.item.spent" } else { nil }; }
+    // With no finger free it goes on in place of one, which is named
+    // where there are more.
+    "ring" { return if #actor.rings >= rules.load.rings and #actor.rings > 1 and not (target in actor.rings) { "message.item.twoRings" } else { nil }; }
+    // No one eats who has no wound.
+    "food" { return if actor->whole() { "message.item.whole" } else { nil }; }
+    "key" { return "message.item.key"; }
+  }
+  return nil;
+}
+
+return [USES = USES, refusal = refusal];

@@ -55,8 +55,7 @@ fun known(world, menu, x, y, width) {
 fun moves(world, menu, x, y, width) {
   var known = wording.worded(world).facts.moves;
   if menu.mode == "move" {
-    var one = nil;
-    for other in known.all { if other.key == menu.move { one = other; } }
+    var one = wording.move(world, "key", menu.move);
     var parts = [[one.about, palette.grey2], [wording.moveState(one), palette.grey3]];
     var actions = [];
     if one.known {

@@ -10,7 +10,7 @@
 # finds it (MSYS2 has mingw-w64-ucrt-x86_64-sdl3) and downloaded and built
 # otherwise.
 cmake_minimum_required(VERSION 3.24)
-project(lucerna VERSION 0.208.0 LANGUAGES C CXX)
+project(lucerna VERSION 0.210.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -140,8 +140,8 @@ if(LUCERNA_BUILD_APP)
         src/app/files.cpp src/app/proofs.cpp)
     set(LUCERNA_SDL)
     if(NOT LUCERNA_TEXT_ONLY)
-        list(APPEND LUCERNA_APP_SOURCES src/app/fault.cpp src/app/input.cpp src/app/play.cpp src/app/view.cpp src/app/fonts.cpp
-            src/app/audio.cpp)
+        list(APPEND LUCERNA_APP_SOURCES src/app/fault.cpp src/app/input.cpp src/app/play.cpp src/app/dialogs.cpp src/app/screens.cpp
+            src/app/view.cpp src/app/fonts.cpp src/app/audio.cpp)
         set(LUCERNA_SDL SDL3::SDL3)
     else()
         list(APPEND LUCERNA_APP_SOURCES src/app/windowless.cpp)
