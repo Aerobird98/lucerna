@@ -87,6 +87,11 @@ void appendUtf8(std::string &out, char32_t c) {
 
 // Grid.
 
+int cellSide(int width, int height, int cols, int rows, int unit) {
+    if (cols <= 0 || rows <= 0) return unit;
+    return std::max(1, std::min(width / cols, height / rows) / unit) * unit;
+}
+
 void Grid::resize(int cols, int rows) {
     cols_ = std::max(cols, 0);
     rows_ = std::max(rows, 0);

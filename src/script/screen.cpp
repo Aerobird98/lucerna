@@ -1,5 +1,3 @@
-#include "script.hpp"
-
 #include <algorithm>
 #include <cmath>
 #include <optional>
@@ -9,6 +7,7 @@
 #include "args.hpp"
 #include "nox.h"
 #include "rl.hpp"
+#include "script.hpp"
 
 namespace lucerna {
 
@@ -194,6 +193,9 @@ int Script::screenDisplay(NoxVM *vm, int) {
     nox_set_field(vm, -2, "touch");
     nox_push_string(vm, display.platform.c_str());
     nox_set_field(vm, -2, "platform");
+    const Script &script = of(vm);
+    nox_push_number(vm, cellSide(display.width, display.height, script.grid_.cols(), script.grid_.rows(), script.unit_));
+    nox_set_field(vm, -2, "cell");
     return 1;
 }
 

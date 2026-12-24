@@ -8,7 +8,6 @@ namespace lucerna {
 
 namespace {
 
-constexpr int kMostHigh = 64;
 constexpr int kMostTicks = 1 << 16;
 
 // The bytes of a chunk, read from the front. What is not there reads as

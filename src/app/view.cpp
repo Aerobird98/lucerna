@@ -96,8 +96,7 @@ bool View::draw(const Grid &grid, const Animations &animations, const std::unord
     cols_ = grid.cols();
     rows_ = grid.rows();
     if (cols_ == 0 || rows_ == 0) return true;
-    int fit = std::min(width / cols_, height / rows_);
-    if (!prepare(std::max(1, fit / unit()))) return false;
+    if (!prepare(cellSide(width, height, cols_, rows_, unit()) / unit())) return false;
     int cellSize = atlas_->cellSize();
     cellSize_ = cellSize;
     left_ = offsetX + (width - cols_ * cellSize) / 2;

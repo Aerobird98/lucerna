@@ -18,6 +18,10 @@ constexpr int kSoftFaces[3] = {100, 96, 90};
 constexpr int kVeil = 141;
 // How many blocks above the ground there would be no light left.
 constexpr int kReach = 20;
+// How many sprites are kept whatever they are, and for how many paintings
+// one that does not show is, when there are more.
+constexpr std::size_t kMany = 800;
+constexpr std::uint64_t kLong = 200;
 // How high above a model's foot what stains it can land.
 constexpr int kSpill = kCellVoxels;
 // The sides toward which the three faces look.
@@ -86,18 +90,17 @@ Stamp stampOf(int scale, bool half) {
 // A model as the eye sees it: the nearest solid dot of each pixel, and the
 // nearest that is seen through, if that is nearer.
 Painter::Sprite Painter::draw(const Model &model, int frame, int turn, const Model *stain, int stainTurn) const {
-    constexpr int kHigh = 64;
     constexpr int kSide = kCellVoxels;
     auto spot = [](int x, int y, int z) { return place((z * kSide + y) * kSide + x); };
     // 0 for nothing, else the colour's number; and the voxels turned.
-    std::vector<std::uint8_t> body(static_cast<std::size_t>(kSide) * kSide * kHigh, 0);
+    std::vector<std::uint8_t> body(static_cast<std::size_t>(kSide) * kSide * kMostHigh, 0);
     std::vector<Voxel> voxels = model.voxels(frame);
     for (Voxel &voxel : voxels) {
         voxel = turned(voxel, turn);
         body[spot(voxel.x, voxel.y, voxel.z)] = voxel.color;
     }
     auto at = [&](int x, int y, int z) -> int {
-        if (x < 0 || y < 0 || z < 0 || x >= kSide || y >= kSide || z >= kHigh) return 0;
+        if (x < 0 || y < 0 || z < 0 || x >= kSide || y >= kSide || z >= kMostHigh) return 0;
         return body[spot(x, y, z)];
     };
 
@@ -107,13 +110,13 @@ Painter::Sprite Painter::draw(const Model &model, int frame, int turn, const Mod
     std::vector<bool> air(body.size(), false);
     std::vector<std::array<int, 3>> open;
     auto visit = [&](int x, int y, int z) {
-        if (x < 0 || y < 0 || z < 0 || x >= kSide || y >= kSide || z >= kHigh || air[spot(x, y, z)]) return;
+        if (x < 0 || y < 0 || z < 0 || x >= kSide || y >= kSide || z >= kMostHigh || air[spot(x, y, z)]) return;
         int color = at(x, y, z);
         if (color != 0 && (model.paint(static_cast<std::uint8_t>(color)).matter & (kGlass | kCloud)) == 0) return;
         air[spot(x, y, z)] = true;
         open.push_back({x, y, z});
     };
-    for (int z = 0; z < kHigh; z++) {
+    for (int z = 0; z < kMostHigh; z++) {
         for (int i = 0; i < kSide; i++) {
             visit(i, 0, z);
             visit(i, kSide - 1, z);
@@ -131,7 +134,7 @@ Painter::Sprite Painter::draw(const Model &model, int frame, int turn, const Mod
         visit(x, y, z + 1);
         visit(x, y, z - 1);
     }
-    for (int z = 0; z < kHigh; z++) {
+    for (int z = 0; z < kMostHigh; z++) {
         for (int y = 0; y < kSide; y++) {
             for (int x = 0; x < kSide; x++) {
                 if (air[spot(x, y, z)]) continue;
@@ -157,9 +160,9 @@ Painter::Sprite Painter::draw(const Model &model, int frame, int turn, const Mod
 
     // The dots, the nearest of each pixel: solid ones and those seen through.
     int wide = 2 * kSide * scale_ + 2;
-    int high = (kSide + kHigh) * scale_ + 2 * scale_ + 2;
+    int high = (kSide + kMostHigh) * scale_ + 2 * scale_ + 2;
     int left = wide / 2;
-    int above = kHigh * scale_;
+    int above = kMostHigh * scale_;
     std::vector<Dot> nearest[2];
     for (std::vector<Dot> &dots : nearest) dots.assign(static_cast<std::size_t>(wide) * high, Dot{});
     const Stamp stamps[2] = {stampOf(scale_, false), stampOf(scale_, true)};
@@ -203,6 +206,7 @@ const Painter::Sprite &Painter::sprite(const Scene &scene, const Placed &thing, 
     std::uint64_t key = static_cast<std::uint64_t>(thing.stain + 1) << 40 | static_cast<std::uint64_t>(thing.model) << 16 | static_cast<std::uint64_t>(frame << 4 | thing.stainTurn << 2 | thing.turn);
     auto found = sprites_.find(key);
     if (found == sprites_.end()) found = sprites_.emplace(key, draw(*model(thing.model), frame, thing.turn, model(thing.stain), thing.stainTurn)).first;
+    found->second.shown = paints_;
     return found->second;
 }
 
@@ -314,9 +318,78 @@ void Painter::shade(const Scene &scene) {
     }
 }
 
+// The colour a dot of a thing shows in: by how the thing looks, what it is
+// made of there, and the light on it.
+std::uint32_t Painter::shown(const Dot &dot, const Placed &thing, const Shade &shade, const Color *mark) {
+    int face = (dot.depth - 1) & 3;
+    int r, g, b;
+    // As it would be with its colours in the light, or without.
+    auto toned = [&](int red, int green, int blue, const int(&faces)[3]) {
+        r = red * faces[face] / 100;
+        g = green * faces[face] / 100;
+        b = blue * faces[face] / 100;
+    };
+    int bright = brightness(dot.r, dot.g, dot.b);
+    if (thing.look == Look::kFelt) {
+        r = std::min(255, (60 + bright) * 170 / 128);
+        g = std::min(255, (60 + bright) * 96 / 128);
+        b = std::min(255, (60 + bright) * 190 / 128);
+    } else if (thing.look == Look::kMemory) {
+        // One cold grey in five even steps.
+        int step = (std::min(bright, 200) * 9 + 128) / 256;
+        toned(9 + step * 98 / 9, 10 + step * 104 / 9, 16 + step * 128 / 9, kFaces);
+    } else if (thing.look == Look::kStruck) {
+        // Its forms are still told apart, its colours are not.
+        int pale = 150 + bright / 3;
+        toned(std::min(255, pale * 5 / 4), std::min(255, pale), pale * 4 / 5, kSoftFaces);
+    } else {
+        int own[3] = {dot.r, dot.g, dot.b};
+        if (thing.tint) {
+            // Two parts of the tint to one of its own, as bright as it was.
+            const int tint[3] = {thing.tint->r, thing.tint->g, thing.tint->b};
+            // (No brighter than leaves it its hue.)
+            int full = std::max({40, brightness(tint[0], tint[1], tint[2]), std::max({tint[0], tint[1], tint[2]}) * bright / 255});
+            for (int c = 0; c < 3; c++) own[c] = (own[c] + 2 * std::min(255, tint[c] * bright / full)) / 3;
+        }
+        if ((dot.matter & kGlow) != 0) {
+            toned(own[0], own[1], own[2], kSoftFaces);
+        } else {
+            const std::array<std::uint16_t, 3> &light = shade.light[dot.spot];
+            int lr = light[0];
+            int lg = light[1];
+            int lb = light[2];
+            int strength = kFaces[face];
+            if ((dot.matter & kCloud) != 0) {
+                // A cloud takes the strength of the light, hardly its hue.
+                int mean = (lr + lg + lb) / 3;
+                lr = mean + (lr - mean) / 3;
+                lg = mean + (lg - mean) / 3;
+                lb = mean + (lb - mean) / 3;
+                strength = kSoftFaces[face];
+            }
+            int layer = std::clamp(dot.layer + (thing.z + kUnder) / kBlockVoxels, 0, kLayers - 1);
+            // Lamps are carried low: the higher, the less light, so that the
+            // tops of walls do not outshine the ground.
+            strength = strength * (kReach - std::max(0, layer - kUnder / kBlockVoxels)) / kReach;
+            strength = strength * (shade.open[place(layer * kFlat + dot.spot)] + 1) / 100;
+            r = std::min(255, (own[0] * lr * strength) >> 16);
+            g = std::min(255, (own[1] * lg * strength) >> 16);
+            b = std::min(255, (own[2] * lb * strength) >> 16);
+        }
+    }
+    // The ground of a marked cell takes the hue of the mark, as bright
+    // whether the mark is a dark or a light one of it.
+    if (mark != nullptr && face == 0 && thing.z < 0) {
+        int most = std::max({1, static_cast<int>(mark->r), static_cast<int>(mark->g), static_cast<int>(mark->b)});
+        r = (r + mark->r * 230 / most) / 2;
+        g = (g + mark->g * 230 / most) / 2;
+        b = (b + mark->b * 230 / most) / 2;
+    }
+    return 0xff000000U | static_cast<std::uint32_t>(r << 16 | g << 8 | b);
+}
+
 // Draws the dots of a thing over what is there, where they are nearer.
 void Painter::blit(const Sprite &sprite, const Placed &thing, const Shade &shade, const Color *mark, int left, int top) {
-    int lift = (thing.z + kUnder) / kBlockVoxels;
     // (Two cells more, so that one beside its cell is still nearer than nothing.)
     std::int32_t base = ((2 + thing.x - cellsX_ + thing.y - cellsY_) * kCellVoxels + thing.dx + thing.dy + thing.z + kUnder) * 4;
     for (const Dot &dot : sprite.dots) {
@@ -326,78 +399,13 @@ void Painter::blit(const Sprite &sprite, const Placed &thing, const Shade &shade
         if (!stale_[place(y / kPatch * patchesWide_ + x / kPatch)]) continue;
         std::size_t at = static_cast<std::size_t>(y) * wide_ + x;
         std::int32_t depth = base + dot.depth;
-        bool felt = thing.look == Look::kFelt;
-        bool through = felt || (dot.matter & (kGlass | kCloud)) != 0;
+        bool through = thing.look == Look::kFelt || (dot.matter & (kGlass | kCloud)) != 0;
         std::int32_t &nearest = through ? veil_[at] : depth_[at];
         // (Of two as near, the one placed later, so drawn before, lies over
         // the other.)
         if (depth <= nearest) continue;
         nearest = depth;
-        int face = (dot.depth - 1) & 3;
-        int own[3] = {dot.r, dot.g, dot.b};
-        if (thing.tint) {
-            // Two parts of the tint to one of its own, as bright as it was.
-            int bright = brightness(dot.r, dot.g, dot.b);
-            const int tint[3] = {thing.tint->r, thing.tint->g, thing.tint->b};
-            // (No brighter than leaves it its hue.)
-            int full = std::max({40, brightness(tint[0], tint[1], tint[2]), std::max({tint[0], tint[1], tint[2]}) * bright / 255});
-            for (int c = 0; c < 3; c++) own[c] = (own[c] + 2 * std::min(255, tint[c] * bright / full)) / 3;
-        }
-        int r, g, b;
-        if (felt) {
-            int bright = 60 + brightness(dot.r, dot.g, dot.b);
-            r = std::min(255, bright * 170 / 128);
-            g = std::min(255, bright * 96 / 128);
-            b = std::min(255, bright * 190 / 128);
-        } else if (thing.look == Look::kMemory) {
-            // One cold grey in five even steps.
-            int step = (std::min(brightness(dot.r, dot.g, dot.b), 200) * 9 + 128) / 256;
-            r = (9 + step * 98 / 9) * kFaces[face] / 100;
-            g = (10 + step * 104 / 9) * kFaces[face] / 100;
-            b = (16 + step * 128 / 9) * kFaces[face] / 100;
-        } else if (thing.look == Look::kStruck) {
-            // Its forms are still told apart, its colours are not.
-            int bright = 150 + brightness(dot.r, dot.g, dot.b) / 3;
-            r = std::min(255, bright * 5 / 4) * kSoftFaces[face] / 100;
-            g = std::min(255, bright) * kSoftFaces[face] / 100;
-            b = bright * 4 / 5 * kSoftFaces[face] / 100;
-        } else if ((dot.matter & kGlow) != 0) {
-            r = own[0] * kSoftFaces[face] / 100;
-            g = own[1] * kSoftFaces[face] / 100;
-            b = own[2] * kSoftFaces[face] / 100;
-        } else {
-            const std::array<std::uint16_t, 3> &light = shade.light[dot.spot];
-            int lr = light[0];
-            int lg = light[1];
-            int lb = light[2];
-            int bright = kFaces[face];
-            if ((dot.matter & kCloud) != 0) {
-                // A cloud takes the strength of the light, hardly its hue.
-                int mean = (lr + lg + lb) / 3;
-                lr = mean + (lr - mean) / 3;
-                lg = mean + (lg - mean) / 3;
-                lb = mean + (lb - mean) / 3;
-                bright = kSoftFaces[face];
-            }
-            int layer = std::clamp(dot.layer + lift, 0, kLayers - 1);
-            // Lamps are carried low: the higher, the less light, so that the
-            // tops of walls do not outshine the ground.
-            bright = bright * (kReach - std::max(0, layer - kUnder / kBlockVoxels)) / kReach;
-            bright = bright * (shade.open[place(layer * kFlat + dot.spot)] + 1) / 100;
-            r = std::min(255, (own[0] * lr * bright) >> 16);
-            g = std::min(255, (own[1] * lg * bright) >> 16);
-            b = std::min(255, (own[2] * lb * bright) >> 16);
-        }
-        // The ground of a marked cell takes the hue of the mark, as bright
-        // whether the mark is a dark or a light one of it.
-        if (mark != nullptr && face == 0 && thing.z < 0) {
-            int most = std::max({1, static_cast<int>(mark->r), static_cast<int>(mark->g), static_cast<int>(mark->b)});
-            r = (r + mark->r * 230 / most) / 2;
-            g = (g + mark->g * 230 / most) / 2;
-            b = (b + mark->b * 230 / most) / 2;
-        }
-        std::uint32_t color = 0xff000000U | static_cast<std::uint32_t>(r << 16 | g << 8 | b);
-        (through ? film_ : pixels_)[at] = color;
+        (through ? film_ : pixels_)[at] = shown(dot, thing, shade, mark);
     }
 }
 
@@ -472,6 +480,9 @@ bool Painter::paint(const Scene &scene, int width, int height, int scale, long t
         sprites_.clear();
         std::fill(patches_.begin(), patches_.end(), 0);
     }
+    // What has not shown for long makes room.
+    paints_++;
+    if (sprites_.size() > kMany) std::erase_if(sprites_, [&](const auto &one) { return one.second.shown + kLong < paints_; });
     scale_ = scale;
     set_ = scene.set;
     std::vector<int> frames;
