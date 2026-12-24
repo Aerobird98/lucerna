@@ -4,6 +4,18 @@ What changed in Avernus in each version of Lucerna, newest first.
 The game has the engine's version ([CONTRIBUTING.md](../../CONTRIBUTING.md#version-numbers)).
 What changed up to 0.199.0 is in [Lucerna's changelog](../../CHANGELOG.md).
 
+## 0.210.0 (2026-12-24)
+
+- The voxel view has new floors, walls, water, grass, bridges, statues, doors and stairs, in quieter colours that change from one part of a level to the next.
+- In the voxel view, tables side by side are one long table, chairs a bench, barrels a pile and burnt cells one burnt field.
+- In the voxel view, water out of a barrel is a round puddle on the floor and no lake.
+- In the voxel view, corals, weeds and schools of fish live in deep water, flowers in the grass, small lights about the torches, and mist hangs in a chasm.
+- In the voxel view, whoever strikes throws itself at its foe, the eel swims stretched out, and the shades glide head first.
+- In the voxel view, one arrow, knife, spear or stone on the floor is seen as one, and things in water lie on its bed or float.
+- In the voxel view, a thrown potion or scroll no longer flies as the bolt that has its name.
+- In the voxel view, the hero's cloak is red, so that it shows in tall grass too.
+- The dining hall has benches along its tables.
+
 ## 0.208.0 (2026-12-24)
 
 - Enter does what is at hand: beside a chest, a door, a barrel or a full altar it opens, breaks or takes, in the text view too (`act`).

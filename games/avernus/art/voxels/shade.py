@@ -1,5 +1,6 @@
 # A shade: a hooded, torn cloak with nothing in it but two pale eyes. It
-# hovers; the cloak ends in rags that sway, the arms are thin and far too
+# hovers, and glides head first with the cloak streaming behind; the cloak
+# ends in rags that sway, the arms are thin and far too
 # long, with claws of bone. The smoke shade is the same body in a paler
 # family with wisps rising from it.
 import math
@@ -8,9 +9,8 @@ from kit import Body, colour, trim
 
 # phase, hover, lean, near hand (dx, dz), far hand (dx, dz)
 IDLE = ((0, 0, 0, (0, 0), (0, 0)), (1, 1, 0, (0, 1), (0, 0)), (2, 1, 1, (1, 1), (0, 1)), (3, 0, 1, (0, 0), (0, 0)))
-MOVE = ((0, 0, 3, (2, 1), (3, 2)), (1, 1, 4, (3, 2), (2, 1)), (2, 1, 3, (2, 1), (3, 2)), (3, 0, 4, (3, 2), (2, 1)))
+MOVE = ((0, 0, 7, (3, 6), (1, 3)), (1, 2, 8, (3, 7), (0, 2)), (2, 2, 7, (1, 3), (3, 6)), (3, 0, 8, (0, 2), (3, 7)))
 CLAW = (
-    (0, 1, -1, (-2, 4), (0, 1)),
     (1, 2, -2, (-3, 8), (-1, 3)),
     (2, 0, 4, (5, 5), (2, 2)),
     (3, 0, 6, (8, 0), (4, 1)),
@@ -25,8 +25,8 @@ def shade(pose, fam="dusk", smoke=False):
     base = 0.2 if not smoke else 1.2
     hand = "slate" if not smoke else "dusk"
 
-    def cx(z):
-        return 13 + lean * (z - 10) / 16.0
+    def cx(z):  # the further it leans, the more its lower half trails behind
+        return 13 + lean * (z - 10) / 16.0 - max(0, lean) * (0.25 + max(0, 18 + hover - z) ** 2 / 110.0)
 
     bot, top = 8 + hover, 21 + hover
     for z in range(bot, top + 1):  # the cloak: gaunt, draped shoulders, thin waist
@@ -60,7 +60,9 @@ def shade(pose, fam="dusk", smoke=False):
             z = bot - 1 - i
             if z < 0:
                 break
-            nx = int(round(cx(bot) - (k % 2) - i * 0.45 - math.sin((i + ph * 1.5 + k) * 0.8) * 0.9))
+            nx = int(
+                round(cx(bot) - (k % 2) - i * (0.45 + 0.07 * max(0, lean)) - math.sin((i + ph * 1.5 + k) * 0.8) * 0.9)
+            )
             if i == 0 and not any(b.occ[nx, y, z + 1] for y in range(y0, y0 + wide)):
                 nx = int(round(cx(bot)))
             for xx in sorted({x, nx}):
@@ -127,7 +129,7 @@ def shade(pose, fam="dusk", smoke=False):
                                 colour(fam, 3.2 + 0.1 * (k % 6) + 0.3 * (z > 0)),
                             )
         reach = near[0] + 2  # it strikes with a tongue of smoke that thins and breaks up
-        if reach > 3:
+        if reach > 5:
             for i in range(reach + 5):
                 x, z = int(cx(top - 5)) + 2 + i, top - 5 + round(math.sin(i * 0.9 + ph) * 1.5)
                 wide = 2 if i < 3 else (1 if i < reach + 2 else 0)

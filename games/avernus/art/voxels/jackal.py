@@ -17,8 +17,7 @@ RUN = (  # lift, pitch, fore foot (dx, up), hind foot (dx, up), tail streams
 
 
 BITE = (  # as RUN, and by how much the head is up, and whether the jaws gape
-    (0, 0.06, (0, 0), (2, 0), False, 2, True),  # drawn back, the head high
-    (1, 0.14, (2, 3), (1, 0), False, 3, True),  # rearing
+    (1, 0.14, (2, 3), (1, 0), False, 3, True),  # rearing, the head high
     (2, 0.02, (5, 3), (-3, 0), True, 0, True),  # the spring
     (1, -0.12, (5, 0), (-4, 1), True, -3, False),  # the jaws shut, low
     (1, -0.10, (4, 0), (-3, 0), True, -2, False),  # it tears

@@ -1,0 +1,57 @@
+# The voxel view
+
+How the level is shown built of small cubes, by [the voxel module](../../../docs/voxel.md) of the engine.
+
+## What a thing looks like
+
+`outputs/forms.nox` says which model of `voxels/` stands for a name, as `outputs/looks.nox` does for the signs.
+A model is a file under the name of its thing, so a new thing brings a file and mostly no line.
+What the name of a tile does not tell is a word in its table `TILES`.
+`voxels_test.nox` fails when a thing of the content has no model.
+
+## What lies beside what
+
+`outputs/beside.nox` says which models lie on a cell, by what lies beside it:
+
+- tables, barrels, puddles, burnt ground and stepping stones go on into their like, and chairs side by side are a bench (`joins`, `leads`);
+- a chair alone looks at the table beside it, a chest and a statue at the open ground (`faces`);
+- water with nothing deep near it is a puddle, with the floor to be seen through it;
+- a wall shows its faces where the ground beside it is open;
+- a wall before open ground is cut low, so that it hides nobody, and so is a door with someone behind it;
+- a cobweb hangs from the walls behind it;
+- moss, reeds, loose stones and shallows gather along an edge, here and there, and moss and small lights about every torch;
+- flowers, corals and weeds come in groves, a school of fish where the water is deep, and mist in a chasm (`bears`, `runs`);
+- what hides whoever is on it is cut low or trodden down, and so is what burns (`low`);
+- one too big for that (`BROAD`) shoves the chair into a corner, and presses the barrel apart (`shoved`);
+- whoever is on a chair or an altar stands on top, and in water sinks in (`rises`).
+
+All of these are only to be seen: the game knows of none, so the tile view and the text say nothing of them.
+`beside_test.nox` draws a piece of a level for each and asks what lies there.
+
+## Who is on it
+
+`outputs/voxels.nox` puts them into the picture, with who and what is on them:
+
+- a figure is on its cell at once and makes the step there (`outputs/poses.nox`);
+- whoever strikes, throws, shoots or casts (the event `aims`) makes its strike, and throws itself at one beside it;
+- whoever is hit blazes as the blow lands, is thrown back and bleeds away from it (`outputs/wounds.nox`);
+- what flies, bursts, howls or is noticed shows as models for a moment (`outputs/happens.nox`, kept in the air by `outputs/passing.nox`);
+- the turns wait as long as the signs of the tile view would show, so a game goes the same in both;
+- whoever has a condition for a while wears it about the head, the body or the feet (`WORN` of `outputs/forms.nox`);
+- the hero is seen in what it wears, holds and has on its back (`voxels/gear/`, laid over its figure in every pose);
+- a condition of the skin colours it (`SKIN`);
+- one arrow, knife, spear or stone lies as it flew, and a few of them are a bundle;
+- what lies in shallow water is on its bed, and in deep water it floats;
+- a fire amid others is a blaze.
+
+## The models
+
+The models are made by scripts (Python with numpy), and always the same, so git tells which ones a change reached:
+
+```
+python3 games/avernus/art/voxels/make.py goblin
+```
+
+That makes those with the word in their name, and with no word all.
+`art/voxels/look.nox` shows some as the game draws them.
+How a creature, an item and a tile are drawn is in the [skills](../art/voxels/.claude/skills/voxel-creature-art/SKILL.md) beside them, which Claude Code reads too.

@@ -35,39 +35,8 @@ A new item or trap gets its picture by being drawn there under its key; without 
 
 ## The voxel view
 
-The level can also be shown built of small cubes ([the voxel module](../../../docs/voxel.md)), chosen in the menu or with F6.
+The level can also be shown built of small cubes, chosen in the menu or with F6: see [the voxel view](voxels.md).
 It stands beside the tile view: both answer the same calls, and `outputs/views.nox` holds the one in use.
-
-`outputs/forms.nox` says which model of `voxels/` stands for a name, as `outputs/looks.nox` does for the signs.
-A model is a file under the name of its thing, so a new thing brings a file and mostly no line.
-`voxels_test.nox` fails when a thing of the content has no model.
-`outputs/voxels.nox` says what depends on what is around:
-
-- a figure is on its cell at once and makes the step there (`outputs/poses.nox`);
-- whoever strikes, throws, shoots or casts (the event `aims`) makes its strike;
-- whoever is hit blazes, is thrown back and bleeds away from the blow (`outputs/wounds.nox`);
-- what flies, bursts, howls or is noticed shows as models for a moment (`outputs/happens.nox`, kept in the air by `outputs/passing.nox`);
-- the turns wait as long as the signs of the tile view would show, so a game goes the same in both;
-- whoever has a condition for a while wears it about the head, the body or the feet (`WORN` of `outputs/forms.nox`);
-- the hero is seen in what it wears, holds and has on its back (`voxels/gear/`, laid over its figure in every pose);
-- a condition of the skin colours it (`SKIN`);
-- what hides whoever is on it is cut low, by `LOW` of `outputs/forms.nox`: a door, a chair, a barrel, a cage;
-- one too big for that (`BROAD`) shoves the chair into a corner, and presses the barrel apart;
-- whoever is on a chair or an altar stands on top, and in water sinks in, by `RISES` of `outputs/forms.nox`;
-- a wall shows its faces where the ground beside it is open;
-- a wall before open ground is cut low, so that it hides nobody, and so is a door with someone behind it;
-- a bridge leads to where there is ground to walk on;
-- moss, reeds and foam gather along the edge of a floor by what is beside it.
-
-The models are made by scripts (Python with numpy), and always the same, so git tells which ones a change reached:
-
-```
-python3 games/avernus/art/voxels/make.py goblin
-```
-
-That makes those with the word in their name, and with no word all.
-`art/voxels/look.nox` shows some as the game draws them.
-How a creature, an item and a tile are drawn is in the [skills](../art/voxels/.claude/skills/voxel-creature-art/SKILL.md) beside them, which Claude Code reads too.
 
 ## Sounds
 

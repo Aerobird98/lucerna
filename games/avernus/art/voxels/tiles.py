@@ -8,7 +8,7 @@ import math
 import numpy as np
 
 import flames
-from kit import colour, h, loose
+from kit import PAVING, colour, h, loose, whisper
 
 N = 32
 G = 12  # how deep a tile reaches under the floor
@@ -18,11 +18,14 @@ H = G + N
 STONE = "slate"
 ROCK = "slate"  # what is deep under the floor
 EARTH = "gold"  # a band of earth between the paving and the rock
-WALL = "slate"
+WALL = "crypt"
 BH, BL = 8, 16  # a brick's height and length
 # The floor is warm and the wall cool and darker, so that the two stand apart.
 FLOORFAM, FLOORSHIFT = "bone", -0.45
 WALLSHIFT = -0.25
+
+
+SURFACES = ("crypt", "slate", *PAVING)  # stone
 
 
 class Ctx:
@@ -66,7 +69,11 @@ class Tile:
         if 0 <= x < N and 0 <= y < N and 0 <= z < H:
             self.occ[x, y, z] = True
             self.glow[x, y, z] = glow
-            self.rgb[x, y, z] = colour(fam, t + h(x + 7 * self.seed, y, z) * jitter)
+            self.rgb[x, y, z] = (
+                whisper(fam, t, x + 14 * self.seed, y, z)
+                if fam in SURFACES
+                else colour(fam, t + h(x + 7 * self.seed, y, z) * jitter)
+            )
 
     def cut(self, x, y, z):
         if 0 <= x < N and 0 <= y < N and 0 <= z < H:
@@ -102,103 +109,164 @@ def edge(x, y):
     return min(x, N - 1 - x, y, N - 1 - y)
 
 
+def patches(x, y, seed, size=8):
+    """-0.5 to 0.5, running softly over so many voxels: rounded to quarters it lies in broad patches with clean rims, never as a grain."""
+    i, j, u, v = x // size, y // size, x % size / size, y % size / size
+    u, v = u * u * (3 - 2 * u), v * v * (3 - 2 * v)
+    at = lambda a, b: h(a + 5 * seed, b, 77)
+    return (at(i, j) * (1 - u) + at(i + 1, j) * u) * (1 - v) + (at(i, j + 1) * (1 - u) + at(i + 1, j + 1) * u) * v
+
+
+def tuft(t, cx, cy, r, hgt, fam, lo, hi, seed=0, lean=0, ragged=3):
+    """What grows as one lump: stalks two voxels wide, higher toward the middle and none as high as the next; dark at the foot, and
+    only their tops in the light."""
+    c = int(r) + 1
+    for i in range(-c, c + 1):
+        for j in range(-c, c + 1):
+            x, y = cx + 2 * i, cy + 2 * j
+            d = math.hypot(2 * i, 2 * j) / r
+            if d > 1.05:
+                continue
+            q = h(x + seed, y, 71) + 0.5
+            top = max(2, int(round(hgt * (1 - 0.75 * d**2) + q * ragged)))
+            for z in range(top):
+                push = lean if z >= top * 0.6 and top > 4 else 0
+                v = lo + (hi - lo) * (z + 1) / (hgt + ragged) * (0.75 + 0.5 * q) + (0.5 if z == top - 1 else 0)
+                for a in (0, 1):
+                    for b in (0, 1):
+                        t.put(x + a + push, y + b, G + z, v, fam, 0)
+
+
 def breaks(seed):
-    """How a flagstone has aged: a map of cells -> (drop, darker). No cracks across the stone: an edge is chipped instead, a notch 4 to 7 long and 2 or 3 deep where the groove
-    widens, on one edge of two stones in five and on two edges of a few."""
-    out = {}
-    r = lambda k: h(seed * 3 + k, seed, 61 + k) + 0.5
-    for i in range((r(0) > 0.6) + (r(1) > 0.85)):
-        side = int(r(2 + i) * 4) % 4
-        a0 = 4 + int(r(6 + i) * 18)
-        n = 4 + int(r(10 + i) * 4)
-        deep = 2 + (r(14 + i) > 0.5)
-        for q in range(n):
-            for d in range(1, 1 + deep - (q in (0, n - 1))):
-                out[{0: (a0 + q, d), 1: (a0 + q, N - 1 - d), 2: (d, a0 + q), 3: (N - 1 - d, a0 + q)}[side]] = (1, 0.9)
-    return out
+    """How a flagstone has aged: a map of cells -> (drop, darker). Two stones in six have lost a corner; none is cracked across."""
+    size = {5: 7, 29: 5}.get(seed)
+    if not size:
+        return {}
+    turn = lambda a, b: ((a, b), (N - 1 - b, a), (N - 1 - a, N - 1 - b), (b, N - 1 - a))[seed % 4]
+    return {turn(a, b): (1, 0.8) for a in range(size) for b in range(size) if a + b < size + (a in (2, 3))}
 
 
-def floor(seed=0, t=None, carpet=0.0):
-    """One tile is one flagstone; the joints between the stones are the grid. Rules of looks:
-    moss gathers along a wall and a shore and in the joints of a damp place, reeds stand at a shore,
-    the stone crumbles toward a chasm. `carpet` (0..1) covers the stone with moss (under grass)."""
+def floor(seed=0, t=None, carpet=0.0, fam=None):
+    """One tile is one flagstone; the joints between the stones are the grid."""
     t = rock(t or Tile(seed))
-    base = 2.0 + (h(seed, seed * 3, 9) + 0.5) * 0.4
+    fam = fam or PAVING[SEEDED.get(seed, 2)]
+    base = 2.15 + (h(seed, seed * 3, 9)) * 0.3
     broken = breaks(seed)
     damp = CTX.damp
     for x in range(N):
         for y in range(N):
             e = edge(x, y)
             top = G - 1 - (e == 0)
-            run = -0.2 + min(e, 4) * 0.05  # lighter toward the middle; a short, mild run in the chosen look
-            tone = base + run + front(x, y) * 0.35 - (0.9 if e == 0 else 0)
+            tone = base + 0.15 + patches(x, y, seed, 16) * 0.5
+            tone += -1.1 if e == 0 else 0.45 if e == 1 else 0  # a groove, and the stone's edge that catches the light
             if (x, y) in broken:
                 top -= broken[(x, y)][0]
                 tone -= broken[(x, y)][1]
-            tone -= 0.55 * max(0, 1 - near(x, y, ("water",)) / 9.0) + 0.4 * max(
-                0, 1 - near(x, y, ("wall",)) / 5.0
-            )  # damp by the water, dirt at a wall's foot
             dc = near(x, y, ("chasm",))
             if dc < 4 and h(x // 2 + seed, y // 2, 31) + 0.5 > 0.25 + dc * 0.2:
                 top -= 2 + (dc == 0)
                 tone -= 0.5
             for z in range(G - 2, top + 1):
-                t.put(x, y, z, tone + FLOORSHIFT - (top - z) * 0.3, FLOORFAM, 0.15)
-            # Moss: by the wall, by the water, in the joints.
-            dw, da = near(x, y, ("wall",)), near(x, y, ("water", "grass"))
-            reach = h(x // 3 + seed, y // 3, 32) + 0.5
-            mossy = (
-                (dw < 1 + reach * 5 * (0.4 + damp))
-                or (da < 2 + reach * 7)
-                or (e == 0 and reach < damp)
-                or (carpet and abs(x - 15.5) + abs(y - 15.5) < carpet * 30 + h(x // 3 + seed, y // 3, 33) * 4)
-            )  # one patch of moss, ragged at its rim in steps of 3
-            if mossy and top >= G - 2:
-                lush = max(0, 1 - min(dw, da) / 5.0)
-                t.put(x, y, top, 1.5 + lush * 0.8 + h(x // 2, y // 2, 34) * 0.7, "moss", 0.25)
-                if lush > 0.6 and reach > 0.7 and e > 0:
-                    t.put(x, y, top + 1, 2.4 + reach * 0.6, "moss", 0.25)
-            if near(x, y, ("water",)) in (1, 2) and h(x + seed, y, 35) > 0.38:  # reeds
-                top = int(3 + (h(x, y, 36) + 0.5) * 6)
-                lean = int(round(wind(x, y)))
-                for z in range(top):
-                    if z == top - 2 and lean and 0 <= x + lean < N:
-                        t.put(x + lean, y, G + z, 1.6 + z * 0.3, "moss", 0.2)
-                    if 0 <= x + (lean if z == top - 1 else 0) < N:
-                        t.put(x + (lean if z == top - 1 else 0), y, G + z, 1.6 + z * 0.3, "moss", 0.2)
-    r = lambda i: h(seed * 11 + i, 5, 97) + 0.5
-    if damp > 0.75 and not carpet:  # lichen on the stone, only where it is really damp
-        for i in range(2 if r(1) > 0.55 else 0):  # two diamonds that overlap: a patch, not a stamp
-            cx, cy, rad = 9 + int(r(2) * 12) + i * 3, 9 + int(r(4) * 12) + i * 2, 3 - i + int(r(6) * 2)
-            for dx in range(-rad, rad + 1):
-                for dy in range(-rad, rad + 1):
-                    if (
-                        abs(dx) * 1.3 + abs(dy) + h(dx + cx, dy + cy, 99) * 2.2 <= rad
-                        and t.occ[cx + dx, cy + dy, G - 1]
-                        and not t.occ[cx + dx, cy + dy, G]
-                    ):
-                        t.put(cx + dx, cy + dy, G - 1, 2.8 - (abs(dx) + abs(dy)) * 0.25, "marsh", 0.15)
-    for k, f in SIDES.items():  # bricks fallen from a wall lie at its foot
-        if CTX.side(k) != "wall" or r(10 + sum(map(ord, k))) < 0.6:
+                t.put(x, y, z, tone - 0.35 - (top - z) * 0.3 - 0.3 * (damp > 0.75), fam, 0)
+            if carpet and (x, y) not in broken:
+                t.put(
+                    x, y, top, 0.5 if e == 0 else 2.0 if e == 1 else 1.3 + patches(x, y, seed + 3, 10) * 0.8, "moss", 0
+                )
+    # What gathers along a side gathers in one place, and leaves the rest of it bare.
+    for k, f in SIDES.items():
+        beside = CTX.side(k)
+        ks = sum(map(ord, k))
+        if beside not in ("wall", "water", "grass") or (beside == "wall" and seed % 2):
             continue
-        for i in range(1 + (r(20 + sum(map(ord, k))) > 0.6)):
+        at = lambda u, d: {"+x": (N - 1 - d, u), "-x": (d, u), "+y": (u, N - 1 - d), "-y": (u, d)}[k]
+        u0 = 6 + int((h(seed, ks, 51) + 0.5) * 16)
+        if beside == "wall":
+            for du, r, hh in ((0, 3.2, 3), (6, 2.2, 2), (-5, 1.6, 1)):
+                if 2 <= u0 + du < N - 4:
+                    x, y = at(u0 + du, 3)
+                    tuft(t, x, y, r, hh, "moss", 0.9, 2.3, seed, 0, 1)
+        else:
+            for du, r, hh in ((0, 2.4, 4), (9, 3.0, 5), (-8, 1.8, 3)):
+                if 2 <= u0 + du < N - 4:
+                    x, y = at(u0 + du, 3)
+                    tuft(t, x, y, r, hh, "moss", 1.0, 2.8, seed + du, int(round(wind(x, y))) if hh > 4 else 0, 4)
+    r = lambda i: h(seed * 11 + i, 5, 97) + 0.5
+    for k, f in SIDES.items():  # bricks fallen from a wall lie at its foot
+        if CTX.side(k) != "wall" or not seed % 2:
+            continue
+        for i in range(2):
             u0 = 3 + int(r(30 + i + sum(map(ord, k))) * 22)
             d0 = 2 + int(r(40 + i) * 4)
             turned = r(50 + i) > 0.5
-            for a in range(2 if turned else 4):
-                for b in range(4 if turned else 2):
-                    for z in range(2):
+            for a in range(3 if turned else 6):
+                for b in range(6 if turned else 3):
+                    for z in range(3):
                         x, y = {
                             "+x": (N - 1 - d0 - b, u0 + a),
                             "-x": (d0 + b, u0 + a),
                             "+y": (u0 + a, N - 1 - d0 - b),
                             "-y": (u0 + a, d0 + b),
                         }[k]
-                        t.put(x, y, G + z, 1.7 + r(60 + i) * 0.5 + z * 0.35, STONE, 0.15)
+                        t.put(x, y, G + z, 1.3 + r(60 + i) * 0.3 + (0.5 if z == 2 else 0), WALL, 0)
     return t
 
 
+SEEDED = {11: 0, 23: 1, 0: 2, 5: 3, 17: 4, 29: 5}  # which hue of the paving a seed has
+
+
 PLAIN = False  # a wall built for a doorway: whole top, no pillar, no weather on its faces
+
+
+def goes(k):
+    """Whether what is built goes on at a side: there more of it lies beside it. (Always toward x if at one side at all, toward x
+    and y if round a corner: the game turns the model.)"""
+    return CTX.side(k) == "more"
+
+
+def band(x, y, lo, hi, end=5):
+    """Whether a place is on what runs through a tile from `lo` to `hi` wide, on to every side where it goes on, and else as far as
+    `end` from the edge."""
+    bent = goes("+y")
+    first, last = 0 if goes("-x") else lo if bent else end, N - 1 if goes("+x") else N - 1 - end
+    return (lo <= y <= hi and first <= x <= last) or (lo <= x <= hi and ((bent and y > hi) or (goes("-y") and y < lo)))
+
+
+def corners(lo, hi, end=5):
+    """The corners of such a thing at which it ends on both sides: where a leg stands."""
+    bent = goes("+y")
+    xs = [] if goes("-x") else [lo if bent else end]
+    return [
+        (x, y)
+        for x in xs + ([] if goes("+x") else [N - 1 - end])
+        for y in (lo, hi)
+        if not goes("+y" if y == hi else "-y")
+    ]
+
+
+def column(t):
+    """What stands free on all its sides is a pillar: a square foot, a round shaft with flutes, a square head."""
+    for x in range(N):
+        for y in range(N):
+            d = math.hypot(x - 15.5, y - 15.5)
+            e = edge(x, y)
+            flute = int((math.atan2(y - 15.5, x - 15.5) / math.pi + 1) * 8) % 2
+            for z in range(N):
+                foot = z < 5 and e >= (1 if z < 3 else 2)
+                head = z >= 26 and e >= (1 if z >= 29 else 2)
+                shaft = d <= (12.6 if 7 < z < 24 else 13.4) - (0.9 if flute and 7 < z < 24 else 0)
+                if not (foot or head or shaft):
+                    t.cut(x, y, G + z)
+                    continue
+                joint = 7 < z < 24 and z % 8 == 7
+                tone = (
+                    1.0
+                    + 1.3 * z / N
+                    + (0.5 if z in (4, 25, 28) else 0)
+                    - (0.5 if joint else 0)
+                    - (0.3 if shaft and flute and 7 < z < 24 else 0)
+                )
+                t.put(x, y, G + z, tone + (0.6 if z == N - 1 and e < 4 else 0), WALL, 0)
+    return t
 
 
 def wall(seed=0, fam=WALL, t=None):
@@ -216,20 +284,20 @@ def wall(seed=0, fam=WALL, t=None):
                 along = (x if yface else y) + (BL // 2 if row % 2 else 0)
                 if z == H - 1:
                     e = edge(x, y)
-                    if e == 0:
+                    if e == 0 and h(seed, 5, 5) > -0.2:
                         continue
-                    t.put(
-                        x, y, z, 2.3 + (h(seed, 2, 4) * 0.3) + min(edge(x, y), 9) * 0.05 + front(x, y) * 0.5, fam, 0.15
-                    )
+                    # The top is quiet; its edge over open ground is in the light, and draws the room.
+                    rim = min([f(x, y) for k, f in SIDES.items() if CTX.side(k) != "wall"] or [99])
+                    t.put(x, y, z, 3.1 if rim < 4 else 1.6, fam, 0)
                     continue
                 j = along // BL
                 long_ = h(j + seed * 3, row, 31) > 0.2  # this joint is left out: a stone twice as long
                 half = h(j + seed * 3, row, 32) < -0.38  # this brick is cut in two
                 joint = zz >= 0 and (zz % BH == BH - 1 or along % BL == 0)
                 brick = (j - (1 if long_ else 0) + seed * 3 + (50 if half and along % 8 > 4 else 0), row)
-                tone = 1.2 + WALLSHIFT + h(brick[0], brick[1], 3) * 0.6 + 1.3 * max(0, zz) / N
-                k = h(x + y, z, seed + 5)
-                t.put(x, y, z, tone - 0.65 if joint else tone, fam, 0.15)
+                tone = 1.0 + h(brick[0], brick[1], 3) * 0.7 + 1.3 * max(0, zz) / N
+                lit = zz >= 0 and zz % BH == BH - 2  # a brick's upper edge
+                t.put(x, y, z, tone - 0.6 if joint else tone + 0.4 * lit, fam, 0)
     # Relief on the sides that look on open ground: the silhouette of a wall is a foot that stands out,
     # a body set back two voxels, a cap that hangs over it by one; a brick stands out or is gone here
     # and there; an old wall has lost stones of its top.
@@ -254,7 +322,7 @@ def wall(seed=0, fam=WALL, t=None):
             for zz in range(0, N):
                 row = (zz + 8) // BH
                 b = h((u + (BL // 2 if row % 2 else 0)) // BL + seed * 3, row, 7)
-                inset = 0 if zz < 4 else 1 if zz < 6 or zz >= 28 else 2 + (b < -0.46) - (b > 0.45)
+                inset = 0 if zz < 4 else 1 if zz < 6 or zz >= 28 else 2 - (b > 0.45)
                 if butt is not None and butt <= u < butt + 6:
                     inset = min(
                         inset, 0 if zz < 14 else 1 if zz < 19 else 2 if zz < 22 else 9
@@ -264,14 +332,12 @@ def wall(seed=0, fam=WALL, t=None):
                 if (pier[0] and u < 6) or (pier[1] and u >= N - 6):
                     inset = 0 if zz < 28 else inset
                 if gone > 0.9 and zz >= N - BH:
-                    inset = 9  # a stone of the top course lost, rarely
+                    inset = 5  # a stone of the top course lost, rarely
                 for d in range(inset):
                     x, y = AT[k](u, d)
                     t.cut(x, y, G + zz)
-                if 6 <= zz < 28 and b < -0.46:
-                    x, y = AT[k](u, inset)
-                    if t.occ[x, y, G + zz]:
-                        t.put(x, y, G + zz, 0.9, fam, 0.1)  # the dark of a hole
+    if not PLAIN and "wall" not in map(CTX.side, SIDES):
+        column(t)
     # Growth on the sides that look on open ground.
     for k, f in SIDES.items():
         nbk = CTX.side(k)
@@ -440,6 +506,24 @@ def lowdoor(kind, open_=False):
     return f
 
 
+def low_torch(seed=0):
+    """What is seen of a torch whose wall is cut low, or that stands alone: an iron basket on a post, and the fire in it."""
+    t = Tile(seed)
+    t.box((13, 18), (13, 18), (2, 3), 1.3, IRON, cut=3)
+    t.box((15, 16), (15, 16), (4, 8), 1.1, IRON)
+    for x in range(10, 22):
+        for y in range(10, 22):
+            d = flames.around(x - 15.5, y - 15.5)
+            for z, r in ((9, 3.2), (10, 4.2), (11, 4.6)):
+                if r - 1.5 < d <= r or (z == 9 and d <= r):
+                    t.put(x, y, G + z, 1.2 + (z - 9) * 0.5, IRON, 0.1)
+    fire = flames.tongue({}, 15.5, 15.5, 0, 12 + (0, 1, 0, -1)[FRAME % 4], 3.4, FRAME, 0.4, 0.9, False)
+    for (x, y, z), v in fire.items():
+        t.put(x, y, G + 10 + z, flames.colour(v)[1], flames.colour(v)[0], 0, True)
+    t.floats = True  # it stands on the wall
+    return t
+
+
 def door(seed=0):
     return leaf(frame(seed), "door")
 
@@ -453,86 +537,74 @@ def locked(seed=0):
 
 
 def stairs(seed=0):
-    """A shaft lined with brick, five steps going down toward the camera's side into the dark. Each step is
-    one stone with a lighter nosing, worn lighter along the middle where feet go; a frame of kerb stones,
-    flush with the floor, marks the opening."""
+    """The way down, known at once: a wide well in a kerb of pale stones, and four broad steps that go down into it from the eye's
+    left, each darker than the last, to a mouth that is black."""
     t = floor(seed)
-    X0, X1, Y0, Y1 = 4, 29, 4, 27
-    for x in range(X0 - 2, X1 + 1):  # the kerb: stones 4 long, flush
-        for y in range(Y0 - 2, Y1 + 3):
-            if X0 <= x and Y0 <= y <= Y1:
+    X0, X1, Y0, Y1 = 3, 28, 4, 27
+    for x in range(N):
+        for y in range(N):
+            if X0 <= x <= X1 and Y0 <= y <= Y1:
+                for z in range(H):
+                    t.cut(x, y, z)
                 continue
-            along = y if x < X0 else x
-            t.put(x, y, G - 1, 2.9 + ((along // 4) % 2) * 0.35 - (0.9 if along % 4 == 0 else 0), STONE, 0.1)
-    for x in range(X0, X1 + 1):
-        i = (x - X0) // 6
-        last = (x - X0) % 6 >= 4
-        top = G - 2 - 3 * i
-        for y in range(Y0, Y1 + 1):
-            for z in range(0, H):
-                t.cut(x, y, z)
-            side = y in (Y0, Y1)
-            if side:  # the shaft's lining: brick courses 3 high
-                for z in range(0, G - 1):
-                    joint = z % 3 == 0 or (x + (4 if (z // 3) % 2 else 0)) % 8 == 0
-                    t.put(x, y, z, 0.5 + 1.5 * z / G - (0.5 if joint else 0), WALL, 0.1)
-                continue
-            if i >= 4:
-                continue  # the dark the steps lead into
-            worn = max(0, 1 - abs(y - (Y0 + Y1) / 2) / 6.0)  # lighter along the middle
-            tone = 2.8 - 0.4 * i + worn * 0.4 + (0.8 if last else 0)
-            for z in range(max(0, top - 2), top + 1):
-                t.put(x, y, z, tone - (top - z) * 0.5 - (0.5 if (y - Y0) % 12 == 0 and not last else 0), STONE, 0.1)
-    for y in range(Y0, Y1 + 1):  # the back of the shaft, under the kerb
+            e = edge(x, y)
+            along = y if x < X0 or x > X1 else x
+            t.put(x, y, G - 1 - (e == 0), 1.6 if e == 0 or along % 8 == 0 else 3.0 + 0.4 * (along // 8 % 2), "crypt", 0)
+    for y in range(Y0, Y1 + 1):
+        for i in range(4):  # the steps, five voxels deep and three high
+            for x in range(X0 + i * 5, X0 + i * 5 + 5):
+                top = G - 2 - 3 * i
+                nose = x == X0 + i * 5 + 4
+                for z in range(max(0, top - 2), top + 1):
+                    worn = 0.35 * max(0, 1 - abs(y - 15.5) / 6)
+                    t.put(
+                        x, y, z, 3.1 - 0.75 * i + (0.6 if nose and z == top else 0) + worn - (top - z) * 0.6, "crypt", 0
+                    )
+        for x in range(X0 + 20, X1 + 1):
+            t.put(x, y, 0, 0, "crypt", 0)
+    for x in range(X0, X1 + 1):  # the brick of the well's sides
         for z in range(0, G - 1):
-            t.put(X0 - 1, y, z, 0.6 + 1.2 * z / G, WALL, 0.1)
+            joint = z % 4 == 3 or (x + 4 * (z // 4 % 2)) % 8 == 0
+            t.put(x, Y0 - 1, z, 0.5 + 1.6 * z / G - (0.4 if joint else 0), WALL, 0)
     return t
 
 
 def water(seed=0, deep=False, frame=None):
+    """A quiet bed and see-through water over it; toward a shore it is shallow, in broad steps, and pale at the brink."""
     frame = FRAME if frame is None else frame
-    """A bed of stones with weeds, and see-through water over it. Rules of looks: foam at a shore,
-    lily pads only where no shore is near."""
     t = Tile(seed)
     top = G - 2
     bed = G - 11 if deep else G - 6
     for x in range(N):
         for y in range(N):
-            lump = int((h(x // 4 + seed, y // 4, 5) + 0.5) * 3)
-            for z in range(0, bed + lump + 1):
-                t.put(x, y, z, 1.0 + 0.2 * (z - bed) + h(x // 4 + seed, y // 4, 6) * 0.8, STONE, 0.15)
             shore = near(x, y, ("floor", "wall", "grass"))
-            for z in range(0, top + 1):
-                if t.occ[x, y, z]:
-                    continue
-                foam = z == top and (
-                    (shore == 0 and h(x // 2 + seed + beat(8), y // 2, 53) > -0.2)
-                    or (shore == 1 and h(x // 2 + seed, y // 2 + beat(8), 53) > 0.2)
-                )
-                wave = (
-                    z == top
-                    and y % 8 == 3 + (seed % 3)
-                    and (x + (frame + y // 8) // 2 * 2 + (y // 8) * 5 + seed * 3) % 16 < 6
-                )  # ripples: bars along the grid that travel slowly, one row after the other
+            step = 0 if shore == 99 else max(0, 3 - (shore + int((h(x // 5 + seed, y // 5, 52) + 0.5) * 3)) // 4)
+            for z in range(0, bed + step + 1):
                 t.put(
                     x,
                     y,
                     z,
-                    3.6 if foam else (1.5 if deep else 2.2) + (0.9 if wave else 0) + front(x, y) * 0.2,
-                    "pool",
-                    0.06,
+                    0.9 + 0.12 * (z - bed) + patches(x, y, seed, 12) * 0.5 + step * 0.45,
+                    "loam" if step else STONE,
+                    0,
                 )
+            row = (y + 3 * seed) % 16
+            start = (y // 16) * 11 + seed * 5 + frame // 2 * 2
+            wave = row in (5, 6) and (x + start + (row == 6) * 2) % 32 < (11 if row == 5 else 7)
+            for z in range(bed + step + 1, top + 1):
+                foam = z == top and shore == 0 and h(x // 4 + seed + beat(8), y // 4, 53) > -0.25
+                v = (1.35 if deep else 2.0) + step * 0.35 + (0.6 if wave and z == top else 0)
+                t.put(x, y, z, 3.6 if foam else v, "pool", 0)
                 t.wet[x, y, z] = not foam
-    far = near(0, 0, ("floor", "wall", "grass")) == 99 or seed % 4 == 0
-    if not deep and far:
-        for i in range(2 + seed % 2):
+    if not deep and seed % 4 == 3:
+        for i in range(3):
             cx = 7 + int((h(i, seed, 54) + 0.5) * 18)
             cy = 7 + int((h(i, seed, 55) + 0.5) * 18)
-            r = 2 + (i + seed) % 2
+            r = 3 - i % 2
             for dx in range(-r, r + 1):
                 for dy in range(-r, r + 1):
                     if abs(dx) + abs(dy) <= r * 1.5 and not (dx > 0 and dy == 0):
-                        t.put(cx + dx, cy + dy, top, 2.2 + front(cx + dx, cy + dy) * 0.6, "moss", 0.15)
+                        t.put(cx + dx, cy + dy, top, 2.2 + (0.5 if abs(dx) + abs(dy) < r else 0), "moss", 0)
                         t.wet[cx + dx, cy + dy, top] = False
             if i == 0:
                 t.put(cx, cy, top + 1, 3.4, "plum")
@@ -540,9 +612,168 @@ def water(seed=0, deep=False, frame=None):
     return t
 
 
+def spread(x, y, seed, bays=2.5):
+    """How deep a place lies in what is spilled or burned on a floor, less than 0 outside of it: it has a round rim with bays in
+    it, and runs on to every side where there is more of it."""
+    sides = {k: f(x, y) for k, f in SIDES.items() if not goes(k)}
+    bay = lambda k, u: bays * math.sin(math.pi * (u + 0.5) / N) * (h(u // 5, seed, sum(map(ord, k))) + 0.5)
+    to = lambda axis, u: min([d - 2.5 - bay(k, u) for k, d in sides.items() if axis in k] or [99])
+    a, b = to("x", y), to("y", x)
+    R = 25
+    return min(a, b) if a >= R or b >= R else R - math.hypot(R - a, R - b)
+
+
+def puddle(seed=0):
+    """Water spilled on a floor. The stone shows through. Now and then a drop falls into it."""
+    t = Tile(seed)
+    drop = FRAME if FRAME < 5 else None
+    for x in range(N):
+        for y in range(N):
+            deep = spread(x, y, seed)
+            if deep < 0:
+                continue
+            ring = drop is not None and abs(math.hypot(x - 15.5, y - 15.5) - 1.5 - drop * 1.7) < 0.75 and deep > 1
+            glint = (y + 5 * seed) % 13 == 6 and (x + y // 13 * 9 + FRAME // 8) % 24 < 7 and deep > 4
+            t.put(
+                x,
+                y,
+                G,
+                3.4 if ring else 3.0 if glint else 1.25 if deep < 1.5 else 1.75 + min(deep, 6) * 0.05,
+                "pool",
+                0,
+            )
+            t.wet[x, y, G] = True
+    return t
+
+
+def weed(seed=0):
+    """What lives on the bed of deep water, seen through it: ribbons of weed that sway, a coral that branches with a light at every
+    tip, domes that breathe, or a stand of tubes. Pale and cold, as what never saw the sun. It moves slowly, with FRAME."""
+    t = Tile(seed)
+    Z = G - 10  # the bed
+    r = lambda k: h(seed * 7 + k, 29, 41) + 0.5
+    if seed in (0, 1):  # weed, in clumps
+        clumps = ((10, 12, 5), (22, 22, 4), (24, 8, 2)) if seed == 0 else ((21, 12, 5), (9, 23, 4))
+        for c, (cx, cy, many) in enumerate(clumps):
+            for i in range(many):
+                x, y = cx + (0, 3, -3, 1, -1)[i], cy + (0, 1, -1, -4, 4)[i]
+                top = 8 - (0, 1, 1, 3, 2)[i] - c
+                fam = "moss" if (i + c) % 3 else "teal"
+                for z in range(top):
+                    sway = int(round(math.sin((FRAME / 8 + c / 3 + i / 9 - z / 9) * math.pi) * 1.6 * z / 7))
+                    for a in (0, 1) if z < top - 1 else (0,):
+                        t.put(x + sway + a, y - sway, Z + z, 1.2 + 2.0 * z / 7 + 0.3 * a, fam, 0)
+                    if z % 3 == 1:
+                        t.put(x + sway + (2 if i % 2 else -1), y - sway, Z + z + 1, 1.8 + 1.6 * z / 7, fam, 0)
+    elif seed in (2, 3):  # a coral
+        fam = "rust" if seed == 2 else "plum"
+        for i, (x, y, k) in enumerate(((12, 13, 1.0), (22, 21, 0.7), (9, 24, 0.5))):
+            for q in range(5):
+                a = q * 2 * math.pi / 5 + i
+                last = (x, y, Z - G)
+                for s in range(1, 5):
+                    to = (
+                        x + math.cos(a) * s * 1.35 * k,
+                        y + math.sin(a) * s * 1.35 * k,
+                        Z - G + min(8, s * 2.1 * k + (q % 2)),
+                    )
+                    line(t, [round(v) for v in last], [round(v) for v in to], 1.3 + s * 0.45, fam)
+                    last = to
+                tip = [int(round(v)) for v in last]
+                t.put(
+                    tip[0],
+                    tip[1],
+                    G + tip[2] + 1,
+                    3.6 + 0.4 * (beat(4, 4 * q) == 0),
+                    "teal" if fam == "plum" else "gold",
+                    0,
+                    True,
+                )
+    elif seed == 4:  # domes
+        for i, (x, y, w) in enumerate(((12, 14, 5.2), (23, 11, 3.0), (20, 24, 3.8), (6, 24, 2.2))):
+            dome(t, x, y, Z - G, w, int(w) + (beat(4, 4 * i) == 1), 1.1, "teal", light=1.7)
+            for a, b in ((0, 0), (2, 1), (-1, 2), (1, -2)):
+                if w > 3:
+                    top = np.flatnonzero(t.occ[x + a, y + b, :G])
+                    t.put(x + a, y + b, top.max(), 3.8, "teal", 0, True)
+    else:  # tubes
+        for i in range(8):
+            x, y = 9 + int(r(i) * 14), 9 + int(r(30 + i) * 14)
+            top = 3 + int(r(50 + i) * 6)
+            t.box((x, x + 1), (y, y + 1), (Z - G, Z - G + top), lambda x, y, z: 1.0 + (z - Z + G) * 0.25, "plum")
+            t.put(x, y, Z + top + 1, 3.7, "plum", 0, beat(4, 2 * i) == 0)
+    t.floats = True
+    return t
+
+
+def school(seed=0):
+    """A quarter of the round a school of blind pale fish swims in deep water: four tiles about one corner show the whole of it,
+    each the same model turned on by a quarter and a quarter of the time later. Here they turn about the corner toward x and y."""
+    t = Tile(seed)
+    for i in range(8):
+        r = lambda k: h(i, 7, 30 + k) + 0.5
+        far = 12 + i * 5 % 8 * 1.9
+        at = math.pi * (1 + FRAME / SLOW * 2) - r(2) * 0.9
+        depth = G - 4 - i % 3
+        long_ = 8 if i % 4 else 11
+        for q in range(long_):  # from the nose back: it swings its tail
+            u = q / (long_ - 1)
+            a = at - q / far + 0.9 / far * math.sin((FRAME / 2 + i + u) * math.pi) * u * u * 2
+            if not math.pi <= a % (2 * math.pi) < 1.5 * math.pi:
+                continue
+            wide = 1 if 0.1 < u < 0.6 else 0
+            for d in range(-wide, 1):
+                x, y = N + math.cos(a) * (far + d), N + math.sin(a) * (far + d)
+                for z in (0, 1) if 0.05 < u < 0.65 or u > 0.9 else (0,):
+                    t.put(
+                        int(x),
+                        int(y),
+                        depth + z,
+                        2.9 + 0.9 * z - u * 0.9 + (0.8 if u > 0.9 else 0),
+                        "clay" if i % 3 else "teal",
+                        0,
+                    )
+    t.floats = True
+    return t
+
+
+def gleam(t, seed=0):
+    """What a torch draws: small lights that drift about it, each on a round of its own, and go out and come on again."""
+    for i in range(5):
+        r = lambda k: h(i + 5 * seed, 11, 50 + k) + 0.5
+        a = (FRAME / DRIFT * (1 + i % 2) + r(1)) * 2 * math.pi
+        x = 20 + math.cos(a) * (3 + 6 * r(2)) + 2 * math.cos(3 * a)
+        y = 6 + r(3) * 20 + math.sin(a) * (3 + 4 * r(4))
+        z = 8 + r(5) * 14 + 3 * math.sin(2 * a + i)
+        if (FRAME + int(r(6) * 32)) % 16 < 11:
+            t.put(x, y, G + z, 3.4, "acid", 0, True)
+    return t
+
+
 def chasm(seed=0):
-    """Nothing: an empty black. The neighbours' rock, darkening to black, is all that shows of it."""
-    return Tile(seed)
+    """No ground: a black that is hardly lighter than what is not known, for the rock beside it to sink into."""
+    t = Tile(seed)
+    for x, y in np.ndindex(N, N):
+        t.put(x, y, 0, 0, "slate", 0)
+        t.rgb[x, y, 0] //= 2
+    t.floats = True  # (No floor holds it.)
+    return t
+
+
+def mist(seed=0):
+    """What hangs in the deep of a chasm: long flat banks that draw out, thin away and come again, each in its own time."""
+    t = Tile(seed)
+    for i in range(3):
+        r = lambda k: h(i, 7 * seed + k, 83) + 0.5
+        part = 0.5 - 0.5 * math.cos(2 * math.pi * (FRAME // 8 * 8 / SLOW + r(0)))
+        for x, y in np.ndindex(N, N):
+            u, v = (x - y) / 2 - (r(1) - 0.5) * 10 - 4 * part, (x + y) / 2 - 7 - 8 * i - 4 * r(2)
+            d = math.hypot(u / (6 + 8 * part), v / (1 + 3 * part))
+            if d < 1:
+                t.put(x, y, 2 + 2 * i, round((1.5 * part + 0.3) * (1 - d) * 4) / 4, "dusk", 0)
+                t.wet[x, y, 2 + 2 * i] = True
+    t.floats = True
+    return t
 
 
 def bridge(seed=0):
@@ -701,35 +932,52 @@ def tub(t, cx, cy, hgt, thin, fat, open_=False, hoops=()):
 
 
 def barrel(seed=0, opened=False, low=False):
-    """A barrel a hero could hide in. Opened: the same barrel, so it is known at once, with its head off and lying before it. Low:
-    cut to a tub about the feet of whoever stands in it."""
-    t = floor(seed)
-    if not opened:
-        tub(t, 15.5, 15.5, 22, 8.0, 10.6, False, (3, 17))
-        for a, b in ((3, 5), (4, 5), (3, 6), (4, 6)):
-            t.put(15 + a, 15 + b, G + 20, 0.7 if a + b < 10 else 1.3, "rust", 0)  # the bung
+    """A barrel a hero could hide in. Beside another one it lies on its side, wedged with two stones, and in the corner of a stack
+    a keg stands on it. Opened, what is left is stove in: the staves broken off at all heights, a gap in its side, its head and
+    the hoop before it. Low: cut to a tub about the feet of whoever stands in it."""
+    t = Tile(seed)
+    if opened:
+        tub(t, 15.5, 15.5, 7 if low else 17, 9.6 if low else 8.4, 10.6, True, (3,))
+        for x, y in np.argwhere(t.occ.any(2)):  # each stave has broken where it would
+            turn = int((math.atan2(y - 15.5, x - 15.5) / (2 * math.pi) * 12 + 0.5) % 12)
+            top = (16, 9, 5, 4, 6, 12, 15, 17, 11, 14, 17, 13)[turn] if not low else 7 - turn % 3
+            t.occ[x, y, G + top :] = False
+        for x in range(16, 32):  # its head: a disc of boards with the bar across it
+            for y in range(16, 32):
+                d = flames.around(x - 26, y - 26)
+                if d <= 5.6:
+                    for z in (0, 1):
+                        t.put(
+                            x,
+                            y,
+                            G + z,
+                            (1.3 if z == 0 else 2.2) + (0.3 if d > 4.6 else 0) - (0.8 if (x - 6) % 5 == 0 else 0),
+                            WOOD,
+                            0.1,
+                        )
+                    if abs(y - 26) < 2 and abs(x - 26) < 4:
+                        t.put(x, y, G + 2, 1.5 + (0.4 if y > 26 else 0), WOOD, 0)
+        for x, y, long_ in ((1, 25, 11), (3, 28, 9)):  # two staves
+            t.box((x, x + long_), (y, y + 1), (0, 0), lambda x, y, z: 1.6 + 0.3 * (y % 2), WOOD)
         return t
-    if low:
-        tub(t, 15.5, 15.5, 7, 9.6, 10.6, True, (3,))
-    else:
-        tub(t, 15.5, 15.5, 22, 8.0, 10.4, True, (3, 17))  # (in the middle, for what it held stands in it)
-    for x in range(16, 32):  # its head: a disc of boards with the bar across it
-        for y in range(16, 32):
-            dx, dy = x - 26, y - 26
-            d = flames.around(dx, dy)
-            if d > 5.6:
-                continue
-            for z in (0, 1):
-                t.put(
-                    x,
-                    y,
-                    G + z,
-                    (1.3 if z == 0 else 2.2) + (0.3 if d > 4.6 else 0) - (0.8 if int(dx + 20) % 5 == 0 else 0),
-                    WOOD,
-                    0.1,
-                )
-            if abs(dy) < 1.2 and abs(dx) < 4:
-                t.put(x, y, G + 2, 1.5 + (0.4 if dy > 0 else 0), WOOD, 0)
+    if goes("+x") and not goes("-x") and not goes("+y"):
+        up = Tile(seed)
+        tub(up, 15.5, 11.5, 22, 7.6, 9.6, False, (3, 17))
+        for x, y, z in np.argwhere(up.occ):  # rolled over: its foot is behind, its head looks to y
+            t.occ[x, z - G + 5, G + y - 1] = True
+            t.rgb[x, z - G + 5, G + y - 1] = up.rgb[x, y, z]
+        for y in (9, 21):
+            for x in (6, 23):
+                t.box((x, x + 2), (y, y + 2), (0, 1), 1.9, STONE, cut=3)
+        return t
+    tub(t, 15.5, 15.5, 22, 8.0, 10.6, False, (3, 17))
+    for a, b in ((3, 5), (4, 5), (3, 6), (4, 6)):
+        t.put(15 + a, 15 + b, G + 20, 0.7 if a + b < 10 else 1.3, "rust", 0)  # the bung
+    if goes("+x"):
+        keg = Tile(seed + 1)
+        tub(keg, 14.5, 14.5, 12, 4.6, 6.2, False, (2, 8))
+        keg.occ, keg.rgb = np.roll(keg.occ, 20, 2), np.roll(keg.rgb, 20, 2)
+        t.occ[keg.occ], t.rgb[keg.occ] = True, keg.rgb[keg.occ]
     return t
 
 
@@ -737,7 +985,7 @@ def chest(seed=0, kind="chest"):
     """A sea chest, built as a frame with panels: plinth, corner posts and straps stand a voxel proud of the boards, and the lid is a
     broad vault that overhangs the body, for the lid is what is seen from above. The lock is one big plate. lockedChest: straps
     closer, iron edges, a padlock as large as a fist. openChest: the vault thrown back, its dark inside to the camera, gold heaped over the rim."""
-    t = floor(seed)
+    t = Tile(seed)
     locked, opened = kind == "lockedChest", kind == "openChest"
     X0, X1, Y0, Y1 = 5, 26, 9, 23
     straps = (8, 9, 22, 23) + ((15, 16) if locked else ())
@@ -840,7 +1088,7 @@ def chest(seed=0, kind="chest"):
 def altar(seed=0):
     """A table to lay one thing on: a broad low slab on a foot, its middle empty, so that whatever lies there is seen whole. All that
     adorns it stands off the middle: the cloth lies flat and hangs in front, the candles stand at the slab's far corners."""
-    t = floor(seed)
+    t = Tile(seed)
     t.box((4, 27), (6, 25), (0, 1), 1.7, WALL, jitter=0.2)
     t.box((7, 24), (9, 22), (2, 6), lambda x, y, z: 2.0 + z * 0.05, WALL, jitter=0.2)
     t.box((5, 26), (7, 24), (7, 9), lambda x, y, z: 2.4 + front(x, y) * 0.9, WALL, jitter=0.15)
@@ -868,83 +1116,158 @@ def altar(seed=0):
 
 
 def statue(seed=0):
-    """A hooded figure with folded arms, in a few big cut boxes; turned to +x as a creature is."""
-    t = floor(seed)
+    """Whoever was honoured here, in a few big cut boxes on a plinth; it looks to y. One hooded with folded arms, one a beast that
+    sits, and one of which only the feet and the lower half are left."""
+    t = Tile(seed)
     S = lambda x, y, z: 1.3 + z * 0.06 + front(x, y) * 0.5
     t.box((6, 25), (6, 25), (0, 3), lambda x, y, z: 1.2 + z * 0.15 + front(x, y) * 0.4, IRON, cut=2)
-    t.box((9, 22), (9, 22), (4, 8), S, IRON, cut=2)
-    t.box((10, 21), (10, 21), (9, 18), S, IRON, cut=2)
-    t.box((10, 21), (7, 24), (15, 20), S, IRON, cut=2)  # shoulders
-    t.box((20, 22), (9, 22), (13, 15), lambda x, y, z: 2.6, IRON)  # the folded arms
-    t.box((11, 21), (11, 20), (21, 29), S, IRON, cut=2)  # the hood
-    t.box((11, 14), (14, 17), (30, 30), 3.0, IRON)
-    for y in range(13, 19):
-        for z in range(22, 28):
-            t.put(21, y, G + z, 0.5, IRON, 0.05)  # the hollow of the hood
-    for x in range(6, 14):  # growth on the plinth, climbing a shoulder
-        for y in range(18, 26):
+    if seed == 0:
+        t.box((9, 22), (9, 22), (4, 8), S, IRON, cut=2)
+        t.box((10, 21), (10, 21), (9, 18), S, IRON, cut=2)
+        t.box((7, 24), (10, 21), (15, 20), S, IRON, cut=2)  # shoulders
+        t.box((9, 22), (20, 22), (13, 15), 2.6, IRON)  # the folded arms
+        t.box((11, 20), (11, 21), (21, 29), S, IRON, cut=2)  # the hood
+        t.box((14, 17), (11, 14), (30, 30), 3.0, IRON)
+        t.box((13, 18), (21, 21), (22, 27), 0.5, IRON, jitter=0.05)  # the hollow of it
+        t.box((22, 24), (11, 15), (19, 21), 2.2, "moss", jitter=0.2)
+    elif seed == 1:
+        t.box((10, 21), (8, 19), (4, 13), S, IRON, cut=2)  # haunches
+        t.box((11, 20), (12, 21), (9, 19), S, IRON, cut=2)  # the chest
+        for x in (11, 18):
+            t.box((x, x + 2), (20, 23), (4, 14), lambda x, y, z: 1.6 + z * 0.06, IRON, cut=2)  # forelegs, straight
+            t.box((x, x + 2), (24, 25), (4, 5), 2.3, IRON)
+        t.box((11, 20), (13, 23), (19, 26), S, IRON, cut=2)  # the head
+        t.box((13, 18), (23, 26), (19, 23), lambda x, y, z: 1.9 + z * 0.04, IRON, cut=2)  # its muzzle
+        for x in (12, 18):
+            t.box((x, x + 1), (24, 24), (24, 24), 0.4, IRON)
+            t.box((x, x + 1), (14, 16), (27, 29), 2.9, IRON, cut=3)  # ears
+        for x in (6, 21):  # folded wings
+            t.box(
+                (x, x + 4), (6, 14), (9, 22), lambda x, y, z: 1.2 + z * 0.06 - (0.5 if y % 3 == 0 else 0), IRON, cut=2
+            )
+    else:
+        t.box((9, 22), (9, 22), (4, 8), S, IRON, cut=2)
+        for x in range(10, 22):
+            for y in range(10, 22):
+                top = 14 + int((x - 10) * 0.45 + (h(x // 3, y // 3, 23) + 0.5) * 3)
+                for z in range(9, top):
+                    t.put(x, y, G + z, S(x, y, z) + (0.9 if z == top - 1 else 0), IRON, 0.1)
+        t.box((9, 22), (20, 22), (4, 9), lambda x, y, z: 1.5 + z * 0.07 - (0.6 if x % 4 == 0 else 0), IRON)  # the hem
+        t.box((2, 7), (20, 26), (0, 5), lambda x, y, z: 1.6 + z * 0.15, IRON, cut=2)  # its head lies beside it
+        t.box((4, 6), (27, 27), (1, 3), 0.6, IRON)
+        for x in range(10, 16):
+            for y in range(10, 16):
+                top = np.flatnonzero(t.occ[x, y, G:])
+                if len(top) and (x - 10) + (y - 10) < 7:
+                    t.put(x, y, G + top.max(), 2.0, "moss", 0.2)
+    for x in range(18, 26):  # growth on the plinth
+        for y in range(6, 14):
             if t.occ[x, y, G + 3] and not t.occ[x, y, G + 4]:
-                t.put(x, y, G + 3, 1.4 + (x - 6) * 0.12, "moss", 0.2)
-    t.box((11, 15), (22, 24), (19, 21), 2.2, "moss", jitter=0.2)
-    for z in range(4, 21):  # rain off the hood has run down the near side
-        for x in (15, 16, 17):
-            for y in range(25, 8, -1):
-                if t.occ[x, y, G + z]:
-                    c = t.rgb[x, y, G + z]
-                    if tuple(c) not in MOSSY:
-                        t.rgb[x, y, G + z] = (c * (0.62 + 0.02 * (20 - z))).astype(c.dtype)
-                    break
-    for x, y, z in ((24, 6, 3), (25, 6, 3), (25, 7, 3), (25, 6, 2), (24, 24, 3), (25, 25, 3), (25, 24, 3), (25, 25, 2)):
+                t.put(x, y, G + 3, 1.4 + (25 - x) * 0.12, "moss", 0.2)
+    for x, y, z in ((6, 24, 3), (6, 25, 3), (7, 25, 3), (6, 25, 2), (24, 24, 3), (25, 25, 3), (24, 25, 3), (25, 25, 2)):
         t.cut(x, y, G + z)  # the plinth's corners knocked off
     return t
 
 
 def table(seed=0):
-    t = floor(seed)
-    for x in (6, 7, 24, 25):
-        for y in (9, 10, 21, 22):
-            for z in range(0, 10):
-                t.put(x, y, G + z, 1.2 + z * 0.04, WOOD)
-    t.box(
-        (5, 26),
-        (8, 23),
-        (10, 11),
-        lambda x, y, z: 1.7 + (z - 10) * 0.3 + front(x, y) * 0.6 - (0.4 if y % 5 == 3 else 0),
-        WOOD,
-        jitter=0.2,
-    )
-    for x in range(22, 27):  # one board broken short
-        for y in (19, 20, 21, 22, 23):
-            if x >= 26 - (y - 19) // 2 - (1 if y > 21 else 0):
-                t.cut(x, y, G + 10)
-                t.cut(x, y, G + 11)
-    for dx in range(-2, 3):  # the ring a wet mug left
-        for dy in range(-2, 3):
-            if max(abs(dx), abs(dy)) == 2 and abs(dx) + abs(dy) < 4:
-                t.put(14 + dx, 19 + dy, G + 11, 1.1, WOOD, 0)
-    for z in (4, 5):
-        for x in (24, 25):
-            for y in (21, 22):
-                t.put(x, y, G + z, 1.4, IRON, 0.1)  # a leg bound with iron
-    t.box((9, 11), (12, 14), (12, 14), 3.2, "bone", cut=3)  # a mug
-    t.box((17, 22), (15, 19), (12, 12), 3.4, "bone", cut=2)  # a plate
+    """A table of boards. Tables side by side are one long one: the boards run on, and a leg stands only at a corner with no table on
+    either side of it; where there is none, one post carries it."""
+    t = Tile(seed)
+    A, B = 8, 23
+    for x in range(N):
+        for y in range(N):
+            if not band(x, y, A, B):
+                continue
+            along, over = (y, x) if y < A or y > B else (x, y)
+            rim = not all(
+                band(a, b, A, B)
+                for a, b in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1))
+                if 0 <= a < N and 0 <= b < N
+            )
+            tone = 1.8 + h(over // 5 + 3, seed, 12) * 0.5 - (0.5 if over % 5 == 3 and over > A else 0)
+            t.put(x, y, G + 10, tone - 0.3, WOOD, 0.12)
+            t.put(x, y, G + 11, tone + (0.35 if rim else 0.1), WOOD, 0.12)
+    legs = corners(A, B)
+    for x, y in legs:
+        x, y = min(max(x, 0), 25) + (x < 16), y + (1 if y < 16 else -2)
+        t.box((x, x + 1), (y, y + 1), (0, 9), lambda x, y, z: 1.05 + z * 0.05, WOOD)
+    if not legs:
+        t.box((14, 17), (14, 17), (0, 9), lambda x, y, z: 1.05 + z * 0.05, WOOD, cut=2)
+        t.box((11, 20), (15, 16), (0, 0), 1.2, WOOD)
+        t.box((15, 16), (11, 20), (0, 0), 1.2, WOOD)
+    return t
+
+
+def laid(seed=0):
+    """What stands on a table: a mug and a plate, a jug and crumbs, or a burnt down candle and a book."""
+    t = Tile(seed)
+    t.floats = True
+    Z = 12
+    if seed == 0:
+        t.box((10, 12), (12, 14), (Z, Z + 3), lambda x, y, z: 2.2 + (z - Z) * 0.3, "rust", cut=3)  # a mug
+        t.put(11, 13, G + Z + 3, 0.6, "rust")
+        t.put(13, 13, G + Z + 1, 2.0, "rust")
+        t.put(13, 13, G + Z + 2, 2.4, "rust")
+        t.box(
+            (15, 20),
+            (15, 20),
+            (Z, Z),
+            lambda x, y, z: 3.4 if min(x - 15, 20 - x, y - 15, 20 - y) else 3.0,
+            "bone",
+            cut=2,
+        )  # a plate
+        t.box((17, 18), (17, 18), (Z + 1, Z + 1), 2.2, "gold")
+    elif seed == 1:
+        for z in range(8):  # a jug
+            r = (2.4, 3.2, 3.4, 3.2, 2.6, 1.7, 1.5, 2.2)[z]
+            for x in range(9, 18):
+                for y in range(9, 18):
+                    if flames.around(x - 13, y - 13) <= r:
+                        t.put(
+                            x,
+                            y,
+                            G + Z + z,
+                            1.3
+                            + z * 0.22
+                            + (0.5 if z in (3, 7) else 0)
+                            - (1.2 if z == 7 and flames.around(x - 13, y - 13) < 1.2 else 0),
+                            "crypt",
+                            0,
+                        )
+        for x, y in ((19, 18), (20, 18), (17, 20), (21, 21)):
+            t.put(x, y, G + Z, 2.9, "gold", 0)
+    elif seed == 2:
+        t.box(
+            (10, 17),
+            (15, 21),
+            (Z, Z + 1),
+            lambda x, y, z: 1.6 + 0.5 * (z > Z) + (0.7 if x == 10 else 0),
+            "blood",
+            cut=3,
+        )  # a book
+        t.box((11, 17), (15, 20), (Z, Z), 3.2, "bone")
+        for x, y, top in ((19, 12, 3), (20, 12, 4), (19, 13, 4), (20, 13, 2)):  # a candle
+            for z in range(top):
+                t.put(x, y, G + Z + z, 3.2 + z * 0.15, "bone", 0.05)
+        t.put(20, 12, G + Z + 4, 0.8, "slate", 0)
+        for x, y in ((18, 12), (21, 13), (19, 14)):
+            t.put(x, y, G + Z, 3.0, "bone", 0.05)
     return t
 
 
 def aside(seed=0):
     """The chair shoved into the corner of its tile that the camera sees at the left, by one too big to stand on it."""
     c = chair(seed)
-    t = floor(seed)
-    up = c.occ[:, :, G:].copy()
-    for x, y, z in np.argwhere(up):
-        t.occ[x - 10, y + 9, G + z] = True
-        t.rgb[x - 10, y + 9, G + z] = c.rgb[x, y, G + z]
+    t = Tile(seed)
+    for x, y, z in np.argwhere(c.occ):
+        t.occ[x - 10, y + 9, z] = True
+        t.rgb[x - 10, y + 9, z] = c.rgb[x, y, z]
     return t
 
 
 def staves(seed=0):
     """What is left of a barrel under one too big to stand in it: its staves pressed apart flat on the floor, a hoop, the head."""
-    t = floor(seed)
+    t = Tile(seed)
     for i, (x, y, long_, along) in enumerate(
         (
             (2, 4, 15, 0),
@@ -975,8 +1298,24 @@ def staves(seed=0):
 
 
 def chair(seed=0, low=False):
-    """Low: of the back stand only the stumps, for someone stands on the seat."""
-    t = floor(seed)
+    """A chair that looks to x; low, of its back stand only the stumps, for someone stands on the seat. Side by side they are a
+    bench: a plank on legs at its ends and here and there under it, with no back."""
+    t = Tile(seed)
+    if goes("+x"):
+        A, B = 12, 19
+        for x in range(N):
+            for y in range(N):
+                if band(x, y, A, B, 4):
+                    rim = not all(
+                        band(a, b, A, B, 4)
+                        for a, b in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1))
+                        if 0 <= a < N and 0 <= b < N
+                    )
+                    t.put(x, y, G + 6, 1.5, WOOD, 0.1)
+                    t.put(x, y, G + 7, 2.0 + (0.35 if rim else 0), WOOD, 0.15)
+        x = 15 if goes("-x") or goes("+y") else 7
+        t.box((x, x + 1), (A + 1, B - 1), (0, 5), lambda x, y, z: 1.1 + z * 0.06, WOOD)
+        return t
     for x in (11, 12, 19, 20):
         for y in (12, 13, 20, 21):
             for z in range(0, 6):
@@ -998,6 +1337,15 @@ def beat(every, off=0):
     """Which of its four frames a thing shows that changes once in `every` ticks. Fire changes at each, what a condition or a drop
     does at every second, a breath, a glow and a cloud at every fourth: the calmer a thing, the slower."""
     return (FRAME + off) // every % 4
+
+
+def cushion(t, cx=15.5, cy=16.0, r=9.0):
+    """The moss a plant stands in: a low pad with a ragged rim, lighter toward the middle."""
+    for x in range(N):
+        for y in range(N):
+            d = math.hypot(x - cx, y - cy) + h(x // 2, y // 2, 61 + t.seed) * 5
+            if d < r:
+                t.put(x, y, G, 1.2 + 0.9 * (1 - d / r), "moss", 0)
 
 
 def gust(late=0.0):
@@ -1164,82 +1512,66 @@ def dome(t, cx, cy, z0, r, hgt, tone, fam, glow=False, light=1.0, cut=lambda x, 
 
 
 def grass(seed=0, low=False):
-    """Tall grass: four big tufts off a square and bare dark moss between them, so each is seen. A tuft is one foot: broad
-    blades that bend over with the wind along the grid (on a slant every step is a knob), one that bends back, and low ones that stand out
-    round the foot. The gust crosses it with FRAME.
-    Low: the same tufts trodden apart. Each lies outward from whoever stands in the middle, the far one half up, for it hides no one."""
-    t = floor(seed, carpet=0.8)
-    for i in range(4):
-        q = lambda k: h(i * 5 + seed, i + 1, 20 + k) + 0.5  # 0..1, the tuft's own
-        cx, cy = ((7, 8), (20, 11), (5, 24), (18, 27))[i]
-        cx += int(q(1) * 4 - 2)
-        cy = min(28, cy + int(q(2) * 5 - 2))
-        big = 0.75 + q(3) * 0.45
-        tone = 1.0 + q(4) * 0.4
-        if low:
-            out = 0.0 if abs(cx - 16) > abs(cy - 16) else math.pi / 2
-            out += math.pi * ((cx if out == 0 else cy) < 16)
-            far = i == 0
-            for (dx, dy), hgt, side in (
-                ((0, 0), 8, 0),
-                ((1, -3), 6, -0.5),
-                ((-1, 3), 6, 0.5),
-                ((2, 1), 5, 0.25),
-                ((-2, -1), 4, -0.25),
-            ):
-                blade(
-                    t,
-                    cx + dx,
-                    cy + dy,
-                    int((hgt + 4 * far) * big),
-                    (5 + hgt * 0.4 - 2 * far) * big,
-                    out + side,
-                    tone + (0.5 if dy > 0 else 0),
-                    "moss",
-                    1.9,
-                    2,
-                )
+    """Tall grass in a few tufts of unequal size, with the ground bare between them and along the seams. No stalk is higher than it
+    stands from the two far sides of its tile: so it never hides the seam behind it, and one can count the tiles in a meadow. The
+    gust crosses it with FRAME. Trodden it is low and pale, so that whoever stands in it shows."""
+    t = Tile(seed)
+    way = {0: 0, 11: 1, 23: 2}[seed]
+    tufts = (
+        ((20, 19, 5.6, 11), (10, 23, 3.0, 6), (24, 9, 2.4, 4)),
+        ((21, 22, 5.0, 12), (12, 13, 3.8, 6), (25, 11, 2.0, 3)),
+        ((16, 21, 5.4, 11), (24, 12, 3.4, 7), (9, 10, 2.0, 3)),
+    )[way]
+    for i, (cx, cy, r, hgt) in enumerate(tufts):
+        q = lambda k: h(i * 5 + seed, i + 1, 20 + k) + 0.5
+        lean = 0 if low else int(round(wind(cx, cy, 1.4)))
+        tuft(
+            t,
+            cx,
+            cy,
+            r,
+            max(2, hgt // 3) if low else hgt,
+            "moss",
+            1.9 if low else 0.6,
+            2.7 if low else 2.6 + q(5) * 0.5,
+            seed + i,
+            lean,
+            2 if low else 3,
+        )
+        if low or i:
             continue
-        for j in range(4):
-            a = j * 1.57 + q(6) * 6
-            blade(
-                t,
-                cx + int(round(math.cos(a) * 2.4)),
-                cy + int(round(math.sin(a) * 2.4)),
-                3 + (j * 2 + i) % 4,
-                2.0,
-                a,
-                tone,
-                "moss",
-                1.2,
+        for dx, dy, up in ((0, 0, 5), (3, -2, 4), (-2, 3, 3)):  # seed heads stand over a tuft, two or three together
+            for z in range(int(hgt * 0.6), hgt + up):
+                for a in (0, 1) if z >= hgt + up - 3 else (0,):
+                    t.put(
+                        cx + dx + a + (lean if z > hgt else 0),
+                        cy + dy,
+                        G + z,
+                        2.9 if a else 2.4 if z < hgt + up - 4 else 3.3,
+                        "marsh",
+                        0,
+                    )
+    for x, y, z in np.argwhere(t.occ):
+        if z - G >= min(x, y) - 2 or max(x, y) > N - 4:
+            t.cut(x, y, z)
+    return t
+
+
+def flowers(seed=0):
+    """Where a meadow is in flower: a few pale stars on thin stalks, or one spike of bells."""
+    t = Tile(seed)
+    for x, y, z in (
+        ((9, 17, 5), (15, 27, 7), (26, 16, 6), (18, 8, 5)) if seed == 0 else ((24, 24, 7), (7, 9, 4), (13, 20, 9))
+    ):
+        for k in range(z):
+            t.put(x, y, G + k, 1.4 + k * 0.1, "moss", 0)
+        for a, b in ((0, 0), (1, 0), (-1, 0), (0, 1), (0, -1)):
+            t.put(
+                x + a, y + b, G + z, 3.4 if a or b else 3.6, ("bone" if seed == 0 else "plum") if a or b else "gold", 0
             )
-        for (dx, dy), hgt, way in (
-            ((-2, 0), 9, math.pi),
-            ((0, -1), 19, 0),
-            ((2, 2), 13, 0),
-            ((-1, 4), 9, 0),
-            ((1, -4), 14, -math.pi / 2),
-        ):
-            blade(
-                t,
-                cx + dx,
-                cy + dy,
-                int(hgt * big),
-                (1.5 + hgt * 0.2) * big,
-                way,
-                tone + (0.5 if dy > 0 else -0.1),
-                "moss",
-                2.1,
-                2,
-            )  # the nearer one lighter, so two read apart
-        if q(7) > 0.7:  # a seed head on a straight stalk over the tuft
-            top = int(15 * big)
-            o = int(round(wind(cx, cy)))
-            stem(t, [(cx - 2, cy - 1, 0), (cx - 2, cy - 1, top - 3), (cx - 2 + o, cy - 1, top)], "marsh", 1.6, 2.8)
-            for z in range(5):
-                for dx, dy in ((0, 0), (1, 0), (0, 1)):
-                    if z < 4 or not (dx or dy):
-                        t.put(cx - 2 + o + dx, cy - 1 + dy, G + top + z, 2.8 + z * 0.25, "marsh", 0)
+        if seed and z > 6:
+            for k in range(2, z - 1, 2):
+                t.put(x + 1 - k % 4, y + 1, G + k + 1, 2.4 + k * 0.15, "plum", 0)
     return t
 
 
@@ -1258,7 +1590,7 @@ def toadstool(t, cx, cy, hgt, r, fam, tone, glow=False, warts=True, lift=0):
     if r >= 2:
         dome(t, cx + 0.5 * fat, cy + 0.5 * fat, z0 - 1, r - 1, 1, tone - 0.7, fam, glow)
     dome(t, cx + 0.5 * fat, cy + 0.5 * fat, z0, r, max(2, int(round(r * 0.85))), tone, fam, glow, 0.9)
-    for sx, sy in ((-0.1, 0.1), (0.72, 0.05), (0.1, 0.75), (-0.62, 0.35), (0.35, -0.6)) if warts and r >= 3 else ():
+    for sx, sy in ((-0.1, 0.1), (0.72, 0.05), (0.1, 0.75), (-0.62, 0.35), (0.35, -0.6)) if warts and r >= 4 else ():
         for i in range(2):
             for j in range(2):  # a wart lies on the skin, it never runs down the side
                 x, y = int(round(cx + sx * r)) + i, int(round(cy + sy * r)) + j
@@ -1268,18 +1600,26 @@ def toadstool(t, cx, cy, hgt, r, fam, tone, glow=False, warts=True, lift=0):
 
 
 def fungus(seed=0):
-    """Cold light: a ring of teal toadstools that breathe with FRAME, the tall ones behind, nothing in the middle: what lies or walks
-    there is seen."""
-    t = floor(seed)
+    """Cold light: teal toadstools that breathe with FRAME, the tall ones behind, nothing in the middle: what lies or walks there
+    is seen. A ring of them, a troop of small ones about one that leans, or two giants."""
+    t = Tile(seed)
     g = (0, 0.2, 0.35, 0.2)[beat(4)]
-    for cx, cy, hgt, r in (
-        (7, 7, 8, 5.4),
-        (24, 6, 5, 3.4),
-        (5, 23, 4, 2.8),
-        (28, 16, 2, 1.6),
-        (13, 28, 2, 1.8),
-        (25, 27, 1, 1.4),
-    ):
+    troop = (
+        ((7, 7, 8, 5.4), (24, 6, 5, 3.4), (5, 23, 4, 2.8), (28, 16, 2, 1.6), (13, 28, 2, 1.8), (25, 27, 1, 1.4)),
+        (
+            (25, 6, 6, 4.2),
+            (17, 4, 3, 2.6),
+            (28, 14, 3, 2.4),
+            (6, 10, 2, 1.8),
+            (4, 18, 3, 2.2),
+            (8, 27, 4, 3.0),
+            (16, 28, 2, 1.6),
+            (27, 25, 2, 1.8),
+            (22, 21, 1, 1.2),
+        ),
+        ((8, 8, 11, 6.6), (22, 5, 7, 4.4), (5, 20, 3, 2.4), (28, 13, 2, 1.8), (9, 27, 1, 1.4)),
+    )[seed]
+    for cx, cy, hgt, r in troop:
         toadstool(t, cx, cy, hgt, r, "teal", 2.1 + g, True)
     return t
 
@@ -1311,7 +1651,7 @@ def cage(seed=0, low=False):
 def barricade(seed=0):
     """Thrown up in haste: five logs driven in shoulder to shoulder, no two of one height or thickness, each cut off in two
     broad steps with its pale heart bare, and two beams lashed across them with rope. The fresh cuts are the palest thing on it."""
-    t = floor(seed)
+    t = Tile(seed)
     r = lambda k: h(seed * 3 + k, 7, 41 + k) + 0.5
     for i, (cx, hgt, w) in enumerate(
         ((3.5, 21, 2.6), (9.6, 25, 3.0), (16.0, 20, 2.7), (22.3, 27, 3.1), (28.2, 19, 2.5))
@@ -1367,80 +1707,76 @@ def barricade(seed=0):
     return t
 
 
+def line(t, a, b, tone, fam="bone"):
+    """A thread from one voxel to another, in steps that hang together face to face."""
+    n = int(max(abs(q - p) for p, q in zip(a, b)) * 2) + 1
+    last = tuple(a)
+    for i in range(n + 1):
+        to = [int(round(p + (q - p) * i / n)) for p, q in zip(a, b)]
+        for axis in (2, 0, 1):
+            if to[axis] != last[axis]:
+                last = tuple(to[k] if k == axis else last[k] for k in range(3))
+                t.put(last[0], last[1], G + last[2], tone, fam, 0)
+        t.put(*to[:2], G + to[2], tone, fam, 0)
+
+
 def web(seed=0):
-    """An old web over the floor, as a spider leaves it: a hub off the middle, seven spokes of unequal
-    length at uneven angles running out to the tile's rim, and between each pair of spokes threads strung
-    straight from one to the other, so the rings sag into chords and some are missing. Dull thread,
-    barely lighter than the stone; two cocoons hang in it. A glint runs along a spoke with FRAME."""
-    t = floor(seed)
-    r = lambda k: h(seed * 5 + k, 17, 73) + 0.5
-    hx, hy = 13 + int(r(0) * 6), 13 + int(r(1) * 6)
-
-    def line(x0, y0, x1, y1, tone):
-        n = int(max(abs(x1 - x0), abs(y1 - y0)) * 2) + 1
-        last = None
-        for i in range(n + 1):
-            x, y = int(round(x0 + (x1 - x0) * i / n)), int(round(y0 + (y1 - y0) * i / n))
-            if (
-                last
-                and last[0] != x
-                and last[1] != y
-                and 1 <= x < N - 1
-                and 1 <= last[1] < N - 1
-                and t.occ[x, last[1], G - 1]
-            ):
-                t.put(x, last[1], G, tone, "bone", 0.05)  # no diagonal steps
-            if 1 <= x < N - 1 and 1 <= y < N - 1 and t.occ[x, y, G - 1]:
-                t.put(x, y, G, tone, "bone", 0.05)
-            last = (x, y)
-
-    spokes = []
-    for i in range(7):
-        a = (i + r(10 + i) * 0.7) * 2 * math.pi / 7
-        length = 9 + r(20 + i) * 9
-        spokes.append((a, length))
-        ex, ey = hx + math.cos(a) * length, hy + math.sin(a) * length
-        line(hx, hy, ex, ey, 2.9 + (0.5 if i % 7 == beat(4) else 0))
-    for i in range(7):  # threads from spoke to spoke
-        (a0, l0), (a1, l1) = spokes[i], spokes[(i + 1) % 7]
-        for k, f in enumerate((0.3, 0.55, 0.8)):
-            if r(40 + i * 3 + k) < 0.22:
+    """An old web. Where a wall stands it is spun from the wall: rays from high on it, or from the corner of two, down to the floor
+    and out along the stone, and between them threads that sag. In the open it lies on the floor. Dull thread, barely lighter than
+    the stone, with a wrapped thing hung in it; a glint runs along the rays with FRAME."""
+    t = Tile(seed)
+    if not goes("+x"):
+        r = lambda k: h(seed * 5 + k, 17, 73) + 0.5
+        hub = (15, 16, 1)
+        rays = [((i + r(10 + i) * 0.7) * 2 * math.pi / 7, 9 + r(20 + i) * 6) for i in range(7)]
+        ends = [(hub[0] + math.cos(a) * d, hub[1] + math.sin(a) * d, 0) for a, d in rays]
+        ends.append(ends[0])
+    elif goes("+y"):  # from the corner of the two walls at the largest x and y
+        hub = (30, 30, 25)
+        ends = [(31, 8, 27), (31, 11, 14), (29, 19, 3), (24, 24, 0), (19, 29, 3), (11, 31, 14), (8, 31, 27)]
+    else:
+        hub = (30, 15, 22)
+        ends = [(31, 1, 25), (31, 3, 10), (26, 7, 0), (20, 14, 0), (25, 23, 0), (31, 27, 9), (31, 30, 24)]
+    for i, end in enumerate(ends):
+        line(t, hub, end, 3.5 if i == beat(4) * 2 else 2.9)
+    for i, (a, b) in enumerate(zip(ends, ends[1:])):
+        for k, f in enumerate((0.35, 0.62, 0.9)):
+            if h(i, k, 74 + seed) < -0.36:
                 continue  # a thread gone
-            f0, f1 = f + (r(60 + i + k) - 0.5) * 0.12, f + (r(80 + i + k) - 0.5) * 0.12
-            line(
-                hx + math.cos(a0) * l0 * f0,
-                hy + math.sin(a0) * l0 * f0,
-                hx + math.cos(a1) * l1 * f1,
-                hy + math.sin(a1) * l1 * f1,
-                2.5,
-            )
-    for cx, cy, n in ((hx + 4, hy + 3, 3), (hx - 5, hy - 2, 2)):  # cocoons: wrapped things, long and lumpy
-        t.box(
-            (cx, cx + n + 1),
-            (cy, cy + 1),
-            (0, 1),
-            lambda x, y, z: 2.6 + z * 0.4 - (0.4 if x % 2 else 0),
-            "bone",
-            cut=3,
-            jitter=0.1,
-        )
+            p, q = ([h_ + (e - h_) * f for h_, e in zip(hub, end)] for end in (a, b))
+            mid = [(u + v) / 2 + (w - (u + v) / 2) * 0.16 for u, v, w in zip(p, q, hub)]
+            if hub[2] > 5:
+                mid[2] = max(0, (p[2] + q[2]) / 2 - 1.5 * f)
+            line(t, [round(v) for v in p], [round(v) for v in mid], 2.4)
+            line(t, [round(v) for v in mid], [round(v) for v in q], 2.4)
+    x, y, z = (18, 17, 0) if not goes("+x") else (25, 25, 12) if goes("+y") else (27, 14, 9)
+    t.box(
+        (x, x + 2),
+        (y, y + 2),
+        (z, z + (1 if z == 0 else 5)),
+        lambda x, y, z: 2.7 + (z % 2) * 0.4,
+        "bone",
+        cut=2,
+        jitter=0.1,
+    )
     return t
 
 
 def vent(seed=0):
     """A grate in the floor: a square shaft, dark, under iron bars; a breath of vapour rises with FRAME."""
-    t = floor(seed)
+    t = Tile(seed)
     for x in range(8, 24):
         for y in range(8, 24):
             rim = x in (8, 23) or y in (8, 23)
-            if rim:
-                t.put(x, y, G - 1, 2.9 + front(x, y) * 0.3, STONE, 0.1)
-                continue
-            for z in range(G - 6, G):
-                t.cut(x, y, z)
-            t.put(x, y, G - 7, 0.3, STONE, 0)
-            if (x - 9) % 4 < 2:
-                t.put(x, y, G - 1, 1.5 + front(x, y) * 0.5, IRON, 0.1)
+            bar = (x - 9) % 4 < 2
+            t.put(
+                x,
+                y,
+                G - 1,
+                2.9 + front(x, y) * 0.3 if rim else 1.5 + front(x, y) * 0.5 if bar else 0.1,
+                STONE if rim or not bar else IRON,
+                0.1,
+            )
     for i in range(3):  # vapour: small diamonds, paler upward
         z = 2 + ((beat(4) * 3 + i * 5) % 12)
         x = 12 + i * 4
@@ -1455,7 +1791,7 @@ def trap(seed=0, fam="rust", tone=2.2, holds="fire"):
     """A pressure plate: a square stone a voxel proud of the floor, with three slots sunk in it. One model for every trap; which one
     it is, is told by a breath of what it holds leaking from the slots, in the form that thing has in the air (see air.py): never by
     colour alone, for from the game's distance seven colours in a slot are one. The alarm holds no gas but a bell."""
-    t = floor(seed)
+    t = Tile(seed)
     for x in range(7, 25):
         for y in range(7, 25):
             e = min(x - 7, 24 - x, y - 7, 24 - y)
@@ -1524,7 +1860,7 @@ def trap(seed=0, fam="rust", tone=2.2, holds="fire"):
 
 def trapdoor(seed=0):
     """A hatch of boards flush with the floor, in a frame of stone, with two iron hinges and a ring."""
-    t = floor(seed)
+    t = Tile(seed)
     for x in range(6, 26):
         for y in range(6, 26):
             if x in (6, 25) or y in (6, 25):
@@ -1545,63 +1881,73 @@ def trapdoor(seed=0):
 
 
 def stones(seed=0):
-    """Stepping stones: three flat stones that stand a voxel out of the water, wet and dark at the waterline."""
-    t = water(seed)
-    for i, (cx, cy, rx, ry) in enumerate(((8, 9, 4, 3), (17, 18, 5, 4), (25, 8, 3, 3))):
-        cx += seed % 3 - 1
-        for dx in range(-rx, rx + 1):
-            for dy in range(-ry, ry + 1):
-                if abs(dx) == rx and abs(dy) == ry:
-                    continue  # cut corners
-                for z in range(0, G):
-                    top = z == G - 1
+    """Stepping stones, flush with the floor they lead to: one in the middle of the water and one on the way to each side that
+    can be walked on, each a flat slab with a corner off, dark where the water wets it."""
+    t = Tile(seed)
+    r = lambda i: h(seed * 9 + i, 13, 57) + 0.5
+    at = [(15 + int(r(1) * 3), 15 + int(r(2) * 3), 5, 4)]
+    for i, k in enumerate(SIDES):
+        if goes(k):
+            u, v = 26 + int(r(5 + i) * 2), 14 + int(r(9 + i) * 4)
+            x, y = {"+x": (u, v), "-x": (N - 1 - u, v), "+y": (v, u), "-y": (v, N - 1 - u)}[k]
+            at.append((x, y, 3 + int(r(13 + i) * 1.6), 3))
+    for i, (cx, cy, rx, ry) in enumerate(at):
+        lost = (int(r(20 + i) * 4)) % 4  # a corner broken off further
+        for x in range(cx - rx, cx + rx + 1):
+            for y in range(cy - ry, cy + ry + 1):
+                out = rx + ry - abs(x - cx) - abs(y - cy)
+                corner = (x > cx) + 2 * (y > cy)
+                if out < (3 if corner == lost else 1):
+                    continue
+                rim = min(rx - abs(x - cx), ry - abs(y - cy)) == 0 or out < (4 if corner == lost else 2)
+                for z in range(2, G):
                     t.put(
-                        cx + dx,
-                        cy + dy,
+                        x,
+                        y,
                         z,
-                        (2.4 + front(cx + dx, cy + dy) * 0.5 if top else 1.0 + 0.1 * z),
+                        2.35 + 0.35 * rim + patches(x, y, seed, 7) * 0.5 if z == G - 1 else 0.7 + 0.1 * z,
                         STONE,
-                        0.15,
+                        0,
                     )
-                    t.wet[cx + dx, cy + dy, z] = False
     return t
 
 
 def scorch(seed=0):
-    """Where something burned: the stone blackened in a patch darkest in the middle, and a few charred sticks."""
-    t = floor(seed)
+    """What burned: the stone blackened in a patch that runs on to every side where more of it did, with charred stubs in it. Of a
+    field they stand where its tufts did; of one thing alone in the middle, in its pale ash."""
+    t = Tile(seed)
+    alone = not any(map(goes, SIDES))
     for x in range(N):
         for y in range(N):
-            d = abs(x - 16) + abs(y - 15) * 1.3 + h(x // 2 + seed, y // 2, 88) * 3
-            if d < 12:
-                for z in (G - 1, G - 2):
-                    if t.occ[x, y, z] and not t.occ[x, y, z + 1]:
-                        t.rgb[x, y, z] = (t.rgb[x, y, z] * (0.3 + 0.055 * max(0, d))).astype(np.uint8)
-    for dx in range(-3, 4):  # a low heap of ash in the middle, an ember in it
-        for dy in range(-3, 4):
-            if abs(dx) + abs(dy) <= 3:
-                t.put(16 + dx, 15 + dy, G, 0.5 + (abs(dx) + abs(dy)) * 0.2, "slate", 0.05)
-    t.put(16, 15, G + 1, 0.6, "slate", 0.05)
-    t.put(17, 15, G, 2.0 if beat(2) % 2 else 1.4, "rust", 0)
+            deep = 12 - flames.around(x - 15.5, y - 15.5) if alone else spread(x, y, seed)
+            deep += h(x // 2 + seed, y // 2, 88) * 5
+            if deep > 0:
+                e = edge(x, y)
+                tone = 1.5 - 0.1 * min(deep, 8.5) + patches(x, y, seed, 12) * 0.6 - 0.4 * (e == 0) + 0.35 * (e == 1)
+                ash = max(0, deep - 5) * 0.3 if alone else 0
+                t.put(x, y, G - 1 - (e == 0), tone + ash, "loam", 0)
+    stubs = ((15, 15),) if alone else (((20, 18), (9, 23), (24, 7)), ((21, 23), (11, 12), (26, 11)))[seed]
+    for i, (cx, cy) in enumerate(stubs):
+        for k, (dx, dy) in enumerate(((0, 0), (3, -1), (-2, 3), (-3, -2), (1, 4))[: 5 - i]):
+            if alone or spread(cx + dx, cy + dy, seed) > 3:
+                for x, y, z in np.ndindex(2, 2, (4, 2, 1, 3, 2)[k] - i // 2):
+                    t.put(cx + dx + x, cy + dy + y, G + z, 0.5 + 0.35 * z, "slate", 0.05)
     return t
 
 
 def bones(seed=0):
-    """A gnoll's skull at the size of the gnoll's own head (11 long, 6 wide, 7 high), with two of its
+    """Of three: the ribs of something big, a few limbs, or a gnoll's skull at the size of the gnoll's own head (11 long, 6 wide, 7 high), with two of its
     long bones, 2 thick like a creature's limb. Few, clean forms: a braincase with a low crest, a muzzle
     that steps down to the nose, one dark socket a side, a thin cheek arch with a gap behind it, the
     nose's hole, two fangs it rests on. Remains are no bigger than the creature they came from: a
     skull that fills the tile does not fit the creatures beside it."""
-    t = floor(seed)
+    if seed:
+        return (ribs, limbs)[seed - 1](seed)
+    t = Tile(seed)
 
     def B(x, y, z, tone, fam="bone"):
         t.put(x, y, G + z, tone, fam, 0.08)
 
-    for x in range(N):  # the dirt under it
-        for y in range(N):
-            if abs(x - 15) * 0.9 + abs(y - 17) * 1.2 + h(x // 3 + seed, y // 3, 71) * 3 < 10:
-                c = t.rgb[x, y, G - 1]
-                t.rgb[x, y, G - 1] = (c * 0.78).astype(np.uint8)
     for x in range(11, 16):  # the braincase
         for y in range(13, 19):
             for z in range(0, 6):
@@ -1649,8 +1995,30 @@ def bones(seed=0):
 
 
 def rubble(seed=0):
-    """Fallen masonry: whole bricks and two big lumps heaped, the heap highest in the middle."""
-    t = floor(seed)
+    """Fallen masonry: whole bricks and two big lumps heaped, the heap highest in the middle; or a drum of a pillar that has
+    rolled there, with what broke off it."""
+    t = Tile(seed)
+    if seed:
+        for x in range(8, 22):
+            for y in range(8, 24):
+                for z in range(0, 13):
+                    d = flames.around(x - 14.5, z - 6)
+                    if d <= 6.6 and not (y > 19 and x > 16 and z > 6 + (y - 20)):
+                        flute = int((math.atan2(z - 6, x - 14.5) / math.pi + 1) * 6) % 2
+                        t.put(
+                            x,
+                            y,
+                            G + z,
+                            1.3
+                            + z * 0.1
+                            - (0.35 if flute and d > 5.4 and 8 < y < 23 else 0)
+                            + (0.4 if y in (8, 23) and d > 4 else 0),
+                            WALL,
+                            0.1,
+                        )
+        for x, y, a, b, c in ((22, 21, 4, 3, 2), (23, 12, 3, 4, 2), (19, 26, 3, 2, 1), (6, 25, 3, 3, 2)):
+            t.box((x, x + a), (y, y + b), (0, c), lambda x, y, z: 1.6 + z * 0.3, WALL, cut=3)
+        return t
     t.box((10, 19), (11, 20), (0, 4), lambda x, y, z: 1.6 + z * 0.2 + front(x, y) * 0.4, STONE, cut=2, jitter=0.15)
     t.box((16, 23), (15, 22), (0, 2), lambda x, y, z: 1.5 + z * 0.25 + front(x, y) * 0.4, STONE, cut=2, jitter=0.15)
     for i, (x, y, along, z) in enumerate(
@@ -1664,10 +2032,58 @@ def rubble(seed=0):
     return t
 
 
+def bone(t, x, y, z, long_, along, tone=2.4):
+    """A long bone as thick as a limb, a knob at each end."""
+    for q in range(long_):
+        knob = q in (0, long_ - 1)
+        for d in range(-1, 3) if knob else (0, 1):
+            for up in (0, 1):
+                p = (x + q, y + d) if along == 0 else (x + d, y + q)
+                t.put(*p, G + z + up, tone + up * 0.5 + 0.3 * knob, "bone", 0.08)
+
+
+def ribs(seed=0):
+    """The ribs of something bigger than a man, half sunk in the floor: a spine and four pairs that arch up from it, each lower
+    than the one before; a long bone beside."""
+    t = Tile(seed)
+    for x in range(5, 26):
+        t.box((x, x), (14, 16), (0, 1), lambda x, y, z: 2.2 + z * 0.5 + 0.35 * (x % 3 == 0), "bone", jitter=0.08)
+    for i, x in enumerate((7, 12, 17, 22)):
+        top = (10, 9, 7, 4)[i]
+        for way in (-1, 1):
+            broken = 0.55 if (i, way) == (1, 1) else 0.8 if (i, way) == (2, -1) else 1.0
+            last = (x, 15, 1)
+            for q in range(1, 13):
+                a = q / 12 * broken * math.pi * 0.8
+                to = (
+                    x + (q > 8),
+                    int(round(15 + way * math.sin(a) * 8.4)),
+                    int(round(1 + (1 - math.cos(a)) / 1.8 * top)),
+                )
+                line(t, last, to, 2.4 + 0.14 * to[2])
+                last = to
+    bone(t, 8, 26, 0, 13, 0)
+    return t
+
+
+def limbs(seed=0):
+    """A few long bones as they were dropped, one across another, and the crown of a small skull."""
+    t = Tile(seed)
+    bone(t, 6, 12, 0, 15, 0)
+    bone(t, 14, 7, 2, 14, 1, 2.6)
+    bone(t, 21, 20, 0, 8, 0, 2.2)
+    dome(t, 8, 21, 0, 3.6, 5, 2.4, "bone", light=1.0)
+    for x, y in ((11, 20), (11, 22)):
+        for z in (1, 2):
+            t.put(x, y, G + z, 0.5, "slate", 0)
+    return t
+
+
 def shrub(seed=0):
     """A bush: a dark inside, and over it pads of leaves, one small cluster used again and again, set apart so the dark shows
     between them. Low pads are dark and hang, high ones are light; a few red berries sit in pairs on the near side."""
-    t = floor(seed, carpet=0.4)
+    t = Tile(seed)
+    cushion(t)
     cx, cy = 15.5, 16.0
     for x in range(N):
         for y in range(N):
@@ -1700,7 +2116,8 @@ def shrub(seed=0):
 
 def bloodwort(seed=0):
     """A red cup on a thick stem over broad dark leaves with red ribs, and a bud that has yet to open."""
-    t = floor(seed, carpet=0.35)
+    t = Tile(seed)
+    cushion(t)
     rosette(t, 15, 16, 13, 6, 5, 4, "moss", 0.9, 2.8)
     stem(t, [(15, 15, 0), (15, 15, 9), (15, 15, 13)], "rust", 0.9, 1.7, 2)
     bloom(t, 15, 15, 13, 6, "rust", 2.1, 5, 0.5)
@@ -1729,7 +2146,8 @@ def fern(t, x0, y0, ang, n, rise, fall, fam, lo, hi, side=4, z0=0):
 
 def hemlock(seed=0):
     """Tall and airy: a spotted stem that forks into three, each with a wide pale umbel, over two ferny leaves."""
-    t = floor(seed, carpet=0.3)
+    t = Tile(seed)
+    cushion(t)
     for a, n in ((0.2, 10), (2.0, 11), (4.1, 9)):
         fern(t, 15, 15, a, n, 5, 4, "moss", 0.9, 2.6)
     stem(t, [(15, 15, 0), (15, 15, 15)], "moss", 1.2, 2.2, 2)
@@ -1755,7 +2173,8 @@ def hemlock(seed=0):
 def nettle(seed=0):
     """One stalk like a tower: three storeys of toothed leaves in crossed pairs, near one size (a taper makes a fir of it), clear air
     between them, pale tassels under the crown. One sprout at its foot, nothing else, or the storeys tangle."""
-    t = floor(seed, carpet=0.35)
+    t = Tile(seed)
+    cushion(t)
     for x, y, top, storeys in ((12, 12, 24, ((4, 10, 5), (12, 9, 5), (19, 8, 4))), (24, 23, 9, ((5, 6, 4),))):
         o = 0
         stem(t, [(x, y, 0), (x, y, top - 4), (x + o, y, top)], "moss", 0.8, 2.0, 2 if top > 12 else 1)
@@ -1774,7 +2193,8 @@ def nettle(seed=0):
 def gillwort(seed=0):
     """A water fern: fronds that spring from one foot and arch over, combed like gills, pale at the tips, which hang and never
     touch the ground (a tip that stands on the ground is a leg)."""
-    t = floor(seed, carpet=0.35)
+    t = Tile(seed)
+    cushion(t)
     for a, n, up in (
         (ACROSS - 1.9, 9, 13),
         (ACROSS + 2.35, 12, 11),
@@ -1790,7 +2210,8 @@ def gillwort(seed=0):
 def shadewort(seed=0):
     """Heavy dark bells hung from stems bowed over like a crook: a pale lip, and a light like an ember that hangs out of the mouth
     (the camera looks down, so what is inside a bell is never seen). Broad moss leaves at the foot, so that the bells stand out."""
-    t = floor(seed, carpet=0.3)
+    t = Tile(seed)
+    cushion(t)
     rosette(t, 14, 15, 11, 6, 3, 3, "moss", 0.6, 2.0)
     for pts, r in (
         (((14, 14, 0), (13, 13, 12), (14, 13, 17), (17, 14, 19), (20, 14, 19), (21, 14, 17)), 3.6),
@@ -1822,7 +2243,8 @@ def shadewort(seed=0):
 def cap(seed=0, fam="plum", tone=2.4, tall=9, wide=5, mark="spots"):
     """A troop of toadstools as they grow: five of unequal size standing close and off the middle. The mark: pale warts, a glow
     that breathes with FRAME, or a cap that floats off its stem on a thread."""
-    t = floor(seed, carpet=0.25)
+    t = Tile(seed)
+    cushion(t)
     g = (0, 0.2, 0.35, 0.2)[beat(4)] if mark == "glow" else 0
     for i, (cx, cy, k) in enumerate(((13, 14, 1.0), (21, 18, 0.7), (10, 22, 0.5), (19, 10, 0.4), (20, 25, 0.3))):
         toadstool(
@@ -1843,7 +2265,8 @@ def cap(seed=0, fam="plum", tone=2.4, tall=9, wide=5, mark="spots"):
 def swiftroot(seed=0):
     """Fronds still rolled up: springy stalks that rise from one foot and all lean one way, each ending in a wide curl, light at
     its heart."""
-    t = floor(seed, carpet=0.3)
+    t = Tile(seed)
+    cushion(t)
     for i, (y, reach, top, r) in enumerate(((14, 3, 15, 4.6), (18, 7, 9, 3.8), (11, -4, 8, 3.4))):
         x = 13 + reach
         way = 1 if reach > 0 else -1
@@ -1860,7 +2283,8 @@ def swiftroot(seed=0):
 
 def leadroot(seed=0):
     """Broad grey leaves too heavy for the plant, a dark rib in each: they arch a little off a brass knob and lie on the ground."""
-    t = floor(seed, carpet=0.3)
+    t = Tile(seed)
+    cushion(t)
     rosette(t, 15, 15, 14, 8, 3.5, 3.5, "slate", 0.8, 3.1, 1.0)
     dome(t, 15, 15, 0, 3.0, 8, 1.0, "gold", light=1.6)
     return t
@@ -1868,7 +2292,8 @@ def leadroot(seed=0):
 
 def ball(seed=0, fam="gold"):
     """Puffballs as they crowd: lumps of unequal size pressed together; the biggest has burst open at its top and breathes out dust."""
-    t = floor(seed, carpet=0.25)
+    t = Tile(seed)
+    cushion(t)
     for i, (cx, cy, r) in enumerate(((14, 14, 5.6), (22, 18, 3.8), (11, 22, 3.4), (19, 25, 2.2))):
         hgt = int(r * 1.25) + (1 if i == 0 and beat(4) == 2 else 0)
         hole = lambda x, y, z: (fam, 0.6) if i == 0 and z >= hgt - 1 and flames.around(x - cx, y - cy) < 2 else None
@@ -1881,7 +2306,8 @@ def ball(seed=0, fam="gold"):
 
 def pods(seed=0, fam="rust", tone=3.0, shape="round"):
     """What a herb has shed: four pods on short stems over a patch of moss, each a small cut box, light on top."""
-    t = floor(seed, carpet=0.3)
+    t = Tile(seed)
+    cushion(t)
     for i, (cx, cy, hgt) in enumerate(((11, 12, 3), (19, 10, 5), (21, 20, 2), (12, 21, 4))):
         bob = beat(4, i * 4) == 0
         for z in range(hgt + bob):
@@ -1927,29 +2353,6 @@ def pods(seed=0, fam="rust", tone=3.0, shape="round"):
     return t
 
 
-def aged(build):
-    """A thing that stands in the ruin shares its age: worn patches, chipped corners, and moss
-    creeping up its foot where the place is damp. One rule for every prop."""
-
-    def f(seed=0):
-        t = build(seed)
-        base = floor(seed)
-        prop = t.occ & ~base.occ
-        prop[:, :, :G] = False
-        o = np.zeros((N + 2, N + 2, H + 2), bool)
-        o[1:-1, 1:-1, 1:-1] = t.occ
-        for x, y, z in np.argwhere(prop):
-            free = sum(
-                not o[x + 1 + a, y + 1 + b, z + 1 + c]
-                for a, b, c in ((1, 0, 0), (-1, 0, 0), (0, 1, 0), (0, -1, 0), (0, 0, 1))
-            )
-            if z - G < 1 + int((h(x // 3 + seed, y // 3, 93) + 0.5) * 5 * CTX.damp) and free >= 1:
-                t.put(x, y, z, 1.5 + (z - G) * 0.25, "moss", 0.25)
-        return t
-
-    return f
-
-
 # How each plant lives, as a creature's pose table does: how far its crown swings across the view, how much later the crown moves
 # than the foot, how much it swells and sinks (a part of its height). Each has its own temper, told by its name.
 LIFE = {
@@ -1971,14 +2374,14 @@ LIFE = {
 
 def living(name, build):
     """Moves a plant as one body while the gust is on it: its layers slide across the view, the higher the later and the further, and it
-    ducks a little. Between two gusts it stands still. The floor under it stays."""
+    ducks a little. Between two gusts it stands still."""
     if name not in LIFE:
         return build
     swing, lag, breath = LIFE[name]
 
     def f(seed=0):
         t = build(seed)
-        own = t.occ & ~floor(seed).occ
+        own = t.occ.copy()
         own[:, :, :G] = False
         hgt = int(np.argwhere(own)[:, 2].max()) - G + 1
         duck = 1 - breath * 0.7 * max(0.0, gust(0.5))
@@ -2004,13 +2407,15 @@ def living(name, build):
 def seated(build):
     """The grid's rule for every tile, as for the creatures: a part joins the rest face to face. A piece
     that only touches by an edge gets the one voxel that joins it (in its own colour, on the lower of the
-    two places); a piece that touches nothing is dropped. Gas is the one thing that may float: a tile
-    names it by `t.floats = True`."""
+    two places); a piece that touches nothing is dropped. What lies on the floor it will be laid on is joined
+    by that. Gas is the one thing that may float: a tile names it by `t.floats = True`."""
 
     def f(seed=0):
         t = build(seed)
         if getattr(t, "floats", False):
             return t
+        bare = ~t.occ[:, :, G - 1]
+        t.occ[:, :, G - 1] = True
         for _ in range(4):
             parts = loose(t.occ)
             if not parts:
@@ -2046,6 +2451,7 @@ def seated(build):
                 if not done:
                     for v in c:
                         t.occ[v] = False
+        t.occ[:, :, G - 1] &= ~bare
         return t
 
     return f
@@ -2080,31 +2486,39 @@ TILES = {
     "stairs": stairs,
     "water": water,
     "deep": lambda s=0: water(s, True),
+    "chasm": chasm,
+    "mist": mist,
     "bridge": bridge,
     "stones": stones,
+    "puddle": puddle,
+    "weed": weed,
+    "school": school,
+    "sward": lambda s=0: floor(s, carpet=1),
     "torch": torch,
+    "lowtorch": low_torch,
     "door": door,
     "openDoor": open_door,
     "locked": locked,
     "lowdoor": lowdoor("door"),
     "lowopenDoor": lowdoor("door", True),
     "lowlocked": lowdoor("locked"),
-    "barrel": aged(barrel),
+    "barrel": barrel,
     "broken": lambda s=0: barrel(s, True),
     "lowbroken": lambda s=0: barrel(s, True, True),
     "flatbroken": staves,
-    "chest": aged(chest),
-    "lockedChest": aged(lambda s=0: chest(s, "lockedChest")),
-    "openChest": aged(lambda s=0: chest(s, "openChest")),
-    "altar": aged(altar),
-    "statue": aged(statue),
-    "table": aged(table),
-    "chair": aged(chair),
+    "chest": chest,
+    "lockedChest": lambda s=0: chest(s, "lockedChest"),
+    "openChest": lambda s=0: chest(s, "openChest"),
+    "altar": altar,
+    "statue": statue,
+    "table": table,
+    "chair": chair,
+    "laid": laid,
     "lowchair": lambda s=0: chair(s, True),
     "asidechair": aside,
-    "cage": aged(cage),
+    "cage": cage,
     "lowcage": lambda s=0: cage(s, True),
-    "barricade": aged(barricade),
+    "barricade": barricade,
     "web": web,
     "vent": vent,
     "scorch": scorch,
@@ -2112,6 +2526,7 @@ TILES = {
     "rubble": rubble,
     "grass": grass,
     "lowgrass": lambda s=0: grass(s, True),
+    "flowers": flowers,
     "fungus": fungus,
     "shrub": shrub,
     "trap-fire": lambda s=0: trap(s, "rust", 2.4, "fire"),
@@ -2126,3 +2541,24 @@ TILES = {
     **{made[1]: shed(herb) for herb, made in HERBS.items()},
 }
 TILES = {name: seated(living(name, build)) for name, build in TILES.items()}
+SLOW, DRIFT = 64, 32  # ticks: the round of a school of fish and of drops that fall, and of what flies about a torch
+JOINED = {
+    "table": 1,
+    "chair": 1,
+    "barrel": 1,
+    "puddle": 1,
+    "stones": 2,
+    "web": 1,
+    "scorch": 2,
+}  # what goes on where more of it lies beside it, and how many there are of each form
+MANY = {
+    "statue": 3,
+    "fungus": 3,
+    "bones": 3,
+    "rubble": 2,
+    "laid": 3,
+    "weed": 6,
+    "flowers": 2,
+    "mist": 3,
+    "scorch": 2,
+}  # how many there are of the others, if they vary

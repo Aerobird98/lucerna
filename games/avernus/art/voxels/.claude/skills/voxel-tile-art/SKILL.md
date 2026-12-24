@@ -18,7 +18,7 @@ Fire is in `flames.py`, gases are in `air.py`, and bolts, bursts and blood in `e
 4. It is rich but never noisy.
    A voxel that differs from its neighbours is part of a form with a cause.
    A surface with nothing on it is just as wrong.
-5. How a tile looks follows from what is beside it and how damp its place is (`tiles.Ctx`).
+5. How a tile looks follows from what is beside it and how damp its place is.
    This is looks only and never a rule of the game.
 
 ## The tile
@@ -27,9 +27,24 @@ Fire is in `flames.py`, gases are in `air.py`, and bolts, bursts and blood in `e
   What stands on it stands at z = G.
 - Nothing sticks out of its 32 by 32 voxels: a torch stands in a niche of the wall.
 - A tile is built for one direction, and the game turns it.
-- Every part is joined face to face (`tiles.seated` sees to it), and only gas floats.
-- Banks and shores are not drawn.
-  They show where a lower tile meets a higher one: water is a voxel lower than the floor and a chasm is empty.
+- Every part is joined face to face (`tiles.seated` sees to it).
+  What floats says so (`t.floats`), or it is dropped.
+- What stands on a ground is written without it, and the game lays it on whatever is there: a statue stands in grass too.
+  What is let into the floor, such as a grate, is at z = G - 1 and shows in the floor's place.
+- A shore shows where water, a voxel lower than the floor, meets it.
+  The shallows along it are an edge of their own, laid over the water.
+- A chasm is black, with mist in its deep, or it would be taken for what is not known.
+
+## What goes on
+
+- What lies beside its like is one thing with it: a long table, a bench, a pile of barrels, one puddle.
+- Its builder asks `goes(side)` and is made for six sets of sides (none, one, two, across, three, all).
+  Name it in `JOINED`, and give it `joins` in `TILES` of `outputs/forms.nox`.
+- `outputs/beside.nox` asks what is beside what, for all of them.
+  A rule goes there only if no word of that table says it.
+- What varies does so by its place, never by what it does.
+  A hue or a kind of plant runs on over many tiles (`runs`), and what is strewn differs by the tile.
+- Growth comes in groves of one kind with bare ground between (`bears`).
 
 ## Stone
 
@@ -37,12 +52,16 @@ Fire is in `flames.py`, gases are in `air.py`, and bolts, bursts and blood in `e
   A pattern finer than the tile hides the grid.
 - No detail is finer than a creature's limb: a brick is 8 high and 16 long.
 - The floor is warm and the wall cool and darker, so the two stand apart.
+- Its grain is a whisper: spots of 2 voxels that differ by an eighth of a step (`tiles.whisper`).
+  More of it reads as noise, and none as plastic.
+- The upper edge of a stone is lit.
+  The top of a wall is quiet, with a light rim over open ground.
+- No shade is painted: the engine darkens corners and the foot of what stands.
 - Walls and doorways are of one height and one thickness, with a straight top.
 - A wall has a profile on its open sides: a foot that stands out, a body set back, a cap over it.
 - A wall cut low has no pattern on its cut.
   It has a light rim along the open ground and a dark core a voxel lower, so it does not read as a hole.
 - A flagstone has a chipped edge and never a crack across it.
-- Ivy on the walls was tried and left out, for it was noise.
 
 ## Age
 
@@ -73,8 +92,9 @@ Age is a form placed by a rule, never a voxel by chance:
 - Every herb is known by its silhouette before its colour, and its pods take after it.
 - Mushrooms stand as a troop of unequal size, off the middle.
   A shrub is clumps that rise from the ground, for a crown on a trunk is a toy tree.
-- Grass is a few big tufts with bare moss between them.
-  Single blades spread evenly over the tile are restless.
+- Grass is lumps of stalks 2 voxels wide, dark at the foot and light at the top, with bare moss between them.
+- No stalk is higher than it stands from the tile's far sides.
+  Higher ones hide the seam behind them, and the tiles cannot be counted.
 - A leaf whose tip touches the ground reads as the leg of a spider.
 
 ## Someone on the tile
@@ -82,7 +102,7 @@ Age is a form placed by a rule, never a voxel by chance:
 - Whoever or whatever is on a tile is seen (`voxels_test.nox` counts it).
 - An altar or a table keeps its middle empty.
 - What would hide someone is made a second time, cut low: a door, a barrel, a chair, a cage.
-- Grass does not vanish under a foot: it is the same tufts, trodden outward.
+- Grass does not vanish under a foot: it is the same tufts, trodden outward, and paler, so that who stands in it shows.
 - What is spilled is never a second version of the tile.
   A flat stain is laid over whatever is there, by [`voxel.stain`](../../../../../../../docs/voxel.md).
 
@@ -90,9 +110,10 @@ Age is a form placed by a rule, never a voxel by chance:
 
 - Every fire is made by `flames.py`: a burning cell, a torch, a bolt, an elemental.
   Its foot stays, its tongues bend and pinch off, and clean bands of heat go from white gold to dark red.
+- A fire amid others is a blaze whose foot fills its tile, so a burning field is one fire.
+  What burns is trodden low.
 - What glows is not shaded, and it lights the floor.
 - A gas is a few big clouds, flat below, and how many and how large they are tells how much of it there is.
-  Many small puffs read as balls and pointed clouds as trees.
 - An effect is told by the shape of its head before its colour, and is brightest at its leading edge.
 - A burst is one, in the middle, with plain fire around it.
   The same burst on every cell reads as popcorn.
@@ -102,6 +123,7 @@ Age is a form placed by a rule, never a voxel by chance:
 ## Motion
 
 - Everything is built for `tiles.FRAME`, a tick of the room from 0 to 15, and is as it was after sixteen.
+  Only what drifts takes longer (`SLOW`, `DRIFT`): fish, drops, mist, the lights about a torch.
 - Rest is the rule.
   Fire changes at every tick, a condition at every second, a glow or a cloud at every fourth (`tiles.beat`).
 - The air is still but for one gust that crosses the room (`tiles.gust`).
@@ -112,6 +134,7 @@ Age is a form placed by a rule, never a voxel by chance:
 ## Making one
 
 1. Write the builder in `tiles.py` and name it in `TILES`, a plant in `HERBS` and `LIFE`.
+   Say in `TILES` of `outputs/forms.nox` what its name does not tell.
 2. Look at its silhouette first, for a tile that is a plain box from the side fails.
 3. Make it: `python3 games/avernus/art/voxels/make.py tiles/chest`.
 4. Look at it with `look.nox`, and then in a room of the game with creatures and items around it.

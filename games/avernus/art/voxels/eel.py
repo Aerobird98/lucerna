@@ -1,6 +1,7 @@
 # An eel: an olive head with a pale open mouth and a
-# dark eye, a red body, orange fins, an olive tail; coiled, the head raised.
-# The body is a path; a frame moves a wave along it.
+# dark eye, a red body, orange fins, an olive tail; coiled, the head raised,
+# and stretched out as it swims. The body is a path; a frame moves a wave
+# along it.
 import math
 
 import numpy as np
@@ -8,17 +9,18 @@ import numpy as np
 from kit import colour, h, solid
 
 STRIKE = (
-    (0, -2, 2),
     (1, -3, 3),
     (2, 3, -2),
     (3, 6, -5),
     (4, 5, -4),
     (5, 1, -1),
 )  # the wave's frame, how far forward the head, how high
+SWIM = tuple((i, None, 0) for i in range(6))  # no head raised out of a coil
 
 
 def eel(frame=0, frames=6, body="rust", ends="moss", fin="rust", spark=None):
     frame, reach, high = frame if isinstance(frame, tuple) else (frame, 0, 0)
+    swims = reach is None
     n = 32
     rgb = np.zeros((n, n, n, 3), dtype=np.uint8)
     occ = np.zeros((n, n, n), dtype=bool)
@@ -32,6 +34,12 @@ def eel(frame=0, frames=6, body="rust", ends="moss", fin="rust", spark=None):
     ph = 2 * math.pi * frame / frames
 
     def at(t):  # the path: a coil on the ground, the last part rising
+        if swims:  # or a wave that runs to the tail and grows on its way, the head held into the way it goes
+            return (
+                2 + 16 * t,
+                16 + (1.5 + 7 * (1 - t)) * math.sin(t * 7.5 + ph) * min(1, 3.2 * (1 - t)),
+                3 + 6 * max(0, t - 0.6) ** 1.3,
+            )
         a = 0.6 + t * 2 * math.pi * 1.55
         r = 12.5 - 6.5 * t + 0.7 * math.sin(a * 3 + ph) * (1 - t)
         up = max(0, t - 0.66) / 0.34
@@ -82,7 +90,7 @@ def eel(frame=0, frames=6, body="rust", ends="moss", fin="rust", spark=None):
         p = np.array((x, y, z)) + d * a + side * b + np.array((0, 0, c))
         return int(round(p[0])), int(round(p[1])), int(round(p[2]))
 
-    z = max(z, 8)
+    z = max(z, 6 if swims else 8)
     for a in range(0, 13):  # a deep-sea head: blunt, tall, the mouth gaping wide
         top = 4 - int(max(0, a - 6) * 0.5)
         half = 2 if a < 9 else 1

@@ -50,9 +50,10 @@ def HAPPENS = [
     passing.flies(forms.flight(what, to[0] - from[0], to[1] - from[1]), from, to, about.wait, PACE.flight * #about.path);
   },
   flashes = fun(world, about) {
-    // Whoever is hit blazes itself, and the ground under it does not.
+    // Whoever is hit blazes itself, when the blow is there, and the ground
+    // under it does not.
     if about.by != nil {
-      if about.who != nil { wounds.hurts(about.who, about.by, about.wait); }
+      if about.who != nil { wounds.hurts(about.who, about.by, math.max(about.wait, poses.hits(about.by))); }
       return;
     }
     var middle = about.cells[#about.cells \ 2];
@@ -81,7 +82,7 @@ def HAPPENS = [
     if at == nil { return; }
     var item = about.item;
     var top = if about.who == nil { 0 } else { forms.top(about.who) };
-    passing.rises(forms.kind(item.key, item.category, item.seems), at.x, at.y, top, 3 * OVER, PACE.sight.sign);
+    passing.rises(forms.lies(item, at.x, at.y)[0], at.x, at.y, top, 3 * OVER, PACE.sight.sign);
   },
   splashes = fun(world, about) {
     if about.at != nil { ring(world, "splash", about.at.x, about.at.y, 0); }

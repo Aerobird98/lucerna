@@ -1,0 +1,181 @@
+// What lies on a cell of a level in the voxel view, by what lies beside it:
+// tables that go on into one another, a wall cut low before what is behind it,
+// water that is but a puddle where nothing deep is near. What a kind of tile
+// does so is told by the table of forms.nox; here that is asked of a world.
+// Nothing is drawn, so all of it can be asked by a test.
+
+import math;
+import outputs.forms;
+
+def RIM = 2;  // How far from the deep shallow water reaches.
+
+var held = [=];   // On which cells is someone (forms.size), or an "item" alone.
+var pools = [=];  // Of which cells of shallow water one knows if it is a puddle.
+
+// A level is to be laid anew, with these `things` on it.
+fun begin(world, things) {
+  held = [=];
+  pools = [=];
+  for one in things {
+    var place = one.y * world.width + one.x;
+    if one.kind != "item" { held[place] = forms.size(one); } else if held[place] == nil { held[place] = "item"; }
+  }
+}
+// Who or what is on a cell, as forms.low is told it; nil for nothing.
+fun on(world, x, y) { return held[y * world.width + x] or (if world->layer("fire")->get(x, y) == 1 { "fire" } else { nil }); }
+
+// The key of the tile known on a cell, or of the decor on it, nil for none.
+// Shallow water is the rim of what is deep; with nothing deep near it is a
+// "puddle" on the floor.
+fun known(world, x, y) {
+  if x < 0 or y < 0 or x >= world.width or y >= world.height { return nil; }
+  var key = world->at("decor", x, y) or world->at("tile", x, y);
+  if key != "water" { return key; }
+  var place = y * world.width + x;
+  if pools[place] == nil {
+    pools[place] = "puddle";
+    for v in range(math.max(0, y - RIM), math.min(world.height, y + RIM + 1)) {
+      for u in range(math.max(0, x - RIM), math.min(world.width, x + RIM + 1)) {
+        if world->at("tile", u, v) in ["deep", "stones"] { pools[place] = "water"; }
+      }
+    }
+  }
+  return pools[place];
+}
+// Whether open ground is known on a cell, and whether it joins a wall.
+fun open(world, x, y) {
+  var key = known(world, x, y);
+  return key != nil and forms.kin(key) != "wall";
+}
+// Whether a cell lies beside water or grass, and so in the damp.
+fun damp(world, x, y) {
+  for side in forms.SIDES {
+    var key = known(world, x + side[0], y + side[1]);
+    if key != nil and forms.kin(key) in ["water", "grass"] { return true; }
+  }
+  return false;
+}
+// Whether a wall would hide open ground that is known.
+fun hides(world, x, y) { return open(world, x - 1, y) or open(world, x, y - 1) or open(world, x - 1, y - 1); }
+
+// Whether a bridge or stepping stones lead on to a cell; nil where nothing is
+// known yet.
+fun leads(world, x, y) {
+  var key = known(world, x, y);
+  return if key == nil { nil } else { not (key in ["chasm", "deep"]) and forms.kin(key) != "wall" };
+}
+// The sides they lead to: an unknown one if the one across from it does, or if
+// none is known to.
+fun ways(world, x, y) {
+  var known = for side in forms.SIDES { [leads(world, x + side[0], y + side[1])] };
+  var lost = true;
+  for one in known { if one[0] { lost = false; } }
+  return for i, one in known { if one[0] or (one[0] == nil and (lost or known[(i + 2) % 4][0])) { i } };
+}
+
+// What lies under a tile that is no ground: what its name tells, or else the
+// grass or the puddle on most sides of it.
+fun under(world, key, x, y) {
+  if forms.about(key).on != nil { return forms.about(key).on; }
+  var most = [sward = 0, puddle = 0];
+  for side in forms.SIDES {
+    var beside = known(world, x + side[0], y + side[1]);
+    var bed = if beside == nil or beside == "puddle" { beside } else { forms.about(beside).on };
+    if bed != nil and most[bed] != nil { most[bed] += 1; }
+  }
+  for bed, sides in most { if sides > 2 { return bed; } }
+  return "floor";
+}
+
+// Whether what lies on a cell, or under it, is one of those a tile goes on
+// `with`: all but a wall cut low.
+fun meets(world, with, x, y) {
+  var key = known(world, x, y);
+  if key == nil or (forms.kin(key) == "wall" and hides(world, x, y)) { return false; }
+  return key in with or (not forms.about(key).ground and under(world, key, x, y) in with);
+}
+// The sides on which a tile goes on.
+fun joined(world, key, x, y) {
+  var with = forms.about(key).joins;
+  if with == nil { return []; }
+  return for i, side in forms.SIDES { if meets(world, with, x + side[0], y + side[1]) { i } };
+}
+// What a tile is with `what` on it: cut low or trodden down, but not where it
+// goes on.
+fun beneath(world, key, x, y, what) { return if what == nil or #joined(world, key, x, y) > 0 { key } else { forms.low(key, what) }; }
+// How high one is above the floor, or under it, by the tile it is on.
+fun rise(world, one) {
+  var key = known(world, one.x, one.y);
+  return if key == nil { 0 } else { forms.rise(beneath(world, key, one.x, one.y, on(world, one.x, one.y) or forms.size(one))) };
+}
+
+// How what shuts a way is turned, in the wall it is of.
+fun across(world, x, y) { return if open(world, x - 1, y) or open(world, x + 1, y) { 1 } else { 0 }; }
+// Which way a tile that goes on nowhere is turned. (The eye sees two sides of
+// it: it shows its front on one before which nothing stands.)
+fun turned(world, key, x, y) {
+  var faces = forms.about(key).faces;
+  if faces == nil { return 0; }
+  if faces == "way" { return across(world, x, y); }
+  if faces == "eye" { return if open(world, x, y + 1) and (forms.pick(x, y, 2) == 1 or not open(world, x + 1, y)) { 0 } else { 3 }; }
+  for i, side in forms.SIDES { if known(world, x + side[0], y + side[1]) == faces { return i; } }
+  return forms.pick(x, y, 4) - 1;
+}
+
+// A wall, turned so that its faces look on the open ground beside it, and
+// cut low where it stands before some.
+fun wall(world, key, x, y) {
+  var sides = for i, side in forms.SIDES { if open(world, x + side[0], y + side[1]) { i } };
+  var low = hides(world, x, y);
+  var late = x * 5 + y * 3;
+  if key == "torch" and not low { return [[forms.tile(key, nil, x, y), if 1 in sides { 0 } else { 3 }, late]]; }
+  var form = forms.sided(if low { "lowwall" } else if damp(world, x, y) { "dampwall" } else { "wall" }, sides, x, y);
+  return [[form[0], form[1], 0]] .. (if key == "torch" { [[forms.tile("lowtorch", nil, x, y), 0, late]] } else { [] });
+}
+// A door is cut low as that is, and where someone or something is in it or
+// right behind it.
+fun door(world, key, x, y) {
+  var turn = across(world, x, y);
+  var low = if turn == 0 { hides(world, x - 1, y) and hides(world, x + 1, y) } else { hides(world, x, y - 1) and hides(world, x, y + 1) };
+  for at in [[x, y], [x - 1, y], [x, y - 1], [x - 1, y - 1]] { if on(world, at[0], at[1]) != nil { low = true; } }
+  return [[forms.tile(if low { forms.low(key, "someone") } else { key }, nil, x, y), turn, 0]];
+}
+
+// Adds a tile to `pile`, over what lies under it and with what it bears on it.
+// Gives the ground it all lies on.
+fun heap(world, pile, key, x, y, late) {
+  var lies = not forms.about(key).ground;
+  var bottom = if lies { heap(world, pile, under(world, key, x, y), x, y, late) } else { key };
+  key = beneath(world, key, x, y, on(world, x, y));
+  var sides = if forms.about(key).leads { ways(world, x, y) } else { joined(world, key, x, y) };
+  var form = if #sides > 0 or forms.about(key).leads { forms.sided(key, sides, x, y) } else { [forms.tile(key, world->at("trap", x, y), x, y), turned(world, key, x, y)] };
+  pile->push([form[0], form[1], if lies { late } else { 0 }]);
+  var bears = forms.bears(key, x, y);
+  if bears != nil { pile->push([forms.tile(bears, nil, x, y), turned(world, bears, x, y), x * 3 + y * 5]); }
+  return bottom;
+}
+
+// All that lies on a cell, from the ground up: [model, turn, how much later it
+// moves] of each. Of two voxels in one place the later shows.
+fun lies(world, x, y) {
+  var key = known(world, x, y);
+  if key in ["wall", "secretDoor", "torch"] { return wall(world, key, x, y); }
+  if key in ["door", "openDoor", "locked"] { return door(world, key, x, y); }
+  // (A gust crosses the level; all else has a time of its own.)
+  var late = if forms.about(key).grows { x + y \ 2 } else { x * 13 + y * 29 };
+  var pile = [];
+  var ground = heap(world, pile, key, x, y, late);
+  // What swims is known only while it is seen.
+  if ground == "deep" and world->layer("seen")->get(x, y) == 1 {
+    var school = forms.school(fun(u, v) { return known(world, u, v) == "deep"; }, x, y);
+    if school != nil { pile->push(school); }
+  }
+  for i, side in forms.SIDES {
+    var beside = known(world, x + side[0], y + side[1]);
+    var gathers = if beside == nil { nil } else { forms.edge(ground, beside, x + i, y) };
+    if gathers != nil { pile->push([gathers, i, late]); }
+  }
+  return pile;
+}
+
+return [begin = begin, lies = lies, rise = rise, known = known];

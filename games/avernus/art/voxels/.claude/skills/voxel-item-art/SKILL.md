@@ -34,6 +34,7 @@ Items are in `items.py`, by the names the game has for them, and what flies is i
 - An item stands on z = 0 in the middle of the cell, as one piece.
   One that lies flat reads as a blanket.
 - A bundle is two or three of the thing, of unequal height, held by a tie, a quiver or a block.
+  One alone of what is thrown or shot lies on the floor as it flew: `make.py` makes it of its flight.
 - A string or a cord steps from face to face and never by a corner.
 - A small item (a ring, a wand, a potion) is drawn half as large again (`items.larger`).
 - A bottle is a shell of glass one voxel thick, seen through as water is.

@@ -15,18 +15,17 @@ IDLE = (
     (0, 0, 1, (0, 0), (0, 0), (0, 0), 18, 0),
 )
 WALK = (
-    (0, 2, 0, (4, 0), (-3, 1), (-3, 1), 30, 2),
-    (1, 1, 0, (2, 0), (0, 3), (-1, 0), 20, 3),
-    (2, 0, 0, (-1, 0), (3, 2), (2, 1), 8, 1),
-    (0, 2, 0, (-3, 1), (4, 0), (3, 2), 30, 2),
-    (1, 1, 0, (0, 3), (2, 0), (1, 0), 20, 3),
-    (2, 0, 0, (3, 2), (-1, 0), (-2, 1), 8, 1),
+    (-1, 3, 0, (5, 0), (-4, 1), (-4, 1), 30, 3),
+    (1, 2, 0, (2, 0), (-1, 4), (-2, 0), 20, 4),
+    (3, 0, 0, (-1, 0), (3, 3), (2, 1), 8, 2),
+    (-1, 3, 0, (-4, 1), (5, 0), (4, 2), 30, 3),
+    (1, 2, 0, (-1, 4), (2, 0), (2, 0), 20, 4),
+    (3, 0, 0, (3, 3), (-1, 0), (-3, 1), 8, 2),
 )
 SLASH = (
-    (1, -1, 0, (-1, 0), (0, 0), (-1, 1), -20, 0),
     (2, -2, 0, (-2, 0), (0, 0), (-2, 2), -55, -1),
     (1, 2, 0, (3, 0), (-1, 0), (2, 1), 40, 3),
-    (0, 4, 1, (5, 0), (-2, 0), (3, 0), 105, 4),
+    (-1, 5, 1, (6, 0), (-3, 1), (4, 0), 105, 5),
     (0, 3, 1, (4, 0), (-1, 0), (2, 0), 125, 3),
     (0, 0, 0, (1, 0), (0, 0), (0, 0), 40, 1),
 )
@@ -296,7 +295,7 @@ class Gear:
         self.glow = getattr(clothed, "glow", np.zeros(self.occ.shape, bool)) & self.occ
 
 
-def hero(pose, cloak="moss", cloth="dusk", weapon="sword", armour=None, ranged=None):
+def hero(pose, cloak="blood", cloth="dusk", weapon="sword", armour=None, ranged=None):
     """`weapon` is in its hand, `ranged` on its back; when it shoots (a pose of SHOT) that is in its hand."""
     lift, lean, drop, nfoot, ffoot, (ndx, ndz), sword, swing = pose[:8]
     shoots = len(pose) > 8
@@ -395,7 +394,7 @@ def hero(pose, cloak="moss", cloth="dusk", weapon="sword", armour=None, ranged=N
         b.dot(hx + 6, y, hz + 5, 2.2) if y not in (13, 18) else None  # the hood's brim shades the face
     sz = 16 + lift  # the near arm swings by the lantern
     sx = int(round(cx(16)))
-    ndx = ndx * 0.5  # the lantern arm swings little
+    ndx = ndx * 0.7  # the lantern is no weight to swing far
     kx, kz = int(round(sx + 2 + ndx)), int(round(sz - 5 + ndz))
     gx, gz = sx + 9, sz - 1  # where it holds a bow out
     if shoots:  # the near arm reaches across to the string; the lantern hangs on the belt

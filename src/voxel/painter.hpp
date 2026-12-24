@@ -44,6 +44,11 @@ class Painter {
     // It is painted by patches, so many pixels wide and high.
     static constexpr int kPatch = 32;
 
+    // What a dot of what stands on the ground may be too, as more bits of its
+    // matter: on an upper edge, which is lit, or in the shade around it.
+    static constexpr std::uint8_t kEdge = 8;
+    static constexpr std::uint8_t kAround = 16;
+
     // A pixel of a model seen from the eye.
     struct Dot {
         std::int16_t x, y;    // From where the cell's far corner is, on the ground.
@@ -68,12 +73,26 @@ class Painter {
         std::uint64_t sum = 0;                                    // Of all of it: another for another light.
     };
 
+    // A rectangle of cells, none at first.
+    struct Cells {
+        int left = 0, top = 0, right = -1, bottom = -1;
+        int wide() const { return right - left + 1; }
+        int high() const { return bottom - top + 1; }
+        // The number of a cell in it, row by row, and back.
+        std::size_t at(int x, int y) const { return static_cast<std::size_t>(y - top) * wide() + (x - left); }
+        int x(std::size_t at) const { return left + static_cast<int>(at) % wide(); }
+        int y(std::size_t at) const { return top + static_cast<int>(at) / wide(); }
+        // Grows until a cell is in it.
+        void take(int x, int y);
+    };
+
     const Sprite &sprite(const Scene &scene, const Placed &thing, int frame);
-    Sprite draw(const Model &model, int frame, int turn, const Model *stain, int stainTurn) const;
+    Sprite draw(const Model &model, int frame, int turn, const Model *stain, int stainTurn, bool stands) const;
+    std::vector<Dot> raise(std::vector<Dot> &dots, int wide, int left, int above) const;
     void shade(const Scene &scene);
     void follow(int width, int height, int left, int top);
-    static std::uint32_t shown(const Dot &dot, const Placed &thing, const Shade &shade, const Color *mark);
-    void blit(const Sprite &sprite, const Placed &thing, const Shade &shade, const Color *mark, int left, int top);
+    static std::uint32_t shown(const Dot &dot, const Placed &thing, const Shade *shade, const Color *mark);
+    void blit(const Sprite &sprite, const Placed &thing, const Shade *shade, const Color *mark, int left, int top);
     void veil(std::size_t at, std::size_t wide);
     template <typename Visit>
     void eachRow(std::size_t patch, Visit visit) const;
@@ -94,9 +113,10 @@ class Painter {
     std::vector<Mark> marks_;   // As last painted,
     std::vector<int> frames_;   // and the frame of every thing.
 
-    // The cells anything stands on, a rectangle, and the light on each.
-    int cellsX_ = 0, cellsY_ = 0, cellsWide_ = 0, cellsHigh_ = 0;
+    // The cells that show in the light, a rectangle, and the light on each.
+    Cells lit_;
     std::vector<Shade> shades_;
+    int farthest_ = 0;  // The least x and y together of any thing: the one farthest from the eye.
 
     // What each patch shows, as one sum: it is painted again only when that
     // is another (the Dirty Flag pattern, for every patch its own); and
