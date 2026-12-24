@@ -443,7 +443,7 @@ bool Painter::paint(const Scene &scene, int width, int height, int scale, long t
         }
         const Shade &shade = shades_[place((thing.y - cellsY_) * cellsWide_ + thing.x - cellsX_)];
         shown.push_back({&thing, &body, &shade, mark, left, top});
-        std::uint64_t sum = mixed(static_cast<std::uint64_t>(thing.model) << 32 | static_cast<std::uint32_t>(frames_[i]), static_cast<std::uint64_t>(thing.turn * 4 + static_cast<int>(thing.look)));
+        std::uint64_t sum = mixed(static_cast<std::uint64_t>(thing.model) << 32 | static_cast<std::uint32_t>(frames_[i]), static_cast<std::uint32_t>(thing.turn * 4 + static_cast<int>(thing.look)));
         sum = mixed(sum, static_cast<std::uint64_t>(static_cast<std::uint32_t>(left)) << 32 | static_cast<std::uint32_t>(top));
         sum = mixed(sum, static_cast<std::uint32_t>(thing.z));
         if (thing.look == Look::kLit) sum = mixed(sum, shade.sum);
