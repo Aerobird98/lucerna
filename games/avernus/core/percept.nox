@@ -187,6 +187,8 @@ fun enclosing(map, actor) {
   return nil;
 }
 
+fun keyed(item) { return if item == nil { nil } else { item.key }; }
+
 // What is on an actor now: each [key, name, turns].
 fun conditions(actor) {
   return for condition in actor.conditions { [key = condition.key, name = texts.name(condition.kind), turns = condition.turns] };
@@ -217,7 +219,7 @@ fun conditions(actor) {
 //            or one felt from afar (`seen` false); one in sight has an
 //            `id`, the same while the hero is on the level
 //            [kind = "hero", hp, maxHp, gear]: the hero, while alive;
-//            `gear` are the keys of what it wears and holds
+//            `gear` has the keys of its armour, weapon and ranged weapon
 //            solid   1 where the tile known stops a look
 //            shut    1 where the tile known takes no step
 //   facts    dreaming   the hero sees things
@@ -265,7 +267,7 @@ class Percept {
     if actor == game.hero {
       return [
         x = actor.x, y = actor.y, kind = "hero", hp = actor.hp, maxHp = actor.maxHp, conditions = conditions(actor), burdened = actor.load > actor.strength,
-        gear = for item in [actor.armour, actor.weapon] { if item != nil { item.key } },
+        gear = [armour = keyed(actor.armour), weapon = keyed(actor.weapon), ranged = keyed(actor.ranged)],
         pilot = if actor.pilot == nil { nil } else { actor.pilot.name }
       ];
     }

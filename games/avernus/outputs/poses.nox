@@ -33,10 +33,12 @@ fun named(one) { return one.id or "hero"; }
 fun begin(one, what, first, count) {
   doing[named(one)] = [what = what, first = first, since = clock, until = clock + count * POSE, pose = 0];
 }
-// It strikes at a cell, by hand or from afar.
-fun strikes(one, x, y) {
+// It strikes at a cell, by hand or from afar. (The hero shoots in poses of its
+// own; a breed strikes the way it does.)
+fun strikes(one, x, y, shot = false) {
   if one.kind == "hero" and (x != one.x or y != one.y) { turned = toward(x - one.x, y - one.y); }
-  begin(one, "strike", 0, voxel.ticks(forms.figure(forms.looksOf(one), "strike")));
+  var what = if shot and one.kind == "hero" { "shoot" } else { "strike" };
+  begin(one, what, 0, voxel.ticks(forms.figure(forms.looksOf(one), what)));
   struck = true;
 }
 // It is seen where it is now: a step from where it was, it begins to walk;

@@ -84,13 +84,14 @@ fun testEveryWallAndBridgeHasAModel() {
 
 fun testEveryBreedHasAModel() {
   for what in ["idle", "move", "strike", "asleep"] { every("breed (%(what))", monsters.BREEDS->keys(), fun(key) { forms.figure(key, what); }); }
-  for what in ["idle", "move", "strike"] { forms.figure("hero", what); }
+  for what in ["idle", "move", "strike", "shoot"] { forms.figure("hero", what); }
 }
 
 // Whatever the hero can wear or hold is seen on it, in all it does.
 fun testAllGearHasAModel() {
-  for what in ["idle", "move", "strike"] {
-    every("gear (%(what))", for key, kind in items.KINDS { if kind.category in ["weapon", "armour"] and kind.shoots == nil { key } }, fun(key) { assert(voxel.ticks(forms.gear(key, what)) <= voxel.ticks(forms.figure("hero", what))); });
+  for what in ["idle", "move", "strike", "shoot"] {
+    // (What the other hand strikes with is put away to shoot.)
+    every("gear (%(what))", for key, kind in items.KINDS { if kind.category == "armour" or (kind.category == "weapon" and (kind.shoots != nil or what != "shoot")) { key } }, fun(key) { assert(voxel.ticks(forms.gear(key, what)) <= voxel.ticks(forms.figure("hero", what))); });
   }
 }
 
@@ -207,6 +208,8 @@ fun testStepsAndBlowsAreMadeInPoses() {
   var pose = drawn(0);
   assert(pose[0] == model("strike") and pose[1] == 0);
   assert(drawn(0.06)[1] == 1 and drawn(1)[0] == model("idle"));
+  voxels.happens(world, "aims", [who = hero, x = hero.x, y = hero.y + 1, shot = true]);
+  assert(drawn(0)[0] == model("shoot") and drawn(1)[0] == model("idle"));
   // Elsewhere at once, no step is made.
   hero.x += 5;
   world.changes += 1;
