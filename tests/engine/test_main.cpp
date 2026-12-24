@@ -1264,6 +1264,15 @@ static void testVoxels(const fs::path &folder) {
     // A file cut anywhere, or of something else, is refused or read, and never harms.
     CHECK(!Model::read("", error) && !Model::read("not a model", error) && !error.empty());
     for (std::size_t size = 0; size < bytes.str().size(); size += 7) Model::read(std::string_view(bytes.str()).substr(0, size), error);
+    // It has at most kMostFrames frames.
+    auto frames = [](int count) {
+        auto number = [](std::uint32_t value) { return std::string{static_cast<char>(value), static_cast<char>(value >> 8), static_cast<char>(value >> 16), static_cast<char>(value >> 24)}; };
+        std::string frame = "SIZE" + number(12) + number(0) + number(1) + number(1) + number(1) + "XYZI" + number(8) + number(0) + number(1) + number(1 << 24);
+        std::string all;
+        for (int i = 0; i < count; i++) all += frame;
+        return "VOX " + number(150) + "MAIN" + number(0) + number(static_cast<std::uint32_t>(all.size())) + all;
+    };
+    CHECK(Model::read(frames(kMostFrames), error).has_value() && !Model::read(frames(kMostFrames + 1), error));
 
     Scene scene;
     scene.models.push_back(*cube);

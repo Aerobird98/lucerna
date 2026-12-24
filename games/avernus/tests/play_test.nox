@@ -11,6 +11,7 @@ import core.level;
 import core.monsters;
 import core.actions;
 import core.moves;
+import core.bolts;
 import rl;
 import core.rules;
 import core.texts;
@@ -672,6 +673,32 @@ fun testAThrownThingIsHeard() {
   assert(asleep.asleep, "a knife that lands wakes one asleep");
   assert(awake.goal != nil and awake.goal[0] == hero.x + 3 and awake.goal[1] == hero.y, "no one goes to look");
   assert(awake->unguarded(), "one that goes to look is on its guard");
+}
+
+// Whatever flies says from which cell it does: a throw and a shot from whoever
+// lets it go, a bolt from its caster and then from the last it struck.
+fun testWhatFliesSaysFromWhere() {
+  var game = play.unwatched(5, nil);
+  var hero = game.hero;
+  for at in level.around(hero.x, hero.y, 4) { game.level->setTile(at[0], at[1], level.FLOOR); }
+  var near = monsters.Monster(monsters.BREEDS.goblin, hero.x + 2, hero.y);
+  var far = monsters.Monster(monsters.BREEDS.goblin, hero.x + 2, hero.y + 2);
+  near.hp = 1000;
+  far.hp = 1000;
+  game.monsters = [near, far];
+  var knife = items.Item("knives");
+  hero.quiver = items.Item("arrows");
+  hero.backpack = [knife, hero.quiver];
+  hero.ranged = items.Item("shortbow");
+  var told = [];
+  game->listen(fun(told_, what, actor, about) { if what == "flies" { told->push(about); } });
+  var here = [hero.x, hero.y];
+  game->throw(hero, knife, near.x, near.y);
+  game->shoot(hero, near.x, near.y);
+  bolts.cast(game, hero, items.BOLTS.lightning, [near.x, near.y]);
+  assert(#told == 4, "%(#told) flew");
+  for i, from in [here, here, here, [near.x, near.y]] { assert(told[i].from[0] == from[0] and told[i].from[1] == from[1], "the %(i + 1). flies from %(told[i].from)"); }
+  assert(not told[0].shot and told[1].shot, "a throw is told from a shot");
 }
 
 // A condition ends one it is against, and is spent in it: bravery ends

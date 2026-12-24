@@ -4,6 +4,10 @@ What changed in Avernus in each version of Lucerna, newest first.
 The game has the engine's version ([CONTRIBUTING.md](../../CONTRIBUTING.md#version-numbers)).
 What changed up to 0.199.0 is in [Lucerna's changelog](../../CHANGELOG.md).
 
+## 0.205.1 (2026-12-24)
+
+- In the voxel view, what someone out of sight shoots flies from where it was shot.
+
 ## 0.205.0 (2026-12-24)
 
 - The level can be shown built of voxels instead of signs, chosen in the menu or with F6; the tile view stays the one it starts with.

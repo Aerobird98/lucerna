@@ -11,8 +11,7 @@ import outputs.poses;
 import outputs.wounds;
 
 def PACE = rules.pace;
-def OVER = 2;    // So many voxels over a head a sign stands.
-var from = nil;  // Where what flies next begins: from whoever aimed, or where the last ended.
+def OVER = 2;  // So many voxels over a head a sign stands.
 
 fun seen(world, x, y) { return world->layer("seen")->get(x, y) == 1; }
 
@@ -44,16 +43,13 @@ def HAPPENS = [
   },
   // Someone strikes, throws, shoots or casts.
   aims = fun(world, about) {
-    if about.who == nil { return; }
-    poses.strikes(about.who, about.x, about.y, about.shot == true);
-    from = [about.who.x, about.who.y];
+    if about.who != nil { poses.strikes(about.who, about.x, about.y, about.shot == true); }
   },
   flies = fun(world, about) {
+    var from = about.from;
     var to = about.path[-1];
-    if from == nil or (from[0] == to[0] and from[1] == to[1]) { from = about.path[0]; }
     var what = about.item or [key = about.bolt];
     passing.flies(forms.flight(what, to[0] - from[0], to[1] - from[1]), from, to, about.wait, PACE.flight * #about.path);
-    from = to;
   },
   flashes = fun(world, about) {
     // Whoever is hit blazes itself, and the ground under it does not.

@@ -1124,11 +1124,11 @@ class Game {
   fun nowhere(self, actor, x, y) { return x == actor.x and y == actor.y; }
 
   // One of an item leaves an actor's hands, and is told (`key`) and seen
-  // to fly along a path: gives that one.
-  fun fling(self, actor, item, key, path, from = nil) {
+  // to fly along a path, `shot` or thrown: gives that one.
+  fun fling(self, actor, item, key, path, shot = false) {
     var one = self->part(actor, item);
     self->told(actor, key, [name = one->named(self.lore)]);
-    self->happen("flies", nil, [path = path, item = one, from = from, wait = 0]);
+    self->happen("flies", nil, [from = [actor.x, actor.y], path = path, item = one, shot = shot, wait = 0]);
     return one;
   }
 
@@ -1190,7 +1190,7 @@ class Game {
     self->happen("shoot", actor, [ammo = ammo.key]);
     self->happen("aims", actor, [x = x, y = y, shot = true]);
     var kind = ammo.kind;
-    var one = self->fling(actor, ammo, "message.item.shoot", path, [actor.x, actor.y]);
+    var one = self->fling(actor, ammo, "message.item.shoot", path, true);
     var end = path[-1];
     if flight.hit != nil and not self->turned(flight.hit, one) {
       self->blow(actor, flight.hit, [accuracy = items.accuracyOf(weapon, actor.strength), damage = items.shotOf(weapon, actor.strength), wait = FLIGHT * #path, thing = kind, with = weapon]);

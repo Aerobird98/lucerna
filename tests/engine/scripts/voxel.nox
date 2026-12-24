@@ -36,6 +36,9 @@ fails(fun() { voxel.put(cube, 0, 0, 0, 0, "bright"); });
 fails(fun() { voxel.put(cube, 1 / 0, 0); });
 fails(fun() { voxel.light([red = 1]); });
 fails(fun() { voxel.mark(1, 1, nil); });
+for call in [voxel.shown, voxel.under, voxel.cells] { fails(fun() { call(1 << 30, 0); }); }
+fails(fun() { voxel.mark(0, 1 << 30, "#ff0000"); });
+for wide in [0, 0.0001, 100000, 0 / 0] { fails(fun() { voxel.show(0, 0, 20, 10, 5, 5, wide); }); }
 
 // Nothing shows anywhere until the picture does.
 assert(voxel.shown(5, 5) == nil and voxel.under(10, 5) == nil);

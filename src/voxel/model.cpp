@@ -131,6 +131,10 @@ std::optional<Model> Model::read(std::string_view bytes, std::string &error) {
         error = "it is broken or empty";
         return std::nullopt;
     }
+    if (model.frames_.size() > kMostFrames) {
+        error = "it has too many frames";
+        return std::nullopt;
+    }
     // A file with no scene shows its models one after another, a tick each.
     if (model.order_.empty()) {
         for (std::size_t i = 0; i < model.frames_.size(); i++) {

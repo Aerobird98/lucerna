@@ -199,7 +199,7 @@ Painter::Sprite Painter::draw(const Model &model, int frame, int turn, const Mod
 
 const Painter::Sprite &Painter::sprite(const Scene &scene, const Placed &thing, int frame) {
     auto model = [&](int number) { return number < 0 ? nullptr : &scene.models[place(number)]; };
-    // (A model has at most 4096 frames, and there are fewer than 2^24.)
+    // (A model has at most kMostFrames, 2^12, and there are fewer than 2^24.)
     std::uint64_t key = static_cast<std::uint64_t>(thing.stain + 1) << 40 | static_cast<std::uint64_t>(thing.model) << 16 | static_cast<std::uint64_t>(frame << 4 | thing.stainTurn << 2 | thing.turn);
     auto found = sprites_.find(key);
     if (found == sprites_.end()) found = sprites_.emplace(key, draw(*model(thing.model), frame, thing.turn, model(thing.stain), thing.stainTurn)).first;

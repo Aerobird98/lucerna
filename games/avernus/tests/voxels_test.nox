@@ -373,7 +373,7 @@ fun testEverySightShowsInVoxels() {
   var item = [key = "healing", category = "potion", seems = "crimson"];
   var around = level.around(x, y, 1);
   var told = [
-    ["aims", [who = hero, x = x + 1, y = y]], ["flies", [path = [[x + 1, y], [x + 2, y]], bolt = "firebolt", wait = 0]], ["flies", [path = [[x + 1, y]], item = [key = "sword", category = "weapon"], wait = 0.1]],
+    ["aims", [who = hero, x = x + 1, y = y]], ["flies", [from = [x, y], path = [[x + 1, y], [x + 2, y]], bolt = "firebolt", wait = 0]], ["flies", [from = [x, y], path = [[x + 1, y]], item = [key = "sword", category = "weapon"], wait = 0.1]],
     ["flashes", [cells = around, bolt = "fireball", wait = 0]], ["flashes", [cells = around, item = item, wait = 0]], ["flashes", [cells = around, flash = "current", wait = 0]],
     ["flashes", [cells = [[x, y]], flash = "hurt", who = hero, by = [x = x + 1, y = y], wait = 0]], ["explode", [cells = around]], ["explode", [cells = []]], ["notices", [who = hero]], ["afflicted", [who = hero, condition = "wet", fresh = true]],
     ["pickup", [who = hero, at = [x = x, y = y], item = item]], ["splashes", [at = [x = x, y = y]]], ["trap", [x = x, y = y]], ["pod", [at = [x = x, y = y], pod = "pods"]], ["heals", [who = hero]],
@@ -412,7 +412,7 @@ fun testBothViewsHoldTheTurnsAsLong() {
     views.now().draw(world, 10, 0, 60, 34, 0);
     var shown = sights.Sights(world);
     var steps = [];
-    for event in [["notices", [who = hero]], ["flashes", [cells = [[hero.x, hero.y]], flash = "hit", who = hero, by = [x = hero.x + 1, y = hero.y], wait = 0.1]], ["flies", [path = [[hero.x + 1, hero.y], [hero.x + 2, hero.y]], bolt = "venom", wait = 0]]] {
+    for event in [["notices", [who = hero]], ["flashes", [cells = [[hero.x, hero.y]], flash = "hit", who = hero, by = [x = hero.x + 1, y = hero.y], wait = 0.1]], ["flies", [from = [hero.x, hero.y], path = [[hero.x + 1, hero.y], [hero.x + 2, hero.y]], bolt = "venom", wait = 0]]] {
       world->tell(event[0], event[1]);
       world->deliver();
       var count = 0;
