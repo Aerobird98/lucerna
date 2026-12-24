@@ -612,6 +612,39 @@ static void testPointer() {
         fingers.up(2);
         CHECK(!fingers.two());
     }
+    {
+        // A mouse that drags slides what is under it, from where it went
+        // down, where the game has it so, and is no drag then.
+        auto place = [&](int x, int y) { return Hands::Place{at(x, y), x + 0.5, y + 0.5}; };
+        for (bool slides : {false, true}) {
+            Hands hands;
+            hands.slides = slides;
+            hands.move(place(3, 4), false);
+            hands.down(place(3, 4), "left", false);
+            CHECK(hands.move(place(4, 4), false).x == 0);
+            Hands::Done done = hands.move(place(8, 3), false);
+            CHECK(done.events.size() == 1 && done.x == (slides ? 5 : 0) && done.y == (slides ? -1 : 0));
+            done = hands.move(place(9, 3), false);
+            CHECK(done.x == (slides ? 1 : 0) && done.y == 0);
+            CHECK(hands.up(place(9, 3), "left", false).events.size() == (slides ? 0 : 1));
+            CHECK(hands.move(place(12, 3), false).x == 0);
+        }
+        // A finger does not, and with two down the first is no mouse.
+        Hands hands;
+        hands.slides = true;
+        hands.touch(1, place(3, 4));
+        hands.down(place(3, 4), "left", true);
+        CHECK(hands.move(place(9, 4), true).x == 0);
+        hands.touch(2, place(20, 4));
+        CHECK(hands.move(place(5, 4), true).events.empty() && hands.down(place(5, 4), "left", true).events.empty());
+        CHECK(hands.stroke(1, place(5, 4)).x == 1);
+        CHECK((hands.up(place(5, 4), "left", true).events == Events{leave}));
+        hands.lift(1);
+        hands.lift(2);
+        // The wheel turns when it has gone all of a turn.
+        CHECK(hands.wheel(0.6).nearer == 0 && hands.wheel(0.6).nearer == 1 && hands.wheel(-2.2).nearer == -2);
+        CHECK(hands.leave().events.empty());
+    }
 }
 
 static void testPad() {
@@ -1264,6 +1297,15 @@ static void testVoxels(const fs::path &folder) {
     // A file cut anywhere, or of something else, is refused or read, and never harms.
     CHECK(!Model::read("", error) && !Model::read("not a model", error) && !error.empty());
     for (std::size_t size = 0; size < bytes.str().size(); size += 7) Model::read(std::string_view(bytes.str()).substr(0, size), error);
+    // It has at most kMostFrames frames.
+    auto frames = [](int count) {
+        auto number = [](std::uint32_t value) { return std::string{static_cast<char>(value), static_cast<char>(value >> 8), static_cast<char>(value >> 16), static_cast<char>(value >> 24)}; };
+        std::string frame = "SIZE" + number(12) + number(0) + number(1) + number(1) + number(1) + "XYZI" + number(8) + number(0) + number(1) + number(1 << 24);
+        std::string all;
+        for (int i = 0; i < count; i++) all += frame;
+        return "VOX " + number(150) + "MAIN" + number(0) + number(static_cast<std::uint32_t>(all.size())) + all;
+    };
+    CHECK(Model::read(frames(kMostFrames), error).has_value() && !Model::read(frames(kMostFrames + 1), error));
 
     Scene scene;
     scene.models.push_back(*cube);
@@ -1293,6 +1335,20 @@ static void testVoxels(const fs::path &folder) {
     CHECK(!painter.paint(scene, 160, 80, 1, 0) && !painter.paint(scene, 160, 80, 1, 4));
     CHECK(painter.paint(scene, 160, 80, 1, 1));
     CHECK(painted() != small);
+    CHECK(cellSide(1280, 544, 160, 68, 8) == 8 && cellSide(1280, 544, 60, 34, 8) == 16 && cellSide(10, 10, 60, 34, 8) == 8);
+    {
+        // However many models have shown since, it looks as it did.
+        Scene many = scene;
+        Painter other;
+        for (int i = 1; i <= 1100; i++) {
+            many.models.push_back(*cube);
+            many.things[0].model = i % 1100;
+            many.changes++;
+            other.paint(many, 160, 80, 1, 0);
+        }
+        CHECK(!painter.paint(scene, 160, 80, 1, 1) && painter.paint(scene, 160, 80, 1, 0) && other.picture().pixels() == painter.picture().pixels());
+        painter.paint(scene, 160, 80, 1, 1);
+    }
     // Held at a tick of its round, it stays there.
     scene.things[0].still = 0;
     scene.changes++;

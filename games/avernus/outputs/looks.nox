@@ -314,12 +314,12 @@ fun kind(key, category, seems) {
 fun item(item, lore) { return kind(item.key, item.kind.category, lore.looks[item.key]); }
 // [sign, colour] of what flies along a path (see events.nox): a bolt, or
 // an item thrown or shot. What a bow shoots flies as a line the way it
-// goes, from the cell `from`.
+// goes.
 fun flight(about) {
   if about.bolt != nil { return ["*", BOLTS[about.bolt]]; }
   var item = about.item;
   var look = kind(item.key, item.category, item.seems);
-  if about.from == nil or (item.fits == nil and item.key != "arrows") { return look; }
+  if about.shot != true or (item.fits == nil and item.key != "arrows") { return look; }
   var dx = about.path[-1][0] - about.from[0];
   var dy = about.path[-1][1] - about.from[1];
   var line = if math.abs(dx) >= 2 * math.abs(dy) { "-" } else if math.abs(dy) >= 2 * math.abs(dx) { "|" } else if dx * dy > 0 { "\\" } else { "/" };

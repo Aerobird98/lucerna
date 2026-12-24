@@ -5,6 +5,20 @@ A version is the one in `project()` of `CMakeLists.txt`; what its three numbers 
 Every commit that changes the version adds its entry here.
 What changed in Avernus after 0.199.0 is in [its own changelog](games/avernus/CHANGELOG.md); up to 0.199.0 it is here.
 
+## 0.205.4 (2026-12-24)
+
+- `voxel.count()` tells how many models stand, and `voxel.clear(count)` keeps the first so many, so that only what moves is put again.
+
+## 0.205.3 (2026-12-24)
+
+- `screen.display()` tells how many pixels a `cell` is wide.
+- What moves by itself goes by the time of the frames, so a proof shows the same picture every time.
+- The voxel view lets go of what has not shown for long, and the mouse, the fingers and the wheel are told apart in one place.
+
+## 0.205.1 (2026-12-24)
+
+- `voxel.model` refuses a model of more than 4096 frames, and the calls of `voxel` refuse cells and a width that are out of all range.
+
 ## 0.205.0 (2026-12-24)
 
 - The `voxel` module shows a level built of small cubes under the grid, from `.vox` models that move and in the level's light.

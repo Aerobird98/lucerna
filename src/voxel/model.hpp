@@ -21,6 +21,9 @@ namespace lucerna {
 constexpr int kCellVoxels = 32;
 constexpr int kBlockVoxels = 4;
 constexpr int kCellBlocks = kCellVoxels / kBlockVoxels;
+// So many voxels high it is at most, and so many frames it has.
+constexpr int kMostHigh = 64;
+constexpr int kMostFrames = 1 << 12;
 
 // What a voxel is made of: a solid stops the look, glass and a cloud are
 // seen through, and what glows gives its own colour whatever light falls
@@ -44,8 +47,8 @@ class Model {
    public:
     // Reads a .vox file: its models are the frames, the shape of its scene
     // says from which tick each shows, its palette and materials what they
-    // are made of. Nothing, with why in [error], if it is not one, or is
-    // larger than a cell (32 by 32, and 64 high).
+    // are made of. Nothing, with why in [error], if it is not one, is wider
+    // than a cell, higher than kMostHigh or has more than kMostFrames.
     static std::optional<Model> read(std::string_view bytes, std::string &error);
 
     // The frame that shows at a tick, counted from any time.

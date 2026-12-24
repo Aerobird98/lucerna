@@ -67,7 +67,7 @@ It returns `true` if the game went back a step, and calls `debug.break()` where 
 | `screen.tile(n)` | The character that stands for tile `n` (from 0) of the tiles: put it into a cell like any other. |
 | `screen.animate(glyph, frames, seconds, scatter?)` | From now on, a cell with `glyph` shows it and the `frames - 1` characters after it in turn, each for `seconds`. |
 | `screen.letter(character, drawn)` | From now on, a cell with `character` is drawn with the glyph of `drawn`. |
-| `screen.display()` | Where the grid is shown: `[width, height, density, touch, platform]`. |
+| `screen.display()` | Where the grid is shown: `[width, height, density, touch, platform, cell]`, the last the pixels a cell of the grid is wide. |
 | `screen.keyAt(place)`, `screen.placeOf(name)` | The key that is where a US keyboard has the key `place`, and the place of the key `name` (see [Keys](#keys)). |
 | `screen.shade(x, y, width, height, light, lx, ly, mask?, least?)` | Tints the colours of a rectangle of cells by a light from `rl.light`. |
 

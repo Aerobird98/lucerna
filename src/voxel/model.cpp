@@ -8,7 +8,6 @@ namespace lucerna {
 
 namespace {
 
-constexpr int kMostHigh = 64;
 constexpr int kMostTicks = 1 << 16;
 
 // The bytes of a chunk, read from the front. What is not there reads as
@@ -129,6 +128,10 @@ std::optional<Model> Model::read(std::string_view bytes, std::string &error) {
     }
     if (file.failed() || model.frames_.empty()) {
         error = "it is broken or empty";
+        return std::nullopt;
+    }
+    if (model.frames_.size() > kMostFrames) {
+        error = "it has too many frames";
         return std::nullopt;
     }
     // A file with no scene shows its models one after another, a tick each.

@@ -25,6 +25,10 @@ struct Cell {
     friend bool operator==(const Cell &, const Cell &) = default;
 };
 
+// The side of the cells of a grid so many wide and high in a room of pixels:
+// the largest that fits of whole pixels for each of the [unit] of the font.
+int cellSide(int width, int height, int cols, int rows, int unit);
+
 class Grid {
    public:
     Grid() = default;

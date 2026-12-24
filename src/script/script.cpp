@@ -385,7 +385,10 @@ std::vector<std::vector<std::string>> Script::offered() {
     return found;
 }
 
-bool Script::update(double seconds) { return tell(kUpdate, {seconds}); }
+bool Script::update(double seconds) {
+    time_ += seconds;
+    return tell(kUpdate, {seconds});
+}
 
 // The mouse or a finger: cells are numbers, a button its name.
 bool Script::click(int x, int y, std::string_view button) { return tell(kClick, {1.0 * x, 1.0 * y, button}); }

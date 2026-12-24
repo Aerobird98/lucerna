@@ -25,7 +25,8 @@ voxel.show(20, 0, 60, 34, hero.x, hero.y, 8);
 | Function | What it does |
 | --- | --- |
 | `voxel.model(file)` | The number of a model, read from the game's files the first time. |
-| `voxel.clear()` | No model stands anywhere any more. |
+| `voxel.clear(count?)` | No model stands anywhere any more, or only the first `count` that were put. |
+| `voxel.count()` | How many models stand on the level now. |
 | `voxel.ticks(model)` | How many ticks a model moves for until it begins again, 1 for one that does not. |
 | `voxel.put(model, x, y, z?, turn?, look?, late?, still?)` | Stands a model on a cell of the level, its foot `z` voxels above the ground, turned by `turn` quarters from x to y. |
 | `voxel.stain(model, x, y, turn?)` | The colours of a flat model lie on what was put on the cell so far: on what is highest there, seen from above. |
@@ -51,14 +52,20 @@ A model shows in one of these looks:
 `still` holds it at one tick of its round instead: whoever shows a step or a blow by its own clock says which.
 
 The eye looks down on the corner where x and y are largest, with no perspective.
-A cell is `wide` cells of the grid wide and half as high, rounded so that every voxel is a whole number of pixels.
+A cell is `wide` cells of the grid wide (0.01 to 1000) and half as high.
+It is rounded so that every voxel is a whole number of pixels.
+
 Only the parts of the picture where something changed or moved are painted anew.
 So a big level costs no more than a small one, if only `voxel.cells` are put, after `show` has said where the picture is.
+They are those of which something is in it once the eye has moved by a cell, too.
+
+What moves can be put again alone.
+Put the ground first and keep `voxel.count()`: `voxel.clear` with that number takes away only what came after it.
 
 ## The models
 
 A model is a `.vox` file, as [MagicaVoxel](https://ephtracy.github.io) writes it.
-It is at most 32 by 32 voxels, a cell of the level, and 64 high.
+It is at most 32 by 32 voxels, a cell of the level, and 64 high, and has at most 4096 frames.
 
 - The models of the file are its frames.
   Each shows from the tick its keyframe says, and a tick is 150 milliseconds.

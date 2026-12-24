@@ -2,7 +2,7 @@
 // voxel in whole pixels, strictly on its grid, and the same on every system.
 //
 // A model seen from one side, turned one way, is always the same dots: they
-// are worked out once and kept (the Flyweight pattern), each knowing its
+// are worked out once and kept while they show (the Flyweight pattern), each knowing its
 // depth and its block of voxels, which the light falls on. And only the
 // patches of the picture that show something else than before are painted: they
 // lie fast on the level, so that when the eye moves only its edge is painted.
@@ -59,6 +59,7 @@ class Painter {
         std::array<std::uint8_t, kLayers * kFlat> solid{};
         // The first and last column and row it has a dot in.
         int left = 0, top = 0, right = 0, bottom = 0;
+        std::uint64_t shown = 0;  // By which painting it last was.
     };
     // What the light does to the blocks of a cell.
     struct Shade {
@@ -71,6 +72,7 @@ class Painter {
     Sprite draw(const Model &model, int frame, int turn, const Model *stain, int stainTurn) const;
     void shade(const Scene &scene);
     void follow(int width, int height, int left, int top);
+    static std::uint32_t shown(const Dot &dot, const Placed &thing, const Shade &shade, const Color *mark);
     void blit(const Sprite &sprite, const Placed &thing, const Shade &shade, const Color *mark, int left, int top);
     void veil(std::size_t at, std::size_t wide);
     template <typename Visit>
@@ -88,8 +90,9 @@ class Painter {
     std::uint64_t changes_ = ~std::uint64_t{0};
     std::uint64_t set_ = 0;
     std::unordered_map<std::uint64_t, Sprite> sprites_;
-    std::vector<Mark> marks_;  // As last painted,
-    std::vector<int> frames_;  // and the frame of every thing.
+    std::uint64_t paints_ = 0;  // How many paintings there were.
+    std::vector<Mark> marks_;   // As last painted,
+    std::vector<int> frames_;   // and the frame of every thing.
 
     // The cells anything stands on, a rectangle, and the light on each.
     int cellsX_ = 0, cellsY_ = 0, cellsWide_ = 0, cellsHigh_ = 0;

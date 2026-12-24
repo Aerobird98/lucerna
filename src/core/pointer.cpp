@@ -120,4 +120,50 @@ void Fingers::up(std::uint64_t finger) {
     from_ = apart();
 }
 
+Hands::Done Hands::move(const Place &place, bool finger) {
+    if (finger && fingers_.two()) return {};
+    Done done{pointer_.move(place.cell)};
+    // A finger's drag is a swipe, and it takes two to slide.
+    if (finger || !slides || !pointer_.dragging()) return done;
+    done.x = place.x - std::exchange(fromX_, place.x);
+    done.y = place.y - std::exchange(fromY_, place.y);
+    return done;
+}
+
+Hands::Done Hands::leave() { return {pointer_.move(std::nullopt)}; }
+
+Hands::Done Hands::down(const Place &place, const std::string &button, bool finger) {
+    if (finger && fingers_.two()) return {};
+    if (!finger && button == "left") {
+        fromX_ = place.x;
+        fromY_ = place.y;
+    }
+    return {pointer_.down(place.cell, button)};
+}
+
+Hands::Done Hands::up(const Place &place, const std::string &button, bool finger) {
+    // What slid is no drag.
+    if (!finger && button == "left" && slides && pointer_.dragging()) pointer_.drop();
+    return {pointer_.up(place.cell, button, finger)};
+}
+
+Hands::Done Hands::wheel(double turns) {
+    turned_ += turns;
+    double whole = std::trunc(turned_);
+    turned_ -= whole;
+    Done done;
+    done.nearer = static_cast<int>(whole);
+    return done;
+}
+
+void Hands::touch(std::uint64_t finger, const Place &place) {
+    fingers_.down(finger, place.x, place.y);
+    if (fingers_.two()) pointer_.drop();
+}
+
+Hands::Done Hands::stroke(std::uint64_t finger, const Place &place) {
+    Fingers::Done done = fingers_.move(finger, place.x, place.y);
+    return {{}, done.x, done.y, done.nearer};
+}
+
 }  // namespace lucerna

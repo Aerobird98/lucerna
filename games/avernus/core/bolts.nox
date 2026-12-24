@@ -73,7 +73,7 @@ fun leaps(game, actor, bolt, struck, wait) {
     if next == nil { break; }
     var leap = rl.line(from.x, from.y, next.x, next.y);
     if game.seen->get(next.x, next.y) == 1 or game.seen->get(from.x, from.y) == 1 {
-      game->happen("flies", nil, [path = leap[1:], bolt = bolt.key, wait = wait]);
+      game->happen("flies", nil, [from = [from.x, from.y], path = leap[1:], bolt = bolt.key, wait = wait]);
     }
     wait += rules.pace.flight * (#leap - 1);
     struck->push(next);
@@ -111,7 +111,7 @@ fun cast(game, actor, bolt, target) {
   var at = aimed(game, actor, bolt, target);
   var flight = game->flight(actor, at[0], at[1], bolt.pierces == true, bolt.reach);
   game->happen("aims", actor, [x = at[0], y = at[1]]);
-  if #flight.path > 0 { game->happen("flies", nil, [path = flight.path, bolt = bolt.key, wait = 0]); }
+  if #flight.path > 0 { game->happen("flies", nil, [from = [actor.x, actor.y], path = flight.path, bolt = bolt.key, wait = 0]); }
   trail(game, actor, bolt, flight.path);
   // A blink harms no one: it only takes its caster along.
   if bolt.blinks {

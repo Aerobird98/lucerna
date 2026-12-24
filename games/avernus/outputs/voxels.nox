@@ -1,4 +1,4 @@
-// The voxel view of a level: the same world as the tile view (view.nox)
+// The voxel view of a level: the same world as the tile view (tiles.nox)
 // shows, as models of cubes that stand under the grid (the engine's voxel
 // module). Everything else on the screen stays the grid's. It answers the
 // same calls as the tile view, so whoever draws a level need not know which
@@ -11,6 +11,7 @@ import outputs.eye;
 import outputs.forms;
 import outputs.happens;
 import outputs.looks;
+import outputs.moments;
 import outputs.passing;
 import outputs.poses;
 import outputs.settings;
@@ -18,9 +19,7 @@ import outputs.wounds;
 
 fun fit(frame) {}  // (The picture has the shape it is drawn in.)
 
-def UNIT = 8;                                    // Pixels of a cell of the sheet.
-def UNDER = -12;                                 // A tile's model reaches this deep under the ground.
-def SIDES = [[1, 0], [0, 1], [-1, 0], [0, -1]];  // As the turns of a model count them.
+def UNDER = -12;  // A tile's model reaches this deep under the ground.
 // The light where no lamp reaches, for a cell in sight: cool, as lamps are
 // warm; blue seen from under the water, and violet by one who sees things.
 def DARK = "#8a96bc";
@@ -28,7 +27,8 @@ def WATER = "#3a78e0";
 def DREAM = "#a45ad0";
 def LIFT = 8;  // How many voxels one who floats is above the ground.
 
-var made = [nil];  // What the picture was last made of (see draw).
+var made = [nil];  // What the level was last laid of (see draw),
+var laid = 0;      // and how many models that took.
 var held = [=];    // On which cells is someone (forms.size), or an "item" alone.
 
 // A voxel is as many whole pixels as leave a dozen cells or so of the level
@@ -47,8 +47,7 @@ fun pixels() {
 }
 // Finds them for a picture of so many cells of the grid.
 fun measure(width, height) {
-  var display = screen.display();
-  var cell = UNIT * math.max(1, math.min(display.width \ (screen.cols() * UNIT), display.height \ (screen.rows() * UNIT)));
+  var cell = screen.display().cell;
   suits = math.max(1, math.min(width * cell \ (2 * SPAN * ACROSS), height * cell \ (SPAN * DOWN)));
   most = math.max(1, width * cell \ (2 * SPAN * LEAST));
   wideness = pixels() * 2 * SPAN / cell;
@@ -92,7 +91,7 @@ fun open(world, x, y) {
 
 // Whether a cell lies beside water or grass, and so in the damp.
 fun damp(world, x, y) {
-  for side in SIDES {
+  for side in forms.SIDES {
     var key = known(world, x + side[0], y + side[1]);
     if key != nil and forms.kin(key) in ["water", "grass"] { return true; }
   }
@@ -105,7 +104,7 @@ fun hides(world, x, y) { return open(world, x - 1, y) or open(world, x, y - 1) o
 // A wall, turned so that its faces look on the open ground beside it, and
 // cut low where it stands before some.
 fun wall(world, x, y, look) {
-  var sides = for i, side in SIDES { if open(world, x + side[0], y + side[1]) { i } };
+  var sides = for i, side in forms.SIDES { if open(world, x + side[0], y + side[1]) { i } };
   var low = hides(world, x, y);
   var key = known(world, x, y);
   if key == "torch" and not low {
@@ -124,7 +123,7 @@ fun leads(world, x, y) {
 // The sides a bridge leads to: an unknown one if the one across from it
 // does, or if none is known to.
 fun ways(world, x, y) {
-  var known = for side in SIDES { [leads(world, x + side[0], y + side[1])] };
+  var known = for side in forms.SIDES { [leads(world, x + side[0], y + side[1])] };
   var lost = true;
   for one in known { if one[0] { lost = false; } }
   return for i, one in known { if one[0] or (one[0] == nil and (lost or known[(i + 2) % 4][0])) { i } };
@@ -169,7 +168,7 @@ fun ground(world, x, y, look) {
   if not forms.grounded(key) { voxel.put(forms.tile("floor", nil, x, y), x, y, UNDER, 0, look); }
   voxel.put(forms.tile(key, world->at("trap", x, y), x, y), x, y, if forms.grounded(key) { UNDER } else { 0 }, turn, look, late);
   if forms.kin(key) != "floor" { return; }
-  for i, side in SIDES {
+  for i, side in forms.SIDES {
     var beside = known(world, x + side[0], y + side[1]);
     if beside != nil and forms.kin(beside) != "floor" { voxel.put(forms.edge(forms.kin(beside), x, y), x, y, UNDER, i, look, late); }
   }
@@ -201,7 +200,7 @@ fun thing(world, one) {
   var turn = poses.facing();
   if one.kind == "monster" {
     var hero = eye.home(world);
-    turn = if one.asleep { 1 } else { (poses.toward(hero.x - one.x, hero.y - one.y) + if one.fleeing { 2 } else { 0 }) % 4 };
+    turn = if one.asleep { 1 } else { (forms.toward(hero.x - one.x, hero.y - one.y) + if one.fleeing { 2 } else { 0 }) % 4 };
   }
   var at = wounds.stands(one);
   var form = if dies == nil { poses.posed(one) } else { [forms.figure(one.breed or "hero", "fall"), dies[0], "fall"] };
@@ -223,8 +222,8 @@ fun thing(world, one) {
   }
 }
 
-// The picture made anew: the cells known, and what is on them.
-fun make(world) {
+// The level laid anew: the light on it and the cells known.
+fun lay(world) {
   voxel.clear();
   var facts = world.facts;
   voxel.light([red = world->layer("red"), green = world->layer("green"), blue = world->layer("blue")], if facts.swimming { WATER } else if facts.dreaming { DREAM } else { DARK });
@@ -233,9 +232,8 @@ fun make(world) {
   var blood = world->layer("blood");
   var fire = world->layer("fire");
   var volume = world->layer("volume");
-  var things = world.things .. wounds.gone();
   held = [=];
-  for one in things {
+  for one in world.things .. wounds.gone() {
     var place = one.y * world.width + one.x;
     if one.kind != "item" { held[place] = forms.size(one); } else if held[place] == nil { held[place] = "item"; }
   }
@@ -256,34 +254,40 @@ fun make(world) {
       voxel.put(forms.gas(world->at("gas", x, y), volume->get(x, y)), x, y, 0, 0, "lit", x * 3 + y);
     }
   }
-  for one in things { thing(world, one); }
+  laid = voxel.count();
+}
+// Whoever and whatever is on it, and what is in the air.
+fun stand(world) {
+  voxel.clear(laid);
+  for one in world.things .. wounds.gone() { thing(world, one); }
   passing.put();
 }
 
-// Draws a world in a part of the grid. The picture is made anew only when
-// the world has changed or a figure its pose (the Dirty Flag pattern); the
-// engine moves what moves by itself. `time` is the seconds gone by.
+// Draws a world in a part of the grid. The level is laid anew only when the
+// world has changed or the eye is on another cell of it, and those on it stand
+// anew when one changes its pose too (the Dirty Flag pattern); the engine moves
+// what moves by itself. `time` is the seconds gone by.
 fun draw(world, left, top, width, height, time) {
   if made[0] != world {
-    made = [world, nil, nil, nil, nil, nil, nil];
-    poses.forget();
-    wounds.forget();
-    passing.forget();
+    made = [world, nil, nil, nil, nil, nil, nil, nil, nil];
+    moments.forget();
   }
-  var steps = poses.goes(time);
-  var bleeds = wounds.goes(time);
-  var passes = passing.goes(time);
-  if made[1] != world.changes { for one in world.things { if one.kind != "item" and one.seen != false { poses.sees(one); } } }
-  // (By two voxels at a time, which are whole pixels both ways.)
+  var changed = moments.goes(time);
+  if made[1] != world.changes { poses.sees(world.things); }
+  measure(width, height);
+  // (The eye goes by two voxels at a time, which are whole pixels both ways.)
   var at = centre(world);
   var whole = fun(value) { return math.round(value * SPAN / 2) * 2 / SPAN; };
-  measure(width, height);
-  var now = [world, world.changes, width, height, whole(at.x), whole(at.y), wideness];
-  voxel.show(left, top, width, height, now[4], now[5], wideness);
-  var changed = steps or bleeds or passes;
-  for i, one in now { if one != made[i] { changed = true; } }
-  if changed { make(world); }
-  made = now;
+  voxel.show(left, top, width, height, whole(at.x), whole(at.y), wideness);
+  var over = eye.at(world);
+  var now = [world, world.changes, width, height, math.round(over.x), math.round(over.y), wideness, #wounds.gone(), passing.hiding()];
+  var other = false;
+  for i, one in now { if one != made[i] { other = true; } }
+  if other {
+    lay(world);
+    made = now;
+  }
+  if other or changed { stand(world); }
 }
 
 return [fit = fit, draw = draw, centre = centre, slide = slide, nearer = nearer, shown = shown, onLevel = onLevel, happens = happens.happens, mark = mark];

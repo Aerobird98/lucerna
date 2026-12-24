@@ -23,6 +23,9 @@ constexpr double kBrightest = 1.28;
 constexpr double kHue = 2.5;
 constexpr double kPurest = 0.5;
 
+// No cell of a level is farther from 0 than this.
+constexpr int kFar = 1 << 20;
+
 // A whole number no farther from 0 than [most], or an error.
 int within(NoxVM *vm, int arg, int most) {
     int value = nox_check_integer(vm, arg);
@@ -30,12 +33,12 @@ int within(NoxVM *vm, int arg, int most) {
     return value;
 }
 
-// A place along a side of the level no farther from 0 than [most]: the cell
+// A place along a side of the level, no farther than kFar: the cell
 // nearest to it and how many voxels beside that, or an error.
-std::pair<int, int> beside(NoxVM *vm, int arg, int most) {
+std::pair<int, int> beside(NoxVM *vm, int arg) {
     double value = nox_check_number(vm, arg);
     if (nox_has_error(vm)) return {0, 0};
-    if (!(value >= -most && value <= most)) {
+    if (!(value >= -kFar && value <= kFar)) {
         nox_error_kind(vm, "argument", "argument %d is out of range", arg);
         return {0, 0};
     }
@@ -97,10 +100,20 @@ int Script::voxelTicks(NoxVM *vm, int) {
     return 1;
 }
 
-// voxel.clear(): nothing stands anywhere any more.
-int Script::voxelClear(NoxVM *vm, int) {
+// voxel.count(): how many models stand on the level.
+int Script::voxelCount(NoxVM *vm, int) {
+    nox_push_number(vm, static_cast<double>(of(vm).scene_.things.size()));
+    return 1;
+}
+
+// voxel.clear(count?): only the first so many that were put still stand, or
+// none, if left out.
+int Script::voxelClear(NoxVM *vm, int argc) {
     Scene &scene = of(vm).scene_;
-    scene.things.clear();
+    int count = argc >= 1 && !nox_is_nil(vm, 1) ? nox_check_integer(vm, 1) : 0;
+    if (nox_has_error(vm)) return 0;
+    if (count < 0 || static_cast<std::size_t>(count) > scene.things.size()) return nox_error_kind(vm, "argument", "there are not so many models to keep");
+    scene.things.resize(static_cast<std::size_t>(count));
     scene.changes++;
     return 0;
 }
@@ -113,12 +126,11 @@ int Script::voxelClear(NoxVM *vm, int) {
 // ("#rrggbb"); and moves `late` ticks after others,
 // or is held at the tick `still` of its round.
 int Script::voxelPut(NoxVM *vm, int argc) {
-    static constexpr int kFar = 1 << 20;
     Scene &scene = of(vm).scene_;
     Placed thing;
     thing.model = modelArg(vm, scene);
-    std::tie(thing.x, thing.dx) = beside(vm, 2, kFar);
-    std::tie(thing.y, thing.dy) = beside(vm, 3, kFar);
+    std::tie(thing.x, thing.dx) = beside(vm, 2);
+    std::tie(thing.y, thing.dy) = beside(vm, 3);
     if (argc >= 4 && !nox_is_nil(vm, 4)) thing.z = within(vm, 4, 64);
     if (argc >= 5 && !nox_is_nil(vm, 5)) thing.turn = within(vm, 5, kFar) & 3;
     if (argc >= 6 && !nox_is_nil(vm, 6)) {
@@ -152,8 +164,8 @@ int Script::voxelPut(NoxVM *vm, int argc) {
 int Script::voxelStain(NoxVM *vm, int argc) {
     Scene &scene = of(vm).scene_;
     int model = modelArg(vm, scene);
-    int x = nox_check_integer(vm, 2);
-    int y = nox_check_integer(vm, 3);
+    int x = within(vm, 2, kFar);
+    int y = within(vm, 3, kFar);
     int turn = argc >= 4 && !nox_is_nil(vm, 4) ? nox_check_integer(vm, 4) & 3 : 0;
     if (nox_has_error(vm)) return 0;
     for (Placed &thing : scene.things) {
@@ -168,8 +180,8 @@ int Script::voxelStain(NoxVM *vm, int argc) {
 // voxel.mark(x, y, color): a cell of the level stands out in a colour, until
 // the picture is shown the next time.
 int Script::voxelMark(NoxVM *vm, int argc) {
-    int x = nox_check_integer(vm, 1);
-    int y = nox_check_integer(vm, 2);
+    int x = within(vm, 1, kFar);
+    int y = within(vm, 2, kFar);
     std::optional<Color> color = colorArg(vm, 3, argc);
     if (nox_has_error(vm)) return 0;
     if (!color) return nox_error_kind(vm, "argument", "a mark has a colour");
@@ -224,17 +236,16 @@ int Script::voxelLight(NoxVM *vm, int argc) {
 // part of the grid until it is cleared or drawn over, the cell x, y of the
 // level (or a voxel beside its middle) in its middle and a cell of the level `wide` cells of the grid wide.
 int Script::voxelShow(NoxVM *vm, int) {
-    static constexpr int kFar = 1 << 20;
     int left = within(vm, 1, 1000);
     int top = within(vm, 2, 1000);
     int width = within(vm, 3, 1000);
     int height = within(vm, 4, 1000);
     // (The eye is over a voxel, never between two.)
-    auto [cellX, besideX] = beside(vm, 5, kFar);
-    auto [cellY, besideY] = beside(vm, 6, kFar);
+    auto [cellX, besideX] = beside(vm, 5);
+    auto [cellY, besideY] = beside(vm, 6);
     double zoom = nox_check_number(vm, 7);
     if (nox_has_error(vm)) return 0;
-    if (!(zoom > 0 && zoom <= 1000)) return nox_error_kind(vm, "argument", "a cell of the level is wider than nothing");
+    if (!(zoom >= 0.01 && zoom <= 1000)) return nox_error_kind(vm, "argument", "a cell of the level is 0.01 to 1000 cells of the grid wide");
     Script &script = of(vm);
     Scene &scene = script.scene_;
     scene.left = left;
@@ -253,26 +264,26 @@ int Script::voxelShow(NoxVM *vm, int) {
 // [column, row], and voxel.under(column, row): the cell of the level under a
 // cell of the grid, as [x, y]; nil outside the picture.
 int Script::voxelShown(NoxVM *vm, int) {
-    int x = nox_check_integer(vm, 1);
-    int y = nox_check_integer(vm, 2);
+    int x = within(vm, 1, kFar);
+    int y = within(vm, 2, kFar);
     if (nox_has_error(vm)) return 0;
     return pushCell(vm, of(vm).scene_.shown(x, y));
 }
 
 int Script::voxelUnder(NoxVM *vm, int) {
-    int column = nox_check_integer(vm, 1);
-    int row = nox_check_integer(vm, 2);
+    int column = within(vm, 1, kFar);
+    int row = within(vm, 2, kFar);
     if (nox_has_error(vm)) return 0;
     return pushCell(vm, of(vm).scene_.under(column, row));
 }
 
 // voxel.cells(width, height): the cells of a level of this size of which
-// anything can be in the picture, each as [x, y], row by row: what stands
-// elsewhere need not be put.
+// anything can be in the picture, now or once the eye has moved by a cell, each
+// as [x, y], row by row: what stands elsewhere need not be put.
 int Script::voxelCells(NoxVM *vm, int) {
     const Scene &scene = of(vm).scene_;
-    int width = nox_check_integer(vm, 1);
-    int height = nox_check_integer(vm, 2);
+    int width = within(vm, 1, kFar);
+    int height = within(vm, 2, kFar);
     if (nox_has_error(vm)) return 0;
     // (Along a side of the level it is no farther than across and down.)
     int far = static_cast<int>((scene.width + 2.0 * scene.height) / scene.zoom) + 4;
@@ -293,7 +304,8 @@ void Script::openVoxel() {
     static const NoxFunction functions[] = {
         {"model", voxelModel, 1, 1},
         {"ticks", voxelTicks, 1, 1},
-        {"clear", voxelClear, 0, 0},
+        {"clear", voxelClear, 0, 1},
+        {"count", voxelCount, 0, 0},
         {"put", voxelPut, 3, 8},
         {"stain", voxelStain, 3, 4},
         {"mark", voxelMark, 3, 3},

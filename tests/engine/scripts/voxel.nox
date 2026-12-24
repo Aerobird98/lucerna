@@ -27,6 +27,14 @@ voxel.put(cube, 6.25, 5.5, 0, 0, "struck");
 voxel.put(cube, 6, 5, 0, 0, "#40c060");
 assert(voxel.ticks(cube) > 1);
 voxel.put(cube, 7, 5, 0, 0, "lit", 0, voxel.ticks(cube) - 1);
+// What was put first can be kept, and the rest put again.
+var count = voxel.count();
+voxel.put(cube, 9, 5);
+assert(voxel.count() == count + 1);
+voxel.clear(count);
+assert(voxel.count() == count);
+fails(fun() { voxel.clear(count + 1); });
+fails(fun() { voxel.clear(-1); });
 voxel.stain(cube, 7, 5);
 voxel.stain(cube, 7, 5, 3);
 fails(fun() { voxel.stain(cube + 1, 7, 5); });
@@ -36,6 +44,9 @@ fails(fun() { voxel.put(cube, 0, 0, 0, 0, "bright"); });
 fails(fun() { voxel.put(cube, 1 / 0, 0); });
 fails(fun() { voxel.light([red = 1]); });
 fails(fun() { voxel.mark(1, 1, nil); });
+for call in [voxel.shown, voxel.under, voxel.cells] { fails(fun() { call(1 << 30, 0); }); }
+fails(fun() { voxel.mark(0, 1 << 30, "#ff0000"); });
+for wide in [0, 0.0001, 100000, 0 / 0] { fails(fun() { voxel.show(0, 0, 20, 10, 5, 5, wide); }); }
 
 // Nothing shows anywhere until the picture does.
 assert(voxel.shown(5, 5) == nil and voxel.under(10, 5) == nil);

@@ -1,0 +1,30 @@
+// The clock of what the voxel view shows for a moment: a step, a blow, one
+// that falls, what flies. Whoever keeps such things (poses.nox, wounds.nox,
+// passing.nox) is told here when time goes on and when another level begins,
+// and all of it goes by poses of the same length.
+
+import math;
+
+def POSE = 0.05;  // Seconds a pose stays.
+var clock = 0;    // The seconds gone by.
+var keepers = [];
+
+// One more who keeps what shows for a moment: `goes` lets go what is over and
+// says whether anything shows other than before, `forget` lets go of all.
+fun keeps(goes, forget) { keepers->push([goes, forget]); }
+
+fun now() { return clock; }
+// How many poses have gone by since then.
+fun poses(since) { return math.floor((clock - since) / POSE + 0.001); }
+
+// It is so many seconds. Whether anything shows other than before.
+fun goes(time) {
+  clock = time;
+  var changed = false;
+  for one in keepers { if one[0]() { changed = true; } }
+  return changed;
+}
+// Another world, with others in it.
+fun forget() { for one in keepers { one[1](); } }
+
+return [POSE = POSE, keeps = keeps, now = now, poses = poses, goes = goes, forget = forget];

@@ -110,6 +110,8 @@ class Script {
     // has failed, and returns false when this call made it fail.
     bool key(std::string_view name);
     bool update(double seconds);
+    // The seconds of all the frames so far: what moves by itself goes by them.
+    double time() const { return time_; }
     // The editor's Step Back (back of screen.run): true if the game went
     // back a step, and will call debug.break() where it arrives.
     bool back();
@@ -136,6 +138,9 @@ class Script {
     bool slides() const { return callbacks_[kSlide] != nullptr; }
     // Where the grid is shown; a change calls the script's resize.
     bool setDisplay(const Display &display);
+    // The pixels a cell of the grid is wide and high in the font it is drawn
+    // in, for screen.display().
+    void setUnit(int unit) { unit_ = unit; }
     // How the keyboard is laid out.
     void setKeys(const Keys &keys) { keys_ = keys; }
 
@@ -357,6 +362,7 @@ class Script {
     static int voxelModel(NoxVM *vm, int argc);
     static int voxelTicks(NoxVM *vm, int argc);
     static int voxelClear(NoxVM *vm, int argc);
+    static int voxelCount(NoxVM *vm, int argc);
     static int voxelPut(NoxVM *vm, int argc);
     static int voxelStain(NoxVM *vm, int argc);
     static int voxelMark(NoxVM *vm, int argc);
@@ -390,6 +396,8 @@ class Script {
     std::array<NoxHandle *, kCallbackCount> callbacks_{};
     ScreenConfig config_;
     Display display_;
+    double time_ = 0;
+    int unit_ = 8;
     Keys keys_;
     Animations animations_;
     std::unordered_map<char32_t, char32_t> letters_;

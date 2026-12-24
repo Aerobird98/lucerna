@@ -1,6 +1,6 @@
 // What a mouse or a finger does on the grid, made out of its raw events:
-// a click, a hold (a long press), a drag from one cell to another, and
-// the cell it is over. The same for both, so that a game played by touch
+// a click, a hold (a long press), a drag from one cell to another, a slide
+// of what is under it, and the cell it is over. The same for both, so that a game played by touch
 // needs nothing of its own.
 #pragma once
 
@@ -92,6 +92,46 @@ class Fingers {
     std::map<std::uint64_t, std::pair<double, double>> down_;
     bool two_ = false;
     double from_ = 0;  // How far apart they were at the last turn.
+};
+
+// The mouse and the fingers together, which play as one: a mouse with the
+// left button down slides what is under it where the game has it so, and of
+// more than one finger none points. Places are as those of Fingers, and the
+// cell there is none off the grid.
+class Hands {
+   public:
+    struct Done {
+        std::vector<PointerEvent> events;
+        double x = 0, y = 0;  // How far it slid.
+        int nearer = 0;       // How many turns of the wheel up, or down below 0.
+    };
+    struct Place {
+        Pointer::Cell cell;
+        double x = 0, y = 0;
+    };
+
+    bool slides = false;  // Whether the game has it that a mouse slides.
+
+    // The mouse, or the first finger as one ([finger]), was moved, left the
+    // window, or a button of it went down or up.
+    Done move(const Place &place, bool finger);
+    Done leave();
+    Done down(const Place &place, const std::string &button, bool finger);
+    Done up(const Place &place, const std::string &button, bool finger);
+    // The wheel was turned, by parts of a turn too.
+    Done wheel(double turns);
+    // A finger is on the glass, was moved there, or is up.
+    void touch(std::uint64_t finger, const Place &place);
+    Done stroke(std::uint64_t finger, const Place &place);
+    void lift(std::uint64_t finger) { fingers_.up(finger); }
+    // Time passed.
+    Done tick(double seconds) { return {pointer_.tick(seconds)}; }
+
+   private:
+    Pointer pointer_;
+    Fingers fingers_;
+    double fromX_ = 0, fromY_ = 0;  // Where the mouse went down, or last slid to.
+    double turned_ = 0;             // How far the wheel turned, short of a whole turn.
 };
 
 }  // namespace lucerna
