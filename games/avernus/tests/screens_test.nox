@@ -223,6 +223,20 @@ fun testEveryCommandOfTheHandHasANameThatFitsItsButton() {
   }
 }
 
+// What is told of the thing under the pointer ends in "..." where there is
+// no more room for it.
+fun testWhatIsToldTakesTheRoomThereIs() {
+  arrange("keys", nil);
+  var played = table();
+  var told = "";
+  for i in range(200) { told ..= "word %(i) "; }
+  screen.clear();
+  side.parts(played->now(), told, side.sideCommands(played->world()));
+  var shown = "";
+  for y in range(grid[1]) { for x in range(grid[0]) { shown ..= screen.get(x, y) or " "; } }
+  assert("word 0" in shown and "..." in shown and not ("word 199" in shown), "the words do not end where the room does");
+}
+
 // A sign and a letter never share a character: the screen draws a
 // letter the font has no cell for in the cell of another character
 // (looks.LETTERS), and would draw it in the sign's place too. So no sign

@@ -10,7 +10,7 @@ What changed up to 0.199.0 is in [Lucerna's changelog](../../CHANGELOG.md).
 - Pointing at a cell means the same everywhere: `travel` of the text view attacks, steps, walks as near as it gets and gives its reasons as a click does.
 - A run begins with whatever a step there does, says what is in the way, crosses bridges, and stops at what it picks up.
 - No corner is cut by anyone: a door, a chest, a barrel or a chasm around one is a step farther.
-- The autopilot no longer stands still for good in deep water, next to someone a corner keeps it from striking.
+- The autopilot no longer stands still for good in deep water beside someone around a corner, nor goes to and fro over water while it floats.
 - Exploring stops for a chest that comes into view.
 - An empty staff or wand says so before it is aimed, and the aiming goes on where nothing would fly.
 - A use that was refused is no longer counted among the numbers.

@@ -472,8 +472,8 @@ fun hunt(auto, game, cost) {
       for y in range(map.height) {
         for x in range(map.width) {
           var far = from->get(x, y);
-          // No trap is a place to stand.
-          if far != math.inf and far > most and map->tile(x, y) != level.TRAP {
+          // No trap and no pod is a place to stand.
+          if far != math.inf and far > most and not level.TILES[map->tile(x, y)].shunned {
             most = far;
             here.goal = [x, y];
           }
@@ -482,8 +482,9 @@ fun hunt(auto, game, cost) {
       if here.goal == nil { return nil; }
     }
   }
-  // A trap found since the goal was picked is no place to stand.
-  if map->tile(here.goal[0], here.goal[1]) == level.TRAP {
+  // A trap found since the goal was picked, or a pod grown, is no place to
+  // stand.
+  if level.TILES[map->tile(here.goal[0], here.goal[1])].shunned {
     here.spots->push(here.goal);
     here.goal = nil;
     return actions.Rest();
@@ -495,8 +496,8 @@ fun hunt(auto, game, cost) {
     return actions.Search(1 / all);
   }
   var next = ahead(map->knownWay(hero), hero, here.goal[0], here.goal[1]);
-  // No way there, or only over a known trap: as good as searched.
-  if next == nil or map->tile(next[0], next[1]) == level.TRAP {
+  // No way there, or only over a known trap or a pod: as good as searched.
+  if next == nil or level.TILES[map->tile(next[0], next[1])].shunned {
     here.spots->push(here.goal);
     here.goal = nil;
     return actions.Rest();
@@ -585,7 +586,7 @@ fun cross(game, shore) {
 // no autopilot swims but to get across.
 fun swim(auto, game, cost) {
   var hero = game.hero;
-  if game.level->tile(hero.x, hero.y) != level.DEEP {
+  if game.level->tile(hero.x, hero.y) != level.DEEP or hero->floats() {
     auto.here.shore = nil;
     return nil;
   }

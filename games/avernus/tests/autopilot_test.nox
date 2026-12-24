@@ -8,6 +8,7 @@ import core.actions;
 import core.autopilot;
 import core.level;
 import core.monsters;
+import core.stats;
 import core.tactics;
 import core.terrain;
 import rl;
@@ -287,6 +288,54 @@ fun testItStrikesNoOneAroundACornerInTheWater() {
     game->step(10, true);
   }
   assert(hero.turns > turns + 3, "it stands in the water for ever: %(hero.turns - turns) turns");
+}
+
+// One that runs blinks to where it is farther from its enemy, and where
+// there is no such place casts smoke over the eyes of one some way off.
+fun testAWayOutIsUsedWhereItHelps() {
+  var game = bare();
+  var hero = game.hero;
+  var goblin = monsters.Monster(monsters.BREEDS.goblin, hero.x + 3, hero.y);
+  goblin.pack = [goblin];
+  game->add(goblin);
+  hero.backpack = [];
+  for key in ["blinkstaff", "smokestaff"] {
+    var staff = game->give(hero, items.Item(key));
+    staff.charges = 2;
+    hero.lore->learn(key);
+  }
+  game->look();
+  var out = tactics.slip(game, hero, goblin);
+  assert(out.item.key == "blinkstaff" and out.target[0] < hero.x, "it does not blink away: %(out.item.key) %(out.target)");
+  // In a corner, with nowhere to blink to.
+  for at in level.around(hero.x, hero.y, 1, false) { if at[0] <= hero.x { game.level->setTile(at[0], at[1], level.WALL); } }
+  game->look();
+  out = tactics.slip(game, hero, goblin);
+  assert(out.item.key == "smokestaff" and "%(out.target)" == "%([goblin.x, goblin.y])", "it casts no smoke at the goblin: %(out.item.key) %(out.target)");
+  stats.afflict(goblin, "darkened", 9);
+  assert(tactics.slip(game, hero, goblin) == nil, "it casts smoke at one in the dark");
+}
+
+// One that floats goes on over deep water: it is not in it, and does not
+// make for the shore it came from.
+fun testOneThatFloatsGoesOnOverTheWater() {
+  var game = bare();
+  var hero = game.hero;
+  var map = game.level;
+  var x = hero.x;
+  for at in level.around(x, hero.y, 4) { map->setTile(at[0], at[1], if at[0] > x and at[0] < x + 4 { level.DEEP } else { level.FLOOR }); }
+  map.stairs = [x + 4, hero.y];
+  map->setTile(x + 4, hero.y, level.STAIRS);
+  map->reveal();
+  game->look();
+  var depth = map.depth;
+  hero.base.curiosity = 0;
+  stats.afflict(hero, "floating", 20);
+  for i in range(8) {
+    if hero.pilot == nil { game->auto(); }
+    game->step(10, true);
+  }
+  assert(game.level.depth == depth + 1, "it goes to and fro at the water: %([hero.x - x, hero.pilot.doing])");
 }
 
 // A monster that carries goes round the corner to a chest it is beside.
