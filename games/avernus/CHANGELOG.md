@@ -4,6 +4,14 @@ What changed in Avernus in each version of Lucerna, newest first.
 The game has the engine's version ([CONTRIBUTING.md](../../CONTRIBUTING.md#version-numbers)).
 What changed up to 0.199.0 is in [Lucerna's changelog](../../CHANGELOG.md).
 
+## 0.202.0 (2026-12-24)
+
+- A blow at one asleep, wandering or held always lands and does three times the damage.
+- Monsters and the autopilot use the ground: they shove at edges, burn those in grass and strike the wet with lightning.
+- Trolls hurl their target a step back, over edges and into water too, and barrels roll before them.
+- A thing thrown lures those who wander to where it falls.
+- The autopilot swims across deep water when it cannot walk on.
+
 ## 0.201.0 (2026-12-23)
 
 - The hero starts with 25 life, not 40.

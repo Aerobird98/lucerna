@@ -26,6 +26,7 @@ import core.texts;
 // when it "sees", with the blow when it is a "hit" move. helps: the
 // condition goes on a friend in sight instead, no farther than `reach`
 // steps (the hero has none, and takes it itself).
+// pushes: a "hit" move that hurls whom the blow hits as many steps back.
 // steals: a "hit" move that takes something out of the pack of whom the
 // blow lands on, not what that one has in use, nor a key.
 // gas: the gas it lets out at the cell aimed at, this much (`volume`),
@@ -61,8 +62,8 @@ def MOVES = [
   shot = [
     worth = 5, when = "sees", aim = "far", shoots = true, chance = 0.7, learn = 3
   ],
-  stagger = [
-    worth = 4, when = "hit", gives = "slowed", turns = 3, chance = 0.15, learn = 4
+  hurl = [
+    worth = 4, when = "hit", pushes = 1, chance = 0.25, learn = 4
   ],
   steal = [
     worth = 1, when = "hit", steals = true, chance = 0.6, learn = 4
@@ -375,7 +376,10 @@ fun mate(game, actor, move) {
 fun choose(game, actor, enemy, dice) {
   for key in actor.slots {
     var move = MOVES[key];
-    if move.when != "sees" or not ready(actor, key) or not dice->chance(move.chance) { continue; }
+    if move.when != "sees" or not ready(actor, key) { continue; }
+    // What the ground helps is made whenever it can be.
+    var bolt = items.BOLTS[key];
+    if (bolt == nil or not terrain.helps(game, actor, enemy, bolt)) and not dice->chance(move.chance) { continue; }
     // A howl brings every monster that hears it, and gloom falls on the
     // hero itself: no hero chooses those by itself, they are the
     // player's to make.
@@ -424,6 +428,8 @@ fun hit(game, attacker, target) {
     if move.when != "hit" or not game.dice->chance(move.chance) { continue; }
     if move.steals {
       if not steal(game, attacker, target) { continue; }
+    } else if move.pushes {
+      game->drag(target, attacker, false, move.pushes);
     } else {
       game->befall(target, move);
     }

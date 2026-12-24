@@ -97,7 +97,7 @@ def BREEDS = [
     hp = 35, strength = 18, accuracy = 70, defense = 5, damage = [5, 9], speed = 8,
     depth = 4, asleep = 0.7, sight = 8, darkvision = 4,
     regen = 6,
-    moves = ["stagger"]
+    moves = ["hurl"]
   ],
   marshtroll = [
     hp = 24, strength = 16, accuracy = 70, defense = 4, damage = [3, 6], speed = 8,
@@ -333,6 +333,10 @@ class Monster is stats.Actor {
   // below): asleep, fleeing, hunting the hero it knows of, or wandering.
   fun state(self) { return if self.asleep { "asleep" } else if self.fleeing { "fleeing" } else if self.target != nil { "hunting" } else { "wandering" }; }
 
+  // Nor is one asleep on its guard, or one with no idea yet that there is
+  // an enemy about.
+  fun unguarded(self) { return stats.held(self) or self->state() in ["asleep", "wandering"]; }
+
   // Its turn: what holds for every state first (it mends, stands if it
   // cannot move, makes for the shore, senses the hero, uses what it
   // carries, takes fright or heart), then the turn of its state.
@@ -418,6 +422,12 @@ class Monster is stats.Actor {
     return if step != nil { step } else { actions.Rest() };
   }
 
+  // The first of its pack alive, whose way the others go.
+  fun leader(self) {
+    for mate in self.pack { if mate->alive() { return mate; } }
+    return self;
+  }
+
   // Hunting: it fights the hero it sees, and follows one it does not,
   // by scent and then to where it saw it last.
   fun hunt(self, game, hero, toHero, sees) {
@@ -489,10 +499,7 @@ class Monster is stats.Actor {
     }
     var fetch = self->seek(game);
     if fetch != nil { return fetch; }
-    var leader = self.pack[0];
-    for mate in self.pack {
-      if mate->alive() { leader = mate; break; }
-    }
+    var leader = self->leader();
     var map = game.level;
     if leader.goal == nil or (leader == self and self.x == leader.goal[0] and self.y == leader.goal[1]) {
       var room = game.dice->pick(map.rooms);
