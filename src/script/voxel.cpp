@@ -14,8 +14,12 @@ namespace lucerna {
 
 namespace {
 
-// How much the brightest light adds to the colour of the dark.
-constexpr double kBrightest = 0.75;
+// How bright a colour shows in the strongest light. A lamp hardly off white
+// is still to look warm, so its hue tells more than its numbers do; and none
+// is so pure that the other colours vanish in it.
+constexpr double kBrightest = 1.28;
+constexpr double kHue = 2.5;
+constexpr double kPurest = 0.5;
 
 // A whole number no farther from 0 than [most], or an error.
 int within(NoxVM *vm, int arg, int most) {
@@ -117,8 +121,8 @@ int Script::voxelMark(NoxVM *vm, int argc) {
 }
 
 // voxel.light(light, dark?): the light on the cells of the level, as
-// rl.light gives it (fields red, green and blue), on top of the colour
-// everything has where none falls.
+// rl.light gives it (fields red, green and blue), and the colour everything
+// has where none falls.
 int Script::voxelLight(NoxVM *vm, int argc) {
     Color dark = colorArg(vm, 2, argc).value_or(kBlack);
     if (nox_has_error(vm)) return 0;
@@ -141,15 +145,17 @@ int Script::voxelLight(NoxVM *vm, int argc) {
     scene.light.assign(static_cast<std::size_t>(scene.lightWidth) * scene.lightHeight, {});
     for (int y = 0; y < scene.lightHeight; y++) {
         for (int x = 0; x < scene.lightWidth; x++) {
-            // Many lights add up to more than full: the brighter, the less more
-            // of it tells, and its hue stays.
+            // Light takes the place of the dark, the more the stronger it is.
+            // Many lights add up to more than full: the brighter, the less
+            // more of it tells, and its hue stays.
             double value[3];
             for (int i = 0; i < 3; i++) value[i] = channels[i]->inside(x, y) ? std::max(0.0, channels[i]->at(x, y)) : 0;
             double most = std::max({value[0], value[1], value[2], 0.001});
-            double part = kBrightest * (1 - std::exp(-most * 1.4)) / most;
+            double strength = 1 - std::exp(-most * 1.4);
             const double least[3] = {dark.r / 255.0, dark.g / 255.0, dark.b / 255.0};
             for (std::size_t i = 0; i < 3; i++) {
-                scene.light[static_cast<std::size_t>(y) * scene.lightWidth + x][i] = static_cast<float>(least[i] + value[i] * part);
+                double full = kBrightest * (kPurest + (1 - kPurest) * std::pow(value[i] / most, kHue));
+                scene.light[static_cast<std::size_t>(y) * scene.lightWidth + x][i] = static_cast<float>(least[i] + (full - least[i]) * strength);
             }
         }
     }

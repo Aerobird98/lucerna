@@ -27,7 +27,7 @@ voxel.show(20, 0, 60, 34, hero.x, hero.y, 8);
 | `voxel.model(file)` | The number of a model, read from the game's files the first time. |
 | `voxel.clear()` | No model stands anywhere any more. |
 | `voxel.put(model, x, y, z?, turn?, look?, late?)` | Stands a model on a cell of the level, its foot `z` voxels above the ground, turned by `turn` quarters from x to y. |
-| `voxel.light(light, dark?)` | The light on the cells, as [`rl.light`](rl.md) gives it, on top of the colour `dark` everything has where none falls. |
+| `voxel.light(light, dark?)` | The light on the cells, as [`rl.light`](rl.md) gives it, and the colour `dark` everything has where none falls. |
 | `voxel.show(left, top, width, height, x, y, wide)` | Shows the picture in this part of the grid, with the cell `x`, `y` in its middle. |
 | `voxel.mark(x, y, colour)` | The ground of a cell takes a colour, until `show` is called again. |
 | `voxel.shown(x, y)` | The `[column, row]` of the grid over the middle of a cell of the level, `nil` outside the picture. |
