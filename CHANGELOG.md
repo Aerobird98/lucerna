@@ -5,6 +5,10 @@ A version is the one in `project()` of `CMakeLists.txt`; what its three numbers 
 Every commit that changes the version adds its entry here.
 What changed in Avernus after 0.199.0 is in [its own changelog](games/avernus/CHANGELOG.md); up to 0.199.0 it is here.
 
+## 0.200.7 (2026-12-24)
+
+- The Android apps are signed with a permanent key and their version code grows with the version, so a new one installs over the last.
+
 ## 0.200.5 (2026-12-23)
 
 - `lucerna check` tells a mistake in a module once, not again for every test script that uses it.

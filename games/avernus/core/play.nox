@@ -19,6 +19,7 @@ import core.effects;
 import core.stats;
 import core.magic;
 import core.runics;
+import core.uses;
 import core.terrain;
 import core.moves;
 import core.rules;
@@ -766,17 +767,15 @@ class Game {
     return turn.succeed();
   }
 
-  // An item of an actor's backpack put to use: drunk, read, wielded or
-  // worn. The hero or a monster, it is the same action; the actor learns
-  // what it was, if it can (see items.Lore).
+  // An item of an actor's backpack put to use, as its category has it
+  // (uses.nox); the actor learns what it was, if it can (see items.Lore).
   fun use(self, actor, item, target) {
     var kind = item.kind;
-    var sort = items.CATEGORIES[kind.category];
     // No one eats who has no wound.
     if kind.category == "food" and actor->whole() { return turn.fail(texts.line("message.item.whole", [=])); }
     if type(target) == "list" and self->nowhere(actor, target[0], target[1]) { return turn.fail(texts.line("message.command.where", [=])); }
     // What is used up is one of its heap.
-    if sort.spent { item = self->part(actor, item); }
+    if items.CATEGORIES[kind.category].spent { item = self->part(actor, item); }
     var name = item->called(self.lore, false);
     // What is in use, used again, is taken off (doff).
     if items.inUse(actor, item) or item == actor.ranged or item == actor.quiver {
@@ -784,88 +783,7 @@ class Game {
       return turn.succeed();
     }
     self->happen("uses", actor, [category = kind.category, kind = item.key]);
-    match kind.category {
-      "key" { return turn.fail(texts.line("message.item.key", [=])); }
-      "food" {
-        self->befall(actor, kind);
-        self->happen("eat", actor, nil);
-        return turn.succeed();
-      }
-      "ammo" {
-        actor.quiver = item;
-        self->told(actor, "message.item.quiver", [name = name]);
-        return turn.succeed();
-      }
-      "weapon" {
-        // What shoots goes to its own place, not the hand.
-        if kind.shoots != nil {
-          actor.ranged = item;
-          self->told(actor, "message.item.ready", [name = name]);
-          self->wear(actor, item);
-          return turn.succeed();
-        }
-        actor.weapon = item;
-        stats.refresh(actor);
-        self->told(actor, "message.item.wield", [name = name]);
-        self->wear(actor, item);
-        return turn.succeed();
-      }
-      "armour" {
-        actor.armour = item;
-        stats.refresh(actor);
-        self->told(actor, "message.item.wear", [name = name]);
-        self->wear(actor, item);
-        return turn.succeed();
-      }
-      "ring" {
-        // No finger free: the ring goes on in place of the one named
-        // (`target`), or of the only one there is room for.
-        if #actor.rings >= rules.load.rings {
-          var off = if target in actor.rings { target } else if #actor.rings == 1 { actor.rings[0] } else { nil };
-          if off == nil { return turn.fail(texts.line("message.item.twoRings", [=])); }
-          self->doff(actor, off);
-        }
-        actor.rings->push(item);
-        stats.refresh(actor);
-        // A ring shows what it is, and how strong, once on a finger.
-        var news = self->witnessItem(actor, item, actor.x, actor.y);
-        item.revealed = true;
-        var known = if news { texts.line("message.item.isKnown", [item = item->named(self.lore)]) } else { nil };
-        self->toldThen(actor, "message.item.putOn", [name = name], known);
-        return turn.succeed();
-      }
-    }
-    // A staff and a wand stay, a charge the less; a staff begins to get
-    // it back.
-    match kind.category {
-      "staff" {
-        if item.charges <= 0 { return turn.fail(texts.line("message.item.noCharge", [=])); }
-        if item.charges == item.enchant { item.wait = rules.items.recharge \ math.max(1, item.enchant); }
-        item.charges -= 1;
-      }
-      "wand" {
-        if item.charges <= 0 { return turn.fail(texts.line("message.item.spent", [=])); }
-        item.charges -= 1;
-      }
-    }
-    var verb = texts.line("verb.%(sort.verb)", [=]);
-    var news = self->witnessItem(actor, item, actor.x, actor.y);
-    var known = if news { texts.line("message.item.isKnown", [item = item->called(self.lore, false)]) } else { nil };
-    self->toldThen(actor, "message.item.use", [verb = verb, name = name], known);
-    self->happen(sort.sound, actor, nil);
-    if kind.bolt == nil {
-      self->affect(actor, item, target);
-    } else if kind.around {
-      // A scroll's bolt goes at every enemy in sight, and none is aimed.
-      var bolt = items.boltOf(item);
-      for enemy in self->enemies(actor) {
-        if enemy->alive() { self->bolt(actor, bolt, [enemy.x, enemy.y]); }
-      }
-      if kind.reader and bolt.negates { self->negate(actor); }
-    } else {
-      self->bolt(actor, items.boltOf(item), target);
-    }
-    return turn.succeed();
+    return uses.USES[kind.category](self, actor, item, name, target);
   }
 
   // A suffix that always works shows itself once the hero uses the item.

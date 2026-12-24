@@ -19,6 +19,18 @@ def game = packageFile ? packageFile.name.replaceFirst(/\.lucerna$/, '') : ''
 // proof a failure left).
 def onlyAbi = project.findProperty('abi')
 
+// The version is the engine's, written in one place.
+def appVersion = (rootProject.file('../CMakeLists.txt').text =~ /project\(lucerna VERSION ([\d.]+)/)[0][1]
+// A phone installs an app over the one it has only if this grows: three
+// digits for each number of the version (1.2.3: 1002003).
+def appNumber = appVersion.tokenize('.').inject(0) { all, part -> all * 1000 + part.toInteger() }
+
+// The key the apps are signed with (docs/building.md); with none, the debug
+// key of the computer that builds them. A phone takes a new build over an
+// old one only from the same key.
+def keystore = System.getenv('LUCERNA_KEYSTORE')
+def keystorePassword = System.getenv('LUCERNA_KEYSTORE_PASSWORD')
+
 android {
     namespace = 'org.lucerna.app'
     compileSdk = 35
@@ -30,8 +42,8 @@ android {
         applicationId = 'io.github.aerobird98.' + (game ?: 'lucerna')
         minSdk = 21
         targetSdk = 35
-        versionCode = 1
-        versionName = '0.200.6'
+        versionCode = appNumber
+        versionName = appVersion
         resValue 'string', 'app_name', game ? 'Lucerna: ' + game.capitalize() : 'Lucerna'
         // The file of the package among the assets; empty: no game.
         buildConfigField 'String', 'GAME', '"' + (game ? game + '.lucerna' : '') + '"'
@@ -50,11 +62,20 @@ android {
     buildFeatures {
         buildConfig = true
     }
+    signingConfigs {
+        lasting {
+            if (keystore) {
+                storeFile = file(keystore)
+                storePassword = keystorePassword
+                keyAlias = 'lucerna'
+                keyPassword = keystorePassword
+            }
+        }
+    }
     buildTypes {
         release {
             minifyEnabled false
-            // Signed with the debug key, so the package installs as it is.
-            signingConfig signingConfigs.debug
+            signingConfig = keystore ? signingConfigs.lasting : signingConfigs.debug
             debuggable = project.hasProperty('debuggable')
         }
     }

@@ -473,6 +473,12 @@ jobs:
           gradle assembleRelease -PcmakeVersion=$CMAKE_VERSION --no-daemon \
             -Ppackage=$GITHUB_WORKSPACE/packed/avernus.lucerna
           cp app/build/outputs/apk/release/app-release.apk ../dist/avernus-android.apk
+          if [ -n "$KEYSTORE" ]; then
+            apksigner=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+            for app in ../dist/*.apk; do
+              "$apksigner" verify --print-certs "$app" | grep 'CN=Lucerna'
+            done
+          fi
       # The game's app carries the package and the engine's carries none.
       - name: Check what the apps carry
         run: |

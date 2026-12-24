@@ -23,7 +23,7 @@ A folder is a layer (see below the table).
 | `outputs/palette.nox` | Every colour of the game. |
 | `core/level.nox`, `core/rooms.nox`, `core/machines.nox` | A level and how it looks; rooms drawn by hand; what a level has besides rooms. |
 | `core/monsters.nox`, `core/tactics.nox` | The breeds and how a monster thinks; how to fight, the same for everyone. |
-| `core/items.nox`, `core/effects.nox`, `core/magic.nox`, `core/runics.nox` | The kinds of items, what an item does, its prefixes and suffixes, and what runics do. |
+| `core/items.nox`, `core/effects.nox`, `core/magic.nox`, `core/runics.nox`, `core/uses.nox` | The kinds of items, what an item does, its prefixes and suffixes, what runics do, and what using an item does. |
 | `core/stats.nox`, `core/moves.nox` | What the hero and a monster have in common (`Actor`), what an actor is made of and the conditions; the moves. |
 | `core/actions.nox`, `core/terrain.nox` | What actors do; gas, fire and traps. |
 | `core/invariants.nox` | What must hold of a game between two steps; every step checks it (`Game.step`). |
