@@ -47,12 +47,22 @@ fun testEveryTileHasAModel() {
   every("edge", ["wall", "water", "grass", "chasm"], fun(key) { around(fun(x, y) { forms.edge(key, x, y); }); });
 }
 
-// What flies off someone struck, and off a pod that bursts; and a door cut
-// low.
+// What flies off someone struck, and off a pod that bursts.
 fun testAllThatIsStruckHasASpray() {
   every("spray", for key, breed in monsters.BREEDS { if not breed.flesh { key } }, fun(key) { forms.spray(key); });
   every("spray", for herb, kind in level.HERBS { level.TILES[kind.pod].key } .. ["blood"], fun(key) { forms.spray(key); });
-  every("low door", ["door", "openDoor", "locked"], fun(key) { forms.tile("low%(key)", nil, 0, 0); });
+}
+
+// What is on a tile is seen: what would hide it is cut low, and it stands
+// on what is left. Only a cage stays whole about a thing.
+fun testWhatIsOnATileIsSeen() {
+  var hides = ["door", "openDoor", "locked", "broken", "chair", "cage", "grass"];
+  for on in ["someone", "item"] {
+    every("tile under %(on)", hides, fun(key) { forms.tile(forms.low(key, on), nil, 0, 0); });
+    for key in hides { assert((forms.low(key, on) == key) == (key == "cage" and on == "item"), "%(key) under %(on)"); }
+  }
+  for key in ["altar", "chair", "broken", "cage"] { assert(forms.rise(forms.low(key, "someone")) > 0, key); }
+  for key in ["water", "deep"] { assert(forms.rise(forms.low(key, "someone")) < 0, key); }
 }
 
 // A wall has a model whichever of its sides are open and a bridge whichever

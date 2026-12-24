@@ -128,13 +128,13 @@ fun ways(world, x, y) {
 // How what shuts a way is turned, in the wall it is of.
 fun across(world, x, y) { return if open(world, x - 1, y) or open(world, x + 1, y) { 1 } else { 0 }; }
 
-// A door is cut low as that is, and where someone
-// or something is in it or right behind it.
+// A door is cut low as that is, and where someone or something is in it or
+// right behind it.
 fun door(world, key, x, y, look) {
   var turn = across(world, x, y);
   var low = if turn == 0 { hides(world, x - 1, y) and hides(world, x + 1, y) } else { hides(world, x, y - 1) and hides(world, x, y + 1) };
   for at in [[x, y], [x - 1, y], [x, y - 1], [x - 1, y - 1]] { if held[at[1] * world.width + at[0]] != nil { low = true; } }
-  voxel.put(forms.tile(if low { "low%(key)" } else { key }, nil, x, y), x, y, UNDER, turn, look);
+  voxel.put(forms.tile(if low { forms.low(key, "someone") } else { key }, nil, x, y), x, y, UNDER, turn, look);
 }
 
 // The tile of a cell and what lies on it only to be seen.
@@ -158,7 +158,7 @@ fun ground(world, x, y, look) {
   if decor != nil { key = decor; }
   var turn = if key == "barricade" { across(world, x, y) } else { 0 };
   var on = held[y * world.width + x];
-  if on != nil and forms.yields(key, on) { key = if key == "grass" { "dampfloor" } else { "floor" }; }
+  if on != nil { key = forms.low(key, on); }
   if key == "floor" and damp(world, x, y) { key = "dampfloor"; }
   var late = if forms.grows(key) { x + y \ 2 } else { 0 };
   if not forms.grounded(key) { voxel.put(forms.tile("floor", nil, x, y), x, y, UNDER, 0, look); }
@@ -179,10 +179,12 @@ fun has(one, key) {
 // Whoever is awake looks at the hero, or away from it when it flees; the
 // hero looks the way it last went or struck.
 fun thing(world, one) {
-  // (Nothing lies on what gives way to it.)
   var key = known(world, one.x, one.y);
-  var on = if one.kind == "item" { "item" } else { "someone" };
-  var rise = (if key == nil or forms.yields(key, on) { 0 } else { forms.rise(key) }) - wounds.sunk(one);
+  var on = held[one.y * world.width + one.x] or "someone";
+  var rise = if key == nil { 0 } else { forms.rise(forms.low(key, on)) };
+  // (Things float, and whoever is off the floor does not wade.)
+  if one.kind == "item" or has(one, "floating") { rise = math.max(rise, if one.kind == "hero" { LIFT } else { 0 }); }
+  rise -= wounds.sunk(one);
   var at = wounds.stands(one);
   var x = at[0];
   var y = at[1];
@@ -198,7 +200,7 @@ fun thing(world, one) {
   } else {
     poses.sees(one);
     var form = poses.posed(one);
-    voxel.put(form[0], x, y, if has(one, "floating") { LIFT } else { rise }, poses.facing(), if at[2] { "struck" } else { "lit" }, 0, form[1]);
+    voxel.put(form[0], x, y, rise, poses.facing(), if at[2] { "struck" } else { "lit" }, 0, form[1]);
   }
   if one.kind != "item" and one.seen != false and has(one, "burning") { voxel.put(forms.fire(one.x, one.y), x, y, rise, 0, "lit", one.x + one.y); }
 }
