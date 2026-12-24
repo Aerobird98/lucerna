@@ -312,8 +312,9 @@ void Painter::blit(const Sprite &sprite, const Placed &thing, const Shade &shade
         if (thing.tint) {
             // Two parts of the tint to one of its own, as bright as it was.
             int bright = brightness(dot.r, dot.g, dot.b);
-            int full = std::max(40, brightness(thing.tint->r, thing.tint->g, thing.tint->b));
             const int tint[3] = {thing.tint->r, thing.tint->g, thing.tint->b};
+            // (No brighter than leaves it its hue.)
+            int full = std::max({40, brightness(tint[0], tint[1], tint[2]), std::max({tint[0], tint[1], tint[2]}) * bright / 255});
             for (int c = 0; c < 3; c++) own[c] = (own[c] + 2 * std::min(255, tint[c] * bright / full)) / 3;
         }
         int r, g, b;
