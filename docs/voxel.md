@@ -48,6 +48,12 @@ A model shows in one of these looks:
 - `"struck"`: blazing pale in any light, for the moment something hits it.
 - A colour, `"#rrggbb"`: lit, and tinted in it, each part as bright as it is.
 
+Where much stands about, less light comes down: a corner is darker than the middle of a room.
+The engine sees to that, so no shade is painted into a model.
+
+What stands on the ground stands out from it: its upper edges are lit, and a thin film of shade is around it.
+What is put at a `z` of -12, as deep as a cell reaches, is the ground itself and does not.
+
 `late` is by how many ticks a model moves after the others, so that they do not all move as one.
 `still` holds it at one tick of its round instead: whoever shows a step or a blow by its own clock says which.
 

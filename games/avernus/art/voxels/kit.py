@@ -21,8 +21,20 @@ FAMILIES = {
     "acid": ("1c2b2a", "2f5a3a", "5f9a3a", "b4d44a", "f0f39a"),
     "stone": ("171c22", "3a4146", "6e7570", "a3a590", "d6d2b0"),  # what is turned to stone
     "teal": ("17283a", "1d5560", "2f9690", "74d2b4", "d2f5d6"),  # what glows cold
+    "loam": ("343039", "635a53", "968a72", "cac195", "eee9c5"),  # a floor's stone, toward the ochre
+    "clay": ("3b2939", "72525c", "a97e78", "d8b59e", "f5e4cd"),  # and toward the rose
+    "crypt": ("1f1b32", "383f60", "5a7487", "92aea5", "d6e2c2"),  # a wall: violet at its foot, sea grey at its top
     "pool": ("14202e", "1f4660", "2f7896", "6fb3c2", "c8e6e0"),  # water
 }
+
+
+# What a floor is laid of: six hues from the ochre to the rose, so that it runs over many tiles.
+PAVING = ["paving%d" % i for i in range(6)]
+for i, name in enumerate(PAVING):
+    mixed = lambda a, b: "".join(
+        "%02x" % round(int(a[j : j + 2], 16) * (1 - i / 5) + int(b[j : j + 2], 16) * i / 5) for j in (0, 2, 4)
+    )
+    FAMILIES[name] = tuple(map(mixed, FAMILIES["loam"], FAMILIES["clay"]))
 
 
 def colour(fam, t):
@@ -34,6 +46,20 @@ def shown(fam, quarters):
     a = [tuple(int(c[i : i + 2], 16) for i in (0, 2, 4)) for c in FAMILIES[fam]]
     i = min(3, quarters // 4)
     f = quarters / 4 - i
+    return tuple(int(round(a[i][k] * (1 - f) + a[i + 1][k] * f)) for k in range(3))
+
+
+def whisper(fam, t, x, y, z):
+    """The colour of a surface: beside its neighbours each two by two voxels are a shade lighter or darker, by half a step of a
+    family's quarters. It is felt as stuff, not seen as a grain: in Fugl six neighbours in ten differ by so little."""
+    return eighth(fam, round(min(4, max(0, t + 0.36 * h(x // 2, y // 2, z // 2 + 91))) * 8))
+
+
+@functools.lru_cache(None)
+def eighth(fam, eighths):
+    a = [tuple(int(c[i : i + 2], 16) for i in (0, 2, 4)) for c in FAMILIES[fam]]
+    i = min(3, eighths // 8)
+    f = eighths / 8 - i
     return tuple(int(round(a[i][k] * (1 - f) + a[i + 1][k] * f)) for k in range(3))
 
 

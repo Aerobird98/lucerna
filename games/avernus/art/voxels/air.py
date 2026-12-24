@@ -64,21 +64,35 @@ class Air:
                             self.dot(cx + lx, cy + ly, cz + lz, tone + lz * 0.2 - 0.1, fam, True)
 
 
-def fire(seed=0):
+# The tongues of a fire: where, how high and thick, when, how far it bends, and how much hotter its tip is.
+FIRE = (
+    (14, 14, 27, 6.2, 0.0, 2.4, 0),
+    (22, 11, 17, 4.2, 0.3, 1.8, 0),
+    (10, 21, 14, 3.8, 0.6, 1.6, 0),
+    (19, 19, 10, 4.4, 0.15, 1.2, 0.42),
+    (25, 16, 6, 2.4, 0.8, 0.8, 0.42),
+    (15, 25, 6, 2.4, 0.45, 0.8, 0.42),
+)
+# Amid others its foot fills the cell, so that they are one.
+BLAZE = (
+    (15, 15, 28, 7.0, 0.0, 2.4, 0),
+    (25, 6, 22, 5.6, 0.3, 1.8, 0),
+    (6, 25, 24, 5.6, 0.6, 1.8, 0),
+    (5, 9, 17, 5.0, 0.4, 1.6, 0),
+    (25, 20, 14, 5.4, 0.15, 1.4, 0.3),
+    (19, 28, 10, 4.6, 0.75, 1.2, 0.42),
+    (29, 29, 7, 3.4, 0.5, 0.8, 0.42),
+)
+
+
+def fire(seed=0, tongues=FIRE):
     """A cell that burns. One body with one outline: a tall tongue off the middle, a second of two thirds, low licks that
     grow out of the same wide foot, never five like pillars. The foot stays where it is, only the shape changes in place."""
     a = Air()
     f = T.FRAME % 4
     k = seed % 4 / 4
     heat = {}
-    for cx, cy, hgt, r, ph, bend, hot in (
-        (14, 14, 27, 6.2, 0.0, 2.4, 0),
-        (22, 11, 17, 4.2, 0.3, 1.8, 0),
-        (10, 21, 14, 3.8, 0.6, 1.6, 0),
-        (19, 19, 10, 4.4, 0.15, 1.2, 0.42),
-        (25, 16, 6, 2.4, 0.8, 0.8, 0.42),
-        (15, 25, 6, 2.4, 0.45, 0.8, 0.42),
-    ):
+    for cx, cy, hgt, r, ph, bend, hot in tongues:
         flames.tongue(heat, cx, cy, 0, hgt + (0, 2, 1, -1)[int(f + ph * 4 + k * 4) % 4], r, f, ph + k, bend, True, hot)
     for i, (x, y) in enumerate(((22, 16), (9, 17))):  # two sparks climb and cool
         q = (f + i * 2) % 4

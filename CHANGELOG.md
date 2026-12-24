@@ -5,6 +5,11 @@ A version is the one in `project()` of `CMakeLists.txt`; what its three numbers 
 Every commit that changes the version adds its entry here.
 What changed in Avernus after 0.199.0 is in [its own changelog](games/avernus/CHANGELOG.md); up to 0.199.0 it is here.
 
+## 0.208.0 (2026-12-24)
+
+- The voxel view has a soft, cool shade where less light comes down, about corners and under what stands, and is no slower for it.
+- In the voxel view, what stands on the ground stands out: its upper edges are lit and a thin film of shade is around it.
+
 ## 0.205.4 (2026-12-24)
 
 - `voxel.count()` tells how many models stand, and `voxel.clear(count)` keeps the first so many, so that only what moves is put again.

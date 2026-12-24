@@ -214,9 +214,10 @@ fun conditions(actor) {
 //            gas     the gas seen there, and
 //            volume  how much of it
 //            red, green, blue   the light on each cell
-//   things   [kind = "item", key, category, seems, seen]: a thing on the
-//            floor that was seen; `seems` is what it seems made of and
-//            `seen` whether it is in sight now
+//   things   [kind = "item", key, category, seems, count, seen]: a thing on
+//            the floor that was seen; `seems` is what it seems made of,
+//            `count` how many of it lie there and `seen` whether it is in
+//            sight now
 //            [kind = "monster", breed, asleep, seen]: a creature in sight,
 //            or one felt from afar (`seen` false); one in sight has an
 //            `id`, the same while the hero is on the level
@@ -234,7 +235,7 @@ fun conditions(actor) {
 // What happens in the game (events.nox) is told to the world as it
 // happens (Percept.tell), with the same care: the event's own name, and
 // a map of what its `about` holds, where an item is what it seems
-// ([key, category, seems, fits]) and an actor is one the hero knows of
+// ([key, category, seems, fits, count]) and an actor is one the hero knows of
 // ([x, y, kind, breed, flesh]: the hero, or a creature in sight in the
 // shape it has) or is left out. The map also has
 //   who      the actor the event is of, as above, if the hero knows of it
@@ -261,7 +262,7 @@ class Percept {
   // An item as the hero knows it: by what it seems made of, and by the
   // name it has for the hero.
   fun item(self, game, item) {
-    return [key = item.key, category = item.kind.category, seems = game.lore.looks[item.key], fits = item.kind.fits, name = item->named(game.lore)];
+    return [key = item.key, category = item.kind.category, seems = game.lore.looks[item.key], fits = item.kind.fits, count = item.count, name = item->named(game.lore)];
   }
   // An actor as the hero knows it, in the shape it has; nil for one the
   // hero does not know of.
