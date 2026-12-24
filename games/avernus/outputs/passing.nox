@@ -5,19 +5,18 @@
 
 import math;
 import voxel;
-import outputs.poses;
+import outputs.moments;
 
-var clock = 0;     // The seconds gone by.
 var passing = [];  // What shows: [since, for how many seconds, how it is drawn], a fun(seconds, part of them).
 var dark = [=];    // When the cells that are kept dark come to be seen: by [x, y] as text.
 var last = false;  // Whether anything showed when the picture was last made.
 
 // Something shows `wait` seconds from now, for so many seconds.
-fun shows(wait, seconds, draw) { passing->push([clock + wait, seconds, draw]); }
+fun shows(wait, seconds, draw) { passing->push([moments.now() + wait, seconds, draw]); }
 
 // A model on a cell for one round of it, a tick for every pose of a figure.
 fun plays(model, x, y, z, turn, look, wait) {
-  shows(wait, voxel.ticks(model) * poses.POSE, fun(time, part) { voxel.put(model, x, y, z, turn, look, 0, math.floor(time / poses.POSE)); });
+  shows(wait, voxel.ticks(model) * moments.POSE, fun(time, part) { voxel.put(model, x, y, z, turn, look, 0, math.floor(time / moments.POSE)); });
 }
 // A model rises above a cell, by so many voxels in so many seconds.
 fun rises(model, x, y, z, by, seconds) {
@@ -30,7 +29,7 @@ fun flies(flight, from, to, wait, seconds) {
   shows(wait, seconds, fun(time, part) {
     var x = from[0] + (to[0] - from[0]) * part;
     var y = from[1] + (to[1] - from[1]) * part;
-    var tick = math.floor(time / poses.POSE);
+    var tick = math.floor(time / moments.POSE);
     voxel.put(flight.model, x, y, flight.rise, flight.turn, "lit", 0, tick);
     var gone = math.max(math.abs(x - from[0]), math.abs(y - from[1]));
     if flight.tail != nil and gone >= 1 { voxel.put(flight.tail, x - way[0], y - way[1], flight.rise, flight.turn, "lit", 0, tick); }
@@ -40,15 +39,14 @@ fun flies(flight, from, to, wait, seconds) {
 fun lights(x, y, color, wait, seconds) { shows(wait, seconds, fun(time, part) { voxel.mark(x, y, color); }); }
 // A cell stays dark for so many seconds.
 fun hides(x, y, seconds) {
-  dark["%(x),%(y)"] = clock + seconds;
+  dark["%(x),%(y)"] = moments.now() + seconds;
   shows(0, seconds, fun(time, part) {});
 }
-fun hidden(x, y) { return #dark > 0 and (dark["%(x),%(y)"] or 0) > clock; }
+fun hidden(x, y) { return #dark > 0 and (dark["%(x),%(y)"] or 0) > moments.now(); }
 
-// It is so many seconds: what is over is gone. Whether anything shows other
-// than before.
-fun goes(time) {
-  clock = time;
+// What is over is gone. Whether anything shows other than before.
+fun goes() {
+  var clock = moments.now();
   passing = for one in passing { if clock < one[0] + one[1] { one } };
   if #passing == 0 { dark = [=]; }
   var had = last;
@@ -58,7 +56,7 @@ fun goes(time) {
 // Puts it all into the picture.
 fun put() {
   for one in passing {
-    var time = clock - one[0];
+    var time = moments.now() - one[0];
     if time >= 0 { one[2](time, time / one[1]); }
   }
 }
@@ -66,5 +64,6 @@ fun forget() {
   passing = [];
   dark = [=];
 }
+moments.keeps(goes, forget);
 
-return [plays = plays, rises = rises, flies = flies, lights = lights, hides = hides, hidden = hidden, goes = goes, put = put, forget = forget];
+return [plays = plays, rises = rises, flies = flies, lights = lights, hides = hides, hidden = hidden, put = put];

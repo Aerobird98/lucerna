@@ -32,9 +32,9 @@ A folder is a layer (see below the table).
 | `core/autopilot.nox`, `play/sim.nox` | The pilots that play for the hero; many games played unwatched, to measure. |
 | `outputs/looks.nox` | How each thing looks in the tile view: its sign and its colour, by its name. |
 | `core/percept.nox` | What the hero knows of a game, said to the game's world (`lib/world.nox`): the one thing the view reads. |
-| `outputs/view.nox` | The tile view: how a level shows in signs of the font, in any part of the grid. |
+| `outputs/tiles.nox` | The tile view: how a level shows in signs of the font, in any part of the grid. |
 | `outputs/views.nox`, `outputs/eye.nox` | The views a level can be shown in, and which one the player chose; where on the level it looks. |
-| `outputs/voxels.nox`, `outputs/poses.nox`, `outputs/wounds.nox`, `outputs/forms.nox`, `voxels/` | The voxel view of a level: its figures' steps and blows, what a blow leaves, which model stands for a thing, the models. |
+| `outputs/voxels.nox`, `outputs/poses.nox`, `outputs/wounds.nox`, `outputs/moments.nox`, `outputs/forms.nox`, `voxels/` | The voxel view of a level: its figures' steps and blows, what a blow leaves, the clock these go by, which model stands for a thing, the models. |
 | `outputs/happens.nox`, `outputs/passing.nox` | What the voxel view shows of an event, and what of it is in the air for a moment. |
 | `play/backdrop.nox` | What is behind the title: a game with no hero in it, seen through all its creatures at once. |
 | `core/log.nox` | The messages of a game: the game keeps them, as many as `rules.pace.messages` says, and the interface shows them. |

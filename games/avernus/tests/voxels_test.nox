@@ -15,9 +15,9 @@ import outputs.voxels;
 import outputs.poses;
 import outputs.wounds;
 import outputs.happens;
-import outputs.passing;
+import outputs.moments;
 import outputs.views;
-import outputs.view;
+import outputs.tiles;
 import outputs.settings;
 import core.play;
 import core.percept;
@@ -166,38 +166,39 @@ fun testALevelShows() {
 fun testABlowIsSeenOnWhoIsStruck() {
   var by = [kind = "hero", x = 4, y = 7];
   var rat = [kind = "monster", id = 0, breed = "rat", flesh = true, x = 5, y = 7];
-  wounds.forget();
-  wounds.goes(10);
+  moments.forget();
+  moments.goes(10);
   wounds.hurts(rat, by, 0.2);
   assert(wounds.stands(rat)[0] == 5 and not wounds.stands(rat)[2], "it is struck before the blow comes");
-  assert(wounds.goes(10.21));
+  assert(moments.goes(10.21));
   var at = wounds.stands(rat);
   assert(at[0] > 5 and at[1] == 7 and at[2], "nothing is seen of the blow: %(at)");
-  wounds.goes(11);
-  assert(wounds.stands(rat)[0] == 5 and not wounds.goes(11.5), "it is not over");
+  moments.goes(11);
+  assert(wounds.stands(rat)[0] == 5 and not moments.goes(11.5), "it is not over");
   wounds.falls(rat);
   wounds.hurts(rat, by, 0.5);
-  wounds.goes(11.9);
+  moments.goes(11.9);
   assert(#wounds.gone() == 1 and wounds.dies(rat) == nil, "it is gone before the blow comes");
   // It falls first, then sinks.
-  wounds.goes(12.16);
+  moments.goes(12.16);
   assert(wounds.dies(rat)[0] == 3 and wounds.dies(rat)[1] == 0, "it is %(wounds.dies(rat))");
-  wounds.goes(12.46);
+  moments.goes(12.46);
   assert(wounds.dies(rat)[0] == 3 and wounds.dies(rat)[1] > 0, "it is %(wounds.dies(rat))");
-  wounds.goes(13);
+  moments.goes(13);
   assert(#wounds.gone() == 0);
 }
 
 // One that flees trembles where it stands.
 fun testWhoFleesTrembles() {
   var rat = [kind = "monster", id = 0, breed = "rat", fleeing = true, x = 5, y = 7];
-  poses.forget();
+  moments.forget();
+  poses.sees([rat]);
   var places = [];
   for beat in range(2) {
-    poses.goes(20.05 + beat * poses.TREMOR);
+    moments.goes(20.05 + beat * poses.TREMOR);
     places->push(poses.stands(rat)[0]);
   }
-  assert(places[0] != places[1] and poses.goes(20.05), "it stands still at %(places)");
+  assert(places[0] != places[1] and moments.goes(20.05), "it stands still at %(places)");
   rat.fleeing = false;
   assert(poses.stands(rat)[0] == 5);
 }
@@ -393,7 +394,7 @@ fun testEverySightShowsInVoxels() {
       time += 0.1;
       voxels.draw(world, 10, 0, 60, 34, time);
     }
-    assert(not passing.goes(time + 0.1), "%(event[0]) does not end");
+    assert(not moments.goes(time + 0.1), "%(event[0]) does not end");
   }
   assert(not voxels.happens(world, "chains", [=]));
 }
@@ -430,11 +431,11 @@ fun testBothViewsHoldTheTurnsAsLong() {
 
 // The two views answer the same calls, and the one chosen is the one used.
 fun testTheViewsAnswerTheSameCalls() {
-  for name, call in view { assert(voxels[name] != nil, "the voxel view has no '%(name)'"); }
-  for name, call in voxels { assert(view[name] != nil, "the tile view has no '%(name)'"); }
-  assert(views.chosen() == "tiles" and views.now() == view);
+  for name, call in tiles { assert(voxels[name] != nil, "the voxel view has no '%(name)'"); }
+  for name, call in voxels { assert(tiles[name] != nil, "the tile view has no '%(name)'"); }
+  assert(views.chosen() == "tiles" and views.now() == tiles);
   views.following();
   assert(settings.get("view") == "voxels" and views.now() == voxels);
   views.following();
-  assert(views.now() == view);
+  assert(views.now() == tiles);
 }

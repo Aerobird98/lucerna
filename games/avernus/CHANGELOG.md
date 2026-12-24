@@ -4,6 +4,10 @@ What changed in Avernus in each version of Lucerna, newest first.
 The game has the engine's version ([CONTRIBUTING.md](../../CONTRIBUTING.md#version-numbers)).
 What changed up to 0.199.0 is in [Lucerna's changelog](../../CHANGELOG.md).
 
+## 0.205.2 (2026-12-24)
+
+- What the voxel view knows of a tile is in one table, and all it shows for a moment goes by one clock; the look and the play are the same.
+
 ## 0.205.1 (2026-12-24)
 
 - In the voxel view, what someone out of sight shoots flies from where it was shot.

@@ -13,7 +13,7 @@ import outputs.looks;
 import outputs.settings;
 import outputs.sights;
 import outputs.sounds;
-import outputs.view;
+import outputs.tiles;
 import play.pointing;
 import play.screens;
 import play.session;
@@ -119,8 +119,8 @@ fun testATrapFoundIsSeen() {
     var world = percept.Percept(game.level.width, game.level.height)->update(game);
     screen.clear();
     var frame = layout.FRAME;
-    view.draw(world, frame.sidebar, frame.top, frame.width, frame.height, 0);
-    var at = view.shown(world, hero.x - 1, hero.y);
+    tiles.draw(world, frame.sidebar, frame.top, frame.width, frame.height, 0);
+    var at = tiles.shown(world, hero.x - 1, hero.y);
     assert(screen.get(at[0], at[1]) == looks.trap(key)[0], "no sign of %(key)");
   }
 }
