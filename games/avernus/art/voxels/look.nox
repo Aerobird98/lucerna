@@ -1,0 +1,27 @@
+// Shows voxel models as the game draws them, each from its four sides and
+// moving, to judge what make.py made anew. Name them in SHOWN; F5 reads the
+// models again.
+//
+//   lucerna games/avernus/art/voxels/look.nox
+
+import screen;
+import voxel;
+
+def SHOWN = ["creatures/goblin-idle", "creatures/jackal-move", "items/potion-azure", "tiles/chest"];
+def UNDER = -12;  // The floor's model reaches this deep under the ground.
+
+screen.open([cols = 120, rows = 66, scale = 2, title = "Voxel models"]);
+fun model(name) { return voxel.model("../../voxels/%(name).vox"); }
+
+for y, name in SHOWN {
+  var tile = name->split("/")[0] == "tiles";  // (A tile is its own ground.)
+  for turn in range(4) {
+    if not tile { voxel.put(model("tiles/floor1"), turn, y, UNDER); }
+    voxel.put(model(name), turn, y, if tile { UNDER } else { 0 }, turn);
+  }
+}
+
+screen.run([draw = fun() {
+  screen.clear();
+  voxel.show(0, 0, 120, 66, 1.5, #SHOWN / 2 - 0.5, 16);
+}]);

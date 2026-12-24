@@ -87,6 +87,7 @@ It goes from 1 to 1 (the same) to 21 to 1 (black and white).
   Text takes step 2 or more, a glyph step 1 or more, and step 0 is a background.
 - No colour is written as a number anywhere else, in the scripts or in `art/tiles.py`.
   That script checks the steps and the letters on the buttons every time it draws the sheet.
+- The models of the voxel view are painted in families of their own, written once in `art/voxels/kit.py`.
 
 ## Layers
 

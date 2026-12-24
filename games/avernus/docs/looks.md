@@ -59,6 +59,15 @@ A model is a file under the name of its thing, so a new thing brings a file and 
 - a bridge leads to where there is ground to walk on;
 - moss, reeds and foam gather along the edge of a floor by what is beside it.
 
+The models are made by scripts (Python with numpy), and always the same, so git tells which ones a change reached:
+
+```
+python3 games/avernus/art/voxels/make.py goblin
+```
+
+That makes those with the word in their name, and with no word all.
+`art/voxels/look.nox` shows some as the game draws them.
+
 ## Sounds
 
 What happens is heard: blows, doors, potions, bolts, traps, the stairs, a secret found, a deed done, the end.
