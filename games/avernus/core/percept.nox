@@ -6,6 +6,7 @@
 // seems made of. A game with no hero is known through all its creatures
 // at once (Game.look), as it is seen.
 
+import core.architect;
 import core.level;
 import core.stats;
 import core.choices;
@@ -167,7 +168,7 @@ fun near(map, hero) {
 // corridor.
 fun enclosing(map, actor) {
   for room in map.rooms {
-    if actor.x < room.x or actor.y < room.y or actor.x >= room.x + room.width or actor.y >= room.y + room.height { continue; }
+    if not level.inside(room, actor.x, actor.y) { continue; }
     var exits = [];
     var out = fun(x, y) {
       var tile = map->tile(x, y);
@@ -558,7 +559,7 @@ class Percept {
       depth = map.depth, depths = game.depths, mood = map.mood, style = if hero == nil { nil } else { map->styleAt(hero.x, hero.y) },
       stairs = map.stairs != nil and map->known(map.stairs[0], map.stairs[1]), traps = found,
       // What it sounds like, and whether the hero stands on the stairs.
-      ambience = level.MOODS[map.mood].ambience, onStairs = living and map->tile(hero.x, hero.y) == level.STAIRS
+      ambience = architect.MOODS[map.mood].ambience, onStairs = living and map->tile(hero.x, hero.y) == level.STAIRS
     ];
     w.facts.near = if hero == nil { nil } else { near(map, hero) };
     w.facts.dreaming = hero != nil and hero->under("hallucinating");

@@ -128,6 +128,23 @@ int fieldCopy(NoxVM *vm, int) {
     return 1;
 }
 
+// field->cells(value): the cells that hold the value, a list of [x, y],
+// row by row.
+int fieldCells(NoxVM *vm, int) {
+    Field *field = fieldArg(vm, 1);
+    double value = nox_check_number(vm, 2);
+    if (nox_has_error(vm)) return 0;
+    nox_new_list(vm);
+    for (int y = 0; y < field->height(); y++) {
+        for (int x = 0; x < field->width(); x++) {
+            if (field->at(x, y) != value) continue;
+            pushPoint(vm, {x, y});
+            if (!nox_append(vm, -2)) return nox_error_kind(vm, "memory", "out of memory");
+        }
+    }
+    return 1;
+}
+
 // What clone and serial (Nox's snapshots) use: field.clone(field) is
 // field->copy(); field.save(field) is plain data, [width, height] and
 // then runs of [value, count], with "inf", "-inf" and "nan" as strings
@@ -795,6 +812,7 @@ void openRl(NoxVM *vm) {
         {"set", fieldSet, 4, 4},
         {"fill", fieldFill, 2, 2},
         {"copy", fieldCopy, 1, 1},
+        {"cells", fieldCells, 2, 2},
         {"clone", fieldCopy, 1, 1},
         {"save", fieldSave, 1, 1},
         {"load", fieldLoad, 1, 1},

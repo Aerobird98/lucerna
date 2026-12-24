@@ -1,6 +1,7 @@
 // What a new level is given once it is dug: its machines, decor and
 // gases, those who live on it and what lies on its floor. The order is
 // part of the game: all of it is thrown with the game's dice.
+import core.architect;
 import core.machines;
 import core.terrain;
 import core.monsters;
@@ -70,7 +71,7 @@ fun scatter(game) {
 
 fun furnish(game) {
   machines.build(game);
-  game.level->strew(game.dice, fun(x, y) { return game->actorAt(x, y) != nil; });
+  architect.strew(game.level, game.dice, fun(x, y) { return game->actorAt(x, y) != nil; });
   terrain.lay(game);
   for machine in game.level.machines { game->happen("machine", nil, [name = machine.name]); }
   monsters.populate(game);

@@ -4,6 +4,7 @@
 import math;
 import rl;
 import core.actions;
+import core.bolts;
 import core.choices;
 import core.items;
 import core.moves;
@@ -181,7 +182,7 @@ fun usedToSlip(game, actor, enemy, item) {
     for step in level.STEPS {
       var x = actor.x + step[0] * rules.combat.throwRange;
       var y = actor.y + step[1] * rules.combat.throwRange;
-      var to = game->blinkEnd(actor, x, y);
+      var to = bolts.blinkEnd(game, actor, x, y);
       if to != nil and gap(to[0], to[1]) >= most {
         most = gap(to[0], to[1]) + 1;
         best = [x, y];

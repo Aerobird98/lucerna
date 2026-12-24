@@ -6,6 +6,7 @@
 
 import math;
 import turn;
+import core.bolts;
 import core.level;
 import core.actions;
 import core.terrain;
@@ -60,7 +61,7 @@ fun cast(game, actor, move, x, y) {
   var bolt = items.BOLTS[move.bolt];
   var verb = texts.line(if bolt.reach != nil { "verb.breathe" } else { "verb.cast" });
   game->told(actor, "message.move.bolt", [verb = verb, bolt = texts.name(bolt)]);
-  game->bolt(actor, bolt, [x, y]);
+  bolts.cast(game, actor, bolt, [x, y]);
   return turn.succeed();
 }
 
@@ -70,7 +71,7 @@ fun overcharge(game, actor, move, x, y) {
   var bolt = items.boltOf(staff);
   game->told(actor, "message.move.overcharge", [bolt = texts.name(bolt)]);
   game->witnessItem(actor, staff, actor.x, actor.y);
-  game->bolt(actor, bolt, [x, y]);
+  bolts.cast(game, actor, bolt, [x, y]);
   return turn.succeed();
 }
 
