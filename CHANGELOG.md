@@ -5,6 +5,10 @@ A version is the one in `project()` of `CMakeLists.txt`; what its three numbers 
 Every commit that changes the version adds its entry here.
 What changed in Avernus after 0.199.0 is in [its own changelog](games/avernus/CHANGELOG.md); up to 0.199.0 it is here.
 
+## 0.203.2 (2026-12-24)
+
+- What the window tells of, the pictures a screen is drawn with and the options of `rl` are each read in one place, and Nox is 0.103.2; nothing else changes.
+
 ## 0.200.15 (2026-12-23)
 
 - The text options of screen.open are read in one way, and a few repetitions and misplaced comments of Avernus are gone; the play is the same.

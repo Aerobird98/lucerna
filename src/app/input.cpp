@@ -4,6 +4,7 @@
 #include <cctype>
 #include <optional>
 #include <string>
+#include <utility>
 
 #include "../core/pad.hpp"
 #include "../script/script.hpp"
@@ -70,39 +71,45 @@ Keys keysLaidOut() {
 }
 
 // SDL's buttons and axes of a controller as Pad's, those it has.
-std::optional<Pad::Button> padButton(Uint8 button) {
-    switch (button) {
-        case SDL_GAMEPAD_BUTTON_SOUTH:
-            return Pad::Button::A;
-        case SDL_GAMEPAD_BUTTON_EAST:
-            return Pad::Button::B;
-        case SDL_GAMEPAD_BUTTON_WEST:
-            return Pad::Button::X;
-        case SDL_GAMEPAD_BUTTON_NORTH:
-            return Pad::Button::Y;
-        case SDL_GAMEPAD_BUTTON_LEFT_SHOULDER:
-            return Pad::Button::Lb;
-        case SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER:
-            return Pad::Button::Rb;
-        case SDL_GAMEPAD_BUTTON_START:
-            return Pad::Button::Start;
-        case SDL_GAMEPAD_BUTTON_BACK:
-            return Pad::Button::View;
-        case SDL_GAMEPAD_BUTTON_LEFT_STICK:
-            return Pad::Button::Ls;
-        case SDL_GAMEPAD_BUTTON_RIGHT_STICK:
-            return Pad::Button::Rs;
-        case SDL_GAMEPAD_BUTTON_DPAD_UP:
-            return Pad::Button::Up;
-        case SDL_GAMEPAD_BUTTON_DPAD_DOWN:
-            return Pad::Button::Down;
-        case SDL_GAMEPAD_BUTTON_DPAD_LEFT:
-            return Pad::Button::Left;
-        case SDL_GAMEPAD_BUTTON_DPAD_RIGHT:
-            return Pad::Button::Right;
-        default:
-            return std::nullopt;
+// What SDL calls the buttons and the axes, and what the engine does.
+template <typename Ours, std::size_t N>
+static std::optional<Ours> named(const std::pair<int, Ours> (&names)[N], int theirs) {
+    for (const auto &[name, ours] : names) {
+        if (name == theirs) return ours;
     }
+    return std::nullopt;
+}
+
+std::optional<Pad::Button> padButton(Uint8 button) {
+    static constexpr std::pair<int, Pad::Button> kButtons[] = {
+        {SDL_GAMEPAD_BUTTON_SOUTH, Pad::Button::A},
+        {SDL_GAMEPAD_BUTTON_EAST, Pad::Button::B},
+        {SDL_GAMEPAD_BUTTON_WEST, Pad::Button::X},
+        {SDL_GAMEPAD_BUTTON_NORTH, Pad::Button::Y},
+        {SDL_GAMEPAD_BUTTON_LEFT_SHOULDER, Pad::Button::Lb},
+        {SDL_GAMEPAD_BUTTON_RIGHT_SHOULDER, Pad::Button::Rb},
+        {SDL_GAMEPAD_BUTTON_START, Pad::Button::Start},
+        {SDL_GAMEPAD_BUTTON_BACK, Pad::Button::View},
+        {SDL_GAMEPAD_BUTTON_LEFT_STICK, Pad::Button::Ls},
+        {SDL_GAMEPAD_BUTTON_RIGHT_STICK, Pad::Button::Rs},
+        {SDL_GAMEPAD_BUTTON_DPAD_UP, Pad::Button::Up},
+        {SDL_GAMEPAD_BUTTON_DPAD_DOWN, Pad::Button::Down},
+        {SDL_GAMEPAD_BUTTON_DPAD_LEFT, Pad::Button::Left},
+        {SDL_GAMEPAD_BUTTON_DPAD_RIGHT, Pad::Button::Right},
+    };
+    return named(kButtons, button);
+}
+
+std::optional<Pad::Axis> padAxis(Uint8 axis) {
+    static constexpr std::pair<int, Pad::Axis> kAxes[] = {
+        {SDL_GAMEPAD_AXIS_LEFTX, Pad::Axis::LeftX},
+        {SDL_GAMEPAD_AXIS_LEFTY, Pad::Axis::LeftY},
+        {SDL_GAMEPAD_AXIS_RIGHTX, Pad::Axis::RightX},
+        {SDL_GAMEPAD_AXIS_RIGHTY, Pad::Axis::RightY},
+        {SDL_GAMEPAD_AXIS_LEFT_TRIGGER, Pad::Axis::Lt},
+        {SDL_GAMEPAD_AXIS_RIGHT_TRIGGER, Pad::Axis::Rt},
+    };
+    return named(kAxes, axis);
 }
 
 // What a controller's buttons are marked with, for a game that shows them:
@@ -120,25 +127,6 @@ const char *padKind(SDL_JoystickID which) {
             return "pad_kind_nintendo";
         default:
             return "pad_kind_xbox";
-    }
-}
-
-std::optional<Pad::Axis> padAxis(Uint8 axis) {
-    switch (axis) {
-        case SDL_GAMEPAD_AXIS_LEFTX:
-            return Pad::Axis::LeftX;
-        case SDL_GAMEPAD_AXIS_LEFTY:
-            return Pad::Axis::LeftY;
-        case SDL_GAMEPAD_AXIS_RIGHTX:
-            return Pad::Axis::RightX;
-        case SDL_GAMEPAD_AXIS_RIGHTY:
-            return Pad::Axis::RightY;
-        case SDL_GAMEPAD_AXIS_LEFT_TRIGGER:
-            return Pad::Axis::Lt;
-        case SDL_GAMEPAD_AXIS_RIGHT_TRIGGER:
-            return Pad::Axis::Rt;
-        default:
-            return std::nullopt;
     }
 }
 

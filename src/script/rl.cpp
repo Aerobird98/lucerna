@@ -587,21 +587,22 @@ int straightLine(NoxVM *vm, int) {
     return 1;
 }
 
-// A number field of the options map at [index], or [fallback].
-double numberOption(NoxVM *vm, int index, const char *name, double fallback, double min, double max) {
+// Reads the number option [name] of the map at [index] into [option],
+// which keeps its default when there is none, or with the error raised.
+template <typename Number>
+void numberOption(NoxVM *vm, int index, const char *name, Number &option, double min, double max) {
     NoxType type = nox_get_field(vm, index, name);
-    double value = fallback;
     if (type == NOX_TYPE_NUMBER) {
-        value = nox_to_number(vm, -1);
-        if (!(value >= min && value <= max)) {
+        double value = nox_to_number(vm, -1);
+        if (value >= min && value <= max) {
+            option = static_cast<Number>(value);
+        } else {
             nox_error_kind(vm, "argument", "%s must be from %g to %g", name, min, max);
-            value = fallback;
         }
     } else if (type != NOX_TYPE_NIL) {
         nox_error_kind(vm, "argument", "%s must be a number", name);
     }
     nox_pop(vm, 1);
-    return value;
 }
 
 // A dungeon as a script gets it: [tiles = field, rooms = [...]].
@@ -675,7 +676,7 @@ std::string textOption(NoxVM *vm, int index, const char *name) {
 bool readPlan(NoxVM *vm, int i, int at, const std::string &solid, DungeonPlan &plan) {
     bool fine = nox_is_map(vm, at);
     if (fine) {
-        plan.weight = numberOption(vm, at, "weight", 1, 0, 1e9);
+        numberOption(vm, at, "weight", plan.weight, 0, 1e9);
         plan.group = textOption(vm, at, "group");
         fine = nox_get_field(vm, at, "rows") == NOX_TYPE_LIST && readList(vm, nox_get_top(vm), [&](int, int row) {
                    if (nox_is_string(vm, row)) plan.rows.emplace_back(nox_to_string(vm, row, nullptr));
@@ -698,14 +699,14 @@ bool readQuarter(NoxVM *vm, int i, int at, DungeonQuarter &quarter) {
         nox_error_kind(vm, "argument", "quarter %d must be a map", i);
         return false;
     }
-    quarter.x = static_cast<int>(numberOption(vm, at, "x", 0, 0, kMaxCells));
-    quarter.y = static_cast<int>(numberOption(vm, at, "y", 0, 0, kMaxCells));
-    quarter.width = static_cast<int>(numberOption(vm, at, "width", 0, 0, kMaxCells));
-    quarter.height = static_cast<int>(numberOption(vm, at, "height", 0, 0, kMaxCells));
-    quarter.roomSize = static_cast<int>(numberOption(vm, at, "roomSize", -1, 0, 100));
-    quarter.winding = numberOption(vm, at, "winding", -1, 0, 1);
-    quarter.caves = numberOption(vm, at, "caves", -1, 0, 1);
-    quarter.planned = numberOption(vm, at, "planned", -1, 0, 1);
+    numberOption(vm, at, "x", quarter.x, 0, kMaxCells);
+    numberOption(vm, at, "y", quarter.y, 0, kMaxCells);
+    numberOption(vm, at, "width", quarter.width, 0, kMaxCells);
+    numberOption(vm, at, "height", quarter.height, 0, kMaxCells);
+    numberOption(vm, at, "roomSize", quarter.roomSize, 0, 100);
+    numberOption(vm, at, "winding", quarter.winding, 0, 1);
+    numberOption(vm, at, "caves", quarter.caves, 0, 1);
+    numberOption(vm, at, "planned", quarter.planned, 0, 1);
     quarter.group = textOption(vm, at, "group");
     return !nox_has_error(vm);
 }
@@ -719,13 +720,13 @@ int newDungeon(NoxVM *vm, int argc) {
     DungeonOptions options;
     if (argc >= 4 && !nox_is_nil(vm, 4)) {
         if (!nox_is_map(vm, 4)) return nox_error_kind(vm, "argument", "rl.dungeon takes a map of options");
-        options.roomTries = static_cast<int>(numberOption(vm, 4, "roomTries", options.roomTries, 0, 100000));
-        options.roomSize = static_cast<int>(numberOption(vm, 4, "roomSize", options.roomSize, 0, 100));
-        options.winding = numberOption(vm, 4, "winding", options.winding, 0, 1);
-        options.extraDoors = numberOption(vm, 4, "extraDoors", options.extraDoors, 0, 1);
-        options.caves = numberOption(vm, 4, "caves", options.caves, 0, 1);
-        options.planned = numberOption(vm, 4, "planned", options.planned, 0, 1);
-        options.loopLength = static_cast<int>(numberOption(vm, 4, "loopLength", options.loopLength, 0, 100000));
+        numberOption(vm, 4, "roomTries", options.roomTries, 0, 100000);
+        numberOption(vm, 4, "roomSize", options.roomSize, 0, 100);
+        numberOption(vm, 4, "winding", options.winding, 0, 1);
+        numberOption(vm, 4, "extraDoors", options.extraDoors, 0, 1);
+        numberOption(vm, 4, "caves", options.caves, 0, 1);
+        numberOption(vm, 4, "planned", options.planned, 0, 1);
+        numberOption(vm, 4, "loopLength", options.loopLength, 0, 100000);
         if (nox_get_field(vm, 4, "solid") == NOX_TYPE_STRING) {
             options.solid = nox_to_string(vm, -1, nullptr);
             if (options.solid.find('#') == std::string::npos) options.solid += '#';
@@ -754,10 +755,10 @@ int newCavern(NoxVM *vm, int argc) {
     CavernOptions options;
     if (argc >= 4 && !nox_is_nil(vm, 4)) {
         if (!nox_is_map(vm, 4)) return nox_error_kind(vm, "argument", "rl.cavern takes a map of options");
-        options.open = numberOption(vm, 4, "open", options.open, 0, 1);
-        options.chamber = static_cast<int>(numberOption(vm, 4, "chamber", options.chamber, 1, 99));
-        options.least = static_cast<int>(numberOption(vm, 4, "least", options.least, 1, 99));
-        options.chambers = static_cast<int>(numberOption(vm, 4, "chambers", options.chambers, 0, 10000));
+        numberOption(vm, 4, "open", options.open, 0, 1);
+        numberOption(vm, 4, "chamber", options.chamber, 1, 99);
+        numberOption(vm, 4, "least", options.least, 1, 99);
+        numberOption(vm, 4, "chambers", options.chambers, 0, 10000);
         if (nox_has_error(vm)) return 0;
     }
     return pushDungeon(vm, cavern(ground.width, ground.height, *ground.rng, options));
