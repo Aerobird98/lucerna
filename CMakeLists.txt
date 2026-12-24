@@ -10,7 +10,7 @@
 # finds it (MSYS2 has mingw-w64-ucrt-x86_64-sdl3) and downloaded and built
 # otherwise.
 cmake_minimum_required(VERSION 3.24)
-project(lucerna VERSION 0.203.0 LANGUAGES C CXX)
+project(lucerna VERSION 0.204.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -76,6 +76,12 @@ add_library(lucerna_core STATIC src/core/core.cpp src/core/rl.cpp src/core/anima
 target_include_directories(lucerna_core PUBLIC src)
 target_compile_options(lucerna_core PRIVATE ${LUCERNA_WARNINGS})
 
+# The voxel view: models of cubes, the scene they stand in and its picture.
+# Knows nothing of SDL or Nox.
+add_library(lucerna_voxel STATIC src/voxel/model.cpp src/voxel/scene.cpp src/voxel/painter.cpp)
+target_include_directories(lucerna_voxel PUBLIC src)
+target_compile_options(lucerna_voxel PRIVATE ${LUCERNA_WARNINGS})
+
 # The scripts: a Nox VM and the modules the engine gives it, those written
 # in Nox (lib/*.nox) built into the program.
 file(GLOB LUCERNA_LIBRARY CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/lib/*.nox)
@@ -90,10 +96,10 @@ add_custom_command(
     COMMENT "Building lib/*.nox into the program"
     VERBATIM)
 add_library(lucerna_script STATIC src/script/script.cpp src/script/screen.cpp src/script/store.cpp
-    src/script/terminal.cpp src/script/games.cpp src/script/sound.cpp src/script/rl.cpp src/script/tape.cpp
+    src/script/terminal.cpp src/script/games.cpp src/script/sound.cpp src/script/voxel.cpp src/script/rl.cpp src/script/tape.cpp
     ${CMAKE_CURRENT_BINARY_DIR}/library.cpp)
 target_include_directories(lucerna_script PRIVATE src)
-target_link_libraries(lucerna_script PUBLIC lucerna_core PRIVATE nox::nox lucerna_pack)
+target_link_libraries(lucerna_script PUBLIC lucerna_core lucerna_voxel PRIVATE nox::nox lucerna_pack)
 target_compile_options(lucerna_script PRIVATE ${LUCERNA_WARNINGS})
 
 # The font: pixel fonts and the glyph atlas. Knows nothing of SDL.

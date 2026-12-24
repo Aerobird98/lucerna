@@ -1,0 +1,82 @@
+// How the things of Avernus look in the voxel view: the models of the
+// folder `voxels` that stand for a name of the content, as looks.nox has
+// the signs of the tile view. A model is called after the name it stands
+// for, so what is said here is only what a name alone does not tell: which
+// kinds have a few models to vary by, which bring their own ground, and
+// which depend on what lies around them.
+
+import voxel;
+
+// How many models there are of a tile that has more than one: they vary by
+// where the tile lies, never by what it does.
+def MANY = [floor = 6, dampfloor = 3, grass = 3, water = 3, deep = 3];
+// The tiles that are their own ground; all others stand on a floor.
+def GROUND = [
+  "floor", "dampfloor", "door", "openDoor", "locked", "stairs", "grass", "vent", "water", "deep", "bridge", "trap", "stones", "scorch", "bones", "shrub",
+  "bloodwort", "pods", "gillwort", "gillpods", "floatcap", "floatpods", "puffball", "puffpods", "hemlock", "hempods", "shadewort", "shadepods",
+  "glowcap", "glowpods", "nettle", "nettlepods", "sleepcap", "sleeppods", "swiftroot", "swiftpods", "leadroot", "leadpods"
+];
+// What a tile is to those beside it: a wall joins a wall, moss gathers
+// along one, a shore has reeds. A tile not named is a floor to them.
+def KIN = [
+  wall = "wall", secretDoor = "wall", torch = "wall", door = "wall", openDoor = "wall", locked = "wall", water = "water", deep = "water", stones = "water",
+  grass = "grass", shrub = "grass", chasm = "chasm", bridge = "chasm"
+];
+// What grows bends in a gust, which crosses the level.
+def GROWS = ["grass", "shrub", "bloodwort", "gillwort", "hemlock", "shadewort", "nettle", "swiftroot", "leadroot"];
+// The walls by the sides that look on open ground, beginning with the one
+// the model shows toward x: [name, how many models].
+def WALLS = [
+  [sides = [], name = "none", many = 1], [sides = [0], name = "one", many = 3], [sides = [0, 1], name = "two", many = 2],
+  [sides = [0, 2], name = "across", many = 2], [sides = [0, 1, 2], name = "three", many = 2], [sides = [0, 1, 2, 3], name = "all", many = 1]
+];
+
+// The number of a model by its name, read the first time.
+fun model(name) { return voxel.model("voxels/%(name).vox"); }
+// One of `many` for a cell: always the same there, and none in a pattern.
+fun pick(x, y, many) { return (x * 7 + y * 13 + (x * y) \ 3) % many + 1; }
+
+fun kin(key) { return KIN[key] or "floor"; }
+fun grounded(key) { return key in GROUND; }
+fun grows(key) { return key in GROWS; }
+
+// The model of a tile on a cell, by its key; `trap` is the kind of the trap
+// found there, if it is one.
+fun tile(key, trap, x, y) {
+  if key == "trap" { return model(if trap == "trapdoor" { "tiles/trapdoor" } else { "tiles/trap-%(trap)" }); }
+  return model("tiles/%(key)%(if MANY[key] == nil { "" } else { pick(x, y, MANY[key]) })");
+}
+// What gathers along the edge of a floor beside a tile of a kin.
+fun edge(beside, x, y) { return model("edges/%(beside)%(pick(x, y, 2))"); }
+
+// The wall whose sides `open` (0 toward x, 1 toward y, 2 and 3 against
+// them) look on open ground: [model, how many quarters it is turned].
+// `kind` is "wall", "dampwall" by water or grass, or "lowwall" for one
+// cut low before what is behind it.
+fun wall(kind, open, x, y) {
+  for turn in range(4) {
+    for form in WALLS {
+      if #form.sides != #open { continue; }
+      var fits = true;
+      for side in form.sides { if not ((side + turn) % 4 in open) { fits = false; } }
+      var many = if kind == "wall" { form.many } else { 1 };
+      if fits { return [model("tiles/%(kind)-%(form.name)%(pick(x, y, many))"), turn]; }
+    }
+  }
+}
+
+fun breed(key, what) { return model("creatures/%(key)-%(what)"); }
+fun hero(what) { return model("creatures/hero-%(what)"); }
+fun fire(x, y) { return model("air/fire%(pick(x, y, 2))"); }
+fun blood() { return model("air/blood"); }
+// A gas is as many clouds as there is of it.
+fun gas(key, volume) { return model("air/%(key)%(if volume <= 3 { 1 } else if volume <= 6 { 2 } else { 3 })"); }
+
+// A kind of item: its own model, or that of what it seems made of.
+fun kind(key, category, seems) {
+  if category == "scroll" { return model("items/scroll%(#seems % 4 + 1)"); }
+  if category in ["potion", "staff", "wand", "ring"] { return model("items/%(category)-%(seems)"); }
+  return model("items/%(key)");
+}
+
+return [kin = kin, grounded = grounded, grows = grows, tile = tile, edge = edge, wall = wall, breed = breed, hero = hero, fire = fire, blood = blood, gas = gas, kind = kind];

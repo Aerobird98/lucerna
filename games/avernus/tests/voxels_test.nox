@@ -1,0 +1,127 @@
+// Whatever the content names has a model in the voxel view (forms.nox): a
+// thing added to the content with none fails here. All that is missing is
+// told at once, for whoever makes the models.
+import outputs.forms;
+import outputs.voxels;
+import outputs.views;
+import outputs.view;
+import outputs.settings;
+import core.play;
+import core.percept;
+import core.level;
+import core.monsters;
+import core.items;
+import core.terrain;
+
+// Asks for a model for each of `keys`, and fails with all there are not.
+fun every(what, keys, ask) {
+  var missing = [];
+  for key in keys {
+    try { ask(key); } else e { missing->add(key); }
+  }
+  assert(#missing == 0, "no model in the folder voxels for the %(what) %(missing)");
+}
+
+// On every cell of a square, so that all models of each are asked for.
+fun around(ask) {
+  for y in range(6) {
+    for x in range(6) { ask(x, y); }
+  }
+}
+
+fun testEveryTileHasAModel() {
+  var keys = for tile, kind in level.TILES { if not (kind.key in ["wall", "secretDoor", "chasm", "trap"]) { kind.key } };
+  every("tile", keys, fun(key) { around(fun(x, y) { forms.tile(key, nil, x, y); }); });
+  every("tile", ["dampfloor"], fun(key) { around(fun(x, y) { forms.tile(key, nil, x, y); }); });
+  every("decor", level.DECOR->keys(), fun(key) { around(fun(x, y) { forms.tile(key, nil, x, y); }); });
+  every("trap", terrain.TRAPS->keys(), fun(key) { forms.tile("trap", key, 0, 0); });
+  every("edge", ["wall", "water", "grass", "chasm"], fun(key) { around(fun(x, y) { forms.edge(key, x, y); }); });
+}
+
+// A wall has a model whichever of its sides are open, turned so that the
+// sides of the model are those of the wall.
+fun testEveryWallHasAModel() {
+  for kind in ["wall", "lowwall", "dampwall"] {
+    // (A damp wall has an open side at least: the one it is damp from.)
+    every(kind, for bits in range(if kind == "dampwall" { 1 } else { 0 }, 16) { bits }, fun(bits) {
+      var open = for side in range(4) { if bits \ [1, 2, 4, 8][side] % 2 == 1 { side } };
+      around(fun(x, y) { assert(forms.wall(kind, open, x, y) != nil); });
+    });
+  }
+}
+
+fun testEveryBreedHasAModel() {
+  every("breed", monsters.BREEDS->keys(), fun(key) { forms.breed(key, "idle"); });
+  every("sleeping breed", monsters.BREEDS->keys(), fun(key) { forms.breed(key, "asleep"); });
+  forms.hero("idle");
+}
+
+fun testEveryGasHasAModel() {
+  every("gas", terrain.GASES->keys(), fun(key) {
+    for volume in [1, 5, 9] { forms.gas(key, volume); }
+  });
+  around(fun(x, y) { forms.fire(x, y); });
+  forms.blood();
+}
+
+fun testEveryItemHasAModel() {
+  var told = ["potion", "scroll", "staff", "wand", "ring"];
+  every("kind", for key, kind in items.KINDS { if not (kind.category in told) { key } }, fun(key) { forms.kind(key, items.KINDS[key].category, nil); });
+  for category, looks in [potion = items.COLOURS, ring = items.GEMS, staff = items.WOODS, wand = items.METALS] {
+    every(category, looks, fun(seems) { forms.kind(nil, category, seems); });
+  }
+  for seems in ["a", "ab", "abc", "abcd"] { forms.kind(nil, "scroll", seems); }
+}
+
+// A game with something of all there is about the hero: a wall whose every
+// face is seen, water and grass, a bridge, a trap, a door, a torch, gas,
+// fire, blood, and creatures awake, asleep and only felt.
+fun testALevelShows() {
+  var g = play.unwatched(3, nil);
+  var hero = g.hero;
+  for dy in range(-4, 5) {
+    for dx in range(-4, 5) { g.level->setTile(hero.x + dx, hero.y + dy, level.FLOOR); }
+  }
+  var around = [[2, 0, "wall"], [0, 2, "water"], [1, 2, "deep"], [-2, 0, "grass"], [-2, 1, "grass"], [2, 2, "chasm"], [3, 2, "bridge"], [0, -3, "torch"], [1, -3, "door"], [-1, -3, "statue"], [3, -2, "wall"], [3, -1, "wall"]];
+  for one in around {
+    for tile, kind in level.TILES { if kind.key == one[2] { g.level->setTile(hero.x + one[0], hero.y + one[1], tile); } }
+  }
+  g.monsters = [];
+  for i, place in [[1, 1], [-1, 1], [-2, 0]] {
+    var rat = monsters.Monster(monsters.BREEDS[["rat", "bat", "goblin"][i]], hero.x + place[0], hero.y + place[1]);
+    rat.asleep = i == 0;
+    g->add(rat);
+  }
+  g->look();
+  var world = percept.Percept(g.level.width, g.level.height)->update(g);
+  world->layer("fire")->set(hero.x + 1, hero.y, 1);
+  world->layer("blood")->set(hero.x, hero.y + 1, 1);
+  var eye = world.facts.hero;
+  for changed in range(2) {
+    voxels.draw(world, 10, 0, 60, 34, 0);
+    var at = voxels.shown(world, eye.x, eye.y);
+    assert(at[0] == 40 and at[1] == 17, "the hero shows at %(at)");
+    var cell = voxels.onLevel(world, at[0], at[1]);
+    assert(cell.x == eye.x and cell.y == eye.y, "and %(cell) is there");
+    voxels.mark(world, eye.x, eye.y, "#ff0000");
+    // Outside the picture no cell shows, and the last on the way is within.
+    assert(voxels.shown(world, eye.x + 40, eye.y) == nil and voxels.onLevel(world, 5, 5) == nil);
+    var last = voxels.within(world, eye.x + 40, eye.y);
+    assert(last.x > eye.x and last.y == eye.y and voxels.shown(world, last.x, last.y) != nil);
+    // Seen from elsewhere, dreaming and afloat.
+    world.facts.dreaming = true;
+    eye.x += 1;
+    world.changes += 1;
+  }
+}
+
+// The two views answer the same calls, and the one chosen is the one used.
+fun testTheViewsAnswerTheSameCalls() {
+  for name, call in view { assert(voxels[name] != nil, "the voxel view has no '%(name)'"); }
+  for name, call in voxels { assert(view[name] != nil, "the tile view has no '%(name)'"); }
+  assert(views.chosen() == "tiles" and views.now() == view);
+  views.following();
+  assert(settings.get("view") == "voxels" and views.now() == voxels);
+  views.following();
+  assert(views.now() == view);
+}

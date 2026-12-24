@@ -1,0 +1,381 @@
+#include "painter.hpp"
+
+#include <algorithm>
+#include <cmath>
+#include <utility>
+
+namespace lucerna {
+
+namespace {
+
+// How bright the three faces the eye sees are, in hundredths: the top, the
+// one toward y and the one toward x; and of what glows or drifts, which has
+// no hard faces.
+constexpr int kFaces[3] = {100, 80, 62};
+constexpr int kSoftFaces[3] = {100, 96, 90};
+// How much of what is behind glass or a cloud shows, in 256ths.
+constexpr int kVeil = 141;
+// How many blocks above the ground there would be no light left.
+constexpr int kReach = 20;
+// The sides toward which the three faces look.
+constexpr int kToward[3][3] = {{0, 0, 1}, {0, 1, 0}, {1, 0, 0}};
+
+int brightness(int r, int g, int b) { return (r * 77 + g * 151 + b * 28) >> 8; }
+
+// The pixels of the three faces of a voxel, from the top corner of its top
+// face. A pixel is of the face its middle is in, so that voxels side by side
+// leave no gap and share no pixel. A voxel may stand on half a pixel where
+// the scale is odd.
+struct Stamp {
+    std::vector<std::pair<int, int>> pixels[3];
+};
+
+Stamp stampOf(int scale, bool half) {
+    Stamp stamp;
+    if (scale == 1) {
+        // At one pixel a voxel, every other top would have two pixels and the
+        // rest none: each has one, and the second fills what a voxel beside
+        // it would cover, were there one.
+        stamp.pixels[0] = {{0, 0}};
+        if (!half) stamp.pixels[0].emplace_back(-1, 0);
+        stamp.pixels[1] = {{-1, 1}};
+        stamp.pixels[2] = {{0, 1}};
+        return stamp;
+    }
+    double s = scale;
+    for (int py = 0; py <= 2 * scale; py++) {
+        for (int px = -scale; px < scale; px++) {
+            double x = px + 0.5;
+            double y = py + 0.5 - (half ? 0.5 : 0);
+            auto in = [](double value) { return value >= 0 && value < 1; };
+            // The top: a diamond, twice as wide as high.
+            double along = (x / s + 2 * y / s) / 2;
+            double across = (2 * y / s - x / s) / 2;
+            if (in(along) && in(across)) {
+                stamp.pixels[0].emplace_back(px, py);
+                continue;
+            }
+            // The sides hang under its two lower edges.
+            double u = std::abs(x) / s;
+            if (u < 1 && in((y - s * (1 - u / 2)) / s)) stamp.pixels[x < 0 ? 1 : 2].emplace_back(px, py);
+        }
+    }
+    return stamp;
+}
+
+}  // namespace
+
+// A model as the eye sees it: the nearest solid dot of each pixel, and the
+// nearest that is seen through, if that is nearer.
+Painter::Sprite Painter::draw(const Model &model, int frame, int turn) const {
+    constexpr int kHigh = 64;
+    constexpr int kSide = kCellVoxels;
+    auto place = [](int x, int y, int z) { return static_cast<std::size_t>((z * kSide + y) * kSide + x); };
+    // 0 for nothing, else the colour's number; and the voxels turned.
+    std::vector<std::uint8_t> body(static_cast<std::size_t>(kSide) * kSide * kHigh, 0);
+    std::vector<Voxel> voxels = model.voxels(frame);
+    for (Voxel &voxel : voxels) {
+        for (int i = 0; i < turn; i++) voxel = {static_cast<std::uint8_t>(kSide - 1 - voxel.y), voxel.x, voxel.z, voxel.color};
+        body[place(voxel.x, voxel.y, voxel.z)] = voxel.color;
+    }
+    auto at = [&](int x, int y, int z) -> int {
+        if (x < 0 || y < 0 || z < 0 || x >= kSide || y >= kSide || z >= kHigh) return 0;
+        return body[place(x, y, z)];
+    };
+
+    Sprite sprite;
+    // What air can reach from the sides and from above is outside; all else
+    // is solid, though a file holds only the voxels that can be seen.
+    std::vector<bool> air(body.size(), false);
+    std::vector<std::array<int, 3>> open;
+    auto visit = [&](int x, int y, int z) {
+        if (x < 0 || y < 0 || z < 0 || x >= kSide || y >= kSide || z >= kHigh || air[place(x, y, z)]) return;
+        int color = at(x, y, z);
+        if (color != 0 && (model.paint(static_cast<std::uint8_t>(color)).matter & (kGlass | kCloud)) == 0) return;
+        air[place(x, y, z)] = true;
+        open.push_back({x, y, z});
+    };
+    for (int z = 0; z < kHigh; z++) {
+        for (int i = 0; i < kSide; i++) {
+            visit(i, 0, z);
+            visit(i, kSide - 1, z);
+            visit(0, i, z);
+            visit(kSide - 1, i, z);
+        }
+    }
+    while (!open.empty()) {
+        auto [x, y, z] = open.back();
+        open.pop_back();
+        visit(x + 1, y, z);
+        visit(x - 1, y, z);
+        visit(x, y + 1, z);
+        visit(x, y - 1, z);
+        visit(x, y, z + 1);
+        visit(x, y, z - 1);
+    }
+    for (int z = 0; z < kHigh; z++) {
+        for (int y = 0; y < kSide; y++) {
+            for (int x = 0; x < kSide; x++) {
+                if (air[place(x, y, z)]) continue;
+                sprite.solid[static_cast<std::size_t>((z / kBlockVoxels * kCellBlocks + y / kBlockVoxels) * kCellBlocks + x / kBlockVoxels)]++;
+            }
+        }
+    }
+
+    // The dots, the nearest of each pixel: solid ones and those seen through.
+    int wide = 2 * kSide * scale_ + 2;
+    int high = (kSide + kHigh) * scale_ + 2 * scale_ + 2;
+    int left = wide / 2;
+    int above = kHigh * scale_;
+    std::vector<Dot> nearest[2];
+    for (std::vector<Dot> &dots : nearest) dots.assign(static_cast<std::size_t>(wide) * high, Dot{});
+    const Stamp stamps[2] = {stampOf(scale_, false), stampOf(scale_, true)};
+    for (const Voxel &voxel : voxels) {
+        const Paint &paint = model.paint(voxel.color);
+        bool through = (paint.matter & (kGlass | kCloud)) != 0;
+        int twice = (voxel.x + voxel.y) * scale_ - 2 * (voxel.z + 1) * scale_;
+        int px = (voxel.x - voxel.y) * scale_;
+        int py = (twice - (twice & 1)) / 2;
+        for (int face = 0; face < 3; face++) {
+            int beside = at(voxel.x + kToward[face][0], voxel.y + kToward[face][1], voxel.z + kToward[face][2]);
+            // A solid's face shows through what is before it.
+            if (beside != 0 && (through || (model.paint(static_cast<std::uint8_t>(beside)).matter & (kGlass | kCloud)) == 0)) continue;
+            auto depth = static_cast<std::uint16_t>((voxel.x + voxel.y + voxel.z) * 4 + face + 1);
+            for (auto [dx, dy] : stamps[twice & 1].pixels[face]) {
+                Dot &dot = nearest[through ? 1 : 0][static_cast<std::size_t>((py + dy + above) * wide + px + dx + left)];
+                if (dot.depth >= depth) continue;
+                dot = {static_cast<std::int16_t>(px + dx), static_cast<std::int16_t>(py + dy), depth, paint.r, paint.g, paint.b, paint.matter,
+                       static_cast<std::uint8_t>(voxel.y / kBlockVoxels * kCellBlocks + voxel.x / kBlockVoxels),
+                       static_cast<std::int8_t>(voxel.z / kBlockVoxels)};
+            }
+        }
+    }
+    for (std::size_t i = 0; i < nearest[0].size(); i++) {
+        if (nearest[0][i].depth != 0) sprite.dots.push_back(nearest[0][i]);
+        if (nearest[1][i].depth > nearest[0][i].depth) sprite.dots.push_back(nearest[1][i]);
+    }
+    return sprite;
+}
+
+const Painter::Sprite &Painter::sprite(const Scene &scene, int model, int frame, int turn) {
+    std::uint64_t key = (static_cast<std::uint64_t>(model) << 32) | (static_cast<std::uint64_t>(frame) << 2) | static_cast<std::uint64_t>(turn);
+    auto found = sprites_.find(key);
+    if (found == sprites_.end()) found = sprites_.emplace(key, draw(scene.models[static_cast<std::size_t>(model)], frame, turn)).first;
+    return found->second;
+}
+
+// The light on every block of the cells: the level's, one of a cell, runs
+// from the middle of one to the next in steps; and the ground goes darker
+// by how much stands about it.
+void Painter::shade(const Scene &scene) {
+    cellsWide_ = cellsHigh_ = 0;
+    if (scene.things.empty()) return;
+    int right = scene.things[0].x;
+    int bottom = scene.things[0].y;
+    cellsX_ = right;
+    cellsY_ = bottom;
+    for (const Placed &thing : scene.things) {
+        cellsX_ = std::min(cellsX_, thing.x);
+        cellsY_ = std::min(cellsY_, thing.y);
+        right = std::max(right, thing.x);
+        bottom = std::max(bottom, thing.y);
+    }
+    cellsWide_ = right - cellsX_ + 1;
+    cellsHigh_ = bottom - cellsY_ + 1;
+    shades_.assign(static_cast<std::size_t>(cellsWide_) * cellsHigh_, Shade{});
+
+    // How full each block is, 64 for all of it, with a rim of nothing.
+    int wide = cellsWide_ * kCellBlocks + 2;
+    int high = cellsHigh_ * kCellBlocks + 2;
+    std::size_t flat = static_cast<std::size_t>(wide) * high;
+    std::vector<std::uint8_t> full(flat * (kLayers + 1), 0);
+    for (std::size_t i = 0; i < scene.things.size(); i++) {
+        const Placed &thing = scene.things[i];
+        if (thing.look == Look::kFelt) continue;
+        const Sprite &body = sprite(scene, thing.model, frames_[i], thing.turn);
+        int lift = (thing.z + kUnder) / kBlockVoxels;
+        std::size_t corner = static_cast<std::size_t>(((thing.y - cellsY_) * kCellBlocks + 1) * wide + (thing.x - cellsX_) * kCellBlocks + 1);
+        for (int layer = std::max(0, -lift); layer < kLayers && layer + lift < kLayers; layer++) {
+            std::uint8_t *row = full.data() + flat * static_cast<std::size_t>(layer + lift) + corner;
+            const std::uint8_t *from = body.solid.data() + layer * kFlat;
+            for (int y = 0; y < kCellBlocks; y++, row += wide, from += kCellBlocks) {
+                for (int x = 0; x < kCellBlocks; x++) row[x] = static_cast<std::uint8_t>(std::min(64, row[x] + from[x]));
+            }
+        }
+    }
+
+    auto lit = [&](int x, int y) -> const std::array<float, 3> * {
+        if (scene.light.empty() || x < scene.lightX || y < scene.lightY || x >= scene.lightX + scene.lightWidth || y >= scene.lightY + scene.lightHeight) return nullptr;
+        return &scene.light[static_cast<std::size_t>((y - scene.lightY) * scene.lightWidth + x - scene.lightX)];
+    };
+    for (int cy = 0; cy < cellsHigh_; cy++) {
+        for (int cx = 0; cx < cellsWide_; cx++) {
+            Shade &shade = shades_[static_cast<std::size_t>(cy * cellsWide_ + cx)];
+            for (int spot = 0; spot < kFlat; spot++) {
+                // Between the middles of the four cells around the block.
+                double x = cx + cellsX_ + (spot % kCellBlocks + 0.5) / kCellBlocks - 0.5;
+                double y = cy + cellsY_ + (spot / kCellBlocks + 0.5) / kCellBlocks - 0.5;
+                int x0 = static_cast<int>(std::floor(x));
+                int y0 = static_cast<int>(std::floor(y));
+                double sum[3] = {0, 0, 0};
+                double weight = 0;
+                for (int k = 0; k < 4; k++) {
+                    const std::array<float, 3> *light = lit(x0 + (k & 1), y0 + (k >> 1));
+                    if (light == nullptr) continue;
+                    double part = ((k & 1) ? x - x0 : 1 - (x - x0)) * ((k >> 1) ? y - y0 : 1 - (y - y0));
+                    for (int c = 0; c < 3; c++) sum[c] += (*light)[static_cast<std::size_t>(c)] * part;
+                    weight += part;
+                }
+                for (int c = 0; c < 3; c++) {
+                    double value = weight > 0 ? sum[c] / weight : scene.light.empty() ? 1
+                                                                                      : 0;
+                    // In steps, so that the light too is on the grid.
+                    shade.light[static_cast<std::size_t>(spot)][static_cast<std::size_t>(c)] =
+                        static_cast<std::uint16_t>(std::clamp(std::round(value * 12) / 12 * 256, 0.0, 1024.0));
+                }
+            }
+            for (int layer = 0; layer < kLayers; layer++) {
+                const std::uint8_t *over = full.data() + flat * static_cast<std::size_t>(layer + 1);
+                for (int spot = 0; spot < kFlat; spot++) {
+                    int x = cx * kCellBlocks + spot % kCellBlocks + 1;
+                    int y = cy * kCellBlocks + spot / kCellBlocks + 1;
+                    int open = 8;
+                    // Only what has air over it: a wall keeps its bricks.
+                    if (over[y * wide + x] <= 32) {
+                        int about = 0;
+                        for (int dy = -1; dy <= 1; dy++) {
+                            for (int dx = -1; dx <= 1; dx++) about += over[(y + dy) * wide + x + dx];
+                        }
+                        open = static_cast<int>(std::lround(8 * (1 - std::min(about / 576.0, 0.55) * 0.75)));
+                    }
+                    shade.open[static_cast<std::size_t>(layer * kFlat + spot)] = static_cast<std::uint8_t>(open * 32 - 1);
+                }
+            }
+        }
+    }
+}
+
+// Draws the dots of a thing over what is there, where they are nearer.
+void Painter::blit(const Sprite &sprite, const Placed &thing, const Shade &shade, const Color *mark, int left, int top) {
+    int lift = (thing.z + kUnder) / kBlockVoxels;
+    std::int32_t base = ((thing.x - cellsX_ + thing.y - cellsY_) * kCellVoxels + thing.z + kUnder) * 4;
+    for (const Dot &dot : sprite.dots) {
+        int x = left + dot.x;
+        int y = top + dot.y;
+        if (x < 0 || y < 0 || x >= picture_.width || y >= picture_.height) continue;
+        std::size_t at = static_cast<std::size_t>(y) * picture_.width + x;
+        std::int32_t depth = base + dot.depth;
+        bool felt = thing.look == Look::kFelt;
+        bool through = felt || (dot.matter & (kGlass | kCloud)) != 0;
+        std::int32_t &nearest = through ? veil_[at] : depth_[at];
+        // (Of two as near, the one placed later lies over the other.)
+        if (depth < nearest) continue;
+        nearest = depth;
+        int face = (dot.depth - 1) & 3;
+        int r, g, b;
+        if (felt) {
+            int bright = 60 + brightness(dot.r, dot.g, dot.b);
+            r = std::min(255, bright * 170 / 128);
+            g = std::min(255, bright * 96 / 128);
+            b = std::min(255, bright * 190 / 128);
+        } else if (thing.look == Look::kMemory) {
+            // One cold grey in five even steps.
+            int step = (std::min(brightness(dot.r, dot.g, dot.b), 200) * 9 + 128) / 256;
+            r = (9 + step * 98 / 9) * kFaces[face] / 100;
+            g = (10 + step * 104 / 9) * kFaces[face] / 100;
+            b = (16 + step * 128 / 9) * kFaces[face] / 100;
+        } else if ((dot.matter & kGlow) != 0) {
+            r = dot.r * kSoftFaces[face] / 100;
+            g = dot.g * kSoftFaces[face] / 100;
+            b = dot.b * kSoftFaces[face] / 100;
+        } else {
+            const std::array<std::uint16_t, 3> &light = shade.light[dot.spot];
+            int lr = light[0];
+            int lg = light[1];
+            int lb = light[2];
+            int bright = kFaces[face];
+            if ((dot.matter & kCloud) != 0) {
+                // A cloud takes the strength of the light, hardly its hue.
+                int mean = (lr + lg + lb) / 3;
+                lr = mean + (lr - mean) / 3;
+                lg = mean + (lg - mean) / 3;
+                lb = mean + (lb - mean) / 3;
+                bright = kSoftFaces[face];
+            }
+            int layer = std::clamp(dot.layer + lift, 0, kLayers - 1);
+            // Lamps are carried low: the higher, the less light, so that the
+            // tops of walls do not outshine the ground.
+            bright = bright * (kReach - std::max(0, layer - kUnder / kBlockVoxels)) / kReach;
+            bright = bright * (shade.open[static_cast<std::size_t>(layer * kFlat + dot.spot)] + 1) / 100;
+            r = std::min(255, (dot.r * lr * bright) >> 16);
+            g = std::min(255, (dot.g * lg * bright) >> 16);
+            b = std::min(255, (dot.b * lb * bright) >> 16);
+        }
+        // The ground of a marked cell takes the colour of the mark.
+        if (mark != nullptr && face == 0 && thing.z < 0) {
+            r = std::min(255, (r + mark->r * 6) * 2 / 5);
+            g = std::min(255, (g + mark->g * 6) * 2 / 5);
+            b = std::min(255, (b + mark->b * 6) * 2 / 5);
+        }
+        std::uint32_t color = 0xff000000U | static_cast<std::uint32_t>(r << 16 | g << 8 | b);
+        (through ? film_ : picture_.pixels)[at] = color;
+    }
+}
+
+bool Painter::paint(const Scene &scene, int width, int height, int scale, long tick) {
+    bool changed = scene.changes != changes_ || width != picture_.width || height != picture_.height || scale != scale_;
+    if (scale != scale_ || scene.set != set_) sprites_.clear();
+    scale_ = scale;
+    set_ = scene.set;
+    std::vector<int> frames;
+    frames.reserve(scene.things.size());
+    for (const Placed &thing : scene.things) {
+        // A memory does not move.
+        frames.push_back(scene.models[static_cast<std::size_t>(thing.model)].frameAt(thing.look == Look::kMemory ? 0 : tick - thing.late));
+    }
+    if (!changed && frames == frames_ && scene.marks == marks_) return false;
+    frames_ = std::move(frames);
+    marks_ = scene.marks;
+    if (changed) shade(scene);
+    changes_ = scene.changes;
+
+    picture_.width = width;
+    picture_.height = height;
+    std::size_t count = static_cast<std::size_t>(width) * height;
+    picture_.pixels.assign(count, 0);
+    depth_.assign(count, 0);
+    veil_.assign(count, 0);
+    film_.assign(count, 0);
+    // Where the far corner of the eye's cell is.
+    int half = kCellVoxels * scale;
+    for (std::size_t i = 0; i < scene.things.size(); i++) {
+        const Placed &thing = scene.things[i];
+        double across = (thing.x - scene.eyeX) - (thing.y - scene.eyeY);
+        double down = (thing.x - scene.eyeX) + (thing.y - scene.eyeY) - 1;
+        int left = width / 2 + static_cast<int>(std::lround(across * half));
+        int top = height / 2 + static_cast<int>(std::lround(down * half / 2)) - thing.z * scale;
+        // (No model reaches farther than this from there.)
+        if (left < -half || left > width + half || top > height + 64 * scale || top < -2 * half) continue;
+        const Color *mark = nullptr;
+        for (const Mark &one : marks_) {
+            if (one.x == thing.x && one.y == thing.y) mark = &one.color;
+        }
+        const Shade &shade = shades_[static_cast<std::size_t>((thing.y - cellsY_) * cellsWide_ + thing.x - cellsX_)];
+        blit(sprite(scene, thing.model, frames_[i], thing.turn), thing, shade, mark, left, top);
+    }
+    for (std::size_t i = 0; i < count; i++) {
+        if (veil_[i] <= depth_[i]) continue;
+        std::uint32_t behind = picture_.pixels[i];
+        std::uint32_t over = film_[i];
+        std::uint32_t mixed = 0xff000000U;
+        for (int shift = 0; shift < 24; shift += 8) {
+            std::uint32_t a = (behind >> shift) & 0xff;
+            std::uint32_t b = (over >> shift) & 0xff;
+            mixed |= ((a * (256 - kVeil) + b * kVeil) >> 8) << shift;
+        }
+        picture_.pixels[i] = mixed;
+    }
+    return true;
+}
+
+}  // namespace lucerna

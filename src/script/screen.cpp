@@ -12,10 +12,6 @@
 
 namespace lucerna {
 
-namespace {
-
-// A colour argument: nil or left out (nothing), "#rrggbb", "#rgb" or a
-// number 0xRRGGBB. Reports an error and gives nothing for anything else.
 std::optional<Color> colorArg(NoxVM *vm, int arg, int argc) {
     if (arg > argc || nox_is_nil(vm, arg)) return std::nullopt;
     if (nox_is_number(vm, arg)) {
@@ -32,6 +28,8 @@ std::optional<Color> colorArg(NoxVM *vm, int arg, int argc) {
                    arg);
     return std::nullopt;
 }
+
+namespace {
 
 // A glyph argument: a string of one character, or its code point.
 char32_t glyphArg(NoxVM *vm, int arg) {

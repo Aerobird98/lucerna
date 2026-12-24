@@ -236,6 +236,7 @@ bool Script::open(const std::filesystem::path &main, std::string &source) {
     openTerminal();
     openGames();
     openSound();
+    openVoxel();
     openRl(vm_);
     nox_set_step_limit(vm_, stepLimit_);
     nox_set_report(vm_, true);  // For a proof: the variables an error saw.

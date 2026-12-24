@@ -23,15 +23,17 @@ def RAINBOW = [palette.red2, palette.gold3, palette.yellow4, palette.green3, pal
 def flicker = rl.rng();
 def WAVES = [palette.blue1, palette.blue2, palette.blue3, palette.blue2];
 
-// The level cell at the top left of what the layout shows of a world
-// (see fit): the hero is in the middle, but the view does not go past
-// the level's edge. A world with no hero shows from its corner.
-fun camera(world) {
-  var hero = world.facts.hero;
-  if hero == nil { return [x = 0, y = 0]; }
+// The level cell at the top left of `width` by `height` cells of a world
+// (what the layout shows, if left out: see fit): the hero is in the
+// middle, but the view does not go past the level's edge. A world with no
+// hero shows its own middle.
+fun camera(world, width = nil, height = nil) {
+  width = width or FRAME.width;
+  height = height or FRAME.height;
+  var hero = world.facts.hero or [x = world.width \ 2, y = world.height \ 2];
   return [
-    x = math.max(0, math.min(world.width - FRAME.width, hero.x - FRAME.width \ 2)),
-    y = math.max(0, math.min(world.height - FRAME.height, hero.y - FRAME.height \ 2))
+    x = math.max(0, math.min(world.width - width, hero.x - width \ 2)),
+    y = math.max(0, math.min(world.height - height, hero.y - height \ 2))
   ];
 }
 // From the level to the screen and back: the cell of the screen a cell
@@ -51,6 +53,16 @@ fun onLevel(world, x, y) {
   if lx < 0 or ly < 0 or lx >= FRAME.width or ly >= FRAME.height { return nil; }
   return [x = lx + from.x, y = ly + from.y];
 }
+// The cell itself, or the nearest one the view shows.
+fun within(world, x, y) {
+  var from = camera(world);
+  return [x = math.max(from.x, math.min(from.x + FRAME.width - 1, x)), y = math.max(from.y, math.min(from.y + FRAME.height - 1, y))];
+}
+// A cell stands out in a colour behind what is on it.
+fun mark(world, x, y, color) {
+  var at = shown(world, x, y);
+  if at != nil { screen.put(at[0], at[1], nil, nil, color); }
+}
 
 // The view draws a world (lib/world.nox) and reads nothing of the game:
 // what is in the world is what the hero knows (percept.nox), by names
@@ -58,11 +70,11 @@ fun onLevel(world, x, y) {
 // world would need no change to the game (the Ports and Adapters
 // pattern).
 
-// Draws the part of a world (as percept.nox fills it) that begins at the
-// cell `camera`, `width` by `height` cells, with its top left at `left`,
-// `top` of the grid. `beat` counts on a few times a second, for what
-// moves by itself.
-fun draw(world, left, top, width, height, camera, beat) {
+// Draws a world (as percept.nox fills it) in a part of the grid, `width`
+// by `height` cells from `left`, `top` (see camera). `beat` counts on a
+// few times a second, for what moves by itself.
+fun draw(world, left, top, width, height, beat) {
+  var from = camera(world, width, height);
   var names = world.names;
   var tile = world->layer("tile");
   var trap = world->layer("trap");
@@ -75,10 +87,10 @@ fun draw(world, left, top, width, height, camera, beat) {
   var dreaming = world.facts.dreaming;
   // Swimming, the hero sees all through the water: blue, and moving.
   var under = world.facts.swimming;
-  for vy in range(math.min(height, world.height - camera.y)) {
-    for vx in range(math.min(width, world.width - camera.x)) {
-      var x = camera.x + vx;
-      var y = camera.y + vy;
+  for vy in range(math.min(height, world.height - from.y)) {
+    for vx in range(math.min(width, world.width - from.x)) {
+      var x = from.x + vx;
+      var y = from.y + vy;
       var known = tile->get(x, y);
       if known == 0 { continue; }
       var look = looks.tile(names[known]);
@@ -115,7 +127,7 @@ fun draw(world, left, top, width, height, camera, beat) {
   for thing in world.things {
     var x = thing.x;
     var y = thing.y;
-    if x < camera.x or y < camera.y or x >= camera.x + width or y >= camera.y + height { continue; }
+    if x < from.x or y < from.y or x >= from.x + width or y >= from.y + height { continue; }
     var look, color;
     if thing.kind == "item" {
       look = looks.kind(thing.key, thing.category, thing.seems);
@@ -142,10 +154,10 @@ fun draw(world, left, top, width, height, camera, beat) {
       look = looks.hero(thing);
       color = look[1];
     }
-    screen.put(left + x - camera.x, top + y - camera.y, look[0], color);
+    screen.put(left + x - from.x, top + y - from.y, look[0], color);
   }
   // The light falls on what is in sight; memory stays grey.
-  screen.shade(left, top, width, height, [red = world->layer("red"), green = world->layer("green"), blue = world->layer("blue")], camera.x, camera.y, seen, DARK);
+  screen.shade(left, top, width, height, [red = world->layer("red"), green = world->layer("green"), blue = world->layer("blue")], from.x, from.y, seen, DARK);
 }
 
-return [fit = fit, draw = draw, camera = camera, shown = shown, onLevel = onLevel];
+return [fit = fit, draw = draw, shown = shown, onLevel = onLevel, within = within, mark = mark];

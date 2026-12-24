@@ -35,6 +35,9 @@
 #include "script/library.hpp"
 #include "script/script.hpp"
 #include "script/tape.hpp"
+#include "voxel/model.hpp"
+#include "voxel/painter.hpp"
+#include "voxel/scene.hpp"
 
 using namespace lucerna;
 namespace fs = std::filesystem;
@@ -1210,6 +1213,87 @@ static void runScript(const fs::path &path) {
     }
 }
 
+// Models of voxels are read from .vox files, move by their ticks, and are
+// painted where the scene has them, in the light that falls there. (The
+// model is the one of scripts/voxel.nox: a cube of 4 voxels for one tick,
+// then of 8 for three, of the colour 200, 100, 50.)
+static void testVoxels(const fs::path &folder) {
+    std::ifstream in(folder / "cube.vox", std::ios::binary);
+    std::stringstream bytes;
+    bytes << in.rdbuf();
+    std::string error;
+    std::optional<Model> cube = Model::read(bytes.str(), error);
+    CHECK(cube.has_value());
+    if (!cube) return;
+    CHECK(cube->moves() && cube->voxels(0).size() == 64 && cube->voxels(1).size() == 512);
+    CHECK(cube->frameAt(0) == 0 && cube->frameAt(1) == 1 && cube->frameAt(3) == 1 && cube->frameAt(4) == 0 && cube->frameAt(-1) == 1);
+    // A file cut anywhere, or of something else, is refused or read, and never harms.
+    CHECK(!Model::read("", error) && !Model::read("not a model", error) && !error.empty());
+    for (std::size_t size = 0; size < bytes.str().size(); size += 7) Model::read(std::string_view(bytes.str()).substr(0, size), error);
+
+    Scene scene;
+    scene.models.push_back(*cube);
+    scene.things.push_back({0, 2, 3, 0, 0, 0, Look::kLit});
+    scene.width = 20;
+    scene.height = 10;
+    scene.eyeX = 2;
+    scene.eyeY = 3;
+    scene.changes = 1;
+    Painter painter;
+    CHECK(painter.paint(scene, 160, 80, 1, 0));
+    CHECK(painter.picture().width == 160 && painter.picture().pixels.size() == 160 * 80);
+    // Every pixel is of a voxel, brightest on the top, or of nothing: a cube
+    // of 4 has 4 by 4 tops and as many of each side, and no gaps.
+    auto painted = [&] {
+        std::map<std::uint32_t, int> count;
+        for (std::uint32_t pixel : painter.picture().pixels) count[pixel]++;
+        count.erase(0);
+        return count;
+    };
+    std::map<std::uint32_t, int> small = painted();
+    CHECK(small.size() == 3 && small.count(0xffc86432) == 1);
+    int pixels = 0;
+    for (const auto &[color, count] : small) pixels += count;
+    CHECK(pixels >= 48 && pixels <= 56);
+    // It is painted again only when something is other than it was.
+    CHECK(!painter.paint(scene, 160, 80, 1, 0) && !painter.paint(scene, 160, 80, 1, 4));
+    CHECK(painter.paint(scene, 160, 80, 1, 1));
+    CHECK(painted() != small);
+    scene.marks.push_back({2, 3, *Color::parse("#00ff00")});
+    CHECK(painter.paint(scene, 160, 80, 1, 0));
+    // A memory is grey, whatever the light; a thing in no light is black.
+    scene.marks.clear();
+    scene.things[0].look = Look::kMemory;
+    scene.changes++;
+    CHECK(painter.paint(scene, 160, 80, 1, 0) && painted().count(0xffc86432) == 0);
+    std::map<std::uint32_t, int> memory = painted();
+    CHECK(!painter.paint(scene, 160, 80, 1, 1));  // And it stands still.
+    scene.lightWidth = scene.lightHeight = 6;
+    scene.light.assign(36, {0, 0, 0});
+    scene.changes++;
+    CHECK(painter.paint(scene, 160, 80, 1, 0) && painted() == memory);
+    scene.things[0].look = Look::kLit;
+    scene.changes++;
+    CHECK(painter.paint(scene, 160, 80, 1, 0) && painted().size() == 1 && painted().count(0xff000000) == 1);
+    // What is nearer hides what is behind it.
+    scene.light.clear();
+    scene.things = {{0, 2, 3, 0, 0, 0, Look::kLit}, {0, 2, 3, 0, 2, 0, Look::kLit}};
+    scene.changes++;
+    CHECK(painter.paint(scene, 160, 80, 2, 0) && painted().count(0xffc86432) == 1);
+
+    // Every cell of the level in the picture is found again from where it shows.
+    int found = 0;
+    for (int y = -4; y < 10; y++) {
+        for (int x = -4; x < 10; x++) {
+            std::optional<std::pair<int, int>> at = scene.shown(x, y);
+            if (!at) continue;
+            found++;
+            CHECK(scene.under(at->first, at->second) == std::make_pair(x, y));
+        }
+    }
+    CHECK(found > 20 && !scene.shown(200, 0) && !scene.under(20, 0));
+}
+
 int main(int argc, char **argv) {
     testColor();
     testPack();
@@ -1229,6 +1313,7 @@ int main(int argc, char **argv) {
     testFont();
     testAtlas();
     testTerminal();
+    if (argc > 1) testVoxels(argv[1]);
 
     int scripts = 0;
     // Each argument is a folder of script tests: tests/engine/scripts, and the

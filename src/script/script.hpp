@@ -24,6 +24,7 @@
 #include "../core/animation.hpp"
 #include "../core/grid.hpp"
 #include "../core/overdraw.hpp"
+#include "../voxel/scene.hpp"
 
 struct NoxVM;
 struct NoxHandle;
@@ -63,6 +64,11 @@ struct Display {
 // place of each (the name of the key a US keyboard has there) and the name
 // of the key that is there (screen.keyAt, screen.placeOf).
 using Keys = std::map<std::string, std::string>;
+
+// A colour argument of a function of the modules: nil or left out (nothing),
+// "#rrggbb", "#rgb" or a number 0xRRGGBB. Reports an error and gives nothing
+// for anything else.
+std::optional<Color> colorArg(NoxVM *vm, int arg, int argc);
 
 class Script {
    public:
@@ -131,6 +137,8 @@ class Script {
     const ScreenConfig &config() const { return config_; }
     // The animated tiles, as screen.animate set them.
     const Animations &animations() const { return animations_; }
+    // What the voxel module put under the grid, where the grid is open.
+    const Scene &scene() const { return scene_; }
     // The characters drawn with the glyph of another, as screen.letter set
     // them.
     const std::unordered_map<char32_t, char32_t> &letters() const { return letters_; }
@@ -317,7 +325,8 @@ class Script {
     void openScreen();
 
     // The functions of the modules, each module in a file of its name
-    // (screen.cpp, store.cpp, terminal.cpp, games.cpp, sound.cpp).
+    // (screen.cpp, store.cpp, terminal.cpp, games.cpp, sound.cpp,
+    // voxel.cpp).
     static int screenOpen(NoxVM *vm, int argc);
     static int screenRun(NoxVM *vm, int argc);
     static int screenQuit(NoxVM *vm, int argc);
@@ -341,6 +350,15 @@ class Script {
     static int terminalSay(NoxVM *vm, int argc);
     static int terminalHear(NoxVM *vm, int argc);
     void openTerminal();
+    static int voxelModel(NoxVM *vm, int argc);
+    static int voxelClear(NoxVM *vm, int argc);
+    static int voxelPut(NoxVM *vm, int argc);
+    static int voxelMark(NoxVM *vm, int argc);
+    static int voxelLight(NoxVM *vm, int argc);
+    static int voxelShow(NoxVM *vm, int argc);
+    static int voxelShown(NoxVM *vm, int argc);
+    static int voxelUnder(NoxVM *vm, int argc);
+    void openVoxel();
     static int gamesList(NoxVM *vm, int argc);
     static int gamesRun(NoxVM *vm, int argc);
     static int gamesFolder(NoxVM *vm, int argc);
@@ -397,6 +415,8 @@ class Script {
     std::set<std::string> *found_ = nullptr;  // While check() runs: what it has told.
     std::function<void(const char *)> printer_;
     LineEditor editor_;  // How a line is typed at a terminal: see setLineEditor.
+    Scene scene_;                        // What the voxel view shows,
+    std::map<std::string, int> models_;  // and the numbers of its models by their files.
     LineSource source_;  // The lines of a run played again: see setLineSource.
     LineTap tap_;        // Who is told the lines typed: see setLineTap.
     ErrorHook errorHook_;

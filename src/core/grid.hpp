@@ -18,6 +18,9 @@ struct Cell {
     char32_t glyph = U' ';
     Color fg = kWhite;
     Color bg = kBlack;
+    // No ground of its own: what is drawn under the grid shows (Grid::open),
+    // until a ground is painted on the cell.
+    bool open = false;
 
     friend bool operator==(const Cell &, const Cell &) = default;
 };
@@ -49,6 +52,10 @@ class Grid {
     // Writes [glyph] into every cell of the rectangle that is inside.
     void fill(int x, int y, int width, int height, char32_t glyph, std::optional<Color> fg = {},
               std::optional<Color> bg = {});
+
+    // Every cell of the rectangle becomes a blank one with no ground, for a
+    // picture that lies under the grid.
+    void open(int x, int y, int width, int height);
 
     // Every cell becomes a space on [bg], keeping no glyph or colour.
     void clear(Color bg = kBlack);

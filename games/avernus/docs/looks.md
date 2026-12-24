@@ -33,6 +33,20 @@ python3 games/avernus/art/tiles.py
 
 A new item or trap gets its picture by being drawn there under its key; without one it stays the character it is in text.
 
+## The voxel view
+
+The level can also be shown built of small cubes ([the voxel module](../../../docs/voxel.md)), chosen in the menu or with F6.
+It is an experiment, and stands beside the tile view: both answer the same calls, and `outputs/views.nox` holds the one in use.
+
+`outputs/forms.nox` says which model of `voxels/` stands for a name, as `outputs/looks.nox` does for the signs.
+A model is a file under the name of its thing, so a new thing brings a file and mostly no line.
+`voxels_test.nox` fails when a thing of the content has no model.
+`outputs/voxels.nox` says what depends on what is around:
+
+- a wall shows its faces where the ground beside it is open;
+- a wall before open ground is cut low, so that it hides nobody;
+- moss, reeds and foam gather along the edge of a floor by what is beside it.
+
 ## Sounds
 
 What happens is heard: blows, doors, potions, bolts, traps, the stairs, a secret found, a deed done, the end.

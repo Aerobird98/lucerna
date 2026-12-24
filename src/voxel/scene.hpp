@@ -1,0 +1,78 @@
+// What the voxel view shows: which models stand where, in what light, and
+// where the eye is. Plain data that a script fills (the voxel module), so
+// that whatever draws it needs to know no game.
+//
+// The eye looks down from the corner of the level where x and y are
+// largest, with no perspective: a cell is a diamond twice as wide as it is
+// high, and every voxel is drawn in whole pixels.
+#pragma once
+
+#include <array>
+#include <cstdint>
+#include <optional>
+#include <utility>
+#include <vector>
+
+#include "../core/color.hpp"
+#include "model.hpp"
+
+namespace lucerna {
+
+// How a thing shows: in the light that falls on it; as a memory, grey,
+// unlit and still; or only felt, a figure of violet light.
+enum class Look : std::uint8_t { kLit,
+                                 kMemory,
+                                 kFelt };
+
+struct Placed {
+    int model = 0;
+    int x = 0, y = 0;  // The cell of the level.
+    int z = 0;         // How many voxels its foot is above the ground.
+    int turn = 0;      // By how many quarters it is turned, from x to y.
+    int late = 0;      // By how many ticks it moves after the others.
+    Look look = Look::kLit;
+};
+
+// A cell of the level that stands out in a colour.
+struct Mark {
+    int x = 0, y = 0;
+    Color color;
+
+    friend bool operator==(const Mark &, const Mark &) = default;
+};
+
+class Scene {
+   public:
+    // The models, by their numbers. A new set of them (`set` counts these)
+    // may give the same numbers to others.
+    std::vector<Model> models;
+    std::uint64_t set = 0;
+    std::vector<Placed> things;
+    std::vector<Mark> marks;
+
+    // The light on a rectangle of cells whose first is lightX, lightY:
+    // red, green and blue of each, 1 for the colours as they are,
+    // as they show where no light is said.
+    int lightX = 0, lightY = 0;
+    int lightWidth = 0, lightHeight = 0;
+    std::vector<std::array<float, 3>> light;
+
+    // The part of the grid the picture is in, in cells of the grid, the
+    // cell of the level in its middle, and how many cells of the grid a
+    // cell of the level is wide.
+    int left = 0, top = 0, width = 0, height = 0;
+    double eyeX = 0, eyeY = 0;
+    double zoom = 4;
+
+    // Counts the changes but those of the marks, so that a picture is
+    // painted again only then (the Dirty Flag pattern).
+    std::uint64_t changes = 0;
+
+    // The cell of the grid under which the middle of a level's cell lies,
+    // and the level's cell under the middle of a cell of the grid; nothing
+    // outside the picture.
+    std::optional<std::pair<int, int>> shown(int x, int y) const;
+    std::optional<std::pair<int, int>> under(int column, int row) const;
+};
+
+}  // namespace lucerna

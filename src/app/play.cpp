@@ -343,7 +343,8 @@ class Run {
             }
             failure();
             screens.frame(frame, grid_);
-            if (!view_.draw(grid_, script_.animations(), script_.letters(), static_cast<double>(SDL_GetTicksNS() - start_) / 1e9)) {
+            if (!options_.picture.empty() && (frame + 1 == options_.frames || !running_)) view_.keepNext(options_.picture.string());
+            if (!view_.draw(grid_, script_.animations(), script_.letters(), script_.scene(), static_cast<double>(SDL_GetTicksNS() - start_) / 1e9)) {
                 std::cerr << view_.error() << "\n";
                 status_ = 1;
                 running_ = false;

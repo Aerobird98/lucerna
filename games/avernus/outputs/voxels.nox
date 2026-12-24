@@ -1,0 +1,196 @@
+// The voxel view of a level: the same world as the tile view (view.nox)
+// shows, as models of cubes that stand under the grid (the engine's voxel
+// module). Everything else on the screen stays the grid's. It answers the
+// same calls as the tile view, so whoever draws a level need not know which
+// of the two it is (views.nox).
+
+import math;
+import screen;
+import voxel;
+import outputs.forms;
+
+fun fit(frame) {}  // (The picture has the shape it is drawn in.)
+
+def UNIT = 8;                         // Pixels of a cell of the sheet.
+def UNDER = -12;                      // A tile's model reaches this deep under the ground.
+def SIDES = [[1, 0], [0, 1], [-1, 0], [0, -1]];  // As the turns of a model count them.
+// The light where no lamp reaches, for a cell in sight: cool, as lamps are
+// warm; blue seen from under the water, and violet by one who sees things.
+def DARK = "#7e8ab0";
+def WATER = "#3a78e0";
+def DREAM = "#a45ad0";
+def LIFT = 8;                         // How many voxels one who floats is above the ground.
+
+var made = nil;  // What the picture was last made of: [world, changes].
+var went = [x = 0, y = 0, turn = 1];  // Where the hero last stood, and which way it went from there.
+
+// How many cells of the grid a cell of the level is wide in a picture of
+// `width` by `height` of them: a voxel is as many whole pixels as leave a
+// dozen cells or so of the level in sight across it.
+def SPAN = 32;                        // Voxels along a cell: it is twice as many pixels wide as high.
+def ACROSS = 12;
+def DOWN = 14;
+fun wide(width, height) {
+  var display = screen.display();
+  var cell = UNIT * math.max(1, math.min(display.width \ (screen.cols() * UNIT), display.height \ (screen.rows() * UNIT)));
+  var pixels = math.max(1, math.min(width * cell \ (2 * SPAN * ACROSS), height * cell \ (SPAN * DOWN)));
+  return pixels * 2 * SPAN / cell;
+}
+
+// The cell of the level in the middle of the picture.
+fun eye(world) {
+  var hero = world.facts.hero;
+  return if hero == nil { [x = world.width \ 2, y = world.height \ 2] } else { hero };
+}
+
+// From the level to the screen and back, as in the tile view.
+fun shown(world, x, y) { return voxel.shown(x, y); }
+fun onLevel(world, x, y) {
+  var at = voxel.under(x, y);
+  if at == nil or at[0] < 0 or at[1] < 0 or at[0] >= world.width or at[1] >= world.height { return nil; }
+  return [x = at[0], y = at[1]];
+}
+// The cell itself, or the last on the way to it that is in the picture.
+fun within(world, x, y) {
+  var from = eye(world);
+  for voxel.shown(x, y) == nil and not (x == from.x and y == from.y) {
+    x -= math.sign(x - from.x);
+    y -= math.sign(y - from.y);
+  }
+  return [x = x, y = y];
+}
+// A cell stands out in a colour.
+fun mark(world, x, y, color) { voxel.mark(x, y, color); }
+
+// The key of the tile known on a cell, nil for none.
+fun known(world, x, y) { return if x < 0 or y < 0 or x >= world.width or y >= world.height { nil } else { world->at("tile", x, y) }; }
+// Whether open ground is known on a cell, and whether it joins a wall.
+fun open(world, x, y) {
+  var key = known(world, x, y);
+  return key != nil and forms.kin(key) != "wall";
+}
+
+// Whether a cell lies beside water or grass, and so in the damp.
+fun damp(world, x, y) {
+  for side in SIDES {
+    var key = known(world, x + side[0], y + side[1]);
+    if key != nil and forms.kin(key) in ["water", "grass"] { return true; }
+  }
+  return false;
+}
+
+// A wall, turned so that its faces look on the open ground beside it, and
+// cut low where it stands before some.
+fun wall(world, x, y, look) {
+  var sides = for i, side in SIDES { if open(world, x + side[0], y + side[1]) { i } };
+  var hides = open(world, x - 1, y) or open(world, x, y - 1) or open(world, x - 1, y - 1);
+  var key = known(world, x, y);
+  if key == "torch" and not hides {
+    voxel.put(forms.tile(key, nil, x, y), x, y, UNDER, if 1 in sides { 0 } else { 3 }, look, x * 5 + y * 3);
+    return;
+  }
+  var form = forms.wall(if hides { "lowwall" } else if damp(world, x, y) { "dampwall" } else { "wall" }, sides, x, y);
+  voxel.put(form[0], x, y, UNDER, form[1], look);
+}
+
+// The tile of a cell and what lies on it only to be seen.
+fun ground(world, x, y, look, trodden) {
+  var key = known(world, x, y);
+  if key == "chasm" { return; }
+  if key in ["wall", "secretDoor", "torch"] {
+    wall(world, x, y, look);
+    return;
+  }
+  var decor = world->at("decor", x, y);
+  if decor != nil { key = decor; }
+  var turn = 0;
+  // A door stands in the wall it is of; a bridge leads to where it goes on.
+  if key in ["door", "openDoor", "locked"] { turn = if open(world, x - 1, y) or open(world, x + 1, y) { 1 } else { 0 }; }
+  if key == "bridge" {
+    var across = known(world, x - 1, y) != "chasm" and known(world, x + 1, y) != "chasm";
+    turn = if across { 0 } else { 1 };
+  }
+  // Whoever stands in the grass treads it down, or would not be seen.
+  if key == "floor" and damp(world, x, y) or key == "grass" and trodden { key = "dampfloor"; }
+  var late = if forms.grows(key) { x + y \ 2 } else { 0 };
+  if not forms.grounded(key) { voxel.put(forms.tile("floor", nil, x, y), x, y, UNDER, 0, look); }
+  voxel.put(forms.tile(key, world->at("trap", x, y), x, y), x, y, if forms.grounded(key) { UNDER } else { 0 }, turn, look, late);
+  if forms.kin(key) != "floor" { return; }
+  for i, side in SIDES {
+    var beside = known(world, x + side[0], y + side[1]);
+    if beside != nil and forms.kin(beside) != "floor" { voxel.put(forms.edge(forms.kin(beside), x, y), x, y, UNDER, i, look, late); }
+  }
+}
+
+// Whether someone has a condition.
+fun has(one, key) {
+  for condition in one.conditions { if condition.key == key { return true; } }
+  return false;
+}
+
+// The turn that looks from a cell toward another.
+fun toward(dx, dy) {
+  return if math.abs(dx) >= math.abs(dy) { if dx > 0 { 0 } else { 2 } } else if dy > 0 { 1 } else { 3 };
+}
+
+// Whoever is awake looks at the hero, or away from it when it flees; the
+// hero looks the way it last went.
+fun thing(world, one) {
+  var x = one.x;
+  var y = one.y;
+  if one.kind == "item" {
+    voxel.put(forms.kind(one.key, one.category, one.seems), x, y, 0, 0, if one.seen { "lit" } else { "memory" });
+  } else if one.kind == "monster" {
+    var hero = eye(world);
+    var turn = toward(hero.x - x, hero.y - y);
+    if one.fleeing { turn += 2; }
+    voxel.put(forms.breed(one.breed, if one.asleep { "asleep" } else { "idle" }), x, y, 0, if one.asleep { 1 } else { turn }, if one.seen { "lit" } else { "felt" }, x * 5 + y * 3);
+  } else {
+    if x != went.x or y != went.y { went = [x = x, y = y, turn = toward(x - went.x, y - went.y)]; }
+    voxel.put(forms.hero("idle"), x, y, if has(one, "floating") { LIFT } else { 0 }, went.turn);
+  }
+  if one.kind != "item" and one.seen != false and has(one, "burning") { voxel.put(forms.fire(x, y), x, y, 0, 0, "lit", x + y); }
+}
+
+// The picture made anew: every cell known, and what is on it.
+fun make(world) {
+  voxel.clear();
+  var facts = world.facts;
+  voxel.light([red = world->layer("red"), green = world->layer("green"), blue = world->layer("blue")], if facts.swimming { WATER } else if facts.dreaming { DREAM } else { DARK });
+  var tile = world->layer("tile");
+  var seen = world->layer("seen");
+  var blood = world->layer("blood");
+  var fire = world->layer("fire");
+  var volume = world->layer("volume");
+  var stands = [=];
+  for one in world.things { if one.kind != "item" { stands[one.y * world.width + one.x] = true; } }
+  for y in range(world.height) {
+    for x in range(world.width) {
+      if tile->get(x, y) == 0 { continue; }
+      var sees = seen->get(x, y) == 1;
+      ground(world, x, y, if sees { "lit" } else { "memory" }, stands[y * world.width + x] == true);
+      if not sees { continue; }
+      if blood->get(x, y) == 1 { voxel.put(forms.blood(), x, y); }
+      if fire->get(x, y) == 1 {
+        voxel.put(forms.fire(x, y), x, y, 0, 0, "lit", x * 5 + y * 3);
+      } else if world->at("gas", x, y) != nil {
+        voxel.put(forms.gas(world->at("gas", x, y), volume->get(x, y)), x, y, 0, 0, "lit", x * 3 + y);
+      }
+    }
+  }
+  for one in world.things { thing(world, one); }
+}
+
+// Draws a world in a part of the grid. The picture is made anew only when
+// the world has changed (the Dirty Flag pattern); the engine moves what
+// moves by itself.
+fun draw(world, left, top, width, height, beat) {
+  if made == nil or made[0] != world or made[1] != world.changes {
+    make(world);
+    made = [world, world.changes];
+  }
+  var at = eye(world);
+  voxel.show(left, top, width, height, at.x, at.y, wide(width, height));
+}
+
+return [fit = fit, draw = draw, shown = shown, onLevel = onLevel, within = within, mark = mark];

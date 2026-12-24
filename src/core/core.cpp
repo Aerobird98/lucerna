@@ -97,7 +97,10 @@ void Grid::write(int x, int y, char32_t glyph, std::optional<Color> fg, std::opt
     Cell &cell = cells_[index(x, y)];
     cell.glyph = glyph;
     if (fg) cell.fg = *fg;
-    if (bg) cell.bg = *bg;
+    if (bg) {
+        cell.bg = *bg;
+        cell.open = false;
+    }
 }
 
 void Grid::put(int x, int y, char32_t glyph, std::optional<Color> fg, std::optional<Color> bg) {
@@ -128,6 +131,13 @@ void Grid::fill(int x, int y, int width, int height, char32_t glyph, std::option
     }
 }
 
+void Grid::open(int x, int y, int width, int height) {
+    fill(x, y, width, height, U' ', kWhite, kBlack);
+    for (int row = std::max(y, 0); row < std::min(y + height, rows_); row++) {
+        for (int column = std::max(x, 0); column < std::min(x + width, cols_); column++) cells_[index(column, row)].open = true;
+    }
+}
+
 void Grid::clear(Color bg) { std::fill(cells_.begin(), cells_.end(), Cell{U' ', kWhite, bg}); }
 
 std::uint64_t Grid::hash(std::uint64_t seed) const {
@@ -143,6 +153,7 @@ std::uint64_t Grid::hash(std::uint64_t seed) const {
         mix(static_cast<std::uint32_t>(cell.glyph));
         mix(static_cast<std::uint32_t>(cell.fg.r << 16 | cell.fg.g << 8 | cell.fg.b));
         mix(static_cast<std::uint32_t>(cell.bg.r << 16 | cell.bg.g << 8 | cell.bg.b));
+        if (cell.open) mix(1);
     }
     return seed;
 }

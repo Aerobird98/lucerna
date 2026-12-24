@@ -1,11 +1,17 @@
 #include "view.hpp"
 
 #include <algorithm>
+#include <cmath>
+#include <iostream>
 
 namespace lucerna {
 
+// Seconds between two frames of the voxels: they move in ticks, all at once.
+static constexpr double kTick = 0.15;
+
 View::~View() {
     if (texture_ != nullptr) SDL_DestroyTexture(texture_);
+    if (under_ != nullptr) SDL_DestroyTexture(under_);
 }
 
 void View::setFont(Font font) {
@@ -57,8 +63,30 @@ void View::measure() {
     }
 }
 
+bool View::picture(const Scene &scene, double time) {
+    int width = scene.width * cellSize_;
+    int height = scene.height * cellSize_;
+    // A cell of a level is a diamond, two pixels wide for each voxel of its
+    // side.
+    int scale = std::max(1, static_cast<int>(std::lround(scene.zoom * cellSize_ / (2 * kCellVoxels))));
+    if (!painter_.paint(scene, width, height, scale, static_cast<long>(time / kTick)) && under_ != nullptr) return true;
+    if (under_ == nullptr || underWidth_ != width || underHeight_ != height) {
+        if (under_ != nullptr) SDL_DestroyTexture(under_);
+        under_ = SDL_CreateTexture(renderer_, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STATIC, width, height);
+        if (under_ == nullptr) {
+            error_ = std::string("Cannot make the texture of the voxels: ") + SDL_GetError();
+            return false;
+        }
+        SDL_SetTextureScaleMode(under_, SDL_SCALEMODE_NEAREST);
+        underWidth_ = width;
+        underHeight_ = height;
+    }
+    SDL_UpdateTexture(under_, nullptr, painter_.picture().pixels.data(), width * 4);
+    return true;
+}
+
 bool View::draw(const Grid &grid, const Animations &animations, const std::unordered_map<char32_t, char32_t> &letters,
-                double time) {
+                const Scene &scene, double time) {
     measure();
     int width = width_;
     int height = height_;
@@ -98,8 +126,15 @@ bool View::draw(const Grid &grid, const Animations &animations, const std::unord
     vertices_.clear();
     indices_.clear();
     // Backgrounds first, then glyphs over them, all in one call.
+    bool open = false;
     for (int y = 0; y < rows_; y++) {
-        for (int x = 0; x < cols_; x++) quad(x, y, 0, grid.at(x, y).bg);
+        for (int x = 0; x < cols_; x++) {
+            if (grid.at(x, y).open) {
+                open = true;
+            } else {
+                quad(x, y, 0, grid.at(x, y).bg);
+            }
+        }
     }
     for (int y = 0; y < rows_; y++) {
         for (int x = 0; x < cols_; x++) {
@@ -116,8 +151,20 @@ bool View::draw(const Grid &grid, const Animations &animations, const std::unord
 
     SDL_SetRenderDrawColor(renderer_, 0, 0, 0, 255);
     SDL_RenderClear(renderer_);
+    if (open && scene.width > 0 && scene.height > 0) {
+        if (!picture(scene, time)) return false;
+        SDL_FRect where{static_cast<float>(left_ + scene.left * cellSize), static_cast<float>(top_ + scene.top * cellSize), static_cast<float>(underWidth_),
+                        static_cast<float>(underHeight_)};
+        SDL_RenderTexture(renderer_, under_, nullptr, &where);
+    }
     SDL_RenderGeometry(renderer_, texture_, vertices_.data(), static_cast<int>(vertices_.size()), indices_.data(),
                        static_cast<int>(indices_.size()));
+    if (!keep_.empty()) {
+        SDL_Surface *shown = SDL_RenderReadPixels(renderer_, nullptr);
+        if (shown == nullptr || !SDL_SavePNG(shown, keep_.c_str())) std::cerr << "lucerna: cannot keep the picture: " << SDL_GetError() << "\n";
+        SDL_DestroySurface(shown);
+        keep_.clear();
+    }
     SDL_RenderPresent(renderer_);
     return true;
 }

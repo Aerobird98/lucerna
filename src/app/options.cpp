@@ -31,6 +31,8 @@ bool parseArgs(int argc, char **argv, Options &options) {
             options.plain = true;
         } else if (arg == "--screens" && i + 1 < argc) {
             options.screens = argv[++i];
+        } else if (arg == "--picture" && i + 1 < argc) {
+            options.picture = argv[++i];
         } else if (arg == "--font-picture" && i + 1 < argc) {
             options.fontPicture = argv[++i];
         } else if (!arg.empty() && arg[0] != '-' && !haveMain) {

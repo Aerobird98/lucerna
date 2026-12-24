@@ -5,6 +5,11 @@ A version is the one in `project()` of `CMakeLists.txt`; what its three numbers 
 Every commit that changes the version adds its entry here.
 What changed in Avernus after 0.199.0 is in [its own changelog](games/avernus/CHANGELOG.md); up to 0.199.0 it is here.
 
+## 0.204.0 (2026-12-24)
+
+- The `voxel` module shows a level built of small cubes under the grid, from `.vox` models that move and in the level's light.
+- `--picture FILE.png` writes the last frame of a run as a picture.
+
 ## 0.200.15 (2026-12-23)
 
 - The text options of screen.open are read in one way, and a few repetitions and misplaced comments of Avernus are gone; the play is the same.

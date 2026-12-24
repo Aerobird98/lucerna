@@ -12,7 +12,7 @@ import outputs.palette;
 import core.rules;
 import math;
 import outputs.looks;
-import outputs.view;
+import outputs.views;
 
 def PACE = rules.pace.sight;
 
@@ -53,7 +53,7 @@ class Sights {
   // Draws the effects playing, where the view has their cells.
   fun draw(self) {
     var world = self.world;
-    self.acts->draw(fun(x, y) { return view.shown(world, x, y); });
+    self.acts->draw(fun(x, y) { return views.now().shown(world, x, y); });
   }
   // Nothing plays any more: the game is elsewhere.
   fun clear(self) {
@@ -63,7 +63,7 @@ class Sights {
 
   // Whether a cell is in sight, and whether the view shows it.
   fun seen(self, x, y) { return self.world->layer("seen")->get(x, y) == 1; }
-  fun shown(self, x, y) { return view.shown(self.world, x, y) != nil; }
+  fun shown(self, x, y) { return views.now().shown(self.world, x, y) != nil; }
 
   // A sign on a cell of the level for a while, after a wait; nothing where
   // the cell is not on the screen.

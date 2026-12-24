@@ -4,6 +4,10 @@ What changed in Avernus in each version of Lucerna, newest first.
 The game has the engine's version ([CONTRIBUTING.md](../../CONTRIBUTING.md#version-numbers)).
 What changed up to 0.199.0 is in [Lucerna's changelog](../../CHANGELOG.md).
 
+## 0.204.0 (2026-12-24)
+
+- The level can be shown built of voxels instead of signs, chosen in the menu or with F6: an experiment beside the tile view.
+
 ## 0.203.0 (2026-12-24)
 
 - A potion of might strengthens whoever drinks it for a while, and weakness and it end each other.

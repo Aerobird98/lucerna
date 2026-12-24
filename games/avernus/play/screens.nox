@@ -18,12 +18,12 @@ import outputs.sounds;
 import core.texts;
 import outputs.saver;
 import outputs.settings;
-import outputs.view;
+import outputs.views;
 import play.backdrop;
 import play.pointing;
 
 def shape = layout.FRAME;  // How the screen is laid out (layout.lay).
-view.fit(shape);           // The view of the map goes by it too.
+views.fit(shape);          // The view of the map goes by it too.
 
 // The game as it is played, what shows over the view of it (sights.nox),
 // and what the screens ask of whoever owns the window (`host`): `arrange`
@@ -172,6 +172,7 @@ def MENUS = [
       host.resized();
       if menu != nil and menu.page != nil { menu.page = 0; }
     }],
+    [key = "f6", sign = "▒", text = fun() { return texts.fill("menu.view", [name = texts.get("view.%(views.chosen())")]); }, when = views.offered, act = views.following],
     [key = "s", sign = "≈", text = fun() { return texts.get("menu.sound"); }, act = fun() { menu = [mode = "sound", page = 0]; }],
     // The language can be chosen where there is more than one.
     [key = "f7", sign = "A", text = fun() { return texts.fill("menu.language", [name = texts.get("language")]); }, when = fun() { return #texts.ORDER > 1; }, act = speak],
@@ -739,7 +740,7 @@ fun click(x, y, button) {
     return;
   }
   if current->state().restoring or current->state().watching { return; }
-  var at = view.onLevel(current->place(), x, y);
+  var at = views.now().onLevel(current->place(), x, y);
   if menu != nil and menu.mode == "target" {
     if at == nil { return; }
     if menu.look {
@@ -761,7 +762,7 @@ fun click(x, y, button) {
 // A long press on the map looks at the cell, as the mouse over it does.
 fun hold(x, y) {
   if not current->mine() { return; }
-  var at = view.onLevel(current->place(), x, y);
+  var at = views.now().onLevel(current->place(), x, y);
   if at == nil or (menu != nil and menu.mode != "target") { return; }
   if menu == nil {
     send("stop", []);
@@ -775,7 +776,7 @@ fun hold(x, y) {
 // A swipe over the map is a step that way, as its key is: one of eight,
 // a slant only when it is nearly as far across as up or down.
 fun drag(fromX, fromY, x, y) {
-  if menu != nil or current->state().watching or widgets.areaAt(fromX, fromY) != nil or view.onLevel(current->place(), fromX, fromY) == nil { return; }
+  if menu != nil or current->state().watching or widgets.areaAt(fromX, fromY) != nil or views.now().onLevel(current->place(), fromX, fromY) == nil { return; }
   var dx = x - fromX;
   var dy = y - fromY;
   var across = if math.abs(dx) * 2 >= math.abs(dy) { math.sign(dx) } else { 0 };
@@ -793,43 +794,40 @@ fun drag(fromX, fromY, x, y) {
 fun draw(beat, simulation) {
   current->offer();
   screen.clear();
+  var view = views.now();
   widgets.begin(mouse);
   // The camera may have moved under a still mouse.
-  pointer = if mouse != nil { view.onLevel(current->place(), mouse[0], mouse[1]) } else { nil };
-  var camera = view.camera(current->place());
+  pointer = if mouse != nil { views.now().onLevel(current->place(), mouse[0], mouse[1]) } else { nil };
   var hero = current->place().facts.hero;
   // While the game is caught up with (restoring, or a replay going to a
   // step), the map would only flicker by: the wait shows instead.
   var state = current->state();
   var catching = state.catching;
-  if catching != nil { pointer = nil; } else { view.draw(now(), shape.sidebar, shape.top, shape.width, shape.height, camera, beat); }
-  fun put(x, y, glyph, color, background) {
-    var at = view.shown(current->place(), x, y);
-    if at != nil { screen.put(at[0], at[1], glyph, color, background); }
-  }
+  if catching != nil { pointer = nil; } else { view.draw(now(), shape.sidebar, shape.top, shape.width, shape.height, beat); }
   // The way a click would take, Brogue style (not under a finger, which
   // is already on its way, or swiping); when aiming, the way the throw
   // would fly instead.
   // Looking around, the cursor is the pointer.
   var looking = menu != nil and menu.mode == "target" and menu.look == true;
   if menu != nil and menu.mode == "target" {
-    menu.x = math.max(camera.x, math.min(camera.x + shape.width - 1, menu.x));
-    menu.y = math.max(camera.y, math.min(camera.y + shape.height - 1, menu.y));
+    var at = view.within(current->place(), menu.x, menu.y);
+    menu.x = at.x;
+    menu.y = at.y;
   }
   if looking { pointer = [x = menu.x, y = menu.y]; }
   var aiming = menu != nil and menu.mode == "target" and not looking;
   if aiming {
     // (By what the hero knows of the level, as all that is shown.)
     var shot = wording.shot(now(), hero.x, hero.y, menu.x, menu.y);
-    for i, cell in shot.cells { put(cell[0], cell[1], nil, nil, if i >= shot.reached { palette.red0 } else { palette.green0 }); }
-    put(menu.x, menu.y, nil, nil, palette.green1);
+    for i, cell in shot.cells { view.mark(current->place(), cell[0], cell[1], if i >= shot.reached { palette.red0 } else { palette.green0 }); }
+    view.mark(current->place(), menu.x, menu.y, palette.green1);
   } else if pointer != nil and not state.piloted and not layout.arranged().touch {
     var path = way(pointer.x, pointer.y);
     if path != nil {
-      for step in path { put(step[0], step[1], nil, nil, palette.blue0); }
+      for step in path { view.mark(current->place(), step[0], step[1], palette.blue0); }
     }
   }
-  if pointer != nil and not aiming { put(pointer.x, pointer.y, nil, nil, palette.indigo0); }
+  if pointer != nil and not aiming { view.mark(current->place(), pointer.x, pointer.y, palette.indigo0); }
   // The effects of the turn loop show where the view has their cells.
   if not catching { shown->draw(); }
   side.latest(now(), shape.sidebar + 1, 0, shape.width - 2, shape.log);
@@ -921,7 +919,7 @@ fun hover(x, y) {
   }
   mouse = [x, y];
   widgets.pointed();
-  var at = view.onLevel(current->place(), x, y);
+  var at = views.now().onLevel(current->place(), x, y);
   if at != nil and menu != nil and menu.mode == "target" {
     menu.x = at.x;
     menu.y = at.y;

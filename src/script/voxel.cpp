@@ -1,0 +1,229 @@
+#include <algorithm>
+#include <cmath>
+
+#include "../core/rl.hpp"
+#include "nox.h"
+#include "rl.hpp"
+#include "script.hpp"
+
+namespace lucerna {
+
+// The voxel module: a picture of a level built of small cubes, under the
+// grid (src/voxel). The script says which models stand where and in what
+// light, and shows the picture in a part of the grid; the host paints it.
+
+namespace {
+
+// How much the brightest light adds to the colour of the dark.
+constexpr double kBrightest = 0.75;
+
+// A whole number no farther from 0 than [most], or an error.
+int within(NoxVM *vm, int arg, int most) {
+    int value = nox_check_integer(vm, arg);
+    if (!nox_has_error(vm) && (value < -most || value > most)) nox_error_kind(vm, "argument", "argument %d is out of range", arg);
+    return value;
+}
+
+int pushCell(NoxVM *vm, const std::optional<std::pair<int, int>> &cell) {
+    if (!cell) return 0;
+    nox_new_list(vm);
+    for (int side : {cell->first, cell->second}) {
+        nox_push_number(vm, side);
+        nox_append(vm, -2);
+    }
+    return 1;
+}
+
+}  // namespace
+
+// voxel.model(file): the number of the model of a .vox file beside the
+// main script, read the first time it is asked for.
+int Script::voxelModel(NoxVM *vm, int) {
+    Script &script = of(vm);
+    size_t length = 0;
+    const char *text = nox_check_string(vm, 1, &length);
+    if (nox_has_error(vm)) return 0;
+    std::string name(text, length);
+    auto known = script.models_.find(name);
+    if (known == script.models_.end()) {
+        std::filesystem::path path = script.root_ / name;
+        std::string bytes;
+        std::string error;
+        if (path.extension() != ".vox") return nox_error_kind(vm, "argument", "a model must be a .vox file");
+        if (!script.read(path, bytes)) return nox_error_kind(vm, "argument", "no model file %s", name.c_str());
+        std::optional<Model> model = Model::read(bytes, error);
+        if (!model) return nox_error_kind(vm, "argument", "cannot read the model %s: %s", name.c_str(), error.c_str());
+        script.scene_.models.push_back(std::move(*model));
+        known = script.models_.emplace(name, static_cast<int>(script.scene_.models.size()) - 1).first;
+    }
+    nox_push_number(vm, known->second);
+    return 1;
+}
+
+// voxel.clear(): nothing stands anywhere any more.
+int Script::voxelClear(NoxVM *vm, int) {
+    Scene &scene = of(vm).scene_;
+    scene.things.clear();
+    scene.changes++;
+    return 0;
+}
+
+// voxel.put(model, x, y, z?, turn?, look?, late?): a model on a cell of the
+// level, its foot z voxels above the ground (0 if left out), turned by so
+// many quarters from x to y. It shows in the light on the cell ("lit"), as
+// a "memory" or as one only "felt"; and moves `late` ticks after others.
+int Script::voxelPut(NoxVM *vm, int argc) {
+    static constexpr int kFar = 1 << 20;
+    Scene &scene = of(vm).scene_;
+    Placed thing;
+    thing.model = nox_check_integer(vm, 1);
+    thing.x = within(vm, 2, kFar);
+    thing.y = within(vm, 3, kFar);
+    if (argc >= 4 && !nox_is_nil(vm, 4)) thing.z = within(vm, 4, 64);
+    if (argc >= 5 && !nox_is_nil(vm, 5)) thing.turn = within(vm, 5, kFar) & 3;
+    if (argc >= 6 && !nox_is_nil(vm, 6)) {
+        size_t length = 0;
+        const char *text = nox_check_string(vm, 6, &length);
+        if (nox_has_error(vm)) return 0;
+        std::string_view look(text, length);
+        if (look == "memory") {
+            thing.look = Look::kMemory;
+        } else if (look == "felt") {
+            thing.look = Look::kFelt;
+        } else if (look != "lit") {
+            return nox_error_kind(vm, "argument", "a thing is \"lit\", a \"memory\" or \"felt\", not \"%s\"", text);
+        }
+    }
+    if (argc >= 7 && !nox_is_nil(vm, 7)) thing.late = within(vm, 7, kFar);
+    if (nox_has_error(vm)) return 0;
+    if (thing.model < 0 || static_cast<std::size_t>(thing.model) >= scene.models.size()) {
+        return nox_error_kind(vm, "argument", "no model %d: voxel.model gives their numbers", thing.model);
+    }
+    scene.things.push_back(thing);
+    scene.changes++;
+    return 0;
+}
+
+// voxel.mark(x, y, color): a cell of the level stands out in a colour, until
+// the picture is shown the next time.
+int Script::voxelMark(NoxVM *vm, int argc) {
+    int x = nox_check_integer(vm, 1);
+    int y = nox_check_integer(vm, 2);
+    std::optional<Color> color = colorArg(vm, 3, argc);
+    if (nox_has_error(vm)) return 0;
+    if (!color) return nox_error_kind(vm, "argument", "a mark has a colour");
+    of(vm).scene_.marks.push_back({x, y, *color});
+    return 0;
+}
+
+// voxel.light(light, dark?): the light on the cells of the level, as
+// rl.light gives it (fields red, green and blue), on top of the colour
+// everything has where none falls.
+int Script::voxelLight(NoxVM *vm, int argc) {
+    Color dark = colorArg(vm, 2, argc).value_or(kBlack);
+    if (nox_has_error(vm)) return 0;
+    Field *channels[3] = {nullptr, nullptr, nullptr};
+    const char *names[3] = {"red", "green", "blue"};
+    if (nox_is_map(vm, 1)) {
+        for (int i = 0; i < 3; i++) {
+            nox_get_field(vm, 1, names[i]);
+            channels[i] = toField(vm, -1);
+            nox_pop(vm, 1);
+        }
+    }
+    if (channels[0] == nullptr || channels[1] == nullptr || channels[2] == nullptr) {
+        return nox_error_kind(vm, "argument", "argument 1 is not a light that rl.light gave");
+    }
+    Scene &scene = of(vm).scene_;
+    scene.lightX = scene.lightY = 0;
+    scene.lightWidth = channels[0]->width();
+    scene.lightHeight = channels[0]->height();
+    scene.light.assign(static_cast<std::size_t>(scene.lightWidth) * scene.lightHeight, {});
+    for (int y = 0; y < scene.lightHeight; y++) {
+        for (int x = 0; x < scene.lightWidth; x++) {
+            // Many lights add up to more than full: the brighter, the less more
+            // of it tells, and its hue stays.
+            double value[3];
+            for (int i = 0; i < 3; i++) value[i] = channels[i]->inside(x, y) ? std::max(0.0, channels[i]->at(x, y)) : 0;
+            double most = std::max({value[0], value[1], value[2], 0.001});
+            double part = kBrightest * (1 - std::exp(-most * 1.4)) / most;
+            const double least[3] = {dark.r / 255.0, dark.g / 255.0, dark.b / 255.0};
+            for (std::size_t i = 0; i < 3; i++) {
+                scene.light[static_cast<std::size_t>(y) * scene.lightWidth + x][i] = static_cast<float>(least[i] + value[i] * part);
+            }
+        }
+    }
+    scene.changes++;
+    return 0;
+}
+
+// voxel.show(left, top, width, height, x, y, wide): the picture is in this
+// part of the grid until it is cleared or drawn over, the cell x, y of the
+// level in its middle and a cell of the level `wide` cells of the grid wide.
+int Script::voxelShow(NoxVM *vm, int) {
+    static constexpr int kFar = 1 << 20;
+    int left = within(vm, 1, 1000);
+    int top = within(vm, 2, 1000);
+    int width = within(vm, 3, 1000);
+    int height = within(vm, 4, 1000);
+    int x = within(vm, 5, kFar);
+    int y = within(vm, 6, kFar);
+    double zoom = nox_check_number(vm, 7);
+    if (nox_has_error(vm)) return 0;
+    if (!(zoom > 0 && zoom <= 1000)) return nox_error_kind(vm, "argument", "a cell of the level is wider than nothing");
+    Script &script = of(vm);
+    Scene &scene = script.scene_;
+    if (x != scene.eyeX || y != scene.eyeY) scene.changes++;
+    scene.left = left;
+    scene.top = top;
+    scene.width = std::max(0, width);
+    scene.height = std::max(0, height);
+    scene.eyeX = x;
+    scene.eyeY = y;
+    scene.zoom = zoom;
+    scene.marks.clear();
+    script.grid_.open(left, top, width, height);
+    return 0;
+}
+
+// voxel.shown(x, y): the cell of the grid a cell of the level shows on, as
+// [column, row], and voxel.under(column, row): the cell of the level under a
+// cell of the grid, as [x, y]; nil outside the picture.
+int Script::voxelShown(NoxVM *vm, int) {
+    int x = nox_check_integer(vm, 1);
+    int y = nox_check_integer(vm, 2);
+    if (nox_has_error(vm)) return 0;
+    return pushCell(vm, of(vm).scene_.shown(x, y));
+}
+
+int Script::voxelUnder(NoxVM *vm, int) {
+    int column = nox_check_integer(vm, 1);
+    int row = nox_check_integer(vm, 2);
+    if (nox_has_error(vm)) return 0;
+    return pushCell(vm, of(vm).scene_.under(column, row));
+}
+
+void Script::openVoxel() {
+    static const NoxFunction functions[] = {
+        {"model", voxelModel, 1, 1},
+        {"clear", voxelClear, 0, 0},
+        {"put", voxelPut, 3, 7},
+        {"mark", voxelMark, 3, 3},
+        {"light", voxelLight, 1, 2},
+        {"show", voxelShow, 7, 7},
+        {"shown", voxelShown, 2, 2},
+        {"under", voxelUnder, 2, 2},
+        {nullptr, nullptr, 0, 0},
+    };
+    nox_new_library(vm_, "voxel", functions);
+    nox_register_module(vm_, "voxel");
+    // The scripts begin anew, and so do their models.
+    models_.clear();
+    std::uint64_t changes = scene_.changes + 1;
+    std::uint64_t set = scene_.set + 1;
+    scene_ = Scene{};
+    scene_.changes = changes;
+    scene_.set = set;
+}
+
+}  // namespace lucerna
