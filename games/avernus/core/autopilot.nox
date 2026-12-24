@@ -597,7 +597,7 @@ fun swim(auto, game, cost) {
   // Someone stands in the way out: it strikes at whoever is beside it
   // (and in reach: not under the water).
   for monster in game.monsters {
-    if monster->alive() and not monster.submerged and rl.steps(hero.x, hero.y, monster.x, monster.y) <= 1 {
+    if monster->alive() and not monster.submerged and beside(game.level, hero, monster) {
       return actions.Walk(monster.x - hero.x, monster.y - hero.y);
     }
   }

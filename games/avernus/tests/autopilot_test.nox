@@ -253,3 +253,58 @@ fun testItLeavesAPlaceItCannotSearch() {
     assert(goal in auto.here.spots, "it does not remember the place as searched");
   }
 }
+
+// A room of floor, walled in, with nothing in it but the hero.
+fun bare() {
+  var game = play.unwatched(5, nil);
+  var hero = game.hero;
+  for at in level.around(hero.x, hero.y, 5) { game.level->setTile(at[0], at[1], if rl.steps(hero.x, hero.y, at[0], at[1]) == 5 { level.WALL } else { level.FLOOR }); }
+  game.monsters = [];
+  game.items = [];
+  return game;
+}
+
+// In deep water with its way out taken, it strikes at whom it reaches, and
+// not at one around a corner: a blow no one can strike takes no turn, and
+// it would try that for ever.
+fun testItStrikesNoOneAroundACornerInTheWater() {
+  var game = bare();
+  var hero = game.hero;
+  var map = game.level;
+  for at in level.around(hero.x, hero.y, 4) { map->setTile(at[0], at[1], level.WALL); }
+  for x in [0, 1] { map->setTile(hero.x + x, hero.y, level.DEEP); }
+  map->setTile(hero.x + 1, hero.y + 1, level.FLOOR);
+  for at in [[1, 1], [1, 0]] {
+    var troll = monsters.Monster(monsters.BREEDS.troll, hero.x + at[0], hero.y + at[1]);
+    troll.pack = [troll];
+    troll.asleep = true;
+    game->add(troll);
+  }
+  game->look();
+  var turns = hero.turns;
+  for i in range(20) {
+    if hero.pilot == nil { game->auto(); }
+    game->step(10, true);
+  }
+  assert(hero.turns > turns + 3, "it stands in the water for ever: %(hero.turns - turns) turns");
+}
+
+// A monster that carries goes round the corner to a chest it is beside.
+fun testAMonsterGoesRoundACornerToAChest() {
+  var game = bare();
+  var map = game.level;
+  var x = game.hero.x;
+  var y = game.hero.y;
+  map->setTile(x + 1, y, level.WALL);
+  map->setTile(x + 1, y + 1, level.CHEST);
+  map.chests = [[x + 1, y + 1]];
+  var goblin = monsters.Monster(monsters.BREEDS.goblin, x, y);
+  game.hero.x = x - 4;
+  game.hero.y = y - 4;
+  game->look();
+  var step = goblin->seek(game);
+  assert(step != nil and step.dx == 0 and step.dy == 1, "it goes for a chest behind a corner: %(if step == nil { "not" } else { [step.dx, step.dy] })");
+  goblin.y += 1;
+  step = goblin->seek(game);
+  assert(step != nil and step.dx == 1 and step.dy == 0, "it does not open the chest beside it");
+}
