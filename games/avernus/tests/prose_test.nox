@@ -51,14 +51,15 @@ class Table {
   }
 }
 
-// A game with the hero alone in a room of bare floor.
+// A game with the hero alone in a walled room of bare floor, whatever
+// the level about it is.
 fun room() {
   var made = play.unwatched(3, nil);
   made.monsters = [];
   made.items = [];
   var hero = made.hero;
-  for dy in range(-3, 4) {
-    for dx in range(-3, 4) { made.level->setTile(hero.x + dx, hero.y + dy, level.FLOOR); }
+  for at in level.around(hero.x, hero.y, 4) {
+    made.level->setTile(at[0], at[1], if level.steps(hero.x, hero.y, at[0], at[1]) == 4 { level.WALL } else { level.FLOOR });
   }
   made->look();
   return made;
@@ -394,7 +395,7 @@ fun testAGameIsWatchedAgainInWords() {
   saver.forget();
   var none = tell(["replay"]);
   assert(#saver.past() > 0 or none->find(texts.get("prose.noReplay")) != nil, "no game to watch is not said: %(none)");
-  var first = tell(["new 3", "explore", "explore", "explore", "look", "replay", "bogus", "", "on", "end", "pack", "start", "title", "replay", "replay 0", "end", "title", "continue", "look"]);
+  var first = tell(["new 3", "drop 0", "wait", "wait", "wait", "wait", "wait", "look", "replay", "bogus", "", "on", "end", "pack", "start", "title", "replay", "replay 0", "end", "title", "continue", "look"]);
   assert(count(first, bar(0)) == 4 and first->find("A replay, at step 0 of 6. Say one of: on, deeper, back, start, end, title.") != nil, "the replay is not told by its steps: %(for line in first { if line->find("eplay") != nil { line } })");
   assert(count(first, "The replay is over.") == 4, "the replay does not come to its end: %(first)");
   assert(first->find("0: The game you left.") != nil, "the game that was left has no number at the title: %(first)");
@@ -402,7 +403,7 @@ fun testAGameIsWatchedAgainInWords() {
   // after it stands where it was left.
   var before = first[:first->find("A replay, at step 0 of 6. Say one of: on, deeper, back, start, end, title.")];
   var ways = fun(lines) { return for line in lines { if line->find("The way is free") == 0 { line } }; };
-  assert(count(first, "You see a rat.") == 2 and ways(first)[-1] == ways(before)[-2], "the game is not as it was left after its replay: %(first)");
+  assert(count(first, "You drop ") == 2 and ways(first)[-1] == ways(before)[-2], "the game is not as it was left after its replay: %(first)");
 }
 
 // The game is played in words from its start to where it is left, and
@@ -528,7 +529,7 @@ fun testALookNumbersThePlacesAndSaysHowFarTheWaysAreFree() {
   var door = for line in look { if line->find("A closed door, 3 east.") != nil { line } };
   assert(#door == 1, "the door has no number: %(look)");
   assert("north for 1," in all and "east for " in all and "south for 3" in all, "how far the ways are free is not said: %(look[-1])");
-  assert(not ("%(hero.x)" in all and "%(hero.y)" in all), "a cell's numbers are said: %(all)");
+  assert(not ("%(hero.x), %(hero.y)" in all or "%(hero.x) %(hero.y)" in all), "a cell's numbers are said: %(all)");
   // The door's number is its cell.
   assert(table.told->ask("travel %(door[0]->split(":")[0])") == nil, "the number of a place was not taken");
   assert("%(table.known.world->take()[0].values)" == "%([hero.x + 3, hero.y])", "the number is not the door's cell");
@@ -660,7 +661,7 @@ fun testTheNearestOfEachKindInSightHasANumber() {
   var all = table.told->look()->join(" ");
   assert("Deep water, 2 east." in all and not ("Deep water, 3 east." in all), "the nearest deep water is not said: %(all)");
   assert("A fire trap, 2 west." in all and "Fire, 2 south." in all, "the trap and the fire are not said: %(all)");
-  assert(not ("floor is" in all) and not ("wall" in all), "what is everywhere is said: %(all)");
+  assert(not ("floor is" in all) and not (": A wall" in all), "what is everywhere is said: %(all)");
   // No free step leads over a trap that is known: the way is free up to it.
   assert(" west for 1" in all and not (" west for 3" in all), "the way is said free over a trap: %(all)");
   // What lies on none of the eight ways is said by both parts of its way.

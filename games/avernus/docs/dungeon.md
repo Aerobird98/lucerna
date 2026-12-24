@@ -14,7 +14,7 @@
   Two are kept ready, and only those can be made; some work by themselves when a blow lands.
 - **Nothing stuck in its place**: a thing in use that is thrown or put down comes off first, and arrows used again leave the quiver.
   A third ring or a third move asks which of the two it goes in place of.
-- **Conditions** that last some turns, many with an opposite that ends them (haste and slowness, bravery and fear).
+- **Conditions** that last some turns, many with an opposite that ends them (haste and slowness, bravery and fear, strength and weakness).
 - **Terrain** that spreads: gas that drifts and burns, fire that eats grass, water to swim in that sweeps things away, chasms to fall down.
 - **Light and dark**: torches, the hero's lamp, dark rooms, and monsters that see farther in the dark than the hero does.
 - **Machines**: vaults with a key to find, altars, cages and traps.

@@ -638,3 +638,21 @@ fun testAThrownThingIsHeard() {
   assert(awake.goal != nil and awake.goal[0] == hero.x + 3 and awake.goal[1] == hero.y, "no one goes to look");
   assert(awake->unguarded(), "one that goes to look is on its guard");
 }
+
+// A condition ends one it is against, and is spent in it: bravery ends
+// fear and confusion, strength for a while weakness.
+fun testWhatConditionsEnd() {
+  var hero = play.unwatched(5, nil).hero;
+  var strong = hero.strength;
+  var sure = hero.accuracy;
+  for pair in [["frightened", "brave"], ["confused", "brave"], ["weakened", "strengthened"]] {
+    stats.afflict(hero, pair[0], 5);
+    assert(stats.afflict(hero, pair[1], 5) == pair[0], "%(pair[1]) does not end %(pair[0])");
+    assert(#hero.conditions == 0, "one of the two is left");
+  }
+  stats.afflict(hero, "strengthened", 5);
+  assert(hero.strength == strong + 2, "the strengthened are no stronger");
+  stats.cure(hero, "strengthened");
+  stats.afflict(hero, "brave", 5);
+  assert(hero.accuracy > sure, "the brave have no surer hand");
+}

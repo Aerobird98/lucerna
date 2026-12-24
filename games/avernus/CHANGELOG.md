@@ -4,6 +4,12 @@ What changed in Avernus in each version of Lucerna, newest first.
 The game has the engine's version ([CONTRIBUTING.md](../../CONTRIBUTING.md#version-numbers)).
 What changed up to 0.199.0 is in [Lucerna's changelog](../../CHANGELOG.md).
 
+## 0.203.0 (2026-12-24)
+
+- A potion of might strengthens whoever drinks it for a while, and weakness and it end each other.
+- Bravery ends confusion too, and makes the hand surer.
+- The ring of curiosity, which did nothing for a player, is gone.
+
 ## 0.202.0 (2026-12-24)
 
 - A blow at one asleep, wandering or held always lands and does three times the damage.
