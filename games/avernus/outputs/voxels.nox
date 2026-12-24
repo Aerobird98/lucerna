@@ -198,7 +198,10 @@ fun thing(world, one) {
   var form = poses.posed(one);
   // (One that cannot move does not breathe either.)
   var still = if has(one, "paralysed") { 0 } else { form[1] };
-  voxel.put(form[0], at[0], at[1], rise, turn, light(one, at[2]), if one.kind == "hero" { 0 } else { one.x * 5 + one.y * 3 }, still);
+  var look = light(one, at[2]);
+  voxel.put(form[0], at[0], at[1], rise, turn, look, if one.kind == "hero" { 0 } else { one.x * 5 + one.y * 3 }, still);
+  // (The hero alone is seen in what it has on: a breed looks as it is.)
+  for key in one.gear or [] { voxel.put(forms.gear(key, form[2]), at[0], at[1], rise, turn, look, 0, still); }
   if one.seen == false { return; }
   if has(one, "burning") { voxel.put(forms.fire(one.x, one.y), at[0], at[1], rise, 0, "lit", one.x + one.y); }
   // What it is under for a while it wears.

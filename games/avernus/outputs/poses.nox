@@ -69,13 +69,13 @@ fun goes(time) {
   }
   return changed;
 }
-// The model of a figure and the tick it is held at: of what it does, or
-// as it stands, with none.
+// The model of a figure, the tick it is held at (of what it does, or as it
+// stands, with none) and what that is.
 fun posed(one) {
   var act = doing[named(one)];
-  if act == nil { return [forms.figure(forms.looksOf(one), if one.asleep == true { "asleep" } else { "idle" }), nil]; }
-  var model = forms.figure(forms.looksOf(one), act.what);
-  return [model, (act.first + act.pose) % voxel.ticks(model)];
+  var what = if act != nil { act.what } else if one.asleep == true { "asleep" } else { "idle" };
+  var model = forms.figure(forms.looksOf(one), what);
+  return [model, if act == nil { nil } else { (act.first + act.pose) % voxel.ticks(model) }, what];
 }
 
 // Another world, with others in it.

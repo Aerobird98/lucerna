@@ -2,6 +2,7 @@
 // thing added to the content with none fails here. All that is missing is
 // told at once, for whoever makes the models.
 import screen;
+import voxel;
 import inputs.bindings;
 import play.pointing;
 import play.screens;
@@ -84,6 +85,13 @@ fun testEveryWallAndBridgeHasAModel() {
 fun testEveryBreedHasAModel() {
   for what in ["idle", "move", "strike", "asleep"] { every("breed (%(what))", monsters.BREEDS->keys(), fun(key) { forms.figure(key, what); }); }
   for what in ["idle", "move", "strike"] { forms.figure("hero", what); }
+}
+
+// Whatever the hero can wear or hold is seen on it, in all it does.
+fun testAllGearHasAModel() {
+  for what in ["idle", "move", "strike"] {
+    every("gear (%(what))", for key, kind in items.KINDS { if kind.category in ["weapon", "armour"] and kind.shoots == nil { key } }, fun(key) { assert(voxel.ticks(forms.gear(key, what)) <= voxel.ticks(forms.figure("hero", what))); });
+  }
 }
 
 fun testEveryGasHasAModel() {

@@ -49,6 +49,7 @@ A model is a file under the name of its thing, so a new thing brings a file and 
 - what flies, bursts, howls or is noticed shows as models for a moment (`outputs/happens.nox`, kept in the air by `outputs/passing.nox`);
 - the turns wait as long as the signs of the tile view would show, so a game goes the same in both;
 - whoever has a condition for a while wears it about the head, the body or the feet (`WORN` of `outputs/forms.nox`);
+- the hero is seen in what it wears and with what it holds (`voxels/gear/`, laid over its figure in every pose);
 - a condition of the skin colours it (`SKIN`);
 - what hides whoever is on it is cut low, by `LOW` of `outputs/forms.nox`: a door, a chair, a barrel, a cage;
 - one too big for that (`BROAD`) shoves the chair into a corner, and presses the barrel apart;

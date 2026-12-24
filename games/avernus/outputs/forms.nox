@@ -103,6 +103,9 @@ fun sided(kind, open, x, y) {
 // Someone by its breed or "hero", and what it does: "idle", "move",
 // "strike", or "asleep".
 fun figure(key, what) { return model("creatures/%(key)-%(what)"); }
+// What the hero wears or holds, by its key, laid over its figure as it does
+// `what`.
+fun gear(key, what) { return model("gear/%(key)-%(what)"); }
 fun fire(x, y) { return model("air/fire%(pick(x, y, 2))"); }
 fun blood(x, y) { return model("air/blood%(pick(x, y, 4))"); }
 // What flies off someone or something: "blood", the key of a breed that has
@@ -157,4 +160,4 @@ fun skin(key) { return key in SKIN; }
 // A gas is as many clouds as there is of it.
 fun gas(key, volume) { return model("air/%(key)%(if volume <= 3 { 1 } else if volume <= 6 { 2 } else { 3 })"); }
 
-return [kin = kin, grounded = grounded, grows = grows, tile = tile, edge = edge, sided = sided, figure = figure, fire = fire, blood = blood, spray = spray, rise = rise, size = size, low = low, gas = gas, kind = kind, flight = flight, air = air, top = top, worn = worn, wears = wears, skin = skin, looksOf = looksOf];
+return [kin = kin, grounded = grounded, grows = grows, tile = tile, edge = edge, sided = sided, figure = figure, fire = fire, blood = blood, spray = spray, rise = rise, size = size, low = low, gas = gas, kind = kind, flight = flight, air = air, top = top, worn = worn, wears = wears, skin = skin, looksOf = looksOf, gear = gear];
