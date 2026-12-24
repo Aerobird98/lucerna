@@ -78,6 +78,8 @@ def LEADPODS = 51;      // a pod of it: those about grow heavy for a while.
 //   light: how far the light it gives shines (lights.nox has its colour).
 //   ash: it burns, and this is the tile it leaves; stout: how much less
 //     readily it catches (1 if left out).
+//   refuses: what one who would step on it is told, if anything but that
+//     there is a wall in the way (actions.Walk).
 // The Type Object pattern and the Flyweight pattern: the grid holds a tile's number,
 // this table everything it is.
 def TILES = [
@@ -94,10 +96,10 @@ def TILES = [
   (LOCKED) = [key = "locked", solid = true, blocked = true],
   (ALTAR) = [key = "altar"],
   (CAGE) = [key = "cage"],
-  (BARRICADE) = [key = "barricade", solid = true, blocked = true, ash = FLOOR],
+  (BARRICADE) = [key = "barricade", refuses = "message.walk.barricade", solid = true, blocked = true, ash = FLOOR],
   (WATER) = [key = "water"],
-  (DEEP) = [key = "deep", blocked = true],
-  (CHASM) = [key = "chasm", blocked = true],
+  (DEEP) = [key = "deep", refuses = "message.walk.deep", blocked = true],
+  (CHASM) = [key = "chasm", refuses = "message.walk.chasm", blocked = true],
   (BRIDGE) = [key = "bridge", ash = CHASM],
   (TRAP) = [key = "trap", shunned = true],
   (BARREL) = [key = "barrel", blocked = true, ash = FLOOR, stout = 0.3],
@@ -105,9 +107,9 @@ def TILES = [
   (WEB) = [key = "web", run = true, ash = FLOOR],
   (CHEST) = [key = "chest", blocked = true],
   (LOCKED_CHEST) = [key = "lockedChest", blocked = true],
-  (OPEN_CHEST) = [key = "openChest", blocked = true],
-  (STATUE) = [key = "statue", blocked = true],
-  (TABLE) = [key = "table", blocked = true, ash = FLOOR, stout = 0.3],
+  (OPEN_CHEST) = [key = "openChest", refuses = "message.walk.chest", blocked = true],
+  (STATUE) = [key = "statue", refuses = "message.walk.statue", blocked = true],
+  (TABLE) = [key = "table", refuses = "message.walk.table", blocked = true, ash = FLOOR, stout = 0.3],
   (CHAIR) = [key = "chair", run = true, ash = FLOOR, stout = 0.3],
   (STONES) = [key = "stones", run = true, awash = true],
   (BLOODWORT) = [key = "bloodwort", blocked = true, ash = FLOOR],
@@ -120,7 +122,7 @@ def TILES = [
   (PUFFPODS) = [key = "puffpods", shunned = true, ash = FLOOR],
   (HEMLOCK) = [key = "hemlock", blocked = true, ash = FLOOR],
   (HEMPODS) = [key = "hempods", shunned = true, ash = FLOOR],
-  (SHRUB) = [key = "shrub", blocked = true, ash = FLOOR],
+  (SHRUB) = [key = "shrub", refuses = "message.walk.shrub", blocked = true, ash = FLOOR],
   (SHADEWORT) = [key = "shadewort", blocked = true, ash = FLOOR],
   (SHADEPODS) = [key = "shadepods", shunned = true, ash = FLOOR],
   (GLOWCAP) = [key = "glowcap", blocked = true, ash = FLOOR],
@@ -352,6 +354,15 @@ fun steps(x0, y0, x1, y1) { return math.max(math.abs(x1 - x0), math.abs(y1 - y0)
 // A random cell of a room.
 fun within(dice, room) { return [dice->int(room.x, room.x + room.width - 1), dice->int(room.y, room.y + room.height - 1)]; }
 
+// A cost of walking with a price of its own on some cells: a copy, or the
+// very same when there are none, as there mostly are.
+fun priced(cost, cells, price) {
+  if #cells == 0 { return cost; }
+  var own = cost->copy();
+  for cell in cells { own->set(cell[0], cell[1], price); }
+  return own;
+}
+
 // The cells around one, row by row, out to `reach` steps; the cell
 // itself among them.
 fun around(x, y, reach) {
@@ -371,6 +382,17 @@ fun blocked(tile) { return tile != nil and TILES[tile].blocked == true; }
 // the feet but the floor's own colour.
 fun holds(tile) { return TILES[tile].run == true and TILES[tile].awash != true; }
 fun walked(tile) { return if blocked(tile) { 0 } else if TILES[tile].shunned { SHUNNED } else { 1 }; }
+
+// The rooms drawn by hand that a level of a depth may have.
+fun plansFor(depth, last) {
+  var plans = [];
+  for plan in rooms.PLANS {
+    if plan.depth != nil and (depth < plan.depth[0] or depth > plan.depth[1]) { continue; }
+    if last and plan.last == false { continue; }
+    plans->push(plan);
+  }
+  return plans;
+}
 
 class Level {
   var depth, width, height;
@@ -409,47 +431,37 @@ class Level {
   var version = 0;    // Goes up with every change of a tile,
   var walking = 0;    // and this one when the cost of walking changes.
 
-  // last: no level below this one. mood: a key of MOODS.
+  // Made stage by stage, each a method below. last: no level below this
+  // one. mood: a key of MOODS.
   fun init(self, depth, width, height, dice, last, mood) {
     self.depth = depth;
-    self.mood = mood;
-    var like = MOODS[mood];
     self.width = width;
     self.height = height;
-    // Tries at a room in proportion to the area, so any size is as full,
-    // and enough of them that rooms take most of the level; rooms a
-    // little bigger than the default, some of them caves and some drawn
-    // by hand; and a door for a loop wherever the way round is long.
-    var plans = [];
-    for plan in rooms.PLANS {
-      if plan.depth != nil and (depth < plan.depth[0] or depth > plan.depth[1]) { continue; }
-      if last and plan.last == false { continue; }
-      plans->push(plan);
-    }
+    self.mood = mood;
+    var like = MOODS[mood];
+    var plans = plansFor(depth, last);
+    self->dig(dice, like, plans);
+    self->survey();
+    if like.doors != nil { self->hang(dice, like.doors); }
+    self->draw(plans);
+    self->join(dice);
+    self->flood(dice, like, last);
+    self->hide(dice);
+  }
+
+  // The rock dug out: rooms and corridors, or one cave from end to end.
+  // Tries at a room in proportion to the area, so any size is as full,
+  // and enough of them that rooms take most of the level; rooms a
+  // little bigger than the default, some of them caves and some drawn
+  // by hand; and a door for a loop wherever the way round is long.
+  fun dig(self, dice, like, plans) {
+    var width = self.width;
+    var height = self.height;
     var rock = "#";
     for mark, meaning in MARKS {
       if blocked(meaning.tile) { rock ..= mark; }
     }
-    // The quarters, side by side, each in a style of its own.
-    var parts = [];
-    if like.cavern == nil {
-      var count = dice->int(rules.levels.quarters[0], rules.levels.quarters[1]);
-      var from = 0;
-      var before = nil;
-      for n in range(count) {
-        // (Cut at an even column, a little off where an even share ends.)
-        var to = if n == count - 1 { width } else { (width * (n + 1) \ count + dice->int(-rules.levels.cut, rules.levels.cut)) \ 2 * 2 };
-        var shares = [=];
-        for key, style in STYLES {
-          if key != before { shares[key] = style.frequency * (if like.styles != nil and like.styles[key] != nil { like.styles[key] } else { 1 }); }
-        }
-        before = dice->weighted(shares);
-        var style = STYLES[before];
-        self.quarters->push([from, to - from, before]);
-        parts->push([x = from, y = 0, width = to - from, height = height, roomSize = style.roomSize, winding = style.winding, caves = style.caves, planned = style.planned, group = before]);
-        from = to;
-      }
-    }
+    var parts = if like.cavern == nil { self->divide(dice, like) } else { [] };
     // (A level that is one cave has no rooms but its chambers.)
     var made = if like.cavern != nil { rl.cavern(width, height, dice, like.cavern) } else { rl.dungeon(width, height, dice, [
       roomTries = width * height \ rules.levels.roomTries, roomSize = rules.levels.roomSize, caves = if like.caves != nil { like.caves } else { CAVES }, plans = plans, planned = PLANNED, solid = rock,
@@ -460,6 +472,35 @@ class Level {
     for room in self.rooms {
       if room.quarter != nil { room.style = self.quarters[room.quarter][2]; }
     }
+  }
+
+  // The quarters, side by side, each in a style of its own: gives what
+  // rl.dungeon is to know of each.
+  fun divide(self, dice, like) {
+    var parts = [];
+    var count = dice->int(rules.levels.quarters[0], rules.levels.quarters[1]);
+    var from = 0;
+    var before = nil;
+    for n in range(count) {
+      // (Cut at an even column, a little off where an even share ends.)
+      var to = if n == count - 1 { self.width } else { (self.width * (n + 1) \ count + dice->int(-rules.levels.cut, rules.levels.cut)) \ 2 * 2 };
+      var shares = [=];
+      for key, style in STYLES {
+        if key != before { shares[key] = style.frequency * (if like.styles != nil and like.styles[key] != nil { like.styles[key] } else { 1 }); }
+      }
+      before = dice->weighted(shares);
+      var style = STYLES[before];
+      self.quarters->push([from, to - from, before]);
+      parts->push([x = from, y = 0, width = to - from, height = self.height, roomSize = style.roomSize, winding = style.winding, caves = style.caves, planned = style.planned, group = before]);
+      from = to;
+    }
+    return parts;
+  }
+
+  // The fields of the level, as the dug tiles have them.
+  fun survey(self) {
+    var width = self.width;
+    var height = self.height;
     self.cost = rl.field(width, height);
     self.opaque = rl.field(width, height);
     self.remembered = rl.field(width, height);
@@ -481,32 +522,37 @@ class Level {
     for y in range(height) {
       for x in range(width) { self->setTile(x, y, self.tiles->get(x, y)); }
     }
-    // A cave has no doors of its own: some are hung in its narrows, where
-    // one cuts a corner of the cave off, so that there are places to lock.
-    if like.doors != nil {
-      var chokes = rl.chokes(self.cost);
-      var narrows = [];
-      for y in range(1, height - 1) {
-        for x in range(1, width - 1) {
-          var size = chokes->get(x, y);
-          if size < like.doors.size[0] or size > like.doors.size[1] or self.inRoom->get(x, y) == 1 { continue; }
-          var across = self.tiles->get(x - 1, y) == WALL and self.tiles->get(x + 1, y) == WALL and self.tiles->get(x, y - 1) != WALL and self.tiles->get(x, y + 1) != WALL;
-          var along = self.tiles->get(x, y - 1) == WALL and self.tiles->get(x, y + 1) == WALL and self.tiles->get(x - 1, y) != WALL and self.tiles->get(x + 1, y) != WALL;
-          if across or along { narrows->push([x, y]); }
-        }
-      }
-      var hung = [];
-      for cell in dice->shuffle(narrows) {
-        if #hung >= like.doors.most { break; }
-        var near = false;
-        for door in hung {
-          if math.abs(door[0] - cell[0]) < like.doors.apart and math.abs(door[1] - cell[1]) < like.doors.apart { near = true; }
-        }
-        if near { continue; }
-        hung->push(cell);
-        self->setTile(cell[0], cell[1], DOOR);
+  }
+
+  // A cave has no doors of its own: some are hung in its narrows, where
+  // one cuts a corner of the cave off, so that there are places to lock.
+  fun hang(self, dice, doors) {
+    var chokes = rl.chokes(self.cost);
+    var narrows = [];
+    for y in range(1, self.height - 1) {
+      for x in range(1, self.width - 1) {
+        var size = chokes->get(x, y);
+        if size < doors.size[0] or size > doors.size[1] or self.inRoom->get(x, y) == 1 { continue; }
+        var across = self.tiles->get(x - 1, y) == WALL and self.tiles->get(x + 1, y) == WALL and self.tiles->get(x, y - 1) != WALL and self.tiles->get(x, y + 1) != WALL;
+        var along = self.tiles->get(x, y - 1) == WALL and self.tiles->get(x, y + 1) == WALL and self.tiles->get(x - 1, y) != WALL and self.tiles->get(x + 1, y) != WALL;
+        if across or along { narrows->push([x, y]); }
       }
     }
+    var hung = [];
+    for cell in dice->shuffle(narrows) {
+      if #hung >= doors.most { break; }
+      var near = false;
+      for door in hung {
+        if math.abs(door[0] - cell[0]) < doors.apart and math.abs(door[1] - cell[1]) < doors.apart { near = true; }
+      }
+      if near { continue; }
+      hung->push(cell);
+      self->setTile(cell[0], cell[1], DOOR);
+    }
+  }
+
+  // What the rooms drawn by hand have marked on them.
+  fun draw(self, plans) {
     for room in self.rooms {
       if room.shape != "plan" { continue; }
       room.name = plans[room.plan].name;
@@ -518,9 +564,11 @@ class Level {
         if meaning.cache { self.caches->push([mark[0], mark[1]]); }
       }
     }
+  }
 
-    // The hero starts in the middle of a room; the stairs are in the
-    // middle of the room farthest from it.
+  // The hero starts in the middle of a room; the stairs are in the
+  // middle of the room farthest from it.
+  fun join(self, dice) {
     var first = dice->pick(self.rooms);
     self.start = [first.x + first.width \ 2, first.y + first.height \ 2];
     var away = rl.dijkstra(self.cost, [self.start]);
@@ -535,8 +583,11 @@ class Level {
       }
     }
     self->setTile(self.stairs[0], self.stairs[1], STAIRS);
+  }
+
+  // The pools, as the mood of the level has them.
+  fun flood(self, dice, like, last) {
     for name, usual in POOLS {
-      // As the mood of the level has it.
       var pool = usual;
       if like.pools != nil and like.pools[name] != nil {
         pool = [=];
@@ -547,12 +598,14 @@ class Level {
         if (pool.last or not last) and dice->chance(pool.chance) { self->pour(dice, pool); }
       }
     }
+  }
 
-    // Some doors are secret, but never one the way to the stairs needs:
-    // searching finds more of the level, and the autopilot never has to.
+  // Some doors are secret, but never one the way to the stairs needs:
+  // searching finds more of the level, and the autopilot never has to.
+  fun hide(self, dice) {
     var hidden = self.cost->copy();  // The cost for one who knows no secret.
-    for y in range(height) {
-      for x in range(width) {
+    for y in range(self.height) {
+      for x in range(self.width) {
         if self->tile(x, y) != DOOR or not dice->chance(SECRET_CHANCE) { continue; }
         hidden->set(x, y, 0);
         if rl.dijkstra(hidden, [self.start])->get(self.stairs[0], self.stairs[1]) == math.inf {
@@ -565,10 +618,11 @@ class Level {
   }
 
   // Lays a pool over the level where it fits, a few tries; false if
-  // none does. It takes a good part of a room's floor at the least. The inside of the blob goes under, rock and all; at its
-  // border rock stays rock and the floor of a room becomes the rim, so
-  // there is a way round; a corridor crosses it. Doorways, the stairs and
-  // the middle of every room stay dry, and nothing is cut off.
+  // none does. It takes a good part of a room's floor at the least. The
+  // inside of the blob goes under, rock and all; at its border rock stays
+  // rock and the floor of a room becomes the rim, so there is a way
+  // round; a corridor crosses it. Doorways, the stairs and the middle of
+  // every room stay dry, and nothing is cut off.
   fun pour(self, dice, pool) {
     var dry = rl.field(self.width, self.height, 0);
     for room in self.rooms { dry->set(room.x + room.width \ 2, room.y + room.height \ 2, 1); }
@@ -924,7 +978,7 @@ class Level {
 }
 
 return [
-  SIDES = SIDES, STEPS = STEPS, steps = steps, within = within, around = around,
+  SIDES = SIDES, STEPS = STEPS, steps = steps, within = within, priced = priced, around = around,
   WALL = WALL, FLOOR = FLOOR, DOOR = DOOR, OPEN_DOOR = OPEN_DOOR, STAIRS = STAIRS, SECRET_DOOR = SECRET_DOOR,
   TORCH = TORCH, FUNGUS = FUNGUS, GRASS = GRASS, VENT = VENT, LOCKED = LOCKED, ALTAR = ALTAR, CAGE = CAGE, BARRICADE = BARRICADE, WATER = WATER, DEEP = DEEP, CHASM = CHASM, SHRUB = SHRUB, TRAP = TRAP, BARREL = BARREL, BROKEN = BROKEN, CHEST = CHEST, LOCKED_CHEST = LOCKED_CHEST, OPEN_CHEST = OPEN_CHEST, STATUE = STATUE, TABLE = TABLE, STYLES = STYLES,
   solid = solid, blocked = blocked, MARKS = MARKS, MOODS = MOODS, moodFor = moodFor,

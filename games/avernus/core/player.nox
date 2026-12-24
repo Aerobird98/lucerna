@@ -83,7 +83,7 @@ def PILOTS = [
     // Nowhere it knows a way to (or where it stands), or only through
     // gas or fire: it says so.
     if path == nil or #path == 0 {
-      if values[0] != hero.x or values[1] != hero.y { game->say(if way.harm != nil { "message.command.harmWay" } else { "message.command.noWay" }, [=]); }
+      if values[0] != hero.x or values[1] != hero.y { game->say(if way.harm != nil { "message.command.harmWay" } else { "message.command.noWay" }); }
       return false;
     }
     var menace = game->menace();
@@ -105,9 +105,9 @@ def PILOTS = [
     }
     var pilot = autopilot.toStairs(game);
     if pilot == nil {
-      game->say("message.command.noStairs", [=]);
+      game->say("message.command.noStairs");
     } else if pilot == false {
-      game->say("message.command.harmWay", [=]);
+      game->say("message.command.harmWay");
     } else {
       game->autopilot(pilot);
     }
@@ -117,7 +117,7 @@ def PILOTS = [
   fight = fun(game, values) {
     var other = game->actorAt(values[0], values[1]);
     if other == nil or other == game.hero or not game->sees(other) {
-      game->say("message.command.noOne", [=]);
+      game->say("message.command.noOne");
       return false;
     }
     game->fight(other);
@@ -176,7 +176,7 @@ class Played {
     // No pilot takes the hero out over a chasm or deep water that it
     // would come down in before it was across: it stops at the edge.
     if action is actions.Walk and game->strands(hero, action.dx, action.dy) {
-      game->say("message.float.short", [=]);
+      game->say("message.float.short");
       hero.pilot = nil;
       return nil;
     }
@@ -196,8 +196,8 @@ class Hero is stats.Actor {
   // What the hero is called, as it is said (a line: see texts.line), and
   // the word for its blow that lands ("hit"), one that does not ("miss")
   // and one that kills ("kill").
-  fun named(self) { return texts.line("hero.name", [=]); }
-  fun verb(self, how) { return texts.line("hero.%(how)", [=]); }
+  fun named(self) { return texts.line("hero.name"); }
+  fun verb(self, how) { return texts.line("hero.%(how)"); }
   fun ordered(self) { return true; }
   // An order from outside, for its control.
   fun command(self, action) { self.control->give(action); }

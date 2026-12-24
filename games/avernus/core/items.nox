@@ -585,7 +585,7 @@ class Item {
     var known = lore->knows(self.key);
     var its = texts.name(kind);
     // What it looks like to one who does not know it: "an oak", "a pink".
-    var look = texts.line("look.%(lore.looks[self.key])", [=]);
+    var look = texts.line("look.%(lore.looks[self.key])");
     var many = self.count > 1;
     match kind.category {
       "potion" {
@@ -635,29 +635,29 @@ class Item {
     var about = texts.word(kind, "about");
     if kind.category == "key" or kind.category == "ammo" or kind.category == "food" { return about; }
     if kind.category == "potion" or kind.category == "scroll" {
-      if not lore->knows(self.key) { return texts.line("describe.untried", [=]); }
+      if not lore->knows(self.key) { return texts.line("describe.untried"); }
       return about;
     }
     if kind.category == "staff" {
-      return texts.chain([if lore->knows(self.key) { about } else { texts.line("describe.untried", [=]) }, texts.line("describe.staff", [level = self.enchant])]);
+      return texts.chain([if lore->knows(self.key) { about } else { texts.line("describe.untried") }, texts.line("describe.staff", [level = self.enchant])]);
     }
     if kind.category == "wand" {
-      return texts.chain([if lore->knows(self.key) { about } else { texts.line("describe.untried", [=]) }, texts.line("describe.wand", [=])]);
+      return texts.chain([if lore->knows(self.key) { about } else { texts.line("describe.untried") }, texts.line("describe.wand")]);
     }
     if kind.category == "ring" {
-      if not lore->knows(self.key) { return texts.line("describe.unworn", [=]); }
-      if not self.revealed { return texts.chain([about, texts.line("describe.ringHidden", [=])]); }
-      return if self.enchant >= 0 { about } else { texts.chain([about, texts.line("describe.ringCursed", [=])]) };
+      if not lore->knows(self.key) { return texts.line("describe.unworn"); }
+      if not self.revealed { return texts.chain([about, texts.line("describe.ringHidden")]); }
+      return if self.enchant >= 0 { about } else { texts.chain([about, texts.line("describe.ringCursed")]) };
     }
     var said = [about];
     if self.prefix != nil { said->push(texts.word(magic.PREFIXES[self.prefix], "about")); }
     if self.suffix != nil and self.revealed {
       // (What one of slaying or of immunity is about is one breed.)
-      var breed = if self.slays != nil { texts.a(texts.line("monster.%(self.slays).name", [=])) } else { texts.line("describe.oneKind", [=]) };
+      var breed = if self.slays != nil { texts.a(texts.line("monster.%(self.slays).name")) } else { texts.line("describe.oneKind") };
       var does = texts.line("%(magic.SUFFIXES[self.suffix].words).about", [kind = breed]);
       said->push(texts.line("describe.suffix", [suffix = magic.suffixNamed(self), about = does]));
     }
-    if not self.revealed { said->push(texts.line("describe.hidden", [=])); }
+    if not self.revealed { said->push(texts.line("describe.hidden")); }
     said->push(if strength < self.strength {
       texts.line("describe.needsMore", [weight = weightOf(self), strength = self.strength, more = self.strength - strength])
     } else {
@@ -697,8 +697,6 @@ fun against(item, other, lore, strength) {
   return texts.line("describe.held", [name = other->named(lore), least = damage[0], most = damage[1], accuracy = accuracyOf(other, strength)]);
 }
 
-// Whether a thing that casts has something left to cast with: a staff a
-// charge, a wand one of its count; anything else always.
 // The staff an actor forces a bolt out of (the move overcharge): the
 // first it carries that harms, or else the first; nil with none.
 fun staffOf(actor) {
@@ -727,6 +725,8 @@ fun boltOf(item) {
   return own;
 }
 
+// Whether a thing that casts has something left to cast with: a staff a
+// charge, a wand one of its count; anything else always.
 fun charged(item) {
   match item.kind.category {
     "staff" { return item.charges > 0; }
@@ -771,9 +771,10 @@ fun target(actor, scroll) {
 
 // What a sensible actor does with its backpack, if anything: it drinks a
 // potion it knows heals when badly hurt, takes up a better weapon or
-// armour, readies what it can shoot with and something to shoot, puts on a good ring and takes off a cursed one, and reads a
-// scroll of identify when it has something to learn about. The pilot that
-// plays asks this for the hero, and so can a monster.
+// armour, readies what it can shoot with and something to shoot, puts on
+// a good ring and takes off a cursed one, and reads a scroll of identify
+// when it has something to learn about. The pilot that plays asks this
+// for the hero, and so can a monster.
 // Gives the item to use (see target for what on), or nil.
 fun choose(actor) {
   for item in actor.backpack {
@@ -820,8 +821,7 @@ fun choose(actor) {
         // Recharging, when a staff is spent.
         if item.key == "recharging" and actor.lore->knows("recharging") {
           for staff in actor.backpack {
-            if staff.kind.category == "staff" and staff.charges <= 0 { return item; }
-            if staff.kind.category == "wand" and staff.charges <= 0 { return item; }
+            if staff.kind.category in ["staff", "wand"] and staff.charges <= 0 { return item; }
           }
         }
       }
@@ -850,9 +850,6 @@ fun prize(actor, choices) {
   return best;
 }
 
-// What an actor would throw or cast at an enemy, if anything: a potion or
-// scroll it knows does harm, else a weapon made to be thrown, else one it
-// does not hold.
 // What an actor that runs gets away with, if it knows it has such a
 // thing and it has a charge: something that blinks, or else something
 // that hides it in smoke. Gives the item, or nil.
@@ -878,6 +875,9 @@ fun rout(actor) {
   return nil;
 }
 
+// What an actor would throw or cast at an enemy, if anything: a potion or
+// scroll it knows does harm, else a weapon made to be thrown, else one it
+// does not hold.
 fun missile(actor) {
   for item in actor.backpack {
     if item.kind.harmful and actor.lore->knows(item.key) and charged(item) { return item; }
@@ -927,7 +927,7 @@ fun purify(item) {
 // others may carry a suffix, more likely the weaker they are. A ring is
 // cursed (below zero) one time in three. only: the categories to pick
 // from, or nil for any.
-fun random(dice, depth, kinds, only) {
+fun random(dice, depth, kinds, only = nil) {
   // (A kind with a depth is found from that depth on.)
   var fits = fun(kind) { return (only == nil or kind.category in only) and (kind.depth == nil or depth >= kind.depth); };
   var weights = [=];

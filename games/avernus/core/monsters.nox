@@ -268,7 +268,7 @@ class Monster is stats.Actor {
     self.slots = breed.moves[:moves.SLOTS];
     // What its breed is born with it has for good (turns nil), until
     // something puts it out (its `against`, a negation).
-    self.conditions = for key in breed.innate { stats.Condition(key, nil) };
+    self.conditions = for key in breed.innate { stats.Condition(key) };
     stats.refresh(self);
   }
 
@@ -301,7 +301,7 @@ class Monster is stats.Actor {
   fun kind(self) { return texts.name(self->seems()); }
   // The word for its blow that lands ("hit": its breed's own), one that
   // does not ("miss") and one that kills ("kill").
-  fun verb(self, how) { return if how == "hit" { texts.word(self.breed, "verb") } else { texts.line("blow.%(how)", [=]) }; }
+  fun verb(self, how) { return if how == "hit" { texts.word(self.breed, "verb") } else { texts.line("blow.%(how)") }; }
 
   // A blow it lives through wakes its pack and shows them where it came
   // from (stats.Actor.hurt), if it came from anyone.
@@ -323,7 +323,7 @@ class Monster is stats.Actor {
   fun spot(self, game, x, y) {
     for mate in self.pack {
       if mate.asleep { continue; }
-      if mate.target == nil and mate->alive() { game->happen("notices", mate, nil); }
+      if mate.target == nil and mate->alive() { game->happen("notices", mate); }
       mate.target = [x, y];
     }
   }
@@ -511,8 +511,8 @@ class Monster is stats.Actor {
   fun toward(self, x, y) { return actions.Walk(x - self.x, y - self.y); }
 
   fun describe(self) {
-    var state = texts.line("seen.%(self->state())", [=]);
-    var carries = if items.keyOf(self) != nil { texts.line("seen.key", [=]) } else if #self.backpack == 1 { texts.line("seen.item", [=]) } else if #self.backpack > 1 { texts.line("seen.items", [count = #self.backpack]) } else { nil };
+    var state = texts.line("seen.%(self->state())");
+    var carries = if items.keyOf(self) != nil { texts.line("seen.key") } else if #self.backpack == 1 { texts.line("seen.item") } else if #self.backpack > 1 { texts.line("seen.items", [count = #self.backpack]) } else { nil };
     var breed = self->seems();
     var said = [texts.line("seen.monster", [name = texts.name(breed)]), state];
     for condition in self.conditions { said->push(texts.line("seen.condition", [name = texts.name(condition.kind)])); }
@@ -539,7 +539,7 @@ fun kinds(depth, mood, style) {
 
 // Puts a pack of a breed on free cells among [cells] (a list of [x, y]),
 // and returns it. size: [least, most] of them, the breed's own if nil.
-fun spawn(game, breed, cells, asleep, size) {
+fun spawn(game, breed, cells, asleep, size = nil) {
   var dice = game.dice;
   var pack = [];
   if #cells == 0 { return pack; }
@@ -555,7 +555,7 @@ fun spawn(game, breed, cells, asleep, size) {
       // What its breed starts with, ready to shoot (Game.outfit).
       if breed.starts != nil { game->outfit(monster, breed.starts); }
       // Some start with an item of their own.
-      if breed.carries and dice->chance(rules.levels.carries) { game->give(monster, items.random(dice, game.level.depth, BREEDS->keys(), nil)); }
+      if breed.carries and dice->chance(rules.levels.carries) { game->give(monster, items.random(dice, game.level.depth, BREEDS->keys())); }
       monster.asleep = asleep;
       monster.pack = pack;
       pack->push(monster);
@@ -586,7 +586,7 @@ fun populate(game) {
     // A machine that keeps its place to itself has its own, if any.
     if map.claimed->get(room.x + room.width \ 2, room.y + room.height \ 2) != 0 { continue; }
     var cells = map->floorOf(room);
-    spawn(game, breed, cells, dice->chance(breed.asleep), nil);
+    spawn(game, breed, cells, dice->chance(breed.asleep));
   }
   // Deep water wide enough may hide one of those that live in it, the
   // deepest that may be there the likelier.
@@ -601,7 +601,7 @@ fun populate(game) {
   if #dwellers == 0 { return; }
   var breed = dwellers[0];
   for other in dwellers { if other.depth > breed.depth { breed = other; } }
-  spawn(game, breed, deep, false, nil);
+  spawn(game, breed, deep, false);
 }
 
 return [BREEDS = BREEDS, NOISE = NOISE, Monster = Monster, kinds = kinds, spawn = spawn, populate = populate];

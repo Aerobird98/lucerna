@@ -70,7 +70,7 @@ class Session {
       match what {
         nil { return; }
         "acts" { return self->keep(told, about.at); }
-        "cut" { return told->say(if self.playing == WATCHING { "message.game.replayCut" } else { "message.game.cutShort" }, [=]); }
+        "cut" { return told->say(if self.playing == WATCHING { "message.game.replayCut" } else { "message.game.cutShort" }); }
         "level" { self.levelStarts["%(about.depth)"] = told.next; }
       }
       if self.saved and self.playing == OWN { saver.heard(told, what, actor, about); }
@@ -147,7 +147,7 @@ class Session {
     if saved == nil { return self->begin(nil); }
     if saved == false {
       var fresh = self->begin(nil);
-      fresh->say("message.game.otherVersion", [=]);
+      fresh->say("message.game.otherVersion");
       return fresh;
     }
     self->fresh(true);
@@ -171,7 +171,7 @@ class Session {
   fun watchReplay(self) {
     var game = self.game;
     var replay = self->watchFrom(game.seed, game.start, if self.playing == WATCHING { game.replay } else { game.record }, 0);
-    replay->say("message.game.replay", [=]);
+    replay->say("message.game.replay");
     return replay;
   }
 
@@ -182,7 +182,7 @@ class Session {
     if kept == nil { return false; }
     self->fresh(false);
     var replay = self->watchFrom(kept.seed, kept.start, kept.actions, 0);
-    replay->say("message.game.replay", [=]);
+    replay->say("message.game.replay");
     return true;
   }
 
@@ -193,7 +193,7 @@ class Session {
     var kept = saver.saved();
     if kept == nil or kept == false or #kept.actions == 0 { return; }
     var known = old != nil and self.playing == OWN;
-    saver.archive(kept.seed, kept.start, kept.actions, if known { texts.line("message.archive.left", [depth = old.level.depth]) } else { texts.line("message.archive.unfinished", [=]) }, if known { old.hero.turns } else { nil });
+    saver.archive(kept.seed, kept.start, kept.actions, if known { texts.line("message.archive.left", [depth = old.level.depth]) } else { texts.line("message.archive.unfinished") }, if known { old.hero.turns } else { nil });
     saver.left(kept);
     saver.forget();
   }
@@ -350,7 +350,7 @@ class Session {
   fun look(self) { self.game->look(); }
   fun watch(self) { self.game->watch(); }
   // Word to the player that is the interface's own, not the game's.
-  fun say(self, key) { self.game->say(key, [=]); }
+  fun say(self, key) { self.game->say(key); }
   fun voice(self, line) { self.game->voice(line); }
   // Whether the game is the player's to play.
   fun mine(self) {
@@ -438,7 +438,7 @@ class Session {
       if self->replayDone() or game.over or game.won {
         self.playing = OWN;
         game.replay = nil;
-        game->say("message.game.back", [=]);
+        game->say("message.game.back");
         if self.backed {
           self.backed = false;
           return true;

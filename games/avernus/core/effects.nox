@@ -29,13 +29,13 @@ def EFFECTS = [
     }
     if best != nil {
       if not actor->heroic() {
-        game->told(actor, "message.magic.gone", [=]);
+        game->told(actor, "message.magic.gone");
         actor.target = nil;
       }
       var from = [actor.x, actor.y];
       game->shift(actor, best[0], best[1]);
       game->happen("teleported", actor, [from = from]);
-      game->told(actor, "message.magic.appears", [=]);
+      game->told(actor, "message.magic.appears");
     }
   },
   recharging = fun(game, actor, item, target) {
@@ -52,10 +52,10 @@ def EFFECTS = [
         filled += 1;
       }
     }
-    game->told(actor, if filled > 0 { "message.magic.recharge" } else { "message.magic.nothing" }, [=]);
+    game->told(actor, if filled > 0 { "message.magic.recharge" } else { "message.magic.nothing" });
   },
   descent = fun(game, actor, item, target) {
-    game->told(actor, "message.magic.sink", [=]);
+    game->told(actor, "message.magic.sink");
     game->sink(actor);
   },
   enchanting = fun(game, actor, item, target) {
@@ -70,12 +70,12 @@ def EFFECTS = [
   life = fun(game, actor, item, target) {
     actor.maxHp += rules.items.life.gain;
     game->befall(actor, [heal = "all", felt = "message.magic.life"]);
-    game->happen("life", actor, nil);
+    game->happen("life", actor);
   },
   strength = fun(game, actor, item, target) {
     actor.base.strength += 1;
     stats.refresh(actor);
-    game->told(actor, "message.magic.strength", [=]);
+    game->told(actor, "message.magic.strength");
   },
   identify = fun(game, actor, item, target) {
     if target != nil {
@@ -86,7 +86,7 @@ def EFFECTS = [
         var news = not game.lore->knows(target.key);
         game.lore->learn(target.key);
         if news { game->happen("identified", actor, [item = target.key]); }
-        game->cheer("message.identified", [before = before, item = target->named(game.lore)]);
+        game->say("message.identified", [before = before, item = target->named(game.lore)], "good");
       } else {
         game->told(actor, "message.magic.studies", [item = target->named(game.lore)]);
       }
@@ -100,7 +100,7 @@ def EFFECTS = [
       }
       game.level->reveal();
       game->happen("mapped", actor, [cells = for cell in hidden { if game.level->known(cell[0], cell[1]) { cell } }]);
-      game->say("message.magic.map", [=]);
+      game->say("message.magic.map");
     }
   }
 ];

@@ -27,9 +27,9 @@ class OpenDoor {
   fun perform(self, game, actor) {
     var beside = type(self.x) == "number" and type(self.y) == "number" and level.steps(actor.x, actor.y, self.x, self.y) == 1;
     var tile = if beside { game.level->tile(self.x, self.y) } else { nil };
-    if tile != level.DOOR and (tile != level.SECRET_DOOR or actor->heroic()) { return turn.fail(texts.line("message.door.none", [=])); }
+    if tile != level.DOOR and (tile != level.SECRET_DOOR or actor->heroic()) { return turn.fail(texts.line("message.door.none")); }
     game.level->setTile(self.x, self.y, level.OPEN_DOOR);
-    game->happen("door", actor, nil);
+    game->happen("door", actor);
     return turn.succeed();
   }
 }
@@ -41,9 +41,9 @@ class Clear {
   fun init(self, x, y) { self.x = x; self.y = y; }
   fun perform(self, game, actor) {
     game.level->setTile(self.x, self.y, level.FLOOR);
-    game->told(actor, "message.barricade", [=]);
-    game->happen("smash", actor, nil);
-    game->happen("clears", actor, nil);
+    game->told(actor, "message.barricade");
+    game->happen("smash", actor);
+    game->happen("clears", actor);
     return turn.succeed();
   }
 }
@@ -66,7 +66,7 @@ class Open {
   fun init(self, x, y) { self.x = x; self.y = y; }
   fun perform(self, game, actor) {
     if game.level->tile(self.x, self.y) == level.LOCKED_CHEST and items.keyOf(actor) == nil {
-      return turn.fail(texts.line("message.chest.locked", [=]));
+      return turn.fail(texts.line("message.chest.locked"));
     }
     game->open(actor, self.x, self.y);
     return turn.succeed();
@@ -80,13 +80,13 @@ class Unlock {
   fun init(self, x, y) { self.x = x; self.y = y; }
   fun perform(self, game, actor) {
     var key = items.keyOf(actor);
-    if key == nil { return turn.fail(texts.line("message.door.locked", [=])); }
+    if key == nil { return turn.fail(texts.line("message.door.locked")); }
     game->take(actor, key);
     game.level->setTile(self.x, self.y, level.OPEN_DOOR);
     // What is behind is the player's to choose from: an autopilot ends
     // here, but the one that plays, which chooses for itself.
     if actor->heroic() and actor.pilot != nil and not actor.pilot.plays { actor.pilot = nil; }
-    game->told(actor, "message.door.unlock", [=]);
+    game->told(actor, "message.door.unlock");
     game->happen("unlock", actor, [what = "door"]);
     return turn.succeed();
   }
@@ -111,15 +111,12 @@ class Rest {
 class Descend {
   fun command(self, actor) { return ["descend"]; }
   fun perform(self, game, actor) {
-    if game.level->tile(actor.x, actor.y) != level.STAIRS { return turn.fail(texts.line("message.walk.noStairs", [=])); }
+    if game.level->tile(actor.x, actor.y) != level.STAIRS { return turn.fail(texts.line("message.walk.noStairs")); }
     game->descend();
     return turn.succeed();
   }
 }
 
-// A blow by hand at another actor, Brogue style: no experience, no
-// levels. Its numbers are the attacker's; Game.blow strikes it, as it
-// does a thrown or shot thing.
 // Goes under the deep water it is in (Game.dive).
 class Dive {
   fun perform(self, game, actor) {
@@ -128,6 +125,9 @@ class Dive {
   }
 }
 
+// A blow by hand at another actor, Brogue style: no experience, no
+// levels. Its numbers are the attacker's; Game.blow strikes it, as it
+// does a thrown or shot thing.
 class Attack {
   var target;
   var sure = false;  // A blow that cannot miss, as a lunge's.
@@ -150,7 +150,7 @@ class Attack {
 // target is the item a scroll of enchanting works on.
 class Use {
   var item, target;
-  fun init(self, item, target) {
+  fun init(self, item, target = nil) {
     self.item = item;
     self.target = target;
   }
@@ -189,7 +189,7 @@ class Search {
   fun command(self, actor) { return ["search", self.strength]; }
   fun perform(self, game, actor) {
     game.quiet = true;
-    game->happen("search", actor, nil);
+    game->happen("search", actor);
     game->search(rules.senses.search.radius, self.strength);
     return turn.succeed();
   }
@@ -205,6 +205,12 @@ fun wades(game, actor, careful) {
   return actor->swims() or (actor->heroic() and not careful);
 }
 
+// What walking into a tile does in place of the step, for all alike: the
+// action, made with the cell. What is in the way of others is what the
+// tile itself says (level.TILES: refuses).
+def INTO = [(level.DOOR) = OpenDoor, (level.LOCKED) = Unlock, (level.BARREL) = Smash, (level.CHEST) = Open, (level.LOCKED_CHEST) = Open];
+
+// A step, or what comes of one: a stumble, a blow, a door opened, a fall.
 class Walk {
   var dx, dy;
   var stumbled = false;
@@ -214,11 +220,10 @@ class Walk {
   fun perform(self, game, actor) {
     if self.dx == 0 and self.dy == 0 { return turn.instead(Rest()); }
     if actor->heroic() { game.quiet = false; }
-    if items.immobile(actor) { return turn.fail(texts.line("message.walk.burdened", [=])); }
+    if items.immobile(actor) { return turn.fail(texts.line("message.walk.burdened")); }
     // Confused, half the steps go anywhere; so do those of one that
     // flits (a bat).
-    var flits = actor.breed.flits == true;
-    if not self.stumbled and (flits or actor->under("confused")) and game.dice->chance(rules.combat.stumble) {
+    if not self.stumbled and (actor.breed.flits or actor->under("confused")) and game.dice->chance(rules.combat.stumble) {
       var step = game.dice->pick(level.STEPS);
       var stumble = Walk(step[0], step[1]);
       stumble.stumbled = true;
@@ -228,92 +233,90 @@ class Walk {
     var x = actor.x + self.dx;
     var y = actor.y + self.dy;
     var map = game.level;
-    var swims = wades(game, actor, self.careful);
-    // One of deep water keeps to it.
-    if actor.breed.submerges and game->actorAt(x, y) == nil and game.level->tile(x, y) != level.DEEP {
-      return turn.fail(texts.line("message.walk.deep", [=]));
-    }
-    var floats = actor->floats();
     // Into someone is a blow, whatever they stand on or hang over; the
     // ground matters only to one who would step there.
     var other = game->actorAt(x, y);
-    var deep = map->tile(x, y) == level.DEEP;
-    var gap = map->tile(x, y) == level.CHASM;
-    if other == nil {
-      var stalk = level.stalkOf(map->tile(x, y));
-      if stalk != nil { return turn.fail(texts.line("message.walk.herb", [herb = texts.name(stalk)])); }
-      match map->tile(x, y) {
-        level.WALL, nil { return turn.fail(texts.line("message.walk.wall", [=])); }
-        level.SECRET_DOOR {
-          // The hero takes it for a wall; monsters know better.
-          if actor->heroic() { return turn.fail(texts.line("message.walk.wall", [=])); }
-          game->told(actor, "message.door.secret", [=]);
-          return turn.instead(OpenDoor(x, y));
-        }
-        level.DOOR { return turn.instead(OpenDoor(x, y)); }
-        level.LOCKED { return turn.instead(Unlock(x, y)); }
-        level.DEEP {
-          // Whoever swims or floats goes in; no one else does but the hero
-          // by its own will (no autopilot swims).
-          if not swims and not floats { return turn.fail(texts.line("message.walk.deep", [=])); }
-        }
-        level.BARRICADE {
-          if items.breakerOf(actor) != nil { return turn.instead(Clear(x, y)); }
-          return turn.fail(texts.line("message.walk.barricade", [=]));
-        }
-        level.BARREL { return turn.instead(Smash(x, y)); }
-        level.CHEST, level.LOCKED_CHEST { return turn.instead(Open(x, y)); }
-        level.OPEN_CHEST { return turn.fail(texts.line("message.walk.chest", [=])); }
-        level.STATUE { return turn.fail(texts.line("message.walk.statue", [=])); }
-        level.SHRUB { return turn.fail(texts.line("message.walk.shrub", [=])); }
-        level.TABLE { return turn.fail(texts.line("message.walk.table", [=])); }
-        level.CHASM {
-          // No autopilot steps off the edge, but over it while the hero floats.
-          if self.careful and actor->heroic() and not floats { return turn.fail(texts.line("message.walk.chasm", [=])); }
-          // Whoever floats goes on over it.
-          if not floats {
-            actor.x = x;
-            actor.y = y;
-            return turn.instead(Fall());
-          }
-        }
-      }
-      // Nor is there a way onto anything else that is no floor (a torch
-      // on its wall).
-      if not deep and not gap and not map->passable(x, y) { return turn.fail(texts.line("message.walk.wall", [=])); }
-    }
+    var met = if other == nil { self->ground(game, actor, x, y) } else { nil };
+    if met != nil { return met; }
     // No cutting corners, as the paths do not. (A chasm is a way for one
     // that floats, as deep water is for one in it.)
-    var way = if floats { "float" } else if swims or deep { "swim" } else { "walk" };
+    var way = if actor->floats() { "float" } else if wades(game, actor, self.careful) or map->tile(x, y) == level.DEEP { "swim" } else { "walk" };
     if self.dx != 0 and self.dy != 0 and (not map->open(actor.x + self.dx, actor.y, way) or not map->open(actor.x, actor.y + self.dy, way)) {
-      return turn.fail(texts.line("message.walk.corner", [=]));
+      return turn.fail(texts.line("message.walk.corner"));
     }
-    if other != nil {
-      // What is under the water is out of reach: the step is lost on it
-      // (so the world goes on, and it may come up).
-      if other.submerged {
-        if actor->heroic() { game->say("message.walk.stirs", [=]); }
-        return turn.succeed();
+    return if other != nil { self->bump(game, actor, other) } else { self->enter(game, actor, x, y) };
+  }
+
+  // What the ground of a cell makes of a step onto it: something else to
+  // do, or a refusal; nil where the actor may stand.
+  fun ground(self, game, actor, x, y) {
+    var map = game.level;
+    var tile = map->tile(x, y);
+    // One of deep water keeps to it.
+    if actor.breed.submerges and tile != level.DEEP { return turn.fail(texts.line("message.walk.deep")); }
+    var stalk = level.stalkOf(tile);
+    if stalk != nil { return turn.fail(texts.line("message.walk.herb", [herb = texts.name(stalk)])); }
+    if INTO[tile] != nil { return turn.instead(INTO[tile](x, y)); }
+    match tile {
+      level.SECRET_DOOR {
+        // The hero takes it for a wall; monsters know better.
+        if not actor->heroic() {
+          game->told(actor, "message.door.secret");
+          return turn.instead(OpenDoor(x, y));
+        }
       }
-      // Into an enemy is an attack; monsters do not fight each other.
-      if other->heroic() or actor->heroic() { return turn.instead(Attack(other)); }
-      return turn.fail(texts.line("message.walk.something", [=]));
+      level.BARRICADE { if items.breakerOf(actor) != nil { return turn.instead(Clear(x, y)); } }
+      level.DEEP {
+        // Whoever swims or floats goes in; no one else does but the hero
+        // by its own will (no autopilot swims).
+        if actor->floats() or wades(game, actor, self.careful) { return nil; }
+      }
+      level.CHASM {
+        // Whoever floats goes on over it. No autopilot steps off the edge.
+        if actor->floats() { return nil; }
+        if not (self.careful and actor->heroic()) {
+          actor.x = x;
+          actor.y = y;
+          return turn.instead(Fall());
+        }
+      }
     }
-    var dry = map->tile(actor.x, actor.y) != level.DEEP;
+    if tile != level.SECRET_DOOR and map->passable(x, y) { return nil; }
+    var refuses = if tile == nil { nil } else { level.TILES[tile].refuses };
+    return turn.fail(texts.line(refuses or "message.walk.wall"));
+  }
+
+  // Into an enemy is an attack; monsters do not fight each other.
+  fun bump(self, game, actor, other) {
+    // What is under the water is out of reach: the step is lost on it
+    // (so the world goes on, and it may come up).
+    if other.submerged {
+      if actor->heroic() { game->say("message.walk.stirs"); }
+      return turn.succeed();
+    }
+    if other->heroic() or actor->heroic() { return turn.instead(Attack(other)); }
+    return turn.fail(texts.line("message.walk.something"));
+  }
+
+  // Onto the cell, and what waits there.
+  fun enter(self, game, actor, x, y) {
+    var from = game.level->tile(actor.x, actor.y);
+    var tile = game.level->tile(x, y);
+    var floats = actor->floats();
+    var dry = from != level.DEEP;
     actor.x = x;
     actor.y = y;
-    if floats and (deep or gap) {
-      game->happen("hovers", actor, [over = map->tile(x, y)]);
+    if floats and (tile == level.DEEP or tile == level.CHASM) {
+      game->happen("hovers", actor, [over = tile]);
       // Out from the edge, the hero is told where it floats.
-      var over = map->tile(actor.x - self.dx, actor.y - self.dy);
-      if actor->heroic() and over != level.DEEP and over != level.CHASM { game->say(if gap { "message.float.chasm" } else { "message.float.water" }, [=]); }
+      if actor->heroic() and dry and from != level.CHASM { game->say(if tile == level.CHASM { "message.float.chasm" } else { "message.float.water" }); }
     }
-    if deep {
+    if tile == level.DEEP {
       game->swim(actor, dry);
       return turn.succeed();
     }
     // (Out of deep water it splashes as going in: Game.swim.)
-    if not dry and not floats { game->happen("splashes", actor, nil); }
+    if not dry and not floats { game->happen("splashes", actor); }
     // Monsters, as the autopilot, leave what would slow them down.
     if actor.breed.carries { game->pickUp(actor, self.careful or not actor->heroic()); }
     terrain.spring(game, actor);
@@ -345,7 +348,7 @@ def READS = [
     var used = carried(actor, saved[1]);
     if used == nil { return nil; }
     var target = saved[2];
-    if target == nil { return Use(used, nil); }
+    if target == nil { return Use(used); }
     if target[0] == "cell" { return Use(used, [target[1], target[2]]); }
     var other = carried(actor, target[1]);
     return if other != nil { Use(used, other) } else { nil };

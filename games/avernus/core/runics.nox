@@ -1,9 +1,9 @@
 // What runics do, after Brogue (their data is in magic.nox). Two moments
-// call them, for the hero and monsters alike, hit and hurt, and three
+// call them, for the hero and monsters alike, hit and hurt, and two
 // questions: reflects(game, actor), whether something thrown or cast at
-// the actor turns away, breathes(game, actor), whether gas leaves it
-// alone, and dampens(game, actor), whether fire does. A runic shows
-// itself the first time the hero sees it work (game.reveal).
+// the actor turns away, and wards(game, actor, suffix), whether gas or
+// fire leaves it alone. A runic shows itself the first time the hero sees
+// it work (game.reveal).
 import math;
 import core.texts;
 import turn;
@@ -45,18 +45,18 @@ def HITS = [
   speed = fun(game, item, attacker, target) {
     if not game.dice->chance(chance(item, attacker.strength)) { return false; }
     attacker.energy += turn.COST;
-    game->told(attacker, "message.runic.speed", [=]);
+    game->told(attacker, "message.runic.speed");
     return true;
   },
   quietus = fun(game, item, attacker, target) {
     if not game.dice->chance(chance(item, attacker.strength)) { return false; }
-    game->told(target, "message.runic.slay", [=]);
+    game->told(target, "message.runic.slay");
     target->hurt(game, target.hp, attacker);
     return true;
   },
   slaying = fun(game, item, attacker, target) {
     if target.breed.key != item.slays { return false; }
-    game->told(target, "message.runic.slain", [=]);
+    game->told(target, "message.runic.slain");
     target->hurt(game, target.hp, attacker);
     return true;
   },
@@ -72,7 +72,7 @@ def HITS = [
 // of the attacker's weapon, or of what it shot with.
 // with: the weapon the blow was struck with, if not the one in the
 // attacker's hand (a shot); nil for that one.
-fun hit(game, attacker, target, with) {
+fun hit(game, attacker, target, with = nil) {
   var all = runicsOf(attacker, "hit");
   if with != nil { all = if with.suffix != nil and magic.SUFFIXES[with.suffix].runic == "hit" { [with] } else { [] }; }
   for item in all {
@@ -124,7 +124,7 @@ def HURTS = [
     var enchant = math.max(0, item.enchant);
     if enchant <= 0 or level.steps(defender.x, defender.y, attacker.x, attacker.y) > 1 { return nil; }
     attacker->hurt(game, math.max(1, math.round(damage * enchant / rules.items.thorns)), defender);
-    game->told(attacker, "message.runic.reflect", [=]);
+    game->told(attacker, "message.runic.reflect");
     return damage;
   },
   vulnerability = fun(game, item, defender, attacker, damage) { return damage; },  // See exposed.
@@ -175,9 +175,11 @@ fun reflects(game, actor) {
   return false;
 }
 
-fun breathes(game, actor) {
+// Whether a runic an actor wears keeps something from it (suffix:
+// "respiration", gas; "dampening", fire).
+fun wards(game, actor, suffix) {
   for item in runicsOf(actor, "hurt") {
-    if item.suffix == "respiration" {
+    if item.suffix == suffix {
       game->reveal(actor, item);
       return true;
     }
@@ -185,14 +187,4 @@ fun breathes(game, actor) {
   return false;
 }
 
-fun dampens(game, actor) {
-  for item in runicsOf(actor, "hurt") {
-    if item.suffix == "dampening" {
-      game->reveal(actor, item);
-      return true;
-    }
-  }
-  return false;
-}
-
-return [hit = hit, hurt = hurt, exposed = exposed, reflects = reflects, breathes = breathes, dampens = dampens];
+return [hit = hit, hurt = hurt, exposed = exposed, reflects = reflects, wards = wards];

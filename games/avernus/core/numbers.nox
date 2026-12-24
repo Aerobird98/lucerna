@@ -8,7 +8,7 @@ import core.events;
 import core.monsters;
 import core.texts;
 
-fun counted(what, wanted) { return fun(tally) { return events.counted(tally, what, wanted); }; }
+fun counted(what, wanted = nil) { return fun(tally) { return events.counted(tally, what, wanted); }; }
 
 // The monsters the hero killed (its own end by its own hand is none).
 fun kills(tally) { return events.counted(tally, "dies", [by = "hero"]) - events.counted(tally, "dies", [who = "hero", by = "hero"]); }
@@ -28,15 +28,15 @@ def NUMBERS = [
     [key = "meals", of = counted("eat", [who = "hero"])]
   ]],
   [group = "dungeon", rows = [
-    [key = "levels", of = counted("level", nil)],
-    [key = "secrets", brief = true, of = counted("found", nil)],
+    [key = "levels", of = counted("level")],
+    [key = "secrets", brief = true, of = counted("found")],
     [key = "searches", of = counted("search", [who = "hero"])],
     [key = "doors", of = counted("unlock", [who = "hero", what = "door"])],
-    [key = "chests", of = counted("chest", nil)],
-    [key = "barrels", of = counted("barrel", nil)],
+    [key = "chests", of = counted("chest")],
+    [key = "barrels", of = counted("barrel")],
     [key = "pods", of = counted("pod", [side = "hero"])],
     [key = "traps", of = counted("stepped", [side = "hero"])],
-    [key = "deeds", of = counted("deed", nil)]
+    [key = "deeds", of = counted("deed")]
   ]]
 ];
 
@@ -49,20 +49,20 @@ def NUMBERS = [
 // each breed that ever was.
 fun groups(now, all, ended) {
   var read = fun(of, tally) { return if tally == nil { nil } else { of(tally) }; };
-  var games = for key in ["games", "won", "left", "deepest"] { [name = texts.line("numbers.%(key)", [=]), now = nil, all = ended[key] or 0] };
+  var games = for key in ["games", "won", "left", "deepest"] { [name = texts.line("numbers.%(key)"), now = nil, all = ended[key] or 0] };
   var worst = nil;
   for key, cause in ended.causes { if worst == nil or cause.count > worst.count { worst = cause; } }
   if worst != nil { games->push([name = texts.line("numbers.killer", [killer = worst.by, count = worst.count]), now = nil, all = nil]); }
-  var listed = [[title = texts.line("numbers.group.games", [=]), rows = games]];
+  var listed = [[title = texts.line("numbers.group.games"), rows = games]];
   for group in NUMBERS {
-    listed->push([title = texts.line("numbers.group.%(group.group)", [=]), rows = for row in group.rows { [name = texts.line("numbers.%(row.key)", [=]), now = read(row.of, now), all = row.of(all)] }]);
+    listed->push([title = texts.line("numbers.group.%(group.group)"), rows = for row in group.rows { [name = texts.line("numbers.%(row.key)"), now = read(row.of, now), all = row.of(all)] }]);
   }
   var killed = [];
   for key, breed in monsters.BREEDS {
     var of = counted("dies", [who = key, by = "hero"]);
     if of(all) > 0 { killed->push([name = texts.name(breed), now = read(of, now), all = of(all)]); }
   }
-  if #killed > 0 { listed->push([title = texts.line("numbers.group.killed", [=]), rows = killed]); }
+  if #killed > 0 { listed->push([title = texts.line("numbers.group.killed"), rows = killed]); }
   return listed;
 }
 
@@ -80,7 +80,7 @@ fun brief(tally) {
   for group in NUMBERS {
     for row in group.rows {
       var count = row.of(tally);
-      if row.brief and count > 0 { said->push([name = texts.line("numbers.%(row.key)", [=]), count = count]); }
+      if row.brief and count > 0 { said->push([name = texts.line("numbers.%(row.key)"), count = count]); }
     }
   }
   return said;

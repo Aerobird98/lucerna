@@ -28,7 +28,7 @@ fun sideCommands(world) {
   var out = [];
   for command in layout.COMMANDS {
     if not (if layout.arranged().touch { command.hand } else { command.side }) { continue; }
-    out->push([commandLabel(command), widgets.does(command.id), command.icon, commandShort(command), widgets.hinted("map", command.id, nil), false]);
+    out->push([commandLabel(command), widgets.does(command.id), command.icon, commandShort(command), widgets.hinted("map", command.id), false]);
     if command.id != "moves" { continue; }
     var ready = wording.worded(world).facts.moves;
     for place in range(rules.moves.slots) {
@@ -39,7 +39,7 @@ fun sideCommands(world) {
       if one == nil {
         out->push(["", "none", nil, "", ["", nil, nil], true]);
       } else {
-        out->push([one.name, if one.active { widgets.does("move%(place + 1)") } else { "none" }, command.icon, one.name, widgets.hinted("map", "move%(place + 1)", nil), one.wait > 0 or not one.active]);
+        out->push([one.name, if one.active { widgets.does("move%(place + 1)") } else { "none" }, command.icon, one.name, widgets.hinted("map", "move%(place + 1)"), one.wait > 0 or not one.active]);
       }
     }
   }
@@ -59,7 +59,7 @@ fun replayCommands() {
   var out = [];
   for command in REPLAY_COMMANDS {
     var short = if texts.has("replay.%(command[0]).short") { texts.get("replay.%(command[0]).short") } else { nil };
-    if not layout.arranged().touch or short != nil { out->push([texts.get("replay.%(command[0]).label"), widgets.does(command[0]), command[1], short, widgets.hinted("replay", command[0], nil)]); }
+    if not layout.arranged().touch or short != nil { out->push([texts.get("replay.%(command[0]).label"), widgets.does(command[0]), command[1], short, widgets.hinted("replay", command[0])]); }
   }
   return out;
 }

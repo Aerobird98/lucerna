@@ -4,6 +4,26 @@ What changed in Avernus in each version of Lucerna, newest first.
 The game has the engine's version ([CONTRIBUTING.md](../../CONTRIBUTING.md#version-numbers)).
 What changed up to 0.199.0 is in [Lucerna's changelog](../../CHANGELOG.md).
 
+## 0.200.14 (2026-12-23)
+
+- The making of a level, a step, and the gathering of what the hero knows are each in named parts; the play is the same.
+
+## 0.200.13 (2026-12-23)
+
+- What is left out has a default: a text with no values, an event with no actor, a box with no menu.
+
+## 0.200.11 (2026-12-23)
+
+- What a press does, the game in words and a box of lines are each written in parts of their own.
+
+## 0.200.10 (2026-12-23)
+
+- The autopilot that plays has a list of behaviours, and does the first that has something to do.
+
+## 0.200.9 (2026-12-23)
+
+- A bolt is cast step by step: where it goes, what it leaves on its way, whom it strikes, how it bursts or leaps on.
+
 ## 0.200.8 (2026-12-23)
 
 - What a new level is given is in `core/furnish.nox`, apart from entering it.

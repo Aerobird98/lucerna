@@ -66,6 +66,21 @@ int intField(NoxVM *vm, int index, const char *name, int fallback, int min, int 
     return value;
 }
 
+// Its text field [name], if it is there.
+std::optional<std::string> stringField(NoxVM *vm, int index, const char *name) {
+    std::optional<std::string> value;
+    NoxType type = nox_get_field(vm, index, name);
+    if (type == NOX_TYPE_STRING) {
+        size_t length = 0;
+        const char *text = nox_to_string(vm, -1, &length);
+        value.emplace(text, length);
+    } else if (type != NOX_TYPE_NIL) {
+        nox_error_kind(vm, "argument", "%s must be a string", name);
+    }
+    nox_pop(vm, 1);
+    return value;
+}
+
 }  // namespace
 
 // The screen module.
@@ -141,26 +156,20 @@ int Script::screenOpen(NoxVM *vm, int argc) {
         if (nox_has_error(vm)) return 0;
         // A PNG file beside the main script.
         auto picture = [&](const char *option, std::string &out) {
-            NoxType type = nox_get_field(vm, 1, option);
-            if (type == NOX_TYPE_STRING) {
-                size_t length = 0;
-                const char *name = nox_to_string(vm, -1, &length);
-                std::filesystem::path path = script.root_ / std::string(name, length);
-                std::string bytes;
-                if (path.extension() != ".png") {
-                    nox_error_kind(vm, "argument", "%s must be a .png file", option);
-                } else if (!script.read(path, bytes)) {
-                    nox_error_kind(vm, "argument", "no %s file %s", option, path.string().c_str());
-                } else {
-                    // UTF-8, as SDL takes names (path.string() is not on
-                    // Windows).
-                    std::u8string name = path.generic_u8string();
-                    out.assign(reinterpret_cast<const char *>(name.data()), name.size());
-                }
-            } else if (type != NOX_TYPE_NIL) {
-                nox_error_kind(vm, "argument", "%s must be a string", option);
+            std::optional<std::string> name = stringField(vm, 1, option);
+            if (!name) return;
+            std::filesystem::path path = script.root_ / *name;
+            std::string bytes;
+            if (path.extension() != ".png") {
+                nox_error_kind(vm, "argument", "%s must be a .png file", option);
+            } else if (!script.read(path, bytes)) {
+                nox_error_kind(vm, "argument", "no %s file %s", option, path.string().c_str());
+            } else {
+                // UTF-8, as SDL takes names (path.string() is not on
+                // Windows).
+                std::u8string whole = path.generic_u8string();
+                out.assign(reinterpret_cast<const char *>(whole.data()), whole.size());
             }
-            nox_pop(vm, 1);
         };
         picture("font", config.font);
         if (nox_has_error(vm)) return 0;
@@ -173,16 +182,7 @@ int Script::screenOpen(NoxVM *vm, int argc) {
         if (!config.sheet.empty() && (!config.font.empty() || !config.tiles.empty())) {
             return nox_error_kind(vm, "argument", "a sheet has the font and the tiles: give no font or tiles with it");
         }
-        NoxType type = NOX_TYPE_NIL;
-        type = nox_get_field(vm, 1, "title");
-        if (type == NOX_TYPE_STRING) {
-            size_t length = 0;
-            const char *title = nox_to_string(vm, -1, &length);
-            config.title.assign(title, length);
-        } else if (type != NOX_TYPE_NIL) {
-            nox_error_kind(vm, "argument", "title must be a string");
-        }
-        nox_pop(vm, 1);
+        config.title = stringField(vm, 1, "title").value_or(config.title);
         if (nox_has_error(vm)) return 0;
     }
     script.config_ = config;

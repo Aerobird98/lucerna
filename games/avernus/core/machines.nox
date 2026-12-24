@@ -363,7 +363,7 @@ fun place(plan, site, feature, machine) {
     if feature.key != nil and machine.trap != nil { item.trap = #map.machines; }
     // What another machine left on this very spot slides off it.
     var there = game->itemAt(spot[0], spot[1]);
-    if there != nil { game.items = for other in game.items { if other != there { other } }; }
+    if there != nil { game->lift(there); }
     game->lay(item, spot[0], spot[1]);
     if there != nil {
       game->place(there, spot[0], spot[1]);
@@ -473,7 +473,7 @@ fun spring(game, item) {
   if #near == 0 { return; }
   if trap.fire {
     for cell in near { terrain.ignite(game, cell[0], cell[1]); }
-    game->say("message.altar.fire", [=]);
+    game->say("message.altar.fire");
   } else {
     for cell in near { terrain.release(game, trap.gas, cell[0], cell[1], trap.volume / #near); }
     game->say("message.altar.gas", [gas = texts.name(terrain.GASES[trap.gas])]);

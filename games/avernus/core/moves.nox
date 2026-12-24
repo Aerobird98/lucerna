@@ -38,72 +38,55 @@ import core.texts;
 // The Type Object pattern: a move is data, one class per kind of move does it.
 def MOVES = [
   howl = [
-    worth = 0, when = "sees", chance = 0.3, wait = 60, learn = 3,
-
+    worth = 0, when = "sees", chance = 0.3, wait = 60, learn = 3
   ],
   poison = [
-    worth = 3, when = "hit", gives = "poisoned", turns = rules.turns.poisoned, chance = 0.2, learn = 4,
-
+    worth = 3, when = "hit", gives = "poisoned", turns = rules.turns.poisoned, chance = 0.2, learn = 4
   ],
   lunge = [
-    worth = 5, when = "sees", aim = "lunge", chance = 0.5, wait = 5, learn = 3,
-
+    worth = 5, when = "sees", aim = "lunge", chance = 0.5, wait = 5, learn = 3
   ],
   firebolt = [
-    worth = 6, when = "sees", aim = "far", chance = 0.35, wait = 4, learn = 3,
-
+    worth = 6, when = "sees", aim = "far", chance = 0.35, wait = 4, learn = 3
   ],
   flames = [
-    worth = 3, when = "sees", aim = "far", reach = 4, chance = 0.4, wait = 12, learn = 3,
-
+    worth = 3, when = "sees", aim = "far", reach = 4, chance = 0.4, wait = 12, learn = 3
   ],
   slowness = [
-    worth = 4, when = "sees", aim = "far", chance = 0.2, wait = 10, learn = 5,
-
+    worth = 4, when = "sees", aim = "far", chance = 0.2, wait = 10, learn = 5
   ],
   overcharge = [
-    worth = 5, when = "sees", aim = "far", staff = true, chance = 0.3, wait = 15, learn = 3,
-
+    worth = 5, when = "sees", aim = "far", staff = true, chance = 0.3, wait = 15, learn = 3
   ],
   shot = [
-    worth = 5, when = "sees", aim = "far", shoots = true, chance = 0.7, learn = 3,
-
+    worth = 5, when = "sees", aim = "far", shoots = true, chance = 0.7, learn = 3
   ],
   stagger = [
-    worth = 4, when = "hit", gives = "slowed", turns = 3, chance = 0.15, learn = 4,
-
+    worth = 4, when = "hit", gives = "slowed", turns = 3, chance = 0.15, learn = 4
   ],
   steal = [
-    worth = 1, when = "hit", steals = true, chance = 0.6, learn = 4,
-
+    worth = 1, when = "hit", steals = true, chance = 0.6, learn = 4
   ],
   daze = [
-    worth = 2, when = "sees", aim = "far", gas = "confusion", volume = 30, reach = 4, chance = 0.5, wait = 30, learn = 3,
-
+    worth = 2, when = "sees", aim = "far", gas = "confusion", volume = 30, reach = 4, chance = 0.5, wait = 30, learn = 3
   ],
   quicken = [
-    worth = 4, when = "sees", gives = "hasted", turns = 8, helps = true, reach = 6, chance = 0.4, wait = 40, learn = 3,
-
+    worth = 4, when = "sees", gives = "hasted", turns = 8, helps = true, reach = 6, chance = 0.4, wait = 40, learn = 3
   ],
   mend = [
-    worth = 6, when = "sees", gives = "mending", turns = 8, helps = true, hurt = true, reach = 6, chance = 0.5, wait = 50, learn = 3,
-
+    worth = 6, when = "sees", gives = "mending", turns = 8, helps = true, hurt = true, reach = 6, chance = 0.5, wait = 50, learn = 3
   ],
   breath = [
-    worth = 2, when = "sees", aim = "far", gas = "caustic", volume = 30, reach = 4, chance = 0.5, wait = 30, learn = 3,
-
+    worth = 2, when = "sees", aim = "far", gas = "caustic", volume = 30, reach = 4, chance = 0.5, wait = 30, learn = 3
   ],
   pall = [
-    worth = 1, when = "sees", aim = "far", gas = "smoke", volume = 40, reach = 5, chance = 0.5, wait = 30, learn = 3,
-
+    worth = 1, when = "sees", aim = "far", gas = "smoke", volume = 40, reach = 5, chance = 0.5, wait = 30, learn = 3
   ],
   sap = [
-    worth = 2, when = "hit", gives = "weakened", turns = 10, chance = 0.2, learn = 4,
-
+    worth = 2, when = "hit", gives = "weakened", turns = 10, chance = 0.2, learn = 4
   ],
   gloom = [
-    worth = 0, when = "sees", gives = "darkened", turns = 25, chance = 0.5, wait = 40, learn = 3,
-
+    worth = 0, when = "sees", gives = "darkened", turns = 25, chance = 0.5, wait = 40, learn = 3
   ]
 ];
 // The words of these are texts ("move" of texts.nox), put on them here
@@ -123,7 +106,7 @@ class Howl {
     self.y = y;
   }
   fun perform(self, game, actor) {
-    game->told(actor, "message.move.howl", [=]);
+    game->told(actor, "message.move.howl");
     game->rouse(actor, actor.x, actor.y, HOWL, [self.x, self.y]);
     return turn.succeed();
   }
@@ -138,7 +121,7 @@ class Lunge {
     self.y = y;
   }
   fun perform(self, game, actor) {
-    game->told(actor, "message.move.lunge", [=]);
+    game->told(actor, "message.move.lunge");
     game->shift(actor, self.x, self.y);
     var attack = actions.Attack(self.target);
     attack.sure = true;
@@ -156,7 +139,7 @@ class Cast {
   }
   fun perform(self, game, actor) {
     var bolt = items.BOLTS[self.key];
-    var verb = texts.line(if MOVES[self.key].gas == nil and bolt.reach != nil { "verb.breathe" } else { "verb.cast" }, [=]);
+    var verb = texts.line(if MOVES[self.key].gas == nil and bolt.reach != nil { "verb.breathe" } else { "verb.cast" });
     game->told(actor, "message.move.bolt", [verb = verb, bolt = texts.name(bolt)]);
     game->bolt(actor, bolt, [self.x, self.y]);
     return turn.succeed();
@@ -273,14 +256,14 @@ fun learn(game, actor, key) {
 // (`instead`), or of the only one there is room for.
 class Slot {
   var key, instead;
-  fun init(self, key, instead) {
+  fun init(self, key, instead = nil) {
     self.key = key;
     self.instead = instead;
   }
   fun command(self, actor) { return ["slot", self.key, self.instead]; }
   fun perform(self, game, actor) {
     var move = MOVES[self.key];
-    if move == nil or not (self.key in actor.moves) { return turn.fail(texts.line("message.move.unknown", [=])); }
+    if move == nil or not (self.key in actor.moves) { return turn.fail(texts.line("message.move.unknown")); }
     if self.key in actor.slots {
       actor.slots = for other in actor.slots { if other != self.key { other } };
       if actor->heroic() { game->say("message.move.off", [move = texts.name(move)]); }
@@ -343,14 +326,14 @@ class Make {
   fun command(self, actor) { return ["move", self.key, self.x, self.y]; }
   fun perform(self, game, actor) {
     var move = MOVES[self.key];
-    if self.key == nil { return turn.fail(texts.line("message.move.emptySlot", [=])); }
-    if move == nil { return turn.fail(texts.line("message.move.cannot", [=])); }
+    if self.key == nil { return turn.fail(texts.line("message.move.emptySlot")); }
+    if move == nil { return turn.fail(texts.line("message.move.cannot")); }
     if not (self.key in actor.slots) { return turn.fail(texts.line("message.move.unready", [move = texts.name(move)])); }
     if move.when != "sees" { return turn.fail(texts.line("message.move.byItself", [move = texts.name(move)])); }
     if not ready(actor, self.key) { return turn.fail(texts.line("message.move.notYet", [verb = texts.word(move, "verb")])); }
     var action = nil;
-    if move.shoots and items.loaded(actor) == nil { return turn.fail(texts.line("message.item.noBow", [=])); }
-    if move.staff and items.staffOf(actor) == nil { return turn.fail(texts.line("message.move.noStaff", [=])); }
+    if move.shoots and items.loaded(actor) == nil { return turn.fail(texts.line("message.item.noBow")); }
+    if move.staff and items.staffOf(actor) == nil { return turn.fail(texts.line("message.move.noStaff")); }
     if move.aim == "far" {
       if level.steps(actor.x, actor.y, self.x, self.y) >= 2 and game->clearShot(actor, self.x, self.y) and (move.reach == nil or level.steps(actor.x, actor.y, self.x, self.y) <= move.reach) {
         action = if move.shoots { Shoot(self.x, self.y) } else if move.staff { Overcharge(self.x, self.y) } else if move.gas != nil { Breathe(self.key, self.x, self.y) } else { Cast(self.key, self.x, self.y) };

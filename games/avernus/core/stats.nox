@@ -31,8 +31,7 @@ def CONDITIONS = [
     good = false, mods = [=], poison = 1, against = "mending"
   ],
   hasted = [
-    good = true, mods = [speed = ["times", 2]], against = "slowed",
-
+    good = true, mods = [speed = ["times", 2]], against = "slowed"
   ],
   slowed = [
     good = false, mods = [speed = ["times", 0.5]], against = "hasted"
@@ -56,40 +55,32 @@ def CONDITIONS = [
     good = false, mods = [=], poison = 1, washes = "message.water.rinse"
   ],
   blinded = [
-    good = false, mods = [sight = ["times", 0], darkvision = ["times", 0]], against = "telepathic",
-
+    good = false, mods = [sight = ["times", 0], darkvision = ["times", 0]], against = "telepathic"
   ],
   darkened = [
-    good = true, mods = [light = ["times", 0], darkvision = ["plus", 2]], against = "radiant",
-
+    good = true, mods = [light = ["times", 0], darkvision = ["plus", 2]], against = "radiant"
   ],
-  // Only what it looks like changes (see Game.dream and draw in main.nox).
+  // Only what it looks like changes (see Game.dream).
   hallucinating = [
-    good = false, mods = [=],
-
+    good = false, mods = [=]
   ],
   brave = [
-    good = true, mods = [curiosity = ["plus", 1]], against = "frightened",
-
+    good = true, mods = [curiosity = ["plus", 1]], against = "frightened"
   ],
   // The four below are each against one above: what one of a pair does,
   // the other undoes. The frightened strike no blow (actions.Attack) and
   // run if they can (monsters.nox, autopilot.nox).
   frightened = [
-    good = false, mods = [curiosity = ["plus", -1]], against = "brave",
-
+    good = false, mods = [curiosity = ["plus", -1]], against = "brave"
   ],
   radiant = [
-    good = false, mods = [light = ["plus", 4], stealth = ["times", 2]], against = "darkened",
-
+    good = false, mods = [light = ["plus", 4], stealth = ["times", 2]], against = "darkened"
   ],
   mending = [
-    good = true, mods = [=], heal = 1, against = "poisoned",
-
+    good = true, mods = [=], heal = 1, against = "poisoned"
   ],
   weakened = [
-    good = false, mods = [strength = ["plus", -2]],
-
+    good = false, mods = [strength = ["plus", -2]]
   ],
   // Swims (Actor.swims): deep water is a way like any other, and takes
   // nothing of what is carried.
@@ -106,11 +97,10 @@ def CONDITIONS = [
   weighted = [
     good = false, mods = [speed = ["times", 0.75]], against = "floating"
   ],
-  // Knows where every mind of the level is (see Game.spots and draw in
-  // main.nox): the blind have it taken from them, and it opens their eyes.
+  // Knows where every mind of the level is (see Game.spots): the
+  // blind have it taken from them, and it opens their eyes.
   telepathic = [
-    good = true, mods = [=], against = "blinded",
-
+    good = true, mods = [=], against = "blinded"
   ]
 ];
 // The words of these are texts ("condition" of texts.nox), put on them here
@@ -204,7 +194,7 @@ class Actor is turn.Actor {
 // turns: how many are left; nil for good (a breed's `innate`).
 class Condition {
   var key, kind, turns;
-  fun init(self, key, turns) {
+  fun init(self, key, turns = nil) {
     self.key = key;
     self.kind = CONDITIONS[key];
     self.turns = turns;

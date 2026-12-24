@@ -172,7 +172,7 @@ fun testAnEelUnderWaterIsNotSeenNorReached() {
   var hero = game.hero;
   var under = eel(game, "eel");
   assert(not game->sees(under), "seen under the water");
-  assert(#game->flight(hero, hero.x + 3, hero.y, false, nil).hits == 0, "a throw met it");
+  assert(#game->flight(hero, hero.x + 3, hero.y).hits == 0, "a throw met it");
   actions.Walk(1, 0)->perform(game, hero);
   assert(under.hp == under.maxHp, "a blow reached it");
   actions.Attack(hero)->perform(game, under);
@@ -345,10 +345,10 @@ fun testAGameFromASnapshotHasItsActionsAndNoneToPlayAgain() {
 fun testTheLogKeepsAsManyAsTheRulesSay() {
   var log = play.unwatched(3, nil).log;
   var kept = rules.pace.messages;
-  for i in range(kept + 5) { log->note(texts.line("message.game.descend", [depth = i]), nil, nil); }
+  for i in range(kept + 5) { log->note(texts.line("message.game.descend", [depth = i])); }
   assert(#log.lines == kept, "the log keeps %(#log.lines) messages of %(kept)");
   assert(log.lines[-1].line.values.depth == kept + 4, "the newest message is %(texts.say(log.lines[-1].line))");
-  log->note(texts.line("message.game.descend", [depth = kept + 4]), nil, nil);
+  log->note(texts.line("message.game.descend", [depth = kept + 4]));
   assert(#log.lines == kept and log.lines[-1].count == 2, "a message said again is a line of its own");
 }
 
@@ -375,8 +375,8 @@ fun testACommandIsTheActionAndBack() {
   var item = hero.backpack[0];
   var all = [
     actions.Walk(1, 0), actions.Rest(), actions.Search(2), actions.Descend(), actions.Drop(item), actions.Throw(item, 3, 4),
-    actions.Use(item, nil), actions.Use(item, [3, 4]), actions.Use(item, item), actions.OpenDoor(3, 4), moves.Make("lunge", 3, 4),
-    moves.Slot("lunge", nil)
+    actions.Use(item), actions.Use(item, [3, 4]), actions.Use(item, item), actions.OpenDoor(3, 4), moves.Make("lunge", 3, 4),
+    moves.Slot("lunge")
   ];
   for action in all {
     var command = action->command(hero);
@@ -466,16 +466,16 @@ fun testNoLineSaidCarriesWords() {
 // The same line reads in the language it is read in: a name in it is
 // said by its path, and takes its form and its capital where it stands.
 fun testALineIsPutIntoWordsWhenRead() {
-  var goblin = texts.line("monster.goblin.name", [=]);
+  var goblin = texts.line("monster.goblin.name");
   assert(texts.say(texts.the(goblin)) == "the goblin" and texts.say(texts.a(goblin)) == "a goblin" and texts.say(texts.many(goblin)) == "goblins", "the forms of a name");
-  assert(texts.say(texts.a(texts.line("monster.archer.name", [=]))) == "a goblin archer" and texts.say(texts.a(texts.line("monster.eel.name", [=]))) == "an eel", "the article of a name");
+  assert(texts.say(texts.a(texts.line("monster.archer.name"))) == "a goblin archer" and texts.say(texts.a(texts.line("monster.eel.name"))) == "an eel", "the article of a name");
   var line = texts.line("message.wakes", [monster = texts.the(goblin)]);
   assert(texts.say(line) == texts.fill("message.wakes", [Monster = "The goblin"]), "a name that begins a sentence: %(texts.say(line))");
-  var both = texts.chain([texts.line("message.hiss", [=]), nil, texts.line("message.game.back", [=])]);
+  var both = texts.chain([texts.line("message.hiss"), nil, texts.line("message.game.back")]);
   assert(texts.say(both) == texts.sentences([texts.get("message.hiss"), texts.get("message.game.back")]), "lines said in one breath");
   // And what a table of content wears is said by where its words are.
   for key, kind in stats.CONDITIONS { if kind.cause != nil { assert(texts.say(texts.word(kind, "cause")) == kind.cause, "the cause of %(key)"); } }
-  assert(texts.tone(texts.line("message.altar.fire", [=])) == "danger" and texts.tone(texts.line("message.hiss", [=])) == nil, "the tone of a line is its text's");
+  assert(texts.tone(texts.line("message.altar.fire")) == "danger" and texts.tone(texts.line("message.hiss")) == nil, "the tone of a line is its text's");
 }
 
 // A thing that slays a breed is named by the breed's name, not its key.
@@ -563,9 +563,9 @@ fun testALetterWithAnAccentIsOneLetter() {
 // A text may name the form a value takes, by the grammar of the
 // language; a form the language has no rule for leaves the text as it is.
 fun testATextNamesTheFormOfAValue() {
-  var bat = texts.line("monster.bat.name", [=]);
+  var bat = texts.line("monster.bat.name");
   assert(texts.fill("seen.monster", [name = bat]) == "A bat.", "the text does not give its value the form it names: %(texts.fill("seen.monster", [name = bat]))");
-  assert(texts.fill("seen.monster", [name = texts.line("monster.eel.name", [=])]) == "An eel.");
+  assert(texts.fill("seen.monster", [name = texts.line("monster.eel.name")]) == "An eel.");
   assert(texts.form("goblin", "the") == "the goblin" and texts.form("goblin", "many") == "goblins" and texts.form("goblin", "accusative") == "goblin");
 }
 

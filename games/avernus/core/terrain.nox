@@ -89,20 +89,14 @@ fun harmful(map, x, y) {
 // hero knows it, with the cells of gas and fire closed.
 fun wary(map, hero) {
   var cost = map->knownWay(hero);
-  var own = false;
+  var shut = [];
   for kind in [map.gas, map.fire] {
     for i, there in kind {
-      var x = i % map.width;
-      var y = i \ map.width;
-      if cost->get(x, y) == 0 or not harmful(map, x, y) { continue; }
-      if not own {
-        cost = cost->copy();
-        own = true;
-      }
-      cost->set(x, y, 0);
+      var at = cell(map, i);
+      if cost->get(at[0], at[1]) != 0 and harmful(map, at[0], at[1]) { shut->push(at); }
     }
   }
-  return cost;
+  return level.priced(cost, shut, 0);
 }
 
 // The cost of walking for a walk the player sends the hero on (to a
@@ -112,18 +106,13 @@ fun wary(map, hero) {
 // plays for the player, the autopilot, takes that step where it must.)
 fun heedful(map, hero) {
   var cost = wary(map, hero);
-  var own = false;
+  var shut = [];
   for y in range(map.height) {
     for x in range(map.width) {
-      if cost->get(x, y) != level.SHUNNED { continue; }
-      if not own {
-        cost = cost->copy();
-        own = true;
-      }
-      cost->set(x, y, 0);
+      if cost->get(x, y) == level.SHUNNED { shut->push([x, y]); }
     }
   }
-  return cost;
+  return level.priced(cost, shut, 0);
 }
 
 // Whether a cell is one such a walk does not step on.
@@ -270,13 +259,13 @@ fun trip(game, actor, key, how) {
     game->told(actor, "message.trap.gas.%(how)", [gas = texts.name(GASES[trap.gas])]);
   } else if trap.fire {
     burst(game, x, y);
-    game->told(actor, "message.trap.fire.%(how)", [=]);
+    game->told(actor, "message.trap.fire.%(how)");
   } else if trap.falls {
-    game->told(actor, "message.trap.fall", [=]);
-    actor->hurt(game, game.dice->int(rules.combat.fall[0], rules.combat.fall[1]), texts.line("killer.fall", [=]));
+    game->told(actor, "message.trap.fall");
+    actor->hurt(game, game.dice->int(rules.combat.fall[0], rules.combat.fall[1]), texts.line("killer.fall"));
     if actor->alive() { game->sink(actor); }
   } else if trap.alarm {
-    game->told(actor, "message.trap.alarm.%(how)", [=]);
+    game->told(actor, "message.trap.alarm.%(how)");
     // They come for the hero who rang it; a monster's own misstep tells
     // them nothing.
     game->rouse(actor, x, y, rules.monsters.howl, if hero { [x, y] } else { nil });
@@ -407,8 +396,8 @@ fun explode(game, i) {
     if game.seen->get(at[0], at[1]) == 1 { lit->push(at); }
     var actor = game->actorAt(at[0], at[1]);
     if actor != nil {
-      actor->hurt(game, game.dice->int(BLAST[0], BLAST[1]), texts.line("killer.explosion", [=]));
-      game->told(actor, "message.explosion.caught", [=]);
+      actor->hurt(game, game.dice->int(BLAST[0], BLAST[1]), texts.line("killer.explosion"));
+      game->told(actor, "message.explosion.caught");
       if actor->alive() { hurled->push(actor); }
     }
     // A barrel the blast touches bursts open at once, and lets out what
@@ -420,18 +409,18 @@ fun explode(game, i) {
   // Whom it lives through it hurls a step away from where it began:
   // into a chasm, water or fire as well.
   for actor in hurled { game->drag(actor, [x = origin[0], y = origin[1]], false, rules.terrain.blastPush); }
-  game->say(if #lit > 0 { "message.explosion.seen" } else { "message.explosion.heard" }, [=]);
+  game->say(if #lit > 0 { "message.explosion.seen" } else { "message.explosion.heard" });
   game->happen("explode", nil, [cells = lit]);
 }
 
 // An actor catches fire, unless its armour keeps fire off.
 fun catch(game, actor) {
-  if runics.dampens(game, actor) or actor.breed.fireproof or actor->under("wet") { return; }
+  if runics.wards(game, actor, "dampening") or actor.breed.fireproof or actor->under("wet") { return; }
   var had = actor->under("burning");
   game->afflict(actor, "burning", rules.turns.burning);
   if not had {
-    game->told(actor, "message.fire", [=]);
-    game->happen("fire", actor, nil);
+    game->told(actor, "message.fire");
+    game->happen("fire", actor);
   }
 }
 
@@ -495,7 +484,7 @@ fun wash(game, actor) {
   for key, kind in stats.CONDITIONS {
     if kind.washes != nil and actor->under(key) {
       stats.cure(actor, key);
-      game->told(actor, kind.washes, [=]);
+      game->told(actor, kind.washes);
       game->happen("washed", actor, [condition = key]);
       if kind.steams { release(game, "steam", actor.x, actor.y, rules.terrain.steam); }
     }
@@ -655,7 +644,7 @@ fun engulf(game) {
     // Armour of respiration keeps gas out, and some breeds breathe it
     // as air.
     var immune = actor.breed.breathes == true;
-    if gas != nil and gas.volume >= BREATHED and GASES[gas.kind].condition != nil and not immune and not runics.breathes(game, actor) {
+    if gas != nil and gas.volume >= BREATHED and GASES[gas.kind].condition != nil and not immune and not runics.wards(game, actor, "respiration") {
       var condition = GASES[gas.kind].condition;
       var had = actor->under(condition);
       var most = if GASES[gas.kind].turns != nil { GASES[gas.kind].turns } else { rules.turns.gas };
@@ -670,17 +659,17 @@ fun engulf(game) {
     // One that cannot swim for itself in deep water, held, confused or
     // weighted down, goes under.
     if tile == level.DEEP and not actor->swims() and not actor->floats() and (stats.held(actor) or actor->under("confused") or actor->under("weighted")) {
-      actor->hurt(game, game.dice->int(rules.terrain.drown[0], rules.terrain.drown[1]), texts.line("killer.drowning", [=]));
-      game->told(actor, "message.water.drown", [=]);
-      game->happen("drowns", actor, nil);
+      actor->hurt(game, game.dice->int(rules.terrain.drown[0], rules.terrain.drown[1]), texts.line("killer.drowning"));
+      game->told(actor, "message.water.drown");
+      game->happen("drowns", actor);
     }
     var fiery = actor->under("burning") or actor.breed.touch == "fire";
     if fiery and map->tile(actor.x, actor.y) == level.GRASS { ignite(game, actor.x, actor.y); }
     if actor->under("burning") { singe(game, actor); }
     if gas != nil and gas.volume >= BREATHED and GASES[gas.kind].scalds != nil and not actor.breed.fireproof {
       var scalds = GASES[gas.kind].scalds;
-      actor->hurt(game, game.dice->int(scalds[0], scalds[1]), texts.line("killer.steam", [=]));
-      game->happen("scalded", actor, nil);
+      actor->hurt(game, game.dice->int(scalds[0], scalds[1]), texts.line("killer.steam"));
+      game->happen("scalded", actor);
     }
     if gas != nil and gas.volume >= BREATHED and GASES[gas.kind].corrodes and game.dice->chance(rules.items.acidGas) {
       acid(game, actor, actor.armour);
@@ -726,7 +715,7 @@ fun lights(game) {
 fun describe(game, x, y) {
   var map = game.level;
   var i = index(map, x, y);
-  if map.fire[i] != nil { return texts.line("describe.fire", [=]); }
+  if map.fire[i] != nil { return texts.line("describe.fire"); }
   var gas = map.gas[i];
   if gas != nil and gas.volume >= BREATHED { return texts.name(GASES[gas.kind]); }
   return nil;
