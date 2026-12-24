@@ -1,0 +1,81 @@
+// What a new level is given once it is dug: its machines, decor and
+// gases, those who live on it and what lies on its floor. The order is
+// part of the game: all of it is thrown with the game's dice.
+import core.machines;
+import core.terrain;
+import core.monsters;
+import core.items;
+import core.level;
+import core.rules;
+
+// Whether an item may be laid on a cell: bare floor, nothing on it.
+fun bare(game, x, y) { return game.level->tile(x, y) == level.FLOOR and game->itemAt(x, y) == nil; }
+
+// An item of any kind there is at this depth.
+fun found(game) { return items.random(game.dice, game.level.depth, monsters.BREEDS->keys(), nil); }
+
+// Whoever went down ahead of the hero is here, awake, in a room of their
+// own choosing.
+fun receive(game) {
+  var map = game.level;
+  var later = [];
+  for exile in game.exiles {
+    if exile[0] != map.depth {
+      later->push(exile);
+      continue;
+    }
+    var monster = exile[1];
+    for attempt in range(rules.levels.spawnTries * 4) {
+      var at = level.within(game.dice, game.dice->pick(map.rooms));
+      var x = at[0];
+      var y = at[1];
+      if not map->passable(x, y) or game->actorAt(x, y) != nil or (x == game.hero.x and y == game.hero.y) { continue; }
+      // (Not into what a machine keeps to itself: a vault has no way out.)
+      if map.claimed->get(x, y) != 0 { continue; }
+      monster.x = x;
+      monster.y = y;
+      monster.away = false;
+      monster.asleep = false;
+      monster.submerged = false;  // (On dry land.)
+      game->add(monster);
+      break;
+    }
+  }
+  game.exiles = later;
+}
+
+// What lies about for whoever comes by.
+fun scatter(game) {
+  var map = game.level;
+  for i in range(#map.rooms \ rules.levels.items.rooms + rules.levels.items.more) {
+    var room = game.dice->pick(map.rooms);
+    var item = found(game);
+    var at = level.within(game.dice, room);
+    if bare(game, at[0], at[1]) { game->lay(item, at[0], at[1]); }
+  }
+  // A potion of life surely lies on every so many levels.
+  if map.depth % rules.items.life.every == 0 {
+    for attempt in range(rules.items.life.tries) {
+      var at = level.within(game.dice, game.dice->pick(map.rooms));
+      if not bare(game, at[0], at[1]) { continue; }
+      game->lay(items.Item("life"), at[0], at[1]);
+      break;
+    }
+  }
+  // What the rooms drawn by hand keep.
+  for cache in map.caches {
+    if bare(game, cache[0], cache[1]) { game->lay(found(game), cache[0], cache[1]); }
+  }
+}
+
+fun furnish(game) {
+  machines.build(game);
+  game.level->strew(game.dice, fun(x, y) { return game->actorAt(x, y) != nil; });
+  terrain.lay(game);
+  for machine in game.level.machines { game->happen("machine", nil, [name = machine.name]); }
+  monsters.populate(game);
+  receive(game);
+  scatter(game);
+}
+
+return [furnish = furnish];

@@ -21,7 +21,7 @@ A folder is a layer (see below the table).
 | `core/texts.nox` | The texts the player reads, named by a path and found in the language in use. |
 | `languages/english.nox`, `languages/hungarian.nox` | A language each: every text in it, and its grammar. |
 | `outputs/palette.nox` | Every colour of the game. |
-| `core/level.nox`, `core/rooms.nox`, `core/machines.nox` | A level and how it looks; rooms drawn by hand; what a level has besides rooms. |
+| `core/level.nox`, `core/rooms.nox`, `core/machines.nox`, `core/furnish.nox` | A level and how it looks; rooms drawn by hand; what a level has besides rooms; what a new one is given. |
 | `core/monsters.nox`, `core/tactics.nox` | The breeds and how a monster thinks; how to fight, the same for everyone. |
 | `core/items.nox`, `core/effects.nox`, `core/magic.nox`, `core/runics.nox`, `core/uses.nox` | The kinds of items, what an item does, its prefixes and suffixes, what runics do, and what using an item does. |
 | `core/stats.nox`, `core/moves.nox` | What the hero and a monster have in common (`Actor`), what an actor is made of and the conditions; the moves. |

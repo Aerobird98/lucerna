@@ -4,6 +4,10 @@ What changed in Avernus in each version of Lucerna, newest first.
 The game has the engine's version ([CONTRIBUTING.md](../../CONTRIBUTING.md#version-numbers)).
 What changed up to 0.199.0 is in [Lucerna's changelog](../../CHANGELOG.md).
 
+## 0.200.8 (2026-12-23)
+
+- What a new level is given is in `core/furnish.nox`, apart from entering it.
+
 ## 0.200.7 (2026-12-23)
 
 - What using an item does is a table by its category (`core/uses.nox`), a function each.

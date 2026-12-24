@@ -17,15 +17,15 @@ def EFFECTS = [
     var best = nil;
     var most = 0;
     for attempt in range(rules.items.teleport) {
-      var room = game.dice->pick(game.level.rooms);
-      var x = game.dice->int(room.x, room.x + room.width - 1);
-      var y = game.dice->int(room.y, room.y + room.height - 1);
+      var at = level.within(game.dice, game.dice->pick(game.level.rooms));
+      var x = at[0];
+      var y = at[1];
       var gap = level.steps(actor.x, actor.y, x, y);
       // (Never into what a machine keeps to itself: a vault has no way out.)
       if gap <= most or not game.level->passable(x, y) or game->actorAt(x, y) != nil or terrain.harmful(game.level, x, y) { continue; }
       if game.level.claimed->get(x, y) != 0 or game.level.traps[y * game.level.width + x] != nil { continue; }
       most = gap;
-      best = [x, y];
+      best = at;
     }
     if best != nil {
       if not actor->heroic() {
