@@ -49,7 +49,8 @@ A model seen elsewhere may be measured for its proportions, but it is never copi
   A trunk has flat sides, its long edges cut, and narrows to both ends.
 - A limb is 2 voxels thick, 3 on a giant: a hip, a joint and a foot.
   It stands apart from the trunk, so the front shows gaps.
-- A neck is 3 wide and an eye is one voxel.
+- A neck is 3 wide.
+- An eye is one bead of colour with no white about it: a voxel, or two by two on a long head.
 - A big creature needs a strong profile: a hump, a nose, a tail, slim hips.
 - A thing held goes in the far hand.
   A thin shaft with a small heavy end reads better than a thick club.
@@ -71,11 +72,15 @@ The difference must show from above and on the back, which is what the camera se
 
 - A pose is a short tuple of numbers: lift, lean, the drop of the head, each foot, each hand.
   A table of poses makes the frames of one figure.
-- Every creature has an idle, a walk and a strike of 4 to 6 poses, by its line in `breeds.py`.
+  It is told from the trunk outward, the thin ends last.
+- Every creature has an idle, a walk and a strike, by its line in `breeds.py`.
 - The idle breathes: the body lifts, the head dips, a hand or a tail sways.
-- The big mass moves first, what is beside it a pose later and the thin ends last.
-- In a walk the trunk leans and rises with the step by about 3 voxels, and opposite limbs go together.
-- A strike is drawn back, on its way, there, and back again in one or two poses.
+  Its numbers change by one voxel at most, and `kit.standing` lets each follow the one before it.
+- A walk has six poses, and the game shows three for a step.
+  The trunk leans and rises with it by about 3 voxels, and opposite limbs go together.
+- The foot that is in the air is the one that goes forward.
+- What waves or turns is told in quarters of a turn, so that it runs on without a jolt.
+- A strike has 4 to 6 poses: drawn back, on its way, there, and back again in one or two.
   The third pose is the one that hits, and `make.py` holds it for two ticks.
 - One pose to draw back is enough: with more, the wound is seen before the blow.
 - In the pose that hits, the body is stretched as far as it goes.

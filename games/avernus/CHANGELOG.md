@@ -4,6 +4,21 @@ What changed in Avernus in each version of Lucerna, newest first.
 The game has the engine's version ([CONTRIBUTING.md](../../CONTRIBUTING.md#version-numbers)).
 What changed up to 0.199.0 is in [Lucerna's changelog](../../CHANGELOG.md).
 
+## 0.214.0 (2026-12-25)
+
+- In the voxel view no tile looks like the one beside it: floors, walls, water and grass lie turned and mirrored.
+- The hue of the floor changes slowly from stone to stone, apart from its form.
+- In the voxel view a meadow has thin and thick places, and grass is made of single blades on bare turf.
+- The turf creeps over the stones with a ragged rim, and an herb alone stands on a round patch of it.
+- Reeds, flowers and what grows in deep water come in more kinds, and in groves with bare ground between.
+- Moss and lichen grow only near deep water, grass and torches, and a few bricks lie at the foot of a dry wall.
+- Water is calm, with short lines of light here and there in place of rows of waves, and its shallows go round every corner of the land.
+- A stone that has lost a corner is rare.
+- In the voxel view meat is a haunch with a clean cut, and the eels and the piranha have the plain eyes of all others.
+- In the voxel view an item lies in one of two ways, so that two of a kind side by side differ.
+- In the voxel view whoever stands still moves from the trunk outward, one part after the other, and every walk has six poses.
+- The voxel view follows a step sooner, since only what lies near a change is laid anew.
+
 ## 0.213.0 (2026-12-25)
 
 - What stands around an open screen can be pressed: the commands, the lines of the sidebar and the messages, at a game's end and in a replay too.

@@ -72,19 +72,37 @@ int fieldCopy(NoxVM *vm, int) {
     return 1;
 }
 
-// field->cells(value): the cells that hold the value, a list of [x, y],
-// row by row.
+// The cells of a field that are so, a list of [x, y], row by row.
+template <typename Is>
+int pushCells(NoxVM *vm, const Field &field, Is is) {
+    std::vector<Point> found;
+    for (int y = 0; y < field.height(); y++) {
+        for (int x = 0; x < field.width(); x++) {
+            if (is(x, y)) found.push_back({x, y});
+        }
+    }
+    return pushPoints(vm, found);
+}
+
+// field->cells(value): the cells that hold the value.
 int fieldCells(NoxVM *vm, int) {
     Field *field = fieldArg(vm, 1);
     double value = nox_check_number(vm, 2);
     if (nox_has_error(vm)) return 0;
-    std::vector<Point> found;
-    for (int y = 0; y < field->height(); y++) {
-        for (int x = 0; x < field->width(); x++) {
-            if (field->at(x, y) == value) found.push_back({x, y});
-        }
+    return pushCells(vm, *field, [&](int x, int y) { return field->at(x, y) == value; });
+}
+
+// field->changed(before): the cells that do not hold what they did in a
+// field of the same size.
+int fieldChanged(NoxVM *vm, int) {
+    Field *field = fieldArg(vm, 1);
+    Field *before = fieldArg(vm, 2);
+    if (nox_has_error(vm)) return 0;
+    if (before->width() != field->width() || before->height() != field->height()) {
+        return nox_error_kind(vm, "argument", "a field of %d by %d cells was none of %d by %d", field->width(), field->height(),
+                              before->width(), before->height());
     }
-    return pushPoints(vm, found);
+    return pushCells(vm, *field, [&](int x, int y) { return field->at(x, y) != before->at(x, y); });
 }
 
 // What clone and serial (Nox's snapshots) use: field.clone(field) is
@@ -203,6 +221,7 @@ void setFieldMethods(NoxVM *vm) {
         {"times", fieldTimes, 2, 2},
         {"copy", fieldCopy, 1, 1},
         {"cells", fieldCells, 2, 2},
+        {"changed", fieldChanged, 2, 2},
         {"clone", fieldCopy, 1, 1},
         {"save", fieldSave, 1, 1},
         {"load", fieldLoad, 1, 1},

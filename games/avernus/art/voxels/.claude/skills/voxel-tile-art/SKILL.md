@@ -26,25 +26,34 @@ Fire is in `flames.py`, gases are in `air.py`, and bolts, bursts and blood in `e
 - A tile reaches `G` voxels under the floor, whose top is at z = G - 1.
   What stands on it stands at z = G.
 - Nothing sticks out of its 32 by 32 voxels: a torch stands in a niche of the wall.
-- A tile is built for one direction, and the game turns it.
 - Every part is joined face to face (`tiles.seated` sees to it).
   What floats says so (`t.floats`), or it is dropped.
 - What stands on a ground is written without it, and the game lays it on whatever is there: a statue stands in grass too.
   What is let into the floor, such as a grate, is at z = G - 1 and shows in the floor's place.
-- A shore shows where water, a voxel lower than the floor, meets it.
-  The shallows along it are an edge of their own, laid over the water.
+- Water is a voxel lower than the floor, and its shallows are laid over it, also round a corner of the land.
 - A chasm is black, with mist in its deep, or it would be taken for what is not known.
 
 ## What goes on
 
-- What lies beside its like is one thing with it: a long table, a bench, a pile of barrels, one puddle.
+- What lies beside its like is one thing with it: a long table, a bench, one puddle, one meadow.
+- What is spilled, burned or grown on a floor has a ragged rim (`spread`).
 - Its builder asks `goes(side)` and is made for six sets of sides (none, one, two, across, three, all).
   Name it in `JOINED`, and give it `joins` in `TILES` of `outputs/forms.nox`.
-- `outputs/beside.nox` asks what is beside what, for all of them.
-  A rule goes there only if no word of that table says it.
-- What varies does so by its place, never by what it does.
-  A hue or a kind of plant runs on over many tiles (`runs`), and what is strewn differs by the tile.
-- Growth comes in groves of one kind with bare ground between (`bears`).
+- `outputs/beside.nox` asks what is beside what: a rule goes there only if no word of that table says it.
+
+## No pattern shows
+
+The eye finds at once what comes back, so `TILES` says how a tile varies by its place:
+
+- `many` models, each lying in so many `ways`, turned and as in a mirror.
+  Neither is the same on two cells side by side.
+- `ways` is 8 for what has no front, 4 for what looks the same from behind, and 2 for grass, which so needs five models.
+- `runs`: a hue or a kind of plant runs on over many cells, while the form changes by the cell.
+- `bears`: what draws the eye, as a chipped corner does, is no part of a tile but lies on one in ten.
+  Growth comes in groves of one kind, with bare ground between.
+- What stands on a tile is off its middle, and a seam is the same at both ends.
+- Light on water is a few short lines across the view: lines along the tile join into rows.
+- Look at 30 by 30 cells, small and in even light.
 
 ## Stone
 
@@ -52,25 +61,23 @@ Fire is in `flames.py`, gases are in `air.py`, and bolts, bursts and blood in `e
   A pattern finer than the tile hides the grid.
 - No detail is finer than a creature's limb: a brick is 8 high and 16 long.
 - The floor is warm and the wall cool and darker, so the two stand apart.
-- Its grain is a whisper: spots of 2 voxels that differ by an eighth of a step (`tiles.whisper`).
+- Its grain is a whisper: spots of 2 voxels that differ by an eighth of a step (`kit.whisper`).
   More of it reads as noise, and none as plastic.
 - The upper edge of a stone is lit.
   The top of a wall is quiet, with a light rim over open ground.
-- No shade is painted: the engine darkens corners and the foot of what stands.
 - Walls and doorways are of one height and one thickness, with a straight top.
 - A wall has a profile on its open sides: a foot that stands out, a body set back, a cap over it.
-- A wall cut low has no pattern on its cut.
-  It has a light rim along the open ground and a dark core a voxel lower, so it does not read as a hole.
-- A flagstone has a chipped edge and never a crack across it.
+- A wall cut low has a light rim along the open ground and a dark core a voxel lower, or it reads as a hole.
+- A flagstone may lose a corner, but never has a crack across it.
 
 ## Age
 
 Age is a form placed by a rule, never a voxel by chance:
 
 - a streak of rain under a wall's top, soot over a torch, a crack that steps down along the joints;
-- lichen where it is really damp, moss along a wall's foot and a shore, dirt toward a wall;
-- whole bricks at the foot of the wall they fell from, never crumbs;
-- moss at the foot of whatever stands in the damp (`tiles.aged`);
+- lichen and moss near deep water, grass or a torch;
+- whole bricks at the foot of the dry wall they fell from, never crumbs;
+- moss in lumps at the foot of a damp wall;
 - on a thing, what its material does: iron bleeds rust onto wood, wax runs from a candle.
 
 ## Things
@@ -78,8 +85,7 @@ Age is a form placed by a rule, never a voxel by chance:
 - A thing stands in the middle of its tile and leaves the groove free.
 - Wood is built as a joiner builds it: a frame a voxel proud, panels that lie back, straps of iron over them.
 - The part that names the thing is too big, as a chest's lid and lock are.
-- A change of state is the same model with one part moved: an open chest is the chest with its lid thrown back.
-- What is flat by nature lies flat, as a web does.
+- A change of state is the same model with one part moved: an open chest has its lid thrown back.
 - Nothing is drawn as its icon.
   Crossed bones, an even web and a ring painted on a trap all look childish.
 - A trap is a plate of the floor's stone with slots, and what it holds leaks from them in its own form.
@@ -92,7 +98,7 @@ Age is a form placed by a rule, never a voxel by chance:
 - Every herb is known by its silhouette before its colour, and its pods take after it.
 - Mushrooms stand as a troop of unequal size, off the middle.
   A shrub is clumps that rise from the ground, for a crown on a trunk is a toy tree.
-- Grass is lumps of stalks 2 voxels wide, dark at the foot and light at the top, with bare moss between them.
+- Grass is tufts of one-voxel blades on bare turf, in thin and thick places by `runs`.
 - No stalk is higher than it stands from the tile's far sides.
   Higher ones hide the seam behind them, and the tiles cannot be counted.
 - A leaf whose tip touches the ground reads as the leg of a spider.
@@ -102,9 +108,8 @@ Age is a form placed by a rule, never a voxel by chance:
 - Whoever or whatever is on a tile is seen (`voxels_test.nox` counts it).
 - An altar or a table keeps its middle empty.
 - What would hide someone is made a second time, cut low: a door, a barrel, a chair, a cage.
-- Grass does not vanish under a foot: it is the same tufts, trodden outward, and paler, so that who stands in it shows.
-- What is spilled is never a second version of the tile.
-  A flat stain is laid over whatever is there, by [`voxel.stain`](../../../../../../../docs/voxel.md).
+- Grass under a foot is the same tufts, trodden outward and paler.
+- What is spilled is a flat stain, laid over whatever is there by [`voxel.stain`](../../../../../../../docs/voxel.md).
 
 ## Fire, gas and effects
 
@@ -115,8 +120,7 @@ Age is a form placed by a rule, never a voxel by chance:
 - What glows is not shaded, and it lights the floor.
 - A gas is a few big clouds, flat below, and how many and how large they are tells how much of it there is.
 - An effect is told by the shape of its head before its colour, and is brightest at its leading edge.
-- A burst is one, in the middle, with plain fire around it.
-  The same burst on every cell reads as popcorn.
+- A burst is one, in the middle, with plain fire around it: on every cell it reads as popcorn.
 - The game turns a shape by quarters, so it must read from every side.
 - A ring that runs out and thins is the one sign for a sound or a shock.
 
@@ -137,6 +141,4 @@ Age is a form placed by a rule, never a voxel by chance:
    Say in `TILES` of `outputs/forms.nox` what its name does not tell.
 2. Look at its silhouette first, for a tile that is a plain box from the side fails.
 3. Make it: `python3 games/avernus/art/voxels/make.py tiles/chest`.
-4. Look at it with `look.nox`, and then in a room of the game with creatures and items around it.
-   Tiles are judged together, lit and moving, and never alone.
-5. See that the tiles can be counted, and that no tile draws the eye more than a creature does.
+4. Look at it with `look.nox`, and then lit and moving in a room of the game, with creatures around it.

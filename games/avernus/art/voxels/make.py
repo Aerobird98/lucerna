@@ -21,11 +21,10 @@ import signs
 import states
 import tiles
 from breeds import BREEDS, MELTS
-from kit import N, colour
+from kit import N, ROUND, colour
 
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "voxels")
 G = tiles.G
-ROUND = 16  # ticks after which everything is as it was
 SEEDS = (0, 11, 23, 5, 17, 29)
 SIDES = ("+x", "-x", "+y", "-y")
 
@@ -136,16 +135,17 @@ def edge(beside, seed):
 
 def lights(seed):
     """What gathers on a floor beside a torch, which is at the side toward x: moss, and small lights in the air."""
-    s = edge("wall", 0)
+    s = edge("wall", 2 * seed)
     t = tiles.gleam(tiles.Tile(), seed)
     s.occ, s.rgb[t.occ], s.glow = s.occ | t.occ, t.rgb[t.occ], s.glow | t.glow
     return s
 
 
-def shore(seed, deep):
-    """The shallows along the side of a water toward x: laid over the water, a voxel over its face so that it is seen."""
-    build = lambda side: built(lambda s: tiles.water(s, deep), seed, {**all_round("water"), "+x": side}, 0.5)
-    new, old = build("floor"), build("water")
+def shallows(seed, deep, land):
+    """The shallows of a water with land at these sides, or about this corner: laid over it, a voxel over its face so that it is
+    seen."""
+    build = lambda land: built(lambda s: tiles.water(s, deep), seed, {**all_round("water"), **land}, 0.5)
+    new, old = build(dict.fromkeys(land, "floor")), build({})
     other = (new.rgb != old.rgb).any(-1) | (new.wet != old.wet)
     return Shape(new.occ & other, new.rgb, new.wet, new.glow)
 
@@ -218,31 +218,39 @@ def lying(s):
 
 def ground(add):
     """The tiles. The game turns a model to where its sides are."""
-    for seed, i in tiles.SEEDED.items():
-        add("tiles/floor%d" % (i + 1), 1, lambda t, s=seed: built(tiles.floor, s))
+    for hue, i in np.ndindex(len(tiles.PAVING), 4):
+        add(
+            "tiles/floor%d-%d" % (hue + 1, i + 1),
+            1,
+            lambda t, s=SEEDS[i], h=hue: built(lambda s: tiles.floor(s, hue=h), s),
+        )
     for i, seed in enumerate(SEEDS[:3]):
-        for name in ("water", "deep", "sward"):
+        for name in ("water", "deep"):
             add(
                 "tiles/%s%d" % (name, i + 1),
                 ROUND,
                 lambda t, s=seed, n=name: built(tiles.TILES[n], s, all_round("water"), 0.5),
             )
-        for name in ("grass", "lowgrass"):
-            add("tiles/%s%d" % (name, i + 1), ROUND, lambda t, s=seed, n=name: built(tiles.TILES[n], s))
-    for i, seed in enumerate(SEEDS[:2]):
-        for deep in (False, True):  # the shallows of a water beside a shore
-            add(
-                "edges/%s%d" % ("shelf" if deep else "shore", i + 1),
-                ROUND,
-                lambda t, s=seed, d=deep: shore(s, d),
-            )
-        for beside in ("wall", "water", "grass", "chasm"):
-            add("edges/%s%d" % (beside, i + 1), ROUND, lambda t, s=seed, b=beside: edge(b, s))
-        add("edges/torch%d" % (i + 1), tiles.DRIFT, lambda t, i=i: lights(i))
-    # Walls by which of their sides look on open ground, bridges by those they lead to, and what goes on where more of it lies
-    # beside: how many walls of a kind, and the sides.
+    for name, all_, many in (("grass", tiles.MEADOW, 5), ("lowgrass", tiles.MEADOW, 5), ("flowers", tiles.FLOWERS, 3)):
+        for i in range(len(all_)):  # so many of each kind
+            named = "tiles/%s%d-%d" % (name, i // many + 1, i % many + 1)
+            add(named, ROUND, lambda t, s=i, n=name: built(tiles.TILES[n], s))
+    for kind, i in np.ndindex(tiles.WEEDS, 2):
+        build = tiles.seated(lambda s, k=kind: tiles.weed(k, s))
+        add("tiles/weed%d-%d" % (kind + 1, i + 1), ROUND, lambda t, b=build, s=i: built(b, s))
+    for i in range(4):
+        for name, beside, seed in (
+            ("moss", "wall", 2 * i),
+            ("bricks", "wall", 2 * i + 1),
+            ("water", "water", i),
+            ("grass", "grass", i),
+        ):
+            add("edges/%s%d" % (name, i + 1), ROUND, lambda t, s=seed, b=beside: edge(b, s))
+        add("edges/torch%d" % (i + 1), tiles.DRIFT, lambda t, s=i: lights(s))
+    # Walls by which of their sides look on open ground, bridges by those they lead to, water by those it runs out at (and about a
+    # corner of the land), and what goes on where more of it lies beside: how many walls of a kind, and the sides.
     forms = dict(
-        none=(1, ""), one=(3, "+x"), two=(2, "+x+y"), across=(2, "+x-x"), three=(2, "+x-x+y"), all=(1, "+x-x+y-y")
+        none=(1, ""), one=(6, "+x"), two=(3, "+x+y"), across=(3, "+x-x"), three=(2, "+x-x+y"), all=(1, "+x-x+y-y")
     )
     for name, (many, open_) in forms.items():
         beside = lambda more, else_: {side: more if side in open_ else else_ for side in SIDES}
@@ -253,6 +261,16 @@ def ground(add):
             add("tiles/dampwall-%s1" % name, 1, lambda t, at=at: built(tiles.wall, 5, at, 0.9))
         add("tiles/lowwall-%s1" % name, 1, lambda t, at=at: cut_low(at))
         add("tiles/bridge-%s1" % name, 1, lambda t, at=beside("floor", "chasm"): built(tiles.TILES["bridge"], 0, at))
+        for hue, i in np.ndindex(len(tiles.TURF), 2):
+            named = "tiles/sward%d-%s%d" % (hue + 1, name if open_ else "", i + 1)
+            at = beside("more", "floor")
+            add(named, 1, lambda t, s=SEEDS[i], h=hue, at=at: built(lambda s: tiles.sward(s, hue=h), s, at))
+        for i, deep in np.ndindex(3, 2) if open_ else ():
+            kind = ("shore", "shelf")[deep]
+            land = [side for side in SIDES if side in open_]
+            add("tiles/%s-%s%d" % (kind, name, i + 1), ROUND, lambda t, s=i, d=deep, at=land: shallows(s, d, at))
+            if name == "two":
+                add("tiles/%scorner-two%d" % (kind, i + 1), ROUND, lambda t, s=i, d=deep: shallows(s, d, ["+x+y"]))
         for kind, many in tiles.JOINED.items():
             # (Only the walls behind it stand high enough for a web, and what need lead nowhere has a model of its own.)
             for i in range(many) if (kind != "web" or name in ("one", "two")) and (open_ or kind == "stones") else ():
@@ -264,13 +282,13 @@ def ground(add):
     row = {"+x": "wall", "-x": "wall", "+y": "floor", "-y": "floor"}  # what stands in a wall that runs along x
     in_walls = ("torch", "door", "openDoor", "locked", "lowdoor", "lowopenDoor", "lowlocked")
     for name, build in tiles.TILES.items():
-        if name in ("floor", "water", "deep", "sward", "grass", "lowgrass", "bridge", "stones"):
+        if name in ("floor", "water", "deep", "sward", "grass", "lowgrass", "flowers", "bridge", "stones"):
             continue  # they are above
         for i in range(tiles.MANY.get(name, 1)):
             number = i + 1 if name in tiles.MANY else ""
             add(
                 "tiles/%s%s" % (name, number),
-                tiles.SLOW if name in ("puddle", "mist") else ROUND,
+                tiles.SLOW if name in ("puddle", "mist", "glint") else ROUND,
                 lambda t, b=build, s=i, at=row if name in in_walls else None: built(b, s, at),
             )
 
@@ -284,13 +302,8 @@ def figures(add):
     """The creatures, and what the hero has on: laid over it, so it has the hero's poses."""
     for name, (figure, *sets) in BREEDS.items():
         idle = sets[0][0]
-        for what, poses in zip(("idle", "move", "strike"), (*sets[:2], blow(sets[2]))):
-            every = 1 if what != "idle" else max(1, ROUND // len(poses))  # ticks a pose
-            add(
-                "creatures/%s-%s" % (name, what),
-                len(poses) * every,
-                lambda t, f=figure, p=poses, e=every: shape(states.Worn(f(p[t // e]))),
-            )
+        for what, poses in (("idle", sets[0]), ("move", sets[1]), ("strike", blow(sets[2]))):
+            add("creatures/%s-%s" % (name, what), len(poses), lambda t, f=figure, p=poses: shape(states.Worn(f(p[t]))))
         if len(sets) > 3:  # a school, which neither tips over nor lies down
             add("creatures/%s-fall" % name, 4, lambda t, f=figure, p=sets[3]: shape(f(p[t])))
             add("creatures/%s-asleep" % name, 1, lambda t, f=figure, p=idle: shape(f(p)))
@@ -320,12 +333,7 @@ def figures(add):
             ):
                 if place == "weapon" and what == "shoot":
                     continue  # it is put away then
-                every = 4 if what == "idle" else 1
-                add(
-                    "gear/%s-%s" % (key, what),
-                    len(poses) * every,
-                    lambda t, on=on, p=poses, e=every: shape(hero.Gear(p[t // e], **on)),
-                )
+                add("gear/%s-%s" % (key, what), len(poses), lambda t, on=on, p=poses: shape(hero.Gear(p[t], **on)))
             add("gear/%s-fall" % key, 4, lambda t, on=on: fall(hero.Gear(hero.IDLE[0], **on), t, bare(hero.IDLE[0])))
 
 
