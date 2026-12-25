@@ -69,7 +69,7 @@ class Loop {
   var current = 0;  // The actor whose turn it is.
   var frees = 0;    // Its free actions so far this turn (see FREE).
   var _fiber;
-  var _waiting = false;
+  var _waiting = true;
   var _stopped = false;
 
   fun init(self, game) {
@@ -96,7 +96,7 @@ class Loop {
   // detach, or in a copy. Give it its onFail, onAct, onRound, held and waited
   // again.
   fun restart(self) {
-    self._waiting = false;
+    self._waiting = true;
     self._fiber = fiber(fun() { self->_run(); });
   }
   // No more turns, from the end of the action going on: for a new level.
@@ -105,7 +105,8 @@ class Loop {
   // Whether something holds the loop: what shows the last action is not
   // done showing it (see `held`).
   fun busy(self) { return self.held != nil and self.held(); }
-  // Whether the loop is waiting for an actor's (the player's) next action.
+  // Whether the loop is waiting for an actor's (the player's) next action, or
+  // has yet to begin.
   fun waiting(self) { return self._waiting and not self->busy(); }
 
   // Every frame: waits while the loop is held (and says so to `waited`,

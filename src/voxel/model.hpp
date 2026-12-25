@@ -43,6 +43,13 @@ struct Paint {
     std::uint8_t matter = kSolid;
 };
 
+// Whether what is of a matter shows what is behind it.
+inline bool through(std::uint8_t matter) { return (matter & (kGlass | kCloud)) != 0; }
+
+// A voxel of a cell turned by so many quarters, from x to y; from 4 on it is
+// its mirror image that is turned, by 4 quarters less.
+Voxel turned(Voxel voxel, int turn);
+
 // The voxels of a cell as bits: a word for each row along x, row beside row
 // along y, and layer over layer.
 using Rows = std::vector<std::uint32_t>;

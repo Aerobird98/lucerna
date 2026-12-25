@@ -58,7 +58,7 @@ An action is any object with `perform(game, actor)`, which gives back one of the
 | `loop->update(seconds)` | Every frame: waits while the loop is held, or runs turns until an actor waits or an action holds it. True if anything was done. |
 | `loop->stop()` | Ends the loop after the action going on, for a new level. |
 | `loop->busy()` | Whether the loop is held (see [The hold](#the-hold)). |
-| `loop->waiting()` | Whether the loop waits for an actor's (the player's) next action. |
+| `loop->waiting()` | Whether the loop waits for an actor's (the player's) next action, or has yet to begin. |
 | `loop->led()` | Whether any actor in the loop takes orders. |
 | `loop.onFail` | A `fun(actor, why)`, called when an action fails. |
 | `loop.onAct` | A `fun(actor)`, called after every turn spent: for what happens once a turn, such as healing. |

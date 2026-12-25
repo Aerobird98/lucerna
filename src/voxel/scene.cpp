@@ -1,5 +1,7 @@
 #include "scene.hpp"
 
+#include <algorithm>
+#include <climits>
 #include <cmath>
 #include <utility>
 
@@ -27,6 +29,53 @@ std::optional<Point> Scene::under(int column, int row) const {
     double down = (row + 0.5 - top - height / 2.0) * 4 / zoom;
     return Point{static_cast<int>(std::floor(eyeX + (down + across) / 2 + 0.5)),
                  static_cast<int>(std::floor(eyeY + (down - across) / 2 + 0.5))};
+}
+
+std::vector<int> Scene::seen(int column, int row) const {
+    if (!under(column, row)) return {};
+    // The picture as it is at one pixel a voxel, from the far corner of the
+    // level's first cell: of it, what that cell of the grid shows (of its
+    // middle, were it wider than a cell of the level).
+    constexpr int kWide = 2 * kCellVoxels;
+    double dots = kWide / zoom;
+    int side = std::clamp(static_cast<int>(std::lround(dots)), 1, kWide);
+    int left0 = static_cast<int>(std::lround((eyeX - eyeY) * kCellVoxels + (column + 0.5 - left - width / 2.0) * dots - side / 2.0));
+    int top0 = static_cast<int>(std::lround((eyeX + eyeY + 1) * kCellVoxels / 2 + (row + 0.5 - top - height / 2.0) * dots - side / 2.0));
+    struct Dot {
+        int depth = INT_MIN;
+        int thing = -1;
+    };
+    std::vector<Dot> nearest(static_cast<std::size_t>(side) * side);
+    for (int i = 0; i < static_cast<int>(things.size()); i++) {
+        const Placed &thing = things[static_cast<std::size_t>(i)];
+        int fromX = (thing.x - thing.y) * kCellVoxels + thing.dx - thing.dy - left0;
+        int fromY = (thing.x + thing.y) * kCellVoxels / 2 + ((thing.dx + thing.dy) >> 1) - thing.z - top0;
+        if (fromX <= -kCellVoxels || fromX >= side + kCellVoxels || fromY <= -kCellVoxels || fromY >= side + kMostHigh) continue;
+        int near = (thing.x + thing.y) * kCellVoxels + thing.dx + thing.dy + thing.z;
+        const Model &model = models[static_cast<std::size_t>(thing.model)];
+        for (Voxel voxel : model.voxels(model.frameAt(std::max(0, thing.still)))) {
+            if (through(model.paint(voxel.color).matter)) continue;
+            voxel = turned(voxel, thing.turn);
+            // Two dots wide and as many high.
+            int x = fromX + voxel.x - voxel.y - 1;
+            int y = fromY + (voxel.x + voxel.y) / 2 - voxel.z - 1;
+            int depth = near + voxel.x + voxel.y + voxel.z;
+            for (int dot = 0; dot < 4; dot++) {
+                int atX = x + dot % 2;
+                int atY = y + dot / 2;
+                if (atX < 0 || atY < 0 || atX >= side || atY >= side) continue;
+                Dot &at = nearest[static_cast<std::size_t>(atY) * side + atX];
+                if (depth > at.depth) at = {depth, i};
+            }
+        }
+    }
+    std::vector<int> found;
+    std::vector<int> count(things.size(), 0);
+    for (const Dot &dot : nearest) {
+        if (dot.thing >= 0 && count[static_cast<std::size_t>(dot.thing)]++ == 0) found.push_back(dot.thing);
+    }
+    std::stable_sort(found.begin(), found.end(), [&](int one, int other) { return count[static_cast<std::size_t>(one)] > count[static_cast<std::size_t>(other)]; });
+    return found;
 }
 
 bool Scene::reaches(int x, int y) const {

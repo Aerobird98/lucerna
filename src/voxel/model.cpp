@@ -174,6 +174,12 @@ int Model::frameAt(long tick) const {
 }
 
 // (It goes over the rows until it gets no farther, through a whole one at once.)
+Voxel turned(Voxel voxel, int turn) {
+    if (turn >= 4) std::swap(voxel.x, voxel.y);
+    for (int i = turn % 4; i > 0; i--) voxel = {static_cast<std::uint8_t>(kCellVoxels - 1 - voxel.y), voxel.x, voxel.z, voxel.color};
+    return voxel;
+}
+
 Rows aired(const Rows &open) {
     static_assert(kCellVoxels == 32);
     constexpr std::size_t kSide = kCellVoxels;

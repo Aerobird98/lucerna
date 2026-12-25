@@ -35,6 +35,7 @@ voxel.show(20, 0, 60, 34, hero.x, hero.y, 8);
 | `voxel.mark(x, y, colour)` | The ground of a cell takes a colour, or a pane of dark glass does where there is none, until `show` is called again. |
 | `voxel.shown(x, y)` | The `[column, row]` of the grid over the middle of a cell of the level, `nil` outside the picture. |
 | `voxel.under(column, row)` | The cell of the level under one of the grid, `nil` outside the picture. |
+| `voxel.seen(column, row)` | What shows in a cell of the grid, the most first, as `[x, y, before]`: its cell, and how many models were put before it. |
 | `voxel.cells(field)` | The cells that are not 0 in a [field](rl.md) of the level and of which anything can be in the picture, each as `[x, y]`. |
 
 A cell is 32 voxels wide.
@@ -65,6 +66,8 @@ Deeper than that is what lies far below, as the rock of a chasm does: it takes n
 The eye looks down on the corner where x and y are largest, with no perspective.
 A cell is `wide` cells of the grid wide (0.01 to 1000) and half as high.
 It is rounded so that every voxel is a whole number of pixels.
+What stands up shows over the ground behind it.
+So a click on a figure is on that ground for `voxel.under`, and on the figure for `voxel.seen`.
 
 Only the parts of the picture where something changed or moved are painted anew.
 So a big level costs no more than a small one, if only `voxel.cells` are put, after `show` has said where the picture is.

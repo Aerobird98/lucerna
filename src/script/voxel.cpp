@@ -258,6 +258,25 @@ struct Script::Voxel {
         return pushPoint(vm, of(vm).scene_.under(column, row));
     }
 
+    // voxel.seen(column, row): what shows in a cell of the grid, that of which
+    // the most does first: each as [x, y, which], the cell of the level it is
+    // on, or nearest to, and how many were put before it.
+    static int seen(NoxVM *vm, int) {
+        int column = within(vm, 1, kFar);
+        int row = within(vm, 2, kFar);
+        if (nox_has_error(vm)) return 0;
+        const Scene &scene = of(vm).scene_;
+        nox_new_list(vm);
+        for (int which : scene.seen(column, row)) {
+            const Placed &thing = scene.things[static_cast<std::size_t>(which)];
+            pushPoint(vm, Point{thing.x, thing.y});
+            nox_push_number(vm, which);
+            nox_append(vm, -2);
+            if (!nox_append(vm, -2)) return nox_error_kind(vm, "memory", "out of memory");
+        }
+        return 1;
+    }
+
     // voxel.cells(field): the cells that are not 0 in a field of the level and
     // of which anything can be in the picture, now or once the eye has moved by a
     // cell, each as [x, y], row by row: what stands elsewhere need not be put.
@@ -291,6 +310,7 @@ const NoxFunction Script::kVoxel[] = {
     {"show", Voxel::show, 7, 7},
     {"shown", Voxel::shown, 2, 2},
     {"under", Voxel::under, 2, 2},
+    {"seen", Voxel::seen, 2, 2},
     {"cells", Voxel::cells, 1, 1},
     {nullptr, nullptr, 0, 0},
 };
