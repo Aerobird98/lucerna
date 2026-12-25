@@ -30,7 +30,6 @@ def COMMANDS = [
   rest = [],
   search = ["strength"],
   descend = [],
-  open = ["x", "y"],
   drop = ["slot"],
   throw = ["slot", "x", "y"],
   use = ["slot", "target"],
@@ -58,10 +57,23 @@ fun setOut(game, dx, dy, pilot) {
   if menace == nil {
     game->autopilot(pilot);
   } else {
-    game->happen("wary", game.hero, [by = menace]);
+    game->mention("message.command.wary", [monster = menace->named()]);
     game.hero->command(actions.Walk(dx, dy));
   }
   return true;
+}
+
+// Walks to a cell by the way the hero knows, and does there what a step
+// into it does (actions.way).
+fun travel(game, x, y) {
+  var hero = game.hero;
+  var way = actions.way(game, hero, x, y);
+  // Nowhere it knows a way to, or only through harm: it says so.
+  if way.path == nil or #way.path == 0 {
+    game->say(if way.harm != nil { "message.command.harmWay" } else { "message.command.noWay" });
+    return false;
+  }
+  return setOut(game, way.path[0][0] - hero.x, way.path[0][1] - hero.y, autopilot.Travel(way.path));
 }
 
 // What each of the commands that are no single action does: given the
@@ -86,35 +98,16 @@ def PILOTS = [
     return true;
   },
   run = fun(game, values) { return setOut(game, values[0], values[1], autopilot.Run(values[0], values[1])); },
-  // Walks to a cell by the way the hero knows, and does there what a
-  // step into it does (actions.way).
-  travel = fun(game, values) {
-    var hero = game.hero;
-    var way = actions.way(game.level, hero, values[0], values[1]);
-    // Nowhere it knows a way to, or only through gas or fire: it says so.
-    if way.path == nil or #way.path == 0 {
-      game->say(if way.harm != nil { "message.command.harmWay" } else { "message.command.noWay" });
-      return false;
-    }
-    return setOut(game, way.path[0][0] - hero.x, way.path[0][1] - hero.y, autopilot.Travel(way.path));
-  },
-  // Takes the stairs: down them where the hero stands on them, to them
-  // where it knows the way.
+  travel = fun(game, values) { return travel(game, values[0], values[1]); },
+  // Takes the stairs: down them where the hero stands on them, or else to
+  // them.
   stairs = fun(game, values) {
-    var hero = game.hero;
-    if game.level->tile(hero.x, hero.y) == level.STAIRS {
-      hero->command(actions.Descend());
-      return true;
-    }
-    var pilot = autopilot.toStairs(game);
-    if pilot == nil {
-      game->say("message.command.noStairs");
-    } else if pilot == false {
-      game->say("message.command.harmWay");
-    } else {
-      game->autopilot(pilot);
-    }
-    return true;
+    var map = game.level;
+    var stairs = map.stairs;
+    if game.hero.x == stairs[0] and game.hero.y == stairs[1] { return game.hero->obey("descend", []); }
+    if map->known(stairs[0], stairs[1]) { return travel(game, stairs[0], stairs[1]); }
+    game->say("message.command.noStairs");
+    return false;
   },
   // Fights the creature in sight on a cell.
   fight = fun(game, values) {
@@ -142,7 +135,7 @@ fun pointed(game, x, y) {
   if beside {
     // With no more to it than the step: warned of harm, refused with its
     // reason, or off the edge, as by hand. Around a corner it is a walk.
-    var way = actions.way(game.level, hero, x, y);
+    var way = actions.way(game, hero, x, y);
     var path = way.path or way.harm;
     if path == nil or #path <= 1 { return step; }
   }
@@ -229,13 +222,6 @@ class Played {
       if use != nil { return actions.Use(use, choices.target(hero, use)); }
     }
     var action = pilot->next(game);
-    // No pilot takes the hero out over a chasm or deep water that it
-    // would come down in before it was across: it stops at the edge.
-    if action is actions.Walk and game->strands(hero, action.dx, action.dy) {
-      game->say("message.float.short");
-      hero.pilot = nil;
-      return nil;
-    }
     // Done, unless it handed over to another autopilot.
     if action == nil and hero.pilot == pilot { hero.pilot = nil; }
     return action;
@@ -257,6 +243,9 @@ class Hero is stats.Actor {
   fun ordered(self) { return true; }
   // An order from outside, for its control.
   fun command(self, action) { self.control->give(action); }
+  // An end to what it does by itself, but for the pilot that plays: a key
+  // stops that one, death or the way out.
+  fun halt(self) { if self.pilot != nil and not self.pilot.plays { self.pilot = nil; } }
   // The same as a command of a single action (see COMMANDS): false if it
   // does not fit.
   fun obey(self, name, values) {
@@ -289,7 +278,12 @@ class Hero is stats.Actor {
   fun nextAction(self, game) {
     // A game that has ended has no more turns.
     if game->ended() { return nil; }
-    if stats.held(self) { return actions.Rest(); }
+    // One that cannot move takes no orders, and does not do them later.
+    if stats.held(self) {
+      self->command(nil);
+      self->halt();
+      return actions.Rest();
+    }
     if not self.ready { return nil; }
     var action = self.control->next(game, self);
     if action != nil {

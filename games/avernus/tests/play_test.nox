@@ -299,9 +299,15 @@ fun testThePilotFloatsOnlyWhereItGetsAcross() {
   stats.afflict(hero, "floating", 3);
   var path = rl.path(map->knownWay(hero), hero.x, hero.y, 11, 5);
   assert(path == nil or #path == 0, "a way across in 3 turns");
-  // Open is only what it gets back from as well: no way leads to a step
-  // that strands it, which the pilot would ask for and refuse forever.
-  assert(map->knownWay(hero)->get(6, 5) == 1 and not game->strands(hero, 1, 0), "it would not go out and back");
+  // Open is only what it gets back from as well, and no pilot steps out
+  // farther.
+  var out = fun(dx) {
+    var step = actions.Walk(dx, 0);
+    step.careful = true;
+    var ground = step->ground(game, hero, hero.x + dx, hero.y);
+    return if ground == nil { nil } else { ground.why.key };
+  };
+  assert(map->knownWay(hero)->get(6, 5) == 1 and out(1) == nil, "it would not go out and back");
   assert(map->knownWay(hero)->get(7, 5) == 0, "it would go out too far");
   stats.afflict(hero, "floating", 30);
   path = rl.path(map->knownWay(hero), hero.x, hero.y, 11, 5);
@@ -310,15 +316,17 @@ fun testThePilotFloatsOnlyWhereItGetsAcross() {
   stats.cure(hero, "floating");
   stats.afflict(hero, "floating", 2);
   hero.x = 8;
-  assert(game->strands(hero, 1, 0), "it would go on");
+  assert(out(1) == "message.float.short", "it would go on");
   // A blow at one that is there is no step out.
   var eel = monsters.Monster(monsters.BREEDS.eel, 9, hero.y);
   game.monsters->push(eel);
-  assert(not game->strands(hero, 1, 0), "it would not strike an eel over the water");
+  var blow = actions.Walk(1, 0);
+  blow.careful = true;
+  assert(blow->perform(game, hero).instead is actions.Attack, "it would not strike an eel over the water");
   game.monsters->pop();
   stats.cure(hero, "floating");
   stats.afflict(hero, "floating", 4);
-  assert(not game->strands(hero, 1, 0), "it would stop");
+  assert(out(1) == nil, "it would stop");
 }
 
 // What the hero sees follows the world, not the hero's steps: a wall
@@ -414,7 +422,7 @@ fun testACommandIsTheActionAndBack() {
   var item = hero.backpack[0];
   var all = [
     actions.Walk(1, 0), actions.Rest(), actions.Search(2), actions.Descend(), actions.Drop(item), actions.Throw(item, 3, 4),
-    actions.Use(item), actions.Use(item, [3, 4]), actions.Use(item, item), actions.OpenDoor(3, 4), moves.Make("lunge", 3, 4),
+    actions.Use(item), actions.Use(item, [3, 4]), actions.Use(item, item), moves.Make("lunge", 3, 4),
     moves.Slot("lunge")
   ];
   for action in all {
@@ -437,18 +445,26 @@ fun testTheHeroObeysOnlyWhatFits() {
   assert(hero.control.order is actions.Walk, "the order is not the step");
 }
 
-fun testOnlyAClosedDoorBesideTheHeroOpens() {
+// A step into a closed door opens it; a wall and what the hero takes for one
+// stay as they are, and a monster knows better.
+fun testAStepIntoAClosedDoorOpensIt() {
   var game = play.unwatched(5, nil);
   var hero = game.hero;
+  var map = game.level;
   var x = hero.x + 1;
-  game.level->setTile(x, hero.y, level.WALL);
-  assert(not actions.OpenDoor(x, hero.y)->perform(game, hero).ok and game.level->tile(x, hero.y) == level.WALL, "a wall opened as a door");
-  game.level->setTile(x, hero.y, level.SECRET_DOOR);
-  assert(not actions.OpenDoor(x, hero.y)->perform(game, hero).ok, "the hero opened a door it takes for a wall");
-  game.level->setTile(x + 2, hero.y, level.DOOR);
-  assert(not actions.OpenDoor(x + 2, hero.y)->perform(game, hero).ok, "a door three steps away opened");
-  game.level->setTile(x, hero.y, level.DOOR);
-  assert(actions.OpenDoor(x, hero.y)->perform(game, hero).ok and game.level->tile(x, hero.y) == level.OPEN_DOOR, "the door beside the hero stayed shut");
+  // What a step into a tile does, and what the tile is then.
+  var stepped = fun(tile, actor, dx) {
+    map->setTile(x, hero.y, tile);
+    var done = actions.Walk(dx, 0)->perform(game, actor);
+    for done.instead != nil { done = done.instead->perform(game, actor); }
+    return [done.ok, map->tile(x, hero.y)];
+  };
+  assert("%(stepped(level.WALL, hero, 1))" == "%([false, level.WALL])", "a wall opened as a door");
+  assert("%(stepped(level.SECRET_DOOR, hero, 1))" == "%([false, level.SECRET_DOOR])", "the hero opened a door it takes for a wall");
+  assert("%(stepped(level.DOOR, hero, 1))" == "%([true, level.OPEN_DOOR])" and hero.x == x - 1, "the door beside the hero stayed shut");
+  map->setTile(x + 1, hero.y, level.FLOOR);
+  var goblin = monsters.Monster(monsters.BREEDS.goblin, x + 1, hero.y);
+  assert("%(stepped(level.SECRET_DOOR, goblin, -1))" == "%([true, level.OPEN_DOOR])", "a goblin does not find its own door");
 }
 
 // The frightened cannot bring themselves to strike, and one of deep water
@@ -488,12 +504,12 @@ fun testAMonsterSeesAnotherWithItsOwnEyes() {
 fun testWhatCannotBeDoneSaysWhy() {
   var game = play.unwatched(3, nil);
   var hero = game.hero;
-  game->outfit(hero, [["shortbow", 1], ["arrows", 8], ["firebolt", 1]]);
+  game->outfit(hero, [["shortbow", 1], ["arrows", 8], ["firestaff", 1]]);
   var why = fun(result) { return if result.ok { nil } else { result.why.key }; };
   assert(why(game->throw(hero, hero.backpack[-1], hero.x, hero.y)) == "message.command.where", "a thing was thrown at the hero's own cell");
   var charges = hero.backpack[-1].charges;
   assert(why(game->use(hero, hero.backpack[-1], [hero.x, hero.y])) == "message.command.where", "a staff was aimed at the hero's own cell");
-  assert(hero.backpack[-1].charges == charges and hero.backpack[-1].key == "firebolt", "a use refused cost a charge");
+  assert(hero.backpack[-1].charges == charges and hero.backpack[-1].key == "firestaff", "a use refused cost a charge");
 }
 
 // What is not a word of the language in a line: a number, a sign and a
@@ -623,6 +639,21 @@ fun testWhatIsInUseMakesWay() {
   assert(not none.ok and none.why.key == "message.item.twoRings", "a ring went on with no finger free");
   assert(game->use(hero, last, rings[0]).ok, "a ring did not go on in the place of another");
   assert(last in hero.rings and not (rings[0] in hero.rings) and #hero.rings == rules.load.rings and rings[0] in hero.backpack, "the rings did not change places");
+}
+
+// With no room for it a thing dropped stays as it was, in its place in the
+// pack and in use.
+fun testADropWithNoRoomChangesNothing() {
+  var game = play.unwatched(3, nil);
+  var hero = game.hero;
+  for at in level.around(hero.x, hero.y, 1, false) { game.level->setTile(at[0], at[1], level.WALL); }
+  game.items = [];
+  game->lay(items.Item("healing"), hero.x, hero.y);
+  var worn = hero.armour;
+  var pack = "%(for item in hero.backpack { item.key })";
+  var dropped = game->drop(hero, worn);
+  assert(not dropped.ok and dropped.why.key == "message.item.noRoom" and hero.armour == worn, "the armour comes off with no room for it");
+  assert("%(for item in hero.backpack { item.key })" == pack, "the pack is in another order: %(pack)");
 }
 
 // A letter of a language is itself in a text: what counts, cuts and

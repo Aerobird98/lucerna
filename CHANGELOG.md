@@ -5,7 +5,7 @@ A version is the one in `project()` of `CMakeLists.txt`; what its three numbers 
 Every commit that changes the version adds its entry here.
 What changed in Avernus after 0.199.0 is in [its own changelog](games/avernus/CHANGELOG.md); up to 0.199.0 it is here.
 
-## 0.211.0 (2026-12-25)
+## 0.212.0 (2026-12-25)
 
 - `f->times(factor)` multiplies every number of a field, as a map that leads away from something needs.
 

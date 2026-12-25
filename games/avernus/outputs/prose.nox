@@ -6,6 +6,7 @@
 // a command of the world (the Command pattern), written as a line.
 
 import math;
+import core.rules;
 import core.texts;
 import outputs.wording;
 
@@ -85,11 +86,7 @@ fun wayOf(word) {
 
 // What the screens only show and sound, with no line of the log: here
 // it is said, by who does it.
-def HEARD = [
-  door = fun(about) { return [=]; },
-  // A way gone a step at a time, with someone in sight.
-  wary = fun(about) { return [monster = texts.the(about.by.name)]; }
-];
+def HEARD = ["door"];
 
 // What no line asks for, as no screen does: a search of a strength of
 // its own is the resting hero's, a step of its way.
@@ -138,10 +135,11 @@ def TAKES = [
   // Nothing, a cell (`at` it) or a thing of the pack (`on slot`).
   target = fun(told, rest, name, words, values) {
     if #rest == 0 {
-      // With no one in sight to aim at, what is aimed is not spent on
-      // nothing: where to is asked for.
-      var aimed = (wording.worded(told.world).facts.pack or [])[values[0]].asks == "cell";
-      if not aimed or #wording.foes(told.world) > 0 { return [[nil], 0]; }
+      // What asks for a cell goes at the first there is to go at, as a
+      // fight does; with no one in sight, where to is asked for.
+      if (wording.worded(told.world).facts.pack or [])[values[0]].asks != "cell" { return [[nil], 0]; }
+      var foes = wording.foes(told.world);
+      if #foes > 0 { return [[["cell", foes[0].x, foes[0].y]], 0]; }
       return texts.fill("prose.said", [line = [words[0], words[1], texts.get("prose.word.at"), texts.get("prose.takes.x")]->join(" ")]);
     }
     match meant(rest[0], "word", ["at", "on"]) {
@@ -187,7 +185,7 @@ def TAKES = [
 // No line and no sentence has a cell's numbers in it: one who cannot see
 // the map has no use for them. A cell is said as the number a look gave
 // what is on it (`fight 1`, `travel 3`), or as a way from the hero and
-// the steps that far, one where none are said (`open n`, `travel e 6`).
+// the steps that far, one where none are said (`travel n`, `travel e 6`).
 // A look numbers the creatures in sight, the things the hero knows to
 // lie about and the places worth going to (PLACES), and says how far
 // each way is free.
@@ -203,9 +201,7 @@ class Prose {
   fun init(self, world) {
     self.world = world;
     world->listen(fun(name, about) {
-      if HEARD[name] != nil and not about.unknown {
-        self.said->push([texts.fill("prose.heard.%(name).%(if about.who.kind == "hero" { "you" } else { "it" })", HEARD[name](about)), "plain"]);
-      }
+      if name in HEARD and not about.unknown { self.said->push([texts.get("prose.heard.%(name).%(if about.who.kind == "hero" { "you" } else { "it" })"), "plain"]); }
       if name == "says" { self.said->push([if about.place == nil { texts.say(about.line) } else { texts.say(about.line)->replace("{place}", placed(about.place)) }, about.kind or "plain"]); }
     });
   }
@@ -569,21 +565,14 @@ class Prose {
     return [texts.capital(all[number].name), wording.kindSays(all[number])];
   }
 
-  // What a throw or a bolt at a cell would do, in a sentence: whether
-  // it gets there, and whom it meets first on its way.
-  fun shot(self, x, y) {
-    var hero = self->hero();
-    if hero == nil or (x == hero.x and y == hero.y) { return nil; }
-    var shot = wording.shot(self.world, hero.x, hero.y, x, y);
-    for cell in shot.cells[:shot.reached] {
-      for thing in self.world.things {
-        if thing.kind == "monster" and thing.seen and thing.x == cell[0] and thing.y == cell[1] and not (thing.x == x and thing.y == y) {
-          return texts.fill("prose.shot.meets", [name = texts.the(thing.name)]);
-        }
-      }
-    }
+  // What a throw at a cell would do (Percept.shot), in a sentence: whether
+  // it gets there, and whom it meets first on its way. Nil for the hero's
+  // own cell.
+  fun shot(self, shot) {
+    if #shot.cells == 0 { return nil; }
     if shot.reached == #shot.cells { return texts.get("prose.shot.clear"); }
-    return texts.get(if self.world->layer("solid")->get(shot.cells[shot.reached][0], shot.cells[shot.reached][1]) == 1 { "prose.shot.stopped" } else { "prose.shot.far" });
+    if shot.met != nil { return texts.fill("prose.shot.meets", [name = texts.the(shot.met.name)]); }
+    return texts.get(if shot.reached < rules.combat.throwRange { "prose.shot.stopped" } else { "prose.shot.far" });
   }
 
   // All that was said in the game, oldest first.

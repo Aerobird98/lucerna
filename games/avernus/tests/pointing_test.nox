@@ -8,6 +8,7 @@ import core.level;
 import core.monsters;
 import core.percept;
 import core.player;
+import core.stats;
 import core.terrain;
 import outputs.layout;
 import outputs.looks;
@@ -52,7 +53,8 @@ fun testAStaffIsCastAtACell() {
   var at = hero.backpack->find(staff);
   played->look();
   played->offer();
-  assert(not pointing.throwAt(played, [slot = at, cast = true], hero.x, hero.y) and sent(played)->join() == "use", "it is not cast");
+  pointing.letGo(played, pointing.aim(played, "use", at), hero.x + 1, hero.y);
+  assert(sent(played)->join() == "use", "it is not cast");
   staff.charges = staff.enchant;
   var charges = staff.charges;
   assert(actions.Use(staff, [hero.x + 1, hero.y])->perform(game, hero).ok and staff.charges == charges - 1 and staff.wait > 0, "it takes no charge");
@@ -126,18 +128,12 @@ fun testAMoveInItsPlaceIsAimedOrMade() {
   var places = [=];
   for one in played->now().facts.moves.all { places[one.key] = one.slot; }
   var aiming = pointing.useMove(played, places.firebolt);
-  assert(aiming.move == "firebolt" and aiming.x == hero.x + 3 and #sent(played) == 0, "it is not aimed at the rat");
-  assert(pointing.throwAt(played, aiming, aiming.x, aiming.y) and sent(played)->join() == "move", "it is not made");
+  assert(aiming.what == "firebolt" and aiming.x == hero.x + 3 and #sent(played) == 0, "it is not aimed at the rat");
+  pointing.letGo(played, aiming, aiming.x, aiming.y);
+  assert(sent(played)->join() == "move", "it is not made");
   assert(pointing.useMove(played, 99) == nil and sent(played)->join() == "move", "an empty place is aimed");
   var looking = pointing.look(played, hero.x, hero.y);
-  assert(looking.look and looking.x == hero.x and looking.next == 0, "it does not look around");
-  // What is thrown at the hero's own cell is still aimed, and what is
-  // thrown at a wall beside it.
-  assert(not pointing.throwAt(played, [slot = 0], hero.x, hero.y) and sent(played)->join() == "throw", "it is not thrown");
-  game.level->setTile(hero.x, hero.y + 1, level.WALL);
-  game->look();
-  played->look();
-  assert(not pointing.throwAt(played, [slot = 0], hero.x, hero.y + 1) and sent(played)->join() == "throw", "the aiming is over with nothing thrown");
+  assert(looking.does == "look" and looking.x == hero.x and looking.next == 0, "it does not look around");
 }
 
 // A click farther away is a fight with who is there, or a walk.
@@ -172,12 +168,68 @@ fun cleared() {
   for at in level.around(game.hero.x, game.hero.y, 7) { game.level->setTile(at[0], at[1], level.FLOOR); }
   return played;
 }
+// What the player sees now, with a game that waits for it.
+fun anew(played) {
+  played.game->look();
+  played.game.loop.acts += 1;
+  played->look();
+  played->offer();
+}
+// A frame of the game, as main.nox has it.
+fun frame(played) {
+  played->obey();
+  played->advance(0.01);
+  screens.settle();
+}
+
+// What the game refuses is still aimed, and the aiming is over once it has
+// flown. What the hero lacks is said at once, with nothing aimed.
+fun testWhatIsRefusedIsStillAimed() {
+  var played = cleared();
+  var game = played.game;
+  var hero = game.hero;
+  var wall = hero.x + 1;
+  game.level->setTile(wall, hero.y, level.WALL);
+  hero.moves = ["firebolt", "shot"];
+  hero.slots = hero.moves[:];
+  anew(played);
+  var said = fun() { return game.log.lines[-1].line.key; };
+  // Each thing at the hero's own cell, at a wall beside it, and then away.
+  var knife = hero.backpack->find(game->give(hero, items.Item("dagger")));
+  var staff = game->give(hero, items.Item("firestaff"));
+  staff.charges = 2;
+  anew(played);
+  var begins = [
+    [fun() { return pointing.aim(played, "throw", knife); }, "message.command.where", "message.item.noShot"],
+    [fun() { return pointing.aim(played, "use", hero.backpack->find(staff)); }, "message.command.where", "message.item.noShot"],
+    [fun() { return pointing.useMove(played, 0); }, "message.move.notThere", "message.move.notThere"]
+  ];
+  for begin in begins {
+    screens.show(begin[0]());
+    var turns = hero.turns;
+    for i, at in [[hero.x, hero.y], [wall, hero.y]] {
+      screens.front().x = at[0];
+      screens.front().y = at[1];
+      screens.key("enter");
+      frame(played);
+      assert(screens.front() != nil and hero.turns == turns and said() == begin[1 + i], "refused, it is no longer aimed: %(said())");
+    }
+    screens.front().x = hero.x;
+    screens.front().y = hero.y + 4;
+    screens.key("enter");
+    for i in range(4) { frame(played); }
+    assert(screens.front() == nil and hero.turns == turns + 1, "it has flown and is still aimed: %(said())");
+    anew(played);
+  }
+  assert(pointing.useMove(played, 1) == nil, "a shot is aimed with no bow");
+  frame(played);
+  assert(said() == "message.item.noBow", "it is not said what it lacks: %(said())");
+}
+
 // The game is looked at anew, the click made, and played until the hero
 // stands.
 fun clicked(played, x, y) {
-  played.game->look();
-  played->look();
-  played->offer();
+  anew(played);
   pointing.go(played, x, y);
   played->obey();
   for i in range(20) { played->advance(10); }
@@ -272,6 +324,27 @@ fun testAWalkGoesThroughADoorByItsWay() {
   assert(trail->join() == (for dx in range(1, 6) { x + dx })->join(), "it does not go cell by cell: %(trail)");
 }
 
+// A walk goes on when what harmed the hero is over, and as it floats out over
+// the deep; the end of what helped it ends the walk too.
+fun testAWalkGoesOnWhenWhatHarmedIsOver() {
+  for key, steps in [wet = 5, floating = 2] {
+    var played = cleared();
+    var hero = played.game.hero;
+    var x = hero.x;
+    stats.afflict(hero, key, 2);
+    clicked(played, x + 5, hero.y);
+    assert(hero.x - x == steps, "%(key): it walks %(hero.x - x) steps");
+    assert(lastSaid(played) == "message.recovered.you", "%(key): %(lastSaid(played))");
+  }
+  var played = cleared();
+  var hero = played.game.hero;
+  var x = hero.x;
+  for dy in range(-7, 8) { for dx in range(2, 4) { played.game.level->setTile(x + dx, hero.y + dy, level.DEEP); } }
+  stats.afflict(hero, "floating", 30);
+  clicked(played, x + 5, hero.y);
+  assert(hero.x == x + 5 and lastSaid(played) == "message.float.water", "it floats %(hero.x - x) steps: %(lastSaid(played))");
+}
+
 // A trap found shows its sign in the tile view.
 fun testATrapFoundIsSeen() {
   var played = table();
@@ -360,6 +433,7 @@ fun testARunBeginsWithAStep() {
   assert(hero.pilot == nil, "a run sets out with an enemy in sight");
   played->advance(10);
   assert(hero.x == x - 1, "the one step is not made");
+  assert("message.command.wary" in for line in played.game.log.lines { line.line.key }, "why it is one step is not said");
 }
 
 // No corner is cut by a hand, an edge or a step, whoever asks.
@@ -374,12 +448,10 @@ fun testNothingIsDoneAroundACorner() {
     var done = actions.Walk(1, 1)->perform(game, hero);
     assert(not done.ok and done.why.key == "message.walk.corner" and game.level.depth == depth, "a step around the corner reaches %(level.TILES[tile].key)");
   }
+  // (A wall aslant is a wall, not a corner; and a step is one cell.)
   var played = cleared();
   var hero = played.game.hero;
   played.game.level->setTile(hero.x + 1, hero.y, level.WALL);
-  played.game.level->setTile(hero.x + 1, hero.y + 1, level.DOOR);
-  assert(actions.OpenDoor(hero.x + 1, hero.y + 1)->perform(played.game, hero).why.key == "message.walk.corner", "a door is opened around the corner");
-  // (A wall aslant is a wall, not a corner; and a step is one cell.)
   played.game.level->setTile(hero.x + 1, hero.y + 1, level.WALL);
   assert(actions.Walk(1, 1)->perform(played.game, hero).why.key == "message.walk.wall", "a wall is called a corner");
   assert(player.order(["walk", 2, 0, false], hero) == nil and player.order(["walk", 1, 0, false], hero) != nil, "a step of two cells is taken");

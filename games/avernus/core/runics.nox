@@ -7,6 +7,7 @@
 import math;
 import core.texts;
 import turn;
+import core.items;
 import core.magic;
 import core.stats;
 import core.rules;
@@ -157,11 +158,12 @@ fun hurt(game, defender, attacker, damage) {
   return damage;
 }
 
+// What an actor has on with a runic that works as it is hurt, nil for
+// nothing.
+fun wearing(actor, suffix) { return items.first(runicsOf(actor, "hurt"), fun(item) { return item.suffix == suffix; }); }
+
 // Whether every blow at an actor hits.
-fun exposed(actor) {
-  for item in runicsOf(actor, "hurt") { if item.suffix == "vulnerability" { return true; } }
-  return false;
-}
+fun exposed(actor) { return wearing(actor, "vulnerability") != nil; }
 
 // Whether what is thrown or cast at an actor turns away: a chance that
 // grows with the enchantment.
@@ -178,13 +180,9 @@ fun reflects(game, actor) {
 // Whether a runic an actor wears keeps something from it (suffix:
 // "respiration", gas; "dampening", fire).
 fun wards(game, actor, suffix) {
-  for item in runicsOf(actor, "hurt") {
-    if item.suffix == suffix {
-      game->reveal(actor, item);
-      return true;
-    }
-  }
-  return false;
+  var item = wearing(actor, suffix);
+  if item != nil { game->reveal(actor, item); }
+  return item != nil;
 }
 
-return [hit = hit, hurt = hurt, exposed = exposed, reflects = reflects, wards = wards];
+return [hit = hit, hurt = hurt, wearing = wearing, exposed = exposed, reflects = reflects, wards = wards];

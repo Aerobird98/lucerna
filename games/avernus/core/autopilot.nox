@@ -15,13 +15,13 @@ import core.rules;
 import core.texts;
 
 // What every autopilot is: steady, if messages leave it going (see
-// Game.disturb); lasting, if it goes on to the next level; one that plays
-// uses the hero's things as well (Hero.choose).
+// Game.disturb); one that plays uses the hero's things as well
+// (Played.next), and goes on where the others end: on the next level, past
+// a vault's door, held still (Hero.halt).
 // The State pattern: the hero's pilot, while it has one, gives its
 // actions in place of the player's keys.
 class Pilot {
   var steady = false;
-  var lasting = false;
   var plays = false;
 }
 
@@ -46,9 +46,9 @@ fun toward(cost, hero, x, y) {
 }
 
 // Whether a walk stops short of a cell, and says so: for gas or fire come
-// into the way, a trap found there or a pod grown.
+// into the way, a trap found there or a pod grown (terrain.awaits).
 fun harmAhead(game, x, y) {
-  if not terrain.shunned(game.level, x, y) or terrain.harmful(game.level, game.hero.x, game.hero.y) { return false; }
+  if terrain.awaits(game, game.hero, x, y) == nil { return false; }
   game->say("message.command.harmAhead");
   return true;
 }
@@ -79,29 +79,13 @@ class Travel is Pilot {
   }
 }
 
-// Whether a machine is a vault whose gate the hero has seen, still locked.
-fun locked(map, machine) {
-  var gate = machine.gate;
-  return machine.vault and map->tile(gate[0], gate[1]) == level.LOCKED and map->known(gate[0], gate[1]);
-}
-
-// To the stairs if they have been seen; nil if not, and false where the
-// only way there is the player's to step (terrain.way).
-fun toStairs(game) {
-  var map = game.level;
-  var hero = game.hero;
-  var stairs = map.stairs;
-  if not map->known(stairs[0], stairs[1]) { return nil; }
-  if hero.x == stairs[0] and hero.y == stairs[1] { return nil; }
-  var way = terrain.way(map, hero, stairs[0], stairs[1]);
-  if way.path == nil { return if way.harm == nil { nil } else { false }; }
-  return Travel(way.path);
-}
+// The cells of a tile that the hero knows of.
+fun knownOf(map, tile) { return for at in map.tiles->cells(tile) { if map->known(at[0], at[1]) { at } }; }
 
 // A step toward the nearest cell not seen yet; nil when there is none.
 // gather: toward what is worth going for as well, as one who plays would:
-// an item seen lying about that would not slow the hero down, and with a
-// key a locked door the hero has seen. What lies on an altar is the
+// an item seen lying about that would not slow the hero down, and what is
+// shut that it can open (actions.does). What lies on an altar is the
 // player's to take, and so is all of a vault; but a curious hero that
 // gathers takes what lies on an altar by itself (a key, most often, and
 // a trap with it), and of a vault the thing it would have (choices.prize).
@@ -110,11 +94,7 @@ fun explore(game, gather, cost) {
   var map = game.level;
   var hero = game.hero;
   var goals = map.unknown->copy();
-  var opened = [];  // What it goes for though it is shut, and can open.
-  var open = fun(cell) {
-    opened->push(cell);
-    goals->set(cell[0], cell[1], 0);
-  };
+  var opened = [];
   var prizes = [];
   if gather {
     for item in game.items {
@@ -128,35 +108,22 @@ fun explore(game, gather, cost) {
         prizes->push(item);
       }
     }
+    for tile, kind in level.TILES {
+      // (A barrel is broken with a noise: only the curious do, and hale.)
+      var fit = tile != level.BARREL or (hero.curiosity > 0 and hero.hp >= hero.maxHp * rules.pilot.casks);
+      if kind.blocked and fit and actions.does(hero, tile) { opened ..= knownOf(map, tile); }
+    }
+    for cell in opened { goals->set(cell[0], cell[1], 0); }
   }
-  var key = items.keyOf(hero);
   for i, machine in map.machines {
-    var gate = machine.gate;
-    var shut = if gate != nil and map->known(gate[0], gate[1]) { map->tile(gate[0], gate[1]) } else { nil };
-    // A barricade is a way in for one who carries a pickaxe, a vault's
-    // locked door for one with a key.
-    if gather and ((shut == level.BARRICADE and items.breakerOf(hero) != nil) or (locked(map, machine) and key != nil)) { open(gate); }
     if not machine.vault or machine.chosen { continue; }
     for cell in machine.cells { goals->set(cell[0], cell[1], math.inf); }
-    if gather and hero.curiosity > 0 and map->tile(gate[0], gate[1]) != level.LOCKED {
+    if gather and hero.curiosity > 0 and map->tile(machine.gate[0], machine.gate[1]) != level.LOCKED {
       var offered = for item in game.items { if item.vault == i + 1 and item.seen and items.canCarry(hero, item) { item } };
       var prize = choices.prize(hero, offered);
       if prize != nil {
         goals->set(prize.x, prize.y, 0);
         prizes->push(prize);
-      }
-    }
-  }
-  // One that gathers opens the chests it has seen (a locked one with a
-  // key), and, curious and hale enough for the noise, breaks the barrels.
-  if gather {
-    for chest in map.chests {
-      var tile = map->tile(chest[0], chest[1]);
-      if map->known(chest[0], chest[1]) and (tile == level.CHEST or (tile == level.LOCKED_CHEST and key != nil)) { open(chest); }
-    }
-    if hero.curiosity > 0 and hero.hp >= hero.maxHp * rules.pilot.casks {
-      for barrel in map.barrels {
-        if map->known(barrel[0], barrel[1]) and map->tile(barrel[0], barrel[1]) == level.BARREL { open(barrel); }
       }
     }
   }
@@ -177,16 +144,10 @@ fun finds(game) {
   var map = game.level;
   var found = [=];
   for item in game.items {
-    if item.seen { found["%(item.x),%(item.y)"] = item->named(game.lore); }
+    if item.seen { found["%([item.x, item.y])"] = item->named(game.lore); }
   }
-  if map->known(map.stairs[0], map.stairs[1]) { found["stairs"] = texts.line("message.find.stairs"); }
-  for chest in map.chests {
-    var tile = map->tile(chest[0], chest[1]);
-    if map->known(chest[0], chest[1]) and tile in [level.CHEST, level.LOCKED_CHEST] { found["%(chest[0]),%(chest[1])"] = texts.line("tile.%(level.TILES[tile].key)"); }
-  }
-  for machine in map.machines {
-    var gate = machine.gate;
-    if locked(map, machine) { found["%(gate[0]),%(gate[1])"] = texts.line("message.find.lockedDoor"); }
+  for tile in [level.STAIRS, level.CHEST, level.LOCKED_CHEST, level.LOCKED] {
+    for at in knownOf(map, tile) { found["%(at)"] = texts.line("tile.%(level.TILES[tile].key)"); }
   }
   return found;
 }
@@ -197,22 +158,11 @@ fun finds(game) {
 fun leave(auto, game, cost) {
   var map = game.level;
   var hero = game.hero;
-  if not terrain.harmful(map, hero.x, hero.y) { return nil; }
-  var from = rl.dijkstra(map->knownWay(hero), [[hero.x, hero.y]]);
-  var reach = rules.pilot.leave;
-  var best = nil;
-  var least = math.inf;
-  for y in range(math.max(0, hero.y - reach), math.min(map.height, hero.y + reach + 1)) {
-    for x in range(math.max(0, hero.x - reach), math.min(map.width, hero.x + reach + 1)) {
-      var steps = from->get(x, y);
-      if steps == nil or steps >= least or map.knownCost->get(x, y) == 0 or terrain.harmful(map, x, y) or game->actorAt(x, y) != nil { continue; }
-      least = steps;
-      best = [x, y];
-    }
-  }
-  if best == nil { return nil; }
-  var path = rl.path(map->knownWay(hero), hero.x, hero.y, best[0], best[1]);
-  var next = tactics.next(game, path);
+  if not terrain.harmful(map, hero, hero.x, hero.y) { return nil; }
+  var way = map->knownWay(hero);
+  var out = level.nearest(rl.dijkstra(way, [[hero.x, hero.y]]), fun(x, y) { return map.knownCost->get(x, y) != 0 and not terrain.harmful(map, hero, x, y) and game->actorAt(x, y) == nil; });
+  if out == nil { return nil; }
+  var next = tactics.next(game, rl.path(way, hero.x, hero.y, out[0], out[1]));
   return if next != nil { stepTo(hero, next[0], next[1]) } else { nil };
 }
 
@@ -235,7 +185,7 @@ class Explore is Pilot {
     }
     self.known = found;
     // What is left beyond a trap or a pod is the player's to go for.
-    var step = explore(game, false, terrain.heedful(game.level, game.hero));
+    var step = explore(game, false, terrain.heedful(game, game.hero));
     if step == nil { game->say(if explore(game, false, game.level->knownWay(game.hero)) == nil { "message.pilot.explored" } else { "message.pilot.exploredSafe" }); }
     return step;
   }
@@ -299,11 +249,10 @@ class Rest is Pilot {
 fun beside(map, a, b) { return rl.steps(b.x, b.y, a.x, a.y) <= 1 and map->clear(a.x, a.y, b.x, b.y, "swim"); }
 
 // Fights one monster, by the rules the monsters fight by (tactics.nox):
-// moves, throws and blows, and what the hero takes care of first on any
-// autopilot (Hero.choose: a known potion of healing, a better weapon).
+// moves, throws and blows; it goes at it as any walk goes (terrain.way).
 // Messages do not stop it. It stops when the monster dies, when another
 // creature comes into view, when the hero is badly hurt, or when it loses
-// the monster; a key or a click stops it as well.
+// the monster, or cannot get at it; a key or a click stops it as well.
 class Fight is Pilot {
   var name = "fighting";
   var target;
@@ -328,13 +277,16 @@ class Fight is Pilot {
     }
     if senses.sees(game, target) {
       self.last = [target.x, target.y];
-      var toTarget = rl.dijkstra(game.level->knownWay(game.hero), [[target.x, target.y]]);
+      var toTarget = rl.dijkstra(terrain.heedful(game, hero, true), [self.last]);
+      if toTarget->get(hero.x, hero.y) == math.inf and not tactics.reaches(game, hero, target) {
+        game->say(if terrain.way(game, hero, target.x, target.y, true).harm == nil { "message.command.noWay" } else { "message.command.harmWay" });
+        return nil;
+      }
       return tactics.attack(game, hero, target, toTarget, [], game.whims);
     }
     // Out of sight: to where it was seen last, and no farther.
     if hero.x != self.last[0] or hero.y != self.last[1] {
-      var path = rl.path(game.level->knownWay(game.hero), hero.x, hero.y, self.last[0], self.last[1]);
-      var next = tactics.next(game, path);
+      var next = tactics.next(game, rl.path(terrain.heedful(game, hero), hero.x, hero.y, self.last[0], self.last[1]));
       if next != nil { return stepTo(hero, next[0], next[1]); }
     }
     game->say("message.pilot.lost", [target = target->named()]);
@@ -412,22 +364,9 @@ fun lookOver(auto, game, cost) {
 fun brink(game) {
   var hero = game.hero;
   var map = game.level;
-  var from = rl.dijkstra(map->knownWay(hero), [[hero.x, hero.y]]);
-  var best = nil;
-  var least = math.inf;
-  for hole in map.tiles->cells(level.CHASM) {
-    if not map->known(hole[0], hole[1]) { continue; }
-    for side in level.SIDES {
-      var x = hole[0] + side[0];
-      var y = hole[1] + side[1];
-      var steps = from->get(x, y);
-      if steps != nil and steps < least and map->passable(x, y) {
-        least = steps;
-        best = [x, y, hole[0], hole[1]];
-      }
-    }
-  }
-  return best;
+  var hole = fun(x, y) { return items.first(for side in level.SIDES { [x + side[0], y + side[1]] }, fun(at) { return map->tile(at[0], at[1]) == level.CHASM and map->known(at[0], at[1]); }); };
+  var edge = level.nearest(rl.dijkstra(map->knownWay(hero), [[hero.x, hero.y]]), fun(x, y) { return map->passable(x, y) and hole(x, y) != nil; });
+  return if edge == nil { nil } else { edge .. hole(edge[0], edge[1]) };
 }
 
 // Whether something the hero knows of is out of its reach: a locked
@@ -441,10 +380,7 @@ fun missing(game) {
   for item in game.items {
     if item.kind.category == "key" and item.seen and items.burdens(game.hero, item) { return false; }
   }
-  for machine in map.machines {
-    if locked(map, machine) { return true; }
-  }
-  return false;
+  return #knownOf(map, level.LOCKED) > 0;
 }
 
 // The curious look for what is hidden when something is missing: a
@@ -467,13 +403,13 @@ fun hunt(auto, game, cost) {
       here.goal = [hero.x, hero.y];
     } else {
       // The known cell farthest from every place searched.
-      var from = rl.dijkstra(map->knownWay(hero), here.spots);
+      var from = rl.dijkstra(cost, here.spots);
       var most = rules.pilot.apart;
       for y in range(map.height) {
         for x in range(map.width) {
           var far = from->get(x, y);
-          // No trap and no pod is a place to stand.
-          if far != math.inf and far > most and not level.TILES[map->tile(x, y)].shunned {
+          // Where a trap or a pod waits is no place to stand.
+          if far != math.inf and far > most and terrain.awaits(game, hero, x, y) == nil {
             most = far;
             here.goal = [x, y];
           }
@@ -482,9 +418,9 @@ fun hunt(auto, game, cost) {
       if here.goal == nil { return nil; }
     }
   }
-  // A trap found since the goal was picked, or a pod grown, is no place to
-  // stand.
-  if level.TILES[map->tile(here.goal[0], here.goal[1])].shunned {
+  // Nor is one where such has come since the goal was picked: a trap found,
+  // a pod grown.
+  if terrain.awaits(game, hero, here.goal[0], here.goal[1]) != nil {
     here.spots->push(here.goal);
     here.goal = nil;
     return actions.Rest();
@@ -495,9 +431,9 @@ fun hunt(auto, game, cost) {
     here.turns = all - 1;
     return actions.Search(1 / all);
   }
-  var next = ahead(map->knownWay(hero), hero, here.goal[0], here.goal[1]);
-  // No way there, or only over a known trap or a pod: as good as searched.
-  if next == nil or level.TILES[map->tile(next[0], next[1])].shunned {
+  var next = ahead(cost, hero, here.goal[0], here.goal[1]);
+  // No way there, or only over such: as good as searched.
+  if next == nil or terrain.awaits(game, hero, next[0], next[1]) != nil {
     here.spots->push(here.goal);
     here.goal = nil;
     return actions.Rest();
@@ -539,9 +475,7 @@ fun shed(auto, game, cost) {
   for item in hero.backpack {
     if not items.inUse(hero, item) and (heaviest == nil or items.weightOf(item) > items.weightOf(heaviest)) { heaviest = item; }
   }
-  // Only where there is room to put it down (see Game.spot): a drop that
-  // fails is asked again at once, and would be for ever.
-  return if heaviest != nil and game->spot(heaviest, hero.x, hero.y) != nil { actions.Drop(heaviest) } else { actions.Rest() };
+  return if heaviest != nil { actions.Drop(heaviest) } else { actions.Rest() };
 }
 
 // What walking and swimming cost as far as the hero knows.
@@ -562,16 +496,7 @@ fun across(game) {
   var walked = rl.dijkstra(map.knownCost, [[hero.x, hero.y]]);
   var stairs = map.stairs;
   if map->known(stairs[0], stairs[1]) and swum->get(stairs[0], stairs[1]) != math.inf { return [stairs[0], stairs[1]]; }
-  var shore = nil;
-  var least = math.inf;
-  for y in range(map.height) {
-    for x in range(map.width) {
-      if map.knownCost->get(x, y) == 0 or walked->get(x, y) != math.inf or swum->get(x, y) >= least { continue; }
-      least = swum->get(x, y);
-      shore = [x, y];
-    }
-  }
-  return shore;
+  return level.nearest(swum, fun(x, y) { return map.knownCost->get(x, y) != 0 and walked->get(x, y) == math.inf; });
 }
 
 // A step on the way across to a shore (see across), nil if there is none.
@@ -582,8 +507,8 @@ fun cross(game, shore) {
   return if next == nil or game->actorAt(next[0], next[1]) != nil { nil } else { actions.Walk(next[0] - hero.x, next[1] - hero.y) };
 }
 
-// In deep water it makes for the shore, the nearest if it was hurled in:
-// no autopilot swims but to get across.
+// In deep water, not over it, it makes for the shore, the nearest if it was
+// hurled in: no autopilot swims but to get across.
 fun swim(auto, game, cost) {
   var hero = game.hero;
   if game.level->tile(hero.x, hero.y) != level.DEEP or hero->floats() {
@@ -722,8 +647,7 @@ fun follow(auto, game, cost) {
   var held = auto.here.quarry;
   if held == nil { return nil; }
   var next = ahead(cost, game.hero, held[0], held[1]);
-  // (Not into deep water, nor into one that hides there: a step that
-  // fails is asked again at once, and would be for ever.)
+  // (Not into deep water, nor into one that hides there.)
   if next != nil and game.level->passable(next[0], next[1]) and game->actorAt(next[0], next[1]) == nil { return stepTo(game.hero, next[0], next[1]); }
   auto.here.quarry = nil;
   return nil;
@@ -848,7 +772,7 @@ class Here {
 // curious as the hero is (its curiosity, a number), it takes the thing
 // it would have from a vault and looks for what is hidden when a door
 // stays locked or the stairs are not found. It takes care of the hero's
-// things first, and tries what it does not know (Hero.choose).
+// things first, and tries what it does not know (Played.next).
 // Nothing stops it but a key or a click, death or the way out.
 class Auto is Pilot {
   var name = "auto";
@@ -862,7 +786,6 @@ class Auto is Pilot {
 
   fun init(self) {
     self.steady = true;
-    self.lasting = true;
     self.plays = true;
   }
   fun next(self, game) {
@@ -881,5 +804,4 @@ class Auto is Pilot {
   }
 }
 
-return [Travel = Travel, Explore = Explore, Rest = Rest, Run = Run, Fight = Fight, Auto = Auto, toStairs = toStairs, burn = burn
-];
+return [Travel = Travel, Explore = Explore, Rest = Rest, Run = Run, Fight = Fight, Auto = Auto, burn = burn];

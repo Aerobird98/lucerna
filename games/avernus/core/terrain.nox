@@ -75,69 +75,112 @@ def PUFF = rules.terrain.puff;
 def BLAST = rules.terrain.blast;
 def STEAM = rules.terrain.steam;
 
-// Whether to be in a cell harms: a gas there to breathe, or fire.
-fun harmful(map, x, y) {
+// Whether there is enough of a gas (one of a level's `gas`, or nil) to
+// feel it.
+fun thick(gas) { return gas != nil and gas.volume >= BREATHED; }
+
+// Whether an actor knows that something it has on keeps a thing from it
+// (runics.wards).
+fun kept(actor, suffix) {
+  var item = runics.wearing(actor, suffix);
+  return item != nil and item.revealed;
+}
+
+// Whether a condition, or a gas (one of GASES), does an actor harm.
+fun ails(actor, condition) { return condition != nil and not stats.CONDITIONS[condition].good; }
+fun foul(actor, gas) {
+  if gas.corrodes or (gas.scalds != nil and not actor.breed.fireproof) { return true; }
+  return ails(actor, gas.condition) and not actor.breed.breathes and not kept(actor, "respiration");
+}
+
+// Whether it does an actor harm to be in a cell: the fire or the gas there
+// (engulf).
+fun harmful(map, actor, x, y) {
   var i = map->index(x, y);
-  var gas = map.gas[i];
-  if gas != nil and gas.volume >= BREATHED and GASES[gas.kind].condition != nil and not stats.CONDITIONS[GASES[gas.kind].condition].good { return true; }
-  return map.fire[i] != nil;
+  if map.fire[i] != nil and not actor.breed.fireproof and not kept(actor, "dampening") { return true; }
+  return thick(map.gas[i]) and foul(actor, GASES[map.gas[i].kind]);
+}
+
+// What waits for an actor that steps onto a cell, as far as the hero
+// knows: "harm", fire or gas in sight, unless it stands in such already;
+// "trap", one that has been found; "pod", one that does it harm, and
+// "boon", one that does not. Nil for nothing, as on the floor for one
+// that floats.
+fun awaits(game, actor, x, y) {
+  var map = game.level;
+  if not map->known(x, y) { return nil; }
+  if game.seen->get(x, y) == 1 and harmful(map, actor, x, y) and not harmful(map, actor, actor.x, actor.y) { return "harm"; }
+  if actor->floats() { return nil; }
+  if map->tile(x, y) == level.TRAP { return "trap"; }
+  var herb = level.podOf(map->tile(x, y));
+  if herb == nil { return nil; }
+  return if ails(actor, herb.gives) or (herb.gas != nil and foul(actor, GASES[herb.gas])) { "pod" } else { "boon" };
 }
 
 // The cost of walking for one that keeps out of harm: the level's as the
-// hero knows it, with the cells of gas and fire closed.
+// hero knows it, with the cells of gas and fire closed, unless it stands in
+// such already.
 fun wary(map, hero) {
   var cost = map->knownWay(hero);
+  if harmful(map, hero, hero.x, hero.y) { return cost; }
   var shut = [];
   for kind in [map.gas, map.fire] {
     for i, there in kind {
       var at = map->cell(i);
-      if cost->get(at[0], at[1]) != 0 and harmful(map, at[0], at[1]) { shut->push(at); }
+      if cost->get(at[0], at[1]) != 0 and harmful(map, hero, at[0], at[1]) { shut->push(at); }
     }
   }
   return level.priced(cost, shut, 0);
 }
 
 // The cost of walking for a walk the player sends the hero on (to a
-// cell, to the stairs, exploring): wary's, with the cells closed that all
-// shun as well, a trap that is found and a pod. Such a walk goes round
-// them or not at all: the step onto one is the player's own. (One that
-// plays for the player, the autopilot, takes that step where it must.)
-fun heedful(map, hero) {
-  var cost = wary(map, hero);
-  return level.priced(cost, cost->cells(level.SHUNNED), 0);
+// cell, to the stairs, exploring, at an enemy): wary's, with the cells
+// closed that all shun as well, a trap that is found and a pod, and those
+// of whoever the hero sees. Such a walk goes round them or not at all: the
+// step onto one, a blow at one, is the player's own. (One that plays for
+// the player, the autopilot, takes that step where it must.)
+// `fights`: the walk is at an enemy. Into the cell of one it sees goes a
+// blow, no step, whatever they stand in; whoever is in the way to the enemy
+// is struck as well.
+fun heedful(game, hero, fights = false) {
+  var cost = wary(game.level, hero);
+  return level.priced(level.priced(cost, cost->cells(level.SHUNNED), 0), for one in senses.visible(game) { [one.x, one.y] }, if fights { 1 } else { 0 });
 }
 
-// Whether a cell is one such a walk does not step on.
-fun shunned(map, x, y) { return harmful(map, x, y) or (map->known(x, y) and level.TILES[map->tile(x, y)].shunned == true); }
+// A cost of walking by the ground the hero has seen and no other: a walk
+// to a cell goes the way that was shown, with no wall to come upon.
+fun charted(map, cost) { return level.priced(cost, map.unknown->cells(0), 0); }
 
-// The way the hero walks to a cell it knows when sent there: around the
-// gas and the fire, the traps it has found and the pods, unless it
-// stands in gas or fire already. [path, harm]: with no such way the path
-// is nil, and harm is the way there is through them, which is the
-// player's to step; nil with none. `into`: the cell is one no one walks
-// on, but a step into it does something (actions.way): the way ends
-// with that step.
-fun way(map, hero, x, y, into = false) {
-  if not map->known(x, y) { return [path = nil, harm = nil]; }
+// The way the hero walks to a cell it knows when sent there (heedful).
+// [path, harm]: with no such way the path is nil, and harm is the way there
+// is through what it keeps out of, which is the player's to step; nil with
+// none. `into`: the step into the cell is something else, whatever the cell
+// is (actions.way, a blow): the way ends with it. To one the hero sees goes
+// a fight, over what is not seen yet too.
+fun way(game, hero, x, y, into = false) {
+  var map = game.level;
+  var other = game->actorAt(x, y);
+  var path = if other != nil and senses.sees(game, other) { rl.path(heedful(game, hero, true), hero.x, hero.y, x, y) } else { nil };
+  if path != nil or not map->known(x, y) { return [path = path, harm = nil]; }
   var last = if into { [[x, y]] } else { [] };
-  var plain = rl.path(level.priced(map->knownWay(hero), last, 1), hero.x, hero.y, x, y);
-  if plain == nil or harmful(map, hero.x, hero.y) { return [path = plain, harm = nil]; }
-  var path = rl.path(level.priced(heedful(map, hero), last, 1), hero.x, hero.y, x, y);
-  return [path = path, harm = if path == nil { plain } else { nil }];
+  var by = fun(cost) { return rl.path(level.priced(charted(map, cost), last, 1), hero.x, hero.y, x, y); };
+  path = by(heedful(game, hero));
+  return [path = path, harm = if path == nil { by(map->knownWay(hero)) } else { nil }];
 }
 
-// The way to the cell nearest to x, y of those the hero gets to, as the
+// The way to the cell nearest to x, y of those such a walk gets to, as the
 // crow flies, and of two as near the one with fewer steps to it; nil where
 // it stands there already.
-fun near(map, hero, x, y) {
-  var cost = map->knownWay(hero);
+fun near(game, hero, x, y) {
+  var map = game.level;
+  var cost = charted(map, heedful(game, hero));
   var from = rl.dijkstra(cost, [[hero.x, hero.y]]);
   var best = nil;
   var least = [(x - hero.x) ** 2 + (y - hero.y) ** 2, 0];
   for cy in range(map.height) {
     for cx in range(map.width) {
       var steps = from->get(cx, cy);
-      if steps == nil or steps == math.inf or map.knownCost->get(cx, cy) == 0 or not map->known(cx, cy) { continue; }
+      if steps == nil or steps == math.inf or map.knownCost->get(cx, cy) == 0 { continue; }
       var far = (x - cx) ** 2 + (y - cy) ** 2;
       if far < least[0] or (far == least[0] and steps < least[1]) {
         least = [far, steps];
@@ -650,10 +693,6 @@ fun burn(game) {
   }
 }
 
-// Whether there is enough of a gas (one of a level's `gas`, or nil) to
-// feel it.
-fun thick(gas) { return gas != nil and gas.volume >= BREATHED; }
-
 // What a gas does to whoever breathes it. Armour of respiration keeps it
 // out, and some breeds breathe it as air.
 fun breathe(game, actor, gas) {
@@ -750,7 +789,7 @@ fun describe(game, x, y) {
 }
 
 return [
-  wary = wary, heedful = heedful, shunned = shunned, way = way, near = near,
+  wary = wary, heedful = heedful, awaits = awaits, way = way, near = near,
   scorch = scorch, touched = touched, wash = wash, corrode = corrode, blaze = blaze, conduct = conduct, spark = spark, discharge = discharge,
   GASES = GASES, TRAPS = TRAPS, CASKS = CASKS, lay = lay, spring = spring, scented = scented, trip = trip, harmful = harmful, release = release, burns = burns, helps = helps, watery = watery, explode = explode, burn = burn, ignite = ignite, burst = burst, catch = catch, engulf = engulf,
   update = update, describe = describe, bled = bled

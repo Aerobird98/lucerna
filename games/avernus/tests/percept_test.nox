@@ -15,6 +15,7 @@ import core.texts;
 import core.terrain;
 import core.rules;
 import math;
+import rl;
 
 // A game with the hero alone in a room of bare floor, and what is known
 // of it.
@@ -226,7 +227,6 @@ fun testTheWorldSaysWhatThePackHolds() {
   assert(hand.using == "inHand" and hand.use == "takeOff", "the weapon in hand is not said to be");
   var read = pack[hero.backpack->find(scroll)];
   assert(read.asks == "enchanting" and read.use == "read", "the scroll does not ask what to enchant");
-  assert("%(read.target)" == "%(["item", hero.backpack->find(hero.weapon)])", "the scroll works on something else by itself");
   assert(w.facts.load.strength == hero.strength and w.facts.load.load == hero.load, "the load is not said");
   assert(not kind(w, "enchanting").known and kind(w, "enchanting").about == nil, "a kind is known untried");
   g.lore->learn("enchanting");
@@ -251,8 +251,13 @@ fun testEveryUseOfAThingIsSaid() {
   assert(said(hero.quiver).using == "inQuiver", "the arrows are not in the quiver");
   assert(said(hero.armour).using == "worn" and said(hero.armour).worn, "the armour is not worn");
   assert(said(ring).using == "onFinger" and said(ring).worn, "the ring is not on a finger");
-  assert(said(staff).asks == "cell" and said(staff).bolt and said(staff).use == "cast", "the staff asks no cell to aim at");
-  assert(said(read).asks == "identify" and said(read).target != nil, "the scroll does not ask what to identify");
+  assert(said(staff).asks == "cell" and said(staff).use == "cast", "the staff asks no cell to aim at");
+  // One not known yet asks for a cell as well, or it would tell what it is not.
+  var unknown = for key in ["blinkstaff", "slowwand"] { g->give(hero, items.Item(key)) };
+  for item in unknown { item.charges = 1; }
+  pack = percept.Percept(g.level.width, g.level.height)->update(g).facts.pack;
+  for item in unknown { assert(said(item).asks == "cell", "%(item.key) asks no cell to aim at"); }
+  assert(said(read).asks == "identify", "the scroll does not ask what to identify");
 }
 
 fun testAThingThatAsksForAnotherSaysWhichItWorksOn() {
@@ -324,7 +329,7 @@ fun testTheWorldSaysWhatTheSheetsShow() {
   var ready = known.all[0];
   assert("%(known.slots)" == "%([first])" and ready.key == first and ready.wait == 5 and ready.slot == 0 and ready.known, "the move in use is not said");
   assert(known.places == moves.SLOTS and texts.say(ready.name) == moves.MOVES[first].name and texts.say(ready.about) == moves.MOVES[first].yours, "the move is not named");
-  assert(ready.active == (moves.MOVES[first].when == "sees") and ready.aims == (moves.MOVES[first].aim != nil) and ready.asks == nil, "how the move is made is not said");
+  assert(ready.active == (moves.MOVES[first].when == "sees") and not ready.aims and ready.asks == nil, "how the move is made is not said");
   var seen = known.all[1];
   assert(#known.all == #moves.MOVES and not seen.known and seen.seen == 2 and seen.key != first, "the moves seen are not said");
   assert(seen.learn == moves.MOVES[seen.key].learn and #texts.say(seen.name) > 0 and #texts.say(seen.about) > 0, "a move seen is not named");
@@ -415,6 +420,84 @@ fun testKnownHarmIsSaidBeforeAStep() {
   map.fire[hero.y * map.width + hero.x] = nil;
   g->add(monsters.Monster(monsters.BREEDS.rat, hero.x + 1, hero.y));
   assert(one->harm(g, hero.x + 1, hero.y) == nil, "a creature in the way is taken for harm");
+  // One it does not see is not given away by that.
+  g->add(monsters.Monster(monsters.BREEDS.rat, hero.x - 1, hero.y));
+  g.seen->set(hero.x - 1, hero.y, 0);
+  assert(one->harm(g, hero.x - 1, hero.y) != nil, "a creature not seen is told by the missing warning");
+}
+
+// Of a step, only what it does to the one who steps is harm: a pod by its
+// herb, nothing on the floor for one that floats, and no gas or fire that
+// what it has on is known to keep off.
+fun testAStepIsHarmOnlyToWhomItHarms() {
+  var g = game();
+  var hero = g.hero;
+  var map = g.level;
+  var one = eye(g);
+  var x = hero.x + 1;
+  var warned = fun() {
+    var line = one->harm(g, x, hero.y);
+    return if line == nil { nil } else { line.key };
+  };
+  for key, herb in level.HERBS {
+    map->setTile(x, hero.y, herb.pod);
+    var harms = key in ["puffball", "hemlock", "glowcap", "nettle", "sleepcap", "leadroot"];
+    assert(warned() == if harms { "message.walk.pod" } else { nil }, "a pod of %(key): %(warned())");
+    assert(terrain.awaits(g, hero, x, hero.y) == if harms { "pod" } else { "boon" }, "a walk goes over a pod of %(key)");
+  }
+  stats.afflict(hero, "floating", 9);
+  for tile in [level.HERBS.sleepcap.pod, level.TRAP] {
+    map->setTile(x, hero.y, tile);
+    assert(terrain.awaits(g, hero, x, hero.y) == nil and warned() == nil, "one that floats is warned of %(level.TILES[tile].key)");
+  }
+  map->setTile(x, hero.y, level.FLOOR);
+  for key, runic in [caustic = "respiration", acid = "", fire = "dampening"] {
+    map.gas = [=];
+    map.fire = [=];
+    if key == "fire" { map.fire[map->index(x, hero.y)] = 5; } else { terrain.release(g, key, x, hero.y, 100); }
+    assert(warned() == "message.walk.harm", "%(key) is not warned of");
+    if runic == "" { continue; }
+    hero.armour.suffix = runic;
+    hero.armour.revealed = false;
+    assert(warned() == "message.walk.harm", "a runic not known yet is told");
+    hero.armour.revealed = true;
+    assert(warned() == nil, "%(key) is warned of through armour of %(runic)");
+  }
+}
+
+// What is aimed goes by what it is: it stops at a door, at whom it meets
+// first and at its reach, or goes on through; and it is said whether the
+// game would take it.
+fun testTheWayOfWhatIsAimedIsHowItFlies() {
+  var g = game();
+  var hero = g.hero;
+  var map = g.level;
+  for dx in range(1, 13) { for dy in [-1, 0, 1] { map->setTile(hero.x + dx, hero.y + dy, level.FLOOR); } }
+  g->look();
+  var one = eye(g);
+  var shot = fun(dx, does = "throw", what = 0) { return one->shot(g, hero.x + dx, hero.y, does, what); };
+  var far = rules.combat.throwRange;
+  assert(#shot(12).cells == 12 and shot(12).reached == far and shot(3).reached == 3 and shot(3).fits, "a throw does not go as far as one does");
+  assert(#shot(0).cells == 0 and not shot(0).fits, "a throw at the hero's own cell is taken");
+  var rat = monsters.Monster(monsters.BREEDS.rat, hero.x + 3, hero.y);
+  g->add(rat);
+  g->look();
+  assert(shot(6).reached == 3 and shot(6).met.breed == "rat" and shot(6).fits, "it does not end at the rat: %(shot(6).reached) %(shot(6).fits)");
+  // Each by its own bolt, once it is known.
+  var place = fun(key) { return hero.backpack->find(g->give(hero, items.Item(key))); };
+  var flames = place("flamestaff");
+  g.monsters = [];
+  g->look();
+  assert(shot(9, "use", flames).reached == 9, "an unknown staff says how far it goes");
+  g.lore->learn("flamestaff");
+  assert(shot(9, "use", flames).reached == items.BOLTS.flames.reach, "flames go %(shot(9, "use", flames).reached) steps");
+  // A closed door stops all of it, and one beside the hero lets nothing go.
+  map->setTile(hero.x + 2, hero.y, level.DOOR);
+  g->look();
+  assert(shot(4).reached == 1 and shot(4).fits, "it goes through a door");
+  map->setTile(hero.x + 1, hero.y, level.DOOR);
+  g->look();
+  assert(shot(4).reached == 0 and not shot(4).fits, "it goes off into a door beside the hero");
 }
 
 // The way shown goes where the hero knows a way; to a cell it does not
@@ -433,6 +516,43 @@ fun testTheWayGoesAsFarAsTheHeroKnows() {
   var away = math.max(math.abs(far[0] - hero.x), math.abs(far[1] - hero.y));
   assert(math.max(math.abs(far[0] - end[0]), math.abs(far[1] - end[1])) < away, "the way does not get nearer");
   assert(one->way(g, far[0], far[1]) == path, "the way is found again though nothing changed");
+}
+
+// A way goes by the ground the hero knows, however much shorter one over
+// what it has not seen would be; with none to a cell seen, it goes as near
+// as it gets. Beside the hero it is the step a click makes there.
+fun testAWayKeepsToTheGroundTheHeroKnows() {
+  var g = game();
+  var hero = g.hero;
+  // Floor all over, but only a way round by the edge of it is known.
+  var map = level.Level(1, 20, 9, "");
+  map->dug(rl.field(20, 9, level.FLOOR), []);
+  g.level = map;
+  g.monsters = [];
+  hero.x = 2;
+  hero.y = 4;
+  for x in range(2, 17) { map->remember(x, 1); }
+  for y in range(1, 5) {
+    map->remember(2, y);
+    map->remember(16, y);
+  }
+  var one = eye(g);
+  var path = one->way(g, 16, 4);
+  assert(path != nil and "%(path[-1])" == "%([16, 4])", "no way by known ground: %(path)");
+  for at in path { assert(map->known(at[0], at[1]), "the way leads over %(at), never seen"); }
+  // Seen from afar, with no known way to it.
+  map->remember(9, 6);
+  path = one->way(g, 9, 6);
+  assert("%(path[-1])" == "%([9, 1])", "it does not go as near as it gets: %(path)");
+  assert(g->obey("travel", [9, 6]) and hero.pilot != nil and "%(hero.pilot.path)" == "%(path)", "the walk is not the way shown");
+  hero.pilot = nil;
+  // A wall beside it, and a chasm.
+  map->setTile(1, 4, level.WALL);
+  map->setTile(1, 3, level.CHASM);
+  for y in [3, 4] {
+    map->remember(1, y);
+    assert("%(one->way(g, 1, y))" == "%([[1, y]])", "beside the hero another way is shown: %(one->way(g, 1, y))");
+  }
 }
 
 // Fire and deep water are heard as far as the rules say, by their steps.

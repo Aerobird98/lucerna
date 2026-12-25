@@ -1025,18 +1025,11 @@ def HU = [
     save = "mentés és kilépés"
   ],
   aim = [
-    looking = "Körülnézés",
-    aiming = "Célzás",
-    casting = "Lövés",
-    throwing = "Dobás",
-    go = "menj",
-    letGo = "elenged",
-    cast = "lő",
-    throw = "dob",
+    look = [how = "Körülnézel.", go = "menj"],
+    move = [how = "Célzás: {what} (fogás). Válaszd ki, hová.", go = "elenged"],
+    use = [how = "Lövés: {what}. Válaszd ki, hová.", go = "lő"],
+    throw = [how = "Dobás: {what}. Válaszd ki, hová.", go = "dob"],
     next = "következő",
-    around = "Körülnézel.",
-    yourMove = "{move} (fogás)",
-    how = "{verb}: {what}. Válaszd ki, hová.",
     goThere = "odamegy, vagy támad",
     nextMonster = "következő szörny"
   ],
@@ -1142,14 +1135,14 @@ def HU = [
     ],
     short = [n = "é", ne = "ék", e = "k", se = "dk", s = "d", sw = "dny", w = "ny", nw = "ény"],
     command = [
-      walk = "lép", rest = "vár", descend = "lemegy", open = "nyit", drop = "letesz", throw = "dob", use = "használ", move = "fogás", slot = "tart",
+      walk = "lép", rest = "vár", descend = "lemegy", drop = "letesz", throw = "dob", use = "használ", move = "fogás", slot = "tart",
       stop = "állj", explore = "feltár", auto = "robot", recover = "pihen", run = "fut", travel = "odamegy", stairs = "lépcső", fight = "harc", act = "tesz"
     ],
     word = [at = "ide", on = "ezen", all = "mind"],
     ask = [look = "néz", replay = "visszajátszás", what = "mi", pack = "zsák", moves = "fogások", sheet = "adatlap", known = "ismert", deeds = "tettek", numbers = "számok", log = "napló", continue = "folytat", new = "új", title = "cím", help = "súgó", language = "nyelv", quit = "kilép"],
     help = "A hős teszi: {lines}.",
     helpView = "Megtudhatod: {lines}.",
-    heard = [door = [it = "Kinyílik egy ajtó.", you = "Kinyitod az ajtót."], wary = [it = "", you = "Csak egy lépés. Látod {acc monster}."]],
+    heard = [door = [it = "Kinyílik egy ajtó.", you = "Kinyitod az ajtót."]],
     farther = "Távolabb még {count} dolog van. A {look} {all} azokat is felsorolja.",
     kindsMore = "Még {count} fajtát nem ismersz. A {known} {all} azokat is felsorolja.",
     noNumber = "A {number} számhoz nem tartozik semmi. A néz megmondja, minek van száma.",
@@ -1209,10 +1202,9 @@ def HU = [
       open = [it = "{Actor} kinyit egy ládát.", you = "Kinyitod a ládát. Ami benne volt, a lábadnál hever."],
       unlock = [it = "{Actor} kinyit egy ládát.", you = "Kinyitod a láda zárját; a kulcs a zárban marad. Ami benne volt, a lábadnál hever."]
     ],
-    command = [noWay = "Nem ismersz oda utat.", harmWay = "Az egyetlen ismert út oda csapdán, termésen, gázon vagy tűzön át vezet.", harmAhead = "Megállsz. Csapda, termés, gáz vagy tűz van az úton.", noOne = "Ott nincs kivel harcolni.", noStairs = "Még nem találtad meg a lépcsőt.", nothing = "Itt nincs mit tenni.", where = "Hová? Előbb válassz egy helyet.", which = "Itt több tennivaló is van. Merre?"],
+    command = [noWay = "Nem ismersz oda utat.", harmWay = "Az egyetlen ismert út oda csapdán, termésen, gázon, tűzön vagy valakin át vezet.", harmAhead = "Megállsz. Csapda, termés, gáz vagy tűz van az úton.", noOne = "Ott nincs kivel harcolni.", noStairs = "Még nem találtad meg a lépcsőt.", nothing = "Itt nincs mit tenni.", wary = "Csak egy lépés. Látod {acc monster}.", where = "Hová? Előbb válassz egy helyet.", which = "Itt több tennivaló is van. Merre?"],
     door = [
       locked = "Az ajtó zárva van. A kulcsa valahol ezen a szinten lehet.",
-      none = "Ott nincs melletted csukott ajtó.",
       secret = [it = "{Actor} egy titkos ajtón át érkezik!", you = ""],
       unlock = [it = "{Actor} kinyitja az ajtó zárját.", you = "Kinyitod az ajtó zárját; a kulcs a zárban marad. Az itteni dolgok közül egyet elvihetsz."]
     ],
@@ -1221,7 +1213,7 @@ def HU = [
       heard = "Robbanást hallasz.",
       seen = "A gáz felrobban!"
     ],
-    find = [door = "Titkos ajtót találsz.", lockedDoor = "egy zárt ajtó", stairs = "a lefelé vezető lépcső", thing = "Megtaláltad: {what}.", trap = "Csapdát találsz: {trap}."],
+    find = [door = "Titkos ajtót találsz.", thing = "Megtaláltad: {what}.", trap = "Csapdát találsz: {trap}."],
     fire = [it = "{Actor} lángra kap.", you = "Lángra kapsz!"],
     flinch = [it = "{Actor} visszaretten {from target}.", you = "Visszarettensz {from target}.", yours = "{Actor} visszaretten tőled."],
     float = [
@@ -1257,8 +1249,7 @@ def HU = [
       noBow = "Nincs mivel lőnöd.",
       noCharge = "A botban még nincs töltet.",
       noRoom = "Itt nincs hely, ahová bármit letehetnél.",
-      noShot = "Oda nincs hely lőni.",
-      noThrow = "Oda nincs hely eldobni.",
+      noShot = "Arra nincs szabad útja.",
       putOn = [it = "{Actor} felhúz {acc name}.", you = "Felhúzol {acc name}."],
       quiver = [it = "{Actor} készenlétbe tesz {acc name}.", you = "A tegezedbe teszel {acc name}."],
       eat = [it = "{Actor} megeszik egy húsdarabot.", you = "Megeszel egy húsdarabot. Jót tesz."],
@@ -1343,7 +1334,7 @@ def HU = [
     ],
     pilot = [
       explored = "Itt nincs már mit feltárni.",
-      exploredSafe = "Ami még feltáratlan, az csapdán, termésen, gázon vagy tűzön túl van.",
+      exploredSafe = "Ami még feltáratlan, az csapdán, termésen, gázon, tűzön vagy valakin túl van.",
       hurt = "Súlyosan megsérültél. Abbahagyod a harcot.",
       lost = "Szem elől tévesztetted {acc target}."
     ],
@@ -1398,6 +1389,7 @@ def HU = [
       herb = "Az útban áll egy növény: {herb}.",
       table = "Asztal van az útban.",
       trap = "Ott csapda van. Lépj újra arra, ha rá akarsz lépni.",
+      pod = "Az ottani termés ártana neked. Lépj újra arra, ha mégis rálépnél.",
       harm = "Ott nem biztonságos. Lépj újra arra, ha mégis mennél.",
       wall = "Fal van az útban."
     ],

@@ -5,7 +5,6 @@ import core.senses;
 import math;
 import rl;
 import core.actions;
-import core.bolts;
 import core.choices;
 import core.items;
 import core.moves;
@@ -17,12 +16,21 @@ import core.level;
 // on it; nil if not.
 fun next(game, path) { return if path != nil and #path > 0 and game->actorAt(path[0][0], path[0][1]) == nil { path[0] } else { nil }; }
 
+// The step of an actor on its way to a cell, nil where someone stands on
+// that way, or there is none.
+fun stepOn(game, actor, cost, to) {
+  var at = next(game, rl.path(cost, actor.x, actor.y, to[0], to[1]));
+  return if at != nil { actions.Walk(at[0] - actor.x, at[1] - actor.y) } else { nil };
+}
+
 // Whether an actor throws what it carries at its enemies: the hero does,
 // a monster if its breed does.
 fun throws(actor) { return actor.breed.throws; }
 
 // A step to the lowest free neighbour lower than here, or nil. The enemy's
-// cell counts as free: a step there is a blow.
+// cell counts as free: a step there is a blow. Whoever else is against the
+// actor and in its way to the enemy is struck too, where no way round them
+// is as short.
 fun downhill(game, actor, distances, enemy) {
   var map = game.level;
   var way = actor->way();
@@ -32,12 +40,15 @@ fun downhill(game, actor, distances, enemy) {
     var x = at[0];
     var y = at[1];
     var value = distances->get(x, y);
-    if value == nil or value >= best { continue; }
     var other = game->actorAt(x, y);
+    if value != nil and other != nil and other != enemy {
+      if enemy == nil or other->heroic() == actor->heroic() { continue; }
+      value += 0.5;
+    }
+    if value == nil or value >= best { continue; }
     // (An enemy in deep water is within reach from the shore.)
-    var by = if other != nil and other == enemy and way == "walk" { "swim" } else { way };
+    var by = if other != nil and way == "walk" { "swim" } else { way };
     if not map->open(x, y, by) or not map->clear(actor.x, actor.y, x, y, by) { continue; }
-    if other != nil and other != enemy { continue; }
     // One of deep water keeps to it.
     if actor.breed.deep and other != enemy and map->tile(x, y) != level.DEEP { continue; }
     best = value;
@@ -72,22 +83,8 @@ fun stand(game, actor, enemies, cost) {
   if #enemies < 2 or openAround(map, actor.x, actor.y) <= rules.pilot.narrow { return nil; }
   var mine = rl.dijkstra(cost, [[actor.x, actor.y]]);
   var theirs = rl.dijkstra(cost, for enemy in enemies { [enemy.x, enemy.y] });
-  var reach = rules.pilot.stand;
-  var best = nil;
-  var least = reach + 1;
-  for y in range(actor.y - reach, actor.y + reach + 1) {
-    for x in range(actor.x - reach, actor.x + reach + 1) {
-      var steps = mine->get(x, y);
-      if steps == nil or steps >= least or steps >= theirs->get(x, y) { continue; }
-      if game->actorAt(x, y) != nil or openAround(map, x, y) > rules.pilot.narrow { continue; }
-      least = steps;
-      best = [x, y];
-    }
-  }
-  if best == nil { return nil; }
-  var path = rl.path(cost, actor.x, actor.y, best[0], best[1]);
-  var to = next(game, path);
-  return if to != nil { actions.Walk(to[0] - actor.x, to[1] - actor.y) } else { nil };
+  var place = level.nearest(mine, fun(x, y) { return mine->get(x, y) < theirs->get(x, y) and openAround(map, x, y) <= rules.pilot.narrow and game->actorAt(x, y) == nil; }, rules.pilot.stand + 1);
+  return if place != nil { stepOn(game, actor, cost, place) } else { nil };
 }
 
 // Whether the actor stands on, or right beside, something that burns:
@@ -135,27 +132,17 @@ fun shoot(game, actor, enemy, friends, dice) {
   return if item != nil { loose(game, actor, enemy, friends, item) } else { nil };
 }
 
+// Whether an actor has something to let fly at an enemy, and a clear way
+// for it.
+fun reaches(game, actor, enemy) { return (choices.missile(actor) or choices.untried(actor)) != nil and game->clearShot(actor, enemy.x, enemy.y); }
+
 // The step toward the nearest dry cell for one in deep water that does
-// not mean to be there (hurled in), or nil if none is near.
+// not mean to be there (hurled in), or nil if there is none it gets to.
 fun ashore(game, actor) {
   var map = game.level;
-  var from = rl.dijkstra(map.swum, [[actor.x, actor.y]]);
-  var best = nil;
-  var least = math.inf;
-  for at in level.around(actor.x, actor.y, rules.levels.ashore) {
-    var x = at[0];
-    var y = at[1];
-    var steps = from->get(x, y);
-    if steps == nil or steps >= least or not map->passable(x, y) or game->actorAt(x, y) != nil { continue; }
-    least = steps;
-    best = [x, y];
-  }
-  if best == nil { return nil; }
-  var path = rl.path(map.swum, actor.x, actor.y, best[0], best[1]);
-  var to = next(game, path);
-  if to == nil { return nil; }
-  var step = actions.Walk(to[0] - actor.x, to[1] - actor.y);
-  step.careful = true;
+  var dry = level.nearest(rl.dijkstra(map.swum, [[actor.x, actor.y]]), fun(x, y) { return map->passable(x, y) and game->actorAt(x, y) == nil; });
+  var step = if dry != nil { stepOn(game, actor, map.swum, dry) } else { nil };
+  if step != nil { step.careful = true; }
   return step;
 }
 
@@ -174,9 +161,9 @@ fun usedToSlip(game, actor, enemy, item) {
     for step in level.STEPS {
       var x = actor.x + step[0] * rules.combat.throwRange;
       var y = actor.y + step[1] * rules.combat.throwRange;
-      var to = bolts.blinkEnd(game, actor, x, y);
-      if to != nil and gap(to[0], to[1]) >= most {
-        most = gap(to[0], to[1]) + 1;
+      var path = game->flight(actor, x, y, items.BOLTS.blink).path;
+      if #path > 0 and gap(path[-1][0], path[-1][1]) >= most {
+        most = gap(path[-1][0], path[-1][1]) + 1;
         best = [x, y];
       }
     }
@@ -211,4 +198,4 @@ fun attack(game, actor, enemy, toEnemy, friends, dice) {
   return actions.Rest();
 }
 
-return [next = next, downhill = downhill, safety = safety, outrun = outrun, tinder = tinder, openAround = openAround, stand = stand, slip = slip, shoot = shoot, attack = attack, ashore = ashore];
+return [next = next, downhill = downhill, safety = safety, outrun = outrun, tinder = tinder, openAround = openAround, stand = stand, slip = slip, shoot = shoot, reaches = reaches, attack = attack, ashore = ashore];

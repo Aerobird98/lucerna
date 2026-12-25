@@ -16,22 +16,19 @@ import core.rules;
 import core.texts;
 import rl;
 
-// Whether a step between two cells next to each other cuts no corner.
-fun square(map, ax, ay, bx, by) {
-  return ax == bx or ay == by or (map->passable(bx, ay) and map->passable(ax, by));
-}
-
-// The cell a lunge from an actor at (x, y) passes, or nil if there is no
-// lunge there: two steps away, on a straight or slanting line, free, and
-// both steps such as anyone may take (a lunge is no way around a corner).
+// The cell a lunge from an actor at one it sees at (x, y) passes, or nil if
+// there is no lunge there: two steps away, on a straight or slanting line,
+// free, and both steps such as anyone may take (a lunge is no way around a
+// corner).
 fun lungeThrough(game, actor, x, y) {
-  if rl.steps(actor.x, actor.y, x, y) != 2 or not game->clearShot(actor, x, y) { return nil; }
+  var target = game->actorAt(x, y);
+  if target == nil or not senses.beholds(game, actor, target) or rl.steps(actor.x, actor.y, x, y) != 2 or not game->clearShot(actor, x, y) { return nil; }
   var mx = actor.x + (x - actor.x) \ 2;
   var my = actor.y + (y - actor.y) \ 2;
   if math.abs(x - actor.x) == 1 { mx = actor.x; }
   if math.abs(y - actor.y) == 1 { my = actor.y; }
   if not game.level->passable(mx, my) or game->actorAt(mx, my) != nil { return nil; }
-  if not square(game.level, actor.x, actor.y, mx, my) or not square(game.level, mx, my, x, y) { return nil; }
+  if not game.level->clear(actor.x, actor.y, mx, my, "walk") or not game.level->clear(mx, my, x, y, "walk") { return nil; }
   return [mx, my];
 }
 
@@ -105,15 +102,15 @@ fun afflict(game, actor, move, x, y) {
 // when: "sees", made at an enemy in sight (aim: what it needs, "far" a
 // clear shot from two steps or more, "lunge" an enemy two steps away,
 // nil nothing); "hit", made by itself when the user's blow lands.
+// reach: from no farther than so many steps.
 // gives: the condition it puts on the enemy, for `turns` turns: at once
 // when it "sees", with the blow when it is a "hit" move. helps: the
-// condition goes on a friend in sight instead, no farther than `reach`
-// steps (the hero has none, and takes it itself).
+// condition goes on a friend in sight instead (the hero has none, and
+// takes it itself).
 // pushes: a "hit" move that hurls whom the blow hits as many steps back.
 // steals: a "hit" move that takes something out of the pack of whom the
 // blow lands on, not what that one has in use, nor a key.
-// gas: the gas it lets out at the cell aimed at, this much (`volume`),
-// from no farther than `reach` steps.
+// gas: the gas it lets out at the cell aimed at, this much (`volume`).
 // bolt: what it casts (a key of items.BOLTS).
 // shoots: it needs something to shoot with and something to shoot, each
 // in its place (items.loaded). staff: it needs a staff (choices.staff).
@@ -131,7 +128,7 @@ def MOVES = [
     worth = 3, when = "hit", gives = "poisoned", turns = rules.turns.poisoned, chance = 0.2, learn = 4
   ],
   lunge = [
-    worth = 5, when = "sees", aim = "lunge", does = lunge, chance = 0.5, wait = 5, learn = 3
+    worth = 5, when = "sees", aim = "lunge", does = lunge, reach = 2, chance = 0.5, wait = 5, learn = 3
   ],
   firebolt = [
     worth = 6, when = "sees", aim = "far", does = cast, bolt = "firebolt", chance = 0.35, wait = 4, learn = 3
@@ -187,17 +184,33 @@ fun ready(actor, key) {
   return until == nil or until <= actor.turns;
 }
 
-// Why an actor cannot make a move at a cell, as a line, or nil if it can:
-// it lacks what the move needs, or the move does not fit the cell.
-fun refusal(game, actor, move, x, y) {
+// What an actor lacks that a move needs, as a line, or nil.
+fun lacks(actor, move) {
   if move.shoots and items.loaded(actor) == nil { return texts.line("message.item.noBow"); }
   if move.staff and choices.staff(actor) == nil { return texts.line("message.move.noStaff"); }
+  return nil;
+}
+
+// Why an actor cannot make a move at a cell, as a line, or nil if it can:
+// it lacks what the move needs, or the move does not fit the cell, as far
+// as the hero knows (Game.clearShot).
+fun refusal(game, actor, move, x, y) {
+  var why = lacks(actor, move);
+  if why != nil { return why; }
   var steps = rl.steps(actor.x, actor.y, x, y);
   var there = match move.aim {
     "far" { steps >= 2 and steps <= (move.reach or steps) and game->clearShot(actor, x, y) }
-    "lunge" { lungeThrough(game, actor, x, y) != nil and game->actorAt(x, y) != nil }
+    "lunge" { lungeThrough(game, actor, x, y) != nil }
   } else { true };
   return if there { nil } else { texts.line("message.move.notThere", [verb = texts.word(move, "verb")]) };
+}
+
+// How what an actor lets fly with a move does (see Game.flight): as the
+// bolt it casts, or else the move itself says how far it reaches.
+fun flies(actor, move) {
+  if move.bolt != nil { return items.BOLTS[move.bolt]; }
+  var staff = if move.staff { choices.staff(actor) } else { nil };
+  return if staff != nil { items.flies(actor, staff) } else { move };
 }
 
 // Whether an actor may learn a move.
@@ -382,5 +395,5 @@ def READS = [move = fun(saved, actor) { return Make(saved[1], saved[2], saved[3]
 
 return [
   MOVES = MOVES, SLOTS = SLOTS, Make = Make, choose = choose, hit = hit, steal = steal, about = about,
-  ready = ready, Slot = Slot, better = better, learns = learns, READS = READS
+  ready = ready, lacks = lacks, refusal = refusal, flies = flies, Slot = Slot, better = better, learns = learns, READS = READS
 ];
