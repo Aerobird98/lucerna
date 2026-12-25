@@ -5,6 +5,10 @@ A version is the one in `project()` of `CMakeLists.txt`; what its three numbers 
 Every commit that changes the version adds its entry here.
 What changed in Avernus after 0.199.0 is in [its own changelog](games/avernus/CHANGELOG.md); up to 0.199.0 it is here.
 
+## 0.212.0 (2026-12-25)
+
+- `f->times(factor)` multiplies every number of a field, as a map that leads away from something needs.
+
 ## 0.210.0 (2026-12-24)
 
 - The voxel view has a soft, cool shade where less light comes down, about corners and under what stands, and is no slower for it.

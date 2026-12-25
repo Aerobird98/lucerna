@@ -46,6 +46,11 @@ assert(toGoal->get(0, 0) == math.inf);
 var step = rl.downhill(toGoal, 1, 3);
 assert(step[0] == 2 and step[1] == 3);
 assert(rl.downhill(toGoal, 7, 1) == nil);
+// Turned about it leads away from the goal; what is a wall stays one.
+var away = toGoal->copy();
+assert(away->times(-1.5) == away and away->get(1, 3) == -9 and away->get(0, 0) == math.inf);
+step = rl.downhill(rl.dijkstra(cost, away), 6, 1);
+assert(step[0] == 5);
 // A goal with a value: a second goal that starts worse.
 var two = rl.dijkstra(cost, [[1, 1], [7, 3, 10]]);
 assert(two->get(7, 3) == 6);

@@ -66,7 +66,7 @@ def HAND = 8;  // How high anything else flies.
 // middle of its cell, how high, and how high it is at its highest.
 def HEADS = [
   hero = [0, 21, 25], rat = [4, 4, 13], jackal = [11, 20, 26], bat = [0, 18, 25], goblin = [3, 15, 18], shaman = [3, 15, 22], fireeater = [3, 15, 18], mage = [2, 16, 20], archer = [3, 15, 18], thief = [2, 16, 20],
-  gnoll = [8, 20, 25], gnollquack = [8, 20, 24], troll = [0, 19, 23], marshtroll = [0, 19, 23], fireelemental = [-2, 25, 30], acidmound = [-1, 4, 8], eel = [3, 20, 24], electriceel = [3, 20, 25],
+  gnoll = [8, 20, 25], gnollquack = [8, 20, 24], troll = [0, 19, 23], marshtroll = [0, 19, 23], fireelemental = [-2, 25, 30], acidmound = [-1, 4, 8], eel = [3, 20, 24], electriceel = [3, 20, 25], piranha = [1, 13, 19], fish = [0, 5, 6],
   bloat = [-1, 17, 21], giddy = [-1, 17, 20], marsh = [-1, 17, 25], spore = [-2, 22, 25], smokeshade = [-1, 23, 30], shade = [-1, 23, 30],
   "bat-down" = [2, 3, 10]
 ];
@@ -144,17 +144,6 @@ fun bears(key, x, y) {
   var what = about(key).bears;
   if what == nil or dice(x, y) >= what[1] or (about(what[0]).runs and hue(y + 41, x + 17, 8) < 5) { return nil; }
   return what[0];
-}
-// Fish swim round where four cells of deep water meet, in some of the squares
-// of the level: the model on each of the four, its turn and how much later it
-// is. `deep` says of a cell whether it is one.
-def ROUND = 64;  // The ticks of a round.
-fun school(deep, x, y) {
-  var u = x - x % 2;
-  var v = y - y % 2;
-  if (u * 7 + v * 5 + u * v \ 4) % 3 != 0 or not (deep(u, v) and deep(u + 1, v) and deep(u, v + 1) and deep(u + 1, v + 1)) { return nil; }
-  var turn = if y == v { x - u } else { 3 - (x - u) };
-  return [model("tiles/school"), turn, turn * ROUND \ 4 + u * 5];
 }
 
 // The model of a kind made by its sides, for `open` ones (0 toward x, 1
@@ -252,4 +241,4 @@ fun skin(key) { return key in SKIN; }
 // A gas is as many clouds as there is of it.
 fun gas(key, volume) { return model("air/%(key)%(if volume <= 3 { 1 } else if volume <= 6 { 2 } else { 3 })"); }
 
-return [SIDES = SIDES, toward = toward, about = about, kin = kin, pick = pick, tile = tile, edge = edge, bears = bears, school = school, sided = sided, figure = figure, fire = fire, blaze = blaze, blood = blood, spray = spray, rise = rise, size = size, low = low, gas = gas, kind = kind, flight = flight, lies = lies, air = air, top = top, worn = worn, wears = wears, skin = skin, has = has, looksOf = looksOf, gear = gear];
+return [SIDES = SIDES, toward = toward, about = about, kin = kin, pick = pick, tile = tile, edge = edge, bears = bears, sided = sided, figure = figure, fire = fire, blaze = blaze, blood = blood, spray = spray, rise = rise, size = size, low = low, gas = gas, kind = kind, flight = flight, lies = lies, air = air, top = top, worn = worn, wears = wears, skin = skin, has = has, looksOf = looksOf, gear = gear];

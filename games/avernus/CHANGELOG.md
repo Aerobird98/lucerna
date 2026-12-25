@@ -4,6 +4,16 @@ What changed in Avernus in each version of Lucerna, newest first.
 The game has the engine's version ([CONTRIBUTING.md](../../CONTRIBUTING.md#version-numbers)).
 What changed up to 0.199.0 is in [Lucerna's changelog](../../CHANGELOG.md).
 
+## 0.212.0 (2026-12-25)
+
+- Schools of fish live in deep water: they harm no one, keep away from everyone, and flee from an eel that the hero does not see.
+- Lightning in the water leaves meat of the fish.
+- Piranhas hunt in deep water, in small packs that go about together.
+- The hero's blood in water calls the eels and piranhas in it.
+- Whoever lives in deep water stops a run or a rest only where it can bite.
+- In the voxel view, whoever does not hunt the hero looks the way it goes.
+- A game saved by an earlier version cannot be gone on with.
+
 ## 0.211.0 (2026-12-25)
 
 - A walk keeps to the ground the hero has seen: the way shown no longer cuts through what is unexplored, where a wall stopped every seventh long walk.

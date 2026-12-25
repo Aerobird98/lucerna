@@ -50,7 +50,7 @@ fun downhill(game, actor, distances, enemy) {
     var by = if other != nil and way == "walk" { "swim" } else { way };
     if not map->open(x, y, by) or not map->clear(actor.x, actor.y, x, y, by) { continue; }
     // One of deep water keeps to it.
-    if actor.breed.submerges and other != enemy and map->tile(x, y) != level.DEEP { continue; }
+    if actor.breed.deep and other != enemy and map->tile(x, y) != level.DEEP { continue; }
     best = value;
     step = at;
   }
@@ -60,16 +60,7 @@ fun downhill(game, actor, distances, enemy) {
 // Brogue's safety map: distances from what to run from, times -1.2,
 // scanned again, so that running down it leads to open space, not into a
 // corner.
-fun safety(cost, distances) {
-  var starts = distances->copy();
-  for y in range(starts.height) {
-    for x in range(starts.width) {
-      var distance = starts->get(x, y);
-      if distance != math.inf { starts->set(x, y, distance * rules.monsters.safety); }
-    }
-  }
-  return rl.dijkstra(cost, starts);
-}
+fun safety(cost, distances) { return rl.dijkstra(cost, distances->copy()->times(rules.monsters.safety)); }
 
 // Whether any of the enemies is faster than the actor: running away from
 // it is no use.

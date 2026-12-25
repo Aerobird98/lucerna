@@ -706,37 +706,6 @@ def weed(seed=0):
     return t
 
 
-def school(seed=0):
-    """A quarter of the round a school of blind pale fish swims in deep water: four tiles about one corner show the whole of it,
-    each the same model turned on by a quarter and a quarter of the time later. Here they turn about the corner toward x and y."""
-    t = Tile(seed)
-    for i in range(8):
-        r = lambda k: h(i, 7, 30 + k) + 0.5
-        far = 12 + i * 5 % 8 * 1.9
-        at = math.pi * (1 + FRAME / SLOW * 2) - r(2) * 0.9
-        depth = G - 4 - i % 3
-        long_ = 8 if i % 4 else 11
-        for q in range(long_):  # from the nose back: it swings its tail
-            u = q / (long_ - 1)
-            a = at - q / far + 0.9 / far * math.sin((FRAME / 2 + i + u) * math.pi) * u * u * 2
-            if not math.pi <= a % (2 * math.pi) < 1.5 * math.pi:
-                continue
-            wide = 1 if 0.1 < u < 0.6 else 0
-            for d in range(-wide, 1):
-                x, y = N + math.cos(a) * (far + d), N + math.sin(a) * (far + d)
-                for z in (0, 1) if 0.05 < u < 0.65 or u > 0.9 else (0,):
-                    t.put(
-                        int(x),
-                        int(y),
-                        depth + z,
-                        2.9 + 0.9 * z - u * 0.9 + (0.8 if u > 0.9 else 0),
-                        "clay" if i % 3 else "teal",
-                        0,
-                    )
-    t.floats = True
-    return t
-
-
 def gleam(t, seed=0):
     """What a torch draws: small lights that drift about it, each on a round of its own, and go out and come on again."""
     for i in range(5):
@@ -2492,7 +2461,6 @@ TILES = {
     "stones": stones,
     "puddle": puddle,
     "weed": weed,
-    "school": school,
     "sward": lambda s=0: floor(s, carpet=1),
     "torch": torch,
     "lowtorch": low_torch,
@@ -2541,7 +2509,7 @@ TILES = {
     **{made[1]: shed(herb) for herb, made in HERBS.items()},
 }
 TILES = {name: seated(living(name, build)) for name, build in TILES.items()}
-SLOW, DRIFT = 64, 32  # ticks: the round of a school of fish and of drops that fall, and of what flies about a torch
+SLOW, DRIFT = 64, 32  # ticks: the round of drops that fall, and of what flies about a torch
 JOINED = {
     "table": 1,
     "chair": 1,

@@ -224,6 +224,7 @@ def EN = [
     ],
     turnsInto = "{Monster} turns into {breed}.",
     lured = "{Monster} goes to look what the noise was.",
+    scared = "{Monster} flees from something you do not see.",
     wakes = "{Monster} wakes up.",
     walk = [
       barricade = "A barricade of dry wood is in the way. Fire clears it, or a pickaxe.",
@@ -381,7 +382,7 @@ def EN = [
       name = "torch",
       about = "A burning torch. In your hand it adds to your light; thrown, it lights the place where it lies, and sets dry grass alight where it lands. A blow of it may set whoever it hits on fire."
     ],
-    meat = [name = "piece of meat", plural = "pieces of meat", about = "What is left of something that lived. Eaten, it closes wounds."],
+    meat = [name = "piece of meat", about = "What is left of something that lived. Eaten, it closes wounds."],
     knives = [name = "throwing knife", plural = "throwing knives", about = "Light knives balanced for throwing."],
     spears = [name = "spear", about = "Short spears to throw."],
     javelins = [name = "javelin", about = "Thrown by a strong arm, this heavy javelin hits as hard as a sword."],
@@ -495,6 +496,16 @@ def EN = [
       name = "electric eel",
       verb = "bites",
       about = "This eel is lightning to the touch. Its bite, and a blow that strikes it, may jolt whoever it is, weapon and armor or not, and the jolt runs on through the water. Lightning does it no harm."
+    ],
+    piranha = [
+      name = "piranha",
+      verb = "bites",
+      about = "Small, quick and never alone. A pack of these fish strips whoever is in the water with it, and cannot leave it. Blood in the water calls them from afar, and lightning kills them all."
+    ],
+    fish = [
+      name = "school of fish",
+      verb = "nibbles",
+      about = "Small cave fish with a light along the back. They harm no one and keep away from everyone. Where they flee from no one you see, something hunts under the water. Those that lightning kills float up as meat."
     ],
     acidmound = [
       name = "acid mound",
@@ -1368,7 +1379,11 @@ def EN = [
 def GRAMMAR = [
   a = fun(name) { return (if name[0] in ["a", "e", "i", "o", "u"] { "an " } else { "a " }) .. name; },
   the = fun(name) { return "the " .. name; },
-  many = fun(name) { return name .. "s"; },
+  // (Schools of fish.)
+  many = fun(name) {
+    var of = name->find(" of ");
+    return if of == nil { name .. "s" } else { name[:of] .. "s" .. name[of:] };
+  },
   does = fun(verb) {
     var space = verb->find(" ");
     return if space == nil { verb .. "s" } else { verb[:space] .. "s" .. verb[space:] };
