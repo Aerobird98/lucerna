@@ -74,6 +74,50 @@ int numberPieces(Cells<int> &cells, std::size_t least) {
     return largest;
 }
 
+// Joins every other piece to the main one by a tunnel: the shortest way
+// through the rock from all that is joined so far to the nearest piece
+// that is not, again and again. Rock marked below 0 is never dug.
+void tunnel(Cells<int> &open, int main) {
+    int w = open.width();
+    int h = open.height();
+    Cells<int> from(w, h, -1);  // Where the look came from, as y * w + x.
+    for (;;) {
+        from.fill(-1);
+        std::vector<Point> cells;
+        for (int y = 1; y < h - 1; y++) {
+            for (int x = 1; x < w - 1; x++) {
+                if (open.at(x, y) != main) continue;
+                from.at(x, y) = y * w + x;
+                cells.push_back({x, y});
+            }
+        }
+        std::optional<Point> found;
+        for (std::size_t head = 0; head < cells.size() && !found; head++) {
+            Point at = cells[head];
+            for (Point d : kStraight) {
+                Point to{at.x + d.x, at.y + d.y};
+                if (to.x < 1 || to.y < 1 || to.x >= w - 1 || to.y >= h - 1 || from.at(to) >= 0 || open.at(to) < 0) continue;
+                from.at(to) = at.y * w + at.x;
+                if (open.at(to) != 0) {
+                    found = to;
+                    break;
+                }
+                cells.push_back(to);
+            }
+        }
+        if (!found) return;
+        // The piece found becomes part of the main one, and so does the
+        // way to it.
+        piece(open, *found, main, open.at(*found));
+        for (Point at = *found;;) {
+            int back = from.at(at);
+            at = {back % w, back / w};
+            if (open.at(at) == main) break;
+            open.at(at) = main;
+        }
+    }
+}
+
 // 1 where a cell has that mark, 0 elsewhere; a mark of 0 is no piece.
 Field marked(const Cells<int> &cells, int mark) {
     Field out(cells.width(), cells.height(), 0);
@@ -170,7 +214,8 @@ std::string planProblem(const DungeonPlan &plan, const std::string &solid) {
 namespace {
 
 // Digs a level of rooms and corridors, a stage after another: rooms,
-// mazes between them, doors that join it all, dead ends filled in, loops.
+// mazes between them, doors that join it all, dead ends filled in, tunnels
+// to what no door could join, loops.
 class Digger {
    public:
     Digger(int width, int height, Rng &rng, const DungeonOptions &options)
@@ -192,6 +237,7 @@ class Digger {
             mazes();
             join();
             fillDeadEnds();
+            tunnels();
             if (options_.loopLength > 0) loops();
         }
         return std::move(out_);
@@ -473,6 +519,29 @@ class Digger {
         }
     }
 
+    // Leads a tunnel to every room that no door could join to the rest: a
+    // cave now and then meets nothing but the rock of other rooms, on
+    // every side.
+    void tunnels() {
+        Cells<int> open(width_, height_, 0);
+        for (int y = 0; y < height_; y++) {
+            for (int x = 0; x < width_; x++) {
+                if (isOpen({x, y})) {
+                    open.at(x, y) = 1;
+                } else if (kept_.at(x, y) == kRock) {
+                    open.at(x, y) = -1;
+                }
+            }
+        }
+        int main = numberPieces(open, 1);
+        tunnel(open, main);
+        for (int y = 0; y < height_; y++) {
+            for (int x = 0; x < width_; x++) {
+                if (open.at(x, y) == main && !isOpen({x, y})) carve({x, y});
+            }
+        }
+    }
+
     // Loops by measure: a wall with open cells on two opposite sides and
     // rock on the other two becomes a door if the way round is longer than
     // loopLength.
@@ -529,50 +598,6 @@ class Digger {
     Cells<int> kept_;      // See Kept.
     long long areas_ = 0;  // Of all the quarters.
 };
-
-// Joins every other piece of a cave to the main one by a tunnel: the
-// shortest way through the rock from all that is joined so far to the
-// nearest piece that is not, again and again.
-void tunnel(Cells<int> &open, int main) {
-    int w = open.width();
-    int h = open.height();
-    Cells<int> from(w, h, -1);  // Where the look came from, as y * w + x.
-    for (;;) {
-        from.fill(-1);
-        std::vector<Point> cells;
-        for (int y = 1; y < h - 1; y++) {
-            for (int x = 1; x < w - 1; x++) {
-                if (open.at(x, y) != main) continue;
-                from.at(x, y) = y * w + x;
-                cells.push_back({x, y});
-            }
-        }
-        std::optional<Point> found;
-        for (std::size_t head = 0; head < cells.size() && !found; head++) {
-            Point at = cells[head];
-            for (Point d : kStraight) {
-                Point to{at.x + d.x, at.y + d.y};
-                if (to.x < 1 || to.y < 1 || to.x >= w - 1 || to.y >= h - 1 || from.at(to) >= 0) continue;
-                from.at(to) = at.y * w + at.x;
-                if (open.at(to) != 0) {
-                    found = to;
-                    break;
-                }
-                cells.push_back(to);
-            }
-        }
-        if (!found) return;
-        // The piece found becomes part of the main one, and so does the
-        // way to it.
-        piece(open, *found, main, open.at(*found));
-        for (Point at = *found;;) {
-            int back = from.at(at);
-            at = {back % w, back / w};
-            if (open.at(at) == main) break;
-            open.at(at) = main;
-        }
-    }
-}
 
 }  // namespace
 

@@ -8,6 +8,7 @@ What changed up to 0.199.0 is in [Lucerna's changelog](../../CHANGELOG.md).
 
 - A lake or a chasm takes the corridors it lies over, where every one of them was left in it as stepping stones or a bridge.
 - It is crossed where one could not get on without that, by the shortest way, and straight over where the way round is long.
+- Every room can be reached: on about one level in a thousand a cave had no way in or out.
 - As many things lie about on an overgrown or a flooded level as on any other, where water, grass and rock took more than half of them.
 - The log tells of a school of fish once, where it told of it whenever it came into sight.
 - In the voxel view whoever swims is in the water to the neck, where it looked as if it waded, and goes in at the brink.
