@@ -209,6 +209,14 @@ fun priced(cost, cells, price) {
   return own;
 }
 
+// How far every cell is from one, by a cost of walking: math.inf only
+// where one could stand but no way leads, 0 where no one walks.
+fun reach(cost, from) {
+  var far = rl.dijkstra(cost, [from]);
+  far->fill(0, cost, 0);
+  return far;
+}
+
 // Tiles one that floats is out over, and comes down into when it stops.
 fun hollow(tile) { return tile == DEEP or tile == CHASM; }
 
@@ -526,7 +534,7 @@ class Level {
 }
 
 return [
-  SIDES = SIDES, STEPS = STEPS, inside = inside, middle = middle, within = within, priced = priced, hollow = hollow, around = around, nearest = nearest, closest = closest,
+  SIDES = SIDES, STEPS = STEPS, inside = inside, middle = middle, within = within, priced = priced, hollow = hollow, around = around, reach = reach, nearest = nearest, closest = closest,
   WALL = WALL, FLOOR = FLOOR, DOOR = DOOR, OPEN_DOOR = OPEN_DOOR, STAIRS = STAIRS, SECRET_DOOR = SECRET_DOOR,
   BRIDGE = BRIDGE, STONES = STONES, WEB = WEB, CHAIR = CHAIR, BLOODWORT = BLOODWORT, GILLWORT = GILLWORT, FLOATCAP = FLOATCAP, PUFFBALL = PUFFBALL, HEMLOCK = HEMLOCK, SHADEWORT = SHADEWORT, GLOWCAP = GLOWCAP, NETTLE = NETTLE, SLEEPCAP = SLEEPCAP, SWIFTROOT = SWIFTROOT, LEADROOT = LEADROOT,
   TORCH = TORCH, FUNGUS = FUNGUS, GRASS = GRASS, VENT = VENT, LOCKED = LOCKED, ALTAR = ALTAR, CAGE = CAGE, BARRICADE = BARRICADE, WATER = WATER, DEEP = DEEP, CHASM = CHASM, SHRUB = SHRUB, TRAP = TRAP, BARREL = BARREL, BROKEN = BROKEN, CHEST = CHEST, LOCKED_CHEST = LOCKED_CHEST, OPEN_CHEST = OPEN_CHEST, STATUE = STATUE, TABLE = TABLE,

@@ -41,6 +41,18 @@ class Cells {
             }
         }
     }
+    // How many cells hold [held] within [reach] of one, itself among them;
+    // what is outside the map holds nothing. (Wide numbers, so that no
+    // reach is too much for them.)
+    int count(Point at, long long reach, Value held) const {
+        int found = 0;
+        for (long long y = std::max(0LL, at.y - reach); y <= std::min(height_ - 1LL, at.y + reach); y++) {
+            for (long long x = std::max(0LL, at.x - reach); x <= std::min(width_ - 1LL, at.x + reach); x++) {
+                if (values_[static_cast<std::size_t>(y * width_ + x)] == held) found++;
+            }
+        }
+        return found;
+    }
 
    private:
     int width_;

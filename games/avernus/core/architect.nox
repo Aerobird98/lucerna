@@ -313,16 +313,14 @@ fun spill(map, dice, pool, scale, kept) {
   ox = math.max(1, math.min(map.width - w - 1, ox));
   oy = math.max(1, math.min(map.height - h - 1, oy));
   var shore = pool.shore or 1;
+  var whole = (2 * shore + 1) ** 2;  // The cells around one that is inside.
   var cells = [];
   var floor = 0;
   for cell in blob->cells(1) {
     var x = ox + cell[0];
     var y = oy + cell[1];
     if kept->get(x, y) == 1 or (pool.thin != nil and not dice->chance(pool.thin)) { continue; }
-    var border = false;
-    for at in level.around(cell[0], cell[1], shore) {
-      if blob->get(at[0], at[1]) != 1 { border = true; }
-    }
+    var border = blob->count(cell[0], cell[1], shore, 1) < whole;
     var tile = map->tile(x, y);
     var roomy = map.inRoom->get(x, y) == 1;
     var becomes = if tile == level.WALL {
@@ -347,32 +345,27 @@ fun spill(map, dice, pool, scale, kept) {
 // shortest way through it, and `cells` have that then.
 fun bridged(map, pool, cells) {
   var cost = map.cost->copy();
+  var through = map.cost->copy();  // The same with ways through the pool, dear ones.
   var among = rl.field(map.width, map.height, 0);  // Its place in cells plus 1.
   for i, cell in cells {
-    if level.blocked(cell[2]) { cost->set(cell[0], cell[1], 0); }
+    if level.blocked(cell[2]) {
+      cost->set(cell[0], cell[1], 0);
+      through->set(cell[0], cell[1], 3);
+    }
     among->set(cell[0], cell[1], i + 1);
   }
   for left in range(pool.fords or 0, -1, -1) {
-    var lost = nil;
-    for cell in rl.dijkstra(cost, [map.start])->cells(math.inf) {
-      if cost->get(cell[0], cell[1]) != 0 {
-        lost = cell;
-        break;
-      }
-    }
-    if lost == nil { return true; }
+    var lost = level.reach(cost, map.start)->cells(math.inf);
+    if #lost == 0 { return true; }
     if left == 0 or pool.crossing == nil { return false; }
-    var through = cost->copy();
-    for cell in cells {
-      if level.blocked(cell[2]) and cost->get(cell[0], cell[1]) == 0 { through->set(cell[0], cell[1], 3); }
-    }
-    var way = rl.path(through, lost[0], lost[1], map.start[0], map.start[1]);
+    var way = rl.path(through, lost[0][0], lost[0][1], map.start[0], map.start[1]);
     if way == nil { return false; }
     for step in way {
       var place = among->get(step[0], step[1]);
       if place == 0 or cost->get(step[0], step[1]) != 0 { continue; }
       cells[place - 1][2] = pool.crossing;
       cost->set(step[0], step[1], 1);
+      through->set(step[0], step[1], 1);
     }
   }
 }
@@ -410,47 +403,28 @@ fun flood(map, dice, like, last) {
 // wants it; with `claimed` also where a machine keeps the cell.
 fun nook(map, x, y, what) {
   if map->tile(x, y) != (what.on or level.FLOOR) or (map.claimed->get(x, y) != 0 and not what.claimed) or (x == map.start[0] and y == map.start[1]) { return false; }
-  // On a ground of its own (a shrub in the grass), with that or bare
-  // floor all around, so that it stands in no one's only way.
-  if what.on != nil {
-    for at in level.around(x, y, 1) {
-      var tile = map->tile(at[0], at[1]);
-      if tile != level.FLOOR and tile != what.on { return false; }
-    }
-    return true;
-  }
-  if what.open {
-    for at in level.around(x, y, 1) {
-      if map->tile(at[0], at[1]) != level.FLOOR { return false; }
-    }
-    return true;
-  }
-  if what.beside != nil {
-    var beside = false;
-    for at in level.around(x, y, 1) {
-      var tile = map->tile(at[0], at[1]);
-      if tile == what.beside { beside = true; } else if tile != level.FLOOR { return false; }
-    }
-    return beside;
-  }
+  if what.walls != nil { return map.tiles->count(x, y, 1, level.WALL) >= what.walls; }
   if what.corner {
+    // Two walls that meet, and floor in all that they leave.
+    if map.tiles->count(x, y, 1, level.WALL) != 5 { return false; }
     for sy in [-1, 1] {
       for sx in [-1, 1] {
-        var fits = true;
-        for at in level.around(x, y, 1, false) {
-          var before = at[0] != x - sx and at[1] != y - sy;
-          if map->tile(at[0], at[1]) != (if before { level.FLOOR } else { level.WALL }) { fits = false; }
-        }
-        if fits { return true; }
+        if map->tile(x + sx, y) == level.FLOOR and map->tile(x, y + sy) == level.FLOOR and map->tile(x + sx, y + sy) == level.FLOOR { return true; }
       }
     }
     return false;
   }
-  var walls = 0;
-  for at in level.around(x, y, 1) {
-    if map->tile(at[0], at[1]) == level.WALL { walls += 1; }
+  // Else in the open, so that it stands in no one's only way: bare floor
+  // all around, but for a ground of its own (a shrub in the grass) and
+  // what it wants beside it.
+  var open = map.tiles->count(x, y, 1, level.FLOOR);
+  if what.on != nil { open += map.tiles->count(x, y, 1, what.on); }
+  if what.beside != nil {
+    var beside = map.tiles->count(x, y, 1, what.beside);
+    if beside == 0 { return false; }
+    open += beside;
   }
-  return walls >= what.walls;
+  return open == 9;
 }
 
 // Stands about what the level and its mood have strewn (STREWN), once
@@ -470,12 +444,7 @@ fun strew(map, dice, taken) {
         if quarter != nil and (x < quarter[0] or x >= quarter[0] + quarter[1]) { return false; }
         return nook(map, x, y, what) and (what.mark == nil or map.marks[map->index(x, y)] == nil) and not taken(x, y);
       };
-      var cells = [];
-      for y in range(1, map.height - 1) {
-        for x in range(1, map.width - 1) {
-          if fits(x, y) { cells->push([x, y]); }
-        }
-      }
+      var cells = for cell in map.tiles->cells(what.on or level.FLOOR) { if fits(cell[0], cell[1]) { cell } };
       var left = chance.within(dice, what.count);
       for cell in dice->shuffle(cells) {
         if left <= 0 { break; }
