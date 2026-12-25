@@ -141,9 +141,11 @@ class Run {
         }());
         // Everything the game is made of comes through one reader.
         script_.setReader(scriptReader(read_));
-        script_.setSoundPlayer([this](const std::string &file, double volume) { audio_.play(file, volume); });
-        script_.setSoundLooper(
-            [this](const std::string &file, double volume, double fade) { audio_.loop(file, volume, fade); });
+        script_.setSoundPlayer(
+            [this](const std::string &file, double volume, double pitch) { audio_.play(file, volume, pitch); });
+        script_.setSoundLooper([this](const std::string &file, double volume, double fade, double pitch) {
+            audio_.loop(file, volume, fade, pitch);
+        });
         // The game's files go into the user's folder for it, named after
         // the game (games/avernus or avernus.lucerna: .../Lucerna/avernus).
         store_ = proof_ ? replay.store : options.store;

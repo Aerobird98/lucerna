@@ -16,6 +16,17 @@
 
 namespace lucerna {
 
+// A number on its way to another, evenly: how loud a loop is, how high.
+struct Slide {
+    double now = 0;
+    double target = 0;
+    double speed = 0;  // How much nearer it gets a second; 0 is at once.
+
+    void to(double value, double seconds);
+    // So many seconds went by: whether it moved.
+    bool step(double seconds);
+};
+
 class Audio {
    public:
     // Sounds are read through the game's reader (files.hpp).
@@ -25,13 +36,15 @@ class Audio {
     Audio &operator=(const Audio &) = delete;
 
     // Plays the file (a name as SDL takes it, UTF-8), as loud as volume,
-    // 0 to 1. A file that cannot be read as a WAV is left out, and said so
-    // once on stderr.
-    void play(const std::string &file, double volume);
-    // Plays the file again and again, or changes how loud it is if it
-    // plays already; the volume gets there in fade seconds. A volume of 0
-    // ends it once it has faded. An empty name means every loop.
-    void loop(const std::string &file, double volume, double fade);
+    // 0 to 1, and so many times as high, and as fast, as pitch says. A
+    // file that cannot be read as a WAV is left out, and said so once on
+    // stderr.
+    void play(const std::string &file, double volume, double pitch);
+    // Plays the file again and again, or changes how loud and how high it
+    // is if it plays already; both get there in fade seconds. A volume of
+    // 0 ends it once it has faded, as high as it is. An empty name means
+    // every loop.
+    void loop(const std::string &file, double volume, double fade, double pitch);
     // Every frame: lets go of the sounds that have ended, and keeps the
     // loops fed and fading.
     void update();
@@ -51,9 +64,8 @@ class Audio {
     struct Loop {
         SDL_AudioStream *stream = nullptr;  // None while there is no device.
         const Clip *clip = nullptr;
-        double gain = 0;    // As loud as it is now,
-        double target = 0;  // as loud as it is to be,
-        double speed = 0;   // and how much nearer it gets a second.
+        Slide gain;
+        Slide pitch;
     };
 
     bool open();
