@@ -5,6 +5,7 @@ import core.play;
 import core.choices;
 import core.items;
 import core.magic;
+import core.stats;
 
 // The hero of a new game, with nothing in its pack or on it.
 fun bare() {
@@ -59,4 +60,28 @@ fun testAPrefixIsItsMagic() {
   assert(magic.prefixOf(sword) == nil, "a sword with no prefix has one");
   sword.prefix = "keen";
   assert(magic.prefixOf(sword) == magic.PREFIXES.keen, "a keen sword is not keen");
+}
+
+// What a suffix changes in the numbers of who wears it, and which way at an
+// enchantment for the better. Clamour is a curse, the same at any.
+def WORN = [
+  stealth = ["stealth", -1], regeneration = ["regen", -1], awareness = ["awareness", 1], wisdom = ["wisdom", 1],
+  light = ["light", 1], darkvision = ["darkvision", 1], clamour = ["stealth", 1]
+];
+
+fun testASuffixChangesItsWearer() {
+  for key, suffix in magic.SUFFIXES {
+    if suffix.mod == nil { continue; }
+    var hero = bare();
+    stats.refresh(hero);
+    var stat = WORN[key][0];
+    var before = hero[stat];
+    // (A ring is its suffix.)
+    var worn = items.Item(if "ring" in suffix.on { key } else { "leather" });
+    worn.suffix = key;
+    worn.enchant = 2;
+    if "ring" in suffix.on { hero.rings = [worn]; } else { hero.armour = worn; }
+    stats.refresh(hero);
+    assert((hero[stat] - before) * WORN[key][1] > 0, "%(key): %(stat) was %(before) and is %(hero[stat])");
+  }
 }

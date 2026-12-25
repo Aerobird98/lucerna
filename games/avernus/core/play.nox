@@ -41,7 +41,7 @@ def FAMILIAR = rules.combat.familiar;       // Turns of use until a weapon or ar
 def THROW_RANGE = rules.combat.throwRange;  // How far, in steps, an item flies,
 def FLIGHT = rules.pace.flight;             // and how many seconds each step takes.
 def STEP_TIME = rules.pace.step;            // Seconds between two steps of the autopilot.
-def VERSION = "0.212.0";                    // A game saved by another version is not
+def VERSION = "0.220.0";                    // A game saved by another version is not
 // played again: the same actions may not do the
 // same there.
 def SAVE_EVERY = rules.pace.saveEvery;  // Actions between two saves, besides on quitting.
@@ -100,6 +100,10 @@ def KNOWN = known();
 // a storm), not what it gives whoever drinks it (Game.release).
 fun holds(item) { return item.kind.category == "potion" and (item.kind.gas != nil or item.kind.fire != nil or item.kind.shocks == true); }
 
+// How an actor goes, a name that all share for whom a step costs the same
+// (Level.costOf): one way worked out serves them all.
+fun gait(actor) { return "%(actor->way()) %(actor.breed.barred == true)"; }
+
 // What every game does itself with what happens in it, in this order:
 // the count of it is kept, a wound leaves its blood, and the deeds look
 // at it (which read the counts). The rest is done by those who listen
@@ -141,7 +145,8 @@ class Game {
   var tally = [=];    // How often what came up (events.COUNTS), for the deeds, the numbers and to measure by,
   var arrived = [=];  // and the hero's turn each depth began at.
   var rounds = 0;     // The time of the world: the rounds of the turn loop so far.
-  var sparks;         // Chance for the looks only, which must not touch dice.
+  var sparks;         // Chance for the looks only, which must not touch dice:
+                      // by the seed too, so a game played again looks the same.
   var whims;          // Chance for the hero's choices: they are recorded
                       // as actions, so a replay never makes them again.
 
@@ -154,7 +159,7 @@ class Game {
     self.listeners = listeners[:];
     self.seed = seed;
     self.start = start;
-    self.sparks = rl.rng();
+    self.sparks = rl.rng("looks %(seed)");
     self.whims = rl.rng();
     self.dice = rl.rng(seed);
     self.depths = DEPTHS;
@@ -165,7 +170,6 @@ class Game {
     // by themselves then.
     if start == nil or start.hero != false { self->people(start); }
     self->enter(depth);
-    self->say("message.welcome", [times = DEPTHS - depth + 1]);
     if start != nil { self->say("message.game.trial", [seed = seed, depth = depth]); }
   }
 
@@ -274,15 +278,17 @@ class Game {
     return true;
   }
 
-  // A new level, with a new loop for whoever lives on it.
+  // A new level, with a new loop for whoever lives on it, and the heroes
+  // come to it.
   fun enter(self, depth) {
+    var first = self.level == nil;
     self->happen("level", nil, [depth = depth]);
     if self.hero != nil { self.arrived["%(depth)"] = self.hero.turns; }
     // (A game to try things out may name the mood of its first level.)
-    var mood = if self.level == nil and self.start != nil and type(self.start.mood) == "string" and architect.MOODS[self.start.mood] != nil {
+    var mood = if first and self.start != nil and type(self.start.mood) == "string" and architect.MOODS[self.start.mood] != nil {
       self.start.mood
     } else {
-      architect.moodFor(self.dice, depth, depth == DEPTHS, if self.level != nil { self.level.mood } else { nil })
+      architect.moodFor(self.dice, depth, depth == DEPTHS, if first { nil } else { self.level.mood })
     };
     self->happen("mood", nil, [mood = mood]);
     self.level = architect.build(depth, LEVEL_WIDTH, LEVEL_HEIGHT, self.dice, depth == DEPTHS, mood);
@@ -306,6 +312,10 @@ class Game {
     self.items = [];
     furnish.furnish(self);
     self->look();
+    // (Where they are is told before what there is.)
+    if first { self->say("message.welcome", [times = DEPTHS - depth + 1]); } else { self->say("message.game.descend", [depth = depth]); }
+    if architect.MOODS[mood].says != nil { self->say("mood.%(mood).says"); }
+    for hero in self.heroes { self->arrive(hero); }
   }
 
   // What the turn loop calls back: a game made from a snapshot needs its
@@ -405,10 +415,21 @@ class Game {
     }
   }
 
+  // An item is an actor's no more, nor in its use.
   fun take(self, actor, item) {
     actor.backpack = for other in actor.backpack { if other != item { other } };
-    if actor.quiver == item { actor.quiver = nil; }
-    if actor.ranged == item { actor.ranged = nil; }
+    self->free(actor, item);
+  }
+
+  // An item out of whatever place an actor has it in use in (items.using):
+  // a hand (the hands are bare then: stats.refresh), the body, a finger,
+  // what it shoots with and the quiver.
+  fun free(self, actor, item) {
+    if item == actor.weapon { actor.weapon = nil; }
+    if item == actor.armour { actor.armour = nil; }
+    if item == actor.ranged { actor.ranged = nil; }
+    if item == actor.quiver { actor.quiver = nil; }
+    actor.rings = for ring in actor.rings { if ring != item { ring } };
     stats.refresh(actor);
   }
 
@@ -479,8 +500,8 @@ class Game {
     return [texts.line("%(key).you", values), texts.line("%(key).it", others)];
   }
 
-  // What an actor steps on goes into its backpack. For the hero it does
-  // not stop the autopilot, which went there for it.
+  // What lies where an actor has come to goes into its backpack. For the
+  // hero it does not stop the autopilot, which went there for it.
   fun pickUp(self, actor, careful) {
     // Should two things lie on one cell, a careful step takes the one
     // that does not slow the actor down.
@@ -565,11 +586,11 @@ class Game {
 
   // Where an item put down on a cell comes to lie: that cell, or, since no
   // two things lie on one cell, the nearest it can slide to over floor,
-  // water and chasms (not onto the stairs, nor onto an altar that is not
-  // where it was meant to go, nor under anyone: it is to be seen). What
-  // comes in numbers lies where its kind already lies. [x, y], or nil when
-  // no cell it gets to has room. Changes nothing, so a choice may ask
-  // first.
+  // water and chasms (not through a shut door, nor onto the stairs, nor
+  // onto an altar that is not where it was meant to go, nor under anyone:
+  // it is to be seen). What comes in numbers lies where its kind already
+  // lies. [x, y], or nil when no cell it gets to has room. Changes nothing,
+  // so a choice may ask first.
   fun spot(self, item, x, y) {
     var map = self.level;
     var there = self->itemAt(x, y);
@@ -579,7 +600,7 @@ class Game {
     fun holds(x, y) { return map->open(x, y, way) and map->tile(x, y) != level.STAIRS and self->itemAt(x, y) == nil; }
     if holds(x, y) { return [x, y]; }
     // (Out of a chest as well, where no one walks.)
-    var cost = map->costOf("float")->copy();
+    var cost = map->doorless(map.flown);
     cost->set(x, y, 1);
     return level.nearest(rl.dijkstra(cost, [[x, y]]), fun(cx, cy) { return holds(cx, cy) and not (map->tile(cx, cy) in [level.ALTAR, level.CAGE]) and self->actorAt(cx, cy) == nil; });
   }
@@ -707,26 +728,17 @@ class Game {
     stats.refresh(actor);
   }
 
-  // What an actor has in use, out of it: a weapon (the hands are bare
-  // then: stats.refresh), armour, a bow, what is in the quiver, a ring.
+  // An actor takes off what it has in use.
   fun doff(self, actor, item) {
-    if item == actor.weapon { actor.weapon = nil; }
-    if item == actor.armour { actor.armour = nil; }
-    if item == actor.ranged { actor.ranged = nil; }
-    if item == actor.quiver { actor.quiver = nil; }
-    actor.rings = for ring in actor.rings { if ring != item { ring } };
-    stats.refresh(actor);
+    self->free(actor, item);
     self->told(actor, "message.item.takeOff", [name = item->called(self.lore, false)]);
   }
 
-  // (What is in use is taken off first, in the same turn.)
   fun drop(self, actor, item) {
     // (Where something lies already, it slides off next to it.)
     if self->spot(item, actor.x, actor.y) == nil { return turn.fail(texts.line("message.item.noRoom")); }
-    var used = items.inUse(actor, item);
     self->take(actor, item);
     self->place(item, actor.x, actor.y);
-    if used { self->doff(actor, item); }
     self->told(actor, "message.item.drop", [item = item->named(self.lore)]);
     return turn.succeed();
   }
@@ -736,7 +748,7 @@ class Game {
   fun use(self, actor, item, target) {
     var kind = item.kind;
     // What is in use, used again, is taken off (doff).
-    if items.inUse(actor, item) or item == actor.ranged or item == actor.quiver {
+    if items.inUse(actor, item) {
       self->doff(actor, item);
       return turn.succeed();
     }
@@ -974,13 +986,46 @@ class Game {
     }
   }
 
-  // Puts an actor on another cell at once (a lunge, a blink): what lies
-  // in wait there springs.
-  fun shift(self, actor, x, y) {
+  // An actor gets to another cell, however it does: by a step, a lunge or a
+  // blink, or hurled.
+  // careful: see arrive.
+  fun shift(self, actor, x, y, careful = true) {
+    var from = self.level->tile(actor.x, actor.y);
+    var tile = self.level->tile(x, y);
+    var floats = actor->floats();
     actor.x = x;
     actor.y = y;
-    if actor.submerged and self.level->tile(x, y) != level.DEEP { self->dive(actor, false); }
+    if actor.submerged and tile != level.DEEP { self->dive(actor, false); }
+    if floats and level.hollow(tile) {
+      self->happen("hovers", actor, [over = tile]);
+      // Out from the edge, the hero is told where it floats.
+      if actor->heroic() and not level.hollow(from) { self->mention(if tile == level.CHASM { "message.float.chasm" } else { "message.float.water" }); }
+    }
+    // (Into deep water it splashes as well: swim.)
+    if from == level.DEEP and tile != level.DEEP and not floats { self->happen("splashes", actor); }
+    if tile == level.DEEP { self->swim(actor, from != level.DEEP); } else { self->arrive(actor, careful); }
+  }
+
+  // What there is where an actor has come to: a door opens, a chasm takes
+  // it down, it picks up what lies there, and what lies in wait springs.
+  // careful: it leaves what would slow it down, as the autopilot and every
+  // monster do.
+  fun arrive(self, actor, careful = true) {
+    var tile = self.level->tile(actor.x, actor.y);
+    if self.level->unshut(actor.x, actor.y) {
+      if tile == level.SECRET_DOOR { self->told(actor, "message.door.secret"); }
+      self->happen("door", actor);
+    }
+    if tile == level.CHASM { return self->fall(actor); }
+    if actor.breed.carries { self->pickUp(actor, careful or not actor->heroic()); }
     terrain.spring(self, actor);
+  }
+
+  // The doors shut that no one and nothing holds open.
+  fun shut(self) {
+    for cell in self.level.tiles->cells(level.OPEN_DOOR) {
+      if self->actorAt(cell[0], cell[1]) == nil and self->itemAt(cell[0], cell[1]) == nil { self.level->setTile(cell[0], cell[1], level.DOOR); }
+    }
   }
 
   // What a bolt does to whoever it meets.
@@ -1066,24 +1111,16 @@ class Game {
     });
   }
 
-  // Moves an actor so; hurled over the edge of a chasm, it falls.
+  // Moves an actor so.
   fun drag(self, actor, other, toward, far = nil) {
     var to = self->dragged(actor, other, toward, far);
     if to == nil {
       if actor->under("weighted") { self->told(actor, "message.magic.unmoved"); }
       return;
     }
-    var into = self.level->tile(to[0], to[1]);
     self->told(actor, if toward { "message.magic.pull" } else { "message.magic.push" });
-    if not toward { self->happen("hurled", actor, [by = other, into = into]); }
-    if into == level.CHASM {
-      actor.x = to[0];
-      actor.y = to[1];
-      self->fall(actor);
-    } else {
-      self->shift(actor, to[0], to[1]);
-      if into == level.DEEP { self->swim(actor, true); }
-    }
+    if not toward { self->happen("hurled", actor, [by = other, into = self.level->tile(to[0], to[1])]); }
+    self->shift(actor, to[0], to[1]);
   }
 
   // Turns a monster into another kind, by chance: what it carried it
@@ -1154,8 +1191,6 @@ class Game {
     var flight = self->flight(actor, x, y);
     var path = flight.path;
     var hit = flight.hit;
-    // (What is in use is taken off first, in the same turn.)
-    if items.inUse(actor, item) { self->doff(actor, item); }
     self->happen("throw", actor, [category = item.kind.category]);
     self->happen("aims", actor, [x = x, y = y]);
     item = self->fling(actor, item, "message.item.throw", path);
@@ -1248,9 +1283,11 @@ class Game {
   // which terrain.nox imports and so cannot import it in turn.
   fun burst(self, x, y) { terrain.burst(self, x, y); }
 
+  // One more monster, where it is: in a doorway it holds the door open.
   fun add(self, monster) {
     self.monsters->push(monster);
     self.loop->add(monster);
+    self.level->unshut(monster.x, monster.y);
   }
 
   fun actorAt(self, x, y) {
@@ -1271,11 +1308,12 @@ class Game {
     return true;
   }
 
-  // The way to the hero from everywhere, for one that goes `way`
-  // (Actor.way), made again only when the hero moves or a door opens.
-  fun toHero(self, way) {
+  // The way to the hero from everywhere, for an actor and all that go as
+  // it does (Level.costOf), made again only when the hero moves or a door
+  // opens.
+  fun toHero(self, actor) {
     var from = for hero in self.heroes { if hero->alive() { [hero.x, hero.y] } };
-    return self.ways->get(way, "%(from),%(self.level.version)", fun() { return rl.dijkstra(self.level->costOf(way), from); });
+    return self.ways->get("to %(gait(actor))", "%(from),%(self.level.version)", fun() { return rl.dijkstra(self.level->costOf(actor), from); });
   }
 
   // An actor is in deep water after a step. Now and then the water takes
@@ -1311,7 +1349,7 @@ class Game {
       var x = item.x + step[0];
       var y = item.y + step[1];
       var tile = self.level->tile(x, y);
-      if not self.level->open(x, y, "swim") or tile == level.STAIRS or tile == level.ALTAR or tile == level.CAGE or self->itemAt(x, y) != nil { continue; }
+      if not self.level->open(x, y, "swim") or tile in [level.STAIRS, level.ALTAR, level.CAGE, level.DOOR, level.SECRET_DOOR] or self->itemAt(x, y) != nil { continue; }
       item.x = x;
       item.y = y;
       item.seen = self.seen != nil and self.seen->get(x, y) == 1;
@@ -1319,16 +1357,16 @@ class Game {
   }
 
   // Brogue's safety map: the way to the hero times -1.2, scanned again.
-  fun safety(self) {
-    var toHero = self->toHero("walk");
-    return self.ways->get("safety", toHero, fun() { return tactics.safety(self.level.cost, toHero); });
+  fun safety(self, actor) {
+    var toHero = self->toHero(actor);
+    return self.ways->get("from %(gait(actor))", toHero, fun() { return tactics.safety(self.level->costOf(actor), toHero); });
   }
 
-  // The way to the goal of a pack from everywhere, for one of it that goes
-  // `way`, made again only when the pack has another goal or the cost of
-  // walking changes (a secret door found).
-  fun waypoint(self, leader, way) {
-    return self.ways->get(leader, "%(way) %(leader.goal) %(self.level.walking)", fun() { return rl.dijkstra(self.level->costOf(way), [leader.goal]); });
+  // The way to the goal of a pack from everywhere, for one of it, made
+  // again only when the pack has another goal or the cost of walking
+  // changes.
+  fun waypoint(self, leader, actor) {
+    return self.ways->get(leader, "%(gait(actor)) %(leader.goal) %(self.level.walking)", fun() { return rl.dijkstra(self.level->costOf(actor), [leader.goal]); });
   }
 
   // A message about a blow, if the hero is in it or sees it; one the hero
@@ -1462,8 +1500,6 @@ class Game {
       key = items.keyOf(self.hero);
     }
     self->enter(self.level.depth + 1);
-    self->say("message.game.descend", [depth = self.level.depth]);
-    if architect.MOODS[self.level.mood].says != nil { self->say("mood.%(self.level.mood).says"); }
     self->happen("stairs", nil, [depth = self.level.depth]);
     self->watch();
   }
@@ -1569,12 +1605,14 @@ class Game {
   // The senses of everyone in it, made anew (see senses.look).
   fun look(self) { senses.look(self); }
 
-  // After every turn of every actor: conditions wear off.
+  // After every turn of every actor: conditions wear off, and doors shut
+  // behind whoever went through.
   fun acted(self, actor) {
     for condition in stats.tick(self, actor) {
       self->recovered(actor, condition.kind);
     }
     self->ground(actor);
+    self->shut();
     if actor == self.hero { self->heroActed(); }
   }
 

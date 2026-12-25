@@ -498,8 +498,17 @@ fun keyOf(actor) { return first(actor.backpack, fun(item) { return item.kind.cat
 // it need not be in hand.
 fun breakerOf(actor) { return first(actor.backpack, fun(item) { return item.kind.clears; }); }
 
-// Whether an actor is using an item: holding, wearing or on a finger.
-fun inUse(actor, item) { return item == actor.weapon or item == actor.armour or item in actor.rings; }
+// How an actor has an item in use, by the word the pack has for it (a text
+// of `pack`), or nil: every place there is for one.
+fun using(actor, item) {
+  if item == actor.weapon { return "inHand"; }
+  if item == actor.armour { return "worn"; }
+  if item in actor.rings { return "onFinger"; }
+  if item == actor.ranged { return "toShoot"; }
+  if item == actor.quiver { return "inQuiver"; }
+  return nil;
+}
+fun inUse(actor, item) { return using(actor, item) != nil; }
 
 // Whether something is shot from a weapon.
 fun fits(ammo, weapon) {
@@ -777,7 +786,7 @@ fun random(dice, depth, kinds, only = nil) {
 
 return [
   CATEGORIES = CATEGORIES, KINDS = KINDS, BOLTS = BOLTS, COLOURS = COLOURS, GEMS = GEMS, WOODS = WOODS, METALS = METALS, Item = Item, Lore = Lore, random = random, purify = purify,
-  first = first, keyOf = keyOf, breakerOf = breakerOf, inUse = inUse, stacks = stacks, charges = charges, tried = tried, charged = charged, recharge = recharge,
+  first = first, keyOf = keyOf, breakerOf = breakerOf, using = using, inUse = inUse, stacks = stacks, charges = charges, tried = tried, charged = charged, recharge = recharge,
   weightOf = weightOf, carried = carried, canCarry = canCarry, burdens = burdens, immobile = immobile,
   fits = fits, loaded = loaded, boltOf = boltOf, flies = flies, against = against, worth = worth, shotWorth = shotWorth, shotOf = shotOf, thrownOf = thrownOf, damageOf = damageOf, accuracyOf = accuracyOf, armourOf = armourOf
 ];

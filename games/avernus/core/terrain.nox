@@ -117,20 +117,24 @@ fun awaits(game, actor, x, y) {
   return if ails(actor, herb.gives) or (herb.gas != nil and foul(actor, GASES[herb.gas])) { "pod" } else { "boon" };
 }
 
+// All such cells, as [x, y].
+fun harms(map, actor) {
+  var found = [];
+  for kind in [map.gas, map.fire] {
+    for i, there in kind {
+      var at = map->cell(i);
+      if harmful(map, actor, at[0], at[1]) { found->push(at); }
+    }
+  }
+  return found;
+}
+
 // The cost of walking for one that keeps out of harm: the level's as the
 // hero knows it, with the cells of gas and fire closed, unless it stands in
 // such already.
 fun wary(map, hero) {
   var cost = map->knownWay(hero);
-  if harmful(map, hero, hero.x, hero.y) { return cost; }
-  var shut = [];
-  for kind in [map.gas, map.fire] {
-    for i, there in kind {
-      var at = map->cell(i);
-      if cost->get(at[0], at[1]) != 0 and harmful(map, hero, at[0], at[1]) { shut->push(at); }
-    }
-  }
-  return level.priced(cost, shut, 0);
+  return if harmful(map, hero, hero.x, hero.y) { cost } else { level.priced(cost, harms(map, hero), 0) };
 }
 
 // The cost of walking for a walk the player sends the hero on (to a
@@ -797,6 +801,6 @@ fun describe(game, x, y) {
 return [
   wary = wary, heedful = heedful, awaits = awaits, way = way, near = near,
   scorch = scorch, touched = touched, wash = wash, corrode = corrode, blaze = blaze, conduct = conduct, spark = spark, discharge = discharge,
-  GASES = GASES, TRAPS = TRAPS, CASKS = CASKS, lay = lay, spring = spring, scented = scented, trip = trip, harmful = harmful, release = release, burns = burns, helps = helps, watery = watery, explode = explode, burn = burn, ignite = ignite, burst = burst, catch = catch, engulf = engulf,
+  GASES = GASES, TRAPS = TRAPS, CASKS = CASKS, lay = lay, spring = spring, scented = scented, trip = trip, harmful = harmful, harms = harms, release = release, burns = burns, helps = helps, watery = watery, explode = explode, burn = burn, ignite = ignite, burst = burst, catch = catch, engulf = engulf,
   update = update, describe = describe, bled = bled
 ];
