@@ -672,7 +672,9 @@ fun testWhoComesToAThingTakesIt() {
   // Levels with something on every bare cell: what lies where the hero sets
   // out is taken, once the way down is said.
   var many = rules.levels.items.more;
+  var tries = rules.levels.itemTries;
   rules.levels.items.more = 9000;
+  rules.levels.itemTries = 1;
   var taken = 0;
   for depth in range(2, 6) {
     var before = #game.log.lines;
@@ -684,6 +686,7 @@ fun testWhoComesToAThingTakesIt() {
     taken += #picked;
   }
   rules.levels.items.more = many;
+  rules.levels.itemTries = tries;
   assert(taken > 0, "nothing lay where the hero set out");
 }
 
