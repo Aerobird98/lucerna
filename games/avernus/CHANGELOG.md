@@ -4,13 +4,29 @@ What changed in Avernus in each version of Lucerna, newest first.
 The game has the engine's version ([CONTRIBUTING.md](../../CONTRIBUTING.md#version-numbers)).
 What changed up to 0.199.0 is in [Lucerna's changelog](../../CHANGELOG.md).
 
-## 0.216.0 (2026-12-25)
+## 0.218.0 (2026-12-25)
 
 - In the voxel view a wall cut low is still one of stones, where it looked like a road.
 - In the voxel view the sides of a chasm are rock that goes down into a haze, where it looked like black water.
 - In the voxel view what someone holds no longer covers the face, and is no longer behind the back.
 - In the voxel view drops fall into few puddles, and no longer into the middle of each.
 - In the voxel view the cursor shows over a chasm too, and over what is not known.
+
+## 0.217.0 (2026-12-25)
+
+- On a phone and in an upright window every screen is a box over the map, which goes on around it.
+- The parts around the map make way for a screen there, and the pack, the menu and the help no longer cover all with black.
+- The game is not drawn under the title, which so takes two fifths less time in voxels.
+
+## 0.216.0 (2026-12-25)
+
+- The end of a game is told in the middle of the map, which goes on around it.
+- What to do after it stands in the place of the commands: again, replay, title.
+- The deeds and all the numbers are reached from the title, no more from the end of a game.
+- Whoever aims or looks around with the keys has those choices in the place of the commands too, and no box over the map.
+- What is looked at is told to the last word where descriptions always stand, if need be on some more of the map.
+- A game watched again ends on the same screen, and the commands of the replay stay in reach.
+- The level can be moved as far in the tile view as in voxels, until its edge is in the middle.
 
 ## 0.215.0 (2026-12-25)
 
