@@ -9,6 +9,10 @@ What changed in Avernus after 0.199.0 is in [its own changelog](games/avernus/CH
 
 - `sound.play` and `sound.loop` take a pitch: how many times as high, and as fast, the file plays; a loop glides to a new one.
 
+## 0.225.0 (2026-12-25)
+
+- `rl.path(cost, x1, y1, x2, y2, true)` takes no diagonal step: the way for a bridge.
+
 ## 0.224.0 (2026-12-25)
 
 - The voxel view is painted by all cores of the processor: what takes longest takes less than half the time.

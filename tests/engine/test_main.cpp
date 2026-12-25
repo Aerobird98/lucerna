@@ -1198,6 +1198,9 @@ static void testRl() {
     (void)cornerOpaque;
     CHECK(path(corner, {1, 1}, {3, 0}).size() == 3);
     CHECK(path(corner, {1, 0}, {3, 1}).size() == 3);
+    // A straight one takes no diagonal step where one could be taken.
+    CHECK(path(corner, {0, 0}, {1, 2}).size() == 2);
+    CHECK(path(corner, {0, 0}, {1, 2}, true).size() == 3);
 
     // A path goes around the pillar, as cheap as the Dijkstra map says.
     std::vector<Point> steps = path(cost, {4, 5}, {4, 1});

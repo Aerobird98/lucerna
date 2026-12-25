@@ -114,17 +114,21 @@ fun testABeastOpensNoLock() {
   assert(game.level->tile(bat.x, bat.y - 1) == level.LOCKED, "a bat unlocks a vault");
 }
 
-// A blow slantwise past a corner of deep water lands: an arm reaches over
-// it, where a careful step would not go round it.
-fun testABlowPastACornerOfWater() {
-  var game = scene.alone(2);
-  var hero = game.hero;
-  scene.put(game, "troll", hero.x - 1, hero.y + 1);
-  game.level->setTile(hero.x - 1, hero.y, level.DEEP);
-  var step = actions.Walk(-1, 1);
-  step.careful = true;
-  var gone = step->perform(game, hero);
-  assert(gone.instead != nil, "a blow past a corner of water is refused: %(gone)");
+// A blow slantwise past a corner of deep water or of a chasm lands: an arm
+// reaches over it, where a careful step would not go round it.
+fun testABlowGoesPastACornerThatIsNotSolid() {
+  for tile in [level.DEEP, level.CHASM] {
+    var game = scene.alone(2);
+    var hero = game.hero;
+    var troll = scene.put(game, "troll", hero.x - 1, hero.y + 1);
+    game.level->setTile(hero.x - 1, hero.y, tile);
+    var step = actions.Walk(-1, 1);
+    step.careful = true;
+    var gone = step->perform(game, hero);
+    assert(gone.instead != nil, "a blow past a corner of %(level.TILES[tile].key) is refused: %(gone)");
+    var back = tactics.downhill(game, troll, game->toHero(troll), hero);
+    assert(back.dx == 1 and back.dy == -1, "the troll does not strike past a corner of %(level.TILES[tile].key)");
+  }
 }
 
 // The ground counts in what is cast or thrown: lightning at the wet, fire

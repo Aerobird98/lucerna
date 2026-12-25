@@ -245,8 +245,8 @@ class Rest is Pilot {
 }
 
 // Whether a blow from one lands on the other: next to each other, and
-// no corner between (one in deep water is within reach).
-fun beside(map, a, b) { return rl.steps(b.x, b.y, a.x, a.y) <= 1 and map->clear(a.x, a.y, b.x, b.y, "swim"); }
+// no corner between (see actions.Walk).
+fun beside(map, a, b) { return rl.steps(b.x, b.y, a.x, a.y) <= 1 and map->clear(a.x, a.y, b.x, b.y, "float"); }
 
 // Fights one monster, by the rules the monsters fight by (tactics.nox):
 // moves, throws and blows; it goes at it as any walk goes (terrain.way).
@@ -286,7 +286,7 @@ class Fight is Pilot {
     }
     // Out of sight: to where it was seen last, and no farther.
     if hero.x != self.last[0] or hero.y != self.last[1] {
-      var next = tactics.next(game, rl.path(terrain.heedful(game, hero), hero.x, hero.y, self.last[0], self.last[1]));
+      var next = tactics.next(game, hero, rl.path(terrain.heedful(game, hero), hero.x, hero.y, self.last[0], self.last[1]));
       if next != nil { return stepTo(hero, next[0], next[1]); }
     }
     game->say("message.pilot.lost", [target = target->named()]);
@@ -303,7 +303,7 @@ fun escape(game, enemies) {
   if map->known(map.stairs[0], map.stairs[1]) {
     if hero.x == map.stairs[0] and hero.y == map.stairs[1] { return actions.Descend(); }
     var path = rl.path(map->knownWay(hero), hero.x, hero.y, map.stairs[0], map.stairs[1]);
-    var next = tactics.next(game, path);
+    var next = tactics.next(game, hero, path);
     if next != nil {
       var nearer = false;
       for enemy in enemies {

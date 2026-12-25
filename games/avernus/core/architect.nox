@@ -358,20 +358,15 @@ fun bridged(map, pool, cells) {
     var lost = level.reach(cost, map.start)->cells(math.inf);
     if #lost == 0 { return true; }
     if left == 0 or pool.crossing == nil { return false; }
-    var way = rl.path(through, lost[0][0], lost[0][1], map.start[0], map.start[1]);
-    if way == nil { return false; }
     // By straight steps, since no one gets round the corner of what is
-    // blocked: a slanting one goes by a cell beside it, a dry one if it can.
-    var at = lost[0];
-    for step in way {
-      var beside = if cost->get(at[0], step[1]) != 0 { [at[0], step[1]] } else { [step[0], at[1]] };
-      for cell in [beside, step] {
-        if cost->get(cell[0], cell[1]) != 0 { continue; }
-        cells[among->get(cell[0], cell[1])][2] = pool.crossing;
-        cost->set(cell[0], cell[1], 1);
-        through->set(cell[0], cell[1], 1);
-      }
-      at = step;
+    // blocked.
+    var way = rl.path(through, lost[0][0], lost[0][1], map.start[0], map.start[1], true);
+    if way == nil { return false; }
+    for cell in way {
+      if cost->get(cell[0], cell[1]) != 0 { continue; }
+      cells[among->get(cell[0], cell[1])][2] = pool.crossing;
+      cost->set(cell[0], cell[1], 1);
+      through->set(cell[0], cell[1], 1);
     }
   }
 }
