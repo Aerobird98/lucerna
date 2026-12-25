@@ -34,20 +34,22 @@ import voxel;
 //   shoved  what it is under one too broad for it (BROAD)
 //   rises   how many voxels what is on it is above the floor, or under it: one
 //           wades through water, and swims where it is deep
+//   sunk    how many voxels deeper than all other ground it lies itself
 //   grows   it bends in a gust, which crosses the level
 def WALLS = ["wall", "secretDoor", "torch"];
 def HERB = [on = "sward", ways = 4, grows = true];
 def SHED = [on = "sward", ways = 8];
 def LOOSE = [ways = 8];
+def DEEP = 44;  // How far down the ground of a chasm is: so high is the rock beside it.
 def TILES = [
   floor = [ground = true, runs = 6, many = 4, ways = 8, bears = [chip = 1]], chip = [ways = 8], stairs = [ground = true],
   wall = [kin = "wall", ways = 8], dampwall = [ways = 8], lowwall = [ways = 8], secretDoor = [kin = "wall"], torch = [kin = "wall"],
   door = [kin = "wall", low = "lowdoor"], openDoor = [kin = "wall", low = "lowopenDoor"], locked = [kin = "wall", low = "lowlocked"], barricade = [faces = "way"],
-  chasm = [ground = true, kin = "chasm", bears = [mist = 7]], mist = [many = 3, ways = 4], bridge = [kin = "chasm", on = "chasm", leads = true, ways = 8],
+  chasm = [ground = true, kin = "chasm", bears = [mist = 7], sunk = DEEP], cliff = [many = 4, sunk = DEEP], mist = [many = 3, ways = 4, sunk = 26], bridge = [kin = "chasm", on = "chasm", leads = true, ways = 8],
   water = [ground = true, many = 3, ways = 8, kin = "water", rises = -4, bears = [glint = 5]], deep = [ground = true, many = 3, ways = 8, kin = "water", rises = -8, bears = [weed = 9, glint = 6]], stones = [kin = "water", on = "deep", leads = true, many = 2, ways = 8],
   // (The shallows of these, laid over them: beside.nox.)
   shore = [many = 3, ways = 8], shorecorner = [many = 3, ways = 8], shelf = [many = 3, ways = 8], shelfcorner = [many = 3, ways = 8],
-  puddle = [on = "floor", kin = "puddle", joins = ["puddle", "water", "deep", "stones"], ways = 8],
+  puddle = [on = "floor", kin = "puddle", joins = ["puddle", "water", "deep", "stones"], ways = 8, bears = [drop = 3]], drop = [ways = 8],
   sward = [on = "floor", joins = ["sward"], runs = 3, many = 2, ways = 8, kin = "grass"], grass = [on = "sward", runs = 3, many = 5, ways = 2, kin = "grass", low = "lowgrass", grows = true, bears = [flowers = 8]], lowgrass = [on = "sward", runs = 3, many = 5, ways = 2, kin = "grass", grows = true], shrub = [on = "sward", ways = 4, kin = "grass", grows = true],
   table = [joins = ["table"], ways = 8, bears = [laid = 6]], laid = [many = 3, ways = 8], weed = [runs = 5, many = 2, ways = 8], glint = [many = 3, ways = 4], flowers = [runs = 2, many = 3, ways = 8],
   // (Chairs side by side are a bench. One alone is shoved into a corner, the
@@ -98,6 +100,7 @@ def PLAIN = [=];
 fun about(key) { return TILES[key] or PLAIN; }
 fun kin(key) { return about(key).kin or "floor"; }
 fun rise(key) { return about(key).rises or 0; }
+fun sunk(key) { return about(key).sunk or 0; }
 
 // Which way a model is turned: the sides of a cell, beginning with the one it
 // shows toward x.
@@ -150,8 +153,14 @@ fun hue(x, y, many) {
 // as in a mirror, left and right of the view changed; the same turned about,
 // so that what lies across the view still does; and all of them a quarter on.
 def WAYS = [0, 4, 2, 6, 1, 5, 3, 7];
-// The side at which that lies which a model has at `side`, if it lies so.
+// The side at which that lies which a model has at `side`, if it lies so; and
+// the ways in which what it has toward x lies at a side.
 fun sideOf(side, turn) { return ((if turn < 4 { side } else { 1 - side }) + turn) % 4; }
+fun aside(side) { return for way in WAYS { if sideOf(0, way) == side { way } }; }
+// The way in which a figure looks to a side. What it holds is in the far hand
+// where it shows its face, or it would cover that, and in the near one where it
+// shows its back, or that would hide it.
+fun turned(side) { return WAYS[side]; }
 
 // How one lies on a cell that has so `many` models of this name (nil for one
 // that is no number of them), and may lie in these `turns`: [model, turn].
@@ -181,8 +190,10 @@ fun edge(beside, damp, side, x, y) {
   var name = kin(beside);
   if name == "wall" { name = if beside == "torch" { beside } else if damp { "moss" } else { "bricks" }; }
   if chance(x, y, "gathers", side) % 11 >= (GATHERS[name] or 0) or (name == "water" and not grove(x, y)) { return nil; }
-  return lay("edges/%(name)", EDGES, for way in WAYS { if sideOf(0, way) == side { way } }, x + side, y);
+  return lay("edges/%(name)", EDGES, aside(side), x + side, y);
 }
+// The rock that goes down into a chasm under what is at a side of it.
+fun cliff(side, x, y) { return lay("tiles/cliff", about("cliff").many, aside(side), x + side, y); }
 
 // What a tile bears on a cell: what runs on, only in a grove.
 fun bears(key, x, y) {
@@ -271,19 +282,20 @@ fun looksOf(one) {
 // How high someone is.
 fun top(one) { return HEADS[looksOf(one)][2]; }
 // What shows a condition on someone: [model, x, y, z], beside its cell by
-// parts of it and over its foot, for one turned so; nil for one not worn.
+// parts of it and over its foot, for one that looks to a side; nil for one not
+// worn.
 fun worn(key) { return model("worn/%(key)"); }
-fun wears(one, key, turn) {
+fun wears(one, key, side) {
   if WORN[key] == nil { return nil; }
   if WORN[key] == "feet" { return [worn(key), 0, 0, 0]; }
   // (The models are made for the hero.)
   if WORN[key] == "body" { return [worn(key), 0, 0, (top(one) - HEADS.hero[2]) \ 2]; }
   var head = HEADS[looksOf(one)];
-  var way = SIDES[turn];
+  var way = SIDES[side];
   return [worn(key), way[0] * head[0] / 32, way[1] * head[0] / 32, (if one.asleep == true { math.min(head[1], 8) } else { head[1] }) - BROW];
 }
 fun skin(key) { return key in SKIN; }
 // A gas is as many clouds as there is of it.
 fun gas(key, volume) { return model("air/%(key)%(if volume <= 3 { 1 } else if volume <= 6 { 2 } else { 3 })"); }
 
-return [SIDES = SIDES, sideOf = sideOf, toward = toward, about = about, kin = kin, chance = chance, tile = tile, edge = edge, bears = bears, sided = sided, figure = figure, fire = fire, blaze = blaze, blood = blood, spray = spray, rise = rise, size = size, low = low, gas = gas, kind = kind, flight = flight, lies = lies, air = air, top = top, worn = worn, wears = wears, skin = skin, has = has, looksOf = looksOf, gear = gear];
+return [SIDES = SIDES, sideOf = sideOf, turned = turned, toward = toward, about = about, kin = kin, chance = chance, tile = tile, edge = edge, cliff = cliff, sunk = sunk, bears = bears, sided = sided, figure = figure, fire = fire, blaze = blaze, blood = blood, spray = spray, rise = rise, size = size, low = low, gas = gas, kind = kind, flight = flight, lies = lies, air = air, top = top, worn = worn, wears = wears, skin = skin, has = has, looksOf = looksOf, gear = gear];

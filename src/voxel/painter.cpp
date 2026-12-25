@@ -241,57 +241,58 @@ Painter::Sprite Painter::draw(const Model &model, int frame, int turn, const Mod
 }
 
 const Painter::Sprite &Painter::sprite(const Scene &scene, const Placed &thing, int frame) {
-    auto model = [&](int number) { return number < 0 ? nullptr : &scene.models[place(number)]; };
+    const Model &model = thing.model < 0 ? pane_ : scene.models[place(thing.model)];
+    const Model *stain = thing.stain < 0 ? nullptr : &scene.models[place(thing.stain)];
     // (All that reaches down to the depth of the ground is ground.)
     bool stands = thing.z > -kUnder;
     // (A model has at most kMostFrames, 2^12, and there are fewer than 2^22.)
-    std::uint64_t key = static_cast<std::uint64_t>(stands) << 63 | static_cast<std::uint64_t>(thing.stain + 1) << 40 | static_cast<std::uint64_t>(thing.model) << 18 | static_cast<std::uint64_t>(frame << 6 | thing.stainTurn << 3 | thing.turn);
+    std::uint64_t key = static_cast<std::uint64_t>(stands) << 63 | static_cast<std::uint64_t>(thing.stain + 1) << 40 | static_cast<std::uint64_t>(thing.model + 1) << 18 | static_cast<std::uint64_t>(frame << 6 | thing.stainTurn << 3 | thing.turn);
     auto found = sprites_.find(key);
-    if (found == sprites_.end()) found = sprites_.emplace(key, draw(*model(thing.model), frame, thing.turn, model(thing.stain), thing.stainTurn, stands)).first;
+    if (found == sprites_.end()) found = sprites_.emplace(key, draw(model, frame, thing.turn, stain, thing.stainTurn, stands)).first;
     found->second.shown = paints_;
     return found->second;
 }
 
-void Painter::Cells::take(int x, int y) {
-    if (right < left) {
-        left = right = x;
-        top = bottom = y;
-    }
-    left = std::min(left, x);
-    top = std::min(top, y);
-    right = std::max(right, x);
-    bottom = std::max(bottom, y);
+std::pair<int, int> Painter::block(const Placed &thing) {
+    auto nearest = [](int cell, int beside) { return (cell - 1) * kCellBlocks + (kCellVoxels + beside + kBlockVoxels / 2) / kBlockVoxels; };
+    return {nearest(thing.x, thing.dx), nearest(thing.y, thing.dy)};
 }
 
-// The light on every block of the lit cells that the picture reaches: the
+// The light on every block that something lit in the picture stands on: the
 // level's, one of a cell, runs from the middle of one to the next in steps;
 // and less of it comes down where something stands about.
 void Painter::shade(const Scene &scene) {
-    // Those cells, a rectangle.
-    lit_ = {};
+    shades_.clear();
     for (const Placed &thing : scene.things) {
-        if (thing.look == Look::kLit && scene.reaches(thing.x, thing.y)) lit_.take(thing.x, thing.y);
+        if (thing.look == Look::kLit && scene.reaches(thing.x, thing.y)) shades_[block(thing)];
     }
-    shades_.assign(static_cast<std::size_t>(lit_.wide()) * lit_.high(), Shade{});
     if (shades_.empty()) return;
 
-    // How full each block is, 64 for all of it: of these cells and, as what
-    // stands beside them shades them too, of one more to each side.
-    int wide = (lit_.wide() + 2) * kCellBlocks;
-    int high = (lit_.high() + 2) * kCellBlocks;
+    // How full each block is, 64 for all of it: of a rectangle with all of
+    // these in it and, as what stands beside them shades them too, a cell more
+    // to each side.
+    auto [left, top] = shades_.begin()->first;
+    auto [right, bottom] = shades_.rbegin()->first;
+    for (const auto &[first, shade] : shades_) {
+        top = std::min(top, first.second);
+        bottom = std::max(bottom, first.second);
+    }
+    left -= kCellBlocks;
+    top -= kCellBlocks;
+    int wide = right + 2 * kCellBlocks - left;
+    int high = bottom + 2 * kCellBlocks - top;
     std::size_t flat = static_cast<std::size_t>(wide) * high;
     std::vector<std::uint8_t> full(flat * kLayers, 0);
-    std::vector<bool> stands(shades_.size(), false);
     for (std::size_t i = 0; i < scene.things.size(); i++) {
         const Placed &thing = scene.things[i];
-        int column = thing.x - lit_.left + 1;
-        int row = thing.y - lit_.top + 1;
-        if (thing.look == Look::kFelt || column < 0 || row < 0 || column > lit_.wide() + 1 || row > lit_.high() + 1) continue;
-        if (thing.look == Look::kLit && scene.reaches(thing.x, thing.y)) stands[lit_.at(thing.x, thing.y)] = true;
+        auto [column, row] = block(thing);
+        column -= left;
+        row -= top;
+        if (thing.look == Look::kFelt || column < 0 || row < 0 || column + kCellBlocks > wide || row + kCellBlocks > high) continue;
         const Sprite &body = sprite(scene, thing, frames_[i]);
         int lift = (thing.z + kUnder) / kBlockVoxels;
         for (int layer = std::max(0, -lift); layer < kLayers && layer + lift < kLayers; layer++) {
-            std::uint8_t *to = full.data() + flat * place(layer + lift) + place((row * wide + column) * kCellBlocks);
+            std::uint8_t *to = full.data() + flat * place(layer + lift) + place(row * wide + column);
             const std::uint8_t *from = body.solid.data() + layer * kFlat;
             for (int y = 0; y < kCellBlocks; y++, to += wide, from += kCellBlocks) {
                 for (int x = 0; x < kCellBlocks; x++) to[x] = static_cast<std::uint8_t>(std::min(64, to[x] + from[x]));
@@ -312,14 +313,13 @@ void Painter::shade(const Scene &scene) {
             for (std::size_t i = 1; i + 1 < flat; i++) line[i] = static_cast<std::uint16_t>(past[i - 1] + 2 * past[i] + past[i + 1]);
             for (std::size_t i = place(wide); i + place(wide) < flat; i++) sky[i] = static_cast<std::uint16_t>((line[i - place(wide)] + 2 * line[i] + line[i + place(wide)]) >> 4);
         }
-        for (std::size_t cell = 0; cell < shades_.size(); cell++) {
-            if (!stands[cell]) continue;
-            std::size_t corner = place(((lit_.y(cell) - lit_.top + 1) * wide + lit_.x(cell) - lit_.left + 1) * kCellBlocks);
+        for (auto &[first, shade] : shades_) {
+            std::size_t corner = place((first.second - top) * wide + first.first - left);
             for (int spot = 0; spot < kFlat; spot++) {
                 std::size_t at = corner + place(spot / kCellBlocks * wide + spot % kCellBlocks);
                 // Only what has air over it: a wall keeps its bricks.
                 int open = over == nullptr || over[at] < 24 ? kDim + ((16 - kDim) * sky[at] + kBright / 2) / kBright : 16;
-                shades_[cell].open[place(layer * kFlat + spot)] = static_cast<std::uint8_t>(open * 16 - 1);
+                shade.open[place(layer * kFlat + spot)] = static_cast<std::uint8_t>(open * 16 - 1);
             }
         }
     }
@@ -328,15 +328,13 @@ void Painter::shade(const Scene &scene) {
         if (scene.light.empty() || x < scene.lightX || y < scene.lightY || x >= scene.lightX + scene.lightWidth || y >= scene.lightY + scene.lightHeight) return nullptr;
         return &scene.light[place((y - scene.lightY) * scene.lightWidth + x - scene.lightX)];
     };
-    for (std::size_t cell = 0; cell < shades_.size(); cell++) {
-        if (!stands[cell]) continue;
-        Shade &shade = shades_[cell];
+    for (auto &[first, shade] : shades_) {
         for (int spot = 0; spot < kFlat; spot++) {
             // Between the middles of the four cells around the block.
-            int column = spot % kCellBlocks;
-            int row = spot / kCellBlocks;
-            double x = lit_.x(cell) + (column + 0.5) / kCellBlocks - 0.5;
-            double y = lit_.y(cell) + (row + 0.5) / kCellBlocks - 0.5;
+            int across = first.first + spot % kCellBlocks;
+            int down = first.second + spot / kCellBlocks;
+            double x = (across + 0.5) / kCellBlocks - 0.5;
+            double y = (down + 0.5) / kCellBlocks - 0.5;
             int x0 = static_cast<int>(std::floor(x));
             int y0 = static_cast<int>(std::floor(y));
             double sum[3] = {0, 0, 0};
@@ -438,7 +436,7 @@ std::uint32_t Painter::shown(const Dot &dot, const Placed &thing, const Shade *s
     }
     // The ground of a marked cell takes the hue of the mark, as bright
     // whether the mark is a dark or a light one of it.
-    if (mark != nullptr && face == 0 && thing.z < 0) {
+    if (mark != nullptr && face == 0 && thing.z < 0 && thing.z >= -kUnder) {
         int most = std::max({1, static_cast<int>(mark->r), static_cast<int>(mark->g), static_cast<int>(mark->b)});
         r = (r + mark->r * 230 / most) / 2;
         g = (g + mark->g * 230 / most) / 2;
@@ -558,7 +556,12 @@ bool Painter::paint(const Scene &scene, int width, int height, int scale, long t
     marks_ = scene.marks;
     if (changed || moved) shade(scene);
     changes_ = scene.changes;
+    // (A mark lies on the ground of its cell, and lower than any ground on a
+    // pane of glass, which shows over a chasm or where nothing is known.)
+    std::vector<Placed> panes;
+    for (const Mark &one : marks_) panes.push_back({-1, one.x, one.y, -kBlockVoxels, 0, 0, Look::kMemory});
     for (const Placed &thing : scene.things) farthest_ = std::min(farthest_, thing.x + thing.y);
+    for (const Placed &pane : panes) farthest_ = std::min(farthest_, pane.x + pane.y);
     follow(width, height, left, top);
 
     // What shows in the picture, and the sum of it all in every patch.
@@ -582,23 +585,22 @@ bool Painter::paint(const Scene &scene, int width, int height, int scale, long t
         }
         return false;
     };
-    for (std::size_t i = 0; i < scene.things.size(); i++) {
-        const Placed &thing = scene.things[i];
-        if (!scene.reaches(thing.x, thing.y)) continue;
+    auto take = [&](const Placed &thing, int frame) {
+        if (!scene.reaches(thing.x, thing.y)) return;
         // From the level's corner, and on the canvas.
         int fromX = (thing.x - thing.y) * half + (thing.dx - thing.dy) * scale;
         int fromY = (thing.x + thing.y) * half / 2 + ((thing.dx + thing.dy) * scale >> 1) - thing.z * scale;
         int x = fromX - firstX_ * kPatch;
         int y = fromY - firstY_ * kPatch;
-        const Sprite &body = sprite(scene, thing, frames_[i]);
-        if (body.dots.empty() || x + body.right < 0 || x + body.left >= wide_ || y + body.bottom < 0 || y + body.top >= high_) continue;
+        const Sprite &body = sprite(scene, thing, frame);
+        if (body.dots.empty() || x + body.right < 0 || x + body.left >= wide_ || y + body.bottom < 0 || y + body.top >= high_) return;
         const Color *mark = nullptr;
         for (const Mark &one : marks_) {
             if (one.x == thing.x && one.y == thing.y) mark = &one.color;
         }
-        const Shade *shade = thing.look == Look::kLit ? &shades_[lit_.at(thing.x, thing.y)] : nullptr;
+        const Shade *shade = thing.look == Look::kLit ? &shades_.at(block(thing)) : nullptr;
         shown.push_back({&thing, &body, shade, mark, x, y});
-        std::uint64_t sum = mixed(static_cast<std::uint64_t>(thing.model) << 32 | static_cast<std::uint32_t>(frames_[i]), static_cast<std::uint32_t>(thing.turn * 4 + static_cast<int>(thing.look)));
+        std::uint64_t sum = mixed(static_cast<std::uint64_t>(thing.model + 1) << 32 | static_cast<std::uint32_t>(frame), static_cast<std::uint32_t>(thing.turn * 4 + static_cast<int>(thing.look)));
         sum = mixed(sum, static_cast<std::uint64_t>(static_cast<std::uint32_t>(fromX)) << 32 | static_cast<std::uint32_t>(fromY));
         sum = mixed(sum, static_cast<std::uint32_t>(thing.z));
         if (thing.stain >= 0) sum = mixed(sum, static_cast<std::uint64_t>(thing.stain) << 3 | static_cast<std::uint64_t>(thing.stainTurn));
@@ -609,7 +611,9 @@ bool Painter::paint(const Scene &scene, int width, int height, int scale, long t
             sums[patch] = mixed(sums[patch], sum);
             return false;
         });
-    }
+    };
+    for (std::size_t i = 0; i < scene.things.size(); i++) take(scene.things[i], frames_[i]);
+    for (const Placed &pane : panes) take(pane, 0);
 
     // Only the patches that are to show something else are painted again.
     stale_.assign(patches_.size(), 0);

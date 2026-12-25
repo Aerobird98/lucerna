@@ -55,7 +55,8 @@ fun testEveryTileHasAModel() {
     for other in [about.on, about.low, about.shoved] .. (about.bears or [=])->keys() { if other != nil { named->push(other); } }
   }
   assert(#named > 20, "%(named)");
-  shows("tile", named .. ["puddle", "lowtorch"]);
+  shows("tile", named .. ["puddle", "drop", "lowtorch"]);
+  every("side of a chasm", [2, 3], fun(side) { around(fun(x, y) { assert(forms.sideOf(0, forms.cliff(side, x, y)[1]) == side); }); });
   shows("decor", level.DECOR->keys());
   every("trap", terrain.TRAPS->keys(), fun(key) { forms.tile("trap", key, 0, 0); });
   var gathers = 0;
@@ -131,6 +132,15 @@ fun testEveryBreedHasAModel() {
   assert(forms.looksOf(bat) == "bat");
   bat.conditions = [[key = "weighted"]];
   for what in ["idle", "move", "strike"] { assert(forms.figure(forms.looksOf(bat), what) != forms.figure("bat", what), what); }
+}
+
+// What one holds, made to be at the side 3 of it, is before it where it turns
+// its back to the eye, which sees the sides 0 and 1, and behind it elsewhere.
+fun testWhatIsHeldIsSeenAndHidesNoFace() {
+  for side in range(4) {
+    var way = forms.turned(side);
+    assert(forms.sideOf(0, way) == side and (forms.sideOf(3, way) < 2) == (side > 1), "to the side %(side)");
+  }
 }
 
 // Whatever the hero can wear or hold is seen on it, in all it does.
@@ -448,7 +458,7 @@ fun testEveryConditionShowsOnEveryone() {
     var one = if key == "hero" { [kind = "hero"] } else { [kind = "monster", breed = key] };
     assert(forms.top(one) > 0, key);
     every("condition", stats.CONDITIONS->keys(), fun(condition) {
-      for turn in range(4) { assert(forms.wears(one, condition, turn) != nil or forms.skin(condition) or condition == "burning"); }
+      for side in range(4) { assert(forms.wears(one, condition, side) != nil or forms.skin(condition) or condition == "burning"); }
     });
   }
 }

@@ -31,7 +31,7 @@ Fire is in `flames.py`, gases are in `air.py`, and bolts, bursts and blood in `e
 - What stands on a ground is written without it, and the game lays it on whatever is there: a statue stands in grass too.
   What is let into the floor, such as a grate, is at z = G - 1 and shows in the floor's place.
 - Water is a voxel lower than the floor, and its shallows are laid over it, also round a corner of the land.
-- A chasm is black, with mist in its deep, or it would be taken for what is not known.
+- A chasm is rock (`cliff`) that goes down under its rim into a haze: flat and black it reads as water.
 
 ## What goes on
 
@@ -67,7 +67,7 @@ The eye finds at once what comes back, so `TILES` says how a tile varies by its 
   The top of a wall is quiet, with a light rim over open ground.
 - Walls and doorways are of one height and one thickness, with a straight top.
 - A wall has a profile on its open sides: a foot that stands out, a body set back, a cap over it.
-- A wall cut low has a light rim along the open ground and a dark core a voxel lower, or it reads as a hole.
+- A wall cut low keeps its foot and its cap: lower than that it reads as a road.
 - A flagstone may lose a corner, but never has a crack across it.
 
 ## Age
@@ -128,12 +128,12 @@ Age is a form placed by a rule, never a voxel by chance:
 
 - Everything is built for `tiles.FRAME`, a tick of the room from 0 to 15, and is as it was after sixteen.
   Only what drifts takes longer (`SLOW`, `DRIFT`): drops, mist, the lights about a torch.
+- Tick 0 is rest, for what is remembered stands at it: a ring on the water begins later.
 - Rest is the rule.
   Fire changes at every tick, a condition at every second, a glow or a cloud at every fourth (`tiles.beat`).
 - The air is still but for one gust that crosses the room (`tiles.gust`).
   Grass and plants move only while it is on them, each by its temper in `tiles.LIFE`.
-- Stone never flickers: only the part that moves changes from frame to frame.
-- About one pixel in a hundred of a room changes at a tick, and the fire is the liveliest thing in it.
+- Stone never flickers: about one pixel in a hundred of a room changes at a tick, most of them fire.
 
 ## Making one
 

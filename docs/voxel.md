@@ -32,7 +32,7 @@ voxel.show(20, 0, 60, 34, hero.x, hero.y, 8);
 | `voxel.stain(model, x, y, turn?)` | The colours of a flat model lie on what was put on the cell so far: on what is highest there, seen from above. |
 | `voxel.light(light, dark?)` | The light on the cells, as [`rl.light`](rl.md) gives it, and the colour `dark` everything has where none falls. |
 | `voxel.show(left, top, width, height, x, y, wide)` | Shows the picture in this part of the grid, with the cell `x`, `y` in its middle (or a voxel beside it, by a fraction). |
-| `voxel.mark(x, y, colour)` | The ground of a cell takes a colour, until `show` is called again. |
+| `voxel.mark(x, y, colour)` | The ground of a cell takes a colour, or a pane of dark glass does where there is none, until `show` is called again. |
 | `voxel.shown(x, y)` | The `[column, row]` of the grid over the middle of a cell of the level, `nil` outside the picture. |
 | `voxel.under(column, row)` | The cell of the level under one of the grid, `nil` outside the picture. |
 | `voxel.cells(width, height)` | The cells of a level of this size of which anything can be in the picture, each as `[x, y]`. |
@@ -53,9 +53,11 @@ A model shows in one of these looks:
 
 Where much stands about, less light comes down: a corner is darker than the middle of a room.
 The engine sees to that, so no shade is painted into a model.
+What stands beside its cell is in the light and shade of where it is.
 
 What stands on the ground stands out from it: its upper edges are lit, and a thin film of shade is around it.
 What is put at a `z` of -12, as deep as a cell reaches, is the ground itself and does not.
+Deeper than that is what lies far below, as the rock of a chasm does: it takes no mark.
 
 `late` is by how many ticks a model moves after the others, so that they do not all move as one.
 `still` holds it at one tick of its round instead: whoever shows a step or a blow by its own clock says which.
