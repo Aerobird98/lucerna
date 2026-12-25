@@ -5,16 +5,21 @@ A version is the one in `project()` of `CMakeLists.txt`; what its three numbers 
 Every commit that changes the version adds its entry here.
 What changed in Avernus after 0.199.0 is in [its own changelog](games/avernus/CHANGELOG.md); up to 0.199.0 it is here.
 
-## 0.219.0 (2026-12-25)
+## 0.222.1 (2026-12-25)
 
-- `voxel.cells(field)` lists the cells that are not 0 in a field, where it took a width and a height and listed all.
-- The voxel view is faster, most of all on a phone: what shows stays in its place when the view moves, and only what changed goes to the graphics card.
-- A computer with no graphics card draws the voxel view in half the time.
+- Nox is 0.103.5: the same language, bytecode and speed from less code.
+
 ## 0.221.0 (2026-12-25)
 
 - A picture that is as it was is not shown again, so a game that waits for its player costs next to nothing, without saying so itself.
 - `screen.shade` and the light of the voxel view refuse a light whose three fields differ in size; `screen.shade` read outside them.
 - Inside: files are read and written in one place, and each module of the scripts is one struct with its own list of functions.
+
+## 0.219.0 (2026-12-25)
+
+- `voxel.cells(field)` lists the cells that are not 0 in a field, where it took a width and a height and listed all.
+- The voxel view is faster, most of all on a phone: what shows stays in its place when the view moves, and only what changed goes to the graphics card.
+- A computer with no graphics card draws the voxel view in half the time.
 
 ## 0.218.0 (2026-12-25)
 
