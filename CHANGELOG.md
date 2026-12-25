@@ -5,6 +5,12 @@ A version is the one in `project()` of `CMakeLists.txt`; what its three numbers 
 Every commit that changes the version adds its entry here.
 What changed in Avernus after 0.199.0 is in [its own changelog](games/avernus/CHANGELOG.md); up to 0.199.0 it is here.
 
+## 0.219.0 (2026-12-25)
+
+- `voxel.cells(field)` lists the cells that are not 0 in a field, where it took a width and a height and listed all.
+- The voxel view is faster, most of all on a phone: what shows stays in its place when the view moves, and only what changed goes to the graphics card.
+- A computer with no graphics card draws the voxel view in half the time.
+
 ## 0.218.0 (2026-12-25)
 
 - `voxel.mark` shows on a cell with no ground too, on dark glass.

@@ -1,6 +1,7 @@
 // The picture of voxels under the grid: which cell of the level lies where
 // on it, that the grid shows it only where nothing is drawn, and that its
 // arguments are checked.
+import rl;
 import screen;
 import voxel;
 
@@ -44,7 +45,8 @@ fails(fun() { voxel.put(cube, 0, 0, 0, 0, "bright"); });
 fails(fun() { voxel.put(cube, 1 / 0, 0); });
 fails(fun() { voxel.light([red = 1]); });
 fails(fun() { voxel.mark(1, 1, nil); });
-for call in [voxel.shown, voxel.under, voxel.cells] { fails(fun() { call(1 << 30, 0); }); }
+for call in [voxel.shown, voxel.under] { fails(fun() { call(1 << 30, 0); }); }
+fails(fun() { voxel.cells(100); });
 fails(fun() { voxel.mark(0, 1 << 30, "#ff0000"); });
 for wide in [0, 0.0001, 100000, 0 / 0] { fails(fun() { voxel.show(0, 0, 20, 10, 5, 5, wide); }); }
 
@@ -63,14 +65,13 @@ for y in range(4, 7) {
     same(voxel.under(at[0], at[1]), [x, y]);
   }
 }
-// Each cell of a level that can be in the picture, and none far from it.
-var cells = voxel.cells(100, 100);
-assert(#cells > 20 and #cells < 400 and #voxel.cells(0, 0) == 0);
-var there = false;
-for cell in cells {
-  if cell[0] == 5 and cell[1] == 5 { there = true; }
-  assert(cell[0] < 40 and cell[1] < 40);
-}
-assert(there);
+// Each cell of a level that can be in the picture, none far from it, and none
+// that is 0 in the field.
+var known = rl.field(100, 100, 1);
+var cells = voxel.cells(known);
+assert(#cells > 20 and #cells < 400 and #voxel.cells(rl.field(100, 100, 0)) == 0);
+for cell in cells { assert(cell[0] < 40 and cell[1] < 40); }
+known->set(5, 5, 0);
+assert(#voxel.cells(known) == #cells - 1);
 voxel.clear();
 screen.print(0, 0, "ok");

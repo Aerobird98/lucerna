@@ -1,6 +1,7 @@
 #include "painter.hpp"
 
 #include <algorithm>
+#include <bit>
 #include <cmath>
 #include <cstring>
 #include <utility>
@@ -42,6 +43,9 @@ std::uint64_t mixed(std::uint64_t sum, std::uint64_t value) {
     return sum ^ (sum >> 29);
 }
 
+// Two whole numbers as one.
+std::uint64_t paired(int one, int other) { return static_cast<std::uint64_t>(static_cast<std::uint32_t>(one)) << 32 | static_cast<std::uint32_t>(other); }
+
 // A voxel of a cell turned by so many quarters, from x to y; from 4 on it is
 // its mirror image that is turned, by 4 quarters less.
 Voxel turned(Voxel voxel, int turn) {
@@ -51,6 +55,12 @@ Voxel turned(Voxel voxel, int turn) {
 }
 
 int brightness(int r, int g, int b) { return (r * 77 + g * 151 + b * 28) >> 8; }
+
+// Whether what is of a matter shows what is behind it.
+bool through(std::uint8_t matter) { return (matter & (kGlass | kCloud)) != 0; }
+
+// Where a number is of so many that go round, below 0 too.
+int around(int number, int many) { return ((number % many) + many) % many; }
 
 // The pixels of the three faces of a voxel, from the top corner of its top
 // face. A pixel is of the face its middle is in, so that voxels side by side
@@ -144,40 +154,19 @@ Painter::Sprite Painter::draw(const Model &model, int frame, int turn, const Mod
     };
 
     Sprite sprite;
-    // What air can reach from the sides and from above is outside; all else
-    // is solid, though a file holds only the voxels that can be seen.
-    std::vector<bool> air(body.size(), false);
-    std::vector<std::array<int, 3>> open;
-    auto visit = [&](int x, int y, int z) {
-        if (x < 0 || y < 0 || z < 0 || x >= kSide || y >= kSide || z >= tall || air[spot(x, y, z)]) return;
-        int color = at(x, y, z);
-        if (color != 0 && (model.paint(static_cast<std::uint8_t>(color)).matter & (kGlass | kCloud)) == 0) return;
-        air[spot(x, y, z)] = true;
-        open.push_back({x, y, z});
-    };
-    for (int z = 0; z < tall; z++) {
-        for (int i = 0; i < kSide; i++) {
-            visit(i, 0, z);
-            visit(i, kSide - 1, z);
-            visit(0, i, z);
-            visit(kSide - 1, i, z);
-        }
+    // What air reaches is outside; all else is solid, though a file holds
+    // only the voxels that can be seen.
+    auto row = [](int y, int z) { return place(z * kSide + y); };
+    Rows open(place(kSide * tall), ~0U);
+    for (const Voxel &voxel : voxels) {
+        if (!through(model.paint(voxel.color).matter)) open[row(voxel.y, voxel.z)] &= ~(1U << voxel.x);
     }
-    while (!open.empty()) {
-        auto [x, y, z] = open.back();
-        open.pop_back();
-        visit(x + 1, y, z);
-        visit(x - 1, y, z);
-        visit(x, y + 1, z);
-        visit(x, y - 1, z);
-        visit(x, y, z + 1);
-        visit(x, y, z - 1);
-    }
+    const Rows air = aired(open);
     for (int z = 0; z < tall; z++) {
         for (int y = 0; y < kSide; y++) {
-            for (int x = 0; x < kSide; x++) {
-                if (air[spot(x, y, z)]) continue;
-                sprite.solid[place((z / kBlockVoxels * kCellBlocks + y / kBlockVoxels) * kCellBlocks + x / kBlockVoxels)]++;
+            std::uint32_t solid = ~air[row(y, z)];
+            for (int x = 0; x < kCellBlocks; x++, solid >>= kBlockVoxels) {
+                sprite.solid[place((z / kBlockVoxels * kCellBlocks + y / kBlockVoxels) * kCellBlocks + x)] += static_cast<std::uint8_t>(std::popcount(solid & ((1U << kBlockVoxels) - 1)));
             }
         }
     }
@@ -189,9 +178,8 @@ Painter::Sprite Painter::draw(const Model &model, int frame, int turn, const Mod
         for (Voxel drop : stain->voxels(0)) {
             drop = turned(drop, stainTurn);
             for (int z = std::min(kSpill, tall - 1) - 1; z >= 0; z--) {
-                std::size_t here = spot(drop.x, drop.y, z);
-                if (air[here] || !air[spot(drop.x, drop.y, z + 1)]) continue;
-                stained[here] = drop.color;
+                if (((~air[row(drop.y, z)] & air[row(drop.y, z + 1)]) >> drop.x & 1) == 0) continue;
+                stained[spot(drop.x, drop.y, z)] = drop.color;
                 break;
             }
         }
@@ -208,17 +196,17 @@ Painter::Sprite Painter::draw(const Model &model, int frame, int turn, const Mod
     for (const Voxel &voxel : voxels) {
         std::uint8_t over = stained[spot(voxel.x, voxel.y, voxel.z)];
         const Paint &paint = over == 0 ? model.paint(voxel.color) : stain->paint(over);
-        bool through = (paint.matter & (kGlass | kCloud)) != 0;
+        bool glass = through(paint.matter);
         int twice = (voxel.x + voxel.y) * scale_ - 2 * (voxel.z + 1) * scale_;
         int px = (voxel.x - voxel.y) * scale_;
         int py = (twice - (twice & 1)) / 2;
         for (int face = 0; face < 3; face++) {
             int beside = at(voxel.x + kToward[face][0], voxel.y + kToward[face][1], voxel.z + kToward[face][2]);
             // A solid's face shows through what is before it.
-            if (beside != 0 && (through || (model.paint(static_cast<std::uint8_t>(beside)).matter & (kGlass | kCloud)) == 0)) continue;
+            if (beside != 0 && (glass || !through(model.paint(static_cast<std::uint8_t>(beside)).matter))) continue;
             auto depth = static_cast<std::uint16_t>((voxel.x + voxel.y + voxel.z) * 4 + face + 1);
             for (auto [dx, dy] : stamps[twice & 1].pixels[face]) {
-                Dot &dot = nearest[through ? 1 : 0][place((py + dy + above) * wide + px + dx + left)];
+                Dot &dot = nearest[glass ? 1 : 0][place((py + dy + above) * wide + px + dx + left)];
                 if (dot.depth >= depth) continue;
                 dot = {static_cast<std::int16_t>(px + dx), static_cast<std::int16_t>(py + dy), depth, paint.r, paint.g, paint.b, paint.matter,
                        static_cast<std::uint8_t>(voxel.y / kBlockVoxels * kCellBlocks + voxel.x / kBlockVoxels),
@@ -449,10 +437,14 @@ std::uint32_t Painter::shown(const Dot &dot, const Placed &thing, const Shade *s
 void Painter::blit(const Sprite &sprite, const Placed &thing, const Shade *shade, const Color *mark, int left, int top) {
     // (Two cells more, so that one beside its cell is still nearer than nothing.)
     std::int32_t base = ((2 + thing.x + thing.y - farthest_) * kCellVoxels + thing.dx + thing.dy + thing.z + kUnder) * 4;
+    int fromX = around(firstX_, patchesWide_) * kPatch;
+    int fromY = around(firstY_, patchesHigh_) * kPatch;
     for (const Dot &dot : sprite.dots) {
         int x = left + dot.x;
         int y = top + dot.y;
         if (x < 0 || y < 0 || x >= wide_ || y >= high_) continue;
+        x += x + fromX < wide_ ? fromX : fromX - wide_;
+        y += y + fromY < high_ ? fromY : fromY - high_;
         if (!stale_[place(y / kPatch * patchesWide_ + x / kPatch)]) continue;
         std::size_t at = static_cast<std::size_t>(y) * wide_ + x;
         std::int32_t depth = base + dot.depth;
@@ -466,65 +458,74 @@ void Painter::blit(const Sprite &sprite, const Placed &thing, const Shade *shade
     }
 }
 
-// The rows of pixels of a patch: where each begins, and how wide it is.
-template <typename Visit>
-void Painter::eachRow(std::size_t patch, Visit visit) const {
-    int left = static_cast<int>(patch) % patchesWide_ * kPatch;
-    int top = static_cast<int>(patch) / patchesWide_ * kPatch;
-    for (int y = top; y < top + kPatch; y++) visit(static_cast<std::size_t>(y) * wide_ + left, std::size_t{kPatch});
-}
-
 std::vector<std::uint32_t> Picture::pixels() const {
     std::vector<std::uint32_t> all;
     all.reserve(static_cast<std::size_t>(width) * height);
-    for (int y = 0; y < height; y++) all.insert(all.end(), first + static_cast<std::ptrdiff_t>(y) * stride, first + static_cast<std::ptrdiff_t>(y) * stride + width);
+    for (int y = 0; y < height; y++) {
+        for (int x = 0; x < width; x++) all.push_back(canvas[static_cast<std::size_t>((top + y) % high) * wide + place((left + x) % wide)]);
+    }
     return all;
 }
 
-Picture Painter::picture() const {
-    std::size_t first = static_cast<std::size_t>(top_ - firstY_ * kPatch) * wide_ + place(left_ - firstX_ * kPatch);
-    return {width_, height_, wide_, pixels_.data() + first};
+Picture Painter::picture() const { return {width_, height_, around(left_, wide_), around(top_, high_), wide_, high_, pixels_.data()}; }
+
+// (Patches side by side are one part, and so are as many under as many: a
+// graphics card takes a few large parts sooner than many small ones.)
+std::vector<Part> Painter::painted() const {
+    std::vector<Part> parts;
+    for (int row = 0; row < patchesHigh_; row++) {
+        for (int column = 0; column < patchesWide_; column++) {
+            int from = column;
+            while (column < patchesWide_ && stale_[place(row * patchesWide_ + column)] != 0) column++;
+            if (column == from) continue;
+            Part part{from * kPatch, row * kPatch, (column - from) * kPatch, kPatch};
+            auto over = std::find_if(parts.begin(), parts.end(), [&](const Part &one) { return one.x == part.x && one.width == part.width && one.y + one.height == part.y; });
+            if (over == parts.end()) {
+                parts.push_back(part);
+            } else {
+                over->height += kPatch;
+            }
+        }
+    }
+    return parts;
+}
+
+// The rows of pixels of all that is painted: where each begins, and how wide it is.
+template <typename Visit>
+void Painter::eachRow(Visit visit) const {
+    for (const Part &part : painted()) {
+        for (int y = part.y; y < part.y + part.height; y++) visit(static_cast<std::size_t>(y) * wide_ + place(part.x), place(part.width));
+    }
 }
 
 // The picture is so wide and high and begins at `left`, `top` from the
-// level's corner: the patches that are in it still move along the canvas, and
-// the others are to be painted.
+// level's corner.
 void Painter::follow(int width, int height, int left, int top) {
-    auto patch = [](int at) { return (at - ((at % kPatch) + kPatch) % kPatch) / kPatch; };
-    int firstX = patch(left);
-    int firstY = patch(top);
-    // (One more than fits, and one for where the first begins before it.)
-    int patchesWide = width / kPatch + 2;
-    int patchesHigh = height / kPatch + 2;
     left_ = left;
     top_ = top;
     width_ = width;
     height_ = height;
-    int wide = patchesWide * kPatch;
-    int high = patchesHigh * kPatch;
-    if (wide == wide_ && high == high_ && firstX == firstX_ && firstY == firstY_) return;
-    std::vector<std::uint32_t> pixels(static_cast<std::size_t>(wide) * high, 0);
-    std::vector<std::uint64_t> patches(place(patchesWide * patchesHigh), 0);
-    int from = std::max(firstX, firstX_);
-    int to = std::min(firstX + patchesWide, firstX_ + patchesWide_);
-    for (int row = std::max(firstY, firstY_); from < to && row < std::min(firstY + patchesHigh, firstY_ + high_ / kPatch); row++) {
-        std::copy_n(patches_.begin() + ((row - firstY_) * patchesWide_ + from - firstX_), to - from, patches.begin() + ((row - firstY) * patchesWide + from - firstX));
-        for (int y = 0; y < kPatch; y++) {
-            std::copy_n(pixels_.begin() + static_cast<std::ptrdiff_t>((row - firstY_) * kPatch + y) * wide_ + (from - firstX_) * kPatch, (to - from) * kPatch,
-                        pixels.begin() + static_cast<std::ptrdiff_t>((row - firstY) * kPatch + y) * wide + (from - firstX) * kPatch);
-        }
-    }
-    pixels_ = std::move(pixels);
-    patches_ = std::move(patches);
-    patchesWide_ = patchesWide;
-    firstX_ = firstX;
-    firstY_ = firstY;
+    firstX_ = (left - around(left, kPatch)) / kPatch;
+    firstY_ = (top - around(top, kPatch)) / kPatch;
+    // (One more than fits, and one for where the first begins before it.)
+    int wide = (width / kPatch + 2) * kPatch;
+    int high = (height / kPatch + 2) * kPatch;
+    if (wide == wide_ && high == high_) return;
     wide_ = wide;
     high_ = high;
-    depth_.resize(pixels_.size());
-    veil_.resize(pixels_.size());
-    film_.resize(pixels_.size());
+    patchesWide_ = wide / kPatch;
+    patchesHigh_ = high / kPatch;
+    patches_.clear();
+    stale_.assign(place(patchesWide_ * patchesHigh_), 0);
+    std::size_t all = static_cast<std::size_t>(wide) * high;
+    pixels_.assign(all, 0);
+    depth_.assign(all, 0);
+    veil_.assign(all, 0);
+    film_.assign(all, 0);
 }
+
+// The place on the canvas of a patch, so many from the first that shows.
+std::size_t Painter::patch(int column, int row) const { return place(around(firstY_ + row, patchesHigh_) * patchesWide_ + around(firstX_ + column, patchesWide_)); }
 
 bool Painter::paint(const Scene &scene, int width, int height, int scale, long tick) {
     bool anew = scale != scale_ || scene.set != set_;
@@ -535,7 +536,7 @@ bool Painter::paint(const Scene &scene, int width, int height, int scale, long t
     bool moved = anew || width != width_ || height != height_ || left != left_ || top != top_;
     if (anew) {
         sprites_.clear();
-        std::fill(patches_.begin(), patches_.end(), 0);
+        patches_.clear();
     }
     // What has not shown for long makes room.
     paints_++;
@@ -573,21 +574,26 @@ bool Painter::paint(const Scene &scene, int width, int height, int scale, long t
         int left, top;
     };
     std::vector<Shown> shown;
-    std::vector<std::uint64_t> sums(patches_.size(), 1);
+    // (A place of the canvas shows something else once it is another patch of
+    // the level's.)
+    std::vector<std::uint64_t> sums(stale_.size());
+    for (int row = 0; row < patchesHigh_; row++) {
+        for (int column = 0; column < patchesWide_; column++) sums[patch(column, row)] = paired(firstX_ + column, firstY_ + row);
+    }
     // The patches a thing is on, each given to `visit` until that is true.
     auto anyPatch = [&](const Shown &one, auto visit) {
         int right = std::min(wide_ - 1, one.left + one.sprite->right) / kPatch;
         int bottom = std::min(high_ - 1, one.top + one.sprite->bottom) / kPatch;
         for (int row = std::max(0, one.top + one.sprite->top) / kPatch; row <= bottom; row++) {
             for (int column = std::max(0, one.left + one.sprite->left) / kPatch; column <= right; column++) {
-                if (visit(place(row * patchesWide_ + column))) return true;
+                if (visit(patch(column, row))) return true;
             }
         }
         return false;
     };
     auto take = [&](const Placed &thing, int frame) {
         if (!scene.reaches(thing.x, thing.y)) return;
-        // From the level's corner, and on the canvas.
+        // From the level's corner, and from the first patch that shows.
         int fromX = (thing.x - thing.y) * half + (thing.dx - thing.dy) * scale;
         int fromY = (thing.x + thing.y) * half / 2 + ((thing.dx + thing.dy) * scale >> 1) - thing.z * scale;
         int x = fromX - firstX_ * kPatch;
@@ -600,15 +606,15 @@ bool Painter::paint(const Scene &scene, int width, int height, int scale, long t
         }
         const Shade *shade = thing.look == Look::kLit ? &shades_.at(block(thing)) : nullptr;
         shown.push_back({&thing, &body, shade, mark, x, y});
-        std::uint64_t sum = mixed(static_cast<std::uint64_t>(thing.model + 1) << 32 | static_cast<std::uint32_t>(frame), static_cast<std::uint32_t>(thing.turn * 4 + static_cast<int>(thing.look)));
-        sum = mixed(sum, static_cast<std::uint64_t>(static_cast<std::uint32_t>(fromX)) << 32 | static_cast<std::uint32_t>(fromY));
+        std::uint64_t sum = mixed(paired(thing.model + 1, frame), static_cast<std::uint32_t>(thing.turn * 4 + static_cast<int>(thing.look)));
+        sum = mixed(sum, paired(fromX, fromY));
         sum = mixed(sum, static_cast<std::uint32_t>(thing.z));
         if (thing.stain >= 0) sum = mixed(sum, static_cast<std::uint64_t>(thing.stain) << 3 | static_cast<std::uint64_t>(thing.stainTurn));
         if (shade != nullptr) sum = mixed(sum, shade->sum);
         if (thing.tint) sum = mixed(sum, 1U << 25 | static_cast<std::uint32_t>(thing.tint->r << 16 | thing.tint->g << 8 | thing.tint->b));
         if (mark != nullptr) sum = mixed(sum, 1U << 24 | static_cast<std::uint32_t>(mark->r << 16 | mark->g << 8 | mark->b));
-        anyPatch(shown.back(), [&](std::size_t patch) {
-            sums[patch] = mixed(sums[patch], sum);
+        anyPatch(shown.back(), [&](std::size_t at) {
+            sums[at] = mixed(sums[at], sum);
             return false;
         });
     };
@@ -616,30 +622,22 @@ bool Painter::paint(const Scene &scene, int width, int height, int scale, long t
     for (const Placed &pane : panes) take(pane, 0);
 
     // Only the patches that are to show something else are painted again.
-    stale_.assign(patches_.size(), 0);
-    bool any = false;
-    for (std::size_t patch = 0; patch < sums.size(); patch++) {
-        if (sums[patch] == patches_[patch]) continue;
-        any = true;
-        stale_[patch] = 1;
-        eachRow(patch, [&](std::size_t at, std::size_t wide) {
-            std::fill_n(pixels_.begin() + static_cast<std::ptrdiff_t>(at), wide, 0);
-            std::fill_n(depth_.begin() + static_cast<std::ptrdiff_t>(at), wide, 0);
-            std::fill_n(veil_.begin() + static_cast<std::ptrdiff_t>(at), wide, 0);
-        });
-    }
-    if (!any) return moved;
+    for (std::size_t one = 0; one < sums.size(); one++) stale_[one] = patches_.empty() || sums[one] != patches_[one] ? 1 : 0;
+    if (sums == patches_) return moved;
     patches_ = std::move(sums);
+    eachRow([&](std::size_t at, std::size_t wide) {
+        std::fill_n(pixels_.begin() + static_cast<std::ptrdiff_t>(at), wide, 0);
+        std::fill_n(depth_.begin() + static_cast<std::ptrdiff_t>(at), wide, 0);
+        std::fill_n(veil_.begin() + static_cast<std::ptrdiff_t>(at), wide, 0);
+    });
     // From the last to the first, which is mostly from near to far: a dot
     // behind another then costs no more than a look at it.
     for (std::size_t i = shown.size(); i-- > 0;) {
         const Shown &one = shown[i];
-        if (!anyPatch(one, [&](std::size_t patch) { return stale_[patch] != 0; })) continue;
+        if (!anyPatch(one, [&](std::size_t at) { return stale_[at] != 0; })) continue;
         blit(*one.sprite, *one.thing, one.shade, one.mark, one.left, one.top);
     }
-    for (std::size_t patch = 0; patch < stale_.size(); patch++) {
-        if (stale_[patch] != 0) eachRow(patch, [&](std::size_t at, std::size_t wide) { veil(at, wide); });
-    }
+    eachRow([&](std::size_t at, std::size_t wide) { veil(at, wide); });
     return true;
 }
 

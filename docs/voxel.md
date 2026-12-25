@@ -35,7 +35,7 @@ voxel.show(20, 0, 60, 34, hero.x, hero.y, 8);
 | `voxel.mark(x, y, colour)` | The ground of a cell takes a colour, or a pane of dark glass does where there is none, until `show` is called again. |
 | `voxel.shown(x, y)` | The `[column, row]` of the grid over the middle of a cell of the level, `nil` outside the picture. |
 | `voxel.under(column, row)` | The cell of the level under one of the grid, `nil` outside the picture. |
-| `voxel.cells(width, height)` | The cells of a level of this size of which anything can be in the picture, each as `[x, y]`. |
+| `voxel.cells(field)` | The cells that are not 0 in a [field](rl.md) of the level and of which anything can be in the picture, each as `[x, y]`. |
 
 A cell is 32 voxels wide.
 A fraction of `x` or `y` stands a model so far beside its cell: at `5.25` it is 8 voxels on.

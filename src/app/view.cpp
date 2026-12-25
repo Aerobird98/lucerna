@@ -33,7 +33,7 @@ bool View::prepare(int scale) {
     atlas_.emplace(font_, scale, tiles_ ? &*tiles_ : nullptr);
 
     if (texture_ != nullptr) SDL_DestroyTexture(texture_);
-    texture_ = SDL_CreateTexture(renderer_, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STATIC, atlas_->width(),
+    texture_ = SDL_CreateTexture(renderer_, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STREAMING, atlas_->width(),
                                  atlas_->height());
     if (texture_ == nullptr) {
         error_ = std::string("Cannot make the glyph texture: ") + SDL_GetError();
@@ -64,25 +64,31 @@ void View::measure() {
 }
 
 bool View::picture(const Scene &scene, double time) {
-    int width = scene.width * cellSize_;
-    int height = scene.height * cellSize_;
     // A cell of a level is a diamond, two pixels wide for each voxel of its
     // side.
     int scale = std::max(1, static_cast<int>(std::lround(scene.zoom * cellSize_ / (2 * kCellVoxels))));
-    if (!painter_.paint(scene, width, height, scale, static_cast<long>(time / kTick)) && under_ != nullptr) return true;
-    if (under_ == nullptr || underWidth_ != width || underHeight_ != height) {
+    bool another = painter_.paint(scene, scene.width * cellSize_, scene.height * cellSize_, scale, static_cast<long>(time / kTick));
+    // The texture is the painter's canvas: only what was painted goes to it.
+    Picture picture = painter_.picture();
+    std::vector<Part> parts;
+    if (another) parts = painter_.painted();
+    if (under_ == nullptr || underWidth_ != picture.wide || underHeight_ != picture.high) {
         if (under_ != nullptr) SDL_DestroyTexture(under_);
-        under_ = SDL_CreateTexture(renderer_, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STATIC, width, height);
+        under_ = SDL_CreateTexture(renderer_, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STREAMING, picture.wide, picture.high);
         if (under_ == nullptr) {
             error_ = std::string("Cannot make the texture of the voxels: ") + SDL_GetError();
             return false;
         }
         SDL_SetTextureScaleMode(under_, SDL_SCALEMODE_NEAREST);
-        underWidth_ = width;
-        underHeight_ = height;
+        SDL_SetTextureBlendMode(under_, SDL_BLENDMODE_NONE);
+        underWidth_ = picture.wide;
+        underHeight_ = picture.high;
+        parts = {{0, 0, picture.wide, picture.high}};
     }
-    Picture painted = painter_.picture();
-    SDL_UpdateTexture(under_, nullptr, painted.first, painted.stride * 4);
+    for (const Part &part : parts) {
+        SDL_Rect where{part.x, part.y, part.width, part.height};
+        SDL_UpdateTexture(under_, &where, picture.canvas + static_cast<std::ptrdiff_t>(part.y) * picture.wide + part.x, picture.wide * 4);
+    }
     return true;
 }
 
@@ -153,9 +159,18 @@ bool View::draw(const Grid &grid, const Animations &animations, const std::unord
     SDL_RenderClear(renderer_);
     if (open && scene.width > 0 && scene.height > 0) {
         if (!picture(scene, time)) return false;
-        SDL_FRect where{static_cast<float>(left_ + scene.left * cellSize), static_cast<float>(top_ + scene.top * cellSize), static_cast<float>(underWidth_),
-                        static_cast<float>(underHeight_)};
-        SDL_RenderTexture(renderer_, under_, nullptr, &where);
+        // The canvas goes round, so it lies side by side four times, and the
+        // picture is a window on that.
+        Picture shown = painter_.picture();
+        SDL_Rect window{left_ + scene.left * cellSize, top_ + scene.top * cellSize, shown.width, shown.height};
+        SDL_SetRenderClipRect(renderer_, &window);
+        for (int y : {0, shown.high}) {
+            for (int x : {0, shown.wide}) {
+                SDL_FRect where{static_cast<float>(window.x - shown.left + x), static_cast<float>(window.y - shown.top + y), static_cast<float>(shown.wide), static_cast<float>(shown.high)};
+                SDL_RenderTexture(renderer_, under_, nullptr, &where);
+            }
+        }
+        SDL_SetRenderClipRect(renderer_, nullptr);
     }
     SDL_RenderGeometry(renderer_, texture_, vertices_.data(), static_cast<int>(vertices_.size()), indices_.data(),
                        static_cast<int>(indices_.size()));

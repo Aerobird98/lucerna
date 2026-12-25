@@ -43,6 +43,13 @@ struct Paint {
     std::uint8_t matter = kSolid;
 };
 
+// The voxels of a cell as bits: a word for each row along x, row beside row
+// along y, and layer over layer.
+using Rows = std::vector<std::uint32_t>;
+
+// Where air gets to from the four sides of a cell, through all that is open.
+Rows aired(const Rows &open);
+
 class Model {
    public:
     // Reads a .vox file: its models are the frames, the shape of its scene
