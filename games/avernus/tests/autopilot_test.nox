@@ -227,6 +227,19 @@ fun plays(game, turns) {
   }
 }
 
+// It may swim for a shore no one has seen: with water there too it goes for
+// another, not to and fro about that one.
+fun testItSwimsOnWhereThereIsNoShore() {
+  var game = scene.alone(5, true);
+  var hero = game.hero;
+  for at in level.around(hero.x, hero.y, 3) { game.level->setTile(at[0], at[1], level.DEEP); }
+  game->look();
+  plays(game, 1);
+  hero.pilot.here.shore = [hero.x + 1, hero.y];
+  plays(game, 6);
+  assert(game.level->tile(hero.x, hero.y) != level.DEEP, "it goes to and fro in the water: %(game.record)");
+}
+
 // In deep water with its way out taken, it strikes at whom it reaches, and
 // not at one around a corner: a blow no one can strike takes no turn, and
 // it would try that for ever.

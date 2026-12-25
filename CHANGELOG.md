@@ -5,6 +5,11 @@ A version is the one in `project()` of `CMakeLists.txt`; what its three numbers 
 Every commit that changes the version adds its entry here.
 What changed in Avernus after 0.199.0 is in [its own changelog](games/avernus/CHANGELOG.md); up to 0.199.0 it is here.
 
+## 0.223.0 (2026-12-25)
+
+- `f->count(x, y, reach, value)` is how many cells of a field hold a value around a cell.
+- `rl.dijkstra` takes three fifths of the time it took.
+
 ## 0.222.1 (2026-12-25)
 
 - Nox is 0.103.5: the same language, bytecode and speed from less code.

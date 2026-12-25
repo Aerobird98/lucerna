@@ -1227,6 +1227,39 @@ static void testRl() {
     }
     CHECK(sameMap);
 
+    // On any map, whatever its steps cost and wherever it starts, a cell is as
+    // far as its own start says or the nearest cell beside it and a step more.
+    bool nearest = true;
+    for (int round = 0; round < 60; round++) {
+        Field price(24, 18, 0);
+        Field from(24, 18, std::numeric_limits<double>::infinity());
+        // (From so far that a step more is no more.)
+        double off = round % 10 == 4 ? 1e17 : -5;
+        for (int y = 0; y < 18; y++) {
+            for (int x = 0; x < 24; x++) {
+                // One price for all, two far apart, or one for each.
+                double dear = round % 3 == 0 ? 1 : round % 3 == 1 ? (rng.unit() < 0.1 ? 200 : 1) : rng.unit() + 0.1;
+                if (rng.unit() < 0.7) price.at(x, y) = dear;
+                if (rng.unit() < (round % 2 == 0 ? 0.01 : 0.9)) from.at(x, y) = std::floor(rng.unit() * 40) / 4 + off;
+            }
+        }
+        Field far = dijkstra(price, from);
+        for (int y = 0; y < 18; y++) {
+            for (int x = 0; x < 24; x++) {
+                double least = std::numeric_limits<double>::infinity();
+                if (open(price, x, y)) {
+                    least = from.at(x, y);
+                    for (Point d : kNeighbours) {
+                        if (!open(price, x + d.x, y + d.y) || !open(price, x + d.x, y) || !open(price, x, y + d.y)) continue;
+                        least = std::min(least, far.at(x + d.x, y + d.y) + price.at(x, y));
+                    }
+                }
+                nearest = nearest && far.at(x, y) == least;
+            }
+        }
+    }
+    CHECK(nearest);
+
     std::vector<Point> cells = line({0, 0}, {4, 2});
     CHECK(cells.size() == 5 && cells.front() == (Point{0, 0}) && cells.back() == (Point{4, 2}));
     CHECK(line({3, 3}, {3, 3}).size() == 1);

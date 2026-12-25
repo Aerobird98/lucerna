@@ -362,23 +362,34 @@ fun testAWalkGoesOnWhenWhatHarmedIsOver() {
   assert(hero.x == x + 5 and lastSaid(played) == "message.float.water", "it floats %(hero.x - x) steps: %(lastSaid(played))");
 }
 
-// A trap found shows its sign in the tile view.
-fun testATrapFoundIsSeen() {
-  var played = table();
-  var game = played.game;
+// A trap found shows its sign in the tile view, a fire its own, and a gas is
+// seen through.
+fun testWhatIsOnACellIsSeen() {
+  var game = table().game;
   var hero = game.hero;
-  for key, trap in terrain.TRAPS {
-    if looks.trap(key) == nil { continue; }
-    game.level->setTile(hero.x - 1, hero.y, level.TRAP);
-    game.level.traps[hero.y * game.level.width + hero.x - 1] = key;
+  var map = game.level;
+  var beside = map->index(hero.x - 1, hero.y);
+  // The sign of the cell beside the hero.
+  var sign = fun() {
     game->look();
-    var world = percept.Percept(game.level.width, game.level.height)->update(game);
+    var world = percept.Percept(map.width, map.height)->update(game);
     screen.clear();
     var frame = layout.FRAME;
     tiles.draw(world, frame.sidebar, frame.top, frame.width, frame.height, 0);
     var at = tiles.shown(world, hero.x - 1, hero.y);
-    assert(screen.get(at[0], at[1]) == looks.trap(key)[0], "no sign of %(key)");
+    return screen.get(at[0], at[1]);
+  };
+  for key, trap in terrain.TRAPS {
+    if looks.trap(key) == nil { continue; }
+    map->setTile(hero.x - 1, hero.y, level.TRAP);
+    map.traps[beside] = key;
+    assert(sign() == looks.trap(key)[0], "no sign of %(key)");
   }
+  map->setTile(hero.x - 1, hero.y, level.FUNGUS);
+  map.gas[beside] = [kind = "confusion", volume = 8];
+  assert(sign() == looks.tile("fungus")[0], "the gas hides what it is over: %(sign())");
+  map.fire[beside] = 3;
+  assert(sign() == looks.FIRE, "no sign of the fire: %(sign())");
 }
 
 // A command of the world given, and played until the hero stands.

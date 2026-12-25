@@ -2,6 +2,7 @@
 // every one with a way from where the hero comes in to the stairs down.
 import core.architect;
 import core.level;
+import math;
 import rl;
 import core.rules;
 
@@ -39,6 +40,20 @@ fun testTheStairsCanBeReached() {
       assert(built.stairs != nil, "seed %(seed) depth %(depth): no stairs");
       var way = rl.path(built.cost, built.start[0], built.start[1], built.stairs[0], built.stairs[1]);
       assert(way != nil, "seed %(seed) depth %(depth): the stairs at %(built.stairs) cannot be reached from %(built.start)");
+    }
+  }
+}
+
+// Of a flooded level a tenth is deep water and of a riven one a twentieth is
+// chasm, at the least, with a way over it to all there is.
+fun testFordsAndBridgesLeadEverywhere() {
+  for mood, pool in [flooded = [tile = level.DEEP, share = 0.1], riven = [tile = level.CHASM, share = 0.05]] {
+    for seed in range(1, 7) {
+      var built = architect.build(5, rules.levels.width, rules.levels.height, rl.rng(seed), false, mood);
+      var share = #built.tiles->cells(pool.tile) / (built.width * built.height);
+      assert(share > pool.share, "seed %(seed): %(share) of a %(mood) level is under it");
+      var lost = level.reach(built.cost, built.start)->cells(math.inf);
+      assert(#lost == 0, "seed %(seed): no way over a %(mood) level to %(lost)");
     }
   }
 }

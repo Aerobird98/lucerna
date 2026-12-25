@@ -263,31 +263,36 @@ fun corridors(plan) {
   return if #cells == 0 { [] } else { [[cells = cells]] };
 }
 
-// Behind every door that cuts off as much as the blueprint asks for: what
+// Whether there is a door on a cell that anyone can open.
+fun door(map, x, y) { return level.TILES[map->tile(x, y)].opens != nil; }
+
+// What lies behind every door that is the only way in, [cells, gate]: what
 // the hero's start does not reach on the bare level with the door shut.
-fun nooks(plan, blueprint) {
-  var map = plan.map;
+// Neither the start nor the stairs are there.
+fun deadEnds(map) {
+  var chokes = rl.chokes(map.cost);
   var found = [];
   for y in range(map.height) {
     for x in range(map.width) {
-      var tile = map->tile(x, y);
-      var size = plan.chokes->get(x, y);
-      if (tile != level.DOOR and tile != level.SECRET_DOOR) or size < blueprint.size[0] or size > blueprint.size[1] { continue; }
-      var shut = plan.bare->copy();
+      var size = chokes->get(x, y);
+      if size == 0 or not door(map, x, y) { continue; }
+      var shut = map.cost->copy();
       shut->set(x, y, 0);
-      var reach = rl.dijkstra(shut, [map.start]);
-      var cells = [];
-      var fits = reach->get(map.stairs[0], map.stairs[1]) != math.inf;
-      for cy in range(map.height) {
-        for cx in range(map.width) {
-          if shut->get(cx, cy) != 0 and reach->get(cx, cy) == math.inf { cells->push([cx, cy]); }
-        }
-      }
+      var reach = level.reach(shut, map.start);
+      var cells = reach->cells(math.inf);
       // More cells than the door cuts off: the start is on the small side.
-      if fits and #cells == size { found->push([cells = cells, gate = [x, y]]); }
+      if #cells == size and reach->get(map.stairs[0], map.stairs[1]) != math.inf { found->push([cells = cells, gate = [x, y]]); }
     }
   }
   return found;
+}
+
+// Those of the size a blueprint asks for, but where a machine has another
+// gate in place of the door.
+fun nooks(plan, blueprint) {
+  return for site in plan.deadEnds {
+    if #site.cells >= blueprint.size[0] and #site.cells <= blueprint.size[1] and door(plan.map, site.gate[0], site.gate[1]) { site }
+  };
 }
 
 fun claimed(plan, site) {
@@ -413,10 +418,9 @@ fun build(game) {
   var dice = game.dice;
   var plan = [
     game = game, map = map, dice = dice,
-    bare = map.cost->copy(),  // Before any machine shut a door.
     away = rl.dijkstra(map.cost, [map.start]),
-    chokes = rl.chokes(map.cost),
-    holding = nil,  // The kind of item a holder is being built for.
+    deadEnds = deadEnds(map),  // Before any machine shut a door.
+    holding = nil,             // The kind of item a holder is being built for.
     inRoom = map.inRoom
   ];
   for blueprint in BLUEPRINTS {

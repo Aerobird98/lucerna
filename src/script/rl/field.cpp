@@ -90,6 +90,19 @@ int fieldCells(NoxVM *vm, int) {
     return pushCells(vm, *field, [&](int x, int y) { return field->at(x, y) == value; });
 }
 
+// field->count(x, y, reach, value): how many cells hold the value within
+// `reach` of one, itself among them.
+int fieldCount(NoxVM *vm, int) {
+    Field *field = fieldArg(vm, 1);
+    int x = nox_check_integer(vm, 2);
+    int y = nox_check_integer(vm, 3);
+    int reach = nox_check_integer(vm, 4);
+    double value = nox_check_number(vm, 5);
+    if (nox_has_error(vm)) return 0;
+    nox_push_number(vm, field->count({x, y}, reach, value));
+    return 1;
+}
+
 // field->changed(before): the cells that do not hold what they did in a
 // field of the same size.
 int fieldChanged(NoxVM *vm, int) {
@@ -214,6 +227,7 @@ void setFieldMethods(NoxVM *vm) {
         {"times", fieldTimes, 2, 2},
         {"copy", fieldCopy, 1, 1},
         {"cells", fieldCells, 2, 2},
+        {"count", fieldCount, 5, 5},
         {"changed", fieldChanged, 2, 2},
         {"clone", fieldCopy, 1, 1},
         {"save", fieldSave, 1, 1},

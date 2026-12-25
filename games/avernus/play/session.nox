@@ -54,7 +54,6 @@ class Session {
         nil { return; }
         "acts" { return self->keep(told, about.at); }
         "cut" { return told->say(if self.replay != nil { "message.game.replayCut" } else { "message.game.cutShort" }); }
-        "level" { self.course.levels["%(about.depth)"] = told.next; }
       }
       if self.saved and self->own() { saver.heard(told, what, actor, about); }
       if self.restoring or (self.replay != nil and self.replay.seek != nil) { return; }
@@ -80,8 +79,8 @@ class Session {
   }
   fun own(self) { return not self.restoring and self.replay == nil; }
   // Another game is to come, not the one played so far over again:
-  // nothing is kept of that one's course. (Before the game is made: its
-  // first level is of its course.)
+  // nothing is kept of that one's course. (Before the game is made, which
+  // is heard from its first level on.)
   fun fresh(self, saved) {
     self.course = replay.Course(self->ears());
     self.saved = saved;
@@ -259,9 +258,16 @@ class Session {
   fun harm(self, x, y) { return self.known->harm(self.game, x, y); }
   fun way(self, x, y) { return self.known->way(self.game, x, y); }
   fun shot(self, x, y, does, what = nil) { return self.known->shot(self.game, x, y, does, what); }
-  // The game is saved, looked at anew (its sight, after the grid
-  // changed), and watched from now (what is in sight is news).
-  fun save(self) { self.game->save(); }
+  // The game is left: saved, and with it a copy of it as it stands, so that
+  // it is gone on with at once (see resume). (Only one that waits for the
+  // hero can be copied.)
+  fun save(self) {
+    var game = self.game;
+    game->save();
+    if self.saved and self->mine() and game.loop->waiting() { saver.keep(game, game.next, game->snapshot()); }
+  }
+  // The game is looked at anew (its sight, after the grid changed), and
+  // watched from now (what is in sight is news).
   fun look(self) { self.game->look(); }
   fun watch(self) { self.game->watch(); }
   // Word to the player that is the interface's own, not the game's.
@@ -358,6 +364,7 @@ class Session {
     game->say("message.game.back");
     var backed = self.backed;
     self.backed = false;
+    if backed { self->save(); }  // What was saved is of the game before.
     return backed;
   }
 }

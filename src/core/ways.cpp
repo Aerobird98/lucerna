@@ -25,9 +25,6 @@ bool canStep(Open isOpen, Point from, Point d) {
     return true;
 }
 
-// Of two entries of the same priority, the one of the lower cell comes
-// first: the order is the same on every system (how a heap orders equal
-// entries is the standard library's own, and libc++ differs from the others).
 struct Entry {
     double priority;
     int index;
@@ -35,24 +32,76 @@ struct Entry {
         return priority != other.priority ? priority > other.priority : index > other.index;
     }
 };
-using Queue = std::priority_queue<Entry, std::vector<Entry>, std::greater<>>;
+
+// Cells that wait to be gone on from, the one of the lowest priority
+// first. Of two of the same priority, the lower cell comes first: the
+// order is the same on every system (how a heap orders equal entries is the
+// standard library's own, and libc++ differs from the others).
+class Heap {
+   public:
+    void push(Entry entry) { heap_.push(entry); }
+    std::optional<Entry> pop() {
+        if (heap_.empty()) return std::nullopt;
+        Entry first = heap_.top();
+        heap_.pop();
+        return first;
+    }
+
+   private:
+    std::priority_queue<Entry, std::vector<Entry>, std::greater<>> heap_;
+};
+
+// The same for where the order of equals makes no difference: cells that
+// come one after another with the same priority wait as one run. Nearly
+// every step of a level costs the same, so there are few of them.
+class Runs {
+   public:
+    void push(Entry entry) {
+        if (entry.priority != last_) {
+            last_ = entry.priority;
+            runs_.push({last_, static_cast<int>(begins_.size())});
+            begins_.push_back(cells_.size());
+        }
+        cells_.push_back(entry.index);
+    }
+    std::optional<Entry> pop() {
+        if (next_ == end_) {
+            std::optional<Entry> run = runs_.pop();
+            if (!run) return std::nullopt;
+            std::size_t after = static_cast<std::size_t>(run->index) + 1;
+            now_ = run->priority;
+            next_ = begins_[after - 1];
+            end_ = after < begins_.size() ? begins_[after] : cells_.size();
+            last_ = kNone;  // Nothing more joins it.
+        }
+        return Entry{now_, cells_[next_++]};
+    }
+
+   private:
+    static constexpr double kNone = std::numeric_limits<double>::quiet_NaN();
+    Heap runs_;                        // By their number.
+    std::vector<int> cells_;           // One run after another.
+    std::vector<std::size_t> begins_;  // Where each run does.
+    double last_ = kNone;              // The priority of the last run, if more may join it.
+    double now_ = 0;                   // The run that is being gone through:
+    std::size_t next_ = 0;             // its priority, what is left of it.
+    std::size_t end_ = 0;
+};
 
 // The cheapest ways out from the cells in [queue], which [spent] has the
 // cost of: A* with an [estimate] of what is left to go from a cell, and
 // Dijkstra's algorithm with none. [came](to, from) hears of every step
 // that is the cheapest so far. Ends at the cell [goal], or, with -1, when
 // there is nowhere left to go.
-template <typename Estimate, typename Came>
+template <typename Queue, typename Estimate, typename Came>
 void spread(const Field &cost, Field &spent, Queue &queue, int goal, Estimate estimate, Came came) {
     int width = cost.width();
     auto isOpen = [&](int x, int y) { return open(cost, x, y); };
-    while (!queue.empty()) {
-        Entry entry = queue.top();
-        queue.pop();
-        if (entry.index == goal) break;
-        Point at{entry.index % width, entry.index / width};
+    while (std::optional<Entry> entry = queue.pop()) {
+        if (entry->index == goal) break;
+        Point at{entry->index % width, entry->index / width};
         double here = spent.at(at);
-        if (entry.priority > here + estimate(at)) continue;  // Reached for less since.
+        if (entry->priority > here + estimate(at)) continue;  // Reached for less since.
         for (Point d : kNeighbours) {
             if (!canStep(isOpen, at, d)) continue;
             Point next{at.x + d.x, at.y + d.y};
@@ -60,7 +109,7 @@ void spread(const Field &cost, Field &spent, Queue &queue, int goal, Estimate es
             if (value >= spent.at(next)) continue;
             spent.at(next) = value;
             int index = next.y * width + next.x;
-            came(index, entry.index);
+            came(index, entry->index);
             queue.push({value + estimate(next), index});
         }
     }
@@ -82,7 +131,7 @@ Field dijkstra(const Field &cost, const Field &starts) {
     constexpr double kInf = std::numeric_limits<double>::infinity();
     int width = cost.width();
     Field distances(width, cost.height(), kInf);
-    Queue queue;
+    Runs queue;
     for (int y = 0; y < cost.height(); y++) {
         for (int x = 0; x < width; x++) {
             double start = starts.inside(x, y) ? starts.at(x, y) : kInf;
@@ -191,7 +240,7 @@ std::vector<Point> path(const Field &cost, Point from, Point to) {
     };
     Field spent(width, cost.height(), std::numeric_limits<double>::infinity());
     std::vector<int> cameFrom(static_cast<std::size_t>(width) * cost.height(), -1);
-    Queue queue;
+    Heap queue;
     int start = from.y * width + from.x;
     int goal = to.y * width + to.x;
     spent.at(from) = 0;
