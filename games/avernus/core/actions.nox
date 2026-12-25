@@ -238,6 +238,12 @@ class Walk {
     // Into someone is a blow, whatever they stand on or hang over; the
     // ground matters only to one who would step there.
     var other = game->actorAt(x, y);
+    // One that it gets past (Game.passes) changes places with it.
+    var past = nil;
+    if other != nil and not self.stumbled and game->passes(actor, other) {
+      past = other;
+      other = nil;
+    }
     var met = if other == nil { self->ground(game, actor, x, y) } else { nil };
     if met != nil and not met.ok { return met; }
     // Whatever comes of the step, no corner is cut. (Deep water and a chasm
@@ -246,6 +252,7 @@ class Walk {
     if not map->clear(actor.x, actor.y, x, y, way) { return turn.fail(texts.line("message.walk.corner")); }
     if other != nil { return self->bump(game, actor, other); }
     if met != nil { return met; }
+    if past != nil { game->shift(past, actor.x, actor.y); }
     game->shift(actor, x, y, self.careful);
     return turn.succeed();
   }

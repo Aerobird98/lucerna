@@ -224,6 +224,8 @@ def FLEE_AT = rules.monsters.fleeAt;
 // - A monster that flees runs down a safety map: the map to the hero
 //   turned upside down and scanned again, so it runs for open space, not
 //   into a corner. It heals as it goes and comes back once well.
+// - Where there is no way round one that sleeps, or comes the other way, it
+//   changes places with it (Game.passes).
 // - A pack sticks together: while one of them flees, the others go to it,
 //   and when it is well again they come back all at once.
 // - Some carry items: they go for what they saw while they wander, and
@@ -483,7 +485,7 @@ class Monster is stats.Actor {
     if trail == nil or scent->get(self.x + trail.dx, self.y + trail.dy) >= scent->get(self.target[0], self.target[1]) {
       var path = rl.path(game.level->costAfter(self), self.x, self.y, self.target[0], self.target[1]);
       if path != nil and #path > 0 and game.level->enters(self, path[0][0], path[0][1]) {
-        var next = tactics.next(game, path);
+        var next = tactics.next(game, self, path);
         return if next != nil { self->toward(next[0], next[1]) } else { actions.Rest() };
       }
     }

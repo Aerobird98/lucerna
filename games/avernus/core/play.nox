@@ -983,6 +983,15 @@ class Game {
     }
   }
 
+  // Whether a creature gets past another in its way, and changes places with
+  // it: one that sleeps, or that wanders and came to the level later (so that no
+  // two do it to each other for ever). Never the hero or one in a fight, nor one
+  // that is held or could not stand where the first one is.
+  fun passes(self, actor, other) {
+    if actor->heroic() or other->heroic() or stats.held(other) or not self.level->enters(other, actor.x, actor.y) { return false; }
+    return other.asleep or (other->state() == "wandering" and self.monsters->find(actor) < self.monsters->find(other));
+  }
+
   // An actor gets to another cell, however it does: by a step, a lunge or a
   // blink, or hurled.
   // careful: see arrive.

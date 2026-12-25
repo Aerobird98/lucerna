@@ -9,6 +9,7 @@ What changed up to 0.199.0 is in [Lucerna's changelog](../../CHANGELOG.md).
 - Rats, jackals, bats and all others that cannot open doors go about where they are: they set out for places behind shut doors, and so mostly stood still.
 - Fish flee within their own water, where they pressed against the shore, and eels and piranhas go about in it.
 - A pack of piranhas is put in one water, where some of them could be shut in a pond beside it.
+- In a narrow place creatures change places with one that sleeps there or comes the other way, where they stood behind it.
 - Bats and bloats fly on over deep water, where they turned back to the shore.
 - Whoever cannot swim comes to the shore after a hero that swims and strikes from there, where it stood still even beside the hero.
 - Whoever cannot float waits in the same way at the edge of a chasm for a hero that does.

@@ -50,7 +50,7 @@ fun hits(one) {
   return if act == nil or act.what != "strike" { 0 } else { math.max(0, act.since + HITS * moments.POSE - moments.now()) };
 }
 // Someone is seen where it is now: a step from where it was, it begins to
-// walk; one that is walking walks on.
+// walk; one that is walking walks on, and one asleep is moved as it lies.
 fun places(one) {
   var clock = moments.now();
   var name = named(one);
@@ -60,9 +60,10 @@ fun places(one) {
   stood[name] = [one.x, one.y, foot, clock];
   slides[name] = nil;
   if from == nil or rl.steps(one.x, one.y, from[0], from[1]) != 1 { return; }
-  ways[name] = forms.toward(one.x - from[0], one.y - from[1]);
   // (The next step may come sooner than this one takes: it is over by then.)
   slides[name] = [from[0] - one.x, from[1] - one.y, clock, math.min(SLIDE, clock - from[3])];
+  if one.asleep == true { return; }
+  ways[name] = forms.toward(one.x - from[0], one.y - from[1]);
   var model = forms.figure(forms.looksOf(one), "move");
   var half = voxel.ticks(model) \ 2;
   var now = doing[name];

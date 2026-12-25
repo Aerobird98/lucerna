@@ -12,14 +12,18 @@ import core.rules;
 import core.terrain;
 import core.level;
 
-// The first cell of a way (rl.path), if there is one and no one stands
-// on it; nil if not.
-fun next(game, path) { return if path != nil and #path > 0 and game->actorAt(path[0][0], path[0][1]) == nil { path[0] } else { nil }; }
+// The first cell of an actor's way (rl.path), if there is one and no one is
+// on it whom it does not get past; nil if not.
+fun next(game, actor, path) {
+  if path == nil or #path == 0 { return nil; }
+  var other = game->actorAt(path[0][0], path[0][1]);
+  return if other == nil or game->passes(actor, other) { path[0] } else { nil };
+}
 
 // The step of an actor on its way to a cell, nil where someone stands on
 // that way, or there is none.
 fun stepOn(game, actor, cost, to) {
-  var at = next(game, rl.path(cost, actor.x, actor.y, to[0], to[1]));
+  var at = next(game, actor, rl.path(cost, actor.x, actor.y, to[0], to[1]));
   return if at != nil { actions.Walk(at[0] - actor.x, at[1] - actor.y) } else { nil };
 }
 
@@ -29,8 +33,8 @@ fun throws(actor) { return actor.breed.throws; }
 
 // A step to the lowest free neighbour lower than here, or nil. The enemy's
 // cell counts as free: a step there is a blow. Whoever else is against the
-// actor and in its way to the enemy is struck too, where no way round them
-// is as short.
+// actor and in its way to the enemy is struck too, and a fellow gone past
+// (Game.passes), where no way round them is as short.
 fun downhill(game, actor, distances, enemy) {
   var map = game.level;
   var way = actor->way();
@@ -40,12 +44,13 @@ fun downhill(game, actor, distances, enemy) {
     var x = at[0];
     var y = at[1];
     var value = distances->get(x, y);
+    if value == nil { continue; }
     var other = game->actorAt(x, y);
-    if value != nil and other != nil and other != enemy {
-      if enemy == nil or other->heroic() == actor->heroic() { continue; }
+    if other != nil and other != enemy {
       value += 0.5;
+      if game->passes(actor, other) { other = nil; } else if enemy == nil or other->heroic() == actor->heroic() { continue; }
     }
-    if value == nil or value >= best { continue; }
+    if value >= best { continue; }
     // (A blow lands whatever the other stands on or hangs over: actions.Walk.)
     if other == nil and not map->enters(actor, x, y) { continue; }
     if not map->clear(actor.x, actor.y, x, y, if other != nil { "float" } else { way }) { continue; }

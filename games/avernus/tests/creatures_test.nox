@@ -1,5 +1,5 @@
-// What creatures go for of themselves: what they saw to pick up, and the hero
-// they lost sight of.
+// What creatures go for of themselves: what they saw to pick up, the hero they
+// lost sight of, and how they get past one another on the way.
 import core.items;
 import core.level;
 import tests.scene;
@@ -109,4 +109,61 @@ fun testAHunterLeavesAnOldTrail() {
   var goblin = scene.put(game, "goblin", x - 1, y);
   goblin.target = [x + 5, y];
   assert(comes(game, goblin, x + 5, y, 12), "it is at %([goblin.x - x, goblin.y - y])");
+}
+
+// A passage one cell wide through the middle of the square, and rock all
+// about: [game, x, y].
+fun passage() {
+  var made = square();
+  for dy in range(-6, 7) {
+    if dy != 0 and dy != -6 { wall(made[0], made[1], made[2], for i in range(-6, 7) { [i, dy] }); }
+  }
+  wall(made[0], made[1], made[2], for i in range(-5, 7) { [i, -6] });
+  return made;
+}
+
+// One asleep in a passage keeps no one from going on, and sleeps on.
+fun testWhoSleepsInAPassageIsPassed() {
+  var made = passage();
+  var game = made[0];
+  var x = made[1];
+  var y = made[2];
+  var rat = scene.put(game, "rat", x, y, true);
+  var goblin = scene.put(game, "goblin", x - 4, y);
+  goblin.goal = [x + 5, y];
+  assert(comes(game, goblin, x + 5, y, 16), "the goblin is at %(goblin.x - x)");
+  assert(rat.asleep and rat.x == x - 1, "the rat is at %(rat.x - x)");
+}
+
+// Two that meet in a passage both get where they go.
+fun testTwoThatMeetInAPassageGetPast() {
+  var made = passage();
+  var game = made[0];
+  var x = made[1];
+  var y = made[2];
+  var one = scene.put(game, "goblin", x - 5, y);
+  var other = scene.put(game, "gnoll", x + 5, y);
+  one.goal = [x + 5, y];
+  other.goal = [x - 5, y];
+  var came = [false, false];
+  for i in range(20) {
+    scene.rests(game, 1);
+    came = [came[0] or one.x == x + 5, came[1] or other.x == x - 5];
+  }
+  assert(came[0] and came[1], "they are at %([one.x - x, other.x - x])");
+}
+
+// No one gets past the hero, nor past one that fights it.
+fun testNoOneGetsPastAFight() {
+  var made = passage();
+  var game = made[0];
+  var x = made[1];
+  var y = made[2];
+  move(game, x + 3, y);
+  var second = scene.put(game, "goblin", x - 1, y, true);
+  var first = scene.put(game, "goblin", x + 2, y);
+  scene.rests(game, 1);
+  second.asleep = false;
+  scene.rests(game, 5);
+  assert(first.x == x + 2 and second.x == x + 1, "they are at %([first.x - x, second.x - x])");
 }
