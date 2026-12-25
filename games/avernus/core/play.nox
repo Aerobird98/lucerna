@@ -1537,9 +1537,9 @@ class Game {
     var hero = self.hero;
     hero.clock += seconds;
     if ready { hero.ready = true; }
-    self.loop->update(seconds);
+    var went = self.loop->update(seconds);
     self->watch();
-    invariants.check(self);  // A rule broken shows where it broke.
+    if went { invariants.check(self); }  // A rule broken shows where it broke.
   }
 
   // Plays on its own until a key or a click (see autopilot.Auto).

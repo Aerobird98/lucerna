@@ -154,6 +154,14 @@ fun command(name, where) {
   return nil;
 }
 
+// Whether a command is one of those a press may be where it comes.
+fun has(where, command) {
+  for context in READ[where] {
+    if DEFAULTS.keys[context][command] != nil { return true; }
+  }
+  return false;
+}
+
 // Whether a command of a context is one the player may give another
 // press on this device: not what a stick does.
 fun free(name, context, command) { return not fixed(DEFAULTS[name][context][command]); }
@@ -217,6 +225,6 @@ fun reset() {
 }
 
 return [
-  WAYS = WAYS, DEFAULTS = DEFAULTS, MEET = MEET, device = device, press = press, shown = shown, command = command, free = free,
+  WAYS = WAYS, DEFAULTS = DEFAULTS, MEET = MEET, device = device, press = press, shown = shown, command = command, has = has, free = free,
   take = take, reset = reset
 ];

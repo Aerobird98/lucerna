@@ -395,11 +395,8 @@ def SCREENS = [
     }
   }, draw = fun(at) { ui.sheet(now(), menu, at.left, at.top, at.width); }],
   log = [draw = fun(at) { ui.messages(now(), menu, at.left, at.top, at.width); }],
-  // A command chosen from the list is done.
-  help = [command = fun(command) {
-    menu = nil;
-    press(widgets.DO .. command);
-  }, draw = fun(at) { ui.helpScreen(menu, at.left, at.top, at.width); }],
+  // (A command chosen from the list is done: it is the map's.)
+  help = [draw = fun(at) { ui.helpScreen(menu, at.left, at.top, at.width); }],
   // What is pressed for what: first where a press comes, a line each,
   // and a last line that brings back the layout as it came; one of them
   // chosen is the list of its commands (menu.context), where a line
@@ -492,7 +489,8 @@ fun menuKey(name) {
     return;
   }
   var front = SCREENS[menu.mode];
-  var command = commandOf(name, if menu.mode == "target" { "aim" } else { "screen" });
+  var where = if menu.mode == "target" { "aim" } else { "screen" };
+  var command = commandOf(name, where);
   if front.list != false {
     match command {
       "up" {
@@ -529,6 +527,10 @@ fun menuKey(name) {
   }
   if command == nil {
     if front.key != nil { front.key(name); }
+  } else if not bindings.has(where, command) {
+    // One of what is in sight around the screen: it makes way for it.
+    menu = nil;
+    press(name);
   } else if front.command != nil {
     front.command(command);
   }
@@ -582,36 +584,11 @@ fun focusKey(name) {
   return false;
 }
 
-fun replayKey(name) {
-  // A click on the replay bar.
-  if name->find("seek:") == 0 {
-    current->control("seek", num(name[5:]));
-    return;
-  }
-  // Out of a replay: back to the title, with the game that was left to go
-  // on with, if there is one. One that is over has nothing left to pause.
-  var command = commandOf(name, "replay");
-  if command == "leave" or (command == "pause" and current->replayDone()) {
-    current->resume();
-    saved = current->state().restoring;
-    if not saved { current->watch(); }
-    gone = saver.past();
-    toTitle();
-    return;
-  }
-  current->control(command);
-}
-
-// The sheet of one of the sidebar: the level, the hero, or a creature by
-// its line.
+// The sheet of a line of the sidebar: of the level, or of a creature by
+// its place there.
 fun openSheet(which) {
-  if which == "level" {
-    open("sheet", [who = nil]);
-  } else if which == "hero" {
-    open("sheet", [who = "hero"]);
-  } else if num(which) < #pointing.sighted(now())[:layout.LISTED] {
-    open("sheet", [who = num(which)]);
-  }
+  var who = num(which);
+  if who == nil or who < #pointing.sighted(now())[:layout.LISTED] { open("sheet", [who = who]); }
 }
 
 // Where the hero is; and to look around from a cell.
@@ -645,10 +622,6 @@ fun mapKey(name) {
     send("stop", []);
     return;
   }
-  if name->find("sheet:") == 0 {
-    openSheet(name[6:]);
-    return;
-  }
   // The right stick looks around: the cursor, a step that way, as the
   // left one then moves it.
   if name->find("pad2_") == 0 {
@@ -657,6 +630,10 @@ fun mapKey(name) {
     return;
   }
   var command = commandOf(name, "map");
+  if command != nil and command->find("sheet:") == 0 {
+    openSheet(command[6:]);
+    return;
+  }
   var move = bindings.WAYS[command];
   if move != nil {
     send("walk", [move[0], move[1], false]);
@@ -671,11 +648,39 @@ fun mapKey(name) {
   if ON_MAP[command] != nil { ON_MAP[command](); }
 }
 
+// A press in a replay.
+fun replayKey(name) {
+  // A click on the replay bar.
+  if name->find("seek:") == 0 {
+    current->control("seek", num(name[5:]));
+    return;
+  }
+  // Out of a replay: back to the title, with the game that was left to go
+  // on with, if there is one. One that is over has nothing left to pause.
+  var command = commandOf(name, "replay");
+  if command == "leave" or (command == "pause" and current->replayDone()) {
+    current->resume();
+    saved = current->state().restoring;
+    if not saved { current->watch(); }
+    gone = saver.past();
+    toTitle();
+    return;
+  }
+  // The lines around the map open their screens here as well, and the
+  // replay stands still for them.
+  if command != nil and not bindings.has("replay", command) {
+    if not current->replaying().paused { current->control("pause"); }
+    mapKey(name);
+    return;
+  }
+  current->control(command);
+}
+
 // How much nearer a command brings the view of the level.
 def NEARER = [nearer = 1, farther = -1];
 
 // A press goes to what is in front: a line that waits for one, the
-// buttons in focus, a replay, a screen, or the map.
+// buttons in focus, a screen, a replay, or the map.
 fun key(name) {
   // Restoring, the game takes no keys; the screens over it do (the title,
   // while the saved game is played again behind it).
@@ -695,11 +700,11 @@ fun key(name) {
   } else if menu.mode != "seed" {
     widgets.focusOff();
   }
-  if current->state().watching {
-    replayKey(name);
-  } else if menu != nil {
+  if menu != nil {
     menuKey(name);
-  } else if current->state().able {
+  } else if current->state().watching {
+    replayKey(name);
+  } else {
     mapKey(name);
   }
 }
@@ -730,18 +735,13 @@ fun click(x, y, button) {
     if pressed != "none" { key(pressed); }
     return;
   }
-  if current->state().restoring or current->state().watching { return; }
   var at = views.now().onLevel(current->place(), x, y);
-  if aims() {
-    if at != nil { letGo(at.x, at.y); }
-    return;
-  }
-  // Beside a screen, a click goes back.
-  if menu != nil {
+  if menu != nil and not aims() {
+    // Beside a screen, a click goes back.
     if not quits { key(widgets.DO .. "back"); }
-    return;
+  } else if at != nil {
+    if aims() { letGo(at.x, at.y); } else { pointing.go(current, at.x, at.y); }
   }
-  if at != nil { pointing.go(current, at.x, at.y); }
 }
 
 // A long press on the map looks at the cell, as the mouse over it does.
@@ -849,8 +849,8 @@ fun draw(time, simulation) {
   var description = if pointer != nil { describe(pointer.x, pointer.y) } else { "" };
   // The commands: lines at the bottom of the sidebar on the desk, big
   // buttons right of the map in the hand; there they are those of what
-  // the hero is doing.
-  var commands = if state.watching { side.replayCommands() } else if aims() and layout.arranged().touch { ui.aimCommands(menu) } else { side.sideCommands(now()) };
+  // the hero is doing, and none when its game is over.
+  var commands = if state.watching { side.replayCommands() } else if state.ended { [] } else if aims() and layout.arranged().touch { ui.aimCommands(menu) } else { side.sideCommands(now()) };
   side.parts(now(), description, commands);
   if menu != nil { drawFront(description); }
   // The end of a game that is watched again has no choices of its own.
