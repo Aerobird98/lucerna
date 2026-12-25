@@ -2,9 +2,10 @@
 
   python3 games/avernus/art/sounds/measure.py [part of a name]
 
-Every number stands beside the middle half of what the games of professionals have: 585 effects of Pokemon Red, Zelda: Link's
-Awakening, Spelunky Classic, Shattered Pixel Dungeon and Anodyne, and 3354 songs of the NES (NES-MDB). "<" and ">" mark what
-is outside. Half of the professionals' own are, so a mark is a question and no fault."""
+Every number stands beside the middle half of what the games of professionals have: the 230 effects of Pokemon Red, Zelda:
+Link's Awakening, Spelunky Classic, Shattered Pixel Dungeon and Anodyne whose names say what they are for, and 3354 songs of
+the NES (NES-MDB). "<" and ">" mark what is outside. Half of the professionals' own are, so a mark is a question and no
+fault."""
 
 import os
 import sys

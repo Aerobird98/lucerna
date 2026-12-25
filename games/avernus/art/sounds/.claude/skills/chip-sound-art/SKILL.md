@@ -7,7 +7,7 @@ description: How the retro 8-bit sounds of Avernus are made. Use when making or 
 
 All that is heard in Avernus is played by one small sound chip, in one key.
 Whoever writes a sound here cannot hear it, so it is made by rule, judged by number, and then by the user's ear.
-The rules were read from 3354 songs of the NES, 585 effects of five praised games and recordings of water, wind and fire.
+The rules were read from 3354 songs of the NES, 230 effects of five praised games and recordings of water, wind and fire.
 The scripts are in `games/avernus/art/sounds/`, and how loud and how high each plays is in `outputs/sounds.nox`.
 
 ## What matters most
@@ -50,7 +50,7 @@ The scripts are in `games/avernus/art/sounds/`, and how loud and how high each p
 | --- | --- | --- | --- |
 | Hit | 160 to 370 | 1500 to 5300 | Bright noise that starts at once, a knock under it. |
 | Hurt | 120 to 320 | 280 to 1400 | Two tones a semitone apart, falling. |
-| Kill | 350 to 1000 | 280 to 1200 | A tone that falls an octave or more, noise that sinks. |
+| Kill | 350 to 1000 | 280 to 1200 | A tone that falls by three to ten semitones, noise that sinks. |
 | Break | 240 to 450 | 1300 to 4600 | Bursts of noise, each lower. |
 | Explosion | 440 to 1900 | 760 to 2800 | Noise from high to low, longest of all. |
 | Door | 350 to 670 | 1000 to 4000 | Noise in two parts, the creak and the thud. |
@@ -66,6 +66,7 @@ The scripts are in `games/avernus/art/sounds/`, and how loud and how high each p
 - The first 50 ms say what it is, so nothing fades in but what flies past.
 - A small creature sounds a fourth higher and a big one a fifth lower.
   So what a creature does is made of A D E G, which stay in the scale when they are moved so.
+  Only a healing is a full chord.
 - What is told often is short and plain, and what is rare may be long.
 - What several do at one time is heard once.
 
@@ -74,9 +75,9 @@ The scripts are in `games/avernus/art/sounds/`, and how loud and how high each p
 - A place is two or three loops, and no two lengths in seconds share a divisor.
   Loops of 8, 11 and 17 seconds meet again in the same way after 25 minutes.
 - A loop runs from its end into its start: a note that rings on past the end is heard at the start.
-- Waves are noise about 1200 Hz that loses 7 dB an octave above it and swells by 3 to 4 dB.
+- Waves are noise about 1400 Hz that loses 7 dB an octave above it and swells by 3 to 5 dB.
 - Fire is a low roar and twelve crackles a second, of a few milliseconds, most small and few big.
-- A drop is a short tone that rises, because the bubble under it shrinks.
+- A drop is a short tone that rises, as the bubble it makes comes up to the surface.
 - Three drips fall 3, 4 and 5 times a loop, and their pitches are 3 to 4 to 5.
   They are one chord, in time and in tone.
 - Wind sings on the tones of the scale.
@@ -95,7 +96,7 @@ The scripts are in `games/avernus/art/sounds/`, and how loud and how high each p
   A seventh in the broken chords gives it.
 - Half the moves of a melody are steps, a fifth are thirds, an eighth are fourths and fifths.
   As many go down as up.
-- It has four to six lengths of note, the longest about five times the shortest.
+- It has three to five lengths of note, the longest about four times the shortest.
 - It says things again: two of three groups of four intervals come back.
 - A phrase asks and ends open, and its twin answers and comes home.
 - The bass is 19 to 20 semitones under the melody and is silent a third of the time.

@@ -20,7 +20,7 @@ EFFECTS = {
     "shoot": [voice(FULL, "E5~A4*3@14>9 A4*8@8>0"), voice(noise, "A9*2@13 E9*9@8>0")],
     "zap": [voice(FULL, "A5~E6*4@9>13 E6~A5*28@13>0"), voice(metal, "A4*4@5>9 E4*28@9>0")],
     "fall": [voice(HOLLOW, "A5~A3*48@11>5"), voice(noise, "-*48 A6*9@15>0"), voice(triangle, "-*48 A2~A1*9@15>0")],
-    "teleport": [voice(FULL, "A5*3@7 C6*3@9 D6*3@11 E6*3 G6*3 A6*18@12>0"), voice(noise, "A7~A9*15@3>8 A9*14@7>0")],
+    "teleport": [voice(FULL, "A5*3@7 D6*3@9 E6*3@11 G6*3 A6*21@12>0"), voice(noise, "A7~A8*15@3>8 A8*14@7>0")],
     # Doors, traps and warnings.
     "door": [voice(noise, "A9*2@13>6 -*2 A8*3@6 C9*3@7 E8*3@6>3 -*1 A8*2@13 A7*8@13>0"), voice(triangle, "-*14 A3~A2*6@12>0")],
     "unlock": [voice(metal, "A5*2@10>4 -*3 E6*2@12>5"), voice(FULL, "-*9 E6*4@10 A6*14@11>0")],
