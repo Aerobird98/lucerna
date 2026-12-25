@@ -7,6 +7,9 @@ import core.rules;
 // How many monsters in view the sidebar lists; a click on one opens its sheet.
 def LISTED = 4;
 
+// The picture of a move, for the button of them all and for one kept ready.
+def READY = ["½", palette.yellow4];
+
 // The commands of the map, each once: its name (texts under "command"
 // by its id, with a `short` one where that is too long for a button and
 // what the help says of it), whether the sidebar of the desk has a button
@@ -21,7 +24,7 @@ def COMMANDS = [
   [id = "rest", side = true, icon = "@", hand = true],
   [id = "pack", side = true, icon = ["⌡", palette.orange2], hand = true],
   [id = "throw", side = true, icon = "σ", hand = false],
-  [id = "moves", side = true, icon = ["½", palette.yellow4], hand = true],
+  [id = "moves", side = true, icon = READY, hand = true],
   [id = "move1", side = false, hand = false],
   [id = "move2", side = false, hand = false],
   [id = "act", side = false, hand = false],
@@ -92,11 +95,11 @@ fun needs(name, kind, per) {
   if name == "hero" { return [3, 5]; }
   if name == "sighted" { return [3, 3 * LISTED]; }
   if name == "told" { return [2, 4]; }
-  var count = 0;
-  for command in COMMANDS {
-    if (if kind.touch { command.hand } else { command.side }) { count += if command.id == "moves" { 1 + rules.moves.slots } else { 1 }; }
+  // (The moves kept ready have rows of their own: see sideCommands.)
+  var rows = 0;
+  for count in [#(for command in COMMANDS { if (if kind.touch { command.hand } else { command.side }) { command } }), rules.moves.slots] {
+    rows += (count + per - 1) \ per * kind.press;
   }
-  var rows = (count + per - 1) \ per * kind.press;
   return [rows, rows];
 }
 
@@ -173,7 +176,8 @@ var layout = laidOut("keys", 80, 34);
 // `cols` and `rows` of cells, the `sidebar` left of the map and the
 // buttons `right` of it, the rows of the `log`, the row the map begins
 // at (`top`) and the rows under it (`foot`), and what is left for the
-// map, `width` by `height`. `lay` sets it.
+// map alone, `width` by `height` (it goes on under the parts, wherever
+// they leave it room). `lay` sets it.
 def FRAME = [cols = 80, rows = 34, sidebar = 20, right = 0, log = 3, top = 3, foot = 0, width = 60, height = 31];
 fun arrange(input, cols, rows) {
   layout = laidOut(input, cols, rows);
@@ -215,4 +219,4 @@ var playedWith = "keys";
 fun setDevice(what) { playedWith = what; }
 fun device() { return playedWith; }
 
-return [lay = lay, room = room, FRAME = FRAME, arrange = arrange, arranged = arranged, INPUTS = INPUTS, hasRoom = hasRoom, setDevice = setDevice, device = device, LISTED = LISTED, least = least, COMMANDS = COMMANDS, needs = needs];
+return [lay = lay, room = room, FRAME = FRAME, arrange = arrange, arranged = arranged, INPUTS = INPUTS, hasRoom = hasRoom, setDevice = setDevice, device = device, LISTED = LISTED, least = least, COMMANDS = COMMANDS, READY = READY, needs = needs];

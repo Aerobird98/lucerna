@@ -24,8 +24,8 @@ import utf8;
 // The grids, for both inputs: the smallest of each shape, a cell more
 // and a cell fewer, squares, and the wide and tall ones of real screens.
 def GRIDS = [
-  keys = [[80, 34], [81, 35], [79, 34], [80, 33], [40, 42], [41, 43], [40, 41], [39, 60], [60, 60], [100, 40], [120, 67], [160, 45], [240, 67], [45, 80], [67, 120], [50, 50]],
-  finger = [[60, 27], [61, 28], [59, 27], [60, 26], [33, 48], [34, 49], [33, 47], [32, 70], [40, 40], [73, 33], [80, 45], [97, 45], [128, 60], [33, 73], [45, 80], [60, 100]]
+  keys = [[80, 34], [81, 35], [79, 34], [80, 33], [40, 43], [41, 44], [40, 42], [39, 60], [60, 60], [100, 40], [120, 67], [160, 45], [240, 67], [45, 80], [67, 120], [50, 50]],
+  finger = [[60, 30], [61, 31], [59, 30], [60, 29], [33, 51], [34, 52], [33, 50], [32, 70], [40, 40], [73, 33], [80, 45], [97, 45], [128, 60], [33, 73], [45, 80], [60, 100]]
 ];
 
 // The grid in use, as the window of a game would have it.
@@ -355,7 +355,7 @@ fun testEveryCommandOfTheHandHasANameThatFitsItsButton() {
   var room = layout.INPUTS.finger.wide.edge - 3;
   for name in texts.LANGUAGES {
     texts.use(name);
-    var long = for command in side.sideCommands(played->world()) { if not command[5] and texts.wide(command[3]) > room { command[3] } };
+    var long = for command in side.sideCommands(played->world())[0] { if texts.wide(command[3]) > room { command[3] } };
     texts.use("en");
     assert(#long == 0, "in %(name), longer than %(room): %(long)");
   }
@@ -404,7 +404,7 @@ fun testNoSignIsALetter() {
   var played = table();
   for input in ["keys", "finger"] {
     layout.lay(input, GRIDS[input][0][0], GRIDS[input][0][1]);
-    for command in side.sideCommands(played->world()) { read(command[2], sign); }
+    for command in side.sideCommands(played->world())[0] { read(command[2], sign); }
   }
   assert(#shared == 0, "signs that are letters too: %(shared)");
 }
