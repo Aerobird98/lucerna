@@ -34,9 +34,8 @@ class Space:
         g = np.stack(np.meshgrid(np.arange(N), np.arange(N), np.arange(N), indexing="ij"), -1) - np.array(
             [15.5, 15.5, Z]
         )
-        self.s = nose - g @ e + back * step
-        self.lat = g @ l
-        self.dep = g @ m
+        # (Rounded: the last digits are not the same on every system, and a voxel on an edge goes by them.)
+        self.s, self.lat, self.dep = (np.round(v, 9) for v in (nose - g @ e + back * step, g @ l, g @ m))
         self.z = g[..., 2]
         self.a = Air()
 
@@ -66,7 +65,7 @@ def missile(kind="arrow", dx=1, dy=0, fam=("bone", 3.4)):
     s, lat, dep = c.s, abs(c.lat), abs(c.dep)
     if kind == "arrow":
         c.paint((s > 4) & (s < 27) & (oct_(lat, dep) < 1.1), "gold", 2.4 - s * 0.04, False)
-        c.paint((s >= 0) & (s < 6) & (lat < 0.4 + s * 0.6) & (dep < 1.0), "slate", 3.7 - s * 0.12, False)
+        c.paint((s >= 0) & (s < 6) & (lat < 0.4 + s * 0.6) & (dep <= 1.0), "slate", 3.7 - s * 0.12, False)
         c.paint(
             (s > 19)
             & (s < 28)
@@ -80,7 +79,7 @@ def missile(kind="arrow", dx=1, dy=0, fam=("bone", 3.4)):
         )
     elif kind == "knife":
         c.paint(
-            (s >= 0) & (s < 15) & (lat < np.minimum(2.3, 0.4 + s * 0.4)) & (dep < 1.0),
+            (s >= 0) & (s < 15) & (lat < np.minimum(2.3, 0.4 + s * 0.4)) & (dep <= 1.0),
             "slate",
             3.9 - s * 0.05 - (c.lat < -0.6) * 0.8,
             False,
@@ -182,9 +181,9 @@ def bolt(kind, dx=1, dy=0, back=0):
     elif kind == "negation":  # a white lance with straight edges and four blunt fins: nothing in it flickers
         w = np.where(s < 9, 0.6 + s * 0.45, 4.6 * np.clip(1 - (s - 9) / 40, 0, 1))
         near = np.minimum(abs(lat), abs(dep))
-        c.paint((s >= 0) & (s < 42) & (oct_(lat, dep) <= w), "bone", np.where(near < 1.0, 4.0, 3.1))
+        c.paint((s >= 0) & (s < 42) & (oct_(lat, dep) <= w), "bone", np.where(near <= 1.0, 4.0, 3.1))
         fin = 8.5 - (f % 2) - (s - 12) * 0.35
-        c.paint((s > 11) & (s < 22) & (near < 1.0) & (R < fin), "dusk", 4.0 - (s - 11) * 0.12)
+        c.paint((s > 11) & (s < 22) & (near <= 1.0) & (R < fin), "dusk", 4.0 - (s - 11) * 0.12)
     elif kind == "confusion":  # two strands that wind round nothing
         r = 6.2 * np.clip(1 - s / 52, 0, 1) * np.clip(s / 5, 0, 1)
         th = s * 0.36 - f * np.pi / 2
@@ -246,7 +245,7 @@ def bolt(kind, dx=1, dy=0, back=0):
             c.paint(ball(c, s0 - r * 0.25, l0 - r * 0.3, d0 + r * 0.8, r * 0.34), "bone", 3.9)
     elif kind == "venom":  # a wet glob that drips
         w = np.where(s < 6, 5.2 * np.sqrt(np.clip(s, 0, 6) / 6), 5.2 * np.clip(1 - (s - 6) / 16, 0, 1) ** 0.8)
-        c.paint((s >= 0) & (oct_(lat, dep) <= w), "acid", 2.5 + c.z * 0.13, False)
+        c.paint((s >= 0) & (oct_(lat, dep) < w), "acid", 2.5 + c.z * 0.13, False)
         c.paint(ball(c, 4.5, -1.6, 4.4, 1.5), "bone", 3.8, False)
         for i in range(4):
             s0 = 18 + i * 7

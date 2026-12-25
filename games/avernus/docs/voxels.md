@@ -65,7 +65,8 @@ So `TILES` says how a tile varies, and `forms.nox` tells it by the place of the 
 
 ## The models
 
-The models are made by scripts (Python with numpy), and always the same, so git tells which ones a change reached:
+The models are made by scripts (Python with numpy), and always the same, so git tells which ones a change reached.
+CI makes them all anew and fails when one is other than its script says.
 
 ```
 python3 games/avernus/art/voxels/make.py goblin
