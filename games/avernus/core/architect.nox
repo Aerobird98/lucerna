@@ -15,27 +15,25 @@ def CAVES = rules.levels.caves;           // Of a room being a cave,
 def PLANNED = rules.levels.planned;       // and of it being one drawn by hand (rooms.nox).
 def LOOP = rules.levels.loop;             // A door makes a loop where the way round is longer than this.
 def TUFT = rules.levels.tuft;
-def SHRINK = rules.levels.shrink;
-def POOL_TRIES = rules.levels.poolTries;  // Places tried for each size.
+def POOL_TRIES = rules.levels.poolTries;
+def ISLET = rules.levels.islet;
+def SPAN = rules.levels.span;
+def FORD = rules.levels.ford;
 
 // What lies over the rooms and corridors, in blobs (rl.blob): what the
-// rock and the floor of rooms inside one become, what a corridor through
-// it becomes, and what the floor of a room at its border becomes (nil: it
-// stays floor); how many are tried on a level, each by chance; whether
-// the last level may have one; the size of the field the blob is made in,
-// at the most, and how much of a room's floor it takes at the least. A
-// pool is tried at its full size first, then smaller and smaller (SHRINK).
-// Two more for the moods to set: `shore`, how wide the rim is (1), and
-// `fords`, how many times the pool may be crossed where it would cut
-// something off (0: such a pool is not laid). And two for what grows
-// rather than lies: `rock` false leaves the rock inside as it is, and
-// `thin` is the chance of each cell to be taken (1). A pool with no
-// tries is there for a mood to ask for.
+// rock and the floor inside one become, and what the floor at its border
+// becomes (nil: it stays floor); how many are tried on a level, each by
+// chance; whether the last level may have one; the size of the field the
+// blob is made in, and how much of a room's floor it takes at the least.
+// What no one can walk through has a `crossing` (a ford, a bridge; see
+// cross). And two for what grows rather than lies: `rock` false leaves the
+// rock inside as it is, and `thin` is the chance of each cell to be taken
+// (1). A pool with no tries is there for a mood to ask for.
 def POOLS = [
-  lake = [inside = level.DEEP, crossing = level.STONES, rim = level.WATER, tries = 2, chance = 0.6, last = true, size = [49, 27], floor = 20],
-  chasm = [inside = level.CHASM, crossing = level.BRIDGE, rim = nil, tries = 1, chance = 0.4, last = false, size = [37, 21], floor = 20],
-  meadow = [inside = level.GRASS, crossing = level.GRASS, rim = level.GRASS, tries = 0, chance = 1, last = true, size = [45, 23], floor = 30, rock = false, thin = 0.85],
-  grove = [inside = level.FUNGUS, crossing = level.FUNGUS, rim = nil, tries = 0, chance = 1, last = true, size = [31, 17], floor = 5, rock = false, thin = 0.15]
+  lake = [inside = level.DEEP, crossing = level.STONES, rim = level.WATER, tries = 2, chance = 0.6, last = true, size = [33, 19], floor = 20],
+  chasm = [inside = level.CHASM, crossing = level.BRIDGE, rim = nil, tries = 1, chance = 0.4, last = false, size = [29, 17], floor = 20],
+  meadow = [inside = level.GRASS, rim = level.GRASS, tries = 0, chance = 1, last = true, size = [45, 23], floor = 30, rock = false, thin = 0.85],
+  grove = [inside = level.FUNGUS, rim = nil, tries = 0, chance = 1, last = true, size = [31, 17], floor = 5, rock = false, thin = 0.15]
 ];
 // The mood of a level: what it is like as a whole. A mood sets, for its
 // level, numbers that are otherwise the same everywhere: `caves`, the
@@ -60,12 +58,12 @@ def MOODS = [
   plain = [name = "plain", frequency = 4],
   flooded = [
     name = "flooded", frequency = 2, depth = [2, 99],
-    pools = [lake = [tries = 2, chance = 1, size = [79, 41], fords = 12, floor = 60], chasm = [tries = 0]],
+    pools = [lake = [tries = 2, chance = 1, size = [79, 41], floor = 60], chasm = [tries = 0]],
     breeds = [marshtroll = 3, marsh = 3], styles = [ruin = 2, cave = 2, crypt = 0.5]
   ],
   riven = [
     name = "riven", frequency = 2, depth = [2, 99], last = false,
-    pools = [chasm = [tries = 2, chance = 1, size = [99, 19], fords = 10, floor = 40], lake = [tries = 1, chance = 0.3]],
+    pools = [chasm = [tries = 2, chance = 1, size = [99, 19], floor = 40], lake = [tries = 1, chance = 0.3]],
     breeds = [archer = 3, thief = 2], styles = [cave = 2, ruin = 2]
   ],
   hollow = [
@@ -277,15 +275,12 @@ fun hide(map, dice) {
   }
 }
 
-// The cells no pool takes, as a field of 1: doorways, the stairs and all
-// else that is no bare floor or rock, with the cells beside them, and
-// the middle of every room.
+// The cells no pool takes, as a field of 1: where the hero starts, and all
+// that is no bare floor or rock (doorways, the stairs), with the cells
+// beside it.
 fun dry(map) {
   var kept = rl.field(map.width, map.height, 0);
-  for room in map.rooms {
-    var middle = level.middle(room);
-    kept->set(middle[0], middle[1], 1);
-  }
+  kept->set(map.start[0], map.start[1], 1);
   for y in range(map.height) {
     for x in range(map.width) {
       var tile = map->tile(x, y);
@@ -297,14 +292,13 @@ fun dry(map) {
   return kept;
 }
 
-// What a pool would make of the level at one place of `scale` of its full
-// size: a list of [x, y, the tile the cell becomes], or nil where it takes
-// too little of a room's floor. The inside of the blob goes under, rock
-// and all; at its border rock stays rock and the floor of a room becomes
-// the rim, so there is a way round; a corridor crosses it.
-fun spill(map, dice, pool, scale, kept) {
-  var w = math.round(pool.size[0] * scale);
-  var h = math.round(pool.size[1] * scale);
+// The tiles of the level with a pool over one place of it, or nil where it
+// takes too little of a room's floor. The inside of the blob goes under,
+// rock and all; at its border rock stays rock and floor becomes the rim, so
+// there is a way round.
+fun spill(map, dice, pool, kept) {
+  var w = pool.size[0];
+  var h = pool.size[1];
   var blob = rl.blob(w, h, dice);
   // Over a room, give or take: a pool in the rock is no pool.
   var middle = level.middle(dice->pick(map.rooms));
@@ -312,75 +306,100 @@ fun spill(map, dice, pool, scale, kept) {
   var oy = middle[1] - h \ 2 + dice->int(-rules.levels.poolShift, rules.levels.poolShift);
   ox = math.max(1, math.min(map.width - w - 1, ox));
   oy = math.max(1, math.min(map.height - h - 1, oy));
-  var shore = pool.shore or 1;
-  var whole = (2 * shore + 1) ** 2;  // The cells around one that is inside.
-  var cells = [];
+  var tiles = map.tiles->copy();
   var floor = 0;
   for cell in blob->cells(1) {
     var x = ox + cell[0];
     var y = oy + cell[1];
     if kept->get(x, y) == 1 or (pool.thin != nil and not dice->chance(pool.thin)) { continue; }
-    var border = blob->count(cell[0], cell[1], shore, 1) < whole;
-    var tile = map->tile(x, y);
-    var roomy = map.inRoom->get(x, y) == 1;
-    var becomes = if tile == level.WALL {
-      if border or pool.rock == false { nil } else { pool.inside }
-    } else if not roomy {
-      pool.crossing
-    } else if border {
-      pool.rim
-    } else {
-      pool.inside
-    };
-    if becomes == nil { continue; }
-    if tile == level.FLOOR and roomy { floor += 1; }
-    cells->push([x, y, becomes]);
+    var border = blob->count(cell[0], cell[1], 1, 1) < 9;
+    var rock = map->tile(x, y) == level.WALL;
+    var becomes = if border { pool.rim } else { pool.inside };
+    if becomes == nil or (rock and (border or pool.rock == false)) { continue; }
+    if not rock and map.inRoom->get(x, y) == 1 { floor += 1; }
+    tiles->set(x, y, becomes);
   }
-  return if floor < pool.floor { nil } else { cells };
+  return if floor < pool.floor { nil } else { tiles };
 }
 
-// Whether nothing is cut off with a pool laid as `cells` say (see spill).
-// One with `fords` is crossed up to so many times where it cuts something
-// off (a ford, a bridge: what a corridor through it becomes), by the
-// shortest way through it, and `cells` have that then.
-fun bridged(map, pool, cells) {
-  var cost = map.cost->copy();
-  var through = map.cost->copy();               // The same with ways through the pool, dear ones.
-  var among = rl.field(map.width, map.height);  // The place in cells of each of them.
-  for i, cell in cells {
-    if level.blocked(cell[2]) {
-      cost->set(cell[0], cell[1], 0);
-      through->set(cell[0], cell[1], 3);
-    }
-    among->set(cell[0], cell[1], i);
+// The way straight over a pool from a cell of it on, `side` by side, with
+// the bank at either end; nil where there is no bank, or it is too wide.
+fun over(cost, tiles, x, y, side) {
+  if cost->get(x - side[0], y - side[1]) == 0 { return nil; }
+  var way = [[x - side[0], y - side[1]]];
+  var under = tiles->get(x, y);
+  for tiles->get(x, y) == under {
+    way->push([x, y]);
+    x += side[0];
+    y += side[1];
   }
-  for left in range(pool.fords or 0, -1, -1) {
-    var lost = level.reach(cost, map.start)->cells(math.inf);
-    if #lost == 0 { return true; }
-    if left == 0 or pool.crossing == nil { return false; }
-    // By straight steps, since no one gets round the corner of what is
-    // blocked.
-    var way = rl.path(through, lost[0][0], lost[0][1], map.start[0], map.start[1], true);
-    if way == nil { return false; }
+  return if #way > SPAN + 1 or cost->get(x, y) == 0 { nil } else { way .. [[x, y]] };
+}
+
+// Whether a pool may take all of some cells, floor, doors and its own rim.
+fun sinks(tiles, pool, cells) {
+  for cell in cells {
+    if not (tiles->get(cell[0], cell[1]) in [level.FLOOR, level.DOOR, pool.rim]) { return false; }
+  }
+  return true;
+}
+
+// Leads over what a pool cuts off in `tiles` (see spill). A few cells of
+// floor go under as well (ISLET); to more there is a crossing, the shortest
+// way through the pool. And there is one straight over it wherever the way
+// round is long (LOOP, as with the doors).
+fun cross(map, dice, pool, tiles) {
+  var cost = map.cost->copy();
+  cost->fill(0, tiles, pool.inside);
+  var lay = fun(way) {
     for cell in way {
       if cost->get(cell[0], cell[1]) != 0 { continue; }
-      cells[among->get(cell[0], cell[1])][2] = pool.crossing;
       cost->set(cell[0], cell[1], 1);
-      through->set(cell[0], cell[1], 1);
+      tiles->set(cell[0], cell[1], pool.crossing);
     }
+  };
+  for {
+    var lost = level.reach(cost, map.start)->cells(math.inf);
+    if #lost == 0 { break; }
+    var near = level.reach(cost, lost[0]);
+    var part = for cell in lost { if near->get(cell[0], cell[1]) != math.inf { cell } };
+    if #part <= ISLET and sinks(tiles, pool, part) {
+      for cell in part { tiles->set(cell[0], cell[1], pool.inside); }
+      cost->fill(0, tiles, pool.inside);
+      continue;
+    }
+    // By straight steps, since no one gets round the corner of what is
+    // blocked.
+    var through = cost->copy();
+    through->fill(FORD, tiles, pool.inside);
+    lay(rl.path(through, lost[0][0], lost[0][1], map.start[0], map.start[1], true));
+  }
+  var ways = [];
+  for cell in tiles->cells(pool.inside) {
+    for side in [[1, 0], [0, 1]] {
+      var way = over(cost, tiles, cell[0], cell[1], side);
+      if way != nil { ways->push(way); }
+    }
+  }
+  for way in dice->shuffle(ways) {
+    if #rl.path(cost, way[0][0], way[0][1], way[-1][0], way[-1][1]) > LOOP { lay(way); }
   }
 }
 
 // Lays a pool over the level where it fits, a few tries, if any does.
 fun pour(map, dice, pool) {
   var kept = dry(map);
-  for attempt in range(#SHRINK * POOL_TRIES) {
-    var cells = spill(map, dice, pool, SHRINK[attempt \ POOL_TRIES], kept);
-    if cells == nil or not bridged(map, pool, cells) { continue; }
-    for cell in cells {
-      map->setTile(cell[0], cell[1], cell[2]);
-      if level.TILES[cell[2]].light != nil { map->shine(cell[0], cell[1], cell[2]); }
+  for attempt in range(POOL_TRIES) {
+    var tiles = spill(map, dice, pool, kept);
+    if tiles == nil { continue; }
+    if pool.crossing != nil { cross(map, dice, pool, tiles); }
+    for cell in tiles->changed(map.tiles) {
+      var tile = tiles->get(cell[0], cell[1]);
+      map->setTile(cell[0], cell[1], tile);
+      if level.TILES[tile].light != nil { map->shine(cell[0], cell[1], tile); }
     }
+    // (A room that is under water from wall to wall is none any more.)
+    map.rooms = for room in map.rooms { if #map->floorOf(room) > 0 { room } };
     return;
   }
 }

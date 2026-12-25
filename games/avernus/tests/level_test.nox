@@ -45,16 +45,23 @@ fun testTheStairsCanBeReached() {
 }
 
 // Of a flooded level a tenth is deep water and of a riven one a twentieth is
-// chasm, at the least, with a way over it to all there is.
+// chasm, at the least, with a way over it to all there is. It takes the
+// corridors it lies over: only a few stones or planks are left in it.
 fun testFordsAndBridgesLeadEverywhere() {
-  for mood, pool in [flooded = [tile = level.DEEP, share = 0.1], riven = [tile = level.CHASM, share = 0.05]] {
+  for mood, pool in [flooded = [tile = level.DEEP, crossing = level.STONES, share = 0.1], riven = [tile = level.CHASM, crossing = level.BRIDGE, share = 0.05]] {
+    var under = 0;
+    var over = 0;
     for seed in range(1, 7) {
       var built = architect.build(5, rules.levels.width, rules.levels.height, rl.rng(seed), false, mood);
-      var share = #built.tiles->cells(pool.tile) / (built.width * built.height);
+      var cells = #built.tiles->cells(pool.tile);
+      under += cells;
+      over += #built.tiles->cells(pool.crossing);
+      var share = cells / (built.width * built.height);
       assert(share > pool.share, "seed %(seed): %(share) of a %(mood) level is under it");
       var lost = level.reach(built.cost, built.start)->cells(math.inf);
       assert(#lost == 0, "seed %(seed): no way over a %(mood) level to %(lost)");
     }
+    assert(over > 0 and over * 6 < under, "%(mood): %(over) cells lead over %(under)");
   }
 }
 

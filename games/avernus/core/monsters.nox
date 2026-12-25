@@ -632,9 +632,8 @@ fun populate(game) {
     var breed = BREEDS[dice->weighted(breeds[style])];
     if level.inside(room, map.start[0], map.start[1]) { continue; }
     // A machine that keeps its place to itself has its own, if any.
-    var middle = level.middle(room);
-    if map.claimed->get(middle[0], middle[1]) != 0 { continue; }
     var cells = map->floorOf(room);
+    if map.claimed->get(cells[0][0], cells[0][1]) != 0 { continue; }
     spawn(game, breed, cells, dice->chance(breed.asleep));
   }
   // In deep water there are fish, the more the wider it is, and in that

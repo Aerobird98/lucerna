@@ -25,10 +25,13 @@ fun ground(game, reach, walled = false) {
   }
 }
 
-// A game that no one watches, with the hero alone on such a ground.
+// A game that no one watches, with the hero alone on such a ground in the
+// middle of the level.
 fun alone(reach, walled = false, seed = 3) {
   var game = play.unwatched(seed, nil);
   clear(game);
+  game.hero.x = game.level.width \ 2;
+  game.hero.y = game.level.height \ 2;
   ground(game, reach, walled);
   game->look();
   return game;

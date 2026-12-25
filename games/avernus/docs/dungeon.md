@@ -17,6 +17,8 @@
   A third ring or a third move asks which of the two it goes in place of.
 - **Conditions** that last some turns, many with an opposite that ends them (haste and slowness, bravery and fear, strength and weakness).
 - **Terrain** that spreads: gas that drifts and burns, fire that eats grass, water to swim in that sweeps things away, chasms to fall down.
+  A lake or a chasm takes the corridors it lies over.
+  Stepping stones or a bridge lead over it where there is no other way, and where the way round is long.
 - **Light and dark**: torches, the hero's lamp, dark rooms, and monsters that see farther in the dark than the hero does.
 - **Doors** that shut by themselves behind whoever went through, unless something lies in them.
   Rats, jackals, bats, acid mounds and bloats cannot open one: a shut door keeps them out.
