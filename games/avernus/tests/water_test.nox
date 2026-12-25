@@ -86,6 +86,23 @@ fun testAnEelGoesAboutItsOwnWater() {
   }
 }
 
+// Fish that swim out of sight and back again are told of once; what may do
+// harm is news each time.
+fun testFishAreNewsOnce() {
+  var game = pond();
+  for breed, times in [fish = 1, eel = 2] {
+    scene.clear(game);
+    game.log.lines = [];
+    var one = scene.put(game, breed, 4, 8);
+    for x in [4, game.level.width - 2, 4] {
+      one.x = x;
+      game->watch();
+    }
+    var told = game.log.lines[0].count;
+    assert(told == times, "the %(breed) is told of %(told) times");
+  }
+}
+
 // The hero sees fish, and is told of them, but they are no reason to
 // stop: no enemy, nothing to fight or to flee from, and after no one.
 fun testFishAreNoOnesEnemy() {

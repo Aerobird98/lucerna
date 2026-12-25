@@ -1466,9 +1466,10 @@ class Game {
         if news[kind] == nil { news[kind] = [count = 0, neutral = monster.breed.neutral, kind = if monster.asleep { texts.line("message.see.asleep", [kind = monster->kind()]) } else { monster->kind() }]; }
         news[kind].count += 1;
       }
-      monster.noticed = seen;
+      // (A neutral one is news only once, however often it comes and goes.)
+      monster.noticed = seen or (monster.noticed and monster.breed.neutral == true);
     }
-    // (A neutral one is no reason to stop.)
+    // (And no reason to stop.)
     for _, seen in news {
       self->put(if seen.count == 1 { texts.line("message.see.one", [kind = texts.a(seen.kind)]) } else { texts.line("message.see.many", [count = seen.count, kinds = texts.many(seen.kind)]) });
       if not seen.neutral { self->disturb(); }
