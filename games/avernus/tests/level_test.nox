@@ -3,6 +3,7 @@
 import core.architect;
 import core.furnish;
 import core.level;
+import core.monsters;
 import core.play;
 import math;
 import rl;
@@ -79,6 +80,20 @@ fun testWhatLiesAboutFindsAPlace() {
       assert(#game.items >= wanted, "of %(wanted) things %(#game.items) lie about on a %(mood) level");
     }
   }
+}
+
+// No pack is put where a machine keeps its place to itself, not even in the
+// half of a room.
+fun testNoPackIsInAMachinesPlace() {
+  var game = play.unwatched(3, [depth = 5]);
+  var claimed = game.level.claimed;
+  for x in range(game.level.width) {
+    for y in range(x % 2, game.level.height, 2) { claimed->set(x, y, 1); }
+  }
+  game.monsters = [];
+  monsters.populate(game);
+  var ashore = for one in game.monsters { if not one.breed.deep { claimed->get(one.x, one.y) } };
+  assert(#ashore > 0 and not (1 in ashore), "%(#ashore) are there, some of them in a machine");
 }
 
 fun testEveryTileIsKnown() {
