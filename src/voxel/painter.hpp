@@ -10,7 +10,9 @@
 
 #include <array>
 #include <cstdint>
+#include <map>
 #include <unordered_map>
+#include <utility>
 #include <vector>
 
 #include "scene.hpp"
@@ -66,26 +68,17 @@ class Painter {
         int left = 0, top = 0, right = 0, bottom = 0;
         std::uint64_t shown = 0;  // By which painting it last was.
     };
-    // What the light does to the blocks of a cell.
+    // What the light does to the blocks that something stands on, as many as
+    // are in a cell.
     struct Shade {
         std::array<std::array<std::uint16_t, 3>, kFlat> light{};  // 256 for a colour as it is.
         std::array<std::uint8_t, kLayers * kFlat> open{};         // 255 where nothing stands about.
         std::uint64_t sum = 0;                                    // Of all of it: another for another light.
     };
 
-    // A rectangle of cells, none at first.
-    struct Cells {
-        int left = 0, top = 0, right = -1, bottom = -1;
-        int wide() const { return right - left + 1; }
-        int high() const { return bottom - top + 1; }
-        // The number of a cell in it, row by row, and back.
-        std::size_t at(int x, int y) const { return static_cast<std::size_t>(y - top) * wide() + (x - left); }
-        int x(std::size_t at) const { return left + static_cast<int>(at) % wide(); }
-        int y(std::size_t at) const { return top + static_cast<int>(at) / wide(); }
-        // Grows until a cell is in it.
-        void take(int x, int y);
-    };
-
+    // The first of the blocks a thing stands on, as many from the level's
+    // corner. What is beside its cell stands on those nearest to it.
+    static std::pair<int, int> block(const Placed &thing);
     const Sprite &sprite(const Scene &scene, const Placed &thing, int frame);
     Sprite draw(const Model &model, int frame, int turn, const Model *stain, int stainTurn, bool stands) const;
     std::vector<Dot> raise(std::vector<Dot> &dots, int wide, int left, int above) const;
@@ -113,9 +106,10 @@ class Painter {
     std::vector<Mark> marks_;   // As last painted,
     std::vector<int> frames_;   // and the frame of every thing.
 
-    // The cells that show in the light, a rectangle, and the light on each.
-    Cells lit_;
-    std::vector<Shade> shades_;
+    const Model pane_ = Model::pane();  // What a mark lies on where there is no ground.
+
+    // The light on all that shows in it, by where that stands.
+    std::map<std::pair<int, int>, Shade> shades_;
     int farthest_ = 0;  // The least x and y together of any thing: the one farthest from the eye.
 
     // What each patch shows, as one sum: it is painted again only when that

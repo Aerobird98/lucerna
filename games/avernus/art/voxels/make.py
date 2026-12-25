@@ -21,7 +21,7 @@ import signs
 import states
 import tiles
 from breeds import BREEDS, MELTS
-from kit import N, ROUND, colour
+from kit import N, ROUND
 
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "voxels")
 G = tiles.G
@@ -150,27 +150,6 @@ def shallows(seed, deep, land):
     return Shape(new.occ & other, new.rgb, new.wet, new.glow)
 
 
-def cut_low(sides):
-    """A wall cut low, so that what is behind it shows. The cut has no pattern: its facing is a light rim along the open ground,
-    which draws the room's outline, and what it is filled with is dark, a voxel lower. Of a pillar stands the foot and a stump of
-    the shaft, high enough to be known for one; its cut is stone, or it would be a well."""
-    s = built(tiles.wall, 0, sides)
-    alone = "wall" not in sides.values()
-    s.occ[:, :, G + (12 if alone else 3) :] = False
-    far = {"+x": lambda x, y: N - 1 - x, "-x": lambda x, y: x, "+y": lambda x, y: N - 1 - y, "-y": lambda x, y: y}
-    for x, y in np.ndindex(N, N):
-        rim = any(sides[side] != "wall" and far[side](x, y) < 4 for side in SIDES)
-        if alone:
-            if s.occ[x, y, G + 11]:
-                d = np.hypot(x - 15.5, y - 15.5)
-                s.rgb[x, y, G + 11] = colour("crypt", 2.4 if d > 10.4 else 1.5 if d > 9.4 or d % 4 > 1 else 1.25)
-            continue
-        if not rim:
-            s.occ[x, y, G + 2] = False
-        s.rgb[x, y, G + 2 if rim else G + 1] = colour("crypt", 2.3 if rim else 0.5)
-    return s
-
-
 def fall(body, t, wearer=None, melts=False):
     """A figure that dies, in four frames (t). One on legs tips over about its foot, away from the eye, so that its near side
     lies uppermost, and ends on its side: each frame leans it by whole voxels a layer, the last is a clean quarter turn. One
@@ -259,7 +238,7 @@ def ground(add):
             add("tiles/wall-%s%d" % (name, i + 1), 1, lambda t, s=seed, at=at: built(tiles.wall, s, at, 0.3))
         if open_:
             add("tiles/dampwall-%s1" % name, 1, lambda t, at=at: built(tiles.wall, 5, at, 0.9))
-        add("tiles/lowwall-%s1" % name, 1, lambda t, at=at: cut_low(at))
+        add("tiles/lowwall-%s1" % name, 1, lambda t, at=at: built(tiles.low_wall, 0, at))
         add("tiles/bridge-%s1" % name, 1, lambda t, at=beside("floor", "chasm"): built(tiles.TILES["bridge"], 0, at))
         for hue, i in np.ndindex(len(tiles.TURF), 2):
             named = "tiles/sward%d-%s%d" % (hue + 1, name if open_ else "", i + 1)
@@ -276,7 +255,7 @@ def ground(add):
             for i in range(many) if (kind != "web" or name in ("one", "two")) and (open_ or kind == "stones") else ():
                 add(
                     "tiles/%s-%s%d" % (kind, name, i + 1),
-                    tiles.SLOW if kind == "puddle" else ROUND,
+                    ROUND,
                     lambda t, k=kind, s=i, at=beside("more", "floor"): built(tiles.TILES[k], s, at),
                 )
     row = {"+x": "wall", "-x": "wall", "+y": "floor", "-y": "floor"}  # what stands in a wall that runs along x
@@ -288,7 +267,7 @@ def ground(add):
             number = i + 1 if name in tiles.MANY else ""
             add(
                 "tiles/%s%s" % (name, number),
-                tiles.SLOW if name in ("puddle", "mist", "glint") else ROUND,
+                tiles.SLOW if name in ("drop", "mist", "glint") else ROUND,
                 lambda t, b=build, s=i, at=row if name in in_walls else None: built(b, s, at),
             )
 

@@ -50,6 +50,8 @@ class Model {
     // are made of. Nothing, with why in [error], if it is not one, is wider
     // than a cell, higher than kMostHigh or has more than kMostFrames.
     static std::optional<Model> read(std::string_view bytes, std::string &error);
+    // A pane of dark glass over all of a cell, a voxel high.
+    static Model pane();
 
     // The frame that shows at a tick, counted from any time.
     int frameAt(long tick) const;

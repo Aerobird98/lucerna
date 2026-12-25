@@ -5,6 +5,11 @@ A version is the one in `project()` of `CMakeLists.txt`; what its three numbers 
 Every commit that changes the version adds its entry here.
 What changed in Avernus after 0.199.0 is in [its own changelog](games/avernus/CHANGELOG.md); up to 0.199.0 it is here.
 
+## 0.217.0 (2026-12-25)
+
+- `voxel.mark` shows on a cell with no ground too, on dark glass.
+- What stands beside its cell in the voxel view is in the light and shade of where it is, so the shade goes with whoever makes a step.
+
 ## 0.214.0 (2026-12-25)
 
 - `voxel.put` and `voxel.stain` take a `turn` from 4 to 7, which lays the model as in a mirror.

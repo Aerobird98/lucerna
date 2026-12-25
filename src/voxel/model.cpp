@@ -154,6 +154,17 @@ std::optional<Model> Model::read(std::string_view bytes, std::string &error) {
     return model;
 }
 
+Model Model::pane() {
+    Model model;
+    model.frames_.emplace_back();
+    for (int i = 0; i < kCellVoxels * kCellVoxels; i++) {
+        model.frames_[0].push_back({static_cast<std::uint8_t>(i % kCellVoxels), static_cast<std::uint8_t>(i / kCellVoxels), 0, 1});
+    }
+    model.starts_ = model.order_ = {0};
+    model.palette_[1].matter = kGlass;
+    return model;
+}
+
 int Model::frameAt(long tick) const {
     if (!moves()) return order_[0];
     int at = static_cast<int>(((tick % round_) + round_) % round_);

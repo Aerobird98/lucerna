@@ -105,7 +105,8 @@ fun thing(world, one) {
   var dies = wounds.dies(one);
   if dies != nil { rise -= dies[1]; }
   var hero = eye.home(world);
-  var turn = if one.hunts { forms.toward(hero.x - one.x, hero.y - one.y) } else { poses.facing(one) };
+  var side = if one.hunts { forms.toward(hero.x - one.x, hero.y - one.y) } else { poses.facing(one) };
+  var turn = forms.turned(side);
   var at = wounds.stands(one);
   var form = if dies == nil { poses.posed(one) } else { [forms.figure(one.breed or "hero", "fall"), dies[0], "fall"] };
   // (One that cannot move does not breathe either.)
@@ -121,7 +122,7 @@ fun thing(world, one) {
   if forms.has(one, "burning") { voxel.put(forms.fire(one.x, one.y)[0], at[0], at[1], rise, 0, "lit", one.x + one.y); }
   // What it is under for a while it wears.
   for condition in one.conditions {
-    var worn = if condition.turns == nil { nil } else { forms.wears(one, condition.key, turn) };
+    var worn = if condition.turns == nil { nil } else { forms.wears(one, condition.key, side) };
     if worn != nil { voxel.put(worn[0], at[0] + worn[1], at[1] + worn[2], rise + worn[3], turn); }
   }
 }
@@ -144,7 +145,7 @@ fun lay(world) {
     var y = cell[1];
     if tile->get(x, y) == 0 or passing.hidden(x, y) { continue; }
     var sees = seen->get(x, y) == 1;
-    for one in beside.lies(world, x, y) { voxel.put(one[0], x, y, UNDER, one[1], if sees { "lit" } else { "memory" }, one[2]); }
+    for one in beside.lies(world, x, y) { voxel.put(one[0], x, y, UNDER - one[3], one[1], if sees { "lit" } else { "memory" }, one[2]); }
     if not sees { continue; }
     // (Blood lies on whatever the tile is.)
     if blood->get(x, y) == 1 {

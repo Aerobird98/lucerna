@@ -53,6 +53,7 @@ A model seen elsewhere may be measured for its proportions, but it is never copi
 - An eye is one bead of colour with no white about it: a voxel, or two by two on a long head.
 - A big creature needs a strong profile: a hump, a nose, a tail, slim hips.
 - A thing held goes in the far hand.
+  The game turns a figure as in a mirror (`turned` in `outputs/forms.nox`), so the thing never covers the face and is never behind the back.
   A thin shaft with a small heavy end reads better than a thick club.
 - A flat part that lies level reads as a blanket from above, so a wing or a cloak stands up and shows its face.
 - A part joins the body at a whole voxel of a face, never at a cut corner.

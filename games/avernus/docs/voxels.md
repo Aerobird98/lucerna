@@ -18,6 +18,7 @@ What the name of a tile does not tell is a word in its table `TILES`.
 - water with nothing deep near it is a puddle, with the floor to be seen through it;
 - a wall shows its faces where the ground beside it is open;
 - a wall before open ground is cut low, so that it hides nobody, and so is a door with someone behind it;
+- rock goes down into a chasm under all that is beside it;
 - a cobweb hangs from the walls behind it;
 - lichen and moss grow on a wall near deep water or grass, and a few bricks lie at the foot of a dry one;
 - a water runs out in shallows at the land on its sides and about its corners, and reeds stand along it here and there;
@@ -50,6 +51,7 @@ So `TILES` says how a tile varies, and `forms.nox` tells it by the place of the 
 
 - a figure is on its cell at once and makes the step there (`outputs/poses.nox`), three poses of its walk of six;
 - whoever hunts the hero looks at it, and all others look the way they last went;
+- a figure turns as in a mirror, so what it holds never covers its face and is never behind its back;
 - whoever strikes, throws, shoots or casts (the event `aims`) makes its strike, and throws itself at one beside it;
 - whoever is hit blazes as the blow lands, is thrown back and bleeds away from it (`outputs/wounds.nox`);
 - what flies, bursts, howls or is noticed shows as models for a moment (`outputs/happens.nox`, kept in the air by `outputs/passing.nox`);

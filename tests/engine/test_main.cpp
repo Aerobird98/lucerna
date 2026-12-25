@@ -1454,6 +1454,37 @@ static void testVoxels(const fs::path &folder) {
     for (const auto &[color, count] : standing) own += count;
     CHECK(film > 16 && own == pixels + film);
 
+    // Midway between two cells it is as much beside the one as the other, and
+    // stands in the light of there and shades the ground there.
+    std::vector<std::uint32_t> all;
+    for (std::uint32_t i = 0; i < kCellVoxels * kCellVoxels; i++) all.push_back(i % kCellVoxels | i / kCellVoxels << 8);
+    std::optional<Model> ground = Model::read(file(kCellVoxels, all, 1), error);
+    CHECK(ground.has_value());
+    if (!ground) return;
+    scene.models.push_back(*ground);
+    for (std::size_t i = 0; i < 36; i++) scene.light.push_back({0.1F * static_cast<float>(i % 6), 0.5F, 1.0F});
+    auto beside = [&](int x, int dx, int z) {
+        scene.things = {{3, 2, 3, -12}, {3, 3, 3, -12}, {0, x, 3, z}};
+        scene.things[2].dx = dx;
+        scene.changes++;
+        painter.paint(scene, 160, 80, 1, 1);
+        return painter.picture().pixels();
+    };
+    CHECK(beside(2, 16, 0) == beside(3, -16, 0) && beside(2, 16, 0) != beside(2, 12, 0));
+    scene.light.clear();
+    // A mark shows on the ground of its cell, or on dark glass where there is
+    // none; what is far below shows through that in its own colour.
+    auto marked = [&](std::vector<Placed> things) {
+        scene.things = std::move(things);
+        scene.marks = {{2, 3, *Color::parse("#00ff00")}};
+        scene.changes++;
+        painter.paint(scene, 160, 80, 1, 0);
+        scene.marks.clear();
+        return painted();
+    };
+    CHECK(marked({{3, 2, 3, -1}})[0xff007300] > 1000 && marked({})[0xff024204] > 1000);
+    CHECK(marked({{0, 2, 3, -30}})[0xff5c6f1a] == small[0xffc86432]);
+
     // Painted by the patches that changed, a picture is the one painted anew.
     std::uint32_t dice = 7;
     auto roll = [&](std::uint32_t sides) {
