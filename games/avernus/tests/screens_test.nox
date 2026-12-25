@@ -9,6 +9,7 @@ import outputs.sights;
 import screen;
 import outputs.layout;
 import outputs.widgets;
+import outputs.saver;
 import outputs.side;
 import core.stats;
 import core.items;
@@ -52,6 +53,9 @@ fun table() {
   game.loop.acts += 1;
   return played;
 }
+
+// The screens over a session, from the title on if it is `titled`.
+fun begun(played, titled) { screens.begin(played, sights.Sights(played.known.world), [arrange = arrange, resized = fun() { return; }, size = fun() { return nil; }], titled); }
 
 // The pictures: what each is called, the screen that is then in front
 // (nil: the map), and what is done before it: presses, as a player's.
@@ -151,7 +155,7 @@ fun everyScreen() {
       grid = size;
       arrange(input, true);
       var played = table();
-      screens.begin(played, sights.Sights(played.known.world), [arrange = arrange, resized = fun() { return; }, size = fun() { return nil; }], true);
+      begun(played, true);
       for scene in SCENES {
         var name = "%(scene[0]) for %(input) on %(size)";
         scene[2](played);
@@ -178,7 +182,7 @@ fun testAPressWhileTheHeroGoesByItselfOnlyStopsIt() {
   arrange("keys", true);
   var played = session.Session();
   played->begin(7);
-  screens.begin(played, sights.Sights(played.known.world), [arrange = arrange, resized = fun() { return; }, size = fun() { return nil; }], false);
+  begun(played, false);
   var hero = played.game.hero;
   var pressed = fun(name) {
     played->offer();
@@ -194,6 +198,84 @@ fun testAPressWhileTheHeroGoesByItselfOnlyStopsIt() {
   pressed("d");
   played->advance(10);
   assert(hero.pilot == nil and "%([hero.x, hero.y])" == "%(at)", "a way pressed to stop it took a step as well");
+}
+
+// A thing that asks for another is given one it works on, and no other;
+// one that asks for a cell is aimed.
+fun testAThingIsGivenWhatItAsksFor() {
+  grid = [80, 34];
+  arrange("keys", true);
+  var played = table();
+  var game = played.game;
+  var hero = game.hero;
+  hero.backpack = [];
+  for kind in ["enchanting", "mapping", "firestaff", "mace"] {
+    var item = items.Item(kind);
+    game->identify(item);
+    game->give(hero, item);
+  }
+  game.loop.acts += 1;
+  begun(played, false);
+  var slot = fun(kind) { return (for i, item in hero.backpack { if item.key == kind { i } })[0]; };
+  var use = fun(kind) {
+    screens.show([mode = "item", slot = slot(kind), page = 0]);
+    press(["u"]);
+    return screens.front().mode;
+  };
+  assert(use("firestaff") == "target", "a staff is not aimed: %(screens.front())");
+  assert(use("enchanting") == "enchanting", "a scroll does not ask for what it works on: %(screens.front())");
+  played->world()->take();
+  press(["abcd"[slot("mapping")]]);
+  assert(screens.front() != nil and #played->world()->take() == 0, "a scroll is made better");
+  press(["abcd"[slot("mace")]]);
+  var sent = for command in played->world()->take() { [command.name, command.values] };
+  assert(screens.front() == nil and "%(sent)" == "%([["use", [slot("enchanting"), ["item", slot("mace")]]]])", "it is not used on the mace: %(sent)");
+}
+
+// The end of a game leads on to the same again or to another; those gone by
+// are watched from the title, after the one there is to go on with.
+fun testTheEndOfAGameLeadsOn() {
+  grid = [80, 34];
+  arrange("keys", true);
+  var played = table();
+  begun(played, false);
+  var ends = fun(name) {
+    played.game.over = true;
+    played.game.loop.acts += 1;
+    screens.settle();
+    screens.draw(0, nil);
+    press([name]);
+  };
+  ends("r");
+  assert(screens.front() == nil and played->state().watching, "it is not watched again");
+  press(["escape"]);
+  assert(screens.titled() and not played->state().watching, "a replay does not lead back to the title: %(screens.front())");
+  screens.show(nil);
+  var old = played.game;
+  ends("n");
+  assert(screens.front() == nil and played.game != old and not played->state().ended, "there is no other game");
+  saver.archive(3, nil, [["rest"]], texts.line("message.archive.unfinished"), nil);
+  played.game.replay = [["rest"]];
+  played.restoring = true;
+  begun(played, true);
+  press(["r", "b"]);
+  assert(screens.front() == nil and played->state().watching and #played.game.replay == 1, "the game gone by is not watched: %(screens.front())");
+}
+
+// A controller goes over the buttons with the focus: in the seed to its
+// digits, and on the map there and back.
+fun testAControllerGoesOverTheButtons() {
+  grid = [80, 34];
+  arrange("keys", true);
+  begun(table(), true);
+  press(["n", "pad_right", "pad_a"]);
+  assert(#screens.front().text == 1, "no digit is pressed: %(screens.front())");
+  widgets.focusOff();
+  screens.show(nil);
+  press(["pad_rs"]);
+  assert(widgets.focused(), "the focus is not put on the buttons");
+  press(["pad_b"]);
+  assert(not widgets.focused(), "the focus is not taken off");
 }
 
 // And in every other language there is: its words are of other lengths.
@@ -282,7 +364,7 @@ fun testNumbersStandInColumnsOnEveryGrid() {
         grid = size;
         arrange(input, true);
         var played = table();
-        screens.begin(played, sights.Sights(played.known.world), [arrange = arrange, resized = fun() { return; }, size = fun() { return nil; }], true);
+        begun(played, true);
         screens.show(nil);
         played.game->count("dies/rat/hero");
         played.game.loop.acts += 1;
