@@ -312,10 +312,7 @@ void Painter::shade(const Scene &scene) {
         }
     }
 
-    auto lit = [&](int x, int y) -> const std::array<float, 3> * {
-        if (scene.light.empty() || x < scene.lightX || y < scene.lightY || x >= scene.lightX + scene.lightWidth || y >= scene.lightY + scene.lightHeight) return nullptr;
-        return &scene.light[place((y - scene.lightY) * scene.lightWidth + x - scene.lightX)];
-    };
+    const double unlit = scene.light.all().empty() ? 1 : 0;  // The colours as they are, where no light is said.
     for (auto &[first, shade] : shades_) {
         for (int spot = 0; spot < kFlat; spot++) {
             // Between the middles of the four cells around the block.
@@ -328,16 +325,15 @@ void Painter::shade(const Scene &scene) {
             double sum[3] = {0, 0, 0};
             double weight = 0;
             for (int k = 0; k < 4; k++) {
-                const std::array<float, 3> *light = lit(x0 + (k & 1), y0 + (k >> 1));
-                if (light == nullptr) continue;
+                const Point at{x0 + (k & 1), y0 + (k >> 1)};
+                if (!scene.light.inside(at)) continue;
                 double part = ((k & 1) ? x - x0 : 1 - (x - x0)) * ((k >> 1) ? y - y0 : 1 - (y - y0));
-                for (int c = 0; c < 3; c++) sum[c] += (*light)[static_cast<std::size_t>(c)] * part;
+                for (std::size_t c = 0; c < 3; c++) sum[c] += scene.light.at(at)[c] * part;
                 weight += part;
             }
             double most = 0;
             for (double &value : sum) {
-                value = weight > 0 ? value / weight : scene.light.empty() ? 1
-                                                                          : 0;
+                value = weight > 0 ? value / weight : unlit;
                 most = std::max(most, value);
             }
             // How bright it is goes in steps, so that the light too is on

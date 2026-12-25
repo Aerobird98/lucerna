@@ -40,6 +40,11 @@ Any can be left out.
 | `back()` | The editor's debugger asks to step back (see [tools](debugging.md#the-debugger)). |
 | `monkey()` | What a player could do now, for `lucerna --monkey` (see [proofs](proofs.md#played-by-chance)). |
 
+`update` and `draw` are called as often as the display shows a frame.
+A picture that is as it was is not shown again.
+Once nothing has changed or been pressed for a second, they are called ten times a second, until the next change or press.
+So a game that waits costs next to nothing.
+
 `close` is called after an error too, so that the game saves what led to it.
 Loaded again, it plays to the error again, or past it once the fix is in.
 It is also called when the program is put away, and the game goes on after it.

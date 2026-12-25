@@ -131,11 +131,11 @@ int newBlob(NoxVM *vm, int) {
 // rl.dungeon(width, height, rng, options?): [tiles = field, rooms = [...]];
 // a room is [x, y, width, height, shape], and one from a plan has its
 // plan (the place in the list given) and marks ([x, y, character]) too.
-int newDungeon(NoxVM *vm, int argc) {
+int newDungeon(NoxVM *vm, int) {
     Ground ground = groundArgs(vm, "a dungeon", 5);
     if (ground.rng == nullptr) return 0;
     DungeonOptions options;
-    if (argc >= 4 && !nox_is_nil(vm, 4)) {
+    if (given(vm, 4)) {
         if (!nox_is_map(vm, 4)) return nox_error_kind(vm, "argument", "rl.dungeon takes a map of options");
         numberOption(vm, 4, "roomTries", options.roomTries, 0, 100000);
         readBuild(vm, 4, options);
@@ -158,11 +158,11 @@ int newDungeon(NoxVM *vm, int argc) {
 
 // rl.cavern(width, height, rng, options?): the same of a level that is one
 // cave.
-int newCavern(NoxVM *vm, int argc) {
+int newCavern(NoxVM *vm, int) {
     Ground ground = groundArgs(vm, "a cavern", 5);
     if (ground.rng == nullptr) return 0;
     CavernOptions options;
-    if (argc >= 4 && !nox_is_nil(vm, 4)) {
+    if (given(vm, 4)) {
         if (!nox_is_map(vm, 4)) return nox_error_kind(vm, "argument", "rl.cavern takes a map of options");
         numberOption(vm, 4, "open", options.open, 0, 1);
         numberOption(vm, 4, "chamber", options.chamber, 1, 99);

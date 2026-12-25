@@ -1,9 +1,9 @@
+#include <algorithm>
 #include <cmath>
 #include <string_view>
 #include <utility>
 
 #include "../args.hpp"
-#include "../rl.hpp"
 #include "parts.hpp"
 
 namespace lucerna {
@@ -56,10 +56,8 @@ int fieldTimes(NoxVM *vm, int) {
     Field *field = fieldArg(vm, 1);
     double factor = nox_check_number(vm, 2);
     if (nox_has_error(vm)) return 0;
-    for (int y = 0; y < field->height(); y++) {
-        for (int x = 0; x < field->width(); x++) {
-            if (std::isfinite(field->at(x, y))) field->at(x, y) *= factor;
-        }
+    for (double &value : field->all()) {
+        if (std::isfinite(value)) value *= factor;
     }
     nox_push_value(vm, 1);
     return 1;
@@ -126,15 +124,12 @@ int fieldSave(NoxVM *vm, int) {
     nox_append(vm, -2);
     nox_push_number(vm, field->height());
     nox_append(vm, -2);
-    int width = field->width();
-    long long cells = static_cast<long long>(width) * field->height();
-    for (long long i = 0; i < cells;) {
-        double value = field->at(static_cast<int>(i % width), static_cast<int>(i / width));
-        long long run = 1;
+    std::span<const double> cells = field->all();
+    for (std::size_t i = 0; i < cells.size();) {
+        double value = cells[i];
+        std::size_t run = 1;
         auto same = [&](double other) { return other == value || (std::isnan(other) && std::isnan(value)); };
-        while (i + run < cells && same(field->at(static_cast<int>((i + run) % width), static_cast<int>((i + run) / width)))) {
-            run++;
-        }
+        while (i + run < cells.size() && same(cells[i + run])) run++;
         pushCellValue(vm, value);
         if (!nox_append(vm, -2)) return nox_error_kind(vm, "memory", "out of memory");
         nox_push_number(vm, static_cast<double>(run));
@@ -146,12 +141,11 @@ int fieldSave(NoxVM *vm, int) {
 
 int fieldLoad(NoxVM *vm, int) {
     int width = 0, height = 0;
-    if (!nox_is_list(vm, 1) || !intItem(vm, 1, 0, width) || !intItem(vm, 1, 1, height) || width < 1 || height < 1 ||
+    if (!nox_is_list(vm, 1) || !numberItem(vm, 1, 0, width) || !numberItem(vm, 1, 1, height) || width < 1 || height < 1 ||
         static_cast<long long>(width) * height > kMaxCells) {
         return nox_error_kind(vm, "argument", "not what field.save gave");
     }
-    Field *field = push(vm, Field(width, height));
-    long long cells = static_cast<long long>(width) * height, at = 0;
+    std::span<double> left = push(vm, Field(width, height))->all();
     int length = nox_len(vm, 1);
     for (int i = 2; i + 1 < length; i += 2) {
         nox_push_number(vm, i);
@@ -173,14 +167,13 @@ int fieldLoad(NoxVM *vm, int) {
         }
         nox_pop(vm, 1);
         int run = 0;
-        if (!ok || !intItem(vm, 1, i + 1, run) || run < 1 || at + run > cells) {
+        if (!ok || !numberItem(vm, 1, i + 1, run) || run < 1 || static_cast<std::size_t>(run) > left.size()) {
             return nox_error_kind(vm, "argument", "not what field.save gave");
         }
-        for (int k = 0; k < run; k++, at++) {
-            field->at(static_cast<int>(at % width), static_cast<int>(at / width)) = value;
-        }
+        std::fill_n(left.begin(), run, value);
+        left = left.subspan(static_cast<std::size_t>(run));
     }
-    if (at != cells || length % 2 != 0) return nox_error_kind(vm, "argument", "not what field.save gave");
+    if (!left.empty() || length % 2 != 0) return nox_error_kind(vm, "argument", "not what field.save gave");
     return 1;
 }
 

@@ -2,13 +2,13 @@
 // tests of files.
 #ifdef LUCERNA_DAP
 #include <cstdlib>
-#include <cstring>
 #include <filesystem>
 #include <memory>
 #include <random>
 #include <string>
 #include <system_error>
 
+#include "../core/disk.hpp"
 #include "../core/grid.hpp"
 #include "../script/script.hpp"
 #include "modes.hpp"
@@ -71,7 +71,7 @@ NoxVM *openForTest(const char *file, NoxWriteFn write, NoxErrorFn error, void *d
     tested->script.setEntropySeed(0);
     tested->store = storeForTest();
     tested->script.setStoreDir(tested->store);
-    NoxVM *vm = tested->script.prepare(std::filesystem::path(std::u8string(file, file + std::strlen(file))));
+    NoxVM *vm = tested->script.prepare(pathOf(file));
     tested->script.setErrorHook([vm, error](int type, const char *chunk, int line, const char *message) {
         error(vm, static_cast<NoxErrorType>(type), chunk, line, message);
     });

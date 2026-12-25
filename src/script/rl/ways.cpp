@@ -3,11 +3,9 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
-#include <optional>
 #include <vector>
 
 #include "../args.hpp"
-#include "../rl.hpp"
 #include "parts.hpp"
 
 namespace lucerna {
@@ -26,13 +24,8 @@ int dijkstraMap(NoxVM *vm, int) {
     bool fine = readList(vm, 2, [&](int i, int at) {
         int parts = nox_is_list(vm, at) ? nox_len(vm, at) : 0;
         Goal goal;
-        bool ok = (parts == 2 || parts == 3) && intItem(vm, at, 0, goal.at.x) && intItem(vm, at, 1, goal.at.y);
-        if (ok && parts == 3) {
-            nox_push_number(vm, 2);
-            nox_get_index(vm, at);
-            ok = nox_is_number(vm, -1);
-            goal.value = nox_to_number(vm, -1);
-        }
+        bool ok = (parts == 2 || parts == 3) && numberItem(vm, at, 0, goal.at.x) && numberItem(vm, at, 1, goal.at.y) &&
+                  (parts == 2 || numberItem(vm, at, 2, goal.value));
         if (!ok) nox_error_kind(vm, "argument", "goal %d is not [x, y] or [x, y, value]", i);
         goals.push_back(goal);
         return ok;
@@ -56,10 +49,7 @@ int downhillStep(NoxVM *vm, int) {
     int x = nox_check_integer(vm, 2);
     int y = nox_check_integer(vm, 3);
     if (nox_has_error(vm)) return 0;
-    std::optional<Point> next = downhill(*distances, {x, y});
-    if (!next) return 0;
-    pushPoint(vm, *next);
-    return 1;
+    return pushPoint(vm, downhill(*distances, {x, y}));
 }
 
 // rl.path(cost, x1, y1, x2, y2): a list of [x, y], nil if there is no path.

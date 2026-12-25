@@ -7,6 +7,7 @@
 #include <string>
 #include <string_view>
 
+#include "../core/disk.hpp"
 #include "miniz.h"
 
 namespace lucerna {
@@ -267,20 +268,6 @@ std::optional<std::string> fusedPackage(const std::filesystem::path &program) {
     file.read(bytes.data(), static_cast<std::streamsize>(length));
     if (!file) return std::nullopt;
     return bytes;
-}
-
-bool readWhole(const std::filesystem::path &path, std::string &out) {
-    std::ifstream file(path, std::ios::binary);
-    if (!file) return false;
-    out.assign(std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>());
-    return !file.bad();
-}
-
-bool writeWhole(const std::filesystem::path &path, const std::string &bytes) {
-    std::ofstream file(path, std::ios::binary | std::ios::trunc);
-    if (!file) return false;
-    file.write(bytes.data(), static_cast<std::streamsize>(bytes.size()));
-    return static_cast<bool>(file.flush());
 }
 
 }  // namespace lucerna

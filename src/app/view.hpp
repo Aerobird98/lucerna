@@ -10,6 +10,7 @@
 
 #include <SDL3/SDL.h>
 
+#include <array>
 #include <optional>
 #include <string>
 #include <unordered_map>
@@ -39,11 +40,16 @@ class View {
 
     // Draws the frame of every animated cell that shows [time] seconds in;
     // a character of [letters] with the glyph of the one it names; and where
-    // cells are open, the picture of [scene] under them. False, with error()
-    // set, if a texture could not be uploaded.
+    // cells are open, the picture of [scene] under them. What the window
+    // shows already is not drawn again (the Dirty Flag pattern). False, with
+    // error() set, if a texture could not be uploaded.
     bool draw(const Grid &grid, const Animations &animations, const std::unordered_map<char32_t, char32_t> &letters,
               const Scene &scene, double time);
-    // Writes the next frame drawn into a PNG file.
+    // Whether the last draw had anything new to show.
+    bool changed() const { return changed_; }
+    // The window lost what it showed: the next draw draws it anew.
+    void renew() { shown_.clear(); }
+    // Writes the next frame into a PNG file.
     void keepNext(std::string file) { keep_ = std::move(file); }
     // The cell under a point in render coordinates, if it is on the grid.
     std::optional<std::pair<int, int>> cellAt(float x, float y) const;
@@ -61,7 +67,8 @@ class View {
 
    private:
     bool prepare(int scale);
-    // The picture of the scene as a texture, painted again if it changed.
+    // The picture of the scene as a texture, painted again if it changed
+    // (changed_ says so).
     bool picture(const Scene &scene, double time);
 
     SDL_Renderer *renderer_;
@@ -77,6 +84,13 @@ class View {
     std::string keep_;  // Where the next frame goes; empty: nowhere.
     std::vector<SDL_Vertex> vertices_;
     std::vector<int> indices_;
+    // The cells as they show, an animated one its frame and a letter its
+    // glyph: now, and in the window (none: it has to be drawn anew), with
+    // what their places and that of the picture under them go by.
+    std::vector<Cell> now_;
+    std::vector<Cell> shown_;
+    std::array<int, 7> places_{};
+    bool changed_ = false;
     // Where the grid was last drawn, for cellAt.
     int cellSize_ = 0;
     int left_ = 0;

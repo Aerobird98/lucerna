@@ -141,13 +141,15 @@ size_t Audio::sounding() const {
         std::count_if(loops_.begin(), loops_.end(), [](const auto &entry) { return entry.second.stream != nullptr; }));
 }
 
-void Audio::update() {
+bool Audio::update() {
     Uint64 now = SDL_GetTicks();
     double seconds = last_ == 0 ? 0 : static_cast<double>(now - last_) / 1000.0;
     last_ = now;
+    bool fades = false;
     std::erase_if(loops_, [&](auto &entry) {
         Loop &loop = entry.second;
         if (loop.gain != loop.target) {
+            fades = true;
             double step = loop.speed > 0 ? loop.speed * seconds : 1;
             loop.gain = loop.gain < loop.target ? std::min(loop.target, loop.gain + step) : std::max(loop.target, loop.gain - step);
             if (loop.stream != nullptr) SDL_SetAudioStreamGain(loop.stream, static_cast<float>(loop.gain));
@@ -164,6 +166,7 @@ void Audio::update() {
         SDL_DestroyAudioStream(stream);
         return true;
     });
+    return fades;
 }
 
 }  // namespace lucerna

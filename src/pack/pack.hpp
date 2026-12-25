@@ -72,8 +72,4 @@ std::string fused(const std::string &program, const std::string &package);
 // The package fused to a program's file; nullopt if it has none.
 std::optional<std::string> fusedPackage(const std::filesystem::path &program);
 
-// The whole of a file of the disk; false if it cannot be read.
-bool readWhole(const std::filesystem::path &path, std::string &out);
-bool writeWhole(const std::filesystem::path &path, const std::string &bytes);
-
 }  // namespace lucerna
