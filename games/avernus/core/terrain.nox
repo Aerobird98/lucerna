@@ -139,22 +139,33 @@ fun wary(map, hero) {
 // of whoever the hero sees. Such a walk goes round them or not at all: the
 // step onto one, a blow at one, is the player's own. (One that plays for
 // the player, the autopilot, takes that step where it must.)
-fun heedful(game, hero) {
+// `fights`: the walk is at an enemy. Into the cell of one it sees goes a
+// blow, no step, whatever they stand in; whoever is in the way to the enemy
+// is struck as well.
+fun heedful(game, hero, fights = false) {
   var cost = wary(game.level, hero);
-  return level.priced(cost, cost->cells(level.SHUNNED) .. for one in senses.visible(game) { [one.x, one.y] }, 0);
+  return level.priced(level.priced(cost, cost->cells(level.SHUNNED), 0), for one in senses.visible(game) { [one.x, one.y] }, if fights { 1 } else { 0 });
 }
+
+// A cost of walking by the ground the hero has seen and no other: a walk
+// to a cell goes the way that was shown, with no wall to come upon.
+fun charted(map, cost) { return level.priced(cost, map.unknown->cells(0), 0); }
 
 // The way the hero walks to a cell it knows when sent there (heedful).
 // [path, harm]: with no such way the path is nil, and harm is the way there
 // is through what it keeps out of, which is the player's to step; nil with
 // none. `into`: the step into the cell is something else, whatever the cell
-// is (actions.way, a blow): the way ends with it.
+// is (actions.way, a blow): the way ends with it. To one the hero sees goes
+// a fight, over what is not seen yet too.
 fun way(game, hero, x, y, into = false) {
   var map = game.level;
-  if not map->known(x, y) { return [path = nil, harm = nil]; }
+  var other = game->actorAt(x, y);
+  var path = if other != nil and senses.sees(game, other) { rl.path(heedful(game, hero, true), hero.x, hero.y, x, y) } else { nil };
+  if path != nil or not map->known(x, y) { return [path = path, harm = nil]; }
   var last = if into { [[x, y]] } else { [] };
-  var path = rl.path(level.priced(heedful(game, hero), last, 1), hero.x, hero.y, x, y);
-  return [path = path, harm = if path == nil { rl.path(level.priced(map->knownWay(hero), last, 1), hero.x, hero.y, x, y) } else { nil }];
+  var by = fun(cost) { return rl.path(level.priced(charted(map, cost), last, 1), hero.x, hero.y, x, y); };
+  path = by(heedful(game, hero));
+  return [path = path, harm = if path == nil { by(map->knownWay(hero)) } else { nil }];
 }
 
 // The way to the cell nearest to x, y of those such a walk gets to, as the
@@ -162,7 +173,7 @@ fun way(game, hero, x, y, into = false) {
 // it stands there already.
 fun near(game, hero, x, y) {
   var map = game.level;
-  var cost = heedful(game, hero);
+  var cost = charted(map, heedful(game, hero));
   var from = rl.dijkstra(cost, [[hero.x, hero.y]]);
   var best = nil;
   var least = [(x - hero.x) ** 2 + (y - hero.y) ** 2, 0];

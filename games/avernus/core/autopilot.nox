@@ -127,8 +127,7 @@ fun explore(game, gather, cost) {
       }
     }
   }
-  // (What it has not seen is taken for floor: that is where it is going.)
-  cost = level.priced(cost, opened .. map.unknown->cells(0), 1);
+  cost = level.priced(cost, opened, 1);
   var step = rl.downhill(rl.dijkstra(cost, goals), hero.x, hero.y);
   if step == nil { return nil; }
   // The step onto the thing chosen is the hero's own: it takes it.
@@ -278,10 +277,7 @@ class Fight is Pilot {
     }
     if senses.sees(game, target) {
       self.last = [target.x, target.y];
-      // (Into the cell of one it sees goes a blow, no step, whatever they
-      // stand in; whoever is in its way to the target is struck as well.)
-      var cost = level.priced(terrain.heedful(game, hero), for one in senses.visible(game) { [one.x, one.y] }, 1);
-      var toTarget = rl.dijkstra(cost, [self.last]);
+      var toTarget = rl.dijkstra(terrain.heedful(game, hero, true), [self.last]);
       if toTarget->get(hero.x, hero.y) == math.inf and not tactics.reaches(game, hero, target) {
         game->say(if terrain.way(game, hero, target.x, target.y, true).harm == nil { "message.command.noWay" } else { "message.command.harmWay" });
         return nil;
@@ -290,7 +286,7 @@ class Fight is Pilot {
     }
     // Out of sight: to where it was seen last, and no farther.
     if hero.x != self.last[0] or hero.y != self.last[1] {
-      var next = tactics.next(game, terrain.way(game, hero, self.last[0], self.last[1]).path);
+      var next = tactics.next(game, rl.path(terrain.heedful(game, hero), hero.x, hero.y, self.last[0], self.last[1]));
       if next != nil { return stepTo(hero, next[0], next[1]); }
     }
     game->say("message.pilot.lost", [target = target->named()]);

@@ -253,8 +253,7 @@ fun walked(tile) { return if blocked(tile) { 0 } else if TILES[tile].shunned { S
 class Level {
   var depth, width, height;
   var tiles, cost, opaque, remembered;
-  var knownCost;  // The cost of walking as far as the hero knows: what it has
-                  // not seen is no way.
+  var knownCost;  // The cost of walking as far as the hero knows.
   var swum;       // The cost for one that swims: deep water is a way too.
   var flown;      // The cost for one that floats: chasms are a way as well,
                   // and nothing on the floor is worth a way round.
@@ -298,7 +297,9 @@ class Level {
     self.remembered = rl.field(width, height);
     self.swum = rl.field(width, height);
     self.flown = rl.field(width, height);
-    self.knownCost = rl.field(width, height);
+    // What is not seen yet is taken for floor, so that one may go to see it,
+    // or at whom it sees there. (A walk to a cell keeps off it: terrain.way.)
+    self.knownCost = rl.field(width, height, 1);
     self.unknown = rl.field(width, height, 0);
     self.scent = rl.field(width, height, 0);
     self.claimed = rl.field(width, height, 0);

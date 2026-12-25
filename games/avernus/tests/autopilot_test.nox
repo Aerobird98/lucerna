@@ -388,6 +388,34 @@ fun testAFightKeepsOutOfTheFire() {
   assert(hero.x == x + 3 and rat.hp < 500, "one in deep water is not struck: %(hero.x - x)");
 }
 
+// One seen over ground that is not, by its light across the dark, is
+// fought: such ground is taken for floor until it is seen. A walk to a cell
+// beyond it goes as far as what is seen does.
+fun testOneAcrossTheDarkIsFought() {
+  for order in ["auto", "fight"] {
+    var game = bare();
+    var hero = game.hero;
+    var map = game.level;
+    var x = hero.x;
+    var rat = asleep(game, x + 4, hero.y);
+    map.lights = [];
+    hero.base.light = 0;
+    rat.base.light = 1;
+    for one in [hero, rat] { stats.refresh(one); }
+    // Nothing of the level is seen yet.
+    var anew = level.Level(map.depth, map.width, map.height, map.mood);
+    for what in ["remembered", "unknown", "knownCost"] { map[what] = anew[what]; }
+    game->look();
+    assert(senses.sees(game, rat) and map->known(x + 5, hero.y) and not map->known(x + 2, hero.y), "it is not seen across the dark");
+    assert(#actions.way(game, hero, rat.x, rat.y).path == 4 and #actions.way(game, hero, x + 5, hero.y).path == 1, "the ways shown are not those gone");
+    for i in range(8) {
+      if hero.pilot == nil and rat.hp == rat.maxHp { game->obey(order, if order == "auto" { [] } else { [rat.x, rat.y] }); }
+      game->step(10, true);
+    }
+    assert(rat.hp < rat.maxHp, "%(order): it is not fought, the hero is %(hero.x - x) on");
+  }
+}
+
 // Whoever stands in the way to its enemy is struck, where there is no way
 // round as short.
 fun testAFightStrikesWhoIsInTheWay() {
