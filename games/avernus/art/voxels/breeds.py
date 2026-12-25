@@ -23,16 +23,13 @@ def bloat(kind, fam, gas):
 
 
 def swimmer(**colours):
-    return lambda p: eel.eel(p, **colours), range(6), eel.SWIM, eel.STRIKE
+    return lambda p: eel.eel(p, **colours), eel.IDLE, eel.SWIM, eel.STRIKE
 
 
 BREEDS = {
     "hero": (lambda p: hero.hero(p, weapon=None), hero.IDLE, hero.WALK, hero.SLASH),  # its gear is laid over it
     "rat": (rat.rat, rat.IDLE, rat.MOVE, rat.BITE),
-    "jackal": (
-        lambda p: jackal.jackal(*p),
-        *([(f, gait) for f in range(n)] for gait, n in (("idle", 4), ("run", 6), ("bite", 5))),
-    ),
+    "jackal": (jackal.jackal, jackal.IDLE, jackal.RUN, jackal.BITE),
     "bat": (bat.bat, bat.FLY, bat.MOVE, bat.BITE),
     "bat-down": (bat.grounded, bat.GROUND, bat.CRAWL, bat.SNAP),
     "goblin": kin("club", ("dusk", 0.9)),

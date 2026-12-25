@@ -48,6 +48,7 @@ Both cells beside a diagonal step must be open.
 
 `f->get(x, y)` gives the number of a cell (`nil` outside), and `f->set(x, y, value)` sets it (nothing outside).
 `f->cells(value)` lists the cells that hold the value, each as `[x, y]`, row by row.
+`f->changed(before)` lists the cells whose number is not the one in `before`, a field of the same size.
 
 `f->fill(value)` sets every cell, and `f->fill(value, other, held)` those where the field `other` holds `held`: `cost->fill(1, known, 0)` opens what is not known.
 `f->times(factor)` makes every number so many times what it was, except infinite ones, and gives the field.

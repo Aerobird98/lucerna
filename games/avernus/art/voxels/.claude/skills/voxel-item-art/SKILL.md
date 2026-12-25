@@ -33,6 +33,7 @@ Items are in `items.py`, by the names the game has for them, and what flies is i
 
 - An item stands on z = 0 in the middle of the cell, as one piece.
   One that lies flat reads as a blanket.
+- The game lays it as it is made or as in a mirror, and the same two sides of it show.
 - A bundle is two or three of the thing, of unequal height, held by a tie, a quiver or a block.
   One alone of what is thrown or shot lies on the floor as it flew: `make.py` makes it of its flight.
 - A string or a cord steps from face to face and never by a corner.

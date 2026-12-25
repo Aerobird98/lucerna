@@ -31,7 +31,7 @@ import core.terrain;
 fun every(what, keys, ask) {
   var missing = [];
   for key in keys {
-    try { ask(key); } else e { missing->add(key); }
+    try { ask(key); } else e { missing->push("%(key): %(e.message)"); }
   }
   assert(#missing == 0, "no model in the folder voxels for the %(what) %(missing)");
 }
@@ -52,17 +52,43 @@ fun testEveryTileHasAModel() {
   var named = [];
   for key in keys {
     var about = forms.about(key);
-    for other in [about.on, about.low, about.shoved, if about.bears == nil { nil } else { about.bears[0] }] { if other != nil { named->push(other); } }
+    for other in [about.on, about.low, about.shoved] .. (about.bears or [=])->keys() { if other != nil { named->push(other); } }
   }
   assert(#named > 20, "%(named)");
   shows("tile", named .. ["puddle", "lowtorch"]);
   shows("decor", level.DECOR->keys());
   every("trap", terrain.TRAPS->keys(), fun(key) { forms.tile("trap", key, 0, 0); });
   var gathers = 0;
-  for ground in ["floor", "water", "deep", "chasm"] {
-    every("edge of the %(ground)", ["wall", "torch", "water", "grass", "chasm", "floor"], fun(key) { around(fun(x, y) { gathers += if forms.edge(ground, key, x, y) == nil { 0 } else { 1 }; }); });
+  every("edge", ["wall", "torch", "water", "grass", "chasm", "floor"], fun(key) { around(fun(x, y) { gathers += if forms.edge(key, y % 2 == 0, x % 4, x, y) == nil { 0 } else { 1 }; }); });
+  assert(gathers > 40 and gathers < 160, "something gathers on %(gathers) sides of 216");
+}
+
+// No tile lies like one at its side, and at no distance does one come back
+// twice as often as by chance: the eye finds either at once. Told of each is in
+// how many looks it lies.
+fun testNoPatternComesBack() {
+  var wide = 24;
+  var far = 9;
+  var sides = [sward = [0, 1, 2, 3], wall = [0]];
+  for key, looks in [floor = 32, water = 24, sward = 16, grass = 10, weed = 16, wall = 12] {
+    var lie = fun(x, y) {
+      var one = if sides[key] == nil { forms.tile(key, nil, x, y) } else { forms.sided(key, sides[key], x, y) };
+      return one[0] * 8 + one[1];
+    };
+    var all = [];
+    for y in range(wide + far) {
+      for x in range(wide + far) { all->push(lie(x, y)); }
+    }
+    for v in range(far) {
+      for u in range(if v == 0 { 1 } else { 0 }, far) {
+        var alike = 0;
+        for y in range(wide) {
+          for x in range(wide) { if all[y * (wide + far) + x] == all[(y + v) * (wide + far) + x + u] { alike += 1; } }
+        }
+        assert(alike * looks < (if u + v == 1 { 1 } else { 2 * wide * wide }), "%(alike) of %(key) are like the one %(u) and %(v) cells on");
+      }
+    }
   }
-  assert(gathers > 100 and gathers < 800, "something gathers on %(gathers) sides of 864");
 }
 
 // What flies off someone struck, and off a pod that bursts.
@@ -119,7 +145,7 @@ fun testEveryGasHasAModel() {
   every("gas", terrain.GASES->keys(), fun(key) {
     for volume in [1, 5, 9] { forms.gas(key, volume); }
   });
-  around(fun(x, y) { assert(forms.fire(x, y) != forms.blaze(x, y)); });
+  around(fun(x, y) { assert(forms.fire(x, y)[0] != forms.blaze(x, y)[0]); });
   around(fun(x, y) { forms.blood(x, y); });
 }
 
@@ -142,7 +168,8 @@ fun thing(key, count) {
 fun missile(key) { return items.KINDS[key].thrown != nil or items.KINDS[key].category == "ammo"; }
 
 // One arrow is seen as one, whichever way it lies, and a few are a bundle. All
-// else is what it is, a scroll with the name of a bolt too.
+// else is what it is, a scroll with the name of a bolt too, and shows its front
+// in either of two ways.
 fun testOneOfManyLiesAlone() {
   every("kind", items.KINDS->keys(), fun(key) {
     var turns = [=];
@@ -150,10 +177,10 @@ fun testOneOfManyLiesAlone() {
       var alone = forms.lies(thing(key, 1), x, y);
       var many = forms.lies(thing(key, 2), x, y);
       var one = thing(key, 2);
-      assert((alone[0] != many[0]) == missile(key) and many[0] == forms.kind(one.key, one.category, one.seems) and many[1] == 0, key);
+      assert((alone[0] != many[0]) == missile(key) and many[0] == forms.kind(one.key, one.category, one.seems) and many[1] in [0, 4], key);
       turns[alone[1]] = true;
     });
-    assert(#turns == if missile(key) { 4 } else { 1 }, "%(key) lies %(turns->keys())");
+    assert(#turns == if missile(key) { 8 } else { 2 }, "%(key) lies %(turns->keys())");
   });
 }
 

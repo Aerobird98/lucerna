@@ -118,7 +118,7 @@ fun thing(world, one) {
     if key != nil and (place != "weapon" or form[2] != "shoot") { voxel.put(forms.gear(key, form[2]), at[0], at[1], rise, turn, look, 0, still); }
   }
   if one.seen == false or dies != nil { return; }
-  if forms.has(one, "burning") { voxel.put(forms.fire(one.x, one.y), at[0], at[1], rise, 0, "lit", one.x + one.y); }
+  if forms.has(one, "burning") { voxel.put(forms.fire(one.x, one.y)[0], at[0], at[1], rise, 0, "lit", one.x + one.y); }
   // What it is under for a while it wears.
   for condition in one.conditions {
     var worn = if condition.turns == nil { nil } else { forms.wears(one, condition.key, turn) };
@@ -147,11 +147,15 @@ fun lay(world) {
     for one in beside.lies(world, x, y) { voxel.put(one[0], x, y, UNDER, one[1], if sees { "lit" } else { "memory" }, one[2]); }
     if not sees { continue; }
     // (Blood lies on whatever the tile is.)
-    if blood->get(x, y) == 1 { voxel.stain(forms.blood(x, y), x, y, x * 3 + y); }
+    if blood->get(x, y) == 1 {
+      var stain = forms.blood(x, y);
+      voxel.stain(stain[0], x, y, stain[1]);
+    }
     if fire->get(x, y) == 1 {
       var burns = 0;
       for side in forms.SIDES { burns += fire->get(x + side[0], y + side[1]) or 0; }
-      voxel.put(if burns > 2 { forms.blaze(x, y) } else { forms.fire(x, y) }, x, y, 0, 0, "lit", x * 5 + y * 3);
+      var flames = if burns > 2 { forms.blaze(x, y) } else { forms.fire(x, y) };
+      voxel.put(flames[0], x, y, 0, flames[1], "lit", x * 5 + y * 3);
     } else if world->at("gas", x, y) != nil {
       voxel.put(forms.gas(world->at("gas", x, y), volume->get(x, y)), x, y, 0, 0, "lit", x * 3 + y);
     }

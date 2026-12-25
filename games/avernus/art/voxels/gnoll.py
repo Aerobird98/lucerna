@@ -4,14 +4,16 @@
 # of a tail. A spear in the far hand.
 import math
 
-from kit import Body, colour, h
+from kit import Body, colour, h, standing
 
 # lift, lean, head drop, near foot (dx, up), far foot (dx, up), near hand (dx, dz), spear angle (degrees forward from upright), spear thrust
-IDLE = (
-    (0, 0, 0, (0, 0), (0, 0), (0, 0), 8, 0),
-    (1, 0, 0, (0, 0), (0, 0), (0, 0), 8, 0),
-    (1, 0, 1, (0, 0), (0, 0), (1, 0), 12, 0),
-    (0, 0, 1, (0, 0), (0, 0), (0, 0), 10, 0),
+IDLE = standing(
+    (
+        (0, 0, 0, (0, 0), (0, 0), (0, 0), 8, 0),
+        (1, 0, 0, (0, 0), (0, 0), (0, 0), 8, 0),
+        (1, 0, 1, (0, 0), (0, 0), (1, 0), 12, 0),
+        (0, 0, 1, (0, 0), (0, 0), (0, 0), 10, 0),
+    )
 )
 WALK = (
     (0, 3, 1, (5, 0), (-4, 1), (-4, 1), 22, 0),
@@ -75,7 +77,7 @@ def gnoll(pose, fam="gold", mane="dusk", quack=False):
                     front < 0.5 and ay > 0.25 and (y + 2 * z) % 4 == 0 and (y // 2 + z // 2) % 2 == 0
                 )  # dark spots on the flanks
                 b.put(x, y, z + lift, colour(fam, 0.5) if spot else b.skin(x, y, z, tone))
-    for x in (0, 1, 2):  # a tuft of a tail
+    for x in (-1, 0, 1, 2):  # a tuft of a tail
         for y in (15, 16):
             b.put(centre(11)[0] - 3 - x, y, 11 + lift - (x > 0), colour(mane, 0.8) if x == 2 else b.skin(x, y, 0, 1.3))
             b.put(centre(11)[0] - 3 - x, y, 12 + lift - (x > 0), b.skin(x, y, 1, 1.2))

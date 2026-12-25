@@ -8,7 +8,7 @@ import math
 import numpy as np
 
 import flames
-from kit import PAVING, colour, h, loose, whisper
+from kit import PAVING, TURF, colour, h, loose, whisper
 
 N = 32
 G = 12  # how deep a tile reaches under the floor
@@ -22,10 +22,9 @@ WALL = "crypt"
 BH, BL = 8, 16  # a brick's height and length
 # The floor is warm and the wall cool and darker, so that the two stand apart.
 FLOORFAM, FLOORSHIFT = "bone", -0.45
-WALLSHIFT = -0.25
 
 
-SURFACES = ("crypt", "slate", *PAVING)  # stone
+SURFACES = ("crypt", "slate", *PAVING, *TURF)  # stone, and the turf over it
 
 
 class Ctx:
@@ -44,9 +43,10 @@ CTX = Ctx()
 SIDES = {"+x": lambda x, y: N - 1 - x, "-x": lambda x, y: x, "+y": lambda x, y: N - 1 - y, "-y": lambda x, y: y}
 
 
-def near(x, y, kinds):
-    """The distance to the nearest side whose neighbour is one of `kinds`, or 99."""
-    return min([f(x, y) for k, f in SIDES.items() if CTX.side(k) in kinds] or [99])
+def shore(x, y):
+    """The distance to the land beside a water, on a side of it or (as "+x+y") about a corner of the land; 99 for none."""
+    far = lambda at: math.hypot(*(SIDES[at[i : i + 2]](x, y) for i in range(0, len(at), 2)))
+    return min([int(far(at)) for at, kind in CTX.nb.items() if kind == "floor"] or [99])
 
 
 WOOD = "gold"
@@ -117,41 +117,62 @@ def patches(x, y, seed, size=8):
     return (at(i, j) * (1 - u) + at(i + 1, j) * u) * (1 - v) + (at(i, j + 1) * (1 - u) + at(i + 1, j + 1) * u) * v
 
 
-def tuft(t, cx, cy, r, hgt, fam, lo, hi, seed=0, lean=0, ragged=3):
-    """What grows as one lump: stalks two voxels wide, higher toward the middle and none as high as the next; dark at the foot, and
-    only their tops in the light."""
-    c = int(r) + 1
-    for i in range(-c, c + 1):
-        for j in range(-c, c + 1):
-            x, y = cx + 2 * i, cy + 2 * j
-            d = math.hypot(2 * i, 2 * j) / r
-            if d > 1.05:
-                continue
-            q = h(x + seed, y, 71) + 0.5
-            top = max(2, int(round(hgt * (1 - 0.75 * d**2) + q * ragged)))
-            for z in range(top):
-                push = lean if z >= top * 0.6 and top > 4 else 0
-                v = lo + (hi - lo) * (z + 1) / (hgt + ragged) * (0.75 + 0.5 * q) + (0.5 if z == top - 1 else 0)
-                for a in (0, 1):
-                    for b in (0, 1):
-                        t.put(x + a + push, y + b, G + z, v, fam, 0)
+def moss(t, cx, cy, r, hgt):
+    """Moss: a low lump of stalks two voxels wide, dark at the foot, and only their tops in the light."""
+    for i, j in np.ndindex(2 * int(r) + 3, 2 * int(r) + 3):
+        a, b = 2 * (i - int(r) - 1), 2 * (j - int(r) - 1)
+        d, q = math.hypot(a, b) / r, h(cx + a + t.seed, cy + b, 71) + 0.5
+        top = max(2, round(hgt * (1 - 0.75 * d**2) + q)) if d <= 1.05 else 0
+        for z in range(top):
+            tone = 0.9 + 1.4 * (z + 1) / (hgt + 1) * (0.75 + 0.5 * q) + 0.5 * (z == top - 1)
+            for x, y in np.ndindex(2, 2):
+                t.put(cx + a + x, cy + b + y, G + z, tone, "moss", 0)
 
 
-def breaks(seed):
-    """How a flagstone has aged: a map of cells -> (drop, darker). Two stones in six have lost a corner; none is cracked across."""
-    size = {5: 7, 29: 5}.get(seed)
-    if not size:
-        return {}
-    turn = lambda a, b: ((a, b), (N - 1 - b, a), (N - 1 - a, N - 1 - b), (b, N - 1 - a))[seed % 4]
-    return {turn(a, b): (1, 0.8) for a in range(size) for b in range(size) if a + b < size + (a in (2, 3))}
+def tuft(t, cx, cy, r, hgt, seed, low=False):
+    """Grass: blades one voxel wide of which no two touch, the tallest in the middle. They part toward the tip, where the light is,
+    and the gust bends the tall ones; over the tallest tufts stand a few seed heads. Trodden it is a third as high, and pale."""
+    if low:
+        hgt = max(2, hgt // 3)
+    push = 0 if low else round(wind(cx, cy, 1.4))
+    for a, b in np.ndindex(2 * int(r) + 1, 2 * int(r) + 1):
+        a, b = a - int(r), b - int(r)
+        d, q = math.hypot(a, b) / r, h(cx + a + seed, cy + b, 71) + 0.5
+        if d > 1 or (a + b) % 2 or (a % 2 and h(a, b, seed + 7) > 0.1):
+            continue
+        top = max(2, round(hgt * (1 - 0.65 * d) * (0.75 + 0.5 * q)))
+        seeds = 3 * (hgt > 11 and d < 0.5 and q > 0.7)
+        parts = (np.sign(a), 0) if abs(a) >= abs(b) else (0, np.sign(b))
+        for z in range(top + seeds):
+            bent = top > 3 and z >= top * 0.55
+            tone = 1.0 + (1.0 if low else 1.7) * (z + 1) / hgt * (0.8 + 0.4 * q) + 0.3 * (z == top - 1) + 0.4 * low
+            fam = "moss"
+            if z >= top:
+                tone, fam = 2.4 + 0.3 * (z - top), "marsh"
+            t.put(cx + a + bent * (parts[0] + push), cy + b + bent * parts[1], G + z, tone, fam, 0)
 
 
-def floor(seed=0, t=None, carpet=0.0, fam=None):
-    """One tile is one flagstone; the joints between the stones are the grid."""
+# What gathers at the foot of a wall: cushions of moss (how far along it from the first each is, how wide and how high), and bricks
+# that fell (how far along it and before it each lies, how long it still is, and whether it lies across).
+MOSS = (
+    ((0, 3.2, 3), (6, 2.2, 2), (-5, 1.6, 1)),
+    ((0, 2.4, 2), (4, 1.8, 1)),
+    ((0, 3.8, 3), (-7, 2.4, 2), (5, 1.6, 2), (9, 1.4, 1)),
+    ((0, 2.0, 2), (-4, 2.8, 2), (-9, 1.4, 1)),
+)
+FALLEN = (
+    ((8, 2, 6, False), (20, 5, 3, True)),
+    ((18, 3, 6, True),),
+    ((13, 2, 3, False),),
+    ((10, 6, 6, False), (21, 2, 3, False)),
+)
+
+
+def floor(seed=0, t=None, hue=2):
+    """One tile is one flagstone, of one of the hues of the PAVING; the joints between the stones are the grid."""
     t = rock(t or Tile(seed))
-    fam = fam or PAVING[SEEDED.get(seed, 2)]
+    fam = PAVING[hue]
     base = 2.15 + (h(seed, seed * 3, 9)) * 0.3
-    broken = breaks(seed)
     damp = CTX.damp
     for x in range(N):
         for y in range(N):
@@ -159,19 +180,8 @@ def floor(seed=0, t=None, carpet=0.0, fam=None):
             top = G - 1 - (e == 0)
             tone = base + 0.15 + patches(x, y, seed, 16) * 0.5
             tone += -1.1 if e == 0 else 0.45 if e == 1 else 0  # a groove, and the stone's edge that catches the light
-            if (x, y) in broken:
-                top -= broken[(x, y)][0]
-                tone -= broken[(x, y)][1]
-            dc = near(x, y, ("chasm",))
-            if dc < 4 and h(x // 2 + seed, y // 2, 31) + 0.5 > 0.25 + dc * 0.2:
-                top -= 2 + (dc == 0)
-                tone -= 0.5
             for z in range(G - 2, top + 1):
                 t.put(x, y, z, tone - 0.35 - (top - z) * 0.3 - 0.3 * (damp > 0.75), fam, 0)
-            if carpet and (x, y) not in broken:
-                t.put(
-                    x, y, top, 0.5 if e == 0 else 2.0 if e == 1 else 1.3 + patches(x, y, seed + 3, 10) * 0.8, "moss", 0
-                )
     # What gathers along a side gathers in one place, and leaves the rest of it bare.
     for k, f in SIDES.items():
         beside = CTX.side(k)
@@ -181,37 +191,52 @@ def floor(seed=0, t=None, carpet=0.0, fam=None):
         at = lambda u, d: {"+x": (N - 1 - d, u), "-x": (d, u), "+y": (u, N - 1 - d), "-y": (u, d)}[k]
         u0 = 6 + int((h(seed, ks, 51) + 0.5) * 16)
         if beside == "wall":
-            for du, r, hh in ((0, 3.2, 3), (6, 2.2, 2), (-5, 1.6, 1)):
+            for du, r, hh in MOSS[seed // 2]:
                 if 2 <= u0 + du < N - 4:
                     x, y = at(u0 + du, 3)
-                    tuft(t, x, y, r, hh, "moss", 0.9, 2.3, seed, 0, 1)
+                    moss(t, x, y, r, hh)
         else:
-            for du, r, hh in ((0, 2.4, 4), (9, 3.0, 5), (-8, 1.8, 3)):
+            for du, r, hgt in ((0, 3.0, 7), (9, 3.8, 9), (-8, 2.4, 5)):
                 if 2 <= u0 + du < N - 4:
-                    x, y = at(u0 + du, 3)
-                    tuft(t, x, y, r, hh, "moss", 1.0, 2.8, seed + du, int(round(wind(x, y))) if hh > 4 else 0, 4)
-    r = lambda i: h(seed * 11 + i, 5, 97) + 0.5
-    for k, f in SIDES.items():  # bricks fallen from a wall lie at its foot
+                    tuft(t, *at(u0 + du, 4), r, hgt, seed + du)
+    for k in SIDES:  # bricks fallen from a wall lie at its foot
         if CTX.side(k) != "wall" or not seed % 2:
             continue
-        for i in range(2):
-            u0 = 3 + int(r(30 + i + sum(map(ord, k))) * 22)
-            d0 = 2 + int(r(40 + i) * 4)
-            turned = r(50 + i) > 0.5
-            for a in range(3 if turned else 6):
-                for b in range(6 if turned else 3):
-                    for z in range(3):
-                        x, y = {
-                            "+x": (N - 1 - d0 - b, u0 + a),
-                            "-x": (d0 + b, u0 + a),
-                            "+y": (u0 + a, N - 1 - d0 - b),
-                            "-y": (u0 + a, d0 + b),
-                        }[k]
-                        t.put(x, y, G + z, 1.3 + r(60 + i) * 0.3 + (0.5 if z == 2 else 0), WALL, 0)
+        for u0, d0, long_, across in FALLEN[seed // 2]:
+            for a, b, z in np.ndindex(3 if across else long_, long_ if across else 3, 3):
+                x, y = {
+                    "+x": (N - 1 - d0 - b, u0 + a),
+                    "-x": (d0 + b, u0 + a),
+                    "+y": (u0 + a, N - 1 - d0 - b),
+                    "-y": (u0 + a, d0 + b),
+                }[k]
+                t.put(x, y, G + z, 1.4 + (0.5 if z == 2 else 0) + h(u0, d0, 97) * 0.3, WALL, 0)
     return t
 
 
-SEEDED = {11: 0, 23: 1, 0: 2, 5: 3, 17: 4, 29: 5}  # which hue of the paving a seed has
+def sward(seed=0, hue=1):
+    """The turf of a meadow, one of the greens of the TURF: it creeps over the flagstones, so the grid is seen in grass too, and its
+    rim is ragged where there is no more of it."""
+    t = Tile(seed)
+    t.floats = True  # (It lies in the stone's face.)
+    for x, y in np.ndindex(N, N):
+        deep = spread(x, y, seed, 6, 14) + 6 * patches(x, y, seed + 7, 4)
+        if deep < 0:
+            continue
+        e = edge(x, y)
+        tone = (0.8, 1.75)[e] if e < 2 else 1.3 + patches(x, y, seed + 3, 10) * 0.5
+        t.put(x, y, G - 1 - (e == 0), tone - 0.4 * (deep < 2 and e > 1), TURF[hue], 0)
+    return t
+
+
+def chip(seed=0):
+    """The corner that a flagstone has lost: the groove runs on into it."""
+    t = Tile(seed)
+    t.floats = True  # (It lies in the stone's face.)
+    for x, y in np.ndindex(7, 7):
+        if edge(x, y) and x + y < 6 + (x in (2, 3)):
+            t.put(x, y, G - 1, 1.1, PAVING[2], 0)
+    return t
 
 
 PLAIN = False  # a wall built for a doorway: whole top, no pillar, no weather on its faces
@@ -284,7 +309,7 @@ def wall(seed=0, fam=WALL, t=None):
                 along = (x if yface else y) + (BL // 2 if row % 2 else 0)
                 if z == H - 1:
                     e = edge(x, y)
-                    if e == 0 and h(seed, 5, 5) > -0.2:
+                    if e == 0:
                         continue
                     # The top is quiet; its edge over open ground is in the light, and draws the room.
                     rim = min([f(x, y) for k, f in SIDES.items() if CTX.side(k) != "wall"] or [99])
@@ -380,14 +405,14 @@ def weather(t, k, seed, damp):
     ks = sum(map(ord, k))
     r = lambda i: h(seed * 7 + i, ks, 96) + 0.5
     for i in range(2):  # rain streaks
-        if r(i) < 0.45:
+        if r(i) < 0.6:
             continue
-        u0 = 2 + int(r(10 + i) * 26)
-        w = 2 + int(r(20 + i) * 3)
-        length = 8 + int(r(30 + i) * 14)
-        for du in range(w):
-            for q in range(length - du * 2):
-                shade(t, skin(t, k, u0 + du, 27 - q), 0.42 + 0.55 * q / length)
+        u0 = 3 + int(r(10 + i) * 22)
+        length = 10 + int(r(30 + i) * 12)
+        for du in range(5):  # longest in the middle, and hardly seen where it ends
+            long_ = length * (0.4, 0.8, 1, 0.7, 0.3)[du]
+            for q in range(int(long_)):
+                shade(t, skin(t, k, u0 + du, 27 - q), 0.72 + 0.26 * q / long_)
     if damp > 0.35:  # lichen
         for i in range(1 + (r(40) > 0.5)):
             u0 = 4 + int(r(50 + i) * 24)
@@ -569,16 +594,15 @@ def stairs(seed=0):
     return t
 
 
-def water(seed=0, deep=False, frame=None):
+def water(seed=0, deep=False):
     """A quiet bed and see-through water over it; toward a shore it is shallow, in broad steps, and pale at the brink."""
-    frame = FRAME if frame is None else frame
     t = Tile(seed)
     top = G - 2
     bed = G - 11 if deep else G - 6
     for x in range(N):
         for y in range(N):
-            shore = near(x, y, ("floor", "wall", "grass"))
-            step = 0 if shore == 99 else max(0, 3 - (shore + int((h(x // 5 + seed, y // 5, 52) + 0.5) * 3)) // 4)
+            brink = shore(x, y)
+            step = 0 if brink == 99 else max(0, 3 - (brink + int((h(x // 5 + seed, y // 5, 52) + 0.5) * 3)) // 4)
             for z in range(0, bed + step + 1):
                 t.put(
                     x,
@@ -588,13 +612,9 @@ def water(seed=0, deep=False, frame=None):
                     "loam" if step else STONE,
                     0,
                 )
-            row = (y + 3 * seed) % 16
-            start = (y // 16) * 11 + seed * 5 + frame // 2 * 2
-            wave = row in (5, 6) and (x + start + (row == 6) * 2) % 32 < (11 if row == 5 else 7)
             for z in range(bed + step + 1, top + 1):
-                foam = z == top and shore == 0 and h(x // 4 + seed + beat(8), y // 4, 53) > -0.25
-                v = (1.35 if deep else 2.0) + step * 0.35 + (0.6 if wave and z == top else 0)
-                t.put(x, y, z, 3.6 if foam else v, "pool", 0)
+                foam = z == top and brink == 0 and h(x // 4 + seed + beat(8), y // 4, 53) > -0.25
+                t.put(x, y, z, 3.6 if foam else (1.35 if deep else 2.0) + step * 0.35, "pool", 0)
                 t.wet[x, y, z] = not foam
     if not deep and seed % 4 == 3:
         for i in range(3):
@@ -612,14 +632,32 @@ def water(seed=0, deep=False, frame=None):
     return t
 
 
-def spread(x, y, seed, bays=2.5):
-    """How deep a place lies in what is spilled or burned on a floor, less than 0 outside of it: it has a round rim with bays in
-    it, and runs on to every side where there is more of it."""
+def glint(seed=0):
+    """Light on water: now and then a few short lines that lie across the view grow, part and are gone. They lie in the water's face."""
+    t = Tile(seed)
+    t.floats = True
+    lines = (((15, 15, 6), (20, 13, 3)), ((12, 18, 5), (9, 12, 2)), ((18, 19, 7),))[seed]
+    for i, (cx, cy, long_) in enumerate(lines):
+        now = FRAME // 2 - 2 * i
+        if not 0 <= now < 7:
+            continue
+        reach = long_ * (0.35, 0.7, 1, 1, 1, 1, 1)[now]
+        gap = (-1, -1, -1, -1, 0.35, 0.65, 0.9)[now] * long_
+        for k in range(-long_, long_ + 1):
+            if gap <= abs(k) <= reach:
+                for x in (cx + k, cx + k + 1):
+                    t.put(x, cy - k, G - 2, 2.9 if abs(k) < reach - 1 else 2.2, "pool", 0)
+                    t.wet[x, cy - k, G - 2] = True
+    return t
+
+
+def spread(x, y, seed, bays=2.5, R=25):
+    """How deep a place lies in what is spilled, burned or grown on a floor, less than 0 outside of it: it has a round rim with bays
+    in it, and runs on to every side where there is more of it."""
     sides = {k: f(x, y) for k, f in SIDES.items() if not goes(k)}
     bay = lambda k, u: bays * math.sin(math.pi * (u + 0.5) / N) * (h(u // 5, seed, sum(map(ord, k))) + 0.5)
     to = lambda axis, u: min([d - 2.5 - bay(k, u) for k, d in sides.items() if axis in k] or [99])
     a, b = to("x", y), to("y", x)
-    R = 25
     return min(a, b) if a >= R or b >= R else R - math.hypot(R - a, R - b)
 
 
@@ -633,27 +671,19 @@ def puddle(seed=0):
             if deep < 0:
                 continue
             ring = drop is not None and abs(math.hypot(x - 15.5, y - 15.5) - 1.5 - drop * 1.7) < 0.75 and deep > 1
-            glint = (y + 5 * seed) % 13 == 6 and (x + y // 13 * 9 + FRAME // 8) % 24 < 7 and deep > 4
-            t.put(
-                x,
-                y,
-                G,
-                3.4 if ring else 3.0 if glint else 1.25 if deep < 1.5 else 1.75 + min(deep, 6) * 0.05,
-                "pool",
-                0,
-            )
+            t.put(x, y, G, 3.4 if ring else 1.25 if deep < 1.5 else 1.75 + min(deep, 6) * 0.05, "pool", 0)
             t.wet[x, y, G] = True
     return t
 
 
-def weed(seed=0):
+def weed(kind=0, seed=0):
     """What lives on the bed of deep water, seen through it: ribbons of weed that sway, a coral that branches with a light at every
     tip, domes that breathe, or a stand of tubes. Pale and cold, as what never saw the sun. It moves slowly, with FRAME."""
     t = Tile(seed)
     Z = G - 10  # the bed
     r = lambda k: h(seed * 7 + k, 29, 41) + 0.5
-    if seed in (0, 1):  # weed, in clumps
-        clumps = ((10, 12, 5), (22, 22, 4), (24, 8, 2)) if seed == 0 else ((21, 12, 5), (9, 23, 4))
+    if kind == 0:  # weed, in clumps
+        clumps = (((10, 12, 5), (22, 22, 4), (24, 8, 2)), ((21, 12, 5), (9, 23, 4)))[seed]
         for c, (cx, cy, many) in enumerate(clumps):
             for i in range(many):
                 x, y = cx + (0, 3, -3, 1, -1)[i], cy + (0, 1, -1, -4, 4)[i]
@@ -665,11 +695,12 @@ def weed(seed=0):
                         t.put(x + sway + a, y - sway, Z + z, 1.2 + 2.0 * z / 7 + 0.3 * a, fam, 0)
                     if z % 3 == 1:
                         t.put(x + sway + (2 if i % 2 else -1), y - sway, Z + z + 1, 1.8 + 1.6 * z / 7, fam, 0)
-    elif seed in (2, 3):  # a coral
-        fam = "rust" if seed == 2 else "plum"
-        for i, (x, y, k) in enumerate(((12, 13, 1.0), (22, 21, 0.7), (9, 24, 0.5))):
-            for q in range(5):
-                a = q * 2 * math.pi / 5 + i
+    elif kind in (1, 2):  # a coral
+        fam = "rust" if kind == 1 else "plum"
+        stems = (((12, 13, 1.0), (22, 21, 0.7), (9, 24, 0.5)), ((20, 18, 1.15), (9, 9, 0.6)))[seed]
+        for i, (x, y, k) in enumerate(stems):
+            for q in range(5 + seed * (i == 0)):
+                a = q * 2 * math.pi / (5 + seed * (i == 0)) + i
                 last = (x, y, Z - G)
                 for s in range(1, 5):
                     to = (
@@ -689,15 +720,19 @@ def weed(seed=0):
                     0,
                     True,
                 )
-    elif seed == 4:  # domes
-        for i, (x, y, w) in enumerate(((12, 14, 5.2), (23, 11, 3.0), (20, 24, 3.8), (6, 24, 2.2))):
+    elif kind == 3:  # domes
+        domes = (
+            ((12, 14, 5.2), (23, 11, 3.0), (20, 24, 3.8), (6, 24, 2.2)),
+            ((21, 19, 4.6), (10, 22, 3.4), (13, 9, 2.4)),
+        )[seed]
+        for i, (x, y, w) in enumerate(domes):
             dome(t, x, y, Z - G, w, int(w) + (beat(4, 4 * i) == 1), 1.1, "teal", light=1.7)
             for a, b in ((0, 0), (2, 1), (-1, 2), (1, -2)):
                 if w > 3:
                     top = np.flatnonzero(t.occ[x + a, y + b, :G])
                     t.put(x + a, y + b, top.max(), 3.8, "teal", 0, True)
     else:  # tubes
-        for i in range(8):
+        for i in range(8 - 3 * seed):
             x, y = 9 + int(r(i) * 14), 9 + int(r(30 + i) * 14)
             top = 3 + int(r(50 + i) * 6)
             t.box((x, x + 1), (y, y + 1), (Z - G, Z - G + top), lambda x, y, z: 1.0 + (z - Z + G) * 0.25, "plum")
@@ -1298,7 +1333,6 @@ def chair(seed=0, low=False):
     return t
 
 
-MOSSY = set()
 FRAME = 0  # the room's tick, 0..15: everything that moves is built for it, and after sixteen all is as it was
 
 
@@ -1336,32 +1370,6 @@ def wind(x, y, k=1.0):
 
 
 ACROSS = -math.pi / 4  # the way that runs across the view: what bends this way shows its bend
-
-
-def blade(t, x, y, hgt, reach, ang, tone, fam="moss", light=1.9, wide=1):
-    """A blade of grass: straight at first, then it bends over, the more the taller it is, and the tip of a tall one hangs. `wide`
-    voxels across and one at its tip. Each step shares a face with the last. It leans more while the gust is on it."""
-    reach += wind(x, y, 0.13 * hgt) * (hgt > 5)
-    c, s = math.cos(ang), math.sin(ang)
-    px, py = x, y
-    pts = [(reach * (z / (hgt - 1)) ** 2.6, z) for z in range(hgt)] + (
-        [(reach + 1, hgt - 1), (reach + 2, hgt - 2)] if hgt > 7 else []
-    )
-
-    def dot(z, v, i):
-        for k in range(wide if i < len(pts) * 0.7 else 1):
-            t.put(px, py + k, G + z, v + 0.35 * k, fam, 0)
-
-    for i, (o, z) in enumerate(pts):
-        nx, ny = int(round(x + c * o)), int(round(y + s * o))
-        v = tone + light * (i / len(pts)) ** 1.2
-        while (px, py) != (nx, ny):
-            if abs(nx - px) >= abs(ny - py):
-                px += 1 if nx > px else -1
-            else:
-                py += 1 if ny > py else -1
-            dot(z, v, i)
-        dot(z, v, i)
 
 
 def leafed(t, x0, y0, z0, ang, n, wide, rise, fall, fam, lo=0.9, hi=3.0, rib=0.6, peak=0.55, fold=0.35):
@@ -1480,65 +1488,61 @@ def dome(t, cx, cy, z0, r, hgt, tone, fam, glow=False, light=1.0, cut=lambda x, 
                 t.put(x, y, G + z0 + z, tn, fm, 0.05, glow)
 
 
+# The tufts of a tile of grass: where, how wide and how high. A thin meadow, a middling and a thick one, and five tiles of each (a tile has
+# four beside it): every one is another gesture (one tall tuft, two of a height, a gap), or a meadow would stand in rows.
+MEADOW = (
+    ((21, 12, 3.4, 7), (14, 9, 2.4, 4), (9, 24, 2.8, 5)),
+    ((10, 25, 3.0, 6), (16, 22, 2.4, 4), (26, 15, 2.6, 4)),
+    ((26, 22, 2.6, 5), (21, 25, 3.4, 7), (11, 13, 2.8, 4)),
+    ((13, 18, 4.0, 7), (24, 9, 2.4, 4)),
+    ((25, 10, 2.8, 5), (10, 21, 3.4, 6), (15, 26, 2.4, 4), (21, 19, 2.2, 3)),
+    ((21, 21, 6.0, 10), (8, 12, 4.0, 6), (24, 7, 3.2, 5), (9, 24, 3.0, 5)),
+    ((12, 21, 6.0, 9), (25, 12, 4.6, 8), (25, 26, 3.4, 6), (13, 8, 2.8, 4)),
+    ((17, 13, 5.6, 8), (25, 24, 5.0, 9), (9, 25, 4.0, 6)),
+    ((14, 16, 6.4, 10), (24, 23, 4.0, 7), (26, 9, 2.8, 5)),
+    ((23, 15, 5.4, 9), (17, 25, 4.6, 8), (9, 9, 3.2, 5), (7, 19, 2.8, 5)),
+    ((20, 19, 9.2, 13), (8, 25, 4.8, 8), (25, 7, 4.2, 7), (7, 10, 3.6, 5)),
+    ((23, 22, 7.5, 14), (11, 13, 6.8, 9), (24, 8, 4.2, 7), (9, 25, 4.4, 7)),
+    ((14, 20, 8.8, 12), (25, 12, 6.2, 10), (26, 26, 3.8, 7), (8, 8, 3.6, 5)),
+    ((17, 23, 7.4, 13), (22, 11, 7.2, 11), (8, 13, 4.8, 7), (28, 23, 3.0, 6)),
+    ((18, 16, 8.8, 12), (26, 25, 5.0, 10), (9, 26, 4.8, 8), (26, 6, 3.2, 5)),
+)
+
+
 def grass(seed=0, low=False):
-    """Tall grass in a few tufts of unequal size, with the ground bare between them and along the seams. No stalk is higher than it
-    stands from the two far sides of its tile: so it never hides the seam behind it, and one can count the tiles in a meadow. The
-    gust crosses it with FRAME. Trodden it is low and pale, so that whoever stands in it shows."""
+    """Tall grass, or `low` where it is trodden, with the turf bare between its tufts and along the seams. No blade is higher than it
+    stands from the two far sides of its tile: so it never hides the seam behind it, and one can count the tiles in a meadow."""
     t = Tile(seed)
-    way = {0: 0, 11: 1, 23: 2}[seed]
-    tufts = (
-        ((20, 19, 5.6, 11), (10, 23, 3.0, 6), (24, 9, 2.4, 4)),
-        ((21, 22, 5.0, 12), (12, 13, 3.8, 6), (25, 11, 2.0, 3)),
-        ((16, 21, 5.4, 11), (24, 12, 3.4, 7), (9, 10, 2.0, 3)),
-    )[way]
-    for i, (cx, cy, r, hgt) in enumerate(tufts):
-        q = lambda k: h(i * 5 + seed, i + 1, 20 + k) + 0.5
-        lean = 0 if low else int(round(wind(cx, cy, 1.4)))
-        tuft(
-            t,
-            cx,
-            cy,
-            r,
-            max(2, hgt // 3) if low else hgt,
-            "moss",
-            1.9 if low else 0.6,
-            2.7 if low else 2.6 + q(5) * 0.5,
-            seed + i,
-            lean,
-            2 if low else 3,
-        )
-        if low or i:
-            continue
-        for dx, dy, up in ((0, 0, 5), (3, -2, 4), (-2, 3, 3)):  # seed heads stand over a tuft, two or three together
-            for z in range(int(hgt * 0.6), hgt + up):
-                for a in (0, 1) if z >= hgt + up - 3 else (0,):
-                    t.put(
-                        cx + dx + a + (lean if z > hgt else 0),
-                        cy + dy,
-                        G + z,
-                        2.9 if a else 2.4 if z < hgt + up - 4 else 3.3,
-                        "marsh",
-                        0,
-                    )
+    for i, one in enumerate(MEADOW[seed]):
+        tuft(t, *one, seed + i, low)
     for x, y, z in np.argwhere(t.occ):
-        if z - G >= min(x, y) - 2 or max(x, y) > N - 4:
+        if z - G >= min(x, y) - 2 or max(x, y) > N - 3:
             t.cut(x, y, z)
     return t
 
 
+# Where flowers stand in a tile and how high: three tiles of pale stars, three of bells.
+FLOWERS = (
+    ((9, 17, 5), (15, 27, 7), (26, 16, 6), (18, 8, 5)),
+    ((22, 23, 7), (27, 19, 4), (11, 12, 6)),
+    ((12, 24, 6), (8, 19, 4), (16, 20, 8), (25, 9, 5)),
+    ((24, 24, 7), (7, 9, 4), (13, 20, 9)),
+    ((17, 15, 9), (21, 19, 6)),
+    ((10, 25, 8), (24, 11, 9), (27, 15, 5)),
+)
+
+
 def flowers(seed=0):
-    """Where a meadow is in flower: a few pale stars on thin stalks, or one spike of bells."""
+    """Where a meadow is in flower: a few pale stars on thin stalks, or spikes of bells."""
     t = Tile(seed)
-    for x, y, z in (
-        ((9, 17, 5), (15, 27, 7), (26, 16, 6), (18, 8, 5)) if seed == 0 else ((24, 24, 7), (7, 9, 4), (13, 20, 9))
-    ):
+    bells = seed > 2
+    for x, y, z in FLOWERS[seed]:
         for k in range(z):
             t.put(x, y, G + k, 1.4 + k * 0.1, "moss", 0)
-        for a, b in ((0, 0), (1, 0), (-1, 0), (0, 1), (0, -1)):
-            t.put(
-                x + a, y + b, G + z, 3.4 if a or b else 3.6, ("bone" if seed == 0 else "plum") if a or b else "gold", 0
-            )
-        if seed and z > 6:
+        for a, b in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+            t.put(x + a, y + b, G + z, 3.4, "plum" if bells else "bone", 0)
+        t.put(x, y, G + z, 3.6, "gold", 0)
+        if bells and z > 6:
             for k in range(2, z - 1, 2):
                 t.put(x + 1 - k % 4, y + 1, G + k + 1, 2.4 + k * 0.15, "plum", 0)
     return t
@@ -2455,13 +2459,14 @@ TILES = {
     "stairs": stairs,
     "water": water,
     "deep": lambda s=0: water(s, True),
+    "chip": chip,
     "chasm": chasm,
     "mist": mist,
     "bridge": bridge,
     "stones": stones,
     "puddle": puddle,
-    "weed": weed,
-    "sward": lambda s=0: floor(s, carpet=1),
+    "glint": glint,
+    "sward": sward,
     "torch": torch,
     "lowtorch": low_torch,
     "door": door,
@@ -2509,7 +2514,8 @@ TILES = {
     **{made[1]: shed(herb) for herb, made in HERBS.items()},
 }
 TILES = {name: seated(living(name, build)) for name, build in TILES.items()}
-SLOW, DRIFT = 64, 32  # ticks: the round of drops that fall, and of what flies about a torch
+SLOW, DRIFT = 64, 32  # ticks: the round of drops that fall and of light on water, and of what flies about a torch
+WEEDS = 5  # how many kinds live on the bed of deep water, of two models each
 JOINED = {
     "table": 1,
     "chair": 1,
@@ -2525,8 +2531,7 @@ MANY = {
     "bones": 3,
     "rubble": 2,
     "laid": 3,
-    "weed": 6,
-    "flowers": 2,
+    "glint": 3,
     "mist": 3,
     "scorch": 2,
 }  # how many there are of the others, if they vary
