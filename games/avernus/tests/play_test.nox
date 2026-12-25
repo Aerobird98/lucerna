@@ -452,6 +452,25 @@ fun testTheFrightenedFlinchAndAnEelGoesUnder() {
   assert(actions.Dive()->perform(game, eel).ok and eel.submerged, "the eel stays up");
 }
 
+// How near the hero is goes by the way of each creature, though that is worked
+// out only where the hero may be near enough.
+fun testTheHeroIsNearByTheWayOfACreature() {
+  for seed in range(1, 5) {
+    var game = play.unwatched(seed, nil);
+    var hero = game.hero;
+    for breed in ["goblin", "rat", "bat", "eel"] {
+      var one = scene.put(game, breed, hero.x, hero.y);
+      for at in level.around(hero.x, hero.y, 9) {
+        one.x = at[0];
+        one.y = at[1];
+        var way = game->toHero(one)->get(one.x, one.y);
+        if way == nil { continue; }  // Outside.
+        for far in [1, 5, 9] { assert(one->within(game, hero, far) == (way <= far), "%(breed), seed %(seed), %(at): %(way) steps, not within %(far)"); }
+      }
+    }
+  }
+}
+
 // A monster sees another as it sees any cell: with its eyes open and
 // nothing between them.
 fun testAMonsterSeesAnotherWithItsOwnEyes() {

@@ -6,7 +6,8 @@ What changed up to 0.199.0 is in [Lucerna's changelog](../../CHANGELOG.md).
 
 ## 0.224.0 (2026-12-25)
 
-- In the voxel view a step shows sooner: nine in ten take three quarters of the time they took, and the slowest five eighths.
+- In the voxel view a step shows sooner: it takes two thirds of the time it took, and the slowest three fifths.
+- A turn takes less time on a level full of creatures: only those near enough to hear or reach the hero look for the way there.
 
 ## 0.223.0 (2026-12-25)
 
