@@ -62,8 +62,12 @@ fun downhill(game, actor, distances, enemy) {
 
 // Brogue's safety map: distances from what to run from, times -1.2,
 // scanned again, so that running down it leads to open space, not into a
-// corner.
-fun safety(cost, distances) { return rl.dijkstra(cost, distances->copy()->times(rules.monsters.safety)); }
+// corner, and from the middle of it (a cloud, a meadow on fire) out of it.
+fun safety(cost, distances) {
+  var goals = distances->copy()->times(rules.monsters.safety);
+  goals->fill(math.inf, goals, 0);
+  return rl.dijkstra(cost, goals);
+}
 
 // Whether any of the enemies is faster than the actor: running away from
 // it is no use.

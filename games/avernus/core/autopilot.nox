@@ -150,21 +150,24 @@ fun finds(game) {
   return found;
 }
 
-// A step away from the gas and the fire that harm the hero, where it is
-// nearer to them than `apart` steps: as from an enemy (tactics.safety), for
-// they spread after it. Nil for none.
-fun away(game, apart) {
+// A step away from the gas and the fire that harm the hero, or will in so many
+// `turns` (terrain.harms), where it is nearer to them than `apart` steps: as
+// from an enemy (tactics.safety), for they spread after it. Nil for none.
+fun away(game, apart, turns) {
   var hero = game.hero;
-  var way = game.level->knownWay(hero);
-  var from = rl.dijkstra(way, terrain.harms(game.level, hero));
+  var map = game.level;
+  var from = [];
+  for what, cells in terrain.harms(map, hero, turns) { from ..= cells; }
+  if #from == 0 { return nil; }
+  from = rl.dijkstra(map->knownWay(hero), from);
   if from->get(hero.x, hero.y) >= apart { return nil; }
-  var step = tactics.downhill(game, hero, tactics.safety(way, from), nil);
+  var step = tactics.downhill(game, hero, tactics.safety(terrain.wary(map, hero, turns), from), nil);
   if step != nil { step.careful = true; }
   return step;
 }
 
-// Out of the gas or the fire it stands in.
-fun leave(auto, game, cost) { return if terrain.harmful(game.level, game.hero, game.hero.x, game.hero.y) { away(game, 1) } else { nil }; }
+// Out of the gas or the fire it stands in, or will by the next turn.
+fun leave(auto, game, cost) { return away(game, 1, 1); }
 
 // Explores, and only that: walks to the nearest cell not seen yet, again
 // and again, and stops at what it finds (finds, and whatever the game has
@@ -185,7 +188,7 @@ class Explore is Pilot {
     }
     self.known = found;
     // What is left beyond a trap or a pod is the player's to go for.
-    var step = explore(game, false, terrain.heedful(game, game.hero));
+    var step = explore(game, false, terrain.heedful(game, game.hero, false, rules.pilot.fire));
     if step == nil { game->say(if explore(game, false, game.level->knownWay(game.hero)) == nil { "message.pilot.explored" } else { "message.pilot.exploredSafe" }); }
     return step;
   }
@@ -662,8 +665,10 @@ fun heal(auto, game, cost) {
   return if pod == nil or game->actorAt(pod[0], pod[1]) != nil { nil } else { stepTo(hero, pod[0], pod[1]) };
 }
 
-// It rests well clear of gas and fire.
-fun rest(auto, game, cost) { return if unwell(auto, game.hero) { away(game, rules.pilot.clear) or actions.Rest() } else { nil }; }
+// Off the ground a fire will come to; to rest, well clear of it and of gas.
+fun clear(auto, game, cost) { return away(game, if unwell(auto, game.hero) { rules.pilot.clear } else { 1 }, rules.pilot.fire); }
+
+fun rest(auto, game, cost) { return if unwell(auto, game.hero) { actions.Rest() } else { nil }; }
 
 // Where one would let fire fly at to burn a gate down from where it
 // stands: a bolt at the gate itself, a potion at a cell beside it, far
@@ -749,6 +754,7 @@ def BEHAVIOURS = [
   "fleeing" = flee,
   "fighting" = fight,
   "going for bloodwort" = heal,
+  "keeping clear of the fire" = clear,
   "resting" = rest,
   "following" = follow,
   "striking one asleep" = ambush,
@@ -803,7 +809,7 @@ class Auto is Pilot {
       self.depth = game.level.depth;
       self.here = Here();
     }
-    var cost = terrain.wary(game.level, game.hero);
+    var cost = terrain.wary(game.level, game.hero, rules.pilot.fire);
     for doing, behave in BEHAVIOURS {
       var action = behave(self, game, cost);
       if action != nil {
