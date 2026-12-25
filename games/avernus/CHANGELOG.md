@@ -4,6 +4,10 @@ What changed in Avernus in each version of Lucerna, newest first.
 The game has the engine's version ([CONTRIBUTING.md](../../CONTRIBUTING.md#version-numbers)).
 What changed up to 0.199.0 is in [Lucerna's changelog](../../CHANGELOG.md).
 
+## 0.224.0 (2026-12-25)
+
+- In the voxel view a step shows sooner: nine in ten take three quarters of the time they took, and the slowest five eighths.
+
 ## 0.223.0 (2026-12-25)
 
 - The stepping stones over deep water and the bridges over a chasm lead across: they went slantwise, so that hardly any could be walked.

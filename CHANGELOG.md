@@ -5,6 +5,13 @@ A version is the one in `project()` of `CMakeLists.txt`; what its three numbers 
 Every commit that changes the version adds its entry here.
 What changed in Avernus after 0.199.0 is in [its own changelog](games/avernus/CHANGELOG.md); up to 0.199.0 it is here.
 
+## 0.224.0 (2026-12-25)
+
+- The voxel view is painted by all cores of the processor: what takes longest takes less than half the time.
+- `f->fill(values, other)` sets a field by a map of numbers, in one pass where each number took one.
+- `f->cells()` lists the cells of a field that are not 0, and `f->changed(before, reach)` all that are within reach of a change.
+- Inside: `LUCERNA_SANITIZE` names the sanitizers to build with, and the checks run the engine's tests with ThreadSanitizer.
+
 ## 0.223.0 (2026-12-25)
 
 - `f->count(x, y, reach, value)` is how many cells of a field hold a value around a cell.

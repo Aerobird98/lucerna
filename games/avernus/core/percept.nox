@@ -211,7 +211,9 @@ fun conditions(actor) {
 // The events are delivered at once: a listener hears each as it happens.
 class Percept {
   var world;  // What is known, for the outputs to read.
-  var tiles;  // The number in the world of each tile's key, by the tile.
+  var tiles;  // The number in the world of each tile's key, by the tile,
+  var solid;  // and 1 for each of those that stop a look, and
+  var shut;   // of those that are in the way.
   var marks;  // What the world was last made of: see stale.
   var sight;  // The game's field of what is in sight that the world's is a copy of.
   var route;  // The way last found: see way.
@@ -221,8 +223,14 @@ class Percept {
   fun init(self, width, height) {
     self.world = world.World(width, height);
     self.tiles = [=];
+    self.solid = [=];
+    self.shut = [=];
     self.route = [at = nil, path = nil];
-    for kind, tile in level.TILES { self.tiles[kind] = self.world->number(tile.key); }
+    for kind, tile in level.TILES {
+      self.tiles[kind] = self.world->number(tile.key);
+      if level.opaque(kind) { self.solid[kind] = 1; }
+      if level.solid(kind) or level.blocked(kind) { self.shut[kind] = 1; }
+    }
   }
 
   // An item as the hero knows it: by what it seems made of, and by the
@@ -411,12 +419,9 @@ class Percept {
     var tile = w->layer("tile");
     var solid = w->layer("solid");
     var shut = w->layer("shut");
-    // (Tile by tile: there are far fewer of them than of cells.)
-    for kind, number in self.tiles {
-      tile->fill(number, map.tiles, kind);
-      if level.opaque(kind) { solid->fill(1, map.tiles, kind); }
-      if level.solid(kind) or level.blocked(kind) { shut->fill(1, map.tiles, kind); }
-    }
+    tile->fill(self.tiles, map.tiles);
+    solid->fill(self.solid, map.tiles);
+    shut->fill(self.shut, map.tiles);
     for at in map.tiles->cells(level.OPEN_DOOR) {
       var known = shown(game, at[0], at[1]);
       tile->set(at[0], at[1], self.tiles[known]);

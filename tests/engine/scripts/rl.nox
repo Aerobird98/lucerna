@@ -35,8 +35,19 @@ assert(#marked->cells(3) == #walls and marked->get(1, 1) == 0);
 marked->fill(4, marked, 3);
 marked->fill(5, rl.field(2, 1), 0);  // Outside the other: nothing.
 assert(#marked->cells(4) == #walls - 2 and #marked->cells(5) == 2);
+// By a map: what it has no number for stays.
+marked->fill([(0) = 7, (1) = 8, (2) = 9], opaque);
+assert(#marked->cells(7) == 45 - #walls and #marked->cells(8) == #walls);
+marked->fill([(8) = 7], marked);
+assert(#marked->cells(7) == 45);
+try { marked->fill([(7) = "x"], marked); assert(false); } else e { assert(e.kind == "argument"); }
+try { marked->fill([(7) = 1]); assert(false); } else e { assert(e.kind == "argument"); }
 marked->fill(6);
 assert(#marked->cells(6) == 45);
+// With no value: whatever is not 0.
+marked->fill(0, opaque, 0);
+marked->set(1, 1, -2);
+assert(#marked->cells() == #walls + 1 and #marked->cells(0) == 45 - #walls - 1);
 // How many hold a value around a cell: none beyond the edge, whatever the reach.
 assert(opaque->count(1, 1, 1, 1) == 5 and opaque->count(0, 0, 1, 1) == 3 and opaque->count(4, 2, 0, 1) == 1);
 assert(opaque->count(4, 2, 9, 1) == #walls and opaque->count(2147483647, 2, 2147483647, 1) == #walls);
@@ -64,6 +75,9 @@ assert(away->times(-1.5) == away and away->get(1, 3) == -9 and away->get(0, 0) =
 var kept = away->copy();
 kept->set(3, 1, 7);
 assert(#away->changed(away->copy()) == 0 and #away->changed(kept) == 1 and away->changed(kept)[0][0] == 3);
+// And what is within a reach of a change, each cell once.
+kept->set(4, 1, 7);
+assert(#away->changed(kept, 1) == 12 and away->changed(kept, 1)[0][0] == 2 and #away->changed(kept, 9) == 45);
 try { away->changed(rl.field(2, 2)); assert(false); } else e { assert(e.kind == "argument"); }
 step = rl.downhill(rl.dijkstra(cost, away), 6, 1);
 assert(step[0] == 5);

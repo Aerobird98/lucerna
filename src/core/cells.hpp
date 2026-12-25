@@ -3,6 +3,7 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <optional>
 #include <span>
 #include <vector>
 
@@ -33,25 +34,23 @@ class Cells {
     std::span<Value> all() { return values_; }
     std::span<const Value> all() const { return values_; }
     void fill(Value value) { std::fill(values_.begin(), values_.end(), value); }
-    // Only the cells where another map, or this one, holds [held].
-    void fill(Value value, const Cells &other, Value held) {
+    // Every cell gets what becomes(value) gives for the value in another map,
+    // or in this one, if it gives any.
+    template <typename Becomes>
+    void fill(const Cells &other, Becomes becomes) {
         for (int y = 0; y < std::min(height_, other.height_); y++) {
             for (int x = 0; x < std::min(width_, other.width_); x++) {
-                if (other.at(x, y) == held) at(x, y) = value;
+                if (std::optional<Value> value = becomes(other.at(x, y))) at(x, y) = *value;
             }
         }
     }
-    // How many cells hold [held] within [reach] of one, itself among them;
-    // what is outside the map holds nothing. (Wide numbers, so that no
-    // reach is too much for them.)
-    int count(Point at, long long reach, Value held) const {
-        int found = 0;
+    // The cells of the map within [reach] of one, itself among them: visit(it),
+    // what it holds. (Wide numbers, so that no reach is too much for them.)
+    template <typename Visit>
+    void about(Point at, long long reach, Visit visit) {
         for (long long y = std::max(0LL, at.y - reach); y <= std::min(height_ - 1LL, at.y + reach); y++) {
-            for (long long x = std::max(0LL, at.x - reach); x <= std::min(width_ - 1LL, at.x + reach); x++) {
-                if (values_[static_cast<std::size_t>(y * width_ + x)] == held) found++;
-            }
+            for (long long x = std::max(0LL, at.x - reach); x <= std::min(width_ - 1LL, at.x + reach); x++) visit(values_[static_cast<std::size_t>(y * width_ + x)]);
         }
-        return found;
     }
 
    private:
