@@ -1678,6 +1678,90 @@ static void testVoxels(const fs::path &folder) {
         }
     }
     CHECK(found > 20 && !scene.reaches(200, 0) && !scene.shown(200, 0) && !scene.under(20, 0));
+
+    // What shows in a cell of the grid is what the picture there is not the same
+    // without, first that of which the most does. (There can be the shade at the
+    // rims of a thing too, where nothing else is.) Glass is seen through.
+    scene.light = {0, 0};
+    scene.models.push_back(Model::pane());
+    std::vector<std::uint32_t> tall;
+    for (std::uint32_t i = 0; i < 40 * 16; i++) tall.push_back(i % 4 | (i / 4 % 4) << 8 | (i / 16) << 16);
+    std::optional<Model> post = Model::read(file(kCellVoxels, tall, 1), error);
+    CHECK(post.has_value());
+    if (!post) return;
+    scene.models.push_back(*post);
+    int several = 0;
+    for (int scale : {1, 2}) {
+        scene.zoom = 8 * scale;
+        scene.things = {{3, 2, 3, -12}, {3, 1, 3, -12}, {4, 2, 3, 1}, {0, 2, 3, 0, 1}, {1, 2, 3, 9, 5, 0, Look::kLit, 0, 3, -4}, {2, 3, 2, 0, 6}, {1, 1, 2, 14}, {5, 2, 3, 0}};
+        scene.changes++;
+        painter.paint(scene, 160, 80, scale, 0);
+        const std::vector<std::uint32_t> whole = painter.picture().pixels();
+        std::vector<std::vector<std::uint32_t>> without;
+        for (std::size_t i = 0; i < scene.things.size(); i++) {
+            Scene less = scene;
+            less.things.erase(less.things.begin() + static_cast<std::ptrdiff_t>(i));
+            Painter fresh;
+            fresh.paint(less, 160, 80, scale, 0);
+            without.push_back(fresh.picture().pixels());
+        }
+        for (int cell = 0; cell < 200; cell++) {
+            const std::vector<int> seen = scene.seen(cell % 20, cell / 20);
+            several += seen.size() > 1;
+            std::vector<int> lacks;
+            for (int i = 0; i < static_cast<int>(without.size()); i++) {
+                const std::vector<std::uint32_t> &less = without[static_cast<std::size_t>(i)];
+                int other = 0;
+                int alone = 0;
+                for (int dot = 0; dot < 64; dot++) {
+                    auto at = static_cast<std::size_t>((cell / 20 * 8 + dot / 8) * 160 + cell % 20 * 8 + dot % 8);
+                    other += whole[at] != less[at];
+                    alone += whole[at] != less[at] && less[at] == 0;
+                }
+                bool shows = std::count(seen.begin(), seen.end(), i) == 1;
+                CHECK(shows ? other > 0 && i != 2 : alone <= 16 * scale || i == 2);
+                lacks.push_back(other);
+            }
+            // (A ground is not the same either where only its shade is another.)
+            for (std::size_t i = 1; i < seen.size(); i++) {
+                if (seen[i] > 2) CHECK(lacks[static_cast<std::size_t>(seen[i - 1])] + 8 * scale >= lacks[static_cast<std::size_t>(seen[i])]);
+            }
+        }
+    }
+    CHECK(several > 10 && scene.seen(20, 0).empty() && scene.seen(-1, 3).empty());
+    // What is nearer hides what is behind it, whichever was put first.
+    Point middle = *scene.shown(2, 3);
+    for (int upper : {0, 1}) {
+        scene.things = {{3, 2, 3, -12}, {3, 2, 3, -12}};
+        scene.things[static_cast<std::size_t>(upper)].z = -4;
+        CHECK(scene.seen(middle.x, middle.y) == std::vector<int>{upper});
+    }
+
+    // Whatever stands about an edge of the picture, high up or beside its cell,
+    // what shows of it is what a wider picture shows there. (Seen from here, the
+    // canvas goes on as far as it can beyond the picture.)
+    scene.zoom = 8;
+    scene.eyeY = 3.5;
+    auto framed = [&](int margin) {
+        scene.width = 20 + 2 * margin;
+        scene.height = 10 + 2 * margin;
+        painter.paint(scene, scene.width * 8, scene.height * 8, 1, 0);
+        std::vector<std::uint32_t> pixels = painter.picture().pixels();
+        std::vector<std::uint32_t> inside;
+        for (int y = 0; y < 80; y++) {
+            auto from = pixels.begin() + (y + margin * 8) * scene.width * 8 + margin * 8;
+            inside.insert(inside.end(), from, from + 160);
+        }
+        return inside;
+    };
+    for (int i = 0; i < 4 * 17 * 17; i++) {
+        int beside = i % 4 < 3 ? (i % 4 - 1) * kCellVoxels : 0;
+        scene.things = {{3, i / 4 % 17 - 6, i / 68 - 5, i % 4 < 3 ? 0 : kMostHigh}};
+        scene.things[0].dx = beside;
+        scene.things[0].dy = -beside;
+        scene.changes++;
+        CHECK(framed(0) == framed(4));
+    }
 }
 
 // A crew does each part once, however many there are, and as often as asked.

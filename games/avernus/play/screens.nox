@@ -64,9 +64,14 @@ fun watches() { return current->state().watching and (menu == nil or ended()); }
 fun onMap() { return menu == nil or aims() or watches(); }
 
 // The level is seen where nothing of the screen, as it was last drawn, stands
-// over it. The cell of it that a press on a cell of the screen is for, or nil;
-// and whether one of its cells is seen.
-fun under(x, y) { return if onMap() and widgets.areaAt(x, y) == nil { views.now().onLevel(current->place(), x, y) } else { nil }; }
+// over it. The cells of it that show in a cell of the screen, that of which the
+// most does first; the one a press there is for, or nil; and whether one of the
+// level's cells is seen.
+fun shows(x, y) { return if onMap() and widgets.areaAt(x, y) == nil { views.now().onLevel(current->place(), x, y) } else { [] }; }
+fun under(x, y) {
+  var at = shows(x, y);
+  return if #at > 0 { at[0] } else { nil };
+}
 fun seen(x, y) {
   var at = views.now().shown(current->place(), x, y);
   return at != nil and widgets.areaAt(at[0], at[1]) == nil;
@@ -707,7 +712,20 @@ press = key;
 
 // The view of the level is moved by so many cells of the screen, or parts of
 // them.
-fun slide(dx, dy) { if onMap() { views.now().slide(current->place(), dx, dy); } }
+fun slide(dx, dy) { if onMap() { eye.slides(current->place(), views.now(), dx, dy); } }
+
+// The cell of the level a press is for as a step or a blow. A finger is not as
+// exact as a mouse: a foe beside the hero (Session.foes) is met by one that comes
+// down right beside where it shows, too. (To step there, one swipes.)
+fun meets(x, y) {
+  var foes = if layout.arranged().touch { current->foes() } else { [] };
+  for way in [[0, 0]] .. (for command, step in bindings.WAYS { step }) {
+    for cell in shows(x + way[0], y + way[1]) {
+      for one in foes { if one.x == cell.x and one.y == cell.y { return cell; } }
+    }
+  }
+  return under(x, y);
+}
 
 // The mouse plays as the keys do: a click on a button or a line of a
 // screen is its key; on the map, it does what the cell asks for
@@ -729,11 +747,13 @@ fun click(x, y, button) {
     if pressed != "none" { key(pressed); }
     return;
   }
-  var at = under(x, y);
   if menu != nil and not aims() {
     // Beside a screen, a click goes back.
     if not stays { key(widgets.DO .. "back"); }
-  } else if at != nil {
+    return;
+  }
+  var at = if aims() { under(x, y) } else { meets(x, y) };
+  if at != nil {
     if aims() { letGo(at.x, at.y); } else { pointing.go(current, at.x, at.y); }
   }
 }
@@ -752,14 +772,27 @@ fun hold(x, y) {
   }
 }
 
-// A swipe over the map is a step that way, as its key is: one of eight,
-// a slant only when it is nearly as far across as up or down.
+// A swipe over the map is a step that way as the level is seen: one of eight,
+// a slant only when it is nearly as far across as up or down; or the blow at a
+// foe beside the hero that it goes nearly the way of, by 30 degrees.
+def NEARLY = math.cos(math.pi / 6);
 fun drag(fromX, fromY, x, y) {
-  if menu != nil or current->state().watching or under(fromX, fromY) == nil { return; }
-  var dx = x - fromX;
-  var dy = y - fromY;
-  var across = if math.abs(dx) * 2 >= math.abs(dy) { math.sign(dx) } else { 0 };
-  var down = if math.abs(dy) * 2 >= math.abs(dx) { math.sign(dy) } else { 0 };
+  if menu != nil or current->state().watching or widgets.areaAt(fromX, fromY) != nil { return; }
+  var to = views.now().way(x - fromX, y - fromY);
+  var across = if math.abs(to[0]) * 2 >= math.abs(to[1]) { math.sign(to[0]) } else { 0 };
+  var down = if math.abs(to[1]) * 2 >= math.abs(to[0]) { math.sign(to[1]) } else { 0 };
+  var hero = current->place().facts.hero;
+  var least = NEARLY;
+  for one in current->foes() {
+    var dx = one.x - hero.x;
+    var dy = one.y - hero.y;
+    var near = (to[0] * dx + to[1] * dy) / math.sqrt((to[0] ** 2 + to[1] ** 2) * (dx ** 2 + dy ** 2));
+    if near > least {
+      least = near;
+      across = dx;
+      down = dy;
+    }
+  }
   for command, way in bindings.WAYS {
     if way[0] == across and way[1] == down {
       key(widgets.DO .. command);

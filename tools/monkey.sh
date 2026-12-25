@@ -21,7 +21,10 @@ while if [ "$end" -gt 0 ]; then [ "$(date +%s)" -lt "$end" ]; else [ "$runs" -lt
   if ! "$lucerna" "$game" --monkey "$seed" --frames "$frames" --store "$store" --screens "$out/seed-$seed.screens" > "$out/run.txt"; then
     failed=$((failed + 1))
     echo "monkey: seed $seed failed"
-    for proof in "$store"/.proofs/*.proof; do cp "$proof" "$out/proofs/seed-$seed.proof"; done
+    # (Where the engine crashed, the box is there still: the proof to be.)
+    for proof in "$store"/.proofs/*.proof "$store/.box"; do
+      [ ! -f "$proof" ] || cp "$proof" "$out/proofs/seed-$seed.proof"
+    done
   fi
   cat "$out/run.txt"
   # What each run showed (the screens it drew, as one number) goes in

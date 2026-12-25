@@ -4,6 +4,17 @@ What changed in Avernus in each version of Lucerna, newest first.
 The game has the engine's version ([CONTRIBUTING.md](../../CONTRIBUTING.md#version-numbers)).
 What changed up to 0.199.0 is in [Lucerna's changelog](../../CHANGELOG.md).
 
+## 0.228.0 (2026-12-25)
+
+- A press in the voxel view is for the creature, chest or door that shows there, where it was for the ground behind it and the hero stepped there.
+- A finger that comes down beside an enemy next to the hero strikes it, in both views, and so does a swipe nearly its way.
+- What is asked for before one can have seen what a blow did is no step to where the enemy was.
+- What is asked for while a blow is still seen waits for the hero's turn, and goes by who stands where then.
+- A swipe goes the way of the finger on the screen in the voxel view too, where it went by the level's own directions.
+- A swipe may begin where there is no level.
+- The picture of the voxel view stays still while the hero strikes, and blows in a row are one motion.
+- The help for a finger tells of swiping.
+
 ## 0.227.0 (2026-12-25)
 
 - A lake or a chasm takes the corridors it lies over, where every one of them was left in it as stepping stones or a bridge.

@@ -46,18 +46,7 @@ std::uint64_t mixed(std::uint64_t sum, std::uint64_t value) {
 // Two whole numbers as one.
 std::uint64_t paired(int one, int other) { return static_cast<std::uint64_t>(static_cast<std::uint32_t>(one)) << 32 | static_cast<std::uint32_t>(other); }
 
-// A voxel of a cell turned by so many quarters, from x to y; from 4 on it is
-// its mirror image that is turned, by 4 quarters less.
-Voxel turned(Voxel voxel, int turn) {
-    if (turn >= 4) std::swap(voxel.x, voxel.y);
-    for (int i = turn % 4; i > 0; i--) voxel = {static_cast<std::uint8_t>(kCellVoxels - 1 - voxel.y), voxel.x, voxel.z, voxel.color};
-    return voxel;
-}
-
 int brightness(int r, int g, int b) { return (r * 77 + g * 151 + b * 28) >> 8; }
-
-// Whether what is of a matter shows what is behind it.
-bool through(std::uint8_t matter) { return (matter & (kGlass | kCloud)) != 0; }
 
 // Where a number is of so many that go round, below 0 too.
 int around(int number, int many) { return ((number % many) + many) % many; }
@@ -268,13 +257,13 @@ std::pair<int, int> Painter::block(const Placed &thing) {
     return {nearest(thing.x, thing.dx), nearest(thing.y, thing.dy)};
 }
 
-// The light on every block that something lit in the picture stands on: the
-// level's, one of a cell, runs from the middle of one to the next in steps;
-// and less of it comes down where something stands about.
+// The light on every block that something lit stands on: the level's, one of a
+// cell, runs from the middle of one to the next in steps; and less of it comes
+// down where something stands about.
 void Painter::shade(const Scene &scene, const std::vector<Standing> &all) {
     shades_.clear();
     for (const Placed &thing : scene.things) {
-        if (thing.look == Look::kLit && scene.reaches(thing.x, thing.y)) shades_[block(thing)];
+        if (thing.look == Look::kLit) shades_[block(thing)];
     }
     if (shades_.empty()) return;
 

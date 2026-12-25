@@ -27,7 +27,8 @@ def DREAM = "#a45ad0";
 def LIFT = 8;  // How many voxels one who floats is above the ground.
 
 var made = [nil];  // What the level was last laid of (see draw),
-var laid = 0;      // and how many models that took.
+var laid = 0;      // how many models that took,
+var whose = [];    // and whose each of those after them is, nil for no one's.
 
 // A voxel is as many whole pixels as leave a dozen cells or so of the level
 // in sight across the picture, or as many more or fewer as the player chose
@@ -53,28 +54,29 @@ fun measure(width, height) {
 fun nearer(by) { settings.set("zoom", math.max(1, math.min(most, pixels() + by)) - suits); }
 
 // The place of the level it looks at: where the eye is (eye.nox), which goes
-// with the hero as it steps.
+// with the hero as it steps, and stays where it is while it strikes.
 fun centre(world) {
   var at = eye.at(world);
   if eye.away(world) { return at; }
-  var hero = poses.stands([kind = "hero", x = at.x, y = at.y]);
+  var hero = poses.walks([kind = "hero", x = at.x, y = at.y]);
   return [x = hero[0], y = hero[1]];
 }
-// The place as far from another as so many cells of the grid are, or parts of
-// them: the level lies aslant in it.
-fun beyond(at, dx, dy) { return [x = at.x + (2 * dy + dx) / wideness, y = at.y + (2 * dy - dx) / wideness]; }
-// What it shows is moved by so many.
-fun slide(world, dx, dy) {
-  var to = beyond(centre(world), -dx, -dy);
-  eye.moves(world, to.x, to.y);
-}
+// How far on the level it is so far over the grid, as in the tile view: the
+// level lies aslant in it.
+fun way(dx, dy) { return [(2 * dy + dx) / wideness, (2 * dy - dx) / wideness]; }
 
-// From the level to the screen and back, as in the tile view.
+// From the level to the screen and back, as in the tile view. What stands up
+// shows before the ground behind it: of the cells whose things or creatures show
+// in one of the grid's, that of which the most does is the first, and the one
+// whose ground is there the last. (The hero is in no one's way.)
 fun shown(world, x, y) { return voxel.shown(x, y); }
 fun onLevel(world, x, y) {
-  var at = voxel.under(x, y);
-  if at == nil or at[0] < 0 or at[1] < 0 or at[0] >= world.width or at[1] >= world.height { return nil; }
-  return [x = at[0], y = at[1]];
+  var at = for one in voxel.seen(x, y) { if one[2] < laid { [x = one[0], y = one[1]] } else { whose[one[2] - laid] } };
+  var ground = voxel.under(x, y);
+  if ground != nil { at->push([x = ground[0], y = ground[1]]); }
+  return for one in at {
+    if one != nil and one.kind != "hero" and one.x >= 0 and one.y >= 0 and one.x < world.width and one.y < world.height { [x = one.x, y = one.y] }
+  };
 }
 // A cell stands out in a colour.
 fun mark(world, x, y, color) { voxel.mark(x, y, color); }
@@ -164,8 +166,14 @@ fun lay(world) {
 // Whoever and whatever is on it, and what is in the air.
 fun stand(world) {
   voxel.clear(laid);
-  for one in world.things .. wounds.gone() { thing(world, one); }
+  whose = [];
+  var are = fun(one) { for #whose < voxel.count() - laid { whose->push(one); } };
+  for one in world.things .. wounds.gone() {
+    thing(world, one);
+    are(one);
+  }
   passing.put();
+  are(nil);
 }
 
 // Draws a world over the whole grid, so that what it looks at is in the middle
@@ -186,10 +194,11 @@ fun draw(world, left, top, width, height, time) {
   // (From the middle of the part to the middle of the picture.)
   var across = cols / 2 - left - width / 2;
   var down = rows / 2 - top - height / 2;
-  var middle = beyond(centre(world), across, down);
+  var middle = centre(world);
+  var off = way(across, down);
   // (The eye goes by two voxels at a time, which are whole pixels both ways.)
   var whole = fun(value) { return math.round(value * SPAN / 2) * 2 / SPAN; };
-  voxel.show(0, 0, cols, rows, whole(middle.x), whole(middle.y), wideness);
+  voxel.show(0, 0, cols, rows, whole(middle.x + off[0]), whole(middle.y + off[1]), wideness);
   var over = eye.at(world);
   var now = [world, world.changes, cols, rows, across, down, math.round(over.x), math.round(over.y), wideness, #wounds.gone(), passing.hiding()];
   var other = false;
@@ -201,4 +210,4 @@ fun draw(world, left, top, width, height, time) {
   if other or changed { stand(world); }
 }
 
-return [draw = draw, centre = centre, slide = slide, nearer = nearer, shown = shown, onLevel = onLevel, happens = happens.happens, mark = mark];
+return [draw = draw, centre = centre, way = way, nearer = nearer, shown = shown, onLevel = onLevel, happens = happens.happens, mark = mark];

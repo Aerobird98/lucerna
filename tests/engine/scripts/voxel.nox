@@ -45,13 +45,13 @@ fails(fun() { voxel.put(cube, 0, 0, 0, 0, "bright"); });
 fails(fun() { voxel.put(cube, 1 / 0, 0); });
 fails(fun() { voxel.light([red = 1]); });
 fails(fun() { voxel.mark(1, 1, nil); });
-for call in [voxel.shown, voxel.under] { fails(fun() { call(1 << 30, 0); }); }
+for call in [voxel.shown, voxel.under, voxel.seen] { fails(fun() { call(1 << 30, 0); }); }
 fails(fun() { voxel.cells(100); });
 fails(fun() { voxel.mark(0, 1 << 30, "#ff0000"); });
 for wide in [0, 0.0001, 100000, 0 / 0] { fails(fun() { voxel.show(0, 0, 20, 10, 5, 5, wide); }); }
 
 // Nothing shows anywhere until the picture does.
-assert(voxel.shown(5, 5) == nil and voxel.under(10, 5) == nil);
+assert(voxel.shown(5, 5) == nil and voxel.under(10, 5) == nil and #voxel.seen(10, 5) == 0);
 voxel.show(0, 0, 20, 10, 5, 5, 4);
 voxel.mark(5, 5, "#ff0000");
 // The eye's cell is in the middle; x goes right and down, y left and down.
@@ -64,6 +64,12 @@ for y in range(4, 7) {
     var at = voxel.shown(x, y);
     same(voxel.under(at[0], at[1]), [x, y]);
   }
+}
+// What shows there: the cell each model is on, or nearest to, and how many were
+// put before it.
+for one in [[10, 4, "5 5 0"], [12, 4, "6 5 4"], [11, 5, "6 6 3, 6 5 4"], [0, 0, ""], [20, 5, ""]] {
+  var seen = (for thing in voxel.seen(one[0], one[1]) { thing->join(" ") })->join(", ");
+  assert(seen == one[2], "%(one): %(seen)");
 }
 // Each cell of a level that can be in the picture, none far from it, and none
 // that is 0 in the field.

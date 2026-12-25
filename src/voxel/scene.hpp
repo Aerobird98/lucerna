@@ -81,6 +81,11 @@ class Scene {
     std::optional<Point> shown(int x, int y) const;
     std::optional<Point> under(int column, int row) const;
 
+    // What shows in a cell of the grid, as the places of it in `things`: first
+    // that of which the most does. What is seen through does not count, and
+    // what moves is taken as it is at first.
+    std::vector<int> seen(int column, int row) const;
+
     // Whether anything on a cell can be in the picture, however high it is, as
     // the eye is or once it has moved by a cell at the most, both ways.
     bool reaches(int x, int y) const;

@@ -24,6 +24,12 @@ fun moves(world, x, y, lent = false) {
     x = math.max(0, math.min(world.width - 1, x)), y = math.max(0, math.min(world.height - 1, y))
   ];
 }
+// What a view shows is moved by so many cells of the grid, or parts of them.
+fun slides(world, view, dx, dy) {
+  var from = view.centre(world);
+  var way = view.way(dx, dy);
+  moves(world, from.x - way[0], from.y - way[1]);
+}
 
 // A cursor on the level is followed, a cell a frame, until it is `seen` (a
 // fun(x, y), of a cell of the level), if need be to the very cell it is on;
@@ -39,4 +45,4 @@ fun follows(world, view, cursor, seen) {
   moves(world, step(from.x, cursor.x), step(from.y, cursor.y), true);
 }
 
-return [home = home, away = away, at = at, moves = moves, follows = follows];
+return [home = home, away = away, at = at, slides = slides, follows = follows];
