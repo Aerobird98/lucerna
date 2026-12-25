@@ -22,6 +22,7 @@ A click next to the hero steps in, into a chasm or deep water too.
 A finger's swipe over the map is a step that way, and a long press looks.
 
 A click on the level, the hero or a creature in the sidebar tells more of it, and one on the messages shows them all.
+While you aim or look around, one on a creature there puts the cursor on it.
 What stands around an open screen can be clicked too: the screen makes way for it.
 
 What the mouse drags is moved, as two fingers move it, until the hero goes on.

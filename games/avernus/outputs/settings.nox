@@ -2,18 +2,10 @@
 // of each choice by its name. Whoever has a choice to keep asks here, so
 // that none of them knows of files (the layout, the size of the cells,
 // the sounds, the language).
-//
-// The choices were once a file each (OLD): those are taken over the
-// first time, and removed.
 import store;
 import json;
 
 def FILE = "avernus.settings";
-// The files of before, by the name of the choice each held, and how
-// its text is read: the size was a number, the others their text.
-def OLD = [
-  layout = "avernus.layout", size = "avernus.size", sound = "avernus.sound", language = "avernus.language", music = "avernus.music"
-];
 
 var kept = nil;  // The choices, once read.
 
@@ -27,22 +19,9 @@ fun map(text) {
 
 fun write() { store.write(FILE, json.encode(kept)); }
 
-// The choices as they are kept: read once, from the file or, where there
-// is none yet, from the files of before.
+// The choices as they are kept: read once.
 fun all() {
-  if kept != nil { return kept; }
-  kept = map(store.read(FILE));
-  if kept != nil { return kept; }
-  kept = [=];
-  var found = false;
-  for name, file in OLD {
-    var text = store.read(file);
-    if text == nil { continue; }
-    found = true;
-    kept[name] = if name == "size" { num(text) } else { text };
-    store.remove(file);
-  }
-  if found { write(); }
+  if kept == nil { kept = map(store.read(FILE)) or [=]; }
   return kept;
 }
 
@@ -61,4 +40,4 @@ fun set(name, value) {
 // changed its files by hand (the tests).
 fun renew() { kept = nil; }
 
-return [FILE = FILE, OLD = OLD, get = get, set = set, renew = renew];
+return [FILE = FILE, get = get, set = set, renew = renew];

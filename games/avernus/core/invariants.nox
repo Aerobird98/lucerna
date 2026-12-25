@@ -17,8 +17,8 @@ fun faults(game) {
   if not hero->alive() and not game.over { found->push("the hero is dead and the game goes on"); }
   // Everyone alive stands on the level, where it may be: deep water takes
   // anyone (the hero wades in, others are hurled there, and all swim or
-  // drown), a chasm only one that floats; and no two on one cell (one
-  // under the water is not in the way).
+  // drown), a chasm only one that floats, and a door with someone in it is
+  // open; and no two on one cell (one under the water is not in the way).
   var at = [=];
   var actors = [hero] .. game.monsters;
   for actor in actors {
@@ -30,7 +30,7 @@ fun faults(game) {
       continue;
     }
     var tile = map->tile(actor.x, actor.y);
-    if not map->passable(actor.x, actor.y) and tile != level.DEEP and not (tile == level.CHASM and actor->floats()) {
+    if level.TILES[tile].opens != nil or (not map->passable(actor.x, actor.y) and tile != level.DEEP and not (tile == level.CHASM and actor->floats())) {
       found->push("%(name) stands where it cannot be (%(level.TILES[tile].key))");
     }
     if actor.submerged { continue; }
@@ -44,10 +44,12 @@ fun faults(game) {
     if listed[monster] != nil { found->push("%(called(monster)) is listed twice"); }
     listed[monster] = true;
   }
-  // Every item is in one place: on the floor of the level, or in one pack.
+  // Every item is in one place: on the floor of the level, in no shut
+  // door, or in one pack.
   var held = [=];
   for item in game.items {
-    if map->tile(item.x, item.y) == nil { found->push("%(item.key) lies off the level at %(item.x),%(item.y)"); }
+    var tile = map->tile(item.x, item.y);
+    if tile == nil { found->push("%(item.key) lies off the level at %(item.x),%(item.y)"); } else if level.TILES[tile].opens != nil { found->push("%(item.key) lies in a shut door at %(item.x),%(item.y)"); }
     if held[item] != nil { found->push("%(item.key) lies twice"); }
     held[item] = true;
   }

@@ -10,7 +10,7 @@
 # finds it (MSYS2 has mingw-w64-ucrt-x86_64-sdl3) and downloaded and built
 # otherwise.
 cmake_minimum_required(VERSION 3.24)
-project(lucerna VERSION 0.221.0 LANGUAGES C CXX)
+project(lucerna VERSION 0.226.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -42,13 +42,14 @@ if(NOT MSVC)
     add_compile_options(-ffp-contract=off)
 endif()
 
-# The engine and Nox built with AddressSanitizer and UndefinedBehaviorSanitizer
-# (GCC, Clang): memory used wrongly and undefined behaviour stop the run where
-# they happen, named. Slower; for the checks of every change.
-option(LUCERNA_SANITIZE "Build with AddressSanitizer and UndefinedBehaviorSanitizer" OFF)
+# The engine and Nox built with sanitizers (GCC, Clang): address,undefined
+# names memory used wrongly and undefined behaviour where they happen, thread
+# names memory that two threads use at once. Slower; for the checks of every
+# change.
+set(LUCERNA_SANITIZE "" CACHE STRING "Sanitizers to build with: address,undefined or thread")
 if(LUCERNA_SANITIZE)
-    add_compile_options(-fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer)
-    add_link_options(-fsanitize=address,undefined)
+    add_compile_options(-fsanitize=${LUCERNA_SANITIZE} -fno-sanitize-recover=all -fno-omit-frame-pointer)
+    add_link_options(-fsanitize=${LUCERNA_SANITIZE})
 endif()
 
 # The fuzzers of tests/fuzz (Clang only): the engine and Nox built for
@@ -70,15 +71,18 @@ endif()
 add_subdirectory(extern/nox EXCLUDE_FROM_ALL)
 
 # The core: the grid and what goes with it. Knows nothing of SDL or Nox.
-add_library(lucerna_core STATIC src/core/core.cpp src/core/animation.cpp src/core/overdraw.cpp src/core/pad.cpp
-    src/core/pointer.cpp src/core/rng.cpp src/core/sight.cpp src/core/ways.cpp src/core/dungeon.cpp)
+find_package(Threads REQUIRED)
+add_library(lucerna_core STATIC src/core/core.cpp src/core/animation.cpp src/core/crew.cpp src/core/disk.cpp src/core/overdraw.cpp
+    src/core/pad.cpp src/core/pointer.cpp src/core/rng.cpp src/core/sight.cpp src/core/ways.cpp src/core/dungeon.cpp)
 target_include_directories(lucerna_core PUBLIC src)
+target_link_libraries(lucerna_core PUBLIC Threads::Threads)
 target_compile_options(lucerna_core PRIVATE ${LUCERNA_WARNINGS})
 
 # The voxel view: models of cubes, the scene they stand in and its picture.
 # Knows nothing of SDL or Nox.
 add_library(lucerna_voxel STATIC src/voxel/model.cpp src/voxel/scene.cpp src/voxel/painter.cpp)
 target_include_directories(lucerna_voxel PUBLIC src)
+target_link_libraries(lucerna_voxel PUBLIC lucerna_core)
 target_compile_options(lucerna_voxel PRIVATE ${LUCERNA_WARNINGS})
 
 # The scripts: a Nox VM and the modules the engine gives it, those written
@@ -101,7 +105,7 @@ add_library(lucerna_script STATIC src/script/script.cpp src/script/check.cpp src
     src/script/rl/ways.cpp src/script/rl/dungeon.cpp
     ${CMAKE_CURRENT_BINARY_DIR}/library.cpp)
 target_include_directories(lucerna_script PRIVATE src)
-target_link_libraries(lucerna_script PUBLIC lucerna_core lucerna_voxel PRIVATE nox::nox lucerna_pack)
+target_link_libraries(lucerna_script PUBLIC lucerna_core lucerna_voxel PRIVATE nox::nox)
 target_compile_options(lucerna_script PRIVATE ${LUCERNA_WARNINGS})
 
 # The font: pixel fonts and the glyph atlas. Knows nothing of SDL.
@@ -113,6 +117,7 @@ target_compile_options(lucerna_font PRIVATE ${LUCERNA_WARNINGS})
 # Games in one file (zip archives, by miniz). Knows nothing of SDL.
 add_library(lucerna_pack STATIC src/pack/pack.cpp extern/miniz/miniz.c)
 target_include_directories(lucerna_pack PUBLIC src PRIVATE extern/miniz)
+target_link_libraries(lucerna_pack PRIVATE lucerna_core)
 target_compile_definitions(lucerna_pack PRIVATE MINIZ_NO_STDIO MINIZ_NO_TIME)
 set_source_files_properties(src/pack/pack.cpp PROPERTIES COMPILE_OPTIONS "${LUCERNA_WARNINGS}")
 
@@ -244,9 +249,14 @@ if(LUCERNA_BUILD_TESTS)
             add_test(NAME smoke_lantern COMMAND lucerna ${CMAKE_CURRENT_SOURCE_DIR}/tests/smoke/lantern.nox --frames 5 --store ${CMAKE_CURRENT_BINARY_DIR}/store)
             # Sounds whose device is not there at first (tests/engine/audio_test.cpp).
             add_executable(audio_test tests/engine/audio_test.cpp src/app/audio.cpp src/app/files.cpp)
-            target_link_libraries(audio_test PRIVATE SDL3::SDL3)
+            target_link_libraries(audio_test PRIVATE lucerna_core SDL3::SDL3)
             target_compile_options(audio_test PRIVATE ${LUCERNA_WARNINGS})
             add_test(NAME audio_test COMMAND audio_test ${CMAKE_CURRENT_SOURCE_DIR}/tests/smoke/blip.wav)
+            # What is drawn again and what is not (tests/engine/view_test.cpp).
+            add_executable(view_test tests/engine/view_test.cpp src/app/view.cpp)
+            target_link_libraries(view_test PRIVATE lucerna_core lucerna_voxel lucerna_font SDL3::SDL3)
+            target_compile_options(view_test PRIVATE ${LUCERNA_WARNINGS})
+            add_test(NAME view_test COMMAND view_test ${CMAKE_CURRENT_SOURCE_DIR}/tests/engine/scripts/cube.vox)
             # Sounds, played on nothing.
             add_test(NAME smoke_sound COMMAND lucerna ${CMAKE_CURRENT_SOURCE_DIR}/tests/smoke/sound.nox --frames 5 --store ${CMAKE_CURRENT_BINARY_DIR}/store)
         else()

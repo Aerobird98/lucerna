@@ -159,9 +159,9 @@ int rngRestore(NoxVM *vm, int) {
 
 // rl.rng(seed): a number or a string; left out, a seed nobody can guess
 // (Script::entropy: the same again when a recorded run is played again).
-int newRng(NoxVM *vm, int argc) {
+int newRng(NoxVM *vm, int) {
     std::uint64_t seed = 0;
-    if (argc < 1 || nox_is_nil(vm, 1)) {
+    if (!given(vm, 1)) {
         seed = Script::of(vm).entropy();
     } else if (nox_is_string(vm, 1)) {
         seed = 14695981039346656037ULL;  // FNV-1a.

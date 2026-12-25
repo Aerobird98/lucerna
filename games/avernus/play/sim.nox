@@ -74,6 +74,12 @@ fun padded(text, width) {
   return text;
 }
 
+// The turn a game that was played came to a depth, or `never`.
+fun arrived(played, depth, never) {
+  var when = played.arrived["%(depth)"];
+  return if when == nil { never } else { when.turn };
+}
+
 // The numbers of a run: [games, ends, depths, killers, tally], each a map
 // of counts but depths, a list of [depth, reached, died, turns] with the
 // turns a game spent there on average.
@@ -93,9 +99,7 @@ fun summary(run) {
       var row = depths[depth - 1];
       row.reached += 1;
       if depth == played.depth and played.end == "died" { row.died += 1; }
-      var from = played.arrived["%(depth)"] or 0;
-      var to = if depth < played.depth { played.arrived["%(depth + 1)"] or played.turns } else { played.turns };
-      row.turns += to - from;
+      row.turns += arrived(played, depth + 1, played.turns) - arrived(played, depth, 0);
     }
   }
   for row in depths { row.turns = math.round(row.turns / row.reached); }

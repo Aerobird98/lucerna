@@ -10,81 +10,72 @@ import rl;
 
 def RIM = 2;   // How far from the deep shallow water reaches.
 def DAMP = 4;  // How many steps from deep water or from grass it is damp.
-// How far from a cell a tile counts for what lies on it: it may go on with
-// what is under the next one, and that goes by what is beside that.
-def REACH = math.max(DAMP, RIM + 2);
 // What is on a cell besides, as forms.low is told it: the more it counts the
 // later.
 def ON = [nil, "fire", "item", "someone", "broad"];
+// How far from a cell what is known counts for what lies on it: a door is cut
+// low as the walls beside it are, and those by what they hide and stand among.
+// What is but ground goes by the cells right beside it.
+def REACH = 3;
 
 // What lies on a cell is worked out once, and again only when something that
 // counts for it has changed (the Dirty Flag pattern).
 var whose = nil;  // The world that was last laid,
-var was = [=];    // its fields as they were then, by their names,
-var keys = [=];   // what is known on each cell that was asked for,
-var piles = [=];  // and what lies there.
-var dry = nil;    // How many steps every cell is from deep water or grass.
+var was = [=];    // what is asked of it, as fields (see begin),
+var piles = [=];  // and what lies on each cell that was asked for.
 
-// Whether a field is no more what it was. All that was worked out within
-// `reach` of a cell that changed is forgotten.
-fun changed(name, field, reach) {
-  var before = was[name];
-  was[name] = field->copy();
-  if before == nil { return true; }
-  var cells = field->changed(before);
-  for cell in cells {
-    for y in range(cell[1] - reach, cell[1] + reach + 1) {
-      for x in range(cell[0] - reach, cell[0] + reach + 1) {
-        keys[y * whose.width + x] = nil;
-        piles[y * whose.width + x] = nil;
-      }
-    }
+// The key of what is known on every cell, by its number in the world: the
+// tile, or the decor on it. Shallow water is the rim of what is deep; with
+// nothing deep near it is a "puddle" on the floor.
+fun keysOf(world, tile, decor) {
+  var keys = tile->copy();
+  for at in tile->cells(world->number("water")) {
+    var deep = for one in ["deep", "stones"] { if tile->count(at[0], at[1], RIM, world->number(one)) > 0 { one } };
+    if #deep == 0 { keys->set(at[0], at[1], world->number("puddle")); }
   }
-  return #cells > 0;
+  for at in decor->cells() { keys->set(at[0], at[1], decor->get(at[0], at[1])); }
+  return keys;
 }
-// A level is to be laid anew, with these `things` on it.
-fun begin(world, things) {
-  if whose != world {
-    whose = world;
-    was = [=];
-    keys = [=];
-    piles = [=];
-  }
+// Where it is damp: 1 for each cell that is near enough to deep water or grass.
+fun dampOf(world, tile) {
+  var steps = rl.dijkstra(rl.field(world.width, world.height, 1), tile->cells(world->number("deep")) .. tile->cells(world->number("grass")));
+  var damp = rl.field(world.width, world.height);
+  for i in range(DAMP + 1) { damp->fill(1, steps, i); }
+  return damp;
+}
+// Who or what is on each cell, as numbers of ON.
+fun standing(world, things) {
   var on = world->layer("fire")->copy();
   for one in things {
     var what = ON->find(if one.kind == "item" { "item" } else { forms.size(one) });
     on->set(one.x, one.y, math.max(what, on->get(one.x, one.y) or 0));
   }
-  changed("on", on, 1);
-  changed("trap", world->layer("trap"), 0);
-  changed("decor", world->layer("decor"), REACH);
-  var tile = world->layer("tile");
-  if changed("tile", tile, REACH) {
-    dry = rl.dijkstra(rl.field(world.width, world.height, 1), tile->cells(world->number("deep")) .. tile->cells(world->number("grass")));
-  }
+  return on;
 }
+
 // Who or what is on a cell, nil for nothing.
 fun on(x, y) { return ON[was.on->get(x, y) or 0]; }
-
 // The key of the tile known on a cell, or of the decor on it, nil for none.
-// Shallow water is the rim of what is deep; with nothing deep near it is a
-// "puddle" on the floor.
-fun known(world, x, y) {
-  if x < 0 or y < 0 or x >= world.width or y >= world.height { return nil; }
-  var place = y * world.width + x;
-  if keys[place] != nil { return keys[place]; }
-  var key = world->at("decor", x, y) or world->at("tile", x, y);
-  if key == "water" {
-    key = "puddle";
-    for v in range(math.max(0, y - RIM), math.min(world.height, y + RIM + 1)) {
-      for u in range(math.max(0, x - RIM), math.min(world.width, x + RIM + 1)) {
-        if world->at("tile", u, v) in ["deep", "stones"] { key = "water"; }
-      }
-    }
-  }
-  keys[place] = key;
-  return key;
+fun known(world, x, y) { return world->name(was.key->get(x, y)); }
+
+// A level is to be laid anew, with these `things` on it.
+fun begin(world, things) {
+  var before = if whose == world { was } else { nil };
+  var tile = world->layer("tile");
+  var decor = world->layer("decor");
+  // (What is known changes seldom, next to what stands on it.)
+  var same = before != nil and #tile->changed(before.tile) == 0 and #decor->changed(before.decor) == 0;
+  whose = world;
+  was = [
+    tile = tile->copy(), decor = decor->copy(), trap = world->layer("trap")->copy(), on = standing(world, things),
+    key = if same { before.key } else { keysOf(world, tile, decor) }, damp = if same { before.damp } else { dampOf(world, tile) }
+  ];
+  if before == nil { piles = [=]; return; }
+  var other = was.on->changed(before.on, 1) .. was.trap->changed(before.trap) .. was.damp->changed(before.damp) .. was.key->changed(before.key, 1);
+  for at in was.key->changed(before.key, REACH) { if not forms.about(known(world, at[0], at[1])).ground { other->push(at); } }
+  for at in other { piles[at[1] * world.width + at[0]] = nil; }
 }
+
 // Whether open ground is known on a cell, and whether it joins a wall.
 fun open(world, x, y) {
   var key = known(world, x, y);
@@ -176,7 +167,7 @@ fun wall(world, key, x, y) {
   var cut = low(world, x, y);
   var late = forms.chance(x, y, "late") % 64;
   if key == "torch" and not cut { return [[forms.tile(key, nil, x, y)[0], if 1 in sides { 0 } else { 3 }, late, 0]]; }
-  var form = forms.sided(if cut { "lowwall" } else if #sides > 0 and dry->get(x, y) <= DAMP { "dampwall" } else { "wall" }, sides, x, y);
+  var form = forms.sided(if cut { "lowwall" } else if #sides > 0 and was.damp->get(x, y) == 1 { "dampwall" } else { "wall" }, sides, x, y);
   return [form .. [0, 0]] .. (if key == "torch" { [forms.tile("lowtorch", nil, x, y) .. [late, 0]] } else { [] });
 }
 // A door is cut low as that is, and where someone or something is in it or
@@ -239,7 +230,7 @@ fun heaped(world, x, y) {
   } else if ground == "floor" {
     for i, side in forms.SIDES {
       var beside = known(world, x + side[0], y + side[1]);
-      var gathers = if beside == nil { nil } else { forms.edge(beside, dry->get(x, y) <= DAMP, i, x, y) };
+      var gathers = if beside == nil { nil } else { forms.edge(beside, was.damp->get(x, y) == 1, i, x, y) };
       if gathers != nil { pile->push(gathers .. [late, 0]); }
     }
   }

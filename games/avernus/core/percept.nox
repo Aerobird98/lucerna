@@ -22,17 +22,6 @@ import core.uses;
 import rl;
 import math;
 
-// How a thing of the pack is in use, if it is: the word the pack has
-// for it (a text of `pack`).
-fun using(hero, item) {
-  if item == hero.weapon { return "inHand"; }
-  if item == hero.armour { return "worn"; }
-  if item in hero.rings { return "onFinger"; }
-  if item == hero.ranged { return "toShoot"; }
-  if item == hero.quiver { return "inQuiver"; }
-  return nil;
-}
-
 // A thing of the pack as the hero knows it, for whoever lists the pack
 // and asks to use it: its name, what it is and how it stands against
 // what is in its place now, and what using it takes.
@@ -44,14 +33,13 @@ fun packed(game, item) {
   return [
     name = item->named(lore),
     category = kind.category,
-    using = using(hero, item),
-    worn = items.inUse(hero, item),
+    using = items.using(hero, item),
     known = item->known(lore),
     about = item->describe(lore, hero.strength),
     beside = items.against(item, other, lore, hero.strength),
     // What the pack calls using it: its category's word, but what is in
     // use is taken off, and a weapon that shoots has its own.
-    use = if items.inUse(hero, item) or item == hero.ranged or item == hero.quiver { "takeOff" } else if kind.shoots != nil { "shoot" } else { items.CATEGORIES[kind.category].use },
+    use = if items.inUse(hero, item) { "takeOff" } else if kind.shoots != nil { "shoot" } else { items.CATEGORIES[kind.category].use },
     // What a use of it asks for first (uses.asks), and the places of the
     // pack it may work on, where it asks for one.
     asks = uses.asks(hero, item),
@@ -132,6 +120,13 @@ fun near(map, hero) {
     }
   }
   return [fire = fire, water = water];
+}
+
+// The tile of a cell as the hero knows it: a door out of sight is shut, as
+// a door is, so none on the map tells who goes through it there.
+fun shown(game, x, y) {
+  var tile = game.level->tile(x, y);
+  return if tile == level.OPEN_DOOR and game.seen->get(x, y) != 1 { level.DOOR } else { tile };
 }
 
 // The room of the level an actor stands in, as far as it is known:
@@ -215,7 +210,9 @@ fun conditions(actor) {
 // The events are delivered at once: a listener hears each as it happens.
 class Percept {
   var world;  // What is known, for the outputs to read.
-  var tiles;  // The number in the world of each tile's key, by the tile.
+  var tiles;  // The number in the world of each tile's key, by the tile,
+  var solid;  // and 1 for each of those that stop a look, and
+  var shut;   // of those that are in the way.
   var marks;  // What the world was last made of: see stale.
   var sight;  // The game's field of what is in sight that the world's is a copy of.
   var route;  // The way last found: see way.
@@ -225,8 +222,14 @@ class Percept {
   fun init(self, width, height) {
     self.world = world.World(width, height);
     self.tiles = [=];
+    self.solid = [=];
+    self.shut = [=];
     self.route = [at = nil, path = nil];
-    for kind, tile in level.TILES { self.tiles[kind] = self.world->number(tile.key); }
+    for kind, tile in level.TILES {
+      self.tiles[kind] = self.world->number(tile.key);
+      if level.opaque(kind) { self.solid[kind] = 1; }
+      if level.solid(kind) or level.blocked(kind) { self.shut[kind] = 1; }
+    }
   }
 
   // An item as the hero knows it: by what it seems made of, and by the
@@ -262,7 +265,7 @@ class Percept {
     var breed = actor->seems();
     var health = actor->shownHealth();
     return [
-      x = actor.x, y = actor.y, kind = "monster", id = id, breed = breed.key, name = texts.name(breed), flesh = breed.flesh == true, asleep = actor.asleep,
+      x = actor.x, y = actor.y, kind = "monster", id = id, breed = breed.key, name = texts.name(breed), flesh = breed.flesh == true, neutral = breed.neutral == true, asleep = actor.asleep,
       hunts = actor->state() == "hunting", fleeing = actor.fleeing == true, hp = health[0], maxHp = health[1], conditions = conditions(actor), about = actor->describe()
     ];
   }
@@ -272,7 +275,7 @@ class Percept {
   // the map.
   fun ground(self, game, x, y) {
     var map = game.level;
-    var tile = map->tile(x, y);
+    var tile = shown(game, x, y);
     if tile == level.TRAP { return texts.name(terrain.TRAPS[map.traps[map->index(x, y)]]); }
     var mark = map->mark(x, y);
     var name = if mark != nil { texts.name(mark) } else { texts.line("tile.%(level.TILES[tile].key)") };
@@ -415,11 +418,13 @@ class Percept {
     var tile = w->layer("tile");
     var solid = w->layer("solid");
     var shut = w->layer("shut");
-    // (Tile by tile: there are far fewer of them than of cells.)
-    for kind, number in self.tiles {
-      tile->fill(number, map.tiles, kind);
-      if level.opaque(kind) { solid->fill(1, map.tiles, kind); }
-      if level.solid(kind) or level.blocked(kind) { shut->fill(1, map.tiles, kind); }
+    tile->fill(self.tiles, map.tiles);
+    solid->fill(self.solid, map.tiles);
+    shut->fill(self.shut, map.tiles);
+    for at in map.tiles->cells(level.OPEN_DOOR) {
+      var known = shown(game, at[0], at[1]);
+      tile->set(at[0], at[1], self.tiles[known]);
+      if level.opaque(known) { solid->set(at[0], at[1], 1); }
     }
     for layer in [tile, solid, shut] { layer->fill(0, map.remembered, 0); }
     for i, trap in map.traps {

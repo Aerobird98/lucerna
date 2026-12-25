@@ -106,22 +106,10 @@ fun title(menu, cols, rows, entries) {
   }
   widgets.box(math.max(1, (cols - width) \ 2), top + tall + 2, width, lines, menu, false);
 }
-// The games to watch again: the one that was left, if any, and those gone
-// by, newest first, each a line that says how it went.
-fun replays(menu, cols, rows, saved, gone) {
-  var lines = [[texts.get("title.replays"), palette.white], ["", nil]];
-  var n = 0;
-  if saved {
-    lines->push([texts.get("title.left"), palette.grey4, widgets.LETTERS[n], widgets.signed(widgets.LETTERS[n], "►")]);
-    n += 1;
-  }
-  // As many as a page holds, the newest.
-  for one in gone[:math.max(0, widgets.perPage() - n)] {
-    var past = if one.turns == nil { texts.say(one.what) } else { texts.fill("title.past", [what = texts.say(one.what), turns = one.turns]) };
-    lines->push([past, palette.grey4, widgets.LETTERS[n], widgets.signed(widgets.LETTERS[n], "«")]);
-    n += 1;
-  }
-  widgets.box(nil, nil, math.min(cols - 4, 52), lines, menu);
+
+// The games to watch again.
+fun replays(menu, cols, saved, gone) {
+  widgets.list(menu, nil, nil, math.min(cols - 4, 52), texts.get("title.replays"), nil, for line in wording.replays(saved, gone) { [line, true] });
 }
 
 // The deeds' screens, as the pack's are: their list, and one of them
@@ -359,7 +347,7 @@ fun sheet(world, menu, x, y, width) {
     }
     if wording.ready(world) != nil { lines->push([wording.ready(world), palette.grey4]); }
   } else {
-    var seen = side.sightedIn(world);
+    var seen = wording.foes(world);
     if who < #seen {
       var one = seen[who];
       lines ..= [[texts.capital(one.name), palette.white], ["", nil]];

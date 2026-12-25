@@ -62,11 +62,12 @@ def COUNTS = [
 ];
 def BETWEEN = "/";
 
-// How many there are in a tally of an event, of those only whose parts
-// are as `wanted` says ([who = "hero"]; nil: of all).
-fun counted(tally, what, wanted = nil) {
+// The counts in a tally of an event, each of its own parts, of those only
+// whose parts are as `wanted` says ([who = "hero"]; nil: of all); and how
+// many there are in all.
+fun counts(tally, what, wanted = nil) {
   var parts = COUNTS[what];
-  var all = 0;
+  var out = [];
   for key, count in tally {
     var values = key->split(BETWEEN);
     if values[0] != what { continue; }
@@ -76,8 +77,13 @@ fun counted(tally, what, wanted = nil) {
         if wanted[part] != nil and wanted[part] != values[at + 1] { fits = false; }
       }
     }
-    if fits { all += count; }
+    if fits { out->push(count); }
   }
+  return out;
+}
+fun counted(tally, what, wanted = nil) {
+  var all = 0;
+  for count in counts(tally, what, wanted) { all += count; }
   return all;
 }
 
@@ -106,4 +112,4 @@ fun count(game, what, actor, about) {
   game->count(key);
 }
 
-return [COUNTS = COUNTS, counted = counted, count = count];
+return [COUNTS = COUNTS, counts = counts, counted = counted, count = count];

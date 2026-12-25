@@ -2,6 +2,7 @@
 // every one with a way from where the hero comes in to the stairs down.
 import core.architect;
 import core.level;
+import math;
 import rl;
 import core.rules;
 
@@ -43,6 +44,20 @@ fun testTheStairsCanBeReached() {
   }
 }
 
+// Of a flooded level a tenth is deep water and of a riven one a twentieth is
+// chasm, at the least, with a way over it to all there is.
+fun testFordsAndBridgesLeadEverywhere() {
+  for mood, pool in [flooded = [tile = level.DEEP, share = 0.1], riven = [tile = level.CHASM, share = 0.05]] {
+    for seed in range(1, 7) {
+      var built = architect.build(5, rules.levels.width, rules.levels.height, rl.rng(seed), false, mood);
+      var share = #built.tiles->cells(pool.tile) / (built.width * built.height);
+      assert(share > pool.share, "seed %(seed): %(share) of a %(mood) level is under it");
+      var lost = level.reach(built.cost, built.start)->cells(math.inf);
+      assert(#lost == 0, "seed %(seed): no way over a %(mood) level to %(lost)");
+    }
+  }
+}
+
 fun testEveryTileIsKnown() {
   for depth in range(1, rules.levels.depths + 1) {
     var built = made(depth * 7, depth);
@@ -53,4 +68,25 @@ fun testEveryTileIsKnown() {
       }
     }
   }
+}
+
+// Nothing is strewn where someone stands, a herb's pods as little as its
+// stalk: here in every other column.
+fun testNothingIsStrewnUnderAnyone() {
+  var pods = 0;
+  for depth in range(1, 5) {
+    var built = made(depth, depth);
+    var bare = drawn(built);
+    architect.strew(built, rl.rng(depth), fun(x, y) { return x % 2 == 0; });
+    assert(drawn(built) != bare, "depth %(depth): nothing is strewn");
+    for y in range(built.height) {
+      for x in range(built.width) {
+        var tile = built->tile(x, y);
+        if level.podOf(tile) == nil and level.stalkOf(tile) == nil { continue; }
+        assert(x % 2 == 1, "depth %(depth): %(level.TILES[tile].key) under someone at %(x),%(y)");
+        pods += 1;
+      }
+    }
+  }
+  assert(pods > 0, "no herbs to look at");
 }

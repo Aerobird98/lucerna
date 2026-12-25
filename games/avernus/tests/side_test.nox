@@ -2,7 +2,6 @@
 // under them, and they take no more of it than what is written in them.
 import screen;
 import core.level;
-import core.monsters;
 import core.stats;
 import core.texts;
 import outputs.layout;
@@ -15,6 +14,7 @@ import outputs.widgets;
 import play.pointing;
 import play.screens;
 import play.session;
+import tests.scene;
 
 // The smallest of each shape, and those of a wide monitor, held both ways, a
 // phone and a tablet.
@@ -36,7 +36,7 @@ fun everywhere(act) {
   for x in range(middle, place.width) { if hero.x < middle and place->passable(x, place.height \ 2) { hero.x = x; } }
   hero.y = place.height \ 2;
   var beside = for step in level.STEPS { if place->passable(hero.x + step[0], hero.y + step[1]) { step } };
-  for step in beside[:3] { played.game->add(monsters.Monster(monsters.BREEDS.goblin, hero.x + step[0], hero.y + step[1])); }
+  for step in beside[:3] { scene.put(played.game, "goblin", hero.x + step[0], hero.y + step[1]); }
   for one in [hero] .. played.game.monsters { for condition in ["poisoned", "slowed", "darkened"] { stats.afflict(one, condition, 20); } }
   played.game->look();
   played.game.loop.acts += 1;

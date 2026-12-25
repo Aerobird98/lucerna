@@ -21,9 +21,12 @@
 
 #include "core/animation.hpp"
 #include "core/color.hpp"
+#include "core/crew.hpp"
+#include "core/disk.hpp"
 #include "core/dungeon.hpp"
 #include "core/grid.hpp"
 #include "core/overdraw.hpp"
+#include "core/pace.hpp"
 #include "core/pad.hpp"
 #include "core/pointer.hpp"
 #include "core/rng.hpp"
@@ -139,6 +142,17 @@ static void testPack() {
     CHECK(writeWhole(file, program));
     CHECK(!fusedPackage(file));
     std::filesystem::remove(file);
+}
+
+// A file whose name is not in ASCII, written and read whole.
+static void testDisk() {
+    std::filesystem::path file = std::filesystem::temp_directory_path() / pathOf("lucerna_test_kő.txt");
+    CHECK(textOf(file.filename().u8string()) == "lucerna_test_kő.txt");
+    std::string bytes("a\r\n\0b", 5);
+    std::string read;
+    CHECK(writeWhole(file, bytes) && readWhole(file, read) && read == bytes);
+    std::filesystem::remove(file);
+    CHECK(!readWhole(file, read) && !writeWhole(file / "in it", bytes));
 }
 
 // The engine's own screen of games: it lists what the host finds, and asks
@@ -686,6 +700,19 @@ static void testPad() {
     CHECK(pad.tick(0.4) == Keys{"pad2_upright"});
 }
 
+// A game whose picture stands still has its frames as a display would give
+// them for a while, and then a few a second, until something moves again.
+static void testPace() {
+    Pace pace;
+    CHECK(pace.after(0.02, true) == Pace::kFrame);
+    double calm = 0;
+    while (pace.after(0.02, false) == Pace::kFrame) calm += 0.02;
+    CHECK(calm > Pace::kCalm - 0.05 && calm < Pace::kCalm);
+    CHECK(pace.after(0.1, false) == Pace::kIdle);
+    CHECK(pace.after(0.1, true) == Pace::kFrame);
+    CHECK(pace.after(0.02, false) == Pace::kFrame);
+}
+
 static void testFont() {
     std::string error;
     std::vector<std::uint8_t> rgba = picture(2, 3, false);
@@ -1201,6 +1228,39 @@ static void testRl() {
     }
     CHECK(sameMap);
 
+    // On any map, whatever its steps cost and wherever it starts, a cell is as
+    // far as its own start says or the nearest cell beside it and a step more.
+    bool nearest = true;
+    for (int round = 0; round < 60; round++) {
+        Field price(24, 18, 0);
+        Field from(24, 18, std::numeric_limits<double>::infinity());
+        // (From so far that a step more is no more.)
+        double off = round % 10 == 4 ? 1e17 : -5;
+        for (int y = 0; y < 18; y++) {
+            for (int x = 0; x < 24; x++) {
+                // One price for all, two far apart, or one for each.
+                double dear = round % 3 == 0 ? 1 : round % 3 == 1 ? (rng.unit() < 0.1 ? 200 : 1) : rng.unit() + 0.1;
+                if (rng.unit() < 0.7) price.at(x, y) = dear;
+                if (rng.unit() < (round % 2 == 0 ? 0.01 : 0.9)) from.at(x, y) = std::floor(rng.unit() * 40) / 4 + off;
+            }
+        }
+        Field far = dijkstra(price, from);
+        for (int y = 0; y < 18; y++) {
+            for (int x = 0; x < 24; x++) {
+                double least = std::numeric_limits<double>::infinity();
+                if (open(price, x, y)) {
+                    least = from.at(x, y);
+                    for (Point d : kNeighbours) {
+                        if (!open(price, x + d.x, y + d.y) || !open(price, x + d.x, y) || !open(price, x, y + d.y)) continue;
+                        least = std::min(least, far.at(x + d.x, y + d.y) + price.at(x, y));
+                    }
+                }
+                nearest = nearest && far.at(x, y) == least;
+            }
+        }
+    }
+    CHECK(nearest);
+
     std::vector<Point> cells = line({0, 0}, {4, 2});
     CHECK(cells.size() == 5 && cells.front() == (Point{0, 0}) && cells.back() == (Point{4, 2}));
     CHECK(line({3, 3}, {3, 3}).size() == 1);
@@ -1402,15 +1462,14 @@ static void testVoxels(const fs::path &folder) {
     std::map<std::uint32_t, int> memory = painted();
     for (const auto &[color, count] : memory) CHECK(((color >> 16) & 255) < 100 && ((color >> 16) & 255) > (color & 255));
     CHECK(!painter.paint(scene, 160, 80, 1, 1));  // And it stands still.
-    scene.lightWidth = scene.lightHeight = 6;
-    scene.light.assign(36, {0, 0, 0});
+    scene.light = {6, 6};
     scene.changes++;
     CHECK(!painter.paint(scene, 160, 80, 1, 0) && painted() == memory);
     scene.things[0].look = Look::kLit;
     scene.changes++;
     CHECK(painter.paint(scene, 160, 80, 1, 0) && painted().size() == 1 && painted().count(0xff000000) == 1);
     // Beside its cell it is the same, elsewhere; struck, it blazes in any light.
-    scene.light.clear();
+    scene.light = {0, 0};
     scene.changes++;
     CHECK(painter.paint(scene, 160, 80, 1, 0) && painted() == small);
     std::vector<std::uint32_t> before = painter.picture().pixels();
@@ -1495,7 +1554,8 @@ static void testVoxels(const fs::path &folder) {
     CHECK(ground.has_value());
     if (!ground) return;
     scene.models.push_back(*ground);
-    for (std::size_t i = 0; i < 36; i++) scene.light.push_back({0.1F * static_cast<float>(i % 6), 0.5F, 1.0F});
+    scene.light = {6, 6};
+    for (int i = 0; i < 36; i++) scene.light.at(i % 6, i / 6) = {0.1F * static_cast<float>(i % 6), 0.5F, 1.0F};
     auto beside = [&](int x, int dx, int z) {
         scene.things = {{3, 2, 3, -12}, {3, 3, 3, -12}, {0, x, 3, z}};
         scene.things[2].dx = dx;
@@ -1504,7 +1564,7 @@ static void testVoxels(const fs::path &folder) {
         return painter.picture().pixels();
     };
     CHECK(beside(2, 16, 0) == beside(3, -16, 0) && beside(2, 16, 0) != beside(2, 12, 0));
-    scene.light.clear();
+    scene.light = {0, 0};
     // What stands behind the ground shades it, as much wherever in its block of
     // voxels it is, and as much when it is hollow; glass does not.
     std::vector<std::uint32_t> bare;
@@ -1557,19 +1617,20 @@ static void testVoxels(const fs::path &folder) {
         dice = dice * 1664525 + 1013904223;
         return static_cast<int>((dice >> 8) % sides);
     };
-    scene.things = {{3, 2, 3, -12}};
-    for (int i = 0; i < 40; i++) scene.things.push_back({0, roll(8) - 2, roll(8) - 1, roll(9) - 4, roll(8), roll(4), static_cast<Look>(roll(4)), -1});
-    scene.light.assign(36, {0.5F, 0.7F, 1.0F});
+    // (Far from the edges of the light, which are where the level's are.)
+    scene.things = {{3, 10, 11, -12}};
+    for (int i = 0; i < 40; i++) scene.things.push_back({0, roll(8) + 6, roll(8) + 7, roll(9) - 4, roll(8), roll(4), static_cast<Look>(roll(4)), -1});
+    scene.light = {60, 40, {0.5F, 0.7F, 1.0F}};
     std::vector<std::uint32_t> told;
     for (int step = 0; step < 160; step++) {
         if (step == 80) scene.things.resize(1);
         Placed &one = scene.things[static_cast<std::size_t>(roll(static_cast<std::uint32_t>(scene.things.size())))];
         scene.marks.clear();
-        if (roll(4) == 0) scene.marks.push_back({roll(6), roll(6), *Color::parse("#00ff00")});
+        if (roll(4) == 0) scene.marks.push_back({roll(6) + 8, roll(6) + 8, *Color::parse("#00ff00")});
         if (roll(4) == 0) one.dx = roll(32) - 16;
-        if (roll(4) == 0) one.x = roll(8) - 2;
+        if (roll(4) == 0) one.x = roll(8) + 6;
         if (roll(4) == 0) one.stain = roll(3) - 1;
-        if (roll(4) == 0) scene.light[static_cast<std::size_t>(roll(36))] = {1.0F, 0.2F, 0.1F};
+        if (roll(4) == 0) scene.light.at(roll(6) + 8, roll(6) + 8) = {1.0F, 0.2F, 0.1F};
         if (roll(2) == 0) scene.eyeX = one.x + roll(32) / 16.0 - 1;
         if (roll(2) == 0) scene.eyeY = one.y + roll(32) / 16.0 - 1;
         scene.changes++;
@@ -1581,7 +1642,9 @@ static void testVoxels(const fs::path &folder) {
         Scene on = scene;
         auto move = [](auto &x, auto &y) { x += 30, y += 10; };
         move(on.eyeX, on.eyeY);
-        move(on.lightX, on.lightY);
+        for (int y = 0; y < 30; y++) {
+            for (int x = 0; x < 30; x++) on.light.at(x + 30, y + 10) = scene.light.at(x, y);
+        }
         for (Placed &thing : on.things) move(thing.x, thing.y);
         for (Mark &mark : on.marks) move(mark.x, mark.y);
         Painter fresh;
@@ -1606,19 +1669,30 @@ static void testVoxels(const fs::path &folder) {
     int found = 0;
     for (int y = -4; y < 10; y++) {
         for (int x = -4; x < 10; x++) {
-            std::optional<std::pair<int, int>> at = scene.shown(x, y);
+            std::optional<Point> at = scene.shown(x, y);
             if (!at) continue;
             found++;
             CHECK(scene.reaches(x, y));
-            CHECK(scene.under(at->first, at->second) == std::make_pair(x, y));
+            CHECK((scene.under(at->x, at->y) == Point{x, y}));
         }
     }
     CHECK(found > 20 && !scene.reaches(200, 0) && !scene.shown(200, 0) && !scene.under(20, 0));
 }
 
+// A crew does each part once, however many there are, and as often as asked.
+void testCrew() {
+    Crew crew(4);
+    for (int parts : {3, 0, 1, 500, 2}) {
+        std::vector<int> done(static_cast<std::size_t>(parts), 0);
+        crew.share(parts, [&](int part) { done[static_cast<std::size_t>(part)]++; });
+        CHECK(std::count(done.begin(), done.end(), 1) == parts);
+    }
+}
+
 int main(int argc, char **argv) {
     testColor();
     testPack();
+    testDisk();
     testLauncher();
     testReloadAndCheck();
     testLetters();
@@ -1632,10 +1706,12 @@ int main(int argc, char **argv) {
     testDungeon();
     testPointer();
     testPad();
+    testPace();
     testFont();
     testAtlas();
     testTerminal();
     testAir();
+    testCrew();
     if (argc > 1) testVoxels(argv[1]);
 
     int scripts = 0;

@@ -4,7 +4,7 @@ What changed in Avernus in each version of Lucerna, newest first.
 The game has the engine's version ([CONTRIBUTING.md](../../CONTRIBUTING.md#version-numbers)).
 What changed up to 0.199.0 is in [Lucerna's changelog](../../CHANGELOG.md).
 
-## 0.221.0 (2026-12-25)
+## 0.226.0 (2026-12-25)
 
 - Every sound is new: what happens, the places and the music are in one scale, so whatever sounds together fits.
 - What was only seen is heard too: a creature that notices the hero, a splash, a healing, a teleport, and a howl, even from afar.
@@ -13,6 +13,41 @@ What changed up to 0.199.0 is in [Lucerna's changelog](../../CHANGELOG.md).
 - All the music is one theme: in major for who escapes, turned about for who dies, and in a darker mode the deeper the dungeon.
 - Blows, doors and what breaks are bright enough for the speaker of a phone, and no sound is lost beside another.
 - What several do at one time is heard once.
+
+## 0.224.0 (2026-12-25)
+
+- In the voxel view a step shows sooner: it takes two thirds of the time it took, and the slowest three fifths.
+- A turn takes less time on a level full of creatures: only those near enough to hear or reach the hero look for the way there.
+
+## 0.223.0 (2026-12-25)
+
+- The stepping stones over deep water and the bridges over a chasm lead across: they went slantwise, so that hardly any could be walked.
+- A flooded level has a wide lake with islands in it, where it had a few ponds, and a riven one a long chasm, where it had short ones.
+- A new level is made six times faster, and the slowest ten times.
+- A game that was left is gone on with at once, where up to 500 actions of it were played again.
+- In a replay of a game that had been loaded, going back to the start of a level no longer ends the game with an error.
+- The autopilot swims on where what it took for a shore is more water, where it could go to and fro for ever.
+- A game saved by an earlier version cannot be gone on with.
+
+## 0.222.0 (2026-12-25)
+
+- Inside: the deeds are data alone, a monster is made and the nearest of some is found in one place, and the tests share their scenes.
+
+## 0.220.0 (2026-12-25)
+
+- A door shuts by itself behind whoever went through, unless something lies in it, and one step goes into it, where it took two.
+- Rats, jackals, bats, acid mounds and bloats cannot open doors: a shut one keeps them out, and what is said of them tells so.
+- What lies where the hero sets out on a level is picked up, and so it is after a blow or a blink takes the hero to it.
+- No herb grows its pods where the hero sets out.
+- A level has about four packs of monsters more, since the doors and the autopilot's better care made the game easier.
+- Neither the water nor a thief takes the bow and the arrows in use, and one arrow thrown leaves the rest in the quiver.
+- The creatures in sight are one list, the nearest first and the fish last: in the sidebar, for the next one to look at, and to aim at.
+- While aiming, a creature's line in the sidebar aims at it.
+- The autopilot runs from gas and fire as from an enemy, and rests well clear of them, where it went to and fro in the cloud.
+- The autopilot searches for a secret door elsewhere when there is none near, where it stood in one place for ever.
+- The autopilot goes on to the enemy it was after, where it could go to and fro between two for ever.
+- What a hallucinating hero takes a creature for is the same when the game is loaded or played again.
+- A game saved by an earlier version cannot be gone on with.
 
 ## 0.218.0 (2026-12-25)
 

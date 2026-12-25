@@ -47,10 +47,13 @@ Both cells beside a diagonal step must be open.
 ### rl.field
 
 `f->get(x, y)` gives the number of a cell (`nil` outside), and `f->set(x, y, value)` sets it (nothing outside).
-`f->cells(value)` lists the cells that hold the value, each as `[x, y]`, row by row.
+`f->cells(value)` lists the cells that hold the value, each as `[x, y]`, row by row, and `f->cells()` those that hold anything but 0.
 `f->changed(before)` lists the cells whose number is not the one in `before`, a field of the same size.
+`f->changed(before, reach)` lists all within `reach` of such a cell, each once.
+`f->count(x, y, reach, value)` is how many cells hold the value within `reach` of a cell, itself among them.
 
 `f->fill(value)` sets every cell, and `f->fill(value, other, held)` those where the field `other` holds `held`: `cost->fill(1, known, 0)` opens what is not known.
+`f->fill(values, other)` sets those for whose number in `other` the map `values` has one: `cost->fill([(WATER) = 3, (MUD) = 2], tiles)`.
 `f->times(factor)` makes every number so many times what it was, except infinite ones, and gives the field.
 A field also has `f->copy()`, `f.width` and `f.height`.
 Nox's `clone` copies a field and `serial` writes it, infinities included.

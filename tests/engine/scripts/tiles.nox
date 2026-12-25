@@ -11,6 +11,10 @@ try { screen.animate(screen.tile(0), 0, 0.2); assert(false); } else e { assert(e
 try { screen.animate(screen.tile(0), 2, 0); assert(false); } else e { assert(e.kind == "argument"); }
 try { screen.open([tiles = "none.png"]); assert(false); } else e { assert(e.kind == "argument"); }
 try { screen.open([tile = 0]); assert(false); } else e { assert(e.kind == "argument"); }
+// The fewest cells of a window are two numbers of cells.
+for wrong in [5, [5], [0, 5], [5, 1.5], [5, "5"]] {
+  try { screen.open([least = wrong]); assert(false); } else e { assert(e.kind == "argument"); }
+}
 // A sheet is the font and the tiles in one picture, so it goes alone.
 try { screen.open([sheet = "none.png"]); assert(false); } else e { assert(e.kind == "argument"); }
 try { screen.open([sheet = "sheet.png", font = "font.png"]); assert(false); } else e { assert(e.kind == "argument"); }

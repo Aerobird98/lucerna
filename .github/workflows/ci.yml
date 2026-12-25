@@ -133,6 +133,8 @@ jobs:
   # (LUCERNA_SANITIZE): the tests and a game played by chance must do nothing
   # wrong with memory and nothing undefined. No window is opened, so SDL is
   # built without X11 and Wayland. The run that fails leaves its proof.
+  # And the engine's own tests with ThreadSanitizer: those who share the
+  # painting never use the same memory at once.
   analysis:
     if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
@@ -147,13 +149,18 @@ jobs:
         with:
           path: build/_deps
           key: sdl3-asan-${{ hashFiles('CMakeLists.txt') }}
-      - run: cmake -B build -DLUCERNA_SANITIZE=ON -DCMAKE_BUILD_TYPE=RelWithDebInfo -DSDL_X11=OFF -DSDL_WAYLAND=OFF -DSDL_UNIX_CONSOLE_BUILD=ON -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
+      - run: cmake -B build -DLUCERNA_SANITIZE=address,undefined -DCMAKE_BUILD_TYPE=RelWithDebInfo -DSDL_X11=OFF -DSDL_WAYLAND=OFF -DSDL_UNIX_CONSOLE_BUILD=ON -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
       - run: cmake --build build -j4
       - name: Static analysis
         run: run-clang-tidy -p build -quiet 'src/(core|script|voxel|font|pack|app)/.*\.cpp'
       - run: ctest --test-dir build --output-on-failure
       - name: Play Avernus by chance
         run: tools/monkey.sh build/lucerna games/avernus monkey 1 1
+      - name: Threads
+        run: |
+          cmake -B build-threads -DLUCERNA_SANITIZE=thread -DLUCERNA_BUILD_APP=OFF -DCMAKE_BUILD_TYPE=RelWithDebInfo
+          cmake --build build-threads -j4 --target lucerna_test
+          build-threads/lucerna_test tests/engine/scripts
       - uses: actions/upload-artifact@v4
         if: failure()
         with:

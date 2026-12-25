@@ -80,7 +80,7 @@ Explore (`x`) only explores.
 It walks to what has not been seen and stops when something comes into view.
 That may be a thing on the floor, the stairs, a locked door or a monster.
 
-Auto (`A`) plays: it fights, keeps out of gas and fire, rests, gathers, uses the hero's things and goes down.
+Auto (`A`) plays: it fights, keeps out of gas and fire, rests well clear of them, gathers, uses the hero's things and goes down.
 It fights more than one enemy from a narrow place, if one is near, and lets those that run away run.
 
 The hero's curiosity is a number like a monster's (`rules.hero.curiosity`, 0 never does; a potion raises it).

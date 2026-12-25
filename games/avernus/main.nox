@@ -109,19 +109,16 @@ fun chosen() {
 }
 
 arrange(chosen(), true);
-// The animated tiles flicker each at its own pace.
-for one in looks.MOVING { screen.animate(screen.tile(one[0]), one[1], one[2], true); }
-// And the letters the font keeps in cells of other characters.
+// The letters the font keeps in cells of other characters.
 for pair in looks.LETTERS { screen.letter(pair[0], pair[1]); }
 var wasTitled = false;  // Whether the title was up at the last update.
 var shimmer = 0;        // Seconds gone by, for what moves in the view of the level.
 
-// The language chosen before (the menu of the game), or English. Games
-// played unwatched are always in English: what they count goes by name.
-if sim.plan(store.read(SIM)) == nil { texts.use(settings.get("language") or "en"); }
-
 // A run of games played unwatched, if one is asked for (sim.nox).
 var simulation = sim.plan(store.read(SIM));
+// The language chosen before (the menu of the game), or English. Games
+// played unwatched are always in English: what they count goes by name.
+if simulation == nil { texts.use(settings.get("language") or "en"); }
 
 // The game as it is played (session.nox): the saved one, taken up again
 // at once if there is one; a new game if not.

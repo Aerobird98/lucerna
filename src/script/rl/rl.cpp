@@ -14,18 +14,20 @@ void setMethods(NoxVM *vm, const char *tag, std::span<const Method> methods) {
     nox_set_userdata_fields(vm, tag);
 }
 
-void pushPoint(NoxVM *vm, Point p) {
+int pushPoint(NoxVM *vm, std::optional<Point> point) {
+    if (!point) return 0;
     nox_new_list(vm);
-    nox_push_number(vm, p.x);
-    nox_append(vm, -2);
-    nox_push_number(vm, p.y);
-    nox_append(vm, -2);
+    for (int side : {point->x, point->y}) {
+        nox_push_number(vm, side);
+        nox_append(vm, -2);
+    }
+    return 1;
 }
 
 int pushPoints(NoxVM *vm, const std::vector<Point> &points) {
     nox_new_list(vm);
-    for (Point p : points) {
-        pushPoint(vm, p);
+    for (Point point : points) {
+        pushPoint(vm, point);
         if (!nox_append(vm, -2)) return nox_error_kind(vm, "memory", "out of memory");
     }
     return 1;

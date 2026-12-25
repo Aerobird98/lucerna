@@ -83,10 +83,9 @@ fun told(language, seed, rounds) {
   var lines = [];
   current->world()->listen(fun(name, about) { if name == "says" { lines->push(about.line); } });
   current->begin(seed);
-  // (What a watched game leaves to chance goes by the seed too here:
-  // the whims of the hero that plays by itself, and what things seem.)
+  // (What a watched game leaves to chance goes by the seed too here: the
+  // whims of the hero that plays by itself.)
   current.game.whims = rl.rng(seed);
-  current.game.sparks = rl.rng(seed);
   for round in range(rounds) {
     var state = current->state();
     if state.ended { break; }

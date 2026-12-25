@@ -13,8 +13,7 @@ def SNAPSHOT_EVERY = rules.pace.snapshotEvery;  // Actions between two snapshots
 // What is kept of the course of a game, however often it is gone back in
 // or watched again.
 class Course {
-  var snapshots = [=];  // Copies of the game by action (see keep),
-  var levels = [=];     // and the action each depth began at.
+  var snapshots = [=];  // Copies of the game by action (see keep).
   var ears;             // Who hears the games made of it (Game.listen).
 
   fun init(self, ears) { self.ears = ears; }
@@ -106,9 +105,9 @@ class Replay {
   fun levelStart(self) {
     var game = self.game;
     var depth = game.level.depth;
-    var start = self.course.levels["%(depth)"];
-    if game.next - start <= 1 and depth > 1 { start = self.course.levels["%(depth - 1)"]; }
-    self->seekTo(start);
+    var here = game.arrived["%(depth)"].next;
+    var above = game.arrived["%(depth - 1)"];
+    self->seekTo(if game.next - here <= 1 and above != nil { above.next } else { here });
   }
 
   // What its bar shows: how far it is, and how fast against the pace it

@@ -30,12 +30,11 @@ def ASKED = [
   },
   // The whole of a list, or the one of it that is named: where there is
   // no such one, the list.
-  pack = fun(told, current, rest, view) { return (if #rest == 1 { told->item(num(rest[0])) } else { nil }) or told->pack(); },
+  pack = fun(told, current, rest, view) { return told->item(rest) or told->pack(); },
   moves = fun(told, current, rest, view) { return (if #rest == 1 { told->move(rest[0]) } else { nil }) or told->moves(); },
   sheet = fun(told, current, rest, view) { return told->sheet(); },
   known = fun(told, current, rest, view) {
-    var whole = #rest == 1 and prose.meant(rest[0], "word", ["all"]) != nil;
-    return (if #rest == 1 and not whole { told->kind(num(rest[0])) } else { nil }) or told->kinds(whole);
+    return told->kind(rest) or told->kinds(#rest == 1 and prose.meant(rest[0], "word", ["all"]) != nil);
   },
   log = fun(told, current, rest, view) { return told->log(); },
   // The deeds ever done, with how each stands in the game at hand.
@@ -43,8 +42,8 @@ def ASKED = [
     var feats = saver.deeds();
     var mine = if view.playing { current->world().facts.deeds } else { nil };
     var at = fun(i) { return if mine == nil { nil } else { mine[i] }; };
-    var one = if #rest == 1 { num(rest[0]) } else { nil };
-    if one != nil and one >= 0 and one < #feats and one == math.floor(one) {
+    var one = prose.place(rest, feats);
+    if one != nil {
       return [texts.capital(feats[one].name)] .. (for part in wording.deedSays(feats[one], at(one)) { part[0] });
     }
     var bright = fun(i) { return feats[i].done or (at(i) != nil and at(i).now); };
@@ -55,8 +54,8 @@ def ASKED = [
   // The numbers of this game and of all: the groups, or the rows of one.
   numbers = fun(told, current, rest, view) {
     var groups = current->numbers(view.playing);
-    var one = if #rest == 1 { num(rest[0]) } else { nil };
-    if one == nil or one < 0 or one >= #groups or one != math.floor(one) { return for i, group in groups { texts.fill("prose.keyed", [key = i, line = texts.say(group.title)]) }; }
+    var one = prose.place(rest, groups);
+    if one == nil { return for i, group in groups { texts.fill("prose.keyed", [key = i, line = texts.say(group.title)]) }; }
     var shown = fun(value) { return if value == nil { "-" } else { "%(value)" }; };
     return [texts.fill("prose.counted", [name = texts.say(groups[one].title), now = texts.get("numbers.now"), all = texts.get("numbers.all")])] .. (for row in groups[one].rows {
       texts.fill("prose.counted", [name = texts.capital(texts.say(row.name)), now = shown(row.now), all = shown(row.all)])
@@ -93,11 +92,10 @@ def ASKED = [
     var gone = saver.past();
     var left = saver.saved();
     var has = left != nil and left != false and #left.actions > 0;
-    var list = (if has { [texts.get("title.left")] } else { [] }) ..
-        (for one in gone { if one.turns == nil { texts.say(one.what) } else { texts.fill("title.past", [what = texts.say(one.what), turns = one.turns]) } });
+    var list = wording.replays(has, gone);
     if #list == 0 { return [texts.get("prose.noReplay")]; }
-    var one = if #rest == 1 { num(rest[0]) } else { nil };
-    if one == nil or one < 0 or one >= #list or one != math.floor(one) { return for i, line in list { texts.fill("prose.past", [key = i, line = texts.capital(line)]) }; }
+    var one = prose.place(rest, list);
+    if one == nil { return for i, line in list { texts.fill("prose.past", [key = i, line = texts.capital(line)]) }; }
     if has and one == 0 {
       // The game that was left is caught up with, and played again.
       current->resume();

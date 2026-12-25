@@ -16,9 +16,9 @@ import core.stats;
 import core.deeds;
 import core.items;
 import core.level;
-import core.monsters;
 import core.moves;
 import outputs.looks;
+import tests.scene;
 import languages.english;
 import languages.hungarian;
 import utf8;
@@ -54,8 +54,7 @@ fun table() {
   }
   hero.slots = hero.moves[:2];
   var near = for at in level.around(hero.x, hero.y, 1) { if game.level->passable(at[0], at[1]) and game->actorAt(at[0], at[1]) == nil { at } };
-  var rat = monsters.Monster(monsters.BREEDS.rat, near[0][0], near[0][1]);
-  game->add(rat);
+  var rat = scene.put(game, "rat", near[0][0], near[0][1]);
   for one in [hero, rat] {
     for condition in ["poisoned", "slowed", "confused"] { stats.afflict(one, condition, 20); }
   }
@@ -378,7 +377,8 @@ fun testWhatIsInSightAroundAScreenCanBePressed() {
     begun(played, false);
     var pressed = 0;
     // Presses all that is in sight with no screen in front and with this
-    // one; a press that is nobody's leaves it there and sends nothing.
+    // one; a press that is nobody's leaves it there as it was and sends
+    // nothing.
     var every = fun(name) {
       screens.show(nil);
       screens.draw(0, nil);
@@ -393,8 +393,9 @@ fun testWhatIsInSightAroundAScreenCanBePressed() {
         screens.show(front);
         screens.draw(0, nil);
         played->world()->take();
+        var was = "%(front)";
         screens.click(target.x, target.top, "left");
-        assert(screens.front() != front or #played->world()->take() > 0, "%(target.key) does nothing beside %(front)");
+        assert(screens.front() != front or "%(front)" != was or #played->world()->take() > 0, "%(target.key) does nothing beside %(front)");
         pressed += 1;
       }
     };

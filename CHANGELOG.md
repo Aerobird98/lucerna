@@ -5,9 +5,31 @@ A version is the one in `project()` of `CMakeLists.txt`; what its three numbers 
 Every commit that changes the version adds its entry here.
 What changed in Avernus after 0.199.0 is in [its own changelog](games/avernus/CHANGELOG.md); up to 0.199.0 it is here.
 
-## 0.221.0 (2026-12-25)
+## 0.226.0 (2026-12-25)
 
 - `sound.play` and `sound.loop` take a pitch: how many times as high, and as fast, the file plays; a loop glides to a new one.
+
+## 0.224.0 (2026-12-25)
+
+- The voxel view is painted by all cores of the processor: what takes longest takes less than half the time.
+- `f->fill(values, other)` sets a field by a map of numbers, in one pass where each number took one.
+- `f->cells()` lists the cells of a field that are not 0, and `f->changed(before, reach)` all that are within reach of a change.
+- Inside: `LUCERNA_SANITIZE` names the sanitizers to build with, and the checks run the engine's tests with ThreadSanitizer.
+
+## 0.223.0 (2026-12-25)
+
+- `f->count(x, y, reach, value)` is how many cells of a field hold a value around a cell.
+- `rl.dijkstra` takes three fifths of the time it took.
+
+## 0.222.1 (2026-12-25)
+
+- Nox is 0.103.5: the same language, bytecode and speed from less code.
+
+## 0.221.0 (2026-12-25)
+
+- A picture that is as it was is not shown again, so a game that waits for its player costs next to nothing, without saying so itself.
+- `screen.shade` and the light of the voxel view refuse a light whose three fields differ in size; `screen.shade` read outside them.
+- Inside: files are read and written in one place, and each module of the scripts is one struct with its own list of functions.
 
 ## 0.219.0 (2026-12-25)
 

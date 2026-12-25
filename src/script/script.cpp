@@ -10,6 +10,7 @@
 #include <random>
 #include <sstream>
 
+#include "../core/disk.hpp"
 #include "../core/utf8.hpp"
 #include "../font/tiles.hpp"
 #include "args.hpp"
@@ -20,15 +21,6 @@
 #include "tape.hpp"
 
 namespace lucerna {
-
-bool Script::readFile(const std::filesystem::path &path, std::string &out) {
-    std::ifstream file(path, std::ios::binary);
-    if (!file) return false;
-    std::ostringstream text;
-    text << file.rdbuf();
-    out = text.str();
-    return true;
-}
 
 // The VM's callbacks, which reach the Script through the config's userData.
 struct VMHooks {
@@ -135,7 +127,7 @@ Script::Script(Grid &grid) : grid_(grid) {
 }
 
 bool Script::read(const std::filesystem::path &path, std::string &out) const {
-    return reader_ ? reader_(path, out) : readFile(path, out);
+    return reader_ ? reader_(path, out) : readWhole(path, out);
 }
 
 Script::~Script() { close(); }
@@ -161,9 +153,7 @@ void Script::close() {
     // The time of each line, for an editor to show beside the lines (Nox's
     // VS Code extension reads it): the last run's.
     if (profile_ && nox_profile_lines(vm_, VMHooks::fileOf, nullptr)) {
-        std::ofstream out("nox-profile.json", std::ios::binary);
-        out << popText(vm_);
-        if (!out) std::cerr << "Cannot write nox-profile.json\n";
+        if (!writeWhole("nox-profile.json", popText(vm_))) std::cerr << "Cannot write nox-profile.json\n";
     }
     if (nox_profile_stop(vm_, 0)) {
         std::string report = popText(vm_);
@@ -201,6 +191,8 @@ bool Script::open(const std::filesystem::path &main, std::string &source) {
     animations_.clear();
     letters_.clear();
     grid_.resize(config_.cols, config_.rows);
+    scene_.renew();
+    models_.clear();
 
     if (!read(main, source)) {
         error_ = "Cannot read " + main.string() + "\n";
@@ -219,12 +211,18 @@ bool Script::open(const std::filesystem::path &main, std::string &source) {
         return false;
     }
     nox_open_libs(vm_);
-    openScreen();
-    openStore();
-    openTerminal();
-    openGames();
-    openSound();
-    openVoxel();
+    static constexpr std::pair<const char *, const NoxFunction *> kModules[] = {
+        {"screen", kScreen},
+        {"store", kStore},
+        {"terminal", kTerminal},
+        {"games", kGames},
+        {"sound", kSound},
+        {"voxel", kVoxel},
+    };
+    for (const auto &[name, functions] : kModules) {
+        nox_new_library(vm_, name, functions);
+        nox_register_module(vm_, name);
+    }
     openRl(vm_);
     nox_set_step_limit(vm_, stepLimit_);
     nox_set_report(vm_, true);  // For a proof: the variables an error saw.
@@ -344,41 +342,26 @@ bool Script::back() {
     return went;
 }
 
-// Pushes list[i] of the list at the top.
-static void pushItem(NoxVM *vm, int i) {
-    nox_push_number(vm, i);
-    nox_get_index(vm, -2);
-}
-
 std::vector<std::vector<std::string>> Script::offered() {
     std::vector<std::vector<std::string>> found;
     if (!offers()) return found;
     nox_push_ref(vm_, callbacks_[kMonkey]);
     if (!call(0, true)) return found;
-    bool wrong = !nox_is_list(vm_, -1);
-    for (int i = 0, count = wrong ? 0 : nox_len(vm_, -1); i < count && !wrong; i++) {
-        pushItem(vm_, i);
-        if (const char *name = nox_to_string(vm_, -1, nullptr); name != nullptr) {
-            found.push_back({tape::key(name)});
-        } else if (nox_is_list(vm_, -1) && nox_len(vm_, -1) == 2) {
-            pushItem(vm_, 0);  // The cell, x...
-            nox_push_value(vm_, -2);
-            pushItem(vm_, 1);  // ...and y, over a copy of the cell.
-            if (nox_is_number(vm_, -3) && nox_is_number(vm_, -1)) {
-                int x = static_cast<int>(nox_to_number(vm_, -3));
-                int y = static_cast<int>(nox_to_number(vm_, -1));
-                found.push_back({tape::hover(x, y), tape::click(x, y, "left")});
-            } else {
-                wrong = true;
-            }
-            nox_pop(vm_, 3);
+    int list = nox_get_top(vm_);
+    auto offer = [&](int, int at) {
+        int x = 0, y = 0;
+        if (nox_is_string(vm_, at)) {
+            found.push_back({tape::key(textAt(vm_, at))});
+        } else if (nox_is_list(vm_, at) && nox_len(vm_, at) == 2 && numberItem(vm_, at, 0, x) && numberItem(vm_, at, 1, y)) {
+            found.push_back({tape::hover(x, y), tape::click(x, y, "left")});
         } else {
-            wrong = true;
+            return false;
         }
-        nox_pop(vm_, 1);
-    }
+        return true;
+    };
+    bool fine = nox_is_list(vm_, list) && readList(vm_, list, offer);
     nox_pop(vm_, 1);
-    if (wrong) {
+    if (!fine) {
         error_ = "Error: monkey must give a list of key names and [x, y] cells\n";
         found.clear();
     }

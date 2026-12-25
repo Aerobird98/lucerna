@@ -46,8 +46,9 @@ class Audio {
     // every loop.
     void loop(const std::string &file, double volume, double fade, double pitch);
     // Every frame: lets go of the sounds that have ended, and keeps the
-    // loops fed and fading.
-    void update();
+    // loops fed and fading. True while one is on its way to be louder,
+    // quieter, higher or lower.
+    bool update();
     // How many loops have a device to play on, of how many there are: for
     // the tests.
     size_t sounding() const;

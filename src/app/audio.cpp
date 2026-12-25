@@ -152,17 +152,20 @@ size_t Audio::sounding() const {
         std::count_if(loops_.begin(), loops_.end(), [](const auto &entry) { return entry.second.stream != nullptr; }));
 }
 
-void Audio::update() {
+bool Audio::update() {
     Uint64 now = SDL_GetTicks();
     double seconds = last_ == 0 ? 0 : static_cast<double>(now - last_) / 1000.0;
     last_ = now;
+    bool slides = false;
     std::erase_if(loops_, [&](auto &entry) {
         Loop &loop = entry.second;
-        if (loop.gain.step(seconds) && loop.stream != nullptr) {
-            SDL_SetAudioStreamGain(loop.stream, static_cast<float>(loop.gain.now));
+        if (loop.gain.step(seconds)) {
+            slides = true;
+            if (loop.stream != nullptr) SDL_SetAudioStreamGain(loop.stream, static_cast<float>(loop.gain.now));
         }
-        if (loop.pitch.step(seconds) && loop.stream != nullptr) {
-            SDL_SetAudioStreamFrequencyRatio(loop.stream, static_cast<float>(loop.pitch.now));
+        if (loop.pitch.step(seconds)) {
+            slides = true;
+            if (loop.stream != nullptr) SDL_SetAudioStreamFrequencyRatio(loop.stream, static_cast<float>(loop.pitch.now));
         }
         if (loop.gain.now <= 0 && loop.gain.target <= 0) {
             if (loop.stream != nullptr) SDL_DestroyAudioStream(loop.stream);
@@ -176,6 +179,7 @@ void Audio::update() {
         SDL_DestroyAudioStream(stream);
         return true;
     });
+    return slides;
 }
 
 }  // namespace lucerna

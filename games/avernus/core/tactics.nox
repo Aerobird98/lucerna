@@ -49,8 +49,7 @@ fun downhill(game, actor, distances, enemy) {
     // (An enemy in deep water is within reach from the shore.)
     var by = if other != nil and way == "walk" { "swim" } else { way };
     if not map->open(x, y, by) or not map->clear(actor.x, actor.y, x, y, by) { continue; }
-    // One of deep water keeps to it.
-    if actor.breed.deep and other != enemy and map->tile(x, y) != level.DEEP { continue; }
+    if other == nil and level.keeps(actor.breed, map->tile(x, y)) != nil { continue; }
     best = value;
     step = at;
   }

@@ -18,6 +18,8 @@
 - **Conditions** that last some turns, many with an opposite that ends them (haste and slowness, bravery and fear, strength and weakness).
 - **Terrain** that spreads: gas that drifts and burns, fire that eats grass, water to swim in that sweeps things away, chasms to fall down.
 - **Light and dark**: torches, the hero's lamp, dark rooms, and monsters that see farther in the dark than the hero does.
+- **Doors** that shut by themselves behind whoever went through, unless something lies in them.
+  Rats, jackals, bats, acid mounds and bloats cannot open one: a shut door keeps them out.
 - **Machines**: vaults with a key to find, altars, cages and traps.
 - **Barrels** in the corners of rooms: in the way but seen over, broken open by walking into them, which is loud.
   Most are empty; some keep a thing, a gas or water.

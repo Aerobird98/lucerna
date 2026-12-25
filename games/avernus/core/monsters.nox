@@ -20,16 +20,17 @@ import core.rules;
 import core.texts;
 
 // The Type Object pattern: a breed is data, every monster of it shares it.
+// One a shut door bars (`barred`) has nothing to open it with: a beast.
 def BREEDS = [
   rat = [
     hp = 6, strength = 4, accuracy = 70, defense = 0, damage = [1, 2], speed = turn.NORMAL,
     depth = 1, group = [2, 3], asleep = 0.7, sight = 7, darkvision = 3,
-    flees = true, regen = 4,
+    flees = true, regen = 4, barred = true,
     moves = ["poison"]
   ],
   jackal = [
     hp = 8, strength = 8, accuracy = 70, defense = 3, damage = [2, 4], speed = 20,
-    depth = 2, group = [1, 2], asleep = 0.3, sight = 10, darkvision = 2,
+    depth = 2, group = [1, 2], asleep = 0.3, sight = 10, darkvision = 2, barred = true,
     learns = [items = false, moves = ["lunge"]],
     moves = ["howl"]
   ],
@@ -38,7 +39,7 @@ def BREEDS = [
   bat = [
     hp = 7, strength = 6, accuracy = 70, defense = 20, damage = [1, 3], speed = 20,
     depth = 2, group = [1, 3], asleep = 0.3, sight = 10, darkvision = 6,
-    innate = ["floating"], flits = true
+    innate = ["floating"], flits = true, barred = true
   ],
   goblin = [
     hp = 15, strength = 14, accuracy = 70, defense = 10, damage = [2, 5], speed = 10,
@@ -122,7 +123,7 @@ def BREEDS = [
   acidmound = [
     flesh = false,
     hp = 15, strength = 8, accuracy = 70, defense = 10, damage = [1, 3], speed = 8,
-    depth = 5, asleep = 0.5, sight = 8, darkvision = 3,
+    depth = 5, asleep = 0.5, sight = 8, darkvision = 3, barred = true,
     touch = "acid", bursts = [gas = "acid", volume = 60]
   ],
   // Eels live in deep water and nowhere else (`deep`). Under it
@@ -162,7 +163,7 @@ def BREEDS = [
     flesh = false,
     hp = 4, strength = 1, accuracy = 0, defense = 0, damage = [0, 0], speed = 6,
     depth = 4, group = [1, 2], asleep = 0.2, sight = 10, darkvision = 3,
-    regen = 20, bursts = [gas = "caustic", volume = 150], innate = ["floating"]
+    regen = 20, bursts = [gas = "caustic", volume = 150], innate = ["floating"], barred = true
   ],
   giddy = [like = "bloat", depth = 5, group = [1, 1], bursts = [gas = "confusion", volume = 150]],
   marsh = [like = "bloat", depth = 6, group = [1, 1], bursts = [gas = "methane", volume = 100]],
@@ -368,13 +369,11 @@ class Monster is stats.Actor {
     }
     if self.breed.neutral { return self->shy(game); }
     if hero == nil { return self->wander(game); }
-    var toHero = game->toHero(self->way());
-    var near = toHero->get(self.x, self.y);
     // What it sees depends on the light, as the hero's does; a fight it
     // hears.
     var sees = senses.spots(game, self, hero);
-    if sees or (senses.fighting(game) and near <= senses.noise(game, hero)) { self->spot(game, hero.x, hero.y); }
-    var close = near <= 1;
+    if sees or (senses.fighting(game) and self->within(game, hero, senses.noise(game, hero))) { self->spot(game, hero.x, hero.y); }
+    var close = self->within(game, hero, 1);
     // One of deep water that is up goes under again when no one is
     // near to bite, and now and then after a bite.
     // (Only deep water hides it: put out of it, it is in plain sight.)
@@ -402,7 +401,14 @@ class Monster is stats.Actor {
       var blood = terrain.scented(game, self.x, self.y);
       if blood != nil { self->spot(game, blood[0], blood[1]); }
     }
-    return if self.target == nil { self->wander(game) } else { self->hunt(game, hero, toHero, sees) };
+    return if self.target == nil { self->wander(game) } else { self->hunt(game, hero, sees) };
+  }
+
+  // Whether the hero is no more than `far` steps away by the way this one goes.
+  // (No way is shorter than the crow's: only where that is short enough is the
+  // other worked out.)
+  fun within(self, game, hero, far) {
+    return rl.steps(self.x, self.y, hero.x, hero.y) <= far and game->toHero(self)->get(self.x, self.y) <= far;
   }
 
   // Neutral: it stays where it is, and runs from everyone it sees. What the
@@ -418,24 +424,24 @@ class Monster is stats.Actor {
       var known = for other in others { if other->heroic() or senses.sees(game, other) { other } };
       if #known == 0 and senses.sees(game, self) { game->say("message.scared", [monster = self->named()]); }
     }
-    var cost = game.level->costOf(self->way());
+    var cost = game.level->costOf(self);
     return tactics.downhill(game, self, tactics.safety(cost, rl.dijkstra(cost, for other in others { [other.x, other.y] })), nil) or actions.Rest();
   }
 
   // Asleep: the noise the hero makes near may wake it and its pack.
   fun doze(self, game, hero) {
-    if hero != nil and game->toHero(self->way())->get(self.x, self.y) <= senses.noise(game, hero) and game.dice->chance(rules.senses.wake) { self->wake(game); }
+    if hero != nil and self->within(game, hero, senses.noise(game, hero)) and game.dice->chance(rules.senses.wake) { self->wake(game); }
     return actions.Rest();
   }
 
   // Fleeing: to a pod of bloodwort that is near if it is hurt, or away
   // from the hero; cornered, it fights.
   fun flee(self, game, hero, sees, close) {
-    var pod = if self.hp < self.maxHp { game.level->pod(self.x, self.y, game.level.cost, false) } else { nil };
+    var pod = if self.hp < self.maxHp { game.level->pod(self.x, self.y, game.level->costOf(self), false) } else { nil };
     if pod != nil and game->actorAt(pod[0], pod[1]) == nil { return self->toward(pod[0], pod[1]); }
     var out = if sees { tactics.slip(game, self, hero) } else { nil };
     if out != nil { return out; }
-    var away = tactics.downhill(game, self, game->safety(), hero);
+    var away = tactics.downhill(game, self, game->safety(self), hero);
     if away != nil { return away; }
     return if close { self->toward(hero.x, hero.y) } else { actions.Rest() };
   }
@@ -445,7 +451,7 @@ class Monster is stats.Actor {
   fun rally(self, game, hero) {
     var hurt = for mate in self.pack { if mate != self and mate->alive() and mate.fleeing { [mate.x, mate.y] } };
     if #hurt == 0 { return nil; }
-    var toMates = rl.dijkstra(game.level.cost, hurt);
+    var toMates = rl.dijkstra(game.level->costOf(self), hurt);
     var step = if toMates->get(self.x, self.y) > rules.monsters.rally { tactics.downhill(game, self, toMates, hero) } else { nil };
     return step or actions.Rest();
   }
@@ -458,13 +464,14 @@ class Monster is stats.Actor {
 
   // Hunting: it fights the hero it sees, and follows one it does not,
   // by scent and then to where it saw it last.
-  fun hunt(self, game, hero, toHero, sees) {
+  fun hunt(self, game, hero, sees) {
     // One that keeps its distance steps back now and then from an enemy
     // nearer than that, while it has something to shoot.
     var keeps = self.breed.keeps;
+    var toHero = game->toHero(self);
     var near = toHero->get(self.x, self.y);
     if sees and keeps != nil and near > 1 and near < keeps and items.loaded(self) != nil and game.dice->chance(rules.monsters.keeps) {
-      var back = tactics.downhill(game, self, game->safety(), hero);
+      var back = tactics.downhill(game, self, game->safety(self), hero);
       if back != nil { return back; }
     }
     if sees { return tactics.attack(game, self, hero, toHero, self.pack, game.dice); }
@@ -472,9 +479,9 @@ class Monster is stats.Actor {
     var trail = tactics.downhill(game, self, game.level.scent, hero);
     if trail != nil { return trail; }
     if self.target[0] != self.x or self.target[1] != self.y {
-      var path = rl.path(game.level->costOf(self->way()), self.x, self.y, self.target[0], self.target[1]);
+      var path = rl.path(game.level->costOf(self), self.x, self.y, self.target[0], self.target[1]);
       // (One of deep water goes as far as the shore.)
-      if path == nil or #path == 0 or (self.breed.deep and game.level->tile(path[0][0], path[0][1]) != level.DEEP) { self.target = nil; }
+      if path == nil or #path == 0 or level.keeps(self.breed, game.level->tile(path[0][0], path[0][1])) != nil { self.target = nil; }
       var next = tactics.next(game, path);
       return if self.target != nil and next != nil { self->toward(next[0], next[1]) } else { actions.Rest() };
     }
@@ -487,16 +494,10 @@ class Monster is stats.Actor {
   // that does not burden it; or a chest that is nearer.
   fun seek(self, game) {
     if not self.breed.carries { return nil; }
-    var best = nil;
-    var far = SIGHT + 1;
-    for item in game.items {
-      if items.burdens(self, item) or game.level->tile(item.x, item.y) == level.ALTAR { continue; }
-      var d = rl.steps(self.x, self.y, item.x, item.y);
-      if d < far and senses.seesCell(game, self, item.x, item.y) {
-        best = item;
-        far = d;
-      }
-    }
+    var best = level.closest(self, game.items, SIGHT, fun(item) {
+      return not items.burdens(self, item) and game.level->tile(item.x, item.y) != level.ALTAR and senses.seesCell(game, self, item.x, item.y);
+    });
+    var far = if best == nil { SIGHT + 1 } else { rl.steps(self.x, self.y, best.x, best.y) };
     // A chest in sight is as good: it goes up to it and opens it.
     for chest in game.level.tiles->cells(level.CHEST) {
       var d = rl.steps(self.x, self.y, chest[0], chest[1]);
@@ -526,7 +527,7 @@ class Monster is stats.Actor {
     if leader != self and math.abs(self.x - leader.x) <= rules.monsters.regroup.near and math.abs(self.y - leader.y) <= rules.monsters.regroup.near and leader.goal == goal and game.dice->chance(rules.monsters.regroup.chance) {
       return actions.Rest();
     }
-    var step = tactics.downhill(game, self, game->waypoint(leader, self->way()), game->foe(self));
+    var step = tactics.downhill(game, self, game->waypoint(leader, self), game->foe(self));
     if step == nil and leader == self { leader.goal = nil; }
     return step or actions.Rest();
   }
@@ -537,9 +538,10 @@ class Monster is stats.Actor {
     var state = texts.line("seen.%(self->state())");
     var carries = if items.keyOf(self) != nil { texts.line("seen.key") } else if #self.backpack == 1 { texts.line("seen.item") } else if #self.backpack > 1 { texts.line("seen.items", [count = #self.backpack]) } else { nil };
     var breed = self->seems();
+    var barred = if breed.barred { texts.line("seen.barred") } else { nil };
     var said = [texts.line("seen.monster", [name = texts.name(breed)]), state];
     for condition in self.conditions { said->push(texts.line("seen.condition", [name = texts.name(condition.kind)])); }
-    return texts.chain(said .. [carries, texts.word(breed, "about"), moves.about(self)]);
+    return texts.chain(said .. [carries, texts.word(breed, "about"), barred, moves.about(self)]);
   }
 }
 
@@ -560,6 +562,16 @@ fun kinds(depth, mood, style) {
   return found;
 }
 
+// One of a breed at a cell, with what its kind knows, of a pack: its own, if
+// none is given. (It is not in the game yet: see Game.add.)
+fun born(game, breed, x, y, pack = []) {
+  var one = Monster(breed, x, y);
+  one.lore = game.lore->mind(breed.knows, breed.learns.items);
+  one.pack = pack;
+  pack->push(one);
+  return one;
+}
+
 // Puts a pack of a breed on free cells among [cells] (a list of [x, y]),
 // and returns it. size: [least, most] of them, the breed's own if nil.
 fun spawn(game, breed, cells, asleep, size = nil) {
@@ -572,16 +584,13 @@ fun spawn(game, breed, cells, asleep, size = nil) {
     for attempt in range(rules.levels.spawnTries) {
       var cell = dice->pick(cells);
       if not game.level->open(cell[0], cell[1], if "gilled" in breed.innate { "swim" } else { "walk" }) or game->actorAt(cell[0], cell[1]) != nil { continue; }
-      var monster = Monster(breed, cell[0], cell[1]);
+      var monster = born(game, breed, cell[0], cell[1], pack);
       monster.submerged = breed.submerges == true;
-      monster.lore = game.lore->mind(breed.knows, breed.learns.items);
       // What its breed starts with, ready to shoot (Game.outfit).
       if breed.starts != nil { game->outfit(monster, breed.starts); }
       // Some start with an item of their own.
-      if breed.carries and dice->chance(rules.levels.carries) { game->give(monster, items.random(dice, game.level.depth, FOES)); }
+      if breed.carries and dice->chance(rules.levels.carries) { game->give(monster, game->found()); }
       monster.asleep = asleep;
-      monster.pack = pack;
-      pack->push(monster);
       game->add(monster);
       break;
     }
@@ -627,4 +636,4 @@ fun populate(game) {
   if #hunters > 0 { stock(game, dice->pick(hunters), deep); }
 }
 
-return [BREEDS = BREEDS, FOES = FOES, Monster = Monster, kinds = kinds, spawn = spawn, populate = populate];
+return [BREEDS = BREEDS, FOES = FOES, kinds = kinds, born = born, spawn = spawn, populate = populate];

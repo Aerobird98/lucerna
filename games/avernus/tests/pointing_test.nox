@@ -5,7 +5,6 @@ import core.actions;
 import core.autopilot;
 import core.items;
 import core.level;
-import core.monsters;
 import core.percept;
 import core.player;
 import core.stats;
@@ -16,9 +15,11 @@ import outputs.settings;
 import outputs.sights;
 import outputs.sounds;
 import outputs.tiles;
+import outputs.wording;
 import play.pointing;
 import play.screens;
 import play.session;
+import tests.scene;
 
 fun table() {
   var frame = layout.lay("keys", 80, 34);
@@ -33,6 +34,21 @@ fun table() {
 // in the game as it stands.
 fun sent(played) { return for command in played->place()->take() { command.name }; }
 fun means(played) { return for command in played->place()->take() { player.meant(played.game, command.name, command.values)[0] }; }
+
+// A table with nothing around the hero but floor, seven cells each way.
+fun cleared() {
+  var played = table();
+  scene.clear(played.game);
+  scene.ground(played.game, 7);
+  return played;
+}
+// What the player sees now, with a game that waits for it.
+fun anew(played) {
+  played.game->look();
+  played.game.loop.acts += 1;
+  played->look();
+  played->offer();
+}
 
 fun testAClickBesideTheHeroIsAStepAndOnItARest() {
   var played = table();
@@ -65,10 +81,8 @@ fun testAStaffIsCastAtACell() {
 }
 
 fun testABadlyHurtHeroFightsOnByHandOnly() {
-  var played = table();
-  var game = played.game;
-  var rat = monsters.Monster(monsters.BREEDS.rat, game.hero.x + 1, game.hero.y);
-  game.monsters = [rat];
+  var game = cleared().game;
+  var rat = scene.put(game, "rat", game.hero.x + 1, game.hero.y);
   game.hero.hp = 1;
   assert(autopilot.Fight(rat, [rat])->next(game) == nil, "the autopilot fights to the death");
 }
@@ -96,13 +110,8 @@ fun testEverySoundIsMadeQuieter() {
 
 // The sheet of a monster has a line that fights it.
 fun testAMonsterIsFoughtFromItsSheet() {
-  var played = table();
-  var game = played.game;
-  var hero = game.hero;
-  game.level->setTile(hero.x + 1, hero.y, level.FLOOR);
-  game.monsters = [];
-  game->add(monsters.Monster(monsters.BREEDS.rat, hero.x + 1, hero.y));
-  game->look();
+  var played = cleared();
+  scene.put(played.game, "rat", played.game.hero.x + 1, played.game.hero.y);
   played->look();
   played->offer();
   screens.show([mode = "sheet", who = 0]);
@@ -111,18 +120,47 @@ fun testAMonsterIsFoughtFromItsSheet() {
   assert(screens.front() == nil and sent(played)->join() == "fight", "it is not fought");
 }
 
+// Those in sight are one list wherever they are listed or gone through: those
+// that fight first, the awake before the asleep, the nearer first.
+fun testThoseInSightAreOneList() {
+  var played = cleared();
+  var game = played.game;
+  var hero = game.hero;
+  for dx, one in [["fish", false], ["rat", true], ["jackal", false], ["goblin", false]] {
+    scene.put(game, one[0], hero.x + 1 + dx, hero.y, one[1]);
+  }
+  anew(played);
+  var keys = for one in wording.foes(played->now()) { one.breed };
+  assert(keys->join(" ") == "jackal goblin rat fish", "those in sight are in no order: %(keys)");
+  // Aiming begins at the first and goes on to the next, and a line of the
+  // sidebar is the one it says.
+  screens.show(nil);
+  screens.key("do:next");
+  var aimed = fun() { return screens.front().x - hero.x; };
+  assert(aimed() == 3, "the first is not looked at: %(aimed())");
+  screens.key("do:next");
+  assert(aimed() == 4, "the next is not looked at: %(aimed())");
+  screens.key("do:sheet:2");
+  assert(screens.front().mode == "target" and aimed() == 2, "a creature's line does not aim at it: %(aimed())");
+  screens.key("do:next");
+  assert(aimed() == 1, "what follows it is not next: %(aimed())");
+  screens.key("do:sheet");
+  assert(screens.front().mode == "sheet" and screens.front().who == "hero", "the hero's own line does not open its sheet");
+  screens.show(nil);
+  screens.key("do:sheet:2");
+  assert(screens.front().who == 2, "a creature's line does not open its sheet");
+  screens.key("f");
+  assert(screens.front() == nil and "%(for one in played->place()->take() { one.values })" == "%([[hero.x + 2, hero.y]])", "another is fought than its sheet says");
+}
+
 // A move ready in its place that needs a cell is aimed first, at the nearest
 // foe; one that needs none, or an empty place, is asked for at once.
 fun testAMoveInItsPlaceIsAimedOrMade() {
-  var played = table();
-  var game = played.game;
-  var hero = game.hero;
-  for dx in range(1, 4) { game.level->setTile(hero.x + dx, hero.y, level.FLOOR); }
-  game.monsters = [];
-  game->add(monsters.Monster(monsters.BREEDS.rat, hero.x + 3, hero.y));
+  var played = cleared();
+  var hero = played.game.hero;
+  scene.put(played.game, "rat", hero.x + 3, hero.y);
   hero.moves = ["firebolt", "howl"];
   hero.slots = ["firebolt", "howl"];
-  game->look();
   played->look();
   played->offer();
   var places = [=];
@@ -138,14 +176,9 @@ fun testAMoveInItsPlaceIsAimedOrMade() {
 
 // A click farther away is a fight with who is there, or a walk.
 fun testAClickFartherAwayIsAFightOrAWalk() {
-  var played = table();
-  var game = played.game;
-  var hero = game.hero;
-  for dx in range(1, 4) { game.level->setTile(hero.x + dx, hero.y, level.FLOOR); }
-  game.monsters = [];
-  var rat = monsters.Monster(monsters.BREEDS.rat, hero.x + 3, hero.y);
-  game->add(rat);
-  game->look();
+  var played = cleared();
+  var hero = played.game.hero;
+  var rat = scene.put(played.game, "rat", hero.x + 3, hero.y);
   played->look();
   played->offer();
   pointing.go(played, rat.x, rat.y);
@@ -159,22 +192,6 @@ fun testAClickFartherAwayIsAFightOrAWalk() {
   assert(sent(played)->join() == "stop", "it is not stopped");
 }
 
-// A table with nothing around the hero but floor, seven cells each way.
-fun cleared() {
-  var played = table();
-  var game = played.game;
-  game.monsters = [];
-  game.items = [];
-  for at in level.around(game.hero.x, game.hero.y, 7) { game.level->setTile(at[0], at[1], level.FLOOR); }
-  return played;
-}
-// What the player sees now, with a game that waits for it.
-fun anew(played) {
-  played.game->look();
-  played.game.loop.acts += 1;
-  played->look();
-  played->offer();
-}
 // A frame of the game, as main.nox has it.
 fun frame(played) {
   played->obey();
@@ -235,8 +252,8 @@ fun clicked(played, x, y) {
   for i in range(20) { played->advance(10); }
 }
 
-// A walk hands over to what a step into the cell pointed at does: the
-// same from afar, from beside it and around a corner.
+// A walk hands over to what a step into the cell pointed at does (into a
+// door it is a step): the same from afar, from beside it and around a corner.
 fun testAWalkEndsWithWhatAStepThereDoes() {
   for far in [4, 1] {
     for tile in [level.CHEST, level.BARREL, level.DOOR] {
@@ -247,7 +264,7 @@ fun testAWalkEndsWithWhatAStepThereDoes() {
       var y = hero.y;
       map->setTile(x, y, tile);
       clicked(played, x, y);
-      assert(map->tile(x, y) != tile and hero.x == x - 1 and hero.y == y, "%(far) away, a click on %(level.TILES[tile].key) does nothing to it");
+      assert(map->tile(x, y) != tile and hero.x == (if tile == level.DOOR { x } else { x - 1 }) and hero.y == y, "%(far) away, a click on %(level.TILES[tile].key) does nothing to it");
       assert(hero.pilot == nil, "the walk goes on");
     }
   }
@@ -345,23 +362,34 @@ fun testAWalkGoesOnWhenWhatHarmedIsOver() {
   assert(hero.x == x + 5 and lastSaid(played) == "message.float.water", "it floats %(hero.x - x) steps: %(lastSaid(played))");
 }
 
-// A trap found shows its sign in the tile view.
-fun testATrapFoundIsSeen() {
-  var played = table();
-  var game = played.game;
+// A trap found shows its sign in the tile view, a fire its own, and a gas is
+// seen through.
+fun testWhatIsOnACellIsSeen() {
+  var game = table().game;
   var hero = game.hero;
-  for key, trap in terrain.TRAPS {
-    if looks.trap(key) == nil { continue; }
-    game.level->setTile(hero.x - 1, hero.y, level.TRAP);
-    game.level.traps[hero.y * game.level.width + hero.x - 1] = key;
+  var map = game.level;
+  var beside = map->index(hero.x - 1, hero.y);
+  // The sign of the cell beside the hero.
+  var sign = fun() {
     game->look();
-    var world = percept.Percept(game.level.width, game.level.height)->update(game);
+    var world = percept.Percept(map.width, map.height)->update(game);
     screen.clear();
     var frame = layout.FRAME;
     tiles.draw(world, frame.sidebar, frame.top, frame.width, frame.height, 0);
     var at = tiles.shown(world, hero.x - 1, hero.y);
-    assert(screen.get(at[0], at[1]) == looks.trap(key)[0], "no sign of %(key)");
+    return screen.get(at[0], at[1]);
+  };
+  for key, trap in terrain.TRAPS {
+    if looks.trap(key) == nil { continue; }
+    map->setTile(hero.x - 1, hero.y, level.TRAP);
+    map.traps[beside] = key;
+    assert(sign() == looks.trap(key)[0], "no sign of %(key)");
   }
+  map->setTile(hero.x - 1, hero.y, level.FUNGUS);
+  map.gas[beside] = [kind = "confusion", volume = 8];
+  assert(sign() == looks.tile("fungus")[0], "the gas hides what it is over: %(sign())");
+  map.fire[beside] = 3;
+  assert(sign() == looks.FIRE, "no sign of the fire: %(sign())");
 }
 
 // A command of the world given, and played until the hero stands.
@@ -401,7 +429,7 @@ fun testARunBeginsWithAStep() {
   var from = opened.game.hero.x;
   opened.game.level->setTile(from + 1, opened.game.hero.y, level.DOOR);
   given(opened, "run", [1, 0]);
-  assert(opened.game.level->tile(from + 1, opened.game.hero.y) == level.OPEN_DOOR and opened.game.hero.x > from, "a run stops at a door");
+  assert(opened.game.level->tile(from + 1, opened.game.hero.y) == level.DOOR and opened.game.hero.x > from + 1, "a run stops at a door");
   // Over a bridge it goes on.
   var played = cleared();
   var hero = played.game.hero;
@@ -421,10 +449,7 @@ fun testARunBeginsWithAStep() {
   played = cleared();
   hero = played.game.hero;
   x = hero.x;
-  var rat = monsters.Monster(monsters.BREEDS.rat, x + 6, hero.y);
-  rat.asleep = false;
-  played.game->add(rat);
-  played.game->look();
+  var rat = scene.put(played.game, "rat", x + 6, hero.y);
   assert(played.game->menace() == rat, "the rat is not seen awake");
   played->look();
   played->offer();
@@ -433,7 +458,7 @@ fun testARunBeginsWithAStep() {
   assert(hero.pilot == nil, "a run sets out with an enemy in sight");
   played->advance(10);
   assert(hero.x == x - 1, "the one step is not made");
-  assert("message.command.wary" in for line in played.game.log.lines { line.line.key }, "why it is one step is not said");
+  assert("message.command.wary" in scene.said(played.game), "why it is one step is not said");
 }
 
 // No corner is cut by a hand, an edge or a step, whoever asks.
@@ -495,9 +520,7 @@ fun testActDoesWhatIsAtHand() {
   assert(acts()->join() == ["walk", -1, 0, false]->join(), "what is on the altar is not at hand");
   map->setTile(hero.x, hero.y + 1, level.BARREL);
   assert(acts() == nil and lastSaid(played) == "message.command.which", "one of two things is picked");
-  var rat = monsters.Monster(monsters.BREEDS.rat, hero.x + 3, hero.y);
-  rat.asleep = true;
-  game->add(rat);
+  var rat = scene.put(game, "rat", hero.x + 3, hero.y, true);
   assert(acts() == nil, "one asleep comes before what is beside the hero");
   rat.asleep = false;
   assert(acts()[0] == "fight", "an enemy awake is not at hand");

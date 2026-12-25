@@ -158,14 +158,12 @@ fun heroPart(world, pen) {
   if hero.pilot != nil { say(pen, texts.fill("side.pilot", [name = hero.pilot]), palette.indigo2); }
 }
 
-// The monsters in sight, in the order the world has them.
-fun sightedIn(world) { return for thing in wording.things(world) { if thing.kind == "monster" and thing.seen { thing } }; }
-
-// The monsters in sight, as Brogue lists them: as many as fit above the
-// row `under`, each with its conditions in the row under its health.
+// The monsters in sight, as Brogue lists them: the nearest first, as many as
+// fit above the row `under`, each with its conditions in the row under its
+// health.
 fun sighted(world, pen, under) {
   var fits = math.max(0, (under - pen.y) \ 3);
-  for i, monster in sightedIn(world)[:math.min(layout.LISTED, fits)] {
+  for i, monster in wording.foes(world)[:math.min(layout.LISTED, fits)] {
     var name = texts.fill(if monster.asleep { "side.asleep" } else if monster.fleeing { "side.fleeing" } else { "side.monster" }, [Name = texts.capital(monster.name)]);
     entry(pen, looks.breed(monster.breed), name, monster.hp, monster.maxHp, palette.orange1, palette.orange0, widgets.does("sheet:%(i)"));
     var x = pen.x;
@@ -317,4 +315,4 @@ fun parts(world, describe, whole, commands, replay = nil) {
   if replay != nil { replayBar(replay, frame.sidebar, last, frame.width); }
 }
 
-return [replayCommands = replayCommands, sideCommands = sideCommands, latest = latest, parts = parts, TONES = TONES, commandAbout = commandAbout, commandShort = commandShort, said = said, sightedIn = sightedIn];
+return [replayCommands = replayCommands, sideCommands = sideCommands, latest = latest, parts = parts, TONES = TONES, commandAbout = commandAbout, commandShort = commandShort, said = said];

@@ -10,6 +10,7 @@
 #include <system_error>
 #include <vector>
 
+#include "../core/disk.hpp"
 #include "../pack/pack.hpp"
 #include "../script/script.hpp"
 #include "../script/tape.hpp"

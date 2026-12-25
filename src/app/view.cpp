@@ -30,6 +30,7 @@ int View::unit() const { return tiles_ ? std::max(font_.unit(), tiles_->size()) 
 bool View::prepare(int scale) {
     if (atlas_ && atlas_->scale() == scale) return true;
 
+    renew();
     atlas_.emplace(font_, scale, tiles_ ? &*tiles_ : nullptr);
 
     if (texture_ != nullptr) SDL_DestroyTexture(texture_);
@@ -68,6 +69,7 @@ bool View::picture(const Scene &scene, double time) {
     // side.
     int scale = std::max(1, static_cast<int>(std::lround(scene.zoom * cellSize_ / (2 * kCellVoxels))));
     bool another = painter_.paint(scene, scene.width * cellSize_, scene.height * cellSize_, scale, static_cast<long>(time / kTick));
+    changed_ = changed_ || another;
     // The texture is the painter's canvas: only what was painted goes to it.
     Picture picture = painter_.picture();
     std::vector<Part> parts;
@@ -95,18 +97,34 @@ bool View::picture(const Scene &scene, double time) {
 bool View::draw(const Grid &grid, const Animations &animations, const std::unordered_map<char32_t, char32_t> &letters,
                 const Scene &scene, double time) {
     measure();
-    int width = width_;
-    int height = height_;
-    int offsetX = offsetX_;
-    int offsetY = offsetY_;
+    changed_ = false;
     cols_ = grid.cols();
     rows_ = grid.rows();
     if (cols_ == 0 || rows_ == 0) return true;
-    if (!prepare(cellSide(width, height, cols_, rows_, unit()) / unit())) return false;
+    if (!prepare(cellSide(width_, height_, cols_, rows_, unit()) / unit())) return false;
     int cellSize = atlas_->cellSize();
     cellSize_ = cellSize;
-    left_ = offsetX + (width - cols_ * cellSize) / 2;
-    top_ = offsetY + (height - rows_ * cellSize) / 2;
+    left_ = offsetX_ + (width_ - cols_ * cellSize) / 2;
+    top_ = offsetY_ + (height_ - rows_ * cellSize) / 2;
+
+    bool open = false;
+    now_.clear();
+    for (int y = 0; y < rows_; y++) {
+        for (int x = 0; x < cols_; x++) {
+            Cell &cell = now_.emplace_back(grid.at(x, y));
+            open = open || cell.open;
+            if (cell.glyph == U' ') continue;
+            cell.glyph = animations.frame(cell.glyph, x, y, time);
+            if (auto drawn = letters.find(cell.glyph); drawn != letters.end()) cell.glyph = drawn->second;
+        }
+    }
+    open = open && scene.width > 0 && scene.height > 0;
+    if (open && !picture(scene, time)) return false;
+    std::array<int, 7> places{width_, height_, offsetX_, offsetY_, cols_, scene.left, scene.top};
+    changed_ = changed_ || now_ != shown_ || places != places_ || !keep_.empty();
+    if (!changed_) return true;
+    std::swap(now_, shown_);
+    places_ = places;
 
     const Atlas &atlas = *atlas_;
     float texWidth = static_cast<float>(atlas.width());
@@ -132,33 +150,22 @@ bool View::draw(const Grid &grid, const Animations &animations, const std::unord
     vertices_.clear();
     indices_.clear();
     // Backgrounds first, then glyphs over them, all in one call.
-    bool open = false;
-    for (int y = 0; y < rows_; y++) {
-        for (int x = 0; x < cols_; x++) {
-            if (grid.at(x, y).open) {
-                open = true;
-            } else {
-                quad(x, y, 0, grid.at(x, y).bg);
-            }
+    auto cells = [&](auto each) {
+        const Cell *cell = shown_.data();
+        for (int y = 0; y < rows_; y++) {
+            for (int x = 0; x < cols_; x++) each(x, y, *cell++);
         }
-    }
-    for (int y = 0; y < rows_; y++) {
-        for (int x = 0; x < cols_; x++) {
-            const Cell &cell = grid.at(x, y);
-            if (cell.glyph == U' ') continue;
-            char32_t glyph = animations.empty() ? cell.glyph : animations.frame(cell.glyph, x, y, time);
-            if (!letters.empty()) {
-                auto drawn = letters.find(glyph);
-                if (drawn != letters.end()) glyph = drawn->second;
-            }
-            quad(x, y, atlas.slot(glyph), cell.fg);
-        }
-    }
+    };
+    cells([&](int x, int y, const Cell &cell) {
+        if (!cell.open) quad(x, y, 0, cell.bg);
+    });
+    cells([&](int x, int y, const Cell &cell) {
+        if (cell.glyph != U' ') quad(x, y, atlas.slot(cell.glyph), cell.fg);
+    });
 
     SDL_SetRenderDrawColor(renderer_, 0, 0, 0, 255);
     SDL_RenderClear(renderer_);
-    if (open && scene.width > 0 && scene.height > 0) {
-        if (!picture(scene, time)) return false;
+    if (open) {
         // The canvas goes round, so it lies side by side four times, and the
         // picture is a window on that.
         Picture shown = painter_.picture();

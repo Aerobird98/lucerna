@@ -59,18 +59,16 @@ fun replayed(game, actions) {
 
 // All of a game as a snapshot. Left out are how the hero's choices were
 // made, which a replay only reads off its actions (the autopilot and its
-// chance), the chance of the looks, and the hero's clock, which counts
-// the time of the frames: none of them is the game's.
+// chance), and the hero's clock, which counts the time of the frames:
+// neither is the game's.
 fun whole(game) {
   var hero = game.hero;
-  var kept = [whims = game.whims, sparks = game.sparks, pilot = hero.pilot, clock = hero.clock];
+  var kept = [whims = game.whims, pilot = hero.pilot, clock = hero.clock];
   game.whims = nil;
-  game.sparks = nil;
   hero.pilot = nil;
   hero.clock = 0;
   var copy = game->snapshot();
   game.whims = kept.whims;
-  game.sparks = kept.sparks;
   hero.pilot = kept.pilot;
   hero.clock = kept.clock;
   return copy;

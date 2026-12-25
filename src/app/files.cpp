@@ -6,8 +6,8 @@
 
 #include <cstdio>
 #include <cstdlib>
-#include <fstream>
-#include <iterator>
+
+#include "../core/disk.hpp"
 
 #if defined(_WIN32)
     #include <io.h>
@@ -36,10 +36,7 @@ Reader diskReader() {
         return true;
 #else
         // With no SDL in the program, the standard library does.
-        std::ifstream file(std::filesystem::path(reinterpret_cast<const char8_t *>(name.c_str())), std::ios::binary);
-        if (!file) return false;
-        out.assign(std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>());
-        return !file.bad();
+        return readWhole(pathOf(name), out);
 #endif
     };
 }
@@ -104,7 +101,7 @@ std::filesystem::path userFolder(const std::string &name) {
 #elif !defined(LUCERNA_TEXT_ONLY)
     std::filesystem::path folder;
     if (char *pref = SDL_GetPrefPath("Lucerna", name.c_str())) {
-        folder = std::filesystem::path(reinterpret_cast<const char8_t *>(pref));
+        folder = pathOf(pref);
         SDL_free(pref);
     }
     return folder;
@@ -128,7 +125,7 @@ std::filesystem::path userFolder(const std::string &name) {
         #endif
     #endif
     if (base.empty()) return {};
-    std::filesystem::path folder = base / "Lucerna" / std::filesystem::path(reinterpret_cast<const char8_t *>(name.c_str()));
+    std::filesystem::path folder = base / "Lucerna" / pathOf(name);
     std::error_code failed;
     std::filesystem::create_directories(folder, failed);
     return failed ? std::filesystem::path() : folder;
