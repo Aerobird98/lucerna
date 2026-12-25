@@ -121,5 +121,6 @@ A cave of Dragon Warrior sinks so too, three semitones a floor.
 3. Make it: `python3 games/avernus/art/sounds/make.py pickup`.
 4. Measure it: `python3 games/avernus/art/sounds/measure.py pickup`.
    A mark says that half of the professionals do otherwise, so have a reason or change it.
-5. Give it a line in `sounds.nox`: effects are between 0.3 and 0.9, a blow 0.6, a loop of a place 0.2, the tune under it 0.3.
+5. Give it a line in `sounds.nox`.
+   Effects are between 0.3 and 0.9, a blow 0.6, a loop of a place 0.2 and the tune under it 0.3.
 6. Let the user hear it beside the old one, for only an ear can say that it is good.
