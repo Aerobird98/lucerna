@@ -4,7 +4,7 @@ What changed in Avernus in each version of Lucerna, newest first.
 The game has the engine's version ([CONTRIBUTING.md](../../CONTRIBUTING.md#version-numbers)).
 What changed up to 0.199.0 is in [Lucerna's changelog](../../CHANGELOG.md).
 
-## 0.217.0 (2026-12-25)
+## 0.216.0 (2026-12-25)
 
 - In the voxel view a wall cut low is still one of stones, where it looked like a road.
 - In the voxel view the sides of a chasm are rock that goes down into a haze, where it looked like black water.
