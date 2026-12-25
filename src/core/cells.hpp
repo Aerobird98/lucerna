@@ -3,6 +3,7 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <span>
 #include <vector>
 
 namespace lucerna {
@@ -17,7 +18,7 @@ struct Point {
 template <typename Value>
 class Cells {
    public:
-    Cells(int width, int height, Value value = 0)
+    Cells(int width, int height, Value value = {})
         : width_(std::max(width, 0)), height_(std::max(height, 0)), values_(static_cast<std::size_t>(width_) * height_, value) {}
 
     int width() const { return width_; }
@@ -28,6 +29,9 @@ class Cells {
     Value &at(int x, int y) { return values_[static_cast<std::size_t>(y) * width_ + x]; }
     Value at(Point p) const { return at(p.x, p.y); }
     Value &at(Point p) { return at(p.x, p.y); }
+    // Every cell, row by row.
+    std::span<Value> all() { return values_; }
+    std::span<const Value> all() const { return values_; }
     void fill(Value value) { std::fill(values_.begin(), values_.end(), value); }
     // Only the cells where another map, or this one, holds [held].
     void fill(Value value, const Cells &other, Value held) {

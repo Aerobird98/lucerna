@@ -488,16 +488,10 @@ class Monster is stats.Actor {
   // that does not burden it; or a chest that is nearer.
   fun seek(self, game) {
     if not self.breed.carries { return nil; }
-    var best = nil;
-    var far = SIGHT + 1;
-    for item in game.items {
-      if items.burdens(self, item) or game.level->tile(item.x, item.y) == level.ALTAR { continue; }
-      var d = rl.steps(self.x, self.y, item.x, item.y);
-      if d < far and senses.seesCell(game, self, item.x, item.y) {
-        best = item;
-        far = d;
-      }
-    }
+    var best = level.closest(self, game.items, SIGHT, fun(item) {
+      return not items.burdens(self, item) and game.level->tile(item.x, item.y) != level.ALTAR and senses.seesCell(game, self, item.x, item.y);
+    });
+    var far = if best == nil { SIGHT + 1 } else { rl.steps(self.x, self.y, best.x, best.y) };
     // A chest in sight is as good: it goes up to it and opens it.
     for chest in game.level.tiles->cells(level.CHEST) {
       var d = rl.steps(self.x, self.y, chest[0], chest[1]);
@@ -562,6 +556,16 @@ fun kinds(depth, mood, style) {
   return found;
 }
 
+// One of a breed at a cell, with what its kind knows, of a pack: its own, if
+// none is given. (It is not in the game yet: see Game.add.)
+fun born(game, breed, x, y, pack = []) {
+  var one = Monster(breed, x, y);
+  one.lore = game.lore->mind(breed.knows, breed.learns.items);
+  one.pack = pack;
+  pack->push(one);
+  return one;
+}
+
 // Puts a pack of a breed on free cells among [cells] (a list of [x, y]),
 // and returns it. size: [least, most] of them, the breed's own if nil.
 fun spawn(game, breed, cells, asleep, size = nil) {
@@ -574,16 +578,13 @@ fun spawn(game, breed, cells, asleep, size = nil) {
     for attempt in range(rules.levels.spawnTries) {
       var cell = dice->pick(cells);
       if not game.level->open(cell[0], cell[1], if "gilled" in breed.innate { "swim" } else { "walk" }) or game->actorAt(cell[0], cell[1]) != nil { continue; }
-      var monster = Monster(breed, cell[0], cell[1]);
+      var monster = born(game, breed, cell[0], cell[1], pack);
       monster.submerged = breed.submerges == true;
-      monster.lore = game.lore->mind(breed.knows, breed.learns.items);
       // What its breed starts with, ready to shoot (Game.outfit).
       if breed.starts != nil { game->outfit(monster, breed.starts); }
       // Some start with an item of their own.
-      if breed.carries and dice->chance(rules.levels.carries) { game->give(monster, items.random(dice, game.level.depth, FOES)); }
+      if breed.carries and dice->chance(rules.levels.carries) { game->give(monster, game->found()); }
       monster.asleep = asleep;
-      monster.pack = pack;
-      pack->push(monster);
       game->add(monster);
       break;
     }
@@ -629,4 +630,4 @@ fun populate(game) {
   if #hunters > 0 { stock(game, dice->pick(hunters), deep); }
 }
 
-return [BREEDS = BREEDS, FOES = FOES, Monster = Monster, kinds = kinds, spawn = spawn, populate = populate];
+return [BREEDS = BREEDS, FOES = FOES, kinds = kinds, born = born, spawn = spawn, populate = populate];

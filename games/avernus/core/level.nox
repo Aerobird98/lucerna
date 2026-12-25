@@ -240,6 +240,21 @@ fun nearest(from, fits, most = math.inf) {
   return best;
 }
 
+// The one of some with a place on the level (`all`: creatures, items) that
+// is nearest to another, the first of those as near: no more than `most`
+// steps off, and of those that fit (`fits(one)`); nil for none.
+fun closest(from, all, most, fits) {
+  var best = nil;
+  for one in all {
+    var steps = rl.steps(from.x, from.y, one.x, one.y);
+    if steps <= most and fits(one) {
+      best = one;
+      most = steps - 1;
+    }
+  }
+  return best;
+}
+
 fun solid(tile) { return tile != nil and TILES[tile].solid == true; }
 // Tiles that stop a look, and what flies.
 fun opaque(tile) { return solid(tile) or tile == DOOR; }
@@ -268,7 +283,7 @@ class Level {
   var flown;      // The cost for one that floats: chasms are a way as well,
                   // and nothing on the floor is worth a way round.
   var unknown;    // 0 where the hero has not seen yet, math.inf elsewhere.
-  var scent;      // The hero's trail: the fresher, the lower (see Game.smell).
+  var scent;      // The hero's trail: the fresher, the lower (see senses.smell).
   var rooms, start, stairs;
   var inRoom;         // 1 in the rectangle of a room, 0 elsewhere.
   var dark;           // 1 where a darkness lies that swallows most of the
@@ -361,7 +376,6 @@ class Level {
   fun stain(self, x, y, own, turn) {
     if holds(self.tiles->get(x, y)) { self.stains[self->index(x, y)] = [own, turn]; }
   }
-  fun stained(self, x, y) { return self.stains[self->index(x, y)] != nil; }
   // The blood on a cell, [own, turn], or nil.
   fun blood(self, x, y) { return self.stains[self->index(x, y)]; }
   fun clean(self, x, y) { self.stains[self->index(x, y)] = nil; }
@@ -512,7 +526,7 @@ class Level {
 }
 
 return [
-  SIDES = SIDES, STEPS = STEPS, inside = inside, middle = middle, within = within, priced = priced, hollow = hollow, around = around, nearest = nearest,
+  SIDES = SIDES, STEPS = STEPS, inside = inside, middle = middle, within = within, priced = priced, hollow = hollow, around = around, nearest = nearest, closest = closest,
   WALL = WALL, FLOOR = FLOOR, DOOR = DOOR, OPEN_DOOR = OPEN_DOOR, STAIRS = STAIRS, SECRET_DOOR = SECRET_DOOR,
   BRIDGE = BRIDGE, STONES = STONES, WEB = WEB, CHAIR = CHAIR, BLOODWORT = BLOODWORT, GILLWORT = GILLWORT, FLOATCAP = FLOATCAP, PUFFBALL = PUFFBALL, HEMLOCK = HEMLOCK, SHADEWORT = SHADEWORT, GLOWCAP = GLOWCAP, NETTLE = NETTLE, SLEEPCAP = SLEEPCAP, SWIFTROOT = SWIFTROOT, LEADROOT = LEADROOT,
   TORCH = TORCH, FUNGUS = FUNGUS, GRASS = GRASS, VENT = VENT, LOCKED = LOCKED, ALTAR = ALTAR, CAGE = CAGE, BARRICADE = BARRICADE, WATER = WATER, DEEP = DEEP, CHASM = CHASM, SHRUB = SHRUB, TRAP = TRAP, BARREL = BARREL, BROKEN = BROKEN, CHEST = CHEST, LOCKED_CHEST = LOCKED_CHEST, OPEN_CHEST = OPEN_CHEST, STATUE = STATUE, TABLE = TABLE,

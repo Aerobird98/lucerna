@@ -9,6 +9,8 @@
 #include <string_view>
 #include <vector>
 
+#include "cells.hpp"
+
 namespace lucerna {
 
 class Overdraw {
@@ -20,14 +22,11 @@ class Overdraw {
     std::string put(int x, int y) const;
     std::string print(int x, int y, std::u32string_view text, bool covers);
     std::string fill(int x, int y, int width, int height);
-    void clear();
-    bool fits(int cols, int rows) const { return cols == cols_ && rows == rows_; }
+    void clear() { begin(texts_.width(), texts_.height()); }
+    bool fits(int cols, int rows) const { return cols == texts_.width() && rows == texts_.height(); }
 
    private:
-    bool inside(int x, int y) const { return x >= 0 && y >= 0 && x < cols_ && y < rows_; }
-    int cols_ = 0;
-    int rows_ = 0;
-    std::vector<int> texts_;            // For each cell, which text is on it; -1: none.
+    Cells<int> texts_{0, 0};               // For each cell, which text is on it; -1: none.
     std::vector<std::u32string> written_;  // The texts of the picture.
 };
 

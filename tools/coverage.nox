@@ -27,7 +27,7 @@ var writing = #os.args > 2 and os.args[2] == "--write";
 // (Of the engine's library and the games; not their tests.)
 fun named(path) {
   if path->starts(root .. "/") { path = path[#root + 1:]; }
-  if not (path->starts("lib/") or path->starts("games/")) or path->ends("_test.nox") { return nil; }
+  if not (path->starts("lib/") or path->starts("games/")) or path->find("/tests/") != nil { return nil; }
   if not io.exists(root .. "/" .. path) { return nil; }
   return path;
 }

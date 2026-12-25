@@ -1,31 +1,17 @@
 // The moves (moves.nox): learned by watching, taken into use and out of
 // it in a few places, and made at a cell.
-import core.play;
 import core.items;
-import core.monsters;
 import core.moves;
 import core.level;
+import tests.scene;
 
 def SLOTS = moves.SLOTS;
 
-fun game() {
-  var made = play.unwatched(3, nil);
-  made.monsters = [];
-  var hero = made.hero;
-  for dy in range(-3, 4) {
-    for dx in range(-3, 4) { made.level->setTile(hero.x + dx, hero.y + dy, level.FLOOR); }
-  }
-  return made;
-}
-
-// A jackal beside the hero that knows a move and has it in use.
+// A jackal near the hero that knows a move and has it in use.
 fun jackal(g, key) {
-  var hero = g.hero;
-  var one = monsters.Monster(monsters.BREEDS.jackal, hero.x + 2, hero.y);
+  var one = scene.put(g, "jackal", g.hero.x + 2, g.hero.y);
   one.moves->push(key);
   one.slots->push(key);
-  g->add(one);
-  g->look();
   return one;
 }
 
@@ -36,7 +22,7 @@ fun howl(g, one) {
 }
 
 fun testAMoveSeenOftenEnoughIsLearnedOnce() {
-  var g = game();
+  var g = scene.alone(3);
   var hero = g.hero;
   var one = jackal(g, "howl");
   for i in range(moves.MOVES.howl.learn - 1) { assert(howl(g, one).ok, "the howl failed"); }
@@ -48,7 +34,7 @@ fun testAMoveSeenOftenEnoughIsLearnedOnce() {
 }
 
 fun testAMoveNotInUseOrNotReadyIsNotMade() {
-  var g = game();
+  var g = scene.alone(3);
   var one = jackal(g, "howl");
   assert(not moves.Make("lunge", g.hero.x, g.hero.y)->perform(g, one).ok, "made a move not in use");
   assert(howl(g, one).ok, "the howl failed");
@@ -56,7 +42,7 @@ fun testAMoveNotInUseOrNotReadyIsNotMade() {
 }
 
 fun testTheSlotsHoldSoManyMoves() {
-  var g = game();
+  var g = scene.alone(3);
   var hero = g.hero;
   var keys = moves.MOVES->keys();
   for key in keys[:SLOTS + 1] { hero.moves->push(key); }
@@ -74,7 +60,7 @@ fun testTheSlotsHoldSoManyMoves() {
 }
 
 fun testOneThatPlaysByItselfUsesItsBestMoves() {
-  var g = game();
+  var g = scene.alone(3);
   var hero = g.hero;
   var keys = moves.MOVES->keys();
   for key in keys { hero.moves->push(key); }
@@ -91,7 +77,7 @@ fun testOneThatPlaysByItselfUsesItsBestMoves() {
 }
 
 fun testAMoveWaitsForItsCooldown() {
-  var g = game();
+  var g = scene.alone(3);
   var hero = g.hero;
   assert(moves.ready(hero, "howl"), "not ready at first");
   hero.cooldowns.howl = hero.turns + 5;
@@ -101,7 +87,7 @@ fun testAMoveWaitsForItsCooldown() {
 }
 
 fun testALungeGoesOnlyStraightAndThroughFreeCells() {
-  var g = game();
+  var g = scene.alone(3);
   var one = jackal(g, "lunge");
   var hero = g.hero;
   var lunge = fun() {
@@ -118,30 +104,24 @@ fun testALungeGoesOnlyStraightAndThroughFreeCells() {
 
 // A troll's blow may hurl one a step back, over an edge if one is there.
 fun testAHurlingBlow() {
-  var game = play.unwatched(5, nil);
+  var game = scene.alone(3);
   var hero = game.hero;
-  var map = game.level;
-  for at in level.around(hero.x, hero.y, 3) { map->setTile(at[0], at[1], level.FLOOR); }
-  game.monsters = [];
-  var troll = monsters.Monster(monsters.BREEDS.troll, hero.x + 1, hero.y);
-  troll.pack = [troll];
-  game.monsters->push(troll);
+  var troll = scene.put(game, "troll", hero.x + 1, hero.y);
   var x = troll.x;
   hero.slots = ["hurl"];
   for blow in range(100) { if troll.x == x { moves.hit(game, hero, troll); } }
   assert(troll.x == x + 1 and troll.y == hero.y, "the blow does not hurl one step");
-  map->setTile(x + 2, hero.y, level.CHASM);
+  game.level->setTile(x + 2, hero.y, level.CHASM);
   for blow in range(100) { if not troll.away { moves.hit(game, hero, troll); } }
   assert(troll.away, "the blow does not hurl over the edge");
 }
 
 // A thief takes a thing that is not in use, and runs with it.
 fun testAThiefTakesWhatIsNotInUse() {
-  var g = game();
+  var g = scene.alone(3);
   var hero = g.hero;
   hero.backpack = [];
-  var thief = monsters.Monster(monsters.BREEDS.thief, hero.x + 1, hero.y);
-  g->add(thief);
+  var thief = scene.put(g, "thief", hero.x + 1, hero.y);
   for blow in range(100) { moves.hit(g, thief, hero); }
   assert(not thief.loot, "it stole nothing at all");
   var sword = g->give(hero, items.Item("sword"));
@@ -154,15 +134,12 @@ fun testAThiefTakesWhatIsNotInUse() {
 // A move that helps goes to the nearest friend in sight that lacks what it
 // gives, and one that mends only to one badly hurt.
 fun testAFriendIsHelped() {
-  var g = game();
+  var g = scene.alone(3);
   var hero = g.hero;
   var near = jackal(g, "howl");
-  var far = monsters.Monster(monsters.BREEDS.jackal, hero.x - 2, hero.y + 2);
-  var shaman = monsters.Monster(monsters.BREEDS.jackal, hero.x + 2, hero.y + 2);
-  for one in [far, shaman] { g->add(one); }
-  for one in g.monsters { one.asleep = false; }
+  var far = scene.put(g, "jackal", hero.x - 2, hero.y + 2);
+  var shaman = scene.put(g, "jackal", hero.x + 2, hero.y + 2);
   shaman.slots = ["mend"];
-  g->look();
   var chosen = fun() {
     for i in range(50) {
       var action = moves.choose(g, shaman, hero, g.dice);
@@ -182,13 +159,10 @@ fun testAFriendIsHelped() {
 fun testEveryAimedMoveIsMade() {
   for key, move in moves.MOVES {
     if move.aim != "far" or move.shoots { continue; }
-    var g = game();
+    var g = scene.alone(3);
     var hero = g.hero;
-    var one = monsters.Monster(monsters.BREEDS.goblin, hero.x + 2, hero.y);
+    var one = scene.put(g, "goblin", hero.x + 2, hero.y);
     one.slots = [key];
-    one.lore = g.lore->mind(one.breed.knows, one.breed.learns.items);
-    g->add(one);
-    g->look();
     var staff = nil;
     if move.staff { staff = g->give(one, items.Item("firestaff")); }
     var charges = if staff == nil { 0 } else { staff.charges };

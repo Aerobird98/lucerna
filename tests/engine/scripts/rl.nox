@@ -235,6 +235,10 @@ var dark = rl.fov(opaque, 2, 2, 8, light.brightness, 0.5);
 assert(dark->get(6, 3) == 1 and dark->get(3, 2) == 0);
 screen.put(8, 5, "x", "#ffffff");
 screen.shade(8, 5, 1, 1, light, 6, 3);
+// A light is three fields of one size, whoever made it.
+for wrong in [nil, opaque, [red = opaque], [red = opaque, green = opaque, blue = rl.field(1, 1)]] {
+  try { screen.shade(8, 5, 1, 1, wrong, 6, 3); assert(false); } else e { assert(e.kind == "argument"); }
+}
 
 // Snapshots: clone copies fields and generators, serial writes and reads
 // them, infinite distances included.

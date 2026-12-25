@@ -1,29 +1,22 @@
 // The runics (runics.nox): each does what it says when it works, and
 // nothing it should not. An enchantment far above any found makes those
 // that work by chance work every time.
-import core.play;
 import core.items;
-import core.monsters;
 import core.runics;
-import core.level;
+import tests.scene;
 import math;
 
 def SURE = 100;  // An enchantment that makes a good runic's chance all but 1.
 
-// A game with an open floor around the hero and a rat beside it.
+// The hero with a rat beside it, both of them hard to kill.
 fun fight() {
-  var game = play.unwatched(3, nil);
+  var game = scene.alone(2);
   var hero = game.hero;
-  for dy in range(-2, 3) {
-    for dx in range(-2, 3) { game.level->setTile(hero.x + dx, hero.y + dy, level.FLOOR); }
+  var rat = scene.put(game, "rat", hero.x + 1, hero.y);
+  for one in [hero, rat] {
+    one.hp = 1000;
+    one.maxHp = 1000;
   }
-  game.monsters = [];
-  var rat = monsters.Monster(monsters.BREEDS.rat, hero.x + 1, hero.y);
-  rat.hp = 1000;
-  rat.maxHp = 1000;
-  game->add(rat);
-  hero.hp = 1000;
-  hero.maxHp = 1000;
   return [game = game, hero = hero, rat = rat];
 }
 
@@ -109,9 +102,8 @@ fun testReprisalHurtsTheAttackerBeside() {
 
 fun testMutualityShares() {
   var f = fight();
-  var other = monsters.Monster(monsters.BREEDS.rat, f.hero.x - 1, f.hero.y);
+  var other = scene.put(f.game, "rat", f.hero.x - 1, f.hero.y);
   other.hp = 1000;
-  f.game->add(other);
   f.hero.armour = runic("leather", "mutuality", 2);
   var left = runics.hurt(f.game, f.hero, f.rat, 10);
   assert(left == 5 and other.hp == 995, "left %(left), the other has %(other.hp)");

@@ -13,7 +13,9 @@
 #include <utility>
 #include <vector>
 
+#include "../core/disk.hpp"
 #include "../core/grid.hpp"
+#include "../core/pace.hpp"
 #include "../core/pad.hpp"
 #include "../core/pointer.hpp"
 #include "../script/monkey.hpp"
@@ -135,10 +137,7 @@ class Run {
 #endif
         if (options.print) script_.setPrinter(options.print);
         script_.setGamesAdder([this] { askForGame(window_.window); });
-        script_.setGames(gamesThere, [] {
-            std::u8string folder = gamesFolder().u8string();
-            return std::string(reinterpret_cast<const char *>(folder.data()), folder.size());
-        }());
+        script_.setGames(gamesThere, textOf(gamesFolder().u8string()));
         // Everything the game is made of comes through one reader.
         script_.setReader(scriptReader(read_));
         script_.setSoundPlayer([this](const std::string &file, double volume) { audio_.play(file, volume); });
@@ -221,7 +220,8 @@ class Run {
             } else {
                 live(seconds);
             }
-            audio_.update();
+            bool moved = std::exchange(told_, false);
+            moved = audio_.update() || moved;
             // A game a monkey plays never ends: it is started again, as if
             // the program were opened anew.
             if (monkey_ && script_.quitRequested() && !script_.failed()) give(tape::restart());
@@ -239,6 +239,10 @@ class Run {
                 running_ = false;
                 closed_ = true;
             }
+            // A picture shown anew has waited for the display; one that stays
+            // as it is waits here, but for a test, which is as fast as it can be.
+            double due = pace_.after(seconds, moved || view_.changed());
+            if (!view_.changed() && !testRun_) rest(now, replaying ? Pace::kFrame : due);
         }
         // The game is left: it saves what it must not lose. (A test run
         // leaves nothing behind.)
@@ -258,9 +262,23 @@ class Run {
 
    private:
     // Everything the script is given goes through here: recorded, then fed.
-    void give(const std::string &line) {
+    // [told]: it is more than the time of a frame.
+    void give(const std::string &line, bool told = true) {
         box_.give(line);
         tape::feed(script_, line);
+        told_ = told_ || told;
+    }
+    // Waits until a frame begun then is so many seconds old. A longer wait
+    // than a frame's ends with whatever comes from the player, and is no
+    // frame's then: what a press sets off begins with it.
+    void rest(Uint64 began, double age) {
+        auto left = [began](double seconds) {
+            Uint64 due = began + static_cast<Uint64>(seconds * 1e9);
+            Uint64 now = SDL_GetTicksNS();
+            return due > now ? due - now : 0;
+        };
+        SDL_DelayNS(left(Pace::kFrame));
+        if (age > Pace::kFrame && SDL_WaitEventTimeout(nullptr, static_cast<Sint32>(left(age) / 1'000'000))) last_ = SDL_GetTicksNS();
     }
     void send(const Hands::Done &done) {
         for (const PointerEvent &event : done.events) give(tape::pointer(event));
@@ -333,6 +351,11 @@ class Run {
                     break;
                 case SDL_EVENT_DID_ENTER_FOREGROUND:
                     last_ = SDL_GetTicksNS();  // The time it was away is no frame's.
+                    view_.renew();
+                    break;
+                case SDL_EVENT_WINDOW_EXPOSED:
+                case SDL_EVENT_RENDER_TARGETS_RESET:
+                    view_.renew();
                     break;
                 default:
                     if (!replaying) played(event);
@@ -477,7 +500,7 @@ class Run {
             for (const std::string &line : monkey_->frame(grid_.cols(), grid_.rows(), offers)) give(line);
             seconds = 1.0 / 60;  // Its frames take no time of their own.
         }
-        give(tape::frame(seconds));
+        give(tape::frame(seconds), false);
     }
 
     // A script that failed: its proof is kept, and its error shown in
@@ -532,7 +555,9 @@ class Run {
     ScreenConfig shown_;
     Hands hands_;
     Pad pad_;
-    std::string kind_;  // The kind of the controller that pressed last.
+    Pace pace_;
+    bool told_ = false;  // Whether the script was given more than its frame since the last.
+    std::string kind_;   // The kind of the controller that pressed last.
     Uint64 last_ = 0;
     Uint64 looked_ = 0;
     std::filesystem::file_time_type loaded_{};
@@ -608,7 +633,7 @@ int play(const Options &options) {
             // The game chosen; one that cannot be read leaves the launcher up.
             std::string failure;
             Source chosen;
-            if (fromFile(std::filesystem::path(std::u8string(asked.begin(), asked.end())), chosen, failure)) {
+            if (fromFile(pathOf(asked), chosen, failure)) {
                 launched = source.launcher;
                 source = std::move(chosen);
             } else {

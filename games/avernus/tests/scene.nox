@@ -1,0 +1,49 @@
+// What the tests that play build their scenes of: a level with no one and
+// nothing on it, ground of their own about the hero, and one creature at a
+// time, where they want it.
+import core.level;
+import core.monsters;
+import core.play;
+import rl;
+
+// Takes everyone but the hero, and everything, off a game's level.
+fun clear(game) {
+  // (Only left out of the list they would live on in the turn loop, unseen.)
+  for monster in game.monsters { monster.hp = 0; }
+  game.monsters = [];
+  game.items = [];
+  game.level.traps = [=];
+}
+
+// Floor about the hero, so many cells each way; `walled`, the last of them are
+// a wall.
+fun ground(game, reach, walled = false) {
+  var hero = game.hero;
+  for at in level.around(hero.x, hero.y, reach) {
+    var edge = walled and rl.steps(hero.x, hero.y, at[0], at[1]) == reach;
+    game.level->setTile(at[0], at[1], if edge { level.WALL } else { level.FLOOR });
+  }
+}
+
+// A game that no one watches, with the hero alone on such a ground.
+fun alone(reach, walled = false, seed = 3) {
+  var game = play.unwatched(seed, nil);
+  clear(game);
+  ground(game, reach, walled);
+  game->look();
+  return game;
+}
+
+// One of a breed at a cell, as it is born in the game: alone in its pack.
+fun put(game, breed, x, y, asleep = false) {
+  var one = monsters.born(game, monsters.BREEDS[breed], x, y);
+  one.asleep = asleep;
+  game->add(one);
+  game->look();
+  return one;
+}
+
+// What the log says, by the keys of its texts.
+fun said(game) { return for line in game.log.lines { line.line.key }; }
+
+return [clear = clear, ground = ground, alone = alone, put = put, said = said];

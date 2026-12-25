@@ -9,6 +9,7 @@
 #include <utility>
 #include <vector>
 
+#include "../core/disk.hpp"
 #include "../pack/pack.hpp"
 #include "../script/library.hpp"
 #include "../script/script.hpp"
@@ -20,10 +21,7 @@ namespace lucerna {
 
 // The source's reader as the script reads: by paths.
 Script::FileReader scriptReader(Reader read) {
-    return [read](const std::filesystem::path &path, std::string &out) {
-        std::u8string name = path.generic_u8string();
-        return read(std::string(reinterpret_cast<const char *>(name.c_str())), out);
-    };
+    return [read](const std::filesystem::path &path, std::string &out) { return read(textOf(path.generic_u8string()), out); };
 }
 
 // When a script of the game in [folder] (or a folder in it) last changed.
@@ -57,8 +55,7 @@ bool fromPackage(std::string bytes, const std::string &name, Source &source, std
 bool fromFile(const std::filesystem::path &file, Source &source, std::string &error) {
     // (Through SDL, which finds a file of an Android package too.)
     std::string bytes;
-    std::u8string name = file.generic_u8string();
-    if (!diskReader()(std::string(reinterpret_cast<const char *>(name.data()), name.size()), bytes)) {
+    if (!diskReader()(textOf(file.generic_u8string()), bytes)) {
         error = "cannot read " + file.string();
         return false;
     }
@@ -107,8 +104,7 @@ std::string titleOf(const std::filesystem::path &file) {
     std::filesystem::file_time_type time = std::filesystem::last_write_time(file, failed);
     auto found = known.find(file);
     if (found != known.end() && found->second.size == size && found->second.time == time) return found->second.title;
-    std::u8string stem = file.stem().u8string();
-    std::string title(reinterpret_cast<const char *>(stem.data()), stem.size());
+    std::string title = textOf(file.stem().u8string());
     std::string bytes;
     std::string error;
     if (readWhole(file, bytes)) {
@@ -143,8 +139,7 @@ std::vector<Script::GameFile> gamesThere() {
             if (std::find(stems.begin(), stems.end(), it->path().stem()) != stems.end()) continue;
             stems.push_back(it->path().stem());
             std::filesystem::path file = std::filesystem::absolute(it->path(), failed);
-            std::u8string whole = file.u8string();
-            games.push_back({titleOf(file), std::string(reinterpret_cast<const char *>(whole.data()), whole.size())});
+            games.push_back({titleOf(file), textOf(file.u8string())});
         }
     }
     std::sort(games.begin(), games.end(),

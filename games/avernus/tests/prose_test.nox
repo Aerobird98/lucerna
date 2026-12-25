@@ -5,7 +5,6 @@ import core.player;
 import play.session;
 import outputs.prose;
 import core.actions;
-import core.monsters;
 import core.level;
 import core.rules;
 import core.texts;
@@ -18,7 +17,7 @@ import core.items;
 import core.moves;
 import world;
 import core.terrain;
-import rl;
+import tests.scene;
 
 // A game played as main.nox plays it, through its session, and its world
 // in words.
@@ -52,19 +51,8 @@ class Table {
   }
 }
 
-// A game with the hero alone in a walled room of bare floor, whatever
-// the level about it is.
-fun room() {
-  var made = play.unwatched(3, nil);
-  made.monsters = [];
-  made.items = [];
-  var hero = made.hero;
-  for at in level.around(hero.x, hero.y, 4) {
-    made.level->setTile(at[0], at[1], if rl.steps(hero.x, hero.y, at[0], at[1]) == 4 { level.WALL } else { level.FLOOR });
-  }
-  made->look();
-  return made;
-}
+// The hero alone in a walled room.
+fun room() { return scene.alone(4, true); }
 
 fun state(game) {
   var hero = game.hero;
@@ -135,7 +123,7 @@ fun testWhatIsSaidIsHeard() {
 fun testALookSaysWhatTheHeroKnows() {
   var made = room();
   var hero = made.hero;
-  made->add(monsters.Monster(monsters.BREEDS.goblin, hero.x + 2, hero.y));
+  scene.put(made, "goblin", hero.x + 2, hero.y);
   // And one where the hero does not see: the first cell it knows nothing of.
   var far = nil;
   for y in range(made.level.height) {
@@ -143,8 +131,7 @@ fun testALookSaysWhatTheHeroKnows() {
       if far == nil and made.seen->get(x, y) != 1 and not made.level->known(x, y) { far = [x, y]; }
     }
   }
-  made->add(monsters.Monster(monsters.BREEDS.rat, far[0], far[1]));
-  made->look();
+  scene.put(made, "rat", far[0], far[1]);
   var table = Table(made);
   var lines = table.told->look();
   var all = lines->join(" ");
@@ -335,8 +322,7 @@ fun testALineSetsTheHeroToActByItself() {
   assert(not table.game->obey("fight", [hero.x + 1, hero.y]), "a fight with no one was taken");
   assert(not table.game->obey("explore", [1]), "a command with a value too many was taken");
   // A creature in sight is fought where it stands.
-  table.game->add(monsters.Monster(monsters.BREEDS.rat, hero.x + 2, hero.y));
-  table.game->look();
+  scene.put(table.game, "rat", hero.x + 2, hero.y);
   assert(table.game->obey("fight", [hero.x + 2, hero.y]) and hero.pilot != nil, "the fight was not taken");
 }
 
@@ -344,10 +330,7 @@ fun testALineSetsTheHeroToActByItself() {
 fun testACellIsSaidByTheNumberOfAThingSeen() {
   var table = Table(room());
   var hero = table.game.hero;
-  var rat = monsters.Monster(monsters.BREEDS.rat, hero.x + 2, hero.y);
-  rat.asleep = true;
-  table.game->add(rat);
-  table.game->look();
+  var rat = scene.put(table.game, "rat", hero.x + 2, hero.y, true);
   table->show();
   var look = table.told->look();
   assert(look->find("1: The rat, asleep, 2 east (%(rat.hp) of %(rat.maxHp) life).") != nil, "the rat has no number: %(look)");
@@ -373,18 +356,18 @@ fun testThePackIsSaidByItsPlaces() {
   var pack = table.told->pack();
   assert(#pack == #table.game.hero.backpack + 1 and pack[0] == "0: a dagger (in hand)" and pack[-1]->find("Load ") == 0, "the pack is not said: %(pack)");
   // One thing of it: what it is, and the line that uses it.
-  var dagger = table.told->item(0);
+  var dagger = table.told->item(["0"]);
   assert(dagger[0] == pack[0] and dagger[1]->find("Damage") != nil and dagger[-1] == "Say use 0 to do this with it: take off.", "the dagger is not said: %(dagger)");
-  assert(table.told->item(9) == nil and table.told->item(nil) == nil and table.told->item(0.5) == nil, "a place that holds nothing was said");
+  assert(table.told->item(["9"]) == nil and table.told->item([]) == nil and table.told->item(["0.5"]) == nil, "a place that holds nothing was said");
   // What it is to wear is read against what is worn, and what works on
   // another thing says so.
   table.game.hero.backpack->push(items.Item("scale"));
   table.game.hero.backpack->push(items.Item("enchanting"));
   table.game.loop.acts += 1;
   table->show();
-  var scale = table.told->item(2);
+  var scale = table.told->item(["2"]);
   assert(#scale == 4 and scale[2]->find("eather") != nil, "what is worn is not read against it: %(scale)");
-  assert(table.told->item(3)[-1]->find("use 3 on place") != nil, "what a scroll asks for is not said: %(table.told->item(3))");
+  assert(table.told->item(["3"])[-1]->find("use 3 on place") != nil, "what a scroll asks for is not said: %(table.told->item(["3"]))");
   table.game.hero.backpack = [];
   table.game.hero.weapon = nil;
   table.game.hero.armour = nil;
@@ -565,10 +548,7 @@ fun testOnlyTheNewsAreToldAfterALook() {
   assert(table->say("wait") == nil and #table.told->news() == 0, "a rest in an empty room is news: %(table.told->news())");
   // A creature that comes into sight is, and it alone: what had a
   // number keeps it, and the newcomer takes the next that is free.
-  var rat = monsters.Monster(monsters.BREEDS.rat, hero.x + 2, hero.y);
-  rat.asleep = true;
-  table.game->add(rat);
-  table.game->look();
+  var rat = scene.put(table.game, "rat", hero.x + 2, hero.y, true);
   table->show();
   var told = table.told->news();
   var before = #(for key, one in table.told.shown { key }) - 1;
@@ -578,22 +558,18 @@ fun testOnlyTheNewsAreToldAfterALook() {
   assert(", east for 1," in table.told->look()[-1], "the way the rat stands in is free: %(table.told->look()[-1])");
   // It keeps its number when another comes, and when it is gone the
   // number is free for the next.
-  var bat = monsters.Monster(monsters.BREEDS.bat, hero.x - 2, hero.y);
-  table.game->add(bat);
-  table.game->look();
+  scene.put(table.game, "bat", hero.x - 2, hero.y);
   table->show();
   var more = table.told->news();
   assert(#more == 1 and more[0]->find("%(before + 2): The bat, 2 west (") == 0, "the bat is not the news: %(more)");
   assert(table.told->ask("fight %(before + 1)") == nil and "%(table.known.world->take()[0].values)" == "%([rat.x, rat.y])", "the rat's number is not the rat's");
-  table.game.monsters = for one in table.game.monsters { if one != rat { one } };
-  table.game->look();
+  rat.hp = 0;
+  table.game->watch();
   table->show();
   var gone = table.told->news();
   var asked = table.told->ask("fight %(before + 1)");
   assert(#gone == 0 and asked == "Nothing has the number %(before + 1). Look says what has one.", "a number of what is gone is taken: %(gone) %(asked)");
-  var other = monsters.Monster(monsters.BREEDS.rat, hero.x, hero.y + 2);
-  table.game->add(other);
-  table.game->look();
+  scene.put(table.game, "rat", hero.x, hero.y + 2);
   table->show();
   var third = table.told->news();
   assert(#third == 1 and third[0]->find("%(before + 1): The rat, 2 south (") == 0, "the number that was free is not taken: %(third)");
@@ -698,18 +674,14 @@ fun testTheNearestOfEachKindInSightHasANumber() {
   texts.use("en");
   assert("3 lépésre észak és 1 lépésre kelet felé." in magyar, "a place off the ways is not said by both parts in Hungarian: %(magyar)");
   // A creature's line says how it is.
-  var rat = monsters.Monster(monsters.BREEDS.rat, hero.x, hero.y - 2);
+  var rat = scene.put(made, "rat", hero.x, hero.y - 2);
   rat.hp -= 1;
   rat.fleeing = true;
-  made->add(rat);
-  made->look();
   table->show();
   var news = table.told->news()->join(" ");
   assert("(%(rat.hp) of %(rat.maxHp) life, fleeing)" in news, "how the rat is is not said: %(news)");
   // What is on a creature for good is named with no turns to count.
-  var bat = monsters.Monster(monsters.BREEDS.bat, hero.x + 1, hero.y - 2);
-  made->add(bat);
-  made->look();
+  scene.put(made, "bat", hero.x + 1, hero.y - 2);
   table->show();
   var whole = table.told->look()->join(" ");
   assert("life, floating)" in whole, "the bat that floats for good is not said so: %(whole)");
@@ -770,8 +742,7 @@ fun testAGameEndedIsToldAndAnotherBegun() {
 // what a throw at a cell would do is said with what is known of it.
 fun testTheRoomItsWaysOutAndTheWayOfAThrowAreSaid() {
   var made = play.unwatched(3, nil);
-  made.monsters = [];
-  made.items = [];
+  scene.clear(made);
   made->look();
   var table = Table(made);
   var hero = made.hero;
@@ -797,8 +768,7 @@ fun testTheRoomItsWaysOutAndTheWayOfAThrowAreSaid() {
   table->show();
   assert(shot(hero.x + 3, hero.y) == texts.get("prose.shot.stopped"), "a wall does not stop a throw");
   made.level->setTile(hero.x + 2, hero.y, level.FLOOR);
-  made->add(monsters.Monster(monsters.BREEDS.rat, hero.x + 1, hero.y));
-  made->look();
+  scene.put(made, "rat", hero.x + 1, hero.y);
   table->show();
   assert(shot(hero.x + 3, hero.y) == "A throw there meets the rat first." and shot(hero.x + 1, hero.y) == texts.get("prose.shot.clear"), "the rat in the way is not said");
   assert(shot(hero.x - 3, hero.y + rules.combat.throwRange + 1) != texts.get("prose.shot.clear"), "what is far is reached");
@@ -896,10 +866,7 @@ fun testAThingIsNamedByAWordAndWhatIsNotTakenIsSaid() {
 // half way for a line to be read.
 fun testAFightIsFoughtInOneLine() {
   var made = room();
-  var foe = monsters.Monster(monsters.BREEDS.goblin, made.hero.x + 2, made.hero.y);
-  foe.pack = [foe];
-  made->add(foe);
-  made->look();
+  var foe = scene.put(made, "goblin", made.hero.x + 2, made.hero.y);
   var played = session.Session();
   played->adopt(made);
   var told = prose.Prose(played->world());
@@ -915,11 +882,8 @@ fun testAFightIsFoughtInOneLine() {
 fun testAStepOnlyIsSaidAndAThrowTakesAt() {
   var made = room();
   var hero = made.hero;
-  var foe = monsters.Monster(monsters.BREEDS.rat, hero.x + 3, hero.y);
-  foe.pack = [foe];
-  made->add(foe);
+  var foe = scene.put(made, "rat", hero.x + 3, hero.y);
   made->give(hero, items.Item("javelins"));
-  made->look();
   var table = Table(made);
   table.told->look();
   table.told->heard();
@@ -962,9 +926,7 @@ fun testAStaffUsedGoesAtTheFirstInSight() {
   made.lore->learn("firestaff");
   var table = Table(made);
   assert(texts.get("prose.takes.x") in table->say("use 0"), "with no one in sight, where to is not asked for");
-  var foe = monsters.Monster(monsters.BREEDS.rat, hero.x + 3, hero.y);
-  made->add(foe);
-  made->look();
+  var foe = scene.put(made, "rat", hero.x + 3, hero.y);
   table->show();
   assert(table.told->ask("use 0") == nil, "with someone in sight it is refused");
   var sent = table.known.world->take()[0];

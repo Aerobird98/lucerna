@@ -13,8 +13,8 @@
     #include <unistd.h>
 #endif
 
+#include "../core/disk.hpp"
 #include "nox.h"
-#include "pack/pack.hpp"
 #include "proof.hpp"
 #include "tape.hpp"
 

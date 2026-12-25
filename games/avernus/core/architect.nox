@@ -128,14 +128,15 @@ def STREWN = [
   [tile = level.LEADROOT, count = [0, 2], beside = level.WATER]
 ];
 
+// Whether a mood, or a room drawn by hand, may be on a level of a depth.
+fun suits(kind, depth, last) {
+  return (kind.depth == nil or (depth >= kind.depth[0] and depth <= kind.depth[1])) and not (last and kind.last == false);
+}
+
 // The mood of a level of a depth (its key in MOODS), after one of the
 // mood `before` (nil: none).
 fun moodFor(dice, depth, last, before) {
-  return chance.pick(dice, MOODS, fun(key, mood) {
-    if mood.depth != nil and (depth < mood.depth[0] or depth > mood.depth[1]) { return nil; }
-    if last and mood.last == false { return nil; }
-    return if key == before and key != "plain" { nil } else { mood.frequency };
-  }) or "plain";
+  return chance.pick(dice, MOODS, fun(key, mood) { return if suits(mood, depth, last) and (key != before or key == "plain") { mood.frequency } else { nil }; }) or "plain";
 }
 
 // What the marks of a room drawn by hand (rooms.nox) are: the tile, and
@@ -157,17 +158,6 @@ def MARKS = [
   ("%") = [tile = level.WEB],
   ("?") = [tile = level.FLOOR, cache = true]
 ];
-
-// The rooms drawn by hand that a level of a depth may have.
-fun plansFor(depth, last) {
-  var plans = [];
-  for plan in rooms.PLANS {
-    if plan.depth != nil and (depth < plan.depth[0] or depth > plan.depth[1]) { continue; }
-    if last and plan.last == false { continue; }
-    plans->push(plan);
-  }
-  return plans;
-}
 
 // The quarters, side by side, each in a style of its own: gives what
 // rl.dungeon is to know of each.
@@ -521,7 +511,7 @@ fun strew(map, dice, taken) {
 fun build(depth, width, height, dice, last, mood) {
   var map = level.Level(depth, width, height, mood);
   var like = MOODS[mood];
-  var plans = plansFor(depth, last);
+  var plans = for plan in rooms.PLANS { if suits(plan, depth, last) { plan } };
   dig(map, dice, like, plans);
   if like.doors != nil { hang(map, dice, like.doors); }
   draw(map, plans);

@@ -10,9 +10,9 @@
 #include <array>
 #include <cstdint>
 #include <optional>
-#include <utility>
 #include <vector>
 
+#include "../core/cells.hpp"
 #include "../core/color.hpp"
 #include "model.hpp"
 
@@ -57,12 +57,9 @@ class Scene {
     std::vector<Placed> things;
     std::vector<Mark> marks;
 
-    // The light on a rectangle of cells whose first is lightX, lightY:
-    // red, green and blue of each, 1 for the colours as they are,
-    // as they show where no light is said.
-    int lightX = 0, lightY = 0;
-    int lightWidth = 0, lightHeight = 0;
-    std::vector<std::array<float, 3>> light;
+    // The light on the cells of the level: red, green and blue of each, 1
+    // for the colours as they are, as they show while there is none here.
+    Cells<std::array<float, 3>> light{0, 0};
 
     // The part of the grid the picture is in, in cells of the grid, the
     // cell of the level in its middle, and how many cells of the grid a
@@ -75,11 +72,14 @@ class Scene {
     // painted again only then (the Dirty Flag pattern).
     std::uint64_t changes = 0;
 
+    // Everything as it was at first, for a set of models of another game.
+    void renew();
+
     // The cell of the grid under which the middle of a level's cell lies,
     // and the level's cell under the middle of a cell of the grid; nothing
     // outside the picture.
-    std::optional<std::pair<int, int>> shown(int x, int y) const;
-    std::optional<std::pair<int, int>> under(int column, int row) const;
+    std::optional<Point> shown(int x, int y) const;
+    std::optional<Point> under(int column, int row) const;
 
     // Whether anything on a cell can be in the picture, however high it is, as
     // the eye is or once it has moved by a cell at the most, both ways.

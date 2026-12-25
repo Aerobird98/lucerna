@@ -19,11 +19,14 @@ import rl;
 fun slot(actor, item) { return actor.backpack->find(item); }
 fun carried(actor, i) { return if type(i) == "number" and i >= 0 and i < #actor.backpack { actor.backpack[i] } else { nil }; }
 
-// Breaks down a barricade, with what clears one in the hand. The same
-// for all.
-class Clear {
+// What is done to a cell, the same by all.
+class At {
   var x, y;
   fun init(self, x, y) { self.x = x; self.y = y; }
+}
+
+// Breaks down a barricade, with what clears one in the hand.
+class Clear is At {
   fun perform(self, game, actor) {
     game.level->setTile(self.x, self.y, level.FLOOR);
     game->told(actor, "message.barricade");
@@ -34,10 +37,8 @@ class Clear {
 }
 
 // Breaks a barrel open: a turn's work with bare hands, and a loud one
-// (Game.smash). The same for all.
-class Smash {
-  var x, y;
-  fun init(self, x, y) { self.x = x; self.y = y; }
+// (Game.smash).
+class Smash is At {
   fun perform(self, game, actor) {
     game->smash(actor, self.x, self.y);
     return turn.succeed();
@@ -45,10 +46,8 @@ class Smash {
 }
 
 // Opens a chest: a turn's work, and with a key if it is locked
-// (Game.open). The same for all.
-class Open {
-  var x, y;
-  fun init(self, x, y) { self.x = x; self.y = y; }
+// (Game.open).
+class Open is At {
   fun perform(self, game, actor) {
     if game.level->tile(self.x, self.y) == level.LOCKED_CHEST and items.keyOf(actor) == nil {
       return turn.fail(texts.line("message.chest.locked"));
@@ -59,10 +58,8 @@ class Open {
 }
 
 // Unlocks a door with a key, which is used up: a door as any other from
-// then on. The same for all, though a monster seldom walks into one.
-class Unlock {
-  var x, y;
-  fun init(self, x, y) { self.x = x; self.y = y; }
+// then on. (A monster seldom walks into one.)
+class Unlock is At {
   fun perform(self, game, actor) {
     var key = items.keyOf(actor);
     if key == nil { return turn.fail(texts.line("message.door.locked")); }

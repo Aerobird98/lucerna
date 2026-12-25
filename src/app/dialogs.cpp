@@ -8,6 +8,7 @@
 #include <string>
 #include <utility>
 
+#include "../core/disk.hpp"
 #include "../pack/pack.hpp"
 #include "files.hpp"
 #include "source.hpp"

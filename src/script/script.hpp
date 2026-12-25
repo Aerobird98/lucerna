@@ -1,5 +1,5 @@
-// The game's Nox side: one VM running the game's scripts, and the `screen`
-// module they draw with.
+// The game's Nox side: one VM running the game's scripts, and the modules
+// they draw, play sounds and keep files with.
 //
 // The host owns the grid and the frame loop. It loads the main script,
 // which calls screen.open and screen.run, and then, every frame, hands the
@@ -8,7 +8,6 @@
 
 #include <array>
 #include <cstdint>
-
 #include <filesystem>
 #include <functional>
 #include <initializer_list>
@@ -29,6 +28,7 @@
 
 struct NoxVM;
 struct NoxHandle;
+struct NoxFunction;
 struct NoxDebugIO;
 
 namespace lucerna {
@@ -65,11 +65,6 @@ struct Display {
 // place of each (the name of the key a US keyboard has there) and the name
 // of the key that is there (screen.keyAt, screen.placeOf).
 using Keys = std::map<std::string, std::string>;
-
-// A colour argument of a function of the modules: nil or left out (nothing),
-// "#rrggbb", "#rgb" or a number 0xRRGGBB. Reports an error and gives nothing
-// for anything else.
-std::optional<Color> colorArg(NoxVM *vm, int arg, int argc);
 
 class Script {
    public:
@@ -327,64 +322,24 @@ class Script {
     bool open(const std::filesystem::path &main, std::string &source);
     // Runs the main script in a fresh VM, [kept] there for screen.kept().
     bool run(const std::filesystem::path &main, std::string kept);
-    // A file of the disk, whole: false if it cannot be read.
-    static bool readFile(const std::filesystem::path &path, std::string &out);
     bool read(const std::filesystem::path &path, std::string &out) const;
     void releaseCallbacks();
-    void openScreen();
 
-    // The functions of the modules, each module in a file of its name
-    // (screen.cpp, store.cpp, terminal.cpp, games.cpp, sound.cpp,
-    // voxel.cpp).
-    static int screenOpen(NoxVM *vm, int argc);
-    static int screenRun(NoxVM *vm, int argc);
-    static int screenQuit(NoxVM *vm, int argc);
-    static int screenCols(NoxVM *vm, int argc);
-    static int screenRows(NoxVM *vm, int argc);
-    static int screenClear(NoxVM *vm, int argc);
-    static int screenPut(NoxVM *vm, int argc);
-    static int screenPrint(NoxVM *vm, int argc);
-    static int screenFill(NoxVM *vm, int argc);
-    static int screenGet(NoxVM *vm, int argc);
-    static int screenShade(NoxVM *vm, int argc);
-    static int screenTile(NoxVM *vm, int argc);
-    static int screenDisplay(NoxVM *vm, int argc);
-    static int screenKeyAt(NoxVM *vm, int argc);
-    static int screenPlaceOf(NoxVM *vm, int argc);
-    static int screenKept(NoxVM *vm, int argc);
-    static int storeWrite(NoxVM *vm, int argc);
-    static int storeRead(NoxVM *vm, int argc);
-    static int storeRemove(NoxVM *vm, int argc);
-    void openStore();
-    static int terminalSay(NoxVM *vm, int argc);
-    static int terminalHear(NoxVM *vm, int argc);
-    void openTerminal();
-    static int voxelModel(NoxVM *vm, int argc);
-    static int voxelTicks(NoxVM *vm, int argc);
-    static int voxelClear(NoxVM *vm, int argc);
-    static int voxelCount(NoxVM *vm, int argc);
-    static int voxelPut(NoxVM *vm, int argc);
-    static int voxelStain(NoxVM *vm, int argc);
-    static int voxelMark(NoxVM *vm, int argc);
-    static int voxelLight(NoxVM *vm, int argc);
-    static int voxelShow(NoxVM *vm, int argc);
-    static int voxelShown(NoxVM *vm, int argc);
-    static int voxelUnder(NoxVM *vm, int argc);
-    static int voxelCells(NoxVM *vm, int argc);
-    void openVoxel();
-    static int gamesList(NoxVM *vm, int argc);
-    static int gamesRun(NoxVM *vm, int argc);
-    static int gamesFolder(NoxVM *vm, int argc);
-    static int gamesAdd(NoxVM *vm, int argc);
-    void openGames();
-    static int soundPlay(NoxVM *vm, int argc);
-    static int soundVolume(NoxVM *vm, int argc);
-    static int soundLoop(NoxVM *vm, int argc);
-    static int soundStop(NoxVM *vm, int argc);
-    bool soundFile(NoxVM *vm, int at, std::string &name);
-    void openSound();
-    static int screenAnimate(NoxVM *vm, int argc);
-    static int screenLetter(NoxVM *vm, int argc);
+    // The modules the scripts have of the engine, each in the file of its
+    // name: its functions, and the list of them by what scripts call them.
+    // (The algorithms are apart, for they need nothing of here: rl.hpp.)
+    struct Screen;
+    struct Store;
+    struct Terminal;
+    struct Games;
+    struct Sound;
+    struct Voxel;
+    static const NoxFunction kScreen[];
+    static const NoxFunction kStore[];
+    static const NoxFunction kTerminal[];
+    static const NoxFunction kGames[];
+    static const NoxFunction kSound[];
+    static const NoxFunction kVoxel[];
 
     // The VM's error and module callbacks, in script.cpp.
     friend struct VMHooks;
@@ -418,24 +373,21 @@ class Script {
     std::string error_;
     long stepLimit_ = 0;
     bool strict_ = false;
-    Overdraw overdraw_;  // What the picture being drawn holds, when strict.
-    // The overdraw of the grid as it is now; a mistake found is an error.
-    static bool drawnWrong(NoxVM *vm, const std::string &fault);
-    Overdraw &drawn();
+    Overdraw overdraw_;              // What the picture being drawn holds, when strict.
     std::uint64_t entropySeed_ = 0;  // See entropy(); set in the constructor.
     SplitMix entropy_;
     std::filesystem::path coverage_;            // Where the lines that ran go; empty: nowhere.
     bool coverageWritten_ = false;              // Whether this run wrote coverage_ already.
     std::map<std::string, std::string> files_;  // The file each module was read from, by its name.
     bool profile_ = false;
-    const NoxDebugIO *debugIO_ = nullptr;  // The debugger's, from the next load on; null: none.
+    const NoxDebugIO *debugIO_ = nullptr;     // The debugger's, from the next load on; null: none.
     std::set<std::string> *found_ = nullptr;  // While check() runs: what it has told.
     std::function<void(const char *)> printer_;
-    LineEditor editor_;  // How a line is typed at a terminal: see setLineEditor.
+    LineEditor editor_;                  // How a line is typed at a terminal: see setLineEditor.
     Scene scene_;                        // What the voxel view shows,
     std::map<std::string, int> models_;  // and the numbers of its models by their files.
-    LineSource source_;  // The lines of a run played again: see setLineSource.
-    LineTap tap_;        // Who is told the lines typed: see setLineTap.
+    LineSource source_;                  // The lines of a run played again: see setLineSource.
+    LineTap tap_;                        // Who is told the lines typed: see setLineTap.
     ErrorHook errorHook_;
     // Errors are told but not kept: the editor's console runs (see
     // console), or a failed script closes (see closing).

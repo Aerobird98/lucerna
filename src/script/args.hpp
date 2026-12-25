@@ -14,6 +14,10 @@
 
 namespace lucerna {
 
+// Whether argument [arg] is given: there, and not nil. (To be asked before
+// anything is pushed onto the stack.)
+bool given(NoxVM *vm, int arg);
+
 // The text at [index], which stays while it is on the stack; empty for
 // what is no text.
 std::string_view textAt(NoxVM *vm, int index);
@@ -23,10 +27,23 @@ std::string_view textArg(NoxVM *vm, int arg);
 // The colour at [index]: "#rrggbb", "#rgb" or a number 0xRRGGBB. Nothing,
 // and no error, for anything else.
 std::optional<Color> colorAt(NoxVM *vm, int index);
+// Argument [arg], which must be a colour if it is given: nothing if it is
+// not.
+std::optional<Color> colorArg(NoxVM *vm, int arg);
 
-// Item [i] of the list at [index] (not a negative one) as a whole number,
-// or false.
-bool intItem(NoxVM *vm, int index, int i, int &out);
+// Item [i] of the list at [index] (not a negative one) as a number, a whole
+// one if [out] is; false, and [out] left as it is, for anything else.
+template <typename Number>
+bool numberItem(NoxVM *vm, int index, int i, Number &out) {
+    nox_push_number(vm, i);
+    nox_get_index(vm, index);
+    double value = nox_to_number(vm, -1);
+    bool ok = nox_is_number(vm, -1);
+    if constexpr (std::is_integral_v<Number>) ok = ok && value == std::floor(value) && std::abs(value) < 1e9;
+    nox_pop(vm, 1);
+    if (ok) out = static_cast<Number>(value);
+    return ok;
+}
 
 // Reads the list at [index] (not a negative one): read(i, at) for each
 // item, which is at [at] of the stack, and gone after with whatever was

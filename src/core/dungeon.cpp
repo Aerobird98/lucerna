@@ -597,7 +597,7 @@ Dungeon cavern(int width, int height, Rng &rng, const CavernOptions &options) {
     out.tiles = marked(open, main);
     // Chambers: the largest squares first, then smaller, each wholly open
     // and a cell away from every other.
-    std::vector<char> taken(static_cast<std::size_t>(w) * h, 0);
+    Cells<char> taken(w, h);
     int least = std::max(1, options.least);
     for (int side = std::max(least, options.chamber); side >= least; side -= 2) {
         for (int y = 1; y + side < h; y++) {
@@ -607,13 +607,12 @@ Dungeon cavern(int width, int height, Rng &rng, const CavernOptions &options) {
                 for (int dy = -1; dy <= side && fits; dy++) {
                     for (int dx = -1; dx <= side && fits; dx++) {
                         bool inside = dx >= 0 && dy >= 0 && dx < side && dy < side;
-                        std::size_t i = static_cast<std::size_t>(y + dy) * w + (x + dx);
-                        if (taken[i] != 0 || (inside && out.tiles.at(x + dx, y + dy) != Dungeon::kFloor)) fits = false;
+                        if (taken.at(x + dx, y + dy) != 0 || (inside && out.tiles.at(x + dx, y + dy) != Dungeon::kFloor)) fits = false;
                     }
                 }
                 if (!fits) continue;
                 for (int dy = 0; dy < side; dy++) {
-                    for (int dx = 0; dx < side; dx++) taken[static_cast<std::size_t>(y + dy) * w + (x + dx)] = 1;
+                    for (int dx = 0; dx < side; dx++) taken.at(x + dx, y + dy) = 1;
                 }
                 out.rooms.push_back({x, y, side, side, Dungeon::Shape::Cave, -1, -1, {}});
             }

@@ -1,17 +1,9 @@
 // What the items do that is more than a condition (effects.nox): each
 // kind does what it says, on whom it should.
-import core.play;
 import core.player;
 import core.items;
-import core.monsters;
-import core.level;
 import core.rules;
-
-fun game() {
-  var made = play.unwatched(3, nil);
-  made.monsters = [];
-  return made;
-}
+import tests.scene;
 
 // The item used by the hero, on a target if it takes one.
 fun use(game, key, target) {
@@ -21,7 +13,7 @@ fun use(game, key, target) {
 }
 
 fun testTeleportGoesFarAndSomewhereFree() {
-  var g = game();
+  var g = scene.alone(2);
   var hero = g.hero;
   var x = hero.x;
   var y = hero.y;
@@ -31,18 +23,16 @@ fun testTeleportGoesFarAndSomewhereFree() {
 }
 
 fun testAMonsterThatTeleportsLosesItsTarget() {
-  var g = game();
+  var g = scene.alone(2);
   var hero = g.hero;
-  var rat = monsters.Monster(monsters.BREEDS.rat, hero.x + 1, hero.y);
-  g.level->setTile(rat.x, rat.y, level.FLOOR);
-  g->add(rat);
+  var rat = scene.put(g, "rat", hero.x + 1, hero.y);
   rat.target = hero;
   g->affect(rat, items.Item("teleport"));
   assert(rat.target == nil, "it still hunts");
 }
 
 fun testRechargingFillsStaffsAndGivesWandsACharge() {
-  var g = game();
+  var g = scene.alone(2);
   var hero = g.hero;
   var staff = g->give(hero, items.Item("firestaff"));
   staff.charges = 0;
@@ -54,7 +44,7 @@ fun testRechargingFillsStaffsAndGivesWandsACharge() {
 }
 
 fun testEnchantingRaisesAnItemAndChargesAWand() {
-  var g = game();
+  var g = scene.alone(2);
   var sword = items.Item("sword");
   var level = sword.enchant;
   use(g, "enchanting", sword);
@@ -66,7 +56,7 @@ fun testEnchantingRaisesAnItemAndChargesAWand() {
 }
 
 fun testLifeRaisesAndFillsTheHp() {
-  var g = game();
+  var g = scene.alone(2);
   var hero = g.hero;
   var most = hero.maxHp;
   hero.hp = 1;
@@ -75,7 +65,7 @@ fun testLifeRaisesAndFillsTheHp() {
 }
 
 fun testStrengthAddsOne() {
-  var g = game();
+  var g = scene.alone(2);
   var hero = g.hero;
   var strength = hero.strength;
   use(g, "strength", nil);
@@ -83,7 +73,7 @@ fun testStrengthAddsOne() {
 }
 
 fun testIdentifyTeachesTheHeroTheKind() {
-  var g = game();
+  var g = scene.alone(2);
   var potion = items.Item("descent");
   assert(not g.lore->knows("descent"), "known before");
   var news = [];
@@ -100,10 +90,8 @@ fun testIdentifyTeachesTheHeroTheKind() {
 // A monster that reads one knows the kind from then on, and the hero does
 // not.
 fun testIdentifyTeachesTheMonsterThatReadsIt() {
-  var g = game();
-  var goblin = monsters.Monster(monsters.BREEDS.goblin, g.hero.x + 1, g.hero.y);
-  goblin.lore = g.lore->mind([], true);
-  g->add(goblin);
+  var g = scene.alone(2);
+  var goblin = scene.put(g, "goblin", g.hero.x + 1, g.hero.y);
   g->affect(goblin, items.Item("identify"), g->give(goblin, items.Item("descent")));
   assert(goblin.lore->knows("descent") and not g.lore->knows("descent"), "who learned what is wrong");
 }
@@ -111,7 +99,7 @@ fun testIdentifyTeachesTheMonsterThatReadsIt() {
 // Whatever is named for it to work on, a thing is used, or refused with a
 // reason.
 fun testAnyThingIsUsedOnAnything() {
-  var g = game();
+  var g = scene.alone(2);
   var hero = g.hero;
   for key in items.KINDS->keys() {
     for target in [nil, ["cell", hero.x + 1, hero.y], ["item", 0], ["item", 1], ["item", 2]] {
@@ -125,14 +113,14 @@ fun testAnyThingIsUsedOnAnything() {
 }
 
 fun testMappingShowsTheLevel() {
-  var g = game();
+  var g = scene.alone(2);
   use(g, "mapping", nil);
   var stairs = g.level.stairs;
   assert(g.level->known(stairs[0], stairs[1]), "the stairs are not known");
 }
 
 fun testDescentTakesTheHeroDown() {
-  var g = game();
+  var g = scene.alone(2);
   var depth = g.level.depth;
   use(g, "descent", nil);
   assert(g.level.depth == depth + 1, "at depth %(g.level.depth)");

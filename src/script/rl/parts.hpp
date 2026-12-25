@@ -1,13 +1,13 @@
-// The parts of the `rl` module, a file for each subject, and how a field, a
-// generator and a cell go to a script and come back.
+// The parts of the `rl` module, a file for each subject, and how a field and
+// a generator go to a script and come back.
 #pragma once
 
 #include <span>
 #include <utility>
-#include <vector>
 
 #include "../../core/cells.hpp"
 #include "../../core/rng.hpp"
+#include "../rl.hpp"
 #include "nox.h"
 
 namespace lucerna {
@@ -32,11 +32,9 @@ T *owned(void *slot) {
 // Leaves one on the stack, the script's from now on.
 Field *push(NoxVM *vm, Field field);
 Rng *push(NoxVM *vm, Rng rng);
-// Leaves the cells there as a list of [x, y].
-int pushPoints(NoxVM *vm, const std::vector<Point> &points);
-void pushPoint(NoxVM *vm, Point p);
-// Argument [arg], which must be one: null with the error raised.
-Field *fieldArg(NoxVM *vm, int arg);
+// The field at [index] of the stack, if a field is there.
+Field *toField(NoxVM *vm, int index);
+// Argument [arg], which must be a generator: null with the error raised.
 Rng *rngArg(NoxVM *vm, int arg);
 
 // The methods and the fields of the two (field.cpp, rng.cpp).
