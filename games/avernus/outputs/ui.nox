@@ -92,7 +92,7 @@ fun title(menu, cols, rows, entries) {
   var lines = widgets.offered(entries, palette.grey4);
   var width = 28;
   var tall = #TITLE;
-  var all = tall + 2 + widgets.height(0, #lines - 1);
+  var all = tall + 3 + #lines * layout.arranged().tall;
   var top = math.max(0, (rows - all) \ 2);
   var left = (cols - #TITLE[0]) \ 2;
   // On black, whatever is drawn behind it.
@@ -109,7 +109,6 @@ fun title(menu, cols, rows, entries) {
 // The games to watch again: the one that was left, if any, and those gone
 // by, newest first, each a line that says how it went.
 fun replays(menu, cols, rows, saved, gone) {
-  widgets.cover(cols, rows);
   var lines = [[texts.get("title.replays"), palette.white], ["", nil]];
   var n = 0;
   if saved {
@@ -122,9 +121,7 @@ fun replays(menu, cols, rows, saved, gone) {
     lines->push([past, palette.grey4, widgets.LETTERS[n], widgets.signed(widgets.LETTERS[n], "«")]);
     n += 1;
   }
-  var width = math.min(cols - 4, 52);
-  var tall = 4 + (n + 1) * layout.arranged().tall;
-  widgets.box((cols - width) \ 2, math.max(1, (rows - tall) \ 2), width, lines, menu);
+  widgets.box(nil, nil, math.min(cols - 4, 52), lines, menu);
 }
 
 // The deeds' screens, as the pack's are: their list, and one of them
@@ -191,7 +188,6 @@ fun numbers(menu, x, y, width, groups, game) {
 // (the same seed is the same dungeon), or none for any dungeon.
 def DIGITS = "1234567890";
 fun seed(menu, cols, rows) {
-  widgets.cover(cols, rows);
   // A digit is as tall as a line to choose, and wide enough for a finger;
   // where they do not all fit beside each other, they go in rows.
   var tall = layout.arranged().tall;
@@ -210,7 +206,7 @@ fun seed(menu, cols, rows) {
     var kx = x + (i % per) * wide;
     var ky = y + 4 + (i \ per) * tall;
     for row in range(tall) { widgets.area(kx, ky + row, wide, one[1]); }
-    screen.print(kx, ky + (tall - 1) \ 2, one[0], if widgets.over(kx, ky + (tall - 1) \ 2, wide) { palette.white } else { palette.grey4 });
+    screen.print(kx, ky + (tall - 1) \ 2, one[0], if widgets.over(kx, ky, wide, tall) { palette.white } else { palette.grey4 });
   }
   var under = y + 4 + lines * tall;
   widgets.box(x, under + 1, width, [[texts.get("title.begin"), palette.grey4, widgets.does("confirm"), widgets.hinted("screen", "confirm")]]);
@@ -219,21 +215,21 @@ fun seed(menu, cols, rows) {
 }
 
 // The menu of the game itself: its lines (`entries`: see offered).
-fun pause(menu, x, y, width, entries) {
+fun pause(menu, x, width, entries) {
   var lines = [[texts.get("menu.title"), palette.white], ["", nil]] .. widgets.offered(entries, palette.grey4);
-  widgets.box(x, y, width, lines, menu);
+  widgets.box(x, nil, width, lines, menu);
 }
 
 // How loud the game is: each group of sounds in percent (`loud`, see
 // sounds.LOUD), and where music plays. A line has a letter, as a list's.
-fun sound(menu, x, y, width, loud, music) {
+fun sound(menu, x, width, loud, music) {
   var lines = [[texts.get("sound.title"), palette.white], ["", nil]];
   for group, percent in loud {
     var state = if percent > 0 { texts.fill("sound.percent", [percent = percent]) } else { texts.get("common.off") };
     lines->push([texts.fill("sound.%(group)", [state = state]), palette.grey4, widgets.LETTER, nil, true]);
   }
   lines->push([texts.fill("sound.plays", [where = texts.get("music.%(music)")]), palette.grey4, widgets.LETTER, nil, true]);
-  widgets.box(x, y, width, lines, menu);
+  widgets.box(x, nil, width, lines, menu);
 }
 
 // The help: how to play, then every command, each a line that can be
@@ -301,25 +297,16 @@ fun controls(menu, x, y, width) {
   widgets.box(x, y, width, lines, menu);
 }
 
-// The buttons of the hand while the hero aims or looks around, in place of
-// the commands.
+// The commands while the hero aims or looks around, in the place of those of
+// the map; and what is told then: what flies, and what is on the cell.
 fun aimCommands(menu) {
-  return [["", widgets.does("confirm"), if menu.does == "look" { ">" } else { "σ" }, texts.get("aim.%(menu.does).go")], ["", widgets.does("next"), "!", texts.get("aim.next")], ["", widgets.does("back"), "←", texts.get("common.back")]];
+  fun one(command, sign, name) { return [name, widgets.does(command), sign, name, widgets.hinted("aim", command)]; }
+  return [one("confirm", if menu.does == "look" { ">" } else { "σ" }, texts.get("aim.%(menu.does).go")), one("next", "!", texts.get("aim.next")), one("back", "←", texts.get("common.back"))];
 }
-
-// The lines over the map while the hero aims a throw, or looks around;
-// the hand has its buttons for the choices.
-fun aiming(world, menu, x, y, width, seen) {
-  var what = match menu.does {
-    "look" { nil }
-    "move" { wording.move(world, "key", menu.what).name }
-  } else { wording.fact(world, "pack")[menu.what].name };
-  var lines = [[if menu.does == "look" and seen != "" { seen } else { texts.fill("aim.%(menu.does).how", [what = what]) }, palette.grey4]];
-  if not layout.arranged().touch {
-    var enter = if menu.does == "look" { texts.get("aim.goThere") } else { texts.get("aim.%(menu.does).go") };
-    lines ..= [[enter, palette.indigo2, widgets.does("confirm"), widgets.hinted("aim", "confirm")], [texts.get("aim.nextMonster"), palette.indigo2, widgets.does("next"), widgets.hinted("aim", "next")], [texts.get("common.back"), palette.indigo2, widgets.does("back"), widgets.hinted("aim", "back")]];
-  }
-  widgets.box(x, y + 1, width, lines);
+fun aiming(world, menu, seen) {
+  if menu.does == "look" { return seen; }
+  var what = if menu.does == "move" { wording.move(world, "key", menu.what) } else { wording.fact(world, "pack")[menu.what] };
+  return texts.fill("aim.%(menu.does).how", [what = what.name]) .. " " .. seen;
 }
 
 // The whole message log, newest first, in pages (see box).
@@ -384,29 +371,25 @@ fun sheet(world, menu, x, y, width) {
   widgets.box(x, y, width, lines, menu);
 }
 
-// The end of a game, won or lost, as the world says it ended.
-// A game watched again has no choices here (`menu` is nil): the replay
-// has controls of its own. Else it ends in what to do next (`entries`:
-// see offered).
-fun ending(world, menu, x, y, entries) {
+// The end of a game, won or lost, as the world says it ended: in the middle of
+// the map, which goes on around it. What to do next is no part of it, but
+// stands in the place of the commands.
+fun ending(world, menu) {
+  var frame = layout.FRAME;
   var end = wording.end(world);
   var lines = for line in end.head { [line, palette.white] };
   if #end.sum > 0 { lines ..= [["", nil]] .. (for line in end.sum { [line, palette.grey3] }); }
   // The deeds done in this game, and what each was done by.
   if #end.deeds > 0 {
     lines ..= [["", nil], [texts.get("ending.deeds"), palette.grey3]];
-    var room = math.min(layout.FRAME.cols - 6, 44);
     for deed in end.deeds {
       lines->push([deed[0], palette.gold3]);
-      for part in widgets.wrap(deed[1], room) { lines->push([part, palette.grey2]); }
+      for part in widgets.wrap(deed[1], math.min(frame.width - 2, 44)) { lines->push([part, palette.grey2]); }
     }
   }
-  // No way back from here: the box ends in what to do next instead.
-  var next = if menu != nil { widgets.offered(entries, palette.indigo2) } else { false };
   var width = 0;
-  for line in lines .. (next or []) { width = math.max(width, texts.wide(line[0]) + 3); }
-  var tall = math.min(layout.FRAME.rows - 2, #lines + if menu != nil { 1 + 3 * layout.arranged().tall } else { 0 });
-  widgets.box(x - width \ 2, math.max(1, y - tall \ 2), width, lines, menu, next);
+  for line in lines { width = math.max(width, texts.wide(line[0])); }
+  widgets.box(nil, nil, width, lines, menu, false, [left = frame.sidebar, top = frame.top, width = frame.width, height = frame.height]);
 }
 
 return [aimCommands = aimCommands, moves = moves, pause = pause, sound = sound, title = title, replays = replays, seed = seed, CONTROL = CONTROL, controls = controls, helpScreen = helpScreen, waiting = waiting, pack = pack, aiming = aiming, messages = messages, ending = ending, sheet = sheet, deeds = deeds, numbers = numbers, known = known];

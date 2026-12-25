@@ -183,9 +183,18 @@ fun sighted(world, pen, under) {
 // What is under the pointer, wrapped to the rows above `under`; what
 // does not fit ends in "...". Where nothing is over it (`alone`), it stands
 // right above that row.
-fun told(describe, pen, under, alone) {
-  var lines = widgets.wrap(describe, pen.inner);
+//
+// What is looked at is told `whole`, on as much more of the map as that needs:
+// from a track of its own up, and out of a column that has too few rows left
+// to the side.
+fun told(describe, pen, under, alone, whole) {
+  if alone and whole { pen.y = layout.FRAME.top; }
   var room = math.max(0, under - pen.y);
+  var lines = widgets.wrap(describe, pen.inner);
+  for whole and #lines > room and pen.x + pen.inner + 1 < layout.FRAME.cols - layout.FRAME.right {
+    pen.inner += 1;
+    lines = widgets.wrap(describe, pen.inner);
+  }
   if #lines > room and room > 0 {
     lines = lines[:room];
     lines[-1] = texts.cut(lines[-1], pen.inner - 3) .. "...";
@@ -193,7 +202,7 @@ fun told(describe, pen, under, alone) {
   lines = lines[:room];
   if alone and #lines > 0 {
     pen.y = under - #lines;
-    pen.ground = math.max(pen.ground, pen.y - 1);
+    pen.ground = pen.y - 1;
   }
   for line in lines { say(pen, line, palette.grey2); }
 }
@@ -211,8 +220,9 @@ fun listed(x, y, width, per, commands) {
     var room = each - (if per > 1 { 1 } else { 0 });
     var name = if texts.wide(command[0]) > room - column and command[3] != nil { command[3] } else { command[0] };
     var color = if #command > 5 and command[5] { palette.slate1 } else { palette.slate2 };
-    widgets.button(left, row, room, widgets.BLANK[:column] .. name, color, command[1]);
-    widgets.drawHint(left, row, command[4], if widgets.over(left, row, each) and command[1] != "none" { palette.white } else { color });
+    var lit = widgets.lights(command, left, row, room, 1);
+    widgets.line(left, row, room, widgets.BLANK[:column] .. name, color, command[1], lit);
+    widgets.drawHint(left, row, command[4], if lit { palette.white } else { color });
   }
 }
 
@@ -243,7 +253,7 @@ fun offered(pen, under, per, alone, blocks) {
 // row between two of them, and the commands at the bottom of the column. The
 // monsters in sight leave the parts after them the rows they need, and what
 // is under the pointer takes what is left.
-fun column(world, names, pen, under, per, describe, commands) {
+fun column(world, names, pen, under, per, describe, whole, commands) {
   if "commands" in names { under = offered(pen, under, per, #names == 1, commands); }
   pen.ground = math.max(0, pen.y - 1);
   var drawn = false;
@@ -262,7 +272,7 @@ fun column(world, names, pen, under, per, describe, commands) {
       }
       sighted(world, pen, under - kept);
     } else if name == "told" {
-      told(describe, pen, under, not drawn);
+      told(describe, pen, under, not drawn, whole);
     }
     if pen.y == start { pen.y = from; } else { drawn = true; }
   }
@@ -289,21 +299,21 @@ fun replayBar(replay, x, y, width) {
 }
 
 // The parts of the screen around the map, each where the shape has it:
-// what is under the pointer is `describe`, and `commands` are those of
-// what the hero is doing. While a game is watched again (`replay`), the last
-// row under the map says how far it is.
-fun parts(world, describe, commands, replay = nil) {
+// what is under the pointer is `describe`, told `whole` if it is looked at, and
+// `commands` are those of what the hero is doing. While a game is watched again
+// (`replay`), the last row under the map says how far it is.
+fun parts(world, describe, whole, commands, replay = nil) {
   var place = layout.arranged().place;
   var frame = layout.FRAME;
   var last = frame.rows - 1;
-  if #place.left > 0 { column(world, place.left, [x = 1, y = 1, inner = frame.sidebar - 2], last, 1, describe, commands); }
-  if #place.right > 0 { column(world, place.right, [x = frame.cols - frame.right + 1, y = 0, inner = frame.right - 2], frame.rows, 1, describe, commands); }
+  if #place.left > 0 { column(world, place.left, [x = 1, y = 1, inner = frame.sidebar - 2], last, 1, describe, whole, commands); }
+  if #place.right > 0 { column(world, place.right, [x = frame.cols - frame.right + 1, y = 0, inner = frame.right - 2], frame.rows, 1, describe, whole, commands); }
   for i, names in place.head {
     var left = frame.cols * i \ #place.head;
     var right = frame.cols * (i + 1) \ #place.head;
-    column(world, names, [x = left + 1, y = frame.log + 1, inner = right - left - 2], frame.top, 1, describe, commands);
+    column(world, names, [x = left + 1, y = frame.log + 1, inner = right - left - 2], frame.top, 1, describe, whole, commands);
   }
-  if #place.foot > 0 { column(world, place.foot, [x = 1, y = frame.rows - frame.foot, inner = frame.cols - 2], if replay == nil { frame.rows } else { last }, layout.arranged().per, describe, commands); }
+  if #place.foot > 0 { column(world, place.foot, [x = 1, y = frame.rows - frame.foot, inner = frame.cols - 2], if replay == nil { frame.rows } else { last }, layout.arranged().per, describe, whole, commands); }
   if replay != nil { replayBar(replay, frame.sidebar, last, frame.width); }
 }
 

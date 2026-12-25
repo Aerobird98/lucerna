@@ -4,6 +4,7 @@ import outputs.layout;
 import outputs.widgets;
 import outputs.ui;
 import core.numbers;
+import math;
 import screen;
 
 // No shape fits a grid narrower or lower than the least.
@@ -45,13 +46,32 @@ fun testMoreRoomNeverShrinksAPart() {
   }
 }
 
-// A box is its lines of text, a row (or a tall button) for each choice
-// and for the one that goes back, and its frame.
-fun testABoxIsAsHighAsWhatItHolds() {
-  var tall = widgets.height(0, 1) - widgets.height(0, 0);
-  assert(tall >= 1, "a choice takes no room");
-  assert(widgets.height(0, 0) == tall + 1, "a box of nothing is %(widgets.height(0, 0)) high");
-  assert(widgets.height(5, 2) == 5 + 3 * tall + 1, "a box of 5 lines and 2 choices is %(widgets.height(5, 2)) high");
+// A box is in the middle of the part of the grid it is given, or as near to
+// where it is wanted as its edges leave it there.
+fun testABoxKeepsToItsPartOfTheGrid() {
+  layout.lay("keys", 80, 34);
+  screen.open([cols = 80, rows = 34]);
+  // The cells it is on: [left, right, top, bottom].
+  var drawn = fun(x, y, width, count, menu, within) {
+    widgets.begin(nil);
+    screen.clear();
+    widgets.box(x, y, width, for i in range(count) { ["line", 7] }, menu, false, within);
+    var on = [80, -1, 34, -1];
+    for y in range(34) {
+      for x in range(80) {
+        if widgets.areaAt(x, y) != nil { on = [math.min(on[0], x), math.max(on[1], x), math.min(on[2], y), math.max(on[3], y)]; }
+      }
+    }
+    return on->join();
+  };
+  var part = [left = 10, top = 5, width = 30, height = 20];
+  assert(drawn(nil, nil, 10, 4, nil, nil) == [34, 45, 14, 19]->join(), "in the middle of the grid it is at %(drawn(nil, nil, 10, 4, nil, nil))");
+  assert(drawn(nil, nil, 10, 4, nil, part) == [19, 30, 12, 17]->join(), "in the middle of a part it is at %(drawn(nil, nil, 10, 4, nil, part))");
+  assert(drawn(0, 0, 10, 4, nil, part) == [10, 21, 5, 10]->join(), "at the corner of a part it is at %(drawn(0, 0, 10, 4, nil, part))");
+  // One that is too much for the part fills it, and goes on by pages.
+  var menu = [page = 0];
+  assert(drawn(70, 30, 99, 40, menu, part) == [10, 39, 5, 24]->join(), "as large as a part it is at %(drawn(70, 30, 99, 40, menu, part))");
+  assert(widgets.paged() == 3, "it goes by %(widgets.paged()) pages");
 }
 
 // The numbers of the games ever ended: what most of them ended by is

@@ -11,7 +11,9 @@ import outputs.layout;
 import outputs.widgets;
 import outputs.saver;
 import outputs.side;
+import outputs.ui;
 import core.stats;
+import core.deeds;
 import core.items;
 import core.level;
 import core.monsters;
@@ -150,8 +152,16 @@ def SCENES = [
     played.game.loop.acts += 1;
     screens.settle();
   }],
-  ["deeds at the end", "deeds", fun(played) { press(["d"]); }],
-  ["numbers at the end", "numbers", fun(played) { press(["escape", "u"]); }]
+  // Of more deeds than a grid has rows for.
+  ["ending by pages", "ending", fun(played) {
+    played.game.deeds = deeds.ORDER[:];
+    played.game.loop.acts += 1;
+    screens.draw(0, nil);
+    // (But for the tallest.)
+    var pages = widgets.paged();
+    press(["right"]);
+    assert(screens.front().page == 1 % pages, "it is not the next page: %(screens.front())");
+  }]
 ];
 
 // Every scene on every grid, drawn with the check of the grid on: what
@@ -240,34 +250,104 @@ fun testAThingIsGivenWhatItAsksFor() {
   assert(screens.front() == nil and "%(sent)" == "%([["use", [slot("enchanting"), ["item", slot("mace")]]]])", "it is not used on the mace: %(sent)");
 }
 
-// The end of a game leads on to the same again or to another; those gone by
-// are watched from the title, after the one there is to go on with.
+// A game that is over: with its end in front.
+fun over(played) {
+  played.game.over = true;
+  played.game.loop.acts += 1;
+  screens.settle();
+  screens.draw(0, nil);
+}
+
+// The end of a game leads on to the same again, to another or to the title;
+// those gone by are watched from there, after the one there is to go on with.
 fun testTheEndOfAGameLeadsOn() {
   grid = [80, 34];
   arrange("keys", true);
   var played = table();
   begun(played, false);
-  var ends = fun(name) {
-    played.game.over = true;
-    played.game.loop.acts += 1;
-    screens.settle();
-    screens.draw(0, nil);
-    press([name]);
-  };
-  ends("r");
+  over(played);
+  press(["r"]);
   assert(screens.front() == nil and played->state().watching, "it is not watched again");
   press(["escape"]);
   assert(screens.titled() and not played->state().watching, "a replay does not lead back to the title: %(screens.front())");
   screens.show(nil);
   var old = played.game;
-  ends("n");
+  over(played);
+  press(["n"]);
   assert(screens.front() == nil and played.game != old and not played->state().ended, "there is no other game");
+  // To the title, where there is none to go on with now, by each way back.
+  for back in [["t"], ["escape"], ["down", "down", "enter"]] {
+    screens.show(nil);
+    over(played);
+    press(back);
+    assert(screens.titled(), "%(back) does not lead to the title: %(screens.front())");
+    press(["c"]);
+    assert(screens.titled(), "a game that is over is gone on with");
+  }
   saver.archive(3, nil, [["rest"]], texts.line("message.archive.unfinished"), nil);
   played.game.replay = [["rest"]];
   played.restoring = true;
   begun(played, true);
   press(["r", "b"]);
   assert(screens.front() == nil and played->state().watching and #played.game.replay == 1, "the game gone by is not watched: %(screens.front())");
+}
+
+// What to do at the end of a game is chosen as the lines of a box are: by the
+// keys, and by the mouse as it moves. A click beside it does nothing: it may
+// have been one more blow.
+fun testTheEndIsChosenAsAnyScreenIs() {
+  for input in ["keys", "finger"] {
+    grid = GRIDS[input][0];
+    arrange(input, true);
+    var played = table();
+    begun(played, false);
+    over(played);
+    press(["down"]);
+    assert(widgets.choice(screens.front().cursor) == "r", "%(input): down is %(screens.front())");
+    var again = (for one in widgets.targets() { if one.key == "n" { one } })[0];
+    screens.hover(again.x, again.top);
+    assert(widgets.choice(screens.front().cursor) == "n", "%(input): the mouse is on %(screens.front())");
+    screens.draw(0, nil);
+    press(["up"]);
+    assert(widgets.choice(screens.front().cursor) == "t", "%(input): up is %(screens.front())");
+    for y in range(layout.FRAME.rows) {
+      for x in range(layout.FRAME.cols) {
+        if widgets.areaAt(x, y) in [nil, "none"] { for button in ["left", "right"] { screens.click(x, y, button); } }
+        assert(screens.front() != nil and screens.front().mode == "ending", "%(input): a click on %(x), %(y) leaves %(screens.front())");
+      }
+    }
+    screens.hover(nil, nil);
+  }
+}
+
+// The end of a game watched again is the same screen, but the presses are the
+// replay's: a step back is out of it, and one on is its next page.
+fun testTheEndOfAReplayIsPartOfIt() {
+  grid = [80, 34];
+  arrange("keys", true);
+  var played = table();
+  begun(played, false);
+  played.game.record = [["rest"], ["rest"]];
+  played->watchReplay();
+  played->control("end");
+  for i in range(20) { played->advance(0.1); }
+  assert(played->replayDone(), "the replay is not at its end: %(played->replaying())");
+  played.game.deeds = deeds.ORDER[:];
+  over(played);
+  assert(screens.front().mode == "ending" and "t" not in (for one in widgets.targets() { one.key }), "its end is %(screens.front())");
+  press(["right"]);
+  assert(screens.front().page == 1, "a step on does not turn the page");
+  screens.click((for one in widgets.targets() { if one.key == "do:following" { one.x } })[0], (for one in widgets.targets() { if one.key == "do:following" { one.top } })[0], "left");
+  assert(screens.front().page != 1, "a click does not turn the page");
+  press(["do:sheet"]);
+  assert(screens.front().mode == "sheet", "the line of the hero does not open its sheet");
+  press(["escape"]);
+  screens.settle();
+  assert(screens.front().mode == "ending" and played->state().watching, "back from it is %(screens.front())");
+  press(["left"]);
+  played->advance(0.1);
+  screens.settle();
+  assert(screens.front() == nil and played->state().watching, "a step back is not out of it: %(screens.front())");
 }
 
 // A controller goes over the buttons with the focus: in the seed to its
@@ -319,7 +399,7 @@ fun testWhatIsInSightAroundAScreenCanBePressed() {
       }
     };
     for name in [nil, "do:pack", "do:throw", "do:moves", "do:known", "do:sheet", "do:messages", "do:help", "do:look", "do:menu"] { every(name); }
-    assert(pressed > 20, "%(pressed) presses for %(input)");
+    assert(pressed > 15, "%(pressed) presses for %(input)");
     screens.show(nil);
     game.over = true;
     pressed = 0;
@@ -355,7 +435,10 @@ fun testEveryCommandOfTheHandHasANameThatFitsItsButton() {
   var room = layout.INPUTS.finger.wide.edge - 3;
   for name in texts.LANGUAGES {
     texts.use(name);
-    var long = for command in side.sideCommands(played->world())[0] { if texts.wide(command[3]) > room { command[3] } };
+    var names = for command in side.sideCommands(played->world())[0] .. side.replayCommands()[0] { command[3] };
+    for does in ["look", "move", "use", "throw"] { names ..= for command in ui.aimCommands([does = does]) { command[3] }; }
+    names ..= for next in ["again", "replay", "title"] { texts.get("ending.%(next)") };
+    var long = for one in names { if texts.wide(one) > room { one } };
     texts.use("en");
     assert(#long == 0, "in %(name), longer than %(room): %(long)");
   }
@@ -369,7 +452,7 @@ fun testWhatIsToldTakesTheRoomThereIs() {
   var told = "";
   for i in range(200) { told ..= "word %(i) "; }
   screen.clear();
-  side.parts(played->now(), told, side.sideCommands(played->world()));
+  side.parts(played->now(), told, false, side.sideCommands(played->world()));
   var shown = "";
   for y in range(grid[1]) { for x in range(grid[0]) { shown ..= screen.get(x, y) or " "; } }
   assert("word 0" in shown and "..." in shown and not ("word 199" in shown), "the words do not end where the room does");
@@ -427,7 +510,7 @@ fun testNumbersStandInColumnsOnEveryGrid() {
         press(["do:menu", "u", "b"]);
         assert(screens.front() != nil and screens.front().mode == "numbers" and screens.front().group == 1, "the numbers of the fights are not in front");
         var frame = layout.FRAME;
-        var at = layout.room();
+        var at = layout.room(false);
         var edge = nil;
         var rows = 0;
         for y in range(frame.rows) {

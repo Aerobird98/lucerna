@@ -21,10 +21,11 @@ def RAINBOW = [palette.red2, palette.gold3, palette.yellow4, palette.green3, pal
 def flicker = rl.rng();
 def WAVES = [palette.blue1, palette.blue2, palette.blue3, palette.blue2];
 
-// The place in the middle of that part: where the eye is (eye.nox), but the
-// level's edge comes no farther in than to the edge of the part.
+// The place in the middle of that part: where the eye is (eye.nox). Until it
+// is moved, the level's edge comes no farther in than to the edge of the part.
 fun centre(world) {
   var at = eye.at(world);
+  if eye.away(world) { return at; }
   return [
     x = math.max(part.width \ 2, math.min(world.width - part.width + part.width \ 2, at.x)),
     y = math.max(part.height \ 2, math.min(world.height - part.height + part.height \ 2, at.y))

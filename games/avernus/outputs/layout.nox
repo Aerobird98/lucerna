@@ -47,8 +47,8 @@ def COMMANDS = [
 // columns side by side in the `head` between the log and the map, and
 // the `foot` under it, where commands go `per` in a row. The map says
 // the fewest cells it is worth showing in (`map`), and the rows of the
-// `log` and whether a screen takes the whole grid (`cover`) are the
-// shape's too. Nothing else is counted by hand: the rows of a track are
+// `log` and whether a screen takes the place of all the parts (`cover`) are
+// the shape's too. Nothing else is counted by hand: the rows of a track are
 // what its parts need (`needs`), the fewest cells of a shape are the sum
 // of its tracks (`measured`), and the cells a grid has over that go to
 // the map, but for a share that the left column and the head take until
@@ -165,7 +165,7 @@ fun laidOut(input, cols, rows) {
   var spare = [math.max(0, cols - needed.cols), math.max(0, rows - needed.rows)];
   return [
     name = input, shape = shape, scale = kind.scale, tall = kind.tall, press = kind.press, touch = kind.touch, per = kind.per,
-    cols = needed.cols, rows = needed.rows, log = place.log, wide = place.cover, place = place,
+    cols = needed.cols, rows = needed.rows, log = place.log, cover = place.cover, place = place,
     left = place.side[0] + math.min(place.side[1] - place.side[0], spare[0] \ SHARE.side), right = place.edge,
     head = needed.head[0] + math.min(needed.head[1] - needed.head[0], spare[1] \ SHARE.head), foot = needed.foot
   ];
@@ -202,14 +202,13 @@ fun lay(input, cols, rows) {
   return FRAME;
 }
 
-// Where a screen goes: over the map, or over everything where the grid
-// is held upright (`left`, `top`, `width`, and the `middle` column).
-fun room() {
-  return if layout.wide {
-    [left = 2, top = 1, width = FRAME.cols - 4, middle = FRAME.cols \ 2]
-  } else {
-    [left = FRAME.sidebar + 2, top = FRAME.log + 1, width = FRAME.width - 4, middle = FRAME.sidebar + FRAME.width \ 2]
-  };
+// Where a screen goes (`left`, `top`, `width`, and the `middle` column): over
+// the map beside the parts, or in their place where there is no room for both;
+// one `apart` from the game has the grid to itself, and stands in its middle.
+fun room(apart) {
+  if not apart and not layout.cover { return [left = FRAME.sidebar + 2, top = FRAME.log + 1, width = FRAME.width - 4, middle = FRAME.sidebar + FRAME.width \ 2]; }
+  var width = if apart { math.min(FRAME.cols - 4, 60) } else { FRAME.cols - 4 };
+  return [left = (FRAME.cols - width) \ 2, top = 1, width = width, middle = FRAME.cols \ 2];
 }
 
 // What the game was played with last: "keys", "pad" (a controller) or
