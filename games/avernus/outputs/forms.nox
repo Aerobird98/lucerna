@@ -6,6 +6,7 @@
 // which depend on what lies around them.
 
 import math;
+import rl;
 import voxel;
 
 // What the name of a tile (or of the state one is in) does not tell; it is a
@@ -14,17 +15,19 @@ import voxel;
 //   on      which that is, whatever lies around: a herb grows out of grass
 //   many    how many models there are of it (of every form, if it goes by its
 //           sides): they vary by where the tile lies, never by what it does
-//   runs    they run on from one to the next over many cells, as a colour runs
+//   ways    in how many ways each of them may lie: as many of the WAYS
+//   runs    how many kinds of it there are, hues of a stone or sorts of a plant:
+//           they run on from one to the next over many cells, as a colour runs
 //           along a body, and do not change by the cell
 //   kin     what it is to those beside it: a wall joins a wall, moss gathers
 //           along one, a shore has reeds; "floor" if not said
 //   joins   what it grows together with where that is beside it: it has a
 //           model for every set of such sides (SIDED), and one for none
 //   leads   it is a way on: its models go by the sides it leads to
-//   faces   what it is turned to: a tile beside it, the "eye", the "way" it
-//           bars, or "any" for one that looks as well from all around
-//   bears   what lies on it or lives in it only to be seen: its name, and on
-//           how many of eleven cells, where there is any
+//   faces   what it is turned to: a tile beside it, the "eye" or the "way" it
+//           bars
+//   bears   what lies on it or lives in it only to be seen: the name of each,
+//           and on how many of eleven cells, where there is any
 //   low     what it is, cut low or trodden down, when something is on it that
 //           it would hide or run into, or it burns; `shuts`: only for someone, as what the
 //           bars of a cage shut away is lost
@@ -33,25 +36,27 @@ import voxel;
 //           wades through water, and swims where it is deep
 //   grows   it bends in a gust, which crosses the level
 def WALLS = ["wall", "secretDoor", "torch"];
-def HERB = [on = "sward", grows = true];
-def SHED = [on = "sward"];
-def LOOSE = [faces = "any"];
+def HERB = [on = "sward", ways = 4, grows = true];
+def SHED = [on = "sward", ways = 8];
+def LOOSE = [ways = 8];
 def TILES = [
-  floor = [ground = true, many = 6, runs = true], stairs = [ground = true],
-  wall = [kin = "wall"], secretDoor = [kin = "wall"], torch = [kin = "wall"],
+  floor = [ground = true, runs = 6, many = 4, ways = 8, bears = [chip = 1]], chip = [ways = 8], stairs = [ground = true],
+  wall = [kin = "wall", ways = 8], dampwall = [ways = 8], lowwall = [ways = 8], secretDoor = [kin = "wall"], torch = [kin = "wall"],
   door = [kin = "wall", low = "lowdoor"], openDoor = [kin = "wall", low = "lowopenDoor"], locked = [kin = "wall", low = "lowlocked"], barricade = [faces = "way"],
-  chasm = [ground = true, kin = "chasm", bears = ["mist", 7]], mist = [many = 3], bridge = [kin = "chasm", on = "chasm", leads = true],
-  water = [ground = true, many = 3, kin = "water", rises = -4], deep = [ground = true, many = 3, kin = "water", rises = -8, bears = ["weed", 9]], stones = [kin = "water", on = "deep", leads = true, many = 2],
-  puddle = [on = "floor", kin = "puddle", joins = ["puddle", "water", "deep", "stones"]],
-  sward = [ground = true, many = 3, kin = "grass"], grass = [on = "sward", many = 3, kin = "grass", low = "lowgrass", grows = true, bears = ["flowers", 8]], lowgrass = [on = "sward", many = 3, kin = "grass", grows = true], shrub = [on = "sward", kin = "grass", grows = true],
-  table = [joins = ["table"], bears = ["laid", 6]], laid = [many = 3], weed = [many = 6, runs = true, faces = "any"], flowers = [many = 2, runs = true, faces = "any"],
+  chasm = [ground = true, kin = "chasm", bears = [mist = 7]], mist = [many = 3, ways = 4], bridge = [kin = "chasm", on = "chasm", leads = true, ways = 8],
+  water = [ground = true, many = 3, ways = 8, kin = "water", rises = -4, bears = [glint = 5]], deep = [ground = true, many = 3, ways = 8, kin = "water", rises = -8, bears = [weed = 9, glint = 6]], stones = [kin = "water", on = "deep", leads = true, many = 2, ways = 8],
+  // (The shallows of these, laid over them: beside.nox.)
+  shore = [many = 3, ways = 8], shorecorner = [many = 3, ways = 8], shelf = [many = 3, ways = 8], shelfcorner = [many = 3, ways = 8],
+  puddle = [on = "floor", kin = "puddle", joins = ["puddle", "water", "deep", "stones"], ways = 8],
+  sward = [on = "floor", joins = ["sward"], runs = 3, many = 2, ways = 8, kin = "grass"], grass = [on = "sward", runs = 3, many = 5, ways = 2, kin = "grass", low = "lowgrass", grows = true, bears = [flowers = 8]], lowgrass = [on = "sward", runs = 3, many = 5, ways = 2, kin = "grass", grows = true], shrub = [on = "sward", ways = 4, kin = "grass", grows = true],
+  table = [joins = ["table"], ways = 8, bears = [laid = 6]], laid = [many = 3, ways = 8], weed = [runs = 5, many = 2, ways = 8], glint = [many = 3, ways = 4], flowers = [runs = 2, many = 3, ways = 8],
   // (Chairs side by side are a bench. One alone is shoved into a corner, the
   // staves lie pressed apart.)
   chair = [joins = ["chair"], faces = "table", low = "lowchair", shoved = "asidechair", rises = 8], lowchair = [rises = 8],
-  barrel = [joins = ["barrel"], faces = "any"], broken = [low = "lowbroken", shoved = "flatbroken"], lowbroken = [rises = 3], flatbroken = [rises = 2],
+  barrel = [joins = ["barrel"], ways = 8], broken = [low = "lowbroken", shoved = "flatbroken"], lowbroken = [rises = 3], flatbroken = [rises = 2],
   chest = [faces = "eye"], lockedChest = [faces = "eye"], openChest = [faces = "eye"], statue = [many = 3, faces = "eye"],
   altar = [rises = 10], cage = [low = "lowcage", shuts = true, rises = 10], lowcage = [rises = 10],
-  web = [joins = WALLS, faces = "any"], fungus = [many = 3, faces = "any"], bones = [many = 3, faces = "any"], rubble = [many = 2, faces = "any"], scorch = [joins = ["scorch", "sward"], many = 2, faces = "any"],
+  web = [joins = WALLS, ways = 8], fungus = [many = 3, ways = 8], bones = [many = 3, ways = 8], rubble = [many = 2, ways = 8], scorch = [joins = ["scorch", "sward"], many = 2, ways = 8],
   bloodwort = HERB, gillwort = HERB, hemlock = HERB, shadewort = HERB, nettle = HERB, swiftroot = HERB, leadroot = HERB,
   pods = SHED, gillpods = SHED, hempods = SHED, shadepods = SHED, nettlepods = SHED, swiftpods = SHED, leadpods = SHED,
   floatpods = LOOSE, puffpods = LOOSE, glowpods = LOOSE, sleeppods = LOOSE
@@ -82,14 +87,12 @@ def BROW = 12;  // How high the head is in the models worn about it.
 // to, those a table goes on at), beginning with the one the model shows toward
 // x: [name, how many models a plain wall has].
 def SIDED = [
-  [sides = [], name = "none", many = 1], [sides = [0], name = "one", many = 3], [sides = [0, 1], name = "two", many = 2],
-  [sides = [0, 2], name = "across", many = 2], [sides = [0, 1, 2], name = "three", many = 2], [sides = [0, 1, 2, 3], name = "all", many = 1]
+  [sides = [], name = "none", many = 1], [sides = [0], name = "one", many = 6], [sides = [0, 1], name = "two", many = 3],
+  [sides = [0, 2], name = "across", many = 3], [sides = [0, 1, 2], name = "three", many = 2], [sides = [0, 1, 2, 3], name = "all", many = 1]
 ];
 
 // The number of a model by its name, read the first time.
 fun model(name) { return voxel.model("voxels/%(name).vox"); }
-// One of `many` for a cell: always the same there, and none in a pattern.
-fun pick(x, y, many) { return (x * 7 + y * 13 + (x * y) \ 3) % many + 1; }
 
 def PLAIN = [=];
 fun about(key) { return TILES[key] or PLAIN; }
@@ -107,58 +110,98 @@ fun toward(dx, dy) {
   return if across { if dx > 0 { 0 } else { 2 } } else if dy > 0 { 1 } else { 3 };
 }
 
-// 0 to 10 for a cell: always the same there, and in no pattern.
-fun dice(x, y) { return (x * 31 + y * 17 + x * y * 7 + (x \ 3) * 5) % 11; }
-// One of `many` for a cell, from 0, that runs on over many cells.
+// A sheet of numbers, thrown once, that is laid over every level: all that
+// varies by the cell is told by them, so it is the same there whenever it is
+// asked, and in no pattern.
+def SHEET = 64;
+def THROWN = (fun() {
+  var dice = rl.rng(1);
+  return for i in range(SHEET * SHEET) { dice->int(0, 1 << 30) };
+})();
+// What is told so, each by numbers of its own; `gathers` by one for every side,
+// and `bears` by one for every thing.
+def WHAT = [model = 0, way = 1, hue = 2, late = 3, faces = 4, gathers = 5, bears = 9];
+fun chance(x, y, what, which = 0) {
+  var on = WHAT[what] + which;
+  return THROWN[(y + on * 29) % SHEET * SHEET + (x + on * 13) % SHEET];
+}
+// One of `many` for a cell, from 0. No two cells side by side have the same,
+// if there are enough of them: every other cell takes what those beside it leave.
+fun pick(x, y, what, many) {
+  var one = chance(x, y, what) % many;
+  if (x + y) % 2 != 0 {
+    var taken = for side in SIDES { chance(x + side[0], y + side[1], what) % many };
+    for i in range(many) { if one in taken { one = (one + 1) % many; } }
+  }
+  return one;
+}
+// One of `many` for a cell, from 1, that runs on over many cells.
 fun hue(x, y, many) {
-  var at = fun(a, b) { return (a * 37 + b * 61 + a * b * 17) % 10 / 9; };
+  var at = fun(a, b) { return chance(a, b, "hue") % 100 / 100; };
   var i = x \ 5;
   var j = y \ 5;
   var u = x % 5 / 5;
   var v = y % 5 / 5;
   var run = (at(i, j) * (1 - u) + at(i + 1, j) * u) * (1 - v) + (at(i, j + 1) * (1 - u) + at(i + 1, j + 1) * u) * v;
-  return math.min(many - 1, math.floor(run * many));
+  return math.floor(run * many) + 1;
 }
-// The model of a tile on a cell, by its key; `trap` is the kind of the trap
-// found there, if it is one.
+
+// The ways in which a model can lie, as turns of voxel.put: as it is made, and
+// as in a mirror, left and right of the view changed; the same turned about,
+// so that what lies across the view still does; and all of them a quarter on.
+def WAYS = [0, 4, 2, 6, 1, 5, 3, 7];
+// The side at which that lies which a model has at `side`, if it lies so.
+fun sideOf(side, turn) { return ((if turn < 4 { side } else { 1 - side }) + turn) % 4; }
+
+// How one lies on a cell that has so `many` models of this name (nil for one
+// that is no number of them), and may lie in these `turns`: [model, turn].
+fun lay(name, many, turns, x, y) {
+  return [model("%(name)%(if many == nil { "" } else { pick(x, y, "model", many) + 1 })"), turns[pick(x, y, "way", #turns)]];
+}
+// What the models of a tile are named on a cell: what runs on, by its kind there.
+fun named(key, x, y) { return "tiles/%(key)%(if about(key).runs == nil { "" } else { hue(x, y, about(key).runs) })"; }
+// How a tile lies on a cell, by its key; `trap` is the kind of the trap found
+// there, if it is one.
 fun tile(key, trap, x, y) {
-  if key == "trap" { return model(if trap == "trapdoor" { "tiles/trapdoor" } else { "tiles/trap-%(trap)" }); }
-  var many = about(key).many;
-  return model("tiles/%(key)%(if many == nil { "" } else if about(key).runs { hue(x, y, many) + 1 } else { pick(x, y, many) })");
+  if key == "trap" { return [model(if trap == "trapdoor" { "tiles/trapdoor" } else { "tiles/trap-%(trap)" }), 0]; }
+  var its = about(key);
+  return lay(named(key, x, y) .. (if its.runs == nil { "" } else { "-" }), its.many, WAYS[: its.ways or 1], x, y);
 }
-// What gathers along the side of a ground where another tile lies beside it, nil
-// for nothing: water runs out in its shallows; on a floor it is moss, reeds or
-// loose stones, here and there, with the rest left bare. Where a torch shines
-// something always grows, and small lights are drawn to it.
-def GATHERS = [wall = 4, water = 8, grass = 8, chasm = 11];  // On how many sides of eleven.
-fun edge(ground, beside, x, y) {
-  var here = dice(x, y);
-  if ground in ["water", "deep"] { return if kin(beside) in ["water", "chasm"] { nil } else { model("edges/%(if ground == "deep" { "shelf" } else { "shore" })%(here % 2 + 1)") }; }
-  if beside == "torch" and ground == "floor" { return model("edges/torch%(here % 2 + 1)"); }
-  return if ground == "floor" and here < (GATHERS[kin(beside)] or 0) { model("edges/%(kin(beside))%(here % 2 + 1)") } else { nil };
+// Whether a cell is in a grove: what grows wild does so in some parts of a
+// level, and in the others there is none.
+fun grove(x, y) { return hue(y + 41, x + 17, 8) > 4; }
+
+// What gathers along the `side` of a floor where another tile lies beside it, nil
+// for nothing: reeds in groves, moss where a wall is `damp` and bricks fallen
+// from one that is not, here and there, with the rest left bare. Where a torch
+// shines something always grows, and small lights are drawn to it.
+def GATHERS = [torch = 11, moss = 5, bricks = 3, water = 10, grass = 8];  // On how many sides of eleven.
+def EDGES = 4;                                                            // How many models there are of each.
+fun edge(beside, damp, side, x, y) {
+  var name = kin(beside);
+  if name == "wall" { name = if beside == "torch" { beside } else if damp { "moss" } else { "bricks" }; }
+  if chance(x, y, "gathers", side) % 11 >= (GATHERS[name] or 0) or (name == "water" and not grove(x, y)) { return nil; }
+  return lay("edges/%(name)", EDGES, for way in WAYS { if sideOf(0, way) == side { way } }, x + side, y);
 }
 
-// What a tile bears on a cell, nil for nothing. What runs on comes in groves:
-// in most parts of a level there is none.
+// What a tile bears on a cell: what runs on, only in a grove.
 fun bears(key, x, y) {
-  var what = about(key).bears;
-  if what == nil or dice(x, y) >= what[1] or (about(what[0]).runs and hue(y + 41, x + 17, 8) < 5) { return nil; }
-  return what[0];
+  var many = about(key).bears or PLAIN;
+  return for i, name in many->keys() { if chance(x, y, "bears", i) % 11 < many[name] and (about(name).runs == nil or grove(x, y)) { name } };
 }
 
-// The model of a kind made by its sides, for `open` ones (0 toward x, 1
-// toward y, 2 and 3 against them): [model, how many quarters it is turned].
+// How one of a kind made by its sides lies, if these are the `open` ones (0
+// toward x, 1 toward y, 2 and 3 against them): [model, turn], and any of the
+// ways in which its sides are those, if its table says that it may lie so.
 // `kind` is the key of a tile that joins or leads, "wall", "dampwall" by water
 // or grass, or "lowwall" for one cut low before what is behind it.
 fun sided(kind, open, x, y) {
-  for turn in range(4) {
-    for form in SIDED {
-      if #form.sides != #open { continue; }
-      var fits = true;
-      for side in form.sides { if not ((side + turn) % 4 in open) { fits = false; } }
-      var many = if kind == "wall" { form.many } else { about(kind).many or 1 };
-      if fits { return [model("tiles/%(kind)-%(form.name)%(pick(x, y, many))"), turn]; }
-    }
+  for form in SIDED {
+    if #form.sides != #open { continue; }
+    var turns = for way in WAYS { if #(for side in form.sides { if sideOf(side, way) in open { side } }) == #open { way } };
+    if #turns == 0 { continue; }
+    if about(kind).ways == nil { turns = (for way in turns { if way < 4 { way } })[:1]; }
+    return lay("%(named(kind, x, y))-%(form.name)", if kind == "wall" { form.many } else { about(kind).many or 1 }, turns, x, y);
   }
 }
 
@@ -169,9 +212,9 @@ fun figure(key, what) { return model("creatures/%(key)-%(what)"); }
 // figure as it does `what`.
 fun gear(key, what) { return model("gear/%(key)-%(what)"); }
 // A fire, and a blaze: one amid others, with no ground to be seen between.
-fun fire(x, y) { return model("air/fire%(pick(x, y, 2))"); }
-fun blaze(x, y) { return model("air/blaze%(pick(x, y, 2))"); }
-fun blood(x, y) { return model("air/blood%(pick(x, y, 4))"); }
+fun fire(x, y) { return lay("air/fire", 2, WAYS, x, y); }
+fun blaze(x, y) { return lay("air/blaze", 2, WAYS, x, y); }
+fun blood(x, y) { return lay("air/blood", 4, WAYS, x, y); }
 // What flies off someone or something: "blood", the key of a breed that has
 // none, or of the tile whose pods burst; "flask" is to be tinted.
 fun spray(what) { return model("air/spray-%(what)"); }
@@ -190,11 +233,13 @@ fun kind(key, category, seems) {
   if category in ["potion", "staff", "wand", "ring"] { return model("items/%(category)-%(seems)"); }
   return model("items/%(key)");
 }
-// How a thing lies on a cell: [model, turn]. One alone of what is made to be
-// thrown or shot lies as it flew, any way round; more of it are a bundle.
+// How a thing lies on a cell: [model, turn], in one of the two ways that show
+// its front. One alone of what is made to be thrown or shot lies as it flew, any
+// way round; more of it are a bundle.
 fun lies(item, x, y) {
   var alone = item.count == 1 and item.key in MISSILES;
-  return if alone { [model("items/%(item.key)-one"), pick(x, y, 4) - 1] } else { [kind(item.key, item.category, item.seems), 0] };
+  var form = if alone { model("items/%(item.key)-one") } else { kind(item.key, item.category, item.seems) };
+  return [form, WAYS[pick(x, y, "way", if alone { #WAYS } else { 2 })]];
 }
 
 // What flies over cells that lie so far from each other: [model, tail (of a
@@ -241,4 +286,4 @@ fun skin(key) { return key in SKIN; }
 // A gas is as many clouds as there is of it.
 fun gas(key, volume) { return model("air/%(key)%(if volume <= 3 { 1 } else if volume <= 6 { 2 } else { 3 })"); }
 
-return [SIDES = SIDES, toward = toward, about = about, kin = kin, pick = pick, tile = tile, edge = edge, bears = bears, sided = sided, figure = figure, fire = fire, blaze = blaze, blood = blood, spray = spray, rise = rise, size = size, low = low, gas = gas, kind = kind, flight = flight, lies = lies, air = air, top = top, worn = worn, wears = wears, skin = skin, has = has, looksOf = looksOf, gear = gear];
+return [SIDES = SIDES, sideOf = sideOf, toward = toward, about = about, kin = kin, chance = chance, tile = tile, edge = edge, bears = bears, sided = sided, figure = figure, fire = fire, blaze = blaze, blood = blood, spray = spray, rise = rise, size = size, low = low, gas = gas, kind = kind, flight = flight, lies = lies, air = air, top = top, worn = worn, wears = wears, skin = skin, has = has, looksOf = looksOf, gear = gear];

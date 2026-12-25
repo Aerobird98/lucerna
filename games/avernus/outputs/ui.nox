@@ -14,7 +14,7 @@ import outputs.wording;
 // done with it, or the list of what a scroll (menu.scroll, a slot too)
 // can work on. All of it is what the world says of the pack.
 fun pack(world, menu, x, y, width) {
-  var carried = wording.worded(world).facts.pack;
+  var carried = wording.fact(world, "pack");
   if menu.mode == "item" {
     var item = carried[menu.slot];
     // What it is, and what is in its place now, to read against it.
@@ -39,7 +39,7 @@ fun pack(world, menu, x, y, width) {
 // or one of them (menu.kind, its place among them) and what it does, if
 // that is known.
 fun known(world, menu, x, y, width) {
-  var all = wording.worded(world).facts.kinds;
+  var all = wording.fact(world, "kinds");
   if menu.mode == "kind" {
     var one = all[menu.kind];
     widgets.card(menu, x, y, width, texts.capital(one.name), [[wording.kindSays(one), palette.grey2]], []);
@@ -53,7 +53,7 @@ fun known(world, menu, x, y, width) {
 // of them (menu.move, its key) with what can be done with it, or the list
 // of those a move can go in the place of ("instead").
 fun moves(world, menu, x, y, width) {
-  var known = wording.worded(world).facts.moves;
+  var known = wording.fact(world, "moves");
   if menu.mode == "move" {
     var one = wording.move(world, "key", menu.move);
     var parts = [[one.about, palette.grey2], [wording.moveState(one), palette.grey3]];
@@ -313,7 +313,7 @@ fun aiming(world, menu, x, y, width, seen) {
   var what = match menu.does {
     "look" { nil }
     "move" { wording.move(world, "key", menu.what).name }
-  } else { wording.worded(world).facts.pack[menu.what].name };
+  } else { wording.fact(world, "pack")[menu.what].name };
   var lines = [[if menu.does == "look" and seen != "" { seen } else { texts.fill("aim.%(menu.does).how", [what = what]) }, palette.grey4]];
   if not layout.arranged().touch {
     var enter = if menu.does == "look" { texts.get("aim.goThere") } else { texts.get("aim.%(menu.does).go") };
@@ -324,7 +324,7 @@ fun aiming(world, menu, x, y, width, seen) {
 
 // The whole message log, newest first, in pages (see box).
 fun messages(world, menu, x, y, width) {
-  var log = wording.worded(world).facts.said;
+  var log = wording.fact(world, "said");
   var lines = [[texts.get("log.title"), palette.white], ["", nil]];
   for i in range(#log) {
     var line = log[#log - 1 - i];
@@ -362,7 +362,7 @@ fun sheet(world, menu, x, y, width) {
     for line in widgets.wrap(where.about, width) { lines->push([line, palette.grey2]); }
     lines ..= [["", nil], [where.stairs, palette.grey4], [where.traps, palette.grey4]];
   } else if who == "hero" {
-    var hero = wording.worded(world).facts.self;
+    var hero = wording.fact(world, "self");
     lines ..= [[texts.get("side.you"), palette.white], ["", nil]];
     for line in widgets.wrap(texts.get("sheet.hero"), width) { lines->push([line, palette.grey2]); }
     lines->push(["", nil]);
@@ -378,7 +378,7 @@ fun sheet(world, menu, x, y, width) {
       lines ..= [[texts.capital(one.name), palette.white], ["", nil]];
       for line in widgets.wrap(one.about, width) { lines->push([line, palette.grey2]); }
       lines ..= [["", nil], [texts.fill("sheet.health", [hp = one.hp, most = one.maxHp]), palette.grey4]];
-      lines ..= [["", nil], [texts.get("sheet.fight"), palette.indigo2, "f"]];
+      if world.commands.fight.open { lines ..= [["", nil], [texts.get("sheet.fight"), palette.indigo2, "f"]]; }
     }
   }
   widgets.box(x, y, width, lines, menu);

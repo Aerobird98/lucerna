@@ -9,6 +9,17 @@ What changed in Avernus after 0.199.0 is in [its own changelog](games/avernus/CH
 
 - `sound.play` and `sound.loop` take a pitch: how many times as high, and as fast, the file plays; a loop glides to a new one.
 
+## 0.214.0 (2026-12-25)
+
+- `voxel.put` and `voxel.stain` take a `turn` from 4 to 7, which lays the model as in a mirror.
+- `f->changed(before)` lists the cells of a field that no longer hold what they did.
+- What is remembered in the voxel view keeps a third of its hue, so that grass, water and stone are told apart there.
+
+## 0.213.0 (2026-12-25)
+
+- `field->fill(value, other, held)` fills only the cells where another map holds a value.
+- `loop->update(seconds)` of `turn` gives back whether anything was done.
+
 ## 0.212.0 (2026-12-25)
 
 - `f->times(factor)` multiplies every number of a field, as a map that leads away from something needs.

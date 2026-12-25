@@ -143,13 +143,19 @@ fun wary(map, hero) {
 // blow, no step, whatever they stand in; whoever is in the way to the enemy
 // is struck as well.
 fun heedful(game, hero, fights = false) {
-  var cost = wary(game.level, hero);
-  return level.priced(level.priced(cost, cost->cells(level.SHUNNED), 0), for one in senses.visible(game) { [one.x, one.y] }, if fights { 1 } else { 0 });
+  var cost = wary(game.level, hero)->copy();
+  cost->fill(0, cost, level.SHUNNED);
+  for one in senses.visible(game) { cost->set(one.x, one.y, if fights { 1 } else { 0 }); }
+  return cost;
 }
 
 // A cost of walking by the ground the hero has seen and no other: a walk
 // to a cell goes the way that was shown, with no wall to come upon.
-fun charted(map, cost) { return level.priced(cost, map.unknown->cells(0), 0); }
+fun charted(map, cost) {
+  cost = cost->copy();
+  cost->fill(0, map.unknown, 0);
+  return cost;
+}
 
 // The way the hero walks to a cell it knows when sent there (heedful).
 // [path, harm]: with no such way the path is nil, and harm is the way there

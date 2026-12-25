@@ -3,11 +3,18 @@
 # thick bare tail held up.
 import math
 
-from kit import Body, colour, h
+from kit import Body, colour, h, standing
 
-# lift, stretch (body longer and lower), head (dx, dz), fore feet dx, hind feet dx, tail wave phase
-IDLE = ((0, 0, (0, 0), 0, 0, 0), (0, 0, (0, 1), 0, 0, 1), (0, 0, (1, 1), 0, 0, 2), (0, 0, (0, 0), 0, 0, 3))
-MOVE = ((0, 1, (1, 0), 2, -2, 0), (1, 0, (0, 0), 0, 0, 1), (0, -1, (0, 1), -1, 1, 2), (1, 0, (0, 0), 0, 0, 3))
+# lift, stretch (body longer and lower), head (dx, dz), fore feet dx, hind feet dx, the tail's wave in quarters of a turn
+IDLE = standing(((0, 0, (0, 0), 0, 0, 0), (0, 0, (0, 1), 0, 0, 1), (0, 0, (1, 1), 0, 0, 2), (0, 0, (0, 0), 0, 0, 3)))
+MOVE = (
+    (0, 1, (1, 0), 2, 2, 0),
+    (1, 0, (1, 0), 1, 1, 0.7),
+    (1, -1, (0, 1), -1, -1, 1.3),
+    (0, 1, (1, 0), -2, -2, 2),
+    (1, 0, (1, 0), -1, -1, 2.7),
+    (1, -1, (0, 1), 1, 1, 3.3),
+)
 BITE = (
     (1, -1, (-1, 2), -1, 0, 1),
     (1, 1, (3, 1), 2, -1, 2),

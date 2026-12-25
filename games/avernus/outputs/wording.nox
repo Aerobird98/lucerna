@@ -6,18 +6,23 @@ import math;
 import core.texts;
 import rl;
 
-// The facts and the things of a world as they read: every line in them
-// put into words (the world holds lines, and no words of any language),
-// once for each state of the world and each language.
-fun worded(world) {
-  return world->read("words.%(texts.language())", fun(known) { return [facts = texts.words(known.facts), things = texts.words(known.things)]; });
+// A fact of a world as it reads: every line in it put into words (the world
+// holds lines, and no words of any language), when it is first asked for in
+// a state of the world, and once for each language.
+fun fact(world, name) { return world->read("%(name) %(texts.language())", fun(known) { return texts.words(known.facts[name]); }); }
+// The newest messages of the log as they read, so many of them: it is long,
+// and most of what shows it shows its end.
+fun latest(world, count) {
+  return world->read("latest %(count) %(texts.language())", fun(known) { return texts.words(known.facts.said[math.max(0, #known.facts.said - count):]); });
 }
+// The things there, as they read.
+fun things(world) { return world->read("things %(texts.language())", fun(known) { return texts.words(known.things); }); }
 
 // What an actor carries, against what it can carry without slowing down.
 fun load(weight) { return "%(math.round(weight.load * 10) / 10)/%(weight.strength)"; }
 // The same in a line, and whether it is too much.
 fun burden(world) {
-  var weight = worded(world).facts.load;
+  var weight = fact(world, "load");
   var burdened = weight.load > weight.strength;
   return [line = texts.fill(if burdened { "common.loadBurdened" } else { "common.load" }, [load = load(weight)]), burdened = burdened];
 }
@@ -49,14 +54,14 @@ fun moveState(one) {
 }
 // How many moves are kept ready, of how many there is room for.
 fun moveSlots(world) {
-  var known = worded(world).facts.moves;
+  var known = fact(world, "moves");
   return texts.fill("moves.slots", [used = #known.slots, slots = known.places]);
 }
 
 // Where the hero is, as its sheet says it: [depth, about, stairs, traps],
 // a line each.
 fun place(world) {
-  var where = worded(world).facts.place;
+  var where = fact(world, "place");
   var about = [];
   if where.mood != "plain" { about->push(texts.get("mood.%(where.mood).says")); }
   if where.style != nil { about->push(texts.get("style.%(where.style).about")); }
@@ -74,9 +79,8 @@ fun place(world) {
 // fights with and wears, its strength, how quiet it is, what it carries
 // and its rings.
 fun hero(world) {
-  var facts = worded(world).facts;
-  var hero = facts.self;
-  var has = facts.sheet;
+  var hero = fact(world, "self");
+  var has = fact(world, "sheet");
   var lines = [texts.fill("sheet.health", [hp = hero.hp, most = hero.maxHp])];
   lines->push(texts.fill("side.weapon", [name = has.weapon or texts.get("side.bareHands"), least = has.damage[0], most = has.damage[1]]));
   if has.ranged != nil { lines->push(texts.fill("side.weapon", [name = has.ranged.name, least = has.ranged.damage[0], most = has.ranged.damage[1]])); }
@@ -90,14 +94,14 @@ fun hero(world) {
 // The one of the moves the hero knows of that is so by name: of this `key`,
 // or in this `slot`; nil if none is.
 fun move(world, name, value) {
-  for one in worded(world).facts.moves.all {
+  for one in fact(world, "moves").all {
     if one[name] == value { return one; }
   }
   return nil;
 }
 // The moves it keeps ready, in a line, or nil with none.
 fun ready(world) {
-  var kept = for one in worded(world).facts.moves.all { if one.slot != nil { one.name } };
+  var kept = for one in fact(world, "moves").all { if one.slot != nil { one.name } };
   return if #kept == 0 { nil } else { texts.fill("sheet.ready", [moves = kept->join(", ")]) };
 }
 
@@ -132,7 +136,7 @@ fun deedsDone(feats) { return texts.fill("title.deedsDone", [done = #(for deed i
 
 // How many of the kinds of things the hero knows, in a line.
 fun kindsKnown(world) {
-  var all = worded(world).facts.kinds;
+  var all = fact(world, "kinds");
   return texts.fill("known.title", [known = #(for one in all { if one.known { one } }), all = #all]);
 }
 // What is said of one kind: what it does, if that is known.
@@ -141,19 +145,18 @@ fun kindSays(one) { return if one.known { one.about } else { texts.get("known.no
 // The end of a game as the world says it ended: `head`, how it ended;
 // `sum`, its numbers; and `deeds`, those done in it, each [name, about].
 fun end(world) {
-  var facts = worded(world).facts;
-  var end = facts.end;
-  var turns = facts.sheet.turns;
+  var end = fact(world, "end");
+  var turns = fact(world, "sheet").turns;
   var sum = for one in end.sum { texts.fill("numbers.line", [name = one.name, count = one.count]) };
   if end.lowest != nil { sum->push(texts.fill("ending.lowest", [count = end.lowest])); }
   return [
     head = if end.won {
       [texts.get("ending.won"), texts.fill("ending.wonAfter", [turns = turns])]
     } else {
-      [texts.fill("ending.died", [depth = facts.place.depth]), texts.fill("ending.diedBy", [killer = end.by, turns = turns])]
+      [texts.fill("ending.died", [depth = fact(world, "place").depth]), texts.fill("ending.diedBy", [killer = end.by, turns = turns])]
     },
     sum = sum,
-    deeds = for deed in facts.deeds { if deed.now { [texts.capital(deed.name), deed.about] } }
+    deeds = for deed in fact(world, "deeds") { if deed.now { [texts.capital(deed.name), deed.about] } }
   ];
 }
 
@@ -183,6 +186,6 @@ fun foes(world) {
 }
 
 return [
-  foes = foes, worded = worded, lasts = lasts, burden = burden, packLine = packLine, moveLine = moveLine, moveState = moveState, moveSlots = moveSlots, place = place, hero = hero,
+  foes = foes, fact = fact, latest = latest, things = things, lasts = lasts, burden = burden, packLine = packLine, moveLine = moveLine, moveState = moveState, moveSlots = moveSlots, place = place, hero = hero,
   move = move, ready = ready, logLine = logLine, deedLine = deedLine, deedSays = deedSays, deedsDone = deedsDone, kindsKnown = kindsKnown, kindSays = kindSays, end = end
 ];

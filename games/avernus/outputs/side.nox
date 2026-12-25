@@ -78,16 +78,15 @@ fun said(line) { return wording.logLine(line, widgets.label); }
 // The newest messages of a log, each broken into lines of the width, as
 // many lines as there are rows; a click shows them all.
 fun latest(world, x, y, width, rows) {
-  var log = wording.worded(world).facts.said;
   var all = [];
-  for line in log[math.max(0, #log - rows):] {
+  for line in wording.latest(world, rows) {
     var tone = TONES[line.kind or "plain"];
     var bright = if line.age == 0 { tone[0] } else if line.age < 3 { tone[1] } else { tone[2] };
     for part in widgets.wrap(said(line), width) { all->push([part, bright]); }
   }
   var shown = all[math.max(0, #all - rows):];
   for i, row in shown { screen.print(x, y + rows - #shown + i, row[0], row[1]); }
-  for i in range(rows) { widgets.area(x, y + i, width, "m"); }
+  for i in range(rows) { widgets.area(x, y + i, width, widgets.does("messages")); }
 }
 
 // The parts of the sidebar. Every layout shows the same ones, each in a
@@ -116,7 +115,7 @@ fun entry(pen, look, name, hp, most, fill, empty, key) {
 // What the place is like where the hero stands: the mood of the level,
 // unless it is a plain one, and the style of this part of it.
 fun place(world) {
-  var where = wording.worded(world).facts.place;
+  var where = wording.fact(world, "place");
   var words = [];
   if where.mood != "plain" { words->push(texts.get("mood.%(where.mood).name")); }
   if where.style != nil { words->push(texts.get("style.%(where.style).name")); }
@@ -127,29 +126,29 @@ fun place(world) {
 // it opens the sheet of the level.
 fun status(world, pen) {
   var top = pen.y;
-  say(pen, texts.fill("side.depth", [depth = wording.worded(world).facts.place.depth, depths = wording.worded(world).facts.place.depths]), palette.grey3);
+  say(pen, texts.fill("side.depth", [depth = wording.fact(world, "place").depth, depths = wording.fact(world, "place").depths]), palette.grey3);
   var where = place(world);
   if where != "" { say(pen, texts.capital(where), palette.grey2); }
-  for row in range(top, pen.y) { widgets.area(pen.x, row, pen.inner, "sheet:level"); }
+  for row in range(top, pen.y) { widgets.area(pen.x, row, pen.inner, widgets.does("sheet:level")); }
 }
 
 // The hero: its entry and, under it as under a monster's, what is on it
 // now. The rest of what it is and wears is on its sheet.
 fun heroPart(world, pen) {
-  var hero = wording.worded(world).facts.self;
+  var hero = wording.fact(world, "self");
   if hero == nil { return; }
   var health = looks.health(hero);
-  entry(pen, looks.hero(hero), texts.get("side.you"), hero.hp, hero.maxHp, health[2], health[3], "sheet:hero");
+  entry(pen, looks.hero(hero), texts.get("side.you"), hero.hp, hero.maxHp, health[2], health[3], widgets.does("sheet"));
   for condition in hero.conditions {
     say(pen, texts.capital(wording.lasts(condition)), looks.condition(condition.key));
   }
   if hero.burdened { say(pen, texts.get("side.burdened"), palette.gold3); }
-  if wording.worded(world).facts.swimming { say(pen, texts.get("side.swimming"), palette.blue2); }
+  if wording.fact(world, "swimming") { say(pen, texts.get("side.swimming"), palette.blue2); }
   if hero.pilot != nil { say(pen, texts.fill("side.pilot", [name = hero.pilot]), palette.indigo2); }
 }
 
 // The monsters in sight, in the order the world has them.
-fun sightedIn(world) { return for thing in wording.worded(world).things { if thing.kind == "monster" and thing.seen { thing } }; }
+fun sightedIn(world) { return for thing in wording.things(world) { if thing.kind == "monster" and thing.seen { thing } }; }
 
 // The monsters in sight, as Brogue lists them: as many as fit above the
 // row `under`, each with its conditions in the row under its health.
@@ -157,7 +156,7 @@ fun sighted(world, pen, under) {
   var fits = math.max(0, (under - pen.y) \ 3);
   for i, monster in sightedIn(world)[:math.min(layout.LISTED, fits)] {
     var name = texts.fill(if monster.asleep { "side.asleep" } else if monster.fleeing { "side.fleeing" } else { "side.monster" }, [Name = texts.capital(monster.name)]);
-    entry(pen, looks.breed(monster.breed), name, monster.hp, monster.maxHp, palette.orange1, palette.orange0, "sheet:%(i)");
+    entry(pen, looks.breed(monster.breed), name, monster.hp, monster.maxHp, palette.orange1, palette.orange0, widgets.does("sheet:%(i)"));
     var x = pen.x;
     for condition in monster.conditions {
       var word = texts.capital(condition.name);

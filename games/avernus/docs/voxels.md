@@ -13,26 +13,42 @@ What the name of a tile does not tell is a word in its table `TILES`.
 
 `outputs/beside.nox` says which models lie on a cell, by what lies beside it:
 
-- tables, barrels, puddles, burnt ground and stepping stones go on into their like, and chairs side by side are a bench (`joins`, `leads`);
+- tables, barrels, puddles, turf, burnt ground and stepping stones go on into their like, and chairs side by side are a bench (`joins`, `leads`);
 - a chair alone looks at the table beside it, a chest and a statue at the open ground (`faces`);
 - water with nothing deep near it is a puddle, with the floor to be seen through it;
 - a wall shows its faces where the ground beside it is open;
 - a wall before open ground is cut low, so that it hides nobody, and so is a door with someone behind it;
 - a cobweb hangs from the walls behind it;
-- moss, reeds, loose stones and shallows gather along an edge, here and there, and moss and small lights about every torch;
-- flowers, corals and weeds come in groves, and mist in a chasm (`bears`, `runs`);
+- lichen and moss grow on a wall near deep water or grass, and a few bricks lie at the foot of a dry one;
+- a water runs out in shallows at the land on its sides and about its corners, and reeds stand along it here and there;
+- moss and small lights gather about every torch;
+- reeds, flowers, corals and weeds come in groves, and mist in a chasm (`bears`, `runs`);
 - what hides whoever is on it is cut low or trodden down, and so is what burns (`low`);
 - one too big for that (`BROAD`) shoves the chair into a corner, and presses the barrel apart (`shoved`);
 - whoever is on a chair or an altar stands on top, and in water sinks in (`rises`).
 
 All of these are only to be seen: the game knows of none, so the tile view and the text say nothing of them.
-`beside_test.nox` draws a piece of a level for each and asks what lies there.
+What lies on a cell is kept, and worked out again only when something near it has changed.
+`beside_test.nox` draws a piece of a level for each and asks what lies there, and whether it is what it would be anew.
+
+## No pattern shows
+
+A level is thousands of cells of a few models, and the eye finds at once what comes back.
+So `TILES` says how a tile varies, and `forms.nox` tells it by the place of the cell, always the same there:
+
+- it has a few models (`many`), and each may lie in some ways (`ways`), turned and as in a mirror;
+- no two cells side by side have the same model or lie the same way, if there are enough of them;
+- an item lies in one of two ways, both with its front to be seen;
+- a hue or a kind of plant (`runs`) runs on over many cells;
+- what draws the eye lies on few cells (`bears`), such as a chipped corner or a glint on the water.
+
+`voxels_test.nox` fails when a tile lies like the one beside it, or comes back at one distance over and over.
 
 ## Who is on it
 
 `outputs/voxels.nox` puts them into the picture, with who and what is on them:
 
-- a figure is on its cell at once and makes the step there (`outputs/poses.nox`);
+- a figure is on its cell at once and makes the step there (`outputs/poses.nox`), three poses of its walk of six;
 - whoever hunts the hero looks at it, and all others look the way they last went;
 - whoever strikes, throws, shoots or casts (the event `aims`) makes its strike, and throws itself at one beside it;
 - whoever is hit blazes as the blow lands, is thrown back and bleeds away from it (`outputs/wounds.nox`);

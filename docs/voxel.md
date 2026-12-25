@@ -40,10 +40,13 @@ voxel.show(20, 0, 60, 34, hero.x, hero.y, 8);
 A cell is 32 voxels wide.
 A fraction of `x` or `y` stands a model so far beside its cell: at `5.25` it is 8 voxels on.
 
+A `turn` from 4 to 7 is the model as in a mirror, left and right changed, turned by 4 quarters fewer.
+So one model lies in eight ways, and a floor made of a few shows no pattern.
+
 A model shows in one of these looks:
 
 - `"lit"`, the one it has if none is said: in the light that falls on it.
-- `"memory"`: grey, with no light on it, and still.
+- `"memory"`: cold and dim with a third of its hue, no light on it, and still.
 - `"felt"`: a figure of violet light, for what is known to be there and not seen.
 - `"struck"`: blazing pale in any light, for the moment something hits it.
 - A colour, `"#rrggbb"`: lit, and tinted in it, each part as bright as it is.

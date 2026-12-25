@@ -55,7 +55,7 @@ An action is any object with `perform(game, actor)`, which gives back one of the
 | --- | --- |
 | `turn.Loop(game)` | A loop. `game` is handed to every `nextAction` and `perform`. |
 | `loop->add(actor)` | Adds an actor. |
-| `loop->update(seconds)` | Every frame: waits while the loop is held, or else runs turns until an actor waits or an action leaves the loop held. |
+| `loop->update(seconds)` | Every frame: waits while the loop is held, or runs turns until an actor waits or an action holds it. True if anything was done. |
 | `loop->stop()` | Ends the loop after the action going on, for a new level. |
 | `loop->busy()` | Whether the loop is held (see [The hold](#the-hold)). |
 | `loop->waiting()` | Whether the loop waits for an actor's (the player's) next action. |

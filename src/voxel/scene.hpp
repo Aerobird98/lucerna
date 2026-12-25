@@ -18,8 +18,8 @@
 
 namespace lucerna {
 
-// How a thing shows: in the light that falls on it; as a memory, grey,
-// unlit and still; only felt, a figure of violet light; or struck, blazing
+// How a thing shows: in the light that falls on it; as a memory, cold,
+// dim and still; only felt, a figure of violet light; or struck, blazing
 // pale for a moment.
 enum class Look : std::uint8_t { kLit,
                                  kMemory,
@@ -30,14 +30,14 @@ struct Placed {
     int model = 0;
     int x = 0, y = 0;  // The cell of the level.
     int z = 0;         // How many voxels its foot is above the ground.
-    int turn = 0;      // By how many quarters it is turned, from x to y.
+    int turn = 0;      // By how many quarters it is turned, from x to y; from 4 on its mirror image is.
     int late = 0;      // By how many ticks it moves after the others.
     Look look = Look::kLit;
-    int still = -1;      // The tick of its round it is held at, below 0 if it moves.
-    int dx = 0, dy = 0;  // How many voxels beside its cell it stands.
+    int still = -1;                            // The tick of its round it is held at, below 0 if it moves.
+    int dx = 0, dy = 0;                        // How many voxels beside its cell it stands.
     std::optional<Color> tint = std::nullopt;  // What colours it, each part as bright as it is.
     int stain = -1;                            // The model whose colours lie on it, seen from above, below 0 for none,
-    int stainTurn = 0;                         // and by how many quarters that is turned.
+    int stainTurn = 0;                         // and how that is turned.
 };
 
 // A cell of the level that stands out in a colour.
