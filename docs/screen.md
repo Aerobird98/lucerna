@@ -33,6 +33,7 @@ Any can be left out.
 | `click(x, y, button)` | A click on a cell: `"left"`, `"right"` or `"middle"` (see [The pointer](#the-pointer)). |
 | `hover(x, y)` | The pointer moved onto another cell; `nil, nil` when it left the grid. |
 | `hold(x, y)` | A long press on a cell. |
+| `dragging(fromX, fromY, x, y)` | Pressed at one cell still, and moved to another. |
 | `drag(fromX, fromY, x, y)` | Pressed at one cell, let go at another. |
 | `slide(dx, dy)` | What is under the pointer was moved by so many cells, or parts of them. |
 | `resize()` | `screen.display()` changed. |
@@ -150,11 +151,15 @@ Kept down there for 0.4 seconds it is a `hold` instead.
 
 Moved farther while down, it is a `drag` when it is let go (a swipe, or a drag and drop).
 The drag goes from the cell it went down on to the one it is let go on.
-Neither clicks.
+On its way it is a `dragging` over every cell, so that a game can show what will come of it.
+Back where it went down, or one cell from there, it is a `dragging` to where it went down, and nothing if let go.
+
+A hold and a drag do not click.
 The other buttons click as they go down.
 A finger that is lifted leaves the grid: `hover(nil, nil)`.
 
 Two fingers move what is under them: a `slide`, again and again, by the cells they went since the last one.
+They point at nothing, so the first has left the grid then.
 A mouse does so with the left button down in a game that has a `slide`, which gets no `drag` from it then.
 The wheel of the mouse is a key, `mouse_wheel_up` or `mouse_wheel_down`, once for each step of it.
 Two fingers going apart or together press the same ones.

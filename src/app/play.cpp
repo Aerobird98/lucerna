@@ -405,7 +405,7 @@ class Run {
                 break;
             case SDL_EVENT_FINGER_DOWN:
                 SDL_ConvertEventToRenderCoordinates(window_.renderer, &event);
-                hands_.touch(event.tfinger.fingerID, at(event.tfinger.x, event.tfinger.y));
+                send(hands_.touch(event.tfinger.fingerID, at(event.tfinger.x, event.tfinger.y)));
                 break;
             case SDL_EVENT_FINGER_MOTION:
                 SDL_ConvertEventToRenderCoordinates(window_.renderer, &event);

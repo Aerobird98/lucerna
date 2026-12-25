@@ -569,20 +569,25 @@ static void testPointer() {
     }
     {
         // Moved farther while down, it is a drag once it is let go, from
-        // where it went down to where it is let go, and no click or hold.
+        // where it went down to where it is let go, and no click or hold; on
+        // its way it says so.
         Pointer pointer;
         pointer.move(at(3, 4));
         pointer.down(at(3, 4), "left");
-        CHECK((pointer.move(at(5, 4)) == Events{{Kind::Hover, 5, 4, 0, 0, ""}}));
+        CHECK((pointer.move(at(5, 4)) == Events{{Kind::Hover, 5, 4, 0, 0, ""}, {Kind::Dragging, 5, 4, 3, 4, ""}}));
         CHECK(pointer.tick(1).empty());
-        CHECK((pointer.move(at(3, 4)) == Events{{Kind::Hover, 3, 4, 0, 0, ""}}));
-        CHECK((pointer.move(at(6, 6)) == Events{{Kind::Hover, 6, 6, 0, 0, ""}}));
+        CHECK((pointer.move(at(3, 4)) == Events{{Kind::Hover, 3, 4, 0, 0, ""}, {Kind::Dragging, 3, 4, 3, 4, ""}}));
+        CHECK((pointer.move(at(6, 6)) == Events{{Kind::Hover, 6, 6, 0, 0, ""}, {Kind::Dragging, 6, 6, 3, 4, ""}}));
         CHECK((pointer.up(at(6, 6), "left", false) == Events{{Kind::Drag, 6, 6, 3, 4, ""}}));
         CHECK((pointer.move(at(5, 5)) == Events{{Kind::Hover, 5, 5, 0, 0, ""}}));
-        // Let go off the grid, it is nothing.
+        // Let go off the grid, it is nothing, and near where it went down too.
         pointer.down(at(5, 5), "left");
         pointer.move(at(8, 5));
         CHECK(pointer.up(std::nullopt, "left", false).empty());
+        pointer.down(at(5, 5), "left");
+        pointer.move(at(8, 5));
+        CHECK((pointer.move(at(6, 4)) == Events{{Kind::Hover, 6, 4, 0, 0, ""}, {Kind::Dragging, 5, 5, 5, 5, ""}}));
+        CHECK(pointer.up(at(6, 4), "left", false).empty());
     }
     {
         // A finger comes down from nowhere and is gone when it is up.
@@ -635,7 +640,7 @@ static void testPointer() {
             hands.down(place(3, 4), "left", false);
             CHECK(hands.move(place(4, 4), false).x == 0);
             Hands::Done done = hands.move(place(8, 3), false);
-            CHECK(done.events.size() == 1 && done.x == (slides ? 5 : 0) && done.y == (slides ? -1 : 0));
+            CHECK(done.events.size() == (slides ? 1 : 2) && done.x == (slides ? 5 : 0) && done.y == (slides ? -1 : 0));
             done = hands.move(place(9, 3), false);
             CHECK(done.x == (slides ? 1 : 0) && done.y == 0);
             CHECK(hands.up(place(9, 3), "left", false).events.size() == (slides ? 0 : 1));
@@ -644,13 +649,14 @@ static void testPointer() {
         // A finger does not, and with two down the first is no mouse.
         Hands hands;
         hands.slides = true;
-        hands.touch(1, place(3, 4));
+        CHECK(hands.touch(1, place(3, 4)).events.empty());
         hands.down(place(3, 4), "left", true);
-        CHECK(hands.move(place(9, 4), true).x == 0);
-        hands.touch(2, place(20, 4));
+        Hands::Done swiped = hands.move(place(9, 4), true);
+        CHECK(swiped.x == 0 && swiped.events.size() == 2);
+        CHECK((hands.touch(2, place(20, 4)).events == Events{leave}));
         CHECK(hands.move(place(5, 4), true).events.empty() && hands.down(place(5, 4), "left", true).events.empty());
         CHECK(hands.stroke(1, place(5, 4)).x == 1);
-        CHECK((hands.up(place(5, 4), "left", true).events == Events{leave}));
+        CHECK(hands.up(place(5, 4), "left", true).events.empty());
         hands.lift(1);
         hands.lift(2);
         // The wheel turns when it has gone all of a turn.
@@ -1283,9 +1289,10 @@ constexpr double kFrame = 1.0 / 60;
 // A script test is name.nox, run as a game's main script. Then the engine
 // runs one frame (update with 1/60 of a second, draw) and, for each line
 // of name.keys if there is one, gives the script that key ("click x y
-// button", "hover x y", "leave", "hold x y", "drag fromX fromY x y" and "slide x y" are
-// the mouse or a finger, "display width height density touch platform" is
-// where the grid is shown) and runs another frame. Afterwards:
+// button", "hover x y", "leave", "hold x y", "dragging fromX fromY x y",
+// "drag fromX fromY x y" and "slide x y" are the mouse or a finger, "display
+// width height density touch platform" is where the grid is shown) and runs
+// another frame. Afterwards:
 //   - name.grid, if present, must equal the glyphs of the grid;
 //   - name.error, if present, must be found in the script's error, and
 //     the script must have failed; without it, it must not have failed.

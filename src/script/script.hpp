@@ -121,11 +121,12 @@ class Script {
     // The mouse or a finger (see core/pointer.hpp): a click with a button
     // ("left", "right", "middle") on a cell, the pointer moving onto
     // another cell or off the grid (leave), a long press, and a drag from
-    // a cell to another.
+    // a cell to another, while it is on its way (dragging) and let go.
     bool click(int x, int y, std::string_view button);
     bool hover(int x, int y);
     bool leave();
     bool hold(int x, int y);
+    bool dragging(int fromX, int fromY, int x, int y);
     bool drag(int fromX, int fromY, int x, int y);
     // What is under the pointer is moved by so many cells: two fingers do
     // that, and a mouse where the script takes it (slides).
@@ -303,9 +304,9 @@ class Script {
    private:
     // The callbacks given to screen.run, each by its place in the names of
     // them (kCallbacks): the one list there is of them.
-    enum Callback { kKey, kUpdate, kDraw, kClick, kHover, kHold, kDrag, kSlide, kResize, kClose, kBack, kMonkey, kCallbackCount };
-    static constexpr const char *kCallbacks[kCallbackCount] = {"key",    "update", "draw",  "click", "hover", "hold",
-                                                               "drag",   "slide",  "resize", "close", "back", "monkey"};
+    enum Callback { kKey, kUpdate, kDraw, kClick, kHover, kHold, kDragging, kDrag, kSlide, kResize, kClose, kBack, kMonkey, kCallbackCount };
+    static constexpr const char *kCallbacks[kCallbackCount] = {"key", "update", "draw", "click", "hover", "hold", "dragging",
+                                                               "drag", "slide", "resize", "close", "back", "monkey"};
     // What a callback is told: numbers, texts, and nothing (nil).
     using Told = std::variant<std::monostate, double, std::string_view>;
     // Calls a callback with what it is told. It does nothing once the

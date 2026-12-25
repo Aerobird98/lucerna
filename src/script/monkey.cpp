@@ -67,7 +67,13 @@ std::vector<std::string> Monkey::frame(int cols, int rows, const Offers &offered
         // are worked out is the compiler's (gcc and clang differ).
         int toX = below(cols);
         int toY = below(rows);
-        lines.push_back(tape::drag(x, y, toX, toY));
+        lines.push_back(tape::hover(toX, toY));
+        lines.push_back(tape::dragging(x, y, toX, toY));
+        // (Or it is on its way still, for what comes next.)
+        if (below(2) == 0) {
+            lines.push_back(tape::drag(x, y, toX, toY));
+            lines.push_back(tape::leave());
+        }
     }
     return lines;
 }
