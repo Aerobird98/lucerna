@@ -5,6 +5,7 @@
 #include <functional>
 #include <limits>
 #include <queue>
+#include <span>
 
 namespace lucerna {
 
@@ -92,9 +93,9 @@ class Runs {
 // cost of: A* with an [estimate] of what is left to go from a cell, and
 // Dijkstra's algorithm with none. [came](to, from) hears of every step
 // that is the cheapest so far. Ends at the cell [goal], or, with -1, when
-// there is nowhere left to go.
-template <typename Queue, typename Estimate, typename Came>
-void spread(const Field &cost, Field &spent, Queue &queue, int goal, Estimate estimate, Came came) {
+// there is nowhere left to go. A step goes by one of [moves].
+template <typename Moves, typename Queue, typename Estimate, typename Came>
+void spread(const Field &cost, Field &spent, const Moves &moves, Queue &queue, int goal, Estimate estimate, Came came) {
     int width = cost.width();
     auto isOpen = [&](int x, int y) { return open(cost, x, y); };
     while (std::optional<Entry> entry = queue.pop()) {
@@ -102,7 +103,7 @@ void spread(const Field &cost, Field &spent, Queue &queue, int goal, Estimate es
         Point at{entry->index % width, entry->index / width};
         double here = spent.at(at);
         if (entry->priority > here + estimate(at)) continue;  // Reached for less since.
-        for (Point d : kNeighbours) {
+        for (Point d : moves) {
             if (!canStep(isOpen, at, d)) continue;
             Point next{at.x + d.x, at.y + d.y};
             double value = here + cost.at(next);
@@ -140,7 +141,7 @@ Field dijkstra(const Field &cost, const Field &starts) {
             queue.push({start, y * width + x});
         }
     }
-    spread(cost, distances, queue, -1, [](Point) { return 0.0; }, [](int, int) {});
+    spread(cost, distances, kNeighbours, queue, -1, [](Point) { return 0.0; }, [](int, int) {});
     return distances;
 }
 
@@ -221,7 +222,7 @@ std::optional<Point> downhill(const Field &distances, Point from) {
     return best;
 }
 
-std::vector<Point> path(const Field &cost, Point from, Point to) {
+std::vector<Point> path(const Field &cost, Point from, Point to, bool straight) {
     if (from == to || !cost.inside(from.x, from.y) || !open(cost, to.x, to.y)) return {};
     int width = cost.width();
     // The cheapest cost of any cell keeps the estimate from overshooting.
@@ -245,7 +246,8 @@ std::vector<Point> path(const Field &cost, Point from, Point to) {
     int goal = to.y * width + to.x;
     spent.at(from) = 0;
     queue.push({estimate(from), start});
-    spread(cost, spent, queue, goal, estimate, [&](int next, int at) { cameFrom[next] = at; });
+    std::span moves = std::span(kNeighbours).first(straight ? 4 : 8);
+    spread(cost, spent, moves, queue, goal, estimate, [&](int next, int at) { cameFrom[next] = at; });
     if (cameFrom[goal] < 0) return {};
     std::vector<Point> steps;
     for (int index = goal; index != start; index = cameFrom[index]) steps.push_back({index % width, index / width});

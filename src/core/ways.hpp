@@ -42,8 +42,8 @@ std::optional<Point> downhill(const Field &distances, Point from);
 
 // The cheapest path from [from] to [to] over [cost], with A*: the cells
 // after from, up to and including to. Empty if there is none (or from is
-// to).
-std::vector<Point> path(const Field &cost, Point from, Point to);
+// to). A [straight] one takes no diagonal step.
+std::vector<Point> path(const Field &cost, Point from, Point to, bool straight = false);
 
 // The cells of a straight line, both ends included (Bresenham).
 std::vector<Point> line(Point from, Point to);
