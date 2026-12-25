@@ -1,44 +1,78 @@
-// The sounds of the game: what is heard for what happens. Each is a
-// file of sounds/ (made by art/sounds.py) and how loud it plays, 0 to 1.
-// What happens in the game is heard by its name here (`hear`, a listener
-// of the game's world), so another sound for a thing is another line,
-// and a thing with no line is silent.
+// The sounds of the game: what is heard for what happens, what a place
+// sounds like, and the tunes. The files of sounds/ are made by
+// art/sounds/make.py, every one as loud as the others and in tune with
+// them. So how loud each is, 0 to 1, is said here alone, and how high: all
+// that is heard sinks with the depth, together.
 import sound;
 import math;
 import core.rules;
 
-// The Observer pattern: one sound for each event that is heard.
+// The Observer pattern: one sound for each event that is heard, by its
+// name (see `hear`), and for a move that is made (`makes`), by the move's.
+// So another sound for a thing is another line, and a thing with no line
+// is silent. What is of someone the hero does not know of (percept.nox)
+// is not heard,
 def SOUNDS = [
-  hit = ["hit", 0.6], hurt = ["hurt", 0.8], miss = ["miss", 0.5], kill = ["kill", 0.7],
-  pickup = ["pickup", 0.5], door = ["door", 0.5], unlock = ["unlock", 0.6], smash = ["break", 0.7],
-  drink = ["drink", 0.6], read = ["read", 0.6], zap = ["zap", 0.6],
-  throw = ["throw", 0.5], shoot = ["shoot", 0.5], shatter = ["shatter", 0.6],
-  explode = ["explode", 1], fire = ["fire", 0.6], trap = ["trap", 0.7], alarm = ["alarm", 0.7],
-  stairs = ["stairs", 0.6], fall = ["fall", 0.7], death = ["death", 0.9], win = ["win", 0.8],
-  pod = ["pod", 0.6], eat = ["eat", 0.6], life = ["life", 0.7], found = ["found", 0.6],
-  learns = ["learn", 0.6], deed = ["deed", 0.7]
+  explode = ["explode", 0.9], death = ["death", 0.8], win = ["win", 0.8],
+  zap = ["zap", 0.7], learns = ["learn", 0.7], deed = ["deed", 0.7], life = ["life", 0.7],
+  fall = ["fall", 0.7], alarm = ["alarm", 0.7], hurt = ["hurt", 0.7], kill = ["kill", 0.65],
+  hit = ["hit", 0.6], teleported = ["teleport", 0.6], heals = ["heal", 0.6],
+  pickup = ["pickup", 0.6], found = ["found", 0.6], stairs = ["stairs", 0.6],
+  unlock = ["unlock", 0.55], trap = ["trap", 0.55],
+  smash = ["break", 0.5], shatter = ["shatter", 0.5], shoot = ["shoot", 0.5], read = ["read", 0.5],
+  pod = ["pod", 0.5], notices = ["notice", 0.5], howl = ["howl", 0.5],
+  door = ["door", 0.45], throw = ["throw", 0.45], fire = ["fire", 0.45], drink = ["drink", 0.45],
+  miss = ["miss", 0.4], eat = ["eat", 0.4], splashes = ["splash", 0.35]
 ];
+// but for these, as the log has it ("You hear a howl.").
+def AFAR = ["howl"];
 
-// What a place sounds like, again and again under the rest: a file of
-// sounds/ (loop-*.wav) and how loud. The mood of a level names one
-// (architect.MOODS, `ambience`).
+// What is heard again and again, by the group of LOUD it is as loud as:
+// the loops of a place and the tunes.
 def LOOPS = [
-  deep = ["loop-deep", 0.35], water = ["loop-water", 0.4], wind = ["loop-wind", 0.4],
-  cave = ["loop-cave", 0.4], rustle = ["loop-rustle", 0.4],
-  // The layers: heard over the ambience by what is near (see `layer`).
-  fire = ["loop-fire", 0.6], lapping = ["loop-lapping", 0.4], heart = ["loop-heart", 0.8]
+  sounds = [
+    hum = ["loop-hum", 0.2], drips = ["loop-drips", 0.2], water = ["loop-water", 0.2],
+    wind = ["loop-wind", 0.2], leaves = ["loop-leaves", 0.2],
+    fire = ["loop-fire", 0.4], heart = ["loop-heart", 0.5]
+  ],
+  music = [
+    title = ["tune-title", 0.6], death = ["tune-death", 0.6], win = ["tune-win", 0.6],
+    upper = ["tune-upper", 0.3], middle = ["tune-middle", 0.3], lower = ["tune-lower", 0.3]
+  ]
 ];
-// The tunes: music where a screen has one (the title, the end of a game).
-// Three more go under the dungeon, for who wants music there: UNDER says
-// down to which depth each plays.
-def TUNES = [
-  title = ["tune-title", 0.5], death = ["tune-death", 0.5], win = ["tune-win", 0.5],
-  upper = ["tune-upper", 0.3], middle = ["tune-middle", 0.3], lower = ["tune-lower", 0.3]
+// What a place sounds like: for each mood of a level (architect.MOODS)
+// what is heard there, and how much of it.
+def PLACES = [
+  plain = [hum = 1, drips = 0.4],
+  flooded = [water = 1, drips = 0.7, hum = 0.6],
+  riven = [wind = 1, hum = 0.6],
+  hollow = [drips = 1, hum = 0.7],
+  overgrown = [leaves = 1, hum = 0.5]
 ];
+def FADE = 1;  // Seconds what is heard takes to become otherwise.
+
+// The tune of the dungeon down to a depth, for who wants music there.
 def UNDER = [[3, "upper"], [6, "middle"], [99, "lower"]];
 // Where music plays: the player's choice, "screens" as the game comes.
 def MUSIC = ["screens", "everywhere"];
-def FADE = 2;  // Seconds one ambience takes to give way to another.
+var musical = "screens";
+fun tunes() { return musical; }
+fun setTunes(where) { musical = if where in MUSIC { where } else { "screens" }; }
+
+// How many times as high the last level sounds as the first: a pure fifth
+// lower, a semitone a level, and as much slower.
+def SINK = 2 / 3;
+// And how high what a creature does sounds, by its health when whole: a
+// fourth higher from a small one, a fifth lower from a big one.
+def SIZES = [[8, 4 / 3], [20, 1], [999, 2 / 3]];
+
+// What a table of [up to, what] has for a number.
+fun within(table, number) {
+  for line in table {
+    if number <= line[0] { return line[1]; }
+  }
+  return nil;
+}
 
 // How loud the game is, in percent: the player's choice. `all` is
 // everything, `sounds` what happens and what a place sounds like, `music`
@@ -47,30 +81,12 @@ def FADE = 2;  // Seconds one ambience takes to give way to another.
 def LOUD = [all = 100, sounds = 100, music = 100];
 def QUIETER = 10;  // A step of the choice, in percent.
 var loud = clone(LOUD);
-var ambient = nil;  // The ambience asked for, a key of LOOPS.
-var tune = nil;     // The tune asked for, a key of TUNES.
-var layers = [=];   // How loud each layer was asked to be.
 
-fun file(one) { return "sounds/%(one[0]).wav"; }
-
-// A loop of a group from now on, `share` of its own loudness (0: none).
-fun sounding(one, group, share, fade) {
-  var volume = share * one[1] * loud[group] / 100;
-  if volume > 0 { sound.loop(file(one), volume, fade); } else { sound.stop(file(one), fade); }
-}
-
-// How loud a group is from now on: what plays follows at once.
+// How loud a group is from now on.
 fun setVolume(group, percent) {
   if LOUD[group] == nil or type(percent) != "number" { return; }
   loud[group] = math.max(0, math.min(100, math.round(percent)));
-  if group == "all" {
-    sound.volume(loud.all / 100);
-  } else if group == "music" {
-    if tune != nil { sounding(TUNES[tune], "music", 1, 0.3); }
-  } else {
-    if ambient != nil { sounding(LOOPS[ambient], "sounds", 1, 0.3); }
-    for name, share in layers { sounding(LOOPS[name], "sounds", share, 0.3); }
-  }
+  if group == "all" { sound.volume(loud.all / 100); }
 }
 // The next choice of a group: a step quieter, and after off, full again.
 fun quieter(group) { setVolume(group, if loud[group] <= 0 { 100 } else { loud[group] - QUIETER }); }
@@ -80,73 +96,61 @@ fun setVolumes(kept) {
   for group, percent in LOUD { setVolume(group, if type(kept) == "map" and type(kept[group]) == "number" { kept[group] } else { percent }); }
 }
 
-// The ambience from now on (nil: none); asked for every frame, it only
-// does something when it changes.
-fun ambience(name) {
-  if name != nil and LOOPS[name] == nil { name = nil; }
-  if name == ambient { return; }
-  if ambient != nil { sound.stop(file(LOOPS[ambient]), FADE); }
-  ambient = name;
-  if name != nil { sounding(LOOPS[name], "sounds", 1, FADE); }
-}
-
-// The tune from now on (nil: none), asked for like the ambience.
-var musical = "screens";
-fun tunes() { return musical; }
-fun setTunes(where) { musical = if where in MUSIC { where } else { "screens" }; }
-// The tune of a depth of the dungeon.
-fun under(depth) {
-  for band in UNDER {
-    if depth <= band[0] { return band[1]; }
-  }
-  return nil;
-}
-
-// `deep`: it is the dungeon that asks, not a screen.
-fun music(name, deep) {
-  if name != nil and TUNES[name] == nil { name = nil; }
-  if deep and musical != "everywhere" { name = nil; }
-  if name == tune { return; }
-  if tune != nil { sound.stop(file(TUNES[tune]), 1); }
-  tune = name;
-  if name != nil { sounding(TUNES[name], "music", 1, 1); }
-}
-
-// A layer over the ambience, as loud as `volume` of its own loudness (0
-// to 1; 0 is none): asked for as often as one likes, it only does
-// something when the answer changes by a step.
-def STEP = 0.1;
-fun layer(name, volume) {
-  var one = LOOPS[name];
-  if one == nil { return; }
-  volume = math.round(math.max(0, math.min(1, volume)) / STEP) * STEP;
-  if (layers[name] or 0) == volume { return; }
-  layers[name] = volume;
-  sounding(one, "sounds", volume, 0.5);
-}
-
-// What is heard over the ambience by what is near the hero, as the
-// game's world says it: fire, deep water, and its own heart when little
-// life is left (rules.pace.heard). With no world (nil), none of them.
-fun near(world) {
+// What is heard again and again where the hero is, as the game's world
+// says it, and how much of each: the place, what is near it there (fire,
+// deep water), its own heart when little life is left (rules.pace.heard),
+// and the tune of the depth.
+fun around(world) {
+  var place = world.facts.place;
+  var near = world.facts.near;
+  var hero = world.facts.self;
   var heard = rules.pace.heard;
-  var about = if world == nil { nil } else { world.facts.near };
-  var hero = if world == nil { nil } else { world.facts.self };
-  layer("fire", if about == nil or about.fire == nil { 0 } else { 1 - about.fire / heard.fire });
-  layer("lapping", if about == nil or about.water == nil { 0 } else { 1 - about.water / heard.water });
-  layer("heart", if about != nil and hero != nil and hero.hp <= hero.maxHp * heard.heart { 1 } else { 0 });
+  var mix = clone(PLACES[place.mood]);
+  if near.fire != nil { mix.fire = 1 - near.fire / heard.fire; }
+  if near.water != nil { mix.water = math.max(mix.water or 0, 1 - near.water / heard.water); }
+  if hero.hp > 0 and hero.hp <= hero.maxHp * heard.heart { mix.heart = 1; }
+  if musical == "everywhere" { mix[within(UNDER, place.depth)] = 1; }
+  return mix;
 }
 
-fun play(name) {
-  var one = SOUNDS[name];
-  if one == nil or loud.sounds <= 0 { return; }
-  sound.play(file(one), one[1] * loud.sounds / 100);
+var pitch = 1;      // How high all sounds now,
+var playing = [=];  // how loud each loop was last asked to be,
+var struck = [=];   // and what was heard since the last frame.
+
+// What is heard from this frame on, again and again: what is around the
+// hero (nil: nothing is), or in its place the tune of a screen that has
+// one. Asked for every frame, it only does something for what changes.
+fun surround(world, tune) {
+  struck = [=];
+  var place = if world == nil { nil } else { world.facts.place };
+  var high = if place == nil { 1 } else { SINK ** ((place.depth - 1) / (place.depths - 1)) };
+  var mix = if tune != nil { [(tune) = 1] } else if world != nil { around(world) } else { [=] };
+  for group, loops in LOOPS {
+    for name, one in loops {
+      var volume = (mix[name] or 0) * one[1] * loud[group] / 100;
+      if volume != playing[name] or high != pitch { sound.loop("sounds/%(one[0]).wav", volume, FADE, high); }
+      playing[name] = volume;
+    }
+  }
+  pitch = high;
 }
-// A listener of the game's world (lib/world.nox): an event that has a
-// sound is heard, unless it is of someone the hero does not know of
-// (percept.nox).
+
+// What is heard of an event: the file, how loud and how high it plays;
+// nil if nothing is.
+fun heard(name, about) {
+  var what = if name == "makes" { about.move } else { name };
+  var one = SOUNDS[what];
+  if one == nil or (about.unknown and not (what in AFAR)) { return nil; }
+  var size = if about.who == nil or about.who.kind == "hero" { 1 } else { within(SIZES, about.who.maxHp) };
+  return [one[0], one[1] * loud.sounds / 100, pitch * size];
+}
+// A listener of the game's world (lib/world.nox). What several do at one
+// time is heard once.
 fun hear(name, about) {
-  if not about.unknown { play(name); }
+  var one = heard(name, about);
+  if one == nil or struck[one[0]] { return; }
+  struck[one[0]] = true;
+  sound.play("sounds/%(one[0]).wav", one[1], one[2]);
 }
 
-return [ambience = ambience, music = music, MUSIC = MUSIC, tunes = tunes, setTunes = setTunes, under = under, near = near, hear = hear, LOUD = LOUD, quieter = quieter, volumes = volumes, setVolumes = setVolumes];
+return [surround = surround, around = around, heard = heard, hear = hear, SOUNDS = SOUNDS, PLACES = PLACES, MUSIC = MUSIC, tunes = tunes, setTunes = setTunes, LOUD = LOUD, quieter = quieter, volumes = volumes, setVolumes = setVolumes];

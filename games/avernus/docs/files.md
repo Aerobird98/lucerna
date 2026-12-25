@@ -49,7 +49,7 @@ A folder is a layer (see below the table).
 | `outputs/sights.nox` | What is to be seen of an event for a moment (`SIGHTS`, after Hauberk). |
 | `core/deeds.nox` | What a game may be remembered for (`DEEDS`). |
 | `core/numbers.nox` | A game and all games in numbers (`NUMBERS`), each read from the counts of what happened (`events.COUNTS`). |
-| `outputs/sounds.nox`, `sounds/` | What is heard for what happens, and the sound files. |
+| `outputs/sounds.nox`, `sounds/` | What is heard for what happens and where the hero is, and the sound files. |
 | `outputs/wording.nox` | What the screens say, with nothing of how it is shown. |
 | `outputs/prose.nox` | The game in words: what was said and what the hero knows as sentences, and the commands as lines. |
 | `play/words.nox`, `text.nox` | The game played in words (`lucerna games/avernus --text`). |

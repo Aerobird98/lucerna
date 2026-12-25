@@ -169,21 +169,16 @@ fun update(seconds) {
   var live = not apart or current->state().restoring;
   if live { current->obey(); }
   var state = current->state();
-  // What the place sounds like: by the mood of the level, but not apart
-  // from the game, at its end, or while a saved game is caught up with.
-  var quiet = state.restoring or apart or screens.ended();
-  sounds.ambience(if quiet { nil } else { current->now().facts.place.ambience });
-  // And what is near the hero, over it.
-  sounds.near(if quiet or state.ended { nil } else { current->now() });
-  // And the music of the screens that have one, and, for who chose it, of
-  // the dungeon by its depth.
-  if screens.ended() {
-    sounds.music(if state.won { "win" } else { "death" }, false);
+  // What is heard under it all: the tune of a screen that has one, or the
+  // place the hero is in. (Whoever has won is out of there.)
+  var tune = if screens.ended() {
+    if state.won { "win" } else { "death" }
   } else if apart {
-    sounds.music("title", false);
+    "title"
   } else {
-    sounds.music(if quiet { nil } else { sounds.under(current->now().facts.place.depth) }, true);
-  }
+    nil
+  };
+  sounds.surround(if state.restoring or apart or state.won { nil } else { current->now() }, tune);
   // Where Step Back went: before the hero's last action.
   if live and current->advance(seconds) { debug.break(); }
   screens.settle();
