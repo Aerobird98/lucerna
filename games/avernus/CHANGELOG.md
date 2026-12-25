@@ -4,6 +4,14 @@ What changed in Avernus in each version of Lucerna, newest first.
 The game has the engine's version ([CONTRIBUTING.md](../../CONTRIBUTING.md#version-numbers)).
 What changed up to 0.199.0 is in [Lucerna's changelog](../../CHANGELOG.md).
 
+## 0.213.0 (2026-12-25)
+
+- The map goes from wall to wall in every layout and both views: the parts around it take no more of it than what is written in them.
+- The moves kept ready stand apart from the commands, so no command changes its place when a move is learned.
+- What is looked at or aimed at is never under a part of the screen: the view goes after the cursor until it is seen.
+- In an upright window, a game watched again shows all its commands: the row that says how far it is hid two of them.
+- With a screen in front, the mouse points at nothing of the map, and a click on a part around it goes back, as beside the screen anywhere.
+
 ## 0.211.0 (2026-12-25)
 
 - A walk keeps to the ground the hero has seen: the way shown no longer cuts through what is unexplored, where a wall stopped every seventh long walk.

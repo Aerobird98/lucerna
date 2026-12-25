@@ -24,7 +24,6 @@ import play.backdrop;
 import play.pointing;
 
 def shape = layout.FRAME;  // How the screen is laid out (layout.lay).
-views.fit(shape);          // The view of the map goes by it too.
 
 // The game as it is played, what shows over the view of it (sights.nox),
 // and what the screens ask of whoever owns the window (`host`): `arrange`
@@ -63,6 +62,18 @@ var menu = nil;
 
 // Whether the screen in front aims at a cell, or looks around with it.
 fun aims() { return menu != nil and menu.mode == "target"; }
+// Whether what is done is done on the map: with no screen over it, or aiming.
+fun onMap() { return menu == nil or aims(); }
+
+// The level is seen where nothing of the screen, as it was last drawn, stands
+// over it. The cell of it that a press on a cell of the screen is for, or nil;
+// and whether one of its cells is seen.
+fun under(x, y) { return if onMap() and widgets.areaAt(x, y) == nil { views.now().onLevel(current->place(), x, y) } else { nil }; }
+fun seen(x, y) {
+  var at = views.now().shown(current->place(), x, y);
+  return at != nil and widgets.areaAt(at[0], at[1]) == nil;
+}
+
 // What is aimed is let go at a cell; looking around, the hero goes there.
 // (The aiming ends once it has flown: see settle.)
 fun letGo(x, y) {
@@ -685,7 +696,7 @@ fun key(name) {
     return;
   }
   // How near the level is seen has no say in the game.
-  var nearer = if menu == nil or aims() { NEARER[commandOf(name, "view")] } else { nil };
+  var nearer = if onMap() { NEARER[commandOf(name, "view")] } else { nil };
   if nearer != nil {
     views.now().nearer(nearer);
     return;
@@ -708,7 +719,7 @@ press = key;
 
 // The view of the level is moved by so many cells of the screen, or parts of
 // them.
-fun slide(dx, dy) { if menu == nil or aims() { views.now().slide(current->place(), dx, dy); } }
+fun slide(dx, dy) { if onMap() { views.now().slide(current->place(), dx, dy); } }
 
 // The mouse plays as the keys do: a click on a button or a line of a
 // screen is its key; on the map, it does what the cell asks for
@@ -731,7 +742,7 @@ fun click(x, y, button) {
     return;
   }
   if current->state().restoring or current->state().watching { return; }
-  var at = views.now().onLevel(current->place(), x, y);
+  var at = under(x, y);
   if aims() {
     if at != nil { letGo(at.x, at.y); }
     return;
@@ -747,8 +758,8 @@ fun click(x, y, button) {
 // A long press on the map looks at the cell, as the mouse over it does.
 fun hold(x, y) {
   if not current->mine() { return; }
-  var at = views.now().onLevel(current->place(), x, y);
-  if at == nil or (menu != nil and not aims()) { return; }
+  var at = under(x, y);
+  if at == nil { return; }
   if menu == nil {
     send("stop", []);
     look(at);
@@ -761,7 +772,7 @@ fun hold(x, y) {
 // A swipe over the map is a step that way, as its key is: one of eight,
 // a slant only when it is nearly as far across as up or down.
 fun drag(fromX, fromY, x, y) {
-  if menu != nil or current->state().watching or widgets.areaAt(fromX, fromY) != nil or views.now().onLevel(current->place(), fromX, fromY) == nil { return; }
+  if menu != nil or current->state().watching or under(fromX, fromY) == nil { return; }
   var dx = x - fromX;
   var dy = y - fromY;
   var across = if math.abs(dx) * 2 >= math.abs(dy) { math.sign(dx) } else { 0 };
@@ -802,6 +813,9 @@ fun drawFront(description) {
   // Held upright there is no room beside a box: only one that is about
   // the `map` leaves it to be seen.
   if laid.wide and (not front.small or (laid.foot > 0 and not front.map)) { widgets.cover(shape.cols, shape.rows); }
+  // What a screen is over is there to be seen: a click on it goes back, as
+  // beside the screen anywhere. (To aim, one has to know what covers the map.)
+  if not front.map { widgets.forget(); }
   var at = layout.room();
   at.description = description;
   front.draw(at);
@@ -817,31 +831,24 @@ fun drawWait(state, simulation) {
   } else if state.restoring and menu == nil {
     // Over the map alone: behind the title it is done before it is read.
     waiting(texts.fill("screen.restoring", [at = catching.done, all = catching.all]), catching.done, catching.all);
-  } else if state.watching {
-    if catching != nil and menu == nil {
-      waiting(if catching.depth != nil { texts.fill("screen.seekingDepth", [depth = catching.depth]) } else { texts.fill("screen.seeking", [at = catching.at]) }, catching.done, catching.all);
-    }
-    side.replayBar(current->replaying(), shape.sidebar, shape.rows - 1, shape.width);
+  } else if state.watching and catching != nil and menu == nil {
+    waiting(if catching.depth != nil { texts.fill("screen.seekingDepth", [depth = catching.depth]) } else { texts.fill("screen.seeking", [at = catching.at]) }, catching.done, catching.all);
   }
 }
 
 // A frame of the game: the hero may act once.
 fun draw(time, simulation) {
   current->offer();
-  screen.clear();
   var view = views.now();
-  widgets.begin(mouse);
   var state = current->state();
+  // (The camera may have moved under a still mouse.)
+  pointer = if mouse == nil or state.catching != nil { nil } else { under(mouse[0], mouse[1]) };
+  eye.follows(now(), view, if aims() { menu } else { nil }, seen);
+  screen.clear();
+  widgets.begin(mouse);
   // While the game is caught up with (restoring, or a replay going to a
   // step), the map would only flicker by: the wait shows instead.
-  // (The camera may have moved under a still mouse.)
-  if state.catching != nil {
-    pointer = nil;
-  } else {
-    pointer = if mouse != nil { view.onLevel(current->place(), mouse[0], mouse[1]) } else { nil };
-    eye.follows(now(), view, if aims() { menu } else { nil });
-    view.draw(now(), shape.sidebar, shape.top, shape.width, shape.height, time);
-  }
+  if state.catching == nil { view.draw(now(), shape.sidebar, shape.top, shape.width, shape.height, time); }
   drawPointer(view, state);
   // The effects of the turn loop show where the view has their cells.
   if state.catching == nil { shown->draw(); }
@@ -850,8 +857,8 @@ fun draw(time, simulation) {
   // The commands: lines at the bottom of the sidebar on the desk, big
   // buttons right of the map in the hand; there they are those of what
   // the hero is doing.
-  var commands = if state.watching { side.replayCommands() } else if aims() and layout.arranged().touch { ui.aimCommands(menu) } else { side.sideCommands(now()) };
-  side.parts(now(), description, commands);
+  var commands = if state.watching { side.replayCommands() } else if aims() and layout.arranged().touch { [ui.aimCommands(menu)] } else { side.sideCommands(now()) };
+  side.parts(now(), description, commands, if state.watching { current->replaying() } else { nil });
   if menu != nil { drawFront(description); }
   // The end of a game that is watched again has no choices of its own.
   if state.ended and menu == nil { ui.ending(now(), nil, shape.sidebar + shape.width \ 2, shape.top + shape.height \ 2, []); }
@@ -915,7 +922,7 @@ fun hover(x, y) {
   }
   mouse = [x, y];
   widgets.pointed();
-  var at = views.now().onLevel(current->place(), x, y);
+  var at = under(x, y);
   if at != nil and aims() {
     menu.x = at.x;
     menu.y = at.y;

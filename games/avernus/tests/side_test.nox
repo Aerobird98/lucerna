@@ -1,0 +1,198 @@
+// The parts around the map (side.nox) on grids of many sizes: the map goes on
+// under them, and they take no more of it than what is written in them.
+import screen;
+import core.stats;
+import outputs.layout;
+import outputs.settings;
+import outputs.side;
+import outputs.sights;
+import outputs.tiles;
+import outputs.views;
+import outputs.widgets;
+import play.pointing;
+import play.screens;
+import play.session;
+
+// The smallest of each shape, and those of a wide monitor, held both ways, a
+// phone and a tablet.
+def GRIDS = [
+  keys = [[80, 34], [40, 43], [120, 67], [45, 80]],
+  finger = [[60, 30], [33, 51], [73, 33], [33, 73], [64, 40], [33, 53]]
+];
+
+// Does something with a game in both views on each of them, once it is drawn.
+// All of its level is known, and the hero is about the middle of it.
+fun everywhere(act) {
+  var played = session.Session();
+  played->begin(7);
+  var level = played.game.level;
+  var hero = played.game.hero;
+  level->reveal();
+  var middle = level.width \ 2;
+  for x in range(middle, level.width) { if hero.x < middle and level->passable(x, level.height \ 2) { hero.x = x; } }
+  hero.y = level.height \ 2;
+  stats.afflict(hero, "poisoned", 20);
+  played.game->look();
+  played.game.loop.acts += 1;
+  screens.begin(played, sights.Sights(played->place()), [=], false);
+  for view in ["tiles", "voxels"] {
+    settings.set("view", view);
+    for input, sizes in GRIDS {
+      for size in sizes {
+        var frame = layout.lay(input, size[0], size[1]);
+        screen.open([cols = frame.cols, rows = frame.rows]);
+        screens.draw(0, nil);
+        act(played, "%(view) for %(input) on %(size)");
+      }
+    }
+  }
+  settings.set("view", nil);
+}
+
+// Each cell no part covers is one of the level's, which shows there, or lies
+// beyond its edge; the hero is on one of them.
+fun testTheMapShowsWhereNoPartIs() {
+  everywhere(fun(played, name) {
+    var world = played->now();
+    var view = views.now();
+    var at = view.shown(world, world.facts.hero.x, world.facts.hero.y);
+    assert(widgets.areaAt(at[0], at[1]) == nil, "%(name): the hero is under a part");
+    var beside = 0;
+    for y in range(layout.FRAME.rows) {
+      for x in range(layout.FRAME.cols) {
+        var cell = view.onLevel(world, x, y);
+        if cell == nil or widgets.areaAt(x, y) != nil { continue; }
+        if x < layout.FRAME.sidebar or y < layout.FRAME.top { beside += 1; }
+        if view == tiles and world->layer("tile")->get(cell.x, cell.y) != 0 {
+          assert((screen.get(x, y) or " ") != " ", "%(name): nothing shows at %(x), %(y), which is %(cell)");
+        }
+        // (Its middle can be off the grid.)
+        var back = view.shown(world, cell.x, cell.y);
+        if back == nil { continue; }
+        var again = view.onLevel(world, back[0], back[1]);
+        assert(again.x == cell.x and again.y == cell.y, "%(name): %(x), %(y) is %(cell), which shows at %(back)");
+      }
+    }
+    assert(beside > 0, "%(name): the map ends where the parts begin");
+  });
+}
+
+// The stretches of cells of a row that are covered, of one part or of a few
+// side by side: [the first of them, the one after the last, whether something
+// is written there].
+fun covered(y) {
+  var out = [];
+  for x in range(layout.FRAME.cols) {
+    if widgets.areaAt(x, y) == nil { continue; }
+    if #out == 0 or out[-1][1] < x { out->push([x, x, false]); }
+    out[-1][1] = x + 1;
+    if (screen.get(x, y) or " ") != " " { out[-1][2] = true; }
+  }
+  return out;
+}
+
+// Whatever row a part covers has something written in it, or in the next.
+fun testAPartCoversWhatIsWrittenInIt() {
+  everywhere(fun(played, name) {
+    var rows = for y in range(layout.FRAME.rows) { covered(y) };
+    for y, row in rows {
+      for one in row {
+        var beside = (if y > 0 { rows[y - 1] } else { [] }) .. (if y + 1 < #rows { rows[y + 1] } else { [] });
+        var written = for other in [one] .. beside { if other[2] and other[0] < one[1] and other[1] > one[0] { other } };
+        assert(#written > 0, "%(name): row %(y) is covered for nothing from %(one[0]) to %(one[1])");
+      }
+    }
+  });
+}
+
+// A press on a part is none of the map's, on whatever cell of it.
+fun testAPressOnAPartIsNotForTheMap() {
+  everywhere(fun(played, name) {
+    for y in range(layout.FRAME.rows) {
+      for x in range(layout.FRAME.cols) {
+        var pressed = widgets.areaAt(x, y);
+        if pressed == nil { continue; }
+        if pressed == "none" { screens.click(x, y, "left"); }
+        screens.hold(x, y);
+        screens.drag(x, y, x + 5, y);
+        assert(screens.front() == nil and #played->place()->take() == 0, "%(name): a press on %(x), %(y) is for the map");
+      }
+    }
+  });
+}
+
+// With a screen in front the parts are there to be seen: a click on one goes
+// back, as beside the screen anywhere.
+fun testAClickBesideAScreenGoesBack() {
+  everywhere(fun(played, name) {
+    var parts = for y in range(layout.FRAME.rows) { covered(y) };
+    screens.show([mode = "log", page = 0]);
+    screens.draw(0, nil);
+    var clicked = 0;
+    for y, row in parts {
+      for one in row {
+        if widgets.areaAt(one[0], y) != nil { continue; }
+        screens.show([mode = "log", page = 0]);
+        screens.click(one[0], y, "left");
+        assert(screens.front() == nil and #played->place()->take() == 0, "%(name): a click on %(one[0]), %(y) leaves %(screens.front())");
+        clicked += 1;
+      }
+    }
+    assert(clicked > 5, "%(name): the screen is over all parts");
+  });
+}
+
+// A cursor on the level comes out from under the parts, wherever it is.
+fun testTheCursorIsSeen() {
+  everywhere(fun(played, name) {
+    var world = played->now();
+    for at in [[0, world.height - 1], [world.width - 1, world.height - 1]] {
+      fun seen() {
+        var shows = views.now().shown(world, at[0], at[1]);
+        return shows != nil and widgets.areaAt(shows[0], shows[1]) == nil;
+      }
+      screens.show(pointing.look(played, at[0], at[1]));
+      for i in range(world.width) { if not seen() { screens.draw(0, nil); } }
+      assert(seen(), "%(name): the cursor on %(at) is not");
+    }
+    screens.show(nil);
+  });
+}
+
+// A move that is learned stands apart from the commands, which stay where
+// they are.
+fun testAMoveMovesNoCommand() {
+  everywhere(fun(played, name) {
+    var hero = played.game.hero;
+    // Where the button of each command is, and those of the moves.
+    fun buttons(learned) {
+      hero.moves = learned;
+      hero.slots = learned;
+      played.game.loop.acts += 1;
+      screens.draw(0, nil);
+      var out = [commands = [], moves = []];
+      for one in widgets.targets() {
+        if one.key->find(widgets.DO) == 0 { out[if one.key->find("%(widgets.DO)move") == 0 and one.key != "%(widgets.DO)moves" { "moves" } else { "commands" }]->push("%(one.key) at %(one.x), %(one.top)"); }
+      }
+      return out;
+    }
+    var none = buttons([]);
+    assert(#none.moves == 0 and #none.commands > 5, "%(name): with no moves, %(none)");
+    for learned in [["howl"], ["howl", "lunge"]] {
+      var some = buttons(learned);
+      assert(#some.moves == #learned and some.commands->join() == none.commands->join(), "%(name): %(none) come to %(some)");
+    }
+    buttons([]);
+  });
+}
+
+// All the commands of a game watched again are seen, none under the row that
+// says how far it is.
+fun testTheCommandsOfAReplayAreSeen() {
+  everywhere(fun(played, name) {
+    if not played->state().watching { played->watchReplay(); }
+    screens.draw(0, nil);
+    var seen = for one in widgets.targets() { one.key };
+    for command in side.replayCommands()[0] { assert(command[1] in seen, "%(name): %(command[0]) is not"); }
+  });
+}
