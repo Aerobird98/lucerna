@@ -77,6 +77,11 @@ In the others a part takes no more of it than its lines, on a black ground that 
 A press on that ground is the part's, and beside it the map's (`under` in `play/screens.nox`).
 `side_test.nox` holds the parts to this.
 
+The commands are those of what is being done, always in the same place.
+Whoever aims has other ones there, and so has the end of a game (`commands` in `SCREENS`).
+So what there is to choose takes nothing more of the map.
+Only what is told of a cell looked at does, if its place is too small for all the words (`told`).
+
 No size of a layout is set by hand.
 A part says the fewest rows it looks right in and the most it has use for (`needs`).
 The map says the fewest cells it is worth showing in.

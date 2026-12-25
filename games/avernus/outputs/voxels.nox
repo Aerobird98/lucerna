@@ -56,11 +56,9 @@ fun nearer(by) { settings.set("zoom", math.max(1, math.min(most, pixels() + by))
 // with the hero as it steps.
 fun centre(world) {
   var at = eye.at(world);
-  if not eye.away(world) {
-    var hero = poses.stands([kind = "hero", x = at.x, y = at.y]);
-    at = [x = hero[0], y = hero[1]];
-  }
-  return [x = math.max(0, math.min(world.width - 1, at.x)), y = math.max(0, math.min(world.height - 1, at.y))];
+  if eye.away(world) { return at; }
+  var hero = poses.stands([kind = "hero", x = at.x, y = at.y]);
+  return [x = hero[0], y = hero[1]];
 }
 // The place as far from another as so many cells of the grid are, or parts of
 // them: the level lies aslant in it.

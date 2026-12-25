@@ -4,6 +4,16 @@ What changed in Avernus in each version of Lucerna, newest first.
 The game has the engine's version ([CONTRIBUTING.md](../../CONTRIBUTING.md#version-numbers)).
 What changed up to 0.199.0 is in [Lucerna's changelog](../../CHANGELOG.md).
 
+## 0.216.0 (2026-12-25)
+
+- The end of a game is told in the middle of the map, which goes on around it.
+- What to do after it stands in the place of the commands: again, replay, title.
+- The deeds and all the numbers are reached from the title, no more from the end of a game.
+- Whoever aims or looks around with the keys has those choices in the place of the commands too, and no box over the map.
+- What is looked at is told to the last word where descriptions always stand, if need be on some more of the map.
+- A game watched again ends on the same screen, and the commands of the replay stay in reach.
+- The level can be moved as far in the tile view as in voxels, until its edge is in the middle.
+
 ## 0.215.0 (2026-12-25)
 
 - The map goes from wall to wall in every layout and both views: the parts around it take no more of it than what is written in them.

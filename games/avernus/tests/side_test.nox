@@ -1,7 +1,10 @@
 // The parts around the map (side.nox) on grids of many sizes: the map goes on
 // under them, and they take no more of it than what is written in them.
 import screen;
+import core.level;
+import core.monsters;
 import core.stats;
+import core.texts;
 import outputs.layout;
 import outputs.settings;
 import outputs.side;
@@ -21,17 +24,20 @@ def GRIDS = [
 ];
 
 // Does something with a game in both views on each of them, once it is drawn.
-// All of its level is known, and the hero is about the middle of it.
+// All of its level is known, the hero is about the middle of it, and there are
+// monsters beside it with more on them than a row has room for.
 fun everywhere(act) {
   var played = session.Session();
   played->begin(7);
-  var level = played.game.level;
+  var place = played.game.level;
   var hero = played.game.hero;
-  level->reveal();
-  var middle = level.width \ 2;
-  for x in range(middle, level.width) { if hero.x < middle and level->passable(x, level.height \ 2) { hero.x = x; } }
-  hero.y = level.height \ 2;
-  stats.afflict(hero, "poisoned", 20);
+  place->reveal();
+  var middle = place.width \ 2;
+  for x in range(middle, place.width) { if hero.x < middle and place->passable(x, place.height \ 2) { hero.x = x; } }
+  hero.y = place.height \ 2;
+  var beside = for step in level.STEPS { if place->passable(hero.x + step[0], hero.y + step[1]) { step } };
+  for step in beside[:3] { played.game->add(monsters.Monster(monsters.BREEDS.goblin, hero.x + step[0], hero.y + step[1])); }
+  for one in [hero] .. played.game.monsters { for condition in ["poisoned", "slowed", "darkened"] { stats.afflict(one, condition, 20); } }
   played.game->look();
   played.game.loop.acts += 1;
   screens.begin(played, sights.Sights(played->place()), [=], false);
@@ -143,7 +149,7 @@ fun testAClickBesideAScreenGoesBack() {
 fun testTheCursorIsSeen() {
   everywhere(fun(played, name) {
     var world = played->now();
-    for at in [[0, world.height - 1], [world.width - 1, world.height - 1]] {
+    for at in [[0, 0], [world.width - 1, 0], [0, world.height - 1], [world.width - 1, world.height - 1]] {
       fun seen() {
         var shows = views.now().shown(world, at[0], at[1]);
         return shows != nil and widgets.areaAt(shows[0], shows[1]) == nil;
@@ -161,7 +167,8 @@ fun testTheCursorIsSeen() {
 fun testAMoveMovesNoCommand() {
   everywhere(fun(played, name) {
     var hero = played.game.hero;
-    // Where the button of each command is, and those of the moves.
+    // Where the button of each command is, and those of the moves. (A move can
+    // take the row of a monster in sight, whose sheet is no command.)
     fun buttons(learned) {
       hero.moves = learned;
       hero.slots = learned;
@@ -169,7 +176,8 @@ fun testAMoveMovesNoCommand() {
       screens.draw(0, nil);
       var out = [commands = [], moves = []];
       for one in widgets.targets() {
-        if one.key->find(widgets.DO) == 0 { out[if one.key->find("%(widgets.DO)move") == 0 and one.key != "%(widgets.DO)moves" { "moves" } else { "commands" }]->push("%(one.key) at %(one.x), %(one.top)"); }
+        if one.key->find(widgets.DO) != 0 or one.key->find("%(widgets.DO)sheet") == 0 { continue; }
+        out[if one.key->find("%(widgets.DO)move") == 0 and one.key != "%(widgets.DO)moves" { "moves" } else { "commands" }]->push("%(one.key) at %(one.x), %(one.top)");
       }
       return out;
     }
@@ -180,6 +188,50 @@ fun testAMoveMovesNoCommand() {
       assert(#some.moves == #learned and some.commands->join() == none.commands->join(), "%(name): %(none) come to %(some)");
     }
     buttons([]);
+  });
+}
+
+// Whoever is looked at is told of to the last word, among others in sight.
+fun testWhatIsLookedAtIsToldWhole() {
+  everywhere(fun(played, name) {
+    var at = played.game.monsters[-1];
+    screens.show(pointing.look(played, at.x, at.y));
+    screens.draw(0, nil);
+    var seen = (for y in range(layout.FRAME.rows) { (for x in range(layout.FRAME.cols) { screen.get(x, y) or " " })->join() })->join(" ");
+    var missing = for word in texts.say(played->describe(at.x, at.y))->split(" ") { if seen->find(word) == nil { word } };
+    assert(#missing == 0, "%(name): not told are %(missing)");
+    screens.show(nil);
+  });
+}
+
+// The commands are those of what is being done, in one place: whoever aims has
+// three there, and so has the end of a game. All else around the map stays, and
+// what is said of the end leaves the map a third of the grid at least.
+fun testTheCommandsAreThoseOfWhatIsDone() {
+  everywhere(fun(played, name) {
+    // Shows these, and gives what else is there.
+    var beside = fun(commands) {
+      screens.draw(0, nil);
+      var keys = for one in widgets.targets() { one.key };
+      for key in commands { assert(key in keys, "%(name): %(key) is not in sight"); }
+      return for key in keys { if not (key in commands) { key } };
+    };
+    screens.show(pointing.look(played, played.game.hero.x, played.game.hero.y));
+    var around = beside(["do:confirm", "do:next", "do:back"]);
+    assert("do:sheet" in around and "do:messages" in around and not ("do:auto" in around), "%(name): beside the aiming there are %(around)");
+    screens.show(nil);
+    played.game.over = true;
+    played.game.deeds = ["halfway", "trollslayer", "fireworks", "gardener", "locksmith"];
+    played.game.loop.acts += 1;
+    screens.settle();
+    var left = beside(["n", "r", "t"]);
+    assert(left->join() == around->join(), "%(name): beside the end there are %(left), not %(around)");
+    var free = 0;
+    for y in range(layout.FRAME.rows) { for x in range(layout.FRAME.cols) { if widgets.areaAt(x, y) == nil { free += 1; } } }
+    assert(3 * free > layout.FRAME.rows * layout.FRAME.cols, "%(name): %(free) cells of the map are seen at the end");
+    played.game.over = false;
+    played.game.loop.acts += 1;
+    screens.show(nil);
   });
 }
 
