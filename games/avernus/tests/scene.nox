@@ -43,7 +43,26 @@ fun put(game, breed, x, y, asleep = false) {
   return one;
 }
 
+// The hero rests for so many turns.
+fun rests(game, turns) {
+  for i in range(turns) {
+    assert(game->obey("rest", []), "the hero may not rest");
+    game->step(10, true);
+  }
+}
+
+// How many steps one goes while the hero rests for so many turns.
+fun went(game, one, turns) {
+  var steps = 0;
+  for i in range(turns) {
+    var was = [one.x, one.y];
+    rests(game, 1);
+    steps += rl.steps(one.x, one.y, was[0], was[1]);
+  }
+  return steps;
+}
+
 // What the log says, by the keys of its texts.
 fun said(game) { return for line in game.log.lines { line.line.key }; }
 
-return [clear = clear, ground = ground, alone = alone, put = put, said = said];
+return [clear = clear, ground = ground, alone = alone, put = put, rests = rests, went = went, said = said];

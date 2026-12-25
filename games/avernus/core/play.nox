@@ -41,7 +41,7 @@ def FAMILIAR = rules.combat.familiar;       // Turns of use until a weapon or ar
 def THROW_RANGE = rules.combat.throwRange;  // How far, in steps, an item flies,
 def FLIGHT = rules.pace.flight;             // and how many seconds each step takes.
 def STEP_TIME = rules.pace.step;            // Seconds between two steps of the autopilot.
-def VERSION = "0.223.0";                    // A game saved by another version is not
+def VERSION = "0.225.0";                    // A game saved by another version is not
 // played again: the same actions may not do the
 // same there.
 def SAVE_EVERY = rules.pace.saveEvery;  // Actions between two saves, besides on quitting.
@@ -100,9 +100,13 @@ def KNOWN = known();
 // a storm), not what it gives whoever drinks it (Game.release).
 fun holds(item) { return item.kind.category == "potion" and (item.kind.gas != nil or item.kind.fire != nil or item.kind.shocks == true); }
 
+// What a cell between an actor and one it cannot get to weighs, in steps: more
+// than any way round.
+def FAR = 1000;
+
 // How an actor goes, a name that all share for whom a step costs the same
 // (Level.costOf): one way worked out serves them all.
-fun gait(actor) { return "%(actor->way()) %(actor.breed.barred == true)"; }
+fun gait(actor) { return "%(actor->way()) %(actor.breed.barred) %(actor.breed.deep)"; }
 
 // What every game does itself with what happens in it, in this order:
 // the count of it is kept, a wound leaves its blood, and the deeds look
@@ -673,13 +677,17 @@ class Game {
 
   // A small noise at a cell, of a thing thrown there: it wakes no one, but
   // a pack within reach that hunts no one goes to look what it was, as
-  // little on its guard as before.
+  // little on its guard as before, if it can get there.
   fun lure(self, actor, cell) {
     for monster in self->foes() {
       if monster == actor or monster->state() != "wandering" or rl.steps(cell[0], cell[1], monster.x, monster.y) > rules.senses.clatter { continue; }
       var leader = monster->leader();
       if leader.goal == cell { continue; }
       leader.goal = cell;
+      if self->waypoint(leader, leader)->get(leader.x, leader.y) == math.inf {
+        leader.goal = nil;
+        continue;
+      }
       if senses.sees(self, monster) { self->say("message.lured", [monster = monster->named()]); }
     }
   }
@@ -1150,6 +1158,7 @@ class Game {
     actor.pack = [actor];
     actor.target = nil;
     actor.goal = nil;
+    actor.errand = nil;
     if self.level.depth < DEPTHS { self.exiles->push([self.level.depth + 1, actor]); }
   }
 
@@ -1298,11 +1307,18 @@ class Game {
   }
 
   // The way to the hero from everywhere, for an actor and all that go as
-  // it does (Level.costOf), made again only when the hero moves or a door
-  // opens.
+  // it does (Level.costAfter), made again only when the hero moves or a door
+  // opens. To one that swims or floats where they do not go, it ends as near as
+  // they get.
   fun toHero(self, actor) {
     var from = for hero in self.heroes { if hero->alive() { [hero.x, hero.y] } };
-    return self.ways->get("to %(gait(actor))", "%(from),%(self.level.version)", fun() { return rl.dijkstra(self.level->costOf(actor), from); });
+    return self.ways->get("to %(gait(actor))", "%(from),%(self.level.version)", fun() {
+      var cost = self.level->costAfter(actor);
+      for at in from { if cost->get(at[0], at[1]) > 0 { return rl.dijkstra(cost, from); } }
+      var ways = rl.dijkstra(cost, rl.dijkstra(self.level.flown, from)->times(FAR));
+      for at in from { ways->set(at[0], at[1], 0); }
+      return ways;
+    });
   }
 
   // An actor is in deep water after a step. Now and then the water takes
@@ -1637,12 +1653,12 @@ class Game {
         }
       }
     }
-    senses.smell(self);
     // Brogue's passive search: a secret door next to the hero may show.
     self->search(rules.senses.glance.radius, rules.senses.glance.chance);
     self->dream();
     self.log->age();
     self->look();
+    senses.smell(self);
   }
 
   // While the hero hallucinates, every monster seems another breed at

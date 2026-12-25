@@ -494,12 +494,25 @@ class Level {
     return priced(self.knownCost, safe, 1);
   }
 
-  // What a step costs an actor, by the way it goes (Actor.way): through a
-  // shut door there is none for one it bars.
+  // Whether an actor steps onto a cell of itself.
+  fun enters(self, actor, x, y) { return self->open(x, y, actor->way()) and keeps(actor.breed, self->tile(x, y)) == nil; }
+
+  // What a step costs an actor, by the way it goes (Actor.way): there is none
+  // to where its breed keeps from (see keeps).
   fun costOf(self, actor) {
+    if actor.breed.deep { return self->sunk(); }
     var way = actor->way();
     var cost = if way == "float" { self.flown } else if way == "swim" { self.swum } else { self.cost };
     return if actor.breed.barred { self->doorless(cost) } else { cost };
+  }
+  // The same after someone: one of deep water goes as if it came ashore too, and
+  // so lurks where the way over land leads on.
+  fun costAfter(self, actor) { return if actor.breed.deep { self.swum } else { self->costOf(actor) }; }
+  // What it costs one that keeps to deep water: nothing else is open to it.
+  fun sunk(self) {
+    var own = rl.field(self.width, self.height);
+    own->fill(1, self.tiles, DEEP);
+    return own;
   }
   // A cost with no way through a shut door: a copy.
   fun doorless(self, cost) {

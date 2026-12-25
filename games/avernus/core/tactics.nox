@@ -46,10 +46,9 @@ fun downhill(game, actor, distances, enemy) {
       value += 0.5;
     }
     if value == nil or value >= best { continue; }
-    // (An enemy in deep water is within reach from the shore.)
-    var by = if other != nil and way == "walk" { "swim" } else { way };
-    if not map->open(x, y, by) or not map->clear(actor.x, actor.y, x, y, by) { continue; }
-    if other == nil and level.keeps(actor.breed, map->tile(x, y)) != nil { continue; }
+    // (A blow lands whatever the other stands on or hangs over: actions.Walk.)
+    if other == nil and not map->enters(actor, x, y) { continue; }
+    if not map->clear(actor.x, actor.y, x, y, if other != nil { "float" } else { way }) { continue; }
     best = value;
     step = at;
   }
@@ -197,4 +196,4 @@ fun attack(game, actor, enemy, toEnemy, friends, dice) {
   return actions.Rest();
 }
 
-return [next = next, downhill = downhill, safety = safety, outrun = outrun, tinder = tinder, openAround = openAround, stand = stand, slip = slip, shoot = shoot, reaches = reaches, attack = attack, ashore = ashore];
+return [next = next, downhill = downhill, stepOn = stepOn, safety = safety, outrun = outrun, tinder = tinder, openAround = openAround, stand = stand, slip = slip, shoot = shoot, reaches = reaches, attack = attack, ashore = ashore];

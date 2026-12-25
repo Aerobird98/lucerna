@@ -1,10 +1,12 @@
 // Who lives in deep water: what keeps to it, how a pack swims together,
-// what blood in it calls, and the fish, which fight no one.
+// what blood in it calls, and the fish, which fight no one; and those who
+// cannot go in.
 import core.senses;
 import core.level;
 import core.monsters;
 import core.play;
 import core.rules;
+import core.stats;
 import core.terrain;
 import tests.scene;
 import rl;
@@ -31,12 +33,6 @@ fun pond() {
   game->look();
   return game;
 }
-fun rests(game, turns) {
-  for i in range(turns) {
-    assert(game->obey("rest", []), "the hero may not rest");
-    game->step(10, true);
-  }
-}
 fun wet(game, one) { return game.level->tile(one.x, one.y) == level.DEEP; }
 fun apart(one, other) { return rl.steps(one.x, one.y, other.x, other.y); }
 fun said(game, key) { return #(for one in scene.said(game) { if one == key { one } }); }
@@ -47,16 +43,47 @@ fun said(game, key) { return #(for one in scene.said(game) { if one == key { one
 fun testFishKeepAwayFromWhoeverComesNear() {
   var game = pond();
   var fish = scene.put(game, "fish", 8, 8);
-  rests(game, 5);
+  scene.rests(game, 5);
   assert(fish.x == 8 and fish.y == 8 and fish->state() == "wandering", "it left its place for no one: %(fish.x),%(fish.y) %(fish->state())");
   var eel = scene.put(game, "eel", 7, 8);
   eel.submerged = true;
   eel.breed = clone(eel.breed);
   eel.breed.speed = 1;
-  rests(game, 1);
+  scene.rests(game, 1);
   assert(fish->state() == "fleeing" and said(game, "message.scared") == 1, "%(fish->state()): %(scene.said(game))");
-  rests(game, 3);
+  scene.rests(game, 3);
   assert(apart(fish, eel) > monsters.BREEDS.fish.sight and wet(game, fish), "it is %(apart(fish, eel)) steps away");
+}
+
+// From one on the shore they swim off, though the land behind it would lead
+// farther away.
+fun testFishFleeByTheWaterAlone() {
+  var game = pond();
+  var map = game.level;
+  var hero = game.hero;
+  for x in range(SIZE + 3, map.width - 1) { map->setTile(x, hero.y, level.FLOOR); }
+  hero.x = SIZE + 2;
+  game->look();
+  var fish = scene.put(game, "fish", SIZE, hero.y);
+  scene.rests(game, 6);
+  assert(not senses.beholds(game, fish, hero), "it is %(apart(fish, hero)) steps away");
+}
+
+// One of deep water goes about its own: it picks no place in another, and
+// looks what fell into it, not what fell on dry land.
+fun testAnEelGoesAboutItsOwnWater() {
+  var game = pond();
+  var map = game.level;
+  for at in level.around(SIZE + 8, 8, 2) { map->setTile(at[0], at[1], level.DEEP); }
+  var eel = scene.put(game, "eel", SIZE + 8, 8);
+  var went = scene.went(game, eel, 60);
+  assert(went > 40, "it went %(went) steps in 60 turns");
+  map->setTile(SIZE + 5, 8, level.FLOOR);
+  for x, lured in [(SIZE + 5) = false, (SIZE + 6) = true] {
+    eel.goal = nil;
+    game->lure(game.hero, [x, 8]);
+    assert((eel.goal != nil) == lured, "it goes to look at %(x): %(eel.goal)");
+  }
 }
 
 // The hero sees fish, and is told of them, but they are no reason to
@@ -96,7 +123,7 @@ fun testPiranhasHuntTogetherInTheWater() {
   var far = 0;
   var all = 0;
   for i in range(200) {
-    rests(game, 1);
+    scene.rests(game, 1);
     for one in pack {
       assert(wet(game, one), "one is on the shore");
       far = math.max(far, apart(one, pack[0]));
@@ -110,8 +137,52 @@ fun testPiranhasHuntTogetherInTheWater() {
   game->watch();
   assert(game->menace() == nil, "those out of reach stop the hero");
   var hp = game.hero.hp;
-  rests(game, 12);
+  scene.rests(game, 12);
   assert(game.hero.hp < hp and #(for one in pack { if apart(one, game.hero) <= 2 { one } }) > 1, "they are at %(for one in pack { [one.x, one.y] })");
+}
+
+// Who floats goes on over the water as over the floor, straight across to the
+// hero.
+fun testWhoFloatsGoesStraightAcross() {
+  for breed in ["bat", "bloat"] {
+    var game = pond();
+    var one = scene.put(game, breed, SIZE + 2, game.hero.y);
+    one.sight = 2 * SIZE;
+    one.darkvision = 2 * SIZE;
+    var near = SIZE;
+    for i in range(30) {
+      scene.rests(game, 1);
+      near = math.min(near, apart(one, game.hero));
+    }
+    assert(near == 1, "the %(breed) came no nearer than %(near) steps");
+  }
+}
+
+// One that cannot go where the hero is comes to the edge and strikes from
+// there: at a swimmer, at one that floats over a chasm. Where a way leads
+// round, it takes that.
+fun testThoseWhoCannotFollowWaitAtTheEdge() {
+  for tile, x in [(level.DEEP) = 2, (level.CHASM) = 2, (level.FLOOR) = 1] {
+    var game = pond();
+    var hero = game.hero;
+    if tile == level.CHASM {
+      for at in game.level.tiles->cells(level.DEEP) { game.level->setTile(at[0], at[1], level.CHASM); }
+      hero.conditions = [stats.Condition("floating", 100)];
+    }
+    hero.x = x;
+    hero.hp = 1000;
+    hero.maxHp = 1000;
+    game->look();
+    var goblin = scene.put(game, "goblin", SIZE + 2, hero.y);
+    goblin.sight = 2 * SIZE;
+    goblin.darkvision = 2 * SIZE;
+    goblin->spot(game, hero.x, hero.y);
+    for i in range(60) {
+      scene.rests(game, 1);
+      assert(game.level->tile(goblin.x, goblin.y) == level.FLOOR, "it is in the %(level.TILES[game.level->tile(goblin.x, goblin.y)].key)");
+    }
+    assert(apart(goblin, hero) == 1 and hero.hp < 1000, "the hero on %(level.TILES[tile].key) has %(hero.hp) left, it is at %(goblin.x),%(goblin.y)");
+  }
 }
 
 // The hero's blood in the water calls what lives in it, and on dry land
@@ -148,4 +219,24 @@ fun testDeepWaterIsStocked() {
     }
   }
   assert(schools > 0 and hunters > 0, "%(schools) schools, %(hunters) hunters");
+}
+
+// A pack is put in one water: in none that is near, but apart from it.
+fun testAPackSharesItsWater() {
+  var game = pond();
+  for x in range(3, SIZE + 1, 2) {
+    for y in range(2, SIZE + 2) { game.level->setTile(x, y, level.FLOOR); }
+  }
+  game.level.depth = monsters.BREEDS.piranha.depth;
+  var mates = 0;
+  for i in range(20) {
+    game.monsters = [];
+    monsters.populate(game);
+    for one in game.monsters {
+      if not one.breed.deep or one == one.pack[0] { continue; }
+      mates += 1;
+      assert(one.x == one.pack[0].x, "one is at %(one.x),%(one.y), the first of its pack at %(one.pack[0].x),%(one.pack[0].y)");
+    }
+  }
+  assert(mates > 0, "no pack was put there");
 }

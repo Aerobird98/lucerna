@@ -77,15 +77,15 @@ fun noise(game, hero) {
   return math.max(1, math.round(noise * hero.stealth));
 }
 
-// Leaves the hero's scent around it, as Brogue does: the fresher and the
-// nearer the hero, the lower.
+// Leaves the hero's scent around it, as Brogue does: not behind a wall, and
+// the fresher and the nearer the hero, the lower.
 fun smell(game) {
   var hero = game.hero;
   var map = game.level;
   var reach = rules.senses.scent;
   for at in level.around(hero.x, hero.y, reach) {
     var fresh = rl.steps(hero.x, hero.y, at[0], at[1]) - game.rounds * rules.senses.scentAge;
-    if map->passable(at[0], at[1]) and map.scent->get(at[0], at[1]) > fresh { map.scent->set(at[0], at[1], fresh); }
+    if game.view->get(at[0], at[1]) == 1 and map->passable(at[0], at[1]) and map.scent->get(at[0], at[1]) > fresh { map.scent->set(at[0], at[1], fresh); }
   }
 }
 

@@ -218,15 +218,15 @@ def FLEE_AT = rules.monsters.fleeAt;
 //   the hero: it sees the hero (the hero is lit, or within its
 //   darkvision, and within its sight), or hears the hero fight. Then it
 //   hunts the hero down a Dijkstra map while it sees the hero, and when
-//   it does not, follows
-//   the hero's scent, or goes to where it saw the hero last; with neither,
-//   it gives up and wanders again.
+//   it does not, goes to where it saw the hero last or up the hero's
+//   scent, whichever is fresher; where that ends, it gives up and wanders
+//   again.
 // - A monster that flees runs down a safety map: the map to the hero
 //   turned upside down and scanned again, so it runs for open space, not
 //   into a corner. It heals as it goes and comes back once well.
 // - A pack sticks together: while one of them flees, the others go to it,
 //   and when it is well again they come back all at once.
-// - Some carry items: they go for an item they see while they wander, and
+// - Some carry items: they go for what they saw while they wander, and
 //   throw a spare weapon or a potion they know does harm at the hero.
 //   They use them by the same rules as the autopilot
 //   (choices.choose), and by two of their own (choices.gamble): they try an
@@ -254,10 +254,11 @@ class Monster is stats.Actor {
   var fleeing = false;
   var away = false;     // Gone down to the next level (see Game.sink).
   var loot = false;     // It has stolen something, and runs with it.
-  var target;           // Where it saw the hero last, [x, y], or nil.
+  var target;           // Where it saw or smelt the hero last, [x, y], or nil.
   var pack = [];        // Its pack, itself included.
   var noticed = false;  // In the hero's sight at the last look.
   var goal;             // Where it wanders to, if it leads its pack.
+  var errand;           // Where it saw something to pick up, and goes for it.
   var guise;            // The breed it seems to be to a hero who sees
                         // things (a key of BREEDS), or nil.
 
@@ -361,9 +362,9 @@ class Monster is stats.Actor {
     // Who cannot move stands: paralysed, or loaded beyond its strength.
     if stats.held(self) or items.immobile(self) { return actions.Rest(); }
     if self.asleep { return self->doze(game, hero); }
-    // Hurled into deep water, one that does not swim only makes for the
+    // Hurled into deep water, one that goes on foot only makes for the
     // shore.
-    if not self->swims() and game.level->tile(self.x, self.y) == level.DEEP {
+    if self->way() == "walk" and game.level->tile(self.x, self.y) == level.DEEP {
       var shore = tactics.ashore(game, self);
       return shore or actions.Rest();
     }
@@ -424,8 +425,8 @@ class Monster is stats.Actor {
       var known = for other in others { if other->heroic() or senses.sees(game, other) { other } };
       if #known == 0 and senses.sees(game, self) { game->say("message.scared", [monster = self->named()]); }
     }
-    var cost = game.level->costOf(self);
-    return tactics.downhill(game, self, tactics.safety(cost, rl.dijkstra(cost, for other in others { [other.x, other.y] })), nil) or actions.Rest();
+    var ways = rl.dijkstra(game.level->costAfter(self), for other in others { [other.x, other.y] });
+    return tactics.downhill(game, self, tactics.safety(game.level->costOf(self), ways), nil) or actions.Rest();
   }
 
   // Asleep: the noise the hero makes near may wake it and its pack.
@@ -462,8 +463,8 @@ class Monster is stats.Actor {
     return self;
   }
 
-  // Hunting: it fights the hero it sees, and follows one it does not,
-  // by scent and then to where it saw it last.
+  // Hunting: it fights the hero it sees; one it does not, it looks for where
+  // it saw it last, and goes by the scent wherever that is fresher.
   fun hunt(self, game, hero, sees) {
     // One that keeps its distance steps back now and then from an enemy
     // nearer than that, while it has something to shoot.
@@ -475,58 +476,65 @@ class Monster is stats.Actor {
       if back != nil { return back; }
     }
     if sees { return tactics.attack(game, self, hero, toHero, self.pack, game.dice); }
-    // Out of sight: up the hero's scent, the freshest neighbour first.
-    var trail = tactics.downhill(game, self, game.level.scent, hero);
-    if trail != nil { return trail; }
-    if self.target[0] != self.x or self.target[1] != self.y {
-      var path = rl.path(game.level->costOf(self), self.x, self.y, self.target[0], self.target[1]);
-      // (One of deep water goes as far as the shore.)
-      if path == nil or #path == 0 or level.keeps(self.breed, game.level->tile(path[0][0], path[0][1])) != nil { self.target = nil; }
-      var next = tactics.next(game, path);
-      return if self.target != nil and next != nil { self->toward(next[0], next[1]) } else { actions.Rest() };
+    // Out of sight: to where it knew the hero to be last, or up its scent, the
+    // freshest neighbour first, if that is fresher or no way leads there.
+    var scent = game.level.scent;
+    var trail = tactics.downhill(game, self, scent, hero);
+    if trail == nil or scent->get(self.x + trail.dx, self.y + trail.dy) >= scent->get(self.target[0], self.target[1]) {
+      var path = rl.path(game.level->costAfter(self), self.x, self.y, self.target[0], self.target[1]);
+      if path != nil and #path > 0 and game.level->enters(self, path[0][0], path[0][1]) {
+        var next = tactics.next(game, path);
+        return if next != nil { self->toward(next[0], next[1]) } else { actions.Rest() };
+      }
     }
-    // Lost the hero: back to wandering.
-    self.target = nil;
-    return self->wander(game);
+    // With neither it has lost the hero, and goes back to wandering.
+    self.target = if trail != nil { [self.x + trail.dx, self.y + trail.dy] } else { nil };
+    return trail or self->wander(game);
   }
 
-  // An item in sight to go and pick up, for those that carry: the nearest
-  // that does not burden it; or a chest that is nearer.
+  // For those that carry: a step to the nearest thing it saw that it would pick
+  // up (an item that does not burden it, or a chest), whether it still sees it
+  // or not, until it is there. nil if there is nothing, or no way.
   fun seek(self, game) {
     if not self.breed.carries { return nil; }
-    var best = level.closest(self, game.items, SIGHT, fun(item) {
-      return not items.burdens(self, item) and game.level->tile(item.x, item.y) != level.ALTAR and senses.seesCell(game, self, item.x, item.y);
-    });
-    var far = if best == nil { SIGHT + 1 } else { rl.steps(self.x, self.y, best.x, best.y) };
-    // A chest in sight is as good: it goes up to it and opens it.
-    for chest in game.level.tiles->cells(level.CHEST) {
-      var d = rl.steps(self.x, self.y, chest[0], chest[1]);
-      if d >= far or not senses.seesCell(game, self, chest[0], chest[1]) { continue; }
-      var way = tactics.next(game, rl.path(level.priced(game.level.cost, [chest], 1), self.x, self.y, chest[0], chest[1]));
-      if way != nil { return self->toward(way[0], way[1]); }
+    var map = game.level;
+    var chests = map.tiles->cells(level.CHEST);
+    if self->there(self.errand) {
+      var best = level.closest(self, game.items .. for at in chests { [x = at[0], y = at[1]] }, SIGHT, fun(one) {
+        var tile = map->tile(one.x, one.y);
+        var fits = tile == level.CHEST or (tile != level.ALTAR and map->passable(one.x, one.y) and not items.burdens(self, one));
+        return fits and game->actorAt(one.x, one.y) == nil and senses.seesCell(game, self, one.x, one.y);
+      });
+      self.errand = if best != nil { [best.x, best.y] } else { nil };
     }
-    if best == nil { return nil; }
-    var path = rl.path(game.level.cost, self.x, self.y, best.x, best.y);
-    var next = tactics.next(game, path);
-    return if next != nil { self->toward(next[0], next[1]) } else { nil };
+    if self.errand == nil { return nil; }
+    var step = tactics.stepOn(game, self, level.priced(map.cost, chests, 1), self.errand);
+    if step == nil { self.errand = nil; }
+    return step;
   }
 
-  // Goes with its pack towards the middle of a room, or a cell of deep
-  // water, picked by the first of the pack; there, the first picks another.
-  // An item in sight comes first.
+  // Whether it is where it was to go, or was to go nowhere.
+  fun there(self, place) { return place == nil or (self.x == place[0] and self.y == place[1]); }
+
+  // Somewhere to wander to: any plain cell that it can get to, or nil.
+  fun somewhere(self, game) {
+    var cost = game.level->costOf(self);
+    var ways = rl.dijkstra(cost, [[self.x, self.y]]);
+    var cells = for cell in cost->cells(1) { if ways->get(cell[0], cell[1]) < math.inf { cell } };
+    return if #cells == 0 { nil } else { game.dice->pick(cells) };
+  }
+
+  // Goes with its pack to where the first of the pack picked; there, the first
+  // picks another place. An item in sight comes first.
   fun wander(self, game) {
     var fetch = self->seek(game);
     if fetch != nil { return fetch; }
     var leader = self->leader();
-    var map = game.level;
-    if leader.goal == nil or (leader == self and self.x == leader.goal[0] and self.y == leader.goal[1]) {
-      leader.goal = if self.breed.deep { game.dice->pick(map.tiles->cells(level.DEEP)) } else { level.middle(game.dice->pick(map.rooms)) };
-    }
-    var goal = leader.goal;
+    if leader->there(leader.goal) { leader.goal = leader->somewhere(game); }
+    if leader.goal == nil { return actions.Rest(); }
     // The rest of the pack keeps near the first.
-    if leader != self and math.abs(self.x - leader.x) <= rules.monsters.regroup.near and math.abs(self.y - leader.y) <= rules.monsters.regroup.near and leader.goal == goal and game.dice->chance(rules.monsters.regroup.chance) {
-      return actions.Rest();
-    }
+    var regroup = rules.monsters.regroup;
+    if leader != self and rl.steps(self.x, self.y, leader.x, leader.y) <= regroup.near and game.dice->chance(regroup.chance) { return actions.Rest(); }
     var step = tactics.downhill(game, self, game->waypoint(leader, self), game->foe(self));
     if step == nil and leader == self { leader.goal = nil; }
     return step or actions.Rest();
@@ -599,10 +607,10 @@ fun spawn(game, breed, cells, asleep, size = nil) {
 }
 
 // Puts a pack of a breed of deep water in it (`deep`, its cells), about
-// one place there.
+// one place there, by the ways through the water.
 fun stock(game, breed, deep) {
-  var heart = game.dice->pick(deep);
-  spawn(game, breed, for at in deep { if rl.steps(heart[0], heart[1], at[0], at[1]) <= rules.levels.shoal { at } }, false);
+  var ways = rl.dijkstra(game.level->sunk(), [game.dice->pick(deep)]);
+  spawn(game, breed, for at in deep { if ways->get(at[0], at[1]) <= rules.levels.shoal { at } }, false);
 }
 
 // Monsters for a level: a group for every few rooms, more the deeper,

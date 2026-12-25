@@ -83,6 +83,15 @@ fun testAShutDoorKeepsABeastOut() {
   }
 }
 
+// Shut in, it goes about where it is.
+fun testABeastGoesAboutItsOwnRoom() {
+  var made = rooms();
+  var game = made.game;
+  var rat = scene.put(game, "rat", made.x + 3, made.y);
+  var went = scene.went(game, rat, 60);
+  assert(went > 40 and rat.x > made.x and rat->state() == "wandering", "it went %(went) steps in 60 turns, %(rat->state()) at %(rat.x)");
+}
+
 fun testAThingInADoorwayHoldsItOpen() {
   var made = rooms();
   var game = made.game;
