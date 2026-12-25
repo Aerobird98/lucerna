@@ -388,9 +388,12 @@ std::uint32_t Painter::shown(const Dot &dot, const Placed &thing, const Shade *s
         g = std::min(255, (60 + bright) * 96 / 128);
         b = std::min(255, (60 + bright) * 190 / 128);
     } else if (thing.look == Look::kMemory) {
-        // One cold grey, and what is near alike is the same.
+        // Cold and dim, and what is near alike is as bright. A third of its
+        // own hue is left, so that grass, water and stone are told apart.
         int step = std::min(bright, 200) / 16 * 16 * 3 / 4 + std::min(bright, 200) / 4;
-        toned(9 + step * 98 / 256, 10 + step * 104 / 256, 16 + step * 128 / 256, kFaces);
+        auto hue = [&](int own) { return (own - bright) / 3; };
+        toned(std::max(0, 9 + step * 98 / 256 + hue(dot.r)), std::max(0, 10 + step * 104 / 256 + hue(dot.g)),
+              std::max(0, 16 + step * 128 / 256 + hue(dot.b)), kFaces);
     } else if (thing.look == Look::kStruck) {
         // Its forms are still told apart, its colours are not.
         int pale = 150 + bright / 3;

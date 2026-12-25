@@ -46,7 +46,7 @@ So one model lies in eight ways, and a floor made of a few shows no pattern.
 A model shows in one of these looks:
 
 - `"lit"`, the one it has if none is said: in the light that falls on it.
-- `"memory"`: grey, with no light on it, and still.
+- `"memory"`: cold and dim with a third of its hue, no light on it, and still.
 - `"felt"`: a figure of violet light, for what is known to be there and not seen.
 - `"struck"`: blazing pale in any light, for the moment something hits it.
 - A colour, `"#rrggbb"`: lit, and tinted in it, each part as bright as it is.

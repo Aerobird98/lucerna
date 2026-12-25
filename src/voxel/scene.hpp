@@ -18,8 +18,8 @@
 
 namespace lucerna {
 
-// How a thing shows: in the light that falls on it; as a memory, grey,
-// unlit and still; only felt, a figure of violet light; or struck, blazing
+// How a thing shows: in the light that falls on it; as a memory, cold,
+// dim and still; only felt, a figure of violet light; or struck, blazing
 // pale for a moment.
 enum class Look : std::uint8_t { kLit,
                                  kMemory,
