@@ -15,6 +15,7 @@
 #include <utility>
 #include <vector>
 
+#include "../core/crew.hpp"
 #include "scene.hpp"
 
 namespace lucerna {
@@ -71,7 +72,8 @@ class Painter {
         std::int8_t layer;  // how many blocks high, from the model's foot.
     };
     struct Sprite {
-        std::vector<Dot> dots;
+        std::vector<Dot> dots;   // Line by line, and
+        std::vector<int> lines;  // where in them each line begins, from `top` on, and the last one ends.
         // How many voxels of each block are solid.
         std::array<std::uint8_t, kLayers * kFlat> solid{};
         // The first and last column and row it has a dot in.
@@ -86,20 +88,34 @@ class Painter {
         std::uint64_t sum = 0;                                    // Of all of it: another for another light.
     };
 
+    // What stands in the scene, and what of that shows: how, and where from the
+    // first patch that does.
+    struct Standing {
+        const Placed *thing;
+        int frame;
+        Sprite *sprite;
+    };
+    struct Shown {
+        const Placed *thing;
+        const Sprite *sprite;
+        const Shade *shade;
+        const Color *mark;
+        int left, top;
+    };
+
     // The first of the blocks a thing stands on, as many from the level's
     // corner. What is beside its cell stands on those nearest to it.
     static std::pair<int, int> block(const Placed &thing);
-    const Sprite &sprite(const Scene &scene, const Placed &thing, int frame);
+    std::vector<Standing> standing(const Scene &scene, const std::vector<Placed> &panes);
     Sprite draw(const Model &model, int frame, int turn, const Model *stain, int stainTurn, bool stands) const;
     std::vector<Dot> raise(std::vector<Dot> &dots, int wide, int left, int above) const;
-    void shade(const Scene &scene);
+    void shade(const Scene &scene, const std::vector<Standing> &all);
     void follow(int width, int height, int left, int top);
     std::size_t patch(int column, int row) const;
     static std::uint32_t shown(const Dot &dot, const Placed &thing, const Shade *shade, const Color *mark);
-    void blit(const Sprite &sprite, const Placed &thing, const Shade *shade, const Color *mark, int left, int top);
+    void paintRow(int row, const std::vector<Shown> &shown);
+    void blit(const Shown &one, int from, int to, const std::uint8_t *stale, std::size_t canvas);
     void veil(std::size_t at, std::size_t wide);
-    template <typename Visit>
-    void eachRow(Visit visit) const;
 
     // The canvas: whole patches, on which the level goes round and round, so
     // that each patch of it has its own place there.
@@ -133,6 +149,8 @@ class Painter {
     std::vector<std::int32_t> depth_;
     std::vector<std::int32_t> veil_;
     std::vector<std::uint32_t> film_;
+
+    Crew crew_;  // Sprites are drawn and rows of patches painted by whoever is free.
 };
 
 }  // namespace lucerna

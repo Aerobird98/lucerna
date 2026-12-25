@@ -42,13 +42,14 @@ if(NOT MSVC)
     add_compile_options(-ffp-contract=off)
 endif()
 
-# The engine and Nox built with AddressSanitizer and UndefinedBehaviorSanitizer
-# (GCC, Clang): memory used wrongly and undefined behaviour stop the run where
-# they happen, named. Slower; for the checks of every change.
-option(LUCERNA_SANITIZE "Build with AddressSanitizer and UndefinedBehaviorSanitizer" OFF)
+# The engine and Nox built with sanitizers (GCC, Clang): address,undefined
+# names memory used wrongly and undefined behaviour where they happen, thread
+# names memory that two threads use at once. Slower; for the checks of every
+# change.
+set(LUCERNA_SANITIZE "" CACHE STRING "Sanitizers to build with: address,undefined or thread")
 if(LUCERNA_SANITIZE)
-    add_compile_options(-fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer)
-    add_link_options(-fsanitize=address,undefined)
+    add_compile_options(-fsanitize=${LUCERNA_SANITIZE} -fno-sanitize-recover=all -fno-omit-frame-pointer)
+    add_link_options(-fsanitize=${LUCERNA_SANITIZE})
 endif()
 
 # The fuzzers of tests/fuzz (Clang only): the engine and Nox built for
@@ -70,15 +71,18 @@ endif()
 add_subdirectory(extern/nox EXCLUDE_FROM_ALL)
 
 # The core: the grid and what goes with it. Knows nothing of SDL or Nox.
-add_library(lucerna_core STATIC src/core/core.cpp src/core/animation.cpp src/core/disk.cpp src/core/overdraw.cpp src/core/pad.cpp
-    src/core/pointer.cpp src/core/rng.cpp src/core/sight.cpp src/core/ways.cpp src/core/dungeon.cpp)
+find_package(Threads REQUIRED)
+add_library(lucerna_core STATIC src/core/core.cpp src/core/animation.cpp src/core/crew.cpp src/core/disk.cpp src/core/overdraw.cpp
+    src/core/pad.cpp src/core/pointer.cpp src/core/rng.cpp src/core/sight.cpp src/core/ways.cpp src/core/dungeon.cpp)
 target_include_directories(lucerna_core PUBLIC src)
+target_link_libraries(lucerna_core PUBLIC Threads::Threads)
 target_compile_options(lucerna_core PRIVATE ${LUCERNA_WARNINGS})
 
 # The voxel view: models of cubes, the scene they stand in and its picture.
 # Knows nothing of SDL or Nox.
 add_library(lucerna_voxel STATIC src/voxel/model.cpp src/voxel/scene.cpp src/voxel/painter.cpp)
 target_include_directories(lucerna_voxel PUBLIC src)
+target_link_libraries(lucerna_voxel PUBLIC lucerna_core)
 target_compile_options(lucerna_voxel PRIVATE ${LUCERNA_WARNINGS})
 
 # The scripts: a Nox VM and the modules the engine gives it, those written

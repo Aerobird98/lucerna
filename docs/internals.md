@@ -25,13 +25,16 @@ How a game's own tests are written and run is in [tools](tools.md#tests).
 
 ## Sanitizers, clang-tidy and fuzzing
 
-`cmake -B build-asan -DLUCERNA_SANITIZE=ON` (GCC or Clang) builds the engine and Nox with AddressSanitizer and UndefinedBehaviorSanitizer.
+`cmake -B build-asan -DLUCERNA_SANITIZE=address,undefined` (GCC or Clang) builds the engine and Nox with AddressSanitizer and UndefinedBehaviorSanitizer.
 Memory used wrongly (out of bounds, after it was freed, leaked) stops the run where it happens, with the C++ stack.
 So does undefined behaviour (an integer that overflows, a bad shift or cast).
 
 It runs about three times slower.
 The checks of every change run the tests and one of the monkey's seeds so.
 A proof of a crash (see [proofs](proofs.md)) played with such a build says what the crash was.
+
+The voxel view is painted by several threads (`src/core/crew.hpp`).
+With `-DLUCERNA_SANITIZE=thread`, ThreadSanitizer finds memory that two of them use at once; the checks run `lucerna_test` so.
 
 clang-tidy looks at the engine's C++ with the checks in `.clang-tidy`.
 They are bugs it can see without running, such as a use after a move, a suspicious comparison, or what the Clang static analyzer finds.
@@ -62,9 +65,11 @@ What it finds is fixed with a test beside the others.
 
 | Folder | What is in it |
 | --- | --- |
-| `src/core` | The grid, the pointer, the controller's keys, animation, and the algorithms of `rl`. No SDL and no Nox. |
-| `src/script` | The Nox VM and the modules it gives a game: `screen`, `rl`, `store`, `terminal`. |
+| `src/core` | The grid, the pointer, the controller's keys, animation, the threads that share work, and the algorithms of `rl`. No SDL and no Nox. |
+| `src/script` | The Nox VM and the modules it gives a game: `screen`, `rl`, `store`, `sound`, `voxel` and more. |
 | `src/app` | The program: the window, the frame loop, the font, the drawing and the sounds, with SDL3. |
+| `src/font` | Pixel fonts, sheets of tiles, and the one picture that all glyphs are drawn from. No SDL and no Nox. |
+| `src/voxel` | The voxel view: models of cubes, the scene they stand in, and what paints it. No SDL and no Nox. |
 | `src/pack` | Games in one file: packages, and programs with one fused to them. No SDL and no Nox. |
 | `lib` | The engine's modules written in Nox, built into the program: `turn`, and its own first screen, `launcher`. |
 | `extern/nox` | Nox, as a submodule. |
