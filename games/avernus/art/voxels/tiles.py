@@ -239,7 +239,7 @@ def chip(seed=0):
     return t
 
 
-PLAIN = False  # a wall built for a doorway: whole top, no pillar, no weather on its faces
+PLAIN = False  # a wall built for a doorway or to be cut low: whole top, no pillar, no weather on its faces
 
 
 def goes(k):
@@ -446,13 +446,41 @@ def weather(t, k, seed, damp):
                 break
 
 
-def frame(seed=0):
-    """A doorway: a wall as thick as any other, along x, with an arched passage through it.
-    The leaf sits near the face the camera sees (the camera never sees the other one)."""
+def plain(seed=0):
     global PLAIN
     PLAIN = True
     t = wall(seed)
     PLAIN = False
+    return t
+
+
+def lowered(t):
+    """A wall cut low, so that what is behind it shows: the same wall without its middle, its cap on its foot. (The cap is darker than
+    up there, for the lamps are near.)"""
+    foot, cap = G + 3, 3
+    t.occ[:, :, foot : foot + cap] = t.occ[:, :, -cap:] & t.occ[:, :, foot - 1 : foot]
+    t.rgb[:, :, foot : foot + cap] = t.rgb[:, :, -cap:]
+    t.rgb[:, :, foot + cap - 1] = t.rgb[:, :, foot + cap - 1] * 0.8
+    t.occ[:, :, foot + cap :] = False
+    return t
+
+
+def low_wall(seed=0):
+    """Of a pillar stands the foot and a stump of the shaft, high enough to be known for one; its cut is stone, or it would be a well."""
+    if "wall" in map(CTX.side, SIDES):
+        return lowered(plain(seed))
+    t = wall(seed)
+    t.occ[:, :, G + 12 :] = False
+    for x, y in np.argwhere(t.occ[:, :, G + 11]):
+        d = math.hypot(x - 15.5, y - 15.5)
+        t.put(x, y, G + 11, 2.4 if d > 10.4 else 1.5 if d > 9.4 or d % 4 > 1 else 1.25, WALL, 0)
+    return t
+
+
+def frame(seed=0):
+    """A doorway: a wall as thick as any other, along x, with an arched passage through it.
+    The leaf sits near the face the camera sees (the camera never sees the other one)."""
+    t = plain(seed)
     for x in range(N):
         ax = x - 15.5
         for z in range(0, 31):
@@ -516,13 +544,7 @@ def lowdoor(kind, open_=False):
     that one sees whether it is shut, open or locked."""
 
     def f(seed=0):
-        t = frame(seed)
-        t.occ[:, :, G + 3 :] = False
-        for x in range(N):
-            for y in range(N):
-                if t.occ[x, y, G + 2]:
-                    t.rgb[x, y, G + 2] = colour("slate", 0.65)
-        leaf(t, kind, open_)
+        t = leaf(lowered(frame(seed)), kind, open_)
         t.occ[:, :, G + 15 :] = False
         for x, y in np.argwhere(t.occ[:, :, G + 14]):
             t.put(x, y, G + 14, 2.4, IRON if kind == "locked" else WOOD, 0.1)
@@ -534,17 +556,17 @@ def lowdoor(kind, open_=False):
 def low_torch(seed=0):
     """What is seen of a torch whose wall is cut low, or that stands alone: an iron basket on a post, and the fire in it."""
     t = Tile(seed)
-    t.box((13, 18), (13, 18), (2, 3), 1.3, IRON, cut=3)
-    t.box((15, 16), (15, 16), (4, 8), 1.1, IRON)
+    t.box((13, 18), (13, 18), (6, 7), 1.3, IRON, cut=3)
+    t.box((15, 16), (15, 16), (8, 11), 1.1, IRON)
     for x in range(10, 22):
         for y in range(10, 22):
             d = flames.around(x - 15.5, y - 15.5)
-            for z, r in ((9, 3.2), (10, 4.2), (11, 4.6)):
-                if r - 1.5 < d <= r or (z == 9 and d <= r):
-                    t.put(x, y, G + z, 1.2 + (z - 9) * 0.5, IRON, 0.1)
+            for z, r in ((12, 3.2), (13, 4.2), (14, 4.6)):
+                if r - 1.5 < d <= r or (z == 12 and d <= r):
+                    t.put(x, y, G + z, 1.2 + (z - 12) * 0.5, IRON, 0.1)
     fire = flames.tongue({}, 15.5, 15.5, 0, 12 + (0, 1, 0, -1)[FRAME % 4], 3.4, FRAME, 0.4, 0.9, False)
     for (x, y, z), v in fire.items():
-        t.put(x, y, G + 10 + z, flames.colour(v)[1], flames.colour(v)[0], 0, True)
+        t.put(x, y, G + 13 + z, flames.colour(v)[1], flames.colour(v)[0], 0, True)
     t.floats = True  # it stands on the wall
     return t
 
@@ -633,12 +655,13 @@ def water(seed=0, deep=False):
 
 
 def glint(seed=0):
-    """Light on water: now and then a few short lines that lie across the view grow, part and are gone. They lie in the water's face."""
+    """Light on water: now and then a few short lines that lie across the view grow, part and are gone. They lie in the water's face.
+    (At tick 0, as what is remembered stands, there are none.)"""
     t = Tile(seed)
     t.floats = True
     lines = (((15, 15, 6), (20, 13, 3)), ((12, 18, 5), (9, 12, 2)), ((18, 19, 7),))[seed]
     for i, (cx, cy, long_) in enumerate(lines):
-        now = FRAME // 2 - 2 * i
+        now = FRAME // 2 - 2 * i - 8
         if not 0 <= now < 7:
             continue
         reach = long_ * (0.35, 0.7, 1, 1, 1, 1, 1)[now]
@@ -662,17 +685,25 @@ def spread(x, y, seed, bays=2.5, R=25):
 
 
 def puddle(seed=0):
-    """Water spilled on a floor. The stone shows through. Now and then a drop falls into it."""
+    """Water spilled on a floor. The stone shows through."""
     t = Tile(seed)
-    drop = FRAME if FRAME < 5 else None
-    for x in range(N):
-        for y in range(N):
-            deep = spread(x, y, seed)
-            if deep < 0:
-                continue
-            ring = drop is not None and abs(math.hypot(x - 15.5, y - 15.5) - 1.5 - drop * 1.7) < 0.75 and deep > 1
-            t.put(x, y, G, 3.4 if ring else 1.25 if deep < 1.5 else 1.75 + min(deep, 6) * 0.05, "pool", 0)
+    for x, y in np.ndindex(N, N):
+        deep = spread(x, y, seed)
+        if deep >= 0:
+            t.put(x, y, G, 1.25 if deep < 1.5 else 1.75 + min(deep, 6) * 0.05, "pool", 0)
             t.wet[x, y, G] = True
+    return t
+
+
+def drop(seed=0):
+    """Now and then a drop falls into a puddle: a ring runs out in the water's face, off the middle of it."""
+    t = Tile(seed)
+    t.floats = True
+    if 16 <= FRAME < 21:
+        for x, y in np.ndindex(N, N):
+            if abs(math.hypot(x - 12, y - 15) - 1.1 * (FRAME - 15)) < 0.75:
+                t.put(x, y, G, 3.4 - 0.3 * (FRAME - 16), "pool", 0)
+                t.wet[x, y, G] = True
     return t
 
 
@@ -754,29 +785,51 @@ def gleam(t, seed=0):
     return t
 
 
+DEEP = 44  # by how much the ground of a chasm lies lower than every other: so far the rock beside it goes down
+HAZE = tuple(part * 2 // 3 for part in colour("dusk", 0))  # and what fills it
+
+
 def chasm(seed=0):
-    """No ground: a black that is hardly lighter than what is not known, for the rock beside it to sink into."""
+    """The deep: nothing is seen of its ground but the haze over it."""
     t = Tile(seed)
-    for x, y in np.ndindex(N, N):
-        t.put(x, y, 0, 0, "slate", 0)
-        t.rgb[x, y, 0] //= 2
     t.floats = True  # (No floor holds it.)
+    t.occ[:, :, 0], t.rgb[:, :, 0] = True, HAZE
+    return t
+
+
+def cliff(seed=0):
+    """The rock under what stands beside a chasm, toward x: beds of unequal thickness, broken into blocks, each a little farther out
+    than those over it. The deeper it goes, the more of the haze is before it."""
+    t = Tile(seed)
+    t.floats = True  # (It hangs from the rock of the floor over it.)
+    for y in range(N):
+        top = H
+        for bed, high in enumerate((7, 9, 8, 10, 10)):
+            along, wide = y + 5 * bed + 3 * seed, 8 if bed % 2 else 11
+            block = along // wide + 7 * seed if 0 < y < N - 1 else 90  # (Where two tiles meet all are the same.)
+            out = 2 + bed // 2 + int((h(block, bed, 61) + 0.5) * 3) - (along % wide == 0)
+            for d, z in np.ndindex(out, high):
+                lit = 0.55 * (z == high - 1) - 0.25 * (z == 0)
+                t.put(N - 1 - d, y, top - high + z, 1.9 + 0.5 * h(block, bed, 63) + lit, ROCK, 0)
+            top -= high
+    own = np.arange(H)[:, None] // 4 * 4 / H  # how much of its own colour each layer has left
+    t.rgb[:] = t.rgb * own + np.array(HAZE) * (1 - own)
     return t
 
 
 def mist(seed=0):
-    """What hangs in the deep of a chasm: long flat banks that draw out, thin away and come again, each in its own time."""
+    """What hangs in the haze: long flat banks that draw out, thin away and come again, each in its own time."""
     t = Tile(seed)
-    for i in range(3):
+    t.floats = True
+    for i in range(2):
         r = lambda k: h(i, 7 * seed + k, 83) + 0.5
         part = 0.5 - 0.5 * math.cos(2 * math.pi * (FRAME // 8 * 8 / SLOW + r(0)))
         for x, y in np.ndindex(N, N):
-            u, v = (x - y) / 2 - (r(1) - 0.5) * 10 - 4 * part, (x + y) / 2 - 7 - 8 * i - 4 * r(2)
-            d = math.hypot(u / (6 + 8 * part), v / (1 + 3 * part))
+            u, v = (x - y) / 2 - (r(1) - 0.5) * 8 - 3 * part, (x + y) / 2 - 10 - 11 * i - 3 * r(2)
+            d = math.hypot(u / (13 + 5 * part), v / (2.2 + 2.2 * part))
             if d < 1:
-                t.put(x, y, 2 + 2 * i, round((1.5 * part + 0.3) * (1 - d) * 4) / 4, "dusk", 0)
-                t.wet[x, y, 2 + 2 * i] = True
-    t.floats = True
+                t.put(x, y, 2 + 3 * i, part * (0.5 if d < 0.55 else 0.25), "dusk", 0)
+                t.wet[x, y, 2 + 3 * i] = True
     return t
 
 
@@ -784,7 +837,8 @@ def bridge(seed=0):
     """Planks over a chasm that lead to every side but those where the chasm or a wall is: a landing in the middle, an
     arm to each side it leads to, the planks always across the way. A rope hangs from post to post along every edge
     that nobody walks over; where two arms meet, both ropes end at the post in their corner."""
-    t = chasm(seed)
+    t = Tile(seed)
+    t.floats = True
     A, B = 8, 23
     ways = [s for s in SIDES if CTX.side(s) not in ("chasm", "wall")]
     straight = ways in (["+x", "-x"], ["+y", "-y"])
@@ -2461,10 +2515,12 @@ TILES = {
     "deep": lambda s=0: water(s, True),
     "chip": chip,
     "chasm": chasm,
+    "cliff": cliff,
     "mist": mist,
     "bridge": bridge,
     "stones": stones,
     "puddle": puddle,
+    "drop": drop,
     "glint": glint,
     "sward": sward,
     "torch": torch,
@@ -2532,6 +2588,7 @@ MANY = {
     "rubble": 2,
     "laid": 3,
     "glint": 3,
+    "cliff": 4,
     "mist": 3,
     "scorch": 2,
 }  # how many there are of the others, if they vary

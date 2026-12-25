@@ -167,6 +167,26 @@ jobs:
             monkey/screens.txt
             monkey/*.screens
 
+  # The voxel models of Avernus are what their scripts make: one that is older
+  # than its script fails here.
+  models:
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.x'
+      - run: pip install numpy
+      - run: python3 games/avernus/art/voxels/make.py
+      - name: What came out otherwise
+        run: |
+          git status --short games/avernus/voxels
+          if [ -n "$(git status --short games/avernus/voxels)" ]; then
+            echo "::error::These models are not what their scripts make: run python3 games/avernus/art/voxels/make.py, and look at them."
+            exit 1
+          fi
+
   # Each day: how many small changes to the game's code (an operator
   # swapped, tools/mutate.nox) its tests notice, forty minutes of the day's
   # own pick of them. It only reports, in the run's summary.

@@ -68,7 +68,7 @@ How a sound is made, and why so, is in the [skill](../art/sounds/.claude/skills/
 
 Avernus lays its screen out by the room there is, and by two things in data (`INPUTS` in `outputs/layout.nox`).
 What it is played with: keys and a mouse, or a finger.
-A finger has lines three rows tall to choose from, big buttons with pictures, and screens that take the whole grid.
+A finger has lines three rows tall to choose from, and big buttons with pictures.
 
 And the shape of the grid: wide or upright.
 Wide has the hero and the monsters in sight in a column left of the map (and the finger's buttons right of it).
@@ -84,6 +84,15 @@ What it looks at is in the middle of its own track, where no part stands.
 In the others a part takes no more of it than its lines, on a black ground that comes down with them (`ground` in `outputs/side.nox`).
 A press on that ground is the part's, and beside it the map's (`under` in `play/screens.nox`).
 `side_test.nox` holds the parts to this.
+
+The commands are those of what is being done, always in the same place.
+Whoever aims has other ones there, and so has the end of a game (`commands` in `SCREENS`).
+So what there is to choose takes nothing more of the map.
+Only what is told of a cell looked at does, if its place is too small for all the words (`told`).
+
+A screen is a box over the map, which goes on around it.
+The parts stay beside it on a wide desk, and make way for it where there is no room for both (`cover`).
+Under the title and what it leads to, the game is not drawn at all (`apart`).
 
 No size of a layout is set by hand.
 A part says the fewest rows it looks right in and the most it has use for (`needs`).

@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cstdlib>
 #include <map>
+#include <utility>
 
 namespace lucerna {
 
@@ -154,11 +155,47 @@ std::optional<Model> Model::read(std::string_view bytes, std::string &error) {
     return model;
 }
 
+Model Model::pane() {
+    Model model;
+    model.frames_.emplace_back();
+    for (int i = 0; i < kCellVoxels * kCellVoxels; i++) {
+        model.frames_[0].push_back({static_cast<std::uint8_t>(i % kCellVoxels), static_cast<std::uint8_t>(i / kCellVoxels), 0, 1});
+    }
+    model.starts_ = model.order_ = {0};
+    model.palette_[1].matter = kGlass;
+    return model;
+}
+
 int Model::frameAt(long tick) const {
     if (!moves()) return order_[0];
     int at = static_cast<int>(((tick % round_) + round_) % round_);
     auto next = std::upper_bound(starts_.begin(), starts_.end(), at);
     return order_[static_cast<std::size_t>(next - starts_.begin() - 1)];
+}
+
+// (It goes over the rows until it gets no farther, through a whole one at once.)
+Rows aired(const Rows &open) {
+    static_assert(kCellVoxels == 32);
+    constexpr std::size_t kSide = kCellVoxels;
+    Rows air(open.size(), 0);
+    for (bool farther = true; farther;) {
+        farther = false;
+        for (std::size_t row = 0; row < air.size(); row++) {
+            // From its ends, from the rows about it, and then along it.
+            std::uint32_t in = air[row] | 1U << (kSide - 1) | 1U;
+            in |= row % kSide > 0 ? air[row - 1] : ~0U;
+            in |= row % kSide < kSide - 1 ? air[row + 1] : ~0U;
+            if (row >= kSide) in |= air[row - kSide];
+            if (row + kSide < air.size()) in |= air[row + kSide];
+            in &= open[row];
+            for (std::uint32_t last = 0; last != in;) {
+                last = in;
+                in |= (in << 1 | in >> 1) & open[row];
+            }
+            farther |= std::exchange(air[row], in) != in;
+        }
+    }
+    return air;
 }
 
 }  // namespace lucerna

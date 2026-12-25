@@ -43,6 +43,13 @@ struct Paint {
     std::uint8_t matter = kSolid;
 };
 
+// The voxels of a cell as bits: a word for each row along x, row beside row
+// along y, and layer over layer.
+using Rows = std::vector<std::uint32_t>;
+
+// Where air gets to from the four sides of a cell, through all that is open.
+Rows aired(const Rows &open);
+
 class Model {
    public:
     // Reads a .vox file: its models are the frames, the shape of its scene
@@ -50,6 +57,8 @@ class Model {
     // are made of. Nothing, with why in [error], if it is not one, is wider
     // than a cell, higher than kMostHigh or has more than kMostFrames.
     static std::optional<Model> read(std::string_view bytes, std::string &error);
+    // A pane of dark glass over all of a cell, a voxel high.
+    static Model pane();
 
     // The frame that shows at a tick, counted from any time.
     int frameAt(long tick) const;

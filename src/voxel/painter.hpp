@@ -10,22 +10,32 @@
 
 #include <array>
 #include <cstdint>
+#include <map>
 #include <unordered_map>
+#include <utility>
 #include <vector>
 
 #include "scene.hpp"
 
 namespace lucerna {
 
-// Rows of pixels from the top, each 0xAARRGGBB; clear where nothing is. They
-// are a part of something wider: a row begins `stride` pixels after the last.
-struct Picture {
-    int width = 0;
-    int height = 0;
-    int stride = 0;
-    const std::uint32_t *first = nullptr;
+// A part of a canvas, in pixels.
+struct Part {
+    int x = 0, y = 0;
+    int width = 0, height = 0;
+};
 
-    // All of them, row after row.
+// A picture on a canvas: rows of pixels from the top, each 0xAARRGGBB; clear
+// where nothing is. The canvas goes round both ways: what would lie over its
+// end lies at its beginning. So whatever shows stays where it is on the canvas
+// when the eye moves (a ring buffer, for rows and columns).
+struct Picture {
+    int width = 0, height = 0;
+    int left = 0, top = 0;   // Where it begins on the canvas,
+    int wide = 0, high = 0;  // which is so wide and high.
+    const std::uint32_t *canvas = nullptr;
+
+    // All of its pixels, row after row.
     std::vector<std::uint32_t> pixels() const;
 };
 
@@ -35,6 +45,8 @@ class Painter {
     // [scale] pixels a voxel. True if the picture is another than the last.
     bool paint(const Scene &scene, int width, int height, int scale, long tick);
     Picture picture() const;
+    // The parts of the canvas that were painted then.
+    std::vector<Part> painted() const;
 
    private:
     // The blocks of a cell, from 12 voxels under the ground to 52 over it.
@@ -66,45 +78,36 @@ class Painter {
         int left = 0, top = 0, right = 0, bottom = 0;
         std::uint64_t shown = 0;  // By which painting it last was.
     };
-    // What the light does to the blocks of a cell.
+    // What the light does to the blocks that something stands on, as many as
+    // are in a cell.
     struct Shade {
         std::array<std::array<std::uint16_t, 3>, kFlat> light{};  // 256 for a colour as it is.
         std::array<std::uint8_t, kLayers * kFlat> open{};         // 255 where nothing stands about.
         std::uint64_t sum = 0;                                    // Of all of it: another for another light.
     };
 
-    // A rectangle of cells, none at first.
-    struct Cells {
-        int left = 0, top = 0, right = -1, bottom = -1;
-        int wide() const { return right - left + 1; }
-        int high() const { return bottom - top + 1; }
-        // The number of a cell in it, row by row, and back.
-        std::size_t at(int x, int y) const { return static_cast<std::size_t>(y - top) * wide() + (x - left); }
-        int x(std::size_t at) const { return left + static_cast<int>(at) % wide(); }
-        int y(std::size_t at) const { return top + static_cast<int>(at) / wide(); }
-        // Grows until a cell is in it.
-        void take(int x, int y);
-    };
-
+    // The first of the blocks a thing stands on, as many from the level's
+    // corner. What is beside its cell stands on those nearest to it.
+    static std::pair<int, int> block(const Placed &thing);
     const Sprite &sprite(const Scene &scene, const Placed &thing, int frame);
     Sprite draw(const Model &model, int frame, int turn, const Model *stain, int stainTurn, bool stands) const;
     std::vector<Dot> raise(std::vector<Dot> &dots, int wide, int left, int above) const;
     void shade(const Scene &scene);
     void follow(int width, int height, int left, int top);
+    std::size_t patch(int column, int row) const;
     static std::uint32_t shown(const Dot &dot, const Placed &thing, const Shade *shade, const Color *mark);
     void blit(const Sprite &sprite, const Placed &thing, const Shade *shade, const Color *mark, int left, int top);
     void veil(std::size_t at, std::size_t wide);
     template <typename Visit>
-    void eachRow(std::size_t patch, Visit visit) const;
+    void eachRow(Visit visit) const;
 
-    // The canvas: whole patches, and the picture somewhere in it. What
-    // stands on the level at so many pixels from its corner is `firstX_`,
-    // `firstY_` patches less on the canvas.
+    // The canvas: whole patches, on which the level goes round and round, so
+    // that each patch of it has its own place there.
     int wide_ = 0, high_ = 0;
     std::vector<std::uint32_t> pixels_;
-    int firstX_ = 0, firstY_ = 0;
     int width_ = 0, height_ = 0;
-    int left_ = 0, top_ = 0;  // Where the picture begins, from the level's corner.
+    int left_ = 0, top_ = 0;       // Where the picture begins, from the level's corner,
+    int firstX_ = 0, firstY_ = 0;  // and the first patch of it that shows.
     int scale_ = 0;
     std::uint64_t changes_ = ~std::uint64_t{0};
     std::uint64_t set_ = 0;
@@ -113,15 +116,16 @@ class Painter {
     std::vector<Mark> marks_;   // As last painted,
     std::vector<int> frames_;   // and the frame of every thing.
 
-    // The cells that show in the light, a rectangle, and the light on each.
-    Cells lit_;
-    std::vector<Shade> shades_;
+    const Model pane_ = Model::pane();  // What a mark lies on where there is no ground.
+
+    // The light on all that shows in it, by where that stands.
+    std::map<std::pair<int, int>, Shade> shades_;
     int farthest_ = 0;  // The least x and y together of any thing: the one farthest from the eye.
 
-    // What each patch shows, as one sum: it is painted again only when that
-    // is another (the Dirty Flag pattern, for every patch its own); and
-    // which are to be painted now.
-    int patchesWide_ = 0;
+    // What each patch shows, as one sum, once they are painted: it is painted
+    // again only when that is another (the Dirty Flag pattern, for every patch
+    // its own); and which are to be painted now.
+    int patchesWide_ = 0, patchesHigh_ = 0;
     std::vector<std::uint64_t> patches_;
     std::vector<std::uint8_t> stale_;
 
