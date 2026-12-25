@@ -13,7 +13,7 @@ import rl;
 
 def SLIDE = 0.15;                  // Seconds a step takes at the most.
 def LUNGE = [-3, 4, 10, 9, 5, 2];  // How many voxels one that strikes goes toward what it strikes, pose by pose,
-def HITS = 1;                      // and in which of them the blow is felt.
+def HITS = 1;                      // and in which of them the blow is felt: before that it draws back.
 def TREMOR = 0.1;                  // How long one that flees is a voxel aside.
 var ways = [=];                    // Which way each figure last went or struck.
 var stood = [=];                   // Where each figure was last seen: [x, y, foot, since], the foot it goes on with.
@@ -31,17 +31,20 @@ fun facing(one) { return ways[named(one)] or 1; }
 
 // A figure begins to do something: `what` with the poses from `first` on,
 // `count` of them, and the way `to` what it strikes. What it did before, it
-// leaves off.
-fun begin(one, what, first, count, to = nil) {
-  doing[named(one)] = [what = what, first = first, since = moments.now(), until = moments.now() + count * moments.POSE, pose = 0, to = to];
+// leaves off. (`pose`: so many of them are left out.)
+fun begin(one, what, first, count, to = nil, pose = 0) {
+  var since = moments.now() - pose * moments.POSE;
+  doing[named(one)] = [what = what, first = first, since = since, until = since + count * moments.POSE, pose = pose, to = to];
 }
 // It strikes at a cell, by hand or from afar. (The hero shoots in poses of its
-// own; a breed strikes the way it does.)
+// own; a breed strikes the way it does.) One that strikes again before it is
+// back from its last blow does not draw back first.
 fun strikes(one, x, y, shot = false) {
   if x != one.x or y != one.y { ways[named(one)] = forms.toward(x - one.x, y - one.y); }
   var what = if shot and one.kind == "hero" { "shoot" } else { "strike" };
   var to = if math.max(math.abs(x - one.x), math.abs(y - one.y)) == 1 { [x - one.x, y - one.y] } else { nil };
-  begin(one, what, 0, voxel.ticks(forms.figure(forms.looksOf(one), what)), to);
+  var last = doing[named(one)];
+  begin(one, what, 0, voxel.ticks(forms.figure(forms.looksOf(one), what)), to, if last != nil and last.to != nil and to != nil { HITS } else { 0 });
   struck = true;
 }
 // The seconds until the blow is felt that someone strikes now.
@@ -97,14 +100,19 @@ fun goes() {
   }
   return changed;
 }
-// Where a figure is seen: on its cell, on the way to it, by two voxels at a
-// time, or off it as it strikes.
+// Where a figure is as it goes: on its cell, or on the way to it, by two voxels
+// at a time.
+fun walks(one) {
+  var slide = slides[named(one)];
+  if slide == nil or slide[3] <= 0 { return [one.x, one.y]; }
+  var left = math.ceil((1 - (moments.now() - slide[2]) / slide[3]) * 16) / 16;
+  return [one.x + slide[0] * left, one.y + slide[1] * left];
+}
+// Where it is seen: there, or off it as it strikes or trembles.
 fun stands(one) {
-  var at = [one.x, one.y];
+  var at = walks(one);
   var goes = fun(way, far) { at = [at[0] + way[0] * far, at[1] + way[1] * far]; };
   if one.fleeing { goes([1, -1], trembles / 32); }
-  var slide = slides[named(one)];
-  if slide != nil and slide[3] > 0 { goes(slide, math.ceil((1 - (moments.now() - slide[2]) / slide[3]) * 16) / 16); }
   var act = doing[named(one)];
   if act != nil and act.to != nil and act.pose < #LUNGE { goes(act.to, LUNGE[act.pose] / 32); }
   return at;
@@ -128,4 +136,4 @@ fun forget() {
 }
 moments.keeps(goes, forget);
 
-return [TREMOR = TREMOR, named = named, facing = facing, strikes = strikes, hits = hits, sees = sees, stands = stands, posed = posed];
+return [TREMOR = TREMOR, named = named, facing = facing, strikes = strikes, hits = hits, sees = sees, walks = walks, stands = stands, posed = posed];

@@ -55,8 +55,8 @@ fun everywhere(act) {
   settings.set("view", nil);
 }
 
-// The cells of the grid that nothing covers, each [x, y]. Each is one of the
-// level's, which shows there, or lies beyond its edge.
+// The cells of the grid that nothing covers, each [x, y]. The ground of each is
+// one of the level's, which shows there, or lies beyond its edge.
 fun free(played, name) {
   var world = played->now();
   var view = views.now();
@@ -65,15 +65,16 @@ fun free(played, name) {
     for x in range(layout.FRAME.cols) {
       if widgets.areaAt(x, y) != nil { continue; }
       out->push([x, y]);
-      var cell = view.onLevel(world, x, y);
-      if cell == nil { continue; }
+      var cells = view.onLevel(world, x, y);
+      if #cells == 0 { continue; }
+      var cell = cells[-1];
       if view == tiles and world->layer("tile")->get(cell.x, cell.y) != 0 {
         assert((screen.get(x, y) or " ") != " ", "%(name): nothing shows at %(x), %(y), which is %(cell)");
       }
       // (Its middle can be off the grid.)
       var back = view.shown(world, cell.x, cell.y);
       if back == nil { continue; }
-      var again = view.onLevel(world, back[0], back[1]);
+      var again = view.onLevel(world, back[0], back[1])[-1];
       assert(again.x == cell.x and again.y == cell.y, "%(name): %(x), %(y) is %(cell), which shows at %(back)");
     }
   }

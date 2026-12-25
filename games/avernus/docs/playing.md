@@ -13,13 +13,16 @@ Move with `w`, `a`, `s` and `d`, aslant with `q`, `e`, `z` and `c` around them, 
 Move into a monster to attack it.
 Shift and a direction runs.
 
-A click walks there or attacks.
+A click walks there or attacks: it is for what shows there, not for the ground behind it.
 The walk ends with what a step there does: a chest opened, a thing taken off an altar.
 It goes round a known trap, a pod, gas, fire and whoever is in sight, or not at all.
 Where no known way goes, it walks as near as one does.
 
 A click next to the hero steps in, into a chasm or deep water too.
-A finger's swipe over the map is a step that way, and a long press looks.
+A finger's swipe is a step the way it goes on the screen, and a long press looks.
+A finger is broad: a tap beside an enemy next to the hero, or a swipe nearly its way, strikes it.
+To step past an enemy, swipe that way.
+What is asked for faster than one can see what a blow did is never a step after the enemy.
 
 A click on the level, the hero or a creature in the sidebar tells more of it, and one on the messages shows them all.
 While you aim or look around, one on a creature there puts the cursor on it.

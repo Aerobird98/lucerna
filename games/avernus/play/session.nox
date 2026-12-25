@@ -6,6 +6,7 @@
 // what is here (the Facade pattern).
 
 import math;
+import rl;
 import core.play;
 import play.replay;
 import core.player;
@@ -31,7 +32,9 @@ class Session {
   var backed = false;  // The game was gone back in (see back), and is not there yet.
   var waited;          // See above.
   var cleared;
-  var warned;  // The cell the player was last warned of, and the turn: [x, y, turn].
+  var warned;      // The cell the player was last warned of, and the turn: [x, y, turn].
+  var stood = [];  // The hero's foes when it was last told to do something,
+  var calm = 0;    // and for how many seconds nothing has happened in the game since.
   // A game is played in one of three ways (the State pattern): it is the
   // player's own to play, or
   var restoring = false;  // its actions are played again at once, to go on with after,
@@ -75,6 +78,9 @@ class Session {
     self.game = game;
     self.restoring = restoring;
     self.replay = watched;
+    // (What was asked of another is not for this one.)
+    self.stood = [];
+    self.known.world->take();
     return game;
   }
   fun own(self) { return not self.restoring and self.replay == nil; }
@@ -249,6 +255,13 @@ class Session {
       piloted = hero != nil and hero.pilot != nil, catching = catching
     ];
   }
+  // Of the creatures in it, those in a fight with the hero that a blow of its
+  // lands on: beside it, with no corner between.
+  fun foes(self) {
+    var hero = self.game.hero;
+    var lands = fun(one) { return rl.steps(hero.x, hero.y, one.x, one.y) == 1 and self.game.level->clear(hero.x, hero.y, one.x, one.y, "float"); };
+    return for one in self->now().things { if one.seen and (one.hunts or one.fleeing) and lands(one) { one } };
+  }
   // The world, with where the hero is (facts.hero) as of now.
   fun place(self) { return self.known->locate(self.game); }
   // What the hero knows of a cell: in words, the harm it knows a step
@@ -288,13 +301,37 @@ class Session {
   // The commands are open while the game is the player's to play: said
   // anew with every frame shown.
   fun offer(self) { self.known.world->open(if self->mine() { for name, params in player.COMMANDS { name } } else { [] }); }
-  // The game takes the commands sent since its last update.
+  // The game takes the commands sent since its last update: once it is the
+  // hero's turn, as what they ask for goes by how the level is then. (One that
+  // goes by itself is stopped at once, and one that is dead does nothing.)
   fun obey(self) {
+    if self->mine() and self.game.hero.pilot == nil and not self.game.loop->waiting() { return; }
     for sent in self.known.world->take() {
-      var means = player.meant(self.game, sent.name, sent.values);
+      if not self->mine() { return; }
+      var means = self->breath(sent, player.meant(self.game, sent.name, sent.values));
       if means == nil or (means[0] == "walk" and self->warns(means[1], means[2])) { continue; }
+      self.stood = self->foes();
       self.game->obey(means[0], means[1:]);
     }
+  }
+
+  // What is asked for in one breath with the hero's last action, before one can
+  // have seen what came of it, goes by its foes before it. For one that is gone
+  // from its cell it is a blow, and never a step after it: at that one, if it was
+  // pointed at (it shows on more than its cell) and can be struck where it is
+  // now, and else nothing.
+  fun breath(self, sent, means) {
+    if means == nil or self.calm >= rules.pace.seen { return means; }
+    var hero = self.game.hero;
+    var pointed = sent.name == "travel";
+    var at = if pointed { sent.values } else if means[0] == "walk" { [hero.x + means[1], hero.y + means[2]] } else { nil };
+    if at == nil { return means; }
+    var foes = self->foes();
+    var on = fun(x, y) { return for one in foes { if one.x == x and one.y == y { one.id } }; };
+    var gone = for one in self.stood { if not (one.id in on(one.x, one.y)) and rl.steps(at[0], at[1], one.x, one.y) <= (if pointed { 1 } else { 0 }) { one.id } };
+    if #gone == 0 or #on(at[0], at[1]) > 0 { return means; }
+    for one in foes { if pointed and one.id in gone { return ["walk", one.x - hero.x, one.y - hero.y, false]; } }
+    return nil;
   }
 
   // A step by hand into harm that is known is asked about once, whoever
@@ -324,6 +361,7 @@ class Session {
   // with it.
   fun through(self, said) {
     self->attend();
+    self.calm = rules.pace.seen;  // (Whoever reads has read what happened.)
     self->obey();
     var turns = nil;
     var lines = 0;
@@ -347,7 +385,9 @@ class Session {
   // True when a game gone back in (see back) has just arrived.
   fun advance(self, seconds) {
     if self.restoring { return self->restore(); }
+    var acts = self.game.loop.acts;
     if self.replay != nil { self.replay->advance(seconds); } else { self.game->step(seconds, true); }
+    self.calm = if self.game.loop.acts == acts { self.calm + seconds } else { 0 };
     return false;
   }
   // Plays the saved game again, a long frame an action, so that every

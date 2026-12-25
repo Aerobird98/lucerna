@@ -31,11 +31,9 @@ fun centre(world) {
     y = math.max(part.height \ 2, math.min(world.height - part.height + part.height \ 2, at.y))
   ];
 }
-// What it shows is moved by so many cells of the screen, or parts of them.
-fun slide(world, dx, dy) {
-  var at = centre(world);
-  eye.moves(world, at.x - dx, at.y - dy);
-}
+// How far on the level it is so many cells across the grid and down, or parts of
+// them, as [x, y].
+fun way(dx, dy) { return [dx, dy]; }
 // (A sign has one size.)
 fun nearer(by) {}
 // The cell of the level at the top left of the grid, which may lie beyond its
@@ -46,7 +44,8 @@ fun camera(world) {
 }
 // From the level to the screen and back: the cell of the screen a cell
 // of a world's level is shown on, nil when the view does not show it;
-// and the cell of the level under a cell of the screen, or nil.
+// and the cells of the level that show in a cell of the screen, one at
+// the most.
 fun shown(world, x, y) {
   if part.width == 0 { return nil; }
   var from = camera(world);
@@ -54,10 +53,10 @@ fun shown(world, x, y) {
   return if at[0] < 0 or at[1] < 0 or at[0] >= screen.cols() or at[1] >= screen.rows() { nil } else { at };
 }
 fun onLevel(world, x, y) {
-  if part.width == 0 { return nil; }
+  if part.width == 0 { return []; }
   var from = camera(world);
   var at = [x = x + from.x, y = y + from.y];
-  return if at.x < 0 or at.y < 0 or at.x >= world.width or at.y >= world.height { nil } else { at };
+  return if at.x < 0 or at.y < 0 or at.x >= world.width or at.y >= world.height { [] } else { [at] };
 }
 // Something happened (an event of the world): the signs of sights.nox alone
 // show it here.
@@ -168,4 +167,4 @@ fun draw(world, left, top, width, height, time) {
   screen.shade(0, 0, cols, rows, [red = world->layer("red"), green = world->layer("green"), blue = world->layer("blue")], from.x, from.y, seen, DARK);
 }
 
-return [draw = draw, centre = centre, slide = slide, nearer = nearer, shown = shown, onLevel = onLevel, happens = happens, mark = mark];
+return [draw = draw, centre = centre, way = way, nearer = nearer, shown = shown, onLevel = onLevel, happens = happens, mark = mark];

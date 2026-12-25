@@ -219,11 +219,11 @@ fun testALevelShows() {
     voxels.draw(world, 10, 0, 60, 34, 0);
     var at = voxels.shown(world, eye.x, eye.y);
     assert(at[0] == 40 and at[1] == 17, "the hero shows at %(at)");
-    var cell = voxels.onLevel(world, at[0], at[1]);
+    var cell = voxels.onLevel(world, at[0], at[1])[-1];
     assert(cell.x == eye.x and cell.y == eye.y, "and %(cell) is there");
     voxels.mark(world, eye.x, eye.y, "#ff0000");
     // Outside the picture, which is as large as the grid, no cell shows.
-    assert(voxels.shown(world, eye.x + 40, eye.y) == nil and voxels.onLevel(world, 90, 5) == nil);
+    assert(voxels.shown(world, eye.x + 40, eye.y) == nil and #voxels.onLevel(world, 90, 5) == 0);
     // Seen from elsewhere, dreaming and afloat.
     world.facts.dreaming = true;
     eye.x += 1;
@@ -313,6 +313,25 @@ fun testWhoStrikesLunges() {
   moments.goes(32);
 }
 
+// Blows in a row are one motion, however fast they come: whoever strikes again
+// on its way back goes on from there, and does not draw back first.
+fun testBlowsInARowAreOneMotion() {
+  var rat = [kind = "monster", id = 0, breed = "rat", x = 5, y = 7];
+  for every in range(4, 24) {
+    moments.forget();
+    moments.goes(35);
+    poses.sees([rat]);
+    var was = 7;
+    for frame in range(60) {
+      if frame % every == 0 { poses.strikes(rat, 5, 8); }
+      moments.goes(35 + (frame + 1) / 60);
+      var at = poses.stands(rat)[1];
+      assert(math.abs(at - was) * 32 <= 7, "a blow every %(every) frames, it jumps from %(was) to %(at)");
+      was = at;
+    }
+  }
+}
+
 // A step is made in poses of the walk, one foot after the other, and a blow
 // in those of the strike; then the figure stands again.
 fun testStepsAndBlowsAreMadeInPoses() {
@@ -346,9 +365,14 @@ fun testStepsAndBlowsAreMadeInPoses() {
   }
   assert(first[0] != first[1], "both steps are made with one foot");
   voxels.happens(world, "aims", [who = hero, x = hero.x, y = hero.y + 1]);
+  var eye = voxels.centre(world);
   var pose = drawn(0);
   assert(pose[0] == model("strike") and pose[1] == 0);
-  assert(drawn(0.06)[1] == 1 and drawn(1)[0] == model("idle"));
+  assert(drawn(0.06)[1] == 1);
+  // (The eye goes with its steps, but stays while it strikes.)
+  var still = voxels.centre(world);
+  assert(poses.stands(hero)[1] != hero.y and still.x == eye.x and still.y == eye.y, "from %(eye) the eye goes to %(still)");
+  assert(drawn(1)[0] == model("idle"));
   voxels.happens(world, "aims", [who = hero, x = hero.x, y = hero.y + 1, shot = true]);
   assert(drawn(0)[0] == model("shoot") and drawn(1)[0] == model("idle"));
   // Elsewhere at once, no step is made.
