@@ -1,7 +1,9 @@
 // The levels: made from the dice alone, the same for the same seed, and
 // every one with a way from where the hero comes in to the stairs down.
 import core.architect;
+import core.furnish;
 import core.level;
+import core.play;
 import math;
 import rl;
 import core.rules;
@@ -62,6 +64,20 @@ fun testFordsAndBridgesLeadEverywhere() {
       assert(#lost == 0, "seed %(seed): no way over a %(mood) level to %(lost)");
     }
     assert(over > 0 and over * 6 < under, "%(mood): %(over) cells lead over %(under)");
+  }
+}
+
+// As many things lie about as the rules say, whatever a level is like: one
+// that falls into water, grass or rock gets another place.
+fun testWhatLiesAboutFindsAPlace() {
+  for mood in architect.MOODS->keys() {
+    for seed in range(1, 4) {
+      var game = play.unwatched(seed, [depth = 5, mood = mood]);
+      var wanted = #game.level.rooms \ rules.levels.items.rooms + rules.levels.items.more;
+      game.items = [];
+      furnish.scatter(game);
+      assert(#game.items >= wanted, "of %(wanted) things %(#game.items) lie about on a %(mood) level");
+    }
   }
 }
 

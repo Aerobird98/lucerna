@@ -42,24 +42,22 @@ fun receive(game) {
   game.exiles = later;
 }
 
+// Lays an item somewhere in a room, wherever the floor is bare.
+fun lose(game, item) {
+  for attempt in range(rules.levels.itemTries) {
+    var at = level.within(game.dice, game.dice->pick(game.level.rooms));
+    if not bare(game, at[0], at[1]) { continue; }
+    game->lay(item, at[0], at[1]);
+    return;
+  }
+}
+
 // What lies about for whoever comes by.
 fun scatter(game) {
   var map = game.level;
-  for i in range(#map.rooms \ rules.levels.items.rooms + rules.levels.items.more) {
-    var room = game.dice->pick(map.rooms);
-    var item = game->found();
-    var at = level.within(game.dice, room);
-    if bare(game, at[0], at[1]) { game->lay(item, at[0], at[1]); }
-  }
+  for i in range(#map.rooms \ rules.levels.items.rooms + rules.levels.items.more) { lose(game, game->found()); }
   // A potion of life surely lies on every so many levels.
-  if map.depth % rules.items.life.every == 0 {
-    for attempt in range(rules.items.life.tries) {
-      var at = level.within(game.dice, game.dice->pick(map.rooms));
-      if not bare(game, at[0], at[1]) { continue; }
-      game->lay(items.Item("life"), at[0], at[1]);
-      break;
-    }
-  }
+  if map.depth % rules.items.life.every == 0 { lose(game, items.Item("life")); }
   // What the rooms drawn by hand keep.
   for cache in map.caches {
     if bare(game, cache[0], cache[1]) { game->lay(game->found(), cache[0], cache[1]); }
@@ -76,4 +74,4 @@ fun furnish(game) {
   scatter(game);
 }
 
-return [furnish = furnish];
+return [furnish = furnish, scatter = scatter];
