@@ -208,25 +208,32 @@ int Script::voxelLight(NoxVM *vm, int argc) {
     if (channels[0] == nullptr || channels[1] == nullptr || channels[2] == nullptr) {
         return nox_error_kind(vm, "argument", "argument 1 is not a light that rl.light gave");
     }
+    // Light takes the place of the dark, the more the stronger it is. Many
+    // lights add up to more than full: the brighter, the less more of it
+    // tells, and its hue stays.
+    const double least[3] = {dark.r / 255.0, dark.g / 255.0, dark.b / 255.0};
+    auto shines = [&](const std::array<double, 3> &value) {
+        double most = std::max({value[0], value[1], value[2], 0.001});
+        double strength = 1 - std::exp(-most * 1.4);
+        std::array<float, 3> shine{};
+        for (std::size_t i = 0; i < 3; i++) {
+            double full = kBrightest * (kPurest + (1 - kPurest) * std::pow(value[i] / most, kHue));
+            shine[i] = static_cast<float>(least[i] + (full - least[i]) * strength);
+        }
+        return shine;
+    };
     Scene &scene = of(vm).scene_;
     scene.lightX = scene.lightY = 0;
     scene.lightWidth = channels[0]->width();
     scene.lightHeight = channels[0]->height();
-    scene.light.assign(static_cast<std::size_t>(scene.lightWidth) * scene.lightHeight, {});
+    // (Most cells of a level have none, and are all alike.)
+    constexpr std::array<double, 3> kNone{};
+    scene.light.assign(static_cast<std::size_t>(scene.lightWidth) * scene.lightHeight, shines(kNone));
     for (int y = 0; y < scene.lightHeight; y++) {
         for (int x = 0; x < scene.lightWidth; x++) {
-            // Light takes the place of the dark, the more the stronger it is.
-            // Many lights add up to more than full: the brighter, the less
-            // more of it tells, and its hue stays.
-            double value[3];
-            for (int i = 0; i < 3; i++) value[i] = channels[i]->inside(x, y) ? std::max(0.0, channels[i]->at(x, y)) : 0;
-            double most = std::max({value[0], value[1], value[2], 0.001});
-            double strength = 1 - std::exp(-most * 1.4);
-            const double least[3] = {dark.r / 255.0, dark.g / 255.0, dark.b / 255.0};
-            for (std::size_t i = 0; i < 3; i++) {
-                double full = kBrightest * (kPurest + (1 - kPurest) * std::pow(value[i] / most, kHue));
-                scene.light[static_cast<std::size_t>(y) * scene.lightWidth + x][i] = static_cast<float>(least[i] + (full - least[i]) * strength);
-            }
+            std::array<double, 3> value{};
+            for (std::size_t i = 0; i < 3; i++) value[i] = channels[i]->inside(x, y) ? std::max(0.0, channels[i]->at(x, y)) : 0;
+            if (value != kNone) scene.light[static_cast<std::size_t>(y) * scene.lightWidth + x] = shines(value);
         }
     }
     scene.changes++;
@@ -278,22 +285,21 @@ int Script::voxelUnder(NoxVM *vm, int) {
     return pushCell(vm, of(vm).scene_.under(column, row));
 }
 
-// voxel.cells(width, height): the cells of a level of this size of which
-// anything can be in the picture, now or once the eye has moved by a cell, each
-// as [x, y], row by row: what stands elsewhere need not be put.
+// voxel.cells(field): the cells that are not 0 in a field of the level and of
+// which anything can be in the picture, now or once the eye has moved by a cell,
+// each as [x, y], row by row: what stands elsewhere need not be put.
 int Script::voxelCells(NoxVM *vm, int) {
     const Scene &scene = of(vm).scene_;
-    int width = within(vm, 1, kFar);
-    int height = within(vm, 2, kFar);
-    if (nox_has_error(vm)) return 0;
+    const Field *field = toField(vm, 1);
+    if (field == nullptr) return nox_error_kind(vm, "argument", "argument 1 is not a field");
     // (Along a side of the level it is no farther than across and down.)
     int far = static_cast<int>((scene.width + 2.0 * scene.height) / scene.zoom) + 4;
     int eyeX = static_cast<int>(scene.eyeX);
     int eyeY = static_cast<int>(scene.eyeY);
     nox_new_list(vm);
-    for (int y = std::max(0, eyeY - far); y < std::min(height, eyeY + far + 1); y++) {
-        for (int x = std::max(0, eyeX - far); x < std::min(width, eyeX + far + 1); x++) {
-            if (!scene.reaches(x, y)) continue;
+    for (int y = std::max(0, eyeY - far); y < std::min(field->height(), eyeY + far + 1); y++) {
+        for (int x = std::max(0, eyeX - far); x < std::min(field->width(), eyeX + far + 1); x++) {
+            if (field->at(x, y) == 0 || !scene.reaches(x, y)) continue;
             pushCell(vm, std::make_pair(x, y));
             nox_append(vm, -2);
         }
@@ -314,7 +320,7 @@ void Script::openVoxel() {
         {"show", voxelShow, 7, 7},
         {"shown", voxelShown, 2, 2},
         {"under", voxelUnder, 2, 2},
-        {"cells", voxelCells, 2, 2},
+        {"cells", voxelCells, 1, 1},
         {nullptr, nullptr, 0, 0},
     };
     nox_new_library(vm_, "voxel", functions);

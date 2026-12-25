@@ -1280,6 +1280,37 @@ static void runScript(const fs::path &path) {
     }
 }
 
+// Air gets into a cell, from the thinnest to the thickest, wherever it does by
+// the plainest way: a voxel after another, as long as there is one.
+static void testAir() {
+    std::uint32_t dice = 11;
+    constexpr int kSide = kCellVoxels;
+    for (std::uint32_t thick = 0; thick <= 20; thick++) {
+        Rows open(static_cast<std::size_t>(kSide) * (1 + thick % 6), 0);
+        for (std::size_t i = 0; i < open.size() * kSide; i++) {
+            dice = dice * 1664525 + 1013904223;
+            if ((dice >> 8) % 20 >= thick) open[i / kSide] |= 1U << i % kSide;
+        }
+        Rows air(open.size(), 0);
+        auto at = [&](int x, int y, int z) {
+            if (z < 0 || z * kSide >= static_cast<int>(air.size())) return false;
+            return x < 0 || y < 0 || x >= kSide || y >= kSide || (air[static_cast<std::size_t>(z * kSide + y)] >> x & 1) != 0;
+        };
+        for (bool more = true; more;) {
+            more = false;
+            for (int i = 0; i < static_cast<int>(open.size()) * kSide; i++) {
+                int x = i % kSide, y = i / kSide % kSide, z = i / kSide / kSide;
+                std::uint32_t voxel = 1U << x & open[static_cast<std::size_t>(i / kSide)];
+                if (voxel == 0 || at(x, y, z)) continue;
+                if (!at(x - 1, y, z) && !at(x + 1, y, z) && !at(x, y - 1, z) && !at(x, y + 1, z) && !at(x, y, z - 1) && !at(x, y, z + 1)) continue;
+                air[static_cast<std::size_t>(i / kSide)] |= voxel;
+                more = true;
+            }
+        }
+        CHECK(aired(open) == air);
+    }
+}
+
 // Models of voxels are read from .vox files, move by their ticks, and are
 // painted where the scene has them, in the light that falls there. (The
 // model is the one of scripts/voxel.nox: a cube of 4 voxels for one tick,
@@ -1300,11 +1331,13 @@ static void testVoxels(const fs::path &folder) {
     // It has at most kMostFrames frames.
     auto number = [](std::uint32_t value) { return std::string{static_cast<char>(value), static_cast<char>(value >> 8), static_cast<char>(value >> 16), static_cast<char>(value >> 24)}; };
     auto file = [&](std::uint32_t side, const std::vector<std::uint32_t> &voxels, int frames) {
-        std::string frame = "SIZE" + number(12) + number(0) + number(side) + number(side) + number(1);
+        std::string frame = "SIZE" + number(12) + number(0) + number(side) + number(side) + number(kMostHigh);
         frame += "XYZI" + number(static_cast<std::uint32_t>(4 + 4 * voxels.size())) + number(0) + number(static_cast<std::uint32_t>(voxels.size()));
         for (std::uint32_t voxel : voxels) frame += number(voxel | 1U << 24);
         std::string all;
         for (int i = 0; i < frames; i++) all += frame;
+        all += "RGBA" + number(1024) + number(0);
+        for (int i = 0; i < 256; i++) all += "\xc8\x64\x32\xff";
         return "VOX " + number(150) + "MAIN" + number(0) + number(static_cast<std::uint32_t>(all.size())) + all;
     };
     CHECK(Model::read(file(1, {0}, kMostFrames), error).has_value() && !Model::read(file(1, {0}, kMostFrames + 1), error));
@@ -1472,6 +1505,37 @@ static void testVoxels(const fs::path &folder) {
     };
     CHECK(beside(2, 16, 0) == beside(3, -16, 0) && beside(2, 16, 0) != beside(2, 12, 0));
     scene.light.clear();
+    // What stands behind the ground shades it, as much wherever in its block of
+    // voxels it is, and as much when it is hollow; glass does not.
+    std::vector<std::uint32_t> bare;
+    auto shaded = [&](const std::optional<Model> &model, int z = -12) {
+        scene.things = {{3, 2, 3, -12}};
+        if (model) {
+            scene.models.push_back(*model);
+            scene.things.push_back({4, 1, 3, z});
+        }
+        scene.set++;
+        scene.changes++;
+        painter.paint(scene, 160, 80, 1, 0);
+        scene.models.resize(4);
+        std::vector<std::uint32_t> pixels = painter.picture().pixels();
+        for (std::size_t i = 0; i < bare.size(); i++) pixels[i] = bare[i] == 0 ? 0 : pixels[i];
+        return pixels;
+    };
+    bare = shaded(std::nullopt);
+    auto wall = [&](std::uint32_t from, std::uint32_t to, bool full) {
+        std::vector<std::uint32_t> voxels;
+        for (std::uint32_t i = 0; i < 24 * kCellVoxels * kCellVoxels; i++) {
+            std::uint32_t x = i % kCellVoxels, y = i / kCellVoxels % kCellVoxels, z = i / kCellVoxels / kCellVoxels;
+            bool inside = x > from && x < to && y > 0 && y < kCellVoxels - 1 && z > 0 && z < 23;
+            if (x >= from && x <= to && (full || !inside)) voxels.push_back(x | y << 8 | z << 16);
+        }
+        return Model::read(file(kCellVoxels, voxels, 1), error);
+    };
+    std::vector<std::uint32_t> thin = shaded(wall(28, 28, true));
+    CHECK(thin != bare && thin == shaded(wall(29, 29, true)) && thin == shaded(wall(31, 31, true)));
+    CHECK(shaded(wall(20, 31, true)) == shaded(wall(20, 31, false)) && shaded(wall(20, 31, true)) != thin);
+    CHECK(shaded(Model::pane(), 0) == bare);
     // A mark shows on the ground of its cell, or on dark glass where there is
     // none; what is far below shows through that in its own colour.
     auto marked = [&](std::vector<Placed> things) {
@@ -1482,33 +1546,57 @@ static void testVoxels(const fs::path &folder) {
         scene.marks.clear();
         return painted();
     };
-    CHECK(marked({{3, 2, 3, -1}})[0xff007300] > 1000 && marked({})[0xff024204] > 1000);
+    CHECK(marked({{3, 2, 3, -1}})[0xff64a519] > 900 && marked({})[0xff024204] > 1000);
     CHECK(marked({{0, 2, 3, -30}})[0xff5c6f1a] == small[0xffc86432]);
 
-    // Painted by the patches that changed, a picture is the one painted anew.
+    // Painted by the patches that changed, a picture is the one painted anew of
+    // the same level somewhere else; also for one who is told only what was
+    // painted. In the end there is one thing, larger than the small picture.
     std::uint32_t dice = 7;
     auto roll = [&](std::uint32_t sides) {
         dice = dice * 1664525 + 1013904223;
         return static_cast<int>((dice >> 8) % sides);
     };
-    scene.things.clear();
+    scene.things = {{3, 2, 3, -12}};
     for (int i = 0; i < 40; i++) scene.things.push_back({0, roll(8) - 2, roll(8) - 1, roll(9) - 4, roll(8), roll(4), static_cast<Look>(roll(4)), -1});
     scene.light.assign(36, {0.5F, 0.7F, 1.0F});
-    for (int step = 0; step < 60; step++) {
-        Placed &one = scene.things[static_cast<std::size_t>(roll(40))];
+    std::vector<std::uint32_t> told;
+    for (int step = 0; step < 160; step++) {
+        if (step == 80) scene.things.resize(1);
+        Placed &one = scene.things[static_cast<std::size_t>(roll(static_cast<std::uint32_t>(scene.things.size())))];
         scene.marks.clear();
         if (roll(4) == 0) scene.marks.push_back({roll(6), roll(6), *Color::parse("#00ff00")});
-        if (roll(3) == 0) one.dx = roll(32) - 16;
-        if (roll(3) == 0) one.x = roll(8) - 2;
-        if (roll(3) == 0) one.stain = roll(3) - 1;
-        if (roll(5) == 0) scene.light[static_cast<std::size_t>(roll(36))] = {1.0F, 0.2F, 0.1F};
-        if (roll(3) == 0) scene.eyeX = roll(128) / 32.0;
-        if (roll(9) == 0) scene.eyeY = roll(6);
+        if (roll(4) == 0) one.dx = roll(32) - 16;
+        if (roll(4) == 0) one.x = roll(8) - 2;
+        if (roll(4) == 0) one.stain = roll(3) - 1;
+        if (roll(4) == 0) scene.light[static_cast<std::size_t>(roll(36))] = {1.0F, 0.2F, 0.1F};
+        if (roll(2) == 0) scene.eyeX = one.x + roll(32) / 16.0 - 1;
+        if (roll(2) == 0) scene.eyeY = one.y + roll(32) / 16.0 - 1;
         scene.changes++;
-        painter.paint(scene, 170, 90, 1, step / 4);
+        int wide = step % 20 < 10 ? 170 : 40;
+        int scale = step % 20 < 5 ? 1 : 3;
+        std::vector<std::uint32_t> last = painter.picture().pixels();
+        bool another = painter.paint(scene, wide, 90, scale, step / 4);
+        Picture picture = painter.picture();
+        Scene on = scene;
+        auto move = [](auto &x, auto &y) { x += 30, y += 10; };
+        move(on.eyeX, on.eyeY);
+        move(on.lightX, on.lightY);
+        for (Placed &thing : on.things) move(thing.x, thing.y);
+        for (Mark &mark : on.marks) move(mark.x, mark.y);
         Painter fresh;
-        fresh.paint(scene, 170, 90, 1, step / 4);
-        CHECK(painter.picture().pixels() == fresh.picture().pixels());
+        fresh.paint(on, wide, 90, scale, step / 4);
+        CHECK(picture.pixels() == fresh.picture().pixels() && (another || picture.pixels() == last));
+        CHECK(fresh.painted().size() == 1);
+        std::vector<std::uint32_t> canvas(picture.canvas, picture.canvas + static_cast<std::ptrdiff_t>(picture.wide) * picture.high);
+        told.resize(canvas.size());
+        for (const Part &part : painter.painted()) {
+            for (int y = part.y; y < part.y + part.height; y++) {
+                auto from = static_cast<std::ptrdiff_t>(y) * picture.wide + part.x;
+                std::copy_n(canvas.begin() + from, part.width, told.begin() + from);
+            }
+        }
+        CHECK(told == canvas);
     }
     scene.eyeX = 2;
     scene.eyeY = 3;
@@ -1547,6 +1635,7 @@ int main(int argc, char **argv) {
     testFont();
     testAtlas();
     testTerminal();
+    testAir();
     if (argc > 1) testVoxels(argv[1]);
 
     int scripts = 0;

@@ -71,7 +71,7 @@ class View {
     std::optional<Atlas> atlas_;
     std::string error_;
     Painter painter_;
-    SDL_Texture *under_ = nullptr;  // The painter's picture, and its size.
+    SDL_Texture *under_ = nullptr;  // The painter's canvas, and its size.
     int underWidth_ = 0;
     int underHeight_ = 0;
     std::string keep_;  // Where the next frame goes; empty: nowhere.
