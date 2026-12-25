@@ -110,13 +110,16 @@ class Loop {
 
   // Every frame: waits while the loop is held (and says so to `waited`,
   // with the time gone by), or else runs the turns until an actor waits
-  // or an action leaves the loop held.
+  // or an action leaves the loop held. Gives back whether anything was
+  // done, or time went by.
   fun update(self, seconds) {
     if self->busy() {
       if self.waited != nil { self.waited(seconds); }
-      return;
+      return false;
     }
+    var before = self.acts + self.rounds;
     if self._fiber != nil and not self._fiber->done() { self._fiber(); }
+    return self.acts + self.rounds != before;
   }
 
   // Whether any actor in the loop takes orders.

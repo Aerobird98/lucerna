@@ -320,16 +320,12 @@ fun escape(game, enemies) {
 // as it is: it goes and strikes it before it wakes.
 fun ambush(auto, game, cost) {
   var hero = game.hero;
+  var weak = for monster in senses.visible(game) { if monster.asleep and monster.hp <= hero.damage[0] * rules.combat.unguarded { monster } };
+  if #weak == 0 { return nil; }
   var reach = rl.dijkstra(cost, [[hero.x, hero.y]]);
   var easy = nil;
-  var least = math.inf;
-  for monster in senses.visible(game) {
-    if not monster.asleep or monster.hp > hero.damage[0] * rules.combat.unguarded { continue; }
-    var steps = reach->get(monster.x, monster.y) or math.inf;
-    if steps < least {
-      least = steps;
-      easy = monster;
-    }
+  for monster in weak {
+    if reach->get(monster.x, monster.y) < (if easy == nil { math.inf } else { reach->get(easy.x, easy.y) }) { easy = monster; }
   }
   if easy == nil { return nil; }
   // (And goes on to it should a corner hide it on the way: see follow.)

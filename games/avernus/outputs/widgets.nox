@@ -498,13 +498,14 @@ fun scrolled() {
   return was;
 }
 
-// Nothing drawn so far takes a click any more.
-fun forget() { clicks.areas = []; }
+// The bare ground drawn so far takes no click any more: what is written on it
+// still does.
+fun bare() { clicks.areas = for a in clicks.areas { if a.key != "none" { a } }; }
 // Clears the whole grid for a screen that takes all of it: what was
 // drawn is gone, and so are its buttons.
 fun cover(cols, rows) {
   screen.fill(0, 0, cols, rows, " ", nil, palette.black);
-  forget();
+  clicks.areas = [];
 }
 
 // The two elements of the screens about things (the pack, what is known,
@@ -546,4 +547,4 @@ fun progress(x, y, width, done, all) {
   if filled > 0 { screen.fill(x, y, filled, 1, " ", nil, palette.slate1); }
 }
 
-return [focused = focused, focusOn = focusOn, focusOff = focusOff, focusKey = focusKey, focusMove = focusMove, focusDraw = focusDraw, ground = ground, kind = kind, DO = DO, cover = cover, forget = forget, height = height, pointed = pointed, choice = choice, choices = choices, scrolled = scrolled, paged = paged, picked = picked, targets = targets, begin = begin, areaAt = areaAt, BLANK = BLANK, LETTER = LETTER, LETTERS = LETTERS, area = area, bar = bar, box = box, button = button, buttons = buttons, card = card, does = does, drawHint = drawHint, hintColumn = hintColumn, hinted = hinted, label = label, list = list, offered = offered, over = over, perPage = perPage, progress = progress, signed = signed, wrap = wrap];
+return [focused = focused, focusOn = focusOn, focusOff = focusOff, focusKey = focusKey, focusMove = focusMove, focusDraw = focusDraw, ground = ground, kind = kind, DO = DO, cover = cover, bare = bare, height = height, pointed = pointed, choice = choice, choices = choices, scrolled = scrolled, paged = paged, picked = picked, targets = targets, begin = begin, areaAt = areaAt, BLANK = BLANK, LETTER = LETTER, LETTERS = LETTERS, area = area, bar = bar, box = box, button = button, buttons = buttons, card = card, does = does, drawHint = drawHint, hintColumn = hintColumn, hinted = hinted, label = label, list = list, offered = offered, over = over, perPage = perPage, progress = progress, signed = signed, wrap = wrap];

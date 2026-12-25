@@ -29,6 +29,14 @@ class Cells {
     Value at(Point p) const { return at(p.x, p.y); }
     Value &at(Point p) { return at(p.x, p.y); }
     void fill(Value value) { std::fill(values_.begin(), values_.end(), value); }
+    // Only the cells where another map, or this one, holds [held].
+    void fill(Value value, const Cells &other, Value held) {
+        for (int y = 0; y < std::min(height_, other.height_); y++) {
+            for (int x = 0; x < std::min(width_, other.width_); x++) {
+                if (other.at(x, y) == held) at(x, y) = value;
+            }
+        }
+    }
 
    private:
     int width_;

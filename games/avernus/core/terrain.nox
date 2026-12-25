@@ -143,13 +143,19 @@ fun wary(map, hero) {
 // blow, no step, whatever they stand in; whoever is in the way to the enemy
 // is struck as well.
 fun heedful(game, hero, fights = false) {
-  var cost = wary(game.level, hero);
-  return level.priced(level.priced(cost, cost->cells(level.SHUNNED), 0), for one in senses.visible(game) { [one.x, one.y] }, if fights { 1 } else { 0 });
+  var cost = wary(game.level, hero)->copy();
+  cost->fill(0, cost, level.SHUNNED);
+  for one in senses.visible(game) { cost->set(one.x, one.y, if fights { 1 } else { 0 }); }
+  return cost;
 }
 
 // A cost of walking by the ground the hero has seen and no other: a walk
 // to a cell goes the way that was shown, with no wall to come upon.
-fun charted(map, cost) { return level.priced(cost, map.unknown->cells(0), 0); }
+fun charted(map, cost) {
+  cost = cost->copy();
+  cost->fill(0, map.unknown, 0);
+  return cost;
+}
 
 // The way the hero walks to a cell it knows when sent there (heedful).
 // [path, harm]: with no such way the path is nil, and harm is the way there
@@ -241,22 +247,31 @@ def CASKS = [
   [frequency = 1, gas = "methane"],
   [frequency = 2, water = true]
 ];
+// Whether a tile is water, shallow or deep: it washes, boils and
+// carries lightning.
+fun watery(tile) { return tile == level.WATER or tile == level.DEEP; }
+
 // Blood: one of flesh wounded by another's blow stains the floor it
 // stands on (Level.stain), and one badly hurt (rules.terrain.blood.at)
 // goes on bleeding at every step: a trail. The hero's own, while fresh,
 // tells a monster that comes upon it that the hero is about
 // (Monster.nextAction); a monster's shows the hero which way it ran.
-fun bleeds(actor) { return actor.breed.flesh; }
-fun bleed(game, actor) {
-  if bleeds(actor) and actor->alive() and actor.hp * rules.terrain.blood.at <= actor.maxHp {
-    game.level->stain(actor.x, actor.y, actor->heroic(), game.rounds);
+// Water keeps none, but carries the hero's at once to those that live in
+// it, as far as rules.terrain.scent.
+fun shed(game, actor) {
+  if not actor.breed.flesh { return; }
+  game.level->stain(actor.x, actor.y, actor->heroic(), game.rounds);
+  if not actor->heroic() or not watery(game.level->tile(actor.x, actor.y)) { return; }
+  for monster in game->foes() {
+    if monster.breed.deep and rl.steps(actor.x, actor.y, monster.x, monster.y) <= rules.terrain.scent { monster->spot(game, actor.x, actor.y); }
   }
 }
+fun bleed(game, actor) { if actor->alive() and actor.hp * rules.terrain.blood.at <= actor.maxHp { shed(game, actor); } }
 // A wound that someone gave leaves blood where it was taken: what every
 // game does with a `wounded` (see play.HEEDS).
 fun bled(game, what, actor, about) {
   if what != "wounded" or about.by == nil or type(about.by) == "map" { return; }
-  if bleeds(actor) { game.level->stain(actor.x, actor.y, actor->heroic(), game.rounds); }
+  shed(game, actor);
 }
 
 // The hero's fresh blood on a cell or beside it, [x, y], or nil.
@@ -273,10 +288,6 @@ fun scented(game, x, y) {
 // rules.terrain.spread times its `stout` (what is set alight burns all
 // the same).
 fun burns(tile) { return tile != nil and level.TILES[tile].ash != nil; }
-
-// Whether a tile is water, shallow or deep: it washes, boils and
-// carries lightning.
-fun watery(tile) { return tile == level.WATER or tile == level.DEEP; }
 
 // Whether the ground helps what one would cast or throw at another (a bolt
 // or an item's kind): fire where it burns or in gas that fire sets off,

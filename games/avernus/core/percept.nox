@@ -264,7 +264,7 @@ class Percept {
     var health = actor->shownHealth();
     return [
       x = actor.x, y = actor.y, kind = "monster", id = id, breed = breed.key, name = texts.name(breed), flesh = breed.flesh == true, asleep = actor.asleep,
-      fleeing = actor.fleeing == true, hp = health[0], maxHp = health[1], conditions = conditions(actor), about = actor->describe()
+      hunts = actor->state() == "hunting", fleeing = actor.fleeing == true, hp = health[0], maxHp = health[1], conditions = conditions(actor), about = actor->describe()
     ];
   }
 
@@ -413,41 +413,40 @@ class Percept {
     var map = game.level;
     var w = self.world;
     var seen = game.seen;
-    var tiled = self.tiles;
     var tile = w->layer("tile");
-    var trap = w->layer("trap");
-    var decor = w->layer("decor");
-    var blood = w->layer("blood");
-    var fire = w->layer("fire");
-    var gas = w->layer("gas");
-    var volume = w->layer("volume");
     var solid = w->layer("solid");
     var shut = w->layer("shut");
-    var remembered = map.remembered;
-    var kinds = map.tiles;
-    var width = map.width;
-    for y in range(map.height) {
-      for x in range(width) {
-        if remembered->get(x, y) != 1 { continue; }
-        var kind = kinds->get(x, y);
-        tile->set(x, y, tiled[kind]);
-        if level.opaque(kind) { solid->set(x, y, 1); }
-        if level.solid(kind) or level.blocked(kind) { shut->set(x, y, 1); }
-        var i = y * width + x;
-        if kind == level.TRAP {
-          if map.traps[i] != nil { trap->set(x, y, w->number(map.traps[i])); }
-        } else if kind == level.FLOOR and map.marks[i] != nil {
-          decor->set(x, y, w->number(map.marks[i]));
-        }
-        if seen->get(x, y) != 1 { continue; }
-        if map.stains[i] != nil { blood->set(x, y, 1); }
-        if map.fire[i] != nil {
-          fire->set(x, y, 1);
-        } else if map.gas[i] != nil {
-          gas->set(x, y, w->number(map.gas[i].kind));
-          volume->set(x, y, map.gas[i].volume);
-        }
-      }
+    // (Tile by tile: there are far fewer of them than of cells.)
+    for kind, number in self.tiles {
+      tile->fill(number, map.tiles, kind);
+      if level.opaque(kind) { solid->fill(1, map.tiles, kind); }
+      if level.solid(kind) or level.blocked(kind) { shut->fill(1, map.tiles, kind); }
+    }
+    for layer in [tile, solid, shut] { layer->fill(0, map.remembered, 0); }
+    for i, trap in map.traps {
+      var at = map->cell(i);
+      if map->known(at[0], at[1]) and map->tile(at[0], at[1]) == level.TRAP { w->put("trap", at[0], at[1], trap); }
+    }
+    for i, mark in map.marks {
+      var at = map->cell(i);
+      if map->known(at[0], at[1]) and map->tile(at[0], at[1]) == level.FLOOR { w->put("decor", at[0], at[1], mark); }
+    }
+    var blood = w->layer("blood");
+    for i, stain in map.stains {
+      var at = map->cell(i);
+      if seen->get(at[0], at[1]) == 1 { blood->set(at[0], at[1], 1); }
+    }
+    var fire = w->layer("fire");
+    for i, turns in map.fire {
+      var at = map->cell(i);
+      if seen->get(at[0], at[1]) == 1 { fire->set(at[0], at[1], 1); }
+    }
+    var volume = w->layer("volume");
+    for i, gas in map.gas {
+      var at = map->cell(i);
+      if seen->get(at[0], at[1]) != 1 or map.fire[i] != nil { continue; }
+      w->put("gas", at[0], at[1], gas.kind);
+      volume->set(at[0], at[1], gas.volume);
     }
     w->lay("seen", seen->copy());
     self.sight = seen;

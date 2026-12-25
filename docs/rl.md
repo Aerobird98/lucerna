@@ -48,7 +48,10 @@ Both cells beside a diagonal step must be open.
 
 `f->get(x, y)` gives the number of a cell (`nil` outside), and `f->set(x, y, value)` sets it (nothing outside).
 `f->cells(value)` lists the cells that hold the value, each as `[x, y]`, row by row.
-A field also has `f->fill(value)`, `f->copy()`, `f.width` and `f.height`.
+
+`f->fill(value)` sets every cell, and `f->fill(value, other, held)` those where the field `other` holds `held`: `cost->fill(1, known, 0)` opens what is not known.
+`f->times(factor)` makes every number so many times what it was, except infinite ones, and gives the field.
+A field also has `f->copy()`, `f.width` and `f.height`.
 Nox's `clone` copies a field and `serial` writes it, infinities included.
 
 ### rl.fov

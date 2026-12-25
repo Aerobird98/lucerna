@@ -4,13 +4,29 @@ What changed in Avernus in each version of Lucerna, newest first.
 The game has the engine's version ([CONTRIBUTING.md](../../CONTRIBUTING.md#version-numbers)).
 What changed up to 0.199.0 is in [Lucerna's changelog](../../CHANGELOG.md).
 
-## 0.213.0 (2026-12-25)
+## 0.214.0 (2026-12-25)
 
 - The map goes from wall to wall in every layout and both views: the parts around it take no more of it than what is written in them.
 - The moves kept ready stand apart from the commands, so no command changes its place when a move is learned.
 - What is looked at or aimed at is never under a part of the screen: the view goes after the cursor until it is seen.
 - In an upright window, a game watched again shows all its commands: the row that says how far it is hid two of them.
-- With a screen in front, the mouse points at nothing of the map, and a click on a part around it goes back, as beside the screen anywhere.
+- With a screen in front, the mouse points at nothing of the map.
+
+## 0.213.0 (2026-12-25)
+
+- What stands around an open screen can be pressed: the commands, the lines of the sidebar and the messages, at a game's end and in a replay too.
+- A click on the messages beside the open pack no longer opens the thing of the letter m.
+- Exploring, what the hero knows and the words of the screen take about a third less time.
+
+## 0.212.0 (2026-12-25)
+
+- Schools of fish live in deep water: they harm no one, keep away from everyone, and flee from an eel that the hero does not see.
+- Lightning in the water leaves meat of the fish.
+- Piranhas hunt in deep water, in small packs that go about together.
+- The hero's blood in water calls the eels and piranhas in it.
+- Whoever lives in deep water stops a run or a rest only where it can bite.
+- In the voxel view, whoever does not hunt the hero looks the way it goes.
+- A game saved by an earlier version cannot be gone on with.
 
 ## 0.211.0 (2026-12-25)
 

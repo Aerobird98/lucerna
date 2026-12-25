@@ -10,8 +10,7 @@ fun sighted(world) { return for thing in world.things { if thing.kind == "monste
 // it: the game knows what the cell asks for (player.pointed). While the
 // hero goes by itself it only stops it, as a press does.
 fun go(session, x, y) {
-  var state = session->state();
-  if state.piloted { session->send("stop", []); } else if state.able { session->send("travel", [x, y]); }
+  if session->state().piloted { session->send("stop", []); } else { session->send("travel", [x, y]); }
 }
 
 // Aims, at the nearest monster in sight, the awake ones first; at the hero

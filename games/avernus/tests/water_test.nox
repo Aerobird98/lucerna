@@ -1,0 +1,159 @@
+// Who lives in deep water: what keeps to it, how a pack swims together,
+// what blood in it calls, and the fish, which fight no one.
+import core.senses;
+import core.level;
+import core.monsters;
+import core.play;
+import core.rules;
+import core.terrain;
+import rl;
+import math;
+
+def SIZE = 13;  // Of the pond, across.
+
+// A pond of deep water with a rim of floor, alone on its level, and the hero
+// at the middle of the rim's left side.
+fun pond() {
+  var game = play.unwatched(3, nil);
+  var map = game.level;
+  for y in range(1, map.height - 1) {
+    for x in range(1, map.width - 1) {
+      var inside = x > 1 and x <= SIZE + 1 and y > 1 and y <= SIZE + 1;
+      map->setTile(x, y, if inside { level.DEEP } else if x <= SIZE + 2 and y <= SIZE + 2 { level.FLOOR } else { level.WALL });
+    }
+  }
+  map.traps = [=];
+  game.monsters = [];
+  game.items = [];
+  game.hero.x = 1;
+  game.hero.y = SIZE \ 2 + 2;
+  game.hero.sight = 2 * SIZE;
+  game.hero.darkvision = 2 * SIZE;
+  game->look();
+  return game;
+}
+fun put(game, breed, x, y) {
+  var one = monsters.Monster(monsters.BREEDS[breed], x, y);
+  one.pack = [one];
+  game->add(one);
+  game->look();
+  return one;
+}
+fun rests(game, turns) {
+  for i in range(turns) {
+    assert(game->obey("rest", []), "the hero may not rest");
+    game->step(10, true);
+  }
+}
+fun wet(game, one) { return game.level->tile(one.x, one.y) == level.DEEP; }
+fun apart(one, other) { return rl.steps(one.x, one.y, other.x, other.y); }
+fun said(game, key) { return #(for line in game.log.lines { if line.line.key == key { line } }); }
+
+// With no one near, fish stay where they are; from an eel under the water
+// they run, and the hero, who does not see it, is told so. They leave the
+// water for no one.
+fun testFishKeepAwayFromWhoeverComesNear() {
+  var game = pond();
+  var fish = put(game, "fish", 8, 8);
+  rests(game, 5);
+  assert(fish.x == 8 and fish.y == 8 and fish->state() == "wandering", "it left its place for no one: %(fish.x),%(fish.y) %(fish->state())");
+  var eel = put(game, "eel", 7, 8);
+  eel.submerged = true;
+  eel.breed = clone(eel.breed);
+  eel.breed.speed = 1;
+  rests(game, 1);
+  assert(fish->state() == "fleeing" and said(game, "message.scared") == 1, "%(fish->state()): %(for line in game.log.lines { line.line.key })");
+  rests(game, 3);
+  assert(apart(fish, eel) > monsters.BREEDS.fish.sight and wet(game, fish), "it is %(apart(fish, eel)) steps away");
+}
+
+// The hero sees fish, and is told of them, but they are no reason to
+// stop: no enemy, nothing to fight or to flee from, and after no one.
+fun testFishAreNoOnesEnemy() {
+  var game = pond();
+  var fish = put(game, "fish", 4, 8);
+  game->auto();
+  game->watch();
+  assert(said(game, "message.see.one") == 1 and game.hero.pilot != nil, "the fish stop the hero");
+  assert(senses.sees(game, fish) and #senses.visible(game) == 0 and game->menace() == nil, "the fish count as enemies");
+  game->rouse(nil, fish.x, fish.y, 1, [game.hero.x, game.hero.y]);
+  fish->struck(game, game.hero);
+  assert(fish.target == nil, "the fish are after the hero");
+  assert(not ("fish" in monsters.FOES) and "piranha" in monsters.FOES, "%(monsters.FOES)");
+}
+
+fun testLightningInTheWaterLeavesMeatOfTheFish() {
+  var game = pond();
+  var fish = put(game, "fish", 8, 8);
+  terrain.discharge(game, nil, 6, 8, 0);
+  assert(not fish->alive(), "the fish live");
+  assert(#game.items == 1 and game.items[0].key == "meat", "%(for item in game.items { item.key })");
+}
+
+// A pack in the water goes about together, and stays in it, also when
+// the hero it hunts stands on the shore; there, one that cannot bite keeps
+// no one from going on.
+fun testPiranhasHuntTogetherInTheWater() {
+  var game = pond();
+  var pack = monsters.spawn(game, monsters.BREEDS.piranha, [[8, 8], [9, 8], [8, 9], [9, 9]], false, [4, 4]);
+  assert(#pack == 4, "%(#pack) piranhas");
+  // The hero in a hole in the rock, out of sight.
+  game.level->setTile(SIZE + 6, game.hero.y, level.FLOOR);
+  game.hero.x = SIZE + 6;
+  game->look();
+  var far = 0;
+  var all = 0;
+  for i in range(200) {
+    rests(game, 1);
+    for one in pack {
+      assert(wet(game, one), "one is on the shore");
+      far = math.max(far, apart(one, pack[0]));
+      all += apart(one, pack[0]) / 600;
+    }
+  }
+  assert(far <= SIZE and all < 4, "one was %(far) steps from the first, all %(all) on average");
+  assert(pack[0].target == nil, "they hunt whom they do not see");
+  game.hero.x = 1;
+  game->look();
+  game->watch();
+  assert(game->menace() == nil, "those out of reach stop the hero");
+  var hp = game.hero.hp;
+  rests(game, 12);
+  assert(game.hero.hp < hp and #(for one in pack { if apart(one, game.hero) <= 2 { one } }) > 1, "they are at %(for one in pack { [one.x, one.y] })");
+}
+
+// The hero's blood in the water calls what lives in it, and on dry land
+// it does not.
+fun testBloodInTheWaterCallsWhatLivesThere() {
+  var game = pond();
+  var hero = game.hero;
+  var far = put(game, "piranha", 1 + rules.terrain.scent, hero.y);
+  far.breed = clone(far.breed);
+  var goblin = put(game, "goblin", hero.x, hero.y + 1);
+  hero->hurt(game, 1, goblin);
+  assert(far.target == nil, "it smells blood on dry land");
+  game.level->setTile(hero.x, hero.y, level.WATER);
+  hero->hurt(game, 1, goblin);
+  assert(far.target != nil and far.target[0] == hero.x and goblin.target == nil, "the blood calls %(far.target), the goblin %(goblin.target)");
+}
+
+// Every level's deep water has fish by its size, and all that live in it
+// are put there.
+fun testDeepWaterIsStocked() {
+  var schools = 0;
+  var hunters = 0;
+  for seed in range(1, 13) {
+    var game = play.unwatched(seed, nil);
+    game->enter(5);
+    var deep = game.level.tiles->cells(level.DEEP);
+    var fish = for one in game.monsters { if one.breed.key == "fish" { one } };
+    assert(#fish == rules.levels.fish.most or #fish == #deep \ rules.levels.fish.water, "%(#fish) schools in %(#deep) cells");
+    schools += #fish;
+    for one in game.monsters {
+      if not one.breed.deep { continue; }
+      assert(wet(game, one), "%(one.breed.key) is on dry land");
+      if not one.breed.neutral { hunters += 1; }
+    }
+  }
+  assert(schools > 0 and hunters > 0, "%(schools) schools, %(hunters) hunters");
+}

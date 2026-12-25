@@ -28,17 +28,15 @@ fun sees(game, monster) { return game.seen->get(monster.x, monster.y) == 1 and n
 fun seesCell(game, watcher, x, y) {
   if watcher == game.hero { return game.seen->get(x, y) == 1; }
   if watcher.asleep { return false; }
-  // (A line of sight is the same both ways: to where the hero stands,
-  // it is the hero's own view.)
-  var hero = game.hero;
-  var line = if hero != nil and x == hero.x and y == hero.y { game.view->get(watcher.x, watcher.y) == 1 } else { inSight(game, watcher.x, watcher.y, x, y) };
-  if not line { return false; }
   var dx = watcher.x - x;
   var dy = watcher.y - y;
   var far = dx * dx + dy * dy;
   var dark = watcher.darkvision;
-  if far <= dark * dark + dark { return true; }
-  return far <= watcher.sight * watcher.sight + watcher.sight and game.light.brightness->get(x, y) >= LIT;
+  if far > dark * dark + dark and (far > watcher.sight * watcher.sight + watcher.sight or game.light.brightness->get(x, y) < LIT) { return false; }
+  // (A line of sight is the same both ways: to where the hero stands,
+  // it is the hero's own view. It comes last, for it takes the longest.)
+  var hero = game.hero;
+  return if hero != nil and x == hero.x and y == hero.y { game.view->get(watcher.x, watcher.y) == 1 } else { inSight(game, watcher.x, watcher.y, x, y) };
 }
 
 // Whether a monster sees the hero: as it sees any cell (seesCell),
@@ -53,9 +51,9 @@ fun beholds(game, watcher, other) {
   return seesCell(game, watcher, other.x, other.y);
 }
 
-// The monsters the hero sees.
+// The enemies the hero sees.
 fun visible(game) {
-  return for monster in game.monsters { if monster->alive() and sees(game, monster) { monster } };
+  return for monster in game->foes() { if sees(game, monster) { monster } };
 }
 
 // Everyone who sees an item used, or a potion shatter, at a cell learns
@@ -120,13 +118,9 @@ fun oversee(game) {
     if not one->alive() or one.asleep { continue; }
     var sight = math.max(1, math.ceil(one.sight));
     var sees = rl.fov(map.opaque, one.x, one.y, sight, game.light.brightness, LIT, math.max(1, one.darkvision));
-    for y in range(math.max(0, one.y - sight), math.min(map.height, one.y + sight + 1)) {
-      for x in range(math.max(0, one.x - sight), math.min(map.width, one.x + sight + 1)) {
-        if sees->get(x, y) == 1 { game.seen->set(x, y, 1); }
-      }
-    }
-    map->see(sees, one.x, one.y, sight);
+    game.seen->fill(1, sees, 1);
   }
+  map->see(game.seen);
   for item in game.items {
     if game.seen->get(item.x, item.y) == 1 { item.seen = true; }
   }
@@ -148,7 +142,7 @@ fun look(game) {
   game.light = lighting(game);
   game.view = rl.fov(game.level.opaque, hero.x, hero.y, FAR);
   game.seen = rl.fov(game.level.opaque, hero.x, hero.y, sight, game.light.brightness, LIT, math.max(1, hero.darkvision));
-  game.level->see(game.seen, hero.x, hero.y, sight);
+  game.level->see(game.seen);
   for item in game.items {
     if game.seen->get(item.x, item.y) != 1 or item.seen { continue; }
     item.seen = true;

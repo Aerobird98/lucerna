@@ -99,6 +99,16 @@ The difference must show from above and on the back, which is what the camera se
 - Gear is the difference between the figure with the thing and the one without it (`hero.Gear`), in every pose.
 - Gear on the body has the colours of the same item on the floor.
 
+## In water
+
+- What swims has the face of the water at `fish.WATER` in its cell.
+  What is lower is seen through it, and what is higher breaks it.
+- A small fish is seen from above, so its outline there tells it, with a light along the back.
+- A school is one figure: its fish keep side by side and turn together, each at its own distance and beat.
+  A second school in the next cell then reads as more of the same one.
+- A jaw that is seen from above opens both ways, or only the snout is seen to move.
+- A school that dies drifts apart, belly up and pale.
+
 ## Blows
 
 - Blood is thrown one way: a long pool, strings of unequal length, and drops that get smaller the farther out they are.

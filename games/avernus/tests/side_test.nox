@@ -121,24 +121,21 @@ fun testAPressOnAPartIsNotForTheMap() {
   });
 }
 
-// With a screen in front the parts are there to be seen: a click on one goes
-// back, as beside the screen anywhere.
+// With a screen in front a click on the bare ground of a part goes back, as
+// beside the screen anywhere.
 fun testAClickBesideAScreenGoesBack() {
   everywhere(fun(played, name) {
-    var parts = for y in range(layout.FRAME.rows) { covered(y) };
+    var ground = [];
+    for y in range(layout.FRAME.rows) { for x in range(layout.FRAME.cols) { if widgets.areaAt(x, y) == "none" { ground->push([x, y]); } } }
     screens.show([mode = "log", page = 0]);
     screens.draw(0, nil);
-    var clicked = 0;
-    for y, row in parts {
-      for one in row {
-        if widgets.areaAt(one[0], y) != nil { continue; }
-        screens.show([mode = "log", page = 0]);
-        screens.click(one[0], y, "left");
-        assert(screens.front() == nil and #played->place()->take() == 0, "%(name): a click on %(one[0]), %(y) leaves %(screens.front())");
-        clicked += 1;
-      }
+    ground = for at in ground { if widgets.areaAt(at[0], at[1]) == nil { at } };
+    assert(#ground > 5, "%(name): the screen is over all parts");
+    for at in ground {
+      screens.show([mode = "log", page = 0]);
+      screens.click(at[0], at[1], "left");
+      assert(screens.front() == nil and #played->place()->take() == 0, "%(name): a click on %(at) leaves %(screens.front())");
     }
-    assert(clicked > 5, "%(name): the screen is over all parts");
   });
 }
 

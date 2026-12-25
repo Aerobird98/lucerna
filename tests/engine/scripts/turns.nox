@@ -60,6 +60,7 @@ loop->add(rat);
 
 loop->update(0.016);
 assert(loop->waiting() and rat.x == 10);
+assert(not loop->update(0.016));  // Nobody did anything.
 
 // A failed order costs no time: the rat does not move.
 hero.order = Walk(-1);
@@ -78,7 +79,7 @@ assert(#heroTurns == 6 and #acted == 10);
 
 // instead(): walking nowhere is a rest.
 hero.order = Walk(0);
-loop->update(0.016);
+assert(loop->update(0.016));
 assert(log[-1] == "hero rests");
 
 // An effect on a stage that holds the loop stops it until it is over.

@@ -165,11 +165,6 @@ fun lies(world, x, y) {
   var late = if forms.about(key).grows { x + y \ 2 } else { x * 13 + y * 29 };
   var pile = [];
   var ground = heap(world, pile, key, x, y, late);
-  // What swims is known only while it is seen.
-  if ground == "deep" and world->layer("seen")->get(x, y) == 1 {
-    var school = forms.school(fun(u, v) { return known(world, u, v) == "deep"; }, x, y);
-    if school != nil { pile->push(school); }
-  }
   for i, side in forms.SIDES {
     var beside = known(world, x + side[0], y + side[1]);
     var gathers = if beside == nil { nil } else { forms.edge(ground, beside, x + i, y) };

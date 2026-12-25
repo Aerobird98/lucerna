@@ -1,8 +1,9 @@
 # What is in the dungeon
 
-- **Monsters** of about a dozen kinds, from rats and bats to trolls, eels and shades.
+- **Monsters** of about a dozen kinds, from rats and bats to trolls and shades, with eels and piranhas in deep water.
   Some come in several roles: a goblin may be an archer, a shaman, a mage, a fire-eater or a thief.
   They sleep, hear and see, hunt in packs, run when hurt and come back, pick up what they find and use it.
+- **Fish** in deep water, which harm no one and flee from everyone, also from what the hero does not see.
 - **Items** that are not known until tried: potions, scrolls, rings, staffs and wands.
   Weapons and armour have a strength they ask for, an enchantment, and magic of their own.
   The magic is a prefix plain to see or a runic hidden until it works.

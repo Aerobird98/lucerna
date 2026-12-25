@@ -90,8 +90,8 @@ fun light(one, struck) {
   return "lit";
 }
 
-// Whoever is awake looks at the hero, or away from it when it flees; the
-// hero looks the way it last went or struck.
+// Whoever hunts the hero looks at it; all others, the hero too, look the way
+// they last went or struck.
 fun thing(world, one) {
   var rise = beside.rise(world, one);
   if one.kind == "item" {
@@ -104,11 +104,8 @@ fun thing(world, one) {
   if forms.has(one, "floating") { rise = math.max(rise, if one.kind == "hero" { LIFT } else { 0 }); }
   var dies = wounds.dies(one);
   if dies != nil { rise -= dies[1]; }
-  var turn = poses.facing();
-  if one.kind == "monster" {
-    var hero = eye.home(world);
-    turn = if one.asleep { 1 } else { (forms.toward(hero.x - one.x, hero.y - one.y) + if one.fleeing { 2 } else { 0 }) % 4 };
-  }
+  var hero = eye.home(world);
+  var turn = if one.hunts { forms.toward(hero.x - one.x, hero.y - one.y) } else { poses.facing(one) };
   var at = wounds.stands(one);
   var form = if dies == nil { poses.posed(one) } else { [forms.figure(one.breed or "hero", "fall"), dies[0], "fall"] };
   // (One that cannot move does not breathe either.)

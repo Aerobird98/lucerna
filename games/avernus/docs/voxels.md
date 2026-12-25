@@ -20,7 +20,7 @@ What the name of a tile does not tell is a word in its table `TILES`.
 - a wall before open ground is cut low, so that it hides nobody, and so is a door with someone behind it;
 - a cobweb hangs from the walls behind it;
 - moss, reeds, loose stones and shallows gather along an edge, here and there, and moss and small lights about every torch;
-- flowers, corals and weeds come in groves, a school of fish where the water is deep, and mist in a chasm (`bears`, `runs`);
+- flowers, corals and weeds come in groves, and mist in a chasm (`bears`, `runs`);
 - what hides whoever is on it is cut low or trodden down, and so is what burns (`low`);
 - one too big for that (`BROAD`) shoves the chair into a corner, and presses the barrel apart (`shoved`);
 - whoever is on a chair or an altar stands on top, and in water sinks in (`rises`).
@@ -33,6 +33,7 @@ All of these are only to be seen: the game knows of none, so the tile view and t
 `outputs/voxels.nox` puts them into the picture, with who and what is on them:
 
 - a figure is on its cell at once and makes the step there (`outputs/poses.nox`);
+- whoever hunts the hero looks at it, and all others look the way they last went;
 - whoever strikes, throws, shoots or casts (the event `aims`) makes its strike, and throws itself at one beside it;
 - whoever is hit blazes as the blow lands, is thrown back and bleeds away from it (`outputs/wounds.nox`);
 - what flies, bursts, howls or is noticed shows as models for a moment (`outputs/happens.nox`, kept in the air by `outputs/passing.nox`);
