@@ -331,8 +331,10 @@ void Painter::shade(const Scene &scene) {
     for (auto &[first, shade] : shades_) {
         for (int spot = 0; spot < kFlat; spot++) {
             // Between the middles of the four cells around the block.
-            double x = (first.first + spot % kCellBlocks + 0.5) / kCellBlocks - 0.5;
-            double y = (first.second + spot / kCellBlocks + 0.5) / kCellBlocks - 0.5;
+            int across = first.first + spot % kCellBlocks;
+            int down = first.second + spot / kCellBlocks;
+            double x = (across + 0.5) / kCellBlocks - 0.5;
+            double y = (down + 0.5) / kCellBlocks - 0.5;
             int x0 = static_cast<int>(std::floor(x));
             int y0 = static_cast<int>(std::floor(y));
             double sum[3] = {0, 0, 0};
