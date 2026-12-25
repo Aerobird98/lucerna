@@ -67,7 +67,8 @@ The scripts are in `games/avernus/art/sounds/`, and how loud and how high each p
 - A small creature sounds a fourth higher and a big one a fifth lower.
   So what a creature does is made of A D E G, which stay in the scale when they are moved so.
   Only a healing is a full chord.
-- What is told often is short and plain, and what is rare may be long.
+- What is told often is short, plain and quiet, and what is rare may be long.
+  A door is heard three times as often as a blow, and is half as loud.
 - What several do at one time is heard once.
 
 ## What a place sounds like
@@ -119,5 +120,5 @@ A cave of Dragon Warrior sinks so too, three semitones a floor.
 3. Make it: `python3 games/avernus/art/sounds/make.py pickup`.
 4. Measure it: `python3 games/avernus/art/sounds/measure.py pickup`.
    A mark says that half of the professionals do otherwise, so have a reason or change it.
-5. Give it a line in `sounds.nox`: effects are between 0.35 and 0.9, a blow 0.6, a loop of a place 0.2.
+5. Give it a line in `sounds.nox`: effects are between 0.3 and 0.9, a blow 0.6, a loop of a place 0.2.
 6. Let the user hear it beside the old one, for only an ear can say that it is good.
