@@ -1736,6 +1736,32 @@ static void testVoxels(const fs::path &folder) {
         scene.things[static_cast<std::size_t>(upper)].z = -4;
         CHECK(scene.seen(middle.x, middle.y) == std::vector<int>{upper});
     }
+
+    // Whatever stands about an edge of the picture, high up or beside its cell,
+    // what shows of it is what a wider picture shows there. (Seen from here, the
+    // canvas goes on as far as it can beyond the picture.)
+    scene.zoom = 8;
+    scene.eyeY = 3.5;
+    auto framed = [&](int margin) {
+        scene.width = 20 + 2 * margin;
+        scene.height = 10 + 2 * margin;
+        painter.paint(scene, scene.width * 8, scene.height * 8, 1, 0);
+        std::vector<std::uint32_t> pixels = painter.picture().pixels();
+        std::vector<std::uint32_t> inside;
+        for (int y = 0; y < 80; y++) {
+            auto from = pixels.begin() + (y + margin * 8) * scene.width * 8 + margin * 8;
+            inside.insert(inside.end(), from, from + 160);
+        }
+        return inside;
+    };
+    for (int i = 0; i < 4 * 17 * 17; i++) {
+        int beside = i % 4 < 3 ? (i % 4 - 1) * kCellVoxels : 0;
+        scene.things = {{3, i / 4 % 17 - 6, i / 68 - 5, i % 4 < 3 ? 0 : kMostHigh}};
+        scene.things[0].dx = beside;
+        scene.things[0].dy = -beside;
+        scene.changes++;
+        CHECK(framed(0) == framed(4));
+    }
 }
 
 // A crew does each part once, however many there are, and as often as asked.

@@ -257,13 +257,13 @@ std::pair<int, int> Painter::block(const Placed &thing) {
     return {nearest(thing.x, thing.dx), nearest(thing.y, thing.dy)};
 }
 
-// The light on every block that something lit in the picture stands on: the
-// level's, one of a cell, runs from the middle of one to the next in steps;
-// and less of it comes down where something stands about.
+// The light on every block that something lit stands on: the level's, one of a
+// cell, runs from the middle of one to the next in steps; and less of it comes
+// down where something stands about.
 void Painter::shade(const Scene &scene, const std::vector<Standing> &all) {
     shades_.clear();
     for (const Placed &thing : scene.things) {
-        if (thing.look == Look::kLit && scene.reaches(thing.x, thing.y)) shades_[block(thing)];
+        if (thing.look == Look::kLit) shades_[block(thing)];
     }
     if (shades_.empty()) return;
 

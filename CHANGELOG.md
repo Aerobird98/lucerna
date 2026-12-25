@@ -9,6 +9,7 @@ What changed in Avernus after 0.199.0 is in [its own changelog](games/avernus/CH
 
 - `voxel.seen(column, row)` lists what shows in a cell of the grid, so a click can be for a figure and not for the ground behind it.
 - `loop->waiting()` is true of a loop that has yet to begin, too.
+- The game no longer ends when something lit stands just outside the picture of the voxel view and reaches into it.
 
 ## 0.227.0 (2026-12-25)
 
