@@ -123,7 +123,7 @@ Age is a form placed by a rule, never a voxel by chance:
 ## Motion
 
 - Everything is built for `tiles.FRAME`, a tick of the room from 0 to 15, and is as it was after sixteen.
-  Only what drifts takes longer (`SLOW`, `DRIFT`): fish, drops, mist, the lights about a torch.
+  Only what drifts takes longer (`SLOW`, `DRIFT`): drops, mist, the lights about a torch.
 - Rest is the rule.
   Fire changes at every tick, a condition at every second, a glow or a cloud at every fourth (`tiles.beat`).
 - The air is still but for one gust that crosses the room (`tiles.gust`).

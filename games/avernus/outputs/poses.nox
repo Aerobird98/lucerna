@@ -15,7 +15,7 @@ def SLIDE = 0.15;                  // Seconds a step takes at the most.
 def LUNGE = [-3, 4, 10, 9, 5, 2];  // How many voxels one that strikes goes toward what it strikes, pose by pose,
 def HITS = 1;                      // and in which of them the blow is felt.
 def TREMOR = 0.1;                  // How long one that flees is a voxel aside.
-var turned = 1;                    // Which way the hero last went or struck.
+var ways = [=];                    // Which way each figure last went or struck.
 var stood = [=];                   // Where each figure was last seen: [x, y, foot, since], the foot it goes on with.
 var slides = [=];                  // Who is still on the way there: [dx, dy, since, seconds], from its cell.
 var doing = [=];                   // What each does now (see begin).
@@ -23,11 +23,11 @@ var trembles = 0;                  // Which way who flees trembles now, and
 var afraid = false;                // whether any does.
 var struck = false;                // Whether someone struck since the last pose.
 
-// The way the hero looks.
-fun facing() { return turned; }
-
 // A figure in the world, by a name that stays its own on the level.
-fun named(one) { return one.id or "hero"; }
+fun named(one) { return one.id or one.kind; }
+
+// The way it last went or struck, or toward the eye.
+fun facing(one) { return ways[named(one)] or 1; }
 
 // A figure begins to do something: `what` with the poses from `first` on,
 // `count` of them, and the way `to` what it strikes. What it did before, it
@@ -38,7 +38,7 @@ fun begin(one, what, first, count, to = nil) {
 // It strikes at a cell, by hand or from afar. (The hero shoots in poses of its
 // own; a breed strikes the way it does.)
 fun strikes(one, x, y, shot = false) {
-  if one.kind == "hero" and (x != one.x or y != one.y) { turned = forms.toward(x - one.x, y - one.y); }
+  if x != one.x or y != one.y { ways[named(one)] = forms.toward(x - one.x, y - one.y); }
   var what = if shot and one.kind == "hero" { "shoot" } else { "strike" };
   var to = if math.max(math.abs(x - one.x), math.abs(y - one.y)) == 1 { [x - one.x, y - one.y] } else { nil };
   begin(one, what, 0, voxel.ticks(forms.figure(forms.looksOf(one), what)), to);
@@ -60,7 +60,7 @@ fun places(one) {
   stood[name] = [one.x, one.y, foot, clock];
   slides[name] = nil;
   if from == nil or rl.steps(one.x, one.y, from[0], from[1]) != 1 { return; }
-  if one.kind == "hero" { turned = forms.toward(one.x - from[0], one.y - from[1]); }
+  ways[name] = forms.toward(one.x - from[0], one.y - from[1]);
   // (The next step may come sooner than this one takes: it is over by then.)
   slides[name] = [from[0] - one.x, from[1] - one.y, clock, math.min(SLIDE, clock - from[3])];
   var model = forms.figure(forms.looksOf(one), "move");
@@ -119,6 +119,7 @@ fun posed(one) {
 
 // Another world, with others in it.
 fun forget() {
+  ways = [=];
   stood = [=];
   slides = [=];
   doing = [=];

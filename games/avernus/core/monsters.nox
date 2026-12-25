@@ -125,13 +125,13 @@ def BREEDS = [
     depth = 5, asleep = 0.5, sight = 8, darkvision = 3,
     touch = "acid", bursts = [gas = "acid", volume = 60]
   ],
-  // Eels live in deep water and nowhere else (`submerges`): under it
-  // they are not seen and nothing reaches them; they come up to bite
-  // whoever is at the water's edge, and go under again (Game.dive).
+  // Eels live in deep water and nowhere else (`deep`). Under it
+  // (`submerges`) they are not seen and nothing reaches them; they come up
+  // to bite whoever is at the water's edge, and go under again (Game.dive).
   eel = [
     hp = 18, strength = 12, accuracy = 85, defense = 12, damage = [3, 7], speed = turn.NORMAL,
     depth = 3, asleep = 0, sight = 7, darkvision = 7,
-    regen = 3, innate = ["gilled"], submerges = true
+    regen = 3, innate = ["gilled"], deep = true, submerges = true
   ],
   // An eel that is lightning to the touch: a blow given or taken jolts
   // (terrain.touched), and the jolt runs on through the water; lightning
@@ -139,7 +139,22 @@ def BREEDS = [
   electriceel = [
     hp = 20, strength = 12, accuracy = 85, defense = 12, damage = [2, 5], speed = turn.NORMAL,
     depth = 7, asleep = 0, sight = 7, darkvision = 7,
-    regen = 3, innate = ["gilled"], submerges = true, touch = "shock"
+    regen = 3, innate = ["gilled"], deep = true, submerges = true, touch = "shock"
+  ],
+  // Small, but a pack of them, and quick: whoever is in the water with
+  // them is soon bitten all over. Blood in it calls them (terrain.shed).
+  piranha = [
+    hp = 5, strength = 4, accuracy = 70, defense = 15, damage = [1, 3], speed = 20,
+    depth = 4, group = [3, 4], asleep = 0, sight = 7, darkvision = 7,
+    innate = ["gilled"], deep = true
+  ],
+  // A school of fish. The `neutral` fight no one and are no one's enemy:
+  // they keep away from everyone they see (Monster.shy), an eel under the
+  // water too, so fish that flee from no one tell of one.
+  fish = [
+    hp = 1, strength = 1, accuracy = 0, defense = 20, damage = [0, 0], speed = 20,
+    depth = 1, asleep = 0, sight = 3, darkvision = 3,
+    innate = ["gilled"], deep = true, neutral = true, meat = 1
   ],
   // The bloats do no harm themselves (damage 0: such a one only comes
   // close); what they are full of does, when they burst.
@@ -171,7 +186,7 @@ def BREEDS = [
 // names one, and else as most breeds do (each its own copy of a list):
 // the Prototype pattern.
 def USUAL = [
-  flesh = true, group = [1, 1], flees = false, regen = 10, innate = [],
+  flesh = true, meat = rules.items.meat.chance, group = [1, 1], flees = false, regen = 10, innate = [],
   carries = false, throws = false, knows = [], learns = [items = false, moves = []], curiosity = 0,
   moves = []
 ];
@@ -184,6 +199,8 @@ for _, breed in BREEDS {
 }
 // A breed knows its own key, by which whatever shows it finds its look.
 for key, breed in BREEDS { breed.key = key; }
+// Those to fight: what a thing slays, and what one is turned into.
+def FOES = for key, breed in BREEDS { if not breed.neutral { key } };
 // The words of these are texts ("monster" of texts.nox), put on them here
 // and again whenever the language changes.
 texts.dress(BREEDS, "monster");
@@ -310,8 +327,10 @@ class Monster is stats.Actor {
     }
   }
 
-  // The whole pack learns where the hero is.
+  // The whole pack learns where the hero is, if it is any business of
+  // theirs.
   fun spot(self, game, x, y) {
+    if self.breed.neutral { return; }
     for mate in self.pack {
       if mate.asleep { continue; }
       if mate.target == nil and mate->alive() { game->happen("notices", mate); }
@@ -347,6 +366,7 @@ class Monster is stats.Actor {
       var shore = tactics.ashore(game, self);
       return shore or actions.Rest();
     }
+    if self.breed.neutral { return self->shy(game); }
     if hero == nil { return self->wander(game); }
     var toHero = game->toHero(self->way());
     var near = toHero->get(self.x, self.y);
@@ -383,6 +403,23 @@ class Monster is stats.Actor {
       if blood != nil { self->spot(game, blood[0], blood[1]); }
     }
     return if self.target == nil { self->wander(game) } else { self->hunt(game, hero, toHero, sees) };
+  }
+
+  // Neutral: it stays where it is, and runs from everyone it sees. What the
+  // hero does not see of them, it is told of. (It runs with a splash: all
+  // that are neutral live in the water.)
+  fun shy(self, game) {
+    var others = for other in game.heroes .. game->foes() { if other->alive() and senses.beholds(game, self, other) { other } };
+    var calm = not self.fleeing;
+    self.fleeing = #others > 0;
+    if not self.fleeing { return actions.Rest(); }
+    if calm {
+      game->happen("splashes", self);
+      var known = for other in others { if other->heroic() or senses.sees(game, other) { other } };
+      if #known == 0 and senses.sees(game, self) { game->say("message.scared", [monster = self->named()]); }
+    }
+    var cost = game.level->costOf(self->way());
+    return tactics.downhill(game, self, tactics.safety(cost, rl.dijkstra(cost, for other in others { [other.x, other.y] })), nil) or actions.Rest();
   }
 
   // Asleep: the noise the hero makes near may wake it and its pack.
@@ -436,10 +473,10 @@ class Monster is stats.Actor {
     if trail != nil { return trail; }
     if self.target[0] != self.x or self.target[1] != self.y {
       var path = rl.path(game.level->costOf(self->way()), self.x, self.y, self.target[0], self.target[1]);
+      // (One of deep water goes as far as the shore.)
+      if path == nil or #path == 0 or (self.breed.deep and game.level->tile(path[0][0], path[0][1]) != level.DEEP) { self.target = nil; }
       var next = tactics.next(game, path);
-      if next != nil { return self->toward(next[0], next[1]); }
-      if path == nil or #path == 0 { self.target = nil; }
-      return actions.Rest();
+      return if self.target != nil and next != nil { self->toward(next[0], next[1]) } else { actions.Rest() };
     }
     // Lost the hero: back to wandering.
     self.target = nil;
@@ -474,29 +511,23 @@ class Monster is stats.Actor {
     return if next != nil { self->toward(next[0], next[1]) } else { nil };
   }
 
-  // Walks with its pack towards the middle of a room picked by the first of
-  // the pack; there, the first picks another. An item in sight comes first.
+  // Goes with its pack towards the middle of a room, or a cell of deep
+  // water, picked by the first of the pack; there, the first picks another.
+  // An item in sight comes first.
   fun wander(self, game) {
-    // One of deep water drifts about in it.
-    if self.breed.submerges {
-      var dx = game.dice->int(-1, 1);
-      var dy = game.dice->int(-1, 1);
-      if game.level->tile(self.x + dx, self.y + dy) == level.DEEP and game->actorAt(self.x + dx, self.y + dy) == nil { return actions.Walk(dx, dy); }
-      return actions.Rest();
-    }
     var fetch = self->seek(game);
     if fetch != nil { return fetch; }
     var leader = self->leader();
     var map = game.level;
     if leader.goal == nil or (leader == self and self.x == leader.goal[0] and self.y == leader.goal[1]) {
-      leader.goal = level.middle(game.dice->pick(map.rooms));
+      leader.goal = if self.breed.deep { game.dice->pick(map.tiles->cells(level.DEEP)) } else { level.middle(game.dice->pick(map.rooms)) };
     }
     var goal = leader.goal;
     // The rest of the pack keeps near the first.
     if leader != self and math.abs(self.x - leader.x) <= rules.monsters.regroup.near and math.abs(self.y - leader.y) <= rules.monsters.regroup.near and leader.goal == goal and game.dice->chance(rules.monsters.regroup.chance) {
       return actions.Rest();
     }
-    var step = tactics.downhill(game, self, game->waypoint(goal), game->foe(self));
+    var step = tactics.downhill(game, self, game->waypoint(leader, self->way()), game->foe(self));
     if step == nil and leader == self { leader.goal = nil; }
     return step or actions.Rest();
   }
@@ -524,7 +555,7 @@ fun kinds(depth, mood, style) {
   var found = [=];
   for name, breed in BREEDS {
     // (Those of deep water live in no room: see populate.)
-    if breed.depth > depth or breed.submerges { continue; }
+    if breed.depth > depth or breed.deep { continue; }
     found[name] = (weights[name] or 1) * (local[name] or 1);
   }
   return found;
@@ -548,7 +579,7 @@ fun spawn(game, breed, cells, asleep, size = nil) {
       // What its breed starts with, ready to shoot (Game.outfit).
       if breed.starts != nil { game->outfit(monster, breed.starts); }
       // Some start with an item of their own.
-      if breed.carries and dice->chance(rules.levels.carries) { game->give(monster, items.random(dice, game.level.depth, BREEDS->keys())); }
+      if breed.carries and dice->chance(rules.levels.carries) { game->give(monster, items.random(dice, game.level.depth, FOES)); }
       monster.asleep = asleep;
       monster.pack = pack;
       pack->push(monster);
@@ -557,6 +588,13 @@ fun spawn(game, breed, cells, asleep, size = nil) {
     }
   }
   return pack;
+}
+
+// Puts a pack of a breed of deep water in it (`deep`, its cells), about
+// one place there.
+fun stock(game, breed, deep) {
+  var heart = game.dice->pick(deep);
+  spawn(game, breed, for at in deep { if rl.steps(heart[0], heart[1], at[0], at[1]) <= rules.levels.shoal { at } }, false);
 }
 
 // Monsters for a level: a group for every few rooms, more the deeper,
@@ -581,15 +619,13 @@ fun populate(game) {
     var cells = map->floorOf(room);
     spawn(game, breed, cells, dice->chance(breed.asleep));
   }
-  // Deep water wide enough may hide one of those that live in it, the
-  // deepest that may be there the likelier.
+  // In deep water there are fish, the more the wider it is, and in that
+  // which is wide enough, now and then, something that hunts there.
   var deep = map.tiles->cells(level.DEEP);
-  if #deep < rules.levels.eels.water or not dice->chance(rules.levels.eels.chance) { return; }
-  var dwellers = for name, breed in BREEDS { if breed.submerges and breed.depth <= map.depth { breed } };
-  if #dwellers == 0 { return; }
-  var breed = dwellers[0];
-  for other in dwellers { if other.depth > breed.depth { breed = other; } }
-  spawn(game, breed, deep, false);
+  for i in range(math.min(rules.levels.fish.most, #deep \ rules.levels.fish.water)) { stock(game, BREEDS.fish, deep); }
+  if #deep < rules.levels.hunters.water or not dice->chance(rules.levels.hunters.chance) { return; }
+  var hunters = for key in FOES { if BREEDS[key].deep and BREEDS[key].depth <= map.depth { BREEDS[key] } };
+  if #hunters > 0 { stock(game, dice->pick(hunters), deep); }
 }
 
-return [BREEDS = BREEDS, Monster = Monster, kinds = kinds, spawn = spawn, populate = populate];
+return [BREEDS = BREEDS, FOES = FOES, Monster = Monster, kinds = kinds, spawn = spawn, populate = populate];

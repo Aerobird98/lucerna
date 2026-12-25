@@ -43,6 +43,21 @@ int fieldFill(NoxVM *vm, int) {
     return 0;
 }
 
+// field->times(factor): every number so many times what it was; what is
+// infinite stays so. The field itself is the result.
+int fieldTimes(NoxVM *vm, int) {
+    Field *field = fieldArg(vm, 1);
+    double factor = nox_check_number(vm, 2);
+    if (nox_has_error(vm)) return 0;
+    for (int y = 0; y < field->height(); y++) {
+        for (int x = 0; x < field->width(); x++) {
+            if (std::isfinite(field->at(x, y))) field->at(x, y) *= factor;
+        }
+    }
+    nox_push_value(vm, 1);
+    return 1;
+}
+
 int fieldCopy(NoxVM *vm, int) {
     Field *field = fieldArg(vm, 1);
     if (nox_has_error(vm)) return 0;
@@ -178,6 +193,7 @@ void setFieldMethods(NoxVM *vm) {
         {"get", fieldGet, 3, 3},
         {"set", fieldSet, 4, 4},
         {"fill", fieldFill, 2, 2},
+        {"times", fieldTimes, 2, 2},
         {"copy", fieldCopy, 1, 1},
         {"cells", fieldCells, 2, 2},
         {"clone", fieldCopy, 1, 1},

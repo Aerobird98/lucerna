@@ -270,7 +270,7 @@ def ground(add):
             number = i + 1 if name in tiles.MANY else ""
             add(
                 "tiles/%s%s" % (name, number),
-                tiles.SLOW if name in ("school", "puddle", "mist") else ROUND,
+                tiles.SLOW if name in ("puddle", "mist") else ROUND,
                 lambda t, b=build, s=i, at=row if name in in_walls else None: built(b, s, at),
             )
 
@@ -285,12 +285,16 @@ def figures(add):
     for name, (figure, *sets) in BREEDS.items():
         idle = sets[0][0]
         for what, poses in zip(("idle", "move", "strike"), (*sets[:2], blow(sets[2]))):
-            every = 1 if what != "idle" else 2 if name.endswith("eel") else 4  # ticks a pose
+            every = 1 if what != "idle" else max(1, ROUND // len(poses))  # ticks a pose
             add(
                 "creatures/%s-%s" % (name, what),
                 len(poses) * every,
                 lambda t, f=figure, p=poses, e=every: shape(states.Worn(f(p[t // e]))),
             )
+        if len(sets) > 3:  # a school, which neither tips over nor lies down
+            add("creatures/%s-fall" % name, 4, lambda t, f=figure, p=sets[3]: shape(f(p[t])))
+            add("creatures/%s-asleep" % name, 1, lambda t, f=figure, p=idle: shape(f(p)))
+            continue
         if name != "bat-down":
             add(
                 "creatures/%s-fall" % name,

@@ -309,8 +309,8 @@ class Make {
 // and that lacks what it gives, or nil.
 fun mate(game, actor, move) {
   var best = nil;
-  for other in game.monsters {
-    if other == actor or not other->alive() or other.asleep or other->under(move.gives) { continue; }
+  for other in game->foes() {
+    if other == actor or other.asleep or other->under(move.gives) { continue; }
     if move.hurt and other.hp >= other.maxHp { continue; }
     var steps = rl.steps(actor.x, actor.y, other.x, other.y);
     if steps > move.reach or not senses.inSight(game, actor.x, actor.y, other.x, other.y) { continue; }

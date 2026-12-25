@@ -4,6 +4,15 @@ What changed in Avernus in each version of Lucerna, newest first.
 The game has the engine's version ([CONTRIBUTING.md](../../CONTRIBUTING.md#version-numbers)).
 What changed up to 0.199.0 is in [Lucerna's changelog](../../CHANGELOG.md).
 
+## 0.211.0 (2026-12-25)
+
+- Schools of fish live in deep water: they harm no one, keep away from everyone, and flee from an eel that the hero does not see.
+- Lightning in the water leaves meat of the fish.
+- Piranhas hunt in deep water, in small packs that go about together.
+- The hero's blood in water calls the eels and piranhas in it.
+- Whoever lives in deep water stops a run or a rest only where it can bite.
+- In the voxel view, whoever does not hunt the hero looks the way it goes.
+
 ## 0.210.0 (2026-12-24)
 
 - The voxel view has new floors, walls, water, grass, bridges, statues, doors and stairs, in quieter colours that change from one part of a level to the next.

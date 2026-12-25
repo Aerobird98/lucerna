@@ -28,17 +28,15 @@ fun sees(game, monster) { return game.seen->get(monster.x, monster.y) == 1 and n
 fun seesCell(game, watcher, x, y) {
   if watcher == game.hero { return game.seen->get(x, y) == 1; }
   if watcher.asleep { return false; }
-  // (A line of sight is the same both ways: to where the hero stands,
-  // it is the hero's own view.)
-  var hero = game.hero;
-  var line = if hero != nil and x == hero.x and y == hero.y { game.view->get(watcher.x, watcher.y) == 1 } else { inSight(game, watcher.x, watcher.y, x, y) };
-  if not line { return false; }
   var dx = watcher.x - x;
   var dy = watcher.y - y;
   var far = dx * dx + dy * dy;
   var dark = watcher.darkvision;
-  if far <= dark * dark + dark { return true; }
-  return far <= watcher.sight * watcher.sight + watcher.sight and game.light.brightness->get(x, y) >= LIT;
+  if far > dark * dark + dark and (far > watcher.sight * watcher.sight + watcher.sight or game.light.brightness->get(x, y) < LIT) { return false; }
+  // (A line of sight is the same both ways: to where the hero stands,
+  // it is the hero's own view. It comes last, for it takes the longest.)
+  var hero = game.hero;
+  return if hero != nil and x == hero.x and y == hero.y { game.view->get(watcher.x, watcher.y) == 1 } else { inSight(game, watcher.x, watcher.y, x, y) };
 }
 
 // Whether a monster sees the hero: as it sees any cell (seesCell),
@@ -53,9 +51,9 @@ fun beholds(game, watcher, other) {
   return seesCell(game, watcher, other.x, other.y);
 }
 
-// The monsters the hero sees.
+// The enemies the hero sees.
 fun visible(game) {
-  return for monster in game.monsters { if monster->alive() and sees(game, monster) { monster } };
+  return for monster in game->foes() { if sees(game, monster) { monster } };
 }
 
 // Everyone who sees an item used, or a potion shatter, at a cell learns

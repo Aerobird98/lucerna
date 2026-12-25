@@ -74,6 +74,7 @@ def TABLES = [
   "magic.PREFIXES" = magic.PREFIXES,
   "magic.SUFFIXES" = magic.SUFFIXES,
   "monsters.BREEDS" = monsters.BREEDS,
+  "monsters.FOES" = monsters.FOES,
   "moves.MOVES" = moves.MOVES,
   "moves.READS" = moves.READS,
   "player.KINDS" = player.KINDS,
@@ -619,7 +620,7 @@ class Game {
     var what = "empty";
     if held.item {
       what = "item";
-      self->place(items.random(self.dice, self.level.depth, monsters.BREEDS->keys()), x, y);
+      self->place(items.random(self.dice, self.level.depth, monsters.FOES), x, y);
     } else if held.gas != nil {
       what = "gas";
       terrain.release(self, held.gas, x, y, rules.terrain.cask.gas);
@@ -651,8 +652,8 @@ class Game {
   // a pack within reach that hunts no one goes to look what it was, as
   // little on its guard as before.
   fun lure(self, actor, cell) {
-    for monster in self.monsters {
-      if monster == actor or not monster->alive() or monster->state() != "wandering" or rl.steps(cell[0], cell[1], monster.x, monster.y) > rules.senses.clatter { continue; }
+    for monster in self->foes() {
+      if monster == actor or monster->state() != "wandering" or rl.steps(cell[0], cell[1], monster.x, monster.y) > rules.senses.clatter { continue; }
       var leader = monster->leader();
       if leader.goal == cell { continue; }
       leader.goal = cell;
@@ -670,7 +671,7 @@ class Game {
     self->happen(if locked { "unlock" } else { "door" }, actor, [what = "chest"]);
     self->happen("chest", actor, [lock = if locked { "locked" } else { "plain" }]);
     for n in range(if locked { rules.terrain.chest.locked } else { 1 }) {
-      var item = items.random(self.dice, self.level.depth, monsters.BREEDS->keys());
+      var item = items.random(self.dice, self.level.depth, monsters.FOES);
       if locked { items.purify(item); }
       self->place(item, x, y);
     }
@@ -693,7 +694,7 @@ class Game {
     self->scatter(actor);
     if actor->heroic() { return; }
     var breed = actor.breed;
-    if breed.flesh and self.dice->chance(rules.items.meat.chance) { self->place(items.Item("meat"), actor.x, actor.y); }
+    if breed.flesh and self.dice->chance(breed.meat) { self->place(items.Item("meat"), actor.x, actor.y); }
     var bursts = breed.bursts;
     if bursts != nil {
       terrain.release(self, bursts.gas, actor.x, actor.y, bursts.volume);
@@ -880,6 +881,10 @@ class Game {
     if actor->heroic() { return senses.visible(self); }
     return for hero in self.heroes { if hero->alive() and senses.beholds(self, actor, hero) { hero } };
   }
+
+  // The monsters alive that fight: the hero's enemies, and each other's
+  // friends.
+  fun foes(self) { return for monster in self.monsters { if monster->alive() and not monster.breed.neutral { monster } }; }
 
   // The hero a monster is against: the nearest that lives, or nil.
   fun foe(self, monster) {
@@ -1087,7 +1092,7 @@ class Game {
       self->say("message.magic.waver");
       return;
     }
-    var keys = for key in monsters.BREEDS->keys() { if monsters.BREEDS[key] != monster.breed { key } };
+    var keys = for key in monsters.FOES { if monsters.BREEDS[key] != monster.breed { key } };
     var breed = monsters.BREEDS[self.dice->pick(keys)];
     var other = self->kin(monster, breed, monster.x, monster.y);
     if breed.carries {
@@ -1319,10 +1324,11 @@ class Game {
     return self.ways->get("safety", toHero, fun() { return tactics.safety(self.level.cost, toHero); });
   }
 
-  // The way to a room's middle from everywhere, made again only when the
-  // cost of walking changes (a secret door found).
-  fun waypoint(self, goal) {
-    return self.ways->get("%(goal)", self.level.walking, fun() { return rl.dijkstra(self.level.cost, [goal]); });
+  // The way to the goal of a pack from everywhere, for one of it that goes
+  // `way`, made again only when the pack has another goal or the cost of
+  // walking changes (a secret door found).
+  fun waypoint(self, leader, way) {
+    return self.ways->get(leader, "%(way) %(leader.goal) %(self.level.walking)", fun() { return rl.dijkstra(self.level->costOf(way), [leader.goal]); });
   }
 
   // A message about a blow, if the hero is in it or sees it; one the hero
@@ -1405,13 +1411,15 @@ class Game {
       if seen and not monster.noticed {
         // (Counted under a name of its own: the breed it seems, asleep or not.)
         var kind = "%(monster->seems().key) %(monster.asleep)";
-        if news[kind] == nil { news[kind] = [count = 0, kind = if monster.asleep { texts.line("message.see.asleep", [kind = monster->kind()]) } else { monster->kind() }]; }
+        if news[kind] == nil { news[kind] = [count = 0, neutral = monster.breed.neutral, kind = if monster.asleep { texts.line("message.see.asleep", [kind = monster->kind()]) } else { monster->kind() }]; }
         news[kind].count += 1;
       }
       monster.noticed = seen;
     }
-    for key, seen in news {
-      if seen.count == 1 { self->say("message.see.one", [kind = texts.a(seen.kind)]); } else { self->say("message.see.many", [count = seen.count, kinds = texts.many(seen.kind)]); }
+    // (A neutral one is no reason to stop.)
+    for _, seen in news {
+      self->put(if seen.count == 1 { texts.line("message.see.one", [kind = texts.a(seen.kind)]) } else { texts.line("message.see.many", [count = seen.count, kinds = texts.many(seen.kind)]) });
+      if not seen.neutral { self->disturb(); }
     }
     if not self.hero->alive() and not self.over {
       self.over = true;
@@ -1430,9 +1438,10 @@ class Game {
   }
 
   // The one in sight and awake that keeps the hero from going by itself.
+  // (One of deep water does so only where it can bite.)
   fun menace(self) {
     for monster in senses.visible(self) {
-      if not monster.asleep { return monster; }
+      if not monster.asleep and (not monster.breed.deep or rl.steps(self.hero.x, self.hero.y, monster.x, monster.y) <= 1) { return monster; }
     }
     return nil;
   }

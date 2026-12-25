@@ -4,6 +4,7 @@ strikes by)."""
 import bat
 import blobs
 import eel
+import fish
 import gnoll
 import goblin
 import hero
@@ -48,6 +49,8 @@ BREEDS = {
     "acidmound": (blobs.acid, blobs.ACID_IDLE, blobs.ACID_MOVE, blobs.ACID_SLAM),
     "eel": swimmer(),
     "electriceel": swimmer(body="dusk", ends="dusk", fin="gold", spark="gold"),
+    "piranha": (fish.piranha, fish.IDLE, fish.SWIM, fish.BITE),
+    "fish": (fish.school, fish.ROUND, fish.DART, fish.DART, fish.DEAD),
     "bloat": bloat("caustic", "acid", "acid"),
     "giddy": bloat("giddy", "plum", "gold"),
     "marsh": bloat("marsh", "marsh", "rust"),
