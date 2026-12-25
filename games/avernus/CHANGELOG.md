@@ -12,6 +12,7 @@ What changed up to 0.199.0 is in [Lucerna's changelog](../../CHANGELOG.md).
 - The log tells of a school of fish once, where it told of it whenever it came into sight.
 - In the voxel view whoever swims is in the water to the neck, where it looked as if it waded, and goes in at the brink.
 - The text mode tells one that swims or floats how wide the water or chasm is and which ways are free, where it said there was no way out.
+- One pack fewer lives on a level: since the creatures go about, they meet the hero more often.
 - A hero that explores or plays by itself keeps off the grass a fire will come to, where it fled into it, and on fire keeps to bare floor.
 - A turn takes half the time to work out, where beasts shut in a room looked over the whole level for a place to go.
 - A game saved by an earlier version cannot be gone on with.
