@@ -22,14 +22,15 @@ fun moves(world, x, y, lent = false) {
   moved = [world = world, home = [x = from.x, y = from.y], x = x, y = y, lent = lent];
 }
 
-// A cursor on the level is followed, a cell a frame, until the view shows it;
-// with no cursor any more (nil), the view is back where it belongs.
-fun follows(world, view, cursor) {
+// A cursor on the level is followed, a cell a frame, until it is `seen` (a
+// fun(x, y), of a cell of the level); with no cursor any more (nil), the view
+// is back where it belongs.
+fun follows(world, view, cursor, seen) {
   if cursor == nil {
     if moved != nil and moved.lent { moved = nil; }
     return;
   }
-  if view.shown(world, cursor.x, cursor.y) != nil { return; }
+  if seen(cursor.x, cursor.y) { return; }
   var from = view.centre(world);
   var step = fun(from, to) { return from + math.max(-1, math.min(1, to - from)); };
   moves(world, step(from.x, cursor.x), step(from.y, cursor.y), true);

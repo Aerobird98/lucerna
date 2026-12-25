@@ -234,6 +234,13 @@ fun focusDraw() {
   }
 }
 
+// The ground of what stands over the map: black, and it takes the clicks on
+// it, so they do not reach the map.
+fun ground(x, y, width, rows) {
+  screen.fill(x, y, width, rows, " ", nil, palette.black);
+  for row in range(rows) { area(x, y + row, width, "none"); }
+}
+
 // A line of text that a click on works as a key; lit when chosen.
 fun line(x, y, width, text, color, key, lit) {
   if lit { screen.fill(x, y, width, 1, " ", nil, palette.slate0); }
@@ -420,9 +427,7 @@ fun around(rows, room, menu) {
 // Draws the rows of a box.
 fun show(x, y, width, rows, menu) {
   y = math.max(1, math.min(y, layout.FRAME.rows - 1 - #rows));
-  screen.fill(x - 1, y - 1, width + 2, #rows + 2, " ", nil, palette.black);
-  // The box itself takes the clicks under it, so they do not reach the map.
-  for i in range(-1, #rows + 1) { area(x - 1, y + i, width + 2, "none"); }
+  ground(x - 1, y - 1, width + 2, #rows + 2);
   if menu != nil and clicks.moved {
     for i, row in rows {
       if row[2] != nil and over(x, y + i, width) { menu.cursor = row[3]; }
@@ -493,6 +498,9 @@ fun scrolled() {
   return was;
 }
 
+// The bare ground drawn so far takes no click any more: what is written on it
+// still does.
+fun bare() { clicks.areas = for a in clicks.areas { if a.key != "none" { a } }; }
 // Clears the whole grid for a screen that takes all of it: what was
 // drawn is gone, and so are its buttons.
 fun cover(cols, rows) {
@@ -539,4 +547,4 @@ fun progress(x, y, width, done, all) {
   if filled > 0 { screen.fill(x, y, filled, 1, " ", nil, palette.slate1); }
 }
 
-return [focused = focused, focusOn = focusOn, focusOff = focusOff, focusKey = focusKey, focusMove = focusMove, focusDraw = focusDraw, kind = kind, DO = DO, cover = cover, height = height, pointed = pointed, choice = choice, choices = choices, scrolled = scrolled, paged = paged, picked = picked, targets = targets, begin = begin, areaAt = areaAt, BLANK = BLANK, LETTER = LETTER, LETTERS = LETTERS, area = area, bar = bar, box = box, button = button, buttons = buttons, card = card, does = does, drawHint = drawHint, hintColumn = hintColumn, hinted = hinted, label = label, list = list, offered = offered, over = over, perPage = perPage, progress = progress, signed = signed, wrap = wrap];
+return [focused = focused, focusOn = focusOn, focusOff = focusOff, focusKey = focusKey, focusMove = focusMove, focusDraw = focusDraw, ground = ground, kind = kind, DO = DO, cover = cover, bare = bare, height = height, pointed = pointed, choice = choice, choices = choices, scrolled = scrolled, paged = paged, picked = picked, targets = targets, begin = begin, areaAt = areaAt, BLANK = BLANK, LETTER = LETTER, LETTERS = LETTERS, area = area, bar = bar, box = box, button = button, buttons = buttons, card = card, does = does, drawHint = drawHint, hintColumn = hintColumn, hinted = hinted, label = label, list = list, offered = offered, over = over, perPage = perPage, progress = progress, signed = signed, wrap = wrap];

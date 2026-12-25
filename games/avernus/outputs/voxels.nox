@@ -18,8 +18,6 @@ import outputs.poses;
 import outputs.settings;
 import outputs.wounds;
 
-fun fit(frame) {}  // (The picture has the shape it is drawn in.)
-
 def UNDER = -12;  // A tile's model reaches this deep under the ground.
 // The light where no lamp reaches, for a cell in sight: cool, as lamps are
 // warm; blue seen from under the water, and violet by one who sees things.
@@ -45,7 +43,7 @@ fun pixels() {
   var own = settings.get("zoom");
   return math.max(1, math.min(most, suits + if type(own) == "number" { math.floor(own) } else { 0 }));
 }
-// Finds them for a picture of so many cells of the grid.
+// Finds them for a part of the grid of so many cells.
 fun measure(width, height) {
   var cell = screen.display().cell;
   suits = math.max(1, math.min(width * cell \ (2 * SPAN * ACROSS), height * cell \ (SPAN * DOWN)));
@@ -54,8 +52,8 @@ fun measure(width, height) {
 }
 fun nearer(by) { settings.set("zoom", math.max(1, math.min(most, pixels() + by)) - suits); }
 
-// The place of the level in the middle of the picture: where the eye is
-// (eye.nox), which goes with the hero as it steps.
+// The place of the level it looks at: where the eye is (eye.nox), which goes
+// with the hero as it steps.
 fun centre(world) {
   var at = eye.at(world);
   if not eye.away(world) {
@@ -64,11 +62,13 @@ fun centre(world) {
   }
   return [x = math.max(0, math.min(world.width - 1, at.x)), y = math.max(0, math.min(world.height - 1, at.y))];
 }
-// What it shows is moved by so many cells of the grid, or parts of them: the
-// level lies aslant in it.
+// The place as far from another as so many cells of the grid are, or parts of
+// them: the level lies aslant in it.
+fun beyond(at, dx, dy) { return [x = at.x + (2 * dy + dx) / wideness, y = at.y + (2 * dy - dx) / wideness]; }
+// What it shows is moved by so many.
 fun slide(world, dx, dy) {
-  var at = centre(world);
-  eye.moves(world, at.x - (2 * dy + dx) / wideness, at.y - (2 * dy - dx) / wideness);
+  var to = beyond(centre(world), -dx, -dy);
+  eye.moves(world, to.x, to.y);
 }
 
 // From the level to the screen and back, as in the tile view.
@@ -170,24 +170,30 @@ fun stand(world) {
   passing.put();
 }
 
-// Draws a world in a part of the grid. The level is laid anew only when the
+// Draws a world over the whole grid, so that what it looks at is in the middle
+// of a part of it (see the tile view). The level is laid anew only when the
 // world has changed or the eye is on another cell of it, and those on it stand
 // anew when one changes its pose too (the Dirty Flag pattern); the engine moves
 // what moves by itself. `time` is the seconds gone by.
 fun draw(world, left, top, width, height, time) {
   if made[0] != world {
-    made = [world, nil, nil, nil, nil, nil, nil, nil, nil];
+    made = [world, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil];
     moments.forget();
   }
   var changed = moments.goes(time);
   if made[1] != world.changes { poses.sees(world.things); }
   measure(width, height);
+  var cols = screen.cols();
+  var rows = screen.rows();
+  // (From the middle of the part to the middle of the picture.)
+  var across = cols / 2 - left - width / 2;
+  var down = rows / 2 - top - height / 2;
+  var middle = beyond(centre(world), across, down);
   // (The eye goes by two voxels at a time, which are whole pixels both ways.)
-  var at = centre(world);
   var whole = fun(value) { return math.round(value * SPAN / 2) * 2 / SPAN; };
-  voxel.show(left, top, width, height, whole(at.x), whole(at.y), wideness);
+  voxel.show(0, 0, cols, rows, whole(middle.x), whole(middle.y), wideness);
   var over = eye.at(world);
-  var now = [world, world.changes, width, height, math.round(over.x), math.round(over.y), wideness, #wounds.gone(), passing.hiding()];
+  var now = [world, world.changes, cols, rows, across, down, math.round(over.x), math.round(over.y), wideness, #wounds.gone(), passing.hiding()];
   var other = false;
   for i, one in now { if one != made[i] { other = true; } }
   if other {
@@ -197,4 +203,4 @@ fun draw(world, left, top, width, height, time) {
   if other or changed { stand(world); }
 }
 
-return [fit = fit, draw = draw, centre = centre, slide = slide, nearer = nearer, shown = shown, onLevel = onLevel, happens = happens.happens, mark = mark];
+return [draw = draw, centre = centre, slide = slide, nearer = nearer, shown = shown, onLevel = onLevel, happens = happens.happens, mark = mark];

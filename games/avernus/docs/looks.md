@@ -71,6 +71,12 @@ A shape is a grid of tracks around the map, as a page's grid is in a browser.
 It only says which parts go in which.
 There is a column left of the map and one right of it, columns in the head above it, and the foot under it.
 
+The map goes from wall to wall, under all of them.
+What it looks at is in the middle of its own track, where no part stands.
+In the others a part takes no more of it than its lines, on a black ground that comes down with them (`ground` in `outputs/side.nox`).
+A press on that ground is the part's, and beside it the map's (`under` in `play/screens.nox`).
+`side_test.nox` holds the parts to this.
+
 No size of a layout is set by hand.
 A part says the fewest rows it looks right in and the most it has use for (`needs`).
 The map says the fewest cells it is worth showing in.

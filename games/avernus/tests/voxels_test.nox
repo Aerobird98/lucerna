@@ -229,8 +229,8 @@ fun testALevelShows() {
     var cell = voxels.onLevel(world, at[0], at[1]);
     assert(cell.x == eye.x and cell.y == eye.y, "and %(cell) is there");
     voxels.mark(world, eye.x, eye.y, "#ff0000");
-    // Outside the picture no cell shows.
-    assert(voxels.shown(world, eye.x + 40, eye.y) == nil and voxels.onLevel(world, 5, 5) == nil);
+    // Outside the picture, which is as large as the grid, no cell shows.
+    assert(voxels.shown(world, eye.x + 40, eye.y) == nil and voxels.onLevel(world, 90, 5) == nil);
     // Seen from elsewhere, dreaming and afloat.
     world.facts.dreaming = true;
     eye.x += 1;
@@ -522,7 +522,7 @@ fun testEverySightShowsInSigns() {
   var made = happening();
   var world = made[0];
   var hero = made[1];
-  views.now().fit([sidebar = 10, top = 0, width = 60, height = 34]);
+  views.now().draw(world, 10, 0, 60, 34, 0);
   var shown = sights.Sights(world);
   var left = sights.SIGHTS->keys();
   for event in made[2] .. [["dies", [who = hero]]] {
@@ -558,7 +558,6 @@ fun testBothViewsHoldTheTurnsAsLong() {
     var world = percept.Percept(g.level.width, g.level.height)->update(g);
     var hero = nil;
     for one in world.things { if one.kind == "hero" { hero = one; } }
-    views.now().fit([sidebar = 10, top = 0, width = 60, height = 34]);
     views.now().draw(world, 10, 0, 60, 34, 0);
     var shown = sights.Sights(world);
     var steps = [];
