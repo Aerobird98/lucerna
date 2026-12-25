@@ -53,6 +53,22 @@ fun testEveryItemOfAGameShows() {
   }
 }
 
+// A gas is as strong in its colour as there is much of it.
+fun testAGasShowsHowMuchThereIs() {
+  for key, colour in looks.GASES {
+    var full = num("0x" .. colour[1:]);
+    assert(looks.gas(key, 8) == full and looks.gas(key, 80) == full and looks.gas(key, 4) < full, "%(key) shows as %(looks.gas(key, 8)) and %(looks.gas(key, 4))");
+  }
+}
+
+// What is shot flies as a line the way it goes.
+fun testAnArrowFliesAsALine() {
+  var signs = for way in [[4, 1], [-1, 2], [2, 2], [-3, 2]] {
+    looks.flight([item = [key = "arrows"], shot = true, from = [5, 5], path = [[5, 5], [5 + way[0], 5 + way[1]]]])[0]
+  };
+  assert(signs->join() == "-|\\/", "they fly as %(signs)");
+}
+
 // Every bolt has a colour, and whatever is said to flash by name.
 fun testEveryBoltAndFlashHasALook() {
   same("bolt", items.BOLTS->keys(), looks.BOLTS);
