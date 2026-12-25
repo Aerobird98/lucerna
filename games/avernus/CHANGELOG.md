@@ -4,6 +4,16 @@ What changed in Avernus in each version of Lucerna, newest first.
 The game has the engine's version ([CONTRIBUTING.md](../../CONTRIBUTING.md#version-numbers)).
 What changed up to 0.199.0 is in [Lucerna's changelog](../../CHANGELOG.md).
 
+## 0.223.0 (2026-12-25)
+
+- The stepping stones over deep water and the bridges over a chasm lead across: they went slantwise, so that hardly any could be walked.
+- A flooded level has a wide lake with islands in it, where it had a few ponds, and a riven one a long chasm, where it had short ones.
+- A new level is made six times faster, and the slowest ten times.
+- A game that was left is gone on with at once, where up to 500 actions of it were played again.
+- In a replay of a game that had been loaded, going back to the start of a level no longer ends the game with an error.
+- The autopilot swims on where what it took for a shore is more water, where it could go to and fro for ever.
+- A game saved by an earlier version cannot be gone on with.
+
 ## 0.222.0 (2026-12-25)
 
 - Inside: the deeds are data alone, a monster is made and the nearest of some is found in one place, and the tests share their scenes.

@@ -489,7 +489,7 @@ fun wetWay(map) {
 }
 
 // Where swimming would take it that walking does not: the stairs, or
-// else the nearest dry cell. [x, y], or nil.
+// else the nearest cell that is dry for all it knows. [x, y], or nil.
 fun across(game) {
   var hero = game.hero;
   var map = game.level;
@@ -512,12 +512,15 @@ fun cross(game, shore) {
 // hurled in: no autopilot swims but to get across.
 fun swim(auto, game, cost) {
   var hero = game.hero;
+  var here = auto.here;
   if game.level->tile(hero.x, hero.y) != level.DEEP or hero->floats() {
-    auto.here.shore = nil;
+    here.shore = nil;
     return nil;
   }
-  auto.here.spots = [];
-  var over = cross(game, auto.here.shore);
+  here.spots = [];
+  // (What it took for a shore, unseen, may be more water.)
+  if here.shore != nil and game.level.knownCost->get(here.shore[0], here.shore[1]) == 0 { here.shore = across(game); }
+  var over = cross(game, here.shore);
   if over != nil { return over; }
   var dry = tactics.ashore(game, hero);
   if dry != nil { return dry; }

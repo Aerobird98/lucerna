@@ -263,8 +263,8 @@ fun corridors(plan) {
   return if #cells == 0 { [] } else { [[cells = cells]] };
 }
 
-// Whether a tile is a door nothing holds shut.
-fun door(tile) { return tile == level.DOOR or tile == level.SECRET_DOOR; }
+// Whether there is a door on a cell that anyone can open.
+fun door(map, x, y) { return level.TILES[map->tile(x, y)].opens != nil; }
 
 // What lies behind every door that is the only way in, [cells, gate]: what
 // the hero's start does not reach on the bare level with the door shut.
@@ -275,7 +275,7 @@ fun deadEnds(map) {
   for y in range(map.height) {
     for x in range(map.width) {
       var size = chokes->get(x, y);
-      if size == 0 or not door(map->tile(x, y)) { continue; }
+      if size == 0 or not door(map, x, y) { continue; }
       var shut = map.cost->copy();
       shut->set(x, y, 0);
       var reach = level.reach(shut, map.start);
@@ -291,7 +291,7 @@ fun deadEnds(map) {
 // gate in place of the door.
 fun nooks(plan, blueprint) {
   return for site in plan.deadEnds {
-    if #site.cells >= blueprint.size[0] and #site.cells <= blueprint.size[1] and door(plan.map->tile(site.gate[0], site.gate[1])) { site }
+    if #site.cells >= blueprint.size[0] and #site.cells <= blueprint.size[1] and door(plan.map, site.gate[0], site.gate[1]) { site }
   };
 }
 
@@ -420,7 +420,7 @@ fun build(game) {
     game = game, map = map, dice = dice,
     away = rl.dijkstra(map.cost, [map.start]),
     deadEnds = deadEnds(map),  // Before any machine shut a door.
-    holding = nil,  // The kind of item a holder is being built for.
+    holding = nil,             // The kind of item a holder is being built for.
     inRoom = map.inRoom
   ];
   for blueprint in BLUEPRINTS {
