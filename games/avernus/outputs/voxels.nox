@@ -91,21 +91,21 @@ fun light(one, struck) {
 // Whoever hunts the hero looks at it; all others, the hero too, look the way
 // they last went or struck.
 fun thing(world, one) {
-  var rise = beside.rise(world, one);
   if one.kind == "item" {
-    // (In deep water it floats, as deep as one wades.)
     var lies = forms.lies(one, one.x, one.y);
-    voxel.put(lies[0], one.x, one.y, math.max(forms.rise("water"), rise), lies[1], if one.seen { "lit" } else { "memory" });
+    voxel.put(lies[0], one.x, one.y, beside.rise(world, one, one.x, one.y), lies[1], if one.seen { "lit" } else { "memory" });
     return;
   }
-  // (Whoever is off the floor does not wade.)
+  // (On its way it goes by what is under it: it is in the water from the brink
+  // on. Whoever is off the floor does not wade.)
+  var at = wounds.stands(one);
+  var rise = beside.rise(world, one, math.round(at[0]), math.round(at[1]));
   if forms.has(one, "floating") { rise = math.max(rise, if one.kind == "hero" { LIFT } else { 0 }); }
   var dies = wounds.dies(one);
   if dies != nil { rise -= dies[1]; }
   var hero = eye.home(world);
   var side = if one.hunts { forms.toward(hero.x - one.x, hero.y - one.y) } else { poses.facing(one) };
   var turn = forms.turned(side);
-  var at = wounds.stands(one);
   var form = if dies == nil { poses.posed(one) } else { [forms.figure(one.breed or "hero", "fall"), dies[0], "fall"] };
   // (One that cannot move does not breathe either.)
   var still = if forms.has(one, "paralysed") { 0 } else { form[1] };

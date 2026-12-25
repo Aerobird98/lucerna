@@ -65,6 +65,10 @@ def TILES = [
 ];
 // Who is too broad to stand on a seat or in a barrel.
 def BROAD = ["jackal", "troll", "marshtroll", "acidmound", "eel", "electriceel"];
+// Who lives in deep water: it is made as it shows there. All others swim, and
+// so much of them is out of it.
+def DEEPLINGS = ["eel", "electriceel", "piranha", "fish"];
+def NECK = 8;
 // What is made to be thrown or shot: it flies point first, as a bolt does.
 // Anything else flies as it lies on the floor.
 def MISSILES = ["arrows", "firearrows", "poisonarrows", "slowarrows", "knives", "spears", "javelins", "stones"];
@@ -281,6 +285,12 @@ fun looksOf(one) {
 }
 // How high someone is.
 fun top(one) { return HEADS[looksOf(one)][2]; }
+// How high someone or something is above the floor, so under it, in deep water:
+// a thing floats, as deep as one wades.
+fun swims(one) {
+  if one.kind == "item" { return rise("water"); }
+  return if one.breed in DEEPLINGS { rise("deep") } else { math.min(rise("deep"), NECK - top(one)) };
+}
 // What shows a condition on someone: [model, x, y, z], beside its cell by
 // parts of it and over its foot, for one that looks to a side; nil for one not
 // worn.
@@ -298,4 +308,4 @@ fun skin(key) { return key in SKIN; }
 // A gas is as many clouds as there is of it.
 fun gas(key, volume) { return model("air/%(key)%(if volume <= 3 { 1 } else if volume <= 6 { 2 } else { 3 })"); }
 
-return [SIDES = SIDES, sideOf = sideOf, turned = turned, toward = toward, about = about, kin = kin, chance = chance, tile = tile, edge = edge, cliff = cliff, sunk = sunk, bears = bears, sided = sided, figure = figure, fire = fire, blaze = blaze, blood = blood, spray = spray, rise = rise, size = size, low = low, gas = gas, kind = kind, flight = flight, lies = lies, air = air, top = top, worn = worn, wears = wears, skin = skin, has = has, looksOf = looksOf, gear = gear];
+return [SIDES = SIDES, sideOf = sideOf, turned = turned, toward = toward, about = about, kin = kin, chance = chance, tile = tile, edge = edge, cliff = cliff, sunk = sunk, bears = bears, sided = sided, figure = figure, fire = fire, blaze = blaze, blood = blood, spray = spray, rise = rise, size = size, low = low, gas = gas, kind = kind, flight = flight, lies = lies, air = air, top = top, worn = worn, wears = wears, skin = skin, has = has, looksOf = looksOf, gear = gear, swims = swims, DEEPLINGS = DEEPLINGS, NECK = NECK];

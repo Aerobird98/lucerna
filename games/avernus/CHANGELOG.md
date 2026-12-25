@@ -9,6 +9,7 @@ What changed up to 0.199.0 is in [Lucerna's changelog](../../CHANGELOG.md).
 - A lake or a chasm takes the corridors it lies over, where every one of them was left in it as stepping stones or a bridge.
 - It is crossed where one could not get on without that, by the shortest way, and straight over where the way round is long.
 - The log tells of a school of fish once, where it told of it whenever it came into sight.
+- In the voxel view whoever swims is in the water to the neck, where it looked as if it waded, and goes in at the brink.
 - A game saved by an earlier version cannot be gone on with.
 
 ## 0.226.0 (2026-12-25)

@@ -137,10 +137,12 @@ fun joined(world, key, x, y) {
 // What a tile is with `what` on it: cut low or trodden down, but not where it
 // goes on.
 fun beneath(world, key, x, y, what) { return if what == nil or #joined(world, key, x, y) > 0 { key } else { forms.low(key, what) }; }
-// How high one is above the floor, or under it, by the tile it is on.
-fun rise(world, one) {
-  var key = known(world, one.x, one.y);
-  return if key == nil { 0 } else { forms.rise(beneath(world, key, one.x, one.y, on(one.x, one.y) or forms.size(one))) };
+// How high someone or something is above the floor, or under it, by the tile of
+// the cell it is over.
+fun rise(world, one, x, y) {
+  var key = known(world, x, y);
+  if key == "deep" { return forms.swims(one); }
+  return if key == nil { 0 } else { forms.rise(beneath(world, key, x, y, on(x, y) or forms.size(one))) };
 }
 
 // How what shuts a way is turned, in the wall it is of.
