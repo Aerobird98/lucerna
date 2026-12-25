@@ -445,28 +445,6 @@ fun testTheHeroObeysOnlyWhatFits() {
   assert(hero.control.order is actions.Walk, "the order is not the step");
 }
 
-// A step into a closed door opens it; a wall and what the hero takes for one
-// stay as they are, and a monster knows better.
-fun testAStepIntoAClosedDoorOpensIt() {
-  var game = play.unwatched(5, nil);
-  var hero = game.hero;
-  var map = game.level;
-  var x = hero.x + 1;
-  // What a step into a tile does, and what the tile is then.
-  var stepped = fun(tile, actor, dx) {
-    map->setTile(x, hero.y, tile);
-    var done = actions.Walk(dx, 0)->perform(game, actor);
-    for done.instead != nil { done = done.instead->perform(game, actor); }
-    return [done.ok, map->tile(x, hero.y)];
-  };
-  assert("%(stepped(level.WALL, hero, 1))" == "%([false, level.WALL])", "a wall opened as a door");
-  assert("%(stepped(level.SECRET_DOOR, hero, 1))" == "%([false, level.SECRET_DOOR])", "the hero opened a door it takes for a wall");
-  assert("%(stepped(level.DOOR, hero, 1))" == "%([true, level.OPEN_DOOR])" and hero.x == x - 1, "the door beside the hero stayed shut");
-  map->setTile(x + 1, hero.y, level.FLOOR);
-  var goblin = monsters.Monster(monsters.BREEDS.goblin, x + 1, hero.y);
-  assert("%(stepped(level.SECRET_DOOR, goblin, -1))" == "%([true, level.OPEN_DOOR])", "a goblin does not find its own door");
-}
-
 // The frightened cannot bring themselves to strike, and one of deep water
 // goes under it, out of reach.
 fun testTheFrightenedFlinchAndAnEelGoesUnder() {
@@ -610,10 +588,7 @@ fun testAStepMeetsWhatStandsInItsWay() {
   var edge = walk(true);
   assert(not edge.ok and edge.why.key == "message.walk.chasm", "a careful step went over the edge");
   var depth = game.level.depth;
-  var over = walk(false);
-  assert(over.ok and over.instead != nil and game.level.depth == depth, "the step over the edge is not a fall");
-  over.instead->perform(game, hero);
-  assert(game.level.depth == depth + 1 or not hero->alive(), "the hero fell nowhere");
+  assert(walk(false).ok and game.level.depth == depth + 1, "the hero fell nowhere");
 }
 
 // What is in use and is thrown, dropped or used again comes off first;
@@ -639,6 +614,69 @@ fun testWhatIsInUseMakesWay() {
   assert(not none.ok and none.why.key == "message.item.twoRings", "a ring went on with no finger free");
   assert(game->use(hero, last, rings[0]).ok, "a ring did not go on in the place of another");
   assert(last in hero.rings and not (rings[0] in hero.rings) and #hero.rings == rules.load.rings and rings[0] in hero.backpack, "the rings did not change places");
+}
+
+// Neither the water nor a thief takes what is in use, a bow and the quiver
+// as little as a blade; and one arrow thrown leaves the rest at hand.
+fun testWhatIsInUseStaysWithItsOwner() {
+  var game = play.unwatched(3, nil);
+  var hero = game.hero;
+  hero.backpack = for item in hero.backpack { if items.inUse(hero, item) { item } };
+  game->outfit(hero, [["shortbow", 1], ["arrows", 8]]);
+  var pack = clone(for item in hero.backpack { item.key });
+  assert(hero.ranged != nil and hero.quiver != nil, "the bow is not ready");
+  var thief = monsters.Monster(monsters.BREEDS.thief, hero.x, hero.y);
+  for n in range(100) {
+    game->swim(hero, true);
+    moves.steal(game, thief, hero);
+  }
+  assert("%(for item in hero.backpack { item.key })" == "%(pack)", "something in use is gone: %(for item in hero.backpack { item.key })");
+  var arrows = hero.quiver;
+  assert(game->throw(hero, arrows, hero.x + 1, hero.y).ok and hero.quiver == arrows and arrows.count == 7, "the quiver is put away for one arrow");
+}
+
+// Whatever brings the hero to a cell, it takes what lies there: a step, a
+// blow that hurls it, a leap through the air, the way down. On an altar only
+// a step of its own does.
+fun testWhoComesToAThingTakesIt() {
+  var game = play.unwatched(3, nil);
+  var hero = game.hero;
+  var map = game.level;
+  for monster in game.monsters { monster.hp = 0; }
+  game.monsters = [];
+  game.items = [];
+  hero.x = 5;
+  hero.y = 5;
+  for x in range(5, 10) { map->setTile(x, 5, level.FLOOR); }
+  var takes = fun(x, move) {
+    game->lay(items.Item("healing"), x, 5);
+    move();
+    assert(hero.x == x, "the hero did not come to %(x): %(hero.x)");
+    return game->itemAt(x, 5) == nil;
+  };
+  assert(takes(6, fun() { actions.Walk(1, 0)->perform(game, hero); }), "a step leaves it");
+  assert(takes(7, fun() { game->shift(hero, 7, 5); }), "a hurl leaves it");
+  var staff = game->give(hero, items.Item("blinkstaff"));
+  staff.charges = 1;
+  assert(takes(9, fun() { actions.Use(staff, [9, 5])->perform(game, hero); }), "a blink leaves it");
+  map->setTile(8, 5, level.ALTAR);
+  assert(not takes(8, fun() { game->shift(hero, 8, 5); }), "a hurl takes it from the altar");
+  // Levels with something on every bare cell: what lies where the hero sets
+  // out is taken, once the way down is said.
+  var many = rules.levels.items.more;
+  rules.levels.items.more = 9000;
+  var taken = 0;
+  for depth in range(2, 6) {
+    var before = #game.log.lines;
+    game->enter(depth);
+    var said = for line in game.log.lines[before:] { line.line.key };
+    assert(game->itemAt(hero.x, hero.y) == nil, "what lies where the hero sets out is left at depth %(depth)");
+    var picked = for i, key in said { if key->find("message.pickUp") == 0 { i } };
+    assert(#picked == 0 or picked[0] > said->find("message.game.descend"), "it is said before the way down: %(said)");
+    taken += #picked;
+  }
+  rules.levels.items.more = many;
+  assert(taken > 0, "nothing lay where the hero set out");
 }
 
 // With no room for it a thing dropped stays as it was, in its place in the

@@ -365,7 +365,7 @@ fun choose(game, actor, enemy, dice) {
 // (Monster.loot).
 fun steal(game, attacker, target) {
   var loose = for item in target.backpack {
-    if not items.inUse(target, item) and item != target.ranged and item != target.quiver and item.kind.category != "key" { item }
+    if not items.inUse(target, item) and item.kind.category != "key" { item }
   };
   if #loose == 0 { return false; }
   var item = game->part(target, game.dice->pick(loose));

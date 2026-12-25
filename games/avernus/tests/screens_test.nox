@@ -378,7 +378,8 @@ fun testWhatIsInSightAroundAScreenCanBePressed() {
     begun(played, false);
     var pressed = 0;
     // Presses all that is in sight with no screen in front and with this
-    // one; a press that is nobody's leaves it there and sends nothing.
+    // one; a press that is nobody's leaves it there as it was and sends
+    // nothing.
     var every = fun(name) {
       screens.show(nil);
       screens.draw(0, nil);
@@ -393,8 +394,9 @@ fun testWhatIsInSightAroundAScreenCanBePressed() {
         screens.show(front);
         screens.draw(0, nil);
         played->world()->take();
+        var was = "%(front)";
         screens.click(target.x, target.top, "left");
-        assert(screens.front() != front or #played->world()->take() > 0, "%(target.key) does nothing beside %(front)");
+        assert(screens.front() != front or "%(front)" != was or #played->world()->take() > 0, "%(target.key) does nothing beside %(front)");
         pressed += 1;
       }
     };

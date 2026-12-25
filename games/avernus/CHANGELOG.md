@@ -4,6 +4,22 @@ What changed in Avernus in each version of Lucerna, newest first.
 The game has the engine's version ([CONTRIBUTING.md](../../CONTRIBUTING.md#version-numbers)).
 What changed up to 0.199.0 is in [Lucerna's changelog](../../CHANGELOG.md).
 
+## 0.220.0 (2026-12-25)
+
+- A door shuts by itself behind whoever went through, unless something lies in it, and one step goes into it, where it took two.
+- Rats, jackals, bats, acid mounds and bloats cannot open doors: a shut one keeps them out, and what is said of them tells so.
+- What lies where the hero sets out on a level is picked up, and so it is after a blow or a blink takes the hero to it.
+- No herb grows its pods where the hero sets out.
+- A level has about four packs of monsters more, since the doors and the autopilot's better care made the game easier.
+- Neither the water nor a thief takes the bow and the arrows in use, and one arrow thrown leaves the rest in the quiver.
+- The creatures in sight are one list, the nearest first and the fish last: in the sidebar, for the next one to look at, and to aim at.
+- While aiming, a creature's line in the sidebar aims at it.
+- The autopilot runs from gas and fire as from an enemy, and rests well clear of them, where it went to and fro in the cloud.
+- The autopilot searches for a secret door elsewhere when there is none near, where it stood in one place for ever.
+- The autopilot goes on to the enemy it was after, where it could go to and fro between two for ever.
+- What a hallucinating hero takes a creature for is the same when the game is loaded or played again.
+- A game saved by an earlier version cannot be gone on with.
+
 ## 0.218.0 (2026-12-25)
 
 - In the voxel view a wall cut low is still one of stones, where it looked like a road.

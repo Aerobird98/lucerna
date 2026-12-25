@@ -16,6 +16,7 @@ import outputs.settings;
 import outputs.sights;
 import outputs.sounds;
 import outputs.tiles;
+import outputs.wording;
 import play.pointing;
 import play.screens;
 import play.session;
@@ -33,6 +34,23 @@ fun table() {
 // in the game as it stands.
 fun sent(played) { return for command in played->place()->take() { command.name }; }
 fun means(played) { return for command in played->place()->take() { player.meant(played.game, command.name, command.values)[0] }; }
+
+// A table with nothing around the hero but floor, seven cells each way.
+fun cleared() {
+  var played = table();
+  var game = played.game;
+  game.monsters = [];
+  game.items = [];
+  for at in level.around(game.hero.x, game.hero.y, 7) { game.level->setTile(at[0], at[1], level.FLOOR); }
+  return played;
+}
+// What the player sees now, with a game that waits for it.
+fun anew(played) {
+  played.game->look();
+  played.game.loop.acts += 1;
+  played->look();
+  played->offer();
+}
 
 fun testAClickBesideTheHeroIsAStepAndOnItARest() {
   var played = table();
@@ -111,6 +129,43 @@ fun testAMonsterIsFoughtFromItsSheet() {
   assert(screens.front() == nil and sent(played)->join() == "fight", "it is not fought");
 }
 
+// Those in sight are one list wherever they are listed or gone through: those
+// that fight first, the awake before the asleep, the nearer first.
+fun testThoseInSightAreOneList() {
+  var played = cleared();
+  var game = played.game;
+  var hero = game.hero;
+  for dx, one in [["fish", false], ["rat", true], ["jackal", false], ["goblin", false]] {
+    var monster = monsters.Monster(monsters.BREEDS[one[0]], hero.x + 1 + dx, hero.y);
+    monster.lore = game.lore->mind([], false);
+    monster.pack = [monster];
+    monster.asleep = one[1];
+    game->add(monster);
+  }
+  anew(played);
+  var keys = for one in wording.foes(played->now()) { one.breed };
+  assert(keys->join(" ") == "jackal goblin rat fish", "those in sight are in no order: %(keys)");
+  // Aiming begins at the first and goes on to the next, and a line of the
+  // sidebar is the one it says.
+  screens.show(nil);
+  screens.key("do:next");
+  var aimed = fun() { return screens.front().x - hero.x; };
+  assert(aimed() == 3, "the first is not looked at: %(aimed())");
+  screens.key("do:next");
+  assert(aimed() == 4, "the next is not looked at: %(aimed())");
+  screens.key("do:sheet:2");
+  assert(screens.front().mode == "target" and aimed() == 2, "a creature's line does not aim at it: %(aimed())");
+  screens.key("do:next");
+  assert(aimed() == 1, "what follows it is not next: %(aimed())");
+  screens.key("do:sheet");
+  assert(screens.front().mode == "sheet" and screens.front().who == "hero", "the hero's own line does not open its sheet");
+  screens.show(nil);
+  screens.key("do:sheet:2");
+  assert(screens.front().who == 2, "a creature's line does not open its sheet");
+  screens.key("f");
+  assert(screens.front() == nil and "%(for one in played->place()->take() { one.values })" == "%([[hero.x + 2, hero.y]])", "another is fought than its sheet says");
+}
+
 // A move ready in its place that needs a cell is aimed first, at the nearest
 // foe; one that needs none, or an empty place, is asked for at once.
 fun testAMoveInItsPlaceIsAimedOrMade() {
@@ -159,22 +214,6 @@ fun testAClickFartherAwayIsAFightOrAWalk() {
   assert(sent(played)->join() == "stop", "it is not stopped");
 }
 
-// A table with nothing around the hero but floor, seven cells each way.
-fun cleared() {
-  var played = table();
-  var game = played.game;
-  game.monsters = [];
-  game.items = [];
-  for at in level.around(game.hero.x, game.hero.y, 7) { game.level->setTile(at[0], at[1], level.FLOOR); }
-  return played;
-}
-// What the player sees now, with a game that waits for it.
-fun anew(played) {
-  played.game->look();
-  played.game.loop.acts += 1;
-  played->look();
-  played->offer();
-}
 // A frame of the game, as main.nox has it.
 fun frame(played) {
   played->obey();
@@ -235,8 +274,8 @@ fun clicked(played, x, y) {
   for i in range(20) { played->advance(10); }
 }
 
-// A walk hands over to what a step into the cell pointed at does: the
-// same from afar, from beside it and around a corner.
+// A walk hands over to what a step into the cell pointed at does (into a
+// door it is a step): the same from afar, from beside it and around a corner.
 fun testAWalkEndsWithWhatAStepThereDoes() {
   for far in [4, 1] {
     for tile in [level.CHEST, level.BARREL, level.DOOR] {
@@ -247,7 +286,7 @@ fun testAWalkEndsWithWhatAStepThereDoes() {
       var y = hero.y;
       map->setTile(x, y, tile);
       clicked(played, x, y);
-      assert(map->tile(x, y) != tile and hero.x == x - 1 and hero.y == y, "%(far) away, a click on %(level.TILES[tile].key) does nothing to it");
+      assert(map->tile(x, y) != tile and hero.x == (if tile == level.DOOR { x } else { x - 1 }) and hero.y == y, "%(far) away, a click on %(level.TILES[tile].key) does nothing to it");
       assert(hero.pilot == nil, "the walk goes on");
     }
   }
@@ -401,7 +440,7 @@ fun testARunBeginsWithAStep() {
   var from = opened.game.hero.x;
   opened.game.level->setTile(from + 1, opened.game.hero.y, level.DOOR);
   given(opened, "run", [1, 0]);
-  assert(opened.game.level->tile(from + 1, opened.game.hero.y) == level.OPEN_DOOR and opened.game.hero.x > from, "a run stops at a door");
+  assert(opened.game.level->tile(from + 1, opened.game.hero.y) == level.DOOR and opened.game.hero.x > from + 1, "a run stops at a door");
   // Over a bridge it goes on.
   var played = cleared();
   var hero = played.game.hero;

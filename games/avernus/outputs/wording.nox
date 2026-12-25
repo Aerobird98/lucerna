@@ -168,24 +168,29 @@ fun lasts(condition) {
   return texts.fill("side.condition", [name = name, turns = condition.turns]);
 }
 
-// The creatures in sight of the world's hero, in the order they are
-// gone at: those awake before those asleep, the nearer first.
+// The creatures in sight of the world's hero as they read, in the order they
+// are gone at: those that fight before those that do not, those awake before
+// those asleep, the nearer first. A list of them, the next to aim at and a
+// place in either are all of this one.
 fun foes(world) {
-  var from = nil;
-  for thing in world.things {
-    if thing.kind == "hero" { from = thing; }
-  }
-  var steps = fun(to) { return rl.steps(from.x, from.y, to.x, to.y); };
-  var seen = for thing in world.things { if thing.kind == "monster" and thing.seen { thing } };
-  if from == nil { return seen; }
-  seen->sort(fun(a, b) {
-    if a.asleep != b.asleep { return b.asleep; }
-    return steps(a) < steps(b);
+  return world->read("foes %(texts.language())", fun(known) {
+    var from = nil;
+    var seen = [];
+    for thing in things(known) {
+      if thing.kind == "hero" { from = thing; }
+      if thing.kind == "monster" and thing.seen { seen->push(thing); }
+    }
+    if from == nil { return seen; }
+    var steps = fun(to) { return rl.steps(from.x, from.y, to.x, to.y); };
+    seen->sort(fun(a, b) {
+      for last in ["neutral", "asleep"] { if a[last] != b[last] { return b[last]; } }
+      return steps(a) < steps(b);
+    });
+    return seen;
   });
-  return seen;
 }
 
 return [
-  foes = foes, fact = fact, latest = latest, things = things, lasts = lasts, burden = burden, packLine = packLine, moveLine = moveLine, moveState = moveState, moveSlots = moveSlots, place = place, hero = hero,
+  foes = foes, fact = fact, latest = latest, lasts = lasts, burden = burden, packLine = packLine, moveLine = moveLine, moveState = moveState, moveSlots = moveSlots, place = place, hero = hero,
   move = move, ready = ready, logLine = logLine, deedLine = deedLine, deedSays = deedSays, deedsDone = deedsDone, kindsKnown = kindsKnown, kindSays = kindSays, end = end
 ];

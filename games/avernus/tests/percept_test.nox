@@ -221,7 +221,7 @@ fun testTheWorldSaysWhatThePackHolds() {
   assert(#pack == #hero.backpack, "not every thing of the pack is said");
   for slot, item in hero.backpack {
     assert(texts.say(pack[slot].name) == item->name(g.lore), "a thing is not in its place: %(pack[slot].name)");
-    assert(pack[slot].worn == items.inUse(hero, item), "%(pack[slot].name) is in use otherwise");
+    assert((pack[slot].using != nil) == items.inUse(hero, item), "%(pack[slot].name) is in use otherwise");
   }
   var hand = pack[hero.backpack->find(hero.weapon)];
   assert(hand.using == "inHand" and hand.use == "takeOff", "the weapon in hand is not said to be");
@@ -249,8 +249,8 @@ fun testEveryUseOfAThingIsSaid() {
   var said = fun(item) { return pack[hero.backpack->find(item)]; };
   assert(said(hero.ranged).using == "toShoot" and said(hero.ranged).use == "takeOff", "the bow is not ready to shoot");
   assert(said(hero.quiver).using == "inQuiver", "the arrows are not in the quiver");
-  assert(said(hero.armour).using == "worn" and said(hero.armour).worn, "the armour is not worn");
-  assert(said(ring).using == "onFinger" and said(ring).worn, "the ring is not on a finger");
+  assert(said(hero.armour).using == "worn", "the armour is not worn");
+  assert(said(ring).using == "onFinger", "the ring is not on a finger");
   assert(said(staff).asks == "cell" and said(staff).use == "cast", "the staff asks no cell to aim at");
   // One not known yet asks for a cell as well, or it would tell what it is not.
   var unknown = for key in ["blinkstaff", "slowwand"] { g->give(hero, items.Item(key)) };

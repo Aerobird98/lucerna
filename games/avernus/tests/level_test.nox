@@ -54,3 +54,24 @@ fun testEveryTileIsKnown() {
     }
   }
 }
+
+// Nothing is strewn where someone stands, a herb's pods as little as its
+// stalk: here in every other column.
+fun testNothingIsStrewnUnderAnyone() {
+  var pods = 0;
+  for depth in range(1, 5) {
+    var built = made(depth, depth);
+    var bare = drawn(built);
+    architect.strew(built, rl.rng(depth), fun(x, y) { return x % 2 == 0; });
+    assert(drawn(built) != bare, "depth %(depth): nothing is strewn");
+    for y in range(built.height) {
+      for x in range(built.width) {
+        var tile = built->tile(x, y);
+        if level.podOf(tile) == nil and level.stalkOf(tile) == nil { continue; }
+        assert(x % 2 == 1, "depth %(depth): %(level.TILES[tile].key) under someone at %(x),%(y)");
+        pods += 1;
+      }
+    }
+  }
+  assert(pods > 0, "no herbs to look at");
+}

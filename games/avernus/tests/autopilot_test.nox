@@ -2,6 +2,7 @@
 // (autopilot.nox).
 import core.senses;
 import core.play;
+import core.rules;
 import core.choices;
 import core.items;
 import core.actions;
@@ -108,13 +109,7 @@ fun testABarricadeIsBurned() {
         burned += 1;
         break;
       }
-      // (A step into a door opens it, as in a game.)
-      if game.level->tile(hero.x + action.dx, hero.y + action.dy) == level.DOOR {
-        game.level->setTile(hero.x + action.dx, hero.y + action.dy, level.OPEN_DOOR);
-      } else {
-        hero.x += action.dx;
-        hero.y += action.dy;
-      }
+      game->shift(hero, hero.x + action.dx, hero.y + action.dy);
       game->look();
     }
   }
@@ -465,6 +460,35 @@ fun testAWalkGoesRoundWhoeverIsSeen() {
   }
 }
 
+// Two that stay where they are, each in sight over statues from one end of a
+// passage, with the way to it leading out at the other end: it goes on to
+// the one it was after, and not to and fro between the two for ever.
+fun testItDoesNotGoToAndFroBetweenTwo() {
+  var game = bare();
+  var hero = game.hero;
+  var map = game.level;
+  hero.x = map.width \ 2;
+  hero.y = map.height \ 2;
+  for at in level.around(hero.x, hero.y, 8) { map->setTile(at[0], at[1], level.WALL); }
+  for y in range(-4, 5) { map->setTile(hero.x, hero.y + y, level.FLOOR); }
+  for side in [-1, 1] {
+    var end = hero.y + 3 * side;
+    for i in range(1, 7) {
+      map->setTile(hero.x + i * side, end, if i < 4 { level.STATUE } else { level.FLOOR });
+      map->setTile(hero.x - i * side, hero.y + 4 * side, level.FLOOR);
+    }
+    for y in range(-3, 5) { map->setTile(hero.x - 6 * side, hero.y + y * side, level.FLOOR); }
+    stats.afflict(asleep(game, hero.x + 4 * side, end), "paralysed", 1000);
+  }
+  for rat in game.monsters { rat.asleep = false; }
+  map->reveal();
+  for i in range(120) {
+    if hero.pilot == nil { game->auto(); }
+    game->step(10, true);
+  }
+  assert(#game.monsters == 0, "it goes to and fro: it is at %([hero.x, hero.y]), %(hero.pilot.doing)");
+}
+
 // One that floats goes on over deep water: it is not in it, and does not
 // make for the shore it came from.
 fun testOneThatFloatsGoesOnOverTheWater() {
@@ -504,4 +528,63 @@ fun testAMonsterGoesRoundACornerToAChest() {
   goblin.y += 1;
   step = goblin->seek(game);
   assert(step != nil and step.dx == 1 and step.dy == 0, "it does not open the chest beside it");
+}
+
+// A game with nothing in the rock but a passage from x 5 on, so many cells
+// long, that the hero stands in, and no one in it.
+fun passage(cells) {
+  var game = play.unwatched(5, nil);
+  var hero = game.hero;
+  var map = game.level;
+  for monster in game.monsters { monster.hp = 0; }
+  game.monsters = [];
+  game.items = [];
+  map.traps = [=];
+  for y in range(map.height) { for x in range(map.width) { map->setTile(x, y, if y == 5 and x >= 5 and x < 5 + cells { level.FLOOR } else { level.WALL }); } }
+  hero.y = 5;
+  return game;
+}
+fun plays(game, turns) {
+  var until = game.hero.turns + turns;
+  for i in range(turns * 4) {
+    if game.over or game.hero.turns >= until { return; }
+    if game.hero.pilot == nil { game->auto(); }
+    game->step(10, true);
+  }
+}
+
+// Out of a cloud that spreads after it one goes well clear of it, past the
+// middle of it if it must, and rests there: not to and fro between the
+// nearest cells with none.
+fun testOneInGasGetsWellClearOfIt() {
+  for at in [8, 50, 90] {
+    var game = passage(90);
+    var hero = game.hero;
+    hero.x = at;
+    game->look();
+    terrain.release(game, "caustic", at, 5, rules.terrain.spill);
+    var breaths = 0;
+    for turn in range(40) {
+      plays(game, 1);
+      if terrain.harmful(game.level, hero, hero.x, hero.y) { breaths += 1; }
+    }
+    assert(hero->alive() and breaths < 8, "from %(at) it stands in the gas for %(breaths) turns, and has %(hero.hp) health");
+  }
+}
+
+// With the stairs known, and no way to them but through a secret door far
+// from where it stands, it looks for that everywhere.
+fun testASecretDoorFarAwayIsFound() {
+  var game = passage(30);
+  var hero = game.hero;
+  var map = game.level;
+  hero.x = 6;
+  for x in range(32, 36) { map->setTile(x, 5, level.FLOOR); }
+  map->setTile(31, 5, level.SECRET_DOOR);
+  map->setTile(34, 5, level.STAIRS);
+  map.stairs = [34, 5];
+  for x in range(4, 37) { for y in range(4, 7) { map->remember(x, y); } }
+  game->look();
+  plays(game, 300);
+  assert(game.level.depth == 2, "it does not get to the stairs: %(hero.pilot.doing) at %(hero.x)");
 }

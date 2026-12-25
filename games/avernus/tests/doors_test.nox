@@ -1,0 +1,153 @@
+// The rules about doors: one is open for as long as someone or something is
+// in it, and shuts by itself; those with nothing to open it with are kept
+// out.
+import core.actions;
+import core.invariants;
+import core.items;
+import core.level;
+import core.monsters;
+import core.percept;
+import core.play;
+import core.terrain;
+
+// Two rooms side by side in the rock with a door between them, no one and
+// nothing in them, and the hero before the door: [game, the door's x, y].
+fun rooms(seed = 5) {
+  var game = play.unwatched(seed, nil);
+  var map = game.level;
+  for monster in game.monsters { monster.hp = 0; }
+  game.monsters = [];
+  game.items = [];
+  map.traps = [=];
+  for y in range(2, 9) {
+    for x in range(2, 15) { map->setTile(x, y, if x in [2, 8, 14] or y in [2, 8] { level.WALL } else { level.FLOOR }); }
+  }
+  map->setTile(8, 5, level.DOOR);
+  game.hero.x = 7;
+  game.hero.y = 5;
+  game->look();
+  return [game = game, x = 8, y = 5];
+}
+
+// One of a breed at a cell, awake.
+fun awake(game, key, x, y) {
+  var monster = monsters.Monster(monsters.BREEDS[key], x, y);
+  monster.lore = game.lore->mind([], false);
+  monster.pack = [monster];
+  game->add(monster);
+  return monster;
+}
+
+// A turn of an actor's: a step, and what follows on every turn.
+fun walks(game, actor, dx, dy) {
+  var done = actions.Walk(dx, dy)->perform(game, actor);
+  for done.instead != nil { done = done.instead->perform(game, actor); }
+  game->acted(actor);
+  assert(#invariants.faults(game) == 0, "a rule is broken: %(invariants.faults(game))");
+  return done.ok;
+}
+
+fun testOneStepGoesThroughADoorAndItShutsBehind() {
+  var made = rooms();
+  var game = made.game;
+  var hero = game.hero;
+  var door = fun() { return game.level->tile(made.x, made.y); };
+  assert(walks(game, hero, 1, 0) and hero.x == made.x and door() == level.OPEN_DOOR, "the hero is not in the door: %(hero.x)");
+  assert(game.seen->get(made.x + 4, made.y) == 1 and game.seen->get(made.x - 4, made.y) == 1, "the doorway shows but one of its rooms");
+  assert(walks(game, hero, 1, 0) and door() == level.DOOR, "the door stays open behind the hero");
+  assert(game.seen->get(made.x - 1, made.y) == 0, "the hero sees through the shut door");
+}
+
+// What the hero takes for a wall is none to a goblin, and a wall is one to
+// all.
+fun testASecretDoorOpensToWhoKnowsOfIt() {
+  var made = rooms();
+  var game = made.game;
+  var goblin = awake(game, "goblin", made.x + 1, made.y);
+  for tile in [level.WALL, level.SECRET_DOOR] {
+    game.level->setTile(made.x, made.y, tile);
+    assert(not walks(game, game.hero, 1, 0) and game.level->tile(made.x, made.y) == tile, "the hero goes into %(level.TILES[tile].key)");
+  }
+  assert(walks(game, goblin, -1, 0) and game.level->tile(made.x, made.y) == level.OPEN_DOOR, "a goblin does not find its own door");
+}
+
+// A beast stays behind a shut door, whatever it would there; an open one is
+// a way for all.
+fun testAShutDoorKeepsABeastOut() {
+  for key, breed in monsters.BREEDS {
+    if breed.deep { continue; }
+    var made = rooms();
+    var game = made.game;
+    var one = awake(game, key, made.x + 1, made.y);
+    var flits = breed.flits;
+    breed.flits = nil;
+    var way = game->toHero(one)->get(one.x, one.y);
+    assert(walks(game, one, -1, 0) != (breed.barred == true) and (one.x == made.x) != (breed.barred == true), "%(key) at the door: %(one.x)");
+    assert((way == 2) != (breed.barred == true), "%(key) has a way of %(way) steps to the hero");
+    if breed.barred {
+      // Held open by a thing in it, it lets it by.
+      game->lay(items.Item("dagger"), made.x, made.y);
+      game.level->unshut(made.x, made.y);
+      assert(game->toHero(one)->get(one.x, one.y) == 2 and walks(game, one, -1, 0) and one.x == made.x, "%(key) does not go through an open door");
+    }
+    breed.flits = flits;
+  }
+}
+
+fun testAThingInADoorwayHoldsItOpen() {
+  var made = rooms();
+  var game = made.game;
+  var hero = game.hero;
+  var dagger = game->give(hero, items.Item("dagger"));
+  walks(game, hero, 1, 0);
+  actions.Drop(dagger)->perform(game, hero);
+  walks(game, hero, 1, 0);
+  assert(game.level->tile(made.x, made.y) == level.OPEN_DOOR, "the door shut on what lies in it");
+  walks(game, hero, -1, 0);
+  assert(game->itemAt(made.x, made.y) == nil, "it is not taken up");
+  walks(game, hero, -1, 0);
+  assert(game.level->tile(made.x, made.y) == level.DOOR, "the door stays open for nothing");
+}
+
+// Nothing slides into a shut door or through one, a secret one neither.
+fun testNothingSlidesThroughAShutDoor() {
+  for tile in [level.DOOR, level.SECRET_DOOR] {
+    var made = rooms();
+    var game = made.game;
+    game.level->setTile(made.x, made.y, tile);
+    var put = 0;
+    for n in range(40) { if game->place(items.Item("dagger"), made.x - 1, made.y) { put += 1; } }
+    // (The room is five cells by five, less the hero's; the one it is put
+    // on holds one all the same.)
+    assert(put == 25, "%(put) things fit into the room");
+    for item in game.items { assert(item.x < made.x, "one slid to %(item.x), %(item.y)"); }
+  }
+}
+
+fun testGasStaysBehindAShutDoor() {
+  var made = rooms();
+  var game = made.game;
+  terrain.release(game, "caustic", made.x - 2, made.y, 200);
+  for n in range(10) { terrain.update(game); }
+  for i, _ in game.level.gas { assert(game.level->cell(i)[0] < made.x, "gas went through the door"); }
+}
+
+// Out of sight a door shows as shut, whoever goes through it.
+fun testADoorOutOfSightDoesNotTellWhoGoesThrough() {
+  var made = rooms();
+  var game = made.game;
+  var hero = game.hero;
+  var tile = fun() {
+    var world = percept.Percept(game.level.width, game.level.height)->update(game);
+    return [world->name(world->layer("tile")->get(made.x, made.y)), world->layer("solid")->get(made.x, made.y)];
+  };
+  var goblin = awake(game, "goblin", made.x + 1, made.y);
+  walks(game, goblin, -1, 0);
+  game->look();
+  assert("%(tile())" == "%(["openDoor", 0])", "a goblin in the door does not show: %(tile())");
+  // The same with the hero walled in elsewhere.
+  for x in range(17, 20) { for y in range(4, 7) { game.level->setTile(x, y, if x == 18 and y == 5 { level.FLOOR } else { level.WALL }); } }
+  hero.x = 18;
+  game->look();
+  assert(game.seen->get(made.x, made.y) == 0 and "%(tile())" == "%(["door", 1])", "the door tells who is in it: %(tile())");
+}
