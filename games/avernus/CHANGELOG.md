@@ -4,6 +4,11 @@ What changed in Avernus in each version of Lucerna, newest first.
 The game has the engine's version ([CONTRIBUTING.md](../../CONTRIBUTING.md#version-numbers)).
 What changed up to 0.199.0 is in [Lucerna's changelog](../../CHANGELOG.md).
 
+## 0.229.0 (2026-12-25)
+
+- While a finger swipes, the cell the hero will step to, or the enemy it will strike, stands out before the finger is lifted.
+- A swipe taken back to where it began is none.
+
 ## 0.228.0 (2026-12-25)
 
 - A press in the voxel view is for the creature, chest or door that shows there, where it was for the ground behind it and the hero stepped there.

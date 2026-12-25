@@ -46,7 +46,8 @@ fun commandOf(name, where) {
   return if name->find(widgets.DO) == 0 { name[#widgets.DO:] } else { bindings.command(name, where) };
 }
 
-var mouse = nil;  // The screen cell under the mouse.
+var mouse = nil;  // The screen cell under the mouse,
+var swipe = nil;  // or the two that a swipe on its way goes from and to.
 
 // The screen over the map, if any: the pack ("pack"), one item ("item"),
 // what to throw, enchant or identify ("throw", "enchanting", "identify"),
@@ -718,7 +719,8 @@ fun slide(dx, dy) { if onMap() { eye.slides(current->place(), views.now(), dx, d
 // exact as a mouse: a foe beside the hero (Session.foes) is met by one that comes
 // down right beside where it shows, too. (To step there, one swipes.)
 fun meets(x, y) {
-  var foes = if layout.arranged().touch { current->foes() } else { [] };
+  var foes = if layout.arranged().touch and widgets.areaAt(x, y) == nil { current->foes() } else { [] };
+  if #foes == 0 { return under(x, y); }
   for way in [[0, 0]] .. (for command, step in bindings.WAYS { step }) {
     for cell in shows(x + way[0], y + way[1]) {
       for one in foes { if one.x == cell.x and one.y == cell.y { return cell; } }
@@ -774,10 +776,12 @@ fun hold(x, y) {
 
 // A swipe over the map is a step that way as the level is seen: one of eight,
 // a slant only when it is nearly as far across as up or down; or the blow at a
-// foe beside the hero that it goes nearly the way of, by 30 degrees.
+// foe beside the hero that it goes nearly the way of, by 30 degrees. As the
+// command of it, or nil.
 def NEARLY = math.cos(math.pi / 6);
-fun drag(fromX, fromY, x, y) {
-  if menu != nil or current->state().watching or widgets.areaAt(fromX, fromY) != nil { return; }
+fun swiped(fromX, fromY, x, y) {
+  if menu != nil or current->state().watching or widgets.areaAt(fromX, fromY) != nil { return nil; }
+  if x == fromX and y == fromY { return nil; }
   var to = views.now().way(x - fromX, y - fromY);
   var across = if math.abs(to[0]) * 2 >= math.abs(to[1]) { math.sign(to[0]) } else { 0 };
   var down = if math.abs(to[1]) * 2 >= math.abs(to[0]) { math.sign(to[1]) } else { 0 };
@@ -793,12 +797,27 @@ fun drag(fromX, fromY, x, y) {
       down = dy;
     }
   }
-  for command, way in bindings.WAYS {
-    if way[0] == across and way[1] == down {
-      key(widgets.DO .. command);
-      return;
-    }
-  }
+  for command, way in bindings.WAYS { if way[0] == across and way[1] == down { return command; } }
+  return nil;
+}
+fun drag(fromX, fromY, x, y) {
+  var command = swiped(fromX, fromY, x, y);
+  if command != nil { key(widgets.DO .. command); }
+}
+// What it comes to shows before it is let go: the pointer is on that cell.
+fun dragging(fromX, fromY, x, y) {
+  mouse = nil;
+  swipe = [fromX, fromY, x, y];
+}
+
+// The cell of the level the pointer is on, nil when it is on none: the one aimed
+// at, the one a press there is for, or the one the swipe on its way is for.
+fun pointed() {
+  if aims() { return [x = menu.x, y = menu.y]; }
+  if current->state().catching != nil { return nil; }
+  if mouse != nil { return meets(mouse[0], mouse[1]); }
+  var way = if swipe == nil { nil } else { bindings.WAYS[swiped(swipe[0], swipe[1], swipe[2], swipe[3])] };
+  return if way == nil { nil } else { [x = hero().x + way[0], y = hero().y + way[1]] };
 }
 
 // What the pointer shows on the map: when aiming, the way the throw would
@@ -877,9 +896,8 @@ fun drawGame(time, state, pointer) {
 fun draw(time, simulation) {
   current->offer();
   var state = current->state();
-  // What the pointer is on, by what was drawn last: the cell aimed at, or that
-  // under the mouse. (The camera may have moved under a still one.)
-  var pointer = if aims() { [x = menu.x, y = menu.y] } else if mouse == nil or state.catching != nil { nil } else { under(mouse[0], mouse[1]) };
+  // (By what was drawn last: the camera may have moved under a still one.)
+  var pointer = pointed();
   eye.follows(now(), views.now(), if aims() { menu } else { nil }, seen);
   screen.clear();
   widgets.begin(mouse);
@@ -935,11 +953,9 @@ fun playing() {
 // The mouse over a cell of the screen, or off it (x nil): the pointer,
 // and the cursor of whoever aims.
 fun hover(x, y) {
-  if x == nil {
-    mouse = nil;
-    return;
-  }
-  mouse = [x, y];
+  mouse = if x == nil { nil } else { [x, y] };
+  swipe = nil;
+  if mouse == nil { return; }
   if menu == nil { return; }
   // Of what a screen has to choose from, the mouse chooses as it moves.
   menu.cursor = widgets.choiceAt(x, y) or menu.cursor;
@@ -953,4 +969,4 @@ fun hover(x, y) {
 // moves again.
 fun unpoint() { mouse = nil; }
 
-return [begin = begin, front = front, show = show, apart = apart, titled = titled, ended = ended, settle = settle, playing = playing, key = key, click = click, hold = hold, drag = drag, slide = slide, hover = hover, unpoint = unpoint, draw = draw, monkey = monkey];
+return [begin = begin, front = front, show = show, apart = apart, titled = titled, ended = ended, settle = settle, playing = playing, key = key, click = click, hold = hold, drag = drag, dragging = dragging, pointed = pointed, slide = slide, hover = hover, unpoint = unpoint, draw = draw, monkey = monkey];
