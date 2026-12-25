@@ -32,7 +32,7 @@ A folder is a layer (see below the table).
 | `core/autopilot.nox`, `play/sim.nox` | The pilots that play for the hero; many games played unwatched, to measure. |
 | `outputs/looks.nox` | How each thing looks in the tile view: its sign and its colour, by its name. |
 | `core/percept.nox` | What the hero knows of a game, said to the game's world (`lib/world.nox`): the one thing the view reads. |
-| `outputs/tiles.nox` | The tile view: how a level shows in signs of the font, in any part of the grid. |
+| `outputs/tiles.nox` | The tile view: how a level shows in signs of the font. |
 | `outputs/views.nox`, `outputs/eye.nox` | The views a level can be shown in, and which one the player chose; where on the level it looks. |
 | `outputs/voxels.nox`, `outputs/forms.nox`, `voxels/` | The voxel view of a level: how it shows, which model stands for a thing, the models. |
 | `outputs/poses.nox`, `outputs/wounds.nox`, `outputs/moments.nox` | The steps and blows of its figures, what a blow leaves, and the clock these go by. |

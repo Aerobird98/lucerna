@@ -18,28 +18,24 @@ fun commandShort(command) {
 }
 fun commandAbout(command) { return texts.get("command.%(command.id).about"); }
 
-// The buttons of the layout: [name, key, icon, short name, hint]. The desk
-// shows the text, a line each; the hand the icon and the short name.
-// The moves kept ready have theirs after the button of the moves, one
-// for each place there is: its move's name, which makes it (dim while it
-// is not ready; one that works by itself is only shown), or nothing
-// while the place is empty.
+// The buttons of the layout: [name, key, icon, short name, hint, dim]. The
+// desk shows the text, a line each; the hand the icon and the short name.
+// They come in blocks, the one at the edge of the screen first: the commands,
+// and the moves kept ready, each the name of the move, which makes it (dim
+// while it is not ready; one that works by itself is only shown). So no
+// command gives way to a move that comes, in the middle of a fight.
 fun sideCommands(world) {
-  var out = [];
-  for command in layout.COMMANDS {
-    if not (if layout.arranged().touch { command.hand } else { command.side }) { continue; }
-    out->push([commandLabel(command), widgets.does(command.id), command.icon, commandShort(command), widgets.hinted("map", command.id), false]);
-    if command.id != "moves" { continue; }
-    for place in range(rules.moves.slots) {
-      var one = if world.facts.moves == nil { nil } else { wording.move(world, "slot", place) };
-      if one == nil {
-        out->push(["", "none", nil, "", ["", nil, nil], true]);
-      } else {
-        out->push([one.name, if one.active { widgets.does("move%(place + 1)") } else { "none" }, command.icon, one.name, widgets.hinted("map", "move%(place + 1)"), one.wait > 0 or not one.active]);
-      }
+  var commands = for command in layout.COMMANDS {
+    if (if layout.arranged().touch { command.hand } else { command.side }) {
+      [commandLabel(command), widgets.does(command.id), command.icon, commandShort(command), widgets.hinted("map", command.id), false]
     }
+  };
+  var ready = [];
+  for place in range(if world.facts.moves == nil { 0 } else { rules.moves.slots }) {
+    var one = wording.move(world, "slot", place);
+    if one != nil { ready->push([one.name, if one.active { widgets.does("move%(place + 1)") } else { "none" }, layout.READY, one.name, widgets.hinted("map", "move%(place + 1)"), one.wait > 0 or not one.active]); }
   }
-  return out;
+  return [commands, ready];
 }
 
 // The controls of a replay, instead of the commands: [id, icon]. Their
@@ -50,14 +46,14 @@ def REPLAY_COMMANDS = [
   ["levelBack", "↑"], ["levelOn", "↓"], ["leave", "←"]
 ];
 
-// [name, key, icon, short name, hint], as sideCommands gives them.
+// As sideCommands gives them, in one block.
 fun replayCommands() {
   var out = [];
   for command in REPLAY_COMMANDS {
     var short = if texts.has("replay.%(command[0]).short") { texts.get("replay.%(command[0]).short") } else { nil };
     if not layout.arranged().touch or short != nil { out->push([texts.get("replay.%(command[0]).label"), widgets.does(command[0]), command[1], short, widgets.hinted("replay", command[0])]); }
   }
-  return out;
+  return [out];
 }
 
 // The last few messages, the newest brightest. A message said again right
@@ -76,7 +72,8 @@ def TONES = [
 fun said(line) { return wording.logLine(line, widgets.label); }
 
 // The newest messages of a log, each broken into lines of the width, as
-// many lines as there are rows; a click shows them all.
+// many lines as there are rows, on a ground no longer than they are; a click
+// on them shows them all.
 fun latest(world, x, y, width, rows) {
   var all = [];
   for line in wording.latest(world, rows) {
@@ -84,18 +81,31 @@ fun latest(world, x, y, width, rows) {
     var bright = if line.age == 0 { tone[0] } else if line.age < 3 { tone[1] } else { tone[2] };
     for part in widgets.wrap(said(line), width) { all->push([part, bright]); }
   }
-  var shown = all[math.max(0, #all - rows):];
-  for i, row in shown { screen.print(x, y + rows - #shown + i, row[0], row[1]); }
-  for i in range(rows) { widgets.area(x, y + i, width, widgets.does("messages")); }
+  for i, row in all[math.max(0, #all - rows):] {
+    var wide = texts.wide(row[0]);
+    widgets.ground(x - 1, y + i, wide + 2, 1);
+    screen.print(x, y + i, row[0], row[1]);
+    widgets.area(x, y + i, wide, widgets.does("messages"));
+  }
 }
 
 // The parts of the sidebar. Every layout shows the same ones, each in a
-// column of its own choosing: a part is drawn with a pen, [x, y, inner],
-// the column's left cell and width and the row to go on from, and leaves
-// the pen under what it drew. Text too long for the width goes on in the
-// next line.
+// column of its own choosing: a part is drawn with a pen, [x, y, inner,
+// ground], the column's left cell and width, the row to go on from and the
+// one its ground has come down to, and leaves the pen under what it drew.
+//
+// The map goes on beside them and under them: they take no more of it than
+// what is written needs. So their ground comes down with the pen, from where
+// it was last to so many rows more.
+fun ground(pen, rows) {
+  widgets.ground(pen.x - 1, pen.ground, pen.inner + 2, pen.y + rows - pen.ground);
+  pen.ground = pen.y + rows;
+}
+
+// Text too long for the width goes on in the next line.
 fun say(pen, text, color) {
   for part in widgets.wrap(text, pen.inner) {
+    ground(pen, 1);
     screen.print(pen.x, pen.y, part, color);
     pen.y += 1;
   }
@@ -105,6 +115,7 @@ fun say(pen, text, color) {
 // monster alike: its sign and its name, and under them its health, a
 // bar. A click on it opens its sheet (`key`).
 fun entry(pen, look, name, hp, most, fill, empty, key) {
+  ground(pen, 2);
   for row in range(2) { widgets.area(pen.x, pen.y + row, pen.inner, key); }
   screen.put(pen.x, pen.y, look[0], look[1]);
   screen.print(pen.x + 2, pen.y, texts.cut(name, pen.inner - 2), palette.grey3);
@@ -158,6 +169,7 @@ fun sighted(world, pen, under) {
     var name = texts.fill(if monster.asleep { "side.asleep" } else if monster.fleeing { "side.fleeing" } else { "side.monster" }, [Name = texts.capital(monster.name)]);
     entry(pen, looks.breed(monster.breed), name, monster.hp, monster.maxHp, palette.orange1, palette.orange0, widgets.does("sheet:%(i)"));
     var x = pen.x;
+    if #monster.conditions > 0 { ground(pen, 1); }
     for condition in monster.conditions {
       var word = texts.capital(condition.name);
       if x + texts.wide(word) > pen.x + pen.inner { break; }
@@ -169,15 +181,21 @@ fun sighted(world, pen, under) {
 }
 
 // What is under the pointer, wrapped to the rows above `under`; what
-// does not fit ends in "...".
-fun told(describe, pen, under) {
+// does not fit ends in "...". Where nothing is over it (`alone`), it stands
+// right above that row.
+fun told(describe, pen, under, alone) {
   var lines = widgets.wrap(describe, pen.inner);
-  var room = under - pen.y;
+  var room = math.max(0, under - pen.y);
   if #lines > room and room > 0 {
     lines = lines[:room];
     lines[-1] = texts.cut(lines[-1], pen.inner - 3) .. "...";
   }
-  for i, line in lines[:math.max(0, room)] { screen.print(pen.x, pen.y + i, line, palette.grey2); }
+  lines = lines[:room];
+  if alone and #lines > 0 {
+    pen.y = under - #lines;
+    pen.ground = math.max(pen.ground, pen.y - 1);
+  }
+  for line in lines { say(pen, line, palette.grey2); }
 }
 
 // The commands as the keys have them: lines, `per` of them in a row,
@@ -198,22 +216,36 @@ fun listed(x, y, width, per, commands) {
   }
 }
 
-// Parts one under the other, from the pen down to the row `under`, a
-// row between two of them. The commands go at the bottom of the column
-// (in one of their own, from its top): buttons for a finger, lines for
-// keys, `per` in a row. The monsters in sight leave the parts after them
-// the rows they need, and what is under the pointer takes what is left.
-fun column(world, names, pen, under, per, describe, commands) {
-  if "commands" in names {
-    var deep = math.min((#commands + per - 1) \ per * layout.arranged().press, under - pen.y);
-    var top = if #names == 1 { pen.y } else { under - deep };
-    if layout.arranged().touch {
-      widgets.buttons(pen.x - 1, top, (pen.inner + 2) \ per, layout.arranged().press, per, commands);
-    } else {
-      listed(pen.x, top, pen.inner, per, commands);
-    }
-    under = top - 1;
+// The commands, a block of them after the other: from the row `under` up, or
+// where the column is theirs alone from its top down. Buttons for a finger,
+// lines for keys, `per` in a row, on a ground as wide as they are. Gives the
+// row they leave the parts above them to end at.
+fun offered(pen, under, per, alone, blocks) {
+  var laid = layout.arranged();
+  // (There is room about the name on a button; a line has a row above it.)
+  var above = if laid.touch { 0 } else { 1 };
+  var each = (pen.inner + 2) \ per;
+  var top = if alone { pen.y } else { under };
+  blocks = for block in blocks { if #block > 0 { block } };
+  if #blocks == 0 { return top; }
+  if not alone { widgets.ground(pen.x - 1, under, pen.inner + 2, layout.FRAME.rows - under); }
+  for block in blocks {
+    var deep = (#block + per - 1) \ per * laid.press;
+    if not alone { top -= deep; }
+    widgets.ground(pen.x - 1, top - above, if #block < per { #block * each } else { pen.inner + 2 }, deep + above);
+    if laid.touch { widgets.buttons(pen.x - 1, top, each, laid.press, per, block); } else { listed(pen.x, top, pen.inner, per, block); }
+    if alone { top += deep; }
   }
+  return top - above;
+}
+
+// Parts one under the other, from the pen down to the row `under`, a
+// row between two of them, and the commands at the bottom of the column. The
+// monsters in sight leave the parts after them the rows they need, and what
+// is under the pointer takes what is left.
+fun column(world, names, pen, under, per, describe, commands) {
+  if "commands" in names { under = offered(pen, under, per, #names == 1, commands); }
+  pen.ground = math.max(0, pen.y - 1);
   var drawn = false;
   for n, name in names {
     var from = pen.y;
@@ -230,27 +262,15 @@ fun column(world, names, pen, under, per, describe, commands) {
       }
       sighted(world, pen, under - kept);
     } else if name == "told" {
-      told(describe, pen, under);
-      pen.y = math.max(pen.y, under);
+      told(describe, pen, under, not drawn);
     }
     if pen.y == start { pen.y = from; } else { drawn = true; }
   }
-}
-
-// The parts of the screen around the map, each where the shape has it:
-// what is under the pointer is `describe`, and `commands` are those of
-// what the hero is doing.
-fun parts(world, describe, commands) {
-  var place = layout.arranged().place;
-  var frame = layout.FRAME;
-  if #place.left > 0 { column(world, place.left, [x = 1, y = 1, inner = frame.sidebar - 2], frame.rows - 1, 1, describe, commands); }
-  if #place.right > 0 { column(world, place.right, [x = frame.cols - frame.right + 1, y = 0, inner = frame.right - 2], frame.rows, 1, describe, commands); }
-  for i, names in place.head {
-    var left = frame.cols * i \ #place.head;
-    var right = frame.cols * (i + 1) \ #place.head;
-    column(world, names, [x = left + 1, y = frame.log + 1, inner = right - left - 2], frame.top, 1, describe, commands);
+  // (A row of ground goes under the last of them too, if the column has one.)
+  if drawn and pen.ground < under {
+    pen.y = pen.ground;
+    ground(pen, 1);
   }
-  if #place.foot > 0 { column(world, place.foot, [x = 1, y = frame.rows - frame.foot, inner = frame.cols - 2], frame.rows, layout.arranged().per, describe, commands); }
 }
 
 // The line under the map while a replay plays: where it is, of how many
@@ -259,6 +279,7 @@ fun replayBar(replay, x, y, width) {
   var all = replay.all;
   var state = if replay.seekDepth != nil { texts.fill("replay.seekingDepth", [depth = replay.seekDepth]) } else if replay.seek != nil { texts.fill("replay.seeking", [at = replay.seek]) } else if replay.paused { texts.get("replay.paused") } else { texts.fill("replay.speed", [speed = replay.pace]) };
   var text = " " .. texts.fill("replay.bar", [at = replay.next, all = all, depth = replay.depth, turn = replay.turns, state = state]) .. " ";
+  widgets.ground(x, y, width, 1);
   screen.print(x + 1, y, texts.cut(text, width - 2), palette.black, palette.grey3);
   var bar = width - 2 - texts.wide(text);
   if bar < 4 { return; }
@@ -267,4 +288,23 @@ fun replayBar(replay, x, y, width) {
   for i in range(bar) { widgets.area(bx + i, y, 1, "seek:%(math.round(all * (i + 0.5) / bar))"); }
 }
 
-return [replayCommands = replayCommands, sideCommands = sideCommands, replayBar = replayBar, latest = latest, parts = parts, TONES = TONES, commandAbout = commandAbout, commandShort = commandShort, said = said, sightedIn = sightedIn];
+// The parts of the screen around the map, each where the shape has it:
+// what is under the pointer is `describe`, and `commands` are those of
+// what the hero is doing. While a game is watched again (`replay`), the last
+// row under the map says how far it is.
+fun parts(world, describe, commands, replay = nil) {
+  var place = layout.arranged().place;
+  var frame = layout.FRAME;
+  var last = frame.rows - 1;
+  if #place.left > 0 { column(world, place.left, [x = 1, y = 1, inner = frame.sidebar - 2], last, 1, describe, commands); }
+  if #place.right > 0 { column(world, place.right, [x = frame.cols - frame.right + 1, y = 0, inner = frame.right - 2], frame.rows, 1, describe, commands); }
+  for i, names in place.head {
+    var left = frame.cols * i \ #place.head;
+    var right = frame.cols * (i + 1) \ #place.head;
+    column(world, names, [x = left + 1, y = frame.log + 1, inner = right - left - 2], frame.top, 1, describe, commands);
+  }
+  if #place.foot > 0 { column(world, place.foot, [x = 1, y = frame.rows - frame.foot, inner = frame.cols - 2], if replay == nil { frame.rows } else { last }, layout.arranged().per, describe, commands); }
+  if replay != nil { replayBar(replay, frame.sidebar, last, frame.width); }
+}
+
+return [replayCommands = replayCommands, sideCommands = sideCommands, latest = latest, parts = parts, TONES = TONES, commandAbout = commandAbout, commandShort = commandShort, said = said, sightedIn = sightedIn];

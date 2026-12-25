@@ -14,6 +14,14 @@ What changed up to 0.199.0 is in [Lucerna's changelog](../../CHANGELOG.md).
 - Blows, doors and what breaks are bright enough for the speaker of a phone, and no sound is lost beside another.
 - What several do at one time is heard once.
 
+## 0.215.0 (2026-12-25)
+
+- The map goes from wall to wall in every layout and both views: the parts around it take no more of it than what is written in them.
+- The moves kept ready stand apart from the commands, so no command changes its place when a move is learned.
+- What is looked at or aimed at is never under a part of the screen: the view goes after the cursor until it is seen.
+- In an upright window, a game watched again shows all its commands: the row that says how far it is hid two of them.
+- With a screen in front, the mouse points at nothing of the map.
+
 ## 0.214.0 (2026-12-25)
 
 - In the voxel view no tile looks like the one beside it: floors, walls, water and grass lie turned and mirrored.
