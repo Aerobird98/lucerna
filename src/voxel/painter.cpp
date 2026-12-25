@@ -42,9 +42,11 @@ std::uint64_t mixed(std::uint64_t sum, std::uint64_t value) {
     return sum ^ (sum >> 29);
 }
 
-// A voxel of a cell turned by so many quarters, from x to y.
-Voxel turned(Voxel voxel, int quarters) {
-    for (int i = 0; i < quarters; i++) voxel = {static_cast<std::uint8_t>(kCellVoxels - 1 - voxel.y), voxel.x, voxel.z, voxel.color};
+// A voxel of a cell turned by so many quarters, from x to y; from 4 on it is
+// its mirror image that is turned, by 4 quarters less.
+Voxel turned(Voxel voxel, int turn) {
+    if (turn >= 4) std::swap(voxel.x, voxel.y);
+    for (int i = turn % 4; i > 0; i--) voxel = {static_cast<std::uint8_t>(kCellVoxels - 1 - voxel.y), voxel.x, voxel.z, voxel.color};
     return voxel;
 }
 
@@ -242,8 +244,8 @@ const Painter::Sprite &Painter::sprite(const Scene &scene, const Placed &thing, 
     auto model = [&](int number) { return number < 0 ? nullptr : &scene.models[place(number)]; };
     // (All that reaches down to the depth of the ground is ground.)
     bool stands = thing.z > -kUnder;
-    // (A model has at most kMostFrames, 2^12, and there are fewer than 2^23.)
-    std::uint64_t key = static_cast<std::uint64_t>(stands) << 63 | static_cast<std::uint64_t>(thing.stain + 1) << 40 | static_cast<std::uint64_t>(thing.model) << 16 | static_cast<std::uint64_t>(frame << 4 | thing.stainTurn << 2 | thing.turn);
+    // (A model has at most kMostFrames, 2^12, and there are fewer than 2^22.)
+    std::uint64_t key = static_cast<std::uint64_t>(stands) << 63 | static_cast<std::uint64_t>(thing.stain + 1) << 40 | static_cast<std::uint64_t>(thing.model) << 18 | static_cast<std::uint64_t>(frame << 6 | thing.stainTurn << 3 | thing.turn);
     auto found = sprites_.find(key);
     if (found == sprites_.end()) found = sprites_.emplace(key, draw(*model(thing.model), frame, thing.turn, model(thing.stain), thing.stainTurn, stands)).first;
     found->second.shown = paints_;
@@ -596,7 +598,7 @@ bool Painter::paint(const Scene &scene, int width, int height, int scale, long t
         std::uint64_t sum = mixed(static_cast<std::uint64_t>(thing.model) << 32 | static_cast<std::uint32_t>(frames_[i]), static_cast<std::uint32_t>(thing.turn * 4 + static_cast<int>(thing.look)));
         sum = mixed(sum, static_cast<std::uint64_t>(static_cast<std::uint32_t>(fromX)) << 32 | static_cast<std::uint32_t>(fromY));
         sum = mixed(sum, static_cast<std::uint32_t>(thing.z));
-        if (thing.stain >= 0) sum = mixed(sum, static_cast<std::uint64_t>(thing.stain) << 2 | static_cast<std::uint64_t>(thing.stainTurn));
+        if (thing.stain >= 0) sum = mixed(sum, static_cast<std::uint64_t>(thing.stain) << 3 | static_cast<std::uint64_t>(thing.stainTurn));
         if (shade != nullptr) sum = mixed(sum, shade->sum);
         if (thing.tint) sum = mixed(sum, 1U << 25 | static_cast<std::uint32_t>(thing.tint->r << 16 | thing.tint->g << 8 | thing.tint->b));
         if (mark != nullptr) sum = mixed(sum, 1U << 24 | static_cast<std::uint32_t>(mark->r << 16 | mark->g << 8 | mark->b));

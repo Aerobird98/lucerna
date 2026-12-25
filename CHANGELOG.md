@@ -5,6 +5,11 @@ A version is the one in `project()` of `CMakeLists.txt`; what its three numbers 
 Every commit that changes the version adds its entry here.
 What changed in Avernus after 0.199.0 is in [its own changelog](games/avernus/CHANGELOG.md); up to 0.199.0 it is here.
 
+## 0.214.0 (2026-12-25)
+
+- `voxel.put` and `voxel.stain` take a `turn` from 4 to 7, which lays the model as in a mirror.
+- `f->changed(before)` lists the cells of a field that no longer hold what they did.
+
 ## 0.213.0 (2026-12-25)
 
 - `field->fill(value, other, held)` fills only the cells where another map holds a value.

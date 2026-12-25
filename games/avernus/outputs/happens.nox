@@ -29,7 +29,8 @@ fun burst(world, middle, cells, wait) {
   for cell in cells {
     if not seen(world, cell[0], cell[1]) { continue; }
     var far = rl.steps(cell[0], cell[1], middle[0], middle[1]);
-    passing.plays(forms.fire(cell[0], cell[1]), cell[0], cell[1], 0, 0, "lit", wait + far * moments.POSE);
+    var flames = forms.fire(cell[0], cell[1]);
+    passing.plays(flames[0], cell[0], cell[1], 0, flames[1], "lit", wait + far * moments.POSE);
   }
 }
 // A ring that runs out from a cell.
@@ -82,7 +83,7 @@ def HAPPENS = [
     if at == nil { return; }
     var item = about.item;
     var top = if about.who == nil { 0 } else { forms.top(about.who) };
-    passing.rises(forms.lies(item, at.x, at.y)[0], at.x, at.y, top, 3 * OVER, PACE.sight.sign);
+    passing.rises(forms.lies(item, at.x, at.y), at.x, at.y, top, 3 * OVER, PACE.sight.sign);
   },
   splashes = fun(world, about) {
     if about.at != nil { ring(world, "splash", about.at.x, about.at.y, 0); }

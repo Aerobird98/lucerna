@@ -679,10 +679,21 @@ def flask(shape, fam, tone=2.4):
 
 
 def meat():
-    """A joint of meat, its bone 2 thick like every other part."""
-    b = joint()
-    for x, z in np.argwhere(b.occ[:, C, 9:]):
-        b.put(x, C + 1, z + 9, b.rgb[x, C, z + 9])
+    """A haunch, known by three things: it tapers to a bone with two knobs, its thick end is one clean cut, and in the cut the
+    flesh lies in a rim of fat about the end of the bone. It lies with the cut to the light, and has no other mark."""
+    b = new()
+    b.box((C - 1, C + 1), (8, 23), (4, 6), 3.4, 0, "bone")
+    for side in (C - 2, C + 2):
+        b.box((side - 1, side + 1), (6, 8), (4, 6), 3.7, 3, "bone")
+    for y, half in enumerate((2, 2, 3, 3, 4, 4, 4, 4, 4, 4), 13):
+        middle = min(5, 8 - half)  # (the flesh hangs from the bone)
+        for x in range(-half, half + 1):
+            for z in range(-half, half + 1):
+                corner = 2 * half - abs(x) - abs(z) - half // 2
+                rim = corner == 0 or max(abs(x), abs(z)) == half
+                tone, fam = (1.4 + 0.06 * z, "gold") if y < 22 else (3.4, "bone") if rim else (3.0, "blood")
+                if corner >= 0:
+                    b.dot(C + x, y, middle + z, tone, fam)
     return b
 
 
@@ -883,33 +894,18 @@ def curve(long_):
     return b
 
 
-def joint():
-    b = new()
-    b.box(
-        (C - 4, C + 4),
-        (C - 2, C + 2),
-        (0, 8),
-        lambda x, y, z: 1.5 + z * 0.12 + (0.5 if x > C else 0),
-        cut=2,
-        fam="rust",
-    )
-    for z in range(9, 15):
-        b.dot(C, C, z, 3.6, "bone")
-        b.dot(C + 1, C, z, 3.3, "bone")
-    for x in (C - 1, C + 2):
-        for z in (14, 15):
-            b.dot(x, C, z, 3.8, "bone")
-    for x in (C - 2, C - 1, C):  # a streak of fat
-        b.dot(x, C + 3, 5, 3.4, "rust")
-        b.dot(x + 2, C + 3, 3, 3.2, "rust")
-    return b
-
-
 def stones():
+    """A small heap of pebbles, each about as big as the one that flies: three on the floor, one on top of them and a little one
+    beside."""
     b = new()
-    for cx, cy, r, t in ((C - 3, C, 2, 2.0), (C + 2, C + 1, 2, 2.6), (C, C - 2, 2, 1.7), (C + 4, C - 2, 1, 2.3)):
-        b.box((cx - r, cx + r), (cy - r, cy + r), (0, r + 1), lambda x, y, z: t + z * 0.25, cut=2, fam="slate")
-    b.box((C - 1, C + 2), (C - 1, C + 2), (3, 5), 2.9, cut=2, fam="slate")
+    for xs, ys, zs, step in (
+        ((9, 14), (16, 21), (0, 4), 2.1),
+        ((16, 21), (14, 19), (0, 4), 1.4),
+        ((11, 16), (9, 14), (0, 4), 1.7),
+        ((12, 17), (13, 18), (5, 9), 2.5),
+        ((18, 21), (10, 13), (0, 2), 2.3),
+    ):
+        lump(b, xs, ys, zs, lambda x, y, z: step + (z - zs[0]) * 0.25, "slate")
     return b
 
 

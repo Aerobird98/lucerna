@@ -5,11 +5,20 @@
 # family with wisps rising from it.
 import math
 
-from kit import Body, colour, trim
+from kit import Body, colour, standing, trim
 
-# phase, hover, lean, near hand (dx, dz), far hand (dx, dz)
-IDLE = ((0, 0, 0, (0, 0), (0, 0)), (1, 1, 0, (0, 1), (0, 0)), (2, 1, 1, (1, 1), (0, 1)), (3, 0, 1, (0, 0), (0, 0)))
-MOVE = ((0, 0, 7, (3, 6), (1, 3)), (1, 2, 8, (3, 7), (0, 2)), (2, 2, 7, (1, 3), (3, 6)), (3, 0, 8, (0, 2), (3, 7)))
+# the wave of the cloak in quarters of a turn, hover, lean, near hand (dx, dz), far hand (dx, dz)
+IDLE = standing(
+    ((0, 0, 0, (0, 0), (0, 0)), (1, 1, 0, (0, 1), (0, 0)), (2, 1, 1, (1, 1), (0, 1)), (3, 0, 1, (0, 0), (0, 0)))
+)
+MOVE = (
+    (0, 0, 7, (3, 6), (1, 3)),
+    (0.7, 1, 8, (3, 7), (0, 2)),
+    (1.3, 2, 8, (2, 5), (2, 4)),
+    (2, 2, 7, (1, 3), (3, 6)),
+    (2.7, 1, 8, (0, 2), (3, 7)),
+    (3.3, 0, 8, (2, 4), (2, 5)),
+)
 CLAW = (
     (1, 2, -2, (-3, 8), (-1, 3)),
     (2, 0, 4, (5, 5), (2, 2)),
@@ -115,7 +124,7 @@ def shade(pose, fam="dusk", smoke=False):
             (1, 4, 2, 0),
         )
         for k, (ox, oy, oz, r) in enumerate(puffs):
-            z0 = bot + oz + (ph + k) % 3
+            z0 = bot + oz + int(ph * 0.75 + k) % 3
             for x in range(-r, r + 1):
                 for y in range(-r, r + 1):
                     for z in range(-r, r + 1):
@@ -148,7 +157,7 @@ def shade(pose, fam="dusk", smoke=False):
         b.limb(((sx, sz), (ex, ez), (fx, fz)), (y0,), lambda x, y, z: base + 0.8, 2)
         for i, x in enumerate(range(sx, fx)):  # cloth hangs from the arm
             zs = [z for z in range(32) if b.occ[x, y0, z]]
-            for j in range(1, 2 + (i * 3 + ph) % 4):
+            for j in range(1, 2 + (i * 3 + int(ph)) % 4):
                 if min(zs) - j >= 0:
                     b.dot(x, y0, min(zs) - j, base + 0.4 + 0.1 * j)
         for y in (y0 - 1, y0, y0 + 1):

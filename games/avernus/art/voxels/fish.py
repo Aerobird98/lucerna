@@ -5,21 +5,14 @@ import math
 
 import numpy as np
 
-from kit import Body, h, trim
+from kit import Body, h, standing, trim
 
 WATER = 6
 # A piranha pose by pose: how far forward and how high it is, how much its nose is up, how wide its jaw is open, and where its
-# tail is: in sixths of a stroke, and how far that goes.
-IDLE = (
-    (0, 9, 0, 1, 0, 2),
-    (0, 9, 0, 1, 1, 2),
-    (0, 10, 0, 2, 2, 2),
-    (0, 10, 0, 3, 3, 2),
-    (0, 9, 0, 2, 4, 2),
-    (0, 9, 0, 1, 5, 2),
-)
-SWIM = tuple((0, 8 + (i % 3 == 1), 0, 0, i, 4) for i in range(6))
-BITE = ((-2, 7, 3, 2, 0, 3), (1, 13, 6, 8, 1, 5), (4, 14, 2, 9, 2, 5), (2, 12, -3, 0, 3, 3), (0, 9, 0, 1, 4, 2))
+# tail is: in quarters of a stroke, and how far that goes.
+IDLE = standing(((0, 9, 0, 1, 0, 2), (0, 9, 0, 1, 2, 2), (0, 10, 0, 2, 4, 2), (0, 10, 0, 3, 6, 2)))
+SWIM = tuple((0, 8 + (i % 3 == 1), 0, 0, i * 4 / 6, 4) for i in range(6))
+BITE = ((-2, 7, 3, 2, 0, 3), (1, 13, 6, 8, 0.7, 5), (4, 14, 2, 9, 1.3, 5), (2, 12, -3, 0, 2, 3), (0, 9, 0, 1, 2.7, 2))
 # Its outline from the tail to the snout: how far up and down from its middle, and half how wide.
 BACK = -9
 UP = (1, 1, 1, 2, 3, 4, 5, 6, 6, 7, 7, 6, 6, 5, 5, 4, 3, 2)
@@ -36,7 +29,7 @@ def piranha(pose):
         if u > 2:  # the mouth opens both ways
             w += -round(jaw * (u - 2) / 13) if below else round(jaw * (u - 2) / 26)
         late = max(0, -u)
-        swing = round(far * late / 13 * math.sin(math.pi * stroke / 3 - late * 0.12))
+        swing = round(far * late / 13 * math.sin(math.pi * stroke / 2 - late * 0.12))
         for across in (v, v + 1) if late > 5 else (v,):  # (two thick, or a swing would cut it off)
             b.dot(15 + forward + u, 15 + across + swing, high + w + nose * u / 6, t, fam)
 
@@ -74,12 +67,10 @@ def piranha(pose):
         for w in range(-5, 0):  # the gullet
             for v in range(-2, 3):
                 put(3, v, w, 0.1, "blood")
-    for v in (-3, 3):  # a big eye with a dark pupil
-        for u in range(3, 6):
-            for w in range(1, 4):
-                pupil = u > 3 and w > 1
-                if (u, w) not in ((3, 1), (5, 1)):
-                    put(u, v, w, 0 if pupil else 3.6, "blood" if pupil else "acid")
+    for v in (-3, 3):  # the eye: a dark bead
+        for u in (4, 5):
+            for w in (2, 3):
+                put(u, v, w, 0, "blood")
     for i, tall in enumerate((1, 3, 4, 4, 3, 2, 1)):  # the fin on its back, and the one under its tail
         for w in range(tall):
             put(i - 4, 0, UP[i - 4 - BACK] + 1 + w, 1.3 + 0.45 * w, "blood")

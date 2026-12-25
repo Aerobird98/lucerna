@@ -6,7 +6,7 @@ import math
 import numpy as np
 
 import flames
-from kit import Body, colour, h, trim
+from kit import Body, colour, h, standing, trim
 
 
 def slice_(b, cx, cy, z, rx, ry, tone, fam=None):
@@ -19,13 +19,17 @@ def slice_(b, cx, cy, z, rx, ry, tone, fam=None):
             b.dot(x, y, z, tone(max(ax, ay), x, y), fam)
 
 
-# phase, hover lift, lean, near fist (dx, dz), far fist (dx, dz)
-FIRE_IDLE = ((0, 0, 0, (0, 0), (0, 0)), (1, 1, 0, (0, 0), (0, 1)), (2, 1, 0, (0, 1), (0, 0)), (3, 0, 0, (0, 0), (0, 0)))
+# its wave in quarters of a turn, hover lift, lean, near fist (dx, dz), far fist (dx, dz)
+FIRE_IDLE = standing(
+    ((0, 0, 0, (0, 0), (0, 0)), (1, 1, 0, (0, 0), (0, 1)), (2, 1, 0, (0, 1), (0, 0)), (3, 0, 0, (0, 0), (0, 0)))
+)
 FIRE_MOVE = (
     (0, 0, 2, (-2, 1), (2, 0)),
-    (1, 1, 3, (0, 0), (0, 1)),
-    (2, 1, 2, (2, 0), (-2, 1)),
-    (3, 0, 3, (0, 1), (0, 0)),
+    (0.7, 1, 3, (-1, 0), (1, 0)),
+    (1.3, 1, 3, (1, 0), (-1, 1)),
+    (2, 0, 2, (2, 0), (-2, 1)),
+    (2.7, 1, 3, (1, 0), (-1, 0)),
+    (3.3, 1, 3, (-1, 1), (1, 0)),
 )
 FIRE_LASH = (
     (1, 2, -4, (-6, 9), (2, 1)),
@@ -159,8 +163,8 @@ def fire(pose, fam="rust", metal="slate"):
 
 
 # squash (wider and lower), lean, reach of the pseudopod, rise (rearing up)
-ACID_IDLE = ((0, 0, 0, 0), (1, 0, 0, 0), (0, 0, 1, 0), (-1, 0, 0, 0))
-ACID_MOVE = ((1, 1, 3, 0), (0, 2, 5, 0), (-1, 2, 2, 0), (0, 0, 1, 0))
+ACID_IDLE = standing(((0, 0, 0, 0), (1, 0, 0, 0), (0, 0, 1, 0), (-1, 0, 0, 0)))
+ACID_MOVE = 2 * ((1, 1, 3, 0), (0, 3, 6, 0), (-1, 1, 2, 1))
 ACID_SLAM = ((-2, -2, 0, 6), (-1, 3, 4, 4), (2, 4, 8, 0), (2, 2, 6, 0), (0, 0, 1, 0))
 
 
@@ -213,9 +217,16 @@ def acid(pose, fam="acid"):
     return b
 
 
-# height of the bag, puff (bigger), sway of the tendrils, forward drift
-BLOAT_IDLE = ((12, 0, 0, 0), (13, 1, 1, 0), (13, 0, 2, 0), (12, -1, 3, 0))
-BLOAT_MOVE = ((12, 0, 0, 1), (13, 1, 1, 2), (13, 0, 2, 2), (12, -1, 3, 1))
+# height of the bag, puff (bigger), the wave of the tendrils in quarters of a turn, forward drift
+BLOAT_IDLE = standing(((12, 0, 0, 0), (13, 1, 1, 0), (13, 0, 2, 0), (12, -1, 3, 0)))
+BLOAT_MOVE = (
+    (12, 0, 0, 1),
+    (12, 1, 0.7, 2),
+    (13, 1, 1.3, 3),
+    (13, 0, 2, 2),
+    (13, -1, 2.7, 2),
+    (12, -1, 3.3, 1),
+)
 BLOAT_BURST = ((12, 1, 0, 0), (12, 2, 1, 0), (12, 3, 2, 0), (12, 4, 3, 0))
 
 
@@ -255,8 +266,8 @@ def bloat(pose, fam="plum", gas="acid", kind=None):
         px = cx + ox
         for i in range(long):
             z = bz + 3 - int(r) + 1 - i
-            nx = cx + ox - round(1.2 * math.sin((i + sway + k) * 0.8) * i / long + drift * i / long)
-            for xx in {int(round(px)), int(round(nx))}:
+            nx = cx + ox - round(1.2 * math.sin((i + k) * 0.8 + sway * math.pi / 2) * i / long + drift * i / long)
+            for xx in range(round(min(px, nx)), round(max(px, nx)) + 1):
                 b.put(xx, 15.5 + oy, z, colour(fam, 1.0 + 0.15 * i) if i < long - 1 else colour(gas, 3.4))
             px = nx
 
@@ -288,7 +299,7 @@ def bloat(pose, fam="plum", gas="acid", kind=None):
             for i in range(tall):
                 b.put(p[0], p[1], p[2] + 1 + i, colour("moss", 2.0 + 0.5 * i))
             if k == 0:
-                for i in range(1 + sway % 2):
+                for i in range(1 + int(sway) % 2):
                     b.put(p[0], p[1], p[2] + 1 + tall + i, colour("dusk", 3.6 + 0.4 * i))
     if kind == "spore":  # toadstools sprout from it, dust on their caps
         for k, (ox, oy, tall) in enumerate(((0, 1, 3), (3, -1, 2), (-3, 0, 2), (0, -3, 1))):
@@ -297,7 +308,7 @@ def bloat(pose, fam="plum", gas="acid", kind=None):
                 b.put(p[0], p[1], p[2] + 1 + i, colour("bone", 3.4))
             for dx, dy in ((0, 0), (1, 0), (-1, 0), (0, 1), (0, -1)):
                 b.put(p[0] + dx, p[1] + dy, p[2] + 1 + tall, colour(gas, 3.0 + 0.6 * (dx == 0 and dy == 0)))
-            if (k + sway) % 4 == 0:
+            if (k + int(sway)) % 4 == 0:
                 b.put(p[0], p[1], p[2] + 2 + tall, colour(gas, 4.0))
     if puff > 2:  # about to burst: gas leaks from the seams
         for ox, oy in ((0, 1), (2, -2), (-3, 0)):

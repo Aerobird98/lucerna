@@ -6,20 +6,16 @@ import math
 
 import numpy as np
 
-from kit import colour, h, solid
+from kit import colour, h, solid, standing
 
-STRIKE = (
-    (1, -3, 3),
-    (2, 3, -2),
-    (3, 6, -5),
-    (4, 5, -4),
-    (5, 1, -1),
-)  # the wave's frame, how far forward the head, how high
-SWIM = tuple((i, None, 0) for i in range(6))  # no head raised out of a coil
+# its wave in quarters of a turn, how far forward the head, how high
+IDLE = standing(((0, 0, 0), (1, 0, 0), (2, 0, 0), (3, 0, 0)))
+SWIM = tuple((i * 4 / 6, None, 0) for i in range(6))  # no head raised out of a coil
+STRIKE = ((0.7, -3, 3), (1.3, 3, -2), (2, 6, -5), (2.7, 5, -4), (3.3, 1, -1))
 
 
-def eel(frame=0, frames=6, body="rust", ends="moss", fin="rust", spark=None):
-    frame, reach, high = frame if isinstance(frame, tuple) else (frame, 0, 0)
+def eel(pose, body="rust", ends="moss", fin="rust", spark=None):
+    wave, reach, high = pose
     swims = reach is None
     n = 32
     rgb = np.zeros((n, n, n, 3), dtype=np.uint8)
@@ -31,7 +27,8 @@ def eel(frame=0, frames=6, body="rust", ends="moss", fin="rust", spark=None):
             occ[x, y, z] = True
             rgb[x, y, z] = c
 
-    ph = 2 * math.pi * frame / frames
+    ph = wave * math.pi / 2
+    beat = int(wave * 1.5)
 
     def at(t):  # the path: a coil on the ground, the last part rising
         if swims:  # or a wave that runs to the tail and grows on its way, the head held into the way it goes
@@ -62,7 +59,7 @@ def eel(frame=0, frames=6, body="rust", ends="moss", fin="rust", spark=None):
                             c = colour(ends, (3.4 if belly else 2.4) + h(*q) * 0.5)
                         elif spark and dz == 0 and (i // 5) % 3 == 0:
                             c = colour(
-                                spark, 3.0 + 1.0 * (((i // 15) + frame) % 3 == 0)
+                                spark, 3.0 + 1.0 * (((i // 15) + beat) % 3 == 0)
                             )  # a row of lights along the flank; one in three is lit
                         else:
                             c = colour(
@@ -73,7 +70,7 @@ def eel(frame=0, frames=6, body="rust", ends="moss", fin="rust", spark=None):
         if 0.2 < t < 0.8 and i % 6 < 3:  # the fin along the back
             put(x, y, z + 2, colour(fin, 3.4))
             put(x, y, z + 1, colour(fin, 3.0))
-            if spark and ((i // 6) + frame * 2) % 5 == 0:  # a spark jumps off the fin
+            if spark and ((i // 6) + beat * 2) % 5 == 0:  # a spark jumps off the fin
                 put(x, y, z + 3, colour(spark, 4.0))
                 put(x, y, z + 4, colour(spark, 3.6))
                 put(x + 1, y, z + 4, colour(spark, 4.0))
@@ -123,8 +120,8 @@ def eel(frame=0, frames=6, body="rust", ends="moss", fin="rust", spark=None):
             put(*at_head(a, b, -1), colour("bone", 4.0))  # teeth down from the upper jaw
         for a in (6, 8):
             put(*at_head(a, b, -3), colour("bone", 4.0))  # and up from the lower
-        for a, c in ((5, 2), (6, 2), (5, 3), (6, 3)):  # a big pale eye with a dark pupil
-            put(*at_head(a, b, c), (20, 20, 24) if (a, c) == (6, 2) else colour("bone", 3.9))
+        for a, c in ((5, 2), (6, 2), (5, 3), (6, 3)):  # the eye: a dark bead, or a spark on a dark head
+            put(*at_head(a, b, c), colour(spark, 4.0) if spark else colour("dusk", 0.2))
     for b in (-1, 1):
         for c in (-1, -2):
             put(*at_head(11, b, c), colour("bone", 4.0))  # two long fangs in front
@@ -139,7 +136,7 @@ def eel(frame=0, frames=6, body="rust", ends="moss", fin="rust", spark=None):
         for a, c in ((6, 5), (6, 6), (6, 7), (7, 7), (8, 7), (9, 7), (10, 7), (10, 6)):
             put(*at_head(a, 0, c), colour(ends, 1.0))
         for a, b, c in ((10, 0, 5), (11, 0, 5), (10, 0, 4), (11, 0, 4), (10, 1, 5), (10, -1, 5)):
-            put(*at_head(a, b, c), colour(spark, 4.0 if (frame + a + b + c) % 2 else 3.5))
+            put(*at_head(a, b, c), colour(spark, 4.0 if (beat + a + b + c) % 2 else 3.5))
     for b in (-3, 3):  # the breast fins
         for a in (1, 2):
             for c in (-2, -1, 0):

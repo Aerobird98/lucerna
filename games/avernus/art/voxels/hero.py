@@ -5,14 +5,16 @@ import math
 
 import numpy as np
 
-from kit import Body, colour, trim
+from kit import Body, colour, standing, trim
 
 # lift, lean, head drop, near foot (dx, up), far foot (dx, up), near hand (dx, dz), sword angle (degrees forward from upright), cloak swing
-IDLE = (
-    (0, 0, 0, (0, 0), (0, 0), (0, 0), 15, 0),
-    (1, 0, 0, (0, 0), (0, 0), (0, 0), 15, 0),
-    (1, 0, 1, (0, 0), (0, 0), (0, 1), 20, 1),
-    (0, 0, 1, (0, 0), (0, 0), (0, 0), 18, 0),
+IDLE = standing(
+    (
+        (0, 0, 0, (0, 0), (0, 0), (0, 0), 15, 0),
+        (1, 0, 0, (0, 0), (0, 0), (0, 0), 15, 0),
+        (1, 0, 1, (0, 0), (0, 0), (0, 1), 20, 1),
+        (0, 0, 1, (0, 0), (0, 0), (0, 0), 18, 0),
+    )
 )
 WALK = (
     (-1, 3, 0, (5, 0), (-4, 1), (-4, 1), 30, 3),

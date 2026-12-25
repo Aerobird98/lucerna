@@ -1298,14 +1298,16 @@ static void testVoxels(const fs::path &folder) {
     CHECK(!Model::read("", error) && !Model::read("not a model", error) && !error.empty());
     for (std::size_t size = 0; size < bytes.str().size(); size += 7) Model::read(std::string_view(bytes.str()).substr(0, size), error);
     // It has at most kMostFrames frames.
-    auto frames = [](int count) {
-        auto number = [](std::uint32_t value) { return std::string{static_cast<char>(value), static_cast<char>(value >> 8), static_cast<char>(value >> 16), static_cast<char>(value >> 24)}; };
-        std::string frame = "SIZE" + number(12) + number(0) + number(1) + number(1) + number(1) + "XYZI" + number(8) + number(0) + number(1) + number(1 << 24);
+    auto number = [](std::uint32_t value) { return std::string{static_cast<char>(value), static_cast<char>(value >> 8), static_cast<char>(value >> 16), static_cast<char>(value >> 24)}; };
+    auto file = [&](std::uint32_t side, const std::vector<std::uint32_t> &voxels, int frames) {
+        std::string frame = "SIZE" + number(12) + number(0) + number(side) + number(side) + number(1);
+        frame += "XYZI" + number(static_cast<std::uint32_t>(4 + 4 * voxels.size())) + number(0) + number(static_cast<std::uint32_t>(voxels.size()));
+        for (std::uint32_t voxel : voxels) frame += number(voxel | 1U << 24);
         std::string all;
-        for (int i = 0; i < count; i++) all += frame;
+        for (int i = 0; i < frames; i++) all += frame;
         return "VOX " + number(150) + "MAIN" + number(0) + number(static_cast<std::uint32_t>(all.size())) + all;
     };
-    CHECK(Model::read(frames(kMostFrames), error).has_value() && !Model::read(frames(kMostFrames + 1), error));
+    CHECK(Model::read(file(1, {0}, kMostFrames), error).has_value() && !Model::read(file(1, {0}, kMostFrames + 1), error));
 
     Scene scene;
     scene.models.push_back(*cube);
@@ -1415,6 +1417,30 @@ static void testVoxels(const fs::path &folder) {
     scene.things = {{0, 2, 3, -12, 0, 0, Look::kLit, -1}, {0, 2, 3, -12, 2, 0, Look::kLit, -1}};
     scene.changes++;
     CHECK(painter.paint(scene, 160, 80, 2, 0) && painted().count(0xffc86432) == 1);
+    // Turned by 4 more it is the mirror image, left and right changed, of what
+    // is turned as far the other way (but for the pixels along an edge).
+    std::optional<Model> bent = Model::read(file(kCellVoxels, {0, 1, 2, 2 | 1 << 8, 9 | 4 << 8}, 1), error);
+    CHECK(bent.has_value());
+    if (!bent) return;
+    scene.models.push_back(*bent);
+    auto drawn = [&](int turn) {
+        scene.things = {{2, 2, 3, -12, turn, 0, Look::kLit, -1}};
+        scene.changes++;
+        painter.paint(scene, 160, 80, 1, 0);
+        return painter.picture().pixels();
+    };
+    auto mirrors = [](const std::vector<std::uint32_t> &one, const std::vector<std::uint32_t> &other) {
+        for (std::size_t i = 0; i < one.size(); i++) {
+            std::size_t across = i + 159 - 2 * (i % 160);
+            if (one[i] != 0 && other[across - 1] == 0 && other[across] == 0 && other[across + 1] == 0) return false;
+        }
+        return true;
+    };
+    for (int turn = 0; turn < 4; turn++) {
+        std::vector<std::uint32_t> image = drawn(4 + turn);
+        std::vector<std::uint32_t> back = drawn((4 - turn) % 4);
+        CHECK(mirrors(image, back) && mirrors(back, image) && !mirrors(image, image));
+    }
     // What stands on the ground stands out: the edge of its top is lit, and a
     // dark film is around it that hides none of it.
     scene.things = {{0, 2, 3, 0, 0, 0, Look::kLit, -1}};
@@ -1434,7 +1460,7 @@ static void testVoxels(const fs::path &folder) {
         return static_cast<int>((dice >> 8) % sides);
     };
     scene.things.clear();
-    for (int i = 0; i < 40; i++) scene.things.push_back({0, roll(8) - 2, roll(8) - 1, roll(9) - 4, roll(4), roll(4), static_cast<Look>(roll(4)), -1});
+    for (int i = 0; i < 40; i++) scene.things.push_back({0, roll(8) - 2, roll(8) - 1, roll(9) - 4, roll(8), roll(4), static_cast<Look>(roll(4)), -1});
     scene.light.assign(36, {0.5F, 0.7F, 1.0F});
     for (int step = 0; step < 60; step++) {
         Placed &one = scene.things[static_cast<std::size_t>(roll(40))];

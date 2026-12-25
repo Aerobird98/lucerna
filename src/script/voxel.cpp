@@ -121,7 +121,8 @@ int Script::voxelClear(NoxVM *vm, int argc) {
 // voxel.put(model, x, y, z?, turn?, look?, late?, still?): a model on a cell of the
 // level, or beside it by the voxels that a fraction of x or y comes to; its
 // foot z voxels above the ground (0 if left out), turned by so many quarters
-// from x to y. It shows in the light on the cell ("lit"), as a "memory", as
+// from x to y, from 4 to 7 as seen in a mirror (x and y changed) and then
+// turned by 4 fewer. It shows in the light on the cell ("lit"), as a "memory", as
 // one only "felt" or as one "struck", or in the light and tinted in a colour
 // ("#rrggbb"); and moves `late` ticks after others,
 // or is held at the tick `still` of its round.
@@ -132,7 +133,7 @@ int Script::voxelPut(NoxVM *vm, int argc) {
     std::tie(thing.x, thing.dx) = beside(vm, 2);
     std::tie(thing.y, thing.dy) = beside(vm, 3);
     if (argc >= 4 && !nox_is_nil(vm, 4)) thing.z = within(vm, 4, 64);
-    if (argc >= 5 && !nox_is_nil(vm, 5)) thing.turn = within(vm, 5, kFar) & 3;
+    if (argc >= 5 && !nox_is_nil(vm, 5)) thing.turn = within(vm, 5, kFar) & 7;
     if (argc >= 6 && !nox_is_nil(vm, 6)) {
         size_t length = 0;
         const char *text = nox_check_string(vm, 6, &length);
@@ -159,14 +160,14 @@ int Script::voxelPut(NoxVM *vm, int argc) {
 }
 
 // voxel.stain(model, x, y, turn?): the colours of a flat model lie on what was
-// put on this cell so far, turned by so many quarters: on its highest voxels
+// put on this cell so far, turned as voxel.put says: on its highest voxels
 // seen from above, whatever their heights are.
 int Script::voxelStain(NoxVM *vm, int argc) {
     Scene &scene = of(vm).scene_;
     int model = modelArg(vm, scene);
     int x = within(vm, 2, kFar);
     int y = within(vm, 3, kFar);
-    int turn = argc >= 4 && !nox_is_nil(vm, 4) ? nox_check_integer(vm, 4) & 3 : 0;
+    int turn = argc >= 4 && !nox_is_nil(vm, 4) ? nox_check_integer(vm, 4) & 7 : 0;
     if (nox_has_error(vm)) return 0;
     for (Placed &thing : scene.things) {
         if (thing.x != x || thing.y != y) continue;

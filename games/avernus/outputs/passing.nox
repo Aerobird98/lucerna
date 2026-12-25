@@ -19,9 +19,10 @@ fun shows(wait, seconds, draw) { passing->push([moments.now() + wait, seconds, d
 fun plays(model, x, y, z, turn, look, wait) {
   shows(wait, voxel.ticks(model) * moments.POSE, fun(time, part) { voxel.put(model, x, y, z, turn, look, 0, math.floor(time / moments.POSE)); });
 }
-// A model rises above a cell, by so many voxels in so many seconds.
-fun rises(model, x, y, z, by, seconds) {
-  shows(0, seconds, fun(time, part) { voxel.put(model, x, y, z + math.round(by * part), 0, "lit", 0, 0); });
+// What lies on a cell ([model, turn]) rises above it, by so many voxels in so
+// many seconds.
+fun rises(lies, x, y, z, by, seconds) {
+  shows(0, seconds, fun(time, part) { voxel.put(lies[0], x, y, z + math.round(by * part), lies[1], "lit", 0, 0); });
 }
 // What flies (forms.flight) goes from a cell to another; the end of a long
 // one follows a cell behind.

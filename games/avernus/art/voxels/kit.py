@@ -4,10 +4,12 @@ A family is five colours from dark to light that turn in hue: the dark is cool, 
 and a step from 0 to 4, in quarters."""
 
 import functools
+import math
 
 import numpy as np
 
 N = 32  # a cell is so many voxels wide, deep and high
+ROUND = 16  # ticks after which everything is as it was
 FAMILIES = {
     "bone": ("3b2f3a", "6e5a5c", "a38f7f", "d4c4a4", "f4ecd0"),
     "moss": ("1f2d33", "2f5148", "4f7d52", "8fb061", "d3d98a"),
@@ -28,13 +30,19 @@ FAMILIES = {
 }
 
 
-# What a floor is laid of: six hues from the ochre to the rose, so that it runs over many tiles.
-PAVING = ["paving%d" % i for i in range(6)]
-for i, name in enumerate(PAVING):
-    mixed = lambda a, b: "".join(
-        "%02x" % round(int(a[j : j + 2], 16) * (1 - i / 5) + int(b[j : j + 2], 16) * i / 5) for j in (0, 2, 4)
+def mixed(one, other, share):
+    """A family between two others, by how much it has of the second."""
+    mix = lambda a, b: "".join(
+        "%02x" % round(int(a[j : j + 2], 16) * (1 - share) + int(b[j : j + 2], 16) * share) for j in (0, 2, 4)
     )
-    FAMILIES[name] = tuple(map(mixed, FAMILIES["loam"], FAMILIES["clay"]))
+    return tuple(map(mix, FAMILIES[one], FAMILIES[other]))
+
+
+# What runs over many tiles: a floor is laid of six hues from the ochre to the rose, a meadow of three from a cool green to a warm.
+PAVING = {"paving%d" % i: mixed("loam", "clay", i / 5) for i in range(6)}
+TURF = {"turf0": mixed("moss", "teal", 0.14), "turf1": FAMILIES["moss"], "turf2": mixed("moss", "marsh", 0.45)}
+FAMILIES |= PAVING | TURF
+PAVING, TURF = list(PAVING), list(TURF)
 
 
 def colour(fam, t):
@@ -154,3 +162,18 @@ def solid(occ, rgb):
     body = Body("slate")
     body.occ, body.rgb = occ, rgb
     return body
+
+
+def standing(poses):
+    """The poses a figure stands in, tick by tick for a ROUND, told by a few of them. They do not change all at once: each number
+    goes over to its next a little after the one told before it, and as a pose is told from the trunk outward, what hangs and what is
+    held comes late. A number that climbs evenly is a wave, and runs on from tick to tick."""
+    many, each = len(poses[0]), ROUND / len(poses)
+
+    def at(i, t):
+        told = [pose[i] for pose in poses]
+        if told[1] and told == [told[1] * k for k in range(len(poses))]:
+            return told[1] * t / each
+        return told[math.floor(t / each - i / many) % len(poses)]
+
+    return [tuple(at(i, t) for i in range(many)) for t in range(ROUND)]
