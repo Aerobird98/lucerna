@@ -29,6 +29,14 @@ cost->set(99, 99, 5);  // outside: nothing
 var walls = opaque->cells(1);
 assert(#cost->cells(5) == 0 and #walls == #cost->cells(0));
 assert(walls[1][0] == 1 and walls[1][1] == 0);  // Row by row.
+var marked = rl.field(9, 5);
+marked->fill(3, opaque, 1);
+assert(#marked->cells(3) == #walls and marked->get(1, 1) == 0);
+marked->fill(4, marked, 3);
+marked->fill(5, rl.field(2, 1), 0);  // Outside the other: nothing.
+assert(#marked->cells(4) == #walls - 2 and #marked->cells(5) == 2);
+marked->fill(6);
+assert(#marked->cells(6) == 45);
 
 // What @ at (2, 2) sees: the pillar hides the cell behind it.
 var seen = rl.fov(opaque, 2, 2, 8);

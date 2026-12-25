@@ -35,11 +35,18 @@ int fieldSet(NoxVM *vm, int) {
     return 0;
 }
 
-int fieldFill(NoxVM *vm, int) {
+// field->fill(value): every cell; field->fill(value, other, held): those
+// where the other field, which may be this one, holds a value.
+int fieldFill(NoxVM *vm, int argc) {
     Field *field = fieldArg(vm, 1);
     double value = nox_check_number(vm, 2);
-    if (nox_has_error(vm)) return 0;
-    field->fill(value);
+    if (argc < 3) {
+        if (!nox_has_error(vm)) field->fill(value);
+        return 0;
+    }
+    Field *other = fieldArg(vm, 3);
+    double held = nox_check_number(vm, 4);
+    if (!nox_has_error(vm)) field->fill(value, *other, held);
     return 0;
 }
 
@@ -192,7 +199,7 @@ void setFieldMethods(NoxVM *vm) {
     static constexpr Method fieldMethods[] = {
         {"get", fieldGet, 3, 3},
         {"set", fieldSet, 4, 4},
-        {"fill", fieldFill, 2, 2},
+        {"fill", fieldFill, 2, 4},
         {"times", fieldTimes, 2, 2},
         {"copy", fieldCopy, 1, 1},
         {"cells", fieldCells, 2, 2},

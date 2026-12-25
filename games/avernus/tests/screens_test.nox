@@ -13,6 +13,8 @@ import outputs.saver;
 import outputs.side;
 import core.stats;
 import core.items;
+import core.level;
+import core.monsters;
 import core.moves;
 import outputs.looks;
 import languages.english;
@@ -35,7 +37,7 @@ fun arrange(input, own) {
 
 // A game to show: things in the pack of more than a page, with names as
 // long as they come, moves to list (two kept ready, one more known, the
-// others seen), and conditions on the hero.
+// others seen), and conditions on the hero and on one in its sight.
 fun table() {
   var played = session.Session();
   played->begin(7);
@@ -49,7 +51,13 @@ fun table() {
     if #hero.moves < 3 { hero.moves->push(name); } else { hero.watched[name] = 1; }
   }
   hero.slots = hero.moves[:2];
-  for condition in ["poisoned", "slowed", "confused"] { stats.afflict(hero, condition, 20); }
+  var near = for at in level.around(hero.x, hero.y, 1) { if game.level->passable(at[0], at[1]) and game->actorAt(at[0], at[1]) == nil { at } };
+  var rat = monsters.Monster(monsters.BREEDS.rat, near[0][0], near[0][1]);
+  game->add(rat);
+  for one in [hero, rat] {
+    for condition in ["poisoned", "slowed", "confused"] { stats.afflict(one, condition, 20); }
+  }
+  game->look();
   game.loop.acts += 1;
   return played;
 }
@@ -276,6 +284,54 @@ fun testAControllerGoesOverTheButtons() {
   assert(widgets.focused(), "the focus is not put on the buttons");
   press(["pad_b"]);
   assert(not widgets.focused(), "the focus is not taken off");
+}
+
+// What stands around a screen (the lines of the sidebar, the log, the
+// commands) can be pressed beside it, as it can with none in front, at the
+// end of a game and in a replay too.
+fun testWhatIsInSightAroundAScreenCanBePressed() {
+  for input in ["keys", "finger"] {
+    grid = GRIDS[input][0];
+    arrange(input, true);
+    var played = table();
+    var game = played.game;
+    begun(played, false);
+    var pressed = 0;
+    // Presses all that is in sight with no screen in front and with this
+    // one; a press that is nobody's leaves it there and sends nothing.
+    var every = fun(name) {
+      screens.show(nil);
+      screens.draw(0, nil);
+      var around = [=];
+      for target in widgets.targets() { around["%(target)"] = true; }
+      if name != nil { press([name]); }
+      screens.settle();
+      screens.draw(0, nil);
+      var front = screens.front();
+      for target in widgets.targets() {
+        if around["%(target)"] == nil { continue; }
+        screens.show(front);
+        screens.draw(0, nil);
+        played->world()->take();
+        screens.click(target.x, target.top, "left");
+        assert(screens.front() != front or #played->world()->take() > 0, "%(target.key) does nothing beside %(front)");
+        pressed += 1;
+      }
+    };
+    for name in [nil, "do:pack", "do:throw", "do:moves", "do:known", "do:sheet", "do:messages", "do:help", "do:look", "do:menu"] { every(name); }
+    assert(pressed > 20, "%(pressed) presses for %(input)");
+    screens.show(nil);
+    game.over = true;
+    pressed = 0;
+    every(nil);
+    assert(pressed >= 4, "%(pressed) presses at the end for %(input)");
+    screens.show(nil);
+    played->watchReplay();
+    screens.draw(0, nil);
+    var line = for target in widgets.targets() { if target.key == "do:sheet" { target } };
+    screens.click(line[0].x, line[0].top, "left");
+    assert(screens.front().mode == "sheet" and played->replaying().paused, "a replay does not stand still for the sheet of the hero");
+  }
 }
 
 // And in every other language there is: its words are of other lengths.

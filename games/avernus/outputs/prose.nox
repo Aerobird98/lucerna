@@ -137,7 +137,7 @@ def TAKES = [
     if #rest == 0 {
       // What asks for a cell goes at the first there is to go at, as a
       // fight does; with no one in sight, where to is asked for.
-      if (wording.worded(told.world).facts.pack or [])[values[0]].asks != "cell" { return [[nil], 0]; }
+      if (wording.fact(told.world, "pack") or [])[values[0]].asks != "cell" { return [[nil], 0]; }
       var foes = wording.foes(told.world);
       if #foes > 0 { return [[["cell", foes[0].x, foes[0].y]], 0]; }
       return texts.fill("prose.said", [line = [words[0], words[1], texts.get("prose.word.at"), texts.get("prose.takes.x")]->join(" ")]);
@@ -489,7 +489,7 @@ class Prose {
   // What the hero carries, each thing by the number of its place, and
   // how much that is to carry.
   fun pack(self) {
-    var carried = wording.worded(self.world).facts.pack;
+    var carried = wording.fact(self.world, "pack");
     if carried == nil or #carried == 0 { return [texts.get("prose.empty")]; }
     return (for slot, item in carried { texts.fill("prose.keyed", [key = slot, line = wording.packLine(item)]) }) .. [wording.burden(self.world).line];
   }
@@ -498,7 +498,7 @@ class Prose {
   // what is in its place now to read against it, and how it is used.
   // Nil where the place holds nothing.
   fun item(self, slot) {
-    var carried = wording.worded(self.world).facts.pack;
+    var carried = wording.fact(self.world, "pack");
     if type(slot) != "number" or slot < 0 or slot >= #carried or slot != math.floor(slot) { return nil; }
     var item = carried[slot];
     // The line that uses it, with what the use asks for: a cell to aim
@@ -519,14 +519,14 @@ class Prose {
     var w = self.world;
     if self->hero() == nil { return [texts.get("prose.nobody")]; }
     var where = wording.place(w);
-    var conditions = for condition in wording.worded(w).facts.self.conditions { texts.capital(wording.lasts(condition)) };
+    var conditions = for condition in wording.fact(w, "self").conditions { texts.capital(wording.lasts(condition)) };
     return [where.depth, where.about, where.stairs, where.traps] .. wording.hero(w) .. conditions .. (if wording.ready(w) == nil { [] } else { [wording.ready(w)] });
   }
 
   // The moves the hero knows or has seen, each by the name a line calls
   // it, and how many it keeps ready.
   fun moves(self) {
-    var all = wording.worded(self.world).facts.moves.all;
+    var all = wording.fact(self.world, "moves").all;
     if #all == 0 { return [texts.get("moves.none")]; }
     return (for move in all { texts.fill("prose.keyed", [key = move.key, line = wording.moveLine(move)]) }) .. [wording.moveSlots(self.world)];
   }
@@ -534,7 +534,7 @@ class Prose {
   // One move, by that name: what it does and how it is made. Nil where
   // the hero knows of none so called.
   fun move(self, key) {
-    for move in wording.worded(self.world).facts.moves.all {
+    for move in wording.fact(self.world, "moves").all {
       if move.key == key { return [texts.fill("prose.keyed", [key = move.key, line = wording.moveLine(move)]), move.about, wording.moveState(move)]; }
     }
     return nil;
@@ -544,7 +544,7 @@ class Prose {
   // known, and how many more there are; `whole`, all of them, those not
   // known marked. And one of them: what it does, if that is known.
   fun kinds(self, whole) {
-    var all = wording.worded(self.world).facts.kinds;
+    var all = wording.fact(self.world, "kinds");
     var lines = [wording.kindsKnown(self.world)];
     var rest = 0;
     for i, one in all {
@@ -560,7 +560,7 @@ class Prose {
     return lines;
   }
   fun kind(self, number) {
-    var all = wording.worded(self.world).facts.kinds;
+    var all = wording.fact(self.world, "kinds");
     if type(number) != "number" or number < 0 or number >= #all or number != math.floor(number) { return nil; }
     return [texts.capital(all[number].name), wording.kindSays(all[number])];
   }
@@ -577,7 +577,7 @@ class Prose {
 
   // All that was said in the game, oldest first.
   fun log(self) {
-    return for line in wording.worded(self.world).facts.said { wording.logLine(line, placed) };
+    return for line in wording.fact(self.world, "said") { wording.logLine(line, placed) };
   }
 
   // How the game ended, with its numbers and the deeds done in it.
@@ -621,7 +621,7 @@ class Prose {
   // of the name of the one thing there that has it ("staff"). Where it
   // says none, or more than one, why not, in a sentence.
   fun place(self, word) {
-    var carried = wording.worded(self.world).facts.pack or [];
+    var carried = wording.fact(self.world, "pack") or [];
     var number = value(word);
     if type(number) == "number" {
       return if number >= 0 and number < #carried and number == math.floor(number) { number } else { texts.fill("prose.noPlace", [place = word]) };

@@ -4,6 +4,12 @@ What changed in Avernus in each version of Lucerna, newest first.
 The game has the engine's version ([CONTRIBUTING.md](../../CONTRIBUTING.md#version-numbers)).
 What changed up to 0.199.0 is in [Lucerna's changelog](../../CHANGELOG.md).
 
+## 0.213.0 (2026-12-25)
+
+- What stands around an open screen can be pressed: the commands, the lines of the sidebar and the messages, at a game's end and in a replay too.
+- A click on the messages beside the open pack no longer opens the thing of the letter m.
+- Exploring, what the hero knows and the words of the screen take about a third less time.
+
 ## 0.212.0 (2026-12-25)
 
 - Schools of fish live in deep water: they harm no one, keep away from everyone, and flee from an eel that the hero does not see.

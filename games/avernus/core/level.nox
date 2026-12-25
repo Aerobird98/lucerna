@@ -474,13 +474,9 @@ class Level {
     self.knownCost->set(x, y, if solid(tile) { 0 } else { walked(tile) });
   }
 
-  // Remembers what is in sight around x, y.
-  fun see(self, seen, x, y, radius) {
-    for cy in range(math.max(0, y - radius), math.min(self.height, y + radius + 1)) {
-      for cx in range(math.max(0, x - radius), math.min(self.width, x + radius + 1)) {
-        if seen->get(cx, cy) == 1 and not self->known(cx, cy) { self->remember(cx, cy); }
-      }
-    }
+  // Remembers what is in sight, a field of 1 and 0.
+  fun see(self, seen) {
+    for at in seen->cells(1) { if not self->known(at[0], at[1]) { self->remember(at[0], at[1]); } }
   }
 }
 

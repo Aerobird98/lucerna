@@ -136,7 +136,7 @@ fun testTheSessionSaysHowTheGameStands() {
   var table = played(3);
   var stands = table->state();
   assert(not stands.restoring and not stands.watching and not stands.ended, "a game begun is neither watched nor over");
-  assert(stands.able and not stands.piloted and stands.catching == nil, "the hero of a game begun cannot be told what to do");
+  assert(not stands.piloted and stands.catching == nil, "the hero of a game begun goes by itself");
   var hero = table->place().facts.hero;
   assert(hero.x == table.game.hero.x and hero.y == table.game.hero.y, "the world does not say where the hero is");
   assert(#table->describe(hero.x, hero.y) > 0, "the hero's own cell is not described");
@@ -150,5 +150,5 @@ fun testTheSessionSaysHowTheGameStands() {
   var ended = played(0);
   ended.game.hero.hp = 0;
   ended.game.over = true;
-  assert(ended->state().ended and not ended->state().able, "a dead hero can be told what to do");
+  assert(ended->state().ended and not ended->mine(), "a dead hero can be told what to do");
 }
