@@ -1,0 +1,72 @@
+// What is heard: for what happens, and again and again where the hero is.
+import outputs.sounds;
+import core.architect;
+import core.moves;
+import core.play;
+import core.percept;
+
+// The world of a game with nobody near the hero.
+fun world(game) {
+  game.monsters = [];
+  game->look();
+  return percept.Percept(game.level.width, game.level.height)->update(game);
+}
+
+fun testEveryMoodSoundsLikeSomePlace() {
+  for mood in architect.MOODS->keys() { assert(sounds.PLACES[mood] != nil, "the mood '%(mood)' sounds like nothing"); }
+  for mood, loops in sounds.PLACES { assert(architect.MOODS[mood] != nil, "'%(mood)' is no mood"); }
+}
+
+// Every sound named is a file: a missing one is an error here.
+fun testEverySoundIsThere() {
+  sounds.surround(nil, nil);
+  for name in sounds.SOUNDS->keys() {
+    sounds.hear(if moves.MOVES[name] == nil { name } else { "makes" }, [move = name]);
+  }
+  sounds.surround(nil, nil);
+}
+
+fun testWhatIsUnknownIsNotHeard() {
+  assert(sounds.heard("nothing", [=]) == nil and sounds.heard("makes", [move = "lunge"]) == nil, "what has no sound is heard");
+  assert(sounds.heard("notices", [=]) != nil and sounds.heard("notices", [unknown = true]) == nil, "one the hero does not see is heard");
+  assert(sounds.heard("makes", [move = "howl", unknown = true])[0] == "howl", "a howl from afar is not heard");
+}
+
+fun testTheSmallSoundHigh() {
+  var high = fun(who) { return sounds.heard("hit", [who = who])[2]; };
+  assert(high(nil) == 1 and high([kind = "hero", maxHp = 40]) == 1, "the hero does not sound as it is");
+  assert(high([kind = "monster", maxHp = 6]) > 1 and high([kind = "monster", maxHp = 15]) == 1 and high([kind = "monster", maxHp = 35]) < 1, "size is not heard");
+}
+
+fun testAllSinksWithTheDepth() {
+  var one = world(play.unwatched(3, nil));
+  sounds.surround(one, nil);
+  assert(sounds.heard("hit", [=])[2] == 1, "the first level is not as the sounds were made");
+  one.facts.place.depth = one.facts.place.depths;
+  sounds.surround(one, nil);
+  assert(sounds.heard("hit", [=])[2] == 2 / 3, "the last level is not a fifth lower");
+  sounds.surround(nil, "title");
+  assert(sounds.heard("hit", [=])[2] == 1, "a screen sounds as deep as the game");
+}
+
+fun testWhatIsNearIsHeard() {
+  var one = world(play.unwatched(3, nil));
+  var facts = one.facts;
+  facts.near = [fire = nil, water = nil];
+  var before = sounds.around(one);
+  for loop, share in sounds.PLACES[facts.place.mood] { assert(before[loop] == share, "a place is not heard as it is"); }
+  assert(before.fire == nil and before.heart == nil, "what is not near is heard");
+  facts.near = [fire = 2, water = 0];
+  facts.self.hp = 1;
+  var after = sounds.around(one);
+  assert(after.fire == 0.75 and after.water == 1 and after.heart == 1, "neither fire nor water nor the heart is heard");
+  facts.self.hp = 0;
+  assert(sounds.around(one).heart == nil, "the heart of the dead beats");
+}
+
+fun testTheDeepHasMusicOfItsOwn() {
+  var one = world(play.unwatched(3, nil));
+  assert(sounds.around(one).upper == 1, "no music plays in the dungeon");
+  one.facts.place.depth = one.facts.place.depths;
+  assert(sounds.around(one).lower == 1 and sounds.around(one).upper == nil, "every depth has the same music");
+}

@@ -4,6 +4,17 @@ What changed in Avernus in each version of Lucerna, newest first.
 The game has the engine's version ([CONTRIBUTING.md](../../CONTRIBUTING.md#version-numbers)).
 What changed up to 0.199.0 is in [Lucerna's changelog](../../CHANGELOG.md).
 
+## 0.226.0 (2026-12-25)
+
+- Every sound is new: what happens, the places and the music are in one scale, so whatever sounds together fits.
+- What was only seen is heard too: a creature that notices the hero, a splash, a healing, a teleport, and a howl, even from afar.
+- All sounds a semitone lower and slower with each level down, so the last level is a pure fifth under the first.
+- What a small creature does sounds higher, and what a big one does lower.
+- All the music is one theme: in major for who escapes, turned about for who dies, and in a darker mode the deeper the dungeon.
+- Music plays in the dungeon too, quietly, so the menu no longer asks where it should.
+- Blows, doors and what breaks are bright enough for the speaker of a phone, and no sound is lost beside another.
+- What several do at one time is heard once.
+
 ## 0.225.0 (2026-12-25)
 
 - Rats, jackals, bats and all others that cannot open doors go about where they are: they set out for places behind shut doors, and so mostly stood still.

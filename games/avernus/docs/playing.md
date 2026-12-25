@@ -54,11 +54,11 @@ A command has one press on a device; a press that was another command's changes 
 
 The sounds are short effects and, under them, what the level sounds like by its mood.
 Fire, deep water and the hero's own heart sound over it when they are near.
-The title screen and the end of a game have a tune.
+The deeper the level, the lower all of it sounds, and the bigger a creature, the lower what it does.
+Music plays all the time: quietly under the dungeon, in three tunes, each darker than the one above it.
 
 "Sound" in the menu says how loud, in percent: all of it, the sounds, and the music.
 A line chosen is ten quieter, off at nought, and full again after that.
-Its last line chooses where music plays: on those screens, or everywhere (a quiet tune under the dungeon too).
 
 F3 changes between keys and touch.
 F8 chooses how large the cells are.

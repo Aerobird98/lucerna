@@ -18,6 +18,18 @@ constexpr Uint64 kRetry = 1000;
 
 }  // namespace
 
+void Slide::to(double value, double seconds) {
+    target = value;
+    speed = seconds > 0 ? std::abs(target - now) / seconds : 0;
+}
+
+bool Slide::step(double seconds) {
+    if (now == target) return false;
+    double way = speed > 0 ? speed * seconds : std::abs(target - now);
+    now = now < target ? std::min(target, now + way) : std::max(target, now - way);
+    return true;
+}
+
 Audio::~Audio() {
     for (SDL_AudioStream *stream : playing_) SDL_DestroyAudioStream(stream);
     for (auto &[name, loop] : loops_) {
@@ -50,7 +62,8 @@ bool Audio::attach(Loop &loop) {
     if (!open()) return false;
     loop.stream = SDL_CreateAudioStream(&loop.clip->spec, nullptr);
     if (loop.stream == nullptr) return false;
-    SDL_SetAudioStreamGain(loop.stream, static_cast<float>(loop.gain));
+    SDL_SetAudioStreamGain(loop.stream, static_cast<float>(loop.gain.now));
+    SDL_SetAudioStreamFrequencyRatio(loop.stream, static_cast<float>(loop.pitch.now));
     if (!SDL_BindAudioStream(device_, loop.stream)) {
         SDL_DestroyAudioStream(loop.stream);
         loop.stream = nullptr;
@@ -76,7 +89,7 @@ const Audio::Clip *Audio::clip(const std::string &file) {
     return found->second.data == nullptr || found->second.length == 0 ? nullptr : &found->second;
 }
 
-void Audio::play(const std::string &file, double volume) {
+void Audio::play(const std::string &file, double volume, double pitch) {
     if (!open()) return;
     const Clip *known = clip(file);
     if (known == nullptr) return;
@@ -90,6 +103,7 @@ void Audio::play(const std::string &file, double volume) {
     SDL_AudioStream *stream = SDL_CreateAudioStream(&clip.spec, nullptr);
     if (stream == nullptr) return;
     SDL_SetAudioStreamGain(stream, static_cast<float>(volume));
+    SDL_SetAudioStreamFrequencyRatio(stream, static_cast<float>(pitch));
     if (!SDL_BindAudioStream(device_, stream) ||
         !SDL_PutAudioStreamData(stream, clip.data, static_cast<int>(clip.length)) ||
         !SDL_FlushAudioStream(stream)) {
@@ -110,12 +124,9 @@ void Audio::feed(Loop &loop) {
     }
 }
 
-void Audio::loop(const std::string &file, double volume, double fade) {
+void Audio::loop(const std::string &file, double volume, double fade, double pitch) {
     if (file.empty()) {
-        for (auto &[name, loop] : loops_) {
-            loop.target = volume;
-            loop.speed = fade > 0 ? std::abs(loop.target - loop.gain) / fade : 0;
-        }
+        for (auto &[name, loop] : loops_) loop.gain.to(volume, fade);
         return;
     }
     auto found = loops_.find(file);
@@ -127,13 +138,13 @@ void Audio::loop(const std::string &file, double volume, double fade) {
         // stream once there is one.
         Loop loop;
         loop.clip = known;
-        loop.gain = fade > 0 ? 0 : volume;
+        loop.gain.now = fade > 0 ? 0 : volume;
+        loop.pitch.now = pitch;
         if (attach(loop)) feed(loop);
         found = loops_.emplace(file, loop).first;
     }
-    Loop &loop = found->second;
-    loop.target = volume;
-    loop.speed = fade > 0 ? std::abs(loop.target - loop.gain) / fade : 0;
+    found->second.gain.to(volume, fade);
+    if (volume > 0) found->second.pitch.to(pitch, fade);
 }
 
 size_t Audio::sounding() const {
@@ -145,16 +156,18 @@ bool Audio::update() {
     Uint64 now = SDL_GetTicks();
     double seconds = last_ == 0 ? 0 : static_cast<double>(now - last_) / 1000.0;
     last_ = now;
-    bool fades = false;
+    bool slides = false;
     std::erase_if(loops_, [&](auto &entry) {
         Loop &loop = entry.second;
-        if (loop.gain != loop.target) {
-            fades = true;
-            double step = loop.speed > 0 ? loop.speed * seconds : 1;
-            loop.gain = loop.gain < loop.target ? std::min(loop.target, loop.gain + step) : std::max(loop.target, loop.gain - step);
-            if (loop.stream != nullptr) SDL_SetAudioStreamGain(loop.stream, static_cast<float>(loop.gain));
+        if (loop.gain.step(seconds)) {
+            slides = true;
+            if (loop.stream != nullptr) SDL_SetAudioStreamGain(loop.stream, static_cast<float>(loop.gain.now));
         }
-        if (loop.gain <= 0 && loop.target <= 0) {
+        if (loop.pitch.step(seconds)) {
+            slides = true;
+            if (loop.stream != nullptr) SDL_SetAudioStreamFrequencyRatio(loop.stream, static_cast<float>(loop.pitch.now));
+        }
+        if (loop.gain.now <= 0 && loop.gain.target <= 0) {
             if (loop.stream != nullptr) SDL_DestroyAudioStream(loop.stream);
             return true;
         }
@@ -166,7 +179,7 @@ bool Audio::update() {
         SDL_DestroyAudioStream(stream);
         return true;
     });
-    return fades;
+    return slides;
 }
 
 }  // namespace lucerna

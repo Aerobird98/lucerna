@@ -209,14 +209,13 @@ fun pause(menu, x, width, entries) {
 }
 
 // How loud the game is: each group of sounds in percent (`loud`, see
-// sounds.LOUD), and where music plays. A line has a letter, as a list's.
-fun sound(menu, x, width, loud, music) {
+// sounds.LOUD). A line has a letter, as a list's.
+fun sound(menu, x, width, loud) {
   var lines = [[texts.get("sound.title"), palette.white], ["", nil]];
   for group, percent in loud {
     var state = if percent > 0 { texts.fill("sound.percent", [percent = percent]) } else { texts.get("common.off") };
     lines->push([texts.fill("sound.%(group)", [state = state]), palette.grey4, widgets.LETTER, nil, true]);
   }
-  lines->push([texts.fill("sound.plays", [where = texts.get("music.%(music)")]), palette.grey4, widgets.LETTER, nil, true]);
   widgets.box(x, nil, width, lines, menu);
 }
 

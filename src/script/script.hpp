@@ -267,14 +267,15 @@ class Script {
     void setReader(FileReader reader) { reader_ = std::move(reader); }
 
     // How the sound module plays a sound: the file (a WAV beside the main
-    // script, already known to be there) and how loud, 0 to 1. With none
-    // set, as in tests, sounds are not played.
-    using SoundPlayer = std::function<void(const std::string &, double)>;
+    // script, already known to be there), how loud, 0 to 1, and how many
+    // times as high as it is. With none set, as in tests, sounds are not
+    // played.
+    using SoundPlayer = std::function<void(const std::string &, double, double)>;
     void setSoundPlayer(SoundPlayer player) { player_ = std::move(player); }
     // And how it plays one again and again: the file, how loud (0 ends
-    // it) and in how many seconds it gets that loud. An empty name is
-    // every loop.
-    using SoundLooper = std::function<void(const std::string &, double, double)>;
+    // it), in how many seconds it gets that loud, and how high. An empty
+    // name is every loop.
+    using SoundLooper = std::function<void(const std::string &, double, double, double)>;
     void setSoundLooper(SoundLooper looper) { looper_ = std::move(looper); }
 
     // What the games module tells of and asks for: the games there are to
@@ -367,7 +368,11 @@ class Script {
     std::string gamesFolder_;
     std::string run_;                      // The game games.run asked for.
     std::string kept_;                     // What the script before kept over a reload, as JSON.
-    std::map<std::string, double> loops_;  // The loops playing, and how loud each was asked to be.
+    struct Looped {
+        double volume = 1;
+        double pitch = 1;
+    };
+    std::map<std::string, Looped> loops_;  // The loops playing, and how loud and high each was asked to be.
     std::set<std::string> sounds_;         // The sound files known to be there.
     double volume_ = 1;                    // How loud every sound is, 0 to 1.
     std::string error_;

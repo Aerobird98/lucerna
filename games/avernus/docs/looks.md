@@ -46,15 +46,23 @@ An event of that name plays it (`game->happen("door", actor, nil)`, see `core/ev
 So a silent event gets a sound by a line in `SOUNDS` under its name.
 It plays if it is the hero's doing or in sight.
 
+Under them the place is heard: `PLACES` mixes the loops of a mood, and fire, deep water and the hero's heart join them when near.
+All of it is in one scale and sinks with the depth, a semitone a level: the last is a pure fifth under the first.
+What a small creature does sounds a fourth higher, and what a big one does a fifth lower.
+
 How loud they are is the player's choice (`sounds.LOUD`: all, the sounds, the music, in percent), kept with the others.
 
-The files are made by a script, not recorded.
-Each sound is a few lines of square waves, triangle waves and noise in `art/sounds.py`, as an old sound chip would play them.
+The files are made by a script, not recorded, on a sound chip like that of the consoles of 1985.
+Effects, places and tunes are notes in `art/sounds/`, and all the music is one theme.
 After a change there:
 
 ```
-python3 games/avernus/art/sounds.py
+python3 games/avernus/art/sounds/make.py [part of a name]
+python3 games/avernus/art/sounds/measure.py [part of a name]
 ```
+
+The second puts the numbers of each beside those of professional games.
+How a sound is made, and why so, is in the [skill](../art/sounds/.claude/skills/chip-sound-art/SKILL.md) beside them.
 
 ## Layouts and controllers
 

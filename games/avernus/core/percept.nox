@@ -8,7 +8,6 @@
 
 import core.senses;
 import core.actions;
-import core.architect;
 import core.level;
 import core.stats;
 import core.items;
@@ -534,9 +533,7 @@ class Percept {
     w.facts.place = [
       room = if living { enclosing(map, hero) } else { nil },
       depth = map.depth, depths = game.depths, mood = map.mood, style = if hero == nil { nil } else { map->styleAt(hero.x, hero.y) },
-      stairs = map.stairs != nil and map->known(map.stairs[0], map.stairs[1]), traps = found,
-      // What it sounds like, and whether the hero stands on the stairs.
-      ambience = architect.MOODS[map.mood].ambience
+      stairs = map.stairs != nil and map->known(map.stairs[0], map.stairs[1]), traps = found
     ];
     w.facts.near = if hero == nil { nil } else { near(map, hero) };
     w.facts.dreaming = hero != nil and hero->under("hallucinating");

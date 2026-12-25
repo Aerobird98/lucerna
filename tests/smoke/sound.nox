@@ -13,6 +13,7 @@ assert(missing, "a sound file that is not there is an error");
 // A loop: begun, made quieter, ended; and all of them at once.
 sound.loop("blip.wav", 0.5);
 sound.loop("blip.wav", 0.2, 0);
+sound.loop("blip.wav", 0.2, 0, 0.5);
 sound.stop("blip.wav", 0);
 sound.loop("blip.wav");
 missing = false;
@@ -23,7 +24,7 @@ var frames = 0;
 screen.run([
   update = fun(seconds) {
     sound.play("blip.wav");
-    sound.play("blip.wav", 0.3);
+    sound.play("blip.wav", 0.3, 3 / 2);
     frames += 1;
     if frames == 3 { sound.stop(); }
   },
