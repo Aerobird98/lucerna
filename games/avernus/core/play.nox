@@ -1029,7 +1029,8 @@ class Game {
 
   // The doors shut that no one and nothing holds open.
   fun shut(self) {
-    for cell in self.level.tiles->cells(level.OPEN_DOOR) {
+    var open = self.ways->get("open doors", self.level.version, fun() { return self.level.tiles->cells(level.OPEN_DOOR); });
+    for cell in open {
       if self->actorAt(cell[0], cell[1]) == nil and self->itemAt(cell[0], cell[1]) == nil { self.level->setTile(cell[0], cell[1], level.DOOR); }
     }
   }
