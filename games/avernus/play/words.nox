@@ -25,7 +25,7 @@ def ASKED = [
   what = fun(told, current, rest, view) {
     var where = told->cell(rest);
     if where == nil or where[2] != #rest { return [texts.get("prose.whatTakes")]; }
-    var shot = told->shot(where[0], where[1]);
+    var shot = told->shot(current->shot(where[0], where[1], "throw"));
     return [texts.say(current->describe(where[0], where[1]))] .. (if shot == nil { [] } else { [shot] });
   },
   // The whole of a list, or the one of it that is named: where there is

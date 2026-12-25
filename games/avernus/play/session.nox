@@ -253,10 +253,12 @@ class Session {
   // The world, with where the hero is (facts.hero) as of now.
   fun place(self) { return self.known->locate(self.game); }
   // What the hero knows of a cell: in words, the harm it knows a step
-  // there to be (a line, or nil), and the way there by what it knows.
+  // there to be (a line, or nil), and the way there by what it knows, its
+  // own and that of what it lets fly (Percept.shot).
   fun describe(self, x, y) { return self.known->describe(self.game, x, y); }
   fun harm(self, x, y) { return self.known->harm(self.game, x, y); }
   fun way(self, x, y) { return self.known->way(self.game, x, y); }
+  fun shot(self, x, y, does, what = nil) { return self.known->shot(self.game, x, y, does, what); }
   // The game is saved, looked at anew (its sight, after the grid
   // changed), and watched from now (what is in sight is news).
   fun save(self) { self.game->save(); }
@@ -325,7 +327,7 @@ class Session {
       if game->ended() or (not self.restoring and game.hero.pilot == nil and game.loop->waiting()) { break; }
       // (Only one that would not stop by itself: a fight, a walk and
       // exploring have their own ends.)
-      if said != nil and not self.restoring and game.hero.pilot != nil and game.hero.pilot.lasting and game.hero.turns != turns {
+      if said != nil and not self.restoring and game.hero.pilot != nil and game.hero.pilot.plays and game.hero.turns != turns {
         turns = game.hero.turns;
         if said() > 0 and said() == lines and game.loop->waiting() { return true; }
         lines = said();

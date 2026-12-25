@@ -70,8 +70,8 @@ def LEADPODS = 51;      // a pod of it: those about grow heavy for a while.
 //     by (looks.nox has the tile view's).
 //   solid: a wall to see; the hero takes it for one.
 //   blocked: no one walks on it.
-//   shunned: a step onto it costs a path more, so all go round it where
-//     there is a way round.
+//   shunned: a step onto it costs a path more, so all but those that float
+//     go round it where there is a way round.
 //   run: open ground, which one who runs runs on over.
 //   awash: water runs over it, so blood does not stay on it.
 //   light: how far the light it gives shines (lights.nox has its colour).
@@ -222,7 +222,25 @@ fun around(x, y, reach, own = true) {
   return cells;
 }
 
+// The cell with the least of a field, under `most`, of those that fit
+// (`fits(x, y)`), the first of them row by row; nil for none.
+fun nearest(from, fits, most = math.inf) {
+  var best = nil;
+  for y in range(from.height) {
+    for x in range(from.width) {
+      var steps = from->get(x, y);
+      if steps < most and fits(x, y) {
+        most = steps;
+        best = [x, y];
+      }
+    }
+  }
+  return best;
+}
+
 fun solid(tile) { return tile != nil and TILES[tile].solid == true; }
+// Tiles that stop a look, and what flies.
+fun opaque(tile) { return solid(tile) or tile == DOOR; }
 // Tiles no one walks on.
 fun blocked(tile) { return tile != nil and TILES[tile].blocked == true; }
 // Whether blood stays on a tile: where one walks dry with nothing under
@@ -237,7 +255,8 @@ class Level {
   var tiles, cost, opaque, remembered;
   var knownCost;  // The cost of walking as far as the hero knows.
   var swum;       // The cost for one that swims: deep water is a way too.
-  var flown;      // The cost for one that floats: chasms are a way as well.
+  var flown;      // The cost for one that floats: chasms are a way as well,
+                  // and nothing on the floor is worth a way round.
   var unknown;    // 0 where the hero has not seen yet, math.inf elsewhere.
   var scent;      // The hero's trail: the fresher, the lower (see Game.smell).
   var rooms, start, stairs;
@@ -248,8 +267,6 @@ class Level {
   var gas = [=];      // By cell (see index): [kind, volume].
   var fire = [=];     // By cell index: turns left to burn.
   var vents = [];     // [x, y] of every vent.
-  var chests = [];    // [x, y] wherever a chest was put, open by now or not,
-  var barrels = [];   // and the same of barrels.
   var marks = [=];    // By cell index: what lies on the floor there only to
                       // be seen (a key of DECOR), and
   var stains = [=];   // where blood was shed: [whether the hero's, the
@@ -280,8 +297,8 @@ class Level {
     self.remembered = rl.field(width, height);
     self.swum = rl.field(width, height);
     self.flown = rl.field(width, height);
-    // Unknown cells are taken to be floor, so that the way to them can be
-    // planned.
+    // What is not seen yet is taken for floor, so that one may go to see it,
+    // or at whom it sees there. (A walk to a cell keeps off it: terrain.way.)
     self.knownCost = rl.field(width, height, 1);
     self.unknown = rl.field(width, height, 0);
     self.scent = rl.field(width, height, 0);
@@ -370,15 +387,13 @@ class Level {
     self.version += 1;
     if not holds(tile) { self.stains[self->index(x, y)] = nil; }
     if tile == VENT { self.vents->push([x, y]); }
-    if tile == CHEST or tile == LOCKED_CHEST { self.chests->push([x, y]); }
-    if tile == BARREL { self.barrels->push([x, y]); }
     if stalkOf(tile) != nil { self.worts->push([x, y, 0]); }
     var cost = walked(tile);
     if self.cost->get(x, y) != cost { self.walking += 1; }
     self.cost->set(x, y, cost);
     self.swum->set(x, y, if tile == DEEP { rules.levels.swum } else { cost });
-    self.flown->set(x, y, if hollow(tile) { 1 } else { cost });
-    self.opaque->set(x, y, if solid(tile) or tile == DOOR { 1 } else { 0 });
+    self.flown->set(x, y, if hollow(tile) { 1 } else { math.min(cost, 1) });
+    self.opaque->set(x, y, if opaque(tile) { 1 } else { 0 });
     // A secret door found: the hero may walk there now.
     if self->known(x, y) { self.knownCost->set(x, y, if solid(tile) { 0 } else { cost }); }
   }
@@ -412,22 +427,23 @@ class Level {
   fun clear(self, x, y, toX, toY, way) { return x == toX or y == toY or (self->open(toX, y, way) and self->open(x, toY, way)); }
 
   // The cost of walking as far as the hero knows, for how `actor` goes
-  // now: one that floats goes over the chasms and deep water it knows as
-  // well, but only where it gets to and on to dry ground from before its
-  // floating ends.
+  // now: one that floats goes over the chasms, the deep water, the traps
+  // and the pods it knows as over the floor, but only where it gets to and
+  // on to plain ground from before its floating ends.
   fun knownWay(self, actor) {
     var left = actor->left("floating");
     if left <= 1 { return self.knownCost; }
     var over = [];
-    var dry = [];
+    var plain = [];
     for at in around(actor.x, actor.y, math.min(left, self.width)) {
+      var tile = self->tile(at[0], at[1]);
       if not self->known(at[0], at[1]) { continue; }
-      if hollow(self->tile(at[0], at[1])) { over->push(at); } else if self.knownCost->get(at[0], at[1]) != 0 { dry->push(at); }
+      if hollow(tile) or TILES[tile].shunned { over->push(at); } else if self.knownCost->get(at[0], at[1]) != 0 { plain->push(at); }
     }
     if #over == 0 { return self.knownCost; }
     var cost = priced(self.knownCost, over, 1);
     var out = rl.dijkstra(cost, [[actor.x, actor.y]]);
-    var back = rl.dijkstra(cost, dry);
+    var back = rl.dijkstra(cost, plain);
     var safe = for at in over { if out->get(at[0], at[1]) + back->get(at[0], at[1]) <= left { at } };
     return priced(self.knownCost, safe, 1);
   }
@@ -455,8 +471,7 @@ class Level {
     self.remembered->set(x, y, 1);
     self.unknown->set(x, y, math.inf);
     var tile = self->tile(x, y);
-    var cost = if solid(tile) { 0 } else { walked(tile) };
-    if cost != 1 { self.knownCost->set(x, y, cost); }
+    self.knownCost->set(x, y, if solid(tile) { 0 } else { walked(tile) });
   }
 
   // Remembers what is in sight around x, y.
@@ -470,9 +485,9 @@ class Level {
 }
 
 return [
-  SIDES = SIDES, STEPS = STEPS, inside = inside, middle = middle, within = within, priced = priced, hollow = hollow, around = around,
+  SIDES = SIDES, STEPS = STEPS, inside = inside, middle = middle, within = within, priced = priced, hollow = hollow, around = around, nearest = nearest,
   WALL = WALL, FLOOR = FLOOR, DOOR = DOOR, OPEN_DOOR = OPEN_DOOR, STAIRS = STAIRS, SECRET_DOOR = SECRET_DOOR,
   BRIDGE = BRIDGE, STONES = STONES, WEB = WEB, CHAIR = CHAIR, BLOODWORT = BLOODWORT, GILLWORT = GILLWORT, FLOATCAP = FLOATCAP, PUFFBALL = PUFFBALL, HEMLOCK = HEMLOCK, SHADEWORT = SHADEWORT, GLOWCAP = GLOWCAP, NETTLE = NETTLE, SLEEPCAP = SLEEPCAP, SWIFTROOT = SWIFTROOT, LEADROOT = LEADROOT,
   TORCH = TORCH, FUNGUS = FUNGUS, GRASS = GRASS, VENT = VENT, LOCKED = LOCKED, ALTAR = ALTAR, CAGE = CAGE, BARRICADE = BARRICADE, WATER = WATER, DEEP = DEEP, CHASM = CHASM, SHRUB = SHRUB, TRAP = TRAP, BARREL = BARREL, BROKEN = BROKEN, CHEST = CHEST, LOCKED_CHEST = LOCKED_CHEST, OPEN_CHEST = OPEN_CHEST, STATUE = STATUE, TABLE = TABLE,
-  solid = solid, blocked = blocked, DECOR = DECOR, TILES = TILES, SHUNNED = SHUNNED, HERBS = HERBS, stalkOf = stalkOf, podOf = podOf, Level = Level
+  solid = solid, opaque = opaque, blocked = blocked, DECOR = DECOR, TILES = TILES, SHUNNED = SHUNNED, HERBS = HERBS, stalkOf = stalkOf, podOf = podOf, Level = Level
 ];

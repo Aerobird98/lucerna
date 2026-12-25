@@ -4,6 +4,8 @@
 // used on (another item, for some scrolls). A new effect is a function
 // here and a kind there.
 import math;
+import core.choices;
+import core.items;
 import core.level;
 import core.stats;
 import core.terrain;
@@ -23,7 +25,7 @@ def EFFECTS = [
       var y = at[1];
       var gap = rl.steps(actor.x, actor.y, x, y);
       // (Never into what a machine keeps to itself: a vault has no way out.)
-      if gap <= most or not game.level->passable(x, y) or game->actorAt(x, y) != nil or terrain.harmful(game.level, x, y) { continue; }
+      if gap <= most or not game.level->passable(x, y) or game->actorAt(x, y) != nil or terrain.harmful(game.level, actor, x, y) { continue; }
       if game.level.claimed->get(x, y) != 0 or game.level.traps[game.level->index(x, y)] != nil { continue; }
       most = gap;
       best = at;
@@ -79,18 +81,17 @@ def EFFECTS = [
     game->told(actor, "message.magic.strength");
   },
   identify = fun(game, actor, item, target) {
-    if target != nil {
-      var before = target->named(actor.lore);
+    // One who did not know what it read named nothing, or not a thing.
+    if not (target is items.Item) { target = choices.target(actor, item); }
+    if target == nil { return; }
+    var before = target->named(actor.lore);
+    target.revealed = true;
+    if actor->heroic() {
+      game->identify(target);
+      game->say("message.identified", [before = before, item = target->named(game.lore)], "good");
+    } else {
       actor.lore->learn(target.key);
-      target.revealed = true;
-      if actor->heroic() {
-        var news = not game.lore->knows(target.key);
-        game.lore->learn(target.key);
-        if news { game->happen("identified", actor, [item = target.key]); }
-        game->say("message.identified", [before = before, item = target->named(game.lore)], "good");
-      } else {
-        game->told(actor, "message.magic.studies", [item = target->named(game.lore)]);
-      }
+      game->told(actor, "message.magic.studies", [item = target->named(game.lore)]);
     }
   },
   mapping = fun(game, actor, item, target) {

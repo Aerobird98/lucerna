@@ -96,20 +96,45 @@ def USES = [
   }
 ];
 
+// What a use of a thing may ask for first: a cell to aim at ("cell"), or a
+// thing of the pack to work on, by what may be one, a fun(actor, item,
+// other). And what is said where it is not given.
+def ASKS = [
+  cell = [why = "message.command.where"],
+  // With no finger free a ring goes on in place of one of those there.
+  replacing = [why = "message.item.twoRings", works = fun(actor, item, other) { return other in actor.rings; }],
+  identify = [why = "pack.identifyWhat", works = fun(actor, item, other) { return other != item and not other->known(actor.lore); }],
+  enchanting = [why = "pack.enchantWhat", works = fun(actor, item, other) { return other.kind.category in ["weapon", "armour", "staff", "wand", "ring"]; }]
+];
+
+// Which of them a thing asks of its user now, or nil for nothing. (One
+// with no charge left is not aimed: used, it says so.)
+fun asks(actor, item) {
+  if items.charges(item.kind) { return if items.charged(item) { "cell" } else { nil }; }
+  if item.kind.category == "ring" { return if not (item in actor.rings) and #actor.rings >= rules.load.rings and #actor.rings > 1 { "replacing" } else { nil }; }
+  return if item.key == "enchanting" or (item.key == "identify" and actor.lore->knows("identify")) { item.key } else { nil };
+}
+
+// Whether a use of a thing may work on another of the pack.
+fun works(actor, item, other) {
+  var asked = asks(actor, item);
+  return asked != nil and ASKS[asked].works != nil and ASKS[asked].works(actor, item, other);
+}
+
 // Why a thing of the pack cannot be used now (a text), or nil where it can:
 // asked before it is used, and before it is aimed.
 fun refusal(actor, item, target) {
   match item.kind.category {
-    "staff" { return if item.charges <= 0 { "message.item.noCharge" } else { nil }; }
-    "wand" { return if item.charges <= 0 { "message.item.spent" } else { nil }; }
-    // With no finger free it goes on in place of one, which is named
-    // where there are more.
-    "ring" { return if #actor.rings >= rules.load.rings and #actor.rings > 1 and not (target in actor.rings) { "message.item.twoRings" } else { nil }; }
+    "staff" { if item.charges <= 0 { return "message.item.noCharge"; } }
+    "wand" { if item.charges <= 0 { return "message.item.spent"; } }
     // No one eats who has no wound.
     "food" { return if actor->whole() { "message.item.whole" } else { nil }; }
     "key" { return "message.item.key"; }
   }
-  return nil;
+  var asked = asks(actor, item);
+  if asked == nil { return nil; }
+  var given = if type(target) == "list" { asked == "cell" } else { target != nil and works(actor, item, target) };
+  return if given { nil } else { ASKS[asked].why };
 }
 
-return [USES = USES, refusal = refusal];
+return [USES = USES, asks = asks, works = works, refusal = refusal];

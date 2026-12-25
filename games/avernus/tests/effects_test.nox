@@ -1,6 +1,7 @@
 // What the items do that is more than a condition (effects.nox): each
 // kind does what it says, on whom it should.
 import core.play;
+import core.player;
 import core.items;
 import core.monsters;
 import core.level;
@@ -85,8 +86,42 @@ fun testIdentifyTeachesTheHeroTheKind() {
   var g = game();
   var potion = items.Item("descent");
   assert(not g.lore->knows("descent"), "known before");
+  var news = [];
+  g->listen(fun(g, what, actor, about) { if what == "identified" { news->push(about.item); } });
   use(g, "identify", potion);
   assert(g.lore->knows("descent") and potion.revealed, "not known after");
+  assert("%(news)" == "%(["descent"])", "what it told is no news to the deeds: %(news)");
+  // One who did not know the scroll named nothing: it tells of a thing it has.
+  var ring = g->give(g.hero, items.Item("stealth"));
+  use(g, "identify", nil);
+  assert(ring.revealed and g.lore->knows("stealth"), "read with nothing named, it tells nothing");
+}
+
+// A monster that reads one knows the kind from then on, and the hero does
+// not.
+fun testIdentifyTeachesTheMonsterThatReadsIt() {
+  var g = game();
+  var goblin = monsters.Monster(monsters.BREEDS.goblin, g.hero.x + 1, g.hero.y);
+  goblin.lore = g.lore->mind([], true);
+  g->add(goblin);
+  g->affect(goblin, items.Item("identify"), g->give(goblin, items.Item("descent")));
+  assert(goblin.lore->knows("descent") and not g.lore->knows("descent"), "who learned what is wrong");
+}
+
+// Whatever is named for it to work on, a thing is used, or refused with a
+// reason.
+fun testAnyThingIsUsedOnAnything() {
+  var g = game();
+  var hero = g.hero;
+  for key in items.KINDS->keys() {
+    for target in [nil, ["cell", hero.x + 1, hero.y], ["item", 0], ["item", 1], ["item", 2]] {
+      hero.hp = hero.maxHp;
+      hero.rings = [];
+      hero.backpack = for name in [key, "descent", "sword"] { items.Item(name) };
+      var used = player.order(["use", 0, target], hero)->perform(g, hero);
+      assert(used.ok or used.why != nil, "%(key) on %(target) is neither used nor refused");
+    }
+  }
 }
 
 fun testMappingShowsTheLevel() {

@@ -4,6 +4,7 @@
 // a thing is and does is in items.nox.
 import core.items;
 import core.rules;
+import core.uses;
 
 // Whether an actor knows what a thing does, and there is something left
 // in it to do it with.
@@ -160,7 +161,7 @@ fun staff(actor) {
 fun gamble(actor, danger, calm, dice) {
   if actor.curiosity <= 0 { return nil; }
   var unknown = for item in actor.backpack {
-    if items.tried(item.kind) and not actor.lore->knows(item.key) and (item.kind.category != "ring" or #actor.rings < rules.load.rings) { item }
+    if items.tried(item.kind) and not actor.lore->knows(item.key) and uses.refusal(actor, item, target(actor, item)) == nil { item }
   };
   if #unknown == 0 { return nil; }
   if danger and actor.hp * rules.pilot.fleeAt <= actor.maxHp {

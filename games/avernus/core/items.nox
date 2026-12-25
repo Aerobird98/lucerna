@@ -701,6 +701,10 @@ fun boltOf(item) {
   return own;
 }
 
+// How what an actor aims flies, as far as it knows (see Game.flight): as
+// its bolt does, or, not known yet, as anything thrown.
+fun flies(actor, item) { return if actor.lore->knows(item.key) { boltOf(item) } else { [=] }; }
+
 // Whether a thing that casts has something left to cast with: a staff a
 // charge, a wand one of its count; anything else always.
 fun charged(item) { return not charges(item.kind) or item.charges > 0; }
@@ -775,5 +779,5 @@ return [
   CATEGORIES = CATEGORIES, KINDS = KINDS, BOLTS = BOLTS, COLOURS = COLOURS, GEMS = GEMS, WOODS = WOODS, METALS = METALS, Item = Item, Lore = Lore, random = random, purify = purify,
   first = first, keyOf = keyOf, breakerOf = breakerOf, inUse = inUse, stacks = stacks, charges = charges, tried = tried, charged = charged, recharge = recharge,
   weightOf = weightOf, carried = carried, canCarry = canCarry, burdens = burdens, immobile = immobile,
-  fits = fits, loaded = loaded, boltOf = boltOf, against = against, worth = worth, shotWorth = shotWorth, shotOf = shotOf, thrownOf = thrownOf, damageOf = damageOf, accuracyOf = accuracyOf, armourOf = armourOf
+  fits = fits, loaded = loaded, boltOf = boltOf, flies = flies, against = against, worth = worth, shotWorth = shotWorth, shotOf = shotOf, thrownOf = thrownOf, damageOf = damageOf, accuracyOf = accuracyOf, armourOf = armourOf
 ];
