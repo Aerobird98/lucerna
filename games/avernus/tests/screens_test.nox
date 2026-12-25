@@ -399,7 +399,7 @@ fun testWhatIsInSightAroundAScreenCanBePressed() {
       }
     };
     for name in [nil, "do:pack", "do:throw", "do:moves", "do:known", "do:sheet", "do:messages", "do:help", "do:look", "do:menu"] { every(name); }
-    assert(pressed > 20, "%(pressed) presses for %(input)");
+    assert(pressed > 15, "%(pressed) presses for %(input)");
     screens.show(nil);
     game.over = true;
     pressed = 0;
@@ -510,7 +510,7 @@ fun testNumbersStandInColumnsOnEveryGrid() {
         press(["do:menu", "u", "b"]);
         assert(screens.front() != nil and screens.front().mode == "numbers" and screens.front().group == 1, "the numbers of the fights are not in front");
         var frame = layout.FRAME;
-        var at = layout.room();
+        var at = layout.room(false);
         var edge = nil;
         var rows = 0;
         for y in range(frame.rows) {

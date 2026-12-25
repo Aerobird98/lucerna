@@ -40,7 +40,7 @@ fun everywhere(act) {
   for one in [hero] .. played.game.monsters { for condition in ["poisoned", "slowed", "darkened"] { stats.afflict(one, condition, 20); } }
   played.game->look();
   played.game.loop.acts += 1;
-  screens.begin(played, sights.Sights(played->place()), [=], false);
+  screens.begin(played, sights.Sights(played->place()), [size = fun() { return nil; }], false);
   for view in ["tiles", "voxels"] {
     settings.set("view", view);
     for input, sizes in GRIDS {
@@ -55,31 +55,58 @@ fun everywhere(act) {
   settings.set("view", nil);
 }
 
-// Each cell no part covers is one of the level's, which shows there, or lies
-// beyond its edge; the hero is on one of them.
+// The cells of the grid that nothing covers, each [x, y]. Each is one of the
+// level's, which shows there, or lies beyond its edge.
+fun free(played, name) {
+  var world = played->now();
+  var view = views.now();
+  var out = [];
+  for y in range(layout.FRAME.rows) {
+    for x in range(layout.FRAME.cols) {
+      if widgets.areaAt(x, y) != nil { continue; }
+      out->push([x, y]);
+      var cell = view.onLevel(world, x, y);
+      if cell == nil { continue; }
+      if view == tiles and world->layer("tile")->get(cell.x, cell.y) != 0 {
+        assert((screen.get(x, y) or " ") != " ", "%(name): nothing shows at %(x), %(y), which is %(cell)");
+      }
+      // (Its middle can be off the grid.)
+      var back = view.shown(world, cell.x, cell.y);
+      if back == nil { continue; }
+      var again = view.onLevel(world, back[0], back[1]);
+      assert(again.x == cell.x and again.y == cell.y, "%(name): %(x), %(y) is %(cell), which shows at %(back)");
+    }
+  }
+  return out;
+}
+
+// The map goes on beside the parts, and the hero is under none of them.
 fun testTheMapShowsWhereNoPartIs() {
   everywhere(fun(played, name) {
-    var world = played->now();
-    var view = views.now();
-    var at = view.shown(world, world.facts.hero.x, world.facts.hero.y);
+    var hero = played->now().facts.hero;
+    var at = views.now().shown(played->now(), hero.x, hero.y);
     assert(widgets.areaAt(at[0], at[1]) == nil, "%(name): the hero is under a part");
-    var beside = 0;
-    for y in range(layout.FRAME.rows) {
-      for x in range(layout.FRAME.cols) {
-        var cell = view.onLevel(world, x, y);
-        if cell == nil or widgets.areaAt(x, y) != nil { continue; }
-        if x < layout.FRAME.sidebar or y < layout.FRAME.top { beside += 1; }
-        if view == tiles and world->layer("tile")->get(cell.x, cell.y) != 0 {
-          assert((screen.get(x, y) or " ") != " ", "%(name): nothing shows at %(x), %(y), which is %(cell)");
-        }
-        // (Its middle can be off the grid.)
-        var back = view.shown(world, cell.x, cell.y);
-        if back == nil { continue; }
-        var again = view.onLevel(world, back[0], back[1]);
-        assert(again.x == cell.x and again.y == cell.y, "%(name): %(x), %(y) is %(cell), which shows at %(back)");
+    var beside = for cell in free(played, name) { if cell[0] < layout.FRAME.sidebar or cell[1] < layout.FRAME.top { cell } };
+    assert(#beside > 0, "%(name): the map ends where the parts begin");
+  });
+}
+
+// A screen stands beside the parts, or in their place where there is no room for
+// both, and the map goes on around it.
+fun testTheMapGoesOnAroundAScreen() {
+  everywhere(fun(played, name) {
+    for mode in ["pause", "pack", "moves"] {
+      screens.show([mode = mode]);
+      screens.draw(0, nil);
+      var hero = for one in widgets.targets() { if one.key == "do:sheet" { one } };
+      if layout.arranged().cover {
+        var cells = #free(played, "%(name), %(mode)");
+        assert(#hero == 0 and 4 * cells > layout.FRAME.rows * layout.FRAME.cols, "%(name): around %(mode) are %(hero) and %(cells) cells of the map");
+      } else {
+        assert(#hero == 1, "%(name): the hero is not seen beside %(mode)");
       }
     }
-    assert(beside > 0, "%(name): the map ends where the parts begin");
+    screens.show(nil);
   });
 }
 
@@ -226,9 +253,8 @@ fun testTheCommandsAreThoseOfWhatIsDone() {
     screens.settle();
     var left = beside(["n", "r", "t"]);
     assert(left->join() == around->join(), "%(name): beside the end there are %(left), not %(around)");
-    var free = 0;
-    for y in range(layout.FRAME.rows) { for x in range(layout.FRAME.cols) { if widgets.areaAt(x, y) == nil { free += 1; } } }
-    assert(3 * free > layout.FRAME.rows * layout.FRAME.cols, "%(name): %(free) cells of the map are seen at the end");
+    var cells = #free(played, name);
+    assert(3 * cells > layout.FRAME.rows * layout.FRAME.cols, "%(name): %(cells) cells of the map are seen at the end");
     played.game.over = false;
     played.game.loop.acts += 1;
     screens.show(nil);

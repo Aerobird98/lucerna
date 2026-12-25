@@ -4,6 +4,12 @@ What changed in Avernus in each version of Lucerna, newest first.
 The game has the engine's version ([CONTRIBUTING.md](../../CONTRIBUTING.md#version-numbers)).
 What changed up to 0.199.0 is in [Lucerna's changelog](../../CHANGELOG.md).
 
+## 0.217.0 (2026-12-25)
+
+- On a phone and in an upright window every screen is a box over the map, which goes on around it.
+- The parts around the map make way for a screen there, and the pack, the menu and the help no longer cover all with black.
+- The game is not drawn under the title, which so takes two fifths less time in voxels.
+
 ## 0.216.0 (2026-12-25)
 
 - The end of a game is told in the middle of the map, which goes on around it.
