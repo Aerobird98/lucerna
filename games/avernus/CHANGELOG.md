@@ -4,6 +4,23 @@ What changed in Avernus in each version of Lucerna, newest first.
 The game has the engine's version ([CONTRIBUTING.md](../../CONTRIBUTING.md#version-numbers)).
 What changed up to 0.199.0 is in [Lucerna's changelog](../../CHANGELOG.md).
 
+## 0.225.0 (2026-12-25)
+
+- Rats, jackals, bats and all others that cannot open doors go about where they are: they set out for places behind shut doors, and so mostly stood still.
+- Fish flee within their own water, where they pressed against the shore, and eels and piranhas go about in it.
+- A pack of piranhas is put in one water, where some of them could be shut in a pond beside it.
+- In a narrow place creatures change places with one that sleeps there or comes the other way, where they stood behind it.
+- Bats and bloats fly on over deep water, where they turned back to the shore.
+- Whoever cannot swim comes to the shore after a hero that swims and strikes from there, where it stood still even beside the hero.
+- Whoever cannot float waits in the same way at the edge of a chasm for a hero that does.
+- A blow goes past a corner of a chasm, as it does past one of deep water.
+- A thing thrown lures only those who can get to where it falls.
+- Goblins, gnolls and all others that carry go for what they saw until they are there, where they turned back whenever a corner hid it.
+- A hunter that lost sight of the hero goes by the freshest scent and gives up where that ends, where it could go to and fro for ever.
+- The hero's scent does not go through walls.
+- Stepping stones and bridges take the shortest way across, where they went to and fro.
+- A game saved by an earlier version cannot be gone on with.
+
 ## 0.224.0 (2026-12-25)
 
 - In the voxel view a step shows sooner: it takes two thirds of the time it took, and the slowest three fifths.

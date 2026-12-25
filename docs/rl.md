@@ -34,7 +34,7 @@ Both cells beside a diagonal step must be open.
 | `rl.dijkstra(cost, goals)` | A Dijkstra map: for every cell, the cheapest cost of walking to the nearest goal. |
 | `rl.chokes(cost)` | The chokepoints of a map, as a field: how many cells blocking each open cell would cut off. |
 | `rl.downhill(distances, x, y)` | One step downhill on a Dijkstra map: the `[x, y]` of the lowest neighbour lower than the cell itself, or `nil`. |
-| `rl.path(cost, x1, y1, x2, y2)` | The cheapest path (A*): the cells after the start up to the goal, or `nil` when there is none. |
+| `rl.path(cost, x1, y1, x2, y2, straight?)` | The cheapest path (A*): the cells after the start up to the goal, or `nil` when there is none. |
 | `rl.line(x1, y1, x2, y2)` | The cells of a straight line, both ends included. |
 | `rl.steps(x1, y1, x2, y2)` | How many steps one cell is from another, with nothing in the way. |
 | `rl.dungeon(width, height, rng, options?)` | A level of rooms and corridors by Bob Nystrom's Rooms and Mazes: its tiles and its rooms. |
@@ -93,6 +93,7 @@ It moves as `rl.dijkstra` does: eight ways, no corner cut.
 
 The path includes the goal.
 It is `[]` when the start and the goal are the same.
+With `straight`, `true`, it takes no diagonal step: the way for a bridge, where the cells beside it stay closed.
 
 ### rl.dungeon
 

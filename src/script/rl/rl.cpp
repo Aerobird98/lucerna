@@ -44,7 +44,7 @@ void openRl(NoxVM *vm) {
         {"dijkstra", dijkstraMap, 2, 2},
         {"chokes", chokeMap, 1, 1},
         {"downhill", downhillStep, 3, 3},
-        {"path", findPath, 5, 5},
+        {"path", findPath, 5, 6},
         {"line", straightLine, 4, 4},
         {"steps", stepsBetween, 4, 4},
         {"dungeon", newDungeon, 3, 4},

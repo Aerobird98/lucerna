@@ -52,13 +52,14 @@ int downhillStep(NoxVM *vm, int) {
     return pushPoint(vm, downhill(*distances, {x, y}));
 }
 
-// rl.path(cost, x1, y1, x2, y2): a list of [x, y], nil if there is no path.
+// rl.path(cost, x1, y1, x2, y2, straight?): a list of [x, y], nil if there
+// is no path.
 int findPath(NoxVM *vm, int) {
     Field *cost = fieldArg(vm, 1);
     Point from{nox_check_integer(vm, 2), nox_check_integer(vm, 3)};
     Point to{nox_check_integer(vm, 4), nox_check_integer(vm, 5)};
     if (nox_has_error(vm)) return 0;
-    std::vector<Point> steps = path(*cost, from, to);
+    std::vector<Point> steps = path(*cost, from, to, nox_to_bool(vm, 6));
     if (steps.empty() && from != to) return 0;
     return pushPoints(vm, steps);
 }

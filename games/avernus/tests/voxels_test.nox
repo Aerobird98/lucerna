@@ -273,6 +273,20 @@ fun testWhoFleesTrembles() {
   assert(poses.stands(rat)[0] == 5);
 }
 
+// One asleep that another moves out of its way slides over as it lies.
+fun testWhoSleepsIsMovedAsItLies() {
+  var rat = [kind = "monster", id = 0, breed = "rat", asleep = true, x = 5, y = 7];
+  moments.forget();
+  moments.goes(25);
+  poses.sees([rat]);
+  moments.goes(26);
+  rat.x = 6;
+  poses.sees([rat]);
+  assert(poses.stands(rat)[0] == 5 and poses.posed(rat)[2] == "asleep", "it is at %(poses.stands(rat)), %(poses.posed(rat)[2])");
+  moments.goes(27);
+  assert(poses.stands(rat)[0] == 6);
+}
+
 // Whoever strikes at one beside it draws back, throws itself at it and is back
 // on its cell; the blow is felt on the way. One that strikes from afar stays.
 fun testWhoStrikesLunges() {
