@@ -74,10 +74,21 @@ def SPREAD = rules.terrain.spread;
 def PUFF = rules.terrain.puff;
 def BLAST = rules.terrain.blast;
 def STEAM = rules.terrain.steam;
+def NEVER = 1000;  // The turns until a fire is where nothing burns: more than any that are asked for.
 
 // Whether there is enough of a gas (one of a level's `gas`, or nil) to
 // feel it.
 fun thick(gas) { return gas != nil and gas.volume >= BREATHED; }
+
+// What fire spreads to is a tile with an `ash` (level.TILES). Stout wood
+// is slow to catch from a fire beside it: the chance of that is
+// rules.terrain.spread times its `stout` (what is set alight burns all
+// the same).
+fun burns(tile) { return tile != nil and level.TILES[tile].ash != nil; }
+def TINDER = [=];  // All such tiles, each a turn for the fire to pass.
+for tile in level.TILES->keys() { if burns(tile) { TINDER[tile] = 1; } }
+// Whether a gas (one of a level's `gas`, or nil) goes up where fire touches it.
+fun volatile(gas) { return gas != nil and (GASES[gas.kind].explodes or GASES[gas.kind].flares); }
 
 // Whether an actor knows that something it has on keeps a thing from it
 // (runics.wards).
@@ -93,11 +104,13 @@ fun foul(actor, gas) {
   return ails(actor, gas.condition) and not actor.breed.breathes and not kept(actor, "respiration");
 }
 
+// Whether fire does nothing to an actor, for all it knows.
+fun unburnt(actor) { return actor.breed.fireproof or kept(actor, "dampening"); }
 // Whether it does an actor harm to be in a cell: the fire or the gas there
 // (engulf).
 fun harmful(map, actor, x, y) {
   var i = map->index(x, y);
-  if map.fire[i] != nil and not actor.breed.fireproof and not kept(actor, "dampening") { return true; }
+  if map.fire[i] != nil and not unburnt(actor) { return true; }
   return thick(map.gas[i]) and foul(actor, GASES[map.gas[i].kind]);
 }
 
@@ -117,24 +130,44 @@ fun awaits(game, actor, x, y) {
   return if ails(actor, herb.gives) or (herb.gas != nil and foul(actor, GASES[herb.gas])) { "pod" } else { "boon" };
 }
 
-// All such cells, as [x, y].
-fun harms(map, actor) {
-  var found = [];
+// Where there is harm for an actor, by what does it: lists of [x, y], each
+// gas and the fire. With `turns`, "soon" too: where fire may be by then. It
+// eats its way through all that burns and hangs together, aslant and past
+// any corner, and one on fire sets the grass alight that it steps on.
+fun harms(map, actor, turns = 0) {
+  var found = [=];
   for kind in [map.gas, map.fire] {
     for i, there in kind {
       var at = map->cell(i);
-      if harmful(map, actor, at[0], at[1]) { found->push(at); }
+      if not harmful(map, actor, at[0], at[1]) { continue; }
+      var what = if kind == map.fire { "fire" } else { there.kind };
+      if found[what] == nil { found[what] = []; }
+      found[what]->push(at);
     }
   }
+  if turns == 0 or unburnt(actor) { return found; }
+  var alight = for i, there in map.fire { map->cell(i) };
+  if actor->under("burning") { for at in map.tiles->cells(level.GRASS) { alight->push([at[0], at[1], 1]); } }
+  if #alight == 0 { return found; }
+  var when = rl.field(map.width, map.height, NEVER);
+  when->fill(TINDER, map.tiles);
+  for i, there in map.gas { if volatile(there) { when->set(map->cell(i)[0], map->cell(i)[1], 1); } }
+  when = rl.dijkstra(when, alight);
+  found.soon = [];
+  for turn in range(turns + 1) { found.soon ..= when->cells(turn); }
   return found;
 }
 
-// The cost of walking for one that keeps out of harm: the level's as the
-// hero knows it, with the cells of gas and fire closed, unless it stands in
-// such already.
-fun wary(map, hero) {
+// The cost of walking for one that keeps out of harm, and out of where it
+// will be in so many `turns` (harms): the level's as the hero knows it, with
+// the cells of each harm closed, unless it stands in such already.
+fun wary(map, hero, turns = 0) {
   var cost = map->knownWay(hero);
-  return if harmful(map, hero, hero.x, hero.y) { cost } else { level.priced(cost, harms(map, hero), 0) };
+  for what, cells in harms(map, hero, turns) {
+    var shut = level.priced(cost, cells, 0);
+    if shut->get(hero.x, hero.y) == cost->get(hero.x, hero.y) { cost = shut; }
+  }
+  return cost;
 }
 
 // The cost of walking for a walk the player sends the hero on (to a
@@ -145,9 +178,9 @@ fun wary(map, hero) {
 // the player, the autopilot, takes that step where it must.)
 // `fights`: the walk is at an enemy. Into the cell of one it sees goes a
 // blow, no step, whatever they stand in; whoever is in the way to the enemy
-// is struck as well.
-fun heedful(game, hero, fights = false) {
-  var cost = wary(game.level, hero)->copy();
+// is struck as well. `turns`: as in wary.
+fun heedful(game, hero, fights = false, turns = 0) {
+  var cost = wary(game.level, hero, turns)->copy();
   cost->fill(0, cost, level.SHUNNED);
   for one in senses.visible(game) { cost->set(one.x, one.y, if fights { 1 } else { 0 }); }
   return cost;
@@ -287,12 +320,6 @@ fun scented(game, x, y) {
   return nil;
 }
 
-// What fire spreads to is a tile with an `ash` (level.TILES). Stout wood
-// is slow to catch from a fire beside it: the chance of that is
-// rules.terrain.spread times its `stout` (what is set alight burns all
-// the same).
-fun burns(tile) { return tile != nil and level.TILES[tile].ash != nil; }
-
 // Whether the ground helps what one would cast or throw at another (a bolt
 // or an item's kind): fire where it burns or in gas that fire sets off,
 // lightning on the wet, and what hurls one off over an edge or into deep
@@ -301,8 +328,7 @@ fun helps(game, actor, target, what) {
   var map = game.level;
   var tile = map->tile(target.x, target.y);
   if what.fire and not target.breed.fireproof {
-    var gas = map.gas[map->index(target.x, target.y)];
-    if burns(tile) or (gas != nil and (GASES[gas.kind].explodes or GASES[gas.kind].flares)) { return true; }
+    if burns(tile) or volatile(map.gas[map->index(target.x, target.y)]) { return true; }
   }
   if what.shocks and target.breed.touch != "shock" and (watery(tile) or target->under("wet")) { return true; }
   if what.pushes and not target->floats() {

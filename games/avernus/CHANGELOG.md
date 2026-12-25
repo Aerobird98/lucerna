@@ -4,6 +4,20 @@ What changed in Avernus in each version of Lucerna, newest first.
 The game has the engine's version ([CONTRIBUTING.md](../../CONTRIBUTING.md#version-numbers)).
 What changed up to 0.199.0 is in [Lucerna's changelog](../../CHANGELOG.md).
 
+## 0.227.0 (2026-12-25)
+
+- A lake or a chasm takes the corridors it lies over, where every one of them was left in it as stepping stones or a bridge.
+- It is crossed where one could not get on without that, by the shortest way, and straight over where the way round is long.
+- Every room can be reached: on about one level in a thousand a cave had no way in or out.
+- As many things lie about on an overgrown or a flooded level as on any other, where water, grass and rock took more than half of them.
+- The log tells of a school of fish once, where it told of it whenever it came into sight.
+- In the voxel view whoever swims is in the water to the neck, where it looked as if it waded, and goes in at the brink.
+- The text mode tells one that swims or floats how wide the water or chasm is and which ways are free, where it said there was no way out.
+- One pack fewer lives on a level: since the creatures go about, they meet the hero more often.
+- A hero that explores or plays by itself keeps off the grass a fire will come to, where it fled into it, and on fire keeps to bare floor.
+- A turn takes half the time to work out, where beasts shut in a room looked over the whole level for a place to go.
+- A game saved by an earlier version cannot be gone on with.
+
 ## 0.226.0 (2026-12-25)
 
 - Every sound is new: what happens, the places and the music are in one scale, so whatever sounds together fits.

@@ -520,9 +520,9 @@ class Monster is stats.Actor {
 
   // Somewhere to wander to: any plain cell that it can get to, or nil.
   fun somewhere(self, game) {
-    var cost = game.level->costOf(self);
-    var ways = rl.dijkstra(cost, [[self.x, self.y]]);
-    var cells = for cell in cost->cells(1) { if ways->get(cell[0], cell[1]) < math.inf { cell } };
+    var open = game.level->costOf(self)->copy();
+    open->fill(0, rl.dijkstra(open, [[self.x, self.y]]), math.inf);
+    var cells = open->cells(1);
     return if #cells == 0 { nil } else { game.dice->pick(cells) };
   }
 
@@ -632,9 +632,7 @@ fun populate(game) {
     var breed = BREEDS[dice->weighted(breeds[style])];
     if level.inside(room, map.start[0], map.start[1]) { continue; }
     // A machine that keeps its place to itself has its own, if any.
-    var middle = level.middle(room);
-    if map.claimed->get(middle[0], middle[1]) != 0 { continue; }
-    var cells = map->floorOf(room);
+    var cells = for at in map->floorOf(room) { if map.claimed->get(at[0], at[1]) == 0 { at } };
     spawn(game, breed, cells, dice->chance(breed.asleep));
   }
   // In deep water there are fish, the more the wider it is, and in that

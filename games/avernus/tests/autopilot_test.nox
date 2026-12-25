@@ -519,6 +519,66 @@ fun testOneInGasGetsWellClearOfIt() {
   }
 }
 
+// A game with the hero alone in a room it knows, a strip of bare floor and
+// left of that a meadow so many cells wide, from wall to wall; what it has
+// not seen lies beyond a gap in the wall at the meadow's far end.
+fun meadow(width, x) {
+  var game = play.unwatched(5, nil);
+  var hero = game.hero;
+  var map = game.level;
+  scene.clear(game);
+  hero.backpack = [];
+  hero.x = x;
+  hero.y = 8;
+  map.lights = [];
+  for y in range(map.height) {
+    for x in range(map.width) {
+      map->setTile(x, y, if x < 5 or x >= 10 + width or y < 5 or y > 11 { level.WALL } else if x < 5 + width { level.GRASS } else { level.FLOOR });
+      if x > 3 and x < 12 + width and y > 3 and y < 14 { map->remember(x, y); }
+    }
+  }
+  map->setTile(5, 4, level.FLOOR);
+  game->look();
+  return game;
+}
+
+// Fire eats its way through all of a meadow: one in it leaves it before the
+// fire is there, by the bare floor and not through the grass that will burn
+// next, one beside it rests on the floor, and neither goes back until it has
+// burned.
+fun testAFireIsLeftItsMeadow() {
+  for x in [10, 19, 26] {
+    for hp in [6, 25] {
+      var game = meadow(20, x);
+      var hero = game.hero;
+      hero.hp = hp;
+      for y in range(5, 12) { terrain.ignite(game, 5, y); }
+      for turn in range(60) {
+        plays(game, 1);
+        assert(not hero->under("burning"), "from %(x) with %(hp) health it is on fire after %(turn) turns: %(hero.pilot.doing) at %(hero.x), %(hero.y)");
+      }
+      assert(#game.level.tiles->cells(level.GRASS) < 20, "the meadow has not burned: %(#game.level.tiles->cells(level.GRASS))");
+    }
+  }
+  // Nor does one that is told to explore go into it.
+  var game = meadow(20, 26);
+  for y in range(5, 12) { terrain.ignite(game, 12, y); }
+  game->obey("explore", []);
+  for i in range(3) { game->step(10, true); }
+  assert(game.hero.x == 26 and "message.pilot.exploredSafe" in scene.said(game), "exploring goes into the burning meadow: %(game.hero.x) %(scene.said(game))");
+}
+
+// One on fire sets the grass alight that it steps on, so it keeps to bare
+// floor until the fire on it is out.
+fun testOneOnFireKeepsOffTheGrass() {
+  for hp in [12, 25] {
+    var game = meadow(20, 25);
+    terrain.catch(game, game.hero);
+    plays(game, rules.turns.burning + 1);
+    assert(#game.level.fire == 0 and #game.level.tiles->cells(level.GRASS) == 140, "with %(hp) health it goes into the grass at %(game.hero.x), %(game.hero.y)");
+  }
+}
+
 // With the stairs known, and no way to them but through a secret door far
 // from where it stands, it looks for that everywhere.
 fun testASecretDoorFarAwayIsFound() {

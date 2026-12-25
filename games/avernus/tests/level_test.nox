@@ -1,7 +1,10 @@
 // The levels: made from the dice alone, the same for the same seed, and
 // every one with a way from where the hero comes in to the stairs down.
 import core.architect;
+import core.furnish;
 import core.level;
+import core.monsters;
+import core.play;
 import math;
 import rl;
 import core.rules;
@@ -45,17 +48,52 @@ fun testTheStairsCanBeReached() {
 }
 
 // Of a flooded level a tenth is deep water and of a riven one a twentieth is
-// chasm, at the least, with a way over it to all there is.
+// chasm, at the least, with a way over it to all there is. It takes the
+// corridors it lies over: only a few stones or planks are left in it.
 fun testFordsAndBridgesLeadEverywhere() {
-  for mood, pool in [flooded = [tile = level.DEEP, share = 0.1], riven = [tile = level.CHASM, share = 0.05]] {
+  for mood, pool in [flooded = [tile = level.DEEP, crossing = level.STONES, share = 0.1], riven = [tile = level.CHASM, crossing = level.BRIDGE, share = 0.05]] {
+    var under = 0;
+    var over = 0;
     for seed in range(1, 7) {
       var built = architect.build(5, rules.levels.width, rules.levels.height, rl.rng(seed), false, mood);
-      var share = #built.tiles->cells(pool.tile) / (built.width * built.height);
+      var cells = #built.tiles->cells(pool.tile);
+      under += cells;
+      over += #built.tiles->cells(pool.crossing);
+      var share = cells / (built.width * built.height);
       assert(share > pool.share, "seed %(seed): %(share) of a %(mood) level is under it");
       var lost = level.reach(built.cost, built.start)->cells(math.inf);
       assert(#lost == 0, "seed %(seed): no way over a %(mood) level to %(lost)");
     }
+    assert(over > 0 and over * 6 < under, "%(mood): %(over) cells lead over %(under)");
   }
+}
+
+// As many things lie about as the rules say, whatever a level is like: one
+// that falls into water, grass or rock gets another place.
+fun testWhatLiesAboutFindsAPlace() {
+  for mood in architect.MOODS->keys() {
+    for seed in range(1, 4) {
+      var game = play.unwatched(seed, [depth = 5, mood = mood]);
+      var wanted = #game.level.rooms \ rules.levels.items.rooms + rules.levels.items.more;
+      game.items = [];
+      furnish.scatter(game);
+      assert(#game.items >= wanted, "of %(wanted) things %(#game.items) lie about on a %(mood) level");
+    }
+  }
+}
+
+// No pack is put where a machine keeps its place to itself, not even in the
+// half of a room.
+fun testNoPackIsInAMachinesPlace() {
+  var game = play.unwatched(3, [depth = 5]);
+  var claimed = game.level.claimed;
+  for x in range(game.level.width) {
+    for y in range(x % 2, game.level.height, 2) { claimed->set(x, y, 1); }
+  }
+  game.monsters = [];
+  monsters.populate(game);
+  var ashore = for one in game.monsters { if not one.breed.deep { claimed->get(one.x, one.y) } };
+  assert(#ashore > 0 and not (1 in ashore), "%(#ashore) are there, some of them in a machine");
 }
 
 fun testEveryTileIsKnown() {

@@ -410,6 +410,29 @@ static std::vector<std::uint8_t> picture(int w, int h, bool transparent) {
     return rgba;
 }
 
+// Whether every open cell of a level is reached from its first room, by
+// the four directions.
+static bool inOnePiece(const Dungeon &level) {
+    const Field &tiles = level.tiles;
+    int open = 0;
+    for (int y = 0; y < tiles.height(); y++) {
+        for (int x = 0; x < tiles.width(); x++) open += tiles.at(x, y) != 0 ? 1 : 0;
+    }
+    Cells<int> reached(tiles.width(), tiles.height(), 0);
+    const Dungeon::Room &first = level.rooms.at(0);
+    std::vector<Point> found{{first.x + first.width / 2, first.y + first.height / 2}};
+    reached.at(found[0]) = 1;
+    for (std::size_t head = 0; head < found.size(); head++) {
+        for (Point d : {Point{1, 0}, Point{-1, 0}, Point{0, 1}, Point{0, -1}}) {
+            Point next{found[head].x + d.x, found[head].y + d.y};
+            if (tiles.at(next.x, next.y) == 0 || reached.at(next) != 0) continue;
+            reached.at(next) = 1;
+            found.push_back(next);
+        }
+    }
+    return static_cast<int>(found.size()) == open;
+}
+
 // Every dungeon is one piece, walled in, with rooms and no dead ends.
 static void testDungeon() {
     for (int seed = 1; seed <= 20; seed++) {
@@ -424,37 +447,17 @@ static void testDungeon() {
         CHECK(walled);
         CHECK(level.rooms.size() >= 5);
 
-        // Flood from the first room over open cells, four ways.
-        std::vector<char> reached(static_cast<std::size_t>(width) * height, 0);
-        std::vector<Point> todo{{level.rooms[0].x, level.rooms[0].y}};
-        reached[static_cast<std::size_t>(todo[0].y) * width + todo[0].x] = 1;
-        int open = 0;
         bool noDeadEnds = true;
         for (int y = 0; y < height; y++) {
             for (int x = 0; x < width; x++) {
                 if (tiles.at(x, y) == 0) continue;
-                open++;
                 int exits = (tiles.at(x + 1, y) != 0) + (tiles.at(x - 1, y) != 0) + (tiles.at(x, y + 1) != 0) +
                             (tiles.at(x, y - 1) != 0);
                 noDeadEnds = noDeadEnds && exits >= 2;
             }
         }
-        int count = 0;
-        while (!todo.empty()) {
-            Point p = todo.back();
-            todo.pop_back();
-            count++;
-            for (Point d : {Point{1, 0}, Point{-1, 0}, Point{0, 1}, Point{0, -1}}) {
-                Point n{p.x + d.x, p.y + d.y};
-                auto at = static_cast<std::size_t>(n.y) * width + n.x;
-                if (tiles.at(n.x, n.y) != 0 && !reached[at]) {
-                    reached[at] = 1;
-                    todo.push_back(n);
-                }
-            }
-        }
-        CHECK(count == open);
         CHECK(noDeadEnds);
+        CHECK(inOnePiece(level));
     }
     // Rooms drawn by hand: a plan with a problem is told apart, and a
     // good one comes out as drawn, turned any way, in one piece with the
@@ -475,29 +478,8 @@ static void testDungeon() {
         options.solid = "#T";
         options.loopLength = 10;
         Dungeon level = dungeon(61, 31, rng, options);
+        CHECK(inOnePiece(level));
         int planned = 0;
-        std::vector<char> reached(61 * 31, 0);
-        std::vector<Point> todo{{level.rooms[0].x + level.rooms[0].width / 2, level.rooms[0].y + level.rooms[0].height / 2}};
-        reached[static_cast<std::size_t>(todo[0].y) * 61 + todo[0].x] = 1;
-        int count = 0;
-        while (!todo.empty()) {
-            Point p = todo.back();
-            todo.pop_back();
-            count++;
-            for (Point d : {Point{1, 0}, Point{-1, 0}, Point{0, 1}, Point{0, -1}}) {
-                Point n{p.x + d.x, p.y + d.y};
-                auto at = static_cast<std::size_t>(n.y) * 61 + n.x;
-                if (level.tiles.at(n.x, n.y) != 0 && !reached[at]) {
-                    reached[at] = 1;
-                    todo.push_back(n);
-                }
-            }
-        }
-        int open = 0;
-        for (int y = 0; y < 31; y++) {
-            for (int x = 0; x < 61; x++) open += level.tiles.at(x, y) != 0 ? 1 : 0;
-        }
-        CHECK(count == open);
         for (const Dungeon::Room &room : level.rooms) {
             if (room.shape != Dungeon::Shape::Plan) continue;
             planned++;
@@ -515,6 +497,22 @@ static void testDungeon() {
             }
         }
         CHECK(planned > 0);
+    }
+    // Caves and plans side by side leave a cave with rock beyond every way
+    // out of it now and then, where no door can lead on: a tunnel does, but
+    // never through the rock of a plan.
+    for (int seed = 1; seed <= 300; seed++) {
+        Rng rng(static_cast<std::uint64_t>(seed));
+        DungeonOptions options;
+        options.caves = 1;
+        options.plans = {{{"#T.##", "##.##", ".....", "##.#T", "##.##"}, 1}};
+        options.planned = 0.5;
+        options.solid = "#T";
+        Dungeon level = dungeon(61, 31, rng, options);
+        CHECK(inOnePiece(level));
+        for (const Dungeon::Room &room : level.rooms) {
+            for (const Dungeon::Mark &mark : room.marks) CHECK(level.tiles.at(mark.x, mark.y) == (mark.mark == 'T' ? 0 : 1));
+        }
     }
     // The same seed, the same dungeon.
     Rng a(5);

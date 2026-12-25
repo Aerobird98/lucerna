@@ -272,6 +272,8 @@ fun solid(tile) { return tile != nil and TILES[tile].solid == true; }
 fun opaque(tile) { return solid(tile) or tile == DOOR; }
 // Tiles no one walks on.
 fun blocked(tile) { return tile != nil and TILES[tile].blocked == true; }
+// Whether a tile takes one that goes this way (Actor.way).
+fun takes(tile, way) { return not blocked(tile) or (way == "swim" and tile == DEEP) or (way == "float" and hollow(tile)); }
 // What keeps a breed from a tile however it goes, the key of a text, or
 // nil: one of deep water keeps to it, and one that a shut door bars has
 // nothing to open it with.
@@ -460,11 +462,10 @@ class Level {
     return tile != nil and not blocked(tile);
   }
 
-  // Whether an actor may be on a cell, by the way it goes (Actor.way):
-  // deep water takes those that swim or float, a chasm those that float.
+  // Whether an actor may be on a cell, by the way it goes (see takes).
   fun open(self, x, y, way) {
     var tile = self->tile(x, y);
-    return self->passable(x, y) or (way != "walk" and tile == DEEP) or (way == "float" and tile == CHASM);
+    return tile != nil and takes(tile, way);
   }
 
   // Whether no corner is in the way from a cell to one beside it: aslant, a
@@ -555,5 +556,5 @@ return [
   WALL = WALL, FLOOR = FLOOR, DOOR = DOOR, OPEN_DOOR = OPEN_DOOR, STAIRS = STAIRS, SECRET_DOOR = SECRET_DOOR,
   BRIDGE = BRIDGE, STONES = STONES, WEB = WEB, CHAIR = CHAIR, BLOODWORT = BLOODWORT, GILLWORT = GILLWORT, FLOATCAP = FLOATCAP, PUFFBALL = PUFFBALL, HEMLOCK = HEMLOCK, SHADEWORT = SHADEWORT, GLOWCAP = GLOWCAP, NETTLE = NETTLE, SLEEPCAP = SLEEPCAP, SWIFTROOT = SWIFTROOT, LEADROOT = LEADROOT,
   TORCH = TORCH, FUNGUS = FUNGUS, GRASS = GRASS, VENT = VENT, LOCKED = LOCKED, ALTAR = ALTAR, CAGE = CAGE, BARRICADE = BARRICADE, WATER = WATER, DEEP = DEEP, CHASM = CHASM, SHRUB = SHRUB, TRAP = TRAP, BARREL = BARREL, BROKEN = BROKEN, CHEST = CHEST, LOCKED_CHEST = LOCKED_CHEST, OPEN_CHEST = OPEN_CHEST, STATUE = STATUE, TABLE = TABLE,
-  solid = solid, opaque = opaque, blocked = blocked, keeps = keeps, DECOR = DECOR, TILES = TILES, SHUNNED = SHUNNED, HERBS = HERBS, stalkOf = stalkOf, podOf = podOf, Level = Level
+  solid = solid, opaque = opaque, blocked = blocked, takes = takes, keeps = keeps, DECOR = DECOR, TILES = TILES, SHUNNED = SHUNNED, HERBS = HERBS, stalkOf = stalkOf, podOf = podOf, Level = Level
 ];

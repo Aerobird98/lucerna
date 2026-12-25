@@ -6,6 +6,7 @@ import world;
 import outputs.beside;
 import outputs.forms;
 import core.level;
+import core.monsters;
 
 // The tiles of a level drawn here, by their keys; nothing is known of a cell
 // with a space.
@@ -82,7 +83,23 @@ fun testFurnitureGoesOn() {
   assert(turn(place, 1, 3, "tiles/table") != nil and turn(place, 1, 4, "tiles/chair") == 3, "it looks %(turn(place, 1, 4, "tiles/chair")) quarters round");
   assert(goes(place, 6, 4, "tiles/barrel-one1") == "1" and turn(place, 7, 3, "tiles/chair") != nil);
   // On a bench whoever sits stays high, one chair alone is lower.
-  assert(beside.rise(place, [kind = "hero", x = 6, y = 1]) == forms.rise("chair"));
+  assert(beside.rise(place, [kind = "hero"], 6, 1) == forms.rise("chair"));
+}
+
+// Whoever swims is in the water to the neck, and only wades where it is
+// shallow. A thing floats, and who lives in deep water is as it was made.
+fun testWhoSwimsIsUnderToTheNeck() {
+  var place = drawn([".~~WW"]);
+  var high = fun(one, x) { return beside.rise(place, one, x, 0); };
+  var hero = [kind = "hero"];
+  assert(high(hero, 0) == 0 and high(hero, 1) == forms.rise("water"));
+  assert(high(hero, 3) + forms.top(hero) == forms.NECK, "%(high(hero, 3)) above the floor");
+  assert(high([kind = "item"], 3) == high(hero, 1));
+  for key in monsters.BREEDS->keys() {
+    var one = [kind = "monster", breed = key];
+    assert(high(one, 3) <= forms.rise("deep") and (key in forms.DEEPLINGS or high(one, 3) + forms.top(one) >= 0), key);
+    assert((high(one, 3) == forms.rise("deep")) or not (key in forms.DEEPLINGS), key);
+  }
 }
 
 // What runs out of a barrel is a puddle on the floor, also under what is left of
@@ -98,7 +115,7 @@ fun testSpiltWaterIsAPuddle() {
   assert(turn(place, 2, 1, "tiles/puddle-three1") != nil and goes(place, 1, 1, "tiles/puddle-two1", 2) == "0 1");
   assert(turn(place, 2, 2, "tiles/puddle-all1") != nil and turn(place, 2, 2, "tiles/broken") != nil, "it lies dry");
   for y in range(4) { assert(beside.known(place, 5, y) == "water", "a puddle at %(y)"); }
-  assert(beside.rise(place, [kind = "hero", x = 1, y = 1]) == 0 and beside.rise(place, [kind = "hero", x = 5, y = 1]) < 0);
+  assert(beside.rise(place, [kind = "hero"], 1, 1) == 0 and beside.rise(place, [kind = "hero"], 5, 1) < 0);
   // The ground of a thing is that of most cells beside it.
   assert(turn(place, 4, 4, "tiles/puddle") == nil);
   // Stones lead over the water, and nothing on into the deep.

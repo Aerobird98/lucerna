@@ -6,6 +6,7 @@
 // a command of the world (the Command pattern), written as a line.
 
 import math;
+import rl;
 import core.rules;
 import core.texts;
 import outputs.wording;
@@ -313,6 +314,31 @@ class Prose {
     return all;
   }
 
+  // Where the hero is, a note (see notes): in what room, on what open water or
+  // over what chasm, or in a passage. Water and chasms are as wide as is known
+  // of them, which is no news with every step.
+  fun surrounds(self, hero) {
+    var w = self.world;
+    var room = w.facts.place.room;
+    var note = fun(line) { return [key = line, line = line]; };
+    if room != nil { return note(texts.fill(if self->airy() { "prose.open" } else { "prose.room" }, [wide = room.wide, tall = room.tall, count = #room.exits])); }
+    var tile = w->layer("tile");
+    for key, crossing in [deep = "stones", chasm = "bridge"] {
+      if not (w->name(tile->get(hero.x, hero.y)) in [key, crossing]) { continue; }
+      var pool = rl.field(w.width, w.height, 0);
+      for name in [key, crossing] { pool->fill(1, tile, w->number(name)); }
+      var ways = rl.dijkstra(pool, [[hero.x, hero.y]]);
+      var cells = for cell in pool->cells(1) { if ways->get(cell[0], cell[1]) != math.inf { cell } };
+      var size = fun(axis) {
+        var along = for cell in cells { cell[axis] };
+        along->sort();
+        return along[-1] - along[0] + 1;
+      };
+      return [key = "over %(key)", line = texts.fill("prose.over.%(key)", [wide = size(0), tall = size(1)])];
+    }
+    return note(texts.get("prose.passage"));
+  }
+
   // The ways out of the room the hero stands in, unless it is open in so
   // many places that one by one they would be a list longer than all else
   // there is to say (`airy`: it is said to be so).
@@ -412,11 +438,9 @@ class Prose {
     if #state > 0 {
       notes->push([key = "on " .. (for one in state { one[0] })->join(" "), line = texts.fill("prose.state", [state = (for one in state { one[1] })->join(", ")])]);
     }
-    var room = facts.place.room;
-    var lines = wording.place(self.world).says;
-    lines ..= [if room == nil { texts.get("prose.passage") } else { texts.fill(if self->airy() { "prose.open" } else { "prose.room" }, [wide = room.wide, tall = room.tall, count = #room.exits]) }];
-    lines ..= for what, steps in facts.near { if steps != nil { texts.get("prose.hears.%(what)") } };
-    return notes .. (for line in lines { [key = line, line = line] });
+    notes ..= for line in wording.place(self.world).says { [key = line, line = line] };
+    notes->push(self->surrounds(hero));
+    return notes .. (for what, steps in facts.near { if steps != nil { [key = "near %(what)", line = texts.get("prose.hears.%(what)")] } });
   }
 
   // Where the hero is and what it knows of around it, as it is to be

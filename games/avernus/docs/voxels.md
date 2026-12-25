@@ -27,7 +27,7 @@ What the name of a tile does not tell is a word in its table `TILES`.
 - reeds, flowers, corals and weeds come in groves, and mist in a chasm (`bears`, `runs`);
 - what hides whoever is on it is cut low or trodden down, and so is what burns (`low`);
 - one too big for that (`BROAD`) shoves the chair into a corner, and presses the barrel apart (`shoved`);
-- whoever is on a chair or an altar stands on top, and in water sinks in (`rises`).
+- whoever is on a chair or an altar stands on top, and in water sinks in, to the `NECK` where it is deep (`rises`).
 
 All of these are only to be seen: the game knows of none, so the tile view and the text say nothing of them.
 What lies on a cell is kept, and worked out again only when something near it has changed.

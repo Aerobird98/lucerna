@@ -5,6 +5,10 @@ A version is the one in `project()` of `CMakeLists.txt`; what its three numbers 
 Every commit that changes the version adds its entry here.
 What changed in Avernus after 0.199.0 is in [its own changelog](games/avernus/CHANGELOG.md); up to 0.199.0 it is here.
 
+## 0.227.0 (2026-12-25)
+
+- `rl.dungeon` leads a tunnel to a cave that no door can join to the rest: about one level in a thousand was in two pieces.
+
 ## 0.226.0 (2026-12-25)
 
 - `sound.play` and `sound.loop` take a pitch: how many times as high, and as fast, the file plays; a loop glides to a new one.

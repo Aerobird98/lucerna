@@ -8,6 +8,7 @@ import core.items;
 import core.level;
 import core.moves;
 import core.percept;
+import core.play;
 import core.deeds;
 import core.texts;
 import core.terrain;
@@ -54,6 +55,14 @@ fun testTheHeroIsAThingWhileAlive() {
   g.hero.hp = 0;
   g->look();
   assert(#things(one->update(g), "hero") == 0, "a dead hero is still there");
+}
+
+// Behind the title a level lives by itself.
+fun testALevelWithNoHeroIsKnown() {
+  var g = play.Game(3, [hero = false], []);
+  g->look();
+  var w = eye(g)->update(g);
+  assert(#things(w, "hero") == 0 and w.facts.self == nil and #things(w, "monster") > 0, "what shows of it: %(#w.things)");
 }
 
 fun testACreatureOutOfSightIsNotThere() {

@@ -41,7 +41,7 @@ def FAMILIAR = rules.combat.familiar;       // Turns of use until a weapon or ar
 def THROW_RANGE = rules.combat.throwRange;  // How far, in steps, an item flies,
 def FLIGHT = rules.pace.flight;             // and how many seconds each step takes.
 def STEP_TIME = rules.pace.step;            // Seconds between two steps of the autopilot.
-def VERSION = "0.225.0";                    // A game saved by another version is not
+def VERSION = "0.227.0";                    // A game saved by another version is not
 // played again: the same actions may not do the
 // same there.
 def SAVE_EVERY = rules.pace.saveEvery;  // Actions between two saves, besides on quitting.
@@ -1029,7 +1029,8 @@ class Game {
 
   // The doors shut that no one and nothing holds open.
   fun shut(self) {
-    for cell in self.level.tiles->cells(level.OPEN_DOOR) {
+    var open = self.ways->get("open doors", self.level.version, fun() { return self.level.tiles->cells(level.OPEN_DOOR); });
+    for cell in open {
       if self->actorAt(cell[0], cell[1]) == nil and self->itemAt(cell[0], cell[1]) == nil { self.level->setTile(cell[0], cell[1], level.DOOR); }
     }
   }
@@ -1466,9 +1467,10 @@ class Game {
         if news[kind] == nil { news[kind] = [count = 0, neutral = monster.breed.neutral, kind = if monster.asleep { texts.line("message.see.asleep", [kind = monster->kind()]) } else { monster->kind() }]; }
         news[kind].count += 1;
       }
-      monster.noticed = seen;
+      // (A neutral one is news only once, however often it comes and goes.)
+      monster.noticed = seen or (monster.noticed and monster.breed.neutral == true);
     }
-    // (A neutral one is no reason to stop.)
+    // (And no reason to stop.)
     for _, seen in news {
       self->put(if seen.count == 1 { texts.line("message.see.one", [kind = texts.a(seen.kind)]) } else { texts.line("message.see.many", [count = seen.count, kinds = texts.many(seen.kind)]) });
       if not seen.neutral { self->disturb(); }
