@@ -369,13 +369,11 @@ class Monster is stats.Actor {
     }
     if self.breed.neutral { return self->shy(game); }
     if hero == nil { return self->wander(game); }
-    var toHero = game->toHero(self);
-    var near = toHero->get(self.x, self.y);
     // What it sees depends on the light, as the hero's does; a fight it
     // hears.
     var sees = senses.spots(game, self, hero);
-    if sees or (senses.fighting(game) and near <= senses.noise(game, hero)) { self->spot(game, hero.x, hero.y); }
-    var close = near <= 1;
+    if sees or (senses.fighting(game) and self->within(game, hero, senses.noise(game, hero))) { self->spot(game, hero.x, hero.y); }
+    var close = self->within(game, hero, 1);
     // One of deep water that is up goes under again when no one is
     // near to bite, and now and then after a bite.
     // (Only deep water hides it: put out of it, it is in plain sight.)
@@ -403,7 +401,14 @@ class Monster is stats.Actor {
       var blood = terrain.scented(game, self.x, self.y);
       if blood != nil { self->spot(game, blood[0], blood[1]); }
     }
-    return if self.target == nil { self->wander(game) } else { self->hunt(game, hero, toHero, sees) };
+    return if self.target == nil { self->wander(game) } else { self->hunt(game, hero, sees) };
+  }
+
+  // Whether the hero is no more than `far` steps away by the way this one goes.
+  // (No way is shorter than the crow's: only where that is short enough is the
+  // other worked out.)
+  fun within(self, game, hero, far) {
+    return rl.steps(self.x, self.y, hero.x, hero.y) <= far and game->toHero(self)->get(self.x, self.y) <= far;
   }
 
   // Neutral: it stays where it is, and runs from everyone it sees. What the
@@ -425,7 +430,7 @@ class Monster is stats.Actor {
 
   // Asleep: the noise the hero makes near may wake it and its pack.
   fun doze(self, game, hero) {
-    if hero != nil and game->toHero(self)->get(self.x, self.y) <= senses.noise(game, hero) and game.dice->chance(rules.senses.wake) { self->wake(game); }
+    if hero != nil and self->within(game, hero, senses.noise(game, hero)) and game.dice->chance(rules.senses.wake) { self->wake(game); }
     return actions.Rest();
   }
 
@@ -459,10 +464,11 @@ class Monster is stats.Actor {
 
   // Hunting: it fights the hero it sees, and follows one it does not,
   // by scent and then to where it saw it last.
-  fun hunt(self, game, hero, toHero, sees) {
+  fun hunt(self, game, hero, sees) {
     // One that keeps its distance steps back now and then from an enemy
     // nearer than that, while it has something to shoot.
     var keeps = self.breed.keeps;
+    var toHero = game->toHero(self);
     var near = toHero->get(self.x, self.y);
     if sees and keeps != nil and near > 1 and near < keeps and items.loaded(self) != nil and game.dice->chance(rules.monsters.keeps) {
       var back = tactics.downhill(game, self, game->safety(self), hero);

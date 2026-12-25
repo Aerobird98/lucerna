@@ -17,7 +17,6 @@ namespace {
 // is still to look warm, so its hue tells more than its numbers do; and none
 // is so pure that the other colours vanish in it.
 constexpr double kBrightest = 1.28;
-constexpr double kHue = 2.5;
 constexpr double kPurest = 0.5;
 
 // No cell of a level is farther from 0 than this.
@@ -193,7 +192,8 @@ struct Script::Voxel {
             double strength = 1 - std::exp(-most * 1.4);
             std::array<float, 3> shine{};
             for (std::size_t i = 0; i < 3; i++) {
-                double full = kBrightest * (kPurest + (1 - kPurest) * std::pow(value[i] / most, kHue));
+                double part = value[i] / most;
+                double full = kBrightest * (kPurest + (1 - kPurest) * part * part * std::sqrt(part));
                 shine[i] = static_cast<float>(least[i] + (full - least[i]) * strength);
             }
             return shine;

@@ -1,6 +1,7 @@
 #include <algorithm>
 #include <cmath>
 #include <string_view>
+#include <unordered_map>
 #include <utility>
 
 #include "../args.hpp"
@@ -36,9 +37,30 @@ int fieldSet(NoxVM *vm, int) {
 }
 
 // field->fill(value): every cell; field->fill(value, other, held): those
-// where the other field, which may be this one, holds a value.
+// where the other field, which may be this one, holds a value; and
+// field->fill(values, other): those for whose number in the other field a map
+// of numbers has another, which each of them gets.
 int fieldFill(NoxVM *vm, int argc) {
     Field *field = fieldArg(vm, 1);
+    if (argc == 3 && nox_is_map(vm, 2)) {
+        Field *other = fieldArg(vm, 3);
+        if (nox_has_error(vm)) return 0;
+        std::unordered_map<double, double> values;
+        nox_push_nil(vm);
+        while (nox_next(vm, 2)) {
+            if (!nox_is_number(vm, -2) || !nox_is_number(vm, -1)) return nox_error_kind(vm, "argument", "a map to fill by has a number for a number");
+            values[nox_to_number(vm, -2)] = nox_to_number(vm, -1);
+            nox_pop(vm, 1);
+        }
+        // (Cells side by side mostly hold the same: it is looked up once.)
+        double last = std::nan("");
+        auto found = values.end();
+        field->fill(*other, [&](double there) {
+            if (there != last) found = values.find(last = there);
+            return found == values.end() ? std::nullopt : std::optional(found->second);
+        });
+        return 0;
+    }
     double value = nox_check_number(vm, 2);
     if (argc < 3) {
         if (!nox_has_error(vm)) field->fill(value);
@@ -46,7 +68,7 @@ int fieldFill(NoxVM *vm, int argc) {
     }
     Field *other = fieldArg(vm, 3);
     double held = nox_check_number(vm, 4);
-    if (!nox_has_error(vm)) field->fill(value, *other, held);
+    if (!nox_has_error(vm)) field->fill(*other, [&](double there) { return there == held ? std::optional(value) : std::nullopt; });
     return 0;
 }
 
@@ -82,12 +104,14 @@ int pushCells(NoxVM *vm, const Field &field, Is is) {
     return pushPoints(vm, found);
 }
 
-// field->cells(value): the cells that hold the value.
+// field->cells(value?): the cells that hold the value, or if it is left out
+// anything but 0.
 int fieldCells(NoxVM *vm, int) {
     Field *field = fieldArg(vm, 1);
-    double value = nox_check_number(vm, 2);
+    bool any = !given(vm, 2);
+    double value = nox_opt_number(vm, 2, 0);
     if (nox_has_error(vm)) return 0;
-    return pushCells(vm, *field, [&](int x, int y) { return field->at(x, y) == value; });
+    return pushCells(vm, *field, [&](int x, int y) { return (field->at(x, y) == value) != any; });
 }
 
 // field->count(x, y, reach, value): how many cells hold the value within
@@ -99,21 +123,30 @@ int fieldCount(NoxVM *vm, int) {
     int reach = nox_check_integer(vm, 4);
     double value = nox_check_number(vm, 5);
     if (nox_has_error(vm)) return 0;
-    nox_push_number(vm, field->count({x, y}, reach, value));
+    int found = 0;
+    field->about({x, y}, reach, [&](double held) { found += held == value ? 1 : 0; });
+    nox_push_number(vm, found);
     return 1;
 }
 
-// field->changed(before): the cells that do not hold what they did in a
-// field of the same size.
+// field->changed(before, reach?): the cells that do not hold what they did in
+// a field of the same size, and all within `reach` of one.
 int fieldChanged(NoxVM *vm, int) {
     Field *field = fieldArg(vm, 1);
     Field *before = fieldArg(vm, 2);
+    int reach = nox_opt_integer(vm, 3, 0);
     if (nox_has_error(vm)) return 0;
     if (before->width() != field->width() || before->height() != field->height()) {
         return nox_error_kind(vm, "argument", "a field of %d by %d cells was none of %d by %d", field->width(), field->height(),
                               before->width(), before->height());
     }
-    return pushCells(vm, *field, [&](int x, int y) { return field->at(x, y) != before->at(x, y); });
+    Cells<char> found(field->width(), field->height());
+    for (int y = 0; y < field->height(); y++) {
+        for (int x = 0; x < field->width(); x++) {
+            if (field->at(x, y) != before->at(x, y)) found.about({x, y}, reach, [](char &one) { one = 1; });
+        }
+    }
+    return pushCells(vm, *field, [&](int x, int y) { return found.at(x, y) != 0; });
 }
 
 // What clone and serial (Nox's snapshots) use: field.clone(field) is
@@ -226,9 +259,9 @@ void setFieldMethods(NoxVM *vm) {
         {"fill", fieldFill, 2, 4},
         {"times", fieldTimes, 2, 2},
         {"copy", fieldCopy, 1, 1},
-        {"cells", fieldCells, 2, 2},
+        {"cells", fieldCells, 1, 2},
         {"count", fieldCount, 5, 5},
-        {"changed", fieldChanged, 2, 2},
+        {"changed", fieldChanged, 2, 3},
         {"clone", fieldCopy, 1, 1},
         {"save", fieldSave, 1, 1},
         {"load", fieldLoad, 1, 1},

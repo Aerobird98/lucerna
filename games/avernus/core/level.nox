@@ -137,6 +137,10 @@ def TILES = [
   (LEADROOT) = [key = "leadroot", blocked = true, ash = FLOOR],
   (LEADPODS) = [key = "leadpods", shunned = true, ash = FLOOR]
 ];
+// What a step into a shut door costs one that it bars: there is no way.
+def DOORLESS = [=];
+for tile, kind in TILES { if kind.opens != nil { DOORLESS[tile] = 0; } }
+
 // The herbs: plants that stay where they grew. Each is a stalk, a tile in
 // the way, that grows pods on the bare floor around it (terrain.grow),
 // and a pod bursts under whoever steps on it (terrain.pod): none can be
@@ -500,7 +504,7 @@ class Level {
   // A cost with no way through a shut door: a copy.
   fun doorless(self, cost) {
     var own = cost->copy();
-    for tile, kind in TILES { if kind.opens != nil { own->fill(0, self.tiles, tile); } }
+    own->fill(DOORLESS, self.tiles);
     return own;
   }
 

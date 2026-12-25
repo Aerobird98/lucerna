@@ -245,18 +245,30 @@ fun testGrassIsTroddenDown() {
   assert(has(place, forms.tile("lowgrass", nil, 5, 5), 5, 5) and has(place, forms.tile("grass", nil, 5, 6), 5, 6));
 }
 
+// A door goes by what is farthest from it: it is cut low as the wall beside it
+// is, and that where the next one hides something.
+fun testADoorIsLowAsItsWallsAre() {
+  var place = drawn(["    .  ", " ###+##"]);
+  assert(has(place, forms.tile("door", nil, 4, 1), 4, 1));
+  place->put("tile", 1, 1, "floor");
+  beside.begin(place, []);
+  assert(has(place, forms.tile(forms.low("door", "someone"), nil, 4, 1), 4, 1));
+}
+
 // What lies on a level is worked out anew only near what changed there, and is
 // the same as if all of it were.
 fun testOnlyWhatChangedIsLaidAnew() {
   var dice = rl.rng(5);
   var any = fun(list) { return list[dice->int(0, #list - 1)]; };
-  // (Few cells are wet or green, so that one more or less is told by all near it.)
-  var dry = ["floor", "wall", "wall", "water", "water", "water", "water", "water", "water", "barrel", "barrel", "table", "bridge", "door", "door", "trap"];
+  // (One half is shores, with few cells wet or green, so that one more or less
+  // is told by all near it; the other is rock, with few cells open.)
+  var shore = ["floor", "wall", "wall", "water", "water", "water", "water", "water", "water", "barrel", "barrel", "table", "bridge", "door", "door", "trap"];
+  var rock = ["wall", "wall", "wall", "wall", "wall", "door", "door", "floor", nil];
   var place = world.World(24, 20);
   var things = for i in range(9) { [kind = any(["item", "monster"]), breed = "troll", x = i, y = 2 * i] };
   // What may change on a cell.
   def CHANGES = [
-    fun(x, y) { place->put("tile", x, y, any(dry)); }, fun(x, y) { place->put("tile", x, y, any(["deep", "grass", "floor"])); },
+    fun(x, y) { place->put("tile", x, y, any(if x < 12 { shore } else { rock })); }, fun(x, y) { place->put("tile", x, y, any(["deep", "grass", "floor"])); },
     fun(x, y) { place->put("trap", x, y, any(["trapdoor", "fire"])); }, fun(x, y) { place->put("decor", x, y, any(["scorch", nil])); },
     fun(x, y) { place->layer("fire")->set(x, y, dice->int(0, 1)); }, fun(x, y) { any(things).x = x; }
   ];

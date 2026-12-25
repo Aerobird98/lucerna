@@ -21,6 +21,7 @@
 
 #include "core/animation.hpp"
 #include "core/color.hpp"
+#include "core/crew.hpp"
 #include "core/disk.hpp"
 #include "core/dungeon.hpp"
 #include "core/grid.hpp"
@@ -1678,6 +1679,16 @@ static void testVoxels(const fs::path &folder) {
     CHECK(found > 20 && !scene.reaches(200, 0) && !scene.shown(200, 0) && !scene.under(20, 0));
 }
 
+// A crew does each part once, however many there are, and as often as asked.
+void testCrew() {
+    Crew crew(4);
+    for (int parts : {3, 0, 1, 500, 2}) {
+        std::vector<int> done(static_cast<std::size_t>(parts), 0);
+        crew.share(parts, [&](int part) { done[static_cast<std::size_t>(part)]++; });
+        CHECK(std::count(done.begin(), done.end(), 1) == parts);
+    }
+}
+
 int main(int argc, char **argv) {
     testColor();
     testPack();
@@ -1700,6 +1711,7 @@ int main(int argc, char **argv) {
     testAtlas();
     testTerminal();
     testAir();
+    testCrew();
     if (argc > 1) testVoxels(argv[1]);
 
     int scripts = 0;
