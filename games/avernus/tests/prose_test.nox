@@ -1,6 +1,7 @@
 // The game in words (prose.nox): a game can be played by lines alone and
 // read in sentences alone, through the game's world and nothing else.
 import core.play;
+import math;
 import core.player;
 import play.session;
 import outputs.prose;
@@ -736,6 +737,39 @@ fun testAGameEndedIsToldAndAnotherBegun() {
   var second = said[marks[6]:];
   assert(#first > 1 and "%(first)" == "%(second[:#first])" and first[0]->find("Depth 1 of 8.") == 0, "the same seed is not the same dungeon: %(first) / %(second)");
   assert(said[-1] == texts.get("prose.left"), "the view was not left");
+}
+
+// On open water and over a chasm that is what is said, with how wide it is, and
+// not that it is a passage with no way out: whoever swims there or floats there
+// goes on. More of it seen is no news.
+fun testOpenWaterIsNoPassage() {
+  for tile, said in [(level.DEEP) = "Open water, 7 wide and 5 long.", (level.CHASM) = "Over a chasm, 7 wide and 5 long."] {
+    var game = scene.alone(6, true);
+    var hero = game.hero;
+    game.level.rooms = [];
+    var table = Table(game);
+    var around = fun() {
+      game->look();
+      table->show();
+      return table.told->around();
+    };
+    var key = fun(line) {
+      for note in around().notes { if note.line == line { return note.key; } }
+      return nil;
+    };
+    assert(key(texts.get("prose.passage")) != nil, "a passage is not said");
+    for at in level.around(hero.x, hero.y, 3) { if math.abs(at[1] - hero.y) < 3 { game.level->setTile(at[0], at[1], tile); } }
+    var ways = around().ways;
+    if tile == level.CHASM {
+      assert(ways == texts.get("prose.shut"), "one walks over a chasm: %(ways)");
+      stats.afflict(hero, "floating", 9);
+      ways = around().ways;
+    }
+    var first = key(said);
+    assert(first != nil and "north for 5" in ways and "east for 5" in ways, "%(ways) %(for note in around().notes { note.line })");
+    game.level->setTile(hero.x + 4, hero.y, tile);
+    assert(key(said->replace("7", "8")) == first, "more of it is news");
+  }
 }
 
 // The room the hero stands in is said, its ways out have numbers, and

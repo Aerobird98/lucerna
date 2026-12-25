@@ -11,6 +11,7 @@ What changed up to 0.199.0 is in [Lucerna's changelog](../../CHANGELOG.md).
 - As many things lie about on an overgrown or a flooded level as on any other, where water, grass and rock took more than half of them.
 - The log tells of a school of fish once, where it told of it whenever it came into sight.
 - In the voxel view whoever swims is in the water to the neck, where it looked as if it waded, and goes in at the brink.
+- The text mode tells one that swims or floats how wide the water or chasm is and which ways are free, where it said there was no way out.
 - A game saved by an earlier version cannot be gone on with.
 
 ## 0.226.0 (2026-12-25)

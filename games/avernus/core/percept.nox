@@ -223,12 +223,12 @@ class Percept {
     self.world = world.World(width, height);
     self.tiles = [=];
     self.solid = [=];
-    self.shut = [=];
+    self.shut = [walk = [=], swim = [=], float = [=]];
     self.route = [at = nil, path = nil];
     for kind, tile in level.TILES {
       self.tiles[kind] = self.world->number(tile.key);
       if level.opaque(kind) { self.solid[kind] = 1; }
-      if level.solid(kind) or level.blocked(kind) { self.shut[kind] = 1; }
+      for way, shut in self.shut { if level.solid(kind) or not level.takes(kind, way) { shut[kind] = 1; } }
     }
   }
 
@@ -420,7 +420,11 @@ class Percept {
     var shut = w->layer("shut");
     tile->fill(self.tiles, map.tiles);
     solid->fill(self.solid, map.tiles);
-    shut->fill(self.shut, map.tiles);
+    var hero = game.hero;
+    var way = if hero == nil { "walk" } else { hero->way() };
+    // (In deep water one swims on, with gills or without.)
+    if way == "walk" and hero != nil and map->tile(hero.x, hero.y) == level.DEEP { way = "swim"; }
+    shut->fill(self.shut[way], map.tiles);
     for at in map.tiles->cells(level.OPEN_DOOR) {
       var known = shown(game, at[0], at[1]);
       tile->set(at[0], at[1], self.tiles[known]);
