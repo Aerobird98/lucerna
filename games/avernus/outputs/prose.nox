@@ -67,6 +67,13 @@ fun whereabouts(dx, dy) {
 // A word of a line as a value: a number where it spells one.
 fun value(word) { return num(word) or word; }
 
+// The place in a list that the words of a line name: its number, alone;
+// nil if they name none.
+fun place(rest, list) {
+  var at = if #rest == 1 { num(rest[0]) } else { nil };
+  return if at != nil and at >= 0 and at < #list and at == math.floor(at) { at } else { nil };
+}
+
 // What a word typed stands for among the names given: the name whose
 // text of the group is that word, or nil. Capitals and accents are not
 // asked for ("lep" is "lép").
@@ -494,12 +501,13 @@ class Prose {
     return (for slot, item in carried { texts.fill("prose.keyed", [key = slot, line = wording.packLine(item)]) }) .. [wording.burden(self.world).line];
   }
 
-  // One thing of the pack, by the number of its place: what it is,
-  // what is in its place now to read against it, and how it is used.
+  // One thing of the pack, by its place as it is said (see place): what it
+  // is, what is in its place now to read against it, and how it is used.
   // Nil where the place holds nothing.
-  fun item(self, slot) {
+  fun item(self, rest) {
     var carried = wording.fact(self.world, "pack");
-    if type(slot) != "number" or slot < 0 or slot >= #carried or slot != math.floor(slot) { return nil; }
+    var slot = place(rest, carried);
+    if slot == nil { return nil; }
     var item = carried[slot];
     // The line that uses it, with what the use asks for: a cell to aim
     // at, or another thing of the pack to work on.
@@ -559,10 +567,10 @@ class Prose {
     if rest > 0 { lines->push(texts.fill("prose.kindsMore", [count = rest, known = texts.get("prose.ask.known"), all = texts.get("prose.word.all")])); }
     return lines;
   }
-  fun kind(self, number) {
+  fun kind(self, rest) {
     var all = wording.fact(self.world, "kinds");
-    if type(number) != "number" or number < 0 or number >= #all or number != math.floor(number) { return nil; }
-    return [texts.capital(all[number].name), wording.kindSays(all[number])];
+    var at = place(rest, all);
+    return if at == nil { nil } else { [texts.capital(all[at].name), wording.kindSays(all[at])] };
   }
 
   // What a throw at a cell would do (Percept.shot), in a sentence: whether
@@ -693,4 +701,4 @@ class Prose {
   }
 }
 
-return [Prose = Prose, WAYS = WAYS, UNSAID = UNSAID, meant = meant];
+return [Prose = Prose, WAYS = WAYS, UNSAID = UNSAID, meant = meant, place = place];

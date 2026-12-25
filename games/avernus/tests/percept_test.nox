@@ -3,7 +3,6 @@
 // when the game has changed.
 import core.senses;
 import core.architect;
-import core.play;
 import core.monsters;
 import core.stats;
 import core.items;
@@ -14,22 +13,10 @@ import core.deeds;
 import core.texts;
 import core.terrain;
 import core.rules;
+import tests.scene;
 import math;
 import rl;
 
-// A game with the hero alone in a room of bare floor, and what is known
-// of it.
-fun game() {
-  var made = play.unwatched(3, nil);
-  made.monsters = [];
-  made.items = [];
-  var hero = made.hero;
-  for dy in range(-3, 4) {
-    for dx in range(-3, 4) { made.level->setTile(hero.x + dx, hero.y + dy, level.FLOOR); }
-  }
-  made->look();
-  return made;
-}
 // A cell of the level the hero does not see.
 fun unseen(g) {
   for y in range(g.level.height) {
@@ -46,7 +33,7 @@ fun kind(w, key) {
 fun things(w, kind) { return for thing in w.things { if thing.kind == kind { thing } }; }
 
 fun testACellNeverSeenIsEmpty() {
-  var g = game();
+  var g = scene.alone(3);
   var w = eye(g)->update(g);
   var far = unseen(g);
   assert(w->at("tile", far[0], far[1]) == nil, "a cell never seen has a tile");
@@ -60,7 +47,7 @@ fun testACellNeverSeenIsEmpty() {
 }
 
 fun testTheHeroIsAThingWhileAlive() {
-  var g = game();
+  var g = scene.alone(3);
   var one = eye(g);
   var heroes = things(one->update(g), "hero");
   assert(#heroes == 1 and heroes[0].x == g.hero.x and heroes[0].y == g.hero.y, "the hero is not where it is");
@@ -71,19 +58,18 @@ fun testTheHeroIsAThingWhileAlive() {
 }
 
 fun testACreatureOutOfSightIsNotThere() {
-  var g = game();
+  var g = scene.alone(3);
   var far = unseen(g);
-  g->add(monsters.Monster(monsters.BREEDS.jackal, far[0], far[1]));
-  g->add(monsters.Monster(monsters.BREEDS.rat, g.hero.x + 2, g.hero.y));
-  g->look();
+  scene.put(g, "jackal", far[0], far[1]);
+  scene.put(g, "rat", g.hero.x + 2, g.hero.y);
   var seen = things(eye(g)->update(g), "monster");
   assert(#seen == 1 and seen[0].breed == "rat" and seen[0].seen, "not the one creature in sight is known");
 }
 
 fun testACreatureFeltFromAfarIsThereUnseen() {
-  var g = game();
+  var g = scene.alone(3);
   var far = unseen(g);
-  g->add(monsters.Monster(monsters.BREEDS.jackal, far[0], far[1]));
+  scene.put(g, "jackal", far[0], far[1]);
   stats.afflict(g.hero, "telepathic", 10);
   g->look();
   var felt = things(eye(g)->update(g), "monster");
@@ -91,17 +77,15 @@ fun testACreatureFeltFromAfarIsThereUnseen() {
 }
 
 fun testACreatureInAnothersShapeIsThatOther() {
-  var g = game();
-  var one = monsters.Monster(monsters.BREEDS.rat, g.hero.x + 2, g.hero.y);
+  var g = scene.alone(3);
+  var one = scene.put(g, "rat", g.hero.x + 2, g.hero.y);
   one->disguise("jackal");
-  g->add(one);
-  g->look();
   var seen = things(eye(g)->update(g), "monster");
   assert(seen[0].breed == "jackal", "the world tells what the creature is under its shape");
 }
 
 fun testAnItemIsKnownOnceSeenAndByWhatItSeems() {
-  var g = game();
+  var g = scene.alone(3);
   var far = unseen(g);
   var hidden = items.Item("healing");
   g->place(hidden, far[0], far[1]);
@@ -115,7 +99,7 @@ fun testAnItemIsKnownOnceSeenAndByWhatItSeems() {
 }
 
 fun testTheWorldIsMadeAnewOnlyWhenTheGameChanged() {
-  var g = game();
+  var g = scene.alone(3);
   var one = eye(g);
   var w = one->update(g);
   var made = w.changes;
@@ -131,7 +115,7 @@ fun testTheWorldIsMadeAnewOnlyWhenTheGameChanged() {
   g.loop.rounds += 1;
   one->update(g);
   assert(w.changes == made + 3, "a round did not make the world anew");
-  one->update(game());
+  one->update(scene.alone(3));
   assert(one.world.changes == made + 4, "another game did not make the world anew");
 }
 
@@ -147,39 +131,33 @@ fun heard(g, what, actor, about) {
 }
 
 fun testAnEventOfACreatureOutOfSightDoesNotSayWho() {
-  var g = game();
+  var g = scene.alone(3);
   var far = unseen(g);
-  var hidden = monsters.Monster(monsters.BREEDS.jackal, far[0], far[1]);
-  g->add(hidden);
-  g->look();
+  var hidden = scene.put(g, "jackal", far[0], far[1]);
   var told = heard(g, "makes", hidden, [move = "howl"]);
   assert(told.who == nil and told.at == nil and told.unknown == true, "the world says who and where the unseen creature is");
   assert(told.move == "howl", "what the event is about was lost");
 }
 
 fun testAnEventOfACreatureInSightSaysWhoInTheShapeItHas() {
-  var g = game();
-  var one = monsters.Monster(monsters.BREEDS.rat, g.hero.x + 2, g.hero.y);
+  var g = scene.alone(3);
+  var one = scene.put(g, "rat", g.hero.x + 2, g.hero.y);
   one->disguise("jackal");
-  g->add(one);
-  g->look();
   var told = heard(g, "notices", one, nil);
   assert(told.who.breed == "jackal" and told.who.x == one.x and told.unknown == nil, "the creature in sight is not told as it seems");
   assert(told.at.x == one.x and told.at.y == one.y, "the cell in sight is not told");
 }
 
 fun testAnEventOfTheHeroSaysSo() {
-  var g = game();
+  var g = scene.alone(3);
   var told = heard(g, "heals", g.hero, nil);
   assert(told.who.kind == "hero" and told.at.x == g.hero.x, "the hero's own event does not say who");
 }
 
 fun testAnItemOfAnEventIsWhatItSeemsAndAnActorOnlyIfKnown() {
-  var g = game();
+  var g = scene.alone(3);
   var far = unseen(g);
-  var hidden = monsters.Monster(monsters.BREEDS.jackal, far[0], far[1]);
-  g->add(hidden);
-  g->look();
+  var hidden = scene.put(g, "jackal", far[0], far[1]);
   var told = heard(g, "pickup", g.hero, [item = items.Item("healing"), by = hidden, count = 2]);
   assert(told.item.key == "healing" and told.item.seems == g.lore.looks.healing, "the item is not told by what it seems");
   assert(told.by == nil, "an actor the hero does not know of is told");
@@ -187,7 +165,7 @@ fun testAnItemOfAnEventIsWhatItSeemsAndAnActorOnlyIfKnown() {
 }
 
 fun testTheHeroIsLocatedAtOnce() {
-  var g = game();
+  var g = scene.alone(3);
   var one = eye(g);
   one->update(g);
   g.hero.x += 1;
@@ -196,13 +174,11 @@ fun testTheHeroIsLocatedAtOnce() {
 }
 
 fun testTheWorldSaysWhatTheSidebarShows() {
-  var g = game();
+  var g = scene.alone(3);
   var hero = g.hero;
   g->afflict(hero, "hasted", 7);
-  var near = monsters.Monster(monsters.BREEDS.rat, hero.x + 2, hero.y);
+  var near = scene.put(g, "rat", hero.x + 2, hero.y);
   near.hp = 1;
-  g->add(near);
-  g->look();
   var w = percept.Percept(g.level.width, g.level.height)->update(g);
   assert(w.facts.place.depth == g.level.depth and w.facts.place.depths == g.depths, "the depth is not said");
   var self = w.facts.self;
@@ -213,7 +189,7 @@ fun testTheWorldSaysWhatTheSidebarShows() {
 }
 
 fun testTheWorldSaysWhatThePackHolds() {
-  var g = game();
+  var g = scene.alone(3);
   var hero = g.hero;
   var scroll = g->give(hero, items.Item("enchanting"));
   var w = percept.Percept(g.level.width, g.level.height)->update(g);
@@ -236,7 +212,7 @@ fun testTheWorldSaysWhatThePackHolds() {
 }
 
 fun testEveryUseOfAThingIsSaid() {
-  var g = game();
+  var g = scene.alone(3);
   var hero = g.hero;
   g->outfit(hero, [["shortbow", 1], ["arrows", 8]]);
   var ring = g->give(hero, items.Item("stealth"));
@@ -261,7 +237,7 @@ fun testEveryUseOfAThingIsSaid() {
 }
 
 fun testAThingThatAsksForAnotherSaysWhichItWorksOn() {
-  var g = game();
+  var g = scene.alone(3);
   var hero = g.hero;
   hero.backpack = [];
   hero.rings = [];
@@ -295,11 +271,9 @@ fun testAThingThatAsksForAnotherSaysWhichItWorksOn() {
 }
 
 fun testACreatureInAGuiseShowsTheHealthOfWhatItSeems() {
-  var g = game();
-  var one = monsters.Monster(monsters.BREEDS.rat, g.hero.x + 2, g.hero.y);
+  var g = scene.alone(3);
+  var one = scene.put(g, "rat", g.hero.x + 2, g.hero.y);
   one.hp = one.maxHp \ 2;
-  g->add(one);
-  g->look();
   one->disguise("troll");
   var w = percept.Percept(g.level.width, g.level.height)->update(g);
   var seen = for thing in w.things { if thing.kind == "monster" { thing } };
@@ -308,7 +282,7 @@ fun testACreatureInAGuiseShowsTheHealthOfWhatItSeems() {
 }
 
 fun testTheWorldSaysWhatTheSheetsShow() {
-  var g = game();
+  var g = scene.alone(3);
   var hero = g.hero;
   g->outfit(hero, [["shortbow", 1], ["arrows", 8]]);
   hero.rings->push(g->give(hero, items.Item("stealth")));
@@ -362,7 +336,7 @@ fun laid(one, g, x, y) { return texts.say(one->ground(g, x, y)); }
 // A cell is called what the hero knows of it: the ground with what is
 // over it and on it, a creature in sight, or nothing where it never saw.
 fun testACellIsDescribedAsTheHeroKnowsIt() {
-  var g = game();
+  var g = scene.alone(3);
   var hero = g.hero;
   var map = g.level;
   var one = eye(g);
@@ -394,8 +368,7 @@ fun testACellIsDescribedAsTheHeroKnowsIt() {
   g->look();
   map.fire[i] = nil;
   // A creature in sight is described itself; a trap found has its name.
-  var rat = monsters.Monster(monsters.BREEDS.rat, hero.x, hero.y + 1);
-  g->add(rat);
+  var rat = scene.put(g, "rat", hero.x, hero.y + 1);
   assert(told(one, g, rat.x, rat.y) == texts.say(rat->describe()), "a creature in sight is not described");
   map->setTile(hero.x - 1, hero.y, level.TRAP);
   map.traps[hero.y * map.width + hero.x - 1] = "fire";
@@ -404,7 +377,7 @@ fun testACellIsDescribedAsTheHeroKnowsIt() {
 
 // The hero is warned of harm it knows before it steps in by hand.
 fun testKnownHarmIsSaidBeforeAStep() {
-  var g = game();
+  var g = scene.alone(3);
   var hero = g.hero;
   var map = g.level;
   var one = eye(g);
@@ -418,10 +391,10 @@ fun testKnownHarmIsSaidBeforeAStep() {
   map.fire[hero.y * map.width + hero.x] = 3;
   assert(one->harm(g, hero.x + 1, hero.y) == nil, "a hero in the fire is warned of fire");
   map.fire[hero.y * map.width + hero.x] = nil;
-  g->add(monsters.Monster(monsters.BREEDS.rat, hero.x + 1, hero.y));
+  scene.put(g, "rat", hero.x + 1, hero.y);
   assert(one->harm(g, hero.x + 1, hero.y) == nil, "a creature in the way is taken for harm");
   // One it does not see is not given away by that.
-  g->add(monsters.Monster(monsters.BREEDS.rat, hero.x - 1, hero.y));
+  scene.put(g, "rat", hero.x - 1, hero.y);
   g.seen->set(hero.x - 1, hero.y, 0);
   assert(one->harm(g, hero.x - 1, hero.y) != nil, "a creature not seen is told by the missing warning");
 }
@@ -430,7 +403,7 @@ fun testKnownHarmIsSaidBeforeAStep() {
 // herb, nothing on the floor for one that floats, and no gas or fire that
 // what it has on is known to keep off.
 fun testAStepIsHarmOnlyToWhomItHarms() {
-  var g = game();
+  var g = scene.alone(3);
   var hero = g.hero;
   var map = g.level;
   var one = eye(g);
@@ -469,7 +442,7 @@ fun testAStepIsHarmOnlyToWhomItHarms() {
 // first and at its reach, or goes on through; and it is said whether the
 // game would take it.
 fun testTheWayOfWhatIsAimedIsHowItFlies() {
-  var g = game();
+  var g = scene.alone(3);
   var hero = g.hero;
   var map = g.level;
   for dx in range(1, 13) { for dy in [-1, 0, 1] { map->setTile(hero.x + dx, hero.y + dy, level.FLOOR); } }
@@ -479,14 +452,12 @@ fun testTheWayOfWhatIsAimedIsHowItFlies() {
   var far = rules.combat.throwRange;
   assert(#shot(12).cells == 12 and shot(12).reached == far and shot(3).reached == 3 and shot(3).fits, "a throw does not go as far as one does");
   assert(#shot(0).cells == 0 and not shot(0).fits, "a throw at the hero's own cell is taken");
-  var rat = monsters.Monster(monsters.BREEDS.rat, hero.x + 3, hero.y);
-  g->add(rat);
-  g->look();
+  scene.put(g, "rat", hero.x + 3, hero.y);
   assert(shot(6).reached == 3 and shot(6).met.breed == "rat" and shot(6).fits, "it does not end at the rat: %(shot(6).reached) %(shot(6).fits)");
   // Each by its own bolt, once it is known.
   var place = fun(key) { return hero.backpack->find(g->give(hero, items.Item(key))); };
   var flames = place("flamestaff");
-  g.monsters = [];
+  scene.clear(g);
   g->look();
   assert(shot(9, "use", flames).reached == 9, "an unknown staff says how far it goes");
   g.lore->learn("flamestaff");
@@ -503,7 +474,7 @@ fun testTheWayOfWhatIsAimedIsHowItFlies() {
 // The way shown goes where the hero knows a way; to a cell it does not
 // know, as near as it can get.
 fun testTheWayGoesAsFarAsTheHeroKnows() {
-  var g = game();
+  var g = scene.alone(3);
   var hero = g.hero;
   var one = eye(g);
   var near = one->way(g, hero.x + 2, hero.y);
@@ -522,13 +493,12 @@ fun testTheWayGoesAsFarAsTheHeroKnows() {
 // what it has not seen would be; with none to a cell seen, it goes as near
 // as it gets. Beside the hero it is the step a click makes there.
 fun testAWayKeepsToTheGroundTheHeroKnows() {
-  var g = game();
+  var g = scene.alone(3);
   var hero = g.hero;
   // Floor all over, but only a way round by the edge of it is known.
   var map = level.Level(1, 20, 9, "");
   map->dug(rl.field(20, 9, level.FLOOR), []);
   g.level = map;
-  g.monsters = [];
   hero.x = 2;
   hero.y = 4;
   for x in range(2, 17) { map->remember(x, 1); }
@@ -557,7 +527,7 @@ fun testAWayKeepsToTheGroundTheHeroKnows() {
 
 // Fire and deep water are heard as far as the rules say, by their steps.
 fun testWhatIsNearIsHeardByItsSteps() {
-  var g = game();
+  var g = scene.alone(3);
   var hero = g.hero;
   var map = g.level;
   var one = eye(g);

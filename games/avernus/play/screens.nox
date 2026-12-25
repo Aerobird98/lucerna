@@ -361,20 +361,15 @@ def SCREENS = [
   }, draw = fun(at) { ui.numbers(menu, at.left, at.top, at.width, current->numbers(menu.from != "title"), menu.from != "title"); }],
   // Which game to watch: the one that was left, or one gone by.
   replays = [apart = true, back = fun() { toTitle(); }, key = fun(name) {
-    var at = if #name == 1 { "abcdefghijklmnopqrstuvwxyz"->find(name) } else { nil };
+    var at = widgets.picked(name);
     if at == nil { return; }
-    if saved {
-      if at == 0 {
-        current->watchReplay();
-        menu = nil;
-        return;
-      }
-      at -= 1;
+    if saved and at == 0 {
+      current->watchReplay();
+    } else if not current->watchPast(gone[at - (if saved { 1 } else { 0 })]) {
+      return;
     }
-    if at < #gone {
-      if current->watchPast(gone[at]) { menu = nil; }
-    }
-  }, draw = fun(at) { ui.replays(menu, shape.cols, shape.rows, saved, gone); }],
+    menu = nil;
+  }, draw = fun(at) { ui.replays(menu, shape.cols, saved, gone); }],
   pause = [key = fun(name) { choose("pause", name); }, draw = fun(at) { ui.pause(menu, at.middle - 12, 24, lines("pause")); }],
   // How loud: a line chosen is a step quieter, and after off, full again.
   sound = [back = "pause", key = fun(name) {

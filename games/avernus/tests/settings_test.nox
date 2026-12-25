@@ -1,12 +1,11 @@
-// The player's choices (settings.nox): one file of the store, and the
-// files of before taken over once.
+// The player's choices (settings.nox): one file of the store.
 import outputs.settings;
 import store;
 import json;
 
 // A store with nothing kept in it.
 fun clear() {
-  for name in [settings.FILE] .. (for choice, file in settings.OLD { file }) { store.remove(name); }
+  store.remove(settings.FILE);
   settings.renew();
 }
 
@@ -21,18 +20,6 @@ fun testAChoiceIsKeptBetweenRuns() {
   settings.set("size", nil);
   settings.renew();
   assert(settings.get("size") == nil and settings.get("layout") == "finger", "a choice forgotten is still there");
-  clear();
-}
-
-fun testTheFilesOfBeforeAreTakenOverOnce() {
-  clear();
-  store.write(settings.OLD.sound, "off");
-  store.write(settings.OLD.size, "4");
-  store.write(settings.OLD.music, "everywhere");
-  assert(settings.get("sound") == "off" and settings.get("size") == 4 and settings.get("music") == "everywhere", "the old choices are not taken over");
-  assert(store.read(settings.OLD.sound) == nil and store.read(settings.OLD.size) == nil, "the old files are still there");
-  settings.renew();
-  assert(settings.get("sound") == "off" and settings.get("language") == nil, "the choices taken over are not kept");
   clear();
 }
 

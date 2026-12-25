@@ -26,6 +26,7 @@ import core.monsters;
 import core.items;
 import core.stats;
 import core.terrain;
+import tests.scene;
 
 // Asks for a model for each of `keys`, and fails with all there are not.
 fun every(what, keys, ask) {
@@ -198,21 +199,13 @@ fun testOneOfManyLiesAlone() {
 // face is seen, water and grass, a bridge, a trap, a door, a torch, gas,
 // fire, blood, and creatures awake, asleep and only felt.
 fun testALevelShows() {
-  var g = play.unwatched(3, nil);
+  var g = scene.alone(4);
   var hero = g.hero;
-  for dy in range(-4, 5) {
-    for dx in range(-4, 5) { g.level->setTile(hero.x + dx, hero.y + dy, level.FLOOR); }
-  }
   var around = [[2, 0, "wall"], [0, 2, "water"], [1, 2, "deep"], [-2, 0, "grass"], [-2, 1, "grass"], [2, 2, "chasm"], [3, 2, "bridge"], [0, -3, "torch"], [1, -3, "door"], [-1, -3, "statue"], [3, -2, "wall"], [3, -1, "wall"]];
   for one in around {
     for tile, kind in level.TILES { if kind.key == one[2] { g.level->setTile(hero.x + one[0], hero.y + one[1], tile); } }
   }
-  g.monsters = [];
-  for i, place in [[1, 1], [-1, 1], [-2, 0]] {
-    var rat = monsters.Monster(monsters.BREEDS[["rat", "bat", "goblin"][i]], hero.x + place[0], hero.y + place[1]);
-    rat.asleep = i == 0;
-    g->add(rat);
-  }
+  for one in [["rat", 1, 1, true], ["bat", -1, 1, false], ["goblin", -2, 0, false]] { scene.put(g, one[0], hero.x + one[1], hero.y + one[2], one[3]); }
   terrain.release(g, "caustic", hero.x, hero.y - 1, 60);
   g->lay(items.Item("dagger"), hero.x - 1, hero.y);
   g->look();

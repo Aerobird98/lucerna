@@ -629,6 +629,9 @@ class Game {
     return true;
   }
 
+  // An item of any kind there is at this depth.
+  fun found(self) { return items.random(self.dice, self.level.depth, monsters.FOES); }
+
   // A barrel is broken open by an actor, or by a blast (nil): what was
   // in it (terrain.CASKS) comes out, and the crash wakes those near; they
   // come to look if it was the hero's doing.
@@ -639,7 +642,7 @@ class Game {
     var what = "empty";
     if held.item {
       what = "item";
-      self->place(items.random(self.dice, self.level.depth, monsters.FOES), x, y);
+      self->place(self->found(), x, y);
     } else if held.gas != nil {
       what = "gas";
       terrain.release(self, held.gas, x, y, rules.terrain.cask.gas);
@@ -690,7 +693,7 @@ class Game {
     self->happen(if locked { "unlock" } else { "door" }, actor, [what = "chest"]);
     self->happen("chest", actor, [lock = if locked { "locked" } else { "plain" }]);
     for n in range(if locked { rules.terrain.chest.locked } else { 1 }) {
-      var item = items.random(self.dice, self.level.depth, monsters.FOES);
+      var item = self->found();
       if locked { items.purify(item); }
       self->place(item, x, y);
     }
@@ -855,10 +858,7 @@ class Game {
   // A monster of a breed that comes of another: one of its pack, after
   // what that one was after. (It is not in the game yet: see add.)
   fun kin(self, monster, breed, x, y) {
-    var other = monsters.Monster(breed, x, y);
-    other.lore = self.lore->mind(breed.knows, breed.learns.items);
-    other.pack = monster.pack;
-    other.pack->push(other);
+    var other = monsters.born(self, breed, x, y, monster.pack);
     other.target = monster.target;
     return other;
   }
@@ -890,19 +890,7 @@ class Game {
   fun foes(self) { return for monster in self.monsters { if monster->alive() and not monster.breed.neutral { monster } }; }
 
   // The hero a monster is against: the nearest that lives, or nil.
-  fun foe(self, monster) {
-    var best = nil;
-    var far = nil;
-    for hero in self.heroes {
-      if not hero->alive() { continue; }
-      var d = rl.steps(monster.x, monster.y, hero.x, hero.y);
-      if best == nil or d < far {
-        best = hero;
-        far = d;
-      }
-    }
-    return best;
-  }
+  fun foe(self, monster) { return level.closest(monster, self.heroes, math.inf, fun(hero) { return hero->alive(); }); }
 
   // Ends every condition of an actor.
   fun negate(self, victim) {

@@ -4,6 +4,10 @@ What changed in Avernus in each version of Lucerna, newest first.
 The game has the engine's version ([CONTRIBUTING.md](../../CONTRIBUTING.md#version-numbers)).
 What changed up to 0.199.0 is in [Lucerna's changelog](../../CHANGELOG.md).
 
+## 0.222.0 (2026-12-25)
+
+- Inside: the deeds are data alone, a monster is made and the nearest of some is found in one place, and the tests share their scenes.
+
 ## 0.220.0 (2026-12-25)
 
 - A door shuts by itself behind whoever went through, unless something lies in it, and one step goes into it, where it took two.

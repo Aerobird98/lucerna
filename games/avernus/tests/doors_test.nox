@@ -9,16 +9,14 @@ import core.monsters;
 import core.percept;
 import core.play;
 import core.terrain;
+import tests.scene;
 
 // Two rooms side by side in the rock with a door between them, no one and
 // nothing in them, and the hero before the door: [game, the door's x, y].
 fun rooms(seed = 5) {
   var game = play.unwatched(seed, nil);
   var map = game.level;
-  for monster in game.monsters { monster.hp = 0; }
-  game.monsters = [];
-  game.items = [];
-  map.traps = [=];
+  scene.clear(game);
   for y in range(2, 9) {
     for x in range(2, 15) { map->setTile(x, y, if x in [2, 8, 14] or y in [2, 8] { level.WALL } else { level.FLOOR }); }
   }
@@ -27,15 +25,6 @@ fun rooms(seed = 5) {
   game.hero.y = 5;
   game->look();
   return [game = game, x = 8, y = 5];
-}
-
-// One of a breed at a cell, awake.
-fun awake(game, key, x, y) {
-  var monster = monsters.Monster(monsters.BREEDS[key], x, y);
-  monster.lore = game.lore->mind([], false);
-  monster.pack = [monster];
-  game->add(monster);
-  return monster;
 }
 
 // A turn of an actor's: a step, and what follows on every turn.
@@ -63,7 +52,7 @@ fun testOneStepGoesThroughADoorAndItShutsBehind() {
 fun testASecretDoorOpensToWhoKnowsOfIt() {
   var made = rooms();
   var game = made.game;
-  var goblin = awake(game, "goblin", made.x + 1, made.y);
+  var goblin = scene.put(game, "goblin", made.x + 1, made.y);
   for tile in [level.WALL, level.SECRET_DOOR] {
     game.level->setTile(made.x, made.y, tile);
     assert(not walks(game, game.hero, 1, 0) and game.level->tile(made.x, made.y) == tile, "the hero goes into %(level.TILES[tile].key)");
@@ -78,7 +67,7 @@ fun testAShutDoorKeepsABeastOut() {
     if breed.deep { continue; }
     var made = rooms();
     var game = made.game;
-    var one = awake(game, key, made.x + 1, made.y);
+    var one = scene.put(game, key, made.x + 1, made.y);
     var flits = breed.flits;
     breed.flits = nil;
     var way = game->toHero(one)->get(one.x, one.y);
@@ -141,7 +130,7 @@ fun testADoorOutOfSightDoesNotTellWhoGoesThrough() {
     var world = percept.Percept(game.level.width, game.level.height)->update(game);
     return [world->name(world->layer("tile")->get(made.x, made.y)), world->layer("solid")->get(made.x, made.y)];
   };
-  var goblin = awake(game, "goblin", made.x + 1, made.y);
+  var goblin = scene.put(game, "goblin", made.x + 1, made.y);
   walks(game, goblin, -1, 0);
   game->look();
   assert("%(tile())" == "%(["openDoor", 0])", "a goblin in the door does not show: %(tile())");

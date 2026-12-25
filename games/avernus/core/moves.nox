@@ -2,7 +2,7 @@
 // moves. Each move is data here: when it may be used, how likely a monster
 // tries it, how many of the user's turns it then waits, and how many times
 // one has to see it to learn it. The moves are made of what everyone
-// already has: actions, conditions, and the bolts of scrolls (game.bolt).
+// already has: actions, conditions, and the bolts of scrolls (bolts.nox).
 
 import core.senses;
 import math;
@@ -12,6 +12,7 @@ import core.actions;
 import core.terrain;
 import core.choices;
 import core.items;
+import core.level;
 import core.rules;
 import core.texts;
 import rl;
@@ -321,15 +322,10 @@ class Make {
 // The nearest other monster awake that a monster's helping move reaches
 // and that lacks what it gives, or nil.
 fun mate(game, actor, move) {
-  var best = nil;
-  for other in game->foes() {
-    if other == actor or other.asleep or other->under(move.gives) { continue; }
-    if move.hurt and other.hp >= other.maxHp { continue; }
-    var steps = rl.steps(actor.x, actor.y, other.x, other.y);
-    if steps > move.reach or not senses.inSight(game, actor.x, actor.y, other.x, other.y) { continue; }
-    if best == nil or steps < rl.steps(actor.x, actor.y, best.x, best.y) { best = other; }
-  }
-  return best;
+  return level.closest(actor, game->foes(), move.reach, fun(other) {
+    if other == actor or other.asleep or other->under(move.gives) or (move.hurt and other.hp >= other.maxHp) { return false; }
+    return senses.inSight(game, actor.x, actor.y, other.x, other.y);
+  });
 }
 
 // A move to make now at an enemy in sight, or nil (see tactics.attack).

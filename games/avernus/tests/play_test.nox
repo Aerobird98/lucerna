@@ -12,9 +12,10 @@ import core.monsters;
 import core.actions;
 import core.moves;
 import core.bolts;
-import rl;
 import core.rules;
 import core.texts;
+import tests.scene;
+import rl;
 
 // Plays a game unwatched for so many frames, or to its end.
 fun played(game, frames) {
@@ -136,12 +137,10 @@ fun testWaterPutsOutFireAndKeepsItOff() {
 }
 
 fun testLightningRunsThroughWater() {
-  var game = play.unwatched(3, nil);
+  var game = scene.alone(3);
   var hero = game.hero;
   for dx in range(4) { game.level->setTile(hero.x + dx, hero.y, level.WATER); }
-  var monster = game.monsters[0];
-  monster.x = hero.x + 3;
-  monster.y = hero.y;
+  var monster = scene.put(game, "goblin", hero.x + 3, hero.y);
   monster.hp = 100;
   hero.hp = 100;
   terrain.discharge(game, nil, hero.x, hero.y, 0);
@@ -163,14 +162,13 @@ fun testLightningSetsOffSwampGas() {
 fun eel(game, breed) {
   var hero = game.hero;
   game.level->setTile(hero.x + 1, hero.y, level.DEEP);
-  var eel = monsters.Monster(monsters.BREEDS[breed], hero.x + 1, hero.y);
+  var eel = scene.put(game, breed, hero.x + 1, hero.y);
   eel.submerged = true;
-  game->add(eel);
   return eel;
 }
 
 fun testAnEelUnderWaterIsNotSeenNorReached() {
-  var game = play.unwatched(3, nil);
+  var game = scene.alone(3);
   var hero = game.hero;
   var under = eel(game, "eel");
   assert(not senses.sees(game, under), "seen under the water");
@@ -182,7 +180,7 @@ fun testAnEelUnderWaterIsNotSeenNorReached() {
 }
 
 fun testLightningDoesNoHarmToAnElectricEel() {
-  var game = play.unwatched(3, nil);
+  var game = scene.alone(2);
   var under = eel(game, "electriceel");
   terrain.discharge(game, nil, under.x, under.y, 0);
   assert(under.hp == under.maxHp, "hp %(under.hp)");
@@ -211,9 +209,8 @@ fun testWhatComesOutOfAChestLiesBesideTheHero() {
     var game = play.unwatched(seed, nil);
     var hero = game.hero;
     var map = game.level;
-    game.monsters = [];
-    game.items = [];
-    for at in level.around(hero.x, hero.y, 1) { map->setTile(at[0], at[1], level.FLOOR); }
+    scene.clear(game);
+    scene.ground(game, 1);
     // The hero is the first cell looked at from there.
     map->setTile(hero.x + 1, hero.y + 1, level.CHEST);
     game->open(hero, hero.x + 1, hero.y + 1);
@@ -252,13 +249,11 @@ fun testFireMakesSporesFlareUp() {
 fun bat(game) {
   var hero = game.hero;
   game.level->setTile(hero.x + 1, hero.y, level.CHASM);
-  var bat = monsters.Monster(monsters.BREEDS.bat, hero.x + 1, hero.y);
-  game->add(bat);
-  return bat;
+  return scene.put(game, "bat", hero.x + 1, hero.y);
 }
 
 fun testWhatABreedIsBornWithLastsTillPutOut() {
-  var game = play.unwatched(3, nil);
+  var game = scene.alone(2);
   var flier = bat(game);
   for i in range(100) { stats.tick(game, flier); }
   assert(flier->floats(), "the bat came down by itself");
@@ -268,9 +263,8 @@ fun testWhatABreedIsBornWithLastsTillPutOut() {
 }
 
 fun testTheWeightedAreNotHurled() {
-  var game = play.unwatched(3, nil);
+  var game = scene.alone(3);
   var hero = game.hero;
-  for dx in range(-3, 1) { game.level->setTile(hero.x + dx, hero.y, level.FLOOR); }
   stats.afflict(hero, "weighted", 10);
   var x = hero.x;
   game->drag(hero, [x = hero.x + 1, y = hero.y], false, 3);
@@ -293,7 +287,7 @@ fun gap(game) {
 }
 
 fun testThePilotFloatsOnlyWhereItGetsAcross() {
-  var game = play.unwatched(3, nil);
+  var game = scene.alone(1);
   var hero = game.hero;
   var map = gap(game);
   stats.afflict(hero, "floating", 3);
@@ -318,12 +312,11 @@ fun testThePilotFloatsOnlyWhereItGetsAcross() {
   hero.x = 8;
   assert(out(1) == "message.float.short", "it would go on");
   // A blow at one that is there is no step out.
-  var eel = monsters.Monster(monsters.BREEDS.eel, 9, hero.y);
-  game.monsters->push(eel);
+  var eel = scene.put(game, "eel", 9, hero.y);
   var blow = actions.Walk(1, 0);
   blow.careful = true;
   assert(blow->perform(game, hero).instead is actions.Attack, "it would not strike an eel over the water");
-  game.monsters->pop();
+  eel.hp = 0;
   stats.cure(hero, "floating");
   stats.afflict(hero, "floating", 4);
   assert(out(1) == nil, "it would stop");
@@ -448,28 +441,24 @@ fun testTheHeroObeysOnlyWhatFits() {
 // The frightened cannot bring themselves to strike, and one of deep water
 // goes under it, out of reach.
 fun testTheFrightenedFlinchAndAnEelGoesUnder() {
-  var game = play.unwatched(3, nil);
+  var game = scene.alone(2);
   var hero = game.hero;
-  var rat = monsters.Monster(monsters.BREEDS.rat, hero.x + 1, hero.y);
-  game.monsters = [rat];
+  var rat = scene.put(game, "rat", hero.x + 1, hero.y);
   stats.afflict(hero, "frightened", 5);
   assert(actions.Attack(rat)->perform(game, hero).ok and rat.hp == rat.maxHp and game.log.lines[-1].line.key->find("message.flinch") == 0, "the frightened strikes");
+  scene.clear(game);
   game.level->setTile(rat.x, rat.y, level.DEEP);
-  var eel = monsters.Monster(monsters.BREEDS.eel, rat.x, rat.y);
-  game.monsters = [eel];
+  var eel = scene.put(game, "eel", rat.x, rat.y);
   assert(actions.Dive()->perform(game, eel).ok and eel.submerged, "the eel stays up");
 }
 
 // A monster sees another as it sees any cell: with its eyes open and
 // nothing between them.
 fun testAMonsterSeesAnotherWithItsOwnEyes() {
-  var game = play.unwatched(3, nil);
+  var game = scene.alone(3);
   var hero = game.hero;
-  for at in level.around(hero.x, hero.y, 3) { game.level->setTile(at[0], at[1], level.FLOOR); }
-  var goblin = monsters.Monster(monsters.BREEDS.goblin, hero.x - 1, hero.y + 1);
-  var rat = monsters.Monster(monsters.BREEDS.rat, hero.x + 1, hero.y + 1);
-  game.monsters = [goblin, rat];
-  game->look();
+  var goblin = scene.put(game, "goblin", hero.x - 1, hero.y + 1);
+  var rat = scene.put(game, "rat", hero.x + 1, hero.y + 1);
   assert(senses.beholds(game, goblin, rat), "the goblin does not see the rat");
   goblin.asleep = true;
   assert(not senses.beholds(game, goblin, rat), "the goblin sees asleep");
@@ -625,7 +614,7 @@ fun testWhatIsInUseStaysWithItsOwner() {
   game->outfit(hero, [["shortbow", 1], ["arrows", 8]]);
   var pack = clone(for item in hero.backpack { item.key });
   assert(hero.ranged != nil and hero.quiver != nil, "the bow is not ready");
-  var thief = monsters.Monster(monsters.BREEDS.thief, hero.x, hero.y);
+  var thief = monsters.born(game, monsters.BREEDS.thief, hero.x, hero.y);
   for n in range(100) {
     game->swim(hero, true);
     moves.steal(game, thief, hero);
@@ -642,9 +631,7 @@ fun testWhoComesToAThingTakesIt() {
   var game = play.unwatched(3, nil);
   var hero = game.hero;
   var map = game.level;
-  for monster in game.monsters { monster.hp = 0; }
-  game.monsters = [];
-  game.items = [];
+  scene.clear(game);
   hero.x = 5;
   hero.y = 5;
   for x in range(5, 10) { map->setTile(x, 5, level.FLOOR); }
@@ -669,7 +656,7 @@ fun testWhoComesToAThingTakesIt() {
   for depth in range(2, 6) {
     var before = #game.log.lines;
     game->enter(depth);
-    var said = for line in game.log.lines[before:] { line.line.key };
+    var said = scene.said(game)[before:];
     assert(game->itemAt(hero.x, hero.y) == nil, "what lies where the hero sets out is left at depth %(depth)");
     var picked = for i, key in said { if key->find("message.pickUp") == 0 { i } };
     assert(#picked == 0 or picked[0] > said->find("message.game.descend"), "it is said before the way down: %(said)");
@@ -737,10 +724,9 @@ fun testAThingOfImmunityNamesItsBreed() {
 // Who is off its guard (asleep, not aware of an enemy, paralysed) is
 // always hit, and several times as hard; who is on it, as ever.
 fun testABlowOnOneOffItsGuard() {
-  var game = play.unwatched(5, nil);
+  var game = scene.alone(2);
   var hero = game.hero;
-  var troll = monsters.Monster(monsters.BREEDS.troll, hero.x + 1, hero.y);
-  troll.pack = [troll];
+  var troll = scene.put(game, "troll", hero.x + 1, hero.y);
   var how = [accuracy = 0, damage = [2, 2], sure = false, wait = 0];
   var after = fun(ready) {
     troll.hp = troll.maxHp;
@@ -765,15 +751,10 @@ fun testABlowOnOneOffItsGuard() {
 // What is thrown is heard where it lands: a monster that hunts no one goes
 // there, one asleep sleeps on.
 fun testAThrownThingIsHeard() {
-  var game = play.unwatched(5, nil);
+  var game = scene.alone(4);
   var hero = game.hero;
-  for at in level.around(hero.x, hero.y, 4) { game.level->setTile(at[0], at[1], level.FLOOR); }
-  var asleep = monsters.Monster(monsters.BREEDS.goblin, hero.x + 3, hero.y + 2);
-  var awake = monsters.Monster(monsters.BREEDS.goblin, hero.x + 3, hero.y - 2);
-  asleep.pack = [asleep];
-  asleep.asleep = true;
-  awake.pack = [awake];
-  game.monsters = [asleep, awake];
+  var asleep = scene.put(game, "goblin", hero.x + 3, hero.y + 2, true);
+  var awake = scene.put(game, "goblin", hero.x + 3, hero.y - 2);
   var knife = items.Item("knives");
   hero.backpack = [knife];
   game->throw(hero, knife, hero.x + 3, hero.y);
@@ -785,14 +766,12 @@ fun testAThrownThingIsHeard() {
 // Whatever flies says from which cell it does: a throw and a shot from whoever
 // lets it go, a bolt from its caster and then from the last it struck.
 fun testWhatFliesSaysFromWhere() {
-  var game = play.unwatched(5, nil);
+  var game = scene.alone(4);
   var hero = game.hero;
-  for at in level.around(hero.x, hero.y, 4) { game.level->setTile(at[0], at[1], level.FLOOR); }
-  var near = monsters.Monster(monsters.BREEDS.goblin, hero.x + 2, hero.y);
-  var far = monsters.Monster(monsters.BREEDS.goblin, hero.x + 2, hero.y + 2);
+  var near = scene.put(game, "goblin", hero.x + 2, hero.y);
+  var far = scene.put(game, "goblin", hero.x + 2, hero.y + 2);
   near.hp = 1000;
   far.hp = 1000;
-  game.monsters = [near, far];
   var knife = items.Item("knives");
   hero.quiver = items.Item("arrows");
   hero.backpack = [knife, hero.quiver];
@@ -829,7 +808,7 @@ fun testWhatConditionsEnd() {
 // One of deep water goes under it again once nobody is near to bite, and
 // the frightened cannot bring themselves to strike.
 fun testAnEelDivesAndTheFrightenedFlinch() {
-  var game = play.unwatched(3, nil);
+  var game = scene.alone(2);
   var up = eel(game, "eel");
   up.submerged = false;
   actions.Dive()->perform(game, up);
@@ -843,12 +822,10 @@ fun testAnEelDivesAndTheFrightenedFlinch() {
 
 // A monster learns a move from another as the hero does: by seeing it made.
 fun testAMonsterSeesAnother() {
-  var game = play.unwatched(3, nil);
+  var game = scene.alone(3);
   var one = eel(game, "eel");
   one.submerged = false;
-  var other = monsters.Monster(monsters.BREEDS.rat, one.x + 1, one.y);
-  game.level->setTile(other.x, other.y, level.FLOOR);
-  game->add(other);
+  var other = scene.put(game, "rat", one.x + 1, one.y);
   assert(senses.beholds(game, other, one), "one beside it is not seen");
   other.asleep = true;
   assert(not senses.beholds(game, other, one), "seen in its sleep");

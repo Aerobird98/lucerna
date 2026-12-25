@@ -45,16 +45,9 @@ fun bursts(game, actor, bolt, at, wait) {
 fun leaps(game, actor, bolt, struck, wait) {
   var from = struck[-1];
   for link in range(bolt.chains) {
-    var next = nil;
-    var least = rules.combat.leap + 1;
-    for other in game.heroes .. game.monsters {
-      if not other->alive() or other == actor or other in struck { continue; }
-      var gap = rl.steps(from.x, from.y, other.x, other.y);
-      if gap < least and senses.inSight(game, from.x, from.y, other.x, other.y) {
-        least = gap;
-        next = other;
-      }
-    }
+    var next = level.closest(from, game.heroes .. game.monsters, rules.combat.leap, fun(other) {
+      return other->alive() and other != actor and not (other in struck) and senses.inSight(game, from.x, from.y, other.x, other.y);
+    });
     if next == nil { break; }
     var leap = rl.line(from.x, from.y, next.x, next.y);
     if game.seen->get(next.x, next.y) == 1 or game.seen->get(from.x, from.y) == 1 {

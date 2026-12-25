@@ -8,7 +8,7 @@ A folder is a layer (see below the table).
 - `outputs/` is what shows, sounds and keeps it.
 - `inputs/` is what a press is for.
 - `play/` is what plays a game through its session.
-- `tests/` holds the tests and what they go by.
+- `tests/` holds the tests and what they go by; they build their scenes of `scene.nox`.
 
 | File | What is in it |
 | --- | --- |
