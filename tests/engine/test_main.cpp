@@ -1361,12 +1361,13 @@ static void testVoxels(const fs::path &folder) {
     scene.changes++;
     scene.marks.push_back({2, 3, *Color::parse("#00ff00")});
     CHECK(painter.paint(scene, 160, 80, 1, 0));
-    // A memory is grey, whatever the light; a thing in no light is black.
+    // A memory is dim with a hint of its hue, whatever the light; a thing in no light is black.
     scene.marks.clear();
     scene.things[0].look = Look::kMemory;
     scene.changes++;
     CHECK(painter.paint(scene, 160, 80, 1, 0) && painted().count(0xffc86432) == 0);
     std::map<std::uint32_t, int> memory = painted();
+    for (const auto &[color, count] : memory) CHECK(((color >> 16) & 255) < 100 && ((color >> 16) & 255) > (color & 255));
     CHECK(!painter.paint(scene, 160, 80, 1, 1));  // And it stands still.
     scene.lightWidth = scene.lightHeight = 6;
     scene.light.assign(36, {0, 0, 0});

@@ -9,6 +9,7 @@ What changed in Avernus after 0.199.0 is in [its own changelog](games/avernus/CH
 
 - `voxel.put` and `voxel.stain` take a `turn` from 4 to 7, which lays the model as in a mirror.
 - `f->changed(before)` lists the cells of a field that no longer hold what they did.
+- What is remembered in the voxel view keeps a third of its hue, so that grass, water and stone are told apart there.
 
 ## 0.213.0 (2026-12-25)
 
