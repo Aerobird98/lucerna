@@ -17,7 +17,8 @@ What the name of a tile does not tell is a word in its table `TILES`.
 - a chair alone looks at the table beside it, a chest and a statue at the open ground (`faces`);
 - water with nothing deep near it is a puddle, with the floor to be seen through it;
 - a wall shows its faces where the ground beside it is open;
-- a wall before open ground is cut low, so that it hides nobody, and so is a door with someone behind it;
+- a wall before open ground is cut low, so that it hides nobody, and so is the rock behind it;
+- a door is cut low with its wall, and with someone behind it;
 - rock goes down into a chasm under all that is beside it;
 - a cobweb hangs from the walls behind it;
 - lichen and moss grow on a wall near deep water or grass, and a few bricks lie at the foot of a dry one;

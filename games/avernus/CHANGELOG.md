@@ -7,6 +7,7 @@ What changed up to 0.199.0 is in [Lucerna's changelog](../../CHANGELOG.md).
 ## 0.218.0 (2026-12-25)
 
 - In the voxel view a wall cut low is still one of stones, where it looked like a road.
+- In the voxel view the rock behind walls cut low is as low, where it stood like towers at the side of a cave.
 - In the voxel view the sides of a chasm are rock that goes down into a haze, where it looked like black water.
 - In the voxel view what someone holds no longer covers the face, and is no longer behind the back.
 - In the voxel view drops fall into few puddles, and no longer into the middle of each.

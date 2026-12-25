@@ -209,6 +209,20 @@ fun testWhatHidesIsCutLow() {
   assert(turn(place, 2, 0, "tiles/lowdoor") == 0 and turn(place, 2, 0, "tiles/door") == nil);
 }
 
+// What stands behind walls that are cut low is no higher, but the corner at the
+// end of one that is not stays as high as that.
+fun testNoTowerStandsBehindALowWall() {
+  var place = drawn([
+    "####  ",
+    "#..## ",
+    "##..##",
+    " ##..#",
+    "  ####"
+  ]);
+  assert(turn(place, 3, 1, "tiles/lowwall-two1") != nil and turn(place, 4, 1, "tiles/lowwall-none1") != nil and turn(place, 5, 2, "tiles/lowwall-none1") != nil);
+  assert(turn(place, 3, 0, "tiles/wall-none1") != nil and turn(place, 0, 0, "tiles/wall-none1") != nil);
+}
+
 // Grass is trodden down, or burns down, and then bears no flowers.
 fun testGrassIsTroddenDown() {
   var rows = for y in range(12) { "\"\"\"\"\"\"\"\"\"\"\"\"" };
