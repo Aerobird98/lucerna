@@ -52,13 +52,8 @@ def PLACES = [
 ];
 def FADE = 1;  // Seconds what is heard takes to become otherwise.
 
-// The tune of the dungeon down to a depth, for who wants music there.
+// The tune of the dungeon down to a depth.
 def UNDER = [[3, "upper"], [6, "middle"], [99, "lower"]];
-// Where music plays: the player's choice, "screens" as the game comes.
-def MUSIC = ["screens", "everywhere"];
-var musical = "screens";
-fun tunes() { return musical; }
-fun setTunes(where) { musical = if where in MUSIC { where } else { "screens" }; }
 
 // How many times as high the last level sounds as the first: a pure fifth
 // lower, a semitone a level, and as much slower.
@@ -110,7 +105,7 @@ fun around(world) {
   if near.fire != nil { mix.fire = 1 - near.fire / heard.fire; }
   if near.water != nil { mix.water = math.max(mix.water or 0, 1 - near.water / heard.water); }
   if hero.hp > 0 and hero.hp <= hero.maxHp * heard.heart { mix.heart = 1; }
-  if musical == "everywhere" { mix[within(UNDER, place.depth)] = 1; }
+  mix[within(UNDER, place.depth)] = 1;
   return mix;
 }
 
@@ -154,4 +149,4 @@ fun hear(name, about) {
   sound.play("sounds/%(one[0]).wav", one[1], one[2]);
 }
 
-return [surround = surround, around = around, heard = heard, hear = hear, SOUNDS = SOUNDS, PLACES = PLACES, MUSIC = MUSIC, tunes = tunes, setTunes = setTunes, LOUD = LOUD, quieter = quieter, volumes = volumes, setVolumes = setVolumes];
+return [surround = surround, around = around, heard = heard, hear = hear, SOUNDS = SOUNDS, PLACES = PLACES, LOUD = LOUD, quieter = quieter, volumes = volumes, setVolumes = setVolumes];

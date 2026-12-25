@@ -54,7 +54,8 @@ fun testWhatIsNearIsHeard() {
   var facts = one.facts;
   facts.near = [fire = nil, water = nil];
   var before = sounds.around(one);
-  assert("%(before)" == "%(sounds.PLACES[facts.place.mood])", "a place is not heard as it is");
+  for loop, share in sounds.PLACES[facts.place.mood] { assert(before[loop] == share, "a place is not heard as it is"); }
+  assert(before.fire == nil and before.heart == nil, "what is not near is heard");
   facts.near = [fire = 2, water = 0];
   facts.self.hp = 1;
   var after = sounds.around(one);
@@ -63,14 +64,9 @@ fun testWhatIsNearIsHeard() {
   assert(sounds.around(one).heart == nil, "the heart of the dead beats");
 }
 
-fun testMusicPlaysWhereItIsWanted() {
+fun testTheDeepHasMusicOfItsOwn() {
   var one = world(play.unwatched(3, nil));
-  var before = sounds.tunes();
-  sounds.setTunes("screens");
-  assert(sounds.around(one).upper == nil, "music plays in the dungeon unasked");
-  sounds.setTunes("everywhere");
   assert(sounds.around(one).upper == 1, "no music plays in the dungeon");
-  one.facts.place.depth = 8;
+  one.facts.place.depth = one.facts.place.depths;
   assert(sounds.around(one).lower == 1 and sounds.around(one).upper == nil, "every depth has the same music");
-  sounds.setTunes(before);
 }

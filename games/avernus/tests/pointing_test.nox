@@ -90,7 +90,6 @@ fun testABadlyHurtHeroFightsOnByHandOnly() {
 fun testEverySoundIsMadeQuieter() {
   table();
   var before = clone(sounds.volumes());
-  var tunes = sounds.tunes();
   screens.show([mode = "sound"]);
   screens.draw(0, nil);
   screens.key("a");
@@ -98,12 +97,8 @@ fun testEverySoundIsMadeQuieter() {
   var changed = false;
   for group, percent in sounds.volumes() { if percent != before[group] { changed = true; } }
   assert(changed, "a line of the sounds does nothing");
-  screens.key("abcdefgh"[#before]);
-  assert(sounds.tunes() != tunes, "the last line does not say where music plays");
   sounds.setVolumes(before);
-  sounds.setTunes(tunes);
   settings.set("volume", nil);
-  settings.set("music", nil);
   screens.hover(3, 3);
   screens.hover(nil, nil);
 }

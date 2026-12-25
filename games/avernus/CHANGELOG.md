@@ -11,6 +11,7 @@ What changed up to 0.199.0 is in [Lucerna's changelog](../../CHANGELOG.md).
 - All sounds a semitone lower and slower with each level down, so the last level is a pure fifth under the first.
 - What a small creature does sounds higher, and what a big one does lower.
 - All the music is one theme: in major for who escapes, turned about for who dies, and in a darker mode the deeper the dungeon.
+- Music plays in the dungeon too, quietly, so the menu no longer asks where it should.
 - Blows, doors and what breaks are bright enough for the speaker of a phone, and no sound is lost beside another.
 - What several do at one time is heard once.
 

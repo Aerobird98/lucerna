@@ -374,16 +374,11 @@ def SCREENS = [
   // How loud: a line chosen is a step quieter, and after off, full again.
   sound = [back = "pause", key = fun(name) {
     var i = widgets.picked(name);
-    if i == nil { return; }
-    var groups = for group, percent in sounds.LOUD { group };
-    if i < #groups {
-      sounds.quieter(groups[i]);
-      settings.set("volume", sounds.volumes());
-    } else if i == #groups {
-      sounds.setTunes(sounds.MUSIC[(sounds.MUSIC->find(sounds.tunes()) + 1) % #sounds.MUSIC]);
-      settings.set("music", sounds.tunes());
-    }
-  }, draw = fun(at) { ui.sound(menu, at.middle - 14, 28, sounds.volumes(), sounds.tunes()); }],
+    var groups = sounds.LOUD->keys();
+    if i == nil or i >= #groups { return; }
+    sounds.quieter(groups[i]);
+    settings.set("volume", sounds.volumes());
+  }, draw = fun(at) { ui.sound(menu, at.middle - 12, 24, sounds.volumes()); }],
   sheet = [key = fun(name) {
     // A monster's has a line that fights it, while it is there to fight.
     if name == "f" and type(menu.who) == "number" {
