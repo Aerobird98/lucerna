@@ -4,6 +4,10 @@ What changed in Avernus in each version of Lucerna, newest first.
 The game has the engine's version ([CONTRIBUTING.md](../../CONTRIBUTING.md#version-numbers)).
 What changed up to 0.199.0 is in [Lucerna's changelog](../../CHANGELOG.md).
 
+## 0.232.0 (2026-12-26)
+
+- The level behind the title always shows in glyphs, whichever view the game is played in.
+
 ## 0.231.0 (2026-12-26)
 
 - Caves are cut in beds of brown rock, each a step back over the one under it, and so are the sides of every chasm.

@@ -10,6 +10,7 @@ import screen;
 import outputs.layout;
 import outputs.widgets;
 import outputs.saver;
+import outputs.settings;
 import outputs.side;
 import outputs.ui;
 import core.stats;
@@ -191,6 +192,22 @@ fun everyScreen() {
 }
 
 fun testEveryScreenFitsEveryGrid() { everyScreen(); }
+
+// Behind the title the level shows in the signs of the font, whichever view the
+// game is played in.
+fun testTheTitleShowsInSignsInEitherView() {
+  grid = [80, 34];
+  arrange("keys", true);
+  begun(table(), true);
+  var shown = [];
+  for view in ["tiles", "voxels"] {
+    settings.set("view", view);
+    screens.draw(0, nil);
+    shown->push((for y in range(grid[1]) { (for x in range(grid[0]) { screen.get(x, y) or " " })->join() })->join("\n"));
+  }
+  settings.set("view", nil);
+  assert(looks.tile("wall")[0] in shown[0] and shown[0] == shown[1], "in tiles\n%(shown[0])\nand in voxels\n%(shown[1])");
+}
 
 // A press while the hero goes by itself stops it and does no more: the
 // key of the autopilot does not set it going again.
