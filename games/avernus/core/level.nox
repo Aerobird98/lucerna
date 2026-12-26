@@ -180,13 +180,17 @@ texts.dress(HERBS, "herb");
 fun stalkOf(tile) { return if tile != nil and TILES[tile].herb != nil and TILES[tile].herb.stalk == tile { TILES[tile].herb } else { nil }; }
 fun podOf(tile) { return if tile != nil and TILES[tile].herb != nil and TILES[tile].herb.pod == tile { TILES[tile].herb } else { nil }; }
 
-// What lies on bare floor only to be seen (Level.marks), over the floor's
-// own look. It is in no one's way and no rule asks about it. A new one is
-// a line here, its name in texts.nox and its look in looks.nox.
+// What is there only to be seen (Level.marks): the tiles it is `on`, and shows
+// in place of. It lies on bare floor, or is what a rock has become that stands
+// free (a secret door looks like one). No rule asks about it. A new one is a
+// line here, its name in texts.nox and its look in looks.nox.
 def DECOR = [
-  scorch = [key = "scorch"],
-  bones = [key = "bones"],
-  rubble = [key = "rubble"]
+  scorch = [key = "scorch", on = [FLOOR]],
+  bones = [key = "bones", on = [FLOOR]],
+  rubble = [key = "rubble", on = [FLOOR]],
+  dripstone = [key = "dripstone", on = [WALL, SECRET_DOOR]],
+  boulder = [key = "boulder", on = [WALL, SECRET_DOOR]],
+  torchstone = [key = "torchstone", on = [TORCH]]
 ];
 texts.dress(DECOR, "decor");
 
@@ -306,8 +310,8 @@ class Level {
   var gas = [=];      // By cell (see index): [kind, volume].
   var fire = [=];     // By cell index: turns left to burn.
   var vents = [];     // [x, y] of every vent.
-  var marks = [=];    // By cell index: what lies on the floor there only to
-                      // be seen (a key of DECOR), and
+  var marks = [=];    // By cell index: what is there only to be seen (a key
+                      // of DECOR), and
   var stains = [=];   // where blood was shed: [whether the hero's, the
                       // hero's turn it was shed in].
   var worts = [];     // [x, y, turns] of every stalk of a herb: how long its next
@@ -317,10 +321,9 @@ class Level {
                       // one in the chest that stands there.
   var caches = [];    // [x, y] where a room drawn by hand keeps a thing.
   var mood;           // What the level is like: a key of architect.MOODS.
-  var quarters = [];  // How it is cut up: [x, width, style] side by side
-                      // (none in a level that is one cave), and
-  var quarter;        // in which of them a cell is: its place there plus 1,
-                      // or 0.
+  var quarters = [];  // The style of each part it is cut into (a key of
+                      // architect.STYLES), and
+  var quarter;        // in which of them a cell is: its place there.
   var machines = [];  // What machines.nox built here: [name, gate, size].
   var claimed;        // The cells of a machine that keeps its place to
                       // itself: its place in machines plus 1, or 0.
@@ -346,7 +349,6 @@ class Level {
     self.claimed = rl.field(width, height, 0);
     self.inRoom = rl.field(width, height, 0);
     self.dark = rl.field(width, height, 0);
-    self.quarter = rl.field(width, height, 0);
   }
 
   // The index a cell is kept by in what only some cells have (gas, fire,
@@ -368,21 +370,16 @@ class Level {
     }
   }
 
-  // The style a cell is built in (a key of architect.STYLES), nil in a level that
-  // is one cave.
-  fun styleAt(self, x, y) {
-    var quarter = self.quarter->get(x, y);
-    return if quarter == 0 { nil } else { self.quarters[quarter - 1][2] };
-  }
+  // The style a cell is built in (a key of architect.STYLES).
+  fun styleAt(self, x, y) { return self.quarters[self.quarter->get(x, y)]; }
 
   fun tile(self, x, y) { return self.tiles->get(x, y); }
 
-  // What lies on a cell only to be seen (an entry of DECOR), or nil: it
-  // shows on bare floor.
+  // What is on a cell only to be seen (an entry of DECOR), or nil: it shows
+  // for as long as a tile is there that it is on.
   fun mark(self, x, y) {
-    if self.tiles->get(x, y) != FLOOR { return nil; }
-    var key = self.marks[self->index(x, y)];
-    return if key == nil { nil } else { DECOR[key] };
+    var decor = DECOR[self.marks[self->index(x, y)]];
+    return if decor != nil and self.tiles->get(x, y) in decor.on { decor } else { nil };
   }
   // Blood on a cell: it stays where one walks dry with nothing under
   // the feet but the floor's own colour.
@@ -555,7 +552,7 @@ class Level {
 return [
   SIDES = SIDES, STEPS = STEPS, inside = inside, middle = middle, within = within, priced = priced, hollow = hollow, around = around, reach = reach, nearest = nearest, closest = closest,
   WALL = WALL, FLOOR = FLOOR, DOOR = DOOR, OPEN_DOOR = OPEN_DOOR, STAIRS = STAIRS, SECRET_DOOR = SECRET_DOOR,
-  BRIDGE = BRIDGE, STONES = STONES, WEB = WEB, CHAIR = CHAIR, BLOODWORT = BLOODWORT, GILLWORT = GILLWORT, FLOATCAP = FLOATCAP, PUFFBALL = PUFFBALL, HEMLOCK = HEMLOCK, SHADEWORT = SHADEWORT, GLOWCAP = GLOWCAP, NETTLE = NETTLE, SLEEPCAP = SLEEPCAP, SWIFTROOT = SWIFTROOT, LEADROOT = LEADROOT,
+  BRIDGE = BRIDGE, STONES = STONES, WEB = WEB, CHAIR = CHAIR, BLOODWORT = BLOODWORT, GILLWORT = GILLWORT, FLOATCAP = FLOATCAP, PUFFBALL = PUFFBALL, PUFFPODS = PUFFPODS, HEMLOCK = HEMLOCK, SHADEWORT = SHADEWORT, GLOWCAP = GLOWCAP, NETTLE = NETTLE, SLEEPCAP = SLEEPCAP, SWIFTROOT = SWIFTROOT, LEADROOT = LEADROOT,
   TORCH = TORCH, FUNGUS = FUNGUS, GRASS = GRASS, VENT = VENT, LOCKED = LOCKED, ALTAR = ALTAR, CAGE = CAGE, BARRICADE = BARRICADE, WATER = WATER, DEEP = DEEP, CHASM = CHASM, SHRUB = SHRUB, TRAP = TRAP, BARREL = BARREL, BROKEN = BROKEN, CHEST = CHEST, LOCKED_CHEST = LOCKED_CHEST, OPEN_CHEST = OPEN_CHEST, STATUE = STATUE, TABLE = TABLE,
   solid = solid, opaque = opaque, blocked = blocked, takes = takes, keeps = keeps, DECOR = DECOR, TILES = TILES, SHUNNED = SHUNNED, HERBS = HERBS, stalkOf = stalkOf, podOf = podOf, Level = Level
 ];

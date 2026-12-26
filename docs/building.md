@@ -46,6 +46,9 @@ Allow installing from that source when asked.
 A phone installs a build over the one it has only if both have the same key and the version is not older.
 The saves stay then; uninstalling the app deletes them.
 Gradle signs with the key in the file `LUCERNA_KEYSTORE` names, opened with `LUCERNA_KEYSTORE_PASSWORD`; without them it takes the debug key of the computer.
+
+What is built without the key is a trial: an app of its own (`.trial` ends its id, "Trial" begins its name).
+A phone holds it beside the released one, whose saves it leaves alone.
 CI has the key from two secrets of the repository, and uses it only for what master and tags release:
 
 | Secret | What it holds |

@@ -16,7 +16,7 @@ STONE = "slate"
 ROCK = "slate"  # what is deep under the floor
 EARTH = "gold"  # a band of earth between the paving and the rock
 WALLS = {"halls": "crypt", "crypt": "tomb", "cave": "cave", "ruin": "old"}  # the family of each style's walls
-SURFACES = (ROCK, *WALLS.values(), *sum(PAVING.values(), []), "grave", *TURF)  # stone, and the turf over it
+SURFACES = (ROCK, *WALLS.values(), "sinter", *sum(PAVING.values(), []), "grave", *TURF)  # stone, and the turf over it
 SIDES = {"+x": lambda x, y: N - 1 - x, "-x": lambda x, y: x, "+y": lambda x, y: N - 1 - y, "-y": lambda x, y: y}
 
 
@@ -397,6 +397,133 @@ def sill(t, ctx, k):
         joint = u == start or d == 5
         tone = 1.2 if joint else 2.5 + 0.5 * h(start, t.seed, 41) + 0.4 * (d == 4)
         t.put(*PLACE[k](u, d), G - 1 + z * (not joint), tone, fam, 0.15)
+
+
+# ---- what has grown in a cave. A drop leaves stone where it falls, in growths that lie on one another as the beds of the rock do,
+# the last of them the palest. How the drops come tells the shape: seldom, and it is a candle, as wide all the way down; often, a cone;
+# from many places at once, a dome; from high up, now more of them and now fewer, a pile of plates.
+
+# How wide each is so far under its tip, and how thick its growths are, at least and at most.
+SHAPES = {
+    "candle": (lambda d, wide, high: wide * math.sqrt(1 - max(0, 1 - d / wide / 1.6) ** 2), 4, 8),
+    "cone": (lambda d, wide, high: 1 + wide * math.tanh(0.35 * d / wide), 3, 6),
+    "dome": (lambda d, wide, high: wide * math.sqrt(1 - (1 - d / high) ** 2), 3, 5),
+    "plates": (lambda d, wide, high: min(1 + d, wide * (0.5 + 0.5 * d / high)), 5, 7),
+}
+# What stands on a cell: where each has grown, its shape, how wide and how high it is.
+GROWN = (
+    ((14, 14, "cone", 10, 28), (23, 22, "cone", 6, 10)),
+    ((12, 12, "candle", 3.9, 28), (20, 16, "candle", 3.5, 17), (12, 22, "candle", 3, 9)),
+    ((15, 15, "plates", 9.5, 27),),
+    ((15, 16, "dome", 12, 12), (12, 13, "cone", 6, 24), (20, 20, "candle", 3, 16)),
+    ((12, 13, "cone", 7.5, 25), (21, 11, "cone", 6, 17), (19, 21, "cone", 6.5, 13), (9, 23, "cone", 5, 7)),
+    ((20, 12, "plates", 7.5, 25), (11, 20, "plates", 6.5, 15)),
+    ((18, 13, "cone", 8, 20), (11, 18, "candle", 3.3, 26), (22, 23, "cone", 5, 8)),
+    ((16, 15, "dome", 10.5, 9), (17, 13, "candle", 4.2, 23), (9, 22, "cone", 5, 11)),
+    ((13, 14, "candle", 4.6, 21), (21, 12, "candle", 3.4, 28), (22, 21, "dome", 6.5, 6)),
+    ((11, 12, "cone", 7, 15), (20, 12, "cone", 6, 11), (13, 21, "cone", 6, 10), (22, 21, "cone", 7, 17)),
+    ((13, 13, "plates", 8, 21), (22, 21, "candle", 3.2, 14), (12, 24, "cone", 5, 7)),
+    ((16, 16, "cone", 13, 19), (18, 13, "candle", 3, 26)),
+)
+FLAT = ((15.5, 15.5, "dome", 11, 6),)  # low and broad: a torch stands on it
+
+
+def growths(seed, high, least, most):
+    """How far under the tip of a dripstone each of its growths begins, and its foot: the tip is rounded in two thin ones, and of the
+    others no two that follow are as thick."""
+    ends = [0, 2, 4]
+    while high - ends[-1] >= least + most:
+        thick = least + round((h(seed, len(ends), 5) + 0.5) * (most - least))
+        ends.append(ends[-1] + thick + (thick == ends[-1] - ends[-2]))
+    return [*ends, high]
+
+
+def lay(t, z, deep, above, high, own, fam):
+    """One level of what stands free, by how deep each place lies in it and in the one above it: what shows from above is light, its
+    brink the most, and its sides are lighter the higher they are."""
+    for at in map(tuple, np.argwhere(deep >= 0)):
+        tone = 2.2 + 1.2 * z / high + 0.45 * (deep[at] < 1.5) if above[at] < 0 else 1.2 + 1.5 * z / high + own
+        t.put(*at, G + z, tone, fam, 0)
+
+
+def drip(t, seed, x0, y0, shape, wide, high):
+    """One dripstone, from its tip down. No growth lies quite in the middle, or is quite round."""
+    width, least, most = SHAPES[shape]
+    ends, above = growths(seed, high, least, most), np.full((N, N), -1.0)
+    for i, (top, foot) in enumerate(zip(ends, ends[1:])):
+        own, strays = [h(seed, i, n) for n in range(4)], (0.5 if shape == "plates" else 0.26) * wide * (foot < high)
+        x, y = np.indices((N, N)) - np.reshape((x0 + strays * own[0], y0 + strays * own[1]), (2, 1, 1))
+        way = np.arctan2(y, x)
+        uneven = 1 + 0.07 * np.cos(2 * way - 6 * own[2]) + 0.06 * np.cos(3 * way + 12 * own[2])
+        for d in range(top, foot):
+            z, neck = high - 1 - d, (1, 1, 0.78, 0.66)[min(3, d - top)] if shape == "plates" else 1
+            deep = (width((top + 2 * foot) / 3, wide, high) * neck + 1.2 * (z < 2)) * uneven - np.hypot(x, y)
+            lay(t, z, deep, above, high, 0.6 * own[3] - 0.35 * (d == foot - 1), "sinter")
+            above = deep
+
+
+def dripstones(t, grown):
+    for i, one in enumerate(grown):
+        drip(t, 17 * t.seed + 5 * i, *one)
+    return t
+
+
+# What has come down where grass grows, for that needs light and a dripstone the dark: blocks of the walls' rock, each by where its
+# middle is, half as wide along x and along y, and how high.
+BOULDERS = (
+    ((18, 18, 10, 9, 12), (11, 12, 8, 8, 19)),
+    ((23, 18, 7, 10, 12), (9, 14, 6, 10, 18)),
+    ((12, 19, 9, 9, 10), (18, 12, 9, 8, 15)),
+    ((19, 12, 9, 8, 9), (13, 20, 9, 8, 17)),
+    ((13, 18, 10, 9, 11), (20, 13, 8, 8, 18)),
+    ((19, 20, 10, 8, 8), (14, 13, 11, 9, 13)),
+    ((9, 21, 7, 8, 11), (20, 11, 9, 8, 18)),
+    ((20, 13, 8, 10, 11), (12, 19, 9, 8, 16)),
+    ((14, 22, 11, 7, 10), (18, 11, 10, 8, 15)),
+)
+
+
+def block(t, seed, x0, y0, a, b, high):
+    """A block in the beds it was laid down in. A bed lies back from the one under it at some of its sides, and the last at one end by
+    more; corners are broken off, of the whole block and of each bed."""
+    r = lambda i, j: h(seed, i, j) + 0.5
+    broken = lambda i: [sides[p] // 2 + sides[q] // 2 - int(1.2 + 1.8 * r(40 + i, 2 * p + q)) for p in (0, 1) for q in (2, 3)]
+    x, y = np.indices((N, N))
+    sides, feet, beds = [x - x0 + a, x0 + a - x, y - y0 + b, y0 + b - y], [0, 5 + int(3 * r(1, 1))], []
+    if high > 13:
+        feet.append(feet[1] + 5 + int(3 * r(1, 2)))
+    whole = broken(9)
+    for i in range(len(feet)):
+        if i:
+            sides = [side - 2 * (r(20 + i, k) > 0.55) for k, side in enumerate(sides)]
+        if i == len(feet) - 1:
+            sides[2 * (b > a) + (r(30, 1) > 0.5)] -= 3 + int(3 * r(30, 2))
+        beds.append(np.minimum.reduce([*sides, *whole, *broken(i)]) + 0.5)
+    beds.append(np.full((N, N), -1))  # over it there is none
+    bed = lambda z: sum(z >= foot for foot in (*feet[1:], high))
+    for z in range(high):
+        lay(t, z, beds[bed(z)], beds[bed(z + 1)], N, 0.4 * h(seed, 5, bed(z)) - 0.35 * (z in feet[1:]), WALLS["cave"])
+
+
+def mossy(t, seed, x0, y0, far):
+    """Moss about a place, on whatever lies highest there, and down from its brink in strands, the longer the thicker it is."""
+    for x, y in np.ndindex(N, N):
+        thick, top = 1 - math.hypot(x - x0, y - y0) / far + 0.7 * patches(x, y, seed, 6), t.occ[x, y].nonzero()[0]
+        if thick < 0 or not len(top) or top[-1] < G + 4:
+            continue
+        tone = 2 + 0.5 * patches(x, y, seed + 1, 5)
+        for q in range(2 + int(9 * thick * (h(x // 2, y // 2, seed) + 0.7))):
+            if t.occ[x, y, top[-1] - q]:
+                t.put(x, y, top[-1] - q, tone - (0.2 + 0.07 * q) * (q > 0), "moss", 0)
+
+
+def boulders(t, blocks):
+    for i, one in enumerate(blocks):
+        block(t, 17 * t.seed + 3 * i, *one)
+    for i, (x0, y0, a, b, _) in enumerate(blocks):  # some on each, at its brink
+        way = 6.28 * h(t.seed, i, 61)
+        mossy(t, 9 * t.seed + i, x0 + 0.7 * a * math.cos(way), y0 + 0.7 * b * math.sin(way), 6.5 + 2 * i)
+    return t
 
 
 # ---- how old it is

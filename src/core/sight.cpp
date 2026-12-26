@@ -23,11 +23,12 @@ long long floorDiv(long long a, long long b) {
 
 class Shadowcast {
    public:
-    Shadowcast(const Field &opaque, Point from, int radius, Field &seen)
-        : opaque_(opaque), from_(from), radius_(radius), seen_(seen) {}
+    Shadowcast(const Field &opaque, Point from, int radius, const Field &brightness, double least, double darkvision,
+               Field &seen)
+        : opaque_(opaque), from_(from), radius_(radius), brightness_(brightness), least_(least), darkvision_(darkvision), seen_(seen) {}
 
     void run() {
-        reveal(from_.x, from_.y);
+        reveal(from_);
         for (quadrant_ = 0; quadrant_ < 4; quadrant_++) scan(1, {-1, 1}, {1, 1});
     }
 
@@ -49,10 +50,30 @@ class Shadowcast {
         Point p = cell(depth, column);
         return !opaque_.inside(p.x, p.y) || opaque_.at(p.x, p.y) != 0;
     }
-    void reveal(int x, int y) {
-        int dx = x - from_.x;
-        int dy = y - from_.y;
-        if (seen_.inside(x, y) && dx * dx + dy * dy <= radius_ * radius_ + radius_) seen_.at(x, y) = 1;
+    bool within(Point p, double radius) const {
+        double dx = p.x - from_.x;
+        double dy = p.y - from_.y;
+        return dx * dx + dy * dy <= radius * radius + radius;
+    }
+    bool lit(Point p) const { return brightness_.inside(p) && brightness_.at(p) >= least_; }
+    // A cell comes into view, and with it the walls that stand along it, as
+    // what one sees of a wall is its face; and where two of them meet, their
+    // corner. So there is no hole in a wall, however it slants.
+    void reveal(Point p) {
+        if (!within(p, radius_) || (!within(p, darkvision_) && !lit(p))) return;
+        seen_.at(p) = 1;
+        bool walls[4];
+        for (int i = 0; i < 4; i++) walls[i] = face(p, kNeighbours[i]);
+        for (int i = 0; i < 4; i++) {
+            if (walls[i] && walls[(i + 1) % 4]) face(p, kNeighbours[4 + i]);
+        }
+    }
+    // If it is a wall that is beside a cell, it is seen; gives whether it is.
+    bool face(Point p, Point side) {
+        Point beside{p.x + side.x, p.y + side.y};
+        if (!opaque_.inside(beside) || opaque_.at(beside) == 0) return false;
+        seen_.at(beside) = 1;
+        return true;
     }
 
     void scan(int depth, Slope start, Slope end) {
@@ -67,10 +88,7 @@ class Shadowcast {
             bool isWall = wall(depth, c);
             // Symmetric: the centre of the cell lies within the slopes.
             bool symmetric = column * start.den >= depth * start.num && column * end.den <= depth * end.num;
-            if (isWall || symmetric) {
-                Point p = cell(depth, c);
-                reveal(p.x, p.y);
-            }
+            if (!isWall && symmetric) reveal(cell(depth, c));
             Slope slope{2 * column - 1, 2LL * depth};
             if (havePrevious && previousWall && !isWall) start = slope;
             if (havePrevious && !previousWall && isWall) scan(depth + 1, start, slope);
@@ -83,6 +101,9 @@ class Shadowcast {
     const Field &opaque_;
     Point from_;
     int radius_;
+    const Field &brightness_;
+    double least_;
+    double darkvision_;
     Field &seen_;
     int quadrant_ = 0;
 };
@@ -90,24 +111,14 @@ class Shadowcast {
 }  // namespace
 
 Field fieldOfView(const Field &opaque, Point from, int radius) {
-    Field seen(opaque.width(), opaque.height(), 0);
-    if (!opaque.inside(from.x, from.y) || radius < 0) return seen;
-    Shadowcast(opaque, from, radius, seen).run();
-    return seen;
+    // To eyes that need no light, how bright it is does not matter.
+    return fieldOfView(opaque, from, radius, Field(0, 0), 0, radius);
 }
 
 Field fieldOfView(const Field &opaque, Point from, int radius, const Field &brightness, double least,
                   double darkvision) {
-    Field seen = fieldOfView(opaque, from, radius);
-    for (int y = 0; y < seen.height(); y++) {
-        for (int x = 0; x < seen.width(); x++) {
-            if (seen.at(x, y) == 0) continue;
-            double dx = x - from.x;
-            double dy = y - from.y;
-            bool lit = brightness.inside(x, y) && brightness.at(x, y) >= least;
-            if (!lit && dx * dx + dy * dy > darkvision * darkvision + darkvision) seen.at(x, y) = 0;
-        }
-    }
+    Field seen(opaque.width(), opaque.height(), 0);
+    if (opaque.inside(from) && radius >= 0) Shadowcast(opaque, from, radius, brightness, least, darkvision, seen).run();
     return seen;
 }
 

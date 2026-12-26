@@ -4,6 +4,28 @@ What changed in Avernus in each version of Lucerna, newest first.
 The game has the engine's version ([CONTRIBUTING.md](../../CONTRIBUTING.md#version-numbers)).
 What changed up to 0.199.0 is in [Lucerna's changelog](../../CHANGELOG.md).
 
+## 0.233.0 (2026-12-26)
+
+- The part of a level that is a cave is one winding cave, as a hollow level is, where it had square rooms and a maze of corridors.
+- Doors hang in the narrows of a cave, and where another part of the level begins.
+- The cave of a hollow level is wider, and bats and jackals are as likely there as in any cave.
+- Fewer packs of monsters live in any cave, as few as lived on a hollow level.
+- A slanting wall is seen whole at first sight, where single blocks of it stood apart; what ends in the dark goes on there.
+- The parts of a level meet anywhere, in borders that wind, where they stood side by side; doors lead from one to the next.
+- Rooms drawn by hand for a cave have ragged edges that the cave grows on to, on a hollow level as well; dripstones and a sinkhole are new.
+- In voxels a rock with ground on three sides in a cave is a dripstone, in the shapes real ones grow in: cones, candles, domes and piles of plates.
+- By the grass it is a mossy boulder instead, for grass wants light and dripstones grow in the dark; a look names both.
+- Three rooms are new in a crypt: a mourning chapel, an ossuary and a silent gallery.
+- Lakes, chasms and meadows have no straight shores.
+- Some machines belong to one part: goblin camps to halls, nests and vents to caves, grass, barricades and fire traps to ruins; dark rooms are most in crypts.
+- In halls a bell rings when the key is taken off its altar, and all who hear it come.
+- In a crypt the dead get up for the key, in smoke, from under the statues.
+- In a cave a key lies among puffballs that burst at every step.
+- In a ruin the floor falls in under whoever takes what is on the altar, and both go down to the next level.
+- A trap under an altar clicks as others do.
+- The text mode tells of a winding cave there, not of rooms and passages.
+- It names what is in sight only to be seen, such as statues, bones and rubble: a trap may be known by it.
+
 ## 0.232.0 (2026-12-26)
 
 - The level behind the title always shows in glyphs, whichever view the game is played in.

@@ -49,7 +49,6 @@ void openRl(NoxVM *vm) {
         {"steps", stepsBetween, 4, 4},
         {"dungeon", newDungeon, 3, 4},
         {"blob", newBlob, 3, 3},
-        {"cavern", newCavern, 3, 4},
         {nullptr, nullptr, 0, 0},
     };
     nox_new_library(vm, "rl", functions);

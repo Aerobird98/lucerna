@@ -292,6 +292,8 @@ fun testARefusedStepOfAPilotTakesItsTurn() {
   var game = scene.alone(5, true);
   var hero = game.hero;
   var rat = scene.put(game, "rat", hero.x + 4, hero.y, true);
+  // (It lies there, even if it wakes.)
+  stats.afflict(rat, "paralysed", 99);
   hero.strength = 0;
   game->fight(rat);
   var turns = hero.turns;
@@ -537,7 +539,7 @@ fun meadow(width, x) {
       if x > 3 and x < 12 + width and y > 3 and y < 14 { map->remember(x, y); }
     }
   }
-  map->setTile(5, 4, level.FLOOR);
+  for y in [12, 13, 14] { map->setTile(5, y, level.FLOOR); }
   game->look();
   return game;
 }

@@ -22,24 +22,31 @@
 - **Light and dark**: torches, the hero's lamp, dark rooms, and monsters that see farther in the dark than the hero does.
 - **Doors** that shut by themselves behind whoever went through, unless something lies in them.
   Rats, jackals, bats, acid mounds and bloats cannot open one: a shut door keeps them out.
-- **Machines**: vaults with a key to find, altars, cages and traps.
+- **Machines**: vaults with a key to find, altars, cages and traps, some of them only in one of the styles below.
+  In halls goblins camp, and a bell rings when the key is taken from its altar.
+  A crypt has the most dark rooms, and tombs whose dead get up for the key.
+  Caves have nests, vents of swamp gas and hollows full of puffballs.
+  In a ruin grass burns, wood bars the way, and a floor falls in under whoever takes what is on the altar.
 - **Barrels** in the corners of rooms: in the way but seen over, broken open by walking into them, which is loud.
   Most are empty; some keep a thing, a gas or water.
   A bolt of repulsion rolls one away.
   Statues stand in the corners of halls, cobwebs hang in caves.
 - **What is only to be seen**: bones in a crypt and a nest, rubble in a ruin, and the scorched floor where something burned down.
   It is in no one's way, and no rule asks about it.
+  In a cave a rock that stands free is a dripstone, or by the grass a mossy boulder, and a wall all the same.
   Blood stays where one of flesh was struck, as a darker floor, while it is in sight.
 - **Chests** in the corners of rooms, opened by walking into them, with a thing in each.
   Some have a trap in the lock, and one bound in iron wants a key from elsewhere on the level and keeps more.
-- **Styles**: a level is cut into two or three quarters side by side, each built another way.
+- **Styles**: a level is cut into two or three quarters, each built another way, whose borders wind and lie any way.
   The ways are halls, a crypt, a cave or a ruin, after the architects of Hauberk.
+  A cave has no corridors: it is one, with doors in its narrows and where another quarter begins.
   Rooms drawn by hand are furnished: statues, tables, chairs, barrels, cobwebs.
+  Each style has some of its own, and all but a cave share the rest.
 - **Moods**: a level may have one of four.
 
   - Flooded: a lake over a good part of it, with stepping stones across.
   - Riven: a long chasm with bridges over it.
-  - Hollow: one cave from end to end, with doors only in its narrows.
+  - Hollow: one cave from end to end.
   - Overgrown: fields of dry grass and patches of glowing fungus.
 
   The game says so when the hero comes there, and no mood comes twice in a row.

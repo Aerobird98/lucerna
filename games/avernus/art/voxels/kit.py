@@ -30,6 +30,7 @@ FAMILIES = {
     "pool": ("14202e", "1f4660", "2f7896", "6fb3c2", "c8e6e0"),  # water
     "tomb": ("1b1a2f", "39395a", "636585", "9a9bab", "d6d5cb"),  # the wall of a crypt: violet
     "cave": ("231c26", "4b3a36", "79604a", "ab8e64", "ddc897"),  # the rock of a cave: brown
+    "sinter": ("241d27", "54423b", "8e7459", "c6ab80", "f1e4c1"),  # and what water has laid down in it: paler
     "slab": ("2a303f", "4c5a6d", "788b99", "afbcb9", "e0e4d4"),  # a crypt's floor, toward the grey
     "grave": ("2d2c43", "555671", "838599", "b6b5b8", "e5e0d2"),  # and toward the plum
     "silt": ("302b2e", "5b4d43", "8c775d", "bfa781", "e8d8ae"),  # a cave's floor, toward the earth

@@ -28,11 +28,16 @@ Ground groundArgs(NoxVM *vm, const char *what, int least) {
     return ground;
 }
 
-// A dungeon as a script gets it: [tiles = field, rooms = [...]].
-int pushDungeon(NoxVM *vm, Dungeon result) {
+// A dungeon as a script gets it: [tiles = field, rooms = [...]], and which
+// quarter each cell is of, if it has any.
+int pushDungeon(NoxVM *vm, Dungeon result, bool quartered) {
     nox_new_map(vm);
     push(vm, std::move(result.tiles));
     nox_set_field(vm, -2, "tiles");
+    if (quartered) {
+        push(vm, std::move(result.quarters));
+        nox_set_field(vm, -2, "quarters");
+    }
     nox_new_list(vm);
     for (const Dungeon::Room &room : result.rooms) {
         nox_new_map(vm);
@@ -72,14 +77,25 @@ int pushDungeon(NoxVM *vm, Dungeon result) {
     return 1;
 }
 
-// How the rooms and corridors are, of a whole level or of a quarter of it:
-// the options both have, of the map at [at].
+// How a whole level or a quarter of it is dug: the options both have, of
+// the map at [at].
 template <typename Options>
 void readBuild(NoxVM *vm, int at, Options &options) {
     numberOption(vm, at, "roomSize", options.roomSize, 0, 100);
     numberOption(vm, at, "winding", options.winding, 0, 1);
     numberOption(vm, at, "caves", options.caves, 0, 1);
     numberOption(vm, at, "planned", options.planned, 0, 1);
+    NoxType cavern = nox_get_field(vm, at, "cavern");
+    if (cavern == NOX_TYPE_MAP) {
+        int map = nox_get_top(vm);
+        DungeonCavern &made = options.cavern.emplace();
+        numberOption(vm, map, "open", made.open, 0, 1);
+        numberOption(vm, map, "chamber", made.chamber, 1, 99);
+        numberOption(vm, map, "least", made.least, 1, 99);
+    } else if (cavern != NOX_TYPE_NIL) {
+        nox_error_kind(vm, "argument", "cavern must be a map");
+    }
+    nox_pop(vm, 1);
 }
 
 // Plan [i], the map at [at]: false with the error raised.
@@ -109,10 +125,6 @@ bool readQuarter(NoxVM *vm, int i, int at, DungeonQuarter &quarter) {
         nox_error_kind(vm, "argument", "quarter %d must be a map", i);
         return false;
     }
-    numberOption(vm, at, "x", quarter.x, 0, kMaxCells);
-    numberOption(vm, at, "y", quarter.y, 0, kMaxCells);
-    numberOption(vm, at, "width", quarter.width, 0, kMaxCells);
-    numberOption(vm, at, "height", quarter.height, 0, kMaxCells);
     readBuild(vm, at, quarter);
     quarter.group = textOption(vm, at, "group").value_or("");
     return !nox_has_error(vm);
@@ -153,24 +165,7 @@ int newDungeon(NoxVM *vm, int) {
                });
         if (!fine) return 0;
     }
-    return pushDungeon(vm, dungeon(ground.width, ground.height, *ground.rng, options));
-}
-
-// rl.cavern(width, height, rng, options?): the same of a level that is one
-// cave.
-int newCavern(NoxVM *vm, int) {
-    Ground ground = groundArgs(vm, "a cavern", 5);
-    if (ground.rng == nullptr) return 0;
-    CavernOptions options;
-    if (given(vm, 4)) {
-        if (!nox_is_map(vm, 4)) return nox_error_kind(vm, "argument", "rl.cavern takes a map of options");
-        numberOption(vm, 4, "open", options.open, 0, 1);
-        numberOption(vm, 4, "chamber", options.chamber, 1, 99);
-        numberOption(vm, 4, "least", options.least, 1, 99);
-        numberOption(vm, 4, "chambers", options.chambers, 0, 10000);
-        if (nox_has_error(vm)) return 0;
-    }
-    return pushDungeon(vm, cavern(ground.width, ground.height, *ground.rng, options));
+    return pushDungeon(vm, dungeon(ground.width, ground.height, *ground.rng, options), !options.quarters.empty());
 }
 
 }  // namespace lucerna

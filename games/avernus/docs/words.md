@@ -32,6 +32,7 @@ What there is to go to has a number:
 Such kinds are fire, a gas, a trap found, deep water, a chasm and what grows.
 The room the hero stands in is said by its size, and the room's ways out have numbers too.
 Open water and a chasm are said by their size as well, and all else is a passage.
+What is there only to be seen (a statue, old bones, rubble) is named too, as a trap may be known by it.
 A step into harm that is known is asked about once, as on the screens: the same step again takes it.
 
 A line names a cell by that number (`fight 1`, `travel 2`, `throw 0 1`, `use 3 at 1`) or by a way and its steps (`travel n`, `travel e 6`).

@@ -22,6 +22,11 @@ import core.rules;
 //   hero's start, a "patch" or a "trail" of cells, or a "wall" that faces
 //   the site, or a "corner" of it. A tile that shines lights the site, and a
 //   chest with a trap (`rigged`, the chance of one).
+// - A blueprint may belong to a style of architect.STYLES, or be likelier
+//   in one: its `styles` has the chance that a site is taken for it, by
+//   the style the site is built in, and none where that is left out. One
+//   without it is at home everywhere. Its `depth` and `last` are those of
+//   a mood (see architect.suits).
 // - A blueprint that claims its site keeps it to itself: no other one
 //   that claims is built over it. What a level has is in its machines
 //   list, and the cells claimed are in its claimed field.
@@ -35,8 +40,9 @@ import core.rules;
 //   key behind a secret door, under a sleeping pack, carried by a
 //   monster, or on an altar in a trap; fire in a bottle for a barricade
 //   on an altar anywhere.
-// - A trap springs when the thing of its machine is taken, by anyone
-//   (see spring): fire or gas by the way out.
+// - A trap (`trap`, of a kind of SPRINGS) goes off when the thing of its
+//   machine is taken. What there is to see of it beforehand is what else
+//   stands about the altar.
 //
 // The list is built in order, so what needs a rare site comes first.
 
@@ -57,8 +63,8 @@ def BLUEPRINTS = [
   // Loot behind a barricade of dry wood, some of it in a chest, and fire
   // for it somewhere.
   [
-    name = "barricaded room", site = "nook", size = [9, 30], claims = true, gate = level.BARRICADE, key = "incineration",
-    count = fun(map, sites) { return 0.75; },
+    name = "barricaded room", styles = [ruin = 1], site = "nook", size = [9, 30], claims = true, gate = level.BARRICADE, key = "incineration",
+    count = fun(map, sites) { return 1; },
     features = [[item = true, where = "spread", count = 1], [tile = level.CHEST, where = "corner"]]
   ],
   // A chest in the corner of a room, some of them with a trap in the
@@ -77,8 +83,8 @@ def BLUEPRINTS = [
   // Goblins around their loot, awake, from where goblins live: a thing
   // lying about, a chest and their barrels.
   [
-    name = "goblin camp", site = "room", away = true,
-    count = fun(map, sites) { return if map.depth >= monsters.BREEDS.goblin.depth { 0.6 } else { 0 }; },
+    name = "goblin camp", styles = [halls = 1], depth = [monsters.BREEDS.goblin.depth, 99], site = "room", away = true,
+    count = fun(map, sites) { return 0.9; },
     features = [
       [item = true, where = "spread", count = 1],
       [tile = level.CHEST, where = "corner"],
@@ -88,11 +94,18 @@ def BLUEPRINTS = [
       [pack = true, breed = "goblin", size = [2, 3], where = "any"]
     ]
   ],
-  // A pack asleep at the end of a dead end, on something worth the fight.
+  // A pack asleep in a cave, on something worth the fight.
   [
-    name = "nest", site = "nook", size = [9, 45], claims = true,
-    count = fun(map, sites) { return 1 + map.depth / 4; },
+    name = "nest", styles = [cave = 1], site = "room", away = true, claims = true,
+    count = fun(map, sites) { return 1.5 + map.depth / 4; },
     features = [[pack = true, asleep = true, where = "any"], [item = true, where = "far"], [mark = "bones", where = "spread", count = 3]]
+  ],
+  // A thing on an altar where the floor has cracked: whoever takes it goes
+  // down with the floor.
+  [
+    name = "falling floor", styles = [ruin = 1], last = false, site = "nook", size = [9, 45], claims = true, trap = [kind = "floor"],
+    count = fun(map, sites) { return 0.7; },
+    features = [[item = true, tile = level.ALTAR, where = "far"], [mark = "rubble", where = "spread", count = 5]]
   ],
   // A torch on the wall of a room: fewer the deeper.
   [
@@ -100,24 +113,24 @@ def BLUEPRINTS = [
     count = fun(map, sites) { return sites * math.max(0.15, 0.6 - 0.06 * map.depth); },
     features = [[tile = level.TORCH, where = "wall"]]
   ],
-  // A room of deep darkness, with something in it: more the deeper.
-  // The light one carries reaches a few steps there; a torch thrown in,
-  // or one on its wall, shines as anywhere.
+  // A room of deep darkness, with something in it: more the deeper, and
+  // most in a crypt. The light one carries reaches a few steps there; a
+  // torch thrown in, or one on its wall, shines as anywhere.
   [
-    name = "dark room", site = "room", away = true, dark = true,
-    count = fun(map, sites) { return sites * math.min(0.3, 0.04 * map.depth); },
+    name = "dark room", styles = [crypt = 1, halls = 0.35, cave = 0.35, ruin = 0.35], site = "room", away = true, dark = true,
+    count = fun(map, sites) { return sites * math.min(0.6, 0.08 * map.depth); },
     features = [[item = true, where = "any"]]
   ],
-  // A crack in the floor that puffs out swamp gas, deeper down.
+  // A crack in the floor of a cave that puffs out swamp gas, deeper down.
   [
-    name = "gas vent", site = "room",
-    count = fun(map, sites) { return map.depth \ 2; },
+    name = "gas vent", styles = [cave = 1], site = "room",
+    count = fun(map, sites) { return 0.75 * (map.depth - 1); },
     features = [[tile = level.VENT, where = "any"]]
   ],
-  // Dry grass, that burns.
+  // Dry grass, that burns, where a ruin lies open.
   [
-    name = "grassy room", site = "room",
-    count = fun(map, sites) { return sites * 0.3; },
+    name = "grassy room", styles = [ruin = 1], site = "room",
+    count = fun(map, sites) { return sites * 0.6; },
     features = [[tile = level.GRASS, where = "patch", size = [2, 4]]]
   ],
   // Glowing fungus in the dark corridors.
@@ -142,15 +155,31 @@ def HOLDERS = [
   ],
   // A monster has it, away from where the hero starts.
   [name = "keeper", holds = "key", site = "room", away = true, features = [[pack = true, keeper = true, where = "any"]]],
-  // On an altar at a dead end full of dry grass: fire by the way out.
+  // On an altar at a dead end that lets out poison gas,
   [
-    name = "fire trap", holds = "key", site = "nook", size = [9, 45], claims = true, trap = [fire = true],
+    name = "gas trap", holds = "key", site = "nook", size = [9, 45], claims = true, trap = [kind = "gas", gas = "caustic", volume = 120],
+    features = [[key = true, tile = level.ALTAR, where = "far"]]
+  ],
+  // or, full of dry grass, burns,
+  [
+    name = "fire trap", holds = "key", styles = [ruin = 1], site = "nook", size = [9, 45], claims = true, trap = [kind = "fire"],
     features = [[key = true, tile = level.ALTAR, where = "far"], [tile = level.GRASS, where = "all"]]
   ],
-  // The same with poison gas.
+  // or, lit for all to see, rings a bell,
   [
-    name = "gas trap", holds = "key", site = "nook", size = [9, 45], claims = true, trap = [gas = "caustic", volume = 120],
-    features = [[key = true, tile = level.ALTAR, where = "far"]]
+    name = "alarm", holds = "key", styles = [halls = 1], site = "nook", size = [9, 45], claims = true, trap = [kind = "bell"],
+    features = [[key = true, tile = level.ALTAR, where = "far"], [tile = level.TORCH, where = "wall"]]
+  ],
+  // or, among the statues of a tomb, wakes who lies there: more of them
+  // the deeper,
+  [
+    name = "restless tomb", holds = "key", styles = [crypt = 1], depth = [3, 99], site = "nook", size = [9, 45], claims = true, trap = [kind = "grave", breed = "smokeshade", smoke = 10],
+    features = [[key = true, tile = level.ALTAR, where = "far"], [tile = level.STATUE, where = "corner", count = 3], [mark = "bones", where = "spread", count = 3]]
+  ],
+  // or has no trap, but the puffballs of a cave have grown all over it.
+  [
+    name = "puffball hollow", holds = "key", styles = [cave = 1], site = "nook", size = [9, 45], claims = true,
+    features = [[key = true, tile = level.ALTAR, where = "far"], [tile = level.PUFFPODS, where = "all"]]
   ],
   [name = "offering", holds = "incineration", site = "room", features = [[key = true, tile = level.ALTAR, where = "any"]]]
 ];
@@ -246,13 +275,13 @@ def PLACES = [
   }
 ];
 
-// The sites of a kind on the level: each is [cells, gate], the gate only
-// for a nook.
+// The sites of a kind on the level: each is [cells, style, gate], the gate
+// only for a nook, and no style for the corridors, which are everywhere.
 fun rooms(plan) {
   var found = [];
   for room in plan.map.rooms {
     var cells = plan.map->floorOf(room);
-    found->push([cells = cells, start = level.inside(room, plan.map.start[0], plan.map.start[1])]);
+    found->push([cells = cells, style = room.style, start = level.inside(room, plan.map.start[0], plan.map.start[1])]);
   }
   return found;
 }
@@ -266,8 +295,9 @@ fun corridors(plan) {
 // Whether there is a door on a cell that anyone can open.
 fun door(map, x, y) { return level.TILES[map->tile(x, y)].opens != nil; }
 
-// What lies behind every door that is the only way in, [cells, gate]: what
-// the hero's start does not reach on the bare level with the door shut.
+// What lies behind every door that is the only way in, [cells, style,
+// gate]: what the hero's start does not reach on the bare level with the
+// door shut, of the style there is in its middle.
 // Neither the start nor the stairs are there.
 fun deadEnds(map) {
   var chokes = rl.chokes(map.cost);
@@ -281,7 +311,10 @@ fun deadEnds(map) {
       var reach = level.reach(shut, map.start);
       var cells = reach->cells(math.inf);
       // More cells than the door cuts off: the start is on the small side.
-      if #cells == size and reach->get(map.stairs[0], map.stairs[1]) != math.inf { found->push([cells = cells, gate = [x, y]]); }
+      if #cells == size and reach->get(map.stairs[0], map.stairs[1]) != math.inf {
+        var middle = cells[#cells \ 2];
+        found->push([cells = cells, style = map->styleAt(middle[0], middle[1]), gate = [x, y]]);
+      }
     }
   }
   return found;
@@ -302,16 +335,20 @@ fun claimed(plan, site) {
   return false;
 }
 
+// The sites taken for a blueprint, in an order picked by chance.
 fun sitesOf(plan, blueprint) {
   var sites = match blueprint.site {
     "room" { rooms(plan) }
     "corridor" { corridors(plan) }
     "nook" { nooks(plan, blueprint) }
   } else { [] };
+  if blueprint.styles != nil { sites = for site in sites { if plan.dice->chance(blueprint.styles[site.style] or 0) { site } }; }
   return plan.dice->shuffle(sites);
 }
 
-// Whether a blueprint may be built on a site.
+// Whether a blueprint may be on the level,
+fun suits(map, blueprint) { return architect.suits(blueprint, map.depth, map.depth == rules.levels.depths); }
+// and whether it may be built on a site.
 fun free(plan, blueprint, site) {
   if blueprint.claims and claimed(plan, site) { return false; }
   return not (blueprint.away == true and site.start == true);
@@ -323,7 +360,7 @@ fun place(plan, site, feature, machine) {
   var map = plan.map;
   var game = plan.game;
   if feature.pack != nil {
-    var breed = if feature.breed != nil { monsters.BREEDS[feature.breed] } else { monsters.BREEDS[plan.dice->weighted(monsters.kinds(map.depth, map.mood, if #site.cells > 0 { map->styleAt(site.cells[0][0], site.cells[0][1]) } else { nil }))] };
+    var breed = if feature.breed != nil { monsters.BREEDS[feature.breed] } else { monsters.BREEDS[plan.dice->weighted(monsters.kinds(map.depth, map.mood, site.style))] };
     var pack = monsters.spawn(game, breed, site.cells, feature.asleep == true, feature.size);
     if feature.keeper {
       if #pack == 0 { return false; }
@@ -355,13 +392,11 @@ fun place(plan, site, feature, machine) {
     } else {
       items.random(plan.dice, map.depth, monsters.FOES, machine.only)
     };
-    if machine.vault {
-      item.vault = #map.machines;
-      // What a vault holds is never for the worse.
-      items.purify(item);
-    }
+    // What is offered on an altar is never for the worse.
+    if feature.tile == level.ALTAR { items.purify(item); }
+    if machine.vault { item.vault = #map.machines; }
+    if machine.trap != nil { item.trap = #map.machines; }
     if feature.key != nil { item.told = plan.holding != "key"; }
-    if feature.key != nil and machine.trap != nil { item.trap = #map.machines; }
     // What another machine left on this very spot slides off it.
     var there = game->itemAt(spot[0], spot[1]);
     if there != nil { game->lift(there); }
@@ -403,7 +438,7 @@ fun construct(plan, blueprint, site) {
 // of item that finds a site; false if none does.
 fun hold(plan, kind) {
   plan.holding = kind;
-  for holder in plan.dice->shuffle(for holder in HOLDERS { if holder.holds == kind { holder } }) {
+  for holder in plan.dice->shuffle(for holder in HOLDERS { if holder.holds == kind and suits(plan.map, holder) { holder } }) {
     for site in sitesOf(plan, holder) {
       if claimed(plan, site) or not free(plan, holder, site) { continue; }
       if construct(plan, holder, site) { return true; }
@@ -424,13 +459,11 @@ fun build(game) {
     inRoom = map.inRoom
   ];
   for blueprint in BLUEPRINTS {
+    if not suits(map, blueprint) { continue; }
     var sites = sitesOf(plan, blueprint);
     if #sites == 0 { continue; }
     // A count with a fraction is one more by that chance.
     var count = blueprint.count(map, #sites);
-    // (The mood of the level may have more or fewer of a machine.)
-    var share = architect.MOODS[map.mood].machines;
-    if share != nil and share[blueprint.name] != nil { count *= share[blueprint.name]; }
     var whole = math.floor(count);
     if dice->chance(count - whole) { whole += 1; }
     // One that claims takes the next free site; the rest go round their
@@ -458,26 +491,65 @@ fun build(game) {
   }
 }
 
-// The trap of a machine goes off, as its thing is taken: fire, or gas,
-// inside by the way out.
-fun spring(game, item) {
-  var map = game.level;
-  var machine = map.machines[item.trap - 1];
-  item.trap = nil;
-  var trap = machine.trap;
-  game->happen("sprung", nil, [trap = if trap.fire { "fire" } else { trap.gas }]);
-  var gate = machine.gate;
-  var near = for cell in machine.cells {
-    if rl.steps(gate[0], gate[1], cell[0], cell[1]) <= 1 { cell }
-  };
-  if #near == 0 { return; }
-  if trap.fire {
-    for cell in near { terrain.ignite(game, cell[0], cell[1]); }
+// Whether a cell of a machine is by the way out of it.
+fun exit(machine, cell) { return rl.steps(machine.gate[0], machine.gate[1], cell[0], cell[1]) <= 1; }
+
+// What the trap of a machine does, by its kind, as an actor takes the
+// thing off its altar.
+// The Type Object pattern: a new trap is a line here.
+def SPRINGS = [
+  // Fire by the way out.
+  fire = fun(game, actor, machine) {
     game->say("message.altar.fire");
-  } else {
-    for cell in near { terrain.release(game, trap.gas, cell[0], cell[1], trap.volume / #near); }
+    for cell in machine.cells { if exit(machine, cell) { terrain.ignite(game, cell[0], cell[1]); } }
+  },
+  // Gas there: `volume` of `gas`.
+  gas = fun(game, actor, machine) {
+    var trap = machine.trap;
     game->say("message.altar.gas", [gas = texts.name(terrain.GASES[trap.gas])]);
+    var cells = for cell in machine.cells { if exit(machine, cell) { cell } };
+    for cell in cells { terrain.release(game, trap.gas, cell[0], cell[1], trap.volume / #cells); }
+  },
+  // A bell, for all who hear it.
+  bell = fun(game, actor, machine) { terrain.trip(game, actor, "alarm", "altar"); },
+  // Some of a `breed`, more the deeper, get up beside the statues, each in
+  // a cloud of smoke.
+  grave = fun(game, actor, machine) {
+    var trap = machine.trap;
+    game->say("message.altar.grave");
+    var beside = for cell in machine.cells { if game.level.tiles->count(cell[0], cell[1], 1, level.STATUE) > 0 { cell } };
+    var many = 1 + game.level.depth \ 4;
+    for one in monsters.spawn(game, monsters.BREEDS[trap.breed], if #beside > 0 { beside } else { machine.cells }, false, [many, many]) {
+      terrain.release(game, "smoke", one.x, one.y, trap.smoke);
+      one->spot(game, actor.x, actor.y);
+    }
+  },
+  // The floor falls in, but for that by the way out and what shines there.
+  // What lies on it slides to the edge, and whoever stands on it goes down.
+  floor = fun(game, actor, machine) {
+    var map = game.level;
+    game->say("message.altar.floor");
+    for cell in machine.cells {
+      if exit(machine, cell) or not map->passable(cell[0], cell[1]) or level.TILES[map->tile(cell[0], cell[1])].light != nil { continue; }
+      map->setTile(cell[0], cell[1], level.CHASM);
+    }
+    for item in game.items {
+      if map->tile(item.x, item.y) != level.CHASM { continue; }
+      game->lift(item);
+      game->place(item, item.x, item.y);
+    }
+    // (The hero last: with it the level is left.)
+    for one in game.monsters .. game.heroes { game->ground(one); }
   }
+];
+
+// The trap of a machine goes off, as an actor takes its thing.
+fun spring(game, actor, item) {
+  var machine = game.level.machines[item.trap - 1];
+  item.trap = nil;
+  game->happen("sprung", nil, [trap = machine.trap.kind]);
+  game->happen("trap", actor, [x = actor.x, y = actor.y]);
+  SPRINGS[machine.trap.kind](game, actor, machine);
 }
 
 return [build = build, spring = spring];

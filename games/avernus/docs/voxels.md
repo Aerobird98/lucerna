@@ -12,7 +12,7 @@ What the name of a tile does not tell is a word in its table `TILES`.
 ## In what style it is built
 
 A level is cut into parts, each in [a style](dungeon.md) of its own: halls, a crypt, a cave or a ruin.
-The layer `style` of the world tells that of every cell, and a level that is one cave is a cave all over.
+The layer `style` of the world tells that of every cell.
 What is `built` in the table `TILES` has models for every style, in a folder of its name: floors, walls, doorways and niches.
 What stands or hangs in that is the same everywhere: a torch is one model, laid over four kinds of niche.
 A new style brings a folder of models, and `voxels_test.nox` says which are missing.
@@ -29,6 +29,7 @@ A new style brings a folder of models, and `voxels_test.nox` says which are miss
 - it is built in the style of the ground behind it, or else of that before it (`style`);
 - a sill lies where the floors of two styles meet (`bounds`);
 - a wall before open ground is cut low, so that it hides nobody, and so is the rock behind it;
+- a rock that stands free lies on the floor, a boulder on turf, and nothing grows at the foot of a dripstone (`on`, `bare`);
 - a door is cut low with its wall, and with someone behind it;
 - rock goes down into a chasm under all that is beside it;
 - a cobweb hangs on the wall behind it, or in the corner of two;
@@ -54,7 +55,7 @@ So `TILES` says how a tile varies, and `forms.nox` tells it by the place of the 
 - an item lies in one of two ways, both with its front to be seen;
 - a hue or a kind of plant (`runs`) runs on over many cells;
 - what draws the eye lies on few cells (`bears`), such as a chipped corner or a glint on the water;
-- bays and statues near each other take turns (`bay`, `apart`).
+- bays, statues, dripstones and boulders near each other take turns (`bay`, `apart`).
 
 `voxels_test.nox` fails when a tile lies like the one beside it, or comes back at one distance over and over.
 

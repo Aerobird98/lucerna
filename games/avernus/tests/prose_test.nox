@@ -173,14 +173,21 @@ fun spoken(seed, turns) {
 }
 
 fun testAGameIsPlayedByLinesAlone() {
-  var one = spoken(9, 300);
-  var two = spoken(9, 300);
+  // (Who walks by chance may meet nothing to speak of: then in another game.)
+  var seed = 8;
+  var one;
+  for one == nil or #one.game.log.lines == one.first {
+    seed += 1;
+    assert(seed < 20, "the log says nothing");
+    one = spoken(seed, 300);
+  }
+  var two = spoken(seed, 300);
   assert(#one.game.record >= 100, "the hero hardly acted: %(state(one.game))");
   assert(one.game.hero.turns > 0, "no turn went by");
   assert(one.script->join("\n") == two.script->join("\n"), "the same lines told another game");
   // What the log holds was all heard, in its order.
   var heard = for line in one.script { if line[0] != ">" { line } };
-  assert(#one.game.log.lines > one.first and #one.game.log.lines < rules.pace.messages, "the log said nothing, or lost lines");
+  assert(#one.game.log.lines < rules.pace.messages, "the log lost lines");
   for line in one.game.log.lines[one.first:] {
     var text = texts.say(line.line);
     assert((if line.place == nil { text } else { text->replace("{place}", "place %(line.place)") }) in heard, "a line of the log was never heard: %(text)");
@@ -770,6 +777,50 @@ fun testOpenWaterIsNoPassage() {
     game.level->setTile(hero.x + 4, hero.y, tile);
     assert(key(said->replace("7", "8")) == first, "more of it is news");
   }
+}
+
+// A cave is said to be one, wherever the hero stands: a chamber open on all
+// sides is no room there, and what is narrow no passage.
+fun testACaveHasNoRoomsAndNoPassages() {
+  var game = play.unwatched(2, [depth = 3, mood = "hollow"]);
+  scene.clear(game);
+  var table = Table(game);
+  var hero = game.hero;
+  var said = [=];
+  for cell in game.level.tiles->cells(level.FLOOR) {
+    if #said == 2 { break; }
+    hero.x = cell[0];
+    hero.y = cell[1];
+    game->look();
+    table->show();
+    var room = table.known.world.facts.place.room;
+    var kind = if room == nil { "none" } else { "open" };
+    if said[kind] != nil or (room != nil and #room.exits < 9) { continue; }
+    said[kind] = table.told->look();
+    assert(texts.get("prose.cave") in said[kind] and not (texts.get("prose.passage") in said[kind]), "%(kind): %(said[kind])");
+    if room != nil { assert(not (texts.fill("prose.open", [wide = room.wide, tall = room.tall, count = #room.exits]) in said[kind]), "%(said[kind])"); }
+  }
+  assert(#said == 2, "the hero has stood in %(said->keys())");
+}
+
+// What is about only to be seen is said with the place the hero is in, each
+// kind once, for a machine may be known by it; and no more there, though more of
+// it comes in sight.
+fun testTheSceneryInSightIsSaidWithThePlace() {
+  var made = scene.alone(4, true);
+  var hero = made.hero;
+  var map = made.level;
+  for dx in [2, 3] { map->setTile(hero.x + dx, hero.y, level.STATUE); }
+  map.marks[map->index(hero.x + 1, hero.y)] = "bones";
+  made->look();
+  var table = Table(made);
+  var said = fun(lines) { return for line in lines { if "In sight" in line { line } }; };
+  assert("In sight: a statue, worn smooth; old bones." in table.told->look(), "%(table.told->look())");
+  map->setTile(hero.x + 1, hero.y + 1, level.GRASS);
+  made->look();
+  table->show();
+  assert(#said(table.told->news()) == 0, "it is said again in the same place");
+  assert("In sight: dry grass; a statue, worn smooth; old bones." in table.told->look(), "%(table.told->look())");
 }
 
 // The room the hero stands in is said, its ways out have numbers, and

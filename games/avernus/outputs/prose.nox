@@ -26,9 +26,16 @@ def NAMED = for name, step in WAYS { name };
 // The places a look numbers, by the key of their tile: "known" for
 // those said wherever the hero knows them to be, "each" for those said
 // one by one while in sight. Of any other kind of tile in sight the
-// nearest is said, but for the PLAIN, which are everywhere.
+// nearest is said, but for the PLAIN, which are everywhere, and SCENERY.
 def PLACES = [stairs = "known", door = "each", openDoor = "each", locked = "each", chest = "each", lockedChest = "each", altar = "each", cage = "each"];
-def PLAIN = ["wall", "floor", "secretDoor", "torch", "fungus", "grass", "stones", "web", "table", "chair", "statue", "shrub", "broken", "openChest", "bridge", "water", "trap"];
+def PLAIN = ["wall", "floor", "secretDoor", "stones", "bridge", "water", "trap"];
+// What nobody goes to, but a machine may be known by (core/machines.nox): it
+// is said with the place the hero is in, each kind once. Each is the text of
+// its name, which begins with its layer and its key there.
+def SCENERY = [
+  "tile.torch", "tile.fungus", "tile.grass", "tile.web", "tile.table", "tile.chair", "tile.statue", "tile.shrub", "tile.broken",
+  "tile.openChest", "decor.scorch.name", "decor.bones.name", "decor.rubble.name"
+];
 // What lies over the tiles that a look numbers the nearest of, by its
 // layer: the text its name is at, given what the layer names there.
 def OVER = [
@@ -258,7 +265,7 @@ class Prose {
         var sees = seen->get(x, y) == 1;
         if PLACES[key] == "known" or (sees and PLACES[key] == "each") {
           found->push([x = x, y = y, key = "at %(x) %(y)", name = texts.line("tile.%(key)")]);
-        } else if sees and PLACES[key] == nil and not (key in PLAIN) {
+        } else if sees and PLACES[key] == nil and not (key in PLAIN or "tile.%(key)" in SCENERY) {
           kind("tile.%(key)", x, y);
         }
         if not sees { continue; }
@@ -315,13 +322,15 @@ class Prose {
   }
 
   // Where the hero is, a note (see notes): in what room, on what open water or
-  // over what chasm, or in a passage. Water and chasms are as wide as is known
-  // of them, which is no news with every step.
+  // over what chasm, in a cave (where a place open on all sides is no room), or
+  // in a passage. Water and chasms are as wide as is known of them, which is no
+  // news with every step.
   fun surrounds(self, hero) {
     var w = self.world;
     var room = w.facts.place.room;
+    var cave = w.facts.place.style == "cave";
     var note = fun(line) { return [key = line, line = line]; };
-    if room != nil { return note(texts.fill(if self->airy() { "prose.open" } else { "prose.room" }, [wide = room.wide, tall = room.tall, count = #room.exits])); }
+    if room != nil and not (cave and self->airy()) { return note(texts.fill(if self->airy() { "prose.open" } else { "prose.room" }, [wide = room.wide, tall = room.tall, count = #room.exits])); }
     var tile = w->layer("tile");
     for key, crossing in [deep = "stones", chasm = "bridge"] {
       if not (w->name(tile->get(hero.x, hero.y)) in [key, crossing]) { continue; }
@@ -336,7 +345,19 @@ class Prose {
       };
       return [key = "over %(key)", line = texts.fill("prose.over.%(key)", [wide = size(0), tall = size(1)])];
     }
-    return note(texts.get("prose.passage"));
+    return note(texts.get(if cave { "prose.cave" } else { "prose.passage" }));
+  }
+
+  // The names of the SCENERY in sight.
+  fun scenery(self) {
+    var w = self.world;
+    var seen = w->layer("seen");
+    var met = fun(path) {
+      var of = path->split(".");
+      for cell in w->layer(of[0])->cells(w->number(of[1])) { if seen->get(cell[0], cell[1]) == 1 { return true; } }
+      return false;
+    };
+    return for path in SCENERY { if met(path) { texts.get(path) } };
   }
 
   // The ways out of the room the hero stands in, unless it is open in so
@@ -439,7 +460,11 @@ class Prose {
       notes->push([key = "on " .. (for one in state { one[0] })->join(" "), line = texts.fill("prose.state", [state = (for one in state { one[1] })->join(", ")])]);
     }
     notes ..= for line in wording.place(self.world).says { [key = line, line = line] };
-    notes->push(self->surrounds(hero));
+    var place = self->surrounds(hero);
+    notes->push(place);
+    // (Its scenery is news with the place, not as each piece comes in sight.)
+    var scenery = self->scenery();
+    if #scenery > 0 { notes->push([key = "in %(place.key)", line = texts.fill("prose.scenery", [scenery = scenery->join("; ")])]); }
     return notes .. (for what, steps in facts.near { if steps != nil { [key = "near %(what)", line = texts.get("prose.hears.%(what)")] } });
   }
 

@@ -621,15 +621,12 @@ fun populate(game) {
   var map = game.level;
   var dice = game.dice;
   var breeds = [=];  // By the style of the room: who lives in such a place.
-  // (The mood of a level may thin them: a cave has less floor to hold them.)
-  var packs = #map.rooms \ rules.levels.packs.rooms + map.depth * rules.levels.packs.depth;
-  var thinned = architect.MOODS[map.mood].packs;
-  if thinned != nil { packs = math.round(packs * thinned); }
-  for i in range(packs) {
+  for i in range(#map.rooms \ rules.levels.packs.rooms + map.depth * rules.levels.packs.depth) {
     var room = dice->pick(map.rooms);
-    var style = room.style or "";
-    if breeds[style] == nil { breeds[style] = kinds(map.depth, map.mood, room.style); }
-    var breed = BREEDS[dice->weighted(breeds[style])];
+    // (Some styles have fewer: in a cave they come from every side.)
+    if not dice->chance(architect.STYLES[room.style].packs or 1) { continue; }
+    if breeds[room.style] == nil { breeds[room.style] = kinds(map.depth, map.mood, room.style); }
+    var breed = BREEDS[dice->weighted(breeds[room.style])];
     if level.inside(room, map.start[0], map.start[1]) { continue; }
     // A machine that keeps its place to itself has its own, if any.
     var cells = for at in map->floorOf(room) { if map.claimed->get(at[0], at[1]) == 0 { at } };

@@ -17,12 +17,13 @@ import voxel;
 //   on      which that is, whatever lies around: a herb grows out of grass
 //   many    how many models there are of it (of every form, if it goes by its
 //           sides): they vary by where the tile lies, never by what it does
-//   apart   it stands two cells from its like, or farther: its models take
-//           turns, so that none near is the same
+//   apart   how many cells it stands from its like at the least: its models
+//           take turns, so that none near is the same
 //   ways    in how many ways each of them may lie: as many of the WAYS
 //   runs    how many kinds of it there are, hues of a stone or sorts of a plant:
 //           they run on from one to the next over many cells, as a colour runs
 //           along a body, and do not change by the cell
+//   bare    nothing grows at its foot
 //   kin     what it is to those beside it: a wall joins a wall, moss gathers
 //           along one, a shore has reeds; "floor" if not said
 //   joins   what it grows together with where that is beside it: it has a
@@ -51,6 +52,9 @@ def TILES = [
   // (A torch stands in a niche of a wall, a door hangs in a doorway, the bricks
   // fell from it, and a sill lies between floors of two styles: see edge.)
   niche = [built = true], torch = [kin = "wall"], doorway = [built = true], lowdoorway = [built = true], bricks = [built = true], sill = [built = true, kin = "sill"],
+  // (Rocks that stand free: a dripstone in the dark, a boulder where grass has
+  // light, and one low enough to bear a torch.)
+  dripstone = [bare = true, many = 12, apart = 1, ways = 8], boulder = [on = "sward", many = 9, apart = 1, ways = 8], torchstone = [kin = "torch", ways = 8, bears = [lowtorch = 11]],
   door = [kin = "wall", low = "lowdoor"], openDoor = [kin = "wall", low = "lowopenDoor"], locked = [kin = "wall", low = "lowlocked"], barricade = [faces = "way"],
   chasm = [ground = true, kin = "chasm", bears = [mist = 7], sunk = DEEP], cliff = [many = 4, sunk = DEEP], mist = [many = 3, ways = 4, sunk = 26], bridge = [kin = "chasm", on = "chasm", leads = true, ways = 8],
   water = [ground = true, many = 3, ways = 8, kin = "water", rises = -4, bears = [glint = 5]], deep = [ground = true, many = 3, ways = 8, kin = "water", rises = -8, bears = [weed = 9, glint = 6]], stones = [kin = "water", on = "deep", leads = true, many = 2, ways = 8],
@@ -63,7 +67,7 @@ def TILES = [
   // staves lie pressed apart.)
   chair = [joins = ["chair"], faces = "table", low = "lowchair", shoved = "asidechair", rises = 8], lowchair = [rises = 8],
   barrel = [joins = ["barrel"], ways = 8], broken = [low = "lowbroken", shoved = "flatbroken"], lowbroken = [rises = 3], flatbroken = [rises = 2],
-  chest = [faces = "eye"], lockedChest = [faces = "eye"], openChest = [faces = "eye"], statue = [many = 8, apart = true, faces = "eye"],
+  chest = [faces = "eye"], lockedChest = [faces = "eye"], openChest = [faces = "eye"], statue = [many = 8, apart = 2, faces = "eye"],
   altar = [rises = 10], cage = [low = "lowcage", shuts = true, rises = 10], lowcage = [rises = 10],
   web = [joins = WALLS, ways = 8], fungus = [many = 3, ways = 8], bones = [many = 3, ways = 8], rubble = [many = 3, ways = 8, low = "lowrubble"], lowrubble = [ways = 8, rises = 2], scorch = [joins = ["scorch", "sward"], many = 2, ways = 8],
   bloodwort = HERB, gillwort = HERB, hemlock = HERB, shadewort = HERB, nettle = HERB, swiftroot = HERB, leadroot = HERB,
@@ -204,8 +208,9 @@ fun tile(key, trap, x, y, style = nil) {
   if key == "trap" { return [model(if trap == "trapdoor" { "tiles/trapdoor" } else { "tiles/trap-%(trap)" }), 0]; }
   var its = about(key);
   var name = named(key, x, y, style);
-  if its.apart { return [model("%(name)%((x \ 2 + 3 * (y \ 2)) % its.many + 1)"), 0]; }
-  return lay(name .. (if its.runs == nil { "" } else { "-" }), its.many, WAYS[: its.ways or 1], x, y);
+  var turns = WAYS[: its.ways or 1];
+  if its.apart != nil { return [model("%(name)%((x \ its.apart + 3 * (y \ its.apart)) % its.many + 1)"), turns[pick(x, y, "way", #turns)]]; }
+  return lay(name .. (if its.runs == nil { "" } else { "-" }), its.many, turns, x, y);
 }
 // Whether a cell is in a grove: what grows wild does so in some parts of a
 // level, and in the others there is none.

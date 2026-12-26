@@ -55,8 +55,10 @@ fun testASecretDoorOpensToWhoKnowsOfIt() {
   var goblin = scene.put(game, "goblin", made.x + 1, made.y);
   for tile in [level.WALL, level.SECRET_DOOR] {
     game.level->setTile(made.x, made.y, tile);
-    assert(not walks(game, game.hero, 1, 0) and game.level->tile(made.x, made.y) == tile, "the hero goes into %(level.TILES[tile].key)");
+    assert(not walks(game, game.hero, 1, 0) and game.hero.x == made.x - 1, "the hero goes into %(level.TILES[tile].key)");
   }
+  // (By now the hero may have found it.)
+  game.level->setTile(made.x, made.y, level.SECRET_DOOR);
   assert(walks(game, goblin, -1, 0) and game.level->tile(made.x, made.y) == level.OPEN_DOOR, "a goblin does not find its own door");
 }
 
