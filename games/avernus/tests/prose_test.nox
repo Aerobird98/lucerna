@@ -173,14 +173,21 @@ fun spoken(seed, turns) {
 }
 
 fun testAGameIsPlayedByLinesAlone() {
-  var one = spoken(9, 300);
-  var two = spoken(9, 300);
+  // (Who walks by chance may meet nothing to speak of: then in another game.)
+  var seed = 8;
+  var one;
+  for one == nil or #one.game.log.lines == one.first {
+    seed += 1;
+    assert(seed < 20, "the log says nothing");
+    one = spoken(seed, 300);
+  }
+  var two = spoken(seed, 300);
   assert(#one.game.record >= 100, "the hero hardly acted: %(state(one.game))");
   assert(one.game.hero.turns > 0, "no turn went by");
   assert(one.script->join("\n") == two.script->join("\n"), "the same lines told another game");
   // What the log holds was all heard, in its order.
   var heard = for line in one.script { if line[0] != ">" { line } };
-  assert(#one.game.log.lines > one.first and #one.game.log.lines < rules.pace.messages, "the log said nothing, or lost lines");
+  assert(#one.game.log.lines < rules.pace.messages, "the log lost lines");
   for line in one.game.log.lines[one.first:] {
     var text = texts.say(line.line);
     assert((if line.place == nil { text } else { text->replace("{place}", "place %(line.place)") }) in heard, "a line of the log was never heard: %(text)");

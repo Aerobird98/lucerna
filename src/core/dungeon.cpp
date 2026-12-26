@@ -305,6 +305,10 @@ class Digger {
         return false;
     }
 
+    // A cell of the level, one as likely as another. (Braces throw the dice in
+    // order. The arguments of a call come in any, by the compiler.)
+    Point anywhere() { return {static_cast<int>(rng_.between(0, width_ - 1)), static_cast<int>(rng_.between(0, height_ - 1))}; }
+
     // Cuts the level into its quarters. The ground is taken as stones, each
     // all that is nearest to one of some cells strewn over it. A quarter
     // grows from a stone of its own, stone by stone wherever it can, and
@@ -319,7 +323,7 @@ class Digger {
         std::vector<Part> parts;
         std::size_t many = std::max(options_.quarters.size() * kPicks, static_cast<std::size_t>(width_ * height_ / kStone));
         std::vector<Point> middles;
-        while (middles.size() < many) middles.push_back({static_cast<int>(rng_.between(0, width_ - 1)), static_cast<int>(rng_.between(0, height_ - 1))});
+        while (middles.size() < many) middles.push_back(anywhere());
         std::vector<std::vector<Point>> stones(many);
         Cells<int> stoneAt(width_, height_, 0);
         for (int y = 0; y < height_; y++) {
@@ -450,7 +454,7 @@ class Digger {
     // one is of its own from then on. In a cavern there are only rooms drawn
     // by hand.
     void room() {
-        int index = options_.quarters.empty() ? -1 : quarters_.at(static_cast<int>(rng_.between(0, width_ - 1)), static_cast<int>(rng_.between(0, height_ - 1)));
+        int index = options_.quarters.empty() ? -1 : quarters_.at(anywhere());
         Draft made = draft(index);
         int farX = right_ - made.width + 1;
         int farY = bottom_ - made.height + 1;
