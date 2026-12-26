@@ -275,35 +275,57 @@ assert(back.same == back.cost and back.cost.width == 9 and back.cost->get(0, 0) 
 assert(back.toGoal->get(0, 0) == toGoal->get(0, 0) and back.toGoal->get(1, 3) == toGoal->get(1, 3));
 assert(back.dice->int(1, 100) == state.dice->int(1, 100));
 
-// Quarters: every room lies wholly in the one it says, built as that one
-// has it, and a plan with a group only where the group is.
-for seed in range(4) {
-  var made = rl.dungeon(61, 41, rl.rng(seed), [
-    roomTries = 300, roomSize = 3, planned = 0.5,
-    plans = [[rows = ["...", ".o.", "..."], group = "right"], [rows = [".....", "..x..", "....."], weight = 2]],
-    quarters = [
-      [x = 0, y = 0, width = 30, height = 41, roomSize = 0, planned = 0],
-      [x = 30, y = 0, width = 31, height = 41, group = "right", caves = 1]
-    ]
+// Whether a way leads from the first room to all that is open.
+fun whole(made) {
+  var start = made.rooms[0];
+  var reach = rl.dijkstra(made.tiles, [[start.x + start.width \ 2, start.y + start.height \ 2]]);
+  for y in range(made.tiles.height) {
+    for x in range(made.tiles.width) {
+      if made.tiles->get(x, y) != 0 and reach->get(x, y) == math.inf { return false; }
+    }
+  }
+  return true;
+}
+// The longest straight stretch of a border in a field, along x and along y.
+fun straight(field) {
+  var most = 0;
+  for way in [[1, 0, field.width, field.height], [0, 1, field.height, field.width]] {
+    for across in range(way[3] - 1) {
+      var run = 0;
+      for along in range(way[2]) {
+        var x = along * way[0] + across * way[1];
+        var y = along * way[1] + across * way[0];
+        run = if field->get(x, y) != field->get(x + way[1], y + way[0]) { run + 1 } else { 0 };
+        most = math.max(most, run);
+      }
+    }
+  }
+  return most;
+}
+
+// Quarters: the level is cut into them by borders that wind, none much larger
+// than the other. A room is of the one its middle lies in, built as that one
+// has it, and a plan with a group is only where the group is.
+for seed in range(6) {
+  var made = rl.dungeon(81, 41, rl.rng(seed), [
+    roomTries = 400, roomSize = 3, planned = 0.5,
+    plans = [[rows = ["...", ".o.", "..."], group = "hall"], [rows = [".....", "..x..", "....."], weight = 2]],
+    quarters = [[roomSize = 0, planned = 0], [group = "hall", caves = 1]]
   ]);
-  var sides = [0, 0];
+  var many = [0, 0];
   for room in made.rooms {
-    assert(room.quarter == 0 or room.quarter == 1);
-    sides[room.quarter] += 1;
+    assert(made.quarters->get(room.x + room.width \ 2, room.y + room.height \ 2) == room.quarter);
+    many[room.quarter] += 1;
     if room.quarter == 0 {
-      assert(room.x + room.width <= 30, "a room of the left quarter is in it");
       assert(room.shape == "rectangle" and math.min(room.width, room.height) == 3);
     } else {
-      assert(room.x >= 30, "a room of the right quarter is in it");
       assert(room.shape != "rectangle" or room.width < 5 or room.height < 5);
     }
   }
-  assert(sides[0] > 2 and sides[1] > 2);
-  var start = made.rooms[0];
-  var reach = rl.dijkstra(made.tiles, [[start.x + start.width \ 2, start.y + start.height \ 2]]);
-  for y in range(41) {
-    for x in range(61) { assert(made.tiles->get(x, y) == 0 or reach->get(x, y) != math.inf); }
-  }
+  var ground = for i in range(2) { #made.quarters->cells(i) };
+  assert(many[0] > 2 and many[1] > 2 and ground[0] + ground[1] == 81 * 41, "seed %(seed): %(many) rooms on %(ground)");
+  assert(straight(made.quarters) < 25, "seed %(seed): a border runs straight for %(straight(made.quarters)) cells");
+  assert(whole(made), "seed %(seed): it falls apart");
 }
 // Where no room is tried nothing is dug: corridors alone are dead ends.
 var bare = rl.dungeon(21, 21, rl.rng(1), [roomTries = 0]);
@@ -314,28 +336,44 @@ for y in range(21) {
 assert(rl.dungeon(31, 21, rl.rng(1)).rooms[0].quarter == nil);
 assert(rl.dungeon(31, 21, rl.rng(1), [cavern = [=]]).rooms[0].quarter == nil);
 
-// A quarter that is a cavern has chambers for rooms and none of the others, and
-// ways lead on from it where another begins: a tunnel, and doors for loops.
+// Without quarters there is no field of them.
+assert(rl.dungeon(31, 21, rl.rng(1)).quarters == nil);
+
+// Of plans as likely as each other each is used about as often.
+var full = rl.dungeon(81, 41, rl.rng(2), [roomTries = 900, planned = 1, plans = for mark in ["a", "b", "c"] { [rows = ["...", ".%(mark).", "..."]] }]);
+var uses = for i in range(3) { #(for room in full.rooms { if room.plan == i { room } }) };
+assert(math.min(uses[0], uses[1], uses[2]) > 9 and math.max(uses[0], uses[1], uses[2]) - math.min(uses[0], uses[1], uses[2]) < 6, "%(uses)");
+
+// A quarter that is a cavern has chambers for rooms, and those drawn for it,
+// which it grows on to; no corridor runs there. Ways lead on from it where
+// another begins: a tunnel, and doors for loops.
 var doors = 0;
+var drawn = 0;
 for seed in range(6) {
   var made = rl.dungeon(81, 41, rl.rng(seed), [
-    roomTries = 300, loopLength = 30,
-    quarters = [[x = 0, y = 0, width = 40, height = 41, cavern = [=]], [x = 40, y = 0, width = 41, height = 41]]
+    roomTries = 300, loopLength = 30, planned = 0.2,
+    plans = [[rows = ["..#..", ".....", "#.o.#", ".....", "..#.."], group = "den"], [rows = ["...", ".x.", "..."]]],
+    quarters = [[cavern = [=], group = "den"], [group = "hall"]]
   ]);
-  for y in range(41) {
-    if made.tiles->get(40, y) == 2 and made.tiles->get(39, y) != 0 { doors += 1; }
-    for x in range(40) { assert(made.tiles->get(x, y) != 2, "seed %(seed): a door at %(x) %(y), in the cavern"); }
+  for y in range(1, 40) {
+    for x in range(1, 80) {
+      if made.tiles->get(x, y) != 2 { continue; }
+      var sides = for side in [[1, 0], [-1, 0], [0, 1], [0, -1]] { if made.tiles->get(x + side[0], y + side[1]) == 1 { made.quarters->get(x + side[0], y + side[1]) } };
+      assert(1 in sides, "seed %(seed): a door at %(x) %(y), in the cavern");
+      if 0 in sides { doors += 1; }
+    }
   }
   for room in made.rooms {
-    assert((room.x + room.width <= 40) == (room.quarter == 0) and (room.shape == "cave") == (room.quarter == 0), "seed %(seed): %(room)");
+    if room.quarter == 1 {
+      assert(room.shape == "rectangle" or room.plan == 1, "seed %(seed): %(room)");
+    } else {
+      assert(room.shape == "cave" or room.plan == 0, "seed %(seed): %(room)");
+      if room.plan == 0 { drawn += 1; }
+    }
   }
-  var start = made.rooms[0];
-  var reach = rl.dijkstra(made.tiles, [[start.x + start.width \ 2, start.y + start.height \ 2]]);
-  for y in range(41) {
-    for x in range(81) { assert(made.tiles->get(x, y) == 0 or reach->get(x, y) != math.inf); }
-  }
+  assert(whole(made), "seed %(seed): it falls apart");
 }
-assert(doors > 6, "%(doors) doors lead into six caverns");
+assert(doors > 6 and drawn > 6, "%(doors) doors lead into six caverns, with %(drawn) rooms drawn by hand");
 for bad in [3, [open = 2], [least = 0], [chamber = 2.5]] {
   try { rl.dungeon(31, 21, rl.rng(3), [cavern = bad]); assert(false); } else e { assert(e.kind == "argument"); }
 }

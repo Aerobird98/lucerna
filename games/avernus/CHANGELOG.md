@@ -11,7 +11,16 @@ What changed up to 0.199.0 is in [Lucerna's changelog](../../CHANGELOG.md).
 - The cave of a hollow level is wider, and bats and jackals are as likely there as in any cave.
 - Fewer packs of monsters live in any cave, as few as lived on a hollow level.
 - A slanting wall is seen whole at first sight, where single blocks of it stood apart; what ends in the dark goes on there.
-- Four rooms drawn by hand for caves are gone: the twin pools, the web den, the fungus grotto and the island.
+- The parts of a level meet anywhere, in borders that wind, where they stood side by side; doors lead from one to the next.
+- Rooms drawn by hand for a cave have ragged edges that the cave grows on to, on a hollow level as well; dripstones and a sinkhole are new.
+- Three rooms are new in a crypt: a mourning chapel, an ossuary and a silent gallery.
+- Lakes, chasms and meadows have no straight shores.
+- Some machines belong to one part: goblin camps to halls, nests and vents to caves, grass, barricades and fire traps to ruins; dark rooms are most in crypts.
+- In halls a bell rings when the key is taken off its altar, and all who hear it come.
+- In a crypt the dead get up for the key, in smoke, from under the statues.
+- In a cave a key lies among puffballs that burst at every step.
+- In a ruin the floor falls in under whoever takes what is on the altar, and both go down to the next level.
+- A trap under an altar clicks as others do.
 - The text mode tells of a winding cave there, not of rooms and passages.
 
 ## 0.232.0 (2026-12-26)

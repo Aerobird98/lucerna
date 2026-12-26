@@ -100,6 +100,7 @@ With `straight`, `true`, it takes no diagonal step: the way for a bridge, where 
 The method is Bob Nystrom's [Rooms and Mazes](https://journal.stuffwithstuff.com/2014/12/21/rooms-and-mazes/).
 The result is `[tiles = field, rooms = [[x, y, width, height, shape], ...]]`, with tiles 0 wall, 1 floor, 2 door.
 Every floor cell is reachable and no corridor is a dead end.
+With [quarters](#quarters) it has a field of them too.
 
 | Option | If left out | Meaning |
 | --- | --- | --- |
@@ -110,14 +111,15 @@ Every floor cell is reachable and no corridor is a dead end.
 | `caves` | 0 | The chance that a room 5 or more a side is a `"cave"` instead of a `"rectangle"`. |
 | `plans`, `planned`, `solid` | | Rooms drawn by hand; see [below](#rooms-drawn-by-hand). |
 | `cavern` | | One cave in place of rooms and corridors; see [Caverns](#caverns). |
-| `quarters` | | Parts of the level built another way; see [Quarters](#quarters). |
+| `quarters` | | The parts it is cut into, each built its own way; see [Quarters](#quarters). |
 | `loopLength` | 0 | Above 0, loops are made by measure instead of `extraDoors`: a door wherever the way round is longer than that many steps. |
 
 Brogue and Hauberk make their loops by measure.
 
 ### rl.blob
 
-Noise is smoothed five times by a cellular automaton and the largest piece that hangs together is kept; it keeps off the field's edge.
+Noise is smoothed five times by a cellular automaton and the largest piece that hangs together is kept.
+It grows in the ellipse that the field holds, so it has no straight side and keeps off the edge.
 A small one may come out empty.
 
 ### rl.rng
@@ -170,6 +172,7 @@ It reports where each mark came to lie (`room.marks`, `[x, y, character]`) and w
 So the game can make a torch, water or a treasure of it.
 
 `weight` (1) says how often a plan is picked next to the others.
+Each time it has been, it is half as likely, so that the others come too.
 
 A plan has an odd width and height, from 3 to 63.
 Its floor must be of one piece, with the middle of the plan a part of it.
@@ -187,10 +190,12 @@ Nothing of a plan is filled in as a dead end.
 var made = rl.dungeon(81, 41, dice, [cavern = [open = 0.47]]);
 ```
 
-No room is tried there and no corridor runs there.
+No corridor runs there.
 The cave grows from the noise of `rl.blob`, smoothed the same way, but every piece of 12 cells or more stays.
 Each is joined to the largest by the shortest tunnel.
-Its rooms are its chambers: squares wholly open, found where the cave is wide, with the shape `"cave"`.
+
+With `planned` and `plans`, rooms drawn by hand lie in it: the cave grows on to them, whatever their edge.
+Its other rooms are its chambers: squares wholly open, found where the cave is wide, with the shape `"cave"`.
 The widest are found first, a cell apart at the least.
 
 | Option | If left out | Meaning |
@@ -202,24 +207,30 @@ The widest are found first, a cell apart at the least.
 ## Quarters
 
 A level need not be built one way all over.
-`quarters` is a list of rectangles, each with what is otherwise there:
+`quarters` is a list of ways to build, each a map of what is otherwise there:
 
 ```
 var made = rl.dungeon(81, 41, dice, [
   roomSize = 3, planned = 0.3, plans = plans,
   quarters = [
-    [x = 0, y = 0, width = 40, height = 41, roomSize = 1, winding = 0.9, planned = 0.1],
-    [x = 40, y = 0, width = 41, height = 41, roomSize = 5, caves = 0.5, group = "hall"]
+    [roomSize = 1, winding = 0.9, planned = 0.1],
+    [roomSize = 5, caves = 0.5, group = "hall"]
   ]
 ]);
+print(made.quarters->get(5, 5));  // 0 or 1: the quarter of a cell.
 ```
 
-With any quarters, every room is tried in one of them (the larger the quarter, the more of the tries) and lies wholly in it.
-`room.quarter` is its place in the list.
+The level is cut into as many parts, none of them much more than twice as large as another.
+Each grows from a place of its own until they meet, so their borders wind and lie any way.
+`made.quarters` is a field with the quarter of every cell, by its place in the list.
+
+A room is of the quarter that its middle lies in (`room.quarter`), and reaches over the border as it comes.
+A corridor stays in its own quarter, so doors lead from one to the next, and tunnels where no door does.
+The level is still of one piece.
+
 A quarter may set `roomSize`, `caves`, `planned`, `winding` (of the corridors in it) and `cavern`; what it leaves out is as the level has it.
 One that is a cavern has rock all round it.
-A tunnel leads on from there, and doors by `loopLength`, each through no more than 6 cells of that rock.
+Doors by `loopLength` lead there through no more than 6 cells of that rock.
 
 A quarter with a `group` draws only the plans of that `group` (a string a plan may have) and those with none.
-Corridors and doors join the quarters as they join rooms, so the level is still of one piece.
-The quarters should cover the level between them: where none lies, no room is tried.
+In a cavern only those of its group are drawn.

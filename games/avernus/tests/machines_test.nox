@@ -1,0 +1,167 @@
+// The machines of a level (core/machines.nox): where each is built, and what
+// taking the thing off an altar sets off.
+import core.actions;
+import core.architect;
+import core.items;
+import core.level;
+import core.monsters;
+import core.play;
+import tests.scene;
+import rl;
+import core.rules;
+
+// The first game among some seeds that has a machine of a name on a level of
+// a depth, with that machine and the thing it is about.
+fun with(name, depth) {
+  for seed in range(1, 200) {
+    var game = play.unwatched(seed, [depth = depth]);
+    for i, machine in game.level.machines {
+      if machine.name != name { continue; }
+      for item in game.items { if item.trap == i + 1 { return [game = game, machine = machine, item = item]; } }
+    }
+  }
+  assert(false, "no %(name) at depth %(depth)");
+}
+
+// The hero alone on the level steps onto the altar of a machine from beside it,
+// and takes what is there.
+fun take(found) {
+  var game = found.game;
+  var hero = game.hero;
+  var item = found.item;
+  for one in game.monsters { one.hp = 0; }
+  game.monsters = [];
+  for side in level.SIDES {
+    if not game.level->passable(item.x + side[0], item.y + side[1]) { continue; }
+    hero.x = item.x + side[0];
+    hero.y = item.y + side[1];
+    game->look();
+    actions.Walk(-side[0], -side[1])->perform(game, hero);
+    assert(item in hero.backpack, "%(item.key) stays on the altar");
+    return;
+  }
+  assert(false, "no one gets to the altar at %(item.x), %(item.y)");
+}
+
+// Whether a cell is by the way out of a machine.
+fun near(machine, x, y) { return rl.steps(machine.gate[0], machine.gate[1], x, y) <= 1; }
+
+// The machines that belong to a style are built there and nowhere else, and
+// all of them come up.
+fun testMachinesOfAStyleAreBuiltThere() {
+  var homes = [
+    nest = "cave", ("puffball hollow") = "cave", alarm = "halls", ("restless tomb") = "crypt",
+    ("barricaded room") = "ruin", ("falling floor") = "ruin", ("fire trap") = "ruin"
+  ];
+  var found = [=];
+  var vents = 0;
+  for seed in range(1, 61) {
+    var map = play.unwatched(seed, [depth = 5, mood = "plain"]).level;
+    for machine in map.machines {
+      if homes[machine.name] == nil { continue; }
+      var middle = machine.cells[#machine.cells \ 2];
+      var style = map->styleAt(middle[0], middle[1]);
+      assert(style == homes[machine.name], "seed %(seed): the %(machine.name) is in the %(style)");
+      found[machine.name] = true;
+    }
+    for vent in map.vents {
+      vents += 1;
+      assert(map->styleAt(vent[0], vent[1]) == "cave", "seed %(seed): a vent in the %(map->styleAt(vent[0], vent[1]))");
+    }
+  }
+  for name in homes->keys() { assert(found[name], "no %(name) on sixty levels"); }
+  assert(vents > 0);
+}
+
+// Fire bursts out by the door, and gas.
+fun testATrapGoesOffByTheDoor() {
+  for name, kind in [("fire trap") = "fire", ("gas trap") = "gas"] {
+    var found = with(name, 4);
+    var map = found.game.level;
+    take(found);
+    var there = for i, _ in (if kind == "fire" { map.fire } else { map.gas }) { map->cell(i) };
+    assert(#(for at in there { if near(found.machine, at[0], at[1]) { at } }) > 0, "no %(kind) by the door: %(there)");
+    assert("message.altar.%(kind)" in scene.said(found.game), "%(scene.said(found.game))");
+  }
+}
+
+// A bell calls those who hear it.
+fun testAnAlarmIsHeard() {
+  var found = with("alarm", 4);
+  var game = found.game;
+  // (It sleeps by the way out, once the hero has the key.)
+  var goblin;
+  game->listen(fun(g, what, actor, about) {
+    if what != "pickup" { return; }
+    var inside = for cell in found.machine.cells { if near(found.machine, cell[0], cell[1]) { cell } };
+    goblin = scene.put(game, "goblin", inside[0][0], inside[0][1], true);
+  });
+  take(found);
+  assert("message.trap.alarm.altar.you" in scene.said(game), "%(scene.said(game))");
+  assert(not goblin.asleep and goblin->state() == "hunting", "the goblin is %(goblin->state())");
+}
+
+// Who lies under the statues gets up for the key, and comes; more of them the
+// deeper, and none on the first levels.
+fun testATombIsRestless() {
+  for depth in [3, 7] {
+    var found = with("restless tomb", depth);
+    var game = found.game;
+    take(found);
+    assert("message.altar.grave" in scene.said(game), "%(scene.said(game))");
+    assert(#game.monsters == 1 + depth \ 4, "depth %(depth): %(#game.monsters) got up");
+    for one in game.monsters {
+      assert(one.breed == monsters.BREEDS.smokeshade and one->state() == "hunting", "a %(one.breed.key) that is %(one->state())");
+      assert(game.level.gas[game.level->index(one.x, one.y)].kind == "smoke", "it got up without smoke");
+    }
+  }
+  for seed in range(1, 40) {
+    for machine in play.unwatched(seed, [depth = 2]).level.machines { assert(machine.name != "restless tomb", "seed %(seed): a tomb at depth 2"); }
+  }
+}
+
+// Every step in a puffball hollow bursts a pod.
+fun testAPuffballHollowIsFullOfPods() {
+  for seed in range(1, 200) {
+    var game = play.unwatched(seed, [depth = 3]);
+    var map = game.level;
+    for machine in map.machines {
+      if machine.name != "puffball hollow" { continue; }
+      var bare = for cell in machine.cells { if map->tile(cell[0], cell[1]) == level.FLOOR { cell } };
+      assert(#bare == 0, "no pods at %(bare)");
+      assert(#(for cell in machine.cells { if map->tile(cell[0], cell[1]) == level.ALTAR { cell } }) == 1);
+      return;
+    }
+  }
+  assert(false, "no puffball hollow");
+}
+
+// The floor about an altar falls in under whoever takes the thing, but for that
+// by the door, and what else lies there slides to it.
+fun testAFloorFallsIn() {
+  var found = with("falling floor", 4);
+  var game = found.game;
+  var map = game.level;
+  var cells = found.machine.cells;
+  var far = for cell in cells { if not near(found.machine, cell[0], cell[1]) and map->tile(cell[0], cell[1]) == level.FLOOR { cell } };
+  var other = items.Item("sword");
+  game->lay(other, far[0][0], far[0][1]);
+  var hp = game.hero.hp;
+  take(found);
+  assert(game.level.depth == 5 and found.item in game.hero.backpack, "the hero is at depth %(game.level.depth)");
+  assert(game.hero.hp < hp, "the fall did no harm");
+  for cell in cells {
+    var tile = level.TILES[map->tile(cell[0], cell[1])];
+    assert(tile.blocked or tile.light != nil or near(found.machine, cell[0], cell[1]), "%(tile.key) is left at %(cell)");
+  }
+  assert(map->tile(other.x, other.y) != level.CHASM, "the sword hangs in the air");
+  // One that floats stays where it is.
+  found = with("falling floor", 4);
+  found.game->afflict(found.game.hero, "floating", 20);
+  take(found);
+  assert(found.game.level.depth == 4 and found.game.level->tile(found.game.hero.x, found.game.hero.y) == level.CHASM, "the hero does not float");
+  // There is nothing under the last level.
+  for seed in range(1, 40) {
+    for machine in play.unwatched(seed, [depth = rules.levels.depths]).level.machines { assert(machine.name != "falling floor", "seed %(seed): the last floor falls in"); }
+  }
+}

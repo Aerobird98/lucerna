@@ -1,6 +1,7 @@
 #include "dungeon.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <optional>
 
 namespace lucerna {
@@ -10,17 +11,27 @@ namespace {
 // The four directions a corridor runs in and a piece hangs together by.
 constexpr Point kStraight[4] = {{0, -1}, {1, 0}, {0, 1}, {-1, 0}};
 
-// Brogue's cave: noise, of which [fill] is open (1), smoothed five times
-// by a cellular automaton. It keeps [edge] cells off the sides.
-Cells<int> caveNoise(int width, int height, int edge, double fill, Rng &rng) {
-    Cells<int> open(width, height, 0);
-    for (int y = edge; y < height - edge; y++) {
-        for (int x = edge; x < width - edge; x++) open.at(x, y) = rng.unit() < fill ? 1 : 0;
+// What a cave is grown in: rock (0) and open cells (1) that stay so, and
+// cells where it grows.
+constexpr int kGrows = 2;
+
+// A quarter is laid of stones of about this many cells, and begins at one
+// of so many.
+constexpr int kStone = 200;
+constexpr std::size_t kPicks = 8;
+
+// A cave: noise, [fill] of it open, smoothed five times by a cellular
+// automaton. 1 where it is open, 0 elsewhere.
+Cells<int> grown(const Cells<int> &mould, double fill, Rng &rng) {
+    Cells<int> open = mould;
+    for (int &cell : open.all()) {
+        if (cell == kGrows) cell = rng.unit() < fill ? 1 : 0;
     }
     for (int round = 0; round < 5; round++) {
         const Cells<int> before = open;
-        for (int y = edge; y < height - edge; y++) {
-            for (int x = edge; x < width - edge; x++) {
+        for (int y = 0; y < mould.height(); y++) {
+            for (int x = 0; x < mould.width(); x++) {
+                if (mould.at(x, y) != kGrows) continue;
                 int around = 0;
                 for (Point d : kNeighbours) {
                     Point next{x + d.x, y + d.y};
@@ -134,7 +145,7 @@ Field marked(const Cells<int> &cells, int mark) {
 std::vector<Point> roomCells(const Dungeon::Room &room, Rng &rng) {
     int w = room.width;
     int h = room.height;
-    Cells<int> open = room.shape == Dungeon::Shape::Cave ? caveNoise(w, h, 0, 0.55, rng) : Cells<int>(w, h, 1);
+    Cells<int> open = room.shape == Dungeon::Shape::Cave ? grown(Cells<int>(w, h, kGrows), 0.55, rng) : Cells<int>(w, h, 1);
     // The odd column and row nearest the middle; the room's own corner is
     // on odd cells, so these are even offsets.
     Point middle{w / 2, h / 2};
@@ -213,9 +224,9 @@ std::string planProblem(const DungeonPlan &plan, const std::string &solid) {
 
 namespace {
 
-// Digs a level of rooms and corridors, a stage after another: rooms,
-// caverns, mazes between them, doors that join it all, dead ends filled in,
-// tunnels to what no door could join, loops.
+// Digs a level of rooms and corridors, a stage after another: its
+// quarters, rooms, caverns, mazes between them, doors that join it all,
+// dead ends filled in, tunnels to what no door could join, loops.
 class Digger {
    public:
     Digger(int width, int height, Rng &rng, const DungeonOptions &options)
@@ -225,13 +236,15 @@ class Digger {
           height_(height),
           right_((width - 2) % 2 == 1 ? width - 2 : width - 3),
           bottom_((height - 2) % 2 == 1 ? height - 2 : height - 3),
-          out_{Field(width, height, Dungeon::kWall), {}},
+          out_{Field(width, height, Dungeon::kWall), Field(width, height, 0), {}},
           regions_(width, height, -1),
+          quarters_(width, height, options.quarters.empty() ? -1 : 0),
           kept_(width, height, kFree) {
-        for (const DungeonQuarter &quarter : options.quarters) areas_ += areaOf(quarter);
+        for (const DungeonPlan &plan : options.plans) weights_.push_back(plan.weight);
     }
 
     Dungeon dig() {
+        if (options_.quarters.size() > 1) divide();
         if (width_ >= 5 && height_ >= 5) {
             for (int i = 0; i < options_.roomTries; i++) room();
             caverns();
@@ -241,6 +254,7 @@ class Digger {
             tunnels();
             if (options_.loopLength > 0) loops();
         }
+        if (!options_.quarters.empty()) face();
         return std::move(out_);
     }
 
@@ -270,9 +284,6 @@ class Digger {
         std::vector<int> regions;
     };
 
-    static long long areaOf(const DungeonQuarter &quarter) {
-        return static_cast<long long>(std::max(quarter.width, 0)) * std::max(quarter.height, 0);
-    }
     // What a quarter has of its own, or the level's.
     template <typename T>
     static T ownOr(T own, T level) {
@@ -294,80 +305,128 @@ class Digger {
         return false;
     }
 
-    // Which quarter the next room is tried in, each as likely as it is
-    // large; -1 with none.
-    int pickQuarter() {
-        if (areas_ <= 0) return -1;
-        long long pick = rng_.between(0, areas_ - 1);
-        int last = static_cast<int>(options_.quarters.size()) - 1;
-        for (int i = 0; i < last; i++) {
-            pick -= areaOf(options_.quarters[static_cast<std::size_t>(i)]);
-            if (pick < 0) return i;
+    // Cuts the level into its quarters. The ground is taken as stones, each
+    // all that is nearest to one of some cells strewn over it. A quarter
+    // grows from a stone of its own, stone by stone wherever it can, and
+    // next is always the one that is the smallest for its share: so they
+    // meet anywhere, in borders that wind.
+    void divide() {
+        struct Part {
+            double share;             // One is at most twice as large as another.
+            std::vector<Point> edge;  // Where it can grow.
+            std::size_t size = 0;
+        };
+        std::vector<Part> parts;
+        std::size_t many = std::max(options_.quarters.size() * kPicks, static_cast<std::size_t>(width_ * height_ / kStone));
+        std::vector<Point> middles;
+        while (middles.size() < many) middles.push_back({static_cast<int>(rng_.between(0, width_ - 1)), static_cast<int>(rng_.between(0, height_ - 1))});
+        std::vector<std::vector<Point>> stones(many);
+        Cells<int> stoneAt(width_, height_, 0);
+        for (int y = 0; y < height_; y++) {
+            for (int x = 0; x < width_; x++) {
+                auto far = [&](Point middle) { return (middle.x - x) * (middle.x - x) + (middle.y - y) * (middle.y - y); };
+                auto nearest = std::min_element(middles.begin(), middles.end(), [&](Point a, Point b) { return far(a) < far(b); }) - middles.begin();
+                stoneAt.at(x, y) = static_cast<int>(nearest);
+                stones[static_cast<std::size_t>(nearest)].push_back({x, y});
+            }
         }
-        return last;
+        quarters_.fill(-1);
+        auto take = [&](std::size_t index, Point from) {
+            const std::vector<Point> &stone = stones[static_cast<std::size_t>(stoneAt.at(from))];
+            parts[index].size += stone.size();
+            for (Point at : stone) quarters_.at(at) = static_cast<int>(index);
+            for (Point at : stone) {
+                for (Point d : kStraight) {
+                    Point to{at.x + d.x, at.y + d.y};
+                    if (quarters_.inside(to) && quarters_.at(to) < 0) parts[index].edge.push_back(to);
+                }
+            }
+        };
+        std::vector<Point> seeds;
+        for (std::size_t i = 0; i < options_.quarters.size(); i++) {
+            auto from = middles.begin() + static_cast<std::ptrdiff_t>(i * kPicks);
+            seeds.push_back(farthest(from, from + kPicks, seeds));
+            parts.push_back({1 + rng_.unit(), {}});
+        }
+        for (std::size_t i = 0; i < seeds.size(); i++) take(i, seeds[i]);
+        for (;;) {
+            Part *next = nullptr;
+            for (Part &part : parts) {
+                if (!part.edge.empty() && (next == nullptr || static_cast<double>(part.size) / part.share < static_cast<double>(next->size) / next->share)) next = &part;
+            }
+            if (next == nullptr) break;
+            std::swap(next->edge[static_cast<std::size_t>(rng_.between(0, static_cast<std::int64_t>(next->edge.size()) - 1))], next->edge.back());
+            Point at = next->edge.back();
+            next->edge.pop_back();
+            if (quarters_.at(at) < 0) take(static_cast<std::size_t>(next - parts.data()), at);
+        }
+    }
+    // Of a few cells the one farthest from some others, for the width and
+    // the height of the level.
+    Point farthest(std::vector<Point>::const_iterator from, std::vector<Point>::const_iterator to, const std::vector<Point> &others) const {
+        auto away = [&](Point at) {
+            double nearest = 2;
+            for (Point other : others) {
+                nearest = std::min(nearest, std::hypot((at.x - other.x) / static_cast<double>(width_), (at.y - other.y) / static_cast<double>(height_)));
+            }
+            return nearest;
+        };
+        return *std::max_element(from, to, [&](Point a, Point b) { return away(a) < away(b); });
+    }
+
+    // The quarter of a number, or for -1 one that has all as the level.
+    const DungeonQuarter &quarterOf(int index) const {
+        static const DungeonQuarter kAnywhere;
+        return index >= 0 ? options_.quarters[static_cast<std::size_t>(index)] : kAnywhere;
+    }
+    const std::optional<DungeonCavern> &cavernOf(int index) const {
+        const DungeonQuarter &quarter = quarterOf(index);
+        return quarter.cavern ? quarter.cavern : options_.cavern;
     }
 
     // A plan for a room, by the weights of those that fit the quarter; -1
     // for none. (No die is thrown where none could come of it.)
-    int pickPlan(const DungeonQuarter &quarter) {
-        auto fits = [&](const DungeonPlan &plan) {
-            return quarter.group.empty() || plan.group.empty() || plan.group == quarter.group;
+    int pickPlan(int index) {
+        const DungeonQuarter &quarter = quarterOf(index);
+        auto weightOf = [&](std::size_t i) {
+            const std::string &group = options_.plans[i].group;
+            bool fits = group == quarter.group || (!cavernOf(index) && (quarter.group.empty() || group.empty()));
+            return fits ? weights_[i] : 0;
         };
         double fitting = 0;
-        for (const DungeonPlan &plan : options_.plans) fitting += fits(plan) ? plan.weight : 0;
+        for (std::size_t i = 0; i < weights_.size(); i++) fitting += weightOf(i);
         double planned = ownOr(quarter.planned, options_.planned);
         if (fitting <= 0 || planned <= 0 || rng_.unit() >= planned) return -1;
         double pick = rng_.unit() * fitting;
         int last = -1;
-        for (std::size_t i = 0; i < options_.plans.size() && pick >= 0; i++) {
-            if (!fits(options_.plans[i])) continue;
+        for (std::size_t i = 0; i < weights_.size() && pick >= 0; i++) {
+            if (weightOf(i) <= 0) continue;
             last = static_cast<int>(i);
-            pick -= options_.plans[i].weight;
+            pick -= weightOf(i);
         }
         return last;
     }
 
-    Draft draft(const DungeonQuarter &quarter) {
+    Draft draft(int index) {
         Draft made;
-        made.plan = pickPlan(quarter);
+        made.plan = pickPlan(index);
         if (made.plan >= 0) {
             made.rows = turned(options_.plans[static_cast<std::size_t>(made.plan)].rows, static_cast<int>(rng_.between(0, 7)));
             made.width = static_cast<int>(made.rows[0].size());
             made.height = static_cast<int>(made.rows.size());
-            return made;
+        } else if (!cavernOf(index)) {
+            int most = std::max(ownOr(quarterOf(index).roomSize, options_.roomSize), 0);
+            int size = static_cast<int>(rng_.between(1, 1 + most)) * 2 + 1;
+            int stretch = static_cast<int>(rng_.between(0, 1 + size / 2)) * 2;
+            bool wide = rng_.between(0, 1) == 0;
+            made.width = size + (wide ? stretch : 0);
+            made.height = size + (wide ? 0 : stretch);
         }
-        int most = std::max(ownOr(quarter.roomSize, options_.roomSize), 0);
-        int size = static_cast<int>(rng_.between(1, 1 + most)) * 2 + 1;
-        int stretch = static_cast<int>(rng_.between(0, 1 + size / 2)) * 2;
-        bool wide = rng_.between(0, 1) == 0;
-        made.width = size + (wide ? stretch : 0);
-        made.height = size + (wide ? 0 : stretch);
         return made;
     }
 
     // An odd number from [low] to [high]: rooms lie at odd places.
     int oddBetween(int low, int high) { return low + static_cast<int>(rng_.between(0, (high - low) / 2)) * 2; }
-
-    // The quarter of a number, or for -1 one that has all as the level.
-    const DungeonQuarter &quarterAt(int index) const {
-        static const DungeonQuarter kAnywhere;
-        return index >= 0 ? options_.quarters[static_cast<std::size_t>(index)] : kAnywhere;
-    }
-    // What can be open of it, or of the level: from one odd column and row
-    // to another.
-    struct Ground {
-        int left, top, right, bottom;
-    };
-    Ground groundOf(int index) const {
-        if (index < 0) return {1, 1, right_, bottom_};
-        const DungeonQuarter &quarter = quarterAt(index);
-        return {std::max(1, quarter.x) | 1, std::max(1, quarter.y) | 1, (std::min(right_, quarter.x + quarter.width - 1) - 1) | 1,
-                (std::min(bottom_, quarter.y + quarter.height - 1) - 1) | 1};
-    }
-    const std::optional<DungeonCavern> &cavernOf(int index) const {
-        const DungeonQuarter &quarter = quarterAt(index);
-        return quarter.cavern ? quarter.cavern : options_.cavern;
-    }
 
     // Whether a rectangle is a cell away from every room.
     bool isApart(int x, int y, int width, int height) const {
@@ -376,31 +435,47 @@ class Digger {
         });
     }
 
-    // Tries one room: of an odd size at an odd place, touching no other,
-    // and none in a cavern.
+    // Whether a room may lie where it is: its middle in its quarter, and in
+    // a cavern its corners too, for it is to be a part of that.
+    bool isAtHome(const Dungeon::Room &room) const {
+        int right = room.x + room.width - 1;
+        int bottom = room.y + room.height - 1;
+        auto isOwn = [&](int x, int y) { return quarters_.at(x, y) == room.quarter; };
+        return isOwn(room.x + room.width / 2, room.y + room.height / 2) &&
+               (!cavernOf(room.quarter) || (isOwn(room.x, room.y) && isOwn(right, room.y) && isOwn(room.x, bottom) && isOwn(right, bottom)));
+    }
+
+    // Tries one room: of an odd size at an odd place, touching no other. Its
+    // quarter is that of a cell picked at random; what it takes of the next
+    // one is of its own from then on. In a cavern there are only rooms drawn
+    // by hand.
     void room() {
-        int index = pickQuarter();
-        if (cavernOf(index)) return;
-        const DungeonQuarter &quarter = quarterAt(index);
-        Draft made = draft(quarter);
-        if (made.width > right_ || made.height > bottom_) return;
-        Ground ground = groundOf(index);
-        int farX = ground.right - made.width + 1;
-        int farY = ground.bottom - made.height + 1;
-        if (farX < ground.left || farY < ground.top) return;
-        int x = oddBetween(ground.left, farX);
-        int y = oddBetween(ground.top, farY);
-        if (!isApart(x, y, made.width, made.height)) return;
-        Dungeon::Room room{x, y, made.width, made.height, Dungeon::Shape::Rectangle, made.plan, index, {}};
-        double caves = ownOr(quarter.caves, options_.caves);
+        int index = options_.quarters.empty() ? -1 : quarters_.at(static_cast<int>(rng_.between(0, width_ - 1)), static_cast<int>(rng_.between(0, height_ - 1)));
+        Draft made = draft(index);
+        int farX = right_ - made.width + 1;
+        int farY = bottom_ - made.height + 1;
+        if (made.width == 0 || farX < 1 || farY < 1) return;
+        Dungeon::Room room{0, 0, made.width, made.height, Dungeon::Shape::Rectangle, made.plan, index, {}};
+        bool found = false;
+        for (int i = 0; i < 10 && !found; i++) {
+            room.x = oddBetween(1, farX);
+            room.y = oddBetween(1, farY);
+            found = isAtHome(room);
+        }
+        if (!found || !isApart(room.x, room.y, room.width, room.height)) return;
+        double caves = ownOr(quarterOf(index).caves, options_.caves);
         newRegion();
+        for (int dy = 0; dy < room.height; dy++) {
+            for (int dx = 0; dx < room.width; dx++) quarters_.at(room.x + dx, room.y + dy) = index;
+        }
         if (made.plan >= 0) {
             room.shape = Dungeon::Shape::Plan;
             digPlan(room, made.rows);
+            weights_[static_cast<std::size_t>(made.plan)] /= 2;  // (So that others come too.)
         } else {
             if (caves > 0 && room.width >= 5 && room.height >= 5 && rng_.unit() < caves) room.shape = Dungeon::Shape::Cave;
             for (int dy = 0; dy < room.height; dy++) {
-                for (int dx = 0; dx < room.width; dx++) kept_.at(x + dx, y + dy) = kRoom;
+                for (int dx = 0; dx < room.width; dx++) kept_.at(room.x + dx, room.y + dy) = kRoom;
             }
             for (Point p : roomCells(room, rng_)) carve(p);
         }
@@ -426,35 +501,50 @@ class Digger {
         for (std::size_t i = 0; i < options_.quarters.size(); i++) cavern(static_cast<int>(i));
     }
 
-    // It is grown in its quarter alone, with rock all round it, that ways
-    // on from there are dug through (see tunnels and loops).
+    // It grows in its quarter alone, with rock all round it, that ways on
+    // from there are dug through (see tunnels and loops); and on to the
+    // rooms drawn by hand that are there already.
     void cavern(int index) {
         const std::optional<DungeonCavern> &options = cavernOf(index);
         if (!options) return;
-        Ground ground = groundOf(index);
-        int width = ground.right - ground.left + 1;
-        int height = ground.bottom - ground.top + 1;
-        Cells<int> open = caveNoise(width + 2, height + 2, 1, options->open, rng_);
-        int main = numberPieces(open, 12);
-        if (main == 0) return;
-        tunnel(open, main);
-        newRegion();
-        for (int y = 1; y <= height; y++) {
-            for (int x = 1; x <= width; x++) {
-                Point at{ground.left + x - 1, ground.top + y - 1};
-                kept_.at(at) = kCavern;
-                if (open.at(x, y) == main) carve(at);
+        Cells<int> mould(width_, height_, 0);
+        for (int y = 1; y <= bottom_; y++) {
+            for (int x = 1; x <= right_; x++) {
+                Point at{x, y};
+                if (quarters_.at(at) != index) continue;
+                if (kept_.at(at) != kFree) {
+                    mould.at(at) = isOpen(at) ? 1 : 0;
+                } else {
+                    kept_.at(at) = kCavern;
+                    if (isInner(at)) mould.at(at) = kGrows;
+                }
             }
         }
-        chambers(index, ground, *options);
+        Cells<int> open = grown(mould, options->open, rng_);
+        int main = numberPieces(open, 12);
+        if (main == 0) return;
+        open.fill(mould, [](int cell) { return cell == 0 ? std::optional(-1) : std::nullopt; });
+        tunnel(open, main);
+        newRegion();
+        for (int y = 1; y <= bottom_; y++) {
+            for (int x = 1; x <= right_; x++) {
+                if (open.at(x, y) == main) carve({x, y});
+            }
+        }
+        chambers(index, *options);
+    }
+
+    // Whether no cell around one is of another quarter.
+    bool isInner(Point at) const {
+        return std::all_of(std::begin(kNeighbours), std::end(kNeighbours), [&](Point d) { return quarters_.at(at.x + d.x, at.y + d.y) == quarters_.at(at); });
     }
 
     // The largest squares of a cavern first, then smaller ones.
-    void chambers(int index, const Ground &ground, const DungeonCavern &options) {
+    void chambers(int index, const DungeonCavern &options) {
         for (int side = std::max(options.least, options.chamber); side >= options.least; side -= 2) {
-            for (int y = ground.top; y + side <= ground.bottom + 1; y++) {
-                for (int x = ground.left; x + side <= ground.right + 1; x++) {
-                    if (isApart(x, y, side, side) && isWide(x, y, side)) {
+            for (int y = 1; y + side <= bottom_ + 1; y++) {
+                for (int x = 1; x + side <= right_ + 1; x++) {
+                    if (quarters_.at(x, y) == index && isApart(x, y, side, side) && isWide(x, y, side)) {
                         out_.rooms.push_back({x, y, side, side, Dungeon::Shape::Cave, -1, index, {}});
                     }
                 }
@@ -479,21 +569,14 @@ class Digger {
         }
     }
 
-    // How often a corridor turns at a cell.
-    double windingAt(Point p) const {
-        for (const DungeonQuarter &quarter : options_.quarters) {
-            if (p.x >= quarter.x && p.y >= quarter.y && p.x < quarter.x + quarter.width && p.y < quarter.y + quarter.height) {
-                return ownOr(quarter.winding, options_.winding);
-            }
-        }
-        return options_.winding;
-    }
-
+    // Corridors that wind from a cell on, wherever there is rock left of its
+    // quarter.
     void maze(Point start) {
         auto canCarve = [&](Point p, Point d) {
             Point to{p.x + d.x * 2, p.y + d.y * 2};
-            return to.x >= 1 && to.y >= 1 && to.x <= right_ && to.y <= bottom_ && !isOpen(to) && kept_.at(to) == kFree;
+            return to.x >= 1 && to.y >= 1 && to.x <= right_ && to.y <= bottom_ && !isOpen(to) && kept_.at(to) == kFree && quarters_.at(to) == quarters_.at(start);
         };
+        double winding = ownOr(quarterOf(quarters_.at(start)).winding, options_.winding);
         newRegion();
         carve(start);
         std::vector<Point> cells{start};
@@ -509,10 +592,11 @@ class Digger {
                 last = -1;
                 continue;
             }
-            bool on = last >= 0 && std::find(ways.begin(), ways.end(), last) != ways.end() && rng_.unit() >= windingAt(cell);
+            bool on = last >= 0 && std::find(ways.begin(), ways.end(), last) != ways.end() && rng_.unit() >= winding;
             if (!on) last = ways[static_cast<std::size_t>(rng_.between(0, static_cast<std::int64_t>(ways.size()) - 1))];
             Point d = kStraight[last];
             carve({cell.x + d.x, cell.y + d.y});
+            quarters_.at(cell.x + d.x, cell.y + d.y) = quarters_.at(start);
             carve({cell.x + d.x * 2, cell.y + d.y * 2});
             cells.push_back({cell.x + d.x * 2, cell.y + d.y * 2});
         }
@@ -684,6 +768,26 @@ class Digger {
         return false;
     }
 
+    // Rock and doors go to the quarter of the floor beside them, the first
+    // of them where there is more than one, so that a wall between two is
+    // all of one.
+    void face() {
+        for (int y = 0; y < height_; y++) {
+            for (int x = 0; x < width_; x++) {
+                int quarter = quarters_.at(x, y);
+                if (out_.tiles.at(x, y) != Dungeon::kFloor) {
+                    int first = static_cast<int>(options_.quarters.size());
+                    for (Point d : kNeighbours) {
+                        Point by{x + d.x, y + d.y};
+                        if (out_.tiles.inside(by) && out_.tiles.at(by) == Dungeon::kFloor) first = std::min(first, quarters_.at(by));
+                    }
+                    if (first < static_cast<int>(options_.quarters.size())) quarter = first;
+                }
+                out_.quarters.at(x, y) = quarter;
+            }
+        }
+    }
+
     Rng &rng_;
     const DungeonOptions &options_;
     int width_;
@@ -693,8 +797,9 @@ class Digger {
     Dungeon out_;
     Cells<int> regions_;  // The region of every open cell, -1 for rock.
     int regionCount_ = 0;
+    Cells<int> quarters_;  // The quarter of every cell, -1 for none.
     Cells<int> kept_;      // See Kept.
-    long long areas_ = 0;  // Of all the quarters.
+    std::vector<double> weights_;  // Of the plans, as they are now.
 };
 
 }  // namespace
@@ -704,7 +809,16 @@ Dungeon dungeon(int width, int height, Rng &rng, const DungeonOptions &options) 
 }
 
 Field blob(int width, int height, Rng &rng) {
-    Cells<int> open = caveNoise(width, height, 1, 0.55, rng);
+    Cells<int> mould(width, height, 0);
+    for (int y = 0; y < height; y++) {
+        for (int x = 0; x < width; x++) {
+            // How far off the middle, of the way to the edge.
+            double across = (2 * x + 1 - width) / (width - 1.0);
+            double down = (2 * y + 1 - height) / (height - 1.0);
+            if (across * across + down * down < 1) mould.at(x, y) = kGrows;
+        }
+    }
+    Cells<int> open = grown(mould, 0.55, rng);
     return marked(open, numberPieces(open, 1));
 }
 

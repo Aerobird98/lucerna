@@ -8,6 +8,7 @@ import core.play;
 import tests.scene;
 import math;
 import rl;
+import core.rooms;
 import core.rules;
 
 fun made(seed, depth) {
@@ -48,46 +49,66 @@ fun testTheStairsCanBeReached() {
   }
 }
 
-// A level is built in styles, part by part from side to side, and no two beside
-// each other alike; one that is a cave from end to end is of one part.
-fun testEveryPartOfALevelHasAStyle() {
+// A level is built in styles, no two of its quarters alike, and each cell is of
+// one; one that is a cave from end to end is of one quarter.
+fun testEveryQuarterOfALevelHasAStyleOfItsOwn() {
   for seed in range(1, 6) {
     var built = architect.build(3, rules.levels.width, rules.levels.height, rl.rng(seed), false, "plain");
-    var from = 0;
-    var before = nil;
-    for part in built.quarters {
-      assert(part[0] == from and part[2] != before and architect.STYLES[part[2]] != nil, "seed %(seed): %(built.quarters)");
-      for y in range(built.height) {
-        for x in range(from, from + part[1]) { assert(built->styleAt(x, y) == part[2], "seed %(seed): %(x) %(y) is %(built->styleAt(x, y)), not %(part[2])"); }
-      }
-      from += part[1];
-      before = part[2];
+    var ground = 0;
+    for i, key in built.quarters {
+      var cells = built.quarter->cells(i);
+      ground += #cells;
+      assert(architect.STYLES[key] != nil and built.quarters->find(key) == i and #cells > 500, "seed %(seed): %(built.quarters), %(#cells) cells of %(key)");
+      assert(built->styleAt(cells[0][0], cells[0][1]) == key, "seed %(seed): %(cells[0]) is %(built->styleAt(cells[0][0], cells[0][1])), not %(key)");
     }
-    assert(from == built.width, "seed %(seed): the styles go as far as %(from)");
+    assert(ground == built.width * built.height, "seed %(seed): %(ground) cells have a style");
+    for room in built.rooms {
+      var middle = level.middle(room);
+      assert(built->styleAt(middle[0], middle[1]) == room.style, "seed %(seed): %(room) stands in %(built->styleAt(middle[0], middle[1]))");
+    }
   }
   var hollow = architect.build(3, rules.levels.width, rules.levels.height, rl.rng(1), false, "hollow");
   assert(#hollow.quarters == 1 and hollow->styleAt(5, 5) == "cave" and hollow->styleAt(hollow.width - 5, 5) == "cave");
 }
 
-// A quarter that is a cave is one all over: its rooms are its chambers, none of
-// them built or drawn by hand, and no corridors run there.
+// A quarter that is a cave is one all over: its rooms are its chambers and
+// those drawn by hand for it, and no corridors run there.
 fun testACaveHasNoCorridors() {
   var open = 0;
   var narrow = 0;
   for seed in range(1, 9) {
     var built = made(seed, 3);
-    for room in built.rooms { assert(room.style != "cave" or room.shape == "cave", "seed %(seed): %(room)"); }
-    for x in range(built.width) {
-      if built->styleAt(x, 0) != "cave" { continue; }
-      for y in range(built.height) {
-        if built->tile(x, y) == level.WALL { continue; }
-        var walls = for side in level.SIDES { built->tile(x + side[0], y + side[1]) == level.WALL };
+    for room in built.rooms { assert(room.style != "cave" or room.shape != "rectangle", "seed %(seed): %(room)"); }
+    for i, key in built.quarters {
+      if key != "cave" { continue; }
+      for cell in built.quarter->cells(i) {
+        if built->tile(cell[0], cell[1]) == level.WALL { continue; }
+        var walls = for side in level.SIDES { built->tile(cell[0] + side[0], cell[1] + side[1]) == level.WALL };
         open += 1;
         if (walls[0] and walls[1]) or (walls[2] and walls[3]) { narrow += 1; }
       }
     }
   }
   assert(open > 0 and narrow * 20 < open, "%(narrow) of %(open) cells are one wide");
+}
+
+// A room drawn by hand for a style is found there and nowhere else, in a cave
+// as well, and on a level that is all cave.
+fun testRoomsOfAStyleAreFoundThere() {
+  var own = [=];
+  for plan in rooms.PLANS { own[plan.name] = plan.group; }
+  var found = [=];
+  for seed in range(1, 13) {
+    for mood in ["plain", "hollow"] {
+      var built = architect.build(4, rules.levels.width, rules.levels.height, rl.rng(seed), false, mood);
+      for room in built.rooms {
+        if room.name == nil { continue; }
+        assert(own[room.name] == room.style or (own[room.name] == nil and room.style != "cave"), "seed %(seed): the %(room.name) in a %(room.style)");
+        if own[room.name] != nil { found["%(mood) %(room.style)"] = true; }
+      }
+    }
+  }
+  for key in ["plain halls", "plain crypt", "plain cave", "plain ruin", "hollow cave"] { assert(found[key], "no room drawn for it on a level: %(key)"); }
 }
 
 // Of a flooded level a tenth is deep water and of a riven one a twentieth is

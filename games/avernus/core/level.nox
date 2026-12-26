@@ -317,7 +317,8 @@ class Level {
                       // one in the chest that stands there.
   var caches = [];    // [x, y] where a room drawn by hand keeps a thing.
   var mood;           // What the level is like: a key of architect.MOODS.
-  var quarters = [];  // How it is cut up: [x, width, style] side by side, and
+  var quarters = [];  // The style of each part it is cut into (a key of
+                      // architect.STYLES), and
   var quarter;        // in which of them a cell is: its place there.
   var machines = [];  // What machines.nox built here: [name, gate, size].
   var claimed;        // The cells of a machine that keeps its place to
@@ -344,7 +345,6 @@ class Level {
     self.claimed = rl.field(width, height, 0);
     self.inRoom = rl.field(width, height, 0);
     self.dark = rl.field(width, height, 0);
-    self.quarter = rl.field(width, height, 0);
   }
 
   // The index a cell is kept by in what only some cells have (gas, fire,
@@ -367,7 +367,7 @@ class Level {
   }
 
   // The style a cell is built in (a key of architect.STYLES).
-  fun styleAt(self, x, y) { return self.quarters[self.quarter->get(x, y)][2]; }
+  fun styleAt(self, x, y) { return self.quarters[self.quarter->get(x, y)]; }
 
   fun tile(self, x, y) { return self.tiles->get(x, y); }
 
@@ -549,7 +549,7 @@ class Level {
 return [
   SIDES = SIDES, STEPS = STEPS, inside = inside, middle = middle, within = within, priced = priced, hollow = hollow, around = around, reach = reach, nearest = nearest, closest = closest,
   WALL = WALL, FLOOR = FLOOR, DOOR = DOOR, OPEN_DOOR = OPEN_DOOR, STAIRS = STAIRS, SECRET_DOOR = SECRET_DOOR,
-  BRIDGE = BRIDGE, STONES = STONES, WEB = WEB, CHAIR = CHAIR, BLOODWORT = BLOODWORT, GILLWORT = GILLWORT, FLOATCAP = FLOATCAP, PUFFBALL = PUFFBALL, HEMLOCK = HEMLOCK, SHADEWORT = SHADEWORT, GLOWCAP = GLOWCAP, NETTLE = NETTLE, SLEEPCAP = SLEEPCAP, SWIFTROOT = SWIFTROOT, LEADROOT = LEADROOT,
+  BRIDGE = BRIDGE, STONES = STONES, WEB = WEB, CHAIR = CHAIR, BLOODWORT = BLOODWORT, GILLWORT = GILLWORT, FLOATCAP = FLOATCAP, PUFFBALL = PUFFBALL, PUFFPODS = PUFFPODS, HEMLOCK = HEMLOCK, SHADEWORT = SHADEWORT, GLOWCAP = GLOWCAP, NETTLE = NETTLE, SLEEPCAP = SLEEPCAP, SWIFTROOT = SWIFTROOT, LEADROOT = LEADROOT,
   TORCH = TORCH, FUNGUS = FUNGUS, GRASS = GRASS, VENT = VENT, LOCKED = LOCKED, ALTAR = ALTAR, CAGE = CAGE, BARRICADE = BARRICADE, WATER = WATER, DEEP = DEEP, CHASM = CHASM, SHRUB = SHRUB, TRAP = TRAP, BARREL = BARREL, BROKEN = BROKEN, CHEST = CHEST, LOCKED_CHEST = LOCKED_CHEST, OPEN_CHEST = OPEN_CHEST, STATUE = STATUE, TABLE = TABLE,
   solid = solid, opaque = opaque, blocked = blocked, takes = takes, keeps = keeps, DECOR = DECOR, TILES = TILES, SHUNNED = SHUNNED, HERBS = HERBS, stalkOf = stalkOf, podOf = podOf, Level = Level
 ];

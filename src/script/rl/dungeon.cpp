@@ -28,11 +28,16 @@ Ground groundArgs(NoxVM *vm, const char *what, int least) {
     return ground;
 }
 
-// A dungeon as a script gets it: [tiles = field, rooms = [...]].
-int pushDungeon(NoxVM *vm, Dungeon result) {
+// A dungeon as a script gets it: [tiles = field, rooms = [...]], and which
+// quarter each cell is of, if it has any.
+int pushDungeon(NoxVM *vm, Dungeon result, bool quartered) {
     nox_new_map(vm);
     push(vm, std::move(result.tiles));
     nox_set_field(vm, -2, "tiles");
+    if (quartered) {
+        push(vm, std::move(result.quarters));
+        nox_set_field(vm, -2, "quarters");
+    }
     nox_new_list(vm);
     for (const Dungeon::Room &room : result.rooms) {
         nox_new_map(vm);
@@ -120,10 +125,6 @@ bool readQuarter(NoxVM *vm, int i, int at, DungeonQuarter &quarter) {
         nox_error_kind(vm, "argument", "quarter %d must be a map", i);
         return false;
     }
-    numberOption(vm, at, "x", quarter.x, 0, kMaxCells);
-    numberOption(vm, at, "y", quarter.y, 0, kMaxCells);
-    numberOption(vm, at, "width", quarter.width, 0, kMaxCells);
-    numberOption(vm, at, "height", quarter.height, 0, kMaxCells);
     readBuild(vm, at, quarter);
     quarter.group = textOption(vm, at, "group").value_or("");
     return !nox_has_error(vm);
@@ -164,7 +165,7 @@ int newDungeon(NoxVM *vm, int) {
                });
         if (!fine) return 0;
     }
-    return pushDungeon(vm, dungeon(ground.width, ground.height, *ground.rng, options));
+    return pushDungeon(vm, dungeon(ground.width, ground.height, *ground.rng, options), !options.quarters.empty());
 }
 
 }  // namespace lucerna

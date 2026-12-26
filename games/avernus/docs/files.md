@@ -77,7 +77,7 @@ What there is in the dungeon is data of its module: a new monster, item or room 
 | `KINDS` | `core/items.nox` | A kind of item. |
 | `MOVES`, `CONDITIONS` | `core/moves.nox`, `core/stats.nox` | A move; a condition. |
 | `BOLTS`, `GASES`, `TRAPS`, `CASKS` | `core/items.nox`, `core/terrain.nox` | What a staff or wand shoots; a gas; a trap; what a barrel keeps. |
-| `BLUEPRINTS` | `core/machines.nox` | A machine: a vault, an altar, a cage, a chest. |
+| `BLUEPRINTS`, `HOLDERS`, `SPRINGS` | `core/machines.nox` | A machine: a vault, an altar, a cage, a chest; where its key is; what a trap of one does. |
 | `PLANS` | `core/rooms.nox` | A room drawn by hand. |
 | `STYLES`, `MOODS`, `STREWN`; `DECOR` | `core/architect.nox`; `core/level.nox` | How a quarter is built, what a level's mood changes, what stands about and what is only to be seen. |
 | `COMMANDS`, `INPUTS` | `outputs/layout.nox` | A command of the map; how the screen is laid out for keys, touch or a controller. |
