@@ -220,7 +220,7 @@ for seed in range(6) {
 // A cavern: off the edge, all of one piece, and its chambers wholly open
 // and apart.
 for seed in range(4) {
-  var cave = rl.cavern(61, 41, rl.rng(seed), [open = 0.47, chamber = 7, least = 3]);
+  var cave = rl.dungeon(61, 41, rl.rng(seed), [cavern = [open = 0.47, chamber = 7, least = 3]]);
   var cells = [];
   for y in range(41) {
     for x in range(61) {
@@ -305,6 +305,37 @@ for seed in range(4) {
     for x in range(61) { assert(made.tiles->get(x, y) == 0 or reach->get(x, y) != math.inf); }
   }
 }
+// Where no room is tried nothing is dug: corridors alone are dead ends.
+var bare = rl.dungeon(21, 21, rl.rng(1), [roomTries = 0]);
+for y in range(21) {
+  for x in range(21) { assert(bare.tiles->get(x, y) == 0); }
+}
 // Without quarters a room says none.
 assert(rl.dungeon(31, 21, rl.rng(1)).rooms[0].quarter == nil);
-assert(rl.cavern(31, 21, rl.rng(1)).rooms[0].quarter == nil);
+assert(rl.dungeon(31, 21, rl.rng(1), [cavern = [=]]).rooms[0].quarter == nil);
+
+// A quarter that is a cavern has chambers for rooms and none of the others, and
+// ways lead on from it where another begins: a tunnel, and doors for loops.
+var doors = 0;
+for seed in range(6) {
+  var made = rl.dungeon(81, 41, rl.rng(seed), [
+    roomTries = 300, loopLength = 30,
+    quarters = [[x = 0, y = 0, width = 40, height = 41, cavern = [=]], [x = 40, y = 0, width = 41, height = 41]]
+  ]);
+  for y in range(41) {
+    if made.tiles->get(40, y) == 2 and made.tiles->get(39, y) != 0 { doors += 1; }
+    for x in range(40) { assert(made.tiles->get(x, y) != 2, "seed %(seed): a door at %(x) %(y), in the cavern"); }
+  }
+  for room in made.rooms {
+    assert((room.x + room.width <= 40) == (room.quarter == 0) and (room.shape == "cave") == (room.quarter == 0), "seed %(seed): %(room)");
+  }
+  var start = made.rooms[0];
+  var reach = rl.dijkstra(made.tiles, [[start.x + start.width \ 2, start.y + start.height \ 2]]);
+  for y in range(41) {
+    for x in range(81) { assert(made.tiles->get(x, y) == 0 or reach->get(x, y) != math.inf); }
+  }
+}
+assert(doors > 6, "%(doors) doors lead into six caverns");
+for bad in [3, [open = 2], [least = 0], [chamber = 2.5]] {
+  try { rl.dungeon(31, 21, rl.rng(3), [cavern = bad]); assert(false); } else e { assert(e.kind == "argument"); }
+}

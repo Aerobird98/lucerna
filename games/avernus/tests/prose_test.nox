@@ -772,6 +772,30 @@ fun testOpenWaterIsNoPassage() {
   }
 }
 
+// A cave is said to be one, wherever the hero stands: a chamber open on all
+// sides is no room there, and what is narrow no passage.
+fun testACaveHasNoRoomsAndNoPassages() {
+  var game = play.unwatched(2, [depth = 3, mood = "hollow"]);
+  scene.clear(game);
+  var table = Table(game);
+  var hero = game.hero;
+  var said = [=];
+  for cell in game.level.tiles->cells(level.FLOOR) {
+    if #said == 2 { break; }
+    hero.x = cell[0];
+    hero.y = cell[1];
+    game->look();
+    table->show();
+    var room = table.known.world.facts.place.room;
+    var kind = if room == nil { "none" } else { "open" };
+    if said[kind] != nil or (room != nil and #room.exits < 9) { continue; }
+    said[kind] = table.told->look();
+    assert(texts.get("prose.cave") in said[kind] and not (texts.get("prose.passage") in said[kind]), "%(kind): %(said[kind])");
+    if room != nil { assert(not (texts.fill("prose.open", [wide = room.wide, tall = room.tall, count = #room.exits]) in said[kind]), "%(said[kind])"); }
+  }
+  assert(#said == 2, "the hero has stood in %(said->keys())");
+}
+
 // The room the hero stands in is said, its ways out have numbers, and
 // what a throw at a cell would do is said with what is known of it.
 fun testTheRoomItsWaysOutAndTheWayOfAThrowAreSaid() {

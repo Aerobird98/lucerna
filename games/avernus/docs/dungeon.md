@@ -34,12 +34,13 @@
   Some have a trap in the lock, and one bound in iron wants a key from elsewhere on the level and keeps more.
 - **Styles**: a level is cut into two or three quarters side by side, each built another way.
   The ways are halls, a crypt, a cave or a ruin, after the architects of Hauberk.
+  A cave has neither rooms nor corridors: it is one, with doors in its narrows and where another quarter begins.
   Rooms drawn by hand are furnished: statues, tables, chairs, barrels, cobwebs.
 - **Moods**: a level may have one of four.
 
   - Flooded: a lake over a good part of it, with stepping stones across.
   - Riven: a long chasm with bridges over it.
-  - Hollow: one cave from end to end, with doors only in its narrows.
+  - Hollow: one cave from end to end.
   - Overgrown: fields of dry grass and patches of glowing fungus.
 
   The game says so when the hero comes there, and no mood comes twice in a row.

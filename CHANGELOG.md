@@ -5,6 +5,13 @@ A version is the one in `project()` of `CMakeLists.txt`; what its three numbers 
 Every commit that changes the version adds its entry here.
 What changed in Avernus after 0.199.0 is in [its own changelog](games/avernus/CHANGELOG.md); up to 0.199.0 it is here.
 
+## 0.232.0 (2026-12-26)
+
+- `rl.dungeon` takes `cavern`, for the level or for a quarter of it: one cave in place of rooms and corridors.
+- `rl.cavern` is gone: that is `rl.dungeon` with `cavern`, which has as many chambers as there is room for.
+- With no room and no cave in it, a level of `rl.dungeon` is all rock, where it was all open.
+- An Android app built without the released key is a trial, that a phone holds beside the released one.
+
 ## 0.229.0 (2026-12-25)
 
 - `dragging(fromX, fromY, x, y)` tells of a swipe or a drag on its way, so a game can show what will come of it.

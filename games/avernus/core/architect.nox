@@ -11,8 +11,6 @@ import math;
 import rl;
 
 def SECRET_CHANCE = rules.levels.secret;  // Of a door being secret, where it may be.
-def CAVES = rules.levels.caves;           // Of a room being a cave,
-def PLANNED = rules.levels.planned;       // and of it being one drawn by hand (rooms.nox).
 def LOOP = rules.levels.loop;             // A door makes a loop where the way round is longer than this.
 def TUFT = rules.levels.tuft;
 def POOL_TRIES = rules.levels.poolTries;
@@ -36,24 +34,18 @@ def POOLS = [
   grove = [inside = level.FUNGUS, rim = nil, tries = 0, chance = 1, last = true, size = [31, 17], floor = 5, rock = false, thin = 0.15]
 ];
 // The mood of a level: what it is like as a whole. A mood sets, for its
-// level, numbers that are otherwise the same everywhere: `caves`, the
-// chance of a room being a cave, and `pools`, by the name of a pool what
-// of it is otherwise (more tries, a better chance, another size). With
-// `cavern` the whole level is one cave (the options of rl.cavern), whose
-// wider places are its rooms: no corridors there, and doors only by
-// `doors` (hung in its narrows where one cuts off `size` cells, [fewest,
-// most]; `apart` from each other at the least, `most` of them). `packs`
-// is how many of the usual packs of monsters live there (1), and
-// `breeds` how many times likelier a breed is there, by its key in
-// monsters.BREEDS (1 if left out, 0 for never); `machines` likewise
-// for the count of a machine, by its name.
-// `strewn` is what stands about there besides (see STREWN). `says`
-// is what the hero notices on coming there. One is drawn for every level
-// by its `frequency`, among those of its depth (`depth`, [first, last];
-// anywhere if left out) and, on the last level, not one with `last`
-// false; never the same as on the level before, but the plain one, which
-// is no mood at all. A new mood is a line here, and one of what it sounds
-// like (PLACES of outputs/sounds.nox).
+// level, what is otherwise the same everywhere: `pools`, by the name of a
+// pool what of it is otherwise (more tries, a better chance, another
+// size); `style`, the one that all of the level is built in (a key of
+// STYLES); `breeds`, how many times likelier a breed is there, by its key
+// in monsters.BREEDS (1 if left out, 0 for never); `machines`, likewise
+// for the count of a machine, by its name. `strewn` is what stands about
+// there besides (see STREWN). `says` is what the hero notices on coming
+// there. One is drawn for every level by its `frequency`, among those of
+// its depth (`depth`, [first, last]; anywhere if left out) and, on the
+// last level, not one with `last` false; never the same as on the level
+// before, but the plain one, which is no mood at all. A new mood is a line
+// here, and one of what it sounds like (PLACES of outputs/sounds.nox).
 def MOODS = [
   plain = [name = "plain", frequency = 4],
   flooded = [
@@ -67,11 +59,9 @@ def MOODS = [
     breeds = [archer = 3, thief = 2], styles = [cave = 2, ruin = 2]
   ],
   hollow = [
-    name = "hollow", frequency = 2, depth = [2, 99],
-    cavern = [open = 0.47, chamber = 9, least = 3, chambers = 45],
-    doors = [size = [4, 45], apart = 5, most = 12],
-    packs = 0.6, breeds = [rat = 3, troll = 2], machines = [("goblin camp") = 0.5],
-    strewn = [[tile = level.WEB, count = [12, 20], walls = 5], [tile = level.PUFFBALL, count = [2, 4]], [tile = level.GLOWCAP, count = [1, 3]], [tile = level.SLEEPCAP, count = [1, 2]]],
+    name = "hollow", frequency = 2, depth = [2, 99], style = "cave",
+    machines = [("goblin camp") = 0.5],
+    strewn = [[tile = level.WEB, count = [10, 14], walls = 5], [tile = level.PUFFBALL, count = [2, 2]], [tile = level.GLOWCAP, count = [1, 1]], [tile = level.SLEEPCAP, count = [1, 2]]],
     pools = [chasm = [tries = 0]]
   ],
   overgrown = [
@@ -86,24 +76,27 @@ def MOODS = [
 texts.dress(MOODS, "mood");
 
 // The styles a part of a level is built in, after Hauberk's architects:
-// a level that is no cave from end to end is cut into quarters side by
-// side (rules.levels.quarters of them), and each is built in a style of
+// a level is cut into quarters side by side (rules.levels.quarters of
+// them, or one, if its mood has a style), and each is built in a style of
 // its own, never the same as its neighbour's. A style sets what
 // rl.dungeon reads for a quarter: `roomSize`, `winding` (of its
 // corridors), `caves` and `planned` (the chances of a room being a cave,
 // or one drawn by hand: of the plans of rooms.nox, those of its `group`,
-// which is its key here, and those of none); it is drawn by its
-// `frequency`, times what the mood of the level has for it (`styles` of
-// a mood, by the key; 1 if left out, 0 for never). Its `breeds` are how
-// many times likelier a breed lives in its rooms, as a mood has them:
-// the two multiply. A room knows its
-// style (room.style, a key here). Its `strewn` is what stands or lies
-// about in its quarter, as STREWN has it for every level. A new style is
-// a line here.
+// which is its key here, and those of none). Or it is one `cavern`, whose
+// wider places are its rooms: no corridors run there, and its `doors` are
+// hung in its narrows, where one cuts off `size` cells ([fewest, most]),
+// `apart` from each other at the least and one for so `many` columns.
+// A style is drawn by its `frequency`, times what the mood of the level
+// has for it (`styles` of a mood, by the key; 1 if left out, 0 for never).
+// `packs` is how many of the usual packs of monsters live there (1), and
+// `breeds` how many times likelier a breed does, as a mood has them: the
+// two multiply. A room knows its style (room.style, a key here). `strewn`
+// is what stands or lies about in its quarter, as STREWN has it for every
+// level. A new style is a line here.
 def STYLES = [
   halls = [name = "halls", frequency = 3, roomSize = 6, winding = 0.15, caves = 0, planned = 0.35, breeds = [goblin = 2, archer = 2, mage = 2], strewn = [[tile = level.STATUE, count = [1, 3], corner = true]]],
   crypt = [name = "crypt", frequency = 2, roomSize = 2, winding = 0.85, caves = 0, planned = 0.25, breeds = [shade = 2, smokeshade = 2, thief = 2], strewn = [[mark = "bones", count = [4, 9], walls = 0], [tile = level.SHADEWORT, count = [0, 2]]]],
-  cave = [name = "cave", frequency = 2, roomSize = 5, winding = 0.9, caves = 0.85, planned = 0.15, breeds = [rat = 3, jackal = 2, bat = 2, troll = 2], strewn = [[tile = level.WEB, count = [2, 6], walls = 5], [tile = level.PUFFBALL, count = [0, 2]], [tile = level.GLOWCAP, count = [0, 2]]]],
+  cave = [name = "cave", frequency = 2, cavern = [open = 0.49, chamber = 8, least = 4], doors = [size = [4, 45], apart = 5, many = 10], packs = 0.6, breeds = [rat = 3, jackal = 2, bat = 2, troll = 2], strewn = [[tile = level.WEB, count = [2, 6], walls = 5], [tile = level.PUFFBALL, count = [0, 2]], [tile = level.GLOWCAP, count = [0, 2]]]],
   ruin = [name = "ruin", frequency = 2, roomSize = 4, winding = 0.5, caves = 0.45, planned = 0.5, breeds = [gnoll = 2, gnollquack = 2, spore = 2, bloat = 2], strewn = [[mark = "rubble", count = [6, 14], walls = 0], [tile = level.SHRUB, count = [1, 4], on = level.GRASS], [tile = level.SWIFTROOT, count = [0, 1]]]]
 ];
 
@@ -161,27 +154,26 @@ def MARKS = [
 // rl.dungeon is to know of each.
 fun divide(map, dice, like) {
   var parts = [];
-  var count = chance.within(dice, rules.levels.quarters);
+  var count = if like.style == nil { chance.within(dice, rules.levels.quarters) } else { 1 };
   var from = 0;
   var before = nil;
   for n in range(count) {
     // (Cut at an even column, a little off where an even share ends.)
     var to = if n == count - 1 { map.width } else { (map.width * (n + 1) \ count + dice->int(-rules.levels.cut, rules.levels.cut)) \ 2 * 2 };
-    before = chance.pick(dice, STYLES, fun(key, style) { return if key == before { nil } else { style.frequency * ((like.styles or [=])[key] or 1) }; });
+    before = like.style or chance.pick(dice, STYLES, fun(key, style) { return if key == before { nil } else { style.frequency * ((like.styles or [=])[key] or 1) }; });
     var style = STYLES[before];
     map.quarters->push([from, to - from, before]);
-    for x in range(from, to) { for y in range(map.height) { map.quarter->set(x, y, n + 1); } }
-    parts->push([x = from, y = 0, width = to - from, height = map.height, roomSize = style.roomSize, winding = style.winding, caves = style.caves, planned = style.planned, group = before]);
+    for x in range(from, to) { for y in range(map.height) { map.quarter->set(x, y, n); } }
+    parts->push([x = from, y = 0, width = to - from, height = map.height, roomSize = style.roomSize, winding = style.winding, caves = style.caves, planned = style.planned, cavern = style.cavern, group = before]);
     from = to;
   }
   return parts;
 }
 
-// The rock dug out: rooms and corridors, or one cave from end to end.
-// Tries at a room in proportion to the area, so any size is as full,
-// and enough of them that rooms take most of the level; rooms a
-// little bigger than the default, some of them caves and some drawn
-// by hand; and a door for a loop wherever the way round is long.
+// The rock dug out: rooms and corridors, or caves, as each quarter has
+// them. Tries at a room in proportion to the area, so any size is as full,
+// and enough of them that rooms take most of the level; and a door for a
+// loop wherever the way round is long.
 fun dig(map, dice, like, plans) {
   var width = map.width;
   var height = map.height;
@@ -189,42 +181,38 @@ fun dig(map, dice, like, plans) {
   for mark, meaning in MARKS {
     if level.blocked(meaning.tile) { rock ..= mark; }
   }
-  var parts = if like.cavern == nil { divide(map, dice, like) } else { [] };
-  // (A level that is one cave has no rooms but its chambers.)
-  var made = if like.cavern != nil { rl.cavern(width, height, dice, like.cavern) } else { rl.dungeon(width, height, dice, [
-    roomTries = width * height \ rules.levels.roomTries, roomSize = rules.levels.roomSize, caves = like.caves or CAVES, plans = plans, planned = PLANNED, solid = rock,
-    loopLength = LOOP, quarters = parts
-  ]) };
-  for room in made.rooms {
-    if room.quarter != nil { room.style = map.quarters[room.quarter][2]; }
-  }
+  var made = rl.dungeon(width, height, dice, [
+    roomTries = width * height \ rules.levels.roomTries, plans = plans, solid = rock,
+    loopLength = LOOP, quarters = divide(map, dice, like)
+  ]);
+  for room in made.rooms { room.style = map.quarters[room.quarter][2]; }
   map->dug(made.tiles, made.rooms);
 }
 
 // A cave has no doors of its own: some are hung in its narrows, where
 // one cuts a corner of the cave off, so that there are places to lock.
-fun hang(map, dice, doors) {
+fun hang(map, dice) {
   var chokes = rl.chokes(map.cost);
-  var narrows = [];
-  for y in range(1, map.height - 1) {
-    for x in range(1, map.width - 1) {
-      var size = chokes->get(x, y);
-      if size < doors.size[0] or size > doors.size[1] or map.inRoom->get(x, y) == 1 { continue; }
-      var across = map.tiles->get(x - 1, y) == level.WALL and map.tiles->get(x + 1, y) == level.WALL and map.tiles->get(x, y - 1) != level.WALL and map.tiles->get(x, y + 1) != level.WALL;
-      var along = map.tiles->get(x, y - 1) == level.WALL and map.tiles->get(x, y + 1) == level.WALL and map.tiles->get(x - 1, y) != level.WALL and map.tiles->get(x + 1, y) != level.WALL;
-      if across or along { narrows->push([x, y]); }
+  for quarter in map.quarters {
+    var doors = STYLES[quarter[2]].doors;
+    if doors == nil { continue; }
+    var narrows = [];
+    for y in range(map.height) {
+      for x in range(quarter[0], quarter[0] + quarter[1]) {
+        var size = chokes->get(x, y);
+        if size < doors.size[0] or size > doors.size[1] or map.inRoom->get(x, y) == 1 { continue; }
+        // (Between two walls, and open before it and behind.)
+        var walls = for side in level.SIDES { map->tile(x + side[0], y + side[1]) == level.WALL };
+        if walls[0] == walls[1] and walls[2] == walls[3] and walls[0] != walls[2] { narrows->push([x, y]); }
+      }
     }
-  }
-  var hung = [];
-  for cell in dice->shuffle(narrows) {
-    if #hung >= doors.most { break; }
-    var near = false;
-    for door in hung {
-      if math.abs(door[0] - cell[0]) < doors.apart and math.abs(door[1] - cell[1]) < doors.apart { near = true; }
+    var hung = [];
+    for cell in dice->shuffle(narrows) {
+      if #hung >= quarter[1] \ doors.many { break; }
+      if #(for door in hung { if math.max(math.abs(door[0] - cell[0]), math.abs(door[1] - cell[1])) < doors.apart { door } }) > 0 { continue; }
+      hung->push(cell);
+      map->setTile(cell[0], cell[1], level.DOOR);
     }
-    if near { continue; }
-    hung->push(cell);
-    map->setTile(cell[0], cell[1], level.DOOR);
   }
 }
 
@@ -503,7 +491,7 @@ fun build(depth, width, height, dice, last, mood) {
   var like = MOODS[mood];
   var plans = for plan in rooms.PLANS { if suits(plan, depth, last) { plan } };
   dig(map, dice, like, plans);
-  if like.doors != nil { hang(map, dice, like.doors); }
+  hang(map, dice);
   draw(map, plans);
   join(map, dice);
   flood(map, dice, like, last);

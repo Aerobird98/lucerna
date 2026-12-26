@@ -317,10 +317,8 @@ class Level {
                       // one in the chest that stands there.
   var caches = [];    // [x, y] where a room drawn by hand keeps a thing.
   var mood;           // What the level is like: a key of architect.MOODS.
-  var quarters = [];  // How it is cut up: [x, width, style] side by side
-                      // (none in a level that is one cave), and
-  var quarter;        // in which of them a cell is: its place there plus 1,
-                      // or 0.
+  var quarters = [];  // How it is cut up: [x, width, style] side by side, and
+  var quarter;        // in which of them a cell is: its place there.
   var machines = [];  // What machines.nox built here: [name, gate, size].
   var claimed;        // The cells of a machine that keeps its place to
                       // itself: its place in machines plus 1, or 0.
@@ -368,12 +366,8 @@ class Level {
     }
   }
 
-  // The style a cell is built in (a key of architect.STYLES), nil in a level that
-  // is one cave.
-  fun styleAt(self, x, y) {
-    var quarter = self.quarter->get(x, y);
-    return if quarter == 0 { nil } else { self.quarters[quarter - 1][2] };
-  }
+  // The style a cell is built in (a key of architect.STYLES).
+  fun styleAt(self, x, y) { return self.quarters[self.quarter->get(x, y)][2]; }
 
   fun tile(self, x, y) { return self.tiles->get(x, y); }
 

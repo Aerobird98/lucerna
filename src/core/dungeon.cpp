@@ -214,8 +214,8 @@ std::string planProblem(const DungeonPlan &plan, const std::string &solid) {
 namespace {
 
 // Digs a level of rooms and corridors, a stage after another: rooms,
-// mazes between them, doors that join it all, dead ends filled in, tunnels
-// to what no door could join, loops.
+// caverns, mazes between them, doors that join it all, dead ends filled in,
+// tunnels to what no door could join, loops.
 class Digger {
    public:
     Digger(int width, int height, Rng &rng, const DungeonOptions &options)
@@ -234,6 +234,7 @@ class Digger {
     Dungeon dig() {
         if (width_ >= 5 && height_ >= 5) {
             for (int i = 0; i < options_.roomTries; i++) room();
+            caverns();
             mazes();
             join();
             fillDeadEnds();
@@ -244,13 +245,15 @@ class Digger {
     }
 
    private:
-    // What a cell is kept for: no corridor runs where a room's rectangle
-    // is, open or not; of those some are never filled in as a dead end,
-    // and the rock of a plan never becomes a door.
+    // What a cell is kept for: no corridor runs where a room's rectangle or
+    // the ground of a cavern is, open or not; some of a room are never
+    // filled in as a dead end, the rock of a plan never becomes a door, and
+    // that of a cavern only gives way to one beside it.
     enum Kept { kFree,
                 kRoom,
                 kLasting,
-                kRock };
+                kRock,
+                kCavern };
 
     // A room to be: its size, and the plan it is of (-1: none), with the
     // rows of that as they are turned.
@@ -345,27 +348,49 @@ class Digger {
     // An odd number from [low] to [high]: rooms lie at odd places.
     int oddBetween(int low, int high) { return low + static_cast<int>(rng_.between(0, (high - low) / 2)) * 2; }
 
-    // Tries one room: of an odd size at an odd place, touching no other.
-    void room() {
+    // The quarter of a number, or for -1 one that has all as the level.
+    const DungeonQuarter &quarterAt(int index) const {
         static const DungeonQuarter kAnywhere;
+        return index >= 0 ? options_.quarters[static_cast<std::size_t>(index)] : kAnywhere;
+    }
+    // What can be open of it, or of the level: from one odd column and row
+    // to another.
+    struct Ground {
+        int left, top, right, bottom;
+    };
+    Ground groundOf(int index) const {
+        if (index < 0) return {1, 1, right_, bottom_};
+        const DungeonQuarter &quarter = quarterAt(index);
+        return {std::max(1, quarter.x) | 1, std::max(1, quarter.y) | 1, (std::min(right_, quarter.x + quarter.width - 1) - 1) | 1,
+                (std::min(bottom_, quarter.y + quarter.height - 1) - 1) | 1};
+    }
+    const std::optional<DungeonCavern> &cavernOf(int index) const {
+        const DungeonQuarter &quarter = quarterAt(index);
+        return quarter.cavern ? quarter.cavern : options_.cavern;
+    }
+
+    // Whether a rectangle is a cell away from every room.
+    bool isApart(int x, int y, int width, int height) const {
+        return std::none_of(out_.rooms.begin(), out_.rooms.end(), [&](const Dungeon::Room &other) {
+            return x <= other.x + other.width && other.x <= x + width && y <= other.y + other.height && other.y <= y + height;
+        });
+    }
+
+    // Tries one room: of an odd size at an odd place, touching no other,
+    // and none in a cavern.
+    void room() {
         int index = pickQuarter();
-        const DungeonQuarter &quarter = index >= 0 ? options_.quarters[static_cast<std::size_t>(index)] : kAnywhere;
+        if (cavernOf(index)) return;
+        const DungeonQuarter &quarter = quarterAt(index);
         Draft made = draft(quarter);
         if (made.width > right_ || made.height > bottom_) return;
-        // The odd places it fits at.
-        int left = index >= 0 ? std::max(1, quarter.x) | 1 : 1;
-        int top = index >= 0 ? std::max(1, quarter.y) | 1 : 1;
-        int farX = (index >= 0 ? std::min(right_, quarter.x + quarter.width - 1) : right_) - made.width + 1;
-        int farY = (index >= 0 ? std::min(bottom_, quarter.y + quarter.height - 1) : bottom_) - made.height + 1;
-        if (farX < left || farY < top) return;
-        int x = oddBetween(left, farX);
-        int y = oddBetween(top, farY);
-        for (const Dungeon::Room &other : out_.rooms) {
-            if (x <= other.x + other.width && other.x <= x + made.width && y <= other.y + other.height &&
-                other.y <= y + made.height) {
-                return;
-            }
-        }
+        Ground ground = groundOf(index);
+        int farX = ground.right - made.width + 1;
+        int farY = ground.bottom - made.height + 1;
+        if (farX < ground.left || farY < ground.top) return;
+        int x = oddBetween(ground.left, farX);
+        int y = oddBetween(ground.top, farY);
+        if (!isApart(x, y, made.width, made.height)) return;
         Dungeon::Room room{x, y, made.width, made.height, Dungeon::Shape::Rectangle, made.plan, index, {}};
         double caves = ownOr(quarter.caves, options_.caves);
         newRegion();
@@ -393,6 +418,56 @@ class Digger {
                 if (!rock) carve(p);
             }
         }
+    }
+
+    // One cave all over the level, or over each quarter that is to be one.
+    void caverns() {
+        if (options_.quarters.empty()) cavern(-1);
+        for (std::size_t i = 0; i < options_.quarters.size(); i++) cavern(static_cast<int>(i));
+    }
+
+    // It is grown in its quarter alone, with rock all round it, that ways
+    // on from there are dug through (see tunnels and loops).
+    void cavern(int index) {
+        const std::optional<DungeonCavern> &options = cavernOf(index);
+        if (!options) return;
+        Ground ground = groundOf(index);
+        int width = ground.right - ground.left + 1;
+        int height = ground.bottom - ground.top + 1;
+        Cells<int> open = caveNoise(width + 2, height + 2, 1, options->open, rng_);
+        int main = numberPieces(open, 12);
+        if (main == 0) return;
+        tunnel(open, main);
+        newRegion();
+        for (int y = 1; y <= height; y++) {
+            for (int x = 1; x <= width; x++) {
+                Point at{ground.left + x - 1, ground.top + y - 1};
+                kept_.at(at) = kCavern;
+                if (open.at(x, y) == main) carve(at);
+            }
+        }
+        chambers(index, ground, *options);
+    }
+
+    // The largest squares of a cavern first, then smaller ones.
+    void chambers(int index, const Ground &ground, const DungeonCavern &options) {
+        for (int side = std::max(options.least, options.chamber); side >= options.least; side -= 2) {
+            for (int y = ground.top; y + side <= ground.bottom + 1; y++) {
+                for (int x = ground.left; x + side <= ground.right + 1; x++) {
+                    if (isApart(x, y, side, side) && isWide(x, y, side)) {
+                        out_.rooms.push_back({x, y, side, side, Dungeon::Shape::Cave, -1, index, {}});
+                    }
+                }
+            }
+        }
+    }
+    bool isWide(int x, int y, int side) const {
+        for (int dy = 0; dy < side; dy++) {
+            for (int dx = 0; dx < side; dx++) {
+                if (!isOpen({x + dx, y + dy})) return false;
+            }
+        }
+        return true;
     }
 
     // A winding corridor grown into every stretch of rock left.
@@ -534,6 +609,7 @@ class Digger {
             }
         }
         int main = numberPieces(open, 1);
+        if (main == 0) return;
         tunnel(open, main);
         for (int y = 0; y < height_; y++) {
             for (int x = 0; x < width_; x++) {
@@ -544,7 +620,8 @@ class Digger {
 
     // Loops by measure: a wall with open cells on two opposite sides and
     // rock on the other two becomes a door if the way round is longer than
-    // loopLength.
+    // loopLength. Where a cavern begins beside it, its open cells may lie a
+    // little further in: the door leads through the rock to them.
     void loops() {
         std::vector<Point> walls;
         for (int y = 1; y < height_ - 1; y++) {
@@ -557,12 +634,33 @@ class Digger {
         }
         Cells<int> steps(width_, height_, -1);
         for (Point wall : walls) {
-            Point left{wall.x - 1, wall.y}, right{wall.x + 1, wall.y}, up{wall.x, wall.y - 1}, down{wall.x, wall.y + 1};
-            bool across = isOpen(left) && isOpen(right) && !isOpen(up) && !isOpen(down);
-            bool upright = isOpen(up) && isOpen(down) && !isOpen(left) && !isOpen(right);
-            if ((!across && !upright) || doorNear(wall) || kept_.at(wall) == kRock) continue;
-            if (!isNear(across ? left : up, across ? right : down, steps)) door(wall);
+            if (doorNear(wall) || kept_.at(wall) == kRock || kept_.at(wall) == kCavern) continue;
+            for (int i = 0; i < 2; i++) {
+                Point way = kStraight[i], back{-way.x, -way.y}, side = kStraight[1 - i];
+                if (isOpen({wall.x + side.x, wall.y + side.y}) || isOpen({wall.x - side.x, wall.y - side.y})) continue;
+                Point from = through(wall, way);
+                Point to = through(wall, back);
+                if (!isOpen(from) || !isOpen(to) || isNear(from, to, steps)) continue;
+                lead(wall, way);
+                lead(wall, back);
+                door(wall);
+                break;
+            }
         }
+    }
+
+    // The next cell in a direction, or, if that is the rock of a cavern and
+    // not too thick, the open one behind it.
+    Point through(Point at, Point way) const {
+        for (int i = 0; i < 6; i++) {
+            at = {at.x + way.x, at.y + way.y};
+            if (kept_.at(at) != kCavern || isOpen(at)) break;
+        }
+        return at;
+    }
+    // Digs from a wall on to the next open cell in a direction.
+    void lead(Point wall, Point way) {
+        for (Point at{wall.x + way.x, wall.y + way.y}; !isOpen(at); at = {at.x + way.x, at.y + way.y}) carve(at);
     }
 
     // Whether one open cell is within loopLength steps of another along
@@ -608,42 +706,6 @@ Dungeon dungeon(int width, int height, Rng &rng, const DungeonOptions &options) 
 Field blob(int width, int height, Rng &rng) {
     Cells<int> open = caveNoise(width, height, 1, 0.55, rng);
     return marked(open, numberPieces(open, 1));
-}
-
-Dungeon cavern(int width, int height, Rng &rng, const CavernOptions &options) {
-    Dungeon out{Field(width, height, 0), {}};
-    int w = out.tiles.width();
-    int h = out.tiles.height();
-    if (w < 5 || h < 5) return out;
-    // Grown as a blob, but every piece large enough to be a place stays.
-    Cells<int> open = caveNoise(w, h, 1, std::clamp(options.open, 0.0, 1.0), rng);
-    int main = numberPieces(open, 12);
-    if (main != 0) tunnel(open, main);
-    out.tiles = marked(open, main);
-    // Chambers: the largest squares first, then smaller, each wholly open
-    // and a cell away from every other.
-    Cells<char> taken(w, h);
-    int least = std::max(1, options.least);
-    for (int side = std::max(least, options.chamber); side >= least; side -= 2) {
-        for (int y = 1; y + side < h; y++) {
-            for (int x = 1; x + side < w; x++) {
-                if (static_cast<int>(out.rooms.size()) >= options.chambers) return out;
-                bool fits = true;
-                for (int dy = -1; dy <= side && fits; dy++) {
-                    for (int dx = -1; dx <= side && fits; dx++) {
-                        bool inside = dx >= 0 && dy >= 0 && dx < side && dy < side;
-                        if (taken.at(x + dx, y + dy) != 0 || (inside && out.tiles.at(x + dx, y + dy) != Dungeon::kFloor)) fits = false;
-                    }
-                }
-                if (!fits) continue;
-                for (int dy = 0; dy < side; dy++) {
-                    for (int dx = 0; dx < side; dx++) taken.at(x + dx, y + dy) = 1;
-                }
-                out.rooms.push_back({x, y, side, side, Dungeon::Shape::Cave, -1, -1, {}});
-            }
-        }
-    }
-    return out;
 }
 
 }  // namespace lucerna

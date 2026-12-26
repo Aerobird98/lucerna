@@ -48,7 +48,7 @@ fun testTheStairsCanBeReached() {
 }
 
 // A level is built in styles, part by part from side to side, and no two beside
-// each other alike; one that is a cave has none.
+// each other alike; one that is a cave from end to end is of one part.
 fun testEveryPartOfALevelHasAStyle() {
   for seed in range(1, 6) {
     var built = architect.build(3, rules.levels.width, rules.levels.height, rl.rng(seed), false, "plain");
@@ -65,7 +65,28 @@ fun testEveryPartOfALevelHasAStyle() {
     assert(from == built.width, "seed %(seed): the styles go as far as %(from)");
   }
   var hollow = architect.build(3, rules.levels.width, rules.levels.height, rl.rng(1), false, "hollow");
-  assert(#hollow.quarters == 0 and hollow->styleAt(5, 5) == nil);
+  assert(#hollow.quarters == 1 and hollow->styleAt(5, 5) == "cave" and hollow->styleAt(hollow.width - 5, 5) == "cave");
+}
+
+// A quarter that is a cave is one all over: its rooms are its chambers, none of
+// them built or drawn by hand, and no corridors run there.
+fun testACaveHasNoCorridors() {
+  var open = 0;
+  var narrow = 0;
+  for seed in range(1, 9) {
+    var built = made(seed, 3);
+    for room in built.rooms { assert(room.style != "cave" or room.shape == "cave", "seed %(seed): %(room)"); }
+    for x in range(built.width) {
+      if built->styleAt(x, 0) != "cave" { continue; }
+      for y in range(built.height) {
+        if built->tile(x, y) == level.WALL { continue; }
+        var walls = for side in level.SIDES { built->tile(x + side[0], y + side[1]) == level.WALL };
+        open += 1;
+        if (walls[0] and walls[1]) or (walls[2] and walls[3]) { narrow += 1; }
+      }
+    }
+  }
+  assert(open > 0 and narrow * 20 < open, "%(narrow) of %(open) cells are one wide");
 }
 
 // Of a flooded level a tenth is deep water and of a riven one a twentieth is

@@ -431,9 +431,8 @@ class Percept {
       tile->set(at[0], at[1], self.tiles[known]);
       if level.opaque(known) { solid->set(at[0], at[1], 1); }
     }
-    // (What is in no quarter is of a cave.)
-    var built = [(0) = w->number("cave")];
-    for i, quarter in map.quarters { built[i + 1] = w->number(quarter[2]); }
+    var built = [=];
+    for i, quarter in map.quarters { built[i] = w->number(quarter[2]); }
     var style = w->layer("style");
     style->fill(built, map.quarter);
     for layer in [tile, solid, shut, style] { layer->fill(0, map.remembered, 0); }

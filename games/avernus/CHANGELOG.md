@@ -4,6 +4,15 @@ What changed in Avernus in each version of Lucerna, newest first.
 The game has the engine's version ([CONTRIBUTING.md](../../CONTRIBUTING.md#version-numbers)).
 What changed up to 0.199.0 is in [Lucerna's changelog](../../CHANGELOG.md).
 
+## 0.232.0 (2026-12-26)
+
+- The part of a level that is a cave is one winding cave, as a hollow level is, where it had square rooms and a maze of corridors.
+- Doors hang in the narrows of a cave, and where another part of the level begins.
+- The cave of a hollow level is wider, and bats and jackals are as likely there as in any cave.
+- Fewer packs of monsters live in any cave, as few as lived on a hollow level.
+- Four rooms drawn by hand for caves are gone: the twin pools, the web den, the fungus grotto and the island.
+- The text mode tells of a winding cave there, not of rooms and passages.
+
 ## 0.231.0 (2026-12-26)
 
 - Caves are cut in beds of brown rock, each a step back over the one under it, and so are the sides of every chasm.

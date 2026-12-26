@@ -12,7 +12,7 @@ What the name of a tile does not tell is a word in its table `TILES`.
 ## In what style it is built
 
 A level is cut into parts, each in [a style](dungeon.md) of its own: halls, a crypt, a cave or a ruin.
-The layer `style` of the world tells that of every cell, and a level that is one cave is a cave all over.
+The layer `style` of the world tells that of every cell.
 What is `built` in the table `TILES` has models for every style, in a folder of its name: floors, walls, doorways and niches.
 What stands or hangs in that is the same everywhere: a torch is one model, laid over four kinds of niche.
 A new style brings a folder of models, and `voxels_test.nox` says which are missing.
