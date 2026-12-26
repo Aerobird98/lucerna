@@ -4,7 +4,7 @@ What changed in Avernus in each version of Lucerna, newest first.
 The game has the engine's version ([CONTRIBUTING.md](../../CONTRIBUTING.md#version-numbers)).
 What changed up to 0.199.0 is in [Lucerna's changelog](../../CHANGELOG.md).
 
-## 0.232.0 (2026-12-26)
+## 0.233.0 (2026-12-26)
 
 - The part of a level that is a cave is one winding cave, as a hollow level is, where it had square rooms and a maze of corridors.
 - Doors hang in the narrows of a cave, and where another part of the level begins.
@@ -13,6 +13,10 @@ What changed up to 0.199.0 is in [Lucerna's changelog](../../CHANGELOG.md).
 - A slanting wall is seen whole at first sight, where single blocks of it stood apart; what ends in the dark goes on there.
 - Four rooms drawn by hand for caves are gone: the twin pools, the web den, the fungus grotto and the island.
 - The text mode tells of a winding cave there, not of rooms and passages.
+
+## 0.232.0 (2026-12-26)
+
+- The level behind the title always shows in glyphs, whichever view the game is played in.
 
 ## 0.231.0 (2026-12-26)
 

@@ -5,7 +5,7 @@ A version is the one in `project()` of `CMakeLists.txt`; what its three numbers 
 Every commit that changes the version adds its entry here.
 What changed in Avernus after 0.199.0 is in [its own changelog](games/avernus/CHANGELOG.md); up to 0.199.0 it is here.
 
-## 0.232.0 (2026-12-26)
+## 0.233.0 (2026-12-26)
 
 - `rl.dungeon` takes `cavern`, for the level or for a quarter of it: one cave in place of rooms and corridors.
 - `rl.cavern` is gone: that is `rl.dungeon` with `cavern`, which has as many chambers as there is room for.

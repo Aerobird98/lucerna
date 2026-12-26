@@ -37,6 +37,7 @@ A new item or trap gets its picture by being drawn there under its key; without 
 
 The level can also be shown built of small cubes, chosen in the menu or with F6: see [the voxel view](voxels.md).
 It stands beside the tile view: both answer the same calls, and `outputs/views.nox` holds the one in use.
+The level behind the title always shows in the tile view, in signs of the font as the title is written.
 
 ## Sounds
 
