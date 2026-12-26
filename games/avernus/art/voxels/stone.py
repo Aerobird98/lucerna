@@ -16,7 +16,7 @@ STONE = "slate"
 ROCK = "slate"  # what is deep under the floor
 EARTH = "gold"  # a band of earth between the paving and the rock
 WALLS = {"halls": "crypt", "crypt": "tomb", "cave": "cave", "ruin": "old"}  # the family of each style's walls
-SURFACES = (ROCK, *WALLS.values(), *sum(PAVING.values(), []), "grave", *TURF)  # stone, and the turf over it
+SURFACES = (ROCK, *WALLS.values(), "sinter", *sum(PAVING.values(), []), "grave", *TURF)  # stone, and the turf over it
 SIDES = {"+x": lambda x, y: N - 1 - x, "-x": lambda x, y: x, "+y": lambda x, y: N - 1 - y, "-y": lambda x, y: y}
 
 
@@ -397,6 +397,71 @@ def sill(t, ctx, k):
         joint = u == start or d == 5
         tone = 1.2 if joint else 2.5 + 0.5 * h(start, t.seed, 41) + 0.4 * (d == 4)
         t.put(*PLACE[k](u, d), G - 1 + z * (not joint), tone, fam, 0.15)
+
+
+# ---- what has grown in a cave. A drop leaves stone where it falls, in growths that lie on one another as the beds of the rock do,
+# the last of them the palest. How the drops come tells the shape: seldom, and it is a candle, as wide all the way down; often, a cone;
+# from many places at once, a dome; from high up, now more of them and now fewer, a pile of plates.
+
+# How wide each is so far under its tip, and how thick its growths are, at least and at most.
+SHAPES = {
+    "candle": (lambda d, wide, high: wide * math.sqrt(1 - max(0, 1 - d / wide / 1.6) ** 2), 4, 8),
+    "cone": (lambda d, wide, high: 1 + wide * math.tanh(0.35 * d / wide), 3, 6),
+    "dome": (lambda d, wide, high: wide * math.sqrt(1 - (1 - d / high) ** 2), 3, 5),
+    "plates": (lambda d, wide, high: min(1 + d, wide * (0.5 + 0.5 * d / high)), 5, 7),
+}
+# What stands on a cell: where each has grown, its shape, how wide and how high it is.
+GROWN = (
+    ((14, 14, "cone", 10, 28), (23, 22, "cone", 6, 10)),
+    ((12, 12, "candle", 3.9, 28), (20, 16, "candle", 3.5, 17), (12, 22, "candle", 3, 9)),
+    ((15, 15, "plates", 9.5, 27),),
+    ((15, 16, "dome", 12, 12), (12, 13, "cone", 6, 24), (20, 20, "candle", 3, 16)),
+    ((12, 13, "cone", 7.5, 25), (21, 11, "cone", 6, 17), (19, 21, "cone", 6.5, 13), (9, 23, "cone", 5, 7)),
+    ((20, 12, "plates", 7.5, 25), (11, 20, "plates", 6.5, 15)),
+    ((18, 13, "cone", 8, 20), (11, 18, "candle", 3.3, 26), (22, 23, "cone", 5, 8)),
+    ((16, 15, "dome", 10.5, 9), (17, 13, "candle", 4.2, 23), (9, 22, "cone", 5, 11)),
+    ((13, 14, "candle", 4.6, 21), (21, 12, "candle", 3.4, 28), (22, 21, "dome", 6.5, 6)),
+    ((11, 12, "cone", 7, 15), (20, 12, "cone", 6, 11), (13, 21, "cone", 6, 10), (22, 21, "cone", 7, 17)),
+    ((13, 13, "plates", 8, 21), (22, 21, "candle", 3.2, 14), (12, 24, "cone", 5, 7)),
+    ((16, 16, "cone", 13, 19), (18, 13, "candle", 3, 26)),
+)
+FLAT = ((15.5, 15.5, "dome", 11, 6),)  # low and broad: a torch stands on it
+
+
+def growths(seed, high, least, most):
+    """How far under the tip of a dripstone each of its growths begins, and its foot: the tip is rounded in two thin ones, and of the
+    others no two that follow are as thick."""
+    ends = [0, 2, 4]
+    while high - ends[-1] >= least + most:
+        thick = least + round((h(seed, len(ends), 5) + 0.5) * (most - least))
+        ends.append(ends[-1] + thick + (thick == ends[-1] - ends[-2]))
+    return [*ends, high]
+
+
+def drip(t, seed, x0, y0, shape, wide, high):
+    """One dripstone, from its tip down. No growth lies quite in the middle, or is quite round."""
+    width, least, most = SHAPES[shape]
+    ends, above = growths(seed, high, least, most), np.full((N, N), -1.0)
+    for i, (top, foot) in enumerate(zip(ends, ends[1:])):
+        own, strays = [h(seed, i, n) for n in range(4)], (0.5 if shape == "plates" else 0.26) * wide * (foot < high)
+        x, y = np.indices((N, N)) - np.reshape((x0 + strays * own[0], y0 + strays * own[1]), (2, 1, 1))
+        way = np.arctan2(y, x)
+        uneven = 1 + 0.07 * np.cos(2 * way - 6 * own[2]) + 0.06 * np.cos(3 * way + 12 * own[2])
+        for d in range(top, foot):
+            z, neck = high - 1 - d, (1, 1, 0.78, 0.66)[min(3, d - top)] if shape == "plates" else 1
+            deep = (width((top + 2 * foot) / 3, wide, high) * neck + 1.2 * (z < 2)) * uneven - np.hypot(x, y)
+            for at in map(tuple, np.argwhere(deep >= 0)):
+                tone = 1.2 + 1.5 * z / high + 0.6 * own[3] - 0.35 * (d == foot - 1)
+                if above[at] < 0:
+                    tone = 2.2 + 1.2 * z / high + 0.45 * (deep[at] < 1.5)
+                t.put(*at, G + z, tone, "sinter", 0)
+            above = deep
+
+
+def dripstones(t, grown):
+    for i, one in enumerate(grown):
+        drip(t, 17 * t.seed + 5 * i, *one)
+    return t
 
 
 # ---- how old it is

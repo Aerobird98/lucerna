@@ -5,6 +5,7 @@ import voxel;
 import world;
 import outputs.beside;
 import outputs.forms;
+import core.architect;
 import core.level;
 import core.monsters;
 
@@ -354,6 +355,38 @@ fun testNoTowerStandsBehindALowWall() {
   ]);
   assert(turn(place, 3, 1, "tiles/halls/lowwall-two1") != nil and turn(place, 4, 1, "tiles/halls/lowwall-none1") != nil and turn(place, 5, 2, "tiles/halls/lowwall-none1") != nil);
   assert(turn(place, 3, 0, "tiles/halls/wall-none1") != nil and turn(place, 0, 0, "tiles/halls/nook") != nil);
+}
+
+// A rock that stands free in a cave has grown there, on the floor about it, and
+// is seen for what it is while nothing is known behind it. With a torch on it, it
+// is low. Elsewhere a pillar stands there, and two side by side are a wall.
+fun testARockThatStandsFreeHasGrown() {
+  var rows = [
+    "#######",
+    "#.....#",
+    "#.#.T.#",
+    "#.....#",
+    "#.##.##",
+    "#.....#",
+    "#..#..#",
+    "##. .##"
+  ];
+  for style in architect.STYLES->keys() {
+    var place = drawn(rows);
+    for y in range(#rows) {
+      for x in range(#rows[0]) { place->put("style", x, y, style); }
+    }
+    beside.begin(place, []);
+    for at, key in [("2 2") = "dripstone", ("3 6") = "dripstone", ("4 2") = "lowdripstone"] {
+      var x = num(at[0]);
+      var y = num(at[2]);
+      var floor = has(place, forms.tile("floor", nil, x, y, style), x, y);
+      assert((floor and has(place, forms.tile(key, nil, x, y), x, y)) == (style == "cave"), "%(key) at %(at) in the %(style)");
+      assert((turn(place, x, y, "tiles/%(style)/lowwall-all1") != nil) == (style != "cave"), "a pillar at %(at) in the %(style)");
+    }
+    assert(turn(place, 4, 2, "tiles/lowtorch") != nil, "a torch in the %(style)");
+    assert(turn(place, 2, 4, "tiles/%(style)/lowwall-three1") != nil, "two rocks side by side in the %(style)");
+  }
 }
 
 // Grass is trodden down, or burns down, and then bears no flowers.

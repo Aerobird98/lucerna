@@ -29,6 +29,7 @@ A new style brings a folder of models, and `voxels_test.nox` says which are miss
 - it is built in the style of the ground behind it, or else of that before it (`style`);
 - a sill lies where the floors of two styles meet (`bounds`);
 - a wall before open ground is cut low, so that it hides nobody, and so is the rock behind it;
+- a rock that stands free in a cave is a dripstone on the floor about it, and a flat one bears a torch (`GROWN`);
 - a door is cut low with its wall, and with someone behind it;
 - rock goes down into a chasm under all that is beside it;
 - a cobweb hangs on the wall behind it, or in the corner of two;
@@ -54,7 +55,7 @@ So `TILES` says how a tile varies, and `forms.nox` tells it by the place of the 
 - an item lies in one of two ways, both with its front to be seen;
 - a hue or a kind of plant (`runs`) runs on over many cells;
 - what draws the eye lies on few cells (`bears`), such as a chipped corner or a glint on the water;
-- bays and statues near each other take turns (`bay`, `apart`).
+- bays, statues and dripstones near each other take turns (`bay`, `apart`).
 
 `voxels_test.nox` fails when a tile lies like the one beside it, or comes back at one distance over and over.
 

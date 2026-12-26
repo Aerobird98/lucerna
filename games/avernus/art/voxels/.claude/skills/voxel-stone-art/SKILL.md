@@ -1,6 +1,6 @@
 ---
 name: voxel-stone-art
-description: How the voxel floors and walls of Avernus are made. Use when making or changing a floor, wall, doorway, niche or low wall, or a whole style (halls, crypt, cave, ruin) of the voxel view.
+description: How the voxel floors, walls and dripstones of Avernus are made. Use when making or changing a floor, wall, doorway, niche, low wall or dripstone, or a whole style (halls, crypt, cave, ruin) of the voxel view.
 ---
 
 # Voxel stone
@@ -26,7 +26,7 @@ The eye knows a style by the form of its stone, and only then by its colour:
 - What stands or hangs in the stone is the same in every style, such as a torch or the leaves of a door.
   It is laid over the stone, so it is made once.
 - A wall is built as the ground behind it, which it is cut low for, or else as that before it (`beside.style`).
-  So a row of walls is of one stone, also where a corridor runs along the end of a part.
+  So a row of walls is of one stone.
 - Where the floors of two styles meet lies a sill of long stones: a change with a line of its own reads as meant.
 - What fell from a wall takes after it: whole bricks in the halls, lumps of rock in a cave, twice as much in a ruin.
 
@@ -37,7 +37,6 @@ The eye knows a style by the form of its stone, and only then by its colour:
 - A wall, a doorway and a wall cut low are as high in one style as in another, and their foot takes the whole tile.
   So no style hides more, and a level reads as one.
 - A floor is lighter than its walls, by 0.05 to 0.1 of OKLab lightness, and the top of a stone lighter than its sides.
-  It was so in every work of others that was measured.
 - The floor is warm, and the wall cool and dark at its foot.
 - The rock under a level is one: the sides of a chasm are the beds of a cave's wall, whatever is built over them (`stone.strata`).
 - No detail is finer than a creature's limb: a brick is 8 high and 16 long.
@@ -99,6 +98,27 @@ So the wall of a crypt is calm, and few things are built into it, each of them a
   A skull turned aslant, with a corner for its nose, looks at the one who plays.
 - Pale on dark is seen, and grey on grey is not: a chapel is dark, with a pale rim.
 - Every opening is barred, shut or full, or it looks like a way out.
+
+## Dripstones
+
+A rock that stands free in a cave has grown there (`stone.GROWN`): cut low, it was a crate.
+Its shape tells [how the drops came](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC12557760/):
+
+| Drops | Shape |
+| --- | --- |
+| seldom | a candle, as wide all the way down |
+| often | a cone, steeper toward the floor |
+| in many places at once | a dome |
+| from high up, now more and now fewer | a pile of plates, the widest at the bottom |
+| over a small round | a flat top, half as wide as its foot, for a torch |
+
+- It is laid of growths as the rock is of beds, 3 to 8 voxels thick, none quite round or in the middle.
+- Its tip is rounded in steps of two voxels: in steps of one it is a heap of crumbs.
+- It has the brown of the rock, paler toward the tip, where the stone is youngest.
+  Pale all over it was salt, and brown all over it was lost before the floor.
+- Up to four stand on a cell, of unequal height.
+- The tallest is as high as a statue and slim: it hides less than half of the tile behind.
+- The floor runs on under it: a mat of its own reads as a plinth.
 
 ## Age
 

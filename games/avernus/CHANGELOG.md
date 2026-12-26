@@ -13,6 +13,7 @@ What changed up to 0.199.0 is in [Lucerna's changelog](../../CHANGELOG.md).
 - A slanting wall is seen whole at first sight, where single blocks of it stood apart; what ends in the dark goes on there.
 - The parts of a level meet anywhere, in borders that wind, where they stood side by side; doors lead from one to the next.
 - Rooms drawn by hand for a cave have ragged edges that the cave grows on to, on a hollow level as well; dripstones and a sinkhole are new.
+- In voxels a rock that stands free in a cave is a dripstone, in the shapes real ones grow in: cones, candles, domes and piles of plates.
 - Three rooms are new in a crypt: a mourning chapel, an ossuary and a silent gallery.
 - Lakes, chasms and meadows have no straight shores.
 - Some machines belong to one part: goblin camps to halls, nests and vents to caves, grass, barricades and fire traps to ruins; dark rooms are most in crypts.
