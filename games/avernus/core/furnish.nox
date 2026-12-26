@@ -16,13 +16,7 @@ fun bare(game, x, y) { return game.level->tile(x, y) == level.FLOOR and game->it
 // own choosing.
 fun receive(game) {
   var map = game.level;
-  var later = [];
-  for exile in game.exiles {
-    if exile[0] != map.depth {
-      later->push(exile);
-      continue;
-    }
-    var monster = exile[1];
+  for monster in game.exiles {
     for attempt in range(rules.levels.spawnTries * 4) {
       var at = level.within(game.dice, game.dice->pick(map.rooms));
       var x = at[0];
@@ -39,7 +33,7 @@ fun receive(game) {
       break;
     }
   }
-  game.exiles = later;
+  game.exiles = [];
 }
 
 // Lays an item somewhere in a room, wherever the floor is bare.

@@ -127,7 +127,7 @@ class Game {
   var listeners = [];  // Who hears what happens in this game: each a
                        // fun(game, what, actor, about) (see happen).
   var monsters = [];
-  var exiles = [];  // Monsters gone down ahead of the hero: [depth, monster].
+  var exiles = [];  // Monsters gone down ahead of the hero, to the next level.
   var won = false;
   var over = false;
   var fought = -9;    // The round of the hero's last blow.
@@ -1169,7 +1169,7 @@ class Game {
     actor.target = nil;
     actor.goal = nil;
     actor.errand = nil;
-    if self.level.depth < DEPTHS { self.exiles->push([self.level.depth + 1, actor]); }
+    if self.level.depth < DEPTHS { self.exiles->push(actor); }
   }
 
   // One of an item leaves an actor's hands, and is told (`key`) and seen

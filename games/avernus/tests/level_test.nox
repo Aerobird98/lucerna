@@ -5,6 +5,7 @@ import core.furnish;
 import core.level;
 import core.monsters;
 import core.play;
+import tests.scene;
 import math;
 import rl;
 import core.rules;
@@ -122,6 +123,27 @@ fun testWhatLiesAboutFindsAPlace() {
       assert(#game.items >= wanted, "of %(wanted) things %(#game.items) lie about on a %(mood) level");
     }
   }
+}
+
+// What a room drawn by hand keeps lies in its place there, once.
+fun testWhatARoomKeepsLiesInItsPlace() {
+  var game = scene.alone(3);
+  var place = [game.hero.x + 2, game.hero.y];
+  game.level.caches = [place, place];
+  furnish.scatter(game);
+  var there = for item in game.items { if item.x == place[0] and item.y == place[1] { item } };
+  assert(#there == 1, "%(#there) things lie there");
+}
+
+// Whoever goes down ahead of the hero is there when it comes, awake, and free
+// to go.
+fun testWhoWentDownAheadIsThere() {
+  var game = scene.alone(3);
+  var rat = scene.put(game, "rat", game.hero.x + 2, game.hero.y, true);
+  for one in [rat, game.hero] { game->sink(one); }
+  assert(game.level.depth == 2 and rat in game.monsters and #game.exiles == 0, "the rat is not down there");
+  assert(not rat.away and not rat.asleep, "the rat is away or asleep");
+  assert(game.level->passable(rat.x, rat.y) and game.level.claimed->get(rat.x, rat.y) == 0, "the rat is shut in at %(rat.x), %(rat.y)");
 }
 
 // No pack is put where a machine keeps its place to itself, not even in the
