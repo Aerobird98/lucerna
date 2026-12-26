@@ -3,14 +3,15 @@
 // rules they always do: they wander in their packs, open doors, pick
 // things up, step into traps, and the fire and the gas of the place go
 // their way. A game with no hero is seen through all its creatures at
-// once (Game.look), and shows as any game does (views.nox). Nothing of it
-// is heard, counted or kept.
+// once (Game.look). It shows in the signs of the font (tiles.nox), as the
+// title is written, whichever view the player chose for the game. Nothing of
+// it is heard, counted or kept.
 
 import rl;
 import core.rules;
 import core.play;
 import core.percept;
-import outputs.views;
+import outputs.tiles;
 
 def TURN = 0.3;  // Seconds a round of the level takes.
 
@@ -42,7 +43,7 @@ fun update(seconds) {
 // The middle of the level in the middle of the grid, and it stays.
 fun draw(cols, rows) {
   if game == nil { make(); }
-  views.now().draw(known->update(game), 0, 0, cols, rows, time);
+  tiles.draw(known->update(game), 0, 0, cols, rows, time);
 }
 
 return [make = make, update = update, draw = draw];
