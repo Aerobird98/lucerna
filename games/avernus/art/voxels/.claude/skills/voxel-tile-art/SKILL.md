@@ -15,6 +15,8 @@ Fire is in `flames.py`, gases are in `air.py`, and bolts, bursts and blood in `e
 
 1. The grid is felt: the game moves tile by tile, so the eye can count the tiles.
 2. A tile is known at once from the height of the camera.
+   On a phone a voxel is hardly more than a pixel.
+   A few big masses tell it there, light on dark, and many small parts are noise.
 3. The level is a calm stage, dark and low in colour, and creatures and items stand out on it.
 4. It is rich but never noisy.
    A voxel that differs from its neighbours is part of a form with a cause.
@@ -33,7 +35,7 @@ Fire is in `flames.py`, gases are in `air.py`, and bolts, bursts and blood in `e
 - What stands on a ground is written without it, and the game lays it on whatever is there: a statue stands in grass too.
   What is let into the floor, such as a grate, is at z = G - 1 and shows in the floor's place.
 - Water is a voxel lower than the floor, and its shallows are laid over it, also round a corner of the land.
-- A chasm is rock (`cliff`) that goes down under its rim in ledges, into a haze: flat and black it reads as water.
+- A chasm is rock (`cliff`) that goes down under its rim in beds, into a haze: flat and black it reads as water.
 
 ## What goes on
 
@@ -64,12 +66,9 @@ The eye finds at once what comes back, so `TILES` says how a tile varies by its 
 - The part that names the thing is too big, as a chest's lid and lock are.
 - A change of state is the same model with one part moved: an open chest has its lid thrown back.
 - Nothing is drawn as its icon.
-  Crossed bones and a ring painted on a trap look childish.
-  But what is only thin lines needs its order to be known: a web is straight rays with threads between them.
-  It is uneven in the length of its rays, and a part of it is torn.
+  Crossed bones, an even web and a ring painted on a trap all look childish.
 - On a thing, age is what its material does: iron bleeds rust onto wood, wax runs from a candle.
-- What is broken is the whole thing, broken: of a stone knight the legs and the sword are left, and the helmet lies beside.
-- A figure of stone is told by one thing it has, such as a sword before it or wings that rise over its head.
+- A statue is one of the game's own creatures in a frame it really has (`statue`): a pose made for it looks wrong beside them.
 - What fell is what it was, a drum of a pillar or a sheet of wall, and low enough to walk over.
 - A trap is a plate of the floor's stone with slots, and what it holds leaks from them in its own form.
   Colour alone does not tell seven traps apart.

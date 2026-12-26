@@ -20,6 +20,7 @@ import outputs.views;
 import outputs.tiles;
 import outputs.settings;
 import core.architect;
+import core.rooms;
 import core.play;
 import core.percept;
 import core.level;
@@ -98,6 +99,29 @@ fun testNoPatternComesBack() {
   }
 }
 
+// No statue is like one near it, in whatever room and wherever on a level that
+// lies.
+fun testNoStatueIsLikeOneNearIt() {
+  var pairs = 0;
+  for plan in rooms.PLANS {
+    var stand = [];
+    for y, row in plan.rows {
+      for x in range(#row) { if row[x] == "P" { stand->push([x, y]); } }
+    }
+    for i, one in stand {
+      for other in stand[: i] {
+        if (one[0] - other[0]) ** 2 + (one[1] - other[1]) ** 2 > 16 { continue; }
+        pairs += 1;
+        for shift in range(4) {
+          var kinds = for at in [one, other] { forms.tile("statue", nil, at[0] + shift % 2, at[1] + shift \ 2)[0] };
+          assert(kinds[0] != kinds[1], "two alike in the %(plan.name): %(one) and %(other)");
+        }
+      }
+    }
+  }
+  assert(pairs > 10, "%(pairs) are near one another");
+}
+
 // What flies off someone struck, and off a pod that bursts.
 fun testAllThatIsStruckHasASpray() {
   every("spray", for key, breed in monsters.BREEDS { if not breed.flesh { key } }, fun(key) { forms.spray(key); });
@@ -121,10 +145,12 @@ fun testWhatIsOnATileIsSeen() {
 // A wall has a model whichever of its sides are open and a bridge whichever
 // it leads to, turned so that the sides of the model are those.
 fun testEveryWallAndBridgeHasAModel() {
+  // (With ground behind it, at the sides 2 and 3, a wall is cut low. A damp one
+  // has an open side at least: the one it is damp from.)
+  var those = [wall = range(4), dampwall = range(1, 4), lowwall = range(16), bridge = range(16)];
   for style in architect.STYLES->keys() {
-    for kind in ["wall", "lowwall", "dampwall", "bridge"] {
-      // (A damp wall has an open side at least: the one it is damp from.)
-      every("%(kind) in the %(style)", for bits in range(if kind == "dampwall" { 1 } else { 0 }, 16) { bits }, fun(bits) {
+    for kind in those {
+      every("%(kind) in the %(style)", for bits in those[kind] { bits }, fun(bits) {
         var open = for side in range(4) { if bits \ [1, 2, 4, 8][side] % 2 == 1 { side } };
         around(fun(x, y) { assert(forms.sided(kind, open, x, y, style) != nil); });
       });

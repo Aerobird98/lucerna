@@ -16,7 +16,7 @@ STONE = "slate"
 ROCK = "slate"  # what is deep under the floor
 EARTH = "gold"  # a band of earth between the paving and the rock
 WALLS = {"halls": "crypt", "crypt": "tomb", "cave": "cave", "ruin": "old"}  # the family of each style's walls
-SURFACES = (ROCK, *WALLS.values(), *sum(PAVING.values(), []), *TURF)  # stone, and the turf over it
+SURFACES = (ROCK, *WALLS.values(), *sum(PAVING.values(), []), "grave", *TURF)  # stone, and the turf over it
 SIDES = {"+x": lambda x, y: N - 1 - x, "-x": lambda x, y: x, "+y": lambda x, y: N - 1 - y, "-y": lambda x, y: y}
 
 
@@ -65,14 +65,14 @@ def dressed(seed):
 
 def inlaid(seed):
     """The floor over the dead: slabs with their corners cut, and a small dark stone where four of them meet."""
-    base = 2.3 + h(seed, seed * 3, 9) * 0.3
+    base = 2.3 + h(seed, seed * 3, 9) * 0.12
 
     def at(x, y):
         e, corner = edge(x, y), min(x, N - 1 - x) + min(y, N - 1 - y)
-        if corner < 5:
-            return 1.45 + 0.4 * (corner == 4), 0
-        low = e == 0 or corner == 5
-        return base + patches(x, y, seed, 16) * 0.5 + (-1.1 if low else 0.45 if e == 1 or corner < 8 else 0), low
+        if corner < 7:
+            return 1.25 + 0.4 * (corner == 6) + 0.2 * (corner < 3), 0, WALLS["crypt"]
+        low = e == 0 or corner == 7
+        return base + patches(x, y, seed, 16) * 0.35 + (-1.1 if low else 0.4 if e == 1 or corner < 10 else 0), low
 
     return at
 
@@ -147,28 +147,65 @@ PLACE = {
 }
 ENDS = {"+x": ("-y", "+y"), "-x": ("-y", "+y"), "+y": ("-x", "+x"), "-y": ("-x", "+x")}  # what a side runs between
 BH, BL = 8, 16  # a brick's height and length
+FOOT, BACK = 4, 8  # how high the bench is along the walls of a crypt, and how far behind its brink they stand
 
 
 def ordinal(k):
     return sum(map(ord, k))
 
 
-def tops(t, lowest=8):
+# An open side of a wall is a face: a function that tells of a place, so far along it and so high, how deep behind the side the
+# stone begins there, how light it is and of which family. (The engine lights the level in blocks of four voxels, and what has air
+# over it is in the shade of what stands about. So what shall be seen as it is painted lies no deeper than 2, or from 4 to 6, and
+# what shall be dark is painted dark.)
+def relief(face):
+    """All that a face tells, as three arrays."""
+    return [np.array([[face(u, z)[i] for z in range(N)] for u in range(N)]) for i in range(3)]
+
+
+def behind(deep, nook):
+    """How far every place of a tile lies behind the faces of its wall, by how deep each of them begins; less than 0 before them. Of
+    a wall that looks on open ground at two sides what is behind both of them stands, of a nook what is behind one."""
+    x, y = np.indices((N, N))
+    far = [SIDES[k](x, y)[..., None] - begins[y if "x" in k else x] for k, begins in deep.items()]
+    return np.max(far, 0) if nook else np.min([np.full((N, N, N), N), *far], 0)
+
+
+def hew(t, faces, nook, low):
+    """What its faces leave of a wall. Its top is quiet, but its brink lies in the light and draws the room; so does every ledge
+    under that, the lower the less."""
+    told, fam, high = {k: relief(face) for k, face in faces.items()}, WALLS[t.ctx.style], 6 if low else N
+    far = behind({k: deep for k, (deep, *_) in told.items()}, nook)
+    far[:, :, high - 1] -= low  # (The brink of a low one is worn.)
+    far[:, :, high:] = -1
+    for x, y, z in np.ndindex(N, N, 2):
+        t.put(x, y, G - 1 - z, 1.0, fam, 0)  # what the ground before its foot shows
+    for x, y, z in np.argwhere(far >= 0):
+        tone, hue = 1.0 + 1.1 * z / N, fam
+        for k, (deep, tones, hues) in told.items():
+            u = y if "x" in k else x
+            if SIDES[k](x, y) - deep[u, z] <= far[x, y, z]:
+                tone, hue = tones[u, z], hues[u, z]
+        if z == high - 1:
+            tone = (3.0 if far[x, y, z] < 3 else 1.6) * (0.9 if low else 1)
+        elif far[x, y, z + 1] < 0:
+            tone = 1.7 + 1.2 * z / N + 0.5 * (far[x, y, z] < 2)
+        t.put(x, y, G + z, tone, hue, 0)
+
+
+def tops(t):
     """Whatever a wall ends in is quiet. Its rim over open ground lies in the light and draws the room, and the rim of what has
     broken out of it is a little lighter than the rest."""
     high = np.where(t.occ.any(2), H - 1 - t.occ[:, :, ::-1].argmax(2), 0)
-    far = lambda x, y: min([f(x, y) for k, f in SIDES.items() if t.ctx.side(k) != "wall"] or [99])
-    for x, y in np.argwhere(high >= G + lowest):
+    for x, y in np.argwhere(high >= G + 8):
         broken = high[max(0, x - 1) : x + 2, max(0, y - 1) : y + 2].min() < high[x, y] - 1
-        tone = 3.0 if far(x, y) < 4 else 2.1 if broken else 1.6
+        tone = 3.0 if t.rim[x, y] else 2.1 if broken else 1.6
         t.put(x, y, high[x, y], tone, WALLS[t.ctx.style], 0)
 
 
-def bricks(t, open_, plain, ruined):
-    """Bricks 8 high and 16 long in a running bond, each with its own tone, the joints a tone darker; one capstone a tile. The
-    silhouette is a foot that stands out, a body set back two voxels and a cap that hangs over it by one, with a buttress or half a
-    pillar here and there. In a ruin the courses have fallen in from the top, in steps."""
-    seed, fam = t.seed, WALLS["ruin" if ruined else "halls"]
+def bricks(t):
+    """Bricks 8 high and 16 long in a running bond, each with its own tone, the joints a tone darker; one capstone a tile."""
+    seed, fam = t.seed, WALLS[t.ctx.style]
     for x, y, zz in np.ndindex(N, N, N + 2):
         zz -= 2
         row = (zz + 8) // BH
@@ -176,7 +213,7 @@ def bricks(t, open_, plain, ruined):
         if zz == N - 1:
             if edge(x, y):
                 # The top is quiet; its edge over open ground is in the light, and draws the room.
-                t.put(x, y, G + zz, 3.1 if min([far(x, y) for far in open_.values()] or [99]) < 4 else 1.6, fam, 0)
+                t.put(x, y, G + zz, 3.1 if t.rim[x, y] else 1.6, fam, 0)
             continue
         j = along // BL
         long_ = h(j + seed * 3, row, 31) > 0.2  # this joint is left out: a stone twice as long
@@ -186,169 +223,103 @@ def bricks(t, open_, plain, ruined):
         tone = 1.0 + h(brick[0], brick[1], 3) * 0.7 + 1.3 * max(0, zz) / N
         lit = zz >= 0 and zz % BH == BH - 2  # a brick's upper edge
         t.put(x, y, G + zz, tone - 0.6 if joint else tone + 0.4 * lit, fam, 0)
-    for k in open_:
-        ks = ordinal(k)
-        pick = 0 if plain else h(seed, ks, 83)
-        butt = 10 + int((h(seed, ks, 84) + 0.5) * 7) if pick > 0.2 else None  # a buttress
-        pillar = 13 if pick < -0.2 else None  # a half pillar
-        pier = [end in open_ for end in ENDS[k]]  # a corner that juts out keeps its full stone
-        breach, deep = (
-            int((h(seed, ks, 85) + 0.5) * 4),
-            (0, 3, 2, 1, 3, 0)[seed % 7],
-        )  # where courses have fallen, and how many in the middle
-        for u, zz in np.ndindex(N, N):
-            row = (zz + 8) // BH
-            b = h((u + (BL // 2 if row % 2 else 0)) // BL + seed * 3, row, 7)
-            inset = 0 if zz < 4 else 1 if zz < 6 or zz >= 28 else 2 - (b > 0.45)
-            if butt is not None and butt <= u < butt + 6:  # stepped back upward
-                inset = min(inset, 0 if zz < 14 else 1 if zz < 19 else 2 if zz < 22 else 9)
-            if pillar is not None and pillar <= u < pillar + 6:
-                inset = 0 if zz < 4 or 24 <= zz < 28 else 1 if (zz < 6 or u in (pillar, pillar + 5)) else 0
-            if (pier[0] and u < 6) or (pier[1] and u >= N - 6):
-                inset = 0 if zz < 28 else inset
-            if not plain and h(u // 8 + seed, ks, 81) > 0.4 and zz >= N - BH:
-                inset = 5  # a stone of the top course lost, rarely
-            fallen = deep - abs(u // 8 - breach) - (N - 1 - zz) // BH if ruined and not plain else 0
-            if fallen > 0:
-                inset = 5 + 6 * fallen
-            for d in range(inset):
-                t.cut(*PLACE[k](u, d), G + zz)
-    if ruined:
-        tops(t)
 
 
-def column(t, ruined):
-    """What stands free on all its sides is a pillar: a square foot, a round shaft with flutes, a square head. In a ruin it is
-    broken off."""
-    for x, y in np.ndindex(N, N):
-        d, e = math.hypot(x - 15.5, y - 15.5), edge(x, y)
-        flute = int((math.atan2(y - 15.5, x - 15.5) / math.pi + 1) * 8) % 2
-        for z in range(N):
-            foot = z < 5 and e >= (1 if z < 3 else 2)
-            head = z >= 26 and e >= (1 if z >= 29 else 2)
-            shaft = d <= (12.6 if 7 < z < 24 else 13.4) - (0.9 if flute and 7 < z < 24 else 0)
-            if not (foot or head or shaft):
-                t.cut(x, y, G + z)
-                continue
-            joint = 7 < z < 24 and z % 8 == 7
-            tone = 1.0 + 1.3 * z / N + (0.5 if z in (4, 25, 28) else 0) - (0.5 if joint else 0)
-            tone -= 0.3 if shaft and flute and 7 < z < 24 else 0
-            t.put(x, y, G + z, tone + (0.6 if z == N - 1 and e < 4 else 0), WALLS[t.ctx.style], 0)
-        if ruined:
-            t.occ[x, y, G + 17 + round(5 * h((x + y) // 6, (x - y) // 6, 5)) :] = False
-    if ruined:
-        tops(t)
+def set_back(seed, k, pier, plain, ruined):
+    """How deep a side of bricks begins at each place: a foot that stands out, a body set back two voxels and a cap that hangs over
+    it by one, with a buttress or half a pillar here and there. A corner that juts out (`pier`: at which ends) keeps its full stone.
+    In a ruin the courses have fallen in from the top, in steps."""
+    ks, deep = ordinal(k), np.zeros((N, N), int)
+    pick = 0 if plain else h(seed, ks, 83)
+    butt = 10 + int((h(seed, ks, 84) + 0.5) * 7) if pick > 0.2 else None  # a buttress
+    pillar = 13 if pick < -0.2 else None  # a half pillar
+    # Where courses have fallen, and how many in the middle.
+    breach, lost = int((h(seed, ks, 85) + 0.5) * 4), (0, 3, 2, 1, 3, 0)[seed % 7] if ruined and not plain else 0
+    for u, zz in np.ndindex(N, N):
+        row = (zz + 8) // BH
+        b = h((u + (BL // 2 if row % 2 else 0)) // BL + seed * 3, row, 7)
+        inset = 0 if zz < 4 else 1 if zz < 6 or zz >= 28 else 2 - (b > 0.45)
+        if butt is not None and butt <= u < butt + 6:  # stepped back upward
+            inset = min(inset, 0 if zz < 14 else 1 if zz < 19 else 2 if zz < 22 else 9)
+        if pillar is not None and pillar <= u < pillar + 6:
+            inset = 0 if zz < 4 or 24 <= zz < 28 else 1 if (zz < 6 or u in (pillar, pillar + 5)) else 0
+        if (pier[0] and u < 6) or (pier[1] and u >= N - 6):
+            inset = 0 if zz < 28 else inset
+        if not plain and h(u // 8 + seed, ks, 81) > 0.4 and zz >= N - BH:
+            inset = 5  # a stone of the top course lost, rarely
+        fallen = lost - abs(u // 8 - breach) - (N - 1 - zz) // BH
+        deep[u, zz] = 5 + 6 * fallen if fallen > 0 else inset
+    return deep
 
 
-def niches(t, open_, plain):
-    """The wall of a crypt: a foot, a cornice, and between two half pillars a round-headed niche for the dead: empty, shut with a
-    slab, or with what is left of them on its shelves."""
-    seed, fam = t.seed, WALLS["crypt"]
-    for x, y, zz in np.ndindex(N, N, N + 2):
-        zz -= 2
-        tone, there = 1.0 + 1.2 * max(0, zz) / N, True
-        for k, far in open_.items():
-            u, d = (y if "x" in k else x), far(x, y)
-            off = abs(u - 15.5)
-            arch = not plain and 5 <= zz and off < 11 and (zz <= 14 or off * off + (zz - 14) ** 2 < 132)
-            if zz >= 0 and d < (6 if arch else 0 if zz < 4 or zz >= 27 else 1):
-                there = False
-            if d < 8:
-                joint = 4 <= zz < 27 and (zz % 12 == 3 or (plain and u % 16 == (zz // 12 % 2) * 8))
-                tone += 0.5 if zz in (3, 26, 30) else -0.5 if arch else -0.4 * joint
-        if there and (zz < N - 1 or edge(x, y)):
-            t.put(x, y, G + zz, tone, fam, 0)
-    tops(t)
-    for k in open_ if not plain else ():
-        fill = (None, "slab", "skulls", "slab", None, "bones")[(seed % 7 + ordinal(k)) % 6]
-        put = lambda u, d, zz, tone, fam=fam: t.put(*PLACE[k](u, d), G + zz, tone, fam, 0)
-        if fill == "slab":  # a voxel behind the face, with a ring to draw it by
-            for u, zz in np.ndindex(N, N):
-                off = abs(u - 15.5)
-                if off < 10 and 5 <= zz and (zz <= 14 or off * off + (zz - 14) ** 2 < 108):
-                    ring = 6.6 < (u - 15.5) ** 2 + (zz - 13) ** 2 < 14
-                    for d in range(3 - ring, 6):
-                        put(u, d, zz, 2.0 + 0.02 * zz + 0.45 * ring + 0.4 * (zz == 5), fam)
-        elif fill:
-            for u in range(5, 27):  # a shelf
-                for d in range(2, 6):
-                    put(u, d, 13, 2.2 + 0.4 * (d == 2))
-            for i in range(3):
-                if fill == "skulls" and i != seed % 3:
-                    skull(put, 6 + 7 * i, 5 + 0)
-                if fill == "bones" or i == seed % 3:
-                    for q, zz in np.ndindex(3, 4):  # the ends of long bones
-                        for d in range(3, 6):
-                            put(6 + 7 * i + 2 * q + zz % 2, d, 5 + 2 * (zz // 2) + zz % 2, 2.4 - 0.5 * (zz % 2), "bone")
-            skull(put, 9 + 7 * (seed % 2), 14)
+def tombs(seed, k):
+    """The wall of a crypt, behind the bench at its foot: rows of big stones, quiet, under a cornice."""
+    r = lambda *at: h(13 * (seed + 9 * ordinal(k)) + at[0], at[1] + 5, 77) + 0.5
+    joints = [[8 + int(12 * r(i, 1)), *([25 + int(4 * r(i, 2))] if r(i, 3) > 0.6 else [])] for i in range(3)]
+
+    def face(u, z):
+        if not FOOT <= z < N - FOOT:
+            return (0, 1.15, WALLS["crypt"]) if z < FOOT else (BACK - 1, 2.1, WALLS["crypt"])
+        row, up = divmod(z - FOOT, 8)
+        own = r(row, 40 + sum(u >= joint for joint in joints[row])) - 0.5
+        tone = 1.25 + 0.7 * z / N - (0.45 if u in joints[row] or up == 0 else -0.28 * own - 0.25 * (up == 7))
+        return BACK, tone, WALLS["crypt"]
+
+    return face
 
 
-def skull(put, u, zz):
-    """A skull that looks out of a wall: five wide, five high, and two dark eyes."""
-    for a, b, d in np.ndindex(5, 5, 3):
-        if (b == 0 and a in (0, 4)) or (b == 4 and a in (0, 4)):
-            continue
-        eye = b == 2 and a in (1, 3)
-        put(u + a, 3 + d, zz + b, 0.4 if eye else 2.5 + 0.25 * b - 0.6 * (b == 0), "bone")
+def strata(seed, feet):
+    """Rock as it was laid down, in beds of unequal thickness that begin at these heights: what tells of a place along it which bed
+    it is in, by how much the brink swings out of line there, and how light the rock is among the others. At its ends it is in line
+    with its neighbour."""
+    r = lambda i: h(seed, i, 9) + 0.5
+    ends = 5 + int(3 * r(1)), 15 + int(4 * r(2)), 26 + int(2 * r(4))
+
+    def at(u, z):
+        i, bed = sum(u >= end for end in ends), sum(z >= foot for foot in feet)
+        return bed, int(6 * r(10 + 5 * bed + i)) - 2 if i in (1, 2) else 0, r(40 + 5 * bed + i) - 0.5
+
+    return at
 
 
-def strips(seed, off, least=5):
-    """A side of the tile cut into strips of unequal width: for each place along it where its strip begins, and where the next does."""
-    out = []
-    while len(out) < N:
-        at = len(out)
-        wide = least + int((h(at + 31 * seed, off, 17) + 0.5) * 6)
-        wide = N - at if N - at - wide < least else wide
-        out += [(at, at + wide)] * wide
-    return out
+def beds(seed, k):
+    """The rock about a cave: each bed a step back over the one under it."""
+    feet = 11, 15, 26
+    at = strata(seed * 7 + ordinal(k), feet)
+
+    def face(u, z):
+        bed, wave, own = at(u, z)
+        tone = 0.95 + 1.05 * z / N + 0.45 * (bed == 1) + 0.3 * own - 0.4 * (z in feet)
+        return max(0, (1, 4, 6, 9)[bed] + wave), tone, WALLS["cave"]
+
+    return face
 
 
-def boulders(t, open_, plain, low=False):
-    """The rock about a cave: upright blocks of unequal width, the low ones in front, each with its top in the light. It goes
-    round every corner, and what stands free is a heap of them."""
-    fam = WALLS["cave"]
-    xs, ys = (strips(t.seed, off, 8 if low else 5) for off in (1, 2))
-    for x, y in np.ndindex(N, N):
-        (x0, x1), (y0, y1) = xs[x], ys[y]
-        chance = lambda what: h(x0 + 40 * t.seed, y0, what)
-        middle = (x0 + x1 - 1) / 2, (y0 + y1 - 1) / 2
-        far = [min([f(*middle) for k, f in open_.items() if axis in k] or [99]) for axis in "xy"]
-        deep = rounded(*far, 14) + 2.4 * chance(61)
-        high = 5 + 2.8 * deep + 13 * chance(62) if deep < 7 else 23 + 0.9 * (deep - 7) + 8 * chance(62)
-        high = N if deep >= 15 else max(0, min(N, round(high)))
-        if plain:  # A face as even as any other wall's, on a foot.
-            deep = min(f(x, y) for f in open_.values()) if open_ else 99
-            high = 4 if deep < 2 else N
-        if low:
-            high = round(min(5, 2 + 0.6 * deep) + 3 * chance(66)) if high else 0
-        rim = min(x - x0, x1 - 1 - x, y - y0, y1 - 1 - y) == 0
-        own, seen = 0.5 * chance(63), deep < (5 if plain else 8 if low or high == N else 99)
-        for zz in range(-2, high):
-            if zz < 0:
-                t.put(x, y, G + zz, 1.0, PAVING["cave"][2], 0)
-            elif zz == high - 1:
-                t.put(x, y, G + zz, 1.5 + (0.9 * zz / N + 0.45 + 0.35 * rim + own) * seen, fam, 0)
-            else:
-                bed = (zz + round(2 * chance(64))) // 6
-                t.put(x, y, G + zz, 0.8 + 1.1 * zz / N + own + 0.35 * h(bed, 3, 65) - 0.25 * (zz < 2), fam, 0)
+# What the faces of a wall are cut to; the others are laid of bricks.
+HEWN = {"crypt": tombs, "cave": beds}
 
 
 def wall(t, ctx, plain=False, low=False):
-    """A wall by the sides at which it looks on open ground. `plain`: built for a doorway or to be cut low, whole on top, with no
-    pillar and nothing in it or on it. `low`: the rock of a cave is not cut, it lies low."""
+    """A wall by the sides at which it looks on open ground; or a nook, which that touches only at the corner "+x+y". `plain`: built
+    for a doorway or to be cut low, whole on top, with no pillar and nothing in it or on it. `low`: the rock of a cave is not cut,
+    it lies low."""
     rock(t)
-    t.ctx = ctx
-    open_ = {k: far for k, far in SIDES.items() if ctx.side(k) != "wall"}
-    ruined = ctx.style == "ruin"
-    if ctx.style == "crypt":
-        niches(t, open_, plain)
-    elif ctx.style == "cave":
-        boulders(t, open_, plain, low)
+    t.ctx, nook = ctx, "+x+y" in ctx.nb
+    open_ = ["+x", "+y"] if nook else [k for k in SIDES if ctx.side(k) != "wall"]
+    t.rim = behind({k: np.zeros((N, N)) for k in open_}, nook)[:, :, 0] < 4
+    if ctx.style in HEWN:
+        faces = {k: HEWN[ctx.style](t.seed, k) for k in open_}
+        if nook:  # It goes on as the walls beside it end.
+            faces = {k: lambda u, z, face=face: face(N - 1, z) for k, face in faces.items()}
+        hew(t, faces, nook, low)
     else:
-        bricks(t, open_, plain, ruined)
-        if len(open_) == 4 and not plain:
-            column(t, ruined)
-    for k in open_ if not plain and not low else ():
+        ruined, plain = ctx.style == "ruin", plain or nook
+        piers = {k: [end in open_ and not nook for end in ENDS[k]] for k in open_}
+        bricks(t)
+        t.occ[:, :, G:] &= behind({k: set_back(t.seed, k, piers[k], plain, ruined) for k in open_}, nook) >= 0
+        if ruined:
+            tops(t)
+    for k in open_ if not (plain or low or nook) else ():
         age(t, k, ctx.damp + 0.4 * (ctx.side(k) in ("water", "grass")))
     return t
 
@@ -364,21 +335,31 @@ def lowered(t):
     return t
 
 
+def stump(t, ctx):
+    """What stands free on all its sides is a pillar: the square foot of one and a stump of its shaft with the flutes, high enough to be
+    known for one. Its cut is stone, or it would be a well."""
+    rock(t)
+    t.ctx = ctx
+    for x, y, z in np.ndindex(N, N, 14):
+        z -= 2
+        d, e = math.hypot(x - 15.5, y - 15.5), edge(x, y)
+        flute = z > 7 and int((math.atan2(y - 15.5, x - 15.5) / math.pi + 1) * 8) % 2
+        shaft = d <= (12.6 if z > 7 else 13.4) - 0.9 * flute
+        if shaft or (z < 5 and e >= (z >= 0) + (z > 2)):
+            tone = 1.0 + 1.3 * max(0, z) / N + 0.5 * (z == 4) - 0.3 * (shaft and flute)
+            if z == 11:
+                tone = 2.4 if d > 10.4 else 1.5 if d > 9.4 or d % 4 > 1 else 1.25
+            t.put(x, y, G + z, tone, WALLS[ctx.style], 0)
+    for k in SIDES:
+        age(t, k, ctx.damp)
+    return t
+
+
 def low_wall(t, ctx):
-    """Of a pillar stands the foot and a stump of the shaft, high enough to be known for one; its cut is stone, or it would be a well."""
+    """A wall that would hide the ground behind it."""
     if ctx.style == "cave":
         return wall(t, ctx, low=True)
-    if "wall" in map(ctx.side, SIDES):
-        return lowered(wall(t, ctx, plain=True))
-    wall(t, ctx, plain=ctx.style == "crypt")
-    t.occ[:, :, G + 12 :] = False
-    if ctx.style != "halls":
-        tops(t)
-        return t
-    for x, y in np.argwhere(t.occ[:, :, G + 11]):
-        d = math.hypot(x - 15.5, y - 15.5)
-        t.put(x, y, G + 11, 2.4 if d > 10.4 else 1.5 if d > 9.4 or d % 4 > 1 else 1.25, WALLS["halls"], 0)
-    return t
+    return lowered(wall(t, ctx, plain=True)) if "wall" in map(ctx.side, SIDES) else stump(t, ctx)
 
 
 # Stones that fell from a wall and lie at its foot: how far along it and before it each lies, how long it still is, and whether it
@@ -407,12 +388,15 @@ def fallen(t, ctx, k):
 
 def sill(t, ctx, k):
     """What lies at a side of the ground where that of another style begins: a row of long stones, a voxel higher than both."""
-    fam = WALLS[ctx.style]
-    for u, (start, end) in enumerate(strips(t.seed, 4, 8)):
-        for d, z in np.ndindex(6, 2):
-            joint = u == start or d == 5
-            tone = 1.2 if joint else 2.5 + 0.5 * h(start, t.seed, 41) + 0.4 * (d == 4)
-            t.put(*PLACE[k](u, d), G - 1 + z * (not joint), tone, fam, 0.15)
+    fam, starts = WALLS[ctx.style], [0]
+    while starts[-1] < N - 15:  # none is shorter than eight
+        starts.append(starts[-1] + 8 + int((h(starts[-1] + 31 * t.seed, 4, 17) + 0.5) * 6))
+    starts = [start for start in starts if start <= N - 8]
+    for u, d, z in np.ndindex(N, 6, 2):
+        start = max(start for start in starts if start <= u)
+        joint = u == start or d == 5
+        tone = 1.2 if joint else 2.5 + 0.5 * h(start, t.seed, 41) + 0.4 * (d == 4)
+        t.put(*PLACE[k](u, d), G - 1 + z * (not joint), tone, fam, 0.15)
 
 
 # ---- how old it is
@@ -437,8 +421,8 @@ def age(t, k, damp):
     steps down along the joints, moss on whatever is wet and level, and strands that hang from a broken top."""
     seed, ks, fam = t.seed, ordinal(k), WALLS[t.ctx.style]
     r = lambda i: h(seed * 7 + i, ks, 96) + 0.5
-    built = t.ctx.style != "cave"
-    for i in range(2 * built):  # rain streaks
+    built, laid = t.ctx.style != "cave", t.ctx.style not in HEWN
+    for i in range(2 * laid):  # rain streaks
         if r(i) < 0.6:
             continue
         u0 = 3 + int(r(10 + i) * 22)
@@ -459,7 +443,7 @@ def age(t, k, damp):
                     p = skin(t, k, u0 + du, z0 + dz) if 0 <= u0 + du < N else None
                     if p:
                         t.put(p[0], p[1], p[2], 2.7 - (abs(du) + abs(dz)) * 0.25, "marsh", 0.15)
-    if built and r(80) > 0.62:  # a crack along the joints
+    if laid and r(80) > 0.62:  # a crack along the joints
         u = 8 * (1 + int(r(81) * 2))
         z = 27
         side = 1 if r(82) > 0.5 else -1

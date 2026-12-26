@@ -728,8 +728,8 @@ def sling():
 
 def wear(kind):
     """A thing to wear is shown as it sits on a body, at the hero's own size (a plain chest piece with short sleeves on a
-    stand). Torso 8 wide, 5 deep, 10 high, its skirt a voxel wider; a sleeve 2 wide hangs from each shoulder. A wooden
-    stand under it gives it a reason to stand, and the knob of its post in the dark neck hole tells it from a cup. Few marks, each one the kind's: leather a belt and a stitched seam,
+    stand). Torso 8 wide, 5 deep, 10 high; a sleeve 2 wide hangs from each shoulder; a dark neck hole; a wooden
+    stand under it gives it a reason to stand. Few marks, each one the kind's: leather a belt and a stitched seam,
     scale rows of scales that overlap, banded broad iron plates that stand out, with rivets. The robe is cloth: no
     stand, it falls to the floor, long sleeves, a sash, a hood lying on the shoulders."""
     b = new()
@@ -784,13 +784,14 @@ def wear(kind):
     fam = {"leather": WOOD, "scale": IRON, "banded": "dusk"}[
         kind
     ]  # plates are of a sword's steel, scales of duller iron
-    for x in range(10, 20):  # the stand: a foot, a post, and its knob
-        for y in range(13, 20):
-            if x in (14, 15) or y in (16, 17):
-                b.dot(x, y, 0, 1.3, WOOD)
-    for z in (*range(1, 5), 14, 15, 16, 17):
+    for x in range(12, 18):  # the stand: a foot and a post
+        for y in (15, 16, 17):
+            if x in (12, 17) and y != 16:
+                continue
+            b.dot(x, y, 0, 1.1, WOOD)
+    for z in range(1, 5):
         for x in (14, 15):
-            for y in (16, 17) if z < 5 else (15, 16):
+            for y in (16, 17):
                 b.dot(x, y, z, 1.2 + z * 0.08, WOOD)
 
     def tone(x, y, z):
@@ -836,22 +837,10 @@ def wear(kind):
                         continue
                     hem = z == 10
                     b.dot(x, y, z, tone(x, y, z) - (0.5 if hem else 0), "rust" if (hem and kind == "leather") else fam)
-    for x in (13, 14, 15, 16):  # the neck's hole about the post, and a low collar behind it
+    for x in (13, 14, 15, 16):  # the neck's hole and a low collar behind it
         for y in (15, 16, 17):
-            if x in (13, 16) or y == 17:
-                b.dot(x, y, 14, 0.5, "slate")
+            b.dot(x, y, 14, 0.5, "slate")
         b.dot(x, 14, 15, tone(x, 14, 15) + 0.2, fam)
-    for x in range(10, 20):  # the skirt
-        for y in range(13, 20):
-            if (x in (10, 19)) + (y in (13, 19)) == 1 and (kind != "scale" or (x + y) % 2):
-                for z in (3, 4, 5):
-                    b.dot(
-                        x,
-                        y,
-                        z,
-                        tone(11, y - (y == 19), 6) + (z - 4) * 0.35,
-                        "rust" if kind == "leather" and z == 3 else fam,
-                    )
     return b
 
 

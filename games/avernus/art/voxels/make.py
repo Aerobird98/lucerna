@@ -3,9 +3,11 @@
   python3 games/avernus/art/voxels/make.py [part of a name]      (all of them take a minute or two)
 
 Every model is made by a rule, never by hand, and always the same, so git tells what a change to a rule changed. A tile is 32 by
-32 voxels and 44 high with the top of the floor at 12: a ground fills it, and all else that lies on one is written alone.
+32 voxels and 44 high with the top of the floor at 12: a ground fills it, and all else that lies on one is written alone. (A bay in
+a wall may be higher.)
 Everything else is a cell of 32 and stands on 0. How a file tells its frames is in docs/voxel.md."""
 
+import itertools
 import os
 import struct
 import sys
@@ -14,6 +16,7 @@ from multiprocessing import Pool
 import numpy as np
 
 import air
+import bays
 import effects
 import hero
 import items
@@ -196,9 +199,10 @@ def lying(s):
 # ---- all there is
 
 
-# Walls by which of their sides look on open ground, bridges by those they lead to, water by those it runs out at (and about a
-# corner of the land), and what goes on where more of it lies beside: how many walls of a kind, and the sides.
-FORMS = dict(none=(1, ""), one=(6, "+x"), two=(3, "+x+y"), across=(3, "+x-x"), three=(2, "+x-x+y"), all=(1, "+x-x+y-y"))
+# Walls by which of their sides look on open ground (or a corner alone: a nook), bridges by those they lead to, water by those it
+# runs out at (and about a corner of the land), and what goes on where more of it lies beside: how many walls of a kind (none with
+# ground behind it, which it would hide: such a one is only ever cut low), and the sides.
+FORMS = dict(none=(1, ""), one=(6, "+x"), two=(3, "+x+y"), across=(0, "+x-x"), three=(0, "+x-x+y"), all=(0, "+x-x+y-y"))
 IN_WALLS = ("niche", "doorway", "lowdoorway")
 
 
@@ -212,18 +216,22 @@ def house(add, style):
     put = lambda name, build, seed=0, sides=None, damp=0.0: add(
         "tiles/%s/%s" % (style, name), 1, lambda t: built(build, seed, sides, damp, style)
     )
+    put("chip", tiles.TILES["chip"])
     for hue, i in np.ndindex(len(PAVING[style]), 4):
         put("floor%d-%d" % (hue + 1, i + 1), lambda s, h=hue: tiles.floor(s, hue=h), SEEDS[i])
-    put("chip", tiles.TILES["chip"])
+    if style == "crypt":  # what is built into its walls, in halves
+        for (k, build), half in itertools.product(enumerate((bays.column, *bays.BAYS)), range(2)):
+            put("bay%d-%d" % (k, half + 1), bays.laid(build, half), 0, parted("+x", "floor", "wall"))
     for name, (many, open_) in FORMS.items():
         at = parted(open_, "floor", "wall")
         for i, seed in enumerate(SEEDS[:many]):
             put("wall-%s%d" % (name, i + 1), tiles.wall, seed, at, 0.3)
-        if open_:
+        if many and open_:
             put("dampwall-%s1" % name, tiles.wall, 5, at, 0.9)
         put("lowwall-%s1" % name, tiles.low_wall, 0, at)
-    for name in IN_WALLS:  # in a wall that runs along x: a torch has rock behind it, and a door a way
-        put(name, tiles.TILES[name], 0, parted("+y" if name == "niche" else "+y-y", "floor", "wall"))
+    put("nook", tiles.wall, 0, {**all_round("wall"), "+x+y": "floor"})
+    for name in IN_WALLS:  # in a wall that runs along x, and is full at the back, or one cut low
+        put(name, tiles.TILES[name], 0, parted("+y-y" if name == "lowdoorway" else "+y", "floor", "wall"))
     for i in range(4):
         add("edges/%s/bricks%d" % (style, i + 1), 1, lambda t, s=2 * i + 1: edge("wall", s, style))
         add("edges/%s/sill%d" % (style, i + 1), 1, lambda t, s=i: edge("other", s, style))

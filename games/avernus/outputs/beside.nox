@@ -147,8 +147,9 @@ fun rise(world, one, x, y) {
   return if key == nil { 0 } else { forms.rise(beneath(world, key, x, y, on(x, y) or forms.size(one))) };
 }
 
-// How what shuts a way is turned, in the wall it is of.
-fun across(world, x, y) { return if open(world, x - 1, y) or open(world, x + 1, y) { 1 } else { 0 }; }
+// How what shuts a way is turned, in the wall it is of: with its front, which
+// the model has toward y, to the eye.
+fun across(world, x, y) { return if open(world, x - 1, y) or open(world, x + 1, y) { 3 } else { 0 }; }
 // Which way a tile is turned that faces something. (The eye sees two sides of
 // it: it shows its front on one before which nothing stands.)
 fun turned(world, faces, x, y) {
@@ -176,6 +177,24 @@ fun alone(world, key, x, y) {
 fun holding(world, built, held, x, y, turn, late) {
   return [[forms.tile(built, nil, x, y, style(world, x, y))[0], turn, 0, 0], [forms.tile(held, nil, x, y)[0], turn, late, 0]];
 }
+// The side toward the eye at which a wall shows a whole face, nil for one that
+// is cut low, shows both or neither, and for whatever else is there.
+fun face(world, x, y) {
+  if not (known(world, x, y) in ["wall", "secretDoor"]) or low(world, x, y) { return nil; }
+  var sides = for side in [0, 1] { if open(world, x + forms.SIDES[side][0], y + forms.SIDES[side][1]) { side } };
+  return if #sides == 1 { sides[0] } else { nil };
+}
+// What is built into a wall, nil for nothing: it takes two cells, so both have
+// to show such a face at that side, as far as is known.
+fun bay(world, x, y) {
+  var side = face(world, x, y);
+  var form = if side == nil { nil } else { forms.bay(style(world, x, y), side, x, y) };
+  if form == nil { return nil; }
+  var toX = if side == 0 { x } else { x + 1 - x % 2 * 2 };
+  var toY = if side == 0 { y + 1 - y % 2 * 2 } else { y };
+  var goes = known(world, toX, toY) == nil or (face(world, toX, toY) == side and style(world, toX, toY) == style(world, x, y));
+  return if goes { form } else { nil };
+}
 // A wall, turned so that its faces look on the open ground beside it, and
 // cut low where it stands before some.
 fun wall(world, key, x, y) {
@@ -183,8 +202,12 @@ fun wall(world, key, x, y) {
   var cut = low(world, x, y);
   var late = forms.chance(x, y, "late") % 64;
   if key == "torch" and not cut { return holding(world, "niche", key, x, y, if 1 in sides { 0 } else { 3 }, late); }
-  var form = forms.sided(if cut { "lowwall" } else if #sides > 0 and was.damp->get(x, y) == 1 { "dampwall" } else { "wall" }, sides, x, y, style(world, x, y));
-  return [form .. [0, 0]] .. (if key == "torch" { [forms.tile("lowtorch", nil, x, y) .. [late, 0]] } else { [] });
+  var form = bay(world, x, y) or if #sides == 0 and not cut and open(world, x + 1, y + 1) { forms.tile("nook", nil, x, y, style(world, x, y)) } else {
+    forms.sided(if cut { "lowwall" } else if #sides > 0 and was.damp->get(x, y) == 1 { "dampwall" } else { "wall" }, sides, x, y, style(world, x, y))
+  };
+  var pile = [form .. [0, 0]];
+  if key == "torch" { pile->push(forms.tile("lowtorch", nil, x, y) .. [late, 0]); }
+  return pile;
 }
 // A door is cut low as that is, and where someone or something is in it or
 // right behind it.
