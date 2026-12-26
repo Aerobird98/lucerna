@@ -80,8 +80,8 @@ struct DungeonCavern {
 };
 // A part of the level built another way than the rest: what is otherwise
 // there (a number below 0, an empty group or no cavern: as the level has
-// it). A level is cut into as many parts as it has quarters, each at most
-// twice as large as another, with borders that wind. A room is of the
+// it). A level is cut into as many parts as it has quarters, seldom one more
+// than twice as large as another, with borders that wind. A room is of the
 // quarter that its middle lies in, and reaches over the border as it comes;
 // a corridor stays in its own, so doors and tunnels lead from one to the
 // next. In a quarter with a group only the plans of that group and those of

@@ -332,12 +332,10 @@ var bare = rl.dungeon(21, 21, rl.rng(1), [roomTries = 0]);
 for y in range(21) {
   for x in range(21) { assert(bare.tiles->get(x, y) == 0); }
 }
-// Without quarters a room says none.
-assert(rl.dungeon(31, 21, rl.rng(1)).rooms[0].quarter == nil);
-assert(rl.dungeon(31, 21, rl.rng(1), [cavern = [=]]).rooms[0].quarter == nil);
-
-// Without quarters there is no field of them.
-assert(rl.dungeon(31, 21, rl.rng(1)).quarters == nil);
+// Without quarters no room says one, and there is no field of them.
+for made in [rl.dungeon(31, 21, rl.rng(1)), rl.dungeon(31, 21, rl.rng(1), [cavern = [=]])] {
+  assert(made.quarters == nil and made.rooms[0].quarter == nil);
+}
 
 // Of plans as likely as each other each is used about as often.
 var full = rl.dungeon(81, 41, rl.rng(2), [roomTries = 900, planned = 1, plans = for mark in ["a", "b", "c"] { [rows = ["...", ".%(mark).", "..."]] }]);

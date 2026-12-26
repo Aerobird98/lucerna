@@ -312,7 +312,7 @@ class Digger {
     // meet anywhere, in borders that wind.
     void divide() {
         struct Part {
-            double share;             // One is at most twice as large as another.
+            double share;             // How big it is to be, 1 to 2.
             std::vector<Point> edge;  // Where it can grow.
             std::size_t size = 0;
         };
@@ -797,8 +797,8 @@ class Digger {
     Dungeon out_;
     Cells<int> regions_;  // The region of every open cell, -1 for rock.
     int regionCount_ = 0;
-    Cells<int> quarters_;  // The quarter of every cell, -1 for none.
-    Cells<int> kept_;      // See Kept.
+    Cells<int> quarters_;          // The quarter of every cell, -1 for none.
+    Cells<int> kept_;              // See Kept.
     std::vector<double> weights_;  // Of the plans, as they are now.
 };
 

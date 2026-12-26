@@ -220,7 +220,7 @@ var made = rl.dungeon(81, 41, dice, [
 print(made.quarters->get(5, 5));  // 0 or 1: the quarter of a cell.
 ```
 
-The level is cut into as many parts, none of them much more than twice as large as another.
+The level is cut into as many parts, seldom one more than twice as large as another.
 Each grows from a place of its own until they meet, so their borders wind and lie any way.
 `made.quarters` is a field with the quarter of every cell, by its place in the list.
 

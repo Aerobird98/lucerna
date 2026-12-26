@@ -22,6 +22,7 @@ What changed up to 0.199.0 is in [Lucerna's changelog](../../CHANGELOG.md).
 - In a ruin the floor falls in under whoever takes what is on the altar, and both go down to the next level.
 - A trap under an altar clicks as others do.
 - The text mode tells of a winding cave there, not of rooms and passages.
+- It names what is in sight only to be seen, such as statues, bones and rubble: a trap may be known by it.
 
 ## 0.232.0 (2026-12-26)
 
