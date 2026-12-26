@@ -8,9 +8,11 @@ import math
 import numpy as np
 
 import flames
+import hero
 import stone
+from breeds import BREEDS
 from kit import PAVING, TURF, colour, h, loose, whisper
-from stone import G, H, N, ROCK, SIDES, STONE, SURFACES, edge, patches, shade, skin
+from stone import G, H, N, SIDES, STONE, SURFACES, WALLS, edge, patches, shade, skin, strata
 
 WALL = stone.WALLS["halls"]
 FLOORFAM, FLOORSHIFT = "bone", -0.45
@@ -44,12 +46,12 @@ QUIET = ("stone", "gold", "slate", "bone", "pool")
 
 
 class Tile:
-    def __init__(self, seed=0):
-        self.rgb = np.zeros((N, N, H, 3), dtype=np.uint8)
-        self.occ = np.zeros((N, N, H), dtype=bool)
+    def __init__(self, seed=0, high=H):
+        self.rgb = np.zeros((N, N, high, 3), dtype=np.uint8)
+        self.occ = np.zeros((N, N, high), dtype=bool)
         self.seed = seed
-        self.wet = np.zeros((N, N, H), dtype=bool)  # water: drawn see-through
-        self.glow = np.zeros((N, N, H), dtype=bool)  # gives light of its own: drawn without shade
+        self.wet = np.zeros((N, N, high), dtype=bool)  # water: drawn see-through
+        self.glow = np.zeros((N, N, high), dtype=bool)  # gives light of its own: drawn without shade
 
     def put(self, x, y, z, t, fam, jitter=0.12, glow=False):
         x, y, z = int(round(x)), int(round(y)), int(round(z))
@@ -171,8 +173,8 @@ def sward(seed=0, hue=1):
 
 
 def chip(seed=0):
-    """What sets one piece of the ground in eleven apart: a corner that a flagstone has lost, a ring cut in a slab over the dead,
-    pebbles in a cave, and grass in a ruin."""
+    """What sets one piece of the ground in eleven apart: a corner that a flagstone has lost, pebbles in a cave, and grass in
+    a ruin."""
     t = Tile(seed)
     t.floats = True  # (It lies in the stone's face.)
     if CTX.style == "ruin":
@@ -186,10 +188,8 @@ def chip(seed=0):
             )
         return t
     for x, y in np.ndindex(N, N):
-        lost = edge(x, y) and x + y < 6 + (x in (2, 3))
-        ring = 5.5 <= math.hypot(x - 15.5, y - 15.5) < 7 or (abs(x - 15.5) + abs(y - 15.5) < 3)
-        if ring if CTX.style == "crypt" else lost:
-            t.put(x, y, G - 1, 1.1 + 0.3 * (CTX.style == "crypt"), PAVING[CTX.style][2], 0)
+        if edge(x, y) and x + y < 6 + (x in (2, 3)):
+            t.put(x, y, G - 1, 1.1, PAVING[CTX.style][2], 0)
     return t
 
 
@@ -232,8 +232,11 @@ def low_wall(seed=0):
 
 
 def doorway(seed=0):
-    """A wall as thick as any other, along x, with an arched passage through it. What shuts it is laid over it."""
+    """A wall that goes on as those beside it, along x, with an arched passage through it. What shuts that is laid over it, near its
+    brink. So the arch comes out to there where the wall stands further back."""
     t, fam = plain(seed), stone.WALLS[CTX.style]
+    brink = range(3, 12) if CTX.style in stone.HEWN else (1,)
+    arch = [abs(y - d) for k, y in (("-y", 0), ("+y", N - 1)) if CTX.side(k) != "wall" for d in brink]
     for x in range(N):
         ax = x - 15.5
         for z in range(0, 31):
@@ -246,9 +249,8 @@ def doorway(seed=0):
                         t.put(x, y, G - 1, 2.1 + min(y, N - 1 - y, 9) * 0.05 - 0.8 * (y in (0, N - 1)), fam, 0.15)
             elif (z <= 16 and abs(ax) <= 13.5) or (z > 16 and r2 <= 13.6**2):
                 k = z // 5 if z <= 16 else int((np.degrees(np.arctan2(z - 16, ax)) + 7) // 26)
-                for y in (1, N - 2):  # the arch stones stand a voxel out of the wall's body
-                    if z >= 4:
-                        t.put(x, y, G + z, 2.7 + (k % 2) * 0.5, fam, 0.15)
+                for y in arch if z >= 4 else ():
+                    t.put(x, y, G + z, 2.7 + (k % 2) * 0.5, fam, 0.15)
     return t
 
 
@@ -520,7 +522,6 @@ def gleam(t, seed=0):
     return t
 
 
-DEEP = 44  # by how much the ground of a chasm lies lower than every other: so far the rock beside it goes down
 HAZE = tuple(part * 2 // 3 for part in colour("dusk", 0))  # and what fills it
 
 
@@ -533,20 +534,20 @@ def chasm(seed=0):
 
 
 def cliff(seed=0):
-    """The rock under what stands beside a chasm, toward x, grown as in a cave: rows of upright blocks, the low ones in front, each
-    with its top in the light. The deeper it goes, the more of the haze is before it."""
+    """The rock under what stands beside a chasm, toward x: the beds of a cave's walls go on down, each a step farther out than the
+    one over it. The deeper it goes, the more of the haze is before it."""
     t = Tile(seed)
     t.floats = True  # (It hangs from the rock of the floor over it.)
-    for row in range(4):  # from the back to the front
-        for y, (start, end) in enumerate(stone.strips(5 * seed + row, 3)):
-            chance = lambda what: h(start, 5 * seed + row, what)
-            top = max(0, H - round(9 * row + 20 * (chance(61) + 0.2))) if row else H
-            for d, z in np.ndindex(3, top):  # (Of the first only the face is in this tile.)
-                rim, lit = d == 2 or y in (start, end - 1), row and z == top - 1
-                tone = 2.5 + 0.3 * rim if lit else 1.6 - 0.25 * (y == start)
-                t.put(N + 1 - 3 * row - d, y, z, tone + 0.5 * chance(63), ROCK, 0)
-    own = np.arange(H)[:, None] // 4 * 4 / H  # how much of its own colour each layer has left
-    t.rgb[:] = t.rgb * own + np.array(HAZE) * (1 - own)
+    at = strata(seed * 7 + 3, (17, 21, 32, 36))
+    out = [
+        [max(1, (8, 6, 5, 3, 2)[bed] + wave) for bed, wave, _ in (at(y, z) for z in range(H))] + [N] for y in range(N)
+    ]
+    for y, z in np.ndindex(N, H):
+        bed, _, own = at(y, z)
+        for d in range(out[y][z]):
+            t.put(N - 1 - d, y, z, 1.75 + 0.35 * (bed % 2) + 0.35 * own + 0.9 * (d >= out[y][z + 1]), WALLS["cave"], 0)
+    left = np.arange(H)[:, None] // 4 * 4 / H  # how much of its own colour each layer has left
+    t.rgb[:] = t.rgb * left + np.array(HAZE) * (1 - left)
     return t
 
 
@@ -630,10 +631,16 @@ def bridge(seed=0):
 
 
 def niche(seed=0):
-    """A wall with a niche for a torch in the two faces the camera sees, and soot over it."""
-    t, fam = wall(seed), stone.WALLS[CTX.style]
+    """A wall with a niche for a torch in the two faces the camera sees, and soot over it. That of a crypt stands too far back: there
+    a block on its bench holds the torch."""
+    t, fam = stone.wall(Tile(seed), CTX), stone.WALLS[CTX.style]
     for k in ("+y", "+x"):
         at = lambda u, d, z, k=k: (*stone.PLACE[k](u, d), G + z)
+        if CTX.style == "crypt":
+            for u, d, z in np.ndindex(14, stone.BACK, 4):
+                if 2 <= u < 12 or z == 3:
+                    t.put(*at(9 + u, d, stone.FOOT + z), 1.8 + 0.6 * (z == 3), fam)
+            continue
         for u, z in np.ndindex(N, N):
             r2 = (u - 15.5) ** 2 + (z - 20) ** 2
             if 10 <= u < 22 and z >= 8 and (z <= 20 or r2 <= 36):
@@ -902,89 +909,86 @@ def altar(seed=0):
     return t
 
 
-def statue(seed=0):
-    """Whoever was honoured here, on a plinth, looking to y: a knight, both hands on the sword before it; one in a hood with folded
-    wings, its hands together; and a knight of whom the legs and the blade are left, the helmet beside: one still sees who it was."""
-    t = Tile(seed)
-    worn = lambda more=0.0: lambda x, y, z: 1.75 + more + z * 0.045 + front(x, y) * 0.5
-    t.box((5, 26), (5, 26), (0, 1), worn(-0.8), IRON, cut=2)
-    t.box((7, 24), (7, 24), (2, 4), worn(-0.6), IRON, cut=2)
-    (winged if seed == 1 else knight)(t, worn, seed == 0)
-    for x, y in np.ndindex(7, 7):  # grown on the plinth
-        if x + y > 5 + 2 * h(x // 2, y // 2, 24):
-            t.put(18 + x, 13 - y, G + 4, 1.5 + 0.1 * x, "moss", 0.2)
+# Those who live here stand about in stone too: whom one shows, and how far from the edge its plinth is and how high.
+CARVED = (("jackal", 4, 6), ("hero", 7, 6), ("troll", 3, 3), ("shade", 6, 5), ("mage", 7, 7))
+
+
+def carved(t, name, wide, high):
+    """One of them on its plinth, looking to y. It is a frame of its own, never a pose made for it: as it stands, or the hero as he
+    lifts his mace. What is light in it is light in the stone too, and moss lies on its back."""
+    figure, (idle, *_), *_ = BREEDS[name]
+    body = hero.hero(hero.SLASH[0], weapon="mace", armour="banded") if name == "hero" else figure(idle)
+    for z, step in (((0, high - 2), 0), ((high - 1, high - 1), 1)):
+        side = wide + step, 31 - wide - step
+        t.box(side, side, z, lambda x, y, z: 1 + 0.15 * z + 0.8 * step + 0.4 * front(x, y), IRON, cut=2)
+    occ, light = np.rot90(body.occ), np.rot90(body.rgb @ (0.3, 0.59, 0.11))
+    dark, pale = np.percentile(light[occ], (6, 96))
+    cells = np.argwhere(occ)
+    long_, broad, _ = np.ptp(cells, 0) + 1
+    for cell in cells:
+        x, y, z = cell - cells.min(0) + (16 - long_ // 2, 16 - broad // 2, high)
+        lit = np.clip((light[tuple(cell)] - dark) / (pale - dark), 0, 1) ** 0.8
+        t.put(x, y, G + z, round((1.45 + 2.2 * lit + 0.012 * z) * 4) / 4, IRON, 0)
+    for x, y, z in np.argwhere(t.occ & ~np.roll(t.occ, -1, 2)):
+        if G + high <= z < G + 25 and x > 14 + 5 * h(y // 3, z // 3, 5) and y < 16 + 6 * h(x // 3, z // 3, 6):
+            t.put(x, y, z, 1.7, "moss", 0.2)
     return t
 
 
-def knight(t, worn, whole):
-    for x in (10, 17):
-        t.box((x, x + 4), (13, 21), (5, 6), worn(), IRON, cut=2)  # a foot
-        t.box((x, x + 4), (12, 18), (7, 12), worn(), IRON, cut=2)  # a leg
-    t.box((15, 16), (23, 23), (5, 14 if whole else 11), 3.2, IRON, jitter=0.05)  # the blade
-    if not whole:  # one leg is broken at the knee, the other at the hip, in steps: a break is lighter, it is the stone's own colour
-        for x, y, z in np.ndindex(12, 7, 9):
-            top = 1 + (x + y) // 5 % 2 if x < 5 else 5 + (x // 2 + (y > 3)) % 4
-            if x < 5 and z > top:
-                t.cut(10 + x, 12 + y, G + 9 + z)
-            elif x >= 5 + 2 * (z < 4) and z <= top:
-                t.put(10 + x, 12 + y, G + 9 + z, 2.7 if z == top else worn()(10 + x, 12 + y, 9 + z), IRON)
-        helmet(t, 0, 20, 0, worn)
-        return
-    t.box((10, 21), (11, 19), (12, 22), worn(0.1), IRON, cut=2)  # the body
-    t.box((13, 18), (20, 20), (7, 18), worn(0.5), IRON)  # the coat's front hangs down between the legs
-    for x in (6, 21):
-        t.box((x, x + 4), (11, 19), (18, 23), worn(0.35), IRON, cut=2)  # a shoulder
-        t.box((x + (x < 9), x + 3 + (x < 9)), (14, 20), (13, 18), worn(), IRON, cut=2)  # an arm
-    for x in range(8, 24):
-        t.box((x, x), (20, 22), (13, 15), worn(0.2), IRON)  # the forearms meet
-    t.box((12, 19), (23, 23), (14, 15), 3.4, IRON, jitter=0.05)  # the guard
-    t.box((14, 17), (21, 24), (16, 18), worn(0.4), IRON, cut=3)  # the hands
-    helmet(t, 12, 11, 23, worn)
-
-
-def helmet(t, x, y, z, worn):
-    t.box((x, x + 7), (y, y + 7), (z, z + 7), worn(0.3), IRON, cut=2)
-    t.box((x + 3, x + 4), (y + 1, y + 6), (z + 8, z + 8), worn(0.7), IRON)  # the comb
-    t.box((x + 1, x + 6), (y + 7, y + 7), (z + 4, z + 4), 0.2, IRON, jitter=0.02)  # the slits
-    t.box((x + 3, x + 4), (y + 7, y + 7), (z + 1, z + 4), 0.2, IRON, jitter=0.02)
-
-
-def winged(t, worn, _):
-    fold = lambda more=0.0: lambda x, y, z: worn(more)(x, y, z) - 0.55 * ((x if y > 19 else y) % 4 == 0)
-    t.box((9, 22), (10, 22), (5, 10), fold(-0.2), IRON, cut=2)  # the robe
-    t.box((10, 21), (11, 21), (11, 18), fold(-0.2), IRON, cut=2)
-    t.box((9, 22), (18, 22), (11, 15), worn(), IRON, cut=2)  # the sleeves
-    t.box((14, 17), (22, 24), (12, 17), worn(0.8), IRON, cut=3)  # the hands
-    t.box((11, 20), (12, 20), (18, 25), worn(0.2), IRON, cut=2)  # the hood
-    t.box((13, 18), (20, 20), (19, 23), 0.3, IRON, jitter=0.05)  # the hollow of it
-    t.box((13, 18), (13, 17), (26, 26), worn(0.4), IRON, cut=2)
-    for v, (low, high) in enumerate(
-        WING
-    ):  # folded to its sides: short feathers above, and from under them the long ones
-        for z in range(low, high + 1):
-            short = z > 17 + v // 3
-            tone = 2.2 + z * 0.045 + (0.5 if z in (high, low) or z == 18 + v // 3 else -0.6 if v % 3 == 2 else 0)
-            for q in range(1 + short):
-                for x in (9 - q, 22 + q):
-                    t.put(x, 18 - v, G + z, tone, IRON, 0.1)
-
-
-# Where a folded wing begins and ends in height, from its bow at the shoulder to the tips behind.
-WING = (
-    (21, 25),
-    (18, 29),
-    (15, 31),
-    (12, 31),
-    (10, 31),
-    (9, 30),
-    (8, 28),
-    (7, 26),
-    (6, 24),
-    (6, 21),
-    (6, 18),
-    (7, 14),
-    (8, 11),
-)
+def statue(seed=0):
+    """Whoever was honoured here, on a plinth; it looks to y. In a few big cut boxes one hooded with folded arms, one a beast that
+    sits, and one of which only the feet and the lower half are left; and one of those who live here."""
+    t = Tile(seed)
+    if seed > 2:
+        return carved(t, *CARVED[seed - 3])
+    S = lambda x, y, z: 1.3 + z * 0.06 + front(x, y) * 0.5
+    t.box((6, 25), (6, 25), (0, 3), lambda x, y, z: 1.2 + z * 0.15 + front(x, y) * 0.4, IRON, cut=2)
+    if seed == 0:
+        t.box((9, 22), (9, 22), (4, 8), S, IRON, cut=2)
+        t.box((10, 21), (10, 21), (9, 18), S, IRON, cut=2)
+        t.box((7, 24), (10, 21), (15, 20), S, IRON, cut=2)  # shoulders
+        t.box((9, 22), (20, 22), (13, 15), 2.6, IRON)  # the folded arms
+        t.box((11, 20), (11, 21), (21, 29), S, IRON, cut=2)  # the hood
+        t.box((14, 17), (11, 14), (30, 30), 3.0, IRON)
+        t.box((13, 18), (21, 21), (22, 27), 0.5, IRON, jitter=0.05)  # the hollow of it
+        t.box((22, 24), (11, 15), (19, 21), 2.2, "moss", jitter=0.2)
+    elif seed == 1:
+        t.box((10, 21), (8, 19), (4, 13), S, IRON, cut=2)  # haunches
+        t.box((11, 20), (12, 21), (9, 19), S, IRON, cut=2)  # the chest
+        for x in (11, 18):
+            t.box((x, x + 2), (20, 23), (4, 14), lambda x, y, z: 1.6 + z * 0.06, IRON, cut=2)  # forelegs, straight
+            t.box((x, x + 2), (24, 25), (4, 5), 2.3, IRON)
+        t.box((11, 20), (13, 23), (19, 26), S, IRON, cut=2)  # the head
+        t.box((13, 18), (23, 26), (19, 23), lambda x, y, z: 1.9 + z * 0.04, IRON, cut=2)  # its muzzle
+        for x in (12, 18):
+            t.box((x, x + 1), (24, 24), (24, 24), 0.4, IRON)
+            t.box((x, x + 1), (14, 16), (27, 29), 2.9, IRON, cut=3)  # ears
+        for x in (6, 21):  # folded wings
+            t.box(
+                (x, x + 4), (6, 14), (9, 22), lambda x, y, z: 1.2 + z * 0.06 - (0.5 if y % 3 == 0 else 0), IRON, cut=2
+            )
+    else:
+        t.box((9, 22), (9, 22), (4, 8), S, IRON, cut=2)
+        for x in range(10, 22):
+            for y in range(10, 22):
+                top = 14 + int((x - 10) * 0.45 + (h(x // 3, y // 3, 23) + 0.5) * 3)
+                for z in range(9, top):
+                    t.put(x, y, G + z, S(x, y, z) + (0.9 if z == top - 1 else 0), IRON, 0.1)
+        t.box((9, 22), (20, 22), (4, 9), lambda x, y, z: 1.5 + z * 0.07 - (0.6 if x % 4 == 0 else 0), IRON)  # the hem
+        t.box((2, 7), (20, 26), (0, 5), lambda x, y, z: 1.6 + z * 0.15, IRON, cut=2)  # its head lies beside it
+        t.box((4, 6), (27, 27), (1, 3), 0.6, IRON)
+        for x in range(10, 16):
+            for y in range(10, 16):
+                top = np.flatnonzero(t.occ[x, y, G:])
+                if len(top) and (x - 10) + (y - 10) < 7:
+                    t.put(x, y, G + top.max(), 2.0, "moss", 0.2)
+    for x in range(18, 26):  # growth on the plinth
+        for y in range(6, 14):
+            if t.occ[x, y, G + 3] and not t.occ[x, y, G + 4]:
+                t.put(x, y, G + 3, 1.4 + (25 - x) * 0.12, "moss", 0.2)
+    for x, y, z in ((6, 24, 3), (6, 25, 3), (7, 25, 3), (6, 25, 2), (24, 24, 3), (25, 25, 3), (24, 25, 3), (25, 25, 2)):
+        t.cut(x, y, G + z)  # the plinth's corners knocked off
+    return t
 
 
 def table(seed=0):
@@ -1508,38 +1512,44 @@ def line(t, a, b, tone, fam="bone"):
 
 
 def web(seed=0):
-    """An old web, known at once by straight rays an eighth of a turn apart and the threads between them, and yet no drawing of one:
-    its rays are of unequal length, and a part of it is torn. It lies in one plane: on the floor, before a wall, or as a fan in the
-    corner of two, along both. Something wrapped hangs in it, and a glint runs along the rays with FRAME."""
+    """An old web. Where a wall stands it is spun from the wall: rays from high on it, or from the corner of two, down to the floor
+    and out along the stone, and between them threads that sag. In the open it lies on the floor. Dull thread, barely lighter than
+    the stone, with a wrapped thing hung in it; a glint runs along the rays with FRAME."""
     t = Tile(seed)
-    t.floats = True  # (A thread that runs askew has steps that do not touch.)
-
-    def spin(at, rays, reach, torn):
-        """`at` puts a place of the plane into the tile; `rays` are the eighths of a turn at which threads leave the hub."""
-        ways = [(round(math.cos(i * math.pi / 4)), round(math.sin(i * math.pi / 4))) for i in rays]
-        far = [(reach - 6 * (h(i % 8, reach, 72) + 0.5)) * (0.8 if a and b else 1) for i, (a, b) in zip(rays, ways)]
-        for i, (a, b) in enumerate(ways):
-            for q in range(int(far[i])):
-                t.put(*at(a * q, b * q), 3.6 if i == beat(4) * 2 else 3.0, "bone", 0)
-        for f, i in np.ndindex(reach // 4, len(rays) - 1):
-            p, q = ([way * int(far[j] * (f + 0.8) / (reach // 4)) for way in ways[j]] for j in (i, i + 1))
-            n = max(abs(q[0] - p[0]), abs(q[1] - p[1]))
-            for j in range(1, n if i != torn or f == 0 else 3 - f % 2):  # (Of the torn part ends hang on the ray.)
-                t.put(*at(*(round(a + (b - a) * j / n) for a, b in zip(p, q))), 2.5, "bone", 0)
-
     if not goes("+x"):
-        spin(lambda u, v: (14 + u, 17 + v, G), range(9), 15, 2)
-        x, y, z = 17, 18, 0
-    elif goes("+y"):
-        spin(lambda u, v: (31, 30 + u, G + 27 + v), range(4, 7), 28, None)
-        spin(lambda u, v: (30 + u, 31, G + 27 + v), range(4, 7), 28, 0)
-        x, y, z = 26, 28, 10
+        r = lambda k: h(seed * 5 + k, 17, 73) + 0.5
+        hub = (15, 16, 1)
+        rays = [((i + r(10 + i) * 0.7) * 2 * math.pi / 7, 9 + r(20 + i) * 6) for i in range(7)]
+        ends = [(hub[0] + math.cos(a) * d, hub[1] + math.sin(a) * d, 0) for a, d in rays]
+        ends.append(ends[0])
+    elif goes("+y"):  # from the corner of the two walls at the largest x and y
+        hub = (30, 30, 25)
+        ends = [(31, 8, 27), (31, 11, 14), (29, 19, 3), (24, 24, 0), (19, 29, 3), (11, 31, 14), (8, 31, 27)]
     else:
-        spin(lambda u, v: (31, 14 + u, G + 17 + v), range(9), 16, 6)
-        x, y, z = 28, 17, 9
-    for d in np.ndindex(3, 3, 2 if z == 0 else 5):  # what is wrapped
-        if sum(c in (0, m) for c, m in zip(d, (2, 2, 1 if z == 0 else 4))) < 3:
-            t.put(x + d[0], y + d[1], G + z + d[2], 2.7 + 0.5 * (d[2] % 2), "bone", 0.1)
+        hub = (30, 15, 22)
+        ends = [(31, 1, 25), (31, 3, 10), (26, 7, 0), (20, 14, 0), (25, 23, 0), (31, 27, 9), (31, 30, 24)]
+    for i, end in enumerate(ends):
+        line(t, hub, end, 3.5 if i == beat(4) * 2 else 2.9)
+    for i, (a, b) in enumerate(zip(ends, ends[1:])):
+        for k, f in enumerate((0.35, 0.62, 0.9)):
+            if h(i, k, 74 + seed) < -0.36:
+                continue  # a thread gone
+            p, q = ([h_ + (e - h_) * f for h_, e in zip(hub, end)] for end in (a, b))
+            mid = [(u + v) / 2 + (w - (u + v) / 2) * 0.16 for u, v, w in zip(p, q, hub)]
+            if hub[2] > 5:
+                mid[2] = max(0, (p[2] + q[2]) / 2 - 1.5 * f)
+            line(t, [round(v) for v in p], [round(v) for v in mid], 2.4)
+            line(t, [round(v) for v in mid], [round(v) for v in q], 2.4)
+    x, y, z = (18, 17, 0) if not goes("+x") else (25, 25, 12) if goes("+y") else (27, 14, 9)
+    t.box(
+        (x, x + 2),
+        (y, y + 2),
+        (z, z + (1 if z == 0 else 5)),
+        lambda x, y, z: 2.7 + (z % 2) * 0.4,
+        "bone",
+        cut=2,
+        jitter=0.1,
+    )
     return t
 
 
@@ -1775,60 +1785,54 @@ def bones(seed=0):
     return t
 
 
-def rubble(seed=0):
-    """What a building leaves behind, low enough to climb over, in the stone of a ruin's walls. One still sees what each piece was:
-    bricks in a heap, a drum of a pillar, a sheet of wall that fell flat with its bond, a pillar broken in two."""
-    t = Tile(seed)
-    fam = stone.WALLS["ruin"]
-
-    def lump(x, y, z, a, b, c, tone):
-        t.box((x, x + a - 1), (y, y + b - 1), (z, z + c - 1), lambda _, __, h_: tone + 0.6 * (h_ == z + c - 1), fam)
-
-    if seed == 0:
-        for i, (x, y, z, along) in enumerate(HEAP):
-            lump(x, y, z, *((7, 4) if along else (4, 7)), 3, 1.5 + z * 0.08 + h(i, 3, 90) * 0.7)
-    if seed == 1:  # a drum: its flutes, and the square hole that held it to the next
-        for x, y, z in np.ndindex(N, N, 5):
-            a, b = x - 14.5, y - 14.5
-            d, flute = flames.around(a, b), int(math.atan2(b, a) / math.pi * 8 + 8) % 2
-            if d < 8.6 and a + b < 9:
-                hole = max(abs(a), abs(b)) < 2
-                tone = (0.9 if hole else 2.3 if d > 7 else 1.9) if z == 4 else 1.5 + 0.1 * z - 0.5 * flute
-                t.put(x, y, G + z, tone, fam, 0)
-    if seed == 2:  # a sheet of wall: at one end it lies on a brick
-        for x, y in ((x, y) for x in range(3, 24) for y in range(8, 24)):
-            row = (y - 8) // 4
-            if x < 24 - (0, 4, 2, 5)[row]:
-                brick, high = (x + 4 * (row % 2)) // 8, 4 + (x < 14) + (x < 8)
-                joint = y % 4 == 3 or (x + 4 * (row % 2)) % 8 == 0
-                for z in range(high):
-                    tone = 1.6 + h(brick, row, 91) * 0.8 + (-0.7 if joint else 0.4) * (z == high - 1) - 0.2 * (z == 0)
-                    t.put(x, y, G + z, tone, fam, 0)
-    if seed == 3:  # a pillar that came down and broke in two
-        for x, y, z in np.ndindex(N, N, 9):
-            far = x > 19
-            a, b = y - (17.5 if far else 13.5), z - 3.8
-            d, flute = flames.around(a, b), int(math.atan2(b, a) / math.pi * 6 + 6) % 2
-            if d < 4.6 and (2 <= x < 18 + (y + z) % 3 or 21 + (y + 2 * z) % 3 <= x < 29):
-                end = x in (2, 28)
-                t.put(x, y, G + z, 1.5 + 0.12 * z - 0.5 * (flute and d > 3.4 and not end) + 0.4 * end, fam, 0)
-    for x, y, a, b, c in CHIPS[seed]:
-        lump(x, y, 0, a, b, c, 1.6)
-    return t
-
-
-# The bricks of a heap: where each lies, how high, and whether along x.
-HEAP = (
-    (5, 10, 0, 1), (12, 6, 0, 0), (17, 9, 0, 1), (8, 15, 0, 0), (13, 14, 0, 1), (20, 14, 0, 0), (12, 19, 0, 1), (3, 21, 0, 1), (24, 23, 0, 0),
-    (10, 11, 3, 1), (15, 12, 3, 0), (11, 16, 3, 1), (13, 13, 6, 1),
-)  # fmt: skip
-# What broke off each piece: where it lies, and how long, wide and high it is.
-CHIPS = (
-    (),
-    ((22, 21, 4, 3, 2), (25, 14, 2, 2, 1), (18, 26, 3, 2, 1)),
-    ((25, 9, 3, 4, 2), (24, 20, 4, 3, 3), (28, 15, 2, 2, 1)),
-    ((17, 23, 4, 3, 2), (12, 21, 2, 2, 1), (22, 9, 3, 3, 2)),
+# Dressed stones that lie about, each by its near corner and its size: beside two drums of a pillar, heaped, before what is left of
+# a wall, and trodden flat.
+LYING = (
+    ((24, 8, 0, 5, 4, 3), (15, 27, 0, 4, 3, 2), (27, 28, 0, 3, 3, 2)),
+    (
+        *((6, 7, 0, 12, 9, 7), (18, 9, 0, 9, 11, 6), (9, 17, 0, 10, 8, 5), (19, 20, 0, 7, 6, 4), (10, 10, 6, 11, 8, 6)),
+        *((3, 17, 0, 4, 5, 3), (13, 26, 0, 5, 3, 2), (27, 14, 0, 3, 4, 2), (26, 25, 0, 3, 3, 2)),
+    ),
+    ((15, 17, 0, 9, 6, 5), (4, 18, 0, 6, 8, 4), (24, 23, 0, 5, 5, 3), (14, 26, 0, 4, 3, 2)),
+    (
+        (8, 8, 0, 9, 8, 2),
+        (18, 9, 0, 7, 9, 2),
+        (7, 17, 0, 8, 7, 2),
+        (16, 19, 0, 9, 6, 2),
+        (3, 12, 0, 3, 4, 2),
+        (25, 22, 0, 4, 4, 2),
+    ),
 )
+
+
+def rubble(seed=0):
+    """What has fallen in: two drums of a pillar, one on its side and one that stands; big stones on one another; or the end of a
+    wall, its courses broken off in steps, and before it what came down."""
+    t = Tile(seed)
+    if seed == 0:
+        for x, y, z in np.ndindex(N, N, 18):
+            lies, stands = flames.around(x - 11.5, z - 7.5), flames.around(x - 25, y - 21)
+            groove = int((math.atan2(z - 7.5, x - 11.5) / math.pi + 1) * 6 + 0.5) % 2
+            if lies <= 7.9 and y == 24:  # the end it shows: a rim, and the hole of its peg
+                t.put(x, y, G + z, 2.8 if lies > 5.6 else 1.2 if lies < 2 else 2.2, WALL, 0.05)
+            elif lies <= (6.6 if groove else 7.9) and 3 <= y < 24:
+                t.put(x, y, G + z, 1.35 + z * 0.1 - 0.35 * groove, WALL, 0.05)
+            if stands <= 5.6 and z < 5:
+                t.put(x, y, G + z, (2.8 if stands > 3.6 else 2.1) if z == 4 else 1.4 + 0.1 * z, WALL, 0.05)
+    if seed == 2:
+        for i, courses in enumerate((2, 3, 4, 4, 3, 3, 1)):  # how many are left over each half stone
+            for course, a, d, z in np.ndindex(courses, 4, 7, 5):
+                joint, top = z == 0 or (a == 0 and (i + course) % 2 == 0), z == 4
+                tone = 1.45 + 0.12 * course + 0.6 * h((i + course) // 2, course, 7) - 0.5 * joint
+                tone += (1.0 if course == courses - 1 else 0.3) * top
+                t.put(2 + 4 * i + a, 6 + d, G + 5 * course + z, tone, WALL, 0)
+    for x, y, z, a, b, c in LYING[seed]:
+        own = 1.6 + 0.04 * z + 0.3 * h(x, y, 90)
+        tone = lambda i, j, k, own=own, top=z + c - 1: (
+            own + 0.35 * (k - top + c - 1) / c + 0.9 * (k == top) + 0.25 * front(i, j)
+        )
+        t.box((x, x + a - 1), (y, y + b - 1), (z, z + c - 1), tone, WALL, cut=2, jitter=0.05)
+    return t
 
 
 def bone(t, x, y, z, long_, along, tone=2.4):
@@ -2328,6 +2332,7 @@ TILES = {
     "scorch": scorch,
     "bones": bones,
     "rubble": rubble,
+    "lowrubble": lambda s=0: rubble(3),
     "grass": grass,
     "lowgrass": lambda s=0: grass(s, True),
     "flowers": flowers,
@@ -2357,10 +2362,10 @@ JOINED = {
     "scorch": 2,
 }  # what goes on where more of it lies beside it, and how many there are of each form
 MANY = {
-    "statue": 3,
+    "statue": 3 + len(CARVED),
     "fungus": 3,
     "bones": 3,
-    "rubble": 4,
+    "rubble": 3,
     "laid": 3,
     "glint": 3,
     "cliff": 4,

@@ -12,7 +12,7 @@ import core.monsters;
 // with a space.
 def MARKS = [
   ("#") = "wall", ("T") = "torch", (".") = "floor", ("+") = "door", ("t") = "table", ("h") = "chair", ("0") = "barrel", ("b") = "broken", ("%") = "web",
-  ("~") = "water", ("W") = "deep", ("w") = "stones", (":") = "chasm", ("=") = "bridge", ("\"") = "grass", ("P") = "statue", ("x") = "floor"
+  ("~") = "water", ("W") = "deep", ("w") = "stones", (":") = "chasm", ("=") = "bridge", ("\"") = "grass", ("P") = "statue", ("x") = "floor", ("s") = "secretDoor"
 ];
 // A world of which all is known, with these `things` on it.
 fun drawn(rows, things = []) {
@@ -247,8 +247,54 @@ fun testAWallIsBuiltAsTheGroundBesideIt() {
   beside.begin(place, []);
   assert(has(place, forms.sided("wall", [1], 2, 0, "crypt"), 2, 0), "a wall in the style of its room");
   assert(has(place, forms.sided("lowwall", [0, 2], 3, 1, "crypt"), 3, 1), "a wall between two rooms as the one behind it");
-  assert(turn(place, 3, 2, "tiles/crypt/lowdoorway") != nil, "and the door in it");
-  assert(has(place, forms.sided("wall", [], 3, 0, "cave"), 3, 0), "and its corner");
+  assert(turn(place, 3, 2, "tiles/crypt/lowdoorway") == 3, "and the door in it, with its front to the eye");
+  assert(has(place, forms.tile("nook", nil, 3, 0, "cave"), 3, 0), "and its corner");
+}
+
+// What is built into the walls of a crypt is two cells wide and whole. Along
+// the two walls of a room, up the one and on from its corner, every third holds
+// a thing, the others a column (0), and all things come by before one comes
+// again. It lies in the wall's stead, but not in one that is cut low, at a door,
+// a torch or an end; and a secret door does not tell.
+fun testBaysFollowOneAnother() {
+  var halves = [=];
+  for kind in range(forms.BAYS.crypt + 1) {
+    for half in [1, 2] { halves[voxel.model("voxels/tiles/crypt/bay%(kind)-%(half).vox")] = [kind, half]; }
+  }
+  var wide = 6 * forms.BAYS.crypt;
+  var row = (for y in range(wide, 0, -2) { [0, 0, y] }) .. (for x in range(0, wide, 2) { [1, x, 0] });
+  var kinds = [];
+  for at in row {
+    var one = halves[forms.bay("crypt", at[0], at[1], at[2])[0]];
+    var next = halves[forms.bay("crypt", at[0], at[1] + at[0], at[2] + 1 - at[0])[0]];
+    // (One sees the wall toward y from the other end.)
+    assert(one[0] == next[0] and one[1] == 1 + at[0] and next[1] == 2 - at[0], "%(one) and %(next) at %(at)");
+    kinds->push(one[0]);
+  }
+  for i in range(#kinds) {
+    var part = kinds[i : i + 3 * forms.BAYS.crypt];
+    if #part < 3 * forms.BAYS.crypt { break; }
+    for kind in range(forms.BAYS.crypt + 1) {
+      var many = #(for other in part { if other == kind { other } });
+      assert(many == (if kind == 0 { 2 * forms.BAYS.crypt } else { 1 }), "%(many) of %(kind) in %(part)");
+    }
+  }
+
+  // Where one lies in a row of a place whose first has `mark` at `x`.
+  var built = fun(mark, x, y) {
+    var row = fun(mark) { return (for i in range(wide) { mark })->join(""); };
+    var place = drawn([row("#")[: x] .. mark .. row("#")[x + 1 :], row("."), row("#"), row(".")]);
+    for at in place->layer("tile")->cells() { place->put("style", at[0], at[1], "crypt"); }
+    beside.begin(place, []);
+    return for u in range(wide) { if #beside.lies(place, u, y) == 1 and halves[beside.lies(place, u, y)[0][0]] != nil { u } };
+  };
+  var whole = built("#", 0, 0);
+  assert(#whole == wide and #built("#", 0, 2) == 0, "%(whole)");
+  assert(#built("s", 8, 0) == wide, "a secret door tells");
+  for mark, from in ["+" = 8, "T" = 8, "." = 6] {
+    var gone = for u in whole { if not (u in built(mark, 8, 0)) { u } };
+    assert(gone->join(" ") == (for u in range(from, 10) { u })->join(" "), "with %(mark) at 8 none at %(gone)");
+  }
 }
 
 // Where the floor of another style begins lies one sill, but none at a door or
@@ -307,7 +353,7 @@ fun testNoTowerStandsBehindALowWall() {
     "  ####"
   ]);
   assert(turn(place, 3, 1, "tiles/halls/lowwall-two1") != nil and turn(place, 4, 1, "tiles/halls/lowwall-none1") != nil and turn(place, 5, 2, "tiles/halls/lowwall-none1") != nil);
-  assert(turn(place, 3, 0, "tiles/halls/wall-none1") != nil and turn(place, 0, 0, "tiles/halls/wall-none1") != nil);
+  assert(turn(place, 3, 0, "tiles/halls/wall-none1") != nil and turn(place, 0, 0, "tiles/halls/nook") != nil);
 }
 
 // Grass is trodden down, or burns down, and then bears no flowers.
@@ -348,7 +394,8 @@ fun testOnlyWhatChangedIsLaidAnew() {
   var dice = rl.rng(5);
   var any = fun(list) { return list[dice->int(0, #list - 1)]; };
   // (One half is shores, with few cells wet or green, so that one more or less
-  // is told by all near it; the other is rock, with few cells open.)
+  // is told by all near it; the other is the rock of a crypt, with few cells
+  // open.)
   var shore = ["floor", "wall", "wall", "water", "water", "water", "water", "water", "water", "barrel", "barrel", "table", "bridge", "door", "door", "trap"];
   var rock = ["wall", "wall", "wall", "wall", "wall", "door", "door", "floor", nil];
   var place = world.World(24, 20);
@@ -359,7 +406,12 @@ fun testOnlyWhatChangedIsLaidAnew() {
     fun(x, y) { place->put("trap", x, y, any(["trapdoor", "fire"])); }, fun(x, y) { place->put("decor", x, y, any(["scorch", nil])); },
     fun(x, y) { place->layer("fire")->set(x, y, dice->int(0, 1)); }, fun(x, y) { any(things).x = x; }
   ];
-  for y in range(20) { for x in range(24) { for change in [CHANGES[0], CHANGES[2]] { change(x, y); } } }
+  for y in range(20) {
+    for x in range(24) {
+      place->put("style", x, y, if x < 12 { "halls" } else { "crypt" });
+      for change in [CHANGES[0], CHANGES[2]] { change(x, y); }
+    }
+  }
   var steps = [];
   for step in range(100) {
     for i in range(step % 8) { any(CHANGES)(dice->int(0, 23), dice->int(0, 19)); }

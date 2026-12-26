@@ -4,6 +4,20 @@ What changed in Avernus in each version of Lucerna, newest first.
 The game has the engine's version ([CONTRIBUTING.md](../../CONTRIBUTING.md#version-numbers)).
 What changed up to 0.199.0 is in [Lucerna's changelog](../../CHANGELOG.md).
 
+## 0.231.0 (2026-12-26)
+
+- Caves are cut in beds of brown rock, each a step back over the one under it, and so are the sides of every chasm.
+- The walls of a crypt stand back behind a bench, with columns before them.
+- Few big things are built into them: the low arch of a drain, skulls among candles, a tomb and a gravestone.
+- In caves and crypts the wall runs on past a door, whose arch stands out of it.
+- A door in a wall on the left shows, where it hung at the far side and its doorway looked open.
+- The dark stones in the floor of a crypt are bigger.
+- Five more statues are creatures of the game turned to stone, and the three of 0.229.0 are back.
+- No two statues near each other are alike.
+- Rubble is the drums of a pillar, a heap of stones or the end of a wall.
+- Webs and armour look as they did in 0.229.0.
+- In the corner of a room its walls go on until they meet, where a post stood.
+
 ## 0.230.0 (2026-12-26)
 
 - In the voxel view every part of a level is built its own way: halls of brick, crypts with niches for the dead, caves of grown rock, ruins fallen in.

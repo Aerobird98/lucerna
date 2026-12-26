@@ -24,7 +24,8 @@ A new style brings a folder of models, and `voxels_test.nox` says which are miss
 - tables, barrels, puddles, turf, burnt ground and stepping stones go on into their like, and chairs side by side are a bench (`joins`, `leads`);
 - a chair alone looks at the table beside it, a chest and a statue at the open ground (`faces`);
 - water with nothing deep near it is a puddle, with the floor to be seen through it;
-- a wall shows its faces where the ground beside it is open;
+- a wall shows its faces where the ground beside it is open, and in a corner they go on until they meet (`nook`);
+- what is built into a wall of a crypt takes two of its cells, and before the wall between stand columns (`bay`);
 - it is built in the style of the ground behind it, or else of that before it (`style`);
 - a sill lies where the floors of two styles meet (`bounds`);
 - a wall before open ground is cut low, so that it hides nobody, and so is the rock behind it;
@@ -52,7 +53,8 @@ So `TILES` says how a tile varies, and `forms.nox` tells it by the place of the 
 - no two cells side by side have the same model or lie the same way, if there are enough of them;
 - an item lies in one of two ways, both with its front to be seen;
 - a hue or a kind of plant (`runs`) runs on over many cells;
-- what draws the eye lies on few cells (`bears`), such as a chipped corner or a glint on the water.
+- what draws the eye lies on few cells (`bears`), such as a chipped corner or a glint on the water;
+- bays and statues near each other take turns (`bay`, `apart`).
 
 `voxels_test.nox` fails when a tile lies like the one beside it, or comes back at one distance over and over.
 
