@@ -47,6 +47,27 @@ fun testTheStairsCanBeReached() {
   }
 }
 
+// A level is built in styles, part by part from side to side, and no two beside
+// each other alike; one that is a cave has none.
+fun testEveryPartOfALevelHasAStyle() {
+  for seed in range(1, 6) {
+    var built = architect.build(3, rules.levels.width, rules.levels.height, rl.rng(seed), false, "plain");
+    var from = 0;
+    var before = nil;
+    for part in built.quarters {
+      assert(part[0] == from and part[2] != before and architect.STYLES[part[2]] != nil, "seed %(seed): %(built.quarters)");
+      for y in range(built.height) {
+        for x in range(from, from + part[1]) { assert(built->styleAt(x, y) == part[2], "seed %(seed): %(x) %(y) is %(built->styleAt(x, y)), not %(part[2])"); }
+      }
+      from += part[1];
+      before = part[2];
+    }
+    assert(from == built.width, "seed %(seed): the styles go as far as %(from)");
+  }
+  var hollow = architect.build(3, rules.levels.width, rules.levels.height, rl.rng(1), false, "hollow");
+  assert(#hollow.quarters == 0 and hollow->styleAt(5, 5) == nil);
+}
+
 // Of a flooded level a tenth is deep water and of a riven one a twentieth is
 // chasm, at the least, with a way over it to all there is. It takes the
 // corridors it lies over: only a few stones or planks are left in it.

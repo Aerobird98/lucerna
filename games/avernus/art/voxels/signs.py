@@ -108,11 +108,11 @@ def notice():
 
 
 def wave(fam, tone, high=0, drops=False):
-    """Six frames: a small full ring, wider and thinner, at last only pieces of it."""
+    """Six frames: a small disc, a ring that grows wider and thinner, at last only pieces of it."""
     f = min(T.FRAME, 5)
     a = Air()
     r = (5, 8.5, 11.5, 13.5, 15, 15.8)[f]
-    thick = (3.0, 2.6, 2.2, 1.8, 1.4, 1.1)[f]
+    thick = (6.0, 2.6, 2.2, 1.8, 1.4, 1.1)[f]
     for x in range(N):
         for y in range(N):
             d = flames.around(x - 15.5, y - 15.5)

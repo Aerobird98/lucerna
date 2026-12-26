@@ -19,6 +19,7 @@ import outputs.moments;
 import outputs.views;
 import outputs.tiles;
 import outputs.settings;
+import core.architect;
 import core.play;
 import core.percept;
 import core.level;
@@ -45,7 +46,10 @@ fun around(ask) {
 }
 
 fun testEveryTileHasAModel() {
-  var shows = fun(what, keys) { every(what, keys, fun(key) { around(fun(x, y) { forms.tile(key, nil, x, y); }); }); };
+  // (What is built has models in every style.)
+  var shows = fun(what, keys) {
+    for style in architect.STYLES->keys() { every("%(what) in the %(style)", keys, fun(key) { around(fun(x, y) { forms.tile(key, nil, x, y, style); }); }); }
+  };
   // (What goes by its sides alone has a test of its own, and in beside_test.)
   var keys = for tile, kind in level.TILES { if not (kind.key in ["wall", "secretDoor", "trap", "bridge", "stones"]) { kind.key } };
   shows("tile", keys);
@@ -56,13 +60,14 @@ fun testEveryTileHasAModel() {
     for other in [about.on, about.low, about.shoved] .. (about.bears or [=])->keys() { if other != nil { named->push(other); } }
   }
   assert(#named > 20, "%(named)");
-  shows("tile", named .. ["puddle", "drop", "lowtorch"]);
+  shows("tile", named .. ["puddle", "drop", "lowtorch", "niche", "doorway", "lowdoorway"]);
   every("side of a chasm", [2, 3], fun(side) { around(fun(x, y) { assert(forms.sideOf(0, forms.cliff(side, x, y)[1]) == side); }); });
   shows("decor", level.DECOR->keys());
   every("trap", terrain.TRAPS->keys(), fun(key) { forms.tile("trap", key, 0, 0); });
   var gathers = 0;
   every("edge", ["wall", "torch", "water", "grass", "chasm", "floor"], fun(key) { around(fun(x, y) { gathers += if forms.edge(key, y % 2 == 0, x % 4, x, y) == nil { 0 } else { 1 }; }); });
   assert(gathers > 40 and gathers < 160, "something gathers on %(gathers) sides of 216");
+  every("wall that crumbles in the", architect.STYLES->keys(), fun(style) { around(fun(x, y) { forms.edge("wall", false, x % 4, x, y, style); }); });
 }
 
 // No tile lies like one at its side, and at no distance does one come back
@@ -116,12 +121,14 @@ fun testWhatIsOnATileIsSeen() {
 // A wall has a model whichever of its sides are open and a bridge whichever
 // it leads to, turned so that the sides of the model are those.
 fun testEveryWallAndBridgeHasAModel() {
-  for kind in ["wall", "lowwall", "dampwall", "bridge"] {
-    // (A damp wall has an open side at least: the one it is damp from.)
-    every(kind, for bits in range(if kind == "dampwall" { 1 } else { 0 }, 16) { bits }, fun(bits) {
-      var open = for side in range(4) { if bits \ [1, 2, 4, 8][side] % 2 == 1 { side } };
-      around(fun(x, y) { assert(forms.sided(kind, open, x, y) != nil); });
-    });
+  for style in architect.STYLES->keys() {
+    for kind in ["wall", "lowwall", "dampwall", "bridge"] {
+      // (A damp wall has an open side at least: the one it is damp from.)
+      every("%(kind) in the %(style)", for bits in range(if kind == "dampwall" { 1 } else { 0 }, 16) { bits }, fun(bits) {
+        var open = for side in range(4) { if bits \ [1, 2, 4, 8][side] % 2 == 1 { side } };
+        around(fun(x, y) { assert(forms.sided(kind, open, x, y, style) != nil); });
+      });
+    }
   }
 }
 

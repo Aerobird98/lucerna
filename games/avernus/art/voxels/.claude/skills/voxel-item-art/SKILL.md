@@ -47,7 +47,8 @@ Items are in `items.py`, by the names the game has for them, and what flies is i
 
 ## What is worn
 
-- Armour shares one plan: a plain chest piece on a stand, with a short sleeve from each shoulder and a dark hole for the neck.
+- Armour shares one plan: a plain chest piece on a stand, with a skirt and a short sleeve from each shoulder.
+  The knob of the stand's post shows in the dark hole for the neck, or from afar it is a cup on a stem.
 - A kind is told by few marks: a belt and a seam, rows of scales, two broad steel plates with rivets.
   The plates stand out in relief, for thin bands of another colour read as a striped jumper.
 - A robe is cloth: it has no stand, falls to the floor and has a sash and a hood.

@@ -1,6 +1,6 @@
 ---
 name: voxel-tile-art
-description: How the voxel tiles of Avernus are made. Use when making or changing a floor, wall, door, piece of furniture, plant, trap, fire, gas or effect of the voxel view.
+description: How the voxel tiles of Avernus are made. Use when making or changing a door, piece of furniture, plant, trap, water, fire, gas or effect of the voxel view, and before its floors and walls.
 ---
 
 # Voxel tiles
@@ -8,6 +8,7 @@ description: How the voxel tiles of Avernus are made. Use when making or changin
 The level looks as if the hand that made the creatures made it too.
 Read [the creatures' rules](../voxel-creature-art/SKILL.md) first: the cell, the colours and the checks are the same.
 Tiles are in `tiles.py`, by the names the game has for them.
+Floors and walls have [rules of their own](../voxel-stone-art/SKILL.md).
 Fire is in `flames.py`, gases are in `air.py`, and bolts, bursts and blood in `effects.py`.
 
 ## What matters most
@@ -20,6 +21,7 @@ Fire is in `flames.py`, gases are in `air.py`, and bolts, bursts and blood in `e
    A surface with nothing on it is just as wrong.
 5. How a tile looks follows from what is beside it and how damp its place is.
    This is looks only and never a rule of the game.
+6. It stands out on the floors of all four styles, for the game lays it on any of them.
 
 ## The tile
 
@@ -31,7 +33,7 @@ Fire is in `flames.py`, gases are in `air.py`, and bolts, bursts and blood in `e
 - What stands on a ground is written without it, and the game lays it on whatever is there: a statue stands in grass too.
   What is let into the floor, such as a grate, is at z = G - 1 and shows in the floor's place.
 - Water is a voxel lower than the floor, and its shallows are laid over it, also round a corner of the land.
-- A chasm is rock (`cliff`) that goes down under its rim into a haze: flat and black it reads as water.
+- A chasm is rock (`cliff`) that goes down under its rim in ledges, into a haze: flat and black it reads as water.
 
 ## What goes on
 
@@ -55,31 +57,6 @@ The eye finds at once what comes back, so `TILES` says how a tile varies by its 
 - Light on water is a few short lines across the view: lines along the tile join into rows.
 - Look at 30 by 30 cells, small and in even light.
 
-## Stone
-
-- One floor tile is one flagstone with its rim cut lower, so that two meet in a groove.
-  A pattern finer than the tile hides the grid.
-- No detail is finer than a creature's limb: a brick is 8 high and 16 long.
-- The floor is warm and the wall cool and darker, so the two stand apart.
-- Its grain is a whisper: spots of 2 voxels that differ by an eighth of a step (`kit.whisper`).
-  More of it reads as noise, and none as plastic.
-- The upper edge of a stone is lit.
-  The top of a wall is quiet, with a light rim over open ground.
-- Walls and doorways are of one height and one thickness, with a straight top.
-- A wall has a profile on its open sides: a foot that stands out, a body set back, a cap over it.
-- A wall cut low keeps its foot and its cap: lower than that it reads as a road.
-- A flagstone may lose a corner, but never has a crack across it.
-
-## Age
-
-Age is a form placed by a rule, never a voxel by chance:
-
-- a streak of rain under a wall's top, soot over a torch, a crack that steps down along the joints;
-- lichen and moss near deep water, grass or a torch;
-- whole bricks at the foot of the dry wall they fell from, never crumbs;
-- moss in lumps at the foot of a damp wall;
-- on a thing, what its material does: iron bleeds rust onto wood, wax runs from a candle.
-
 ## Things
 
 - A thing stands in the middle of its tile and leaves the groove free.
@@ -87,7 +64,13 @@ Age is a form placed by a rule, never a voxel by chance:
 - The part that names the thing is too big, as a chest's lid and lock are.
 - A change of state is the same model with one part moved: an open chest has its lid thrown back.
 - Nothing is drawn as its icon.
-  Crossed bones, an even web and a ring painted on a trap all look childish.
+  Crossed bones and a ring painted on a trap look childish.
+  But what is only thin lines needs its order to be known: a web is straight rays with threads between them.
+  It is uneven in the length of its rays, and a part of it is torn.
+- On a thing, age is what its material does: iron bleeds rust onto wood, wax runs from a candle.
+- What is broken is the whole thing, broken: of a stone knight the legs and the sword are left, and the helmet lies beside.
+- A figure of stone is told by one thing it has, such as a sword before it or wings that rise over its head.
+- What fell is what it was, a drum of a pillar or a sheet of wall, and low enough to walk over.
 - A trap is a plate of the floor's stone with slots, and what it holds leaks from them in its own form.
   Colour alone does not tell seven traps apart.
 
@@ -120,6 +103,8 @@ Age is a form placed by a rule, never a voxel by chance:
 - What glows is not shaded, and it lights the floor.
 - A gas is a few big clouds, flat below, and how many and how large they are tells how much of it there is.
 - An effect is told by the shape of its head before its colour, and is brightest at its leading edge.
+- A halo lies behind the light it belongs to, as the eye sees it: laid over it, it turns the white grey.
+- A lightning is straight between its bends, thin, and forks: what curves reads as a worm.
 - A burst is one, in the middle, with plain fire around it: on every cell it reads as popcorn.
 - The game turns a shape by quarters, so it must read from every side.
 - A ring that runs out and thins is the one sign for a sound or a shock.

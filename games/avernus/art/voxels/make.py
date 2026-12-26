@@ -1,6 +1,6 @@
 """Writes the voxel models of Avernus, voxels/*.vox: one file a model, with its frames and when each shows in it.
 
-  python3 games/avernus/art/voxels/make.py [part of a name]      (all of them take about a minute)
+  python3 games/avernus/art/voxels/make.py [part of a name]      (all of them take a minute or two)
 
 Every model is made by a rule, never by hand, and always the same, so git tells what a change to a rule changed. A tile is 32 by
 32 voxels and 44 high with the top of the floor at 12: a ground fills it, and all else that lies on one is written alone.
@@ -19,9 +19,10 @@ import hero
 import items
 import signs
 import states
+import stone
 import tiles
 from breeds import BREEDS, MELTS
-from kit import N, ROUND
+from kit import N, PAVING, ROUND
 
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "voxels")
 G = tiles.G
@@ -115,9 +116,9 @@ def write(name, frames, starts, order):
 # ---- what a model is made of
 
 
-def built(build, seed=0, sides=None, damp=0.0):
+def built(build, seed=0, sides=None, damp=0.0, style="halls"):
     """A tile with something on each of its sides (all of it floor if it is not said), and in the damp or not."""
-    tiles.CTX = tiles.Ctx(sides or all_round("floor"), damp)
+    tiles.CTX = tiles.Ctx(sides or all_round("floor"), damp, style)
     return shape(build(seed))
 
 
@@ -125,10 +126,10 @@ def all_round(what):
     return dict.fromkeys(SIDES, what)
 
 
-def edge(beside, seed):
+def edge(beside, seed, style="halls"):
     """What gathers along the side of a floor toward x that has something else beside it: laid over the floor."""
-    new = built(tiles.TILES["floor"], seed, {**all_round("floor"), "+x": beside}, 0.5)
-    old = built(tiles.TILES["floor"], seed, None, 0.5)
+    new = built(tiles.TILES["floor"], seed, {**all_round("floor"), "+x": beside}, 0.5, style)
+    old = built(tiles.TILES["floor"], seed, None, 0.5, style)
     other = ~old.occ | (new.rgb != old.rgb).any(-1) | (new.wet != old.wet) | (new.glow != old.glow)
     return Shape(new.occ & other, new.rgb, new.wet, new.glow)
 
@@ -195,14 +196,43 @@ def lying(s):
 # ---- all there is
 
 
+# Walls by which of their sides look on open ground, bridges by those they lead to, water by those it runs out at (and about a
+# corner of the land), and what goes on where more of it lies beside: how many walls of a kind, and the sides.
+FORMS = dict(none=(1, ""), one=(6, "+x"), two=(3, "+x+y"), across=(3, "+x-x"), three=(2, "+x-x+y"), all=(1, "+x-x+y-y"))
+IN_WALLS = ("niche", "doorway", "lowdoorway")
+
+
+def parted(open_, more, else_):
+    """Something at the open sides, and something else at the others."""
+    return {side: more if side in open_ else else_ for side in SIDES}
+
+
+def house(add, style):
+    """What is built otherwise in every style a part of a level can have."""
+    put = lambda name, build, seed=0, sides=None, damp=0.0: add(
+        "tiles/%s/%s" % (style, name), 1, lambda t: built(build, seed, sides, damp, style)
+    )
+    for hue, i in np.ndindex(len(PAVING[style]), 4):
+        put("floor%d-%d" % (hue + 1, i + 1), lambda s, h=hue: tiles.floor(s, hue=h), SEEDS[i])
+    put("chip", tiles.TILES["chip"])
+    for name, (many, open_) in FORMS.items():
+        at = parted(open_, "floor", "wall")
+        for i, seed in enumerate(SEEDS[:many]):
+            put("wall-%s%d" % (name, i + 1), tiles.wall, seed, at, 0.3)
+        if open_:
+            put("dampwall-%s1" % name, tiles.wall, 5, at, 0.9)
+        put("lowwall-%s1" % name, tiles.low_wall, 0, at)
+    for name in IN_WALLS:  # in a wall that runs along x: a torch has rock behind it, and a door a way
+        put(name, tiles.TILES[name], 0, parted("+y" if name == "niche" else "+y-y", "floor", "wall"))
+    for i in range(4):
+        add("edges/%s/bricks%d" % (style, i + 1), 1, lambda t, s=2 * i + 1: edge("wall", s, style))
+        add("edges/%s/sill%d" % (style, i + 1), 1, lambda t, s=i: edge("other", s, style))
+
+
 def ground(add):
     """The tiles. The game turns a model to where its sides are."""
-    for hue, i in np.ndindex(len(tiles.PAVING), 4):
-        add(
-            "tiles/floor%d-%d" % (hue + 1, i + 1),
-            1,
-            lambda t, s=SEEDS[i], h=hue: built(lambda s: tiles.floor(s, hue=h), s),
-        )
+    for style in stone.WALLS:
+        house(add, style)
     for i, seed in enumerate(SEEDS[:3]):
         for name in ("water", "deep"):
             add(
@@ -220,29 +250,20 @@ def ground(add):
     for i in range(4):
         for name, beside, seed in (
             ("moss", "wall", 2 * i),
-            ("bricks", "wall", 2 * i + 1),
             ("water", "water", i),
             ("grass", "grass", i),
         ):
             add("edges/%s%d" % (name, i + 1), ROUND, lambda t, s=seed, b=beside: edge(b, s))
         add("edges/torch%d" % (i + 1), tiles.DRIFT, lambda t, s=i: lights(s))
-    # Walls by which of their sides look on open ground, bridges by those they lead to, water by those it runs out at (and about a
-    # corner of the land), and what goes on where more of it lies beside: how many walls of a kind, and the sides.
-    forms = dict(
-        none=(1, ""), one=(6, "+x"), two=(3, "+x+y"), across=(3, "+x-x"), three=(2, "+x-x+y"), all=(1, "+x-x+y-y")
-    )
-    for name, (many, open_) in forms.items():
-        beside = lambda more, else_: {side: more if side in open_ else else_ for side in SIDES}
-        at = beside("floor", "wall")
-        for i, seed in enumerate(SEEDS[:many]):
-            add("tiles/wall-%s%d" % (name, i + 1), 1, lambda t, s=seed, at=at: built(tiles.wall, s, at, 0.3))
-        if open_:
-            add("tiles/dampwall-%s1" % name, 1, lambda t, at=at: built(tiles.wall, 5, at, 0.9))
-        add("tiles/lowwall-%s1" % name, 1, lambda t, at=at: built(tiles.low_wall, 0, at))
-        add("tiles/bridge-%s1" % name, 1, lambda t, at=beside("floor", "chasm"): built(tiles.TILES["bridge"], 0, at))
+    for name, (_, open_) in FORMS.items():
+        add(
+            "tiles/bridge-%s1" % name,
+            1,
+            lambda t, at=parted(open_, "floor", "chasm"): built(tiles.TILES["bridge"], 0, at),
+        )
         for hue, i in np.ndindex(len(tiles.TURF), 2):
             named = "tiles/sward%d-%s%d" % (hue + 1, name if open_ else "", i + 1)
-            at = beside("more", "floor")
+            at = parted(open_, "more", "floor")
             add(named, 1, lambda t, s=SEEDS[i], h=hue, at=at: built(lambda s: tiles.sward(s, hue=h), s, at))
         for i, deep in np.ndindex(3, 2) if open_ else ():
             kind = ("shore", "shelf")[deep]
@@ -256,19 +277,18 @@ def ground(add):
                 add(
                     "tiles/%s-%s%d" % (kind, name, i + 1),
                     ROUND,
-                    lambda t, k=kind, s=i, at=beside("more", "floor"): built(tiles.TILES[k], s, at),
+                    lambda t, k=kind, s=i, at=parted(open_, "more", "floor"): built(tiles.TILES[k], s, at),
                 )
-    row = {"+x": "wall", "-x": "wall", "+y": "floor", "-y": "floor"}  # what stands in a wall that runs along x
-    in_walls = ("torch", "door", "openDoor", "locked", "lowdoor", "lowopenDoor", "lowlocked")
+    above = ("floor", "chip", *IN_WALLS, "water", "deep", "sward", "grass", "lowgrass", "flowers", "bridge", "stones")
     for name, build in tiles.TILES.items():
-        if name in ("floor", "water", "deep", "sward", "grass", "lowgrass", "flowers", "bridge", "stones"):
-            continue  # they are above
+        if name in above:
+            continue
         for i in range(tiles.MANY.get(name, 1)):
             number = i + 1 if name in tiles.MANY else ""
             add(
                 "tiles/%s%s" % (name, number),
                 tiles.SLOW if name in ("drop", "mist", "glint") else ROUND,
-                lambda t, b=build, s=i, at=row if name in in_walls else None: built(b, s, at),
+                lambda t, b=build, s=i: built(b, s),
             )
 
 

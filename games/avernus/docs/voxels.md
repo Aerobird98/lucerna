@@ -9,6 +9,14 @@ A model is a file under the name of its thing, so a new thing brings a file and 
 What the name of a tile does not tell is a word in its table `TILES`.
 `voxels_test.nox` fails when a thing of the content has no model.
 
+## In what style it is built
+
+A level is cut into parts, each in [a style](dungeon.md) of its own: halls, a crypt, a cave or a ruin.
+The layer `style` of the world tells that of every cell, and a level that is one cave is a cave all over.
+What is `built` in the table `TILES` has models for every style, in a folder of its name: floors, walls, doorways and niches.
+What stands or hangs in that is the same everywhere: a torch is one model, laid over four kinds of niche.
+A new style brings a folder of models, and `voxels_test.nox` says which are missing.
+
 ## What lies beside what
 
 `outputs/beside.nox` says which models lie on a cell, by what lies beside it:
@@ -17,10 +25,12 @@ What the name of a tile does not tell is a word in its table `TILES`.
 - a chair alone looks at the table beside it, a chest and a statue at the open ground (`faces`);
 - water with nothing deep near it is a puddle, with the floor to be seen through it;
 - a wall shows its faces where the ground beside it is open;
+- it is built in the style of the ground behind it, or else of that before it (`style`);
+- a sill lies where the floors of two styles meet (`bounds`);
 - a wall before open ground is cut low, so that it hides nobody, and so is the rock behind it;
 - a door is cut low with its wall, and with someone behind it;
 - rock goes down into a chasm under all that is beside it;
-- a cobweb hangs from the walls behind it;
+- a cobweb hangs on the wall behind it, or in the corner of two;
 - lichen and moss grow on a wall near deep water or grass, and a few bricks lie at the foot of a dry one;
 - a water runs out in shallows at the land on its sides and about its corners, and reeds stand along it here and there;
 - moss and small lights gather about every torch;
