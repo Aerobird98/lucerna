@@ -14,11 +14,12 @@
 namespace lucerna {
 
 struct PointerEvent {
-    enum class Kind { Hover,   // Over another cell: x, y.
-                      Leave,   // Over no cell any more.
-                      Click,   // x, y, button.
-                      Hold,    // x, y.
-                      Drag };  // Down at fromX, fromY, up at x, y.
+    enum class Kind { Hover,     // Over another cell: x, y.
+                      Leave,     // Over no cell any more.
+                      Click,     // x, y, button.
+                      Hold,      // x, y.
+                      Dragging,  // Down at fromX, fromY still, and to x, y by now.
+                      Drag };    // Down at fromX, fromY, up at x, y.
     Kind kind;
     int x = 0;
     int y = 0;
@@ -33,8 +34,9 @@ struct PointerEvent {
 // cell it went down on: no farther than `slop` cells, as a finger
 // trembles and cells are small. Kept down there for holdSeconds it is a
 // hold instead, and moved farther while down and let go it is a drag,
-// from the cell it went down on to the one it is let go on; neither
-// clicks. The other buttons click as they go down.
+// from the cell it went down on to the one it is let go on, unless that is
+// back near the first; neither clicks. The other buttons click as they go
+// down.
 class Pointer {
    public:
     using Cell = std::optional<std::pair<int, int>>;
@@ -121,7 +123,7 @@ class Hands {
     // The wheel was turned, by parts of a turn too.
     Done wheel(double turns);
     // A finger is on the glass, was moved there, or is up.
-    void touch(std::uint64_t finger, const Place &place);
+    Done touch(std::uint64_t finger, const Place &place);
     Done stroke(std::uint64_t finger, const Place &place);
     void lift(std::uint64_t finger) { fingers_.up(finger); }
     // Time passed.

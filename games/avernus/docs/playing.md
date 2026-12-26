@@ -20,6 +20,9 @@ Where no known way goes, it walks as near as one does.
 
 A click next to the hero steps in, into a chasm or deep water too.
 A finger's swipe is a step the way it goes on the screen, and a long press looks.
+While the finger is down, the cell the swipe is for stands out.
+Taken back to where it began, a swipe is none.
+
 A finger is broad: a tap beside an enemy next to the hero, or a swipe nearly its way, strikes it.
 To step past an enemy, swipe that way.
 What is asked for faster than one can see what a blow did is never a step after the enemy.

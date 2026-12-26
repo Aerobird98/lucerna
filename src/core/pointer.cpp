@@ -32,6 +32,10 @@ void Pointer::hover(Cell cell, std::vector<PointerEvent> &out) {
     }
     out.push_back(event(PointerEvent::Kind::Hover, cell->first, cell->second));
     if (state_ == State::Pressed && !near(cell)) state_ = State::Dragging;
+    if (state_ != State::Dragging) return;
+    // Back near the cell it went down on, it goes nowhere: to that cell.
+    auto [x, y] = near(cell) ? pressed_ : *cell;
+    out.push_back(event(PointerEvent::Kind::Dragging, x, y, pressed_.first, pressed_.second));
 }
 
 bool Pointer::near(const Cell &cell) const {
@@ -64,7 +68,7 @@ std::vector<PointerEvent> Pointer::up(Cell cell, const std::string &button, bool
     if (button == "left") {
         if (state_ == State::Pressed && near(cell)) {
             out.push_back(event(PointerEvent::Kind::Click, pressed_.first, pressed_.second, 0, 0, button));
-        } else if (state_ == State::Dragging && cell) {
+        } else if (state_ == State::Dragging && cell && !near(cell)) {
             out.push_back(event(PointerEvent::Kind::Drag, cell->first, cell->second, pressed_.first, pressed_.second));
         }
         state_ = State::Up;
@@ -125,6 +129,8 @@ Hands::Done Hands::move(const Place &place, bool finger) {
     Done done{pointer_.move(place.cell)};
     // A finger's drag is a swipe, and it takes two to slide.
     if (finger || !slides || !pointer_.dragging()) return done;
+    // What slides is no drag.
+    std::erase_if(done.events, [](const PointerEvent &one) { return one.kind == PointerEvent::Kind::Dragging; });
     done.x = place.x - std::exchange(fromX_, place.x);
     done.y = place.y - std::exchange(fromY_, place.y);
     return done;
@@ -142,7 +148,6 @@ Hands::Done Hands::down(const Place &place, const std::string &button, bool fing
 }
 
 Hands::Done Hands::up(const Place &place, const std::string &button, bool finger) {
-    // What slid is no drag.
     if (!finger && button == "left" && slides && pointer_.dragging()) pointer_.drop();
     return {pointer_.up(place.cell, button, finger)};
 }
@@ -156,9 +161,9 @@ Hands::Done Hands::wheel(double turns) {
     return done;
 }
 
-void Hands::touch(std::uint64_t finger, const Place &place) {
+Hands::Done Hands::touch(std::uint64_t finger, const Place &place) {
     fingers_.down(finger, place.x, place.y);
-    if (fingers_.two()) pointer_.drop();
+    return fingers_.two() ? leave() : Done{};
 }
 
 Hands::Done Hands::stroke(std::uint64_t finger, const Place &place) {

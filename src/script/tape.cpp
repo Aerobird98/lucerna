@@ -24,6 +24,11 @@ std::string leave() { return "leave"; }
 
 std::string hold(int x, int y) { return "hold " + std::to_string(x) + " " + std::to_string(y); }
 
+std::string dragging(int fromX, int fromY, int x, int y) {
+    return "dragging " + std::to_string(fromX) + " " + std::to_string(fromY) + " " + std::to_string(x) + " " +
+           std::to_string(y);
+}
+
 std::string drag(int fromX, int fromY, int x, int y) {
     return "drag " + std::to_string(fromX) + " " + std::to_string(fromY) + " " + std::to_string(x) + " " +
            std::to_string(y);
@@ -66,6 +71,7 @@ std::string pointer(const PointerEvent &e) {
         case PointerEvent::Kind::Leave: return leave();
         case PointerEvent::Kind::Click: return click(e.x, e.y, e.button);
         case PointerEvent::Kind::Hold: return hold(e.x, e.y);
+        case PointerEvent::Kind::Dragging: return dragging(e.fromX, e.fromY, e.x, e.y);
         case PointerEvent::Kind::Drag: return drag(e.fromX, e.fromY, e.x, e.y);
     }
     return {};
@@ -101,11 +107,15 @@ bool feed(Script &script, std::string_view line) {
     } else if (word == "hold") {
         if (!(words >> x >> y)) return false;
         script.hold(x, y);
-    } else if (word == "drag") {
+    } else if (word == "dragging" || word == "drag") {
         int toX = 0;
         int toY = 0;
         if (!(words >> x >> y >> toX >> toY)) return false;
-        script.drag(x, y, toX, toY);
+        if (word == "drag") {
+            script.drag(x, y, toX, toY);
+        } else {
+            script.dragging(x, y, toX, toY);
+        }
     } else if (word == "slide") {
         double byX = 0;
         double byY = 0;

@@ -109,11 +109,8 @@ struct Script::Screen {
         return 0;
     }
 
-    // screen.run([key = ..., update = ..., draw = ..., click = ..., hover = ...,
-    // hold = ..., drag = ..., slide = ..., resize = ..., close = ..., back = ...,
-    // monkey = ...]): the
-    // functions the engine calls.
-    // Any of them may be left out.
+    // screen.run([key = ..., update = ..., draw = ..., ...]): the functions the
+    // engine calls (kCallbacks). Any of them may be left out.
     static int run(NoxVM *vm, int) {
         Script &script = of(vm);
         if (!nox_is_map(vm, 1)) return nox_error_kind(vm, "argument", "screen.run takes a map of functions");

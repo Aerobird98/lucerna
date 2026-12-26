@@ -5,6 +5,12 @@ A version is the one in `project()` of `CMakeLists.txt`; what its three numbers 
 Every commit that changes the version adds its entry here.
 What changed in Avernus after 0.199.0 is in [its own changelog](games/avernus/CHANGELOG.md); up to 0.199.0 it is here.
 
+## 0.229.0 (2026-12-25)
+
+- `dragging(fromX, fromY, x, y)` tells of a swipe or a drag on its way, so a game can show what will come of it.
+- A drag taken back to where it began, and let go there, is none.
+- With a second finger down the first one points at nothing any more: `hover(nil, nil)`.
+
 ## 0.228.0 (2026-12-25)
 
 - `voxel.seen(column, row)` lists what shows in a cell of the grid, so a click can be for a figure and not for the ground behind it.
