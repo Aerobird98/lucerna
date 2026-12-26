@@ -155,13 +155,13 @@ def bolt(kind, dx=1, dy=0, back=0):
     elif kind in ("lightning", "jolt"):
         big = kind == "lightning"
         fam = "dusk" if big else "gold"
-        ks, off = _zig(c, f, 3 if big else 8, 9 if big else 6, 6.0 if big else 3.6)
+        ks, off = _zig(c, f, 3 if big else 8, 8 if big else 6, 6.5 if big else 3.6)
         mid = np.interp(s + 24, ks, off)
-        deep = np.interp(s + 24 + (9 if big else 6) / 2, ks, off)
+        deep = np.interp(s + 24 + (8 if big else 6) / 2, ks, off) * (0.5 if big else 1)
         d = np.hypot((lat - mid) * 0.8, (dep - deep) * 0.8)
-        r = 1.5 if big else 0.85
-        if big:
-            c.paint(d < r + 1.5, fam, 2.9, True, True)  # a see-through halo, then the white core
+        r = 1.25 - s * 0.01 if big else 0.85
+        if big:  # a halo behind the white core, never over it: from the eye it is a rim on both sides
+            c.paint((d < r + 1.6) & (dep < deep - 0.4), fam, 2.7, True, True)
             for i in range(2, len(ks) - 2, 3):  # forks that die out
                 a = s + 24 - ks[i]
                 way = np.sign(off[i]) or 1

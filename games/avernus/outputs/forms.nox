@@ -12,6 +12,8 @@ import voxel;
 // What the name of a tile (or of the state one is in) does not tell; it is a
 // plain thing if nothing is said:
 //   ground  it is a ground of its own; all others lie on one
+//   built   it is built otherwise in every style a part of a level can have
+//           (architect.STYLES): there are models of it for each
 //   on      which that is, whatever lies around: a herb grows out of grass
 //   many    how many models there are of it (of every form, if it goes by its
 //           sides): they vary by where the tile lies, never by what it does
@@ -42,8 +44,11 @@ def SHED = [on = "sward", ways = 8];
 def LOOSE = [ways = 8];
 def DEEP = 44;  // How far down the ground of a chasm is: so high is the rock beside it.
 def TILES = [
-  floor = [ground = true, runs = 6, many = 4, ways = 8, bears = [chip = 1]], chip = [ways = 8], stairs = [ground = true],
-  wall = [kin = "wall", ways = 8], dampwall = [ways = 8], lowwall = [ways = 8], secretDoor = [kin = "wall"], torch = [kin = "wall"],
+  floor = [ground = true, built = true, runs = 6, many = 4, ways = 8, bears = [chip = 1]], chip = [built = true, ways = 8], stairs = [ground = true],
+  wall = [built = true, kin = "wall", ways = 8], dampwall = [built = true, ways = 8], lowwall = [built = true, ways = 8], secretDoor = [kin = "wall"],
+  // (A torch stands in a niche of a wall, a door hangs in a doorway, the bricks
+  // fell from it, and a sill lies between floors of two styles: see edge.)
+  niche = [built = true], torch = [kin = "wall"], doorway = [built = true], lowdoorway = [built = true], bricks = [built = true], sill = [built = true, kin = "sill"],
   door = [kin = "wall", low = "lowdoor"], openDoor = [kin = "wall", low = "lowopenDoor"], locked = [kin = "wall", low = "lowlocked"], barricade = [faces = "way"],
   chasm = [ground = true, kin = "chasm", bears = [mist = 7], sunk = DEEP], cliff = [many = 4, sunk = DEEP], mist = [many = 3, ways = 4, sunk = 26], bridge = [kin = "chasm", on = "chasm", leads = true, ways = 8],
   water = [ground = true, many = 3, ways = 8, kin = "water", rises = -4, bears = [glint = 5]], deep = [ground = true, many = 3, ways = 8, kin = "water", rises = -8, bears = [weed = 9, glint = 6]], stones = [kin = "water", on = "deep", leads = true, many = 2, ways = 8],
@@ -58,7 +63,7 @@ def TILES = [
   barrel = [joins = ["barrel"], ways = 8], broken = [low = "lowbroken", shoved = "flatbroken"], lowbroken = [rises = 3], flatbroken = [rises = 2],
   chest = [faces = "eye"], lockedChest = [faces = "eye"], openChest = [faces = "eye"], statue = [many = 3, faces = "eye"],
   altar = [rises = 10], cage = [low = "lowcage", shuts = true, rises = 10], lowcage = [rises = 10],
-  web = [joins = WALLS, ways = 8], fungus = [many = 3, ways = 8], bones = [many = 3, ways = 8], rubble = [many = 2, ways = 8], scorch = [joins = ["scorch", "sward"], many = 2, ways = 8],
+  web = [joins = WALLS, ways = 8], fungus = [many = 3, ways = 8], bones = [many = 3, ways = 8], rubble = [many = 4, ways = 8], scorch = [joins = ["scorch", "sward"], many = 2, ways = 8],
   bloodwort = HERB, gillwort = HERB, hemlock = HERB, shadewort = HERB, nettle = HERB, swiftroot = HERB, leadroot = HERB,
   pods = SHED, gillpods = SHED, hempods = SHED, shadepods = SHED, nettlepods = SHED, swiftpods = SHED, leadpods = SHED,
   floatpods = LOOSE, puffpods = LOOSE, glowpods = LOOSE, sleeppods = LOOSE
@@ -171,14 +176,17 @@ fun turned(side) { return WAYS[side]; }
 fun lay(name, many, turns, x, y) {
   return [model("%(name)%(if many == nil { "" } else { pick(x, y, "model", many) + 1 })"), turns[pick(x, y, "way", #turns)]];
 }
+// Where the models of what is built lie: in a folder of their style, that of
+// the halls where a level tells none.
+fun home(key, style) { return if about(key).built { "%(style or "halls")/%(key)" } else { key }; }
 // What the models of a tile are named on a cell: what runs on, by its kind there.
-fun named(key, x, y) { return "tiles/%(key)%(if about(key).runs == nil { "" } else { hue(x, y, about(key).runs) })"; }
+fun named(key, x, y, style) { return "tiles/%(home(key, style))%(if about(key).runs == nil { "" } else { hue(x, y, about(key).runs) })"; }
 // How a tile lies on a cell, by its key; `trap` is the kind of the trap found
-// there, if it is one.
-fun tile(key, trap, x, y) {
+// there, if it is one, and `style` the one its part of the level is built in.
+fun tile(key, trap, x, y, style = nil) {
   if key == "trap" { return [model(if trap == "trapdoor" { "tiles/trapdoor" } else { "tiles/trap-%(trap)" }), 0]; }
   var its = about(key);
-  return lay(named(key, x, y) .. (if its.runs == nil { "" } else { "-" }), its.many, WAYS[: its.ways or 1], x, y);
+  return lay(named(key, x, y, style) .. (if its.runs == nil { "" } else { "-" }), its.many, WAYS[: its.ways or 1], x, y);
 }
 // Whether a cell is in a grove: what grows wild does so in some parts of a
 // level, and in the others there is none.
@@ -187,14 +195,15 @@ fun grove(x, y) { return hue(y + 41, x + 17, 8) > 4; }
 // What gathers along the `side` of a floor where another tile lies beside it, nil
 // for nothing: reeds in groves, moss where a wall is `damp` and bricks fallen
 // from one that is not, here and there, with the rest left bare. Where a torch
-// shines something always grows, and small lights are drawn to it.
-def GATHERS = [torch = 11, moss = 5, bricks = 3, water = 10, grass = 8];  // On how many sides of eleven.
-def EDGES = 4;                                                            // How many models there are of each.
-fun edge(beside, damp, side, x, y) {
+// shines something always grows, and small lights are drawn to it; and a sill
+// goes all the way.
+def GATHERS = [torch = 11, moss = 5, bricks = 3, water = 10, grass = 8, sill = 11];  // On how many sides of eleven.
+def EDGES = 4;                                                                       // How many models there are of each.
+fun edge(beside, damp, side, x, y, style = nil) {
   var name = kin(beside);
   if name == "wall" { name = if beside == "torch" { beside } else if damp { "moss" } else { "bricks" }; }
   if chance(x, y, "gathers", side) % 11 >= (GATHERS[name] or 0) or (name == "water" and not grove(x, y)) { return nil; }
-  return lay("edges/%(name)", EDGES, aside(side), x + side, y);
+  return lay("edges/%(home(name, style))", EDGES, aside(side), x + side, y);
 }
 // The rock that goes down into a chasm under what is at a side of it.
 fun cliff(side, x, y) { return lay("tiles/cliff", about("cliff").many, aside(side), x + side, y); }
@@ -210,13 +219,13 @@ fun bears(key, x, y) {
 // ways in which its sides are those, if its table says that it may lie so.
 // `kind` is the key of a tile that joins or leads, "wall", "dampwall" by water
 // or grass, or "lowwall" for one cut low before what is behind it.
-fun sided(kind, open, x, y) {
+fun sided(kind, open, x, y, style = nil) {
   for form in SIDED {
     if #form.sides != #open { continue; }
     var turns = for way in WAYS { if #(for side in form.sides { if sideOf(side, way) in open { side } }) == #open { way } };
     if #turns == 0 { continue; }
     if about(kind).ways == nil { turns = (for way in turns { if way < 4 { way } })[:1]; }
-    return lay("%(named(kind, x, y))-%(form.name)", if kind == "wall" { form.many } else { about(kind).many or 1 }, turns, x, y);
+    return lay("%(named(kind, x, y, style))-%(form.name)", if kind == "wall" { form.many } else { about(kind).many or 1 }, turns, x, y);
   }
 }
 

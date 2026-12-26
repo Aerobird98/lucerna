@@ -25,8 +25,17 @@ FAMILIES = {
     "teal": ("17283a", "1d5560", "2f9690", "74d2b4", "d2f5d6"),  # what glows cold
     "loam": ("343039", "635a53", "968a72", "cac195", "eee9c5"),  # a floor's stone, toward the ochre
     "clay": ("3b2939", "72525c", "a97e78", "d8b59e", "f5e4cd"),  # and toward the rose
+    "hoar": ("4c414d", "8c7c80", "bfb0a2", "e2d7c0", "faf4e2"),  # the pale coat of an old gnoll
     "crypt": ("1f1b32", "383f60", "5a7487", "92aea5", "d6e2c2"),  # a wall: violet at its foot, sea grey at its top
     "pool": ("14202e", "1f4660", "2f7896", "6fb3c2", "c8e6e0"),  # water
+    "tomb": ("1b1a2f", "39395a", "636585", "9a9bab", "d6d5cb"),  # the wall of a crypt: violet
+    "cave": ("181d24", "313f42", "586761", "8f9c82", "ccd2a4"),  # the rock of a cave: moss grey
+    "slab": ("2a303f", "4c5a6d", "788b99", "afbcb9", "e0e4d4"),  # a crypt's floor, toward the grey
+    "grave": ("2d2c43", "555671", "838599", "b6b5b8", "e5e0d2"),  # and toward the plum
+    "silt": ("302b2e", "5b4d43", "8c775d", "bfa781", "e8d8ae"),  # a cave's floor, toward the earth
+    "chalk": ("292d30", "4e564c", "7e856f", "b0b392", "e2e1bf"),  # and toward the green
+    "sand": ("33333a", "615c4e", "968e6d", "cbc393", "eee9c6"),  # a ruin's floor, toward the sand
+    "lichen": ("2b3236", "50584a", "82865f", "b9b886", "e6e3b8"),  # and toward the green
 }
 
 
@@ -39,10 +48,13 @@ def mixed(one, other, share):
 
 
 # What runs over many tiles: a floor is laid of six hues from the ochre to the rose, a meadow of three from a cool green to a warm.
-PAVING = {"paving%d" % i: mixed("loam", "clay", i / 5) for i in range(6)}
+FLOORS = {"halls": ("loam", "clay"), "crypt": ("slab", "grave"), "cave": ("silt", "chalk"), "ruin": ("sand", "lichen")}
+PAVING = {style: {"%s%d" % (style, i): mixed(*two, i / 5) for i in range(6)} for style, two in FLOORS.items()}
+FAMILIES["old"] = mixed("crypt", "loam", 0.55)  # the wall of a ruin
 TURF = {"turf0": mixed("moss", "teal", 0.14), "turf1": FAMILIES["moss"], "turf2": mixed("moss", "marsh", 0.45)}
-FAMILIES |= PAVING | TURF
-PAVING, TURF = list(PAVING), list(TURF)
+for hues in (*PAVING.values(), TURF):
+    FAMILIES |= hues
+PAVING, TURF = {style: list(hues) for style, hues in PAVING.items()}, list(TURF)
 
 
 def colour(fam, t):

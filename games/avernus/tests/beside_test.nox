@@ -164,8 +164,8 @@ fun testMossGrowsInTheDamp() {
     "\"...................",
     "####################"
   ]);
-  for name in ["moss", "bricks"] {
-    var models = for i in range(4) { voxel.model("voxels/edges/%(name)%(i + 1).vox") };
+  for name, path in [moss = "moss", bricks = "halls/bricks"] {
+    var models = for i in range(4) { voxel.model("voxels/edges/%(path)%(i + 1).vox") };
     var gathers = 0;
     for y in [1, 3] {
       for x in range(20) {
@@ -179,7 +179,7 @@ fun testMossGrowsInTheDamp() {
     }
     assert(gathers > 3, "%(name) on %(gathers) sides");
   }
-  assert(goes(place, 4, 0, "tiles/dampwall-one1") == "1" and turn(place, 5, 0, "tiles/dampwall-one1") == nil);
+  assert(goes(place, 4, 0, "tiles/halls/dampwall-one1") == "1" and turn(place, 5, 0, "tiles/halls/dampwall-one1") == nil);
 }
 
 // Where a field burned the ground is burnt from cell to cell; one thing alone
@@ -208,6 +208,76 @@ fun testAWebHangsInACorner() {
   assert(goes(place, 3, 1, "tiles/web-one1") == "3" and goes(place, 1, 3, "tiles/web-one1") == "2" and turn(place, 3, 3, "tiles/web") != nil);
 }
 
+// What is built is built in the style of its part of the level; what stands or
+// hangs in a wall is the same in all, turned as that is.
+fun testEveryPartIsBuiltInItsStyle() {
+  var place = drawn([
+    "#T#+#T#+#",
+    "#.......#",
+    "#.......#",
+    "#########"
+  ]);
+  var styles = [crypt = 0, cave = 4];
+  for style, from in styles {
+    for x in range(from, 9) {
+      for y in range(4) { place->put("style", x, y, style); }
+    }
+  }
+  beside.begin(place, []);
+  for style, x in styles {
+    assert(turn(place, x + 1, 0, "tiles/%(style)/niche") == 0 and turn(place, x + 1, 0, "tiles/torch") == 0, "a torch in a %(style)");
+    assert(turn(place, x + 3, 0, "tiles/%(style)/doorway") == 0 and turn(place, x + 3, 0, "tiles/door") == 0, "a door in a %(style)");
+    assert(has(place, forms.tile("floor", nil, x + 2, 1, style), x + 2, 1) and has(place, forms.sided("wall", [1], x + 2, 0, style), x + 2, 0));
+    assert(turn(place, x + 2, 3, "tiles/%(style)/lowwall-one1") != nil);
+  }
+}
+
+// A wall is built as the ground behind it, or else as that before it: so a row
+// of them is alike, wherever a part of the level ends.
+fun testAWallIsBuiltAsTheGroundBesideIt() {
+  var place = drawn([
+    "#######",
+    "#..#..#",
+    "#..+..#",
+    "#######"
+  ]);
+  for y in range(4) {
+    for x in range(7) { place->put("style", x, y, if x < 4 { "crypt" } else { "cave" }); }
+  }
+  beside.begin(place, []);
+  assert(has(place, forms.sided("wall", [1], 2, 0, "crypt"), 2, 0), "a wall in the style of its room");
+  assert(has(place, forms.sided("lowwall", [0, 2], 3, 1, "crypt"), 3, 1), "a wall between two rooms as the one behind it");
+  assert(turn(place, 3, 2, "tiles/crypt/lowdoorway") != nil, "and the door in it");
+  assert(has(place, forms.sided("wall", [], 3, 0, "cave"), 3, 0), "and its corner");
+}
+
+// Where the floor of another style begins lies one sill, but none at a door or
+// where a wall is.
+fun testASillLiesBetweenTwoFloors() {
+  var place = drawn([
+    "#######",
+    "#..+..#",
+    "#.....#",
+    "#######"
+  ]);
+  for y in range(4) {
+    for x in range(7) { place->put("style", x, y, if x < 4 { "crypt" } else { "ruin" }); }
+  }
+  beside.begin(place, []);
+  var sills = [];
+  for y in range(1, 3) {
+    for x in range(1, 6) {
+      for style in ["crypt", "ruin"] {
+        for n in range(1, 5) {
+          var name = "edges/%(style)/sill%(n)";
+          if turn(place, x, y, name) != nil { sills->push("%(style) %(x) %(y) %(goes(place, x, y, name))"); }
+        }
+      }
+    }
+  }
+  assert(sills->join(", ") == "crypt 3 2 0", sills->join(", "));
+}
+
 // A wall before open ground is cut low with the door in it, and any door that
 // someone stands in; a torch in such a wall still burns.
 fun testWhatHidesIsCutLow() {
@@ -219,7 +289,7 @@ fun testWhatHidesIsCutLow() {
     "#.....#"
   ];
   var place = drawn(rows);
-  assert(turn(place, 1, 0, "tiles/lowwall-one1") == nil and turn(place, 2, 3, "tiles/lowwall-across1") != nil);
+  assert(turn(place, 1, 0, "tiles/halls/lowwall-one1") == nil and turn(place, 2, 3, "tiles/halls/lowwall-across1") != nil);
   assert(turn(place, 4, 0, "tiles/torch") == 0 and turn(place, 5, 3, "tiles/lowtorch") != nil);
   assert(turn(place, 2, 0, "tiles/door") == 0 and turn(place, 3, 3, "tiles/lowdoor") == 0);
   place = drawn(rows, [[kind = "hero", x = 2, y = 0]]);
@@ -236,8 +306,8 @@ fun testNoTowerStandsBehindALowWall() {
     " ##..#",
     "  ####"
   ]);
-  assert(turn(place, 3, 1, "tiles/lowwall-two1") != nil and turn(place, 4, 1, "tiles/lowwall-none1") != nil and turn(place, 5, 2, "tiles/lowwall-none1") != nil);
-  assert(turn(place, 3, 0, "tiles/wall-none1") != nil and turn(place, 0, 0, "tiles/wall-none1") != nil);
+  assert(turn(place, 3, 1, "tiles/halls/lowwall-two1") != nil and turn(place, 4, 1, "tiles/halls/lowwall-none1") != nil and turn(place, 5, 2, "tiles/halls/lowwall-none1") != nil);
+  assert(turn(place, 3, 0, "tiles/halls/wall-none1") != nil and turn(place, 0, 0, "tiles/halls/wall-none1") != nil);
 }
 
 // Grass is trodden down, or burns down, and then bears no flowers.

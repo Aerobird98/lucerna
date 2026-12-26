@@ -42,6 +42,7 @@ fun testACellNeverSeenIsEmpty() {
   for y in range(w.height) {
     for x in range(w.width) {
       assert((w->at("tile", x, y) != nil) == g.level->known(x, y), "the world knows other cells than the hero");
+      assert(w->at("style", x, y) == (if g.level->known(x, y) { g.level->styleAt(x, y) or "cave" } else { nil }), "it is built in %(w->at("style", x, y))");
     }
   }
 }

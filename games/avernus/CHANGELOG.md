@@ -4,6 +4,19 @@ What changed in Avernus in each version of Lucerna, newest first.
 The game has the engine's version ([CONTRIBUTING.md](../../CONTRIBUTING.md#version-numbers)).
 What changed up to 0.199.0 is in [Lucerna's changelog](../../CHANGELOG.md).
 
+## 0.230.0 (2026-12-26)
+
+- In the voxel view every part of a level is built its own way: halls of brick, crypts with niches for the dead, caves of grown rock, ruins fallen in.
+- Floors, doorways, the niches of torches and walls cut low are of the stone of their part too.
+- Where the floors of two parts meet lies a sill, and the sides of a chasm are ledges of rock, where they looked like bricks.
+- What fell from a wall takes after it, as lumps of rock do in a cave, and moss hangs from the broken walls of a ruin.
+- There are three statues: a knight with both hands on its sword, a hooded figure with folded wings, and a knight that is broken.
+- Rubble is pieces one still knows, such as a drum of a pillar or a sheet of wall.
+- A web is spun of rays and threads, at a wall or in a corner along both.
+- Lightning is thinner and sharper, and the ring of a sound begins closed.
+- Armour hangs on a stand one can see, where it looked like a goblet.
+- The gnoll quack has a pale coat, where its grey one was lost on the floor.
+
 ## 0.229.0 (2026-12-25)
 
 - While a finger swipes, the cell the hero will step to, or the enemy it will strike, stands out before the finger is lifted.

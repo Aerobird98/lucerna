@@ -41,7 +41,8 @@ A model seen elsewhere may be measured for its proportions, but it is never copi
 - No light, shadow or outline is painted.
   The engine lights the upper edges of what stands on the ground and lays a film of shade around it.
 - The far leg is darker than the near one, so the two read apart.
-- The hero has a family that no ground has: a green hood was lost in tall grass.
+- A creature has a hue or a lightness that no floor has.
+  A grey gnoll was lost on stone, and a green hood in grass.
 
 ## Form
 

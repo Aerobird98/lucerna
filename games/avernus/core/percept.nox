@@ -171,6 +171,7 @@ fun conditions(actor) {
 // shows the world to say (looks.nox for the tile view).
 //
 //   layers   tile    the key of the tile of each cell known
+//            style   the style that part of the level is built in
 //            trap    the trap found there, if it is one
 //            decor   what lies there only to be seen
 //            seen    1 where the cell is in sight now
@@ -430,7 +431,12 @@ class Percept {
       tile->set(at[0], at[1], self.tiles[known]);
       if level.opaque(known) { solid->set(at[0], at[1], 1); }
     }
-    for layer in [tile, solid, shut] { layer->fill(0, map.remembered, 0); }
+    // (What is in no quarter is of a cave.)
+    var built = [(0) = w->number("cave")];
+    for i, quarter in map.quarters { built[i + 1] = w->number(quarter[2]); }
+    var style = w->layer("style");
+    style->fill(built, map.quarter);
+    for layer in [tile, solid, shut, style] { layer->fill(0, map.remembered, 0); }
     for i, trap in map.traps {
       var at = map->cell(i);
       if map->known(at[0], at[1]) and map->tile(at[0], at[1]) == level.TRAP { w->put("trap", at[0], at[1], trap); }

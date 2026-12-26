@@ -39,7 +39,7 @@ BREEDS = {
     "archer": kin("bow", ("gold", 2.0)),
     "thief": kin("dagger", ("slate", 1.2)),
     "gnoll": (gnoll.gnoll, gnoll.IDLE, gnoll.WALK, gnoll.STAB),
-    "gnollquack": (lambda p: gnoll.gnoll(p, "bone", "plum", True), gnoll.IDLE, gnoll.WALK, gnoll.SHAKE),
+    "gnollquack": (lambda p: gnoll.gnoll(p, "hoar", "plum", True), gnoll.IDLE, gnoll.WALK, gnoll.SHAKE),
     "troll": (troll.troll, troll.IDLE, troll.WALK, troll.HIT),
     "marshtroll": (lambda p: troll.troll(p, "marsh", "plum"), troll.IDLE, troll.WALK, troll.HIT),
     "fireelemental": (blobs.fire, blobs.FIRE_IDLE, blobs.FIRE_MOVE, blobs.FIRE_LASH),

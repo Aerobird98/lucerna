@@ -170,6 +170,7 @@ fun divide(map, dice, like) {
     before = chance.pick(dice, STYLES, fun(key, style) { return if key == before { nil } else { style.frequency * ((like.styles or [=])[key] or 1) }; });
     var style = STYLES[before];
     map.quarters->push([from, to - from, before]);
+    for x in range(from, to) { for y in range(map.height) { map.quarter->set(x, y, n + 1); } }
     parts->push([x = from, y = 0, width = to - from, height = map.height, roomSize = style.roomSize, winding = style.winding, caves = style.caves, planned = style.planned, group = before]);
     from = to;
   }

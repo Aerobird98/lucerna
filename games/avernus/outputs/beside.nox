@@ -13,6 +13,8 @@ def DAMP = 4;  // How many steps from deep water or from grass it is damp.
 // What is on a cell besides, as forms.low is told it: the more it counts the
 // later.
 def ON = [nil, "fire", "item", "someone", "broad"];
+// What is beside a cell, first what is behind it as the eye sees it.
+def AROUND = [[-1, 0], [0, -1], [-1, -1], [1, 0], [0, 1], [1, 1], [1, -1], [-1, 1]];
 // How far from a cell what is known counts for what lies on it: a door is cut
 // low as the walls beside it are, and those by what they hide and stand among.
 // What is but ground goes by the cells right beside it.
@@ -155,21 +157,33 @@ fun turned(world, faces, x, y) {
   for i, side in forms.SIDES { if known(world, x + side[0], y + side[1]) == faces { return i; } }
   return forms.chance(x, y, "faces") % 4;
 }
+// The style a cell is built in. A wall is built as the ground behind it, which
+// it is cut low for, or else as that before it: so a row of them is alike.
+fun style(world, x, y) {
+  if not open(world, x, y) {
+    for side in AROUND { if open(world, x + side[0], y + side[1]) { return world->at("style", x + side[0], y + side[1]); } }
+  }
+  return world->at("style", x, y);
+}
 // How a tile that goes on nowhere lies: [model, turn].
 fun alone(world, key, x, y) {
-  var form = forms.tile(key, world->at("trap", x, y), x, y);
+  var form = forms.tile(key, world->at("trap", x, y), x, y, style(world, x, y));
   var faces = forms.about(key).faces;
   return if faces == nil { form } else { [form[0], turned(world, faces, x, y)] };
 }
 
+// What is built into a wall, and what stands or hangs in that.
+fun holding(world, built, held, x, y, turn, late) {
+  return [[forms.tile(built, nil, x, y, style(world, x, y))[0], turn, 0, 0], [forms.tile(held, nil, x, y)[0], turn, late, 0]];
+}
 // A wall, turned so that its faces look on the open ground beside it, and
 // cut low where it stands before some.
 fun wall(world, key, x, y) {
   var sides = for i, side in forms.SIDES { if open(world, x + side[0], y + side[1]) { i } };
   var cut = low(world, x, y);
   var late = forms.chance(x, y, "late") % 64;
-  if key == "torch" and not cut { return [[forms.tile(key, nil, x, y)[0], if 1 in sides { 0 } else { 3 }, late, 0]]; }
-  var form = forms.sided(if cut { "lowwall" } else if #sides > 0 and was.damp->get(x, y) == 1 { "dampwall" } else { "wall" }, sides, x, y);
+  if key == "torch" and not cut { return holding(world, "niche", key, x, y, if 1 in sides { 0 } else { 3 }, late); }
+  var form = forms.sided(if cut { "lowwall" } else if #sides > 0 and was.damp->get(x, y) == 1 { "dampwall" } else { "wall" }, sides, x, y, style(world, x, y));
   return [form .. [0, 0]] .. (if key == "torch" { [forms.tile("lowtorch", nil, x, y) .. [late, 0]] } else { [] });
 }
 // A door is cut low as that is, and where someone or something is in it or
@@ -178,7 +192,7 @@ fun door(world, key, x, y) {
   var turn = across(world, x, y);
   var cut = if turn == 0 { low(world, x - 1, y) and low(world, x + 1, y) } else { low(world, x, y - 1) and low(world, x, y + 1) };
   for at in [[x, y], [x - 1, y], [x, y - 1], [x - 1, y - 1]] { if on(at[0], at[1]) != nil { cut = true; } }
-  return [[forms.tile(if cut { forms.low(key, "someone") } else { key }, nil, x, y)[0], turn, 0, 0]];
+  return holding(world, if cut { "lowdoorway" } else { "doorway" }, if cut { forms.low(key, "someone") } else { key }, x, y, turn, 0);
 }
 
 // Adds a tile to `pile`, over what lies under it and with what it bears on it.
@@ -211,6 +225,16 @@ fun shallows(world, ground, x, y) {
   return pile;
 }
 
+// What a floor has at a side: the tile beside it, or a sill where the floor of
+// another style begins (one for both of them, at the side toward the eye).
+fun bounds(world, x, y, side) {
+  var toX = x + forms.SIDES[side][0];
+  var toY = y + forms.SIDES[side][1];
+  var key = known(world, toX, toY);
+  if side > 1 or key == nil or forms.kin(key) != "floor" or style(world, toX, toY) == style(world, x, y) { return key; }
+  return "sill";
+}
+
 // Works out all that lies on a cell.
 fun heaped(world, x, y) {
   var key = known(world, x, y);
@@ -230,9 +254,9 @@ fun heaped(world, x, y) {
       if beside != nil and forms.kin(beside) != "chasm" { pile->push(forms.cliff(side, x, y) .. [0, forms.sunk("cliff")]); }
     }
   } else if ground == "floor" {
-    for i, side in forms.SIDES {
-      var beside = known(world, x + side[0], y + side[1]);
-      var gathers = if beside == nil { nil } else { forms.edge(beside, was.damp->get(x, y) == 1, i, x, y) };
+    for side in range(4) {
+      var beside = bounds(world, x, y, side);
+      var gathers = if beside == nil { nil } else { forms.edge(beside, was.damp->get(x, y) == 1, side, x, y, style(world, x, y)) };
       if gathers != nil { pile->push(gathers .. [late, 0]); }
     }
   }
