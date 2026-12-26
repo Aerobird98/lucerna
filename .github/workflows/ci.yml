@@ -490,7 +490,8 @@ jobs:
       # What master and tags release is signed with the permanent key, kept
       # among the repository's secrets (docs/building.md), so that a phone
       # installs it over the last one. All else, and all of it while there
-      # is no such secret, is signed with a key made for the build.
+      # is no such secret, is signed with a key made for the build: a trial,
+      # that a phone holds beside it.
       - name: Build the apps
         working-directory: android
         env:
@@ -562,7 +563,7 @@ jobs:
           target: google_apis
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
           disable-animations: true
-          script: tools/android_monkey.sh monkey-apk/avernus.apk io.github.aerobird98.avernus monkey-android 1 2
+          script: tools/android_monkey.sh monkey-apk/avernus.apk io.github.aerobird98.avernus.trial monkey-android 1 2
       - if: always()
         uses: actions/upload-artifact@v4
         with:
