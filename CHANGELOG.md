@@ -10,6 +10,7 @@ What changed in Avernus after 0.199.0 is in [its own changelog](games/avernus/CH
 - `rl.dungeon` takes `cavern`, for the level or for a quarter of it: one cave in place of rooms and corridors.
 - `rl.cavern` is gone: that is `rl.dungeon` with `cavern`, which has as many chambers as there is room for.
 - With no room and no cave in it, a level of `rl.dungeon` is all rock, where it was all open.
+- `rl.fov` and `rl.light` show a wall where they show the open cell along it, so one that slants has no holes in it.
 - An Android app built without the released key is a trial, that a phone holds beside the released one.
 
 ## 0.229.0 (2026-12-25)

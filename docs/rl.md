@@ -59,10 +59,11 @@ Nox's `clone` copies a field and `serial` writes it, infinities included.
 
 ### rl.fov
 
-What is seen is a circle.
-A cell of `opaque` other than 0 blocks the view but is seen itself.
-It is symmetric: if A sees B, B sees A.
-With a field of `brightness` (from `rl.light`), a cell farther than `darkvision` is seen only if it is at least `least` bright.
+What is seen is a circle, and symmetric: if A sees B, B sees A.
+A cell of `opaque` other than 0 is a wall, which blocks the view.
+A wall is seen where the open cell along it is, and a corner with the two walls that meet there.
+
+With a field of `brightness` (from `rl.light`), an open cell farther than `darkvision` is seen only if it is at least `least` bright.
 `darkvision` is 0 if left out, and a circle too; `least` is 0.5 if left out.
 
 ### rl.light

@@ -10,6 +10,7 @@ What changed up to 0.199.0 is in [Lucerna's changelog](../../CHANGELOG.md).
 - Doors hang in the narrows of a cave, and where another part of the level begins.
 - The cave of a hollow level is wider, and bats and jackals are as likely there as in any cave.
 - Fewer packs of monsters live in any cave, as few as lived on a hollow level.
+- A slanting wall is seen whole at first sight, where single blocks of it stood apart; what ends in the dark goes on there.
 - Four rooms drawn by hand for caves are gone: the twin pools, the web den, the fungus grotto and the island.
 - The text mode tells of a winding cave there, not of rooms and passages.
 

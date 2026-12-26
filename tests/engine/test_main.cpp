@@ -1165,7 +1165,9 @@ static void testRl() {
     Field dark = fieldOfView(opaque, {1, 1}, 10, lit.brightness, 0.5, 1.5);
     CHECK(dark.at(2, 2) == 1 && dark.at(6, 1) == 0 && dark.at(4, 5) == 1 && dark.at(7, 1) == 0);
 
-    // Symmetry on a random map: A sees B exactly when B sees A.
+    // On a random map: A sees B exactly when B sees A, and a wall is seen
+    // exactly when the ground along it is, or the ground that it is the
+    // corner of. So none has a hole in it.
     Rng rng(7);
     Field randomOpaque(24, 18, 0);
     for (int y = 0; y < 18; y++) {
@@ -1175,14 +1177,32 @@ static void testRl() {
     for (int y = 0; y < 18; y++) {
         for (int x = 0; x < 24; x++) views.push_back(fieldOfView(randomOpaque, {x, y}, 30));
     }
+    auto wall = [&](int x, int y) { return randomOpaque.inside(x, y) && randomOpaque.at(x, y) != 0; };
+    auto ground = [&](const Field &view, int x, int y) { return view.inside(x, y) && !wall(x, y) && view.at(x, y) != 0; };
+    auto shown = [&](const Field &view, Point at) {
+        for (int dx : {-1, 1}) {
+            for (int dy : {-1, 1}) {
+                if (ground(view, at.x + dx, at.y) || ground(view, at.x, at.y + dy)) return true;
+                if (ground(view, at.x + dx, at.y + dy) && wall(at.x + dx, at.y) && wall(at.x, at.y + dy)) return true;
+            }
+        }
+        return false;
+    };
     bool symmetric = true;
+    bool whole = true;
     for (int i = 0; i < 24 * 18; i++) {
         for (int j = 0; j < 24 * 18; j++) {
-            if (randomOpaque.at(i % 24, i / 24) != 0 || randomOpaque.at(j % 24, j / 24) != 0) continue;
-            symmetric = symmetric && views[i].at(j % 24, j / 24) == views[j].at(i % 24, i / 24);
+            Point a{i % 24, i / 24};
+            Point b{j % 24, j / 24};
+            if (randomOpaque.at(a) != 0) continue;
+            if (randomOpaque.at(b) != 0) {
+                whole = whole && (views[i].at(b) != 0) == shown(views[i], b);
+            } else {
+                symmetric = symmetric && views[i].at(b) == views[j].at(a);
+            }
         }
     }
-    CHECK(symmetric);
+    CHECK(symmetric && whole);
 
     // Dijkstra: diagonal steps cost as much as straight ones, but (5, 5)
     // takes a step more, as the pillar's corner cannot be cut.

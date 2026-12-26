@@ -9,13 +9,14 @@
 namespace lucerna {
 
 // What can be seen from [from] within [radius] (a circle): 1 for a seen
-// cell, 0 for the rest. A cell of [opaque] other than 0 blocks the view
-// but is seen itself. Symmetric shadowcasting
+// cell, 0 for the rest. A cell of [opaque] other than 0 is a wall: it blocks
+// the view, and is seen where the open cell along it is, a corner with the
+// two walls that meet there. Symmetric shadowcasting
 // (albertford.com/shadowcasting): if A sees B, B sees A.
 Field fieldOfView(const Field &opaque, Point from, int radius);
 // The same, but in the dark only as far as [darkvision] (a circle, as
-// [radius] is): a cell farther away is seen only when its [brightness]
-// (see lighting) is at least [least].
+// [radius] is): an open cell farther away is seen only when its
+// [brightness] (see lighting) is at least [least].
 Field fieldOfView(const Field &opaque, Point from, int radius, const Field &brightness, double least,
                   double darkvision);
 
