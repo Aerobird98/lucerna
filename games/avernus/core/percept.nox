@@ -173,7 +173,7 @@ fun conditions(actor) {
 //   layers   tile    the key of the tile of each cell known
 //            style   the style that part of the level is built in
 //            trap    the trap found there, if it is one
-//            decor   what lies there only to be seen
+//            decor   what is there only to be seen
 //            seen    1 where the cell is in sight now
 //            blood   1 where blood is seen
 //            fire    1 where fire is seen
@@ -442,7 +442,7 @@ class Percept {
     }
     for i, mark in map.marks {
       var at = map->cell(i);
-      if map->known(at[0], at[1]) and map->tile(at[0], at[1]) == level.FLOOR { w->put("decor", at[0], at[1], mark); }
+      if map->known(at[0], at[1]) and map->mark(at[0], at[1]) != nil { w->put("decor", at[0], at[1], mark); }
     }
     var blood = w->layer("blood");
     for i, stain in map.stains {

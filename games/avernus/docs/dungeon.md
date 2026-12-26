@@ -33,6 +33,7 @@
   Statues stand in the corners of halls, cobwebs hang in caves.
 - **What is only to be seen**: bones in a crypt and a nest, rubble in a ruin, and the scorched floor where something burned down.
   It is in no one's way, and no rule asks about it.
+  In a cave a rock that stands free is a dripstone, or by the grass a mossy boulder, and a wall all the same.
   Blood stays where one of flesh was struck, as a darker floor, while it is in sight.
 - **Chests** in the corners of rooms, opened by walking into them, with a thing in each.
   Some have a trap in the lock, and one bound in iron wants a key from elsewhere on the level and keeps more.

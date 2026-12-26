@@ -17,6 +17,7 @@ def POOL_TRIES = rules.levels.poolTries;
 def ISLET = rules.levels.islet;
 def SPAN = rules.levels.span;
 def FORD = rules.levels.ford;
+def ROCK = [level.WALL, level.TORCH, level.SECRET_DOOR];  // What the hero takes for a wall and nothing else.
 
 // What lies over the rooms and corridors, in blobs (rl.blob): what the
 // rock and the floor inside one become, and what the floor at its border
@@ -90,11 +91,13 @@ texts.dress(MOODS, "mood");
 // `breeds` how many times likelier a breed does, as a mood has them: the
 // two multiply. A room knows its style (room.style, a key here). `strewn`
 // is what stands or lies about in its quarter, as STREWN has it for every
-// level. A new style is a line here.
+// level, and `rocks` what a rock of it that stands free has become (see
+// weather): the first of these marks that is for such a tile (DECOR), and that
+// has the tile it wants `beside` it. A new style is a line here.
 def STYLES = [
   halls = [group = "halls", frequency = 3, roomSize = 6, winding = 0.15, caves = 0, planned = 0.35, breeds = [goblin = 2, archer = 2, mage = 2], strewn = [[tile = level.STATUE, count = [1, 3], corner = true]]],
   crypt = [group = "crypt", frequency = 2, roomSize = 2, winding = 0.85, caves = 0, planned = 0.25, breeds = [shade = 2, smokeshade = 2, thief = 2], strewn = [[mark = "bones", count = [4, 9], walls = 0], [tile = level.SHADEWORT, count = [0, 2]]]],
-  cave = [group = "cave", frequency = 2, planned = 0.015, cavern = [open = 0.49, chamber = 8, least = 4], doors = [size = [4, 45], apart = 5, many = 600], packs = 0.6, breeds = [rat = 3, jackal = 2, bat = 2, troll = 2], strewn = [[tile = level.WEB, count = [2, 6], walls = 5], [tile = level.PUFFBALL, count = [0, 2]], [tile = level.GLOWCAP, count = [0, 2]]]],
+  cave = [group = "cave", frequency = 2, planned = 0.015, cavern = [open = 0.49, chamber = 8, least = 4], doors = [size = [4, 45], apart = 5, many = 600], packs = 0.6, breeds = [rat = 3, jackal = 2, bat = 2, troll = 2], strewn = [[tile = level.WEB, count = [2, 6], walls = 5], [tile = level.PUFFBALL, count = [0, 2]], [tile = level.GLOWCAP, count = [0, 2]]], rocks = [[mark = "boulder", beside = level.GRASS], [mark = "dripstone"], [mark = "torchstone"]]],
   ruin = [group = "ruin", frequency = 2, roomSize = 4, winding = 0.5, caves = 0.45, planned = 0.5, breeds = [gnoll = 2, gnollquack = 2, spore = 2, bloat = 2], strewn = [[mark = "rubble", count = [6, 14], walls = 0], [tile = level.SHRUB, count = [1, 4], on = level.GRASS], [tile = level.SWIFTROOT, count = [0, 1]]]]
 ];
 
@@ -477,6 +480,31 @@ fun strew(map, dice, taken) {
   }
 }
 
+// What the rocks have become that stand free, in a style that has `rocks`:
+// those with ground on three sides at the least, and no door that hangs from
+// them on the fourth. The one beside such a rock may be free without it. They
+// are walls as before: it is only to be seen.
+fun weather(map) {
+  var todo = [];
+  for tile in ROCK { todo = todo .. map.tiles->cells(tile); }
+  for at in todo {
+    var x = at[0];
+    var y = at[1];
+    var tile = map->tile(x, y);
+    var rocks = STYLES[map->styleAt(x, y)].rocks;
+    if rocks == nil or map->mark(x, y) != nil { continue; }
+    var beside = for side in level.SIDES { [x + side[0], y + side[1]] };
+    var holds = for one in beside { if level.opaque(map->tile(one[0], one[1])) and map->mark(one[0], one[1]) == nil { one } };
+    if #holds > 1 or (#holds == 1 and not (map->tile(holds[0][0], holds[0][1]) in ROCK)) { continue; }
+    for rock in rocks {
+      if not (tile in level.DECOR[rock.mark].on) or (rock.beside != nil and map.tiles->count(x, y, 1, rock.beside) == 0) { continue; }
+      map.marks[map->index(x, y)] = rock.mark;
+      for one in holds { todo->push(one); }
+      break;
+    }
+  }
+}
+
 // A level of a mood (a key of MOODS), stage by stage. last: there is none
 // below it.
 // The Builder pattern: what is left is a level.Level, which knows nothing
@@ -494,4 +522,4 @@ fun build(depth, width, height, dice, last, mood) {
   return map;
 }
 
-return [STYLES = STYLES, MOODS = MOODS, MARKS = MARKS, suits = suits, moodFor = moodFor, nook = nook, strew = strew, build = build];
+return [STYLES = STYLES, MOODS = MOODS, MARKS = MARKS, suits = suits, moodFor = moodFor, nook = nook, strew = strew, weather = weather, build = build];

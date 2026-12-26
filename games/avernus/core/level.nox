@@ -180,13 +180,17 @@ texts.dress(HERBS, "herb");
 fun stalkOf(tile) { return if tile != nil and TILES[tile].herb != nil and TILES[tile].herb.stalk == tile { TILES[tile].herb } else { nil }; }
 fun podOf(tile) { return if tile != nil and TILES[tile].herb != nil and TILES[tile].herb.pod == tile { TILES[tile].herb } else { nil }; }
 
-// What lies on bare floor only to be seen (Level.marks), over the floor's
-// own look. It is in no one's way and no rule asks about it. A new one is
-// a line here, its name in texts.nox and its look in looks.nox.
+// What is there only to be seen (Level.marks): the tiles it is `on`, and shows
+// in place of. It lies on bare floor, or is what a rock has become that stands
+// free (a secret door looks like one). No rule asks about it. A new one is a
+// line here, its name in texts.nox and its look in looks.nox.
 def DECOR = [
-  scorch = [key = "scorch"],
-  bones = [key = "bones"],
-  rubble = [key = "rubble"]
+  scorch = [key = "scorch", on = [FLOOR]],
+  bones = [key = "bones", on = [FLOOR]],
+  rubble = [key = "rubble", on = [FLOOR]],
+  dripstone = [key = "dripstone", on = [WALL, SECRET_DOOR]],
+  boulder = [key = "boulder", on = [WALL, SECRET_DOOR]],
+  torchstone = [key = "torchstone", on = [TORCH]]
 ];
 texts.dress(DECOR, "decor");
 
@@ -306,8 +310,8 @@ class Level {
   var gas = [=];      // By cell (see index): [kind, volume].
   var fire = [=];     // By cell index: turns left to burn.
   var vents = [];     // [x, y] of every vent.
-  var marks = [=];    // By cell index: what lies on the floor there only to
-                      // be seen (a key of DECOR), and
+  var marks = [=];    // By cell index: what is there only to be seen (a key
+                      // of DECOR), and
   var stains = [=];   // where blood was shed: [whether the hero's, the
                       // hero's turn it was shed in].
   var worts = [];     // [x, y, turns] of every stalk of a herb: how long its next
@@ -371,12 +375,11 @@ class Level {
 
   fun tile(self, x, y) { return self.tiles->get(x, y); }
 
-  // What lies on a cell only to be seen (an entry of DECOR), or nil: it
-  // shows on bare floor.
+  // What is on a cell only to be seen (an entry of DECOR), or nil: it shows
+  // for as long as a tile is there that it is on.
   fun mark(self, x, y) {
-    if self.tiles->get(x, y) != FLOOR { return nil; }
-    var key = self.marks[self->index(x, y)];
-    return if key == nil { nil } else { DECOR[key] };
+    var decor = DECOR[self.marks[self->index(x, y)]];
+    return if decor != nil and self.tiles->get(x, y) in decor.on { decor } else { nil };
   }
   // Blood on a cell: it stays where one walks dry with nothing under
   // the feet but the floor's own colour.

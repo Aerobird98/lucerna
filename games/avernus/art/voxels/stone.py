@@ -438,6 +438,14 @@ def growths(seed, high, least, most):
     return [*ends, high]
 
 
+def lay(t, z, deep, above, high, own, fam):
+    """One level of what stands free, by how deep each place lies in it and in the one above it: what shows from above is light, its
+    brink the most, and its sides are lighter the higher they are."""
+    for at in map(tuple, np.argwhere(deep >= 0)):
+        tone = 2.2 + 1.2 * z / high + 0.45 * (deep[at] < 1.5) if above[at] < 0 else 1.2 + 1.5 * z / high + own
+        t.put(*at, G + z, tone, fam, 0)
+
+
 def drip(t, seed, x0, y0, shape, wide, high):
     """One dripstone, from its tip down. No growth lies quite in the middle, or is quite round."""
     width, least, most = SHAPES[shape]
@@ -450,17 +458,71 @@ def drip(t, seed, x0, y0, shape, wide, high):
         for d in range(top, foot):
             z, neck = high - 1 - d, (1, 1, 0.78, 0.66)[min(3, d - top)] if shape == "plates" else 1
             deep = (width((top + 2 * foot) / 3, wide, high) * neck + 1.2 * (z < 2)) * uneven - np.hypot(x, y)
-            for at in map(tuple, np.argwhere(deep >= 0)):
-                tone = 1.2 + 1.5 * z / high + 0.6 * own[3] - 0.35 * (d == foot - 1)
-                if above[at] < 0:
-                    tone = 2.2 + 1.2 * z / high + 0.45 * (deep[at] < 1.5)
-                t.put(*at, G + z, tone, "sinter", 0)
+            lay(t, z, deep, above, high, 0.6 * own[3] - 0.35 * (d == foot - 1), "sinter")
             above = deep
 
 
 def dripstones(t, grown):
     for i, one in enumerate(grown):
         drip(t, 17 * t.seed + 5 * i, *one)
+    return t
+
+
+# What has come down where grass grows, for that needs light and a dripstone the dark: blocks of the walls' rock, each by where its
+# middle is, half as wide along x and along y, and how high.
+BOULDERS = (
+    ((18, 18, 10, 9, 12), (11, 12, 8, 8, 19)),
+    ((23, 18, 7, 10, 12), (9, 14, 6, 10, 18)),
+    ((12, 19, 9, 9, 10), (18, 12, 9, 8, 15)),
+    ((19, 12, 9, 8, 9), (13, 20, 9, 8, 17)),
+    ((13, 18, 10, 9, 11), (20, 13, 8, 8, 18)),
+    ((19, 20, 10, 8, 8), (14, 13, 11, 9, 13)),
+    ((9, 21, 7, 8, 11), (20, 11, 9, 8, 18)),
+    ((20, 13, 8, 10, 11), (12, 19, 9, 8, 16)),
+    ((14, 22, 11, 7, 10), (18, 11, 10, 8, 15)),
+)
+
+
+def block(t, seed, x0, y0, a, b, high):
+    """A block in the beds it was laid down in. A bed lies back from the one under it at some of its sides, and the last at one end by
+    more; corners are broken off, of the whole block and of each bed."""
+    r = lambda i, j: h(seed, i, j) + 0.5
+    broken = lambda i: [sides[p] // 2 + sides[q] // 2 - int(1.2 + 1.8 * r(40 + i, 2 * p + q)) for p in (0, 1) for q in (2, 3)]
+    x, y = np.indices((N, N))
+    sides, feet, beds = [x - x0 + a, x0 + a - x, y - y0 + b, y0 + b - y], [0, 5 + int(3 * r(1, 1))], []
+    if high > 13:
+        feet.append(feet[1] + 5 + int(3 * r(1, 2)))
+    whole = broken(9)
+    for i in range(len(feet)):
+        if i:
+            sides = [side - 2 * (r(20 + i, k) > 0.55) for k, side in enumerate(sides)]
+        if i == len(feet) - 1:
+            sides[2 * (b > a) + (r(30, 1) > 0.5)] -= 3 + int(3 * r(30, 2))
+        beds.append(np.minimum.reduce([*sides, *whole, *broken(i)]) + 0.5)
+    beds.append(np.full((N, N), -1))  # over it there is none
+    bed = lambda z: sum(z >= foot for foot in (*feet[1:], high))
+    for z in range(high):
+        lay(t, z, beds[bed(z)], beds[bed(z + 1)], N, 0.4 * h(seed, 5, bed(z)) - 0.35 * (z in feet[1:]), WALLS["cave"])
+
+
+def mossy(t, seed, x0, y0, far):
+    """Moss about a place, on whatever lies highest there, and down from its brink in strands, the longer the thicker it is."""
+    for x, y in np.ndindex(N, N):
+        thick, top = 1 - math.hypot(x - x0, y - y0) / far + 0.7 * patches(x, y, seed, 6), t.occ[x, y].nonzero()[0]
+        if thick < 0 or not len(top) or top[-1] < G + 4:
+            continue
+        tone = 2 + 0.5 * patches(x, y, seed + 1, 5)
+        for q in range(2 + int(9 * thick * (h(x // 2, y // 2, seed) + 0.7))):
+            if t.occ[x, y, top[-1] - q]:
+                t.put(x, y, top[-1] - q, tone - (0.2 + 0.07 * q) * (q > 0), "moss", 0)
+
+
+def boulders(t, blocks):
+    for i, one in enumerate(blocks):
+        block(t, 17 * t.seed + 3 * i, *one)
+    for i, (x0, y0, a, b, _) in enumerate(blocks):  # some on each, at its brink
+        way = 6.28 * h(t.seed, i, 61)
+        mossy(t, 9 * t.seed + i, x0 + 0.7 * a * math.cos(way), y0 + 0.7 * b * math.sin(way), 6.5 + 2 * i)
     return t
 
 

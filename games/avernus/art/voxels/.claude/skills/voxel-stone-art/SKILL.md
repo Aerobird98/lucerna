@@ -1,12 +1,12 @@
 ---
 name: voxel-stone-art
-description: How the voxel floors, walls and dripstones of Avernus are made. Use when making or changing a floor, wall, doorway, niche, low wall or dripstone, or a whole style (halls, crypt, cave, ruin) of the voxel view.
+description: How the voxel floors, walls, dripstones and boulders of Avernus are made. Use when making or changing a floor, wall, doorway, niche, low wall, dripstone or boulder, or a whole style (halls, crypt, cave, ruin) of the voxel view.
 ---
 
 # Voxel stone
 
 Floors and walls are most of what one sees, and they tell in what part of a level one is.
-Read [the tiles' rules](../voxel-tile-art/SKILL.md) first: a floor and a wall are tiles too.
+Read [the tiles' rules](../voxel-tile-art/SKILL.md) first.
 They are in `stone.py`, once for every style a part of a level is built in (`architect.STYLES`).
 
 ## A style is a way to work stone
@@ -22,7 +22,6 @@ The eye knows a style by the form of its stone, and only then by its colour:
 
 - What people built and what grew are never of one hue.
 - What the ground is laid of is regular, and what is odd stands in a wall.
-  Signs on a floor and stones of two tiles were a tangle.
 - What stands or hangs in the stone is the same in every style, such as a torch or the leaves of a door.
   It is laid over the stone, so it is made once.
 - A wall is built as the ground behind it, which it is cut low for, or else as that before it (`beside.style`).
@@ -35,7 +34,7 @@ The eye knows a style by the form of its stone, and only then by its colour:
 - One tile is one piece of the ground, and only the joint differs: so the grid is felt everywhere.
   A pattern finer than the tile hides it.
 - A wall, a doorway and a wall cut low are as high in one style as in another, and their foot takes the whole tile.
-  So no style hides more, and a level reads as one.
+  So no style hides more.
 - A floor is lighter than its walls, by 0.05 to 0.1 of OKLab lightness, and the top of a stone lighter than its sides.
 - The floor is warm, and the wall cool and dark at its foot.
 - The rock under a level is one: the sides of a chasm are the beds of a cave's wall, whatever is built over them (`stone.strata`).
@@ -55,7 +54,6 @@ The eye knows a style by the form of its stone, and only then by its colour:
   Blocks that end where the tile does read as boxes in a row.
 - A wall runs on past a door as if there were none: its foot, its cap and its beds.
   The arch comes out of it to where the door hangs, near the brink.
-  A stretch that is as deep as no other reads as a patch.
 - A wall is full at the back, also over a door: what is cut there shows on its top as a dent.
 - A wall that open ground touches only at a corner is a nook: the faces beside it go on into it until they meet.
 
@@ -73,9 +71,7 @@ What is told within two voxels of its plane looks flat, however well it is paint
 - The engine tells light and shade by blocks of four voxels.
   A cornice stands out by one, or the wall under it is dark, and a groove 3 or 7 deep is black.
 - Parts stand out by 6 to 8 voxels, and hollows go in by 12 to 20.
-  So much shows as a side and a floor of their own.
-- A roof or an arch may break the line of a wall's top.
-  It hides no more than the wall's far edge does.
+- A roof or an arch may rise over a wall's top, and hides no more than its far edge does.
 - An overlay adds to a wall and cannot dig, so what is deep needs a wall of its own (`bays.laid`).
 
 ## Bays
@@ -86,23 +82,24 @@ So the wall of a crypt is calm, and few things are built into it, each of them a
 - It stands 8 voxels behind the brink of a bench (`stone.tombs`), and a torch stands on that, on a block.
 - A bay is two tiles wide and holds one thing, in two or three masses.
 - They are of the wall's own stone, and of bone.
-  The flame of a candle is the one accent: green and violet light were too much beside stone as quiet as this.
+  The flame of a candle is the one accent: green and violet light were too much.
 - Along a wall every third place is a bay, and a column stands in the others (`forms.bay`).
   The two walls of a room are one row, and there all come by before one comes again.
 - What has a tile of its own is never in a wall, such as an altar, a door, a statue or a chair.
   Who sees it there wants to use it.
-- They are of one hand: the same chapel, the same columns, the same skull.
 - They are to the measure of the hero, whose head is 8 wide: a skull is 7.
   A big one is a giant's, and all beside it looks small.
 - One sees it aslant: what stands upright and a clear outline tell it, and what lies across does not.
-  A skull turned aslant, with a corner for its nose, looks at the one who plays.
 - Pale on dark is seen, and grey on grey is not: a chapel is dark, with a pale rim.
 - Every opening is barred, shut or full, or it looks like a way out.
 
-## Dripstones
+## Dripstones and boulders
 
-A rock that stands free in a cave has grown there (`stone.GROWN`): cut low, it was a crate.
-Its shape tells how the drops came, [computed](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC12557760/) and [seen](https://nckri.org/caves/formations):
+A rock with ground on three sides in a cave is a dripstone (`stone.GROWN`), or a boulder by the grass, which wants light (`stone.BOULDERS`).
+The level says so (`architect.weather`).
+Nothing green is under a dripstone, or at its foot.
+
+The shape of a dripstone tells how the drops came, [computed](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC12557760/) and [seen](https://nckri.org/caves/formations):
 
 | Drops | Shape |
 | --- | --- |
@@ -116,9 +113,16 @@ Its shape tells how the drops came, [computed](https://www.ncbi.nlm.nih.gov/pmc/
 - Its tip is rounded in steps of two voxels: in steps of one it is a heap of crumbs.
 - It has the brown of the rock, paler toward the tip, where the stone is youngest.
   Pale all over it was salt, and brown all over it was lost before the floor.
-- Up to four stand on a cell, unequally high.
-- The tallest is as high as a statue and slim: it hides less than half of the tile behind.
-- The floor runs on under it: a mat of its own reads as a plinth.
+- Up to four stand on a cell, the tallest as high as a statue, and slim.
+- The floor runs on under it: a mat would be a plinth.
+
+A boulder is two blocks of the walls' rock, a broad one and a higher one:
+
+- Each has two or three beds, the last of them shorter at one end, and corners broken off in steps of two voxels.
+- It is broader than high: a slim one with a green top is a tree.
+- What is level is light and the sides are dark, or it is lost in the turf.
+- Moss lies on each block in one patch, and hangs over the brink.
+  On every ledge it was a striped cake, and over a whole side a bush.
 
 ## Age
 
@@ -126,7 +130,6 @@ Age is a form placed by a rule, never a voxel by chance:
 
 - a streak of rain under a wall's top, soot over a torch, a crack that steps down along the joints;
 - lichen and moss near deep water, grass or a torch;
-- whole stones at the foot of the dry wall they fell from, never crumbs;
 - moss in lumps at the foot of a damp wall;
 - in the halls a flagstone may lose a corner, but no more;
 - in a ruin alone strands hang from the broken top, and flagstones are cracked across or sunk.
@@ -139,4 +142,4 @@ Age is a form placed by a rule, never a voxel by chance:
 3. Write how its ground is worked (as `trodden` is) and its walls (as `beds` are).
 4. Make it: `python3 games/avernus/art/voxels/make.py cave`.
    `voxels_test.nox` says which models it lacks.
-5. Look at it lit, in a room of the game, beside the other styles and with creatures and items on its floor.
+5. Look at it lit, in a room of the game, with creatures and items on its floor.

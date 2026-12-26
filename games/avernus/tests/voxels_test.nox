@@ -61,7 +61,7 @@ fun testEveryTileHasAModel() {
     for other in [about.on, about.low, about.shoved] .. (about.bears or [=])->keys() { if other != nil { named->push(other); } }
   }
   assert(#named > 20, "%(named)");
-  shows("tile", named .. ["puddle", "drop", "lowtorch", "niche", "doorway", "lowdoorway"] .. (for wall, grown in forms.GROWN { grown }));
+  shows("tile", named .. ["puddle", "drop", "lowtorch", "niche", "doorway", "lowdoorway"]);
   every("side of a chasm", [2, 3], fun(side) { around(fun(x, y) { assert(forms.sideOf(0, forms.cliff(side, x, y)[1]) == side); }); });
   shows("decor", level.DECOR->keys());
   every("trap", terrain.TRAPS->keys(), fun(key) { forms.tile("trap", key, 0, 0); });
@@ -100,36 +100,37 @@ fun testNoPatternComesBack() {
 }
 
 // No statue is like one near it, in whatever room and wherever on a level that
-// lies; nor is a dripstone, though two of them may touch at a corner.
-fun testNoneIsLikeOneNearIt() {
-  var pairs = [statue = 0, dripstone = 0];
+// lies.
+fun testNoStatueIsLikeOneNearIt() {
+  var pairs = 0;
   for plan in rooms.PLANS {
-    var stand = [statue = [], dripstone = []];
+    var statues = [];
     for y, row in plan.rows {
-      for x in range(#row) {
-        if row[x] == "P" { stand.statue->push([x, y]); }
-        // (A rock of that room stands free, unless it is of its edge.)
-        if plan.name == "dripstones" and row[x] == "#" and x > 0 and y > 0 and x < #row - 1 and y < #plan.rows - 1 {
-          var rocks = for side in forms.SIDES { if plan.rows[y + side[1]][x + side[0]] == "#" { side } };
-          if #rocks == 0 { stand.dripstone->push([x, y]); }
-        }
-      }
+      for x in range(#row) { if row[x] == "P" { statues->push([x, y]); } }
     }
-    for key, cells in stand {
-      for i, one in cells {
-        for other in cells[: i] {
-          var far = (one[0] - other[0]) ** 2 + (one[1] - other[1]) ** 2;
-          if far > (if key == "statue" { 16 } else { 9 }) { continue; }
-          pairs[key] += 1;
-          for shift in range(4) {
-            var kinds = for at in [one, other] { forms.tile(key, nil, at[0] + shift % 2, at[1] + shift \ 2)[0] };
-            assert(kinds[0] != kinds[1], "two alike in the %(plan.name): %(one) and %(other)");
-          }
+    for i, one in statues {
+      for other in statues[: i] {
+        if (one[0] - other[0]) ** 2 + (one[1] - other[1]) ** 2 > 16 { continue; }
+        pairs += 1;
+        for shift in range(4) {
+          var kinds = for at in [one, other] { forms.tile("statue", nil, at[0] + shift % 2, at[1] + shift \ 2)[0] };
+          assert(kinds[0] != kinds[1], "two alike in the %(plan.name): %(one) and %(other)");
         }
       }
     }
   }
-  assert(pairs.statue > 10 and pairs.dripstone > 4, "%(pairs) are near one another");
+  assert(pairs > 10, "%(pairs) statues are near one another");
+}
+// Nor is a rock that stands free, even side by side with others.
+fun testNoRockIsLikeOneNearIt() {
+  for key in ["dripstone", "boulder"] {
+    for at in range(144) {
+      var x = 2 + at % 12;
+      var y = 2 + at \ 12;
+      var alike = for other in level.around(x, y, 2) { if forms.tile(key, nil, other[0], other[1])[0] == forms.tile(key, nil, x, y)[0] { other } };
+      assert(#alike == 1, "%(key): as at %(x) %(y) it is at %(alike)");
+    }
+  }
 }
 
 // What flies off someone struck, and off a pod that bursts.

@@ -193,6 +193,56 @@ fun testEveryTileIsKnown() {
   }
 }
 
+// In a cave the rocks that stand free have become dripstones, and boulders by
+// the grass: those with ground on three sides, and those that are free without
+// such a one. No door hangs from them; one that is hidden is not told by its
+// look. In any other style they stay as they are.
+fun testRocksThatStandFreeHaveWeathered() {
+  var rows = [
+    "###############",
+    "#.............#",
+    "#.#..##..###..#",
+    "#.............#",
+    "#..##...T...#.#",
+    "#..##.......+.#",
+    "#...........#.#",
+    "#..\"......#s#.#",
+    "#.#...........#",
+    "#####T#########"
+  ];
+  var become = [
+    "###############",
+    "#.............#",
+    "#.d..dd..ddd..#",
+    "#.............#",
+    "#..##...t...#.#",
+    "#..##.......+.#",
+    "#...........#.#",
+    "#..\"......ddd.#",
+    "#.b...........#",
+    "#####T#########"
+  ];
+  var tiles = [("#") = level.WALL, (".") = level.FLOOR, T = level.TORCH, ("+") = level.DOOR, s = level.SECRET_DOOR, ("\"") = level.GRASS];
+  for style in architect.STYLES->keys() {
+    var map = level.Level(1, #rows[0], #rows, "");
+    map->dug(rl.field(map.width, map.height, level.WALL), []);
+    map.quarters = [style];
+    map.quarter = rl.field(map.width, map.height);
+    for y, row in rows {
+      for x in range(#row) { map->setTile(x, y, tiles[row[x]]); }
+    }
+    var before = drawn(map);
+    architect.weather(map);
+    assert(drawn(map) == before, "a rock is still a wall");
+    for y, row in rows {
+      var seen = (for x in range(#row) { if map->mark(x, y) == nil { row[x] } else { map->mark(x, y).key[0] } })->join("");
+      assert(seen == (if style == "cave" { become[y] } else { row }), "%(style): row %(y) is %(seen)");
+    }
+    map->setTile(2, 2, level.FLOOR);
+    assert(map->mark(2, 2) == nil, "a rock that is gone is seen");
+  }
+}
+
 // Nothing is strewn where someone stands, a herb's pods as little as its
 // stalk: here in every other column.
 fun testNothingIsStrewnUnderAnyone() {

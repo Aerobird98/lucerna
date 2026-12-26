@@ -94,14 +94,6 @@ fun low(world, x, y) {
   return #beside > 0;
 }
 
-// The sides of a wall at which open ground is known. One that has it at three,
-// and no wall at the fourth, stands free: a wall there would show past it.
-fun facing(world, x, y) {
-  var sides = for i, side in forms.SIDES { if open(world, x + side[0], y + side[1]) { i } };
-  var walls = for side in forms.SIDES { if forms.kin(known(world, x + side[0], y + side[1])) == "wall" { side } };
-  return if #sides > 2 and #walls == 0 { [0, 1, 2, 3] } else { sides };
-}
-
 // Whether a bridge or stepping stones lead on to a cell; nil where nothing is
 // known yet.
 fun leads(world, x, y) {
@@ -206,7 +198,7 @@ fun bay(world, x, y) {
 // A wall, turned so that its faces look on the open ground beside it, and
 // cut low where it stands before some.
 fun wall(world, key, x, y) {
-  var sides = facing(world, x, y);
+  var sides = for i, side in forms.SIDES { if open(world, x + side[0], y + side[1]) { i } };
   var cut = low(world, x, y);
   var late = forms.chance(x, y, "late") % 64;
   if key == "torch" and not cut { return holding(world, "niche", key, x, y, if 1 in sides { 0 } else { 3 }, late); }
@@ -269,7 +261,6 @@ fun bounds(world, x, y, side) {
 // Works out all that lies on a cell.
 fun heaped(world, x, y) {
   var key = known(world, x, y);
-  if forms.GROWN[key] != nil and style(world, x, y) == "cave" and #facing(world, x, y) == 4 { key = forms.GROWN[key]; }
   if key in ["wall", "secretDoor", "torch"] { return wall(world, key, x, y); }
   if key in ["door", "openDoor", "locked"] { return door(world, key, x, y); }
   // (A gust crosses the level; all else has a time of its own.)
@@ -288,7 +279,7 @@ fun heaped(world, x, y) {
   } else if ground == "floor" {
     for side in range(4) {
       var beside = bounds(world, x, y, side);
-      var gathers = if beside == nil { nil } else { forms.edge(beside, was.damp->get(x, y) == 1, side, x, y, style(world, x, y)) };
+      var gathers = if beside == nil or (forms.about(key).bare and beside != "sill") { nil } else { forms.edge(beside, was.damp->get(x, y) == 1, side, x, y, style(world, x, y)) };
       if gathers != nil { pile->push(gathers .. [late, 0]); }
     }
   }
