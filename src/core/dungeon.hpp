@@ -27,9 +27,9 @@ namespace lucerna {
 // put down turned and mirrored any of the eight ways.
 struct DungeonPlan {
     std::vector<std::string> rows;
-    double weight = 1;  // How often it is picked, next to the others: half as
-                        // often each time it has been.
-    std::string group;  // Where it belongs, if anywhere (see DungeonQuarter).
+    double weight = 1;       // How often it is picked, next to the others: half as
+                             // often each time it has been.
+    std::string group = {};  // Where it belongs, if anywhere (see DungeonQuarter).
 };
 // What is wrong with a plan, or nothing: its floor has to hang together
 // (by the four directions), be open at the middle, and reach each side of

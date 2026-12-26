@@ -102,7 +102,7 @@ So the wall of a crypt is calm, and few things are built into it, each of them a
 ## Dripstones
 
 A rock that stands free in a cave has grown there (`stone.GROWN`): cut low, it was a crate.
-Its shape tells [how the drops came](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC12557760/):
+Its shape tells how the drops came, [computed](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC12557760/) and [seen](https://nckri.org/caves/formations):
 
 | Drops | Shape |
 | --- | --- |
@@ -116,7 +116,7 @@ Its shape tells [how the drops came](https://www.ncbi.nlm.nih.gov/pmc/articles/P
 - Its tip is rounded in steps of two voxels: in steps of one it is a heap of crumbs.
 - It has the brown of the rock, paler toward the tip, where the stone is youngest.
   Pale all over it was salt, and brown all over it was lost before the floor.
-- Up to four stand on a cell, of unequal height.
+- Up to four stand on a cell, unequally high.
 - The tallest is as high as a statue and slim: it hides less than half of the tile behind.
 - The floor runs on under it: a mat of its own reads as a plinth.
 
