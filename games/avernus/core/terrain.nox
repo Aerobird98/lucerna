@@ -754,8 +754,9 @@ fun sting(game, actor, gas) {
 // under.
 fun soak(game, actor) {
   var tile = game.level->tile(actor.x, actor.y);
-  if watery(tile) { wash(game, actor); }
-  if tile == level.DEEP and not actor->swims() and not actor->floats() and (stats.held(actor) or actor->under("confused") or actor->under("weighted")) {
+  if not watery(tile) or actor->floats() { return; }
+  wash(game, actor);
+  if tile == level.DEEP and not actor->swims() and (stats.held(actor) or actor->under("confused") or actor->under("weighted")) {
     actor->hurt(game, chance.within(game.dice, rules.terrain.drown), texts.line("killer.drowning"));
     game->told(actor, "message.water.drown");
     game->happen("drowns", actor);

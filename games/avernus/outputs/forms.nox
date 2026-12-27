@@ -33,6 +33,9 @@ import voxel;
 //           bars
 //   bears   what lies on it or lives in it only to be seen: the name of each,
 //           and on how many of eleven cells, where there is any
+//   flows   it runs over where it does not go on: what moves there, a model of
+//           its own that is laid over it as it lies
+//   hangs   it hangs over what is there, and changes nothing of that
 //   low     what it is, cut low or trodden down, when something is on it that
 //           it would hide or run into, or it burns; `shuts`: only for someone, as what the
 //           bars of a cage shut away is lost
@@ -45,6 +48,9 @@ def WALLS = ["wall", "secretDoor", "torch", "claws"];
 def HERB = [on = "sward", ways = 4, grows = true];
 def SHED = [on = "sward", ways = 8];
 def LOOSE = [ways = 8];
+// Pools in steps, from the lowest: the water of one goes on where another is no
+// lower, and else runs over its rim.
+def BASINS = ["basin", "midbasin", "topbasin"];
 def DEEP = 44;  // How far down the ground of a chasm is: so high is the rock beside it.
 def TILES = [
   floor = [ground = true, built = true, runs = 6, many = 4, ways = 8, bears = [chip = 1]], chip = [built = true, ways = 8], stairs = [ground = true],
@@ -60,6 +66,9 @@ def TILES = [
   door = [kin = "wall", low = "lowdoor"], openDoor = [kin = "wall", low = "lowopenDoor"], locked = [kin = "wall", low = "lowlocked"], barricade = [faces = "way"],
   chasm = [ground = true, kin = "chasm", bears = [mist = 7], sunk = DEEP], cliff = [many = 4, sunk = DEEP], mist = [many = 3, ways = 4, sunk = 26], bridge = [kin = "chasm", on = "chasm", leads = true, ways = 8],
   water = [ground = true, many = 3, ways = 8, kin = "water", rises = -4, bears = [glint = 5]], deep = [ground = true, many = 3, ways = 8, kin = "water", rises = -8, bears = [weed = 9, glint = 6]], stones = [kin = "water", on = "deep", leads = true, many = 2, ways = 8],
+  basin = [ground = true, kin = "basin", joins = BASINS, many = 2, ways = 8, rises = -4, flows = "basinflow"], midbasin = [ground = true, kin = "basin", joins = BASINS[1:], many = 2, ways = 8, rises = 2, flows = "midbasinflow"], topbasin = [ground = true, kin = "basin", joins = BASINS[2:], many = 2, ways = 8, rises = 8, flows = "topbasinflow"],
+  basinflow = [many = 2, ways = 8], midbasinflow = [many = 2, ways = 8], topbasinflow = [many = 2, ways = 8],
+  glowworms = [hangs = true, many = 4, ways = 8],
   // (The shallows of these, laid over them: beside.nox.)
   shore = [many = 3, ways = 8], shorecorner = [many = 3, ways = 8], shelf = [many = 3, ways = 8], shelfcorner = [many = 3, ways = 8],
   puddle = [on = "floor", kin = "puddle", joins = ["puddle", "water", "deep", "stones"], ways = 8, bears = [drop = 3]], drop = [ways = 8],
@@ -192,18 +201,20 @@ fun lay(name, many, turns, x, y) {
 fun home(key, style) { return if about(key).built { "%(style or "halls")/%(key)" } else { key }; }
 // What the models of a tile are named on a cell: what runs on, by its kind there.
 fun named(key, x, y, style) { return "tiles/%(home(key, style))%(if about(key).runs == nil { "" } else { hue(x, y, about(key).runs) })"; }
-// How many bays there are for the walls of a style: each is two cells long and
-// another thing, built into a wall.
-def BAYS = [crypt = 4];
+// The bays in the walls of a style: how `many` there are, each two cells long
+// and another thing, how many places on the next one is, and whether there are
+// `columns` between.
+def BAYS = [crypt = [many = 4, every = 3, columns = true], cave = [many = 3, every = 7]];
 // The half of a bay that a wall of this `style` shows at a `side` toward the
-// eye, nil for one that has none: every third holds a thing, and the others a
-// column. The two walls of a room are one row, which turns at its corner, and
-// there all come by before one comes again.
+// eye, nil for a wall and no more. The two walls of a room are one row, which
+// turns at its corner, and there all come by before one comes again.
 fun bay(style, side, x, y) {
-  if BAYS[style] == nil { return nil; }
-  var place = (x \ 2 - y \ 2) % (3 * BAYS[style]);
+  var its = BAYS[style];
+  if its == nil { return nil; }
+  var place = (x \ 2 - y \ 2) % (its.every * its.many);
+  if place % its.every != 0 and not its.columns { return nil; }
   var half = if (if side == 0 { y } else { x }) % 2 == side { 1 } else { 2 };
-  return [model("tiles/%(style)/bay%(if place % 3 == 0 { place \ 3 + 1 } else { 0 })-%(half)"), side];
+  return [model("tiles/%(style)/bay%(if place % its.every == 0 { place \ its.every + 1 } else { 0 })-%(half)"), side];
 }
 
 // How a tile lies on a cell, by its key; `trap` is the kind of the trap found

@@ -76,11 +76,13 @@ fun testEveryBoltAndFlashHasALook() {
 }
 
 // What shines has the colour of its light in lights.nox, and nothing
-// else has one there: a tile, a kind of item and a breed with `light`
-// (a breed may shine in the plain colour), a condition that adds to it.
+// else has one there: a tile, a mark, a kind of item and a breed with
+// `light` (a breed may shine in the plain colour), a condition that adds
+// to it.
 fun testEveryLightHasAColour() {
   var tiles = for tile, kind in level.TILES { if kind.light != nil { kind.key } };
-  same("shining tile", tiles, lights.TILES);
+  var marks = for key, kind in level.DECOR { if kind.light != nil { key } };
+  same("shining tile", tiles .. marks, lights.TILES);
   var kinds = for key, kind in items.KINDS { if kind.light != nil { key } };
   same("shining kind", kinds, lights.ITEMS);
   for key, colour in lights.BREEDS { assert(monsters.BREEDS[key] != nil and monsters.BREEDS[key].light != nil, "lights.nox has a light for the breed '%(key)', which gives none"); }

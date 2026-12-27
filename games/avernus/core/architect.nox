@@ -151,6 +151,10 @@ def MARKS = [
   ("h") = [tile = level.CHAIR],
   ("%") = [tile = level.WEB],
   ("b") = [tile = level.FLOOR, decor = "bones"],
+  ("1") = [tile = level.WATER, decor = "basin"],
+  ("2") = [tile = level.WATER, decor = "midbasin"],
+  ("3") = [tile = level.WATER, decor = "topbasin"],
+  ("g") = [tile = level.DEEP, decor = "glowworms"],
   ("?") = [tile = level.FLOOR, cache = true]
 ];
 
@@ -222,8 +226,11 @@ fun draw(map, plans) {
       var meaning = MARKS[mark[2]];
       assert(meaning != nil, "the room \"" .. room.name .. "\" has a mark that architect.MARKS does not: " .. mark[2]);
       map->setTile(mark[0], mark[1], meaning.tile);
-      if level.TILES[meaning.tile].light != nil { map->shine(mark[0], mark[1], meaning.tile); }
-      if meaning.decor != nil { map.marks[map->index(mark[0], mark[1])] = meaning.decor; }
+      map->shine(mark[0], mark[1], level.TILES[meaning.tile]);
+      if meaning.decor != nil {
+        map.marks[map->index(mark[0], mark[1])] = meaning.decor;
+        map->shine(mark[0], mark[1], level.DECOR[meaning.decor]);
+      }
       if meaning.cache { map.caches->push([mark[0], mark[1]]); }
     }
   }
@@ -383,7 +390,7 @@ fun pour(map, dice, pool) {
     for cell in tiles->changed(map.tiles) {
       var tile = tiles->get(cell[0], cell[1]);
       map->setTile(cell[0], cell[1], tile);
-      if level.TILES[tile].light != nil { map->shine(cell[0], cell[1], tile); }
+      map->shine(cell[0], cell[1], level.TILES[tile]);
     }
     // (A room that is under water from wall to wall is none any more.)
     map.rooms = for room in map.rooms { if #map->floorOf(room) > 0 { room } };

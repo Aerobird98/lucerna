@@ -420,10 +420,8 @@ fun place(plan, site, feature, machine) {
         var kinds = for key, trap in terrain.TRAPS { if not trap.falls and (trap.depth == nil or map.depth >= trap.depth) { key } };
         map.traps[map->index(spot[0], spot[1])] = plan.dice->pick(kinds);
       }
-      if level.TILES[feature.tile].light != nil {
-        var from = if #spot == 4 { [spot[2], spot[3]] } else { spot };
-        map->shine(from[0], from[1], feature.tile);
-      }
+      var from = if #spot == 4 { [spot[2], spot[3]] } else { spot };
+      map->shine(from[0], from[1], level.TILES[feature.tile]);
     }
     if feature.item == nil and feature.key == nil { continue; }
     var item = if feature.key != nil {

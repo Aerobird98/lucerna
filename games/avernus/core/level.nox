@@ -194,7 +194,13 @@ def DECOR = [
   // Of a big beast (machines.nox).
   claws = [key = "claws", on = [WALL]],
   bed = [key = "bed", on = [FLOOR]],
-  skull = [key = "skull", on = [STATUE]]
+  skull = [key = "skull", on = [STATUE]],
+  // Pools behind rims of the stone that water lays down, by the step they lie
+  // on, from the lowest; and what hangs over a lake and shines.
+  basin = [key = "basin", on = [WATER]],
+  midbasin = [key = "midbasin", on = [WATER]],
+  topbasin = [key = "topbasin", on = [WATER]],
+  glowworms = [key = "glowworms", on = [DEEP], light = 3]
 ];
 texts.dress(DECOR, "decor");
 
@@ -421,8 +427,11 @@ class Level {
     return best;
   }
 
-  // The light of a tile that shines, from a cell.
-  fun shine(self, x, y, tile) { self.lights->push([x, y, TILES[tile].light, lights.TILES[TILES[tile].key]]); }
+  // The light of a tile or a mark (an entry of TILES or DECOR), if it shines,
+  // from a cell.
+  fun shine(self, x, y, what) {
+    if what.light != nil { self.lights->push([x, y, what.light, lights.TILES[what.key]]); }
+  }
 
   fun setTile(self, x, y, tile) {
     var was = self.tiles->get(x, y);

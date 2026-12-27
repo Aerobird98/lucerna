@@ -18,6 +18,7 @@ import numpy as np
 import air
 import bays
 import effects
+import grotto
 import hero
 import items
 import lairs
@@ -212,6 +213,14 @@ def parted(open_, more, else_):
     return {side: more if side in open_ else else_ for side in SIDES}
 
 
+# What there is in the walls of a style, two cells wide and so in halves: in a crypt the first is a column, which stands before the wall between
+# the others, and in a cave there is rock between them.
+BAYS = {
+    "crypt": (bays.column, *bays.BAYS),
+    "cave": (*(lambda fall=fall: grotto.flowstone(fall) for fall in grotto.FALLS), grotto.glitter),
+}
+
+
 def house(add, style):
     """What is built otherwise in every style a part of a level can have."""
     put = lambda name, build, seed=0, sides=None, damp=0.0: add(
@@ -220,9 +229,9 @@ def house(add, style):
     put("chip", tiles.TILES["chip"])
     for hue, i in np.ndindex(len(PAVING[style]), 4):
         put("floor%d-%d" % (hue + 1, i + 1), lambda s, h=hue: tiles.floor(s, hue=h), SEEDS[i])
-    if style == "crypt":  # what is built into its walls, in halves
-        for (k, build), half in itertools.product(enumerate((bays.column, *bays.BAYS)), range(2)):
-            put("bay%d-%d" % (k, half + 1), bays.laid(build, half), 0, parted("+x", "floor", "wall"))
+    for (k, build), half in itertools.product(enumerate(BAYS.get(style, ()), style != "crypt"), range(2)):
+        named, ticks = "tiles/%s/bay%d-%d" % (style, k, half + 1), ROUND if build is grotto.glitter else 1
+        add(named, ticks, lambda t, b=bays.laid(build, half): built(b, 0, parted("+x", "floor", "wall"), 0.0, style))
     for name, (many, open_) in FORMS.items():
         at = parted(open_, "floor", "wall")
         for i, seed in enumerate(SEEDS[:many]):
@@ -293,6 +302,15 @@ def ground(add):
     for hue, i in np.ndindex(len(PAVING["cave"]), 2):
         add("tiles/bed%d-%d" % (hue + 1, i + 1), 1, lambda t, s=SEEDS[i], h=hue: built(lambda s: lairs.bed(s, h), s))
     add("tiles/skull", 1, lambda t: built(tiles.seated(lairs.skull)))
+    for step, name in enumerate(grotto.BASINS):
+        for (form, (_, open_)), i in itertools.product(FORMS.items(), range(2)):
+            at = parted(open_, "more", "floor")
+            for part, ticks in (("", 1), ("flow", ROUND * (form != "all"))):
+                named = "tiles/%s%s%s%d" % (name, part, "-" + form if open_ else "", i + 1)
+                ticks and add(named, ticks, lambda t, s=SEEDS[i], a=(step, bool(part)), at=at: built(lambda s: grotto.basin(s, *a), s, at))
+        add("tiles/%scorner-two1" % name, 1, lambda t, up=step: built(lambda s: grotto.cusp(s, up)))
+    for i in range(4):
+        add("tiles/glowworms%d" % (i + 1), ROUND, lambda t, s=i: built(grotto.glowworms, s))
     above = ("floor", "chip", *IN_WALLS, "water", "deep", "sward", "grass", "lowgrass", "flowers", "bridge", "stones")
     for name, build in tiles.TILES.items():
         if name in above:
