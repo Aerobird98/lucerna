@@ -236,7 +236,8 @@ def house(add, style):
         if many and open_:
             put("dampwall-%s1" % name, tiles.wall, 5, at, 0.9)
         put("lowwall-%s1" % name, tiles.low_wall, 0, at)
-    put("nook", tiles.wall, 0, {**all_round("wall"), "+x+y": "floor"})
+    for name, build in (("nook", tiles.wall), ("lownook", tiles.low_wall)):
+        put(name, build, 0, {**all_round("wall"), "+x+y": "floor"})
     for name, low in (("claws", False), ("lowclaws", True)):
         put(name + "-one1", lambda s, low=low: lairs.claws(s, low), 0, parted("+x", "floor", "wall"))
     for (name, (many, open_)), low in itertools.product(FORMS.items() if style == "cave" else (), (False, True)):

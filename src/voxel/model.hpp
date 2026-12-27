@@ -67,13 +67,20 @@ class Model {
     // A pane of dark glass over all of a cell, a voxel high.
     static Model pane();
 
+    // Only some quarters of it, a bit for each: the lowest for the one toward x
+    // and y, the next ones on from x to y.
+    Model part(unsigned quarters) const;
+
     // The frame that shows at a tick, counted from any time.
     int frameAt(long tick) const;
     // How many ticks go by until all begins again.
     int round() const { return round_; }
     bool moves() const { return starts_.size() > 1; }
 
+    // The voxels of a frame, and which of them are of the part that it is: a part
+    // is as solid as it is in the whole.
     const std::vector<Voxel> &voxels(int frame) const { return frames_[static_cast<std::size_t>(frame)]; }
+    bool holds(const Voxel &voxel) const;
     const Paint &paint(std::uint8_t color) const { return palette_[color]; }
 
    private:
@@ -81,6 +88,7 @@ class Model {
     std::vector<int> starts_;  // From which tick of the round each entry of order_ shows,
     std::vector<int> order_;   // and which frame that is.
     int round_ = 1;
+    unsigned quarters_ = 15;
     std::vector<Paint> palette_ = std::vector<Paint>(256);
 };
 

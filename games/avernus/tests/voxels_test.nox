@@ -198,6 +198,18 @@ fun testWhatIsHeldIsSeenAndHidesNoFace() {
   }
 }
 
+// A corner of a model lies between the two sides it is between, however that is
+// turned.
+fun testACornerStaysBetweenItsSides() {
+  for turn in range(8) {
+    for corner in range(4) {
+      var own = forms.cornerAt(corner, turn);
+      var sides = [forms.sideOf(own, turn), forms.sideOf((own + 1) % 4, turn)];
+      assert(corner in sides and (corner + 1) % 4 in sides, "the corner %(corner), turned by %(turn)");
+    }
+  }
+}
+
 // Whatever the hero can wear or hold is seen on it, in all it does.
 fun testAllGearHasAModel() {
   for what in ["idle", "move", "strike", "shoot", "fall"] {

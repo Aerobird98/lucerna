@@ -27,7 +27,7 @@ Pads and reeds are met only in the styles that have light for them (`only`).
 - tables, barrels, puddles, turf, burnt ground and stepping stones go on into their like, and chairs side by side are a bench (`joins`, `leads`);
 - a chair alone looks at the table beside it, a chest and a statue at the open ground (`faces`);
 - water with nothing deep near it is a puddle, with the floor to be seen through it;
-- a wall shows its faces where the ground beside it is open, and in a corner they go on until they meet (`nook`);
+- a wall shows its faces where the ground beside it is open, and where that touches only its corner they go on around it (`nook`);
 - what is built into a wall of a crypt takes two of its cells, and before the wall between stand columns (`bay`);
 - it is built in the style of the ground behind it, or else of that before it (`style`);
 - a sill lies where the floors of two styles meet (`bounds`);

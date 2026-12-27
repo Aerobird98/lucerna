@@ -1573,6 +1573,48 @@ static void testVoxels(const fs::path &folder) {
         std::vector<std::uint32_t> back = drawn((4 - turn) % 4);
         CHECK(mirrors(image, back) && mirrors(back, image) && !mirrors(image, image));
     }
+    {
+        // Some quarters of a model and the rest of it look as all of it does, turned
+        // any way, and what lies before it is as much in shade: they are as solid,
+        // though its file holds its faces alone.
+        auto box = [&](std::uint32_t high) {
+            std::vector<std::uint32_t> faces;
+            for (std::uint32_t z = 0; z < high; z++) {
+                for (std::uint32_t y = 2; y < 30; y++) {
+                    for (std::uint32_t x = 4; x < 32; x++) {
+                        if (x == 4 || x == 31 || y == 2 || y == 29 || z == 0 || z == high - 1) faces.push_back(x | y << 8 | z << 16);
+                    }
+                }
+            }
+            return Model::read(file(kCellVoxels, faces, 1), error).value_or(Model::pane());
+        };
+        const Model wall = box(40);
+        Scene parted = scene;
+        parted.models = {box(12), wall, wall.part(1), wall.part(6), wall.part(14).part(8)};
+        Painter other;
+        auto made = [&](const std::vector<int> &parts, int turn) {
+            parted.things = {{0, 3, 3, -12, 0, 0, Look::kLit, -1}, {0, 2, 4, -12, 0, 0, Look::kLit, -1}};
+            for (int part : parts) parted.things.push_back({part, 2, 3, -12, turn, 0, Look::kLit, -1});
+            parted.changes++;
+            other.paint(parted, 160, 80, 1, 0);
+            return other.picture().pixels();
+        };
+        for (int turn = 0; turn < 8; turn++) CHECK(made({1}, turn) == made({2, 3, 4}, turn) && made({1}, turn) != made({2, 3}, turn));
+        // And each is seen where it is.
+        parted.things = {{2, 2, 3, -12}, {3, 2, 3, -12}, {4, 2, 3, -12}};
+        std::map<int, int> shows;
+        for (int cell = 0; cell < 200; cell++) {
+            for (int which : parted.seen(cell % 20, cell / 20)) shows[which]++;
+        }
+        CHECK(shows.size() == 3);
+        // What is turned is painted again, whichever of its frames shows.
+        parted.models = {Model::read(file(kCellVoxels, {0, 9, 31, 31 << 8, 31 | 31 << 8}, 5), error).value_or(Model::pane())};
+        for (int frame : {4, 0}) {
+            parted.things = {{0, 2, 3, -12, frame == 0 ? 1 : 0, 0, Look::kFelt, frame}};
+            parted.changes++;
+            CHECK(other.paint(parted, 160, 80, 1, 0));
+        }
+    }
     // What stands on the ground stands out: the edge of its top is lit, and a
     // dark film is around it that hides none of it.
     scene.things = {{0, 2, 3, 0, 0, 0, Look::kLit, -1}};

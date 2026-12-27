@@ -41,6 +41,13 @@ voxel.stain(cube, 7, 5, 7);
 fails(fun() { voxel.stain(cube + 1, 7, 5); });
 fails(fun() { voxel.ticks(cube + 1); });
 fails(fun() { voxel.put(cube + 1, 0, 0); });
+// Some quarters of a model are one of their own, the same each time.
+var part = voxel.part(cube, [0, 2]);
+assert(part != cube and voxel.part(cube, [2, 0]) == part and voxel.part(cube, [1]) != part);
+assert(voxel.ticks(part) == voxel.ticks(cube));
+fails(fun() { voxel.part(cube, [4]); });
+fails(fun() { voxel.part(cube, 0); });
+fails(fun() { voxel.part(1 << 20, [0]); });
 fails(fun() { voxel.put(cube, 0, 0, 0, 0, "bright"); });
 fails(fun() { voxel.put(cube, 1 / 0, 0); });
 fails(fun() { voxel.light([red = 1]); });

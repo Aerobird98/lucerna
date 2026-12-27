@@ -5,6 +5,11 @@ A version is the one in `project()` of `CMakeLists.txt`; what its three numbers 
 Every commit that changes the version adds its entry here.
 What changed in Avernus after 0.199.0 is in [its own changelog](games/avernus/CHANGELOG.md); up to 0.199.0 it is here.
 
+## 0.240.0 (2026-12-27)
+
+- `voxel.part` gives a model that is only some quarters of another, as solid as it is in the whole.
+- In the voxel view what turned as its frame changed could keep its old picture, and is now painted anew.
+
 ## 0.239.0 (2026-12-27)
 
 - In the voxel view sight ends softly: lit ground goes over into how it is remembered toward a cell that is only a memory.

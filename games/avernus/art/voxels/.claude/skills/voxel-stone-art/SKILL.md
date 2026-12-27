@@ -56,7 +56,8 @@ The eye knows a style by the form of its stone, and only then by its colour:
 - A wall runs on past a door as if there were none: its foot, its cap and its beds.
   The arch comes out of it to where the door hangs, near the brink.
 - A wall is full at the back, also over a door: what is cut there shows on its top as a dent.
-- A wall that open ground touches only at a corner is a nook: the faces beside it go on into it until they meet.
+- Where open ground touches a wall only at a corner, that quarter of it is a nook's, high or cut low.
+  The faces beside it, and the pale rim over them, go on into it until they meet.
 
 ## Depth
 

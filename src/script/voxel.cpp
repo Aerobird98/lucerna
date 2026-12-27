@@ -81,6 +81,28 @@ struct Script::Voxel {
         return 1;
     }
 
+    // voxel.part(model, corners): the number of a model that is only some
+    // quarters of another, the same whenever it is asked for: those at these
+    // corners of the cell, 0 toward x and y, the next ones on from x to y.
+    static int part(NoxVM *vm, int) {
+        Script &script = of(vm);
+        const int model = modelArg(vm, script.scene_);
+        if (nox_has_error(vm)) return 0;
+        unsigned quarters = 0;
+        const bool fine = nox_is_list(vm, 2) && readList(vm, 2, [&](int i, int) {
+            int corner = 0;
+            if (!numberItem(vm, 2, i, corner) || corner < 0 || corner > 3) return false;
+            quarters |= 1U << corner;
+            return true;
+        });
+        if (!fine) return nox_error_kind(vm, "argument", "argument 2 must be a list of corners, from 0 to 3");
+        std::vector<Model> &models = script.scene_.models;
+        const auto [known, missing] = script.models_.try_emplace(std::to_string(model) + "/" + std::to_string(quarters), static_cast<int>(models.size()));
+        if (missing) models.push_back(models[static_cast<std::size_t>(model)].part(quarters));
+        nox_push_number(vm, known->second);
+        return 1;
+    }
+
     // voxel.ticks(model): how many ticks the round of a model has, 1 for one
     // that does not move.
     static int ticks(NoxVM *vm, int) {
@@ -344,6 +366,7 @@ struct Script::Voxel {
 
 const NoxFunction Script::kVoxel[] = {
     {"model", Voxel::model, 1, 1},
+    {"part", Voxel::part, 2, 2},
     {"ticks", Voxel::ticks, 1, 1},
     {"clear", Voxel::clear, 0, 1},
     {"count", Voxel::count, 0, 0},
