@@ -57,7 +57,8 @@ What belongs together shares a build, and one feature of it changes.
 
 - A creature has the first letter of its English name, a capital if it is big.
 - If that is taken or too alike, take the letter that looks like the creature: a bat is a v, for its wings.
-- Pairs this font draws alike: b h, c o, e o, g s, g y, B D O R, G B O S, H N K R.
+- Pairs this font draws alike: b h, c o, e o, g s, g y.
+- And of its capitals: B D O R, G B O S, H N K R.
 - Kinds of one people share a letter.
   If they fight in different ways, a mark on the letter tells them apart as well as the colour.
 

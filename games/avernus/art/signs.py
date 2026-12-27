@@ -1,14 +1,10 @@
-# Looks over the signs of the tile view: what each thing of
-# outputs/looks.nox is drawn with on the sheet, large and as in the game,
-# which of them are too alike, and how new drawings stand beside them.
+# Looks over the signs of the tile view (outputs/looks.nox): large and as in
+# the game, which are too alike, and new drawings beside today's.
 #
 #   python3 games/avernus/art/signs.py sheet OUT.png [TRIAL.json]
 #   python3 games/avernus/art/signs.py near [TRIAL.json]
 #   python3 games/avernus/art/signs.py trial TRIAL.json OUT.png
 #
-# A trial is the drawings of signs not in the game, by the name of the
-# thing: {"trap": {"A": ["..#..", ...]}}, each 8 rows of 8 characters.
-# `sheet` and `near` take the first drawing of each in place of today's.
 # How a sign is drawn, and why so, is in the skill beside this file.
 import itertools
 import json
@@ -70,6 +66,9 @@ def signs():
             found.append(("icon", key, drawn(sign), "white", None))
     return found
 
+# A trial is the drawings of signs not in the game, by the name of the
+# thing: {"trap": {"A": ["..#..", ...]}}, each 8 rows of 8 characters.
+#
 # With the first drawing of each thing in a trial in place of today's. (Two
 # things of one name are told apart by their group, as "item torch" is; and
 # "trap" is the sign of all the traps but the trapdoor.)
