@@ -19,7 +19,8 @@ import outputs.settings;
 import outputs.wounds;
 
 def UNDER = -12;  // A tile's model reaches this deep under the ground.
-def LIFT = 8;     // How many voxels one who floats is above the ground.
+def LIFT = 8;     // How many voxels one who floats is above the ground,
+def LEANS = 14;   // and one in a wall is out of it.
 def RUNS = 2;     // How many cells the water of a style runs into the next one's.
 
 var made = [nil];  // What the level was last laid of (see draw),
@@ -103,6 +104,11 @@ fun thing(world, one) {
   if dies != nil { rise -= dies[1]; }
   var hero = eye.home(world);
   var side = if one.hunts { forms.toward(hero.x - one.x, hero.y - one.y) } else { poses.facing(one) };
+  var out = beside.leans(world, one, side);
+  if out != nil {
+    side = out;
+    for i in range(2) { at[i] += forms.SIDES[side][i] * LEANS / SPAN; }
+  }
   var turn = forms.turned(side);
   var form = if dies == nil { poses.posed(one) } else { [forms.figureOf(one, "fall"), dies[0], "fall"] };
   // (One that cannot move does not breathe either.)

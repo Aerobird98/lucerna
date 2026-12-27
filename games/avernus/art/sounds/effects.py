@@ -17,8 +17,9 @@ EFFECTS = {
     "splash": [voice(noise, "A9*2@10 E9*2@12 A8*5@9>0"), voice(HOLLOW, "-*5 E5~A5*4@10>3 -*1 A5~D6*3@7>0")],
     # A foot goes into the mud, and the mud lets go of it.
     "squelch": [voice(noise, "E9*2@11 A8*3@11>4 -*2 A8*2@7 A9*3@9>0"), voice(HOLLOW, "D5~A4*4@7>3 -*3 A4~G5*4@7>0")],
-    # Something moves in the grass, and a snake in it warns.
+    # Something moves in the grass, many legs scrape in the rock, and a snake warns.
     "rustle": [voice(noise, "A8*2@7>3 -*2 C9*3@11>3 -*1 A8*2@8>3 -*2 C9*5@10>0")],
+    "scratch": [voice(noise, "E9*2@12>5 A8*1@6 -*1 D9*2@11>5 A8*1@6 -*1 E9*2@10>4 G8*2@6 -*1 A8*4@8>0")],
     "hiss": [voice(noise, "A8*3@3>8 D9*8@9>12 C9*3@12>9 D9*17@12>0")],
     # What flies.
     "throw": [voice(noise, "A8*2@4 C9*2@6 A9*2@8 E9*7@6>0")],

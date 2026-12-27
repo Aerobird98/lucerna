@@ -91,7 +91,7 @@ def SHUNNED = rules.levels.shunned;
 // The Type Object pattern and the Flyweight pattern: the grid holds a tile's number,
 // this table everything it is.
 def TILES = [
-  (WALL) = [key = "wall", solid = true, blocked = true],
+  (WALL) = [key = "wall", solid = true, blocked = true, stirs = "scratches"],
   (FLOOR) = [key = "floor", run = true],
   (DOOR) = [key = "door", opens = OPEN_DOOR],
   (OPEN_DOOR) = [key = "openDoor", run = true],
@@ -190,14 +190,15 @@ fun podOf(tile) { return if tile != nil and TILES[tile].herb != nil and TILES[ti
 
 // What is there only to be seen (Level.marks): the tiles it is `on`, and shows
 // in place of. It lies on bare floor, or is what a rock has become that stands
-// free (a secret door looks like one). No rule asks about it. A new one is a
-// line here, its name in texts.nox and its look in looks.nox.
+// free (a secret door looks like one). No rule asks about it, but whether such
+// a rock is `thin`: too thin for one that goes through rock. A new one is a line
+// here, its name in texts.nox and its look in looks.nox.
 def DECOR = [
   scorch = [key = "scorch", on = [FLOOR]],
   bones = [key = "bones", on = [FLOOR]],
   rubble = [key = "rubble", on = [FLOOR]],
-  dripstone = [key = "dripstone", on = [WALL, SECRET_DOOR]],
-  boulder = [key = "boulder", on = [WALL, SECRET_DOOR]],
+  dripstone = [key = "dripstone", on = [WALL, SECRET_DOOR], thin = true],
+  boulder = [key = "boulder", on = [WALL, SECRET_DOOR], thin = true],
   torchstone = [key = "torchstone", on = [TORCH]],
   // Of a big beast (machines.nox).
   claws = [key = "claws", on = [WALL]],
@@ -291,7 +292,7 @@ fun opaque(tile) { return solid(tile) or tile == DOOR; }
 // Tiles no one walks on.
 fun blocked(tile) { return tile != nil and TILES[tile].blocked == true; }
 // Whether a tile takes one that goes this way (Actor.way).
-fun takes(tile, way) { return not blocked(tile) or (way == "swim" and tile == DEEP) or (way == "float" and hollow(tile)); }
+fun takes(tile, way) { return not blocked(tile) or (way == "swim" and tile == DEEP) or (way == "float" and hollow(tile)) or (way == "bore" and tile == WALL); }
 // What keeps a breed from a tile however it goes, the key of a text, or
 // nil: one that `lives` in a tile keeps to it, and one that a shut door bars has
 // nothing to open it with.
@@ -481,8 +482,10 @@ class Level {
   // Whether an actor may be on a cell, by the way it goes (see takes).
   fun open(self, x, y, way) {
     var tile = self->tile(x, y);
-    return tile != nil and takes(tile, way);
+    return tile != nil and takes(tile, way) and not (way == "bore" and self->thin(x, y));
   }
+  // Whether a rock stands on a cell that no one goes through.
+  fun thin(self, x, y) { return self->mark(x, y) != nil and self->mark(x, y).thin == true; }
 
   // Whether no corner is in the way from a cell to one beside it: aslant, a
   // step, a blow or a hand goes only where both cells beside the way are
@@ -526,20 +529,26 @@ class Level {
   // What a step costs an actor, by the way it goes (Actor.way): there is none
   // to where its breed keeps from (see keeps).
   fun costOf(self, actor) {
-    if actor.breed.lives != nil { return self->only(actor.breed.lives); }
     var way = actor->way();
-    var cost = if way == "float" { self.flown } else if way == "swim" { self.swum } else { self.cost };
+    var cost = if actor.breed.lives != nil { self->only(actor.breed.lives) } else if way == "float" { self.flown } else if way == "swim" { self.swum } else { self.cost };
     if actor.breed.barred { cost = self->doorless(cost); }
     return if self->stays(actor) { self->homely(cost, actor.breed) } else { cost };
   }
   // The same after someone: one that keeps to a tile goes as if it left it too,
   // and so lurks where the way over other ground leads on.
-  fun costAfter(self, actor) { return if actor.breed.lives != nil { self.swum } else { self->costOf(actor) }; }
+  fun costAfter(self, actor) {
+    return if actor.breed.lives == nil { self->costOf(actor) } else { self->lived(self.swum->copy(), actor.breed.lives) };
+  }
   // What it costs one that keeps to a tile: nothing else is open to it.
-  fun only(self, tile) {
-    var own = rl.field(self.width, self.height);
-    own->fill(1, self.tiles, tile);
-    return own;
+  fun only(self, tile) { return self->lived(rl.field(self.width, self.height), tile); }
+  // A cost with a way through a tile that is lived in, but for thin rocks.
+  fun lived(self, cost, tile) {
+    cost->fill(1, self.tiles, tile);
+    for i, _ in self.marks {
+      var at = self->cell(i);
+      if self->thin(at[0], at[1]) { cost->set(at[0], at[1], 0); }
+    }
+    return cost;
   }
   // A cost with no way through a shut door: a copy.
   fun doorless(self, cost) {

@@ -111,6 +111,17 @@ fun testFurnitureGoesOn() {
   assert(beside.rise(place, [kind = "hero"], 6, 1) == forms.rise("chair"));
 }
 
+// Whoever is in a wall leans out of it where the ground is open, on the side it
+// looks to if it can; in a doorway, on the ground or deep in the rock no one does.
+fun testWhoIsInAWallLeansOut() {
+  var place = drawn(["#####", "#####", "##.##", "#...#", "##+##"]);
+  var leans = fun(x, y, side) { return beside.leans(place, [x = x, y = y], side); };
+  for side in range(4) {
+    assert(leans(2, 1, side) == 1 and leans(1, 2, side) == (if side == 1 { 1 } else { 0 }), "to %(side): %(leans(2, 1, side)), %(leans(1, 2, side))");
+    assert(leans(2, 4, side) == nil and leans(2, 3, side) == nil and leans(2, 0, side) == nil, "to %(side): it is in no wall, or nowhere near the open");
+  }
+}
+
 // Whoever swims is in the water to the neck, or to its back if it is flat, and
 // only wades where it is shallow. A thing floats, and who lives in deep water is
 // as it was made.

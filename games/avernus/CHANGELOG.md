@@ -4,6 +4,16 @@ What changed in Avernus in each version of Lucerna, newest first.
 The game has the engine's version ([CONTRIBUTING.md](../../CONTRIBUTING.md#version-numbers)).
 What changed up to 0.199.0 is in [Lucerna's changelog](../../CHANGELOG.md).
 
+## 0.238.0 (2026-12-27)
+
+- A cave spider sits in its cobwebs from depth 4 on and is no one's enemy, but feels whoever tears one, hero or monster, and comes for them.
+- Its venom works for as long as the viper's, and once it is hurt it runs back through its webs.
+- A giant centipede lives in the rock of caves from depth 5 on, unseen and out of reach, and comes out to bite and weaken whoever stands by the wall.
+- Boars, marsh trolls and spiders go through cobwebs without tearing them.
+- In voxels whoever is in a wall leans out of it.
+- The log tells when someone in sight goes under the water, into the grass or into the rock, where it was silent.
+- What a creature is told by no longer says what its moves tell right after it: a viper's venom was told of twice.
+
 ## 0.237.0 (2026-12-27)
 
 - A goblin cook lives in halls from the first level on: it howls for help, throws its knives and runs once it is hurt.

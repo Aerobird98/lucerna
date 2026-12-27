@@ -168,9 +168,9 @@ class Actor is turn.Actor {
   // Whether it is off the floor: over a chasm and deep water it goes as
   // over the floor, and springs nothing that lies in wait there.
   fun floats(self) { return self->under("floating"); }
-  // How it goes, for the ways and paths (Level.open, Level.costOf):
-  // "float", "swim" or "walk".
-  fun way(self) { return if self->floats() { "float" } else if self->swims() { "swim" } else { "walk" }; }
+  // How it goes, for the ways and paths (Level.open, Level.costOf): "float",
+  // "swim" or "walk", or as its breed has it (`way`): "bore", through rock.
+  fun way(self) { return self.breed.way or if self->floats() { "float" } else if self->swims() { "swim" } else { "walk" }; }
   // How many turns a condition has left on it: 0 if none, math.inf if
   // it has it for good.
   fun left(self, key) {

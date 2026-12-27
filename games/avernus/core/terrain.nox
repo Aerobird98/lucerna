@@ -305,22 +305,26 @@ def CASKS = [
 // carries lightning.
 fun watery(tile) { return tile == level.WATER or tile == level.DEEP; }
 
+// Whoever has its home in a tile (`lives` or `haunts` of monsters.BREEDS) feels
+// what comes to that from afar, and goes for whoever it is of.
+fun felt(game, actor, tile) {
+  for monster in game.monsters {
+    var home = monster.breed.lives or (if monster.breed.haunts != nil { monster.breed.haunts.tile } else { nil });
+    if home == tile and monster->alive() and rl.steps(actor.x, actor.y, monster.x, monster.y) <= rules.terrain.scent { monster->spot(game, actor); }
+  }
+}
+
 // Blood: one of flesh wounded by another's blow stains the floor it
 // stands on (Level.stain), and one badly hurt (rules.terrain.blood.at)
 // goes on bleeding at every step: a trail. The hero's own, while fresh,
 // tells a monster that comes upon it that the hero is about
 // (Monster.nextAction); a monster's shows the hero which way it ran.
-// Water keeps none, but it and any other ground carry the hero's at once to
-// those that keep to it, as far as rules.terrain.scent.
+// Water keeps none, but carries the hero's at once to those that live in it.
 fun shed(game, actor) {
   if not actor.breed.flesh { return; }
   game.level->stain(actor.x, actor.y, actor->heroic(), game.rounds);
   if not actor->heroic() { return; }
-  var tile = game.level->tile(actor.x, actor.y);
-  var into = if watery(tile) { level.DEEP } else { tile };
-  for monster in game->foes() {
-    if monster.breed.lives == into and rl.steps(actor.x, actor.y, monster.x, monster.y) <= rules.terrain.scent { monster->spot(game, actor); }
-  }
+  if watery(game.level->tile(actor.x, actor.y)) { felt(game, actor, level.DEEP); }
 }
 fun bleed(game, actor) { if actor->alive() and actor.hp * rules.terrain.blood.at <= actor.maxHp { shed(game, actor); } }
 // A wound that someone gave leaves blood where it was taken: what every
@@ -453,12 +457,13 @@ fun grow(game) {
 }
 
 // Cobwebs tear when someone walks into them, and hold whoever did for a while.
+// (Those that wade walk through.)
 fun tear(game, actor) {
-  if game.level->tile(actor.x, actor.y) != level.WEB { return; }
+  if game.level->tile(actor.x, actor.y) != level.WEB or actor.breed.wades { return; }
   game.level->setTile(actor.x, actor.y, level.FLOOR);
-  if actor.breed.wades { return; }
   game->afflict(actor, "caught", rules.turns.web);
   game->told(actor, "message.web");
+  felt(game, actor, level.WEB);
 }
 
 // Whoever steps on a trap springs it, the hero and monsters alike; the

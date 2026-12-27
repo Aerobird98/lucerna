@@ -6,6 +6,7 @@ import bat
 import bear
 import blobs
 import boar
+import centipede
 import cook
 import crayfish
 import crows
@@ -17,6 +18,7 @@ import hero
 import jackal
 import rat
 import shade
+import spider
 import troll
 import viper
 
@@ -55,6 +57,8 @@ BREEDS = {
     "crayfish": (crayfish.crayfish, crayfish.IDLE, crayfish.WALK, crayfish.GRIP, dict(fall=crayfish.FALL, asleep=crayfish.ASLEEP)),
     "viper": (viper.viper, viper.IDLE, viper.MOVE, viper.STRIKE, dict(fall=viper.FALL, asleep=viper.ASLEEP)),
     "crows": (crows.crows, crows.IDLE, crows.FLY, crows.FLY, dict(fall=crows.FALL, asleep=crows.ASLEEP)),
+    "spider": (spider.spider, spider.IDLE, spider.MOVE, spider.STRIKE, dict(fall=spider.FALL, asleep=spider.ASLEEP)),
+    "centipede": (centipede.centipede, centipede.IDLE, centipede.MOVE, centipede.STRIKE, dict(fall=centipede.FALL, asleep=centipede.ASLEEP)),
     "fireelemental": (blobs.fire, blobs.FIRE_IDLE, blobs.FIRE_MOVE, blobs.FIRE_LASH),
     "acidmound": (blobs.acid, blobs.ACID_IDLE, blobs.ACID_MOVE, blobs.ACID_SLAM),
     "eel": swimmer(),

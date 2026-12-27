@@ -18,8 +18,9 @@ fun faults(game) {
   if not hero->alive() and not game.over { found->push("the hero is dead and the game goes on"); }
   // Everyone alive stands on the level, where it may be: deep water takes
   // anyone (the hero wades in, others are hurled there, and all swim or
-  // drown), a chasm only one that floats, and a door with someone in it is
-  // open; and no two on one cell (one under the water is not in the way).
+  // drown), a chasm only one that floats, rock only one that lives there, and a
+  // door with someone in it is open; and no two on one cell (one under the water
+  // is not in the way).
   var at = [=];
   var actors = [hero] .. game.monsters;
   for actor in actors {
@@ -30,7 +31,7 @@ fun faults(game) {
       continue;
     }
     var tile = map->tile(actor.x, actor.y);
-    if level.TILES[tile].opens != nil or (not map->passable(actor.x, actor.y) and tile != level.DEEP and not (tile == level.CHASM and actor->floats())) {
+    if level.TILES[tile].opens != nil or (not map->open(actor.x, actor.y, actor->way()) and tile != level.DEEP) {
       found->push("%(placed(actor)) stands where it cannot be (%(level.TILES[tile].key))");
     }
     if actor.submerged { continue; }

@@ -150,6 +150,14 @@ fun rise(world, one, x, y) {
   return if key == nil { 0 } else { forms.rise(beneath(world, key, x, y, on(x, y) or forms.size(one))) };
 }
 
+// The side at which whoever is in a wall leans out of it: that it looks to, or
+// else one where the ground is open. nil for one that is in no wall.
+fun leans(world, one, side) {
+  if not (known(world, one.x, one.y) in forms.WALLS) { return nil; }
+  for at in [side, 0, 1, 2, 3] { if open(world, one.x + forms.SIDES[at][0], one.y + forms.SIDES[at][1]) { return at; } }
+  return nil;
+}
+
 // How what shuts a way is turned, in the wall it is of: with its front, which
 // the model has toward y, to the eye.
 fun across(world, x, y) { return if open(world, x - 1, y) or open(world, x + 1, y) { 3 } else { 0 }; }
@@ -318,4 +326,4 @@ fun lies(world, x, y) {
   return piles[place];
 }
 
-return [begin = begin, lies = lies, rise = rise, known = known];
+return [begin = begin, lies = lies, rise = rise, known = known, leans = leans];
