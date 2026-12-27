@@ -5,7 +5,7 @@ and pale at the tips of the hair. It walks on all fours, rears to strike and to 
 
 import math
 
-from kit import ROUND, Body, colour, dull, h, standing, trim
+from kit import ROUND, Body, colour, h, slept, standing, trim
 
 DARK, LIGHT = 0.35, 1.3  # the coat along the back, and under the belly
 LEG, FOOT, FACE = 0.5, 0.15, 0.95
@@ -214,8 +214,7 @@ def asleep(breath):
                 )
     paw(b, 20, list(range(24, 28)), 1, 8)
     head(b, 18, 3, shut=True, dy=7)
-    b.rgb[b.occ] = dull(b.rgb[b.occ].astype(float))
-    return trim(b)
+    return trim(slept(b))
 
 
 def bear(pose):

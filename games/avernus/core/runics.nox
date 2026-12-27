@@ -95,12 +95,9 @@ fun hit(game, attacker, target, with = nil) {
   }
 }
 
-// The enemies next to an actor: the monsters for the hero, the hero for a
-// monster.
+// The enemies next to an actor.
 fun enemiesNear(game, actor) {
-  var near = fun(other) { return other->alive() and rl.steps(actor.x, actor.y, other.x, other.y) <= 1; };
-  if actor->heroic() { return for monster in game->foes() { if near(monster) { monster } }; }
-  return for hero in game.heroes { if near(hero) { hero } };
+  return for other in game.heroes .. game.monsters { if other->alive() and rl.steps(actor.x, actor.y, other.x, other.y) <= 1 and game->opposed(actor, other) { other } };
 }
 
 // What the runics of armour and rings do before a blow lands on their

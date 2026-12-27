@@ -4,10 +4,9 @@ import math
 
 import numpy as np
 
-import bays
 import stone
 import tiles
-from kit import colour, h
+from kit import h
 from stone import G, N, SIDES, patches
 
 BASINS = "basin", "midbasin", "topbasin"  # the pools of each step, from the lowest
@@ -53,7 +52,7 @@ def basin(seed=0, step=0, flow=False):
                 t.put(x, y, z, 1.2, "sinter", 0)
             t.put(x, y, low, bed + 0.5 * (deep < RIM + 3), "sinter", 0)
             for z in range(low + 1, top + 1):
-                t.put(x, y, z, 1.9 + 0.3 * step + 0.4 * (deep < RIM + 2), "teal", 0)
+                t.put(x, y, z, 1.9 + 0.3 * step + 0.4 * (deep < RIM + 2), "pool", 0)
                 t.wet[x, y, z] = True
         elif deep >= 0:  # the rim, higher than the water, and the folds that hang from it
             high = top + 1 if over else top + 2 + (0.8 <= deep < RIM - 1)
@@ -104,65 +103,3 @@ def glowworms(seed=0):
             t.put(min(x + a, N - 1), min(y + b, N - 1), G - 2, 2.8 - dim, "teal", 0)
             t.wet[min(x + a, N - 1), min(y + b, N - 1), G - 2] = True
     return t
-
-
-# The falls of stone, each sheet before sheet: how far behind the brink of the wall the middles of its folds stand, and of each where along the
-# wall it is, how wide to either side and how high.
-FALLS = (
-    (  # The one comes down in the middle,
-        (13, ((21, 4.5, 27), (29, 5, 31), (38, 5.5, 30), (46, 4, 26))),
-        (8.5, ((14, 4, 15), (21, 4.5, 19), (29, 5, 21), (38, 5, 18), (46, 4.5, 16), (53, 3.5, 12))),
-        (4, ((9, 3.5, 6), (16, 4.5, 8), (25, 5, 11), (34, 5, 9), (43, 5, 10), (51, 4, 7), (57, 3, 4))),
-    ),
-    (  # and the other at a side, and spreads along the wall.
-        (12, ((36, 4.5, 23), (45, 6, 29), (54, 4.5, 24))),
-        (8, ((22, 5, 12), (31, 5.5, 16), (41, 6, 20), (51, 6, 18))),
-        (3.5, ((8, 4.5, 5), (17, 5.5, 8), (28, 6, 9), (39, 6, 12), (50, 6, 9))),
-    ),
-)
-
-
-def flowstone(sheets):
-    """Stone that water has laid down over a wall, a fall that stands still: sheet before sheet, each in round folds and with the light on its
-    brink, in a hollow that the water has made."""
-    b = bays.Bay()
-    along, back = bays.u[:, :, 0], bays.d[:, :, 0]
-    high, own, tall = np.full(along.shape, -1.0), np.zeros(along.shape), np.ones(along.shape)
-    for i, (d0, folds) in enumerate(sheets):
-        for j, (u0, r, top) in enumerate(folds):
-            far = np.where(back < d0, np.hypot(along - u0, back - d0), np.abs(along - u0)) / (r + 0.4)
-            z = np.where(far <= 1, top - (far > 0.55) - 1.0 * (far > 0.8) - 0.12 * np.clip(back - d0, 0, 9), -1)
-            mine = z > high
-            own, tall, high = np.where(mine, h(i, j, 8), own), np.where(mine, top, tall), np.maximum(high, z)
-    high, own, tall = (a[:, :, None] for a in (high, own, tall))
-    hollow = np.hypot((bays.u - N + 0.5) / 29, bays.d / 19) < 1
-    seam = (bays.z + np.round(20 * own)) % 7 == 0
-    b.cut(hollow)
-    b.put(
-        hollow & (bays.z <= np.maximum(np.round(high), 0)),
-        1.3 + 1.4 * bays.z / tall + 0.9 * own - 0.35 * seam,
-        "sinter",
-    )
-    return b
-
-
-def glitter():
-    """What small life has grown over the rock: a film, and drops on it that are gold in whatever light comes by, now this one and now that. They
-    lie the closer the nearer to its middle."""
-    b = bays.Bay()
-    deep = np.tile(stone.relief(stone.beds(0, "+x"))[0], (2, 1))  # (Both halves are of the same rock.)
-    rock = np.zeros(b.occ.shape, bool)
-    rock[:, :, :N] = bays.d[:, :, :N] >= deep[:, None, :]
-    skin = rock & ~(np.roll(rock, 1, 1) & np.roll(rock, -1, 2))
-    far = np.hypot((bays.u - 30) / 27, (bays.z - 14) / 14)
-    for u, d, z in np.argwhere(skin & (far < 1.4)):
-        v = z + d  # how far up over the rock
-        near = 1 - far[u, d, z] + 0.4 * patches(u, v, 5, 8)
-        on = u // 3, v // 3
-        drop = (u % 3, v % 3) == tuple(int(3 * (h(*on, k) + 0.5)) % 3 for k in (1, 2)) and h(*on, 3) + 0.35 < near
-        if z < N - 1 and (drop or near > 0.45 + 0.3 * h(u // 2, v // 2, 6)):
-            lit = tiles.beat(4, 4 * round(99 * (h(*on, 5) + 0.5))) == 0  # (Each has its time.)
-            tone = 2.9 + 1.1 * lit + 0.6 * h(*on, 4) if drop else 1.25 + 0.5 * near + 0.02 * z
-            at = u, d, z
-            b.told[at], b.occ[at], b.glow[at], b.rgb[at] = True, True, drop, colour("gold", tone)
-    return b

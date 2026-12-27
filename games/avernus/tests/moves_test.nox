@@ -1,8 +1,11 @@
 // The moves (moves.nox): learned by watching, taken into use and out of
 // it in a few places, and made at a cell.
+import core.actions;
 import core.items;
 import core.moves;
 import core.level;
+import core.rules;
+import core.terrain;
 import tests.scene;
 
 def SLOTS = moves.SLOTS;
@@ -116,7 +119,111 @@ fun testAHurlingBlow() {
   assert(troll.away, "the blow does not hurl over the edge");
 }
 
-// A roar takes the heart out of the enemies near, and wakes who hears it.
+// Whoever is held takes no step, but strikes; the hold is over when that one is
+// struck by the one it holds, is dead, or no longer beside it.
+fun testAGripHoldsTillABlowLands() {
+  for ends in ["struck", "dead", "apart"] {
+    var g = scene.alone(6, true);
+    var hero = g.hero;
+    var x = hero.x;
+    var one = scene.put(g, "troll", x + 1, hero.y);
+    one.asleep = true;  // (So that it does nothing of itself.)
+    g->befall(hero, moves.MOVES.grip, one);
+    assert(hero->under("caught") and hero->holder() == one and "condition.caught.felt" in scene.said(g), "it is not held");
+    assert(actions.Walk(-1, 0)->perform(g, hero).ok and hero.x == x and "message.walk.caught" in scene.said(g), "it steps out of the hold");
+    assert(not g.level->enters(hero, x - 1, hero.y) and moves.lacks(hero, moves.MOVES.lunge) != nil, "it may lunge out of the hold");
+    // Each turn of its own tells whether it is over.
+    g->acted(hero);
+    assert(hero->holder() == one, "the hold ends by itself");
+    match ends {
+      "struck" {
+        var blow = actions.Attack(one);
+        blow.sure = true;
+        blow->perform(g, hero);
+        assert(one->alive(), "the troll is dead");
+      }
+      "dead" { one->hurt(g, one.hp, "fire"); }
+      "apart" { g->shift(one, x + 2, hero.y); }
+    }
+    assert(hero->holder() == nil and not hero->under("caught") and actions.Walk(-1, 0)->perform(g, hero).ok, "%(ends), it still holds the hero");
+    g->acted(hero);
+    assert(#hero.conditions == 0 and hero.x == x - 1, "%(ends), it is still among the conditions");
+  }
+}
+
+// Cobwebs tear and hold whoever walks into them for a few turns, the hero and
+// a goblin alike: a step is lost, a blow is not. One that wades or floats goes
+// on, and one hurled out of them is free.
+fun testCobwebsHold() {
+  for who in ["hero", "goblin", "marshtroll", "bat", "hurled"] {
+    var g = scene.alone(6, true);
+    var one = if who == "hero" { g.hero } else { scene.put(g, if who == "hurled" { "goblin" } else { who }, g.hero.x - 4, g.hero.y - 4) };
+    var x = one.x + 1;
+    g.level->setTile(x, one.y, level.WEB);
+    g->look();
+    g->shift(one, x, one.y);
+    var floats = who == "bat";
+    assert((g.level->tile(x, one.y) == level.WEB) == floats, "%(who): the web is %(level.TILES[g.level->tile(x, one.y)].key)");
+    if who in ["marshtroll", "bat"] {
+      assert(not one->rooted(), "%(who) is held");
+      continue;
+    }
+    assert(one->rooted() and one->holder() == nil and "message.web.%(if who == "hero" { "you" } else { "it" })" in scene.said(g), "%(who): %(scene.said(g))");
+    if who == "hurled" {
+      g->shift(one, x + 2, one.y);
+      assert(not one->rooted(), "it is held where there is no web");
+      continue;
+    }
+    for turn in range(rules.turns.web) {
+      assert(actions.Walk(1, 0)->perform(g, one).ok and one.x == x, "%(who) walks on in turn %(turn)");
+      g->acted(one);
+    }
+    assert(actions.Walk(1, 0)->perform(g, one).ok and one.x == x + 1, "%(who) is held for good");
+  }
+}
+
+// No path leads through a web where there is a way round, no walk of the
+// player's at all, and a step into one by hand is asked for twice.
+fun testAWalkKeepsOutOfCobwebs() {
+  var g = scene.alone(6, true);
+  var hero = g.hero;
+  var x = hero.x;
+  var y = hero.y;
+  for dy in range(-1, 2) { g.level->setTile(x + 2, y + dy, level.WEB); }
+  g->look();
+  assert(terrain.awaits(g, hero, x + 2, y) == "web" and g.level.cost->get(x + 2, y) == level.SHUNNED);
+  assert(g->obey("travel", [x + 4, y]), "no way round");
+  for i in range(10) { g->step(1, true); }
+  assert(hero.x == x + 4 and hero.y == y and g.level->tile(x + 2, y) == level.WEB, "it is at %([hero.x - x, hero.y - y])");
+}
+
+// Of two that get hold of it, the later one has it.
+fun testTheLaterHoldCounts() {
+  var g = scene.alone(6, true);
+  var hero = g.hero;
+  var two = for side in [1, -1] { scene.put(g, "troll", hero.x + side, hero.y) };
+  for one in two {
+    one.asleep = true;
+    g->befall(hero, moves.MOVES.grip, one);
+  }
+  two[0]->hurt(g, two[0].hp, "fire");
+  assert(hero->holder() == two[1] and #hero.conditions == 1, "the later hold went with the first");
+}
+
+// One that the hero has hold of does not run, and strikes at it.
+fun testOneThatIsHeldDoesNotRun() {
+  var g = scene.alone(6, true);
+  var hero = g.hero;
+  var rat = scene.put(g, "rat", hero.x + 1, hero.y);
+  rat.fleeing = true;
+  g->befall(rat, moves.MOVES.grip, hero);
+  var health = hero.hp;
+  hero.defense = -1000;
+  scene.rests(g, 3);
+  assert(rat.x == hero.x + 1 and hero.hp < health, "the rat is at %([rat.x - hero.x, rat.y - hero.y]), the hero has %(hero.hp) of %(health)");
+}
+
+// A roar takes the heart out of all near but its own, and wakes who hears it.
 fun testARoarFrightensAndWakes() {
   var game = scene.alone(7);
   var hero = game.hero;

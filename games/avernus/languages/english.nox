@@ -56,7 +56,7 @@ def EN = [
       open = [it = "{Actor} opens a chest.", you = "You open the chest. What it kept lies at your feet."],
       unlock = [it = "{Actor} opens a chest.", you = "You unlock the chest; the key stays in the lock. What it kept lies at your feet."]
     ],
-    command = [noWay = "You know no way there.", harmWay = "The only way you know there leads over a trap or a pod, through gas or fire, or too near someone.", harmAhead = "You stop. A trap, a pod, gas or fire is in the way.", noOne = "There is no one there to fight.", noStairs = "You have not found the stairs yet.", nothing = "There is nothing to do here.", wary = "One step only. You can see {monster}.", where = "Where? Pick a spot first.", which = "There is more than one thing to do here. Which way?"],
+    command = [noWay = "You know no way there.", harmWay = "The only way you know there leads over a trap or a pod, through cobwebs, gas or fire, or too near someone.", harmAhead = "You stop. A trap, a pod, cobwebs, gas or fire is in the way.", noOne = "There is no one there to fight.", noStairs = "You have not found the stairs yet.", nothing = "There is nothing to do here.", wary = "One step only. You can see {monster}.", where = "Where? Pick a spot first.", which = "There is more than one thing to do here. Which way?"],
     door = [
       locked = "The door is locked. Its key must be somewhere on this level.",
       secret = [it = "{Actor} comes through a secret door!", you = ""],
@@ -228,12 +228,17 @@ def EN = [
     ],
     turnsInto = "{Monster} turns into {breed}.",
     lured = "{Monster} goes to look what the noise was.",
-    scared = "{Monster} flees from something you do not see.",
+    startled = [
+      splashes = [it = "{Actor} flees from something you do not see.", you = ""],
+      caws = [heard = "You hear crows fly up.", it = "{Actor} flies up from something you do not see.", you = ""],
+      hisses = [heard = "Something hisses in the grass near you.", it = "{Actor} hisses a warning.", you = ""]
+    ],
     wakes = "{Monster} wakes up.",
     sleeps = "{Monster} lies down to sleep.",
     walk = [
       barricade = "A barricade of dry wood is in the way. Fire clears it, or a pickaxe.",
       burdened = "You carry too much to move.",
+      caught = "You struggle, but are held fast. Strike whoever has hold of you. Cobwebs give way by themselves.",
       chasm = "There is a chasm in the way.",
       chest = "An open chest is in the way.",
       corner = "There is no room to step around the corner.",
@@ -242,25 +247,38 @@ def EN = [
       something = "Something is in the way.",
       statue = "A statue is in the way.",
       shrub = "A shrub is in the way.",
-      stirs = "Something stirs under the water.",
+      stirs = [deep = "Something stirs under the water.", grass = "Something stirs in the grass."],
       herb = "A {herb} is in the way.",
       table = "A table is in the way.",
       trap = "A trap is there. Step that way again to walk onto it.",
       pod = "The pod there would do you harm. Step that way again to burst it.",
+      web = "The cobwebs there would hold you fast. Step that way again to walk into them.",
       harm = "It is not safe there. Step that way again to go all the same.",
       wall = "There is a wall in the way."
     ],
     dive = [
-      under = [it = "{Actor} goes under the water.", you = "You go under the water."],
-      up = [it = "{Actor} rises out of the water!", you = "You rise out of the water."]
+      deep = [
+        under = [it = "{Actor} goes under the water.", you = "You go under the water."],
+        up = [it = "{Actor} rises out of the water!", you = "You rise out of the water."]
+      ],
+      grass = [
+        under = [it = "{Actor} is gone in the grass.", you = "You lie down in the grass."],
+        up = [it = "{Actor} shoots out of the grass!", you = "You stand up in the grass."]
+      ]
+    ],
+    mud = [
+      covers = [it = "{Actor} sinks into the mud.", you = "You sink into the mud. It slows you down, and sticks to you."],
+      douse = [it = "The mud puts {actor} out.", you = "The mud puts you out."]
     ],
     water = [
       douse = [it = "The water puts {actor} out.", you = "The water puts you out."],
       rinse = [it = "The water washes the acid off {actor}.", you = "The water washes the acid off you."],
       drown = [it = "{Actor} goes under the water!", you = "You go under the water!"],
       flounder = [it = "{Actor} flounders in the water.", you = "You are swimming."],
+      mud = [it = "The water washes the mud off {actor}.", you = "The water washes the mud off you."],
       swim = [it = "{Actor} dives into the water.", you = "You are swimming."]
     ],
+    web = [it = "{Actor} is caught in the cobwebs.", you = "You are caught in the cobwebs!"],
     welcome = "Welcome! Take the stairs down {times} times to get out."
   ],
 
@@ -435,6 +453,26 @@ def EN = [
   // what looking at it says.
   monster = [
     rat = [name = "rat", verb = "bites", about = "Rats live in packs. A hurt rat runs away, and its pack with it, until it is well again."],
+    crayfish = [
+      name = "blind crayfish",
+      verb = "pinches",
+      about = "White, blind and slow, in a hard shell. It sits at the edge of a cave's lakes and minds only who comes within its reach. Its claw holds on until you strike it."
+    ],
+    viper = [
+      name = "viper",
+      verb = "bites",
+      about = "It lies in deep grass, and bites whoever all but treads on it. Its venom works for a long time. It hisses when anyone comes near, and fire drives it out."
+    ],
+    scullion = [
+      name = "goblin cook",
+      verb = "slaps",
+      about = "A timid goblin of the kitchens, and no fighter. It howls for the others and throws what it has, and it runs once it is hurt."
+    ],
+    crows = [
+      name = "flock of crows",
+      verb = "pecks",
+      about = "They harm no one, and fly up from whoever comes near. So you know that someone is coming, and so does everyone else who hears them."
+    ],
     jackal = [name = "jackal", verb = "bites", about = "Jackals are fast. There is no running away from one."],
     bat = [name = "bat", verb = "bites", about = "Bats fly over chasms and deep water as over the floor. They flit about as they come, quick and hard to hit."],
     goblin = [
@@ -485,7 +523,12 @@ def EN = [
     bear = [
       name = "cave bear",
       verb = "mauls",
-      about = "The big beast of the caves. It sleeps soundly in its den and lets you be, until you wake it or come too near. It does not leave its cave."
+      about = "The big beast of the caves. It sleeps soundly in its den, and lets everyone be who does not wake it or come too near. It does not leave its cave."
+    ],
+    boar = [
+      name = "wild boar",
+      verb = "gores",
+      about = "The big beast of the ruins. It sleeps in the mud, which does not slow it, and lets everyone be who does not wake it or come too near. It does not leave its ruin."
     ],
     marshtroll = [
       name = "marsh troll",
@@ -572,6 +615,12 @@ def EN = [
       about = "Its bite may poison.",
       yours = "Your blows may poison. It works by itself while in use."
     ],
+    venom = [
+      name = "venom",
+      verb = "poison badly with a blow",
+      about = "Its venom works for a long time.",
+      yours = "Your blows may poison for a long time. It works by itself while in use."
+    ],
     lunge = [
       name = "lunge",
       verb = "lunge",
@@ -613,6 +662,12 @@ def EN = [
       verb = "hurl with a blow",
       about = "Its blow may hurl you a step back, over an edge if there is one behind you.",
       yours = "Your blows may hurl what they hit a step back, over an edge if there is one behind it. It works by itself while in use."
+    ],
+    grip = [
+      name = "grip",
+      verb = "get hold with a blow",
+      about = "Its blow may get hold of you. Then you cannot step away until you strike it.",
+      yours = "Your blows may get hold of what they hit. Then it cannot step away until it strikes you. It works by itself while in use."
     ],
     steal = [
       name = "theft",
@@ -674,8 +729,15 @@ def EN = [
     slowed = [name = "slowed", about = "Half as fast."],
     confused = [name = "confused", about = "Half the steps go the wrong way."],
     paralysed = [name = "paralyzed", about = "Cannot move or act at all."],
+    caught = [
+      name = "held fast",
+      felt = "It has hold of you, and does not let go!",
+      seen = "is held fast",
+      about = "Held fast, it cannot step away, but it can strike. A blow that lands on whoever has hold of it sets it free. Cobwebs soon give way by themselves."
+    ],
     burning = [name = "burning", cause = "fire", about = "The fire hurts every turn, and lights up all around."],
     wet = [name = "wet", about = "Fresh out of the water, so fire does not catch on it, but lightning strikes it harder."],
+    muddy = [name = "muddy", about = "Covered in mud. It leaves no scent to follow, and fire does not catch on it. Water washes the mud off."],
     blinded = [name = "blinded", felt = "You are blind!", seen = "is blinded", about = "Sees nothing farther than a step away."],
     darkened = [
       name = "darkened",
@@ -846,9 +908,8 @@ def EN = [
     dripstone = [name = "a dripstone"],
     boulder = [name = "a mossy boulder"],
     torchstone = [name = "a torch on a dripstone"],
-    claws = [name = "deep claw marks on the wall", sign = "Something big has clawed the wall here. It must live near."],
+    claws = [name = "deep claw marks on the wall"],
     bed = [name = "a hollow some big beast sleeps in"],
-    skull = [name = "a skull on a rock"],
     basin = [name = "a pool with a rim of stone, on the lowest step"],
     midbasin = [name = "a pool with a rim of stone, on the middle step"],
     topbasin = [name = "a pool with a rim of stone, on the highest step"],
@@ -906,7 +967,8 @@ def EN = [
     shrub = "a shrub, thick with dark leaves",
     table = "a table",
     chair = "a chair",
-    stones = "stepping stones"
+    stones = "stepping stones",
+    mud = "mud, slow to walk in"
   ],
 
   // What an unknown potion, staff, wand or ring looks like: its colour,
@@ -983,6 +1045,7 @@ def EN = [
     asleep = "It is asleep.",
     fleeing = "It is running away.",
     hunting = "It is hunting you.",
+    after = "It is hunting {other}.",
     wandering = "It is wandering.",
     calm = "It lets you be.",
     key = "It has a key.",

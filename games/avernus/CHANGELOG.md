@@ -4,6 +4,23 @@ What changed in Avernus in each version of Lucerna, newest first.
 The game has the engine's version ([CONTRIBUTING.md](../../CONTRIBUTING.md#version-numbers)).
 What changed up to 0.199.0 is in [Lucerna's changelog](../../CHANGELOG.md).
 
+## 0.237.0 (2026-12-27)
+
+- A goblin cook lives in halls from the first level on: it howls for help, throws its knives and runs once it is hurt.
+- A blind crayfish sits in the shallows of a cave and pinches who comes within its reach.
+- Its claw holds on: whoever is held can strike, but not step away before a blow lands on the one that holds.
+- Cobwebs hold as the claw does, hero and monster alike, and tear; none hangs in an only way.
+- Crows peck about in ruins and fly up from whoever comes near, so loud that all about there know someone comes.
+- A viper lies unseen in the deep grass of a ruin, hisses at who comes near and poisons who all but treads on it.
+- Mud lies in caves and ruins: it slows who wades in it, and whoever it covers leaves no scent and does not burn.
+- A boar sleeps in the mud of a ruin from depth 3 on, leaps as a goblin does and hurls back as a troll does.
+- The bear, the boar, the viper and the crayfish are no one's enemy, but strike at who comes too near or hurts them, monsters too, and those strike back.
+- Those who live in one kind of place are among the packs of a level, and make it no fuller.
+- In voxels the water of each district has a colour and plants of its own, and one water runs into the next.
+- Gone are the skull on a rock before a bear's den, and in voxels flowstone, golden drops, beetles and falling dust.
+- A list with a line too long for a narrow window no longer stops the game where the cut falls on an accented letter.
+- The autopilot no longer goes to and fro for ever before a beast that lies in the only way on.
+
 ## 0.236.0 (2026-12-27)
 
 - In voxels each part of a level has doors of its own: oak in halls, a ringed slab in a crypt, logs in a cave, crooked boards in a ruin.

@@ -478,7 +478,7 @@ fun testTheHeroIsNearByTheWayOfACreature() {
       for at in level.around(hero.x, hero.y, 9) {
         one.x = at[0];
         one.y = at[1];
-        var way = game->toHero(one)->get(one.x, one.y);
+        var way = game->toward(one, game.hero)->get(one.x, one.y);
         if way == nil { continue; }  // Outside.
         for far in [1, 5, 9] { assert(one->within(game, hero, far) == (way <= far), "%(breed), seed %(seed), %(at): %(way) steps, not within %(far)"); }
       }

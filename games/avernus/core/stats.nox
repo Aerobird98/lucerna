@@ -10,6 +10,7 @@ import core.magic;
 import math;
 import core.rules;
 import core.texts;
+import rl;
 
 // What a base leaves out is the same for everyone. aim: how sure the hand
 // is, times its accuracy; sight: how far one sees what is lit;
@@ -43,6 +44,11 @@ def CONDITIONS = [
   paralysed = [
     good = false, mods = [=], holds = true
   ],
+  // It strikes and does all else, but takes no step (`roots`: Level.enters,
+  // actions.Walk).
+  caught = [
+    good = false, mods = [=], roots = true
+  ],
   burning = [
     good = false, mods = [light = ["plus", 3]], poison = 3, washes = "message.water.douse", steams = true
   ],
@@ -50,6 +56,11 @@ def CONDITIONS = [
   // (terrain.catch, Game.harm).
   wet = [
     good = false, mods = [=]
+  ],
+  // Out of the mud: fire does not catch, and goes out in it; no scent is left
+  // behind (senses.smell).
+  muddy = [
+    good = true, mods = [=], against = ["burning"], washes = "message.water.mud"
   ],
   // Acid on the skin, where nothing was between (terrain.acid).
   corroded = [
@@ -117,12 +128,13 @@ texts.dress(CONDITIONS, "condition");
 // refresh() works them out again whenever something that changes them
 // comes or goes.
 
-// Whether a condition holds it still (`holds`): it can only rest,
-// whoever it is.
-fun held(actor) {
-  for condition in actor.conditions { if condition.kind.holds { return true; } }
+// Whether one of an actor's conditions does something to it: `holds`, it can
+// only rest, whoever it is; `roots`, it takes no step.
+fun suffers(actor, what) {
+  for condition in actor.conditions { if condition.kind[what] and condition->lasts(actor) { return true; } }
   return false;
 }
+fun held(actor) { return suffers(actor, "holds"); }
 
 // What the hero and a monster are alike in: a place, health, the numbers
 // of a fighter (their own in `base`, as they stand now beside it: see
@@ -144,7 +156,7 @@ class Actor is turn.Actor {
   var cooldowns = [=];  // Turn by turn of its own, when each move is ready again.
   var turns = 0;
   var killer;             // Who or what brought its health to nothing.
-  var submerged = false;  // Under deep water: not seen, not reached (Game.dive).
+  var submerged = false;  // Under what hides it (its breed `hides`): not seen, not reached (Game.dive).
 
   fun alive(self) { return self.hp > 0; }
   // Whether it is a hero: one that monsters are against, played by
@@ -169,8 +181,14 @@ class Actor is turn.Actor {
   }
   // Whether a condition is on it.
   fun under(self, key) {
-    for condition in self.conditions { if condition.key == key { return true; } }
+    for condition in self.conditions { if condition.key == key { return condition->lasts(self); } }
     return false;
+  }
+  // Whether it takes no step, and who has hold of it, if anyone does.
+  fun rooted(self) { return suffers(self, "roots"); }
+  fun holder(self) {
+    for condition in self.conditions { if condition.by != nil and condition->lasts(self) { return condition.by; } }
+    return nil;
   }
   // Whether it cannot help being hit, and hard (Game.blow): the
   // paralysed are off their guard.
@@ -190,6 +208,8 @@ class Actor is turn.Actor {
   // it feels it (struck). The dead are hurt no more.
   fun hurt(self, game, damage, by) {
     if not self->alive() { return; }
+    // (Whoever is struck lets go of the one who did it.)
+    if by is Actor { for condition in by.conditions { if condition.by == self { condition.turns = 0; } } }
     self.hp = math.max(0, self.hp - damage);
     if damage > 0 { game->happen("wounded", self, [damage = damage, by = by]); }
     if self.hp == 0 {
@@ -205,13 +225,20 @@ class Actor is turn.Actor {
   fun struck(self, game, by) {}
 }
 
-// turns: how many are left; nil for good (a breed's `innate`).
+// turns: how many are left; nil for good (a breed's `innate`), or for as long
+// as someone (`by`) has hold of it: alive, and beside it.
 class Condition {
-  var key, kind, turns;
-  fun init(self, key, turns = nil) {
+  var key, kind, turns, by;
+  fun init(self, key, turns = nil, by = nil) {
     self.key = key;
     self.kind = CONDITIONS[key];
     self.turns = turns;
+    self.by = by;
+  }
+  // Whether it is still on an actor.
+  fun lasts(self, actor) {
+    if self.turns != nil and self.turns <= 0 { return false; }
+    return self.by == nil or (self.by->alive() and rl.steps(self.by.x, self.by.y, actor.x, actor.y) <= 1);
   }
 }
 
@@ -262,25 +289,30 @@ fun cure(actor, key) {
   refresh(actor);
 }
 
-// Gives an actor a condition for some turns; the same again lasts longer.
+// Gives an actor a condition for some turns, or for as long as someone (`by`)
+// keeps it up; the same again lasts longer.
 // A condition and one it is `against` put each other out: then neither is
 // left, and the key of the one that ended is given.
-fun afflict(actor, key, turns) {
+fun afflict(actor, key, turns, by = nil) {
   for other in CONDITIONS[key].against or [] {
     if actor->under(other) {
       cure(actor, other);
       return other;
     }
   }
-  // Wisdom stretches the good and shortens the bad.
-  turns = math.max(1, math.round(if CONDITIONS[key].good { turns * actor.wisdom } else { turns / actor.wisdom }));
+  // Wisdom stretches the good and shortens the bad, though never to one turn:
+  // what is given anew each turn does not end between.
+  if turns != nil { turns = math.max(math.min(turns, 2), math.round(if CONDITIONS[key].good { turns * actor.wisdom } else { turns / actor.wisdom })); }
   for condition in actor.conditions {
     if condition.key == key {
-      if condition.turns != nil and turns > condition.turns { condition.turns = turns; }
+      if turns == nil {
+        condition.turns = nil;
+        condition.by = by;
+      } else if condition.turns != nil and turns > condition.turns { condition.turns = turns; }
       return nil;
     }
   }
-  actor.conditions->push(Condition(key, turns));
+  actor.conditions->push(Condition(key, turns, by));
   refresh(actor);
   return nil;
 }
@@ -293,12 +325,11 @@ fun tick(game, actor) {
     if condition.kind.poison != nil { actor->hurt(game, condition.kind.poison, texts.word(condition.kind, "cause")); }
     if condition.kind.heal != nil { actor->heal(condition.kind.heal); }
     // (One born with it has it for good: no turns.)
-    if condition.turns == nil { continue; }
-    condition.turns -= 1;
-    if condition.turns <= 0 { ended->push(condition); }
+    if condition.turns != nil { condition.turns -= 1; }
+    if not condition->lasts(actor) { ended->push(condition); }
   }
   if #ended > 0 {
-    actor.conditions = for condition in actor.conditions { if condition.turns == nil or condition.turns > 0 { condition } };
+    actor.conditions = for condition in actor.conditions { if condition->lasts(actor) { condition } };
     refresh(actor);
   }
   return ended;

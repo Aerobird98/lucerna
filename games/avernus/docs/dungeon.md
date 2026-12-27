@@ -3,8 +3,12 @@
 - **Monsters** of about a dozen kinds, from rats and bats to trolls and shades, with eels and piranhas in deep water.
   Some come in several roles: a goblin may be an archer, a shaman, a mage, a fire-eater or a thief.
   They sleep, hear and see, hunt in packs, run when hurt and come back, pick up what they find and use it.
-  A bear lets everyone be who neither wakes it nor comes too near, and does not leave its cave.
-- **Fish** in deep water, which harm no one and flee from everyone, also from what the hero does not see.
+  In halls there are goblins of the kitchens, which howl for help and throw knives.
+- **Beasts** that are no one's enemy: a bear in a cave, a boar in mud, a viper in grass, a crayfish on a shore.
+  They keep to their place, and let everyone be who neither wakes them nor comes too near.
+  Whoever does has them for an enemy, a monster as well as the hero.
+- **Fish** in deep water and **crows** in a ruin, which harm no one and flee from everyone, also from what the hero does not see.
+  Crows cry as they fly up, so all about there know that someone comes.
 - **Items** that are not known until tried: potions, scrolls, rings, staffs and wands.
   Weapons and armour have a strength they ask for, an enchantment, and magic of their own.
   The magic is a prefix plain to see or a runic hidden until it works.
@@ -20,9 +24,13 @@
 - **Terrain** that spreads: gas that drifts and burns, fire that eats grass, water to swim in that sweeps things away, chasms to fall down.
   A lake or a chasm takes the corridors it lies over.
   Stepping stones or a bridge lead over it where there is no other way, and where the way round is long.
+- **Mud** in caves and ruins, which slows whoever wades in it.
+  Whoever it covers leaves no scent and does not burn, until it dries or water washes it off.
+- **What holds**: a cobweb and a crayfish's claw let one strike, but not step away.
+  The web lets go after a few turns, the claw when a blow lands on the crayfish.
 - **Light and dark**: torches, the hero's lamp, dark rooms, and monsters that see farther in the dark than the hero does.
 - **Doors** that shut by themselves behind whoever went through, unless something lies in them.
-  Rats, jackals, bats, acid mounds and bloats cannot open one: a shut door keeps them out.
+  Beasts, acid mounds and bloats cannot open one: a shut door keeps them out.
 - **Machines**: vaults with a key to find, altars, cages and traps, some of them only in one of the styles below.
   In halls goblins camp, and a bell rings when the key is taken from its altar.
   A crypt has the most dark rooms, and tombs whose dead get up for the key.
@@ -35,7 +43,7 @@
 - **What is only to be seen**: bones in a crypt and a nest, rubble in a ruin, and the scorched floor where something burned down.
   It is in no one's way, and no rule asks about it.
   In a cave a rock that stands free is a dripstone, or by the grass a mossy boulder, and a wall all the same.
-  Some of it is a sign: claw marks and bones lie on the way to a bear's den, and the log names them.
+  Claw marks in a wall tell that a bear's den is near.
   Blood stays where one of flesh was struck, as a darker floor, while it is in sight.
 - **Chests** in the corners of rooms, opened by walking into them, with a thing in each.
   Some have a trap in the lock, and one bound in iron wants a key from elsewhere on the level and keeps more.

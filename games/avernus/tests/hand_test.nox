@@ -19,12 +19,12 @@ def VIEWS = ["tiles", "voxels"];
 
 // A game with the hero alone on open ground, as a view shows it to a finger or
 // to a mouse.
-fun begun(view, input) {
+fun begun(view, input, seed = 3) {
   var frame = if input == "finger" { layout.lay(input, 33, 73) } else { layout.lay(input, 80, 34) };
   screen.open([cols = frame.cols, rows = frame.rows]);
   settings.set("view", view);
   var played = session.Session();
-  played->adopt(scene.alone(9));
+  played->adopt(scene.alone(9, false, seed));
   var seen = sights.Sights(played->place());
   played.waited = fun(seconds) { seen->update(seconds); };
   screens.begin(played, seen, [=], false);
@@ -272,45 +272,58 @@ fun testAQuickPressAfterABlowIsNoStep() {
   settings.set("view", nil);
 }
 
+// A hand strikes at packs of foes for so many seconds, `by` a press or a swipe:
+// how many blows that makes, and how many steps.
+fun strikes(played, by, seconds) {
+  var game = played.game;
+  var hero = game.hero;
+  hero.maxHp = 1000;
+  var struck = blows(played);
+  var luck = rl.rng(5);
+  var steps = 0;
+  var packs = 0;
+  var past = [];
+  for i in range(seconds / FRAME) {
+    hero.hp = hero.maxHp;
+    if #(for one in game.monsters { if one->alive() { one } }) == 0 {
+      scene.ground(game, 9);
+      for way in [[3, 1], [-3, 2], [1, -4]] { foe(played, ["goblin", "jackal", "bat", "rat"][packs % 4], way[0], way[1]).speed = 10; }
+      packs += 1;
+    }
+    past->push(for one in played->foes() { at(played, one.x - hero.x, one.y - hero.y) });
+    if #past > 8 and i % 9 == 0 {
+      var on = if #past[-8] > 0 { past[-8][0] } else { nil };
+      if on == nil {
+        screens.key("x");
+      } else if by == "press" {
+        screens.click(on[0] + luck->int(-1, 1), on[1] + luck->int(-1, 1), "left");
+      } else {
+        var own = at(played, 0, 0);
+        var angle = math.atan(on[1] - own[1], on[0] - own[0]) + (luck->float() - 0.5) * math.pi / 6;
+        screens.drag(16, 40, math.round(16 + math.cos(angle) * 12), math.round(40 + math.sin(angle) * 12));
+      }
+    }
+    var was = [hero.x, hero.y];
+    goes(played, FRAME);
+    if hero.x != was[0] or hero.y != was[1] { steps += 1; }
+  }
+  return [#struck, steps];
+}
+
 // A hand that strikes as fast as it can, at what it saw a moment ago and not
-// quite where that was, makes hardly a step that was not meant.
+// quite where that was, makes hardly a step that was not meant: in a few games,
+// for one that a foe runs from makes some.
 fun testAHandThatStrikesDoesNotStep() {
   for view in VIEWS {
     for by in ["press", "swipe"] {
-      var played = begun(view, "finger");
-      var game = played.game;
-      var hero = game.hero;
-      hero.maxHp = 1000;
-      var struck = blows(played);
-      var luck = rl.rng(5);
+      var blows = 0;
       var steps = 0;
-      var packs = 0;
-      var past = [];
-      for i in range(20 / FRAME) {
-        hero.hp = hero.maxHp;
-        if #(for one in game.monsters { if one->alive() { one } }) == 0 {
-          scene.ground(game, 9);
-          for way in [[3, 1], [-3, 2], [1, -4]] { foe(played, ["goblin", "jackal", "bat", "rat"][packs % 4], way[0], way[1]).speed = 10; }
-          packs += 1;
-        }
-        past->push(for one in played->foes() { at(played, one.x - hero.x, one.y - hero.y) });
-        if #past > 8 and i % 9 == 0 {
-          var on = if #past[-8] > 0 { past[-8][0] } else { nil };
-          if on == nil {
-            screens.key("x");
-          } else if by == "press" {
-            screens.click(on[0] + luck->int(-1, 1), on[1] + luck->int(-1, 1), "left");
-          } else {
-            var own = at(played, 0, 0);
-            var angle = math.atan(on[1] - own[1], on[0] - own[0]) + (luck->float() - 0.5) * math.pi / 6;
-            screens.drag(16, 40, math.round(16 + math.cos(angle) * 12), math.round(40 + math.sin(angle) * 12));
-          }
-        }
-        var was = [hero.x, hero.y];
-        goes(played, FRAME);
-        if hero.x != was[0] or hero.y != was[1] { steps += 1; }
+      for seed in range(3, 6) {
+        var made = strikes(begun(view, "finger", seed), by, 8);
+        blows += made[0];
+        steps += made[1];
       }
-      assert(#struck > 20 and steps * 10 <= #struck, "%(view), by a %(by): %(#struck) blows and %(steps) steps");
+      assert(blows > 20 and steps * 10 <= blows, "%(view), by a %(by): %(blows) blows and %(steps) steps");
     }
   }
   settings.set("view", nil);

@@ -318,12 +318,7 @@ class Setting {
     var room = if #line > 2 { self.width - self.column } else { self.width };
     var tall = layout.arranged().tall;
     var parts = wrap(line[0], room);
-    if #line > 4 and line[4] and #parts > tall {
-      parts = parts[:tall];
-      var end = parts[tall - 1];
-      for texts.wide(end) + #CUT > room { end = end[:#end - 1]; }
-      parts[tall - 1] = end .. CUT;
-    }
+    if #line > 4 and line[4] and #parts > tall { parts = parts[:tall - 1] .. [texts.cut(parts[tall - 1], room - #CUT) .. CUT]; }
     return parts;
   }
   // A line to choose is as tall as the layout has it, or as its text if

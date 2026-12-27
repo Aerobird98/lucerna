@@ -18,9 +18,9 @@ import outputs.poses;
 import outputs.settings;
 import outputs.wounds;
 
-def UNDER = -12;    // A tile's model reaches this deep under the ground.
-def LIFT = 8;       // How many voxels one who floats is above the ground.
-def SCURRY = 0.35;  // The seconds in which what runs off is a cell away.
+def UNDER = -12;  // A tile's model reaches this deep under the ground.
+def LIFT = 8;     // How many voxels one who floats is above the ground.
+def RUNS = 2;     // How many cells the water of a style runs into the next one's.
 
 var made = [nil];  // What the level was last laid of (see draw),
 var laid = 0;      // how many models that took,
@@ -123,28 +123,13 @@ fun thing(world, one) {
   }
 }
 
-// What lives under a tile runs off to all sides from whoever is the first to
-// come there: under the walls, or a bit out over the floor.
-var startled = [=];  // Where it has, by [x, y] as text.
-fun startles(world, one) {
-  var place = "%(one.x),%(one.y)";
-  if one.kind == "item" or one.seen == false or startled[place] { return; }
-  for what in forms.some("startles", beside.known(world, one.x, one.y), one.x, one.y) {
-    startled[place] = true;
-    for i, side in forms.SIDES {
-      var beyond = beside.known(world, one.x + side[0], one.y + side[1]) or "wall";
-      if forms.rise(beyond) != 0 or forms.sunk(beyond) != 0 { continue; }
-      var far = if forms.kin(beyond) == "wall" { 1 } else { 2 };
-      passing.flies(forms.runs(what, i), [one.x, one.y], [one.x + side[0] * far, one.y + side[1] * far], i * moments.POSE, far * SCURRY);
-    }
-  }
-}
-moments.keeps(fun() { return false; }, fun() { startled = [=]; });
-
 // The level laid anew: the light on it and the cells known.
 fun lay(world) {
   voxel.clear();
   voxel.light([red = world->layer("red"), green = world->layer("green"), blue = world->layer("blue")], forms.dark(world.facts));
+  var waters = [=];
+  for style, colour in forms.WATERS { waters[world->number(style)] = colour; }
+  voxel.water(world->layer("style"), waters, RUNS);
   var tile = world->layer("tile");
   var seen = world->layer("seen");
   var blood = world->layer("blood");
@@ -175,7 +160,6 @@ fun lay(world) {
     }
   }
   laid = voxel.count();
-  for one in world.things { startles(world, one); }
 }
 // Whoever and whatever is on it, and what is in the air.
 fun stand(world) {

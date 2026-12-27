@@ -19,6 +19,9 @@ def SPAN = rules.levels.span;
 def FORD = rules.levels.ford;
 def ROCK = [level.WALL, level.TORCH, level.SECRET_DOOR];  // What the hero takes for a wall and nothing else.
 
+// The parts of a level (STYLES) whose floor is earth, not slabs: mud lies there.
+def MUDDY = ["cave", "ruin"];
+
 // What lies over the rooms and corridors, in blobs (rl.blob): what the
 // rock and the floor inside one become, and what the floor at its border
 // becomes (nil: it stays floor); how many are tried on a level, each by
@@ -27,12 +30,18 @@ def ROCK = [level.WALL, level.TORCH, level.SECRET_DOOR];  // What the hero takes
 // What no one can walk through has a `crossing` (a ford, a bridge; see
 // cross). And two for what grows rather than lies: `rock` false leaves the
 // rock inside as it is, and `thin` is the chance of each cell to be taken
-// (1). A pool with no tries is there for a mood to ask for.
+// (1). A pool with no tries is there for a mood to ask for. One with `styles`
+// lies only in the parts of a level that are built so (STYLES), one `by` a tile
+// only on the floor about it, and out of one with `gas` it comes up (Level.vents).
 def POOLS = [
   lake = [inside = level.DEEP, crossing = level.STONES, rim = level.WATER, tries = 2, chance = 0.6, last = true, size = [33, 19], floor = 20],
   chasm = [inside = level.CHASM, crossing = level.BRIDGE, rim = nil, tries = 1, chance = 0.4, last = false, size = [29, 17], floor = 20],
   meadow = [inside = level.GRASS, rim = level.GRASS, tries = 0, chance = 1, last = true, size = [45, 23], floor = 30, rock = false, thin = 0.85],
-  grove = [inside = level.FUNGUS, rim = nil, tries = 0, chance = 1, last = true, size = [31, 17], floor = 5, rock = false, thin = 0.15]
+  grove = [inside = level.FUNGUS, rim = nil, tries = 0, chance = 1, last = true, size = [31, 17], floor = 5, rock = false, thin = 0.15],
+  // Mud: a hollow full of it, the bank of a lake, and a bog.
+  mire = [inside = level.MUD, rim = level.MUD, tries = 2, chance = 0.25, last = true, size = [13, 9], floor = 10, rock = false, styles = MUDDY],
+  bank = [inside = level.MUD, rim = level.MUD, tries = 2, chance = 0.35, last = true, size = [13, 9], floor = 6, rock = false, styles = MUDDY, by = level.WATER],
+  bog = [inside = level.MUD, rim = level.MUD, tries = 1, chance = 0.06, last = true, size = [31, 17], floor = 30, rock = false, styles = MUDDY, gas = true]
 ];
 // The mood of a level: what it is like as a whole. A mood sets, for its
 // level, what is otherwise the same everywhere: `pools`, by the name of a
@@ -50,7 +59,7 @@ def MOODS = [
   plain = [name = "plain", frequency = 4],
   flooded = [
     name = "flooded", frequency = 2, depth = [2, 99],
-    pools = [lake = [tries = 2, chance = 1, size = [79, 41], floor = 60], chasm = [tries = 0]],
+    pools = [lake = [tries = 2, chance = 1, size = [79, 41], floor = 60], chasm = [tries = 0], bog = [tries = 1, chance = 0.7]],
     breeds = [marshtroll = 3, marsh = 3], styles = [ruin = 2, cave = 2, crypt = 0.5]
   ],
   riven = [
@@ -269,10 +278,10 @@ fun hide(map, dice) {
   }
 }
 
-// The cells no pool takes, as a field of 1: where the hero starts, and all
+// The cells a pool does not take, as a field of 1: where the hero starts, and all
 // that is no bare floor or rock (doorways, the stairs), with the cells
-// beside it.
-fun dry(map) {
+// beside it; but it may lie right beside what it lies `by`.
+fun dry(map, pool) {
   var kept = rl.field(map.width, map.height, 0);
   kept->set(map.start[0], map.start[1], 1);
   for y in range(map.height) {
@@ -280,6 +289,7 @@ fun dry(map) {
       var tile = map->tile(x, y);
       if tile == level.WALL or tile == level.FLOOR { continue; }
       kept->set(x, y, 1);
+      if tile == pool.by { continue; }
       for side in level.SIDES { kept->set(x + side[0], y + side[1], 1); }
     }
   }
@@ -295,7 +305,7 @@ fun spill(map, dice, pool, kept) {
   var h = pool.size[1];
   var blob = rl.blob(w, h, dice);
   // Over a room, give or take: a pool in the rock is no pool.
-  var middle = level.middle(dice->pick(map.rooms));
+  var middle = if pool.by == nil { level.middle(dice->pick(map.rooms)) } else { dice->pick(map.tiles->cells(pool.by)) };
   var ox = middle[0] - w \ 2 + dice->int(-rules.levels.poolShift, rules.levels.poolShift);
   var oy = middle[1] - h \ 2 + dice->int(-rules.levels.poolShift, rules.levels.poolShift);
   ox = math.max(1, math.min(map.width - w - 1, ox));
@@ -305,7 +315,7 @@ fun spill(map, dice, pool, kept) {
   for cell in blob->cells(1) {
     var x = ox + cell[0];
     var y = oy + cell[1];
-    if kept->get(x, y) == 1 or (pool.thin != nil and not dice->chance(pool.thin)) { continue; }
+    if kept->get(x, y) == 1 or (pool.styles != nil and not (map->styleAt(x, y) in pool.styles)) or (pool.thin != nil and not dice->chance(pool.thin)) { continue; }
     var border = blob->count(cell[0], cell[1], 1, 1) < 9;
     var rock = map->tile(x, y) == level.WALL;
     var becomes = if border { pool.rim } else { pool.inside };
@@ -382,16 +392,19 @@ fun cross(map, dice, pool, tiles) {
 
 // Lays a pool over the level where it fits, a few tries, if any does.
 fun pour(map, dice, pool) {
-  var kept = dry(map);
+  if pool.by != nil and #map.tiles->cells(pool.by) == 0 { return; }
+  var kept = dry(map, pool);
   for attempt in range(POOL_TRIES) {
     var tiles = spill(map, dice, pool, kept);
     if tiles == nil { continue; }
     if pool.crossing != nil { cross(map, dice, pool, tiles); }
-    for cell in tiles->changed(map.tiles) {
+    var cells = tiles->changed(map.tiles);
+    for cell in cells {
       var tile = tiles->get(cell[0], cell[1]);
       map->setTile(cell[0], cell[1], tile);
       map->shine(cell[0], cell[1], level.TILES[tile]);
     }
+    if pool.gas { map.vents->push(for cell in cells { [cell[0], cell[1]] }); }
     // (A room that is under water from wall to wall is none any more.)
     map.rooms = for room in map.rooms { if #map->floorOf(room) > 0 { room } };
     return;
@@ -441,6 +454,21 @@ fun nook(map, x, y, what) {
   return open == 9;
 }
 
+// Takes away the cobwebs that hang in an only way: they hold whoever walks into
+// them (terrain.tear), so there has to be a way round.
+fun sweep(map) {
+  var cost = map.cost->copy();
+  for web in map.tiles->cells(level.WEB) {
+    cost->set(web[0], web[1], 0);
+    var sides = for at in level.around(web[0], web[1], 1, false) { if cost->get(at[0], at[1]) > 0 { at } };
+    if #sides == 0 { continue; }
+    var far = rl.dijkstra(cost, [sides[0]]);
+    if #(for at in sides { if far->get(at[0], at[1]) == math.inf { at } }) == 0 { continue; }
+    cost->set(web[0], web[1], 1);
+    map->setTile(web[0], web[1], level.FLOOR);
+  }
+}
+
 // Stands about what the level and its mood have strewn (STREWN), once
 // the machines are built: neither that nor its pods where someone already
 // stands (`taken(x, y)`), the hero or one of the machines' creatures.
@@ -485,6 +513,7 @@ fun strew(map, dice, taken) {
       }
     }
   }
+  sweep(map);
 }
 
 // What the rocks have become that stand free, in a style that has `rocks`:

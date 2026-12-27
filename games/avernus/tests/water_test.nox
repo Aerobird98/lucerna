@@ -50,7 +50,7 @@ fun testFishKeepAwayFromWhoeverComesNear() {
   eel.breed = clone(eel.breed);
   eel.breed.speed = 1;
   scene.rests(game, 1);
-  assert(fish->state() == "fleeing" and said(game, "message.scared") == 1, "%(fish->state()): %(scene.said(game))");
+  assert(fish->state() == "fleeing" and said(game, "message.startled.splashes.it") == 1, "%(fish->state()): %(scene.said(game))");
   scene.rests(game, 3);
   assert(apart(fish, eel) > monsters.BREEDS.fish.sight and wet(game, fish), "it is %(apart(fish, eel)) steps away");
 }
@@ -112,7 +112,7 @@ fun testFishAreNoOnesEnemy() {
   game->watch();
   assert(said(game, "message.see.one") == 1 and game.hero.pilot != nil, "the fish stop the hero");
   assert(senses.sees(game, fish) and #senses.visible(game) == 0 and game->menace() == nil, "the fish count as enemies");
-  game->rouse(nil, fish.x, fish.y, 1, [game.hero.x, game.hero.y]);
+  game->rouse(nil, fish.x, fish.y, 1, game.hero);
   fish->struck(game, game.hero);
   assert(fish.target == nil, "the fish are after the hero");
   assert(not ("fish" in monsters.FOES) and "piranha" in monsters.FOES, "%(monsters.FOES)");
@@ -149,6 +149,10 @@ fun testPiranhasHuntTogetherInTheWater() {
   }
   assert(far <= SIZE and all < 4, "one was %(far) steps from the first, all %(all) on average");
   assert(pack[0].target == nil, "they hunt whom they do not see");
+  for i, one in pack {
+    one.x = 8 + i % 2;
+    one.y = 8 + i \ 2;
+  }
   game.hero.x = 1;
   game->look();
   game->watch();
@@ -193,7 +197,7 @@ fun testThoseWhoCannotFollowWaitAtTheEdge() {
     var goblin = scene.put(game, "goblin", SIZE + 2, hero.y);
     goblin.sight = 2 * SIZE;
     goblin.darkvision = 2 * SIZE;
-    goblin->spot(game, hero.x, hero.y);
+    goblin->spot(game, hero);
     for i in range(60) {
       scene.rests(game, 1);
       assert(game.level->tile(goblin.x, goblin.y) == level.FLOOR, "it is in the %(level.TILES[game.level->tile(goblin.x, goblin.y)].key)");
@@ -217,25 +221,20 @@ fun testBloodInTheWaterCallsWhatLivesThere() {
   assert(far.target != nil and far.target[0] == hero.x and goblin.target == nil, "the blood calls %(far.target), the goblin %(goblin.target)");
 }
 
-// Every level's deep water has fish by its size, and all that live in it
-// are put there.
+// All that live in deep water are put there, and now and then there is one
+// that hunts.
 fun testDeepWaterIsStocked() {
-  var schools = 0;
   var hunters = 0;
   for seed in range(1, 13) {
     var game = play.unwatched(seed, nil);
     game->enter(5);
-    var deep = game.level.tiles->cells(level.DEEP);
-    var fish = for one in game.monsters { if one.breed.key == "fish" { one } };
-    assert(#fish == rules.levels.fish.most or #fish == #deep \ rules.levels.fish.water, "%(#fish) schools in %(#deep) cells");
-    schools += #fish;
     for one in game.monsters {
-      if not one.breed.deep { continue; }
+      if one.breed.lives != level.DEEP { continue; }
       assert(wet(game, one), "%(one.breed.key) is on dry land");
       if not one.breed.neutral { hunters += 1; }
     }
   }
-  assert(schools > 0 and hunters > 0, "%(schools) schools, %(hunters) hunters");
+  assert(hunters > 0, "nothing hunts in 12 levels");
 }
 
 // A pack is put in one water: in none that is near, but apart from it.
@@ -250,7 +249,7 @@ fun testAPackSharesItsWater() {
     game.monsters = [];
     monsters.populate(game);
     for one in game.monsters {
-      if not one.breed.deep or one == one.pack[0] { continue; }
+      if one.breed.lives != level.DEEP or one == one.pack[0] { continue; }
       mates += 1;
       assert(one.x == one.pack[0].x, "one is at %(one.x),%(one.y), the first of its pack at %(one.pack[0].x),%(one.pack[0].y)");
     }

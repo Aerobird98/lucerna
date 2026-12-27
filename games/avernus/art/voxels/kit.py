@@ -57,6 +57,7 @@ FLOORS = {"halls": ("loam", "clay"), "crypt": ("slab", "grave"), "cave": ("silt"
 PAVING = {style: {"%s%d" % (style, i): mixed(*two, i / 5) for i in range(6)} for style, two in FLOORS.items()}
 FAMILIES["old"] = mixed("crypt", "loam", 0.55)  # the wall of a ruin
 FAMILIES["drift"] = mixed("gold", "stone", 0.5)  # wood that has stood in the weather
+FAMILIES |= {"mire": mixed("umber", "marsh", 0.3), "murk": mixed("pool", "umber", 0.4)}  # mud, and the water that stands in it
 FAMILIES |= {"olive": mixed("moss", "gold", 0.45), "mould": mixed("moss", "slate", 0.6)}  # the hides of goblins
 FAMILIES |= {"wine": mixed("plum", "rust", 0.5), "lead": mixed("plum", "slate", 0.5)}  # and the wings of bats
 TURF = {"turf0": mixed("moss", "teal", 0.14), "turf1": FAMILIES["moss"], "turf2": mixed("moss", "marsh", 0.45)}
@@ -144,6 +145,24 @@ class Body:
                         continue
                     self.dot(x, y, z, tone(x, y, z) if callable(tone) else tone, fam)
 
+    def slab(self, x, half, low, high, tone, top=(1,), fam=None):
+        """A slice across the body at x, so far to both sides of its middle: flat, with its long edges cut, above by `top` a row from
+        the highest down, and below by one. `tone` is a step or a function of (x, y, z, how far up it is)."""
+        for z in range(low, high + 1):
+            wide = half - (top[high - z] if high - z < len(top) else z == low)
+            for y in range(N // 2 - wide, N // 2 + wide):
+                self.dot(x, y, z, tone(x, y, z, (z - low) / max(1, high - low)) if callable(tone) else tone, fam)
+
+    def line(self, points, tone, fam=None):
+        """A limb a voxel thick through (x, y, z) points. Where it slants it goes along one axis at a time, so that it holds together."""
+        for p, q in zip(points, points[1:]):
+            steps = int(2 * max(abs(u - v) for u, v in zip(p, q))) + 1
+            last = [math.floor(u + 0.5) for u in p]
+            for i in range(steps + 1):
+                for axis in range(3):
+                    last[axis] = math.floor(p[axis] + (q[axis] - p[axis]) * i / steps + 0.5)
+                    self.dot(*last, tone, fam)
+
     def limb(self, points, ys, tone, thick=2, fam=None):
         """A limb through (x, z) points, `thick` along x, on the rows `ys`; no diagonal steps."""
         for (xa, za), (xb, zb) in zip(points, points[1:]):
@@ -195,6 +214,12 @@ def solid(occ, rgb):
     """A body of what is already built."""
     body = Body("slate")
     body.occ, body.rgb = occ, rgb
+    return body
+
+
+def slept(body):
+    """A body in the colours of one asleep."""
+    body.rgb[body.occ] = dull(body.rgb[body.occ].astype(float))
     return body
 
 

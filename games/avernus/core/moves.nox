@@ -40,18 +40,18 @@ fun lungeThrough(game, actor, x, y) {
 // monster's; to the howler itself, for the hero's challenge.
 fun howl(game, actor, move, x, y) {
   game->told(actor, "message.move.howl");
-  game->rouse(actor, actor.x, actor.y, rules.monsters.cry, if actor->heroic() { [actor.x, actor.y] } else { [x, y] });
+  game->rouse(actor, actor.x, actor.y, rules.monsters.cry, if actor->heroic() { actor } else { game->actorAt(x, y) });
   return turn.succeed();
 }
 
-// A roar wakes who hears it as a howl does, but calls no one: every enemy near
-// that sees where it comes from gets what it gives.
+// A roar wakes who hears it as a howl does, but calls no one: everyone near of
+// another side that sees where it comes from gets what it gives.
 fun roar(game, actor, move, x, y) {
   game->told(actor, "message.move.roar");
   game->rouse(actor, actor.x, actor.y, rules.monsters.cry, nil);
-  for enemy in game->enemies(actor) {
-    if rl.steps(actor.x, actor.y, enemy.x, enemy.y) <= move.reach { game->befall(enemy, move, actor); }
-  }
+  game->near(actor.x, actor.y, move.reach, fun(other) {
+    if not game->fellows(actor, other) and senses.beholds(game, actor, other) { game->befall(other, move, actor); }
+  });
   return turn.succeed();
 }
 
@@ -120,6 +120,8 @@ fun afflict(game, actor, move, x, y) {
 // when it "sees", with the blow when it is a "hit" move. helps: the
 // condition goes on a friend in sight instead (the hero has none, and
 // takes it itself).
+// holds: the condition lasts for as long as the one who made the move has hold
+// of the other (stats.Condition).
 // pushes: a "hit" move that hurls whom the blow hits as many steps back.
 // steals: a "hit" move that takes something out of the pack of whom the
 // blow lands on, not what that one has in use, nor a key.
@@ -143,6 +145,9 @@ def MOVES = [
   poison = [
     worth = 3, when = "hit", gives = "poisoned", turns = rules.turns.poisoned, chance = 0.2, learn = 4
   ],
+  venom = [
+    worth = 4, when = "hit", gives = "poisoned", turns = rules.turns.venom, chance = 0.6, learn = 4
+  ],
   lunge = [
     worth = 5, when = "sees", aim = "lunge", does = lunge, reach = 2, chance = 0.5, wait = 5, learn = 3
   ],
@@ -163,6 +168,9 @@ def MOVES = [
   ],
   hurl = [
     worth = 4, when = "hit", pushes = 1, chance = 0.25, learn = 4
+  ],
+  grip = [
+    worth = 3, when = "hit", gives = "caught", holds = true, chance = 0.5, learn = 4
   ],
   steal = [
     worth = 1, when = "hit", steals = true, chance = 0.6, learn = 4
@@ -203,6 +211,7 @@ fun ready(actor, key) {
 // What an actor lacks that a move needs, as a line, or nil.
 fun lacks(actor, move) {
   if move.shoots and items.loaded(actor) == nil { return texts.line("message.item.noBow"); }
+  if move.aim == "lunge" and actor->rooted() { return texts.line("message.walk.caught"); }
   if move.staff and choices.staff(actor) == nil { return texts.line("message.move.noStaff"); }
   return nil;
 }
@@ -392,7 +401,7 @@ fun steal(game, attacker, target) {
 fun hit(game, attacker, target) {
   for key in attacker.slots {
     var move = MOVES[key];
-    if move.when != "hit" or not game.dice->chance(move.chance) { continue; }
+    if move.when != "hit" or (move.holds and target->holder() == attacker) or not game.dice->chance(move.chance) { continue; }
     if game->befall(target, move, attacker) { witness(game, attacker, key); }
   }
 }

@@ -17,7 +17,7 @@ What matters most, in this order:
 4. Colour varies inside one family.
 
 All art is original.
-A model seen elsewhere may be measured for its proportions, but it is never copied, and neither is a known character.
+A model seen elsewhere may be measured for its proportions, but never copied, nor is a known character.
 
 ## The cell
 
@@ -63,6 +63,7 @@ A model seen elsewhere may be measured for its proportions, but it is never copi
 - An open mouth reads from above only when it opens both ways and is dark inside.
 - An elemental is its element with a few dark hard parts that give it edges.
 - A body with no limbs is a stack of cut slices whose middle follows a wave.
+- One that lives in water keeps to the middle 22 voxels, clear of a pool's rim.
 
 ## Kinds of one breed
 
@@ -92,7 +93,7 @@ The difference must show from above and on the back, which is what the camera se
 - A creature that dies tips over in whole voxels and ends in a clean quarter turn.
   One with no legs spreads out flat (`MELTS`).
 - A sleeper lies folded, a step darker, and breathes by one voxel.
-  A big beast has a figure of its own for it, curled up with the head on a paw.
+  A big beast, a flat one and a flock have a figure of their own for it.
 - A move with poses of its own, such as a roar, is a set in the breed's line, named in `ACTS` of `outputs/forms.nox`.
 
 ## Conditions and gear
@@ -112,13 +113,12 @@ The difference must show from above and on the back, which is what the camera se
   What is lower is seen through it, and what is higher breaks it.
 - A small fish is seen from above, so its outline there tells it, with a light along the back.
 - A school is one figure: its fish keep side by side and turn together, each at its own distance and beat.
-  A second school in the next cell then reads as more of the same one.
 - A school that dies drifts apart, belly up and pale.
 
 ## Blows
 
 - Blood is thrown one way: a long pool, strings of unequal length, and drops that get smaller the farther out they are.
-  A round stain with a highlight reads as a heart, and a small cross as a medical sign.
+  A round stain with a highlight reads as a heart.
 - The sprays of a breed are in `effects.SPRAYS`, by what it is made of.
 
 ## Making one

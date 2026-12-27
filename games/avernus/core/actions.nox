@@ -82,16 +82,23 @@ class Rest {
   }
 }
 
+// A step of one that is held (Actor.rooted): it is lost, and the turn goes by.
+fun struggle(game, actor) {
+  if actor->heroic() { game->say("message.walk.caught"); }
+  return turn.succeed();
+}
+
 class Descend {
   fun command(self, actor) { return ["descend"]; }
   fun perform(self, game, actor) {
     if game.level->tile(actor.x, actor.y) != level.STAIRS { return turn.fail(texts.line("message.walk.noStairs")); }
+    if actor->rooted() { return struggle(game, actor); }
     game->descend();
     return turn.succeed();
   }
 }
 
-// Goes under the deep water it is in (Game.dive).
+// Goes under what it is in, that hides it (Game.dive).
 class Dive {
   fun perform(self, game, actor) {
     game->dive(actor, true);
@@ -113,7 +120,7 @@ class Attack {
       game->tell(actor, target, "message.flinch", [actor = actor->named(), target = target->named()]);
       return turn.succeed();
     }
-    // From under the water, it comes up to strike.
+    // From under what hides it, it comes up to strike.
     if actor.submerged { game->dive(actor, false); }
     game->blow(actor, target, [accuracy = actor.accuracy, damage = actor.damage, sure = self.sure, wait = 0]);
     return turn.succeed();
@@ -252,6 +259,7 @@ class Walk {
     if not map->clear(actor.x, actor.y, x, y, way) { return turn.fail(texts.line("message.walk.corner")); }
     if other != nil { return self->bump(game, actor, other); }
     if met != nil { return met; }
+    if actor->rooted() { return struggle(game, actor); }
     if past != nil { game->shift(past, actor.x, actor.y); }
     game->shift(actor, x, y, self.careful);
     return turn.succeed();
@@ -294,15 +302,15 @@ class Walk {
     return turn.fail(texts.line(refuses or "message.walk.wall"));
   }
 
-  // Into an enemy is an attack; monsters do not fight each other.
+  // Into an enemy is an attack; monsters do not fight their own.
   fun bump(self, game, actor, other) {
-    // What is under the water is out of reach: the step is lost on it
-    // (so the world goes on, and it may come up).
+    // What is under the water or in the grass is out of reach: the step is lost
+    // on it (so the world goes on, and it may come up).
     if other.submerged {
-      if actor->heroic() { game->say("message.walk.stirs"); }
+      if actor->heroic() { game->say("message.walk.stirs.%(level.TILES[other.breed.hides].key)"); }
       return turn.succeed();
     }
-    if other->heroic() or actor->heroic() { return turn.instead(Attack(other)); }
+    if other->heroic() or actor->heroic() or game->opposed(actor, other) { return turn.instead(Attack(other)); }
     return turn.fail(texts.line("message.walk.something"));
   }
 }

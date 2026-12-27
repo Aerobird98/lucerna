@@ -1,6 +1,8 @@
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <tuple>
+#include <unordered_map>
 #include <utility>
 
 #include "../core/cells.hpp"
@@ -215,6 +217,46 @@ struct Script::Voxel {
         return 0;
     }
 
+    // voxel.water(kinds, colours, reach?): the water on a cell of the level lets
+    // so much of red, green and blue through as the colour says that a map has for
+    // its number in the field `kinds`; or as those of all within `reach` of it do
+    // together, so that one kind of water runs into the next.
+    static int water(NoxVM *vm, int) {
+        const Field *kinds = fieldArg(vm, 1);
+        if (!nox_is_map(vm, 2)) return nox_error_kind(vm, "argument", "argument 2 must be a map: a colour for every kind of water");
+        int reach = given(vm, 3) ? within(vm, 3, kFar) : 0;
+        if (nox_has_error(vm)) return 0;
+        // What each cell lets through, and 1 for one of which that is told.
+        std::unordered_map<double, std::array<float, 4>> colours;
+        nox_push_nil(vm);
+        while (nox_next(vm, 2)) {
+            std::optional<Color> color = colorAt(vm, -1);
+            if (!nox_is_number(vm, -2) || !color) return nox_error_kind(vm, "argument", "a map of waters has a colour for a number");
+            colours[nox_to_number(vm, -2)] = {color->r / 255.0F, color->g / 255.0F, color->b / 255.0F, 1};
+            nox_pop(vm, 1);
+        }
+        Cells<std::array<float, 4>> own{kinds->width(), kinds->height()};
+        Scene &scene = of(vm).scene_;
+        scene.water = {kinds->width(), kinds->height(), {1, 1, 1}};
+        for (int y = 0; y < own.height(); y++) {
+            for (int x = 0; x < own.width(); x++) {
+                auto found = colours.find(kinds->at(x, y));
+                if (found != colours.end()) own.at(x, y) = found->second;
+            }
+        }
+        for (int y = 0; y < own.height(); y++) {
+            for (int x = 0; x < own.width(); x++) {
+                std::array<float, 4> sum{};
+                own.about({x, y}, reach, [&](const std::array<float, 4> &one) {
+                    for (std::size_t i = 0; i < 4; i++) sum[i] += one[i];
+                });
+                if (sum[3] > 0) scene.water.at(x, y) = {sum[0] / sum[3], sum[1] / sum[3], sum[2] / sum[3]};
+            }
+        }
+        scene.changes++;
+        return 0;
+    }
+
     // voxel.show(left, top, width, height, x, y, wide): the picture is in this
     // part of the grid until it is cleared or drawn over, the cell x, y of the
     // level (or a voxel beside its middle) in its middle and a cell of the level `wide` cells of the grid wide.
@@ -309,6 +351,7 @@ const NoxFunction Script::kVoxel[] = {
     {"stain", Voxel::stain, 3, 4},
     {"mark", Voxel::mark, 3, 3},
     {"light", Voxel::light, 1, 2},
+    {"water", Voxel::water, 2, 3},
     {"show", Voxel::show, 7, 7},
     {"shown", Voxel::shown, 2, 2},
     {"under", Voxel::under, 2, 2},

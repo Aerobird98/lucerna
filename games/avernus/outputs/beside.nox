@@ -235,7 +235,7 @@ fun heap(world, pile, key, x, y, late) {
   pile->push(laid(key) .. [if lies { late } else { 0 }, forms.sunk(key)]);
   // (Laid the same way, as it is as many and in as many ways.)
   if forms.about(key).flows != nil and #sides < 4 { pile->push(laid(forms.about(key).flows) .. [0, 0]); }
-  for borne in forms.some("bears", key, x, y) { pile->push(alone(world, borne, x, y) .. [late, forms.sunk(borne)]); }
+  for what in forms.borne(key, x, y, style(world, x, y)) { pile->push(alone(world, what, x, y) .. [late, forms.sunk(what)]); }
 }
 
 // Whether there is land on a cell, at which a water beside it runs out.

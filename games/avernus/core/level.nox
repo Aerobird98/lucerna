@@ -30,7 +30,8 @@ def TRAP = 18;          // A trap in the floor that has been found (one that
 def BARREL = 19;        // Stands on the floor: in the way, but seen over; whoever
                         // walks into it breaks it open (Game.smash). It burns.
 def BROKEN = 20;        // What is left of a barrel: staves on the floor.
-def WEB = 21;           // Old cobwebs on the floor: nothing but a look. They burn.
+def WEB = 21;           // Cobwebs: whoever walks into them tears them and is held a
+                        // while (terrain.tear). They burn.
 def CHEST = 22;         // Stands on the floor like a barrel; whoever walks into
                         // it opens it (Game.open), and there is always a thing in it.
 def LOCKED_CHEST = 23;  // One that wants a key, and keeps more.
@@ -64,14 +65,18 @@ def SWIFTROOT = 48;     // A swiftroot, a rare herb of the ruins, and
 def SWIFTPODS = 49;     // a pod of it: haste for a few turns.
 def LEADROOT = 50;      // A leadroot, a herb of the shores, and
 def LEADPODS = 51;      // a pod of it: those about grow heavy for a while.
+def MUD = 52;           // It slows whoever stands in it, and sticks (terrain.mire).
+// What a step costs a path onto what no one treads on without need: all go
+// round it where there is a way round.
+def SHUNNED = rules.levels.shunned;
 // All there is to say of a tile, in one place: a new tile is a number
 // above and a line here.
 //   key: its name: a text under "tile", and what a view finds its look
 //     by (looks.nox has the tile view's).
 //   solid: a wall to see; the hero takes it for one.
 //   blocked: no one walks on it.
-//   shunned: a step onto it costs a path more, so all but those that float
-//     go round it where there is a way round.
+//   price: what a step onto it costs a path (1 if left out), but for one that
+//     floats.
 //   run: open ground, which one who runs runs on over.
 //   awash: water runs over it, so blood does not stay on it.
 //   light: how far the light it gives shines (lights.nox has its colour).
@@ -79,6 +84,8 @@ def LEADPODS = 51;      // a pod of it: those about grow heavy for a while.
 //     readily it catches (1 if left out).
 //   refuses: what one who would step on it is told, if anything but that
 //     there is a wall in the way (actions.Walk).
+//   stirs: what is heard when one that hides in it (monsters.BREEDS `hides`)
+//     goes under or comes up, an event.
 //   opens: a shut door, and the tile it is for as long as someone or
 //     something is in it (Game.shift, Game.shut).
 // The Type Object pattern and the Flyweight pattern: the grid holds a tile's number,
@@ -92,20 +99,20 @@ def TILES = [
   (SECRET_DOOR) = [key = "secretDoor", solid = true, opens = OPEN_DOOR],
   (TORCH) = [key = "torch", solid = true, blocked = true, light = 7],
   (FUNGUS) = [key = "fungus", run = true, light = 2.5],
-  (GRASS) = [key = "grass", run = true, ash = FLOOR],
+  (GRASS) = [key = "grass", run = true, ash = FLOOR, stirs = "rustles"],
   (VENT) = [key = "vent"],
   (LOCKED) = [key = "locked", solid = true, blocked = true],
   (ALTAR) = [key = "altar"],
   (CAGE) = [key = "cage"],
   (BARRICADE) = [key = "barricade", refuses = "message.walk.barricade", solid = true, blocked = true, ash = FLOOR],
   (WATER) = [key = "water"],
-  (DEEP) = [key = "deep", refuses = "message.walk.deep", blocked = true],
+  (DEEP) = [key = "deep", refuses = "message.walk.deep", blocked = true, stirs = "splashes"],
   (CHASM) = [key = "chasm", refuses = "message.walk.chasm", blocked = true],
   (BRIDGE) = [key = "bridge", ash = CHASM],
-  (TRAP) = [key = "trap", shunned = true],
+  (TRAP) = [key = "trap", price = SHUNNED],
   (BARREL) = [key = "barrel", blocked = true, ash = FLOOR, stout = 0.3],
   (BROKEN) = [key = "broken", run = true, ash = FLOOR, stout = 0.3],
-  (WEB) = [key = "web", run = true, ash = FLOOR],
+  (WEB) = [key = "web", price = SHUNNED, ash = FLOOR],
   (CHEST) = [key = "chest", blocked = true],
   (LOCKED_CHEST) = [key = "lockedChest", blocked = true],
   (OPEN_CHEST) = [key = "openChest", refuses = "message.walk.chest", blocked = true],
@@ -114,28 +121,29 @@ def TILES = [
   (CHAIR) = [key = "chair", run = true, ash = FLOOR, stout = 0.3],
   (STONES) = [key = "stones", run = true, awash = true],
   (BLOODWORT) = [key = "bloodwort", blocked = true, ash = FLOOR],
-  (PODS) = [key = "pods", shunned = true, ash = FLOOR],
+  (PODS) = [key = "pods", price = SHUNNED, ash = FLOOR],
   (GILLWORT) = [key = "gillwort", blocked = true, ash = FLOOR],
-  (GILLPODS) = [key = "gillpods", shunned = true, ash = FLOOR],
+  (GILLPODS) = [key = "gillpods", price = SHUNNED, ash = FLOOR],
   (FLOATCAP) = [key = "floatcap", blocked = true, ash = FLOOR],
-  (FLOATPODS) = [key = "floatpods", shunned = true, ash = FLOOR],
+  (FLOATPODS) = [key = "floatpods", price = SHUNNED, ash = FLOOR],
   (PUFFBALL) = [key = "puffball", blocked = true, ash = FLOOR],
-  (PUFFPODS) = [key = "puffpods", shunned = true, ash = FLOOR],
+  (PUFFPODS) = [key = "puffpods", price = SHUNNED, ash = FLOOR],
   (HEMLOCK) = [key = "hemlock", blocked = true, ash = FLOOR],
-  (HEMPODS) = [key = "hempods", shunned = true, ash = FLOOR],
+  (HEMPODS) = [key = "hempods", price = SHUNNED, ash = FLOOR],
   (SHRUB) = [key = "shrub", refuses = "message.walk.shrub", blocked = true, ash = FLOOR],
   (SHADEWORT) = [key = "shadewort", blocked = true, ash = FLOOR],
-  (SHADEPODS) = [key = "shadepods", shunned = true, ash = FLOOR],
+  (SHADEPODS) = [key = "shadepods", price = SHUNNED, ash = FLOOR],
   (GLOWCAP) = [key = "glowcap", blocked = true, ash = FLOOR],
-  (GLOWPODS) = [key = "glowpods", shunned = true, ash = FLOOR],
+  (GLOWPODS) = [key = "glowpods", price = SHUNNED, ash = FLOOR],
   (NETTLE) = [key = "nettle", blocked = true, ash = FLOOR],
-  (NETTLEPODS) = [key = "nettlepods", shunned = true, ash = FLOOR],
+  (NETTLEPODS) = [key = "nettlepods", price = SHUNNED, ash = FLOOR],
   (SLEEPCAP) = [key = "sleepcap", blocked = true, ash = FLOOR],
-  (SLEEPPODS) = [key = "sleeppods", shunned = true, ash = FLOOR],
+  (SLEEPPODS) = [key = "sleeppods", price = SHUNNED, ash = FLOOR],
   (SWIFTROOT) = [key = "swiftroot", blocked = true, ash = FLOOR],
-  (SWIFTPODS) = [key = "swiftpods", shunned = true, ash = FLOOR],
+  (SWIFTPODS) = [key = "swiftpods", price = SHUNNED, ash = FLOOR],
   (LEADROOT) = [key = "leadroot", blocked = true, ash = FLOOR],
-  (LEADPODS) = [key = "leadpods", shunned = true, ash = FLOOR]
+  (LEADPODS) = [key = "leadpods", price = SHUNNED, ash = FLOOR],
+  (MUD) = [key = "mud", price = 2]
 ];
 // What a step into a shut door costs one that it bars: there is no way.
 def DOORLESS = [=];
@@ -194,7 +202,6 @@ def DECOR = [
   // Of a big beast (machines.nox).
   claws = [key = "claws", on = [WALL]],
   bed = [key = "bed", on = [FLOOR]],
-  skull = [key = "skull", on = [STATUE]],
   // Pools behind rims of the stone that water lays down, by the step they lie
   // on, from the lowest; and what hangs over a lake and shines.
   basin = [key = "basin", on = [WATER]],
@@ -204,9 +211,6 @@ def DECOR = [
 ];
 texts.dress(DECOR, "decor");
 
-// What a step onto a found trap costs, next to one onto floor: the
-// paths of all go round it where there is a way round.
-def SHUNNED = rules.levels.shunned;
 // The four sides of a cell, and the eight ways a step goes, row by row.
 def SIDES = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 def STEPS = [[-1, -1], [0, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [0, 1], [1, 1]];
@@ -289,19 +293,19 @@ fun blocked(tile) { return tile != nil and TILES[tile].blocked == true; }
 // Whether a tile takes one that goes this way (Actor.way).
 fun takes(tile, way) { return not blocked(tile) or (way == "swim" and tile == DEEP) or (way == "float" and hollow(tile)); }
 // What keeps a breed from a tile however it goes, the key of a text, or
-// nil: one of deep water keeps to it, and one that a shut door bars has
+// nil: one that `lives` in a tile keeps to it, and one that a shut door bars has
 // nothing to open it with.
 fun keeps(breed, tile) {
-  if breed.deep and tile != DEEP { return "message.walk.deep"; }
-  if breed.barred and tile != nil and TILES[tile].opens != nil { return "message.walk.wall"; }
-  return nil;
+  var stays = breed.lives != nil and tile != breed.lives;
+  var barred = breed.barred and tile != nil and TILES[tile].opens != nil;
+  return if stays or barred { "message.walk.wall" } else { nil };
 }
 // Whether blood stays on a tile: where one walks dry with nothing under
 // the feet but the floor's own colour.
 fun holds(tile) { return TILES[tile].run == true and TILES[tile].awash != true; }
 // What a step onto a tile costs: 0 where no one walks. (No one treads
 // on a pod without meaning to, as on a trap that is known.)
-fun walked(tile) { return if blocked(tile) { 0 } else if TILES[tile].shunned { SHUNNED } else { 1 }; }
+fun walked(tile) { return if blocked(tile) { 0 } else { TILES[tile].price or 1 }; }
 
 class Level {
   var depth, width, height;
@@ -319,13 +323,12 @@ class Level {
   var lights = [];    // [x, y, radius, colour], for rl.light.
   var gas = [=];      // By cell (see index): [kind, volume].
   var fire = [=];     // By cell index: turns left to burn.
-  var vents = [];     // [x, y] of every vent.
+  var vents = [];     // Where swamp gas comes up, each a list of cells, one of
+                      // which it does at a time: a vent, or all of a bog.
   var marks = [=];    // By cell index: what is there only to be seen (a key
                       // of DECOR), and
   var stains = [=];   // where blood was shed: [whether the hero's, the
                       // hero's turn it was shed in].
-  var signs = [];     // [x, y] of the marks that tell of what is near, not
-                      // seen yet.
   var worts = [];     // [x, y, turns] of every stalk of a herb: how long its next
                       // pod has been growing.
   var traps = [=];    // By cell index: the kind of the trap in the floor
@@ -438,7 +441,7 @@ class Level {
     self.tiles->set(x, y, tile);
     self.version += 1;
     if not holds(tile) { self.stains[self->index(x, y)] = nil; }
-    if tile == VENT { self.vents->push([x, y]); }
+    if tile == VENT { self.vents->push([[x, y]]); }
     if stalkOf(tile) != nil { self.worts->push([x, y, 0]); }
     var cost = walked(tile);
     if self.cost->get(x, y) != cost or TILES[was].opens != TILES[tile].opens { self.walking += 1; }
@@ -487,8 +490,8 @@ class Level {
   fun clear(self, x, y, toX, toY, way) { return x == toX or y == toY or (self->open(toX, y, way) and self->open(x, toY, way)); }
 
   // The cost of walking as far as the hero knows, for how `actor` goes
-  // now: one that floats goes over the chasms, the deep water, the traps
-  // and the pods it knows as over the floor, but only where it gets to and
+  // now: one that floats goes over the chasms, the deep water, the mud, the
+  // traps and the pods it knows as over the floor, but only where it gets to and
   // on to plain ground from before its floating ends.
   fun knownWay(self, actor) {
     var left = actor->left("floating");
@@ -498,7 +501,8 @@ class Level {
     for at in around(actor.x, actor.y, math.min(left, self.width)) {
       var tile = self->tile(at[0], at[1]);
       if not self->known(at[0], at[1]) { continue; }
-      if hollow(tile) or TILES[tile].shunned { over->push(at); } else if self.knownCost->get(at[0], at[1]) != 0 { plain->push(at); }
+      var price = self.knownCost->get(at[0], at[1]);
+      if hollow(tile) or price > 1 { over->push(at); } else if price != 0 { plain->push(at); }
     }
     if #over == 0 { return self.knownCost; }
     var cost = priced(self.knownCost, over, 1);
@@ -516,25 +520,25 @@ class Level {
 
   // Whether an actor steps onto a cell of itself.
   fun enters(self, actor, x, y) {
-    return self->open(x, y, actor->way()) and keeps(actor.breed, self->tile(x, y)) == nil and (not self->stays(actor) or self->home(actor.breed, x, y));
+    return not actor->rooted() and self->open(x, y, actor->way()) and keeps(actor.breed, self->tile(x, y)) == nil and (not self->stays(actor) or self->home(actor.breed, x, y));
   }
 
   // What a step costs an actor, by the way it goes (Actor.way): there is none
   // to where its breed keeps from (see keeps).
   fun costOf(self, actor) {
-    if actor.breed.deep { return self->sunk(); }
+    if actor.breed.lives != nil { return self->only(actor.breed.lives); }
     var way = actor->way();
     var cost = if way == "float" { self.flown } else if way == "swim" { self.swum } else { self.cost };
     if actor.breed.barred { cost = self->doorless(cost); }
     return if self->stays(actor) { self->homely(cost, actor.breed) } else { cost };
   }
-  // The same after someone: one of deep water goes as if it came ashore too, and
-  // so lurks where the way over land leads on.
-  fun costAfter(self, actor) { return if actor.breed.deep { self.swum } else { self->costOf(actor) }; }
-  // What it costs one that keeps to deep water: nothing else is open to it.
-  fun sunk(self) {
+  // The same after someone: one that keeps to a tile goes as if it left it too,
+  // and so lurks where the way over other ground leads on.
+  fun costAfter(self, actor) { return if actor.breed.lives != nil { self.swum } else { self->costOf(actor) }; }
+  // What it costs one that keeps to a tile: nothing else is open to it.
+  fun only(self, tile) {
     var own = rl.field(self.width, self.height);
-    own->fill(1, self.tiles, DEEP);
+    own->fill(1, self.tiles, tile);
     return own;
   }
   // A cost with no way through a shut door: a copy.
@@ -584,6 +588,6 @@ return [
   SIDES = SIDES, STEPS = STEPS, inside = inside, middle = middle, within = within, priced = priced, hollow = hollow, around = around, reach = reach, nearest = nearest, closest = closest,
   WALL = WALL, FLOOR = FLOOR, DOOR = DOOR, OPEN_DOOR = OPEN_DOOR, STAIRS = STAIRS, SECRET_DOOR = SECRET_DOOR,
   BRIDGE = BRIDGE, STONES = STONES, WEB = WEB, CHAIR = CHAIR, BLOODWORT = BLOODWORT, GILLWORT = GILLWORT, FLOATCAP = FLOATCAP, PUFFBALL = PUFFBALL, PUFFPODS = PUFFPODS, HEMLOCK = HEMLOCK, SHADEWORT = SHADEWORT, GLOWCAP = GLOWCAP, NETTLE = NETTLE, SLEEPCAP = SLEEPCAP, SWIFTROOT = SWIFTROOT, LEADROOT = LEADROOT,
-  TORCH = TORCH, FUNGUS = FUNGUS, GRASS = GRASS, VENT = VENT, LOCKED = LOCKED, ALTAR = ALTAR, CAGE = CAGE, BARRICADE = BARRICADE, WATER = WATER, DEEP = DEEP, CHASM = CHASM, SHRUB = SHRUB, TRAP = TRAP, BARREL = BARREL, BROKEN = BROKEN, CHEST = CHEST, LOCKED_CHEST = LOCKED_CHEST, OPEN_CHEST = OPEN_CHEST, STATUE = STATUE, TABLE = TABLE,
+  TORCH = TORCH, FUNGUS = FUNGUS, GRASS = GRASS, VENT = VENT, LOCKED = LOCKED, ALTAR = ALTAR, CAGE = CAGE, BARRICADE = BARRICADE, WATER = WATER, DEEP = DEEP, CHASM = CHASM, MUD = MUD, SHRUB = SHRUB, TRAP = TRAP, BARREL = BARREL, BROKEN = BROKEN, CHEST = CHEST, LOCKED_CHEST = LOCKED_CHEST, OPEN_CHEST = OPEN_CHEST, STATUE = STATUE, TABLE = TABLE,
   solid = solid, opaque = opaque, blocked = blocked, takes = takes, keeps = keeps, DECOR = DECOR, TILES = TILES, SHUNNED = SHUNNED, HERBS = HERBS, stalkOf = stalkOf, podOf = podOf, Level = Level
 ];

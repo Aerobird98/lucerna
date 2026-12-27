@@ -1,6 +1,6 @@
 ---
 name: voxel-cave-art
-description: How what grew in the voxel caves of Avernus, and what beasts leave there, is made. Use when making or changing a dripstone, boulder, flowstone, rimstone pool, glow-worm or den of the voxel view.
+description: How what grew in the voxel caves of Avernus, and what beasts leave there, is made. Use when making or changing a dripstone, boulder, rimstone pool, glow-worm or den of the voxel view.
 ---
 
 # Voxel caves
@@ -34,7 +34,7 @@ The shape of a dripstone tells how the drops came, [computed](https://www.ncbi.n
 - Up to four stand on a cell, the tallest as high as a statue, and slim.
 - The floor runs on under it: a mat would be a plinth.
 
-## Pools and falls of stone
+## Pools
 
 - Pools lie in steps (`grotto.py`), each behind a rim that hangs over in bows, two a tile and seldom as wide as each other.
   The rim is the palest thing there, and folds hang from it.
@@ -42,9 +42,7 @@ The shape of a dripstone tells how the drops came, [computed](https://www.ncbi.n
   One set that the game raises has gaps between the steps.
 - Water runs over through a gap in the rim, as high as the pool.
   Laid on top of the rim it was a clip of glass.
-- A fall of flowstone is sheet before sheet of round folds, each lower than the one behind, in a hollow of the wall.
-  Without the hollow it was rubble, for the rock stands as far out.
-- Its shoulders are rounded in two steps of a voxel: flat they were crates, and as balls mushrooms.
+  It is solid there, so it is made in the colour that the game gives the water of a cave.
 - Glow-worms are threads with drops on them, over a lake that stays what it is (`hangs`).
   They have no upper end: they fade there into gaps, are brightest where they end, and lie in the water as spots of light.
 
@@ -64,4 +62,4 @@ A boulder (`stone.BOULDERS`) is two blocks of the walls' rock, a broad one and a
   They are as deep as wide, dark within, and pale along one edge.
 - Of a wall cut low notches in its brink are left of them.
 - A bed is a dark hollow in a mound of hay, with a few stalks: an even ring is a wreath.
-- Bones lie about a den, and a skull on a rock before it, where one comes in.
+- Bones lie about a den.

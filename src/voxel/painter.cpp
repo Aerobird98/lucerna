@@ -25,6 +25,10 @@ constexpr int kReach = 20;
 // sixteenths of it the darkest corner has left.
 constexpr int kBright = 1024;
 constexpr int kDim = 4;
+// How much water keeps of red, green and blue, 256 for all of it, is one number:
+// each of them so many bits of it.
+constexpr int kKept = 10;
+std::uint32_t kept(std::uint32_t keeps, int channel) { return keeps >> (2 - channel) * kKept & ((1U << kKept) - 1); }
 // How many sprites are kept whatever they are, and for how many paintings
 // one that does not show is, when there are more.
 constexpr std::size_t kMany = 800;
@@ -199,7 +203,7 @@ Painter::Sprite Painter::draw(const Model &model, int frame, int turn, const Mod
                 if (dot.depth >= depth) continue;
                 dot = {static_cast<std::int16_t>(px + dx), static_cast<std::int16_t>(py + dy), depth, paint.r, paint.g, paint.b, paint.matter,
                        static_cast<std::uint8_t>(voxel.y / kBlockVoxels * kCellBlocks + voxel.x / kBlockVoxels),
-                       static_cast<std::int8_t>(voxel.z / kBlockVoxels)};
+                       static_cast<std::int8_t>(voxel.z)};
             }
         }
     }
@@ -207,7 +211,10 @@ Painter::Sprite Painter::draw(const Model &model, int frame, int turn, const Mod
     auto around = static_cast<std::ptrdiff_t>(sprite.dots.size());
     for (std::size_t i = 0; i < nearest[0].size(); i++) {
         if (nearest[0][i].depth != 0) sprite.dots.push_back(nearest[0][i]);
-        if (nearest[1][i].depth > nearest[0][i].depth) sprite.dots.push_back(nearest[1][i]);
+        if (nearest[1][i].depth > nearest[0][i].depth) {
+            sprite.dots.push_back(nearest[1][i]);
+            sprite.clear |= nearest[1][i].matter == kGlass;
+        }
     }
     std::inplace_merge(sprite.dots.begin(), sprite.dots.begin() + around, sprite.dots.end(), [](const Dot &one, const Dot &other) { return one.y < other.y; });
     for (const Dot &dot : sprite.dots) {
@@ -255,6 +262,29 @@ std::vector<Painter::Standing> Painter::standing(const Scene &scene, const std::
 std::pair<int, int> Painter::block(const Placed &thing) {
     auto nearest = [](int cell, int beside) { return (cell - 1) * kCellBlocks + (kCellVoxels + beside + kBlockVoxels / 2) / kBlockVoxels; };
     return {nearest(thing.x, thing.dx), nearest(thing.y, thing.dy)};
+}
+
+// What a block has of a field of the level, which runs on between the middles
+// of the four cells around it.
+std::array<double, 3> between(const Cells<std::array<float, 3>> &field, const std::pair<int, int> &first, int spot) {
+    const int column = first.first + spot % kCellBlocks;
+    const int row = first.second + spot / kCellBlocks;
+    double x = (column + 0.5) / kCellBlocks - 0.5;
+    double y = (row + 0.5) / kCellBlocks - 0.5;
+    int x0 = static_cast<int>(std::floor(x));
+    int y0 = static_cast<int>(std::floor(y));
+    std::array<double, 3> sum{};
+    double weight = 0;
+    for (int k = 0; k < 4; k++) {
+        const Point at{x0 + (k & 1), y0 + (k >> 1)};
+        if (!field.inside(at)) continue;
+        double part = ((k & 1) ? x - x0 : 1 - (x - x0)) * ((k >> 1) ? y - y0 : 1 - (y - y0));
+        for (std::size_t c = 0; c < 3; c++) sum[c] += field.at(at)[c] * part;
+        weight += part;
+    }
+    // (The colours as they are, where none is said.)
+    for (double &value : sum) value = weight > 0 ? value / weight : field.all().empty() ? 1 : 0;
+    return sum;
 }
 
 // The light on every block that something lit stands on: the level's, one of a
@@ -322,30 +352,10 @@ void Painter::shade(const Scene &scene, const std::vector<Standing> &all) {
         }
     }
 
-    const double unlit = scene.light.all().empty() ? 1 : 0;  // The colours as they are, where no light is said.
     for (auto &[first, shade] : shades_) {
         for (int spot = 0; spot < kFlat; spot++) {
-            // Between the middles of the four cells around the block.
-            int across = first.first + spot % kCellBlocks;
-            int down = first.second + spot / kCellBlocks;
-            double x = (across + 0.5) / kCellBlocks - 0.5;
-            double y = (down + 0.5) / kCellBlocks - 0.5;
-            int x0 = static_cast<int>(std::floor(x));
-            int y0 = static_cast<int>(std::floor(y));
-            double sum[3] = {0, 0, 0};
-            double weight = 0;
-            for (int k = 0; k < 4; k++) {
-                const Point at{x0 + (k & 1), y0 + (k >> 1)};
-                if (!scene.light.inside(at)) continue;
-                double part = ((k & 1) ? x - x0 : 1 - (x - x0)) * ((k >> 1) ? y - y0 : 1 - (y - y0));
-                for (std::size_t c = 0; c < 3; c++) sum[c] += scene.light.at(at)[c] * part;
-                weight += part;
-            }
-            double most = 0;
-            for (double &value : sum) {
-                value = weight > 0 ? value / weight : unlit;
-                most = std::max(most, value);
-            }
+            std::array<double, 3> sum = between(scene.light, first, spot);
+            double most = std::max({sum[0], sum[1], sum[2]});
             // How bright it is goes in steps, so that the light too is on
             // the grid; its hue does not, or the steps would be motley.
             double step = most > 0 ? std::round(most * 12) / 12 / most : 0;
@@ -362,11 +372,37 @@ void Painter::shade(const Scene &scene, const std::vector<Standing> &all) {
     }
 }
 
+// What the water lets through on the blocks of every cell that has some.
+void Painter::sink(const Scene &scene, const std::vector<Standing> &all) {
+    waters_.clear();
+    for (const auto &[thing, frame, sprite] : all) {
+        if (!sprite->clear || thing->z > -kUnder) continue;
+        auto [water, missing] = waters_.try_emplace(block(*thing));
+        for (int spot = 0; missing && spot < kFlat; spot++) {
+            std::uint32_t &keeps = water->second.keeps[place(spot)];
+            keeps = 1;  // (So that it is never 0.)
+            for (double part : between(scene.water, water->first, spot)) keeps = keeps << kKept | static_cast<std::uint32_t>(std::lround(part * 256));
+            water->second.sum = mixed(water->second.sum, keeps);
+        }
+    }
+}
+
+// Whether a dot is of water: what the ground has of glass is.
+bool Painter::isWater(const Dot &dot, const Placed &thing) { return dot.matter == kGlass && thing.z <= -kUnder; }
+
 // The colour a dot of a thing shows in: by how the thing looks, what it is
 // made of there, and the light on it.
-std::uint32_t Painter::shown(const Dot &dot, const Placed &thing, const Shade *shade, const Color *mark) const {
+std::uint32_t Painter::shown(const Dot &dot, const Shown &one) const {
     if (dot.matter == kAround) return kDark;
+    const Placed &thing = *one.thing;
+    const Shade *shade = one.shade;
+    const Color *mark = one.mark;
     int face = (dot.depth - 1) & 3;
+    int layer = std::clamp((dot.high + thing.z + kUnder) / kBlockVoxels, 0, kLayers - 1);
+    int own[3] = {dot.r, dot.g, dot.b};
+    if (isWater(dot, thing)) {
+        for (int c = 0; c < 3; c++) own[c] = own[c] * kept(one.water->keeps[dot.spot], c) >> 8;
+    }
     int r, g, b;
     // As it would be with its colours in the light, or without.
     auto toned = [&](int red, int green, int blue, const int(&faces)[3]) {
@@ -374,7 +410,7 @@ std::uint32_t Painter::shown(const Dot &dot, const Placed &thing, const Shade *s
         g = green * faces[face] / 100;
         b = blue * faces[face] / 100;
     };
-    int bright = brightness(dot.r, dot.g, dot.b);
+    int bright = brightness(own[0], own[1], own[2]);
     if (thing.look == Look::kFelt) {
         r = std::min(255, (60 + bright) * 170 / 128);
         g = std::min(255, (60 + bright) * 96 / 128);
@@ -385,13 +421,12 @@ std::uint32_t Painter::shown(const Dot &dot, const Placed &thing, const Shade *s
         // told apart.
         int step = std::min(bright, 200) / 16 * 16 * 3 / 4 + std::min(bright, 200) / 4;
         auto dim = [&](int dark, int own) { return std::max(0, dark * (step + 24) * 7 / 2560 + (own - bright) / 3); };
-        toned(dim(dark_.r, dot.r), dim(dark_.g, dot.g), dim(dark_.b, dot.b), kFaces);
+        toned(dim(dark_.r, own[0]), dim(dark_.g, own[1]), dim(dark_.b, own[2]), kFaces);
     } else if (thing.look == Look::kStruck) {
         // Its forms are still told apart, its colours are not.
         int pale = 150 + bright / 3;
         toned(std::min(255, pale * 5 / 4), std::min(255, pale), pale * 4 / 5, kSoftFaces);
     } else {
-        int own[3] = {dot.r, dot.g, dot.b};
         if (thing.tint) {
             // Two parts of the tint to one of its own, as bright as it was.
             const int tint[3] = {thing.tint->r, thing.tint->g, thing.tint->b};
@@ -416,7 +451,6 @@ std::uint32_t Painter::shown(const Dot &dot, const Placed &thing, const Shade *s
                 strength = kSoftFaces[face];
             }
             if ((dot.matter & kEdge) != 0) strength = strength * 3 / 2;
-            int layer = std::clamp(dot.layer + (thing.z + kUnder) / kBlockVoxels, 0, kLayers - 1);
             // Lamps are carried low: the higher, the less light, so that the
             // tops of walls do not outshine the ground.
             strength = strength * (kReach - std::max(0, layer - kUnder / kBlockVoxels)) / kReach;
@@ -464,7 +498,8 @@ void Painter::blit(const Shown &one, int from, int to, const std::uint8_t *stale
             // the other.)
             if (depth <= nearest) continue;
             nearest = depth;
-            (through ? film_ : pixels_)[at] = shown(dot, thing, one.shade, one.mark);
+            (through ? film_ : pixels_)[at] = shown(dot, one);
+            if (through) keeps_[at] = isWater(dot, thing) ? one.water->keeps[dot.spot] : 0;
         }
     }
 }
@@ -525,6 +560,7 @@ void Painter::follow(int width, int height, int left, int top) {
     depth_.assign(all, 0);
     veil_.assign(all, 0);
     film_.assign(all, 0);
+    keeps_.assign(all, 0);
 }
 
 // The place on the canvas of a patch, so many from the first that shows.
@@ -562,7 +598,10 @@ bool Painter::paint(const Scene &scene, int width, int height, int scale, long t
     std::vector<Placed> panes;
     for (const Mark &one : marks_) panes.push_back({-1, one.x, one.y, -kBlockVoxels, 0, 0, Look::kMemory});
     const std::vector<Standing> all = standing(scene, panes);
-    if (changed || moved) shade(scene, all);
+    if (changed || moved) {
+        shade(scene, all);
+        sink(scene, all);
+    }
     changes_ = scene.changes;
     for (const Standing &one : all) farthest_ = std::min(farthest_, one.thing->x + one.thing->y);
     follow(width, height, left, top);
@@ -589,12 +628,14 @@ bool Painter::paint(const Scene &scene, int width, int height, int scale, long t
             if (one.x == thing.x && one.y == thing.y) mark = &one.color;
         }
         const Shade *shade = thing.look == Look::kLit ? &shades_.at(block(thing)) : nullptr;
-        shown.push_back({&thing, &body, shade, mark, x, y});
+        auto water = waters_.find(block(thing));
+        shown.push_back({&thing, &body, shade, water == waters_.end() ? nullptr : &water->second, mark, x, y});
         std::uint64_t sum = mixed(paired(thing.model + 1, frame), static_cast<std::uint32_t>(thing.turn * 4 + static_cast<int>(thing.look)));
         sum = mixed(sum, paired(fromX, fromY));
         sum = mixed(sum, static_cast<std::uint32_t>(thing.z));
         if (thing.stain >= 0) sum = mixed(sum, static_cast<std::uint64_t>(thing.stain) << 3 | static_cast<std::uint64_t>(thing.stainTurn));
         if (shade != nullptr) sum = mixed(sum, shade->sum);
+        if (water != waters_.end()) sum = mixed(sum, water->second.sum);
         if (thing.tint) sum = mixed(sum, 1U << 25 | static_cast<std::uint32_t>(thing.tint->r << 16 | thing.tint->g << 8 | thing.tint->b));
         if (mark != nullptr) sum = mixed(sum, 1U << 24 | static_cast<std::uint32_t>(mark->r << 16 | mark->g << 8 | mark->b));
         for (int row = std::max(0, y + body.top) / kPatch; row <= std::min(high_ - 1, y + body.bottom) / kPatch; row++) {
@@ -644,10 +685,16 @@ void Painter::veil(std::size_t at, std::size_t wide) {
         std::uint32_t behind = pixels_[i];
         std::uint32_t over = film_[i];
         std::uint32_t both = 0xff000000U;
-        for (int shift = 0; shift < 24; shift += 8) {
+        // Of water the more shows the deeper it is, and the more of its colour
+        // what is behind it takes. (One voxel straight down is three on the way
+        // from the eye.)
+        std::uint32_t deep = static_cast<std::uint32_t>(veil_[i] - depth_[i]) / 12;
+        std::uint32_t share = keeps_[i] == 0 ? kVeil : 256 * (deep + 5) / (deep + 11);
+        for (int c = 0, shift = 16; c < 3; c++, shift -= 8) {
             std::uint32_t a = (behind >> shift) & 0xff;
+            if (keeps_[i] != 0) a = a * (256 * 256 - share * (256 - kept(keeps_[i], c))) >> 16;
             std::uint32_t b = (over >> shift) & 0xff;
-            both |= ((a * (256 - kVeil) + b * kVeil) >> 8) << shift;
+            both |= ((a * (256 - share) + b * share) >> 8) << shift;
         }
         pixels_[i] = both;
     }

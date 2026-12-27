@@ -47,6 +47,7 @@ CAST = (
     (0, 0, 0, (1, 0), (0, 0), 0, 30),
 )
 ATTACK = {"bow": SHOOT, "orb": CAST, "staff": CAST}
+KIN = ("staff", "torch", "orb", "dagger", "bow")  # what those hold who are more than a goblin with a club
 
 
 def goblin(pose, kit="club", cloth=("dusk", 0.9)):
@@ -101,9 +102,7 @@ def goblin(pose, kit="club", cloth=("dusk", 0.9)):
                 else:
                     c = skin(x, y, z, 2.3 - (0.9 if x <= 12 + lean else 0))
                 put(x, y, zz, c)
-    if (
-        kit != "club"
-    ):  # the kin wear a short cape: the camera sees a back first, so the cloth that tells them apart is there
+    if kit in KIN:  # they wear a short cape: the camera sees a back first, so the cloth that tells them apart is there
         for z in range(3, 13):
             lean = (max(z, 5) - 5) // 3 + round(tilt * (max(z, 5) - 5) / 7)
             out = 1 if z < 6 else 0
@@ -204,7 +203,7 @@ def goblin(pose, kit="club", cloth=("dusk", 0.9)):
         shaft(0, 1.5, "plum", 2.0)
         head(2, (2, 2, 2), "plum", lambda dx, dy, dz: 3.4 + 0.5 * dz)
         head(3.6, (1, 1, 1), "plum", 4.0)
-    elif kit == "dagger":  # the thief: a short blade
+    elif kit in ("dagger", "knife"):  # the thief, and the cook: a short blade
         shaft(-0.5, 1, "bone", 1.0)
         shaft(1, 5, "dusk", 3.6)
     elif kit == "bow":  # the archer: a bow held upright before it

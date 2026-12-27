@@ -41,7 +41,7 @@ def FAMILIAR = rules.combat.familiar;       // Turns of use until a weapon or ar
 def THROW_RANGE = rules.combat.throwRange;  // How far, in steps, an item flies,
 def FLIGHT = rules.pace.flight;             // and how many seconds each step takes.
 def STEP_TIME = rules.pace.step;            // Seconds between two steps of the autopilot.
-def VERSION = "0.235.0";                    // A game saved by another version is not
+def VERSION = "0.237.0";                    // A game saved by another version is not
 // played again: the same actions may not do the
 // same there.
 def SAVE_EVERY = rules.pace.saveEvery;  // Actions between two saves, besides on quitting.
@@ -106,7 +106,7 @@ def FAR = 1000;
 
 // How an actor goes, a name that all share for whom a step costs the same
 // (Level.costOf): one way worked out serves them all.
-fun gait(map, actor) { return "%(actor->way()) %(actor.breed.barred) %(actor.breed.deep) %(if map->stays(actor) { actor.breed.key } else { nil })"; }
+fun gait(map, actor) { return "%(actor->way()) %(actor.breed.barred) %(actor.breed.lives) %(if map->stays(actor) { actor.breed.key } else { nil })"; }
 
 // What every game does itself with what happens in it, in this order:
 // the count of it is kept, a wound leaves its blood, and the deeds look
@@ -223,17 +223,17 @@ class Game {
   fun who(self, actor) { return actor.breed.key; }
 
   // Puts a condition on an actor (stats.afflict), and counts it.
-  fun afflict(self, actor, key, turns) {
+  fun afflict(self, actor, key, turns, by = nil) {
     self->happen("afflicted", actor, [condition = key, fresh = not actor->under(key)]);
-    return stats.afflict(actor, key, turns);
+    return stats.afflict(actor, key, turns, by);
   }
 
   // Puts a condition on an actor and tells of it, in the condition's own
   // words: the one way a potion, a blow, a bolt, a runic or a move gives
   // one. What it puts out instead (see stats.afflict) is told as ended.
-  fun bestow(self, actor, key, turns) {
+  fun bestow(self, actor, key, turns, by = nil) {
     var kind = stats.CONDITIONS[key];
-    var ended = self->afflict(actor, key, turns);
+    var ended = self->afflict(actor, key, turns, by);
     if ended != nil {
       self->recovered(actor, stats.CONDITIONS[ended]);
       self->ground(actor);
@@ -250,7 +250,7 @@ class Game {
   // a pod of a herb, food, a weapon's kind, a bolt, a move, a runic.
   //   heal: hit points it gives back ("all" for every one), told in
   //     the words `felt` (the key of a text; "message.heal" if none);
-  //   gives: a condition, for `turns`;
+  //   gives: a condition, for `turns`, or while `by` has hold of it (`holds`);
   //   fire: it sets whom it touches on fire;
   //   negates: it ends every condition;
   //   steals: something of the pack goes to whoever did this (`by`);
@@ -265,7 +265,7 @@ class Game {
       var felt = what.felt or "message.heal";
       self->cheered(target, felt);
     }
-    if what.gives != nil { self->bestow(target, what.gives, what.turns); }
+    if what.gives != nil { self->bestow(target, what.gives, what.turns, if what.holds { by } else { nil }); }
     if what.fire {
       terrain.catch(self, target);
       if self.level->tile(target.x, target.y) == level.GRASS { terrain.ignite(self, target.x, target.y); }
@@ -452,13 +452,14 @@ class Game {
     return items.Item(item.key);
   }
 
-  // One of deep water goes under it (under true) or comes up (false),
-  // seen if it is in sight.
+  // One goes under the tile that hides it (its breed `hides`, under true) or
+  // comes up (false), seen if it is in sight.
   fun dive(self, actor, under) {
     var seen = senses.sees(self, actor);
-    self->happen("splashes", actor);
+    var cover = level.TILES[actor.breed.hides];
+    self->happen(cover.stirs, actor);
     actor.submerged = under;
-    if seen or senses.sees(self, actor) { self->told(actor, if under { "message.dive.under" } else { "message.dive.up" }); }
+    if seen or senses.sees(self, actor) { self->told(actor, "message.dive.%(cover.key).%(if under { "under" } else { "up" })"); }
   }
 
   // Says what an actor did, if the hero is there to see it: "You drink",
@@ -661,17 +662,17 @@ class Game {
     var gas = if held.gas != nil { texts.name(terrain.GASES[held.gas]) } else { "" };
     // (One a blast broke open has no one to tell of.)
     if actor != nil { self->told(actor, "message.barrel.%(what)", [gas = gas]); }
-    self->rouse(actor, x, y, rules.terrain.cask.noise, if actor == self.hero { [x, y] } else { nil });
+    self->rouse(actor, x, y, rules.terrain.cask.noise, if actor == self.hero { actor } else { nil });
   }
 
-  // A loud noise at a cell: the monsters within reach of it, but the
-  // one who made it, wake, and come to look at `come` ([x, y]) if it is
-  // not nil. One rule for a howl, a bell and a barrel that breaks.
-  fun rouse(self, actor, x, y, reach, come) {
+  // A loud noise at a cell: the monsters within reach of it, but the one who
+  // made it, wake, and come for `whom` if it is of someone; but not one that is
+  // neutral. One rule for a howl, a bell and a barrel that breaks.
+  fun rouse(self, actor, x, y, reach, whom) {
     for monster in self.monsters {
       if monster == actor or not monster->alive() or rl.steps(x, y, monster.x, monster.y) > reach { continue; }
-      if monster.asleep { monster->wake(self); }
-      if come != nil { monster->spot(self, come[0], come[1]); }
+      if monster.asleep { monster->wake(self, actor); }
+      if whom != nil and monster.breed.neutral == nil { monster->spot(self, whom); }
     }
   }
 
@@ -869,6 +870,7 @@ class Game {
   fun kin(self, monster, breed, x, y) {
     var other = monsters.born(self, breed, x, y, monster.pack);
     other.target = monster.target;
+    other.prey = monster.prey;
     return other;
   }
 
@@ -887,19 +889,30 @@ class Game {
     return false;
   }
 
-  // Every enemy an actor has in sight: the hero's are the monsters, a
-  // monster's is the hero. What a scroll read works on.
-  fun enemies(self, actor) {
-    if actor->heroic() { return senses.visible(self); }
-    return for hero in self.heroes { if hero->alive() and senses.beholds(self, actor, hero) { hero } };
+  // Whether two are of one side: the heroes, those that are neutral and all
+  // other monsters.
+  fun fellows(self, one, other) { return one->heroic() == other->heroic() and (one.breed.neutral == nil) == (other.breed.neutral == nil); }
+
+  // Whether two are against each other: the heroes and the monsters, but for
+  // those that are neutral (Monster.hostile), and of two monsters whom one is
+  // after (Monster.prey).
+  fun opposed(self, one, other) {
+    if one->heroic() { return not other->heroic() and other->hostile(); }
+    return if other->heroic() { one->hostile() } else { one.prey == other or other.prey == one };
   }
 
-  // The monsters alive that fight: the hero's enemies, and each other's
-  // friends.
-  fun foes(self) { return for monster in self.monsters { if monster->alive() and not monster.breed.neutral { monster } }; }
+  // Every enemy an actor has in sight. What a scroll read works on.
+  fun enemies(self, actor) {
+    return for other in self.heroes .. self.monsters { if other->alive() and self->opposed(actor, other) and senses.beholds(self, actor, other) { other } };
+  }
 
-  // The hero a monster is against: the nearest that lives, or nil.
-  fun foe(self, monster) { return level.closest(monster, self.heroes, math.inf, fun(hero) { return hero->alive(); }); }
+  // The monsters alive that are the hero's enemies.
+  fun foes(self) { return for monster in self.monsters { if monster->alive() and monster->hostile() { monster } }; }
+
+  // The nearest hero that lives, or nil; and whom a monster is against: who it
+  // is after, or else, unless it is neutral, that hero.
+  fun nearest(self, monster) { return level.closest(monster, self.heroes, math.inf, fun(hero) { return hero->alive(); }); }
+  fun foe(self, monster) { return monster.prey or (if monster.breed.neutral == nil { self->nearest(monster) } else { nil }); }
 
   // Ends every condition of an actor.
   fun negate(self, victim) {
@@ -985,10 +998,10 @@ class Game {
 
   // Whether a creature gets past another in its way, and changes places with
   // it: one that sleeps, or that wanders and came to the level later (so that no
-  // two do it to each other for ever). Never the hero or one in a fight, nor one
-  // that is held or could not stand where the first one is.
+  // two do it to each other for ever). Never the hero, an enemy or one in a fight,
+  // nor one that is held or could not stand where the first one is.
   fun passes(self, actor, other) {
-    if actor->heroic() or other->heroic() or stats.held(other) or not self.level->enters(other, actor.x, actor.y) { return false; }
+    if actor->heroic() or other->heroic() or self->opposed(actor, other) or stats.held(other) or not self.level->enters(other, actor.x, actor.y) { return false; }
     return other.asleep or (other->state() == "wandering" and self.monsters->find(actor) < self.monsters->find(other));
   }
 
@@ -1001,7 +1014,9 @@ class Game {
     var floats = actor->floats();
     actor.x = x;
     actor.y = y;
-    if actor.submerged and tile != level.DEEP { self->dive(actor, false); }
+    // (Hurled out of a hold, it is free of it.)
+    stats.cure(actor, "caught");
+    if actor.submerged and tile != actor.breed.hides { self->dive(actor, false); }
     if floats and level.hollow(tile) {
       self->happen("hovers", actor, [over = tile]);
       // Out from the edge, the hero is told where it floats.
@@ -1009,6 +1024,7 @@ class Game {
     }
     // (Into deep water it splashes as well: swim.)
     if from == level.DEEP and tile != level.DEEP and not floats { self->happen("splashes", actor); }
+    if tile == level.MUD and not floats { self->happen("squelches", actor); }
     if tile == level.DEEP { self->swim(actor, from != level.DEEP); } else { self->arrive(actor, careful); }
   }
 
@@ -1159,6 +1175,8 @@ class Game {
   // from this one, with all it carries, and waits down there (see enter).
   // From the last level there is no way down for a monster: it is gone.
   fun sink(self, actor) {
+    // (Whoever had hold of it is left behind.)
+    stats.cure(actor, "caught");
     if actor == self.hero {
       self->descend();
       return;
@@ -1166,7 +1184,7 @@ class Game {
     self->happen("sinks", actor);
     actor.away = true;
     actor.pack = [actor];
-    actor.target = nil;
+    actor->forget();
     actor.goal = nil;
     actor.errand = nil;
     if self.level.depth < DEPTHS { self.exiles->push(actor); }
@@ -1316,13 +1334,13 @@ class Game {
     return true;
   }
 
-  // The way to the hero from everywhere, for an actor and all that go as
-  // it does (Level.costAfter), made again only when the hero moves or a door
-  // opens. To one that swims or floats where they do not go, it ends as near as
-  // they get.
-  fun toHero(self, actor) {
-    var from = for hero in self.heroes { if hero->alive() { [hero.x, hero.y] } };
-    return self.ways->get("to %(gait(self.level, actor))", "%(from),%(self.level.version)", fun() {
+  // The way to someone from everywhere (to a hero: to all there are), for an
+  // actor and all that go as it does (Level.costAfter), made again only when
+  // that one moves or a door opens. To one that swims or floats where they do
+  // not go, it ends as near as they get.
+  fun toward(self, actor, other) {
+    var from = if other->heroic() { for hero in self.heroes { if hero->alive() { [hero.x, hero.y] } } } else { [[other.x, other.y]] };
+    return self.ways->get("to %(other->heroic()) %(gait(self.level, actor))", "%(from),%(self.level.version)", fun() {
       var cost = self.level->costAfter(actor);
       for at in from { if cost->get(at[0], at[1]) > 0 { return rl.dijkstra(cost, from); } }
       var ways = rl.dijkstra(cost, rl.dijkstra(self.level.flown, from)->times(FAR));
@@ -1371,10 +1389,10 @@ class Game {
     }
   }
 
-  // Brogue's safety map: the way to the hero times -1.2, scanned again.
-  fun safety(self, actor) {
-    var toHero = self->toHero(actor);
-    return self.ways->get("from %(gait(self.level, actor))", toHero, fun() { return tactics.safety(self.level->costOf(actor), toHero); });
+  // Brogue's safety map: the way to someone times -1.2, scanned again.
+  fun safety(self, actor, other) {
+    var ways = self->toward(actor, other);
+    return self.ways->get("from %(gait(self.level, actor))", ways, fun() { return tactics.safety(self.level->costOf(actor), ways); });
   }
 
   // The way to the goal of a pack from everywhere, for one of it, made
@@ -1455,7 +1473,7 @@ class Game {
   }
 
   // After every turn: the dead are gone, monsters coming into sight are
-  // news, and so are the signs of one that is near and the end of the hero.
+  // news, and so is the end of the hero.
   fun watch(self) {
     self.monsters = for monster in self.monsters { if monster->alive() { monster } };
     var news = [=];  // What came into sight, counted by its kind.
@@ -1464,11 +1482,11 @@ class Game {
       if seen and not monster.noticed {
         // (Counted under a name of its own: the breed it seems, asleep or not.)
         var kind = "%(monster->seems().key) %(monster.asleep)";
-        if news[kind] == nil { news[kind] = [count = 0, neutral = monster.breed.neutral, kind = if monster.asleep { texts.line("message.see.asleep", [kind = monster->kind()]) } else { monster->kind() }]; }
+        if news[kind] == nil { news[kind] = [count = 0, shy = monster->shies(), kind = if monster.asleep { texts.line("message.see.asleep", [kind = monster->kind()]) } else { monster->kind() }]; }
         news[kind].count += 1;
       }
-      // (A neutral one is news only once, however often it comes and goes.)
-      monster.noticed = seen or (monster.noticed and monster.breed.neutral == true);
+      // (One that only runs is news only once, however often it comes and goes.)
+      monster.noticed = seen or (monster.noticed and monster->shies());
       if seen {
         monster.seenAt = [monster.x, monster.y];
       } else if monster.seenAt != nil and self.seen->get(monster.seenAt[0], monster.seenAt[1]) == 1 {
@@ -1478,13 +1496,7 @@ class Game {
     // (And no reason to stop.)
     for _, seen in news {
       self->put(if seen.count == 1 { texts.line("message.see.one", [kind = texts.a(seen.kind)]) } else { texts.line("message.see.many", [count = seen.count, kinds = texts.many(seen.kind)]) });
-      if not seen.neutral { self->disturb(); }
-    }
-    var signs = self.level.signs;
-    self.level.signs = for at in signs { if self.seen->get(at[0], at[1]) == 0 { at } };
-    for at in signs {
-      var mark = self.level->mark(at[0], at[1]);  // (It may have burned meanwhile.)
-      if self.seen->get(at[0], at[1]) == 1 and mark != nil { self->say("decor.%(mark.key).sign"); }
+      if not seen.shy { self->disturb(); }
     }
     if not self.hero->alive() and not self.over {
       self.over = true;
@@ -1503,10 +1515,10 @@ class Game {
   }
 
   // The one in sight and awake that keeps the hero from going by itself.
-  // (One of deep water does so only where it can bite.)
+  // (One that leaves its own ground for no one does so only where it can bite.)
   fun menace(self) {
     for monster in senses.visible(self) {
-      if not monster.asleep and (not monster.breed.deep or rl.steps(self.hero.x, self.hero.y, monster.x, monster.y) <= 1) { return monster; }
+      if not monster.asleep and (monster.breed.lives == nil or rl.steps(self.hero.x, self.hero.y, monster.x, monster.y) <= 1) { return monster; }
     }
     return nil;
   }

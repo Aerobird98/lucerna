@@ -345,6 +345,18 @@ def slowed(w, f):
         )
 
 
+def caught(w, f):
+    """Whatever has hold of it: two jaws with pale teeth have closed round its feet, and bite by turns."""
+    r = min(13, w.stand + 3.2 + (1.0 if f % 4 == 0 else 0))
+    x, y, z = w.feet[0], w.feet[1], int(w.low[2])
+    for k in range(2):
+        w.ring(x, y, z + k, r, 1.8 + k * 0.7, "rust", 1.8, part=lambda a: abs(math.sin(a)) > 0.28)
+    for i in range(8):
+        th = (i + 0.5) * math.pi / 4
+        for k in range(4):
+            w.add(x + math.cos(th) * (r - 0.6 - k * 0.6), y + math.sin(th) * (r - 0.6 - k * 0.6), z + 2 + k, 2.8 + k * 0.4, "bone")
+
+
 def hasted(w, f):
     """Lines of wind stream back along both flanks, long and short by turns."""
     hgt = w.high[2] - w.low[2]
