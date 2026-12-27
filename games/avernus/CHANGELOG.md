@@ -4,6 +4,14 @@ What changed in Avernus in each version of Lucerna, newest first.
 The game has the engine's version ([CONTRIBUTING.md](../../CONTRIBUTING.md#version-numbers)).
 What changed up to 0.199.0 is in [Lucerna's changelog](../../CHANGELOG.md).
 
+## 0.234.0 (2026-12-27)
+
+- In the tile view the herbs but the bloodwort have signs of their own, where they had gloves, boots, arrows and other signs of Hauberk's.
+- The glowing fungus is a small mushroom, where it was an arrow that points down.
+- The pods of a herb have its colour, so they tell which herb they are of.
+- A locked door is another door than the others, not only in another colour.
+- The menu shows a controller beside the controls and a speaker beside the sound.
+
 ## 0.233.0 (2026-12-26)
 
 - The part of a level that is a cave is one winding cave, as a hollow level is, where it had square rooms and a maze of corridors.

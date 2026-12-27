@@ -6,7 +6,7 @@ description: How the 8 by 8 signs of Avernus's tile view are looked over and dra
 # Small signs
 
 A sign is 8 by 8 pixels in one colour, and the tile view has nothing else to say what a thing is.
-The signs are the font's, after Hauberk, and a few of our own that `tiles.py` draws into its empty cells.
+The signs are the font's, after Hauberk, and a few of our own that `tiles.py` draws into cells the game has no use for.
 Which thing has which sign and colour is in `outputs/looks.nox`.
 
 ## Hauberk first
@@ -139,7 +139,7 @@ python3 games/avernus/art/signs.py near
 5. Show it without its name to somebody who has not seen it, if there is anybody, and ask what it is.
 6. The user picks, from the picture.
    No sign of the game changes before that.
-7. What is picked goes into `SIGNS` of `tiles.py` under an empty cell, and its character into `looks.nox`.
+7. What is picked goes into `SIGNS` of `tiles.py`, under a cell of `LINES` that is still free, and its character into `looks.nox`.
    A cell is never that of a letter: `looks_test.nox` checks it.
 
 ## What the user chose
