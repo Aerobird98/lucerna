@@ -60,6 +60,7 @@ A boulder (`stone.BOULDERS`) is two blocks of the walls' rock, a broad one and a
 
 - The strokes of claws are cut into one smooth slab that the beast has rubbed bare (`lairs.claws`): across beds of rock nobody sees them.
   They are as deep as wide, dark within, and pale along one edge.
+- What a beast did to the rock is at every open side of it, and the rock is a cave's, whatever is built beside it.
 - Of a wall cut low notches in its brink are left of them.
 - A hole gnawed through the rock (`lairs.hole`) is round, dark within, with a pale lip that is broken here and there.
   Of a wall cut low a pit is left of it.

@@ -61,9 +61,9 @@ fun testEveryTileHasAModel() {
     for other in [about.on, about.low, about.shoved] .. (about.bears or [=])->keys() { if other != nil { named->push(other); } }
   }
   assert(#named > 20, "%(named)");
-  shows("tile", named .. ["puddle", "drop", "lowtorch", "niche", "doorway", "passage", "lowdoorway", "brink"]);
+  shows("tile", named .. ["puddle", "drop", "lowtorch", "doorway", "passage", "lowdoorway", "lowpassage", "brink"]);
   every("side of a chasm", [2, 3], fun(side) { around(fun(x, y) { assert(forms.sideOf(0, forms.cliff(side, x, y)[1]) == side); }); });
-  shows("decor", for key in level.DECOR->keys() { if not (key in ["claws", "hole"]) { key } });
+  shows("decor", for key in level.DECOR->keys() { if not (key in forms.WALLS) { key } });
   every("trap", terrain.TRAPS->keys(), fun(key) { forms.tile("trap", key, 0, 0); });
   var gathers = 0;
   every("edge", ["wall", "torch", "water", "grass", "chasm", "floor"], fun(key) { around(fun(x, y) { gathers += if forms.edge(key, y % 2 == 0, x % 4, x, y) == nil { 0 } else { 1 }; }); });
@@ -153,18 +153,28 @@ fun testWhatIsOnATileIsSeen() {
   for key in ["water", "deep"] { assert(forms.rise(forms.low(key, "someone")) < 0, key); }
 }
 
-// A wall has a model whichever of its sides are open and a bridge whichever
-// it leads to, turned so that the sides of the model are those.
+// Some sides of a cell, or some corners, each a bit of a number.
+fun some(bits) { return for i in range(4) { if bits \ [1, 2, 4, 8][i] % 2 == 1 { i } }; }
+// The name of those that a model has (SIDED in forms.nox).
+def OWN = [none = [], one = [0], two = [0, 1], across = [0, 2], three = [0, 1, 2], all = range(4)];
+fun own(those) { return (for name, all in OWN { if #all == #those and #(for one in all { if one in those { one } }) == #all { name } })[0]; }
+
+// A wall has a model whichever of its sides are open, also with something in it,
+// and a bridge whichever it leads to, turned so that the sides of the model are
+// those.
 fun testEveryWallAndBridgeHasAModel() {
-  // (With ground behind it, at the sides 2 and 3, a wall is cut low. A damp one
-  // has an open side at least: the one it is damp from. What claws did shows on
-  // one with one such side.)
-  var those = [wall = range(4), dampwall = range(1, 4), lowwall = range(16), claws = [1, 2, 4, 8], lowclaws = [1, 2, 4, 8], bridge = range(16)];
-  for style in architect.STYLES->keys() {
-    for kind in those {
-      every("%(kind) in the %(style)", for bits in those[kind] { bits }, fun(bits) {
-        var open = for side in range(4) { if bits \ [1, 2, 4, 8][side] % 2 == 1 { side } };
-        around(fun(x, y) { assert(forms.sided(kind, open, x, y, style) != nil); });
+  // (What is in a wall is there at a side; but a torch burns before the unknown.)
+  for kind, from in [wall = 0, lowwall = 0, dampwall = 1, niche = 0, claws = 1, lowclaws = 1, hole = 1, lowhole = 1, bridge = 0] {
+    var about = forms.about(kind);
+    for style in about.only or architect.STYLES->keys() {
+      every("%(kind) in the %(style)", for bits in range(from, 16) { some(bits) }, fun(open) {
+        around(fun(x, y) {
+          var form = forms.sided(kind, open, x, y, style);
+          var known = own(for side in range(4) { if forms.sideOf(side, form[1]) in open { side } });
+          var name = "voxels/tiles/%(if about.built { "%(style)/" } else { "" })%(kind)-%(known)";
+          var many = if kind == "wall" { [one = 6, two = 3][known] or 1 } else { about.many or 1 };
+          assert(form[0] in for i in range(many) { voxel.model("%(name)%(i + 1).vox") }, "it is turned by %(form[1])");
+        });
       });
     }
   }
@@ -208,6 +218,44 @@ fun testACornerStaysBetweenItsSides() {
       assert(corner in sides and (corner + 1) % 4 in sides, "the corner %(corner), turned by %(turn)");
     }
   }
+}
+
+// Uneven ground lies low and high over many cells: nothing low is right beside
+// something high, and no cell is low at all of its corners, so that no mud is
+// taken for water.
+fun testUnevenGroundRisesAndFalls() {
+  var many = [low = 0, high = 0];
+  for x in range(64) {
+    for y in range(64) {
+      var here = forms.heave(x, y);
+      if here != nil { many[here] += 1; }
+      if here != "low" { continue; }
+      for side in forms.SIDES { assert(forms.heave(x + side[0], y + side[1]) != "high", "low beside high at %(x) %(y)"); }
+      assert(#(for to in [[1, 0], [0, 1], [1, 1]] { if forms.heave(x + to[0], y + to[1]) == "low" { to } }) < 3, "all is low at %(x) %(y)");
+    }
+  }
+  assert(many.low > 800 and many.high > 600, "%(many) of 4096");
+}
+// And it has a model for every set of corners it can be so at, whatever sides it
+// goes on at, turned so that the corners and the sides of the model are those.
+fun testUnevenGroundLiesAsItsCornersDo() {
+  var made = 0;
+  for kind, from in [mud = range(1, 16), clod = [0]] {
+    for sides in for bits in from { some(bits) } {
+      for corners in for bits in range(1, 16) { some(bits) } {
+        if kind == "mud" and (#corners == 4 or #(for one in corners { if one in sides and (one + 1) % 4 in sides { one } }) < #corners) { continue; }
+        around(fun(x, y) {
+          var form = forms.sided(kind, sides, x, y, nil, corners);
+          var known = own(for side in range(4) { if forms.sideOf(side, form[1]) in sides { side } });
+          var about = own(for corner in corners { forms.cornerAt(corner, form[1]) });
+          var all = for i in range(forms.about(kind).many) { voxel.model("voxels/tiles/%(kind)-%(known)-%(about)%(i + 1).vox") };
+          assert(form[0] in all, "%(kind) going on at %(sides), about %(corners), turned by %(form[1])");
+        });
+        made += 1;
+      }
+    }
+  }
+  assert(made == 4 + 4 * 3 + 14 + 15, "%(made)");
 }
 
 // Whatever the hero can wear or hold is seen on it, in all it does.

@@ -25,16 +25,19 @@ Pads and reeds are met only in the styles that have light for them (`only`).
 `outputs/beside.nox` says which models lie on a cell, by what lies beside it:
 
 - tables, barrels, puddles, turf, burnt ground and stepping stones go on into their like, and chairs side by side are a bench (`joins`, `leads`);
+- where four cells of mud meet a pool stands here and there, or a dry back, over all four of them (`heaves`);
 - a chair alone looks at the table beside it, a chest and a statue at the open ground (`faces`);
 - water with nothing deep near it is a puddle, with the floor to be seen through it;
 - a wall has a face at open ground and at a wall cut low, and goes on around a corner of that (`nook`);
-- what is built into a wall has the pale line of its top laid over it where it ends (`brink`);
-- in a crypt that takes two cells, and before the wall between stand columns (`bay`);
+- the niche of a torch, the strokes of claws and a hole are cut into every face of a wall;
+- what is built into a crypt's wall takes two cells of its front, and before the wall between stand columns (`bay`);
+- where a door or such a bay ends at a lower wall, the pale line of the top is laid over it (`brink`);
 - it is built in the style of the ground behind it, or else of that before it (`style`);
 - a sill lies where the floors of two styles meet (`bounds`);
 - a wall before open ground is cut low, so that it hides nobody, and so is the rock behind it;
 - a rock that stands free lies on the floor, a boulder on turf, and nothing grows at the foot of a dripstone (`on`, `bare`);
-- a door is cut low with its wall, with someone behind it, and as any wall while the ground before it is not known;
+- a door is cut low with its wall, and with someone behind it;
+- it has a face at each side whose ground is known, and elsewhere as much of one as its wall has (`nooks`);
 - rock goes down into a chasm under all that is beside it;
 - a cobweb hangs on the wall behind it, or in the corner of two;
 - lichen and moss grow on a wall near deep water or grass, and a few bricks lie at the foot of a dry one;

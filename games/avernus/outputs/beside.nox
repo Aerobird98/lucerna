@@ -206,11 +206,18 @@ fun alone(world, key, x, y) {
 }
 
 // The side toward the eye at which a wall shows a whole face, nil for one that
-// is cut low, shows both or neither, and for whatever else is there.
+// is cut low, shows both or neither, or ends beside a wall cut low, and for
+// whatever else is there.
 fun face(world, x, y) {
   if not (known(world, x, y) in ["wall", "secretDoor"]) or low(world, x, y) { return nil; }
   var sides = for side in [0, 1] { if open(world, x + forms.SIDES[side][0], y + forms.SIDES[side][1]) { side } };
-  return if #sides == 1 { sides[0] } else { nil };
+  if #sides != 1 { return nil; }
+  var along = forms.SIDES[1 - sides[0]];
+  for way in [-1, 1] {
+    var at = [x + along[0] * way, y + along[1] * way];
+    if known(world, at[0], at[1]) in forms.WALLS and low(world, at[0], at[1]) { return nil; }
+  }
+  return sides[0];
 }
 // The corners of a cell at which something ends at neither of the two `sides`
 // there but at the cell between them, of which `ends` tells: so far as one of the
@@ -234,6 +241,8 @@ fun cutLow(world, x, y) {
 fun ends(world, lies, x, y) { return open(world, x, y) or (not lies and forms.kin(known(world, x, y)) == "wall" and cutLow(world, x, y)); }
 // The sides at which it does.
 fun brinks(world, lies, x, y) { return for i, side in forms.SIDES { if ends(world, lies, x + side[0], y + side[1]) { i } }; }
+// The corners at which it has a face as the one beside it goes on there.
+fun nooks(world, lies, faces, x, y) { return corners(world, faces, fun(atX, atY) { return ends(world, lies, atX, atY); }, x, y); }
 // All the `pieces` of what is built on a cell, and over them the pale line along
 // those of its `faces` that they have no face for, but at `sides` alone: every
 // upper edge of a wall is in the light.
@@ -255,50 +264,67 @@ fun bay(world, x, y) {
   var thin = ends(world, false, x + back[0], y + back[1]) or ends(world, false, toX + back[0], toY + back[1]);
   return forms.bay(style(world, x, y), side, thin, x, y);
 }
-// What is built into a wall that looks on open ground at these `sides`, turned
-// to it, nil for nothing. (What claws did shows on one that has one of them, a
-// hole at them all.)
-fun into(world, key, sides, lies, made, x, y) {
-  if key == "torch" and not lies { return [forms.tile("niche", nil, x, y, made)[0], if 1 in sides { 0 } else { 3 }]; }
-  if (key == "hole" and #sides > 0) or (key == "claws" and #sides == 1) { return forms.sided(if lies { "low%(key)" } else { key }, sides, x, y, made); }
-  return bay(world, x, y);
-}
-// All that a wall is, cut low where it stands before open ground.
+// All that a wall is, cut low where it stands before open ground. What is cut
+// into it is at every side it has a face at (the niche of a torch, the strokes of
+// claws, a hole), so that it goes on around a corner as the walls beside it do;
+// a bay is in its front alone.
 fun wall(world, key, x, y) {
   var lies = low(world, x, y);
   var faces = brinks(world, lies, x, y);
   var fronts = brinks(world, true, x, y);
-  // (A hole is in the rock of a cave, whatever is built before that.)
-  var made = if key == "hole" and #fronts > 0 { "cave" } else { style(world, x, y) };
-  var kind = if lies { "lowwall" } else if #faces > 0 and was.damp->get(x, y) == 1 { "dampwall" } else { "wall" };
-  var others = for corner in corners(world, faces, fun(atX, atY) { return ends(world, lies, atX, atY); }, x, y) { [corner, forms.nook(corner, lies, made)] };
-  var form = into(world, key, fronts, lies, made, x, y);
-  var sides = if form == nil { faces } else if key == "torch" { fronts[-1:] } else { fronts };
+  // (What a beast did is in the rock of a cave, whatever is built before that.)
+  var gnawed = #fronts > 0 and forms.about(key).only != nil;
+  var made = if gnawed { forms.about(key).only[0] } else { style(world, x, y) };
+  var kind = if gnawed { key } else if key == "torch" and not lies { "niche" } else if not lies and #faces > 0 and was.damp->get(x, y) == 1 { "dampwall" } else { "wall" };
+  if lies { kind = "low%(kind)"; }
+  var others = for corner in nooks(world, lies, faces, x, y) { [corner, forms.nook(corner, lies, made)] };
+  var form = bay(world, x, y);
+  var sides = if form == nil { faces } else { fronts };
   if form == nil {
     form = forms.sided(kind, sides, x, y, made);
-  } else if #fronts == 1 and (fronts[0] + 2) % 4 in faces {
-    // (It is built into the front of a wall, which behind it is as any other.)
+  } else if (fronts[0] + 2) % 4 in faces {
+    // (Behind a bay a wall is as any other.)
     var back = (fronts[0] + 2) % 4;
     sides = fronts .. [back];
     others = for corner in [(back + 3) % 4, back] { [corner, forms.sided(kind, [back], x, y, made)] };
   }
   var pile = edged(forms.pieced(form, others), sides, faces, made);
   if key == "torch" {
-    var held = if lies { forms.tile("lowtorch", nil, x, y, made) } else { [forms.tile(key, nil, x, y, made)[0], form[1]] };
-    pile->push(held .. [forms.chance(x, y, "late") % 64, 0]);
+    var late = forms.chance(x, y, "late") % 64;
+    if lies { pile->push(forms.tile("lowtorch", nil, x, y, made) .. [late, 0]); }
+    // (Those at a corner lie as in a mirror, and do not burn as one. As long as no
+    // ground before it is known, it burns toward the eye.)
+    for side in if lies { [] } else if #fronts == 0 { [0, 1] } else { fronts } { pile->push([forms.tile(key, nil, x, y, made)[0], side * 4, late + side, 0]); }
   }
   return pile;
 }
-// A door, in a wall that is cut low as it is. (One that is not shows its back
-// only where that is known.)
+// A door, in a wall that is cut low as it is and has a face at both sides of it,
+// or at the one that is known; of the other it has as much then as a wall beside
+// it shows there.
 fun door(world, key, x, y) {
   var turn = across(world, x, y);
   var made = style(world, x, y);
   var lies = cutLow(world, x, y);
+  var faces = brinks(world, lies, x, y);
   var sides = brinks(world, true, x, y);
-  var way = forms.tile(if lies { "lowdoorway" } else if #sides > 1 { "passage" } else { "doorway" }, nil, x, y, made);
+  var way = fun(kind) { return forms.tile(if lies { "low%(kind)" } else { kind }, nil, x, y, made)[0]; };
+  var back = #sides == 1 and sides[0] != forms.sideOf(1, turn);
+  var form = if #sides > 1 { [way("passage"), turn] } else { [way("doorway"), if back { (turn + 2) % 4 } else { turn }] };
+  var others = for corner in nooks(world, lies, faces, x, y) { [corner, [way("passage"), turn]] };
   var held = forms.tile(if lies { forms.low(key, "someone") } else { key }, nil, x, y, made);
-  return edged([[way[0], turn]], sides, brinks(world, lies, x, y), made) .. [[held[0], turn, 0, 0]];
+  return edged(forms.pieced(form, others), sides, faces, made) .. [[held[0], turn, 0, 0]];
+}
+
+// The corners of a cell about which the ground is "low" or "high", if it is a
+// tile that heaves and four of its kind meet there.
+def EVEN = [low = [], high = []];
+fun heaves(world, key, x, y) {
+  if forms.about(key).heaves == nil { return EVEN; }
+  var same = fun(i, j) { return known(world, x + i, y + j) == key; };
+  var how = for at in CORNERS {
+    if same(at[0], 0) and same(0, at[1]) and same(at[0], at[1]) { forms.heave(x + math.max(0, at[0]), y + math.max(0, at[1])) } else { nil }
+  };
+  return [low = for i, one in how { if one == "low" { i } }, high = for i, one in how { if one == "high" { i } }];
 }
 
 // Adds a tile to `pile`, over what lies under it and with what it bears on it.
@@ -307,8 +333,10 @@ fun heap(world, pile, key, x, y, late) {
   if lies { heap(world, pile, under(world, key, x, y), x, y, late); }
   key = beneath(world, key, x, y, on(x, y));
   var sides = if forms.about(key).leads { ways(world, x, y) } else { joined(world, key, x, y) };
-  var laid = fun(what) { return if #sides > 0 or forms.about(key).leads { forms.sided(what, sides, x, y) } else { alone(world, what, x, y) }; };
+  var ground = heaves(world, key, x, y);
+  var laid = fun(what) { return if #sides > 0 or forms.about(key).leads { forms.sided(what, sides, x, y, nil, ground.low) } else { alone(world, what, x, y) }; };
   pile->push(laid(key) .. [if lies { late } else { 0 }, forms.sunk(key)]);
+  if #ground.high > 0 { pile->push(forms.sided(forms.about(key).heaves, [], x, y, nil, ground.high) .. [late, forms.sunk(key)]); }
   // (Laid the same way, as it is as many and in as many ways.)
   if forms.about(key).flows != nil and #sides < 4 { pile->push(laid(forms.about(key).flows) .. [0, 0]); }
   for what in forms.borne(key, x, y, style(world, x, y)) { pile->push(alone(world, what, x, y) .. [late, forms.sunk(what)]); }

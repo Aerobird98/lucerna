@@ -1,5 +1,5 @@
-# What gives a level its light: the same fire in every style, in what each has for it. It stands in the two niches of a wall
-# (tiles.niche), or where that is cut low, or on a rock, alone.
+# What gives a level its light: the same fire in every style, in what each has for it. It stands in a niche of a wall (tiles.niche), or
+# where that is cut low, or on a rock, alone.
 
 import numpy as np
 
@@ -81,24 +81,22 @@ def torch(put, fire, tick):
 LIGHTS = {"halls": basket, "crypt": candles, "cave": torch, "ruin": beam}
 
 
-def lit(places):
-    """The light of a style, at each of `places`: where on a tile something is that is so far along, out and up."""
+def lit(place):
+    """The light of a style, at a `place`: where on a tile something is that is so far along, out and up."""
 
     def f(seed=0):
         t, heat = Tile(seed), {}
         t.floats = True
-        for face, place in enumerate(places):
-            tick = tiles.FRAME + face  # (They do not burn as one.)
 
-            def put(u, d, z, tone, fam, glows=False):
-                x, y, foot = place(u, d)
-                t.put(x, y, G + foot + z, tone, fam, 0.12, glows)
+        def put(u, d, z, tone, fam, glows=False):
+            x, y, foot = place(u, d)
+            t.put(x, y, G + foot + z, tone, fam, 0.12, glows)
 
-            def fire(u, d, z, high, wide, phase):
-                x, y, foot = place(u, d)
-                flames.tongue(heat, x, y, foot + z, high, wide, tick, phase, 0.9, False)
+        def fire(u, d, z, high, wide, phase):
+            x, y, foot = place(u, d)
+            flames.tongue(heat, x, y, foot + z, high, wide, tiles.FRAME, phase, 0.9, False)
 
-            LIGHTS[tiles.CTX.style](put, fire, tick)
+        LIGHTS[tiles.CTX.style](put, fire, tiles.FRAME)
         for (x, y, z), v in heat.items():
             t.put(x, y, G + z, flames.colour(v)[1], flames.colour(v)[0], 0, True)
         return t
@@ -106,5 +104,5 @@ def lit(places):
     return f
 
 
-IN_NICHES = lit([lambda u, d, k=k: (*stone.PLACE[k](15 + u, 1 + d), 8) for k in ("+y", "+x")])
-ALONE = lit([lambda u, d: (15 + u, 17 - d, 6)])
+IN_NICHE = lit(lambda u, d: (*stone.PLACE["+x"](16 - u, 1 + d), 8))  # (So the edge of the niche hides least of it.)
+ALONE = lit(lambda u, d: (15 + u, 17 - d, 6))

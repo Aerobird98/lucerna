@@ -60,8 +60,11 @@ The eye knows a style by the form of its stone, and only then by its colour:
   So a wall has a face at every side where what is beside it is lower: open ground, or a wall cut low.
 - Where that touches it only at a corner, that quarter of it is a nook's, high or cut low.
   The faces beside it, and the rim over them, go on into it until they meet.
-- What is built into a wall is in the front half of it, and behind it the wall is as any other.
+- What is cut into a wall is cut into each of its faces (`tiles.niche`), or its beds and its rim break off at a corner.
+- What is built before one, such as a bay, is in its front half, and behind that the wall is as any other.
   Where it ends beside a lower one the rim alone is laid over it (`stone.brink`).
+- At the sides of its tile the top of every wall of a style has one outline, whatever its seed.
+  A test lays them side by side in every way there is (`testTheTopsOfWallsMeet`).
 
 ## Depth
 

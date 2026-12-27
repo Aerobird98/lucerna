@@ -122,6 +122,26 @@ struct Script::Voxel {
         return only(vm, model, std::to_string(other) + "/" + std::to_string(turn), [&] { return models[static_cast<std::size_t>(other)].places(turn); });
     }
 
+    // voxel.layer(model, z, turn?): where a model, turned as voxel.put says, has a
+    // voxel so high at rest, each as [x, y].
+    static int layer(NoxVM *vm, int) {
+        const Scene &scene = of(vm).scene_;
+        const int model = modelArg(vm, scene);
+        const int z = nox_check_integer(vm, 2);
+        const int turn = nox_opt_integer(vm, 3, 0) & 7;
+        if (nox_has_error(vm)) return 0;
+        if (z < 0 || z >= kMostHigh) return nox_error_kind(vm, "argument", "argument 2 is out of range");
+        const Rows places = scene.models[static_cast<std::size_t>(model)].places(turn);
+        const std::size_t first = static_cast<std::size_t>(z) * kCellVoxels;
+        std::vector<Point> found;
+        for (int y = 0; y < kCellVoxels; y++) {
+            for (int x = 0; x < kCellVoxels; x++) {
+                if ((places[first + static_cast<std::size_t>(y)] >> x & 1U) != 0) found.push_back({x, y});
+            }
+        }
+        return pushPoints(vm, found);
+    }
+
     // voxel.ticks(model): how many ticks the round of a model has, 1 for one
     // that does not move.
     static int ticks(NoxVM *vm, int) {
@@ -387,6 +407,7 @@ const NoxFunction Script::kVoxel[] = {
     {"model", Voxel::model, 1, 1},
     {"part", Voxel::part, 2, 2},
     {"fitted", Voxel::fitted, 2, 3},
+    {"layer", Voxel::layer, 2, 3},
     {"ticks", Voxel::ticks, 1, 1},
     {"clear", Voxel::clear, 0, 1},
     {"count", Voxel::count, 0, 0},

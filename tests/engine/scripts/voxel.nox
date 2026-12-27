@@ -56,6 +56,22 @@ assert(voxel.ticks(fitted) == voxel.ticks(cube));
 fails(fun() { voxel.fitted(cube, 1 << 20); });
 fails(fun() { voxel.fitted(-1, cube); });
 fails(fun() { voxel.fitted(cube, cube, "x"); });
+// Where it has a voxel is told by the layer: of a part in its quarters alone, and
+// turned by a quarter what was toward x is toward y.
+var layer = for z in range(64) { voxel.layer(cube, z) };
+var solid = for z, all in layer { if #all > 0 { z } };
+assert(#solid > 0);
+for z in solid {
+  var toward = fun(all, i) { return for at in all { if at[i] > 15 { at } }; };
+  var turned = voxel.layer(cube, z, 1);
+  assert(#layer[z] == #turned and #toward(layer[z], 0) == #toward(turned, 1));
+  var both = for at in layer[z] { if (at[0] > 15) == (at[1] > 15) { at } };
+  assert(#voxel.layer(part, z) == #both);
+}
+fails(fun() { voxel.layer(cube, -1); });
+fails(fun() { voxel.layer(cube, 64); });
+fails(fun() { voxel.layer(cube + 1000, 0); });
+fails(fun() { voxel.layer(cube, 0, "x"); });
 fails(fun() { voxel.put(cube, 0, 0, 0, 0, "bright"); });
 fails(fun() { voxel.put(cube, 1 / 0, 0); });
 fails(fun() { voxel.light([red = 1]); });

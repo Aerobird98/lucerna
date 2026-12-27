@@ -305,7 +305,7 @@ def wall(t, ctx, plain=False, low=False):
     it lies low."""
     rock(t)
     t.ctx, nook = ctx, "+x+y" in ctx.nb
-    open_ = ["+x", "+y"] if nook else [k for k in SIDES if ctx.side(k) != "wall"]
+    open_ = ["+x", "+y"] if nook else ctx.open()
     t.rim = behind({k: np.zeros((N, N)) for k in open_}, nook)[:, :, 0] < 4
     if ctx.style in HEWN:
         faces = {k: HEWN[ctx.style](t.seed, k) for k in open_}
