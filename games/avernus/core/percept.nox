@@ -194,6 +194,8 @@ fun conditions(actor) {
 //   facts    dreaming   the hero sees things
 //            swimming   the hero is under the water
 //            hero       [x, y] of the hero, or nil with none
+//            lamps      what the light on the cells is of: each [x, y, how far
+//                       it shines, colour]
 //            near       [fire, water]: steps to the nearest the hero hears
 //            place      where it is: how deep, what the place is like, and
 //                       the `room` it stands in ([wide, tall, exits])
@@ -468,6 +470,7 @@ class Percept {
     w->lay("red", game.light.red->copy());
     w->lay("green", game.light.green->copy());
     w->lay("blue", game.light.blue->copy());
+    w.facts.lamps = game.light.lamps;
   }
 
   // The things seen lying about, and the creatures.

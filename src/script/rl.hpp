@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "../core/cells.hpp"
+#include "../core/sight.hpp"
 
 struct NoxVM;
 
@@ -21,6 +22,9 @@ Field *fieldArg(NoxVM *vm, int arg);
 // with the error raised.
 using LitFields = std::array<const Field *, 3>;
 std::optional<LitFields> lightArg(NoxVM *vm, int arg);
+// Argument [arg], which must be a list of lights, each [x, y, radius, colour];
+// nothing with the error raised.
+std::optional<std::vector<Light>> lightsArg(NoxVM *vm, int arg);
 
 // Leaves the cells there as a list of [x, y], or the one, and gives how many
 // results that is of a function: none for no cell.

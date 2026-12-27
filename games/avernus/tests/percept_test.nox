@@ -6,6 +6,7 @@ import core.monsters;
 import core.stats;
 import core.items;
 import core.level;
+import core.lights;
 import core.moves;
 import core.percept;
 import core.play;
@@ -137,6 +138,29 @@ fun heard(g, what, actor, about) {
   one->tell(g, what, actor, about);
   assert(#events == 1 and events[0].name == what, "the event was not heard at once");
   return events[0].told;
+}
+
+// By the lamps it tells of alone the level is as light as it says it is: they
+// are the hero's own, one on a wall, a fire and a torch that lies there.
+fun testTheLampsAreThoseTheLightIsOf() {
+  var g = scene.alone(4);
+  var hero = g.hero;
+  var map = g.level;
+  map.lights = [[hero.x + 3, hero.y - 2, 5, lights.PLAIN]];
+  map.fire[(hero.y + 2) * map.width + hero.x - 2] = 3;
+  g->lay(items.Item("torch"), hero.x - 3, hero.y);
+  g->look();
+  var w = eye(g)->update(g);
+  var at = for lamp in w.facts.lamps { "%(lamp[0] - hero.x) %(lamp[1] - hero.y)" };
+  assert(#at == 4 and "0 0" in at and "3 -2" in at and "-2 2" in at and "-3 0" in at, "the lamps are %(at)");
+  var lit = rl.light(map.opaque, w.facts.lamps, lights.AMBIENT);
+  for colour, field in [red = lit.red, green = lit.green, blue = lit.blue] {
+    var other = 0;
+    for y in range(map.height) {
+      for x in range(map.width) { if field->get(x, y) != w->layer(colour)->get(x, y) { other += 1; } }
+    }
+    assert(other == 0, "on %(other) cells the light is not that of the lamps");
+  }
 }
 
 fun testAnEventOfACreatureOutOfSightDoesNotSayWho() {

@@ -10,7 +10,7 @@
 # finds it (MSYS2 has mingw-w64-ucrt-x86_64-sdl3) and downloaded and built
 # otherwise.
 cmake_minimum_required(VERSION 3.24)
-project(lucerna VERSION 0.243.0 LANGUAGES C CXX)
+project(lucerna VERSION 0.244.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -80,7 +80,7 @@ target_compile_options(lucerna_core PRIVATE ${LUCERNA_WARNINGS})
 
 # The voxel view: models of cubes, the scene they stand in and its picture.
 # Knows nothing of SDL or Nox.
-add_library(lucerna_voxel STATIC src/voxel/model.cpp src/voxel/scene.cpp src/voxel/painter.cpp)
+add_library(lucerna_voxel STATIC src/voxel/model.cpp src/voxel/scene.cpp src/voxel/rays.cpp src/voxel/painter.cpp)
 target_include_directories(lucerna_voxel PUBLIC src)
 target_link_libraries(lucerna_voxel PUBLIC lucerna_core)
 target_compile_options(lucerna_voxel PRIVATE ${LUCERNA_WARNINGS})

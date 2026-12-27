@@ -26,6 +26,16 @@ constexpr int kReach = 20;
 // sixteenths of it the darkest corner has left.
 constexpr int kBright = 1024;
 constexpr int kDim = 4;
+// How many voxels over the ground lamps hang; how far before a voxel their light is
+// asked for; how much light is of none of them, where one that is white gives 1
+// right under it; how much of the light on a block, of 256, what no lamp gets to
+// goes without, if all of it is of lamps; and how many times as much of theirs a
+// rim gets.
+constexpr double kHangs = 48;
+constexpr double kBefore = 0.25;
+constexpr double kStray = 0.1;
+constexpr double kDeep = 128;
+constexpr double kGlint = 1.6;
 // How much water keeps of red, green and blue, 256 for all of it, is one number:
 // each of them so many bits of it.
 constexpr int kKept = 10;
@@ -164,6 +174,9 @@ Painter::Sprite Painter::draw(const Scene &scene, const Standing &one) const {
     for (const Voxel &voxel : own) tall = std::max(tall, std::min(voxel.z + 2, kMostHigh));
     // How high a layer of it is as it stands, or that as it is seen upside down.
     auto height = [&](int z) { return one.mirrored ? tall - 1 - z : z; };
+    Sprite sprite;
+    sprite.tall = tall;
+    sprite.body.from = {kSide, kSide, tall};
     std::vector<std::uint8_t> body(place(kSide * kSide * tall), 0);
     auto row = [](int y, int z) { return place(z * kSide + y); };
     Rows open(place(kSide * tall), ~0U);
@@ -173,18 +186,23 @@ Painter::Sprite Painter::draw(const Scene &scene, const Standing &one) const {
         voxel.z = static_cast<std::uint8_t>(height(voxel.z));
         body[spot(voxel.x, voxel.y, voxel.z)] = voxel.color;
         if (!through(model.paint(voxel.color).matter)) open[row(voxel.y, voxel.z)] &= ~(1U << voxel.x);
-        if (model.holds(whole)) voxels.push_back(voxel);
+        if (!model.holds(whole)) continue;
+        voxels.push_back(voxel);
+        for (std::size_t i = 0; i < 3; i++) {
+            const int at = std::array<int, 3>{voxel.x, voxel.y, voxel.z}[i];
+            sprite.body.from[i] = std::min(sprite.body.from[i], at);
+            sprite.body.to[i] = std::max(sprite.body.to[i], at + 1);
+        }
     }
     auto at = [&](int x, int y, int z) -> int {
         if (x < 0 || y < 0 || z < 0 || x >= kSide || y >= kSide || z >= tall) return 0;
         return body[spot(x, y, z)];
     };
 
-    Sprite sprite;
-    sprite.tall = tall;
     // What air reaches is outside; all else is solid, though a file holds
     // only the voxels that can be seen.
     const Rows air = aired(open);
+    for (std::uint32_t of : air) sprite.body.solid.push_back(~of);
     for (int i = 0; i < kFlat; i++) {
         const Voxel whole{static_cast<std::uint8_t>(i % kCellBlocks * kBlockVoxels), static_cast<std::uint8_t>(i / kCellBlocks * kBlockVoxels)};
         if (!model.holds(whole)) continue;
@@ -221,7 +239,9 @@ Painter::Sprite Painter::draw(const Scene &scene, const Standing &one) const {
     std::vector<Dot> nearest[2];
     for (std::vector<Dot> &dots : nearest) dots.assign(static_cast<std::size_t>(wide) * high, Dot{});
     const Stamp stamps[2] = {stampOf(scale_, false), stampOf(scale_, true)};
-    for (const Voxel &voxel : voxels) {
+    std::vector<std::uint8_t> shows(voxels.size(), 0);  // Which faces of each voxel do.
+    for (std::size_t i = 0; i < voxels.size(); i++) {
+        const Voxel &voxel = voxels[i];
         std::uint8_t over = stained[spot(voxel.x, voxel.y, voxel.z)];
         const Paint &paint = over == 0 ? model.paint(voxel.color) : stain->paint(over);
         bool glass = through(paint.matter);
@@ -231,14 +251,18 @@ Painter::Sprite Painter::draw(const Scene &scene, const Standing &one) const {
         for (int face = 0; face < 3; face++) {
             int beside = at(voxel.x + kToward[face][0], voxel.y + kToward[face][1], voxel.z + kToward[face][2]);
             // A solid's face shows through what is before it.
-            if (beside != 0 && (glass || !through(model.paint(static_cast<std::uint8_t>(beside)).matter))) continue;
+            if (beside == 0 || (!glass && through(model.paint(static_cast<std::uint8_t>(beside)).matter))) shows[i] |= static_cast<std::uint8_t>(1 << face);
+        }
+        // (At the side of a cell what is there may go on in the next one.)
+        const bool rim = !glass && !one.mirrored && (shows[i] & 1) != 0 && (((shows[i] & 2) != 0 && voxel.y + 1 < kSide) || ((shows[i] & 4) != 0 && voxel.x + 1 < kSide));
+        for (int face = 0; face < 3; face++) {
+            if ((shows[i] >> face & 1) == 0) continue;
             auto depth = static_cast<std::uint16_t>((voxel.x + voxel.y + voxel.z) * 4 + face + 1);
             for (auto [dx, dy] : stamps[twice & 1].pixels[face]) {
                 Dot &dot = nearest[glass ? 1 : 0][place((py + dy + above) * wide + px + dx + left)];
                 if (dot.depth >= depth) continue;
-                dot = {static_cast<std::int16_t>(px + dx), static_cast<std::int16_t>(py + dy), depth, paint.r, paint.g, paint.b, paint.matter,
-                       static_cast<std::uint8_t>(voxel.y / kBlockVoxels * kCellBlocks + voxel.x / kBlockVoxels),
-                       static_cast<std::int8_t>(height(voxel.z))};
+                dot = {static_cast<std::int16_t>(px + dx), static_cast<std::int16_t>(py + dy), depth, paint.r, paint.g, paint.b,
+                       static_cast<std::uint8_t>(paint.matter | (rim ? kRim : 0)), static_cast<std::uint16_t>(i)};
             }
         }
     }
@@ -248,13 +272,22 @@ Painter::Sprite Painter::draw(const Scene &scene, const Standing &one) const {
         if (nearest[0][i].depth != 0) sprite.dots.push_back(nearest[0][i]);
         if (nearest[1][i].depth > nearest[0][i].depth) {
             sprite.dots.push_back(nearest[1][i]);
-            if (nearest[1][i].matter == kGlass) sprite.clear = std::max<int>(sprite.clear, nearest[1][i].high);
+            if (nearest[1][i].matter == kGlass) sprite.clear = std::max(sprite.clear, height(voxels[nearest[1][i].facet].z));
         }
     }
     std::inplace_merge(sprite.dots.begin(), sprite.dots.begin() + around, sprite.dots.end(), [](const Dot &one, const Dot &other) { return one.y < other.y; });
-    for (const Dot &dot : sprite.dots) {
+    // (Only the voxels that show are kept.)
+    std::vector<int> facets(voxels.size(), -1);
+    for (Dot &dot : sprite.dots) {
         sprite.left = std::min<int>(sprite.left, dot.x);
         sprite.right = std::max<int>(sprite.right, dot.x);
+        int &facet = facets[dot.facet];
+        if (facet < 0) {
+            facet = static_cast<int>(sprite.facets.size());
+            const Voxel &voxel = voxels[dot.facet];
+            sprite.facets.push_back({voxel.x, voxel.y, static_cast<std::int8_t>(height(voxel.z)), shows[dot.facet]});
+        }
+        dot.facet = static_cast<std::uint16_t>(facet);
     }
     if (!sprite.dots.empty()) {
         sprite.top = sprite.dots.front().y;
@@ -279,13 +312,16 @@ void Painter::find(const Scene &scene, std::vector<Standing> &all) {
                             static_cast<std::uint64_t>(one.frame << 6 | thing.stainTurn << 3 | thing.turn);
         auto [found, missing] = sprites_.try_emplace(key);
         found->second.shown = paints_;
+        found->second.key = key;
         one.sprite = &found->second;
         if (missing) fresh.push_back(one);
     }
     crew_.share(static_cast<int>(fresh.size()), [&](int i) {
         const Standing &one = fresh[place(i)];
+        const std::uint64_t key = one.sprite->key;
         *one.sprite = draw(scene, one);
         one.sprite->shown = paints_;
+        one.sprite->key = key;
     });
 }
 
@@ -396,7 +432,17 @@ void Painter::shade(const Scene &scene, const std::vector<Standing> &all) {
         if (thing.z <= -kUnder && known.inside({thing.x, thing.y})) known.at(thing.x, thing.y) = {thing.look == Look::kMemory ? 1.0F : 0.0F, 1.0F, 0.0F};
     }
 
-    for (auto &[first, shade] : shades_) {
+    std::vector<Lit> lamps;
+    for (const Lamp &lamp : scene.lamps) {
+        const int reach = static_cast<int>(std::ceil(lamp.light.radius));
+        const Point at{lamp.light.at.x * kCellBlocks - left, lamp.light.at.y * kCellBlocks - top};
+        if (at.x < -reach * kCellBlocks || at.y < -reach * kCellBlocks || at.x > wide + reach * kCellBlocks || at.y > high + reach * kCellBlocks) continue;
+        lamps.push_back({&lamp, fieldOfView(scene.opaque, lamp.light.at, reach)});
+    }
+    std::vector<std::pair<const std::pair<int, int>, Shade> *> places;
+    for (auto &one : shades_) places.push_back(&one);
+    crew_.share(static_cast<int>(places.size()), [&](int i) {
+        auto &[first, shade] = *places[place(i)];
         for (int spot = 0; spot < kFlat; spot++) {
             const std::array<double, 3> about = between(known, first, spot);
             std::uint16_t &past = shade.past[place(spot)];
@@ -411,13 +457,169 @@ void Painter::shade(const Scene &scene, const std::vector<Standing> &all) {
                 shade.light[static_cast<std::size_t>(spot)][c] = static_cast<std::uint16_t>(std::clamp(std::round(sum[c] * step * 256), 0.0, 1024.0));
             }
         }
+        shine(lamps, first, shade);
         for (const auto &light : shade.light) shade.sum = mixed(shade.sum, (static_cast<std::uint64_t>(light[0]) << 32) | (static_cast<std::uint64_t>(light[1]) << 16) | light[2]);
         for (std::size_t i = 0; i < shade.open.size(); i += 8) {
             std::uint64_t eight = 0;
             std::memcpy(&eight, shade.open.data() + i, 8);
             shade.sum = mixed(shade.sum, eight);
         }
+    });
+}
+
+// How much of the light on the blocks of a place comes from each lamp and gets to
+// each face of a voxel there: the less, the more aslant it falls on a side, and
+// none to one that looks away from it; and more than all of it to a rim, which
+// glints.
+void Painter::shine(const std::vector<Lit> &lamps, const std::pair<int, int> &first, Shade &shade) {
+    const Point cell{rounds(first.first + kCellBlocks / 2, kCellBlocks), rounds(first.second + kCellBlocks / 2, kCellBlocks)};
+    std::array<double, kFlat> all{};
+    all.fill(kStray);
+    std::vector<std::array<double, kFlat>> bright;
+    auto way = [&](const Lamp &lamp, int spot) {
+        const Point at{first.first + spot % kCellBlocks, first.second + spot / kCellBlocks};
+        return std::pair{lamp.x - (at.x + 0.5) * kBlockVoxels, lamp.y - (at.y + 0.5) * kBlockVoxels};
+    };
+    for (const auto &[lit, cells] : lamps) {
+        if (!cells.inside(cell) || cells.at(cell) == 0) continue;
+        const Lamp &lamp = *lit;
+        const double full = brightness(lamp.light.color.r, lamp.light.color.g, lamp.light.color.b) / 255.0;
+        shade.beams.push_back({&lamp});
+        std::array<double, kFlat> &from = bright.emplace_back();
+        for (int spot = 0; spot < kFlat; spot++) {
+            const auto [dx, dy] = way(lamp, spot);
+            from[place(spot)] = full * lamp.light.strength(std::sqrt(dx * dx + dy * dy) / kCellVoxels);
+            all[place(spot)] += from[place(spot)];
+        }
+        for (std::uint64_t part : {std::bit_cast<std::uint64_t>(lamp.x), std::bit_cast<std::uint64_t>(lamp.y), std::bit_cast<std::uint64_t>(lamp.light.radius), std::bit_cast<std::uint64_t>(full)}) {
+            shade.sum = mixed(shade.sum, part);
+        }
     }
+    for (auto &face : shade.falls) face.fill(256);
+    for (std::size_t i = 0; i < shade.beams.size(); i++) {
+        Beam &beam = shade.beams[i];
+        // (Whoever is right under it is lit from all about.)
+        const bool under = cell == beam.lamp->light.at;
+        for (int spot = 0; spot < kFlat; spot++) {
+            const std::size_t at = place(spot);
+            const auto [dx, dy] = way(*beam.lamp, spot);
+            const double far = std::sqrt(dx * dx + dy * dy + kHangs * kHangs);
+            const double part = kDeep * bright[i][at] / all[at];
+            auto side = [&](double toward) { return under ? 1 : toward > 0 ? std::min(1.0, 0.3 + 1.1 * toward / far) : 0; };
+            const double shares[4] = {1, side(dy), side(dx), kGlint};
+            for (std::size_t face = 0; face < 4; face++) {
+                beam.falls[face][at] = static_cast<std::uint16_t>(std::lround(part * shares[face]));
+                shade.falls[face][at] = static_cast<std::uint16_t>(shade.falls[face][at] + beam.falls[face][at] - beam.falls[0][at]);
+            }
+        }
+    }
+}
+
+Place Painter::Standing::place() const { return {static_cast<double>(thing->x * kCellVoxels + thing->dx), static_cast<double>(thing->y * kCellVoxels + thing->dy), static_cast<double>(foot())}; }
+
+// Finds what of all that is lit a lamp does not get to, as something stands before
+// it: what is not known from before is worked out, voxel by voxel.
+void Painter::cast(const Scene &scene, std::vector<Standing> &all) {
+    std::vector<const Standing *> casters;
+    for (const Standing &one : all) {
+        const Placed &thing = *one.thing;
+        if (thing.model >= 0 && scene.models[place(thing.model)].casts && thing.look != Look::kFelt) casters.push_back(&one);
+    }
+    // Those of them that cast a shade in the light of a lamp, found once it is asked.
+    // (Not whoever is right under it.)
+    std::unordered_map<const Lamp *, std::vector<Before>> about;
+    auto near = [&](const Lamp &lamp) -> const std::vector<Before> & {
+        const auto [found, fresh] = about.try_emplace(&lamp);
+        const double reach = (lamp.light.radius + 1) * kCellVoxels;
+        const Box lit{{lamp.x - reach, lamp.y - reach, 0}, {lamp.x + reach, lamp.y + reach, kHangs}};
+        for (std::size_t i = 0; fresh && i < casters.size(); i++) {
+            const Placed &thing = *casters[i]->thing;
+            const auto part = shades(casters[i]->sprite->body, casters[i]->place(), {lamp.x, lamp.y, kHangs}, lit);
+            if (part && Point{thing.x, thing.y} != lamp.light.at) found->second.push_back({casters[i], *part});
+        }
+        return found->second;
+    };
+    auto told = [](std::uint64_t sum, const Standing &one) {
+        const Placed &thing = *one.thing;
+        return mixed(mixed(mixed(mixed(sum, one.sprite->key), paired(thing.x, thing.y)), paired(thing.dx, thing.dy)), static_cast<std::uint32_t>(thing.z));
+    };
+    struct Missing {
+        const Standing *one;
+        const Lamp *lamp;
+        std::vector<Before> before;
+        std::vector<bool> *facets;
+    };
+    std::vector<Missing> missing;
+    for (Standing &one : all) {
+        const Placed &thing = *one.thing;
+        if (thing.look != Look::kLit) continue;
+        // (All places that its voxels are asked at.)
+        Box box{one.place(), one.place()};
+        for (std::size_t i = 0; i < 3; i++) {
+            box.from[i] += one.sprite->body.from[i];
+            box.to[i] += one.sprite->body.to[i] + kBefore;
+        }
+        for (Place *end : {&box.from, &box.to}) (*end)[2] = std::max((*end)[2], kBefore);
+        for (const Beam &beam : shades_.at(block(thing)).beams) {
+            const Lamp &lamp = *beam.lamp;
+            std::vector<Before> before;
+            std::uint64_t sum = mixed(mixed(told(0, one), std::bit_cast<std::uint64_t>(lamp.x)), std::bit_cast<std::uint64_t>(lamp.y));
+            for (const auto &[other, all] : near(lamp)) {
+                // (Nothing on a cell takes light from someone or something there.)
+                if (!all.meets(box) || (thing.z > -kUnder && thing.x == other->thing->x && thing.y == other->thing->y)) continue;
+                const auto part = shades(other->sprite->body, other->place(), {lamp.x, lamp.y, kHangs}, box);
+                if (!part) continue;
+                before.push_back({other, *part});
+                sum = told(sum, *other);
+            }
+            if (before.empty()) continue;
+            auto [found, fresh] = darks_.try_emplace(sum);
+            found->second.shown = paints_;
+            if (fresh) missing.push_back({&one, &lamp, std::move(before), &found->second.facets});
+            one.casts.push_back({&beam, &found->second.facets, sum});
+        }
+    }
+    crew_.share(static_cast<int>(missing.size()), [&](int i) {
+        const Missing &dark = missing[place(i)];
+        *dark.facets = behind(*dark.one, *dark.lamp, dark.before);
+    });
+}
+
+// Which facets of a thing are behind others, as a lamp shines.
+std::vector<bool> Painter::behind(const Standing &one, const Lamp &lamp, const std::vector<Before> &before) {
+    const Place corner = one.place();
+    std::vector<bool> dark;
+    dark.reserve(one.sprite->facets.size());
+    for (const Facet &facet : one.sprite->facets) {
+        // From right before its top, or before its sides if that does not show; and what
+        // is under the ground from right over that, where its light comes in.
+        Place from{corner[0] + facet.x + 0.5, corner[1] + facet.y + 0.5, corner[2] + facet.high + 0.5};
+        for (std::size_t face = 0; face < 3; face++) {
+            const bool asks = (facet.faces >> face & 1) != 0 && (face == 0 || (facet.faces & 1) == 0);
+            for (std::size_t i = 0; asks && i < 3; i++) from[i] += (0.5 + kBefore) * kToward[face][i];
+        }
+        from[2] = std::max(from[2], kBefore);
+        dark.push_back(std::any_of(before.begin(), before.end(), [&](const Before &other) {
+            if (!other.part.meets({from, from})) return false;
+            const Place at = other.one->place();
+            return stops(other.one->sprite->body, {from[0] - at[0], from[1] - at[1], from[2] - at[2]}, {lamp.x - at[0], lamp.y - at[1], kHangs - at[2]});
+        }));
+    }
+    return dark;
+}
+
+// How much of the light on its block gets to a dot, of 256: that of every lamp, if
+// nothing stands before its voxel.
+int Painter::falls(const Dot &dot, const Facet &facet, const Shown &one) const {
+    // (Into the ground light comes from right over it. All faces of a voxel on a rim
+    // are as bright.)
+    const std::size_t face = facet.high + one.thing->z < 0 ? 0 : (dot.matter & kRim) != 0 ? 3 : (dot.depth - 1) & 3;
+    const std::size_t spot = place(facet.spot());
+    int falls = one.shade->falls[face][spot];
+    for (const Cast &cast : *one.casts) {
+        if ((*cast.facets)[dot.facet]) falls -= cast.beam->falls[face][spot];
+    }
+    return falls;
 }
 
 // What the water lets through on the blocks of every cell that has some.
@@ -445,11 +647,13 @@ std::uint32_t Painter::shown(const Dot &dot, const Shown &one) const {
     const Placed &thing = *one.thing;
     const Shade *shade = one.shade;
     const Color *mark = one.mark;
+    const Facet &facet = one.sprite->facets[dot.facet];
+    const std::size_t spot = place(facet.spot());
     int face = (dot.depth - 1) & 3;
-    int layer = std::clamp((dot.high + thing.z + kUnder) / kBlockVoxels, 0, kLayers - 1);
+    int layer = std::clamp((facet.high + thing.z + kUnder) / kBlockVoxels, 0, kLayers - 1);
     int own[3] = {dot.r, dot.g, dot.b};
     if (isWater(dot, thing)) {
-        for (int c = 0; c < 3; c++) own[c] = own[c] * kept(one.water->keeps[dot.spot], c) >> 8;
+        for (int c = 0; c < 3; c++) own[c] = own[c] * kept(one.water->keeps[spot], c) >> 8;
     }
     int r = 0, g = 0, b = 0;
     // As it would be with its colours in the light, or without.
@@ -460,7 +664,7 @@ std::uint32_t Painter::shown(const Dot &dot, const Shown &one) const {
     };
     int bright = brightness(own[0], own[1], own[2]);
     // How much of it is as it is remembered.
-    const int past = thing.look == Look::kMemory ? 256 : shade != nullptr && thing.z <= -kUnder ? shade->past[dot.spot]
+    const int past = thing.look == Look::kMemory ? 256 : shade != nullptr && thing.z <= -kUnder ? shade->past[spot]
                                                                                                 : 0;
     if (thing.look == Look::kFelt) {
         r = std::min(255, (60 + bright) * 170 / 128);
@@ -481,10 +685,11 @@ std::uint32_t Painter::shown(const Dot &dot, const Shown &one) const {
         if ((dot.matter & kGlow) != 0) {
             toned(own[0], own[1], own[2], kSoftFaces);
         } else {
-            const std::array<std::uint16_t, 3> &light = shade->light[dot.spot];
-            int lr = light[0];
-            int lg = light[1];
-            int lb = light[2];
+            const std::array<std::uint16_t, 3> &light = shade->light[spot];
+            const int falls = this->falls(dot, facet, one);
+            int lr = light[0] * falls >> 8;
+            int lg = light[1] * falls >> 8;
+            int lb = light[2] * falls >> 8;
             int strength = kFaces[face];
             if ((dot.matter & kCloud) != 0) {
                 // A cloud takes the strength of the light, hardly its hue.
@@ -499,7 +704,7 @@ std::uint32_t Painter::shown(const Dot &dot, const Shown &one) const {
             // tops of walls do not outshine the ground.
             strength = strength * (kReach - std::max(0, layer - kUnder / kBlockVoxels)) / kReach;
             // Shade is cool: the less light, the more of it is blue.
-            strength = strength * (shade->open[place(layer * kFlat + dot.spot)] + 1) / 100;
+            strength = strength * (shade->open[place(layer * kFlat) + spot] + 1) / 100;
             int cool = (256 - std::min(256, strength)) / 8;
             r = std::min(255, (own[0] * lr * std::max(0, strength - cool / 3)) >> 16);
             g = std::min(255, (own[1] * lg * strength) >> 16);
@@ -560,7 +765,7 @@ void Painter::blit(const Shown &one, int from, const std::uint8_t *stale, std::s
         if (depth <= nearest) return;
         nearest = depth;
         (through ? film_ : pixels_)[at] = shown(dot, one);
-        if (through) keeps_[at] = isWater(dot, thing) ? one.water->keeps[dot.spot] : 0;
+        if (through) keeps_[at] = isWater(dot, thing) ? one.water->keeps[place(one.sprite->facets[dot.facet].spot())] : 0;
     });
 }
 
@@ -705,11 +910,18 @@ bool Painter::paint(const Scene &scene, int width, int height, int scale, long t
     int left = static_cast<int>(std::lround((scene.eyeX - scene.eyeY) * half)) - width / 2;
     int top = static_cast<int>(std::lround((scene.eyeX + scene.eyeY + 1) * half / 2)) - height / 2;
     bool moved = anew || width != width_ || height != height_ || left != left_ || top != top_;
-    if (anew) sprites_.clear();
+    if (anew) {
+        sprites_.clear();
+        darks_.clear();
+    }
     if (anew || scene.dark != dark_) patches_.clear();
     // What has not shown for long makes room.
     paints_++;
-    if (sprites_.size() > kMany) std::erase_if(sprites_, [&](const auto &one) { return one.second.shown + kLong < paints_; });
+    auto forget = [&](auto &kept) {
+        if (paints_ % (kLong / 4) == 0 && kept.size() > kMany) std::erase_if(kept, [&](const auto &one) { return one.second.shown + kLong < paints_; });
+    };
+    forget(sprites_);
+    forget(darks_);
     scale_ = scale;
     set_ = scene.set;
     dark_ = scene.dark;
@@ -738,6 +950,7 @@ bool Painter::paint(const Scene &scene, int width, int height, int scale, long t
         shade(scene, all);
         sink(scene, all);
     }
+    cast(scene, all);
     changes_ = scene.changes;
     for (const Standing &one : all) farthest_ = std::min(farthest_, one.thing->x + one.thing->y);
     follow(width, height, left, top);
@@ -784,6 +997,7 @@ bool Painter::paint(const Scene &scene, int width, int height, int scale, long t
         sum = mixed(sum, paired(thing.z, one.mirrored ? 1 : 0));
         if (thing.stain >= 0) sum = mixed(sum, static_cast<std::uint64_t>(thing.stain) << 3 | static_cast<std::uint64_t>(thing.stainTurn));
         if (shade != nullptr) sum = mixed(sum, shade->sum);
+        for (const Cast &cast : one.casts) sum = mixed(sum, cast.sum);
         if (water != waters_.end()) sum = mixed(sum, water->second.sum);
         if (thing.tint) sum = mixed(sum, 1U << 25 | static_cast<std::uint32_t>(thing.tint->r << 16 | thing.tint->g << 8 | thing.tint->b));
         if (mark != nullptr) sum = mixed(sum, 1U << 24 | static_cast<std::uint32_t>(mark->r << 16 | mark->g << 8 | mark->b));
@@ -800,7 +1014,7 @@ bool Painter::paint(const Scene &scene, int width, int height, int scale, long t
                 wet_[at] = static_cast<std::uint8_t>(std::max<int>(wet_[at], deep + 1));
             });
         }
-        shown.push_back({&thing, &body, shade, water == waters_.end() ? nullptr : &water->second, mark, x, y, near, one.mirrored});
+        shown.push_back({&thing, &body, &one.casts, shade, water == waters_.end() ? nullptr : &water->second, mark, x, y, near, one.mirrored});
     };
     for (const Standing &one : all) show(one);
     // Whatever stands up out of the ground is seen in the water too, as far under
@@ -882,7 +1096,7 @@ void Painter::paintRow(int row, const std::vector<Shown> &shown) {
         } else if (lines > 0) {
             eachDot(one, row * kPatch, row * kPatch + lines, [&](const Dot &dot, int x, int y, std::int32_t depth) {
                 // (Nothing is that is under all water.)
-                if (x < -aside || x >= wide_ + aside || !needed[place(x + aside)] || through(dot.matter) || dot.high + one.thing->z < -1) return;
+                if (x < -aside || x >= wide_ + aside || !needed[place(x + aside)] || through(dot.matter) || one.sprite->facets[dot.facet].high + one.thing->z < -1) return;
                 Image &image = images[place(y * wide + x + aside)];
                 if (depth > image.near) image = {depth, this->shown(dot, one)};
             });

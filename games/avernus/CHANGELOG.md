@@ -4,6 +4,11 @@ What changed in Avernus in each version of Lucerna, newest first.
 The game has the engine's version ([CONTRIBUTING.md](../../CONTRIBUTING.md#version-numbers)).
 What changed up to 0.199.0 is in [Lucerna's changelog](../../CHANGELOG.md).
 
+## 0.244.0 (2026-12-27)
+
+- In the voxel view everyone and everything that stands or lies on the ground casts a shade in the light of every lamp.
+- The sides of walls and things that look away from a light are darker, and the edges of stones glint toward it.
+
 ## 0.243.0 (2026-12-27)
 
 - In the voxel view lakes, pools and puddles mirror whoever and whatever stands about them.

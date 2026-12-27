@@ -7,6 +7,21 @@
 
 namespace lucerna {
 
+Lamp hung(const Field &opaque, const Light &light) {
+    constexpr double kBefore = kCellVoxels / 2.0 + kBlockVoxels;
+    Lamp lamp{light, (light.at.x + 0.5) * kCellVoxels, (light.at.y + 0.5) * kCellVoxels};
+    std::vector<Point> open;
+    for (int i = 0; i < 4; i++) {
+        const Point at{light.at.x + kNeighbours[i].x, light.at.y + kNeighbours[i].y};
+        if (opaque.inside(at) && opaque.at(at) == 0) open.push_back(kNeighbours[i]);
+    }
+    if (opaque.inside(light.at) && opaque.at(light.at) != 0 && open.size() == 1) {
+        lamp.x += open[0].x * kBefore;
+        lamp.y += open[0].y * kBefore;
+    }
+    return lamp;
+}
+
 void Scene::renew() {
     Scene fresh;
     fresh.set = set + 1;

@@ -29,15 +29,13 @@ int fov(NoxVM *vm, int) {
     return 1;
 }
 
-// rl.light(opaque, lights, ambient?): lights is a list of [x, y, radius,
-// colour]. Gives a map of fields: red, green, blue and brightness.
-int light(NoxVM *vm, int) {
-    Field *opaque = fieldArg(vm, 1);
-    Color ambient = colorArg(vm, 3).value_or(kBlack);
-    if (nox_has_error(vm)) return 0;
-    if (!nox_is_list(vm, 2)) return nox_error_kind(vm, "argument", "rl.light takes a list of lights");
+std::optional<std::vector<Light>> lightsArg(NoxVM *vm, int arg) {
+    if (!nox_is_list(vm, arg)) {
+        nox_error_kind(vm, "argument", "argument %d must be a list of lights", arg);
+        return std::nullopt;
+    }
     std::vector<Light> lights;
-    bool fine = readList(vm, 2, [&](int i, int at) {
+    bool fine = readList(vm, arg, [&](int i, int at) {
         Light light;
         bool ok = nox_is_list(vm, at) && nox_len(vm, at) == 4 && numberItem(vm, at, 0, light.at.x) &&
                   numberItem(vm, at, 1, light.at.y) && numberItem(vm, at, 2, light.radius);
@@ -52,8 +50,18 @@ int light(NoxVM *vm, int) {
         lights.push_back(light);
         return ok;
     });
-    if (!fine) return 0;
-    Lighting lit = lighting(*opaque, lights, ambient);
+    return fine ? std::optional(std::move(lights)) : std::nullopt;
+}
+
+// rl.light(opaque, lights, ambient?): lights is a list of [x, y, radius,
+// colour]. Gives a map of fields: red, green, blue and brightness.
+int light(NoxVM *vm, int) {
+    Field *opaque = fieldArg(vm, 1);
+    Color ambient = colorArg(vm, 3).value_or(kBlack);
+    if (nox_has_error(vm)) return 0;
+    const std::optional<std::vector<Light>> lights = lightsArg(vm, 2);
+    if (!lights) return 0;
+    Lighting lit = lighting(*opaque, *lights, ambient);
     nox_new_map(vm);
     std::pair<const char *, Field *> fields[] = {
         {"red", &lit.red}, {"green", &lit.green}, {"blue", &lit.blue}, {"brightness", &lit.brightness}};

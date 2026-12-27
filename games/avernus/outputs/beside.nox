@@ -414,4 +414,12 @@ fun lies(world, x, y) {
   return piles[place];
 }
 
-return [begin = begin, lies = lies, rise = rise, known = known, leans = leans, clear = clear];
+// What stops the light of a lamp: also what is not known, so that none comes out of
+// that.
+fun stops(world) {
+  var all = world->layer("solid")->copy();
+  all->fill(1, world->layer("tile"), 0);
+  return all;
+}
+
+return [stops = stops, begin = begin, lies = lies, rise = rise, known = known, leans = leans, clear = clear];

@@ -60,8 +60,9 @@ int modelArg(NoxVM *vm, const Scene &scene, int arg = 1) {
 // grid (src/voxel). The script says which models stand where and in what
 // light, and shows the picture in a part of the grid; the host paints it.
 struct Script::Voxel {
-    // voxel.model(file): the number of the model of a .vox file beside the
-    // main script, read the first time it is asked for.
+    // voxel.model(file, casts?): the number of the model of a .vox file beside the
+    // main script, read the first time it is asked for; whether it `casts` a shade
+    // in the light of voxel.lamps.
     static int model(NoxVM *vm, int) {
         Script &script = of(vm);
         std::string name(textArg(vm, 1));
@@ -78,6 +79,7 @@ struct Script::Voxel {
             script.scene_.models.push_back(std::move(*model));
             known = script.models_.emplace(name, static_cast<int>(script.scene_.models.size()) - 1).first;
         }
+        if (given(vm, 2) && nox_to_bool(vm, 2)) script.scene_.models[static_cast<std::size_t>(known->second)].casts = true;
         nox_push_number(vm, known->second);
         return 1;
     }
@@ -278,6 +280,23 @@ struct Script::Voxel {
         return 0;
     }
 
+    // voxel.lamps(opaque, lights): the lights whose light that is, and what stops
+    // them, as rl.light takes both. Each hangs over its cell, or before a wall that
+    // is open at one side: the sides that look away from it are darker, edges glint,
+    // and what stands in its light casts a shade.
+    static int lamps(NoxVM *vm, int) {
+        const Field *opaque = fieldArg(vm, 1);
+        if (nox_has_error(vm)) return 0;
+        const std::optional<std::vector<Light>> lights = lightsArg(vm, 2);
+        if (!lights) return 0;
+        Scene &scene = of(vm).scene_;
+        scene.opaque = *opaque;
+        scene.lamps.clear();
+        for (const Light &light : *lights) scene.lamps.push_back(hung(*opaque, light));
+        scene.changes++;
+        return 0;
+    }
+
     // voxel.water(kinds, colours, reach?): the water on a cell of the level lets
     // so much of red, green and blue through as the colour says that a map has for
     // its number in the field `kinds`; or as those of all within `reach` of it do
@@ -427,7 +446,7 @@ struct Script::Voxel {
 };
 
 const NoxFunction Script::kVoxel[] = {
-    {"model", Voxel::model, 1, 1},
+    {"model", Voxel::model, 1, 2},
     {"part", Voxel::part, 2, 2},
     {"fitted", Voxel::fitted, 2, 3},
     {"layer", Voxel::layer, 2, 3},
@@ -438,6 +457,7 @@ const NoxFunction Script::kVoxel[] = {
     {"stain", Voxel::stain, 3, 4},
     {"mark", Voxel::mark, 3, 3},
     {"light", Voxel::light, 1, 2},
+    {"lamps", Voxel::lamps, 2, 2},
     {"water", Voxel::water, 2, 3},
     {"rings", Voxel::rings, 1, 1},
     {"show", Voxel::show, 7, 7},
