@@ -288,16 +288,17 @@ fun hero(hero) { return ["@", health(hero)[1]]; }
 fun condition(key) { return CONDITIONS[key]; }
 fun flame(dice) { return dice->pick(FLAMES); }
 
-// A colour of the palette times f, as the number 0xrrggbb.
-fun dim(name, f) {
-  var color = num("0x" .. name[1:]);
-  var r = math.round((color \ 65536) * f);
-  var g = math.round((color \ 256 % 256) * f);
-  var b = math.round((color % 256) * f);
-  return r * 65536 + g * 256 + b;
+// The colour so far (0 to 1) from one to another, as the number 0xrrggbb.
+fun number(color) { return if type(color) == "number" { color } else { num("0x" .. color[1:]) }; }
+fun between(from, to, far) {
+  var first = number(from);
+  var last = number(to);
+  var whole = 0;
+  for unit in [65536, 256, 1] { whole += math.round((first \ unit % 256) * (1 - far) + (last \ unit % 256) * far) * unit; }
+  return whole;
 }
 // The colour of a gas behind a tile, by how much of it there is.
-fun gas(key, volume) { return dim(GASES[key], math.min(1, volume / 8)); }
+fun gas(key, volume) { return between("#000000", GASES[key], math.min(1, volume / 8)); }
 
 // The colour a kind of item is told by: its own, or that of what it seems
 // made of in this game (`seems`, a name of SEEMS; lore.looks has it).
@@ -341,5 +342,5 @@ fun flight(about) {
 return [
   TILES = TILES, FIRE = FIRE, LETTERS = LETTERS, DECOR = DECOR, TRAPS = TRAPS, GASES = GASES, BREEDS = BREEDS, CONDITIONS = CONDITIONS, ITEMS = ITEMS,
   CATEGORIES = CATEGORIES, TINTS = TINTS, SEEMS = SEEMS, tile = tile, decor = decor, trap = trap, breed = breed, health = health, hero = hero,
-  condition = condition, flame = flame, gas = gas, item = item, kind = kind, BOLTS = BOLTS, FLASHES = FLASHES, flash = flash, flight = flight
+  condition = condition, flame = flame, between = between, gas = gas, item = item, kind = kind, BOLTS = BOLTS, FLASHES = FLASHES, flash = flash, flight = flight
 ];

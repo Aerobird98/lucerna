@@ -60,6 +60,8 @@ class Scene {
     // The light on the cells of the level: red, green and blue of each, 1
     // for the colours as they are, as they show while there is none here.
     Cells<std::array<float, 3>> light{0, 0};
+    // The colour of what no light falls on, and of what is remembered.
+    Color dark{138, 150, 188};
 
     // The part of the grid the picture is in, in cells of the grid, the
     // cell of the level in its middle, and how many cells of the grid a

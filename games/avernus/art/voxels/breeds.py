@@ -58,5 +58,14 @@ BREEDS = {
     "smokeshade": (lambda p: shade.shade(p, "slate", True), shade.IDLE, shade.MOVE, shade.CLAW),
     "shade": (shade.shade, shade.IDLE, shade.MOVE, shade.CLAW),
 }
+# Of those met by the dozen no two need look alike: the coats each has besides its own, as families in the place of those it is made
+# with, and that of the "patches" on it.
+COATS = {
+    "rat": ({}, dict(bone="umber"), dict(bone="soot"), dict(bone="hoar", patches="soot")),
+    "jackal": ({}, dict(rust="dun"), dict(rust="ash"), dict(rust="dun", patches="soot")),
+    "bat": ({}, dict(dusk="umber", plum="wine"), dict(dusk="ash", plum="lead"), dict(dusk="soot", patches="hoar")),
+    "goblin": ({}, dict(moss="olive"), dict(moss="mould"), dict(patches="marsh")),
+    "gnoll": ({}, dict(gold="umber"), dict(gold="ash"), dict(gold="dun", patches="umber")),
+}
 # Those with no legs to fall off spread as they die.
 MELTS = ("fireelemental", "acidmound", "eel", "electriceel", "bloat", "giddy", "marsh", "spore", "smokeshade", "shade")

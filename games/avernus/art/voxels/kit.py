@@ -37,6 +37,10 @@ FAMILIES = {
     "chalk": ("292d30", "4e564c", "7e856f", "b0b392", "e2e1bf"),  # and toward the green
     "sand": ("33333a", "615c4e", "968e6d", "cbc393", "eee9c6"),  # a ruin's floor, toward the sand
     "lichen": ("2b3236", "50584a", "82865f", "b9b886", "e6e3b8"),  # and toward the green
+    "umber": ("2e2128", "5a3b33", "8f6243", "c4955f", "ecd6a6"),  # a coat: a warm brown
+    "soot": ("1b1a24", "34343f", "57595f", "8c8e88", "cfcfbe"),  # near black
+    "dun": ("3a2a2c", "705643", "a98a5c", "d9bd82", "f4e6bd"),  # a dry yellow
+    "ash": ("26262f", "4a4c55", "777b7c", "a9aca0", "dddccb"),  # grey
 }
 
 
@@ -52,14 +56,26 @@ def mixed(one, other, share):
 FLOORS = {"halls": ("loam", "clay"), "crypt": ("slab", "grave"), "cave": ("silt", "chalk"), "ruin": ("sand", "lichen")}
 PAVING = {style: {"%s%d" % (style, i): mixed(*two, i / 5) for i in range(6)} for style, two in FLOORS.items()}
 FAMILIES["old"] = mixed("crypt", "loam", 0.55)  # the wall of a ruin
+FAMILIES["drift"] = mixed("gold", "stone", 0.5)  # wood that has stood in the weather
+FAMILIES |= {"olive": mixed("moss", "gold", 0.45), "mould": mixed("moss", "slate", 0.6)}  # the hides of goblins
+FAMILIES |= {"wine": mixed("plum", "rust", 0.5), "lead": mixed("plum", "slate", 0.5)}  # and the wings of bats
 TURF = {"turf0": mixed("moss", "teal", 0.14), "turf1": FAMILIES["moss"], "turf2": mixed("moss", "marsh", 0.45)}
 for hues in (*PAVING.values(), TURF):
     FAMILIES |= hues
 PAVING, TURF = {style: list(hues) for style, hues in PAVING.items()}, list(TURF)
 
 
+COAT = {}  # What the creature being made wears in another coat: families in the place of its own, and that of its "patches".
+
+
 def colour(fam, t):
-    return shown(fam, round(min(4, max(0, t)) * 4))
+    return shown(COAT.get(fam, fam), round(min(4, max(0, t)) * 4))
+
+
+def patched(fam, x, y, z):
+    """The family of a hide at a place of the body: in a patched coat, here and there, that of the patches."""
+    wave = math.sin(x * 0.62 + 0.4) + math.sin(y * 0.7 + x * 0.3 + 0.5) + math.sin(z * 0.6 - x * 0.35 + 1.2)
+    return COAT["patches"] if "patches" in COAT and wave > 0.7 else fam
 
 
 @functools.lru_cache(None)

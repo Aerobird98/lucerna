@@ -6,7 +6,7 @@ import math
 
 import numpy as np
 
-from kit import colour, h, solid, standing
+from kit import colour, h, patched, solid, standing
 
 # lift, lean, head drop, far foot (dx, up), near foot (dx, up), near hand dx, club angle (degrees from upright, forward)
 IDLE = standing(
@@ -64,7 +64,7 @@ def goblin(pose, kit="club", cloth=("dusk", 0.9)):
             rgb[x, y, z] = c
 
     def skin(x, y, z, t):
-        return colour("moss", t + j(x, y, z))
+        return colour(patched("moss", x, y, z), t + j(x, y, z))
 
     def limb(points, ys, t0, thick=2):
         for (xa, za), (xb, zb) in zip(points, points[1:]):

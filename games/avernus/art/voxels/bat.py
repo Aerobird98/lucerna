@@ -4,7 +4,7 @@
 # Big head, tall ears, fangs; the wings carry the motion.
 import math
 
-from kit import Body, colour, h, standing
+from kit import Body, colour, h, patched, standing
 
 # body height, body forward shift, wing angle (degrees: + up), sweep back (0..1), head drop
 FLY = 2 * (
@@ -41,7 +41,7 @@ def face(b, hx, hz, skin):
             for z in range(0, 5):
                 if (x in (0, 5)) + (y in (13, 18)) + (z in (0, 4)) >= 2:
                     continue
-                b.dot(hx + x, y, hz + z, 1.5 + 0.25 * x - 0.5 * (z == 4) + 0.3 * (z == 0))
+                b.dot(hx + x, y, hz + z, 1.5 + 0.25 * x - 0.5 * (z == 4) + 0.3 * (z == 0), patched(b.fam, x, y, z))
     for y in (15, 16):
         b.put(hx + 6, y, hz + 2, colour(skin, 2.4))
         b.put(hx + 6, y, hz + 1, colour(skin, 1.8))  # a snub nose
@@ -76,6 +76,7 @@ def bat(pose, fam="dusk", skin="plum"):
                     y,
                     bz + z,
                     0.9 + 0.35 * (x + back) + (0.7 if front and z < 4 else 0) - (0.3 if x == -back + fwd else 0),
+                    patched(fam, x, y, z + 6),
                 )
     for y in range(13, 19):  # a ruff of pale fur under the neck, ragged
         for x in (3, 4, 5):
@@ -147,7 +148,7 @@ def grounded(pose, fam="dusk", skin="plum"):
             for z in range(1 + lift, top + 1):
                 if (x in (8, 15)) + (y in (14, 17)) + (z in (1 + lift, top)) >= 2:
                     continue
-                b.dot(x, y, z, 0.9 + 0.2 * (x - 8) + (0.8 if z == 1 + lift else 0) - 0.3 * (z == top))
+                b.dot(x, y, z, 0.9 + 0.2 * (x - 8) + (0.8 if z == 1 + lift else 0) - 0.3 * (z == top), patched(fam, x, y, z - lift))
     for y in (15, 16):  # hind feet
         for x in (7, 8, 9):
             for z in range(0, 2 + lift):

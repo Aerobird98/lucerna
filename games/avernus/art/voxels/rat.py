@@ -3,7 +3,7 @@
 # thick bare tail held up.
 import math
 
-from kit import Body, colour, h, standing
+from kit import Body, colour, h, patched, standing
 
 # lift, stretch (body longer and lower), head (dx, dz), fore feet dx, hind feet dx, the tail's wave in quarters of a turn
 IDLE = standing(((0, 0, (0, 0), 0, 0, 0), (0, 0, (0, 1), 0, 0, 1), (0, 0, (1, 1), 0, 0, 2), (0, 0, (0, 0), 0, 0, 3)))
@@ -37,7 +37,7 @@ def rat(pose, fam="bone", bare="rust"):
                 if side and (z == top or z == 1 + lift):
                     continue
                 tone = 0.9 + 1.3 * (z == 1 + lift) + 0.4 * t + (0.5 if side else 0) - 0.3 * (z == top)
-                b.dot(x, y, z, tone)
+                b.dot(x, y, z, tone, patched(fam, x - x0, y, z - lift))
         if (x - x0) % 2 == 0 and 0.1 < t < 0.9:  # hackles: dark bristles down the spine
             for y in (15, 16):
                 b.put(x, y, top + 1, colour("dusk", 0.6 + 0.4 * h(x, y, 0)))
@@ -59,7 +59,7 @@ def rat(pose, fam="bone", bare="rust"):
             for z in zs:
                 if half == 2 and y in (13, 18) and z in (0, 4):
                     continue
-                b.dot(hx + i, y, hz + z, 1.4 + 0.25 * i + (0.7 if z == zs[0] else 0) - 0.5 * (z == zs[-1]))
+                b.dot(hx + i, y, hz + z, 1.4 + 0.25 * i + (0.7 if z == zs[0] else 0) - 0.5 * (z == zs[-1]), patched(fam, i + 9, y, z))
     for x in range(x1 - 1, hx + 1):  # the neck keeps head and trunk together
         for y in (15, 16):
             for z in range(min(hz, 2 + lift), hz + 3):

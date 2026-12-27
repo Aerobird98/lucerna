@@ -178,7 +178,8 @@ fun alone(world, key, x, y) {
 
 // What is built into a wall, and what stands or hangs in that.
 fun holding(world, built, held, x, y, turn, late) {
-  return [[forms.tile(built, nil, x, y, style(world, x, y))[0], turn, 0, 0], [forms.tile(held, nil, x, y)[0], turn, late, 0]];
+  var made = style(world, x, y);
+  return [[forms.tile(built, nil, x, y, made)[0], turn, 0, 0], [forms.tile(held, nil, x, y, made)[0], turn, late, 0]];
 }
 // The side toward the eye at which a wall shows a whole face, nil for one that
 // is cut low, shows both or neither, and for whatever else is there.
@@ -212,7 +213,7 @@ fun wall(world, key, x, y) {
     forms.sided(kind, sides, x, y, style(world, x, y))
   };
   var pile = [form .. [0, 0]];
-  if key == "torch" { pile->push(forms.tile("lowtorch", nil, x, y) .. [late, 0]); }
+  if key == "torch" { pile->push(forms.tile("lowtorch", nil, x, y, style(world, x, y)) .. [late, 0]); }
   return pile;
 }
 // A door is cut low as that is, and where someone or something is in it or
@@ -234,7 +235,7 @@ fun heap(world, pile, key, x, y, late) {
   pile->push(laid(key) .. [if lies { late } else { 0 }, forms.sunk(key)]);
   // (Laid the same way, as it is as many and in as many ways.)
   if forms.about(key).flows != nil and #sides < 4 { pile->push(laid(forms.about(key).flows) .. [0, 0]); }
-  for borne in forms.bears(key, x, y) { pile->push(alone(world, borne, x, y) .. [late, forms.sunk(borne)]); }
+  for borne in forms.some("bears", key, x, y) { pile->push(alone(world, borne, x, y) .. [late, forms.sunk(borne)]); }
 }
 
 // Whether there is land on a cell, at which a water beside it runs out.

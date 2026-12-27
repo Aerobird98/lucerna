@@ -5,7 +5,6 @@ description: How the voxel tiles of Avernus are made. Use when making or changin
 
 # Voxel tiles
 
-The level looks as if the hand that made the creatures made it too.
 Read [the creatures' rules](../voxel-creature-art/SKILL.md) first: the cell, the colours and the checks are the same.
 Tiles are in `tiles.py`, by the names the game has for them.
 Floors and walls have [rules of their own](../voxel-stone-art/SKILL.md).
@@ -64,15 +63,15 @@ The eye finds at once what comes back, so `TILES` says how a tile varies by its 
 - A thing stands in the middle of its tile and leaves the groove free.
 - Wood is built as a joiner builds it: a frame a voxel proud, panels that lie back, straps of iron over them.
 - The part that names the thing is too big, as a chest's lid and lock are.
+- A door is hung by one builder (`doors.hung`), and each style gives it a face: oak and iron, a slab, logs, boards.
+  Outline and stuff tell its style, never a colour alone.
+- A light is one fire in a holder of its style (`lamps.py`), as large and as high in all.
 - A change of state is the same model with one part moved: an open chest has its lid thrown back.
 - Nothing is drawn as its icon.
   Crossed bones, an even web and a ring painted on a trap all look childish.
 - On a thing, age is what its material does: iron bleeds rust onto wood, wax runs from a candle.
 - A statue is one of the game's own creatures in a frame it really has (`statue`): a pose made for it looks wrong beside them.
 - What fell is what it was, a drum of a pillar or a sheet of wall, and low enough to walk over.
-- A bed is a dark hollow in a mound of hay, with a few stalks: an even ring is a wreath.
-- What hangs from above has no upper end: it fades there into gaps, and is brightest where it ends (`grotto.glowworms`).
-  The ground under it stays what it is (`hangs`).
 - A trap is a plate of the floor's stone with slots, and what it holds leaks from them in its own form.
   Colour alone does not tell seven traps apart.
 
@@ -121,6 +120,8 @@ The eye finds at once what comes back, so `TILES` says how a tile varies by its 
 - The air is still but for one gust that crosses the room (`tiles.gust`).
   Grass and plants move only while it is on them, each by its temper in `tiles.LIFE`.
 - What moves of a big tile is a small model of its own, laid over the still one the same way (`flows`).
+- Small life (`small.py`) is for the corner of the eye: a few voxels with one pale mark, quick and soon gone.
+  What comes now and then rests for most of its round.
 - Stone never flickers: about one pixel in a hundred of a room changes at a tick, most of them fire.
 
 ## Making one

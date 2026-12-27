@@ -4,6 +4,15 @@ What changed in Avernus in each version of Lucerna, newest first.
 The game has the engine's version ([CONTRIBUTING.md](../../CONTRIBUTING.md#version-numbers)).
 What changed up to 0.199.0 is in [Lucerna's changelog](../../CHANGELOG.md).
 
+## 0.236.0 (2026-12-27)
+
+- In voxels each part of a level has doors of its own: oak in halls, a ringed slab in a crypt, logs in a cave, crooked boards in a ruin.
+- A locked door is the same everywhere, to be known at a glance.
+- Each has lights of its own, too: a basket of embers, a cluster of candles, a torch on a low rock, a beam that burns.
+- Rats, jackals, bats, goblins and gnolls come in brown, grey and patched as well, and each keeps its coat.
+- The dark goes from the blue of night to the hue of wine on the way down; a flooded and an overgrown level have a hue of their own.
+- Moths fly about some of the lights, dust still falls on some of the rubble, and beetles run off from whoever is the first there.
+
 ## 0.235.0 (2026-12-27)
 
 - A bear lives in some caves from depth 4 on, asleep in its den before what there is to find there.

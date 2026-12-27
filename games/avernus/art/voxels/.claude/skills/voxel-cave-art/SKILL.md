@@ -45,8 +45,8 @@ The shape of a dripstone tells how the drops came, [computed](https://www.ncbi.n
 - A fall of flowstone is sheet before sheet of round folds, each lower than the one behind, in a hollow of the wall.
   Without the hollow it was rubble, for the rock stands as far out.
 - Its shoulders are rounded in two steps of a voxel: flat they were crates, and as balls mushrooms.
-- Glow-worms are threads with drops on them, brighter toward the end, that hang over a lake from somewhere in the dark.
-  Each lies in the water as a spot of light.
+- Glow-worms are threads with drops on them, over a lake that stays what it is (`hangs`).
+  They have no upper end: they fade there into gaps, are brightest where they end, and lie in the water as spots of light.
 
 ## Boulders
 
@@ -63,4 +63,5 @@ A boulder (`stone.BOULDERS`) is two blocks of the walls' rock, a broad one and a
 - The strokes of claws are cut into one smooth slab that the beast has rubbed bare (`lairs.claws`): across beds of rock nobody sees them.
   They are as deep as wide, dark within, and pale along one edge.
 - Of a wall cut low notches in its brink are left of them.
-- A den is a bed of hay between bones, and a skull lies on a rock before it, where one comes in.
+- A bed is a dark hollow in a mound of hay, with a few stalks: an even ring is a wreath.
+- Bones lie about a den, and a skull on a rock before it, where one comes in.

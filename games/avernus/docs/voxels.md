@@ -13,8 +13,8 @@ What the name of a tile does not tell is a word in its table `TILES`.
 
 A level is cut into parts, each in [a style](dungeon.md) of its own: halls, a crypt, a cave or a ruin.
 The layer `style` of the world tells that of every cell.
-What is `built` in the table `TILES` has models for every style, in a folder of its name: floors, walls, doorways and niches.
-What stands or hangs in that is the same everywhere: a torch is one model, laid over four kinds of niche.
+What is `built` in the table `TILES` has models for every style, in a folder of its name: floors, walls, doors and lights.
+A door that is locked is the same everywhere, for that is to be known at a glance.
 A new style brings a folder of models, and `voxels_test.nox` says which are missing.
 
 ## What lies beside what
@@ -37,8 +37,9 @@ A new style brings a folder of models, and `voxels_test.nox` says which are miss
 - a water runs out in shallows at the land on its sides and about its corners, and reeds stand along it here and there;
 - a cave's pool goes on into those no lower than it, and has a rim toward all else, with gaps it spills over (`flows`);
 - the threads of glow-worms leave the water that they hang over as it is (`hangs`);
-- moss and small lights gather about every torch;
-- reeds, flowers, corals and weeds come in groves, and mist in a chasm (`bears`, `runs`);
+- moss gathers under every light, and small lights or moths about it;
+- reeds, flowers, corals and weeds come in groves, mist in a chasm, and dust still falls on some of the rubble (`bears`, `runs`);
+- beetles run off to all sides from whoever is the first on rubble or in a cobweb (`startles`);
 - what hides whoever is on it is cut low or trodden down, and so is what burns (`low`);
 - one too big for that (`BROAD`) shoves the chair into a corner, and presses the barrel apart (`shoved`);
 - whoever is on a chair or an altar stands on top, and in water sinks in, to the `NECK` where it is deep (`rises`).
@@ -57,9 +58,17 @@ So `TILES` says how a tile varies, and `forms.nox` tells it by the place of the 
 - an item lies in one of two ways, both with its front to be seen;
 - a hue or a kind of plant (`runs`) runs on over many cells;
 - what draws the eye lies on few cells (`bears`), such as a chipped corner or a glint on the water;
-- bays, statues, dripstones and boulders near each other take turns (`bay`, `apart`).
+- bays, statues, dripstones and boulders near each other take turns (`bay`, `apart`);
+- those met by the dozen come in several coats, and each keeps its own (`COATS`).
 
 `voxels_test.nox` fails when a tile lies like the one beside it, or comes back at one distance over and over.
+
+## What colour the dark has
+
+Where no lamp reaches it is the blue of night on the first level.
+With every level down it has more of the hue of wine (`DARK`).
+A flooded or an overgrown level goes half-way to a colour of its own (`MOODS`), and what is remembered has the same hue.
+All of these are as bright, so no level is harder to see than another.
 
 ## Who is on it
 

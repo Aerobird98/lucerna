@@ -59,6 +59,7 @@ fun testEveryTileHasAModel() {
   for key in keys {
     var about = forms.about(key);
     for other in [about.on, about.low, about.shoved] .. (about.bears or [=])->keys() { if other != nil { named->push(other); } }
+    for what, many in about.startles or [=] { assert(many > 0 and voxel.ticks(forms.runs(what, 0).model) > 1); }
   }
   assert(#named > 20, "%(named)");
   shows("tile", named .. ["puddle", "drop", "lowtorch", "niche", "doorway", "lowdoorway"]);
@@ -174,11 +175,19 @@ fun testEveryBreedHasAModel() {
   for what in ["idle", "move", "strike", "asleep", "fall"] { every("breed (%(what))", monsters.BREEDS->keys(), fun(key) { forms.figure(key, what); }); }
   for what in ["idle", "move", "strike", "shoot", "fall"] { forms.figure("hero", what); }
   for move, who in forms.ACTS { every("breed (%(move))", who, fun(key) { forms.figure(key, move); }); }
+  for breed, many in forms.COATS {
+    for what in ["idle", "move", "strike", "asleep", "fall"] {
+      var coats = [=];
+      every("coat of the %(breed) (%(what))", range(many * 2), fun(coat) { coats["%(forms.figureOf([kind = "monster", breed = breed, coat = coat], what))"] = true; });
+      assert(#coats == many, "the %(breed) (%(what)) has %(#coats) coats");
+    }
+  }
   // A bat that cannot fly crawls.
   var bat = [kind = "monster", breed = "bat", conditions = [[key = "floating"]]];
   assert(forms.looksOf(bat) == "bat");
   bat.conditions = [[key = "weighted"]];
-  for what in ["idle", "move", "strike"] { assert(forms.figure(forms.looksOf(bat), what) != forms.figure("bat", what), what); }
+  for what in ["idle", "move", "strike"] { assert(forms.figureOf(bat, what) != forms.figure("bat", what), what); }
+  assert(forms.figureOf(bat, "fall") == forms.figure("bat", "fall"));
 }
 
 // What one holds, made to be at the side 3 of it, is before it where it turns
@@ -275,6 +284,59 @@ fun testALevelShows() {
     eye.x += 1;
     world.changes += 1;
   }
+}
+
+// The dark has a colour of its own on every level, all of them as bright, and
+// what is under water or dreamt another.
+fun testTheDarkIsAnotherOnEveryLevel() {
+  var had = [];
+  var dark = fun(depth, mood, facts = [=]) {
+    facts.place = [depth = depth, depths = 8, mood = mood];
+    var colour = forms.dark(facts);
+    assert(not (colour in had), "the dark of a %(mood) level %(depth) is that of another");
+    had->push(colour);
+    return colour;
+  };
+  for mood in ["plain", "flooded", "overgrown"] {
+    for depth in range(1, 9) {
+      var colour = dark(depth, mood);
+      var bright = (3 * (colour \ 65536) + 6 * (colour \ 256 % 256) + colour % 256) / 10;
+      assert(math.abs(bright - 150) < 6, "the dark of a %(mood) level %(depth) is %(bright) bright");
+    }
+  }
+  dark(1, "plain", [swimming = true]);
+  dark(1, "plain", [dreaming = true]);
+}
+
+// What lives under rubble runs off to every side from whoever comes there first,
+// once; and in the pictures after that there is nothing more of it.
+fun testWhatIsStartledRunsOffOnce() {
+  var g = scene.alone(4);
+  var hero = g.hero;
+  var sight = percept.Percept(g.level.width, g.level.height);
+  var clock = 100;
+  var draws = fun() {
+    clock += 0.2;
+    g->look();
+    voxels.draw(sight->update(g), 0, 0, 60, 34, clock);
+    return voxel.count();
+  };
+  var step = (for side in forms.SIDES { if #forms.some("startles", "rubble", hero.x + side[0], hero.y + side[1]) > 0 { side } })[0];
+  g.level.marks[g.level->index(hero.x + step[0], hero.y + step[1])] = "rubble";
+  var goes = fun(by) {
+    hero.x += step[0] * by;
+    hero.y += step[1] * by;
+    draws();
+  };
+  draws();
+  goes(1);
+  var running = draws();
+  for i in range(8) { draws(); }
+  var still = draws();
+  assert(running == still + #forms.SIDES, "%(running) are seen as it runs off, and %(still) later");
+  goes(-1);
+  goes(1);
+  assert(draws() == still, "it runs off again");
 }
 
 // Someone struck is thrown back from the blow and stands again, and one

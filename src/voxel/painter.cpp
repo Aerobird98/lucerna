@@ -364,7 +364,7 @@ void Painter::shade(const Scene &scene, const std::vector<Standing> &all) {
 
 // The colour a dot of a thing shows in: by how the thing looks, what it is
 // made of there, and the light on it.
-std::uint32_t Painter::shown(const Dot &dot, const Placed &thing, const Shade *shade, const Color *mark) {
+std::uint32_t Painter::shown(const Dot &dot, const Placed &thing, const Shade *shade, const Color *mark) const {
     if (dot.matter == kAround) return kDark;
     int face = (dot.depth - 1) & 3;
     int r, g, b;
@@ -380,12 +380,12 @@ std::uint32_t Painter::shown(const Dot &dot, const Placed &thing, const Shade *s
         g = std::min(255, (60 + bright) * 96 / 128);
         b = std::min(255, (60 + bright) * 190 / 128);
     } else if (thing.look == Look::kMemory) {
-        // Cold and dim, and what is near alike is as bright. A third of its
-        // own hue is left, so that grass, water and stone are told apart.
+        // Dim, in the colour of the dark, and what is near alike is as bright.
+        // A third of its own hue is left, so that grass, water and stone are
+        // told apart.
         int step = std::min(bright, 200) / 16 * 16 * 3 / 4 + std::min(bright, 200) / 4;
-        auto hue = [&](int own) { return (own - bright) / 3; };
-        toned(std::max(0, 9 + step * 98 / 256 + hue(dot.r)), std::max(0, 10 + step * 104 / 256 + hue(dot.g)),
-              std::max(0, 16 + step * 128 / 256 + hue(dot.b)), kFaces);
+        auto dim = [&](int dark, int own) { return std::max(0, dark * (step + 24) * 7 / 2560 + (own - bright) / 3); };
+        toned(dim(dark_.r, dot.r), dim(dark_.g, dot.g), dim(dark_.b, dot.b), kFaces);
     } else if (thing.look == Look::kStruck) {
         // Its forms are still told apart, its colours are not.
         int pale = 150 + bright / 3;
@@ -537,15 +537,14 @@ bool Painter::paint(const Scene &scene, int width, int height, int scale, long t
     int left = static_cast<int>(std::lround((scene.eyeX - scene.eyeY) * half)) - width / 2;
     int top = static_cast<int>(std::lround((scene.eyeX + scene.eyeY + 1) * half / 2)) - height / 2;
     bool moved = anew || width != width_ || height != height_ || left != left_ || top != top_;
-    if (anew) {
-        sprites_.clear();
-        patches_.clear();
-    }
+    if (anew) sprites_.clear();
+    if (anew || scene.dark != dark_) patches_.clear();
     // What has not shown for long makes room.
     paints_++;
     if (sprites_.size() > kMany) std::erase_if(sprites_, [&](const auto &one) { return one.second.shown + kLong < paints_; });
     scale_ = scale;
     set_ = scene.set;
+    dark_ = scene.dark;
     std::vector<int> frames;
     frames.reserve(scene.things.size());
     for (const Placed &thing : scene.things) {
