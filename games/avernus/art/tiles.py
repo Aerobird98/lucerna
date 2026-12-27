@@ -77,16 +77,33 @@ for ink, button in ["k1", "k2", "k3", "k4", "Ji", "eK", "75", "85", "65", "15"]:
     assert contrast(PALETTE[ink], PALETTE[button]) >= 4.5, (ink, button, contrast(PALETTE[ink], PALETTE[button]))
 
 # What the game shows is a sign of the font in a colour (a few signs of
-# our own are drawn into cells the font leaves empty, see SIGNS); the
+# our own are drawn into cells the game has no use for, see SIGNS); the
 # tiles are only the buttons of a controller, from tile 0 (see GLYPHS in
 # outputs/widgets.nox).
 #
-# Signs of our own in cells the font leaves empty, drawn as its own are
-# (one colour, 7 by 7 from the top left); the game writes them by the
-# character of the cell (code page 437) and gives them a colour.
+# Signs of our own in cells the font leaves empty, or in those of its lines
+# for frames (LINES), of which the game draws none. They are drawn as its
+# own are (one colour, 7 by 7 from the top left); the game writes them by
+# the character of the cell (code page 437) and gives them a colour.
+LINES = [cell for cell in range(179, 219) if cell not in (209, 210)]  # Those two are a table and an altar.
 SIGNS = {
     224: ["........", "..###...", ".##.##..", ".#...#..", ".##.##..", "..###...", "........", "........"],  # vent
     228: ["........", ".##.....", "#..#....", "#..####.", ".##..#.#", "........", "........", "........"],  # key
+    # What Hauberk has no sign for, by the rule of the skill beside this
+    # file (small-sign-art): the plants, and two icons of the menus.
+    179: ["........", "..###...", ".#####..", "...#....", "...#....", "........", "........", "........"],  # glowing fungus
+    180: [".#..#...", ".##.##..", "..#..#..", ".##.##..", ".#..#...", ".##.##..", "..###...", "........"],  # gillwort
+    181: ["..###...", ".#####..", ".#####..", "..###...", "...#....", "..#.....", "...#....", "........"],  # floatcap
+    182: ["........", ".##.....", "####....", "####.##.", ".##.####", "....####", ".....##.", "........"],  # puffball
+    183: ["..###...", "...#....", "##.#.##.", ".#.#.#..", "..###...", "...#....", "..###...", "........"],  # hemlock
+    184: ["..###...", ".#.#.#..", "#..#..#.", "##.#.##.", "##.#.##.", "...#....", "..###...", "........"],  # shadewort
+    185: ["#..#..#.", "........", "..###...", ".#####..", "#######.", "...#....", "..###...", "........"],  # glowcap
+    186: ["...#....", ".#.#.#..", "..###...", "#..#..#.", ".#####..", "...#....", "..###...", "........"],  # nettle
+    187: [".####...", "#.####..", "#..####.", "..#####.", "....#...", "....#...", "...###..", "........"],  # sleepcap
+    188: ["###.###.", "#..#..#.", "##.#.##.", "...#....", "...#....", "...#....", "..###...", "........"],  # swiftroot
+    189: [".#.#.#..", "..###...", "...#....", ".#####..", "#######.", ".#####..", "..###...", "........"],  # leadroot
+    190: ["........", ".#####..", "#.###.#.", "##.#.##.", "#######.", "##...##.", "........", "........"],  # the controls: a controller
+    191: ["...#....", "..##.#..", "####..#.", "####..#.", "####..#.", "..##.#..", "...#....", "........"],  # the sound: a speaker
     # The accented letters of Hungarian. A letter the code page has a cell
     # for is drawn into that cell, so a text draws it as itself (the signs
     # the font kept there move away first: MOVED); the others go into
@@ -204,6 +221,9 @@ for cell, to in MOVED.items():
     font.paste(blank, box(cell)[:2])
 for cell, rows in SIGNS.items():
     left, top = cell % 16 * S, cell // 16 * S
+    if cell in LINES:
+        font.paste(blank, (left, top))
+        image.paste(blank, (left, top))
     assert all(font.getpixel((left + x, top + y))[3] == 0 or max(font.getpixel((left + x, top + y))[:3]) == 0 for x in range(S) for y in range(S)), cell
     assert len(rows) == S and all(len(row) == S for row in rows), cell
     for y, row in enumerate(rows):

@@ -1,13 +1,14 @@
-# Looks over the signs of the tile view (outputs/looks.nox): large and as in
-# the game, which are too alike, and new drawings beside today's.
+# Looks over the signs of the tile view (outputs/looks.nox), and new ones.
 #
 #   python3 games/avernus/art/signs.py sheet OUT.png [TRIAL.json]
 #   python3 games/avernus/art/signs.py near [TRIAL.json]
 #   python3 games/avernus/art/signs.py trial TRIAL.json OUT.png
-#
+#   python3 games/avernus/art/signs.py weigh TRIAL.json
+#   python3 games/avernus/art/signs.py sieve OUT.png
 # How a sign is drawn, and why so, is in the skill beside this file.
 import itertools
 import json
+import math
 import os
 import re
 import sys
@@ -172,6 +173,76 @@ def near(found):
     for far, plain, one, other in sorted(alike):
         print("  %5.2f %5.1f  %s, %s" % (far, plain, one, other))
 
+# How much there is to see in a sign: its outline squared, over 4 pi times
+# its pixels (perimetric complexity: Pelli and others, 2006; Watson, 2012).
+# A disc has 1. Of Hauberk's pictures half have 3.7 to 7.7, and one in ten
+# has more than BUSY.
+BUSY = 11.6
+def weight(rows):
+    full = {(x, y) for y, row in enumerate(rows) for x, c in enumerate(row) if c == "#"}
+    edge = sum((x + dx, y + dy) not in full for x, y in full for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)))
+    return edge ** 2 / (4 * math.pi * len(full))
+
+# Every drawing of a trial: its pixels, its weight, and the two signs of the
+# game it is nearest to.
+def weigh(found, drawings):
+    for key, each in drawings.items():
+        rest = {" ".join(one[:2]): one[2] for one in found if one[0] != "icon" and key not in (one[1], " ".join(one[:2]))}
+        for name, rows in each.items():
+            close = sorted((apart(rows, other), thing) for thing, other in rest.items())[:2]
+            print("%-12s %s %3d pixels %5.1f%s  %s" % (key, name, sum(row.count("#") for row in rows), weight(rows), " busy" if weight(rows) > BUSY else "", ", ".join("%.2f %s" % one for one in close)))
+
+# Every plant there can be: a crown of 5 rows, the same on both sides, over
+# a stem and a foot. Those too thin, too busy, in pieces or near a sign of
+# the game fall through, and of the rest the 72 least alike are drawn.
+def sieve(found, out, keep=72):
+    import numpy as np
+    ways = [(dx, dy) for dx in (-1, 0, 1) for dy in (-1, 0, 1) if (dx, dy) != (0, 0)]
+    def moved(grid, dx, dy):
+        wide = np.pad(grid, ((0, 0), (1, 1), (1, 1)))
+        return wide[:, 1 - dy:1 - dy + S, 1 - dx:1 - dx + S]
+    half = ((np.arange(1 << 20)[:, None] >> np.arange(20)) & 1).astype(bool).reshape(-1, 5, 4)
+    plants = np.zeros((len(half), S, S), bool)
+    plants[:, :5, :4], plants[:, :5, 4:7] = half, half[:, :, 2::-1]
+    plants[:, 5, 3] = plants[:, 6, 2:5] = True
+    size = plants.sum((1, 2))
+    edge = sum((plants & ~moved(plants, dx, dy)).sum((1, 2)) for dx, dy in ways if 0 in (dx, dy))
+    weights = edge ** 2 / (4 * math.pi * size)
+    plants = plants[(size >= 15) & (size <= 27) & (weights >= 3) & (weights <= 8.5) & plants[:, 0].any(1) & plants[:, :5, :2].any((1, 2))]
+    joined = np.zeros_like(plants)
+    joined[:, 6, 3] = True
+    for _ in range(S * S):
+        more = plants & (joined | np.any([moved(joined, dx, dy) for dx, dy in ways], axis=0))
+        if (more == joined).all():
+            break
+        joined = more
+    plants = plants[(joined == plants).all((1, 2))]
+    far = np.ones(len(plants))
+    for one in found:
+        if one[0] != "icon":
+            rows = np.array([[c == "#" for c in row] for row in one[2]])[None]
+            for dx, dy in ways + [(0, 0)]:
+                other = moved(rows, dx, dy)
+                far = np.minimum(far, 1 - (plants & other).sum((1, 2)) / (plants | other).sum((1, 2)))
+    good = far >= 0.42
+    flat, far = plants[good].reshape(-1, S * S).astype(int), far[good]
+    chosen, apart_from = [int(far.argmax())], np.ones(len(flat))
+    while len(chosen) < keep:
+        last = flat[chosen[-1]]
+        both = flat @ last
+        apart_from = np.minimum(apart_from, 1 - both / (flat.sum(1) + last.sum() - both))
+        chosen.append(int(apart_from.argmax()))
+    image = Image.new("RGB", (12 * 92 + 6, (keep + 11) // 12 * 84 + 6))
+    draw = ImageDraw.Draw(image)
+    for n, one in enumerate(chosen):
+        x, y = n % 12 * 92 + 6, n // 12 * 84 + 6
+        rows = ["".join("#" if full else "." for full in row) for row in flat[one].reshape(S, S)]
+        draw.text((x, y), str(n + 1), fill=PALETTE["gold4"], font=FONT)
+        paint(draw, x, y + 18, rows, "green3", None, 7)
+        paint(draw, x + 62, y + 18, rows, "green3", None, 2)
+    image.save(out)
+    print("%d can stand, %d of them drawn" % (len(flat), keep))
+
 if __name__ == "__main__":
     what, *paths = sys.argv[1:] or ["near"]
     drawings = [json.load(open(path)) for path in paths if path.endswith(".json")]
@@ -181,5 +252,9 @@ if __name__ == "__main__":
         trial(found, drawings[0], pictures[0])
     elif what == "sheet":
         sheet(tried(found, drawings[0]) if drawings else found, pictures[0])
+    elif what == "weigh":
+        weigh(found, drawings[0])
+    elif what == "sieve":
+        sieve(found, pictures[0])
     else:
         near(tried(found, drawings[0]) if drawings else found)

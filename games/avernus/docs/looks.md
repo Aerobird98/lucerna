@@ -19,13 +19,16 @@ The content and the rules know the names only, so another view of the game would
 `TILES` in `core/level.nox` holds all the rules have to say of a tile (its name, whether it blocks, burns or shines).
 So a new tile is one line there and one in `outputs/looks.nox`.
 
+The herbs, the glowing fungus and two icons are signs of our own, for the font has none of them.
+The pods of a herb have its colour.
+
 The hero and the monsters stay the characters they are, as roguelikes have them.
 A potion is one of four flasks and a scroll one of four, by its look, never by what it does.
 The tiles stand still, though a tile can move: list it in `MOVING` of `core/level.nox`.
 
 `art/tiles.py` draws the sheet from `art/font.png` and what is written in it, with the colours of `outputs/palette.nox`.
 The font is the 8 pixel font of [Hauberk](https://github.com/munificent/hauberk), under its MIT license in `font.COPYRIGHT`, which goes with the game.
-Written in it are a few signs of our own, drawn into cells the font leaves empty, and the buttons of three kinds of controller.
+Written in it are the signs of our own, in cells the game has no use for, and the buttons of three kinds of controller.
 
 ```
 python3 games/avernus/art/tiles.py

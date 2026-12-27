@@ -6,7 +6,7 @@ description: How the 8 by 8 signs of Avernus's tile view are looked over and dra
 # Small signs
 
 A sign is 8 by 8 pixels in one colour, and the tile view has nothing else to say what a thing is.
-The signs are the font's, after Hauberk, and a few of our own that `tiles.py` draws into its empty cells.
+The signs are the font's, after Hauberk, and a few of our own that `tiles.py` draws into cells the game has no use for.
 Which thing has which sign and colour is in `outputs/looks.nox`.
 
 ## Hauberk first
@@ -24,9 +24,10 @@ The user's rule: a sign taken from Hauberk stays, and we draw only what Hauberk 
 A new sign stands beside Hauberk's, so it is built as they are.
 
 - Its pictures are solid: half of them light 17 to 25 pixels, and 22 is the middle.
-- A plant follows its trees: a crown up to 7 wide, with a hole or two of one pixel.
-  Under it are a stem of 1 and a foot of 3, on the seventh row.
-  Herbs drawn in lines of one pixel looked foreign beside them.
+- A plant is a foot, a stem and a crown, as its trees are.
+  The foot is 3 wide on the seventh row, the stem 1, and both always stand in the same place.
+  Only the crown is free, up to 7 wide, and it names the plant.
+- What has no root has no foot: a cap that floats, a puffball that lies.
 - Detail is a hole in the mass, not a line round it.
 
 ## What matters most
@@ -89,6 +90,27 @@ What belongs together shares a build, and one feature of it changes.
   Pale steps are all alike, so step 4 is not for telling things apart.
 - One in twelve men does not tell red from green, so such a pair needs two shapes or two brightnesses.
 
+## How busy a sign may be
+
+`signs.py weigh` gives a sign's outline squared, over 4 pi times its pixels.
+Reading research found that the higher this is, the harder a letter is to tell.
+
+- A disc has 1, and half of Hauberk's pictures have 3.7 to 7.7.
+- One in ten has more than 11.6, and there a new sign has to stop.
+- A new sign is 0.30 or more from every other, so that there is room to spare over the 0.27 of `near`.
+
+## The sieve
+
+As only the crown of a plant is free, a machine can look at every plant there is.
+`signs.py sieve OUT.png` goes through all 1,048,576 crowns in half a minute.
+It drops what is thin, busy, in pieces or near a sign of the game, and draws the 72 least alike of the rest.
+
+- The machine sorts, and a person says what a shape looks like.
+- Use it for a new herb, or when every sketch ends up like the last one.
+- Another family can have one too, once all but one part of it is fixed.
+- Shrinking a voxel model to 7 pixels does not work: it gives a blot.
+  Take from the model only what names the thing.
+
 ## Looking the signs over
 
 ```
@@ -111,16 +133,19 @@ python3 games/avernus/art/signs.py near
 1. Say in one sentence what names the thing.
    Look at its voxel model: the two views show one thing.
 2. Draw two or three that differ in idea, not in a pixel, into a trial file.
-3. `signs.py trial TRIAL.json OUT.png` sets them beside today's, and `signs.py near TRIAL.json` measures the first of each.
+   For a plant, look at the sieve first.
+3. `signs.py trial TRIAL.json OUT.png` sets them beside today's, and `signs.py weigh TRIAL.json` measures them all.
 4. Put them into a copy of the game and take a picture before and after.
-5. The user picks, from the picture.
+5. Show it without its name to somebody who has not seen it, if there is anybody, and ask what it is.
+6. The user picks, from the picture.
    No sign of the game changes before that.
-6. What is picked goes into `SIGNS` of `tiles.py` under an empty cell, and its character into `looks.nox`.
+7. What is picked goes into `SIGNS` of `tiles.py`, under a cell of `LINES` that is still free, and its character into `looks.nox`.
    A cell is never that of a letter: `looks_test.nox` checks it.
 
 ## What the user chose
 
 - Hauberk's signs stay, also for the statue, the bows, the flasks, the meat, the hero and the goblins: other drawings were offered and not taken.
+- The triangle stays the trap's, though it is a tree in Hauberk.
 - Stairs are the sign `>` with no ground, doors and the fire stay as they are, and signs do not move.
 - Potions keep four flasks and scrolls four rolls, by their look.
 - An icon is a picture of the font where it has a fitting one.
