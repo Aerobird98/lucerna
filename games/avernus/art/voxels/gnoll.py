@@ -4,7 +4,7 @@
 # of a tail. A spear in the far hand.
 import math
 
-from kit import Body, colour, h, standing
+from kit import Body, colour, h, patched, standing
 
 # lift, lean, head drop, near foot (dx, up), far foot (dx, up), near hand (dx, dz), spear angle (degrees forward from upright), spear thrust
 IDLE = standing(
@@ -76,7 +76,7 @@ def gnoll(pose, fam="gold", mane="dusk", quack=False):
                 spot = (
                     front < 0.5 and ay > 0.25 and (y + 2 * z) % 4 == 0 and (y // 2 + z // 2) % 2 == 0
                 )  # dark spots on the flanks
-                b.put(x, y, z + lift, colour(fam, 0.5) if spot else b.skin(x, y, z, tone))
+                b.put(x, y, z + lift, colour(fam, 0.5) if spot else b.skin(x, y, z, tone, patched(fam, x - cx, y, z)))
     for x in (-1, 0, 1, 2):  # a tuft of a tail
         for y in (15, 16):
             b.put(centre(11)[0] - 3 - x, y, 11 + lift - (x > 0), colour(mane, 0.8) if x == 2 else b.skin(x, y, 0, 1.3))
@@ -92,7 +92,7 @@ def gnoll(pose, fam="gold", mane="dusk", quack=False):
             for z in range(0, 5):
                 if (x in (0, 4)) + (y in (13, 18)) + (z in (0, 4)) >= 2:
                     continue
-                b.dot(hx + x, y, hz + z, 1.9 + 0.2 * x - 0.5 * (z == 4))
+                b.dot(hx + x, y, hz + z, 1.9 + 0.2 * x - 0.5 * (z == 4), patched(fam, x, y, z + 2))
     for x in range(5, 9):  # the muzzle: long, dark at the end
         for y in (14, 15, 16, 17):
             for z in (1, 2, 3):

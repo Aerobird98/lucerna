@@ -17,16 +17,20 @@ import numpy as np
 
 import air
 import bays
+import doors
 import effects
 import grotto
 import hero
 import items
+import kit
 import lairs
+import lamps
 import signs
+import small
 import states
 import stone
 import tiles
-from breeds import BREEDS, MELTS
+from breeds import BREEDS, COATS, MELTS
 from kit import N, PAVING, ROUND
 
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "voxels")
@@ -139,10 +143,10 @@ def edge(beside, seed, style="halls"):
     return Shape(new.occ & other, new.rgb, new.wet, new.glow)
 
 
-def lights(seed):
-    """What gathers on a floor beside a torch, which is at the side toward x: moss, and small lights in the air."""
+def gleam(seed):
+    """What gathers on a floor beside a light, which is at the side toward x: moss, and small lights in the air, or moths."""
     s = edge("wall", 2 * seed)
-    t = tiles.gleam(tiles.Tile(), seed)
+    t = (small.moths if seed % 2 else tiles.gleam)(tiles.Tile(), seed)
     s.occ, s.rgb[t.occ], s.glow = s.occ | t.occ, t.rgb[t.occ], s.glow | t.glow
     return s
 
@@ -223,15 +227,15 @@ BAYS = {
 
 def house(add, style):
     """What is built otherwise in every style a part of a level can have."""
-    put = lambda name, build, seed=0, sides=None, damp=0.0: add(
-        "tiles/%s/%s" % (style, name), 1, lambda t: built(build, seed, sides, damp, style)
+    put = lambda name, build, seed=0, sides=None, damp=0.0, ticks=1: add(
+        "tiles/%s/%s" % (style, name), ticks, lambda t: built(build, seed, sides, damp, style)
     )
     put("chip", tiles.TILES["chip"])
     for hue, i in np.ndindex(len(PAVING[style]), 4):
         put("floor%d-%d" % (hue + 1, i + 1), lambda s, h=hue: tiles.floor(s, hue=h), SEEDS[i])
     for (k, build), half in itertools.product(enumerate(BAYS.get(style, ()), style != "crypt"), range(2)):
-        named, ticks = "tiles/%s/bay%d-%d" % (style, k, half + 1), ROUND if build is grotto.glitter else 1
-        add(named, ticks, lambda t, b=bays.laid(build, half): built(b, 0, parted("+x", "floor", "wall"), 0.0, style))
+        ticks = ROUND if build is grotto.glitter else 1
+        put("bay%d-%d" % (k, half + 1), bays.laid(build, half), 0, parted("+x", "floor", "wall"), ticks=ticks)
     for name, (many, open_) in FORMS.items():
         at = parted(open_, "floor", "wall")
         for i, seed in enumerate(SEEDS[:many]):
@@ -244,6 +248,10 @@ def house(add, style):
         put(name + "-one1", lambda s, low=low: lairs.claws(s, low), 0, parted("+x", "floor", "wall"))
     for name in IN_WALLS:  # in a wall that runs along x, and is full at the back, or one cut low
         put(name, tiles.TILES[name], 0, parted("+y-y" if name == "lowdoorway" else "+y", "floor", "wall"))
+    for cut, low in (("", False), ("low", True)):
+        put(cut + "door", doors.DOORS[style](False, low))
+        put(cut + "openDoor", doors.DOORS[style](True, low))
+        put(cut + "torch", lamps.ALONE if low else lamps.IN_NICHES, ticks=ROUND)
     for i in range(4):
         add("edges/%s/bricks%d" % (style, i + 1), 1, lambda t, s=2 * i + 1: edge("wall", s, style))
         add("edges/%s/sill%d" % (style, i + 1), 1, lambda t, s=i: edge("other", s, style))
@@ -274,7 +282,7 @@ def ground(add):
             ("grass", "grass", i),
         ):
             add("edges/%s%d" % (name, i + 1), ROUND, lambda t, s=seed, b=beside: edge(b, s))
-        add("edges/torch%d" % (i + 1), tiles.DRIFT, lambda t, s=i: lights(s))
+        add("edges/gleam%d" % (i + 1), tiles.DRIFT, lambda t, s=i: gleam(s))
     for name, (_, open_) in FORMS.items():
         add(
             "tiles/bridge-%s1" % name,
@@ -302,6 +310,8 @@ def ground(add):
     for hue, i in np.ndindex(len(PAVING["cave"]), 2):
         add("tiles/bed%d-%d" % (hue + 1, i + 1), 1, lambda t, s=SEEDS[i], h=hue: built(lambda s: lairs.bed(s, h), s))
     add("tiles/skull", 1, lambda t: built(tiles.seated(lairs.skull)))
+    for cut, low in (("", False), ("low", True)):
+        add("tiles/%slocked" % cut, 1, lambda t, low=low: built(doors.BARRED(False, low)))
     for step, name in enumerate(grotto.BASINS):
         for (form, (_, open_)), i in itertools.product(FORMS.items(), range(2)):
             at = parted(open_, "more", "floor")
@@ -311,6 +321,8 @@ def ground(add):
         add("tiles/%scorner-two1" % name, 1, lambda t, up=step: built(lambda s: grotto.cusp(s, up)))
     for i in range(4):
         add("tiles/glowworms%d" % (i + 1), ROUND, lambda t, s=i: built(grotto.glowworms, s))
+    for i in range(2):
+        add("tiles/dust%d" % (i + 1), tiles.SLOW, lambda t, s=i: built(small.dust, s))
     above = ("floor", "chip", *IN_WALLS, "water", "deep", "sward", "grass", "lowgrass", "flowers", "bridge", "stones")
     for name, build in tiles.TILES.items():
         if name in above:
@@ -329,21 +341,35 @@ def blow(poses):
     return (*poses[:3], *poses[2:])
 
 
+def coated(coat, build):
+    """The same figure in another coat."""
+
+    def f(t):
+        kit.COAT.update(coat)
+        try:
+            return build(t)
+        finally:
+            kit.COAT.clear()
+
+    return f
+
+
 def figures(add):
-    """The creatures, and what the hero has on: laid over it, so it has the hero's poses."""
-    for name, (figure, idle, move, strike, *own) in BREEDS.items():
+    """The creatures, each in all the coats it has, and what the hero has on: laid over it, so it has the hero's poses."""
+    for (name, (figure, idle, move, strike, *own)), (i, coat) in (
+        (breed, coat) for breed in BREEDS.items() for coat in enumerate(COATS.get(breed[0].split("-")[0], ({},)))
+    ):
+        put = lambda what, ticks, build: add(
+            "creatures/%s%s-%s" % (name, i + 1 if i else "", what), ticks, coated(coat, build)
+        )
         sets = dict(idle=idle, move=move, strike=blow(strike), **(own[0] if own else {}))
         for what, poses in sets.items():
-            add("creatures/%s-%s" % (name, what), len(poses), lambda t, f=figure, p=poses: shape(states.Worn(f(p[t]))))
+            put(what, len(poses), lambda t, f=figure, p=poses: shape(states.Worn(f(p[t]))))
         idle = idle[0]
         if "fall" not in sets and name != "bat-down":
-            add(
-                "creatures/%s-fall" % name,
-                4,
-                lambda t, f=figure, p=idle, m=name in MELTS: fall(states.Worn(f(p)), t, None, m),
-            )
+            put("fall", 4, lambda t, f=figure, p=idle, m=name in MELTS: fall(states.Worn(f(p)), t, None, m))
         if "asleep" not in sets and name not in ("hero", "bat-down"):
-            add("creatures/%s-asleep" % name, ROUND, lambda t, f=figure, p=idle: shape(states.asleep(f(p))))
+            put("asleep", ROUND, lambda t, f=figure, p=idle: shape(states.asleep(f(p))))
     bare = lambda pose: hero.hero(pose, weapon=None)
     add("creatures/hero-shoot", len(hero.SHOT), lambda t: shape(states.Worn(bare(hero.SHOT[t]))))
     for place, keys in (
@@ -403,6 +429,7 @@ def sights(add):
         add("air/spray-" + name, effects.SPRAY, lambda t, l=look: shape(effects.spray(*l)))
     add("air/burst", 8, lambda t: shape(effects.burst((0, 1, 1, 2, 2, 3, 3, 3)[t])))
     add("air/current", 4, lambda t: shape(effects.blow("current", t)))
+    add("flights/beetles", small.RUN, lambda t: shape(small.beetles()))
     for name, build in signs.SIGNS.items():
         add("air/" + name, 6, lambda t, b=build: shape(b()))
     for name in (*signs.HEAD, *signs.FEET):

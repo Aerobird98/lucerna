@@ -18,13 +18,9 @@ import outputs.poses;
 import outputs.settings;
 import outputs.wounds;
 
-def UNDER = -12;  // A tile's model reaches this deep under the ground.
-// The light where no lamp reaches, for a cell in sight: cool, as lamps are
-// warm; blue seen from under the water, and violet by one who sees things.
-def DARK = "#8a96bc";
-def WATER = "#3a78e0";
-def DREAM = "#a45ad0";
-def LIFT = 8;  // How many voxels one who floats is above the ground.
+def UNDER = -12;    // A tile's model reaches this deep under the ground.
+def LIFT = 8;       // How many voxels one who floats is above the ground.
+def SCURRY = 0.35;  // The seconds in which what runs off is a cell away.
 
 var made = [nil];  // What the level was last laid of (see draw),
 var laid = 0;      // how many models that took,
@@ -108,7 +104,7 @@ fun thing(world, one) {
   var hero = eye.home(world);
   var side = if one.hunts { forms.toward(hero.x - one.x, hero.y - one.y) } else { poses.facing(one) };
   var turn = forms.turned(side);
-  var form = if dies == nil { poses.posed(one) } else { [forms.figure(one.breed or "hero", "fall"), dies[0], "fall"] };
+  var form = if dies == nil { poses.posed(one) } else { [forms.figureOf(one, "fall"), dies[0], "fall"] };
   // (One that cannot move does not breathe either.)
   var still = if forms.has(one, "paralysed") { 0 } else { form[1] };
   var look = light(one, at[2]);
@@ -127,11 +123,28 @@ fun thing(world, one) {
   }
 }
 
+// What lives under a tile runs off to all sides from whoever is the first to
+// come there: under the walls, or a bit out over the floor.
+var startled = [=];  // Where it has, by [x, y] as text.
+fun startles(world, one) {
+  var place = "%(one.x),%(one.y)";
+  if one.kind == "item" or one.seen == false or startled[place] { return; }
+  for what in forms.some("startles", beside.known(world, one.x, one.y), one.x, one.y) {
+    startled[place] = true;
+    for i, side in forms.SIDES {
+      var beyond = beside.known(world, one.x + side[0], one.y + side[1]) or "wall";
+      if forms.rise(beyond) != 0 or forms.sunk(beyond) != 0 { continue; }
+      var far = if forms.kin(beyond) == "wall" { 1 } else { 2 };
+      passing.flies(forms.runs(what, i), [one.x, one.y], [one.x + side[0] * far, one.y + side[1] * far], i * moments.POSE, far * SCURRY);
+    }
+  }
+}
+moments.keeps(fun() { return false; }, fun() { startled = [=]; });
+
 // The level laid anew: the light on it and the cells known.
 fun lay(world) {
   voxel.clear();
-  var facts = world.facts;
-  voxel.light([red = world->layer("red"), green = world->layer("green"), blue = world->layer("blue")], if facts.swimming { WATER } else if facts.dreaming { DREAM } else { DARK });
+  voxel.light([red = world->layer("red"), green = world->layer("green"), blue = world->layer("blue")], forms.dark(world.facts));
   var tile = world->layer("tile");
   var seen = world->layer("seen");
   var blood = world->layer("blood");
@@ -162,6 +175,7 @@ fun lay(world) {
     }
   }
   laid = voxel.count();
+  for one in world.things { startles(world, one); }
 }
 // Whoever and whatever is on it, and what is in the air.
 fun stand(world) {

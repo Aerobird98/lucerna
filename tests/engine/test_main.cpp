@@ -1493,6 +1493,17 @@ static void testVoxels(const fs::path &folder) {
     scene.light = {6, 6};
     scene.changes++;
     CHECK(!painter.paint(scene, 160, 80, 1, 0) && painted() == memory);
+    // It has the hue of the dark.
+    auto green = [&] {
+        int all = 0;
+        for (const auto &[color, count] : painted()) all += ((color >> 8) & 255) > (color & 255) + 16;
+        return all;
+    };
+    CHECK(memory.size() == 3 && green() == 0);
+    scene.dark = {150, 188, 138};
+    scene.changes++;
+    CHECK(painter.paint(scene, 160, 80, 1, 0) && painted().size() == 3 && green() == 3);
+    scene.dark = Scene{}.dark;
     scene.things[0].look = Look::kLit;
     scene.changes++;
     CHECK(painter.paint(scene, 160, 80, 1, 0) && painted().size() == 1 && painted().count(0xff000000) == 1);
@@ -1634,8 +1645,8 @@ static void testVoxels(const fs::path &folder) {
         scene.marks.clear();
         return painted();
     };
-    CHECK(marked({{3, 2, 3, -1}})[0xff64a519] > 900 && marked({})[0xff024204] > 1000);
-    CHECK(marked({{0, 2, 3, -30}})[0xff5c6f1a] == small[0xffc86432]);
+    CHECK(marked({{3, 2, 3, -1}})[0xff64a519] > 900 && marked({})[0xff024103] > 1000);
+    CHECK(marked({{0, 2, 3, -30}})[0xff5c6e19] == small[0xffc86432]);
 
     // Painted by the patches that changed, a picture is the one painted anew of
     // the same level somewhere else; also for one who is told only what was

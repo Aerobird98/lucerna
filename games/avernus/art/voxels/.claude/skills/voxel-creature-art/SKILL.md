@@ -34,6 +34,8 @@ A model seen elsewhere may be measured for its proportions, but it is never copi
 - One family makes a creature: a light core, belly and face, a dark back and brow, limbs that darken downward.
 - Colour runs along the body in small steps, with about 0.15 of a step of chance on each voxel.
   Where two colours meet, their voxels mix.
+- A coat (`breeds.COATS`) is the same body with one family changed for another, step for step, for those who come by the dozen.
+  Its patches are of a second family (`kit.patched`): lighter steps of the first look like spots of light.
 - One accent is enough: the eyes, the tips of the ears, the end of a tail.
   A second family may come as growth, rags or bone, in small patches.
 - Every top face is graded, lighter toward the front.

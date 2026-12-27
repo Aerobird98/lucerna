@@ -258,68 +258,6 @@ def low_doorway(seed=0):
     return stone.lowered(doorway(seed))
 
 
-def leaves(kind, open_=False, low=False):
-    """What hangs in a doorway: two leaves near the face the camera sees (it never sees the other one), shut, folded back along the
-    sides of the passage, or barred and locked. In a wall cut low, or with someone in it, so much of them stands that one sees
-    which it is."""
-
-    def f(seed=0):
-        t = Tile(seed)
-        fam, base = (WOOD, 1.7) if kind == "door" else (IRON, 1.6)
-        for u in range(-10, 11):
-            for z in range(0, 27):
-                if not (z <= 16 or (u + 0.5) ** 2 + (z - 16) ** 2 <= 10.5**2):
-                    continue
-                band = z in (4, 5, 19, 20)
-                plank = (u + 10) % 5 == 0 or u == 0  # the two leaves meet in the middle
-                for d in range(2):
-                    if open_:
-                        far = u + 10 if u < 0 else 10 - u  # how far from its hinge
-                        if far > 9:
-                            continue
-                        x, y = (5 + d if u < 0 else 26 - d), 26 - far
-                    else:
-                        x, y = 16 + u, 25 + d
-                    if band:
-                        t.put(x, y, G + z, 1.3 if kind == "door" else 2.6, IRON, 0.15)
-                    else:
-                        t.put(x, y, G + z, base - (0.6 if plank else 0) + z * 0.02, fam, 0.25)
-                if band and (u + 10) % 5 == 2 and not open_:
-                    t.put(16 + u, 27, G + z, 3.2 if kind == "door" else 2.6, "gold" if kind != "door" else IRON)
-        if kind == "locked":
-            t.box((20, 24), (27, 27), (9, 14), 3.0, "gold", jitter=0.15)  # the lock
-            t.put(22, 27, G + 12, 0.6, IRON)
-            t.put(22, 27, G + 11, 0.6, IRON)
-        elif not open_:
-            for dx, dz in ((0, 1), (0, -1), (1, 0), (-1, 0), (1, 1), (-1, 1), (1, -1), (-1, -1)):
-                t.put(22 + dx, 27, G + 12 + dz, 3.0, "gold", 0.1)  # the ring
-        if low:
-            t.occ[:, :, G + 15 :] = False
-            for x, y in np.argwhere(t.occ[:, :, G + 14]):
-                t.put(x, y, G + 14, 2.4, fam, 0.1)
-        return t
-
-    return f
-
-
-def low_torch(seed=0):
-    """What is seen of a torch whose wall is cut low, or that stands alone: an iron basket on a post, and the fire in it."""
-    t = Tile(seed)
-    t.box((13, 18), (13, 18), (6, 7), 1.3, IRON, cut=3)
-    t.box((15, 16), (15, 16), (8, 11), 1.1, IRON)
-    for x in range(10, 22):
-        for y in range(10, 22):
-            d = flames.around(x - 15.5, y - 15.5)
-            for z, r in ((12, 3.2), (13, 4.2), (14, 4.6)):
-                if r - 1.5 < d <= r or (z == 12 and d <= r):
-                    t.put(x, y, G + z, 1.2 + (z - 12) * 0.5, IRON, 0.1)
-    fire = flames.tongue({}, 15.5, 15.5, 0, 12 + (0, 1, 0, -1)[FRAME % 4], 3.4, FRAME, 0.4, 0.9, False)
-    for (x, y, z), v in fire.items():
-        t.put(x, y, G + 13 + z, flames.colour(v)[1], flames.colour(v)[0], 0, True)
-    t.floats = True  # it stands on the wall
-    return t
-
-
 def stairs(seed=0):
     """The way down, known at once: a wide well in a kerb of pale stones, and four broad steps that go down into it from the eye's
     left, each darker than the last, to a mouth that is black."""
@@ -653,23 +591,6 @@ def niche(seed=0):
             shade(t, skin(t, k, 10 + u, 26 + z), 0.55 + 0.07 * z + 0.05 * abs(u - 5.5) / 3)
         for u, d in np.ndindex(14, 5):
             t.put(*at(9 + u, d, 7), 2.9, fam, 0.15)  # the sill
-    return t
-
-
-def torch(seed=0):
-    """A torch in each of the two niches of a wall, laid over it."""
-    t = Tile(seed)
-    t.floats = True
-    for face, k in enumerate(("+y", "+x")):
-        at = lambda u, d, z, k=k: (*stone.PLACE[k](u, d), G + z)
-        for z, u, d in np.ndindex(7, 2, 2):
-            t.put(*at(15 + u, 2 + d, 8 + z), 1.2, WOOD)
-        for u, d in np.ndindex(4, 4):
-            t.put(*at(14 + u, 1 + d, 15), 1.6, IRON)
-        x, y = stone.PLACE[k](15.5, 2.5)
-        flame = flames.tongue({}, x, y, 16, 11 + (0, 1, 0, -1)[(FRAME + face) % 4], 2.3, FRAME, face * 0.4, 0.9, False)
-        for (fx, fy, fz), v in flame.items():
-            t.put(fx, fy, G + fz, flames.colour(v)[1], flames.colour(v)[0], 0, True)
     return t
 
 
@@ -2300,16 +2221,8 @@ TILES = {
     "glint": glint,
     "sward": sward,
     "niche": niche,
-    "torch": torch,
-    "lowtorch": low_torch,
     "doorway": doorway,
     "lowdoorway": low_doorway,
-    "door": leaves("door"),
-    "openDoor": leaves("door", True),
-    "locked": leaves("locked"),
-    "lowdoor": leaves("door", low=True),
-    "lowopenDoor": leaves("door", True, True),
-    "lowlocked": leaves("locked", low=True),
     "barrel": barrel,
     "broken": lambda s=0: barrel(s, True),
     "lowbroken": lambda s=0: barrel(s, True, True),

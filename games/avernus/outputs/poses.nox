@@ -44,13 +44,13 @@ fun strikes(one, x, y, shot = false) {
   var what = if shot and one.kind == "hero" { "shoot" } else { "strike" };
   var to = if math.max(math.abs(x - one.x), math.abs(y - one.y)) == 1 { [x - one.x, y - one.y] } else { nil };
   var last = doing[named(one)];
-  begin(one, what, 0, voxel.ticks(forms.figure(forms.looksOf(one), what)), to, if last != nil and last.to != nil and to != nil { HITS } else { 0 });
+  begin(one, what, 0, voxel.ticks(forms.figureOf(one, what)), to, if last != nil and last.to != nil and to != nil { HITS } else { 0 });
   struck = true;
 }
 // It makes a move it has poses of its own for.
 fun makes(one, move) {
   if not (one.breed in (forms.ACTS[move] or [])) { return; }
-  begin(one, move, 0, voxel.ticks(forms.figure(one.breed, move)));
+  begin(one, move, 0, voxel.ticks(forms.figureOf(one, move)));
   struck = true;
 }
 // The seconds until the blow is felt that someone strikes now.
@@ -73,7 +73,7 @@ fun places(one) {
   slides[name] = [from[0] - one.x, from[1] - one.y, clock, math.min(SLIDE, clock - from[3])];
   if one.asleep == true { return; }
   ways[name] = forms.toward(one.x - from[0], one.y - from[1]);
-  var model = forms.figure(forms.looksOf(one), "move");
+  var model = forms.figureOf(one, "move");
   var half = voxel.ticks(model) \ 2;
   var now = doing[name];
   if now != nil and now.what == "move" { now.until = clock + half * moments.POSE; } else { begin(one, "move", foot * half, half); }
@@ -128,7 +128,7 @@ fun stands(one) {
 fun posed(one) {
   var act = doing[named(one)];
   var what = if act != nil { act.what } else if one.asleep == true { "asleep" } else { "idle" };
-  var model = forms.figure(forms.looksOf(one), what);
+  var model = forms.figureOf(one, what);
   return [model, if act == nil { nil } else { (act.first + act.pose) % voxel.ticks(model) }, what];
 }
 

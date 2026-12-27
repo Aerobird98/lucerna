@@ -112,7 +112,7 @@ class Painter {
     void shade(const Scene &scene, const std::vector<Standing> &all);
     void follow(int width, int height, int left, int top);
     std::size_t patch(int column, int row) const;
-    static std::uint32_t shown(const Dot &dot, const Placed &thing, const Shade *shade, const Color *mark);
+    std::uint32_t shown(const Dot &dot, const Placed &thing, const Shade *shade, const Color *mark) const;
     void paintRow(int row, const std::vector<Shown> &shown);
     void blit(const Shown &one, int from, int to, const std::uint8_t *stale, std::size_t canvas);
     void veil(std::size_t at, std::size_t wide);
@@ -130,7 +130,8 @@ class Painter {
     std::unordered_map<std::uint64_t, Sprite> sprites_;
     std::uint64_t paints_ = 0;  // How many paintings there were.
     std::vector<Mark> marks_;   // As last painted,
-    std::vector<int> frames_;   // and the frame of every thing.
+    std::vector<int> frames_;   // and the frame of every thing,
+    Color dark_;                // and the colour of what no light falls on.
 
     const Model pane_ = Model::pane();  // What a mark lies on where there is no ground.
 

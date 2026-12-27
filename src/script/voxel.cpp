@@ -181,8 +181,9 @@ struct Script::Voxel {
     // has where none falls.
     static int light(NoxVM *vm, int) {
         std::optional<LitFields> light = lightArg(vm, 1);
-        Color dark = colorArg(vm, 2).value_or(kBlack);
+        std::optional<Color> said = colorArg(vm, 2);
         if (nox_has_error(vm)) return 0;
+        const Color dark = said.value_or(kBlack);
         // Light takes the place of the dark, the more the stronger it is. Many
         // lights add up to more than full: the brighter, the less more of it
         // tells, and its hue stays.
@@ -201,6 +202,7 @@ struct Script::Voxel {
         // (Most cells of a level have none, and are all alike.)
         constexpr std::array<double, 3> kNone{};
         Scene &scene = of(vm).scene_;
+        scene.dark = said.value_or(Scene{}.dark);
         scene.light = {light->front()->width(), light->front()->height(), shines(kNone)};
         for (int y = 0; y < scene.light.height(); y++) {
             for (int x = 0; x < scene.light.width(); x++) {

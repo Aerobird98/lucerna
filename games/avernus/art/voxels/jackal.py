@@ -4,7 +4,7 @@ import math
 
 import numpy as np
 
-from kit import colour, h, solid, standing
+from kit import colour, h, patched, solid, standing
 
 # lift, pitch, how much the head is up, fore foot (dx, up), hind foot (dx, up), the tail's wave in quarters of a turn, whether it streams,
 # whether the jaws gape
@@ -53,11 +53,12 @@ def jackal(pose):
             rgb[x, y, z] = c
 
     def coat(x, y, z, top, bottom):
+        fur = patched("rust", x, y, z)
         if z >= top - 1 or (z == top - 2 and h(x, y, 7) > 0.1):
-            return colour("rust", 1.0 + j(x, y, z))  # the saddle, its edge ragged
+            return colour(fur, 1.0 + j(x, y, z))  # the saddle, its edge ragged
         if z <= bottom:
             return colour("bone", 3.3 + j(x, y, z))
-        return colour("rust", 3.5 - (z - bottom) * 0.35 + j(x, y, z))
+        return colour(fur, 3.5 - (z - bottom) * 0.35 + j(x, y, z))
 
     def trunk(x0, x1, half, zb, zt, shade=coat):
         # A slice across: full width in the middle rows, one voxel in at the
@@ -99,7 +100,7 @@ def jackal(pose):
             for y in range(14, 19):
                 if (z == 23 and y in (14, 18)) or (x == 28 and z == 23):
                     continue
-                put(x, y, z, colour("rust", 3.4 - (z - 19) * 0.3 + j(x, y, z)))
+                put(x, y, z, colour(patched("rust", x, y, z), 3.4 - (z - 19) * 0.3 + j(x, y, z)))
     for x in range(29, 32):
         for z in (19, 20, 21):
             for y in (15, 16, 17):

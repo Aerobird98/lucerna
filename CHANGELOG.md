@@ -5,6 +5,10 @@ A version is the one in `project()` of `CMakeLists.txt`; what its three numbers 
 Every commit that changes the version adds its entry here.
 What changed in Avernus after 0.199.0 is in [its own changelog](games/avernus/CHANGELOG.md); up to 0.199.0 it is here.
 
+## 0.236.0 (2026-12-27)
+
+- In the voxel view what is remembered has the hue of the `dark` that `voxel.light` is given, where it was always blue.
+
 ## 0.233.0 (2026-12-26)
 
 - `rl.dungeon` takes `cavern`, for the level or for a quarter of it: one cave in place of rooms and corridors.

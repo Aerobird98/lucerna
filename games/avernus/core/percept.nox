@@ -265,8 +265,10 @@ class Percept {
     }
     var breed = actor->seems();
     var health = actor->shownHealth();
+    // (By `coat`, a number of its own, a view may tell it from others of its
+    // kind.)
     return [
-      x = actor.x, y = actor.y, kind = "monster", id = id, breed = breed.key, name = texts.name(breed), flesh = breed.flesh == true, neutral = breed.neutral == true, asleep = actor.asleep,
+      x = actor.x, y = actor.y, kind = "monster", id = id, coat = actor.den[0] * 3 + actor.den[1] * 5, breed = breed.key, name = texts.name(breed), flesh = breed.flesh == true, neutral = breed.neutral == true, asleep = actor.asleep,
       hunts = actor->state() == "hunting", fleeing = actor.fleeing == true, hp = health[0], maxHp = health[1], conditions = conditions(actor), about = actor->describe()
     ];
   }
