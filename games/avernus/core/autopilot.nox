@@ -161,7 +161,7 @@ fun away(game, apart, turns) {
   if #from == 0 { return nil; }
   from = rl.dijkstra(map->knownWay(hero), from);
   if from->get(hero.x, hero.y) >= apart { return nil; }
-  var step = tactics.downhill(game, hero, tactics.safety(terrain.wary(map, hero, turns), from), nil);
+  var step = tactics.downhill(game, hero, tactics.safety(terrain.wary(game, hero, turns), from), nil);
   if step != nil { step.careful = true; }
   return step;
 }
@@ -717,6 +717,13 @@ fun descend(auto, game, cost) {
   return toward(cost, hero, stairs[0], stairs[1]);
 }
 
+// What is left lies past one that lets it be (terrain.grounds): there is no
+// other way.
+fun pass(auto, game, cost) {
+  cost = terrain.wary(game, game.hero, rules.pilot.fire, true);
+  return descend(auto, game, cost) or explore(game, false, cost);
+}
+
 // No way to the stairs (a bridge burned behind it), but a chasm it can
 // get to: that is a way down too, for one that can take the fall.
 fun jump(auto, game, cost) {
@@ -745,7 +752,7 @@ fun search(auto, game, cost) {
 
 // What Auto may be about, the first that has something to do: each gives
 // the next action, or nil to leave it to those after it. cost: what the
-// walking costs around gas and fire (terrain.wary). The last always has.
+// walking costs around what does it harm (terrain.wary). The last always has.
 def BEHAVIOURS = [
   "shedding its load" = shed,
   "swimming ashore" = swim,
@@ -763,6 +770,7 @@ def BEHAVIOURS = [
   "exploring" = wander,
   "looking for what is hidden" = hunt,
   "going to the stairs" = descend,
+  "going past one that lets it be" = pass,
   "jumping into a chasm" = jump,
   "searching for the stairs" = search,
 ];
@@ -809,7 +817,7 @@ class Auto is Pilot {
       self.depth = game.level.depth;
       self.here = Here();
     }
-    var cost = terrain.wary(game.level, game.hero, rules.pilot.fire);
+    var cost = terrain.wary(game, game.hero, rules.pilot.fire);
     for doing, behave in BEHAVIOURS {
       var action = behave(self, game, cost);
       if action != nil {

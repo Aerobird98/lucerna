@@ -158,12 +158,24 @@ fun harms(map, actor, turns = 0) {
   return found;
 }
 
+// The ground of those that let the hero be while it keeps off (`calm` of
+// monsters.BREEDS), as lists of [x, y]: of one asleep since the hero saw it, of
+// one awake while the hero sees it.
+fun grounds(game) {
+  return for one in game->foes() {
+    if one.breed.calm != nil and one.target == nil and (senses.sees(game, one) or (one.asleep and one.seen)) { level.around(one.x, one.y, one.breed.calm) }
+  };
+}
+
 // The cost of walking for one that keeps out of harm, and out of where it
 // will be in so many `turns` (harms): the level's as the hero knows it, with
-// the cells of each harm closed, unless it stands in such already.
-fun wary(map, hero, turns = 0) {
-  var cost = map->knownWay(hero);
-  for what, cells in harms(map, hero, turns) {
+// the cells of each harm closed, unless it stands in such already. So is the
+// ground of each that lets it be (grounds), but not for one that `fights`.
+fun wary(game, hero, turns = 0, fights = false) {
+  var cost = game.level->knownWay(hero);
+  var closed = for _, cells in harms(game.level, hero, turns) { cells };
+  if not fights { closed ..= grounds(game); }
+  for cells in closed {
     var shut = level.priced(cost, cells, 0);
     if shut->get(hero.x, hero.y) == cost->get(hero.x, hero.y) { cost = shut; }
   }
@@ -176,11 +188,11 @@ fun wary(map, hero, turns = 0) {
 // of whoever the hero sees. Such a walk goes round them or not at all: the
 // step onto one, a blow at one, is the player's own. (One that plays for
 // the player, the autopilot, takes that step where it must.)
-// `fights`: the walk is at an enemy. Into the cell of one it sees goes a
-// blow, no step, whatever they stand in; whoever is in the way to the enemy
-// is struck as well. `turns`: as in wary.
+// `fights`: the walk is at an enemy, on the ground of one that is calm too.
+// Into the cell of one it sees goes a blow, no step, whatever they stand in;
+// whoever is in the way to the enemy is struck as well. `turns`: as in wary.
 fun heedful(game, hero, fights = false, turns = 0) {
-  var cost = wary(game.level, hero, turns)->copy();
+  var cost = wary(game, hero, turns, fights)->copy();
   cost->fill(0, cost, level.SHUNNED);
   for one in senses.visible(game) { cost->set(one.x, one.y, if fights { 1 } else { 0 }); }
   return cost;

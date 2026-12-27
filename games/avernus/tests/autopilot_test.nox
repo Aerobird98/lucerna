@@ -426,6 +426,47 @@ fun testAWalkGoesRoundWhoeverIsSeen() {
   }
 }
 
+// A walk keeps off one that lets the hero be: one it sees, and one asleep that
+// it saw before; but not one it has no idea of, nor one it goes at to fight.
+fun testAWalkKeepsOffOneThatIsCalm() {
+  for asleep in [true, false] {
+    for known, keeps in [seen = true, before = asleep, never = false] {
+      var game = scene.alone(6, true);
+      var hero = game.hero;
+      hero.x -= 5;
+      var bear = scene.put(game, "bear", hero.x + 5, hero.y, asleep);
+      for at in level.around(bear.x, bear.y, 6) { game.level->remember(at[0], at[1]); }
+      bear.seen = known != "never";
+      game.seen->set(bear.x, bear.y, if known == "seen" { 1 } else { 0 });
+      var path = terrain.way(game, hero, bear.x + 5, bear.y).path;
+      var near = for step in path { if rl.steps(step[0], step[1], bear.x, bear.y) <= bear.breed.calm { step } };
+      assert((#near == 0) == keeps, "asleep %(asleep), %(known): the way is %(path)");
+      if known == "seen" { assert(terrain.way(game, hero, bear.x, bear.y).path != nil, "asleep %(asleep): no way to fight it"); }
+    }
+  }
+}
+
+// Past one asleep by the only way on goes who plays for the player, once
+// nothing else is left. One told to explore says that something is.
+fun testTheOnlyWayPastOneThatIsCalm() {
+  for plays in [true, false] {
+    var game = passage(20);
+    var hero = game.hero;
+    hero.x = 6;
+    for x in range(5, 25) { game.level->setTile(x, 6, level.FLOOR); }
+    var bear = scene.put(game, "bear", 15, 6, true);
+    bear.light = 3;
+    game.loop.actors = [hero];
+    game.loop.current = 0;
+    for turn in range(300) {
+      if hero.pilot == nil { if plays { game->auto(); } else { game->obey("explore", []); } }
+      game->step(10, true);
+      if hero.x > 17 or "message.pilot.exploredSafe" in scene.said(game) { break; }
+    }
+    assert(if plays { hero.x > 17 } else { hero.x < 13 }, "it plays %(plays): it is at %(hero.x), %(scene.said(game))");
+  }
+}
+
 // Two that stay where they are, each in sight over statues from one end of a
 // passage, with the way to it leading out at the other end: it goes on to
 // the one it was after, and not to and fro between the two for ever.

@@ -16,6 +16,7 @@ Shift and a direction runs.
 A click walks there or attacks: it is for what shows there, not for the ground behind it.
 The walk ends with what a step there does: a chest opened, a thing taken off an altar.
 It goes round a known trap, a pod, gas, fire and whoever is in sight, or not at all.
+Of a creature that lets the hero be it keeps so far off that it still does.
 Where no known way goes, it walks as near as one does.
 
 A click next to the hero steps in, into a chasm or deep water too.
