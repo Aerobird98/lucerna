@@ -59,6 +59,7 @@ What stands beside its cell is in the light and shade of where it is.
 
 What stands on the ground stands out from it: its upper edges are lit, and a thin film of shade is around it.
 What is put at a `z` of -12, as deep as a cell reaches, is the ground itself and does not.
+Toward a cell whose ground is only a memory that of a lit one goes over into its own, so sight ends softly.
 Deeper than that is what lies far below, as the rock of a chasm does: it takes no mark.
 
 Glass in the ground is water.

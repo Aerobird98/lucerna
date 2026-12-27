@@ -86,6 +86,7 @@ class Painter {
     struct Shade {
         std::array<std::array<std::uint16_t, 3>, kFlat> light{};  // 256 for a colour as it is.
         std::array<std::uint8_t, kLayers * kFlat> open{};         // 255 where nothing stands about.
+        std::array<std::uint16_t, kFlat> past{};                  // How much of the ground is as it is remembered, 256 for all of it.
         std::uint64_t sum = 0;                                    // Of all of it: another for another light.
     };
 

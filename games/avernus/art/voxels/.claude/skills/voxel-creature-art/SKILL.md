@@ -7,7 +7,6 @@ description: How the voxel creatures of Avernus are made. Use when making or cha
 
 Every model is made by a script and never by hand, so one change to a rule reaches all.
 The scripts are in `games/avernus/art/voxels/`, and `make.py` writes the models.
-The rules for the cell, the colours and the checks hold for [items](../voxel-item-art/SKILL.md) and [tiles](../voxel-tile-art/SKILL.md) too.
 
 What matters most, in this order:
 
@@ -49,7 +48,6 @@ A model seen elsewhere may be measured for its proportions, but never copied, no
   A trunk has flat sides, its long edges cut, and narrows to both ends.
 - A limb is 2 voxels thick, 3 on a giant: a hip, a joint and a foot.
   It stands apart from the trunk, so the front shows gaps.
-- A neck is 3 wide.
 - An eye is one bead of colour with no white about it: a voxel, or two by two on a long head.
 - A big creature needs a strong profile: a hump, a nose, a tail, slim hips.
 - A thing held goes in the far hand.
@@ -91,6 +89,7 @@ The difference shows from above and on the back, which the camera sees most.
 - A flyer has a second figure for the ground, for flight can be taken from it.
 - A creature that dies tips over in whole voxels, to a clean quarter turn, and one with no legs spreads out flat (`MELTS`).
 - A sleeper lies folded, a step darker, and breathes by one voxel.
+  On dark ground it is no darker, and pale parts tell it, as a boar's bristles do in mud.
   A big beast, a flat one and a flock have a figure of their own for it.
 - A move with poses of its own, such as a roar, is a set in the breed's line, named in `ACTS` of `outputs/forms.nox`.
 
@@ -100,6 +99,7 @@ The difference shows from above and on the back, which the camera sees most.
   It is told by its place first (the skin, the head, the feet), then by its form, then by its colour.
 - Two conditions that undo each other take the same place and do the opposite there.
 - What is worn is one model for every creature (`signs.py`), whatever its size.
+- A creature carries what the game gives it (`starts`).
 - A mark never covers the face, and nothing sits on the crown like a hat.
 - A tint is only for a condition that no worn sign tells already, and it keeps how bright each voxel is.
 - Gear is the difference between the figure with the thing and the one without it (`hero.Gear`), in every pose.
@@ -111,7 +111,6 @@ The difference shows from above and on the back, which the camera sees most.
   What is lower is seen through it, and what is higher breaks it.
 - A small fish is told by its outline from above, with a light along the back.
 - A school is one figure: its fish keep side by side and turn together, each at its own distance and beat.
-- A school that dies drifts apart, belly up and pale.
 
 ## In rock
 

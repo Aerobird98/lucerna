@@ -400,6 +400,23 @@ def mud(seed=0):
     return t
 
 
+def cracked(seed=0):
+    """Mud that a fire has dried: it has shrunk into plates, each as pale as it is dry and paler at its rim, where it curls up, with
+    cracks between them down to the floor. Out to that its rim is ragged, as of all that burned."""
+    t = Tile(seed)
+    r = lambda i, j, k: h(i, j, k + seed)
+    plates = [(8 * i + 4 + 6 * r(i, j, 5), 8 * j + 4 + 6 * r(i, j, 65), r(i, j, 25)) for i, j in np.ndindex(4, 4)]
+    for x, y in np.ndindex(N, N):
+        deep = spread(x, y, seed) + h(x // 2 + seed, y // 2, 88) * 3
+        if deep < 0:
+            continue
+        (one, dry), (two, _) = sorted((math.hypot(x - a, y - b), c) for a, b, c in plates)[:2]
+        gap = two - one
+        tone = 1.5 + 0.6 * dry + 0.4 * (gap < 3) - 0.3 * (deep < 1.5) - 0.3 * (edge(x, y) == 0)
+        t.put(x, y, G - 1, tone if gap >= 1.2 else 0.35, "baked", 0)
+    return t
+
+
 def drop(seed=0):
     """Now and then a drop falls into a puddle: a ring runs out in the water's face, off the middle of it."""
     t = Tile(seed)
@@ -2321,6 +2338,7 @@ TILES = {
     "web": web,
     "vent": vent,
     "scorch": scorch,
+    "cracked": cracked,
     "bones": bones,
     "dripstone": lambda s=0: stone.dripstones(Tile(s), stone.GROWN[s]),
     "torchstone": lambda s=0: stone.dripstones(Tile(s), stone.FLAT),
@@ -2354,6 +2372,7 @@ JOINED = {
     "stones": 2,
     "web": 1,
     "scorch": 2,
+    "cracked": 2,
 }  # what goes on where more of it lies beside it, and how many there are of each form
 MANY = {
     "statue": 3 + len(CARVED),
@@ -2369,4 +2388,5 @@ MANY = {
     "mist": 3,
     "mud": 4,
     "scorch": 2,
+    "cracked": 2,
 }  # how many there are of the others, if they vary

@@ -2,6 +2,7 @@
 // under them, and they take no more of it than what is written in them.
 import screen;
 import core.level;
+import core.monsters;
 import core.stats;
 import core.texts;
 import outputs.layout;
@@ -270,5 +271,25 @@ fun testTheCommandsOfAReplayAreSeen() {
     screens.draw(0, nil);
     var seen = for one in widgets.targets() { one.key };
     for command in side.replayCommands()[0] { assert(command[1] in seen, "%(name): %(command[0]) is not"); }
+  });
+}
+
+// The whole name of a monster stands in the panel, however narrow that is, and
+// how it is under it.
+fun testAMonsterIsNamedWhole() {
+  everywhere(fun(played, name) {
+    var all = played.game.monsters;
+    var one = clone(all[-1]);
+    one.asleep = true;
+    played.game.monsters = [one];
+    for key in ["centipede", "fireeater", "spore"] {
+      one.breed = monsters.BREEDS[key];
+      played.game.loop.acts += 1;
+      screens.draw(0, nil);
+      var seen = (for y in range(layout.FRAME.rows) { (for x in range(layout.FRAME.cols) { screen.get(x, y) or " " })->join() })->join(" ");
+      var missing = for word in texts.capital(texts.say(texts.name(one.breed)))->split(" ") .. [texts.capital(texts.get("side.asleep"))] { if seen->find(word) == nil { word } };
+      assert(#missing == 0, "%(name): not in sight are %(missing)");
+    }
+    played.game.monsters = all;
   });
 }

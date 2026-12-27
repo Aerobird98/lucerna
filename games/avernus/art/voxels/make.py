@@ -239,6 +239,9 @@ def house(add, style):
     put("nook", tiles.wall, 0, {**all_round("wall"), "+x+y": "floor"})
     for name, low in (("claws", False), ("lowclaws", True)):
         put(name + "-one1", lambda s, low=low: lairs.claws(s, low), 0, parted("+x", "floor", "wall"))
+    for (name, (many, open_)), low in itertools.product(FORMS.items() if style == "cave" else (), (False, True)):
+        if open_ and (many or low):
+            put("%shole-%s1" % ("low" * low, name), lambda s, low=low: lairs.hole(s, low), 0, parted(open_, "floor", "wall"))
     for name in IN_WALLS:  # in a wall that runs along x, and is full at the back, or one cut low
         put(name, tiles.TILES[name], 0, parted("+y-y" if name == "lowdoorway" else "+y", "floor", "wall"))
     for cut, low in (("", False), ("low", True)):

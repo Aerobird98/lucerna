@@ -4,7 +4,7 @@ two tusks stand out from the jaw. It roots about, sleeps on its belly in the mud
 
 import math
 
-from kit import N, ROUND, Body, colour, h, slept, standing, trim
+from kit import N, ROUND, Body, colour, h, standing, trim
 
 TRUNK = ((2, 3, 10, 14), (4, 4, 9, 16), (9, 5, 8, 17), (13, 6, 7, 20), (16, 6, 8, 21), (18, 5, 9, 19))  # x: half as wide, from where up to where
 HEAD = ((0, 4, 0, 9), (3, 4, -2, 8), (6, 3, -3, 4), (9, 2, -4, 1), (11, 2, -4, 0))  # the same, from the nape on
@@ -86,10 +86,20 @@ def head(b, z0, tilt, ears=5, shut=False, sag=0):
         b.line(points, 3.4, "bone")
 
 
+def bristles(b, back, mane):
+    """Along the middle of its back, which is so high at x, and over its nape: a saw, no wall, highest over the shoulders. `mane`: how high
+    they stand, in tenths."""
+    for x in range(4, 21):
+        k = (x - 4) / 16
+        tall = max(1, round(math.sin(math.pi * k**1.5) * mane / 10 * (1, 0.6, 0.85)[x % 3]))
+        for z in range(tall):
+            for y in (15, 16):
+                b.dot(x - z // 2, y, back(x) + z, 2.6 if z == tall - 1 else 0.25)
+
+
 def fours(lift, pitch, nape, tilt, mane, ears, tail, *feet):
     """On its feet. lift, pitch: how high its trunk is and how far it leans back; nape, tilt: how high its head is and how far it looks up;
-    mane: how high the bristles stand, in tenths. feet: where each is, (dx, up): the near fore one, the far one, the near hind one, the far
-    one."""
+    mane: how high the bristles stand. feet: where each is, (dx, up): the near fore one, the far one, the near hind one, the far one."""
     b = Body("bone", 0.32)
     rise = lambda x: lift + math.floor((x - 9) * pitch + 0.5)
     for x in range(TRUNK[0][0], TRUNK[-1][0] + 1):  # flat sides, the back a ridge
@@ -99,13 +109,8 @@ def fours(lift, pitch, nape, tilt, mane, ears, tail, *feet):
             for y in range(N // 2 - max(1, wide), N // 2 + max(1, wide)):
                 b.dot(x, y, z + rise(x), hide(x, y, z, (z - low) / (high - low)))
     head(b, NAPE[1] + rise(NAPE[0]) + nape, tilt, ears)
-    for x in range(4, 21):  # the bristles: a saw, no wall, highest over the shoulders
-        high = between(TRUNK, x)[2] + rise(x) if x <= TRUNK[-1][0] else NAPE[1] + rise(NAPE[0]) + nape + between(HEAD, x - NAPE[0])[2] + math.floor(tilt * (x - NAPE[0]) + 0.5)
-        k = (x - 4) / 16
-        tall = max(1, round(math.sin(math.pi * k**1.5) * mane / 10 * (1, 0.6, 0.85)[x % 3]))
-        for z in range(tall):
-            for y in (15, 16):
-                b.dot(x - z // 2, y, high + z, 2.6 if z == tall - 1 else 0.25)
+    over = lambda x: between(HEAD, x - NAPE[0])[2] + math.floor(tilt * (x - NAPE[0]) + 0.5)
+    bristles(b, lambda x: between(TRUNK, x)[2] + rise(x) if x <= TRUNK[-1][0] else NAPE[1] + rise(NAPE[0]) + nape + over(x), mane)
     x, z = TRUNK[0][0], TRUNK[0][3] - 2 + rise(TRUNK[0][0])  # a thin tail with a tassel, up as it runs
     path = ((0, 0), (-1, 0), (-2, 1), (-2, 3)) if tail else ((0, 0), (-1, 0), (-1, -2), (-2, -3), (-2, -4))
     b.line([(x + dx, 16, z + dz) for dx, dz in path], 0.4)
@@ -130,7 +135,8 @@ def fours(lift, pitch, nape, tilt, mane, ears, tail, *feet):
 
 
 def asleep(breath):
-    """Down on its belly, the legs under it, the chin on the ground. It is a step darker, as all who sleep."""
+    """Down on its belly, the legs under it, the chin on the ground. All others who sleep are a step darker, but this one does so in mud,
+    which is as dark: there it is known by the pale tips of its bristles and by its pale face."""
     b = Body("bone", 0.32)
     for x in range(TRUNK[0][0], TRUNK[-1][0] + 1):
         half, low, high = between(TRUNK, x)
@@ -140,15 +146,13 @@ def asleep(breath):
             for y in range(N // 2 - max(1, wide), N // 2 + max(1, wide)):
                 b.dot(x, y, z, hide(x, y, z, z / high))
     head(b, 4, 0, 3, shut=True)
-    for x in range(4, 20):
-        high = between(TRUNK, x)[2] - 7 + breath * (6 < x < 17) if x <= TRUNK[-1][0] else 4 + between(HEAD, x - NAPE[0])[2]
-        for y in (15, 16):
-            b.dot(x, y, high + 1, 2.4 if x % 3 == 0 else 0.25)
+    over = lambda x: 4 + between(HEAD, x - NAPE[0])[2]
+    bristles(b, lambda x: 1 + (between(TRUNK, x)[2] - 7 + breath * (6 < x < 17) if x <= TRUNK[-1][0] else over(x)), 30)
     for x0, y in ((13, 21), (13, 9), (3, 21), (3, 9)):  # a foot shows at each corner
         for dx in range(5):
             for dy in range(2):
                 b.dot(x0 + dx, y + dy, 0, HOOF + 0.3 * (dx < 3))
-    return trim(slept(b))
+    return trim(b)
 
 
 def boar(pose):

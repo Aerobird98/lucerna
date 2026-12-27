@@ -26,7 +26,8 @@ def DEFAULTS = [
 // poison hurts every turn (cause: what kills, for the end screen); confused walks at
 // random half the time (see actions.Walk). good: whether wisdom makes it
 // last longer, or less long. washes: water ends it, with this text
-// (terrain.wash); steams: and lets out steam as it does.
+// (terrain.wash); steams: and lets out steam as it does. dries: fire does not
+// catch while it lasts, but shortens it (terrain.catch).
 // The Type Object pattern: a condition is data, Game.afflict gives any of them.
 def CONDITIONS = [
   poisoned = [
@@ -52,15 +53,14 @@ def CONDITIONS = [
   burning = [
     good = false, mods = [light = ["plus", 3]], poison = 3, washes = "message.water.douse", steams = true
   ],
-  // Out of the water: fire does not catch, lightning strikes harder
-  // (terrain.catch, Game.harm).
+  // Out of the water: lightning strikes harder (Game.harm).
   wet = [
-    good = false, mods = [=]
+    good = false, mods = [=], dries = true
   ],
-  // Out of the mud: fire does not catch, and goes out in it; no scent is left
-  // behind (senses.smell).
+  // Out of the mud: no scent is left behind (senses.smell), and a fire goes out
+  // in it.
   muddy = [
-    good = true, mods = [=], against = ["burning"], washes = "message.water.mud"
+    good = true, mods = [=], against = ["burning"], washes = "message.water.mud", dries = true
   ],
   // Acid on the skin, where nothing was between (terrain.acid).
   corroded = [

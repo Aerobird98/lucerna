@@ -63,7 +63,7 @@ fun testEveryTileHasAModel() {
   assert(#named > 20, "%(named)");
   shows("tile", named .. ["puddle", "drop", "lowtorch", "niche", "doorway", "lowdoorway"]);
   every("side of a chasm", [2, 3], fun(side) { around(fun(x, y) { assert(forms.sideOf(0, forms.cliff(side, x, y)[1]) == side); }); });
-  shows("decor", for key in level.DECOR->keys() { if key != "claws" { key } });
+  shows("decor", for key in level.DECOR->keys() { if not (key in ["claws", "hole"]) { key } });
   every("trap", terrain.TRAPS->keys(), fun(key) { forms.tile("trap", key, 0, 0); });
   var gathers = 0;
   every("edge", ["wall", "torch", "water", "grass", "chasm", "floor"], fun(key) { around(fun(x, y) { gathers += if forms.edge(key, y % 2 == 0, x % 4, x, y) == nil { 0 } else { 1 }; }); });
