@@ -13,9 +13,14 @@ import core.monsters;
 def MARKS = [
   ("#") = "wall", ("T") = "torch", (".") = "floor", ("+") = "door", ("t") = "table", ("h") = "chair", ("0") = "barrel", ("b") = "broken", ("%") = "web",
   ("~") = "water", ("W") = "deep", ("w") = "stones", (":") = "chasm", ("=") = "bridge", ("\"") = "grass", ("P") = "statue", ("s") = "secretDoor",
-  ("x") = "floor", ("d") = "wall", ("B") = "wall", ("!") = "torch"
+  ("x") = "floor", ("d") = "wall", ("B") = "wall", ("!") = "torch", ("c") = "wall", ("e") = "floor", ("k") = "statue",
+  ("1") = "water", ("2") = "water", ("3") = "water", ("g") = "deep"
 ];
-def DECOR = [x = "scorch", d = "dripstone", B = "boulder", ("!") = "torchstone"];  // What some of them have become.
+// What some of them have become.
+def DECOR = [
+  x = "scorch", d = "dripstone", B = "boulder", ("!") = "torchstone", c = "claws", e = "bed", k = "skull",
+  ("1") = "basin", ("2") = "midbasin", ("3") = "topbasin", g = "glowworms"
+];
 // A world of which all is known, with these `things` on it.
 fun drawn(rows, things = []) {
   var drawn = world.World(#rows[0], #rows);
@@ -59,7 +64,7 @@ fun goes(place, x, y, name, many = 1) {
 // Whatever joins others of its kind has a model for the sides it can do so at:
 // a web only in the corners of the walls behind it, all else at any.
 fun testWhatGoesOnHasAModel() {
-  var kinds = for key in (for tile, kind in level.TILES { kind.key }) .. ["puddle", "sward"] { if forms.about(key).joins != nil or forms.about(key).leads { key } };
+  var kinds = for key in (for tile, kind in level.TILES { kind.key }) .. level.DECOR->keys() .. ["puddle", "sward"] { if forms.about(key).joins != nil or forms.about(key).leads { key } };
   assert(#kinds > 5, "%(kinds)");
   for key in kinds {
     for bits in range(if forms.about(key).leads { 0 } else { 1 }, 16) {
@@ -68,6 +73,24 @@ fun testWhatGoesOnHasAModel() {
       for x in range(4) { assert(forms.sided(key, sides, x, 0) != nil, "%(key) at %(sides)"); }
     }
   }
+}
+
+// What claws did to a wall shows where it faces open ground at one side, also on
+// what is left of one cut low, and the wall goes on beside it. A bed is a ground
+// of its own, in which one lies lower.
+fun testABeastLeavesItsMarks() {
+  var place = drawn([
+    "##c###",
+    "#..e.#",
+    "c....#",
+    "#..kc#",
+    "##c###"
+  ]);
+  assert(goes(place, 2, 0, "tiles/halls/claws-one1") == "1" and goes(place, 0, 2, "tiles/halls/claws-one1") == "0", "on the faces the eye sees");
+  assert(goes(place, 2, 4, "tiles/halls/lowclaws-one1") == "3" and turn(place, 4, 3, "tiles/halls/lowclaws-one1") == nil, "and on a low one");
+  assert(has(place, forms.sided("lowwall", [2, 3], 4, 3), 4, 3), "but not where two of its sides are open");
+  assert(#beside.lies(place, 3, 1) == 1 and has(place, forms.tile("bed", nil, 3, 1), 3, 1) and beside.rise(place, [kind = "hero"], 3, 1) < 0);
+  assert(turn(place, 3, 3, "tiles/skull") != nil and has(place, forms.tile("floor", nil, 3, 3), 3, 3), "a skull on its rock lies on the floor");
 }
 
 // Tables side by side are one, and chairs a bench; one alone looks at the table.
@@ -138,6 +161,47 @@ fun testShallowsGoAboutACorner() {
   assert(runs(1, 1, "shelf", [0]) and runs(3, 1, "shelf", [2]) and runs(2, 0, "shelf", [1]) and runs(5, 1, "shore", [0]));
   assert(runs(1, 0, "shelfcorner", [0, 1]) and runs(3, 0, "shelfcorner", [1, 2]) and not runs(0, 0, "shelfcorner", [0, 1]));
   assert(runs(2, 2, "shelf", [1, 3]) and runs(5, 2, "shore", [0, 1]) and not runs(5, 2, "shorecorner", [0, 1]));
+}
+
+// A pool goes on in one that lies as high or higher; toward a lower one, the
+// ground and a wall it has a rim, over which it runs, and where two rims meet
+// at a corner there is a knob of it.
+fun testPoolsLieInSteps() {
+  var place = drawn([".....", ".332.", ".322.", ".211#", "....."]);
+  assert(goes(place, 1, 1, "tiles/topbasin-two1", 2) == "0 1" or goes(place, 1, 1, "tiles/topbasin-two2", 2) == "0 1");
+  // (The lower one goes on in the higher, and not the other way.)
+  var sides = fun(x, y, key) {
+    for form, many in [one = 1, two = 2, across = 2, three = 3, all = 4] {
+      for one in [1, 2] {
+        var name = "tiles/%(key)-%(form)%(one)";
+        if turn(place, x, y, name) == nil { continue; }
+        if form == "across" { return (for side in [0, 2] { forms.sideOf(side, turn(place, x, y, name)) })->sort()->join(" "); }
+        return goes(place, x, y, name, many);
+      }
+    }
+  };
+  assert(sides(2, 1, "topbasin") == "2" and sides(3, 1, "midbasin") == "1 2", "%(sides(2, 1, "topbasin")) and %(sides(3, 1, "midbasin"))");
+  assert(sides(2, 2, "midbasin") == "0 2 3" and sides(1, 3, "midbasin") == "3" and sides(3, 3, "basin") == "2 3", "%(sides(2, 2, "midbasin"))");
+  assert(goes(place, 1, 1, "tiles/topbasincorner-two1", 2) == "0 1", "no knob between two rims");
+  assert(turn(place, 2, 1, "tiles/topbasincorner-two1") == nil, "a knob where no rims meet");
+  // What runs over lies as the pool does.
+  for one in [1, 2] {
+    if turn(place, 1, 3, "tiles/midbasin-one%(one)") != nil { assert(turn(place, 1, 3, "tiles/midbasin-one%(one)") == turn(place, 1, 3, "tiles/midbasinflow-one%(one)"), "it runs over elsewhere"); }
+  }
+  // One amid others has no rim to run over.
+  place = drawn(["222", "222", "222"]);
+  assert(#(for one in beside.lies(place, 1, 1) { one }) == 1, "%(beside.lies(place, 1, 1))");
+}
+
+// What hangs over a lake leaves it the lake it is.
+fun testGlowwormsHangOverTheWater() {
+  var lake = drawn(["WWWW", "WWgW", "WWWW"]);
+  var bare = drawn(["WWWW", "WWWW", "WWWW"]);
+  beside.begin(lake, []);
+  assert(beside.known(lake, 2, 1) == "deep", "%(beside.known(lake, 2, 1))");
+  var over = beside.lies(lake, 2, 1);
+  beside.begin(bare, []);
+  assert(#over == #beside.lies(bare, 2, 1) + 1, "%(over)");
 }
 
 // Into a chasm, also under a bridge, goes the rock of what is known at the two
@@ -260,10 +324,11 @@ fun testAWallIsBuiltAsTheGroundBesideIt() {
 // a torch or an end; and a secret door does not tell.
 fun testBaysFollowOneAnother() {
   var halves = [=];
-  for kind in range(forms.BAYS.crypt + 1) {
+  var many = forms.BAYS.crypt.many;
+  for kind in range(many + 1) {
     for half in [1, 2] { halves[voxel.model("voxels/tiles/crypt/bay%(kind)-%(half).vox")] = [kind, half]; }
   }
-  var wide = 6 * forms.BAYS.crypt;
+  var wide = 6 * many;
   var row = (for y in range(wide, 0, -2) { [0, 0, y] }) .. (for x in range(0, wide, 2) { [1, x, 0] });
   var kinds = [];
   for at in row {
@@ -274,11 +339,11 @@ fun testBaysFollowOneAnother() {
     kinds->push(one[0]);
   }
   for i in range(#kinds) {
-    var part = kinds[i : i + 3 * forms.BAYS.crypt];
-    if #part < 3 * forms.BAYS.crypt { break; }
-    for kind in range(forms.BAYS.crypt + 1) {
-      var many = #(for other in part { if other == kind { other } });
-      assert(many == (if kind == 0 { 2 * forms.BAYS.crypt } else { 1 }), "%(many) of %(kind) in %(part)");
+    var part = kinds[i : i + 3 * many];
+    if #part < 3 * many { break; }
+    for kind in range(many + 1) {
+      var come = #(for other in part { if other == kind { other } });
+      assert(come == (if kind == 0 { 2 * many } else { 1 }), "%(come) of %(kind) in %(part)");
     }
   }
 

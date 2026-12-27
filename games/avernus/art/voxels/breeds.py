@@ -1,7 +1,9 @@
 """Everyone there is by the names the game has for them: (figure of a pose, the poses it stands in, those it moves by, those it
-strikes by)."""
+strikes by, and by its name what else it has poses of its own for: to "fall" and "asleep", which are otherwise worked out from how it
+stands, or a move it makes)."""
 
 import bat
+import bear
 import blobs
 import eel
 import fish
@@ -42,12 +44,13 @@ BREEDS = {
     "gnollquack": (lambda p: gnoll.gnoll(p, "hoar", "plum", True), gnoll.IDLE, gnoll.WALK, gnoll.SHAKE),
     "troll": (troll.troll, troll.IDLE, troll.WALK, troll.HIT),
     "marshtroll": (lambda p: troll.troll(p, "marsh", "plum"), troll.IDLE, troll.WALK, troll.HIT),
+    "bear": (bear.bear, bear.IDLE, bear.WALK, bear.STRIKE, dict(asleep=bear.ASLEEP, roar=bear.ROAR)),
     "fireelemental": (blobs.fire, blobs.FIRE_IDLE, blobs.FIRE_MOVE, blobs.FIRE_LASH),
     "acidmound": (blobs.acid, blobs.ACID_IDLE, blobs.ACID_MOVE, blobs.ACID_SLAM),
     "eel": swimmer(),
     "electriceel": swimmer(body="dusk", ends="dusk", fin="gold", spark="gold"),
     "piranha": (fish.piranha, fish.IDLE, fish.SWIM, fish.BITE),
-    "fish": (fish.school, fish.ROUND, fish.DART, fish.DART, fish.DEAD),
+    "fish": (fish.school, fish.ROUND, fish.DART, fish.DART, dict(fall=fish.DEAD, asleep=fish.ROUND[:1])),
     "bloat": bloat("caustic", "acid", "acid"),
     "giddy": bloat("giddy", "plum", "gold"),
     "marsh": bloat("marsh", "marsh", "rust"),

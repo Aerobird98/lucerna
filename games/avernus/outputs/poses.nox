@@ -47,6 +47,12 @@ fun strikes(one, x, y, shot = false) {
   begin(one, what, 0, voxel.ticks(forms.figure(forms.looksOf(one), what)), to, if last != nil and last.to != nil and to != nil { HITS } else { 0 });
   struck = true;
 }
+// It makes a move it has poses of its own for.
+fun makes(one, move) {
+  if not (one.breed in (forms.ACTS[move] or [])) { return; }
+  begin(one, move, 0, voxel.ticks(forms.figure(one.breed, move)));
+  struck = true;
+}
 // The seconds until the blow is felt that someone strikes now.
 fun hits(one) {
   var act = doing[named(one)];
@@ -136,4 +142,4 @@ fun forget() {
 }
 moments.keeps(goes, forget);
 
-return [TREMOR = TREMOR, named = named, facing = facing, strikes = strikes, hits = hits, sees = sees, walks = walks, stands = stands, posed = posed];
+return [TREMOR = TREMOR, named = named, facing = facing, strikes = strikes, makes = makes, hits = hits, sees = sees, walks = walks, stands = stands, posed = posed];

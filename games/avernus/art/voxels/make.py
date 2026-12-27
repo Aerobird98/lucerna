@@ -18,8 +18,10 @@ import numpy as np
 import air
 import bays
 import effects
+import grotto
 import hero
 import items
+import lairs
 import signs
 import states
 import stone
@@ -211,6 +213,14 @@ def parted(open_, more, else_):
     return {side: more if side in open_ else else_ for side in SIDES}
 
 
+# What there is in the walls of a style, two cells wide and so in halves: in a crypt the first is a column, which stands before the wall between
+# the others, and in a cave there is rock between them.
+BAYS = {
+    "crypt": (bays.column, *bays.BAYS),
+    "cave": (*(lambda fall=fall: grotto.flowstone(fall) for fall in grotto.FALLS), grotto.glitter),
+}
+
+
 def house(add, style):
     """What is built otherwise in every style a part of a level can have."""
     put = lambda name, build, seed=0, sides=None, damp=0.0: add(
@@ -219,9 +229,9 @@ def house(add, style):
     put("chip", tiles.TILES["chip"])
     for hue, i in np.ndindex(len(PAVING[style]), 4):
         put("floor%d-%d" % (hue + 1, i + 1), lambda s, h=hue: tiles.floor(s, hue=h), SEEDS[i])
-    if style == "crypt":  # what is built into its walls, in halves
-        for (k, build), half in itertools.product(enumerate((bays.column, *bays.BAYS)), range(2)):
-            put("bay%d-%d" % (k, half + 1), bays.laid(build, half), 0, parted("+x", "floor", "wall"))
+    for (k, build), half in itertools.product(enumerate(BAYS.get(style, ()), style != "crypt"), range(2)):
+        named, ticks = "tiles/%s/bay%d-%d" % (style, k, half + 1), ROUND if build is grotto.glitter else 1
+        add(named, ticks, lambda t, b=bays.laid(build, half): built(b, 0, parted("+x", "floor", "wall"), 0.0, style))
     for name, (many, open_) in FORMS.items():
         at = parted(open_, "floor", "wall")
         for i, seed in enumerate(SEEDS[:many]):
@@ -230,6 +240,8 @@ def house(add, style):
             put("dampwall-%s1" % name, tiles.wall, 5, at, 0.9)
         put("lowwall-%s1" % name, tiles.low_wall, 0, at)
     put("nook", tiles.wall, 0, {**all_round("wall"), "+x+y": "floor"})
+    for name, low in (("claws", False), ("lowclaws", True)):
+        put(name + "-one1", lambda s, low=low: lairs.claws(s, low), 0, parted("+x", "floor", "wall"))
     for name in IN_WALLS:  # in a wall that runs along x, and is full at the back, or one cut low
         put(name, tiles.TILES[name], 0, parted("+y-y" if name == "lowdoorway" else "+y", "floor", "wall"))
     for i in range(4):
@@ -287,6 +299,18 @@ def ground(add):
                     ROUND,
                     lambda t, k=kind, s=i, at=parted(open_, "more", "floor"): built(tiles.TILES[k], s, at),
                 )
+    for hue, i in np.ndindex(len(PAVING["cave"]), 2):
+        add("tiles/bed%d-%d" % (hue + 1, i + 1), 1, lambda t, s=SEEDS[i], h=hue: built(lambda s: lairs.bed(s, h), s))
+    add("tiles/skull", 1, lambda t: built(tiles.seated(lairs.skull)))
+    for step, name in enumerate(grotto.BASINS):
+        for (form, (_, open_)), i in itertools.product(FORMS.items(), range(2)):
+            at = parted(open_, "more", "floor")
+            for part, ticks in (("", 1), ("flow", ROUND * (form != "all"))):
+                named = "tiles/%s%s%s%d" % (name, part, "-" + form if open_ else "", i + 1)
+                ticks and add(named, ticks, lambda t, s=SEEDS[i], a=(step, bool(part)), at=at: built(lambda s: grotto.basin(s, *a), s, at))
+        add("tiles/%scorner-two1" % name, 1, lambda t, up=step: built(lambda s: grotto.cusp(s, up)))
+    for i in range(4):
+        add("tiles/glowworms%d" % (i + 1), ROUND, lambda t, s=i: built(grotto.glowworms, s))
     above = ("floor", "chip", *IN_WALLS, "water", "deep", "sward", "grass", "lowgrass", "flowers", "bridge", "stones")
     for name, build in tiles.TILES.items():
         if name in above:
@@ -307,21 +331,18 @@ def blow(poses):
 
 def figures(add):
     """The creatures, and what the hero has on: laid over it, so it has the hero's poses."""
-    for name, (figure, *sets) in BREEDS.items():
-        idle = sets[0][0]
-        for what, poses in (("idle", sets[0]), ("move", sets[1]), ("strike", blow(sets[2]))):
+    for name, (figure, idle, move, strike, *own) in BREEDS.items():
+        sets = dict(idle=idle, move=move, strike=blow(strike), **(own[0] if own else {}))
+        for what, poses in sets.items():
             add("creatures/%s-%s" % (name, what), len(poses), lambda t, f=figure, p=poses: shape(states.Worn(f(p[t]))))
-        if len(sets) > 3:  # a school, which neither tips over nor lies down
-            add("creatures/%s-fall" % name, 4, lambda t, f=figure, p=sets[3]: shape(f(p[t])))
-            add("creatures/%s-asleep" % name, 1, lambda t, f=figure, p=idle: shape(f(p)))
-            continue
-        if name != "bat-down":
+        idle = idle[0]
+        if "fall" not in sets and name != "bat-down":
             add(
                 "creatures/%s-fall" % name,
                 4,
                 lambda t, f=figure, p=idle, m=name in MELTS: fall(states.Worn(f(p)), t, None, m),
             )
-        if name not in ("hero", "bat-down"):
+        if "asleep" not in sets and name not in ("hero", "bat-down"):
             add("creatures/%s-asleep" % name, ROUND, lambda t, f=figure, p=idle: shape(states.asleep(f(p))))
     bare = lambda pose: hero.hero(pose, weapon=None)
     add("creatures/hero-shoot", len(hero.SHOT), lambda t: shape(states.Worn(bare(hero.SHOT[t]))))

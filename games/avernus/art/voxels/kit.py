@@ -84,6 +84,11 @@ def eighth(fam, eighths):
     return tuple(int(round(a[i][k] * (1 - f) + a[i + 1][k] * f)) for k in range(3))
 
 
+def dull(rgb):
+    """The colours of one asleep, a step darker."""
+    return rgb * 0.62 + (4, 5, 12)
+
+
 def h(x, y, z):
     """Chance that is always the same at one place: -0.5 to 0.5."""
     v = (int(x) * 73856093) ^ (int(y) * 19349663) ^ (int(z) * 83492791)

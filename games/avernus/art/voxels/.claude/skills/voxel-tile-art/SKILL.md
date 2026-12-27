@@ -70,6 +70,9 @@ The eye finds at once what comes back, so `TILES` says how a tile varies by its 
 - On a thing, age is what its material does: iron bleeds rust onto wood, wax runs from a candle.
 - A statue is one of the game's own creatures in a frame it really has (`statue`): a pose made for it looks wrong beside them.
 - What fell is what it was, a drum of a pillar or a sheet of wall, and low enough to walk over.
+- A bed is a dark hollow in a mound of hay, with a few stalks: an even ring is a wreath.
+- What hangs from above has no upper end: it fades there into gaps, and is brightest where it ends (`grotto.glowworms`).
+  The ground under it stays what it is (`hangs`).
 - A trap is a plate of the floor's stone with slots, and what it holds leaks from them in its own form.
   Colour alone does not tell seven traps apart.
 
@@ -117,6 +120,7 @@ The eye finds at once what comes back, so `TILES` says how a tile varies by its 
   Fire changes at every tick, a condition at every second, a glow or a cloud at every fourth (`tiles.beat`).
 - The air is still but for one gust that crosses the room (`tiles.gust`).
   Grass and plants move only while it is on them, each by its temper in `tiles.LIFE`.
+- What moves of a big tile is a small model of its own, laid over the still one the same way (`flows`).
 - Stone never flickers: about one pixel in a hundred of a room changes at a tick, most of them fire.
 
 ## Making one

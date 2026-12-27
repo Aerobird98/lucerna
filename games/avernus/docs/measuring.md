@@ -85,6 +85,7 @@ It fights more than one enemy from a narrow place, if one is near, and lets thos
 
 Neither goes where a fire will be within twenty turns (`rules.pilot.fire`), such as onto the rest of a burning meadow.
 One on fire keeps off the grass, which it would set alight.
+Nor does either come too near a creature that lets the hero be, but Auto does where nothing else is left.
 
 The hero's curiosity is a number like a monster's (`rules.hero.curiosity`, 0 never does; a potion raises it).
 It says how readily the pilot tries what it does not know.

@@ -104,6 +104,9 @@ SIGNS = {
     189: [".#.#.#..", "..###...", "...#....", ".#####..", "#######.", ".#####..", "..###...", "........"],  # leadroot
     190: ["........", ".#####..", "#.###.#.", "##.#.##.", "#######.", "##...##.", "........", "........"],  # the controls: a controller
     191: ["...#....", "..##.#..", "####..#.", "####..#.", "####..#.", "..##.#..", "...#....", "........"],  # the sound: a speaker
+    # The signs of a big beast: what it clawed, and where it lies.
+    158: ["....#...", "..#.#.#.", "..#.#.#.", ".#.#.#..", ".#.#.#..", "#.#.#...", "..#.....", "........"],  # claws
+    159: ["........", "........", "#.....#.", "##...##.", ".#####..", "..###...", "........", "........"],  # bed
     # The accented letters of Hungarian. A letter the code page has a cell
     # for is drawn into that cell, so a text draws it as itself (the signs
     # the font kept there move away first: MOVED); the others go into

@@ -158,12 +158,23 @@ fun harms(map, actor, turns = 0) {
   return found;
 }
 
+// The ground of those that let the hero be while it keeps off (`calm` of
+// monsters.BREEDS), as lists of [x, y]: around where the hero saw each last.
+fun grounds(game) {
+  return for one in game->foes() {
+    if one.breed.calm != nil and one.target == nil and one.seenAt != nil { level.around(one.seenAt[0], one.seenAt[1], one.breed.calm) }
+  };
+}
+
 // The cost of walking for one that keeps out of harm, and out of where it
 // will be in so many `turns` (harms): the level's as the hero knows it, with
-// the cells of each harm closed, unless it stands in such already.
-fun wary(map, hero, turns = 0) {
-  var cost = map->knownWay(hero);
-  for what, cells in harms(map, hero, turns) {
+// the cells of each harm closed, unless it stands in such already. So is the
+// ground of each that lets it be (grounds), but not for one that `fights`.
+fun wary(game, hero, turns = 0, fights = false) {
+  var cost = game.level->knownWay(hero);
+  var closed = for _, cells in harms(game.level, hero, turns) { cells };
+  if not fights { closed ..= grounds(game); }
+  for cells in closed {
     var shut = level.priced(cost, cells, 0);
     if shut->get(hero.x, hero.y) == cost->get(hero.x, hero.y) { cost = shut; }
   }
@@ -176,11 +187,11 @@ fun wary(map, hero, turns = 0) {
 // of whoever the hero sees. Such a walk goes round them or not at all: the
 // step onto one, a blow at one, is the player's own. (One that plays for
 // the player, the autopilot, takes that step where it must.)
-// `fights`: the walk is at an enemy. Into the cell of one it sees goes a
-// blow, no step, whatever they stand in; whoever is in the way to the enemy
-// is struck as well. `turns`: as in wary.
+// `fights`: the walk is at an enemy, on the ground of one that is calm too.
+// Into the cell of one it sees goes a blow, no step, whatever they stand in;
+// whoever is in the way to the enemy is struck as well. `turns`: as in wary.
 fun heedful(game, hero, fights = false, turns = 0) {
-  var cost = wary(game.level, hero, turns)->copy();
+  var cost = wary(game, hero, turns, fights)->copy();
   cost->fill(0, cost, level.SHUNNED);
   for one in senses.visible(game) { cost->set(one.x, one.y, if fights { 1 } else { 0 }); }
   return cost;
@@ -381,7 +392,7 @@ fun trip(game, actor, key, how) {
     game->told(actor, "message.trap.alarm.%(how)");
     // They come for the hero who rang it; a monster's own misstep tells
     // them nothing.
-    game->rouse(actor, x, y, rules.monsters.howl, if hero { [x, y] } else { nil });
+    game->rouse(actor, x, y, rules.monsters.cry, if hero { [x, y] } else { nil });
   }
 }
 
@@ -754,8 +765,9 @@ fun sting(game, actor, gas) {
 // under.
 fun soak(game, actor) {
   var tile = game.level->tile(actor.x, actor.y);
-  if watery(tile) { wash(game, actor); }
-  if tile == level.DEEP and not actor->swims() and not actor->floats() and (stats.held(actor) or actor->under("confused") or actor->under("weighted")) {
+  if not watery(tile) or actor->floats() { return; }
+  wash(game, actor);
+  if tile == level.DEEP and not actor->swims() and (stats.held(actor) or actor->under("confused") or actor->under("weighted")) {
     actor->hurt(game, chance.within(game.dice, rules.terrain.drown), texts.line("killer.drowning"));
     game->told(actor, "message.water.drown");
     game->happen("drowns", actor);

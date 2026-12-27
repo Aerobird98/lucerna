@@ -33,6 +33,9 @@ import voxel;
 //           bars
 //   bears   what lies on it or lives in it only to be seen: the name of each,
 //           and on how many of eleven cells, where there is any
+//   flows   it runs over where it does not go on: what moves there, a model of
+//           its own that is laid over it as it lies
+//   hangs   it hangs over what is there, and changes nothing of that
 //   low     what it is, cut low or trodden down, when something is on it that
 //           it would hide or run into, or it burns; `shuts`: only for someone, as what the
 //           bars of a cage shut away is lost
@@ -41,10 +44,13 @@ import voxel;
 //           wades through water, and swims where it is deep
 //   sunk    how many voxels deeper than all other ground it lies itself
 //   grows   it bends in a gust, which crosses the level
-def WALLS = ["wall", "secretDoor", "torch"];
+def WALLS = ["wall", "secretDoor", "torch", "claws"];
 def HERB = [on = "sward", ways = 4, grows = true];
 def SHED = [on = "sward", ways = 8];
 def LOOSE = [ways = 8];
+// Pools in steps, from the lowest: the water of one goes on where another is no
+// lower, and else runs over its rim.
+def BASINS = ["basin", "midbasin", "topbasin"];
 def DEEP = 44;  // How far down the ground of a chasm is: so high is the rock beside it.
 def TILES = [
   floor = [ground = true, built = true, runs = 6, many = 4, ways = 8, bears = [chip = 1]], chip = [built = true, ways = 8], stairs = [ground = true],
@@ -52,12 +58,17 @@ def TILES = [
   // (A torch stands in a niche of a wall, a door hangs in a doorway, the bricks
   // fell from it, and a sill lies between floors of two styles: see edge.)
   niche = [built = true], torch = [kin = "wall"], doorway = [built = true], lowdoorway = [built = true], bricks = [built = true], sill = [built = true, kin = "sill"],
+  // (Of a big beast: what its claws did to a wall, the bed it lies in, a skull.)
+  claws = [built = true, kin = "wall"], lowclaws = [built = true], bed = [ground = true, runs = 6, many = 2, ways = 8, rises = -3], skull = [faces = "eye"],
   // (Rocks that stand free: a dripstone in the dark, a boulder where grass has
   // light, and one low enough to bear a torch.)
   dripstone = [bare = true, many = 12, apart = 1, ways = 8], boulder = [on = "sward", many = 9, apart = 1, ways = 8], torchstone = [kin = "torch", ways = 8, bears = [lowtorch = 11]],
   door = [kin = "wall", low = "lowdoor"], openDoor = [kin = "wall", low = "lowopenDoor"], locked = [kin = "wall", low = "lowlocked"], barricade = [faces = "way"],
   chasm = [ground = true, kin = "chasm", bears = [mist = 7], sunk = DEEP], cliff = [many = 4, sunk = DEEP], mist = [many = 3, ways = 4, sunk = 26], bridge = [kin = "chasm", on = "chasm", leads = true, ways = 8],
   water = [ground = true, many = 3, ways = 8, kin = "water", rises = -4, bears = [glint = 5]], deep = [ground = true, many = 3, ways = 8, kin = "water", rises = -8, bears = [weed = 9, glint = 6]], stones = [kin = "water", on = "deep", leads = true, many = 2, ways = 8],
+  basin = [ground = true, kin = "basin", joins = BASINS, many = 2, ways = 8, rises = -4, flows = "basinflow"], midbasin = [ground = true, kin = "basin", joins = BASINS[1:], many = 2, ways = 8, rises = 2, flows = "midbasinflow"], topbasin = [ground = true, kin = "basin", joins = BASINS[2:], many = 2, ways = 8, rises = 8, flows = "topbasinflow"],
+  basinflow = [many = 2, ways = 8], midbasinflow = [many = 2, ways = 8], topbasinflow = [many = 2, ways = 8],
+  glowworms = [hangs = true, many = 4, ways = 8],
   // (The shallows of these, laid over them: beside.nox.)
   shore = [many = 3, ways = 8], shorecorner = [many = 3, ways = 8], shelf = [many = 3, ways = 8], shelfcorner = [many = 3, ways = 8],
   puddle = [on = "floor", kin = "puddle", joins = ["puddle", "water", "deep", "stones"], ways = 8, bears = [drop = 3]], drop = [ways = 8],
@@ -75,7 +86,9 @@ def TILES = [
   floatpods = LOOSE, puffpods = LOOSE, glowpods = LOOSE, sleeppods = LOOSE
 ];
 // Who is too broad to stand on a seat or in a barrel.
-def BROAD = ["jackal", "troll", "marshtroll", "acidmound", "eel", "electriceel"];
+def BROAD = ["jackal", "troll", "marshtroll", "bear", "acidmound", "eel", "electriceel"];
+// The moves some have poses of their own for as they make them, and who.
+def ACTS = [roar = ["bear"]];
 // Who lives in deep water: it is made as it shows there. All others swim, and
 // so much of them is out of it.
 def DEEPLINGS = ["eel", "electriceel", "piranha", "fish"];
@@ -88,7 +101,7 @@ def HAND = 8;  // How high anything else flies.
 // middle of its cell, how high, and how high it is at its highest.
 def HEADS = [
   hero = [0, 21, 25], rat = [4, 4, 13], jackal = [11, 20, 26], bat = [0, 18, 25], goblin = [3, 15, 18], shaman = [3, 15, 22], fireeater = [3, 15, 18], mage = [2, 16, 20], archer = [3, 15, 18], thief = [2, 16, 20],
-  gnoll = [8, 20, 25], gnollquack = [8, 20, 24], troll = [0, 19, 23], marshtroll = [0, 19, 23], fireelemental = [-2, 25, 30], acidmound = [-1, 4, 8], eel = [3, 20, 24], electriceel = [3, 20, 25], piranha = [1, 13, 19], fish = [0, 5, 6],
+  gnoll = [8, 20, 25], gnollquack = [8, 20, 24], troll = [0, 19, 23], marshtroll = [0, 19, 23], bear = [9, 15, 23], fireelemental = [-2, 25, 30], acidmound = [-1, 4, 8], eel = [3, 20, 24], electriceel = [3, 20, 25], piranha = [1, 13, 19], fish = [0, 5, 6],
   bloat = [-1, 17, 21], giddy = [-1, 17, 20], marsh = [-1, 17, 25], spore = [-2, 22, 25], smokeshade = [-1, 23, 30], shade = [-1, 23, 30],
   "bat-down" = [2, 3, 10]
 ];
@@ -188,18 +201,20 @@ fun lay(name, many, turns, x, y) {
 fun home(key, style) { return if about(key).built { "%(style or "halls")/%(key)" } else { key }; }
 // What the models of a tile are named on a cell: what runs on, by its kind there.
 fun named(key, x, y, style) { return "tiles/%(home(key, style))%(if about(key).runs == nil { "" } else { hue(x, y, about(key).runs) })"; }
-// How many bays there are for the walls of a style: each is two cells long and
-// another thing, built into a wall.
-def BAYS = [crypt = 4];
+// The bays in the walls of a style: how `many` there are, each two cells long
+// and another thing, how many places on the next one is, and whether there are
+// `columns` between.
+def BAYS = [crypt = [many = 4, every = 3, columns = true], cave = [many = 3, every = 7]];
 // The half of a bay that a wall of this `style` shows at a `side` toward the
-// eye, nil for one that has none: every third holds a thing, and the others a
-// column. The two walls of a room are one row, which turns at its corner, and
-// there all come by before one comes again.
+// eye, nil for a wall and no more. The two walls of a room are one row, which
+// turns at its corner, and there all come by before one comes again.
 fun bay(style, side, x, y) {
-  if BAYS[style] == nil { return nil; }
-  var place = (x \ 2 - y \ 2) % (3 * BAYS[style]);
+  var its = BAYS[style];
+  if its == nil { return nil; }
+  var place = (x \ 2 - y \ 2) % (its.every * its.many);
+  if place % its.every != 0 and not its.columns { return nil; }
   var half = if (if side == 0 { y } else { x }) % 2 == side { 1 } else { 2 };
-  return [model("tiles/%(style)/bay%(if place % 3 == 0 { place \ 3 + 1 } else { 0 })-%(half)"), side];
+  return [model("tiles/%(style)/bay%(if place % its.every == 0 { place \ its.every + 1 } else { 0 })-%(half)"), side];
 }
 
 // How a tile lies on a cell, by its key; `trap` is the kind of the trap found
@@ -254,7 +269,8 @@ fun sided(kind, open, x, y, style = nil) {
 }
 
 // Someone by how it looks (looksOf), and what it does: "idle", "move",
-// "strike", "asleep" or "fall" as it dies; the hero can "shoot" too.
+// "strike", "asleep" or "fall" as it dies, or a move of its ACTS; the hero can
+// "shoot" too.
 fun figure(key, what) { return model("creatures/%(key)-%(what)"); }
 // What the hero wears, holds or has on its back, by its key, laid over its
 // figure as it does `what`.
@@ -341,4 +357,4 @@ fun skin(key) { return key in SKIN; }
 // A gas is as many clouds as there is of it.
 fun gas(key, volume) { return model("air/%(key)%(if volume <= 3 { 1 } else if volume <= 6 { 2 } else { 3 })"); }
 
-return [BAYS = BAYS, bay = bay, SIDES = SIDES, sideOf = sideOf, turned = turned, toward = toward, about = about, kin = kin, chance = chance, tile = tile, edge = edge, cliff = cliff, sunk = sunk, bears = bears, sided = sided, figure = figure, fire = fire, blaze = blaze, blood = blood, spray = spray, rise = rise, size = size, low = low, gas = gas, kind = kind, flight = flight, lies = lies, air = air, top = top, worn = worn, wears = wears, skin = skin, has = has, looksOf = looksOf, gear = gear, swims = swims, DEEPLINGS = DEEPLINGS, NECK = NECK];
+return [ACTS = ACTS, WALLS = WALLS, BAYS = BAYS, bay = bay, SIDES = SIDES, sideOf = sideOf, turned = turned, toward = toward, about = about, kin = kin, chance = chance, tile = tile, edge = edge, cliff = cliff, sunk = sunk, bears = bears, sided = sided, figure = figure, fire = fire, blaze = blaze, blood = blood, spray = spray, rise = rise, size = size, low = low, gas = gas, kind = kind, flight = flight, lies = lies, air = air, top = top, worn = worn, wears = wears, skin = skin, has = has, looksOf = looksOf, gear = gear, swims = swims, DEEPLINGS = DEEPLINGS, NECK = NECK];

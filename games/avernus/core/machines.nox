@@ -15,13 +15,16 @@ import core.rules;
 
 // - A site is a "room", the "corridor"s (all of them, as one site), or a
 //   "nook": what lies behind a door that is the only way in (a chokepoint,
-//   see rl.chokes), of a size the blueprint gives. The hero's start and
-//   the stairs are never in a nook.
+//   see rl.chokes). It has a `size` the blueprint gives, [fewest, most]
+//   cells. The hero's start and the stairs are never in a nook.
 // - A feature is a tile, a pack of monsters or an item, and where in the
 //   site it goes (PLACES): "any" free cell, the one "far"thest from the
-//   hero's start, a "patch" or a "trail" of cells, or a "wall" that faces
-//   the site, or a "corner" of it. A tile that shines lights the site, and a
-//   chest with a trap (`rigged`, the chance of one).
+//   hero's start, a "patch" or a "trail" of cells, a "wall" that faces the
+//   site or the "face" of one, a "corner" of it, or its "open". A pack with
+//   none lies anywhere on it. A tile that shines lights the site, and a chest
+//   may have a trap (`rigged`, the chance of one). One with `before` is not on
+//   the site but on the last so many steps of the way there: a sign of what is
+//   to come.
 // - A blueprint may belong to a style of architect.STYLES, or be likelier
 //   in one: its `styles` has the chance that a site is taken for it, by
 //   the style the site is built in, and none where that is left out. One
@@ -29,7 +32,9 @@ import core.rules;
 //   a mood (see architect.suits).
 // - A blueprint that claims its site keeps it to itself: no other one
 //   that claims is built over it. What a level has is in its machines
-//   list, and the cells claimed are in its claimed field.
+//   list, and the cells claimed are in its claimed field. One that is `away`
+//   is not where the hero starts, and one `aside` not on the way from there
+//   to the stairs.
 // - A blueprint may put another tile in place of a nook's door (gate): a
 //   locked door makes it a vault, a secret door a hiding place.
 // - A vault holds a few things on altars, known at sight and never
@@ -91,14 +96,37 @@ def BLUEPRINTS = [
       [tile = level.BARREL, where = "corner", count = 2],
       [tile = level.TORCH, where = "wall"],
       // Last, so that no goblin stands where a chest comes.
-      [pack = true, breed = "goblin", size = [2, 3], where = "any"]
+      [pack = true, breed = "goblin", size = [2, 3]]
     ]
   ],
-  // A pack asleep in a cave, on something worth the fight.
+  // The den of the big beast of a cave, which sleeps before what is there to
+  // have.
+  [
+    name = "bear's den", styles = [cave = 1], depth = [monsters.BREEDS.bear.depth, 99], site = "room", size = [30, 120], away = true, aside = true, claims = true,
+    count = fun(map, sites) { return 0.5; },
+    features = [
+      [mark = "claws", where = "face", before = 12],
+      [mark = "claws", where = "face"],
+      [tile = level.STATUE, mark = "skull", where = "open"],
+      [mark = "bones", where = "spread", count = 4],
+      [mark = "bed", where = "spread", count = 2],
+      [item = true, where = "far", count = 2],
+      [pack = true, breed = "bear", asleep = true, mark = "bed", where = "far", count = 9]
+    ]
+  ],
+  // A chamber of a cave full of bats, asleep: one goes through quietly, if
+  // the barrels there can wait.
+  [
+    name = "bat colony", styles = [cave = 1], depth = [3, 99], site = "room", size = [30, 120], away = true, claims = true,
+    count = fun(map, sites) { return 0.5; },
+    features = [[tile = level.BARREL, where = "corner", count = 2], [item = true, where = "far"], [pack = true, breed = "bat", size = [5, 7], asleep = true]]
+  ],
+  // A pack asleep in a cave, on something worth the fight: as many as the cave
+  // is large. A den and a colony are of their number.
   [
     name = "nest", styles = [cave = 1], site = "room", away = true, claims = true,
-    count = fun(map, sites) { return 1.5 + map.depth / 4; },
-    features = [[pack = true, asleep = true, where = "any"], [item = true, where = "far"], [mark = "bones", where = "spread", count = 3]]
+    count = fun(map, sites) { return sites * (4 + map.depth) / 140 - #(for one in map.machines { if one.name in ["bear's den", "bat colony"] { one } }); },
+    features = [[pack = true, asleep = true], [item = true, where = "far"], [mark = "bones", where = "spread", count = 3]]
   ],
   // A thing on an altar where the floor has cracked: whoever takes it goes
   // down with the floor.
@@ -151,10 +179,10 @@ def HOLDERS = [
   ],
   [
     name = "guarded key", holds = "key", site = "nook", size = [9, 45], claims = true,
-    features = [[pack = true, asleep = true, where = "any"], [key = true, where = "far"]]
+    features = [[pack = true, asleep = true], [key = true, where = "far"]]
   ],
   // A monster has it, away from where the hero starts.
-  [name = "keeper", holds = "key", site = "room", away = true, features = [[pack = true, keeper = true, where = "any"]]],
+  [name = "keeper", holds = "key", site = "room", away = true, features = [[pack = true, keeper = true]]],
   // On an altar at a dead end that lets out poison gas,
   [
     name = "gas trap", holds = "key", site = "nook", size = [9, 45], claims = true, trap = [kind = "gas", gas = "caustic", volume = 120],
@@ -184,6 +212,35 @@ def HOLDERS = [
   [name = "offering", holds = "incineration", site = "room", features = [[key = true, tile = level.ALTAR, where = "any"]]]
 ];
 
+// The cells of a site that suit `what` (architect.nook), so many of them.
+fun nooks(what) {
+  return fun(plan, site, feature) {
+    var free = for cell in site.cells { if architect.nook(plan.map, cell[0], cell[1], what) { cell } };
+    plan.dice->shuffle(free);
+    return free[:math.min(#free, feature.count or 1)];
+  };
+}
+
+// A wall cell on one of these `sides` of a cell of the site: its light shines
+// from there, so it lights the room and not what is behind the wall. It may
+// have to look on open ground at that side `alone`.
+fun walls(sides, alone = false) {
+  return fun(plan, site, feature) {
+    var open = fun(x, y) { return not level.solid(plan.map->tile(x, y)); };
+    var spots = [];
+    for cell in site.cells {
+      if not open(cell[0], cell[1]) { continue; }
+      for step in sides {
+        var x = cell[0] + step[0];
+        var y = cell[1] + step[1];
+        if plan.map->tile(x, y) != level.WALL or plan.map->mark(x, y) != nil or (alone and #(for side in level.SIDES { if open(x + side[0], y + side[1]) { side } }) > 1) { continue; }
+        spots->push([x, y, cell[0], cell[1]]);
+      }
+    }
+    return if #spots == 0 { [] } else { [plan.dice->pick(spots)] };
+  };
+}
+
 // Where a feature goes: each gives a list of [x, y, lx, ly], the cell and
 // where its light shines from.
 def PLACES = [
@@ -195,19 +252,14 @@ def PLACES = [
     return for cell in site.cells { if plan.map->tile(cell[0], cell[1]) == level.FLOOR { cell } };
   },
   far = fun(plan, site, feature) {
-    var best = nil;
-    for cell in site.cells {
-      if plan.map->tile(cell[0], cell[1]) != level.FLOOR { continue; }
-      if best == nil or plan.away->get(cell[0], cell[1]) > plan.away->get(best[0], best[1]) { best = cell; }
-    }
-    return if best == nil { [] } else { [best] };
-  },
-  // A corner of the site: two walls behind, floor before (architect.nook).
-  corner = fun(plan, site, feature) {
-    var free = for cell in site.cells { if architect.nook(plan.map, cell[0], cell[1], [corner = true, claimed = true]) { cell } };
-    plan.dice->shuffle(free);
+    var free = for cell in site.cells { if plan.map->tile(cell[0], cell[1]) == level.FLOOR { cell } };
+    free->sort(fun(one, other) { return plan.away->get(one[0], one[1]) > plan.away->get(other[0], other[1]); });
     return free[:math.min(#free, feature.count or 1)];
   },
+  // Two walls behind, floor before.
+  corner = nooks([corner = true, claimed = true]),
+  // Floor all around, so that it is in no one's only way.
+  open = nooks([claimed = true]),
   // A few cells apart from the way in, in the open where there is some.
   spread = fun(plan, site, feature) {
     var map = plan.map;
@@ -258,32 +310,23 @@ def PLACES = [
     }
     return spots;
   },
-  // A wall cell beside a cell of the site: its light shines from the
-  // floor in front of it, so it lights the room and not what is behind
-  // the wall.
-  wall = fun(plan, site, feature) {
-    var spots = [];
-    for cell in site.cells {
-      if level.solid(plan.map->tile(cell[0], cell[1])) { continue; }
-      for step in level.SIDES {
-        var x = cell[0] + step[0];
-        var y = cell[1] + step[1];
-        if plan.map->tile(x, y) == level.WALL { spots->push([x, y, cell[0], cell[1]]); }
-      }
-    }
-    return if #spots == 0 { [] } else { [plan.dice->pick(spots)] };
-  }
+  wall = walls(level.SIDES),
+  // One that looks on open ground at one side alone, and that is its east or
+  // its south: of those every view shows the face.
+  face = walls([[-1, 0], [0, -1]], true)
 ];
 
 // The sites of a kind on the level: each is [cells, style, gate], the gate
 // only for a nook, and no style for the corridors, which are everywhere.
 fun rooms(plan) {
-  var found = [];
-  for room in plan.map.rooms {
-    var cells = plan.map->floorOf(room);
-    found->push([cells = cells, style = room.style, start = level.inside(room, plan.map.start[0], plan.map.start[1])]);
-  }
-  return found;
+  var map = plan.map;
+  var way = rl.path(map.cost, map.start[0], map.start[1], map.stairs[0], map.stairs[1]);
+  return for room in map.rooms {
+    [
+      cells = map->floorOf(room), style = room.style, start = level.inside(room, map.start[0], map.start[1]),
+      passed = #(for at in way { if level.inside(room, at[0], at[1]) { at } }) > 0
+    ]
+  };
 }
 
 fun corridors(plan) {
@@ -320,14 +363,6 @@ fun deadEnds(map) {
   return found;
 }
 
-// Those of the size a blueprint asks for, but where a machine has another
-// gate in place of the door.
-fun nooks(plan, blueprint) {
-  return for site in plan.deadEnds {
-    if #site.cells >= blueprint.size[0] and #site.cells <= blueprint.size[1] and door(plan.map, site.gate[0], site.gate[1]) { site }
-  };
-}
-
 fun claimed(plan, site) {
   for cell in site.cells {
     if plan.map.claimed->get(cell[0], cell[1]) != 0 { return true; }
@@ -340,8 +375,10 @@ fun sitesOf(plan, blueprint) {
   var sites = match blueprint.site {
     "room" { rooms(plan) }
     "corridor" { corridors(plan) }
-    "nook" { nooks(plan, blueprint) }
+    // (Not where a machine has another gate in place of the door.)
+    "nook" { for site in plan.deadEnds { if door(plan.map, site.gate[0], site.gate[1]) { site } } }
   } else { [] };
+  if blueprint.size != nil { sites = for site in sites { if #site.cells >= blueprint.size[0] and #site.cells <= blueprint.size[1] { site } }; }
   if blueprint.styles != nil { sites = for site in sites { if plan.dice->chance(blueprint.styles[site.style] or 0) { site } }; }
   return plan.dice->shuffle(sites);
 }
@@ -351,7 +388,7 @@ fun suits(map, blueprint) { return architect.suits(blueprint, map.depth, map.dep
 // and whether it may be built on a site.
 fun free(plan, blueprint, site) {
   if blueprint.claims and claimed(plan, site) { return false; }
-  return not (blueprint.away == true and site.start == true);
+  return not (blueprint.away == true and site.start == true) and not (blueprint.aside == true and site.passed == true);
 }
 
 // Puts a feature on a site; false if it could not, for one that matters
@@ -361,7 +398,9 @@ fun place(plan, site, feature, machine) {
   var game = plan.game;
   if feature.pack != nil {
     var breed = if feature.breed != nil { monsters.BREEDS[feature.breed] } else { monsters.BREEDS[plan.dice->weighted(monsters.kinds(map.depth, map.mood, site.style))] };
-    var pack = monsters.spawn(game, breed, site.cells, feature.asleep == true, feature.size);
+    var cells = if feature.where == nil { site.cells } else { PLACES[feature.where](plan, site, feature) };
+    var pack = monsters.spawn(game, breed, cells, feature.asleep == true, feature.size);
+    for one in pack { if feature.mark != nil { map.marks[map->index(one.x, one.y)] = feature.mark; } }
     if feature.keeper {
       if #pack == 0 { return false; }
       var held = items.Item(plan.holding);
@@ -373,7 +412,8 @@ fun place(plan, site, feature, machine) {
   // A tile comes only where no creature of a machine built before stands.
   var spots = for spot in PLACES[feature.where](plan, site, feature) { if feature.tile == nil or game->actorAt(spot[0], spot[1]) == nil { spot } };
   for spot in spots {
-    if feature.mark != nil { map.marks[spot[1] * map.width + spot[0]] = feature.mark; }
+    if feature.mark != nil { map.marks[map->index(spot[0], spot[1])] = feature.mark; }
+    if feature.before != nil { map.signs->push(spot[:2]); }
     if feature.tile != nil {
       map->setTile(spot[0], spot[1], feature.tile);
       // A trap in it, of those that need no floor to open.
@@ -381,10 +421,8 @@ fun place(plan, site, feature, machine) {
         var kinds = for key, trap in terrain.TRAPS { if not trap.falls and (trap.depth == nil or map.depth >= trap.depth) { key } };
         map.traps[map->index(spot[0], spot[1])] = plan.dice->pick(kinds);
       }
-      if level.TILES[feature.tile].light != nil {
-        var from = if #spot == 4 { [spot[2], spot[3]] } else { spot };
-        map->shine(from[0], from[1], feature.tile);
-      }
+      var from = if #spot == 4 { [spot[2], spot[3]] } else { spot };
+      map->shine(from[0], from[1], level.TILES[feature.tile]);
     }
     if feature.item == nil and feature.key == nil { continue; }
     var item = if feature.key != nil {
@@ -409,6 +447,15 @@ fun place(plan, site, feature, machine) {
   return feature.key == nil or #spots > 0;
 }
 
+// The last so many steps of the way to a site from where the hero starts.
+fun approach(plan, site, steps) {
+  var map = plan.map;
+  var near = site.cells[0];
+  for cell in site.cells { if plan.away->get(cell[0], cell[1]) < plan.away->get(near[0], near[1]) { near = cell; } }
+  var way = rl.path(map.cost, map.start[0], map.start[1], near[0], near[1]);
+  return [cells = way[math.max(0, #way - 1 - steps):-1], style = site.style];
+}
+
 // Builds a blueprint on a site: false if a feature that matters found no
 // place.
 fun construct(plan, blueprint, site) {
@@ -429,7 +476,7 @@ fun construct(plan, blueprint, site) {
   if blueprint.gate != nil { map->setTile(site.gate[0], site.gate[1], blueprint.gate); }
   var whole = true;
   for feature in blueprint.features {
-    if not place(plan, site, feature, machine) { whole = false; }
+    if not place(plan, if feature.before == nil { site } else { approach(plan, site, feature.before) }, feature, machine) { whole = false; }
   }
   return whole;
 }

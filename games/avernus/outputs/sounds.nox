@@ -11,7 +11,7 @@ import core.rules;
 // name (see `hear`), and for a move that is made (`makes`), by the move's.
 // So another sound for a thing is another line, and a thing with no line
 // is silent. What is of someone the hero does not know of (percept.nox)
-// is not heard,
+// is not heard, but for a cry, as the log has it ("You hear a howl.").
 def SOUNDS = [
   explode = ["explode", 0.9], death = ["death", 0.8], win = ["win", 0.8],
   zap = ["zap", 0.7], learns = ["learn", 0.7], deed = ["deed", 0.7], life = ["life", 0.7],
@@ -20,13 +20,11 @@ def SOUNDS = [
   pickup = ["pickup", 0.6], found = ["found", 0.6], stairs = ["stairs", 0.6],
   unlock = ["unlock", 0.55], trap = ["trap", 0.55],
   smash = ["break", 0.5], shatter = ["shatter", 0.5], shoot = ["shoot", 0.5], read = ["read", 0.5],
-  pod = ["pod", 0.5], notices = ["notice", 0.5], howl = ["howl", 0.5],
+  pod = ["pod", 0.5], notices = ["notice", 0.5], howl = ["howl", 0.5], roar = ["roar", 0.65],
   throw = ["throw", 0.45], fire = ["fire", 0.45], drink = ["drink", 0.45],
   miss = ["miss", 0.4], eat = ["eat", 0.4], splashes = ["splash", 0.35],
   door = ["door", 0.3]  // Heard most of all.
 ];
-// but for these, as the log has it ("You hear a howl.").
-def AFAR = ["howl"];
 
 // What is heard again and again, by the group of LOUD it is as loud as:
 // the loops of a place and the tunes.
@@ -136,7 +134,7 @@ fun surround(world, tune) {
 fun heard(name, about) {
   var what = if name == "makes" { about.move } else { name };
   var one = SOUNDS[what];
-  if one == nil or (about.unknown and not (what in AFAR)) { return nil; }
+  if one == nil or (about.unknown and not about.cry) { return nil; }
   var size = if about.who == nil or about.who.kind == "hero" { 1 } else { within(SIZES, about.who.maxHp) };
   return [one[0], one[1] * loud.sounds / 100, pitch * size];
 }

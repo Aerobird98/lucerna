@@ -41,7 +41,7 @@ def FAMILIAR = rules.combat.familiar;       // Turns of use until a weapon or ar
 def THROW_RANGE = rules.combat.throwRange;  // How far, in steps, an item flies,
 def FLIGHT = rules.pace.flight;             // and how many seconds each step takes.
 def STEP_TIME = rules.pace.step;            // Seconds between two steps of the autopilot.
-def VERSION = "0.233.0";                    // A game saved by another version is not
+def VERSION = "0.235.0";                    // A game saved by another version is not
 // played again: the same actions may not do the
 // same there.
 def SAVE_EVERY = rules.pace.saveEvery;  // Actions between two saves, besides on quitting.
@@ -106,7 +106,7 @@ def FAR = 1000;
 
 // How an actor goes, a name that all share for whom a step costs the same
 // (Level.costOf): one way worked out serves them all.
-fun gait(actor) { return "%(actor->way()) %(actor.breed.barred) %(actor.breed.deep)"; }
+fun gait(map, actor) { return "%(actor->way()) %(actor.breed.barred) %(actor.breed.deep) %(if map->stays(actor) { actor.breed.key } else { nil })"; }
 
 // What every game does itself with what happens in it, in this order:
 // the count of it is kept, a wound leaves its blood, and the deeds look
@@ -1322,7 +1322,7 @@ class Game {
   // they get.
   fun toHero(self, actor) {
     var from = for hero in self.heroes { if hero->alive() { [hero.x, hero.y] } };
-    return self.ways->get("to %(gait(actor))", "%(from),%(self.level.version)", fun() {
+    return self.ways->get("to %(gait(self.level, actor))", "%(from),%(self.level.version)", fun() {
       var cost = self.level->costAfter(actor);
       for at in from { if cost->get(at[0], at[1]) > 0 { return rl.dijkstra(cost, from); } }
       var ways = rl.dijkstra(cost, rl.dijkstra(self.level.flown, from)->times(FAR));
@@ -1374,14 +1374,14 @@ class Game {
   // Brogue's safety map: the way to the hero times -1.2, scanned again.
   fun safety(self, actor) {
     var toHero = self->toHero(actor);
-    return self.ways->get("from %(gait(actor))", toHero, fun() { return tactics.safety(self.level->costOf(actor), toHero); });
+    return self.ways->get("from %(gait(self.level, actor))", toHero, fun() { return tactics.safety(self.level->costOf(actor), toHero); });
   }
 
   // The way to the goal of a pack from everywhere, for one of it, made
   // again only when the pack has another goal or the cost of walking
   // changes.
   fun waypoint(self, leader, actor) {
-    return self.ways->get(leader, "%(gait(actor)) %(leader.goal) %(self.level.walking)", fun() { return rl.dijkstra(self.level->costOf(actor), [leader.goal]); });
+    return self.ways->get(leader, "%(gait(self.level, actor)) %(leader.goal) %(self.level.walking)", fun() { return rl.dijkstra(self.level->costOf(actor), [leader.goal]); });
   }
 
   // A message about a blow, if the hero is in it or sees it; one the hero
@@ -1455,7 +1455,7 @@ class Game {
   }
 
   // After every turn: the dead are gone, monsters coming into sight are
-  // news, and so is the end of the hero.
+  // news, and so are the signs of one that is near and the end of the hero.
   fun watch(self) {
     self.monsters = for monster in self.monsters { if monster->alive() { monster } };
     var news = [=];  // What came into sight, counted by its kind.
@@ -1469,11 +1469,22 @@ class Game {
       }
       // (A neutral one is news only once, however often it comes and goes.)
       monster.noticed = seen or (monster.noticed and monster.breed.neutral == true);
+      if seen {
+        monster.seenAt = [monster.x, monster.y];
+      } else if monster.seenAt != nil and self.seen->get(monster.seenAt[0], monster.seenAt[1]) == 1 {
+        monster.seenAt = nil;
+      }
     }
     // (And no reason to stop.)
     for _, seen in news {
       self->put(if seen.count == 1 { texts.line("message.see.one", [kind = texts.a(seen.kind)]) } else { texts.line("message.see.many", [count = seen.count, kinds = texts.many(seen.kind)]) });
       if not seen.neutral { self->disturb(); }
+    }
+    var signs = self.level.signs;
+    self.level.signs = for at in signs { if self.seen->get(at[0], at[1]) == 0 { at } };
+    for at in signs {
+      var mark = self.level->mark(at[0], at[1]);  // (It may have burned meanwhile.)
+      if self.seen->get(at[0], at[1]) == 1 and mark != nil { self->say("decor.%(mark.key).sign"); }
     }
     if not self.hero->alive() and not self.over {
       self.over = true;

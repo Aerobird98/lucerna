@@ -1,12 +1,13 @@
 ---
 name: voxel-stone-art
-description: How the voxel floors, walls, dripstones and boulders of Avernus are made. Use when making or changing a floor, wall, doorway, niche, low wall, dripstone or boulder, or a whole style (halls, crypt, cave, ruin) of the voxel view.
+description: How the voxel floors and walls of Avernus are made. Use when making or changing a floor, wall, doorway, niche or low wall, or a whole style (halls, crypt, cave, ruin) of the voxel view.
 ---
 
 # Voxel stone
 
 Floors and walls are most of what one sees, and they tell in what part of a level one is.
 Read [the tiles' rules](../voxel-tile-art/SKILL.md) first.
+What grew in a cave or lies about in it has [rules of its own](../voxel-cave-art/SKILL.md).
 They are in `stone.py`, once for every style a part of a level is built in (`architect.STYLES`).
 
 ## A style is a way to work stone
@@ -83,7 +84,8 @@ So the wall of a crypt is calm, and few things are built into it, each of them a
 - A bay is two tiles wide and holds one thing, in two or three masses.
 - They are of the wall's own stone, and of bone.
   The flame of a candle is the one accent: green and violet light were too much.
-- Along a wall every third place is a bay, and a column stands in the others (`forms.bay`).
+- Along a wall of a crypt every third place is a bay, and a column stands in the others (`forms.bay`).
+  In a cave it is every seventh, with bare rock between.
   The two walls of a room are one row, and there all come by before one comes again.
 - What has a tile of its own is never in a wall, such as an altar, a door, a statue or a chair.
   Who sees it there wants to use it.
@@ -92,37 +94,6 @@ So the wall of a crypt is calm, and few things are built into it, each of them a
 - One sees it aslant: what stands upright and a clear outline tell it, and what lies across does not.
 - Pale on dark is seen, and grey on grey is not: a chapel is dark, with a pale rim.
 - Every opening is barred, shut or full, or it looks like a way out.
-
-## Dripstones and boulders
-
-A rock with ground on three sides in a cave is a dripstone (`stone.GROWN`), or a boulder by the grass, which wants light (`stone.BOULDERS`).
-The level says so (`architect.weather`).
-Nothing green is under a dripstone, or at its foot.
-
-The shape of a dripstone tells how the drops came, [computed](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC12557760/) and [seen](https://nckri.org/caves/formations):
-
-| Drops | Shape |
-| --- | --- |
-| seldom | a candle, as wide all the way down |
-| often | a cone, steeper toward the floor |
-| in many places at once | a dome |
-| from high up, now more and now fewer | a pile of plates, the widest at the bottom |
-| over a small round | a flat top, half as wide as its foot, for a torch |
-
-- It is laid of growths as the rock is of beds, 3 to 8 voxels thick, none quite round or in the middle.
-- Its tip is rounded in steps of two voxels: in steps of one it is a heap of crumbs.
-- It has the brown of the rock, paler toward the tip, where the stone is youngest.
-  Pale all over it was salt, and brown all over it was lost before the floor.
-- Up to four stand on a cell, the tallest as high as a statue, and slim.
-- The floor runs on under it: a mat would be a plinth.
-
-A boulder is two blocks of the walls' rock, a broad one and a higher one:
-
-- Each has two or three beds, the last of them shorter at one end, and corners broken off in steps of two voxels.
-- It is broader than high: a slim one with a green top is a tree.
-- What is level is light and the sides are dark, or it is lost in the turf.
-- Moss lies on each block in one patch, and hangs over the brink.
-  On every ledge it was a striped cake, and over a whole side a bush.
 
 ## Age
 

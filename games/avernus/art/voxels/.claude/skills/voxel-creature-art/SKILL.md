@@ -38,11 +38,9 @@ A model seen elsewhere may be measured for its proportions, but it is never copi
   A second family may come as growth, rags or bone, in small patches.
 - Every top face is graded, lighter toward the front.
   A flat dark top and a big pale slab on the back both look wrong.
-- No light, shadow or outline is painted.
-  The engine lights the upper edges of what stands on the ground and lays a film of shade around it.
+- No light, shadow or outline is painted: the engine adds them.
 - The far leg is darker than the near one, so the two read apart.
-- A creature has a hue or a lightness that no floor has.
-  A grey gnoll was lost on stone, and a green hood in grass.
+- A creature has a hue or a lightness that no floor has: a grey gnoll was lost on stone.
 
 ## Form
 
@@ -60,8 +58,7 @@ A model seen elsewhere may be measured for its proportions, but it is never copi
 - A part joins the body at a whole voxel of a face, never at a cut corner.
 - A small detailed part, such as a head, lies along the grid.
   On a slant its thin parts break up and flicker from frame to frame.
-- An open mouth reads from above only when the lower jaw is dark inside.
-- Thin upright sticks on a head read as antennas.
+- An open mouth reads from above only when it opens both ways and is dark inside.
 - An elemental is its element with a few dark hard parts that give it edges.
 - A body with no limbs is a stack of cut slices whose middle follows a wave.
 
@@ -72,9 +69,8 @@ The difference must show from above and on the back, which is what the camera se
 
 ## Motion
 
-- A pose is a short tuple of numbers: lift, lean, the drop of the head, each foot, each hand.
+- A pose is a short tuple of numbers, told from the trunk outward: lift, lean, the drop of the head, each foot, each hand.
   A table of poses makes the frames of one figure.
-  It is told from the trunk outward, the thin ends last.
 - Every creature has an idle, a walk and a strike, by its line in `breeds.py`.
 - The idle breathes: the body lifts, the head dips, a hand or a tail sways.
   Its numbers change by one voxel at most, and `kit.standing` lets each follow the one before it.
@@ -94,6 +90,8 @@ The difference must show from above and on the back, which is what the camera se
 - A creature that dies tips over in whole voxels and ends in a clean quarter turn.
   One with no legs spreads out flat (`MELTS`).
 - A sleeper lies folded, a step darker, and breathes by one voxel.
+  A big beast has a figure of its own for it, curled up with the head on a paw.
+- A move with poses of its own, such as a roar, is a set in the breed's line, named in `ACTS` of `outputs/forms.nox`.
 
 ## Conditions and gear
 
@@ -113,14 +111,12 @@ The difference must show from above and on the back, which is what the camera se
 - A small fish is seen from above, so its outline there tells it, with a light along the back.
 - A school is one figure: its fish keep side by side and turn together, each at its own distance and beat.
   A second school in the next cell then reads as more of the same one.
-- A jaw that is seen from above opens both ways, or only the snout is seen to move.
 - A school that dies drifts apart, belly up and pale.
 
 ## Blows
 
 - Blood is thrown one way: a long pool, strings of unequal length, and drops that get smaller the farther out they are.
-  A round stain with a highlight reads as a heart.
-- A small cross at a wound reads as a medical sign, so what flies off is drops and strings.
+  A round stain with a highlight reads as a heart, and a small cross as a medical sign.
 - The sprays of a breed are in `effects.SPRAYS`, by what it is made of.
 
 ## Making one
@@ -138,7 +134,5 @@ Every frame holds to three things:
 - it is one piece, joined face to face (`kit.loose` lists what is not, and `kit.trim` drops crumbs);
 - it is inside the cell;
 - its colours are of the families.
-
-A real part that floats is mended at its root and not dropped.
 
 A lesson that holds for more than one model is written here, and applied to the older models too.

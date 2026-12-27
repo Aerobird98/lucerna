@@ -4,6 +4,21 @@ What changed in Avernus in each version of Lucerna, newest first.
 The game has the engine's version ([CONTRIBUTING.md](../../CONTRIBUTING.md#version-numbers)).
 What changed up to 0.199.0 is in [Lucerna's changelog](../../CHANGELOG.md).
 
+## 0.235.0 (2026-12-27)
+
+- A bear lives in some caves from depth 4 on, asleep in its den before what there is to find there.
+- It lets everyone be who neither wakes it nor comes too near, and it does not leave its cave.
+- With nothing to do it goes back to its den and sleeps.
+- A walk to a cell and exploring keep far enough off it, and the last steps there are the player's own.
+- Its roar takes the heart to strike from all who are near, for a few turns; the hero can learn it as any move.
+- Signs tell of it on the way to its den, and the log names them: claw marks in a wall, bones, a skull on a rock.
+- A colony of bats sleeps in a chamber of some caves: one gets through quietly, but a barrel broken there wakes them all.
+- Bears and bats sleep soundly: a noise wakes them only from close by.
+- As many packs sleep in a cave as it has room for, dens and colonies among them, where a small one had as many as a hollow level.
+- Two rooms drawn by hand are new in a cave: pools that lie in steps behind rims of stone, and a lake under threads of glow-worms, which light it.
+- In voxels the walls of a cave show falls of flowstone and golden drops here and there.
+- Whoever floats over water stays dry.
+
 ## 0.234.0 (2026-12-27)
 
 - In the tile view the herbs but the bloodwort have signs of their own, where they had gloves, boots, arrows and other signs of Hauberk's.

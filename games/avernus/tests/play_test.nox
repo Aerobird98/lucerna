@@ -136,6 +136,19 @@ fun testWaterPutsOutFireAndKeepsItOff() {
   assert(not hero->under("burning"), "a wet hero caught fire");
 }
 
+// What floats over water is not in it.
+fun testOneThatFloatsStaysDry() {
+  var game = scene.alone(3);
+  var hero = game.hero;
+  game.level->setTile(hero.x, hero.y, level.WATER);
+  stats.afflict(hero, "floating", 9);
+  terrain.engulf(game);
+  assert(not hero->under("wet"), "wet from floating over water");
+  stats.cure(hero, "floating");
+  terrain.engulf(game);
+  assert(hero->under("wet"), "dry in the water");
+}
+
 fun testLightningRunsThroughWater() {
   var game = scene.alone(3);
   var hero = game.hero;

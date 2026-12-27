@@ -21,6 +21,8 @@ import core.texts;
 
 // The Type Object pattern: a breed is data, every monster of it shares it.
 // One a shut door bars (`barred`) has nothing to open it with: a beast.
+// styles: the parts of a level (architect.STYLES) it lives in, by how likely
+// it is there: any if left out, and 0 where only a machine has one.
 def BREEDS = [
   rat = [
     hp = 6, strength = 4, accuracy = 70, defense = 0, damage = [1, 2], speed = turn.NORMAL,
@@ -38,7 +40,7 @@ def BREEDS = [
   // as the confused stumble (actions.Walk).
   bat = [
     hp = 7, strength = 6, accuracy = 70, defense = 20, damage = [1, 3], speed = 20,
-    depth = 2, group = [1, 3], asleep = 0.3, sight = 10, darkvision = 6,
+    depth = 2, group = [1, 3], asleep = 0.3, sight = 10, darkvision = 6, sound = 0.1,
     innate = ["floating"], flits = true, barred = true
   ],
   goblin = [
@@ -103,6 +105,15 @@ def BREEDS = [
     depth = 4, asleep = 0.7, sight = 8, darkvision = 4,
     regen = 6,
     moves = ["hurl"]
+  ],
+  // The big beast of a cave. It sleeps in its den and is met nowhere else
+  // (machines.nox); it hunts whoever wakes it or comes too near, but does not
+  // leave the cave.
+  bear = [
+    hp = 40, strength = 20, accuracy = 75, defense = 5, damage = [5, 9], speed = 11,
+    depth = 4, asleep = 1, sight = 8, darkvision = 5, barred = true,
+    regen = 5, sound = 0.3, calm = 2, styles = [cave = 0], stays = true,
+    moves = ["roar", "hurl"]
   ],
   marshtroll = [
     hp = 24, strength = 16, accuracy = 70, defense = 4, damage = [3, 6], speed = 8,
@@ -249,6 +260,14 @@ def FLEE_AT = rules.monsters.fleeAt;
 //   astray as the confused do.
 // - One whose breed `breathes` gas as air takes no harm from any (the
 //   marsh troll).
+// - One whose breed is `calm` lets everyone be who keeps farther from it
+//   than so many steps, until it is struck or woken (the bear). To one that
+//   sleeps `sound`ly a noise carries so much less far, and wakes it so much
+//   less readily.
+// - One whose breed `stays` does not leave the parts of a level it lives in
+//   (`styles`), and lets go of whoever does; struck from out there, it runs.
+//   With nothing to do it goes back to its den, or as near as it gets, and
+//   sleeps.
 // - Each makes the moves of its breed (moves.nox), and learns those its
 //   breed lists in learns.moves by seeing them made, as the hero does.
 class Monster is stats.Actor {
@@ -259,7 +278,9 @@ class Monster is stats.Actor {
   var target;           // Where it saw or smelt the hero last, [x, y], or nil.
   var pack = [];        // Its pack, itself included.
   var noticed = false;  // In the hero's sight at the last look.
+  var seenAt;           // Where the hero saw it last and it may still be, or nil.
   var goal;             // Where it wanders to, if it leads its pack.
+  var den;              // Where it came to be, and one that stays goes back to.
   var errand;           // Where it saw something to pick up, and goes for it.
   var guise;            // The breed it seems to be to a hero who sees
                         // things (a key of BREEDS), or nil.
@@ -268,6 +289,7 @@ class Monster is stats.Actor {
     self.breed = breed;
     self.x = x;
     self.y = y;
+    self.den = [x, y];
     self.hp = breed.hp;
     self.maxHp = breed.hp;
     self.base = [
@@ -319,22 +341,42 @@ class Monster is stats.Actor {
   // from (stats.Actor.hurt), if it came from anyone.
   fun struck(self, game, by) {
     self->wake(game);
-    if by != nil and by.x != nil { self->spot(game, by.x, by.y); }
+    if by == nil or by.x == nil { return; }
+    if self->beyond(game, by.x, by.y) { self.fleeing = true; }
+    self->spot(game, by.x, by.y, true);
   }
 
+  // One that is calm minds being woken.
   fun wake(self, game) {
     for mate in self.pack {
       if mate.asleep and mate->alive() {
         mate.asleep = false;
         if senses.sees(game, mate) { game->say("message.wakes", [monster = mate->named()]); }
+        var hero = if mate.breed.calm != nil { game->foe(mate) } else { nil };
+        if hero != nil { mate->spot(game, hero.x, hero.y, true); }
       }
     }
   }
 
+  // Whether a cell is out of the ground it stays on, and not right beside it:
+  // who is there is none of its business.
+  fun beyond(self, game, x, y) {
+    var map = game.level;
+    return map->stays(self) and not map->home(self.breed, x, y) and rl.steps(self.x, self.y, x, y) > 1;
+  }
+
+  // Whether it is any business of its that the hero is on a cell.
+  // disturbed: for one that is calm it is, however far.
+  fun minds(self, game, x, y, disturbed) {
+    var calm = self.breed.calm;
+    if self.breed.neutral or self->beyond(game, x, y) { return false; }
+    return calm == nil or disturbed or self.target != nil or rl.steps(self.x, self.y, x, y) <= calm;
+  }
+
   // The whole pack learns where the hero is, if it is any business of
-  // theirs.
-  fun spot(self, game, x, y) {
-    if self.breed.neutral { return; }
+  // theirs (minds).
+  fun spot(self, game, x, y, disturbed = false) {
+    if not self->minds(game, x, y, disturbed) { return; }
     for mate in self.pack {
       if mate.asleep { continue; }
       if mate.target == nil and mate->alive() { game->happen("notices", mate); }
@@ -377,6 +419,10 @@ class Monster is stats.Actor {
     var sees = senses.spots(game, self, hero);
     if sees or (senses.fighting(game) and self->within(game, hero, senses.noise(game, hero))) { self->spot(game, hero.x, hero.y); }
     var close = self->within(game, hero, 1);
+    if self.breed.stays {
+      // It lets go of whoever leaves its ground, and is brave on it.
+      if self->beyond(game, hero.x, hero.y) { self.target = nil; } else if not self.breed.flees { self.fleeing = false; }
+    }
     // One of deep water that is up goes under again when no one is
     // near to bite, and now and then after a bite.
     // (Only deep water hides it: put out of it, it is in plain sight.)
@@ -433,7 +479,8 @@ class Monster is stats.Actor {
 
   // Asleep: the noise the hero makes near may wake it and its pack.
   fun doze(self, game, hero) {
-    if hero != nil and self->within(game, hero, senses.noise(game, hero)) and game.dice->chance(rules.senses.wake) { self->wake(game); }
+    var sound = self.breed.sound or 1;
+    if hero != nil and self->within(game, hero, senses.noise(game, hero) * sound) and game.dice->chance(rules.senses.wake * sound) { self->wake(game); }
     return actions.Rest();
   }
 
@@ -518,8 +565,10 @@ class Monster is stats.Actor {
   // Whether it is where it was to go, or was to go nowhere.
   fun there(self, place) { return place == nil or (self.x == place[0] and self.y == place[1]); }
 
-  // Somewhere to wander to: any plain cell that it can get to, or nil.
+  // Somewhere to wander to: any plain cell that it can get to, or nil; for
+  // one that stays, its den.
   fun somewhere(self, game) {
+    if self.breed.stays { return self.den; }
     var open = game.level->costOf(self)->copy();
     open->fill(0, rl.dijkstra(open, [[self.x, self.y]]), math.inf);
     var cells = open->cells(1);
@@ -527,7 +576,8 @@ class Monster is stats.Actor {
   }
 
   // Goes with its pack to where the first of the pack picked; there, the first
-  // picks another place. An item in sight comes first.
+  // picks another place. One that stays sleeps in its den, or wherever the way
+  // there ends. An item in sight comes first.
   fun wander(self, game) {
     var fetch = self->seek(game);
     if fetch != nil { return fetch; }
@@ -539,13 +589,17 @@ class Monster is stats.Actor {
     if leader != self and rl.steps(self.x, self.y, leader.x, leader.y) <= regroup.near and game.dice->chance(regroup.chance) { return actions.Rest(); }
     var step = tactics.downhill(game, self, game->waypoint(leader, self), game->foe(self));
     if step == nil and leader == self { leader.goal = nil; }
+    if step == nil and self.breed.stays and game.dice->chance(rules.monsters.settles) {
+      self.asleep = true;
+      if senses.sees(game, self) { game->say("message.sleeps", [monster = self->named()]); }
+    }
     return step or actions.Rest();
   }
 
   fun toward(self, x, y) { return actions.Walk(x - self.x, y - self.y); }
 
   fun describe(self) {
-    var state = texts.line("seen.%(self->state())");
+    var state = texts.line("seen.%(if self.breed.calm != nil and self->state() == "wandering" { "calm" } else { self->state() })");
     var carries = if items.keyOf(self) != nil { texts.line("seen.key") } else if #self.backpack == 1 { texts.line("seen.item") } else if #self.backpack > 1 { texts.line("seen.items", [count = #self.backpack]) } else { nil };
     var breed = self->seems();
     var barred = if breed.barred { texts.line("seen.barred") } else { nil };
@@ -559,7 +613,8 @@ class Monster is stats.Actor {
 // (for rng->weighted). On a level with a mood, a breed weighs what the
 // mood's `breeds` has for it (1 if it says nothing): more of one kind
 // there, or none. The style of the place (architect.STYLES) has its own
-// `breeds`, and the two multiply.
+// `breeds`, and the two multiply, with what a breed that lives in some styles
+// alone (`styles`) has for this one.
 fun kinds(depth, mood, style) {
   var weights = (architect.MOODS[mood] or [=]).breeds or [=];
   var local = (architect.STYLES[style] or [=]).breeds or [=];
@@ -567,7 +622,7 @@ fun kinds(depth, mood, style) {
   for name, breed in BREEDS {
     // (Those of deep water live in no room: see populate.)
     if breed.depth > depth or breed.deep { continue; }
-    found[name] = (weights[name] or 1) * (local[name] or 1);
+    found[name] = (weights[name] or 1) * (local[name] or 1) * (if breed.styles == nil { 1 } else { breed.styles[style] or 0 });
   }
   return found;
 }

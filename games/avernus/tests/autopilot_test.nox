@@ -426,6 +426,53 @@ fun testAWalkGoesRoundWhoeverIsSeen() {
   }
 }
 
+// A walk keeps off one that lets the hero be, asleep or awake: one it sees, and
+// one it saw before; but not one it has no idea of, nor one it goes at to fight.
+fun testAWalkKeepsOffOneThatIsCalm() {
+  for asleep in [true, false] {
+    for known in ["seen", "before", "never"] {
+      var game = scene.alone(6, true);
+      var hero = game.hero;
+      hero.x -= 5;
+      var bear = scene.put(game, "bear", hero.x + 5, hero.y, asleep);
+      for at in level.around(bear.x, bear.y, 6) { game.level->remember(at[0], at[1]); }
+      bear.seenAt = if known == "never" { nil } else { [bear.x, bear.y] };
+      game.seen->set(bear.x, bear.y, if known == "seen" { 1 } else { 0 });
+      var path = terrain.way(game, hero, bear.x + 5, bear.y).path;
+      var near = for step in path { if rl.steps(step[0], step[1], bear.x, bear.y) <= bear.breed.calm { step } };
+      assert((#near == 0) == (known != "never"), "asleep %(asleep), %(known): the way is %(path)");
+      if known == "seen" { assert(terrain.way(game, hero, bear.x, bear.y).path != nil, "asleep %(asleep): no way to fight it"); }
+    }
+  }
+}
+
+// Past one that lets it be, asleep or awake, goes who plays for the player if
+// that is the only way on, and once nothing else is left: until then not to and
+// fro at the edge of sight of it. One told to explore says that something is.
+// (With one awake in sight it does not set off: Game.menace.)
+fun testTheOnlyWayPastOneThatIsCalm() {
+  for asleep in [true, false] {
+    for plays in if asleep { [true, false] } else { [true] } {
+      var game = passage(40);
+      var hero = game.hero;
+      hero.x = 20;
+      for x in range(5, 45) { game.level->setTile(x, 6, level.FLOOR); }
+      // What it does not know yet begins nearer on the side of the bear.
+      for x in range(10, 20) { for y in [5, 6] { game.level->remember(x, y); } }
+      scene.put(game, "bear", 30, 6, asleep);
+      game.loop.actors = [hero];
+      game.loop.current = 0;
+      for turn in range(300) {
+        if hero.pilot == nil { if plays { game->auto(); } else { game->obey("explore", []); } }
+        game->step(10, true);
+        if hero.x > 32 or "message.pilot.exploredSafe" in scene.said(game) { break; }
+      }
+      assert(if plays { hero.x > 32 } else { hero.x < 28 }, "asleep %(asleep), it plays %(plays): it is at %(hero.x), %(scene.said(game))");
+      assert(game.level->known(5, 5), "asleep %(asleep), it plays %(plays): the other end is not seen");
+    }
+  }
+}
+
 // Two that stay where they are, each in sight over statues from one end of a
 // passage, with the way to it leading out at the other end: it goes on to
 // the one it was after, and not to and fro between the two for ever.

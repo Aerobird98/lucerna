@@ -428,7 +428,7 @@ def asleep(body):
             rgb[x, y, q] = (
                 kit.colour("rust", 0.5 + (c @ (0.3, 0.59, 0.11)) / 255 * 2.0)
                 if w.glow[x, y, z]
-                else c * 0.62 + (4, 5, 12)
+                else kit.dull(c)
             )
     w.occ[:], w.rgb[:], w.glow[:] = occ, rgb, False
     kit.trim(w)
