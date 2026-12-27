@@ -94,6 +94,8 @@ The difference must show from above and on the back, which is what the camera se
 - A creature that dies tips over in whole voxels and ends in a clean quarter turn.
   One with no legs spreads out flat (`MELTS`).
 - A sleeper lies folded, a step darker, and breathes by one voxel.
+  A big beast has a figure of its own for it, curled up with the head on a paw: folded as the others are it was a heap.
+- A move with poses of its own is a set under its name in the line of `breeds.py`, and is named in `ACTS` of `outputs/forms.nox`: a bear rears up to roar.
 
 ## Conditions and gear
 

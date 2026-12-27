@@ -25,7 +25,7 @@ A new style brings a folder of models, and `voxels_test.nox` says which are miss
 - a chair alone looks at the table beside it, a chest and a statue at the open ground (`faces`);
 - water with nothing deep near it is a puddle, with the floor to be seen through it;
 - a wall shows its faces where the ground beside it is open, and in a corner they go on until they meet (`nook`);
-- what is built into a wall of a crypt takes two of its cells, and before the wall between stand columns (`bay`);
+- what is built into the wall of a crypt or grew on that of a cave takes two of its cells (`bay`), and in a crypt columns stand between;
 - it is built in the style of the ground behind it, or else of that before it (`style`);
 - a sill lies where the floors of two styles meet (`bounds`);
 - a wall before open ground is cut low, so that it hides nobody, and so is the rock behind it;
@@ -35,6 +35,8 @@ A new style brings a folder of models, and `voxels_test.nox` says which are miss
 - a cobweb hangs on the wall behind it, or in the corner of two;
 - lichen and moss grow on a wall near deep water or grass, and a few bricks lie at the foot of a dry one;
 - a water runs out in shallows at the land on its sides and about its corners, and reeds stand along it here and there;
+- a pool in a cave goes on into those that lie no lower, and has a rim toward all else, which it runs over here and there (`flows`);
+- the threads of glow-worms leave the water that they hang over as it is (`hangs`);
 - moss and small lights gather about every torch;
 - reeds, flowers, corals and weeds come in groves, and mist in a chasm (`bears`, `runs`);
 - what hides whoever is on it is cut low or trodden down, and so is what burns (`low`);
@@ -68,6 +70,7 @@ So `TILES` says how a tile varies, and `forms.nox` tells it by the place of the 
 - a figure turns as in a mirror, so what it holds never covers its face and is never behind its back;
 - whoever strikes, throws, shoots or casts (the event `aims`) makes its strike, and throws itself at one beside it;
 - whoever is hit blazes as the blow lands, is thrown back and bleeds away from it (`outputs/wounds.nox`);
+- some moves have poses of their own (`ACTS`), such as a bear's roar, and one asleep lies as its breed does;
 - what flies, bursts, howls or is noticed shows as models for a moment (`outputs/happens.nox`, kept in the air by `outputs/passing.nox`);
 - the turns wait as long as the signs of the tile view would show, so a game goes the same in both;
 - whoever has a condition for a while wears it about the head, the body or the feet (`WORN` of `outputs/forms.nox`);

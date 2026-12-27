@@ -3,6 +3,7 @@
 - **Monsters** of about a dozen kinds, from rats and bats to trolls and shades, with eels and piranhas in deep water.
   Some come in several roles: a goblin may be an archer, a shaman, a mage, a fire-eater or a thief.
   They sleep, hear and see, hunt in packs, run when hurt and come back, pick up what they find and use it.
+  A bear lets everyone be who neither wakes it nor comes too near, and does not leave its cave.
 - **Fish** in deep water, which harm no one and flee from everyone, also from what the hero does not see.
 - **Items** that are not known until tried: potions, scrolls, rings, staffs and wands.
   Weapons and armour have a strength they ask for, an enchantment, and magic of their own.
@@ -25,7 +26,7 @@
 - **Machines**: vaults with a key to find, altars, cages and traps, some of them only in one of the styles below.
   In halls goblins camp, and a bell rings when the key is taken from its altar.
   A crypt has the most dark rooms, and tombs whose dead get up for the key.
-  Caves have nests, vents of swamp gas and hollows full of puffballs.
+  Caves have nests, vents of swamp gas, hollows full of puffballs, colonies of bats and the dens of bears.
   In a ruin grass burns, wood bars the way, and a floor falls in under whoever takes what is on the altar.
 - **Barrels** in the corners of rooms: in the way but seen over, broken open by walking into them, which is loud.
   Most are empty; some keep a thing, a gas or water.
@@ -34,6 +35,7 @@
 - **What is only to be seen**: bones in a crypt and a nest, rubble in a ruin, and the scorched floor where something burned down.
   It is in no one's way, and no rule asks about it.
   In a cave a rock that stands free is a dripstone, or by the grass a mossy boulder, and a wall all the same.
+  Some of it is a sign: claw marks and bones lie on the way to a bear's den, and the log names them.
   Blood stays where one of flesh was struck, as a darker floor, while it is in sight.
 - **Chests** in the corners of rooms, opened by walking into them, with a thing in each.
   Some have a trap in the lock, and one bound in iron wants a key from elsewhere on the level and keeps more.

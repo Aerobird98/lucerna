@@ -1,6 +1,6 @@
 ---
 name: voxel-stone-art
-description: How the voxel floors, walls, dripstones and boulders of Avernus are made. Use when making or changing a floor, wall, doorway, niche, low wall, dripstone or boulder, or a whole style (halls, crypt, cave, ruin) of the voxel view.
+description: How the voxel floors, walls, dripstones and boulders of Avernus are made. Use when making or changing a floor, wall, doorway, niche, low wall, dripstone, flowstone, rimstone pool or boulder, or a whole style (halls, crypt, cave, ruin) of the voxel view.
 ---
 
 # Voxel stone
@@ -83,7 +83,8 @@ So the wall of a crypt is calm, and few things are built into it, each of them a
 - A bay is two tiles wide and holds one thing, in two or three masses.
 - They are of the wall's own stone, and of bone.
   The flame of a candle is the one accent: green and violet light were too much.
-- Along a wall every third place is a bay, and a column stands in the others (`forms.bay`).
+- Along a wall of a crypt every third place is a bay, and a column stands in the others (`forms.bay`).
+  In a cave it is every seventh, with bare rock between.
   The two walls of a room are one row, and there all come by before one comes again.
 - What has a tile of its own is never in a wall, such as an altar, a door, a statue or a chair.
   Who sees it there wants to use it.
@@ -116,6 +117,19 @@ The shape of a dripstone tells how the drops came, [computed](https://www.ncbi.n
 - Up to four stand on a cell, the tallest as high as a statue, and slim.
 - The floor runs on under it: a mat would be a plinth.
 
+What water lays down elsewhere is of the same stone, and paler than the rock (`grotto.py`):
+
+- Pools lie in steps, each behind a rim that hangs over in bows, two a tile and seldom as wide as each other.
+  The rim is the palest thing there, and folds hang from it.
+- Each step has models of its own, at its true height.
+  One set that the game raises has gaps between the steps.
+- The level says on which step a pool lies: worked out from what is known, it would change as one explores.
+- Water runs over through a gap in the rim, as high as the pool.
+  Laid on top of the rim it was a clip of glass.
+- A fall of flowstone is sheet before sheet of round folds, each lower than the one behind, in a hollow of the wall.
+  Without the hollow it was rubble, for the rock stands as far out.
+- Its shoulders are rounded in two steps of a voxel: flat they were crates, and as balls mushrooms.
+
 A boulder is two blocks of the walls' rock, a broad one and a higher one:
 
 - Each has two or three beds, the last of them shorter at one end, and corners broken off in steps of two voxels.
@@ -123,6 +137,12 @@ A boulder is two blocks of the walls' rock, a broad one and a higher one:
 - What is level is light and the sides are dark, or it is lost in the turf.
 - Moss lies on each block in one patch, and hangs over the brink.
   On every ledge it was a striped cake, and over a whole side a bush.
+
+## What a beast leaves
+
+- The strokes of claws are cut into one smooth slab that the beast has rubbed bare (`lairs.claws`): across beds of rock nobody sees them.
+  They are as deep as wide, dark within, and pale along one edge.
+- Of a wall cut low notches in its brink are left of them.
 
 ## Age
 

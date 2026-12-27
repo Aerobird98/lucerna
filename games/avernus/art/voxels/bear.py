@@ -5,7 +5,7 @@ and pale at the tips of the hair. It walks on all fours, rears to strike and to 
 
 import math
 
-from kit import ROUND, Body, colour, h, standing, trim
+from kit import ROUND, Body, colour, dull, h, standing, trim
 
 DARK, LIGHT = 0.35, 1.3  # the coat along the back, and under the belly
 LEG, FOOT, FACE = 0.5, 0.15, 0.95
@@ -178,7 +178,8 @@ def reared(lean, nod, gape, arms):
 
 
 def asleep(breath):
-    """Curled up: a rump, the hump, a thigh and a shoulder, dark where one lies against another, and the head on a paw."""
+    """Curled up: a rump, the hump, a thigh and a shoulder, dark where one lies against another, and the head on a paw. It is a step darker, as
+    all who sleep."""
     b = Body("gold")
     lumps = (  # the middle x, y, half as long, as wide, and how high
         (9.0, 13.0, 8.5, 9.5, 11.5 + breath),
@@ -213,6 +214,7 @@ def asleep(breath):
                 )
     paw(b, 20, list(range(24, 28)), 1, 8)
     head(b, 18, 3, shut=True, dy=7)
+    b.rgb[b.occ] = dull(b.rgb[b.occ].astype(float))
     return trim(b)
 
 
