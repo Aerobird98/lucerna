@@ -78,6 +78,7 @@ All of these are as bright, so no level is harder to see than another.
 
 - a figure is on its cell at once and makes the step there (`outputs/poses.nox`), three poses of its walk of six;
 - whoever hunts the hero looks at it, and all others look the way they last went;
+- whoever is in a wall leans out of it, where the ground beside it is open (`leans`);
 - a figure turns as in a mirror, so what it holds never covers its face and is never behind its back;
 - whoever strikes, throws, shoots or casts (the event `aims`) makes its strike, and throws itself at one beside it;
 - whoever is hit blazes as the blow lands, is thrown back and bleeds away from it (`outputs/wounds.nox`);

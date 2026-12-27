@@ -41,7 +41,7 @@ def FAMILIAR = rules.combat.familiar;       // Turns of use until a weapon or ar
 def THROW_RANGE = rules.combat.throwRange;  // How far, in steps, an item flies,
 def FLIGHT = rules.pace.flight;             // and how many seconds each step takes.
 def STEP_TIME = rules.pace.step;            // Seconds between two steps of the autopilot.
-def VERSION = "0.237.0";                    // A game saved by another version is not
+def VERSION = "0.238.0";                    // A game saved by another version is not
 // played again: the same actions may not do the
 // same there.
 def SAVE_EVERY = rules.pace.saveEvery;  // Actions between two saves, besides on quitting.
@@ -453,13 +453,13 @@ class Game {
   }
 
   // One goes under the tile that hides it (its breed `hides`, under true) or
-  // comes up (false), seen if it is in sight.
+  // comes up (false), which is told while it is to be seen.
   fun dive(self, actor, under) {
-    var seen = senses.sees(self, actor);
     var cover = level.TILES[actor.breed.hides];
     self->happen(cover.stirs, actor);
+    if under { self->told(actor, "message.dive.%(cover.key).under"); }
     actor.submerged = under;
-    if seen or senses.sees(self, actor) { self->told(actor, "message.dive.%(cover.key).%(if under { "under" } else { "up" })"); }
+    if not under { self->told(actor, "message.dive.%(cover.key).up"); }
   }
 
   // Says what an actor did, if the hero is there to see it: "You drink",
@@ -605,10 +605,15 @@ class Game {
     var way = if map->tile(x, y) == level.DEEP { "swim" } else { "walk" };
     fun holds(x, y) { return map->open(x, y, way) and map->tile(x, y) != level.STAIRS and self->itemAt(x, y) == nil; }
     if holds(x, y) { return [x, y]; }
-    // (Out of a chest as well, where no one walks.)
-    var cost = map->doorless(map.flown);
+    return self->out(x, y, fun(cx, cy) { return holds(cx, cy) and not (map->tile(cx, cy) in [level.ALTAR, level.CAGE]) and self->actorAt(cx, cy) == nil; });
+  }
+
+  // The nearest cell that `fits(x, y)` on the ways from one, out of a chest or a
+  // wall as well, where no one walks; nil if there is none.
+  fun out(self, x, y, fits) {
+    var cost = self.level->doorless(self.level.flown);
     cost->set(x, y, 1);
-    return level.nearest(rl.dijkstra(cost, [[x, y]]), fun(cx, cy) { return holds(cx, cy) and not (map->tile(cx, cy) in [level.ALTAR, level.CAGE]) and self->actorAt(cx, cy) == nil; });
+    return level.nearest(rl.dijkstra(cost, [[x, y]]), fits);
   }
 
   // An item lies on a cell from now on.
@@ -959,15 +964,15 @@ class Game {
     var hits = [];
     for cell in line[1:math.min(#line, most + 1)] {
       var shut = map.opaque->get(cell[0], cell[1]);
-      if shut == nil or (shut == 1 and (not known or map->known(cell[0], cell[1]))) { break; }
       var other = self->actorAt(cell[0], cell[1]);
-      // (It flies over one under the water.)
+      // (It flies over one under the water, and meets one that is out of a wall.)
       if other != nil and (other.submerged or (known and not senses.sees(self, other))) { other = nil; }
+      if shut == nil or (shut == 1 and other == nil and (not known or map->known(cell[0], cell[1]))) { break; }
       if what.blinks and (other != nil or not map->passable(cell[0], cell[1])) { break; }
       path->push(cell);
       if other == nil { continue; }
       hits->push(other);
-      if not what.pierces { break; }
+      if not what.pierces or shut == 1 { break; }
     }
     return [path = path, hits = hits, hit = if #hits > 0 { hits[0] } else { nil }];
   }
@@ -1156,7 +1161,11 @@ class Game {
     }
     var keys = for key in monsters.FOES { if monsters.BREEDS[key] != monster.breed { key } };
     var breed = monsters.BREEDS[self.dice->pick(keys)];
-    var other = self->kin(monster, breed, monster.x, monster.y);
+    // (What was in a wall stands before it, if it cannot be there.)
+    var map = self.level;
+    var at = [monster.x, monster.y];
+    if map->tile(at[0], at[1]) == level.WALL and breed.lives != level.WALL { at = self->out(at[0], at[1], fun(x, y) { return map->passable(x, y) and self->actorAt(x, y) == nil; }) or at; }
+    var other = self->kin(monster, breed, at[0], at[1]);
     if breed.carries {
       other.backpack = monster.backpack;
       monster.backpack = [];

@@ -1,21 +1,28 @@
-// Who lies where no one sees it: the viper in deep grass, which hisses before it
-// bites. (The eel under the water: water_test.nox.)
+// Who lies in wait: the viper in deep grass, which hisses before it bites, the
+// spider in its cobwebs and the centipede in the rock of a cave. (The eel under
+// the water: water_test.nox.)
+import core.actions;
 import core.level;
+import core.monsters;
 import core.moves;
 import core.rules;
+import core.senses;
 import core.terrain;
+import rl;
 import tests.scene;
 
 // The hero alone in a walled room, with a field of a tile from the cell to the
-// right of it on, and one of a breed in that, so many steps off.
+// right of it on, and one of a breed in that, so many steps off and in a quarter
+// it lives in.
 fun field(tile, breed, steps) {
   var game = scene.alone(8, true);
+  game.level.quarters = for quarter in game.level.quarters { monsters.BREEDS[breed].styles->keys()[0] };
   var hero = game.hero;
   hero.maxHp = 1000;
   hero.hp = 1000;
   for x in range(hero.x + 1, hero.x + 8) { for y in range(hero.y - 7, hero.y + 8) { game.level->setTile(x, y, tile); } }
   var one = scene.put(game, breed, hero.x + steps, hero.y);
-  one.submerged = true;
+  one.submerged = tile == one.breed.hides;
   return [game, hero, one];
 }
 fun told(game, key) { return #(for one in scene.said(game) { if one == key { one } }); }
@@ -62,5 +69,125 @@ fun testFireShowsAViper() {
     if burns { terrain.catch(game, viper); } else { game.level->setTile(viper.x, viper.y, level.FLOOR); }
     scene.rests(game, 1);
     assert(not viper.submerged and "message.dive.grass.up.it" in scene.said(game), "burning %(burns): it is hidden");
+  }
+}
+
+// Whoever tears a web, hero or monster, is felt by the spider that sits among
+// them, out of its sight as well, and has it upon it; one that keeps off is let be.
+fun testASpiderFeelsItsWebsTear() {
+  for who in ["hero", "goblin", "far"] {
+    var made = field(level.WEB, "spider", 7);
+    var game = made[0];
+    var hero = made[1];
+    var spider = made[2];
+    var one = if who == "goblin" { scene.put(game, "goblin", hero.x, hero.y + 3, true) } else { hero };
+    scene.rests(game, 10);
+    assert(spider.prey == nil and spider.x == hero.x + 7, "%(who): it does not sit where it is");
+    if who == "far" { spider.x = hero.x + rules.terrain.scent + 2; }
+    game->shift(one, one.x + 1, one.y);
+    assert(one->rooted(), "%(who) is not held");
+    if who == "far" {
+      assert(spider.prey == nil, "it feels webs that are far off");
+      continue;
+    }
+    assert(spider.prey == one and not game->fellows(spider, one), "%(who): it feels nothing");
+    spider.accuracy = 200;
+    assert(until(game, 40, fun() { return one->under("poisoned") or not one->alive(); }), "%(who): no venom, it is %(rl.steps(one.x, one.y, spider.x, spider.y)) steps off");
+    assert(#game.level.tiles->cells(level.WEB) >= 7 * 15 - 8, "%(who): it tore its own webs");
+  }
+}
+
+// The hero in a room of a cave, right by its wall, and a centipede in the rock
+// of that, so many steps along.
+fun face(steps) {
+  var game = scene.alone(5, true);
+  var map = game.level;
+  var hero = game.hero;
+  map.quarters = for quarter in map.quarters { "cave" };
+  for at in level.around(hero.x, hero.y, 8) { if rl.steps(hero.x, hero.y, at[0], at[1]) > 5 { map->setTile(at[0], at[1], level.WALL); } }
+  hero.maxHp = 1000;
+  hero.hp = 1000;
+  hero.x += 4;
+  var one = scene.put(game, "centipede", hero.x + 1, hero.y + steps);
+  one.submerged = true;
+  one.accuracy = 200;
+  return [game, hero, one];
+}
+
+// A centipede goes through the rock of a cave and never out of it, unseen, till
+// it bites whoever is by the wall; who keeps off the walls it cannot get at, nor
+// who is by a rock that stands free: that is too thin for it.
+fun testACentipedeBitesOutOfTheRock() {
+  for by in ["wall", "middle", "dripstone"] {
+    var made = face(if by == "dripstone" { 0 } else { 4 });
+    var game = made[0];
+    var hero = made[1];
+    var one = made[2];
+    var map = game.level;
+    if by != "wall" { hero.x -= 4; }
+    if by == "dripstone" {
+      for x in range(1, 5) { map->setTile(hero.x + x, hero.y, level.WALL); }
+      map.marks[map->index(hero.x + 1, hero.y)] = "dripstone";
+    }
+    one.target = [hero.x, hero.y];
+    game->look();
+    assert(not senses.sees(game, one), "%(by): it is seen in the rock");
+    for i in range(60) {
+      scene.rests(game, 1);
+      assert(map->tile(one.x, one.y) == level.WALL and (one.submerged or by == "wall"), "%(by): it is out of the rock");
+    }
+    var said = scene.said(game);
+    if by != "wall" {
+      assert(hero.hp == hero.maxHp and not ("message.dive.wall.up.it" in said), "it bites from %(rl.steps(one.x, one.y, hero.x, hero.y)) steps");
+      continue;
+    }
+    assert(hero.hp < hero.maxHp and "message.dive.wall.up.it" in said, "%(by): no bite: %(said)");
+    assert("condition.weakened.felt" in said and moves.MOVES.sap != nil, "%(by): it does not weaken: %(said)");
+  }
+}
+
+// Out of the rock it is struck, shot and seen as anyone, and what it leaves lies
+// where it can be taken; within, nothing reaches it.
+fun testACentipedeOutOfTheRockIsStruck() {
+  for how in ["blow", "arrow", "under"] {
+    var made = face(0);
+    var game = made[0];
+    var hero = made[1];
+    var one = made[2];
+    var map = game.level;
+    one.submerged = how == "under";
+    game->look();
+    assert(senses.sees(game, one) == (how != "under"));
+    if how == "arrow" { hero.x -= 3; }
+    var path = game->flight(hero, one.x, one.y);
+    assert((path.hit == one) == (how != "under"), "%(how): it is hit by %(path.hit)");
+    if how == "under" { continue; }
+    if how == "blow" {
+      hero.accuracy = 200;
+      one.maxHp = 100;
+      one.hp = 100;
+      assert(actions.Walk(1, 0)->perform(game, hero).instead->perform(game, hero).ok and one.hp < 100, "the blow does not reach it");
+    }
+    game->give(one, game->found());
+    one->hurt(game, one.hp, "fire");
+    scene.rests(game, 1);
+    var left = game.items[#game.items - 1];
+    assert(map->passable(left.x, left.y), "%(how): its %(left.kind.key) lies in the rock");
+  }
+}
+
+// One changed in the rock into what cannot be there stands before it.
+fun testWhatIsChangedInTheRock() {
+  for i in range(12) {
+    var made = face(0);
+    var game = made[0];
+    var map = game.level;
+    for skipped in range(i) { game.dice->int(0, 1); }
+    game->change(made[2]);
+    for other in game.monsters {
+      if other.away { continue; }
+      assert(map->open(other.x, other.y, other->way()) or map->tile(other.x, other.y) == level.DEEP, "%(other.breed.key) is in the rock");
+      assert(rl.steps(other.x, other.y, made[2].x, made[2].y) <= 2 and game->actorAt(other.x, other.y) == other, "%(other.breed.key) is far off, or upon another");
+    }
   }
 }

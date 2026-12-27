@@ -396,8 +396,8 @@ fun testCrowsTellThatSomeoneComes() {
 
 // Where a breed haunts a tile there is a pack for every so many cells of it, in
 // the parts of the level it lives in: fish in the deep, crayfish in the shallows
-// of a cave, crows on the floor of a ruin, what is of a marsh in the mud. One
-// that lives in no room besides is nowhere else.
+// of a cave, crows on the floor of a ruin, what is of a marsh in the mud, a spider
+// in its cobwebs. One that lives in no room besides is nowhere else.
 fun testHauntsAreKept() {
   var packs = [=];
   for seed in range(1, 37) {
@@ -408,7 +408,12 @@ fun testHauntsAreKept() {
       var haunts = breed.haunts;
       if haunts == nil { continue; }
       var roams = #(for style in architect.STYLES { if monsters.kinds(6, map.mood, style)[key] or 0 > 0 { style } }) > 0;
-      var free = for at in map.tiles->cells(haunts.tile) { if map->home(breed, at[0], at[1]) and map.claimed->get(at[0], at[1]) == 0 { at } };
+      var free = monsters.haunted(map, breed);
+      for at in free {
+        assert(map->tile(at[0], at[1]) == haunts.tile and map->home(breed, at[0], at[1]) and map.claimed->get(at[0], at[1]) == 0, "%(seed): %(key) at %(at)");
+        assert(haunts.beside == nil or map.tiles->count(at[0], at[1], 1, haunts.beside) > 0, "%(seed): %(key) far from its ground");
+        assert(breed.way == nil or map->open(at[0], at[1], breed.way), "%(seed): %(key) where it cannot go");
+      }
       var all = for one in game.monsters { if one.breed == breed { one } };
       var there = for one in all { if map->tile(one.x, one.y) == haunts.tile and map->home(breed, one.x, one.y) { one } };
       var due = math.min(haunts.most, #free \ haunts.every);

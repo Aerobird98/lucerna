@@ -39,6 +39,8 @@ fun downhill(game, actor, distances, enemy) {
   var map = game.level;
   var way = actor->way();
   var best = distances->get(actor.x, actor.y);
+  // (Rock is no corner to one that goes through it, but it is one to its blow.)
+  if best == 1 and enemy != nil and not map->clear(actor.x, actor.y, enemy.x, enemy.y, "float") { best = 2; }
   var step = nil;
   for at in level.around(actor.x, actor.y, 1) {
     var x = at[0];

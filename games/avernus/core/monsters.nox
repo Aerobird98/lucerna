@@ -25,14 +25,16 @@ import core.texts;
 // it is there: any if left out, and 0 where only a machine has one, or its
 // haunts.
 // haunts: where it lives besides, or instead: a pack for every so many cells of
-// a tile, up to the most there may be.
-// lives: the tile it is in and never leaves (an eel's deep water).
+// a tile (or of those of it `beside` another), up to the most there may be.
+// lives: the tile it is in and never leaves (an eel's deep water), and way: how
+// it goes, if not as all others do (Actor.way).
 // hides: the tile it goes under, where it is not seen and nothing reaches it; it
 // comes up to strike, and goes under again (Game.dive).
-// wades: neither mud nor cobwebs hold it up.
+// wades: neither mud nor cobwebs hold it up, nor do these tear.
 // neutral: it is no one's enemy, and lets everyone be who keeps farther from it
-// than so many steps. Whoever comes nearer, strikes it or wakes it, hero or
-// monster, it goes for; or runs from, if it can do no harm (Monster.shies).
+// than so many steps. Whoever comes nearer, strikes it, wakes it or is felt
+// (terrain.felt), hero or monster, it goes for; or runs from, if it can do no
+// harm (Monster.shies).
 // noise: what is heard of it, an event, when someone comes in its sight, and
 // cry: from afar (Monster.startled).
 def BREEDS = [
@@ -58,6 +60,24 @@ def BREEDS = [
     hides = level.GRASS, neutral = 1, noise = "hisses", cry = true, styles = [ruin = 0], stays = true,
     haunts = [tile = level.GRASS, every = 40, most = 1],
     moves = ["venom"]
+  ],
+  // It sits in its cobwebs and feels them tear: whoever is caught there is soon
+  // not alone. Hurt, it runs back through them.
+  spider = [
+    hp = 12, strength = 8, accuracy = 80, defense = 15, damage = [1, 3], speed = turn.NORMAL,
+    depth = 4, asleep = 0, sight = 5, darkvision = 5, barred = true,
+    neutral = 2, flees = true, wades = true, styles = [cave = 0], stays = true,
+    haunts = [tile = level.WEB, every = 5, most = 1],
+    moves = ["venom"]
+  ],
+  // Blind and pale: what an eel is to deep water it is to the rock of a cave. It
+  // bites whoever goes by the wall it is in.
+  centipede = [
+    hp = 14, strength = 10, accuracy = 80, defense = 15, damage = [2, 5], speed = 10,
+    depth = 5, asleep = 0, sight = 7, darkvision = 7,
+    way = "bore", lives = level.WALL, hides = level.WALL, styles = [cave = 0], stays = true,
+    haunts = [tile = level.WALL, beside = level.FLOOR, every = 500, most = 2],
+    moves = ["sap"]
   ],
   // A goblin of the kitchens, no fighter: it calls for help, throws what it has
   // from afar, and runs when it is hurt.
@@ -302,11 +322,14 @@ def FLEE_AT = rules.monsters.fleeAt;
 //   has something to shoot (the archer, which `starts` with a bow) or to
 //   throw (the scullion).
 // - One that `hides` in a tile is under it, unseen, until it strikes (the eel in
-//   deep water, the viper in grass), or until it burns or the tile is no more.
+//   deep water, the viper in grass, the centipede in the rock it goes through),
+//   or until it burns or the tile is no more.
 // - Monsters do not fight each other, but one that is `neutral` is no friend of
 //   theirs: whoever disturbs it, the hero or one of them, is who it is after
 //   (`prey`), and one of them that it strikes is after it in turn. One that can
 //   do no harm runs from everyone near instead (the fish).
+// - Who has its home in a tile feels from afar what comes to that: the eels blood
+//   in the water, the spider a web that tears (terrain.felt).
 // - One whose breed `bursts` lets a gas out when it dies (the bloats).
 // - One whose breed has a `touch` does it to whatever it touches in a
 //   blow, given or taken (terrain.touched): the acid mound's acid eats at
@@ -746,7 +769,7 @@ fun spawn(game, breed, cells, asleep, size = nil) {
     // A few tries at a free cell.
     for attempt in range(rules.levels.spawnTries) {
       var cell = dice->pick(cells);
-      if not game.level->open(cell[0], cell[1], if "gilled" in breed.innate { "swim" } else { "walk" }) or game->actorAt(cell[0], cell[1]) != nil { continue; }
+      if not game.level->open(cell[0], cell[1], breed.way or if "gilled" in breed.innate { "swim" } else { "walk" }) or game->actorAt(cell[0], cell[1]) != nil { continue; }
       var monster = born(game, breed, cell[0], cell[1], pack);
       monster.submerged = game.level->tile(cell[0], cell[1]) == breed.hides;
       // What its breed starts with, ready to shoot (Game.outfit).
@@ -768,6 +791,15 @@ fun stock(game, breed, deep) {
   spawn(game, breed, for at in deep { if ways->get(at[0], at[1]) <= rules.levels.shoal { at } }, false);
 }
 
+// The cells of a level where one that `haunts` a tile may live.
+fun haunted(map, breed) {
+  var haunts = breed.haunts;
+  return for at in map.tiles->cells(haunts.tile) {
+    if map->home(breed, at[0], at[1]) and map.claimed->get(at[0], at[1]) == 0 and (breed.way == nil or map->open(at[0], at[1], breed.way)) and
+        (haunts.beside == nil or map.tiles->count(at[0], at[1], 1, haunts.beside) > 0) { at }
+  };
+}
+
 // Monsters for a level: a pack for every few rooms, more the deeper, never in
 // the room the hero starts in. Those that haunt a tile there are among them, but
 // for one that does no harm, as a shoal of fish: that comes besides.
@@ -778,7 +810,7 @@ fun populate(game) {
   for key, breed in BREEDS {
     var haunts = breed.haunts;
     if haunts == nil or breed.depth > map.depth { continue; }
-    var cells = for at in map.tiles->cells(haunts.tile) { if map->home(breed, at[0], at[1]) and map.claimed->get(at[0], at[1]) == 0 { at } };
+    var cells = haunted(map, breed);
     var many = math.min(haunts.most, #cells \ haunts.every);
     for i in range(many) { spawn(game, breed, cells, dice->chance(breed.asleep)); }
     if key in FOES { left -= many; }
@@ -804,4 +836,4 @@ fun populate(game) {
   if #hunters > 0 { stock(game, dice->pick(hunters), deep); }
 }
 
-return [BREEDS = BREEDS, FOES = FOES, kinds = kinds, born = born, spawn = spawn, populate = populate];
+return [BREEDS = BREEDS, FOES = FOES, kinds = kinds, born = born, spawn = spawn, haunted = haunted, populate = populate];

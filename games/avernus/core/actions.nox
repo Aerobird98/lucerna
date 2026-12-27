@@ -255,7 +255,7 @@ class Walk {
     if met != nil and not met.ok { return met; }
     // Whatever comes of the step, no corner is cut. (Deep water and a chasm
     // are none to a blow.)
-    var way = if other != nil or actor->floats() { "float" } else if wades(game, actor, self.careful) or map->tile(x, y) == level.DEEP { "swim" } else { "walk" };
+    var way = if other != nil or actor->floats() { "float" } else if wades(game, actor, self.careful) or map->tile(x, y) == level.DEEP { "swim" } else { actor->way() };
     if not map->clear(actor.x, actor.y, x, y, way) { return turn.fail(texts.line("message.walk.corner")); }
     if other != nil { return self->bump(game, actor, other); }
     if met != nil { return met; }
@@ -297,7 +297,7 @@ class Walk {
         if actor->floats() or not (self.careful and actor->heroic()) { return nil; }
       }
     }
-    if tile != level.SECRET_DOOR and map->passable(x, y) { return nil; }
+    if tile != level.SECRET_DOOR and map->open(x, y, actor->way()) { return nil; }
     var refuses = if tile == nil { nil } else { level.TILES[tile].refuses };
     return turn.fail(texts.line(refuses or "message.walk.wall"));
   }

@@ -4,8 +4,10 @@ import core.actions;
 import core.items;
 import core.moves;
 import core.level;
+import core.monsters;
 import core.rules;
 import core.terrain;
+import core.texts;
 import tests.scene;
 
 def SLOTS = moves.SLOTS;
@@ -153,18 +155,18 @@ fun testAGripHoldsTillABlowLands() {
 
 // Cobwebs tear and hold whoever walks into them for a few turns, the hero and
 // a goblin alike: a step is lost, a blow is not. One that wades or floats goes
-// on, and one hurled out of them is free.
+// on and leaves them whole, and one hurled out of them is free.
 fun testCobwebsHold() {
-  for who in ["hero", "goblin", "marshtroll", "bat", "hurled"] {
+  for who in ["hero", "goblin", "marshtroll", "spider", "bat", "hurled"] {
     var g = scene.alone(6, true);
     var one = if who == "hero" { g.hero } else { scene.put(g, if who == "hurled" { "goblin" } else { who }, g.hero.x - 4, g.hero.y - 4) };
     var x = one.x + 1;
     g.level->setTile(x, one.y, level.WEB);
     g->look();
     g->shift(one, x, one.y);
-    var floats = who == "bat";
-    assert((g.level->tile(x, one.y) == level.WEB) == floats, "%(who): the web is %(level.TILES[g.level->tile(x, one.y)].key)");
-    if who in ["marshtroll", "bat"] {
+    var passes = who in ["marshtroll", "spider", "bat"];
+    assert((g.level->tile(x, one.y) == level.WEB) == passes, "%(who): the web is %(level.TILES[g.level->tile(x, one.y)].key)");
+    if passes {
       assert(not one->rooted(), "%(who) is held");
       continue;
     }
@@ -296,5 +298,19 @@ fun testEveryAimedMoveIsMade() {
     assert(not moves.ready(one, key), "%(key) is ready at once");
     if staff != nil { assert(staff.charges == charges, "a charge was spent"); }
     if move.gas != nil { assert(g.level.gas[hero.y * g.level.width + hero.x].kind == move.gas, "no cloud of %(key)"); }
+  }
+}
+
+// What its moves do is told by them (moves.about), so what a breed is told by
+// does not say the same again.
+fun testNoBreedTellsItsMoves() {
+  for language in ["hu", "en"] {
+    texts.use(language);
+    for key, breed in monsters.BREEDS {
+      for move in breed.moves or [] {
+        var said = texts.say(texts.word(moves.MOVES[move], "about"));
+        assert(texts.say(texts.word(breed, "about"))->find(said) == nil, "%(language): %(key) tells what %(move) does");
+      }
+    }
   }
 }
