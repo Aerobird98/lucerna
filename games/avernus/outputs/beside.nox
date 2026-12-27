@@ -291,7 +291,7 @@ fun wall(world, key, x, y) {
   var pile = edged(forms.pieced(form, others), sides, faces, made);
   if key == "torch" {
     var late = forms.chance(x, y, "late") % 64;
-    if lies { pile->push(forms.tile("lowtorch", nil, x, y, made) .. [late, 0]); }
+    if lies { pile->push(forms.upon("lowtorch", forms.tile("lowtorch", nil, x, y, made), form) .. [late, 0]); }
     // (Those at a corner lie as in a mirror, and do not burn as one. As long as no
     // ground before it is known, it burns toward the eye.)
     for side in if lies { [] } else if #fronts == 0 { [0, 1] } else { fronts } { pile->push([forms.tile(key, nil, x, y, made)[0], side * 4, late + side, 0]); }
@@ -335,11 +335,12 @@ fun heap(world, pile, key, x, y, late) {
   var sides = if forms.about(key).leads { ways(world, x, y) } else { joined(world, key, x, y) };
   var ground = heaves(world, key, x, y);
   var laid = fun(what) { return if #sides > 0 or forms.about(key).leads { forms.sided(what, sides, x, y, nil, ground.low) } else { alone(world, what, x, y) }; };
-  pile->push(laid(key) .. [if lies { late } else { 0 }, forms.sunk(key)]);
+  var own = laid(key);
+  pile->push(own .. [if lies { late } else { 0 }, forms.sunk(key)]);
   if #ground.high > 0 { pile->push(forms.sided(forms.about(key).heaves, [], x, y, nil, ground.high) .. [late, forms.sunk(key)]); }
   // (Laid the same way, as it is as many and in as many ways.)
   if forms.about(key).flows != nil and #sides < 4 { pile->push(laid(forms.about(key).flows) .. [0, 0]); }
-  for what in forms.borne(key, x, y, style(world, x, y)) { pile->push(alone(world, what, x, y) .. [late, forms.sunk(what), forms.about(what).rings]); }
+  for what in forms.borne(key, x, y, style(world, x, y)) { pile->push(forms.upon(what, alone(world, what, x, y), own) .. [late, forms.sunk(what), forms.about(what).rings]); }
 }
 
 // Whether there is land on a cell, at which a water beside it runs out.

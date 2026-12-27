@@ -76,6 +76,9 @@ class Model {
 
     // Only what of it is at these places.
     Model part(const Rows &places) const;
+    // As it stands on another, turned by so many quarters: raised, or let down,
+    // until it touches that but is nowhere in it.
+    Model atop(const Model &other, int turn) const;
     // Where it has a voxel at rest, turned by so many quarters.
     Rows places(int turn) const;
 

@@ -1637,6 +1637,51 @@ static void testVoxels(const fs::path &folder) {
             }
             for (const Voxel &voxel : wall.voxels(0)) CHECK(fitted.holds(voxel) == there.contains({voxel.x, voxel.y, voxel.z}));
         }
+        // What stands on another is as it was but for its height: in one of its frames
+        // it touches that, and in none it is in it, whichever way that is turned. Of a
+        // part only what there is of it counts, and what would be too high is left out.
+        auto voxels = [&](const std::vector<std::array<std::uint32_t, 3>> &all) {
+            std::vector<std::uint32_t> found;
+            for (const auto &[x, y, z] : all) found.push_back(x | y << 8 | z << 16);
+            return Model::read(voxFile(kCellVoxels, found, 1), error).value_or(Model::pane());
+        };
+        auto held = [](const Model &model) {
+            std::vector<Voxel> all;
+            for (int tick = 0; tick < model.round(); tick++) {
+                for (const Voxel &voxel : model.voxels(model.frameAt(tick))) {
+                    if (model.holds(voxel)) all.push_back(voxel);
+                }
+            }
+            return all;
+        };
+        // (Of the cube the second frame alone comes to where some of these are.)
+        const Model rough = voxels({{1, 1, 3}, {6, 2, 9}, {30, 1, 5}, {25, 3, 12}, {30, 30, 2}, {26, 29, 7}, {2, 30, 20}, {6, 25, 1}, {20, 20, 30}});
+        const Model legs = voxels({{3, 3, 0}, {20, 20, 10}, {21, 20, 11}});
+        const Model moving = Model::read(bytes.str(), error).value_or(Model::pane());
+        const std::vector<Model> things{moving, legs, legs.part(quarters(1)), legs.part(legs.places(0)), legs.part(quarters(1)).atop(rough, 1), wall};
+        for (int i = 0; i < 16 * static_cast<int>(things.size()); i++) {
+            const Model &thing = things[static_cast<std::size_t>(i / 16)];
+            const Model under = i / 8 % 2 == 0 ? rough : rough.part(quarters(5));
+            std::map<std::pair<int, int>, int> high;
+            for (const Voxel &voxel : under.voxels(0)) {
+                const Voxel at = turned(voxel, i % 8);
+                if (under.holds(voxel)) high[{at.x, at.y}] = at.z + 1;
+            }
+            const std::vector<Voxel> was = held(thing);
+            const std::vector<Voxel> now = held(thing.atop(under, i % 8));
+            int up = -kMostHigh;
+            for (const Voxel &voxel : was) up = std::max(up, high[{voxel.x, voxel.y}] - voxel.z);
+            std::vector<Voxel> right;
+            for (Voxel voxel : was) {
+                if (voxel.z + up >= kMostHigh) continue;
+                voxel.z = static_cast<std::uint8_t>(voxel.z + up);
+                right.push_back(voxel);
+            }
+            CHECK(std::equal(now.begin(), now.end(), right.begin(), right.end(), [](const Voxel &one, const Voxel &other) {
+                return one.x == other.x && one.y == other.y && one.z == other.z && one.color == other.color;
+            }));
+        }
+        CHECK(held(wall.atop(rough, 0)).size() < held(wall).size() && held(legs.atop(rough, 0)).size() == 3);
         // And each is seen where it is.
         parted.things = {{2, 2, 3, -12}, {3, 2, 3, -12}, {4, 2, 3, -12}};
         std::map<int, int> shows;
@@ -1935,7 +1980,8 @@ struct Pool {
                           kPlate,
                           kStain,
                           kTable,
-                          kBlock };
+                          kBlock,
+                          kHung };
     static constexpr int kWide = 640;
     static constexpr int kMiddle = 200;
     using Pixels = std::vector<std::uint32_t>;
@@ -1955,7 +2001,7 @@ struct Pool {
     Pool() {
         scene.models = {made({{0, 32, 11, 12}}), made({{0, 32, 2, 3}}), made({{0, 32, 10, 11}}, true), made({{0, 32, 16, 17}}, true),
                         made({{14, 4, 0, 24}}), made({{14, 4, 0, 1}}), made({{10, 12, 0, 1}}, false, "\x20\xff\x40\xff"),
-                        made({{14, 4, 0, 10}, {10, 12, 10, 12}}), made({{0, 32, 0, 24}})};
+                        made({{14, 4, 0, 10}, {10, 12, 10, 12}}), made({{0, 32, 0, 24}}), made({{14, 4, 12, 24}})};
         scene.water = {9, 9, {0.5F, 0.6F, 0.9F}};
         scene.eyeX = scene.eyeY = 4;
     }
@@ -2079,6 +2125,14 @@ static void testRings() {
     CHECK(many == runs(Pool::kHigher, {4, 4, 1, 0, 0}).first);
     const auto dense = [&](int tick) { return static_cast<double>(many[static_cast<std::size_t>(tick)]) / (1 + 3 * tick); };
     CHECK(dense(4) > 1.1 * dense(8) && dense(8) > 1.1 * dense(12));
+    // One that begins farther out is at once where that comes to later, and goes no
+    // farther; but the gaps come into it as if it had begun in the middle.
+    const std::vector<int> wide = runs(Pool::kWater, {4, 4, 1, 0, 0, 6}).first;
+    for (std::size_t tick = 0; tick < 20; tick++) {
+        CHECK(tick < 4 ? wide[tick] == many[tick + 2] : wide[tick] >= many[tick + 2]);
+        CHECK((wide[tick] > 0) == (many[tick + 2] > 0));
+    }
+    CHECK(wide[4] > 1.1 * many[6]);
     // On the blackest water it still has the colour of the light, and it is brighter
     // where it runs toward that.
     const Ring ring{4, 4, 1, 0, 0};
@@ -2215,6 +2269,36 @@ static void testLamps() {
     const std::vector<Point> laid = casts(Pool::kPost, {{Pool::kBlock, 4, 4, -12}, {Pool::kPost, 4, 4, 12}});
     CHECK(std::any_of(laid.begin(), laid.end(), [](Point at) { return at.x > 9 && at.y > -24 && at.y < -4; }));
 
+    // What is in the shade of another is so where it is seen in the water, too: as much
+    // of it, and as far down as it is high. (Black water shows nothing else as bright.
+    // Its place on the ground is 64 pixels left of the middle and 36 under it, and from
+    // 28 on only its sides are seen.)
+    const std::vector<int> water{Pool::kBed, Pool::kWater};
+    lamps({{4, 8}});
+    pool.scene.water.fill({});
+    const auto [clear, dim] = both(Pool::kPost, water, {{Pool::kHung, 4, 5}, {Pool::kPost, 4, 7, 14}});
+    std::array<int, 2> dimmed{};
+    std::array<int, 2> reach{};
+    for (const Point at : Pool::other(clear, dim)) {
+        const int away = std::abs(at.y - 36);
+        if (std::abs(at.x + 64) > 12 || away < 28 || Pool::red(clear, at) - Pool::red(dim, at) < 16) continue;
+        const int side = at.y > 36 ? 1 : 0;
+        dimmed.at(side)++;
+        reach.at(side) = std::max(reach.at(side), away);
+    }
+    CHECK(dimmed[0] > 80 && std::abs(dimmed[1] - dimmed[0]) < dimmed[0] / 5);
+    CHECK(reach[0] < 46 && std::abs(reach[1] - reach[0]) < 4);
+    // (And so it is where the picture ends before that other.)
+    pool.scene.eyeX = 4.625;
+    pool.scene.eyeY = 5.625;
+    auto framed = [&](int margin) {
+        pool.painter.paint(pool.scene, 40 + 2 * margin, 24 + 2 * margin, 2, 0);
+        return inside(pool.painter.picture(), margin);
+    };
+    CHECK(framed(0) == framed(80));
+    pool.scene.eyeX = pool.scene.eyeY = 4;
+    pool.scene.water.fill({0.5F, 0.6F, 0.9F});
+
     // The three sides of a block that are seen, by where the lamp is.
     auto sides = [&](const std::vector<Point> &at, double radius = 7) {
         lamps(at, radius);
@@ -2278,7 +2362,7 @@ static void testLamps() {
         lamps({{i % 9, 2 + i % 5}, {5, 3}}, i % 7 == 0 ? 2 : 6);
         Placed other{Pool::kTable, 4, 5 - i / 3 % 2, i % 3};
         other.dx = i / 4 % 4;
-        const Pool::Pixels shown = pool.shows(floor, {{i % 2 == 0 ? Pool::kPost : Pool::kPlate, 3 + i / 8 % 3, 3}, other});
+        const Pool::Pixels shown = pool.shows(i % 4 < 2 ? floor : water, {{i % 2 == 0 ? Pool::kPost : Pool::kPlate, 3 + i / 8 % 3, 3}, other});
         CHECK(shown == pool.anew(0));
     }
     // (So it is once other models have their numbers.)

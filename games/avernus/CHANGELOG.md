@@ -4,6 +4,12 @@ What changed in Avernus in each version of Lucerna, newest first.
 The game has the engine's version ([CONTRIBUTING.md](../../CONTRIBUTING.md#version-numbers)).
 What changed up to 0.199.0 is in [Lucerna's changelog](../../CHANGELOG.md).
 
+## 0.245.0 (2026-12-28)
+
+- In the voxel view a torch stands on top of a low wall, a stump or a rock, where it was sunk into higher ones.
+- The ring in the water shows about the feet as soon as a step ends, where it came out from under them late.
+- Drops fall into the higher pools of a cave too, and each ends on the face of its own.
+
 ## 0.244.0 (2026-12-27)
 
 - In the voxel view everyone and everything that stands or lies on the ground casts a shade in the light of every lamp.

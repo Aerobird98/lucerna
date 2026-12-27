@@ -751,7 +751,8 @@ fun row(keys) {
 fun rings() { return for ring in passing.rings() { ring->join(" ") }; }
 
 // From whoever comes into water a ring runs out as its step ends, a strong one
-// where the water is deep; none on the ground, and none from one that floats.
+// where the water is deep; none on the ground, and none from one that floats. It
+// begins beyond the feet, and so it shows at once.
 fun testWhoComesIntoWaterStirsIt() {
   var keys = ["water", "deep", "mud", "stones", "floor"];
   var made = row(keys);
@@ -771,7 +772,9 @@ fun testWhoComesIntoWaterStirsIt() {
       continue;
     }
     var late = passing.rings()[0][3];
-    assert(rings()->join() == "%(hero.x) %(hero.y) %(strength) %(late)", "%(key): %(rings())");
+    var from = passing.rings()[0][5];
+    assert(rings()->join() == "%(hero.x) %(hero.y) %(strength) %(late) 0 %(from)", "%(key): %(rings())");
+    for at in voxel.layer(forms.figure("hero", "idle"), 0) { assert(math.max(math.abs(at[0] - 15.5), math.abs(at[1] - 15.5)) < from, "a foot is at %(at)"); }
     var after = late * moments.TICK - time - poses.SLIDE;
     assert(after > -0.001 and after < moments.TICK, "%(key): the ring runs %(after) after the step");
   }
@@ -836,11 +839,10 @@ fun testDropsStirTheWater() {
   for at in level.around(made.hero.x, made.hero.y, 5) { made.game.level->setTile(at[0], at[1], level.WATER); }
   moments.forget();
   made.shows(10);
-  var drop = forms.tile("drop", nil, 0, 0, nil)[0];
   var falls = [];
   for at in made.world->layer("seen")->cells() {
     for one in beside.lies(made.world, at[0], at[1]) {
-      if one[0] == drop { falls->push([at[0], at[1], forms.about("drop").rings, one[2], voxel.ticks(one[0])]->join(" ")); }
+      if #one > 4 and one[4] != nil { falls->push([at[0], at[1], forms.about("drop").rings, one[2], voxel.ticks(one[0])]->join(" ")); }
     }
   }
   assert(#falls > 9 and falls->join() == rings()->join(), "%(#falls) drops, %(#rings()) rings");

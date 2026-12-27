@@ -43,7 +43,8 @@ Pads and reeds are met only in the styles that have light for them (`only`).
 - lichen and moss grow on a wall near deep water or grass, and a few bricks lie at the foot of a dry one;
 - a water runs out in shallows at the land on its sides and about its corners, and reeds stand along it here and there;
 - a cave's pool goes on into those no lower than it, and has a rim toward all else, with gaps it spills over (`flows`);
-- the threads of glow-worms leave the water that they hang over as it is (`hangs`);
+- the threads of glow-worms leave the water under them as it is (`hangs`);
+- a torch stands right on a low wall, and a drop ends on the face of its water (`atop`);
 - moss gathers under every light, and small lights or moths about it;
 - reeds, flowers, corals and weeds come in groves, and mist in a chasm (`bears`, `runs`);
 - what hides whoever is on it is cut low or trodden down, and so is what burns (`low`);
@@ -52,7 +53,7 @@ Pads and reeds are met only in the styles that have light for them (`only`).
 
 All of these are only to be seen: the game knows of none, so the tile view and the text say nothing of them.
 What lies on a cell is kept, and worked out again only when something near it has changed.
-`beside_test.nox` draws a piece of a level for each and asks what lies there, and whether it is what it would be anew.
+`beside_test.nox` draws a piece of a level for each and asks what lies there.
 
 ## What stands in the light
 
@@ -64,10 +65,10 @@ The ground, walls and plants do not.
 ## What stirs the water
 
 Water mirrors what stands about it, which the engine does by itself.
-Whatever touches it makes one and the same ring there, as strong as `rings` in `TILES` says:
+Whatever touches it makes the same ring, as strong as `rings` in `TILES` says:
 
 - whoever comes into it on foot or swimming, unless they float, when their step is done;
-- an item that falls into it, when it is there;
+- an item that falls into it;
 - a drop from the roof, over and over on one cell (`drop`);
 - a splash, the strongest, which throws up a crown of water too.
 
