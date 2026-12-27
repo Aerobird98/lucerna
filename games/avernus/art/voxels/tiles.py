@@ -31,6 +31,10 @@ class Ctx:
     def side(self, s):
         return self.nb.get(s, "floor")
 
+    def open(self):
+        """The sides a wall has a face at."""
+        return [k for k in SIDES if self.side(k) != "wall"]
+
 
 CTX = Ctx()
 
@@ -253,10 +257,10 @@ def low_wall(seed=0):
     return stone.low_wall(Tile(seed), CTX)
 
 
-def doorway(seed=0):
-    """A wall that goes on as those beside it, along x, with an arched passage through it. What shuts that is laid over it, near its
-    brink. So the arch comes out to there where the wall stands further back."""
-    t, fam = plain(seed), stone.WALLS[CTX.style]
+def doorway(seed=0, low=False):
+    """A wall that goes on as those beside it, along x, with an arched passage through it, or cut `low` as they are. What shuts that is
+    laid over it, near its brink. So the arch comes out to there where the wall stands further back."""
+    t, fam = low_wall(seed) if low else plain(seed), stone.WALLS[CTX.style]
     brink = range(3, 12) if CTX.style in stone.HEWN else (1,)
     arch = [abs(y - d) for k, y in (("-y", 0), ("+y", N - 1)) if CTX.side(k) != "wall" for d in brink]
     for x in range(N):
@@ -271,13 +275,9 @@ def doorway(seed=0):
                         t.put(x, y, G - 1, 2.1 + min(y, N - 1 - y, 9) * 0.05 - 0.8 * (y in (0, N - 1)), fam, 0.15)
             elif (z <= 16 and abs(ax) <= 13.5) or (z > 16 and r2 <= 13.6**2):
                 k = z // 5 if z <= 16 else int((np.degrees(np.arctan2(z - 16, ax)) + 7) // 26)
-                for y in arch if z >= 4 else ():
+                for y in arch if z >= 4 and not low else ():
                     t.put(x, y, G + z, 2.7 + (k % 2) * 0.5, fam, 0.15)
     return t
-
-
-def low_doorway(seed=0):
-    return stone.lowered(doorway(seed))
 
 
 def stairs(seed=0):
@@ -379,24 +379,47 @@ def puddle(seed=0):
     return t
 
 
+def heave(x, y, what, seed, size):
+    """How far in a place is in what lies about those corners of a tile that have it: 1 at such a corner, less than 0 outside of it. It
+    goes on in all the tiles that meet there. Its rim is ragged, but crosses the sides at the same place in every model."""
+    rise = lambda u: (lambda v: v * v * (3 - 2 * v))((u + 0.5) / N)
+    near = {"+x": rise(x), "-x": 1 - rise(x), "+y": rise(y), "-y": 1 - rise(y)}
+    inside = sum(near[at[:2]] * near[at[2:]] for at, kind in CTX.nb.items() if kind == what)
+    return 2 * inside - 1.12 + 1.5 * patches(x, y, seed, size) * min(1, edge(x, y) / 7)
+
+
 TRODDEN = (15, 1, 35, 18)  # lumps and hollows of these seeds are few and large
 
 
 def mud(seed=0):
-    """Mud on a floor: a low mass with a round rim, trodden into lumps, and murky water stands in the hollows between them. Toward its
-    sides, where more of it goes on, it is even, so one tile runs into the next."""
+    """A field of mud: one mass that runs on over all its tiles, with a round rim that has begun to dry, and trodden here and there.
+    Water stands in its low places, a voxel under a rim that is dark with wet."""
     t = Tile(seed)
     for x, y in np.ndindex(N, N):
-        deep, e = spread(x, y, seed), edge(x, y)
+        deep, pool = spread(x, y, seed), heave(x, y, "pool", seed + 3, 8)
         if deep < 0:
             continue
-        roll = 2.4 * patches(x, y, TRODDEN[seed], 11) * min(1, e / 6, deep / 6)
-        hollow, high = roll < -0.4, 0 if deep < 1.5 else 1 + (roll > 0.4)
-        for z in range(G - 1, G + (0 if hollow else high)):
-            t.put(x, y, z, 0.85 + 0.4 * (z - G + 1) + 0.45 * patches(x, y, seed + 9, 12) - 0.25 * (e == 0), "mire", 0)
-        if hollow:
-            t.put(x, y, G, 2.7 if roll > -0.46 and x + y > 31 else 2.0, "murk", 0)
+        if pool > 0:
+            t.put(x, y, G - 1, 0.6, "mire", 0)
+            t.put(x, y, G, 2.1 if pool > 0.28 else 1.7, "murk", 0)
             t.wet[x, y, G] = True
+            continue
+        roll = 2.4 * patches(x, y, TRODDEN[seed], 11) * min(1, edge(x, y) / 6, deep / 8)
+        lump = (0.4 < roll and seed in (0, 2)) - (roll < -0.4 and seed == 1)
+        wet = pool > -0.24
+        tone = 0.35 if deep < 3.5 else -0.25 if wet else 0.1 * lump
+        for z in range(G - 1, G - 1 + (1 if deep < 1.5 else 2 if deep < 3.5 else 3 + lump * (not wet))):
+            t.put(x, y, z, 1 + 0.14 * (z - G + 1) + tone, "mire", 0)
+    return t
+
+
+def clod(seed=0):
+    """A high place in a field of mud, which dries first: a broad flat back, laid over it."""
+    t = Tile(seed)
+    t.floats = True
+    for x, y in np.ndindex(N, N):
+        if heave(x, y, "clod", seed + 8, 9) > 0:
+            t.put(x, y, G + 2, 1.52, "mire", 0)
     return t
 
 
@@ -662,12 +685,12 @@ def bridge(seed=0):
 
 
 def niche(seed=0):
-    """A wall with a niche for a torch in the two faces the camera sees, and soot over it. That of a crypt stands too far back: there
-    a block on its bench holds the torch."""
+    """A wall with a niche for a torch in every face, or where it has none toward the eye, and soot over it. The face of a crypt's
+    stands too far back: there a block on its bench holds the torch."""
     t, fam = stone.wall(Tile(seed), CTX), stone.WALLS[CTX.style]
-    for k in ("+y", "+x"):
+    for k in CTX.open() or ("+x", "+y"):
         at = lambda u, d, z, k=k: (*stone.PLACE[k](u, d), G + z)
-        if CTX.style == "crypt":
+        if CTX.style == "crypt" and CTX.open():
             for u, d, z in np.ndindex(14, stone.BACK, 4):
                 if 2 <= u < 12 or z == 3:
                     t.put(*at(9 + u, d, stone.FOOT + z), 1.8 + 0.6 * (z == 3), fam)
@@ -2311,6 +2334,7 @@ TILES = {
     "stones": stones,
     "puddle": puddle,
     "mud": mud,
+    "clod": clod,
     "drop": drop,
     "glint": glint,
     "lily": lily,
@@ -2318,7 +2342,8 @@ TILES = {
     "niche": niche,
     "doorway": doorway,
     "passage": doorway,
-    "lowdoorway": low_doorway,
+    "lowdoorway": lambda seed=0: doorway(seed, low=True),
+    "lowpassage": lambda seed=0: doorway(seed, low=True),
     "barrel": barrel,
     "broken": lambda s=0: barrel(s, True),
     "lowbroken": lambda s=0: barrel(s, True, True),

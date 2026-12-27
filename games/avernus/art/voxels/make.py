@@ -208,7 +208,9 @@ def lying(s):
 # runs out at (and about a corner of the land), and what goes on where more of it lies beside: how many walls of a kind, and the
 # sides.
 FORMS = dict(none=(1, ""), one=(6, "+x"), two=(3, "+x+y"), across=(1, "+x-x"), three=(1, "+x-x+y"), all=(1, "+x-x+y-y"))
-IN_WALLS = ("niche", "doorway", "passage", "lowdoorway")
+IN_WALLS = ("doorway", "passage", "lowdoorway", "lowpassage")
+# And the corners about which something lies where four tiles of a kind meet, by the same names.
+CORNERS = dict(one=["+x+y"], two=["+x+y", "-x+y"], across=["+x+y", "-x-y"], three=["+x+y", "-x+y", "-x-y"], all=["+x+y", "-x+y", "-x-y", "+x-y"])
 
 
 def parted(open_, more, else_):
@@ -235,21 +237,21 @@ def house(add, style):
             put("wall-%s%d" % (name, i + 1), tiles.wall, seed, at, 0.3)
         if many and open_:
             put("dampwall-%s1" % name, tiles.wall, 5, at, 0.9)
+        if many:
+            put("niche-%s1" % name, tiles.TILES["niche"], 0, at)
         put("lowwall-%s1" % name, tiles.low_wall, 0, at)
     for name, build in (("nook", tiles.wall), ("lownook", tiles.low_wall)):
         put(name, build, 0, {**all_round("wall"), "+x+y": "floor"})
     put("brink", lambda s: stone.brink(tiles.Tile(s), tiles.CTX))
-    for name, low in (("claws", False), ("lowclaws", True)):
-        put(name + "-one1", lambda s, low=low: lairs.claws(s, low), 0, parted("+x", "floor", "wall"))
     for (name, (many, open_)), low in itertools.product(FORMS.items() if style == "cave" else (), (False, True)):
-        if open_ and (many or low):
-            put("%shole-%s1" % ("low" * low, name), lambda s, low=low: lairs.hole(s, low), 0, parted(open_, "floor", "wall"))
+        for what in (lairs.claws, lairs.hole) if open_ and (many or low) else ():  # (Always in rock.)
+            put("%s%s-%s1" % ("low" * low, what.__name__, name), lambda s, w=what, low=low: w(s, low), 0, parted(open_, "floor", "wall"))
     for name in IN_WALLS:  # in a wall that runs along x, and is full at the back where nothing is known behind it
-        put(name, tiles.TILES[name], 0, parted("+y-y" if name in ("passage", "lowdoorway") else "+y", "floor", "wall"))
+        put(name, tiles.TILES[name], 0, parted("+y-y" if name.endswith("passage") else "+y", "floor", "wall"))
     for cut, low in (("", False), ("low", True)):
         put(cut + "door", doors.DOORS[style](False, low))
         put(cut + "openDoor", doors.DOORS[style](True, low))
-        put(cut + "torch", lamps.ALONE if low else lamps.IN_NICHES, ticks=ROUND)
+        put(cut + "torch", lamps.ALONE if low else lamps.IN_NICHE, ticks=ROUND)
     for i in range(4):
         add("edges/%s/bricks%d" % (style, i + 1), 1, lambda t, s=2 * i + 1: edge("wall", s, style))
         add("edges/%s/sill%d" % (style, i + 1), 1, lambda t, s=i: edge("other", s, style))
@@ -303,6 +305,13 @@ def ground(add):
                     ROUND,
                     lambda t, k=kind, s=i, at=parted(open_, "more", "floor"): built(tiles.TILES[k], s, at),
                 )
+    for (about, corners), i in itertools.product(CORNERS.items(), range(4)):
+        if i < 2:
+            add("tiles/clod-none-%s%d" % (about, i + 1), 1, lambda t, s=i, at=dict.fromkeys(corners, "clod"): built(tiles.TILES["clod"], s, at))
+        for name, (_, open_) in FORMS.items():  # (No tile of mud is under water at all of its corners.)
+            if about != "all" and all(at[:2] in open_ and at[2:] in open_ for at in corners):
+                at = {**parted(open_, "more", "floor"), **dict.fromkeys(corners, "pool")}
+                add("tiles/mud-%s-%s%d" % (name, about, i + 1), 1, lambda t, s=i, at=at: built(tiles.TILES["mud"], s, at))
     for hue, i in np.ndindex(len(PAVING["cave"]), 2):
         add("tiles/bed%d-%d" % (hue + 1, i + 1), 1, lambda t, s=SEEDS[i], h=hue: built(lambda s: lairs.bed(s, h), s))
     for cut, low in (("", False), ("low", True)):
@@ -316,7 +325,7 @@ def ground(add):
         add("tiles/%scorner-two1" % name, 1, lambda t, up=step: built(lambda s: grotto.cusp(s, up)))
     for i in range(4):
         add("tiles/glowworms%d" % (i + 1), ROUND, lambda t, s=i: built(grotto.glowworms, s))
-    above = ("floor", "chip", *IN_WALLS, "water", "deep", "sward", "grass", "lowgrass", "flowers", "bridge", "stones")
+    above = ("floor", "chip", "clod", "niche", *IN_WALLS, "water", "deep", "sward", "grass", "lowgrass", "flowers", "bridge", "stones")
     for name, build in tiles.TILES.items():
         if name in above:
             continue

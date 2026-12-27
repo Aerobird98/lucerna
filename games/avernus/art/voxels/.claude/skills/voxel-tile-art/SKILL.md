@@ -21,7 +21,6 @@ Fire is in `flames.py`, gases are in `air.py`, and bolts, bursts and blood in `e
    A voxel that differs from its neighbours is part of a form with a cause.
    A surface with nothing on it is just as wrong.
 5. How a tile looks follows from what is beside it and how damp its place is.
-   This is looks only and never a rule of the game.
 6. It stands out on the floors of all four styles, for the game lays it on any of them.
 
 ## The tile
@@ -43,11 +42,13 @@ Fire is in `flames.py`, gases are in `air.py`, and bolts, bursts and blood in `e
 
 - What lies beside its like is one thing with it: a long table, a bench, one puddle, one meadow.
 - What is spilled, burned or grown on a floor has a ragged rim (`spread`).
+- Uneven ground, as mud is, lies high or low about the points where four tiles meet (`heaves`).
+  A puddle, a lump or a dark line in every tile draws the grid.
+  It is made for each set of such corners too (`CORNERS` in `make.py`), and its pools are holes in it.
 - Dry mud (`tiles.cracked`) is painted flat into the floor: a voxel higher it was paving.
   No crack runs along a tile's side, and wet mud lies over it (`dries`).
 - Its builder asks `goes(side)` and is made for six sets of sides (none, one, two, across, three, all).
   Name it in `JOINED`, and give it `joins` in `TILES` of `outputs/forms.nox`.
-- `outputs/beside.nox` asks what is beside what: a rule goes there only if no word of that table says it.
 
 ## No pattern shows
 
@@ -55,7 +56,7 @@ The eye finds at once what comes back, so `TILES` says how a tile varies by its 
 
 - `many` models, each lying in so many `ways`, turned and as in a mirror.
   Neither is the same on two cells side by side.
-- `ways` is 8 for what has no front, 4 for what looks the same from behind, and 2 for grass, which so needs five models.
+- `ways` is 8 for what has no front, 4 for what looks the same from behind, and 2 for grass.
 - `runs`: a hue or a kind of plant runs on over many cells, while the form changes by the cell.
 - `bears`: what draws the eye, as a chipped corner does, is no part of a tile but lies on one in ten.
   Growth comes in groves of one kind, with bare ground between.
@@ -72,8 +73,7 @@ The eye finds at once what comes back, so `TILES` says how a tile varies by its 
   Outline and stuff tell its style, never a colour alone.
 - A light is one fire in a holder of its style (`lamps.py`), as large and as high in all.
 - A change of state is the same model with one part moved: an open chest has its lid thrown back.
-- Nothing is drawn as its icon.
-  Crossed bones, an even web and a ring painted on a trap all look childish.
+- Nothing is drawn as its icon, such as crossed bones or an even web.
 - On a thing, age is what its material does: iron bleeds rust onto wood, wax runs from a candle.
 - A statue is one of the game's own creatures in a frame it really has (`statue`): a pose made for it looks wrong beside them.
 - What fell is what it was, a drum of a pillar or a sheet of wall, and low enough to walk over.
@@ -94,7 +94,7 @@ The eye finds at once what comes back, so `TILES` says how a tile varies by its 
 
 - Whoever or whatever is on a tile is seen (`voxels_test.nox` counts it).
 - An altar or a table keeps its middle empty.
-- What would hide someone is made a second time, cut low: a door, a barrel, a chair, a cage.
+- What would hide someone is made a second time, cut low.
 - Grass under a foot is the same tufts, trodden outward and paler.
 - What is spilled is a flat stain, laid over whatever is there by [`voxel.stain`](../../../../../../../docs/voxel.md).
 

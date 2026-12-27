@@ -4,6 +4,13 @@ What changed in Avernus in each version of Lucerna, newest first.
 The game has the engine's version ([CONTRIBUTING.md](../../CONTRIBUTING.md#version-numbers)).
 What changed up to 0.199.0 is in [Lucerna's changelog](../../CHANGELOG.md).
 
+## 0.242.0 (2026-12-27)
+
+- In the voxel view mud is one mire with pools and dry backs that go over many steps, where each step had a puddle of its own.
+- It has a ragged rim at water and puddles too, where it ended in a straight line.
+- The ledges of a wall and its pale line run on around a corner with a torch, claw marks or a hole, where they broke off.
+- A door is flush with its wall at a side that is not known yet, where its frame stood out of it.
+
 ## 0.241.0 (2026-12-27)
 
 - In the voxel view the pale line along a high wall runs on where that ends at a low one, and over every door and torch.
