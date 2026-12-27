@@ -9,6 +9,26 @@ A sign is 8 by 8 pixels in one colour, and the tile view has nothing else to say
 The signs are the font's, after Hauberk, and a few of our own that `tiles.py` draws into its empty cells.
 Which thing has which sign and colour is in `outputs/looks.nox`.
 
+## Hauberk first
+
+The user's rule: a sign taken from Hauberk stays, and we draw only what Hauberk does not have.
+
+1. Look the thing up in Hauberk's source: `lib/src/content/tiles.dart` for tiles, `lib/src/content/item/` for items.
+2. If Hauberk has the thing, it has Hauberk's sign, even where another drawing would read better.
+3. If it does not, look for a sign that means nearly the same: its candle, brazier, low wall, helm and shield are still unused.
+4. Only then draw one of our own.
+   Never borrow the sign of something else: gloves and boots once stood for herbs.
+
+## In Hauberk's hand
+
+A new sign stands beside Hauberk's, so it is built as they are.
+
+- Its pictures are solid: half of them light 17 to 25 pixels, and 22 is the middle.
+- A plant follows its trees: a crown up to 7 wide, with a hole or two of one pixel.
+  Under it are a stem of 1 and a foot of 3, on the seventh row.
+  Herbs drawn in lines of one pixel looked foreign beside them.
+- Detail is a hole in the mass, not a line round it.
+
 ## What matters most
 
 1. **The shape names the thing, and the colour only its kind.**
@@ -17,7 +37,7 @@ Which thing has which sign and colour is in `outputs/looks.nox`.
 2. **A sign stands for one thing.**
    A cobweb for "explore" tells nothing.
 3. **Letters are creatures, and pictures are all else.**
-   A statue drawn as a P is one more creature.
+   The statue's P is Hauberk's, and the one exception.
 4. **One mark carries it.**
    Find the one part that names the thing (a keyhole, the gap under a floating cap) and draw it too big.
    Then take away every pixel that does not help it.
@@ -47,7 +67,7 @@ What belongs together shares a build, and one feature of it changes.
 | Family | What it shares | What changes |
 | --- | --- | --- |
 | Mushrooms | A cap over a stem. | The cap: apart from its stem, spotted, with rays. |
-| Herbs | A stem and no cap. | How it grows: waves, an umbel, storeys, a curl. |
+| Herbs | A stem on a foot, and no cap. | How it grows: waves, umbels, storeys, a curl. |
 | Weapons | The slant. | The head. |
 | Flasks | A lip and a neck. | The belly. The shape never tells what a potion does. |
 | What is locked | The shape of what is open. | A keyhole in the middle. |
@@ -56,7 +76,7 @@ What belongs together shares a build, and one feature of it changes.
 ## Letters
 
 - A creature has the first letter of its English name, a capital if it is big.
-- If that is taken or too alike, take the letter that looks like the creature: a bat is a v, for its wings.
+- If that is taken or too alike, take the letter that looks like the creature: a spider is an x, for its legs.
 - Pairs this font draws alike: b h, c o, e o, g s, g y.
 - And of its capitals: B D O R, G B O S, H N K R.
 - Kinds of one people share a letter.
@@ -80,6 +100,7 @@ python3 games/avernus/art/signs.py near
    Cover the names and say what each is.
 2. Read the pairs `near` finds.
    Two shapes under 0.27 apart are easy to take for each other: a trap and a flask had 0.23.
+   A plain cap on a stem is 0.19 from the shrub, so every mushroom needs a mark of its own.
    Colours under 12 apart are, too, or under 8 for the red-green blind.
 3. Weigh each by how often the two meet and by what a mistake costs.
    A pair that never shares a level can stay.
@@ -99,6 +120,7 @@ python3 games/avernus/art/signs.py near
 
 ## What the user chose
 
+- Hauberk's signs stay, also for the statue, the bows, the flasks, the meat, the hero and the goblins: other drawings were offered and not taken.
 - Stairs are the sign `>` with no ground, doors and the fire stay as they are, and signs do not move.
 - Potions keep four flasks and scrolls four rolls, by their look.
 - An icon is a picture of the font where it has a fitting one.
