@@ -25,7 +25,7 @@ A new style brings a folder of models, and `voxels_test.nox` says which are miss
 - a chair alone looks at the table beside it, a chest and a statue at the open ground (`faces`);
 - water with nothing deep near it is a puddle, with the floor to be seen through it;
 - a wall shows its faces where the ground beside it is open, and in a corner they go on until they meet (`nook`);
-- what is built into the wall of a crypt or grew on that of a cave takes two of its cells (`bay`), and in a crypt columns stand between;
+- what is built or grew into a wall takes two of its cells (`bay`), and in a crypt columns stand between;
 - it is built in the style of the ground behind it, or else of that before it (`style`);
 - a sill lies where the floors of two styles meet (`bounds`);
 - a wall before open ground is cut low, so that it hides nobody, and so is the rock behind it;
@@ -35,7 +35,7 @@ A new style brings a folder of models, and `voxels_test.nox` says which are miss
 - a cobweb hangs on the wall behind it, or in the corner of two;
 - lichen and moss grow on a wall near deep water or grass, and a few bricks lie at the foot of a dry one;
 - a water runs out in shallows at the land on its sides and about its corners, and reeds stand along it here and there;
-- a pool in a cave goes on into those that lie no lower, and has a rim toward all else, which it runs over here and there (`flows`);
+- a cave's pool goes on into those no lower than it, and has a rim toward all else, with gaps it spills over (`flows`);
 - the threads of glow-worms leave the water that they hang over as it is (`hangs`);
 - moss and small lights gather about every torch;
 - reeds, flowers, corals and weeds come in groves, and mist in a chasm (`bears`, `runs`);
