@@ -116,6 +116,24 @@ fun testAHurlingBlow() {
   assert(troll.away, "the blow does not hurl over the edge");
 }
 
+// A roar takes the heart out of the enemies near, and wakes who hears it.
+fun testARoarFrightensAndWakes() {
+  var game = scene.alone(7);
+  var hero = game.hero;
+  var rat = scene.put(game, "rat", hero.x - 6, hero.y, true);
+  var bear = scene.put(game, "bear", hero.x + 6, hero.y);
+  assert(not moves.Make("roar", hero.x, hero.y)->perform(game, bear).ok, "a roar from too far off");
+  bear.x = hero.x + 3;
+  assert(moves.Make("roar", hero.x, hero.y)->perform(game, bear).ok, "no roar");
+  assert(hero->under("frightened") and not rat.asleep, "the hero has %(for condition in hero.conditions { condition.key })");
+  // The hero's own.
+  hero.slots = ["roar"];
+  rat.asleep = true;
+  game->look();
+  assert(moves.Make("roar", hero.x, hero.y)->perform(game, hero).ok, "no roar of the hero's");
+  assert(bear->under("frightened") and not rat->under("frightened") and not rat.asleep, "the bear has %(for condition in bear.conditions { condition.key })");
+}
+
 // A thief takes a thing that is not in use, and runs with it.
 fun testAThiefTakesWhatIsNotInUse() {
   var g = scene.alone(3);

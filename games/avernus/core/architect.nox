@@ -485,6 +485,7 @@ fun strew(map, dice, taken) {
 // them on the fourth. The one beside such a rock may be free without it. They
 // are walls as before: it is only to be seen.
 fun weather(map) {
+  var free = [=];
   var todo = [];
   for tile in ROCK { todo = todo .. map.tiles->cells(tile); }
   for at in todo {
@@ -494,11 +495,12 @@ fun weather(map) {
     var rocks = STYLES[map->styleAt(x, y)].rocks;
     if rocks == nil or map->mark(x, y) != nil { continue; }
     var beside = for side in level.SIDES { [x + side[0], y + side[1]] };
-    var holds = for one in beside { if level.opaque(map->tile(one[0], one[1])) and map->mark(one[0], one[1]) == nil { one } };
+    var holds = for one in beside { if level.opaque(map->tile(one[0], one[1])) and free[map->index(one[0], one[1])] == nil { one } };
     if #holds > 1 or (#holds == 1 and not (map->tile(holds[0][0], holds[0][1]) in ROCK)) { continue; }
     for rock in rocks {
       if not (tile in level.DECOR[rock.mark].on) or (rock.beside != nil and map.tiles->count(x, y, 1, rock.beside) == 0) { continue; }
       map.marks[map->index(x, y)] = rock.mark;
+      free[map->index(x, y)] = true;
       for one in holds { todo->push(one); }
       break;
     }

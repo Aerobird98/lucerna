@@ -40,7 +40,18 @@ fun lungeThrough(game, actor, x, y) {
 // monster's; to the howler itself, for the hero's challenge.
 fun howl(game, actor, move, x, y) {
   game->told(actor, "message.move.howl");
-  game->rouse(actor, actor.x, actor.y, rules.monsters.howl, if actor->heroic() { [actor.x, actor.y] } else { [x, y] });
+  game->rouse(actor, actor.x, actor.y, rules.monsters.cry, if actor->heroic() { [actor.x, actor.y] } else { [x, y] });
+  return turn.succeed();
+}
+
+// A roar wakes who hears it as a howl does, but calls no one: every enemy near
+// that sees where it comes from gets what it gives.
+fun roar(game, actor, move, x, y) {
+  game->told(actor, "message.move.roar");
+  game->rouse(actor, actor.x, actor.y, rules.monsters.cry, nil);
+  for enemy in game->enemies(actor) {
+    if rl.steps(actor.x, actor.y, enemy.x, enemy.y) <= move.reach { game->befall(enemy, move, actor); }
+  }
   return turn.succeed();
 }
 
@@ -104,6 +115,7 @@ fun afflict(game, actor, move, x, y) {
 // clear shot from two steps or more, "lunge" an enemy two steps away,
 // nil nothing); "hit", made by itself when the user's blow lands.
 // reach: from no farther than so many steps.
+// cry: it is heard from afar.
 // gives: the condition it puts on the enemy, for `turns` turns: at once
 // when it "sees", with the blow when it is a "hit" move. helps: the
 // condition goes on a friend in sight instead (the hero has none, and
@@ -123,7 +135,10 @@ fun afflict(game, actor, move, x, y) {
 // are done alike.
 def MOVES = [
   howl = [
-    worth = 0, when = "sees", does = howl, chance = 0.3, wait = 60, learn = 3
+    worth = 0, when = "sees", does = howl, cry = true, chance = 0.3, wait = 60, learn = 3
+  ],
+  roar = [
+    worth = 0, when = "sees", does = roar, cry = true, gives = "frightened", turns = 4, reach = 5, chance = 0.6, wait = 60, learn = 3
   ],
   poison = [
     worth = 3, when = "hit", gives = "poisoned", turns = rules.turns.poisoned, chance = 0.2, learn = 4
@@ -199,8 +214,8 @@ fun refusal(game, actor, move, x, y) {
   var why = lacks(actor, move);
   if why != nil { return why; }
   var steps = rl.steps(actor.x, actor.y, x, y);
-  var there = match move.aim {
-    "far" { steps >= 2 and steps <= (move.reach or steps) and game->clearShot(actor, x, y) }
+  var there = steps <= (move.reach or steps) and match move.aim {
+    "far" { steps >= 2 and game->clearShot(actor, x, y) }
     "lunge" { lungeThrough(game, actor, x, y) != nil }
   } else { true };
   return if there { nil } else { texts.line("message.move.notThere", [verb = texts.word(move, "verb")]) };
@@ -344,8 +359,8 @@ fun choose(game, actor, enemy, dice) {
       if friend != nil and not friend->under(move.gives) { return Make(key, friend.x, friend.y); }
       continue;
     }
-    // A howl brings every monster that hears it, and gloom falls on the
-    // hero itself: no hero chooses those by itself, they are the
+    // A howl brings every monster that hears it, a roar wakes them, and gloom
+    // falls on the hero itself: no hero chooses those by itself, they are the
     // player's to make.
     if move.aim == nil and actor->heroic() { continue; }
     // By itself no one overcharges a staff that harms no one.

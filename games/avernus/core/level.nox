@@ -190,7 +190,11 @@ def DECOR = [
   rubble = [key = "rubble", on = [FLOOR]],
   dripstone = [key = "dripstone", on = [WALL, SECRET_DOOR]],
   boulder = [key = "boulder", on = [WALL, SECRET_DOOR]],
-  torchstone = [key = "torchstone", on = [TORCH]]
+  torchstone = [key = "torchstone", on = [TORCH]],
+  // Of a big beast (machines.nox).
+  claws = [key = "claws", on = [WALL]],
+  bed = [key = "bed", on = [FLOOR]],
+  skull = [key = "skull", on = [STATUE]]
 ];
 texts.dress(DECOR, "decor");
 
@@ -314,6 +318,8 @@ class Level {
                       // of DECOR), and
   var stains = [=];   // where blood was shed: [whether the hero's, the
                       // hero's turn it was shed in].
+  var signs = [];     // [x, y] of the marks that tell of what is near, not
+                      // seen yet.
   var worts = [];     // [x, y, turns] of every stalk of a herb: how long its next
                       // pod has been growing.
   var traps = [=];    // By cell index: the kind of the trap in the floor
@@ -493,8 +499,16 @@ class Level {
     return priced(self.knownCost, safe, 1);
   }
 
+  // Whether a breed lives in the part of the level a cell is in (`styles`).
+  fun home(self, breed, x, y) { return breed.styles == nil or breed.styles[self->styleAt(x, y)] != nil; }
+  // Whether an actor does not leave where its breed lives: one that `stays`
+  // there, but not once it was put out of it, until it is back.
+  fun stays(self, actor) { return actor.breed.stays == true and self->home(actor.breed, actor.x, actor.y); }
+
   // Whether an actor steps onto a cell of itself.
-  fun enters(self, actor, x, y) { return self->open(x, y, actor->way()) and keeps(actor.breed, self->tile(x, y)) == nil; }
+  fun enters(self, actor, x, y) {
+    return self->open(x, y, actor->way()) and keeps(actor.breed, self->tile(x, y)) == nil and (not self->stays(actor) or self->home(actor.breed, x, y));
+  }
 
   // What a step costs an actor, by the way it goes (Actor.way): there is none
   // to where its breed keeps from (see keeps).
@@ -502,7 +516,8 @@ class Level {
     if actor.breed.deep { return self->sunk(); }
     var way = actor->way();
     var cost = if way == "float" { self.flown } else if way == "swim" { self.swum } else { self.cost };
-    return if actor.breed.barred { self->doorless(cost) } else { cost };
+    if actor.breed.barred { cost = self->doorless(cost); }
+    return if self->stays(actor) { self->homely(cost, actor.breed) } else { cost };
   }
   // The same after someone: one of deep water goes as if it came ashore too, and
   // so lurks where the way over land leads on.
@@ -517,6 +532,13 @@ class Level {
   fun doorless(self, cost) {
     var own = cost->copy();
     own->fill(DOORLESS, self.tiles);
+    return own;
+  }
+
+  // A cost with no way out of the parts of the level a breed lives in: a copy.
+  fun homely(self, cost, breed) {
+    var own = cost->copy();
+    for i, style in self.quarters { if breed.styles[style] == nil { own->fill(0, self.quarter, i); } }
     return own;
   }
 

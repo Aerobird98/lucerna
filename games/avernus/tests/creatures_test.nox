@@ -168,3 +168,75 @@ fun testNoOneGetsPastAFight() {
   scene.rests(game, 5);
   assert(first.x == x + 2 and second.x == x + 1, "they are at %([first.x - x, second.x - x])");
 }
+
+// The same square cut in two: a cave up to its middle, halls beyond.
+fun border() {
+  var made = square();
+  var map = made[0].level;
+  map.quarters = ["cave", "halls"];
+  map.quarter->fill(0);
+  for at in level.around(made[1], made[2], 7) { if at[0] > made[1] { map.quarter->set(at[0], at[1], 1); } }
+  return made;
+}
+
+// A bear lets be who keeps away from it; not who comes near, wakes it or
+// strikes it.
+fun testACalmOneIsDisturbed() {
+  var disturbs = [
+    near = fun(game, bear) { move(game, bear.x + 2, bear.y); },
+    wakes = fun(game, bear) {
+      bear.asleep = true;
+      game->rouse(nil, bear.x, bear.y, 1, nil);
+    },
+    strikes = fun(game, bear) { bear->hurt(game, 1, game.hero); }
+  ];
+  for name, disturb in disturbs {
+    var made = border();
+    var game = made[0];
+    var x = made[1];
+    var y = made[2];
+    move(game, x - 1, y);
+    var bear = scene.put(game, "bear", x - 5, y);
+    bear.darkvision = 7;  // (Whatever light there is.)
+    scene.rests(game, 5);
+    assert(bear.target == nil and bear.x == x - 5, "the bear is %(bear->state()) at %(bear.x - x)");
+    bear.asleep = false;
+    disturb(game, bear);
+    scene.rests(game, 1);
+    assert(bear->state() == "hunting", "%(name): the bear is %(bear->state())");
+  }
+}
+
+// It does not leave its cave, not even struck from out there: then it runs.
+fun testOneThatStaysLeavesNoCave() {
+  var made = border();
+  var game = made[0];
+  var x = made[1];
+  var y = made[2];
+  move(game, x + 4, y);
+  var bear = scene.put(game, "bear", x - 1, y);
+  bear.darkvision = 7;
+  bear.target = [x + 4, y];
+  for i in range(10) {
+    scene.rests(game, 2);
+    assert(bear.x <= x and bear.target == nil, "the bear is %(bear->state()) at %(bear.x - x)");
+  }
+  bear.asleep = false;
+  bear->hurt(game, 1, game.hero);
+  assert(bear.fleeing and bear.target == nil, "the bear is %(bear->state())");
+  move(game, x, y);
+  bear->hurt(game, 1, game.hero);
+  scene.rests(game, 1);
+  assert(not bear.fleeing and bear->state() == "hunting", "in its cave the bear is %(bear->state())");
+}
+
+// With no one about it goes back to where it slept, and sleeps.
+fun testOneThatStaysGoesBackToItsDen() {
+  var made = border();
+  var game = made[0];
+  var bear = scene.put(game, "bear", made[1] - 5, made[2]);
+  bear.x += 4;
+  assert(comes(game, bear, bear.den[0], bear.den[1], 12), "it is at %([bear.x, bear.y]), its den at %(bear.den)");
+  for i in range(100) { if not bear.asleep { scene.rests(game, 1); } }
+  assert(bear.asleep and bear->there(bear.den), "it does not sleep in its den");
+}

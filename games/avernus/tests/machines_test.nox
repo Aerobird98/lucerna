@@ -6,6 +6,7 @@ import core.level;
 import core.monsters;
 import core.play;
 import tests.scene;
+import math;
 import rl;
 import core.rules;
 
@@ -142,7 +143,7 @@ fun testAFloorFallsIn() {
   var game = found.game;
   var map = game.level;
   var cells = found.machine.cells;
-  var far = for cell in cells { if not near(found.machine, cell[0], cell[1]) and map->tile(cell[0], cell[1]) == level.FLOOR { cell } };
+  var far = for cell in cells { if not near(found.machine, cell[0], cell[1]) and map->passable(cell[0], cell[1]) and map->tile(cell[0], cell[1]) != level.ALTAR { cell } };
   var other = items.Item("sword");
   game->lay(other, far[0][0], far[0][1]);
   var hp = game.hero.hp;
@@ -163,4 +164,68 @@ fun testAFloorFallsIn() {
   for seed in range(1, 40) {
     for machine in play.unwatched(seed, [depth = rules.levels.depths]).level.machines { assert(machine.name != "falling floor", "seed %(seed): the last floor falls in"); }
   }
+}
+
+// A bear sleeps in its bed before what its den holds, and has clawed a wall on
+// the way there, of which the hero is told on seeing it. What is in the way
+// there keeps no one from anywhere.
+fun testABearsDenIsToldOf() {
+  var dens = 0;
+  var told = 0;
+  for seed in range(1, 61) {
+    var game = play.unwatched(seed, [depth = 5, mood = "plain"]);
+    var map = game.level;
+    for i, machine in map.machines {
+      if machine.name != "bear's den" { continue; }
+      dens += 1;
+      var bears = for one in game.monsters { if one.breed == monsters.BREEDS.bear { one } };
+      assert(#bears == 1 and bears[0].asleep and map.claimed->get(bears[0].x, bears[0].y) == i + 1, "seed %(seed): %(#bears) bears");
+      assert(map->mark(bears[0].x, bears[0].y) == level.DECOR.bed, "seed %(seed): the bear has no bed");
+      var ways = rl.dijkstra(map.cost, [map.start]);
+      for cell in machine.cells { assert(not map->passable(cell[0], cell[1]) or ways->get(cell[0], cell[1]) != math.inf, "seed %(seed): no way to %(cell)"); }
+      for at in map.signs {
+        assert(map->mark(at[0], at[1]) == level.DECOR.claws, "seed %(seed): no claw marks at %(at)");
+        for side in level.SIDES {
+          if told > 0 or not map->passable(at[0] + side[0], at[1] + side[1]) { continue; }
+          game.hero.x = at[0] + side[0];
+          game.hero.y = at[1] + side[1];
+          scene.clear(game);
+          scene.rests(game, 1);
+          assert("decor.claws.sign" in scene.said(game) and #map.signs == 0, "seed %(seed): %(scene.said(game))");
+        }
+        told += 1;
+      }
+    }
+  }
+  assert(dens > 9 and told > dens \ 2, "%(dens) dens, %(told) of them told of");
+}
+
+// The bats of a colony sleep while the hero goes by, and not when a barrel is
+// broken there.
+fun testABatColonyWakesToANoise() {
+  var woken = 0;
+  var colonies = 0;
+  for seed in range(1, 200) {
+    var game = play.unwatched(seed, [depth = 4, mood = "plain"]);
+    for i, machine in game.level.machines {
+      if machine.name != "bat colony" { continue; }
+      colonies += 1;
+      var bats = for one in game.monsters { if one.breed == monsters.BREEDS.bat and game.level.claimed->get(one.x, one.y) == i + 1 { one } };
+      assert(#bats > 2 and #(for one in bats { if not one.asleep { one } }) == 0, "seed %(seed): %(#bats) bats");
+      scene.clear(game);
+      for one in bats {
+        one.hp = one.maxHp;
+        game->add(one);
+      }
+      game.hero.x = bats[0].x;
+      game.hero.y = bats[0].y;
+      bats[0].hp = 0;
+      scene.rests(game, 5);
+      if not bats[1].asleep { woken += 1; }
+      game->smash(game.hero, game.hero.x, game.hero.y);
+      assert(not bats[1].asleep, "seed %(seed): the bats sleep on");
+    }
+    if colonies > 9 { break; }
+  }
+  assert(colonies > 9 and woken < 5, "%(woken) of %(colonies) colonies woke");
 }
