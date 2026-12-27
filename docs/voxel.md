@@ -28,6 +28,7 @@ voxel.show(20, 0, 60, 34, hero.x, hero.y, 8);
 | `voxel.model(file, casts?)` | The number of a model, read from the game's files the first time. Lamps cast the shade of one that `casts`. |
 | `voxel.part(model, corners)` | The number of a model that is some quarters of another: those at these corners, from `0` toward x and y on to `3`. |
 | `voxel.fitted(model, other, turn?)` | The number of a model that is only what of a model lies where another, turned as `put` says, has a voxel at rest. |
+| `voxel.atop(model, other, turn?)` | The number of a model that is a model raised, or let down, until it stands right on another, turned as `put` says. |
 | `voxel.layer(model, z, turn?)` | Where a model, turned as `put` says, has a voxel so high at rest, each as `[x, y]`. |
 | `voxel.clear(count?)` | No model stands anywhere any more, or only the first `count` that were put. |
 | `voxel.count()` | How many models stand on the level now. |
@@ -37,7 +38,7 @@ voxel.show(20, 0, 60, 34, hero.x, hero.y, 8);
 | `voxel.light(light, dark?)` | The light on the cells, as [`rl.light`](rl.md) gives it, and the colour `dark` everything has where none falls. |
 | `voxel.lamps(opaque, lights)` | The lamps that light is of, and what stops them, as `rl.light` takes both: things have bright and dark sides, rims and shades. |
 | `voxel.water(kinds, colours, reach?)` | The colour that the water on each cell lets through: that which the map `colours` has for its number in a field. |
-| `voxel.rings(rings)` | These rings run out on the water, in place of those that did: each is `[x, y, strength, late?, every?]`. |
+| `voxel.rings(rings)` | These rings run out on the water, in place of those that did: each is `[x, y, strength, late?, every?, from?]`. |
 | `voxel.show(left, top, width, height, x, y, wide)` | Shows the picture in this part of the grid, with the cell `x`, `y` in its middle (or a voxel beside it, by a fraction). |
 | `voxel.mark(x, y, colour)` | The ground of a cell takes a colour, or a pane of dark glass does where there is none, until `show` is called again. |
 | `voxel.shown(x, y)` | The `[column, row]` of the grid over the middle of a cell of the level, `nil` outside the picture. |
@@ -90,12 +91,11 @@ With a `reach` a cell has that of all cells so near, so one kind of water runs i
 
 It mirrors whatever stands about and is more than a voxel high, but for what is only `"felt"`.
 Its face is a voxel under the ground or higher, and a pool that lies higher mirrors from its own.
-In the image nothing casts a shade on another.
 
 A ring runs out from the middle of a cell, or from beside it by a fraction.
 The image in the water falls into rows as it passes, and pale dashes show where it is.
 Its `strength`, 1 at the most, tells how far it runs, how fast and how bright.
-It begins at the tick `late`, and with `every` again after so many ticks.
+It begins at the tick `late`, `from` voxels out, and if `every` is not 0 again after so many ticks.
 
 ## What moves, and the eye
 

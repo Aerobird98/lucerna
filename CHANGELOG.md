@@ -5,6 +5,12 @@ A version is the one in `project()` of `CMakeLists.txt`; what its three numbers 
 Every commit that changes the version adds its entry here.
 What changed in Avernus after 0.199.0 is in [its own changelog](games/avernus/CHANGELOG.md); up to 0.199.0 it is here.
 
+## 0.245.0 (2026-12-28)
+
+- `voxel.atop` gives a model as it stands right on another, however high that is.
+- A ring of `voxel.rings` can begin some voxels out, from beyond the feet of whoever makes it.
+- In the voxel view what is in the shade of another is so in its image in the water too.
+
 ## 0.244.0 (2026-12-27)
 
 - In the voxel view `voxel.lamps` lights every voxel by itself: sides that look away from a lamp are darker, and rims glint.

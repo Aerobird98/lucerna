@@ -77,7 +77,7 @@ int rounds(int number, int many) { return (number - around(number, many)) / many
 
 // How far a ring has run at a step of it, a step for each tick, and how far it
 // does at all, both in voxels.
-double front(const Ring &ring, long step) { return 1 + static_cast<double>(step) * (1 + 2 * ring.strength); }
+double front(const Ring &ring, long step) { return ring.from + 1 + static_cast<double>(step) * (1 + 2 * ring.strength); }
 double most(const Ring &ring) { return 44 * ring.strength * ring.strength; }
 // The step a ring is at, below 0 while none of it is there.
 int stepOf(const Ring &ring, long tick) {
@@ -189,7 +189,7 @@ Painter::Sprite Painter::draw(const Scene &scene, const Standing &one) const {
         if (!model.holds(whole)) continue;
         voxels.push_back(voxel);
         for (std::size_t i = 0; i < 3; i++) {
-            const int at = std::array<int, 3>{voxel.x, voxel.y, voxel.z}[i];
+            const int at = std::array<int, 3>{voxel.x, voxel.y, height(voxel.z)}[i];
             sprite.body.from[i] = std::min(sprite.body.from[i], at);
             sprite.body.to[i] = std::max(sprite.body.to[i], at + 1);
         }
@@ -515,11 +515,11 @@ void Painter::shine(const std::vector<Lit> &lamps, const std::pair<int, int> &fi
     }
 }
 
-Place Painter::Standing::place() const { return {static_cast<double>(thing->x * kCellVoxels + thing->dx), static_cast<double>(thing->y * kCellVoxels + thing->dy), static_cast<double>(foot())}; }
+Place Painter::Standing::place() const { return {static_cast<double>(thing->x * kCellVoxels + thing->dx), static_cast<double>(thing->y * kCellVoxels + thing->dy), static_cast<double>(thing->z)}; }
 
-// Finds what of all that is lit a lamp does not get to, as something stands before
-// it: what is not known from before is worked out, voxel by voxel.
-void Painter::cast(const Scene &scene, std::vector<Standing> &all) {
+// Finds what of those that are lit a lamp does not get to, as something of all
+// stands before it: what is not known from before is worked out, voxel by voxel.
+void Painter::cast(const Scene &scene, const std::vector<Standing> &all, std::vector<Standing> &lit) {
     std::vector<const Standing *> casters;
     for (const Standing &one : all) {
         const Placed &thing = *one.thing;
@@ -531,10 +531,10 @@ void Painter::cast(const Scene &scene, std::vector<Standing> &all) {
     auto near = [&](const Lamp &lamp) -> const std::vector<Before> & {
         const auto [found, fresh] = about.try_emplace(&lamp);
         const double reach = (lamp.light.radius + 1) * kCellVoxels;
-        const Box lit{{lamp.x - reach, lamp.y - reach, 0}, {lamp.x + reach, lamp.y + reach, kHangs}};
+        const Box around{{lamp.x - reach, lamp.y - reach, 0}, {lamp.x + reach, lamp.y + reach, kHangs}};
         for (std::size_t i = 0; fresh && i < casters.size(); i++) {
             const Placed &thing = *casters[i]->thing;
-            const auto part = shades(casters[i]->sprite->body, casters[i]->place(), {lamp.x, lamp.y, kHangs}, lit);
+            const auto part = shades(casters[i]->sprite->body, casters[i]->place(), {lamp.x, lamp.y, kHangs}, around);
             if (part && Point{thing.x, thing.y} != lamp.light.at) found->second.push_back({casters[i], *part});
         }
         return found->second;
@@ -550,7 +550,7 @@ void Painter::cast(const Scene &scene, std::vector<Standing> &all) {
         std::vector<bool> *facets;
     };
     std::vector<Missing> missing;
-    for (Standing &one : all) {
+    for (Standing &one : lit) {
         const Placed &thing = *one.thing;
         if (thing.look != Look::kLit) continue;
         // (All places that its voxels are asked at.)
@@ -843,7 +843,7 @@ std::vector<Painter::Swell> Painter::swells(const Scene &scene) const {
             return red + green + blue;
         };
         // As it goes on gaps come into it, and at last it is but dashes.
-        const double way = front(ring, step) / most(ring);
+        const double way = (front(ring, step) - ring.from) / (most(ring) - ring.from);
         Swell one{(ring.x + 0.5) * kCellVoxels, (ring.y + 0.5) * kCellVoxels, front(ring, step), 4 + 8 * ring.strength,
                   0.3 + 0.7 * ring.strength, light(1, 0) - light(-1, 0), light(0, 1) - light(0, -1),
                   4 * static_cast<int>(std::ceil(7 * ring.strength)), way > 0.7 ? 2 : way > 0.4 ? 4 : 0, 0};
@@ -950,7 +950,7 @@ bool Painter::paint(const Scene &scene, int width, int height, int scale, long t
         shade(scene, all);
         sink(scene, all);
     }
-    cast(scene, all);
+    cast(scene, all, all);
     changes_ = scene.changes;
     for (const Standing &one : all) farthest_ = std::min(farthest_, one.thing->x + one.thing->y);
     follow(width, height, left, top);
@@ -1033,6 +1033,7 @@ bool Painter::paint(const Scene &scene, int width, int height, int scale, long t
         if (wet) images.push_back({&thing, one.frame, true});
     }
     find(scene, images);
+    cast(scene, all, images);
     for (const Standing &one : images) show(one);
     // And rings run over it.
     swells_ = swells(scene);

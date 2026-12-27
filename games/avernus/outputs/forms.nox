@@ -38,6 +38,8 @@ import voxel;
 //           bars
 //   bears   what lies on it or lives in it only to be seen: the name of each,
 //           and on how many of eleven cells, where there is any
+//   atop    it stands right on what bears it, however high that is: all others
+//           are made as high as they lie
 //   flows   it runs over where it does not go on: what moves there, a model of
 //           its own that is laid over it as it lies
 //   hangs   it hangs over what is there, and changes nothing of that
@@ -69,7 +71,7 @@ def TILES = [
   brink = [built = true],
   // (A torch stands in a niche of a wall, a door hangs in a doorway, the bricks
   // fell from it, and a sill lies between floors of two styles: see edge.)
-  niche = [built = true], torch = [built = true, kin = "wall"], lowtorch = [built = true], doorway = [built = true], passage = [built = true], lowdoorway = [built = true], lowpassage = [built = true], bricks = [built = true], sill = [built = true, kin = "sill"],
+  niche = [built = true], torch = [built = true, kin = "wall"], lowtorch = [built = true, atop = true], doorway = [built = true], passage = [built = true], lowdoorway = [built = true], lowpassage = [built = true], bricks = [built = true], sill = [built = true, kin = "sill"],
   // (Of a big beast: what its claws did to the rock, and the bed it lies in.)
   claws = [built = true, only = ["cave"], kin = "wall"], lowclaws = [built = true, only = ["cave"]], bed = [ground = true, runs = 6, many = 2, ways = 8, rises = -3],
   // (Where one that lives in the rock came out of it.)
@@ -80,13 +82,13 @@ def TILES = [
   door = [built = true, kin = "wall", low = "lowdoor"], openDoor = [built = true, kin = "wall", low = "lowopenDoor"], lowdoor = [built = true], lowopenDoor = [built = true], locked = [kin = "wall", low = "lowlocked"], barricade = [casts = true, faces = "way"],
   chasm = [ground = true, kin = "chasm", bears = [mist = 7], sunk = DEEP], cliff = [many = 4, sunk = DEEP], mist = [many = 3, ways = 4, sunk = 26], bridge = [kin = "chasm", on = "chasm", leads = true, ways = 8],
   water = [ground = true, many = 3, ways = 8, kin = "water", rises = -4, rings = 0.65, bears = [glint = 5, lily = 4, drop = 1]], deep = [ground = true, many = 3, ways = 8, kin = "water", rises = -8, rings = 0.8, bears = [weed = 9, glint = 6, drop = 1]], stones = [kin = "water", on = "deep", leads = true, many = 2, ways = 8],
-  basin = [ground = true, kin = "basin", joins = BASINS, many = 2, ways = 8, rises = -4, flows = "basinflow", bears = [drop = 1]], midbasin = [ground = true, kin = "basin", joins = BASINS[1:], many = 2, ways = 8, rises = 2, flows = "midbasinflow"], topbasin = [ground = true, kin = "basin", joins = BASINS[2:], many = 2, ways = 8, rises = 8, flows = "topbasinflow"],
+  basin = [ground = true, kin = "basin", joins = BASINS, many = 2, ways = 8, rises = -4, flows = "basinflow", bears = [drop = 1]], midbasin = [ground = true, kin = "basin", joins = BASINS[1:], many = 2, ways = 8, rises = 2, flows = "midbasinflow", bears = [drop = 1]], topbasin = [ground = true, kin = "basin", joins = BASINS[2:], many = 2, ways = 8, rises = 8, flows = "topbasinflow", bears = [drop = 1]],
   basinflow = [many = 2, ways = 8], midbasinflow = [many = 2, ways = 8], topbasinflow = [many = 2, ways = 8],
   glowworms = [hangs = true, many = 4, ways = 8],
   // (The shallows of these, laid over them: beside.nox.)
   shore = [many = 3, ways = 8], shorecorner = [many = 3, ways = 8], shelf = [many = 3, ways = 8], shelfcorner = [many = 3, ways = 8],
   mud = [on = "floor", kin = "mud", joins = ["mud"], heaves = "clod", dries = "cracked", many = 4, ways = 8, rings = 0.65, rises = -2], clod = [many = 2, ways = 8], cracked = [joins = ["cracked", "mud"], many = 2, ways = 8],
-  puddle = [on = "floor", kin = "puddle", joins = ["puddle", "water", "deep", "stones"], ways = 8, bears = [drop = 3]], drop = [rings = 0.55],
+  puddle = [on = "floor", kin = "puddle", joins = ["puddle", "water", "deep", "stones"], ways = 8, bears = [drop = 3]], drop = [atop = true, rings = 0.55],
   sward = [on = "floor", joins = ["sward"], runs = 3, many = 2, ways = 8, kin = "grass"], grass = [on = "sward", runs = 3, many = 5, ways = 2, kin = "grass", low = "lowgrass", grows = true, bears = [flowers = 8]], lowgrass = [on = "sward", runs = 3, many = 5, ways = 2, kin = "grass", grows = true], shrub = [on = "sward", ways = 4, kin = "grass", grows = true],
   table = [casts = true, joins = ["table"], ways = 8, bears = [laid = 6]], laid = [casts = true, many = 3, ways = 8], weed = [built = true, runs = 2, many = 2, ways = 8], lily = [only = GREEN, many = 3, ways = 8], glint = [many = 3, ways = 4], flowers = [runs = 2, many = 3, ways = 8],
   // (Chairs side by side are a bench. One alone is shoved into a corner, the
@@ -288,6 +290,10 @@ fun borne(key, x, y, style = nil) {
   };
 }
 
+// How one of a kind lies on what bears it, each [model, turn]: right on that, if
+// its table says so (it is not turned then), else as high as it is made.
+fun upon(key, one, other) { return if about(key).atop == true { [voxel.atop(one[0], other[0], other[1]), one[1]] } else { one }; }
+
 // How one of a kind made by its sides lies, if these are the `open` ones (0
 // toward x, 1 toward y, 2 and 3 against them): [model, turn], and any of the
 // ways in which its sides are those, if its table says that it may lie so.
@@ -442,4 +448,4 @@ fun dark(facts) {
 // A gas is as many clouds as there is of it.
 fun gas(key, volume) { return model("air/%(key)%(if volume <= 3 { 1 } else if volume <= 6 { 2 } else { 3 })"); }
 
-return [ACTS = ACTS, COATS = COATS, WALLS = WALLS, BAYS = BAYS, bay = bay, SIDES = SIDES, sideOf = sideOf, cornerAt = cornerAt, turned = turned, toward = toward, about = about, kin = kin, chance = chance, tile = tile, edge = edge, WATERS = WATERS, cliff = cliff, sunk = sunk, borne = borne, heave = heave, sided = sided, figure = figure, figureOf = figureOf, quarters = quarters, nook = nook, pieced = pieced, brink = brink, fire = fire, blaze = blaze, blood = blood, spray = spray, rise = rise, size = size, low = low, gas = gas, kind = kind, flight = flight, lies = lies, air = air, top = top, worn = worn, wears = wears, skin = skin, dark = dark, has = has, looksOf = looksOf, gear = gear, swims = swims, DEEPLINGS = DEEPLINGS, NECK = NECK];
+return [ACTS = ACTS, COATS = COATS, WALLS = WALLS, BAYS = BAYS, bay = bay, SIDES = SIDES, sideOf = sideOf, cornerAt = cornerAt, turned = turned, toward = toward, about = about, kin = kin, chance = chance, tile = tile, edge = edge, WATERS = WATERS, cliff = cliff, sunk = sunk, borne = borne, upon = upon, heave = heave, sided = sided, figure = figure, figureOf = figureOf, quarters = quarters, nook = nook, pieced = pieced, brink = brink, fire = fire, blaze = blaze, blood = blood, spray = spray, rise = rise, size = size, low = low, gas = gas, kind = kind, flight = flight, lies = lies, air = air, top = top, worn = worn, wears = wears, skin = skin, dark = dark, has = has, looksOf = looksOf, gear = gear, swims = swims, DEEPLINGS = DEEPLINGS, NECK = NECK];

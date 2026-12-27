@@ -15,6 +15,7 @@ var stirred = [];  // The rings on the water that run once, as voxel.rings is to
 var falling = [];  // and those that what falls into it makes again and again.
 def RUNS = 16;     // So many ticks the strongest runs at the most,
 def AT_ONCE = 4;   // and those that begin with fewer between them are one.
+def FEET = 7;      // So many voxels out it begins about who makes it, and shows at once.
 
 // Something shows `wait` seconds from now, for so many seconds.
 fun shows(wait, seconds, draw) { passing->push([moments.now() + wait, seconds, draw]); }
@@ -57,8 +58,8 @@ fun hiding() {
 }
 fun hidden(x, y) { return #dark > 0 and (dark["%(x),%(y)"] or 0) > moments.now(); }
 
-// A ring runs out on the water from a cell, `wait` seconds from now. Of those that
-// begin there at once only the strongest does.
+// A ring runs out on the water from who or what comes to a cell `wait` seconds
+// from now. Of those that begin there at once only the strongest does.
 fun stirs(x, y, strength, wait) {
   var late = math.ceil((moments.now() + wait) / moments.TICK);
   for one in stirred {
@@ -67,7 +68,7 @@ fun stirs(x, y, strength, wait) {
       return;
     }
   }
-  stirred->push([x, y, strength, late]);
+  stirred->push([x, y, strength, late, 0, FEET]);
 }
 // These run from now on, each time something falls into the water.
 fun falls(rings) { falling = rings; }

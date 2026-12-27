@@ -84,7 +84,7 @@ class Painter {
         std::vector<Dot> dots;   // Line by line, and
         std::vector<int> lines;  // where in them each line begins, from `top` on, and the last one ends.
         std::vector<Facet> facets;
-        Body body;  // What of it stops light, if it casts a shade.
+        Body body;  // What of it stops light, if it casts a shade, and how far it reaches as it stands.
         std::uint64_t key = 0;
         // How many voxels of each block are solid.
         std::array<std::uint8_t, kLayers * kFlat> solid{};
@@ -146,7 +146,7 @@ class Painter {
         // How high above the ground its foot is: upside down as far under the face of
         // the lowest water, a voxel under the ground, as its head is above that.
         int foot() const { return mirrored ? -2 - thing->z - sprite->tall : thing->z; }
-        // Where its cell begins, in voxels.
+        // Where its cell begins as it stands, in voxels.
         Place place() const;
     };
     // Who stands before a thing, and where on that its shade can be.
@@ -198,7 +198,7 @@ class Painter {
     std::vector<Dot> raise(std::vector<Dot> &dots, int wide, int left, int above) const;
     void shade(const Scene &scene, const std::vector<Standing> &all);
     static void shine(const std::vector<Lit> &lamps, const std::pair<int, int> &first, Shade &shade);
-    void cast(const Scene &scene, std::vector<Standing> &all);
+    void cast(const Scene &scene, const std::vector<Standing> &all, std::vector<Standing> &lit);
     static std::vector<bool> behind(const Standing &one, const Lamp &lamp, const std::vector<Before> &before);
     int falls(const Dot &dot, const Facet &facet, const Shown &one) const;
     void sink(const Scene &scene, const std::vector<Standing> &all);

@@ -21,7 +21,7 @@ Fire is in `flames.py`, gases are in `air.py`, and bolts, bursts and blood in `e
    A voxel that differs from its neighbours is part of a form with a cause.
    A surface with nothing on it is just as wrong.
 5. How a tile looks follows from what is beside it and how damp its place is.
-6. It stands out on the floors of all four styles, for the game lays it on any of them.
+6. It stands out on the floors of all four styles, for the game lays it on any.
 
 ## The tile
 
@@ -73,6 +73,7 @@ The eye finds at once what comes back, so `TILES` says how a tile varies by its 
 - A door is hung by one builder (`doors.hung`), and each style gives it a face: oak and iron, a slab, logs, boards.
   Outline and stuff tell its style, never a colour alone.
 - A light is one fire in a holder of its style (`lamps.py`), as large and as high in all.
+  On a low wall it stands on top (`atop`).
 - A change of state is the same model with one part moved, as a chest's lid.
 - Nothing is drawn as its icon, such as crossed bones.
 - On a thing, age is what its material does: iron bleeds rust onto wood, wax runs from a candle.
@@ -93,7 +94,7 @@ The eye finds at once what comes back, so `TILES` says how a tile varies by its 
 
 ## Someone on the tile
 
-- Whoever or whatever is on a tile is seen (`voxels_test.nox`).
+- Whoever is on a tile is seen (`voxels_test.nox`).
 - An altar or a table keeps its middle empty.
 - What would hide someone is made a second time, cut low.
 - Grass under a foot is the same tufts, trodden outward and paler.
@@ -108,7 +109,7 @@ The eye finds at once what comes back, so `TILES` says how a tile varies by its 
 - What glows is not shaded, and it lights the floor.
 - A gas is a few big clouds, flat below: the more of it, the more and the larger.
 - An effect is told by the shape of its head before its colour, and is brightest at its leading edge.
-- A halo lies behind its light, as the eye sees it: laid over it, it turns the white grey.
+- A halo lies behind its light: laid over it, it turns the white grey.
 - A lightning is straight between its bends, thin, and forks: what curves reads as a worm.
 - A burst is one, in the middle, with plain fire around it: on every cell it reads as popcorn.
 - The game turns a shape by quarters, so it must read from every side.

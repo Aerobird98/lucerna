@@ -84,15 +84,27 @@ struct Script::Voxel {
         return 1;
     }
 
-    // Pushes the number of a model that is only what of another is at some
-    // places, which this name tells.
-    static int only(NoxVM *vm, int model, const std::string &name, const std::function<Rows()> &places) {
+    // Pushes the number of a model that is made of another, the same whenever it is
+    // asked for by this name.
+    static int made(NoxVM *vm, int model, const std::string &name, const std::function<Model(const Model &)> &make) {
         Script &script = of(vm);
         std::vector<Model> &models = script.scene_.models;
         const auto [known, missing] = script.models_.try_emplace(std::to_string(model) + "/" + name, static_cast<int>(models.size()));
-        if (missing) models.push_back(models[static_cast<std::size_t>(model)].part(places()));
+        if (missing) models.push_back(make(models[static_cast<std::size_t>(model)]));
         nox_push_number(vm, known->second);
         return 1;
+    }
+
+    // Pushes the number of a model that is made of the first argument by the second,
+    // which is turned as the third says; `how` is the name of the way.
+    static int madeBy(NoxVM *vm, const char *how, const std::function<Model(const Model &, const Model &, int)> &make) {
+        const std::vector<Model> &models = of(vm).scene_.models;
+        const int model = modelArg(vm, of(vm).scene_);
+        const int other = modelArg(vm, of(vm).scene_, 2);
+        const int turn = nox_opt_integer(vm, 3, 0) & 7;
+        if (nox_has_error(vm)) return 0;
+        return made(vm, model, how + std::to_string(other) + "/" + std::to_string(turn),
+                    [&](const Model &whole) { return make(whole, models[static_cast<std::size_t>(other)], turn); });
     }
 
     // voxel.part(model, corners): the number of a model that is only some
@@ -109,19 +121,21 @@ struct Script::Voxel {
             return true;
         });
         if (!fine) return nox_error_kind(vm, "argument", "argument 2 must be a list of corners, from 0 to 3");
-        return only(vm, model, std::to_string(corners), [&] { return quarters(corners); });
+        return made(vm, model, std::to_string(corners), [&](const Model &whole) { return whole.part(quarters(corners)); });
     }
 
     // voxel.fitted(model, other, turn?): the number of a model that is only what
     // of a model lies where another, turned as voxel.put says, has a voxel at
     // rest, the same whenever it is asked for.
     static int fitted(NoxVM *vm, int) {
-        const std::vector<Model> &models = of(vm).scene_.models;
-        const int model = modelArg(vm, of(vm).scene_);
-        const int other = modelArg(vm, of(vm).scene_, 2);
-        const int turn = nox_opt_integer(vm, 3, 0) & 7;
-        if (nox_has_error(vm)) return 0;
-        return only(vm, model, std::to_string(other) + "/" + std::to_string(turn), [&] { return models[static_cast<std::size_t>(other)].places(turn); });
+        return madeBy(vm, "in ", [](const Model &model, const Model &other, int turn) { return model.part(other.places(turn)); });
+    }
+
+    // voxel.atop(model, other, turn?): the number of a model that is a model as it
+    // stands on another, turned as voxel.put says: raised, or let down, until it
+    // touches that at rest and no frame of it is in it.
+    static int atop(NoxVM *vm, int) {
+        return madeBy(vm, "on ", [](const Model &model, const Model &other, int turn) { return model.atop(other, turn); });
     }
 
     // voxel.layer(model, z, turn?): where a model, turned as voxel.put says, has a
@@ -338,22 +352,23 @@ struct Script::Voxel {
     }
 
     // voxel.rings(rings): these rings run out on the water, instead of those that
-    // did: each is [x, y, strength, late?, every?], from the middle of a cell or
-    // beside it, 1 for the strongest, from the tick `late` on, and after so many
-    // ticks again and again if `every` is said.
+    // did: each is [x, y, strength, late?, every?, from?], from the middle of a cell
+    // or beside it, 1 for the strongest, from the tick `late` on, after so many ticks
+    // again and again if `every` is more than 0, and `from` voxels out at first.
     static int rings(NoxVM *vm, int) {
         std::vector<Ring> all;
         const bool fine = nox_is_list(vm, 1) && readList(vm, 1, [&](int, int at) {
             if (!nox_is_list(vm, at)) return false;
             Ring ring;
             const int count = nox_len(vm, at);
-            const bool whole = count >= 3 && count <= 5 && numberItem(vm, at, 0, ring.x) && numberItem(vm, at, 1, ring.y) && numberItem(vm, at, 2, ring.strength) &&
-                               (count < 4 || numberItem(vm, at, 3, ring.late)) && (count < 5 || numberItem(vm, at, 4, ring.every));
-            if (!whole || !(std::abs(ring.x) <= kFar && std::abs(ring.y) <= kFar && ring.strength > 0 && ring.strength <= 1 && ring.every >= 0)) return false;
+            const bool whole = count >= 3 && count <= 6 && numberItem(vm, at, 0, ring.x) && numberItem(vm, at, 1, ring.y) && numberItem(vm, at, 2, ring.strength) &&
+                               (count < 4 || numberItem(vm, at, 3, ring.late)) && (count < 5 || numberItem(vm, at, 4, ring.every)) &&
+                               (count < 6 || numberItem(vm, at, 5, ring.from));
+            if (!whole || !(std::abs(ring.x) <= kFar && std::abs(ring.y) <= kFar && ring.strength > 0 && ring.strength <= 1 && ring.every >= 0 && ring.from >= 0)) return false;
             all.push_back(ring);
             return true;
         });
-        if (!fine) return nox_error_kind(vm, "argument", "rings are a list, each [x, y, strength, late?, every?] and no stronger than 1");
+        if (!fine) return nox_error_kind(vm, "argument", "rings are a list, each [x, y, strength, late?, every?, from?] and no stronger than 1");
         Scene &scene = of(vm).scene_;
         scene.rings = std::move(all);
         scene.changes++;
@@ -449,6 +464,7 @@ const NoxFunction Script::kVoxel[] = {
     {"model", Voxel::model, 1, 2},
     {"part", Voxel::part, 2, 2},
     {"fitted", Voxel::fitted, 2, 3},
+    {"atop", Voxel::atop, 2, 3},
     {"layer", Voxel::layer, 2, 3},
     {"ticks", Voxel::ticks, 1, 1},
     {"clear", Voxel::clear, 0, 1},

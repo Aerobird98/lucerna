@@ -56,6 +56,15 @@ assert(voxel.ticks(fitted) == voxel.ticks(cube));
 fails(fun() { voxel.fitted(cube, 1 << 20); });
 fails(fun() { voxel.fitted(-1, cube); });
 fails(fun() { voxel.fitted(cube, cube, "x"); });
+// And as it stands on another: on its own top it is as high again, and on what
+// it was let down from it is where it was.
+var atop = voxel.atop(cube, cube);
+assert(atop != cube and atop != voxel.fitted(cube, cube) and voxel.atop(cube, cube, 0) == atop and voxel.atop(cube, cube, 1) != atop);
+assert(voxel.ticks(atop) == voxel.ticks(cube));
+assert(#voxel.layer(cube, 0) == 16 and #voxel.layer(atop, 0) == 0 and #voxel.layer(atop, 4) == 16 and #voxel.layer(voxel.atop(atop, cube), 4) == 16);
+fails(fun() { voxel.atop(cube, 1 << 20); });
+fails(fun() { voxel.atop(-1, cube); });
+fails(fun() { voxel.atop(cube, cube, "x"); });
 // Where it has a voxel is told by the layer: of a part in its quarters alone, and
 // turned by a quarter what was toward x is toward y.
 var layer = for z in range(64) { voxel.layer(cube, z) };
@@ -95,9 +104,9 @@ fails(fun() { voxel.water(kinds, [(1) = "blue"]); });
 fails(fun() { voxel.water(kinds, [blue = "#0000ff"]); });
 fails(fun() { voxel.water(kinds, [=], 1 << 30); });
 // The rings on it are all told at once: one runs once, another again and again.
-voxel.rings([[5, 4.5, 1], [2, 2, 0.5, 7], [3, 3, 0.55, -3, 64]]);
+voxel.rings([[5, 4.5, 1], [2, 2, 0.5, 7], [3, 3, 0.55, -3, 64], [4, 4, 0.8, 9, 0, 7]]);
 voxel.rings([]);
-for wrong in [7, [7], [[1, 2]], [[1, 2, 0]], [[1, 2, 1.5]], [[1, 2, 1, 0.5]], [[1, 2, 1, 0, -5]], [[1, 2, 1, 0, 5, 6]], [["a", 2, 1]], [[1 / 0, 2, 1]]] {
+for wrong in [7, [7], [[1, 2]], [[1, 2, 0]], [[1, 2, 1.5]], [[1, 2, 1, 0.5]], [[1, 2, 1, 0, -5]], [[1, 2, 1, 0, 5, -6]], [[1, 2, 1, 0, 5, 6, 7]], [["a", 2, 1]], [[1 / 0, 2, 1]]] {
   fails(fun() { voxel.rings(wrong); });
 }
 fails(fun() { voxel.mark(1, 1, nil); });

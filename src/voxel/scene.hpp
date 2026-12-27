@@ -50,13 +50,14 @@ struct Mark {
 };
 
 // A ring that runs out on the water from the middle of a cell, or beside it: how
-// strong it is, 1 at the most, from which tick on it runs, and after how many it
-// does so again, 0 for never.
+// strong it is, 1 at the most, from which tick on it runs, after how many it does
+// so again, 0 for never, and how many voxels out it begins.
 struct Ring {
     double x = 0, y = 0;
     double strength = 1;
     long late = 0;
     long every = 0;
+    double from = 0;
 };
 
 // A light that hangs over the level: where, in voxels from the corner of that.

@@ -39,6 +39,12 @@ fun drawn(rows, things = []) {
 fun turn(place, x, y, name) {
   for one in beside.lies(place, x, y) { if one[0] == voxel.model("voxels/%(name).vox") { return one[1]; } }
 }
+// Whether a model of this name stands on something else that lies on a cell.
+fun stands(place, x, y, name) {
+  var lies = beside.lies(place, x, y);
+  var on = for other in lies { voxel.atop(voxel.model("voxels/%(name).vox"), other[0], other[1]) };
+  return #(for one in lies { if one[0] in on { one } }) > 0;
+}
 // Whether a form ([model, turn]) lies on a cell, whichever way it is turned.
 fun has(place, form, x, y) { return form[0] in (for one in beside.lies(place, x, y) { one[0] }); }
 // All that lies on what is known of a level, in one string.
@@ -552,7 +558,7 @@ fun testWhatHidesIsCutLow() {
   ];
   var place = drawn(rows);
   assert(turn(place, 1, 0, "tiles/halls/lowwall-one1") == nil and turn(place, 2, 3, "tiles/halls/lowwall-across1") != nil);
-  assert(goes(place, 4, 0, "tiles/halls/torch") == "1" and turn(place, 5, 3, "tiles/halls/lowtorch") != nil);
+  assert(goes(place, 4, 0, "tiles/halls/torch") == "1" and stands(place, 5, 3, "tiles/halls/lowtorch"));
   assert(turn(place, 2, 0, "tiles/halls/door") == 0 and turn(place, 3, 3, "tiles/halls/lowdoor") == 0);
   place = drawn(rows, [[kind = "hero", x = 2, y = 0]]);
   assert(turn(place, 2, 0, "tiles/halls/lowdoor") == 0 and turn(place, 2, 0, "tiles/halls/door") == nil);
@@ -767,9 +773,85 @@ fun testARockThatStandsFreeLiesOnItsGround() {
   assert(has(place, forms.tile("dripstone", nil, 5, 2), 5, 2) and has(place, forms.tile("floor", nil, 5, 2), 5, 2), "a dripstone on the floor");
   assert(has(place, forms.tile("boulder", nil, 2, 2), 2, 2) and has(place, forms.sided("sward", [0, 1, 2, 3], 2, 2), 2, 2), "a boulder amid the turf");
   assert(has(place, forms.sided("sward", [0, 1, 3], 1, 2), 1, 2), "the turf goes on under a boulder");
-  assert(has(place, forms.tile("torchstone", nil, 4, 4), 4, 4) and turn(place, 4, 4, "tiles/halls/lowtorch") != nil, "a torch on a low rock");
+  assert(has(place, forms.tile("torchstone", nil, 4, 4), 4, 4) and stands(place, 4, 4, "tiles/halls/lowtorch"), "a torch on a low rock");
   assert(grows(place, 3, 4) > 0, "nothing grows beside the torch");
 }
+
+// Where these ([model, turn] each) have a voxel so high, by numbers for its x and y.
+fun fills(pile, z) {
+  var places = [=];
+  for one in pile {
+    for at in voxel.layer(one[0], z, one[1]) { places[at[1] * 32 + at[0]] = true; }
+  }
+  return places;
+}
+// One of them stands right on others: it touches them, and is nowhere in them.
+fun rests(one, others, where) {
+  var touches = false;
+  var under = [=];
+  for z in range(64) {
+    var there = fills(others, z);
+    for spot in fills([one], z)->keys() {
+      assert(there[spot] == nil, "it is in what bears it at %(z): %(where)");
+      if under[spot] != nil { touches = true; }
+    }
+    under = there;
+  }
+  assert(touches, "it is in the air: %(where)");
+}
+// So a torch does on what is under it in every style: the low wall, the stump of a
+// pillar and the rock.
+fun testATorchStandsRightOnWhatBearsIt() {
+  // (A pillar, in the middle of a wall, at a corner and at an end, and a rock.)
+  var rows = [
+    "............",
+    ".T..#T#..T#.",
+    ".........#..",
+    ".!...T#.....",
+    "............"
+  ];
+  for style in architect.STYLES->keys() {
+    var place = drawn(rows);
+    for at in place->layer("tile")->cells() { place->put("style", at[0], at[1], style); }
+    beside.begin(place, []);
+    for at in [[1, 1], [5, 1], [9, 1], [1, 3], [5, 3]] {
+      var where = "%(rows[at[1]][at[0]]) at %(at->join(" ")) in the %(style)";
+      var burns = [];
+      var bears = [];
+      for one in beside.lies(place, at[0], at[1]) { (if voxel.ticks(one[0]) > 1 { burns } else { bears })->push(one); }
+      assert(#burns == 1, "%(#burns) torches: %(where)");
+      rests(burns[0], bears, where);
+    }
+  }
+}
+// And so whatever has the word for it does, whichever way that is turned.
+fun testWhatIsAtopGoesByTheTurn() {
+  var chair = forms.tile("chair", nil, 1, 1)[0];
+  var barricade = forms.tile("barricade", nil, 1, 1)[0];
+  for turn in range(8) { rests(forms.upon("drop", [chair, 0], [barricade, turn]), [[barricade, turn]], "a chair on a barricade turned by %(turn)"); }
+  assert(forms.upon("lily", [chair, 3], [barricade, 0])->join() == [chair, 3]->join());
+}
+
+// Drops fall into every water, and each ends right on the face of that, however
+// high it is.
+fun testDropsFallIntoEveryWater() {
+  var drop = voxel.model("voxels/tiles/drop.vox");
+  // (Water with nothing deep near it is a puddle.)
+  for kind, cell in [puddle = fun(x, y) { return "~"; }, water = fun(x, y) { return if x % 3 == 1 and y % 3 == 1 { "W" } else { "~" }; }, basin = fun(x, y) { return "1"; }, midbasin = fun(x, y) { return "2"; }, topbasin = fun(x, y) { return "3"; }] {
+    var place = drawn(for y in range(14) { (for x in range(14) { cell(x, y) })->join("") });
+    var many = 0;
+    for at in place->layer("tile")->cells() {
+      var lies = beside.lies(place, at[0], at[1]);
+      for one in lies {
+        if #one < 5 or one[4] != forms.about("drop").rings { continue; }
+        assert(#(for water in lies { if one[0] == voxel.atop(drop, water[0], water[1]) { water } }) > 0, "a drop into the %(kind) ends elsewhere");
+        many += 1;
+      }
+    }
+    assert(many > 4 and many < 80, "%(many) drops into 196 cells of %(kind)");
+  }
+}
+
 // How much grows at the sides of a cell.
 fun grows(place, x, y) {
   var many = 0;
