@@ -468,7 +468,8 @@ fun testTheFrightenedFlinchAndAnEelGoesUnder() {
 }
 
 // How near the hero is goes by the way of each creature, though that is worked
-// out only where the hero may be near enough.
+// out only where the hero may be near enough; and to what lives in the water by
+// the steps alone.
 fun testTheHeroIsNearByTheWayOfACreature() {
   for seed in range(1, 5) {
     var game = play.unwatched(seed, nil);
@@ -480,6 +481,7 @@ fun testTheHeroIsNearByTheWayOfACreature() {
         one.y = at[1];
         var way = game->toward(one, game.hero)->get(one.x, one.y);
         if way == nil { continue; }  // Outside.
+        if one.breed.lives != nil { way = rl.steps(one.x, one.y, hero.x, hero.y); }
         for far in [1, 5, 9] { assert(one->within(game, hero, far) == (way <= far), "%(breed), seed %(seed), %(at): %(way) steps, not within %(far)"); }
       }
     }

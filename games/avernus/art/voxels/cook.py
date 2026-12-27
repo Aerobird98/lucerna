@@ -1,6 +1,8 @@
-"""The goblin cook of the halls: a goblin in an apron and a kerchief, with a basket on its back of all it could grab. What it throws are
-knives, so it holds one only until it lets go.
+"""The goblin cook of the halls: a goblin in an apron and a kerchief, with a haunch of meat on the basket on its back. What it throws are
+knives: there are more in its belt, and one is in its hand only until it lets go.
 """
+
+import numpy as np
 
 import goblin
 from kit import h
@@ -10,8 +12,6 @@ IDLE = tuple((*pose, False) for pose in goblin.IDLE)
 WALK = tuple((*pose, False) for pose in goblin.WALK)
 THROW = tuple((*pose, i < 2) for i, pose in enumerate(goblin.HIT))
 APRON, KERCHIEF, WICKER = "sand", "rust", "gold"
-# What looks out of the basket: where it is, how high, how thick it is, and its colour.
-FOOD = ((6, 14, 0, 2, 2.6, "plum"), (9, 17, 1, 2, 3.2, "bone"), (6, 18, 0, 2, 2.8, "moss"), (9, 13, 0, 1, 2.6, "rust"))
 
 
 def cook(pose):
@@ -27,6 +27,9 @@ def cook(pose):
         for y in (12, 19) if z < 9 else ():
             for x in range(14, 18):
                 b.dot(x + lean(z), y, z + lift, 1.8, APRON)
+    for y in (13, 15, 17):  # its knives, the points down
+        for z in range(6, 11):
+            b.dot(19 + lean(z), y, z + lift, *((3.4, "slate") if z < 9 else (0.9, "rust")))
     brow = 17 + lift - drop
     for x in range(14, 22):  # the kerchief, knotted behind
         for y in range(12, 20):
@@ -45,12 +48,15 @@ def cook(pose):
                     b.dot(x, y, z, 1.9 + 0.7 * ((x + y + z // 2) % 4 < 2) + 0.7 * (z == top - 1), WICKER)
                 elif not wall and z > top - 5:
                     b.dot(x, y, z, 0.8, WICKER)
-    for x, y, z, r, tone, fam in FOOD:
-        for dx in range(-r, r + 1):
-            for dy in range(-r, r + 1):
-                for dz in range(-1, r + 1):
-                    if dx * dx + dy * dy + dz * dz <= r * r + 1:
-                        b.dot(x + dx, y + dy, top + z + dz, tone + 0.25 * dz, fam)
-    for y, z in (*((16, z) for z in range(5)), (15, 4), (17, 4), (15, 5), (17, 5)):  # a bone
-        b.dot(5, y, top + z, 3.6, "bone")
+    # The haunch lies across it, as the item is: a bone with two knobs, flesh that grows thicker, and a clean cut, red in a rim of fat.
+    for y, half in enumerate((0, 0, 0, 0, 1, 2, 2, 3, 3, 3, 3, 3, 3), 9):
+        for x, z in np.ndindex(2 * half + 1, 2 * half + 1):
+            x, z = x - half, z - half
+            corner = 2 * half - abs(x) - abs(z) - half // 2
+            rim = corner == 0 or max(abs(x), abs(z)) == half
+            tone, fam = (3.6, "bone") if not half else (1.5 + 0.08 * z, "rust") if y < 20 else (3.4, "bone") if rim else (3.0, "blood")
+            if corner >= 0:
+                b.dot(8 + x, y, top + 2 + z, tone, fam)
+    for x, z in ((7, 2), (9, 2), (7, 3), (9, 3)):
+        b.dot(x, 9, top + z, 3.6, "bone")
     return b

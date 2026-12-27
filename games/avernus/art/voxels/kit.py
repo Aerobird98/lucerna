@@ -58,6 +58,7 @@ PAVING = {style: {"%s%d" % (style, i): mixed(*two, i / 5) for i in range(6)} for
 FAMILIES["old"] = mixed("crypt", "loam", 0.55)  # the wall of a ruin
 FAMILIES["drift"] = mixed("gold", "stone", 0.5)  # wood that has stood in the weather
 FAMILIES |= {"mire": mixed("umber", "marsh", 0.3), "murk": mixed("pool", "umber", 0.4)}  # mud, and the water that stands in it
+FAMILIES["baked"] = mixed("mire", "silt", 0.6)  # and what is left of it when that is gone
 FAMILIES |= {"olive": mixed("moss", "gold", 0.45), "mould": mixed("moss", "slate", 0.6)}  # the hides of goblins
 FAMILIES |= {"wine": mixed("plum", "rust", 0.5), "lead": mixed("plum", "slate", 0.5)}  # and the wings of bats
 TURF = {"turf0": mixed("moss", "teal", 0.14), "turf1": FAMILIES["moss"], "turf2": mixed("moss", "marsh", 0.45)}

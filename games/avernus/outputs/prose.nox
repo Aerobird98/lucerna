@@ -34,8 +34,8 @@ def PLAIN = ["wall", "floor", "secretDoor", "stones", "bridge", "water", "trap"]
 // its name, which begins with its layer and its key there.
 def SCENERY = [
   "tile.torch", "tile.fungus", "tile.grass", "tile.table", "tile.chair", "tile.statue", "tile.shrub", "tile.broken",
-  "tile.openChest", "decor.scorch.name", "decor.bones.name", "decor.rubble.name", "decor.bed.name", "decor.claws.name", "decor.topbasin.name",
-  "decor.glowworms.name"
+  "tile.openChest", "decor.scorch.name", "decor.cracked.name", "decor.bones.name", "decor.rubble.name", "decor.bed.name", "decor.claws.name",
+  "decor.hole.name", "decor.topbasin.name", "decor.glowworms.name"
 ];
 // What lies over the tiles that a look numbers the nearest of, by its
 // layer: the text its name is at, given what the layer names there.
@@ -424,7 +424,7 @@ class Prose {
     var how = [];
     if thing.kind == "monster" {
       how->push(texts.fill("prose.life", [hp = thing.hp, maxHp = thing.maxHp]));
-      if thing.fleeing { how->push(texts.get("prose.flees")); }
+      if thing.fleeing { how->push(texts.get("common.fleeing")); }
       how ..= for condition in thing.conditions { wording.lasts(condition) };
     }
     var more = if #how == 0 { "" } else { " " .. texts.fill("prose.more", [details = how->join(", ")]) };

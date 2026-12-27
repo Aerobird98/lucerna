@@ -1671,6 +1671,24 @@ static void testVoxels(const fs::path &folder) {
     CHECK(tinted[0] == bright[0] && tinted[1] < bright[1] * 3 / 4 && tinted[2] < tinted[1] && sunken(2, -12).size() == shades && most(2, -8) == above);
     for (int y = 0; y < 6; y++) scene.water.at(2, y) = {1, 1, 1};
     CHECK(sunken(2, -12).size() > shades + kCellBlocks / 2);
+    // Sight ends softly: beside a cell that is only remembered the ground goes
+    // over into that by steps, from its middle on; what stands on it does not.
+    auto lit = [&](int z, bool more) {
+        scene.things = {{3, 2, 3, z}};
+        if (more) scene.things.push_back({3, 3, 3, -12, 0, 0, Look::kMemory});
+        scene.changes++;
+        painter.paint(scene, 160, 80, 1, 0);
+        return painted();
+    };
+    const int whole = lit(-12, false)[0xffc86432];
+    std::map<std::uint32_t, int> soft = lit(-12, true);
+    CHECK(whole > 900 && soft[0xffc86432] > whole * 2 / 5 && soft[0xffc86432] < whole * 3 / 5);
+    std::vector<int> steps;  // (Of red, from the memory on.)
+    for (const auto &[color, count] : soft) {
+        if (count > 100) steps.push_back(static_cast<int>(color >> 16 & 255));
+    }
+    CHECK(steps.size() == 2 + kCellBlocks / 2 && steps[1] - steps[0] < (steps.back() - steps[0]) / 4);
+    CHECK(lit(0, true)[0xffc86432] == lit(0, false)[0xffc86432]);
 
     // Painted by the patches that changed, a picture is the one painted anew of
     // the same level somewhere else; also for one who is told only what was
@@ -1681,7 +1699,7 @@ static void testVoxels(const fs::path &folder) {
         return static_cast<int>((dice >> 8) % sides);
     };
     // (Far from the edges of the light, which are where the level's are.)
-    scene.things = {{3, 10, 11, -12}, {4, 9, 10, -12}, {4, 10, 10, -12}};
+    scene.things = {{3, 10, 11, -12}, {4, 9, 10, -12}, {4, 10, 10, -12}, {3, 11, 11, -12}, {3, 10, 12, -12}, {3, 11, 12, -12}};
     for (int i = 0; i < 40; i++) scene.things.push_back({0, roll(8) + 6, roll(8) + 7, roll(9) - 4, roll(8), roll(4), static_cast<Look>(roll(4)), -1});
     scene.light = {60, 40, {0.5F, 0.7F, 1.0F}};
     scene.water = {60, 40, {0.9F, 0.4F, 0.6F}};
@@ -1694,6 +1712,7 @@ static void testVoxels(const fs::path &folder) {
         if (roll(4) == 0) one.dx = roll(32) - 16;
         if (roll(4) == 0) one.x = roll(8) + 6;
         if (roll(4) == 0) one.stain = roll(3) - 1;
+        if (one.z <= -12) one.look = static_cast<Look>(roll(2));
         if (roll(4) == 0) scene.light.at(roll(6) + 8, roll(6) + 8) = {1.0F, 0.2F, 0.1F};
         if (roll(4) == 0) scene.water.at(roll(6) + 8, roll(6) + 8) = {0.3F, 0.8F, 1.0F};
         if (roll(2) == 0) scene.eyeX = one.x + roll(32) / 16.0 - 1;

@@ -29,7 +29,8 @@ import voxel;
 //   kin     what it is to those beside it: a wall joins a wall, moss gathers
 //           along one, a shore has reeds; "floor" if not said
 //   joins   what it grows together with where that is beside it: it has a
-//           model for every set of such sides (SIDED), and one for none
+//           model for every set of such sides (SIDED), and one for none;
+//           `dries`: what is left of it, and runs on under it from beside it
 //   leads   it is a way on: its models go by the sides it leads to
 //   faces   what it is turned to: a tile beside it, the "eye" or the "way" it
 //           bars
@@ -46,7 +47,7 @@ import voxel;
 //           wades through water, and swims where it is deep
 //   sunk    how many voxels deeper than all other ground it lies itself
 //   grows   it bends in a gust, which crosses the level
-def WALLS = ["wall", "secretDoor", "torch", "claws"];
+def WALLS = ["wall", "secretDoor", "torch", "claws", "hole"];
 // The styles that have light enough for what grows on a water and along it.
 def GREEN = ["halls", "ruin"];
 def HERB = [on = "sward", ways = 4, grows = true];
@@ -64,6 +65,8 @@ def TILES = [
   niche = [built = true], torch = [built = true, kin = "wall"], lowtorch = [built = true], doorway = [built = true], lowdoorway = [built = true], bricks = [built = true], sill = [built = true, kin = "sill"],
   // (Of a big beast: what its claws did to a wall, and the bed it lies in.)
   claws = [built = true, kin = "wall"], lowclaws = [built = true], bed = [ground = true, runs = 6, many = 2, ways = 8, rises = -3],
+  // (Where one that lives in the rock of a cave came out of it.)
+  hole = [built = true, kin = "wall"], lowhole = [built = true],
   // (Rocks that stand free: a dripstone in the dark, a boulder where grass has
   // light, and one low enough to bear a torch.)
   dripstone = [bare = true, many = 12, apart = 1, ways = 8], boulder = [on = "sward", many = 9, apart = 1, ways = 8], torchstone = [kin = "torch", ways = 8, bears = [lowtorch = 11]],
@@ -75,7 +78,7 @@ def TILES = [
   glowworms = [hangs = true, many = 4, ways = 8],
   // (The shallows of these, laid over them: beside.nox.)
   shore = [many = 3, ways = 8], shorecorner = [many = 3, ways = 8], shelf = [many = 3, ways = 8], shelfcorner = [many = 3, ways = 8],
-  mud = [on = "floor", kin = "mud", joins = ["mud", "water", "deep", "stones", "puddle"], many = 4, ways = 8, rises = -3],
+  mud = [on = "floor", kin = "mud", joins = ["mud", "water", "deep", "stones", "puddle"], dries = "cracked", many = 4, ways = 8, rises = -3], cracked = [joins = ["cracked", "mud"], many = 2, ways = 8],
   puddle = [on = "floor", kin = "puddle", joins = ["puddle", "water", "deep", "stones"], ways = 8, bears = [drop = 3]], drop = [ways = 8],
   sward = [on = "floor", joins = ["sward"], runs = 3, many = 2, ways = 8, kin = "grass"], grass = [on = "sward", runs = 3, many = 5, ways = 2, kin = "grass", low = "lowgrass", grows = true, bears = [flowers = 8]], lowgrass = [on = "sward", runs = 3, many = 5, ways = 2, kin = "grass", grows = true], shrub = [on = "sward", ways = 4, kin = "grass", grows = true],
   table = [joins = ["table"], ways = 8, bears = [laid = 6]], laid = [many = 3, ways = 8], weed = [built = true, runs = 2, many = 2, ways = 8], lily = [only = GREEN, many = 3, ways = 8], glint = [many = 3, ways = 4], flowers = [runs = 2, many = 3, ways = 8],

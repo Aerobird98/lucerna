@@ -15,12 +15,12 @@ def MARKS = [
   ("#") = "wall", ("T") = "torch", (".") = "floor", ("+") = "door", ("t") = "table", ("h") = "chair", ("0") = "barrel", ("b") = "broken", ("%") = "web",
   ("~") = "water", ("W") = "deep", ("w") = "stones", (":") = "chasm", ("=") = "bridge", ("\"") = "grass", ("P") = "statue", ("s") = "secretDoor",
   ("x") = "floor", ("d") = "wall", ("B") = "wall", ("!") = "torch", ("c") = "wall", ("e") = "floor", ("k") = "statue",
-  ("1") = "water", ("2") = "water", ("3") = "water", ("g") = "deep"
+  ("1") = "water", ("2") = "water", ("3") = "water", ("g") = "deep", ("m") = "mud", ("r") = "floor", ("o") = "wall"
 ];
 // What some of them have become.
 def DECOR = [
   x = "scorch", d = "dripstone", B = "boulder", ("!") = "torchstone", c = "claws", e = "bed",
-  ("1") = "basin", ("2") = "midbasin", ("3") = "topbasin", g = "glowworms"
+  ("1") = "basin", ("2") = "midbasin", ("3") = "topbasin", g = "glowworms", r = "cracked", o = "hole"
 ];
 // A world of which all is known, with these `things` on it.
 fun drawn(rows, things = []) {
@@ -93,6 +93,39 @@ fun testABeastLeavesItsMarks() {
   assert(#beside.lies(place, 3, 1) == 1 and has(place, forms.tile("bed", nil, 3, 1), 3, 1) and beside.rise(place, [kind = "hero"], 3, 1) < 0);
 }
 
+// Where one came out of the rock there is a hole at every open side of it, in the
+// rock of a cave whatever the wall is built of, and in what is left of one cut
+// low; there is none deep in it.
+fun testAHoleIsInTheRock() {
+  var place = drawn([
+    "##o###",
+    "#....#",
+    "o..o##",
+    "#...#o",
+    "##o###"
+  ]);
+  assert(goes(place, 2, 0, "tiles/cave/hole-one1") == "1" and goes(place, 0, 2, "tiles/cave/hole-one1") == "0", "on the faces the eye sees");
+  assert(goes(place, 2, 4, "tiles/cave/lowhole-one1") == "3", "and on a low one");
+  assert(goes(place, 3, 2, "tiles/cave/lowhole-three1", 3) != "nowhere", "at each of its sides");
+  assert(not has(place, forms.sided("hole", [0], 5, 3, "cave"), 5, 3) and #beside.lies(place, 5, 3) == 1, "but not where none is open");
+}
+
+// Mud goes on as mud, and where some of it has dried it ends upon that, which
+// runs on under it and is a floor of its own farther off.
+fun testMudDriesInPatches() {
+  var place = drawn([
+    "........",
+    ".mmmrrr.",
+    "........",
+    ".....r.."
+  ]);
+  var at = fun(kind, sides, x) { return has(place, forms.sided(kind, sides, x, 1), x, 1); };
+  assert(at("mud", [0], 1) and #beside.lies(place, 1, 1) == 2, "it goes on to the right alone, on the floor");
+  assert(at("mud", [2], 3) and at("cracked", [0, 2], 3), "wet mud ends upon the dry");
+  assert(at("cracked", [0, 2], 4) and at("cracked", [2], 6), "the dry goes on to the wet and the dry");
+  assert(has(place, forms.tile("cracked", nil, 5, 3), 5, 3) and beside.rise(place, [kind = "hero"], 5, 3) == 0);
+}
+
 // Tables side by side are one, and chairs a bench; one alone looks at the table.
 fun testFurnitureGoesOn() {
   var place = drawn([
@@ -137,6 +170,21 @@ fun testWhoSwimsIsUnderToTheNeck() {
     assert(high(one, 3) < forms.rise("water") and (key in forms.DEEPLINGS or high(one, 3) + forms.top(one) >= 0), key);
     assert((high(one, 3) == forms.rise("deep")) or not (key in forms.DEEPLINGS), key);
   }
+}
+
+// Who is broad keeps clear of the rims of a pool, but where there is one at both
+// sides of it, or none, it is in the middle; and so is whoever is slim.
+fun testWhoIsBroadKeepsClearOfARim() {
+  var place = drawn([
+    ".....",
+    ".111.",
+    ".111.",
+    ".1...",
+    "...~."
+  ]);
+  var off = fun(breed, x, y) { return "%(beside.clear(place, [kind = "monster", breed = breed], x, y))"; };
+  assert(off("crayfish", 1, 1) == "[4, 4]" and off("crayfish", 3, 2) == "[-4, -4]" and off("crayfish", 2, 1) == "[0, 4]", off("crayfish", 1, 1));
+  assert(off("crayfish", 1, 3) == "[0, -4]" and off("crayfish", 3, 4) == "[0, 0]" and off("crayfish", 0, 0) == "[0, 0]" and off("rat", 1, 1) == "[0, 0]");
 }
 
 // What runs out of a barrel is a puddle on the floor, also under what is left of

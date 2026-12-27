@@ -4,6 +4,17 @@ What changed in Avernus in each version of Lucerna, newest first.
 The game has the engine's version ([CONTRIBUTING.md](../../CONTRIBUTING.md#version-numbers)).
 What changed up to 0.199.0 is in [Lucerna's changelog](../../CHANGELOG.md).
 
+## 0.239.0 (2026-12-27)
+
+- Fire dries mud where it touches it, and by and by at a rim it burns beside: cracked floor is left, which slows no one.
+- Whoever is wet or muddy it dries too, where it did nothing to them.
+- Hollows of mud come in all sizes, from a puddle of a few steps to a mire that fills a hall.
+- Eels, piranhas and centipedes go round in their own water or rock to come at one, where they waited at the nearest side.
+- Where a centipede came out of the rock a hole stays.
+- A goblin cook carries meat, which it may leave, and three knives.
+- The panel tells the whole name of a monster, in two lines where it is narrow, and that it sleeps or flees stands with its conditions.
+- In voxels a boar asleep in the mud shows its bristles, and a crayfish sits clear of the rim of its pool.
+
 ## 0.238.0 (2026-12-27)
 
 - A cave spider sits in its cobwebs from depth 4 on and is no one's enemy, but feels whoever tears one, hero or monster, and comes for them.

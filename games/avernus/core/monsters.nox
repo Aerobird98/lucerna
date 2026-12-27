@@ -79,12 +79,12 @@ def BREEDS = [
     haunts = [tile = level.WALL, beside = level.FLOOR, every = 500, most = 2],
     moves = ["sap"]
   ],
-  // A goblin of the kitchens, no fighter: it calls for help, throws what it has
-  // from afar, and runs when it is hurt.
+  // A goblin of the kitchens, no fighter: it calls for help, throws its knives
+  // from afar, and runs when it is hurt, with the meat in its basket.
   scullion = [
     hp = 8, strength = 10, accuracy = 65, defense = 8, damage = [1, 2], speed = turn.NORMAL,
     depth = 1, asleep = 0.4, sight = 12, styles = [halls = 2],
-    keeps = 4, flees = true, starts = [["knives", 3]],
+    keeps = 4, flees = true, starts = [["knives", 3], ["meat", 1]],
     carries = true, throws = true, knows = ["healing"], learns = [items = true, moves = []], curiosity = 0.2,
     moves = ["howl"]
   ],
@@ -565,11 +565,12 @@ class Monster is stats.Actor {
     self.prey = nil;
   }
 
-  // Whether another is no more than `far` steps away by the way this one goes.
-  // (No way is shorter than the crow's: only where that is short enough is the
-  // other worked out.)
+  // Whether another is no more than `far` steps away by the way this one goes; to
+  // one that lives in the water or the rock all that is about it is as near as it
+  // is to the crow. (No way is shorter than that: only where it is short enough is
+  // the other worked out.)
   fun within(self, game, other, far) {
-    return rl.steps(self.x, self.y, other.x, other.y) <= far and game->toward(self, other)->get(self.x, self.y) <= far;
+    return rl.steps(self.x, self.y, other.x, other.y) <= far and (self.breed.lives != nil or game->toward(self, other)->get(self.x, self.y) <= far);
   }
 
   // Who comes in sight of one with a noise of its own (`noise`) startles it: it
@@ -649,7 +650,7 @@ class Monster is stats.Actor {
     var scent = game.level.scent;
     var trail = if foe->heroic() { tactics.downhill(game, self, scent, foe) } else { nil };
     if trail == nil or scent->get(self.x + trail.dx, self.y + trail.dy) >= scent->get(self.target[0], self.target[1]) {
-      var path = rl.path(game.level->costAfter(self), self.x, self.y, self.target[0], self.target[1]);
+      var path = rl.path(game.level->costAfter(self, rules.monsters.round), self.x, self.y, self.target[0], self.target[1]);
       if path != nil and #path > 0 and game.level->enters(self, path[0][0], path[0][1]) {
         var next = tactics.next(game, self, path);
         return if next != nil { self->toward(next[0], next[1]) } else { actions.Rest() };

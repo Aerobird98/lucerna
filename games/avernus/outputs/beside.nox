@@ -8,8 +8,9 @@ import math;
 import outputs.forms;
 import rl;
 
-def RIM = 2;   // How far from the deep shallow water reaches.
-def DAMP = 4;  // How many steps from deep water or from grass it is damp.
+def RIM = 2;    // How far from the deep shallow water reaches.
+def DAMP = 4;   // How many steps from deep water or from grass it is damp.
+def CLEAR = 4;  // How many voxels someone broad keeps from the rim of a pool.
 // What is on a cell besides, as forms.low is told it: the more it counts the
 // later.
 def ON = [nil, "fire", "item", "someone", "broad"];
@@ -112,9 +113,11 @@ fun ways(world, x, y) {
   return for i, one in known { if one[0] or (one[0] == nil and (lost or known[(i + 2) % 4][0])) { i } };
 }
 
-// What lies under a tile that is no ground: what its name tells, or else the
-// grass or the puddle on most sides of it.
+// What lies under a tile that is no ground: what dried of it, if that is beside
+// it, what its name tells, or else the grass or the puddle on most sides of it.
 fun under(world, key, x, y) {
+  var dried = forms.about(key).dries;
+  for side in forms.SIDES { if dried != nil and known(world, x + side[0], y + side[1]) == dried { return dried; } }
   if forms.about(key).on != nil { return forms.about(key).on; }
   var most = [sward = 0, puddle = 0];
   for side in forms.SIDES {
@@ -156,6 +159,17 @@ fun leans(world, one, side) {
   if not (known(world, one.x, one.y) in forms.WALLS) { return nil; }
   for at in [side, 0, 1, 2, 3] { if open(world, one.x + forms.SIDES[at][0], one.y + forms.SIDES[at][1]) { return at; } }
   return nil;
+}
+
+// How far off the middle of a cell someone broad is there, in voxels: clear of
+// the rims of a pool.
+fun clear(world, one, x, y) {
+  var off = [0, 0];
+  var key = known(world, x, y);
+  if key == nil or forms.kin(key) != "basin" or forms.size(one) != "broad" { return off; }
+  var on = joined(world, key, x, y);
+  for i, side in forms.SIDES { if not (i in on) { for axis in range(2) { off[axis] -= side[axis] * CLEAR; } } }
+  return off;
 }
 
 // How what shuts a way is turned, in the wall it is of: with its front, which
@@ -214,7 +228,9 @@ fun wall(world, key, x, y) {
   var cut = low(world, x, y);
   var late = forms.chance(x, y, "late") % 64;
   if key == "torch" and not cut { return holding(world, "niche", key, x, y, if 1 in sides { 0 } else { 3 }, late); }
-  // (What claws did shows on one that faces open ground at one side.)
+  // (What claws did shows on one that faces open ground at one side, a hole at all
+  // of them; and it is in the rock of a cave, whatever is built before that.)
+  if key == "hole" and #sides > 0 { return [forms.sided(if cut { "lowhole" } else { key }, sides, x, y, "cave") .. [0, 0]]; }
   var kind = if key == "claws" and #sides == 1 { key } else if not cut and #sides > 0 and was.damp->get(x, y) == 1 { "dampwall" } else { "wall" };
   if cut { kind = "low%(kind)"; }
   var form = bay(world, x, y) or if #sides == 0 and not cut and open(world, x + 1, y + 1) { forms.tile("nook", nil, x, y, style(world, x, y)) } else {
@@ -326,4 +342,4 @@ fun lies(world, x, y) {
   return piles[place];
 }
 
-return [begin = begin, lies = lies, rise = rise, known = known, leans = leans];
+return [begin = begin, lies = lies, rise = rise, known = known, leans = leans, clear = clear];

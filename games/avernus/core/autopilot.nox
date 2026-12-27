@@ -677,8 +677,9 @@ fun clear(auto, game, cost) { return away(game, if unwell(auto, game.hero) { rul
 fun rest(auto, game, cost) { return if unwell(auto, game.hero) { actions.Rest() } else { nil }; }
 
 // Where one would let fire fly at to burn a gate down from where it
-// stands: a bolt at the gate itself, a potion at a cell beside it, far
-// enough off for the fire not to catch the thrower. Nil for nowhere.
+// stands: a bolt at the gate itself, a potion at a cell beside it that it gets
+// into (a shut door stops it), far enough off for the fire not to catch the
+// thrower. Nil for nowhere.
 fun litFrom(game, hero, gate, fire) {
   if tactics.tinder(game, hero) { return nil; }
   var clear = fun(x, y) { return rl.steps(hero.x, hero.y, x, y) >= rules.pilot.kindle and game->clearShot(hero, x, y); };
@@ -686,7 +687,7 @@ fun litFrom(game, hero, gate, fire) {
   for step in level.STEPS {
     var x = gate[0] + step[0];
     var y = gate[1] + step[1];
-    if game.level->known(x, y) and game.level->passable(x, y) and clear(x, y) { return [x, y]; }
+    if game.level->known(x, y) and game.level->passable(x, y) and game.level.opaque->get(x, y) == 0 and clear(x, y) { return [x, y]; }
   }
   return nil;
 }

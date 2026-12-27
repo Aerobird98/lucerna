@@ -81,6 +81,8 @@ fun testASpiderFeelsItsWebsTear() {
     var hero = made[1];
     var spider = made[2];
     var one = if who == "goblin" { scene.put(game, "goblin", hero.x, hero.y + 3, true) } else { hero };
+    one.breed = clone(one.breed);
+    one.breed.sound = 0;  // (Nothing wakes it.)
     scene.rests(game, 10);
     assert(spider.prey == nil and spider.x == hero.x + 7, "%(who): it does not sit where it is");
     if who == "far" { spider.x = hero.x + rules.terrain.scent + 2; }
@@ -143,6 +145,53 @@ fun testACentipedeBitesOutOfTheRock() {
     }
     assert(hero.hp < hero.maxHp and "message.dive.wall.up.it" in said, "%(by): no bite: %(said)");
     assert("condition.weakened.felt" in said and moves.MOVES.sap != nil, "%(by): it does not weaken: %(said)");
+  }
+}
+
+// Whoever keeps to a tile goes round in it to whom it is after, a centipede in
+// the rock about a room, an eel in the water about an island. Where the way
+// round is long for the step or two it saves, it lurks where it is.
+fun testWhoKeepsToATileGoesRoundInIt() {
+  for breed, tile in [centipede = level.WALL, eel = level.DEEP] {
+    for round in [true, false] {
+      var game = scene.alone(18, true);
+      var map = game.level;
+      var hero = game.hero;
+      map.quarters = for quarter in map.quarters { "cave" };
+      hero.maxHp = 1000;
+      hero.hp = 1000;
+      // Nine cells of floor across with that tile all about, or a path of two
+      // that cuts it in half.
+      var half = if round { 4 } else { 1 };
+      for at in level.around(hero.x, hero.y, 17) {
+        var inside = if round { rl.steps(hero.x, hero.y, at[0], at[1]) <= half } else { at[0] in [hero.x, hero.x + 1] };
+        if not inside { map->setTile(at[0], at[1], tile); }
+      }
+      var one = scene.put(game, breed, hero.x - half + (if round { -1 } else { 0 }), hero.y);
+      hero.x += half;
+      one.submerged = true;
+      one.accuracy = 200;
+      for i in range(60) {
+        one.target = [hero.x, hero.y];
+        scene.rests(game, 1);
+      }
+      assert((hero.hp < hero.maxHp) == round, "a way round for the %(breed) %(round): it is at %(one.x - hero.x),%(one.y - hero.y)");
+      if not round { assert(rl.steps(one.x, one.y, hero.x, hero.y) == 2, "the %(breed) is %(rl.steps(one.x, one.y, hero.x, hero.y)) steps off"); }
+    }
+  }
+}
+
+// Where one came out of the rock there is a hole, but no other mark is lost.
+fun testACentipedeLeavesAHole() {
+  for mark in [nil, "claws"] {
+    var made = face(0);
+    var one = made[2];
+    var map = made[0].level;
+    var i = map->index(one.x, one.y);
+    map.marks[i] = mark;
+    made[0]->dive(one, false);
+    made[0]->dive(one, true);
+    assert(map.marks[i] == (mark or "hole"), "%(mark): %(map.marks[i])");
   }
 }
 

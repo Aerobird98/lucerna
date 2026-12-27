@@ -301,9 +301,10 @@ def CASKS = [
   [frequency = 1, gas = "methane"],
   [frequency = 2, water = true]
 ];
-// Whether a tile is water, shallow or deep: it washes, boils and
-// carries lightning.
+// Whether a tile is water, shallow or deep: it washes and carries lightning; and
+// whether it boils where fire touches it, as mud does too.
 fun watery(tile) { return tile == level.WATER or tile == level.DEEP; }
+fun boils(tile) { return watery(tile) or tile == level.MUD; }
 
 // Whoever has its home in a tile (`lives` or `haunts` of monsters.BREEDS) feels
 // what comes to that from afar, and goes for whoever it is of.
@@ -361,19 +362,26 @@ fun helps(game, actor, target, what) {
   return false;
 }
 
-// Sets a cell alight, if it can burn: grass and wood burn longer.
+// What fire leaves of a tile: another, with a mark on it.
+fun scar(map, x, y, tile, mark) {
+  map->setTile(x, y, tile);
+  map.marks[map->index(x, y)] = mark;
+  map->clean(x, y);
+}
+fun dry(map, x, y) { scar(map, x, y, level.FLOOR, "cracked"); }
+
+// Sets a cell alight, if it can burn: grass and wood burn longer. What is wet
+// boils instead: water is there still, but mud has dried, and is cracked floor.
 fun ignite(game, x, y) {
   var map = game.level;
   var tile = map->tile(x, y);
   var i = map->index(x, y);
-  // Nothing burns on water: it boils.
-  if watery(tile) {
+  if boils(tile) {
     release(game, "steam", x, y, STEAM);
+    if tile == level.MUD { dry(map, x, y); }
     return;
   }
   if not map->passable(x, y) and not burns(tile) { return; }
-  // Nor on mud.
-  if tile == level.MUD { return; }
   var turns = if burns(tile) { GRASS_FIRE } else { FLOOR_FIRE };
   var burn = chance.within(game.dice, turns);
   if map.fire[i] == nil or map.fire[i] < burn { map.fire[i] = burn; }
@@ -555,9 +563,15 @@ fun explode(game, i) {
   game->happen("explode", nil, [cells = lit]);
 }
 
-// An actor catches fire, unless its armour keeps fire off.
+// An actor catches fire, unless its armour keeps fire off. One that is wet or
+// muddy it only dries.
 fun catch(game, actor) {
-  if runics.wards(game, actor, "dampening") or actor.breed.fireproof or actor->under("wet") or actor->under("muddy") { return; }
+  if runics.wards(game, actor, "dampening") or actor.breed.fireproof { return; }
+  var damp = for one in actor.conditions { if one.kind.dries and one->lasts(actor) { one } };
+  if #damp > 0 {
+    for one in damp { one.turns = math.max(1, one.turns - rules.turns.dries); }
+    return;
+  }
   var had = actor->under("burning");
   game->afflict(actor, "burning", rules.turns.burning);
   if not had {
@@ -670,14 +684,14 @@ fun touched(game, actor, item, from) {
 }
 
 // Fire in flight, the same whatever it is (a bolt, a burning thing
-// thrown or shot): it sets alight the grass and barrels it flies over,
-// where it ends, and a barricade or a barrel beside that.
+// thrown or shot): it sets alight the grass and barrels it flies over, boils
+// what is wet, and sets alight where it ends, and a barricade or a barrel beside
+// that.
 fun blaze(game, path) {
   if #path == 0 { return; }
   for cell in path {
     var over = game.level->tile(cell[0], cell[1]);
-    // (Over water it boils: terrain.ignite.)
-    if over == level.GRASS or over == level.BARREL or watery(over) { ignite(game, cell[0], cell[1]); }
+    if over == level.GRASS or over == level.BARREL or boils(over) { ignite(game, cell[0], cell[1]); }
   }
   var end = path[-1];
   for at in level.around(end[0], end[1], 1) {
@@ -766,15 +780,14 @@ fun burn(game) {
         map.gas[near] = nil;
         ignite(game, x, y);
       }
-      if burns(map->tile(x, y)) and map.fire[near] == nil and dice->chance(SPREAD * (level.TILES[map->tile(x, y)].stout or 1)) { ignite(game, x, y); }
+      var tile = map->tile(x, y);
+      if burns(tile) and map.fire[near] == nil and dice->chance(SPREAD * (level.TILES[tile].stout or 1)) { ignite(game, x, y); }
+      if tile == level.MUD and dice->chance(SPREAD) { dry(map, x, y); }
     }
     if pair[1] <= 1 {
       map.fire[i] = nil;
       if burns(map->tile(at[0], at[1])) {
-        map->setTile(at[0], at[1], level.TILES[map->tile(at[0], at[1])].ash);
-        // What burned leaves its mark on the floor.
-        map.marks[i] = "scorch";
-        map->clean(at[0], at[1]);
+        scar(map, at[0], at[1], level.TILES[map->tile(at[0], at[1])].ash, "scorch");
         // A bridge gone from under someone's feet.
         var actor = game->actorAt(at[0], at[1]);
         if actor != nil and map->tile(at[0], at[1]) == level.CHASM { game->fall(actor); }
@@ -811,7 +824,7 @@ fun sting(game, actor, gas) {
 fun soak(game, actor) {
   var tile = game.level->tile(actor.x, actor.y);
   if actor->floats() { return; }
-  if tile == level.MUD { mire(game, actor); }
+  if tile == level.MUD and actor.breed.touch != "fire" { mire(game, actor); }
   if not watery(tile) { return; }
   wash(game, actor);
   if tile == level.DEEP and not actor->swims() and (stats.held(actor) or actor->under("confused") or actor->under("weighted")) {
@@ -821,11 +834,11 @@ fun soak(game, actor) {
   }
 }
 
-// What the burning, and those of fire, do to the grass they stand on, and
-// fire to what the burning carry.
+// What the burning, and those of fire, do to the grass or the mud they stand
+// on, and fire to what the burning carry.
 fun smoulder(game, actor) {
   var burning = actor->under("burning");
-  if (burning or actor.breed.touch == "fire") and game.level->tile(actor.x, actor.y) == level.GRASS { ignite(game, actor.x, actor.y); }
+  if (burning or actor.breed.touch == "fire") and game.level->tile(actor.x, actor.y) in [level.GRASS, level.MUD] { ignite(game, actor.x, actor.y); }
   if burning { singe(game, actor); }
 }
 
@@ -853,9 +866,10 @@ fun engulf(game) {
 //   stronger one takes the cell.
 // - Fire burns down; on grass it spreads to the grass around and leaves
 //   bare floor, and so it does with a barricade of wood. A bridge burns
-//   too and leaves the chasm under it. Nothing burns on water, and
-//   wading into it puts one out. Fire that touches swamp gas makes it explode, the whole
-//   cloud at once.
+//   too and leaves the chasm under it. Nothing burns on water or on mud, and
+//   wading into it puts one out. It boils there, and dries the mud, as it does
+//   the mud beside it by and by. Fire that touches swamp gas makes it explode,
+//   the whole cloud at once.
 // - Whoever stands in gas suffers its condition; whoever stands in fire
 //   catches fire, and whoever burns sets the grass under it alight.
 //
@@ -866,7 +880,8 @@ fun update(game) {
   for vent in map.vents {
     if not game.dice->chance(PUFF.chance) { continue; }
     var at = game.dice->pick(vent);
-    release(game, "methane", at[0], at[1], PUFF.volume);
+    // (None comes out of a bog where that has dried.)
+    if map->tile(at[0], at[1]) != level.FLOOR { release(game, "methane", at[0], at[1], PUFF.volume); }
   }
   spread(game);
   burn(game);

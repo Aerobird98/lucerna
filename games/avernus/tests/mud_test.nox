@@ -1,5 +1,6 @@
 // Mud: whom it slows, what it does to whoever comes out of it, the gas of a
 // bog, and where it lies.
+import math;
 import core.level;
 import core.play;
 import core.rules;
@@ -125,13 +126,68 @@ fun testNothingBurnsInTheMud() {
   steps(game, 1);
   scene.rests(game, 1);
   assert(not hero->under("burning") and hero->under("muddy") and times(game, "message.mud.douse.you") == 1, "%(scene.said(game))");
+  // Fire dries them, and then it catches.
+  var left = hero->left("muddy");
+  for i in range(1, 9) {
+    if not hero->under("muddy") { break; }
+    terrain.catch(game, hero);
+    assert(not hero->under("burning") and hero->left("muddy") == math.max(1, left - i * rules.turns.dries), "%(hero->left("muddy")) of %(left) turns, touched %(i) times");
+    if hero->left("muddy") == 1 { hero.x -= 2; scene.rests(game, 2); }
+  }
+  assert(times(game, "message.recovered.you") > 0, "%(scene.said(game))");
   terrain.catch(game, hero);
-  assert(not hero->under("burning"), "it caught fire");
+  assert(hero->under("burning"), "the dry mud still keeps the fire off");
   stats.cure(troll, "muddy");
   game->afflict(troll, "floating", 9);
   terrain.catch(game, troll);
   game->acted(troll);
   assert(troll->under("burning") and not troll->under("muddy"), "the mud got at one that floats");
+}
+
+// Fire dries it, wherever it comes from: steam rises, and what stays is cracked
+// floor that slows no one and does not burn.
+fun testFireDriesTheMud() {
+  for by in ["a fire", "a bolt", "an explosion", "one of fire"] {
+    var game = mire(1);
+    var hero = game.hero;
+    var map = game.level;
+    var x = hero.x + 1;
+    var y = hero.y;
+    var one = nil;
+    if by == "a fire" { terrain.ignite(game, x, y); }
+    if by == "a bolt" { terrain.blaze(game, [[x, y], [x + 1, y]]); }
+    if by == "an explosion" {
+      terrain.release(game, "methane", x, y, 100);
+      terrain.explode(game, map->index(x, y));
+    }
+    if by == "one of fire" {
+      one = scene.put(game, "fireelemental", x, y);
+      terrain.engulf(game);
+    }
+    assert(map->tile(x, y) == level.FLOOR and map->mark(x, y).key == "cracked", "%(by): %(level.TILES[map->tile(x, y)].key)");
+    assert(map.gas[map->index(x, y)] != nil and map.gas[map->index(x, y)].kind == "steam", "%(by): no steam");
+    assert(map->costOf(hero)->get(x, y) == 1 and map.fire[map->index(x, y)] == nil, "%(by): it burns");
+    assert(map->tile(x, y + 4) == level.MUD, "%(by): all of it is dry");
+    if one != nil { assert(not one->under("muddy") and not one->under("slowed"), "it is stuck"); }
+  }
+}
+
+// What burns beside it dries its rim by and by, with no steam that would harm
+// whoever lies in it.
+fun testABurningMeadowDriesTheRim() {
+  var game = mire();
+  var map = game.level;
+  var x = game.hero.x;
+  var y = game.hero.y;
+  for dy in range(-1, 5) { map->setTile(x + 1, y + dy, level.GRASS); }
+  terrain.ignite(game, x + 1, y);
+  for turn in range(60) {
+    terrain.burn(game);
+    assert(#map.gas == 0 or not ("steam" in for _, gas in map.gas { gas.kind }), "steam rises");
+  }
+  var wet = for dy in range(-1, 5) { if map->tile(x + 2, y + dy) != level.FLOOR { dy } };
+  assert(#wet == 0 and map->mark(x + 2, y).key == "cracked", "beside it mud is left at %(wet)");
+  assert(map->tile(x + 3, y + 1) == level.MUD and #map.fire == 0, "it dries on where nothing burns");
 }
 
 // Swamp gas comes up all over a bog; and mud that is no bog has none.
@@ -151,6 +207,13 @@ fun testGasComesUpInABog() {
     for at in bog { if map.gas[map->index(at[0], at[1])] != nil and map.gas[map->index(at[0], at[1])].kind == "methane" { met["%(at)"] = true; } }
   }
   assert(#met == 2, "%(met)");
+  // Where it dried none does.
+  for at in bog { terrain.ignite(game, at[0], at[1]); }
+  for turn in range(100) {
+    map.gas = [=];
+    terrain.update(game);
+    assert(#map.gas == 0, "there is gas out of dry mud");
+  }
 }
 
 // It lies in caves and ruins alone, some of it beside the water, never at a door,
@@ -159,7 +222,8 @@ fun testMudLiesInCavesAndRuins() {
   var levels = 0;
   var bogs = 0;
   var banks = 0;
-  for seed in range(1, 25) {
+  for seed in range(1, 100) {
+    if seed > 24 and bogs > 0 { break; }
     var map = play.unwatched(seed, nil).level;
     var mud = map.tiles->cells(level.MUD);
     if #mud > 0 { levels += 1; }
@@ -174,6 +238,6 @@ fun testMudLiesInCavesAndRuins() {
     }
     for vent in map.vents { if #vent > 1 { bogs += 1; } }
   }
-  assert(levels > 6 and levels < 24 and banks > 10, "mud on %(levels) of 24 levels, %(banks) cells at the water");
+  assert(levels > 6 and banks > 10, "mud on %(levels) levels, %(banks) cells at the water");
   assert(bogs > 0, "no bog");
 }

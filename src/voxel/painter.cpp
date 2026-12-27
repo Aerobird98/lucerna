@@ -289,7 +289,9 @@ std::array<double, 3> between(const Cells<std::array<float, 3>> &field, const st
 
 // The light on every block that something lit stands on: the level's, one of a
 // cell, runs from the middle of one to the next in steps; and less of it comes
-// down where something stands about.
+// down where something stands about. Sight ends softly: from the middle of a
+// cell on, the ground is more and more as it is in memory, if the next one is
+// only that.
 void Painter::shade(const Scene &scene, const std::vector<Standing> &all) {
     shades_.clear();
     for (const Placed &thing : scene.things) {
@@ -352,8 +354,24 @@ void Painter::shade(const Scene &scene, const std::vector<Standing> &all) {
         }
     }
 
+    // Of every cell of the level, whether it is a memory, and whether it is known.
+    int across = 0;
+    int down = 0;
+    for (const Placed &thing : scene.things) {
+        across = std::max(across, thing.x + 1);
+        down = std::max(down, thing.y + 1);
+    }
+    Cells<std::array<float, 3>> known{across, down};
+    for (const Placed &thing : scene.things) {
+        if (thing.z <= -kUnder && known.inside({thing.x, thing.y})) known.at(thing.x, thing.y) = {thing.look == Look::kMemory ? 1.0F : 0.0F, 1.0F, 0.0F};
+    }
+
     for (auto &[first, shade] : shades_) {
         for (int spot = 0; spot < kFlat; spot++) {
+            const std::array<double, 3> about = between(known, first, spot);
+            std::uint16_t &past = shade.past[place(spot)];
+            past = static_cast<std::uint16_t>(about[1] > 0 ? std::min(256.0, std::round(512 * about[0] / about[1])) : 0);
+            shade.sum = mixed(shade.sum, past);
             std::array<double, 3> sum = between(scene.light, first, spot);
             double most = std::max({sum[0], sum[1], sum[2]});
             // How bright it is goes in steps, so that the light too is on
@@ -403,7 +421,7 @@ std::uint32_t Painter::shown(const Dot &dot, const Shown &one) const {
     if (isWater(dot, thing)) {
         for (int c = 0; c < 3; c++) own[c] = own[c] * kept(one.water->keeps[dot.spot], c) >> 8;
     }
-    int r, g, b;
+    int r = 0, g = 0, b = 0;
     // As it would be with its colours in the light, or without.
     auto toned = [&](int red, int green, int blue, const int(&faces)[3]) {
         r = red * faces[face] / 100;
@@ -411,22 +429,18 @@ std::uint32_t Painter::shown(const Dot &dot, const Shown &one) const {
         b = blue * faces[face] / 100;
     };
     int bright = brightness(own[0], own[1], own[2]);
+    // How much of it is as it is remembered.
+    const int past = thing.look == Look::kMemory ? 256 : shade != nullptr && thing.z <= -kUnder ? shade->past[dot.spot]
+                                                                                                : 0;
     if (thing.look == Look::kFelt) {
         r = std::min(255, (60 + bright) * 170 / 128);
         g = std::min(255, (60 + bright) * 96 / 128);
         b = std::min(255, (60 + bright) * 190 / 128);
-    } else if (thing.look == Look::kMemory) {
-        // Dim, in the colour of the dark, and what is near alike is as bright.
-        // A third of its own hue is left, so that grass, water and stone are
-        // told apart.
-        int step = std::min(bright, 200) / 16 * 16 * 3 / 4 + std::min(bright, 200) / 4;
-        auto dim = [&](int dark, int own) { return std::max(0, dark * (step + 24) * 7 / 2560 + (own - bright) / 3); };
-        toned(dim(dark_.r, own[0]), dim(dark_.g, own[1]), dim(dark_.b, own[2]), kFaces);
     } else if (thing.look == Look::kStruck) {
         // Its forms are still told apart, its colours are not.
         int pale = 150 + bright / 3;
         toned(std::min(255, pale * 5 / 4), std::min(255, pale), pale * 4 / 5, kSoftFaces);
-    } else {
+    } else if (past < 256) {
         if (thing.tint) {
             // Two parts of the tint to one of its own, as bright as it was.
             const int tint[3] = {thing.tint->r, thing.tint->g, thing.tint->b};
@@ -461,6 +475,18 @@ std::uint32_t Painter::shown(const Dot &dot, const Shown &one) const {
             g = std::min(255, (own[1] * lg * strength) >> 16);
             b = std::min(255, (own[2] * lb * (strength + cool)) >> 16);
         }
+    }
+    if (past > 0) {
+        // Dim, in the colour of the dark, and what is near alike is as bright.
+        // A third of its own hue is left, so that grass, water and stone are
+        // told apart.
+        const int lit[3] = {r, g, b};
+        int step = std::min(bright, 200) / 16 * 16 * 3 / 4 + std::min(bright, 200) / 4;
+        auto dim = [&](int dark, int own) { return std::max(0, dark * (step + 24) * 7 / 2560 + (own - bright) / 3); };
+        toned(dim(dark_.r, own[0]), dim(dark_.g, own[1]), dim(dark_.b, own[2]), kFaces);
+        r += (lit[0] - r) * (256 - past) / 256;
+        g += (lit[1] - g) * (256 - past) / 256;
+        b += (lit[2] - b) * (256 - past) / 256;
     }
     // The ground of a marked cell takes the hue of the mark, as bright
     // whether the mark is a dark or a light one of it.

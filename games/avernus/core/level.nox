@@ -65,7 +65,7 @@ def SWIFTROOT = 48;     // A swiftroot, a rare herb of the ruins, and
 def SWIFTPODS = 49;     // a pod of it: haste for a few turns.
 def LEADROOT = 50;      // A leadroot, a herb of the shores, and
 def LEADPODS = 51;      // a pod of it: those about grow heavy for a while.
-def MUD = 52;           // It slows whoever stands in it, and sticks (terrain.mire).
+def MUD = 52;           // It slows whoever stands in it, and sticks (terrain.mire); fire dries it (terrain.ignite).
 // What a step costs a path onto what no one treads on without need: all go
 // round it where there is a way round.
 def SHUNNED = rules.levels.shunned;
@@ -85,13 +85,14 @@ def SHUNNED = rules.levels.shunned;
 //   refuses: what one who would step on it is told, if anything but that
 //     there is a wall in the way (actions.Walk).
 //   stirs: what is heard when one that hides in it (monsters.BREEDS `hides`)
-//     goes under or comes up, an event.
+//     goes under or comes up, an event; leaves: the mark (DECOR) of it, where
+//     it came up.
 //   opens: a shut door, and the tile it is for as long as someone or
 //     something is in it (Game.shift, Game.shut).
 // The Type Object pattern and the Flyweight pattern: the grid holds a tile's number,
 // this table everything it is.
 def TILES = [
-  (WALL) = [key = "wall", solid = true, blocked = true, stirs = "scratches"],
+  (WALL) = [key = "wall", solid = true, blocked = true, stirs = "scratches", leaves = "hole"],
   (FLOOR) = [key = "floor", run = true],
   (DOOR) = [key = "door", opens = OPEN_DOOR],
   (OPEN_DOOR) = [key = "openDoor", run = true],
@@ -195,6 +196,7 @@ fun podOf(tile) { return if tile != nil and TILES[tile].herb != nil and TILES[ti
 // here, its name in texts.nox and its look in looks.nox.
 def DECOR = [
   scorch = [key = "scorch", on = [FLOOR]],
+  cracked = [key = "cracked", on = [FLOOR]],
   bones = [key = "bones", on = [FLOOR]],
   rubble = [key = "rubble", on = [FLOOR]],
   dripstone = [key = "dripstone", on = [WALL, SECRET_DOOR], thin = true],
@@ -203,6 +205,8 @@ def DECOR = [
   // Of a big beast (machines.nox).
   claws = [key = "claws", on = [WALL]],
   bed = [key = "bed", on = [FLOOR]],
+  // Of one that lives in the rock, where it came out.
+  hole = [key = "hole", on = [WALL]],
   // Pools behind rims of the stone that water lays down, by the step they lie
   // on, from the lowest; and what hangs over a lake and shines.
   basin = [key = "basin", on = [WATER]],
@@ -534,10 +538,11 @@ class Level {
     if actor.breed.barred { cost = self->doorless(cost); }
     return if self->stays(actor) { self->homely(cost, actor.breed) } else { cost };
   }
-  // The same after someone: one that keeps to a tile goes as if it left it too,
-  // and so lurks where the way over other ground leads on.
-  fun costAfter(self, actor) {
-    return if actor.breed.lives == nil { self->costOf(actor) } else { self->lived(self.swum->copy(), actor.breed.lives) };
+  // The same after someone: one that keeps to a tile goes as if it left it too, a
+  // step over other ground at so much a step more. So it goes round in its own,
+  // and lurks where whom it is after is nearest.
+  fun costAfter(self, actor, price = 1) {
+    return if actor.breed.lives == nil { self->costOf(actor) } else { self->lived(self.swum->copy()->times(price), actor.breed.lives) };
   }
   // What it costs one that keeps to a tile: nothing else is open to it.
   fun only(self, tile) { return self->lived(rl.field(self.width, self.height), tile); }

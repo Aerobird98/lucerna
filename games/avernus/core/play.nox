@@ -41,7 +41,7 @@ def FAMILIAR = rules.combat.familiar;       // Turns of use until a weapon or ar
 def THROW_RANGE = rules.combat.throwRange;  // How far, in steps, an item flies,
 def FLIGHT = rules.pace.flight;             // and how many seconds each step takes.
 def STEP_TIME = rules.pace.step;            // Seconds between two steps of the autopilot.
-def VERSION = "0.238.0";                    // A game saved by another version is not
+def VERSION = "0.239.0";                    // A game saved by another version is not
 // played again: the same actions may not do the
 // same there.
 def SAVE_EVERY = rules.pace.saveEvery;  // Actions between two saves, besides on quitting.
@@ -99,10 +99,6 @@ def KNOWN = known();
 // Whether a potion holds what it lets out where it is opened (gas, fire,
 // a storm), not what it gives whoever drinks it (Game.release).
 fun holds(item) { return item.kind.category == "potion" and (item.kind.gas != nil or item.kind.fire != nil or item.kind.shocks == true); }
-
-// What a cell between an actor and one it cannot get to weighs, in steps: more
-// than any way round.
-def FAR = 1000;
 
 // How an actor goes, a name that all share for whom a step costs the same
 // (Level.costOf): one way worked out serves them all.
@@ -459,7 +455,10 @@ class Game {
     self->happen(cover.stirs, actor);
     if under { self->told(actor, "message.dive.%(cover.key).under"); }
     actor.submerged = under;
-    if not under { self->told(actor, "message.dive.%(cover.key).up"); }
+    if under { return; }
+    self->told(actor, "message.dive.%(cover.key).up");
+    var map = self.level;
+    if cover.leaves != nil and map->mark(actor.x, actor.y) == nil { map.marks[map->index(actor.x, actor.y)] = cover.leaves; }
   }
 
   // Says what an actor did, if the hero is there to see it: "You drink",
@@ -1345,14 +1344,14 @@ class Game {
 
   // The way to someone from everywhere (to a hero: to all there are), for an
   // actor and all that go as it does (Level.costAfter), made again only when
-  // that one moves or a door opens. To one that swims or floats where they do
-  // not go, it ends as near as they get.
+  // that one moves or a door opens. To one that is where they do not go, it ends
+  // as near as they get: for a step nearer they go so many round.
   fun toward(self, actor, other) {
     var from = if other->heroic() { for hero in self.heroes { if hero->alive() { [hero.x, hero.y] } } } else { [[other.x, other.y]] };
     return self.ways->get("to %(other->heroic()) %(gait(self.level, actor))", "%(from),%(self.level.version)", fun() {
-      var cost = self.level->costAfter(actor);
+      var cost = self.level->costAfter(actor, rules.monsters.round);
       for at in from { if cost->get(at[0], at[1]) > 0 { return rl.dijkstra(cost, from); } }
-      var ways = rl.dijkstra(cost, rl.dijkstra(self.level.flown, from)->times(FAR));
+      var ways = rl.dijkstra(cost, rl.dijkstra(self.level.flown, from)->times(rules.monsters.round));
       for at in from { ways->set(at[0], at[1], 0); }
       return ways;
     });

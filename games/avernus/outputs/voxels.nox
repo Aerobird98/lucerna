@@ -98,7 +98,11 @@ fun thing(world, one) {
   // (On its way it goes by what is under it: it is in the water from the brink
   // on. Whoever is off the floor does not wade.)
   var at = wounds.stands(one);
-  var rise = beside.rise(world, one, math.round(at[0]), math.round(at[1]));
+  var cell = [math.round(at[0]), math.round(at[1])];
+  var rise = beside.rise(world, one, cell[0], cell[1]);
+  // (The farther it is on its way out of a cell, the less counts what is there.)
+  var here = 1 - 2 * math.max(math.abs(at[0] - cell[0]), math.abs(at[1] - cell[1]));
+  for i, off in beside.clear(world, one, cell[0], cell[1]) { at[i] += off * here / SPAN; }
   if forms.has(one, "floating") { rise = math.max(rise, if one.kind == "hero" { LIFT } else { 0 }); }
   var dies = wounds.dies(one);
   if dies != nil { rise -= dies[1]; }

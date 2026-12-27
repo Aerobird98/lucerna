@@ -4,7 +4,7 @@
   A centipede lives in the rock of a cave as an eel does in water, and bites whoever stands by the wall.
   Some come in several roles: a goblin may be an archer, a shaman, a mage, a fire-eater or a thief.
   They sleep, hear and see, hunt in packs, run when hurt and come back, pick up what they find and use it.
-  In halls there are goblins of the kitchens, which howl for help and throw knives.
+  In halls there are goblins of the kitchens, which howl for help, throw knives and carry meat.
 - **Beasts** that are no one's enemy: bears in caves, boars in mud, vipers in grass, crayfish on shores, spiders in cobwebs.
   They keep to their place, and let everyone be who neither wakes them nor comes too near.
   Whoever does has them for an enemy, a monster as well as the hero.
@@ -27,6 +27,7 @@
   Stepping stones or a bridge lead over it where there is no other way, and where the way round is long.
 - **Mud** in caves and ruins, which slows whoever wades in it.
   Whoever it covers leaves no scent and does not burn, until it dries or water washes it off.
+  Fire dries it where it touches it, and by and by at the rim it burns beside: cracked floor is left, which slows no one.
 - **What holds**: a cobweb and a crayfish's claw let one strike, but not step away.
   The web lets go after a few turns, the claw when a blow lands on the crayfish.
   A spider feels its webs tear and comes for whoever is caught there.
@@ -42,10 +43,10 @@
   Most are empty; some keep a thing, a gas or water.
   A bolt of repulsion rolls one away.
   Statues stand in the corners of halls, cobwebs hang in caves.
-- **What is only to be seen**: bones in a crypt and a nest, rubble in a ruin, and the scorched floor where something burned down.
+- **What is only to be seen**: bones in a crypt and a nest, rubble in a ruin, and floor that burned or was mud.
   It is in no one's way, and no rule asks about it.
   In a cave a rock that stands free is a dripstone, or by grass a mossy boulder: a wall, but too thin for a centipede.
-  Claw marks in a wall tell that a bear's den is near.
+  Claw marks in a wall tell that a bear's den is near, and a hole that a centipede came out there.
   Blood stays where one of flesh was struck, as a darker floor, while it is in sight.
 - **Chests** in the corners of rooms, opened by walking into them, with a thing in each.
   Some have a trap in the lock, and one bound in iron wants a key from elsewhere on the level and keeps more.

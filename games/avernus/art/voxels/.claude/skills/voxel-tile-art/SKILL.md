@@ -43,6 +43,8 @@ Fire is in `flames.py`, gases are in `air.py`, and bolts, bursts and blood in `e
 
 - What lies beside its like is one thing with it: a long table, a bench, one puddle, one meadow.
 - What is spilled, burned or grown on a floor has a ragged rim (`spread`).
+- Dry mud (`tiles.cracked`) is painted flat into the floor: a voxel higher it was paving.
+  No crack runs along a tile's side, and wet mud lies over it (`dries`).
 - Its builder asks `goes(side)` and is made for six sets of sides (none, one, two, across, three, all).
   Name it in `JOINED`, and give it `joins` in `TILES` of `outputs/forms.nox`.
 - `outputs/beside.nox` asks what is beside what: a rule goes there only if no word of that table says it.
@@ -76,7 +78,6 @@ The eye finds at once what comes back, so `TILES` says how a tile varies by its 
 - A statue is one of the game's own creatures in a frame it really has (`statue`): a pose made for it looks wrong beside them.
 - What fell is what it was, a drum of a pillar or a sheet of wall, and low enough to walk over.
 - A trap is a plate of the floor's stone with slots, and what it holds leaks from them in its own form.
-  Colour alone does not tell seven traps apart.
 
 ## Plants
 
@@ -87,8 +88,7 @@ The eye finds at once what comes back, so `TILES` says how a tile varies by its 
   A shrub is clumps that rise from the ground, for a crown on a trunk is a toy tree.
 - Grass is tufts of one-voxel blades on bare turf, in thin and thick places by `runs`.
 - No stalk is higher than it stands from the tile's far sides.
-  Higher ones hide the seam behind them, and the tiles cannot be counted.
-- A leaf whose tip touches the ground reads as the leg of a spider.
+  Higher ones hide the seam behind them.
 
 ## Someone on the tile
 

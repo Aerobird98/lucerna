@@ -112,15 +112,20 @@ fun say(pen, text, color) {
 }
 
 // One that lives, as the sidebar shows every one of them, the hero and a
-// monster alike: its sign and its name, and under them its health, a
-// bar. A click on it opens its sheet (`key`).
-fun entry(pen, look, name, hp, most, fill, empty, key) {
-  ground(pen, 2);
-  for row in range(2) { widgets.area(pen.x, pen.y + row, pen.inner, key); }
+// monster alike: its sign and its name, in as many lines as that needs and there
+// are (`lines`), and under them its health, a bar. A click on it opens its sheet
+// (`key`).
+fun entry(pen, look, name, lines, hp, most, fill, empty, key) {
+  var room = pen.inner - 2;
+  var named = widgets.wrap(name, room);
+  if #named > lines { named = [name]; }
+  ground(pen, #named + 1);
+  for row in range(#named + 1) { widgets.area(pen.x, pen.y + row, pen.inner, key); }
   screen.put(pen.x, pen.y, look[0], look[1]);
-  screen.print(pen.x + 2, pen.y, texts.cut(name, pen.inner - 2), palette.grey3);
-  widgets.bar(pen.x, pen.y + 1, pen.inner, texts.get("side.health"), hp, most, fill, empty);
-  pen.y += 2;
+  for i, line in named { screen.print(pen.x + 2, pen.y + i, texts.cut(line, room), palette.grey3); }
+  pen.y += #named;
+  widgets.bar(pen.x, pen.y, pen.inner, texts.get("side.health"), hp, most, fill, empty);
+  pen.y += 1;
 }
 
 // What the place is like where the hero stands: the mood of the level,
@@ -149,7 +154,7 @@ fun heroPart(world, pen) {
   var hero = wording.fact(world, "self");
   if hero == nil { return; }
   var health = looks.health(hero);
-  entry(pen, looks.hero(hero), texts.get("side.you"), hero.hp, hero.maxHp, health[2], health[3], widgets.does("sheet"));
+  entry(pen, looks.hero(hero), texts.get("side.you"), 1, hero.hp, hero.maxHp, health[2], health[3], widgets.does("sheet"));
   for condition in hero.conditions {
     say(pen, texts.capital(wording.lasts(condition)), looks.condition(condition.key));
   }
@@ -159,19 +164,22 @@ fun heroPart(world, pen) {
 }
 
 // The monsters in sight, as Brogue lists them: the nearest first, as many as
-// fit above the row `under`, each with its conditions in the row under its
-// health.
+// fit above the row `under`, each with how it is in the row under its health:
+// asleep or fleeing, and its conditions.
 fun sighted(world, pen, under) {
-  var fits = math.max(0, (under - pen.y) \ 3);
-  for i, monster in wording.foes(world)[:math.min(layout.LISTED, fits)] {
-    var name = texts.fill(if monster.asleep { "side.asleep" } else if monster.fleeing { "side.fleeing" } else { "side.monster" }, [Name = texts.capital(monster.name)]);
-    entry(pen, looks.breed(monster.breed), name, monster.hp, monster.maxHp, palette.orange1, palette.orange0, widgets.does("sheet:%(i)"));
+  for i, monster in wording.foes(world)[:layout.LISTED] {
+    var lines = under - pen.y - 2;
+    if lines < 1 { break; }
+    entry(pen, looks.breed(monster.breed), texts.capital(monster.name), lines, monster.hp, monster.maxHp, palette.orange1, palette.orange0, widgets.does("sheet:%(i)"));
+    var state = if monster.asleep { "side.asleep" } else if monster.fleeing { "common.fleeing" } else { nil };
+    var how = if state == nil { [] } else { [[texts.get(state), palette.grey2]] };
+    for condition in monster.conditions { how->push([condition.name, looks.condition(condition.key)]); }
+    if #how > 0 { ground(pen, 1); }
     var x = pen.x;
-    if #monster.conditions > 0 { ground(pen, 1); }
-    for condition in monster.conditions {
-      var word = texts.capital(condition.name);
+    for one in how {
+      var word = texts.capital(one[0]);
       if x + texts.wide(word) > pen.x + pen.inner { break; }
-      screen.print(x, pen.y, word, looks.condition(condition.key));
+      screen.print(x, pen.y, word, one[1]);
       x += texts.wide(word) + 1;
     }
     pen.y += 1;
