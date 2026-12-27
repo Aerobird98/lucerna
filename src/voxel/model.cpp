@@ -173,13 +173,25 @@ int Model::frameAt(long tick) const {
     return order_[static_cast<std::size_t>(next - starts_.begin() - 1)];
 }
 
-// (It goes over the rows until it gets no farther, through a whole one at once.)
+Model Model::part(unsigned quarters) const {
+    Model part = *this;
+    part.quarters_ &= quarters;
+    return part;
+}
+
+bool Model::holds(const Voxel &voxel) const {
+    const bool farX = voxel.x >= kCellVoxels / 2;
+    const bool farY = voxel.y >= kCellVoxels / 2;
+    return (quarters_ >> (farY ? (farX ? 0 : 1) : (farX ? 3 : 2)) & 1U) != 0;
+}
+
 Voxel turned(Voxel voxel, int turn) {
     if (turn >= 4) std::swap(voxel.x, voxel.y);
     for (int i = turn % 4; i > 0; i--) voxel = {static_cast<std::uint8_t>(kCellVoxels - 1 - voxel.y), voxel.x, voxel.z, voxel.color};
     return voxel;
 }
 
+// (It goes over the rows until it gets no farther, through a whole one at once.)
 Rows aired(const Rows &open) {
     static_assert(kCellVoxels == 32);
     constexpr std::size_t kSide = kCellVoxels;

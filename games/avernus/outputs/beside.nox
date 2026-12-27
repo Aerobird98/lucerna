@@ -16,6 +16,8 @@ def CLEAR = 4;  // How many voxels someone broad keeps from the rim of a pool.
 def ON = [nil, "fire", "item", "someone", "broad"];
 // What is beside a cell, first what is behind it as the eye sees it.
 def AROUND = [[-1, 0], [0, -1], [-1, -1], [1, 0], [0, 1], [1, 1], [1, -1], [-1, 1]];
+// The corners of a cell, each between a side of forms.SIDES and the next one.
+def CORNERS = [[1, 1], [-1, 1], [-1, -1], [1, -1]];
 // How far from a cell what is known counts for what lies on it: a door is cut
 // low as the walls beside it are, and those by what they hide and stand among.
 // What is but ground goes by the cells right beside it.
@@ -221,23 +223,32 @@ fun bay(world, x, y) {
   var goes = known(world, toX, toY) == nil or (face(world, toX, toY) == side and style(world, toX, toY) == style(world, x, y));
   return if goes { form } else { nil };
 }
-// A wall, turned so that its faces look on the open ground beside it, and
-// cut low where it stands before some.
+// The corners of a cell at which something ends at neither of the two `sides`
+// there but at the cell between them, of which `ends` tells.
+fun corners(sides, ends, x, y) {
+  return for i, at in CORNERS { if not (i in sides or (i + 1) % 4 in sides) and ends(x + at[0], y + at[1]) { i } };
+}
+// A wall, turned so that its faces look on the open ground at these `sides`, or
+// what it is built around. (What claws did shows on one that has one of them, a
+// hole at them all.)
+fun built(world, key, sides, cut, made, x, y) {
+  if key == "torch" and not cut { return [forms.tile("niche", nil, x, y, made)[0], if 1 in sides { 0 } else { 3 }]; }
+  var kind = if (key == "hole" and #sides > 0) or (key == "claws" and #sides == 1) { key } else if not cut and #sides > 0 and was.damp->get(x, y) == 1 { "dampwall" } else { "wall" };
+  return bay(world, x, y) or forms.sided(if cut { "low%(kind)" } else { kind }, sides, x, y, made);
+}
+// All that a wall is, cut low where it stands before open ground.
 fun wall(world, key, x, y) {
-  var sides = for i, side in forms.SIDES { if open(world, x + side[0], y + side[1]) { i } };
+  var ends = fun(atX, atY) { return open(world, atX, atY); };
+  var sides = for i, side in forms.SIDES { if ends(x + side[0], y + side[1]) { i } };
   var cut = low(world, x, y);
-  var late = forms.chance(x, y, "late") % 64;
-  if key == "torch" and not cut { return holding(world, "niche", key, x, y, if 1 in sides { 0 } else { 3 }, late); }
-  // (What claws did shows on one that faces open ground at one side, a hole at all
-  // of them; and it is in the rock of a cave, whatever is built before that.)
-  if key == "hole" and #sides > 0 { return [forms.sided(if cut { "lowhole" } else { key }, sides, x, y, "cave") .. [0, 0]]; }
-  var kind = if key == "claws" and #sides == 1 { key } else if not cut and #sides > 0 and was.damp->get(x, y) == 1 { "dampwall" } else { "wall" };
-  if cut { kind = "low%(kind)"; }
-  var form = bay(world, x, y) or if #sides == 0 and not cut and open(world, x + 1, y + 1) { forms.tile("nook", nil, x, y, style(world, x, y)) } else {
-    forms.sided(kind, sides, x, y, style(world, x, y))
-  };
-  var pile = [form .. [0, 0]];
-  if key == "torch" { pile->push(forms.tile("lowtorch", nil, x, y, style(world, x, y)) .. [late, 0]); }
+  // (A hole is in the rock of a cave, whatever is built before that.)
+  var made = if key == "hole" and #sides > 0 { "cave" } else { style(world, x, y) };
+  var form = built(world, key, sides, cut, made, x, y);
+  var pile = for one in forms.around(form, corners(sides, ends, x, y), cut, made) { one .. [0, 0] };
+  if key == "torch" {
+    var held = if cut { forms.tile("lowtorch", nil, x, y, made) } else { [forms.tile(key, nil, x, y, made)[0], form[1]] };
+    pile->push(held .. [forms.chance(x, y, "late") % 64, 0]);
+  }
   return pile;
 }
 // A door is cut low as that is, and where someone or something is in it or
@@ -267,31 +278,22 @@ fun land(world, x, y) {
   var key = known(world, x, y);
   return key != nil and not (forms.kin(key) in ["water", "chasm"]);
 }
-// What is about every corner where a water ends at neither of the two `sides`
-// there but at the cell between them, of which `ends` tells.
-fun corners(kind, sides, ends, x, y) {
-  var pile = [];
-  for i, side in forms.SIDES {
-    var j = (i + 1) % 4;
-    if i in sides or j in sides or not ends(x + side[0] + forms.SIDES[j][0], y + side[1] + forms.SIDES[j][1]) { continue; }
-    pile->push(forms.sided("%(kind)corner", [i, j], x, y));
-  }
-  return pile;
-}
+// What is about every such corner of a water.
+fun rounded(kind, sides, ends, x, y) { return for i in corners(sides, ends, x, y) { forms.sided("%(kind)corner", [i, (i + 1) % 4], x, y) }; }
 // The shallows of a water by the sides at which it runs out, and about every
 // corner of the land that is all of it beside the cell.
 fun shallows(world, ground, x, y) {
   var kind = if ground == "deep" { "shelf" } else { "shore" };
   var ends = fun(atX, atY) { return land(world, atX, atY); };
   var sides = for i, side in forms.SIDES { if ends(x + side[0], y + side[1]) { i } };
-  return (if #sides > 0 { [forms.sided(kind, sides, x, y)] } else { [] }) .. corners(kind, sides, ends, x, y);
+  return (if #sides > 0 { [forms.sided(kind, sides, x, y)] } else { [] }) .. rounded(kind, sides, ends, x, y);
 }
 // Where the rims of a pool meet.
 fun rims(world, ground, x, y) {
   var on = joined(world, ground, x, y);
   var sides = for side in range(4) { if not (side in on) { side } };
   var ends = fun(atX, atY) { return known(world, atX, atY) != nil and not meets(world, forms.about(ground).joins, atX, atY); };
-  return corners(ground, sides, ends, x, y);
+  return rounded(ground, sides, ends, x, y);
 }
 
 // What a floor has at a side: the tile beside it, or a sill where the floor of

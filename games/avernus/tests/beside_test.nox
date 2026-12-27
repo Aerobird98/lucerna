@@ -61,6 +61,12 @@ fun goes(place, x, y, name, many = 1) {
   var sides = for own in range(many) { forms.sideOf(own, way) };
   return (for side in range(4) { if side in sides { side } })->join(" ");
 }
+// The corners of a wall at which it goes on around open ground, as a nook of
+// this name does: the corner i lies between its sides i and i + 1.
+fun nooks(place, x, y, name) {
+  var corner = voxel.part(voxel.model("voxels/%(name).vox"), [0]);
+  return (for one in beside.lies(place, x, y) { if one[0] == corner { one[1] } })->join(" ");
+}
 
 // Whatever joins others of its kind has a model for the sides it can do so at:
 // a web only in the corners of the walls behind it, all else at any.
@@ -394,7 +400,7 @@ fun testAWallIsBuiltAsTheGroundBesideIt() {
   assert(has(place, forms.sided("wall", [1], 2, 0, "crypt"), 2, 0), "a wall in the style of its room");
   assert(has(place, forms.sided("lowwall", [0, 2], 3, 1, "crypt"), 3, 1), "a wall between two rooms as the one behind it");
   assert(turn(place, 3, 2, "tiles/crypt/lowdoorway") == 3, "and the door in it, with its front to the eye");
-  assert(has(place, forms.tile("nook", nil, 3, 0, "cave"), 3, 0), "and its corner");
+  assert(nooks(place, 3, 0, "tiles/cave/nook") == "0 1", "and its corners");
 }
 
 // What is built into the walls of a crypt is two cells wide and whole. Along
@@ -499,8 +505,29 @@ fun testNoTowerStandsBehindALowWall() {
     " ##..#",
     "  ####"
   ]);
-  assert(turn(place, 3, 1, "tiles/halls/lowwall-two1") != nil and turn(place, 4, 1, "tiles/halls/lowwall-none1") != nil and turn(place, 5, 2, "tiles/halls/lowwall-none1") != nil);
-  assert(turn(place, 3, 0, "tiles/halls/wall-none1") != nil and turn(place, 0, 0, "tiles/halls/nook") != nil);
+  assert(turn(place, 3, 1, "tiles/halls/lowwall-two1") != nil and nooks(place, 4, 1, "tiles/halls/lownook") == "1" and nooks(place, 5, 2, "tiles/halls/lownook") == "1");
+  assert(nooks(place, 3, 0, "tiles/halls/nook") == "1" and nooks(place, 0, 0, "tiles/halls/nook") == "0");
+}
+
+// The faces of the walls and the line along their tops go on around open ground
+// that touches one of them at a corner alone: there that is a nook, cut low as
+// it is, and has no corner of its own.
+fun testWallsGoOnAroundEveryCorner() {
+  var place = drawn([
+    "#######",
+    "#..#..#",
+    "#..#..#",
+    "#######",
+    "#..#..#",
+    "#..#..#",
+    "#######"
+  ]);
+  var high = fun(x, y) { return nooks(place, x, y, "tiles/halls/nook"); };
+  var cut = fun(x, y) { return nooks(place, x, y, "tiles/halls/lownook"); };
+  var told = fun(at) { return (for y in [0, 3, 6] { (for x in [0, 3, 6] { at(x, y) })->join(", ") })->join(" / "); };
+  assert(told(high) == "0, 0 1, 1 / 0 3, ,  / 3, , ", told(high));
+  assert(told(cut) == ", ,  / , 0 1 2 3, 1 2 / , 2 3, 2", told(cut));
+  assert(turn(place, 3, 3, "tiles/halls/lowwall-none1") == nil and turn(place, 3, 2, "tiles/halls/lowwall-across1") != nil);
 }
 
 // A rock that stands free lies on its ground, as any other thing does: a boulder

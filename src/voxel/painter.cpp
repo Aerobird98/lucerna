@@ -133,13 +133,17 @@ Painter::Sprite Painter::draw(const Model &model, int frame, int turn, const Mod
     auto spot = [](int x, int y, int z) { return place((z * kSide + y) * kSide + x); };
     // 0 for nothing, else the colour's number; and the voxels turned. Over
     // the highest there is one layer of air, if there is room.
-    std::vector<Voxel> voxels = model.voxels(frame);
     int tall = 1;
-    for (const Voxel &voxel : voxels) tall = std::max(tall, std::min(voxel.z + 2, kMostHigh));
+    for (const Voxel &voxel : model.voxels(frame)) tall = std::max(tall, std::min(voxel.z + 2, kMostHigh));
     std::vector<std::uint8_t> body(place(kSide * kSide * tall), 0);
-    for (Voxel &voxel : voxels) {
-        voxel = turned(voxel, turn);
+    auto row = [](int y, int z) { return place(z * kSide + y); };
+    Rows open(place(kSide * tall), ~0U);
+    std::vector<Voxel> voxels;
+    for (const Voxel &whole : model.voxels(frame)) {
+        const Voxel voxel = turned(whole, turn);
         body[spot(voxel.x, voxel.y, voxel.z)] = voxel.color;
+        if (!through(model.paint(voxel.color).matter)) open[row(voxel.y, voxel.z)] &= ~(1U << voxel.x);
+        if (model.holds(whole)) voxels.push_back(voxel);
     }
     auto at = [&](int x, int y, int z) -> int {
         if (x < 0 || y < 0 || z < 0 || x >= kSide || y >= kSide || z >= tall) return 0;
@@ -149,17 +153,17 @@ Painter::Sprite Painter::draw(const Model &model, int frame, int turn, const Mod
     Sprite sprite;
     // What air reaches is outside; all else is solid, though a file holds
     // only the voxels that can be seen.
-    auto row = [](int y, int z) { return place(z * kSide + y); };
-    Rows open(place(kSide * tall), ~0U);
-    for (const Voxel &voxel : voxels) {
-        if (!through(model.paint(voxel.color).matter)) open[row(voxel.y, voxel.z)] &= ~(1U << voxel.x);
-    }
     const Rows air = aired(open);
-    for (int z = 0; z < tall; z++) {
-        for (int y = 0; y < kSide; y++) {
-            std::uint32_t solid = ~air[row(y, z)];
-            for (int x = 0; x < kCellBlocks; x++, solid >>= kBlockVoxels) {
-                sprite.solid[place((z / kBlockVoxels * kCellBlocks + y / kBlockVoxels) * kCellBlocks + x)] += static_cast<std::uint8_t>(std::popcount(solid & ((1U << kBlockVoxels) - 1)));
+    for (int i = 0; i < kFlat; i++) {
+        const Voxel whole{static_cast<std::uint8_t>(i % kCellBlocks * kBlockVoxels), static_cast<std::uint8_t>(i / kCellBlocks * kBlockVoxels)};
+        if (!model.holds(whole)) continue;
+        const Voxel voxel = turned(whole, turn);
+        const int column = voxel.x / kBlockVoxels;
+        const int line = voxel.y / kBlockVoxels;
+        for (int z = 0; z < tall; z++) {
+            for (int j = 0; j < kBlockVoxels; j++) {
+                std::uint32_t solid = ~air[row(line * kBlockVoxels + j, z)] >> (column * kBlockVoxels);
+                sprite.solid[place((z / kBlockVoxels * kCellBlocks + line) * kCellBlocks + column)] += static_cast<std::uint8_t>(std::popcount(solid & ((1U << kBlockVoxels) - 1)));
             }
         }
     }
@@ -656,7 +660,7 @@ bool Painter::paint(const Scene &scene, int width, int height, int scale, long t
         const Shade *shade = thing.look == Look::kLit ? &shades_.at(block(thing)) : nullptr;
         auto water = waters_.find(block(thing));
         shown.push_back({&thing, &body, shade, water == waters_.end() ? nullptr : &water->second, mark, x, y});
-        std::uint64_t sum = mixed(paired(thing.model + 1, frame), static_cast<std::uint32_t>(thing.turn * 4 + static_cast<int>(thing.look)));
+        std::uint64_t sum = mixed(mixed(0, paired(thing.model + 1, frame)), static_cast<std::uint32_t>(thing.turn * 4 + static_cast<int>(thing.look)));
         sum = mixed(sum, paired(fromX, fromY));
         sum = mixed(sum, static_cast<std::uint32_t>(thing.z));
         if (thing.stain >= 0) sum = mixed(sum, static_cast<std::uint64_t>(thing.stain) << 3 | static_cast<std::uint64_t>(thing.stainTurn));

@@ -54,7 +54,7 @@ std::vector<int> Scene::seen(int column, int row) const {
         int near = (thing.x + thing.y) * kCellVoxels + thing.dx + thing.dy + thing.z;
         const Model &model = models[static_cast<std::size_t>(thing.model)];
         for (Voxel voxel : model.voxels(model.frameAt(std::max(0, thing.still)))) {
-            if (through(model.paint(voxel.color).matter)) continue;
+            if (!model.holds(voxel) || through(model.paint(voxel.color).matter)) continue;
             voxel = turned(voxel, thing.turn);
             // Two dots wide and as many high.
             int x = fromX + voxel.x - voxel.y - 1;

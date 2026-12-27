@@ -391,7 +391,7 @@ class Script {
     std::function<void(const char *)> printer_;
     LineEditor editor_;                  // How a line is typed at a terminal: see setLineEditor.
     Scene scene_;                        // What the voxel view shows,
-    std::map<std::string, int> models_;  // and the numbers of its models by their files.
+    std::map<std::string, int> models_;  // and the numbers of its models by their files, or by what they are a part of.
     LineSource source_;                  // The lines of a run played again: see setLineSource.
     LineTap tap_;                        // Who is told the lines typed: see setLineTap.
     ErrorHook errorHook_;

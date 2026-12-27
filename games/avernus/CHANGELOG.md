@@ -4,6 +4,10 @@ What changed in Avernus in each version of Lucerna, newest first.
 The game has the engine's version ([CONTRIBUTING.md](../../CONTRIBUTING.md#version-numbers)).
 What changed up to 0.199.0 is in [Lucerna's changelog](../../CHANGELOG.md).
 
+## 0.240.0 (2026-12-27)
+
+- In the voxel view the pale line along the walls runs on around every corner, where it broke off at some.
+
 ## 0.239.0 (2026-12-27)
 
 - Fire dries mud where it touches it, and by and by at a rim it burns beside: cracked floor is left, which slows no one.

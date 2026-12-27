@@ -25,6 +25,7 @@ voxel.show(20, 0, 60, 34, hero.x, hero.y, 8);
 | Function | What it does |
 | --- | --- |
 | `voxel.model(file)` | The number of a model, read from the game's files the first time. |
+| `voxel.part(model, corners)` | The number of a model that is some quarters of another: those at these corners, from `0` toward x and y on to `3`. |
 | `voxel.clear(count?)` | No model stands anywhere any more, or only the first `count` that were put. |
 | `voxel.count()` | How many models stand on the level now. |
 | `voxel.ticks(model)` | How many ticks a model moves for until it begins again, 1 for one that does not. |
