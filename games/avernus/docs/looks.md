@@ -31,6 +31,9 @@ Written in it are a few signs of our own, drawn into cells the font leaves empty
 python3 games/avernus/art/tiles.py
 ```
 
+`art/signs.py` shows every sign on one sheet and finds those too alike.
+How a sign is drawn and looked over is in the [skill](../art/.claude/skills/small-sign-art/SKILL.md) beside it.
+
 A new item or trap gets its picture by being drawn there under its key; without one it stays the character it is in text.
 
 ## The voxel view
