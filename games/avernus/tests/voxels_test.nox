@@ -427,6 +427,29 @@ fun testStepsAndBlowsAreMadeInPoses() {
   assert(drawn(0)[0] == model("idle"));
 }
 
+// Whoever has poses of its own for a move makes it in those, and stands again;
+// all others make it as they stand.
+fun testAMoveIsMadeInPosesOfItsOwn() {
+  moments.forget();
+  moments.goes(20);
+  var one = fun(breed) { return [kind = "monster", id = 7, breed = breed, x = 5, y = 7, conditions = []]; };
+  for move, who in forms.ACTS {
+    for breed in who {
+      var maker = one(breed);
+      poses.sees([maker]);
+      poses.makes(maker, move);
+      assert(poses.posed(maker)[0] == forms.figure(breed, move), "the %(breed) does not %(move)");
+      moments.goes(moments.now() + 5);
+      poses.sees([maker]);
+      assert(poses.posed(maker)[2] == "idle", "the %(breed) goes on to %(move)");
+    }
+    var other = one("rat");
+    poses.sees([other]);
+    poses.makes(other, move);
+    assert(poses.posed(other)[2] == "idle", "a rat has poses to %(move)");
+  }
+}
+
 // How a level looks has no say in how it is played: a press asks the game
 // for the same, and moves the cursor the same way, in both views.
 fun testAPressDoesTheSameInBothViews() {
