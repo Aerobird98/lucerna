@@ -205,10 +205,10 @@ def lying(s):
 
 
 # Walls by which of their sides look on open ground (or a corner alone: a nook), bridges by those they lead to, water by those it
-# runs out at (and about a corner of the land), and what goes on where more of it lies beside: how many walls of a kind (none with
-# ground behind it, which it would hide: such a one is only ever cut low), and the sides.
-FORMS = dict(none=(1, ""), one=(6, "+x"), two=(3, "+x+y"), across=(0, "+x-x"), three=(0, "+x-x+y"), all=(0, "+x-x+y-y"))
-IN_WALLS = ("niche", "doorway", "lowdoorway")
+# runs out at (and about a corner of the land), and what goes on where more of it lies beside: how many walls of a kind, and the
+# sides.
+FORMS = dict(none=(1, ""), one=(6, "+x"), two=(3, "+x+y"), across=(1, "+x-x"), three=(1, "+x-x+y"), all=(1, "+x-x+y-y"))
+IN_WALLS = ("niche", "doorway", "passage", "lowdoorway")
 
 
 def parted(open_, more, else_):
@@ -238,13 +238,14 @@ def house(add, style):
         put("lowwall-%s1" % name, tiles.low_wall, 0, at)
     for name, build in (("nook", tiles.wall), ("lownook", tiles.low_wall)):
         put(name, build, 0, {**all_round("wall"), "+x+y": "floor"})
+    put("brink", lambda s: stone.brink(tiles.Tile(s), tiles.CTX))
     for name, low in (("claws", False), ("lowclaws", True)):
         put(name + "-one1", lambda s, low=low: lairs.claws(s, low), 0, parted("+x", "floor", "wall"))
     for (name, (many, open_)), low in itertools.product(FORMS.items() if style == "cave" else (), (False, True)):
         if open_ and (many or low):
             put("%shole-%s1" % ("low" * low, name), lambda s, low=low: lairs.hole(s, low), 0, parted(open_, "floor", "wall"))
-    for name in IN_WALLS:  # in a wall that runs along x, and is full at the back, or one cut low
-        put(name, tiles.TILES[name], 0, parted("+y-y" if name == "lowdoorway" else "+y", "floor", "wall"))
+    for name in IN_WALLS:  # in a wall that runs along x, and is full at the back where nothing is known behind it
+        put(name, tiles.TILES[name], 0, parted("+y-y" if name in ("passage", "lowdoorway") else "+y", "floor", "wall"))
     for cut, low in (("", False), ("low", True)):
         put(cut + "door", doors.DOORS[style](False, low))
         put(cut + "openDoor", doors.DOORS[style](True, low))

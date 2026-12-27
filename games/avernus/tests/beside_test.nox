@@ -67,6 +67,21 @@ fun nooks(place, x, y, name) {
   var corner = voxel.part(voxel.model("voxels/%(name).vox"), [0]);
   return (for one in beside.lies(place, x, y) { if one[0] == corner { one[1] } })->join(" ");
 }
+// Whether a form lies on a cell, turned as it says.
+fun lays(place, form, x, y) { return #(for one in beside.lies(place, x, y) { if one[0] == form[0] and one[1] == form[1] { one } }) > 0; }
+// The sides at which a plain wall has a face of its own, high or cut low.
+fun faces(place, x, y, style = nil) {
+  for bits in range(16) {
+    var sides = for side in range(4) { if bits >> side & 1 == 1 { side } };
+    for kind in ["wall", "lowwall"] { if lays(place, forms.sided(kind, sides, x, y, style), x, y) { return sides->join(" "); } }
+  }
+  return "of another kind";
+}
+// The sides at which the pale line is laid over what is built on a cell.
+fun lines(place, x, y, style = nil) {
+  var first = beside.lies(place, x, y)[0];
+  return (for side in range(4) { if lays(place, forms.brink(first, side, style), x, y) { side } })->join(" ");
+}
 
 // Whatever joins others of its kind has a model for the sides it can do so at:
 // a web only in the corners of the walls behind it, all else at any.
@@ -312,6 +327,7 @@ fun testMossGrowsInTheDamp() {
     assert(gathers > 3, "%(name) on %(gathers) sides");
   }
   assert(goes(place, 4, 0, "tiles/halls/dampwall-one1") == "1" and turn(place, 5, 0, "tiles/halls/dampwall-one1") == nil);
+  assert(goes(drawn(["#####", "#\"#.#", "#####"]), 2, 0, "tiles/halls/dampwall-one1") == "1", "nor on one that looks down on a low one");
 }
 
 // In the water of each style other things grow, and only where it is light enough
@@ -400,7 +416,7 @@ fun testAWallIsBuiltAsTheGroundBesideIt() {
   assert(has(place, forms.sided("wall", [1], 2, 0, "crypt"), 2, 0), "a wall in the style of its room");
   assert(has(place, forms.sided("lowwall", [0, 2], 3, 1, "crypt"), 3, 1), "a wall between two rooms as the one behind it");
   assert(turn(place, 3, 2, "tiles/crypt/lowdoorway") == 3, "and the door in it, with its front to the eye");
-  assert(nooks(place, 3, 0, "tiles/cave/nook") == "0 1", "and its corners");
+  assert(faces(place, 3, 0, "cave") == "1", "and the one it ends at");
 }
 
 // What is built into the walls of a crypt is two cells wide and whole. Along
@@ -418,8 +434,8 @@ fun testBaysFollowOneAnother() {
   var row = (for y in range(wide, 0, -2) { [0, 0, y] }) .. (for x in range(0, wide, 2) { [1, x, 0] });
   var kinds = [];
   for at in row {
-    var one = halves[forms.bay("crypt", at[0], at[1], at[2])[0]];
-    var next = halves[forms.bay("crypt", at[0], at[1] + at[0], at[2] + 1 - at[0])[0]];
+    var one = halves[forms.bay("crypt", at[0], false, at[1], at[2])[0]];
+    var next = halves[forms.bay("crypt", at[0], false, at[1] + at[0], at[2] + 1 - at[0])[0]];
     // (One sees the wall toward y from the other end.)
     assert(one[0] == next[0] and one[1] == 1 + at[0] and next[1] == 2 - at[0], "%(one) and %(next) at %(at)");
     kinds->push(one[0]);
@@ -439,7 +455,7 @@ fun testBaysFollowOneAnother() {
     var place = drawn([row("#")[: x] .. mark .. row("#")[x + 1 :], row("."), row("#"), row(".")]);
     for at in place->layer("tile")->cells() { place->put("style", at[0], at[1], "crypt"); }
     beside.begin(place, []);
-    return for u in range(wide) { if #beside.lies(place, u, y) == 1 and halves[beside.lies(place, u, y)[0][0]] != nil { u } };
+    return for u in range(wide) { if halves[beside.lies(place, u, y)[0][0]] != nil { u } };
   };
   var whole = built("#", 0, 0);
   assert(#whole == wide and #built("#", 0, 2) == 0, "%(whole)");
@@ -506,12 +522,14 @@ fun testNoTowerStandsBehindALowWall() {
     "  ####"
   ]);
   assert(turn(place, 3, 1, "tiles/halls/lowwall-two1") != nil and nooks(place, 4, 1, "tiles/halls/lownook") == "1" and nooks(place, 5, 2, "tiles/halls/lownook") == "1");
-  assert(nooks(place, 3, 0, "tiles/halls/nook") == "1" and nooks(place, 0, 0, "tiles/halls/nook") == "0");
+  assert(faces(place, 3, 0) == "1" and nooks(place, 0, 0, "tiles/halls/nook") == "0");
 }
 
 // The faces of the walls and the line along their tops go on around open ground
 // that touches one of them at a corner alone: there that is a nook, cut low as
-// it is, and has no corner of its own.
+// it is, and has no corner of its own. A high one goes on so around one cut low,
+// and has a face over it at a side. But nothing goes on to where nothing known
+// leads.
 fun testWallsGoOnAroundEveryCorner() {
   var place = drawn([
     "#######",
@@ -525,9 +543,72 @@ fun testWallsGoOnAroundEveryCorner() {
   var high = fun(x, y) { return nooks(place, x, y, "tiles/halls/nook"); };
   var cut = fun(x, y) { return nooks(place, x, y, "tiles/halls/lownook"); };
   var told = fun(at) { return (for y in [0, 3, 6] { (for x in [0, 3, 6] { at(x, y) })->join(", ") })->join(" / "); };
-  assert(told(high) == "0, 0 1, 1 / 0 3, ,  / 3, , ", told(high));
+  assert(told(high) == "0, ,  / , ,  / , , ", told(high));
   assert(told(cut) == ", ,  / , 0 1 2 3, 1 2 / , 2 3, 2", told(cut));
   assert(turn(place, 3, 3, "tiles/halls/lowwall-none1") == nil and turn(place, 3, 2, "tiles/halls/lowwall-across1") != nil);
+  for i in range(1, 7) { assert(faces(place, i, 0) == "1" and faces(place, 0, i) == "0", "%(faces(place, i, 0)) and %(faces(place, 0, i)) at %(i)"); }
+  place = drawn([".  ", " ##", " ##"]);
+  assert(high(2, 2) == "2" and faces(place, 2, 1) == "2" and faces(place, 1, 2) == "3", "around one cut low at a corner: %(high(2, 2))");
+  place = drawn([".  ", " # ", "  #"]);
+  assert(faces(place, 2, 2) == "", "and nothing leads there");
+}
+
+// A door has a face to the ground at both sides of it, as far as that is known,
+// and over its end the pale line where the wall beside it is cut low. In the
+// corner of a room, it hides nothing of it while its front is not known.
+fun testADoorGoesOnInItsWall() {
+  var place = drawn(["#### ", "#..+ ", "#..# "]);
+  assert(turn(place, 3, 1, "tiles/halls/lowdoorway") == 3 and turn(place, 3, 1, "tiles/halls/lowdoor") == 3 and lines(place, 3, 1) == "");
+  place->put("tile", 4, 1, "floor");
+  beside.begin(place, []);
+  assert(turn(place, 3, 1, "tiles/halls/passage") == 3 and turn(place, 3, 1, "tiles/halls/door") == 3 and lines(place, 3, 1) == "1", "a line at %(lines(place, 3, 1))");
+  assert(nooks(place, 3, 0, "tiles/halls/nook") == "0 1" and nooks(place, 3, 2, "tiles/halls/lownook") == "3");
+  place = drawn(["#   #", "##+##", "#...#"]);
+  assert(turn(place, 2, 1, "tiles/halls/doorway") == 0 and lines(place, 2, 1) == "" and faces(place, 1, 1) == "1");
+}
+
+// The walls beside a door look down on it as long as it is cut low, for someone
+// who is in it or right behind it.
+fun testAWallLooksDownOnADoor() {
+  var rows = ["##.##", "##+##", "#...#"];
+  var place = drawn(rows);
+  assert(faces(place, 1, 1) == "of another kind" and nooks(place, 1, 1, "tiles/halls/nook") == "3");
+  for at in [[2, 1], [2, 0]] {
+    place = drawn(rows);
+    var before = told(place);
+    beside.begin(place, [[kind = "hero", x = at[0], y = at[1]]]);
+    assert(turn(place, 2, 1, "tiles/halls/lowdoor") == 0 and faces(place, 1, 1) == "0 1", "someone at %(at)");
+    beside.begin(place, []);
+    assert(told(place) == before);
+  }
+}
+
+// What is built into a wall is in the front of it. Behind it that is as any
+// other: where it looks down on one cut low it has a face, and then there is but
+// a column in a bay, for what stands in one is as deep as the wall. The pale line
+// is laid over it wherever else it ends.
+fun testWhatIsBuiltInHasTheBackOfAnyWall() {
+  var rows = ["         ", "#########", "######T##", "........."];
+  var crypt = fun() {
+    var place = drawn(rows);
+    for at in place->layer("tile")->cells() { place->put("style", at[0], at[1], "crypt"); }
+    beside.begin(place, []);
+    return place;
+  };
+  var bay = fun(thin, x) { return forms.bay("crypt", 1, thin, x, 2); };
+  var place = crypt();
+  for x in [2, 3] { assert(bay(false, x)[0] != bay(true, x)[0] and lays(place, bay(false, x), x, 2), "a thing in a bay"); }
+  assert(turn(place, 6, 2, "tiles/crypt/niche") == 0);
+  rows[0] = " .   . ..";
+  place = crypt();
+  var niche = [voxel.model("voxels/tiles/crypt/niche.vox"), 0];
+  for x in [1, 2, 6] {
+    assert(lays(place, forms.quarters(if x == 6 { niche } else { bay(true, x) }, [0, 1]), x, 2), "the front of it at %(x)");
+    for corner in [2, 3] { assert(lays(place, forms.quarters(forms.sided("wall", [3], x, 2, "crypt"), [corner]), x, 2), "and the back"); }
+  }
+  assert(lays(place, forms.quarters(bay(true, 3), [0, 1, 3]), 3, 2) and nooks(place, 3, 2, "tiles/crypt/nook") == "2", "the other half of a bay");
+  place = drawn(["## ", "#T.", "..."]);
+  assert(turn(place, 1, 1, "tiles/halls/niche") == 0 and lines(place, 1, 1) == "0", "a torch at a corner");
 }
 
 // A rock that stands free lies on its ground, as any other thing does: a boulder
@@ -593,7 +674,7 @@ fun testGrassIsTroddenDown() {
 // A door goes by what is farthest from it: it is cut low as the wall beside it
 // is, and that where the next one hides something.
 fun testADoorIsLowAsItsWallsAre() {
-  var place = drawn(["    .  ", " ###+##"]);
+  var place = drawn(["    .  ", " ###+##", "    .  "]);
   assert(has(place, forms.tile("door", nil, 4, 1), 4, 1));
   place->put("tile", 1, 1, "floor");
   beside.begin(place, []);

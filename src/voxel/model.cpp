@@ -11,6 +11,9 @@ namespace {
 
 constexpr int kMostTicks = 1 << 16;
 
+// Which of the Rows of a cell a voxel is in.
+std::size_t rowOf(const Voxel &voxel) { return static_cast<std::size_t>(voxel.z) * kCellVoxels + voxel.y; }
+
 // The bytes of a chunk, read from the front. What is not there reads as
 // nothing and leaves the reader failed.
 class Bytes {
@@ -173,16 +176,24 @@ int Model::frameAt(long tick) const {
     return order_[static_cast<std::size_t>(next - starts_.begin() - 1)];
 }
 
-Model Model::part(unsigned quarters) const {
+Model Model::part(const Rows &places) const {
     Model part = *this;
-    part.quarters_ &= quarters;
+    part.part_ = places;
+    for (std::size_t i = 0; i < part_.size(); i++) part.part_[i] &= part_[i];
     return part;
 }
 
+Rows Model::places(int turn) const {
+    Rows rows(kCellVoxels * kMostHigh, 0);
+    for (const Voxel &voxel : voxels(frameAt(0))) {
+        const Voxel at = turned(voxel, turn);
+        if (holds(voxel)) rows[rowOf(at)] |= 1U << at.x;
+    }
+    return rows;
+}
+
 bool Model::holds(const Voxel &voxel) const {
-    const bool farX = voxel.x >= kCellVoxels / 2;
-    const bool farY = voxel.y >= kCellVoxels / 2;
-    return (quarters_ >> (farY ? (farX ? 0 : 1) : (farX ? 3 : 2)) & 1U) != 0;
+    return part_.empty() || (part_[rowOf(voxel)] >> voxel.x & 1U) != 0;
 }
 
 Voxel turned(Voxel voxel, int turn) {
@@ -214,6 +225,18 @@ Rows aired(const Rows &open) {
         }
     }
     return air;
+}
+
+Rows quarters(unsigned corners) {
+    static_assert(kCellVoxels == 32);
+    constexpr std::uint32_t kNear = 0x0000FFFF;
+    Rows rows(kCellVoxels * kMostHigh, 0);
+    for (std::size_t i = 0; i < rows.size(); i++) {
+        const bool far = i % kCellVoxels >= kCellVoxels / 2;
+        if ((corners >> (far ? 0 : 3) & 1U) != 0) rows[i] |= ~kNear;
+        if ((corners >> (far ? 1 : 2) & 1U) != 0) rows[i] |= kNear;
+    }
+    return rows;
 }
 
 }  // namespace lucerna

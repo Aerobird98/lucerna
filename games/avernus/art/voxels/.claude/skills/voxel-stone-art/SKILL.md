@@ -55,9 +55,13 @@ The eye knows a style by the form of its stone, and only then by its colour:
   Blocks that end where the tile does read as boxes in a row.
 - A wall runs on past a door as if there were none: its foot, its cap and its beds.
   The arch comes out of it to where the door hangs, near the brink.
-- A wall is full at the back, also over a door: what is cut there shows on its top as a dent.
-- Where open ground touches a wall only at a corner, that quarter of it is a nook's, high or cut low.
-  The faces beside it, and the pale rim over them, go on into it until they meet.
+- A wall is full at the back, also over a door, until something is known behind it: a cut would show as a dent.
+- The pale rim never breaks off.
+  So a wall has a face at every side where what is beside it is lower: open ground, or a wall cut low.
+- Where that touches it only at a corner, that quarter of it is a nook's, high or cut low.
+  The faces beside it, and the rim over them, go on into it until they meet.
+- What is built into a wall is in the front half of it, and behind it the wall is as any other.
+  Where it ends beside a lower one the rim alone is laid over it (`stone.brink`).
 
 ## Depth
 
@@ -88,6 +92,7 @@ So the wall of a crypt is calm, and few things are built into it, each of them a
 - Along a wall of a crypt every third place is a bay, and a column stands in the others (`forms.bay`).
   In a cave it is every seventh, with bare rock between.
   The two walls of a room are one row, and there all come by before one comes again.
+- A bay is as deep as its wall, so where the wall behind that is cut low a column stands in its stead.
 - What has a tile of its own is never in a wall, such as an altar, a door, a statue or a chair.
   Who sees it there wants to use it.
 - They are to the measure of the hero, whose head is 8 wide: a skull is 7.

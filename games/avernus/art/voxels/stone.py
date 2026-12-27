@@ -324,6 +324,14 @@ def wall(t, ctx, plain=False, low=False):
     return t
 
 
+def brink(t, ctx):
+    """The pale line along the top of a wall at the side "+x", alone. It is laid over one that something is built into, where what is
+    beside that is cut low: there it has no face."""
+    for x, y in np.ndindex(3 if ctx.style in HEWN else 4, N):
+        t.put(N - 1 - x, y, H - 1, 3.1 if ctx.style == "halls" else 3.0, WALLS[ctx.style], 0)
+    return t
+
+
 def lowered(t):
     """A wall cut low, so that what is behind it shows: the same wall without its middle, its cap on its foot. (The cap is darker than
     up there, for the lamps are near.)"""

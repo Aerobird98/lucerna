@@ -57,6 +57,10 @@ using Rows = std::vector<std::uint32_t>;
 // Where air gets to from the four sides of a cell, through all that is open.
 Rows aired(const Rows &open);
 
+// Some quarters of a cell, a bit for each: the lowest for the one toward x and
+// y, the next ones on from x to y.
+Rows quarters(unsigned corners);
+
 class Model {
    public:
     // Reads a .vox file: its models are the frames, the shape of its scene
@@ -67,9 +71,10 @@ class Model {
     // A pane of dark glass over all of a cell, a voxel high.
     static Model pane();
 
-    // Only some quarters of it, a bit for each: the lowest for the one toward x
-    // and y, the next ones on from x to y.
-    Model part(unsigned quarters) const;
+    // Only what of it is at these places.
+    Model part(const Rows &places) const;
+    // Where it has a voxel at rest, turned by so many quarters.
+    Rows places(int turn) const;
 
     // The frame that shows at a tick, counted from any time.
     int frameAt(long tick) const;
@@ -88,7 +93,7 @@ class Model {
     std::vector<int> starts_;  // From which tick of the round each entry of order_ shows,
     std::vector<int> order_;   // and which frame that is.
     int round_ = 1;
-    unsigned quarters_ = 15;
+    Rows part_;  // The places of the part that it is, nothing for the whole.
     std::vector<Paint> palette_ = std::vector<Paint>(256);
 };
 
