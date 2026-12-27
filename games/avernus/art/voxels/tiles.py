@@ -2317,6 +2317,7 @@ TILES = {
     "sward": sward,
     "niche": niche,
     "doorway": doorway,
+    "passage": doorway,
     "lowdoorway": low_doorway,
     "barrel": barrel,
     "broken": lambda s=0: barrel(s, True),

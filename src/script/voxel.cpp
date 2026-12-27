@@ -1,6 +1,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <functional>
 #include <tuple>
 #include <unordered_map>
 #include <utility>
@@ -44,9 +45,9 @@ std::pair<int, int> beside(NoxVM *vm, int arg) {
     return {cell, static_cast<int>(std::lround((value - cell) * kCellVoxels))};
 }
 
-// The number of a model there is, the first argument, or an error.
-int modelArg(NoxVM *vm, const Scene &scene) {
-    int model = nox_check_integer(vm, 1);
+// The number of a model there is, or an error.
+int modelArg(NoxVM *vm, const Scene &scene, int arg = 1) {
+    int model = nox_check_integer(vm, arg);
     if (!nox_has_error(vm) && (model < 0 || static_cast<std::size_t>(model) >= scene.models.size())) {
         nox_error_kind(vm, "argument", "no model %d: voxel.model gives their numbers", model);
     }
@@ -81,26 +82,44 @@ struct Script::Voxel {
         return 1;
     }
 
+    // Pushes the number of a model that is only what of another is at some
+    // places, which this name tells.
+    static int only(NoxVM *vm, int model, const std::string &name, const std::function<Rows()> &places) {
+        Script &script = of(vm);
+        std::vector<Model> &models = script.scene_.models;
+        const auto [known, missing] = script.models_.try_emplace(std::to_string(model) + "/" + name, static_cast<int>(models.size()));
+        if (missing) models.push_back(models[static_cast<std::size_t>(model)].part(places()));
+        nox_push_number(vm, known->second);
+        return 1;
+    }
+
     // voxel.part(model, corners): the number of a model that is only some
     // quarters of another, the same whenever it is asked for: those at these
     // corners of the cell, 0 toward x and y, the next ones on from x to y.
     static int part(NoxVM *vm, int) {
-        Script &script = of(vm);
-        const int model = modelArg(vm, script.scene_);
+        const int model = modelArg(vm, of(vm).scene_);
         if (nox_has_error(vm)) return 0;
-        unsigned quarters = 0;
+        unsigned corners = 0;
         const bool fine = nox_is_list(vm, 2) && readList(vm, 2, [&](int i, int) {
             int corner = 0;
             if (!numberItem(vm, 2, i, corner) || corner < 0 || corner > 3) return false;
-            quarters |= 1U << corner;
+            corners |= 1U << corner;
             return true;
         });
         if (!fine) return nox_error_kind(vm, "argument", "argument 2 must be a list of corners, from 0 to 3");
-        std::vector<Model> &models = script.scene_.models;
-        const auto [known, missing] = script.models_.try_emplace(std::to_string(model) + "/" + std::to_string(quarters), static_cast<int>(models.size()));
-        if (missing) models.push_back(models[static_cast<std::size_t>(model)].part(quarters));
-        nox_push_number(vm, known->second);
-        return 1;
+        return only(vm, model, std::to_string(corners), [&] { return quarters(corners); });
+    }
+
+    // voxel.fitted(model, other, turn?): the number of a model that is only what
+    // of a model lies where another, turned as voxel.put says, has a voxel at
+    // rest, the same whenever it is asked for.
+    static int fitted(NoxVM *vm, int) {
+        const std::vector<Model> &models = of(vm).scene_.models;
+        const int model = modelArg(vm, of(vm).scene_);
+        const int other = modelArg(vm, of(vm).scene_, 2);
+        const int turn = nox_opt_integer(vm, 3, 0) & 7;
+        if (nox_has_error(vm)) return 0;
+        return only(vm, model, std::to_string(other) + "/" + std::to_string(turn), [&] { return models[static_cast<std::size_t>(other)].places(turn); });
     }
 
     // voxel.ticks(model): how many ticks the round of a model has, 1 for one
@@ -367,6 +386,7 @@ struct Script::Voxel {
 const NoxFunction Script::kVoxel[] = {
     {"model", Voxel::model, 1, 1},
     {"part", Voxel::part, 2, 2},
+    {"fitted", Voxel::fitted, 2, 3},
     {"ticks", Voxel::ticks, 1, 1},
     {"clear", Voxel::clear, 0, 1},
     {"count", Voxel::count, 0, 0},

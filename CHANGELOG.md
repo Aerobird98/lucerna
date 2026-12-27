@@ -5,6 +5,10 @@ A version is the one in `project()` of `CMakeLists.txt`; what its three numbers 
 Every commit that changes the version adds its entry here.
 What changed in Avernus after 0.199.0 is in [its own changelog](games/avernus/CHANGELOG.md); up to 0.199.0 it is here.
 
+## 0.241.0 (2026-12-27)
+
+- `voxel.fitted` gives a model that is only what of it lies where another has a voxel.
+
 ## 0.240.0 (2026-12-27)
 
 - `voxel.part` gives a model that is only some quarters of another, as solid as it is in the whole.

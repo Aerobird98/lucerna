@@ -60,9 +60,11 @@ def DEEP = 44;  // How far down the ground of a chasm is: so high is the rock be
 def TILES = [
   floor = [ground = true, built = true, runs = 6, many = 4, ways = 8, bears = [chip = 1]], chip = [built = true, ways = 8], stairs = [ground = true],
   wall = [built = true, kin = "wall", ways = 8], dampwall = [built = true, ways = 8], lowwall = [built = true, ways = 8], nook = [built = true], lownook = [built = true], secretDoor = [kin = "wall"],
+  // (The pale line along the top of one, alone: see brink.)
+  brink = [built = true],
   // (A torch stands in a niche of a wall, a door hangs in a doorway, the bricks
   // fell from it, and a sill lies between floors of two styles: see edge.)
-  niche = [built = true], torch = [built = true, kin = "wall"], lowtorch = [built = true], doorway = [built = true], lowdoorway = [built = true], bricks = [built = true], sill = [built = true, kin = "sill"],
+  niche = [built = true], torch = [built = true, kin = "wall"], lowtorch = [built = true], doorway = [built = true], passage = [built = true], lowdoorway = [built = true], bricks = [built = true], sill = [built = true, kin = "sill"],
   // (Of a big beast: what its claws did to a wall, and the bed it lies in.)
   claws = [built = true, kin = "wall"], lowclaws = [built = true], bed = [ground = true, runs = 6, many = 2, ways = 8, rises = -3],
   // (Where one that lives in the rock of a cave came out of it.)
@@ -124,13 +126,12 @@ def WORN = [
 ];
 def SKIN = ["poisoned", "paralysed", "corroded", "darkened", "hallucinating", "radiant", "weakened", "muddy"];
 def BROW = 12;  // How high the head is in the models worn about it.
-// What is made by its sides (the open ones of a wall, those a bridge leads
-// to, those a table goes on at), beginning with the one the model shows toward
-// x: [name, how many models a plain wall has, but for those with ground behind
-// them: they hide that, so they are always cut low].
+// What is made by its sides (those at which what is beside a wall is lower,
+// those a bridge leads to, those a table goes on at), beginning with the one the
+// model shows toward x: [name, how many models a plain wall has].
 def SIDED = [
   [sides = [], name = "none", many = 1], [sides = [0], name = "one", many = 6], [sides = [0, 1], name = "two", many = 3],
-  [sides = [0, 2], name = "across"], [sides = [0, 1, 2], name = "three"], [sides = [0, 1, 2, 3], name = "all"]
+  [sides = [0, 2], name = "across", many = 1], [sides = [0, 1, 2], name = "three", many = 1], [sides = [0, 1, 2, 3], name = "all", many = 1]
 ];
 
 // The number of a model by its name, read the first time.
@@ -220,13 +221,13 @@ fun named(key, x, y, style) { return "tiles/%(home(key, style))%(if about(key).r
 def BAYS = [crypt = 4];
 // The half of a bay that a wall of this `style` shows at a `side` toward the
 // eye, nil for one that has none: every third holds a thing, and the others a
-// column. The two walls of a room are one row, which turns at its corner, and
-// there all come by before one comes again.
-fun bay(style, side, x, y) {
+// column, as all do where the wall is `thin`. The two walls of a room are one
+// row, which turns at its corner, and there all come by before one comes again.
+fun bay(style, side, thin, x, y) {
   if BAYS[style] == nil { return nil; }
   var place = (x \ 2 - y \ 2) % (3 * BAYS[style]);
   var half = if (if side == 0 { y } else { x }) % 2 == side { 1 } else { 2 };
-  return [model("tiles/%(style)/bay%(if place % 3 == 0 { place \ 3 + 1 } else { 0 })-%(half)"), side];
+  return [model("tiles/%(style)/bay%(if place % 3 == 0 and not thin { place \ 3 + 1 } else { 0 })-%(half)"), side];
 }
 
 // How a tile lies on a cell, by its key; `trap` is the kind of the trap found
@@ -286,14 +287,22 @@ fun sided(kind, open, x, y, style = nil) {
   }
 }
 
-// A wall that goes around open ground at some `corners` of its cell, where no
-// side of it does: `form`, as sided gives it, without those, and a nook's in
-// their place, cut `low` or not.
-fun around(form, corners, low, style) {
-  if #corners == 0 { return [form]; }
-  var nook = model("tiles/%(home(if low { "lownook" } else { "nook" }, style))");
-  var own = for corner in range(4) { if not (corner in corners) { cornerAt(corner, form[1]) } };
-  return [[voxel.part(form[0], own), form[1]]] .. for corner in corners { [voxel.part(nook, [0]), corner] };
+// The quarters of a `form` at some `corners` of its cell.
+fun quarters(form, corners) { return [voxel.part(form[0], for corner in corners { cornerAt(corner, form[1]) }), form[1]]; }
+// How a wall is, cut `low` or not, at a `corner` where open ground touches it and
+// no side of it does.
+fun nook(corner, low, style) { return [model("tiles/%(home(if low { "lownook" } else { "nook" }, style))"), corner]; }
+// A `form` that is another at some corners of its cell: `others` are a corner and
+// the form there of each.
+fun pieced(form, others) {
+  if #others == 0 { return [form]; }
+  var given = for one in others { one[0] };
+  return [quarters(form, for corner in range(4) { if not (corner in given) { corner } })] .. for one in others { quarters(one[1], [one[0]]) };
+}
+// The pale line over a `piece` of a wall, along a `side` where what is beside
+// that is cut low and it has no face.
+fun brink(piece, side, style) {
+  return [voxel.fitted(model("tiles/%(home("brink", style))"), piece[0], piece[1] \ 4 * 4 + (piece[1] - side) % 4), side];
 }
 
 // Someone by how it looks (looksOf), and what it does: "idle", "move",
@@ -408,4 +417,4 @@ fun dark(facts) {
 // A gas is as many clouds as there is of it.
 fun gas(key, volume) { return model("air/%(key)%(if volume <= 3 { 1 } else if volume <= 6 { 2 } else { 3 })"); }
 
-return [ACTS = ACTS, COATS = COATS, WALLS = WALLS, BAYS = BAYS, bay = bay, SIDES = SIDES, sideOf = sideOf, cornerAt = cornerAt, turned = turned, toward = toward, about = about, kin = kin, chance = chance, tile = tile, edge = edge, WATERS = WATERS, cliff = cliff, sunk = sunk, borne = borne, sided = sided, figure = figure, figureOf = figureOf, around = around, fire = fire, blaze = blaze, blood = blood, spray = spray, rise = rise, size = size, low = low, gas = gas, kind = kind, flight = flight, lies = lies, air = air, top = top, worn = worn, wears = wears, skin = skin, dark = dark, has = has, looksOf = looksOf, gear = gear, swims = swims, DEEPLINGS = DEEPLINGS, NECK = NECK];
+return [ACTS = ACTS, COATS = COATS, WALLS = WALLS, BAYS = BAYS, bay = bay, SIDES = SIDES, sideOf = sideOf, cornerAt = cornerAt, turned = turned, toward = toward, about = about, kin = kin, chance = chance, tile = tile, edge = edge, WATERS = WATERS, cliff = cliff, sunk = sunk, borne = borne, sided = sided, figure = figure, figureOf = figureOf, quarters = quarters, nook = nook, pieced = pieced, brink = brink, fire = fire, blaze = blaze, blood = blood, spray = spray, rise = rise, size = size, low = low, gas = gas, kind = kind, flight = flight, lies = lies, air = air, top = top, worn = worn, wears = wears, skin = skin, dark = dark, has = has, looksOf = looksOf, gear = gear, swims = swims, DEEPLINGS = DEEPLINGS, NECK = NECK];

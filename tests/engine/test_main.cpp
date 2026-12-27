@@ -1,6 +1,7 @@
 // The tests: the core in C++, then the scripts in tests/engine/scripts and the
 // steps of the tutorial in tests/tutorial.
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <csignal>
 #include <cstdint>
@@ -10,6 +11,7 @@
 #include <limits>
 #include <map>
 #include <optional>
+#include <set>
 #include <sstream>
 #include <string>
 #include <vector>
@@ -1590,7 +1592,7 @@ static void testVoxels(const fs::path &folder) {
         };
         const Model wall = box(40);
         Scene parted = scene;
-        parted.models = {box(12), wall, wall.part(1), wall.part(6), wall.part(14).part(8)};
+        parted.models = {box(12), wall, wall.part(quarters(1)), wall.part(quarters(6)), wall.part(quarters(14)).part(quarters(8))};
         Painter other;
         auto made = [&](const std::vector<int> &parts, int turn) {
             parted.things = {{0, 3, 3, -12, 0, 0, Look::kLit, -1}, {0, 2, 4, -12, 0, 0, Look::kLit, -1}};
@@ -1600,6 +1602,18 @@ static void testVoxels(const fs::path &folder) {
             return other.picture().pixels();
         };
         for (int turn = 0; turn < 8; turn++) CHECK(made({1}, turn) == made({2, 3, 4}, turn) && made({1}, turn) != made({2, 3}, turn));
+        // What of a model lies where a part of another has a voxel, whichever way
+        // that is turned, is told voxel by voxel.
+        for (int turn = 0; turn < 8; turn++) {
+            const Model part = wall.part(quarters(1));
+            const Model fitted = wall.part(part.places(turn));
+            std::set<std::array<int, 3>> there;
+            for (const Voxel &voxel : wall.voxels(0)) {
+                const Voxel at = turned(voxel, turn);
+                if (voxel.x >= 16 && voxel.y >= 16) there.insert({at.x, at.y, at.z});
+            }
+            for (const Voxel &voxel : wall.voxels(0)) CHECK(fitted.holds(voxel) == there.contains({voxel.x, voxel.y, voxel.z}));
+        }
         // And each is seen where it is.
         parted.things = {{2, 2, 3, -12}, {3, 2, 3, -12}, {4, 2, 3, -12}};
         std::map<int, int> shows;

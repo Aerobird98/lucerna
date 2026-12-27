@@ -61,7 +61,7 @@ fun testEveryTileHasAModel() {
     for other in [about.on, about.low, about.shoved] .. (about.bears or [=])->keys() { if other != nil { named->push(other); } }
   }
   assert(#named > 20, "%(named)");
-  shows("tile", named .. ["puddle", "drop", "lowtorch", "niche", "doorway", "lowdoorway"]);
+  shows("tile", named .. ["puddle", "drop", "lowtorch", "niche", "doorway", "passage", "lowdoorway", "brink"]);
   every("side of a chasm", [2, 3], fun(side) { around(fun(x, y) { assert(forms.sideOf(0, forms.cliff(side, x, y)[1]) == side); }); });
   shows("decor", for key in level.DECOR->keys() { if not (key in ["claws", "hole"]) { key } });
   every("trap", terrain.TRAPS->keys(), fun(key) { forms.tile("trap", key, 0, 0); });

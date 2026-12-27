@@ -48,6 +48,14 @@ assert(voxel.ticks(part) == voxel.ticks(cube));
 fails(fun() { voxel.part(cube, [4]); });
 fails(fun() { voxel.part(cube, 0); });
 fails(fun() { voxel.part(1 << 20, [0]); });
+// So is what of a model lies where another has a voxel, for each way that is
+// turned.
+var fitted = voxel.fitted(cube, part);
+assert(fitted != cube and fitted != part and voxel.fitted(cube, part, 0) == fitted and voxel.fitted(cube, part, 1) != fitted and voxel.fitted(cube, cube) != fitted);
+assert(voxel.ticks(fitted) == voxel.ticks(cube));
+fails(fun() { voxel.fitted(cube, 1 << 20); });
+fails(fun() { voxel.fitted(-1, cube); });
+fails(fun() { voxel.fitted(cube, cube, "x"); });
 fails(fun() { voxel.put(cube, 0, 0, 0, 0, "bright"); });
 fails(fun() { voxel.put(cube, 1 / 0, 0); });
 fails(fun() { voxel.light([red = 1]); });
