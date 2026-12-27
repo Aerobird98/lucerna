@@ -4,6 +4,12 @@ What changed in Avernus in each version of Lucerna, newest first.
 The game has the engine's version ([CONTRIBUTING.md](../../CONTRIBUTING.md#version-numbers)).
 What changed up to 0.199.0 is in [Lucerna's changelog](../../CHANGELOG.md).
 
+## 0.243.0 (2026-12-27)
+
+- In the voxel view lakes, pools and puddles mirror whoever and whatever stands about them.
+- A ring runs out on them from everyone who wades or swims, from an item that falls in, and from drops off the roof.
+- A splash makes the strongest one and throws up a crown of water, where a disc of its own lay over it.
+
 ## 0.242.0 (2026-12-27)
 
 - In the voxel view mud is one mire with pools and dry backs that go over many steps, where each step had a puddle of its own.

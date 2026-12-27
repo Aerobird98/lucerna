@@ -108,7 +108,7 @@ def notice():
     return a
 
 
-def wave(fam, tone, high=0, drops=False):
+def wave(fam, tone, high=0):
     """Six frames: a small disc, a ring that grows wider and thinner, at last only pieces of it."""
     f = min(T.FRAME, 5)
     a = Air()
@@ -119,23 +119,36 @@ def wave(fam, tone, high=0, drops=False):
             d = flames.around(x - 15.5, y - 15.5)
             if r - thick < d <= r and (f < 4 or (x // 4 + y // 4) % 2):
                 for z in range(2 if f < 3 else 1):
-                    a.dot(x, y, high + z, tone - f * 0.25 + z * 0.5, fam, glow=not drops)
-    if drops and f < 5:
-        for i in range(8):
-            th = i * np.pi / 4 + 0.3
-            q = r * 0.8
-            z = (3, 6, 8, 7, 3)[f] + i % 3
-            for k in range(2):
-                a.dot(int(15.5 + np.cos(th) * q), int(15.5 + np.sin(th) * q), z + k, tone + 0.6, fam)
+                    a.dot(x, y, high + z, tone - f * 0.25 + z * 0.5, fam, glow=True)
     return a
 
 
-SIGNS = dict(
-    notice=notice,
-    splash=lambda: wave("pool", 2.8, 0, True),
-    trap=lambda: wave("rust", 3.4),
-    howl=lambda: wave("dusk", 3.8, 14),
-    alarm=lambda: wave("gold", 3.6, 14),
+def crown():
+    """Water that is broken: a crown of teeth stands up out of it and leans outward, and a drop flies off the tip of each. The ring that
+    runs out from there is the water's own."""
+    f, a = T.FRAME, Air()
+    high = (2, 4, 5, 4, 2, 1, 0, 0, 0)[f]
+    for i in range(9):
+        th = i * 2 * np.pi / 9 + 0.35
+        dot = lambda turn, r, z, tone: a.dot(int(16 + np.cos(turn) * r), int(16 + np.sin(turn) * r), int(z), tone, "pool")
+        # Every other tooth or so is a voxel lower, and each is broader at its foot.
+        for z in range(high - i * 5 % 3 % 2):
+            r = 3.4 + 0.8 * f + z * 0.45
+            for k in (-0.45, 0.45) if z < 2 else (0,):
+                dot(th + k / r, r, z, 2.6 + z * 0.3)
+        t = f - 2  # ticks since the drops flew off
+        z = 6 + (2.4 - i * 7 % 4 * 0.35) * t - 0.62 * t * t
+        if t >= 0 and z >= 0:
+            dot(th, 6 + (0.9 + i * 5 % 3 * 0.2) * t, z, 3.7)
+    return a
+
+
+SIGNS = dict(  # how many ticks each has, and how it is made
+    notice=(6, notice),
+    splash=(9, crown),
+    trap=(6, lambda: wave("rust", 3.4)),
+    howl=(6, lambda: wave("dusk", 3.8, 14)),
+    alarm=(6, lambda: wave("gold", 3.6, 14)),
 )
 
 

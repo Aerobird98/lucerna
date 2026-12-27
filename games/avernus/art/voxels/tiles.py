@@ -441,14 +441,16 @@ def cracked(seed=0):
 
 
 def drop(seed=0):
-    """Now and then a drop falls into a puddle: a ring runs out in the water's face, off the middle of it."""
+    """Now and then a drop falls from the roof, faster and faster. It is in the water as its round begins, and the ring that it makes
+    there is the water's own."""
     t = Tile(seed)
     t.floats = True
-    if 16 <= FRAME < 21:
-        for x, y in np.ndindex(N, N):
-            if abs(math.hypot(x - 12, y - 15) - 1.1 * (FRAME - 15)) < 0.75:
-                t.put(x, y, G, 3.4 - 0.3 * (FRAME - 16), "pool", 0)
-                t.wet[x, y, G] = True
+    falls = ((31, 1), (29, 2), (24, 2), (16, 3), (5, 3))  # how high its top is, and how long it is, tick by tick
+    left = SLOW - FRAME
+    if left <= len(falls):
+        top, long = falls[-left]
+        for z in range(top - long + 1, top + 1):
+            t.put(15, 15, G + z, 4.0 - (top - z) * 0.3, "pool", 0)
     return t
 
 

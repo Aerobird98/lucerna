@@ -1,7 +1,7 @@
 // What shows in the voxel view for a moment and is gone: a model that
 // plays its round once, one that flies from a cell to another, a cell that
-// lights up, cells that stay dark at first. Only to be seen: no turn waits
-// for it.
+// lights up, cells that stay dark at first, a ring on the water. Only to be
+// seen: no turn waits for it.
 
 import math;
 import voxel;
@@ -11,6 +11,10 @@ import rl;
 var passing = [];  // What shows: [since, for how many seconds, how it is drawn], a fun(seconds, part of them).
 var dark = [=];    // When the cells that are kept dark come to be seen: by [x, y] as text.
 var last = false;  // Whether anything showed when the picture was last made.
+var stirred = [];  // The rings on the water that run once, as voxel.rings is told them,
+var falling = [];  // and those that what falls into it makes again and again.
+def RUNS = 16;     // So many ticks the strongest runs at the most,
+def AT_ONCE = 4;   // and those that begin with fewer between them are one.
 
 // Something shows `wait` seconds from now, for so many seconds.
 fun shows(wait, seconds, draw) { passing->push([moments.now() + wait, seconds, draw]); }
@@ -53,9 +57,27 @@ fun hiding() {
 }
 fun hidden(x, y) { return #dark > 0 and (dark["%(x),%(y)"] or 0) > moments.now(); }
 
-// What is over is gone. Whether anything shows other than before.
+// A ring runs out on the water from a cell, `wait` seconds from now. Of those that
+// begin there at once only the strongest does.
+fun stirs(x, y, strength, wait) {
+  var late = math.ceil((moments.now() + wait) / moments.TICK);
+  for one in stirred {
+    if one[0] == x and one[1] == y and math.abs(one[3] - late) < AT_ONCE {
+      one[2] = math.max(one[2], strength);
+      return;
+    }
+  }
+  stirred->push([x, y, strength, late]);
+}
+// These run from now on, each time something falls into the water.
+fun falls(rings) { falling = rings; }
+fun rings() { return falling .. stirred; }
+
+// What is over is gone. Whether anything shows other than before. (The rings run
+// by themselves.)
 fun goes() {
   var clock = moments.now();
+  stirred = for one in stirred { if clock < (one[3] + RUNS) * moments.TICK { one } };
   passing = for one in passing { if clock < one[0] + one[1] { one } };
   if #passing == 0 { dark = [=]; }
   var had = last;
@@ -72,7 +94,8 @@ fun put() {
 fun forget() {
   passing = [];
   dark = [=];
+  stirred = [];
 }
 moments.keeps(goes, forget);
 
-return [plays = plays, rises = rises, flies = flies, lights = lights, hides = hides, hidden = hidden, hiding = hiding, put = put];
+return [plays = plays, rises = rises, flies = flies, lights = lights, hides = hides, hidden = hidden, hiding = hiding, stirs = stirs, falls = falls, rings = rings, put = put];

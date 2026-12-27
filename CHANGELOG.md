@@ -5,6 +5,11 @@ A version is the one in `project()` of `CMakeLists.txt`; what its three numbers 
 Every commit that changes the version adds its entry here.
 What changed in Avernus after 0.199.0 is in [its own changelog](games/avernus/CHANGELOG.md); up to 0.199.0 it is here.
 
+## 0.243.0 (2026-12-27)
+
+- In the voxel view water mirrors what stands about it, each pool from its own face.
+- `voxel.rings` lets rings run out on it, under which the image in the water falls into rows.
+
 ## 0.242.0 (2026-12-27)
 
 - `voxel.layer` tells where a model has a voxel at some height, so that a game can test that its tiles meet.

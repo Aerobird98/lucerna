@@ -48,6 +48,16 @@ struct Mark {
     friend bool operator==(const Mark &, const Mark &) = default;
 };
 
+// A ring that runs out on the water from the middle of a cell, or beside it: how
+// strong it is, 1 at the most, from which tick on it runs, and after how many it
+// does so again, 0 for never.
+struct Ring {
+    double x = 0, y = 0;
+    double strength = 1;
+    long late = 0;
+    long every = 0;
+};
+
 class Scene {
    public:
     // The models, by their numbers. A new set of them (`set` counts these)
@@ -56,6 +66,7 @@ class Scene {
     std::uint64_t set = 0;
     std::vector<Placed> things;
     std::vector<Mark> marks;
+    std::vector<Ring> rings;
 
     // The light on the cells of the level: red, green and blue of each, 1
     // for the colours as they are, as they show while there is none here.

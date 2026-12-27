@@ -339,7 +339,7 @@ fun heap(world, pile, key, x, y, late) {
   if #ground.high > 0 { pile->push(forms.sided(forms.about(key).heaves, [], x, y, nil, ground.high) .. [late, forms.sunk(key)]); }
   // (Laid the same way, as it is as many and in as many ways.)
   if forms.about(key).flows != nil and #sides < 4 { pile->push(laid(forms.about(key).flows) .. [0, 0]); }
-  for what in forms.borne(key, x, y, style(world, x, y)) { pile->push(alone(world, what, x, y) .. [late, forms.sunk(what)]); }
+  for what in forms.borne(key, x, y, style(world, x, y)) { pile->push(alone(world, what, x, y) .. [late, forms.sunk(what), forms.about(what).rings]); }
 }
 
 // Whether there is land on a cell, at which a water beside it runs out.
@@ -405,8 +405,9 @@ fun heaped(world, x, y) {
   return pile;
 }
 // All that lies on a cell, from the ground up: [model, turn, how much later it
-// moves, how much deeper than other ground it is] of each. Of two voxels in one
-// place the later shows.
+// moves, how much deeper than other ground it is] of each, and of what a tile
+// bears how strong the rings are it makes, or nil. Of two voxels in one place the
+// later shows.
 fun lies(world, x, y) {
   var place = y * world.width + x;
   if piles[place] == nil { piles[place] = heaped(world, x, y); }

@@ -1401,6 +1401,40 @@ static void testAir() {
     }
 }
 
+// The bytes of a .vox file: a model of so many equal frames, `side` by `side`
+// voxels wide, all of it of one colour and solid, or else glass. Each voxel is
+// x | y << 8 | z << 16.
+static std::string voxFile(int side, const std::vector<std::uint32_t> &voxels, int frames, bool glass = false, const std::string &color = "\xc8\x64\x32\xff") {
+    auto number = [](std::size_t value) {
+        std::string bytes;
+        for (int i = 0; i < 4; i++) bytes += static_cast<char>(value >> 8 * i & 255);
+        return bytes;
+    };
+    auto word = [&](const std::string &text) { return number(text.size()) + text; };
+    const auto wide = static_cast<std::size_t>(side);
+    std::string frame = "SIZE" + number(12) + number(0) + number(wide) + number(wide) + number(kMostHigh);
+    frame += "XYZI" + number(4 + 4 * voxels.size()) + number(0) + number(voxels.size());
+    for (std::uint32_t voxel : voxels) frame += number(voxel | 1U << 24);
+    std::string all;
+    for (int i = 0; i < frames; i++) all += frame;
+    all += "RGBA" + number(1024) + number(0);
+    for (int i = 0; i < 256; i++) all += color;
+    const std::string kind = number(1) + number(1) + word("_type") + word("_glass");
+    if (glass) all += "MATL" + number(kind.size()) + number(0) + kind;
+    return "VOX " + number(150) + "MAIN" + number(0) + number(all.size()) + all;
+}
+
+// The pixels of a picture, but for so many at every edge.
+static std::vector<std::uint32_t> inside(const Picture &picture, int margin) {
+    const std::vector<std::uint32_t> pixels = picture.pixels();
+    std::vector<std::uint32_t> all;
+    for (int y = margin; y < picture.height - margin; y++) {
+        auto from = pixels.begin() + static_cast<std::ptrdiff_t>(y) * picture.width;
+        all.insert(all.end(), from + margin, from + picture.width - margin);
+    }
+    return all;
+}
+
 // Models of voxels are read from .vox files, move by their ticks, and are
 // painted where the scene has them, in the light that falls there. (The
 // model is the one of scripts/voxel.nox: a cube of 4 voxels for one tick,
@@ -1419,18 +1453,7 @@ static void testVoxels(const fs::path &folder) {
     CHECK(!Model::read("", error) && !Model::read("not a model", error) && !error.empty());
     for (std::size_t size = 0; size < bytes.str().size(); size += 7) Model::read(std::string_view(bytes.str()).substr(0, size), error);
     // It has at most kMostFrames frames.
-    auto number = [](std::uint32_t value) { return std::string{static_cast<char>(value), static_cast<char>(value >> 8), static_cast<char>(value >> 16), static_cast<char>(value >> 24)}; };
-    auto file = [&](std::uint32_t side, const std::vector<std::uint32_t> &voxels, int frames) {
-        std::string frame = "SIZE" + number(12) + number(0) + number(side) + number(side) + number(kMostHigh);
-        frame += "XYZI" + number(static_cast<std::uint32_t>(4 + 4 * voxels.size())) + number(0) + number(static_cast<std::uint32_t>(voxels.size()));
-        for (std::uint32_t voxel : voxels) frame += number(voxel | 1U << 24);
-        std::string all;
-        for (int i = 0; i < frames; i++) all += frame;
-        all += "RGBA" + number(1024) + number(0);
-        for (int i = 0; i < 256; i++) all += "\xc8\x64\x32\xff";
-        return "VOX " + number(150) + "MAIN" + number(0) + number(static_cast<std::uint32_t>(all.size())) + all;
-    };
-    CHECK(Model::read(file(1, {0}, kMostFrames), error).has_value() && !Model::read(file(1, {0}, kMostFrames + 1), error));
+    CHECK(Model::read(voxFile(1, {0}, kMostFrames), error).has_value() && !Model::read(voxFile(1, {0}, kMostFrames + 1), error));
 
     Scene scene;
     scene.models.push_back(*cube);
@@ -1553,7 +1576,7 @@ static void testVoxels(const fs::path &folder) {
     CHECK(painter.paint(scene, 160, 80, 2, 0) && painted().count(0xffc86432) == 1);
     // Turned by 4 more it is the mirror image, left and right changed, of what
     // is turned as far the other way (but for the pixels along an edge).
-    std::optional<Model> bent = Model::read(file(kCellVoxels, {0, 1, 2, 2 | 1 << 8, 9 | 4 << 8}, 1), error);
+    std::optional<Model> bent = Model::read(voxFile(kCellVoxels, {0, 1, 2, 2 | 1 << 8, 9 | 4 << 8}, 1), error);
     CHECK(bent.has_value());
     if (!bent) return;
     scene.models.push_back(*bent);
@@ -1588,7 +1611,7 @@ static void testVoxels(const fs::path &folder) {
                     }
                 }
             }
-            return Model::read(file(kCellVoxels, faces, 1), error).value_or(Model::pane());
+            return Model::read(voxFile(kCellVoxels, faces, 1), error).value_or(Model::pane());
         };
         const Model wall = box(40);
         Scene parted = scene;
@@ -1622,7 +1645,7 @@ static void testVoxels(const fs::path &folder) {
         }
         CHECK(shows.size() == 3);
         // What is turned is painted again, whichever of its frames shows.
-        parted.models = {Model::read(file(kCellVoxels, {0, 9, 31, 31 << 8, 31 | 31 << 8}, 5), error).value_or(Model::pane())};
+        parted.models = {Model::read(voxFile(kCellVoxels, {0, 9, 31, 31 << 8, 31 | 31 << 8}, 5), error).value_or(Model::pane())};
         for (int frame : {4, 0}) {
             parted.things = {{0, 2, 3, -12, frame == 0 ? 1 : 0, 0, Look::kFelt, frame}};
             parted.changes++;
@@ -1645,7 +1668,7 @@ static void testVoxels(const fs::path &folder) {
     // stands in the light of there and shades the ground there.
     std::vector<std::uint32_t> all;
     for (std::uint32_t i = 0; i < kCellVoxels * kCellVoxels; i++) all.push_back(i % kCellVoxels | i / kCellVoxels << 8);
-    std::optional<Model> ground = Model::read(file(kCellVoxels, all, 1), error);
+    std::optional<Model> ground = Model::read(voxFile(kCellVoxels, all, 1), error);
     CHECK(ground.has_value());
     if (!ground) return;
     scene.models.push_back(*ground);
@@ -1685,7 +1708,7 @@ static void testVoxels(const fs::path &folder) {
             bool inside = x > from && x < to && y > 0 && y < kCellVoxels - 1 && z > 0 && z < 23;
             if (x >= from && x <= to && (full || !inside)) voxels.push_back(x | y << 8 | z << 16);
         }
-        return Model::read(file(kCellVoxels, voxels, 1), error);
+        return Model::read(voxFile(kCellVoxels, voxels, 1), error);
     };
     std::vector<std::uint32_t> thin = shaded(wall(28, 28, true));
     CHECK(thin != bare && thin == shaded(wall(29, 29, true)) && thin == shaded(wall(31, 31, true)));
@@ -1771,6 +1794,7 @@ static void testVoxels(const fs::path &folder) {
         if (one.z <= -12) one.look = static_cast<Look>(roll(2));
         if (roll(4) == 0) scene.light.at(roll(6) + 8, roll(6) + 8) = {1.0F, 0.2F, 0.1F};
         if (roll(4) == 0) scene.water.at(roll(6) + 8, roll(6) + 8) = {0.3F, 0.8F, 1.0F};
+        if (roll(4) == 0) scene.rings = {{8 + roll(24) / 8.0, 9 + roll(24) / 8.0, (1 + roll(4)) / 4.0, roll(40), 0}, {10, 10, 1, roll(9), 9 + roll(9)}};
         if (roll(2) == 0) scene.eyeX = one.x + roll(32) / 16.0 - 1;
         if (roll(2) == 0) scene.eyeY = one.y + roll(32) / 16.0 - 1;
         scene.changes++;
@@ -1790,6 +1814,7 @@ static void testVoxels(const fs::path &folder) {
         }
         for (Placed &thing : on.things) move(thing.x, thing.y);
         for (Mark &mark : on.marks) move(mark.x, mark.y);
+        for (Ring &ring : on.rings) move(ring.x, ring.y);
         Painter fresh;
         fresh.paint(on, wide, 90, scale, step / 4);
         CHECK(picture.pixels() == fresh.picture().pixels() && (another || picture.pixels() == last));
@@ -1827,7 +1852,7 @@ static void testVoxels(const fs::path &folder) {
     scene.light = {0, 0};
     std::vector<std::uint32_t> tall;
     for (std::uint32_t i = 0; i < 40 * 16; i++) tall.push_back(i % 4 | (i / 4 % 4) << 8 | (i / 16) << 16);
-    std::optional<Model> post = Model::read(file(kCellVoxels, tall, 1), error);
+    std::optional<Model> post = Model::read(voxFile(kCellVoxels, tall, 1), error);
     CHECK(post.has_value());
     if (!post) return;
     scene.models.push_back(*post);
@@ -1887,13 +1912,7 @@ static void testVoxels(const fs::path &folder) {
         scene.width = 20 + 2 * margin;
         scene.height = 10 + 2 * margin;
         painter.paint(scene, scene.width * 8, scene.height * 8, 1, 0);
-        std::vector<std::uint32_t> pixels = painter.picture().pixels();
-        std::vector<std::uint32_t> inside;
-        for (int y = 0; y < 80; y++) {
-            auto from = pixels.begin() + (y + margin * 8) * scene.width * 8 + margin * 8;
-            inside.insert(inside.end(), from, from + 160);
-        }
-        return inside;
+        return inside(painter.picture(), margin * 8);
     };
     for (int i = 0; i < 4 * 17 * 17; i++) {
         int beside = i % 4 < 3 ? (i % 4 - 1) * kCellVoxels : 0;
@@ -1902,6 +1921,218 @@ static void testVoxels(const fs::path &folder) {
         scene.things[0].dy = -beside;
         scene.changes++;
         CHECK(framed(0) == framed(4));
+    }
+}
+
+// A pool of 5 by 5 cells in a floor of 9 by 9, its middle in the middle of the
+// picture, with things about it and rings on it.
+struct Pool {
+    enum : std::uint8_t { kFloor,
+                          kBed,
+                          kWater,
+                          kHigher,
+                          kPost,
+                          kPlate,
+                          kStain,
+                          kTable,
+                          kBlock };
+    static constexpr int kWide = 640;
+    static constexpr int kMiddle = 200;
+    using Pixels = std::vector<std::uint32_t>;
+    Scene scene;
+    Painter painter;
+    Look look = Look::kLit;  // How the pool and the floor show.
+
+    // Boxes of voxels: from where along both sides, how wide, and between which heights.
+    static Model made(const std::vector<std::array<std::uint32_t, 4>> &boxes, bool glass = false, const std::string &color = "\xc8\x64\x32\xff") {
+        std::string error;
+        std::vector<std::uint32_t> all;
+        for (const auto &[from, side, bottom, top] : boxes) {
+            for (std::uint32_t i = side * side * bottom; i < side * side * top; i++) all.push_back((from + i % side) | (from + i / side % side) << 8 | i / side / side << 16);
+        }
+        return Model::read(voxFile(kCellVoxels, all, 1, glass, color), error).value_or(Model::pane());
+    }
+    Pool() {
+        scene.models = {made({{0, 32, 11, 12}}), made({{0, 32, 2, 3}}), made({{0, 32, 10, 11}}, true), made({{0, 32, 16, 17}}, true),
+                        made({{14, 4, 0, 24}}), made({{14, 4, 0, 1}}), made({{10, 12, 0, 1}}, false, "\x20\xff\x40\xff"),
+                        made({{14, 4, 0, 10}, {10, 12, 10, 12}}), made({{0, 32, 0, 24}})};
+        scene.water = {9, 9, {0.5F, 0.6F, 0.9F}};
+        scene.eyeX = scene.eyeY = 4;
+    }
+
+    // The picture with these layers in the pool, dry if that is only its bed.
+    Pixels shows(const std::vector<int> &layers, const std::vector<Placed> &things = {}, const std::vector<Ring> &rings = {}, long tick = 0) {
+        scene.things = things;
+        scene.rings = rings;
+        for (int i = 0; i < 81; i++) {
+            const Point at{i % 9, i / 9};
+            const bool wet = std::abs(at.x - 4) < 3 && std::abs(at.y - 4) < 3;
+            for (int layer : wet ? layers : std::vector<int>{kFloor}) scene.things.push_back({layer, at.x, at.y, -12, 0, 0, look});
+        }
+        scene.changes++;
+        return at(tick);
+    }
+    Pixels at(long tick) {
+        painter.paint(scene, kWide, 2 * kMiddle, 2, tick);
+        return painter.picture().pixels();
+    }
+    // The same by a painter that has painted nothing before.
+    Pixels anew(long tick) const {
+        Painter fresh;
+        fresh.paint(scene, kWide, 2 * kMiddle, 2, tick);
+        return fresh.picture().pixels();
+    }
+    // Where two pictures differ: so many pixels right of the middle and under it, row
+    // by row.
+    static std::vector<Point> other(const Pixels &one, const Pixels &two) {
+        std::vector<Point> all;
+        for (int i = 0; i < 2 * kMiddle * kWide; i++) {
+            if (one[static_cast<std::size_t>(i)] != two[static_cast<std::size_t>(i)]) all.push_back({i % kWide - kWide / 2, i / kWide - kMiddle});
+        }
+        return all;
+    }
+    static int red(const Pixels &one, Point at) { return static_cast<int>(one[static_cast<std::size_t>((at.y + kMiddle) * kWide + at.x + kWide / 2)] >> 16 & 255); }
+};
+
+// Water mirrors what stands about it, upside down and from its own face.
+static void testMirrors() {
+    Pool pool;
+    // From which row to which a thing changes the picture.
+    std::map<std::pair<int, int>, std::pair<int, int>> reaches;
+    for (int water : {Pool::kWater, Pool::kHigher}) {
+        const Pool::Pixels still = pool.shows({Pool::kBed, water});
+        auto reach = [&](const Placed &thing) {
+            const std::vector<Point> all = Pool::other(still, pool.shows({Pool::kBed, water}, {thing}));
+            return std::pair{all.front().y, all.back().y};
+        };
+        for (int z : {8, 10}) reaches[{water, z}] = reach({Pool::kPost, 4, 4, z});
+        // (What lies flat is not seen in it, nor is what is only felt, or is under it.)
+        CHECK(reach({Pool::kPlate, 4, 4, 0}).second < 7 && reach({Pool::kPost, 4, 4, 8, 0, 0, Look::kFelt}).second < 0);
+        CHECK((reach({Pool::kPost, 4, 4, -21}) == std::pair{-10, 33}));
+    }
+    // It is as deep in the water as it is high over that. Two voxels are four pixels.
+    const auto [high, deep] = reaches[{Pool::kWater, 8}];
+    CHECK(high < -60 && std::abs(high + deep) <= 2);
+    CHECK((reaches[{Pool::kWater, 10}] == std::pair{high - 4, deep + 4}));
+    // The face of the other is six voxels higher, and so much less of it is over that.
+    CHECK((reaches[{Pool::kHigher, 8}] == std::pair{high, deep - 24} && reaches[{Pool::kHigher, 10}] == std::pair{high - 4, deep - 20}));
+
+    // A stain on its top is not seen there, for that shows it from below.
+    const std::vector<int> water{Pool::kBed, Pool::kWater};
+    Placed stained{Pool::kTable, 4, 4, 8};
+    const Pool::Pixels clean = pool.shows(water, {stained});
+    stained.stain = Pool::kStain;
+    const std::vector<Point> spilled = Pool::other(clean, pool.shows(water, {stained}));
+    CHECK(!spilled.empty() && spilled.back().y < -10);
+    // What is behind one who wades is seen right before that.
+    const Placed wades{Pool::kPost, 4, 4, -6};
+    const std::vector<Point> behind = Pool::other(pool.shows(water, {wades}), pool.shows(water, {wades, {Pool::kPost, 3, 3, 8}}));
+    CHECK(std::any_of(behind.begin(), behind.end(), [](Point at) { return std::abs(at.x) < 8 && at.y > 0; }));
+    // One beside the water is seen in it too, though its middle is not over it. (It is
+    // on no row under -4 itself, and no shadow falls on what is remembered.)
+    pool.look = Look::kMemory;
+    Placed block{Pool::kBlock, 1, 6};
+    block.dx = -4;
+    CHECK(Pool::other(pool.shows(water), pool.shows(water, {block})).back().y > 0);
+    // The sides of water that is higher than the floor mirror nothing: its face ends
+    // on row 149.
+    const std::vector<int> higher{Pool::kBed, Pool::kHigher};
+    CHECK(Pool::other(pool.shows(higher), pool.shows(higher, {{Pool::kPost, 6, 6, 8}})).back().y == 149);
+}
+
+// A ring runs out on the water from its tick on, and again and again if it is said
+// after how many.
+static void testRings() {
+    Pool pool;
+    const std::vector<int> water{Pool::kBed, Pool::kWater};
+    // How many pixels it changes at each tick, and how much paler they are at the most:
+    // whole voxels, and nothing but water.
+    auto runs = [&](int face, const Ring &ring) {
+        const Pool::Pixels dry = pool.shows({Pool::kBed});
+        const Pool::Pixels still = pool.shows({Pool::kBed, face});
+        pool.shows({Pool::kBed, face}, {}, {ring});
+        std::vector<int> many;
+        std::vector<int> pale;
+        for (long tick = 0; tick < 80; tick++) {
+            const Pool::Pixels now = pool.at(tick);
+            const std::vector<Point> all = Pool::other(still, now);
+            pale.push_back(0);
+            for (std::size_t i = 0; i < all.size(); i++) {
+                CHECK(Pool::red(still, all[i]) != Pool::red(dry, all[i]) && (i ^ 1) < all.size() && all[i].y == all[i ^ 1].y && std::abs(all[i].x - all[i ^ 1].x) == 1);
+                pale.back() = std::max(pale.back(), Pool::red(now, all[i]) - Pool::red(still, all[i]));
+            }
+            many.push_back(static_cast<int>(all.size()));
+        }
+        return std::pair{many, pale};
+    };
+    const auto [strong, bright] = runs(Pool::kWater, {4, 2.25, 1, 45, 40});
+    const auto [weak, dim] = runs(Pool::kWater, {4, 2.25, 0.5, 5, 0});
+    for (int tick = 0; tick < 80; tick++) {
+        const auto at = static_cast<std::size_t>(tick);
+        CHECK((strong[at] > 0) == (tick % 40 >= 5 && tick % 40 < 20) && (tick < 40 || strong[at] == strong[at - 40]));
+        CHECK((weak[at] > 0) == (tick >= 5 && tick < 10));
+    }
+    CHECK(!pool.painter.paint(pool.scene, Pool::kWide, 2 * Pool::kMiddle, 2, 81));
+    // The weaker one is less pale; and as one goes on, more and more gaps come into it.
+    CHECK(0 < dim[7] && dim[7] < bright[7]);
+    const std::vector<int> many = runs(Pool::kWater, {4, 4, 1, 0, 0}).first;
+    CHECK(many == runs(Pool::kHigher, {4, 4, 1, 0, 0}).first);
+    const auto dense = [&](int tick) { return static_cast<double>(many[static_cast<std::size_t>(tick)]) / (1 + 3 * tick); };
+    CHECK(dense(4) > 1.1 * dense(8) && dense(8) > 1.1 * dense(12));
+    // On the blackest water it still has the colour of the light, and it is brighter
+    // where it runs toward that.
+    const Ring ring{4, 4, 1, 0, 0};
+    pool.scene.light = {9, 9, {1.0F, 0.0F, 0.0F}};
+    for (int i = 0; i < 45; i++) pool.scene.light.at({i % 5, i / 5})[0] = 0.9F;
+    pool.scene.water.fill({});
+    const Pool::Pixels black = pool.shows(water);
+    const Pool::Pixels lit = pool.shows(water, {}, {ring}, 8);
+    std::array<int, 2> most{};
+    for (const Point at : Pool::other(black, lit)) {
+        int &side = most[at.x + 2 * at.y > 0 ? 1 : 0];
+        side = std::max(side, Pool::red(lit, at) - Pool::red(black, at));
+    }
+    CHECK(most[0] > 40 && most[1] > most[0] * 3 / 2);
+    pool.scene.light = {0, 0};
+    pool.scene.water.fill({0.5F, 0.6F, 0.9F});
+
+    // What it runs through is not mirrored as it was, until it has gone by: it stirs
+    // twelve voxels, and is 25 from the middle at this tick.
+    const Placed post{Pool::kPost, 4, 4};
+    const std::vector<Point> stirred = Pool::other(pool.shows(water, {post}), pool.shows(water, {post}, {ring}, 8));
+    CHECK(static_cast<int>(stirred.size()) > many[8] * 5 / 4);
+    for (const Point at : stirred) {
+        const double away = std::hypot(at.x / 2.0, at.y - 2) / std::sqrt(2);
+        CHECK(away > 12 && away < 27);
+    }
+    // As it runs on, and as a thing comes and goes, all is as if painted anew. (No
+    // shadow comes with it on what is remembered.)
+    pool.look = Look::kMemory;
+    pool.shows(water, {post}, {ring});
+    for (long tick = 1; tick < 16; tick++) CHECK(pool.at(tick) == pool.anew(tick));
+    for (int i = 0; i < 64; i++) {
+        const std::vector<int> layers{Pool::kBed, i / 16 % 2 == 0 ? Pool::kWater : Pool::kHigher};
+        const long tick = i < 32 ? 3 : 8;
+        Placed thing = post;
+        thing.dx = 4 + i % 8;
+        thing.dy = i / 8 % 2;
+        const Pool::Pixels with = pool.shows(layers, {thing}, {ring}, tick);
+        CHECK(with == pool.anew(tick));
+        const Pool::Pixels without = pool.shows(layers, {}, {ring}, tick);
+        CHECK(without == pool.anew(tick));
+    }
+
+    // Whatever is mirrored from beyond an edge of the picture and moved by a ring,
+    // it shows there what a wider one does.
+    pool.shows(water, {post}, {ring});
+    for (int i = 0; i < 9 * 9; i++) {
+        pool.scene.eyeX = 4 + (i % 9 - 2) / 8.0;
+        pool.scene.eyeY = 4 + (i / 9 - 2) / 8.0;
+        auto framed = [&](int margin) {
+            pool.painter.paint(pool.scene, 40 + 2 * margin, 24 + 2 * margin, 2, 8);
+            return inside(pool.painter.picture(), margin);
+        };
+        CHECK(framed(0) == framed(80));
     }
 }
 
@@ -1939,6 +2170,8 @@ int main(int argc, char **argv) {
     testAir();
     testCrew();
     if (argc > 1) testVoxels(argv[1]);
+    testMirrors();
+    testRings();
 
     int scripts = 0;
     // Each argument is a folder of script tests: tests/engine/scripts, and the

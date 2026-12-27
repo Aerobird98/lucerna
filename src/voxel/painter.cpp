@@ -4,6 +4,7 @@
 #include <bit>
 #include <cmath>
 #include <cstring>
+#include <numbers>
 #include <utility>
 
 namespace lucerna {
@@ -29,6 +30,14 @@ constexpr int kDim = 4;
 // each of them so many bits of it.
 constexpr int kKept = 10;
 std::uint32_t kept(std::uint32_t keeps, int channel) { return keeps >> (2 - channel) * kKept & ((1U << kKept) - 1); }
+// How much of what stands behind it water mirrors, of 256; how many voxels aside
+// that is where it is calm, by its rows, four in a line, so that it is never quite
+// even; how many where a ring stirs it, every other two rows to the other side;
+// and how many at the most.
+constexpr std::uint32_t kMirror = 120;
+constexpr int kRipple[16] = {0, 0, 1, 1, 1, 0, 0, -1, -1, 0, 0, 1, 0, 0, -1, -1};
+constexpr int kStir = 3;
+constexpr int kAside = 6;
 // How many sprites are kept whatever they are, and for how many paintings
 // one that does not show is, when there are more.
 constexpr std::size_t kMany = 800;
@@ -52,8 +61,20 @@ std::uint64_t paired(int one, int other) { return static_cast<std::uint64_t>(sta
 
 int brightness(int r, int g, int b) { return (r * 77 + g * 151 + b * 28) >> 8; }
 
-// Where a number is of so many that go round, below 0 too.
+// Where a number is of so many that go round, below 0 too, and how often it went.
 int around(int number, int many) { return ((number % many) + many) % many; }
+int rounds(int number, int many) { return (number - around(number, many)) / many; }
+
+// How far a ring has run at a step of it, a step for each tick, and how far it
+// does at all, both in voxels.
+double front(const Ring &ring, long step) { return 1 + static_cast<double>(step) * (1 + 2 * ring.strength); }
+double most(const Ring &ring) { return 44 * ring.strength * ring.strength; }
+// The step a ring is at, below 0 while none of it is there.
+int stepOf(const Ring &ring, long tick) {
+    long step = tick - ring.late;
+    if (ring.every > 0) step = (step % ring.every + ring.every) % ring.every;
+    return step < 0 || front(ring, step) >= most(ring) ? -1 : static_cast<int>(step);
+}
 
 // The pixels of the three faces of a voxel, from the top corner of its top
 // face. A pixel is of the face its middle is in, so that voxels side by side
@@ -128,19 +149,28 @@ std::vector<Painter::Dot> Painter::raise(std::vector<Dot> &dots, int wide, int l
 
 // A model as the eye sees it: the nearest solid dot of each pixel, and the
 // nearest that is seen through, if that is nearer.
-Painter::Sprite Painter::draw(const Model &model, int frame, int turn, const Model *stain, int stainTurn, bool stands) const {
+Painter::Sprite Painter::draw(const Scene &scene, const Standing &one) const {
     constexpr int kSide = kCellVoxels;
+    const Placed &thing = *one.thing;
+    const Model &model = thing.model < 0 ? pane_ : scene.models[place(thing.model)];
+    const std::vector<Voxel> &own = model.voxels(one.frame);
+    // (Seen from below nothing is stained, and nothing stands out.)
+    const Model *stain = thing.stain < 0 || one.mirrored ? nullptr : &scene.models[place(thing.stain)];
+    const bool stands = thing.z > -kUnder && !one.mirrored;
     auto spot = [](int x, int y, int z) { return place((z * kSide + y) * kSide + x); };
     // 0 for nothing, else the colour's number; and the voxels turned. Over
     // the highest there is one layer of air, if there is room.
     int tall = 1;
-    for (const Voxel &voxel : model.voxels(frame)) tall = std::max(tall, std::min(voxel.z + 2, kMostHigh));
+    for (const Voxel &voxel : own) tall = std::max(tall, std::min(voxel.z + 2, kMostHigh));
+    // How high a layer of it is as it stands, or that as it is seen upside down.
+    auto height = [&](int z) { return one.mirrored ? tall - 1 - z : z; };
     std::vector<std::uint8_t> body(place(kSide * kSide * tall), 0);
     auto row = [](int y, int z) { return place(z * kSide + y); };
     Rows open(place(kSide * tall), ~0U);
     std::vector<Voxel> voxels;
-    for (const Voxel &whole : model.voxels(frame)) {
-        const Voxel voxel = turned(whole, turn);
+    for (const Voxel &whole : own) {
+        Voxel voxel = turned(whole, thing.turn);
+        voxel.z = static_cast<std::uint8_t>(height(voxel.z));
         body[spot(voxel.x, voxel.y, voxel.z)] = voxel.color;
         if (!through(model.paint(voxel.color).matter)) open[row(voxel.y, voxel.z)] &= ~(1U << voxel.x);
         if (model.holds(whole)) voxels.push_back(voxel);
@@ -151,13 +181,14 @@ Painter::Sprite Painter::draw(const Model &model, int frame, int turn, const Mod
     };
 
     Sprite sprite;
+    sprite.tall = tall;
     // What air reaches is outside; all else is solid, though a file holds
     // only the voxels that can be seen.
     const Rows air = aired(open);
     for (int i = 0; i < kFlat; i++) {
         const Voxel whole{static_cast<std::uint8_t>(i % kCellBlocks * kBlockVoxels), static_cast<std::uint8_t>(i / kCellBlocks * kBlockVoxels)};
         if (!model.holds(whole)) continue;
-        const Voxel voxel = turned(whole, turn);
+        const Voxel voxel = turned(whole, thing.turn);
         const int column = voxel.x / kBlockVoxels;
         const int line = voxel.y / kBlockVoxels;
         for (int z = 0; z < tall; z++) {
@@ -173,7 +204,7 @@ Painter::Sprite Painter::draw(const Model &model, int frame, int turn, const Mod
     std::vector<std::uint8_t> stained(body.size(), 0);
     if (stain != nullptr) {
         for (Voxel drop : stain->voxels(0)) {
-            drop = turned(drop, stainTurn);
+            drop = turned(drop, thing.stainTurn);
             for (int z = std::min(kSpill, tall - 1) - 1; z >= 0; z--) {
                 if (((~air[row(drop.y, z)] & air[row(drop.y, z + 1)]) >> drop.x & 1) == 0) continue;
                 stained[spot(drop.x, drop.y, z)] = drop.color;
@@ -207,7 +238,7 @@ Painter::Sprite Painter::draw(const Model &model, int frame, int turn, const Mod
                 if (dot.depth >= depth) continue;
                 dot = {static_cast<std::int16_t>(px + dx), static_cast<std::int16_t>(py + dy), depth, paint.r, paint.g, paint.b, paint.matter,
                        static_cast<std::uint8_t>(voxel.y / kBlockVoxels * kCellBlocks + voxel.x / kBlockVoxels),
-                       static_cast<std::int8_t>(voxel.z)};
+                       static_cast<std::int8_t>(height(voxel.z))};
             }
         }
     }
@@ -217,7 +248,7 @@ Painter::Sprite Painter::draw(const Model &model, int frame, int turn, const Mod
         if (nearest[0][i].depth != 0) sprite.dots.push_back(nearest[0][i]);
         if (nearest[1][i].depth > nearest[0][i].depth) {
             sprite.dots.push_back(nearest[1][i]);
-            sprite.clear |= nearest[1][i].matter == kGlass;
+            if (nearest[1][i].matter == kGlass) sprite.clear = std::max<int>(sprite.clear, nearest[1][i].high);
         }
     }
     std::inplace_merge(sprite.dots.begin(), sprite.dots.begin() + around, sprite.dots.end(), [](const Dot &one, const Dot &other) { return one.y < other.y; });
@@ -236,31 +267,26 @@ Painter::Sprite Painter::draw(const Model &model, int frame, int turn, const Mod
     return sprite;
 }
 
-// All that stands in the scene, and the panes that marks lie on, with their
-// sprites: those that are not there yet are drawn.
-std::vector<Painter::Standing> Painter::standing(const Scene &scene, const std::vector<Placed> &panes) {
-    std::vector<Standing> all;
+// Finds the sprites of all of these: those that are not there yet are drawn.
+void Painter::find(const Scene &scene, std::vector<Standing> &all) {
     std::vector<Standing> fresh;
-    auto add = [&](const Placed &thing, int frame) {
+    for (Standing &one : all) {
+        const Placed &thing = *one.thing;
         // (A model has at most kMostFrames, 2^12, and there are fewer than 2^22.
         // All that reaches down to the depth of the ground is ground.)
-        std::uint64_t key = static_cast<std::uint64_t>(thing.z > -kUnder) << 63 | static_cast<std::uint64_t>(thing.stain + 1) << 40 |
-                            static_cast<std::uint64_t>(thing.model + 1) << 18 | static_cast<std::uint64_t>(frame << 6 | thing.stainTurn << 3 | thing.turn);
+        std::uint64_t key = static_cast<std::uint64_t>(thing.z > -kUnder) << 63 | static_cast<std::uint64_t>(one.mirrored) << 62 |
+                            static_cast<std::uint64_t>(thing.stain + 1) << 40 | static_cast<std::uint64_t>(thing.model + 1) << 18 |
+                            static_cast<std::uint64_t>(one.frame << 6 | thing.stainTurn << 3 | thing.turn);
         auto [found, missing] = sprites_.try_emplace(key);
         found->second.shown = paints_;
-        all.push_back({&thing, frame, &found->second});
-        if (missing) fresh.push_back(all.back());
-    };
-    for (std::size_t i = 0; i < scene.things.size(); i++) add(scene.things[i], frames_[i]);
-    for (const Placed &pane : panes) add(pane, 0);
+        one.sprite = &found->second;
+        if (missing) fresh.push_back(one);
+    }
     crew_.share(static_cast<int>(fresh.size()), [&](int i) {
-        auto [thing, frame, sprite] = fresh[place(i)];
-        const Model &model = thing->model < 0 ? pane_ : scene.models[place(thing->model)];
-        const Model *stain = thing->stain < 0 ? nullptr : &scene.models[place(thing->stain)];
-        *sprite = draw(model, frame, thing->turn, stain, thing->stainTurn, thing->z > -kUnder);
-        sprite->shown = paints_;
+        const Standing &one = fresh[place(i)];
+        *one.sprite = draw(scene, one);
+        one.sprite->shown = paints_;
     });
-    return all;
 }
 
 std::pair<int, int> Painter::block(const Placed &thing) {
@@ -318,8 +344,8 @@ void Painter::shade(const Scene &scene, const std::vector<Standing> &all) {
     int high = bottom + 2 * kCellBlocks - top;
     std::size_t flat = static_cast<std::size_t>(wide) * high;
     std::vector<std::uint8_t> full(flat * kLayers, 0);
-    for (const auto &[placed, frame, body] : all) {
-        const Placed &thing = *placed;
+    for (const Standing &one : all) {
+        const Placed &thing = *one.thing;
         auto [column, row] = block(thing);
         column -= left;
         row -= top;
@@ -327,7 +353,7 @@ void Painter::shade(const Scene &scene, const std::vector<Standing> &all) {
         int lift = (thing.z + kUnder) / kBlockVoxels;
         for (int layer = std::max(0, -lift); layer < kLayers && layer + lift < kLayers; layer++) {
             std::uint8_t *to = full.data() + flat * place(layer + lift) + place(row * wide + column);
-            const std::uint8_t *from = body->solid.data() + layer * kFlat;
+            const std::uint8_t *from = one.sprite->solid.data() + layer * kFlat;
             for (int y = 0; y < kCellBlocks; y++, to += wide, from += kCellBlocks) {
                 for (int x = 0; x < kCellBlocks; x++) to[x] = static_cast<std::uint8_t>(std::min(64, to[x] + from[x]));
             }
@@ -397,9 +423,9 @@ void Painter::shade(const Scene &scene, const std::vector<Standing> &all) {
 // What the water lets through on the blocks of every cell that has some.
 void Painter::sink(const Scene &scene, const std::vector<Standing> &all) {
     waters_.clear();
-    for (const auto &[thing, frame, sprite] : all) {
-        if (!sprite->clear || thing->z > -kUnder) continue;
-        auto [water, missing] = waters_.try_emplace(block(*thing));
+    for (const Standing &one : all) {
+        if (one.sprite->clear < 0 || one.thing->z > -kUnder) continue;
+        auto [water, missing] = waters_.try_emplace(block(*one.thing));
         for (int spot = 0; missing && spot < kFlat; spot++) {
             std::uint32_t &keeps = water->second.keeps[place(spot)];
             keeps = 1;  // (So that it is never 0.)
@@ -503,35 +529,39 @@ std::uint32_t Painter::shown(const Dot &dot, const Shown &one) const {
     return 0xff000000U | static_cast<std::uint32_t>(r << 16 | g << 8 | b);
 }
 
-// Draws the lines of a thing, from one to before another, over what is there,
-// where they are nearer: on the patches of a row that are `stale`, which begins
-// at `canvas`.
-void Painter::blit(const Shown &one, int from, int to, const std::uint8_t *stale, std::size_t canvas) {
-    const Placed &thing = *one.thing;
+// Gives the dots of a thing on the lines from one to before another to `visit`,
+// each with its column, how many lines after the first it is and how near.
+template <typename Visit>
+void Painter::eachDot(const Shown &one, int from, int to, Visit visit) const {
     const Sprite &sprite = *one.sprite;
-    // (Two cells more, so that one beside its cell is still nearer than nothing.)
-    std::int32_t base = ((2 + thing.x + thing.y - farthest_) * kCellVoxels + thing.dx + thing.dy + thing.z + kUnder) * 4;
-    int fromX = around(firstX_, patchesWide_) * kPatch;
     for (int y = std::max(from, one.top + sprite.top); y < std::min(to, one.top + sprite.bottom + 1); y++) {
         const int *line = &sprite.lines[place(y - one.top - sprite.top)];
         for (int i = line[0]; i < line[1]; i++) {
             const Dot &dot = sprite.dots[place(i)];
-            int x = one.left + dot.x;
-            if (x < 0 || x >= wide_) continue;
-            x += x + fromX < wide_ ? fromX : fromX - wide_;
-            if (!stale[x / kPatch]) continue;
-            std::size_t at = canvas + place((y - from) * wide_ + x);
-            std::int32_t depth = base + dot.depth;
-            bool through = thing.look == Look::kFelt || (dot.matter & (kGlass | kCloud | kAround)) != 0;
-            std::int32_t &nearest = through ? veil_[at] : depth_[at];
-            // (Of two as near, the one placed later, so drawn before, lies over
-            // the other.)
-            if (depth <= nearest) continue;
-            nearest = depth;
-            (through ? film_ : pixels_)[at] = shown(dot, one);
-            if (through) keeps_[at] = isWater(dot, thing) ? one.water->keeps[dot.spot] : 0;
+            visit(dot, one.left + dot.x, y - from, one.near + dot.depth);
         }
     }
+}
+
+// Draws what is on a row over what is there, where it is nearer: on the patches
+// that are `stale`, of the canvas from `canvas` on.
+void Painter::blit(const Shown &one, int from, const std::uint8_t *stale, std::size_t canvas) {
+    const Placed &thing = *one.thing;
+    const int fromX = around(firstX_, patchesWide_) * kPatch;
+    eachDot(one, from, from + kPatch, [&](const Dot &dot, int x, int y, std::int32_t depth) {
+        if (x < 0 || x >= wide_) return;
+        x += x + fromX < wide_ ? fromX : fromX - wide_;
+        if (!stale[x / kPatch]) return;
+        std::size_t at = canvas + place(y * wide_ + x);
+        bool through = thing.look == Look::kFelt || (dot.matter & (kGlass | kCloud | kAround)) != 0;
+        std::int32_t &nearest = through ? veil_[at] : depth_[at];
+        // (Of two as near, the one placed later, so drawn before, lies over
+        // the other.)
+        if (depth <= nearest) return;
+        nearest = depth;
+        (through ? film_ : pixels_)[at] = shown(dot, one);
+        if (through) keeps_[at] = isWater(dot, thing) ? one.water->keeps[dot.spot] : 0;
+    });
 }
 
 std::vector<std::uint32_t> Picture::pixels() const {
@@ -593,6 +623,78 @@ void Painter::follow(int width, int height, int left, int top) {
     keeps_.assign(all, 0);
 }
 
+// The rings that run now.
+std::vector<Painter::Swell> Painter::swells(const Scene &scene) const {
+    std::vector<Swell> all;
+    for (std::size_t i = 0; i < scene.rings.size(); i++) {
+        const Ring &ring = scene.rings[i];
+        const int step = frames_[scene.things.size() + i];
+        if (step < 0) continue;
+        // It is the brightest where it runs toward the light.
+        auto light = [&](int dx, int dy) {
+            const Point at{static_cast<int>(std::lround(ring.x)) + dx, static_cast<int>(std::lround(ring.y)) + dy};
+            if (!scene.light.inside(at)) return 0.0F;
+            const auto &[red, green, blue] = scene.light.at(at);
+            return red + green + blue;
+        };
+        // As it goes on gaps come into it, and at last it is but dashes.
+        const double way = front(ring, step) / most(ring);
+        Swell one{(ring.x + 0.5) * kCellVoxels, (ring.y + 0.5) * kCellVoxels, front(ring, step), 4 + 8 * ring.strength,
+                  0.3 + 0.7 * ring.strength, light(1, 0) - light(-1, 0), light(0, 1) - light(0, -1),
+                  4 * static_cast<int>(std::ceil(7 * ring.strength)), way > 0.7 ? 2 : way > 0.4 ? 4 : 0, 0};
+        for (double part : {one.x, one.y, one.front, one.crest, one.toX, one.toY}) one.sum = mixed(one.sum, std::bit_cast<std::uint64_t>(part));
+        all.push_back(one);
+    }
+    return all;
+}
+
+// Whether a ring stirs water on a patch, so many from the first that shows.
+bool Painter::stirs(const Swell &swell, int column, int row) const {
+    const int wet = wet_[patch(column, row)];
+    if (wet == 0) return false;
+    // The patch's middle on the face of the lowest water, by x less y and by both
+    // together.
+    const double across = (firstX_ + column + 0.5) * kPatch / scale_ - (swell.x - swell.y);
+    const double down = 2 * ((firstY_ + row + 0.5) * kPatch / scale_ - 1) - (swell.x + swell.y);
+    const double away = std::sqrt((across * across + down * down) / 2);
+    // (Half a patch is so far at the most, and higher water is nearer to the eye.)
+    const double half = 26.0 / scale_ + (wet - 1) / 1.4;
+    return away - half <= swell.front && away + half >= swell.front - swell.stirs;
+}
+
+// The face of the water at a pixel, from the level's corner, that is so `near`.
+Painter::Wave Painter::wave(int x, int y, std::int32_t near, const std::vector<const Swell *> &swells) const {
+    // Which voxel of it that is: by its x, y and z together and by the pixel's
+    // middle, its x and y together are `both`, and its x less its y is `less`.
+    const int all = ((near - 1) >> 2) - (2 - farthest_) * kCellVoxels - kUnder;
+    const int both = rounds(2 * (y + (all + 1) * scale_) + 1, 3 * scale_);
+    int less = rounds(x, scale_);
+    less += (less ^ both) & 1;
+    const int atX = (both + less) / 2;
+    const int atY = (both - less) / 2;
+    Wave wave{kRipple[around(both >> 2, 16)], 2 * std::max(0, all - both + 2)};
+    const bool other = (both >> 1 & 1) != 0;
+    for (const Swell *swell : swells) {
+        const double dx = atX + 0.5 - swell->x;
+        const double dy = atY + 0.5 - swell->y;
+        const double behind = swell->front - std::sqrt(dx * dx + dy * dy);
+        if (behind < -1 || behind >= swell->stirs) continue;
+        wave.aside += other ? kStir : -kStir;
+        if (other || behind >= 1.5) continue;
+        const int part = static_cast<int>((std::atan2(dy, dx) / std::numbers::pi + 1) / 2 * swell->parts);
+        if (swell->gaps != 0 && part % swell->gaps == swell->gaps - 1) continue;
+        wave.crest = std::max(wave.crest, static_cast<int>(256 * swell->crest * (dx * swell->toX + dy * swell->toY > 0 ? 1 : 0.5)));
+    }
+    wave.aside = std::clamp(wave.aside, -kAside, kAside);
+    if (wave.crest > 0) {
+        const int column = rounds(atX, kBlockVoxels);
+        const int row = rounds(atY, kBlockVoxels);
+        auto shade = shades_.find({column - around(column, kCellBlocks), row - around(row, kCellBlocks)});
+        if (shade != shades_.end()) wave.light = shade->second.light[place(around(row, kCellBlocks) * kCellBlocks + around(column, kCellBlocks))];
+    }
+    return wave;
+}
+
 // The place on the canvas of a patch, so many from the first that shows.
 std::size_t Painter::patch(int column, int row) const { return place(around(firstY_ + row, patchesHigh_) * patchesWide_ + around(firstX_ + column, patchesWide_)); }
 
@@ -612,13 +714,14 @@ bool Painter::paint(const Scene &scene, int width, int height, int scale, long t
     set_ = scene.set;
     dark_ = scene.dark;
     std::vector<int> frames;
-    frames.reserve(scene.things.size());
+    frames.reserve(scene.things.size() + scene.rings.size());
     for (const Placed &thing : scene.things) {
         // A memory does not move.
         long at = thing.look == Look::kMemory ? 0 : thing.still >= 0 ? thing.still
                                                                      : tick - thing.late;
         frames.push_back(scene.models[static_cast<std::size_t>(thing.model)].frameAt(at));
     }
+    for (const Ring &ring : scene.rings) frames.push_back(stepOf(ring, tick));
     bool changed = anew || scene.changes != changes_;
     if (!changed && !moved && frames == frames_ && scene.marks == marks_) return false;
     frames_ = std::move(frames);
@@ -627,7 +730,10 @@ bool Painter::paint(const Scene &scene, int width, int height, int scale, long t
     // pane of glass, which shows over a chasm or where nothing is known.)
     std::vector<Placed> panes;
     for (const Mark &one : marks_) panes.push_back({-1, one.x, one.y, -kBlockVoxels, 0, 0, Look::kMemory});
-    const std::vector<Standing> all = standing(scene, panes);
+    std::vector<Standing> all;
+    for (std::size_t i = 0; i < scene.things.size(); i++) all.push_back({&scene.things[i], frames_[i]});
+    for (const Placed &pane : panes) all.push_back({&pane, 0});
+    find(scene, all);
     if (changed || moved) {
         shade(scene, all);
         sink(scene, all);
@@ -644,34 +750,83 @@ bool Painter::paint(const Scene &scene, int width, int height, int scale, long t
     for (int row = 0; row < patchesHigh_; row++) {
         for (int column = 0; column < patchesWide_; column++) sums[patch(column, row)] = paired(firstX_ + column, firstY_ + row);
     }
-    for (const auto &[placed, frame, sprite] : all) {
-        const Placed &thing = *placed;
-        const Sprite &body = *sprite;
-        // From the level's corner, and from the first patch that shows.
-        int fromX = (thing.x - thing.y) * half + (thing.dx - thing.dy) * scale;
-        int fromY = (thing.x + thing.y) * half / 2 + ((thing.dx + thing.dy) * scale >> 1) - thing.z * scale;
+    // (Where the middle of a thing is on the ground, from the level's corner; and
+    // the patches that a box of pixels is on, from the first that shows.)
+    auto spot = [&](const Placed &thing) {
+        return std::pair{(thing.x - thing.y) * half + (thing.dx - thing.dy) * scale, (thing.x + thing.y) * half / 2 + ((thing.dx + thing.dy) * scale >> 1)};
+    };
+    auto eachPatch = [&](int from, int to, int top, int bottom, auto visit) {
+        if (to < 0 || from >= wide_ || bottom < 0 || top >= high_) return;
+        for (int row = std::max(0, top) / kPatch; row <= std::min(high_ - 1, bottom) / kPatch; row++) {
+            for (int column = std::max(0, from) / kPatch; column <= std::min(wide_ - 1, to) / kPatch; column++) visit(patch(column, row));
+        }
+    };
+    wet_.assign(sums.size(), 0);
+    int under = 0;  // How far under water at the most is what it mirrors.
+    auto show = [&](const Standing &one) {
+        const Placed &thing = *one.thing;
+        const Sprite &body = *one.sprite;
+        if (body.dots.empty()) return;
+        auto [fromX, fromY] = spot(thing);
+        fromY -= one.foot() * scale;
         int x = fromX - firstX_ * kPatch;
         int y = fromY - firstY_ * kPatch;
-        if (body.dots.empty() || x + body.right < 0 || x + body.left >= wide_ || y + body.bottom < 0 || y + body.top >= high_) continue;
         const Color *mark = nullptr;
         for (const Mark &one : marks_) {
             if (one.x == thing.x && one.y == thing.y) mark = &one.color;
         }
         const Shade *shade = thing.look == Look::kLit ? &shades_.at(block(thing)) : nullptr;
         auto water = waters_.find(block(thing));
-        shown.push_back({&thing, &body, shade, water == waters_.end() ? nullptr : &water->second, mark, x, y});
-        std::uint64_t sum = mixed(mixed(0, paired(thing.model + 1, frame)), static_cast<std::uint32_t>(thing.turn * 4 + static_cast<int>(thing.look)));
+        // (Two cells more, so that one beside its cell is still nearer than nothing.)
+        std::int32_t near = ((2 + thing.x + thing.y - farthest_) * kCellVoxels + thing.dx + thing.dy + one.foot() + kUnder) * 4;
+        std::uint64_t sum = mixed(mixed(0, paired(thing.model + 1, one.frame)), static_cast<std::uint32_t>(thing.turn * 4 + static_cast<int>(thing.look)));
         sum = mixed(sum, paired(fromX, fromY));
-        sum = mixed(sum, static_cast<std::uint32_t>(thing.z));
+        sum = mixed(sum, paired(thing.z, one.mirrored ? 1 : 0));
         if (thing.stain >= 0) sum = mixed(sum, static_cast<std::uint64_t>(thing.stain) << 3 | static_cast<std::uint64_t>(thing.stainTurn));
         if (shade != nullptr) sum = mixed(sum, shade->sum);
         if (water != waters_.end()) sum = mixed(sum, water->second.sum);
         if (thing.tint) sum = mixed(sum, 1U << 25 | static_cast<std::uint32_t>(thing.tint->r << 16 | thing.tint->g << 8 | thing.tint->b));
         if (mark != nullptr) sum = mixed(sum, 1U << 24 | static_cast<std::uint32_t>(mark->r << 16 | mark->g << 8 | mark->b));
-        for (int row = std::max(0, y + body.top) / kPatch; row <= std::min(high_ - 1, y + body.bottom) / kPatch; row++) {
-            for (int column = std::max(0, x + body.left) / kPatch; column <= std::min(wide_ - 1, x + body.right) / kPatch; column++) {
-                std::uint64_t &at = sums[patch(column, row)];
-                at = mixed(at, sum);
+        if (one.mirrored) {
+            const int aside = kAside * scale;
+            eachPatch(x + body.left - aside, x + body.right + aside, y + body.top - under * scale, y + body.bottom, [&](std::size_t at) {
+                if (wet_[at] != 0) sums[at] = mixed(sums[at], sum);
+            });
+        } else {
+            const int deep = body.clear < 0 || thing.z > -kUnder ? -1 : 2 * std::max(0, body.clear + thing.z + 2);
+            under = std::max(under, deep);
+            eachPatch(x + body.left, x + body.right, y + body.top, y + body.bottom, [&](std::size_t at) {
+                sums[at] = mixed(sums[at], sum);
+                wet_[at] = static_cast<std::uint8_t>(std::max<int>(wet_[at], deep + 1));
+            });
+        }
+        shown.push_back({&thing, &body, shade, water == waters_.end() ? nullptr : &water->second, mark, x, y, near, one.mirrored});
+    };
+    for (const Standing &one : all) show(one);
+    // Whatever stands up out of the ground is seen in the water too, as far under
+    // it as it is high.
+    std::vector<Standing> images;
+    for (const Standing &one : all) {
+        const Placed &thing = *one.thing;
+        const int tall = thing.z + one.sprite->tall;
+        if (thing.look == Look::kFelt || thing.model < 0 || tall < 3) continue;
+        const auto [fromX, fromY] = spot(thing);
+        const int x = fromX - firstX_ * kPatch;
+        const int y = fromY - firstY_ * kPatch;
+        const int wide = half + kAside * scale;
+        bool wet = false;
+        eachPatch(x - wide, x + wide, y - under * scale, y + half + tall * scale, [&](std::size_t at) { wet = wet || wet_[at] != 0; });
+        if (wet) images.push_back({&thing, one.frame, true});
+    }
+    find(scene, images);
+    for (const Standing &one : images) show(one);
+    // And rings run over it.
+    swells_ = swells(scene);
+    for (int row = 0; row < patchesHigh_ && !swells_.empty(); row++) {
+        for (int column = 0; column < patchesWide_; column++) {
+            const std::size_t at = patch(column, row);
+            for (const Swell &swell : swells_) {
+                if (stirs(swell, column, row)) sums[at] = mixed(sums[at], swell.sum);
             }
         }
     }
@@ -687,46 +842,98 @@ bool Painter::paint(const Scene &scene, int width, int height, int scale, long t
 // Paints those patches of a row, so many from the first that shows, that are to
 // show something else.
 void Painter::paintRow(int row, const std::vector<Shown> &shown) {
-    std::size_t first = place(around(firstY_ + row, patchesHigh_) * patchesWide_);
+    const std::size_t first = place(around(firstY_ + row, patchesHigh_) * patchesWide_);
     const std::uint8_t *stale = &stale_[first];
-    std::size_t canvas = first * kPatch * kPatch;
-    // The lines of its stale patches, each given to `visit`.
+    if (std::none_of(stale, stale + patchesWide_, [](std::uint8_t one) { return one != 0; })) return;
+    const std::size_t canvas = first * kPatch * kPatch;
+    // The lines of its stale patches, each given to `visit`: where on the canvas it
+    // is, of which patch and which line of the row.
     auto eachLine = [&](auto visit) {
-        for (std::size_t column = 0; column < place(patchesWide_); column++) {
-            for (std::size_t y = 0; stale[column] != 0 && y < place(kPatch); y++) visit(static_cast<std::ptrdiff_t>(canvas + y * place(wide_) + column * kPatch));
+        for (int column = 0; column < patchesWide_; column++) {
+            const std::size_t at = patch(column, row);
+            for (int line = 0; stale_[at] != 0 && line < kPatch; line++) visit(canvas + place(line * wide_) + (at - first) * kPatch, column, line);
         }
     };
-    if (std::none_of(stale, stale + patchesWide_, [](std::uint8_t one) { return one != 0; })) return;
-    eachLine([&](std::ptrdiff_t at) {
-        std::fill_n(pixels_.begin() + at, kPatch, 0);
-        std::fill_n(depth_.begin() + at, kPatch, 0);
-        std::fill_n(veil_.begin() + at, kPatch, 0);
+    // What would be seen in it, were it all water, and as far under it as it needs:
+    // of the columns that wet patches need, which is a little more than their own.
+    const int aside = kAside * scale_;
+    const int wide = wide_ + 2 * aside;
+    int lines = 0;
+    std::vector<std::uint8_t> needed(place(wide), 0);
+    for (int column = 0; column < patchesWide_; column++) {
+        const std::size_t at = patch(column, row);
+        if (stale_[at] == 0 || wet_[at] == 0) continue;
+        std::fill_n(needed.begin() + column * kPatch, kPatch + 2 * aside, 1);
+        lines = std::max(lines, kPatch + (wet_[at] - 1) * scale_);
+    }
+    std::vector<Image> images(place(wide * lines));
+    eachLine([&](std::size_t at, int, int) {
+        const auto from = static_cast<std::ptrdiff_t>(at);
+        std::fill_n(pixels_.begin() + from, kPatch, 0);
+        std::fill_n(depth_.begin() + from, kPatch, 0);
+        std::fill_n(veil_.begin() + from, kPatch, 0);
     });
     // From the last to the first, which is mostly from near to far: a dot
     // behind another then costs no more than a look at it.
-    for (std::size_t i = shown.size(); i-- > 0;) blit(shown[i], row * kPatch, (row + 1) * kPatch, stale, canvas);
-    eachLine([&](std::ptrdiff_t at) { veil(static_cast<std::size_t>(at), kPatch); });
+    for (std::size_t i = shown.size(); i-- > 0;) {
+        const Shown &one = shown[i];
+        if (!one.mirrored) {
+            blit(one, row * kPatch, stale, canvas);
+        } else if (lines > 0) {
+            eachDot(one, row * kPatch, row * kPatch + lines, [&](const Dot &dot, int x, int y, std::int32_t depth) {
+                // (Nothing is that is under all water.)
+                if (x < -aside || x >= wide_ + aside || !needed[place(x + aside)] || through(dot.matter) || dot.high + one.thing->z < -1) return;
+                Image &image = images[place(y * wide + x + aside)];
+                if (depth > image.near) image = {depth, this->shown(dot, one)};
+            });
+        }
+    }
+    std::vector<const Swell *> near;
+    eachLine([&](std::size_t at, int column, int line) {
+        if (line == 0) {
+            near.clear();
+            for (const Swell &swell : swells_) {
+                if (stirs(swell, column, row)) near.push_back(&swell);
+            }
+        }
+        veil(at, (firstX_ + column) * kPatch, (firstY_ + row) * kPatch + line, images, line * wide + column * kPatch + aside, wide, near);
+    });
 }
 
-// Lays what is seen through over what is behind it.
-void Painter::veil(std::size_t at, std::size_t wide) {
-    for (std::size_t i = at; i < at + wide; i++) {
-        if (veil_[i] <= depth_[i]) continue;
-        std::uint32_t behind = pixels_[i];
-        std::uint32_t over = film_[i];
-        std::uint32_t both = 0xff000000U;
+// Lays what is seen through over what is behind it, on a line of a patch: `x` and
+// `y` are its first pixel, from the level's corner, `images` what water would
+// mirror, from `first` on there and in lines so `wide`, and `swells` the rings
+// that are near.
+void Painter::veil(std::size_t at, int x, int y, const std::vector<Image> &images, int first, int wide, const std::vector<const Swell *> &swells) {
+    for (int i = 0; i < kPatch; i++, at++) {
+        if (veil_[at] <= depth_[at]) continue;
+        const std::uint32_t behind = pixels_[at];
+        const std::uint32_t over = film_[at];
+        const std::uint32_t keeps = keeps_[at];
         // Of water the more shows the deeper it is, and the more of its colour
         // what is behind it takes. (One voxel straight down is three on the way
         // from the eye.)
-        std::uint32_t deep = static_cast<std::uint32_t>(veil_[i] - depth_[i]) / 12;
-        std::uint32_t share = keeps_[i] == 0 ? kVeil : 256 * (deep + 5) / (deep + 11);
+        const std::uint32_t deep = static_cast<std::uint32_t>(veil_[at] - depth_[at]) / 12;
+        const std::uint32_t share = keeps == 0 ? kVeil : 256 * (deep + 5) / (deep + 11);
+        // And its face mirrors what stands about, but what would be before it.
+        Wave wave;
+        Image image;
+        if (keeps != 0 && ((veil_[at] - 1) & 3) == 0) {
+            wave = this->wave(x + i, y, veil_[at], swells);
+            image = images[place(first + (wave.under * wide + wave.aside) * scale_ + i)];
+            if (image.near + 4 * wave.under >= veil_[at]) image = {};
+        }
+        std::uint32_t both = 0xff000000U;
         for (int c = 0, shift = 16; c < 3; c++, shift -= 8) {
             std::uint32_t a = (behind >> shift) & 0xff;
-            if (keeps_[i] != 0) a = a * (256 * 256 - share * (256 - kept(keeps_[i], c))) >> 16;
-            std::uint32_t b = (over >> shift) & 0xff;
-            both |= ((a * (256 - share) + b * share) >> 8) << shift;
+            const std::uint32_t b = (over >> shift) & 0xff;
+            if (keeps != 0) a = a * (256 * 256 - share * (256 - kept(keeps, c))) >> 16;
+            a = (a * (256 - share) + b * share) >> 8;
+            if (image.near != 0) a = (a * (256 - kMirror) + ((image.color >> shift) & 0xff) * kMirror) >> 8;
+            if (wave.crest > 0) a = std::min(255U, a + (static_cast<std::uint32_t>(wave.crest) * (a * 6 + wave.light[place(c)] * 4U) >> 11));
+            both |= a << shift;
         }
-        pixels_[i] = both;
+        pixels_[at] = both;
     }
 }
 

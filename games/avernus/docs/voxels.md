@@ -54,6 +54,19 @@ All of these are only to be seen: the game knows of none, so the tile view and t
 What lies on a cell is kept, and worked out again only when something near it has changed.
 `beside_test.nox` draws a piece of a level for each and asks what lies there, and whether it is what it would be anew.
 
+## What stirs the water
+
+Water mirrors what stands about it, which the engine does by itself.
+Whatever touches it makes one and the same ring there, as strong as `rings` in `TILES` says:
+
+- whoever comes into it on foot or swimming, unless they float, when their step is done;
+- an item that falls into it, when it is there;
+- a drop from the roof, over and over on one cell (`drop`);
+- a splash, the strongest, which throws up a crown of water too.
+
+Of those that begin on a cell at once only the strongest runs.
+`outputs/passing.nox` keeps them, and nobody makes one where the hero does not see.
+
 ## No pattern shows
 
 A level is thousands of cells of a few models, and the eye finds at once what comes back.
