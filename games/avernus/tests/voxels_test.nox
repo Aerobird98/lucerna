@@ -74,6 +74,23 @@ fun testEveryTileHasAModel() {
   every("wall that crumbles in the", architect.STYLES->keys(), fun(style) { around(fun(x, y) { forms.edge("wall", false, x % 4, x, y, style); }); });
 }
 
+// What bars the way casts a shade, if it is no wall and does not bend in a gust:
+// not the ground, nor what is built, grows or hangs. Cut low for someone or
+// shoved aside it casts one as it did.
+fun testWhatBarsTheWayCastsAShade() {
+  for tile, kind in level.TILES {
+    var its = forms.about(kind.key);
+    if level.blocked(tile) and not (level.solid(tile) or its.ground or its.grows) { assert(its.casts, "%(kind.key) casts no shade"); }
+  }
+  for key in (for tile, kind in level.TILES { kind.key }) .. level.DECOR->keys() {
+    var its = forms.about(key);
+    if its.casts { assert(not (its.ground or its.built or its.grows or its.hangs), "%(key) casts a shade"); }
+    for other in [its.low, its.shoved] {
+      if other != nil { assert((forms.about(other).casts or false) == (its.casts or false), "%(other) casts none as %(key) does"); }
+    }
+  }
+}
+
 // No tile lies like one at its side, and at no distance does one come back
 // twice as often as by chance: the eye finds either at once. Told of each is in
 // how many looks it lies.

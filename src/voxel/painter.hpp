@@ -3,7 +3,7 @@
 //
 // A model seen from one side, turned one way, is always the same dots: they
 // are worked out once and kept while they show (the Flyweight pattern), each knowing its
-// depth and its block of voxels, which the light falls on. And only the
+// depth and its voxel, which the light falls on. And only the
 // patches of the picture that show something else than before are painted: they
 // lie fast on the level, so that when the eye moves only its edge is painted.
 #pragma once
@@ -16,6 +16,7 @@
 #include <vector>
 
 #include "../core/crew.hpp"
+#include "rays.hpp"
 #include "scene.hpp"
 
 namespace lucerna {
@@ -57,10 +58,12 @@ class Painter {
     // It is painted by patches, so many pixels wide and high.
     static constexpr int kPatch = 32;
 
-    // What a dot of what stands on the ground may be too, as more bits of its
-    // matter: on an upper edge, which is lit, or in the shade around it.
+    // What a dot may be too, as more bits of its matter: of what stands on the
+    // ground on an upper edge, which is lit, or in the shade around it; and of
+    // anything solid on the rim of its top, where light glints.
     static constexpr std::uint8_t kEdge = 8;
     static constexpr std::uint8_t kAround = 16;
+    static constexpr std::uint8_t kRim = 32;
 
     // A pixel of a model seen from the eye.
     struct Dot {
@@ -68,12 +71,21 @@ class Painter {
         std::uint16_t depth;  // How near it is, and which face it is of.
         std::uint8_t r, g, b;
         std::uint8_t matter;
-        std::uint8_t spot;  // Its block on the ground, and
-        std::int8_t high;   // how many voxels high, from the model's foot.
+        std::uint16_t facet;  // Which of the sprite's it is of.
+    };
+    // A voxel of a model that shows.
+    struct Facet {
+        std::uint8_t x, y;   // Where it is in its cell,
+        std::int8_t high;    // how many voxels high, from the model's foot,
+        std::uint8_t faces;  // and which of its three do, a bit for each.
+        int spot() const { return y / kBlockVoxels * kCellBlocks + x / kBlockVoxels; }
     };
     struct Sprite {
         std::vector<Dot> dots;   // Line by line, and
         std::vector<int> lines;  // where in them each line begins, from `top` on, and the last one ends.
+        std::vector<Facet> facets;
+        Body body;  // What of it stops light, if it casts a shade.
+        std::uint64_t key = 0;
         // How many voxels of each block are solid.
         std::array<std::uint8_t, kLayers * kFlat> solid{};
         int clear = -1;  // How high the highest glass of it is, below 0 if there is none.
@@ -82,13 +94,39 @@ class Painter {
         int left = 0, top = 0, right = 0, bottom = 0;
         std::uint64_t shown = 0;  // By which painting it last was.
     };
+    // How much of something there is on each block of a cell for each of the three
+    // faces of a voxel, and for one on a rim, 256 for all of it.
+    using Falls = std::array<std::array<std::uint16_t, kFlat>, 4>;
+    // A lamp that is near what is lit, and 1 for every cell it gets to.
+    struct Lit {
+        const Lamp *lamp;
+        Field cells;
+    };
+    // How much of the light there comes from a lamp.
+    struct Beam {
+        const Lamp *lamp;
+        Falls falls{};
+    };
     // What the light does to the blocks that something stands on, as many as
     // are in a cell.
     struct Shade {
         std::array<std::array<std::uint16_t, 3>, kFlat> light{};  // 256 for a colour as it is.
         std::array<std::uint8_t, kLayers * kFlat> open{};         // 255 where nothing stands about.
         std::array<std::uint16_t, kFlat> past{};                  // How much of the ground is as it is remembered, 256 for all of it.
+        Falls falls{};                                            // How much of the light gets to a face,
+        std::vector<Beam> beams;                                  // and what of that comes from each lamp.
         std::uint64_t sum = 0;                                    // Of all of it: another for another light.
+    };
+    // Which facets of a thing a lamp does not get to, as others stand before them:
+    // as long as they and all else about it are the same, so is that.
+    struct Dark {
+        std::vector<bool> facets;
+        std::uint64_t shown = 0;  // By which painting it last was.
+    };
+    struct Cast {
+        const Beam *beam;
+        const std::vector<bool> *facets;
+        std::uint64_t sum;
     };
 
     // And what water does: how much of each colour it keeps there.
@@ -104,13 +142,22 @@ class Painter {
         int frame;
         bool mirrored = false;
         Sprite *sprite = nullptr;
+        std::vector<Cast> casts{};  // What others take from it of the light.
         // How high above the ground its foot is: upside down as far under the face of
         // the lowest water, a voxel under the ground, as its head is above that.
         int foot() const { return mirrored ? -2 - thing->z - sprite->tall : thing->z; }
+        // Where its cell begins, in voxels.
+        Place place() const;
+    };
+    // Who stands before a thing, and where on that its shade can be.
+    struct Before {
+        const Standing *one;
+        Box part;
     };
     struct Shown {
         const Placed *thing;
         const Sprite *sprite;
+        const std::vector<Cast> *casts;
         const Shade *shade;
         const Water *water;
         const Color *mark;
@@ -150,6 +197,10 @@ class Painter {
     Sprite draw(const Scene &scene, const Standing &one) const;
     std::vector<Dot> raise(std::vector<Dot> &dots, int wide, int left, int above) const;
     void shade(const Scene &scene, const std::vector<Standing> &all);
+    static void shine(const std::vector<Lit> &lamps, const std::pair<int, int> &first, Shade &shade);
+    void cast(const Scene &scene, std::vector<Standing> &all);
+    static std::vector<bool> behind(const Standing &one, const Lamp &lamp, const std::vector<Before> &before);
+    int falls(const Dot &dot, const Facet &facet, const Shown &one) const;
     void sink(const Scene &scene, const std::vector<Standing> &all);
     void follow(int width, int height, int left, int top);
     std::size_t patch(int column, int row) const;
@@ -185,6 +236,7 @@ class Painter {
     // The light on all that shows in it, by where that stands.
     std::map<std::pair<int, int>, Shade> shades_;
     std::map<std::pair<int, int>, Water> waters_;  // And the water, by where that is.
+    std::unordered_map<std::uint64_t, Dark> darks_;
     int farthest_ = 0;  // The least x and y together of any thing: the one farthest from the eye.
 
     // What each patch shows, as one sum, once they are painted: it is painted

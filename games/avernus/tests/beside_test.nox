@@ -410,6 +410,17 @@ fun testAWebHangsInACorner() {
   assert(goes(place, 3, 1, "tiles/web-one1") == "3" and goes(place, 1, 3, "tiles/web-one1") == "2" and turn(place, 3, 3, "tiles/web") != nil);
 }
 
+// A wall stops the light of a lamp, and so does what is not known. (What the
+// world knows of its walls is as it was.)
+fun testNoLightComesOutOfTheUnknown() {
+  var place = drawn(["#.~ ", " .\"#"]);
+  for cell in [[0, 0], [3, 1]] { place->layer("solid")->set(cell[0], cell[1], 1); }
+  var stops = beside.stops(place);
+  var all = for i in range(8) { stops->get(i % 4, i \ 4) };
+  assert(all->join("") == "10011001", "it stops at %(all)");
+  assert(place->layer("solid")->get(3, 0) == 0, "what is not known has become a wall");
+}
+
 // What is built is built in the style of its part of the level; what stands or
 // hangs in a wall is the same in all, turned as that is.
 fun testEveryPartIsBuiltInItsStyle() {

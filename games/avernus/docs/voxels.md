@@ -54,6 +54,13 @@ All of these are only to be seen: the game knows of none, so the tile view and t
 What lies on a cell is kept, and worked out again only when something near it has changed.
 `beside_test.nox` draws a piece of a level for each and asks what lies there, and whether it is what it would be anew.
 
+## What stands in the light
+
+The lamps are those of the game: torches, fires, the hero's own.
+What is not known lets no light through.
+Furniture, rocks, rubble, mushrooms, figures and items cast a shade (`casts`).
+The ground, walls and plants do not.
+
 ## What stirs the water
 
 Water mirrors what stands about it, which the engine does by itself.

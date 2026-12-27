@@ -1,6 +1,7 @@
 // What can be seen from a cell, and how light falls.
 #pragma once
 
+#include <algorithm>
 #include <vector>
 
 #include "cells.hpp"
@@ -27,6 +28,11 @@ struct Light {
     Point at;
     double radius = 0;
     Color color;
+
+    // How strong it is so many cells from there: it fades with the square of the
+    // distance, so that the middle of its circle is bright and its edge still lit a
+    // little, and is nothing a cell beyond that.
+    double strength(double far) const { return std::max(0.0, 1 - (far / (radius + 1)) * (far / (radius + 1))); }
 };
 // How much light falls on every cell, in each colour: the lights added up
 // on top of [ambient]. 1 is a colour at full, as a white light gives in

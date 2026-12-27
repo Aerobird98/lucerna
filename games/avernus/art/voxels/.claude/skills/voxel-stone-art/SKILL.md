@@ -77,8 +77,10 @@ What is told within two voxels of its plane looks flat, however well it is paint
 - What glows is seen in the deepest hollow: water, or a flame.
 - One sees it from above, so an arch hides what stands further back than its ring is thick.
   A barred one is a pale ring, a dimmer one a voxel behind it, and slim dark bars right behind that.
-- The engine tells light and shade by blocks of four voxels.
+- The engine dims a corner by blocks of four voxels.
   A cornice stands out by one, or the wall under it is dark, and a groove 3 or 7 deep is black.
+- It lights every voxel by itself: a side that looks away from a lamp is dark, and an edge glints toward it.
+  So relief shows even where all stone is of one tone.
 - Parts stand out by 6 to 8 voxels, and hollows go in by 12 to 20.
 - A roof or an arch may rise over a wall's top, and hides no more than its far edge does.
 - An overlay adds to a wall and cannot dig, so what is deep needs a wall of its own (`bays.laid`).

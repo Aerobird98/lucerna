@@ -75,6 +75,15 @@ fails(fun() { voxel.layer(cube, 0, "x"); });
 fails(fun() { voxel.put(cube, 0, 0, 0, 0, "bright"); });
 fails(fun() { voxel.put(cube, 1 / 0, 0); });
 fails(fun() { voxel.light([red = 1]); });
+// The lamps that is of, as rl.light takes them, and what casts a shade in it.
+assert(voxel.model("cube.vox", true) == cube);
+voxel.lamps(rl.field(4, 4), [[1, 2, 5, "#ffcc88"], [3, 3, 2.5, 0xffffff]]);
+voxel.lamps(rl.field(4, 4), []);
+fails(fun() { voxel.lamps([], []); });
+for wrong in [7, [7], [[1, 2, 5]], [[1, 2, 5, "blue"]], [["1", 2, 5, "#fff"]]] {
+  fails(fun() { voxel.lamps(rl.field(4, 4), wrong); });
+  fails(fun() { rl.light(rl.field(4, 4), wrong); });
+}
 // Water of a colour for each kind, which may run on into the next.
 var kinds = rl.field(4, 4, 1);
 voxel.water(kinds, [(1) = "#ff8000"]);

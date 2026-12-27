@@ -67,17 +67,17 @@ The eye finds at once what comes back, so `TILES` says how a tile varies by its 
 
 ## Things
 
-- A thing stands in the middle of its tile and leaves the groove free.
+- A thing stands in the middle of its tile, leaves the groove free and casts a shade from its foot (`casts`).
 - Wood is built as a joiner builds it: a frame a voxel proud, panels that lie back, straps of iron over them.
 - The part that names the thing is too big, as a chest's lid and lock are.
 - A door is hung by one builder (`doors.hung`), and each style gives it a face: oak and iron, a slab, logs, boards.
   Outline and stuff tell its style, never a colour alone.
 - A light is one fire in a holder of its style (`lamps.py`), as large and as high in all.
-- A change of state is the same model with one part moved, as the lid of an open chest.
+- A change of state is the same model with one part moved, as a chest's lid.
 - Nothing is drawn as its icon, such as crossed bones.
 - On a thing, age is what its material does: iron bleeds rust onto wood, wax runs from a candle.
 - A statue is one of the game's own creatures in a frame it really has (`statue`): a pose made for it looks wrong beside them.
-- What fell is what it was, such as a drum of a pillar, and low enough to walk over.
+- What fell is what it was, as a pillar's drum, and low enough to walk over.
 - A trap is a plate of the floor's stone with slots, and what it holds leaks from them in its own form.
 
 ## Plants

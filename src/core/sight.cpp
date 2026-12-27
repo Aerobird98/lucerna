@@ -131,9 +131,6 @@ Lighting lighting(const Field &opaque, const std::vector<Light> &lights, Color a
         if (light.radius <= 0) continue;
         int reach = static_cast<int>(std::ceil(light.radius));
         Field lit = fieldOfView(opaque, light.at, reach);
-        // Fades with the square of the distance, so that the middle of
-        // the circle is bright and its edge still lit a little.
-        double edge = light.radius + 1;
         for (int y = std::max(0, light.at.y - reach); y <= std::min(height - 1, light.at.y + reach); y++) {
             for (int x = std::max(0, light.at.x - reach); x <= std::min(width - 1, light.at.x + reach); x++) {
                 if (lit.at(x, y) == 0) continue;
@@ -141,7 +138,7 @@ Lighting lighting(const Field &opaque, const std::vector<Light> &lights, Color a
                 double dy = y - light.at.y;
                 double d = std::sqrt(dx * dx + dy * dy);
                 if (d > light.radius) continue;
-                double strength = 1 - (d / edge) * (d / edge);
+                double strength = light.strength(d);
                 out.red.at(x, y) += strength * light.color.r / 255.0;
                 out.green.at(x, y) += strength * light.color.g / 255.0;
                 out.blue.at(x, y) += strength * light.color.b / 255.0;

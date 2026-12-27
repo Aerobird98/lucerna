@@ -91,7 +91,8 @@ fun smell(game) {
   }
 }
 
-// The light on the level now: its own, and that of whoever carries one.
+// The light on the level now: its own, and that of whoever carries one; and the
+// `lamps` it is of.
 fun lighting(game) {
   // A dark room swallows most of the light of whoever stands in it;
   // what lies on the floor and shines (a torch) does so anywhere.
@@ -105,7 +106,9 @@ fun lighting(game) {
   for item in game.items {
     if item.kind.light != nil { sources->push([item.x, item.y, item.kind.light, lights.ITEMS[item.key]]); }
   }
-  return rl.light(map.opaque, sources, lights.AMBIENT);
+  var light = rl.light(map.opaque, sources, lights.AMBIENT);
+  light.lamps = sources;
+  return light;
 }
 
 // A game with no hero is seen through all its creatures at once: in

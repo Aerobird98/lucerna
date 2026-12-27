@@ -12,7 +12,8 @@ var rat = voxel.model("voxels/rat.vox");
 
 // When the level has changed:
 voxel.clear();
-voxel.light(light, "#7e8ab0");
+voxel.light(rl.light(opaque, lamps), "#7e8ab0");
+voxel.lamps(opaque, lamps);
 voxel.put(wall, 3, 4);
 voxel.put(rat, 5, 4, 0, 1);
 
@@ -24,7 +25,7 @@ voxel.show(20, 0, 60, 34, hero.x, hero.y, 8);
 
 | Function | What it does |
 | --- | --- |
-| `voxel.model(file)` | The number of a model, read from the game's files the first time. |
+| `voxel.model(file, casts?)` | The number of a model, read from the game's files the first time. Lamps cast the shade of one that `casts`. |
 | `voxel.part(model, corners)` | The number of a model that is some quarters of another: those at these corners, from `0` toward x and y on to `3`. |
 | `voxel.fitted(model, other, turn?)` | The number of a model that is only what of a model lies where another, turned as `put` says, has a voxel at rest. |
 | `voxel.layer(model, z, turn?)` | Where a model, turned as `put` says, has a voxel so high at rest, each as `[x, y]`. |
@@ -34,6 +35,7 @@ voxel.show(20, 0, 60, 34, hero.x, hero.y, 8);
 | `voxel.put(model, x, y, z?, turn?, look?, late?, still?)` | Stands a model on a cell of the level, its foot `z` voxels above the ground, turned by `turn` quarters from x to y. |
 | `voxel.stain(model, x, y, turn?)` | The colours of a flat model lie on what was put on the cell so far: on what is highest there, seen from above. |
 | `voxel.light(light, dark?)` | The light on the cells, as [`rl.light`](rl.md) gives it, and the colour `dark` everything has where none falls. |
+| `voxel.lamps(opaque, lights)` | The lamps that light is of, and what stops them, as `rl.light` takes both: things have bright and dark sides, rims and shades. |
 | `voxel.water(kinds, colours, reach?)` | The colour that the water on each cell lets through: that which the map `colours` has for its number in a field. |
 | `voxel.rings(rings)` | These rings run out on the water, in place of those that did: each is `[x, y, strength, late?, every?]`. |
 | `voxel.show(left, top, width, height, x, y, wide)` | Shows the picture in this part of the grid, with the cell `x`, `y` in its middle (or a voxel beside it, by a fraction). |
@@ -57,25 +59,45 @@ A model shows in one of these looks:
 - `"struck"`: blazing pale in any light, for the moment something hits it.
 - A colour, `"#rrggbb"`: lit, and tinted in it, each part as bright as it is.
 
-Where much stands about, less light comes down: a corner is darker than the middle of a room.
-The engine sees to that, so no shade is painted into a model.
-What stands beside its cell is in the light and shade of where it is.
-
 What stands on the ground stands out from it: its upper edges are lit, and a thin film of shade is around it.
 What is put at a `z` of -12, as deep as a cell reaches, is the ground itself and does not.
 Toward a cell whose ground is only a memory that of a lit one goes over into its own, so sight ends softly.
 Deeper than that is what lies far below, as the rock of a chasm does: it takes no mark.
 
+## How light falls
+
+Light falls in three grains, one over the other, and no shade is painted into a model:
+
+- a cell has its brightness and hue, which go over softly into those of the next (`voxel.light`);
+- a block of 4 voxels gets the less, the more stands about, so a corner is darker than the middle of a room;
+- a voxel is in the light of a lamp or in the shade of what `casts`, always as a whole (`voxel.lamps`).
+
+So a shade has hard edges, and begins at the foot of what casts it.
+In the light of two lamps that of each is half as deep, and none is black.
+The sides that look away from a lamp are darker too, and the rim of a voxel's top glints in its light.
+
+A lamp hangs 48 voxels over the middle of its cell, or before a wall that is open at one side.
+Whoever is right under it is lit from all about, and casts no shade in its light.
+Nor does anyone cast one on what is on the same cell.
+Light comes into the ground from right above, so water and pits have no dark sides.
+What stands beside its cell is in the light and shade of where it is.
+
+## Water
+
 Glass in the ground is water.
 What lies in it shows the less the deeper it is, and the more of it in the colour that the water lets through.
 With a `reach` a cell has that of all cells so near, so one kind of water runs into the next.
+
 It mirrors whatever stands about and is more than a voxel high, but for what is only `"felt"`.
 Its face is a voxel under the ground or higher, and a pool that lies higher mirrors from its own.
+In the image nothing casts a shade on another.
 
 A ring runs out from the middle of a cell, or from beside it by a fraction.
 The image in the water falls into rows as it passes, and pale dashes show where it is.
 Its `strength`, 1 at the most, tells how far it runs, how fast and how bright.
 It begins at the tick `late`, and with `every` again after so many ticks.
+
+## What moves, and the eye
 
 `late` is by how many ticks a model moves after the others, so that they do not all move as one.
 `still` holds it at one tick of its round instead: whoever shows a step or a blow by its own clock says which.

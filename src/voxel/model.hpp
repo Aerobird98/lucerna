@@ -71,6 +71,9 @@ class Model {
     // A pane of dark glass over all of a cell, a voxel high.
     static Model pane();
 
+    // Whether it stands in the light: a lamp casts its shade.
+    bool casts = false;
+
     // Only what of it is at these places.
     Model part(const Rows &places) const;
     // Where it has a voxel at rest, turned by so many quarters.

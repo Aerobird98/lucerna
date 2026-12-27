@@ -2136,6 +2136,253 @@ static void testRings() {
     }
 }
 
+// A lamp lights the sides that look to it, glints on edges, and casts the shade of
+// what stands in its light, voxel by voxel from its foot on.
+static void testLamps() {
+    Pool pool;
+    Field open{9, 9};
+    pool.scene.opaque = open;
+    auto lamps = [&](const std::vector<Point> &at, double radius = 7) {
+        pool.scene.lamps.clear();
+        for (const Point one : at) pool.scene.lamps.push_back(hung(pool.scene.opaque, {one, radius, {255, 255, 255}}));
+    };
+    // The picture where a model casts its shade, and where it does not.
+    auto both = [&](int model, const std::vector<int> &layers, const std::vector<Placed> &things) {
+        pool.scene.models[static_cast<std::size_t>(model)].casts = false;
+        const Pool::Pixels lit = pool.shows(layers, things);
+        pool.scene.models[static_cast<std::size_t>(model)].casts = true;
+        return std::pair{lit, pool.shows(layers, things)};
+    };
+    // On every voxel of the ground, so high, there is shade just where a post, 4 voxels
+    // wide and 24 high, is before the lamp: all of it, or nothing.
+    const std::vector<int> floor{Pool::kFloor};
+    auto shaded = [&](const std::vector<int> &layers, int high, const Placed &post, Point lamp) {
+        lamps({lamp});
+        const auto [lit, dark] = both(Pool::kPost, layers, {post});
+        const Body body{Rows(static_cast<std::size_t>(kCellVoxels * 24), 15U << 14), {14, 14, 0}, {18, 18, 24}};
+        const int fromX = (post.x - post.y) * 64;
+        const int fromY = (post.x + post.y - 8) * 32 - 2 * post.z;
+        int many = 0;
+        for (int i = 0; i < 2 * Pool::kMiddle * Pool::kWide; i++) {
+            const Point at{i % Pool::kWide - Pool::kWide / 2, i / Pool::kWide - Pool::kMiddle};
+            // (But where the post itself is seen.)
+            if (std::abs(at.x - fromX) < 9 && at.y > fromY - 54 && at.y < fromY + 9) continue;
+            // (The top of a voxel is two pixels wide and high.)
+            const int across = (at.x + 1) >> 1;
+            const int down = at.y + 2 * high;
+            const int along = 288 + down - ((down ^ across) & 1);
+            const Place from{(along + across) / 2 + 0.5 - 32 * post.x, (along - across) / 2 + 0.5 - 32 * post.y, 0.25 - post.z};
+            const bool behind = stops(body, from, {32.0 * (lamp.x - post.x) + 16, 32.0 * (lamp.y - post.y) + 16, 48.0 - post.z});
+            const int bright = Pool::red(lit, at);
+            const int left = Pool::red(dark, at);
+            CHECK(behind ? left * 100 < bright * 70 && left * 100 > bright * 45 : left == bright);
+            many += behind ? 1 : 0;
+        }
+        return many;
+    };
+    CHECK(shaded(floor, 0, {Pool::kPost, 3, 4}, {1, 4}) > 1500);
+    CHECK(shaded(floor, 0, {Pool::kPost, 5, 3}, {6, 5}) > 2000);
+    // On the bottom of a pool it is right under where it would be on the ground.
+    CHECK(shaded({Pool::kBed}, -9, {Pool::kPost, 4, 4, -9}, {3, 3}) > 400);
+
+    // There is none on what is remembered, or of what is on the lamp's own cell or
+    // only felt; and nobody takes light from what is on the same cell, but the ground
+    // and what belongs to it does.
+    auto casts = [&](int model, const std::vector<Placed> &things) {
+        const auto [lit, dark] = both(model, floor, things);
+        return Pool::other(lit, dark);
+    };
+    const Placed post{Pool::kPost, 4, 4};
+    CHECK(!casts(Pool::kPost, {{Pool::kPost, 3, 4}}).empty() && casts(Pool::kPost, {{Pool::kPost, 3, 3}}).empty());
+    CHECK(casts(Pool::kPost, {{Pool::kPost, 3, 4, 0, 0, 0, Look::kFelt}}).empty());
+    pool.look = Look::kMemory;
+    CHECK(casts(Pool::kPost, {{Pool::kPost, 3, 4}}).empty());
+    pool.look = Look::kLit;
+    lamps({{1, 4}});
+    // (The top of the lower post is in the middle of rows -22 to -15.)
+    Placed low{Pool::kPost, 4, 4, -10};
+    Placed high{Pool::kPost, 4, 4};
+    low.dx = 8;
+    high.dx = -8;
+    auto dims = [&] {
+        const std::vector<Point> all = casts(Pool::kPost, {low, high});
+        return std::any_of(all.begin(), all.end(), [](Point at) { return at.x == 16 && at.y == -19; });
+    };
+    CHECK(!dims());
+    high.x--;
+    high.dx += kCellVoxels;
+    CHECK(dims());
+    const std::vector<Point> laid = casts(Pool::kPost, {{Pool::kBlock, 4, 4, -12}, {Pool::kPost, 4, 4, 12}});
+    CHECK(std::any_of(laid.begin(), laid.end(), [](Point at) { return at.x > 9 && at.y > -24 && at.y < -4; }));
+
+    // The three sides of a block that are seen, by where the lamp is.
+    auto sides = [&](const std::vector<Point> &at, double radius = 7) {
+        lamps(at, radius);
+        const Pool::Pixels all = pool.shows(floor, {{Pool::kBlock, 4, 4}});
+        return std::array{Pool::red(all, {0, -48}), Pool::red(all, {-32, -8}), Pool::red(all, {32, -8})};
+    };
+    const auto plain = sides({});
+    const auto left = sides({{4, 6}});
+    const auto right = sides({{6, 4}});
+    CHECK(left[0] == plain[0] && left[1] > plain[1] * 8 / 10 && left[2] < plain[2] * 6 / 10);
+    CHECK(right[0] == plain[0] && right[2] > plain[2] * 8 / 10 && right[1] < plain[1] * 6 / 10);
+    CHECK((sides({{4, 4}}) == plain));
+    // (So is the lowest voxel of a side, right on the ground.)
+    lamps({{6, 4}});
+    const Pool::Pixels foot = pool.shows(floor, {{Pool::kBlock, 4, 4}});
+    CHECK(Pool::red(foot, {-8, 26}) == Pool::red(foot, {-8, 24}));
+    // Each of two lamps gives its share; and one that is nearer gives more.
+    const auto two = sides({{4, 6}, {6, 4}});
+    CHECK(two[1] < left[1] && two[1] > right[1] && two[2] < right[2] && two[2] > left[2]);
+    CHECK(sides({{4, 7}, {6, 4}})[1] < two[1]);
+    // As far as its light goes a lamp casts shades.
+    lamps({{1, 4}}, 3);
+    const std::vector<Point> far = casts(Pool::kPost, {{Pool::kPost, 3, 4}});
+    CHECK(std::find(far.begin(), far.end(), Point{23, 19}) != far.end());
+    // None shines that is too far, or behind what is opaque.
+    CHECK((sides({{1, 4}}, 2) == plain) && (sides({{1, 4}}, 3) != plain));
+    for (int y = 0; y < 9; y++) pool.scene.opaque.at(2, y) = 1;
+    CHECK((sides({{1, 4}}) == plain));
+    pool.scene.opaque = open;
+    // The same come from every side where nothing but the block is in sight.
+    for (const Point at : {Point{1, 4}, Point{4, 1}, Point{7, 4}, Point{4, 7}}) {
+        const auto all = sides({at});
+        pool.look = Look::kMemory;
+        CHECK(all != plain && sides({at}) == all);
+        pool.look = Look::kLit;
+    }
+    // Into the ground light comes from right over it, whatever is there.
+    lamps({});
+    const Placed sunk{Pool::kPost, 4, 4, -26};
+    const Pool::Pixels under = pool.shows({Pool::kBed}, {sunk});
+    CHECK(under != pool.shows({Pool::kBed}));
+    lamps({{4, 6}});
+    CHECK(under == pool.shows({Pool::kBed}, {sunk}));
+
+    // An edge glints in the light of a lamp, both sides of it: more than its top does,
+    // though one looks away. One that may go on beside the cell does not.
+    lamps({});
+    const Pool::Pixels dull = pool.shows(floor, {post});
+    lamps({{4, 6}});
+    const Pool::Pixels bright = pool.shows(floor, {post});
+    // (The nearest voxel of its top is on rows -46 to -43.)
+    for (const Point at : {Point{0, -45}, Point{-2, -44}, Point{2, -45}}) CHECK(Pool::red(bright, at) > Pool::red(dull, at) * 12 / 10);
+    CHECK(Pool::red(bright, {0, -49}) == Pool::red(dull, {0, -49}) && Pool::red(bright, {2, -41}) < Pool::red(dull, {2, -41}) * 6 / 10);
+    // (And that of a block on rows -18 to -15.)
+    const Pool::Pixels block = pool.shows(floor, {{Pool::kBlock, 4, 4}});
+    CHECK(Pool::red(block, {0, -18}) == plain[0] && Pool::red(block, {0, -16}) == Pool::red(block, {0, -13}));
+
+    // As lamps and things come and go all is as if painted anew.
+    pool.scene.models[Pool::kTable].casts = true;
+    for (int i = 0; i < 48; i++) {
+        lamps({{i % 9, 2 + i % 5}, {5, 3}}, i % 7 == 0 ? 2 : 6);
+        Placed other{Pool::kTable, 4, 5 - i / 3 % 2, i % 3};
+        other.dx = i / 4 % 4;
+        const Pool::Pixels shown = pool.shows(floor, {{i % 2 == 0 ? Pool::kPost : Pool::kPlate, 3 + i / 8 % 3, 3}, other});
+        CHECK(shown == pool.anew(0));
+    }
+    // (So it is once other models have their numbers.)
+    const std::vector<Placed> same{{Pool::kPost, 3, 3}};
+    pool.shows(floor, same);
+    std::swap(pool.scene.models[Pool::kPost], pool.scene.models[Pool::kTable]);
+    pool.scene.set++;
+    const Pool::Pixels others = pool.shows(floor, same);
+    CHECK(others == pool.anew(0));
+
+    // A lamp hangs over the middle of its cell; in a wall that is open at one side only,
+    // right before that.
+    for (int y = 0; y < 9; y++) open.at(3, y) = 1;
+    auto hangs = [&](Point at) {
+        const Lamp lamp = hung(open, {at, 5, {}});
+        return std::array{lamp.x, lamp.y};
+    };
+    CHECK((hangs({5, 4}) == std::array{176.0, 144.0} && hangs({3, 4}) == std::array{112.0, 144.0}));
+    open.at(2, 4) = open.at(1, 3) = open.at(1, 5) = 1;
+    CHECK((hangs({1, 4}) == std::array{48.0, 144.0}));
+    CHECK((hangs({3, 4}) == std::array{132.0, 144.0} && hangs({0, 0}) == std::array{16.0, 16.0}));
+    for (int x = 0; x < 9; x++) open.at(x, 0) = 1;
+    CHECK((hangs({5, 0}) == std::array{176.0, 36.0}));
+    // Its light fades out a cell beyond its radius.
+    const Light light{{0, 0}, 3, {}};
+    CHECK(light.strength(0) == 1 && light.strength(2) == 0.75 && light.strength(3) > 0.4 && light.strength(4) == 0 && light.strength(9) == 0);
+}
+
+// Light goes straight from a lamp to a voxel, but for what stands in its way; and
+// nothing does but where it may.
+static void testRays() {
+    std::uint32_t state = 7;
+    auto next = [&](int many) {
+        state = state * 1664525 + 1013904223;
+        return static_cast<int>(state >> 8) % many;
+    };
+    auto near = [&](int most) { return next(most * 1000) / 1000.0; };
+    int stopped = 0;
+    int within = 0;
+    for (int round = 0; round < 400; round++) {
+        // Some voxels in a corner of a cell, now many and now few.
+        Body body{Rows(static_cast<std::size_t>(kCellVoxels * 24)), {kCellVoxels, kCellVoxels, 24}, {0, 0, 0}};
+        std::vector<std::array<int, 3>> voxels;
+        const std::array<int, 3> corner{next(24), next(24), next(16)};
+        for (int i = 0; i < 1 + round % 40; i++) {
+            const std::array<int, 3> voxel{corner[0] + next(8), corner[1] + next(8), corner[2] + next(8)};
+            voxels.push_back(voxel);
+            body.solid[static_cast<std::size_t>(voxel[2] * kCellVoxels + voxel[1])] |= 1U << voxel[0];
+            for (std::size_t j = 0; j < 3; j++) {
+                body.from[j] = std::min(body.from[j], voxel[j]);
+                body.to[j] = std::max(body.to[j], voxel[j] + 1);
+            }
+        }
+        const Place at{32.0 * (next(3) - 1), 32.0 * (next(3) - 1), static_cast<double>(next(12) - 4)};
+        const Place lamp{near(300) - 150, near(300) - 150, 48};
+        // Places about as far behind them as they are high, and the box these are in.
+        std::vector<Place> places;
+        Box box{lamp, lamp};
+        for (int i = 0; i < 40; i++) {
+            const std::array<int, 3> &voxel = voxels[static_cast<std::size_t>(i) % voxels.size()];
+            const double far = 0.8 + near(2);
+            Place place{};
+            for (std::size_t j = 0; j < 3; j++) {
+                place[j] = lamp[j] + (at[j] + voxel[j] - 2 + near(5) - lamp[j]) * far;
+                box.from[j] = i == 0 ? place[j] : std::min(box.from[j], place[j]);
+                box.to[j] = i == 0 ? place[j] : std::max(box.to[j], place[j]);
+            }
+            places.push_back(place);
+        }
+        const std::optional<Box> part = shades(body, at, lamp, box);
+        for (const Place &from : places) {
+            // Whether the way goes through any of its voxels.
+            const bool dark = std::any_of(voxels.begin(), voxels.end(), [&](const std::array<int, 3> &voxel) {
+                double begins = 0;
+                double ends = 1;
+                for (std::size_t j = 0; j < 3; j++) {
+                    const double one = (at[j] + voxel[j] - from[j]) / (lamp[j] - from[j]);
+                    const double other = (at[j] + voxel[j] + 1 - from[j]) / (lamp[j] - from[j]);
+                    begins = std::max(begins, std::min(one, other));
+                    ends = std::min(ends, std::max(one, other));
+                }
+                return begins < ends;
+            });
+            CHECK(stops(body, {from[0] - at[0], from[1] - at[1], from[2] - at[2]}, {lamp[0] - at[0], lamp[1] - at[1], lamp[2] - at[2]}) == dark);
+            CHECK(!dark || (part && part->meets({from, from})));
+            stopped += dark ? 1 : 0;
+            within += part && part->meets({from, from}) ? 1 : 0;
+        }
+    }
+    CHECK(stopped > 4000 && within > stopped);
+    const Box one{{0, 0, 0}, {2, 2, 2}};
+    CHECK(one.meets({{2, 1, 1}, {3, 3, 3}}) && !one.meets({{0, 0, 3}, {2, 2, 4}}) && !one.meets({{0, -2, 0}, {2, -1, 2}}));
+    // Straight along the grid too.
+    const Body wall{Rows(static_cast<std::size_t>(kCellVoxels * 4), 1U << 5), {5, 0, 0}, {6, kCellVoxels, 4}};
+    CHECK(stops(wall, {0, 3, 2}, {9, 3, 2}) && stops(wall, {9, 3.5, 2.5}, {0, 3.5, 2.5}) && stops(wall, {5.5, 3, 0}, {5.5, 3, 9}));
+    CHECK(!stops(wall, {0, 3, 4}, {9, 3, 4}) && !stops(wall, {0, 3, 2}, {4, 3, 2}) && !stops(wall, {6, 0, 0}, {6, 9, 3}));
+    // A post half as high as the lamp darkens as much ground behind it as there is
+    // from that to it, and nothing above that.
+    const Body post{Rows(static_cast<std::size_t>(kCellVoxels * 24), 15U << 14), {14, 14, 0}, {18, 18, 24}};
+    const auto ground = shades(post, {0, 0, 0}, {-46, 16, 48}, {{-200, -200, 0}, {200, 200, 0}});
+    CHECK(ground && ground->from[0] == 14 && ground->to[0] == 82 && ground->from[1] == 12 && ground->to[1] == 20);
+    CHECK(!shades(post, {0, 0, 0}, {-46, 16, 48}, {{19, 0, 24}, {200, 200, 48}}) && !shades(post, {0, 0, 0}, {-46, 16, 48}, {{-200, -200, 0}, {13, 200, 9}}));
+}
+
 // A crew does each part once, however many there are, and as often as asked.
 void testCrew() {
     Crew crew(4);
@@ -2172,6 +2419,8 @@ int main(int argc, char **argv) {
     if (argc > 1) testVoxels(argv[1]);
     testMirrors();
     testRings();
+    testLamps();
+    testRays();
 
     int scripts = 0;
     // Each argument is a folder of script tests: tests/engine/scripts, and the
