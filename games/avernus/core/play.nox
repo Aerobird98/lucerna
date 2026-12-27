@@ -1477,7 +1477,10 @@ class Game {
     }
     var signs = self.level.signs;
     self.level.signs = for at in signs { if self.seen->get(at[0], at[1]) == 0 { at } };
-    for at in signs { if self.seen->get(at[0], at[1]) == 1 { self->say("decor.%(self.level->mark(at[0], at[1]).key).sign"); } }
+    for at in signs {
+      var mark = self.level->mark(at[0], at[1]);  // (It may have burned meanwhile.)
+      if self.seen->get(at[0], at[1]) == 1 and mark != nil { self->say("decor.%(mark.key).sign"); }
+    }
     if not self.hero->alive() and not self.over {
       self.over = true;
       // Whoever killed the hero is itself again, for the record.

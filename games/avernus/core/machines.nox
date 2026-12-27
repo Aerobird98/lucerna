@@ -232,7 +232,7 @@ fun walls(sides, alone = false) {
       for step in sides {
         var x = cell[0] + step[0];
         var y = cell[1] + step[1];
-        if plan.map->tile(x, y) != level.WALL or (alone and #(for side in level.SIDES { if open(x + side[0], y + side[1]) { side } }) > 1) { continue; }
+        if plan.map->tile(x, y) != level.WALL or plan.map->mark(x, y) != nil or (alone and #(for side in level.SIDES { if open(x + side[0], y + side[1]) { side } }) > 1) { continue; }
         spots->push([x, y, cell[0], cell[1]]);
       }
     }

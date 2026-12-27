@@ -200,6 +200,27 @@ fun testABearsDenIsToldOf() {
   assert(dens > 9 and told > dens \ 2, "%(dens) dens, %(told) of them told of");
 }
 
+// No torch is hung over a sign, and one that is gone when the hero comes by
+// tells nothing.
+fun testASignIsLeftAlone() {
+  var signs = 0;
+  for seed in range(1, 41) {
+    var game = play.unwatched(seed, [depth = 4]);
+    var map = game.level;
+    for at in map.signs {
+      signs += 1;
+      assert(map->mark(at[0], at[1]) != nil, "seed %(seed): %(level.TILES[map->tile(at[0], at[1])].key) over the sign at %(at)");
+      map->setTile(at[0], at[1], level.FLOOR);
+      game.hero.x = at[0];
+      game.hero.y = at[1];
+      scene.clear(game);
+      scene.rests(game, 1);
+      assert(not ("decor.claws.sign" in scene.said(game)), "seed %(seed): %(scene.said(game))");
+    }
+  }
+  assert(signs > 5, "%(signs) signs");
+}
+
 // The bats of a colony sleep while the hero goes by, and not when a barrel is
 // broken there.
 fun testABatColonyWakesToANoise() {
