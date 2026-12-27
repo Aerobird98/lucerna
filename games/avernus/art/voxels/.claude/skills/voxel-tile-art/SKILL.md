@@ -30,11 +30,12 @@ Fire is in `flames.py`, gases are in `air.py`, and bolts, bursts and blood in `e
 - Nothing sticks out of its 32 by 32 voxels: a torch stands in a niche of the wall.
 - Every part is joined face to face (`tiles.seated` sees to it).
   What floats says so (`t.floats`), or it is dropped.
-- What stands on a ground is written without it, and the game lays it on whatever is there: a statue stands in grass too.
-  What is let into the floor, such as a grate, is at z = G - 1 and shows in the floor's place.
+- What stands on a ground is written without it: the game lays it on whatever is there.
+  What is let into the floor, such as a grate, is at z = G - 1, in its place.
 - Water is a voxel lower than the floor, and its shallows are laid over it, also round corners.
 - It is made blue, and the game gives it the colour of its style (`WATERS`), in which all that is in it shows.
   So its foam is glass too: solid, it stayed white around black water.
+- It mirrors what stands about, and one kind of ring runs on it from all that touches it (`rings`): no model draws either.
 - Other plants grow in it in each style (`WEEDS`), all of them under its face.
 - A chasm is rock (`cliff`) that goes down under its rim in beds, into a haze: flat and black it reads as water.
 
@@ -60,7 +61,7 @@ The eye finds at once what comes back, so `TILES` says how a tile varies by its 
 - `runs`: a hue or a kind of plant runs on over many cells, while the form changes by the cell.
 - `bears`: what draws the eye, as a chipped corner does, is no part of a tile but lies on one in ten.
   Growth comes in groves of one kind, with bare ground between.
-- What stands on a tile is off its middle, and a seam is the same at both ends.
+- A seam is the same at both ends.
 - Light on water is a few short lines across the view: lines along the tile join into rows.
 - Look at 30 by 30 cells, small and in even light.
 
@@ -72,11 +73,11 @@ The eye finds at once what comes back, so `TILES` says how a tile varies by its 
 - A door is hung by one builder (`doors.hung`), and each style gives it a face: oak and iron, a slab, logs, boards.
   Outline and stuff tell its style, never a colour alone.
 - A light is one fire in a holder of its style (`lamps.py`), as large and as high in all.
-- A change of state is the same model with one part moved: an open chest has its lid thrown back.
-- Nothing is drawn as its icon, such as crossed bones or an even web.
+- A change of state is the same model with one part moved, as the lid of an open chest.
+- Nothing is drawn as its icon, such as crossed bones.
 - On a thing, age is what its material does: iron bleeds rust onto wood, wax runs from a candle.
 - A statue is one of the game's own creatures in a frame it really has (`statue`): a pose made for it looks wrong beside them.
-- What fell is what it was, a drum of a pillar or a sheet of wall, and low enough to walk over.
+- What fell is what it was, such as a drum of a pillar, and low enough to walk over.
 - A trap is a plate of the floor's stone with slots, and what it holds leaks from them in its own form.
 
 ## Plants
@@ -92,7 +93,7 @@ The eye finds at once what comes back, so `TILES` says how a tile varies by its 
 
 ## Someone on the tile
 
-- Whoever or whatever is on a tile is seen (`voxels_test.nox` counts it).
+- Whoever or whatever is on a tile is seen (`voxels_test.nox`).
 - An altar or a table keeps its middle empty.
 - What would hide someone is made a second time, cut low.
 - Grass under a foot is the same tufts, trodden outward and paler.
@@ -105,25 +106,26 @@ The eye finds at once what comes back, so `TILES` says how a tile varies by its 
 - A fire amid others is a blaze whose foot fills its tile, so a burning field is one fire.
   What burns is trodden low.
 - What glows is not shaded, and it lights the floor.
-- A gas is a few big clouds, flat below, and how many and how large they are tells how much of it there is.
+- A gas is a few big clouds, flat below: the more of it, the more and the larger.
 - An effect is told by the shape of its head before its colour, and is brightest at its leading edge.
-- A halo lies behind the light it belongs to, as the eye sees it: laid over it, it turns the white grey.
+- A halo lies behind its light, as the eye sees it: laid over it, it turns the white grey.
 - A lightning is straight between its bends, thin, and forks: what curves reads as a worm.
 - A burst is one, in the middle, with plain fire around it: on every cell it reads as popcorn.
 - The game turns a shape by quarters, so it must read from every side.
 - A ring that runs out and thins is the one sign for a sound or a shock.
+- An effect ends in gaps, a step a tick, and in few flat tones: soft fading looks foreign.
 
 ## Motion
 
 - Everything is built for `tiles.FRAME`, a tick of the room from 0 to 15, and is as it was after sixteen.
   Only what drifts takes longer (`SLOW`, `DRIFT`): drops, mist, the lights about a torch.
-- Tick 0 is rest, for what is remembered stands at it: a ring on the water begins later.
+- Tick 0 is rest, for what is remembered stands at it: a drop falls in its last ticks.
 - Rest is the rule.
   Fire changes at every tick, a condition at every second, a glow or a cloud at every fourth (`tiles.beat`).
 - The air is still but for one gust that crosses the room (`tiles.gust`).
   Grass and plants move only while it is on them, each by its temper in `tiles.LIFE`.
 - What moves of a big tile is a small model of its own, laid over the still one the same way (`flows`).
-- Stone never flickers: about one pixel in a hundred of a room changes at a tick, most of them fire.
+- Stone never flickers: about one pixel in a hundred changes at a tick, most of them fire.
 
 ## Making one
 

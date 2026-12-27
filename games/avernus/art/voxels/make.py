@@ -431,8 +431,8 @@ def sights(add):
         add("air/spray-" + name, effects.SPRAY, lambda t, l=look: shape(effects.spray(*l)))
     add("air/burst", 8, lambda t: shape(effects.burst((0, 1, 1, 2, 2, 3, 3, 3)[t])))
     add("air/current", 4, lambda t: shape(effects.blow("current", t)))
-    for name, build in signs.SIGNS.items():
-        add("air/" + name, 6, lambda t, b=build: shape(b()))
+    for name, (ticks, build) in signs.SIGNS.items():
+        add("air/" + name, ticks, lambda t, b=build: shape(b()))
     for name in (*signs.HEAD, *signs.FEET):
         add("worn/" + name, ROUND, lambda t, n=name: shape(signs.worn(n)))
     # What flies: along x, and aslant. A bolt has the cell of its head and the one behind it.

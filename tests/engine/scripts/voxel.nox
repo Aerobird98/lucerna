@@ -85,6 +85,12 @@ fails(fun() { voxel.water(kinds, "#ff8000"); });
 fails(fun() { voxel.water(kinds, [(1) = "blue"]); });
 fails(fun() { voxel.water(kinds, [blue = "#0000ff"]); });
 fails(fun() { voxel.water(kinds, [=], 1 << 30); });
+// The rings on it are all told at once: one runs once, another again and again.
+voxel.rings([[5, 4.5, 1], [2, 2, 0.5, 7], [3, 3, 0.55, -3, 64]]);
+voxel.rings([]);
+for wrong in [7, [7], [[1, 2]], [[1, 2, 0]], [[1, 2, 1.5]], [[1, 2, 1, 0.5]], [[1, 2, 1, 0, -5]], [[1, 2, 1, 0, 5, 6]], [["a", 2, 1]], [[1 / 0, 2, 1]]] {
+  fails(fun() { voxel.rings(wrong); });
+}
 fails(fun() { voxel.mark(1, 1, nil); });
 for call in [voxel.shown, voxel.under, voxel.seen] { fails(fun() { call(1 << 30, 0); }); }
 fails(fun() { voxel.cells(100); });

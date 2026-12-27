@@ -13,7 +13,8 @@ import outputs.wounds;
 import rl;
 
 def PACE = rules.pace;
-def OVER = 2;  // So many voxels over a head a sign stands.
+def OVER = 2;   // So many voxels over a head a sign stands,
+def FACE = -2;  // and so high the face of the water is.
 
 fun seen(world, x, y) { return world->layer("seen")->get(x, y) == 1; }
 
@@ -33,6 +34,13 @@ fun burst(world, middle, cells, wait) {
     passing.plays(flames[0], cell[0], cell[1], 0, flames[1], "lit", wait + far * moments.POSE);
   }
 }
+// Someone or something comes to a cell, `wait` seconds from now: where water is a
+// ring runs out from there.
+fun comes(world, x, y, wait) {
+  if not seen(world, x, y) { return; }
+  var strength = forms.about(world->at("tile", x, y)).rings;
+  if strength != nil { passing.stirs(x, y, strength, wait); }
+}
 // A ring that runs out from a cell.
 fun ring(world, name, x, y, z) {
   if seen(world, x, y) { passing.plays(forms.air(name), x, y, z, 0, "lit", 0); }
@@ -48,7 +56,9 @@ def HAPPENS = [
     var from = about.from;
     var to = about.path[-1];
     var what = about.item or [key = about.bolt];
-    passing.flies(forms.flight(what, to[0] - from[0], to[1] - from[1]), from, to, about.wait, PACE.flight * #about.path);
+    var takes = PACE.flight * #about.path;
+    passing.flies(forms.flight(what, to[0] - from[0], to[1] - from[1]), from, to, about.wait, takes);
+    if about.item != nil { comes(world, to[0], to[1], about.wait + takes); }
   },
   flashes = fun(world, about) {
     // Whoever is hit blazes itself, when the blow is there, and the ground
@@ -85,8 +95,12 @@ def HAPPENS = [
     var top = if about.who == nil { 0 } else { forms.top(about.who) };
     passing.rises(forms.lies(item, at.x, at.y), at.x, at.y, top, 3 * OVER, PACE.sight.sign);
   },
+  // Whoever breaks the water comes to it as it is done with its step.
   splashes = fun(world, about) {
-    if about.at != nil { ring(world, "splash", about.at.x, about.at.y, 0); }
+    var at = about.at;
+    if at == nil or not seen(world, at.x, at.y) { return; }
+    passing.plays(forms.air("splash"), at.x, at.y, FACE, 0, "lit", poses.SLIDE);
+    passing.stirs(at.x, at.y, 1, poses.SLIDE);
   },
   trap = fun(world, about) {
     if about.x != nil { ring(world, "trap", about.x, about.y, 0); }
@@ -132,4 +146,4 @@ fun happens(world, name, about) {
   return true;
 }
 
-return [happens = happens, HAPPENS = HAPPENS];
+return [happens = happens, comes = comes, HAPPENS = HAPPENS];

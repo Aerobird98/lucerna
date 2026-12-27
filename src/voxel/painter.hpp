@@ -76,7 +76,8 @@ class Painter {
         std::vector<int> lines;  // where in them each line begins, from `top` on, and the last one ends.
         // How many voxels of each block are solid.
         std::array<std::uint8_t, kLayers * kFlat> solid{};
-        bool clear = false;  // Whether any of it is glass.
+        int clear = -1;  // How high the highest glass of it is, below 0 if there is none.
+        int tall = 0;    // How many voxels high it is, with a layer of air.
         // The first and last column and row it has a dot in.
         int left = 0, top = 0, right = 0, bottom = 0;
         std::uint64_t shown = 0;  // By which painting it last was.
@@ -96,12 +97,16 @@ class Painter {
         std::uint64_t sum = 0;
     };
 
-    // What stands in the scene, and what of that shows: how, and where from the
-    // first patch that does.
+    // What stands in the scene, or is seen in its water, upside down; and what of
+    // that shows: how, and where from the first patch that does.
     struct Standing {
         const Placed *thing;
         int frame;
-        Sprite *sprite;
+        bool mirrored = false;
+        Sprite *sprite = nullptr;
+        // How high above the ground its foot is: upside down as far under the face of
+        // the lowest water, a voxel under the ground, as its head is above that.
+        int foot() const { return mirrored ? -2 - thing->z - sprite->tall : thing->z; }
     };
     struct Shown {
         const Placed *thing;
@@ -110,13 +115,39 @@ class Painter {
         const Water *water;
         const Color *mark;
         int left, top;
+        std::int32_t near;  // How near its foot is.
+        bool mirrored;
+    };
+
+    // A ring on the water as it is now: its middle and how far from there it has
+    // run, in voxels, how far behind that the water is stirred, how bright it is
+    // and to which side the most, into how many parts it falls, and which of them
+    // are missing, 0 for none, else one of so many.
+    struct Swell {
+        double x, y, front, stirs;
+        double crest, toX, toY;
+        int parts, gaps;
+        std::uint64_t sum;
+    };
+    // The face of the water at a voxel: how many voxels aside and under it is what
+    // it mirrors, and how much of the light there, of 256, a ring throws back.
+    struct Wave {
+        int aside = 0;
+        int under = 0;
+        int crest = 0;
+        std::array<std::uint16_t, 3> light{};
+    };
+    // What would be seen in it there, and how near that is, 0 for nothing.
+    struct Image {
+        std::int32_t near = 0;
+        std::uint32_t color = 0;
     };
 
     // The first of the blocks a thing stands on, as many from the level's
     // corner. What is beside its cell stands on those nearest to it.
     static std::pair<int, int> block(const Placed &thing);
-    std::vector<Standing> standing(const Scene &scene, const std::vector<Placed> &panes);
-    Sprite draw(const Model &model, int frame, int turn, const Model *stain, int stainTurn, bool stands) const;
+    void find(const Scene &scene, std::vector<Standing> &all);
+    Sprite draw(const Scene &scene, const Standing &one) const;
     std::vector<Dot> raise(std::vector<Dot> &dots, int wide, int left, int above) const;
     void shade(const Scene &scene, const std::vector<Standing> &all);
     void sink(const Scene &scene, const std::vector<Standing> &all);
@@ -125,8 +156,13 @@ class Painter {
     static bool isWater(const Dot &dot, const Placed &thing);
     std::uint32_t shown(const Dot &dot, const Shown &one) const;
     void paintRow(int row, const std::vector<Shown> &shown);
-    void blit(const Shown &one, int from, int to, const std::uint8_t *stale, std::size_t canvas);
-    void veil(std::size_t at, std::size_t wide);
+    template <typename Visit>
+    void eachDot(const Shown &one, int from, int to, Visit visit) const;
+    void blit(const Shown &one, int from, const std::uint8_t *stale, std::size_t canvas);
+    void veil(std::size_t at, int x, int y, const std::vector<Image> &images, int first, int wide, const std::vector<const Swell *> &swells);
+    std::vector<Swell> swells(const Scene &scene) const;
+    bool stirs(const Swell &swell, int column, int row) const;
+    Wave wave(int x, int y, std::int32_t near, const std::vector<const Swell *> &swells) const;
 
     // The canvas: whole patches, on which the level goes round and round, so
     // that each patch of it has its own place there.
@@ -157,6 +193,10 @@ class Painter {
     int patchesWide_ = 0, patchesHigh_ = 0;
     std::vector<std::uint64_t> patches_;
     std::vector<std::uint8_t> stale_;
+    // On which of them water shows, 0 for none, else 1 more than how far under it at
+    // the most is what it mirrors, in voxels; and the rings that run on it.
+    std::vector<std::uint8_t> wet_;
+    std::vector<Swell> swells_;
 
     // How near what each pixel shows is: solid, and seen through.
     std::vector<std::int32_t> depth_;

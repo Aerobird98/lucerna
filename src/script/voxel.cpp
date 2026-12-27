@@ -318,6 +318,29 @@ struct Script::Voxel {
         return 0;
     }
 
+    // voxel.rings(rings): these rings run out on the water, instead of those that
+    // did: each is [x, y, strength, late?, every?], from the middle of a cell or
+    // beside it, 1 for the strongest, from the tick `late` on, and after so many
+    // ticks again and again if `every` is said.
+    static int rings(NoxVM *vm, int) {
+        std::vector<Ring> all;
+        const bool fine = nox_is_list(vm, 1) && readList(vm, 1, [&](int, int at) {
+            if (!nox_is_list(vm, at)) return false;
+            Ring ring;
+            const int count = nox_len(vm, at);
+            const bool whole = count >= 3 && count <= 5 && numberItem(vm, at, 0, ring.x) && numberItem(vm, at, 1, ring.y) && numberItem(vm, at, 2, ring.strength) &&
+                               (count < 4 || numberItem(vm, at, 3, ring.late)) && (count < 5 || numberItem(vm, at, 4, ring.every));
+            if (!whole || !(std::abs(ring.x) <= kFar && std::abs(ring.y) <= kFar && ring.strength > 0 && ring.strength <= 1 && ring.every >= 0)) return false;
+            all.push_back(ring);
+            return true;
+        });
+        if (!fine) return nox_error_kind(vm, "argument", "rings are a list, each [x, y, strength, late?, every?] and no stronger than 1");
+        Scene &scene = of(vm).scene_;
+        scene.rings = std::move(all);
+        scene.changes++;
+        return 0;
+    }
+
     // voxel.show(left, top, width, height, x, y, wide): the picture is in this
     // part of the grid until it is cleared or drawn over, the cell x, y of the
     // level (or a voxel beside its middle) in its middle and a cell of the level `wide` cells of the grid wide.
@@ -416,6 +439,7 @@ const NoxFunction Script::kVoxel[] = {
     {"mark", Voxel::mark, 3, 3},
     {"light", Voxel::light, 1, 2},
     {"water", Voxel::water, 2, 3},
+    {"rings", Voxel::rings, 1, 1},
     {"show", Voxel::show, 7, 7},
     {"shown", Voxel::shown, 2, 2},
     {"under", Voxel::under, 2, 2},

@@ -60,11 +60,9 @@ fun hits(one) {
 }
 // Someone is seen where it is now: a step from where it was, it begins to
 // walk; one that is walking walks on, and one asleep is moved as it lies.
-fun places(one) {
+fun places(one, from) {
   var clock = moments.now();
   var name = named(one);
-  var from = stood[name];
-  if from != nil and from[0] == one.x and from[1] == one.y { return; }
   var foot = if from == nil { 0 } else { 1 - from[2] };
   stood[name] = [one.x, one.y, foot, clock];
   slides[name] = nil;
@@ -78,14 +76,20 @@ fun places(one) {
   var now = doing[name];
   if now != nil and now.what == "move" { now.until = clock + half * moments.POSE; } else { begin(one, "move", foot * half, half); }
 }
-// What is in sight in a world is seen as it is now.
+// What is in sight in a world is seen as it is now. Gives those who have come to
+// another cell than they were last seen on.
 fun sees(things) {
   afraid = false;
+  var come = [];
   for one in things {
     if one.kind == "item" or one.seen == false { continue; }
     if one.fleeing { afraid = true; }
-    places(one);
+    var from = stood[named(one)];
+    if from != nil and from[0] == one.x and from[1] == one.y { continue; }
+    places(one, from);
+    if from != nil { come->push(one); }
   }
+  return come;
 }
 // The poses go on, and what is done is over. Whether any figure shows
 // another than before.
@@ -142,4 +146,4 @@ fun forget() {
 }
 moments.keeps(goes, forget);
 
-return [TREMOR = TREMOR, named = named, facing = facing, strikes = strikes, makes = makes, hits = hits, sees = sees, walks = walks, stands = stands, posed = posed];
+return [SLIDE = SLIDE, TREMOR = TREMOR, named = named, facing = facing, strikes = strikes, makes = makes, hits = hits, sees = sees, walks = walks, stands = stands, posed = posed];
