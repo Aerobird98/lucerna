@@ -1469,7 +1469,11 @@ class Game {
       }
       // (A neutral one is news only once, however often it comes and goes.)
       monster.noticed = seen or (monster.noticed and monster.breed.neutral == true);
-      monster.seen = monster.seen or seen;
+      if seen {
+        monster.seenAt = [monster.x, monster.y];
+      } else if monster.seenAt != nil and self.seen->get(monster.seenAt[0], monster.seenAt[1]) == 1 {
+        monster.seenAt = nil;
+      }
     }
     // (And no reason to stop.)
     for _, seen in news {

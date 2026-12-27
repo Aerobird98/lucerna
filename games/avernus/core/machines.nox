@@ -121,10 +121,11 @@ def BLUEPRINTS = [
     count = fun(map, sites) { return 0.5; },
     features = [[tile = level.BARREL, where = "corner", count = 2], [item = true, where = "far"], [pack = true, breed = "bat", size = [5, 7], asleep = true]]
   ],
-  // A pack asleep in a cave, on something worth the fight.
+  // A pack asleep in a cave, on something worth the fight: as many as the cave
+  // is large. A den and a colony are of their number.
   [
     name = "nest", styles = [cave = 1], site = "room", away = true, claims = true,
-    count = fun(map, sites) { return 1.5 + map.depth / 4; },
+    count = fun(map, sites) { return sites * (4 + map.depth) / 140 - #(for one in map.machines { if one.name in ["bear's den", "bat colony"] { one } }); },
     features = [[pack = true, asleep = true], [item = true, where = "far"], [mark = "bones", where = "spread", count = 3]]
   ],
   // A thing on an altar where the floor has cracked: whoever takes it goes

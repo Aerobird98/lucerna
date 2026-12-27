@@ -40,7 +40,7 @@ def BREEDS = [
   // as the confused stumble (actions.Walk).
   bat = [
     hp = 7, strength = 6, accuracy = 70, defense = 20, damage = [1, 3], speed = 20,
-    depth = 2, group = [1, 3], asleep = 0.3, sight = 10, darkvision = 6, sound = 0.02,
+    depth = 2, group = [1, 3], asleep = 0.3, sight = 10, darkvision = 6, sound = 0.1,
     innate = ["floating"], flits = true, barred = true
   ],
   goblin = [
@@ -112,7 +112,7 @@ def BREEDS = [
   bear = [
     hp = 40, strength = 20, accuracy = 75, defense = 5, damage = [5, 9], speed = 11,
     depth = 4, asleep = 1, sight = 8, darkvision = 5, barred = true,
-    regen = 5, sound = 0.1, calm = 2, styles = [cave = 0], stays = true,
+    regen = 5, sound = 0.3, calm = 2, styles = [cave = 0], stays = true,
     moves = ["roar", "hurl"]
   ],
   marshtroll = [
@@ -261,12 +261,13 @@ def FLEE_AT = rules.monsters.fleeAt;
 // - One whose breed `breathes` gas as air takes no harm from any (the
 //   marsh troll).
 // - One whose breed is `calm` lets everyone be who keeps farther from it
-//   than so many steps, until it is struck or woken (the bear). One that
-//   sleeps `sound`ly wakes so much less readily to a step near it; a fight
-//   wakes it as it does others.
+//   than so many steps, until it is struck or woken (the bear). To one that
+//   sleeps `sound`ly a noise carries so much less far, and wakes it so much
+//   less readily.
 // - One whose breed `stays` does not leave the parts of a level it lives in
 //   (`styles`), and lets go of whoever does; struck from out there, it runs.
-//   With nothing to do it goes back to its den, and sleeps.
+//   With nothing to do it goes back to its den, or as near as it gets, and
+//   sleeps.
 // - Each makes the moves of its breed (moves.nox), and learns those its
 //   breed lists in learns.moves by seeing them made, as the hero does.
 class Monster is stats.Actor {
@@ -276,8 +277,8 @@ class Monster is stats.Actor {
   var loot = false;     // It has stolen something, and runs with it.
   var target;           // Where it saw or smelt the hero last, [x, y], or nil.
   var pack = [];        // Its pack, itself included.
-  var noticed = false;  // In the hero's sight at the last look,
-  var seen = false;     // and at any look.
+  var noticed = false;  // In the hero's sight at the last look.
+  var seenAt;           // Where the hero saw it last and it may still be, or nil.
   var goal;             // Where it wanders to, if it leads its pack.
   var den;              // Where it came to be, and one that stays goes back to.
   var errand;           // Where it saw something to pick up, and goes for it.
@@ -478,8 +479,8 @@ class Monster is stats.Actor {
 
   // Asleep: the noise the hero makes near may wake it and its pack.
   fun doze(self, game, hero) {
-    var chance = rules.senses.wake * (if senses.fighting(game) { 1 } else { self.breed.sound or 1 });
-    if hero != nil and self->within(game, hero, senses.noise(game, hero)) and game.dice->chance(chance) { self->wake(game); }
+    var sound = self.breed.sound or 1;
+    if hero != nil and self->within(game, hero, senses.noise(game, hero) * sound) and game.dice->chance(rules.senses.wake * sound) { self->wake(game); }
     return actions.Rest();
   }
 
@@ -575,15 +576,11 @@ class Monster is stats.Actor {
   }
 
   // Goes with its pack to where the first of the pack picked; there, the first
-  // picks another place. An item in sight comes first.
+  // picks another place. One that stays sleeps in its den, or wherever the way
+  // there ends. An item in sight comes first.
   fun wander(self, game) {
     var fetch = self->seek(game);
     if fetch != nil { return fetch; }
-    if self.breed.stays and self->there(self.den) and game.dice->chance(rules.monsters.settles) {
-      self.asleep = true;
-      if senses.sees(game, self) { game->say("message.sleeps", [monster = self->named()]); }
-      return actions.Rest();
-    }
     var leader = self->leader();
     if leader->there(leader.goal) { leader.goal = leader->somewhere(game); }
     if leader.goal == nil { return actions.Rest(); }
@@ -592,6 +589,10 @@ class Monster is stats.Actor {
     if leader != self and rl.steps(self.x, self.y, leader.x, leader.y) <= regroup.near and game.dice->chance(regroup.chance) { return actions.Rest(); }
     var step = tactics.downhill(game, self, game->waypoint(leader, self), game->foe(self));
     if step == nil and leader == self { leader.goal = nil; }
+    if step == nil and self.breed.stays and game.dice->chance(rules.monsters.settles) {
+      self.asleep = true;
+      if senses.sees(game, self) { game->say("message.sleeps", [monster = self->named()]); }
+    }
     return step or actions.Rest();
   }
 

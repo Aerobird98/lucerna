@@ -230,13 +230,16 @@ fun testOneThatStaysLeavesNoCave() {
   assert(not bear.fleeing and bear->state() == "hunting", "in its cave the bear is %(bear->state())");
 }
 
-// With no one about it goes back to where it slept, and sleeps.
+// With no one about it goes back to where it slept, and sleeps; where no way
+// leads there any more, it sleeps where it is.
 fun testOneThatStaysGoesBackToItsDen() {
-  var made = border();
-  var game = made[0];
-  var bear = scene.put(game, "bear", made[1] - 5, made[2]);
-  bear.x += 4;
-  assert(comes(game, bear, bear.den[0], bear.den[1], 12), "it is at %([bear.x, bear.y]), its den at %(bear.den)");
-  for i in range(100) { if not bear.asleep { scene.rests(game, 1); } }
-  assert(bear.asleep and bear->there(bear.den), "it does not sleep in its den");
+  for open in [true, false] {
+    var made = border();
+    var game = made[0];
+    var bear = scene.put(game, "bear", made[1] - 5, made[2]);
+    bear.x += 4;
+    if not open { for at in level.around(bear.den[0], bear.den[1], 1) { game.level->setTile(at[0], at[1], level.WALL); } }
+    for i in range(100) { if not bear.asleep { scene.rests(game, 1); } }
+    assert(bear.asleep and bear->there(bear.den) == open, "the way home open %(open): it is at %([bear.x, bear.y]), its den at %(bear.den), %(bear->state())");
+  }
 }

@@ -159,11 +159,10 @@ fun harms(map, actor, turns = 0) {
 }
 
 // The ground of those that let the hero be while it keeps off (`calm` of
-// monsters.BREEDS), as lists of [x, y]: of one asleep since the hero saw it, of
-// one awake while the hero sees it.
+// monsters.BREEDS), as lists of [x, y]: around where the hero saw each last.
 fun grounds(game) {
   return for one in game->foes() {
-    if one.breed.calm != nil and one.target == nil and (senses.sees(game, one) or (one.asleep and one.seen)) { level.around(one.x, one.y, one.breed.calm) }
+    if one.breed.calm != nil and one.target == nil and one.seenAt != nil { level.around(one.seenAt[0], one.seenAt[1], one.breed.calm) }
   };
 }
 
