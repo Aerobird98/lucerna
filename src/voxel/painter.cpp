@@ -634,6 +634,8 @@ void Painter::sink(const Scene &scene, const std::vector<Standing> &all) {
             for (double part : between(scene.water, water->first, spot)) keeps = keeps << kKept | static_cast<std::uint32_t>(std::lround(part * 256));
             water->second.sum = mixed(water->second.sum, keeps);
         }
+        // (The water is laid on a cell before what falls into it.)
+        if (missing) water->second.face = one.sprite->clear + one.thing->z;
     }
 }
 
@@ -834,10 +836,12 @@ std::vector<Painter::Swell> Painter::swells(const Scene &scene) const {
     for (std::size_t i = 0; i < scene.rings.size(); i++) {
         const Ring &ring = scene.rings[i];
         const int step = frames_[scene.things.size() + i];
-        if (step < 0) continue;
+        const Point cell{static_cast<int>(std::lround(ring.x)), static_cast<int>(std::lround(ring.y))};
+        const auto water = waters_.find({cell.x * kCellBlocks, cell.y * kCellBlocks});
+        if (step < 0 || water == waters_.end()) continue;
         // It is the brightest where it runs toward the light.
         auto light = [&](int dx, int dy) {
-            const Point at{static_cast<int>(std::lround(ring.x)) + dx, static_cast<int>(std::lround(ring.y)) + dy};
+            const Point at{cell.x + dx, cell.y + dy};
             if (!scene.light.inside(at)) return 0.0F;
             const auto &[red, green, blue] = scene.light.at(at);
             return red + green + blue;
@@ -846,8 +850,8 @@ std::vector<Painter::Swell> Painter::swells(const Scene &scene) const {
         const double way = (front(ring, step) - ring.from) / (most(ring) - ring.from);
         Swell one{(ring.x + 0.5) * kCellVoxels, (ring.y + 0.5) * kCellVoxels, front(ring, step), 4 + 8 * ring.strength,
                   0.3 + 0.7 * ring.strength, light(1, 0) - light(-1, 0), light(0, 1) - light(0, -1),
-                  4 * static_cast<int>(std::ceil(7 * ring.strength)), way > 0.7 ? 2 : way > 0.4 ? 4 : 0, 0};
-        for (double part : {one.x, one.y, one.front, one.crest, one.toX, one.toY}) one.sum = mixed(one.sum, std::bit_cast<std::uint64_t>(part));
+                  4 * static_cast<int>(std::ceil(7 * ring.strength)), way > 0.4 ? (way > 0.7 ? 2 : 4) : 0, water->second.face, 0};
+        for (double part : {one.x, one.y, one.front, one.crest, one.toX, one.toY, static_cast<double>(one.face)}) one.sum = mixed(one.sum, std::bit_cast<std::uint64_t>(part));
         all.push_back(one);
     }
     return all;
@@ -880,6 +884,8 @@ Painter::Wave Painter::wave(int x, int y, std::int32_t near, const std::vector<c
     Wave wave{kRipple[around(both >> 2, 16)], 2 * std::max(0, all - both + 2)};
     const bool other = (both >> 1 & 1) != 0;
     for (const Swell *swell : swells) {
+        // (It goes neither up nor down to another water.)
+        if (std::abs(all - both - swell->face) >= kBlockVoxels) continue;
         const double dx = atX + 0.5 - swell->x;
         const double dy = atY + 0.5 - swell->y;
         const double behind = swell->front - std::sqrt(dx * dx + dy * dy);

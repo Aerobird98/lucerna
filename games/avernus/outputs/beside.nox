@@ -226,6 +226,13 @@ fun corners(world, sides, ends, x, y) {
   var told = for side in forms.SIDES { known(world, x + side[0], y + side[1]) != nil };
   return for i, at in CORNERS { if not (i in sides or (i + 1) % 4 in sides) and (told[i] or told[(i + 1) % 4]) and ends(x + at[0], y + at[1]) { i } };
 }
+// Those that a tile goes round: it goes on at both sides there, but not into the
+// cell between them.
+fun rounds(world, key, x, y) {
+  var with = joined(world, key, x, y);
+  var ends = fun(atX, atY) { return known(world, atX, atY) != nil and not meets(world, forms.about(key).joins, atX, atY); };
+  return corners(world, for side in range(4) { if not (side in with) { side } }, ends, x, y);
+}
 // Whether what is built on a cell is cut low. A door is as the walls beside it
 // are, and where someone or something is in it or right behind it; and as any
 // wall is, as long as its front is not known.
@@ -334,9 +341,10 @@ fun heap(world, pile, key, x, y, late) {
   key = beneath(world, key, x, y, on(x, y));
   var sides = if forms.about(key).leads { ways(world, x, y) } else { joined(world, key, x, y) };
   var ground = heaves(world, key, x, y);
-  var laid = fun(what) { return if #sides > 0 or forms.about(key).leads { forms.sided(what, sides, x, y, nil, ground.low) } else { alone(world, what, x, y) }; };
+  var laid = fun(what, nook = false) { return if #sides > 0 or forms.about(key).leads { forms.sided(what, sides, x, y, nil, ground.low, nook) } else { alone(world, what, x, y) }; };
   var own = laid(key);
-  pile->push(own .. [if lies { late } else { 0 }, forms.sunk(key)]);
+  var nooks = if forms.about(key).nooks { for corner in rounds(world, key, x, y) { [corner, laid(key, true)] } } else { [] };
+  for one in forms.pieced(own, nooks) { pile->push(one .. [if lies { late } else { 0 }, forms.sunk(key)]); }
   if #ground.high > 0 { pile->push(forms.sided(forms.about(key).heaves, [], x, y, nil, ground.high) .. [late, forms.sunk(key)]); }
   // (Laid the same way, as it is as many and in as many ways.)
   if forms.about(key).flows != nil and #sides < 4 { pile->push(laid(forms.about(key).flows) .. [0, 0]); }
@@ -348,22 +356,15 @@ fun land(world, x, y) {
   var key = known(world, x, y);
   return key != nil and not (forms.kin(key) in ["water", "chasm"]);
 }
-// What is about every such corner of a water.
-fun rounded(world, kind, sides, ends, x, y) { return for i in corners(world, sides, ends, x, y) { forms.sided("%(kind)corner", [i, (i + 1) % 4], x, y) }; }
+// What a water or a pool has about such corners.
+fun rounded(kind, all, x, y) { return for i in all { forms.sided("%(kind)corner", [i, (i + 1) % 4], x, y) }; }
 // The shallows of a water by the sides at which it runs out, and about every
 // corner of the land that is all of it beside the cell.
 fun shallows(world, ground, x, y) {
   var kind = if ground == "deep" { "shelf" } else { "shore" };
   var ends = fun(atX, atY) { return land(world, atX, atY); };
   var sides = for i, side in forms.SIDES { if ends(x + side[0], y + side[1]) { i } };
-  return (if #sides > 0 { [forms.sided(kind, sides, x, y)] } else { [] }) .. rounded(world, kind, sides, ends, x, y);
-}
-// Where the rims of a pool meet.
-fun rims(world, ground, x, y) {
-  var on = joined(world, ground, x, y);
-  var sides = for side in range(4) { if not (side in on) { side } };
-  var ends = fun(atX, atY) { return known(world, atX, atY) != nil and not meets(world, forms.about(ground).joins, atX, atY); };
-  return rounded(world, ground, sides, ends, x, y);
+  return (if #sides > 0 { [forms.sided(kind, sides, x, y)] } else { [] }) .. rounded(kind, corners(world, sides, ends, x, y), x, y);
 }
 
 // What a floor has at a side: the tile beside it, or a sill where the floor of
@@ -387,7 +388,7 @@ fun heaped(world, x, y) {
   heap(world, pile, key, x, y, late);
   var ground = if forms.about(key).ground { key } else { under(world, key, x, y) };
   if forms.kin(ground) in ["water", "basin"] {
-    for one in (if forms.kin(ground) == "water" { shallows } else { rims })(world, ground, x, y) { pile->push(one .. [late, 0]); }
+    for one in if forms.kin(ground) == "water" { shallows(world, ground, x, y) } else { rounded(ground, rounds(world, ground, x, y), x, y) } { pile->push(one .. [late, 0]); }
   } else if ground == "chasm" {
     // (Only the rock at the sides away from the eye shows a face to it.)
     for side in [2, 3] {

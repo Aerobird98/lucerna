@@ -30,6 +30,7 @@ import voxel;
 //           along one, a shore has reeds; "floor" if not said
 //   joins   what it grows together with where that is beside it: it has a
 //           model for every set of such sides (SIDED), and one for none;
+//           `nooks`: it has a rim, and so one more for a corner that it goes round;
 //           `dries`: what is left of it, and runs on under it from beside it
 //   heaves  its ground is uneven over many cells: what lies where it is high, and
 //           where it is low it has models of its own (see sided)
@@ -87,9 +88,9 @@ def TILES = [
   glowworms = [hangs = true, many = 4, ways = 8],
   // (The shallows of these, laid over them: beside.nox.)
   shore = [many = 3, ways = 8], shorecorner = [many = 3, ways = 8], shelf = [many = 3, ways = 8], shelfcorner = [many = 3, ways = 8],
-  mud = [on = "floor", kin = "mud", joins = ["mud"], heaves = "clod", dries = "cracked", many = 4, ways = 8, rings = 0.65, rises = -2], clod = [many = 2, ways = 8], cracked = [joins = ["cracked", "mud"], many = 2, ways = 8],
-  puddle = [on = "floor", kin = "puddle", joins = ["puddle", "water", "deep", "stones"], ways = 8, bears = [drop = 3]], drop = [atop = true, rings = 0.55],
-  sward = [on = "floor", joins = ["sward"], runs = 3, many = 2, ways = 8, kin = "grass"], grass = [on = "sward", runs = 3, many = 5, ways = 2, kin = "grass", low = "lowgrass", grows = true, bears = [flowers = 8]], lowgrass = [on = "sward", runs = 3, many = 5, ways = 2, kin = "grass", grows = true], shrub = [on = "sward", ways = 4, kin = "grass", grows = true],
+  mud = [on = "floor", kin = "mud", joins = ["mud"], nooks = true, heaves = "clod", dries = "cracked", many = 4, ways = 8, rings = 0.65, rises = -2], clod = [many = 2, ways = 8], cracked = [joins = ["cracked", "mud"], nooks = true, many = 2, ways = 8],
+  puddle = [on = "floor", kin = "puddle", joins = ["puddle", "water", "deep", "stones"], nooks = true, ways = 8, bears = [drop = 3]], drop = [atop = true, rings = 0.55],
+  sward = [on = "floor", joins = ["sward"], nooks = true, runs = 3, many = 2, ways = 8, kin = "grass"], grass = [on = "sward", runs = 3, many = 5, ways = 2, kin = "grass", low = "lowgrass", grows = true, bears = [flowers = 8]], lowgrass = [on = "sward", runs = 3, many = 5, ways = 2, kin = "grass", grows = true], shrub = [on = "sward", ways = 4, kin = "grass", grows = true],
   table = [casts = true, joins = ["table"], ways = 8, bears = [laid = 6]], laid = [casts = true, many = 3, ways = 8], weed = [built = true, runs = 2, many = 2, ways = 8], lily = [only = GREEN, many = 3, ways = 8], glint = [many = 3, ways = 4], flowers = [runs = 2, many = 3, ways = 8],
   // (Chairs side by side are a bench. One alone is shoved into a corner, the
   // staves lie pressed apart.)
@@ -97,7 +98,7 @@ def TILES = [
   barrel = [casts = true, joins = ["barrel"], ways = 8], broken = [casts = true, low = "lowbroken", shoved = "flatbroken"], lowbroken = [casts = true, rises = 3], flatbroken = [casts = true, rises = 2],
   chest = [casts = true, faces = "eye"], lockedChest = [casts = true, faces = "eye"], openChest = [casts = true, faces = "eye"], statue = [casts = true, many = 8, apart = 2, faces = "eye"],
   altar = [casts = true, rises = 10], cage = [casts = true, low = "lowcage", shuts = true, rises = 10], lowcage = [casts = true, rises = 10],
-  web = [joins = WALLS, ways = 8], fungus = [many = 3, ways = 8], bones = [casts = true, many = 3, ways = 8], rubble = [casts = true, many = 3, ways = 8, low = "lowrubble"], lowrubble = [casts = true, ways = 8, rises = 2], scorch = [joins = ["scorch", "sward"], many = 2, ways = 8],
+  web = [joins = WALLS, ways = 8], fungus = [many = 3, ways = 8], bones = [casts = true, many = 3, ways = 8], rubble = [casts = true, many = 3, ways = 8, low = "lowrubble"], lowrubble = [casts = true, ways = 8, rises = 2], scorch = [joins = ["scorch", "sward"], nooks = true, many = 2, ways = 8],
   floatcap = [casts = true], puffball = [casts = true], glowcap = [casts = true], sleepcap = [casts = true],
   bloodwort = HERB, gillwort = HERB, hemlock = HERB, shadewort = HERB, nettle = HERB, swiftroot = HERB, leadroot = HERB,
   pods = SHED, gillpods = SHED, hempods = SHED, shadepods = SHED, nettlepods = SHED, swiftpods = SHED, leadpods = SHED,
@@ -299,13 +300,14 @@ fun upon(key, one, other) { return if about(key).atop == true { [voxel.atop(one[
 // ways in which its sides are those, if its table says that it may lie so.
 // `kind` is the key of a tile that joins or leads, "wall", "dampwall" by water
 // or grass, or "lowwall" for one cut low before what is behind it. It has more
-// models for what is about some of its `corners`, each named by those too.
-fun sided(kind, open, x, y, style = nil, corners = []) {
+// models for what is about some of its `corners`, each named by those too, and may
+// have others of which a `nook` is taken: a quarter where it goes round a corner.
+fun sided(kind, open, x, y, style = nil, corners = [], nook = false) {
   for form in SIDED {
     var turns = for way in WAYS { if #(for side in form.sides { if sideOf(side, way) in open { side } }) == #open { way } };
     if #turns == 0 { continue; }
     if about(kind).ways == nil { turns = (for way in turns { if way < 4 { way } })[:1]; }
-    var name = form.name;
+    var name = if nook { "nook" } else { form.name };
     for of in if #corners == 0 { [] } else { SIDED } {
       var fit = for way in turns { if #(for corner in corners { if cornerAt(corner, way) in of.sides { corner } }) == #corners { way } };
       if #fit > 0 {

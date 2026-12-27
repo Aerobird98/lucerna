@@ -4,6 +4,11 @@ What changed in Avernus in each version of Lucerna, newest first.
 The game has the engine's version ([CONTRIBUTING.md](../../CONTRIBUTING.md#version-numbers)).
 What changed up to 0.199.0 is in [Lucerna's changelog](../../CHANGELOG.md).
 
+## 0.246.0 (2026-12-28)
+
+- In the voxel view the rim of mud, turf, puddles, soot and dried mud runs on round inner corners, where it broke off.
+- A ring in a pool of a cave no longer shows on the lower pool beside it.
+
 ## 0.245.0 (2026-12-28)
 
 - In the voxel view a torch stands on top of a low wall, a stump or a rock, where it was sunk into higher ones.
