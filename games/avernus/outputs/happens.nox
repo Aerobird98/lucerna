@@ -116,7 +116,9 @@ def HAPPENS = [
   },
   makes = fun(world, about) {
     var who = about.who;
-    if who != nil and about.move == "howl" { ring(world, "howl", who.x, who.y, 0); }
+    if who == nil { return; }
+    poses.makes(who, about.move);
+    if about.cry { ring(world, "howl", who.x, who.y, 0); }
   },
   alarm = fun(world, about) {
     if about.x != nil { ring(world, "alarm", about.x, about.y, 0); }

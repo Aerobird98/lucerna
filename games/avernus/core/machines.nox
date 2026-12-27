@@ -20,10 +20,11 @@ import core.rules;
 // - A feature is a tile, a pack of monsters or an item, and where in the
 //   site it goes (PLACES): "any" free cell, the one "far"thest from the
 //   hero's start, a "patch" or a "trail" of cells, a "wall" that faces the
-//   site, a "corner" of it, or its "open". A pack with none lies anywhere on
-//   it. A tile that shines lights the site, and a chest may have a trap
-//   (`rigged`, the chance of one). One with `before` is not on the site but
-//   on the last so many steps of the way there: a sign of what is to come.
+//   site or the "face" of one, a "corner" of it, or its "open". A pack with
+//   none lies anywhere on it. A tile that shines lights the site, and a chest
+//   may have a trap (`rigged`, the chance of one). One with `before` is not on
+//   the site but on the last so many steps of the way there: a sign of what is
+//   to come.
 // - A blueprint may belong to a style of architect.STYLES, or be likelier
 //   in one: its `styles` has the chance that a site is taken for it, by
 //   the style the site is built in, and none where that is left out. One
@@ -104,11 +105,11 @@ def BLUEPRINTS = [
     name = "bear's den", styles = [cave = 1], depth = [monsters.BREEDS.bear.depth, 99], site = "room", size = [30, 120], away = true, aside = true, claims = true,
     count = fun(map, sites) { return 0.5; },
     features = [
-      [mark = "claws", where = "wall", before = 12],
-      [mark = "claws", where = "wall"],
+      [mark = "claws", where = "face", before = 12],
+      [mark = "claws", where = "face"],
       [tile = level.STATUE, mark = "skull", where = "open"],
       [mark = "bones", where = "spread", count = 4],
-      [mark = "bed", where = "spread", count = 1],
+      [mark = "bed", where = "spread", count = 2],
       [item = true, where = "far", count = 2],
       [pack = true, breed = "bear", asleep = true, mark = "bed", where = "far", count = 9]
     ]
@@ -219,6 +220,26 @@ fun nooks(what) {
   };
 }
 
+// A wall cell on one of these `sides` of a cell of the site: its light shines
+// from there, so it lights the room and not what is behind the wall. It may
+// have to look on open ground at that side `alone`.
+fun walls(sides, alone = false) {
+  return fun(plan, site, feature) {
+    var open = fun(x, y) { return not level.solid(plan.map->tile(x, y)); };
+    var spots = [];
+    for cell in site.cells {
+      if not open(cell[0], cell[1]) { continue; }
+      for step in sides {
+        var x = cell[0] + step[0];
+        var y = cell[1] + step[1];
+        if plan.map->tile(x, y) != level.WALL or (alone and #(for side in level.SIDES { if open(x + side[0], y + side[1]) { side } }) > 1) { continue; }
+        spots->push([x, y, cell[0], cell[1]]);
+      }
+    }
+    return if #spots == 0 { [] } else { [plan.dice->pick(spots)] };
+  };
+}
+
 // Where a feature goes: each gives a list of [x, y, lx, ly], the cell and
 // where its light shines from.
 def PLACES = [
@@ -288,21 +309,10 @@ def PLACES = [
     }
     return spots;
   },
-  // A wall cell beside a cell of the site: its light shines from the
-  // floor in front of it, so it lights the room and not what is behind
-  // the wall.
-  wall = fun(plan, site, feature) {
-    var spots = [];
-    for cell in site.cells {
-      if level.solid(plan.map->tile(cell[0], cell[1])) { continue; }
-      for step in level.SIDES {
-        var x = cell[0] + step[0];
-        var y = cell[1] + step[1];
-        if plan.map->tile(x, y) == level.WALL { spots->push([x, y, cell[0], cell[1]]); }
-      }
-    }
-    return if #spots == 0 { [] } else { [plan.dice->pick(spots)] };
-  }
+  wall = walls(level.SIDES),
+  // One that looks on open ground at one side alone, and that is its east or
+  // its south: of those every view shows the face.
+  face = walls([[-1, 0], [0, -1]], true)
 ];
 
 // The sites of a kind on the level: each is [cells, style, gate], the gate
@@ -351,7 +361,6 @@ fun deadEnds(map) {
   }
   return found;
 }
-
 
 fun claimed(plan, site) {
   for cell in site.cells {

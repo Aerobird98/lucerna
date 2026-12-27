@@ -41,7 +41,7 @@ import voxel;
 //           wades through water, and swims where it is deep
 //   sunk    how many voxels deeper than all other ground it lies itself
 //   grows   it bends in a gust, which crosses the level
-def WALLS = ["wall", "secretDoor", "torch"];
+def WALLS = ["wall", "secretDoor", "torch", "claws"];
 def HERB = [on = "sward", ways = 4, grows = true];
 def SHED = [on = "sward", ways = 8];
 def LOOSE = [ways = 8];
@@ -52,6 +52,8 @@ def TILES = [
   // (A torch stands in a niche of a wall, a door hangs in a doorway, the bricks
   // fell from it, and a sill lies between floors of two styles: see edge.)
   niche = [built = true], torch = [kin = "wall"], doorway = [built = true], lowdoorway = [built = true], bricks = [built = true], sill = [built = true, kin = "sill"],
+  // (Of a big beast: what its claws did to a wall, the bed it lies in, a skull.)
+  claws = [built = true, kin = "wall"], lowclaws = [built = true], bed = [ground = true, runs = 6, many = 2, ways = 8, rises = -3], skull = [faces = "eye"],
   // (Rocks that stand free: a dripstone in the dark, a boulder where grass has
   // light, and one low enough to bear a torch.)
   dripstone = [bare = true, many = 12, apart = 1, ways = 8], boulder = [on = "sward", many = 9, apart = 1, ways = 8], torchstone = [kin = "torch", ways = 8, bears = [lowtorch = 11]],
@@ -75,7 +77,9 @@ def TILES = [
   floatpods = LOOSE, puffpods = LOOSE, glowpods = LOOSE, sleeppods = LOOSE
 ];
 // Who is too broad to stand on a seat or in a barrel.
-def BROAD = ["jackal", "troll", "marshtroll", "acidmound", "eel", "electriceel"];
+def BROAD = ["jackal", "troll", "marshtroll", "bear", "acidmound", "eel", "electriceel"];
+// The moves some have poses of their own for as they make them, and who.
+def ACTS = [roar = ["bear"]];
 // Who lives in deep water: it is made as it shows there. All others swim, and
 // so much of them is out of it.
 def DEEPLINGS = ["eel", "electriceel", "piranha", "fish"];
@@ -88,7 +92,7 @@ def HAND = 8;  // How high anything else flies.
 // middle of its cell, how high, and how high it is at its highest.
 def HEADS = [
   hero = [0, 21, 25], rat = [4, 4, 13], jackal = [11, 20, 26], bat = [0, 18, 25], goblin = [3, 15, 18], shaman = [3, 15, 22], fireeater = [3, 15, 18], mage = [2, 16, 20], archer = [3, 15, 18], thief = [2, 16, 20],
-  gnoll = [8, 20, 25], gnollquack = [8, 20, 24], troll = [0, 19, 23], marshtroll = [0, 19, 23], fireelemental = [-2, 25, 30], acidmound = [-1, 4, 8], eel = [3, 20, 24], electriceel = [3, 20, 25], piranha = [1, 13, 19], fish = [0, 5, 6],
+  gnoll = [8, 20, 25], gnollquack = [8, 20, 24], troll = [0, 19, 23], marshtroll = [0, 19, 23], bear = [9, 15, 23], fireelemental = [-2, 25, 30], acidmound = [-1, 4, 8], eel = [3, 20, 24], electriceel = [3, 20, 25], piranha = [1, 13, 19], fish = [0, 5, 6],
   bloat = [-1, 17, 21], giddy = [-1, 17, 20], marsh = [-1, 17, 25], spore = [-2, 22, 25], smokeshade = [-1, 23, 30], shade = [-1, 23, 30],
   "bat-down" = [2, 3, 10]
 ];
@@ -254,7 +258,8 @@ fun sided(kind, open, x, y, style = nil) {
 }
 
 // Someone by how it looks (looksOf), and what it does: "idle", "move",
-// "strike", "asleep" or "fall" as it dies; the hero can "shoot" too.
+// "strike", "asleep" or "fall" as it dies, or a move of its ACTS; the hero can
+// "shoot" too.
 fun figure(key, what) { return model("creatures/%(key)-%(what)"); }
 // What the hero wears, holds or has on its back, by its key, laid over its
 // figure as it does `what`.
@@ -341,4 +346,4 @@ fun skin(key) { return key in SKIN; }
 // A gas is as many clouds as there is of it.
 fun gas(key, volume) { return model("air/%(key)%(if volume <= 3 { 1 } else if volume <= 6 { 2 } else { 3 })"); }
 
-return [BAYS = BAYS, bay = bay, SIDES = SIDES, sideOf = sideOf, turned = turned, toward = toward, about = about, kin = kin, chance = chance, tile = tile, edge = edge, cliff = cliff, sunk = sunk, bears = bears, sided = sided, figure = figure, fire = fire, blaze = blaze, blood = blood, spray = spray, rise = rise, size = size, low = low, gas = gas, kind = kind, flight = flight, lies = lies, air = air, top = top, worn = worn, wears = wears, skin = skin, has = has, looksOf = looksOf, gear = gear, swims = swims, DEEPLINGS = DEEPLINGS, NECK = NECK];
+return [ACTS = ACTS, WALLS = WALLS, BAYS = BAYS, bay = bay, SIDES = SIDES, sideOf = sideOf, turned = turned, toward = toward, about = about, kin = kin, chance = chance, tile = tile, edge = edge, cliff = cliff, sunk = sunk, bears = bears, sided = sided, figure = figure, fire = fire, blaze = blaze, blood = blood, spray = spray, rise = rise, size = size, low = low, gas = gas, kind = kind, flight = flight, lies = lies, air = air, top = top, worn = worn, wears = wears, skin = skin, has = has, looksOf = looksOf, gear = gear, swims = swims, DEEPLINGS = DEEPLINGS, NECK = NECK];

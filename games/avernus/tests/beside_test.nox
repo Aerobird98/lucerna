@@ -13,9 +13,9 @@ import core.monsters;
 def MARKS = [
   ("#") = "wall", ("T") = "torch", (".") = "floor", ("+") = "door", ("t") = "table", ("h") = "chair", ("0") = "barrel", ("b") = "broken", ("%") = "web",
   ("~") = "water", ("W") = "deep", ("w") = "stones", (":") = "chasm", ("=") = "bridge", ("\"") = "grass", ("P") = "statue", ("s") = "secretDoor",
-  ("x") = "floor", ("d") = "wall", ("B") = "wall", ("!") = "torch"
+  ("x") = "floor", ("d") = "wall", ("B") = "wall", ("!") = "torch", ("c") = "wall", ("e") = "floor", ("k") = "statue"
 ];
-def DECOR = [x = "scorch", d = "dripstone", B = "boulder", ("!") = "torchstone"];  // What some of them have become.
+def DECOR = [x = "scorch", d = "dripstone", B = "boulder", ("!") = "torchstone", c = "claws", e = "bed", k = "skull"];  // What some of them have become.
 // A world of which all is known, with these `things` on it.
 fun drawn(rows, things = []) {
   var drawn = world.World(#rows[0], #rows);
@@ -68,6 +68,24 @@ fun testWhatGoesOnHasAModel() {
       for x in range(4) { assert(forms.sided(key, sides, x, 0) != nil, "%(key) at %(sides)"); }
     }
   }
+}
+
+// What claws did to a wall shows where it faces open ground at one side, also on
+// what is left of one cut low, and the wall goes on beside it. A bed is a ground
+// of its own, in which one lies lower.
+fun testABeastLeavesItsMarks() {
+  var place = drawn([
+    "##c###",
+    "#..e.#",
+    "c....#",
+    "#..kc#",
+    "##c###"
+  ]);
+  assert(goes(place, 2, 0, "tiles/halls/claws-one1") == "1" and goes(place, 0, 2, "tiles/halls/claws-one1") == "0", "on the faces the eye sees");
+  assert(goes(place, 2, 4, "tiles/halls/lowclaws-one1") == "3" and turn(place, 4, 3, "tiles/halls/lowclaws-one1") == nil, "and on a low one");
+  assert(has(place, forms.sided("lowwall", [2, 3], 4, 3), 4, 3), "but not where two of its sides are open");
+  assert(#beside.lies(place, 3, 1) == 1 and has(place, forms.tile("bed", nil, 3, 1), 3, 1) and beside.rise(place, [kind = "hero"], 3, 1) < 0);
+  assert(turn(place, 3, 3, "tiles/skull") != nil and has(place, forms.tile("floor", nil, 3, 3), 3, 3), "a skull on its rock lies on the floor");
 }
 
 // Tables side by side are one, and chairs a bench; one alone looks at the table.

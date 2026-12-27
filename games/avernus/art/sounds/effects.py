@@ -28,6 +28,11 @@ EFFECTS = {
     "alarm": [voice(FULL, "E6*6@13 Bb5*6@13 E6*6@13 Bb5*6@13 E6*6@13 Bb5*6@13 E6*12@13>0"), voice(FULL, "A5*36@10 A5*12@10>0")],
     "notice": [voice(FULL, "E5*4@11 Bb5*12@13>0"), voice(FULL, "-*4 A5*12@11>0")],
     "howl": [voice(HOLLOW, "A4~D5*9@5>12 D5*16@12 D5~A4*15@11>0", wobble=0.012)],
+    "roar": [
+        voice(FULL, "A3~E4*7@8>15 E4~D4*20@15 D4~A3*27@14>0", wobble=0.03),
+        voice(FULL, "Bb3~E4*7@6>12 E4~D4*20@12 D4~Bb3*27@12>0"),
+        voice(noise, "A7~E8*7@6>14 E8~A7*20@14>12 A7~A6*27@12>0"),
+    ],
     # The stairs: down, step by step.
     "stairs": [voice(HOLLOW, "A5*8@12>4 G5*8@12>4 E5*8@12>4 D5*8@12>4 A4*18@12>0"), voice(noise, "E8*2@8>4 -*6 E8*2@8>4 -*6 E8*2@8>4 -*6 E8*2@8>4 -*6 A7*5@9>0")],
     # What the pack holds.

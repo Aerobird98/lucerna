@@ -20,6 +20,7 @@ import bays
 import effects
 import hero
 import items
+import lairs
 import signs
 import states
 import stone
@@ -230,6 +231,8 @@ def house(add, style):
             put("dampwall-%s1" % name, tiles.wall, 5, at, 0.9)
         put("lowwall-%s1" % name, tiles.low_wall, 0, at)
     put("nook", tiles.wall, 0, {**all_round("wall"), "+x+y": "floor"})
+    for name, low in (("claws", False), ("lowclaws", True)):
+        put(name + "-one1", lambda s, low=low: lairs.claws(s, low), 0, parted("+x", "floor", "wall"))
     for name in IN_WALLS:  # in a wall that runs along x, and is full at the back, or one cut low
         put(name, tiles.TILES[name], 0, parted("+y-y" if name == "lowdoorway" else "+y", "floor", "wall"))
     for i in range(4):
@@ -287,6 +290,9 @@ def ground(add):
                     ROUND,
                     lambda t, k=kind, s=i, at=parted(open_, "more", "floor"): built(tiles.TILES[k], s, at),
                 )
+    for hue, i in np.ndindex(len(PAVING["cave"]), 2):
+        add("tiles/bed%d-%d" % (hue + 1, i + 1), 1, lambda t, s=SEEDS[i], h=hue: built(lambda s: lairs.bed(s, h), s))
+    add("tiles/skull", 1, lambda t: built(tiles.seated(lairs.skull)))
     above = ("floor", "chip", *IN_WALLS, "water", "deep", "sward", "grass", "lowgrass", "flowers", "bridge", "stones")
     for name, build in tiles.TILES.items():
         if name in above:
@@ -307,21 +313,18 @@ def blow(poses):
 
 def figures(add):
     """The creatures, and what the hero has on: laid over it, so it has the hero's poses."""
-    for name, (figure, *sets) in BREEDS.items():
-        idle = sets[0][0]
-        for what, poses in (("idle", sets[0]), ("move", sets[1]), ("strike", blow(sets[2]))):
+    for name, (figure, idle, move, strike, *own) in BREEDS.items():
+        sets = dict(idle=idle, move=move, strike=blow(strike), **(own[0] if own else {}))
+        for what, poses in sets.items():
             add("creatures/%s-%s" % (name, what), len(poses), lambda t, f=figure, p=poses: shape(states.Worn(f(p[t]))))
-        if len(sets) > 3:  # a school, which neither tips over nor lies down
-            add("creatures/%s-fall" % name, 4, lambda t, f=figure, p=sets[3]: shape(f(p[t])))
-            add("creatures/%s-asleep" % name, 1, lambda t, f=figure, p=idle: shape(f(p)))
-            continue
-        if name != "bat-down":
+        idle = idle[0]
+        if "fall" not in sets and name != "bat-down":
             add(
                 "creatures/%s-fall" % name,
                 4,
                 lambda t, f=figure, p=idle, m=name in MELTS: fall(states.Worn(f(p)), t, None, m),
             )
-        if name not in ("hero", "bat-down"):
+        if "asleep" not in sets and name not in ("hero", "bat-down"):
             add("creatures/%s-asleep" % name, ROUND, lambda t, f=figure, p=idle: shape(states.asleep(f(p))))
     bare = lambda pose: hero.hero(pose, weapon=None)
     add("creatures/hero-shoot", len(hero.SHOT), lambda t: shape(states.Worn(bare(hero.SHOT[t]))))

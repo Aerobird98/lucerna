@@ -63,7 +63,7 @@ fun testEveryTileHasAModel() {
   assert(#named > 20, "%(named)");
   shows("tile", named .. ["puddle", "drop", "lowtorch", "niche", "doorway", "lowdoorway"]);
   every("side of a chasm", [2, 3], fun(side) { around(fun(x, y) { assert(forms.sideOf(0, forms.cliff(side, x, y)[1]) == side); }); });
-  shows("decor", level.DECOR->keys());
+  shows("decor", for key in level.DECOR->keys() { if key != "claws" { key } });
   every("trap", terrain.TRAPS->keys(), fun(key) { forms.tile("trap", key, 0, 0); });
   var gathers = 0;
   every("edge", ["wall", "torch", "water", "grass", "chasm", "floor"], fun(key) { around(fun(x, y) { gathers += if forms.edge(key, y % 2 == 0, x % 4, x, y) == nil { 0 } else { 1 }; }); });
@@ -148,7 +148,7 @@ fun testWhatIsOnATileIsSeen() {
     for key in hides { assert((forms.low(key, on) == key) == (key == "cage" and on == "item"), "%(key) under %(on)"); }
     around(fun(x, y) { forms.tile(forms.low("grass", on), nil, x, y); });
   }
-  for breed in ["jackal", "troll", "marshtroll", "acidmound"] { assert(breed in monsters.BREEDS->keys() and forms.size([breed = breed]) == "broad", breed); }
+  for breed in ["jackal", "troll", "marshtroll", "bear", "acidmound"] { assert(breed in monsters.BREEDS->keys() and forms.size([breed = breed]) == "broad", breed); }
   for key in ["altar", "chair", "broken", "cage"] { assert(forms.rise(forms.low(key, "someone")) > 0, key); }
   for key in ["water", "deep"] { assert(forms.rise(forms.low(key, "someone")) < 0, key); }
 }
@@ -157,8 +157,9 @@ fun testWhatIsOnATileIsSeen() {
 // it leads to, turned so that the sides of the model are those.
 fun testEveryWallAndBridgeHasAModel() {
   // (With ground behind it, at the sides 2 and 3, a wall is cut low. A damp one
-  // has an open side at least: the one it is damp from.)
-  var those = [wall = range(4), dampwall = range(1, 4), lowwall = range(16), bridge = range(16)];
+  // has an open side at least: the one it is damp from. What claws did shows on
+  // one with one such side.)
+  var those = [wall = range(4), dampwall = range(1, 4), lowwall = range(16), claws = [1, 2, 4, 8], lowclaws = [1, 2, 4, 8], bridge = range(16)];
   for style in architect.STYLES->keys() {
     for kind in those {
       every("%(kind) in the %(style)", for bits in those[kind] { bits }, fun(bits) {
@@ -172,6 +173,7 @@ fun testEveryWallAndBridgeHasAModel() {
 fun testEveryBreedHasAModel() {
   for what in ["idle", "move", "strike", "asleep", "fall"] { every("breed (%(what))", monsters.BREEDS->keys(), fun(key) { forms.figure(key, what); }); }
   for what in ["idle", "move", "strike", "shoot", "fall"] { forms.figure("hero", what); }
+  for move, who in forms.ACTS { every("breed (%(move))", who, fun(key) { forms.figure(key, move); }); }
   // A bat that cannot fly crawls.
   var bat = [kind = "monster", breed = "bat", conditions = [[key = "floating"]]];
   assert(forms.looksOf(bat) == "bat");
@@ -560,7 +562,7 @@ fun happening() {
     ["flashes", [cells = around, bolt = "fireball", wait = 0]], ["flashes", [cells = around, item = item, wait = 0]], ["flashes", [cells = around, flash = "current", wait = 0]],
     ["flashes", [cells = [[x, y]], flash = "hurt", who = hero, by = [x = x + 1, y = y], wait = 0]], ["explode", [cells = around]], ["explode", [cells = []]], ["notices", [who = hero]], ["afflicted", [who = hero, condition = "wet", fresh = true]],
     ["pickup", [who = hero, at = [x = x, y = y], item = item]], ["splashes", [at = [x = x, y = y]]], ["trap", [x = x, y = y]], ["pod", [at = [x = x, y = y], pod = "pods"]], ["heals", [who = hero]],
-    ["teleported", [who = hero, from = [x + 3, y]]], ["mapped", [at = [x = x, y = y], cells = around]], ["makes", [who = hero, move = "howl"]], ["alarm", [x = x, y = y]], ["level", [depth = 2]]
+    ["teleported", [who = hero, from = [x + 3, y]]], ["mapped", [at = [x = x, y = y], cells = around]], ["makes", [who = hero, move = "howl", cry = true]], ["alarm", [x = x, y = y]], ["level", [depth = 2]]
   ]];
 }
 
