@@ -1,0 +1,179 @@
+// Mud: whom it slows, what it does to whoever comes out of it, the gas of a
+// bog, and where it lies.
+import core.level;
+import core.play;
+import core.rules;
+import core.stats;
+import core.terrain;
+import tests.scene;
+
+// The hero alone in a walled room, with a strip of mud to the right of it, so
+// many cells long and as wide as the room.
+fun mire(long_ = 3) {
+  var game = scene.alone(6, true);
+  var hero = game.hero;
+  for x in range(hero.x + 1, hero.x + 1 + long_) {
+    for y in range(hero.y - 5, hero.y + 6) { game.level->setTile(x, y, level.MUD); }
+  }
+  game.hero.maxHp = 1000;
+  game.hero.hp = 1000;
+  scene.rests(game, 1);  // (Now the hero has the energy for a step.)
+  return game;
+}
+fun times(game, key) { return #(for one in scene.said(game) { if one == key { one } }); }
+// The hero takes a step; gives how many turns it took.
+fun steps(game, dx, dy = 0) {
+  var before = game.loop.rounds;
+  var x = game.hero.x + dx;
+  assert(game->obey("walk", [dx, dy, false]), "no step");
+  for i in range(8) { if game.hero.x != x or game.loop.rounds == before { game->step(1, true); } }
+  game->step(10, true);
+  assert(game.hero.x == x, "it did not get there");
+  return game.loop.rounds - before;
+}
+
+// Whether the hero, who rests, leaves its scent where it is.
+fun smells(game) {
+  var before = game.level.scent->get(game.hero.x, game.hero.y);
+  scene.rests(game, 1);
+  return game.level.scent->get(game.hero.x, game.hero.y) < before;
+}
+
+// Who is in the mud is slowed for so long and a step more, however wise it is,
+// but not one that floats; and a way over it counts twice, for whoever looks for
+// one.
+fun testMudSlows() {
+  for wisdom in [1, 3] {
+    var game = mire();
+    var hero = game.hero;
+    var map = game.level;
+    hero.base.wisdom = wisdom;
+    stats.refresh(hero);
+    var turns = for i in range(5) { steps(game, 1) };
+    assert("%(turns)" == "[1, 2, 2, 2, 1]", "%(turns)");
+    assert(times(game, "message.recovered.you") == 1, "%(scene.said(game))");
+    steps(game, -1);
+    assert(map->costOf(hero)->get(hero.x - 1, hero.y) == 2 and map->knownWay(hero)->get(hero.x - 1, hero.y) == 2, "a way through it counts as one round it");
+    game->afflict(hero, "floating", 20);
+    assert(map->knownWay(hero)->get(hero.x - 1, hero.y) == 1);
+    assert("%(for i in range(3) { steps(game, -1) })" == "[1, 1, 1]" and not hero->under("slowed"), "it slows one that floats");
+  }
+}
+
+// It takes the haste of one that is hasted, as all does that slows.
+fun testMudTakesHaste() {
+  var game = mire();
+  var hero = game.hero;
+  game->bestow(hero, "hasted", 20);
+  hero.x += 1;
+  scene.rests(game, 1);
+  assert(not hero->under("hasted") and times(game, "message.recovered.you") == 1, "%(scene.said(game))");
+  scene.rests(game, 2);
+  assert(hero->under("slowed"));
+}
+
+// How many turns one of a breed takes over five cells of mud, after the hero.
+fun crosses(breed) {
+  var game = mire(5);
+  var hero = game.hero;
+  var one = scene.put(game, breed, hero.x + 5, hero.y);
+  one.breed = clone(one.breed);
+  one.breed.moves = [];
+  hero.x -= 4;
+  one->spot(game, hero);
+  for turns in range(60) {
+    if game.level->tile(one.x, one.y) != level.MUD { return turns; }
+    scene.rests(game, 1);
+  }
+}
+
+// Whoever lives in it is as quick there as anywhere, and sooner out of it than
+// another of its speed.
+fun testWhoLivesInTheMudIsNotSlowed() {
+  var troll = crosses("troll");
+  var marshtroll = crosses("marshtroll");
+  assert(troll > 1.5 * marshtroll, "%(troll) turns, and %(marshtroll)");
+}
+
+// What was in the mud is muddy for a while: it is told so once, it leaves no
+// scent, and the water washes it off.
+fun testMudSticks() {
+  var game = mire(1);
+  var hero = game.hero;
+  var map = game.level;
+  steps(game, 1);
+  steps(game, 1);
+  assert(hero->under("muddy") and times(game, "message.mud.covers.you") == 1, "%(scene.said(game))");
+  assert(hero->left("muddy") >= rules.turns.muddy - 2, "%(hero->left("muddy"))");
+  assert(not smells(game), "it can be followed by its scent");
+  steps(game, -1);
+  steps(game, 1);
+  assert(times(game, "message.mud.covers.you") == 1, "it is told again");
+  map->setTile(hero.x + 1, hero.y, level.WATER);
+  steps(game, 1);
+  assert(not hero->under("muddy") and hero->under("wet") and times(game, "message.water.mud.you") == 1, "%(scene.said(game))");
+  assert(smells(game), "clean, it still leaves no scent");
+}
+
+// It puts out whoever burns, and the next turn it covers them: then they do not
+// catch fire. One that floats over it stays as it was.
+fun testNothingBurnsInTheMud() {
+  var game = mire();
+  var hero = game.hero;
+  var troll = scene.put(game, "troll", hero.x + 2, hero.y);
+  game->afflict(hero, "burning", 9);
+  steps(game, 1);
+  scene.rests(game, 1);
+  assert(not hero->under("burning") and hero->under("muddy") and times(game, "message.mud.douse.you") == 1, "%(scene.said(game))");
+  terrain.catch(game, hero);
+  assert(not hero->under("burning"), "it caught fire");
+  stats.cure(troll, "muddy");
+  game->afflict(troll, "floating", 9);
+  terrain.catch(game, troll);
+  game->acted(troll);
+  assert(troll->under("burning") and not troll->under("muddy"), "the mud got at one that floats");
+}
+
+// Swamp gas comes up all over a bog; and mud that is no bog has none.
+fun testGasComesUpInABog() {
+  var game = mire();
+  var hero = game.hero;
+  var map = game.level;
+  map.vents = [];
+  for turn in range(100) { terrain.update(game); }
+  assert(#map.gas == 0, "there is gas");
+  var bog = [[hero.x + 1, hero.y], [hero.x + 3, hero.y + 3]];
+  map.vents = [bog];
+  var met = [=];
+  for turn in range(400) {
+    map.gas = [=];
+    terrain.update(game);
+    for at in bog { if map.gas[map->index(at[0], at[1])] != nil and map.gas[map->index(at[0], at[1])].kind == "methane" { met["%(at)"] = true; } }
+  }
+  assert(#met == 2, "%(met)");
+}
+
+// It lies in caves and ruins alone, some of it beside the water, never at a door,
+// the stairs or where the hero starts; and a bog lets gas up all over.
+fun testMudLiesInCavesAndRuins() {
+  var levels = 0;
+  var bogs = 0;
+  var banks = 0;
+  for seed in range(1, 25) {
+    var map = play.unwatched(seed, nil).level;
+    var mud = map.tiles->cells(level.MUD);
+    if #mud > 0 { levels += 1; }
+    for cell in mud {
+      assert(map->styleAt(cell[0], cell[1]) in ["cave", "ruin"], "%(seed): mud in a %(map->styleAt(cell[0], cell[1]))");
+      for side in level.SIDES {
+        var beside = map->tile(cell[0] + side[0], cell[1] + side[1]);
+        assert(not (beside in [level.DOOR, level.STAIRS, level.LOCKED]), "%(seed): mud at a %(level.TILES[beside].key)");
+        if beside == level.WATER { banks += 1; }
+      }
+      assert(cell[0] != map.start[0] or cell[1] != map.start[1]);
+    }
+    for vent in map.vents { if #vent > 1 { bogs += 1; } }
+  }
+  assert(levels > 6 and levels < 24 and banks > 10, "mud on %(levels) of 24 levels, %(banks) cells at the water");
+  assert(bogs > 0, "no bog");
+}

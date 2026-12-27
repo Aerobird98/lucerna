@@ -5,6 +5,11 @@ A version is the one in `project()` of `CMakeLists.txt`; what its three numbers 
 Every commit that changes the version adds its entry here.
 What changed in Avernus after 0.199.0 is in [its own changelog](games/avernus/CHANGELOG.md); up to 0.199.0 it is here.
 
+## 0.237.0 (2026-12-27)
+
+- `voxel.water` gives the water of each cell a colour, which runs into the next one's and lies on all that is seen through it.
+- What lies deep in water shows less than what is near its face, where both showed as much.
+
 ## 0.236.0 (2026-12-27)
 
 - In the voxel view what is remembered has the hue of the `dark` that `voxel.light` is given, where it was always blue.

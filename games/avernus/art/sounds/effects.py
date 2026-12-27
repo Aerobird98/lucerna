@@ -15,6 +15,11 @@ EFFECTS = {
     "explode": [voice(noise, "A8*3@15 A7*6@15 E7*8@15>12 A6*42@11>0"), voice(triangle, "A3~A1*14@15>6")],
     "fire": [voice(noise, "A6*2@5 C7*2@8 E7*3@12 G7*3@13 E7*4@11 D7*4@9 A6*8@8>0")],
     "splash": [voice(noise, "A9*2@10 E9*2@12 A8*5@9>0"), voice(HOLLOW, "-*5 E5~A5*4@10>3 -*1 A5~D6*3@7>0")],
+    # A foot goes into the mud, and the mud lets go of it.
+    "squelch": [voice(noise, "E9*2@11 A8*3@11>4 -*2 A8*2@7 A9*3@9>0"), voice(HOLLOW, "D5~A4*4@7>3 -*3 A4~G5*4@7>0")],
+    # Something moves in the grass, and a snake in it warns.
+    "rustle": [voice(noise, "A8*2@7>3 -*2 C9*3@11>3 -*1 A8*2@8>3 -*2 C9*5@10>0")],
+    "hiss": [voice(noise, "A8*3@3>8 D9*8@9>12 C9*3@12>9 D9*17@12>0")],
     # What flies.
     "throw": [voice(noise, "A8*2@4 C9*2@6 A9*2@8 E9*7@6>0")],
     "shoot": [voice(FULL, "E5~A4*3@14>9 A4*8@8>0"), voice(noise, "A9*2@13 E9*9@8>0")],
@@ -32,6 +37,12 @@ EFFECTS = {
         voice(FULL, "A3~E4*7@8>15 E4~D4*20@15 D4~A3*27@14>0", wobble=0.03),
         voice(FULL, "Bb3~E4*7@6>12 E4~D4*20@12 D4~Bb3*27@12>0"),
         voice(noise, "A7~E8*7@6>14 E8~A7*20@14>12 A7~A6*27@12>0"),
+    ],
+    # Two hoarse voices by turns, and wings.
+    "caw": [
+        voice(THIN, "D5~E5*3@9>14 E5~A4*9@14>7 -*7 D5~E5*3@9>13 E5~A4*10@13>0", wobble=0.04),
+        voice(FULL, "-*10 A4~D5*3@6>11 D5~G4*9@11>5 -*7 A4~D5*3@5>9 D5~G4*12@9>0", wobble=0.04),
+        voice(noise, "A8*3@7>11 A8~A7*7@10>3 E9*3@8>1 A8*3@6>9 E9*3@8>1 A8*3@7>10 E9*3@7>1 A8*3@6>8 E9*3@6>1 -*2 E9*3@5>1 -*2 E9*3@4>0"),
     ],
     # The stairs: down, step by step.
     "stairs": [voice(HOLLOW, "A5*8@12>4 G5*8@12>4 E5*8@12>4 D5*8@12>4 A4*18@12>0"), voice(noise, "E8*2@8>4 -*6 E8*2@8>4 -*6 E8*2@8>4 -*6 E8*2@8>4 -*6 A7*5@9>0")],

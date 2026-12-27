@@ -1647,6 +1647,30 @@ static void testVoxels(const fs::path &folder) {
     };
     CHECK(marked({{3, 2, 3, -1}})[0xff64a519] > 900 && marked({})[0xff024103] > 1000);
     CHECK(marked({{0, 2, 3, -30}})[0xff5c6e19] == small[0xffc86432]);
+    // Water, which is glass in the ground, lets as much of each colour through
+    // as is said of its cell, all of it where nothing is, and the less the
+    // deeper it is; from one cell to the next that changes by and by.
+    scene.models.push_back(Model::pane());
+    auto sunken = [&](int deep, int z) {
+        scene.things = {{3, 2, 3, z - deep}, {3, 3, 3, z - deep}, {4, 2, 3, z}, {4, 3, 3, z}};
+        scene.changes++;
+        painter.paint(scene, 160, 80, 1, 0);
+        return painted();
+    };
+    auto most = [&](int deep, int z) {
+        std::map<std::uint32_t, int> count = sunken(deep, z);
+        std::uint32_t color = std::max_element(count.begin(), count.end(), [](const auto &one, const auto &other) { return one.second < other.second; })->first;
+        return std::array<int, 3>{static_cast<int>(color >> 16 & 255), static_cast<int>(color >> 8 & 255), static_cast<int>(color & 255)};
+    };
+    const std::array<int, 3> bright = most(2, -12);
+    const std::array<int, 3> above = most(2, -8);
+    const std::size_t shades = sunken(2, -12).size();
+    CHECK(most(8, -12)[0] < bright[0]);
+    scene.water = {6, 6, {1, 0.5F, 0.25F}};
+    const std::array<int, 3> tinted = most(2, -12);
+    CHECK(tinted[0] == bright[0] && tinted[1] < bright[1] * 3 / 4 && tinted[2] < tinted[1] && sunken(2, -12).size() == shades && most(2, -8) == above);
+    for (int y = 0; y < 6; y++) scene.water.at(2, y) = {1, 1, 1};
+    CHECK(sunken(2, -12).size() > shades + kCellBlocks / 2);
 
     // Painted by the patches that changed, a picture is the one painted anew of
     // the same level somewhere else; also for one who is told only what was
@@ -1657,9 +1681,10 @@ static void testVoxels(const fs::path &folder) {
         return static_cast<int>((dice >> 8) % sides);
     };
     // (Far from the edges of the light, which are where the level's are.)
-    scene.things = {{3, 10, 11, -12}};
+    scene.things = {{3, 10, 11, -12}, {4, 9, 10, -12}, {4, 10, 10, -12}};
     for (int i = 0; i < 40; i++) scene.things.push_back({0, roll(8) + 6, roll(8) + 7, roll(9) - 4, roll(8), roll(4), static_cast<Look>(roll(4)), -1});
     scene.light = {60, 40, {0.5F, 0.7F, 1.0F}};
+    scene.water = {60, 40, {0.9F, 0.4F, 0.6F}};
     std::vector<std::uint32_t> told;
     for (int step = 0; step < 160; step++) {
         if (step == 80) scene.things.resize(1);
@@ -1670,6 +1695,7 @@ static void testVoxels(const fs::path &folder) {
         if (roll(4) == 0) one.x = roll(8) + 6;
         if (roll(4) == 0) one.stain = roll(3) - 1;
         if (roll(4) == 0) scene.light.at(roll(6) + 8, roll(6) + 8) = {1.0F, 0.2F, 0.1F};
+        if (roll(4) == 0) scene.water.at(roll(6) + 8, roll(6) + 8) = {0.3F, 0.8F, 1.0F};
         if (roll(2) == 0) scene.eyeX = one.x + roll(32) / 16.0 - 1;
         if (roll(2) == 0) scene.eyeY = one.y + roll(32) / 16.0 - 1;
         scene.changes++;
@@ -1682,7 +1708,10 @@ static void testVoxels(const fs::path &folder) {
         auto move = [](auto &x, auto &y) { x += 30, y += 10; };
         move(on.eyeX, on.eyeY);
         for (int y = 0; y < 30; y++) {
-            for (int x = 0; x < 30; x++) on.light.at(x + 30, y + 10) = scene.light.at(x, y);
+            for (int x = 0; x < 30; x++) {
+                on.light.at(x + 30, y + 10) = scene.light.at(x, y);
+                on.water.at(x + 30, y + 10) = scene.water.at(x, y);
+            }
         }
         for (Placed &thing : on.things) move(thing.x, thing.y);
         for (Mark &mark : on.marks) move(mark.x, mark.y);
@@ -1721,7 +1750,6 @@ static void testVoxels(const fs::path &folder) {
     // without, first that of which the most does. (There can be the shade at the
     // rims of a thing too, where nothing else is.) Glass is seen through.
     scene.light = {0, 0};
-    scene.models.push_back(Model::pane());
     std::vector<std::uint32_t> tall;
     for (std::uint32_t i = 0; i < 40 * 16; i++) tall.push_back(i % 4 | (i / 4 % 4) << 8 | (i / 16) << 16);
     std::optional<Model> post = Model::read(file(kCellVoxels, tall, 1), error);

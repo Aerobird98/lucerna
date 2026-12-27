@@ -76,7 +76,8 @@ fun testABarricadeIsBurned() {
   for seed in range(1, 12) {
     var game = play.unwatched(seed, nil);
     var gates = for machine in game.level.machines { if machine.gate != nil and game.level->tile(machine.gate[0], machine.gate[1]) == level.BARRICADE { machine.gate } };
-    if #gates == 0 { continue; }
+    // (What a vault it sees shows, it knows at once.)
+    if #gates == 0 or game.hero.lore->knows("incineration") { continue; }
     scene.clear(game);
     game.level->reveal();
     var hero = game.hero;
@@ -126,7 +127,7 @@ fun testABlowGoesPastACornerThatIsNotSolid() {
     step.careful = true;
     var gone = step->perform(game, hero);
     assert(gone.instead != nil, "a blow past a corner of %(level.TILES[tile].key) is refused: %(gone)");
-    var back = tactics.downhill(game, troll, game->toHero(troll), hero);
+    var back = tactics.downhill(game, troll, game->toward(troll, hero), hero);
     assert(back.dx == 1 and back.dy == -1, "the troll does not strike past a corner of %(level.TILES[tile].key)");
   }
 }
@@ -439,7 +440,7 @@ fun testAWalkKeepsOffOneThatIsCalm() {
       bear.seenAt = if known == "never" { nil } else { [bear.x, bear.y] };
       game.seen->set(bear.x, bear.y, if known == "seen" { 1 } else { 0 });
       var path = terrain.way(game, hero, bear.x + 5, bear.y).path;
-      var near = for step in path { if rl.steps(step[0], step[1], bear.x, bear.y) <= bear.breed.calm { step } };
+      var near = for step in path { if rl.steps(step[0], step[1], bear.x, bear.y) <= bear.breed.neutral { step } };
       assert((#near == 0) == (known != "never"), "asleep %(asleep), %(known): the way is %(path)");
       if known == "seen" { assert(terrain.way(game, hero, bear.x, bear.y).path != nil, "asleep %(asleep): no way to fight it"); }
     }
@@ -471,6 +472,35 @@ fun testTheOnlyWayPastOneThatIsCalm() {
       assert(game.level->known(5, 5), "asleep %(asleep), it plays %(plays): the other end is not seen");
     }
   }
+}
+
+// On its way past to the stairs it goes on, though from there it gets to a thing
+// that it does not from where it keeps off, the way round that leads to it:
+// or it would go to and fro at the edge.
+fun testItGoesOnPastOneThatIsCalm() {
+  var game = passage(40);
+  var hero = game.hero;
+  var map = game.level;
+  hero.x = 20;
+  for x in range(5, 45) { map->setTile(x, 6, level.FLOOR); }
+  map->setTile(44, 5, level.STAIRS);
+  map.stairs = [44, 5];
+  // The way round, from the passage to right behind the bear.
+  for x in range(25, 31) { map->setTile(x, 10, level.FLOOR); }
+  for y in range(7, 10) { map->setTile(25, y, level.FLOOR); }
+  for y in [8, 9] { map->setTile(30, y, level.FLOOR); }
+  map->reveal();
+  game->lay(items.Item("healing"), 30, 8);
+  scene.put(game, "bear", 30, 6, true).seenAt = [30, 6];
+  for one in game.items { one.seen = true; }
+  game.loop.actors = [hero];
+  game.loop.current = 0;
+  for turn in range(120) {
+    if hero.pilot == nil { game->auto(); }
+    game->step(10, true);
+    if hero.x > 32 { return; }
+  }
+  assert(false, "it is at %(hero.x), %(hero.y) still, %(hero.pilot.doing)");
 }
 
 // Two that stay where they are, each in sight over statues from one end of a
@@ -642,5 +672,5 @@ fun testASecretDoorFarAwayIsFound() {
   for x in range(4, 37) { for y in range(4, 7) { map->remember(x, y); } }
   game->look();
   plays(game, 300);
-  assert(game.level.depth == 2, "it does not get to the stairs: %(hero.pilot.doing) at %(hero.x)");
+  assert(game.level.depth > 1, "it does not get to the stairs: %(hero.pilot.doing) at %(hero.x)");
 }

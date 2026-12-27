@@ -66,20 +66,20 @@ fun testASecretDoorOpensToWhoKnowsOfIt() {
 // a way for all.
 fun testAShutDoorKeepsABeastOut() {
   for key, breed in monsters.BREEDS {
-    if breed.deep { continue; }
+    if breed.lives == level.DEEP { continue; }
     var made = rooms();
     var game = made.game;
     var one = scene.put(game, key, made.x + 1, made.y);
     var flits = breed.flits;
     breed.flits = nil;
-    var way = game->toHero(one)->get(one.x, one.y);
+    var way = game->toward(one, game.hero)->get(one.x, one.y);
     assert(walks(game, one, -1, 0) != (breed.barred == true) and (one.x == made.x) != (breed.barred == true), "%(key) at the door: %(one.x)");
     assert((way == 2) != (breed.barred == true), "%(key) has a way of %(way) steps to the hero");
     if breed.barred {
       // Held open by a thing in it, it lets it by.
       game->lay(items.Item("dagger"), made.x, made.y);
       game.level->unshut(made.x, made.y);
-      assert(game->toHero(one)->get(one.x, one.y) == 2 and walks(game, one, -1, 0) and one.x == made.x, "%(key) does not go through an open door");
+      assert(game->toward(one, game.hero)->get(one.x, one.y) == 2 and walks(game, one, -1, 0) and one.x == made.x, "%(key) does not go through an open door");
     }
     breed.flits = flits;
   }

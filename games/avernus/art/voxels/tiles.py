@@ -3,6 +3,7 @@
 # top face is at z = G - 1 and things stand on z = G, which is z = 0 of a
 # creature's cell. Banks, pit walls and shores are not drawn: they show by
 # themselves where a lower tile meets a higher one.
+import itertools
 import math
 
 import numpy as np
@@ -120,6 +121,25 @@ def tuft(t, cx, cy, r, hgt, seed, low=False):
             t.put(cx + a + bent * (parts[0] + push), cy + b + bent * parts[1], G + z, tone, fam, 0)
 
 
+RUSHES = ((0, 0, 17, 1), (5, -3, 14, 1), (-4, 3, 12, 1), (2, 1, 10, 0), (-2, -1, 11, 0), (3, -5, 7, 0), (-5, 1, 6, 0), (6, 0, 8, 0), (0, 4, 7, 0), (-1, -4, 8, 0))
+
+
+def rushes(t, cx, cy, many, seed):
+    """Bulrushes: stalks that stand apart, each with its brown head under the tip, and blades about them that part toward theirs. The
+    gust bends them."""
+    push = round(wind(cx, cy, 1.4))
+    for dx, dy, hgt, stalk in RUSHES[many:]:
+        if seed % 2:
+            dx, dy = dy, dx
+        out = 0 if stalk else 1
+        for z in range(hgt):
+            tip = z / hgt
+            x, y = cx + dx + push * (tip > 0.6) + out * (tip > 0.5) * np.sign(dx), cy + dy + out * (tip > 0.75) * np.sign(dy)
+            head = stalk and hgt - 6 <= z < hgt - 1
+            for c, d in np.ndindex(1 + head, 1 + head):
+                t.put(x + c, y + d, G + z, 1.3 + 0.2 * (z - hgt + 6) if head else 1.1 + 1.9 * tip, "umber" if head else "marsh", 0)
+
+
 # What gathers at the foot of a wall: cushions of moss (how far along it from the first each is, how wide and how high).
 MOSS = (
     ((0, 3.2, 3), (6, 2.2, 2), (-5, 1.6, 1)),
@@ -136,7 +156,7 @@ def floor(seed=0, hue=2):
     for k, f in SIDES.items():
         beside = CTX.side(k)
         ks = sum(map(ord, k))
-        if beside not in ("wall", "water", "grass") or (beside == "wall" and seed % 2):
+        if beside not in ("wall", "water", "grass", "mud") or (beside == "wall" and seed % 2):
             continue
         at = lambda u, d: {"+x": (N - 1 - d, u), "-x": (d, u), "+y": (u, N - 1 - d), "-y": (u, d)}[k]
         u0 = 6 + int((h(seed, ks, 51) + 0.5) * 16)
@@ -145,6 +165,8 @@ def floor(seed=0, hue=2):
                 if 2 <= u0 + du < N - 4:
                     x, y = at(u0 + du, 3)
                     moss(t, x, y, r, hh)
+        elif beside == "mud":
+            rushes(t, *at(u0, 6), (0, 3, 1, 2)[seed], seed)
         else:
             for du, r, hgt in ((0, 3.0, 7), (9, 3.8, 9), (-8, 2.4, 5)):
                 if 2 <= u0 + du < N - 4:
@@ -312,20 +334,7 @@ def water(seed=0, deep=False):
             for z in range(bed + step + 1, top + 1):
                 foam = z == top and brink == 0 and h(x // 4 + seed + beat(8), y // 4, 53) > -0.25
                 t.put(x, y, z, 3.6 if foam else (1.35 if deep else 2.0) + step * 0.35, "pool", 0)
-                t.wet[x, y, z] = not foam
-    if not deep and seed % 4 == 3:
-        for i in range(3):
-            cx = 7 + int((h(i, seed, 54) + 0.5) * 18)
-            cy = 7 + int((h(i, seed, 55) + 0.5) * 18)
-            r = 3 - i % 2
-            for dx in range(-r, r + 1):
-                for dy in range(-r, r + 1):
-                    if abs(dx) + abs(dy) <= r * 1.5 and not (dx > 0 and dy == 0):
-                        t.put(cx + dx, cy + dy, top, 2.2 + (0.5 if abs(dx) + abs(dy) < r else 0), "moss", 0)
-                        t.wet[cx + dx, cy + dy, top] = False
-            if i == 0:
-                t.put(cx, cy, top + 1, 3.4, "plum")
-                t.put(cx - 1, cy, top + 1, 3.9, "bone")
+                t.wet[x, y, z] = True
     return t
 
 
@@ -370,6 +379,27 @@ def puddle(seed=0):
     return t
 
 
+TRODDEN = (15, 1, 35, 18)  # lumps and hollows of these seeds are few and large
+
+
+def mud(seed=0):
+    """Mud on a floor: a low mass with a round rim, trodden into lumps, and murky water stands in the hollows between them. Toward its
+    sides, where more of it goes on, it is even, so one tile runs into the next."""
+    t = Tile(seed)
+    for x, y in np.ndindex(N, N):
+        deep, e = spread(x, y, seed), edge(x, y)
+        if deep < 0:
+            continue
+        roll = 2.4 * patches(x, y, TRODDEN[seed], 11) * min(1, e / 6, deep / 6)
+        hollow, high = roll < -0.4, 0 if deep < 1.5 else 1 + (roll > 0.4)
+        for z in range(G - 1, G + (0 if hollow else high)):
+            t.put(x, y, z, 0.85 + 0.4 * (z - G + 1) + 0.45 * patches(x, y, seed + 9, 12) - 0.25 * (e == 0), "mire", 0)
+        if hollow:
+            t.put(x, y, G, 2.7 if roll > -0.46 and x + y > 31 else 2.0, "murk", 0)
+            t.wet[x, y, G] = True
+    return t
+
+
 def drop(seed=0):
     """Now and then a drop falls into a puddle: a ring runs out in the water's face, off the middle of it."""
     t = Tile(seed)
@@ -382,67 +412,97 @@ def drop(seed=0):
     return t
 
 
-def weed(kind=0, seed=0):
-    """What lives on the bed of deep water, seen through it: ribbons of weed that sway, a coral that branches with a light at every
-    tip, domes that breathe, or a stand of tubes. Pale and cold, as what never saw the sun. It moves slowly, with FRAME."""
+def lily(seed=0, stems=False):
+    """Pads that lie on the water, each with a notch, and a flower on one. Over deep water they stand on `stems`, from the bed up."""
     t = Tile(seed)
-    Z = G - 10  # the bed
+    r = lambda k: h(k, 4 * seed + 3, 54) + 0.5
+    for i in range(3 + stems):
+        cx, cy, wide = 7 + int(r(i) * 18), 7 + int(r(i + 9) * 18), 3 - i % 2
+        for dx, dy in itertools.product(range(-wide, wide + 1), repeat=2):
+            if abs(dx) + abs(dy) <= wide * 1.5 and not (dx > 0 and dy == 0):
+                t.put(cx + dx, cy + dy, G - 1, 2.2 + (0.5 if abs(dx) + abs(dy) < wide else 0), "moss", 0)
+        for z in range(BED, G - 1) if stems else ():
+            t.put(cx, cy, z, 1 + 0.12 * (z - BED), "moss", 0)
+        if i == 0:
+            t.put(cx, cy, G, 3.4, "plum")
+            t.put(cx - 1, cy, G, 3.9, "bone")
+    t.floats = True
+    return t
+
+
+BED = G - 10  # of deep water; its face is at G - 2, so what lives under it is no higher than G - 4
+
+
+def ribbons(t, seed, fams):
+    """Weed in clumps, which sways."""
+    clumps = (((10, 12, 5), (22, 22, 4), (24, 8, 2)), ((21, 12, 5), (9, 23, 4)))[seed]
+    for c, (cx, cy, many) in enumerate(clumps):
+        for i in range(many):
+            x, y = cx + (0, 3, -3, 1, -1)[i], cy + (0, 1, -1, -4, 4)[i]
+            top = 7 - (0, 1, 1, 3, 2)[i] - c
+            fam = fams[(i + c) % 3 == 0]
+            for z in range(top):
+                sway = int(round(math.sin((FRAME / 8 + c / 3 + i / 9 - z / 9) * math.pi) * 1.6 * z / 7))
+                for a in (0, 1) if z < top - 1 else (0,):
+                    t.put(x + sway + a, y - sway, BED + z, 1.2 + 2.0 * z / 7 + 0.3 * a, fam, 0)
+                if z % 3 == 1:
+                    t.put(x + sway + (2 if i % 2 else -1), y - sway, BED + z + 1, 1.8 + 1.6 * z / 7, fam, 0)
+
+
+def coral(t, seed, fam, tips):
+    """One that branches, with a light at every tip."""
+    stems = (((12, 13, 1.0), (22, 21, 0.7), (9, 24, 0.5)), ((20, 18, 1.15), (9, 9, 0.6)))[seed]
+    for i, (x, y, k) in enumerate(stems):
+        many = 5 + seed * (i == 0)
+        for q in range(many):
+            a = q * 2 * math.pi / many + i
+            last = (x, y, BED - G)
+            for s in range(1, 5):
+                far, up = s * 1.35 * k, min(5, s * 1.6 * k + q % 2)
+                to = (x + math.cos(a) * far, y + math.sin(a) * far, BED - G + up)
+                line(t, [round(v) for v in last], [round(v) for v in to], 1.3 + s * 0.45, fam)
+                last = to
+            tip = [int(round(v)) for v in last]
+            t.put(tip[0], tip[1], G + tip[2] + 1, 3.6 + 0.4 * (beat(4, 4 * q) == 0), tips, 0, True)
+
+
+def domes(t, seed, fam):
+    """Round ones that breathe."""
+    all_ = (
+        ((12, 14, 5.2), (23, 11, 3.0), (20, 24, 3.8), (6, 24, 2.2)),
+        ((21, 19, 4.6), (10, 22, 3.4), (13, 9, 2.4)),
+    )[seed]
+    for i, (x, y, w) in enumerate(all_):
+        dome(t, x, y, BED - G, w, int(w) + (beat(4, 4 * i) == 1), 1.1, fam, light=1.7)
+        for a, b in ((0, 0), (2, 1), (-1, 2), (1, -2)) if w > 3 else ():
+            top = np.flatnonzero(t.occ[x + a, y + b, :G])
+            t.put(x + a, y + b, top.max(), 3.8, fam, 0, True)
+
+
+def tubes(t, seed, fam):
+    """A stand of them, some with a light in it."""
     r = lambda k: h(seed * 7 + k, 29, 41) + 0.5
-    if kind == 0:  # weed, in clumps
-        clumps = (((10, 12, 5), (22, 22, 4), (24, 8, 2)), ((21, 12, 5), (9, 23, 4)))[seed]
-        for c, (cx, cy, many) in enumerate(clumps):
-            for i in range(many):
-                x, y = cx + (0, 3, -3, 1, -1)[i], cy + (0, 1, -1, -4, 4)[i]
-                top = 8 - (0, 1, 1, 3, 2)[i] - c
-                fam = "moss" if (i + c) % 3 else "teal"
-                for z in range(top):
-                    sway = int(round(math.sin((FRAME / 8 + c / 3 + i / 9 - z / 9) * math.pi) * 1.6 * z / 7))
-                    for a in (0, 1) if z < top - 1 else (0,):
-                        t.put(x + sway + a, y - sway, Z + z, 1.2 + 2.0 * z / 7 + 0.3 * a, fam, 0)
-                    if z % 3 == 1:
-                        t.put(x + sway + (2 if i % 2 else -1), y - sway, Z + z + 1, 1.8 + 1.6 * z / 7, fam, 0)
-    elif kind in (1, 2):  # a coral
-        fam = "rust" if kind == 1 else "plum"
-        stems = (((12, 13, 1.0), (22, 21, 0.7), (9, 24, 0.5)), ((20, 18, 1.15), (9, 9, 0.6)))[seed]
-        for i, (x, y, k) in enumerate(stems):
-            for q in range(5 + seed * (i == 0)):
-                a = q * 2 * math.pi / (5 + seed * (i == 0)) + i
-                last = (x, y, Z - G)
-                for s in range(1, 5):
-                    to = (
-                        x + math.cos(a) * s * 1.35 * k,
-                        y + math.sin(a) * s * 1.35 * k,
-                        Z - G + min(8, s * 2.1 * k + (q % 2)),
-                    )
-                    line(t, [round(v) for v in last], [round(v) for v in to], 1.3 + s * 0.45, fam)
-                    last = to
-                tip = [int(round(v)) for v in last]
-                t.put(
-                    tip[0],
-                    tip[1],
-                    G + tip[2] + 1,
-                    3.6 + 0.4 * (beat(4, 4 * q) == 0),
-                    "teal" if fam == "plum" else "gold",
-                    0,
-                    True,
-                )
-    elif kind == 3:  # domes
-        domes = (
-            ((12, 14, 5.2), (23, 11, 3.0), (20, 24, 3.8), (6, 24, 2.2)),
-            ((21, 19, 4.6), (10, 22, 3.4), (13, 9, 2.4)),
-        )[seed]
-        for i, (x, y, w) in enumerate(domes):
-            dome(t, x, y, Z - G, w, int(w) + (beat(4, 4 * i) == 1), 1.1, "teal", light=1.7)
-            for a, b in ((0, 0), (2, 1), (-1, 2), (1, -2)):
-                if w > 3:
-                    top = np.flatnonzero(t.occ[x + a, y + b, :G])
-                    t.put(x + a, y + b, top.max(), 3.8, "teal", 0, True)
-    else:  # tubes
-        for i in range(8 - 3 * seed):
-            x, y = 9 + int(r(i) * 14), 9 + int(r(30 + i) * 14)
-            top = 3 + int(r(50 + i) * 6)
-            t.box((x, x + 1), (y, y + 1), (Z - G, Z - G + top), lambda x, y, z: 1.0 + (z - Z + G) * 0.25, "plum")
-            t.put(x, y, Z + top + 1, 3.7, "plum", 0, beat(4, 2 * i) == 0)
+    for i in range(8 - 3 * seed):
+        x, y = 9 + int(r(i) * 14), 9 + int(r(30 + i) * 14)
+        top = 2 + int(r(50 + i) * 4)
+        t.box((x, x + 1), (y, y + 1), (BED - G, BED - G + top), lambda x, y, z: 1.0 + (z - BED + G) * 0.35, fam)
+        t.put(x, y, BED + top + 1, 3.7, fam, 0, beat(4, 2 * i) == 0)
+
+
+# What lives on the bed of deep water, two kinds in every style: where there is light weed grows, and under the ground it is pale and
+# cold. All of it is seen through the water, in the colour of that.
+WEEDS = {
+    "halls": (lambda t, s: ribbons(t, s, ("moss", "teal")), lambda t, s: coral(t, s, "rust", "gold")),
+    "cave": (lambda t, s: coral(t, s, "plum", "teal"), lambda t, s: domes(t, s, "teal")),
+    "crypt": (lambda t, s: tubes(t, s, "plum"), lambda t, s: domes(t, s, "lead")),
+    "ruin": (lambda t, s: ribbons(t, s, ("moss", "olive")), lambda t, s: lily(s, True)),
+}
+
+
+def weed(kind=0, seed=0):
+    """One of the kinds that live on the bed of a style's water. It moves slowly, with FRAME."""
+    t = Tile(seed)
+    t = WEEDS[CTX.style][kind](t, seed) or t
     t.floats = True
     return t
 
@@ -457,6 +517,22 @@ def gleam(t, seed=0):
         z = 8 + r(5) * 14 + 3 * math.sin(2 * a + i)
         if (FRAME + int(r(6) * 32)) % 16 < 11:
             t.put(x, y, G + z, 3.4, "acid", 0, True)
+    return t
+
+
+def moths(t, seed=0):
+    """Two moths about a torch, each on a round of its own, and never still. Pale, for the fire is on them; the wings are up at one
+    tick and level at the next."""
+    for i in range(2):
+        r = lambda k: h(i + 3 * seed, 23, 40 + k) + 0.5
+        a = (FRAME / DRIFT * (1 + i) + r(1)) * 2 * math.pi
+        x = 25 + 4 * math.cos(a) + 2 * math.cos(3 * a + i)
+        y = 16 + (6 + 3 * r(2)) * math.sin(a) + 2 * math.sin(4 * a)
+        z = 21 + 4 * math.sin(2 * a + 6 * r(3)) + 2 * math.sin(5 * a)
+        up = (FRAME + i) % 2
+        t.put(x, y, G + z, 2.2, "bone", 0)
+        for side in (-1, 1):
+            t.put(x, round(y) + side, G + round(z) + up, 3.8, "bone", 0)
     return t
 
 
@@ -2217,8 +2293,10 @@ TILES = {
     "bridge": bridge,
     "stones": stones,
     "puddle": puddle,
+    "mud": mud,
     "drop": drop,
     "glint": glint,
+    "lily": lily,
     "sward": sward,
     "niche": niche,
     "doorway": doorway,
@@ -2267,12 +2345,12 @@ TILES = {
 }
 TILES = {name: seated(living(name, build)) for name, build in TILES.items()}
 SLOW, DRIFT = 64, 32  # ticks: the round of drops that fall and of light on water, and of what flies about a torch
-WEEDS = 5  # how many kinds live on the bed of deep water, of two models each
 JOINED = {
     "table": 1,
     "chair": 1,
     "barrel": 1,
     "puddle": 1,
+    "mud": 4,
     "stones": 2,
     "web": 1,
     "scorch": 2,
@@ -2286,7 +2364,9 @@ MANY = {
     "rubble": 3,
     "laid": 3,
     "glint": 3,
+    "lily": 3,
     "cliff": 4,
     "mist": 3,
+    "mud": 4,
     "scorch": 2,
 }  # how many there are of the others, if they vary

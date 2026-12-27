@@ -20,11 +20,9 @@ import core.rules;
 // - A feature is a tile, a pack of monsters or an item, and where in the
 //   site it goes (PLACES): "any" free cell, the one "far"thest from the
 //   hero's start, a "patch" or a "trail" of cells, a "wall" that faces the
-//   site or the "face" of one, a "corner" of it, or its "open". A pack with
-//   none lies anywhere on it. A tile that shines lights the site, and a chest
-//   may have a trap (`rigged`, the chance of one). One with `before` is not on
-//   the site but on the last so many steps of the way there: a sign of what is
-//   to come.
+//   site or the "face" of one, or a "corner" of it. A pack with none lies
+//   anywhere on it. A tile that shines lights the site, and a chest may have a
+//   trap (`rigged`, the chance of one).
 // - A blueprint may belong to a style of architect.STYLES, or be likelier
 //   in one: its `styles` has the chance that a site is taken for it, by
 //   the style the site is built in, and none where that is left out. One
@@ -105,9 +103,8 @@ def BLUEPRINTS = [
     name = "bear's den", styles = [cave = 1], depth = [monsters.BREEDS.bear.depth, 99], site = "room", size = [30, 120], away = true, aside = true, claims = true,
     count = fun(map, sites) { return 0.5; },
     features = [
-      [mark = "claws", where = "face", before = 12],
       [mark = "claws", where = "face"],
-      [tile = level.STATUE, mark = "skull", where = "open"],
+      [mark = "claws", where = "face"],
       [mark = "bones", where = "spread", count = 4],
       [mark = "bed", where = "spread", count = 2],
       [item = true, where = "far", count = 2],
@@ -117,7 +114,7 @@ def BLUEPRINTS = [
   // A chamber of a cave full of bats, asleep: one goes through quietly, if
   // the barrels there can wait.
   [
-    name = "bat colony", styles = [cave = 1], depth = [3, 99], site = "room", size = [30, 120], away = true, claims = true,
+    name = "bat colony", styles = [cave = 1], depth = [3, 99], site = "room", size = [30, 120], away = true, aside = true, claims = true,
     count = fun(map, sites) { return 0.5; },
     features = [[tile = level.BARREL, where = "corner", count = 2], [item = true, where = "far"], [pack = true, breed = "bat", size = [5, 7], asleep = true]]
   ],
@@ -258,8 +255,6 @@ def PLACES = [
   },
   // Two walls behind, floor before.
   corner = nooks([corner = true, claimed = true]),
-  // Floor all around, so that it is in no one's only way.
-  open = nooks([claimed = true]),
   // A few cells apart from the way in, in the open where there is some.
   spread = fun(plan, site, feature) {
     var map = plan.map;
@@ -413,7 +408,6 @@ fun place(plan, site, feature, machine) {
   var spots = for spot in PLACES[feature.where](plan, site, feature) { if feature.tile == nil or game->actorAt(spot[0], spot[1]) == nil { spot } };
   for spot in spots {
     if feature.mark != nil { map.marks[map->index(spot[0], spot[1])] = feature.mark; }
-    if feature.before != nil { map.signs->push(spot[:2]); }
     if feature.tile != nil {
       map->setTile(spot[0], spot[1], feature.tile);
       // A trap in it, of those that need no floor to open.
@@ -447,15 +441,6 @@ fun place(plan, site, feature, machine) {
   return feature.key == nil or #spots > 0;
 }
 
-// The last so many steps of the way to a site from where the hero starts.
-fun approach(plan, site, steps) {
-  var map = plan.map;
-  var near = site.cells[0];
-  for cell in site.cells { if plan.away->get(cell[0], cell[1]) < plan.away->get(near[0], near[1]) { near = cell; } }
-  var way = rl.path(map.cost, map.start[0], map.start[1], near[0], near[1]);
-  return [cells = way[math.max(0, #way - 1 - steps):-1], style = site.style];
-}
-
 // Builds a blueprint on a site: false if a feature that matters found no
 // place.
 fun construct(plan, blueprint, site) {
@@ -476,7 +461,7 @@ fun construct(plan, blueprint, site) {
   if blueprint.gate != nil { map->setTile(site.gate[0], site.gate[1], blueprint.gate); }
   var whole = true;
   for feature in blueprint.features {
-    if not place(plan, if feature.before == nil { site } else { approach(plan, site, feature.before) }, feature, machine) { whole = false; }
+    if not place(plan, site, feature, machine) { whole = false; }
   }
   return whole;
 }
@@ -568,7 +553,7 @@ def SPRINGS = [
     var many = 1 + game.level.depth \ 4;
     for one in monsters.spawn(game, monsters.BREEDS[trap.breed], if #beside > 0 { beside } else { machine.cells }, false, [many, many]) {
       terrain.release(game, "smoke", one.x, one.y, trap.smoke);
-      one->spot(game, actor.x, actor.y);
+      one->spot(game, actor);
     }
   },
   // The floor falls in, but for that by the way out and what shines there.

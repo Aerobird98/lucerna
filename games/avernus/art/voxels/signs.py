@@ -53,6 +53,7 @@ HEAD = {
 }
 FEET = {
     "slowed": states.slowed,
+    "caught": states.caught,
     "hasted": states.hasted,
     "weighted": states.weighted,
     "floating": states.floating,

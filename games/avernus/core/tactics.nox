@@ -48,7 +48,7 @@ fun downhill(game, actor, distances, enemy) {
     var other = game->actorAt(x, y);
     if other != nil and other != enemy {
       value += 0.5;
-      if game->passes(actor, other) { other = nil; } else if enemy == nil or other->heroic() == actor->heroic() { continue; }
+      if game->passes(actor, other) { other = nil; } else if enemy == nil or not game->opposed(actor, other) { continue; }
     }
     if value >= best { continue; }
     // (A blow lands whatever the other stands on or hangs over: actions.Walk.)

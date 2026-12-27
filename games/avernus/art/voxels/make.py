@@ -26,7 +26,6 @@ import kit
 import lairs
 import lamps
 import signs
-import small
 import states
 import stone
 import tiles
@@ -99,8 +98,8 @@ def write(name, frames, starts, order):
     body += chunk(b"nTRN", number(2) + table() + number(3, -1, -1, 1) + table())
     shown = b"".join(number(m) + (table(_f=start) if moves else table()) for start, m in zip(starts, order))
     body += chunk(b"nSHP", number(3) + (table(_loop=1) if moves else table()) + number(len(order)) + shown)
-    # What is in the air is a cloud where it is seen through, all else glass.
-    cloud = name.startswith("air/") and not any(solid in name for solid in ("blood", "fire", "blaze"))
+    # What is in the air is a cloud where it is seen through, all else glass; and that is water in the ground.
+    cloud = name.startswith(("air/", "tiles/mist")) and not any(solid in name for solid in ("blood", "fire", "blaze"))
     palette = np.zeros((256, 4), np.uint8)
     palette[:, 3] = 255
     for (r, g, b, wet, glow), i in colours.items():
@@ -146,7 +145,7 @@ def edge(beside, seed, style="halls"):
 def gleam(seed):
     """What gathers on a floor beside a light, which is at the side toward x: moss, and small lights in the air, or moths."""
     s = edge("wall", 2 * seed)
-    t = (small.moths if seed % 2 else tiles.gleam)(tiles.Tile(), seed)
+    t = (tiles.moths if seed % 2 else tiles.gleam)(tiles.Tile(), seed)
     s.occ, s.rgb[t.occ], s.glow = s.occ | t.occ, t.rgb[t.occ], s.glow | t.glow
     return s
 
@@ -217,14 +216,6 @@ def parted(open_, more, else_):
     return {side: more if side in open_ else else_ for side in SIDES}
 
 
-# What there is in the walls of a style, two cells wide and so in halves: in a crypt the first is a column, which stands before the wall between
-# the others, and in a cave there is rock between them.
-BAYS = {
-    "crypt": (bays.column, *bays.BAYS),
-    "cave": (*(lambda fall=fall: grotto.flowstone(fall) for fall in grotto.FALLS), grotto.glitter),
-}
-
-
 def house(add, style):
     """What is built otherwise in every style a part of a level can have."""
     put = lambda name, build, seed=0, sides=None, damp=0.0, ticks=1: add(
@@ -233,9 +224,11 @@ def house(add, style):
     put("chip", tiles.TILES["chip"])
     for hue, i in np.ndindex(len(PAVING[style]), 4):
         put("floor%d-%d" % (hue + 1, i + 1), lambda s, h=hue: tiles.floor(s, hue=h), SEEDS[i])
-    for (k, build), half in itertools.product(enumerate(BAYS.get(style, ()), style != "crypt"), range(2)):
-        ticks = ROUND if build is grotto.glitter else 1
-        put("bay%d-%d" % (k, half + 1), bays.laid(build, half), 0, parted("+x", "floor", "wall"), ticks=ticks)
+    if style == "crypt":  # what is built into its walls, two cells wide and so in halves
+        for (k, build), half in itertools.product(enumerate((bays.column, *bays.BAYS)), range(2)):
+            put("bay%d-%d" % (k, half + 1), bays.laid(build, half), 0, parted("+x", "floor", "wall"))
+    for kind, i in np.ndindex(len(tiles.WEEDS[style]), 2):
+        put("weed%d-%d" % (kind + 1, i + 1), tiles.seated(lambda s, k=kind: tiles.weed(k, s)), i, ticks=ROUND)
     for name, (many, open_) in FORMS.items():
         at = parted(open_, "floor", "wall")
         for i, seed in enumerate(SEEDS[:many]):
@@ -272,14 +265,12 @@ def ground(add):
         for i in range(len(all_)):  # so many of each kind
             named = "tiles/%s%d-%d" % (name, i // many + 1, i % many + 1)
             add(named, ROUND, lambda t, s=i, n=name: built(tiles.TILES[n], s))
-    for kind, i in np.ndindex(tiles.WEEDS, 2):
-        build = tiles.seated(lambda s, k=kind: tiles.weed(k, s))
-        add("tiles/weed%d-%d" % (kind + 1, i + 1), ROUND, lambda t, b=build, s=i: built(b, s))
     for i in range(4):
         for name, beside, seed in (
             ("moss", "wall", 2 * i),
             ("water", "water", i),
             ("grass", "grass", i),
+            ("mud", "mud", i),
         ):
             add("edges/%s%d" % (name, i + 1), ROUND, lambda t, s=seed, b=beside: edge(b, s))
         add("edges/gleam%d" % (i + 1), tiles.DRIFT, lambda t, s=i: gleam(s))
@@ -309,7 +300,6 @@ def ground(add):
                 )
     for hue, i in np.ndindex(len(PAVING["cave"]), 2):
         add("tiles/bed%d-%d" % (hue + 1, i + 1), 1, lambda t, s=SEEDS[i], h=hue: built(lambda s: lairs.bed(s, h), s))
-    add("tiles/skull", 1, lambda t: built(tiles.seated(lairs.skull)))
     for cut, low in (("", False), ("low", True)):
         add("tiles/%slocked" % cut, 1, lambda t, low=low: built(doors.BARRED(False, low)))
     for step, name in enumerate(grotto.BASINS):
@@ -321,8 +311,6 @@ def ground(add):
         add("tiles/%scorner-two1" % name, 1, lambda t, up=step: built(lambda s: grotto.cusp(s, up)))
     for i in range(4):
         add("tiles/glowworms%d" % (i + 1), ROUND, lambda t, s=i: built(grotto.glowworms, s))
-    for i in range(2):
-        add("tiles/dust%d" % (i + 1), tiles.SLOW, lambda t, s=i: built(small.dust, s))
     above = ("floor", "chip", *IN_WALLS, "water", "deep", "sward", "grass", "lowgrass", "flowers", "bridge", "stones")
     for name, build in tiles.TILES.items():
         if name in above:
@@ -429,7 +417,6 @@ def sights(add):
         add("air/spray-" + name, effects.SPRAY, lambda t, l=look: shape(effects.spray(*l)))
     add("air/burst", 8, lambda t: shape(effects.burst((0, 1, 1, 2, 2, 3, 3, 3)[t])))
     add("air/current", 4, lambda t: shape(effects.blow("current", t)))
-    add("flights/beetles", small.RUN, lambda t: shape(small.beetles()))
     for name, build in signs.SIGNS.items():
         add("air/" + name, 6, lambda t, b=build: shape(b()))
     for name in (*signs.HEAD, *signs.FEET):

@@ -64,7 +64,7 @@ fun testMachinesOfAStyleAreBuiltThere() {
       assert(style == homes[machine.name], "seed %(seed): the %(machine.name) is in the %(style)");
       found[machine.name] = true;
     }
-    for vent in map.vents {
+    for vent in map.tiles->cells(level.VENT) {
       vents += 1;
       assert(map->styleAt(vent[0], vent[1]) == "cave", "seed %(seed): a vent in the %(map->styleAt(vent[0], vent[1]))");
     }
@@ -166,12 +166,11 @@ fun testAFloorFallsIn() {
   }
 }
 
-// A bear sleeps in its bed before what its den holds, and has clawed a wall on
-// the way there, of which the hero is told on seeing it. What is in the way
-// there keeps no one from anywhere.
-fun testABearsDenIsToldOf() {
+// A bear sleeps in its bed before what its den holds, and has clawed a wall of
+// it. What is in the way there keeps no one from anywhere.
+fun testABearSleepsInItsDen() {
   var dens = 0;
-  var told = 0;
+  var clawed = 0;
   for seed in range(1, 61) {
     var game = play.unwatched(seed, [depth = 5, mood = "plain"]);
     var map = game.level;
@@ -183,42 +182,10 @@ fun testABearsDenIsToldOf() {
       assert(map->mark(bears[0].x, bears[0].y) == level.DECOR.bed, "seed %(seed): the bear has no bed");
       var ways = rl.dijkstra(map.cost, [map.start]);
       for cell in machine.cells { assert(not map->passable(cell[0], cell[1]) or ways->get(cell[0], cell[1]) != math.inf, "seed %(seed): no way to %(cell)"); }
-      for at in map.signs {
-        assert(map->mark(at[0], at[1]) == level.DECOR.claws, "seed %(seed): no claw marks at %(at)");
-        for side in level.SIDES {
-          if told > 0 or not map->passable(at[0] + side[0], at[1] + side[1]) { continue; }
-          game.hero.x = at[0] + side[0];
-          game.hero.y = at[1] + side[1];
-          scene.clear(game);
-          scene.rests(game, 1);
-          assert("decor.claws.sign" in scene.said(game) and #map.signs == 0, "seed %(seed): %(scene.said(game))");
-        }
-        told += 1;
-      }
+      if #(for _, key in map.marks { if key == "claws" { key } }) > 0 { clawed += 1; }
     }
   }
-  assert(dens > 9 and told > dens \ 2, "%(dens) dens, %(told) of them told of");
-}
-
-// No torch is hung over a sign, and one that is gone when the hero comes by
-// tells nothing.
-fun testASignIsLeftAlone() {
-  var signs = 0;
-  for seed in range(1, 41) {
-    var game = play.unwatched(seed, [depth = 4]);
-    var map = game.level;
-    for at in map.signs {
-      signs += 1;
-      assert(map->mark(at[0], at[1]) != nil, "seed %(seed): %(level.TILES[map->tile(at[0], at[1])].key) over the sign at %(at)");
-      map->setTile(at[0], at[1], level.FLOOR);
-      game.hero.x = at[0];
-      game.hero.y = at[1];
-      scene.clear(game);
-      scene.rests(game, 1);
-      assert(not ("decor.claws.sign" in scene.said(game)), "seed %(seed): %(scene.said(game))");
-    }
-  }
-  assert(signs > 5, "%(signs) signs");
+  assert(dens > 9 and clawed > dens \ 2, "%(dens) dens, %(clawed) of them clawed");
 }
 
 // The bats of a colony sleep while the hero goes by, and not when a barrel is

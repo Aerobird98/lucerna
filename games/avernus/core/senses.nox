@@ -43,12 +43,13 @@ fun seesCell(game, watcher, x, y) {
 // unless it is telepathic, which needs no eyes but must be awake.
 fun spots(game, monster, hero) { return not monster.asleep and (monster->under("telepathic") or seesCell(game, monster, hero.x, hero.y)); }
 
-// Whether one actor sees another: the hero's sight, a monster's of the
-// hero (spots), or seesCell.
+// Whether one actor sees another: the hero's sight, a monster's of the hero
+// (spots), or of another, which hides from all but those that live under the
+// same (Monster.submerged).
 fun beholds(game, watcher, other) {
   if watcher == game.hero { return sees(game, other); }
   if other->heroic() { return spots(game, watcher, other); }
-  return seesCell(game, watcher, other.x, other.y);
+  return (not other.submerged or watcher.breed.lives == other.breed.hides) and seesCell(game, watcher, other.x, other.y);
 }
 
 // The enemies the hero sees.
@@ -77,10 +78,11 @@ fun noise(game, hero) {
   return math.max(1, math.round(noise * hero.stealth));
 }
 
-// Leaves the hero's scent around it, as Brogue does: not behind a wall, and
-// the fresher and the nearer the hero, the lower.
+// Leaves the hero's scent around it, as Brogue does: not behind a wall, nor
+// through the mud on it, and the fresher and the nearer the hero, the lower.
 fun smell(game) {
   var hero = game.hero;
+  if hero->under("muddy") { return; }
   var map = game.level;
   var reach = rules.senses.scent;
   for at in level.around(hero.x, hero.y, reach) {
@@ -155,6 +157,6 @@ fun look(game) {
 }
 
 return [
-  inSight = inSight, sees = sees, seesCell = seesCell, spots = spots, beholds = beholds, visible = visible, witnessItem = witnessItem,
+  inSight = inSight, sees = sees, seesCell = seesCell, beholds = beholds, visible = visible, witnessItem = witnessItem,
   fighting = fighting, noise = noise, smell = smell, look = look
 ];

@@ -177,8 +177,30 @@ fun testNoPackIsInAMachinesPlace() {
   }
   game.monsters = [];
   monsters.populate(game);
-  var ashore = for one in game.monsters { if not one.breed.deep { claimed->get(one.x, one.y) } };
+  var ashore = for one in game.monsters { if one.breed.lives == nil { claimed->get(one.x, one.y) } };
   assert(#ashore > 0 and not (1 in ashore), "%(#ashore) are there, some of them in a machine");
+}
+
+// No cobweb hangs in an only way: whoever goes round them all gets wherever one
+// who tears them does.
+fun testNoWebIsInAnOnlyWay() {
+  var webs = 0;
+  for seed in range(1, 11) {
+    var map = play.unwatched(seed, [depth = 1 + seed % 6]).level;
+    var clear = map.cost->copy();
+    for at in map.tiles->cells(level.WEB) {
+      clear->set(at[0], at[1], 0);
+      webs += 1;
+    }
+    var ways = [rl.dijkstra(map.cost, [map.start]), rl.dijkstra(clear, [map.start])];
+    for y in range(map.height) {
+      for x in range(map.width) {
+        var there = for way in ways { way->get(x, y) < math.inf };
+        assert(there[0] == there[1] or map->tile(x, y) == level.WEB, "seed %(seed): a web is in the way to %([x, y])");
+      }
+    }
+  }
+  assert(webs > 20, "%(webs) webs in 10 levels");
 }
 
 fun testEveryTileIsKnown() {

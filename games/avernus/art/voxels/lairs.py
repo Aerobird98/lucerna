@@ -1,4 +1,4 @@
-# What a great beast leaves about the place it lives in: the strokes of its claws on a wall, the bed it lies in, and a skull on a rock.
+# What a great beast leaves about the place it lives in: the strokes of its claws on a wall, and the bed it lies in.
 import math
 
 import numpy as np
@@ -102,44 +102,4 @@ def bed(seed=0, hue=0):
                 top = np.flatnonzero(t.occ[x, y])[-1]
                 if top >= G - 1:
                     t.put(x, y, top + (top < G or i % 3 == 0), tone, fam, 0)
-    return t
-
-
-def skull(seed=0):
-    """The skull of a bear on a rock, looking to y: a high brow over a long muzzle, and two great fangs. It is as large as the head of the
-    one that lives here, so nobody takes it for a man's."""
-    t = tiles.Tile(seed)
-    stone.block(t, 5, 16, 15, 12, 11, 10)
-    B = lambda x, y, z, tone, fam="bone": t.put(x, y, G + 10 + z, tone, fam, 0.06)
-    for x in range(11, 21):  # the braincase, high and round
-        for y in range(6, 15):
-            for z in range(1, 9):
-                far = min(x - 11, 20 - x), min(y - 6, 14 - y)
-                if min(far) >= {1: 1, 8: 2}.get(z, 0) and sum(far):
-                    B(x, y, z, 1.7 + 0.16 * z + 0.02 * y)
-    for x in range(12, 20):  # the muzzle, a steep step lower
-        for y in range(15, 23):
-            top = 5 - (y > 17) - (y > 20)
-            for z in range(1, top + 1):
-                if not (x in (12, 19) and (z == top or y > 20)):
-                    B(x, y, z, 1.9 + 0.18 * z + 0.02 * y)
-    for x in (11, 12, 19, 20):  # its sockets, under the brow
-        for z in (4, 5, 6):
-            B(x, 14, z, 0.25, "slate")
-            if x in (11, 20):
-                B(x, 13, z, 0.25, "slate")
-    for x in (14, 15, 16, 17):  # the hole of the nose
-        for z in (2, 3):
-            B(x, 22, z, 0.3, "slate")
-        t.cut(x, 22, G + 10 + 4)
-    for x in (10, 21):  # the arches of its cheeks
-        for y in range(9, 18):
-            B(x, y, 3, 2.5)
-    for x in (13, 18):  # fangs
-        for z in (0, 1):
-            B(x, 22, z, 3.3)
-            B(x, 23, z, 3.1)
-    for y in range(16, 21, 2):
-        for x in (13, 18):
-            B(x, y, 0, 2.7)
     return t

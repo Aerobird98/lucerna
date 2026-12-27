@@ -44,6 +44,16 @@ fails(fun() { voxel.put(cube + 1, 0, 0); });
 fails(fun() { voxel.put(cube, 0, 0, 0, 0, "bright"); });
 fails(fun() { voxel.put(cube, 1 / 0, 0); });
 fails(fun() { voxel.light([red = 1]); });
+// Water of a colour for each kind, which may run on into the next.
+var kinds = rl.field(4, 4, 1);
+voxel.water(kinds, [(1) = "#ff8000"]);
+voxel.water(kinds, [(1) = 0xff8000, (2) = "#fff"], 2);
+voxel.water(kinds, [=]);
+fails(fun() { voxel.water(4, [=]); });
+fails(fun() { voxel.water(kinds, "#ff8000"); });
+fails(fun() { voxel.water(kinds, [(1) = "blue"]); });
+fails(fun() { voxel.water(kinds, [blue = "#0000ff"]); });
+fails(fun() { voxel.water(kinds, [=], 1 << 30); });
 fails(fun() { voxel.mark(1, 1, nil); });
 for call in [voxel.shown, voxel.under, voxel.seen] { fails(fun() { call(1 << 30, 0); }); }
 fails(fun() { voxel.cells(100); });

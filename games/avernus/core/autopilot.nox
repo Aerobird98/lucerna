@@ -482,6 +482,12 @@ fun shed(auto, game, cost) {
   return if heaviest != nil { actions.Drop(heaviest) } else { actions.Rest() };
 }
 
+// In the hold of someone there is no step but a blow at that one, which ends it.
+fun struggle(auto, game, cost) {
+  var by = game.hero->holder();
+  return if by == nil { nil } else { stepTo(game.hero, by.x, by.y) };
+}
+
 // What walking and swimming cost as far as the hero knows.
 fun wetWay(map) {
   var cost = map.knownCost->copy();
@@ -599,7 +605,7 @@ fun pursued(auto, game, threats, steps, nearest) {
 // to one near, and waits there a while for them to come.
 fun hold(auto, game, threats, cost) {
   var hero = game.hero;
-  var hunters = for monster in threats { if monster.target != nil { monster } };
+  var hunters = for monster in threats { if monster->stalks() { monster } };
   if #hunters <= 1 or auto.waited >= rules.pilot.wait { return nil; }
   var to = tactics.stand(game, hero, hunters, cost);
   if to != nil {
@@ -718,10 +724,16 @@ fun descend(auto, game, cost) {
 }
 
 // What is left lies past one that lets it be (terrain.grounds): there is no
-// other way.
+// other way. Once on its ground it goes on: what is within reach from there may
+// not be from the edge, and to go for that would lead it to and fro.
 fun pass(auto, game, cost) {
+  auto.here.passing = true;
   cost = terrain.wary(game, game.hero, rules.pilot.fire, true);
   return descend(auto, game, cost) or explore(game, false, cost);
+}
+fun goOn(auto, game, cost) {
+  auto.here.passing = auto.here.passing and terrain.trespasses(game);
+  return if auto.here.passing { pass(auto, game, cost) } else { nil };
 }
 
 // No way to the stairs (a bridge burned behind it), but a chasm it can
@@ -755,6 +767,7 @@ fun search(auto, game, cost) {
 // walking costs around what does it harm (terrain.wary). The last always has.
 def BEHAVIOURS = [
   "shedding its load" = shed,
+  "breaking free" = struggle,
   "swimming ashore" = swim,
   "changing its moves" = swap,
   "leaving the gas or the fire" = leave,
@@ -763,6 +776,7 @@ def BEHAVIOURS = [
   "going for bloodwort" = heal,
   "keeping clear of the fire" = clear,
   "resting" = rest,
+  "going past one that lets it be" = goOn,
   "following" = follow,
   "striking one asleep" = ambush,
   "looking a room over" = lookOver,
@@ -770,21 +784,22 @@ def BEHAVIOURS = [
   "exploring" = wander,
   "looking for what is hidden" = hunt,
   "going to the stairs" = descend,
-  "going past one that lets it be" = pass,
+  "going up to one that lets it be" = pass,
   "jumping into a chasm" = jump,
   "searching for the stairs" = search,
 ];
 
 // What Auto keeps of the level it is on: a new one on each.
 class Here {
-  var quarry;        // Where it last saw the one it goes for, [x, y].
-  var shore;         // Where it swims to, [x, y], when it cannot walk on.
-  var tried = [=];   // The barricades it is done with, by their place in the machines.
-  var looked = [=];  // The rooms it has looked over, by their place in the rooms,
-  var looking = 0;   // and the turns of such a search it has left.
-  var spots = [];    // Where it has searched for what is hidden,
-  var goal;          // where it goes to search next,
-  var turns = 0;     // and the turns of that search it has left.
+  var quarry;           // Where it last saw the one it goes for, [x, y].
+  var shore;            // Where it swims to, [x, y], when it cannot walk on.
+  var passing = false;  // It goes past one that lets it be.
+  var tried = [=];      // The barricades it is done with, by their place in the machines.
+  var looked = [=];     // The rooms it has looked over, by their place in the rooms,
+  var looking = 0;      // and the turns of such a search it has left.
+  var spots = [];       // Where it has searched for what is hidden,
+  var goal;             // where it goes to search next,
+  var turns = 0;        // and the turns of that search it has left.
 }
 
 // Plays on its own, after Brogue's autopilots put together, and by the

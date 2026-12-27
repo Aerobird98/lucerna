@@ -33,7 +33,10 @@ Fire is in `flames.py`, gases are in `air.py`, and bolts, bursts and blood in `e
   What floats says so (`t.floats`), or it is dropped.
 - What stands on a ground is written without it, and the game lays it on whatever is there: a statue stands in grass too.
   What is let into the floor, such as a grate, is at z = G - 1 and shows in the floor's place.
-- Water is a voxel lower than the floor, and its shallows are laid over it, also round a corner of the land.
+- Water is a voxel lower than the floor, and its shallows are laid over it, also round corners.
+- It is made blue, and the game gives it the colour of its style (`WATERS`), in which all that is in it shows.
+  So its foam is glass too: solid, it stayed white around black water.
+- Other plants grow in it in each style (`WEEDS`), all of them under its face.
 - A chasm is rock (`cliff`) that goes down under its rim in beds, into a haze: flat and black it reads as water.
 
 ## What goes on
@@ -120,8 +123,6 @@ The eye finds at once what comes back, so `TILES` says how a tile varies by its 
 - The air is still but for one gust that crosses the room (`tiles.gust`).
   Grass and plants move only while it is on them, each by its temper in `tiles.LIFE`.
 - What moves of a big tile is a small model of its own, laid over the still one the same way (`flows`).
-- Small life (`small.py`) is for the corner of the eye: a few voxels with one pale mark, quick and soon gone.
-  What comes now and then rests for most of its round.
 - Stone never flickers: about one pixel in a hundred of a room changes at a tick, most of them fire.
 
 ## Making one
@@ -130,4 +131,4 @@ The eye finds at once what comes back, so `TILES` says how a tile varies by its 
    Say in `TILES` of `outputs/forms.nox` what its name does not tell.
 2. Look at its silhouette first, for a tile that is a plain box from the side fails.
 3. Make it: `python3 games/avernus/art/voxels/make.py tiles/chest`.
-4. Look at it with `look.nox`, and then lit and moving in a room of the game, with creatures around it.
+4. Look at it with `look.nox`, then lit and moving in a room of the game, among creatures.

@@ -5,6 +5,7 @@ import voxel;
 import world;
 import outputs.beside;
 import outputs.forms;
+import core.architect;
 import core.level;
 import core.monsters;
 
@@ -18,7 +19,7 @@ def MARKS = [
 ];
 // What some of them have become.
 def DECOR = [
-  x = "scorch", d = "dripstone", B = "boulder", ("!") = "torchstone", c = "claws", e = "bed", k = "skull",
+  x = "scorch", d = "dripstone", B = "boulder", ("!") = "torchstone", c = "claws", e = "bed",
   ("1") = "basin", ("2") = "midbasin", ("3") = "topbasin", g = "glowworms"
 ];
 // A world of which all is known, with these `things` on it.
@@ -83,14 +84,13 @@ fun testABeastLeavesItsMarks() {
     "##c###",
     "#..e.#",
     "c....#",
-    "#..kc#",
+    "#...c#",
     "##c###"
   ]);
   assert(goes(place, 2, 0, "tiles/halls/claws-one1") == "1" and goes(place, 0, 2, "tiles/halls/claws-one1") == "0", "on the faces the eye sees");
   assert(goes(place, 2, 4, "tiles/halls/lowclaws-one1") == "3" and turn(place, 4, 3, "tiles/halls/lowclaws-one1") == nil, "and on a low one");
   assert(has(place, forms.sided("lowwall", [2, 3], 4, 3), 4, 3), "but not where two of its sides are open");
   assert(#beside.lies(place, 3, 1) == 1 and has(place, forms.tile("bed", nil, 3, 1), 3, 1) and beside.rise(place, [kind = "hero"], 3, 1) < 0);
-  assert(turn(place, 3, 3, "tiles/skull") != nil and has(place, forms.tile("floor", nil, 3, 3), 3, 3), "a skull on its rock lies on the floor");
 }
 
 // Tables side by side are one, and chairs a bench; one alone looks at the table.
@@ -111,8 +111,9 @@ fun testFurnitureGoesOn() {
   assert(beside.rise(place, [kind = "hero"], 6, 1) == forms.rise("chair"));
 }
 
-// Whoever swims is in the water to the neck, and only wades where it is
-// shallow. A thing floats, and who lives in deep water is as it was made.
+// Whoever swims is in the water to the neck, or to its back if it is flat, and
+// only wades where it is shallow. A thing floats, and who lives in deep water is
+// as it was made.
 fun testWhoSwimsIsUnderToTheNeck() {
   var place = drawn([".~~WW"]);
   var high = fun(one, x) { return beside.rise(place, one, x, 0); };
@@ -122,7 +123,7 @@ fun testWhoSwimsIsUnderToTheNeck() {
   assert(high([kind = "item"], 3) == high(hero, 1));
   for key in monsters.BREEDS->keys() {
     var one = [kind = "monster", breed = key];
-    assert(high(one, 3) <= forms.rise("deep") and (key in forms.DEEPLINGS or high(one, 3) + forms.top(one) >= 0), key);
+    assert(high(one, 3) < forms.rise("water") and (key in forms.DEEPLINGS or high(one, 3) + forms.top(one) >= 0), key);
     assert((high(one, 3) == forms.rise("deep")) or not (key in forms.DEEPLINGS), key);
   }
 }
@@ -248,6 +249,26 @@ fun testMossGrowsInTheDamp() {
   assert(goes(place, 4, 0, "tiles/halls/dampwall-one1") == "1" and turn(place, 5, 0, "tiles/halls/dampwall-one1") == nil);
 }
 
+// In the water of each style other things grow, and only where it is light enough
+// do pads lie on it and reeds stand along it.
+fun testEveryWaterHasALifeOfItsOwn() {
+  var models = fun(paths) { return for path in paths { voxel.model("voxels/%(path).vox") }; };
+  var weeds = [=];
+  for style in architect.STYLES->keys() { weeds[style] = models(for i in range(4) { "tiles/%(style)/weed%(i \ 2 + 1)-%(i % 2 + 1)" }); }
+  var green = models((for i in range(1, 4) { "tiles/lily%(i)" }) .. (for i in range(1, 5) { "edges/water%(i)" }));
+  for style, own in weeds {
+    var place = drawn(for y in range(24) { if y < 2 { "........................" } else { "~~WWWWWWWWWWWWWWWWWWWWWW" } });
+    place->layer("style")->fill(place->number(style));
+    beside.begin(place, []);
+    var lie = [=];
+    for y in range(24) {
+      for x in range(24) { for one in beside.lies(place, x, y) { lie[one[0]] = true; } }
+    }
+    for other, those in weeds { for one in those { assert((one in lie) == (other == style), "what grows in a %(other) in the water of a %(style)"); } }
+    for one in green { assert((one in lie) == (style in ["halls", "ruin"]), "pads and reeds in a %(style)"); }
+  }
+}
+
 // Where a field burned the ground is burnt from cell to cell; one thing alone
 // that burned is a heap of ash.
 fun testBurntGroundGoesOn() {
@@ -324,7 +345,7 @@ fun testAWallIsBuiltAsTheGroundBesideIt() {
 // a torch or an end; and a secret door does not tell.
 fun testBaysFollowOneAnother() {
   var halves = [=];
-  var many = forms.BAYS.crypt.many;
+  var many = forms.BAYS.crypt;
   for kind in range(many + 1) {
     for half in [1, 2] { halves[voxel.model("voxels/tiles/crypt/bay%(kind)-%(half).vox")] = [kind, half]; }
   }

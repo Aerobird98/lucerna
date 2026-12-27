@@ -69,13 +69,14 @@ class Painter {
         std::uint8_t r, g, b;
         std::uint8_t matter;
         std::uint8_t spot;  // Its block on the ground, and
-        std::int8_t layer;  // how many blocks high, from the model's foot.
+        std::int8_t high;   // how many voxels high, from the model's foot.
     };
     struct Sprite {
         std::vector<Dot> dots;   // Line by line, and
         std::vector<int> lines;  // where in them each line begins, from `top` on, and the last one ends.
         // How many voxels of each block are solid.
         std::array<std::uint8_t, kLayers * kFlat> solid{};
+        bool clear = false;  // Whether any of it is glass.
         // The first and last column and row it has a dot in.
         int left = 0, top = 0, right = 0, bottom = 0;
         std::uint64_t shown = 0;  // By which painting it last was.
@@ -86,6 +87,12 @@ class Painter {
         std::array<std::array<std::uint16_t, 3>, kFlat> light{};  // 256 for a colour as it is.
         std::array<std::uint8_t, kLayers * kFlat> open{};         // 255 where nothing stands about.
         std::uint64_t sum = 0;                                    // Of all of it: another for another light.
+    };
+
+    // And what water does: how much of each colour it keeps there.
+    struct Water {
+        std::array<std::uint32_t, kFlat> keeps{};
+        std::uint64_t sum = 0;
     };
 
     // What stands in the scene, and what of that shows: how, and where from the
@@ -99,6 +106,7 @@ class Painter {
         const Placed *thing;
         const Sprite *sprite;
         const Shade *shade;
+        const Water *water;
         const Color *mark;
         int left, top;
     };
@@ -110,9 +118,11 @@ class Painter {
     Sprite draw(const Model &model, int frame, int turn, const Model *stain, int stainTurn, bool stands) const;
     std::vector<Dot> raise(std::vector<Dot> &dots, int wide, int left, int above) const;
     void shade(const Scene &scene, const std::vector<Standing> &all);
+    void sink(const Scene &scene, const std::vector<Standing> &all);
     void follow(int width, int height, int left, int top);
     std::size_t patch(int column, int row) const;
-    std::uint32_t shown(const Dot &dot, const Placed &thing, const Shade *shade, const Color *mark) const;
+    static bool isWater(const Dot &dot, const Placed &thing);
+    std::uint32_t shown(const Dot &dot, const Shown &one) const;
     void paintRow(int row, const std::vector<Shown> &shown);
     void blit(const Shown &one, int from, int to, const std::uint8_t *stale, std::size_t canvas);
     void veil(std::size_t at, std::size_t wide);
@@ -137,6 +147,7 @@ class Painter {
 
     // The light on all that shows in it, by where that stands.
     std::map<std::pair<int, int>, Shade> shades_;
+    std::map<std::pair<int, int>, Water> waters_;  // And the water, by where that is.
     int farthest_ = 0;  // The least x and y together of any thing: the one farthest from the eye.
 
     // What each patch shows, as one sum, once they are painted: it is painted
@@ -150,6 +161,7 @@ class Painter {
     std::vector<std::int32_t> depth_;
     std::vector<std::int32_t> veil_;
     std::vector<std::uint32_t> film_;
+    std::vector<std::uint32_t> keeps_;  // How much that keeps of what is behind it, 0 if it is no water.
 
     Crew crew_;  // Sprites are drawn and rows of patches painted by whoever is free.
 };

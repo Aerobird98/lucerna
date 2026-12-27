@@ -220,6 +220,26 @@ def HU = [
 
   monster = [
     rat = [name = "patkány", verb = "megharap", about = "A patkányok falkában élnek. A sebesült patkány elfut, és vele a falkája is, amíg meg nem gyógyul."],
+    crayfish = [
+      name = "vakrák",
+      verb = "megcsíp",
+      about = "Fehér, vak és lassú, de kemény a páncélja. A barlangi tavak szélén ül, és csak azzal törődik, akit elér. Az ollója addig nem ereszt, amíg meg nem ütöd."
+    ],
+    viper = [
+      name = "vipera",
+      verb = "megmar",
+      about = "A mély fűben lapul, és azt marja meg, aki majdnem rálép. A mérge sokáig dolgozik. Sziszeg, ha bárki a közelébe ér, és a tűz kiűzi a fűből."
+    ],
+    scullion = [
+      name = "manó kukta",
+      verb = "megüt",
+      about = "Félős manó a konyhákból. Verekedés helyett üvöltve hívja a többieket, és eldobálja, ami nála van. Ha megsebzik, elfut."
+    ],
+    crows = [
+      name = "varjúcsapat",
+      verb = "megcsíp",
+      about = "Senkit sem bántanak, és felrebbennek, ha bárki közeledik. Ebből megtudod, hogy jön valaki, de megtudja mindenki más is, aki hallja őket."
+    ],
     jackal = [name = "sakál", verb = "megharap", about = "A sakál gyors. Előle nem lehet elfutni."],
     bat = [name = "denevér", verb = "megharap", about = "A denevér szakadék és mély víz fölött ugyanúgy repül, mint a padló fölött. Csapongva jön, fürge és nehéz eltalálni." ],
     goblin = [
@@ -262,7 +282,12 @@ def HU = [
     bear = [
       name = "barlangi medve",
       verb = "megmarcangol",
-      about = "A barlangok nagyvadja. Mélyen alszik az odújában, és békén hagy, amíg fel nem ébreszted vagy túl közel nem mész hozzá. A barlangjából nem jön ki."
+      about = "A barlangok nagyvadja. Mélyen alszik az odújában, és mindenkit békén hagy, aki nem ébreszti fel és nem megy hozzá túl közel. A barlangjából nem jön ki."
+    ],
+    boar = [
+      name = "vaddisznó",
+      verb = "felöklel",
+      about = "A romok nagyvadja. A sárban alszik, amely őt nem lassítja, és mindenkit békén hagy, aki nem ébreszti fel és nem megy hozzá túl közel. A romjai közül nem jön ki."
     ],
     marshtroll = [
       name = "mocsári troll",
@@ -497,8 +522,15 @@ def HU = [
     slowed = [name = "lelassult", about = "Fele olyan gyors."],
     confused = [name = "zavart", about = "Minden második lépés rossz felé megy."],
     paralysed = [name = "bénult", about = "Se mozdulni, se cselekedni nem tud."],
+    caught = [
+      name = "megfogott",
+      felt = "Megfogott, és nem enged!",
+      seen = "nem tud szabadulni",
+      about = "Megfogták. Ellépni nem tud, de ütni igen. Kiszabadul, ha eltalálja azt, aki fogja. A pókháló hamar elszakad magától."
+    ],
     burning = [name = "lángol", cause = "a tűz", about = "A tűz minden körben sebez, és bevilágít mindent maga körül."],
     wet = [name = "vizes", about = "Most jött ki a vízből, ezért a tűz nem kap bele, de a villám erősebben éri."],
+    muddy = [name = "sáros", about = "Sár borítja. Nem hagy maga után szagot, és a tűz nem kap bele. A víz lemossa róla a sarat."],
     blinded = [name = "vak", felt = "Megvakultál!", seen = "megvakul", about = "Egy lépésnél messzebbre semmit sem lát."],
     darkened = [
       name = "elsötétült",
@@ -586,6 +618,7 @@ def HU = [
       yours = "Akkorát bömbölsz, hogy a közeli szörnyek, akik látnak, néhány körig nem mernek ütni, és futnak. Minden szörny felébred, aki hallja."
     ],
     poison = [name = "méreg", verb = "mérgező ütés", about = "A harapása megmérgezhet.", yours = "Az ütéseid megmérgezhetnek. Magától működik, amíg használatban van."],
+    venom = [name = "kígyóméreg", verb = "erősen mérgező ütés", about = "A mérge sokáig dolgozik.", yours = "Az ütéseid hosszú időre megmérgezhetnek. Magától működik, amíg használatban van."],
     lunge = [name = "kitörés", verb = "kitörés", about = "Két lépésről kitör, és az az ütés mindig talál.", yours = "Kitörsz egy két lépésre álló szörnyre, és az az ütés mindig talál."],
     firebolt = [name = "tűznyíl", verb = "tűznyíl", about = "Tűznyilakat lő.", yours = "Tűznyilat lősz, ahogy a tekercs."],
     flames = [
@@ -612,6 +645,12 @@ def HU = [
       verb = "taszító ütés",
       about = "Az ütése egy lépéssel hátralökhet, akár egy szakadékba is, ha mögötted van.",
       yours = "Az ütéseid egy lépéssel hátralökhetik, akit eltalálnak, akár egy szakadékba is, ha mögötte van. Magától működik, amíg használatban van."
+    ],
+    grip = [
+      name = "szorítás",
+      verb = "szorítás",
+      about = "Az ütése megfoghat. Akkor nem tudsz ellépni, amíg el nem találod.",
+      yours = "Az ütéseid megfoghatják, akit eltalálnak. Akkor nem tud ellépni, amíg el nem talál. Magától működik, amíg használatban van."
     ],
     steal = [
       name = "lopás",
@@ -741,6 +780,7 @@ def HU = [
     asleep = "Alszik.",
     fleeing = "Menekül.",
     hunting = "Rád vadászik.",
+    after = "{Onto other} vadászik.",
     wandering = "Kóborol.",
     calm = "Békén hagy.",
     key = "Kulcs van nála.",
@@ -785,9 +825,8 @@ def HU = [
     dripstone = [name = "egy cseppkő"],
     boulder = [name = "egy mohos szikla"],
     torchstone = [name = "egy fáklya egy cseppkövön"],
-    claws = [name = "egy mély karmolás a falon", sign = "Valami nagy karmolta meg itt a falat. A közelben élhet."],
+    claws = [name = "egy mély karmolás a falon"],
     bed = [name = "egy nagyvad alvógödre"],
-    skull = [name = "egy koponya egy sziklán"],
     basin = [name = "egy kőperemes medence a legalsó lépcsőn"],
     midbasin = [name = "egy kőperemes medence a középső lépcsőn"],
     topbasin = [name = "egy kőperemes medence a legfelső lépcsőn"],
@@ -848,7 +887,8 @@ def HU = [
     shrub = "egy sötét levelektől sűrű bokor",
     table = "egy asztal",
     chair = "egy szék",
-    stones = "átkelőkövek"
+    stones = "átkelőkövek",
+    mud = "sár, nehéz benne járni"
   ],
   // What an unknown thing looks like: a word before "ital", "bot",
   // "pálca" or "gyűrű".
@@ -1226,7 +1266,7 @@ def HU = [
       open = [it = "{Actor} kinyit egy ládát.", you = "Kinyitod a ládát. Ami benne volt, a lábadnál hever."],
       unlock = [it = "{Actor} kinyit egy ládát.", you = "Kinyitod a láda zárját; a kulcs a zárban marad. Ami benne volt, a lábadnál hever."]
     ],
-    command = [noWay = "Nem ismersz oda utat.", harmWay = "Az egyetlen ismert út oda csapdán, termésen, gázon vagy tűzön át vezet, vagy túl közel valakihez.", harmAhead = "Megállsz. Csapda, termés, gáz vagy tűz van az úton.", noOne = "Ott nincs kivel harcolni.", noStairs = "Még nem találtad meg a lépcsőt.", nothing = "Itt nincs mit tenni.", wary = "Csak egy lépés. Látod {acc monster}.", where = "Hová? Előbb válassz egy helyet.", which = "Itt több tennivaló is van. Merre?"],
+    command = [noWay = "Nem ismersz oda utat.", harmWay = "Az egyetlen ismert út oda csapdán, termésen, pókhálón, gázon vagy tűzön át vezet, vagy túl közel valakihez.", harmAhead = "Megállsz. Csapda, termés, pókháló, gáz vagy tűz van az úton.", noOne = "Ott nincs kivel harcolni.", noStairs = "Még nem találtad meg a lépcsőt.", nothing = "Itt nincs mit tenni.", wary = "Csak egy lépés. Látod {acc monster}.", where = "Hová? Előbb válassz egy helyet.", which = "Itt több tennivaló is van. Merre?"],
     door = [
       locked = "Az ajtó zárva van. A kulcsa valahol ezen a szinten lehet.",
       secret = [it = "{Actor} egy titkos ajtón át érkezik!", you = ""],
@@ -1398,12 +1438,17 @@ def HU = [
     ],
     turnsInto = "{Monster} átváltozik, {breed} lesz belőle.",
     lured = "{Monster} elindul megnézni, mi volt a zaj.",
-    scared = "{Monster} olyasmi elől menekül, amit nem látsz.",
+    startled = [
+      splashes = [it = "{Actor} olyasmi elől menekül, amit nem látsz.", you = ""],
+      caws = [heard = "Varjak felrebbenését hallod.", it = "{Actor} felrebben valamitől, amit nem látsz.", you = ""],
+      hisses = [heard = "Valami sziszeg a közeli fűben.", it = "{Actor} fenyegetően sziszeg.", you = ""]
+    ],
     wakes = "{Monster} felébred.",
     sleeps = "{Monster} lefekszik aludni.",
     walk = [
       barricade = "Száraz fából rakott torlasz áll az útban. Tűz vagy csákány tünteti el.",
       burdened = "Túl sokat cipelsz ahhoz, hogy mozdulj.",
+      caught = "Hiába rángatod magad, nem enged. Üsd meg azt, aki fog. A pókháló magától elszakad.",
       chasm = "Szakadék van az útban.",
       chest = "Nyitott láda van az útban.",
       corner = "Nincs hely megkerülni a sarkot.",
@@ -1412,25 +1457,38 @@ def HU = [
       something = "Valami van az útban.",
       statue = "Szobor van az útban.",
       shrub = "Bokor van az útban.",
-      stirs = "Valami megmozdul a víz alatt.",
+      stirs = [deep = "Valami megmozdul a víz alatt.", grass = "Valami megmozdul a fűben."],
       herb = "Az útban áll egy növény: {herb}.",
       table = "Asztal van az útban.",
       trap = "Ott csapda van. Lépj újra arra, ha rá akarsz lépni.",
       pod = "Az ottani termés ártana neked. Lépj újra arra, ha mégis rálépnél.",
+      web = "Az ottani pókháló megfogna. Lépj újra arra, ha mégis belemennél.",
       harm = "Ott nem biztonságos. Lépj újra arra, ha mégis mennél.",
       wall = "Fal van az útban."
     ],
     dive = [
-      under = [it = "{Actor} a víz alá merül.", you = "A víz alá merülsz."],
-      up = [it = "{Actor} kiemelkedik a vízből!", you = "Kiemelkedsz a vízből."]
+      deep = [
+        under = [it = "{Actor} a víz alá merül.", you = "A víz alá merülsz."],
+        up = [it = "{Actor} kiemelkedik a vízből!", you = "Kiemelkedsz a vízből."]
+      ],
+      grass = [
+        under = [it = "{Actor} eltűnik a fűben.", you = "Lelapulsz a fűben."],
+        up = [it = "{Actor} előront a fűből!", you = "Felállsz a fűben."]
+      ]
+    ],
+    mud = [
+      covers = [it = "{Actor} belesüpped a sárba.", you = "Belesüppedsz a sárba. Lelassít, és rád ragad."],
+      douse = [it = "A sár eloltja {acc actor}.", you = "A sár elolt téged."]
     ],
     water = [
       douse = [it = "A víz eloltja {acc actor}.", you = "A víz elolt téged."],
       rinse = [it = "A víz lemossa a savat {off actor}.", you = "A víz lemossa rólad a savat."],
       drown = [it = "{Actor} elmerül a vízben!", you = "Elmerülsz a vízben!"],
       flounder = [it = "{Actor} kapálózik a vízben.", you = "Úszol."],
+      mud = [it = "A víz lemossa a sarat {off actor}.", you = "A víz lemossa rólad a sarat."],
       swim = [it = "{Actor} a vízbe veti magát.", you = "Úszol."]
     ],
+    web = [it = "{Actor} beleakad a pókhálóba.", you = "Beleakadsz a pókhálóba!"],
     welcome = "Üdv! Menj le {times} lépcsőn, hogy kijuss."
   ]
 ];

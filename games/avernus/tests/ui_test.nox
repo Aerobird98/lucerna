@@ -74,6 +74,20 @@ fun testABoxKeepsToItsPartOfTheGrid() {
   assert(widgets.paged() == 3, "it goes by %(widgets.paged()) pages");
 }
 
+// A line of a list that is longer than its place is cut between two
+// letters, wherever that falls: a letter with an accent is two bytes.
+fun testALineOfAListIsCutBetweenLetters() {
+  layout.lay("keys", 80, 34);
+  screen.open([cols = 80, rows = 34]);
+  for width in range(10, 24) {
+    screen.clear();
+    widgets.box(0, 0, width, [["ő éő űáé öüóőú íűáőéúöü óüő a b", 7, "it", ["", nil, nil], true]]);
+    var shown = "";
+    for y in range(34) { for x in range(80) { shown ..= screen.get(x, y) or " "; } }
+    assert(shown->find("..") != nil, "at %(width) it is %(shown->trim())");
+  }
+}
+
 // The numbers of the games ever ended: what most of them ended by is
 // one of the causes kept, each by its key.
 fun testTheNumbersNameWhatEndedMostGames() {

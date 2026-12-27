@@ -5,6 +5,10 @@ stands, or a move it makes)."""
 import bat
 import bear
 import blobs
+import boar
+import cook
+import crayfish
+import crows
 import eel
 import fish
 import gnoll
@@ -14,6 +18,7 @@ import jackal
 import rat
 import shade
 import troll
+import viper
 
 
 def kin(tool, cloth):
@@ -40,11 +45,16 @@ BREEDS = {
     "mage": kin("orb", ("plum", 2.6)),
     "archer": kin("bow", ("gold", 2.0)),
     "thief": kin("dagger", ("slate", 1.2)),
+    "scullion": (cook.cook, cook.IDLE, cook.WALK, cook.THROW),
     "gnoll": (gnoll.gnoll, gnoll.IDLE, gnoll.WALK, gnoll.STAB),
     "gnollquack": (lambda p: gnoll.gnoll(p, "hoar", "plum", True), gnoll.IDLE, gnoll.WALK, gnoll.SHAKE),
     "troll": (troll.troll, troll.IDLE, troll.WALK, troll.HIT),
     "marshtroll": (lambda p: troll.troll(p, "marsh", "plum"), troll.IDLE, troll.WALK, troll.HIT),
     "bear": (bear.bear, bear.IDLE, bear.WALK, bear.STRIKE, dict(asleep=bear.ASLEEP, roar=bear.ROAR)),
+    "boar": (boar.boar, boar.IDLE, boar.WALK, boar.STRIKE, dict(asleep=boar.ASLEEP)),
+    "crayfish": (crayfish.crayfish, crayfish.IDLE, crayfish.WALK, crayfish.GRIP, dict(fall=crayfish.FALL, asleep=crayfish.ASLEEP)),
+    "viper": (viper.viper, viper.IDLE, viper.MOVE, viper.STRIKE, dict(fall=viper.FALL, asleep=viper.ASLEEP)),
+    "crows": (crows.crows, crows.IDLE, crows.FLY, crows.FLY, dict(fall=crows.FALL, asleep=crows.ASLEEP)),
     "fireelemental": (blobs.fire, blobs.FIRE_IDLE, blobs.FIRE_MOVE, blobs.FIRE_LASH),
     "acidmound": (blobs.acid, blobs.ACID_IDLE, blobs.ACID_MOVE, blobs.ACID_SLAM),
     "eel": swimmer(),

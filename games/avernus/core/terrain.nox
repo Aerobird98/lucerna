@@ -116,7 +116,7 @@ fun harmful(map, actor, x, y) {
 
 // What waits for an actor that steps onto a cell, as far as the hero
 // knows: "harm", fire or gas in sight, unless it stands in such already;
-// "trap", one that has been found; "pod", one that does it harm, and
+// "trap", one that has been found; "web"; "pod", one that does it harm, and
 // "boon", one that does not. Nil for nothing, as on the floor for one
 // that floats.
 fun awaits(game, actor, x, y) {
@@ -125,6 +125,7 @@ fun awaits(game, actor, x, y) {
   if game.seen->get(x, y) == 1 and harmful(map, actor, x, y) and not harmful(map, actor, actor.x, actor.y) { return "harm"; }
   if actor->floats() { return nil; }
   if map->tile(x, y) == level.TRAP { return "trap"; }
+  if map->tile(x, y) == level.WEB { return "web"; }
   var herb = level.podOf(map->tile(x, y));
   if herb == nil { return nil; }
   return if ails(actor, herb.gives) or (herb.gas != nil and foul(actor, GASES[herb.gas])) { "pod" } else { "boon" };
@@ -158,12 +159,17 @@ fun harms(map, actor, turns = 0) {
   return found;
 }
 
-// The ground of those that let the hero be while it keeps off (`calm` of
+// The ground of those that let the hero be while it keeps off (`neutral` of
 // monsters.BREEDS), as lists of [x, y]: around where the hero saw each last.
 fun grounds(game) {
-  return for one in game->foes() {
-    if one.breed.calm != nil and one.target == nil and one.seenAt != nil { level.around(one.seenAt[0], one.seenAt[1], one.breed.calm) }
+  return for one in game.monsters {
+    if one->alive() and not one->hostile() and not one->shies() and one.seenAt != nil { level.around(one.seenAt[0], one.seenAt[1], one.breed.neutral) }
   };
+}
+// Whether the hero is on it.
+fun trespasses(game) {
+  for cells in grounds(game) { for at in cells { if at[0] == game.hero.x and at[1] == game.hero.y { return true; } } }
+  return false;
 }
 
 // The cost of walking for one that keeps out of harm, and out of where it
@@ -187,7 +193,7 @@ fun wary(game, hero, turns = 0, fights = false) {
 // of whoever the hero sees. Such a walk goes round them or not at all: the
 // step onto one, a blow at one, is the player's own. (One that plays for
 // the player, the autopilot, takes that step where it must.)
-// `fights`: the walk is at an enemy, on the ground of one that is calm too.
+// `fights`: the walk is at an enemy, on the ground of one that is neutral too.
 // Into the cell of one it sees goes a blow, no step, whatever they stand in;
 // whoever is in the way to the enemy is struck as well. `turns`: as in wary.
 fun heedful(game, hero, fights = false, turns = 0) {
@@ -304,14 +310,16 @@ fun watery(tile) { return tile == level.WATER or tile == level.DEEP; }
 // goes on bleeding at every step: a trail. The hero's own, while fresh,
 // tells a monster that comes upon it that the hero is about
 // (Monster.nextAction); a monster's shows the hero which way it ran.
-// Water keeps none, but carries the hero's at once to those that live in
-// it, as far as rules.terrain.scent.
+// Water keeps none, but it and any other ground carry the hero's at once to
+// those that keep to it, as far as rules.terrain.scent.
 fun shed(game, actor) {
   if not actor.breed.flesh { return; }
   game.level->stain(actor.x, actor.y, actor->heroic(), game.rounds);
-  if not actor->heroic() or not watery(game.level->tile(actor.x, actor.y)) { return; }
+  if not actor->heroic() { return; }
+  var tile = game.level->tile(actor.x, actor.y);
+  var into = if watery(tile) { level.DEEP } else { tile };
   for monster in game->foes() {
-    if monster.breed.deep and rl.steps(actor.x, actor.y, monster.x, monster.y) <= rules.terrain.scent { monster->spot(game, actor.x, actor.y); }
+    if monster.breed.lives == into and rl.steps(actor.x, actor.y, monster.x, monster.y) <= rules.terrain.scent { monster->spot(game, actor); }
   }
 }
 fun bleed(game, actor) { if actor->alive() and actor.hp * rules.terrain.blood.at <= actor.maxHp { shed(game, actor); } }
@@ -352,14 +360,17 @@ fun helps(game, actor, target, what) {
 // Sets a cell alight, if it can burn: grass and wood burn longer.
 fun ignite(game, x, y) {
   var map = game.level;
+  var tile = map->tile(x, y);
+  var i = map->index(x, y);
   // Nothing burns on water: it boils.
-  if watery(map->tile(x, y)) {
+  if watery(tile) {
     release(game, "steam", x, y, STEAM);
     return;
   }
-  if not map->passable(x, y) and not burns(map->tile(x, y)) { return; }
-  var turns = if burns(map->tile(x, y)) { GRASS_FIRE } else { FLOOR_FIRE };
-  var i = map->index(x, y);
+  if not map->passable(x, y) and not burns(tile) { return; }
+  // Nor on mud.
+  if tile == level.MUD { return; }
+  var turns = if burns(tile) { GRASS_FIRE } else { FLOOR_FIRE };
   var burn = chance.within(game.dice, turns);
   if map.fire[i] == nil or map.fire[i] < burn { map.fire[i] = burn; }
 }
@@ -392,7 +403,7 @@ fun trip(game, actor, key, how) {
     game->told(actor, "message.trap.alarm.%(how)");
     // They come for the hero who rang it; a monster's own misstep tells
     // them nothing.
-    game->rouse(actor, x, y, rules.monsters.cry, if hero { [x, y] } else { nil });
+    game->rouse(actor, x, y, rules.monsters.cry, if hero { actor } else { nil });
   }
 }
 
@@ -441,6 +452,15 @@ fun grow(game) {
   }
 }
 
+// Cobwebs tear when someone walks into them, and hold whoever did for a while.
+fun tear(game, actor) {
+  if game.level->tile(actor.x, actor.y) != level.WEB { return; }
+  game.level->setTile(actor.x, actor.y, level.FLOOR);
+  if actor.breed.wades { return; }
+  game->afflict(actor, "caught", rules.turns.web);
+  game->told(actor, "message.web");
+}
+
 // Whoever steps on a trap springs it, the hero and monsters alike; the
 // hero knows of it from then on, if it was in sight.
 fun spring(game, actor) {
@@ -450,6 +470,7 @@ fun spring(game, actor) {
   // One off the floor touches nothing on it.
   if actor->floats() { return; }
   pod(game, actor);
+  tear(game, actor);
   bleed(game, actor);
   var key = map.traps[map->index(x, y)];
   if key == nil or (map->tile(x, y) != level.FLOOR and map->tile(x, y) != level.TRAP) { return; }
@@ -531,7 +552,7 @@ fun explode(game, i) {
 
 // An actor catches fire, unless its armour keeps fire off.
 fun catch(game, actor) {
-  if runics.wards(game, actor, "dampening") or actor.breed.fireproof or actor->under("wet") { return; }
+  if runics.wards(game, actor, "dampening") or actor.breed.fireproof or actor->under("wet") or actor->under("muddy") { return; }
   var had = actor->under("burning");
   game->afflict(actor, "burning", rules.turns.burning);
   if not had {
@@ -593,6 +614,10 @@ fun acid(game, actor, item) {
   }
 }
 
+// What an actor stands in sticks to it, a condition for a while after: `afflicted`
+// happens but once. Gives the condition that this put an end to, or nil.
+fun sticks(game, actor, key, turns) { return if actor->under(key) { stats.afflict(actor, key, turns) } else { game->afflict(actor, key, turns) }; }
+
 // Water ends what it washes off (stats.CONDITIONS `washes`): fire,
 // acid.
 // Whoever comes out of it is wet a while.
@@ -605,7 +630,22 @@ fun wash(game, actor) {
       if kind.steams { release(game, "steam", actor.x, actor.y, rules.terrain.steam); }
     }
   }
-  if actor->under("wet") { stats.afflict(actor, "wet", rules.turns.wet); } else { game->afflict(actor, "wet", rules.turns.wet); }
+  sticks(game, actor, "wet", rules.turns.wet);
+}
+
+// Mud covers whoever steps into it, puts a fire out, and slows all but those
+// that wade for as long as they are in it.
+fun mire(game, actor) {
+  if not actor.breed.wades {
+    var haste = sticks(game, actor, "slowed", rules.turns.mire);
+    if haste != nil { game->recovered(actor, stats.CONDITIONS[haste]); }
+  }
+  var clean = not actor->under("muddy");
+  var ended = sticks(game, actor, "muddy", rules.turns.muddy);
+  if ended != nil {
+    game->told(actor, "message.mud.douse");
+    game->happen("washed", actor, [condition = ended]);
+  } else if clean { game->told(actor, "message.mud.covers"); }
 }
 
 // What a breed's `touch` does to an actor, through the item between,
@@ -760,12 +800,14 @@ fun sting(game, actor, gas) {
   if kind.corrodes and game.dice->chance(rules.items.acidGas) { acid(game, actor, actor.armour); }
 }
 
-// What water does to whoever stands in it: it washes, and one that cannot
-// swim for itself in deep water, held, confused or weighted down, goes
-// under.
+// What mud (mire) and water do to whoever stands in them: water washes, and one
+// that cannot swim for itself in deep water, held, confused or weighted down,
+// goes under.
 fun soak(game, actor) {
   var tile = game.level->tile(actor.x, actor.y);
-  if not watery(tile) or actor->floats() { return; }
+  if actor->floats() { return; }
+  if tile == level.MUD { mire(game, actor); }
+  if not watery(tile) { return; }
   wash(game, actor);
   if tile == level.DEEP and not actor->swims() and (stats.held(actor) or actor->under("confused") or actor->under("weighted")) {
     actor->hurt(game, chance.within(game.dice, rules.terrain.drown), texts.line("killer.drowning"));
@@ -789,7 +831,7 @@ fun engulf(game) {
     if not actor->alive() { continue; }
     var i = map->index(actor.x, actor.y);
     // (No gas reaches under the water.)
-    var gas = if actor.submerged { nil } else { map.gas[i] };
+    var gas = if actor.submerged and actor.breed.hides == level.DEEP { nil } else { map.gas[i] };
     if thick(gas) { breathe(game, actor, gas); }
     if map.fire[i] != nil { catch(game, actor); }
     soak(game, actor);
@@ -800,7 +842,7 @@ fun engulf(game) {
 
 // Runs once a turn of the hero's:
 //
-// - Vents puff out swamp gas now and then.
+// - Vents and bogs puff out swamp gas now and then.
 // - Gas spreads: every cell shares its gas evenly with the open cells
 //   around it, and some of it fades away. Where two gases meet, the
 //   stronger one takes the cell.
@@ -817,7 +859,9 @@ fun engulf(game) {
 fun update(game) {
   var map = game.level;
   for vent in map.vents {
-    if game.dice->chance(PUFF.chance) { release(game, "methane", vent[0], vent[1], PUFF.volume); }
+    if not game.dice->chance(PUFF.chance) { continue; }
+    var at = game.dice->pick(vent);
+    release(game, "methane", at[0], at[1], PUFF.volume);
   }
   spread(game);
   burn(game);
@@ -837,7 +881,7 @@ fun describe(game, x, y) {
 }
 
 return [
-  wary = wary, heedful = heedful, awaits = awaits, way = way, near = near,
+  trespasses = trespasses, wary = wary, heedful = heedful, awaits = awaits, way = way, near = near,
   scorch = scorch, touched = touched, wash = wash, corrode = corrode, blaze = blaze, conduct = conduct, spark = spark, discharge = discharge,
   GASES = GASES, TRAPS = TRAPS, CASKS = CASKS, lay = lay, spring = spring, scented = scented, trip = trip, harmful = harmful, harms = harms, release = release, burns = burns, helps = helps, watery = watery, explode = explode, burn = burn, ignite = ignite, burst = burst, catch = catch, engulf = engulf,
   update = update, describe = describe, bled = bled

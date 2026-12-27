@@ -17,6 +17,9 @@ What is `built` in the table `TILES` has models for every style, in a folder of 
 A door that is locked is the same everywhere, for that is to be known at a glance.
 A new style brings a folder of models, and `voxels_test.nox` says which are missing.
 
+The water of each style has a colour (`WATERS`), which runs into that of the next and lies on all that is in it.
+Pads and reeds are met only in the styles that have light for them (`only`).
+
 ## What lies beside what
 
 `outputs/beside.nox` says which models lie on a cell, by what lies beside it:
@@ -25,7 +28,7 @@ A new style brings a folder of models, and `voxels_test.nox` says which are miss
 - a chair alone looks at the table beside it, a chest and a statue at the open ground (`faces`);
 - water with nothing deep near it is a puddle, with the floor to be seen through it;
 - a wall shows its faces where the ground beside it is open, and in a corner they go on until they meet (`nook`);
-- what is built or grew into a wall takes two of its cells (`bay`), and in a crypt columns stand between;
+- what is built into a wall of a crypt takes two of its cells, and before the wall between stand columns (`bay`);
 - it is built in the style of the ground behind it, or else of that before it (`style`);
 - a sill lies where the floors of two styles meet (`bounds`);
 - a wall before open ground is cut low, so that it hides nobody, and so is the rock behind it;
@@ -38,8 +41,7 @@ A new style brings a folder of models, and `voxels_test.nox` says which are miss
 - a cave's pool goes on into those no lower than it, and has a rim toward all else, with gaps it spills over (`flows`);
 - the threads of glow-worms leave the water that they hang over as it is (`hangs`);
 - moss gathers under every light, and small lights or moths about it;
-- reeds, flowers, corals and weeds come in groves, mist in a chasm, and dust still falls on some of the rubble (`bears`, `runs`);
-- beetles run off to all sides from whoever is the first on rubble or in a cobweb (`startles`);
+- reeds, flowers, corals and weeds come in groves, and mist in a chasm (`bears`, `runs`);
 - what hides whoever is on it is cut low or trodden down, and so is what burns (`low`);
 - one too big for that (`BROAD`) shoves the chair into a corner, and presses the barrel apart (`shoved`);
 - whoever is on a chair or an altar stands on top, and in water sinks in, to the `NECK` where it is deep (`rises`).

@@ -1,0 +1,66 @@
+// Who lies where no one sees it: the viper in deep grass, which hisses before it
+// bites. (The eel under the water: water_test.nox.)
+import core.level;
+import core.moves;
+import core.rules;
+import core.terrain;
+import tests.scene;
+
+// The hero alone in a walled room, with a field of a tile from the cell to the
+// right of it on, and one of a breed in that, so many steps off.
+fun field(tile, breed, steps) {
+  var game = scene.alone(8, true);
+  var hero = game.hero;
+  hero.maxHp = 1000;
+  hero.hp = 1000;
+  for x in range(hero.x + 1, hero.x + 8) { for y in range(hero.y - 7, hero.y + 8) { game.level->setTile(x, y, tile); } }
+  var one = scene.put(game, breed, hero.x + steps, hero.y);
+  one.submerged = true;
+  return [game, hero, one];
+}
+fun told(game, key) { return #(for one in scene.said(game) { if one == key { one } }); }
+// Rests until it is so, or for so many turns; gives whether it came to be.
+fun until(game, turns, so) {
+  for i in range(turns) {
+    if so() { return true; }
+    scene.rests(game, 1);
+  }
+  return so();
+}
+
+// A viper hisses at whoever comes near, once, and lets everyone be who comes no
+// nearer: the hero hears it and does not see it. Its bite poisons for long.
+fun testAViperHissesBeforeItBites() {
+  var made = field(level.GRASS, "viper", 5);
+  var game = made[0];
+  var hero = made[1];
+  var viper = made[2];
+  scene.rests(game, 5);
+  assert(told(game, "message.startled.hisses.heard") == 0, "it hisses from afar");
+  hero.x += 3;
+  game->look();
+  scene.rests(game, 25);
+  assert(told(game, "message.startled.hisses.heard") == 1 and viper.submerged and viper.target == nil, "%(scene.said(game))");
+  assert(hero.hp == hero.maxHp);
+  viper.accuracy = 200;
+  hero.x += 1;
+  game->look();
+  assert(until(game, 30, fun() { return hero->under("poisoned"); }), "no venom: %(scene.said(game))");
+  assert(told(game, "message.dive.grass.up.it") > 0 and hero->left("poisoned") >= rules.turns.venom - 1, "%(hero->left("poisoned"))");
+  assert(moves.MOVES.venom.turns > 2 * moves.MOVES.poison.turns);
+}
+
+// Fire leaves it nothing to hide in, and one that burns hides no more.
+fun testFireShowsAViper() {
+  for burns in [true, false] {
+    var made = field(level.GRASS, "viper", 6);
+    var game = made[0];
+    var viper = made[2];
+    var x = viper.x;
+    scene.rests(game, 10);
+    assert(viper.submerged and viper.x == x, "it does not stay where it lies");
+    if burns { terrain.catch(game, viper); } else { game.level->setTile(viper.x, viper.y, level.FLOOR); }
+    scene.rests(game, 1);
+    assert(not viper.submerged and "message.dive.grass.up.it" in scene.said(game), "burning %(burns): it is hidden");
+  }
+}
