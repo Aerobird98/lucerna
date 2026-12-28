@@ -51,6 +51,8 @@ import voxel;
 //   shoved  what it is under one too broad for it (BROAD)
 //   rises   how many voxels what is on it is above the floor, or under it: one
 //           wades through water, and swims where it is deep
+//   lifts   how many voxels higher than over the floor is what is in the air
+//           over it: a gas, a flame, who floats, what flies or shows there
 //   sunk    how many voxels deeper than all other ground it lies itself
 //   rings   how strong a ring runs out on the water from who comes into it, 1
 //           for a splash, or from what falls into it as often as its model does
@@ -84,7 +86,7 @@ def TILES = [
   door = [built = true, kin = "wall", low = "lowdoor"], openDoor = [built = true, kin = "wall", low = "lowopenDoor"], lowdoor = [built = true], lowopenDoor = [built = true], locked = [kin = "wall", low = "lowlocked"], barricade = [casts = true, faces = "way"],
   chasm = [ground = true, kin = "chasm", bears = [mist = 7], sunk = DEEP], cliff = [many = 4, sunk = DEEP], mist = [many = 3, ways = 4, sunk = 26], bridge = [kin = "chasm", on = "chasm", leads = true, ways = 8],
   water = [ground = true, many = 3, ways = 8, kin = "water", rises = -4, rings = 0.65, bears = [glint = 5, lily = 4, drop = 1]], deep = [ground = true, many = 3, ways = 8, kin = "water", rises = -8, rings = 0.8, bears = [weed = 9, glint = 6, drop = 1]], stones = [kin = "water", on = "deep", leads = true, many = 2, ways = 8],
-  basin = [ground = true, kin = "basin", joins = BASINS, many = 2, ways = 8, rises = -4, flows = "basinflow", bears = [drop = 1]], midbasin = [ground = true, kin = "basin", on = "basin", joins = BASINS[1:], many = 2, ways = 8, rises = 2, flows = "midbasinflow", bears = [drop = 1]], topbasin = [ground = true, kin = "basin", on = "midbasin", joins = BASINS[2:], many = 2, ways = 8, rises = 8, flows = "topbasinflow", bears = [drop = 1]],
+  basin = [ground = true, kin = "basin", on = "floor", joins = BASINS, nooks = true, many = 2, ways = 8, lifts = 3, flows = "basinflow", bears = [drop = 1]], midbasin = [ground = true, kin = "basin", on = "basin", joins = BASINS[1:], nooks = true, many = 2, ways = 8, rises = 4, lifts = 9, flows = "midbasinflow", bears = [drop = 1]], topbasin = [ground = true, kin = "basin", on = "midbasin", joins = BASINS[2:], nooks = true, many = 2, ways = 8, rises = 10, lifts = 15, flows = "topbasinflow", bears = [drop = 1]],
   basinflow = [many = 2, ways = 8], midbasinflow = [many = 2, ways = 8], topbasinflow = [many = 2, ways = 8],
   glowworms = [hangs = true, many = 4, ways = 8],
   // (The shallows of these, laid over them: beside.nox.)
@@ -152,6 +154,7 @@ def PLAIN = [=];
 fun about(key) { return TILES[key] or PLAIN; }
 fun kin(key) { return about(key).kin or "floor"; }
 fun rise(key) { return about(key).rises or 0; }
+fun lift(key) { return about(key).lifts or 0; }
 fun sunk(key) { return about(key).sunk or 0; }
 
 // Which way a model is turned: the sides of a cell, beginning with the one it
@@ -451,4 +454,4 @@ fun dark(facts) {
 // A gas is as many clouds as there is of it, and turned another way on every cell.
 fun gas(key, volume, x, y) { return lay("air/%(key)%(if volume <= 3 { 1 } else if volume <= 6 { 2 } else { 3 })", nil, WAYS, x, y); }
 
-return [ACTS = ACTS, COATS = COATS, WALLS = WALLS, BAYS = BAYS, bay = bay, SIDES = SIDES, sideOf = sideOf, cornerAt = cornerAt, turned = turned, toward = toward, about = about, kin = kin, chance = chance, tile = tile, edge = edge, WATERS = WATERS, cliff = cliff, sunk = sunk, borne = borne, upon = upon, heave = heave, sided = sided, figure = figure, figureOf = figureOf, quarters = quarters, nook = nook, pieced = pieced, brink = brink, fire = fire, blaze = blaze, blood = blood, spray = spray, rise = rise, size = size, low = low, gas = gas, kind = kind, flight = flight, lies = lies, air = air, top = top, worn = worn, wears = wears, skin = skin, dark = dark, has = has, looksOf = looksOf, gear = gear, swims = swims, DEEPLINGS = DEEPLINGS, NECK = NECK];
+return [ACTS = ACTS, COATS = COATS, WALLS = WALLS, BAYS = BAYS, bay = bay, SIDES = SIDES, sideOf = sideOf, cornerAt = cornerAt, turned = turned, toward = toward, about = about, kin = kin, chance = chance, tile = tile, edge = edge, WATERS = WATERS, cliff = cliff, sunk = sunk, borne = borne, upon = upon, heave = heave, sided = sided, figure = figure, figureOf = figureOf, quarters = quarters, nook = nook, pieced = pieced, brink = brink, fire = fire, blaze = blaze, blood = blood, spray = spray, rise = rise, lift = lift, size = size, low = low, gas = gas, kind = kind, flight = flight, lies = lies, air = air, top = top, worn = worn, wears = wears, skin = skin, dark = dark, has = has, looksOf = looksOf, gear = gear, swims = swims, DEEPLINGS = DEEPLINGS, NECK = NECK];

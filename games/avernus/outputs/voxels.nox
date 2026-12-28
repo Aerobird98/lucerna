@@ -26,6 +26,7 @@ def RUNS = 2;     // How many cells the water of a style runs into the next one'
 var made = [nil];  // What the level was last laid of (see draw),
 var laid = 0;      // how many models that took,
 var whose = [];    // and whose each of those after them is, nil for no one's.
+var shines = nil;  // The light that it is told to be in (see beside.light), until that is there.
 
 // A voxel is as many whole pixels as leave a dozen cells or so of the level
 // in sight across the picture, or as many more or fewer as the player chose
@@ -103,7 +104,7 @@ fun thing(world, one) {
   // (The farther it is on its way out of a cell, the less counts what is there.)
   var here = 1 - 2 * math.max(math.abs(at[0] - cell[0]), math.abs(at[1] - cell[1]));
   for i, off in beside.clear(world, one, cell[0], cell[1]) { at[i] += off * here / SPAN; }
-  if forms.has(one, "floating") { rise = math.max(rise, if one.kind == "hero" { LIFT } else { 0 }); }
+  if forms.has(one, "floating") { rise = math.max(rise, beside.lift(world, cell[0], cell[1]) + if one.kind == "hero" { LIFT } else { 0 }); }
   var dies = wounds.dies(one);
   if dies != nil { rise -= dies[1]; }
   var hero = eye.home(world);
@@ -133,11 +134,19 @@ fun thing(world, one) {
   }
 }
 
+// The light that the level is told to be in is there.
+fun shine() {
+  voxel.light(shines.fields, shines.dark);
+  voxel.lamps(shines.stops, shines.lamps);
+  shines = nil;
+}
+
 // The level laid anew: the light on it and the cells known.
 fun lay(world) {
   voxel.clear();
-  voxel.light([red = world->layer("red"), green = world->layer("green"), blue = world->layer("blue")], forms.dark(world.facts));
-  voxel.lamps(beside.stops(world), world.facts.lamps);
+  // (Light that is still on its way is late by one step, and no more.)
+  if shines != nil { shine(); }
+  shines = beside.light(world);
   var waters = [=];
   for style, colour in forms.WATERS { waters[world->number(style)] = colour; }
   voxel.water(world->layer("style"), waters, RUNS);
@@ -169,10 +178,10 @@ fun lay(world) {
       var burns = 0;
       for side in forms.SIDES { burns += fire->get(x + side[0], y + side[1]) or 0; }
       var flames = if burns > 2 { forms.blaze(x, y) } else { forms.fire(x, y) };
-      voxel.put(flames[0], x, y, 0, flames[1], "lit", x * 5 + y * 3);
+      voxel.put(flames[0], x, y, beside.lift(world, x, y), flames[1], "lit", x * 5 + y * 3);
     } else if world->at("gas", x, y) != nil {
       var cloud = forms.gas(world->at("gas", x, y), volume->get(x, y), x, y);
-      voxel.put(cloud[0], x, y, 0, cloud[1], "lit", x * 3 + y);
+      voxel.put(cloud[0], x, y, beside.lift(world, x, y), cloud[1], "lit", x * 3 + y);
     }
   }
   passing.falls(falls);
@@ -180,6 +189,7 @@ fun lay(world) {
 }
 // Whoever and whatever is on it, and what is in the air.
 fun stand(world) {
+  if shines != nil and not poses.brings(world) { shine(); }
   voxel.clear(laid);
   whose = [];
   var are = fun(one) { for #whose < voxel.count() - laid { whose->push(one); } };
@@ -187,7 +197,7 @@ fun stand(world) {
     thing(world, one);
     are(one);
   }
-  passing.put();
+  passing.put(fun(x, y) { return beside.lift(world, x, y); });
   are(nil);
   voxel.rings(passing.rings());
 }

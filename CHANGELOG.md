@@ -5,6 +5,10 @@ A version is the one in `project()` of `CMakeLists.txt`; what its three numbers 
 Every commit that changes the version adds its entry here.
 What changed in Avernus after 0.199.0 is in [its own changelog](games/avernus/CHANGELOG.md); up to 0.199.0 it is here.
 
+## 0.250.0 (2026-12-28)
+
+- In the voxel view a side of a tile that looks out of a lamp's own cell is as dark as those beside it: it shone.
+
 ## 0.249.0 (2026-12-28)
 
 - In the voxel view what is seen through, as a gas or the dark line about a figure, lies over water as over stone: it hid the water there.

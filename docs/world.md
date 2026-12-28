@@ -55,6 +55,7 @@ A reader does its work again only when `changes` has moved (the Dirty Flag patte
 
 A layer holds numbers.
 A name put on a cell is kept as its number, so the engine can read a layer with no copy made.
+Whoever needs a layer for longer than until `renew` takes a copy (`w->layer("light")->copy()`).
 A layer may also hold numbers of the game's own, such as how much light falls on a cell.
 Set them on the field itself (`w->layer("light")->set(x, y, 7)`).
 

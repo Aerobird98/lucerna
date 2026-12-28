@@ -2390,6 +2390,16 @@ static void testLamps() {
     CHECK(left[0] == plain[0] && left[1] > plain[1] * 8 / 10 && left[2] < plain[2] * 6 / 10);
     CHECK(right[0] == plain[0] && right[2] > plain[2] * 8 / 10 && right[1] < plain[1] * 6 / 10);
     CHECK((sides({{4, 4}}) == plain));
+    // (Whoever stands on its cell, that is: of the tile there only what is in the
+    // middle, and not what looks out of the cell.)
+    for (const int model : {Pool::kBlock, Pool::kPost}) {
+        const Point at = model == Pool::kBlock ? Point{32, 4} : Point{4, -6};
+        lamps({});
+        const int before = Pool::red(pool.shows(floor, {{model, 4, 4, -12}}), at);
+        lamps({{4, 4}});
+        const int under = Pool::red(pool.shows(floor, {{model, 4, 4, -12}}), at);
+        CHECK(model == Pool::kBlock ? under < before * 6 / 10 : under == before);
+    }
     // (So is the lowest voxel of a side, right on the ground.)
     lamps({{6, 4}});
     const Pool::Pixels foot = pool.shows(floor, {{Pool::kBlock, 4, 4}});

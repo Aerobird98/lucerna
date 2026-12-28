@@ -29,13 +29,14 @@ constexpr int kDim = 4;
 // How many voxels over the ground lamps hang; how far before a voxel their light is
 // asked for; how much light is of none of them, where one that is white gives 1
 // right under it; how much of the light on a block, of 256, what no lamp gets to
-// goes without, if all of it is of lamps; and how many times as much of theirs a
-// rim gets.
+// goes without, if all of it is of lamps; how many times as much of theirs a rim
+// gets; and how far behind a lamp a side on its own cell is still lit.
 constexpr double kHangs = 48;
 constexpr double kBefore = 0.25;
 constexpr double kStray = 0.1;
 constexpr double kDeep = 128;
 constexpr double kGlint = 1.6;
+constexpr double kBehind = 8;
 // How much water keeps of red, green and blue, 256 for all of it, is one number:
 // each of them so many bits of it.
 constexpr int kKept = 10;
@@ -512,14 +513,18 @@ void Painter::shine(const std::vector<Lit> &lamps, const std::pair<int, int> &fi
     for (auto &face : shade.falls) face.fill(256);
     for (std::size_t i = 0; i < shade.beams.size(); i++) {
         Beam &beam = shade.beams[i];
-        // (Whoever is right under it is lit from all about.)
+        // (What is right under it is lit from all about, but not what looks out of the
+        // cell.)
         const bool under = cell == beam.lamp->light.at;
         for (int spot = 0; spot < kFlat; spot++) {
             const std::size_t at = place(spot);
             const auto [dx, dy] = way(*beam.lamp, spot);
             const double far = std::sqrt(dx * dx + dy * dy + kHangs * kHangs);
             const double part = kDeep * bright[i][at] / all[at];
-            auto side = [&](double toward) { return under ? 1 : toward > 0 ? std::min(1.0, 0.3 + 1.1 * toward / far) : 0; };
+            auto side = [&](double toward) {
+                if (under && toward > -kBehind) return 1.0;
+                return toward > 0 ? std::min(1.0, 0.3 + 1.1 * toward / far) : 0;
+            };
             const double shares[4] = {1, side(dy), side(dx), kGlint};
             for (std::size_t face = 0; face < 4; face++) {
                 beam.falls[face][at] = static_cast<std::uint16_t>(std::lround(part * shares[face]));
@@ -628,7 +633,8 @@ int Painter::falls(const Dot &dot, const Facet &facet, const Shown &one) const {
     // (Into the ground light comes from right over it. All faces of a voxel on a rim
     // are as bright.)
     const std::size_t face = facet.high + one.thing->z < 0 ? 0 : (dot.matter & kRim) != 0 ? 3 : (dot.depth - 1) & 3;
-    const std::size_t spot = place(facet.spot());
+    // (And whoever stands on a cell is lit as its middle is.)
+    const std::size_t spot = place(one.thing->z > -kUnder ? kFlat / 2 + kCellBlocks / 2 : facet.spot());
     int falls = one.shade->falls[face][spot];
     for (const Cast &cast : *one.casts) {
         if ((*cast.facets)[dot.facet]) falls -= cast.beam->falls[face][spot];
