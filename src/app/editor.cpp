@@ -4,9 +4,7 @@
 #include <cstdlib>
 #include <filesystem>
 #include <memory>
-#include <random>
 #include <string>
-#include <system_error>
 
 #include "../core/disk.hpp"
 #include "../core/grid.hpp"
@@ -40,25 +38,8 @@ struct Tested {
     Grid grid;
     Script script{grid};
     // A store of the file's own: empty when its tests begin, gone after.
-    std::filesystem::path store;
-    ~Tested() {
-        std::error_code failed;
-        if (!store.empty()) std::filesystem::remove_all(store, failed);
-    }
+    TempFolder store{"lucerna-test"};
 };
-
-// A folder of the system's temporary ones that is not there yet, made.
-std::filesystem::path storeForTest() {
-    std::error_code failed;
-    std::filesystem::path base = std::filesystem::temp_directory_path(failed);
-    if (failed) return {};
-    std::random_device random;
-    for (int i = 0; i < 16; ++i) {
-        std::filesystem::path dir = base / ("lucerna-test-" + std::to_string(random()));
-        if (std::filesystem::create_directory(dir, failed) && !failed) return dir;
-    }
-    return {};
-}
 
 NoxVM *openForTest(const char *file, NoxWriteFn write, NoxErrorFn error, void *data) {
     auto &tested = *static_cast<std::unique_ptr<Tested> *>(data);
@@ -69,8 +50,7 @@ NoxVM *openForTest(const char *file, NoxWriteFn write, NoxErrorFn error, void *d
     // A test goes the same way every time: what it leaves to chance
     // (a generator given no seed) falls as it fell before.
     tested->script.setEntropySeed(0);
-    tested->store = storeForTest();
-    tested->script.setStoreDir(tested->store);
+    tested->script.setStoreDir(tested->store.path());
     NoxVM *vm = tested->script.prepare(pathOf(file));
     tested->script.setErrorHook([vm, error](int type, const char *chunk, int line, const char *message) {
         error(vm, static_cast<NoxErrorType>(type), chunk, line, message);

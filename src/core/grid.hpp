@@ -8,8 +8,8 @@
 #include <optional>
 #include <string>
 #include <string_view>
-#include <vector>
 
+#include "cells.hpp"
 #include "color.hpp"
 
 namespace lucerna {
@@ -37,12 +37,15 @@ class Grid {
     // Every cell becomes a blank one.
     void resize(int cols, int rows);
 
-    int cols() const { return cols_; }
-    int rows() const { return rows_; }
-    bool inside(int x, int y) const { return x >= 0 && y >= 0 && x < cols_ && y < rows_; }
+    int cols() const { return cells_.width(); }
+    int rows() const { return cells_.height(); }
+    bool inside(int x, int y) const { return cells_.inside(x, y); }
+
+    // The cells of a rectangle that are inside.
+    Area part(int x, int y, int width, int height) const { return cells_.part(x, y, width, height); }
 
     // The cell at x, y, which must be inside.
-    const Cell &at(int x, int y) const { return cells_[index(x, y)]; }
+    const Cell &at(int x, int y) const { return cells_.at(x, y); }
 
     // Writes one glyph. A colour left out keeps the one the cell has, so a
     // glyph can be put on a background painted before. Outside the grid it
@@ -73,12 +76,9 @@ class Grid {
     std::uint64_t hash(std::uint64_t seed) const;
 
    private:
-    std::size_t index(int x, int y) const { return static_cast<std::size_t>(y) * cols_ + x; }
-    void write(int x, int y, char32_t glyph, std::optional<Color> fg, std::optional<Color> bg);
+    void write(Point at, char32_t glyph, std::optional<Color> fg, std::optional<Color> bg);
 
-    int cols_ = 0;
-    int rows_ = 0;
-    std::vector<Cell> cells_;
+    Cells<Cell> cells_{0, 0};
 };
 
 }  // namespace lucerna

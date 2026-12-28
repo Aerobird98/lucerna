@@ -75,6 +75,7 @@ It returns `true` if the game went back a step, and calls `debug.break()` where 
 | `screen.letter(character, drawn)` | From now on, a cell with `character` is drawn with the glyph of `drawn`. |
 | `screen.display()` | Where the grid is shown: `[width, height, density, touch, platform, cell]`, the last the pixels a cell of the grid is wide. |
 | `screen.keyAt(place)`, `screen.placeOf(name)` | The key that is where a US keyboard has the key `place`, and the place of the key `name` (see [Keys](#keys)). |
+| `screen.lay(x, y, width, height, field, fx, fy, mask, looks, ground?)` | Draws a field over a rectangle, each cell as `looks` has it for its number. |
 | `screen.shade(x, y, width, height, light, lx, ly, mask?, least?)` | Tints the colours of a rectangle of cells by a light from `rl.light`. |
 
 Cells are counted from 0, from the top left.
@@ -135,11 +136,18 @@ The grid holds the letter itself, so `screen.get` and everything that reads a te
 
 A game can choose its grid by it, and call `screen.open` again from `resize` when it changes.
 
+### screen.lay
+
+One call draws a whole level, much faster than `screen.put` does.
+The field's cell `fx, fy` falls on `x, y`.
+`looks` has `[glyph, fg, bg?]` for a number: `[(WALL) = ["#", "#808080"]]`; without one, the cell stays.
+A look without a background is on `ground` (black if left out).
+With a `mask`, only cells where it is not 0 are drawn.
+
 ### screen.shade
 
-The light's cell `lx, ly` falls on `x, y`.
+The light's cell `lx, ly` falls on `x, y`, and `mask` is that of `screen.lay`.
 Red, green and blue are each taken times the light's, but never less than `least` times (0 if left out).
-With a field `mask`, only cells where it is not 0 are tinted.
 
 ## The pointer
 

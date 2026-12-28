@@ -3,7 +3,6 @@
 #include <cmath>
 #include <functional>
 #include <tuple>
-#include <unordered_map>
 #include <utility>
 
 #include "../core/cells.hpp"
@@ -317,35 +316,27 @@ struct Script::Voxel {
     // together, so that one kind of water runs into the next.
     static int water(NoxVM *vm, int) {
         const Field *kinds = fieldArg(vm, 1);
-        if (!nox_is_map(vm, 2)) return nox_error_kind(vm, "argument", "argument 2 must be a map: a colour for every kind of water");
         int reach = given(vm, 3) ? within(vm, 3, kFar) : 0;
         if (nox_has_error(vm)) return 0;
         // What each cell lets through, and 1 for one of which that is told.
-        std::unordered_map<double, std::array<float, 4>> colours;
-        nox_push_nil(vm);
-        while (nox_next(vm, 2)) {
-            std::optional<Color> color = colorAt(vm, -1);
-            if (!nox_is_number(vm, -2) || !color) return nox_error_kind(vm, "argument", "a map of waters has a colour for a number");
-            colours[nox_to_number(vm, -2)] = {color->r / 255.0F, color->g / 255.0F, color->b / 255.0F, 1};
-            nox_pop(vm, 1);
-        }
-        Cells<std::array<float, 4>> own{kinds->width(), kinds->height()};
+        using Through = std::array<float, 4>;
+        ByNumber<Through> colours(vm, 2, "a colour for every kind of water", [&](int index) {
+            std::optional<Color> color = colorAt(vm, index);
+            return color ? std::optional(Through{color->r / 255.0F, color->g / 255.0F, color->b / 255.0F, 1}) : std::nullopt;
+        });
+        if (nox_has_error(vm)) return 0;
+        Cells<Through> own{kinds->width(), kinds->height()};
         Scene &scene = of(vm).scene_;
         scene.water = {kinds->width(), kinds->height(), {1, 1, 1}};
-        for (int y = 0; y < own.height(); y++) {
-            for (int x = 0; x < own.width(); x++) {
-                auto found = colours.find(kinds->at(x, y));
-                if (found != colours.end()) own.at(x, y) = found->second;
-            }
+        for (Point at : own.area()) {
+            if (const Through *through = colours.find(kinds->at(at))) own.at(at) = *through;
         }
-        for (int y = 0; y < own.height(); y++) {
-            for (int x = 0; x < own.width(); x++) {
-                std::array<float, 4> sum{};
-                own.about({x, y}, reach, [&](const std::array<float, 4> &one) {
-                    for (std::size_t i = 0; i < 4; i++) sum[i] += one[i];
-                });
-                if (sum[3] > 0) scene.water.at(x, y) = {sum[0] / sum[3], sum[1] / sum[3], sum[2] / sum[3]};
+        for (Point at : own.area()) {
+            Through sum{};
+            for (Point near : own.about(at, reach)) {
+                for (std::size_t i = 0; i < 4; i++) sum[i] += own.at(near)[i];
             }
+            if (sum[3] > 0) scene.water.at(at) = {sum[0] / sum[3], sum[1] / sum[3], sum[2] / sum[3]};
         }
         scene.changes++;
         return 0;

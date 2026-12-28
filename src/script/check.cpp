@@ -89,7 +89,7 @@ bool Script::check(const std::filesystem::path &main, const std::vector<std::fil
     // no function) is read as a whole, like a file of data.
     for (const auto &[place, name] : uses.exports) {
         auto file = files_.find(place.first);
-        if (file == files_.end() || file->second.rfind("lib/", 0) == 0 || place.first == chunk) continue;
+        if (file == files_.end() || file->second.starts_with("lib/") || place.first == chunk) continue;
         if (uses.declaring.count(place.first) == 0) continue;
         if (escaped.count(place.first) != 0 || uses.used.count(place) != 0) continue;
         std::string text;

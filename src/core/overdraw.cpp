@@ -48,9 +48,7 @@ std::string Overdraw::fill(int x, int y, int width, int height) {
     if (!texts_.inside(x, y) || !texts_.inside(x + width - 1, y + height - 1)) {
         return "fill off the grid at " + at(x, y) + " " + std::to_string(width) + "x" + std::to_string(height);
     }
-    for (int row = y; row < y + height; row++) {
-        for (int column = x; column < x + width; column++) texts_.at(column, row) = -1;
-    }
+    for (Point at : Area{x, y, width, height}) texts_.at(at) = -1;
     return "";
 }
 

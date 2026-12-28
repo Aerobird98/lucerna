@@ -20,6 +20,10 @@ namespace lucerna {
 // The name packages go by, with its dot.
 inline constexpr const char *kPackageExtension = ".lucerna";
 
+// Whether a file of a game's folder is a test of it, that lucerna --test runs
+// and no package holds.
+bool isTest(const std::filesystem::path &file);
+
 // What a package says of itself in `package.txt` at its root, lines of
 // `key: value`: the `name` its own files are kept under (letters, digits,
 // '_' and '-'), the `title` to show, and the version of the `engine` it

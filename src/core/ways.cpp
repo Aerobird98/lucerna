@@ -1,29 +1,38 @@
 #include "ways.hpp"
 
 #include <algorithm>
+#include <bit>
 #include <cmath>
 #include <functional>
 #include <limits>
 #include <queue>
-#include <span>
 
 namespace lucerna {
 
-bool open(const Field &cost, int x, int y) {
-    if (!cost.inside(x, y)) return false;
-    double value = cost.at(x, y);
-    return value > 0 && std::isfinite(value);
-}
+bool open(const Field &cost, Point at) { return cost.inside(at) && cost.at(at) > 0 && std::isfinite(cost.at(at)); }
 
 namespace {
 
-// Whether a step from [from] by [d] may be taken: the cell is open, and a
-// diagonal step does not cut a blocked corner.
+// The steps that may be taken from a cell, a bit for each of kNeighbours: to
+// an open cell, and a diagonal one only past two open ones.
 template <typename Open>
-bool canStep(Open isOpen, Point from, Point d) {
-    if (!isOpen(from.x + d.x, from.y + d.y)) return false;
-    if (d.x != 0 && d.y != 0) return isOpen(from.x + d.x, from.y) && isOpen(from.x, from.y + d.y);
-    return true;
+unsigned stepsFrom(Point from, Open isOpen) {
+    unsigned steps = 0;
+    for (unsigned i = 0; i < 4; i++) steps |= isOpen(from + kNeighbours[i]) ? 1U << i : 0U;
+    for (unsigned i = 0; i < 4; i++) {
+        unsigned beside = 1U << i | 1U << (i + 1) % 4;
+        if ((steps & beside) == beside && isOpen(from + kNeighbours[4 + i])) steps |= 16U << i;
+    }
+    return steps;
+}
+constexpr unsigned kStraight = 0xf;
+constexpr unsigned kAll = 0xff;
+
+// The first of some steps, which is not one of them any more.
+Point take(unsigned &steps) {
+    Point first = kNeighbours[std::countr_zero(steps)];
+    steps &= steps - 1;
+    return first;
 }
 
 struct Entry {
@@ -93,19 +102,17 @@ class Runs {
 // cost of: A* with an [estimate] of what is left to go from a cell, and
 // Dijkstra's algorithm with none. [came](to, from) hears of every step
 // that is the cheapest so far. Ends at the cell [goal], or, with -1, when
-// there is nowhere left to go. A step goes by one of [moves].
-template <typename Moves, typename Queue, typename Estimate, typename Came>
-void spread(const Field &cost, Field &spent, const Moves &moves, Queue &queue, int goal, Estimate estimate, Came came) {
+// there is nowhere left to go. Only steps of [moves] are taken.
+template <typename Queue, typename Estimate, typename Came>
+void spread(const Field &cost, Field &spent, unsigned moves, Queue &queue, int goal, Estimate estimate, Came came) {
     int width = cost.width();
-    auto isOpen = [&](int x, int y) { return open(cost, x, y); };
     while (std::optional<Entry> entry = queue.pop()) {
         if (entry->index == goal) break;
         Point at{entry->index % width, entry->index / width};
         double here = spent.at(at);
         if (entry->priority > here + estimate(at)) continue;  // Reached for less since.
-        for (Point d : moves) {
-            if (!canStep(isOpen, at, d)) continue;
-            Point next{at.x + d.x, at.y + d.y};
+        for (unsigned steps = stepsFrom(at, [&](Point p) { return open(cost, p); }) & moves; steps != 0;) {
+            Point next = at + take(steps);
             double value = here + cost.at(next);
             if (value >= spent.at(next)) continue;
             spent.at(next) = value;
@@ -121,9 +128,7 @@ void spread(const Field &cost, Field &spent, const Moves &moves, Queue &queue, i
 Field dijkstra(const Field &cost, const std::vector<Goal> &goals) {
     Field starts(cost.width(), cost.height(), std::numeric_limits<double>::infinity());
     for (const Goal &goal : goals) {
-        if (starts.inside(goal.at.x, goal.at.y)) {
-            starts.at(goal.at.x, goal.at.y) = std::min(starts.at(goal.at.x, goal.at.y), goal.value);
-        }
+        if (starts.inside(goal.at)) starts.at(goal.at) = std::min(starts.at(goal.at), goal.value);
     }
     return dijkstra(cost, starts);
 }
@@ -133,15 +138,13 @@ Field dijkstra(const Field &cost, const Field &starts) {
     int width = cost.width();
     Field distances(width, cost.height(), kInf);
     Runs queue;
-    for (int y = 0; y < cost.height(); y++) {
-        for (int x = 0; x < width; x++) {
-            double start = starts.inside(x, y) ? starts.at(x, y) : kInf;
-            if (!std::isfinite(start) || !open(cost, x, y)) continue;
-            distances.at(x, y) = start;
-            queue.push({start, y * width + x});
-        }
+    for (Point at : cost.part(0, 0, starts.width(), starts.height())) {
+        double start = starts.at(at);
+        if (!std::isfinite(start) || !open(cost, at)) continue;
+        distances.at(at) = start;
+        queue.push({start, at.y * width + at.x});
     }
-    spread(cost, distances, kNeighbours, queue, -1, [](Point) { return 0.0; }, [](int, int) {});
+    spread(cost, distances, kAll, queue, -1, [](Point) { return 0.0; }, [](int, int) {});
     return distances;
 }
 
@@ -157,30 +160,28 @@ Field chokes(const Field &cost) {
     std::vector<int> cut(count, 0), largest(count, 0), members;
     struct Frame {
         int index;
-        int next;
+        unsigned steps;  // Those not taken yet.
     };
     std::vector<Frame> stack;
-    auto isOpen = [&](int x, int y) { return open(cost, x, y); };
     int clock = 0;
-    for (std::size_t start = 0; start < count; start++) {
-        int first = static_cast<int>(start);
-        if (found[start] != -1 || !open(cost, first % width, first / width)) continue;
+    auto enter = [&](int index) {
+        found[index] = low[index] = clock++;
+        size[index] = 1;
+        stack.push_back({index, stepsFrom({index % width, index / width}, [&](Point p) { return open(cost, p); })});
+    };
+    for (Point start : cost.area()) {
+        int first = start.y * width + start.x;
+        if (found[first] != -1 || !open(cost, start)) continue;
         members.clear();
-        found[start] = low[start] = clock++;
-        size[start] = 1;
-        stack.push_back({first, 0});
+        enter(first);
         while (!stack.empty()) {
             int at = stack.back().index;
-            if (stack.back().next < 8) {
-                Point d = kNeighbours[stack.back().next++];
-                Point from{at % width, at / width};
-                if (!canStep(isOpen, from, d)) continue;
-                int to = (from.y + d.y) * width + from.x + d.x;
+            if (stack.back().steps != 0) {
+                Point d = take(stack.back().steps);
+                int to = at + d.y * width + d.x;
                 if (found[to] == -1) {
                     parent[to] = at;
-                    found[to] = low[to] = clock++;
-                    size[to] = 1;
-                    stack.push_back({to, 0});
+                    enter(to);
                 } else if (to != parent[at]) {
                     low[at] = std::min(low[at], found[to]);
                 }
@@ -207,30 +208,26 @@ Field chokes(const Field &cost) {
 }
 
 std::optional<Point> downhill(const Field &distances, Point from) {
-    if (!distances.inside(from.x, from.y)) return std::nullopt;
-    auto isOpen = [&](int x, int y) { return distances.inside(x, y) && std::isfinite(distances.at(x, y)); };
+    if (!distances.inside(from)) return std::nullopt;
     std::optional<Point> best;
-    double lowest = distances.at(from.x, from.y);
-    for (Point d : kNeighbours) {
-        if (!canStep(isOpen, from, d)) continue;
-        double value = distances.at(from.x + d.x, from.y + d.y);
-        if (value < lowest) {
-            lowest = value;
-            best = Point{from.x + d.x, from.y + d.y};
+    double lowest = distances.at(from);
+    for (unsigned steps = stepsFrom(from, [&](Point p) { return distances.inside(p) && std::isfinite(distances.at(p)); }); steps != 0;) {
+        Point next = from + take(steps);
+        if (distances.at(next) < lowest) {
+            lowest = distances.at(next);
+            best = next;
         }
     }
     return best;
 }
 
 std::vector<Point> path(const Field &cost, Point from, Point to, bool straight) {
-    if (from == to || !cost.inside(from.x, from.y) || !open(cost, to.x, to.y)) return {};
+    if (from == to || !cost.inside(from) || !open(cost, to)) return {};
     int width = cost.width();
     // The cheapest cost of any cell keeps the estimate from overshooting.
     double cheapest = std::numeric_limits<double>::infinity();
-    for (int y = 0; y < cost.height(); y++) {
-        for (int x = 0; x < width; x++) {
-            if (open(cost, x, y)) cheapest = std::min(cheapest, cost.at(x, y));
-        }
+    for (double price : cost.all()) {
+        if (price > 0) cheapest = std::min(cheapest, price);
     }
     // Among paths that cost the same, a hair's preference for the cells
     // nearest the straight line keeps the path from zigzagging.
@@ -246,8 +243,7 @@ std::vector<Point> path(const Field &cost, Point from, Point to, bool straight) 
     int goal = to.y * width + to.x;
     spent.at(from) = 0;
     queue.push({estimate(from), start});
-    std::span moves = std::span(kNeighbours).first(straight ? 4 : 8);
-    spread(cost, spent, moves, queue, goal, estimate, [&](int next, int at) { cameFrom[next] = at; });
+    spread(cost, spent, straight ? kStraight : kAll, queue, goal, estimate, [&](int next, int at) { cameFrom[next] = at; });
     if (cameFrom[goal] < 0) return {};
     std::vector<Point> steps;
     for (int index = goal; index != start; index = cameFrom[index]) steps.push_back({index % width, index / width});

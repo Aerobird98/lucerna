@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <utility>
 
 namespace lucerna {
 
@@ -21,13 +22,23 @@ long long floorDiv(long long a, long long b) {
     return q;
 }
 
+// Whether a cell lies in the circle of that radius about another.
+bool within(Point at, Point middle, double radius) {
+    double dx = at.x - middle.x;
+    double dy = at.y - middle.y;
+    return dx * dx + dy * dy <= radius * radius + radius;
+}
+
+// Marks what can be seen from a cell with 1 in [seen]: of the open cells in
+// its line of sight those that [shows] tells to be, and the walls along them.
+template <typename Shows>
 class Shadowcast {
    public:
-    Shadowcast(const Field &opaque, Point from, int radius, const Field &brightness, double least, double darkvision,
-               Field &seen)
-        : opaque_(opaque), from_(from), radius_(radius), brightness_(brightness), least_(least), darkvision_(darkvision), seen_(seen) {}
+    Shadowcast(const Field &opaque, Point from, int radius, Shows shows, Field &seen)
+        : opaque_(opaque), from_(from), radius_(radius), shows_(shows), seen_(seen) {}
 
     void run() {
+        if (!opaque_.inside(from_) || radius_ < 0) return;
         reveal(from_);
         for (quadrant_ = 0; quadrant_ < 4; quadrant_++) scan(1, {-1, 1}, {1, 1});
     }
@@ -48,19 +59,13 @@ class Shadowcast {
     // Outside the map counts as a wall.
     bool wall(int depth, int column) const {
         Point p = cell(depth, column);
-        return !opaque_.inside(p.x, p.y) || opaque_.at(p.x, p.y) != 0;
+        return !opaque_.inside(p) || opaque_.at(p) != 0;
     }
-    bool within(Point p, double radius) const {
-        double dx = p.x - from_.x;
-        double dy = p.y - from_.y;
-        return dx * dx + dy * dy <= radius * radius + radius;
-    }
-    bool lit(Point p) const { return brightness_.inside(p) && brightness_.at(p) >= least_; }
     // A cell comes into view, and with it the walls that stand along it, as
     // what one sees of a wall is its face; and where two of them meet, their
     // corner. So there is no hole in a wall, however it slants.
     void reveal(Point p) {
-        if (!within(p, radius_) || (!within(p, darkvision_) && !lit(p))) return;
+        if (!shows_(p)) return;
         seen_.at(p) = 1;
         bool walls[4];
         for (int i = 0; i < 4; i++) walls[i] = face(p, kNeighbours[i]);
@@ -70,7 +75,7 @@ class Shadowcast {
     }
     // If it is a wall that is beside a cell, it is seen; gives whether it is.
     bool face(Point p, Point side) {
-        Point beside{p.x + side.x, p.y + side.y};
+        Point beside = p + side;
         if (!opaque_.inside(beside) || opaque_.at(beside) == 0) return false;
         seen_.at(beside) = 1;
         return true;
@@ -101,9 +106,7 @@ class Shadowcast {
     const Field &opaque_;
     Point from_;
     int radius_;
-    const Field &brightness_;
-    double least_;
-    double darkvision_;
+    Shows shows_;
     Field &seen_;
     int quadrant_ = 0;
 };
@@ -111,46 +114,47 @@ class Shadowcast {
 }  // namespace
 
 Field fieldOfView(const Field &opaque, Point from, int radius) {
-    // To eyes that need no light, how bright it is does not matter.
-    return fieldOfView(opaque, from, radius, Field(0, 0), 0, radius);
+    Field seen(opaque.width(), opaque.height(), 0);
+    Shadowcast(opaque, from, radius, [&](Point p) { return within(p, from, radius); }, seen).run();
+    return seen;
 }
 
 Field fieldOfView(const Field &opaque, Point from, int radius, const Field &brightness, double least,
                   double darkvision) {
     Field seen(opaque.width(), opaque.height(), 0);
-    if (opaque.inside(from) && radius >= 0) Shadowcast(opaque, from, radius, brightness, least, darkvision, seen).run();
+    auto lit = [&](Point p) { return brightness.inside(p) && brightness.at(p) >= least; };
+    Shadowcast(opaque, from, radius, [&](Point p) { return within(p, from, radius) && (within(p, from, darkvision) || lit(p)); }, seen).run();
     return seen;
 }
 
 Lighting lighting(const Field &opaque, const std::vector<Light> &lights, Color ambient) {
-    int width = opaque.width();
-    int height = opaque.height();
-    Lighting out{Field(width, height, ambient.r / 255.0), Field(width, height, ambient.g / 255.0),
-                 Field(width, height, ambient.b / 255.0), Field(width, height)};
+    auto everywhere = [&](std::uint8_t part) { return Field(opaque.width(), opaque.height(), part / 255.0); };
+    return lighting(opaque, lights, Lighting{everywhere(ambient.r), everywhere(ambient.g), everywhere(ambient.b)});
+}
+
+Lighting lighting(const Field &opaque, const std::vector<Light> &lights, Lighting ambient) {
+    Lighting sum = std::move(ambient);
+    Field lit(opaque.width(), opaque.height(), 0);
     for (const Light &light : lights) {
         if (light.radius <= 0) continue;
         int reach = static_cast<int>(std::ceil(light.radius));
-        Field lit = fieldOfView(opaque, light.at, reach);
-        for (int y = std::max(0, light.at.y - reach); y <= std::min(height - 1, light.at.y + reach); y++) {
-            for (int x = std::max(0, light.at.x - reach); x <= std::min(width - 1, light.at.x + reach); x++) {
-                if (lit.at(x, y) == 0) continue;
-                double dx = x - light.at.x;
-                double dy = y - light.at.y;
-                double d = std::sqrt(dx * dx + dy * dy);
-                if (d > light.radius) continue;
-                double strength = light.strength(d);
-                out.red.at(x, y) += strength * light.color.r / 255.0;
-                out.green.at(x, y) += strength * light.color.g / 255.0;
-                out.blue.at(x, y) += strength * light.color.b / 255.0;
-            }
+        Shadowcast(opaque, light.at, reach, [&](Point p) { return within(p, light.at, reach); }, lit).run();
+        // (The walls it shines on are one cell farther at the most.)
+        for (Point at : lit.about(light.at, reach + 1LL)) {
+            if (std::exchange(lit.at(at), 0) == 0) continue;
+            double dx = at.x - light.at.x;
+            double dy = at.y - light.at.y;
+            double d = std::sqrt(dx * dx + dy * dy);
+            if (d > light.radius) continue;
+            double strength = light.strength(d);
+            sum.red.at(at) += strength * light.color.r / 255.0;
+            sum.green.at(at) += strength * light.color.g / 255.0;
+            sum.blue.at(at) += strength * light.color.b / 255.0;
         }
     }
-    for (int y = 0; y < height; y++) {
-        for (int x = 0; x < width; x++) {
-            out.brightness.at(x, y) = std::max({out.red.at(x, y), out.green.at(x, y), out.blue.at(x, y)});
-        }
-    }
-    return out;
+    sum.brightness = sum.red;
+    for (Point at : sum.brightness.area()) sum.brightness.at(at) = std::max({sum.red.at(at), sum.green.at(at), sum.blue.at(at)});
+    return sum;
 }
 
 }  // namespace lucerna

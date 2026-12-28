@@ -27,6 +27,7 @@
 #include "core/disk.hpp"
 #include "core/dungeon.hpp"
 #include "core/grid.hpp"
+#include "core/number.hpp"
 #include "core/overdraw.hpp"
 #include "core/pace.hpp"
 #include "core/pad.hpp"
@@ -62,6 +63,25 @@ static int failures = 0;
             failures++;                                                               \
         }                                                                             \
     } while (0)
+
+// A script of files by their names, main.nox run, and the grid it draws on.
+struct Played {
+    explicit Played(std::string main) : Played(std::map<std::string, std::string>{{"main.nox", std::move(main)}}) {}
+    explicit Played(std::map<std::string, std::string> given) : files(std::move(given)) {
+        script.setEcho(false);
+        script.setReader([this](const std::filesystem::path &path, std::string &out) {
+            auto found = files.find(path.generic_string());
+            if (found == files.end()) return false;
+            out = found->second;
+            return true;
+        });
+        script.load("main.nox");
+    }
+
+    std::map<std::string, std::string> files;
+    Grid grid;
+    Script script{grid};
+};
 
 static void testPack() {
     std::string error;
@@ -155,6 +175,22 @@ static void testDisk() {
     CHECK(writeWhole(file, bytes) && readWhole(file, read) && read == bytes);
     std::filesystem::remove(file);
     CHECK(!readWhole(file, read) && !writeWhole(file / "in it", bytes));
+
+    // A folder of one's own, which goes with all in it; and what files it has.
+    std::filesystem::path gone;
+    {
+        TempFolder folder("lucerna_test");
+        gone = folder.path();
+        CHECK(std::filesystem::is_directory(gone) && filesIn(gone).empty());
+        std::filesystem::create_directory(gone / "deeper");
+        CHECK(writeWhole(gone / "b", "") && writeWhole(gone / "a", "") && writeWhole(gone / "deeper" / "c", ""));
+        CHECK((filesIn(gone) == std::vector<std::filesystem::path>{gone / "a", gone / "b"}));
+        TempFolder other;
+        CHECK(other.path().empty());
+        other = std::move(folder);
+        CHECK(other.path() == gone);
+    }
+    CHECK(!std::filesystem::exists(gone) && filesIn(gone).empty());
 }
 
 // The engine's own screen of games: it lists what the host finds, and asks
@@ -223,16 +259,9 @@ static void testReloadAndCheck() {
         {"typo.nox", "import screen;\nfun f() { screen.opne(); }\nreturn [f = f];\n"},
         {"typed.nox", "import typo;\ntypo.f();\n"},
     };
-    Grid grid;
-    Script script(grid);
-    script.setEcho(false);
-    script.setReader([&files](const std::filesystem::path &path, std::string &out) {
-        auto found = files.find(path.generic_string());
-        if (found == files.end()) return false;
-        out = found->second;
-        return true;
-    });
-    script.load("main.nox");
+    Played played(files);
+    const Grid &grid = played.grid;
+    Script &script = played.script;
     script.key("a");
     script.key("b");
     script.draw();
@@ -262,6 +291,30 @@ static void testReloadAndCheck() {
     CHECK(script.error() == "typo:2: Module 'screen' has no 'opne'.\n");
 }
 
+// A field laid over the grid by the looks of its numbers, each cell whole.
+static void testLay() {
+    Played played(
+        "import rl;\nimport screen;\n"
+        "screen.open([cols = 4, rows = 3]);\n"
+        "var field = rl.field(4, 4, 1);\nfield->set(1, 1, 2);\nfield->set(2, 1, 3);\n"
+        "var mask = rl.field(4, 4);\nmask->set(2, 1, 1);\n"
+        "var looks = [(1) = [\".\", \"#808080\"], (2) = [35, 0xffffff, \"#400000\"]];\n"
+        "screen.fill(0, 0, 4, 3, \"z\", \"#ffffff\", \"#445566\");\n"
+        "screen.lay(1, 1, 9, 9, field, 1, 1, nil, looks, \"#000010\");\n"
+        "screen.run([key = fun(name) { screen.lay(1, 1, 9, 9, field, 1, 1, mask, [(1) = [\"x\", 0], (3) = [\"3\", 0x123456, nil]]); }]);\n"
+        "for wrong in [nil, [1], [(1) = \".\"], [(1) = [\".\"]], [(1) = [\"..\", 0]], [(1) = [\".\", \"grey\"]], [(1) = [\".\", 0, \"grey\"]], [one = [\".\", 0]]] {\n"
+        "  try { screen.lay(0, 0, 4, 3, field, 0, 0, nil, wrong); assert(false); } else e { assert(e.kind == \"argument\"); }\n"
+        "}\n");
+    const Grid &grid = played.grid;
+    const Cell bare{U'z', kWhite, Color::fromHex(0x445566)};
+    const Cell floor{U'.', Color::fromHex(0x808080), Color::fromHex(0x000010)};
+    CHECK(!played.script.failed());
+    CHECK(grid.at(1, 1) == (Cell{U'#', kWhite, Color::fromHex(0x400000)}));
+    CHECK(grid.at(2, 1) == bare && grid.at(3, 1) == floor && grid.at(1, 2) == floor && grid.at(0, 1) == bare && grid.at(1, 0) == bare);
+    played.script.key("a");
+    CHECK(grid.at(2, 1) == (Cell{U'3', Color::fromHex(0x123456), kBlack}) && grid.at(3, 1) == floor);
+}
+
 // A letter the font keeps in the cell of another character: the grid
 // holds the letter, and the script says what draws it.
 static void testLetters() {
@@ -272,18 +325,10 @@ static void testLetters() {
          "screen.run([draw = fun() { screen.print(0, 0, \"\xc5\x91\"); }]);\n"},
         {"bad.nox", "import screen;\nscreen.letter(\"ab\", \"n\");\n"},
     };
-    Grid grid;
-    Script script(grid);
-    script.setEcho(false);
-    script.setReader([&files](const std::filesystem::path &path, std::string &out) {
-        auto found = files.find(path.generic_string());
-        if (found == files.end()) return false;
-        out = found->second;
-        return true;
-    });
-    script.load("main.nox");
+    Played played(files);
+    Script &script = played.script;
     script.draw();
-    CHECK(grid.at(0, 0).glyph == U'\u0151');
+    CHECK(played.grid.at(0, 0).glyph == U'\u0151');
     CHECK(script.letters().size() == 1 && script.letters().at(U'\u0151') == U'n');
     // A load of its own starts afresh, and only one character is a letter.
     script.load("bad.nox");
@@ -297,14 +342,8 @@ static void testFailedCloses() {
     std::string main = "import screen;\nvar times = 0;\n"
                        "screen.run([key = fun(name) { error(\"first\"); },\n"
                        "            close = fun() { times += 1; if times > 1 { error(\"second\"); } return [times = times]; }]);\n";
-    Grid grid;
-    Script script(grid);
-    script.setEcho(false);
-    script.setReader([&main](const std::filesystem::path &, std::string &out) {
-        out = main;
-        return true;
-    });
-    script.load("main.nox");
+    Played played(main);
+    Script &script = played.script;
     script.key("a");
     CHECK(script.failed());
     CHECK(script.closing().find("1") != std::string::npos);
@@ -319,14 +358,8 @@ static void testMonkeyOffers() {
     std::string main = "import screen;\nvar wrong = false;\n"
                        "screen.run([monkey = fun() { return if wrong { [true] } else { [\"a\", [3, 4]] }; },\n"
                        "            key = fun(name) { wrong = true; }]);\n";
-    Grid grid;
-    Script script(grid);
-    script.setEcho(false);
-    script.setReader([&main](const std::filesystem::path &, std::string &out) {
-        out = main;
-        return true;
-    });
-    script.load("main.nox");
+    Played played(main);
+    Script &script = played.script;
     CHECK(script.offers());
     std::vector<std::vector<std::string>> offers = script.offered();
     CHECK(offers.size() == 2);
@@ -345,12 +378,17 @@ static void testMonkeyOffers() {
     CHECK(script.error().find("monkey must give") != std::string::npos);
 }
 
+static void testNumberIn() {
+    CHECK(numberIn<int>("12") == 12 && numberIn<int>("-12") == -12 && numberIn<std::uint32_t>("ff", 16) == 255u);
+    for (const char *none : {"", "x", "12x", " 12", "-1", "4294967296"}) CHECK(!numberIn<std::uint32_t>(none));
+}
+
 static void testColor() {
     CHECK(Color::parse("#ff8000") == Color::fromHex(0xff8000));
     CHECK(Color::parse("#F80") == Color::fromHex(0xff8800));
     CHECK(!Color::parse("ff8000"));
     CHECK(!Color::parse("#ff80"));
-    CHECK(!Color::parse("#gg0000"));
+    CHECK(!Color::parse("#gg0000") && !Color::parse("#00000g") && !Color::parse("#-12345") && !Color::parse("#+12"));
 }
 
 static void testUtf8() {
@@ -1115,6 +1153,25 @@ static void testTape() {
     fs::remove_all(dir);
 }
 
+// The cells of a rectangle, and what of it lies in a map.
+static void testCells() {
+    auto cells = [](Area area) {
+        std::vector<Point> found;
+        for (Point at : area) found.push_back(at);
+        return found;
+    };
+    CHECK((cells({2, 3, 2, 2}) == std::vector<Point>{{2, 3}, {3, 3}, {2, 4}, {3, 4}}));
+    CHECK(cells({0, 0, 0, 5}).empty() && cells({0, 0, 5, 0}).empty() && cells({4, 4, -3, 2}).empty() && cells({4, 4, 2, -3}).empty());
+    CHECK((Area{2, 3, 2, 2}.has({3, 4}) && !Area{2, 3, 2, 2}.has({4, 4}) && !Area{2, 3, 2, 2}.has({1, 3})));
+    const Field map(4, 3);
+    CHECK(cells(map.area()).size() == 12);
+    CHECK((cells(map.part(-2, 1, 4, 9)) == std::vector<Point>{{0, 1}, {1, 1}, {0, 2}, {1, 2}}));
+    CHECK(cells(map.part(7, 7, 2, 2)).empty() && cells(map.part(1, 1, -1, 2)).empty());
+    constexpr int kMost = std::numeric_limits<int>::max();
+    CHECK(cells(map.about({0, 0}, 1)).size() == 4 && cells(map.about({2, 1}, 0)).size() == 1);
+    CHECK(cells(map.about({kMost, kMost}, kMost)).size() == 12 && cells(map.about({-kMost, 0}, 5)).empty() && cells(map.about({1, 1}, -1)).empty());
+}
+
 static void testRl() {
     // The same seed, the same numbers; save and restore go on from there.
     Rng a(42);
@@ -1125,7 +1182,10 @@ static void testRl() {
     std::string saved = a.save();
     std::uint32_t next = a.next();
     CHECK(b.restore(saved) && b.next() == next);
-    CHECK(!b.restore("xyz") && !b.restore(std::string(32, 'g')));
+    CHECK(!b.restore("xyz") && !b.restore(std::string(32, 'g')) && !b.restore(saved.substr(0, 31) + "-") && !b.restore(saved.substr(0, 31) + "0"));
+    CHECK(b.next() == a.next());  // What it does not take leaves it as it was.
+    // An item of a list, by the same dice as a number between two.
+    CHECK(a.below(7) == b.between(0, 6) && a.below(std::size_t{1} << 40) == static_cast<std::size_t>(b.between(0, (1LL << 40) - 1)) && a.below(1) == 0);
     int counts[6] = {};
     bool inRange = true;
     for (int i = 0; i < 6000; i++) {
@@ -1163,6 +1223,15 @@ static void testRl() {
     CHECK(lit.brightness.at(4, 4) == lit.red.at(4, 4));
     Lighting dim = lighting(opaque, {{{2, 3}, 1, kWhite}, {{2, 3}, 1, kWhite}}, Color::fromHex(0x202020));
     CHECK(dim.red.at(2, 3) > 2 && std::abs(dim.blue.at(7, 1) - 0x20 / 255.0) < 1e-9);
+    // Some of the lights on top of the light of others is all of them at once.
+    const std::vector<Light> stays{{{4, 5}, 3, Color::fromHex(0xff8000)}, {{7, 1}, 9, kWhite}};
+    const std::vector<Light> moves{{{2, 3}, 4.5, Color::fromHex(0x3060ff)}, {{50, 50}, 3, kWhite}};
+    std::vector<Light> every = stays;
+    every.insert(every.end(), moves.begin(), moves.end());
+    const Lighting once = lighting(opaque, every, Color::fromHex(0x202020));
+    const Lighting twice = lighting(opaque, moves, lighting(opaque, stays, Color::fromHex(0x202020)));
+    CHECK(std::ranges::equal(once.red.all(), twice.red.all()) && std::ranges::equal(once.green.all(), twice.green.all()));
+    CHECK(std::ranges::equal(once.blue.all(), twice.blue.all()) && std::ranges::equal(once.brightness.all(), twice.brightness.all()));
     // In the dark, only as far as darkvision, and what is lit.
     Field dark = fieldOfView(opaque, {1, 1}, 10, lit.brightness, 0.5, 1.5);
     CHECK(dark.at(2, 2) == 1 && dark.at(6, 1) == 0 && dark.at(4, 5) == 1 && dark.at(7, 1) == 0);
@@ -1274,18 +1343,16 @@ static void testRl() {
             }
         }
         Field far = dijkstra(price, from);
-        for (int y = 0; y < 18; y++) {
-            for (int x = 0; x < 24; x++) {
-                double least = std::numeric_limits<double>::infinity();
-                if (open(price, x, y)) {
-                    least = from.at(x, y);
-                    for (Point d : kNeighbours) {
-                        if (!open(price, x + d.x, y + d.y) || !open(price, x + d.x, y) || !open(price, x, y + d.y)) continue;
-                        least = std::min(least, far.at(x + d.x, y + d.y) + price.at(x, y));
-                    }
+        for (Point at : price.area()) {
+            double least = std::numeric_limits<double>::infinity();
+            if (open(price, at)) {
+                least = from.at(at);
+                for (Point d : kNeighbours) {
+                    if (!open(price, at + d) || !open(price, at + Point{d.x, 0}) || !open(price, at + Point{0, d.y})) continue;
+                    least = std::min(least, far.at(at + d) + price.at(at));
                 }
-                nearest = nearest && far.at(x, y) == least;
             }
+            nearest = nearest && far.at(at) == least;
         }
     }
     CHECK(nearest);
@@ -2567,16 +2634,19 @@ void testCrew() {
 }
 
 int main(int argc, char **argv) {
+    testNumberIn();
     testColor();
     testPack();
     testDisk();
     testLauncher();
     testReloadAndCheck();
+    testLay();
     testLetters();
     testFailedCloses();
     testMonkeyOffers();
     testUtf8();
     testGrid();
+    testCells();
     testRl();
     testOverdraw();
     testTape();

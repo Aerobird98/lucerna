@@ -13,7 +13,7 @@
 namespace lucerna {
 
 // A cell of a cost field is open when its cost is above 0 and finite.
-bool open(const Field &cost, int x, int y);
+bool open(const Field &cost, Point at);
 
 struct Goal {
     Point at;

@@ -1,17 +1,19 @@
 // The arguments of the program, read (options.hpp).
-#include <cstdlib>
+#include "options.hpp"
+
 #include <string>
 
-#include "options.hpp"
+#include "../core/number.hpp"
 
 namespace lucerna {
 
 bool parseArgs(int argc, char **argv, Options &options) {
-    bool haveMain = false;
     for (int i = 1; i < argc; i++) {
         std::string arg = argv[i];
         if (arg == "--frames" && i + 1 < argc) {
-            options.frames = std::strtol(argv[++i], nullptr, 10);
+            std::optional<long> frames = numberIn<long>(argv[++i]);
+            if (!frames) return false;
+            options.frames = *frames;
         } else if (arg == "--profile") {
             options.profile = true;
         } else if (arg == "--coverage" && i + 1 < argc) {
@@ -24,7 +26,8 @@ bool parseArgs(int argc, char **argv, Options &options) {
             options.replay = argv[++i];
             options.proofOnly = arg == "--proof";
         } else if (arg == "--monkey" && i + 1 < argc) {
-            options.monkey = std::strtoull(argv[++i], nullptr, 10);
+            options.monkey = numberIn<std::uint64_t>(argv[++i]);
+            if (!options.monkey) return false;
         } else if (arg == "--text") {
             options.text = true;
         } else if (arg == "--plain") {
@@ -35,10 +38,9 @@ bool parseArgs(int argc, char **argv, Options &options) {
             options.picture = argv[++i];
         } else if (arg == "--font-picture" && i + 1 < argc) {
             options.fontPicture = argv[++i];
-        } else if (!arg.empty() && arg[0] != '-' && !haveMain) {
+        } else if (!arg.empty() && arg[0] != '-' && !options.named) {
             options.main = arg;
             options.named = true;
-            haveMain = true;
         } else {
             return false;
         }

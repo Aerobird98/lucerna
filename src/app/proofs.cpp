@@ -1,7 +1,6 @@
 #include "proofs.hpp"
 
 #include <algorithm>
-#include <chrono>
 #include <cstdio>
 #include <cstdlib>
 #include <ctime>
@@ -28,11 +27,6 @@ void configure(Script &script, const Options &options) {
     }
 }
 
-Replay::~Replay() {
-    std::error_code failed;
-    if (!store.empty()) std::filesystem::remove_all(store, failed);
-}
-
 bool Replay::open(const Options &options) {
     if (options.replay.empty()) return true;
     std::string text;
@@ -46,11 +40,12 @@ bool Replay::open(const Options &options) {
         std::cerr << "lucerna: the proof is of " << proof->version << ", this is " << LUCERNA_VERSION
                   << ": it may not go the same way\n";
     }
-    auto now = std::chrono::steady_clock::now().time_since_epoch().count();
-    store = std::filesystem::temp_directory_path() / ("lucerna-replay-" + std::to_string(now));
-    std::error_code failed;
-    std::filesystem::create_directories(store, failed);
-    for (const auto &[name, bytes] : proof->files) writeWhole(store / name, bytes);
+    store = TempFolder("lucerna-replay");
+    if (store.path().empty()) {
+        std::cerr << "lucerna: no folder can be made for what the proof has saved\n";
+        return false;
+    }
+    for (const auto &[name, bytes] : proof->files) writeWhole(store.path() / name, bytes);
     return true;
 }
 
@@ -80,14 +75,9 @@ void BlackBox::failed(const Script &script) {
     std::filesystem::path file = store_ / kProofs / (game_ + "-" + stamp + ".proof");
     if (!recorder_.proof(script.error(), script.report(), file)) return;
     proof_ = file;
+    std::vector<std::filesystem::path> kept = filesIn(store_ / kProofs);
+    std::erase_if(kept, [&](const std::filesystem::path &one) { return one.extension() != ".proof" || !one.stem().string().starts_with(game_ + "-2"); });
     std::error_code error;
-    std::vector<std::filesystem::path> kept;
-    for (const auto &entry : std::filesystem::directory_iterator(store_ / kProofs, error)) {
-        if (entry.path().extension() == ".proof" && entry.path().stem().string().rfind(game_ + "-2", 0) == 0) {
-            kept.push_back(entry.path());
-        }
-    }
-    std::sort(kept.begin(), kept.end());
     for (std::size_t i = 0; i + kProofsKept < kept.size(); i++) std::filesystem::remove(kept[i], error);
 }
 

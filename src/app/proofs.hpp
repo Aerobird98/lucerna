@@ -6,9 +6,10 @@
 #include <optional>
 #include <string>
 
-#include "../script/script.hpp"
+#include "../core/disk.hpp"
 #include "../script/proof.hpp"
 #include "../script/recorder.hpp"
+#include "../script/script.hpp"
 #include "options.hpp"
 
 namespace lucerna {
@@ -21,19 +22,13 @@ void configure(Script &script, const Options &options);
 // The proof to play again (--replay, --proof), if there is one. Its store,
 // as the run began, is in a folder of its own (the user's saves stay as
 // they are), which goes when this does.
-class Replay {
-   public:
-    Replay() = default;
-    ~Replay();
-    Replay(const Replay &) = delete;
-    Replay &operator=(const Replay &) = delete;
-
+struct Replay {
     // Reads the proof the options name, if any; false with a word to
-    // standard error if it cannot be read.
+    // standard error if it cannot be played.
     bool open(const Options &options);
 
     std::optional<Proof> proof;
-    std::filesystem::path store;
+    TempFolder store;
 };
 
 // The black box of a run (script/recorder.hpp) in the store of its game,

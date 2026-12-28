@@ -7,6 +7,7 @@
 #include <string>
 
 #include "../core/grid.hpp"
+#include "../core/hash.hpp"
 
 namespace lucerna {
 
@@ -22,9 +23,7 @@ class Screens {
     void frame(long frame, const Grid &grid);
 
    private:
-    static constexpr std::uint64_t kNone = 14695981039346656037ULL;  // Where Grid::hash begins.
-
-    std::uint64_t all_ = kNone;
+    std::uint64_t all_ = kHashStart;
     std::uint64_t last_ = 0;  // The last screen written whole.
     std::ofstream file_;
 };

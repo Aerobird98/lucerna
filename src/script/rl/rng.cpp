@@ -2,6 +2,7 @@
 #include <cstdint>
 #include <string>
 
+#include "../../core/hash.hpp"
 #include "../args.hpp"
 #include "../script.hpp"
 #include "parts.hpp"
@@ -12,16 +13,16 @@ namespace {
 
 constexpr const char *kRngTag = "rl.rng";
 
+// Whether it is a whole number, and none that a script cannot tell from the next.
+bool isWhole(double value) { return value == std::floor(value) && std::abs(value) <= 9007199254740992.0; }
+
 // rng->int(low, high): both included.
 int rngInt(NoxVM *vm, int) {
     Rng *rng = rngArg(vm, 1);
     double low = nox_check_number(vm, 2);
     double high = nox_check_number(vm, 3);
     if (nox_has_error(vm)) return 0;
-    constexpr double kLimit = 9007199254740992.0;
-    if (low != std::floor(low) || high != std::floor(high) || std::abs(low) > kLimit || std::abs(high) > kLimit) {
-        return nox_error_kind(vm, "argument", "rng->int takes whole numbers");
-    }
+    if (!isWhole(low) || !isWhole(high)) return nox_error_kind(vm, "argument", "rng->int takes whole numbers");
     if (high < low) return nox_error_kind(vm, "argument", "rng->int: %g is above %g", low, high);
     nox_push_number(vm, static_cast<double>(rng->between(static_cast<std::int64_t>(low),
                                                          static_cast<std::int64_t>(high))));
@@ -51,7 +52,7 @@ int rngPick(NoxVM *vm, int) {
     if (!nox_is_list(vm, 2)) return nox_error_kind(vm, "argument", "rng->pick takes a list");
     int length = nox_len(vm, 2);
     if (length == 0) return 0;
-    nox_push_number(vm, static_cast<double>(rng->between(0, length - 1)));
+    nox_push_number(vm, rng->below(length));
     nox_get_index(vm, 2);
     return 1;
 }
@@ -100,7 +101,7 @@ int rngShuffle(NoxVM *vm, int) {
     if (nox_has_error(vm)) return 0;
     if (!nox_is_list(vm, 2)) return nox_error_kind(vm, "argument", "rng->shuffle takes a list");
     for (int i = nox_len(vm, 2) - 1; i > 0; i--) {
-        int j = static_cast<int>(rng->between(0, i));
+        int j = rng->below(i + 1);
         if (i == j) continue;
         nox_push_number(vm, i);
         nox_get_index(vm, 2);  // list[i]
@@ -164,14 +165,12 @@ int newRng(NoxVM *vm, int) {
     if (!given(vm, 1)) {
         seed = Script::of(vm).entropy();
     } else if (nox_is_string(vm, 1)) {
-        seed = 14695981039346656037ULL;  // FNV-1a.
-        for (char c : textAt(vm, 1)) seed = (seed ^ static_cast<unsigned char>(c)) * 1099511628211ULL;
+        seed = kHashStart;
+        for (char c : textAt(vm, 1)) seed = hashed(seed, static_cast<unsigned char>(c));
     } else {
         double value = nox_check_number(vm, 1);
         if (nox_has_error(vm)) return 0;
-        if (value != std::floor(value) || std::abs(value) > 9007199254740992.0) {
-            return nox_error_kind(vm, "argument", "a seed is a whole number or a string");
-        }
+        if (!isWhole(value)) return nox_error_kind(vm, "argument", "a seed is a whole number or a string");
         seed = static_cast<std::uint64_t>(static_cast<std::int64_t>(value));
     }
     push(vm, Rng(seed));

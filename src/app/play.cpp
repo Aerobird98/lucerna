@@ -147,7 +147,7 @@ class Run {
         });
         // The game's files go into the user's folder for it, named after
         // the game (games/avernus or avernus.lucerna: .../Lucerna/avernus).
-        store_ = proof_ ? replay.store : options.store;
+        store_ = proof_ ? replay.store.path() : options.store;
         if (store_.empty() && !source.launcher) store_ = userFolder(source.name);
         if (!store_.empty()) script_.setStoreDir(store_);
         if (proof_) {
@@ -173,7 +173,7 @@ class Run {
         display_.touch = touches > 0;
         view_.measure();
         given_ = shownOn();
-        if (proof_ && !proof_->tape.empty() && proof_->tape[0].rfind("display ", 0) == 0) {
+        if (proof_ && !proof_->tape.empty() && proof_->tape[0].starts_with("display ")) {
             tape::feed(script_, proof_->tape[taped_++]);
         } else {
             give(tape::display(given_));
@@ -474,7 +474,7 @@ class Run {
         while (taped_ < proof_->tape.size()) {
             const std::string &line = proof_->tape[taped_++];
             tape::feed(script_, line);
-            if (line.rfind("frame ", 0) == 0) break;
+            if (line.starts_with("frame ")) break;
         }
         // A game that quit under the monkey began again at the end of that frame.
         if (taped_ < proof_->tape.size() && proof_->tape[taped_] == tape::restart()) tape::feed(script_, proof_->tape[taped_++]);

@@ -1,8 +1,6 @@
 #include "proof.hpp"
 
-#include <charconv>
-#include <system_error>
-
+#include "core/number.hpp"
 #include "tape.hpp"
 
 namespace lucerna {
@@ -42,8 +40,9 @@ std::string readHead(std::string_view word, std::string_view rest, Proof &proof)
     } else if (word == "game") {
         proof.game = rest;
     } else if (word == "entropy") {
-        auto [at, failure] = std::from_chars(rest.data(), rest.data() + rest.size(), proof.entropy);
-        if (failure != std::errc{}) return "the entropy is no number";
+        std::optional<std::uint64_t> entropy = numberIn<std::uint64_t>(rest);
+        if (!entropy) return "the entropy is no number";
+        proof.entropy = *entropy;
     } else if (word == "file") {
         size_t gap = rest.find(' ');
         std::optional<std::string> bytes =
@@ -202,7 +201,7 @@ std::optional<Proof> Proof::read(std::string_view text, std::string &why) {
 
 long Proof::frames() const {
     long count = 0;
-    for (const std::string &line : tape) count += line.rfind("frame ", 0) == 0;
+    for (const std::string &line : tape) count += line.starts_with("frame ") ? 1 : 0;
     return count;
 }
 

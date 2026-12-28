@@ -39,17 +39,12 @@ bool Recorder::begin(const std::filesystem::path &path, const std::string &versi
     head.version = version;
     head.game = game;
     head.entropy = entropy;
-    std::error_code error;
-    std::vector<std::filesystem::path> names;
-    for (const auto &entry : std::filesystem::directory_iterator(store, error)) {
-        std::string name = entry.path().filename().string();
-        if (entry.is_regular_file(error) && !name.empty() && name[0] != '.') names.push_back(entry.path());
-    }
-    std::sort(names.begin(), names.end());
-    for (const auto &name : names) {
+    for (const std::filesystem::path &file : filesIn(store)) {
+        std::string name = file.filename().string();
         std::string bytes;
-        if (readWhole(name, bytes)) head.files.emplace_back(name.filename().string(), std::move(bytes));
+        if (!name.starts_with('.') && readWhole(file, bytes)) head.files.emplace_back(std::move(name), std::move(bytes));
     }
+    std::error_code error;
     std::filesystem::create_directories(path.parent_path(), error);
     file_ = std::fopen(path.string().c_str(), "wb");
     if (file_ == nullptr) return false;

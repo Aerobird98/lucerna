@@ -1,7 +1,6 @@
 #include <algorithm>
 #include <cmath>
 #include <string_view>
-#include <unordered_map>
 #include <utility>
 
 #include "../args.hpp"
@@ -45,19 +44,11 @@ int fieldFill(NoxVM *vm, int argc) {
     if (argc == 3 && nox_is_map(vm, 2)) {
         Field *other = fieldArg(vm, 3);
         if (nox_has_error(vm)) return 0;
-        std::unordered_map<double, double> values;
-        nox_push_nil(vm);
-        while (nox_next(vm, 2)) {
-            if (!nox_is_number(vm, -2) || !nox_is_number(vm, -1)) return nox_error_kind(vm, "argument", "a map to fill by has a number for a number");
-            values[nox_to_number(vm, -2)] = nox_to_number(vm, -1);
-            nox_pop(vm, 1);
-        }
-        // (Cells side by side mostly hold the same: it is looked up once.)
-        double last = std::nan("");
-        auto found = values.end();
+        ByNumber<double> values(vm, 2, "a number for a number", [&](int at) { return nox_is_number(vm, at) ? std::optional(nox_to_number(vm, at)) : std::nullopt; });
+        if (nox_has_error(vm)) return 0;
         field->fill(*other, [&](double there) {
-            if (there != last) found = values.find(last = there);
-            return found == values.end() ? std::nullopt : std::optional(found->second);
+            const double *value = values.find(there);
+            return value == nullptr ? std::nullopt : std::optional(*value);
         });
         return 0;
     }
@@ -96,10 +87,8 @@ int fieldCopy(NoxVM *vm, int) {
 template <typename Is>
 int pushCells(NoxVM *vm, const Field &field, Is is) {
     std::vector<Point> found;
-    for (int y = 0; y < field.height(); y++) {
-        for (int x = 0; x < field.width(); x++) {
-            if (is(x, y)) found.push_back({x, y});
-        }
+    for (Point at : field.area()) {
+        if (is(at)) found.push_back(at);
     }
     return pushPoints(vm, found);
 }
@@ -111,7 +100,7 @@ int fieldCells(NoxVM *vm, int) {
     bool any = !given(vm, 2);
     double value = nox_opt_number(vm, 2, 0);
     if (nox_has_error(vm)) return 0;
-    return pushCells(vm, *field, [&](int x, int y) { return (field->at(x, y) == value) != any; });
+    return pushCells(vm, *field, [&](Point at) { return (field->at(at) == value) != any; });
 }
 
 // field->count(x, y, reach, value): how many cells hold the value within
@@ -124,7 +113,7 @@ int fieldCount(NoxVM *vm, int) {
     double value = nox_check_number(vm, 5);
     if (nox_has_error(vm)) return 0;
     int found = 0;
-    field->about({x, y}, reach, [&](double held) { found += held == value ? 1 : 0; });
+    for (Point at : field->about({x, y}, reach)) found += field->at(at) == value ? 1 : 0;
     nox_push_number(vm, found);
     return 1;
 }
@@ -136,17 +125,16 @@ int fieldChanged(NoxVM *vm, int) {
     Field *before = fieldArg(vm, 2);
     int reach = nox_opt_integer(vm, 3, 0);
     if (nox_has_error(vm)) return 0;
-    if (before->width() != field->width() || before->height() != field->height()) {
+    if (!before->fits(*field)) {
         return nox_error_kind(vm, "argument", "a field of %d by %d cells was none of %d by %d", field->width(), field->height(),
                               before->width(), before->height());
     }
     Cells<char> found(field->width(), field->height());
-    for (int y = 0; y < field->height(); y++) {
-        for (int x = 0; x < field->width(); x++) {
-            if (field->at(x, y) != before->at(x, y)) found.about({x, y}, reach, [](char &one) { one = 1; });
-        }
+    for (Point at : field->area()) {
+        if (field->at(at) == before->at(at)) continue;
+        for (Point near : found.about(at, reach)) found.at(near) = 1;
     }
-    return pushCells(vm, *field, [&](int x, int y) { return found.at(x, y) != 0; });
+    return pushCells(vm, *field, [&](Point at) { return found.at(at) != 0; });
 }
 
 // What clone and serial (Nox's snapshots) use: field.clone(field) is

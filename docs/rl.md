@@ -36,6 +36,7 @@ Both cells beside a diagonal step must be open.
 | `rl.downhill(distances, x, y)` | One step downhill on a Dijkstra map: the `[x, y]` of the lowest neighbour lower than the cell itself, or `nil`. |
 | `rl.path(cost, x1, y1, x2, y2, straight?)` | The cheapest path (A*): the cells after the start up to the goal, or `nil` when there is none. |
 | `rl.line(x1, y1, x2, y2)` | The cells of a straight line, both ends included. |
+| `rl.around(x, y, reach, own?)` | The cells within `reach` steps of one, row by row, itself among them unless `own` is `false`. |
 | `rl.steps(x1, y1, x2, y2)` | How many steps one cell is from another, with nothing in the way. |
 | `rl.dungeon(width, height, rng, options?)` | A level of rooms and corridors by Bob Nystrom's Rooms and Mazes, or of caves: its tiles and its rooms. |
 | `rl.blob(width, height, rng)` | A blob for a lake, a chasm or a cave, as Brogue makes them: a field with 1 inside and 0 outside. |
@@ -73,6 +74,9 @@ It shines from its cell as far as `radius`, full in the middle and fading toward
 The result is `[red = field, green = field, blue = field, brightness = field]`: how much of each colour falls on each cell.
 The lights are added up on top of `ambient` (black if left out), 1 being a colour at full.
 `brightness` is the most of the three.
+
+`ambient` may also be the light of others on the same map, as `rl.light` gave it.
+So what stays is worked out once, and what moves is added to it.
 
 ### rl.dijkstra
 

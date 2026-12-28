@@ -34,13 +34,16 @@ struct Light {
     // little, and is nothing a cell beyond that.
     double strength(double far) const { return std::max(0.0, 1 - (far / (radius + 1)) * (far / (radius + 1))); }
 };
-// How much light falls on every cell, in each colour: the lights added up
-// on top of [ambient]. 1 is a colour at full, as a white light gives in
-// its middle; more lights may make more. brightness is the most of the
-// three.
+// How much light falls on every cell, in each colour. 1 is a colour at full,
+// as a white light gives in its middle; more lights may make more.
+// brightness is the most of the three.
 struct Lighting {
-    Field red, green, blue, brightness;
+    Field red, green, blue;
+    Field brightness{0, 0};
 };
+// The lights added up on top of [ambient]: a colour that is everywhere, or
+// the light of others on the same map.
 Lighting lighting(const Field &opaque, const std::vector<Light> &lights, Color ambient = kBlack);
+Lighting lighting(const Field &opaque, const std::vector<Light> &lights, Lighting ambient);
 
 }  // namespace lucerna
