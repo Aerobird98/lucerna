@@ -42,7 +42,7 @@ def DEPTHS = rules.levels.depths;
 def FAMILIAR = rules.combat.familiar;       // Turns of use until a weapon or armour is known.
 def THROW_RANGE = rules.combat.throwRange;  // How far, in steps, an item flies.
 def STEP_TIME = rules.pace.step;            // Seconds between two steps of the autopilot.
-def VERSION = "0.258.0";                    // A game saved by another version is not
+def VERSION = "0.259.0";                    // A game saved by another version is not
 // played again, as the same actions may not do
 // the same there: it goes on from its last copy
 // (saver.carried).
@@ -704,6 +704,9 @@ class Game {
   // meat, and what it was full of comes out. (Without its last hero the
   // game is over: see watch.)
   fun dies(self, actor, by) {
+    // (A blow and a bolt say themselves whom they kill, and of a hero's end the
+    // game's tells.)
+    if not actor->heroic() and by is not stats.Actor and by.words == nil { self->told(actor, "message.dies", [killer = by]); }
     self->happen("dies", actor, [= by]);
     self->scatter(actor);
     if actor->heroic() { return; }
@@ -1048,7 +1051,7 @@ class Game {
     if bolt.shocks and victim.breed.touch == "shock" { return; }
     var damage = chance.within(self.dice, bolt.damage);
     if bolt.shocks and victim->under("wet") { damage = math.round(damage * rules.combat.soaked); }
-    victim->hurt(self, damage, caster);
+    victim->hurt(self, damage, caster or bolt);
     var verb = texts.line(if victim->alive() { "blow.hit" } else { "blow.kill" });
     self->tell(caster, victim, "message.item.hits", [= name = texts.name(bolt), verb, target = victim->named()]);
   }
@@ -1403,17 +1406,15 @@ class Game {
   }
 
   // What killed the hero, as it is said (a line: see texts.line): one of
-  // a kind of creature ("a goblin"), or what else it was ("a fall").
+  // a kind of creature ("a goblin"), a bolt that nobody cast ("the
+  // lightning"), or a line of its own ("a fall").
   fun killedBy(self) {
     var killer = self.hero.killer;
     if killer == nil { return texts.line("ending.something"); }
     if killer == self.hero { return texts.line("ending.ownHand"); }
-    return if killer is stats.Actor { texts.a(killer->kind()) } else { self->cause(killer) };
+    if killer is stats.Actor { return texts.a(killer->kind()); }
+    return if killer.words != nil { texts.the(texts.name(killer)) } else { killer };
   }
-  // What brought an actor down, as it is said: a creature ("the
-  // goblin"), a thing of the content by its name (a condition, a bolt),
-  // or a line of its own (a fall).
-  fun cause(self, by) { if by is stats.Actor { by->named() } else if by.words != nil { texts.name(by) } else { by } }
 
   // The next action to play again, or nil when there are no more; a
   // replay that does not fit ends where it stops fitting, and that is

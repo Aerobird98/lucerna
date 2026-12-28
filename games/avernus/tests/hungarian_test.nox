@@ -62,6 +62,29 @@ fun testANameTakesItsEndings() {
   assert(forms.a("tőr") == "egy tőr" and forms.from("manó") == "manótól" and forms.off("te") == "rólad" and forms.into("víz") == "vízbe", "an ending is another");
 }
 
+// Where a thing lies, by the ground it lies on or in, in both languages.
+fun testWhereAThingLies() {
+  var said = [
+    ["tile.floor", "on the floor", "a padlón"], ["tile.openDoor", "in an open door", "egy nyitott ajtóban"], ["tile.grass", "in dry grass", "száraz füvön"],
+    ["tile.vent", "on a vent of swamp gas", "egy mocsárgázt eresztő hasadékon"], ["tile.water", "in shallow water", "sekély vízben"],
+    ["tile.web", "in old cobwebs", "régi pókhálón"], ["tile.mud", "on mud, slow to walk in", "nehezen járható sáron"],
+    ["decor.puddle.name", "in a puddle", "egy pocsolyában"], ["decor.bed.name", "in a hollow some big beast sleeps in", "egy nagyvad alvógödrében"],
+    ["decor.basin.name", "in a pool with a rim of stone, on the lowest step", "a legalsó kőperemes medencében"],
+    ["decor.glowworms.name", "in deep water under glowing threads of worms", "világító hernyófonalak alatti mély vízben"],
+    ["trap.trapdoor.name", "on a trapdoor", "csapóajtón"]
+  ];
+  var other = [];
+  for [path, en, hu] in said {
+    for language, lies in [= en, hu] {
+      texts.use(language);
+      var where = texts.form(texts.get(path), "on");
+      if where != lies { other->push("%(where), not %(lies)"); }
+    }
+  }
+  texts.use("en");
+  assert(#other == 0, "a thing lies %(other)");
+}
+
 // Every letter of a Hungarian text is one the font draws: its own, or
 // one the screen is told the cell of (looks.LETTERS).
 fun testEveryLetterHasACell() {

@@ -565,7 +565,7 @@ fun testOnlyTheNewsAreToldAfterALook() {
   var more = table.told->news();
   assert(#more == 1 and more[0]->find("%(before + 2): The bat, 2 west (") == 0, "the bat is not the news: %(more)");
   assert(table.told->ask("fight %(before + 1)") == nil and same(table.known.world->take()[0].values, [rat.x, rat.y]), "the rat's number is not the rat's");
-  rat.hp = 0;
+  rat->hurt(table.game, rat.hp, hero);
   table.game->watch();
   table->show();
   var gone = table.told->news();
@@ -682,6 +682,12 @@ fun testTheNearestOfEachKindInSightHasANumber() {
   table->show();
   var news = table.told->news()->join(" ");
   assert("(%(rat.hp) of %(rat.maxHp) life, fleeing)" in news, "how the rat is is not said: %(news)");
+  rat.fleeing = false;
+  rat.target = [hero.x, hero.y];
+  made.loop.acts += 1;
+  table->show();
+  news = table.told->news()->join(" ");
+  assert("(%(rat.hp) of %(rat.maxHp) life, hunting you)" in news, "that the rat hunts the hero is not said: %(news)");
   // What is on a creature for good is named with no turns to count.
   scene.put(made, "bat", hero.x + 1, hero.y - 2);
   table->show();
@@ -1032,4 +1038,31 @@ fun testAGameLeftOnAutopilotWaitsWhenTakenUp() {
     return if at <= #lines { lines[at - 1] };
   }, fun(line, tone) { return; });
   assert(again.game.hero.pilot == nil and #again.game.record == left, "the game went on by itself: %(#again.game.record) actions after %(left)");
+}
+
+// Who is out of sight is said so, once; who died was told of, and nobody is missed
+// on another level.
+fun testWhoIsOutOfSightIsSaid() {
+  var made = scene.alone(5, true);
+  var hero = made.hero;
+  var rats = for dx in [2, 3] { scene.put(made, "rat", hero.x + dx, hero.y, true) };
+  var table = Table(made);
+  var heard = fun() {
+    made->look();
+    made->watch();
+    table->show();
+    return for line in table.told->news() if "rat" in line { line };
+  };
+  assert(same(heard(), ["1: The rat, asleep, 2 east (6 of 6 life).", "2: The rat, asleep, 3 east (6 of 6 life)."]), "the rats are not told of");
+  rats[1].x += 9;
+  assert(same(heard(), ["2: The rat, asleep, out of sight."]), "it is not said who is out of sight");
+  assert(#heard() == 0, "it is said twice");
+  rats[1].x -= 9;
+  heard();
+  rats[1]->hurt(made, 9, hero);
+  var lines = heard();
+  assert(#lines == 0, "one that died is said to be out of sight: %(lines)");
+  made.level.depth += 1;
+  rats[0].x += 9;
+  assert(#heard() == 0, "one on another level is said to be out of sight");
 }

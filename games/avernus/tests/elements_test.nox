@@ -4,6 +4,7 @@ import core.elements;
 import core.items;
 import core.level;
 import core.stats;
+import core.texts;
 import rl;
 import tests.scene;
 
@@ -110,4 +111,40 @@ fun testTheHelplessDrown() {
     assert((hero.hp < health) == (condition != nil), "%(condition): %(hero.hp) of %(health)");
     assert(("message.water.drown.you" in scene.said(game)) == (condition != nil), "%(condition): %(scene.said(game))");
   }
+}
+
+// Whoever dies in sight, but of no blow, is told of with what killed it; a blow says
+// itself whom it kills.
+fun testWhatKillsWithNoBlowIsSaid() {
+  var fire = texts.word(stats.CONDITIONS.burning, "cause");
+  for [by, en, hu] in [[fire, "fire", "a tűz"], [texts.line("killer.fall"), "a fall", "a zuhanás"], [texts.line("killer.explosion"), "an explosion", "egy robbanás"]] {
+    var game = scene.alone(3, true);
+    var rat = scene.put(game, "rat", game.hero.x + 2, game.hero.y);
+    rat->hurt(game, rat.hp, by);
+    var told = for line in game.log.lines if line.line.key == "message.dies.it" { line.line };
+    assert(#told == 1 and texts.say(told[0]) == "The rat is killed by %(en).", "%(scene.said(game))");
+    texts.use("hu");
+    assert(texts.say(told[0]) == "A patkánnyal végez %(hu).", texts.say(told[0]));
+    texts.use("en");
+    var hidden = scene.put(game, "rat", game.hero.x + 6, game.hero.y);
+    hidden->hurt(game, hidden.hp, by);
+    var struck = scene.put(game, "rat", game.hero.x + 1, game.hero.y);
+    game->blow(game.hero, struck, [accuracy = 100, damage = [99, 99], sure = true]);
+    assert(not hidden->alive() and not struck->alive() and #(for key in scene.said(game) if key == "message.dies.it" { key }) == 1, "%(scene.said(game))");
+  }
+}
+
+// The lightning of a flask that a fire burst, and nobody: it says itself whom it
+// kills, and is what killed the hero.
+fun testAStormOfNobodyKills() {
+  var game = scene.alone(4, true);
+  var hero = game.hero;
+  var rat = scene.put(game, "rat", hero.x + 3, hero.y);
+  rat.hp = 1;
+  game->shatter(nil, items.Item("storms"), rat.x, rat.y);
+  var said = scene.said(game);
+  assert(not rat->alive() and said[-1] == "message.item.hits.it" and "message.dies.it" not in said, "of the rat it is said: %(said)");
+  hero.hp = 1;
+  game->shatter(nil, items.Item("storms"), hero.x + 1, hero.y);
+  assert(not hero->alive() and texts.say(game->killedBy()) == "the lightning", "the hero is killed by %(texts.say(game->killedBy()))");
 }

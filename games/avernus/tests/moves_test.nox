@@ -143,7 +143,7 @@ fun testAGripHoldsTillABlowLands() {
         blow->perform(g, hero);
         assert(one->alive(), "the troll is dead");
       }
-      "dead" { one->hurt(g, one.hp, "fire"); }
+      "dead" { one->hurt(g, one.hp, texts.line("killer.fall")); }
       "apart" { g->shift(one, x + 2, hero.y); }
     }
     assert(hero->holder() == nil and not hero->under("caught") and actions.Walk(-1, 0)->perform(g, hero).ok, "%(ends), it still holds the hero");
@@ -207,7 +207,7 @@ fun testTheLaterHoldCounts() {
     one.asleep = true;
     g->befall(hero, moves.MOVES.grip, one);
   }
-  two[0]->hurt(g, two[0].hp, "fire");
+  two[0]->hurt(g, two[0].hp, texts.line("killer.fall"));
   assert(hero->holder() == two[1] and #hero.conditions == 1, "the later hold went with the first");
 }
 

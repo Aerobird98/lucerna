@@ -98,6 +98,10 @@ fun testReprisalHurtsTheAttackerBeside() {
   var hp = f.rat.hp;
   assert(runics.hurt(f.game, f.hero, f.rat, 10) == 10, "reprisal took damage away");
   assert(f.rat.hp < hp, "the attacker was not hurt");
+  assert("message.runic.slain.it" not in scene.said(f.game), "it lives and is said to be slain");
+  f.rat.hp = 1;
+  runics.hurt(f.game, f.hero, f.rat, 10);
+  assert(scene.said(f.game)[-1] == "message.runic.slain.it", "that it died of it is not said: %(scene.said(f.game))");
 }
 
 fun testMutualityShares() {
@@ -107,6 +111,10 @@ fun testMutualityShares() {
   f.hero.armour = runic("leather", "mutuality", 2);
   var left = runics.hurt(f.game, f.hero, f.rat, 10);
   assert(left == 5 and other.hp == 995, "left %(left), the other has %(other.hp)");
+  assert("message.runic.slain.it" not in scene.said(f.game), "one that lives is said to be slain");
+  other.hp = 1;
+  runics.hurt(f.game, f.hero, f.rat, 10);
+  assert(scene.said(f.game)[-1] == "message.runic.slain.it", "that the other died of it is not said: %(scene.said(f.game))");
 }
 
 fun testVulnerabilityIsAlwaysHit() {

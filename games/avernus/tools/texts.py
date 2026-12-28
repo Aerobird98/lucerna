@@ -6,7 +6,8 @@
 It fails (exit code 1) when the code asks for a text that is not there,
 when a text has a {name} the code gives no value for, when a text is used
 nowhere, when another language lacks a text of English or has one more, or a
-{name} more in one, or a letter the font cannot show, or when a text breaks
+{name} more in one, or a letter the font cannot show, when a text asks for a
+form its language's grammar has no rule for ({acc name}), or when it breaks
 a rule of texts.md that a machine can check (a space at either end, British
 spelling, the name of a key in a sentence, a message with no full stop). It
 prints how many texts and words each group holds.
@@ -167,11 +168,15 @@ LISTS = {"command.pack.about", "message.game.trial", "prose.whatTakes", "screen.
 def main():
     source = read("core", "texts.nox")
     # A language is a module of its own, named in LANGUAGES (`hu =
-    # hungarian`): its table is the one of two capital letters there.
-    languages = {}
+    # hungarian`): its table is the one of two capital letters there, and
+    # the forms its texts may ask for are the rules of its grammar.
+    languages, forms = {}, {}
     named = re.search(r"^def LANGUAGES = \[(.*)\];", source, re.M).group(1)
     for module in re.findall(r"\w+ = (\w+)", named):
-        languages.update(tables(read("languages", module + ".nox")))
+        source = read("languages", module + ".nox")
+        rules = re.search(r"^def GRAMMAR = \[\n(.*?)^\];", source, re.M | re.S).group(1)
+        for name, paths in tables(source).items():
+            languages[name], forms[name] = paths, set(re.findall(r"^  (\w+) = ", rules, re.M))
     english = languages["EN"]
     # The letters a language may be written with beside the plain ones:
     # those of LETTERS (looks.nox), and those the font has in their own cells.
@@ -278,6 +283,10 @@ def main():
         if path not in used:
             problems.append(f"texts: {path} is used nowhere")
     for name, paths in languages.items():
+        for path, text in paths.items():
+            asked = {form for one in (text if isinstance(text, list) else [text]) for some in re.findall(r"\{((?:\w+ )+)\w+\}", one) for form in some.split()}
+            if asked - forms[name]:
+                problems.append(f"texts: {name} {path} asks for {', '.join(sorted(asked - forms[name]))}, a form its grammar has no rule for")
         if name == "EN":
             continue
         for path, text in paths.items():

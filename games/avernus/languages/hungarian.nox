@@ -23,7 +23,7 @@ def SMOOTH = ["j", "l", "ly", "n", "ny", "r", "s", "sz", "z", "zs"];
 
 // Words whose endings are of the back vowels though their own are not
 // (íj -> íjjal).
-def BACK_WORDS = ["íj", "számszeríj", "nyíl", "tűznyíl", "cél", "páncél", "bőrpáncél"];
+def BACK_WORDS = ["íj", "számszeríj", "nyíl", "tűznyíl", "cél", "páncél", "bőrpáncél", "hasadék", "szakadék"];
 
 // The words that do not follow the rules, in the forms where they do
 // not. (A word made of two is a word of its own here.)
@@ -36,7 +36,11 @@ def OTHERWISE = [
   ],
   ins = ["te" = "veled"],
   dat = ["te" = "neked"],
-  on = ["te" = "rajtad", "savhalom" = "savhalmon", "kő" = "kövön", "méreg" = "mérgen", "félelem" = "félelmen", "bürök" = "bürkön"],
+  // (What a thing lies in and not on has the ending of that.)
+  on = [
+    "te" = "rajtad", "savhalom" = "savhalmon", "kő" = "kövön", "méreg" = "mérgen", "félelem" = "félelmen", "bürök" = "bürkön", "fű" = "füvön",
+    "víz" = "vízben", "pocsolya" = "pocsolyában", "medence" = "medencében", "ajtó" = "ajtóban", "alvógödre" = "alvógödrében"
+  ],
   onto = ["te" = "rád"],
   into = ["te" = "beléd"],
   inside = ["te" = "benned"],
@@ -646,8 +650,8 @@ def HU = [
       about = "Akkorát bömböl, hogy ha közel vagy, néhány körig nem mersz ütni, és felébreszt minden szörnyet, aki hallja.",
       yours = "Akkorát bömbölsz, hogy a közeli szörnyek, akik látnak, néhány körig nem mernek ütni, és futnak. Minden szörny felébred, aki hallja."
     ],
-    poison = [name = "méreg", verb = "mérgező ütés", about = "A harapása megmérgezhet.", yours = "Az ütéseid megmérgezhetnek. Magától működik, amíg használatban van."],
-    venom = [name = "kígyóméreg", short = "kígyó", verb = "erősen mérgező ütés", about = "A mérge sokáig dolgozik.", yours = "Az ütéseid hosszú időre megmérgezhetnek. Magától működik, amíg használatban van."],
+    poison = [name = "méreg", verb = "mérgező ütés", about = "A harapása megmérgezhet.", yours = "Az ütéseid megmérgezhetik, akit eltalálnak. Magától működik, amíg használatban van."],
+    venom = [name = "kígyóméreg", short = "kígyó", verb = "erősen mérgező ütés", about = "A mérge sokáig dolgozik.", yours = "Az ütéseid hosszú időre megmérgezhetik, akit eltalálnak. Magától működik, amíg használatban van."],
     lunge = [name = "kitörés", verb = "kitörés", about = "Két lépésről kitör, és az az ütés mindig talál.", yours = "Kitörsz egy két lépésre álló szörnyre, és az az ütés mindig talál."],
     firebolt = [name = "tűznyíl", short = "tűznyíl", verb = "tűznyíl", about = "Tűznyilakat lő.", yours = "Tűznyilat lősz, ahogy a tekercs."],
     flames = [
@@ -782,16 +786,16 @@ def HU = [
   describe = [
     untried = "Nem tudod, mit csinál, amíg ki nem próbálod.",
     unworn = "Nem tudod, mit csinál, amíg fel nem veszed.",
-    staff = "A bot annyiszor lő, amennyi a szintje, ez {level}, és egy idő után mindegyiket visszakapja magától, annál hamarabb, minél magasabb a szintje. Minél magasabb a szintje, annál erősebb, amit lő. A bűvölés tekercse emeli." ,
+    staff = "Ennek a botnak a szintje {level}, ennyiszer lő egymás után, és a lövéseit idővel magától visszakapja. Minél magasabb a szintje, annál hamarabb kapja vissza őket, és annál erősebb, amit lő. A bűvölés tekercse emeli a szintjét." ,
     wand = "A pálca annyiszor lő, ahány töltete van. Csak tekercs adja vissza őket, a feltöltésé egy töltetet, a bűvölésé kettőt." ,
     ringHidden = "Hogy milyen erős, akkor derül ki, amikor felveszed.",
     ringCursed = "Ez el van átkozva. Az ellenkezőjét teszi.",
     oneKind = "egyfajta szörny",
     fire = "tűz",
-    over = "{above} {ground} fölött",
+    over = "{ground}, fölötte {above}",
     on = "{item} {on ground}",
-    stained = "{ground}, vérfoltos",
-    bleeding = "{ground}, friss vértől nedves",
+    stained = "{ground}, vérfoltokkal",
+    bleeding = "{ground}, friss vérrel",
     suffix = "{Suffix}: {about}",
     hidden = "Lehet rajta varázs, ami csak akkor mutatkozik meg, ha használod.",
     needs = "A súlya {weight}, és {strength} erő kell hozzá.",
@@ -809,7 +813,7 @@ def HU = [
     asleep = "Alszik.",
     fleeing = "Menekül.",
     hunting = "Rád vadászik.",
-    after = "{Onto other} vadászik.",
+    after = "{onto Other} vadászik.",
     wandering = "Kóborol.",
     calm = "Békén hagy.",
     key = "Kulcs van nála.",
@@ -860,10 +864,10 @@ def HU = [
     claws = [name = "egy mély karmolás a falon"],
     bed = [name = "egy nagyvad alvógödre"],
     hole = [name = "egy sziklába rágott lyuk"],
-    basin = [name = "egy kőperemes medence a legalsó lépcsőn"],
-    midbasin = [name = "egy kőperemes medence a középső lépcsőn"],
-    topbasin = [name = "egy kőperemes medence a legfelső lépcsőn"],
-    glowworms = [name = "világító hernyófonalak a víz fölött"]
+    basin = [name = "a legalsó kőperemes medence"],
+    midbasin = [name = "a középső kőperemes medence"],
+    topbasin = [name = "a legfelső kőperemes medence"],
+    glowworms = [name = "világító hernyófonalak alatti mély víz"]
   ],
 
   // What a cell is called ends in its noun too ("egy mélybe nyíló
@@ -921,7 +925,7 @@ def HU = [
     table = "egy asztal",
     chair = "egy szék",
     stones = "átkelőkövek",
-    mud = "sár, nehéz benne járni"
+    mud = "nehezen járható sár"
   ],
   // What an unknown thing looks like: a word before "ital", "bot",
   // "pálca" or "gyűrű".
@@ -1018,7 +1022,7 @@ def HU = [
     flooded = [name = "elárasztott", says = "Idelent nyirkos a levegő, és víz csapkodja a követ."],
     riven = [name = "hasadt", says = "Itt megrepedt a talaj, és hideg huzat jön alulról."],
     hollow = [name = "üreges", says = "Ezt a helyet nem kéz építette. Egyetlen nagy barlang, amely a sötétbe kanyarog."],
-    overgrown = [name = "benőtt", says = "Itt gyökerek hasították szét a követ. Mély fű áll a padlón, és halvány gomba világít benne."]
+    overgrown = [name = "benőtt", says = "Itt gyökerek hasították szét a követ. Magas fű nő a padlón, és halvány gombák világítanak benne."]
   ],
   sheet = [
     hero = "Azért jöttél le, ami az Avernus alatt rejlik, és az egyetlen kiút lefelé vezet.",
@@ -1195,6 +1199,8 @@ def HU = [
     under = "Itt: {name}.",
     more = "({details})",
     life = "élet {hp}/{maxHp}",
+    hunts = "rád vadászik",
+    gone = "már nem látszik",
     ways = "Szabad az út {ways}.",
     reach = "{way} felé {steps} lépésig",
     dark = "{way} felé {steps} lépésig",
@@ -1298,6 +1304,7 @@ def HU = [
       unlock = [it = "{Actor} kinyit egy ládát.", you = "Kinyitod a láda zárját; a kulcs a zárban marad. Ami benne volt, a lábadnál hever."]
     ],
     command = [noWay = "Nem ismersz oda utat.", harmWay = "Az egyetlen ismert út oda csapdán, termésen, pókhálón, gázon vagy tűzön át vezet, vagy túl közel valakihez.", harmAhead = "Megállsz. Csapda, termés, pókháló, gáz vagy tűz van az úton.", noOne = "Ott nincs kivel harcolni.", noStairs = "Még nem találtad meg a lépcsőt.", nothing = "Itt nincs mit tenni.", wary = "Csak egy lépés. Látod {acc monster}.", where = "Hová? Előbb válassz egy helyet.", which = "Itt több tennivaló is van. Merre?"],
+    dies = [it = "{ins Actor} végez {killer}.", you = ""],
     door = [
       locked = "Az ajtó zárva van. A kulcsa valahol ezen a szinten lehet.",
       secret = [it = "{Actor} egy titkos ajtón át érkezik!", you = ""],
@@ -1370,7 +1377,7 @@ def HU = [
     look = [
       remember = "Erre emlékszel: {name}.",
       see = "Ezt látod: {name}.",
-      standing = "{on Ground} állsz.",
+      underfoot = "A lábad alatt: {name}.",
       unseen = "Azt még nem láttad."
     ],
     magic = [

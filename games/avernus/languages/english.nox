@@ -1,10 +1,10 @@
-// American English, the language everything is written in first: the
-// texts of the game (EN: every text there is has its place here, and a
-// language that lacks one says this one) and its grammar (GRAMMAR): what
-// each form a text may name does to a name or a verb.
+// American English, the language everything is written in first: all the
+// texts of the game (EN: a language that lacks one says this one), and its
+// grammar (GRAMMAR), what a form a text may name does to a name or a verb.
 //   a      "a goblin", "an archer"
 //   the    "the goblin"
 //   many   "goblins"
+//   on     "on the floor", "in shallow water"
 //   does   "call the dark" gives "calls the dark"
 
 def EN = [
@@ -57,6 +57,7 @@ def EN = [
       unlock = [it = "{Actor} opens a chest.", you = "You unlock the chest; the key stays in the lock. What it kept lies at your feet."]
     ],
     command = [noWay = "You know no way there.", harmWay = "The only way you know there leads over a trap or a pod, through cobwebs, gas or fire, or too near someone.", harmAhead = "You stop. A trap, a pod, cobwebs, gas or fire is in the way.", noOne = "There is no one there to fight.", noStairs = "You have not found the stairs yet.", nothing = "There is nothing to do here.", wary = "One step only. You can see {monster}.", where = "Where? Pick a spot first.", which = "There is more than one thing to do here. Which way?"],
+    dies = [it = "{Actor} is killed by {killer}.", you = ""],
     door = [
       locked = "The door is locked. Its key must be somewhere on this level.",
       secret = [it = "{Actor} comes through a secret door!", you = ""],
@@ -129,7 +130,7 @@ def EN = [
     look = [
       remember = "You remember {name}.",
       see = "You see {name}.",
-      standing = "You are standing on {ground}.",
+      underfoot = "Under your feet: {name}.",
       unseen = "You have not seen that yet."
     ],
     magic = [
@@ -932,7 +933,7 @@ def EN = [
     basin = [name = "a pool with a rim of stone, on the lowest step"],
     midbasin = [name = "a pool with a rim of stone, on the middle step"],
     topbasin = [name = "a pool with a rim of stone, on the highest step"],
-    glowworms = [name = "glowing threads of worms over the water"]
+    glowworms = [name = "deep water under glowing threads of worms"]
   ],
   tile = [
     wall = "a wall of rough stone",
@@ -1028,7 +1029,7 @@ def EN = [
     oneKind = "one kind of monster",
     fire = "fire",
     over = "{above} over {ground}",
-    on = "{item} on {ground}",
+    on = "{item} {on ground}",
     stained = "{ground} stained with blood",
     bleeding = "{ground} wet with fresh blood",
     suffix = "Of {suffix}: {about}",
@@ -1372,6 +1373,8 @@ def EN = [
     under = "Here: {name}.",
     more = "({details})",
     life = "{hp} of {maxHp} life",
+    hunts = "hunting you",
+    gone = "out of sight",
     ways = "The way is free {ways}.",
     reach = "{way} for {steps}",
     dark = "{way} for {steps}",
@@ -1488,6 +1491,9 @@ def EN = [
 // The words whose plural is not made with an s.
 def PLURALS = [thief = "thieves", crayfish = "crayfish"];
 
+// What of the ground a thing lies in, and not on.
+def WITHIN = ["water", "puddle", "pool", "door", "grass", "cobwebs", "hollow"];
+
 // Whether a name speaks of more than one: it begins with how many.
 fun several(name) { name[0] in ["1", "2", "3", "4", "5", "6", "7", "8", "9"] }
 
@@ -1501,6 +1507,7 @@ def GRAMMAR = [
     var last = head->split(" ")[-1];
     return head[:#head - #last] .. (PLURALS[last] or (last .. "s")) .. name[#head:];
   },
+  on = fun(name) { (if #(for word in name->split(" ") if word in WITHIN { word }) > 0 { "in " } else { "on " }) .. name },
   // ("An arrow is", "2 arrows are"; "it", "they".)
   are = fun(name) { name .. (if several(name) { " are" } else { " is" }) },
   it = fun(name) { if several(name) { "they" } else { "it" } },

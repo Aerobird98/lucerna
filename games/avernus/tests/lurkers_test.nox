@@ -8,6 +8,7 @@ import core.moves;
 import core.rules;
 import core.senses;
 import core.elements;
+import core.texts;
 import rl;
 import tests.scene;
 
@@ -203,7 +204,7 @@ fun testACentipedeOutOfTheRockIsStruck() {
       assert(actions.Walk(1, 0)->perform(game, hero).instead->perform(game, hero).ok and one.hp < 100, "the blow does not reach it");
     }
     game->give(one, game->found());
-    one->hurt(game, one.hp, "fire");
+    one->hurt(game, one.hp, texts.line("killer.fall"));
     scene.rests(game, 1);
     var left = game.items[-1];
     assert(map->passable(left.x, left.y), "%(how): its %(left.kind.key) lies in the rock");
