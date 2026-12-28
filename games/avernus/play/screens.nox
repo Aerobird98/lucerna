@@ -776,8 +776,9 @@ fun hold(x, y) {
 
 // A swipe over the map is a step that way as the level is seen: one of eight,
 // a slant only when it is nearly as far across as up or down; or the blow at a
-// foe beside the hero that it goes nearly the way of, by 30 degrees. As the
-// command of it, or nil.
+// foe beside the hero that it goes nearly the way of, by 30 degrees, as that one was
+// seen (Session.ways): where it is now, and no step if it is gone. As the command
+// of it, or nil.
 def NEARLY = math.cos(math.pi / 6);
 fun swiped(fromX, fromY, x, y) {
   if menu != nil or current->state().watching or widgets.areaAt(fromX, fromY) != nil { return nil; }
@@ -785,17 +786,20 @@ fun swiped(fromX, fromY, x, y) {
   var to = views.now().way(x - fromX, y - fromY);
   var across = if math.abs(to[0]) * 2 >= math.abs(to[1]) { math.sign(to[0]) } else { 0 };
   var down = if math.abs(to[1]) * 2 >= math.abs(to[0]) { math.sign(to[1]) } else { 0 };
-  var hero = current->place().facts.hero;
   var least = NEARLY;
-  for one in current->foes() {
-    var dx = one.x - hero.x;
-    var dy = one.y - hero.y;
-    var near = (to[0] * dx + to[1] * dy) / math.sqrt((to[0] ** 2 + to[1] ** 2) * (dx ** 2 + dy ** 2));
+  var foe = nil;
+  for one in current->ways() {
+    var near = (to[0] * one.x + to[1] * one.y) / math.sqrt((to[0] ** 2 + to[1] ** 2) * (one.x ** 2 + one.y ** 2));
     if near > least {
       least = near;
-      across = dx;
-      down = dy;
+      foe = one.id;
     }
+  }
+  if foe != nil {
+    var there = for one in current->foes() { if one.id == foe { one } };
+    if #there == 0 { return nil; }
+    across = there[0].x - hero().x;
+    down = there[0].y - hero().y;
   }
   for command, way in bindings.WAYS { if way[0] == across and way[1] == down { return command; } }
   return nil;
