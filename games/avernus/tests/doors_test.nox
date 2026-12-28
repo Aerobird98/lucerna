@@ -131,7 +131,8 @@ fun testGasStaysBehindAShutDoor() {
   for i, _ in game.level.gas { assert(game.level->cell(i)[0] < made.x, "gas went through the door"); }
 }
 
-// Out of sight a door shows as shut, whoever goes through it.
+// Out of sight a door shows as shut, whoever goes through it; but as open
+// where the hero has seen a thing lie in it.
 fun testADoorOutOfSightDoesNotTellWhoGoesThrough() {
   var made = rooms();
   var game = made.game;
@@ -142,11 +143,17 @@ fun testADoorOutOfSightDoesNotTellWhoGoesThrough() {
   };
   var goblin = scene.put(game, "goblin", made.x + 1, made.y);
   walks(game, goblin, -1, 0);
+  var dagger = items.Item("dagger");
+  game->lay(dagger, made.x, made.y);
   game->look();
   assert(same(tile(), ["openDoor", 0]), "a goblin in the door does not show: %(tile())");
   // The same with the hero walled in elsewhere.
   for x in range(17, 20) { for y in range(4, 7) { game.level->setTile(x, y, if x == 18 and y == 5 { level.FLOOR } else { level.WALL }); } }
   hero.x = 18;
   game->look();
-  assert(game.seen->get(made.x, made.y) == 0 and same(tile(), ["door", 1]), "the door tells who is in it: %(tile())");
+  assert(game.seen->get(made.x, made.y) == 0 and same(tile(), ["openDoor", 0]), "the dagger lies in a shut door: %(tile())");
+  dagger.seen = false;
+  assert(same(tile(), ["door", 1]), "a thing never seen is told of by its door: %(tile())");
+  game->lift(dagger);
+  assert(same(tile(), ["door", 1]), "the door tells who is in it: %(tile())");
 }

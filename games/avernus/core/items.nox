@@ -323,21 +323,20 @@ def KINDS = [
     category = "food", frequency = 0, count = [1, 1],
     heal = rules.items.meat.heal, felt = "message.item.eat"
   ],
-  // uncounted: said with no article ("leather armor").
   robe = [
     category = "armour", strength = 8, weight = 1, frequency = 4,
     armour = 1
   ],
   leather = [
-    category = "armour", strength = 10, weight = 2, uncounted = true, frequency = 0,
+    category = "armour", strength = 10, weight = 2, frequency = 0,
     armour = 3
   ],
   scale = [
-    category = "armour", strength = 13, weight = 4, uncounted = true, frequency = 6,
+    category = "armour", strength = 13, weight = 4, frequency = 6,
     armour = 4
   ],
   banded = [
-    category = "armour", strength = 15, weight = 6, uncounted = true, frequency = 3,
+    category = "armour", strength = 15, weight = 6, frequency = 3,
     armour = 7
   ]
 ];
@@ -611,7 +610,7 @@ class Item {
     if self.prefix != nil { name = texts.line("naming.prefixed", [= prefix = texts.name(magic.PREFIXES[self.prefix]), name]); }
     if self.enchant != 0 { name = texts.line("naming.enchanted", [= enchant = signed(self.enchant), name]); }
     if self.suffix != nil and self.revealed { name = texts.line("naming.suffixed", [= name, suffix = magic.suffixNamed(self)]); }
-    return if kind.uncounted { name } else { texts.a(name) };
+    return texts.a(name);
   }
 
   // What there is to say of it, as its reader knows it: a line (a few,

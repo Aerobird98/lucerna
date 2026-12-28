@@ -93,9 +93,11 @@ fun carried(kept) {
     game.next = 0;
     for _, at in game.arrived { at.next = 0; }
     // What is made otherwise in this version: the words of what was said, the
-    // light, and what a monster has from the start.
+    // light, where a thing lies whose bridge has burnt, and what a monster has
+    // from the start.
     game.log = log.Log();
     game->look();
+    game->collapse();
     for one in game.monsters .. game.exiles { one.den = one.den or [one.x, one.y]; }
     game.start = [copy = serial.encode(game, play.KNOWN)];
     var tried = play.unwatched(game.seed, game.start);

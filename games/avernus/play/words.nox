@@ -57,9 +57,10 @@ def ASKED = [
     var groups = current->numbers(view.playing);
     var one = prose.place(rest, groups);
     if one == nil { return for i, group in groups { texts.fill("prose.keyed", [key = i, line = texts.say(group.title)]) }; }
-    var shown = fun(value) { if value == nil { "-" } else { "%(value)" } };
-    return [texts.fill("prose.counted", [name = texts.say(groups[one].title), now = texts.get("numbers.now"), all = texts.get("numbers.all")])] .. (for row in groups[one].rows {
-      texts.fill("prose.counted", [name = texts.capital(texts.say(row.name)), now = shown(row.now), all = shown(row.all)])
+    // (A row that has neither says its number in its name.)
+    var said = fun(name, now, all) { if (now or all) == nil { name } else { texts.fill("prose.counted", [= name, now = now or "-", all = all or "-"]) } };
+    return [said(texts.say(groups[one].title), texts.get("numbers.now"), texts.get("numbers.all"))] .. (for row in groups[one].rows {
+      said(texts.capital(texts.say(row.name)), row.now, row.all)
     });
   },
   // The game left at the title goes on, or a new one begins where none
@@ -140,14 +141,18 @@ ASKED.help = fun(told, current, rest, view) {
   var way = texts.get("prose.way.s");
   var look = texts.get("prose.ask.look");
   var asked = (for name, answer in ASKED { texts.get("prose.ask.%(name)") }) .. [texts.get("prose.ask.quit")];
+  var asks = texts.fill("prose.helpView", [lines = asked->join(", ")]);
+  // (The hero is told nothing in a replay, nor once its game has ended.)
+  var offers = told->offers();
+  if #offers == 0 { return (for [line, _] in if current->state().watching { view->bar() } else { [] } { line }) .. [asks]; }
   return [
     texts.fill("prose.helpStep", [= way, short = texts.get("prose.short.s")]),
     texts.fill("prose.helpGo", [= look, travel = texts.get("prose.command.travel"), fight = texts.get("prose.command.fight")]),
     texts.fill("prose.helpOn", [explore = texts.get("prose.command.explore"), stairs = texts.get("prose.command.stairs"), descend = texts.get("prose.command.descend")]),
     texts.get("prose.helpShort"),
-    texts.fill("prose.help", [lines = told->offers()->join(", ")]),
+    texts.fill("prose.help", [lines = offers->join(", ")]),
     texts.fill("prose.helpWhere", [= look]),
-    texts.fill("prose.helpView", [lines = asked->join(", ")])
+    asks
   ];
 };
 
@@ -160,7 +165,7 @@ fun toned(lines, tone) { for line in lines { [line, tone] } }
 //   what 1   what the hero knows of a cell, and what a throw at it
 //            would do
 //   pack     what the hero carries; `pack 2` one thing of it
-//   moves    the moves the hero knows; `moves lunge` one of them
+//   moves    the moves the hero knows; `moves 0` one of them
 //   sheet    what the hero is, wears and has on it, and where it is
 //   known    the kinds of things there are; `known 3` one of them
 //   deeds    the deeds there are; `deeds 3` one of them
