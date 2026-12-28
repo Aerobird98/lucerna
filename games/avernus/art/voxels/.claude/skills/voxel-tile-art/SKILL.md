@@ -34,7 +34,7 @@ Fire is in `flames.py`, gases are in `air.py`, and bolts, bursts and blood in `e
   What is let into the floor, such as a grate, is at z = G - 1, in its place.
 - Water is a voxel lower than the floor, and its shallows are laid over it, also round corners.
 - It is made blue, and the game gives it the colour of its style (`WATERS`), in which all that is in it shows.
-  So its foam is glass too: solid, it stayed white around black water.
+  So its foam is glass too: solid foam stayed white.
 - It mirrors what stands about, and one kind of ring runs on it from all that touches it (`rings`): no model draws either.
 - Other plants grow in it in each style (`WEEDS`), all of them under its face.
 - A chasm is rock (`cliff`) that goes down under its rim in beds, into a haze: flat and black it reads as water.
@@ -69,7 +69,7 @@ The eye finds at once what comes back, so `TILES` says how a tile varies by its 
 ## Things
 
 - A thing stands in the middle of its tile, leaves the groove free and casts a shade from its foot (`casts`).
-- Wood is built as a joiner builds it: a frame a voxel proud, panels that lie back, straps of iron over them.
+- Wood is built as joiners do: a frame a voxel proud, panels that lie back, straps of iron over them.
 - The part that names the thing is too big, as a chest's lid and lock are.
 - A door is hung by one builder (`doors.hung`), and each style gives it a face: oak and iron, a slab, logs, boards.
   Outline and stuff tell its style, never a colour alone.
@@ -108,7 +108,7 @@ The eye finds at once what comes back, so `TILES` says how a tile varies by its 
 - A fire amid others is a blaze whose foot fills its tile, so a burning field is one fire.
   What burns is trodden low.
 - What glows is not shaded, and it lights the floor.
-- A gas is a few big clouds, flat below: the more of it, the more and the larger.
+- A gas is a few big clouds, flat below and whole within the cell: the more of it, the more and the larger.
 - An effect is told by the shape of its head before its colour, and is brightest at its leading edge.
 - A halo lies behind its light: laid over it, it turns the white grey.
 - A lightning is straight between its bends, thin, and forks: what curves reads as a worm.

@@ -187,10 +187,16 @@ class Painter {
         int crest = 0;
         std::array<std::uint16_t, 3> light{};
     };
-    // What would be seen in it there, and how near that is, 0 for nothing.
+    // What shows at a pixel, and how near that is, 0 for nothing.
     struct Image {
         std::int32_t near = 0;
         std::uint32_t color = 0;
+    };
+    // All that does: what is solid, the water over that and how much it keeps of what
+    // is behind it, and the nearest of what else is seen through.
+    struct Seen {
+        Image solid, water, veil;
+        std::uint32_t keeps = 0;
     };
     // The images on a row of patches, for the waters of a height, so many voxels under
     // them: of nothing that is no higher.
@@ -218,8 +224,8 @@ class Painter {
     void paintRow(int row, const std::vector<Shown> &shown);
     template <typename Visit>
     void eachDot(const Shown &one, int from, int to, Visit visit) const;
-    void blit(const Shown &one, int from, const std::uint8_t *stale, std::size_t canvas);
-    void veil(std::size_t at, int x, int y, const std::vector<Mirror> &mirrors, int first, int wide, const std::vector<const Swell *> &swells);
+    void blit(const Shown &one, int from, const std::vector<int> &lines, std::vector<Seen> &seen) const;
+    std::uint32_t drowned(const Seen &one, const Wave &wave, const Image &image) const;
     std::vector<Swell> swells(const Scene &scene) const;
     bool stirs(const Swell &swell, int column, int row) const;
     Wave wave(int x, int y, std::int32_t near, const std::vector<const Swell *> &swells) const;
@@ -259,12 +265,6 @@ class Painter {
     // the most is what it mirrors, in voxels; and the rings that run on it.
     std::vector<std::uint8_t> wet_;
     std::vector<Swell> swells_;
-
-    // How near what each pixel shows is: solid, and seen through.
-    std::vector<std::int32_t> depth_;
-    std::vector<std::int32_t> veil_;
-    std::vector<std::uint32_t> film_;
-    std::vector<std::uint32_t> keeps_;  // How much that keeps of what is behind it, 0 if it is no water.
 
     Crew crew_;  // Sprites are drawn and rows of patches painted by whoever is free.
 };

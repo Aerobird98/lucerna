@@ -2107,6 +2107,33 @@ static void testMirrors() {
     }
 }
 
+// What else is seen through, a cloud or a glass, lies over water as over stone.
+static void testVeils() {
+    Pool pool;
+    const std::vector<int> water{Pool::kBed, Pool::kWater};
+    const Pool::Pixels wet = pool.shows(water);
+    const Pool::Pixels dry = pool.shows({Pool::kBed});
+    const Placed pane{Pool::kHigher, 4, 4};
+    const Pool::Pixels over = pool.shows(water, {pane});
+    const Pool::Pixels bare = pool.shows({Pool::kBed}, {pane});
+    int many = 0;
+    for (const Point at : Pool::other(wet, over)) {
+        // (Not half of what is behind it is left.)
+        const double less = (Pool::red(wet, at) - Pool::red(dry, at)) * 115 / 256.0;
+        CHECK(std::abs(Pool::red(over, at) - Pool::red(bare, at) - less) <= 1);
+        many += std::abs(less) > 4 ? 1 : 0;
+    }
+    CHECK(many > 1000);
+    // But under water it does not show, up to its face.
+    const Placed deep{Pool::kWeed, 4, 4, -10};
+    const Placed upTo{Pool::kWeed, 4, 4, -9};
+    CHECK(pool.shows(water, {deep}) == wet && pool.shows({Pool::kBed}, {deep}) != dry && pool.shows(water, {upTo}) != wet);
+
+    // Of two solid voxels in one place the later placed shows.
+    const Pool::Pixels wider = pool.shows({Pool::kStain});
+    CHECK(pool.shows({Pool::kPlate, Pool::kStain}) == wider && pool.shows({Pool::kStain, Pool::kPlate}) != wider);
+}
+
 // A ring runs out on the water from its tick on, and again and again if it is said
 // after how many.
 static void testRings() {
@@ -2554,6 +2581,7 @@ int main(int argc, char **argv) {
     testCrew();
     if (argc > 1) testVoxels(argv[1]);
     testMirrors();
+    testVeils();
     testRings();
     testLamps();
     testRays();

@@ -448,7 +448,7 @@ fun dark(facts) {
   return if MOODS[place.mood] == nil { own } else { looks.between(own, MOODS[place.mood], 0.5) };
 }
 
-// A gas is as many clouds as there is of it.
-fun gas(key, volume) { return model("air/%(key)%(if volume <= 3 { 1 } else if volume <= 6 { 2 } else { 3 })"); }
+// A gas is as many clouds as there is of it, and turned another way on every cell.
+fun gas(key, volume, x, y) { return lay("air/%(key)%(if volume <= 3 { 1 } else if volume <= 6 { 2 } else { 3 })", nil, WAYS, x, y); }
 
 return [ACTS = ACTS, COATS = COATS, WALLS = WALLS, BAYS = BAYS, bay = bay, SIDES = SIDES, sideOf = sideOf, cornerAt = cornerAt, turned = turned, toward = toward, about = about, kin = kin, chance = chance, tile = tile, edge = edge, WATERS = WATERS, cliff = cliff, sunk = sunk, borne = borne, upon = upon, heave = heave, sided = sided, figure = figure, figureOf = figureOf, quarters = quarters, nook = nook, pieced = pieced, brink = brink, fire = fire, blaze = blaze, blood = blood, spray = spray, rise = rise, size = size, low = low, gas = gas, kind = kind, flight = flight, lies = lies, air = air, top = top, worn = worn, wears = wears, skin = skin, dark = dark, has = has, looksOf = looksOf, gear = gear, swims = swims, DEEPLINGS = DEEPLINGS, NECK = NECK];

@@ -171,7 +171,8 @@ fun lay(world) {
       var flames = if burns > 2 { forms.blaze(x, y) } else { forms.fire(x, y) };
       voxel.put(flames[0], x, y, 0, flames[1], "lit", x * 5 + y * 3);
     } else if world->at("gas", x, y) != nil {
-      voxel.put(forms.gas(world->at("gas", x, y), volume->get(x, y)), x, y, 0, 0, "lit", x * 3 + y);
+      var cloud = forms.gas(world->at("gas", x, y), volume->get(x, y), x, y);
+      voxel.put(cloud[0], x, y, 0, cloud[1], "lit", x * 3 + y);
     }
   }
   passing.falls(falls);

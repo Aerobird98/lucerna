@@ -366,6 +366,33 @@ fun testTheEndOfAReplayIsPartOfIt() {
   assert(screens.front() == nil and played->state().watching, "a step back is not out of it: %(screens.front())");
 }
 
+// A thief may be at the pack while a thing of it is looked at, aimed or worked
+// on another: that is over when the pack holds fewer, and not when it holds more.
+fun testAThingThatIsStolenIsNoLongerShown() {
+  grid = [80, 34];
+  arrange("keys", true);
+  for ways in [["item", "mace"], ["target", "mace", "t"], ["target", "firestaff", "u"], ["enchanting", "enchanting", "u"]] {
+    var played = table();
+    var game = played.game;
+    game.hero.backpack = [items.Item("mapping")];
+    game->give(game.hero, items.Item(ways[1]));
+    begun(played, false);
+    press(["do:pack", "b"] .. ways[2:]);
+    assert(screens.front().mode == ways[0], "%(ways) is %(screens.front())");
+    fun changed(what) {
+      what();
+      game.loop.acts += 1;
+      screens.settle();
+      screens.draw(0, nil);
+    }
+    changed(fun() { game->give(game.hero, items.Item("mace")); });
+    changed(fun() { game.hero.backpack = game.hero.backpack[:2]; });
+    assert(screens.front() != nil and screens.front().mode == ways[0], "with more in the pack %(ways) is %(screens.front())");
+    changed(fun() { game->take(game.hero, game.hero.backpack[1]); });
+    assert(screens.front() == nil, "with that stolen %(ways) is %(screens.front())");
+  }
+}
+
 // A controller goes over the buttons with the focus: in the seed to its
 // digits, and on the map there and back.
 fun testAControllerGoesOverTheButtons() {

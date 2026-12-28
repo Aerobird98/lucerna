@@ -4,6 +4,14 @@ What changed in Avernus in each version of Lucerna, newest first.
 The game has the engine's version ([CONTRIBUTING.md](../../CONTRIBUTING.md#version-numbers)).
 What changed up to 0.199.0 is in [Lucerna's changelog](../../CHANGELOG.md).
 
+## 0.249.0 (2026-12-28)
+
+- The game no longer breaks down when the card of a thing is open while the last thing in the pack is stolen, burnt or lost with the hero.
+- That card, an aim and the list of what a scroll works on close once the pack holds fewer things.
+- In the voxel view water stays water under a gas and at the feet of whoever wades, where its dry bed showed.
+- Swamp gas creeps in whole, low clouds, where the edge of every tile cut them to triangles.
+- A gas lies another way on every tile, so a cloud over many of them shows no pattern.
+
 ## 0.248.0 (2026-12-28)
 
 - In the voxel view the higher pools of a cave stand in the water of the lower ones, where a brown plate lay at every corner.
