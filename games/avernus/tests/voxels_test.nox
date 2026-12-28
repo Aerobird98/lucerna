@@ -447,6 +447,180 @@ fun testWhoSleepsIsMovedAsItLies() {
   assert(poses.stands(rat)[0] == 6);
 }
 
+// Whoever gets farther than a cell in a moment, as the quick ones do, goes all the way
+// and is over every cell of it, but for one that was put there or was out of sight.
+fun testWhoIsQuickGoesAllTheWay() {
+  var goes = fun(to) {
+    var bat = [kind = "monster", id = 0, breed = "bat", x = 5, y = 7];
+    moments.forget();
+    moments.goes(25);
+    poses.sees([bat]);
+    moments.goes(26);
+    bat.x = to;
+    bat.y = 8;
+    assert(#poses.sees([bat]) == 1, "it has not come to another cell");
+    var way = [];
+    var far = 0;
+    var last = poses.walks(bat)[0];
+    for part in range(1, 66) {
+      var over = "%(poses.over(bat)->join(" "))";
+      if #way == 0 or way[-1] != over { way->push(over); }
+      moments.goes(26 + part / 64 * poses.SLIDE);
+      far = math.max(far, poses.walks(bat)[0] - last);
+      last = poses.walks(bat)[0];
+    }
+    assert(last == to and far <= 2 / 32, "%(far) cells at once");
+    assert(#poses.sees([bat]) == 0, "it comes again");
+    return way->join(", ");
+  };
+  assert(goes(6) == "5 7, 6 8", goes(6));
+  assert(goes(7) == "5 7, 6 7, 6 8, 7 8", goes(7));
+  var there = fun(to, does) {
+    var bat = [kind = "monster", id = 0, breed = "bat", x = 5, y = 7];
+    moments.forget();
+    moments.goes(25);
+    poses.sees([bat]);
+    moments.goes(26);
+    does(bat, fun() { bat.x = to; });
+    poses.sees([bat]);
+    return poses.walks(bat)[0] == to;
+  };
+  assert(there(7, fun(bat, moves) {
+    moves();
+    poses.appears(bat);
+  }), "it goes where it is put");
+  assert(there(7, fun(bat, moves) {
+    bat.x = 6;
+    poses.sees([bat]);
+    moments.goes(26.05);
+    moves();
+    poses.appears(bat);
+  }), "it goes on to where it went before");
+  assert(there(7, fun(bat, moves) {
+    poses.sees([]);
+    moments.goes(27);
+    moves();
+  }), "it comes from where it was out of sight");
+  assert(not there(17, fun(bat, moves) { moves(); }));
+}
+
+// Whoever is seen to go somewhere before it is there goes on from where it is seen: all
+// it goes between two pictures is one way, whatever is told of a part of it, and a step
+// that comes sooner than the last is over is no jump.
+fun testAWayGoesOnFromWhereItIsSeen() {
+  for later in [0, 0.1] {
+    var rat = [kind = "monster", id = 0, breed = "rat", x = 5, y = 7];
+    moments.forget();
+    moments.goes(30);
+    poses.sees([rat]);
+    moments.goes(31);
+    rat.x = 6;
+    if later == 0 { assert(math.abs(poses.arrives(rat) - poses.SLIDE) < 0.001, "it is there in %(poses.arrives(rat))"); }
+    var last = 5;
+    for part in range(1, 26) {
+      moments.goes(31 + part * 0.01);
+      if math.abs(part * 0.01 - math.max(0.01, later)) < 0.001 {
+        rat.x = 7;
+        assert(#poses.sees([rat]) == if later == 0 { 2 } else { 1 });
+      } else { poses.sees([rat]); }
+      var at = poses.stands(rat)[0];
+      assert(at >= last and at - last <= 0.2, "a step %(later) after the other, it goes from %(last) to %(at)");
+      last = at;
+      assert(later > 0 or part == 15 or (at == 7) == (part > 15), "after %(part) parts it is at %(at)");
+    }
+    assert(last == 7);
+  }
+  // (Back in the same moment it has not gone.)
+  var rat = [kind = "monster", id = 0, breed = "rat", x = 5, y = 7];
+  moments.forget();
+  moments.goes(30);
+  poses.sees([rat]);
+  moments.goes(31);
+  rat.x = 6;
+  poses.arrives(rat);
+  rat.x = 5;
+  moments.goes(31.05);
+  poses.sees([rat]);
+  assert(poses.stands(rat)[0] == 5, "it is at %(poses.stands(rat)[0])");
+}
+
+// One that goes and strikes in the same moment is seen to do both, and the blow is
+// felt as it arrives; one that strikes and goes does so as it strikes.
+fun testWhoComesAndStrikesDoesBoth() {
+  for before in [true, false] {
+    var rat = [kind = "monster", id = 0, breed = "rat", x = 5, y = 7];
+    moments.forget();
+    moments.goes(30);
+    poses.sees([rat]);
+    moments.goes(31);
+    if before { rat.x = 6; }
+    poses.strikes(rat, rat.x + 1, 7);
+    var felt = poses.hits(rat);
+    rat.x = 6;
+    moments.goes(31.01);
+    assert(#poses.sees([rat]) == 1, "nobody has come to another cell");
+    assert(poses.stands(rat)[0] < 5.2, "it is at %(poses.stands(rat)[0]) at once");
+    assert(math.abs(felt - if before { poses.SLIDE } else { moments.POSE }) < 0.001, "it is felt after %(felt)");
+    var does = [];
+    for part in range(1, 60) {
+      moments.goes(31 + part * 0.01);
+      var what = poses.posed(rat)[2];
+      if #does == 0 or does[-1] != what { does->push(what); }
+      if before and part * 0.01 > felt + 0.06 and part * 0.01 < felt + 0.1 { assert(poses.stands(rat)[0] > 6.2, "it strikes at %(poses.stands(rat)[0])"); }
+    }
+    assert(does->join(" ") == if before { "move strike idle" } else { "strike idle" }, "it does %(does)");
+    assert(poses.stands(rat)[0] == 6 and poses.hits(rat) == 0);
+  }
+  // (Whoever goes on before that lets go of the blow, and of one it has begun.)
+  for later, shown in ["0" = "move idle", "0.11" = "strike move idle"] {
+    var rat = [kind = "monster", id = 0, breed = "rat", x = 5, y = 7];
+    moments.forget();
+    moments.goes(30);
+    poses.sees([rat]);
+    moments.goes(31);
+    if later == "0" { rat.x = 6; }
+    poses.strikes(rat, rat.x + 1, 7);
+    poses.sees([rat]);
+    var does = [];
+    for part in range(60) {
+      moments.goes(31 + part * 0.01);
+      if part == (if later == "0" { 2 } else { 11 }) {
+        rat.x += 1;
+        poses.sees([rat]);
+      }
+      var what = poses.posed(rat)[2];
+      if #does == 0 or does[-1] != what { does->push(what); }
+    }
+    assert(does->join(" ") == shown, "it does %(does)");
+  }
+}
+
+// Whoever is hurled slides off as it stands, once the blow is felt, and does not walk.
+fun testWhoIsHurledDoesNotWalk() {
+  var rat = [kind = "monster", id = 0, breed = "rat", x = 5, y = 7];
+  var bear = [kind = "monster", id = 1, breed = "bear", x = 4, y = 7];
+  moments.forget();
+  moments.goes(30);
+  poses.sees([rat, bear]);
+  poses.strikes(rat, 4, 7);
+  var way = poses.facing(rat);
+  moments.goes(31);
+  poses.strikes(bear, 5, 7);
+  assert(happens.happens(percept.Percept(9, 9).world, "hurled", [who = rat, by = bear]));
+  rat.x = 7;
+  moments.goes(31.01);
+  poses.sees([rat, bear]);
+  moments.goes(31.04);
+  assert(poses.stands(rat)[0] == 5, "it is at %(poses.stands(rat)[0]) before the blow");
+  moments.goes(31.13);
+  assert(poses.stands(rat)[0] > 5.5 and poses.stands(rat)[0] < 7 and poses.posed(rat)[2] == "idle" and poses.facing(rat) == way, "it goes by itself");
+  moments.goes(31.3);
+  assert(poses.stands(rat)[0] == 7);
+  rat.x = 8;
+  poses.sees([rat, bear]);
+  assert(poses.posed(rat)[2] == "move", "it does not go by itself again");
+}
+
 // Whoever strikes at one beside it draws back, throws itself at it and is back
 // on its cell; the blow is felt on the way. One that strikes from afar stays.
 fun testWhoStrikesLunges() {
@@ -607,7 +781,8 @@ fun testStepsAndBlowsAreMadeInPoses() {
   // Elsewhere at once, no step is made.
   hero.x += 5;
   world.changes += 1;
-  assert(drawn(0)[0] == model("idle"));
+  voxels.happens(world, "teleported", [who = hero, from = [hero.x - 5, hero.y]]);
+  assert(drawn(0)[0] == model("idle") and poses.stands(hero)[0] == hero.x);
 }
 
 // Whoever has poses of its own for a move makes it in those, and stands again;
@@ -937,6 +1112,7 @@ fun testAllIsOnTheGround() {
   // (One who sits on a bench is as high as on a chair.)
   var bench = row(["chair", "chair", "chair"]);
   bench.hero.x += 2;
+  bench.shows(5);
   assert(feet(bench, "hero", 10) == HIGH.chair, "%(feet(bench, "hero", 10)) on a bench");
 }
 
@@ -993,6 +1169,52 @@ fun testWhatLiesUnderSomeoneIsNotSeen() {
     shown->push(voxel.count());
   }
   assert(shown[1] == shown[0] + 1, "%(shown[0]) models show with a rat that is seen, %(shown[1]) with one that is felt");
+}
+
+// What comes of a step is seen when it is done: the ring of a trap, what flies off a pod,
+// the splash of one that breaks the water, a howl. What someone takes up is seen all along,
+// and as long as ever when they are there.
+fun testWhatComesOfAStepWaitsForIt() {
+  // How many models more show, on the way there and after it, once that is told.
+  var over = 1 + rules.pace.sight.sign / poses.SLIDE;
+  var more = fun(what, about) {
+    var counts = [];
+    for told in [false, true] {
+      var made = row(["floor"]);
+      made.shows(5);
+      made.hero.x += 1;
+      about.who = [kind = "hero", x = made.hero.x, y = made.hero.y, conditions = []];
+      about.at = [x = made.hero.x, y = made.hero.y];
+      about.x = made.hero.x;
+      about.y = made.hero.y;
+      if told { assert(voxels.happens(made.world, what, about), what); }
+      for i, part in [0.3, 0.9, if what == "pickup" { over - 0.1 } else { 1.3 }] {
+        made.shows(5 + part * poses.SLIDE);
+        if told { counts[i] = voxel.count() - counts[i]; } else { counts->push(voxel.count()); }
+      }
+    }
+    return counts->join(" ");
+  };
+  for what, about in [trap = [=], pod = [pod = "pods"], splashes = [=], makes = [move = "howl", cry = true], pickup = [item = [key = "longbow", category = "weapon", count = 1]]] {
+    var shown = more(what, about);
+    assert(shown == if what == "pickup" { "1 1 1" } else if what == "pod" { "0 0 4" } else { "0 0 1" }, "%(what): %(shown)");
+  }
+}
+
+// What is taken up goes up over the head of whoever comes for it in the time that takes,
+// and rises on from there. (An altar of 22 voxels is lifted here, as its top is ground.)
+fun testWhatIsTakenUpGoesUpAsOneComes() {
+  moments.forget();
+  moments.goes(50);
+  passing.rises([forms.tile("altar", nil, 3, 3)[0], 0], 3, 3, 20, 6, 0.3, 0.15);
+  var high = fun(time) {
+    moments.goes(51 + time);
+    voxel.clear(0);
+    passing.put(fun(x, y) { return 1; });
+    return voxel.ground(3, 3) - 22;
+  };
+  var heights = for time in [0, 0.075, 0.15, 0.3, 0.44, 0.46] { high(time) };
+  assert(heights->join(" ") == "1 11 21 24 27 -22", heights->join(" "));
 }
 
 // What is in the air over a pool is as high over its water as over a lake's: a
