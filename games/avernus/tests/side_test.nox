@@ -3,6 +3,7 @@
 import screen;
 import core.level;
 import core.monsters;
+import core.moves;
 import core.stats;
 import core.texts;
 import outputs.layout;
@@ -217,6 +218,43 @@ fun testAMoveMovesNoCommand() {
   });
 }
 
+// The name of every command and of every move the hero can learn is whole on its
+// button, or a shorter one is, in every language. In a column of lines all begin
+// under each other.
+fun testTheNameOnAButtonIsWhole() {
+  var all = for key, move in moves.MOVES { key };
+  everywhere(fun(played, name) {
+    // (Around the map both views are the same.)
+    if name->find("tiles") != 0 { return; }
+    var hero = played.game.hero;
+    for language in texts.LANGUAGES {
+      texts.use(language);
+      for i in range(#all \ 2) {
+        hero.moves = all[2 * i:2 * i + 2];
+        hero.slots = hero.moves;
+        played.game.loop.acts += 1;
+        screens.draw(0, nil);
+        var rows = for y in range(layout.FRAME.rows) { " " .. (for x in range(layout.FRAME.cols) { screen.get(x, y) or " " })->join() .. " " };
+        var from = [=];
+        for block in side.sideCommands(played->world()) {
+          for command in block {
+            var called = [" %(command[0]) ", " %(command[3]) "];
+            // (The lowest: the log above may have the word too.)
+            var found = for row in rows if row->find(called[0]) != nil or row->find(called[1]) != nil { texts.wide(row[:row->find(called[0]) or row->find(called[1])]) };
+            assert(#found > 0, "%(name) in %(language): neither of %(called) is in sight");
+            from[found[-1]] = called;
+          }
+        }
+        assert(#layout.arranged().place.foot > 0 or #from == 1, "%(name) in %(language): the names begin at %(from)");
+      }
+    }
+    texts.use("en");
+    hero.moves = [];
+    hero.slots = [];
+    played.game.loop.acts += 1;
+  });
+}
+
 // Whoever is looked at is told of to the last word, among others in sight.
 fun testWhatIsLookedAtIsToldWhole() {
   everywhere(fun(played, name) {
@@ -261,13 +299,15 @@ fun testTheCommandsAreThoseOfWhatIsDone() {
 }
 
 // All the commands of a game watched again are seen, none under the row that
-// says how far it is.
+// says how far it is, which has a bar to press.
 fun testTheCommandsOfAReplayAreSeen() {
   everywhere(fun(played, name) {
     if not played->state().watching { played->watchReplay(); }
     screens.draw(0, nil);
     var seen = for one in widgets.targets() { one.key };
     for command in side.replayCommands()[0] { assert(command[1] in seen, "%(name): %(command[0]) is not"); }
+    var bar = for x in range(layout.FRAME.cols) if (widgets.areaAt(x, layout.FRAME.rows - 1) or "")->find("seek:") == 0 { x };
+    assert(#bar >= 8, "%(name): the bar has %(#bar) cells");
   });
 }
 

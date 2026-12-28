@@ -43,7 +43,7 @@ void openRl(NoxVM *vm) {
         {"light", light, 2, 3},
         {"dijkstra", dijkstraMap, 2, 2},
         {"chokes", chokeMap, 1, 1},
-        {"downhill", downhillStep, 3, 3},
+        {"downhill", downhillStep, 3, 5},
         {"path", findPath, 5, 6},
         {"line", straightLine, 4, 4},
         {"around", cellsAround, 3, 4},

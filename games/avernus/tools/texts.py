@@ -184,7 +184,7 @@ def main():
         # A text is asked for by its path: of texts.nox itself, or of the
         # game, which says a line by its path and its values (Game.say and
         # the like; a blow's after who strikes and who is struck).
-        for match in re.finditer(r"texts\.(get|fill|has|line)\(|->(say|mention|cheer|note)\(", source):
+        for match in re.finditer(r"texts\.(get|fill|has|either|line)\(|->(say|mention|cheer|note)\(", source):
             # (Not the log's own note, nor a line said to the game in words.)
             if match.group(2) and re.search(r"\b(log|table|spoken)$", source[:match.start()]):
                 continue
@@ -206,14 +206,14 @@ def main():
                     continue
                 path = parts[0] if parts else ""
                 if path not in english:
-                    if match.group(1) != "has":
+                    if match.group(1) not in ("has", "either"):
                         problems.append(f"{where}:{line}: no text at {path}")
                     continue
                 used.add(path)
                 if isinstance(english[path], list):
                     continue
                 wanted = set(re.findall(r"\{(?:\w+ )*(\w+)\}", english[path]))
-                given = set(names(source, source.index("[", end))) if match.group(1) not in ("get", "has") else set()
+                given = set(names(source, source.index("[", end))) if match.group(1) not in ("get", "has", "either") else set()
                 # (A {Name} with a capital is the value `name`: texts.fill.)
                 given |= {name[:1].upper() + name[1:] for name in given}
                 if wanted - given:
@@ -306,7 +306,7 @@ def main():
                 problems.append(f"texts: {path} is a sentence with no full stop")
 
     # A colon stands only between a label and its value (texts.md, Marks).
-    value = re.compile(r"\{[^}]+\}([.!,)/]| \(| /|-| a | of |\. |$)")
+    value = re.compile(r"\{[^}]+\}([.!,)/]| [({/]|-| of |\. |$)")
     for name, paths in languages.items():
         for path, text in paths.items():
             for one in text if isinstance(text, list) else [text]:

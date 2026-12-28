@@ -37,8 +37,9 @@ Field dijkstra(const Field &cost, const Field &starts);
 Field chokes(const Field &cost);
 
 // The neighbour of [from] with the lowest value of [distances], if it is
-// lower than from's own: one step downhill on a Dijkstra map.
-std::optional<Point> downhill(const Field &distances, Point from);
+// lower than from's own: one step downhill on a Dijkstra map. Of those as low
+// it is the one [on] from there, if that is one, or else a straight one.
+std::optional<Point> downhill(const Field &distances, Point from, Point on = {});
 
 // The cheapest path from [from] to [to] over [cost], with A*: the cells
 // after from, up to and including to. Empty if there is none (or from is

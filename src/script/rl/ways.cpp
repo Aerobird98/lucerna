@@ -43,13 +43,14 @@ int chokeMap(NoxVM *vm, int) {
     return 1;
 }
 
-// rl.downhill(distances, x, y): [x, y] of the next step, or nil.
+// rl.downhill(distances, x, y, dx?, dy?): [x, y] of the next step, or nil.
 int downhillStep(NoxVM *vm, int) {
     Field *distances = fieldArg(vm, 1);
-    int x = nox_check_integer(vm, 2);
-    int y = nox_check_integer(vm, 3);
+    Point from{nox_check_integer(vm, 2), nox_check_integer(vm, 3)};
+    Point on;
+    if (given(vm, 4)) on = {nox_check_integer(vm, 4), nox_check_integer(vm, 5)};
     if (nox_has_error(vm)) return 0;
-    return pushPoint(vm, downhill(*distances, {x, y}));
+    return pushPoint(vm, downhill(*distances, from, on));
 }
 
 // rl.path(cost, x1, y1, x2, y2, straight?): a list of [x, y], nil if there

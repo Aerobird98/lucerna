@@ -47,6 +47,21 @@ fun testAcidEatsWhatIsBetween() {
   assert(not mound->under("corroded"), "acid harms one of acid");
 }
 
+// Steam blinds and scalds whoever is in it, but one that fire does no harm.
+fun testSteamScaldsTheSkin() {
+  var game = scene.alone(3);
+  var hero = game.hero;
+  var blaze = scene.put(game, "fireelemental", hero.x + 2, hero.y);
+  for one in [hero, blaze] {
+    var was = one.hp;
+    elements.release(game, "steam", one.x, one.y, 1);
+    elements.engulf(game);
+    var [least, most] = if one == hero { elements.GASES.steam.scalds } else { [0, 0] };
+    assert(least <= was - one.hp <= most, "%(one.breed.name) is scalded by %(was - one.hp)");
+  }
+  assert(hero->under("blinded"), "it sees through steam");
+}
+
 // Fire does nothing to steel, and sets alight whoever it touches with nothing between.
 fun testFireTouchesTheSkinAlone() {
   var game = scene.alone(3);

@@ -13,9 +13,7 @@ import outputs.wording;
 // The name of a command, the shorter one where it has one, and what the
 // help says of it: texts under "command" by its id.
 fun commandLabel(command) { texts.get("command.%(command.id).label") }
-fun commandShort(command) {
-  if texts.has("command.%(command.id).short") { texts.get("command.%(command.id).short") } else { commandLabel(command) }
-}
+fun commandShort(command) { texts.either("command.%(command.id).short", commandLabel(command)) }
 fun commandAbout(command) { texts.get("command.%(command.id).about") }
 
 // The buttons of the layout: [name, key, icon, short name, hint, dim]. The
@@ -31,7 +29,7 @@ fun sideCommands(world) {
   var ready = [];
   for place in range(if world.facts.moves == nil { 0 } else { rules.moves.slots }) {
     var one = wording.move(world, "slot", place);
-    if one != nil { ready->push([one.name, if one.active { widgets.does("move%(place + 1)") } else { "none" }, layout.READY, one.name, widgets.hinted("map", "move%(place + 1)"), one.wait > 0 or not one.active]); }
+    if one != nil { ready->push([one.name, if one.active { widgets.does("move%(place + 1)") } else { "none" }, layout.READY, texts.either("move.%(one.key).short", one.name), widgets.hinted("map", "move%(place + 1)"), one.wait > 0 or not one.active]); }
   }
   return [commands, ready];
 }
@@ -48,7 +46,7 @@ def REPLAY_COMMANDS = [
 fun replayCommands() {
   var out = [];
   for [id, icon] in REPLAY_COMMANDS {
-    var short = if texts.has("replay.%(id).short") { texts.get("replay.%(id).short") };
+    var short = texts.either("replay.%(id).short", nil);
     if not layout.arranged().touch or short != nil { out->push([texts.get("replay.%(id).label"), widgets.does(id), icon, short, widgets.hinted("replay", id)]); }
   }
   return [out];
@@ -216,10 +214,8 @@ fun told(describe, pen, under, alone, whole) {
 }
 
 // The commands as the keys have them: lines, `per` of them in a row,
-// each a button as well as a key, its key before its name.
-fun listed(x, y, width, per, commands) {
-  var hints = for command in commands { command[4] };
-  var column = math.max(4, widgets.hintColumn(hints));
+// each a button as well as a key, its key before its name, in a `column`.
+fun listed(x, y, width, per, column, commands) {
   var each = width \ per;
   for i, command in commands {
     var left = x + (i % per) * each;
@@ -246,12 +242,16 @@ fun offered(pen, under, per, alone, blocks) {
   var top = if alone { pen.y } else { under };
   blocks = for block in blocks if #block > 0 { block };
   if #blocks == 0 { return top; }
+  // (The keys of all the blocks are in one column.)
+  var hints = [];
+  for block in blocks { for command in block { hints->push(command[4]); } }
+  var column = math.max(4, widgets.hintColumn(hints));
   if not alone { widgets.ground(pen.x - 1, under, pen.inner + 2, layout.FRAME.rows - under); }
   for block in blocks {
     var deep = (#block + per - 1) \ per * laid.press;
     if not alone { top -= deep; }
     widgets.ground(pen.x - 1, top - above, if #block < per { #block * each } else { pen.inner + 2 }, deep + above);
-    if laid.touch { widgets.buttons(pen.x - 1, top, each, laid.press, per, block); } else { listed(pen.x, top, pen.inner, per, block); }
+    if laid.touch { widgets.buttons(pen.x - 1, top, each, laid.press, per, block); } else { listed(pen.x, top, pen.inner, per, column, block); }
     if alone { top += deep; }
   }
   return top - above;
@@ -294,7 +294,10 @@ fun column(world, names, pen, under, per, describe, whole, commands) {
 fun replayBar(replay, x, y, width) {
   var all = replay.all;
   var state = if replay.seekDepth != nil { texts.fill("replay.seekingDepth", [depth = replay.seekDepth]) } else if replay.seek != nil { texts.fill("replay.seeking", [at = replay.seek]) } else if replay.paused { texts.get("replay.paused") } else { texts.fill("replay.speed", [speed = replay.pace]) };
-  var text = " " .. texts.fill("replay.bar", [= at = replay.next, all, depth = replay.depth, turn = replay.turns, state]) .. " ";
+  var text = texts.fill("replay.bar", [= at = replay.next, all, depth = replay.depth, turn = replay.turns, state]);
+  // (Fewer words, where all of them leave no bar to click on.)
+  if texts.wide(text) > width - 12 { text = texts.fill("replay.barShort", [= at = replay.next, all, state]); }
+  text = " " .. text .. " ";
   widgets.ground(x, y, width, 1);
   screen.print(x + 1, y, texts.cut(text, width - 2), palette.black, palette.grey3);
   var bar = width - 2 - texts.wide(text);

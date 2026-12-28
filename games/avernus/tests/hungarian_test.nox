@@ -45,6 +45,20 @@ fun testANameTakesItsEndings() {
     assert(same(said, row), "the forms of %(row[0]) are %(said)");
   }
   assert(forms.the("1 kulcs") == "az 1 kulcs" and forms.the("10 nyíl") == "a 10 nyíl" and forms.the("1000 kő") == "az 1000 kő", "a number is not read");
+  // An ending goes by the last word of the number, and so does the article by the
+  // first.
+  var counted = ["az 1-ből", "a 2-ből", "a 3-ból", "a 4-ből", "az 5-ből", "a 6-ból", "a 8-ból", "a 10-ből", "a 20-ból", "a 36-ból", "a 40-ből", "az 56-ból", "a 100-ból", "az 1000-ből", "a 30-ból", "az 5000-ből"];
+  for said in counted {
+    var number = said->split(" ")[1]->split("-")[0];
+    assert(forms.the(forms.out(number)) == said, "of %(number) is %(forms.the(forms.out(number)))");
+  }
+  // A fraction comes after a comma, in Hungarian alone.
+  for language, said in [en = "Load 10.6/12", hu = "Teher 10,6/12"] {
+    texts.use(language);
+    var load = texts.fill("common.load", [load = 10.6, strength = 12]);
+    assert(load == said, "in %(language): %(load)");
+  }
+  texts.use("en");
   assert(forms.a("tőr") == "egy tőr" and forms.from("manó") == "manótól" and forms.off("te") == "rólad" and forms.into("víz") == "vízbe", "an ending is another");
 }
 

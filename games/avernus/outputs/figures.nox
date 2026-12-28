@@ -34,8 +34,8 @@ fun stands(world, one) {
   var here = math.max(0, 1 - 2 * math.max(math.abs(at[0] - x), math.abs(at[1] - y)));
   for i, off in beside.clear(world, one, x, y) { at[i] += off * here / SPAN; }
   if forms.has(one, "floating") { rise = math.max(rise, beside.lift(world, x, y) + if one.kind == "hero" { LIFT } else { 0 }); }
-  var dies = wounds.dies(one);
-  if dies != nil { rise -= dies[1]; }
+  var lies = wounds.lies(one);
+  if lies != nil { rise = math.max(-forms.sunk("chasm"), rise - lies[1]); }
   var hero = eye.home(world);
   var side = if one.hunts { forms.toward(hero.x - one.x, hero.y - one.y) } else { poses.facing(one) };
   var out = beside.leans(world, one, side);
@@ -55,8 +55,8 @@ fun shows(world, one) {
   }
   var [atX, atY, atZ, side, blazes] = stands(world, one);
   var turn = forms.turned(side);
-  var dies = wounds.dies(one);
-  var [figure, pose, what] = if dies == nil { poses.posed(one) } else { [forms.figureOf(one, "fall"), dies[0], "fall"] };
+  var lies = wounds.lies(one);
+  var [figure, pose, what] = if lies == nil { poses.posed(one) } else { [forms.figureOf(one, "fall"), lies[0], "fall"] };
   // (One that cannot move does not breathe either.)
   var still = if forms.has(one, "paralysed") { 0 } else { pose };
   var look = light(one, blazes);
@@ -71,7 +71,7 @@ fun shows(world, one) {
     // (One that shoots has put its weapon away.)
     put(forms.gear(key, what), turn, look, 0, still);
   }
-  if one.seen == false or dies != nil { return all; }
+  if one.seen == false or lies != nil { return all; }
   if forms.has(one, "burning") { put(forms.fire(one.x, one.y)[0], 0, "lit", one.x + one.y, nil); }
   // What it is under for a while it wears.
   for condition in one.conditions {

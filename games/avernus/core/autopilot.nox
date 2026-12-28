@@ -23,6 +23,7 @@ import core.texts;
 class Pilot {
   var steady = false;
   var plays = false;
+  var way = [0, 0];  // The step it last took to where it has not been (explore).
 }
 
 // A step of the autopilot: careful, it leaves what would slow the hero.
@@ -87,7 +88,8 @@ fun knownOf(map, tile) { for at in map.tiles->cells(tile) if map->known(..at) { 
 // gathers takes what lies on an altar by itself (a key, most often, and
 // a trap with it), and of a vault the thing it would have (choices.prize).
 // cost: what the walking costs (the level's knownCost, or wary's).
-fun explore(game, gather, cost) {
+// The pilot goes straight on where that is as short, and not to and fro.
+fun explore(pilot, game, gather, cost) {
   var map = game.level;
   var hero = game.hero;
   var goals = map.unknown->copy();
@@ -123,8 +125,12 @@ fun explore(game, gather, cost) {
     }
   }
   cost = level.priced(cost, opened, 1);
-  var step = rl.downhill(rl.dijkstra(cost, goals), hero.x, hero.y);
+  // (Straight on past the corner of what is shut is no way: that is opened first.)
+  var [dx, dy] = pilot.way;
+  var on = map->clear(hero.x, hero.y, hero.x + dx, hero.y + dy, hero->way());
+  var step = rl.downhill(rl.dijkstra(cost, goals), hero.x, hero.y, ..if on { pilot.way } else { [0, 0] });
   if step == nil { return nil; }
+  pilot.way = [step[0] - hero.x, step[1] - hero.y];
   // The step onto the thing chosen is the hero's own: it takes it.
   for prize in prizes if same(step, [prize.x, prize.y]) { return actions.step(hero, ..step); }
   return stepTo(hero, ..step);
@@ -179,8 +185,8 @@ class Explore is Pilot {
     }
     self.known = found;
     // What is left beyond a trap or a pod is the player's to go for.
-    var step = explore(game, false, caution.heedful(game, game.hero, false, rules.pilot.fire));
-    if step == nil { game->say(if explore(game, false, game.level->knownWay(game.hero)) == nil { "message.pilot.explored" } else { "message.pilot.exploredSafe" }); }
+    var step = explore(self, game, false, caution.heedful(game, game.hero, false, rules.pilot.fire));
+    if step == nil { game->say(if explore(self, game, false, game.level->knownWay(game.hero)) == nil { "message.pilot.explored" } else { "message.pilot.exploredSafe" }); }
     return step;
   }
 }
@@ -688,7 +694,7 @@ fun burn(auto, game, cost) {
   return nil;
 }
 
-fun wander(auto, game, cost) { explore(game, true, cost) }
+fun wander(auto, game, cost) { explore(auto, game, true, cost) }
 
 fun descend(auto, game, cost) {
   var hero = game.hero;
@@ -704,7 +710,7 @@ fun descend(auto, game, cost) {
 fun pass(auto, game, cost) {
   auto.here.passing = true;
   cost = caution.wary(game, game.hero, rules.pilot.fire, true);
-  return descend(auto, game, cost) or explore(game, false, cost);
+  return descend(auto, game, cost) or explore(auto, game, false, cost);
 }
 fun goOn(auto, game, cost) {
   auto.here.passing = auto.here.passing and caution.trespasses(game);

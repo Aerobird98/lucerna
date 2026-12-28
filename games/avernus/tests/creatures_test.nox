@@ -70,6 +70,24 @@ fun testWhatACreatureSawItGoesFor() {
   }
 }
 
+// Over open ground one comes straight at the hero, and in no bow: it never gets
+// farther aside than it was at first.
+fun testAHunterComesStraight() {
+  for [dx, dy] in [[7, 0], [7, 2], [-7, 1], [0, 7], [1, -7], [6, 5]] {
+    var game = scene.alone(9);
+    var hero = game.hero;
+    var goblin = scene.put(game, "goblin", hero.x + dx, hero.y + dy);
+    var aside = fun() { math.min(math.abs(goblin.x - hero.x), math.abs(goblin.y - hero.y)) };
+    var most = aside();
+    for turn in range(12) {
+      if rl.steps(goblin.x, goblin.y, hero.x, hero.y) == 1 { break; }
+      scene.rests(game, 1);
+      assert(aside() <= most, "from %(dx), %(dy) it comes by %(goblin.x - hero.x), %(goblin.y - hero.y)");
+    }
+    assert(rl.steps(goblin.x, goblin.y, hero.x, hero.y) == 1, "it does not come from %(dx), %(dy)");
+  }
+}
+
 // The hero's scent leads round a wall as the hero went, not up to the wall
 // from behind.
 fun testAHunterGoesRoundTheWallAfterTheHero() {

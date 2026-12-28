@@ -99,8 +99,13 @@ def HAPPENS = [
   pod = fun(world, about) {
     if about.at != nil and seen(world, about.at.x, about.at.y) { wounds.bursts(about.pod, about.at.x, about.at.y, "lit", poses.arrives(about.who)); }
   },
+  // (Whoever dies of the fall down a chasm falls as all do.)
   dies = fun(world, about) {
-    if about.who != nil { wounds.falls(about.who); }
+    var who = about.who;
+    if who != nil { wounds.falls(who, world->at("tile", who.x, who.y) != "chasm"); }
+  },
+  sinks = fun(world, about) {
+    if about.who != nil { wounds.falls(about.who, false); }
   },
   heals = fun(world, about) {
     var who = about.who;

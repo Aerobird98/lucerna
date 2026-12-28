@@ -82,6 +82,9 @@ fun find(path) {
 
 fun has(path) { find(path) != nil }
 
+// The text at a path, or `other` where there is none.
+fun either(path, other) { find(path) or other }
+
 // The capital of each letter that `upper` does not know.
 def CAPITALS = ["á" = "Á", "é" = "É", "í" = "Í", "ó" = "Ó", "ú" = "Ú", "ö" = "Ö", "ü" = "Ü", "ő" = "Ő", "ű" = "Ű"];
 
@@ -158,7 +161,7 @@ fun fill(path, values) {
       out ..= "{" .. parts[i];
       continue;
     }
-    var said = "%(value)";
+    var said = if value is "number" { form("%(value)", "number") } else { "%(value)" };
     if value is "map" and value.key != nil {
       said = fill(value.key, value.values);
       if value.form != nil { said = form(said, value.form); }
@@ -250,4 +253,4 @@ fun tone(line) {
   return if text is "string" and #text > 0 and text[-1] == "!" { "danger" };
 }
 
-return [= wide, cut, capital, bare, form, sentences, ORDER, LANGUAGES = (for name, table in LANGUAGES { name }), following, use, language, has, get, fill, dress, line, chain, say, words, tone, name, word, a, the, many, does];
+return [= wide, cut, capital, bare, form, sentences, ORDER, LANGUAGES = (for name, table in LANGUAGES { name }), following, use, language, has, either, get, fill, dress, line, chain, say, words, tone, name, word, a, the, many, does];
