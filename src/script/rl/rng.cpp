@@ -58,7 +58,7 @@ int rngChance(NoxVM *vm, int) {
 // rng->pick(list): an item, nil for an empty list.
 int rngPick(NoxVM *vm, int) {
     Rng *rng = rngArg(vm, 1);
-    if (!typeArg(vm, 2, NOX_TYPE_LIST) || nox_has_error(vm)) return 0;
+    if (!nox_check_type(vm, 2, NOX_TYPE_LIST) || nox_has_error(vm)) return 0;
     const int length = nox_len(vm, 2);
     if (length == 0) return 0;
     pushItem(vm, 2, rng->below(length));
@@ -104,7 +104,7 @@ int rngWeighted(NoxVM *vm, int) {
 // rng->shuffle(list): shuffles the list in place and gives it back.
 int rngShuffle(NoxVM *vm, int) {
     Rng *rng = rngArg(vm, 1);
-    if (!typeArg(vm, 2, NOX_TYPE_LIST) || nox_has_error(vm)) return 0;
+    if (!nox_check_type(vm, 2, NOX_TYPE_LIST) || nox_has_error(vm)) return 0;
     for (int i = nox_len(vm, 2) - 1; i > 0; i--) {
         // Each is put where the other was, taken from the top.
         const int j = rng->below(i + 1);
